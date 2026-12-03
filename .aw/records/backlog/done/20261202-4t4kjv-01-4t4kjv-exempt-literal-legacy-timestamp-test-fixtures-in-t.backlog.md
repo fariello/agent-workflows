@@ -1,5 +1,5 @@
 - Id: 4t4kjv
-- Status: graduated
+- Status: done
 - Graduated-To: metastore
 - Set: 4t4kjv
 - Work-Kind: bug
@@ -11,6 +11,7 @@
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
+- 2026-12-03 done (aw backlog): closed by aw agy run: IPD 7qoo4v executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261202-metastore-349-7qoo4v-exempt-literal-legacy-timestamp-test-fixtures-from-m0001-cit.ipd.md); evidence .aw/records/plans/executed/20261202-metastore-349-7qoo4v-exempt-literal-legacy-timestamp-test-fixtures-from-m0001-cit.ipd.md
 - 2026-12-03 graduated (aw set): Graduated to metastore Order 349 (7qoo4v)
 - 2026-12-02 created (aw backlog): Exempt literal legacy-timestamp test fixtures in test_m0001_renames.py and test_installed_text_current.py from m0001 step-3 citation rewriting
 

@@ -18,10 +18,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import datetime
+import io
 import os
 from pathlib import Path
 import re
 import subprocess
+import tokenize
 from typing import Dict, List, Mapping, Optional, Set, Tuple, Union
 
 from agent_workflows import (
@@ -62,6 +64,18 @@ _HYPHEN_DATE_PREFIX_RE = re.compile(
     r"\A(?P<y>\d{4})-(?P<m>\d{2})-(?P<d>\d{2})-(?P<rest>.+?)(?:\.(?P<facet>[a-z0-9.-]+))?\.md\Z"
 )
 _LEGACY_TRAILING_ID_ACTOR_RE = re.compile(r"\(([^()]+)\)\s*:")
+_KEEP_LEGACY_FIXTURE_RE = re.compile(r"^#\s*m0001:\s*keep-legacy-fixture\b")
+_NON_CODE_TOKENS: frozenset[int] = frozenset(
+    {
+        tokenize.ENCODING,
+        tokenize.NL,
+        tokenize.COMMENT,
+        tokenize.INDENT,
+        tokenize.DEDENT,
+        tokenize.ENDMARKER,
+        tokenize.NEWLINE,
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -945,3 +959,101 @@ def discover_citation_exemptions(
             exempted.append(old_name)
 
     return exempted
+
+
+def find_keep_legacy_fixture_spans(text: str) -> List[Tuple[int, int, int]]:
+    """Return sorted, non-overlapping ``(start_offset, end_offset, start_line_no)`` spans
+    protected by ``# m0001: keep-legacy-fixture`` comments in Python source ``text``.
+
+    - An inline comment (code tokens precede it on the same physical line) protects
+      that physical line.
+    - A standalone comment line (only whitespace precedes it on that line) protects
+      from that comment line through the end of the immediately following logical
+      statement (``tokenize.NEWLINE``, or EOF if the statement has no trailing
+      newline). A blank line or EOF before any code token cancels the standalone
+      directive without creating a span.
+    - Matches only real ``tokenize.COMMENT`` tokens (never text inside string literals)
+      and returns any spans collected before ``tokenize.TokenError`` or
+      ``IndentationError`` without raising on malformed files.
+    """
+    if not text:
+        return []
+
+    lines = list(io.StringIO(text))
+    line_offsets: List[Tuple[int, int]] = []
+    pos = 0
+    for line in lines:
+        end = pos + len(line)
+        line_offsets.append((pos, end))
+        pos = end
+    num_lines = len(line_offsets)
+
+    raw_spans: List[Tuple[int, int, int]] = []
+    pending_start_line: Optional[int] = None
+    pending_has_code = False
+
+    try:
+        for tok in tokenize.generate_tokens(io.StringIO(text).readline):
+            tok_type = tok.type
+            start_line, start_col = tok.start
+
+            if tok_type == tokenize.COMMENT:
+                if 1 <= start_line <= num_lines and _KEEP_LEGACY_FIXTURE_RE.match(
+                    tok.string
+                ):
+                    prefix = lines[start_line - 1][:start_col]
+                    if prefix.strip():
+                        s_off, e_off = line_offsets[start_line - 1]
+                        raw_spans.append((s_off, e_off, start_line))
+                    elif pending_start_line is None:
+                        pending_start_line = start_line
+                        pending_has_code = False
+                continue
+
+            if tok_type == tokenize.NL:
+                if (
+                    pending_start_line is not None
+                    and not pending_has_code
+                    and 1 <= start_line <= num_lines
+                    and lines[start_line - 1].strip() == ""
+                ):
+                    pending_start_line = None
+                continue
+
+            if tok_type == tokenize.NEWLINE:
+                if pending_start_line is not None and pending_has_code:
+                    end_line = min(max(start_line, pending_start_line), num_lines)
+                    s_off = line_offsets[pending_start_line - 1][0]
+                    e_off = line_offsets[end_line - 1][1]
+                    raw_spans.append((s_off, e_off, pending_start_line))
+                    pending_start_line = None
+                    pending_has_code = False
+                continue
+
+            if tok_type == tokenize.ENDMARKER:
+                if pending_start_line is not None and pending_has_code:
+                    s_off = line_offsets[pending_start_line - 1][0]
+                    raw_spans.append((s_off, len(text), pending_start_line))
+                pending_start_line = None
+                pending_has_code = False
+                break
+
+            if tok_type not in _NON_CODE_TOKENS:
+                if pending_start_line is not None:
+                    pending_has_code = True
+    except (tokenize.TokenError, IndentationError):
+        pass
+
+    if not raw_spans:
+        return []
+
+    raw_spans.sort(key=lambda sp: (sp[0], -sp[1]))
+    merged: List[Tuple[int, int, int]] = []
+    for s_off, e_off, start_line in raw_spans:
+        if not merged or s_off >= merged[-1][1]:
+            merged.append((s_off, e_off, start_line))
+        else:
+            prev_s, prev_e, prev_line = merged[-1]
+            if e_off > prev_e:
+                merged[-1] = (prev_s, e_off, prev_line)
+    return merged

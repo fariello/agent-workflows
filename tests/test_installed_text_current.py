@@ -26,6 +26,7 @@ from tests.support import declare_execution_role, git, init_repo, run_cli
 
 
 # Pre-plan research README template fixture (commit f4322ea25ce3, hash 28af2a1b5bc6)
+# m0001: keep-legacy-fixture
 PRE_PLAN_RESEARCH_README_TEXT = """\
 # .aw/records/research/
 
