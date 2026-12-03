@@ -6,7 +6,7 @@
 - Scope: Keep `m0001` generic and free of hardcoded repository paths (spec `4sd62s` C12). First, add a stdlib `tokenize`-based helper in `agent_workflows/migrations/m0001_discover.py` to detect `# m0001: keep-legacy-fixture` comment directives in Python files (both inline single-line comments and standalone comment lines immediately preceding a logical statement such as a triple-quoted constant or parenthesized multiline assignment), and wire those spans into `agent_workflows/migrations/m0001_renames.py::_find_protected_spans` with reason `"keep-legacy-fixture"` before `history-section`, `verdict-line`, and `exemption` while keeping `discover_citation_exemptions` intact. Second, mark `PRE_PLAN_RESEARCH_README_TEXT` in `tests/test_installed_text_current.py` and the three colliding bare-stem fixture lines in `tests/test_m0001_renames.py` with `# m0001: keep-legacy-fixture` so `m0001` step 3 leaves both fixtures byte-identical. Third, add behavioral regression tests in `tests/test_m0001_renames.py` and verify linting, typing, cutover patch guards on the committed tree, and pytest suites.
 - Scope-Paths: .aw/records/plans/pending/20261202-metastore-349-7qoo4v-exempt-literal-legacy-timestamp-test-fixtures-from-m0001-cit.ipd.md, agent_workflows/migrations/m0001_discover.py, agent_workflows/migrations/m0001_renames.py, tests/test_m0001_renames.py, tests/test_installed_text_current.py
 - Item-Dependencies: executed:4xjdl3
-- Status: approved
+- Status: executed
 - Review-Depth: standard
 - Readiness: go-pending-approval
 - Short-Description: Exempt literal legacy-timestamp test fixtures in test_m0001_renames.py and test_installed_text_current.py from m0001 step-3 citation rewriting
@@ -20,12 +20,12 @@
 - Highest E allocated: 04
 - Author: antigravity/gemini
 - Id: 7qoo4v
-- Approval: 2026-12-03, recorded via aw ipd set: status set to approved
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
 
+- 2026-12-03 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: 7qoo4v verified (set metastore, attempt 1).
 - 2026-12-03 approved (aw set): status set to approved
 - 2026-12-03 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
 - 2026-12-03 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003 FIXED
