@@ -1,5 +1,5 @@
 - Id: j0ld00
-- Status: graduated
+- Status: done
 - Graduated-To: metastore
 - Set: metastore
 - Work-Kind: bug
@@ -11,6 +11,7 @@
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
+- 2026-12-03 done (aw backlog): closed by aw agy run: IPD k40g6i executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261202-metastore-351-k40g6i-propagate-metadataschemaerror-from-check-release-gates-per-a.ipd.md); evidence .aw/records/plans/executed/20261202-metastore-351-k40g6i-propagate-metadataschemaerror-from-check-release-gates-per-a.ipd.md
 - 2026-12-03 graduated (aw set): Graduated to metastore Order 351 (k40g6i)
 - 2026-11-29 created (aw backlog): Propagate MetadataSchemaError from agent_workflows/check_engine.py::check_release_gates instead of swallowing it
 
