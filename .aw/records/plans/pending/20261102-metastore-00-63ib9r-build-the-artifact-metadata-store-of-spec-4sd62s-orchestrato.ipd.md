@@ -10,14 +10,14 @@
 - Readiness: go-pending-approval
 - From-Spec: 4sd62s
 - Coverage: pass
-- Coverage-Fingerprint: 7e450996f7eb4035d628c8d5e5c638fd96e20e9078d3fc9b1058c0f48306251a
-- Coverage-Checked: 2026-12-02 by uri/its_direct/pt3-claude-opus-5.5-1m-us
+- Coverage-Fingerprint: 965f16734bb9f7dd878094e0a78da16d55f1b44368391f684411d2e266874553
+- Coverage-Checked: 2026-12-03 by uri/its_direct/pt3-claude-opus-5.5-1m-us
 - Work-Kind: feature
 - Priority: high
 - Blocks-Release: next
 - Set: metastore
 - Order: 0
-- Highest E allocated: 257
+- Highest E allocated: 263
 - Author: opencode its_direct/pt3-claude-opus-5.5-1m-us
 - Id: 63ib9r
 - Approval: 2026-11-16, recorded via aw ipd set: status set to approved
@@ -26,6 +26,8 @@
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
+- 2026-12-03 coverage pass (aw oc run): fingerprint 965f16734bb9, model uri/its_direct/pt3-claude-opus-5.5-1m-us
+- 2026-12-03 note (antigravity/gemini): per maintainer direction after run-20261202T185923Z-2748870 5qyba0 E-04 blockers, added Orders 349-354 ahead of 5qyba0 and cxxmyv: 7qoo4v (4t4kjv), 4kxuec (nkg7am), k40g6i (j0ld00), heujjc (lern3a), mozn7l (wi0btu), and 830ru9 (g2x1a4); E-258..E-263 confirm them; E-182 (5qyba0) and E-13 (cxxmyv) depend on E-258..E-263.
 - 2026-12-02 coverage pass (aw oc run): fingerprint 7e450996f7eb, model uri/its_direct/pt3-claude-opus-5.5-1m-us
 - 2026-12-02 note (antigravity/gemini): per maintainer direction after run-20261201T214211Z-960006 5qyba0 blockers, added Orders 346-348 ahead of 5qyba0 and cxxmyv: 9ho69g (kljpwc), 696d5y (g3ovsb), and 4xjdl3 (owalp5); E-255..E-257 confirm them; E-182 (5qyba0) and E-13 (cxxmyv) depend on E-255..E-257.
 - 2026-12-01 coverage pass (aw agy run): fingerprint a96867f7e158, model by host-default
@@ -144,7 +146,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Execution state: pending
 
 - [ ] E-13 CONFIRM cxxmyv REACHED executed
-  - Depends on: E-03, E-51, E-12, E-53, E-48, E-04, E-14, E-44, E-52, E-47, E-05, E-54, E-176, E-177, E-178, E-179, E-180, E-181, E-182, E-213, E-214, E-215, E-216, E-217, E-218, E-219, E-220, E-221, E-222, E-223, E-224, E-225, E-226, E-227, E-228, E-229, E-230, E-231, E-232, E-233, E-234, E-235, E-236, E-237, E-238, E-239, E-240, E-241, E-242, E-243, E-244, E-245, E-246, E-247, E-248, E-249, E-250, E-251, E-252, E-253, E-254, E-255, E-256, E-257
+  - Depends on: E-03, E-51, E-12, E-53, E-48, E-04, E-14, E-44, E-52, E-47, E-05, E-54, E-176, E-177, E-178, E-179, E-180, E-181, E-182, E-213, E-214, E-215, E-216, E-217, E-218, E-219, E-220, E-221, E-222, E-223, E-224, E-225, E-226, E-227, E-228, E-229, E-230, E-231, E-232, E-233, E-234, E-235, E-236, E-237, E-238, E-239, E-240, E-241, E-242, E-243, E-244, E-245, E-246, E-247, E-248, E-249, E-250, E-251, E-252, E-253, E-254, E-255, E-256, E-257, E-258, E-259, E-260, E-261, E-262, E-263
   - Expected outcome: `aw find plans cxxmyv` shows it under `executed/`.
   - Execution state: pending
 
@@ -988,7 +990,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Execution state: pending
 
 - [ ] E-182 CONFIRM 5qyba0 REACHED executed
-  - Depends on: E-03, E-51, E-12, E-53, E-48, E-04, E-14, E-44, E-52, E-47, E-05, E-54, E-176, E-180, E-181, E-250, E-251, E-252, E-253, E-254, E-255, E-256, E-257
+  - Depends on: E-03, E-51, E-12, E-53, E-48, E-04, E-14, E-44, E-52, E-47, E-05, E-54, E-176, E-180, E-181, E-250, E-251, E-252, E-253, E-254, E-255, E-256, E-257, E-258, E-259, E-260, E-261, E-262, E-263
   - Expected outcome: `aw find plans 5qyba0` shows it under `executed/`.
   - Execution state: pending
 
@@ -1367,6 +1369,36 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Expected outcome: `aw find plans 4xjdl3` shows it under `executed/`.
   - Execution state: pending
 
+- [ ] E-258 CONFIRM 7qoo4v REACHED executed
+  - Depends on: E-257
+  - Expected outcome: `aw find plans 7qoo4v` shows it under `executed/`.
+  - Execution state: pending
+
+- [ ] E-259 CONFIRM 4kxuec REACHED executed
+  - Depends on: E-258
+  - Expected outcome: `aw find plans 4kxuec` shows it under `executed/`.
+  - Execution state: pending
+
+- [ ] E-260 CONFIRM k40g6i REACHED executed
+  - Depends on: E-259
+  - Expected outcome: `aw find plans k40g6i` shows it under `executed/`.
+  - Execution state: pending
+
+- [ ] E-261 CONFIRM heujjc REACHED executed
+  - Depends on: E-260
+  - Expected outcome: `aw find plans heujjc` shows it under `executed/`.
+  - Execution state: pending
+
+- [ ] E-262 CONFIRM mozn7l REACHED executed
+  - Depends on: E-261
+  - Expected outcome: `aw find plans mozn7l` shows it under `executed/`.
+  - Execution state: pending
+
+- [ ] E-263 CONFIRM 830ru9 REACHED executed
+  - Depends on: E-262
+  - Expected outcome: `aw find plans 830ru9` shows it under `executed/`.
+  - Execution state: pending
+
 ## Child IPDs, sequence, and dependencies
 
 | Order | Id | File | What it does | Depends on |
@@ -1631,6 +1663,12 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 | 346 | `9ho69g` | `20261201-metastore-346-9ho69g-refresh-m0001-terminal-commit-marker-on-non-record-hook-retr.ipd.md` | Refresh m0001 terminal_commit_marker tree_id on commit_isolated retry when mutating hooks rewrite only non-record files (kljpwc). | `executed:3xpxrk` |
 | 347 | `696d5y` | `20261201-metastore-347-696d5y-convert-test-show-history-renamed-citations-to-log-format-in.ipd.md` | Convert tests/test_show_history_renamed_citations.py to log format in metastore-code.cutover.patch under ruff 0.4.4 (g3ovsb). | `executed:9ho69g` |
 | 348 | `4xjdl3` | `20261201-metastore-348-4xjdl3-replace-retired-index-md-allowlist-fixture-in-test-agents-bl.ipd.md` | Replace retired INDEX.md allowlist fixture with CONTRIBUTING.md in tests/test_agents_block_target_neutral.py inside metastore-code.cutover.patch (owalp5). | `executed:696d5y` |
+| 349 | `7qoo4v` | `20261202-metastore-349-7qoo4v-exempt-literal-legacy-timestamp-test-fixtures-from-m0001-cit.ipd.md` | Exempt literal legacy-timestamp test fixtures in test_m0001_renames.py and test_installed_text_current.py from m0001 step-3 citation rewriting (4t4kjv). | `executed:4xjdl3` |
+| 350 | `4kxuec` | `20261202-metastore-350-4kxuec-preserve-legacy-status-bullet-remainder-as-status-note-body.ipd.md` | Preserve trailing text after the status token in legacy Status bullets as a Status-Note body section in m0001_convert and verify it in m0001_verify (nkg7am). | `executed:7qoo4v` |
+| 351 | `k40g6i` | `20261202-metastore-351-k40g6i-propagate-metadataschemaerror-from-check-release-gates-per-a.ipd.md` | Re-raise MetadataSchemaError before except Exception in agent_workflows/check_engine.py::check_release_gates per spec 4sd62s AC-11 (j0ld00). | `executed:4kxuec` |
+| 352 | `heujjc` | `20261202-metastore-352-heujjc-resolve-5-dangling-test-citations-in-4-approved-specs-and-fi.ipd.md` | Resolve 5 dangling test-file citations in specs 6m4kow, w15vzb, r07vma, and llbr2b and strip only Workflow history in check_spec_test_citations_for_text (lern3a). | `executed:k40g6i` |
+| 353 | `mozn7l` | `20261202-metastore-353-mozn7l-convert-5-post-migration-live-corpus-tests-in-cutover-code-p.ipd.md` | Convert 5 live-corpus tests in metastore-code.cutover.patch to read schema-2 metadata logs under ruff 0.4.4 (wi0btu). | `executed:heujjc` |
+| 354 | `830ru9` | `20261202-metastore-354-830ru9-adapt-test-ac42-this-repository-clone-migration-for-post-cut.ipd.md` | Adapt tests/test_m0001_any_repo.py::test_ac42_this_repository_clone_migration in metastore-code.cutover.patch for schema-2 REPO_ROOT under ruff 0.4.4 (g2x1a4). | `executed:mozn7l` |
 
 SPLIT 2026-11-07 and again 2026-11-09 (maintainer step-complexity rule, then research `nj8zdp` followability guidance: a modest agent must be able to execute each plan). Orders 15 to 299 are parts split out of Orders 04, 05, 07, 08, 09, 10, 11, 12, 13 and 14; each original keeps its id6 as its family's final capstone and depends on every part in its family, so an `executed:<original>` edge still means the whole family is done. Order numbers past 14 are only the next free numbers: the runner orders by the dependency edges in this table (`dependency_depth` first), not by `Order`.
 
@@ -3025,6 +3063,36 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 
 - [ ] V-257 validates E-257
   - Required evidence: paste `aw find plans 4xjdl3` output showing the plan under `.aw/records/plans/executed/`.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-258 validates E-258
+  - Required evidence: paste `aw find plans 7qoo4v` output showing the plan under `.aw/records/plans/executed/`.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-259 validates E-259
+  - Required evidence: paste `aw find plans 4kxuec` output showing the plan under `.aw/records/plans/executed/`.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-260 validates E-260
+  - Required evidence: paste `aw find plans k40g6i` output showing the plan under `.aw/records/plans/executed/`.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-261 validates E-261
+  - Required evidence: paste `aw find plans heujjc` output showing the plan under `.aw/records/plans/executed/`.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-262 validates E-262
+  - Required evidence: paste `aw find plans mozn7l` output showing the plan under `.aw/records/plans/executed/`.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-263 validates E-263
+  - Required evidence: paste `aw find plans 830ru9` output showing the plan under `.aw/records/plans/executed/`.
   - Observed evidence:
   - Result: pending
 

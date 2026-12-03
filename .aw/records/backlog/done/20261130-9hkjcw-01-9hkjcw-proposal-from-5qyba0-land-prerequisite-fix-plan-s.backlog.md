@@ -1,5 +1,6 @@
 - Id: 9hkjcw
-- Status: open
+- Status: done
+- Close-Evidence: .aw/records/plans/executed/20261130-metastore-345-3xpxrk-honor-m0001-marker-in-status-untooled-gate-preserve-file-mod.ipd.md
 - Set: 9hkjcw
 - Work-Kind: feature
 - Priority: high
@@ -10,6 +11,7 @@
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
+- 2026-12-03 done (aw set): Superseded and completed by executed Orders 341-345 (0p4b6x, wej4v0, n8c11t, i1gsan, 3xpxrk) and i7wzcf
 - 2026-12-01 created (aw backlog): Proposal from 5qyba0: Land prerequisite fix plan(s) for blnx50 (allow explicitly
 
 ## Agent Proposal from 5qyba0
@@ -18,7 +20,6 @@
 - Proposing-Item: 5qyba0
 - Lane-Branch: aw/lane/5qyba0
 - Blocked-By: m0001 UNCOMMITTED preflight and --include-paths refuse the 9 .aw/records/ files from metastore-docs.cutover.patch (5 READMEs have 0 ops and cannot be staged even with --force); see blnx50, xlensb, lhwdtb, w2g712, hei7g6, bf3fel
-- Kind: tool-defect
 - Size: material
 
 ### Why

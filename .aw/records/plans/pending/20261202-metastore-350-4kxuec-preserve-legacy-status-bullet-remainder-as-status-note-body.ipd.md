@@ -1,0 +1,158 @@
+# IPD: Preserve legacy Status bullet remainder as Status-Note body section in m0001
+
+- Date: 2026-12-02
+- Kind: child
+- Concern: During `/plan-review` of `n8c11t`, read-only inspection revealed that `agent_workflows/migrations/m0001_convert.py::build_record_log` keeps only the first token of a legacy `- Status:` bullet (`toks[0].lower()`) and silently drops any trailing annotation text (backlog `nkg7am`). Thirty-four tracked legacy records in `.aw/records/` carry trailing notes on their `- Status:` bullet (for example `- Status: DONE (approved + plan-reviewed twice + executed 2026-07-06; see DECISIONS D44). ...` in `qhh6mb`, `px86eh`, `4025ak`, `scowgo`, `5by84z`, `g3wg0d`, `o7ilfm`, `bl0nph`, `bqcbnk`), and `agent_workflows/migrations/m0001_verify.py::verify_round_trip` checks only the status token so step 6 never detects the loss. Spec `4sd62s` AC-10 requires every legacy field value to remain recoverable after migration.
+- Scope: Mirror the existing `Date-Note` preservation pattern across `agent_workflows/migrations/m0001_convert.py` and `agent_workflows/migrations/m0001_verify.py`: (1) add a pure helper `_parse_legacy_status_note(raw: str) -> Optional[str]` (or return `(status_token, status_note)`) that preserves any non-empty text after the leading status token in a legacy `Status` bullet; (2) append `("Status-Note", status_note)` to `body_sections` in `m0001_convert.build_record_log` when non-empty; (3) verify verbatim preservation of `status_note` in `m0001_verify.verify_round_trip` (alongside the existing `Date-Note` check); (4) add behavioral tests in `tests/test_m0001_status_note.py` (core tier) exercising both `build_record_log` and `verify_round_trip` plus real legacy records like `qhh6mb`; and (5) commit the `main` files and reconcile any line-offset shift in `.aw/system/cutover/metastore-code.cutover.patch` under `ruff 0.4.4`.
+- Scope-Paths: .aw/records/plans/pending/20261202-metastore-350-4kxuec-preserve-legacy-status-bullet-remainder-as-status-note-body.ipd.md, agent_workflows/migrations/m0001_convert.py, agent_workflows/migrations/m0001_verify.py, tests/test_m0001_status_note.py, .aw/system/cutover/metastore-code.cutover.patch
+- Item-Dependencies: executed:7qoo4v
+- Status: to-review
+- Review-Depth: standard
+- Short-Description: Preserve trailing text after the status token in legacy Status bullets as a Status-Note body section in m0001_convert and verify it in m0001_verify
+- Work-Kind: bug
+- Priority: high
+- From-Spec: 4sd62s
+- From-Backlog: nkg7am
+- Blocks-Release: next
+- Set: metastore
+- Order: 350
+- Highest E allocated: 05
+- Author: antigravity/gemini
+- Id: 4kxuec
+
+> Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
+
+## Workflow history
+
+- 2026-12-03 to-review (aw set): Authored review-ready metastore closeout prerequisite plan ahead of 5qyba0 and cxxmyv
+- 2026-12-03 draft (antigravity/gemini): created.
+
+## Goal
+
+Preserve trailing annotation text after the leading status token in legacy `- Status:` bullets as a `## Status-Note` body section during `m0001` migration and verify it verbatim in `m0001_verify.verify_round_trip`, satisfying spec `4sd62s` AC-10 before the one-commit cutover.
+
+## Detailed Implementation Checklist (TODO)
+
+Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Right-sizing rule: write for a modest executor that cannot hold much in its head. Each E-item is one step (one concern, about one file, executable in one focused pass) and its V-item names each unit it covers with its own check; a plan stays at about 5 E-items and 8 work Scope-Paths, else split it into more child plans (guidance, `IPD-Z603`). Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
+
+### Task group 1: preserve `Status-Note` in `m0001_convert` and verify in `m0001_verify`
+
+- [ ] E-01 Update `agent_workflows/migrations/m0001_convert.py`:
+  1. Add a helper `_split_legacy_status(raw: str) -> Tuple[Optional[str], Optional[str]]` that strips `raw`, extracts the leading whitespace-delimited status token (lowercased), and returns the remaining text after that token (`remainder.strip()` or `None` when empty). Handle multi-line continuation values cleanly (preserving trimmed remainder text).
+  2. In `build_record_log`, when `dest.kind == "status"` (for legacy `Status`/`status` bullets on status-bearing records), extract `(_, status_note)` via `_split_legacy_status(str(val))` and append `("Status-Note", status_note)` to `body_sections` whenever `status_note` is non-empty (mirroring the existing `("Date-Note", date_note)` pattern at `Date`/`Created`). Leave bare single-token `Status` bullets (for example `- Status: approved`) untouched with zero extra sections.
+  - Depends on: none
+  - Expected outcome: Legacy records with annotated `- Status:` bullets retain their full trailing text verbatim inside a `## Status-Note` section in the migrated Markdown body, while bare-token `- Status:` bullets emit no `## Status-Note` section.
+  - Execution state: pending
+
+- [ ] E-02 Update `agent_workflows/migrations/m0001_verify.py::verify_round_trip`:
+  1. In the field-verification loop, before skipping `dest.kind == "status"`, check if the legacy `Status`/`status` bullet carries a non-empty `status_note` via `m0001_convert._split_legacy_status(str(val))`.
+  2. When `status_note` is non-empty and `status_note not in rewritten_text`, append a round-trip error `f"Status annotation note missing verbatim value in {rel_path}"` (mirroring the existing `Date-Note` check).
+  - Depends on: E-01
+  - Expected outcome: `verify_round_trip` fails closed if any legacy `Status` bullet remainder is missing from the migrated Markdown body, and passes when preserved verbatim.
+  - Execution state: pending
+
+### Task group 2: behavioral tests and `main` commit before patch rebase
+
+- [ ] E-03 Add a new core behavioral test module `tests/test_m0001_status_note.py` (marked `pytestmark = pytest.mark.core`) covering:
+  1. A legacy plan with `- Status: DONE (approved + executed 2026-07-06; see DECISIONS D44).` (including multi-line continuation) converts to `status="executed"` in the log AND writes `## Status-Note` containing the exact remainder in the migrated Markdown, passing `verify_round_trip` with 0 errors.
+  2. A legacy plan with bare `- Status: approved` emits NO `## Status-Note` section.
+  3. Tampering with the migrated Markdown to remove the `## Status-Note` text causes `verify_round_trip` to report a `Status annotation note missing verbatim value` error.
+  4. Probe `m0001_convert.build_record_log` on live legacy plan `qhh6mb` (resolved via `selectors` or `glob`) and assert `"D44"` is present in its migrated body sections.
+  5. Run `python3 -m pytest tests/test_m0001_status_note.py tests/test_m0001_convert.py tests/test_m0001_verify.py tests/test_m0001_roundtrip.py` (0 failed), and commit the three `main` files via `aw commit 4kxuec -- agent_workflows/migrations/m0001_convert.py agent_workflows/migrations/m0001_verify.py tests/test_m0001_status_note.py` so `HEAD` holds E-01 through E-03 before E-04 reconciles `.aw/system/cutover/metastore-code.cutover.patch`.
+  - Depends on: E-01, E-02
+  - Expected outcome: All status-note, convert, verify, and roundtrip tests pass on `main`, and the three `main` files are committed to `HEAD`.
+  - Execution state: pending
+
+### Task group 3: reconcile cutover code patch and final validation
+
+- [ ] E-04 Reconcile `.aw/system/cutover/metastore-code.cutover.patch` against `HEAD` (since `m0001_convert.py` and `m0001_verify.py` carry hunks in the code patch):
+  1. Run `git worktree add --detach .aw/state/4kxuec/scratch HEAD`, apply `.aw/system/cutover/metastore-docs.cutover.patch` via `git apply --index`, record `BASE=$(git write-tree)`, and apply `.aw/system/cutover/metastore-code.cutover.patch` via `git apply --index` (reconciling any line-offset hunks in `m0001_convert.py` and `m0001_verify.py`).
+  2. Verify `ruff 0.4.4` `check` and `format --check` pass on `agent_workflows/migrations/m0001_convert.py`, `agent_workflows/migrations/m0001_verify.py`, and `tests/test_m0001_status_note.py`, and run `python3 -m pytest -o addopts="" -m "" tests/test_m0001_status_note.py` inside scratch (0 failed).
+  3. Stage scratch changes (`git -C .aw/state/4kxuec/scratch add -A`), regenerate `.aw/system/cutover/metastore-code.cutover.patch` via `git -C .aw/state/4kxuec/scratch diff --cached --binary "$BASE" > .aw/system/cutover/metastore-code.cutover.patch`, and remove `.aw/state/4kxuec/scratch` via `git worktree remove --force .aw/state/4kxuec/scratch`.
+  - Depends on: E-03
+  - Expected outcome: `.aw/system/cutover/metastore-code.cutover.patch` applies cleanly with zero fuzz on top of `HEAD` + docs patch, `tests/test_m0001_status_note.py` passes on the switched tree, and `.aw/state/4kxuec/scratch` is removed.
+  - Execution state: pending
+
+- [ ] E-05 Run `python3 -m pytest tests/test_m0001_status_note.py tests/test_m0001_convert.py tests/test_m0001_verify.py tests/test_m0001_roundtrip.py tests/test_metastore_cutover_patch.py tests/test_metastore_cutover_code_patch.py` and the bare core test suite (`python3 -m pytest`).
+  - Depends on: E-04
+  - Expected outcome: All targeted tests, both cutover patch guards, and bare core pytest exit 0 with 0 failures.
+  - Execution state: pending
+
+## Project conventions discovered (Step 0)
+
+- `agent_workflows/migrations/m0001_convert.py::build_record_log` already preserves trailing notes on `- Date:` bullets as `body_sections.append(("Date-Note", date_note))`, and `agent_workflows/migrations/m0001_verify.py::verify_round_trip` checks `date_note in rewritten_text`. Mirroring that exact convention with `("Status-Note", status_note)` keeps `m0001` uniform and reversible.
+- Both `agent_workflows/migrations/m0001_convert.py` and `agent_workflows/migrations/m0001_verify.py` have hunks in `.aw/system/cutover/metastore-code.cutover.patch`, so committing E-01..E-03 to `HEAD` before regenerating the code patch in E-04 keeps `tests/test_metastore_cutover_code_patch.py` passing cleanly.
+
+## Findings
+
+| Id | Evidence | Finding |
+|---|---|---|
+| F-01 | Backlog `nkg7am` (from `/plan-review` of `n8c11t`) and grep of `.aw/records/plans/executed/` | 34 legacy records carry trailing notes on their `- Status:` bullet (including `DECISIONS` D31, D36, D44, D47-D51) that `m0001_convert.build_record_log` drops and `m0001_verify.verify_round_trip` does not check, violating spec `4sd62s` AC-10. |
+
+## Proposed changes (ordered, validatable)
+
+1. E-01: Add `_split_legacy_status` and preserve non-empty `Status` bullet remainders as `("Status-Note", status_note)` in `agent_workflows/migrations/m0001_convert.py`.
+2. E-02: Verify non-empty `Status` bullet remainders verbatim in `agent_workflows/migrations/m0001_verify.py::verify_round_trip`.
+3. E-03: Add behavioral tests in `tests/test_m0001_status_note.py`, verify on `main`, and commit the 3 `main` files to `HEAD`.
+4. E-04: Reconcile `.aw/system/cutover/metastore-code.cutover.patch` in `.aw/state/4kxuec/scratch` under `ruff 0.4.4`, verify `tests/test_m0001_status_note.py` in scratch, and remove scratch.
+5. E-05: Run targeted tests, both cutover patch guards, and bare core pytest.
+
+## Deferred / out of scope (with reason)
+
+- Full clone cutover rehearsal verifying `verify_round_trip` across all 3,711 records including the 34 annotated-status records (Order 260, `5qyba0`).
+  - Carrier: 5qyba0
+
+## Scope check
+
+- Over-scope: none. Touches only `m0001_convert.py`, `m0001_verify.py`, a dedicated test module, and the code-patch offset rebase.
+- Under-scope: none. Covers both conversion preservation and round-trip verification for all 34 annotated legacy `Status` bullets.
+
+## Required tests / validation
+
+- On `main` (E-03): `python3 -m pytest tests/test_m0001_status_note.py tests/test_m0001_convert.py tests/test_m0001_verify.py tests/test_m0001_roundtrip.py`
+- Inside `.aw/state/4kxuec/scratch` (E-04): `ruff 0.4.4` `check` and `format --check` plus `python3 -m pytest -o addopts="" -m "" tests/test_m0001_status_note.py`
+- Final validation (E-05): targeted suites + `tests/test_metastore_cutover_patch.py` + `tests/test_metastore_cutover_code_patch.py` + bare `python3 -m pytest`
+
+## Spec / documentation sync
+
+- N/A: Implements existing spec `4sd62s` AC-10 verbatim field recovery requirement.
+
+## Open questions
+
+None open.
+
+## Validation and cross-check (verify before reporting done)
+
+Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
+
+- [ ] V-01 validates E-01
+  - Required evidence: paste `git diff -- agent_workflows/migrations/m0001_convert.py` showing `_split_legacy_status` and `("Status-Note", status_note)` appended in `build_record_log` only when a non-empty remainder exists.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-02 validates E-02
+  - Required evidence: paste `git diff -- agent_workflows/migrations/m0001_verify.py` showing verbatim `status_note` verification in `verify_round_trip`.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-03 validates E-03
+  - Required evidence: paste `python3 -m pytest tests/test_m0001_status_note.py tests/test_m0001_convert.py tests/test_m0001_verify.py tests/test_m0001_roundtrip.py -v` output (0 failed) plus the intermediate `aw commit 4kxuec` output and `git log -1 --stat`.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-04 validates E-04
+  - Required evidence: paste `BASE`, `ruff --version` (`0.4.4`) check/format outputs (exit 0), scratch-tree `tests/test_m0001_status_note.py` output (0 failed), `git diff --stat -- .aw/system/cutover/metastore-code.cutover.patch`, and `git worktree list` confirming `.aw/state/4kxuec/scratch` was removed.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-05 validates E-05
+  - Required evidence: paste the targeted + cutover patch guard pytest summary (0 failed) and the bare core `python3 -m pytest` (or `aw suite`) summary (0 failed).
+  - Observed evidence:
+  - Result: pending
+
+## Approval and execution gate
+
+- Size assessment: standard
+- Cohesion rationale: not required
+
+Execute only after human approval (`Status: approved`) and after `executed:7qoo4v` is satisfied; open questions: none open. Scope fence: `- Scope-Paths:` declares this plan, `agent_workflows/migrations/m0001_convert.py`, `agent_workflows/migrations/m0001_verify.py`, `tests/test_m0001_status_note.py`, and `.aw/system/cutover/metastore-code.cutover.patch`. Perform switched-tree verification strictly inside `.aw/state/4kxuec/scratch`. Never weaken an existing assertion. Honesty rule: paste the ACTUAL runner output of every command named in V-01 through V-05. Commits: commit only through `aw commit 4kxuec -- <paths>`; never push. Lifecycle transition: in a managed runner lane, stop after committing the updated plan and let the runner run `aw ipd finalize`; in a hand-run session, run `aw ipd finalize` after `aw ipd lint --phase pre-transition` conforms and every `V-*` reads `pass`.

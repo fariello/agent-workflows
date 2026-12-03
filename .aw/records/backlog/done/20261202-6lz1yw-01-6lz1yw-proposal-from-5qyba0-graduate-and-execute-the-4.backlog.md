@@ -1,15 +1,15 @@
 - Id: 6lz1yw
-- Status: open
+- Status: done
 - Set: 6lz1yw
 - Work-Kind: feature
 - Priority: high
 - Summary: Proposal from 5qyba0: Graduate and execute the 4 newly filed high-priority backlog
 - Short-Description: Proposal from 5qyba0: Graduate and execute the 4 newly filed high-priority backlog
-- Blocks-Release: next
 
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
+- 2026-12-03 done (aw set): All 4 concrete blocker items (4t4kjv, wi0btu, g2x1a4, lern3a) carry Blocks-Release: next and graduated into metastore Orders 349, 352, 353, 354
 - 2026-12-03 created (aw backlog): Proposal from 5qyba0: Graduate and execute the 4 newly filed high-priority backlog
 
 ## Agent Proposal from 5qyba0
@@ -18,7 +18,6 @@
 - Proposing-Item: 5qyba0
 - Lane-Branch: aw/lane/5qyba0
 - Blocked-By: Post-migration tests on migrated clone tmp/cxxmyv-rehearsal failed: bare core gate 2 failed (tests/test_m0001_renames.py x2) and make test-all 10 failed (tests/test_m0001_renames.py x2, tests/test_installed_text_current.py x1, tests/test_ipd_lint.py x1, tests/test_orchestrator_shape_composed.py x1, tests/test_fixfirst_end_to_end.py x1, tests/test_history_order.py x1, tests/test_review_record_classifier.py x1, tests/test_m0001_any_repo.py x1, tests/test_check_engine_test_citation.py x1).
-- Kind: tool-defect
 - Size: material
 
 ### Why
