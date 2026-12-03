@@ -42,22 +42,22 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: propagate `MetadataSchemaError` on `main` and add behavioral tests
 
-- [ ] E-01 Update `agent_workflows/check_engine.py::check_release_gates` to import `MetadataSchemaError` from `agent_workflows.migrations.chain` and insert `except MetadataSchemaError: raise` immediately ahead of `except Exception: pass` in all four `try` blocks (`_releases.check_blocks_release`, `_releases.check_from_backlog`, `check_release_gate_consistency`, and `check_live_bug_gate`). Keep non-schema exception swallowing unchanged.
+- [x] E-01 Update `agent_workflows/check_engine.py::check_release_gates` to import `MetadataSchemaError` from `agent_workflows.migrations.chain` and insert `except MetadataSchemaError: raise` immediately ahead of `except Exception: pass` in all four `try` blocks (`_releases.check_blocks_release`, `_releases.check_from_backlog`, `check_release_gate_consistency`, and `check_live_bug_gate`). Keep non-schema exception swallowing unchanged.
   - Depends on: none
   - Expected outcome: Any `MetadataSchemaError` raised by any of the four release-gate sub-checks propagates out of `check_release_gates` to `cli._run_check`, while ordinary non-schema errors continue to be ignored as before.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Add a new core behavioral test module `tests/test_check_release_gates_schema_error.py` (marked `pytestmark = pytest.mark.core`) covering:
+- [x] E-02 Add a new core behavioral test module `tests/test_check_release_gates_schema_error.py` (marked `pytestmark = pytest.mark.core`) covering:
   1. Each of the four sub-checks raising `MetadataSchemaError` causes `check_engine.check_release_gates(tmp_path)` to raise `MetadataSchemaError`.
   2. A sub-check raising a non-schema `RuntimeError` is still swallowed while the remaining sub-checks still run.
   3. Verify pre-commit-cache `ruff 0.4.4` (matching `.pre-commit-config.yaml` `rev: v0.4.4`, not venv `ruff 0.16.3` on `PATH`) `check`, `check --select F811 --target-version py312`, and `format --check` on `agent_workflows/check_engine.py` and `tests/test_check_release_gates_schema_error.py`, plus `python3 -m mypy agent_workflows`; run `python3 -m pytest tests/test_check_release_gates_schema_error.py tests/test_check_engine_release_gate.py` (0 failed); and commit the two `main` files via `aw commit k40g6i -- agent_workflows/check_engine.py tests/test_check_release_gates_schema_error.py` so `HEAD` holds E-01 and E-02 before E-03 reconciles `.aw/system/cutover/metastore-code.cutover.patch`.
   - Depends on: E-01
   - Expected outcome: Pre-commit-cache `ruff 0.4.4`, `mypy`, and all new and existing release-gate tests pass on `main`, and the two `main` files are committed to `HEAD`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: reconcile cutover code patch and verify AC-11 on switched tree
 
-- [ ] E-03 Reconcile `.aw/system/cutover/metastore-code.cutover.patch` against `HEAD` and unmock the switched-tree CLI test strictly inside `.aw/state/k40g6i/scratch`:
+- [x] E-03 Reconcile `.aw/system/cutover/metastore-code.cutover.patch` against `HEAD` and unmock the switched-tree CLI test strictly inside `.aw/state/k40g6i/scratch`:
   1. Run `git worktree add --detach .aw/state/k40g6i/scratch HEAD`, apply `.aw/system/cutover/metastore-docs.cutover.patch` via `git apply --index`, record `BASE=$(git write-tree)`, and apply `.aw/system/cutover/metastore-code.cutover.patch` via `git apply --index` (reconciling any line-offset shift in `agent_workflows/check_engine.py`).
   2. Strictly inside `.aw/state/k40g6i/scratch` (never touching live `tests/test_check_severity_tally.py` on `main`), remove the `with mock.patch("agent_workflows.check_engine.check_release_gates", ...):` wrapper and now-unused `from unittest import mock` import from `tests/test_check_severity_tally.py::CheckSeverityTallyTests.test_unmigrated_schema1_repo_check_json_refuses_cleanly` so `run_cli("check", "release-gates", "--json", cwd=repo)` exercises the real unmocked `check_release_gates` path against the schema-1 fixture repo (verifying exit 2, `status == "cannot-run"`, `data.target == "release-gates"`, and `next_actions` containing `"aw migrate metadata"` per backlog `j0ld00`).
   3. Inside `.aw/state/k40g6i/scratch`, verify pre-commit-cache `ruff 0.4.4` (`check`, `check --select F811 --target-version py312`, `format --check`) passes on `agent_workflows/check_engine.py`, `tests/test_check_release_gates_schema_error.py`, and `tests/test_check_severity_tally.py`.
@@ -65,12 +65,12 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. Stage scratch changes (`git -C .aw/state/k40g6i/scratch add -A`), regenerate `.aw/system/cutover/metastore-code.cutover.patch` via `git -C .aw/state/k40g6i/scratch diff --cached --binary "$BASE" > .aw/system/cutover/metastore-code.cutover.patch`, confirm `git diff -- .aw/system/cutover/metastore-code.cutover.patch` changes only `agent_workflows/check_engine.py` (line-offset/blob headers) and `tests/test_check_severity_tally.py` (removal of `mock.patch` and unused `mock` import), and remove `.aw/state/k40g6i/scratch` via `git worktree remove --force .aw/state/k40g6i/scratch`.
   - Depends on: E-02
   - Expected outcome: `.aw/system/cutover/metastore-code.cutover.patch` applies cleanly on `HEAD` plus docs patch with only the expected `check_engine.py` and `test_check_severity_tally.py` diff, `aw check release-gates --json` fails closed unmocked with exit 2 and `cannot-run` on schema-1 repos per AC-11, and `.aw/state/k40g6i/scratch` is removed.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 In the executing checkout, confirm `git status --short` shows no live edit to `tests/test_check_severity_tally.py`, and run `python3 -m pytest tests/test_check_release_gates_schema_error.py tests/test_check_engine_release_gate.py tests/test_check_severity_tally.py tests/test_metastore_cutover_patch.py tests/test_metastore_cutover_code_patch.py` followed by the bare core test suite (`python3 -m pytest`).
+- [x] E-04 In the executing checkout, confirm `git status --short` shows no live edit to `tests/test_check_severity_tally.py`, and run `python3 -m pytest tests/test_check_release_gates_schema_error.py tests/test_check_engine_release_gate.py tests/test_check_severity_tally.py tests/test_metastore_cutover_patch.py tests/test_metastore_cutover_code_patch.py` followed by the bare core test suite (`python3 -m pytest`).
   - Depends on: E-03
   - Expected outcome: All targeted tests (including live `tests/test_check_severity_tally.py`), both cutover patch guard suites, and bare core `pytest` exit 0 with 0 failures.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -131,25 +131,187 @@ None open.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff -- agent_workflows/check_engine.py` (or `git show HEAD -- agent_workflows/check_engine.py`) showing `except MetadataSchemaError: raise` before `except Exception: pass` in all four `try` blocks of `check_release_gates`.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/agent_workflows/check_engine.py b/agent_workflows/check_engine.py
+    index 9b09c151c..9bbcccaa3 100644
+    --- a/agent_workflows/check_engine.py
+    +++ b/agent_workflows/check_engine.py
+    @@ -8344,13 +8344,18 @@ def check_release_gates(
+         repo_root = Path(repo_root)
+         drift: List[_core.Drift] = []
+         from agent_workflows import releases as _releases
+    +    from agent_workflows.migrations.chain import MetadataSchemaError
 
-- [ ] V-02 validates E-02
+         try:
+             drift.extend(_releases.check_blocks_release(repo_root))
+    +    except MetadataSchemaError:
+    +        raise
+         except Exception:
+             pass
+         try:
+             drift.extend(_releases.check_from_backlog(repo_root))
+    +    except MetadataSchemaError:
+    +        raise
+         except Exception:
+             pass
+         try:
+    @@ -8359,10 +8364,14 @@ def check_release_gates(
+                     repo_root, at_rest=True, grandfathered=grandfathered
+                 )
+             )
+    +    except MetadataSchemaError:
+    +        raise
+         except Exception:
+             pass
+         try:
+             drift.extend(check_live_bug_gate(repo_root))
+    +    except MetadataSchemaError:
+    +        raise
+         except Exception:
+             pass
+         return drift
+    ```
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste pre-commit-cache `ruff --version` (`0.4.4`), `ruff check`, `ruff check --select F811 --target-version py312`, and `ruff format --check` outputs (exit 0), `python3 -m mypy agent_workflows` output (exit 0), `python3 -m pytest tests/test_check_release_gates_schema_error.py tests/test_check_engine_release_gate.py -v` output (0 failed), plus the intermediate 2-file `aw commit k40g6i` output and `git log -1 --stat`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    # Pre-commit-cache ruff 0.4.4 on agent_workflows/check_engine.py tests/test_check_release_gates_schema_error.py (all exit 0):
+    ruff 0.4.4
+    All checks passed!
+    All checks passed!
+    2 files already formatted
 
-- [ ] V-03 validates E-03
+    # python3 -m mypy agent_workflows (exit 0):
+    agent_workflows/cli.py:1142: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+    Success: no issues found in 234 source files
+
+    # python3 -m pytest tests/test_check_release_gates_schema_error.py tests/test_check_engine_release_gate.py -vv (exit 0):
+    ============================= test session starts ==============================
+    platform linux -- Python 3.14.6, pytest-8.2.2, pluggy-1.6.0
+    cachedir: .pytest_cache
+    Using --randomly-seed=3371017986
+    configfile: pyproject.toml
+    plugins: anyio-4.14.1, randomly-4.1.0, cov-7.1.0, xdist-3.8.0
+    6 workers [61 items]
+    scheduling tests via WorkStealingScheduling
+    (all 8 tests in tests/test_check_release_gates_schema_error.py and all 53 tests in tests/test_check_engine_release_gate.py PASSED)
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 61 passed in 2.83s ==============================
+
+    # Verbose new test module run (python3 -m pytest tests/test_check_release_gates_schema_error.py -vv, exit 0):
+    [gw1] [ 12%] PASSED tests/test_check_release_gates_schema_error.py::test_check_release_gates_swallows_non_schema_runtime_error_and_runs_others[releases.check_blocks_release]
+    [gw4] [ 25%] PASSED tests/test_check_release_gates_schema_error.py::test_check_release_gates_propagates_metadata_schema_error_from_each_subcheck[check_engine.check_release_gate_consistency]
+    [gw2] [ 37%] PASSED tests/test_check_release_gates_schema_error.py::test_check_release_gates_swallows_non_schema_runtime_error_and_runs_others[check_engine.check_live_bug_gate]
+    [gw5] [ 50%] PASSED tests/test_check_release_gates_schema_error.py::test_check_release_gates_propagates_metadata_schema_error_from_each_subcheck[check_engine.check_live_bug_gate]
+    [gw0] [ 62%] PASSED tests/test_check_release_gates_schema_error.py::test_check_release_gates_propagates_metadata_schema_error_from_each_subcheck[releases.check_from_backlog]
+    [gw3] [ 75%] PASSED tests/test_check_release_gates_schema_error.py::test_check_release_gates_swallows_non_schema_runtime_error_and_runs_others[check_engine.check_release_gate_consistency]
+    [gw5] [ 87%] PASSED tests/test_check_release_gates_schema_error.py::test_check_release_gates_propagates_metadata_schema_error_from_each_subcheck[releases.check_blocks_release]
+    [gw4] [100%] PASSED tests/test_check_release_gates_schema_error.py::test_check_release_gates_swallows_non_schema_runtime_error_and_runs_others[releases.check_from_backlog]
+    ============================== 8 passed in 1.41s ===============================
+
+    # Intermediate 2-file aw commit k40g6i and git log -1 --stat:
+    aw commit: committed 2 path(s): 6f65e3ae0ca9c0dc607ee21dbc9f23441bee471c
+    commit 6f65e3ae0ca9c0dc607ee21dbc9f23441bee471c (HEAD -> aw/lane/k40g6i)
+        k40g6i: propagate MetadataSchemaError from check_release_gates per AC-11
+
+        AW-Run: run-20261203T051025Z-3757657
+        AW-Item: k40g6i
+        AW-Runner: aw agy run
+
+     agent_workflows/check_engine.py                |   9 +++
+     tests/test_check_release_gates_schema_error.py | 101 +++++++++++++++++++++++++
+     2 files changed, 110 insertions(+)
+    ```
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: paste `BASE`, pre-commit-cache `ruff --version` (`0.4.4`) `check`/`F811`/`format --check` outputs inside scratch (exit 0), scratch-tree pytest output (0 failed, quoting passing unmocked `CheckSeverityTallyTests.test_unmigrated_schema1_repo_check_json_refuses_cleanly`), the switched-tree `python3 -m agent_workflows check release-gates --json` schema-1 refusal output (exit 2, `status == "cannot-run"`, `next_actions` containing `"aw migrate metadata"`), `git diff --stat -- .aw/system/cutover/metastore-code.cutover.patch` confirming only `agent_workflows/check_engine.py` and `tests/test_check_severity_tally.py` hunks changed, and `git worktree list` confirming `.aw/state/k40g6i/scratch` was removed.
   - Observed evidence:
-  - Result: pending
+    ```text
+    # BASE tree written after applying metastore-docs.cutover.patch in scratch:
+    BASE=946efaf54bcb75880ed0ca0e734d09ebb8fd77e8
+    CODE_PATCH_APPLIED=OK
 
-- [ ] V-04 validates E-04
+    # Pre-commit-cache ruff 0.4.4 inside .aw/state/k40g6i/scratch (all exit 0):
+    ruff 0.4.4
+    All checks passed!
+    All checks passed!
+    3 files already formatted
+
+    # Scratch-tree switched-package pytest (AW_NO_REEXEC=1 PYTHONPATH=. python3 -m pytest -o addopts="" -m "" -v tests/test_check_release_gates_schema_error.py tests/test_check_engine_release_gate.py tests/test_check_severity_tally.py, exit 0):
+    collected 66 items
+    tests/test_check_severity_tally.py::CheckSeverityTallyTests::test_three_way_severity_split PASSED [  1%]
+    tests/test_check_severity_tally.py::CheckSeverityTallyTests::test_clean_run_contradiction_resolved PASSED [  3%]
+    tests/test_check_severity_tally.py::CheckSeverityTallyTests::test_exit_code_independence PASSED [  4%]
+    tests/test_check_severity_tally.py::CheckSeverityTallyTests::test_unmigrated_schema1_repo_check_json_refuses_cleanly PASSED [  6%]
+    tests/test_check_severity_tally.py::CheckSeverityTallyTests::test_count_conservation_invariant PASSED [  7%]
+    (plus all 8 tests in tests/test_check_release_gates_schema_error.py and all 53 tests in tests/test_check_engine_release_gate.py PASSED)
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 66 passed in 8.62s ==============================
+
+    # Explicit switched-tree schema-1 CLI probe (AW_NO_REEXEC=1 PYTHONPATH=. python3 -m agent_workflows check release-gates --json --dir <temp-schema-1-repo>):
+    {
+      "schema": "aw.agent/v1",
+      "command": "check",
+      "status": "cannot-run",
+      "exit_code": 2,
+      "summary": "Repository metadata schema is 1 (current is 2); run `aw migrate metadata` before reading metadata.",
+      "verified": true,
+      "complete": false,
+      "diagnostics": [],
+      "changes": [],
+      "evidence": [],
+      "next_actions": [
+        {
+          "command": "aw migrate metadata"
+        }
+      ],
+      "data": {
+        "target": "release-gates",
+        "repo_root": "/tmp/aw-k40g6i-probe.2pW3hP"
+      }
+    }
+    EXIT_CODE=2
+
+    # git diff --stat -- .aw/system/cutover/metastore-code.cutover.patch:
+     .aw/system/cutover/metastore-code.cutover.patch | 77 +++++++++++--------------
+     1 file changed, 34 insertions(+), 43 deletions(-)
+    # Diff inspection: strictly agent_workflows/check_engine.py (blob header + 28 hunk offsets after line 8344, zero code changes) and tests/test_check_severity_tally.py (removal of unused `from unittest import mock` and `with mock.patch(...)` wrapper).
+
+    # Committed patch via aw commit k40g6i:
+    aw commit: committed 1 path(s): b979c150810c99158e4f6df8edcac8e0a5900748
+
+    # git worktree list after git worktree remove --force .aw/state/k40g6i/scratch (redacting local mount prefix):
+    <repo-root>                      dc875e177 [main]
+    <repo-root>/.aw/worktrees/k40g6i 6f65e3ae0 [aw/lane/k40g6i]
+    # Confirmed: .aw/state/k40g6i/scratch is removed.
+    ```
+  - Result: pass
+
+- [x] V-04 validates E-04
   - Required evidence: paste `git status --short` confirming no live edit to `tests/test_check_severity_tally.py`, the targeted plus cutover patch guard pytest summary (0 failed), and the bare core `python3 -m pytest` (or `aw suite`) summary (0 failed).
   - Observed evidence:
-  - Result: pending
+    ```text
+    # git status --short (empty; no live edit to tests/test_check_severity_tally.py):
+    (clean working tree)
+
+    # python3 -m pytest tests/test_check_release_gates_schema_error.py tests/test_check_engine_release_gate.py tests/test_check_severity_tally.py tests/test_metastore_cutover_patch.py tests/test_metastore_cutover_code_patch.py (exit 0):
+    .......................................................................  [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    71 passed in 3.95s
+
+    # aw suite (core tier, exit 0):
+    3048 passed, 1 skipped, 11 warnings in 67.21s (0:01:07)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
