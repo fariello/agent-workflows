@@ -6,7 +6,7 @@
 - Scope: Mirror the existing `Date-Note` preservation pattern across `agent_workflows/migrations/m0001_convert.py` and `agent_workflows/migrations/m0001_verify.py`. First, add a pure helper `_split_legacy_status(raw: Optional[str]) -> Tuple[Optional[str], Optional[str]]` that returns `(status_token, status_note)` and reuse it for status-token and remainder extraction. Second, in `m0001_convert.build_record_log`, append `("Status-Note", status_note)` to `body_sections` when `dest.kind == "status"`, `art_type != "prompt"`, and `status_note` is non-empty (keeping staged prompts upload-ready per spec `4sd62s` AC-40). Third, in `m0001_verify.verify_round_trip`, verify verbatim preservation of `status_note` in `rewritten_text` for non-prompt records (alongside the existing `Date-Note` check). Fourth, add self-contained core behavioral tests in `tests/test_m0001_status_note.py` exercising `build_record_log`, `convert_records`, and `verify_round_trip` on synthesized fixtures (including a `qhh6mb`-shaped multi-line fixture so the test passes on both pre-cutover and post-cutover trees). Fifth, verify pre-commit-cache `ruff 0.4.4` and `mypy`, commit the three `main` files, reconcile `.aw/system/cutover/metastore-code.cutover.patch` in an isolated scratch worktree, and run final validation.
 - Scope-Paths: .aw/records/plans/pending/20261202-metastore-350-4kxuec-preserve-legacy-status-bullet-remainder-as-status-note-body.ipd.md, agent_workflows/migrations/m0001_convert.py, agent_workflows/migrations/m0001_verify.py, tests/test_m0001_status_note.py, .aw/system/cutover/metastore-code.cutover.patch
 - Item-Dependencies: executed:7qoo4v
-- Status: reviewed
+- Status: approved
 - Review-Depth: standard
 - Readiness: go-pending-approval
 - Short-Description: Preserve trailing text after the status token in legacy Status bullets as a Status-Note body section in m0001_convert and verify it in m0001_verify
@@ -20,11 +20,13 @@
 - Highest E allocated: 05
 - Author: antigravity/gemini
 - Id: 4kxuec
+- Approval: 2026-12-03, recorded via aw ipd set: status set to approved
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
 
+- 2026-12-03 approved (aw set): status set to approved
 - 2026-12-03 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
 - 2026-12-03 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003 FIXED
 - 2026-12-03 to-review (aw set): Authored review-ready metastore closeout prerequisite plan ahead of 5qyba0 and cxxmyv

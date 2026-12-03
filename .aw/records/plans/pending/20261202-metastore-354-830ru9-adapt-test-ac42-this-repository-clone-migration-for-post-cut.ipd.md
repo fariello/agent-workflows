@@ -6,7 +6,7 @@
 - Scope: Create an isolated `HEAD`-based scratch worktree (`.aw/state/830ru9/scratch`) with `.aw/system/cutover/metastore-docs.cutover.patch` and `.aw/system/cutover/metastore-code.cutover.patch` applied. Update `tests/test_m0001_any_repo.py::test_ac42_this_repository_clone_migration` inside scratch to branch on `(chain.read_metadata_schema(clone) or 1) >= 2`. When the cloned `HEAD` is already schema 2, verify schema-2 idempotence and AC-42 live-corpus log integrity on the clone (`--dry-run --json`, `--apply`, checkpoint/replay of `meta/*.jsonl`, `aw find`, `aw show --history` and `--format json`, `aw attention`, and `aw check meta --agent`), and exercise the AC-42 schema-1 missing-sidecar refusal without `--force` plus `--force` migration path on a fast disposable synthetic schema-1 repository. Preserve the existing schema-1 branch unchanged when `HEAD` is still schema 1 (required for `5qyba0` E-02 and `cxxmyv` E-09). Format and lint with pre-commit-cache `ruff 0.4.4`, verify inside scratch with `AW_NO_REEXEC=1 PYTHONPATH=.`, regenerate `.aw/system/cutover/metastore-code.cutover.patch` against `$BASE`, confirm only `tests/test_m0001_any_repo.py` changed in the patch diff, and remove the scratch worktree. Finally, verify the cutover patch guards and bare core `pytest` in the executing checkout. Make no live edits to `tests/test_m0001_any_repo.py` in the executing checkout.
 - Scope-Paths: .aw/records/plans/pending/20261202-metastore-354-830ru9-adapt-test-ac42-this-repository-clone-migration-for-post-cut.ipd.md, .aw/system/cutover/metastore-code.cutover.patch
 - Item-Dependencies: executed:mozn7l
-- Status: reviewed
+- Status: approved
 - Readiness: go-pending-approval
 - Review-Depth: standard
 - Short-Description: Adapt tests/test_m0001_any_repo.py::test_ac42_this_repository_clone_migration in metastore-code.cutover.patch for schema-2 REPO_ROOT under ruff 0.4.4
@@ -20,11 +20,13 @@
 - Highest E allocated: 04
 - Author: antigravity/gemini
 - Id: 830ru9
+- Approval: 2026-12-03, recorded via aw ipd set: status set to approved
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
 
+- 2026-12-03 approved (aw set): status set to approved
 - 2026-12-03 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
 - 2026-12-03 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
 - 2026-12-03 to-review (aw set): Authored review-ready metastore closeout prerequisite plan ahead of 5qyba0 and cxxmyv
