@@ -8344,13 +8344,18 @@ def check_release_gates(
     repo_root = Path(repo_root)
     drift: List[_core.Drift] = []
     from agent_workflows import releases as _releases
+    from agent_workflows.migrations.chain import MetadataSchemaError
 
     try:
         drift.extend(_releases.check_blocks_release(repo_root))
+    except MetadataSchemaError:
+        raise
     except Exception:
         pass
     try:
         drift.extend(_releases.check_from_backlog(repo_root))
+    except MetadataSchemaError:
+        raise
     except Exception:
         pass
     try:
@@ -8359,10 +8364,14 @@ def check_release_gates(
                 repo_root, at_rest=True, grandfathered=grandfathered
             )
         )
+    except MetadataSchemaError:
+        raise
     except Exception:
         pass
     try:
         drift.extend(check_live_bug_gate(repo_root))
+    except MetadataSchemaError:
+        raise
     except Exception:
         pass
     return drift
