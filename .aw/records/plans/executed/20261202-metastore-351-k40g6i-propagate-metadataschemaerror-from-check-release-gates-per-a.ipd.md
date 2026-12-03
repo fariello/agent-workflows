@@ -6,7 +6,7 @@
 - Scope: Re-raise `agent_workflows.migrations.chain.MetadataSchemaError` before `except Exception: pass` in all four `try` blocks inside `agent_workflows/check_engine.py::check_release_gates`. Add a dedicated core behavioral test module `tests/test_check_release_gates_schema_error.py` verifying that `check_release_gates` propagates `MetadataSchemaError` from each sub-check while still swallowing non-schema exceptions. Verify pre-commit-cache `ruff 0.4.4` and `mypy`, then commit the two `main` files before reconciling `.aw/system/cutover/metastore-code.cutover.patch` inside `.aw/state/k40g6i/scratch`. Strictly inside scratch (never editing live `tests/test_check_severity_tally.py` on `main`), remove the stale `mock.patch` workaround in `tests/test_check_severity_tally.py::CheckSeverityTallyTests.test_unmigrated_schema1_repo_check_json_refuses_cleanly` so it runs unmocked end-to-end against a schema-1 repository (verifying exit 2, `status == "cannot-run"`, and `next_actions` containing `"aw migrate metadata"` per backlog `j0ld00` and spec `4sd62s` AC-11), regenerate `.aw/system/cutover/metastore-code.cutover.patch`, and run final validation.
 - Scope-Paths: .aw/records/plans/pending/20261202-metastore-351-k40g6i-propagate-metadataschemaerror-from-check-release-gates-per-a.ipd.md, agent_workflows/check_engine.py, tests/test_check_release_gates_schema_error.py, .aw/system/cutover/metastore-code.cutover.patch
 - Item-Dependencies: executed:4kxuec
-- Status: approved
+- Status: executed
 - Review-Depth: standard
 - Readiness: go-pending-approval
 - Short-Description: Re-raise MetadataSchemaError before except Exception in agent_workflows/check_engine.py::check_release_gates per spec 4sd62s AC-11
@@ -20,12 +20,12 @@
 - Highest E allocated: 04
 - Author: antigravity/gemini
 - Id: k40g6i
-- Approval: 2026-12-03, recorded via aw ipd set: status set to approved
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
 
+- 2026-12-03 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: k40g6i verified (set metastore, attempt 1).
 - 2026-12-03 approved (aw set): status set to approved
 - 2026-12-03 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003
 - 2026-12-03 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003 FIXED
