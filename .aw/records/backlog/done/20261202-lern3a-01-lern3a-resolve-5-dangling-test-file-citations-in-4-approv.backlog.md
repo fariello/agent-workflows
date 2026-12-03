@@ -1,5 +1,5 @@
 - Id: lern3a
-- Status: graduated
+- Status: done
 - Graduated-To: metastore
 - Set: lern3a
 - Work-Kind: bug
@@ -11,6 +11,7 @@
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
+- 2026-12-03 done (aw backlog): closed by aw agy run: IPD heujjc executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261202-metastore-352-heujjc-resolve-5-dangling-test-citations-in-4-approved-specs-and-fi.ipd.md); evidence .aw/records/plans/executed/20261202-metastore-352-heujjc-resolve-5-dangling-test-citations-in-4-approved-specs-and-fi.ipd.md
 - 2026-12-03 graduated (aw set): Graduated to metastore Order 352 (heujjc)
 - 2026-12-02 created (aw backlog): Resolve 5 dangling test-file citations in 4 approved specs exposed once m0001 removes top-of-file Workflow history sections
 
