@@ -20,11 +20,16 @@ from agent_workflows import (
     artifact_naming,
     layout_migration,
 )
-from agent_workflows.migrations import m0001_metadata_v2, m0001_renames
+from agent_workflows.migrations import (
+    m0001_discover,
+    m0001_metadata_v2,
+    m0001_renames,
+)
 
 pytestmark = pytest.mark.core
 
 
+# m0001: keep-legacy-fixture
 _DEFAULT_GITIGNORE = (
     "/state/\n"
     "/config/local.json\n"
@@ -473,7 +478,7 @@ def test_plan_citation_rewrites_protects_spans_exemptions_fences_and_sums_counts
     ).write_text(
         "# Plan\n\n"
         "- Id: pl0001\n\n"
-        f"Body cites {old_spec} and `20260808-0004-01`.\n\n"
+        f"Body cites {old_spec} and `20260808-0004-01`.\n\n"  # m0001: keep-legacy-fixture
         "```sh\n"
         f"cat {old_spec}\n"
         "```\n\n"
@@ -561,6 +566,7 @@ def test_apply_step3_protected_bytes_moves_idempotency_and_resume(
     )
 
     plan_file = rec / "plans" / "executed" / "20261101-demo-01-pl0001-citer.ipd.md"
+    # m0001: keep-legacy-fixture
     hist_block = (
         "## Workflow history\n\n"
         f"- 2026-11-01 executed (bob): cites {old_spec} and 20260808-0004-01\n"
@@ -764,3 +770,213 @@ def test_m0001_metadata_v2_step3_wiring_dry_run_apply_rollback_and_missing_root(
     for rel, digest in orig_hashes.items():
         assert hashlib.sha256((repo / rel).read_bytes()).hexdigest() == digest
     assert _git(repo, "status", "--porcelain").stdout.strip() == ""
+
+
+# --------------------------------------------------------------------------------------
+# IPD 7qoo4v: # m0001: keep-legacy-fixture protection and live test-fixture preservation
+# --------------------------------------------------------------------------------------
+
+
+def test_keep_legacy_fixture_protects_inline_triple_quoted_and_parenthesized_spans(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Preserves inline, triple-quoted (with fences and workflow history), and parenthesized
+    fixtures byte-identically while rewriting unmarked citations in the same Python file.
+    """
+    repo = _init_repo(tmp_path, monkeypatch, name="keep_legacy_forms")
+    rec = repo / ".aw" / "records"
+    (rec / "specs" / "implemented").mkdir(parents=True)
+    (repo / "tests").mkdir(parents=True)
+
+    old_spec = "20260901-1010-01-demo-keep-fixture.spec.md"
+    old_stem = "20260901-1010-01"
+    (rec / "specs" / "implemented" / old_spec).write_text(
+        "# Demo Spec\n\n- Status: implemented\n",
+        encoding="utf-8",
+    )
+
+    inline_line = f'INLINE_FIXTURE = "keep {old_stem}"  # m0001: keep-legacy-fixture\n'
+    triple_block = (
+        "# m0001: keep-legacy-fixture\n"
+        'TRIPLE_FIXTURE = """\\\n'
+        f"Spec citation: {old_spec}\n"
+        "```sh\n"
+        f"cat {old_stem}\n"
+        "```\n"
+        "## Workflow history\n\n"
+        f"- 2026-09-01 note (alice): {old_stem}\n"
+        '"""\n'
+    )
+    paren_block = (
+        "# m0001: keep-legacy-fixture\n"
+        "PAREN_FIXTURE = (\n"
+        f'    "line 1 {old_stem}\\n"\n'
+        f'    "line 2 {old_spec}\\n"\n'
+        ")\n"
+    )
+    blank_canceled_block = (
+        "# m0001: keep-legacy-fixture\n\n" f'AFTER_BLANK = "rewrite {old_spec}"\n'
+    )
+    unmarked_line = f'UNMARKED = "rewrite {old_spec}"\n'
+
+    py_file = repo / "tests" / "test_fixture_forms.py"
+    py_file.write_text(
+        inline_line
+        + "\n"
+        + triple_block
+        + "\n"
+        + paren_block
+        + "\n"
+        + blank_canceled_block
+        + "\n"
+        + unmarked_line,
+        encoding="utf-8",
+    )
+
+    rmap = m0001_renames.build_rename_map(repo)
+    new_spec = rmap.name_map[old_spec]
+    cplan = m0001_renames.plan_citation_rewrites(repo, rmap)
+
+    rel = "tests/test_fixture_forms.py"
+    spans = cplan.protected_spans_by_file[rel]
+    assert [sp.reason for sp in spans] == [
+        "keep-legacy-fixture",
+        "keep-legacy-fixture",
+        "keep-legacy-fixture",
+    ]
+    for prev_sp, next_sp in zip(spans, spans[1:]):
+        assert prev_sp.end <= next_sp.start
+
+    assert cplan.substituted_by_file[rel] == 2
+    assert cplan.unchanged_counts_by_reason.get("keep-legacy-fixture", 0) >= 5
+
+    m0001_renames.apply_step3(repo, rmap, cplan, tmp_path / "forms_journal.json")
+    after_text = py_file.read_text(encoding="utf-8")
+    assert inline_line in after_text
+    assert triple_block in after_text
+    assert paren_block in after_text
+    assert f'AFTER_BLANK = "rewrite {new_spec}"\n' in after_text
+    assert f'UNMARKED = "rewrite {new_spec}"\n' in after_text
+
+
+def test_keep_legacy_fixture_ignores_string_literals_and_tolerates_malformed_python(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """String-literal directive text never protects citations; malformed Python does not crash."""
+    repo = _init_repo(tmp_path, monkeypatch, name="keep_legacy_edges")
+    rec = repo / ".aw" / "records"
+    (rec / "specs" / "implemented").mkdir(parents=True)
+    (repo / "tests").mkdir(parents=True)
+
+    old_spec = "20260902-1111-01-edge-spec.spec.md"
+    old_stem = "20260902-1111-01"
+    (rec / "specs" / "implemented" / old_spec).write_text(
+        "# Edge Spec\n\n- Status: implemented\n",
+        encoding="utf-8",
+    )
+
+    # Directive text inside string literals must not trigger protection.
+    string_only_file = repo / "tests" / "test_string_literal_directive.py"
+    string_only_file.write_text(
+        f'FAKE_INLINE = "# m0001: keep-legacy-fixture {old_spec}"\n'
+        'FAKE_STANDALONE = """\n'
+        "# m0001: keep-legacy-fixture\n"
+        f"{old_spec}\n"
+        '"""\n'
+        f'NEXT_STMT = "must rewrite {old_spec}"\n',
+        encoding="utf-8",
+    )
+
+    # Malformed Python files (TokenError and IndentationError) must return spans
+    # collected before the syntax error without raising.
+    malformed_tok_text = (
+        f'KEEP = "preserve {old_stem}"  # m0001: keep-legacy-fixture\n'
+        f'UNTERM = """unclosed {old_spec}\n'
+    )
+    tok_spans = m0001_discover.find_keep_legacy_fixture_spans(malformed_tok_text)
+    assert len(tok_spans) == 1
+    assert malformed_tok_text[tok_spans[0][0] : tok_spans[0][1]] == (
+        f'KEEP = "preserve {old_stem}"  # m0001: keep-legacy-fixture\n'
+    )
+
+    malformed_indent_text = (
+        f'KEEP = "preserve {old_stem}"  # m0001: keep-legacy-fixture\n'
+        "if True:\n"
+        "    x = 1\n"
+        "  y = 2\n"
+    )
+    indent_spans = m0001_discover.find_keep_legacy_fixture_spans(malformed_indent_text)
+    assert len(indent_spans) == 1
+    assert malformed_indent_text[indent_spans[0][0] : indent_spans[0][1]] == (
+        f'KEEP = "preserve {old_stem}"  # m0001: keep-legacy-fixture\n'
+    )
+
+    malformed_file = repo / "tests" / "test_malformed_syntax.py"
+    malformed_file.write_text(malformed_tok_text, encoding="utf-8")
+
+    rmap = m0001_renames.build_rename_map(repo)
+    new_spec = rmap.name_map[old_spec]
+    cplan = m0001_renames.plan_citation_rewrites(repo, rmap)
+
+    assert "tests/test_string_literal_directive.py" not in cplan.protected_spans_by_file
+    assert cplan.substituted_by_file["tests/test_string_literal_directive.py"] == 3
+    assert cplan.substituted_by_file["tests/test_malformed_syntax.py"] == 1
+
+    m0001_renames.apply_step3(repo, rmap, cplan, tmp_path / "edges_journal.json")
+
+    after_str = string_only_file.read_text(encoding="utf-8")
+    assert old_spec not in after_str
+    assert after_str.count(new_spec) == 3
+
+    after_malformed = malformed_file.read_text(encoding="utf-8")
+    assert (
+        f'KEEP = "preserve {old_stem}"  # m0001: keep-legacy-fixture\n'
+        in after_malformed
+    )
+    assert f'UNTERM = """unclosed {new_spec}\n' in after_malformed
+
+
+def test_live_renames_and_installed_text_test_files_remain_byte_identical_under_m0001(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Scratch copies of live tests/test_m0001_renames.py and tests/test_installed_text_current.py
+    suffer zero masked substitutions and stay byte-identical under colliding real legacy specs.
+    """
+    repo = _init_repo(tmp_path, monkeypatch, name="live_test_copies")
+    specs_dir = repo / ".aw" / "records" / "specs" / "implemented"
+    specs_dir.mkdir(parents=True)
+    tests_dir = repo / "tests"
+    tests_dir.mkdir(parents=True)
+
+    # m0001: keep-legacy-fixture
+    colliding_specs = (
+        "20260817-2124-01-records-taxonomy-cleanup.spec.md",
+        "20260808-0004-01-artifact-organization-plans-adopter.spec.md",
+        "20260730-2152-01-agents-artifact-organization.spec.md",
+    )
+    for spec_name in colliding_specs:
+        (specs_dir / spec_name).write_text(
+            "# Spec\n\n- Status: implemented\n",
+            encoding="utf-8",
+        )
+
+    live_renames = Path(__file__)
+    live_installed = live_renames.with_name("test_installed_text_current.py")
+    orig_renames_bytes = live_renames.read_bytes()
+    orig_installed_bytes = live_installed.read_bytes()
+
+    scratch_renames = tests_dir / "test_m0001_renames.py"
+    scratch_installed = tests_dir / "test_installed_text_current.py"
+    scratch_renames.write_bytes(orig_renames_bytes)
+    scratch_installed.write_bytes(orig_installed_bytes)
+
+    rmap = m0001_renames.build_rename_map(repo)
+    cplan = m0001_renames.plan_citation_rewrites(repo, rmap)
+
+    assert cplan.substituted_by_file.get("tests/test_m0001_renames.py", 0) == 0
+    assert cplan.substituted_by_file.get("tests/test_installed_text_current.py", 0) == 0
+    assert cplan.unchanged_counts_by_reason.get("keep-legacy-fixture", 0) >= 4
+
+    m0001_renames.apply_step3(repo, rmap, cplan, tmp_path / "live_copies_journal.json")
+    assert scratch_renames.read_bytes() == orig_renames_bytes
+    assert scratch_installed.read_bytes() == orig_installed_bytes

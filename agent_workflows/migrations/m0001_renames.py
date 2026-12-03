@@ -780,8 +780,10 @@ def _find_protected_spans(
     """Identify non-overlapping protected spans in ``text`` in document order.
 
     Span priority:
-    1. ``history-section``: ``## Workflow history`` (outside fences) through next ``## ``
-       heading (outside fences) or EOF.
+    0. ``keep-legacy-fixture``: Python lines or logical statements marked with
+       ``# m0001: keep-legacy-fixture`` (inline or standalone preceding comment).
+    1. ``history-section``: ``## Workflow history`` (outside fences and covered spans)
+       through next ``## `` heading (outside fences) or EOF.
     2. ``verdict-line``: ``- Verdict:`` line in a review record (outside history & fences).
     3. ``exemption``: exempted legacy filenames and their derived stems (outside
        history, verdict, and fenced blocks).
@@ -793,11 +795,41 @@ def _find_protected_spans(
     spans: List[ProtectedSpan] = []
     covered: List[Tuple[int, int]] = []
 
+    # 0. Explicit # m0001: keep-legacy-fixture spans in Python files
+    if rel_posix.endswith(".py"):
+        for s_off, e_off, start_line in m0001_discover.find_keep_legacy_fixture_spans(
+            text
+        ):
+            spans.append(
+                ProtectedSpan(
+                    start=s_off,
+                    end=e_off,
+                    reason="keep-legacy-fixture",
+                    line_no=start_line,
+                    text=text[s_off:e_off],
+                )
+            )
+            covered.append((s_off, e_off))
+
     # 1. History sections
     in_hist = False
     hist_start = 0
     hist_start_line = 0
-    for idx, (s_off, _e_off, line) in enumerate(lines_info, start=1):
+    for idx, (s_off, e_off, line) in enumerate(lines_info, start=1):
+        if _overlaps_any(s_off, e_off, covered):
+            if in_hist:
+                spans.append(
+                    ProtectedSpan(
+                        start=hist_start,
+                        end=s_off,
+                        reason="history-section",
+                        line_no=hist_start_line,
+                        text=text[hist_start:s_off],
+                    )
+                )
+                covered.append((hist_start, s_off))
+                in_hist = False
+            continue
         in_fence_line = _overlaps_any(s_off, s_off + 1, fenced_intervals)
         if not in_hist:
             if not in_fence_line and line.strip() == "## Workflow history":
