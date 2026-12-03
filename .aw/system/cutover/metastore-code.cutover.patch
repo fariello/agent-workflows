@@ -11961,7 +11961,7 @@ index d4be00e56..ec586e141 100644
                      return True
                  rel_path = (cur_path / fname).relative_to(root_dir).as_posix()
 diff --git a/agent_workflows/migrations/m0001_convert.py b/agent_workflows/migrations/m0001_convert.py
-index 26f05edf2..4f61ab960 100644
+index 43bd89442..3e1dcfdba 100644
 --- a/agent_workflows/migrations/m0001_convert.py
 +++ b/agent_workflows/migrations/m0001_convert.py
 @@ -55,6 +55,16 @@ PROSE_BODY_FIELDS: Tuple[str, ...] = (
@@ -11981,7 +11981,7 @@ index 26f05edf2..4f61ab960 100644
  _BULLET_LINE_RE = re.compile(r"^-\s*([A-Za-z][A-Za-z0-9 /-]*?):\s*(.*)$")
  _PROMPT_COMMENT_RE = re.compile(r"\A<!--\s*aw-prompt:\s*(.*?)\s*-->", re.DOTALL)
  _FENCE_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})")
-@@ -1233,7 +1243,7 @@ def build_record_log(
+@@ -1252,7 +1262,7 @@ def build_record_log(
      rel_path = record_path.relative_to(records_root).as_posix()
  
      if art_row is None:
@@ -11990,7 +11990,7 @@ index 26f05edf2..4f61ab960 100644
              record_path, records_root, text=text
          )
      id6 = str(art_row["id6"])
-@@ -1365,7 +1375,7 @@ def build_record_log(
+@@ -1392,7 +1402,7 @@ def build_record_log(
                  fields["item_dependencies"] = []
              continue
          if key == "Scope-Exceeded":
@@ -11999,7 +11999,7 @@ index 26f05edf2..4f61ab960 100644
              fields["scope_result"] = "exceeded"
              fields["out_of_scope_paths"] = parsed_oos
              fields["scope_exceeded_raw"] = val
-@@ -1943,7 +1953,7 @@ def convert_records(
+@@ -1970,7 +1980,7 @@ def convert_records(
          orig_text = rec_path.read_text(encoding="utf-8")
  
          # Determine id6 first so we can attach sidecar and review events for that id6.
@@ -12593,7 +12593,7 @@ index 64bfb9e8e..44375b9f4 100644
 +
 +    return artifact_row, hist_rows
 diff --git a/agent_workflows/migrations/m0001_renames.py b/agent_workflows/migrations/m0001_renames.py
-index 69c458175..fade2ba3c 100644
+index a408822fa..688acbf6e 100644
 --- a/agent_workflows/migrations/m0001_renames.py
 +++ b/agent_workflows/migrations/m0001_renames.py
 @@ -57,6 +57,10 @@ OQ02_EXCLUDED_DIRNAMES: frozenset[str] = m0001_discover.EXCLUDED_DIRNAMES
@@ -12607,7 +12607,7 @@ index 69c458175..fade2ba3c 100644
  _PROMPT_COMMENT_RE = re.compile(
      r"\A<!--\s*(?:aw-prompt|aw-managed-prompt):\s*(.*?)\s*-->", re.DOTALL
  )
-@@ -1106,6 +1110,9 @@ def plan_citation_rewrites(
+@@ -1138,6 +1142,9 @@ def plan_citation_rewrites(
      edits, warnings = artifact_refs.plan_reference_rewrites_with_warnings(
          scratch_path, name_map, scan_roots=M0001_SCAN_ROOTS
      )
@@ -12617,7 +12617,7 @@ index 69c458175..fade2ba3c 100644
      if warnings:
          raise RenameRefusalError(
              "Refused: citation planner returned ambiguity warning(s):\n"
-@@ -1155,7 +1162,7 @@ def plan_citation_rewrites(
+@@ -1187,7 +1194,7 @@ def plan_citation_rewrites(
          suffixes=artifact_core._REFERENCE_TEXT_SUFFIXES,
      )
      for fpath in scan_files:
@@ -12627,7 +12627,7 @@ index 69c458175..fade2ba3c 100644
          f_res = fpath.resolve()
          if f_res == sidecar_resolved:
 diff --git a/agent_workflows/migrations/m0001_verify.py b/agent_workflows/migrations/m0001_verify.py
-index dad37cafa..855ee3c89 100644
+index 8a15a81ec..59fedef0c 100644
 --- a/agent_workflows/migrations/m0001_verify.py
 +++ b/agent_workflows/migrations/m0001_verify.py
 @@ -26,6 +26,16 @@ from agent_workflows import (
