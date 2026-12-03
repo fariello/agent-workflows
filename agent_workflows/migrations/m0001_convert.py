@@ -950,6 +950,25 @@ def extract_inline_short_description(text: str, art_type: str) -> Optional[str]:
     return cleaned if cleaned else None
 
 
+def _split_legacy_status(raw: Optional[str]) -> Tuple[Optional[str], Optional[str]]:
+    """Split a legacy status field into ``(lowercase_token, remainder_note)``.
+
+    Returns ``(None, None)`` when ``raw`` is ``None``, non-string, or
+    empty/whitespace-only. Otherwise splits once on whitespace so internal
+    newlines and exact spacing of multi-line bullet continuations remain
+    verbatim in ``remainder_note``.
+    """
+    if not isinstance(raw, str):
+        return None, None
+    s = raw.strip()
+    if not s:
+        return None, None
+    parts = s.split(None, 1)
+    token = parts[0].lower()
+    remainder = (parts[1].strip() or None) if len(parts) > 1 else None
+    return token, remainder
+
+
 def canonical_legacy_status(art_type: str, token: Optional[str]) -> Optional[str]:
     """Canonicalize legacy status aliases for IPDs without collapsing unknown tokens.
 
@@ -1271,10 +1290,11 @@ def build_record_log(
     status: Optional[str] = None
     if not is_statusless:
         status_raw = raw_fields.get("Status") or raw_fields.get("status")
-        if isinstance(status_raw, str) and status_raw.strip():
-            toks = status_raw.strip().split()
-            if toks:
-                status = canonical_legacy_status(art_type, toks[0].lower())
+        status_tok, _ = _split_legacy_status(
+            status_raw if isinstance(status_raw, str) else None
+        )
+        if status_tok is not None:
+            status = canonical_legacy_status(art_type, status_tok)
         if not status and not is_research:
             status = record_path.parent.name
 
@@ -1318,9 +1338,16 @@ def build_record_log(
                 body_sections.append((key, str(val)))
             continue
 
+        if dest.kind == "status":
+            if art_type != "prompt":
+                _, status_note = _split_legacy_status(
+                    val if isinstance(val, str) else str(val)
+                )
+                if status_note:
+                    body_sections.append(("Status-Note", status_note))
+            continue
         if dest.kind in (
             "identity",
-            "status",
             "prompt_body",
             "comment_value",
             "body_prose",

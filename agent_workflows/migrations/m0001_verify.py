@@ -657,12 +657,11 @@ def _legacy_field_pairs_for_record(
     status: Optional[str] = None
     if not is_statusless:
         status_raw = raw_fields.get("Status") or raw_fields.get("status")
-        if isinstance(status_raw, str) and status_raw.strip():
-            toks = status_raw.strip().split()
-            if toks:
-                status = m0001_convert.canonical_legacy_status(
-                    art_type, toks[0].lower()
-                )
+        status_tok, _ = m0001_convert._split_legacy_status(
+            status_raw if isinstance(status_raw, str) else None
+        )
+        if status_tok is not None:
+            status = m0001_convert.canonical_legacy_status(art_type, status_tok)
         if not status and art_type != "research":
             status = rec_path.parent.name
 
@@ -884,9 +883,18 @@ def verify_round_trip(
             if dest is None:
                 errors.append(f"Unmapped field {key!r} in {rel_path}")
                 continue
+            if dest.kind == "status":
+                if art_type != "prompt":
+                    _, status_note = m0001_convert._split_legacy_status(
+                        val if isinstance(val, str) else str(val)
+                    )
+                    if status_note and status_note not in rewritten_text:
+                        errors.append(
+                            f"Status annotation note missing verbatim value in {rel_path}"
+                        )
+                continue
             if dest.kind in (
                 "identity",
-                "status",
                 "prompt_body",
                 "comment_value",
                 "body_prose",
