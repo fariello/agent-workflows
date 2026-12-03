@@ -1,5 +1,5 @@
 - Id: nkg7am
-- Status: graduated
+- Status: done
 - Graduated-To: metastore
 - Set: metastore
 - Work-Kind: bug
@@ -11,6 +11,7 @@
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
+- 2026-12-03 done (aw backlog): closed by aw agy run: IPD 4kxuec executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261202-metastore-350-4kxuec-preserve-legacy-status-bullet-remainder-as-status-note-body.ipd.md); evidence .aw/records/plans/executed/20261202-metastore-350-4kxuec-preserve-legacy-status-bullet-remainder-as-status-note-body.ipd.md
 - 2026-12-03 graduated (aw set): Graduated to metastore Order 350 (4kxuec)
 - 2026-12-01 created (aw backlog): m0001 drops the text after the status token in legacy Status bullets (for example 'DONE (executed 2026-07-11; see DECISIONS D47)') for 34 records, losing legacy field text that spec 4sd62s AC-10 requires be kept
 
