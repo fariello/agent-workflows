@@ -10506,7 +10506,8 @@ def check_spec_test_citations_for_text(
     from agent_workflows import artifact_meta as _meta
 
     repo_root = Path(repo_root)
-    normative_body = _meta.split_history_section(text)[0]
+    hist_section = _meta.split_history_section(text)
+    normative_body = hist_section.before_heading + "\n" + hist_section.block.body
     drift: List[_core.Drift] = []
     seen_paths: set = set()
 

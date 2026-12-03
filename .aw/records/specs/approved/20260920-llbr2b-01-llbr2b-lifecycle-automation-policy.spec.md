@@ -29,6 +29,7 @@
 
 ## Workflow history
 
+- 2026-12-03 note (aw specs): Sync retired test-file citation(s) (lern3a / heujjc)
 - 2026-11-09 note (aw specs): proofread per the technical writing standard (spec ecmw83 R-08); meaning unchanged
 - 2026-10-24 approved (aw set, --by-human): status set to approved
 
@@ -214,9 +215,9 @@ retirement and terminal writes are IN SCOPE for the policy.
 
 NOTE A STALE SIBLING. `oc_runipd.finalize_orchestrator` (`oc_runipd.py:976`) is an `aw ipd set
 executed` route with the actor `aw oc run step=orchestrator-rollup`. Its own docstring records that it
-has ZERO callers (AST-verified) and was retained because `tests/test_lane_tool_identity.py` asserted
-it as a documented `oc`-only asymmetry; that test file was deleted in `19313eed`, and the docstring at
-HEAD `ad9213cc6` now records that no live guard asserts it. Its actor is now the parenthesis-free
+has ZERO callers (AST-verified) and was retained because the retired lane-tool-identity test suite
+asserted it as a documented `oc`-only asymmetry; that test file was deleted in `19313eed7`, and the
+docstring at HEAD `ad9213cc6` now records that no live guard asserts it. Its actor is now the parenthesis-free
 `aw oc run step=orchestrator-rollup`. The policy
 must govern it if it is ever wired up, so it is listed; it is not a live advance today. The plan that
 produced this spec cited it as live (`oc_runipd.py:836-859`) and that citation is now stale in both
@@ -718,8 +719,8 @@ The predicate must be STDLIB-CHEAP and DRIVER-AGNOSTIC: it must not import a run
 will consume it, and `runner_shared`'s own module contract already states that shared code may not
 import a runner and must take host-varying data as a PARAMETER (the `HostLabels` descriptor, and
 `driver_begin`'s injected `env_builder`/`argv_builder`, are the shipped shape). `plan_readiness`
-carries the same constraint. (The draft cited `tests/test_runner_item_dependencies.py` as the guard
-policing that coupling; that file was deleted in `19313eed` and is not a live guard at HEAD
+carries the same constraint. (The draft cited the retired runner-item-dependencies test suite as the
+guard policing that coupling; that test file was deleted in `19313eed7` and is not a live guard at HEAD
 `ad9213cc6`, so the implementing Set must ship its own behavioral test that the predicate module
 imports no runner, rather than relying on one.)
 

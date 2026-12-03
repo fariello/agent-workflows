@@ -97,6 +97,41 @@ class TestCheckEngineTestCitation(unittest.TestCase):
                 "Citations inside ## Workflow history must be exempt from dangling check",
             )
 
+    def test_top_of_file_history_exempt_while_body_after_history_is_scanned(
+        self,
+    ) -> None:
+        """Case 3b: Top-of-file ## Workflow history is exempt, while ## Requirements after it is scanned."""
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = self._create_fixture_repo(pathlib.Path(tmp))
+            spec_path = (
+                repo
+                / ".aw"
+                / "records"
+                / "specs"
+                / "approved"
+                / "20261202-tst002-01-tst002-top-history.spec.md"
+            )
+            spec_text = (
+                "# Spec: Top-of-file history regression\n\n"
+                "- Date: 2026-12-02\n"
+                "- Status: approved\n"
+                "- Id: tst002\n\n"
+                "## Workflow history\n\n"
+                "- 2026-12-02 note: Retired tests/test_only_in_history.py previously passed.\n\n"
+                "## Requirements\n\n"
+                "R-01: Guarded by `tests/test_missing_after_history.py`.\n"
+            )
+
+            drifts = check_engine.check_spec_test_citations_for_text(
+                repo, spec_path, spec_text
+            )
+            self.assertEqual(len(drifts), 1)
+            finding = drifts[0]
+            self.assertEqual(finding.rule, "check.test-citation-dangling")
+            self.assertEqual(finding.severity, "error")
+            self.assertIn("tests/test_missing_after_history.py", finding.detail)
+            self.assertNotIn("tests/test_only_in_history.py", finding.detail)
+
     def test_check_types_specs_end_to_end_integration(self) -> None:
         """Case 4: check_types(repo, ['specs']) end-to-end integration surfaces the rule."""
         with tempfile.TemporaryDirectory() as tmp:

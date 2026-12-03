@@ -9,6 +9,7 @@
 
 ## Workflow history
 
+- 2026-12-03 note (aw specs): Sync retired test-file citation(s) (lern3a / heujjc)
 - 2026-11-09 note (aw specs): proofread per the technical writing standard (spec ecmw83 R-08); meaning unchanged
 - 2026-09-13 approved (aw set, --by-human): status set to approved
 - 2026-09-13 reviewed (aw set): spec-review round 1 (opencode/its_direct/pt3-claude-opus-5-1m-us): APPROVE WITH REVISIONS APPLIED; SR-201..SR-205, all five FIXED, none deferred. THE DECISION RECORD IS EXEMPLARY AND THE SPEC HAD NO ACCEPTANCE CRITERIA AT ALL: nine MUSTs, zero criteria, so Section 9's claim that seven requirements are implemented was unrefusable. Added twelve criteria with a coverage map, three marked OUTSTANDING (A-8 needs the consumer, A-9 a verdict store that does not exist, A-10 the version bump that must ship WITH the consumer). Two properties the spec argues for had nothing checking them: the byte-identical resolution of every pre-existing configuration (the 'extend, do not supersede' promise it calls 'asserted rather than assumed') and the distinct role-map provenance. R-9 was conditional on an open question living only in plan btot17, so the spec now carries it as OQ-01 with owner, ruling and closing conditions (non-blocking because R-9's typed refusal keeps the pair inexpressible). Section renumbered after MEASURING that attention's OQ regex rejects a '7a.' heading, so the question is actually counted. VERIFIED every implementation claim: ROLE_NAMES exactly six, SCHEMA_VERSION 2, ALLOWED_PROFILE_KEYS unwidened, 131 passed in 2.42s, and zero runner_profiles hits in agy_runipd.py confirming the OC-only reach. Recorded a naming hazard: host_adapters defines a disjoint closed set also called roles.
@@ -111,9 +112,11 @@ with no rule saying which wins, which is the "two switches for one behavior" def
 precedence chains exist to prevent.
 
 There is also a scope reason, recorded because it is the kind of thing that later looks arbitrary:
-per-profile placement would have widened `ALLOWED_PROFILE_KEYS`, which is pinned literally in
-`tests/test_runner_profiles_e2e.py` and enumerated in user-facing prose in `docs/runner-profiles.md`,
-neither of which `btot17` declared in `Scope-Paths`. The top-level shape needed neither.
+per-profile placement would have widened `ALLOWED_PROFILE_KEYS`, which is verified in
+`tests/test_runner_profiles.py` (and was pinned literally in the retired runner-profiles end-to-end
+suite, removed in `19313eed7`) and enumerated in user-facing prose in `docs/runner-profiles.md`;
+`btot17` declared neither that retired end-to-end suite nor `docs/runner-profiles.md` in `Scope-Paths`.
+The top-level shape needed neither.
 
 EACH VALUE IS A PROFILE REFERENCE, for `verify_with`'s reason exactly, and a dangling role reference
 is REFUSED AT LOAD by `_validate_referential_integrity`.

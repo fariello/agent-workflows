@@ -18,6 +18,7 @@
 
 ## Workflow history
 
+- 2026-12-03 note (aw specs): Sync retired test-file citation(s) (lern3a / heujjc)
 - 2026-11-09 note (aw specs): proofread per the technical writing standard (spec ecmw83 R-08); meaning unchanged
 - 2026-10-07 note (aw specs): OQ-01 partially applied (plan l1xkrr): row grammar held as one datum in ipd_lint with _ORCH_ROW_RE, ORCH_ROW_CANONICAL and scaffold row derived from it; refusal message was already rendered from one place (F-03); prose copies (plan-review-long, spec r07vma R1a) and absent doc surface survive outside reach; OQ-01 remains open.
 - 2026-10-06 note (aw specs): AMENDED 2026-10-04 (plan hm1h3l, Set gradcover): R9's probe bullet records the quoted-evidence answer and named-child credit, and both controls now feed the 25kzda 2.5d review-readiness function; Section 3a limit 1 updated; limit 5 rewritten because the omitted-final-child case is now detected by 25kzda 2.5d.
@@ -438,9 +439,11 @@ quoting this document.
    multi-violation queue's output showing all findings before the exit.
 9. The model probe STILL RUNS and still blocks, and the shape check did not displace it. Evidence: a
    queued orchestrator whose ROWS all conform but which carries an obligation in its continuation lines or
-   its `## Completion criteria` section is still refused, plus `tests/test_orchestrator_probe.py` passing
-   UNEDITED, plus `grep` showing the probe's seven functions intact. This criterion inverts the draft's
-   criterion 7 and is the pin for SR-001.
+   its `## Completion criteria` section is still refused, plus the surviving split probe test modules
+   (`tests/test_orchestrator_probe_payload.py`, `tests/test_orchestrator_probe_scope.py`, and
+   `tests/test_orchestrator_probe_quotes.py`, which replaced the retired single-file orchestrator probe
+   suite removed in `19313eed7`) passing, plus `grep` showing the probe's seven functions intact. This
+   criterion inverts the draft's criterion 7 and is the pin for SR-001.
 10. The shape check's REFUSAL and the probe's REFUSAL are distinguishable to an operator, so a human
     reading a refused run knows which control fired and therefore which remedy applies. Evidence: both
     messages, side by side, naming different rule ids.
