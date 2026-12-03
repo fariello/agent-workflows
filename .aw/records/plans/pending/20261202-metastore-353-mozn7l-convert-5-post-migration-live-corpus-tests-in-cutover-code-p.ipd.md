@@ -2,11 +2,12 @@
 
 - Date: 2026-12-02
 - Kind: child
-- Concern: During rehearsal plan `5qyba0` (`run-20261202T185923Z-2748870`), 5 live-corpus tests failed in post-migration `make test-all` on the migrated schema-2 clone because they still inspect migrated `.aw/records/` Markdown files for removed legacy inline bullet metadata or `## Workflow history` sections instead of reading schema-2 logs through `artifact_meta` (backlog `wi0btu`): (1) `tests/test_ipd_lint.py::ReadinessRequiredTests::test_every_nonterminal_plan_at_gated_status_carries_readiness` calls `ipd_lint.lint_text` without log state (50 false `IPD-M113` failures); (2) `tests/test_orchestrator_shape_composed.py::TestSetBaselineAndCriterion4::test_parent_d1u4sy_rows_conform_and_coexist_with_cross_child_dependencies` calls `ipd_lint.orchestrator_row_conformance(text)` without log state (`len(res.rows) == 0`); (3) `tests/test_fixfirst_end_to_end.py::TestFixFirstEndToEnd::test_e05_spec_5_5_table_owner_ids_resolve` regexes `- Order:` and `- Set:` from raw plan Markdown in `_spec_5_5_owner_problems_scan`; (4) `tests/test_history_order.py::DerivationIsUnchangedTests::test_whole_tree_derivation_is_unchanged` reads `loose_id` and `ipd_lifecycle.derive_plan_status(text)` from raw migrated terminal plan text instead of log history; and (5) `tests/test_review_record_classifier.py::TestPerItemRegression::test_ycg597_tooled_line_does_not_shadow_a_reject` passes `REPO_ROOT` to `plan_readiness.approval_refusals(REPO_ROOT, "fixture.ipd.md", plan_text=text)`, causing the real migrated `.aw/records/meta/ycg597.jsonl` in `REPO_ROOT` to shadow the in-memory `plan_text` fixture.
-- Scope: Strictly inside an isolated `HEAD`-based scratch worktree (`.aw/state/mozn7l/scratch`) with `.aw/system/cutover/metastore-docs.cutover.patch` and `.aw/system/cutover/metastore-code.cutover.patch` applied, update those 5 live-corpus tests to work cleanly on both migrated schema-2 repositories (reading metadata/history via `artifact_meta` or using an isolated temp `repo_root` for in-memory fixtures), verify all 5 modules pass on a schema-2 migrated copy (and pass `ruff 0.4.4` check/format), regenerate `.aw/system/cutover/metastore-code.cutover.patch` cleanly against `$BASE`, remove the scratch worktree, and verify cutover patch guards and bare core pytest on `main`. Make no live edits to those 5 test modules on `main`.
+- Concern: During rehearsal plan `5qyba0` (`run-20261202T185923Z-2748870`), 5 live-corpus tests failed in post-migration `make test-all` on the migrated schema-2 clone because they still inspect migrated `.aw/records/` Markdown files for removed legacy inline bullet metadata or `## Workflow history` sections, or pass `REPO_ROOT` whose migrated logs shadow synthetic in-memory fixtures (backlog `wi0btu`): (1) `tests/test_ipd_lint.py::ReadinessRequiredTests.test_every_nonterminal_plan_at_gated_status_carries_readiness` calls `ipd_lint.lint_text` without log state (50 false `IPD-M113` failures); (2) `tests/test_orchestrator_shape_composed.py::TestSetBaselineAndCriterion4.test_parent_d1u4sy_rows_conform_and_coexist_with_cross_child_dependencies` calls `ipd_lint.orchestrator_row_conformance(text)` without log state (`len(res.rows) == 0`) and asserts raw inline `"Item-Dependencies: ..."` text on `h9cbn4`; (3) `tests/test_fixfirst_end_to_end.py::TestFixFirstEndToEnd.test_e05_spec_5_5_table_owner_ids_resolve` (and `test_e05_spec_5_5_checker_rejects_stale_owner`) regex-matches `- Order:` and `- Set:` and reads `loose_status` from raw plan Markdown in `_spec_5_5_owner_problems_scan`; (4) `tests/test_history_order.py::DerivationIsUnchangedTests.test_whole_tree_derivation_is_unchanged` reads `loose_id` and `ipd_lifecycle.derive_plan_status(text)` from raw migrated terminal plan text instead of schema-2 mirror identity and log history; and (5) `tests/test_review_record_classifier.py::TestPerItemRegression` (and `TestClearedNoGoVerdictShapes.test_a3ugp1_and_sibling_shapes_approval_refusals`) passes `REPO_ROOT` to `plan_readiness.approval_refusals(...)`, causing real migrated `.aw/records/meta/<id6>.jsonl` logs (`ycg597.jsonl`, `nwrb0j.jsonl`, `gv36a7.jsonl`, `a3ugp1.jsonl`) in `REPO_ROOT` to shadow synthetic in-memory `plan_text` fixtures.
+- Scope: Create an isolated `HEAD`-based scratch worktree (`.aw/state/mozn7l/scratch`) with `.aw/system/cutover/metastore-docs.cutover.patch` and `.aw/system/cutover/metastore-code.cutover.patch` applied. Update those 5 test modules inside the scratch worktree so each passes on migrated schema-2 repositories without introducing any new pre-migration schema-1 refusal outside `x1mmdp` F-03 during `5qyba0` E-02 and `cxxmyv` E-09. Format and lint all 5 modified files with pre-commit-cache `ruff 0.4.4`, verify both unmigrated schema-1 and migrated schema-2 behavior inside scratch with `AW_NO_REEXEC=1 PYTHONPATH=.`, regenerate `.aw/system/cutover/metastore-code.cutover.patch` against `$BASE`, confirm only those 5 test modules changed in the patch diff, and remove the scratch worktree. Finally, verify the cutover patch guards and bare core `pytest` in the executing checkout. Make no live edits to the 5 test modules in the executing checkout.
 - Scope-Paths: .aw/records/plans/pending/20261202-metastore-353-mozn7l-convert-5-post-migration-live-corpus-tests-in-cutover-code-p.ipd.md, .aw/system/cutover/metastore-code.cutover.patch
 - Item-Dependencies: executed:heujjc
-- Status: to-review
+- Status: reviewed
+- Readiness: go-pending-approval
 - Review-Depth: standard
 - Short-Description: Convert 5 live-corpus tests in metastore-code.cutover.patch to read schema-2 metadata logs under ruff 0.4.4
 - Work-Kind: bug
@@ -24,12 +25,14 @@
 
 ## Workflow history
 
+- 2026-12-03 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
+- 2026-12-03 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
 - 2026-12-03 to-review (aw set): Authored review-ready metastore closeout prerequisite plan ahead of 5qyba0 and cxxmyv
 - 2026-12-03 draft (antigravity/gemini): created.
 
 ## Goal
 
-Update the 5 post-migration live-corpus tests inside `.aw/system/cutover/metastore-code.cutover.patch` so all 5 pass cleanly against migrated schema-2 `.aw/records/meta/<id6>.jsonl` logs without weakening any regression guard.
+Update the 5 post-migration live-corpus test modules inside `.aw/system/cutover/metastore-code.cutover.patch` so all 5 pass against migrated schema-2 `.aw/records/meta/<id6>.jsonl` logs without weakening any regression guard and without adding any unlisted pre-migration schema-1 refusal outside `x1mmdp` F-03 during `5qyba0` E-02 and `cxxmyv` E-09.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -42,29 +45,31 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Expected outcome: Scratch worktree cleanly holds `HEAD` + docs patch (`BASE`) + code patch ready for targeted edits.
   - Execution state: pending
 
-- [ ] E-02 Inside `.aw/state/mozn7l/scratch`, update the first 3 live-corpus tests to read schema-2 log metadata through `artifact_meta` / `ipd_lint`:
-  1. `tests/test_ipd_lint.py::ReadinessRequiredTests::test_every_nonterminal_plan_at_gated_status_carries_readiness`: use `L.lint_file(plan, checkpoint="author")` (or load `state` via `artifact_meta.read_state` / `artifact_meta.read` and pass `doc=L.parse(text, state=state)` into `L.lint_text`) inside `artifact_meta.scan_once()` so `Readiness` is loaded from `.aw/records/meta/<id6>.jsonl` on migrated plans.
-  2. `tests/test_orchestrator_shape_composed.py::TestSetBaselineAndCriterion4::test_parent_d1u4sy_rows_conform_and_coexist_with_cross_child_dependencies`: load `d1u4sy`'s `artifact_meta.State` (`artifact_meta.read("d1u4sy", ...)` or `ipd_lint.lint_file` / `lint.parse(text, state=state)`) and pass `doc=doc` into `lint.orchestrator_row_conformance(text, doc=doc)` (and read `h9cbn4`'s dependencies via `artifact_meta.State` / log metadata if `h9cbn4` also reads inline bullets).
-  3. `tests/test_fixfirst_end_to_end.py::_spec_5_5_owner_problems_scan`: read `order`, `set`, and `status` from `artifact_meta.read(cited_id, project_context=...)` (inside the already-open `artifact_meta.scan_once()` context) instead of regex-matching `- Order:` and `- Set:` in raw migrated plan Markdown.
+- [ ] E-02 Inside `.aw/state/mozn7l/scratch`, update the first 3 live-corpus tests to read schema-2 log metadata through canonical `artifact_meta` and `ipd_lint` APIs while preserving pre-migration schema-1 compatibility for non-F-03 tests:
+  1. `tests/test_ipd_lint.py::ReadinessRequiredTests.test_every_nonterminal_plan_at_gated_status_carries_readiness`: check `(migrations_chain.read_metadata_schema(REPO_ROOT) or 1) >= 2` (importing `agent_workflows.migrations.chain` as `migrations_chain` and `agent_workflows.selectors` as `selectors`). When schema >= 2, wrap the loop in `with selectors.scan_once(), _meta.scan_once(), _meta.ephemeral_if_uninitialized():` and call `L.lint_file(plan, checkpoint="author", suppress_s408=True)` so `ipd_lint._meta_context_and_state_map` caches the `State` map once and loads `Readiness` from `.aw/records/meta/<id6>.jsonl`. When schema < 2, keep `L.lint_text(text, checkpoint="author", directory=plan.parent.name)` so `5qyba0` E-02 and `cxxmyv` E-09 stay green (this test is not in `x1mmdp` F-03).
+  2. `tests/test_orchestrator_shape_composed.py::TestSetBaselineAndCriterion4.test_parent_d1u4sy_rows_conform_and_coexist_with_cross_child_dependencies`: check `(migrations_chain.read_metadata_schema(REPO_ROOT) or 1) >= 2`. When schema >= 2, wrap in `with artifact_meta.scan_once(), artifact_meta.ephemeral_if_uninitialized():` using `ctx = artifact_meta.legacy_context(REPO_ROOT)`; load `parent_state = artifact_meta.read("d1u4sy", project_context=ctx)`, parse `doc = lint.parse(text, state=parent_state, path=parent_path)`, call `lint.orchestrator_row_conformance(text, doc=doc)`, load `child_state = artifact_meta.read("h9cbn4", project_context=ctx)`, and assert `{edge["raw"] for edge in child_state.fields["item_dependencies"]}` equals `{"executed:dpdyed", "executed:r3xk1f", "executed:0xmk4e", "executed:68uhp0"}`. When schema < 2, preserve the legacy `lint.orchestrator_row_conformance(text)` and inline `Item-Dependencies:` check so `5qyba0` E-02 and `cxxmyv` E-09 stay green (this test is not in `x1mmdp` F-03).
+  3. `tests/test_fixfirst_end_to_end.py::_spec_5_5_owner_problems_scan`: inside the existing `selectors.scan_once(), _meta.scan_once(), _meta.ephemeral_if_uninitialized()` context, load `plan_state = _meta.read(cited_id, project_context=_meta.legacy_context(repo_root))` and read `plan_state.order_nn` (int), `plan_state.set_id` (str), and `plan_state.status` (str) instead of regex-matching `- Order:` and `- Set:` or reading `loose_status` from raw plan Markdown. This fixes both `test_e05_spec_5_5_table_owner_ids_resolve` and `test_e05_spec_5_5_checker_rejects_stale_owner` (both are already listed in `x1mmdp` F-03 rows 12 and 13 for pre-migration schema-1 refusal).
   - Depends on: E-01
-  - Expected outcome: All 3 live-corpus tests read real log metadata (`Readiness`, `Kind`, `Order`, `Set`, `Status`, `Item-Dependencies`) from `.aw/records/meta/<id6>.jsonl` on a migrated schema-2 tree.
+  - Expected outcome: All 3 live-corpus tests read real log metadata (`readiness`, `kind`, `order_nn`, `set_id`, `status`, `item_dependencies`) from `.aw/records/meta/<id6>.jsonl` on a migrated schema-2 tree, while the 2 non-F-03 tests remain green on unmigrated schema-1.
   - Execution state: pending
 
-- [ ] E-03 Inside `.aw/state/mozn7l/scratch`, update the remaining 2 live-corpus tests:
-  1. `tests/test_history_order.py::_compare_plan_derivations`: inside `artifact_meta.scan_once()` and `artifact_meta.ephemeral_if_uninitialized()`, resolve each terminal plan's `id6` from `artifact_meta.read_front_matter(text)` (or `artifact_meta.read_by_path`), and derive its status from its schema-2 event log (`artifact_meta.history(id6, ...)` / `il.derive_status_from_events` over the logged legacy/transition history lines) so the live derivation is faithfully compared against `tests/fixtures/derive_plan_status_baseline.json` (preserving the `>= 700` size floor and `>= 95%` coverage check).
-  2. `tests/test_review_record_classifier.py::TestPerItemRegression` (`test_ycg597_tooled_line_does_not_shadow_a_reject`, `test_nwrb0j_review_word_label_on_a_non_review_act_is_not_a_verdict`, and `test_gv36a7_out_of_vocab_verdict_is_unknown_not_negative`): pass an isolated temporary directory (via `tempfile.TemporaryDirectory()`) instead of `REPO_ROOT` to `plan_readiness.approval_refusals(...)` (and write log-backed fixtures in that temp directory if `approval_refusals` reads schema-2 logs) so real migrated logs under `REPO_ROOT/.aw/records/meta/` (specifically `ycg597.jsonl`) never shadow the synthetic in-memory test fixture.
+- [ ] E-03 Inside `.aw/state/mozn7l/scratch`, update the remaining 2 test modules:
+  1. `tests/test_history_order.py::_compare_plan_derivations`: check `(migrations_chain.read_metadata_schema(root) or 1) >= 2` (reusing the existing `migrations_chain` import). When schema >= 2, wrap the scan in `with artifact_meta.scan_once(), artifact_meta.ephemeral_if_uninitialized():` with `ctx = artifact_meta.legacy_context(root)`, resolve each terminal plan's `id6` via `artifact_meta.read_mirror_id6(text) or artifact_meta.read_text(text).id6 or None`, read `events = artifact_meta.history(id6, project_context=ctx)`, reconstruct the migrated legacy history lines (`[str(ev["line"]) for ev in events if ev.get("op") == "legacy" and ev.get("source") == "history" and ev.get("line")]`) through `il._plan_status_events("## Workflow history\n\n" + "\n".join(legacy_lines) + "\n")` (preserving newest-first reversal), append any post-migration `op == "transition"` events as `(str(ev.get("at") or "")[:10], str(ev.get("to") or ""), str(ev.get("actor") or ""))`, and pass the oldest-first `(date, status, actor)` list to `il.derive_status_from_events(...)`. When schema < 2, keep `id6 = artifact_meta.read_text(text).loose_id` and `derived = il.derive_plan_status(text)` so `5qyba0` E-02 and `cxxmyv` E-09 stay green (this test is not in `x1mmdp` F-03). Preserve the `>= 700` baseline floor and `>= 95%` coverage check in `test_whole_tree_derivation_is_unchanged`.
+  2. `tests/test_review_record_classifier.py::TestPerItemRegression` (`test_ycg597_tooled_line_does_not_shadow_a_reject`, `test_nwrb0j_review_word_label_on_a_non_review_act_is_not_a_verdict`, and `test_gv36a7_out_of_vocab_verdict_is_unknown_not_negative`) and `TestClearedNoGoVerdictShapes.test_a3ugp1_and_sibling_shapes_approval_refusals`: pass an isolated empty `Path(td)` from `tempfile.TemporaryDirectory()` instead of `REPO_ROOT` to `plan_readiness.approval_refusals(...)`. Because `plan_readiness._read_readiness_and_review` falls back to inline `newest_verdict(plan_text)` when `meta/<id6>.jsonl` does not exist in `repo_root`, an empty temp directory prevents real migrated backlog logs in `REPO_ROOT/.aw/records/meta/` (`ycg597.jsonl`, `nwrb0j.jsonl`, `gv36a7.jsonl`, and `a3ugp1.jsonl`) from shadowing synthetic in-memory fixtures on both schema-1 and schema-2 repositories.
   - Depends on: E-01
-  - Expected outcome: Both `tests/test_history_order.py` and `tests/test_review_record_classifier.py` pass cleanly on a migrated schema-2 repository with all regression assertions intact.
+  - Expected outcome: Both `tests/test_history_order.py` and `tests/test_review_record_classifier.py` pass on both unmigrated schema-1 and migrated schema-2 repositories with all regression assertions intact.
   - Execution state: pending
 
-### Task group 2: verify under `ruff 0.4.4` and against migrated fixtures, regenerate code patch, and validate
+### Task group 2: verify under `ruff 0.4.4` and dual-schema probes, regenerate code patch, and validate
 
 - [ ] E-04 Inside `.aw/state/mozn7l/scratch`:
-  1. Format and lint all 5 modified test files using **`ruff 0.4.4`** (from pre-commit cache, matching `.pre-commit-config.yaml` `rev: v0.4.4`), verifying `ruff check`, `ruff check --select F811 --target-version py312`, `ruff format --check`, EOF newline, and trailing-whitespace all pass with 0 findings.
-  2. Verify each of the 5 updated tests passes on schema-2 log-backed fixtures (for example running `pytest` on all 5 modules in scratch where non-live-corpus tests pass and running a focused migrated-corpus probe on `test_every_nonterminal_plan_at_gated_status_carries_readiness`, `test_parent_d1u4sy_rows_conform_and_coexist_with_cross_child_dependencies`, `test_e05_spec_5_5_table_owner_ids_resolve`, `test_whole_tree_derivation_is_unchanged`, and `test_ycg597_tooled_line_does_not_shadow_a_reject` against a temp migrated subset/clone or verifying schema-2 log resolution without failing on schema-1 live `REPO_ROOT`).
-  3. Stage all scratch changes (`git -C .aw/state/mozn7l/scratch add -A`), regenerate `.aw/system/cutover/metastore-code.cutover.patch` via `git -C .aw/state/mozn7l/scratch diff --cached --binary "$BASE" > .aw/system/cutover/metastore-code.cutover.patch`, and remove `.aw/state/mozn7l/scratch` via `git worktree remove --force .aw/state/mozn7l/scratch`.
+  1. Locate the pre-commit-cache `ruff 0.4.4` binary matching `.pre-commit-config.yaml` (`rev: v0.4.4`; bare `ruff` on `PATH` is newer and MUST NOT be used), confirm `"$RUFF" --version` prints `ruff 0.4.4`, and verify `check`, `check --select F811 --target-version py312`, `format --check`, end-of-file newline, and trailing-whitespace all pass with 0 findings on all 5 modified test files.
+  2. With `AW_NO_REEXEC=1 PYTHONPATH=.` inside `.aw/state/mozn7l/scratch`, verify BOTH schema regimes:
+     - **Unmigrated schema-1 check (`5qyba0` E-02 / `cxxmyv` E-09 invariant):** run `pytest -o addopts="" -m ""` on `tests/test_ipd_lint.py`, `tests/test_orchestrator_shape_composed.py`, `tests/test_history_order.py`, and `tests/test_review_record_classifier.py` (confirming 0 failures across all 4 modules, including the live-corpus tests), and confirm `tests/test_fixfirst_end_to_end.py` fails only on the 2 expected `x1mmdp` F-03 `MetadataSchemaError` tests (`test_e05_spec_5_5_table_owner_ids_resolve` and `test_e05_spec_5_5_checker_rejects_stale_owner`).
+     - **Migrated schema-2 probe:** run a focused verification against a temporary migrated schema-2 repository/subset (with `metadata_schema: 2` and real `m0001_convert`-generated `.aw/records/meta/<id6>.jsonl` logs, without mutating `REPO_ROOT`) confirming all 5 updated tests (plus `test_e05_spec_5_5_checker_rejects_stale_owner` and `test_a3ugp1_and_sibling_shapes_approval_refusals`) exercise their schema-2 branches and pass with 0 failures.
+  3. Stage all scratch changes (`git -C .aw/state/mozn7l/scratch add -A`), regenerate `.aw/system/cutover/metastore-code.cutover.patch` via `git -C .aw/state/mozn7l/scratch diff --cached --binary "$BASE" > .aw/system/cutover/metastore-code.cutover.patch`, verify `git diff -- .aw/system/cutover/metastore-code.cutover.patch` touches only hunks for the 5 named test files, and remove `.aw/state/mozn7l/scratch` via `git worktree remove --force .aw/state/mozn7l/scratch`.
   - Depends on: E-02, E-03
-  - Expected outcome: Regenerated `.aw/system/cutover/metastore-code.cutover.patch` passes `ruff 0.4.4` and schema-2 verification for all 5 tests, and `.aw/state/mozn7l/scratch` is removed.
+  - Expected outcome: Regenerated `.aw/system/cutover/metastore-code.cutover.patch` passes `ruff 0.4.4`, passes unmigrated schema-1 and migrated schema-2 verification for all 5 test modules, modifies only those 5 test files in the patch diff, and `.aw/state/mozn7l/scratch` is removed.
   - Execution state: pending
 
 - [ ] E-05 In the executing checkout, confirm `git status --short` shows only `- Scope-Paths:` modified, run `python3 -m pytest tests/test_metastore_cutover_patch.py tests/test_metastore_cutover_code_patch.py`, and run the bare core test suite (`python3 -m pytest`).
@@ -74,23 +79,38 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Project conventions discovered (Step 0)
 
-- All 5 test files (`tests/test_ipd_lint.py`, `tests/test_orchestrator_shape_composed.py`, `tests/test_fixfirst_end_to_end.py`, `tests/test_history_order.py`, `tests/test_review_record_classifier.py`) already have hunks in `.aw/system/cutover/metastore-code.cutover.patch`; these 5 specific live-corpus methods were skipped during pre-migration testing because `REPO_ROOT` is still schema 1 before `cxxmyv`.
-- `agent_workflows/ipd_lint.py::parse(text, *, state=...)` and `lint_file(path, ...)` load metadata from `artifact_meta` logs when `state` is supplied or `lint_file` is used; calling `lint_text(text)` or `orchestrator_row_conformance(text)` without `state`/`doc` sees only the two-key YAML mirror (`id`, `status`).
-- `.pre-commit-config.yaml` pins `ruff-pre-commit` at `rev: v0.4.4`; every edited test file inside `.aw/system/cutover/metastore-code.cutover.patch` must be formatted with `ruff 0.4.4`.
+- All 5 test files (`tests/test_ipd_lint.py`, `tests/test_orchestrator_shape_composed.py`, `tests/test_fixfirst_end_to_end.py`, `tests/test_history_order.py`, `tests/test_review_record_classifier.py`) already have hunks in `.aw/system/cutover/metastore-code.cutover.patch`. These specific live-corpus and in-memory regression methods were missed during pre-migration testing because `REPO_ROOT` is still schema 1 before `cxxmyv`.
+- `5qyba0` E-02 and `cxxmyv` E-09 run `make test-all` on the switched, unmigrated schema-1 tree and permit ONLY the 25 `MetadataSchemaError` failures listed in `x1mmdp` F-03. Of these 5 modules, only `tests/test_fixfirst_end_to_end.py::TestFixFirstEndToEnd.test_e05_spec_5_5_table_owner_ids_resolve` and `test_e05_spec_5_5_checker_rejects_stale_owner` appear in `x1mmdp` F-03 (rows 12 and 13). The other 4 modules must pass on both schema 1 and schema 2; use `(migrations_chain.read_metadata_schema(root) or 1) >= 2` because `agent_workflows/migrations/chain.py::read_metadata_schema` returns `None` when `metadata_schema` is absent on schema 1.
+- `agent_workflows/ipd_lint.py::parse(text, *, state=..., path=...)` and `lint_file(path, ...)` load metadata from `artifact_meta` logs when `state` is supplied or `lint_file` is used; `ipd_lint._meta_context_and_state_map` caches the repo-wide IPD `State` map in `selectors.current_scan_cache()`, so multi-plan loops using `lint_file` must open `selectors.scan_once()` alongside `artifact_meta.scan_once()` and `artifact_meta.ephemeral_if_uninitialized()`.
+- `agent_workflows/migrations/m0001_convert.py` stores migrated `## Workflow history` lines verbatim in file order as `{"op": "legacy", "source": "history", "position": pos, "line": raw_line}` events and stores `- Item-Dependencies:` in `fields["item_dependencies"]` as edge dicts containing `"raw"`. `agent_workflows/plan_readiness.py::_read_readiness_and_review` falls back to inline `newest_verdict(plan_text)` when `meta/<id6>.jsonl` does not exist in `repo_root`.
+- `.pre-commit-config.yaml` pins `ruff-pre-commit` at `rev: v0.4.4` (bare `ruff` on `PATH` is newer). Every edited test file inside `.aw/system/cutover/metastore-code.cutover.patch` must be linted and formatted with the pre-commit-cache `ruff 0.4.4` binary. Scratch Python/pytest invocations must set `AW_NO_REEXEC=1 PYTHONPATH=.` so Python imports the patched `agent_workflows` from scratch rather than the unpatched checkout.
 
 ## Findings
 
 | Id | Evidence | Finding |
 |---|---|---|
-| F-01 | `5qyba0` rehearsal run `run-20261202T185923Z-2748870` (`183-5qyba0.json`, backlog `wi0btu`) | Five live-corpus tests failed on the migrated schema-2 clone because they parsed migrated `.ipd.md` text directly for legacy inline bullets/history or passed `REPO_ROOT` (whose migrated `ycg597.jsonl` log shadowed an in-memory fixture). |
+| F-01 | `5qyba0` rehearsal run `run-20261202T185923Z-2748870` (`183-5qyba0.json`, backlog `wi0btu`), `tests/test_orchestrator_shape_composed.py::TestSetBaselineAndCriterion4.test_parent_d1u4sy_rows_conform_and_coexist_with_cross_child_dependencies:391-395`, `tests/test_review_record_classifier.py::TestPerItemRegression:45-128`, `tests/test_review_record_classifier.py::TestClearedNoGoVerdictShapes.test_a3ugp1_and_sibling_shapes_approval_refusals:219-232` | Five live-corpus test modules failed or shadowed fixtures on the migrated schema-2 clone because they parsed migrated `.ipd.md` text directly for legacy inline bullets or history (`test_ipd_lint.py`, `test_orchestrator_shape_composed.py` including `h9cbn4`'s inline `Item-Dependencies:` check, `test_fixfirst_end_to_end.py`, `test_history_order.py`) or passed `REPO_ROOT` whose migrated backlog logs (`ycg597.jsonl`, `nwrb0j.jsonl`, `gv36a7.jsonl`, `a3ugp1.jsonl`) shadowed synthetic in-memory fixtures (`test_review_record_classifier.py`). |
 
 ## Proposed changes (ordered, validatable)
 
 1. E-01: Build `.aw/state/mozn7l/scratch` on `HEAD` + docs patch (`BASE`) + code patch.
-2. E-02: Update `tests/test_ipd_lint.py`, `tests/test_orchestrator_shape_composed.py`, and `tests/test_fixfirst_end_to_end.py` in scratch to load log state via `artifact_meta` / `lint_file`.
-3. E-03: Update `tests/test_history_order.py` and `tests/test_review_record_classifier.py` in scratch for schema-2 log derivation and temp-repo fixture isolation.
-4. E-04: Verify `ruff 0.4.4` and schema-2 behavior in scratch, regenerate `.aw/system/cutover/metastore-code.cutover.patch` against `$BASE`, and remove scratch.
-5. E-05: Verify `git status --short`, both cutover patch guards, and bare core pytest on `main`.
+2. E-02: Update `tests/test_ipd_lint.py`, `tests/test_orchestrator_shape_composed.py`, and `tests/test_fixfirst_end_to_end.py` in scratch to read schema-2 log metadata through `lint_file` / `artifact_meta.read` while preserving schema-1 compatibility on non-F-03 tests.
+3. E-03: Update `tests/test_history_order.py` and `tests/test_review_record_classifier.py` in scratch for schema-2 mirror/history derivation (with schema-1 compatibility) and empty temp-directory fixture isolation across `TestPerItemRegression` and `TestClearedNoGoVerdictShapes`.
+4. E-04: Verify pre-commit-cache `ruff 0.4.4`, unmigrated schema-1 compatibility, and migrated schema-2 behavior in scratch with `AW_NO_REEXEC=1 PYTHONPATH=.`, regenerate `.aw/system/cutover/metastore-code.cutover.patch` against `$BASE`, confirm only the 5 test files changed in the patch diff, and remove scratch.
+5. E-05: Verify `git status --short`, both cutover patch guards, and bare core `pytest` in the executing checkout.
+
+```mermaid
+flowchart TD
+    E01["E-01: Create scratch worktree with docs (BASE) and code patches"] --> E02["E-02: Update test_ipd_lint, test_orchestrator_shape_composed, test_fixfirst_end_to_end"]
+    E01 --> E03["E-03: Update test_history_order and test_review_record_classifier"]
+    E02 --> E04["E-04: Verify ruff 0.4.4, schema-1 and schema-2 probes"]
+    E03 --> E04
+    E04 --> G{"All checks clean and only 5 test files changed?"}
+    G -->|No| FIX["Fix in scratch and re-verify"]
+    FIX --> E04
+    G -->|Yes| REGEN["Regenerate code patch against BASE and remove scratch"]
+    REGEN --> E05["E-05: Run cutover patch guards and bare core pytest in executing checkout"]
+```
 
 ## Deferred / out of scope (with reason)
 
@@ -102,16 +122,16 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ## Scope check
 
 - Over-scope: none. Edits only `.aw/system/cutover/metastore-code.cutover.patch` (the 5 named test modules) and this plan.
-- Under-scope: none. Covers all 5 post-migration live-corpus test failures reported in backlog `wi0btu`.
+- Under-scope: none. Covers all 5 post-migration live-corpus test failures reported in backlog `wi0btu` plus the adjacent `h9cbn4` inline-bullet assertion and `a3ugp1` log-shadowing fixture in the same test modules.
 
 ## Required tests / validation
 
-- Inside `.aw/state/mozn7l/scratch` (E-04): `ruff 0.4.4` `check`, `check --select F811 --target-version py312`, `format --check` on all 5 files, plus pytest verification of all 5 updated tests on schema-2 fixtures/logs
-- On `main` (E-05): `python3 -m pytest tests/test_metastore_cutover_patch.py tests/test_metastore_cutover_code_patch.py` and bare `python3 -m pytest`
+- Inside `.aw/state/mozn7l/scratch` (E-04): pre-commit-cache `ruff 0.4.4` (`--version`, `check`, `check --select F811 --target-version py312`, `format --check`), plus `AW_NO_REEXEC=1 PYTHONPATH=.` `pytest` verification on both the unmigrated schema-1 scratch tree (0 failures on the 4 non-F-03 modules; only the 2 F-03 refusals on `test_fixfirst_end_to_end.py`) and migrated schema-2 log-backed fixtures for all 5 updated tests
+- In the executing checkout (E-05): `python3 -m pytest tests/test_metastore_cutover_patch.py tests/test_metastore_cutover_code_patch.py` and bare `python3 -m pytest`
 
 ## Spec / documentation sync
 
-- N/A: Test-only cutover patch updates aligning 5 live-corpus tests with spec `4sd62s` schema-2 metadata storage.
+- N/A: Test-only cutover patch updates aligning 5 live-corpus test modules with spec `4sd62s` schema-2 metadata storage.
 
 ## Open questions
 
@@ -127,17 +147,17 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: paste `git -C .aw/state/mozn7l/scratch diff -- tests/test_ipd_lint.py tests/test_orchestrator_shape_composed.py tests/test_fixfirst_end_to_end.py` showing log-aware metadata reads for all 3 tests.
+  - Required evidence: paste `git -C .aw/state/mozn7l/scratch diff -- tests/test_ipd_lint.py tests/test_orchestrator_shape_composed.py tests/test_fixfirst_end_to_end.py` showing schema-2 log metadata reads (`lint_file` inside `selectors.scan_once()` + `_meta.scan_once()`, `artifact_meta.read` for `d1u4sy` and `h9cbn4`, `artifact_meta.read` in `_spec_5_5_owner_problems_scan`) and schema-1 preservation for the 2 non-F-03 tests.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: paste `git -C .aw/state/mozn7l/scratch diff -- tests/test_history_order.py tests/test_review_record_classifier.py` showing schema-2 log derivation in `_compare_plan_derivations` and isolated temp `repo_root` in `TestPerItemRegression`.
+  - Required evidence: paste `git -C .aw/state/mozn7l/scratch diff -- tests/test_history_order.py tests/test_review_record_classifier.py` showing schema-2 mirror/history derivation (with schema-1 preservation) in `_compare_plan_derivations` and isolated empty temp `repo_root` in both `TestPerItemRegression` and `TestClearedNoGoVerdictShapes`.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-04 validates E-04
-  - Required evidence: paste `ruff --version` (`0.4.4`) check/format outputs (exit 0), scratch-tree schema-2 test verification output for all 5 updated tests (0 failed), `git diff --stat -- .aw/system/cutover/metastore-code.cutover.patch`, and `git worktree list` confirming `.aw/state/mozn7l/scratch` was removed.
+  - Required evidence: paste pre-commit-cache `ruff --version` (`ruff 0.4.4`) and check/F811/format outputs (exit 0), `AW_NO_REEXEC=1 PYTHONPATH=.` scratch-tree unmigrated schema-1 test output (0 failed on the 4 non-F-03 modules; only the 2 F-03 refusals on `test_fixfirst_end_to_end.py`), migrated schema-2 probe output for all 5 updated tests (0 failed), `git diff --stat -- .aw/system/cutover/metastore-code.cutover.patch` and patch-diff file list confirming only the 5 named test files changed in the code patch, and `git worktree list` confirming `.aw/state/mozn7l/scratch` was removed.
   - Observed evidence:
   - Result: pending
 
@@ -151,4 +171,4 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-Execute only after human approval (`Status: approved`) and after `executed:heujjc` is satisfied; open questions: none open. Scope fence: `- Scope-Paths:` declares only this plan and `.aw/system/cutover/metastore-code.cutover.patch`. Perform all test edits strictly inside `.aw/state/mozn7l/scratch`, never modifying the 5 test files or `.aw/system/cutover/metastore-docs.cutover.patch` in the executing checkout. Never weaken an existing regression assertion (keep the `>= 700` baseline floor and `>= 95%` coverage check in `tests/test_history_order.py`). Honesty rule: paste the ACTUAL runner output of every command named in V-01 through V-05. Commits: commit only through `aw commit mozn7l -- <paths>`; never push. Lifecycle transition: in a managed runner lane, stop after committing the updated plan and let the runner run `aw ipd finalize`; in a hand-run session, run `aw ipd finalize` after `aw ipd lint --phase pre-transition` conforms and every `V-*` reads `pass`.
+Execute only after human approval (`Status: approved`) and after `executed:heujjc` is satisfied; open questions: none open. Scope fence: `- Scope-Paths:` is a declaration naming only this plan and `.aw/system/cutover/metastore-code.cutover.patch`; any needed edit outside `- Scope-Paths:` must be justified at finalize with `--scope-reason` and any declared path left unmodified acknowledged with `--scope-ack`. Perform all test edits strictly inside `.aw/state/mozn7l/scratch`, never modifying the 5 test files or `.aw/system/cutover/metastore-docs.cutover.patch` in the executing checkout. Never weaken an existing regression assertion (keep the `>= 700` baseline floor and `>= 95%` coverage check in `tests/test_history_order.py`). Honesty rule: you MUST paste the ACTUAL runner output of every command named in V-01 through V-05. Commits: commit only through `aw commit mozn7l -- <paths>`; never push. Lifecycle transition: after `aw ipd lint --phase pre-transition` conforms and every `V-*` reads `pass` with pasted evidence, in a managed runner lane stop after committing the updated plan and let the runner run `aw ipd finalize`; in a hand-run session run `aw ipd finalize` (never use a raw `git mv` to `executed/`).
