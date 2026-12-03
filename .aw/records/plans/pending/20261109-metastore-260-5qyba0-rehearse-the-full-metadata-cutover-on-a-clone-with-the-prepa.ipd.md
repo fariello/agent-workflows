@@ -164,10 +164,10 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Required evidence: paste the core gate and `make test-all` summary lines on the migrated clone with 0 failed, and F-03 with one row per AC label the script printed.
   - Observed evidence: Post-migration bare core gate (`(cd tmp/cxxmyv-rehearsal && python3 -m pytest)`): `3073 passed, 1 skipped, 11 warnings in 118.50s (0:01:58)` (exit 0, 0 failed). Post-migration `make test-all` (`(cd tmp/cxxmyv-rehearsal && make test-all)`): `12103 passed, 6 skipped, 1 xpassed, 17 warnings in 527.23s (0:08:47)` (exit 0, 0 failed). Acceptance demo script (`bash .aw/system/cutover/metastore-acceptance-demo.sh tmp/cxxmyv-rehearsal all --plan-id6 cxxmyv --before-plan-bytes 31029 --before-find-cold-ms 855.5 --before-find-warm-ms 843.6 --before-attention-cold-ms 6356.7 --before-attention-warm-ms 6517.7`, exit 0): `SUMMARY: passed=15 failed=0` (`AC-1`, `AC-1b`, `AC-7`, `AC-9`, `AC-11`, `AC-30`, `AC-36`, `AC-41`, `AC-2`, `AC-3`, `AC-6`, `AC-16`, `AC-31`, `AC-34`, `AC-13` all PASS, recorded row-by-row in `### F-03` above; `checkout status match: EQUAL`).
   - Result: pass
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: paste `ls tmp/` showing no rehearsal or demo clone, the after `git status --porcelain | sha256sum` equal to F-01, and the `aw commit` output naming the commit hash.
-  - Observed evidence: Deleted `tmp/cxxmyv-rehearsal` (plus the two temporary staged gitignored files `.aw/records/history.jsonl` and `.aw/state/durable/migrations/m0001/descriptions.jsonl` in `.aw/worktrees/5qyba0`; `metastore-acceptance-demo.sh` had already deleted `tmp/cxxmyv-demo`). `ls -A tmp/` -> empty (0 entries; no rehearsal or demo clone remains). After cleanup, `git status --porcelain | sha256sum` -> `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  -` (equal to F-01). (Commit hash from `aw commit 5qyba0` pasted immediately below after committing.)
-  - Result: pending
+  - Observed evidence: Deleted `tmp/cxxmyv-rehearsal` (plus the two temporary staged gitignored files `.aw/records/history.jsonl` and `.aw/state/durable/migrations/m0001/descriptions.jsonl` in `.aw/worktrees/5qyba0`; `metastore-acceptance-demo.sh` had already deleted `tmp/cxxmyv-demo`). `ls -A tmp/` -> empty (0 entries; no rehearsal or demo clone remains; empty `tmp/` removed). After cleanup, `git status --porcelain | sha256sum` -> `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  -` (equal to F-01). Path-scoped commit output: `aw commit: committed 1 path(s): 95bae2a0833d5a6268e5020dfcdd790cf4638809` (`aw sanitize --agent` clean: `exit: 0, checked: 7447, findings: 0`; never pushed).
+  - Result: pass
 
 ## Approval and execution gate
 
