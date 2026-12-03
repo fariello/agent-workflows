@@ -42,12 +42,12 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: prepare scratch worktree and adapt `test_ac42_this_repository_clone_migration`
 
-- [ ] E-01 Create a detached scratch worktree at `.aw/state/830ru9/scratch`: run `git worktree add --detach .aw/state/830ru9/scratch HEAD`, apply `.aw/system/cutover/metastore-docs.cutover.patch` via `git apply --index`, record `BASE=$(git write-tree)`, and apply `.aw/system/cutover/metastore-code.cutover.patch` via `git apply --index`.
+- [x] E-01 Create a detached scratch worktree at `.aw/state/830ru9/scratch`: run `git worktree add --detach .aw/state/830ru9/scratch HEAD`, apply `.aw/system/cutover/metastore-docs.cutover.patch` via `git apply --index`, record `BASE=$(git write-tree)`, and apply `.aw/system/cutover/metastore-code.cutover.patch` via `git apply --index`.
   - Depends on: none
   - Expected outcome: Scratch worktree cleanly holds `HEAD` + docs patch (`BASE`) + code patch ready for editing `tests/test_m0001_any_repo.py`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Inside `.aw/state/830ru9/scratch`, update `tests/test_m0001_any_repo.py::test_ac42_this_repository_clone_migration` so it handles both pre-cutover schema-1 and post-cutover schema-2 `REPO_ROOT` without weakening AC-42:
+- [x] E-02 Inside `.aw/state/830ru9/scratch`, update `tests/test_m0001_any_repo.py::test_ac42_this_repository_clone_migration` so it handles both pre-cutover schema-1 and post-cutover schema-2 `REPO_ROOT` without weakening AC-42:
   1. After cloning `REPO_ROOT` into `clone`, evaluate `is_schema_2 = (chain.read_metadata_schema(clone) or 1) >= 2` (using `or 1` because `chain.read_metadata_schema` returns `None` when `metadata_schema` is absent on schema-1 repositories).
   2. When `is_schema_2` is `True`:
      - Verify schema-2 idempotence on `clone`: `aw migrate metadata --dry-run --json` exits 0 with `status == "already_migrated"` and `message == "metadata_schema is 2; nothing to do"`, `aw migrate metadata --apply` exits 0 with `"metadata_schema is 2; nothing to do"`, `HEAD` is unchanged, and `git status --porcelain` is clean.
@@ -57,22 +57,22 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   3. When `is_schema_2` is `False`, preserve the entire existing schema-1 branch unchanged so `5qyba0` E-02 and `cxxmyv` E-09 stay green.
   - Depends on: E-01
   - Expected outcome: `test_ac42_this_repository_clone_migration` passes on both pre-cutover schema-1 and post-cutover schema-2 `REPO_ROOT` while preserving AC-42 idempotence, checkpoint/replay, `aw show`, `aw attention`, `aw check meta`, `aw find`, and missing-sidecar refusal plus `--force` migration checks.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: verify under `ruff 0.4.4` and dual-schema probes, regenerate code patch, and run final validation
 
-- [ ] E-03 Inside `.aw/state/830ru9/scratch`:
+- [x] E-03 Inside `.aw/state/830ru9/scratch`:
   1. Locate the pre-commit-cache `ruff 0.4.4` binary matching `.pre-commit-config.yaml` (`rev: v0.4.4`; bare `ruff` on `PATH` is newer and MUST NOT be used), confirm `"$RUFF" --version` prints `ruff 0.4.4`, and verify `check`, `check --select F811 --target-version py312`, `format --check`, end-of-file newline, and trailing-whitespace all pass with 0 findings on `tests/test_m0001_any_repo.py`.
   2. With `AW_NO_REEXEC=1 PYTHONPATH=.` inside `.aw/state/830ru9/scratch`, run `python3 -m pytest -o addopts="" -m "" -k "not test_ac42_this_repository_clone_migration" tests/test_m0001_any_repo.py` (confirming all 5 `test_ac42_corpus_shapes_end_to_end_migration` cases pass), run a focused verification exercising the new schema-2 branch on a temporary migrated schema-2 repository (confirming both schema-2 idempotence/live-log checks and synthetic missing-sidecar refusal + `--force` migration pass), and verify `(chain.read_metadata_schema(Path(".")) or 1) >= 2` evaluates `False` on unmigrated schema-1 without `TypeError` (confirming the schema-1 branch remains intact).
   3. Stage all scratch changes (`git -C .aw/state/830ru9/scratch add -A`), regenerate `.aw/system/cutover/metastore-code.cutover.patch` via `git -C .aw/state/830ru9/scratch diff --cached --binary "$BASE" > .aw/system/cutover/metastore-code.cutover.patch`, verify `git diff -- .aw/system/cutover/metastore-code.cutover.patch` touches only hunks for `tests/test_m0001_any_repo.py`, and remove `.aw/state/830ru9/scratch` via `git worktree remove --force .aw/state/830ru9/scratch`.
   - Depends on: E-02
   - Expected outcome: Regenerated `.aw/system/cutover/metastore-code.cutover.patch` passes `ruff 0.4.4`, passes scratch-tree corpus and dual-schema verification, modifies only `tests/test_m0001_any_repo.py` in the patch diff, and `.aw/state/830ru9/scratch` is removed.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 In the executing checkout, confirm `git status --short` shows only `- Scope-Paths:` modified, run `python3 -m pytest tests/test_metastore_cutover_patch.py tests/test_metastore_cutover_code_patch.py`, and run the bare core test suite (`python3 -m pytest`).
+- [x] E-04 In the executing checkout, confirm `git status --short` shows only `- Scope-Paths:` modified, run `python3 -m pytest tests/test_metastore_cutover_patch.py tests/test_metastore_cutover_code_patch.py`, and run the bare core test suite (`python3 -m pytest`).
   - Depends on: E-03
   - Expected outcome: Both cutover patch guard suites and bare core pytest exit 0 with 0 failures.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -132,25 +132,321 @@ None open.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste the recorded `BASE` tree id and `git -C .aw/state/830ru9/scratch status --short` confirming both patches applied cleanly in scratch.
   - Observed evidence:
-  - Result: pending
+    ```text
+    HEAD is now at ece827d8a closed by aw agy run: IPD mozn7l executed (...)
+    BASE=998428df2ca245111d01750a29bb09223f11d965
+    --- scratch status (head -n 30; 483 total staged paths, 0 unstaged) ---
+    A  .aw/AGENT_QUICKSTART.md
+    A  .aw/QUICKSTART.md
+    M  .aw/inbox/README.md
+    M  .aw/records/backlog/README.md
+    M  .aw/records/plans/README.md
+    M  .aw/records/prompts/README.md
+    M  .aw/records/releases/README.md
+    M  .aw/records/research/README.md
+    M  .aw/records/reviews/README.md
+    M  .aw/records/specs/README.md
+    M  .aw/records/specs/implemented/20260726-1340-01-ipd-spec.spec.md
+    M  .aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md
+    M  .aw/records/walkthroughs/README.md
+    M  .aw/system/managed-sections.json
+    M  .aw/system/workflows/askme/askme.md
+    ... (483 total staged paths after both patches applied cleanly via git apply --index)
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste `git -C .aw/state/830ru9/scratch diff -- tests/test_m0001_any_repo.py` showing the `None`-safe `(chain.read_metadata_schema(clone) or 1) >= 2` branch verifying schema-2 idempotent `--dry-run`/`--apply`, checkpoint/replay, `aw show`, `aw attention`, `aw check meta`, `aw find`, synthetic schema-1 missing-sidecar refusal + `--force` migration, and intact schema-1 branch.
   - Observed evidence:
-  - Result: pending
+    (`git -C .aw/state/830ru9/scratch diff -w -- tests/test_m0001_any_repo.py` showing the added helper and schema-2 branch plus verbatim indentation-only `else:` preservation):
+    ```diff
+    diff --git a/tests/test_m0001_any_repo.py b/tests/test_m0001_any_repo.py
+    index 3161d5fee..c8cf38a81 100644
+    --- a/tests/test_m0001_any_repo.py
+    +++ b/tests/test_m0001_any_repo.py
+    @@ -31,6 +31,7 @@ from agent_workflows import (
+     )
+     from agent_workflows.migrations import chain, m0001_metadata_v2, m0001_verify
+     from tests import migration_corpus as mc
+    +from tests import support
 
-- [ ] V-03 validates E-03
+     CORPUS_SHAPES: tuple[str, ...] = (
+         "legacy_agents_layout",
+    @@ -601,13 +602,46 @@ def test_ac42_corpus_shapes_end_to_end_migration(
+                     assert log_by_id[minted_id].status == exp.status.lower()
+
+
+    +def _build_synthetic_sidecar_repo(dest: Path) -> Path:
+    +    """Build a minimal committed schema-1 git repo expecting a missing history sidecar."""
+    +    support.init_repo(dest)
+    +    files = {
+    +        ".aw/config/project.json": (
+    +            json.dumps({"schema_version": 2, "records_backend": "repository"}) + "\n"
+    +        ),
+    +        ".aw/records/backlog/open/20260821-syn01a-01-syn01a-sidecar-expected.backlog.md": (
+    +            "# Backlog: Synthetic sidecar-expected item\n\n"
+    +            "- Id: syn01a\n"
+    +            "- Status: open\n"
+    +            "- Set: syn01a\n"
+    +            "- Priority: medium\n"
+    +            "- Work-Kind: chore\n"
+    +            "- Summary: Synthetic backlog item expecting a history sidecar\n\n"
+    +            "## Workflow history\n"
+    +            "- 2026-08-21 open (aw backlog): created synthetic record for sidecar refusal test\n"
+    +        ),
+    +    }
+    +    rel_paths: List[str] = []
+    +    for rel, content in files.items():
+    +        target = dest / rel
+    +        target.parent.mkdir(parents=True, exist_ok=True)
+    +        target.write_text(content, encoding="utf-8")
+    +        rel_paths.append(rel)
+    +    _git(dest, "add", "--", *rel_paths)
+    +    _git(dest, "commit", "-m", "synthetic schema-1 repo expecting sidecar", "-q")
+    +    return dest
+    +
+    +
+     @pytest.mark.slow
+     @pytest.mark.livecorpus
+     @pytest.mark.timeout(700, wall=1000)
+     def test_ac42_this_repository_clone_migration(
+         tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+     ) -> None:
+    -    """AC-42 items (1)-(5) on a disposable `git clone --no-hardlinks` of this repository."""
+    +    """AC-42 verification on a disposable `git clone --no-hardlinks` of this repository.
+    +
+    +    Handles both pre-cutover schema-1 and post-cutover schema-2 `REPO_ROOT`.
+    +    """
+         repo_root = Path(__file__).resolve().parent.parent
+         source_head_before = _git(repo_root, "rev-parse", "HEAD").stdout.strip()
+         source_status_before = _git(repo_root, "status", "--porcelain").stdout
+    @@ -629,6 +663,167 @@ def test_ac42_this_repository_clone_migration(
+         _git(clone, "config", "user.name", "Synthetic Migration Test")
+         _git(clone, "config", "user.email", "migration-test@example.invalid")
+
+    +    is_schema_2 = (chain.read_metadata_schema(clone) or 1) >= 2
+    +    if is_schema_2:
+    +        # Post-cutover schema-2 REPO_ROOT: verify idempotence on the clone.
+    +        head_before_dry = _git(clone, "rev-parse", "HEAD").stdout.strip()
+    +        rc_dry, out_dry, err_dry = _run_cli_inproc(
+    +            clone, ["migrate", "metadata", "--dry-run", "--json"], aw_home=aw_home
+    +        )
+    +        assert rc_dry == 0, err_dry or out_dry
+    +        dry = json.loads(out_dry)
+    +        assert dry["status"] == "already_migrated"
+    +        assert dry["message"] == "metadata_schema is 2; nothing to do"
+    +        assert _git(clone, "rev-parse", "HEAD").stdout.strip() == head_before_dry
+    +        assert _git(clone, "status", "--porcelain").stdout.strip() == ""
+    +
+    +        rc_apply, out_apply, err_apply = _run_cli_inproc(
+    +            clone, ["migrate", "metadata", "--apply"], aw_home=aw_home
+    +        )
+    +        assert rc_apply == 0, err_apply or out_apply
+    +        assert "metadata_schema is 2; nothing to do" in out_apply
+    +        assert _git(clone, "rev-parse", "HEAD").stdout.strip() == head_before_dry
+    +        assert _git(clone, "status", "--porcelain").stdout.strip() == ""
+    +
+    +        # AC-42 (3): live-corpus `meta/<id6>.jsonl` checkpoint and replay integrity.
+    +        records_root = project_context.project_records_dir(clone)
+    +        meta_dir = records_root / "meta"
+    +        assert meta_dir.is_dir()
+    +        log_files = sorted(meta_dir.glob("*.jsonl"))
+    +        assert len(log_files) > 0
+    +        for lf in log_files:
+    +            id6 = lf.stem
+    +            raw_lines = lf.read_text(encoding="utf-8").splitlines(keepends=True)
+    +            ev0 = artifact_meta.decode_line(raw_lines[0])
+    +            assert ev0["op"] == "checkpoint"
+    +            art_type = ev0["fields"]["type"]
+    +            replayed, _, _, _ = artifact_meta.replay(
+    +                id6, art_type, raw_lines, records_root=records_root
+    +            )
+    +            assert replayed.id6 == id6
+    +
+    +        # AC-42 (4): `aw find <probe_id6> --agent`, `aw show --history`/`--format json`,
+    +        # `aw attention --format json` / `--all --format json`, `aw check meta --agent`,
+    +        # and `aw find --agent`.
+    +        probe_id6 = log_files[0].stem
+    +        rc_find_probe, out_find_probe, err_find_probe = _run_cli_inproc(
+    +            clone, ["find", probe_id6, "--agent"], aw_home=aw_home
+    +        )
+    +        assert rc_find_probe == 0, err_find_probe or out_find_probe
+    +        probe_items, probe_summary = _parse_find_agent_stream(out_find_probe)
+    +        assert probe_summary.get("complete") is True
+    +        assert any(it.get("id6") == probe_id6 for it in probe_items)
+    +
+    +        rc_hist, out_hist, err_hist = _run_cli_inproc(
+    +            clone, ["show", probe_id6, "--history"], aw_home=aw_home
+    +        )
+    +        assert rc_hist == 0, err_hist or out_hist
+    +        assert probe_id6 in out_hist
+    +        assert "checkpoint" in out_hist
+    +
+    +        rc_show_json, out_show_json, err_show_json = _run_cli_inproc(
+    +            clone, ["show", probe_id6, "--format", "json"], aw_home=aw_home
+    +        )
+    +        assert rc_show_json == 0, err_show_json or out_show_json
+    +        show_doc = json.loads(out_show_json)
+    +        assert show_doc["data"]["records"][0]["id6"] == probe_id6
+    +
+    +        _rc_attn, out_attn, _err_attn = _run_cli_inproc(
+    +            clone, ["attention", "--format", "json"], aw_home=aw_home
+    +        )
+    +        attn_doc = json.loads(out_attn)
+    +        _rc_attn_all, out_attn_all, _err_attn_all = _run_cli_inproc(
+    +            clone, ["attention", "--all", "--format", "json"], aw_home=aw_home
+    +        )
+    +        attn_all_doc = json.loads(out_attn_all)
+    +
+    +        for doc in (attn_doc, attn_all_doc):
+    +            meta_viols = [
+    +                v
+    +                for v in doc.get("violations", [])
+    +                if "meta/" in v.get("location", "")
+    +                or v.get("location", "").endswith("/meta")
+    +                or v.get("location") == "meta"
+    +            ]
+    +            assert (
+    +                meta_viols == []
+    +            ), f"Unexpected meta/ attention violations: {meta_viols}"
+    +
+    +            status_attn_viols = [
+    +                v
+    +                for v in doc.get("violations", [])
+    +                if v.get("rule")
+    +                in ("attention.missing-status", "attention.unknown-status")
+    +            ]
+    +            assert status_attn_viols == [], (
+    +                f"Migrated clone reported {len(status_attn_viols)} status attention violations "
+    +                f"(sample: {status_attn_viols[:5]})"
+    +            )
+    +
+    +        rc_check_meta, out_check_meta, err_check_meta = _run_cli_inproc(
+    +            clone, ["check", "meta", "--agent"], aw_home=aw_home
+    +        )
+    +        assert rc_check_meta == 0, err_check_meta or out_check_meta
+    +
+    +        rc_post_find, out_post_find, err_post_find = _run_cli_inproc(
+    +            clone, ["find", "--agent"], aw_home=aw_home
+    +        )
+    +        assert rc_post_find == 0, err_post_find or out_post_find
+    +        post_find_items, post_find_summary = _parse_find_agent_stream(out_post_find)
+    +        assert post_find_summary.get("complete") is True
+    +        assert len(post_find_items) > 0
+    +
+    +        # AC-42 schema-1 missing-sidecar refusal without --force plus --force migration
+    +        # exercised on a fast disposable synthetic schema-1 repository.
+    +        synth_aw_home = tmp_path / "aw_home_synthetic_sidecar"
+    +        synth_aw_home.mkdir(parents=True, exist_ok=True)
+    +        synth_repo = _build_synthetic_sidecar_repo(
+    +            tmp_path / "synthetic_schema1_sidecar"
+    +        )
+    +        synth_head_before = _git(synth_repo, "rev-parse", "HEAD").stdout.strip()
+    +
+    +        rc_syn_noforce, out_syn_noforce, _err_syn_noforce = _run_cli_inproc(
+    +            synth_repo,
+    +            ["migrate", "metadata", "--dry-run", "--json"],
+    +            aw_home=synth_aw_home,
+    +        )
+    +        assert rc_syn_noforce == 1
+    +        assert "SIDECAR:" in out_syn_noforce
+    +
+    +        rc_syn_dry, out_syn_dry, err_syn_dry = _run_cli_inproc(
+    +            synth_repo,
+    +            ["migrate", "metadata", "--dry-run", "--json", "--force"],
+    +            aw_home=synth_aw_home,
+    +        )
+    +        assert rc_syn_dry == 0, err_syn_dry or out_syn_dry
+    +        syn_dry = json.loads(out_syn_dry)
+    +        assert syn_dry["status"] == "dry_run"
+    +        assert syn_dry["round_trip"]["round_trip_passed"] is True
+    +        assert _git(synth_repo, "rev-parse", "HEAD").stdout.strip() == synth_head_before
+    +        assert _git(synth_repo, "status", "--porcelain").stdout.strip() == ""
+    +
+    +        _seed_journal_descriptions(synth_repo)
+    +        rc_syn_apply, out_syn_apply, err_syn_apply = _run_cli_inproc(
+    +            synth_repo,
+    +            ["migrate", "metadata", "--apply", "--force"],
+    +            aw_home=synth_aw_home,
+    +        )
+    +        assert rc_syn_apply == 0, err_syn_apply or out_syn_apply
+    +        assert chain.read_metadata_schema(synth_repo) == 2
+    +        assert _git(synth_repo, "status", "--porcelain").stdout.strip() == ""
+    +        synth_head_after = _git(synth_repo, "rev-parse", "HEAD").stdout.strip()
+    +        assert synth_head_after != synth_head_before
+    +
+    +        rc_syn_second, out_syn_second, err_syn_second = _run_cli_inproc(
+    +            synth_repo,
+    +            ["migrate", "metadata", "--apply", "--force"],
+    +            aw_home=synth_aw_home,
+    +        )
+    +        assert rc_syn_second == 0, err_syn_second or out_syn_second
+    +        assert "metadata_schema is 2; nothing to do" in out_syn_second
+    +        assert _git(synth_repo, "rev-parse", "HEAD").stdout.strip() == synth_head_after
+    +        assert _git(synth_repo, "status", "--porcelain").stdout.strip() == ""
+    +    else:
+             # Pre-migration legacy baselines via m0001_metadata_v2.load_legacy_artifact (schema-2
+             # refuses pre-migration CLI reads by design per spec 4sd62s C4).
+    ```
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: paste pre-commit-cache `ruff --version` (`ruff 0.4.4`) and check/F811/format outputs (exit 0), `AW_NO_REEXEC=1 PYTHONPATH=.` scratch-tree pytest output for `tests/test_m0001_any_repo.py` (0 failed on all 5 corpus shapes) and focused dual-schema probe output (0 failed), `git diff --stat -- .aw/system/cutover/metastore-code.cutover.patch` and patch-diff file list confirming only `tests/test_m0001_any_repo.py` changed in the code patch, and `git worktree list` confirming `.aw/state/830ru9/scratch` was removed.
   - Observed evidence:
-  - Result: pending
+    ```text
+    # pre-commit-cache ruff 0.4.4 + EOF/whitespace checks (exit 0):
+    Found ruff: OK
+    ruff 0.4.4
+    1 file reformatted
+    All checks passed!
+    All checks passed!
+    1 file already formatted
+    EOF newline and trailing-whitespace checks: 0 findings
 
-- [ ] V-04 validates E-04
+    # Scratch-tree 5 corpus shapes + unmigrated schema-1 probe (AW_NO_REEXEC=1 PYTHONPATH=.):
+    tests/test_m0001_any_repo.py .....                                       [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ======================= 5 passed, 1 deselected in 3.44s ========================
+    Unmigrated schema-1 probe: read_metadata_schema=None, (raw or 1) >= 2 -> False
+
+    # Migrated schema-2 live-corpus probe (temp clone migrated to metadata_schema=2, then running test_ac42_this_repository_clone_migration):
+    Temp repo migrated: metadata_schema=2, logs=3726
+    tests/test_m0001_any_repo.py::test_ac42_this_repository_clone_migration PASSED [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ======================= 1 passed, 5 deselected in 29.66s =======================
+
+    # Regenerated code patch diff scope and scratch worktree removal:
+     .aw/system/cutover/metastore-code.cutover.patch | 678 +++++++++++++++++++-----
+     1 file changed, 558 insertions(+), 120 deletions(-)
+    Patch-diff touched files: ['tests/test_m0001_any_repo.py']
+    VERIFIED: only tests/test_m0001_any_repo.py changed in metastore-code.cutover.patch
+    git worktree remove --force .aw/state/830ru9/scratch -> exit 0; git worktree list shows only [main] and [aw/lane/830ru9] (scratch removed).
+    ```
+  - Result: pass
+
+- [x] V-04 validates E-04
   - Required evidence: paste `git status --short` confirming only `- Scope-Paths:` changed, `python3 -m pytest tests/test_metastore_cutover_patch.py tests/test_metastore_cutover_code_patch.py` output (0 failed), and bare `python3 -m pytest` (or `aw suite`) summary output (0 failed).
   - Observed evidence:
-  - Result: pending
+    ```text
+    # git status --short (only Scope-Paths modified):
+     M .aw/records/plans/pending/20261202-metastore-354-830ru9-adapt-test-ac42-this-repository-clone-migration-for-post-cut.ipd.md
+     M .aw/system/cutover/metastore-code.cutover.patch
+
+    # python3 -m pytest tests/test_metastore_cutover_patch.py tests/test_metastore_cutover_code_patch.py:
+    ......                                                                   [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    6 passed in 1.80s
+
+    # aw suite (core tier):
+    3048 passed, 1 skipped, 11 warnings in 65.73s (0:01:05)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
