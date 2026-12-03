@@ -6299,7 +6299,7 @@ index 5395ccb00..3a4d19486 100644
      ctx = select_output(args)
      # rolswj/akhwp7: ONE count expression read by the human AND machine branches.
 diff --git a/agent_workflows/check_engine.py b/agent_workflows/check_engine.py
-index 9b09c151c..24e3f8131 100644
+index 9bbcccaa3..9f292d5a9 100644
 --- a/agent_workflows/check_engine.py
 +++ b/agent_workflows/check_engine.py
 @@ -1610,23 +1610,27 @@ def check_content(
@@ -7511,7 +7511,7 @@ index 9b09c151c..24e3f8131 100644
  
      if not spec_text:
          return None
-@@ -8681,6 +9130,19 @@ def evaluate_ipd_dependencies(
+@@ -8690,6 +9139,19 @@ def evaluate_ipd_dependencies(
          )
  
  
@@ -7531,7 +7531,7 @@ index 9b09c151c..24e3f8131 100644
  def _evaluate_ipd_dependencies_impl(
      repo_root: Path,
      *,
-@@ -8767,8 +9229,7 @@ def _evaluate_ipd_dependencies_impl(
+@@ -8776,8 +9238,7 @@ def _evaluate_ipd_dependencies_impl(
              mid_declared = _meta_declared_id6(st_obj)
              if mid_declared:
                  own_id[ps] = mid_declared
@@ -7541,7 +7541,7 @@ index 9b09c151c..24e3f8131 100644
  
          # Build the IPD->IPD edge graph (by owner id6) from ALL plans for cycle detection.
          edges_by_plan: Dict[str, List[str]] = {}
-@@ -8812,32 +9273,56 @@ def _evaluate_ipd_dependencies_impl(
+@@ -8821,32 +9282,56 @@ def _evaluate_ipd_dependencies_impl(
              else [pt for pt in all_plans if not is_retired(pt[0])]
          )
      )
@@ -7613,7 +7613,7 @@ index 9b09c151c..24e3f8131 100644
                  drift.append(
                      _core.Drift(
                          ps,
-@@ -8924,7 +9409,6 @@ def _evaluate_ipd_dependencies_impl(
+@@ -8933,7 +9418,6 @@ def _evaluate_ipd_dependencies_impl(
                          )
  
      # (6) cycles - report once per cycle, located at the (sorted-first) member's path if known.
@@ -7621,7 +7621,7 @@ index 9b09c151c..24e3f8131 100644
      for cyc in cycles:
          # When evaluating a subset (lint of one plan), only report a cycle that involves a target.
          if plans is not None and not (set(cyc) & target_ids):
-@@ -8945,16 +9429,26 @@ def _evaluate_ipd_dependencies_impl(
+@@ -8954,16 +9438,26 @@ def _evaluate_ipd_dependencies_impl(
  
  
  def _is_grandfathered_plan(
@@ -7650,7 +7650,7 @@ index 9b09c151c..24e3f8131 100644
      if not pdate:
          return True
      return pdate < cutover_date
-@@ -9168,7 +9662,7 @@ def check_plan_priority_required(
+@@ -9177,7 +9671,7 @@ def check_plan_priority_required(
      from agent_workflows import ipd_schema as _schema
  
      drift: List[_core.Drift] = []
@@ -7659,7 +7659,7 @@ index 9b09c151c..24e3f8131 100644
      for p in _iter_type_files(
          repo_root,
          "plans",
-@@ -9180,19 +9674,25 @@ def check_plan_priority_required(
+@@ -9189,19 +9683,25 @@ def check_plan_priority_required(
          except OSError:
              continue
          try:
@@ -7692,7 +7692,7 @@ index 9b09c151c..24e3f8131 100644
          id6 = _meta_declared_id6(st_obj) or p.stem
          for b in blocking_prio:
              drift.append(
-@@ -9305,11 +9805,23 @@ def check_review_dangling(repo_root: Path) -> List[_core.Drift]:
+@@ -9314,11 +9814,23 @@ def check_review_dangling(repo_root: Path) -> List[_core.Drift]:
              text = path.read_text(encoding="utf-8")
          except OSError:
              continue
@@ -7719,7 +7719,7 @@ index 9b09c151c..24e3f8131 100644
          subject_type = raw_stype.lower() if raw_stype else ""
          known = known_by_type.get(subject_type)
          if known is None:
-@@ -9923,13 +10435,71 @@ _PLAN_SPEC_LINK_MISSING_RULE = "check.plan-spec-link-missing"
+@@ -9932,13 +10444,71 @@ _PLAN_SPEC_LINK_MISSING_RULE = "check.plan-spec-link-missing"
  PLAN_SPEC_LINK_NO_SOURCE_SENTINELS: FrozenSet[str] = frozenset({"-", "none"})
  
  
@@ -7797,7 +7797,7 @@ index 9b09c151c..24e3f8131 100644
      Filters candidate 6-character [0-9a-z]{6} tokens on word boundaries against `known_spec_ids`.
      """
      known = set(known_spec_ids)
-@@ -9938,9 +10508,18 @@ def parse_cited_spec_ids(plan_text: str, known_spec_ids: Iterable[str]) -> List[
+@@ -9947,9 +10517,18 @@ def parse_cited_spec_ids(plan_text: str, known_spec_ids: Iterable[str]) -> List[
  
      from agent_workflows import artifact_meta as _meta
  
@@ -7817,7 +7817,7 @@ index 9b09c151c..24e3f8131 100644
      cited: List[str] = []
      for m in _CITED_SPEC_TOKEN_RE.finditer(joined):
          tok = m.group(1)
-@@ -9954,10 +10533,11 @@ def check_plan_spec_link_missing(
+@@ -9963,10 +10542,11 @@ def check_plan_spec_link_missing(
  ) -> List[_core.Drift]:
      """Pending-scoped advisory rule flagging a pending plan citing a known spec without From-Spec.
  
@@ -7833,7 +7833,7 @@ index 9b09c151c..24e3f8131 100644
      Pending-scoping ensures historical records (executed/superseded) are never examined, while keeping
      the advisory nudge visible on `aw check plans` throughout the plan's authoring/review lifecycle.
      """
-@@ -9972,7 +10552,9 @@ def check_plan_spec_link_missing(
+@@ -9981,7 +10561,9 @@ def check_plan_spec_link_missing(
  
      spec_files_by_id6: Dict[str, Set[str]] = {}
      resolved_root = repo_root.resolve()
@@ -7844,7 +7844,7 @@ index 9b09c151c..24e3f8131 100644
          sid = _meta_declared_id6(st)
          if sid:
              try:
-@@ -10006,14 +10588,26 @@ def check_plan_spec_link_missing(
+@@ -10015,14 +10597,26 @@ def check_plan_spec_link_missing(
              except OSError:
                  continue
  
@@ -7874,7 +7874,7 @@ index 9b09c151c..24e3f8131 100644
              if parsed_paths:
                  scope_set = set(parsed_paths)
                  cited = [
-@@ -10318,7 +10912,9 @@ class StaleScopePath(NamedTuple):
+@@ -10327,7 +10921,9 @@ class StaleScopePath(NamedTuple):
      resolved: Tuple[str, ...] = ()
  
  
@@ -7885,7 +7885,7 @@ index 9b09c151c..24e3f8131 100644
      """Flag missing literal Scope-Paths under .aw/records/ classified moved-terminal/moved/vanished.
  
      Pure-ish predicate (reads filesystem, no subprocess, no git).
-@@ -10328,8 +10924,13 @@ def stale_record_scope_paths(repo_root: Path, plan_text: str) -> List[StaleScope
+@@ -10337,8 +10933,13 @@ def stale_record_scope_paths(repo_root: Path, plan_text: str) -> List[StaleScope
      from agent_workflows import status_set as _status_set
  
      repo_root = Path(repo_root)
@@ -7900,7 +7900,7 @@ index 9b09c151c..24e3f8131 100644
      except Exception:
          return []
      sp_value = doc.meta_fields.get("Scope-Paths")
-@@ -10433,10 +11034,15 @@ def check_scope_path_target_stale(repo_root: Path) -> List[_core.Drift]:
+@@ -10442,10 +11043,15 @@ def check_scope_path_target_stale(repo_root: Path) -> List[_core.Drift]:
      """
      repo_root = Path(repo_root)
      drift: List[_core.Drift] = []
@@ -7917,7 +7917,7 @@ index 9b09c151c..24e3f8131 100644
              if stale.resolved:
                  resolved_str = ", ".join(stale.resolved)
                  detail = (
-@@ -10814,7 +11420,9 @@ def evaluate_review_finding_escalation(
+@@ -10823,7 +11429,9 @@ def evaluate_review_finding_escalation(
      if str(thr).strip().lower() in ("off", ""):
          return drift
  
@@ -7928,7 +7928,7 @@ index 9b09c151c..24e3f8131 100644
      if plan_id6 is None:
          return drift  # no `- Id:` to join on; the metadata linter owns that complaint
  
-@@ -11010,7 +11618,9 @@ def evaluate_review_decision_escalation(
+@@ -11019,7 +11627,9 @@ def evaluate_review_decision_escalation(
      except Exception:
          return drift
  
@@ -7939,7 +7939,7 @@ index 9b09c151c..24e3f8131 100644
      if plan_id6 is None:
          return drift  # no `- Id:` to join on; the metadata linter owns that complaint
  
-@@ -11308,15 +11918,10 @@ class CarriedObligation(NamedTuple):
+@@ -11317,15 +11927,10 @@ class CarriedObligation(NamedTuple):
      row_text: str
  
  
@@ -7957,7 +7957,7 @@ index 9b09c151c..24e3f8131 100644
      if (
          len(parts) == 3
          and len(parts[0]) == 4
-@@ -11328,16 +11933,51 @@ def _plan_date_compact(text: str) -> Optional[str]:
+@@ -11337,16 +11942,51 @@ def _plan_date_compact(text: str) -> Optional[str]:
      return None
  
  
@@ -8012,7 +8012,7 @@ index 9b09c151c..24e3f8131 100644
      if date is None:
          return _CARRIER_LEGACY_SEVERITY
      cutover = None
-@@ -11587,7 +12227,8 @@ def find_obligations_carried_by(
+@@ -11596,7 +12236,8 @@ def find_obligations_carried_by(
                  from agent_workflows import artifact_meta as _meta
  
                  plan_id6 = (
@@ -8022,7 +8022,7 @@ index 9b09c151c..24e3f8131 100644
                      or p.name[:6]
                  )
  
-@@ -12008,7 +12649,9 @@ def evaluate_durable_carrier(
+@@ -12017,7 +12658,9 @@ def evaluate_durable_carrier(
                  )
              )
          else:
@@ -8033,7 +8033,7 @@ index 9b09c151c..24e3f8131 100644
              drift.append(
                  enrich_drift(
                      _core.Drift(str(plan_path), rule, detail, severity=severity),
-@@ -12072,6 +12715,7 @@ def evaluate_carrier_ungated(
+@@ -12081,6 +12724,7 @@ def evaluate_carrier_ungated(
      plan_path: Path,
      plan_text: str,
      open_questions=None,
@@ -8041,7 +8041,7 @@ index 9b09c151c..24e3f8131 100644
  ) -> List[_core.Drift]:
      """The pure per-plan evaluator for `check.ipd-carrier-ungated` (carriergate rpw4sb E-02).
  
-@@ -12087,16 +12731,21 @@ def evaluate_carrier_ungated(
+@@ -12096,16 +12740,21 @@ def evaluate_carrier_ungated(
          from agent_workflows import ipd_lint as _lint
          from agent_workflows import ipd_schema as _ipd_schema
  
@@ -8065,7 +8065,7 @@ index 9b09c151c..24e3f8131 100644
  
          meta_fields = getattr(parsed, "meta_fields", None) or {}
          raw_deps = (meta_fields.get(_ipd_schema.META_ITEM_DEPENDENCIES) or "").strip()
-@@ -12173,6 +12822,7 @@ def check_carrier_ungated(
+@@ -12182,6 +12831,7 @@ def check_carrier_ungated(
      drift: List[_core.Drift] = []
      try:
          repo_root = Path(repo_root)
@@ -8073,7 +8073,7 @@ index 9b09c151c..24e3f8131 100644
          for p in _iter_type_files(
              repo_root, "plans", include_untracked=include_untracked
          ):
-@@ -12182,11 +12832,16 @@ def check_carrier_ungated(
+@@ -12191,11 +12841,16 @@ def check_carrier_ungated(
                  text = p.read_text(encoding="utf-8")
              except OSError:
                  continue
@@ -8090,7 +8090,7 @@ index 9b09c151c..24e3f8131 100644
                  )
              )
      except Exception:
-@@ -12379,8 +13034,7 @@ def check_ipd_lint_reach(
+@@ -12388,8 +13043,7 @@ def check_ipd_lint_reach(
              except OSError:
                  st_cached = None
          if st_cached is not None:
@@ -8100,7 +8100,7 @@ index 9b09c151c..24e3f8131 100644
              if cached_date is not None:
                  if not _lint._m105_terminal_date_applies(cached_date):
                      continue
-@@ -12396,12 +13050,13 @@ def check_ipd_lint_reach(
+@@ -12405,12 +13059,13 @@ def check_ipd_lint_reach(
              continue
  
          st_date = _meta.read_text(text, record_type="ipd")
@@ -45951,20 +45951,18 @@ index 0fe05aed7..f0bad29ac 100644
  
              engine_drifts = ce.check_release_gates(repo)
 diff --git a/tests/test_check_severity_tally.py b/tests/test_check_severity_tally.py
-index 99693fb17..b37220912 100644
+index 99693fb17..997774bb7 100644
 --- a/tests/test_check_severity_tally.py
 +++ b/tests/test_check_severity_tally.py
-@@ -11,7 +11,9 @@ import json
- from pathlib import Path
+@@ -12,6 +12,7 @@ from pathlib import Path
  import tempfile
  import unittest
-+from unittest import mock
  
 +from agent_workflows.migrations import chain
  from tests.conformance_matrix import run_cli_inproc
  from tests.support import init_repo
  from tests.record_builder import RecordBuilder
-@@ -25,40 +27,30 @@ class CheckSeverityTallyTests(unittest.TestCase):
+@@ -25,40 +26,30 @@ class CheckSeverityTallyTests(unittest.TestCase):
      """Behavior tests pinning the aw check severity-based tally."""
  
      def _setup_mixed_severity_repo(self, root: Path) -> Path:
@@ -46023,7 +46021,7 @@ index 99693fb17..b37220912 100644
          )
  
          # 3. Error findings: non-conforming file in backlog
-@@ -168,6 +160,64 @@ class CheckSeverityTallyTests(unittest.TestCase):
+@@ -168,6 +159,57 @@ class CheckSeverityTallyTests(unittest.TestCase):
              self.assertEqual(data_mixed["exit_code"], 1)
              self.assertEqual(data_mixed["status"], "findings")
  
@@ -46055,14 +46053,7 @@ index 99693fb17..b37220912 100644
 +                f"Expected aw migrate metadata next_action, got: {payload_all.get('next_actions')}",
 +            )
 +
-+            with mock.patch(
-+                "agent_workflows.check_engine.check_release_gates",
-+                side_effect=chain.MetadataSchemaError(
-+                    "Repository metadata schema is 1 (current is 2); "
-+                    "run `aw migrate metadata` before reading metadata."
-+                ),
-+            ):
-+                res_rg = run_cli("check", "release-gates", "--json", cwd=repo)
++            res_rg = run_cli("check", "release-gates", "--json", cwd=repo)
 +            self.assertEqual(res_rg.returncode, 2)
 +            payload_rg = json.loads(res_rg.stdout)
 +            self.assertEqual(payload_rg["status"], "cannot-run")
