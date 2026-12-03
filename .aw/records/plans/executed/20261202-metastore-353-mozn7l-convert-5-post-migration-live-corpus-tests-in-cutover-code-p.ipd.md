@@ -6,7 +6,7 @@
 - Scope: Create an isolated `HEAD`-based scratch worktree (`.aw/state/mozn7l/scratch`) with `.aw/system/cutover/metastore-docs.cutover.patch` and `.aw/system/cutover/metastore-code.cutover.patch` applied. Update those 5 test modules inside the scratch worktree so each passes on migrated schema-2 repositories without introducing any new pre-migration schema-1 refusal outside `x1mmdp` F-03 during `5qyba0` E-02 and `cxxmyv` E-09. Format and lint all 5 modified files with pre-commit-cache `ruff 0.4.4`, verify both unmigrated schema-1 and migrated schema-2 behavior inside scratch with `AW_NO_REEXEC=1 PYTHONPATH=.`, regenerate `.aw/system/cutover/metastore-code.cutover.patch` against `$BASE`, confirm only those 5 test modules changed in the patch diff, and remove the scratch worktree. Finally, verify the cutover patch guards and bare core `pytest` in the executing checkout. Make no live edits to the 5 test modules in the executing checkout.
 - Scope-Paths: .aw/records/plans/pending/20261202-metastore-353-mozn7l-convert-5-post-migration-live-corpus-tests-in-cutover-code-p.ipd.md, .aw/system/cutover/metastore-code.cutover.patch
 - Item-Dependencies: executed:heujjc
-- Status: approved
+- Status: executed
 - Readiness: go-pending-approval
 - Review-Depth: standard
 - Short-Description: Convert 5 live-corpus tests in metastore-code.cutover.patch to read schema-2 metadata logs under ruff 0.4.4
@@ -20,12 +20,12 @@
 - Highest E allocated: 05
 - Author: antigravity/gemini
 - Id: mozn7l
-- Approval: 2026-12-03, recorded via aw ipd set: status set to approved
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
 
+- 2026-12-03 executed (aw agy run model=Gemini-4-Neon-High): aw agy run self-finalize: mozn7l verified (set metastore, attempt 1).
 - 2026-12-03 approved (aw set): status set to approved
 - 2026-12-03 reviewed (aw set): /plan-review: APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
 - 2026-12-03 /plan-review (antigravity/gemini): APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004
