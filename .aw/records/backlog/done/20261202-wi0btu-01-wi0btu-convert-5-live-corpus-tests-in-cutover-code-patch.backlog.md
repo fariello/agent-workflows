@@ -1,5 +1,5 @@
 - Id: wi0btu
-- Status: graduated
+- Status: done
 - Graduated-To: metastore
 - Set: wi0btu
 - Work-Kind: bug
@@ -11,6 +11,7 @@
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
 ## Workflow history
+- 2026-12-03 done (aw backlog): closed by aw agy run: IPD mozn7l executed (every IPD carrier is executed and this run executed .aw/records/plans/executed/20261202-metastore-353-mozn7l-convert-5-post-migration-live-corpus-tests-in-cutover-code-p.ipd.md); evidence .aw/records/plans/executed/20261202-metastore-353-mozn7l-convert-5-post-migration-live-corpus-tests-in-cutover-code-p.ipd.md
 - 2026-12-03 graduated (aw set): Graduated to metastore Order 353 (mozn7l)
 - 2026-12-02 created (aw backlog): Convert 5 live-corpus tests in cutover code patch to read schema-2 metadata logs instead of legacy inline bullets
 
