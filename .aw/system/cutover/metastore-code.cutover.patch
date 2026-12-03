@@ -64080,10 +64080,49 @@ index 2de98f2c0..99f6e31ef 100644
              ["git", "commit", "-qm", f"add plan {id6}"], cwd=repo, check=True
          )
 diff --git a/tests/test_fixfirst_end_to_end.py b/tests/test_fixfirst_end_to_end.py
-index f099921f0..06f9c1174 100644
+index f099921f0..f704fb54f 100644
 --- a/tests/test_fixfirst_end_to_end.py
 +++ b/tests/test_fixfirst_end_to_end.py
-@@ -863,7 +863,7 @@ class TestFixFirstEndToEnd(unittest.TestCase):
+@@ -195,6 +195,7 @@ def _spec_5_5_owner_problems(spec_text: str, repo_root: Path) -> list[str]:
+ def _spec_5_5_owner_problems_scan(
+     table_rows: list[str], repo_root: Path, problems: list[str]
+ ) -> list[str]:
++    meta_ctx = artifact_meta.legacy_context(repo_root)
+     for row_line in table_rows:
+         cells = [c.strip() for c in row_line.split("|")[1:-1]]
+         if len(cells) < 5:
+@@ -231,21 +232,22 @@ def _spec_5_5_owner_problems_scan(
+                     f"Row '{spec_class}': cited plan `{cited_id}` for Order {order_num_str} does not resolve to exactly 1 plan"
+                 )
+                 continue
+-            plan_path = p_res.paths[0]
+-            plan_text = plan_path.read_text(encoding="utf-8")
+-            m_order = re.search(r"^- Order:\s*(\S+)", plan_text, re.MULTILINE)
+-            if not m_order or int(m_order.group(1)) != int(order_num_str):
+-                actual_order = m_order.group(1) if m_order else "missing"
++            plan_state = artifact_meta.read(cited_id, project_context=meta_ctx)
++            if plan_state.order_nn is None or plan_state.order_nn != int(order_num_str):
++                actual_order = (
++                    plan_state.order_nn
++                    if plan_state.order_nn is not None
++                    else "missing"
++                )
+                 problems.append(
+                     f"Row '{spec_class}': Order mismatch for plan `{cited_id}`: table has {order_num_str}, plan has {actual_order}"
+                 )
+-            m_set = re.search(r"^- Set:\s*(\S+)", plan_text, re.MULTILINE)
+-            set_first_token = m_set.group(1).lstrip("`").rstrip("`") if m_set else ""
++            set_first_token = (plan_state.set_id or "").strip().strip("`")
+             if set_first_token != "fixfirst":
+                 problems.append(
+                     f"Row '{spec_class}': plan `{cited_id}` has set '{set_first_token}', expected 'fixfirst'"
+                 )
+-            plan_status = artifact_meta.read_text(plan_text).loose_status
++            plan_status = plan_state.status
+             if plan_status != "executed":
+                 problems.append(
+                     f"Row '{spec_class}': plan `{cited_id}` has status '{plan_status}', expected 'executed'"
+@@ -863,7 +865,7 @@ class TestFixFirstEndToEnd(unittest.TestCase):
          self._run_matrix_out_of_scope_edit("agy", agy_runipd)
  
      def _run_matrix_untooled_status_change(self, host_label: str, mod: Any) -> None:
@@ -70248,7 +70287,7 @@ index 951ff1583..26f597ecf 100644
  
  if __name__ == "__main__":
 diff --git a/tests/test_history_order.py b/tests/test_history_order.py
-index 14148d6af..0b574be5d 100644
+index 14148d6af..bcd8ced0c 100644
 --- a/tests/test_history_order.py
 +++ b/tests/test_history_order.py
 @@ -26,7 +26,6 @@ from agent_workflows import ipd_lint
@@ -70306,7 +70345,99 @@ index 14148d6af..0b574be5d 100644
  
  
  class DerivationComparisonResult(NamedTuple):
-@@ -512,19 +513,19 @@ class ArtifactMetaHistoryMigrationTests(unittest.TestCase):
+@@ -63,6 +64,28 @@ class DerivationComparisonResult(NamedTuple):
+     missing_id_paths: list[str]
+ 
+ 
++def _derive_plan_from_log(id6: str, ctx: object) -> str | None:
++    events = artifact_meta.history(id6, project_context=ctx)
++    legacy_lines = [
++        str(ev["line"])
++        for ev in events
++        if ev.get("op") == "legacy" and ev.get("source") == "history" and ev.get("line")
++    ]
++    status_events = il._plan_status_events(
++        "## Workflow history\n\n" + "\n".join(legacy_lines) + "\n"
++    )
++    for ev in events:
++        if ev.get("op") == "transition":
++            status_events.append(
++                (
++                    str(ev.get("at") or "")[:10],
++                    str(ev.get("to") or ""),
++                    str(ev.get("actor") or ""),
++                )
++            )
++    return il.derive_status_from_events(status_events)
++
++
+ def _compare_plan_derivations(
+     root: Path, baseline: dict[str, str | None]
+ ) -> DerivationComparisonResult:
+@@ -75,24 +98,46 @@ def _compare_plan_derivations(
+     live_by_id: dict[str, tuple[str, str | None]] = {}
+     seen_ids: dict[str, list[str]] = {}
+     missing_id_paths: list[str] = []
++    is_schema2 = (migrations_chain.read_metadata_schema(root) or 1) >= 2
+ 
+-    for bucket in ("executed", "superseded", "not-executed"):
+-        bucket_dir = root / ".aw" / "records" / "plans" / bucket
+-        if not bucket_dir.is_dir():
+-            continue
+-        for p in sorted(bucket_dir.glob("**/*.ipd.md")):
+-            rel_path = p.relative_to(root).as_posix()
+-            text = p.read_text(encoding="utf-8")
+-            id6 = artifact_meta.read_text(text).loose_id
+-            derived = il.derive_plan_status(text)
+-            if not id6:
+-                missing_id_paths.append(rel_path)
++    def _scan(ctx: object | None) -> None:
++        for bucket in ("executed", "superseded", "not-executed"):
++            bucket_dir = root / ".aw" / "records" / "plans" / bucket
++            if not bucket_dir.is_dir():
+                 continue
+-            if id6 in seen_ids:
+-                seen_ids[id6].append(rel_path)
+-            else:
+-                seen_ids[id6] = [rel_path]
+-                live_by_id[id6] = (rel_path, derived)
++            for p in sorted(bucket_dir.glob("**/*.ipd.md")):
++                rel_path = p.relative_to(root).as_posix()
++                text = p.read_text(encoding="utf-8")
++                if is_schema2:
++                    id6 = (
++                        artifact_meta.read_mirror_id6(text)
++                        or artifact_meta.read_text(text).id6
++                        or None
++                    )
++                    if not id6:
++                        missing_id_paths.append(rel_path)
++                        continue
++                    derived = _derive_plan_from_log(id6, ctx)
++                else:
++                    id6 = artifact_meta.read_text(text).loose_id
++                    derived = il.derive_plan_status(text)
++                    if not id6:
++                        missing_id_paths.append(rel_path)
++                        continue
++                if id6 in seen_ids:
++                    seen_ids[id6].append(rel_path)
++                else:
++                    seen_ids[id6] = [rel_path]
++                    live_by_id[id6] = (rel_path, derived)
++
++    if is_schema2:
++        with (
++            artifact_meta.scan_once(),
++            artifact_meta.ephemeral_if_uninitialized(),
++        ):
++            _scan(artifact_meta.legacy_context(root))
++    else:
++        _scan(None)
+ 
+     duplicate_ids = {k: v for k, v in seen_ids.items() if len(v) > 1}
+     found_ids = set(baseline.keys()) & set(live_by_id.keys())
+@@ -512,19 +557,19 @@ class ArtifactMetaHistoryMigrationTests(unittest.TestCase):
  
      def test_backlog_validate_item_distinct_history_empty_details(self) -> None:
          p = Path(".aw/records/backlog/open/20261124-demo-01-bk9001-sample.backlog.md")
@@ -70339,7 +70470,7 @@ index 14148d6af..0b574be5d 100644
          )
          self.assertEqual(
              [
-@@ -535,10 +536,9 @@ class ArtifactMetaHistoryMigrationTests(unittest.TestCase):
+@@ -535,10 +580,9 @@ class ArtifactMetaHistoryMigrationTests(unittest.TestCase):
              [],
          )
  
@@ -70353,7 +70484,7 @@ index 14148d6af..0b574be5d 100644
          )
          drifts_empty = [
              d
-@@ -549,10 +549,8 @@ class ArtifactMetaHistoryMigrationTests(unittest.TestCase):
+@@ -549,10 +593,8 @@ class ArtifactMetaHistoryMigrationTests(unittest.TestCase):
          self.assertIn("heading present but no column-zero", drifts_empty[0].detail)
  
          no_heading_text = (
@@ -70366,7 +70497,7 @@ index 14148d6af..0b574be5d 100644
          )
          drifts_missing = [
              d
-@@ -589,13 +587,15 @@ class ArtifactMetaHistoryMigrationTests(unittest.TestCase):
+@@ -589,13 +631,15 @@ class ArtifactMetaHistoryMigrationTests(unittest.TestCase):
  
      def test_specs_validate_spec_history_presence(self) -> None:
          p = Path(".aw/records/specs/20261124-sp9001-01-sp9001-demo.spec.md")
@@ -70389,7 +70520,7 @@ index 14148d6af..0b574be5d 100644
          )
          self.assertEqual(
              [
-@@ -606,14 +606,7 @@ class ArtifactMetaHistoryMigrationTests(unittest.TestCase):
+@@ -606,14 +650,7 @@ class ArtifactMetaHistoryMigrationTests(unittest.TestCase):
              [],
          )
  
@@ -74914,10 +75045,10 @@ index 78abdb40d..b396fb3b0 100644
              overwrite=False,
              priority="medium",
 diff --git a/tests/test_ipd_lint.py b/tests/test_ipd_lint.py
-index c47e3f558..73e324e96 100644
+index c47e3f558..fd92222f8 100644
 --- a/tests/test_ipd_lint.py
 +++ b/tests/test_ipd_lint.py
-@@ -34,11 +34,13 @@ import tempfile
+@@ -34,13 +34,17 @@ import tempfile
  import unittest
  from collections.abc import Sequence
  from contextlib import redirect_stdout
@@ -74930,8 +75061,12 @@ index c47e3f558..73e324e96 100644
 +from agent_workflows import artifact_meta as _meta
  from agent_workflows import ipd_lint as L
  from agent_workflows import ipd_schema as S
++from agent_workflows import selectors
++from agent_workflows.migrations import chain as migrations_chain
  from tests.support import CONFORMING_ORCHESTRATOR, REPO_ROOT, SOURCE_DOCS, SOURCE_PLANS
-@@ -204,6 +206,225 @@ def _executed_child(
+ from tests.support import SOURCE_WORKFLOWS as _SWF
+ from tests.record_builder import RecordBuilder
+@@ -204,6 +208,225 @@ def _executed_child(
      )
  
  
@@ -75157,7 +75292,7 @@ index c47e3f558..73e324e96 100644
  class ParserExclusionTests(unittest.TestCase):
      """What the parser must NOT see as document structure.
  
-@@ -319,7 +540,7 @@ class StructuralRuleTests(unittest.TestCase):
+@@ -319,7 +542,7 @@ class StructuralRuleTests(unittest.TestCase):
      RULES = (
          (
              "the minimal conforming child, unmodified",
@@ -75166,7 +75301,7 @@ index c47e3f558..73e324e96 100644
              (),
              (),
              (),
-@@ -329,7 +550,7 @@ class StructuralRuleTests(unittest.TestCase):
+@@ -329,7 +552,7 @@ class StructuralRuleTests(unittest.TestCase):
          ),
          (
              "an IPD containing an em dash and an en dash",
@@ -75175,7 +75310,7 @@ index c47e3f558..73e324e96 100644
                  "Sample goal.",
                  "Sample goal \u2014 with an em dash \u2013 and an en dash.",
              ),
-@@ -342,7 +563,7 @@ class StructuralRuleTests(unittest.TestCase):
+@@ -342,7 +565,7 @@ class StructuralRuleTests(unittest.TestCase):
          ),
          (
              "a required H2 deleted",
@@ -75184,7 +75319,7 @@ index c47e3f558..73e324e96 100644
              ("IPD-H202",),
              (),
              (),
-@@ -351,7 +572,7 @@ class StructuralRuleTests(unittest.TestCase):
+@@ -351,7 +574,7 @@ class StructuralRuleTests(unittest.TestCase):
          ),
          (
              "the execution checklist moved out from under Goal",
@@ -75193,7 +75328,7 @@ index c47e3f558..73e324e96 100644
                  "## Goal\n\nSample goal.\n\n## Detailed Implementation Checklist (TODO)",
                  "## Goal\n\nSample goal.\n\n## Findings\n\n- x\n\n## Detailed Implementation Checklist (TODO)",
              ),
-@@ -365,7 +586,7 @@ class StructuralRuleTests(unittest.TestCase):
+@@ -365,7 +588,7 @@ class StructuralRuleTests(unittest.TestCase):
          ),
          (
              "a duplicated H2",
@@ -75202,7 +75337,7 @@ index c47e3f558..73e324e96 100644
              ("IPD-H203",),
              (),
              (),
-@@ -374,9 +595,7 @@ class StructuralRuleTests(unittest.TestCase):
+@@ -374,9 +597,7 @@ class StructuralRuleTests(unittest.TestCase):
          ),
          (
              "an unrecognized metadata field",
@@ -75213,7 +75348,7 @@ index c47e3f558..73e324e96 100644
              ("IPD-M103",),
              (),
              (),
-@@ -385,7 +604,7 @@ class StructuralRuleTests(unittest.TestCase):
+@@ -385,7 +606,7 @@ class StructuralRuleTests(unittest.TestCase):
          ),
          (
              "an orchestrator declaring a nonzero Order",
@@ -75222,7 +75357,7 @@ index c47e3f558..73e324e96 100644
              ("IPD-M104",),
              ("Order",),
              (),
-@@ -395,7 +614,7 @@ class StructuralRuleTests(unittest.TestCase):
+@@ -395,7 +616,7 @@ class StructuralRuleTests(unittest.TestCase):
          ),
          (
              "Status: auto-approved",
@@ -75231,7 +75366,7 @@ index c47e3f558..73e324e96 100644
              (),
              (),
              ("IPD-M104", "IPD-M101"),
-@@ -405,9 +624,7 @@ class StructuralRuleTests(unittest.TestCase):
+@@ -405,9 +626,7 @@ class StructuralRuleTests(unittest.TestCase):
          ),
          (
              "a watermark below the highest present E id",
@@ -75242,7 +75377,7 @@ index c47e3f558..73e324e96 100644
              ("IPD-I304",),
              (),
              (),
-@@ -416,7 +633,7 @@ class StructuralRuleTests(unittest.TestCase):
+@@ -416,7 +635,7 @@ class StructuralRuleTests(unittest.TestCase):
          ),
          (
              "a validation targeting an execution id that does not exist",
@@ -75251,7 +75386,7 @@ index c47e3f558..73e324e96 100644
                  "- [ ] V-01 validates E-01",
                  "- [ ] V-01 validates E-01\n  - Required evidence: r\n  - Observed evidence:\n  - Result: pending\n- [ ] V-02 validates E-02",
              ),
-@@ -428,7 +645,7 @@ class StructuralRuleTests(unittest.TestCase):
+@@ -428,7 +647,7 @@ class StructuralRuleTests(unittest.TestCase):
          ),
          (
              "two execution items depending on each other",
@@ -75260,7 +75395,7 @@ index c47e3f558..73e324e96 100644
              .replace(
                  "- [ ] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: pending\n",
                  "- [ ] E-01 a.\n  - Depends on: E-02\n  - Expected outcome: o.\n  - Execution state: pending\n"
-@@ -448,7 +665,7 @@ class StructuralRuleTests(unittest.TestCase):
+@@ -448,7 +667,7 @@ class StructuralRuleTests(unittest.TestCase):
          ),
          (
              "an item CHECKED while its state says pending",
@@ -75269,7 +75404,7 @@ index c47e3f558..73e324e96 100644
                  "- [ ] E-01 do a thing.", "- [x] E-01 do a thing."
              ),
              ("IPD-S401",),
-@@ -459,7 +676,7 @@ class StructuralRuleTests(unittest.TestCase):
+@@ -459,7 +678,7 @@ class StructuralRuleTests(unittest.TestCase):
          ),
          (
              "a validation marked pass with EMPTY observed evidence",
@@ -75278,7 +75413,7 @@ index c47e3f558..73e324e96 100644
                  "  - Observed evidence:\n  - Result: pending",
                  "  - Observed evidence:\n  - Result: pass",
              ),
-@@ -473,7 +690,7 @@ class StructuralRuleTests(unittest.TestCase):
+@@ -473,7 +692,7 @@ class StructuralRuleTests(unittest.TestCase):
          ),
          (
              "a BLOCKING open question marked deferred",
@@ -75287,7 +75422,7 @@ index c47e3f558..73e324e96 100644
                  "- Blocking: no\n- Status: open",
                  "- Blocking: yes\n- Status: deferred",
              ),
-@@ -485,7 +702,7 @@ class StructuralRuleTests(unittest.TestCase):
+@@ -485,7 +704,7 @@ class StructuralRuleTests(unittest.TestCase):
          ),
          (
              "an out-of-vocabulary size assessment",
@@ -75296,7 +75431,7 @@ index c47e3f558..73e324e96 100644
                  "- Size assessment: standard", "- Size assessment: bogus"
              ),
              ("IPD-Z601",),
-@@ -499,8 +716,8 @@ class StructuralRuleTests(unittest.TestCase):
+@@ -499,8 +718,8 @@ class StructuralRuleTests(unittest.TestCase):
      def test_every_structural_rule_fires_on_its_own_violation(self):
          wrong = []
          positive_rows_broken = 0
@@ -75307,7 +75442,7 @@ index c47e3f558..73e324e96 100644
              reported = [d.code for d in res.diagnostics]
              problems = []
              if not codes and not forbidden:
-@@ -593,25 +810,40 @@ class ReadinessAttestationTests(unittest.TestCase):
+@@ -593,25 +812,40 @@ class ReadinessAttestationTests(unittest.TestCase):
      unreviewed to executing. The vocabulary was already policed (IPD-M104); the PROVENANCE was not.
      """
  
@@ -75361,7 +75496,7 @@ index c47e3f558..73e324e96 100644
          )
  
      #: (case, the `- Readiness:` value or None to omit it, a review history record or None, whether
-@@ -699,8 +931,9 @@ class ReadinessAttestationTests(unittest.TestCase):
+@@ -699,8 +933,9 @@ class ReadinessAttestationTests(unittest.TestCase):
          """
          wrong = []
          for case, readiness, review, approved, phase, fires, why in self.ATTESTATIONS:
@@ -75373,7 +75508,7 @@ index c47e3f558..73e324e96 100644
                  checkpoint=phase,
                  directory="pending",
              )
-@@ -787,28 +1020,38 @@ class ReadinessRequiredTests(unittest.TestCase):
+@@ -787,28 +1022,38 @@ class ReadinessRequiredTests(unittest.TestCase):
      M113 refuses the absence of a field a review owes.
      """
  
@@ -75423,7 +75558,7 @@ index c47e3f558..73e324e96 100644
              raw_fields=raw,
          )
  
-@@ -896,7 +1139,13 @@ class ReadinessRequiredTests(unittest.TestCase):
+@@ -896,7 +1141,13 @@ class ReadinessRequiredTests(unittest.TestCase):
              "executed",
              None,
              False,
@@ -75438,7 +75573,7 @@ index c47e3f558..73e324e96 100644
              "author",
              "executed",
              False,
-@@ -918,10 +1167,10 @@ class ReadinessRequiredTests(unittest.TestCase):
+@@ -918,10 +1169,10 @@ class ReadinessRequiredTests(unittest.TestCase):
              fires,
              why,
          ) in self.CASES:
@@ -75451,7 +75586,7 @@ index c47e3f558..73e324e96 100644
              blocking = [d for d in res.diagnostics if d.code == L.C_READINESS_REQUIRED]
              advisory = [d for d in res.advisories if d.code == L.C_READINESS_REQUIRED]
              problems = []
-@@ -964,8 +1213,9 @@ class ReadinessRequiredTests(unittest.TestCase):
+@@ -964,8 +1215,9 @@ class ReadinessRequiredTests(unittest.TestCase):
          """IPD-M113 is keyed on STATUS and is checkpoint-independent across all 5 checkpoints."""
          for cp in S.CHECKPOINTS:
              # Firing case: reviewed with absent readiness
@@ -75463,7 +75598,7 @@ index c47e3f558..73e324e96 100644
                  checkpoint=cp,
                  directory="pending",
              )
-@@ -989,12 +1239,11 @@ class ReadinessRequiredTests(unittest.TestCase):
+@@ -989,12 +1241,11 @@ class ReadinessRequiredTests(unittest.TestCase):
              )
  
              # Silent case: reviewed with valid readiness
@@ -75481,7 +75616,53 @@ index c47e3f558..73e324e96 100644
                  checkpoint=cp,
                  directory="pending",
              )
-@@ -1070,8 +1319,8 @@ class CheckpointPhaseTests(unittest.TestCase):
+@@ -1013,14 +1264,37 @@ class ReadinessRequiredTests(unittest.TestCase):
+     def test_every_nonterminal_plan_at_gated_status_carries_readiness(self):
+         """Corpus regression guard: every nonterminal tracked plan at reviewed or ready-to-execute status must carry - Readiness: (IPD-M113)."""
+         offenders = []
+-        for plan in sorted((REPO_ROOT / SOURCE_PLANS).rglob("*.ipd.md")):
+-            text = plan.read_text(encoding="utf-8")
+-            res = L.lint_text(text, checkpoint="author", directory=plan.parent.name)
+-            if res.disposition in (S.DISPOSITION_LEGACY, S.DISPOSITION_QUARANTINED):
+-                continue
+-            diags = [d for d in res.diagnostics if d.code == L.C_READINESS_REQUIRED]
+-            if diags:
+-                offenders.append(plan.name)
++        plans = sorted((REPO_ROOT / SOURCE_PLANS).rglob("*.ipd.md"))
++        if (migrations_chain.read_metadata_schema(REPO_ROOT) or 1) >= 2:
++            with (
++                selectors.scan_once(),
++                _meta.scan_once(),
++                _meta.ephemeral_if_uninitialized(),
++            ):
++                for plan in plans:
++                    res = L.lint_file(plan, checkpoint="author", suppress_s408=True)
++                    if res.disposition in (
++                        S.DISPOSITION_LEGACY,
++                        S.DISPOSITION_QUARANTINED,
++                    ):
++                        continue
++                    diags = [
++                        d for d in res.diagnostics if d.code == L.C_READINESS_REQUIRED
++                    ]
++                    if diags:
++                        offenders.append(plan.name)
++        else:
++            for plan in plans:
++                text = plan.read_text(encoding="utf-8")
++                res = L.lint_text(text, checkpoint="author", directory=plan.parent.name)
++                if res.disposition in (
++                    S.DISPOSITION_LEGACY,
++                    S.DISPOSITION_QUARANTINED,
++                ):
++                    continue
++                diags = [d for d in res.diagnostics if d.code == L.C_READINESS_REQUIRED]
++                if diags:
++                    offenders.append(plan.name)
+         self.assertEqual(
+             offenders,
+             [],
+@@ -1070,8 +1344,8 @@ class CheckpointPhaseTests(unittest.TestCase):
      """
  
      @staticmethod
@@ -75492,7 +75673,7 @@ index c47e3f558..73e324e96 100644
              status="approved",
              approval="approved by x 2026-08-03",
          ).replace(
-@@ -1079,12 +1328,12 @@ class CheckpointPhaseTests(unittest.TestCase):
+@@ -1079,12 +1353,12 @@ class CheckpointPhaseTests(unittest.TestCase):
              "- Blocking: yes\n- Status: open\n- Owner: someone\n- Resolution or deferral rationale:",
          )
  
@@ -75507,7 +75688,7 @@ index c47e3f558..73e324e96 100644
              "author",
              False,
              (),
-@@ -1095,7 +1344,7 @@ class CheckpointPhaseTests(unittest.TestCase):
+@@ -1095,7 +1369,7 @@ class CheckpointPhaseTests(unittest.TestCase):
          ),
          (
              "the SAME all-pending plan at PRE-TRANSITION",
@@ -75516,7 +75697,7 @@ index c47e3f558..73e324e96 100644
              "pre-transition",
              True,
              ("not 'performed'", "not 'pass'", "empty observed evidence"),
-@@ -1106,7 +1355,7 @@ class CheckpointPhaseTests(unittest.TestCase):
+@@ -1106,7 +1380,7 @@ class CheckpointPhaseTests(unittest.TestCase):
          ),
          (
              "a to-review plan at PRE-EXECUTION",
@@ -75525,7 +75706,7 @@ index c47e3f558..73e324e96 100644
              "pre-execution",
              True,
              ("status 'to-review' is incompatible",),
-@@ -1129,8 +1378,8 @@ class CheckpointPhaseTests(unittest.TestCase):
+@@ -1129,8 +1403,8 @@ class CheckpointPhaseTests(unittest.TestCase):
      def test_every_phase_imposes_exactly_its_own_demands(self):
          wrong = []
          author_row_broken = False
@@ -75536,7 +75717,7 @@ index c47e3f558..73e324e96 100644
              found = [d for d in res.diagnostics if d.code == L.C_CHECKPOINT]
              messages = " | ".join(d.message.lower() for d in found)
              problems = []
-@@ -1271,17 +1520,23 @@ class PostTransitionExecutedHistoryTests(unittest.TestCase):
+@@ -1271,17 +1545,23 @@ class PostTransitionExecutedHistoryTests(unittest.TestCase):
          ),
      )
  
@@ -75565,7 +75746,7 @@ index c47e3f558..73e324e96 100644
              ],
          )
  
-@@ -1308,8 +1563,7 @@ class PostTransitionExecutedHistoryTests(unittest.TestCase):
+@@ -1308,8 +1588,7 @@ class PostTransitionExecutedHistoryTests(unittest.TestCase):
          wrong = []
          accepted_rows_broken = 0
          for case, actor, msg, scope_paths, fires, why in self.ATTRIBUTIONS:
@@ -75575,7 +75756,7 @@ index c47e3f558..73e324e96 100644
                  checkpoint="post-transition",
                  directory="executed",
              )
-@@ -1403,7 +1657,7 @@ class DispositionTests(unittest.TestCase):
+@@ -1403,7 +1682,7 @@ class DispositionTests(unittest.TestCase):
      DISPOSITIONS = (
          (
              "an executed plan carrying its `executed` history entry, at post-transition",
@@ -75584,7 +75765,7 @@ index c47e3f558..73e324e96 100644
              "executed",
              "post-transition",
              S.DISPOSITION_CONFORMING,
-@@ -1417,7 +1671,7 @@ class DispositionTests(unittest.TestCase):
+@@ -1417,7 +1696,7 @@ class DispositionTests(unittest.TestCase):
          ),
          (
              "the SAME plan with its `executed` history entry REMOVED, at post-transition",
@@ -75593,7 +75774,7 @@ index c47e3f558..73e324e96 100644
              "executed",
              "post-transition",
              S.DISPOSITION_ERROR,
-@@ -1435,7 +1689,7 @@ class DispositionTests(unittest.TestCase):
+@@ -1435,7 +1714,7 @@ class DispositionTests(unittest.TestCase):
          ),
          (
              "that same evidence-free plan at the AUTHOR phase",
@@ -75602,7 +75783,7 @@ index c47e3f558..73e324e96 100644
              "executed",
              "author",
              S.DISPOSITION_LEGACY,
-@@ -1449,7 +1703,7 @@ class DispositionTests(unittest.TestCase):
+@@ -1449,7 +1728,7 @@ class DispositionTests(unittest.TestCase):
          ),
          (
              "a perfectly conforming CHILD plan sitting in a terminal directory",
@@ -75611,7 +75792,7 @@ index c47e3f558..73e324e96 100644
              "executed",
              "author",
              S.DISPOSITION_LEGACY,
-@@ -1462,10 +1716,9 @@ class DispositionTests(unittest.TestCase):
+@@ -1462,10 +1741,9 @@ class DispositionTests(unittest.TestCase):
          ),
          (
              "a plan whose metadata declares QUARANTINE",
@@ -75624,7 +75805,7 @@ index c47e3f558..73e324e96 100644
              ),
              "pending",
              "author",
-@@ -1485,7 +1738,7 @@ class DispositionTests(unittest.TestCase):
+@@ -1485,7 +1763,7 @@ class DispositionTests(unittest.TestCase):
          conforming_row_broken = False
          for (
              case,
@@ -75633,7 +75814,7 @@ index c47e3f558..73e324e96 100644
              directory,
              phase,
              disposition,
-@@ -1494,7 +1747,7 @@ class DispositionTests(unittest.TestCase):
+@@ -1494,7 +1772,7 @@ class DispositionTests(unittest.TestCase):
              empty,
              why,
          ) in self.DISPOSITIONS:
@@ -75642,7 +75823,7 @@ index c47e3f558..73e324e96 100644
              reported = [d.code for d in res.diagnostics]
              problems = []
              if res.disposition != disposition:
-@@ -1694,27 +1947,24 @@ class ExitCodeTests(unittest.TestCase):
+@@ -1694,27 +1972,24 @@ class ExitCodeTests(unittest.TestCase):
  
          A repo whose only plan conforms must exit 0, which is what keeps the aggregation from
          reporting failure for a clean tree. It additionally depends on `ipd_authoring.build_skeleton`
@@ -75684,7 +75865,7 @@ index c47e3f558..73e324e96 100644
          )
          self.assertEqual(self._run(all=True, path=str(root)), 0)
  
-@@ -1918,25 +2168,61 @@ class NameConformityTests(unittest.TestCase):
+@@ -1918,25 +2193,61 @@ class NameConformityTests(unittest.TestCase):
  class DensityAdvisoryLintTests(unittest.TestCase):
      """Order 07: Per-E-item density heuristic surfacing in linter (spec Section 8.1)."""
  
@@ -75757,7 +75938,7 @@ index c47e3f558..73e324e96 100644
          )
  
      #: (case, whether the E-item bundles multiple concerns, the lint PHASE, how many Z602 advisories
-@@ -1989,10 +2275,10 @@ class DensityAdvisoryLintTests(unittest.TestCase):
+@@ -1989,10 +2300,10 @@ class DensityAdvisoryLintTests(unittest.TestCase):
          positive_row_broken = False
          for case, dense, phase, count, why in self.DENSITY:
              if dense:
@@ -75771,7 +75952,7 @@ index c47e3f558..73e324e96 100644
              found = [a for a in res.advisories if a.code == L.C_SIZE_DENSITY]
              problems = []
              if len(found) != count:
-@@ -2064,8 +2350,7 @@ class DensityAdvisoryLintTests(unittest.TestCase):
+@@ -2064,8 +2375,7 @@ class DensityAdvisoryLintTests(unittest.TestCase):
          import tempfile
  
          with tempfile.TemporaryDirectory() as td:
@@ -75781,7 +75962,7 @@ index c47e3f558..73e324e96 100644
  
              ns = argparse.Namespace(
                  phase="author", all=False, legacy=False, agent=True, path=str(plan_file)
-@@ -2095,8 +2380,7 @@ class DensityAdvisoryLintTests(unittest.TestCase):
+@@ -2095,8 +2405,7 @@ class DensityAdvisoryLintTests(unittest.TestCase):
          import tempfile
  
          with tempfile.TemporaryDirectory() as td:
@@ -75791,7 +75972,7 @@ index c47e3f558..73e324e96 100644
  
              # Default: displays "advisory" on the item row without detailed sub-lines
              ns = argparse.Namespace(
-@@ -2157,15 +2441,15 @@ class CitationAnchorAdvisoryTests(unittest.TestCase):
+@@ -2157,15 +2466,15 @@ class CitationAnchorAdvisoryTests(unittest.TestCase):
          L.CITATION_ANCHOR_CUTOVER_DATE[6:8],
      )
  
@@ -75811,7 +75992,7 @@ index c47e3f558..73e324e96 100644
          return res, [a for a in res.advisories if a.code == L.C_CITATION_ANCHOR]
  
      #: (case, the Findings body, how many IPD-C801 advisories are expected, why this row exists)
-@@ -2487,12 +2771,30 @@ class CitationAnchorAdvisoryTests(unittest.TestCase):
+@@ -2487,12 +2796,30 @@ class CitationAnchorAdvisoryTests(unittest.TestCase):
          """
          import tempfile
  
@@ -75847,7 +76028,7 @@ index c47e3f558..73e324e96 100644
                  ns = argparse.Namespace(
                      phase="author",
                      all=False,
-@@ -2507,8 +2809,11 @@ class CitationAnchorAdvisoryTests(unittest.TestCase):
+@@ -2507,8 +2834,11 @@ class CitationAnchorAdvisoryTests(unittest.TestCase):
                      rc = L.run_lint(ns)
                  return rc, buf.getvalue()
  
@@ -75861,7 +76042,7 @@ index c47e3f558..73e324e96 100644
          self.assertEqual(rc, 0, "the advisory must not move the exit status")
          self.assertIn(
              L.C_CITATION_ANCHOR,
-@@ -2522,11 +2827,11 @@ class CitationAnchorAdvisoryTests(unittest.TestCase):
+@@ -2522,11 +2852,11 @@ class CitationAnchorAdvisoryTests(unittest.TestCase):
              f"the advisory's MESSAGE must appear too, not just its code. Output was:\n{out}",
          )
  
@@ -75875,7 +76056,7 @@ index c47e3f558..73e324e96 100644
          self.assertEqual(rc_quiet, 0)
          self.assertIn("advisory", quiet)
          self.assertNotIn(
-@@ -2536,7 +2841,7 @@ class CitationAnchorAdvisoryTests(unittest.TestCase):
+@@ -2536,7 +2866,7 @@ class CitationAnchorAdvisoryTests(unittest.TestCase):
              "default would change unrelated output for every plan in the tree, which is a separate "
              f"decision with its own blast radius. Output was:\n{quiet}",
          )
@@ -75884,7 +76065,7 @@ index c47e3f558..73e324e96 100644
          self.assertEqual(rc_detail, 0)
          self.assertIn(
              L.C_SIZE_DENSITY,
-@@ -2687,21 +2992,33 @@ class ScopePathsCheckpointTests(unittest.TestCase):
+@@ -2687,21 +3017,33 @@ class ScopePathsCheckpointTests(unittest.TestCase):
              why,
          ) in self.SCOPES:
              if directory == "executed":
@@ -75925,7 +76106,7 @@ index c47e3f558..73e324e96 100644
              blocking = [d for d in res.diagnostics if d.code == L.C_SCOPE_PATHS]
              advisory = [d for d in res.advisories if d.code == L.C_SCOPE_PATHS]
              got = "blocking" if blocking else ("advisory" if advisory else "silent")
-@@ -2905,12 +3222,13 @@ class ParenthesizedActorParsesInTheAttributionRegex(unittest.TestCase):
+@@ -2905,12 +3247,13 @@ class ParenthesizedActorParsesInTheAttributionRegex(unittest.TestCase):
              status="executed",
              approval="2026-08-24, human: approved",
              readiness="go-pending-approval",
@@ -75944,7 +76125,7 @@ index c47e3f558..73e324e96 100644
          )
          doc = L.parse(plan)
          parsed = L._newest_executed_history(doc)
-@@ -2954,7 +3272,7 @@ class GateContractLintTests(unittest.TestCase):
+@@ -2954,7 +3297,7 @@ class GateContractLintTests(unittest.TestCase):
      GATES = (
          (
              "a gate carrying the PRODUCTION clause 13 text",
@@ -75953,7 +76134,7 @@ index c47e3f558..73e324e96 100644
              True,
              ("aw ipd finalize", "git mv"),
              S.DISPOSITION_ERROR,
-@@ -2965,7 +3283,7 @@ class GateContractLintTests(unittest.TestCase):
+@@ -2965,7 +3308,7 @@ class GateContractLintTests(unittest.TestCase):
          ),
          (
              "a gate naming `aw ipd finalize`",
@@ -75962,7 +76143,7 @@ index c47e3f558..73e324e96 100644
              False,
              (),
              S.DISPOSITION_CONFORMING,
-@@ -2975,7 +3293,7 @@ class GateContractLintTests(unittest.TestCase):
+@@ -2975,7 +3318,7 @@ class GateContractLintTests(unittest.TestCase):
          ),
          (
              "a RETIREMENT gate that `git mv`s to superseded/",
@@ -75971,7 +76152,7 @@ index c47e3f558..73e324e96 100644
              False,
              (),
              S.DISPOSITION_CONFORMING,
-@@ -2986,7 +3304,7 @@ class GateContractLintTests(unittest.TestCase):
+@@ -2986,7 +3329,7 @@ class GateContractLintTests(unittest.TestCase):
          ),
          (
              "the SAME defective clause quoted OUTSIDE the gate section",
@@ -75980,7 +76161,7 @@ index c47e3f558..73e324e96 100644
                  "Sample goal.",
                  f"Sample goal.\n\nHere is a quote of defective text:\n{PRODUCTION_CLAUSE_13}\n",
              ),
-@@ -3019,8 +3337,8 @@ class GateContractLintTests(unittest.TestCase):
+@@ -3019,8 +3362,8 @@ class GateContractLintTests(unittest.TestCase):
          """
          wrong = []
          positive_rows_broken = 0
@@ -75991,7 +76172,7 @@ index c47e3f558..73e324e96 100644
              found = [d for d in res.diagnostics if d.code == L.C_GATE_HAND_ROLLED_MOVE]
              problems = []
              if fires and not found:
-@@ -3116,23 +3434,63 @@ class SharedLifecycleRenderingTests(unittest.TestCase):
+@@ -3116,23 +3459,63 @@ class SharedLifecycleRenderingTests(unittest.TestCase):
      for listing the value at all ("the lint view must show it without calling it a pass").
      """
  
@@ -76063,7 +76244,7 @@ index c47e3f558..73e324e96 100644
              ns = argparse.Namespace(
                  phase="author", all=False, legacy=False, agent=agent, path=str(p)
              )
-@@ -3146,14 +3504,14 @@ class SharedLifecycleRenderingTests(unittest.TestCase):
+@@ -3146,14 +3529,14 @@ class SharedLifecycleRenderingTests(unittest.TestCase):
              return buf.getvalue()
  
      def test_the_status_column_renders_the_shared_marker_and_color(self):
@@ -76080,7 +76261,7 @@ index c47e3f558..73e324e96 100644
          self.assertIn("plan", out)
          for escape in ("\033[1;38;5;33mplan", "\033[38;5;33mplan"):
              self.assertNotIn(
-@@ -3188,7 +3546,7 @@ class SharedLifecycleRenderingTests(unittest.TestCase):
+@@ -3188,7 +3571,7 @@ class SharedLifecycleRenderingTests(unittest.TestCase):
          self,
      ):
          """R10.3: the other four disposition words are generic outcomes and stay generic."""
@@ -76089,7 +76270,7 @@ index c47e3f558..73e324e96 100644
          self.assertIn(
              "\033[1;38;5;46mconforming\033[0m",
              out,
-@@ -3213,12 +3571,12 @@ class SharedLifecycleRenderingTests(unittest.TestCase):
+@@ -3213,12 +3596,12 @@ class SharedLifecycleRenderingTests(unittest.TestCase):
  
      def test_agent_mode_emits_no_ansi(self):
          """Criterion A14, as a CHARACTERIZATION: this command already emitted zero and must stay at zero."""
@@ -76105,7 +76286,7 @@ index c47e3f558..73e324e96 100644
                  self.assertNotIn(
                      "\033", out, f"criterion A14 violation in --agent: {out!r}"
                  )
-@@ -3226,7 +3584,7 @@ class SharedLifecycleRenderingTests(unittest.TestCase):
+@@ -3226,7 +3609,7 @@ class SharedLifecycleRenderingTests(unittest.TestCase):
      def test_quarantined_remains_distinguishable_from_legacy_not_evaluated(self):
          """The property the `parked` color costs and the glyph restores, asserted as a DIFFERENCE."""
          quarantined = self._render(self._QUARANTINED)
@@ -76114,7 +76295,7 @@ index c47e3f558..73e324e96 100644
          q_line = [ln for ln in quarantined.splitlines() if ln.startswith("- ")]
          l_line = [ln for ln in legacy_ns_out.splitlines() if ln.startswith("- ")]
          self.assertTrue(
-@@ -3255,10 +3613,13 @@ class SetidLengthLintTests(unittest.TestCase):
+@@ -3255,10 +3638,13 @@ class SetidLengthLintTests(unittest.TestCase):
      path, so one row asserts that it does NOT.
      """
  
@@ -76130,7 +76311,7 @@ index c47e3f558..73e324e96 100644
              raw_fields={"Set": f"{setid} (topic)"},
          )
  
-@@ -3278,9 +3639,29 @@ class SetidLengthLintTests(unittest.TestCase):
+@@ -3278,9 +3664,29 @@ class SetidLengthLintTests(unittest.TestCase):
          self, setid, *, date="2026-09-23", cutover: "str | None" = "2026-09-23"
      ):
          with tempfile.TemporaryDirectory() as d:
@@ -76163,7 +76344,7 @@ index c47e3f558..73e324e96 100644
              res = L.lint_file(p, checkpoint="author")
              return (
                  res.disposition,
-@@ -3325,14 +3706,14 @@ class SetidLengthLintTests(unittest.TestCase):
+@@ -3325,14 +3731,14 @@ class SetidLengthLintTests(unittest.TestCase):
          self.assertEqual(diag_err, [L.C_SETID_LENGTH])
  
          # Purity contract: lint_text does no I/O, no advisory, but schema error fires
@@ -76182,7 +76363,7 @@ index c47e3f558..73e324e96 100644
          )
          self.assertEqual(
              [x.code for x in err.diagnostics if x.code == L.C_SETID_LENGTH],
-@@ -3340,8 +3721,7 @@ class SetidLengthLintTests(unittest.TestCase):
+@@ -3340,8 +3746,7 @@ class SetidLengthLintTests(unittest.TestCase):
          )
  
          # Terminal plan reaches legacy disposition first
@@ -76192,7 +76373,7 @@ index c47e3f558..73e324e96 100644
              checkpoint="author",
              directory="executed",
          )
-@@ -3359,7 +3739,7 @@ class TerminalPathStatusLintTests(unittest.TestCase):
+@@ -3359,7 +3764,7 @@ class TerminalPathStatusLintTests(unittest.TestCase):
          *,
          date: str | None = "2026-09-25",
          status: str | None = "to-review",
@@ -76201,7 +76382,7 @@ index c47e3f558..73e324e96 100644
          raw: dict[str, Any] = {}
          if date is None:
              raw["Date"] = None
-@@ -3367,13 +3747,9 @@ class TerminalPathStatusLintTests(unittest.TestCase):
+@@ -3367,13 +3772,9 @@ class TerminalPathStatusLintTests(unittest.TestCase):
              raw["Status"] = None
          elif status == "EXECUTED":
              raw["Status"] = "EXECUTED"
@@ -76218,7 +76399,7 @@ index c47e3f558..73e324e96 100644
              raw_fields=raw or None,
          )
  
-@@ -3395,7 +3771,7 @@ class TerminalPathStatusLintTests(unittest.TestCase):
+@@ -3395,7 +3796,7 @@ class TerminalPathStatusLintTests(unittest.TestCase):
              pre_term, other_term, matching = status_map[tdir]
  
              # Pre-terminal status in terminal directory -> error with IPD-M105
@@ -76227,7 +76408,7 @@ index c47e3f558..73e324e96 100644
              self.assertEqual(
                  res_pre.disposition,
                  S.DISPOSITION_ERROR,
-@@ -3407,7 +3783,7 @@ class TerminalPathStatusLintTests(unittest.TestCase):
+@@ -3407,7 +3808,7 @@ class TerminalPathStatusLintTests(unittest.TestCase):
              )
  
              # Other terminal status in terminal directory -> error with IPD-M105
@@ -76236,7 +76417,7 @@ index c47e3f558..73e324e96 100644
              self.assertEqual(
                  res_other.disposition,
                  S.DISPOSITION_ERROR,
-@@ -3419,7 +3795,7 @@ class TerminalPathStatusLintTests(unittest.TestCase):
+@@ -3419,7 +3820,7 @@ class TerminalPathStatusLintTests(unittest.TestCase):
              )
  
              # Matching status in terminal directory -> legacy with no diagnostics
@@ -76245,7 +76426,7 @@ index c47e3f558..73e324e96 100644
              self.assertEqual(
                  res_match.disposition,
                  S.DISPOSITION_LEGACY,
-@@ -3429,22 +3805,22 @@ class TerminalPathStatusLintTests(unittest.TestCase):
+@@ -3429,22 +3830,22 @@ class TerminalPathStatusLintTests(unittest.TestCase):
  
      def test_status_less_terminal_file_stays_legacy(self):
          """A terminal file with no Status line stays legacy/not evaluated."""
@@ -76273,7 +76454,7 @@ index c47e3f558..73e324e96 100644
          )
          self.assertEqual(res.disposition, S.DISPOSITION_LEGACY)
          self.assertEqual(res.diagnostics, [])
-@@ -3455,32 +3831,70 @@ class TerminalPathStatusLintTests(unittest.TestCase):
+@@ -3455,32 +3856,70 @@ class TerminalPathStatusLintTests(unittest.TestCase):
  
          with tempfile.TemporaryDirectory() as td:
              root = Path(td)
@@ -76356,7 +76537,7 @@ index c47e3f558..73e324e96 100644
              )
              res_clean = L.lint_file(p_clean)
              self.assertEqual(res_clean.disposition, S.DISPOSITION_LEGACY)
-@@ -3499,30 +3913,30 @@ class CitationAnchorsOnDemandTests(unittest.TestCase):
+@@ -3499,30 +3938,30 @@ class CitationAnchorsOnDemandTests(unittest.TestCase):
  
      def _pre_cutover_fixture(
          self, *, body: str = "- the defect is at foo.py:123 and must be fixed"
@@ -76395,7 +76576,7 @@ index c47e3f558..73e324e96 100644
          adv = [a for a in res.advisories if a.code == L.C_CITATION_ANCHOR]
          self.assertEqual(len(adv), 0)
  
-@@ -3530,18 +3944,36 @@ class CitationAnchorsOnDemandTests(unittest.TestCase):
+@@ -3530,18 +3969,36 @@ class CitationAnchorsOnDemandTests(unittest.TestCase):
          self,
      ):
          """Property 3: The flag does NOT change the conformance disposition or the exit code."""
@@ -76438,7 +76619,7 @@ index c47e3f558..73e324e96 100644
              ns_flagged = argparse.Namespace(
                  phase="author",
                  legacy=False,
-@@ -3577,9 +4009,9 @@ class CitationAnchorsOnDemandTests(unittest.TestCase):
+@@ -3577,9 +4034,9 @@ class CitationAnchorsOnDemandTests(unittest.TestCase):
  
      def test_post_cutover_plan_behaves_identically_with_and_without_flag(self):
          """Property 4: A POST-cutover plan behaves identically with and without the flag."""
@@ -76451,7 +76632,7 @@ index c47e3f558..73e324e96 100644
          self.assertEqual(res_flagged.disposition, res_unflagged.disposition)
          self.assertEqual(res_flagged.diagnostics, res_unflagged.diagnostics)
          self.assertEqual(res_flagged.advisories, res_unflagged.advisories)
-@@ -3714,8 +4146,6 @@ class AllRootRegressionTests(unittest.TestCase):
+@@ -3714,8 +4171,6 @@ class AllRootRegressionTests(unittest.TestCase):
  
      def test_all_root_with_conforming_plan_exits_0(self):
          """Case (b): --all <root> over a configured repo holding one conforming plan exits 0."""
@@ -76460,7 +76641,7 @@ index c47e3f558..73e324e96 100644
          with tempfile.TemporaryDirectory() as td:
              root = Path(td)
              cfg = root / ".aw" / "config"
-@@ -3723,20 +4153,16 @@ class AllRootRegressionTests(unittest.TestCase):
+@@ -3723,20 +4178,16 @@ class AllRootRegressionTests(unittest.TestCase):
              (cfg / "project.json").write_text(
                  '{"records_backend": "repository"}\n', encoding="utf-8"
              )
@@ -76491,7 +76672,7 @@ index c47e3f558..73e324e96 100644
              )
  
              rc, out = self._run_argv(["--all", str(root)])
-@@ -3863,7 +4289,7 @@ class ContinuationSubfieldOutcomeTests(unittest.TestCase):
+@@ -3863,7 +4314,7 @@ class ContinuationSubfieldOutcomeTests(unittest.TestCase):
          (
              "row_a_indented_plain",
              "pre-transition",
@@ -76500,7 +76681,7 @@ index c47e3f558..73e324e96 100644
              .replace(
                  "- [ ] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: pending",
                  "- [x] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: performed",
-@@ -3879,7 +4305,7 @@ class ContinuationSubfieldOutcomeTests(unittest.TestCase):
+@@ -3879,7 +4330,7 @@ class ContinuationSubfieldOutcomeTests(unittest.TestCase):
          (
              "row_a2_blank_then_block",
              "pre-transition",
@@ -76509,7 +76690,7 @@ index c47e3f558..73e324e96 100644
              .replace(
                  "- [ ] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: pending",
                  "- [x] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: performed",
-@@ -3895,7 +4321,7 @@ class ContinuationSubfieldOutcomeTests(unittest.TestCase):
+@@ -3895,7 +4346,7 @@ class ContinuationSubfieldOutcomeTests(unittest.TestCase):
          (
              "row_a3_indented_fence",
              "pre-transition",
@@ -76518,7 +76699,7 @@ index c47e3f558..73e324e96 100644
              .replace(
                  "- [ ] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: pending",
                  "- [x] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: performed",
-@@ -3911,7 +4337,7 @@ class ContinuationSubfieldOutcomeTests(unittest.TestCase):
+@@ -3911,7 +4362,7 @@ class ContinuationSubfieldOutcomeTests(unittest.TestCase):
          (
              "row_a4_col0_fence",
              "pre-transition",
@@ -76527,7 +76708,7 @@ index c47e3f558..73e324e96 100644
              .replace(
                  "- [ ] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: pending",
                  "- [x] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: performed",
-@@ -3927,7 +4353,7 @@ class ContinuationSubfieldOutcomeTests(unittest.TestCase):
+@@ -3927,7 +4378,7 @@ class ContinuationSubfieldOutcomeTests(unittest.TestCase):
          (
              "row_b_empty_evidence_refused",
              "pre-transition",
@@ -76536,7 +76717,7 @@ index c47e3f558..73e324e96 100644
              .replace(
                  "- [ ] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: pending",
                  "- [x] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: performed",
-@@ -3946,7 +4372,7 @@ class ContinuationSubfieldOutcomeTests(unittest.TestCase):
+@@ -3946,7 +4397,7 @@ class ContinuationSubfieldOutcomeTests(unittest.TestCase):
          (
              "row_c_pending_with_continuation_refused_at_author",
              "author",
@@ -76545,7 +76726,7 @@ index c47e3f558..73e324e96 100644
                  "- [ ] V-01 validates E-01\n  - Required evidence: the thing is present at path X.\n  - Observed evidence:\n  - Result: pending",
                  "- [ ] V-01 validates E-01\n  - Required evidence: the thing is present at path X.\n  - Observed evidence:\n    $ python3 -m pytest\n    123 passed\n  - Result: pending",
              ),
-@@ -3957,7 +4383,7 @@ class ContinuationSubfieldOutcomeTests(unittest.TestCase):
+@@ -3957,7 +4408,7 @@ class ContinuationSubfieldOutcomeTests(unittest.TestCase):
          (
              "row_d_execution_note_continuation_satisfies_blocked_state",
              "author",
@@ -76554,7 +76735,7 @@ index c47e3f558..73e324e96 100644
                  "- [ ] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: pending",
                  "- [ ] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: blocked\n  - Execution note:\n    blocked by dependency X",
              ),
-@@ -3968,7 +4394,7 @@ class ContinuationSubfieldOutcomeTests(unittest.TestCase):
+@@ -3968,7 +4419,7 @@ class ContinuationSubfieldOutcomeTests(unittest.TestCase):
          (
              "row_e_execution_state_narrowness_control",
              "pre-transition",
@@ -76563,7 +76744,7 @@ index c47e3f558..73e324e96 100644
              .replace(
                  "- [ ] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: pending",
                  "- [x] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: performed\n    some trailing prose about the work",
-@@ -3985,8 +4411,8 @@ class ContinuationSubfieldOutcomeTests(unittest.TestCase):
+@@ -3985,8 +4436,8 @@ class ContinuationSubfieldOutcomeTests(unittest.TestCase):
  
      def _check_row(self, name: str) -> None:
          row = next(r for r in self.ROWS if r[0] == name)
@@ -76574,7 +76755,7 @@ index c47e3f558..73e324e96 100644
          rendered = [f"{d.code} {d.message}" for d in res.diagnostics]
          self.assertEqual(
              res.disposition,
-@@ -4139,18 +4565,16 @@ class DateMetadataLintTests(unittest.TestCase):
+@@ -4139,18 +4590,16 @@ class DateMetadataLintTests(unittest.TestCase):
      """End-to-end lint assertions for the - Date: metadata field (Set 5h8u3z, fqcax0 E-02)."""
  
      def test_malformed_date_yields_error_with_ipd_m104_beside_conforming_control(self):
@@ -84473,10 +84654,10 @@ index bd10b2342..f558799fd 100644
      assert len(res.findings) == 1
      finding = res.findings[0]
 diff --git a/tests/test_orchestrator_shape_composed.py b/tests/test_orchestrator_shape_composed.py
-index ff218a625..6b63a5479 100644
+index ff218a625..3adf0641a 100644
 --- a/tests/test_orchestrator_shape_composed.py
 +++ b/tests/test_orchestrator_shape_composed.py
-@@ -18,7 +18,7 @@ import tempfile
+@@ -18,9 +18,10 @@ import tempfile
  import unittest
  import unittest.mock
  
@@ -84484,8 +84665,11 @@ index ff218a625..6b63a5479 100644
 +from agent_workflows import agy_runipd, artifact_meta, oc_runipd
  from agent_workflows import ipd_lint as lint
  from agent_workflows import runner_shared as rs
++from agent_workflows.migrations import chain as migrations_chain
  from tests.support import REPO_ROOT
-@@ -81,12 +81,15 @@ REAL_PRE_MIGRATION_TB63QV_E01 = (
+ from tests.record_builder import RecordBuilder
+ 
+@@ -81,12 +82,15 @@ REAL_PRE_MIGRATION_TB63QV_E01 = (
  )
  
  
@@ -84503,7 +84687,7 @@ index ff218a625..6b63a5479 100644
      children_lines = child_table_rows or [
          "| 01 | chd001 | pending | .aw/records/plans/pending/20260924-fix-01-chd001.ipd.md | none |",
          "| 02 | chd002 | pending | .aw/records/plans/pending/20260924-fix-02-chd002.ipd.md | 01 |",
-@@ -95,22 +98,44 @@ def _make_orchestrator_doc(
+@@ -95,22 +99,44 @@ def _make_orchestrator_doc(
          "- [ ] E-01 CONFIRM chd001 REACHED executed\n  - Depends on: none\n  - Execution state: pending",
          "- [ ] E-02 CONFIRM chd002 REACHED executed\n  - Depends on: E-01\n  - Execution state: pending",
      ]
@@ -84552,7 +84736,7 @@ index ff218a625..6b63a5479 100644
  
  
  class TestOneRuleTwoConsumers(unittest.TestCase):
-@@ -118,11 +143,16 @@ class TestOneRuleTwoConsumers(unittest.TestCase):
+@@ -118,11 +144,16 @@ class TestOneRuleTwoConsumers(unittest.TestCase):
  
      def test_both_consumers_reach_shared_conformance_rule(self):
          """Review conformance accepts a valid orchestrator document."""
@@ -84574,7 +84758,7 @@ index ff218a625..6b63a5479 100644
  
  
  class TestDeliverablesCannotBeExpressedAsConformingRows(unittest.TestCase):
-@@ -138,14 +168,12 @@ class TestDeliverablesCannotBeExpressedAsConformingRows(unittest.TestCase):
+@@ -138,14 +169,12 @@ class TestDeliverablesCannotBeExpressedAsConformingRows(unittest.TestCase):
  
          for name, item_row in test_cases:
              with self.subTest(case=name):
@@ -84590,7 +84774,7 @@ index ff218a625..6b63a5479 100644
                  self.assertFalse(
                      res.conforming, f"Expected {name} to be non-conforming"
                  )
-@@ -158,13 +186,12 @@ class TestDeliverablesCannotBeExpressedAsConformingRows(unittest.TestCase):
+@@ -158,13 +187,12 @@ class TestDeliverablesCannotBeExpressedAsConformingRows(unittest.TestCase):
      def test_wfjsp4_e02_refused_despite_allowlisted_verb(self):
          """wfjsp4 E-02 opens with 'VERIFY' and names no child; refused by grammar."""
          self.assertTrue(REAL_PRE_MIGRATION_WFJSP4_E02.startswith("- [ ] E-02 VERIFY"))
@@ -84605,7 +84789,7 @@ index ff218a625..6b63a5479 100644
          self.assertFalse(res.conforming)
          self.assertEqual(res.findings[0].reason, lint.ORCH_ROW_NOT_TYPED)
  
-@@ -177,7 +204,7 @@ class TestProbeSurvivedAndStillBlocks(unittest.TestCase):
+@@ -177,7 +205,7 @@ class TestProbeSurvivedAndStillBlocks(unittest.TestCase):
      ):
          """Prose obligation on bare continuation line passes shape gate but is present in probe excerpt."""
          prose_obligation = "SOMEONE MUST MIGRATE THE DATABASE BEFORE ANY CHILD RUNS"
@@ -84614,7 +84798,7 @@ index ff218a625..6b63a5479 100644
              id6="prose1",
              checklist_rows=[
                  f"- [ ] E-01 CONFIRM chd001 REACHED executed\n    {prose_obligation}\n  - Depends on: none\n  - Execution state: pending",
-@@ -185,7 +212,6 @@ class TestProbeSurvivedAndStillBlocks(unittest.TestCase):
+@@ -185,7 +213,6 @@ class TestProbeSurvivedAndStillBlocks(unittest.TestCase):
              ],
          )
          # 1. Shape gate passes because the row itself matches the grammar and continuation lines are allowed
@@ -84622,7 +84806,7 @@ index ff218a625..6b63a5479 100644
          self.assertTrue(shape_res.conforming)
          self.assertEqual(shape_res.findings, ())
  
-@@ -195,7 +221,7 @@ class TestProbeSurvivedAndStillBlocks(unittest.TestCase):
+@@ -195,7 +222,7 @@ class TestProbeSurvivedAndStillBlocks(unittest.TestCase):
  
          # 3. Payload limit: Key-value subfields are filtered out from action blocks
          subfield_text = "- Context: this should be stripped by _SUBFIELD_RE"
@@ -84631,7 +84815,7 @@ index ff218a625..6b63a5479 100644
              id6="subf01",
              checklist_rows=[
                  f"- [ ] E-01 CONFIRM chd001 REACHED executed\n  {subfield_text}\n  - Depends on: none\n  - Execution state: pending",
-@@ -235,25 +261,22 @@ class TestDistinguishableRefusalsAndMixedQueueOrdering(unittest.TestCase):
+@@ -235,25 +262,22 @@ class TestDistinguishableRefusalsAndMixedQueueOrdering(unittest.TestCase):
          """A mixed queue with a non-conforming orchestrator fails shape check and spends 0 probe calls."""
          with tempfile.TemporaryDirectory() as tmpdir:
              tmp_repo = Path(tmpdir)
@@ -84663,7 +84847,7 @@ index ff218a625..6b63a5479 100644
  
              state = {
                  "queue": [
-@@ -262,14 +285,14 @@ class TestDistinguishableRefusalsAndMixedQueueOrdering(unittest.TestCase):
+@@ -262,14 +286,14 @@ class TestDistinguishableRefusalsAndMixedQueueOrdering(unittest.TestCase):
                          "kind": "orchestrator",
                          "setid": "setgod",
                          "position": 1,
@@ -84680,7 +84864,7 @@ index ff218a625..6b63a5479 100644
                      },
                  ]
              }
-@@ -297,12 +320,8 @@ class TestDistinguishableRefusalsAndMixedQueueOrdering(unittest.TestCase):
+@@ -297,12 +321,8 @@ class TestDistinguishableRefusalsAndMixedQueueOrdering(unittest.TestCase):
          """A queue containing only conforming orchestrators passes shape gate and reaches probe."""
          with tempfile.TemporaryDirectory() as tmpdir:
              tmp_repo = Path(tmpdir)
@@ -84695,7 +84879,7 @@ index ff218a625..6b63a5479 100644
              )
  
              state = {
-@@ -312,7 +331,7 @@ class TestDistinguishableRefusalsAndMixedQueueOrdering(unittest.TestCase):
+@@ -312,7 +332,7 @@ class TestDistinguishableRefusalsAndMixedQueueOrdering(unittest.TestCase):
                          "kind": "orchestrator",
                          "setid": "setgod",
                          "position": 1,
@@ -84704,6 +84888,80 @@ index ff218a625..6b63a5479 100644
                      }
                  ]
              }
+@@ -365,16 +385,7 @@ class TestSetBaselineAndCriterion4(unittest.TestCase):
+             f"Parent plan {_stem} must exist under .aw/records/plans/<disposition>/",
+         )
+         parent_path = _candidates[0]
+-
+         text = parent_path.read_text(encoding="utf-8")
+-        res = lint.orchestrator_row_conformance(text)
+-        self.assertTrue(
+-            res.conforming, f"Parent d1u4sy rows must conform; findings: {res.findings}"
+-        )
+-        self.assertEqual(len(res.rows), 5)
+-        for row in res.rows:
+-            self.assertTrue(row.conforming)
+-            self.assertEqual(row.status, "executed")
+ 
+         # Verify child h9cbn4 dependencies. Resolved across disposition directories for the same
+         # reason as the parent above: this child also EXECUTED, and its declared dependencies are a
+@@ -388,11 +399,51 @@ class TestSetBaselineAndCriterion4(unittest.TestCase):
+             f"Child plan {_child_stem} must exist under .aw/records/plans/<disposition>/",
+         )
+         child_path = _child_candidates[0]
+-        child_text = child_path.read_text(encoding="utf-8")
+-        self.assertIn(
+-            "Item-Dependencies: executed:dpdyed, executed:r3xk1f, executed:0xmk4e, executed:68uhp0",
+-            child_text,
+-        )
++
++        if (migrations_chain.read_metadata_schema(REPO_ROOT) or 1) >= 2:
++            with (
++                artifact_meta.scan_once(),
++                artifact_meta.ephemeral_if_uninitialized(),
++            ):
++                ctx = artifact_meta.legacy_context(REPO_ROOT)
++                parent_state = artifact_meta.read("d1u4sy", project_context=ctx)
++                doc = lint.parse(text, state=parent_state, path=parent_path)
++                res = lint.orchestrator_row_conformance(text, doc=doc)
++                self.assertTrue(
++                    res.conforming,
++                    f"Parent d1u4sy rows must conform; findings: {res.findings}",
++                )
++                self.assertEqual(len(res.rows), 5)
++                for row in res.rows:
++                    self.assertTrue(row.conforming)
++                    self.assertEqual(row.status, "executed")
++
++                child_state = artifact_meta.read("h9cbn4", project_context=ctx)
++                self.assertEqual(
++                    {edge["raw"] for edge in child_state.fields["item_dependencies"]},
++                    {
++                        "executed:dpdyed",
++                        "executed:r3xk1f",
++                        "executed:0xmk4e",
++                        "executed:68uhp0",
++                    },
++                )
++        else:
++            res = lint.orchestrator_row_conformance(text)
++            self.assertTrue(
++                res.conforming,
++                f"Parent d1u4sy rows must conform; findings: {res.findings}",
++            )
++            self.assertEqual(len(res.rows), 5)
++            for row in res.rows:
++                self.assertTrue(row.conforming)
++                self.assertEqual(row.status, "executed")
++
++            child_text = child_path.read_text(encoding="utf-8")
++            self.assertIn(
++                "Item-Dependencies: executed:dpdyed, executed:r3xk1f, executed:0xmk4e, executed:68uhp0",
++                child_text,
++            )
+ 
+ 
+ if __name__ == "__main__":
 diff --git a/tests/test_orchestrator_shape_gate.py b/tests/test_orchestrator_shape_gate.py
 index 8a621669c..09603ced8 100644
 --- a/tests/test_orchestrator_shape_gate.py
@@ -106452,7 +106710,7 @@ index e5fd9afbc..302d3c10a 100644
  
      def test_g_launch_argv_options(self) -> None:
 diff --git a/tests/test_review_record_classifier.py b/tests/test_review_record_classifier.py
-index b70fe4191..4c2c11d97 100644
+index b70fe4191..9e80bd893 100644
 --- a/tests/test_review_record_classifier.py
 +++ b/tests/test_review_record_classifier.py
 @@ -17,6 +17,7 @@ from pathlib import Path
@@ -106483,7 +106741,115 @@ index b70fe4191..4c2c11d97 100644
  
  
  class TestPerItemRegression(unittest.TestCase):
-@@ -333,27 +335,25 @@ class TestTerminalDispositionRefusal(unittest.TestCase):
+@@ -58,9 +60,10 @@ class TestPerItemRegression(unittest.TestCase):
+             f"expected polarity NEGATIVE, got {polarity!r}",
+         )
+         self.assertIn("REJECT", entry)
+-        refusals = plan_readiness.approval_refusals(
+-            REPO_ROOT, "fixture.ipd.md", plan_text=text
+-        )
++        with tempfile.TemporaryDirectory() as td:
++            refusals = plan_readiness.approval_refusals(
++                Path(td), "fixture.ipd.md", plan_text=text
++            )
+         verdict_refusals = [
+             r for r in refusals if "states a verdict that does not clear this plan" in r
+         ]
+@@ -88,9 +91,10 @@ class TestPerItemRegression(unittest.TestCase):
+             f"expected polarity POSITIVE, got {polarity!r}",
+         )
+         self.assertIn("APPROVE WITH REVISIONS APPLIED", entry)
+-        refusals = plan_readiness.approval_refusals(
+-            REPO_ROOT, "fixture.ipd.md", plan_text=text
+-        )
++        with tempfile.TemporaryDirectory() as td:
++            refusals = plan_readiness.approval_refusals(
++                Path(td), "fixture.ipd.md", plan_text=text
++            )
+         verdict_refusals = [
+             r for r in refusals if "states a verdict that does not clear this plan" in r
+         ]
+@@ -115,9 +119,10 @@ class TestPerItemRegression(unittest.TestCase):
+             f"expected polarity None (unknown), got {polarity!r}",
+         )
+         self.assertIn("REVIEWED - REVISIONS APPLIED", entry)
+-        refusals = plan_readiness.approval_refusals(
+-            REPO_ROOT, "fixture.ipd.md", plan_text=text
+-        )
++        with tempfile.TemporaryDirectory() as td:
++            refusals = plan_readiness.approval_refusals(
++                Path(td), "fixture.ipd.md", plan_text=text
++            )
+         verdict_refusals = [
+             r for r in refusals if "states a verdict that does not clear this plan" in r
+         ]
+@@ -219,36 +224,38 @@ class TestA3ugp1IncidentAndClearedShapes(unittest.TestCase):
+     def test_a3ugp1_and_sibling_shapes_approval_refusals(self) -> None:
+         """Every cleared shape must be refusal-free; the REJECT control must refuse."""
+         wrong = []
+-        for (
+-            name,
+-            history_lines,
+-            expected_polarity,
+-            expected_refusal_count,
+-        ) in self.SHAPES:
+-            text = _make_plan_text(history_lines, id6=name[:6])
+-            polarity, entry = plan_readiness.newest_verdict(text)
+-            refusals = plan_readiness.approval_refusals(
+-                REPO_ROOT, f"{name}.ipd.md", plan_text=text
+-            )
+-            v_refusals = [
+-                r
+-                for r in refusals
+-                if "states a verdict that does not clear this plan" in r
+-            ]
+-            if name == "a3ugp1_incident_askme_cleared_with_older_review":
+-                if "REVIEWED - OPEN QUESTIONS" not in entry:
+-                    wrong.append(
+-                        f"  {name}: expected newest_verdict sourced from older review record "
+-                        f"containing 'REVIEWED - OPEN QUESTIONS', got {entry!r}"
+-                    )
+-            if (polarity, len(v_refusals)) != (
++        with tempfile.TemporaryDirectory() as td:
++            empty_root = Path(td)
++            for (
++                name,
++                history_lines,
+                 expected_polarity,
+                 expected_refusal_count,
+-            ):
+-                wrong.append(
+-                    f"  {name}: expected (polarity={expected_polarity!r}, verdict_refusals={expected_refusal_count}), "
+-                    f"got (polarity={polarity!r}, verdict_refusals={len(v_refusals)})"
++            ) in self.SHAPES:
++                text = _make_plan_text(history_lines, id6=name[:6])
++                polarity, entry = plan_readiness.newest_verdict(text)
++                refusals = plan_readiness.approval_refusals(
++                    empty_root, f"{name}.ipd.md", plan_text=text
+                 )
++                v_refusals = [
++                    r
++                    for r in refusals
++                    if "states a verdict that does not clear this plan" in r
++                ]
++                if name == "a3ugp1_incident_askme_cleared_with_older_review":
++                    if "REVIEWED - OPEN QUESTIONS" not in entry:
++                        wrong.append(
++                            f"  {name}: expected newest_verdict sourced from older review record "
++                            f"containing 'REVIEWED - OPEN QUESTIONS', got {entry!r}"
++                        )
++                if (polarity, len(v_refusals)) != (
++                    expected_polarity,
++                    expected_refusal_count,
++                ):
++                    wrong.append(
++                        f"  {name}: expected (polarity={expected_polarity!r}, verdict_refusals={expected_refusal_count}), "
++                        f"got (polarity={polarity!r}, verdict_refusals={len(v_refusals)})"
++                    )
+         self.assertEqual(
+             wrong,
+             [],
+@@ -333,27 +340,25 @@ class TestTerminalDispositionRefusal(unittest.TestCase):
          with tempfile.TemporaryDirectory() as td:
              root = Path(td) / "repo"
              root.mkdir()
@@ -106529,7 +106895,7 @@ index b70fe4191..4c2c11d97 100644
                  )
                  res = plan_readiness.recheck_conditions(root, p)
                  self.assertFalse(res.may_write, f"{disp} plan must not be writable")
-@@ -387,19 +387,20 @@ class TestTerminalDispositionRefusal(unittest.TestCase):
+@@ -387,19 +392,20 @@ class TestTerminalDispositionRefusal(unittest.TestCase):
          """Case (2): a no-go plan under pending/ is still updated."""
          with tempfile.TemporaryDirectory() as td:
              root = Path(td) / "repo"
@@ -106558,7 +106924,7 @@ index b70fe4191..4c2c11d97 100644
              )
              res = plan_readiness.recheck_conditions(root, p)
              self.assertTrue(res.may_write, "Pending plan should be writable")
-@@ -417,8 +418,11 @@ class TestTerminalDispositionRefusal(unittest.TestCase):
+@@ -417,8 +423,11 @@ class TestTerminalDispositionRefusal(unittest.TestCase):
              rc = readiness_recheck.run_recheck_readiness(args)
              self.assertEqual(rc, 0)
              assert_field(p, "readiness", "go-pending-approval")
@@ -106572,7 +106938,7 @@ index b70fe4191..4c2c11d97 100644
  
      def test_case_3_terminal_plan_stale_escalation_review_amended_plan_unchanged(
          self,
-@@ -426,51 +430,53 @@ class TestTerminalDispositionRefusal(unittest.TestCase):
+@@ -426,51 +435,53 @@ class TestTerminalDispositionRefusal(unittest.TestCase):
          """Case (3): a terminal plan carrying stale escalation has review amended while plan bytes unchanged."""
          with tempfile.TemporaryDirectory() as td:
              root = Path(td) / "repo"
@@ -106661,7 +107027,7 @@ index b70fe4191..4c2c11d97 100644
              )
              h_before = hashlib.sha256(p.read_bytes()).hexdigest()
              args = argparse.Namespace(
-@@ -503,16 +509,41 @@ class TestTerminalDispositionRefusal(unittest.TestCase):
+@@ -503,16 +514,41 @@ class TestTerminalDispositionRefusal(unittest.TestCase):
              shard_dir = root / ".aw" / "records" / "plans" / "executed" / "202609"
              shard_dir.mkdir(parents=True, exist_ok=True)
              p = shard_dir / "20260901-test-01-shrd01-test.ipd.md"
@@ -106713,7 +107079,7 @@ index b70fe4191..4c2c11d97 100644
              )
              res = plan_readiness.recheck_conditions(root, p)
              self.assertFalse(
-@@ -529,21 +560,31 @@ class TestTerminalDispositionRefusal(unittest.TestCase):
+@@ -529,21 +565,31 @@ class TestTerminalDispositionRefusal(unittest.TestCase):
              root = Path(td) / "repo"
              root.mkdir()
              p = root / "outside_plan.ipd.md"
@@ -106751,7 +107117,7 @@ index b70fe4191..4c2c11d97 100644
              )
              self.assertFalse(
                  any("terminal disposition" in r for r in res.refusals),
-@@ -558,23 +599,22 @@ class TestTerminalDispositionRefusal(unittest.TestCase):
+@@ -558,23 +604,22 @@ class TestTerminalDispositionRefusal(unittest.TestCase):
              cfg_dir = comp_root / ".aw" / "config"
              cfg_dir.mkdir(parents=True)
              (cfg_dir / "project.json").write_text(

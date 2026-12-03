@@ -42,29 +42,29 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: prepare scratch worktree and convert the 5 tests
 
-- [ ] E-01 Create a detached scratch worktree at `.aw/state/mozn7l/scratch`: run `git worktree add --detach .aw/state/mozn7l/scratch HEAD`, apply `.aw/system/cutover/metastore-docs.cutover.patch` via `git apply --index`, record `BASE=$(git write-tree)`, and apply `.aw/system/cutover/metastore-code.cutover.patch` via `git apply --index`.
+- [x] E-01 Create a detached scratch worktree at `.aw/state/mozn7l/scratch`: run `git worktree add --detach .aw/state/mozn7l/scratch HEAD`, apply `.aw/system/cutover/metastore-docs.cutover.patch` via `git apply --index`, record `BASE=$(git write-tree)`, and apply `.aw/system/cutover/metastore-code.cutover.patch` via `git apply --index`.
   - Depends on: none
   - Expected outcome: Scratch worktree cleanly holds `HEAD` + docs patch (`BASE`) + code patch ready for targeted edits.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Inside `.aw/state/mozn7l/scratch`, update the first 3 live-corpus tests to read schema-2 log metadata through canonical `artifact_meta` and `ipd_lint` APIs while preserving pre-migration schema-1 compatibility for non-F-03 tests:
+- [x] E-02 Inside `.aw/state/mozn7l/scratch`, update the first 3 live-corpus tests to read schema-2 log metadata through canonical `artifact_meta` and `ipd_lint` APIs while preserving pre-migration schema-1 compatibility for non-F-03 tests:
   1. `tests/test_ipd_lint.py::ReadinessRequiredTests.test_every_nonterminal_plan_at_gated_status_carries_readiness`: check `(migrations_chain.read_metadata_schema(REPO_ROOT) or 1) >= 2` (importing `agent_workflows.migrations.chain` as `migrations_chain` and `agent_workflows.selectors` as `selectors`). When schema >= 2, wrap the loop in `with selectors.scan_once(), _meta.scan_once(), _meta.ephemeral_if_uninitialized():` and call `L.lint_file(plan, checkpoint="author", suppress_s408=True)` so `ipd_lint._meta_context_and_state_map` caches the `State` map once and loads `Readiness` from `.aw/records/meta/<id6>.jsonl`. When schema < 2, keep `L.lint_text(text, checkpoint="author", directory=plan.parent.name)` so `5qyba0` E-02 and `cxxmyv` E-09 stay green (this test is not in `x1mmdp` F-03).
   2. `tests/test_orchestrator_shape_composed.py::TestSetBaselineAndCriterion4.test_parent_d1u4sy_rows_conform_and_coexist_with_cross_child_dependencies`: check `(migrations_chain.read_metadata_schema(REPO_ROOT) or 1) >= 2`. When schema >= 2, wrap in `with artifact_meta.scan_once(), artifact_meta.ephemeral_if_uninitialized():` using `ctx = artifact_meta.legacy_context(REPO_ROOT)`; load `parent_state = artifact_meta.read("d1u4sy", project_context=ctx)`, parse `doc = lint.parse(text, state=parent_state, path=parent_path)`, call `lint.orchestrator_row_conformance(text, doc=doc)`, load `child_state = artifact_meta.read("h9cbn4", project_context=ctx)`, and assert `{edge["raw"] for edge in child_state.fields["item_dependencies"]}` equals `{"executed:dpdyed", "executed:r3xk1f", "executed:0xmk4e", "executed:68uhp0"}`. When schema < 2, preserve the legacy `lint.orchestrator_row_conformance(text)` and inline `Item-Dependencies:` check so `5qyba0` E-02 and `cxxmyv` E-09 stay green (this test is not in `x1mmdp` F-03).
   3. `tests/test_fixfirst_end_to_end.py::_spec_5_5_owner_problems_scan`: inside the existing `selectors.scan_once(), _meta.scan_once(), _meta.ephemeral_if_uninitialized()` context, load `plan_state = _meta.read(cited_id, project_context=_meta.legacy_context(repo_root))` and read `plan_state.order_nn` (int), `plan_state.set_id` (str), and `plan_state.status` (str) instead of regex-matching `- Order:` and `- Set:` or reading `loose_status` from raw plan Markdown. This fixes both `test_e05_spec_5_5_table_owner_ids_resolve` and `test_e05_spec_5_5_checker_rejects_stale_owner` (both are already listed in `x1mmdp` F-03 rows 12 and 13 for pre-migration schema-1 refusal).
   - Depends on: E-01
   - Expected outcome: All 3 live-corpus tests read real log metadata (`readiness`, `kind`, `order_nn`, `set_id`, `status`, `item_dependencies`) from `.aw/records/meta/<id6>.jsonl` on a migrated schema-2 tree, while the 2 non-F-03 tests remain green on unmigrated schema-1.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Inside `.aw/state/mozn7l/scratch`, update the remaining 2 test modules:
+- [x] E-03 Inside `.aw/state/mozn7l/scratch`, update the remaining 2 test modules:
   1. `tests/test_history_order.py::_compare_plan_derivations`: check `(migrations_chain.read_metadata_schema(root) or 1) >= 2` (reusing the existing `migrations_chain` import). When schema >= 2, wrap the scan in `with artifact_meta.scan_once(), artifact_meta.ephemeral_if_uninitialized():` with `ctx = artifact_meta.legacy_context(root)`, resolve each terminal plan's `id6` via `artifact_meta.read_mirror_id6(text) or artifact_meta.read_text(text).id6 or None`, read `events = artifact_meta.history(id6, project_context=ctx)`, reconstruct the migrated legacy history lines (`[str(ev["line"]) for ev in events if ev.get("op") == "legacy" and ev.get("source") == "history" and ev.get("line")]`) through `il._plan_status_events("## Workflow history\n\n" + "\n".join(legacy_lines) + "\n")` (preserving newest-first reversal), append any post-migration `op == "transition"` events as `(str(ev.get("at") or "")[:10], str(ev.get("to") or ""), str(ev.get("actor") or ""))`, and pass the oldest-first `(date, status, actor)` list to `il.derive_status_from_events(...)`. When schema < 2, keep `id6 = artifact_meta.read_text(text).loose_id` and `derived = il.derive_plan_status(text)` so `5qyba0` E-02 and `cxxmyv` E-09 stay green (this test is not in `x1mmdp` F-03). Preserve the `>= 700` baseline floor and `>= 95%` coverage check in `test_whole_tree_derivation_is_unchanged`.
   2. `tests/test_review_record_classifier.py::TestPerItemRegression` (`test_ycg597_tooled_line_does_not_shadow_a_reject`, `test_nwrb0j_review_word_label_on_a_non_review_act_is_not_a_verdict`, and `test_gv36a7_out_of_vocab_verdict_is_unknown_not_negative`) and `TestClearedNoGoVerdictShapes.test_a3ugp1_and_sibling_shapes_approval_refusals`: pass an isolated empty `Path(td)` from `tempfile.TemporaryDirectory()` instead of `REPO_ROOT` to `plan_readiness.approval_refusals(...)`. Because `plan_readiness._read_readiness_and_review` falls back to inline `newest_verdict(plan_text)` when `meta/<id6>.jsonl` does not exist in `repo_root`, an empty temp directory prevents real migrated backlog logs in `REPO_ROOT/.aw/records/meta/` (`ycg597.jsonl`, `nwrb0j.jsonl`, `gv36a7.jsonl`, and `a3ugp1.jsonl`) from shadowing synthetic in-memory fixtures on both schema-1 and schema-2 repositories.
   - Depends on: E-01
   - Expected outcome: Both `tests/test_history_order.py` and `tests/test_review_record_classifier.py` pass on both unmigrated schema-1 and migrated schema-2 repositories with all regression assertions intact.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: verify under `ruff 0.4.4` and dual-schema probes, regenerate code patch, and validate
 
-- [ ] E-04 Inside `.aw/state/mozn7l/scratch`:
+- [x] E-04 Inside `.aw/state/mozn7l/scratch`:
   1. Locate the pre-commit-cache `ruff 0.4.4` binary matching `.pre-commit-config.yaml` (`rev: v0.4.4`; bare `ruff` on `PATH` is newer and MUST NOT be used), confirm `"$RUFF" --version` prints `ruff 0.4.4`, and verify `check`, `check --select F811 --target-version py312`, `format --check`, end-of-file newline, and trailing-whitespace all pass with 0 findings on all 5 modified test files.
   2. With `AW_NO_REEXEC=1 PYTHONPATH=.` inside `.aw/state/mozn7l/scratch`, verify BOTH schema regimes:
      - **Unmigrated schema-1 check (`5qyba0` E-02 / `cxxmyv` E-09 invariant):** run `pytest -o addopts="" -m ""` on `tests/test_ipd_lint.py`, `tests/test_orchestrator_shape_composed.py`, `tests/test_history_order.py`, and `tests/test_review_record_classifier.py` (confirming 0 failures across all 4 modules, including the live-corpus tests), and confirm `tests/test_fixfirst_end_to_end.py` fails only on the 2 expected `x1mmdp` F-03 `MetadataSchemaError` tests (`test_e05_spec_5_5_table_owner_ids_resolve` and `test_e05_spec_5_5_checker_rejects_stale_owner`).
@@ -72,12 +72,12 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   3. Stage all scratch changes (`git -C .aw/state/mozn7l/scratch add -A`), regenerate `.aw/system/cutover/metastore-code.cutover.patch` via `git -C .aw/state/mozn7l/scratch diff --cached --binary "$BASE" > .aw/system/cutover/metastore-code.cutover.patch`, verify `git diff -- .aw/system/cutover/metastore-code.cutover.patch` touches only hunks for the 5 named test files, and remove `.aw/state/mozn7l/scratch` via `git worktree remove --force .aw/state/mozn7l/scratch`.
   - Depends on: E-02, E-03
   - Expected outcome: Regenerated `.aw/system/cutover/metastore-code.cutover.patch` passes `ruff 0.4.4`, passes unmigrated schema-1 and migrated schema-2 verification for all 5 test modules, modifies only those 5 test files in the patch diff, and `.aw/state/mozn7l/scratch` is removed.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 In the executing checkout, confirm `git status --short` shows only `- Scope-Paths:` modified, run `python3 -m pytest tests/test_metastore_cutover_patch.py tests/test_metastore_cutover_code_patch.py`, and run the bare core test suite (`python3 -m pytest`).
+- [x] E-05 In the executing checkout, confirm `git status --short` shows only `- Scope-Paths:` modified, run `python3 -m pytest tests/test_metastore_cutover_patch.py tests/test_metastore_cutover_code_patch.py`, and run the bare core test suite (`python3 -m pytest`).
   - Depends on: E-04
   - Expected outcome: Both cutover patch guard suites and bare core pytest exit 0 with 0 failures.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -143,30 +143,502 @@ None open.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste the recorded `BASE` tree id and `git -C .aw/state/mozn7l/scratch status --short` confirming both patches applied cleanly in scratch.
   - Observed evidence:
-  - Result: pending
+    ```text
+    BASE=d23e450454d43ec2d4129645dd6786bdb46881cf
+    A  .aw/AGENT_QUICKSTART.md
+    A  .aw/QUICKSTART.md
+    M  .aw/inbox/README.md
+    M  .aw/records/backlog/README.md
+    M  .aw/records/plans/README.md
+    M  .aw/records/prompts/README.md
+    M  .aw/records/releases/README.md
+    M  .aw/records/research/README.md
+    M  .aw/records/reviews/README.md
+    M  .aw/records/specs/README.md
+    M  .aw/records/specs/implemented/20260726-1340-01-ipd-spec.spec.md
+    M  .aw/records/specs/implemented/20260802-1904-01-ipd-structure-and-linting.spec.md
+    M  .aw/records/walkthroughs/README.md
+    M  .aw/system/managed-sections.json
+    ... (483 staged paths total, 0 unstaged or conflicted)
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste `git -C .aw/state/mozn7l/scratch diff -- tests/test_ipd_lint.py tests/test_orchestrator_shape_composed.py tests/test_fixfirst_end_to_end.py` showing schema-2 log metadata reads (`lint_file` inside `selectors.scan_once()` + `_meta.scan_once()`, `artifact_meta.read` for `d1u4sy` and `h9cbn4`, `artifact_meta.read` in `_spec_5_5_owner_problems_scan`) and schema-1 preservation for the 2 non-F-03 tests.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/tests/test_fixfirst_end_to_end.py b/tests/test_fixfirst_end_to_end.py
+    index 06f9c1174..f704fb54f 100644
+    --- a/tests/test_fixfirst_end_to_end.py
+    +++ b/tests/test_fixfirst_end_to_end.py
+    @@ -195,6 +195,7 @@ def _spec_5_5_owner_problems(spec_text: str, repo_root: Path) -> list[str]:
+     def _spec_5_5_owner_problems_scan(
+         table_rows: list[str], repo_root: Path, problems: list[str]
+     ) -> list[str]:
+    +    meta_ctx = artifact_meta.legacy_context(repo_root)
+         for row_line in table_rows:
+             cells = [c.strip() for c in row_line.split("|")[1:-1]]
+             if len(cells) < 5:
+    @@ -231,21 +232,22 @@ def _spec_5_5_owner_problems_scan(
+                         f"Row '{spec_class}': cited plan `{cited_id}` for Order {order_num_str} does not resolve to exactly 1 plan"
+                     )
+                     continue
+    -            plan_path = p_res.paths[0]
+    -            plan_text = plan_path.read_text(encoding="utf-8")
+    -            m_order = re.search(r"^- Order:\s*(\S+)", plan_text, re.MULTILINE)
+    -            if not m_order or int(m_order.group(1)) != int(order_num_str):
+    -                actual_order = m_order.group(1) if m_order else "missing"
+    +            plan_state = artifact_meta.read(cited_id, project_context=meta_ctx)
+    +            if plan_state.order_nn is None or plan_state.order_nn != int(order_num_str):
+    +                actual_order = (
+    +                    plan_state.order_nn
+    +                    if plan_state.order_nn is not None
+    +                    else "missing"
+    +                )
+                     problems.append(
+                         f"Row '{spec_class}': Order mismatch for plan `{cited_id}`: table has {order_num_str}, plan has {actual_order}"
+                     )
+    -            m_set = re.search(r"^- Set:\s*(\S+)", plan_text, re.MULTILINE)
+    -            set_first_token = m_set.group(1).lstrip("`").rstrip("`") if m_set else ""
+    +            set_first_token = (plan_state.set_id or "").strip().strip("`")
+                 if set_first_token != "fixfirst":
+                     problems.append(
+                         f"Row '{spec_class}': plan `{cited_id}` has set '{set_first_token}', expected 'fixfirst'"
+                     )
+    -            plan_status = artifact_meta.read_text(plan_text).loose_status
+    +            plan_status = plan_state.status
+                 if plan_status != "executed":
+                     problems.append(
+                         f"Row '{spec_class}': plan `{cited_id}` has status '{plan_status}', expected 'executed'"
+    diff --git a/tests/test_ipd_lint.py b/tests/test_ipd_lint.py
+    index 73e324e96..fd92222f8 100644
+    --- a/tests/test_ipd_lint.py
+    +++ b/tests/test_ipd_lint.py
+    @@ -43,6 +43,8 @@ import pytest
+     from agent_workflows import artifact_meta as _meta
+     from agent_workflows import ipd_lint as L
+     from agent_workflows import ipd_schema as S
+    +from agent_workflows import selectors
+    +from agent_workflows.migrations import chain as migrations_chain
+     from tests.support import CONFORMING_ORCHESTRATOR, REPO_ROOT, SOURCE_DOCS, SOURCE_PLANS
+     from tests.support import SOURCE_WORKFLOWS as _SWF
+     from tests.record_builder import RecordBuilder
+    @@ -1262,14 +1264,37 @@ class ReadinessRequiredTests(unittest.TestCase):
+         def test_every_nonterminal_plan_at_gated_status_carries_readiness(self):
+             """Corpus regression guard: every nonterminal tracked plan at reviewed or ready-to-execute status must carry - Readiness: (IPD-M113)."""
+             offenders = []
+    -        for plan in sorted((REPO_ROOT / SOURCE_PLANS).rglob("*.ipd.md")):
+    -            text = plan.read_text(encoding="utf-8")
+    -            res = L.lint_text(text, checkpoint="author", directory=plan.parent.name)
+    -            if res.disposition in (S.DISPOSITION_LEGACY, S.DISPOSITION_QUARANTINED):
+    -                continue
+    -            diags = [d for d in res.diagnostics if d.code == L.C_READINESS_REQUIRED]
+    -            if diags:
+    -                offenders.append(plan.name)
+    +        plans = sorted((REPO_ROOT / SOURCE_PLANS).rglob("*.ipd.md"))
+    +        if (migrations_chain.read_metadata_schema(REPO_ROOT) or 1) >= 2:
+    +            with (
+    +                selectors.scan_once(),
+    +                _meta.scan_once(),
+    +                _meta.ephemeral_if_uninitialized(),
+    +            ):
+    +                for plan in plans:
+    +                    res = L.lint_file(plan, checkpoint="author", suppress_s408=True)
+    +                    if res.disposition in (
+    +                        S.DISPOSITION_LEGACY,
+    +                        S.DISPOSITION_QUARANTINED,
+    +                    ):
+    +                        continue
+    +                    diags = [
+    +                        d for d in res.diagnostics if d.code == L.C_READINESS_REQUIRED
+    +                    ]
+    +                    if diags:
+    +                        offenders.append(plan.name)
+    +        else:
+    +            for plan in plans:
+    +                text = plan.read_text(encoding="utf-8")
+    +                res = L.lint_text(text, checkpoint="author", directory=plan.parent.name)
+    +                if res.disposition in (
+    +                    S.DISPOSITION_LEGACY,
+    +                    S.DISPOSITION_QUARANTINED,
+    +                ):
+    +                    continue
+    +                diags = [d for d in res.diagnostics if d.code == L.C_READINESS_REQUIRED]
+    +                if diags:
+    +                    offenders.append(plan.name)
+             self.assertEqual(
+                 offenders,
+                 [],
+    diff --git a/tests/test_orchestrator_shape_composed.py b/tests/test_orchestrator_shape_composed.py
+    index 6b63a5479..3adf0641a 100644
+    --- a/tests/test_orchestrator_shape_composed.py
+    +++ b/tests/test_orchestrator_shape_composed.py
+    @@ -21,6 +21,7 @@ import unittest.mock
+     from agent_workflows import agy_runipd, artifact_meta, oc_runipd
+     from agent_workflows import ipd_lint as lint
+     from agent_workflows import runner_shared as rs
+    +from agent_workflows.migrations import chain as migrations_chain
+     from tests.support import REPO_ROOT
+     from tests.record_builder import RecordBuilder
 
-- [ ] V-03 validates E-03
+    @@ -384,16 +385,7 @@ class TestSetBaselineAndCriterion4(unittest.TestCase):
+                 f"Parent plan {_stem} must exist under .aw/records/plans/<disposition>/",
+             )
+             parent_path = _candidates[0]
+    -
+             text = parent_path.read_text(encoding="utf-8")
+    -        res = lint.orchestrator_row_conformance(text)
+    -        self.assertTrue(
+    -            res.conforming, f"Parent d1u4sy rows must conform; findings: {res.findings}"
+    -        )
+    -        self.assertEqual(len(res.rows), 5)
+    -        for row in res.rows:
+    -            self.assertTrue(row.conforming)
+    -            self.assertEqual(row.status, "executed")
+
+             # Verify child h9cbn4 dependencies. Resolved across disposition directories for the same
+             # reason as the parent above: this child also EXECUTED, and its declared dependencies are a
+    @@ -407,11 +399,51 @@ class TestSetBaselineAndCriterion4(unittest.TestCase):
+                 f"Child plan {_child_stem} must exist under .aw/records/plans/<disposition>/",
+             )
+             child_path = _child_candidates[0]
+    -        child_text = child_path.read_text(encoding="utf-8")
+    -        self.assertIn(
+    -            "Item-Dependencies: executed:dpdyed, executed:r3xk1f, executed:0xmk4e, executed:68uhp0",
+    -            child_text,
+    -        )
+    +
+    +        if (migrations_chain.read_metadata_schema(REPO_ROOT) or 1) >= 2:
+    +            with (
+    +                artifact_meta.scan_once(),
+    +                artifact_meta.ephemeral_if_uninitialized(),
+    +            ):
+    +                ctx = artifact_meta.legacy_context(REPO_ROOT)
+    +                parent_state = artifact_meta.read("d1u4sy", project_context=ctx)
+    +                doc = lint.parse(text, state=parent_state, path=parent_path)
+    +                res = lint.orchestrator_row_conformance(text, doc=doc)
+    +                self.assertTrue(
+    +                    res.conforming,
+    +                    f"Parent d1u4sy rows must conform; findings: {res.findings}",
+    +                )
+    +                self.assertEqual(len(res.rows), 5)
+    +                for row in res.rows:
+    +                    self.assertTrue(row.conforming)
+    +                    self.assertEqual(row.status, "executed")
+    +
+    +                child_state = artifact_meta.read("h9cbn4", project_context=ctx)
+    +                self.assertEqual(
+    +                    {edge["raw"] for edge in child_state.fields["item_dependencies"]},
+    +                    {
+    +                        "executed:dpdyed",
+    +                        "executed:r3xk1f",
+    +                        "executed:0xmk4e",
+    +                        "executed:68uhp0",
+    +                    },
+    +                )
+    +        else:
+    +            res = lint.orchestrator_row_conformance(text)
+    +            self.assertTrue(
+    +                res.conforming,
+    +                f"Parent d1u4sy rows must conform; findings: {res.findings}",
+    +            )
+    +            self.assertEqual(len(res.rows), 5)
+    +            for row in res.rows:
+    +                self.assertTrue(row.conforming)
+    +                self.assertEqual(row.status, "executed")
+    +
+    +            child_text = child_path.read_text(encoding="utf-8")
+    +            self.assertIn(
+    +                "Item-Dependencies: executed:dpdyed, executed:r3xk1f, executed:0xmk4e, executed:68uhp0",
+    +                child_text,
+    +            )
+    ```
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: paste `git -C .aw/state/mozn7l/scratch diff -- tests/test_history_order.py tests/test_review_record_classifier.py` showing schema-2 mirror/history derivation (with schema-1 preservation) in `_compare_plan_derivations` and isolated empty temp `repo_root` in both `TestPerItemRegression` and `TestClearedNoGoVerdictShapes`.
   - Observed evidence:
-  - Result: pending
+    Note: the class owning `test_a3ugp1_and_sibling_shapes_approval_refusals` in `tests/test_review_record_classifier.py` is named `TestA3ugp1IncidentAndClearedShapes`.
+    ```diff
+    diff --git a/tests/test_history_order.py b/tests/test_history_order.py
+    index 0b574be5d..bcd8ced0c 100644
+    --- a/tests/test_history_order.py
+    +++ b/tests/test_history_order.py
+    @@ -64,6 +64,28 @@ class DerivationComparisonResult(NamedTuple):
+         missing_id_paths: list[str]
 
-- [ ] V-04 validates E-04
+
+    +def _derive_plan_from_log(id6: str, ctx: object) -> str | None:
+    +    events = artifact_meta.history(id6, project_context=ctx)
+    +    legacy_lines = [
+    +        str(ev["line"])
+    +        for ev in events
+    +        if ev.get("op") == "legacy" and ev.get("source") == "history" and ev.get("line")
+    +    ]
+    +    status_events = il._plan_status_events(
+    +        "## Workflow history\n\n" + "\n".join(legacy_lines) + "\n"
+    +    )
+    +    for ev in events:
+    +        if ev.get("op") == "transition":
+    +            status_events.append(
+    +                (
+    +                    str(ev.get("at") or "")[:10],
+    +                    str(ev.get("to") or ""),
+    +                    str(ev.get("actor") or ""),
+    +                )
+    +            )
+    +    return il.derive_status_from_events(status_events)
+    +
+    +
+     def _compare_plan_derivations(
+         root: Path, baseline: dict[str, str | None]
+     ) -> DerivationComparisonResult:
+    @@ -76,24 +98,46 @@ def _compare_plan_derivations(
+         live_by_id: dict[str, tuple[str, str | None]] = {}
+         seen_ids: dict[str, list[str]] = {}
+         missing_id_paths: list[str] = []
+    +    is_schema2 = (migrations_chain.read_metadata_schema(root) or 1) >= 2
+
+    -    for bucket in ("executed", "superseded", "not-executed"):
+    -        bucket_dir = root / ".aw" / "records" / "plans" / bucket
+    -        if not bucket_dir.is_dir():
+    -            continue
+    -        for p in sorted(bucket_dir.glob("**/*.ipd.md")):
+    -            rel_path = p.relative_to(root).as_posix()
+    -            text = p.read_text(encoding="utf-8")
+    -            id6 = artifact_meta.read_text(text).loose_id
+    -            derived = il.derive_plan_status(text)
+    -            if not id6:
+    -                missing_id_paths.append(rel_path)
+    +    def _scan(ctx: object | None) -> None:
+    +        for bucket in ("executed", "superseded", "not-executed"):
+    +            bucket_dir = root / ".aw" / "records" / "plans" / bucket
+    +            if not bucket_dir.is_dir():
+                     continue
+    -            if id6 in seen_ids:
+    -                seen_ids[id6].append(rel_path)
+    -            else:
+    -                seen_ids[id6] = [rel_path]
+    -                live_by_id[id6] = (rel_path, derived)
+    +            for p in sorted(bucket_dir.glob("**/*.ipd.md")):
+    +                rel_path = p.relative_to(root).as_posix()
+    +                text = p.read_text(encoding="utf-8")
+    +                if is_schema2:
+    +                    id6 = (
+    +                        artifact_meta.read_mirror_id6(text)
+    +                        or artifact_meta.read_text(text).id6
+    +                        or None
+    +                    )
+    +                    if not id6:
+    +                        missing_id_paths.append(rel_path)
+    +                        continue
+    +                    derived = _derive_plan_from_log(id6, ctx)
+    +                else:
+    +                    id6 = artifact_meta.read_text(text).loose_id
+    +                    derived = il.derive_plan_status(text)
+    +                    if not id6:
+    +                        missing_id_paths.append(rel_path)
+    +                        continue
+    +                if id6 in seen_ids:
+    +                    seen_ids[id6].append(rel_path)
+    +                else:
+    +                    seen_ids[id6] = [rel_path]
+    +                    live_by_id[id6] = (rel_path, derived)
+    +
+    +    if is_schema2:
+    +        with (
+    +            artifact_meta.scan_once(),
+    +            artifact_meta.ephemeral_if_uninitialized(),
+    +        ):
+    +            _scan(artifact_meta.legacy_context(root))
+    +    else:
+    +        _scan(None)
+
+         duplicate_ids = {k: v for k, v in seen_ids.items() if len(v) > 1}
+         found_ids = set(baseline.keys()) & set(live_by_id.keys())
+    diff --git a/tests/test_review_record_classifier.py b/tests/test_review_record_classifier.py
+    index 4c2c11d97..9e80bd893 100644
+    --- a/tests/test_review_record_classifier.py
+    +++ b/tests/test_review_record_classifier.py
+    @@ -60,9 +60,10 @@ class TestPerItemRegression(unittest.TestCase):
+                 f"expected polarity NEGATIVE, got {polarity!r}",
+             )
+             self.assertIn("REJECT", entry)
+    -        refusals = plan_readiness.approval_refusals(
+    -            REPO_ROOT, "fixture.ipd.md", plan_text=text
+    -        )
+    +        with tempfile.TemporaryDirectory() as td:
+    +            refusals = plan_readiness.approval_refusals(
+    +                Path(td), "fixture.ipd.md", plan_text=text
+    +            )
+             verdict_refusals = [
+                 r for r in refusals if "states a verdict that does not clear this plan" in r
+             ]
+    @@ -90,9 +91,10 @@ class TestPerItemRegression(unittest.TestCase):
+                 f"expected polarity POSITIVE, got {polarity!r}",
+             )
+             self.assertIn("APPROVE WITH REVISIONS APPLIED", entry)
+    -        refusals = plan_readiness.approval_refusals(
+    -            REPO_ROOT, "fixture.ipd.md", plan_text=text
+    -        )
+    +        with tempfile.TemporaryDirectory() as td:
+    +            refusals = plan_readiness.approval_refusals(
+    +                Path(td), "fixture.ipd.md", plan_text=text
+    +            )
+             verdict_refusals = [
+                 r for r in refusals if "states a verdict that does not clear this plan" in r
+             ]
+    @@ -117,9 +119,10 @@ class TestPerItemRegression(unittest.TestCase):
+                 f"expected polarity None (unknown), got {polarity!r}",
+             )
+             self.assertIn("REVIEWED - REVISIONS APPLIED", entry)
+    -        refusals = plan_readiness.approval_refusals(
+    -            REPO_ROOT, "fixture.ipd.md", plan_text=text
+    -        )
+    +        with tempfile.TemporaryDirectory() as td:
+    +            refusals = plan_readiness.approval_refusals(
+    +                Path(td), "fixture.ipd.md", plan_text=text
+    +            )
+             verdict_refusals = [
+                 r for r in refusals if "states a verdict that does not clear this plan" in r
+             ]
+    @@ -221,36 +224,38 @@ class TestA3ugp1IncidentAndClearedShapes(unittest.TestCase):
+         def test_a3ugp1_and_sibling_shapes_approval_refusals(self) -> None:
+             """Every cleared shape must be refusal-free; the REJECT control must refuse."""
+             wrong = []
+    -        for (
+    -            name,
+    -            history_lines,
+    -            expected_polarity,
+    -            expected_refusal_count,
+    -        ) in self.SHAPES:
+    -            text = _make_plan_text(history_lines, id6=name[:6])
+    -            polarity, entry = plan_readiness.newest_verdict(text)
+    -            refusals = plan_readiness.approval_refusals(
+    -                REPO_ROOT, f"{name}.ipd.md", plan_text=text
+    -            )
+    -            v_refusals = [
+    -                r
+    -                for r in refusals
+    -                if "states a verdict that does not clear this plan" in r
+    -            ]
+    -            if name == "a3ugp1_incident_askme_cleared_with_older_review":
+    -                if "REVIEWED - OPEN QUESTIONS" not in entry:
+    -                    wrong.append(
+    -                        f"  {name}: expected newest_verdict sourced from older review record "
+    -                        f"containing 'REVIEWED - OPEN QUESTIONS', got {entry!r}"
+    -                    )
+    -            if (polarity, len(v_refusals)) != (
+    +        with tempfile.TemporaryDirectory() as td:
+    +            empty_root = Path(td)
+    +            for (
+    +                name,
+    +                history_lines,
+                     expected_polarity,
+                     expected_refusal_count,
+    -            ):
+    -                wrong.append(
+    -                    f"  {name}: expected (polarity={expected_polarity!r}, verdict_refusals={expected_refusal_count}), "
+    -                    f"got (polarity={polarity!r}, verdict_refusals={len(v_refusals)})"
+    +            ) in self.SHAPES:
+    +                text = _make_plan_text(history_lines, id6=name[:6])
+    +                polarity, entry = plan_readiness.newest_verdict(text)
+    +                refusals = plan_readiness.approval_refusals(
+    +                    empty_root, f"{name}.ipd.md", plan_text=text
+                     )
+    +                v_refusals = [
+    +                    r
+    +                    for r in refusals
+    +                    if "states a verdict that does not clear this plan" in r
+    +                ]
+    +                if name == "a3ugp1_incident_askme_cleared_with_older_review":
+    +                    if "REVIEWED - OPEN QUESTIONS" not in entry:
+    +                        wrong.append(
+    +                            f"  {name}: expected newest_verdict sourced from older review record "
+    +                            f"containing 'REVIEWED - OPEN QUESTIONS', got {entry!r}"
+    +                        )
+    +                if (polarity, len(v_refusals)) != (
+    +                    expected_polarity,
+    +                    expected_refusal_count,
+    +                ):
+    +                    wrong.append(
+    +                        f"  {name}: expected (polarity={expected_polarity!r}, verdict_refusals={expected_refusal_count}), "
+    +                        f"got (polarity={polarity!r}, verdict_refusals={len(v_refusals)})"
+    +                    )
+             self.assertEqual(
+                 wrong,
+                 [],
+    ```
+  - Result: pass
+
+- [x] V-04 validates E-04
   - Required evidence: paste pre-commit-cache `ruff --version` (`ruff 0.4.4`) and check/F811/format outputs (exit 0), `AW_NO_REEXEC=1 PYTHONPATH=.` scratch-tree unmigrated schema-1 test output (0 failed on the 4 non-F-03 modules; only the 2 F-03 refusals on `test_fixfirst_end_to_end.py`), migrated schema-2 probe output for all 5 updated tests (0 failed), `git diff --stat -- .aw/system/cutover/metastore-code.cutover.patch` and patch-diff file list confirming only the 5 named test files changed in the code patch, and `git worktree list` confirming `.aw/state/mozn7l/scratch` was removed.
   - Observed evidence:
-  - Result: pending
+    ```text
+    # pre-commit-cache ruff 0.4.4 + EOF/whitespace checks (exit 0):
+    ruff 0.4.4
+    2 files reformatted, 3 files left unchanged
+    All checks passed!
+    All checks passed!
+    5 files already formatted
+    EOF newline and trailing-whitespace checks: 0 findings across 5 files
 
-- [ ] V-05 validates E-05
+    # Unmigrated schema-1 scratch run (AW_NO_REEXEC=1 PYTHONPATH=.):
+    # 4 non-F-03 modules (test_ipd_lint.py, test_orchestrator_shape_composed.py, test_history_order.py, test_review_record_classifier.py):
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    114 passed in 42.27s
+
+    # test_fixfirst_end_to_end.py (only the 2 x1mmdp F-03 MetadataSchemaError tests fail):
+    FAILED tests/test_fixfirst_end_to_end.py::TestFixFirstEndToEnd::test_e05_spec_5_5_checker_rejects_stale_owner
+    FAILED tests/test_fixfirst_end_to_end.py::TestFixFirstEndToEnd::test_e05_spec_5_5_table_owner_ids_resolve
+    2 failed, 33 passed in 15.83s
+
+    # Full migrated schema-2 clone probe (aw migrate metadata --apply --force in temp clone):
+    migrate exit=0
+    metadata_schema=2 total_logs=3726 key_logs=['d1u4sy.jsonl', 'h9cbn4.jsonl', 'ycg597.jsonl', 'nwrb0j.jsonl', 'gv36a7.jsonl', 'a3ugp1.jsonl']
+    tests/test_ipd_lint.py::ReadinessRequiredTests::test_every_nonterminal_plan_at_gated_status_carries_readiness PASSED [  9%]
+    tests/test_review_record_classifier.py::TestLivePendingCorpus::test_no_pending_plan_has_verdict_class_refusal PASSED [ 18%]
+    tests/test_fixfirst_end_to_end.py::TestFixFirstEndToEnd::test_e05_spec_5_5_checker_rejects_stale_owner PASSED [ 27%]
+    tests/test_fixfirst_end_to_end.py::TestFixFirstEndToEnd::test_e05_spec_5_5_table_owner_ids_resolve PASSED [ 36%]
+    tests/test_orchestrator_shape_composed.py::TestSetBaselineAndCriterion4::test_parent_d1u4sy_rows_conform_and_coexist_with_cross_child_dependencies PASSED [ 45%]
+    tests/test_history_order.py::DerivationIsUnchangedTests::test_derivation_comparison_invariant_to_rename_and_sharding PASSED [ 54%]
+    tests/test_history_order.py::DerivationIsUnchangedTests::test_whole_tree_derivation_is_unchanged PASSED [ 63%]
+    tests/test_review_record_classifier.py::TestA3ugp1IncidentAndClearedShapes::test_a3ugp1_and_sibling_shapes_approval_refusals PASSED [ 72%]
+    tests/test_review_record_classifier.py::TestPerItemRegression::test_ycg597_tooled_line_does_not_shadow_a_reject PASSED [ 81%]
+    tests/test_review_record_classifier.py::TestPerItemRegression::test_nwrb0j_review_word_label_on_a_non_review_act_is_not_a_verdict PASSED [ 90%]
+    tests/test_review_record_classifier.py::TestPerItemRegression::test_gv36a7_out_of_vocab_verdict_is_unknown_not_negative PASSED [100%]
+    11 passed in 45.79s
+
+    # Regenerated patch diff and scratch worktree removal:
+    .aw/system/cutover/metastore-code.cutover.patch | 602 +++++++++++++++++++-----
+    1 file changed, 484 insertions(+), 118 deletions(-)
+    Patch-diff touched files: ['tests/test_fixfirst_end_to_end.py', 'tests/test_history_order.py', 'tests/test_ipd_lint.py', 'tests/test_orchestrator_shape_composed.py', 'tests/test_review_record_classifier.py']
+    VERIFIED: only the 5 named test files changed in metastore-code.cutover.patch
+    git worktree remove --force .aw/state/mozn7l/scratch -> exit 0; git worktree list shows only [aw/lane/mozn7l] (scratch removed).
+    ```
+  - Result: pass
+
+- [x] V-05 validates E-05
   - Required evidence: paste `git status --short` confirming only `- Scope-Paths:` changed, `python3 -m pytest tests/test_metastore_cutover_patch.py tests/test_metastore_cutover_code_patch.py` output (0 failed), and bare `python3 -m pytest` (or `aw suite`) summary output (0 failed).
   - Observed evidence:
-  - Result: pending
+    ```text
+    # git status --short (only Scope-Paths modified):
+     M .aw/records/plans/pending/20261202-metastore-353-mozn7l-convert-5-post-migration-live-corpus-tests-in-cutover-code-p.ipd.md
+     M .aw/system/cutover/metastore-code.cutover.patch
+
+    # python3 -m pytest tests/test_metastore_cutover_patch.py tests/test_metastore_cutover_code_patch.py:
+    ......                                                                   [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    6 passed in 1.77s
+
+    # aw suite (core tier):
+    3048 passed, 1 skipped, 11 warnings in 66.26s (0:01:06)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
