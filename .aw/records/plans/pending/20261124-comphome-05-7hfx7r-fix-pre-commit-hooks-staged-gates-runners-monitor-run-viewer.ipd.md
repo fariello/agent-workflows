@@ -155,6 +155,7 @@ flowchart TD
   - Carrier: mmuv3v
 - CLI record verbs (`aw rename`/`group`/`archive`/`partition`/`search`/`ipd board`), `attention.py::scan`, `plan_readiness.py`, and non-staged `check_engine.py` rules are owned by Order 04 (`7eivm2`).
   - Carrier: 7eivm2
+  - Carrier-Evidence: .aw/records/plans/executed/20261124-comphome-04-7eivm2-fix-rename-archive-partition-attention-board-search-and-chec.ipd.md
 - Runner-side untooled `executed/` move gate bypass in isolated lanes, `consume_answers`, `process_backlog_close`, and `~/.aw/` lane staging/routing are owned by Order 06 (`4vnd36`), which depends on `7hfx7r`.
   - Carrier: 4vnd36
 

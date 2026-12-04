@@ -4624,10 +4624,7 @@ def check_ipd_review_stale(
         st_obj, _ = _meta_state_for_cached_path(p, state_map)
         if st_obj is None:
             continue
-        try:
-            rel = p.resolve().relative_to(repo_root.resolve()).as_posix()
-        except ValueError:
-            rel = p.as_posix()
+        rel = _core.repo_relative_posix(p, repo_root)
         path_map[rel] = p
         id_map[rel] = _meta_declared_id6(st_obj) or p.stem
         pending_plans.append(p)
@@ -9219,7 +9216,6 @@ def graduated_closable_warnings(
         if not carrier_records:
             return []
 
-        repo_root_res: Optional[Path] = None
         warnings: List[_core.Drift] = []
 
         for item_path, item_id6 in graduated_items:
@@ -9244,30 +9240,7 @@ def graduated_closable_warnings(
                 ]
                 first_carrier = (plans + specs + other)[0]
 
-                rel_carrier: Optional[str] = None
-                if ".." not in first_carrier.parts:
-                    try:
-                        rel_carrier = first_carrier.relative_to(repo_root).as_posix()
-                    except ValueError:
-                        if repo_root_res is None:
-                            repo_root_res = repo_root.resolve()
-                        try:
-                            rel_carrier = first_carrier.relative_to(
-                                repo_root_res
-                            ).as_posix()
-                        except ValueError:
-                            rel_carrier = None
-                if rel_carrier is None:
-                    if repo_root_res is None:
-                        repo_root_res = repo_root.resolve()
-                    try:
-                        rel_carrier = (
-                            first_carrier.resolve()
-                            .relative_to(repo_root_res)
-                            .as_posix()
-                        )
-                    except (ValueError, OSError):
-                        rel_carrier = str(first_carrier).replace("\\", "/")
+                rel_carrier = _core.repo_relative_posix(first_carrier, repo_root)
 
                 detail = (
                     "a graduated item's carriers are all terminal (plans executed, specs implemented); close it done.\n"
@@ -10347,18 +10320,39 @@ def resolve_gate_ref(
     root_resolved = Path(repo_root).resolve()
     clean_ref = ref.split("#", 1)[0]
 
-    # 1. Path probe (contained within repo_root)
-    try:
-        candidate = (root_resolved / clean_ref).resolve()
-        if (
-            candidate.is_relative_to(root_resolved)
-            and candidate != root_resolved
-            and candidate.exists()
-        ):
-            rel_path = candidate.relative_to(root_resolved).as_posix()
-            return GateRefResolution("resolved", route="path", path=rel_path)
-    except (ValueError, OSError, RuntimeError):
-        pass
+    # 1. Path probe (logical `.aw/records/...` contained within records_root, else contained within repo_root)
+    if clean_ref.startswith(".aw/records/"):
+        try:
+            from agent_workflows.project_context import project_records_dir
+
+            records_root = project_records_dir(root_resolved).resolve()
+            tail = clean_ref[len(".aw/records/") :]
+            candidate = (records_root / tail).resolve()
+            if (
+                candidate.is_relative_to(records_root)
+                and candidate != records_root
+                and candidate.exists()
+            ):
+                return GateRefResolution(
+                    "resolved",
+                    route="path",
+                    path=".aw/records/"
+                    + candidate.relative_to(records_root).as_posix(),
+                )
+        except (ValueError, OSError, RuntimeError):
+            pass
+    else:
+        try:
+            candidate = (root_resolved / clean_ref).resolve()
+            if (
+                candidate.is_relative_to(root_resolved)
+                and candidate != root_resolved
+                and candidate.exists()
+            ):
+                rel_path = candidate.relative_to(root_resolved).as_posix()
+                return GateRefResolution("resolved", route="path", path=rel_path)
+        except (ValueError, OSError, RuntimeError):
+            pass
 
     # 2. Id6 route via dependency index
     if index is None:
@@ -11309,7 +11303,7 @@ def stale_record_scope_paths(
     # entry is the other half of a declared pair and is skipped. A missing entry with no declared
     # counterpart is still reported exactly as before.
     declared_rel = {Path(p).as_posix() for p in paths}
-    records_dir = project_records_dir(repo_root)
+    records_dir = project_records_dir(repo_root).resolve()
 
     stale: List[StaleScopePath] = []
     for entry in paths:
@@ -11317,10 +11311,16 @@ def stale_record_scope_paths(
             continue
         if not entry.startswith(".aw/records/"):
             continue
-        target = repo_root / entry
-        if target.exists():
+        tail = entry[len(".aw/records/") :]
+        try:
+            target = (records_dir / tail).resolve()
+        except OSError:
+            stale.append(StaleScopePath(entry, SCOPE_STALE_VANISHED, ()))
             continue
-        if (records_dir / entry[len(".aw/records/") :]).exists():
+        if not target.is_relative_to(records_dir) or target == records_dir:
+            stale.append(StaleScopePath(entry, SCOPE_STALE_VANISHED, ()))
+            continue
+        if target.exists():
             continue
 
         entry_name = Path(entry).name
@@ -11348,7 +11348,7 @@ def stale_record_scope_paths(
                     ]
                 )
 
-        hit_rels = {_logical_scope_rel(h, repo_root, records_dir) for h in hits}
+        hit_rels = {_core.repo_relative_posix(h, repo_root) for h in hits}
         if hit_rels & declared_rel:
             continue  # dparot: the other half of a declared move pair.
 
@@ -11359,12 +11359,10 @@ def stale_record_scope_paths(
             classification = (
                 SCOPE_STALE_MOVED_TERMINAL if is_retired(hit) else SCOPE_STALE_MOVED
             )
-            rel = _logical_scope_rel(hit, repo_root, records_dir)
+            rel = _core.repo_relative_posix(hit, repo_root)
             stale.append(StaleScopePath(entry, classification, (rel,)))
         else:
-            resolved_paths = [
-                _logical_scope_rel(h, repo_root, records_dir) for h in hits
-            ]
+            resolved_paths = [_core.repo_relative_posix(h, repo_root) for h in hits]
             stale.append(
                 StaleScopePath(entry, SCOPE_STALE_MOVED, tuple(resolved_paths))
             )

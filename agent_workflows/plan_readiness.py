@@ -1508,16 +1508,24 @@ def _extract_verdict_token(entry: str) -> Optional[str]:
 def _resolve_recheck_review_binding(
     repo_root: Path, id6: str
 ) -> Tuple[int, Optional[str]]:
-    """Return `(round_num, review_ref)` from conforming review files inside `repo_root`."""
+    """Return `(round_num, review_ref)` from conforming review files inside `repo_root` or external reviews root."""
     if not id6:
         return 1, None
     try:
+        from agent_workflows import artifact_core as _core
+        from agent_workflows import project_context as _proj_ctx
         from agent_workflows import review_findings as _rf
 
         candidates = _rf.subject_review_records(repo_root, id6)
     except Exception:
         return 1, None
     resolved_root = repo_root.resolve()
+    try:
+        reviews_root: Optional[Path] = (
+            _proj_ctx.project_records_dir(resolved_root) / "reviews"
+        ).resolve()
+    except Exception:
+        reviews_root = None
     matched: Optional[Tuple[int, str]] = None
     for rev_path in candidates:
         try:
@@ -1528,9 +1536,18 @@ def _resolve_recheck_review_binding(
             continue
         try:
             resolved_rev = Path(rev_path).resolve()
-            if not resolved_rev.is_relative_to(resolved_root):
+            in_repo = (
+                resolved_rev.is_relative_to(resolved_root)
+                and resolved_rev != resolved_root
+            )
+            in_ext_reviews = (
+                reviews_root is not None
+                and resolved_rev.is_relative_to(reviews_root)
+                and resolved_rev != reviews_root
+            )
+            if not (in_repo or in_ext_reviews):
                 continue
-            rel_posix = resolved_rev.relative_to(resolved_root).as_posix()
+            rel_posix = _core.repo_relative_posix(resolved_rev, resolved_root)
         except Exception:
             continue
         cur_round = doc.current_round()
@@ -2273,7 +2290,9 @@ class _StalenessPlanInput(NamedTuple):
     """Stat snapshot for one caller-supplied plan path prior to cache/metadata resolution."""
 
     rel_posix: str
+    out_key: str
     abs_path: Path
+    plan_records_root: Path
     plan_mtime_ns: int
     plan_size: int
     log_mtime_ns: int
@@ -2288,7 +2307,9 @@ class _StalenessPlanInput(NamedTuple):
 class _StalenessEvalTarget(NamedTuple):
     """True review-staleness candidate that requires git history and blob comparison."""
 
+    out_key: str
     abs_path: Path
+    plan_records_root: Path
     text: str
     plan_mtime_ns: int
     plan_size: int
@@ -2367,602 +2388,669 @@ def review_staleness_index(
     if not plan_paths:
         return {}
     try:
+        from agent_workflows import artifact_core as _core
         from agent_workflows import artifact_meta as _meta
         from agent_workflows import artifact_naming as _naming
+        from agent_workflows import attention as _att
         from agent_workflows import check_engine as _ce
+        from agent_workflows import project_context as _proj_ctx
 
         repo_root_path = Path(repo_root).resolve()
-        head_sha = _resolve_head_sha(repo_root_path)
-        if head_sha is None:
-            return {}
-
         ctx = _meta.legacy_context(repo_root_path)
-        records_root = Path(ctx.logical_roots["records"])
+        records_root = Path(ctx.logical_roots["records"]).resolve()
 
         if _CLEARED_REPOS_AT_GEN.get(repo_root_path, 0) < _STALENESS_CLEAR_GEN:
             _meta.clear_review_staleness_cache_rows(project_context=ctx)
             _CLEARED_REPOS_AT_GEN[repo_root_path] = _STALENESS_CLEAR_GEN
         _SEEN_STALENESS_REPOS.add(repo_root_path)
 
-        results: Dict[str, ReviewStaleness] = {}
-        mem_misses: Dict[str, _StalenessPlanInput] = {}
+        def _plan_records_root_for(abs_p: Path) -> Path:
+            for anc in abs_p.parents:
+                if anc.name == "plans" and (anc.parent / "meta").is_dir():
+                    return anc.parent.resolve()
+            return records_root
 
+        # Partition inputs by enclosing record_git_root (skipping unversioned roots such as ~/.aw/).
+        buckets: Dict[Path, List[Tuple[Path, str, str, Path]]] = {}
         for raw_path in plan_paths:
-            p = Path(raw_path)
-            abs_path = (
-                p.resolve() if p.is_absolute() else (repo_root_path / p).resolve()
-            )
             try:
-                rel_posix = abs_path.relative_to(repo_root_path).as_posix()
+                abs_path = _att.resolve_logical_record_path(
+                    repo_root_path, raw_path, records_root=records_root
+                )
+            except (OSError, ValueError):
+                continue
+            git_root = _proj_ctx.record_git_root(abs_path)
+            if git_root is None:
+                continue
+            git_root_res = git_root.resolve()
+            try:
+                git_rel = abs_path.relative_to(git_root_res).as_posix()
             except ValueError:
-                rel_posix = p.as_posix()
-            try:
-                st = abs_path.stat()
-            except OSError:
                 continue
-
-            cand_id6: Optional[str] = None
-            parts = _naming.identity_parts(abs_path.name)
-            if parts and parts[3]:
-                cand_id6 = parts[3]
-
-            log_path = (
-                (records_root / "meta" / f"{cand_id6}.jsonl") if cand_id6 else None
-            )
-            log_rel: Optional[str] = None
-            if log_path is not None:
-                try:
-                    lst = log_path.stat()
-                    log_sig = (lst.st_mtime_ns, lst.st_size)
-                    has_log = True
-                    try:
-                        log_rel = (
-                            log_path.resolve().relative_to(repo_root_path).as_posix()
-                        )
-                    except ValueError:
-                        log_rel = None
-                except OSError:
-                    log_sig = (0, 0)
-                    has_log = False
-            else:
-                log_sig = (0, 0)
-                has_log = False
-
-            cache_key: Tuple[Any, ...] = (
-                repo_root_path,
-                rel_posix,
-                head_sha,
-                st.st_mtime_ns,
-                st.st_size,
-                log_sig[0],
-                log_sig[1],
-            )
-            if cache_key in _STALENESS_CACHE:
-                cached = _STALENESS_CACHE[cache_key]
-                if cached is not None:
-                    results[rel_posix] = cached
-                continue
-
-            mem_misses[rel_posix] = _StalenessPlanInput(
-                rel_posix=rel_posix,
-                abs_path=abs_path,
-                plan_mtime_ns=st.st_mtime_ns,
-                plan_size=st.st_size,
-                log_mtime_ns=log_sig[0],
-                log_size=log_sig[1],
-                has_log=has_log,
-                cand_id6=cand_id6,
-                log_path=log_path,
-                log_rel=log_rel,
-                cache_key=cache_key,
+            out_key = _core.repo_relative_posix(abs_path, repo_root_path)
+            plan_rr = _plan_records_root_for(abs_path)
+            buckets.setdefault(git_root_res, []).append(
+                (abs_path, git_rel, out_key, plan_rr)
             )
 
-        if not mem_misses:
-            return results
+        if not buckets:
+            return {}
 
-        persisted = _meta.read_review_staleness_cache(
-            list(mem_misses.keys()), project_context=ctx
-        )
-
-        head_moved_groups: Dict[
-            str, List[Tuple[_StalenessPlanInput, Optional[ReviewStaleness]]]
-        ] = {}
-        cold_misses: List[_StalenessPlanInput] = []
+        results: Dict[str, ReviewStaleness] = {}
         rows_to_persist: List[Dict[str, Any]] = []
 
-        for miss in mem_misses.values():
-            row = persisted.get(miss.rel_posix)
-            if row is not None and (
-                row.get("plan_mtime_ns"),
-                row.get("plan_size"),
-                row.get("log_mtime_ns"),
-                row.get("log_size"),
-            ) == (
-                miss.plan_mtime_ns,
-                miss.plan_size,
-                miss.log_mtime_ns,
-                miss.log_size,
-            ):
-                ok, decoded = _decode_staleness_cache_row(row)
-                if not ok:
-                    cold_misses.append(miss)
-                    continue
-                row_head = str(row.get("head_sha") or "").strip().lower()
-                if row_head == head_sha:
-                    _STALENESS_CACHE[miss.cache_key] = decoded
-                    if decoded is not None:
-                        results[miss.rel_posix] = decoded
-                    continue
-                if _HEX_SHA_RE.match(row_head):
-                    head_moved_groups.setdefault(row_head, []).append((miss, decoded))
-                    continue
-            cold_misses.append(miss)
-
-        for prev_head_sha, group_items in head_moved_groups.items():
-            anc_proc = subprocess.run(
-                ["git", "merge-base", "--is-ancestor", prev_head_sha, head_sha],
-                cwd=repo_root_path,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                text=True,
-                check=False,
-            )
-            if anc_proc.returncode != 0:
-                cold_misses.extend(m for m, _ in group_items)
+        for git_root_res, bucket_entries in buckets.items():
+            head_sha = _resolve_head_sha(git_root_res)
+            if head_sha is None:
                 continue
 
-            group_plan_set: Set[str] = set()
-            group_log_to_plan: Dict[str, str] = {}
-            inc_query_paths: List[str] = []
-            for miss, _ in group_items:
-                group_plan_set.add(miss.rel_posix)
-                inc_query_paths.append(miss.rel_posix)
-                if miss.log_rel and miss.log_rel not in group_log_to_plan:
-                    group_log_to_plan[miss.log_rel] = miss.rel_posix
-            inc_query_paths.extend(
-                lr for lr in group_log_to_plan if lr not in group_plan_set
-            )
-
-            inc_cmd = [
-                "git",
-                "log",
-                "--format=%x01%H%x00%s",
-                "--name-only",
-                f"{prev_head_sha}..{head_sha}",
-                "--",
-            ] + inc_query_paths
-            inc_proc = subprocess.run(
-                inc_cmd,
-                cwd=repo_root_path,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                text=True,
-                check=False,
-            )
-            if inc_proc.returncode != 0:
-                cold_misses.extend(m for m, _ in group_items)
-                continue
-
-            touched = _parse_touched_plans_git_log(
-                inc_proc.stdout, group_plan_set, group_log_to_plan
-            )
-            for miss, decoded in group_items:
-                if miss.rel_posix in touched:
-                    cold_misses.append(miss)
-                else:
-                    _STALENESS_CACHE[miss.cache_key] = decoded
-                    if decoded is not None:
-                        results[miss.rel_posix] = decoded
-                    rows_to_persist.append(
-                        _encode_staleness_cache_row(
-                            miss.rel_posix,
-                            head_sha,
-                            miss.plan_mtime_ns,
-                            miss.plan_size,
-                            miss.log_mtime_ns,
-                            miss.log_size,
-                            decoded,
-                        )
-                    )
-
-        if not cold_misses:
-            if rows_to_persist:
-                _meta.write_review_staleness_cache(rows_to_persist, project_context=ctx)
-            return results
-
-        candidate_map: Dict[str, _StalenessEvalTarget] = {}
-        log_rel_to_plan: Dict[str, str] = {}
-
-        with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
-            has_meta_dir = (records_root / "meta").is_dir()
-            logged_id6s = [m.cand_id6 for m in cold_misses if m.has_log and m.cand_id6]
-            queried_states: Dict[str, Any] = {}
-            if has_meta_dir and logged_id6s:
+            mem_misses: Dict[str, _StalenessPlanInput] = {}
+            for abs_path, git_rel, out_key, plan_rr in bucket_entries:
                 try:
-                    qres = _meta.query(
-                        type="ipd",
-                        id6s=logged_id6s,
-                        project_context=ctx,
-                        include_fields=True,
-                    )
-                    for st_row in qres.rows:
-                        if st_row.id6:
-                            queried_states[st_row.id6] = st_row
-                except Exception:
-                    queried_states = {}
+                    st = abs_path.stat()
+                except OSError:
+                    continue
 
-            for miss in cold_misses:
-                if miss.has_log and miss.cand_id6 and miss.cand_id6 in queried_states:
-                    cur_state = queried_states[miss.cand_id6]
-                    status = _ce._plan_status_from_state(cur_state)
-                    if status not in ("reviewed", "approved", "auto-approved"):
-                        _STALENESS_CACHE[miss.cache_key] = None
+                cand_id6: Optional[str] = None
+                parts = _naming.identity_parts(abs_path.name)
+                if parts and parts[3]:
+                    cand_id6 = parts[3]
+
+                log_path = (
+                    (plan_rr / "meta" / f"{cand_id6}.jsonl") if cand_id6 else None
+                )
+                log_rel: Optional[str] = None
+                if log_path is not None:
+                    try:
+                        lst = log_path.stat()
+                        log_sig = (lst.st_mtime_ns, lst.st_size)
+                        has_log = True
+                        try:
+                            log_rel = (
+                                log_path.resolve().relative_to(git_root_res).as_posix()
+                            )
+                        except ValueError:
+                            log_rel = None
+                    except OSError:
+                        log_sig = (0, 0)
+                        has_log = False
+                else:
+                    log_sig = (0, 0)
+                    has_log = False
+
+                cache_key: Tuple[Any, ...] = (
+                    git_root_res,
+                    git_rel,
+                    head_sha,
+                    st.st_mtime_ns,
+                    st.st_size,
+                    log_sig[0],
+                    log_sig[1],
+                )
+                if cache_key in _STALENESS_CACHE:
+                    cached = _STALENESS_CACHE[cache_key]
+                    if cached is not None:
+                        results[out_key] = cached
+                    continue
+
+                mem_misses[git_rel] = _StalenessPlanInput(
+                    rel_posix=git_rel,
+                    out_key=out_key,
+                    abs_path=abs_path,
+                    plan_records_root=plan_rr,
+                    plan_mtime_ns=st.st_mtime_ns,
+                    plan_size=st.st_size,
+                    log_mtime_ns=log_sig[0],
+                    log_size=log_sig[1],
+                    has_log=has_log,
+                    cand_id6=cand_id6,
+                    log_path=log_path,
+                    log_rel=log_rel,
+                    cache_key=cache_key,
+                )
+
+            if not mem_misses:
+                continue
+
+            persisted = _meta.read_review_staleness_cache(
+                [m.out_key for m in mem_misses.values()], project_context=ctx
+            )
+
+            head_moved_groups: Dict[
+                str, List[Tuple[_StalenessPlanInput, Optional[ReviewStaleness]]]
+            ] = {}
+            cold_misses: List[_StalenessPlanInput] = []
+
+            for miss in mem_misses.values():
+                row = persisted.get(miss.out_key)
+                if row is not None and (
+                    row.get("plan_mtime_ns"),
+                    row.get("plan_size"),
+                    row.get("log_mtime_ns"),
+                    row.get("log_size"),
+                ) == (
+                    miss.plan_mtime_ns,
+                    miss.plan_size,
+                    miss.log_mtime_ns,
+                    miss.log_size,
+                ):
+                    ok, decoded = _decode_staleness_cache_row(row)
+                    if not ok:
+                        cold_misses.append(miss)
+                        continue
+                    row_head = str(row.get("head_sha") or "").strip().lower()
+                    if row_head == head_sha:
+                        _STALENESS_CACHE[miss.cache_key] = decoded
+                        if decoded is not None:
+                            results[miss.out_key] = decoded
+                        continue
+                    if _HEX_SHA_RE.match(row_head):
+                        head_moved_groups.setdefault(row_head, []).append(
+                            (miss, decoded)
+                        )
+                        continue
+                cold_misses.append(miss)
+
+            for prev_head_sha, group_items in head_moved_groups.items():
+                anc_proc = subprocess.run(
+                    ["git", "merge-base", "--is-ancestor", prev_head_sha, head_sha],
+                    cwd=git_root_res,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                    check=False,
+                )
+                if anc_proc.returncode != 0:
+                    cold_misses.extend(m for m, _ in group_items)
+                    continue
+
+                group_plan_set: Set[str] = set()
+                group_log_to_plan: Dict[str, str] = {}
+                inc_query_paths: List[str] = []
+                for miss, _ in group_items:
+                    group_plan_set.add(miss.rel_posix)
+                    inc_query_paths.append(miss.rel_posix)
+                    if miss.log_rel and miss.log_rel not in group_log_to_plan:
+                        group_log_to_plan[miss.log_rel] = miss.rel_posix
+                inc_query_paths.extend(
+                    lr for lr in group_log_to_plan if lr not in group_plan_set
+                )
+
+                inc_cmd = [
+                    "git",
+                    "log",
+                    "--format=%x01%H%x00%s",
+                    "--name-only",
+                    f"{prev_head_sha}..{head_sha}",
+                    "--",
+                ] + inc_query_paths
+                inc_proc = subprocess.run(
+                    inc_cmd,
+                    cwd=git_root_res,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                    check=False,
+                )
+                if inc_proc.returncode != 0:
+                    cold_misses.extend(m for m, _ in group_items)
+                    continue
+
+                touched = _parse_touched_plans_git_log(
+                    inc_proc.stdout, group_plan_set, group_log_to_plan
+                )
+                for miss, decoded in group_items:
+                    if miss.rel_posix in touched:
+                        cold_misses.append(miss)
+                    else:
+                        _STALENESS_CACHE[miss.cache_key] = decoded
+                        if decoded is not None:
+                            results[miss.out_key] = decoded
                         rows_to_persist.append(
                             _encode_staleness_cache_row(
-                                miss.rel_posix,
+                                miss.out_key,
                                 head_sha,
                                 miss.plan_mtime_ns,
                                 miss.plan_size,
                                 miss.log_mtime_ns,
                                 miss.log_size,
-                                None,
+                                decoded,
                             )
                         )
+
+            if not cold_misses:
+                continue
+
+            candidate_map: Dict[str, _StalenessEvalTarget] = {}
+            log_rel_to_plan: Dict[str, str] = {}
+
+            def _ctx_for_records_root(rr: Path) -> Any:
+                if rr == records_root:
+                    return ctx
+                return type(
+                    "LegacyContext",
+                    (),
+                    {
+                        "logical_roots": {
+                            "records": str(rr),
+                            "state": ctx.logical_roots["state"],
+                        },
+                        "repo_root": repo_root_path,
+                    },
+                )()
+
+            with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+                queried_states: Dict[Tuple[Path, str], Any] = {}
+                ids_by_rr: Dict[Path, List[str]] = {}
+                for m in cold_misses:
+                    if (
+                        m.has_log
+                        and m.cand_id6
+                        and (m.plan_records_root / "meta").is_dir()
+                    ):
+                        ids_by_rr.setdefault(m.plan_records_root, []).append(m.cand_id6)
+                for rr, rr_id6s in ids_by_rr.items():
+                    try:
+                        qres = _meta.query(
+                            type="ipd",
+                            id6s=rr_id6s,
+                            project_context=_ctx_for_records_root(rr),
+                            include_fields=True,
+                        )
+                        for st_row in qres.rows:
+                            if st_row.id6:
+                                queried_states[(rr, st_row.id6)] = st_row
+                    except Exception:
+                        pass
+
+                for miss in cold_misses:
+                    qkey = (
+                        (miss.plan_records_root, miss.cand_id6)
+                        if miss.cand_id6
+                        else None
+                    )
+                    if miss.has_log and qkey is not None and qkey in queried_states:
+                        cur_state = queried_states[qkey]
+                        status = _ce._plan_status_from_state(cur_state)
+                        if status not in ("reviewed", "approved", "auto-approved"):
+                            _STALENESS_CACHE[miss.cache_key] = None
+                            rows_to_persist.append(
+                                _encode_staleness_cache_row(
+                                    miss.out_key,
+                                    head_sha,
+                                    miss.plan_mtime_ns,
+                                    miss.plan_size,
+                                    miss.log_mtime_ns,
+                                    miss.log_size,
+                                    None,
+                                )
+                            )
+                            continue
+                        try:
+                            text = miss.abs_path.read_text(encoding="utf-8")
+                        except OSError:
+                            continue
+                        candidate_map[miss.rel_posix] = _StalenessEvalTarget(
+                            out_key=miss.out_key,
+                            abs_path=miss.abs_path,
+                            plan_records_root=miss.plan_records_root,
+                            text=text,
+                            plan_mtime_ns=miss.plan_mtime_ns,
+                            plan_size=miss.plan_size,
+                            log_mtime_ns=miss.log_mtime_ns,
+                            log_size=miss.log_size,
+                            cache_key=miss.cache_key,
+                            log_id6=miss.cand_id6,
+                            cur_log_state=cur_state,
+                            log_rel=miss.log_rel,
+                        )
+                        if miss.log_rel:
+                            log_rel_to_plan[miss.log_rel] = miss.rel_posix
                         continue
+
                     try:
                         text = miss.abs_path.read_text(encoding="utf-8")
                     except OSError:
                         continue
-                    candidate_map[miss.rel_posix] = _StalenessEvalTarget(
-                        abs_path=miss.abs_path,
-                        text=text,
-                        plan_mtime_ns=miss.plan_mtime_ns,
-                        plan_size=miss.plan_size,
-                        log_mtime_ns=miss.log_mtime_ns,
-                        log_size=miss.log_size,
-                        cache_key=miss.cache_key,
-                        log_id6=miss.cand_id6,
-                        cur_log_state=cur_state,
-                        log_rel=miss.log_rel,
-                    )
-                    if miss.log_rel:
-                        log_rel_to_plan[miss.log_rel] = miss.rel_posix
-                    continue
 
-                try:
-                    text = miss.abs_path.read_text(encoding="utf-8")
-                except OSError:
-                    continue
+                    cand_id6 = miss.cand_id6
+                    has_log = miss.has_log
+                    log_path = miss.log_path
+                    log_sig = (miss.log_mtime_ns, miss.log_size)
+                    log_rel = miss.log_rel
+                    cache_key = miss.cache_key
 
-                cand_id6 = miss.cand_id6
-                has_log = miss.has_log
-                log_path = miss.log_path
-                log_sig = (miss.log_mtime_ns, miss.log_size)
-                log_rel = miss.log_rel
-                cache_key = miss.cache_key
-
-                if not cand_id6:
-                    cand_id6 = _meta.read_mirror_id6(text) or _meta.read_loose_id(text)
-                    if cand_id6:
-                        log_path = records_root / "meta" / f"{cand_id6}.jsonl"
-                        try:
-                            lst = log_path.stat()
-                            log_sig = (lst.st_mtime_ns, lst.st_size)
-                            has_log = True
-                            try:
-                                log_rel = (
-                                    log_path.resolve()
-                                    .relative_to(repo_root_path)
-                                    .as_posix()
-                                )
-                            except ValueError:
-                                log_rel = None
-                        except OSError:
-                            log_sig = (0, 0)
-                            has_log = False
-                            log_rel = None
-                        cache_key = (
-                            repo_root_path,
-                            miss.rel_posix,
-                            head_sha,
-                            miss.plan_mtime_ns,
-                            miss.plan_size,
-                            log_sig[0],
-                            log_sig[1],
+                    if not cand_id6:
+                        cand_id6 = _meta.read_mirror_id6(text) or _meta.read_loose_id(
+                            text
                         )
-                        if cache_key in _STALENESS_CACHE:
-                            cached = _STALENESS_CACHE[cache_key]
-                            if cached is not None:
-                                results[miss.rel_posix] = cached
-                            continue
-                        row = persisted.get(miss.rel_posix)
-                        if (
-                            row is not None
-                            and str(row.get("head_sha") or "").strip().lower()
-                            == head_sha
-                            and (
-                                row.get("plan_mtime_ns"),
-                                row.get("plan_size"),
-                                row.get("log_mtime_ns"),
-                                row.get("log_size"),
+                        if cand_id6:
+                            log_path = (
+                                miss.plan_records_root / "meta" / f"{cand_id6}.jsonl"
                             )
-                            == (
+                            try:
+                                lst = log_path.stat()
+                                log_sig = (lst.st_mtime_ns, lst.st_size)
+                                has_log = True
+                                try:
+                                    log_rel = (
+                                        log_path.resolve()
+                                        .relative_to(git_root_res)
+                                        .as_posix()
+                                    )
+                                except ValueError:
+                                    log_rel = None
+                            except OSError:
+                                log_sig = (0, 0)
+                                has_log = False
+                                log_rel = None
+                            cache_key = (
+                                git_root_res,
+                                miss.rel_posix,
+                                head_sha,
                                 miss.plan_mtime_ns,
                                 miss.plan_size,
                                 log_sig[0],
                                 log_sig[1],
                             )
-                        ):
-                            ok, decoded = _decode_staleness_cache_row(row)
-                            if ok:
-                                _STALENESS_CACHE[cache_key] = decoded
-                                if decoded is not None:
-                                    results[miss.rel_posix] = decoded
+                            if cache_key in _STALENESS_CACHE:
+                                cached = _STALENESS_CACHE[cache_key]
+                                if cached is not None:
+                                    results[miss.out_key] = cached
                                 continue
+                            row = persisted.get(miss.out_key)
+                            if (
+                                row is not None
+                                and str(row.get("head_sha") or "").strip().lower()
+                                == head_sha
+                                and (
+                                    row.get("plan_mtime_ns"),
+                                    row.get("plan_size"),
+                                    row.get("log_mtime_ns"),
+                                    row.get("log_size"),
+                                )
+                                == (
+                                    miss.plan_mtime_ns,
+                                    miss.plan_size,
+                                    log_sig[0],
+                                    log_sig[1],
+                                )
+                            ):
+                                ok, decoded = _decode_staleness_cache_row(row)
+                                if ok:
+                                    _STALENESS_CACHE[cache_key] = decoded
+                                    if decoded is not None:
+                                        results[miss.out_key] = decoded
+                                    continue
 
-                cur_state = None
-                log_state_ok = False
-                if has_log and cand_id6:
-                    if cand_id6 in queried_states:
-                        cur_state = queried_states[cand_id6]
-                        log_state_ok = True
-                    else:
-                        try:
-                            cur_state = _meta.read(cand_id6, project_context=ctx)
+                    cur_state = None
+                    log_state_ok = False
+                    if has_log and cand_id6:
+                        if (miss.plan_records_root, cand_id6) in queried_states:
+                            cur_state = queried_states[
+                                (miss.plan_records_root, cand_id6)
+                            ]
                             log_state_ok = True
-                        except Exception:
-                            cur_state = None
-                            log_state_ok = False
-                if cur_state is None:
-                    cur_state = _meta.read_text(text, record_type="ipd")
-
-                status = _ce._plan_status_from_state(cur_state)
-                if status in ("reviewed", "approved", "auto-approved"):
-                    eff_log_rel = log_rel if log_state_ok else None
-                    candidate_map[miss.rel_posix] = _StalenessEvalTarget(
-                        abs_path=miss.abs_path,
-                        text=text,
-                        plan_mtime_ns=miss.plan_mtime_ns,
-                        plan_size=miss.plan_size,
-                        log_mtime_ns=log_sig[0],
-                        log_size=log_sig[1],
-                        cache_key=cache_key,
-                        log_id6=cand_id6 if log_state_ok else None,
-                        cur_log_state=cur_state if log_state_ok else None,
-                        log_rel=eff_log_rel,
-                    )
-                    if eff_log_rel:
-                        log_rel_to_plan[eff_log_rel] = miss.rel_posix
-                else:
-                    _STALENESS_CACHE[cache_key] = None
-                    rows_to_persist.append(
-                        _encode_staleness_cache_row(
-                            miss.rel_posix,
-                            head_sha,
-                            miss.plan_mtime_ns,
-                            miss.plan_size,
-                            log_sig[0],
-                            log_sig[1],
-                            None,
-                        )
-                    )
-
-            if not candidate_map:
-                if rows_to_persist:
-                    _meta.write_review_staleness_cache(
-                        rows_to_persist, project_context=ctx
-                    )
-                return results
-
-            git_query_paths = list(candidate_map.keys()) + [
-                lr for lr in log_rel_to_plan if lr not in candidate_map
-            ]
-            cmd = [
-                "git",
-                "log",
-                "--format=%x01%H%x00%s",
-                "--name-only",
-                "--",
-            ] + git_query_paths
-            proc = subprocess.run(
-                cmd,
-                cwd=repo_root_path,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                text=True,
-                check=False,
-            )
-            if proc.returncode != 0:
-                if rows_to_persist:
-                    _meta.write_review_staleness_cache(
-                        rows_to_persist, project_context=ctx
-                    )
-                return results
-
-            plan_review_commits, approval_candidates = (
-                _parse_baseline_candidates_git_log(
-                    proc.stdout, candidate_map, log_rel_to_plan
-                )
-            )
-
-            for rel, target in candidate_map.items():
-                if rel not in plan_review_commits:
-                    _STALENESS_CACHE[target.cache_key] = None
-                    rows_to_persist.append(
-                        _encode_staleness_cache_row(
-                            rel,
-                            head_sha,
-                            target.plan_mtime_ns,
-                            target.plan_size,
-                            target.log_mtime_ns,
-                            target.log_size,
-                            None,
-                        )
-                    )
-
-            if not plan_review_commits:
-                if rows_to_persist:
-                    _meta.write_review_staleness_cache(
-                        rows_to_persist, project_context=ctx
-                    )
-                return results
-
-            blob_specs: List[Tuple[str, str]] = []
-            for rel, pr_sha in plan_review_commits.items():
-                target = candidate_map[rel]
-                blob_specs.append((pr_sha, rel))
-                if target.log_rel is not None:
-                    blob_specs.append((pr_sha, target.log_rel))
-                for cand_sha in approval_candidates.get(rel, ()):
-                    blob_specs.append((cand_sha, rel))
-                    if target.log_rel is not None:
-                        blob_specs.append((cand_sha, target.log_rel))
-
-            blobs = _batch_read_git_blobs(repo_root_path, blob_specs)
-            if blobs is None:
-                if rows_to_persist:
-                    _meta.write_review_staleness_cache(
-                        rows_to_persist, project_context=ctx
-                    )
-                return results
-
-            for rel, pr_sha in plan_review_commits.items():
-                target = candidate_map[rel]
-                baseline_sha: str = pr_sha
-                reviewed_text: Optional[str] = None
-                rev_sp: Any = None
-                cur_sp: Any = None
-                approved_baseline_found = False
-
-                if target.log_rel is not None and target.log_id6 is not None:
-                    for cand_sha in approval_candidates.get(rel, ()):
-                        raw_log = blobs.get((cand_sha, target.log_rel))
-                        if raw_log is None:
-                            continue
-                        ok_apprv, apprv_state = (
-                            _qualifying_human_approval_from_log_blob(
-                                target.log_id6, raw_log, records_root=records_root
-                            )
-                        )
-                        if ok_apprv and apprv_state is not None:
-                            baseline_sha = cand_sha
-                            reviewed_text = blobs.get((cand_sha, rel))
-                            rev_sp = (apprv_state.fields or {}).get("scope_paths")
-                            if target.cur_log_state is not None:
-                                cur_sp = (target.cur_log_state.fields or {}).get(
-                                    "scope_paths"
-                                )
-                            approved_baseline_found = True
-                            break
-                elif target.log_rel is None:
-                    # Walk oldest -> newest from pr_sha so a later body-only edit commit
-                    # inheriting an earlier --by-human history line does not hijack the baseline.
-                    prev_newest = _newest_legacy_history_record(
-                        blobs.get((pr_sha, rel))
-                    )
-                    for cand_sha in reversed(approval_candidates.get(rel, ())):
-                        cand_text = blobs.get((cand_sha, rel))
-                        if cand_text is None:
-                            continue
-                        cand_newest = _newest_legacy_history_record(cand_text)
-                        if (
-                            cand_newest != prev_newest
-                            and _qualifying_human_approval_from_legacy_blob(
-                                cand_text, newest_record=cand_newest
-                            )
-                        ):
-                            baseline_sha = cand_sha
-                            reviewed_text = cand_text
-                            approved_baseline_found = True
-                        prev_newest = cand_newest
-
-                if not approved_baseline_found:
-                    baseline_sha = pr_sha
-                    reviewed_text = blobs.get((pr_sha, rel))
-                    if target.log_id6 is not None and target.cur_log_state is not None:
-                        pr_log_raw = (
-                            blobs.get((pr_sha, target.log_rel))
-                            if target.log_rel is not None
-                            else None
-                        )
-                        if pr_log_raw is not None:
-                            try:
-                                pr_lines = [
-                                    ln
-                                    for ln in pr_log_raw.replace(
-                                        "\r\n", "\n"
-                                    ).splitlines(keepends=True)
-                                    if ln.strip()
-                                ]
-                                pr_events = [_meta.decode_line(ln) for ln in pr_lines]
-                                pr_state, _, _, _ = _meta.replay(
-                                    target.log_id6,
-                                    "ipd",
-                                    pr_events,
-                                    records_root=records_root,
-                                )
-                                rev_sp = (pr_state.fields or {}).get("scope_paths")
-                                cur_sp = (target.cur_log_state.fields or {}).get(
-                                    "scope_paths"
-                                )
-                            except Exception:
-                                rev_sp = None
-                                cur_sp = None
                         else:
                             try:
-                                rev_res = _meta.read_at(
-                                    target.log_id6, pr_sha, project_context=ctx
+                                cur_state = _meta.read(
+                                    cand_id6,
+                                    project_context=_ctx_for_records_root(
+                                        miss.plan_records_root
+                                    ),
                                 )
-                                if rev_res.kind == "ok" and rev_res.state is not None:
-                                    rev_sp = (rev_res.state.fields or {}).get(
-                                        "scope_paths"
-                                    )
+                                log_state_ok = True
+                            except Exception:
+                                cur_state = None
+                                log_state_ok = False
+                    if cur_state is None:
+                        cur_state = _meta.read_text(text, record_type="ipd")
+
+                    status = _ce._plan_status_from_state(cur_state)
+                    if status in ("reviewed", "approved", "auto-approved"):
+                        eff_log_rel = log_rel if log_state_ok else None
+                        candidate_map[miss.rel_posix] = _StalenessEvalTarget(
+                            out_key=miss.out_key,
+                            abs_path=miss.abs_path,
+                            plan_records_root=miss.plan_records_root,
+                            text=text,
+                            plan_mtime_ns=miss.plan_mtime_ns,
+                            plan_size=miss.plan_size,
+                            log_mtime_ns=log_sig[0],
+                            log_size=log_sig[1],
+                            cache_key=cache_key,
+                            log_id6=cand_id6 if log_state_ok else None,
+                            cur_log_state=cur_state if log_state_ok else None,
+                            log_rel=eff_log_rel,
+                        )
+                        if eff_log_rel:
+                            log_rel_to_plan[eff_log_rel] = miss.rel_posix
+                    else:
+                        _STALENESS_CACHE[cache_key] = None
+                        rows_to_persist.append(
+                            _encode_staleness_cache_row(
+                                miss.out_key,
+                                head_sha,
+                                miss.plan_mtime_ns,
+                                miss.plan_size,
+                                log_sig[0],
+                                log_sig[1],
+                                None,
+                            )
+                        )
+
+                if not candidate_map:
+                    continue
+
+                git_query_paths = list(candidate_map.keys()) + [
+                    lr for lr in log_rel_to_plan if lr not in candidate_map
+                ]
+                cmd = [
+                    "git",
+                    "log",
+                    "--format=%x01%H%x00%s",
+                    "--name-only",
+                    "--",
+                ] + git_query_paths
+                proc = subprocess.run(
+                    cmd,
+                    cwd=git_root_res,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                    check=False,
+                )
+                if proc.returncode != 0:
+                    continue
+
+                plan_review_commits, approval_candidates = (
+                    _parse_baseline_candidates_git_log(
+                        proc.stdout, candidate_map, log_rel_to_plan
+                    )
+                )
+
+                for rel, target in candidate_map.items():
+                    if rel not in plan_review_commits:
+                        _STALENESS_CACHE[target.cache_key] = None
+                        rows_to_persist.append(
+                            _encode_staleness_cache_row(
+                                target.out_key,
+                                head_sha,
+                                target.plan_mtime_ns,
+                                target.plan_size,
+                                target.log_mtime_ns,
+                                target.log_size,
+                                None,
+                            )
+                        )
+
+                if not plan_review_commits:
+                    continue
+
+                blob_specs: List[Tuple[str, str]] = []
+                for rel, pr_sha in plan_review_commits.items():
+                    target = candidate_map[rel]
+                    blob_specs.append((pr_sha, rel))
+                    if target.log_rel is not None:
+                        blob_specs.append((pr_sha, target.log_rel))
+                    for cand_sha in approval_candidates.get(rel, ()):
+                        blob_specs.append((cand_sha, rel))
+                        if target.log_rel is not None:
+                            blob_specs.append((cand_sha, target.log_rel))
+
+                blobs = _batch_read_git_blobs(git_root_res, blob_specs)
+                if blobs is None:
+                    continue
+
+                for rel, pr_sha in plan_review_commits.items():
+                    target = candidate_map[rel]
+                    baseline_sha: str = pr_sha
+                    reviewed_text: Optional[str] = None
+                    rev_sp: Any = None
+                    cur_sp: Any = None
+                    approved_baseline_found = False
+
+                    if target.log_rel is not None and target.log_id6 is not None:
+                        for cand_sha in approval_candidates.get(rel, ()):
+                            raw_log = blobs.get((cand_sha, target.log_rel))
+                            if raw_log is None:
+                                continue
+                            ok_apprv, apprv_state = (
+                                _qualifying_human_approval_from_log_blob(
+                                    target.log_id6,
+                                    raw_log,
+                                    records_root=target.plan_records_root,
+                                )
+                            )
+                            if ok_apprv and apprv_state is not None:
+                                baseline_sha = cand_sha
+                                reviewed_text = blobs.get((cand_sha, rel))
+                                rev_sp = (apprv_state.fields or {}).get("scope_paths")
+                                if target.cur_log_state is not None:
                                     cur_sp = (target.cur_log_state.fields or {}).get(
                                         "scope_paths"
                                     )
-                            except Exception:
-                                rev_sp = None
-                                cur_sp = None
+                                approved_baseline_found = True
+                                break
+                    elif target.log_rel is None:
+                        prev_newest = _newest_legacy_history_record(
+                            blobs.get((pr_sha, rel))
+                        )
+                        for cand_sha in reversed(approval_candidates.get(rel, ())):
+                            cand_text = blobs.get((cand_sha, rel))
+                            if cand_text is None:
+                                continue
+                            cand_newest = _newest_legacy_history_record(cand_text)
+                            if (
+                                cand_newest != prev_newest
+                                and _qualifying_human_approval_from_legacy_blob(
+                                    cand_text, newest_record=cand_newest
+                                )
+                            ):
+                                baseline_sha = cand_sha
+                                reviewed_text = cand_text
+                                approved_baseline_found = True
+                            prev_newest = cand_newest
 
-                if reviewed_text is None:
-                    _STALENESS_CACHE[target.cache_key] = None
+                    if not approved_baseline_found:
+                        baseline_sha = pr_sha
+                        reviewed_text = blobs.get((pr_sha, rel))
+                        if (
+                            target.log_id6 is not None
+                            and target.cur_log_state is not None
+                        ):
+                            pr_log_raw = (
+                                blobs.get((pr_sha, target.log_rel))
+                                if target.log_rel is not None
+                                else None
+                            )
+                            if pr_log_raw is not None:
+                                try:
+                                    pr_lines = [
+                                        ln
+                                        for ln in pr_log_raw.replace(
+                                            "\r\n", "\n"
+                                        ).splitlines(keepends=True)
+                                        if ln.strip()
+                                    ]
+                                    pr_events = [
+                                        _meta.decode_line(ln) for ln in pr_lines
+                                    ]
+                                    pr_state, _, _, _ = _meta.replay(
+                                        target.log_id6,
+                                        "ipd",
+                                        pr_events,
+                                        records_root=target.plan_records_root,
+                                    )
+                                    rev_sp = (pr_state.fields or {}).get("scope_paths")
+                                    cur_sp = (target.cur_log_state.fields or {}).get(
+                                        "scope_paths"
+                                    )
+                                except Exception:
+                                    rev_sp = None
+                                    cur_sp = None
+                            else:
+                                try:
+                                    rev_res = _meta.read_at(
+                                        target.log_id6,
+                                        pr_sha,
+                                        project_context=_ctx_for_records_root(
+                                            target.plan_records_root
+                                        ),
+                                    )
+                                    if (
+                                        rev_res.kind == "ok"
+                                        and rev_res.state is not None
+                                    ):
+                                        rev_sp = (rev_res.state.fields or {}).get(
+                                            "scope_paths"
+                                        )
+                                        cur_sp = (
+                                            target.cur_log_state.fields or {}
+                                        ).get("scope_paths")
+                                except Exception:
+                                    rev_sp = None
+                                    cur_sp = None
+
+                    if reviewed_text is None:
+                        _STALENESS_CACHE[target.cache_key] = None
+                        rows_to_persist.append(
+                            _encode_staleness_cache_row(
+                                target.out_key,
+                                head_sha,
+                                target.plan_mtime_ns,
+                                target.plan_size,
+                                target.log_mtime_ns,
+                                target.log_size,
+                                None,
+                            )
+                        )
+                        continue
+
+                    stale = review_staleness_from_texts(
+                        reviewed_text,
+                        target.text,
+                        baseline_sha,
+                        reviewed_scope_paths=rev_sp,
+                        current_scope_paths=cur_sp,
+                    )
+                    _STALENESS_CACHE[target.cache_key] = stale
+                    if stale is not None:
+                        results[target.out_key] = stale
                     rows_to_persist.append(
                         _encode_staleness_cache_row(
-                            rel,
+                            target.out_key,
                             head_sha,
                             target.plan_mtime_ns,
                             target.plan_size,
                             target.log_mtime_ns,
                             target.log_size,
-                            None,
+                            stale,
                         )
                     )
-                    continue
 
-                stale = review_staleness_from_texts(
-                    reviewed_text,
-                    target.text,
-                    baseline_sha,
-                    reviewed_scope_paths=rev_sp,
-                    current_scope_paths=cur_sp,
-                )
-                _STALENESS_CACHE[target.cache_key] = stale
-                if stale is not None:
-                    results[rel] = stale
-                rows_to_persist.append(
-                    _encode_staleness_cache_row(
-                        rel,
-                        head_sha,
-                        target.plan_mtime_ns,
-                        target.plan_size,
-                        target.log_mtime_ns,
-                        target.log_size,
-                        stale,
-                    )
-                )
-
-            if rows_to_persist:
-                _meta.write_review_staleness_cache(rows_to_persist, project_context=ctx)
+        if rows_to_persist:
+            _meta.write_review_staleness_cache(rows_to_persist, project_context=ctx)
         return results
     except Exception:
         return {}

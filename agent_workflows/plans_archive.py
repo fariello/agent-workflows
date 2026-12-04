@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import argparse
 import re
-import sys
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Dict, List, NamedTuple, Optional, Tuple, Union
@@ -341,9 +340,10 @@ def apply_shard_moves(
                 )[0]
             )
             continue
-        src_rel = m.old_path.relative_to(repo_root).as_posix()
-        dst_rel = m.new_path.relative_to(repo_root).as_posix()
-        _core.git_mv(repo_root, src_rel, dst_rel)
+        src_rel = _core.repo_relative_posix(m.old_path, repo_root)
+        dst_rel = _core.repo_relative_posix(m.new_path, repo_root)
+        mv_src, mv_dst = _rename.git_mv_args(repo_root, m.old_path, m.new_path)
+        _core.git_mv(repo_root, mv_src, mv_dst)
         touched.append(src_rel)
         touched.append(dst_rel)
     seen: dict = {}
@@ -488,51 +488,16 @@ def _offer_archive_commit(
 ) -> None:
     """selfcommit jgcm68 E-02: offer to path-scoped-commit the archived plan moves (no INDEX file
     is written or committed; spec 4sd62s 4.5).
-    Interactive-gated via child-01 ``offer_commit`` (TTY prompts; non-interactive-without
-    ``--commit`` is a NO-OP); path-scoped, no push, no ``add -A``; unrelated dirty files never
-    folded in. A commit failure is non-fatal (the archive already happened)."""
+    Delegates to ``cli._offer_records_commit`` so archive and rename/group self-commits share
+    one partitioned git-root implementation."""
     if not touched:
         return
-    from agent_workflows import git_commit_helper as _gch
+    from agent_workflows import cli as _cli
 
-    # jgcm68 D2: unstage the git-mv'd paths first so offer_commit's `git add` cleanly re-stages them.
-    _gch._git(repo_root, ["reset", "--quiet", "HEAD", "--", *touched])
-    outcome = _gch.offer_commit(
+    _cli._offer_records_commit(
+        args,
         repo_root,
-        touched,
+        paths=touched,
         message="chore(plans): archive aged artifacts and regenerate index",
-        assume_yes=bool(
-            getattr(args, "commit", False)
-            or (
-                getattr(args, "yes", False)
-                and not (
-                    getattr(args, "agent", False)
-                    or getattr(args, "json", False)
-                    or getattr(args, "as_agent", False)
-                )
-            )
-        )
-        if args
-        else False,
-        no_commit=bool(getattr(args, "no_commit", False)) if args else False,
         on_unrelated_staged="scope",
     )
-    is_agent_or_json = (
-        bool(
-            getattr(args, "agent", False)
-            or getattr(args, "json", False)
-            or getattr(args, "as_agent", False)
-        )
-        if args
-        else False
-    )
-    if is_agent_or_json:
-        if outcome.status == _gch.STATUS_ERROR:
-            sys.stderr.write(f"warning: self-commit skipped: {outcome.message}\n")
-        return
-    if outcome.status == _gch.STATUS_COMMITTED:
-        print(f"Committed {len(outcome.staged)} path(s): {outcome.commit}:")
-        for p in outcome.staged:
-            print(p)
-    elif outcome.status == _gch.STATUS_ERROR:
-        print(f"warning: self-commit skipped: {outcome.message}")

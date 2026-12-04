@@ -26,7 +26,9 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Dict, List, NamedTuple, Optional, Tuple
 
+from agent_workflows import artifact_core as _core
 from agent_workflows import artifact_meta
+from agent_workflows import artifact_rename as _rename
 from agent_workflows import research_contract as R
 from agent_workflows import research_index as RI
 from agent_workflows import research_refs as RF
@@ -322,12 +324,41 @@ def apply_moves(repo_root: Path, research_root: Path, moves: List[Move]) -> List
     self-commit offer (selfcommit jgcm68 E-02). The caller drives the offer."""
     """Apply status transitions: rewrite status, git mv into the shard, update references."""
 
-    # Refuse before the first move if any destination companion directory already exists (E-05).
+    # Pre-validate every planned move BEFORE the first artifact_meta.append write so a
+    # validation failure never leaves mutated status on disk (7eivm2 E-01).
+    rroot_res = research_root.resolve()
+
+    def _check_contained(p: Path, label: str) -> Path:
+        res = p.resolve()
+        try:
+            res.relative_to(rroot_res)
+        except ValueError as exc:
+            raise RuntimeError(
+                f"{label} {p} escapes research tree {research_root}"
+            ) from exc
+        if res == rroot_res:
+            raise RuntimeError(f"{label} {p} resolves to research root {research_root}")
+        return res
+
+    seen_dests: set[Path] = set()
     for m in moves:
+        if not m.old_path.is_file():
+            raise RuntimeError(f"source research file does not exist: {m.old_path}")
+        old_res = _check_contained(m.old_path, "source research path")
+        new_res = _check_contained(m.new_path, "destination research path")
+        if new_res != old_res and m.new_path.exists():
+            raise RuntimeError(
+                f"destination research file already exists: {m.new_path}"
+            )
+        if new_res in seen_dests:
+            raise RuntimeError(f"duplicate destination research path: {m.new_path}")
+        seen_dests.add(new_res)
         comp = R.companion_dir_for(m.old_path)
         if comp.is_dir():
+            old_comp_res = _check_contained(comp, "source companion directory")
             comp_dst = R.companion_dir_for(m.new_path)
-            if comp_dst.exists() and comp_dst.resolve() != comp.resolve():
+            new_comp_res = _check_contained(comp_dst, "destination companion directory")
+            if comp_dst.exists() and new_comp_res != old_comp_res:
                 raise RuntimeError(
                     f"destination companion directory already exists: {comp_dst}"
                 )
@@ -377,23 +408,11 @@ def apply_moves(repo_root: Path, research_root: Path, moves: List[Move]) -> List
                     or f"{m.old_path}: the metadata write failed"
                 )
             )
-        try:
-            src_rel = m.old_path.relative_to(repo_root).as_posix()
-        except ValueError:
-            src_rel = m.old_path.resolve().relative_to(repo_root.resolve()).as_posix()
-        try:
-            dst_rel = m.new_path.relative_to(repo_root).as_posix()
-        except ValueError:
-            dst_rel = m.new_path.resolve().relative_to(repo_root.resolve()).as_posix()
+        src_rel = _core.repo_relative_posix(m.old_path, repo_root)
+        dst_rel = _core.repo_relative_posix(m.new_path, repo_root)
         log_path = meta_records / "meta" / f"{meta_id6}.jsonl"
-        try:
-            log_rel: Optional[str] = (
-                log_path.resolve().relative_to(repo_root.resolve()).as_posix()
-            )
-        except ValueError:
-            log_rel = None
-        if log_rel is not None:
-            touched.append(log_rel)
+        log_rel = _core.repo_relative_posix(log_path, repo_root)
+        touched.append(log_rel)
         # Move companion directory if present and the file actually relocated (E-05).
         path_changed = (
             m.old_path != m.new_path and m.old_path.resolve() != m.new_path.resolve()
@@ -401,19 +420,10 @@ def apply_moves(repo_root: Path, research_root: Path, moves: List[Move]) -> List
         comp = R.companion_dir_for(m.old_path)
         if comp.is_dir() and path_changed:
             comp_dst = R.companion_dir_for(m.new_path)
-            try:
-                src_comp_rel = comp.relative_to(repo_root).as_posix()
-            except ValueError:
-                src_comp_rel = (
-                    comp.resolve().relative_to(repo_root.resolve()).as_posix()
-                )
-            try:
-                dst_comp_rel = comp_dst.relative_to(repo_root).as_posix()
-            except ValueError:
-                dst_comp_rel = (
-                    comp_dst.resolve().relative_to(repo_root.resolve()).as_posix()
-                )
-            RF._git_mv(repo_root, src_comp_rel, dst_comp_rel)
+            src_comp_rel = _core.repo_relative_posix(comp, repo_root)
+            dst_comp_rel = _core.repo_relative_posix(comp_dst, repo_root)
+            mv_src_comp, mv_dst_comp = _rename.git_mv_args(repo_root, comp, comp_dst)
+            RF._git_mv(repo_root, mv_src_comp, mv_dst_comp)
             for f in comp_dst.rglob("*"):
                 if f.is_file():
                     sub = f.relative_to(comp_dst).as_posix()
@@ -799,55 +809,19 @@ def _offer_archive_commit(
     args: argparse.Namespace, repo_root: Path, touched: List[str]
 ) -> None:
     """selfcommit jgcm68 E-02: offer to path-scoped-commit exactly the archived moves (no INDEX
-    file is written or committed; spec 4sd62s 4.5). Interactive-gated via child-01 ``offer_commit`` (TTY prompts;
-    non-interactive-without ``--commit`` is a NO-OP); path-scoped, no push, no ``add -A``;
-    unrelated dirty files never folded in. A commit failure is non-fatal (the archive already
-    happened)."""
+    file is written or committed; spec 4sd62s 4.5). Delegates to ``cli._offer_records_commit``
+    so archive and rename/group self-commits share one partitioned git-root implementation."""
     if not touched:
         return
-    from agent_workflows import git_commit_helper as _gch
+    from agent_workflows import cli as _cli
 
-    # jgcm68 D2: unstage the git-mv'd paths first so offer_commit's `git add` cleanly re-stages them.
-    _gch._git(repo_root, ["reset", "--quiet", "HEAD", "--", *touched])
-    outcome = _gch.offer_commit(
+    _cli._offer_records_commit(
+        args,
         repo_root,
-        touched,
+        paths=touched,
         message="chore(research): archive aged artifacts and regenerate index",
-        assume_yes=bool(
-            getattr(args, "commit", False)
-            or (
-                getattr(args, "yes", False)
-                and not (
-                    getattr(args, "agent", False)
-                    or getattr(args, "json", False)
-                    or getattr(args, "as_agent", False)
-                )
-            )
-        )
-        if args
-        else False,
-        no_commit=bool(getattr(args, "no_commit", False)) if args else False,
         on_unrelated_staged="scope",
     )
-    is_agent_or_json = (
-        bool(
-            getattr(args, "agent", False)
-            or getattr(args, "json", False)
-            or getattr(args, "as_agent", False)
-        )
-        if args
-        else False
-    )
-    if is_agent_or_json:
-        if outcome.status == _gch.STATUS_ERROR:
-            sys.stderr.write(f"warning: self-commit skipped: {outcome.message}\n")
-        return
-    if outcome.status == _gch.STATUS_COMMITTED:
-        print(f"Committed {len(outcome.staged)} path(s): {outcome.commit}:")
-        for p in outcome.staged:
-            print(p)
-    elif outcome.status == _gch.STATUS_ERROR:
-        print(f"warning: self-commit skipped: {outcome.message}")
 
 
 def suggest_triage(repo_root: Path, research_root: Path) -> List[Move]:
@@ -1088,7 +1062,6 @@ def run_promote(args: argparse.Namespace) -> int:
 
 def run_check_miscategorized(args: argparse.Namespace) -> int:
     """Report archived-but-cited docs (the miscategorization flag)."""
-    import sys
     from agent_workflows.project_context import nonsurveyable_root_refusal
 
     repo_root, research_root = _read_roots(args)

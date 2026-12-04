@@ -9144,6 +9144,7 @@ def _offer_records_commit(
     already happened; we only surface a short status line so the run is not derailed.
     """
     from agent_workflows import git_commit_helper as _gch
+    from agent_workflows import project_context as _proj_ctx
 
     if not paths:
         return
@@ -9165,28 +9166,98 @@ def _offer_records_commit(
         else False
     )
     no_commit = bool(getattr(args, "no_commit", False)) if args else False
-    # jgcm68 D2: the backends git-mv their renames (pre-staging them), which makes offer_commit's
-    # `git add -- <old-path>` fail. Unstage exactly these touched paths first so the helper cleanly
-    # re-stages (and re-detects) them; scoped to the verb's own paths, never global.
-    _gch._git(Path(repo_root), ["reset", "--quiet", "HEAD", "--", *paths])
-    outcome = _gch.offer_commit(
-        Path(repo_root),
-        paths,
-        message=message,
-        assume_yes=assume_yes,
-        no_commit=no_commit,
-        on_unrelated_staged=on_unrelated_staged,
-    )
-    if is_agent_or_json:
-        if outcome.status == _gch.STATUS_ERROR:
-            sys.stderr.write(f"warning: self-commit skipped: {outcome.message}\n")
+
+    repo_root_p = Path(repo_root).resolve()
+    records_root: Optional[Path] = None
+    unversioned_home_records = False
+    try:
+        records_root = _proj_ctx.project_records_dir(repo_root_p).resolve()
+    except Exception:
+        records_root = None
+    try:
+        pctx = _proj_ctx.resolve_project_context(target_repo=str(repo_root_p))
+        if pctx.is_configured:
+            records_root = Path(pctx.logical_roots["records"]).resolve()
+            unversioned_home_records = (
+                pctx.records_backend == _proj_ctx.RecordsBackend.HOME.value
+                and pctx.durability_state == _proj_ctx.DurabilityState.UNVERSIONED.value
+            )
+    except Exception:
+        pass
+
+    buckets: Dict[Path, List[str]] = {}
+    for raw in paths:
+        raw_str = str(raw).strip()
+        if not raw_str:
+            continue
+        p = Path(raw_str)
+        norm_posix = raw_str.replace("\\", "/")
+        if p.is_absolute():
+            abs_p = p.resolve()
+        elif records_root is not None and (
+            norm_posix == ".aw/records" or norm_posix.startswith(".aw/records/")
+        ):
+            rest = (
+                norm_posix[len(".aw/records/") :]
+                if norm_posix.startswith(".aw/records/")
+                else ""
+            )
+            cand = (records_root / rest).resolve() if rest else records_root
+            abs_p = (
+                cand
+                if cand.is_relative_to(records_root)
+                else (repo_root_p / p).resolve()
+            )
+        else:
+            abs_p = (repo_root_p / p).resolve()
+
+        if (
+            unversioned_home_records
+            and records_root is not None
+            and abs_p.is_relative_to(records_root)
+        ):
+            continue
+
+        git_root = _proj_ctx.record_git_root(abs_p)
+        if git_root is None:
+            continue
+        git_root_res = git_root.resolve()
+        try:
+            rel_in_git = abs_p.relative_to(git_root_res).as_posix()
+        except ValueError:
+            continue
+        if not rel_in_git or rel_in_git == ".":
+            continue
+        bucket = buckets.setdefault(git_root_res, [])
+        if rel_in_git not in bucket:
+            bucket.append(rel_in_git)
+
+    if not buckets:
         return
-    if outcome.status == _gch.STATUS_COMMITTED:
-        print(f"Committed {len(outcome.staged)} path(s): {outcome.commit}:")
-        for p in outcome.staged:
-            print(p)
-    elif outcome.status == _gch.STATUS_ERROR:
-        print(f"warning: self-commit skipped: {outcome.message}")
+
+    for git_root_res, bucket_rels in buckets.items():
+        # jgcm68 D2: the backends git-mv their renames (pre-staging them), which makes offer_commit's
+        # `git add -- <old-path>` fail. Unstage exactly these touched paths first so the helper cleanly
+        # re-stages (and re-detects) them; scoped to the verb's own paths, never global.
+        _gch._git(git_root_res, ["reset", "--quiet", "HEAD", "--", *bucket_rels])
+        outcome = _gch.offer_commit(
+            git_root_res,
+            bucket_rels,
+            message=message,
+            assume_yes=assume_yes,
+            no_commit=no_commit,
+            on_unrelated_staged=on_unrelated_staged,
+        )
+        if is_agent_or_json:
+            if outcome.status == _gch.STATUS_ERROR:
+                sys.stderr.write(f"warning: self-commit skipped: {outcome.message}\n")
+            continue
+        if outcome.status == _gch.STATUS_COMMITTED:
+            print(f"Committed {len(outcome.staged)} path(s): {outcome.commit}:")
+            for sp in outcome.staged:
+                print(sp)
+        elif outcome.status == _gch.STATUS_ERROR:
+            print(f"warning: self-commit skipped: {outcome.message}")
 
 
 def _nv_offer_selector_label(args: argparse.Namespace) -> str:
@@ -13902,12 +13973,11 @@ def _run_plans(
         ]
 
     if ctx.is_agent or ctx.is_json:
+        from agent_workflows import artifact_core as _core
+
         plan_rows = []
         for r in records:
-            try:
-                rel = str(r.path.relative_to(root).as_posix())
-            except Exception:
-                rel = str(r.path)
+            rel = _core.repo_relative_posix(r.path, root)
             plan_rows.append(
                 {
                     "path": rel,
@@ -13975,6 +14045,8 @@ def _run_plans(
         )
         return 0
 
+    from agent_workflows import artifact_core as _core
+
     by_disp = plans_mod.group(records)
     term.kv("Total", f"{len(records)} plan/prompt file(s)")
     for disp in plans_mod.DISPOSITION_DIRS:
@@ -13988,7 +14060,7 @@ def _run_plans(
             recs = statuses[status]
             term.line(f"  {term.colorize(status, 'bold')} ({len(recs)})")
             for rec in sorted(recs, key=lambda r: r.path.name):
-                term.line(f"    {rec.path.relative_to(root).as_posix()}")
+                term.line(f"    {_core.repo_relative_posix(rec.path, root)}")
     return 0
 
 
@@ -20124,11 +20196,22 @@ def _run_search(
                 return bucket
         return "-"
 
+    from agent_workflows import artifact_core as _core
+
     item_map = None
     if short_format or status_filters or status_not_filters:
         try:
             items_scanned, _ = att.scan(repo_root)
-            item_map = {(repo_root / it.path).resolve(): it for it in items_scanned}
+            rec_root_for_map = _proj_ctx.project_records_dir(repo_root).resolve()
+            item_map = {}
+            for it in items_scanned:
+                try:
+                    phys_it = att.resolve_logical_record_path(
+                        repo_root, it.path, records_root=rec_root_for_map
+                    )
+                except ValueError:
+                    phys_it = (repo_root / it.path).resolve()
+                item_map[phys_it] = it
         except Exception:
             item_map = {}
 
@@ -20187,10 +20270,7 @@ def _run_search(
                     ):
                         continue
 
-                try:
-                    rel_p = str(p.relative_to(repo_root))
-                except ValueError:
-                    rel_p = str(p)
+                rel_p = _core.repo_relative_posix(p, repo_root)
 
                 filename_matched = bool(rx.search(p.name) or rx.search(rel_p))
 

@@ -798,15 +798,30 @@ def _rp_type_facet(record_type: str):
 
 
 def _is_pending_plan_file(path: Path, repo_root: Path) -> bool:
-    """True iff path resolves to a pending plan under .aw/records/plans/pending/ or .agents/."""
+    """True iff path resolves to a pending plan under .aw/records/plans/pending/, .agents/, or external records."""
+    from agent_workflows import project_context as _proj_ctx
+
     try:
-        rel = path.resolve().relative_to(repo_root.resolve()).as_posix()
+        res = path.resolve()
+    except OSError:
+        return False
+    if not res.name.endswith(".ipd.md"):
+        return False
+    try:
+        ext_pending = (
+            _proj_ctx.project_records_dir(repo_root) / "plans" / "pending"
+        ).resolve()
+        if res.is_relative_to(ext_pending) and res != ext_pending:
+            return True
+    except Exception:
+        pass
+    try:
+        rel = res.relative_to(repo_root.resolve()).as_posix()
     except ValueError:
-        rel = path.as_posix()
-    return (
-        rel.startswith(".aw/records/plans/pending/")
-        or rel.startswith(".agents/records/plans/pending/")
-    ) and rel.endswith(".ipd.md")
+        return False
+    return rel.startswith(".aw/records/plans/pending/") or rel.startswith(
+        ".agents/records/plans/pending/"
+    )
 
 
 def classify_citing_plans_for_rewrite(
@@ -880,7 +895,15 @@ def filter_in_flight_plan_edits(
     edit_list = list(edits)
     if not edit_list:
         return edit_list, []
+    from agent_workflows import project_context as _proj_ctx
+
     root = repo_root.resolve()
+    try:
+        ext_plans_root: Optional[Path] = (
+            _proj_ctx.project_records_dir(repo_root) / "plans"
+        ).resolve()
+    except Exception:
+        ext_plans_root = None
 
     def _resolved(f: Any) -> Path:
         p = Path(f)
@@ -888,19 +911,29 @@ def filter_in_flight_plan_edits(
             p = repo_root / p
         return p.resolve()
 
-    plan_files: Dict[Path, Path] = {}
+    plan_files: Dict[Path, str] = {}
     for e in edit_list:
         res = _resolved(e.file)
         if res in plan_files:
             continue
-        try:
-            rel = res.relative_to(root)
-        except ValueError:
-            continue
         if not res.name.endswith(".ipd.md"):
             continue
-        if any(rel.parts[: len(pre)] == pre for pre in _PLAN_TREE_PREFIXES):
-            plan_files[res] = rel
+        in_ext_plans = (
+            ext_plans_root is not None
+            and res.is_relative_to(ext_plans_root)
+            and res != ext_plans_root
+        )
+        in_repo_plans = False
+        if not in_ext_plans:
+            try:
+                rel = res.relative_to(root)
+                in_repo_plans = any(
+                    rel.parts[: len(pre)] == pre for pre in _PLAN_TREE_PREFIXES
+                )
+            except ValueError:
+                in_repo_plans = False
+        if in_ext_plans or in_repo_plans:
+            plan_files[res] = _core.repo_relative_posix(res, root)
     if not plan_files:
         return edit_list, []
 
@@ -918,7 +951,7 @@ def filter_in_flight_plan_edits(
 
     kept = [e for e in edit_list if _resolved(e.file) not in skip_reasons]
     notes = [
-        f"--- SKIPPED citation rewrite in {plan_files[p].as_posix()}: {reason} "
+        f"--- SKIPPED citation rewrite in {plan_files[p]}: {reason} "
         "(in-flight plan; fix the citation after it finalizes) ---"
         for p, reason in skip_reasons.items()
     ]
@@ -1152,10 +1185,7 @@ def rewrite_scope_path_citations(
 
     # Reporting (E-06)
     for p in rewritten_files:
-        try:
-            rel = p.resolve().relative_to(repo_root.resolve()).as_posix()
-        except ValueError:
-            rel = p.as_posix()
+        rel = _core.repo_relative_posix(p, repo_root)
         ed = next((e for e in edits_to_apply if e.file == p), None)
         old_desc = ed.old if ed else ""
         new_desc = ed.new if ed else ""
@@ -1163,7 +1193,7 @@ def rewrite_scope_path_citations(
             if changes is not None:
                 changes.append(
                     Change(
-                        path=str(p),
+                        path=rel,
                         kind="modify",
                         applied=True,
                         detail=f"rewrote Scope-Paths citation: {old_desc} -> {new_desc}",
@@ -1175,15 +1205,12 @@ def rewrite_scope_path_citations(
             )
 
     for p, reason in all_skips:
-        try:
-            rel = p.resolve().relative_to(repo_root.resolve()).as_posix()
-        except ValueError:
-            rel = p.as_posix()
+        rel = _core.repo_relative_posix(p, repo_root)
         if is_agent_or_json:
             if changes is not None:
                 changes.append(
                     Change(
-                        path=str(p),
+                        path=rel,
                         kind="modify",
                         applied=False,
                         detail=f"skipped citation rewrite in {rel}: {reason}",
@@ -1234,10 +1261,10 @@ def post_relocation_citation_rewrite(
         log_path = (records_root / "meta" / f"{plan_id6}.jsonl") if plan_id6 else None
         if log_path is not None and log_path.is_file():
             try:
-                log_rel = log_path.resolve().relative_to(root_res).as_posix()
+                log_rel: str = log_path.resolve().relative_to(root_res).as_posix()
             except ValueError:
-                log_rel = None
-            if log_rel is not None and log_rel not in res:
+                log_rel = log_path.resolve().as_posix()
+            if log_rel not in res:
                 res.append(log_rel)
             if p in file_bytes_changed:
                 try:

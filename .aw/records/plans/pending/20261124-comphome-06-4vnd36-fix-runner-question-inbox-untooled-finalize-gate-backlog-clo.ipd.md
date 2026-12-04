@@ -171,6 +171,7 @@ flowchart TD
   - Carrier: mmuv3v
 - CLI record verbs, `attention.py::scan`, `plan_readiness.py`, and non-staged `check_engine.py` rules are owned by Order 04 (`7eivm2`).
   - Carrier: 7eivm2
+  - Carrier-Evidence: .aw/records/plans/executed/20261124-comphome-04-7eivm2-fix-rename-archive-partition-attention-board-search-and-chec.ipd.md
 - Companion pre-commit hooks, staged `check_engine.py` gates, `runners_monitor`, `run_viewer`, `checkup`, `set_records`, and `clean-delta` inbox are owned by Order 05 (`7hfx7r`).
   - Carrier: 7hfx7r
 - Companion `action=plan` backlog/spec production, `ipd_authoring.run_scaffold`, `backlog_graduate_legitimacy`, `route_companion_lane_records --no-renames`, `resolve_companion_lane_path` non-resurrection, and `artifact_meta.legacy_context` state-root fixes already landed in commit `c8a130148`.

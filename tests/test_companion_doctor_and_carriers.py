@@ -998,5 +998,1013 @@ class TestCompanionCarriersAndEvidence(unittest.TestCase):
                         self.assertIn(finished_carrier_plan.resolve(), by_path)
 
 
+def _provision_lightweight_home_repo(
+    td_path: Path,
+) -> tuple[Path, Path, dict[str, str]]:
+    """Provision a lightweight target Git repo configured with unversioned AW_HOME records."""
+    target = td_path / "target_repo"
+    init_repo(target)
+    (target / "app.py").write_text("VALUE = 1\n", encoding="utf-8")
+    support.git(target, "add", "app.py")
+    support.git(target, "commit", "-m", "initial target commit")
+
+    env = _make_env(td_path)
+    (target / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+    (target / ".aw" / "system").mkdir(parents=True, exist_ok=True)
+    proj_data = {
+        "schema_version": 2,
+        "metadata_schema": 2,
+        "preset": "private-target",
+        "delivery_mode": "tracked",
+        "records_backend": "home",
+        "cutovers": {"durable_carrier": "2026-01-01"},
+    }
+    (target / ".aw" / "config" / "project.json").write_text(
+        json.dumps(proj_data, indent=2) + "\n", encoding="utf-8"
+    )
+    (target / ".aw" / ".gitignore").write_text(
+        "/config/local.json\n/state/\n/records/\n", encoding="utf-8"
+    )
+    subprocess.run(
+        [
+            "git",
+            "-C",
+            str(target),
+            "add",
+            "-f",
+            ".aw/.gitignore",
+            ".aw/config/project.json",
+        ],
+        env=env,
+        capture_output=True,
+        check=True,
+    )
+    subprocess.run(
+        ["git", "-C", str(target), "commit", "-m", "configure home backend"],
+        env=env,
+        capture_output=True,
+        check=True,
+    )
+    with _patched_env(env):
+        records_root = project_context.project_records_dir(target).resolve()
+    (records_root / "plans" / "pending").mkdir(parents=True, exist_ok=True)
+    (records_root / "plans" / "executed").mkdir(parents=True, exist_ok=True)
+    (records_root / "specs" / "draft").mkdir(parents=True, exist_ok=True)
+    (records_root / "backlog" / "open").mkdir(parents=True, exist_ok=True)
+    (records_root / "backlog" / "graduated").mkdir(parents=True, exist_ok=True)
+    (records_root / "reviews").mkdir(parents=True, exist_ok=True)
+    return target, records_root, env
+
+
+def _provision_backend(
+    td_path: Path, backend: str
+) -> tuple[Path, Path, Path | None, dict[str, str]]:
+    if backend == "companion":
+        target, companion, env = _provision_lightweight_companion_repo(
+            td_path, commit_project_json=True
+        )
+        records_root = (companion / "records").resolve()
+        (records_root / "specs" / "draft").mkdir(parents=True, exist_ok=True)
+        (records_root / "backlog" / "open").mkdir(parents=True, exist_ok=True)
+        (records_root / "backlog" / "graduated").mkdir(parents=True, exist_ok=True)
+        (records_root / "reviews").mkdir(parents=True, exist_ok=True)
+        return target, records_root, companion, env
+    target, records_root, env = _provision_lightweight_home_repo(td_path)
+    return target, records_root, None, env
+
+
+class TestExternalRecordsCliAttentionAndCheckEngine(unittest.TestCase):
+    """Behavioral regression suite for IPD 7eivm2 across companion and AW_HOME backends."""
+
+    def setUp(self) -> None:
+        support.declare_execution_role(self)
+
+    def test_rename_group_archive_and_mixed_self_commit_companion_and_home(
+        self,
+    ) -> None:
+        """aw rename plans, aw group plans, aw rename specs, aw archive plans, and partitioned
+        self-commits (including companion meta/<id6>.jsonl and unversioned home clean skip)."""
+        import argparse
+
+        from agent_workflows import (
+            artifact_rename,
+            plans_archive,
+            plans_refs,
+        )
+
+        for backend in ("companion", "home"):
+            with self.subTest(backend=backend):
+                with tempfile.TemporaryDirectory() as td:
+                    target, records_root, companion, env = _provision_backend(
+                        Path(td), backend
+                    )
+                    with _patched_env(env):
+                        # Create a pending plan, an executed plan, and a spec in external records
+                        p_pend = _write_plan(
+                            target,
+                            "pending",
+                            id6="p7eiv1",
+                            setid="origset",
+                            order=1,
+                            slug="plan-one",
+                            status="approved",
+                        )
+                        p_exec = _write_plan(
+                            target,
+                            "executed",
+                            id6="p7eiv2",
+                            setid="archset",
+                            order=1,
+                            slug="plan-done",
+                            status="executed",
+                        )
+                        s_path = RecordBuilder(target).spec(
+                            id6="s7eiv1",
+                            set="specset",
+                            order=1,
+                            when="2026-11-24",
+                            slug="spec-one",
+                            status="draft",
+                        )
+                        assert isinstance(s_path, Path)
+
+                        # Add a target-repo citation to exercise mixed-repo self-commit
+                        dec = target / "DECISIONS.md"
+                        dec.write_text(f"Ref: {p_pend.name}\n", encoding="utf-8")
+                        support.git(target, "add", "DECISIONS.md")
+                        support.git(target, "commit", "-m", "add citation")
+
+                        if companion is not None:
+                            support.git(companion, "add", ".")
+                            support.git(
+                                companion, "commit", "-m", "add external records"
+                            )
+
+                        # 1. aw rename plans (preview + apply)
+                        rn_prev = plans_refs.run_mv(
+                            argparse.Namespace(
+                                dir=str(target),
+                                id="p7eiv1",
+                                slug="plan-renamed",
+                                apply=False,
+                                yes=True,
+                            ),
+                            emit_human=False,
+                        )
+                        self.assertEqual(rn_prev.rc, 0)
+                        self.assertTrue(
+                            rn_prev.targets[0].old_path.startswith(".aw/records/")
+                        )
+                        self.assertNotIn(str(records_root), rn_prev.targets[0].old_path)
+
+                        rn_res = plans_refs.run_mv(
+                            argparse.Namespace(
+                                dir=str(target),
+                                id="p7eiv1",
+                                slug="plan-renamed",
+                                apply=True,
+                                yes=True,
+                            ),
+                            emit_human=False,
+                        )
+                        self.assertEqual(
+                            rn_res.rc, 0, f"{backend} rename failed: {rn_res}"
+                        )
+                        self.assertIn(
+                            ".aw/records/meta/p7eiv1.jsonl", rn_res.touched_paths
+                        )
+                        self.assertIn("DECISIONS.md", rn_res.touched_paths)
+                        for tp in rn_res.touched_paths:
+                            self.assertNotIn(str(records_root), tp)
+                        self.assertIn("plan-renamed", dec.read_text(encoding="utf-8"))
+
+                        # Mixed self-commit: commits DECISIONS.md in target and plan+log in companion;
+                        # on unversioned home, commits only DECISIONS.md in target and skips home records cleanly.
+                        comp_before = (
+                            support.git(companion, "rev-parse", "HEAD").stdout.strip()
+                            if companion is not None
+                            else None
+                        )
+                        tgt_before = support.git(
+                            target, "rev-parse", "HEAD"
+                        ).stdout.strip()
+                        cli._offer_records_commit(
+                            argparse.Namespace(
+                                commit=True, no_commit=False, agent=True
+                            ),
+                            target,
+                            paths=list(rn_res.touched_paths),
+                            message="chore(plans): rename p7eiv1",
+                        )
+                        tgt_after = support.git(
+                            target, "rev-parse", "HEAD"
+                        ).stdout.strip()
+                        self.assertNotEqual(tgt_before, tgt_after)
+                        tgt_committed = support.git(
+                            target, "show", "--name-only", "--format=", "HEAD"
+                        ).stdout
+                        self.assertIn("DECISIONS.md", tgt_committed)
+                        if companion is not None:
+                            comp_after = support.git(
+                                companion, "rev-parse", "HEAD"
+                            ).stdout.strip()
+                            self.assertNotEqual(comp_before, comp_after)
+                            comp_committed = support.git(
+                                companion, "show", "--name-only", "--format=", "HEAD"
+                            ).stdout
+                            self.assertIn("records/meta/p7eiv1.jsonl", comp_committed)
+
+                        # 2. aw group plans
+                        grp_res = plans_refs.run_set_assign(
+                            argparse.Namespace(
+                                dir=str(target),
+                                ids=["p7eiv1"],
+                                set="newgrp",
+                                order=2,
+                                rename=True,
+                                apply=True,
+                                yes=True,
+                            ),
+                            emit_human=False,
+                        )
+                        self.assertEqual(
+                            grp_res.rc, 0, f"{backend} group failed: {grp_res}"
+                        )
+                        self.assertIn(
+                            ".aw/records/meta/p7eiv1.jsonl", grp_res.touched_paths
+                        )
+                        for tp in grp_res.touched_paths:
+                            self.assertNotIn(str(records_root), tp)
+
+                        # 3. artifact_rename (aw rename specs + _meta_target_for_file + find_unrewritable_path_citations)
+                        rroot_res, _, _, _, _ = artifact_rename._meta_target_for_file(
+                            s_path, "specs"
+                        )
+                        self.assertTrue(rroot_res.is_dir())
+                        unrewr = artifact_rename.find_unrewritable_path_citations(
+                            target, s_path.name, s_path.parent
+                        )
+                        self.assertEqual(unrewr, [])
+                        spec_rn = artifact_rename.run_rename_generic(
+                            argparse.Namespace(
+                                dir=str(target),
+                                id="s7eiv1",
+                                slug="spec-two",
+                                apply=True,
+                                yes=True,
+                            ),
+                            "specs",
+                            emit_human=False,
+                        )
+                        self.assertEqual(
+                            spec_rn.rc, 0, f"{backend} spec rename: {spec_rn}"
+                        )
+                        self.assertIn(
+                            ".aw/records/meta/s7eiv1.jsonl", spec_rn.touched_paths
+                        )
+
+                        # 4. aw archive plans + _offer_archive_commit
+                        mv = plans_archive.plan_shard_move(
+                            records_root / "plans", p_exec
+                        )
+                        self.assertIsNotNone(mv)
+                        assert mv is not None
+                        arch_touched = plans_archive.apply_shard_moves(
+                            target, records_root / "plans", [mv]
+                        )
+                        self.assertTrue(mv.new_path.is_file())
+                        self.assertIn(".aw/records/meta/p7eiv2.jsonl", arch_touched)
+                        for tp in arch_touched:
+                            self.assertNotIn(str(records_root), tp)
+
+                        tgt_before_arch = support.git(
+                            target, "rev-parse", "HEAD"
+                        ).stdout.strip()
+                        plans_archive._offer_archive_commit(
+                            argparse.Namespace(
+                                commit=True, no_commit=False, agent=True
+                            ),
+                            target,
+                            arch_touched,
+                        )
+                        self.assertEqual(
+                            tgt_before_arch,
+                            support.git(target, "rev-parse", "HEAD").stdout.strip(),
+                        )
+                        if companion is not None:
+                            comp_arch_files = support.git(
+                                companion, "show", "--name-only", "--format=", "HEAD"
+                            ).stdout
+                            self.assertIn("records/meta/p7eiv2.jsonl", comp_arch_files)
+
+    def test_ipd_board_and_search_companion_and_home(self) -> None:
+        """aw ipd board (human, json, agent) and aw search (--short, -s, --paths) work cleanly
+        on companion and AW_HOME repos with zero absolute-path leaks."""
+        for backend in ("companion", "home"):
+            with self.subTest(backend=backend):
+                with tempfile.TemporaryDirectory() as td:
+                    target, records_root, companion, env = _provision_backend(
+                        Path(td), backend
+                    )
+                    with _patched_env(env):
+                        _write_plan(
+                            target,
+                            "pending",
+                            id6="b7eiv1",
+                            setid="brdset",
+                            order=1,
+                            slug="board-needle-alpha",
+                            status="approved",
+                        )
+                        _write_plan(
+                            target,
+                            "executed",
+                            id6="b7eiv2",
+                            setid="brdset",
+                            order=2,
+                            slug="board-needle-beta",
+                            status="executed",
+                        )
+
+                    # aw ipd board human mode
+                    rc_h, out_h, err_h = _run_aw_inproc(
+                        ["ipd", "board", "--dir", str(target), "--no-color"], env=env
+                    )
+                    self.assertEqual(rc_h, 0, f"{backend} board human failed: {err_h}")
+                    self.assertIn(".aw/records/plans/pending/", out_h)
+                    self.assertNotIn(str(records_root), out_h)
+
+                    # aw ipd board JSON mode
+                    rc_j, out_j, err_j = _run_aw_inproc(
+                        ["ipd", "board", "--dir", str(target), "--json"], env=env
+                    )
+                    self.assertEqual(rc_j, 0, f"{backend} board json failed: {err_j}")
+                    payload = json.loads(out_j)
+                    plan_paths = [row["path"] for row in payload["data"]["plans"]]
+                    self.assertTrue(
+                        any(
+                            p.startswith(".aw/records/plans/pending/")
+                            for p in plan_paths
+                        )
+                    )
+                    for p in plan_paths:
+                        self.assertNotIn(str(records_root), p)
+
+                    # aw ipd board --agent mode
+                    rc_a, out_a, err_a = _run_aw_inproc(
+                        ["ipd", "board", "--dir", str(target), "--agent"], env=env
+                    )
+                    self.assertEqual(rc_a, 0, f"{backend} board agent failed: {err_a}")
+                    self.assertNotIn(str(records_root), out_a)
+
+                    # aw search --short + -s approved + --paths
+                    rc_s, out_s, err_s = _run_aw_inproc(
+                        [
+                            "search",
+                            "board-needle",
+                            "--dir",
+                            str(target),
+                            "--short",
+                            "-s",
+                            "approved",
+                            "--no-color",
+                        ],
+                        env=env,
+                    )
+                    self.assertEqual(
+                        rc_s, 0, f"{backend} search --short failed: {err_s}"
+                    )
+                    self.assertIn("20261121-brdset-01-b7eiv1", out_s)
+                    self.assertNotIn("b7eiv2", out_s)
+                    self.assertIn("[high]", out_s)
+
+                    rc_p, out_p, err_p = _run_aw_inproc(
+                        [
+                            "search",
+                            "board-needle",
+                            "--dir",
+                            str(target),
+                            "--paths",
+                            "-s",
+                            "approved",
+                            "--no-color",
+                        ],
+                        env=env,
+                    )
+                    self.assertEqual(
+                        rc_p, 0, f"{backend} search --paths failed: {err_p}"
+                    )
+                    self.assertIn(".aw/records/plans/pending/", out_p)
+                    self.assertNotIn(str(records_root), out_p)
+
+    def test_partition_companion_and_home(self) -> None:
+        """partition.collect, classify_sets, expand_candidates_with_dependencies,
+        _is_orchestrator_plan, and _is_active_member work cleanly on companion and AW_HOME."""
+        from agent_workflows import partition, runner_shared
+
+        for backend in ("companion", "home"):
+            with self.subTest(backend=backend):
+                with tempfile.TemporaryDirectory() as td:
+                    target, records_root, companion, env = _provision_backend(
+                        Path(td), backend
+                    )
+                    with _patched_env(env):
+                        orch_p = RecordBuilder(target).plan(
+                            title="Orch plan",
+                            when="2026-11-24",
+                            slug="orch-set",
+                            disposition="pending",
+                            plan_role="orchestrator",
+                            scope_paths=".aw/records/plans/pending/20261124-partset-00-o7eiv0-orch-set.ipd.md",
+                            status="approved",
+                            short_description="Orchestrator",
+                            work_kind="bug",
+                            priority="high",
+                            set="partset",
+                            order=0,
+                            highest_e_allocated="01",
+                            author="Test",
+                            id6="o7eiv0",
+                            body=(
+                                "## Child IPDs, sequence, and dependencies\n\n"
+                                "| Order | ID | Filename | Summary | Depends on |\n"
+                                "|---:|---|---|---|---|\n"
+                                "| 01 | `c7eiv1` | `20261124-partset-01-c7eiv1-child-one.ipd.md` | Child 1 | `none` |\n"
+                                "| 02 | `c7eiv2` | `20261124-partset-02-c7eiv2-child-two.ipd.md` | Child 2 | `executed:c7eiv1` |\n"
+                            ),
+                        )
+                        c1_p = RecordBuilder(target).plan(
+                            title="Child 1",
+                            when="2026-11-24",
+                            slug="child-one",
+                            disposition="pending",
+                            plan_role="child",
+                            scope_paths="app.py",
+                            status="approved",
+                            short_description="Child 1",
+                            work_kind="bug",
+                            priority="high",
+                            set="partset",
+                            order=1,
+                            highest_e_allocated="01",
+                            author="Test",
+                            id6="c7eiv1",
+                            body="## Goal\n\nChild 1.\n",
+                        )
+                        c2_p = RecordBuilder(target).plan(
+                            title="Child 2",
+                            when="2026-11-24",
+                            slug="child-two",
+                            disposition="pending",
+                            plan_role="child",
+                            scope_paths="app.py",
+                            status="approved",
+                            short_description="Child 2",
+                            work_kind="bug",
+                            priority="high",
+                            set="partset",
+                            order=2,
+                            highest_e_allocated="01",
+                            author="Test",
+                            id6="c7eiv2",
+                            item_dependencies="executed:c7eiv1",
+                            body="## Goal\n\nChild 2.\n",
+                        )
+                        assert isinstance(orch_p, Path)
+                        assert isinstance(c1_p, Path)
+                        assert isinstance(c2_p, Path)
+
+                        # Explicit selector resolves via collect()
+                        selected = partition.collect(
+                            target, "plans", selectors=["c7eiv2"]
+                        )
+                        self.assertEqual([it.id for it in selected], ["c7eiv2"])
+
+                        # Dependency expansion pulls in prerequisite c7eiv1 (and set members)
+                        expanded = partition.expand_candidates_with_dependencies(
+                            target, selected, artifact_type="plans"
+                        )
+                        expanded_ids = {it.id for it in expanded}
+                        self.assertIn("c7eiv1", expanded_ids)
+                        self.assertIn("c7eiv2", expanded_ids)
+
+                        # Orchestrator guard identifies external orchestrator plan
+                        all_set = partition.collect(
+                            target, "plans", selectors=["partset"]
+                        )
+                        orch_items = [it for it in all_set if it.id == "o7eiv0"]
+                        child_items = [it for it in all_set if it.id == "c7eiv1"]
+                        self.assertEqual(len(orch_items), 1)
+                        self.assertTrue(
+                            partition._is_orchestrator_plan(orch_items[0], target)
+                        )
+                        self.assertFalse(
+                            partition._is_orchestrator_plan(child_items[0], target)
+                        )
+
+                        # classify_sets classifies external Set cleanly
+                        cls_map = partition.classify_sets(
+                            target,
+                            all_set,
+                            all_set,
+                            include_active=True,
+                        )
+                        self.assertIn("partset", cls_map)
+                        self.assertTrue(cls_map["partset"].is_completeable)
+                        self.assertEqual(cls_map["partset"].orchestrator_id, "o7eiv0")
+
+                        # _is_active_member matches logical .aw/records/... run_map key
+                        mem = runner_shared.read_set_membership(target, "partset")
+                        c1_member = next(m for m in mem.members if m.id6 == "c7eiv1")
+                        logical_key = artifact_core.repo_relative_posix(c1_p, target)
+                        self.assertTrue(
+                            partition._is_active_member(
+                                c1_member, target, {logical_key: "running"}
+                            )
+                        )
+
+    def test_attention_ordering_direct_selectors_drift_and_warnings_companion_and_home(
+        self,
+    ) -> None:
+        """attention -o mtime|ctime, directly_named_item_paths, filter_items_by_selectors,
+        prune_drift_to_selection, and warning filters/rendering work leak-free on external repos."""
+        from agent_workflows import attention
+
+        for backend in ("companion", "home"):
+            with self.subTest(backend=backend):
+                with tempfile.TemporaryDirectory() as td:
+                    target, records_root, companion, env = _provision_backend(
+                        Path(td), backend
+                    )
+                    with _patched_env(env):
+                        p_exec = _write_plan(
+                            target,
+                            "executed",
+                            id6="a7eiv1",
+                            setid="attset",
+                            order=1,
+                            slug="att-older",
+                            status="executed",
+                        )
+                        p_pend = _write_plan(
+                            target,
+                            "pending",
+                            id6="a7eiv2",
+                            setid="attset",
+                            order=2,
+                            slug="att-newer",
+                            status="approved",
+                        )
+                        # Create a graduated backlog item carried by executed p_exec
+                        b_grad = RecordBuilder(target).backlog(
+                            id6="b7eiv9",
+                            set="attset",
+                            order=1,
+                            when="2026-11-24",
+                            slug="grad-closable",
+                            status="graduated",
+                        )
+                        assert isinstance(b_grad, Path)
+                        # Link p_exec via from_backlog in metadata log
+                        from agent_workflows import artifact_meta
+
+                        artifact_meta.append(
+                            "a7eiv1",
+                            [{"op": "set", "fields": {"from_backlog": "b7eiv9"}}],
+                            project_context=artifact_meta.legacy_context(target),
+                            actor={"tool": "test"},
+                        )
+
+                        # Set distinct mtimes so stat fallback orders deterministically
+                        os.utime(p_exec, (1700000000, 1700000000))
+                        os.utime(p_pend, (1750000000, 1750000000))
+
+                        items, drift = attention.scan(target)
+                        self.assertEqual(drift, [])
+
+                        # 1. -o mtime / -o ctime sort external items (newer first)
+                        plan_only = [it for it in items if it.tree == "plans"]
+                        ordered_mtime = attention.sort_items(
+                            plan_only, "mtime", repo_root=target
+                        )
+                        self.assertEqual(ordered_mtime[0].id, "a7eiv2")
+                        ordered_ctime = attention.sort_items(
+                            plan_only, "ctime", repo_root=target
+                        )
+                        self.assertEqual(len(ordered_ctime), 2)
+
+                        # 2. directly_named_item_paths matches both logical and physical external path
+                        logical_exec = f".aw/records/plans/executed/{p_exec.name}"
+                        dn_logical = attention.directly_named_item_paths(
+                            items, [logical_exec], target
+                        )
+                        self.assertIn(logical_exec, dn_logical)
+                        dn_abs = attention.directly_named_item_paths(
+                            items, [str(p_exec)], target
+                        )
+                        self.assertIn(logical_exec, dn_abs)
+
+                        # 3. filter_items_by_selectors matches physical external path token
+                        filt = attention.filter_items_by_selectors(
+                            items, [str(p_exec)], target
+                        )
+                        self.assertEqual([it.id for it in filt], ["a7eiv1"])
+
+                        # 4. prune_drift_to_selection retains external drift matching selected item
+                        ext_drift = [
+                            artifact_core.Drift(
+                                str(p_pend), "test.rule", "external drift"
+                            )
+                        ]
+                        pruned = attention.prune_drift_to_selection(
+                            ext_drift,
+                            [it for it in items if it.id == "a7eiv2"],
+                            target,
+                            selected_trees={"plans"},
+                        )
+                        self.assertEqual(len(pruned), 1)
+
+                    # 5. _run_with_scan_once renders graduated-closable warning filtered by selector
+                    # and without leaking absolute companion/home paths in uncolored/--long mode
+                    rc_att, out_att, err_att = _run_aw_inproc(
+                        [
+                            "attention",
+                            "b7eiv9",
+                            "--dir",
+                            str(target),
+                            "--no-color",
+                            "--long",
+                        ],
+                        env=env,
+                    )
+                    self.assertEqual(
+                        rc_att, 0, f"{backend} attention failed: {err_att}"
+                    )
+                    self.assertIn("graduated-closable", out_att)
+                    self.assertIn(".aw/records/backlog/graduated/", out_att)
+                    self.assertIn(
+                        f"--evidence .aw/records/plans/executed/{p_exec.name}", out_att
+                    )
+                    self.assertNotIn(str(records_root), out_att)
+
+    def test_plan_readiness_staleness_recheck_and_check_ipd_review_stale(self) -> None:
+        """review_staleness_index (companion log-only edit + target/companion keys + home clean skip),
+        check_ipd_review_stale, and _resolve_recheck_review_binding (external + out-of-root refusal)."""
+        from agent_workflows import artifact_meta, plan_readiness
+
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td)
+            # A. Companion repo: review_staleness_index + check_ipd_review_stale + _resolve_recheck_review_binding
+            target, records_root, companion, env = _provision_backend(
+                td_path / "comp_case", "companion"
+            )
+            assert companion is not None
+            with _patched_env(env):
+                plan_readiness.clear_review_staleness_cache()
+                p_rev = _write_plan(
+                    target,
+                    "pending",
+                    id6="r7eiv1",
+                    setid="stlset",
+                    order=1,
+                    slug="stale-check",
+                    status="reviewed",
+                )
+                support.git(companion, "add", ".")
+                support.git(companion, "commit", "-m", "plan-review: review r7eiv1")
+
+                # Clean right after plan-review commit
+                stale_clean = plan_readiness.review_staleness_index(target, [p_rev])
+                self.assertEqual(stale_clean, {})
+
+                # Log-only Scope-Paths edit in companion meta/<id6>.jsonl invalidates cache & flags stale
+                artifact_meta.append(
+                    "r7eiv1",
+                    [{"op": "set", "fields": {"scope_paths": ["app.py", "other.py"]}}],
+                    project_context=artifact_meta.legacy_context(target),
+                    actor={"tool": "test"},
+                )
+
+                stale_by_target = plan_readiness.review_staleness_index(target, [p_rev])
+                expected_logical = f".aw/records/plans/pending/{p_rev.name}"
+                self.assertIn(expected_logical, stale_by_target)
+                self.assertIn(
+                    "substantive-edit", stale_by_target[expected_logical].reasons
+                )
+
+                # Calling with companion root preserves `records/plans/...` key
+                stale_by_comp = plan_readiness.review_staleness_index(
+                    companion, [p_rev]
+                )
+                expected_comp_rel = f"records/plans/pending/{p_rev.name}"
+                self.assertIn(expected_comp_rel, stale_by_comp)
+
+                # check_ipd_review_stale surfaces the stale companion plan with its real id6
+                stale_drifts = check_engine.check_ipd_review_stale(target)
+                self.assertEqual(len(stale_drifts), 1)
+                self.assertEqual(stale_drifts[0].rule, "check.ipd-review-may-be-stale")
+                self.assertIn("r7eiv1", stale_drifts[0].recovery)
+
+                # _resolve_recheck_review_binding accepts conforming external review inside companion reviews/
+                from agent_workflows import review_findings as _rf
+
+                rev_file = (
+                    records_root
+                    / "reviews"
+                    / "20261124-stlset-01-rv7eiv-r7eiv1-plan-review.review.md"
+                )
+                _rf.write_review(
+                    rev_file,
+                    subject_id="r7eiv1",
+                    subject_type="ipd",
+                    reviewed_at="2026-11-24",
+                    reviewer="tester",
+                    verdict="APPROVE",
+                    rounds=[_rf.Round(1, (), ())],
+                )
+                round_num, review_ref = plan_readiness._resolve_recheck_review_binding(
+                    target, "r7eiv1"
+                )
+                self.assertEqual(round_num, 1)
+                self.assertEqual(review_ref, f".aw/records/reviews/{rev_file.name}")
+
+                # Out-of-root review file is refused even if subject_review_records returns it
+                outside_rev = td_path / "outside.review.md"
+                outside_rev.write_text(
+                    rev_file.read_text(encoding="utf-8"), encoding="utf-8"
+                )
+                from unittest.mock import patch
+
+                with patch(
+                    "agent_workflows.review_findings.subject_review_records",
+                    return_value=[outside_rev],
+                ):
+                    _, refused_ref = plan_readiness._resolve_recheck_review_binding(
+                        target, "r7eiv1"
+                    )
+                    self.assertIsNone(refused_ref)
+
+            # B. Unversioned AW_HOME repo: review_staleness_index skips cleanly without crashing
+            target_h, records_h, _, env_h = _provision_backend(
+                td_path / "home_case", "home"
+            )
+            with _patched_env(env_h):
+                p_home = _write_plan(
+                    target_h,
+                    "pending",
+                    id6="h7eiv1",
+                    setid="hmset",
+                    order=1,
+                    slug="ext-plan",
+                    status="reviewed",
+                )
+                self.assertEqual(
+                    plan_readiness.review_staleness_index(target_h, [p_home]), {}
+                )
+
+    def test_check_engine_scope_paths_gate_ref_graduated_closable_artifact_refs_and_backfill(
+        self,
+    ) -> None:
+        """stale_record_scope_paths, resolve_gate_ref, graduated_closable_warnings, artifact_refs
+        in-flight/rewrite/log-return, and ipd_authoring._run_bulk_id_backfill with stale local dir."""
+        import argparse
+
+        from agent_workflows import (
+            artifact_meta,
+            artifact_refs,
+            ipd_authoring,
+            ipd_lifecycle,
+        )
+
+        for backend in ("companion", "home"):
+            with self.subTest(backend=backend):
+                with tempfile.TemporaryDirectory() as td:
+                    td_path = Path(td)
+                    target, records_root, companion, env = _provision_backend(
+                        td_path, backend
+                    )
+                    with _patched_env(env):
+                        # Outside sentinel file for traversal tests
+                        outside_file = td_path / "outside_secret.txt"
+                        outside_file.write_text("do not escape\n", encoding="utf-8")
+
+                        p_valid = _write_plan(
+                            target,
+                            "pending",
+                            id6="k7eiv1",
+                            setid="chkset",
+                            order=1,
+                            slug="valid-target",
+                            status="approved",
+                        )
+                        p_exec = _write_plan(
+                            target,
+                            "executed",
+                            id6="k7eiv2",
+                            setid="chkset",
+                            order=2,
+                            slug="moved-target",
+                            status="executed",
+                        )
+                        b_grad = RecordBuilder(target).backlog(
+                            id6="k7eiv3",
+                            set="chkset",
+                            order=1,
+                            when="2026-11-24",
+                            slug="closable-item",
+                            status="graduated",
+                        )
+                        assert isinstance(b_grad, Path)
+                        artifact_meta.append(
+                            "k7eiv2",
+                            [{"op": "set", "fields": {"from_backlog": "k7eiv3"}}],
+                            project_context=artifact_meta.legacy_context(target),
+                            actor={"tool": "test"},
+                        )
+
+                        # 1. stale_record_scope_paths: valid, moved-terminal, declared pair, traversal
+                        valid_logical = f".aw/records/plans/pending/{p_valid.name}"
+                        moved_old = f".aw/records/plans/pending/{p_exec.name}"
+                        moved_new = f".aw/records/plans/executed/{p_exec.name}"
+                        trav_rel = ".aw/records/../../outside_secret.txt"
+
+                        def _plan_text_with_scope(sp: str) -> str:
+                            return (
+                                "# IPD: Scope check\n\n"
+                                f"- Id: z7eiv9\n"
+                                f"- Status: draft\n"
+                                f"- Scope-Paths: {sp}\n"
+                            )
+
+                        # Valid external logical path -> 0 stale
+                        self.assertEqual(
+                            check_engine.stale_record_scope_paths(
+                                target, _plan_text_with_scope(valid_logical)
+                            ),
+                            [],
+                        )
+                        # Moved external record -> moved-terminal with logical resolved path
+                        moved_hits = check_engine.stale_record_scope_paths(
+                            target, _plan_text_with_scope(moved_old)
+                        )
+                        self.assertEqual(len(moved_hits), 1)
+                        self.assertEqual(
+                            moved_hits[0].classification,
+                            check_engine.SCOPE_STALE_MOVED_TERMINAL,
+                        )
+                        self.assertEqual(moved_hits[0].resolved, (moved_new,))
+                        # Declared move pair -> 0 stale
+                        self.assertEqual(
+                            check_engine.stale_record_scope_paths(
+                                target,
+                                _plan_text_with_scope(f"{moved_old}, {moved_new}"),
+                            ),
+                            [],
+                        )
+                        # Symlink escape outside records_root -> vanished (never escapes records_root)
+                        escape_link = (
+                            records_root / "plans" / "pending" / "escape-link.ipd.md"
+                        )
+                        escape_link.symlink_to(outside_file)
+                        escape_logical = ".aw/records/plans/pending/escape-link.ipd.md"
+                        trav_hits = check_engine.stale_record_scope_paths(
+                            target, _plan_text_with_scope(escape_logical)
+                        )
+                        self.assertEqual(len(trav_hits), 1)
+                        self.assertEqual(
+                            trav_hits[0].classification,
+                            check_engine.SCOPE_STALE_VANISHED,
+                        )
+                        escape_link.unlink()
+
+                        # 2. resolve_gate_ref: valid logical .aw/records/... vs traversal escape
+                        gate_ok = check_engine.resolve_gate_ref(
+                            target, "artifact", valid_logical
+                        )
+                        self.assertEqual(gate_ok.verdict, "resolved")
+                        self.assertEqual(gate_ok.route, "path")
+                        self.assertEqual(gate_ok.path, valid_logical)
+
+                        gate_esc = check_engine.resolve_gate_ref(
+                            target, "artifact", trav_rel
+                        )
+                        self.assertEqual(gate_esc.verdict, "unresolved")
+
+                        # 3. graduated_closable_warnings emits logical --evidence and preserves str(item_path)
+                        gwarns = check_engine.graduated_closable_warnings(
+                            target, item_ids={"k7eiv3"}
+                        )
+                        self.assertEqual(len(gwarns), 1)
+                        self.assertEqual(
+                            Path(gwarns[0].location).resolve(), b_grad.resolve()
+                        )
+                        self.assertIn(f"--evidence {moved_new}", gwarns[0].detail)
+                        self.assertNotIn(str(records_root), gwarns[0].detail)
+
+                        # 4. artifact_refs: _is_pending_plan_file, filter_in_flight_plan_edits,
+                        # rewrite_scope_path_citations, post_relocation_citation_rewrite
+                        self.assertTrue(
+                            artifact_refs._is_pending_plan_file(p_valid, target)
+                        )
+                        self.assertFalse(
+                            artifact_refs._is_pending_plan_file(p_exec, target)
+                        )
+
+                        # Give p_valid a scope_paths citation to moved_old
+                        artifact_meta.append(
+                            "k7eiv1",
+                            [{"op": "set", "fields": {"scope_paths": [moved_old]}}],
+                            project_context=artifact_meta.legacy_context(target),
+                            actor={"tool": "test"},
+                        )
+
+                        # With live begin receipt -> filter_in_flight_plan_edits skips external plan
+                        receipt = ipd_lifecycle.receipt_path_for(target, "k7eiv1")
+                        receipt.parent.mkdir(parents=True, exist_ok=True)
+                        receipt.write_text('{"id6": "k7eiv1"}\n', encoding="utf-8")
+                        fake_edit = artifact_refs.RefEdit(
+                            p_valid, artifact_refs.FULL_NAME, moved_old, moved_new, 1
+                        )
+                        kept, skip_notes = artifact_refs.filter_in_flight_plan_edits(
+                            target, [fake_edit]
+                        )
+                        self.assertEqual(kept, [])
+                        self.assertEqual(len(skip_notes), 1)
+                        self.assertIn(valid_logical, skip_notes[0])
+                        self.assertNotIn(str(records_root), skip_notes[0])
+
+                        # Remove receipt -> rewrite_scope_path_citations (--agent Change) and
+                        # post_relocation_citation_rewrite return external meta/<plan_id6>.jsonl
+                        receipt.unlink()
+                        agent_changes: list = []
+                        rw_files, rw_skips = artifact_refs.rewrite_scope_path_citations(
+                            target,
+                            {moved_old: moved_new},
+                            guard_in_flight=True,
+                            is_agent_or_json=True,
+                            changes=agent_changes,
+                        )
+                        self.assertEqual(rw_skips, [])
+                        self.assertEqual(len(rw_files), 1)
+                        self.assertEqual(len(agent_changes), 1)
+                        self.assertEqual(agent_changes[0].path, valid_logical)
+                        self.assertNotIn(str(records_root), agent_changes[0].path)
+
+                        # Reset scope_paths back to moved_old and verify post_relocation_citation_rewrite
+                        artifact_meta.append(
+                            "k7eiv1",
+                            [{"op": "set", "fields": {"scope_paths": [moved_old]}}],
+                            project_context=artifact_meta.legacy_context(target),
+                            actor={"tool": "test"},
+                        )
+                        post_res = artifact_refs.post_relocation_citation_rewrite(
+                            target, moved_old, moved_new, is_agent_or_json=True
+                        )
+                        expected_log_abs = (
+                            (records_root / "meta" / "k7eiv1.jsonl")
+                            .resolve()
+                            .as_posix()
+                        )
+                        self.assertIn(expected_log_abs, post_res)
+
+                        # 5. ipd_authoring._run_bulk_id_backfill honors stored external placement
+                        # even when a stale local <target>/.aw/records/plans directory exists
+                        stale_local_plan = (
+                            target
+                            / ".aw"
+                            / "records"
+                            / "plans"
+                            / "pending"
+                            / "20261124-stale-01-stale-local.ipd.md"
+                        )
+                        stale_local_plan.parent.mkdir(parents=True, exist_ok=True)
+                        stale_local_plan.write_text(
+                            "# IPD: Stale local\n\n- Status: draft\n",
+                            encoding="utf-8",
+                        )
+                        ext_noid = (
+                            records_root
+                            / "plans"
+                            / "pending"
+                            / "20261124-ext-01-missing-id.ipd.md"
+                        )
+                        ext_noid.write_text(
+                            "# IPD: External missing id\n\n- Status: draft\n",
+                            encoding="utf-8",
+                        )
+                        out_buf = io.StringIO()
+                        with contextlib.redirect_stdout(out_buf):
+                            rc_bf = ipd_authoring._run_bulk_id_backfill(
+                                argparse.Namespace(
+                                    dir=str(target), all=True, apply=False
+                                ),
+                                [],
+                            )
+                        self.assertEqual(rc_bf, 0)
+                        bf_out = out_buf.getvalue()
+                        self.assertIn("20261124-ext-01-missing-id.ipd.md", bf_out)
+                        self.assertNotIn("20261124-stale-01-stale-local.ipd.md", bf_out)
+
+
 if __name__ == "__main__":
     unittest.main()

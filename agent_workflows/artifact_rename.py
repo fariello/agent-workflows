@@ -78,6 +78,25 @@ def _rel_to_repo(path: Path, repo_root: Path) -> str:
     return _core.repo_relative_posix(path, repo_root)
 
 
+def git_mv_args(repo_root: Path, src: Path, dst: Path) -> Tuple[str, str]:
+    """Build ``artifact_core.git_mv`` arguments for in-repo or external records.
+
+    Returns repo-relative POSIX paths when both endpoints lie inside ``repo_root.resolve()``,
+    and full resolved paths when outside so ``artifact_core.git_mv`` routes companion and
+    ``AW_HOME`` moves to the enclosing ``record_git_root`` (or filesystem move when unversioned).
+    """
+    root_res = repo_root.resolve()
+    src_res = src.resolve()
+    dst_res = dst.resolve()
+    try:
+        return (
+            src_res.relative_to(root_res).as_posix(),
+            dst_res.relative_to(root_res).as_posix(),
+        )
+    except ValueError:
+        return str(src_res), str(dst_res)
+
+
 def _dedup(items: List[str]) -> Tuple[str, ...]:
     """Order-stable de-duplication of the touched-path list."""
     seen: dict = {}
@@ -282,11 +301,14 @@ def _meta_target_for_file(
     fallback_id6: Optional[str] = None,
 ) -> Tuple[Path, object, str, Optional[str], str]:
     """Resolve repo root, project context, plural record type, target id6, and records-rel path."""
-    rroot = (
-        repo_root
-        if repo_root is not None
-        else (_proj_ctx.record_git_root(file_path) or _core.repo_root_of(file_path))
-    )
+    if repo_root is not None:
+        rroot: Path = repo_root
+    else:
+        cand_root = _core.repo_root_of(file_path)
+        if cand_root.is_dir():
+            rroot = cand_root
+        else:
+            rroot = _proj_ctx.record_git_root(file_path) or file_path.resolve().parent
     ctx = _meta.legacy_context(rroot)
     records_root = Path(ctx.logical_roots["records"])
     _, plural = _meta._normalize_legacy_types(artifact_type, file_path, records_root)
@@ -556,10 +578,7 @@ def find_unrewritable_path_citations(
     filename would leave a still-wrong directory. These are surfaced fail-loud so an operator fixes
     them by hand. Returns a list of (repo-relative-file, cited-path) pairs.
     """
-    try:
-        src_dir_rel = src_dir.resolve().relative_to(repo_root.resolve()).as_posix()
-    except ValueError:
-        src_dir_rel = src_dir.as_posix()
+    src_dir_rel = _core.repo_relative_posix(src_dir, repo_root)
     # A path-citation is a run of path chars ending in `/<old_name>`.
     path_re = re.compile(r"[A-Za-z0-9._/\-]*/" + re.escape(old_name))
     out: List[Tuple[str, str]] = []
@@ -585,10 +604,7 @@ def find_unrewritable_path_citations(
                 and not src_dir_rel.endswith(norm)
                 and not norm.endswith(src_dir_rel)
             ):
-                try:
-                    rel_f = f.relative_to(repo_root).as_posix()
-                except ValueError:
-                    rel_f = str(f)
+                rel_f = _rel_to_repo(f, repo_root)
                 out.append((rel_f, cited))
     return out
 
@@ -740,7 +756,7 @@ def _group_set_fields(set_id: str, order: Optional[int]) -> dict:
 def _mutation_ref_edits(repo_root: Path, edits: List[RefEdit]) -> Tuple:
     return tuple(
         MutationRefEdit(
-            file=e.file.relative_to(repo_root).as_posix()
+            file=_rel_to_repo(e.file, repo_root)
             if isinstance(e.file, Path)
             else str(e.file),
             kind=e.kind,
@@ -795,10 +811,13 @@ def move_with_log_event(
         dry_run=True,
     )
     touched: List[str] = []
+    mv_src = ""
+    mv_dst = ""
     if moved:
-        src_rel = src.relative_to(repo_root).as_posix()
-        dst_rel = dst.relative_to(repo_root).as_posix()
-        _core.git_mv(repo_root, src_rel, dst_rel)
+        src_rel = _rel_to_repo(src, repo_root)
+        dst_rel = _rel_to_repo(dst, repo_root)
+        mv_src, mv_dst = git_mv_args(repo_root, src, dst)
+        _core.git_mv(repo_root, mv_src, mv_dst)
         touched.extend([src_rel, dst_rel])
     try:
         log_rel, warning = append_log_rename(
@@ -806,7 +825,7 @@ def move_with_log_event(
         )
     except Exception:
         if moved:
-            _core.git_mv(repo_root, touched[1], touched[0])
+            _core.git_mv(repo_root, mv_dst, mv_src)
         raise
     if not moved:
         touched.append(_rel_to_repo(dst, repo_root))
@@ -862,10 +881,7 @@ def _apply_log_rename(
     if ref_edits:
         apply_reference_rewrites(ref_edits)
         for e in ref_edits:
-            try:
-                rel_f = e.file.relative_to(repo_root).as_posix()
-            except ValueError:
-                rel_f = str(e.file)
+            rel_f = _rel_to_repo(e.file, repo_root)
             if emit_human:
                 print(f"rewrote {e.hits}x '{e.old}' -> '{e.new}' in {rel_f}")
             touched.append(rel_f)
@@ -941,7 +957,7 @@ def run_rename_generic(
             ),
         )
     if len(paths) > 1 and not bool(getattr(args, "force", False)):
-        cand = "\n  ".join(str(p) for p in paths)
+        cand = "\n  ".join(_rel_to_repo(p, repo_root) for p in paths)
         msg = (
             f"error: selector '{selector}' matched multiple files; rename targets one "
             f"(pass --force to rename the first, or use a unique id6):\n  {cand}"
@@ -1067,9 +1083,7 @@ def run_rename_generic(
 
     if not apply:
         if emit_human:
-            print(
-                f"--- would rename {src.relative_to(repo_root).as_posix()} -> {new_name} ---"
-            )
+            print(f"--- would rename {_rel_to_repo(src, repo_root)} -> {new_name} ---")
         preview_notes: List[str] = []
         if to_id6 and inject_id6:
             # The MESSAGE names the real destination per type (IPD ubac5n E-04): a prompt's id6 goes
@@ -1104,10 +1118,7 @@ def run_rename_generic(
             preview_notes.append(w)
         if update_refs:
             for e in ref_edits:
-                try:
-                    rel_f = e.file.relative_to(repo_root).as_posix()
-                except ValueError:
-                    rel_f = str(e.file)
+                rel_f = _rel_to_repo(e.file, repo_root)
                 if emit_human:
                     print(
                         f"--- would rewrite {e.hits}x '{e.old}' -> '{e.new}' in {rel_f} ---"
@@ -1141,18 +1152,7 @@ def run_rename_generic(
                 kind="update",
                 detail=f"Set: {new_set}" if new_set else "",
             )
-        preview_ref_edits = tuple(
-            MutationRefEdit(
-                file=e.file.relative_to(repo_root).as_posix()
-                if isinstance(e.file, Path)
-                else str(e.file),
-                kind=e.kind,
-                old=e.old,
-                new=e.new,
-                hits=e.hits,
-            )
-            for e in ref_edits
-        )
+        preview_ref_edits = _mutation_ref_edits(repo_root, ref_edits)
         return MutationResult(
             0,
             touched_paths=(),
@@ -1200,14 +1200,13 @@ def run_rename_generic(
     # Apply changes
     touched: List[str] = []
     moved = src.resolve() != dst.resolve()
-    src_rel = (
-        src.relative_to(repo_root).as_posix() if moved else _rel_to_repo(src, repo_root)
-    )
-    dst_rel = (
-        dst.relative_to(repo_root).as_posix() if moved else _rel_to_repo(dst, repo_root)
-    )
+    src_rel = _rel_to_repo(src, repo_root)
+    dst_rel = _rel_to_repo(dst, repo_root)
+    mv_src = ""
+    mv_dst = ""
     if moved:
-        _core.git_mv(repo_root, src_rel, dst_rel)
+        mv_src, mv_dst = git_mv_args(repo_root, src, dst)
+        _core.git_mv(repo_root, mv_src, mv_dst)
         touched.append(src_rel)
         touched.append(dst_rel)
     else:
@@ -1236,7 +1235,7 @@ def run_rename_generic(
                 if _has_to_id6_metadata(dst_text, artifact_type, plural):
                     if not registry_type or registry_type not in _meta.REGISTRY:
                         if moved:
-                            _core.git_mv(repo_root, dst_rel, src_rel)
+                            _core.git_mv(repo_root, mv_dst, mv_src)
                         return _log_refusal(
                             src.name,
                             ValueError(
@@ -1268,13 +1267,13 @@ def run_rename_generic(
                         )
                     except Exception as exc:
                         if moved:
-                            _core.git_mv(repo_root, dst_rel, src_rel)
+                            _core.git_mv(repo_root, mv_dst, mv_src)
                         return _log_refusal(src.name, exc, emit_human)
                     if not (
                         isinstance(create_res, dict) and create_res.get("committed")
                     ):
                         if moved:
-                            _core.git_mv(repo_root, dst_rel, src_rel)
+                            _core.git_mv(repo_root, mv_dst, mv_src)
                         err_msg = (
                             create_res.get("error")
                             if isinstance(create_res, dict)
@@ -1334,10 +1333,7 @@ def run_rename_generic(
     if update_refs and ref_edits:
         apply_reference_rewrites(ref_edits)
         for e in ref_edits:
-            try:
-                rel_f = e.file.relative_to(repo_root).as_posix()
-            except ValueError:
-                rel_f = str(e.file)
+            rel_f = _rel_to_repo(e.file, repo_root)
             if emit_human:
                 print(f"rewrote {e.hits}x '{e.old}' -> '{e.new}' in {rel_f}")
             touched.append(rel_f)
@@ -1363,17 +1359,8 @@ def run_rename_generic(
             kind="update",
             detail=f"Set: {new_set}" if new_set else "",
         )
-    mutation_applied_ref_edits = tuple(
-        MutationRefEdit(
-            file=e.file.relative_to(repo_root).as_posix()
-            if isinstance(e.file, Path)
-            else str(e.file),
-            kind=e.kind,
-            old=e.old,
-            new=e.new,
-            hits=e.hits,
-        )
-        for e in (ref_edits if update_refs else [])
+    mutation_applied_ref_edits = _mutation_ref_edits(
+        repo_root, ref_edits if update_refs else []
     )
     return MutationResult(
         0,
@@ -1560,7 +1547,8 @@ def run_group_generic(
     if not apply:
         preview_targets: List[MutationTarget] = []
         for src, dst, _order_val in targets:
-            src_rel = src.relative_to(repo_root).as_posix()
+            src_rel = _rel_to_repo(src, repo_root)
+            dst_rel = _rel_to_repo(dst, repo_root)
             t_id6 = _read_existing_id6(src, artifact_type) or ""
             if not t_id6:
                 m_id = _UNIFORM_RE.match(src.name)
@@ -1572,7 +1560,7 @@ def run_group_generic(
                 preview_targets.append(
                     MutationTarget(
                         old_path=src_rel,
-                        new_path=dst.relative_to(repo_root).as_posix(),
+                        new_path=dst_rel,
                         id6=t_id6,
                         kind="rename",
                         detail=f"-> {dst.name}",
@@ -1583,9 +1571,7 @@ def run_group_generic(
             preview_targets.append(
                 MutationTarget(
                     old_path=src_rel,
-                    new_path=dst.relative_to(repo_root).as_posix()
-                    if src.resolve() != dst.resolve()
-                    else src_rel,
+                    new_path=dst_rel if src.resolve() != dst.resolve() else src_rel,
                     id6=t_id6,
                     kind="update",
                     detail=f"Set: {set_k}",
@@ -1597,26 +1583,12 @@ def run_group_generic(
             group_notes.append(w)
         if update_refs:
             for e in all_edits:
-                try:
-                    rel_f = e.file.relative_to(repo_root).as_posix()
-                except ValueError:
-                    rel_f = str(e.file)
+                rel_f = _rel_to_repo(e.file, repo_root)
                 if emit_human:
                     print(
                         f"--- would rewrite {e.hits}x '{e.old}' -> '{e.new}' in {rel_f} ---"
                     )
-        mutation_edits = tuple(
-            MutationRefEdit(
-                file=e.file.relative_to(repo_root).as_posix()
-                if isinstance(e.file, Path)
-                else str(e.file),
-                kind=e.kind,
-                old=e.old,
-                new=e.new,
-                hits=e.hits,
-            )
-            for e in all_edits
-        )
+        mutation_edits = _mutation_ref_edits(repo_root, all_edits)
         return MutationResult(
             0,
             touched_paths=(),
@@ -1700,9 +1672,10 @@ def run_group_generic(
             )
             continue
         if src.resolve() != dst.resolve():
-            src_rel = src.relative_to(repo_root).as_posix()
-            dst_rel = dst.relative_to(repo_root).as_posix()
-            _core.git_mv(repo_root, src_rel, dst_rel)
+            src_rel = _rel_to_repo(src, repo_root)
+            dst_rel = _rel_to_repo(dst, repo_root)
+            mv_src, mv_dst = git_mv_args(repo_root, src, dst)
+            _core.git_mv(repo_root, mv_src, mv_dst)
             if emit_human:
                 print(f"renamed {src_rel} -> {dst_rel}")
             touched.append(src_rel)
@@ -1725,7 +1698,7 @@ def run_group_generic(
             project_context=g_ctx,
             actor={"tool": "aw group"},
         )
-        dst_rel = dst.relative_to(repo_root).as_posix()
+        dst_rel = _rel_to_repo(dst, repo_root)
         if emit_human:
             print(f"set metadata Set: {set_k} in {dst_rel}")
         touched.append(dst_rel)
@@ -1752,25 +1725,13 @@ def run_group_generic(
     if update_refs and all_edits:
         apply_reference_rewrites(all_edits)
         for e in all_edits:
-            try:
-                rel_f = e.file.relative_to(repo_root).as_posix()
-            except ValueError:
-                rel_f = str(e.file)
+            rel_f = _rel_to_repo(e.file, repo_root)
             if emit_human:
                 print(f"rewrote {e.hits}x '{e.old}' -> '{e.new}' in {rel_f}")
             touched.append(rel_f)
 
-    applied_mutation_edits = tuple(
-        MutationRefEdit(
-            file=e.file.relative_to(repo_root).as_posix()
-            if isinstance(e.file, Path)
-            else str(e.file),
-            kind=e.kind,
-            old=e.old,
-            new=e.new,
-            hits=e.hits,
-        )
-        for e in (all_edits if update_refs else [])
+    applied_mutation_edits = _mutation_ref_edits(
+        repo_root, all_edits if update_refs else []
     )
     return MutationResult(
         0,

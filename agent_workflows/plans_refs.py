@@ -493,10 +493,7 @@ def _in_flight_target_error(
     _, reason = must_skip[0]
     if reason == _refs._CLASSIFY_MISSING_ID_REASON:
         return None
-    try:
-        rel = src.resolve().relative_to(repo_root.resolve()).as_posix()
-    except ValueError:
-        rel = src.as_posix()
+    rel = _core.repo_relative_posix(src, repo_root)
     plan_id = id6
     if not plan_id:
         try:
@@ -539,10 +536,7 @@ def apply_renames(
         if err is not None:
             if emit_human:
                 print(f"error: {err}")
-            try:
-                rel = p.old_path.resolve().relative_to(repo_root.resolve()).as_posix()
-            except ValueError:
-                rel = p.old_path.as_posix()
+            rel = _core.repo_relative_posix(p.old_path, repo_root)
             return MutationResult(
                 _types.EXIT_CANNOT_RUN,
                 applied=False,
@@ -572,10 +566,7 @@ def apply_renames(
     warnings = list(warnings) + _in_flight_notes
 
     def _rel(path: Path) -> str:
-        try:
-            return path.resolve().relative_to(repo_root.resolve()).as_posix()
-        except ValueError:
-            return path.as_posix()
+        return _core.repo_relative_posix(path, repo_root)
 
     if not apply:
         if emit_human:
@@ -618,7 +609,7 @@ def apply_renames(
         for e in ref_edits:
             if emit_human:
                 print(
-                    f"--- would rewrite {e.hits}x [{e.kind}] '{e.old}' -> '{e.new}' in {e.file} ---"
+                    f"--- would rewrite {e.hits}x [{e.kind}] '{e.old}' -> '{e.new}' in {_rel(e.file)} ---"
                 )
         mutation_ref_edits = tuple(
             MutationRefEdit(
@@ -692,9 +683,12 @@ def apply_renames(
             raise RuntimeError(
                 str(res.get("error") or f"log append for {meta_id6} failed")
             )
+        log_path = meta_records / "meta" / f"{meta_id6}.jsonl"
+        if log_path.is_file():
+            touched.append(_rel(log_path))
         if p.old_path != p.new_path:
-            src_rel = p.old_path.relative_to(repo_root).as_posix()
-            dst_rel = p.new_path.relative_to(repo_root).as_posix()
+            src_rel = _rel(p.old_path)
+            dst_rel = _rel(p.new_path)
             if emit_human:
                 print(f"renamed {src_rel} -> {dst_rel}")
             # The tracked change is at the destination (rename records both delete+add).
@@ -729,9 +723,10 @@ def apply_renames(
     if update_refs and ref_edits:
         apply_reference_rewrites(ref_edits)
         for e in ref_edits:
+            rel_f = _rel(e.file)
             if emit_human:
-                print(f"rewrote {e.hits}x [{e.kind}] in {e.file}")
-            touched.append(_rel(e.file))
+                print(f"rewrote {e.hits}x [{e.kind}] in {rel_f}")
+            touched.append(rel_f)
     # De-duplicate, order-stable.
     seen: dict = {}
     for t in touched:

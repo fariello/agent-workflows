@@ -1758,9 +1758,13 @@ def _enrich_body_metrics(
             try:
                 abs_p = _meta.source_path(stored_path, records_root, scan_repo)
             except Exception:
-                abs_p = repo_root / it.path
+                abs_p = resolve_logical_record_path(
+                    repo_root, it.path, records_root=records_root
+                )
         else:
-            abs_p = repo_root / it.path
+            abs_p = resolve_logical_record_path(
+                repo_root, it.path, records_root=records_root
+            )
         try:
             text = abs_p.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
@@ -1907,7 +1911,19 @@ def scan(
             if pol.name == "research" and ".data" in rel:
                 from agent_workflows import research_contract as _rc
 
-                if _rc.companion_owner_stem(f, repo_root) is not None:
+                try:
+                    f_res = f.resolve()
+                except OSError:
+                    f_res = f
+                if f_res.is_relative_to(records_root_res):
+                    res_root_dir = (
+                        records_root_res / "research"
+                        if f_res.is_relative_to(records_root_res / "research")
+                        else records_root_res
+                    )
+                else:
+                    res_root_dir = repo_root_res / ".agents" / "docs" / "research"
+                if _rc.companion_owner_stem(f, res_root_dir) is not None:
                     continue
 
             try:
@@ -2177,7 +2193,13 @@ def scan(
             from agent_workflows.plan_readiness import review_staleness_index
 
             stale_map = review_staleness_index(
-                repo_root, [repo_root / it.path for it in plan_items]
+                repo_root,
+                [
+                    resolve_logical_record_path(
+                        repo_root, it.path, records_root=records_root_res
+                    )
+                    for it in plan_items
+                ],
             )
             if stale_map:
                 items = [
@@ -2490,9 +2512,14 @@ def _order_key(
                         eff_root = cand
                 except Exception:
                     pass
-            resolved_times = _sel.batched_artifact_timestamps(
-                eff_root if eff_root is not None else Path.cwd(),
-                [it.path],
+            base_root = eff_root if eff_root is not None else Path.cwd()
+            try:
+                phys_key = str(resolve_logical_record_path(base_root, it.path))
+            except ValueError:
+                phys_key = it.path
+            raw_times = _sel.batched_artifact_timestamps(base_root, [phys_key])
+            resolved_times = (
+                {it.path: raw_times[phys_key]} if phys_key in raw_times else {}
             )
         at = resolved_times.get(it.path)
         if at is None:
@@ -2609,9 +2636,30 @@ def sort_items_with_notices(
                 pass
         if eff_root is None:
             eff_root = Path.cwd()
-        times_map = _sel.batched_artifact_timestamps(
-            eff_root, [it.path for it in items]
+        try:
+            from agent_workflows.project_context import project_records_dir
+
+            _order_rec_root: Optional[Path] = project_records_dir(eff_root)
+        except Exception:
+            _order_rec_root = None
+        phys_by_item: Dict[str, str] = {}
+        for it in items:
+            try:
+                phys_by_item[it.path] = str(
+                    resolve_logical_record_path(
+                        eff_root, it.path, records_root=_order_rec_root
+                    )
+                )
+            except ValueError:
+                phys_by_item[it.path] = it.path
+        raw_times = _sel.batched_artifact_timestamps(
+            eff_root, list(phys_by_item.values())
         )
+        times_map = {
+            orig: raw_times[phys]
+            for orig, phys in phys_by_item.items()
+            if phys in raw_times
+        }
 
     def key(it: Item) -> Tuple:
         return (
@@ -4959,6 +5007,47 @@ def _normalize_rel_posix(path_str: str) -> str:
     return "" if norm == "." else norm
 
 
+def resolve_logical_record_path(
+    repo_root: Path,
+    raw_path: Path | str,
+    *,
+    records_root: Optional[Path] = None,
+) -> Path:
+    """Resolve a logical ``.aw/records/<rest>`` path, repo-relative path, or absolute path
+    to its physical filesystem path.
+
+    - Absolute paths are returned resolved.
+    - Logical ``.aw/records`` / ``.aw/records/<rest>`` paths map onto ``records_root``
+      (defaulting to ``project_context.project_records_dir(repo_root)``) with strict
+      containment against ``records_root.resolve()``; traversal escapes raise ``ValueError``.
+    - All other relative paths are joined onto ``repo_root``.
+    """
+    p = Path(raw_path)
+    if p.is_absolute():
+        return p.resolve()
+    raw_posix = str(raw_path).replace("\\", "/")
+    while raw_posix.startswith("./"):
+        raw_posix = raw_posix[2:]
+    if raw_posix == ".aw/records" or raw_posix.startswith(".aw/records/"):
+        if records_root is None:
+            from agent_workflows.project_context import project_records_dir
+
+            records_root = project_records_dir(Path(repo_root))
+        rec_res = Path(records_root).resolve()
+        tail = (
+            raw_posix[len(".aw/records/") :]
+            if raw_posix.startswith(".aw/records/")
+            else ""
+        )
+        candidate = (rec_res / tail).resolve() if tail else rec_res
+        if not candidate.is_relative_to(rec_res):
+            raise ValueError(
+                f"logical record path {raw_path!r} escapes records root {rec_res}"
+            )
+        return candidate
+    return (Path(repo_root) / p).resolve()
+
+
 def _needs_root_resolution(norm_path: str) -> bool:
     """True when a lexically normalized path is absolute or escapes upward via ``..``."""
     if not norm_path:
@@ -5022,7 +5111,9 @@ def _canonical_rel_posix_for_path(
             rel = p_lex.relative_to(rec_res).as_posix()
             return _normalize_rel_posix(f".aw/records/{rel}")
         except ValueError:
-            pass
+            with contextlib.suppress(OSError, ValueError):
+                rel = Path(raw).resolve().relative_to(rec_res).as_posix()
+                return _normalize_rel_posix(f".aw/records/{rel}")
 
     return norm
 
@@ -5074,7 +5165,9 @@ def _normalize_warning_rel_path(
                 rel = p_lex.relative_to(rec_cand).as_posix()
                 return _normalize_rel_posix(f".aw/records/{rel}")
             except ValueError:
-                pass
+                with contextlib.suppress(OSError, ValueError):
+                    rel = Path(raw).resolve().relative_to(rec_cand).as_posix()
+                    return _normalize_rel_posix(f".aw/records/{rel}")
 
     return norm
 
@@ -5182,11 +5275,8 @@ def directly_named_item_paths(
                 if cand_lex:
                     token_canonical_paths.add(cand_lex)
             try:
-                cand = Path(tok)
-                resolved = (
-                    cand.resolve()
-                    if cand.is_absolute()
-                    else (repo_root / cand).resolve()
+                resolved = resolve_logical_record_path(
+                    repo_root, tok, records_root=_load_records_root()
                 )
                 if repo_root_res is not None:
                     cand_res = _canonical_rel_posix_for_path(
@@ -5772,6 +5862,32 @@ def filter_items_by_selectors(
 
     token_lowers = [tok.lower() for tok in tokens]
     root_state: List[Any] = [False, None, None]
+
+    # Also resolve explicit path tokens (including external companion/home paths and
+    # logical `.aw/records/...` paths) to their canonical logical form so selector
+    # filtering matches items whose `it.path` is logical `.aw/records/...`.
+    for tok in tokens:
+        if "/" in tok or "\\" in tok:
+            try:
+                if not root_state[0]:
+                    root_state[0] = True
+                    with contextlib.suppress(OSError):
+                        root_state[1] = Path(repo_root).resolve()
+                    root_state[2] = _resolve_records_root_for_path_norm(repo_root)
+                phys = resolve_logical_record_path(
+                    repo_root, tok, records_root=root_state[2]
+                )
+                if phys.exists() and root_state[1] is not None:
+                    canon_tok = _canonical_rel_posix_for_path(
+                        phys,
+                        repo_root,
+                        root_state[1],
+                        records_root_res=root_state[2],
+                    )
+                    if canon_tok:
+                        matched_rel_paths.add(canon_tok)
+            except (OSError, ValueError):
+                pass
 
     filtered: List[Item] = []
     if len(token_lowers) == 1:
@@ -7068,7 +7184,11 @@ def _run_with_scan_once(args, repo_root, check, ctx, type_filters) -> int:
                                 continue
                             except Exception:
                                 pass
-                        plan_abs_paths.append(repo_root / it.path)
+                        plan_abs_paths.append(
+                            resolve_logical_record_path(
+                                repo_root, it.path, records_root=records_root
+                            )
+                        )
                     stale_map = review_staleness_index(repo_root, plan_abs_paths)
                     if stale_map:
                         items = [
@@ -7487,7 +7607,9 @@ def _run_with_scan_once(args, repo_root, check, ctx, type_filters) -> int:
             for w in gate_warnings:
                 detail, _, fix = w.detail.partition("\n    Fix:")
                 ident = (
-                    _identity_stem(w.location) if colored and not long else w.location
+                    _identity_stem(w.location)
+                    if colored and not long
+                    else core.repo_relative_posix(Path(w.location), repo_root)
                 )
                 board += f"- {ident}: {w.rule}: {detail}\n"
                 if fix.strip():
@@ -7539,7 +7661,9 @@ def _run_with_scan_once(args, repo_root, check, ctx, type_filters) -> int:
             for w in closable_warnings:
                 detail, _, fix = w.detail.partition("\n    Fix:")
                 ident = (
-                    _identity_stem(w.location) if colored and not long else w.location
+                    _identity_stem(w.location)
+                    if colored and not long
+                    else core.repo_relative_posix(Path(w.location), repo_root)
                 )
                 board += f"- {ident}: {w.rule}: {detail}\n"
                 if fix.strip():
