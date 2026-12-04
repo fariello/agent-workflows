@@ -1,6 +1,6 @@
 ---
 id: dvxh1p
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/dvxh1p.jsonl; use `aw show dvxh1p`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Ignore companion records/runs via git info/exclude in m0001_metadata_v2._ensure_state_gitignored_via_exclude
