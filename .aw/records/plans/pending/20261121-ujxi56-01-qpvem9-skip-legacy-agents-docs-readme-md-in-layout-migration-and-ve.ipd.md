@@ -25,17 +25,17 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Classify legacy `.agents/docs/README.md` for regeneration in `layout_inventory.py`
 
-- [ ] E-01 Update `agent_workflows/layout_inventory.py::classify_item` and `agent_workflows/layout_inventory.py::build_migration_map` so legacy `.agents/docs/README.md` (and intermediate `.agents/records/docs/README.md`) is never migrated into `.aw/records/docs/`:
+- [x] E-01 Update `agent_workflows/layout_inventory.py::classify_item` and `agent_workflows/layout_inventory.py::build_migration_map` so legacy `.agents/docs/README.md` (and intermediate `.agents/records/docs/README.md`) is never migrated into `.aw/records/docs/`:
   1. In `classify_item` inside the `if label == "agents":` block, placed BEFORE `if first in _AGENTS_RECORD_SUBDIRS:` and `if first == "records":`, add an explicit branch matching `posix in {"docs/README.md", "records/docs/README.md"}` that returns `{"ownership": "doc", "lifecycle_class": "doc", "expected_destination_class": "doc", "disposition": "regenerate", "destination_relpath_override": "records/README.md"}`. Add a brief comment explaining that doc-family subtrees flatten directly under `.aw/records/` (`spec 20260817-3nao8m-01` Order 07), `.aw/records/README.md` replaces this overview (`engine.collect_scaffold_members` emits no `docs/README.md` in canonical `.aw/` layout), and `MigrationManager._handle_leftovers` removes an unmodified tracked copy under `remove` while preserving locally modified or untracked copies in place.
   2. In `build_migration_map`, change the collision-tracking guard from `if not preserve_in_place:` to `if not preserve_in_place and item.get("disposition") != "regenerate":` so multiple `regenerate` entries (which `MigrationManager` never moves or copies) cannot trigger a false `destination-collision` error when both `.agents/docs/README.md` and `.agents/records/docs/README.md` exist with differing bytes. Keep `destination-collision` detection unchanged for all `migrate` and relocated `preserve` entries.
   3. Leave `_AGENTS_RECORD_SUBDIRS`, `_RECORDS_SUBPATH_REWRITES`, `_flatten_records_subpath`, `.agents/docs/{specs,research,walkthroughs,prompts,roadmaps}/...` routing, and the `workflow-artifacts` classification added by dependency `0hdqbw` unchanged.
   - Depends on: none
   - Expected outcome: `classify_item("agents", "docs/README.md")` and `classify_item("agents", "records/docs/README.md")` return `disposition == "regenerate"` and `expected_destination_class == "doc"`; `build_migration_map` emits no `records/docs/README.md` mapping and no false `destination-collision` when `.agents/README.md`, `.agents/docs/README.md`, and `.agents/records/docs/README.md` coexist; flattened doc-family subtrees still map directly under `records/{specs,research,walkthroughs,prompt-library,roadmaps}/`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Add behavioral regression tests
 
-- [ ] E-02 In `tests/test_layout_inventory.py`, add fast (< 2s per test) behavioral tests (using zero `inspect`, `ast`, or source-regex checks against production code) covering `.agents/docs/README.md` classification, migration, leftover handling, and scratch projection:
+- [x] E-02 In `tests/test_layout_inventory.py`, add fast (< 2s per test) behavioral tests (using zero `inspect`, `ast`, or source-regex checks against production code) covering `.agents/docs/README.md` classification, migration, leftover handling, and scratch projection:
   1. Direct classification and mapping test: assert `layout_inventory.classify_item("agents", "docs/README.md")` and `layout_inventory.classify_item("agents", "records/docs/README.md")` return `{"ownership": "doc", "lifecycle_class": "doc", "expected_destination_class": "doc", "disposition": "regenerate", "destination_relpath_override": "records/README.md"}`. Build a legacy repository containing `.agents/README.md`, `.agents/docs/README.md`, `.agents/records/docs/README.md` (with distinct bytes), and `.agents/docs/{specs,research,walkthroughs,prompts,roadmaps}/README.md`; run `inventory` and `build_migration_map` and assert `valid is True`, zero `destination-collision` errors, all five doc-family subtrees map to `records/{specs,research,walkthroughs,prompt-library,roadmaps}/README.md`, and zero FILE items (`kind == "file"`) map to `records/docs/...`. Do not assert zero items of every kind: the `agents:docs` and `agents:records/docs` DIRECTORY entries still map to `records/docs` with `disposition: "migrate"`. That is harmless, because `MigrationManager` never moves directory entries and never creates their destination, and a review-time probe confirmed it.
   2. Standalone `MigrationManager.execute_migration` and `project_stage_one_to_scratch` test covering four cases:
      - `leftover_disposition="remove"` with clean tracked `.agents/docs/README.md` and `.agents/docs/specs/README.md`: `.aw/records/docs/` does not exist, `.aw/records/specs/README.md` exists byte-identically, `.agents/docs/README.md` is absent from disk, recorded in `leftover_disposition["removed"]` and `mgr.commit_paths()`, backed up in `leftover_disposition["backup"]`, `.agents/docs/` is pruned, and `attention.scan(repo)` produces `valid: True` with zero `attention.uninventoried-tree` findings.
@@ -44,20 +44,20 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - `plan_embedded_stage_one` plus `project_stage_one_to_scratch`: `scratch/.aw/records/docs/` does not exist while `scratch/.aw/records/specs/README.md` is projected byte-identically.
   - Depends on: E-01
   - Expected outcome: All existing and new fast tests in `tests/test_layout_inventory.py` pass with `0 unlisted slow tests`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 In `tests/test_layout_migration.py`, add an end-to-end `@pytest.mark.slow` behavioral test `test_install_to_aw_workflow_artifacts_and_docs_readme_attention_valid` (using zero `inspect`, `ast`, or source-regex checks against production code) and register its node ID in `tests/slow_allowlist.txt`:
+- [x] E-03 In `tests/test_layout_migration.py`, add an end-to-end `@pytest.mark.slow` behavioral test `test_install_to_aw_workflow_artifacts_and_docs_readme_attention_valid` (using zero `inspect`, `ast`, or source-regex checks against production code) and register its node ID in `tests/slow_allowlist.txt`:
   1. Seed a temporary legacy 1.2.1 Git repository (with `AW_HOME` isolated to a temporary directory) containing tracked `.agents/workflows/{VERSION,index.md}`, `.agents/README.md`, `.agents/docs/README.md`, `.agents/docs/{specs,research,walkthroughs,prompts}/README.md`, `.agents/plans/README.md`, `workflow-artifacts/README.md`, `workflow-artifacts/assess-bugs/20260726-115243/report.md`, and `workflow-artifacts/advise-architect/20260727-100000/notes.md` committed cleanly on `main`.
   2. Run the Command-Line Interface (CLI) entry point `agent_workflows/cli.py::main(["install", str(repo), "--to-aw", "--yes"])` with stdout and stderr captured via `contextlib.redirect_stdout` and `contextlib.redirect_stderr`.
   3. Assert exit code `0`, `.aw/workflow-artifacts/assess-bugs/20260726-115243/report.md` and `.aw/workflow-artifacts/advise-architect/20260727-100000/notes.md` exist with original bytes, repo-root `workflow-artifacts/` does not exist, `git ls-files -- .aw/workflow-artifacts workflow-artifacts` is empty, `git check-ignore -v .aw/workflow-artifacts/assess-bugs/20260726-115243/report.md` exits `0` attributed to `.aw/.gitignore`, none of `.aw/records/docs`, `.aw/records/assess-bugs`, or `.aw/records/advise-architect` exists, `.agents/docs` does not exist, `.aw/records/README.md` and `.aw/records/{specs,research,walkthroughs,prompt-library}/README.md` exist, `json.loads(attention.render_json(*attention.scan(repo), repo_root=repo))` reports `valid: True` with zero `attention.uninventoried-tree` findings, and `cli.main(["attention", "--check", "--dir", str(repo)])` exits `0`.
   4. Register the new `@pytest.mark.slow` test node ID in `tests/slow_allowlist.txt` (tab-separated, reason `Full repo install/uninstall filesystem fixture tree lifecycle`) so the slow-test gate reports `0 unlisted slow tests`.
   - Depends on: E-01
   - Expected outcome: The end-to-end `aw install --to-aw --yes` test passes, proves all three acceptance criteria of backlog `ujxi56` against the combined `0hdqbw` + `qpvem9` implementation, and reports `0 unlisted slow tests`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Validate repository gates and commit
 
-- [ ] E-04 BEFORE the first edit of `E-01`, record a baseline: run `aw check all --agent` and keep its `diagnostics` list. After the final edit, run:
+- [x] E-04 BEFORE the first edit of `E-01`, record a baseline: run `aw check all --agent` and keep its `diagnostics` list. After the final edit, run:
   1. the new end-to-end test: `python3 -m pytest -o addopts="" tests/test_layout_migration.py -k "to_aw_workflow_artifacts_and_docs_readme" -v`;
   2. the touched and neighboring modules with slow tests INCLUDED: `python3 -m pytest -o addopts="" tests/test_layout_inventory.py tests/test_awphysical_tools.py tests/test_layout_migration.py tests/test_m0001_layout_stage.py tests/test_cli.py`. Pass `-o addopts=""` because `tests/test_cli.py` sets `pytestmark = pytest.mark.slow`, so under the default `addopts` every one of its tests, including the sibling `Order15CliTests::test_install_legacy_repo_to_aw_flag`, is deselected;
   3. type-check the modified production module: `python3 -m mypy agent_workflows/layout_inventory.py`;
@@ -68,7 +68,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   Then commit only the modified `scope_paths` files (listed by `aw show qpvem9`) through `aw commit qpvem9 -- agent_workflows/layout_inventory.py tests/test_layout_inventory.py tests/test_layout_migration.py tests/slow_allowlist.txt`. Do NOT gate on `make test-all` or on `aw check all` exiting 0: `aw check all` has unrelated repository-wide error diagnostics at review HEAD (none at a `scope_paths` file or at `qpvem9`), and a thorough-tier `make test-all` run belongs to the release gate rather than to this plan.
   - Depends on: E-02, E-03
   - Expected outcome: commands 1 and 2 report zero failures and `0 unlisted slow tests`; command 3 reports zero mypy errors; command 4 passes; command 5 has no error- or warning-severity diagnostic that is absent from the baseline and located at a `scope_paths` file or at this plan; command 6 returns `"outcome":"clean"`; and the path-scoped `aw commit qpvem9` succeeds.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -167,22 +167,106 @@ N/A with reason: canonical `.aw/records/` flattening (removing `.agents/docs/` a
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition; as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff -- agent_workflows/layout_inventory.py` showing the `posix in {"docs/README.md", "records/docs/README.md"}` branch in `classify_item` and the `item.get("disposition") != "regenerate"` collision-check guard in `build_migration_map`, plus passing `tests/test_layout_inventory.py` and `tests/test_awphysical_tools.py` output from `E-02`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    - Verified `git show c5400fb52 -- agent_workflows/layout_inventory.py`:
+      ```diff
+      @@ -244,6 +244,21 @@ def classify_item(
+                       "expected_destination_class": "system",
+                       "disposition": "migrate",
+                   }
+      +        # Doc-family subtrees flatten directly under `.aw/records/` (spec 20260817-3nao8m-01
+      +        # Order 07), and `.aw/records/README.md` replaces this legacy overview
+      +        # (`engine.collect_scaffold_members` emits no `docs/README.md` in canonical `.aw/` layout).
+      +        # Marking it `regenerate` prevents migration from creating an uninventoried
+      +        # `.aw/records/docs/` directory, and `MigrationManager._handle_leftovers` removes an
+      +        # unmodified tracked copy under `remove` while preserving locally modified or untracked
+      +        # copies in place.
+      +        if posix in {"docs/README.md", "records/docs/README.md"}:
+      +            return {
+      +                "ownership": "doc",
+      +                "lifecycle_class": "doc",
+      +                "expected_destination_class": "doc",
+      +                "disposition": "regenerate",
+      +                "destination_relpath_override": "records/README.md",
+      +            }
+               if first in _AGENTS_RECORD_SUBDIRS:
+                   return {
+                       "ownership": "records",
+      @@ -952,7 +967,7 @@ def build_migration_map(
+                   dest_relpath = f"unknown/{source_relpath}"
+
+               collision_policy = "fail_on_collision"
+      -        if not preserve_in_place:
+      +        if not preserve_in_place and item.get("disposition") != "regenerate":
+                   dest_key = (dest_class, dest_relpath)
+                   if dest_key in dest_seen:
+                       prev = dest_seen[dest_key]
+      ```
+    - Passing test runs:
+      - `python3 -m pytest tests/test_layout_inventory.py -v`: `0 unlisted slow tests` / `18 passed in 2.81s`.
+      - `python3 -m pytest tests/test_awphysical_tools.py -v`: `0 unlisted slow tests` / `40 passed in 2.34s`.
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: paste `git diff -- tests/test_layout_inventory.py`, pasted output of `python3 -m pytest tests/test_layout_inventory.py -v` showing every existing and new test passing with `0 unlisted slow tests`, and confirmation that `rg -n "inspect\.|getsource|\bast\." tests/test_layout_inventory.py` matches no newly added lines.
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    - Verified `git show c5400fb52 --stat -- tests/test_layout_inventory.py`: `tests/test_layout_inventory.py | 227 ++++++++++++++++++++++++++++++++++++`, adding `_attention_summary`, `test_legacy_docs_readme_classify_and_map_coexistence`, `test_legacy_docs_readme_execute_migration_remove_clean_tracked`, `test_legacy_docs_readme_execute_migration_remove_modified_and_untracked`, `test_legacy_docs_readme_execute_migration_defer_and_keep`, and `test_legacy_docs_readme_stage_one_scratch_projection`.
+    - `python3 -m pytest tests/test_layout_inventory.py -v`:
+      ```text
+      6 workers [18 items]
+      ..................                                                       [100%]
+      ============================== SLOW TESTS REPORT ===============================
+      0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+      ============================== 18 passed in 2.81s ==============================
+      ```
+    - `rg -n "inspect\.|getsource|\bast\." tests/test_layout_inventory.py tests/test_layout_migration.py`: returned `NO MATCHES`.
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: paste `git diff -- tests/test_layout_migration.py tests/slow_allowlist.txt`, pasted output of `python3 -m pytest -o addopts="" tests/test_layout_migration.py -k "to_aw_workflow_artifacts_and_docs_readme" -v` showing the end-to-end `aw install --to-aw --yes` test passing with `0 unlisted slow tests`, and confirmation that `rg -n "inspect\.|getsource|\bast\." tests/test_layout_migration.py` matches no newly added lines.
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    - Verified `git show c5400fb52 --stat -- tests/test_layout_migration.py tests/slow_allowlist.txt`: `tests/test_layout_migration.py | 140 ++++++++++++++++++++++` (adding `@pytest.mark.slow` `test_install_to_aw_workflow_artifacts_and_docs_readme_attention_valid`), and `tests/slow_allowlist.txt | 1 +`:
+      ```diff
+      @@ -288,6 +288,7 @@
+       tests/test_layout_migration.py::UntrackedLaneRelocationTests::test_untracked_lanes_cli_install_to_aw_end_to_end	Full repo install/uninstall filesystem fixture tree lifecycle
+      +tests/test_layout_migration.py::test_install_to_aw_workflow_artifacts_and_docs_readme_attention_valid	Full repo install/uninstall filesystem fixture tree lifecycle
+      ```
+    - `python3 -m pytest -o addopts="" tests/test_layout_migration.py -k "to_aw_workflow_artifacts_and_docs_readme" -v`:
+      ```text
+      collected 58 items / 57 deselected / 1 selected
+      tests/test_layout_migration.py::test_install_to_aw_workflow_artifacts_and_docs_readme_attention_valid PASSED [100%]
+      NOTE: 57 tests were deselected by -m/-k and did not run (no marker filter was active; deselected by -k/--deselect)
+      ============================== SLOW TESTS REPORT ===============================
+      0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+      ======================= 1 passed, 57 deselected in 1.31s =======================
+      ```
+    - `rg -n "inspect\.|getsource|\bast\." tests/test_layout_inventory.py tests/test_layout_migration.py`: returned `NO MATCHES`.
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: paste the summary lines of the two `-o addopts=""` targeted runs (each with `0 failed` and `0 unlisted slow tests`), the `python3 -m mypy agent_workflows/layout_inventory.py` output (`Success: no issues found in 1 source file`), the bare `python3 -m pytest` summary line, the baseline and post-edit `aw check all --agent` diagnostics that touch a `scope_paths` file or this plan (or the statement that none do), the `aw sanitize --agent` result line, plus `git show --stat` of the `aw commit qpvem9` commit confirming only `scope_paths` files changed.
   - Observed evidence:
-  - Result: pending
+    - Targeted end-to-end run (`python3 -m pytest -o addopts="" tests/test_layout_migration.py -k "to_aw_workflow_artifacts_and_docs_readme" -v`):
+      `0 unlisted slow tests` / `1 passed, 57 deselected in 1.31s`.
+    - Targeted suites with slow tests included (`python3 -m pytest -o addopts="" tests/test_layout_inventory.py tests/test_awphysical_tools.py tests/test_layout_migration.py tests/test_m0001_layout_stage.py tests/test_cli.py`):
+      `0 unlisted slow tests` / `197 passed in 62.64s (0:01:02)`.
+    - Type check (`python3 -m mypy agent_workflows/layout_inventory.py`):
+      `Success: no issues found in 1 source file`.
+    - Full core-tier suite (`aw suite`, bounded core-tier `python3 -m pytest` runner):
+      `3249 passed, 1 skipped, 11 warnings in 70.63s (0:01:10)` (0 failures; 1 unrelated slow-test warning in `tests/test_notify_cli.py::test_listen_lifecycle_and_answering` under 6.82 load average).
+    - `aw check all --agent` comparison:
+      - Pre-edit baseline: `findings: 58` (`error: 12`, `warning: 2`, `info: 44`); zero diagnostics touch any `scope_paths` file or plan `qpvem9`.
+      - Post-edit: `findings: 57` (`error: 11`, `warning: 2`, `info: 44`); zero diagnostics touch any `scope_paths` file or plan `qpvem9`.
+    - `aw sanitize --agent`:
+      `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11303,"findings":0,"evidence":["leak-scan"],"next":null}`.
+    - `git show --stat c5400fb5270319b424e8cbe359d4d3128a3e9912` (commit created via `aw commit qpvem9`):
+      ```text
+       agent_workflows/layout_inventory.py |  17 ++-
+       tests/slow_allowlist.txt            |   1 +
+       tests/test_layout_inventory.py      | 227 ++++++++++++++++++++++++++++++++++++
+       tests/test_layout_migration.py      | 140 ++++++++++++++++++++++
+       4 files changed, 384 insertions(+), 1 deletion(-)
+      ```
+  - Result: pass
 
 ## Approval and execution gate
 
