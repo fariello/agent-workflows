@@ -2406,9 +2406,24 @@ def build_verifier_prompt(
     state: dict[str, Any],
     run_dir: Path,
     plan_path: Path,
+    *,
+    audit: bool = False,
+    diff_basis: str = "",
 ) -> str:
+    """This host's binding of the ONE shared verifier-prompt composer.
+
+    ``audit`` / ``diff_basis`` are forwarded directly to ``runner_shared.build_verifier_prompt``
+    (``reverify-02``, ``mgp655``) so standalone audits and in-run verifier turns share one
+    definition. Both default to the in-run values, keeping in-run output byte-identical.
+    """
     return runner_shared.build_verifier_prompt(
-        item, state, run_dir, plan_path, labels=runner_shared.AGY_HOST_LABELS
+        item,
+        state,
+        run_dir,
+        plan_path,
+        labels=runner_shared.AGY_HOST_LABELS,
+        audit=audit,
+        diff_basis=diff_basis,
     )
 
 
@@ -4484,13 +4499,8 @@ RED-CI GATE:
     # reverify-01 (`mp289j`) E-05: the OUT-OF-BAND `audit` verb, DECLARED here through the same shared
     # helper so the two hosts keep registering the same subparser set (`tests/test_rununify_build_parser.py`
     # was deleted in `19313eed`; no live guard currently asserts this), and so `aw agy run audit --help`
-    # documents the verb rather than reporting it does not exist.
-    #
-    # DECLARED ON BOTH HOSTS, IMPLEMENTED ON ONE, DELIBERATELY. Plan `mp289j` excludes wiring a second
-    # host launch path ("a second host surface doubles the review burden for a verb whose value is
-    # conditional"), so THIS host's binding REFUSES with a message naming the OpenCode spelling. That
-    # is the honest shape: the verb is visible and self-documenting on both hosts, and the one place it
-    # is not implemented says so out loud instead of half-running.
+    # documents the verb identically to `aw oc run audit --help`. Both hosts delegate execution to
+    # `runner_shared.handle_audit_command` (`reverify-02`, `mgp655`).
     runner_shared.add_audit_parser(sub, command=_detect_driver_command())
 
     # hostdefault-02 (`ybkmzp`) E-02: prove the two verification spellings did not collide while this
@@ -4512,34 +4522,102 @@ def handle_integrate_command(args: argparse.Namespace) -> int:
     )
 
 
+def _audit_launch_options(args: argparse.Namespace) -> dict[str, Any]:
+    """Resolve launch options for an Antigravity audit turn (`reverify-02`, `mgp655`).
+
+    Best-effort loads ``runner_profiles`` for ``runner="agy"``. When the resolved executor profile
+    names ``verify_with``, resolves that target for ``runner="agy"`` inside its own
+    ``RunnerProfileError`` guard so a cross-runner ``defaults.verify_with`` or ``roles["verify"]``
+    (for example an ``"oc"`` profile) falls back cleanly to the ``"agy"`` default profile instead of
+    failing or discarding it. Falls back to ``agy_models.resolve_agy_default_model()`` when no
+    profile supplies a model, and never injects ``"explicit_model": None`` so ``run_agy_turn``
+    honors ``options["model"]``.
+    """
+    executor: runner_profiles.ResolvedLaunch | None = None
+    verifier: runner_profiles.ResolvedLaunch | None = None
+    try:
+        cfg = runner_profiles.load()
+        executor = runner_profiles.resolve(cfg, runner="agy", profile=None)
+        if executor.verify_with:
+            try:
+                verifier = runner_profiles.resolve(
+                    cfg, runner="agy", profile=executor.verify_with
+                )
+            except runner_profiles.RunnerProfileError:
+                verifier = None
+    except Exception:
+        executor = None
+        verifier = None
+
+    model: str | None = None
+    if verifier is not None and verifier.model is not None:
+        model = verifier.model
+    elif executor is not None and executor.model is not None:
+        model = executor.model
+    else:
+        default_model, _model_source = agy_models.resolve_agy_default_model()
+        model = default_model
+
+    profile_variant: str | None = None
+    if verifier is not None and verifier.variant is not None:
+        profile_variant = verifier.variant
+    elif executor is not None and executor.variant is not None:
+        profile_variant = executor.variant
+
+    effort: str | None = profile_variant or getattr(args, "effort", None) or None
+
+    options: dict[str, Any] = {"auto": True}
+    agy_exec = getattr(args, "agy_executable", None) or getattr(args, "agy", None)
+    if agy_exec:
+        options["agy_executable"] = agy_exec
+    if model is not None:
+        options["model"] = model
+    if effort is not None:
+        options["effort"] = effort
+    if profile_variant is not None:
+        options["variant"] = profile_variant
+    return options
+
+
 def handle_audit_command(args: argparse.Namespace) -> int:
-    """Refuse the `audit` verb on THIS host, naming the spelling that works. reverify-01 (`mp289j`).
+    """Execute the `audit` verb: ONE fresh-session independent opinion on an already-executed plan.
 
-    NOT A STUB TO BE FILLED IN CASUALLY, and not an oversight. Plan `mp289j` excludes wiring the
-    Antigravity host unless the decision requires it, and it does not: the verb buys ONE independent
-    opinion, so having it on one host is the whole product, while a second launch path doubles the
-    review burden for a surface whose value the plan itself calls conditional. The drivers are also
-    mid-unification (`rununify`/`5e4sb6`), so a host-local copy of the launch logic is exactly the fork
-    that backlog is open to remove.
-
-    IT REFUSES LOUDLY RATHER THAN HALF-RUNNING, and the alternative is worse than it looks: with no
-    binding at all, the shared declaration would parse `audit <id6>` successfully and then fall through
-    to the "Unknown command" path, telling the operator the verb does not exist while `--help`
-    documents it. Naming the working spelling is the difference between a dead end and a redirect.
-
-    EXIT CONTRACT: 2, which is this driver's code for "cannot run", not 1 ("refused after checking"):
-    nothing about the request was evaluated, so claiming a considered refusal would be a lie.
+    Thin wrapper over :func:`runner_shared.handle_audit_command` (`reverify-02`, `mgp655`),
+    binding Antigravity's labels, resolved audit launch options, and fresh-session turn launcher.
     """
 
-    id6 = str(getattr(args, "id6", "") or "<id6>")
-    print(
-        "audit is not implemented on the Antigravity host. The verb buys ONE independent opinion, so "
-        "it is wired on one host deliberately (plan `mp289j`) rather than duplicated while the two "
-        "drivers are still being unified.\n"
-        f"Run it on the OpenCode host instead:\n  aw oc run audit {id6}",
-        file=sys.stderr,
+    def _launch_audit_turn(
+        state: dict[str, Any],
+        run_dir: Path,
+        item: dict[str, Any],
+        plan_path: Path,
+        prompt_path: Path,
+        work_dir: str | None,
+    ) -> tuple[int, str | None, Path, list[str]]:
+        del plan_path  # run_agy_turn reads the rendered prompt_path directly
+        return run_agy_turn(
+            state,
+            run_dir,
+            item,
+            prompt_path,
+            1,
+            session_id=None,
+            use_continue=False,
+            log_suffix="audit",
+            label_suffix="audit",
+            work_dir=work_dir,
+            telemetry_phase=runner_shared.TELEMETRY_PHASE_VALIDATE,
+        )
+
+    return runner_shared.handle_audit_command(
+        args,
+        labels=runner_shared.AGY_HOST_LABELS,
+        options=_audit_launch_options(args),
+        launch_audit_turn=_launch_audit_turn,
+        mint_run_dir=runner_shared.mint_run_dir,
+        build_prompt_fn=build_verifier_prompt,
+        allocate_worktree_fn=runner_shared.allocate_isolation_worktree,
     )
-    return 2
 
 
 def handle_stop_command(args: argparse.Namespace) -> int:
@@ -4664,8 +4742,8 @@ def main(argv: list[str] | None = None) -> int:
             # because it holds no run lock.
             return handle_integrate_command(args)
         if args.command == "audit":
-            # reverify-01 (`mp289j`) E-05: declared on both hosts, implemented on OpenCode only. This
-            # binding refuses and names the working spelling; see `handle_audit_command`.
+            # reverify-02 (`mgp655`): out-of-band independent audit on an already-executed plan,
+            # delegating through `runner_shared.handle_audit_command` (shared with OpenCode).
             return handle_audit_command(args)
         if args.command == "start":
             with runner_shared.track_startup_timings(
