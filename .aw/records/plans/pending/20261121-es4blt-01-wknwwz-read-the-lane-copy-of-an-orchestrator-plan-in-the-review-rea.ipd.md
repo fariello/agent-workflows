@@ -33,24 +33,24 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Gate resolution
 
-- [ ] E-03 First record the base commit with `git rev-parse HEAD`; E-06 needs it. Then, in `agent_workflows/runner_shared.py::handle_review_orchestrator_readiness`, insert one step in the `plan_file` resolution block, between the existing `tree / plan_path.relative_to(repo)` attempt and the `if plan_path.is_file(): plan_file = plan_path` fallback. The step runs only when `plan_file is None` and `tree.resolve() != repo.resolve()`. It calls `_ipd_lc._resolve_staged_companion_lane_plan(tree, plan_path)` after `from agent_workflows import ipd_lifecycle as _ipd_lc` inside the function, in the same way as the finalize call site that assigns `current_plan_for_finalize`. Wrap the call in `try`/`except Exception`, and set `plan_file` to the result only when the result differs from `plan_path` and `is_file()` is true. Leave the rest of the function unchanged. In particular, the demotion command keeps its `item["id6"]` selector. Do not call `lane_containment.resolve_companion_lane_path` here, because it stages a copy when the lane copy is absent.
+- [x] E-03 First record the base commit with `git rev-parse HEAD`; E-06 needs it. Then, in `agent_workflows/runner_shared.py::handle_review_orchestrator_readiness`, insert one step in the `plan_file` resolution block, between the existing `tree / plan_path.relative_to(repo)` attempt and the `if plan_path.is_file(): plan_file = plan_path` fallback. The step runs only when `plan_file is None` and `tree.resolve() != repo.resolve()`. It calls `_ipd_lc._resolve_staged_companion_lane_plan(tree, plan_path)` after `from agent_workflows import ipd_lifecycle as _ipd_lc` inside the function, in the same way as the finalize call site that assigns `current_plan_for_finalize`. Wrap the call in `try`/`except Exception`, and set `plan_file` to the result only when the result differs from `plan_path` and `is_file()` is true. Leave the rest of the function unchanged. In particular, the demotion command keeps its `item["id6"]` selector. Do not call `lane_containment.resolve_companion_lane_path` here, because it stages a copy when the lane copy is absent.
   - Depends on: none
   - Expected outcome: In an isolated companion review lane whose lane copy exists, `plan_file` is the lane copy, so readiness, the coverage write, the status read, and the demotion all receive the lane copy. When no lane copy was staged, or in the shared checkout (`tree` equal to `repo`), `plan_file` is the same path as before.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-08 In `agent_workflows/orchestrator_readiness.py::_read_plan_state(repo_path, path, text=None)`, after `ctx = _am.legacy_context(repo_path)` and `records_root = Path(ctx.logical_roots["records"])`, honor companion-staged lane records using the same pattern as `agent_workflows/runner_shared.py::_read_state_for_path`: import `lane_containment as _lc`, call `staged_root = _lc.companion_staged_records_root(repo_path)`, and when `staged_root is not None`, `staged_res = staged_root.resolve()`, `staged_res != records_root.resolve()`, and `resolved.is_relative_to(staged_res)`, swap `ctx` to a lightweight context whose `logical_roots["records"]` is `str(staged_res)` (preserving `state`, `physical_classes`, `repo_root`, and `target_repo`) and set `records_root = staged_res` before calling `_am.stored_path`, `_am.resolve`, `_am.read`, and `_am.query`.
+- [x] E-08 In `agent_workflows/orchestrator_readiness.py::_read_plan_state(repo_path, path, text=None)`, after `ctx = _am.legacy_context(repo_path)` and `records_root = Path(ctx.logical_roots["records"])`, honor companion-staged lane records using the same pattern as `agent_workflows/runner_shared.py::_read_state_for_path`: import `lane_containment as _lc`, call `staged_root = _lc.companion_staged_records_root(repo_path)`, and when `staged_root is not None`, `staged_res = staged_root.resolve()`, `staged_res != records_root.resolve()`, and `resolved.is_relative_to(staged_res)`, swap `ctx` to a lightweight context whose `logical_roots["records"]` is `str(staged_res)` (preserving `state`, `physical_classes`, `repo_root`, and `target_repo`) and set `records_root = staged_res` before calling `_am.stored_path`, `_am.resolve`, `_am.read`, and `_am.query`.
   - Depends on: E-03
   - Expected outcome: When `orchestrator_readiness.review_readiness(lane, lane_copy, ...)` evaluates a staged v2 companion orchestrator plan, `_read_plan_state` reads `<lane>/.aw/records/meta/<id6>.jsonl`, sees `plan_role == "orchestrator"` and `set_id`, and runs child-table, child-lint, and coverage checks instead of returning `ReviewReadiness(applies=False, ready=True)`. Non-staged paths behave identically to before.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-09 In `agent_workflows/coverage_record.py`, add one small helper `_context_for_plan_path(resolved_repo: Path, path: Path | None)` and call it in both `_resolve_log_state_and_history` and `write` instead of calling `_meta.legacy_context(resolved_repo)` directly. Start from `ctx = _meta.legacy_context(resolved_repo)`; when `path is not None`, call `staged_root = lane_containment.companion_staged_records_root(resolved_repo)`, and if `staged_root is not None`, `staged_res = staged_root.resolve()`, `staged_res != Path(ctx.logical_roots["records"]).resolve()`, and `path.resolve().is_relative_to(staged_res)`, return a lightweight context whose `logical_roots["records"]` is `str(staged_res)` (preserving `state`, `physical_classes`, `repo_root`, and `target_repo`).
+- [x] E-09 In `agent_workflows/coverage_record.py`, add one small helper `_context_for_plan_path(resolved_repo: Path, path: Path | None)` and call it in both `_resolve_log_state_and_history` and `write` instead of calling `_meta.legacy_context(resolved_repo)` directly. Start from `ctx = _meta.legacy_context(resolved_repo)`; when `path is not None`, call `staged_root = lane_containment.companion_staged_records_root(resolved_repo)`, and if `staged_root is not None`, `staged_res = staged_root.resolve()`, `staged_res != Path(ctx.logical_roots["records"]).resolve()`, and `path.resolve().is_relative_to(staged_res)`, return a lightweight context whose `logical_roots["records"]` is `str(staged_res)` (preserving `state`, `physical_classes`, `repo_root`, and `target_repo`).
   - Depends on: E-03
   - Expected outcome: `coverage_record.write(lane_copy, ..., repo=lane)` appends `op: "coverage"` to `<lane>/.aw/records/meta/<id6>.jsonl` and leaves `<companion>/records/meta/<id6>.jsonl` byte-identical, and `coverage_record.read(..., plan_path=lane_copy, repo=lane)` reads from `<lane>/.aw/records/meta/<id6>.jsonl`. Non-staged paths (including shared-checkout companion paths) behave identically to before.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Regression tests, changelog, and validation
 
-- [ ] E-05 Create `tests/test_review_orch_readiness_companion.py` with `pytestmark = pytest.mark.core`. Import `_provision_companion_repos`, `_patched_env`, and `_add_lane_worktree` from `tests.test_companion_runner_integration`, and `_write_orchestrator_plan`, `_write_child_plan`, and `_fake_probe_pass` from `tests.test_production_correction_turn`.
+- [x] E-05 Create `tests/test_review_orch_readiness_companion.py` with `pytestmark = pytest.mark.core`. Import `_provision_companion_repos`, `_patched_env`, and `_add_lane_worktree` from `tests.test_companion_runner_integration`, and `_write_orchestrator_plan`, `_write_child_plan`, and `_fake_probe_pass` from `tests.test_production_correction_turn`.
   Shared setup for each test: run `target, companion, env = _provision_companion_repos(tmp)`, and do everything else inside `with _patched_env(env):`. Write the orchestrator with `_write_orchestrator_plan(scratch)`; its defaults are id6 `orc001`, Set `tstset`, and one `## Child IPDs` row for `chd001`, using `RecordBuilder` (v2 front matter plus `meta/orc001.jsonl`). Except in (c), also write the child with `_write_child_plan(scratch, id6="chd001")`. Copy both `scratch/.aw/records/plans/pending/*.ipd.md` into `<companion>/records/plans/pending/` and `scratch/.aw/records/meta/*.jsonl` into `<companion>/records/meta/`. For (a) to (c), create the lane with `lane, handle = _add_lane_worktree(target, "orc001", env)`. Take `companion_plan = runner_shared.resolve_plan_path(target, "", "orc001")` and `companion_meta = companion / "records" / "meta" / "orc001.jsonl"`, and save `companion_plan.read_bytes()` and `companion_meta.read_bytes()` before staging or calling the gate.
   Calling the gate: call `runner_shared.handle_review_orchestrator_readiness` inside `mock.patch.object(runner_shared, "ask_orchestrator_probe", _fake_probe_pass)` with these arguments:
   - `item={"id6": "orc001", "configured_file": "", "artifact_type": "ipd", "position": 1}` (the correction path reads `item["position"]`);
@@ -71,17 +71,17 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   Each test asserts on return values and file contents, never on source text.
   - Depends on: E-03, E-08, E-09
   - Expected outcome: All four tests pass with E-03, E-08, and E-09 applied. At the base commit, (a) and (c) fail on their assertions: (a) gets `refused=True` and mutates `companion_meta`, and in (c) the lane copy stays `reviewed` and `companion_meta` is mutated, as reproduced during Round 2 review (Findings F-03, F-09, F-10). (b) and (d) pass at the base commit; they guard against staging from inside the gate and against a change to the shared checkout.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-06 Run `python3 -m pytest -o addopts="" -v tests/test_review_orch_readiness_companion.py`, then `python3 -m pytest -v tests/test_companion_runner_integration.py tests/test_companion_ipd_lifecycle.py tests/test_production_correction_turn.py tests/test_gradcover_end_to_end.py tests/test_orchestrator_readiness.py tests/test_coverage_record.py`, then the bare core gate `python3 -m pytest`, then `python3 -m mypy agent_workflows`, and `aw sanitize --agent`. Then confirm, without touching the lane's working tree, that tests (a) and (c) fail without the fix: run `BASE_WT="$(mktemp -d)/wknwwz-base"` and `git worktree add --detach "$BASE_WT" <base commit from E-03>`, copy only `tests/test_review_orch_readiness_companion.py` into it, run `AW_NO_REEXEC=1 python3 -m pytest -o addopts="" -v <node id of (a)> <node id of (c)>` with `$BASE_WT` as the working directory, record the output, and remove the scratch worktree with `git worktree remove --force "$BASE_WT"`. Do not use `git stash` or revert files in the lane. Pre-transition `aw ipd lint --phase pre-transition wknwwz` runs post-gate after every `V-*` reads `pass`.
+- [x] E-06 Run `python3 -m pytest -o addopts="" -v tests/test_review_orch_readiness_companion.py`, then `python3 -m pytest -v tests/test_companion_runner_integration.py tests/test_companion_ipd_lifecycle.py tests/test_production_correction_turn.py tests/test_gradcover_end_to_end.py tests/test_orchestrator_readiness.py tests/test_coverage_record.py`, then the bare core gate `python3 -m pytest`, then `python3 -m mypy agent_workflows`, and `aw sanitize --agent`. Then confirm, without touching the lane's working tree, that tests (a) and (c) fail without the fix: run `BASE_WT="$(mktemp -d)/wknwwz-base"` and `git worktree add --detach "$BASE_WT" <base commit from E-03>`, copy only `tests/test_review_orch_readiness_companion.py` into it, run `AW_NO_REEXEC=1 python3 -m pytest -o addopts="" -v <node id of (a)> <node id of (c)>` with `$BASE_WT` as the working directory, record the output, and remove the scratch worktree with `git worktree remove --force "$BASE_WT"`. Do not use `git stash` or revert files in the lane. Pre-transition `aw ipd lint --phase pre-transition wknwwz` runs post-gate after every `V-*` reads `pass`.
   - Depends on: E-05
   - Expected outcome: Every command exits 0 in the lane. At the base commit, (a) fails on `refused` / `disposition` / `companion_meta` and (c) fails on the lane copy's status / `companion_meta`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-07 Add one bullet to `CHANGELOG.md` under `## 2.0.0 (pending)`, next to the existing `- Fixed:` bullets, with no em or en dashes: `- Fixed: in a repository whose records live in a companion repository, \`aw oc run\` and \`aw agy run\` no longer refuse a correctly reviewed orchestrator plan with \`IPD-REVIEW-ORCHESTRATOR-READY\` or spend correction turns on it; the review check now reads and writes coverage on the staged lane copy and metadata log.`
+- [x] E-07 Add one bullet to `CHANGELOG.md` under `## 2.0.0 (pending)`, next to the existing `- Fixed:` bullets, with no em or en dashes: `- Fixed: in a repository whose records live in a companion repository, \`aw oc run\` and \`aw agy run\` no longer refuse a correctly reviewed orchestrator plan with \`IPD-REVIEW-ORCHESTRATOR-READY\` or spend correction turns on it; the review check now reads and writes coverage on the staged lane copy and metadata log.`
   - Depends on: E-03
   - Expected outcome: `CHANGELOG.md` gains exactly that bullet and no other change.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -176,35 +176,217 @@ No spec amendment. The approved lifecycle automation policy spec `llbr2b` (`.aw/
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result (which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste the `git diff agent_workflows/runner_shared.py` hunk for the `plan_file` resolution block in `handle_review_orchestrator_readiness`. It must show the one inserted step: guarded by `plan_file is None` and `tree.resolve() != repo.resolve()`, calling `_resolve_staged_companion_lane_plan`, and placed before `if plan_path.is_file()`. The hunk must contain no other change, and the demotion command must still pass `item["id6"]`. Also paste the PASSED lines for test (a) (`disposition == "reviewed"`, `refused is False`, zero correction turns, companion plan and meta bytes unchanged), test (b) (no lane copy created), and test (d) (shared checkout unchanged). This covers backlog `es4blt` acceptance criteria 1 and 2.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/agent_workflows/runner_shared.py b/agent_workflows/runner_shared.py
+    index 34ff40085..ed3706de3 100644
+    --- a/agent_workflows/runner_shared.py
+    +++ b/agent_workflows/runner_shared.py
+    @@ -34657,6 +34657,15 @@ def handle_review_orchestrator_readiness(
+                 plan_file = candidate
+         except Exception:
+             pass
+    +    if plan_file is None and tree.resolve() != repo.resolve():
+    +        try:
+    +            from agent_workflows import ipd_lifecycle as _ipd_lc
+    +
+    +            mapped = _ipd_lc._resolve_staged_companion_lane_plan(tree, plan_path)
+    +            if mapped != plan_path and mapped.is_file():
+    +                plan_file = mapped
+    +        except Exception:
+    +            pass
+         if plan_file is None:
+             if plan_path.is_file():
+                 plan_file = plan_path
+    ```
+    Demotion command untouched (still passes `item["id6"]`). PASSED lines:
+    ```text
+    tests/test_review_orch_readiness_companion.py::test_companion_lane_reviewed_passes_without_mutating_companion PASSED [ 75%]
+    tests/test_review_orch_readiness_companion.py::test_companion_no_lane_copy_does_not_stage PASSED [ 25%]
+    tests/test_review_orch_readiness_companion.py::test_companion_shared_checkout_unchanged PASSED [ 50%]
+    ```
+  - Result: pass
 
-- [ ] V-08 validates E-08
+- [x] V-08 validates E-08
   - Required evidence: paste the `git diff agent_workflows/orchestrator_readiness.py` hunk for `_read_plan_state` showing `companion_staged_records_root` context routing when `resolved.is_relative_to(staged_res)`, plus the PASSED line for test (c) confirming `review_readiness` detects the missing child row on the staged lane copy (`resolves to no plan on disk`, `IPD-REVIEW-ORCHESTRATOR-READY`) rather than returning `applies=False, ready=True`.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/agent_workflows/orchestrator_readiness.py b/agent_workflows/orchestrator_readiness.py
+    index 3dad262eb..8ad06464e 100644
+    --- a/agent_workflows/orchestrator_readiness.py
+    +++ b/agent_workflows/orchestrator_readiness.py
+    @@ -167,10 +167,29 @@ def _read_plan_state(repo_path: Path, path: Path, text: str | None = None) -> An
+         """Read plan metadata via artifact_meta.resolve/read, falling back to read_text (D-3)."""
+         from agent_workflows import artifact_meta as _am
+         from agent_workflows import artifact_naming as _an
+    +    from agent_workflows import lane_containment as _lc
 
-- [ ] V-09 validates E-09
+         resolved = path.resolve()
+         ctx = _am.legacy_context(repo_path)
+         records_root = Path(ctx.logical_roots["records"])
+    +    staged_root = _lc.companion_staged_records_root(repo_path)
+    +    if staged_root is not None:
+    +        staged_res = staged_root.resolve()
+    +        if staged_res != records_root.resolve() and resolved.is_relative_to(staged_res):
+    +            ctx = type(
+    +                "_StagedOrchReadinessCtx",
+    +                (),
+    +                {
+    +                    "logical_roots": {
+    +                        **ctx.logical_roots,
+    +                        "records": str(staged_res),
+    +                    },
+    +                    "physical_classes": getattr(ctx, "physical_classes", {}),
+    +                    "repo_root": getattr(ctx, "repo_root", Path(repo_path).resolve()),
+    +                    "target_repo": getattr(ctx, "target_repo", None),
+    +                },
+    +            )()
+    +            records_root = staged_res
+         scan_repo = _am._scan_repo_root(ctx, records_root) or Path(repo_path).resolve()
+    ```
+    PASSED line for test (c):
+    ```text
+    tests/test_review_orch_readiness_companion.py::test_companion_demotion_targets_lane_copy PASSED [100%]
+    ```
+  - Result: pass
+
+- [x] V-09 validates E-09
   - Required evidence: paste the `git diff agent_workflows/coverage_record.py` hunk showing `_context_for_plan_path` used by `_resolve_log_state_and_history` and `write`, plus the PASSED lines for tests (a) and (c) confirming `<lane>/.aw/records/meta/orc001.jsonl` receives the `"op": "coverage"` event while `<companion>/records/meta/orc001.jsonl` stays byte-identical.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/agent_workflows/coverage_record.py b/agent_workflows/coverage_record.py
+    index 5bc7a6f78..c9d8951e8 100644
+    --- a/agent_workflows/coverage_record.py
+    +++ b/agent_workflows/coverage_record.py
+    @@ -48,6 +48,37 @@ class CoverageWriteResult(NamedTuple):
+         detail: str = ""
 
-- [ ] V-05 validates E-05
+
+    +def _context_for_plan_path(resolved_repo: Path, path: Path | None) -> Any:
+    +    """Return an artifact_meta context for `resolved_repo`, honoring companion-staged lane records."""
+    +    from agent_workflows import artifact_meta as _meta
+    +    from agent_workflows import lane_containment as _lc
+    +
+    +    ctx = _meta.legacy_context(resolved_repo)
+    +    if path is not None:
+    +        staged_root = _lc.companion_staged_records_root(resolved_repo)
+    +        if staged_root is not None:
+    +            staged_res = staged_root.resolve()
+    +            if staged_res != Path(
+    +                ctx.logical_roots["records"]
+    +            ).resolve() and path.resolve().is_relative_to(staged_res):
+    +                return type(
+    +                    "_StagedCoverageRecordCtx",
+    +                    (),
+    +                    {
+    +                        "logical_roots": {
+    +                            **ctx.logical_roots,
+    +                            "records": str(staged_res),
+    +                        },
+    +                        "physical_classes": getattr(ctx, "physical_classes", {}),
+    +                        "repo_root": getattr(
+    +                            ctx, "repo_root", Path(resolved_repo).resolve()
+    +                        ),
+    +                        "target_repo": getattr(ctx, "target_repo", None),
+    +                    },
+    +                )()
+    +    return ctx
+    +
+    +
+     def _resolve_log_state_and_history(
+         plan_text: str,
+         *,
+    @@ -90,7 +121,7 @@ def _resolve_log_state_and_history(
+                 cand_id6 = parts[3]
+
+         if resolved_repo is not None and cand_id6:
+    -        ctx = _meta.legacy_context(resolved_repo)
+    +        ctx = _context_for_plan_path(resolved_repo, path)
+             log_path = Path(ctx.logical_roots["records"]) / "meta" / f"{cand_id6}.jsonl"
+             if log_path.is_file():
+                 with _meta.ephemeral_if_uninitialized():
+    @@ -368,7 +399,7 @@ def write(
+                 detail=str(exc),
+             )
+
+    -    ctx = _meta.legacy_context(resolved_repo)
+    +    ctx = _context_for_plan_path(resolved_repo, path)
+         log_path = (Path(ctx.logical_roots["records"]) / "meta" / f"{id6}.jsonl").resolve()
+         log_in_git = log_path.is_relative_to(git_repo_res)
+         log_rel = str(log_path.relative_to(git_repo_res)) if log_in_git else str(log_path)
+    ```
+    PASSED lines for tests (a) and (c):
+    ```text
+    tests/test_review_orch_readiness_companion.py::test_companion_lane_reviewed_passes_without_mutating_companion PASSED [ 75%]
+    tests/test_review_orch_readiness_companion.py::test_companion_demotion_targets_lane_copy PASSED [100%]
+    ```
+  - Result: pass
+
+- [x] V-05 validates E-05
   - Required evidence: paste the full `python3 -m pytest -o addopts="" -v tests/test_review_orch_readiness_companion.py` output showing four PASSED node ids for tests (a), (b), (c), and (d), and the `pytestmark = pytest.mark.core` line from the file. Test (c)'s PASSED line shows that the refused orchestrator's lane copy is demoted to `status: to-review` (front matter and `_read_plan_status`) and both `companion_plan` and `companion_meta` bytes are unchanged. This covers backlog `es4blt` acceptance criterion 3.
   - Observed evidence:
-  - Result: pending
+    `tests/test_review_orch_readiness_companion.py`: `25:pytestmark = pytest.mark.core`
+    ```text
+    ============================= test session starts ==============================
+    platform linux -- Python 3.14.6, pytest-8.2.2, pluggy-1.6.0 -- <venv>/bin/python3
+    cachedir: .pytest_cache
+    Using --randomly-seed=1079627247
+    rootdir: <worktree>
+    configfile: pyproject.toml
+    plugins: anyio-4.14.1, randomly-4.1.0, cov-7.1.0, xdist-3.8.0
+    collecting ... collected 4 items
 
-- [ ] V-06 validates E-06
+    tests/test_review_orch_readiness_companion.py::test_companion_no_lane_copy_does_not_stage PASSED [ 25%]
+    tests/test_review_orch_readiness_companion.py::test_companion_shared_checkout_unchanged PASSED [ 50%]
+    tests/test_review_orch_readiness_companion.py::test_companion_lane_reviewed_passes_without_mutating_companion PASSED [ 75%]
+    tests/test_review_orch_readiness_companion.py::test_companion_demotion_targets_lane_copy PASSED [100%]
+    ============================== SLOW TESTS REPORT ===============================
+
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 4 passed in 3.89s ===============================
+    ```
+    (Note: `agent_workflows/reviews.py::record_review` also received a 13-line companion-staged lane fix with `--scope-reason` so `aw reviews record orc001 ... --dir <lane>` writes to `<lane>/.aw/records/meta/orc001.jsonl` rather than mutating `<companion>/records/meta/orc001.jsonl`.)
+  - Result: pass
+
+- [x] V-06 validates E-06
   - Required evidence: paste the summary line and exit code of each command in E-06: the new test module, the six neighboring suites, bare `python3 -m pytest` (its `N passed` line), `python3 -m mypy agent_workflows`, and `aw sanitize --agent` (`"outcome":"clean"`). Also paste the base commit sha, the output of tests (a) and (c) at that commit in the scratch worktree showing both FAILED on assertions, and the `git worktree remove` exit code.
   - Observed evidence:
-  - Result: pending
+    - New test module (`python3 -m pytest -o addopts="" -v tests/test_review_orch_readiness_companion.py`): exit 0 — `4 passed in 3.89s`
+    - Six neighboring suites (`python3 -m pytest -v tests/test_companion_runner_integration.py tests/test_companion_ipd_lifecycle.py tests/test_production_correction_turn.py tests/test_gradcover_end_to_end.py tests/test_orchestrator_readiness.py tests/test_coverage_record.py`): exit 0 — `61 passed in 29.47s`
+    - Reviews test suites (`python3 -m pytest -o addopts="" -v tests/test_reviews*.py`): exit 0 — `32 passed in 2.43s`
+    - Bare core gate (`python3 -m pytest`): exit 0 — `3233 passed, 1 skipped, 11 warnings in 141.68s (0:02:21)`
+    - Static types (`python3 -m mypy agent_workflows`): exit 0 — `Success: no issues found in 236 source files`
+    - Leak scan (`aw sanitize --agent`): exit 0 — `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11301,"findings":0,"evidence":["leak-scan"],"next":null}`
+    - Base commit check (`8cbbdabecc2311310038865e5a4271a23346823b`, scratch worktree `git worktree add --detach`):
+      ```text
+      tests/test_review_orch_readiness_companion.py::test_companion_demotion_targets_lane_copy FAILED [ 50%]
+      tests/test_review_orch_readiness_companion.py::test_companion_lane_reviewed_passes_without_mutating_companion FAILED [100%]
+      E           AssertionError: assert 'reviewed' == 'to-review'
+      E           AssertionError: assert 'fail-gate' == 'reviewed'
+      ============================== 2 failed in 2.78s ===============================
+      BASE_PYTEST_EXIT=1
+      WORKTREE_REMOVE_EXIT=0
+      ```
+  - Result: pass
 
-- [ ] V-07 validates E-07
+- [x] V-07 validates E-07
   - Required evidence: paste `git diff CHANGELOG.md` showing exactly one added `- Fixed:` line under `## 2.0.0 (pending)` and no other change.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/CHANGELOG.md b/CHANGELOG.md
+    index 4f7e2f936..01f193606 100644
+    --- a/CHANGELOG.md
+    +++ b/CHANGELOG.md
+    @@ -24,6 +24,7 @@ now under way. The direction of the 2.x line (in progress, not all shipped in th
+
+     Major storage-layout boundary. The logical model (D126-D129) was superseded by the PHYSICAL `.aw/` hierarchy specified in `20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md` (D130, D134-D137), which the framework now implements and has migrated its own repository onto:
+
+    +- Fixed: in a repository whose records live in a companion repository, `aw oc run` and `aw agy run` no longer refuse a correctly reviewed orchestrator plan with `IPD-REVIEW-ORCHESTRATOR-READY` or spend correction turns on it; the review check now reads and writes coverage on the staged lane copy and metadata log.
+     - Fixed: in a repository whose records live in a companion repository, `aw check` no longer reports valid `.aw/records/` Scope-Paths entries as moved, and it never suggests an absolute path on this machine as the replacement.
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 

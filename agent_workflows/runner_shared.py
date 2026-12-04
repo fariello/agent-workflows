@@ -34657,6 +34657,15 @@ def handle_review_orchestrator_readiness(
             plan_file = candidate
     except Exception:
         pass
+    if plan_file is None and tree.resolve() != repo.resolve():
+        try:
+            from agent_workflows import ipd_lifecycle as _ipd_lc
+
+            mapped = _ipd_lc._resolve_staged_companion_lane_plan(tree, plan_path)
+            if mapped != plan_path and mapped.is_file():
+                plan_file = mapped
+        except Exception:
+            pass
     if plan_file is None:
         if plan_path.is_file():
             plan_file = plan_path

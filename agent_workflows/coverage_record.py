@@ -48,6 +48,37 @@ class CoverageWriteResult(NamedTuple):
     detail: str = ""
 
 
+def _context_for_plan_path(resolved_repo: Path, path: Path | None) -> Any:
+    """Return an artifact_meta context for `resolved_repo`, honoring companion-staged lane records."""
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import lane_containment as _lc
+
+    ctx = _meta.legacy_context(resolved_repo)
+    if path is not None:
+        staged_root = _lc.companion_staged_records_root(resolved_repo)
+        if staged_root is not None:
+            staged_res = staged_root.resolve()
+            if staged_res != Path(
+                ctx.logical_roots["records"]
+            ).resolve() and path.resolve().is_relative_to(staged_res):
+                return type(
+                    "_StagedCoverageRecordCtx",
+                    (),
+                    {
+                        "logical_roots": {
+                            **ctx.logical_roots,
+                            "records": str(staged_res),
+                        },
+                        "physical_classes": getattr(ctx, "physical_classes", {}),
+                        "repo_root": getattr(
+                            ctx, "repo_root", Path(resolved_repo).resolve()
+                        ),
+                        "target_repo": getattr(ctx, "target_repo", None),
+                    },
+                )()
+    return ctx
+
+
 def _resolve_log_state_and_history(
     plan_text: str,
     *,
@@ -90,7 +121,7 @@ def _resolve_log_state_and_history(
             cand_id6 = parts[3]
 
     if resolved_repo is not None and cand_id6:
-        ctx = _meta.legacy_context(resolved_repo)
+        ctx = _context_for_plan_path(resolved_repo, path)
         log_path = Path(ctx.logical_roots["records"]) / "meta" / f"{cand_id6}.jsonl"
         if log_path.is_file():
             with _meta.ephemeral_if_uninitialized():
@@ -368,7 +399,7 @@ def write(
             detail=str(exc),
         )
 
-    ctx = _meta.legacy_context(resolved_repo)
+    ctx = _context_for_plan_path(resolved_repo, path)
     log_path = (Path(ctx.logical_roots["records"]) / "meta" / f"{id6}.jsonl").resolve()
     log_in_git = log_path.is_relative_to(git_repo_res)
     log_rel = str(log_path.relative_to(git_repo_res)) if log_in_git else str(log_path)

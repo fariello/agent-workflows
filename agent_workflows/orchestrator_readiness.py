@@ -167,10 +167,29 @@ def _read_plan_state(repo_path: Path, path: Path, text: str | None = None) -> An
     """Read plan metadata via artifact_meta.resolve/read, falling back to read_text (D-3)."""
     from agent_workflows import artifact_meta as _am
     from agent_workflows import artifact_naming as _an
+    from agent_workflows import lane_containment as _lc
 
     resolved = path.resolve()
     ctx = _am.legacy_context(repo_path)
     records_root = Path(ctx.logical_roots["records"])
+    staged_root = _lc.companion_staged_records_root(repo_path)
+    if staged_root is not None:
+        staged_res = staged_root.resolve()
+        if staged_res != records_root.resolve() and resolved.is_relative_to(staged_res):
+            ctx = type(
+                "_StagedOrchReadinessCtx",
+                (),
+                {
+                    "logical_roots": {
+                        **ctx.logical_roots,
+                        "records": str(staged_res),
+                    },
+                    "physical_classes": getattr(ctx, "physical_classes", {}),
+                    "repo_root": getattr(ctx, "repo_root", Path(repo_path).resolve()),
+                    "target_repo": getattr(ctx, "target_repo", None),
+                },
+            )()
+            records_root = staged_res
     scan_repo = _am._scan_repo_root(ctx, records_root) or Path(repo_path).resolve()
 
     try:

@@ -661,6 +661,19 @@ def record_review(
         )
     ctx = _meta_cli.meta_context(repo_root)
     log_rel = "meta/{0}.jsonl".format(tok)
+    from agent_workflows import lane_containment as _lc
+
+    staged_root = _lc.companion_staged_records_root(repo_root)
+    if staged_root is not None:
+        staged_res = staged_root.resolve()
+        if (
+            staged_res != ctx.records_root.resolve()
+            and (staged_res / log_rel).is_file()
+        ):
+            ctx = _meta_cli.MetaContext(
+                logical_roots={**ctx.logical_roots, "records": str(staged_res)},
+                repo_root=ctx.repo_root,
+            )
     log_path = ctx.records_root / log_rel
     if not log_path.is_file():
         return _refuse(
