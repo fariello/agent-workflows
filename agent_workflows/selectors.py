@@ -55,9 +55,10 @@ from __future__ import annotations
 
 import contextlib
 import os
+import posixpath
 import re
 from pathlib import Path
-from typing import Any, Dict, List, NamedTuple, Optional, Tuple
+from typing import Any, Dict, FrozenSet, List, NamedTuple, Optional, Sequence, Tuple
 
 from agent_workflows import artifact_core as _core
 from agent_workflows import artifact_naming as _naming
@@ -853,14 +854,42 @@ _META_TYPE_FOR_RECORD: Dict[str, str] = {
     "research": "research",
     "backlog": "backlog",
     "walkthroughs": "walkthrough",
+    "roadmaps": "roadmap",
     "releases": "release",
 }
 
 
-def _cached_states_by_path(repo_root: Path, record_type: str) -> Dict[Path, Any]:
-    """Query `artifact_meta` for cached states keyed by resolved Path."""
-    if record_type == "reviews":
-        return {}
+class TokenResolution(NamedTuple):
+    """Cross-type selector resolution result for one selector token.
+
+    * ``token``             - the stripped selector token.
+    * ``rel_paths_by_type`` - mapping of record type to sorted normalized repo-relative POSIX paths.
+    * ``rel_paths``         - union of normalized repo-relative POSIX paths across requested types.
+    * ``matched_ids``       - exact ``id6`` values returned by SQLite for matched rows.
+    * ``all_raised``        - True iff ``record_types`` is non-empty and resolution raised for every
+                              requested record type.
+    """
+
+    token: str
+    rel_paths_by_type: Dict[str, Tuple[str, ...]]
+    rel_paths: FrozenSet[str]
+    matched_ids: FrozenSet[str]
+    all_raised: bool
+
+
+class BatchSelectorResolution(NamedTuple):
+    """Single-pass cross-type selector resolution result across record types and tokens."""
+
+    record_types: Tuple[str, ...]
+    tokens: Tuple[str, ...]
+    by_token: Dict[str, TokenResolution]
+    used_sqlite: bool
+
+
+def _resolve_selector_meta_context(
+    repo_root: Path,
+) -> Tuple[Any, Path, Optional[Path], bool]:
+    """Resolve ``(project_context, records_root, scan_repo, has_tree)`` once for selector reads."""
     from agent_workflows import artifact_meta as _meta
     from agent_workflows import project_context as _proj_ctx
 
@@ -883,6 +912,16 @@ def _cached_states_by_path(repo_root: Path, record_type: str) -> Dict[Path, Any]
             (scan_repo / ".aw" / "records").is_dir() or (scan_repo / ".agents").is_dir()
         )
     )
+    return ctx, records_root, scan_repo, has_tree
+
+
+def _cached_states_by_path(repo_root: Path, record_type: str) -> Dict[Path, Any]:
+    """Query `artifact_meta` for cached states keyed by resolved Path."""
+    if record_type == "reviews":
+        return {}
+    from agent_workflows import artifact_meta as _meta
+
+    ctx, records_root, scan_repo, has_tree = _resolve_selector_meta_context(repo_root)
     if not has_tree:
         return {}
     state_root = Path(ctx.logical_roots["state"])
@@ -931,12 +970,15 @@ def _state_id_for_resolve(st: Any) -> Optional[str]:
 def _state_set_for_resolve(st: Any) -> Optional[str]:
     if not st:
         return None
+    raw = getattr(st, "legacy_raw_set", None)
+    val = raw if raw is not None else getattr(st, "set_id", None)
+    if not val:
+        return None
+    if isinstance(val, str) and "(" not in val and " " not in val and "\t" not in val:
+        return val
     from agent_workflows import plans_index as _plans_index
 
-    raw = getattr(st, "legacy_raw_set", None)
-    if raw is not None:
-        return _plans_index.set_terse_id(raw)
-    return _plans_index.set_terse_id(getattr(st, "set_id", None))
+    return _plans_index.set_terse_id(val)
 
 
 def _state_matches_status(st: Any, tok: str, record_type: str) -> bool:
@@ -1489,3 +1531,491 @@ def resolve_selectors(
         for p in resolve_one(repo_root, record_type, tok):
             seen[str(p)] = p
     return [seen[k] for k in sorted(seen)]
+
+
+def _stored_path_to_rel_posix(stored: str, records_rel_prefix: str) -> Optional[str]:
+    """Convert a cache-stored path (records-relative or ``@repo/...``) to repo-relative POSIX."""
+    if not stored:
+        return None
+    s = stored if isinstance(stored, str) else str(stored)
+    if (
+        "\\" not in s
+        and "//" not in s
+        and "/." not in s
+        and not s.startswith(("/", "./", "../", "@repo/"))
+        and ".." not in s
+        and not (len(s) >= 2 and s[1] == ":")
+        and not s.endswith("/")
+    ):
+        return f"{records_rel_prefix}/{s}" if records_rel_prefix else s
+    s = s.replace("\\", "/")
+    if s.startswith("@repo/"):
+        rel = s[len("@repo/") :]
+        if (
+            not rel
+            or rel.startswith("/")
+            or (len(rel) >= 2 and rel[1] == ":")
+            or ".." in rel.split("/")
+        ):
+            return None
+        norm = posixpath.normpath(rel)
+    else:
+        if s.startswith("/") or (len(s) >= 2 and s[1] == ":") or ".." in s.split("/"):
+            return None
+        joined = f"{records_rel_prefix}/{s}" if records_rel_prefix else s
+        norm = posixpath.normpath(joined)
+    if norm in ("", ".") or norm == ".." or norm.startswith("../"):
+        return None
+    return norm
+
+
+def _path_to_rel_posix(
+    path: Path,
+    repo_root: Path,
+    repo_root_res: Path,
+    records_root: Optional[Path] = None,
+    records_root_res: Optional[Path] = None,
+) -> str:
+    """Convert a candidate Path to normalized repo-relative POSIX using pre-resolved roots."""
+    p_str = str(path)
+    if not os.path.isabs(p_str):
+        if not os.path.isabs(str(repo_root)):
+            r_norm = Path(os.path.normpath(str(repo_root)))
+            p_norm = Path(os.path.normpath(p_str))
+            try:
+                rel = p_norm.relative_to(r_norm).as_posix()
+                norm = posixpath.normpath(rel)
+                return "" if norm == "." else norm
+            except ValueError:
+                pass
+        norm = posixpath.normpath(p_str.replace("\\", "/"))
+        return "" if norm == "." else norm
+
+    p_lex = Path(os.path.normpath(p_str))
+    repo_lex = Path(os.path.normpath(str(repo_root)))
+    for root_cand in (repo_lex, repo_root_res):
+        if root_cand.is_absolute():
+            try:
+                rel = p_lex.relative_to(root_cand).as_posix()
+                return posixpath.normpath(rel)
+            except ValueError:
+                pass
+
+    rec_cands: List[Optional[Path]] = [
+        Path(os.path.normpath(str(records_root))) if records_root is not None else None,
+        records_root_res,
+    ]
+    for rec_cand in rec_cands:
+        if rec_cand is not None and rec_cand.is_absolute():
+            try:
+                rel = p_lex.relative_to(rec_cand).as_posix()
+                return posixpath.normpath(f".aw/records/{rel}")
+            except ValueError:
+                pass
+
+    try:
+        p_res = path.parent.resolve() / path.name
+        try:
+            rel = p_res.relative_to(repo_root_res).as_posix()
+            return posixpath.normpath(rel)
+        except ValueError:
+            pass
+        if records_root_res is not None:
+            try:
+                rel = p_res.relative_to(records_root_res).as_posix()
+                return posixpath.normpath(f".aw/records/{rel}")
+            except ValueError:
+                pass
+    except OSError:
+        pass
+
+    posix = p_lex.as_posix()
+    for seg in _core.RECORDS_SEGMENTS:
+        idx = posix.find(seg)
+        if idx != -1:
+            return posixpath.normpath(posix[idx:])
+    return path.name
+
+
+def _is_existing_file_token(tok: str, repo_root: Path) -> bool:
+    """True when ``tok`` points to an existing file (denied by ``MATCH_PATH`` in ``resolve_one``).
+
+    Preserves ``resolve`` error behavior: ``OSError`` is ignored while ``ValueError`` (for
+    example embedded NUL bytes) propagates so malformed-selector detection records it.
+    """
+    cand = Path(tok)
+    cands = (cand,) if cand.is_absolute() else (cand, repo_root / tok)
+    for c in cands:
+        try:
+            if c.is_file():
+                return True
+        except OSError:
+            continue
+    return False
+
+
+def _resolve_token_fallback(
+    tok: str,
+    root_path: Path,
+    repo_root_res: Path,
+    records_root: Optional[Path],
+    records_root_res: Optional[Path],
+    req_types: Tuple[str, ...],
+) -> TokenResolution:
+    """Resolve one token across ``req_types`` via a single ``resolve_selectors`` pass per type."""
+    rel_paths_by_type: Dict[str, Tuple[str, ...]] = {}
+    all_paths: set[str] = set()
+    raised_count = 0
+    for rt in req_types:
+        try:
+            paths = resolve_selectors(root_path, rt, [tok])
+        except Exception:
+            raised_count += 1
+            continue
+        if paths:
+            rt_rels = sorted(
+                {
+                    _path_to_rel_posix(
+                        p, root_path, repo_root_res, records_root, records_root_res
+                    )
+                    for p in paths
+                }
+            )
+            rel_paths_by_type[rt] = tuple(rt_rels)
+            all_paths.update(rt_rels)
+    all_raised = bool(req_types) and raised_count == len(req_types)
+    return TokenResolution(
+        token=tok,
+        rel_paths_by_type=rel_paths_by_type,
+        rel_paths=frozenset(all_paths),
+        matched_ids=frozenset(),
+        all_raised=all_raised,
+    )
+
+
+def _resolve_token_sqlite(
+    tok: str,
+    root_path: Path,
+    req_types: Tuple[str, ...],
+    meta_to_rt: Dict[str, str],
+    ctx: Any,
+    records_rel_prefix: str,
+) -> TokenResolution:
+    """Resolve one token across ``req_types`` in one indexed SQLite pass via ``artifact_meta.query``."""
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import plans as _plans
+
+    # Deny MATCH_PATH identically to resolve_one().
+    if _is_existing_file_token(tok, root_path):
+        return TokenResolution(
+            token=tok,
+            rel_paths_by_type={},
+            rel_paths=frozenset(),
+            matched_ids=frozenset(),
+            all_raised=False,
+        )
+
+    rel_paths_by_type: Dict[str, Tuple[str, ...]] = {}
+    matched_ids: set[str] = set()
+    remaining_rts: List[str] = list(req_types)
+
+    def _record_rung_hits(
+        hits_by_rt: Dict[str, List[Tuple[str, Optional[str]]]],
+    ) -> None:
+        nonlocal remaining_rts
+        if not hits_by_rt:
+            return
+        next_rem: List[str] = []
+        for rt in remaining_rts:
+            pairs = hits_by_rt.get(rt)
+            if pairs:
+                uniq_paths: set[str] = set()
+                for rel_p, st_id in pairs:
+                    uniq_paths.add(rel_p)
+                    if st_id:
+                        matched_ids.add(st_id)
+                rel_paths_by_type[rt] = tuple(sorted(uniq_paths))
+            else:
+                next_rem.append(rt)
+        remaining_rts = next_rem
+
+    # 1. id6 (only when token matches ID6_RE)
+    if remaining_rts and _core.ID6_RE.match(tok):
+        rem_meta_types = [_META_TYPE_FOR_RECORD[rt] for rt in remaining_rts]
+        rem_meta_set = set(rem_meta_types)
+        qres = _meta.query(project_context=ctx, id6=tok, types=rem_meta_types)
+        hits_by_rt: Dict[str, List[Tuple[str, Optional[str]]]] = {}
+        for st in qres.rows:
+            if st.type not in rem_meta_set or not getattr(st, "valid", 1):
+                continue
+            if _state_id_for_resolve(st) != tok:
+                continue
+            rel_p = _stored_path_to_rel_posix(st.path, records_rel_prefix)
+            if rel_p is None:
+                continue
+            rt = meta_to_rt[st.type]
+            hits_by_rt.setdefault(rt, []).append((rel_p, st.id6 or None))
+        _record_rung_hits(hits_by_rt)
+
+    # 2. setid (including legacy_raw_set for verbatim backticked bullet values)
+    if remaining_rts:
+        rem_meta_types = [_META_TYPE_FOR_RECORD[rt] for rt in remaining_rts]
+        rem_meta_set = set(rem_meta_types)
+        qres = _meta.query(
+            project_context=ctx,
+            set_id=tok,
+            match_legacy_raw_set=True,
+            types=rem_meta_types,
+        )
+        hits_by_rt = {}
+        for st in qres.rows:
+            if st.type not in rem_meta_set or not getattr(st, "valid", 1):
+                continue
+            if _state_set_for_resolve(st) != tok:
+                continue
+            rel_p = _stored_path_to_rel_posix(st.path, records_rel_prefix)
+            if rel_p is None:
+                continue
+            rt = meta_to_rt[st.type]
+            hits_by_rt.setdefault(rt, []).append((rel_p, st.id6 or None))
+        _record_rung_hits(hits_by_rt)
+
+    # 3. status (including plans.LEGACY_MAP reverse aliases and plans.LEGACY_GROUP)
+    if remaining_rts:
+        hits_by_rt = {}
+        if "plans" in remaining_rts and tok == _plans.LEGACY_GROUP:
+            qres_plans = _meta.query(project_context=ctx, types=["ipd"])
+            for st in qres_plans.rows:
+                if st.type != "ipd" or not getattr(st, "valid", 1):
+                    continue
+                if not _state_matches_status(st, tok, "plans"):
+                    continue
+                rel_p = _stored_path_to_rel_posix(st.path, records_rel_prefix)
+                if rel_p is None:
+                    continue
+                hits_by_rt.setdefault("plans", []).append((rel_p, st.id6 or None))
+            other_rts = [rt for rt in remaining_rts if rt != "plans"]
+            if other_rts:
+                other_meta_types = [_META_TYPE_FOR_RECORD[rt] for rt in other_rts]
+                other_meta_set = set(other_meta_types)
+                qres_other = _meta.query(
+                    project_context=ctx, statuses=[tok], types=other_meta_types
+                )
+                for st in qres_other.rows:
+                    if st.type not in other_meta_set or not getattr(st, "valid", 1):
+                        continue
+                    rt = meta_to_rt[st.type]
+                    if not _state_matches_status(st, tok, rt):
+                        continue
+                    rel_p = _stored_path_to_rel_posix(st.path, records_rel_prefix)
+                    if rel_p is None:
+                        continue
+                    hits_by_rt.setdefault(rt, []).append((rel_p, st.id6 or None))
+        else:
+            rem_meta_types = [_META_TYPE_FOR_RECORD[rt] for rt in remaining_rts]
+            rem_meta_set = set(rem_meta_types)
+            status_vals: List[str] = [tok]
+            if "plans" in remaining_rts:
+                for legacy_k, canon_v in _plans.LEGACY_MAP.items():
+                    if canon_v == tok and legacy_k not in status_vals:
+                        status_vals.append(legacy_k)
+            qres = _meta.query(
+                project_context=ctx, statuses=status_vals, types=rem_meta_types
+            )
+            for st in qres.rows:
+                if st.type not in rem_meta_set or not getattr(st, "valid", 1):
+                    continue
+                rt = meta_to_rt[st.type]
+                if not _state_matches_status(st, tok, rt):
+                    continue
+                rel_p = _stored_path_to_rel_posix(st.path, records_rel_prefix)
+                if rel_p is None:
+                    continue
+                hits_by_rt.setdefault(rt, []).append((rel_p, st.id6 or None))
+        _record_rung_hits(hits_by_rt)
+
+    # 4. stem then substring (observing valid=0 rows via include_invalid=True)
+    if remaining_rts:
+        rem_meta_types = [_META_TYPE_FOR_RECORD[rt] for rt in remaining_rts]
+        rem_meta_set = set(rem_meta_types)
+        qres = _meta.query(
+            project_context=ctx,
+            path_contains=tok,
+            types=rem_meta_types,
+            include_invalid=True,
+        )
+        stem_hits_by_rt: Dict[str, List[Tuple[str, Optional[str]]]] = {}
+        sub_hits_by_rt: Dict[str, List[Tuple[str, Optional[str]]]] = {}
+        for st in qres.rows:
+            if st.type not in rem_meta_set or not st.path:
+                continue
+            rel_p = _stored_path_to_rel_posix(st.path, records_rel_prefix)
+            if rel_p is None or not rel_p.endswith(".md"):
+                continue
+            basename = posixpath.basename(rel_p)
+            if basename in _SKIP_NAMES:
+                continue
+            rt = meta_to_rt[st.type]
+            st_id = st.id6 or None
+            if _stem_of(basename) == tok:
+                stem_hits_by_rt.setdefault(rt, []).append((rel_p, st_id))
+            elif tok in basename:
+                sub_hits_by_rt.setdefault(rt, []).append((rel_p, st_id))
+        _record_rung_hits(stem_hits_by_rt)
+        if remaining_rts and sub_hits_by_rt:
+            rem_sub = {
+                rt: sub_hits_by_rt[rt] for rt in remaining_rts if rt in sub_hits_by_rt
+            }
+            _record_rung_hits(rem_sub)
+
+    all_paths = frozenset(p for paths in rel_paths_by_type.values() for p in paths)
+    return TokenResolution(
+        token=tok,
+        rel_paths_by_type=rel_paths_by_type,
+        rel_paths=all_paths,
+        matched_ids=frozenset(matched_ids),
+        all_raised=False,
+    )
+
+
+def resolve_tokens_across_types(
+    repo_root: Path,
+    record_types: Sequence[str],
+    tokens: Sequence[str],
+) -> BatchSelectorResolution:
+    """Resolve ``tokens`` once across ``record_types`` using SQLite when eligible.
+
+    On metadata-v2 repositories (a ``meta/`` directory exists under ``records_root``, all requested
+    ``record_types`` are indexed in ``_META_TYPE_FOR_RECORD``, and no traversal override is active),
+    each unique token resolves in one indexed SQLite pass through ``artifact_meta.query`` with zero
+    ``_iter_paths`` filesystem walks while preserving exact per-type precedence
+    (``id6 -> setid -> status -> stem -> substring``, denying ``MATCH_PATH``). Runs inside
+    ``artifact_meta.scan_once()`` and ``artifact_meta.ephemeral_if_uninitialized()`` so standalone
+    calls stay read-only and reuse one connection and freshness check.
+
+    When SQLite resolution is ineligible, falls back to at most one ``resolve_selectors`` pass per
+    ``(token, record_type)`` and records per-token error status in that same pass.
+    """
+    req_types: Tuple[str, ...] = tuple(
+        dict.fromkeys(str(rt) for rt in record_types if str(rt))
+    )
+    clean_tokens: List[str] = []
+    seen_toks: set[str] = set()
+    for raw_t in tokens:
+        tok = str(raw_t).strip()
+        if tok and tok not in seen_toks:
+            seen_toks.add(tok)
+            clean_tokens.append(tok)
+    tok_tuple = tuple(clean_tokens)
+
+    if not tok_tuple:
+        return BatchSelectorResolution(
+            record_types=req_types,
+            tokens=(),
+            by_token={},
+            used_sqlite=False,
+        )
+
+    if not req_types:
+        empty_by_token: Dict[str, TokenResolution] = {
+            tok: TokenResolution(
+                token=tok,
+                rel_paths_by_type={},
+                rel_paths=frozenset(),
+                matched_ids=frozenset(),
+                all_raised=False,
+            )
+            for tok in tok_tuple
+        }
+        return BatchSelectorResolution(
+            record_types=(),
+            tokens=tok_tuple,
+            by_token=empty_by_token,
+            used_sqlite=False,
+        )
+
+    root_path = Path(repo_root)
+    try:
+        repo_root_res = root_path.resolve()
+    except OSError:
+        repo_root_res = root_path
+
+    ctx: Any = None
+    records_root: Optional[Path] = None
+    has_tree = False
+    try:
+        ctx, records_root, _scan_repo, has_tree = _resolve_selector_meta_context(
+            root_path
+        )
+    except Exception:
+        has_tree = False
+
+    records_root_res: Optional[Path] = None
+    records_rel_prefix = ".aw/records"
+    if records_root is not None:
+        try:
+            records_root_res = records_root.resolve()
+        except OSError:
+            records_root_res = records_root
+        try:
+            rel_p = records_root_res.relative_to(repo_root_res).as_posix()
+            records_rel_prefix = "" if rel_p == "." else rel_p
+        except ValueError:
+            records_rel_prefix = ".aw/records"
+
+    sqlite_eligible = (
+        not _INCLUDE_IGNORED_DIRS
+        and _MAX_DEPTH is None
+        and all(rt in _META_TYPE_FOR_RECORD for rt in req_types)
+        and has_tree
+        and records_root is not None
+        and (records_root / "meta").is_dir()
+    )
+
+    by_token: Dict[str, TokenResolution] = {}
+    if sqlite_eligible:
+        from agent_workflows import artifact_meta as _meta
+
+        meta_to_rt = {_META_TYPE_FOR_RECORD[rt]: rt for rt in req_types}
+        with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+            for tok in tok_tuple:
+                try:
+                    by_token[tok] = _resolve_token_sqlite(
+                        tok,
+                        root_path,
+                        req_types,
+                        meta_to_rt,
+                        ctx,
+                        records_rel_prefix,
+                    )
+                except Exception:
+                    by_token[tok] = _resolve_token_fallback(
+                        tok,
+                        root_path,
+                        repo_root_res,
+                        records_root,
+                        records_root_res,
+                        req_types,
+                    )
+        return BatchSelectorResolution(
+            record_types=req_types,
+            tokens=tok_tuple,
+            by_token=by_token,
+            used_sqlite=True,
+        )
+
+    for tok in tok_tuple:
+        by_token[tok] = _resolve_token_fallback(
+            tok,
+            root_path,
+            repo_root_res,
+            records_root,
+            records_root_res,
+            req_types,
+        )
+    return BatchSelectorResolution(
+        record_types=req_types,
+        tokens=tok_tuple,
+        by_token=by_token,
+        used_sqlite=False,
+    )

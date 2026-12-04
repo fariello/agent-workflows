@@ -5742,7 +5742,24 @@ def query(
     include_fields: bool = False,
     **filters,
 ) -> QueryResult:
-    """Query metadata cache with typed filters. Returns QueryResult."""
+    """Query metadata cache with typed filters. Returns QueryResult.
+
+    Supported filters (all bound through parameterized SQLite placeholders):
+      - ``id6``: exact artifact ``id6`` match.
+      - ``type`` / ``types``: exact type or sequence of canonical ``SUPPORTED_TYPES``
+        (an empty ``types`` sequence short-circuits to an empty ``QueryResult``).
+      - ``status`` / ``statuses``: exact status or sequence of status strings matching
+        ``a.status`` or ``a.legacy_raw_status`` (an empty ``statuses`` sequence
+        short-circuits to an empty ``QueryResult``).
+      - ``set_id`` / ``set``: exact ``a.set_id`` match; pass ``match_legacy_raw_set=True``
+        to match ``(a.set_id = ? OR a.legacy_raw_set = ?)``.
+      - ``order_nn`` / ``order``: exact integer order match.
+      - ``path``: exact path lookup in ``artifact_paths``.
+      - ``path_contains``: non-empty case-sensitive substring match via ``INSTR(a.path, ?) > 0``.
+      - ``depends_on``: dependency target ``id6`` match.
+      - ``latest_gate_review_of``: subject ``id6`` with a gate review.
+      - ``include_invalid``: when ``True``, include ``valid = 0`` rows (defaults to ``False``).
+    """
     ctx = project_context or _proj_ctx.resolve_project_context()
     records_root = Path(ctx.logical_roots["records"])
     state_root = Path(ctx.logical_roots["state"])
@@ -5758,7 +5775,8 @@ def query(
             repo_root=scan_repo,
         )
 
-        where_clauses: List[str] = ["a.valid = 1"]
+        include_invalid = bool(filters.get("include_invalid", False))
+        where_clauses: List[str] = [] if include_invalid else ["a.valid = 1"]
         params: List[Any] = []
 
         # Map supported filters
@@ -5770,16 +5788,48 @@ def query(
             where_clauses.append("a.type = ?")
             params.append(filters["type"])
 
+        if "types" in filters and filters["types"] is not None:
+            raw_types = filters["types"]
+            types_list = [raw_types] if isinstance(raw_types, str) else list(raw_types)
+            if not types_list:
+                incomplete_rows = conn.execute(
+                    "SELECT id6 FROM artifacts WHERE valid = 0"
+                ).fetchall()
+                return QueryResult([], [ir[0] for ir in incomplete_rows])
+            placeholders = ", ".join("?" for _ in types_list)
+            where_clauses.append(f"a.type IN ({placeholders})")
+            params.extend(types_list)
+
         if "status" in filters:
             where_clauses.append("a.status = ?")
             params.append(filters["status"])
 
-        if "set_id" in filters:
-            where_clauses.append("a.set_id = ?")
-            params.append(filters["set_id"])
-        elif "set" in filters:
-            where_clauses.append("a.set_id = ?")
-            params.append(filters["set"])
+        if "statuses" in filters and filters["statuses"] is not None:
+            raw_statuses = filters["statuses"]
+            statuses_list = (
+                [raw_statuses] if isinstance(raw_statuses, str) else list(raw_statuses)
+            )
+            if not statuses_list:
+                incomplete_rows = conn.execute(
+                    "SELECT id6 FROM artifacts WHERE valid = 0"
+                ).fetchall()
+                return QueryResult([], [ir[0] for ir in incomplete_rows])
+            placeholders = ", ".join("?" for _ in statuses_list)
+            where_clauses.append(
+                f"(a.status IN ({placeholders}) OR a.legacy_raw_status IN ({placeholders}))"
+            )
+            params.extend(statuses_list)
+            params.extend(statuses_list)
+
+        match_legacy_raw_set = bool(filters.get("match_legacy_raw_set", False))
+        if "set_id" in filters or "set" in filters:
+            set_val = filters["set_id"] if "set_id" in filters else filters["set"]
+            if match_legacy_raw_set:
+                where_clauses.append("(a.set_id = ? OR a.legacy_raw_set = ?)")
+                params.extend([set_val, set_val])
+            else:
+                where_clauses.append("a.set_id = ?")
+                params.append(set_val)
 
         if "order_nn" in filters:
             where_clauses.append("a.order_nn = ?")
@@ -5794,6 +5844,10 @@ def query(
             )
             params.append(filters["path"])
 
+        if "path_contains" in filters and filters["path_contains"]:
+            where_clauses.append("INSTR(a.path, ?) > 0")
+            params.append(str(filters["path_contains"]))
+
         if "depends_on" in filters:
             where_clauses.append(
                 "EXISTS (SELECT 1 FROM dependencies d WHERE d.dependent_id6 = a.id6 AND d.target_id6 = ?)"
@@ -5807,12 +5861,13 @@ def query(
             )
             params.append(subj_id)
 
+        where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
         sql = f"""SELECT a.id6, a.type, a.path, a.disposition, a.status, a.title, a.short_description,
                          a.set_id, a.order_nn, a.filename_date, a.created_day, a.created_at, a.updated_at,
                          a.last_history_day, a.last_seq, a.valid, a.defect, a.id_derived,
                          a.legacy_raw_status, a.legacy_raw_set
                   FROM artifacts a
-                  WHERE {" AND ".join(where_clauses)}
+                  {where_sql}
                   ORDER BY a.set_id, a.order_nn, a.id6"""
 
         rows = conn.execute(sql, params).fetchall()

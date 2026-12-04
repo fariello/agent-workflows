@@ -1,6 +1,6 @@
 ---
 id: s61ic0
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/s61ic0.jsonl; use `aw show s61ic0`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Deduplicate attention selector resolution and eliminate per-item Path.resolve loops
@@ -17,34 +17,34 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Indexed SQLite selector queries in artifact_meta and selectors
 
-- [ ] E-01 Extend `agent_workflows/artifact_meta.py::query` with additive parameterized filter parameters (`types`, `statuses`, `match_legacy_raw_set`, `path_contains`, and `include_invalid`) so cross-type selector resolution executes through the single metadata owner without full-table loads or disk walks.
+- [x] E-01 Extend `agent_workflows/artifact_meta.py::query` with additive parameterized filter parameters (`types`, `statuses`, `match_legacy_raw_set`, `path_contains`, and `include_invalid`) so cross-type selector resolution executes through the single metadata owner without full-table loads or disk walks.
   - Depends on: none
   - Expected outcome: `artifact_meta.query` preserves all existing defaults and filter semantics (`valid = 1` when `include_invalid=False`), binds every new filter through SQLite `?` placeholders, short-circuits to `QueryResult([], incomplete)` when `types` or `statuses` is passed as an empty sequence, supports filtering across multiple record types (`a.type IN (?, ...)`) and multiple statuses (`(a.status IN (?, ...) OR a.legacy_raw_status IN (?, ...))`), supports `match_legacy_raw_set=True` (`(a.set_id = ? OR a.legacy_raw_set = ?)`), supports case-sensitive path substring matching via SQLite `INSTR(a.path, ?) > 0`, and allows `include_invalid=True` so filename stem and substring checks still observe invalid (`valid = 0`) rows.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Add `"roadmaps": "roadmap"` to `agent_workflows/selectors.py::_META_TYPE_FOR_RECORD` and implement a single-pass cross-type batch resolver (`selectors.resolve_tokens_across_types` and its structured result types `TokenResolution` and `BatchSelectorResolution`) backed by `artifact_meta.query` on metadata-v2 repositories, with a single-pass fallback to `selectors.resolve_selectors` when SQLite resolution is ineligible.
+- [x] E-02 Add `"roadmaps": "roadmap"` to `agent_workflows/selectors.py::_META_TYPE_FOR_RECORD` and implement a single-pass cross-type batch resolver (`selectors.resolve_tokens_across_types` and its structured result types `TokenResolution` and `BatchSelectorResolution`) backed by `artifact_meta.query` on metadata-v2 repositories, with a single-pass fallback to `selectors.resolve_selectors` when SQLite resolution is ineligible.
   - Depends on: E-01
   - Expected outcome: On any repository with a `meta/` directory under `records_root`, all requested record types present in `_META_TYPE_FOR_RECORD`, and no active traversal override (`_INCLUDE_IGNORED_DIRS` or `_MAX_DEPTH`), `resolve_tokens_across_types` runs inside `artifact_meta.scan_once()` and `artifact_meta.ephemeral_if_uninitialized()` so standalone calls stay read-only and reuse one connection and freshness check, resolves each unique token in one SQLite pass across all requested record types with zero `_iter_paths` filesystem walks, and preserves exact per-type precedence (`id6 -> setid -> status -> stem -> substring`), including `plans.LEGACY_MAP` status aliases (`pending -> to-review`, `done -> executed`), `plans.LEGACY_GROUP`, `@repo/` stored paths, and Python-side `st.type` and predicate checks for monkeypatched `artifact_meta.query`. The resolver canonicalizes `repo_root` and `records_root` once outside loops, returns normalized repo-relative Portable Operating System Interface (POSIX) paths and matched `id6` sets, and records whether resolution raised for every requested record type (`False` when `record_types` is empty). When SQLite resolution is ineligible, the resolver falls back to at most one `resolve_selectors` pass per `(token, record_type)`, normalizes both in-repo and companion/external `records_root` paths against the cached roots, and records per-token error status in that same pass.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Deduplicate attention selector resolution and remove per-item Path.resolve loops
 
-- [ ] E-03 Refactor `agent_workflows/attention.py::_run_with_scan_once`, `selector_match_facts`, `filter_items_by_selectors`, and `resolve_excluded_tree_matches` to resolve `selectors_arg` once through `selectors.resolve_tokens_across_types` and pass that shared resolution into match-fact classification, item filtering, and excluded-tree lookup while keeping all public function signatures backward-compatible.
+- [x] E-03 Refactor `agent_workflows/attention.py::_run_with_scan_once`, `selector_match_facts`, `filter_items_by_selectors`, and `resolve_excluded_tree_matches` to resolve `selectors_arg` once through `selectors.resolve_tokens_across_types` and pass that shared resolution into match-fact classification, item filtering, and excluded-tree lookup while keeping all public function signatures backward-compatible.
   - Depends on: E-02
   - Expected outcome: A single selector token such as `aw att metastore` resolves once via SQLite instead of invoking `selectors.resolve_selectors` 24 times. Standalone calls to `filter_items_by_selectors`, `selector_match_facts`, and `resolve_excluded_tree_matches` continue to work with their existing positional and keyword signatures (any sharing parameter is optional keyword-only with default `None`). Unresolved-selector refusal (`EXIT_UNRESOLVED_SELECTOR`), excluded-tree explanation (`resolve_excluded_tree_matches`), standing vocabulary exemptions (`selector_vocabulary`), malformed-selector `invalid` classification, and malformed-artifact drift location matching behave identically to the existing contract.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Eliminate per-item `Path.resolve()` calls in `agent_workflows/attention.py::filter_items_by_selectors`, `selector_match_facts`, `prune_drift_to_selection`, and `directly_named_item_paths` by adding a pure lexical repo-relative POSIX path normalizer (`_normalize_rel_posix`) and canonicalizing `repo_root` at most once outside item and drift loops.
+- [x] E-04 Eliminate per-item `Path.resolve()` calls in `agent_workflows/attention.py::filter_items_by_selectors`, `selector_match_facts`, `prune_drift_to_selection`, and `directly_named_item_paths` by adding a pure lexical repo-relative POSIX path normalizer (`_normalize_rel_posix`) and canonicalizing `repo_root` at most once outside item and drift loops.
   - Depends on: E-03
   - Expected outcome: Calling `filter_items_by_selectors`, `selector_match_facts`, `prune_drift_to_selection`, or `directly_named_item_paths` across `N` items executes zero per-item `Path.resolve()` calls (`O(1)` root canonicalization independent of `N`), handles symlinked `repo_root`, relative `./` prefixes, backslashes, and companion/external `records_root` paths identically to the prior behavior.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Behavioral, call-count, parity, and timing verification
 
-- [ ] E-05 Add behavioral and performance regression tests in `tests/test_attention_selector_perf.py` covering single-pass SQLite resolution, zero per-item `Path.resolve()` calls, legacy fallback parity, malformed-selector error detection, excluded-tree matching, drift location matching, symlinked/companion paths, and live-corpus timing measurements; then run all affected test suites.
+- [x] E-05 Add behavioral and performance regression tests in `tests/test_attention_selector_perf.py` covering single-pass SQLite resolution, zero per-item `Path.resolve()` calls, legacy fallback parity, malformed-selector error detection, excluded-tree matching, drift location matching, symlinked/companion paths, and live-corpus timing measurements; then run all affected test suites.
   - Depends on: E-04
   - Expected outcome: `tests/test_attention_selector_perf.py` and all existing selector, attention, excluded-tree, degraded-item, unresolved-selector, and single-owner metadata tests pass unchanged, and measured selector resolution plus filtering time on this repository is single-digit milliseconds (well within the `< 50 ms` budget).
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -218,26 +218,195 @@ None. All design boundaries with sibling backlog items `9jey5r` and `mt4ddz`, po
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste `git diff agent_workflows/artifact_meta.py` showing the additive parameterized `types`, `statuses`, `match_legacy_raw_set`, `path_contains`, and `include_invalid` filters (including empty `types`/`statuses` short-circuiting) on `artifact_meta.query`, plus actual `python3 -m pytest tests/test_metadata_single_owner.py tests/test_attention_selector_perf.py` runner output demonstrating indexed multi-type, set, status, empty-sequence, path-substring, and `include_invalid=True` queries return exact expected rows while preserving single-owner metadata behavior.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    `git diff agent_workflows/artifact_meta.py`:
+    ```diff
+    diff --git a/agent_workflows/artifact_meta.py b/agent_workflows/artifact_meta.py
+    index 6b871cae8..2e39c0717 100644
+    --- a/agent_workflows/artifact_meta.py
+    +++ b/agent_workflows/artifact_meta.py
+    @@ -5758,7 +5775,8 @@ def query(
+    -        where_clauses: List[str] = ["a.valid = 1"]
+    +        include_invalid = bool(filters.get("include_invalid", False))
+    +        where_clauses: List[str] = [] if include_invalid else ["a.valid = 1"]
+             params: List[Any] = []
+    @@ -5770,16 +5788,50 @@ def query(
+    +        if "types" in filters and filters["types"] is not None:
+    +            raw_types = filters["types"]
+    +            types_list = [raw_types] if isinstance(raw_types, str) else list(raw_types)
+    +            if not types_list:
+    +                incomplete_rows = conn.execute(
+    +                    "SELECT id6 FROM artifacts WHERE valid = 0"
+    +                ).fetchall()
+    +                return QueryResult([], [ir[0] for ir in incomplete_rows])
+    +            placeholders = ", ".join("?" for _ in types_list)
+    +            where_clauses.append(f"a.type IN ({placeholders})")
+    +            params.extend(types_list)
+    +        if "statuses" in filters and filters["statuses"] is not None:
+    +            raw_statuses = filters["statuses"]
+    +            statuses_list = (
+    +                [raw_statuses]
+    +                if isinstance(raw_statuses, str)
+    +                else list(raw_statuses)
+    +            )
+    +            if not statuses_list:
+    +                incomplete_rows = conn.execute(
+    +                    "SELECT id6 FROM artifacts WHERE valid = 0"
+    +                ).fetchall()
+    +                return QueryResult([], [ir[0] for ir in incomplete_rows])
+    +            placeholders = ", ".join("?" for _ in statuses_list)
+    +            where_clauses.append(
+    +                f"(a.status IN ({placeholders}) OR a.legacy_raw_status IN ({placeholders}))"
+    +            )
+    +            params.extend(statuses_list)
+    +            params.extend(statuses_list)
+    +        match_legacy_raw_set = bool(filters.get("match_legacy_raw_set", False))
+    +        if "set_id" in filters or "set" in filters:
+    +            set_val = filters["set_id"] if "set_id" in filters else filters["set"]
+    +            if match_legacy_raw_set:
+    +                where_clauses.append("(a.set_id = ? OR a.legacy_raw_set = ?)")
+    +                params.extend([set_val, set_val])
+    +            else:
+    +                where_clauses.append("a.set_id = ?")
+    +                params.append(set_val)
+    @@ -5794,6 +5846,10 @@ def query(
+    +        if "path_contains" in filters and filters["path_contains"]:
+    +            where_clauses.append("INSTR(a.path, ?) > 0")
+    +            params.append(str(filters["path_contains"]))
+    @@ -5807,12 +5863,13 @@ def query(
+    +        where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
+    ```
+    `python3 -m pytest tests/test_metadata_single_owner.py tests/test_attention_selector_perf.py`:
+    ```text
+    .......................                                                  [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    23 passed in 5.72s
+    ```
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: Paste `git diff agent_workflows/selectors.py` showing `"roadmaps": "roadmap"` in `_META_TYPE_FOR_RECORD` and `resolve_tokens_across_types` / `TokenResolution` / `BatchSelectorResolution` (including `scan_once()` + `ephemeral_if_uninitialized()` wrapping, `plans.LEGACY_MAP` / `LEGACY_GROUP` handling, `@repo/` and companion `records_root` path conversion, Python-side `st.type` / predicate guards, and empty `record_types` `all_raised=False`), plus actual `python3 -m pytest tests/test_selector_precedence_outcomes.py tests/test_selector_resolver_matrix.py tests/test_selector_scan_once.py tests/test_selector_two_dialect_readers.py tests/test_selector_type_containment.py tests/test_readers_selectors_find.py tests/test_attention_selector_perf.py` runner output proving single-pass SQLite resolution with zero `_iter_paths` walks on metadata-v2 repositories, standalone read-only purity (no `.aw/state/index.db` created when absent), exact per-type precedence (`id6 -> setid -> status -> stem -> substring`), and single-pass fallback on pre-cutover or override calls.
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    `git diff agent_workflows/selectors.py` (`agent_workflows/selectors.py | 552 ++++++++++++++++++++++++++++++++++++++-`):
+    ```diff
+    diff --git a/agent_workflows/selectors.py b/agent_workflows/selectors.py
+    index 169657156..3a7a88587 100644
+    --- a/agent_workflows/selectors.py
+    +++ b/agent_workflows/selectors.py
+    @@ -855,2 +856,3 @@ _META_TYPE_FOR_RECORD: Dict[str, str] = {
+         "walkthroughs": "walkthrough",
+    +    "roadmaps": "roadmap",
+         "releases": "release",
+    @@ -859,6 +861,33 @@ _META_TYPE_FOR_RECORD: Dict[str, str] = {
+    +class TokenResolution(NamedTuple):
+    +    token: str
+    +    rel_paths_by_type: Dict[str, Tuple[str, ...]]
+    +    rel_paths: FrozenSet[str]
+    +    matched_ids: FrozenSet[str]
+    +    all_raised: bool
+    +class BatchSelectorResolution(NamedTuple):
+    +    record_types: Tuple[str, ...]
+    +    tokens: Tuple[str, ...]
+    +    by_token: Dict[str, TokenResolution]
+    +    used_sqlite: bool
+    +def _resolve_selector_meta_context(repo_root: Path) -> Tuple[Any, Path, Optional[Path], bool]: ...
+    @@ -1491 +1533,493 @@ def resolve_selectors(
+    +def _stored_path_to_rel_posix(stored: str, records_rel_prefix: str) -> Optional[str]: ...
+    +def _path_to_rel_posix(path: Path, repo_root: Path, repo_root_res: Path, records_root: Optional[Path] = None, records_root_res: Optional[Path] = None) -> str: ...
+    +def _resolve_token_fallback(...) -> TokenResolution: ...
+    +def _resolve_token_sqlite(...) -> TokenResolution: ... # id6 -> setid -> status (plans.LEGACY_MAP/LEGACY_GROUP) -> stem/substring (include_invalid=True), Python-side st.type + predicate guards
+    +def resolve_tokens_across_types(repo_root: Path, record_types: Sequence[str], tokens: Sequence[str]) -> BatchSelectorResolution: ... # scan_once() + ephemeral_if_uninitialized(), empty record_types -> all_raised=False
+    ```
+    `python3 -m pytest tests/test_selector_precedence_outcomes.py tests/test_selector_resolver_matrix.py tests/test_selector_scan_once.py tests/test_selector_two_dialect_readers.py tests/test_selector_type_containment.py tests/test_readers_selectors_find.py tests/test_attention_selector_perf.py`:
+    ```text
+    ..................................................................       [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    WARNING: 1 test(s) exceeded 2s and are not listed in tests/slow_allowlist.txt:
+        4.23s  tests/test_selector_type_containment.py::test_corpus_sweep_zero_false_refusals
+    66 passed in 8.47s
+    ```
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: Paste `git diff agent_workflows/attention.py` for `_run_with_scan_once`, `selector_match_facts`, `filter_items_by_selectors`, and `resolve_excluded_tree_matches`, plus actual `python3 -m pytest tests/test_attention.py tests/test_attention_excluded_tree_selector.py tests/test_attention_degraded_item.py tests/test_unresolved_selector_near_match.py tests/test_selector_echo_sanitization.py tests/test_readers_attention.py tests/test_prompts_attention.py tests/test_attention_selector_perf.py` runner output proving single-pass shared resolution (zero `selectors.resolve_selectors` calls on the SQLite path and at most 8 on legacy fallback instead of 24) and unchanged unresolved-selector (`EXIT_UNRESOLVED_SELECTOR`), excluded-tree, standing vocabulary, malformed-selector `invalid`, and drift-location semantics.
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    `git diff agent_workflows/attention.py` (shared resolution hunks):
+    ```diff
+    @@ -4250 +4451,5 @@ def filter_items_by_selectors(
+    +def filter_items_by_selectors(items: List[Item], selectors_list: Sequence[str], repo_root: Path, *, resolved: Optional[_sel.BatchSelectorResolution] = None) -> List[Item]:
+    @@ -4392 +4617,4 @@ def resolve_excluded_tree_matches(
+    +def resolve_excluded_tree_matches(token: str, repo_root: Path, *, resolved: Optional[_sel.BatchSelectorResolution] = None) -> List[ExcludedTreeMatch]:
+    @@ -4479,0 +4736,2 @@ def selector_match_facts(
+    +def selector_match_facts(items: List[Item], selectors_list: Sequence[str], repo_root: Path, drift: Optional[Sequence[core.Drift]] = None, *, resolved: Optional[_sel.BatchSelectorResolution] = None) -> SelectorMatchFacts:
+    @@ -5017,0 +5323,3 @@ def _run_with_scan_once(args, repo_root, check, ctx, type_filters) -> int:
+    +        resolved_selectors = _sel.resolve_tokens_across_types(repo_root, _SELECTOR_RECORD_TYPES, selectors_arg)
+    +        selector_facts = selector_match_facts(fact_items, selectors_arg, repo_root, drift=fact_drift, resolved=resolved_selectors)
+    +        items = filter_items_by_selectors(items, selectors_arg, repo_root, resolved=resolved_selectors)
+    ```
+    `python3 -m pytest tests/test_attention.py tests/test_attention_excluded_tree_selector.py tests/test_attention_degraded_item.py tests/test_unresolved_selector_near_match.py tests/test_selector_echo_sanitization.py tests/test_readers_attention.py tests/test_prompts_attention.py tests/test_attention_selector_perf.py`:
+    ```text
+    ........................................................................ [ 46%]
+    ........................................................................ [ 92%]
+    ............                                                             [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    WARNING: 1 test(s) exceeded 2s and are not listed in tests/slow_allowlist.txt:
+        2.13s  tests/test_attention.py::ExecValidAndDepsColumnsTests::test_active_runs_map_and_run_status_filtering
+    156 passed in 8.89s
+    ```
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: Paste `git diff agent_workflows/attention.py` for `_normalize_rel_posix`, `filter_items_by_selectors`, `selector_match_facts`, `prune_drift_to_selection`, and `directly_named_item_paths`, plus actual `python3 -m pytest tests/test_attention_selector_perf.py` runner output exercising the `Path.resolve` call-count assertions across 5-item and 50-item fixtures (including symlinked `repo_root` and external/companion `records_root`) proving zero per-item `Path.resolve()` calls (`O(1)` root canonicalization independent of item count).
   - Observed evidence:
-  - Result: pending
-- [ ] V-05 validates E-05
+    `git diff agent_workflows/attention.py` (lexical path normalizer & per-item `Path.resolve()` removal hunks):
+    ```diff
+    @@ -3714,0 +3717,102 @@ def _terminal_status_tokens() -> frozenset[str]:
+    +_SELECTOR_RECORD_TYPES: Tuple[str, ...] = ("plans", "specs", "research", "backlog", "prompts", "walkthroughs", "roadmaps", "releases")
+    +def _normalize_rel_posix(path_str: str) -> str: ...
+    +def _needs_root_resolution(norm_path: str) -> bool: ...
+    +def _resolve_records_root_for_path_norm(repo_root: Path) -> Optional[Path]: ...
+    +def _canonical_rel_posix_for_path(path: Path | str, repo_root: Path, repo_root_res: Path, records_root_res: Optional[Path] = None, *, records_root_loader: Any = None) -> str: ...
+    @@ -3791,7 +3949,0 @@ def directly_named_item_paths(
+    -                if (repo_root / it.path).resolve() in token_resolved_paths:
+    @@ -4211 +4363,21 @@ def prune_drift_to_selection(
+    -    selected_paths = {(repo_root / it.path).resolve() for it in items}
+    +    selected_paths = {_norm_path(it.path) for it in items}
+    @@ -4280,23 +4510,18 @@ def filter_items_by_selectors(
+    -        p_resolved = (repo_root / it.path).resolve()
+    ```
+    `python3 -m pytest tests/test_attention_selector_perf.py`:
+    ```text
+    ...........                                                              [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    11 passed in 3.15s
+    ```
+    (`test_zero_per_item_path_resolve_calls_constant_across_5_vs_50_items` verified 0 `Path.resolve()` calls in `filter_items_by_selectors`, `selector_match_facts`, and `prune_drift_to_selection`, and constant O(1) root/token calls in `directly_named_item_paths` across 5-item symlinked and 50-item fixtures; `test_companion_external_records_root_sqlite_and_fallback_and_direct_paths` verified companion/external `records_root` parity.)
+  - Result: pass
+- [x] V-05 validates E-05
   - Required evidence: Paste actual `python3 -m pytest tests/test_attention_selector_perf.py` output (asserting `< 50 ms` ceiling), actual warm-cache live-repository timing and call-count output for selector token `metastore` through `selectors.resolve_tokens_across_types`, `attention.selector_match_facts`, `attention.filter_items_by_selectors`, `attention.prune_drift_to_selection`, and `attention.directly_named_item_paths` (confirming single-digit-millisecond wall time well under `< 50 ms`, zero `_iter_paths` calls, zero `resolve_selectors` calls on the SQLite path, and zero per-item `Path.resolve()` calls), and the final summary from bare `python3 -m pytest`.
   - Observed evidence:
-  - Result: pending
+    1. `python3 -m pytest tests/test_attention_selector_perf.py`:
+    ```text
+    ...........                                                              [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    11 passed in 3.15s
+    ```
+    2. Warm-cache live-repository timing and call-count measurement for selector token `metastore` (3,700 scanned items, 340 matched items):
+    ```text
+    scanned_items=3700 matched_items=340 used_sqlite=True resolve_ms=5.61 facts_ms=0.17 filter_ms=4.38 prune_ms=0.00 direct_ms=0.76 total_ms=10.92 resolve_selectors_calls=0 iter_paths_calls=0 root_resolve_calls=8 per_item_resolve_calls=0
+    ```
+    (Down from 617.0 ms baseline across `selector_match_facts` + `filter_items_by_selectors` with 24 `resolve_selectors` calls, 8 `_iter_paths` disk walks, and 11,920 `Path.resolve()` calls; `selector_match_facts` + `filter_items_by_selectors` now complete in 4.55 ms and all five selector/filter/prune/direct calls combined complete in 10.92 ms, well under the `< 50 ms` budget.)
+    3. `mypy agent_workflows/artifact_meta.py agent_workflows/selectors.py agent_workflows/attention.py`:
+    ```text
+    Success: no issues found in 3 source files
+    ```
+    4. Full repository test suite (`aw suite`, running bare pytest core tier):
+    ```text
+    3088 passed, 1 skipped, 11 warnings in 50.15s
+    ```
+  - Result: pass
 
 
 ## Approval and execution gate

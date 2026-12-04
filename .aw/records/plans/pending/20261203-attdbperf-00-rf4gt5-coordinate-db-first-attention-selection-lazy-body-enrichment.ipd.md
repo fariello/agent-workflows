@@ -70,6 +70,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - Deduplicating `attention.py` selector resolution (`selectors.resolve_tokens_across_types`) and eliminating per-item `Path.resolve()` in selector loops (backlog `5x14bs`).
   - Carrier: s61ic0
+  - Carrier-Evidence: .aw/records/plans/executed/20261203-attselperf-01-s61ic0-deduplicate-attention-selector-resolution-and-eliminate-per.ipd.md
 - Removing N+1 `artifact_meta.read` calls in `check_engine.py`, caching root resolution and table columns in `artifact_meta.py`, and scoping advisory warning checks in `attention.py` (backlog `9jey5r`).
   - Carrier: 9pjh3j
 - Skipping per-file `stat()` freshness checks on unchanged directories inside `artifact_meta.check_freshness`, which would miss Portable Operating System Interface (`POSIX`) in-place file edits and violate `spec 4sd62s` 4.5.

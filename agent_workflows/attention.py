@@ -15,10 +15,12 @@ no timestamps/mtime/locale; `last_history_at` parsed from history, never mtime.
 
 from __future__ import annotations
 
+import contextlib
 import contextvars
 import functools
 import json
 import os
+import posixpath
 import re
 import sys
 from datetime import date, datetime, timezone
@@ -3712,6 +3714,108 @@ def _terminal_status_tokens() -> frozenset[str]:
     return frozenset(tokens)
 
 
+_SELECTOR_RECORD_TYPES: Tuple[str, ...] = (
+    "plans",
+    "specs",
+    "research",
+    "backlog",
+    "prompts",
+    "walkthroughs",
+    "roadmaps",
+    "releases",
+)
+
+
+def _normalize_rel_posix(path_str: str) -> str:
+    """Lexically normalize a repo-relative path string to POSIX form with zero filesystem calls.
+
+    Converts backslashes to ``/`` and collapses ``./`` and ``..`` via ``posixpath.normpath``
+    while preserving leading dot-directories such as ``.aw/`` and ``.agents/``.
+    """
+    if not path_str:
+        return ""
+    s = path_str if isinstance(path_str, str) else str(path_str)
+    if (
+        "\\" not in s
+        and "//" not in s
+        and "/." not in s
+        and not s.startswith(("./", "../"))
+        and s not in (".", "..")
+        and not s.endswith("/")
+    ):
+        return s
+    norm = posixpath.normpath(s.replace("\\", "/"))
+    return "" if norm == "." else norm
+
+
+def _needs_root_resolution(norm_path: str) -> bool:
+    """True when a lexically normalized path is absolute or escapes upward via ``..``."""
+    if not norm_path:
+        return False
+    return (
+        norm_path.startswith("/")
+        or (len(norm_path) >= 2 and norm_path[1] == ":")
+        or norm_path == ".."
+        or norm_path.startswith("../")
+    )
+
+
+def _resolve_records_root_for_path_norm(repo_root: Path) -> Optional[Path]:
+    """Resolve the project's ``records_root`` once when normalizing companion/external paths."""
+    try:
+        from agent_workflows.project_context import project_records_dir
+
+        return project_records_dir(Path(repo_root)).resolve()
+    except Exception:
+        return None
+
+
+def _canonical_rel_posix_for_path(
+    path: Path | str,
+    repo_root: Path,
+    repo_root_res: Path,
+    records_root_res: Optional[Path] = None,
+    *,
+    records_root_loader: Any = None,
+) -> str:
+    """Normalize a path against pre-resolved ``repo_root`` and optional ``records_root``.
+
+    Maps paths inside an external/companion ``records_root_res`` to ``.aw/records/<rel>`` to
+    match :func:`artifact_core.repo_relative_posix`, without issuing per-item ``Path.resolve()``.
+    """
+    raw = str(path)
+    if not raw:
+        return ""
+    norm = _normalize_rel_posix(raw)
+    if not _needs_root_resolution(norm):
+        return norm
+
+    if norm == ".." or norm.startswith("../"):
+        p_lex = Path(os.path.normpath(os.path.join(str(repo_root_res), raw)))
+    else:
+        p_lex = Path(os.path.normpath(raw))
+
+    repo_lex = Path(os.path.normpath(str(repo_root)))
+    for root_cand in (repo_lex, repo_root_res):
+        if root_cand.is_absolute():
+            try:
+                return _normalize_rel_posix(p_lex.relative_to(root_cand).as_posix())
+            except ValueError:
+                pass
+
+    rec_res = records_root_res
+    if rec_res is None and records_root_loader is not None:
+        rec_res = records_root_loader()
+    if rec_res is not None and rec_res.is_absolute():
+        try:
+            rel = p_lex.relative_to(rec_res).as_posix()
+            return _normalize_rel_posix(f".aw/records/{rel}")
+        except ValueError:
+            pass
+
+    return norm
+
+
 def directly_named_item_paths(
     items: Sequence[Item],
     selectors_list: Sequence[str],
@@ -3732,13 +3836,45 @@ def directly_named_item_paths(
 
     token_lowers: set[str] = set()
     token_norm_paths: set[str] = set()
-    token_resolved_paths: set[Path] = set()
+    token_canonical_paths: set[str] = set()
+
+    repo_root_res: Optional[Path] = None
+    records_root_res: Optional[Path] = None
+    repo_resolved = False
+    records_resolved = False
+
+    def _ensure_repo_root() -> None:
+        nonlocal repo_root_res, repo_resolved
+        if repo_resolved:
+            return
+        repo_resolved = True
+        with contextlib.suppress(OSError):
+            repo_root_res = Path(repo_root).resolve()
+
+    def _load_records_root() -> Optional[Path]:
+        nonlocal records_root_res, records_resolved
+        if not records_resolved:
+            records_resolved = True
+            records_root_res = _resolve_records_root_for_path_norm(repo_root)
+        return records_root_res
+
     for tok in tokens:
         low = tok.lower()
         token_lowers.add(low)
-        norm = tok.replace("\\", "/").lstrip("./").lower()
-        token_norm_paths.add(norm)
-        if "/" in tok or "\\" in tok or "." in tok:
+        norm = _normalize_rel_posix(tok)
+        token_norm_paths.add(norm.lower())
+        if "/" in tok or "\\" in tok or _needs_root_resolution(norm):
+            _ensure_repo_root()
+            if repo_root_res is not None:
+                cand_lex = _canonical_rel_posix_for_path(
+                    tok,
+                    repo_root,
+                    repo_root_res,
+                    records_root_res=records_root_res,
+                    records_root_loader=_load_records_root,
+                )
+                if cand_lex:
+                    token_canonical_paths.add(cand_lex)
             try:
                 cand = Path(tok)
                 resolved = (
@@ -3746,7 +3882,16 @@ def directly_named_item_paths(
                     if cand.is_absolute()
                     else (repo_root / cand).resolve()
                 )
-                token_resolved_paths.add(resolved)
+                if repo_root_res is not None:
+                    cand_res = _canonical_rel_posix_for_path(
+                        resolved,
+                        repo_root,
+                        repo_root_res,
+                        records_root_res=records_root_res,
+                        records_root_loader=_load_records_root,
+                    )
+                    if cand_res:
+                        token_canonical_paths.add(cand_res)
             except (OSError, ValueError):
                 pass
 
@@ -3755,15 +3900,29 @@ def directly_named_item_paths(
         if it.id and it.id.lower() in token_lowers:
             direct.add(it.path)
             continue
-        it_path_norm = it.path.replace("\\", "/").lstrip("./").lower()
-        if it_path_norm in token_norm_paths:
+        it_rel = _normalize_rel_posix(it.path)
+        if _needs_root_resolution(it_rel):
+            _ensure_repo_root()
+            if repo_root_res is not None:
+                it_rel = _canonical_rel_posix_for_path(
+                    it.path,
+                    repo_root,
+                    repo_root_res,
+                    records_root_res=records_root_res,
+                    records_root_loader=_load_records_root,
+                )
+        it_path_low = it_rel.lower()
+        if it_path_low in token_norm_paths:
             direct.add(it.path)
             continue
-        it_name = Path(it.path).name.lower()
+        if token_canonical_paths and it_rel in token_canonical_paths:
+            direct.add(it.path)
+            continue
+        it_name = posixpath.basename(it_path_low)
         if it_name in token_norm_paths:
             direct.add(it.path)
             continue
-        it_stem = Path(it.path).stem.lower()
+        it_stem = posixpath.splitext(it_name)[0]
         if it_stem in token_norm_paths:
             direct.add(it.path)
             continue
@@ -3788,13 +3947,6 @@ def directly_named_item_paths(
             if compound_stem in token_norm_paths:
                 direct.add(it.path)
                 continue
-        if token_resolved_paths:
-            try:
-                if (repo_root / it.path).resolve() in token_resolved_paths:
-                    direct.add(it.path)
-                    continue
-            except (OSError, ValueError):
-                pass
     return direct
 
 
@@ -4208,7 +4360,27 @@ def prune_drift_to_selection(
     if not drift:
         return drift
 
-    selected_paths = {(repo_root / it.path).resolve() for it in items}
+    repo_root_res: Optional[Path] = None
+    records_root_res: Optional[Path] = None
+    roots_resolved = False
+
+    def _norm_path(raw: str) -> str:
+        nonlocal repo_root_res, records_root_res, roots_resolved
+        norm = _normalize_rel_posix(raw)
+        if not _needs_root_resolution(norm):
+            return norm
+        if not roots_resolved:
+            roots_resolved = True
+            with contextlib.suppress(OSError):
+                repo_root_res = Path(repo_root).resolve()
+            records_root_res = _resolve_records_root_for_path_norm(repo_root)
+        if repo_root_res is None:
+            return norm
+        return _canonical_rel_posix_for_path(
+            raw, repo_root, repo_root_res, records_root_res=records_root_res
+        )
+
+    selected_paths = {_norm_path(it.path) for it in items}
     trees = (
         set(selected_trees)
         if selected_trees
@@ -4233,73 +4405,126 @@ def prune_drift_to_selection(
                 tree_roots.append(".aw/records/" + root[len(".agents/") :] + "/")
 
     def _keep(d: core.Drift) -> bool:
-        loc = str(d.location).replace("\\", "/")
-        try:
-            if (repo_root / loc).resolve() in selected_paths:
-                return True
-        except (OSError, ValueError):
-            pass
+        loc_norm = _norm_path(str(d.location))
+        if loc_norm in selected_paths:
+            return True
         # RETAINED: a violation from a SELECTED TREE whose file produced no item (unparseable,
         # missing status, unreadable). This is the fail-closed half.
-        return any(loc.startswith(r) for r in tree_roots)
+        return any(loc_norm.startswith(r) for r in tree_roots)
 
     return [d for d in drift if _keep(d)]
 
 
+def _ensure_selector_batch(
+    repo_root: Path,
+    tokens: Sequence[str],
+    resolved: Optional[_sel.BatchSelectorResolution],
+) -> _sel.BatchSelectorResolution:
+    """Return ``resolved`` when it covers every token in ``tokens``, else resolve once."""
+    if resolved is not None and all(tok in resolved.by_token for tok in tokens):
+        return resolved
+    return _sel.resolve_tokens_across_types(repo_root, _SELECTOR_RECORD_TYPES, tokens)
+
+
+def _normalize_item_path_with_cache(
+    raw_path: str,
+    repo_root: Path,
+    root_state: List[Any],
+) -> str:
+    """Normalize ``raw_path`` lexically, resolving ``repo_root`` at most once if needed."""
+    norm = _normalize_rel_posix(raw_path)
+    if not _needs_root_resolution(norm):
+        return norm
+    if not root_state[0]:
+        root_state[0] = True
+        with contextlib.suppress(OSError):
+            root_state[1] = Path(repo_root).resolve()
+        root_state[2] = _resolve_records_root_for_path_norm(repo_root)
+    if root_state[1] is None:
+        return norm
+    return _canonical_rel_posix_for_path(
+        raw_path, repo_root, root_state[1], records_root_res=root_state[2]
+    )
+
+
 def filter_items_by_selectors(
-    items: List[Item], selectors_list: Sequence[str], repo_root: Path
+    items: List[Item],
+    selectors_list: Sequence[str],
+    repo_root: Path,
+    *,
+    resolved: Optional[_sel.BatchSelectorResolution] = None,
 ) -> List[Item]:
-    """Filter scanned attention items by one or more selector tokens (id6, setid, path, tree, status, etc.)."""
+    """Filter scanned attention items by one or more selector tokens (id6, setid, path, tree, status, etc.).
+
+    Accepts an optional keyword-only ``resolved`` batch from
+    :func:`selectors.resolve_tokens_across_types` so callers can share one selector resolution pass
+    across match-fact classification and item filtering without per-item ``Path.resolve()`` calls.
+    """
     tokens = [str(t).strip() for t in selectors_list if str(t).strip()]
     if not tokens:
         return items
 
-    from agent_workflows import selectors
-
-    record_types = (
-        "plans",
-        "specs",
-        "research",
-        "backlog",
-        "prompts",
-        "walkthroughs",
-        "roadmaps",
-        "releases",
-    )
-    matched_paths: set = set()
+    batch = _ensure_selector_batch(repo_root, tokens, resolved)
+    matched_rel_paths: set[str] = set()
     for tok in tokens:
-        for rt in record_types:
-            try:
-                for p in selectors.resolve_selectors(repo_root, rt, [tok]):
-                    matched_paths.add(p.resolve())
-            except Exception:
-                pass
+        tok_res = batch.by_token.get(tok)
+        if tok_res is not None:
+            matched_rel_paths.update(tok_res.rel_paths)
+
+    token_lowers = [tok.lower() for tok in tokens]
+    root_state: List[Any] = [False, None, None]
 
     filtered: List[Item] = []
+    if len(token_lowers) == 1:
+        tok_lower = token_lowers[0]
+        for it in items:
+            raw_p = it.path
+            if raw_p in matched_rel_paths:
+                filtered.append(it)
+                continue
+            if (
+                "\\" in raw_p
+                or "//" in raw_p
+                or "/." in raw_p
+                or raw_p.startswith(("/", "./", "../"))
+                or (len(raw_p) >= 2 and raw_p[1] == ":")
+            ):
+                if (
+                    _normalize_item_path_with_cache(raw_p, repo_root, root_state)
+                    in matched_rel_paths
+                ):
+                    filtered.append(it)
+                    continue
+            if (
+                (it.id and it.id.lower() == tok_lower)
+                or (it.tree and it.tree.lower() == tok_lower)
+                or (it.attention_class and it.attention_class.lower() == tok_lower)
+                or (it.native_status and it.native_status.lower() == tok_lower)
+                or (it.priority and it.priority.lower() == tok_lower)
+                or tok_lower in raw_p.lower()
+            ):
+                filtered.append(it)
+        return filtered
+
     for it in items:
-        p_resolved = (repo_root / it.path).resolve()
-        matches = False
-        if p_resolved in matched_paths:
-            matches = True
-        else:
-            for tok in tokens:
-                tok_lower = tok.lower()
-                if it.id and it.id.lower() == tok_lower:
-                    matches = True
-                    break
-                if it.tree and it.tree.lower() == tok_lower:
-                    matches = True
-                    break
-                if it.attention_class and it.attention_class.lower() == tok_lower:
-                    matches = True
-                    break
-                if it.native_status and it.native_status.lower() == tok_lower:
-                    matches = True
-                    break
-                if it.priority and it.priority.lower() == tok_lower:
-                    matches = True
-                    break
-                if tok_lower in it.path.lower():
+        it_norm = _normalize_item_path_with_cache(it.path, repo_root, root_state)
+        matches = it_norm in matched_rel_paths
+        if not matches:
+            id_low = it.id.lower() if it.id else ""
+            tree_low = it.tree.lower() if it.tree else ""
+            cls_low = it.attention_class.lower() if it.attention_class else ""
+            status_low = it.native_status.lower() if it.native_status else ""
+            prio_low = it.priority.lower() if it.priority else ""
+            path_low = it.path.lower()
+            for tok_lower in token_lowers:
+                if (
+                    id_low == tok_lower
+                    or tree_low == tok_lower
+                    or cls_low == tok_lower
+                    or status_low == tok_lower
+                    or prio_low == tok_lower
+                    or tok_lower in path_low
+                ):
                     matches = True
                     break
         if matches:
@@ -4389,24 +4614,48 @@ class ExcludedTreeMatch(NamedTuple):
 
 
 def resolve_excluded_tree_matches(
-    token: str, repo_root: Path
+    token: str,
+    repo_root: Path,
+    *,
+    resolved: Optional[_sel.BatchSelectorResolution] = None,
 ) -> List[ExcludedTreeMatch]:
     """Pure helper answering does this token resolve to an artifact under an EXCLUDED TreePolicy.
 
     treegap `uxb0tz` E-02.
 
     DERIVES TYPES FROM TREE_POLICY, NOT A HARD-CODED TUPLE (F-15, PR-04).
-    Composes selectors.resolve_selectors and _classify_tree. If the token resolves
-    to an artifact in a TRACKED tree, returns empty (the attention view already shows it).
+    Reuses ``resolved`` from :func:`selectors.resolve_tokens_across_types` for covered trees and
+    only invokes :func:`selectors.resolve_selectors` for non-indexed trees (such as ``comms``,
+    ``docs-prompts``, and ``reviews``). If the token resolves to an artifact in a TRACKED tree,
+    returns empty (the attention view already shows it).
     """
     tok = (token or "").strip()
     if not tok:
         return []
 
+    batch = resolved
+    if batch is None or tok not in batch.by_token:
+        indexed_policy_types = tuple(
+            dict.fromkeys(
+                pol.name
+                for pol in A.TREE_POLICY
+                if pol.name in _sel._META_TYPE_FOR_RECORD
+            )
+        )
+        batch = _sel.resolve_tokens_across_types(repo_root, indexed_policy_types, [tok])
+
+    tok_res = batch.by_token.get(tok)
+    covered_types = set(batch.record_types)
+
     # If the token resolves in any tracked tree, it is an artifact the view already shows;
     # do not treat it as an excluded-tree artifact.
     for pol in A.TREE_POLICY:
-        if pol.tracked:
+        if not pol.tracked:
+            continue
+        if pol.name in covered_types:
+            if tok_res is not None and tok_res.rel_paths_by_type.get(pol.name):
+                return []
+        else:
             try:
                 if _sel.resolve_selectors(repo_root, pol.name, [tok]):
                     return []
@@ -4418,12 +4667,19 @@ def resolve_excluded_tree_matches(
     for pol in A.TREE_POLICY:
         if pol.tracked:
             continue
-        try:
-            paths = _sel.resolve_selectors(repo_root, pol.name, [tok])
-        except Exception:
-            continue
-        for p in paths:
-            rel = _rel_posix(repo_root, p)
+        if pol.name in covered_types:
+            rel_paths = (
+                list(tok_res.rel_paths_by_type.get(pol.name, ()))
+                if tok_res is not None
+                else []
+            )
+        else:
+            try:
+                paths = _sel.resolve_selectors(repo_root, pol.name, [tok])
+            except Exception:
+                continue
+            rel_paths = [_rel_posix(repo_root, p) for p in paths]
+        for rel in rel_paths:
             cpol = _classify_tree(rel)
             if cpol is not None and not cpol.tracked and (rel, cpol.name) not in seen:
                 seen.add((rel, cpol.name))
@@ -4477,6 +4733,8 @@ def selector_match_facts(
     selectors_list: Sequence[str],
     repo_root: Path,
     drift: Optional[Sequence[core.Drift]] = None,
+    *,
+    resolved: Optional[_sel.BatchSelectorResolution] = None,
 ) -> SelectorMatchFacts:
     """Answer, PER TOKEN, whether it matched at least one artifact in the ``items`` given.
 
@@ -4505,58 +4763,105 @@ def selector_match_facts(
     the one artifact you most need to find is the broken one. A token matching a drift LOCATION
     therefore counts as MATCHED.
 
-    `filter_items_by_selectors`' own signature, return value and behavior are UNTOUCHED: this is a
-    separate pure function, not a mutation of that contract.
+    Accepts an optional keyword-only ``resolved`` batch from
+    :func:`selectors.resolve_tokens_across_types` so callers can share a single selector resolution
+    pass across match-fact classification, excluded-tree lookup, and item filtering.
     """
-    from agent_workflows import selectors
-
     tokens = [str(t).strip() for t in selectors_list if str(t).strip()]
     matched: List[str] = []
     unmatched: List[str] = []
     invalid: List[str] = []
-
-    # The drift LOCATIONS, matched the same two ways the item rungs match: by resolved path and by
-    # path substring. An id6 embedded in a filename is caught by the substring rung, which is what
-    # makes `aw att bad001` find a plan too broken to have become an item.
-    drift_locations = [str(d.location) for d in (drift or [])]
-
-    record_types = (
-        "plans",
-        "specs",
-        "research",
-        "backlog",
-        "prompts",
-        "walkthroughs",
-        "roadmaps",
-        "releases",
-    )
     excluded_matches: List[ExcludedTreeMatch] = []
+
+    if not tokens:
+        return SelectorMatchFacts(
+            matched=(),
+            unmatched=(),
+            invalid=(),
+            vocabulary=tuple(sorted(selector_vocabulary())),
+            excluded_tree=(),
+        )
+
+    batch = _ensure_selector_batch(repo_root, tokens, resolved)
+
+    # Precompute normalized item matching fields once only for multi-token calls; single-token
+    # calls stream and short-circuit on the first match with zero per-item Path.resolve() calls.
+    root_state: List[Any] = [False, None, None]
+    item_fields: Optional[List[Tuple[str, str, str, str, str, str, str]]] = None
+    if len(tokens) > 1:
+        item_fields = [
+            (
+                _normalize_item_path_with_cache(it.path, repo_root, root_state),
+                it.id.lower() if it.id else "",
+                it.tree.lower() if it.tree else "",
+                it.attention_class.lower() if it.attention_class else "",
+                it.native_status.lower() if it.native_status else "",
+                it.priority.lower() if it.priority else "",
+                it.path.lower(),
+            )
+            for it in items
+        ]
+
+    # The drift LOCATIONS, matched the same way the path-substring rung matches. An id6 embedded
+    # in a filename is caught by the substring rung, which is what makes `aw att bad001` find a
+    # plan too broken to have become an item.
+    drift_locations_low = [str(d.location).lower() for d in (drift or [])]
+
     for tok in tokens:
-        # Ask the ONE matcher the view uses, for this token alone. Calling it per token is what turns
-        # its set-valued answer into a per-token fact without duplicating any matching rung.
-        hit = bool(filter_items_by_selectors(items, [tok], repo_root))
-        if not hit and drift_locations:
-            tok_lower = tok.lower()
-            hit = any(tok_lower in loc.lower() for loc in drift_locations)
+        tok_res = batch.by_token.get(tok)
+        tok_rel_paths = tok_res.rel_paths if tok_res is not None else frozenset()
+        tok_lower = tok.lower()
+        hit = False
+        if item_fields is not None:
+            for (
+                it_norm,
+                id_low,
+                tree_low,
+                cls_low,
+                status_low,
+                prio_low,
+                path_low,
+            ) in item_fields:
+                if (
+                    it_norm in tok_rel_paths
+                    or id_low == tok_lower
+                    or tree_low == tok_lower
+                    or cls_low == tok_lower
+                    or status_low == tok_lower
+                    or prio_low == tok_lower
+                    or tok_lower in path_low
+                ):
+                    hit = True
+                    break
+        else:
+            for it in items:
+                it_norm = _normalize_item_path_with_cache(
+                    it.path, repo_root, root_state
+                )
+                if (
+                    it_norm in tok_rel_paths
+                    or (it.id and it.id.lower() == tok_lower)
+                    or (it.tree and it.tree.lower() == tok_lower)
+                    or (it.attention_class and it.attention_class.lower() == tok_lower)
+                    or (it.native_status and it.native_status.lower() == tok_lower)
+                    or (it.priority and it.priority.lower() == tok_lower)
+                    or tok_lower in it.path.lower()
+                ):
+                    hit = True
+                    break
+        if not hit and drift_locations_low:
+            hit = any(tok_lower in loc for loc in drift_locations_low)
         if hit:
             matched.append(tok)
         else:
             unmatched.append(tok)
             # treegap `uxb0tz` E-03: check if unmatched token resolves into an excluded records tree
-            ex_matches = resolve_excluded_tree_matches(tok, repo_root)
+            ex_matches = resolve_excluded_tree_matches(tok, repo_root, resolved=batch)
             if ex_matches:
                 excluded_matches.extend(ex_matches)
-        # Independently: did the resolver raise for EVERY record type? That is the malformed-selector
-        # fact, which the filter's bare `except Exception: pass` currently hides. Raising for every
-        # type is the test, not raising for one: most tokens raise for the types they are not.
-        raised_everywhere = True
-        for rt in record_types:
-            try:
-                selectors.resolve_selectors(repo_root, rt, [tok])
-                raised_everywhere = False
-            except Exception:
-                continue
-        if raised_everywhere:
+        # Independently: did resolution raise for EVERY record type? Derived directly from the
+        # single shared batch without repeating per-type resolve_selectors probes.
+        if tok_res is not None and tok_res.all_raised:
             invalid.append(tok)
 
     return SelectorMatchFacts(
@@ -5015,6 +5320,9 @@ def _run_with_scan_once(args, repo_root, check, ctx, type_filters) -> int:
         # `unnarrowed_items` IS the complete scan and re-scanning would buy nothing: a full scan of this
         # repository measures about 1.3s against about 0.65s narrowed, and paying that on every plain
         # `aw att <id6>` would be a user-perceptible slowdown for no change in output.
+        resolved_selectors = _sel.resolve_tokens_across_types(
+            repo_root, _SELECTOR_RECORD_TYPES, selectors_arg
+        )
         fact_items = unnarrowed_items
         fact_drift = unnarrowed_drift
         if type_filters:
@@ -5026,9 +5334,15 @@ def _run_with_scan_once(args, repo_root, check, ctx, type_filters) -> int:
                 # fire, i.e. the pre-change behavior, never a false accusation.
                 fact_items, fact_drift = unnarrowed_items, unnarrowed_drift
         selector_facts = selector_match_facts(
-            fact_items, selectors_arg, repo_root, drift=fact_drift
+            fact_items,
+            selectors_arg,
+            repo_root,
+            drift=fact_drift,
+            resolved=resolved_selectors,
         )
-        items = filter_items_by_selectors(items, selectors_arg, repo_root)
+        items = filter_items_by_selectors(
+            items, selectors_arg, repo_root, resolved=resolved_selectors
+        )
         drift = prune_drift_to_selection(
             drift, items, repo_root, selected_trees=type_filters or None
         )

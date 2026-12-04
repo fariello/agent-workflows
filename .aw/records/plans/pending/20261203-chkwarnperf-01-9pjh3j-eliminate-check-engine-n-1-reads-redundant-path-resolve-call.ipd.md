@@ -192,6 +192,7 @@ flowchart TD
 
 - Deduplicating `attention.py::selector_match_facts` and `filter_items_by_selectors` (24 `selectors.resolve_selectors` calls) and removing per-item `Path.resolve()` loops inside selector matching, `prune_drift_to_selection`, and `directly_named_item_paths` (backlog `5x14bs`).
   - Carrier: s61ic0
+  - Carrier-Evidence: .aw/records/plans/executed/20261203-attselperf-01-s61ic0-deduplicate-attention-selector-resolution-and-eliminate-per.ipd.md
 - Pushing `agent_workflows/attention.py::scan` itself into SQLite before Markdown body reads, lazy or cached body counters (open questions `OQs`, execution `Exec`, validation `Valid`), and scoping `plan_readiness.review_staleness_index` and `attention._reclassify_stale_research` / `research_index.py`.
   - Carrier: mt4ddz
 - Rewriting unrelated full-repository `aw check` rules (such as `check_release_gate_consistency` or `check_live_bug_gate`) beyond the automatic speedup they receive from `_meta_records_with_fields` and `_from_backlog_carrier_index`.
