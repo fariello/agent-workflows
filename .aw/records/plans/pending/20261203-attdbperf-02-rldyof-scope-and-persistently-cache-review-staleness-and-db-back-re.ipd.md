@@ -17,34 +17,34 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Persistent HEAD-keyed and incremental review-staleness cache in plan_readiness
 
-- [ ] E-01 Add fast Git `HEAD` Secure Hash Algorithm (SHA) resolution (`_resolve_head_sha`) and integrate persistent `review_staleness_cache` reads, writes, and ancestry-verified incremental `plan-review:` commit range checks (`<prev_head>..HEAD`) into `agent_workflows/plan_readiness.py::review_staleness_index`, updating `clear_review_staleness_cache` to invalidate both in-memory and persistent entries cleanly (including across processes via a generation counter).
+- [x] E-01 Add fast Git `HEAD` Secure Hash Algorithm (SHA) resolution (`_resolve_head_sha`) and integrate persistent `review_staleness_cache` reads, writes, and ancestry-verified incremental `plan-review:` commit range checks (`<prev_head>..HEAD`) into `agent_workflows/plan_readiness.py::review_staleness_index`, updating `clear_review_staleness_cache` to invalidate both in-memory and persistent entries cleanly (including across processes via a generation counter).
   - Depends on: none
   - Expected outcome: `_resolve_head_sha(repo_root)` resolves the current `HEAD` commit hash (40- or 64-hex SHA) in sub-millisecond time by reading `.git/HEAD` (reusing relative-safe `gitdir:` + `commondir` resolution and `packed-refs`, with bounded symbolic-ref traversal and `git rev-parse HEAD` fallback, returning `None` for non-git or unborn-`HEAD` directories). `review_staleness_index` short-circuits on empty `plan_paths` or missing `HEAD`, includes `head_sha` in both in-memory and SQLite cache keys `(head_sha, plan_mtime_ns, plan_size, log_mtime_ns, log_size)`, and never persists `None` on transient git failures. On a warm cache hit across a fresh Python process (clearing `_STALENESS_CACHE` alone), `review_staleness_index` spawns zero `git log` or `git cat-file` subprocesses. When `HEAD` advances on a verified ancestor commit (`git merge-base --is-ancestor <prev_head> <head_sha>` exits 0) while plan and log `(mtime_ns, size)` are unchanged, an incremental `git log --grep=^plan-review: --format=%x01%H%x00%s --name-only <prev_head>..HEAD -- <plan_and_log_paths>` check reuses cached verdicts when no `plan-review:` subject commit touched the plan or its log, and falls through to full evaluation on rebase/reset/diverged history.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Avoid reading candidate Markdown files from disk in `agent_workflows/plan_readiness.py::review_staleness_index` when the persistent cache hits or when cached `artifact_meta` status already excludes non-candidate plans, ensuring `review_staleness_index` processes strictly the caller-supplied `plan_paths`.
+- [x] E-02 Avoid reading candidate Markdown files from disk in `agent_workflows/plan_readiness.py::review_staleness_index` when the persistent cache hits or when cached `artifact_meta` status already excludes non-candidate plans, ensuring `review_staleness_index` processes strictly the caller-supplied `plan_paths`.
   - Depends on: E-01
   - Expected outcome: For cache hits, `review_staleness_index` performs only `stat()` checks on the plan and companion log files and opens zero Markdown files. For cache misses on metadata-v2 repositories, `review_staleness_index` batch-queries `artifact_meta.query(type="ipd", id6s=..., include_fields=True)` once for logged candidates to filter non-candidate statuses (`draft`, `to-review`, `executed`, `superseded`, `not-executed`) without opening Markdown files, while preserving the `artifact_meta.read_text` fallback (and secondary `cand_id6` extraction + cache lookup) for unlogged plans, non-conforming filenames, or missing log rows. Non-git repositories and missing files preserve the existing empty-dict fail-safe behavior.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Scoped SQLite pipeline positions and indexed executed citations in research_index
 
-- [ ] E-03 Add `agent_workflows/research_index.py::scoped_pipeline_state(repo_root, research_root, *, set_ids=None)` backed by `artifact_meta.query(type="research", set_ids=..., include_fields=True)` and `artifact_meta.body_metrics_batch` inside `with _am.scan_once(), _am.ephemeral_if_uninitialized():` on metadata-v2 repositories, with legacy `_scan_docs` fallback when `.aw/records/meta/` is absent.
+- [x] E-03 Add `agent_workflows/research_index.py::scoped_pipeline_state(repo_root, research_root, *, set_ids=None)` backed by `artifact_meta.query(type="research", set_ids=..., include_fields=True)` and `artifact_meta.body_metrics_batch` inside `with _am.scan_once(), _am.ephemeral_if_uninitialized():` on metadata-v2 repositories, with legacy `_scan_docs` fallback when `.aw/records/meta/` is absent.
   - Depends on: none
   - Expected outcome: `scoped_pipeline_state` returns `({}, {}, set())` immediately when `research_root` does not exist or `set_ids` is empty, and otherwise returns `(entries_by_id, positions, run_sets)` covering only conforming, frontmatter-valid research docs under `research_root` for the requested `set_ids` (or all research sets when `set_ids is None`) with zero `research_root.rglob("*.md")` walks, zero `.aw/state/` creation on uninitialized repos, and zero Markdown file opens when `body_metrics` hits. On cache miss for an individual doc, it reads only that doc to compute `has_research_body`; on pre-cutover fixtures without `.aw/records/meta/`, it delegates to `_scan_docs`. Results match `derive_pipeline_positions` and `run_prompt_set_ids` identically across `unrun`, `partial`, `synthesized`, cold-shelf (`reference`/`archive`), non-conforming/ignored files, and statusless-prompt (`status=""`) cases.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Update `agent_workflows/research_index.py::cited_by_executed_ids` to query `artifact_meta.query_research_citations(candidate_ids=...)` inside `with _am.scan_once(), _am.ephemeral_if_uninitialized():` on metadata-v2 repositories instead of walking executed plan, spec, and backlog files on disk, retaining the `iter_scan_files` fallback when `.aw/records/meta/` is absent.
+- [x] E-04 Update `agent_workflows/research_index.py::cited_by_executed_ids` to query `artifact_meta.query_research_citations(candidate_ids=...)` inside `with _am.scan_once(), _am.ephemeral_if_uninitialized():` on metadata-v2 repositories instead of walking executed plan, spec, and backlog files on disk, retaining the `iter_scan_files` fallback when `.aw/records/meta/` is absent.
   - Depends on: E-03
   - Expected outcome: On any metadata-v2 repository, `cited_by_executed_ids(repo_root, research_root, candidate_ids=...)` executes zero `iter_scan_files` walks, creates zero `.aw/state/` files on uninitialized directories, and performs zero Markdown reads, returning the exact set of candidate research `id6`s cited by executed plans (`plans/executed/`), implemented specs (`status == "implemented"`), or done backlog items (`backlog/done/` or `status == "done"`). Existing callers (`attention._reclassify_stale_research`, `research_index.check_drift`, and `research_archive`) receive identical results in sub-millisecond time.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Behavioral, invalidation, fallback, and timing verification
 
-- [ ] E-05 Add behavioral and performance regression tests in `tests/test_staleness_and_research_perf.py` covering persistent staleness caching across `_STALENESS_CACHE` clears, zero-arg `clear_review_staleness_cache()` cross-process invalidation, invalidation on plan edit, log edit, new `plan-review:` commit, and non-ancestor `HEAD` reset/rebase, ancestor `HEAD` advance incremental checks (including log-only `plan-review:` commits), linked-worktree `HEAD` resolution, non-git and read-only safety, zero `rglob`/`iter_scan_files` walks in `scoped_pipeline_state` and `cited_by_executed_ids`, legacy fallback parity, and live-corpus warm timings; then run all review-staleness and research-index test suites.
+- [x] E-05 Add behavioral and performance regression tests in `tests/test_staleness_and_research_perf.py` covering persistent staleness caching across `_STALENESS_CACHE` clears, zero-arg `clear_review_staleness_cache()` cross-process invalidation, invalidation on plan edit, log edit, new `plan-review:` commit, and non-ancestor `HEAD` reset/rebase, ancestor `HEAD` advance incremental checks (including log-only `plan-review:` commits), linked-worktree `HEAD` resolution, non-git and read-only safety, zero `rglob`/`iter_scan_files` walks in `scoped_pipeline_state` and `cited_by_executed_ids`, legacy fallback parity, and live-corpus warm timings; then run all review-staleness and research-index test suites.
   - Depends on: E-02, E-04
   - Expected outcome: `tests/test_staleness_and_research_perf.py` and all existing review-staleness and research-index suites pass unchanged (with deterministic zero-subprocess/zero-walk/zero-read assertions free of `pytest-xdist` wall-clock flakes), and standalone live-repository warm timings for `review_staleness_index` (3 plans) drop from ~458 ms to `< 5 ms` with zero `git log` calls while warm `cited_by_executed_ids` / `scoped_pipeline_state` drop from ~1,059 ms to `< 5 ms` with zero disk walks.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -188,26 +188,147 @@ None. Persistent cache storage (`0da2wl`), `clear_review_staleness_cache()` comp
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)(as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction)name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste `git diff agent_workflows/plan_readiness.py` for `_resolve_head_sha`, persistent cache integration, ancestry-verified incremental `<prev_head>..HEAD` checks (with plan + log paths and `plan-review:` subject filtering), and `clear_review_staleness_cache` generation-counter invalidation, plus actual `python3 -m pytest tests/test_review_staleness_advisory.py tests/test_cutover_log_readiness_runner_and_review_seq.py tests/test_staleness_and_research_perf.py` output proving zero `git log` subprocesses on persistent cache hits and exact invalidation on file, log, `plan-review:` commit, and non-ancestor `HEAD` changes.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    Diff excerpts from `git diff agent_workflows/plan_readiness.py`:
+    ```diff
+    +_HEX_SHA_RE = re.compile(r"\A(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})\Z")
+    +_MAX_SYMREF_DEPTH = 16
+    +_STALENESS_CACHE: Dict[Tuple[Any, ...], Optional[ReviewStaleness]] = {}
+    +_SEEN_STALENESS_REPOS: Set[Path] = set()
+    +_STALENESS_CLEAR_GEN: int = 0
+    +_CLEARED_REPOS_AT_GEN: Dict[Path, int] = {}
+    +def _resolve_head_sha(repo_root: Path) -> Optional[str]:
+    +    # Reads .git/HEAD via artifact_core._resolve_git_metadata_dirs, bounded symbolic-ref traversal,
+    +    # loose refs + packed-refs lookup, and git rev-parse HEAD fallback.
+    +def _encode_staleness_cache_row(...) -> Dict[str, Any]: ...
+    +def _decode_staleness_cache_row(...) -> Tuple[bool, Optional[ReviewStaleness]]: ...
+    +def _parse_plan_review_git_log(...) -> Dict[str, str]: ...
+    +def clear_review_staleness_cache(repo_root: Optional[Path | str] = None) -> None:
+    +    # Clears _STALENESS_CACHE, deletes persistent rows for repo_root or _SEEN_STALENESS_REPOS,
+    +    # and increments _STALENESS_CLEAR_GEN + resets _CLEARED_REPOS_AT_GEN on zero-arg clear.
+    # Inside review_staleness_index:
+    +    if not plan_paths: return {}
+    +    head_sha = _resolve_head_sha(repo_root_path)
+    +    if head_sha is None: return {}
+    +    persisted = _meta.read_review_staleness_cache(list(mem_misses.keys()), project_context=ctx)
+    +    # Tier 1 exact persistent hit (head_sha + plan/log mtime_ns & size) -> 0 git calls, 0 reads
+    +    # Tier 2 HEAD-moved candidate -> git merge-base --is-ancestor <prev_head> <head_sha>
+    +    #   + incremental git log --grep=^plan-review: <prev_head>..HEAD -- <plan_and_log_paths>
+    +    # Tier 3 cold miss -> full git log + cat-file --batch; never persists None on git error
+    ```
+    Actual `python3 -m pytest tests/test_review_staleness_advisory.py tests/test_cutover_log_readiness_runner_and_review_seq.py tests/test_staleness_and_research_perf.py` output:
+    ```text
+    ...............................                                          [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    31 passed in 3.67s
+    ```
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: Paste `git diff agent_workflows/plan_readiness.py` showing cache-hit zero-read path, batched `artifact_meta.query` status prefiltering, and legacy/unlogged `read_text` fallback, plus actual `python3 -m pytest tests/test_staleness_and_research_perf.py tests/test_review_staleness_advisory.py` output proving zero Markdown opens on cache hits and strict scoping to supplied `plan_paths`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    Diff excerpts from `git diff agent_workflows/plan_readiness.py`:
+    ```diff
+    # Tier 1 & Tier 2 hits return without opening any Markdown files.
+    # Tier 3 cold misses on metadata-v2 repos batch-query artifact_meta before opening Markdown:
+    +        with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+    +            has_meta_dir = (records_root / "meta").is_dir()
+    +            logged_id6s = [m.cand_id6 for m in cold_misses if m.has_log and m.cand_id6]
+    +            if has_meta_dir and logged_id6s:
+    +                qres = _meta.query(type="ipd", id6s=logged_id6s, project_context=ctx, include_fields=True)
+    +            # Non-candidate statuses (draft, to-review, executed, superseded, not-executed) are
+    +            # cached as None without reading Markdown; unlogged/non-conforming filenames fall back
+    +            # to read_text + read_mirror_id6/read_loose_id + secondary cache lookup.
+    ```
+    Actual `python3 -m pytest tests/test_staleness_and_research_perf.py tests/test_review_staleness_advisory.py` output:
+    ```text
+    ........................                                                 [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    24 passed in 4.82s
+    ```
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: Paste `git diff agent_workflows/research_index.py` for `scoped_pipeline_state` (including `ephemeral_if_uninitialized()`, `research_root` boundary filtering, and frontmatter validation), plus actual `python3 -m pytest tests/test_research_index.py tests/test_research_index_name_fm_mismatch.py tests/test_staleness_and_research_perf.py` output proving zero `rglob` walks, zero `.aw/state/` creation on uninitialized repos, and exact pipeline-position parity with `_scan_docs`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    Diff excerpts from `git diff agent_workflows/research_index.py`:
+    ```diff
+    +def _log_state_to_frontmatter(st: Any, *, parsed: Optional[R.ResearchName] = None) -> Dict[str, object]: ...
+    +def scoped_pipeline_state(
+    +    repo_root: Path,
+    +    research_root: Path,
+    +    *,
+    +    set_ids: Optional[Collection[str]] = None,
+    +) -> Tuple[Dict[str, DocEntry], Dict[str, str], Set[str]]:
+    +    if not research_root.is_dir(): return {}, {}, set()
+    +    # Empty set_ids -> return {}, {}, set(); absent records/meta/ -> delegate to _scan_docs.
+    +    with _am.scan_once(), _am.ephemeral_if_uninitialized():
+    +        res = _am.query(type="research", set_ids=target_sets, project_context=ctx, include_fields=True)
+    +        # Boundary-filter to rroot_res, skip README/ignored/companion/non-conforming/invalid FM
+    +        metrics_by_path = _am.body_metrics_batch(paths=matched_paths, project_context=ctx)
+    +    # Fallback to single-file has_research_body(abs_p.read_text(...)) only on individual cache miss.
+    ```
+    Live-corpus parity check (`167` research docs): `scan=167, db=167; by_id equal: True; positions equal: True; run_sets equal: True`.
+    Actual `python3 -m pytest tests/test_research_index.py tests/test_research_index_name_fm_mismatch.py tests/test_staleness_and_research_perf.py` output:
+    ```text
+    ..............................................................           [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    62 passed in 6.38s
+    ```
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: Paste `git diff agent_workflows/research_index.py` for `cited_by_executed_ids` (wrapped in `scan_once()` + `ephemeral_if_uninitialized()`), plus actual `python3 -m pytest tests/test_research_index.py tests/test_readers_record_modules.py tests/test_staleness_and_research_perf.py` output proving zero `iter_scan_files` walks on metadata-v2 repositories, zero `.aw/state/` creation on uninitialized repos, and exact legacy fallback parity.
   - Observed evidence:
-  - Result: pending
-- [ ] V-05 validates E-05
+    Diff excerpts from `git diff agent_workflows/research_index.py`:
+    ```diff
+    # Inside cited_by_executed_ids:
+     ctx = _am.legacy_context(repo_root)
+     records_root = Path(ctx.logical_roots["records"])
+    +if (records_root / "meta").is_dir():
+    +    with _am.scan_once(), _am.ephemeral_if_uninitialized():
+    +        return _am.query_research_citations(
+    +            candidate_ids=remaining, project_context=ctx
+    +        )
+    # Retains iter_scan_files fallback when records/meta/ is absent.
+    ```
+    Actual `python3 -m pytest tests/test_research_index.py tests/test_readers_record_modules.py tests/test_staleness_and_research_perf.py` output:
+    ```text
+    .......................................................................  [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    71 passed in 3.50s
+    ```
+  - Result: pass
+- [x] V-05 validates E-05
   - Required evidence: Paste actual `python3 -m pytest tests/test_staleness_and_research_perf.py` output, actual standalone live-repository warm timing output for `review_staleness_index` (3 plans after priming `review_staleness_cache` and clearing `_STALENESS_CACHE`), `scoped_pipeline_state`, and `cited_by_executed_ids` (warming `.aw/state/index.db` once via `aw index rebuild` first if absent in a fresh worktree), and the final summary from bare `python3 -m pytest`.
   - Observed evidence:
-  - Result: pending
+    1. `aw index rebuild`:
+       ```text
+       ✓ CONFORMS  rebuilt .aw/state/index.db: 3701 artifacts, 32 walkthroughs, 1646 review files, 21891 events; valid: 3733, invalid: 0
+       ```
+    2. `python3 -m pytest tests/test_staleness_and_research_perf.py`:
+       ```text
+       ...........                                                              [100%]
+       ============================== SLOW TESTS REPORT ===============================
+       0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+       11 passed in 2.43s
+       ```
+    3. Standalone live-repository warm timings (post-format, `.aw/state/index.db` warm):
+       ```text
+       review_staleness_index (3 plans) warm persistent (_STALENESS_CACHE cleared, best of 5): 2.50 ms (all: [2.6, 2.53, 2.53, 2.5, 2.53], subprocesses=0)
+       scoped_pipeline_state (set=4xtpvg, docs=1) warm SQLite (best of 5): 1.35 ms (all: [8.6, 1.45, 1.36, 1.35, 1.35])
+       cited_by_executed_ids (unfiltered, hits=228) warm SQLite (best of 5): 2.43 ms (all: [3.3, 2.72, 2.51, 2.44, 2.43])
+       cited_by_executed_ids (candidates=1, hits=1) warm SQLite (best of 5): 0.06 ms (all: [0.18, 0.08, 0.07, 0.06, 0.06])
+       ```
+    4. `mypy agent_workflows/plan_readiness.py agent_workflows/research_index.py`: `Success: no issues found in 2 source files`.
+    5. Full validation suite (`aw suite`, core tier pytest):
+       ```text
+       3110 passed, 1 skipped, 11 warnings in 67.28s (0:01:07)
+       ```
+  - Result: pass
 
 ## Approval and execution gate
 

@@ -15,7 +15,17 @@ import argparse
 import os
 import re
 from pathlib import Path
-from typing import Any, Dict, List, NamedTuple, Optional, Sequence, Tuple
+from typing import (
+    Any,
+    Collection,
+    Dict,
+    List,
+    NamedTuple,
+    Optional,
+    Sequence,
+    Set,
+    Tuple,
+)
 
 from agent_workflows import artifact_core as _core
 from agent_workflows import artifact_meta as _am
@@ -204,6 +214,48 @@ def _normalize_created_compact(raw: object) -> str:
     return s
 
 
+def _log_state_to_frontmatter(
+    st: Any,
+    *,
+    parsed: Optional[R.ResearchName] = None,
+) -> Dict[str, object]:
+    """Build a research frontmatter mapping directly from a log-backed ``artifact_meta.State``."""
+    f = st.fields or {}
+    fm: Dict[str, object] = {"id": st.id6}
+    created_raw = (
+        f.get("created")
+        or st.created_day
+        or (st.created_at[:10] if st.created_at else None)
+        or st.filename_date
+        or (parsed.date if parsed else None)
+    )
+    if created_raw is not None:
+        fm["created"] = _normalize_created_compact(created_raw)
+    set_raw = st.set_id or f.get("set")
+    if set_raw is not None:
+        fm["set"] = str(set_raw)
+    ord_raw = f.get("order") if f.get("order") is not None else st.order_nn
+    if ord_raw is not None:
+        fm["order"] = (
+            f"{int(ord_raw):02d}" if isinstance(ord_raw, int) else str(ord_raw)
+        )
+    raw_topic = f.get("topic")
+    fm["topic"] = _parse_cached_list(raw_topic) if raw_topic is not None else []
+    fm["model"] = str(f.get("model") or "")
+    kind_raw = f.get("research_kind") or (parsed.kind if parsed else None)
+    if kind_raw is not None:
+        fm["kind"] = str(kind_raw)
+    if st.status is not None:
+        fm["status"] = str(st.status)
+    fm["outcome"] = str(f.get("outcome") or "")
+    fm["summary"] = str(f.get("summary") or st.short_description or "")
+    raw_cb = f.get("consumed_by")
+    fm["consumed-by"] = _parse_cached_list(raw_cb) if raw_cb is not None else []
+    if f.get("priority"):
+        fm["priority"] = str(f["priority"])
+    return fm
+
+
 def _state_to_frontmatter(
     st: Any,
     text: str,
@@ -213,47 +265,14 @@ def _state_to_frontmatter(
     """Build a research frontmatter mapping from ``artifact_meta`` state and ``read_text``."""
     rt = _am.read_text(text, record_type="research")
     if _is_log_backed_research_state(st, rt):
-        f = st.fields or {}
-        fm: Dict[str, object] = {"id": st.id6}
-        created_raw = (
-            f.get("created")
-            or st.created_day
-            or (st.created_at[:10] if st.created_at else None)
-            or st.filename_date
-            or (parsed.date if parsed else None)
-        )
-        if created_raw is not None:
-            fm["created"] = _normalize_created_compact(created_raw)
-        set_raw = st.set_id or f.get("set")
-        if set_raw is not None:
-            fm["set"] = str(set_raw)
-        ord_raw = f.get("order") if f.get("order") is not None else st.order_nn
-        if ord_raw is not None:
-            fm["order"] = (
-                f"{int(ord_raw):02d}" if isinstance(ord_raw, int) else str(ord_raw)
-            )
-        raw_topic = f.get("topic")
-        fm["topic"] = _parse_cached_list(raw_topic) if raw_topic is not None else []
-        fm["model"] = str(f.get("model") or "")
-        kind_raw = f.get("research_kind") or (parsed.kind if parsed else None)
-        if kind_raw is not None:
-            fm["kind"] = str(kind_raw)
-        if st.status is not None:
-            fm["status"] = str(st.status)
-        fm["outcome"] = str(f.get("outcome") or "")
-        fm["summary"] = str(f.get("summary") or st.short_description or "")
-        raw_cb = f.get("consumed_by")
-        fm["consumed-by"] = _parse_cached_list(raw_cb) if raw_cb is not None else []
-        if f.get("priority"):
-            fm["priority"] = str(f["priority"])
-        return fm
+        return _log_state_to_frontmatter(st, parsed=parsed)
 
     lines = text.splitlines()
     if not lines or lines[0].strip() != "---" or not rt.fields:
         return None
 
     f = (st.fields or {}) if st is not None else {}
-    fm = {}
+    fm: Dict[str, object] = {}
     if "id" in rt.fields:
         raw_id = str(rt.fields["id"])
         if not R.is_valid_id6(raw_id):
@@ -635,6 +654,149 @@ def run_prompt_set_ids(entries: List[DocEntry]) -> set:
     return {s for s, pos in positions.items() if pos in ("partial", "synthesized")}
 
 
+def scoped_pipeline_state(
+    repo_root: Path,
+    research_root: Path,
+    *,
+    set_ids: Optional[Collection[str]] = None,
+) -> Tuple[Dict[str, DocEntry], Dict[str, str], Set[str]]:
+    """Resolve ``(entries_by_id, positions, run_sets)`` scoped to ``set_ids`` without walking disk.
+
+    On metadata-v2 repositories (``.aw/records/meta/`` present), queries
+    ``artifact_meta.query(type="research", set_ids=..., include_fields=True)`` and
+    ``artifact_meta.body_metrics_batch`` inside ``scan_once()`` + ``ephemeral_if_uninitialized()``
+    with zero ``research_root.rglob("*.md")`` walks, zero ``.aw/state/`` creation on
+    uninitialized repositories, and zero Markdown opens on warm ``body_metrics`` hits.
+    On legacy pre-cutover fixtures without ``meta/``, delegates to ``_scan_docs``.
+    """
+    if not research_root.is_dir():
+        return {}, {}, set()
+
+    target_sets: Optional[Tuple[str, ...]] = None
+    if set_ids is not None:
+        if isinstance(set_ids, str):
+            target_sets = (set_ids,) if set_ids else ()
+        else:
+            target_sets = tuple(dict.fromkeys(str(s) for s in set_ids if s))
+        if not target_sets:
+            return {}, {}, set()
+
+    rroot_res = research_root.resolve()
+    ctx, records_root, scan_repo = _meta_context_for_research_root(
+        rroot_res, repo_root=repo_root
+    )
+    if not (records_root / "meta").is_dir():
+        entries, _drift = _scan_docs(research_root, repo_root=repo_root)
+        if target_sets is not None:
+            allowed = set(target_sets)
+            entries = [e for e in entries if e.set_id in allowed]
+        by_id = {e.id6: e for e in entries}
+        positions = derive_pipeline_positions(entries)
+        run_sets = run_prompt_set_ids(entries)
+        return by_id, positions, run_sets
+
+    records_root_res = records_root.resolve()
+    scan_repo_res = scan_repo.resolve() if scan_repo is not None else None
+    with _am.scan_once(), _am.ephemeral_if_uninitialized():
+        query_kwargs: Dict[str, Any] = {
+            "type": "research",
+            "project_context": ctx,
+            "include_fields": True,
+        }
+        if target_sets is not None:
+            query_kwargs["set_ids"] = target_sets
+        res = _am.query(**query_kwargs)
+        if not res.rows:
+            return {}, {}, set()
+
+        ignored_dirs = _core.get_ignored_dirs(rroot_res)
+        candidates: List[Tuple[Any, Path, str, R.ResearchName, Dict[str, object]]] = []
+        matched_paths: List[str] = []
+        for st in res.rows:
+            if not st.path:
+                continue
+            try:
+                abs_p = _am.source_path(
+                    st.path, records_root_res, scan_repo_res
+                ).resolve()
+            except Exception:
+                continue
+            if not abs_p.is_relative_to(rroot_res):
+                continue
+            if (
+                abs_p.name == "README.md"
+                or not abs_p.name.endswith(".md")
+                or _core.is_ignored_path(abs_p, rroot_res, ignored_dirs)
+                or R.companion_owner_stem(abs_p, rroot_res) is not None
+            ):
+                continue
+            if not abs_p.is_file():
+                continue
+            parsed, _name_err = R.parse_name(abs_p.name, repo_root=repo_root)
+            if parsed is None:
+                continue
+            fm = _log_state_to_frontmatter(st, parsed=parsed)
+            if R.validate_frontmatter(fm, repo_root=repo_root):
+                continue
+            rel = abs_p.relative_to(rroot_res).as_posix()
+            candidates.append((st, abs_p, rel, parsed, fm))
+            matched_paths.append(st.path)
+
+        if not candidates:
+            return {}, {}, set()
+
+        metrics_by_path = _am.body_metrics_batch(
+            paths=matched_paths, project_context=ctx
+        )
+
+    entries_out: List[DocEntry] = []
+    for st, abs_p, rel, parsed, fm in candidates:
+        bm = metrics_by_path.get(st.path)
+        if bm is not None:
+            has_body = bool(bm.has_research_body)
+        else:
+            try:
+                has_body = has_research_body(abs_p.read_text(encoding="utf-8"))
+            except OSError:
+                has_body = False
+        topic_val = fm.get("topic")
+        topic_list = [str(t) for t in topic_val] if isinstance(topic_val, list) else []
+        consumed_val = fm.get("consumed-by")
+        consumed_list = (
+            [str(c) for c in consumed_val] if isinstance(consumed_val, list) else []
+        )
+        comp_dir = R.companion_dir_for(abs_p)
+        comp_rel = (
+            comp_dir.relative_to(rroot_res).as_posix() if comp_dir.is_dir() else ""
+        )
+        entries_out.append(
+            DocEntry(
+                id6=parsed.id6,
+                path=rel,
+                set_id=parsed.set_id,
+                order=parsed.order,
+                date=parsed.date,
+                created=str(fm.get("created", "")),
+                topic=topic_list,
+                model=str(fm.get("model", "") or ""),
+                kind=parsed.kind,
+                status=str(fm.get("status", "") or ""),
+                outcome=str(fm.get("outcome", "") or ""),
+                summary=str(fm.get("summary", "") or ""),
+                consumed_by=consumed_list,
+                priority=str(fm.get("priority", "") or ""),
+                has_body=has_body,
+                companion=comp_rel,
+            )
+        )
+
+    entries_out.sort(key=lambda e: e.path)
+    by_id = {e.id6: e for e in entries_out}
+    positions = derive_pipeline_positions(entries_out)
+    run_sets = run_prompt_set_ids(entries_out)
+    return by_id, positions, run_sets
+
+
 # --------------------------------------------------------------------------------------
 # cited-by-executed derivation (IPD m383qb E-02): which research id6s are cited by an
 # EXECUTED artifact (plan under executed/, spec implemented, or backlog item done). This is
@@ -692,9 +854,11 @@ def cited_by_executed_ids(
     An artifact is executed when: it is a plan file under an ``executed/`` disposition dir; OR a
     spec whose status in ``artifact_meta`` is ``implemented``; OR a backlog item that is ``done``
     (its ``done/`` dir or ``status == 'done'`` in ``artifact_meta``). A citation from a merely
-    pending/draft artifact does NOT count. Reuses ``iter_scan_files`` + ``R.iter_id6_citations``
-    (the shared citation primitives); the research tree itself is excluded so a doc citing another
-    research doc is not treated as an executed-artifact citation here.
+    pending/draft artifact does NOT count. On metadata-v2 repositories (``.aw/records/meta/``
+    present), queries the indexed ``research_citations`` SQLite projection via
+    ``artifact_meta.query_research_citations`` with zero disk walks and zero Markdown reads.
+    On legacy pre-cutover fixtures without ``meta/``, falls back to ``iter_scan_files`` +
+    ``R.iter_id6_citations`` (excluding the research tree itself).
 
     When ``candidate_ids`` is supplied, only ids in that set are sought, allowing a cheap
     substring precheck and early exit once every candidate has been matched.
@@ -707,6 +871,12 @@ def cited_by_executed_ids(
 
     ctx = _am.legacy_context(repo_root)
     records_root = Path(ctx.logical_roots["records"])
+    if (records_root / "meta").is_dir():
+        with _am.scan_once(), _am.ephemeral_if_uninitialized():
+            return _am.query_research_citations(
+                candidate_ids=remaining, project_context=ctx
+            )
+
     scan_repo = _am._scan_repo_root(ctx, records_root)
     spec_states: Dict[Path, Any] = {}
     backlog_states: Dict[Path, Any] = {}
