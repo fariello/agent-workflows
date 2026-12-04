@@ -16995,19 +16995,38 @@ class _FindMatch(NamedTuple):
     kind: Optional[str]
 
 
-class _FindTypeResult(tuple):
-    """Container for _find_type_records returning (lines, paths, matches) with structured items.
+# Stable diagnostic rules for unreadable and incomplete records in `aw find` (IPD zeopzs).
+_FIND_INCOMPLETE_RECORD_RULE = "find.incomplete-record"
+_FIND_UNREADABLE_RECORD_RULE = "find.unreadable-record"
 
-    IPD okiso1 E-03. Unpacks as a 3-tuple (lines, paths, matches) so existing callers
-    in tests/test_find_single_read.py and tests/test_find_prompts_lane_status.py continue
-    unpacking 3 elements unchanged, while .items carries the structured item dictionaries
-    for AgentRenderer.render_stream.
+
+class _FindInvalidRecord(NamedTuple):
+    """One unreadable or incomplete-cache record withheld during `aw find`."""
+
+    rule: str
+    location: str
+    artifact_type: str
+    id6: Optional[str]
+    detail: str
+    fix: str
+
+
+class _FindTypeResult(tuple):
+    """Container for _find_type_records returning (lines, paths, matches) with structured metadata.
+
+    IPD okiso1 E-03 / IPD zeopzs E-02. Unpacks as a 3-tuple (lines, paths, matches) so existing
+    callers in tests/test_find_single_read.py and tests/test_find_prompts_lane_status.py continue
+    unpacking 3 elements unchanged, while .items carries structured item dicts and
+    .invalid_records / .incomplete_ids / .handled_incomplete_ids carry withheld-record diagnostics.
     """
 
     lines: List[str]
     paths: List[str]
     matches: List[_FindMatch]
     items: List[Dict[str, Any]]
+    invalid_records: List[_FindInvalidRecord]
+    incomplete_ids: List[str]
+    handled_incomplete_ids: List[str]
 
     def __new__(
         cls,
@@ -17015,12 +17034,20 @@ class _FindTypeResult(tuple):
         paths: List[str],
         matches: List[_FindMatch],
         items: Optional[List[Dict[str, Any]]] = None,
+        invalid_records: Optional[List[_FindInvalidRecord]] = None,
+        incomplete_ids: Optional[List[str]] = None,
+        handled_incomplete_ids: Optional[List[str]] = None,
     ):
         inst = super().__new__(cls, (lines, paths, matches))
         inst.lines = lines
         inst.paths = paths
         inst.matches = matches
         inst.items = items if items is not None else []
+        inst.invalid_records = invalid_records if invalid_records is not None else []
+        inst.incomplete_ids = incomplete_ids if incomplete_ids is not None else []
+        inst.handled_incomplete_ids = (
+            handled_incomplete_ids if handled_incomplete_ids is not None else []
+        )
         return inst
 
 
@@ -17226,7 +17253,7 @@ def _resolve_find_selectors_db_first(
     ctx: Any,
     records_root_res: Path,
     scan_repo_res: Optional[Path],
-) -> Dict[str, Tuple[List[str], List[_FindMatch], Dict[str, Any]]]:
+) -> Dict[str, Tuple[List[str], List[_FindMatch], Dict[str, Any], List[str]]]:
     """Resolve ``tokens`` across indexed ``record_types`` via SQLite with exact match kinds.
 
     Honors full ``selectors.resolve`` precedence (``path -> id6 -> setid -> status -> stem ->
@@ -17276,20 +17303,33 @@ def _resolve_find_selectors_db_first(
     seen_paths: Dict[str, set[str]] = {rt: set() for rt in req_types}
     matches_by_rt: Dict[str, List[_FindMatch]] = {rt: [] for rt in req_types}
     states_by_rt: Dict[str, Dict[str, Any]] = {rt: {} for rt in req_types}
+    incomplete_ids: List[str] = []
+    got_incomplete = False
+
+    def _capture_incomplete(qr: Any) -> Any:
+        nonlocal got_incomplete, incomplete_ids
+        if not got_incomplete:
+            incomplete_ids = list(getattr(qr, "incomplete", []) or [])
+            got_incomplete = True
+        return qr
 
     def _query_types(rem_metas: List[str], **kwargs: Any) -> Any:
         if len(rem_metas) == 1:
-            return _meta.query(
+            return _capture_incomplete(
+                _meta.query(
+                    project_context=ctx,
+                    type=rem_metas[0],
+                    require_file_exists=True,
+                    **kwargs,
+                )
+            )
+        return _capture_incomplete(
+            _meta.query(
                 project_context=ctx,
-                type=rem_metas[0],
+                types=rem_metas,
                 require_file_exists=True,
                 **kwargs,
             )
-        return _meta.query(
-            project_context=ctx,
-            types=rem_metas,
-            require_file_exists=True,
-            **kwargs,
         )
 
     for raw_tok in tokens:
@@ -17342,10 +17382,12 @@ def _resolve_find_selectors_db_first(
                 stored_p = _meta.stored_path(
                     matched_file, records_root_res, scan_repo_res
                 )
-                qr_path = _meta.query(
-                    project_context=ctx,
-                    path=stored_p,
-                    include_fields=("research" in remaining_rts),
+                qr_path = _capture_incomplete(
+                    _meta.query(
+                        project_context=ctx,
+                        path=stored_p,
+                        include_fields=("research" in remaining_rts),
+                    )
                 )
                 for st in qr_path.rows:
                     if getattr(st, "valid", 1) and getattr(st, "type", None):
@@ -17430,11 +17472,13 @@ def _resolve_find_selectors_db_first(
             rem_set = set(remaining_rts)
             status_hits: Dict[str, List[Tuple[str, Optional[Any]]]] = {}
             if "plans" in rem_set and tok == _plans.LEGACY_GROUP:
-                qr_plans = _meta.query(
-                    project_context=ctx,
-                    type="ipd",
-                    include_fields=False,
-                    require_file_exists=True,
+                qr_plans = _capture_incomplete(
+                    _meta.query(
+                        project_context=ctx,
+                        type="ipd",
+                        include_fields=False,
+                        require_file_exists=True,
+                    )
                 )
                 for st in qr_plans.rows:
                     if getattr(st, "type", None) != "ipd" or not getattr(
@@ -17576,11 +17620,15 @@ def _resolve_find_selectors_db_first(
                 if old_st is not None and old_st.id6 in by_id6:
                     res_states[p_key] = by_id6[old_st.id6]
 
+    if not got_incomplete:
+        incomplete_ids = list(_meta.query(project_context=ctx, id6s=()).incomplete)
+
     return {
         rt: (
             sorted(seen_paths[rt]),
             matches_by_rt[rt],
             states_by_rt[rt],
+            list(incomplete_ids),
         )
         for rt in req_types
     }
@@ -17593,7 +17641,7 @@ def _db_first_type_candidates(
     records_root_res: Path,
     scan_repo_res: Optional[Path],
     **query_kwargs: Any,
-) -> Tuple[List[str], Dict[str, Any]]:
+) -> Tuple[List[str], Dict[str, Any], List[str]]:
     """Query indexed candidates for one artifact type via SQLite without directory walks."""
     from agent_workflows import artifact_meta as _meta
     from agent_workflows import layout as _layout
@@ -17637,7 +17685,7 @@ def _db_first_type_candidates(
             continue
         state_by_path[abs_s] = st
         ordered_paths.append(abs_s)
-    return ordered_paths, state_by_path
+    return ordered_paths, state_by_path, list(qr.incomplete)
 
 
 def _unindexed_record_types(
@@ -17892,7 +17940,7 @@ def _find_type_records(
     term: Term,
     *,
     _pre_resolved: Optional[
-        Dict[str, Tuple[List[str], List[_FindMatch], Dict[str, Any]]]
+        Dict[str, Tuple[List[str], List[_FindMatch], Dict[str, Any], List[str]]]
     ] = None,
     _build_items: bool = True,
     _pre_env: Optional[
@@ -17913,7 +17961,9 @@ def _find_type_records(
         and not _pre_resolved[artifact_type][0]
         and not _pre_resolved[artifact_type][1]
     ):
-        return _FindTypeResult([], [], [], items=[])
+        pre_entry = _pre_resolved[artifact_type]
+        pre_inc = list(pre_entry[3]) if len(pre_entry) > 3 else []
+        return _FindTypeResult([], [], [], items=[], incomplete_ids=pre_inc)
 
     # ONE spelling of the root for every comparison below. `research_index._roots` and
     # `resolve_record_path` return RESOLVED roots, while `repo_root` arrives as the caller typed it;
@@ -18005,11 +18055,11 @@ def _find_type_records(
                 ).is_dir()
             return False
 
-        def _query_by_path(
+        def _query_cache(
             meta_type: Optional[str], *, include_fields: bool = False
-        ) -> Dict[str, _meta.State]:
+        ) -> Tuple[Dict[str, _meta.State], List[str]]:
             if not _has_records_tree():
-                return {}
+                return {}, []
             kwargs: Dict[str, Any] = {
                 "project_context": ctx,
                 "include_fields": include_fields,
@@ -18026,7 +18076,90 @@ def _find_type_records(
                     by_p[os.path.normpath(src)] = st
                 except Exception:
                     continue
-            return by_p
+            return by_p, list(qr.incomplete)
+
+        invalid_records: List[_FindInvalidRecord] = []
+        incomplete_ids: List[str] = []
+        handled_incomplete_ids: List[str] = []
+
+        def _load_fallback_state(
+            p_str: str,
+            *,
+            record_type: str,
+            incomplete_set: FrozenSet[str],
+            check_incomplete: bool,
+            explicit_id: Optional[str],
+        ) -> Optional[_meta.State]:
+            p_obj = Path(p_str)
+            rel = _fast_rel_str(p_str, p_obj)
+            fname_id6 = sel_mod.filename_slot_id6(p_obj) if check_incomplete else None
+            try:
+                content = p_obj.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError) as exc:
+                if check_incomplete and fname_id6 and fname_id6 in incomplete_set:
+                    handled_incomplete_ids.append(fname_id6)
+                if explicit_id and fname_id6 != explicit_id:
+                    return None
+                if isinstance(exc, UnicodeDecodeError):
+                    detail = f"cannot decode {artifact_type} record as UTF-8 ({exc})"
+                    fix = (
+                        "replace or re-encode the file as valid UTF-8 markdown, "
+                        "then run aw check meta --agent"
+                    )
+                else:
+                    detail = (
+                        f"cannot read {artifact_type} record ({exc.strerror or exc})"
+                    )
+                    fix = (
+                        "check file permissions and encoding, "
+                        "then run aw check meta --agent"
+                    )
+                invalid_records.append(
+                    _FindInvalidRecord(
+                        rule=_FIND_UNREADABLE_RECORD_RULE,
+                        location=_schema.normalize_repo_path(rel, repo_root),
+                        artifact_type=artifact_type,
+                        id6=fname_id6,
+                        detail=_schema.redact_home_paths(detail),
+                        fix=_schema.redact_home_paths(fix),
+                    )
+                )
+                return None
+
+            st_fb = _meta.read_text(content, record_type=record_type)
+            if check_incomplete and incomplete_set:
+                st_id = None if st_fb.id_derived else (st_fb.id6 or None)
+                if (
+                    artifact_type == "prompts"
+                    and st_id
+                    and not _core.ID6_RE.fullmatch(st_id)
+                ):
+                    st_id = None
+                cand_id: Optional[str] = None
+                if st_id and st_id in incomplete_set:
+                    cand_id = st_id
+                elif fname_id6 and fname_id6 in incomplete_set:
+                    cand_id = fname_id6
+                if cand_id is not None:
+                    handled_incomplete_ids.append(cand_id)
+                    if (records_root_res / "meta" / f"{cand_id}.jsonl").is_file():
+                        if explicit_id and cand_id != explicit_id:
+                            return None
+                        invalid_records.append(
+                            _FindInvalidRecord(
+                                rule=_FIND_INCOMPLETE_RECORD_RULE,
+                                location=_schema.normalize_repo_path(rel, repo_root),
+                                artifact_type=artifact_type,
+                                id6=cand_id,
+                                detail=_schema.redact_home_paths(
+                                    f"{artifact_type} record {cand_id} has an invalid or unreadable "
+                                    f"metadata log (meta/{cand_id}.jsonl); markdown fallback withheld"
+                                ),
+                                fix="run aw check meta --agent to inspect and repair the metadata log",
+                            )
+                        )
+                        return None
+            return st_fb
 
         if artifact_type == "plans":
             from agent_workflows import plans as _plans
@@ -18080,10 +18213,12 @@ def _find_type_records(
             ordered_strs: List[str]
             if selectors_list:
                 if _pre_resolved is not None and "plans" in _pre_resolved:
-                    matched_strs, type_matches, state_by_path = _pre_resolved["plans"]
+                    matched_strs, type_matches, state_by_path, incomplete_ids = (
+                        _pre_resolved["plans"]
+                    )
                     used_db_first = True
                 elif db_first_v2:
-                    matched_strs, type_matches, state_by_path = (
+                    matched_strs, type_matches, state_by_path, incomplete_ids = (
                         _resolve_find_selectors_db_first(
                             repo_root,
                             ["plans"],
@@ -18095,7 +18230,7 @@ def _find_type_records(
                     )
                     used_db_first = True
                 else:
-                    state_by_path = _query_by_path("ipd")
+                    state_by_path, incomplete_ids = _query_cache("ipd")
                     matched_p_objs, type_matches = _resolve_selectors_with_kinds(
                         repo_root, "plans", selectors_list
                     )
@@ -18124,7 +18259,7 @@ def _find_type_records(
                         if canon_v in not_set:
                             expanded_not.add(legacy_k)
                     qkw_plans["status_not"] = sorted(expanded_not)
-                ordered_strs, state_by_path = _db_first_type_candidates(
+                ordered_strs, state_by_path, incomplete_ids = _db_first_type_candidates(
                     repo_root,
                     "plans",
                     ctx,
@@ -18134,9 +18269,10 @@ def _find_type_records(
                 )
                 used_db_first = True
             else:
-                state_by_path = _query_by_path("ipd")
+                state_by_path, incomplete_ids = _query_cache("ipd")
                 ordered_strs = [str(p) for p in sel_mod._iter_paths(repo_root, "plans")]
 
+            incomplete_set = frozenset(incomplete_ids)
             plan_rows: List[
                 Tuple[
                     Optional[str],
@@ -18150,20 +18286,6 @@ def _find_type_records(
                 ]
             ] = []
             for p_str in ordered_strs:
-                st = state_by_path.get(p_str)
-                if st is None and not used_db_first:
-                    st = state_by_path.get(os.path.normpath(os.path.realpath(p_str)))
-                if st is None:
-                    try:
-                        st = _meta.read_text(
-                            Path(p_str).read_text(encoding="utf-8"), record_type="ipd"
-                        )
-                    except OSError:
-                        continue
-                plan_id = None if st.id_derived else (st.id6 or None)
-                set_val = (
-                    st.legacy_raw_set if st.legacy_raw_set is not None else st.set_id
-                )
                 if p_str.startswith(_pdir_res_prefix):
                     rel_plans = (
                         p_str[_pdir_res_prefix_len:]
@@ -18186,6 +18308,26 @@ def _find_type_records(
                         rel_plans = p_obj.name
                 slash_pos = rel_plans.find("/")
                 disp = rel_plans[:slash_pos] if slash_pos != -1 else ""
+                if explicit_disp and disp != explicit_disp:
+                    continue
+
+                st = state_by_path.get(p_str)
+                if st is None and not used_db_first:
+                    st = state_by_path.get(os.path.normpath(os.path.realpath(p_str)))
+                if st is None:
+                    st = _load_fallback_state(
+                        p_str,
+                        record_type="ipd",
+                        incomplete_set=incomplete_set,
+                        check_incomplete=True,
+                        explicit_id=explicit_id,
+                    )
+                    if st is None:
+                        continue
+                plan_id = None if st.id_derived else (st.id6 or None)
+                set_val = (
+                    st.legacy_raw_set if st.legacy_raw_set is not None else st.set_id
+                )
                 canon_st: Optional[str] = None
                 if st.legacy_raw_status and st.legacy_raw_status.strip():
                     canon_st = _plans.normalize_status(
@@ -18261,7 +18403,15 @@ def _find_type_records(
                     if st.short_description:
                         item_rec["short_description"] = st.short_description
                     items.append(item_rec)
-            return _FindTypeResult(lines, paths, type_matches, items=items)
+            return _FindTypeResult(
+                lines,
+                paths,
+                type_matches,
+                items=items,
+                invalid_records=invalid_records,
+                incomplete_ids=incomplete_ids,
+                handled_incomplete_ids=handled_incomplete_ids,
+            )
 
         if artifact_type == "research":
             from agent_workflows import research_contract as _rc
@@ -18309,12 +18459,12 @@ def _find_type_records(
             ordered_r_strs: List[str]
             if selectors_list:
                 if _pre_resolved is not None and "research" in _pre_resolved:
-                    matched_r_strs, type_matches, state_by_path = _pre_resolved[
-                        "research"
-                    ]
+                    matched_r_strs, type_matches, state_by_path, incomplete_ids = (
+                        _pre_resolved["research"]
+                    )
                     used_db_first = True
                 elif db_first_v2:
-                    matched_r_strs, type_matches, state_by_path = (
+                    matched_r_strs, type_matches, state_by_path, incomplete_ids = (
                         _resolve_find_selectors_db_first(
                             repo_root,
                             ["research"],
@@ -18333,7 +18483,9 @@ def _find_type_records(
                             matched_r_strs = [str(p) for p in na_paths]
                             type_matches = na_matches
                 else:
-                    state_by_path = _query_by_path("research", include_fields=True)
+                    state_by_path, incomplete_ids = _query_cache(
+                        "research", include_fields=True
+                    )
                     matched_r_objs, type_matches = _resolve_selectors_with_kinds(
                         repo_root, "research", selectors_list
                     )
@@ -18372,21 +18524,26 @@ def _find_type_records(
                         if canon in not_set_r:
                             expanded_r_not.add(alias)
                     qkw_res["status_not"] = sorted(expanded_r_not)
-                ordered_r_strs, state_by_path = _db_first_type_candidates(
-                    repo_root,
-                    "research",
-                    ctx,
-                    records_root_res,
-                    scan_repo_res,
-                    **qkw_res,
+                ordered_r_strs, state_by_path, incomplete_ids = (
+                    _db_first_type_candidates(
+                        repo_root,
+                        "research",
+                        ctx,
+                        records_root_res,
+                        scan_repo_res,
+                        **qkw_res,
+                    )
                 )
                 used_db_first = True
             else:
-                state_by_path = _query_by_path("research", include_fields=True)
+                state_by_path, incomplete_ids = _query_cache(
+                    "research", include_fields=True
+                )
                 ordered_r_strs = [
                     str(p) for p in sel_mod._iter_paths(repo_root, "research")
                 ]
 
+            incomplete_set = frozenset(incomplete_ids)
             res_rows: List[
                 Tuple[str, int, str, str, _meta.State, str, Optional[str], str, str]
             ] = []
@@ -18395,6 +18552,14 @@ def _find_type_records(
                 st = state_by_path.get(p_str)
                 if st is None and not used_db_first:
                     st = state_by_path.get(os.path.normpath(os.path.realpath(p_str)))
+                if st is None:
+                    st = _load_fallback_state(
+                        p_str,
+                        record_type="research",
+                        incomplete_set=incomplete_set,
+                        check_incomplete=True,
+                        explicit_id=explicit_id,
+                    )
                 if st is None or st.id_derived:
                     continue
                 slash_i = p_str.rfind(sep)
@@ -18489,7 +18654,15 @@ def _find_type_records(
                     if st.short_description:
                         item_rec["short_description"] = st.short_description
                     items.append(item_rec)
-            return _FindTypeResult(lines, paths, type_matches, items=items)
+            return _FindTypeResult(
+                lines,
+                paths,
+                type_matches,
+                items=items,
+                invalid_records=invalid_records,
+                incomplete_ids=incomplete_ids,
+                handled_incomplete_ids=handled_incomplete_ids,
+            )
 
         # All other types: specs, prompts, backlog, walkthroughs, roadmaps, comms, releases, reviews, other
         explicit_id = getattr(args, "id", None)
@@ -18522,11 +18695,11 @@ def _find_type_records(
         if meta_t is not None and db_first_v2:
             if selectors_list:
                 if _pre_resolved is not None and artifact_type in _pre_resolved:
-                    matched_strs_other, type_matches, state_by_path = _pre_resolved[
-                        artifact_type
-                    ]
+                    matched_strs_other, type_matches, state_by_path, incomplete_ids = (
+                        _pre_resolved[artifact_type]
+                    )
                 else:
-                    matched_strs_other, type_matches, state_by_path = (
+                    matched_strs_other, type_matches, state_by_path, incomplete_ids = (
                         _resolve_find_selectors_db_first(
                             repo_root,
                             [artifact_type],
@@ -18560,13 +18733,15 @@ def _find_type_records(
                         expanded_other_not.add(tok_n.replace("_", "-"))
                         expanded_other_not.add(tok_n.replace("-", "_"))
                     qkw_other["status_not"] = sorted(expanded_other_not)
-                matched_strs_other, state_by_path = _db_first_type_candidates(
-                    repo_root,
-                    artifact_type,
-                    ctx,
-                    records_root_res,
-                    scan_repo_res,
-                    **qkw_other,
+                matched_strs_other, state_by_path, incomplete_ids = (
+                    _db_first_type_candidates(
+                        repo_root,
+                        artifact_type,
+                        ctx,
+                        records_root_res,
+                        scan_repo_res,
+                        **qkw_other,
+                    )
                 )
             used_db_first = True
         elif (
@@ -18598,11 +18773,13 @@ def _find_type_records(
             else:
                 matched_p_other = list(sel_mod._iter_paths(repo_root, artifact_type))
             matched_strs_other = [str(p) for p in matched_p_other]
-            state_by_path = (
-                _query_by_path(meta_t)
-                if artifact_type != "reviews" and matched_strs_other
-                else {}
-            )
+            if artifact_type != "reviews" and matched_strs_other:
+                state_by_path, incomplete_ids = _query_cache(meta_t)
+            else:
+                state_by_path, incomplete_ids = {}, []
+
+        incomplete_set = frozenset(incomplete_ids)
+        check_incomplete = artifact_type != "reviews"
 
         lines = []
         paths = []
@@ -18671,14 +18848,15 @@ def _find_type_records(
             if st is None and not used_db_first:
                 st = state_by_path.get(os.path.normpath(os.path.realpath(p_str)))
             if st is None:
-                try:
-                    content = Path(p_str).read_text(encoding="utf-8")
-                except OSError:
-                    continue
-                st = _meta.read_text(
-                    content,
+                st = _load_fallback_state(
+                    p_str,
                     record_type=meta_t or "ipd",
+                    incomplete_set=incomplete_set,
+                    check_incomplete=check_incomplete,
+                    explicit_id=explicit_id,
                 )
+                if st is None:
+                    continue
             rel = _fast_rel_str(p_str)
             raw_id: Optional[str] = None if st.id_derived else (st.id6 or None)
             if artifact_type == "prompts":
@@ -18742,7 +18920,15 @@ def _find_type_records(
                 if getattr(st, "short_description", None):
                     item_rec["short_description"] = st.short_description
                 items.append(item_rec)
-        return _FindTypeResult(lines, paths, type_matches, items=items)
+        return _FindTypeResult(
+            lines,
+            paths,
+            type_matches,
+            items=items,
+            invalid_records=invalid_records,
+            incomplete_ids=incomplete_ids,
+            handled_incomplete_ids=handled_incomplete_ids,
+        )
 
 
 class _Id6Collision(NamedTuple):
@@ -18859,6 +19045,11 @@ def _id6_collision_message(coll: _Id6Collision) -> str:
         f"(`Target-Id:`/`References:`/`Subject-Id:`). No single verb delivers this today: "
         f"`aw rename --to-id6` is a no-op on an already-clustered name."
     )
+
+
+def _find_invalid_record_message(rec: _FindInvalidRecord) -> str:
+    """Format one unreadable or incomplete-cache record warning for human and --paths stderr output."""
+    return f"!  {rec.rule}: {rec.location} - {rec.detail}\n" f"   Remedy: {rec.fix}"
 
 
 def _find_valid_statuses(artifact_type: str) -> Optional[FrozenSet[str]]:
@@ -19365,9 +19556,15 @@ def _run_find_impl(
     )
     all_matches: List[_FindMatch] = []
     all_items: List[Dict[str, Any]] = []
+    all_invalid_records: List[_FindInvalidRecord] = []
+    seen_invalid_keys: set[Tuple[str, str]] = set()
+    all_incomplete_ids: set[str] = set()
+    all_handled_incomplete_ids: set[str] = set()
     pre_resolved: Optional[
-        Dict[str, Tuple[List[str], List[_FindMatch], Dict[str, Any]]]
+        Dict[str, Tuple[List[str], List[_FindMatch], Dict[str, Any], List[str]]]
     ] = None
+    from agent_workflows import agent_schema as _find_schema
+    from agent_workflows import artifact_core as _find_core
     from agent_workflows import artifact_meta as _batch_meta
     from agent_workflows import selectors as _batch_sel
 
@@ -19389,6 +19586,10 @@ def _run_find_impl(
             and _batch_sel._MAX_DEPTH is None
             and (batch_records_root_res / "meta").is_dir()
         )
+        if db_first_v2_base:
+            all_incomplete_ids.update(
+                _batch_meta.query(project_context=batch_ctx, id6s=()).incomplete
+            )
         indexed_types = [t for t in types if t in _batch_sel._META_TYPE_FOR_RECORD]
         unindexed_batch: Optional[FrozenSet[str]] = None
         if db_first_v2_base and indexed_types:
@@ -19436,6 +19637,73 @@ def _run_find_impl(
             all_paths.extend(paths)
             all_matches.extend(matches)
             all_items.extend(getattr(res, "items", []))
+            for inv in getattr(res, "invalid_records", []):
+                inv_key = (inv.rule, inv.location)
+                if inv_key not in seen_invalid_keys:
+                    seen_invalid_keys.add(inv_key)
+                    all_invalid_records.append(inv)
+            all_incomplete_ids.update(getattr(res, "incomplete_ids", []))
+            all_handled_incomplete_ids.update(
+                getattr(res, "handled_incomplete_ids", [])
+            )
+
+    remaining_incomplete = sorted(
+        inc_id
+        for inc_id in (all_incomplete_ids - all_handled_incomplete_ids)
+        if (batch_records_root_res / "meta" / f"{inc_id}.jsonl").is_file()
+    )
+    remaining_incomplete_by_lower = {
+        inc_id.lower(): inc_id for inc_id in remaining_incomplete
+    }
+    has_narrowing_filters = bool(
+        selectors
+        or explicit_flags.id
+        or explicit_flags.set
+        or explicit_flags.status
+        or explicit_flags.status_not
+        or explicit_flags.topic
+        or explicit_flags.disposition
+    )
+    surfaced_log_only: List[str] = []
+    if norm == "all" and not has_narrowing_filters:
+        surfaced_log_only = list(remaining_incomplete)
+    else:
+        matched_log_only: set[str] = set()
+        for tok in selectors:
+            inc_hit = remaining_incomplete_by_lower.get(tok.strip().lower())
+            if inc_hit is not None:
+                matched_log_only.add(inc_hit)
+        if explicit_flags.id:
+            inc_hit = remaining_incomplete_by_lower.get(
+                str(explicit_flags.id).strip().lower()
+            )
+            if inc_hit is not None:
+                matched_log_only.add(inc_hit)
+        surfaced_log_only = sorted(matched_log_only)
+
+    for inc_id in surfaced_log_only:
+        rel_log = _find_core.repo_relative_posix(
+            batch_records_root_res / "meta" / f"{inc_id}.jsonl", repo_root_res
+        )
+        loc = _find_schema.normalize_repo_path(rel_log, repo_root_res)
+        inv_key = (_FIND_INCOMPLETE_RECORD_RULE, loc)
+        if inv_key not in seen_invalid_keys:
+            seen_invalid_keys.add(inv_key)
+            all_invalid_records.append(
+                _FindInvalidRecord(
+                    rule=_FIND_INCOMPLETE_RECORD_RULE,
+                    location=loc,
+                    artifact_type=norm,
+                    id6=inc_id,
+                    detail=_find_schema.redact_home_paths(
+                        f"metadata log for record {inc_id} failed to parse and no healthy "
+                        f"record was served"
+                    ),
+                    fix="run aw check meta --agent to inspect and repair the metadata log",
+                )
+            )
+
+    has_withheld = bool(all_invalid_records)
 
     # IPD paw8so E-03: a GENUINE id6 collision among the rows we are about to print. Computed over
     # already-matched rows only (no corpus scan), and SILENT for every legitimate shape: a review
@@ -19485,8 +19753,13 @@ def _run_find_impl(
         vocabulary=vocab,
     )
 
-    if facts.refusable:
-        toks = list(facts.refusable)
+    surfaced_log_only_lower = {inc_id.lower() for inc_id in surfaced_log_only}
+    refusable_toks = [
+        t for t in facts.refusable if t.lower() not in surfaced_log_only_lower
+    ]
+
+    if refusable_toks:
+        toks = list(refusable_toks)
         noun = "selector" if len(toks) == 1 else "selectors"
         quoted = ", ".join(repr(t) for t in toks)
         types_searched = norm if norm != "all" else ", ".join(sorted(types))
@@ -19584,6 +19857,10 @@ def _run_find_impl(
             next_parts.append("--paths")
             next_parts.append(f"--limit {total}")
             err_term.next_action(" ".join(next_parts), "list every match")
+        if all_invalid_records:
+            err_term = Term(stream=sys.stderr, color=term.color, unicode=term.unicode)
+            for inv in all_invalid_records:
+                err_term.line(_find_invalid_record_message(inv))
         return 0
 
     if ctx.is_agent:
@@ -19606,7 +19883,7 @@ def _run_find_impl(
         next_parts.append("--limit {limit}")
         next_tmpl = " ".join(next_parts)
 
-        # Carry genuine id6 collisions into summary diagnostics (E-03)
+        # Carry genuine id6 collisions and withheld invalid/incomplete records into summary diagnostics.
         summary_diags = [
             Diagnostic(
                 location=_schema.normalize_repo_path(coll.claimants[0], repo_root),
@@ -19629,19 +19906,58 @@ def _run_find_impl(
                 ),
             ).to_dict(repo_root=repo_root)
             for coll in collisions
+        ] + [
+            Diagnostic(
+                location=_schema.normalize_repo_path(inv.location, repo_root),
+                rule=inv.rule,
+                detail=_schema.redact_home_paths(inv.detail),
+                severity="warning",
+                fix=_schema.redact_home_paths(inv.fix),
+            ).to_dict(repo_root=repo_root)
+            for inv in all_invalid_records
         ]
 
         renderer = AgentRenderer()
-        text = renderer.render_stream(
-            items=all_items,
-            cmd="find",
-            context=ctx,
-            total=len(all_items),
-            next_template=next_tmpl,
-            outcome="clean",
-            exit_code=0,
-            diagnostics=summary_diags,
-        )
+        if has_withheld:
+            # Anti-Greenwashing Invariant: withheld records produce a partial answer, so emit
+            # complete=False / outcome="partial" directly without altering AgentRenderer.render_stream.
+            tot = len(all_items)
+            limit = ctx.limit
+            if limit is not None and limit < tot:
+                emitted_items = all_items[:limit]
+                omitted = tot - len(emitted_items)
+                summary_next = next_tmpl.format(limit=tot)
+            else:
+                emitted_items = all_items
+                omitted = 0
+                summary_next = "aw check meta --agent"
+            parts = [renderer.render_item(it, "find", ctx) for it in emitted_items]
+            parts.append(
+                renderer.render_summary(
+                    "find",
+                    total=tot,
+                    emitted=len(emitted_items),
+                    omitted=omitted,
+                    outcome="partial",
+                    exit_code=0,
+                    next_cmd=summary_next,
+                    complete=False,
+                    context=ctx,
+                    diagnostics=summary_diags,
+                )
+            )
+            text = "".join(parts)
+        else:
+            text = renderer.render_stream(
+                items=all_items,
+                cmd="find",
+                context=ctx,
+                total=len(all_items),
+                next_template=next_tmpl,
+                outcome="clean",
+                exit_code=0,
+                diagnostics=summary_diags,
+            )
         if text:
             try:
                 ctx.stdout.write(text)
@@ -19651,40 +19967,63 @@ def _run_find_impl(
         return 0
 
     if ctx.is_json:
+        json_diagnostics = [
+            Diagnostic(
+                location=coll.claimants[0],
+                rule=_FIND_ID6_COLLISION_RULE,
+                detail=(
+                    f"id6 {coll.id6} is claimed as its own identity by "
+                    f"{len(coll.claimants)} artifacts ({coll.shape}): "
+                    + ", ".join(coll.claimants)
+                ),
+                severity="warning",
+                fix=(
+                    "keep the copy whose disposition directory matches its `- Status:` and "
+                    "remove or retire the other"
+                    if coll.shape == "same-type"
+                    else (
+                        "give the non-owning artifact its OWN id6 (in `- Id:` and the filename "
+                        "identity slot) and cite the source through a typed reference field "
+                        "(DECISIONS.md D140)"
+                    )
+                ),
+            )
+            for coll in collisions
+        ] + [
+            Diagnostic(
+                location=_find_schema.normalize_repo_path(inv.location, repo_root),
+                rule=inv.rule,
+                detail=_find_schema.redact_home_paths(inv.detail),
+                severity="warning",
+                fix=_find_schema.redact_home_paths(inv.fix),
+            )
+            for inv in all_invalid_records
+        ]
+        json_next_actions = (
+            [
+                NextAction(
+                    command="aw check meta --agent",
+                    description="inspect invalid or incomplete metadata records",
+                ),
+                NextAction(command=next_cmd, description=next_desc),
+            ]
+            if has_withheld
+            else [NextAction(command=next_cmd, description=next_desc)]
+        )
         res = CommandResult(
             command="find",
-            status="clean",
+            status="partial" if has_withheld else "clean",
             exit_code=0,
             summary=summary_text,
+            complete=not has_withheld,
+            repo_root=repo_root,
             # IPD paw8so E-03: `diagnostics` is the ONE machine surface that can carry the finding
             # (`result_types.py` `CommandResult.diagnostics`), and `find` emitted it empty until
             # now. EXIT STAYS 0 and every row still prints: `find` is read-only and is often run
             # WHILE diagnosing a mess, so refusing to answer would make it useless when most
             # needed. `find`'s parser already accepts `--check` and this deliberately leaves that
             # flag INERT rather than quietly giving it meaning (paw8so F-14).
-            diagnostics=[
-                Diagnostic(
-                    location=coll.claimants[0],
-                    rule=_FIND_ID6_COLLISION_RULE,
-                    detail=(
-                        f"id6 {coll.id6} is claimed as its own identity by "
-                        f"{len(coll.claimants)} artifacts ({coll.shape}): "
-                        + ", ".join(coll.claimants)
-                    ),
-                    severity="warning",
-                    fix=(
-                        "keep the copy whose disposition directory matches its `- Status:` and "
-                        "remove or retire the other"
-                        if coll.shape == "same-type"
-                        else (
-                            "give the non-owning artifact its OWN id6 (in `- Id:` and the filename "
-                            "identity slot) and cite the source through a typed reference field "
-                            "(DECISIONS.md D140)"
-                        )
-                    ),
-                )
-                for coll in collisions
-            ],
+            diagnostics=json_diagnostics,
             evidence=[
                 Evidence(
                     key="find-count",
@@ -19696,7 +20035,7 @@ def _run_find_impl(
                     status="verified",
                 )
             ],
-            next_actions=[NextAction(command=next_cmd, description=next_desc)],
+            next_actions=json_next_actions,
             data={
                 "matches": all_lines,
                 "paths": all_paths,
@@ -19714,6 +20053,9 @@ def _run_find_impl(
             filters=filters_dict,
             next_action=NextAction(command=next_cmd, description=next_desc),
         )
+        for inv in all_invalid_records:
+            term.line("")
+            term.line(_find_invalid_record_message(inv))
         return 0
 
     limit = ctx.limit
@@ -19745,6 +20087,9 @@ def _run_find_impl(
     for coll in collisions:
         term.line("")
         term.line(_id6_collision_message(coll))
+    for inv in all_invalid_records:
+        term.line("")
+        term.line(_find_invalid_record_message(inv))
     return 0
 
 

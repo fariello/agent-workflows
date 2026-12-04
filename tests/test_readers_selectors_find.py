@@ -7,6 +7,7 @@ multi-word `EXECUTED (approved ...)` fixture before moving readers onto `artifac
 
 from __future__ import annotations
 
+import argparse
 import io
 import json
 from contextlib import redirect_stderr, redirect_stdout
@@ -14,7 +15,8 @@ from pathlib import Path
 
 import pytest
 
-from agent_workflows import artifact_meta, cli, selectors
+from agent_workflows import agent_schema, artifact_meta, cli, selectors
+from agent_workflows.term import Term
 from tests.record_builder import RecordBuilder
 
 pytestmark = pytest.mark.core
@@ -341,3 +343,291 @@ def test_find_zero_match_exits_2(tmp_path: Path) -> None:
     rec = json.loads(out_agent.strip())
     assert rec["exit"] == 2
     assert rec["outcome"] == "cannot-run"
+
+
+def _stamp_v2(repo: Path) -> None:
+    cfg_dir = repo / ".aw" / "config"
+    cfg_dir.mkdir(parents=True, exist_ok=True)
+    (cfg_dir / "project.json").write_text(
+        json.dumps({"metadata_schema": 2}) + "\n",
+        encoding="utf-8",
+    )
+
+
+def test_find_non_utf8_files_surface_unreadable_without_crash(tmp_path: Path) -> None:
+    """Pin non-UTF-8 fallback decode handling across plans, non-plan types, and filtered reviews (wdarhj)."""
+    fx = _build_fixture_repo(tmp_path)
+    repo = fx["repo"]
+    _stamp_v2(repo)
+    recs = repo / ".aw" / "records"
+
+    bad_plan = recs / "plans" / "pending" / "20261101-alpha-03-pln003-bad-bytes.ipd.md"
+    bad_plan.write_bytes(b"\xff\xfe\x00\x00invalid-plan-bytes")
+
+    bad_spec = (
+        recs / "specs" / "to-review" / "20261101-spc002-01-spc002-bad-spec.spec.md"
+    )
+    bad_spec.write_bytes(b"\xff\xfe\x00\x00invalid-spec-bytes")
+
+    bad_res = recs / "research" / "20261101-resset-02-res002-bad-res.findings.md"
+    bad_res.write_bytes(b"\xff\xfe\x00\x00invalid-research-bytes")
+
+    bad_rev = recs / "reviews" / "20261101-alpha-01-pln001-bad-review.review.md"
+    bad_rev.write_bytes(b"\xff\xfe\x00\x00invalid-review-bytes")
+
+    # Plans: healthy plans returned, bad_plan withheld with one find.unreadable-record diagnostic.
+    rc, out, err = _run_find(repo, "plans", "--agent")
+    assert rc == 0 and err == ""
+    lines = [json.loads(ln) for ln in out.splitlines() if ln.strip()]
+    items = [r for r in lines if r.get("kind") == "item"]
+    summary = lines[-1]
+    assert {it["id6"] for it in items} == {"pln001", "pln002"}
+    assert summary["kind"] == "summary"
+    assert summary["outcome"] == "partial"
+    assert summary["complete"] is False
+    assert summary["exit"] == 0
+    assert summary["next"] == "aw check meta --agent"
+    assert agent_schema.validate_agent_record(summary) == []
+    diags = summary.get("diagnostics", [])
+    assert len(diags) == 1
+    assert diags[0]["rule"] == "find.unreadable-record"
+    assert diags[0]["severity"] == "warning"
+    assert diags[0]["location"].endswith("20261101-alpha-03-pln003-bad-bytes.ipd.md")
+
+    # --id and --disposition scoping must not warn about out-of-scope unreadable files.
+    rc_id, out_id, err_id = _run_find(repo, "plans", "--id", "pln001", "--agent")
+    assert rc_id == 0 and err_id == ""
+    sum_id = [json.loads(ln) for ln in out_id.splitlines() if ln.strip()][-1]
+    assert sum_id["outcome"] == "clean"
+    assert sum_id["complete"] is True
+    assert sum_id.get("diagnostics", []) == []
+
+    disp_res = cli._find_type_records(
+        repo,
+        "plans",
+        [],
+        argparse.Namespace(
+            dir=str(repo),
+            id=None,
+            set=None,
+            status=None,
+            status_not=None,
+            topic=None,
+            disposition="executed",
+        ),
+        Term(color=False),
+    )
+    assert disp_res.lines == []
+    assert disp_res.invalid_records == []
+
+    rc_bad_id, out_bad_id, err_bad_id = _run_find(
+        repo, "plans", "--id", "pln003", "--agent"
+    )
+    assert rc_bad_id == 0 and err_bad_id == ""
+    sum_bad_id = [json.loads(ln) for ln in out_bad_id.splitlines() if ln.strip()][-1]
+    assert sum_bad_id["outcome"] == "partial"
+    assert sum_bad_id["complete"] is False
+    assert any(
+        d["rule"] == "find.unreadable-record" and "pln003" in d["location"]
+        for d in sum_bad_id.get("diagnostics", [])
+    )
+
+    # Specs (all-other-types branch)
+    rc_s, out_s, err_s = _run_find(repo, "specs", "--agent")
+    assert rc_s == 0 and err_s == ""
+    s_lines = [json.loads(ln) for ln in out_s.splitlines() if ln.strip()]
+    assert [r["id6"] for r in s_lines if r.get("kind") == "item"] == ["spc001"]
+    s_sum = s_lines[-1]
+    assert s_sum["outcome"] == "partial" and s_sum["complete"] is False
+    assert agent_schema.validate_agent_record(s_sum) == []
+    assert [d["rule"] for d in s_sum.get("diagnostics", [])] == [
+        "find.unreadable-record"
+    ]
+
+    # Research branch
+    rc_r, out_r, err_r = _run_find(repo, "research", "--agent")
+    assert rc_r == 0 and err_r == ""
+    r_lines = [json.loads(ln) for ln in out_r.splitlines() if ln.strip()]
+    assert [r["id6"] for r in r_lines if r.get("kind") == "item"] == ["res001"]
+    r_sum = r_lines[-1]
+    assert r_sum["outcome"] == "partial" and r_sum["complete"] is False
+    assert agent_schema.validate_agent_record(r_sum) == []
+    assert [d["rule"] for d in r_sum.get("diagnostics", [])] == [
+        "find.unreadable-record"
+    ]
+
+    # Filtered reviews (forces file read instead of _resolve_review_files_db_first)
+    rc_rev, out_rev, err_rev = _run_find(
+        repo, "reviews", "--status", "pending", "--agent"
+    )
+    assert rc_rev == 0 and err_rev == ""
+    rev_sum = [json.loads(ln) for ln in out_rev.splitlines() if ln.strip()][-1]
+    assert rev_sum["outcome"] == "partial" and rev_sum["complete"] is False
+    assert agent_schema.validate_agent_record(rev_sum) == []
+    assert any(
+        d["rule"] == "find.unreadable-record"
+        and "bad-review.review.md" in d["location"]
+        for d in rev_sum.get("diagnostics", [])
+    )
+
+
+def test_find_corrupt_meta_log_withholds_fallback_and_excludes_reviews(
+    tmp_path: Path,
+) -> None:
+    """Pin corrupt meta/<id6>.jsonl withholding across plans, research, and reviews (wdarhj)."""
+    fx = _build_fixture_repo(tmp_path)
+    repo = fx["repo"]
+    _stamp_v2(repo)
+    meta_dir = repo / ".aw" / "records" / "meta"
+
+    (meta_dir / "pln001.jsonl").write_text("{corrupt json\n", encoding="utf-8")
+    (meta_dir / "res001.jsonl").write_text("{corrupt json\n", encoding="utf-8")
+
+    # Plans: pln001 withheld with find.incomplete-record; pln002 still emitted.
+    rc, out, err = _run_find(repo, "plans", "--agent")
+    assert rc == 0 and err == ""
+    lines = [json.loads(ln) for ln in out.splitlines() if ln.strip()]
+    items = [r for r in lines if r.get("kind") == "item"]
+    summary = lines[-1]
+    assert [it["id6"] for it in items] == ["pln002"]
+    assert summary["outcome"] == "partial"
+    assert summary["complete"] is False
+    assert summary["exit"] == 0
+    assert summary["next"] == "aw check meta --agent"
+    assert agent_schema.validate_agent_record(summary) == []
+    diags = summary.get("diagnostics", [])
+    assert len(diags) == 1
+    assert diags[0]["rule"] == "find.incomplete-record"
+    assert "pln001" in diags[0]["location"]
+
+    # --limit truncation preserves continuation next even when a record was withheld.
+    rc_lim, out_lim, err_lim = _run_find(repo, "all", "--limit", "1", "--agent")
+    assert rc_lim == 0 and err_lim == ""
+    lim_lines = [json.loads(ln) for ln in out_lim.splitlines() if ln.strip()]
+    lim_sum = lim_lines[-1]
+    assert lim_sum["outcome"] == "partial"
+    assert lim_sum["complete"] is False
+    assert lim_sum["emitted"] == 1
+    assert lim_sum["omitted"] > 0
+    assert lim_sum["next"].startswith("aw find all ")
+    assert "--limit " in lim_sum["next"]
+    assert agent_schema.validate_agent_record(lim_sum) == []
+
+    # Research: res001 withheld with find.incomplete-record.
+    rc_r, out_r, err_r = _run_find(repo, "research", "--agent")
+    assert rc_r == 0 and err_r == ""
+    r_lines = [json.loads(ln) for ln in out_r.splitlines() if ln.strip()]
+    assert [r for r in r_lines if r.get("kind") == "item"] == []
+    r_sum = r_lines[-1]
+    assert r_sum["outcome"] == "partial" and r_sum["complete"] is False
+    assert any(
+        d["rule"] == "find.incomplete-record" and "res001" in d["location"]
+        for d in r_sum.get("diagnostics", [])
+    )
+
+    # Reviews carrying subject id6 pln001 in filename must NOT match incomplete_set.
+    rc_rev, out_rev, err_rev = _run_find(
+        repo, "reviews", "--status", "pending", "--agent"
+    )
+    assert rc_rev == 0 and err_rev == ""
+    rev_sum = [json.loads(ln) for ln in out_rev.splitlines() if ln.strip()][-1]
+    assert rev_sum["outcome"] == "clean"
+    assert rev_sum["complete"] is True
+    assert rev_sum.get("diagnostics", []) == []
+
+
+def test_find_log_only_corrupt_meta_db_first_all_four_modes(tmp_path: Path) -> None:
+    """Pin log-only corrupt meta/<id6>.jsonl surfacing in db_first_v2 mode across all 4 outputs (wdarhj)."""
+    fx = _build_fixture_repo(tmp_path)
+    repo = fx["repo"]
+    _stamp_v2(repo)
+    meta_dir = repo / ".aw" / "records" / "meta"
+    (meta_dir / "bad001.jsonl").write_text("{corrupt log-only json\n", encoding="utf-8")
+
+    # Type-scoped query without selector must stay clean for unknown-type log-only bad001.
+    rc_p, out_p, err_p = _run_find(repo, "plans", "--agent")
+    assert rc_p == 0 and err_p == ""
+    p_sum = [json.loads(ln) for ln in out_p.splitlines() if ln.strip()][-1]
+    assert p_sum["outcome"] == "clean"
+    assert p_sum["complete"] is True
+    assert p_sum.get("diagnostics", []) == []
+
+    # 1. `aw find all` without narrowing filters across all 4 modes.
+    rc_a, out_a, err_a = _run_find(repo, "all", "--agent")
+    assert rc_a == 0 and err_a == ""
+    a_lines = [json.loads(ln) for ln in out_a.splitlines() if ln.strip()]
+    a_sum = a_lines[-1]
+    assert a_sum["outcome"] == "partial"
+    assert a_sum["complete"] is False
+    assert a_sum["exit"] == 0
+    assert a_sum["next"] == "aw check meta --agent"
+    assert agent_schema.validate_agent_record(a_sum) == []
+    assert any(
+        d["rule"] == "find.incomplete-record"
+        and d["location"] == ".aw/records/meta/bad001.jsonl"
+        for d in a_sum.get("diagnostics", [])
+    )
+
+    rc_j, out_j, err_j = _run_find(repo, "all", "--json")
+    assert rc_j == 0 and err_j == ""
+    j_data = json.loads(out_j)
+    assert j_data["status"] == "partial"
+    assert j_data["complete"] is False
+    assert j_data["exit_code"] == 0
+    assert any(
+        d["rule"] == "find.incomplete-record"
+        and d["location"] == ".aw/records/meta/bad001.jsonl"
+        for d in j_data.get("diagnostics", [])
+    )
+
+    rc_paths, out_paths, err_paths = _run_find(repo, "all", "--paths")
+    assert rc_paths == 0
+    path_lines = [ln for ln in out_paths.splitlines() if ln.strip()]
+    assert path_lines and all(ln.endswith(".md") for ln in path_lines)
+    assert "bad001" not in out_paths
+    assert "find.incomplete-record" in err_paths and "bad001" in err_paths
+
+    rc_h, out_h, err_h = _run_find(repo, "all", "--no-color")
+    assert rc_h == 0 and err_h == ""
+    assert "pln001" in out_h
+    assert "find.incomplete-record" in out_h and "bad001" in out_h
+
+    # 2. Explicit selector naming log-only bad001 (exempt from exit 2, zero healthy rows) across all 4 modes.
+    rc_sa, out_sa, err_sa = _run_find(repo, "plans", "bad001", "--agent")
+    assert rc_sa == 0 and err_sa == ""
+    sa_lines = [json.loads(ln) for ln in out_sa.splitlines() if ln.strip()]
+    assert len(sa_lines) == 1
+    sa_sum = sa_lines[0]
+    assert sa_sum["kind"] == "summary"
+    assert sa_sum["outcome"] == "partial"
+    assert sa_sum["complete"] is False
+    assert sa_sum["total"] == 0
+    assert sa_sum["emitted"] == 0
+    assert sa_sum["omitted"] == 0
+    assert agent_schema.validate_agent_record(sa_sum) == []
+    assert any(
+        d["rule"] == "find.incomplete-record"
+        and d["location"] == ".aw/records/meta/bad001.jsonl"
+        for d in sa_sum.get("diagnostics", [])
+    )
+
+    rc_sj, out_sj, err_sj = _run_find(repo, "plans", "bad001", "--json")
+    assert rc_sj == 0 and err_sj == ""
+    sj_data = json.loads(out_sj)
+    assert sj_data["status"] == "partial"
+    assert sj_data["complete"] is False
+    assert sj_data["data"]["count"] == 0
+    assert any(
+        d["rule"] == "find.incomplete-record"
+        and d["location"] == ".aw/records/meta/bad001.jsonl"
+        for d in sj_data.get("diagnostics", [])
+    )
+
+    rc_sp, out_sp, err_sp = _run_find(repo, "plans", "bad001", "--paths")
+    assert rc_sp == 0
+    assert out_sp == ""
+    assert "find.incomplete-record" in err_sp and "bad001" in err_sp
+
+    rc_sh, out_sh, err_sh = _run_find(repo, "plans", "bad001", "--no-color")
+    assert rc_sh == 0 and err_sh == ""
+    assert "find.incomplete-record" in out_sh and "bad001" in out_sh
