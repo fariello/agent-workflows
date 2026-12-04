@@ -1,6 +1,6 @@
 ---
 id: rntx9a
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/rntx9a.jsonl; use `aw show rntx9a`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Route artifact_meta state and lock paths to AW_HOME when records_backend is home
