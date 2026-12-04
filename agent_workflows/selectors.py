@@ -270,18 +270,6 @@ def _compute_record_dirs(repo_root_str: str, record_type: str) -> tuple[Path, ..
     out: List[Path] = []
     seen: set = set()
 
-    def _add(p: Path) -> None:
-        if not p.is_dir():
-            return
-        try:
-            rp = p.resolve()
-        except OSError:
-            return
-        key = str(rp)
-        if key not in seen:
-            seen.add(key)
-            out.append(p)
-
     from agent_workflows.project_context import project_records_dir_and_stored
 
     scan_cache = current_scan_cache()
@@ -292,6 +280,57 @@ def _compute_record_dirs(repo_root_str: str, record_type: str) -> tuple[Path, ..
         rec_root, has_stored = project_records_dir_and_stored(repo_root)
         if scan_cache is not None:
             scan_cache[placement_key] = (rec_root, has_stored)
+
+    res_key = ("selectors._resolved_bases", repo_root_str)
+    if scan_cache is not None and res_key in scan_cache:
+        rec_root_res_str, legacy_agents_res_str = scan_cache[res_key]
+    else:
+        try:
+            rec_root_res_str = (
+                os.path.normpath(str(rec_root.resolve())) if rec_root.is_dir() else ""
+            )
+        except OSError:
+            rec_root_res_str = ""
+        legacy_p = repo_root / ".agents"
+        try:
+            legacy_agents_res_str = (
+                os.path.normpath(str(legacy_p.resolve())) if legacy_p.is_dir() else ""
+            )
+        except OSError:
+            legacy_agents_res_str = ""
+        if scan_cache is not None:
+            scan_cache[res_key] = (rec_root_res_str, legacy_agents_res_str)
+
+    rec_root_str = os.path.normpath(str(rec_root))
+    legacy_agents_str = os.path.normpath(str(repo_root / ".agents"))
+    sep = os.sep
+
+    def _add(p: Path) -> None:
+        ps = os.path.normpath(str(p))
+        if not os.path.isdir(ps):
+            return
+        key: Optional[str] = None
+        if not os.path.islink(ps):
+            if rec_root_res_str and ps == rec_root_str:
+                key = rec_root_res_str
+            elif rec_root_res_str and ps.startswith(rec_root_str + sep):
+                tail = ps[len(rec_root_str) + 1 :]
+                if sep not in tail:
+                    key = rec_root_res_str + sep + tail
+            elif legacy_agents_res_str and ps == legacy_agents_str:
+                key = legacy_agents_res_str
+            elif legacy_agents_res_str and ps.startswith(legacy_agents_str + sep):
+                tail = ps[len(legacy_agents_str) + 1 :]
+                if sep not in tail:
+                    key = legacy_agents_res_str + sep + tail
+        if key is None:
+            try:
+                key = os.path.normpath(str(p.resolve()))
+            except OSError:
+                return
+        if key not in seen:
+            seen.add(key)
+            out.append(p)
 
     if record_type == "other":
         legacy_agents_root = repo_root / ".agents"
@@ -353,7 +392,17 @@ def record_dirs(repo_root: Path, record_type: str) -> List[Path]:
     legacy `.agents/<type>`), so this works for a bare/unregistered repo too. De-duplicated; only
     existing dirs. Returns [] for an unknown/unresolvable type rather than raising.
     """
-    return list(_record_dirs_cached(str(repo_root), record_type))
+    repo_root_str = str(repo_root)
+    scan_cache = current_scan_cache()
+    if scan_cache is not None:
+        key = ("selectors.record_dirs", repo_root_str, record_type)
+        cached = scan_cache.get(key)
+        if cached is not None:
+            return list(cached)
+        res = _record_dirs_cached(repo_root_str, record_type)
+        scan_cache[key] = res
+        return list(res)
+    return list(_record_dirs_cached(repo_root_str, record_type))
 
 
 # --- THE THREE CONTENT READERS ARE BOUNDED TO THE METADATA REGION (IPD `76w6mq`) ---------------
@@ -753,27 +802,72 @@ def _iter_paths(repo_root: Path, record_type: str):
         # Prune known typed directories, excluded directories, and legacy non-record directories
         # BEFORE descending so we never walk thousands of plans/reviews/specs just to discard them.
         from agent_workflows import research_contract as _rc
-        from agent_workflows.project_context import project_records_dir
+        from agent_workflows.project_context import project_records_dir_and_stored
 
+        scan_cache = current_scan_cache()
         sep = os.sep
-        known_dir_strs = {
-            os.path.normpath(str(d.resolve()))
-            for rt in KNOWN_PRIMARY_TYPES | NON_PRIMARY_RECORD_DIRS
-            for d in record_dirs(repo_root, rt)
-        }
-        known_dir_prefixes = tuple(
-            s if s.endswith(sep) else s + sep for s in known_dir_strs
-        )
+        known_key = ("selectors._other_known_dirs", str(repo_root))
+        if scan_cache is not None and known_key in scan_cache:
+            known_dir_strs, known_dir_prefixes = scan_cache[known_key]
+        else:
+            rec_base_tmp = (
+                scan_cache[("selectors._records_placement", str(repo_root))][0]
+                if scan_cache is not None
+                and ("selectors._records_placement", str(repo_root)) in scan_cache
+                else project_records_dir_and_stored(repo_root)[0]
+            )
+            res_bases = (
+                scan_cache.get(("selectors._resolved_bases", str(repo_root)))
+                if scan_cache is not None
+                else None
+            )
+            rec_res_s = res_bases[0] if res_bases else ""
+            leg_res_s = res_bases[1] if res_bases else ""
+            rec_raw_s = os.path.normpath(str(rec_base_tmp))
+            leg_raw_s = os.path.normpath(str(repo_root / ".agents"))
+            known_set: set[str] = set()
+            for rt in KNOWN_PRIMARY_TYPES | NON_PRIMARY_RECORD_DIRS:
+                for d in record_dirs(repo_root, rt):
+                    ds = os.path.normpath(str(d))
+                    if not os.path.islink(ds):
+                        if (
+                            rec_res_s
+                            and ds.startswith(rec_raw_s + sep)
+                            and sep not in ds[len(rec_raw_s) + 1 :]
+                        ):
+                            known_set.add(rec_res_s + sep + ds[len(rec_raw_s) + 1 :])
+                            continue
+                        if (
+                            leg_res_s
+                            and ds.startswith(leg_raw_s + sep)
+                            and sep not in ds[len(leg_raw_s) + 1 :]
+                        ):
+                            known_set.add(leg_res_s + sep + ds[len(leg_raw_s) + 1 :])
+                            continue
+                    known_set.add(os.path.normpath(str(d.resolve())))
+            known_dir_strs = frozenset(known_set)
+            known_dir_prefixes = tuple(
+                s if s.endswith(sep) else s + sep for s in known_dir_strs
+            )
+            if scan_cache is not None:
+                scan_cache[known_key] = (known_dir_strs, known_dir_prefixes)
 
-        def _is_known_dir(p_res: Path) -> bool:
-            ps = os.path.normpath(str(p_res))
+        def _is_known_dir_str(ps: str) -> bool:
             return ps in known_dir_strs or any(
                 ps.startswith(pfx) for pfx in known_dir_prefixes
             )
 
+        placement_key = ("selectors._records_placement", str(repo_root))
+        if scan_cache is not None and placement_key in scan_cache:
+            rec_base = scan_cache[placement_key][0]
+        else:
+            rec_base, has_stored_base = project_records_dir_and_stored(repo_root)
+            if scan_cache is not None:
+                scan_cache[placement_key] = (rec_base, has_stored_base)
+
         legacy_agents_root = repo_root / ".agents"
         max_depth = _MAX_DEPTH
-        for base in (project_records_dir(repo_root), legacy_agents_root):
+        for base in (rec_base, legacy_agents_root):
             if not base.is_dir():
                 continue
             is_legacy_agents = base == legacy_agents_root
@@ -781,14 +875,17 @@ def _iter_paths(repo_root: Path, record_type: str):
                 base_res = base.resolve()
             except OSError:
                 continue
-            if _is_known_dir(base_res):
+            base_res_str = os.path.normpath(str(base_res))
+            if _is_known_dir_str(base_res_str):
                 continue
-            base_depth = len(base.parts)
-            for dirpath, dirnames, filenames in os.walk(base):
-                cur_dir = Path(dirpath)
-                is_top = cur_dir == base
+            base_depth = len(base_res.parts)
+            for dirpath, dirnames, filenames in os.walk(base_res_str):
+                is_top = dirpath == base_res_str
                 kept_dirs: List[str] = []
-                if max_depth is None or len(cur_dir.parts) - base_depth < max_depth:
+                if (
+                    max_depth is None
+                    or len(Path(dirpath).parts) - base_depth < max_depth
+                ):
                     for d in dirnames:
                         if (
                             d in layout.RECORD_SCAN_EXCLUDED_DIRS
@@ -801,51 +898,63 @@ def _iter_paths(repo_root: Path, record_type: str):
                             and d in _LEGACY_AGENTS_NON_RECORD_DIRS
                         ):
                             continue
-                        child_path = cur_dir / d
+                        child_str = os.path.join(dirpath, d)
                         if (
                             not _INCLUDE_IGNORED_DIRS
                             and d.endswith(_rc.COMPANION_SUFFIX)
-                            and _rc.companion_owner_stem(child_path) is not None
+                            and _rc.companion_owner_stem(Path(child_str)) is not None
                         ):
                             continue
-                        try:
-                            child_res = child_path.resolve()
-                        except OSError:
-                            continue
-                        if _is_known_dir(child_res):
+                        if os.path.islink(child_str):
+                            try:
+                                child_res_str = os.path.normpath(
+                                    os.path.realpath(child_str)
+                                )
+                            except OSError:
+                                continue
+                        else:
+                            child_res_str = child_str
+                        if _is_known_dir_str(child_res_str):
                             continue
                         kept_dirs.append(d)
                 dirnames[:] = kept_dirs
                 for fn in filenames:
                     if not fn.endswith(".md") or fn in _SKIP_NAMES:
                         continue
-                    p = cur_dir / fn
-                    try:
-                        p_res = p.resolve()
-                    except OSError:
-                        continue
-                    if _is_known_dir(p_res):
-                        continue
-                    try:
-                        rel_tuple = p_res.relative_to(base_res).parts
-                        if (
-                            is_legacy_agents
-                            and len(rel_tuple) > 1
-                            and rel_tuple[0] in _LEGACY_AGENTS_NON_RECORD_DIRS
-                        ):
+                    fp = os.path.join(dirpath, fn)
+                    if os.path.islink(fp):
+                        try:
+                            fp_res_str = os.path.normpath(os.path.realpath(fp))
+                        except OSError:
                             continue
-                        rel_parts = set(rel_tuple)
-                        if any(ex in rel_parts for ex in EXCLUDED_RECORD_DIRS) or any(
-                            ex in rel_parts for ex in layout.RECORD_SCAN_EXCLUDED_DIRS
-                        ):
+                        if _is_known_dir_str(fp_res_str):
                             continue
-                    except ValueError:
-                        pass
-                    rp = str(p_res)
+                        p_res = Path(fp_res_str)
+                        try:
+                            rel_tuple = p_res.relative_to(base_res).parts
+                            if (
+                                is_legacy_agents
+                                and len(rel_tuple) > 1
+                                and rel_tuple[0] in _LEGACY_AGENTS_NON_RECORD_DIRS
+                            ):
+                                continue
+                            rel_parts = set(rel_tuple)
+                            if any(
+                                ex in rel_parts for ex in EXCLUDED_RECORD_DIRS
+                            ) or any(
+                                ex in rel_parts
+                                for ex in layout.RECORD_SCAN_EXCLUDED_DIRS
+                            ):
+                                continue
+                        except ValueError:
+                            pass
+                        rp = fp_res_str
+                    else:
+                        rp = fp
                     if rp in seen:
                         continue
                     seen.add(rp)
-                    yield p
+                    yield Path(rp)
         return
 
     for d in record_dirs(repo_root, record_type):
@@ -971,7 +1080,8 @@ def _resolve_selector_meta_context(
 
 def _cached_states_by_path(repo_root: Path, record_type: str) -> Dict[Path, Any]:
     """Query `artifact_meta` for cached states keyed by resolved Path."""
-    if record_type == "reviews":
+    meta_t = _META_TYPE_FOR_RECORD.get(record_type)
+    if meta_t is None or record_type == "reviews":
         return {}
     from agent_workflows import artifact_meta as _meta
 
@@ -989,9 +1099,6 @@ def _cached_states_by_path(repo_root: Path, record_type: str) -> Dict[Path, Any]
         # file corpus across all record types + reviews into a throwaway :memory: DB just to read
         # one record type. Returning {} lets resolve() use bounded header reads over this type's
         # candidate paths only.
-        return {}
-    meta_t = _META_TYPE_FOR_RECORD.get(record_type)
-    if meta_t is None:
         return {}
     filters: Dict[str, Any] = {"project_context": ctx, "type": meta_t}
     with _meta.ephemeral_if_uninitialized():
@@ -1126,8 +1233,8 @@ def resolve(
             by_path = _cached_states_by_path(repo_root, record_type) if cands else {}
             out = []
             for p in cands:
-                st = by_path.get(p)
-                if st is None:
+                st = by_path.get(p) if by_path else None
+                if st is None and by_path:
                     with contextlib.suppress(OSError):
                         st = by_path.get(p.resolve())
                 if st is None:

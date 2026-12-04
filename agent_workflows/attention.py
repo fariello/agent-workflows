@@ -1235,7 +1235,6 @@ def _scan_db_first(
     ctx = _meta.legacy_context(repo_root)
     records_root = Path(ctx.logical_roots["records"])
     scan_repo = _meta._scan_repo_root(ctx, records_root)
-    records_root_str = str(records_root)
     scan_repo_str = str(scan_repo) if scan_repo is not None else None
     repo_root_res = Path(repo_root).resolve()
     records_root_res = records_root.resolve()
@@ -1284,6 +1283,7 @@ def _scan_db_first(
                         project_context=ctx,
                         include_fields=True,
                         include_invalid=True,
+                        require_file_exists=True,
                         id6s=id_batch,
                         **type_kwargs,
                     )
@@ -1327,6 +1327,7 @@ def _scan_db_first(
                                 project_context=ctx,
                                 include_fields=fetch_fields_eagerly,
                                 include_invalid=True,
+                                require_file_exists=True,
                                 path_contains=cand_sub,
                                 **type_kwargs,
                             )
@@ -1340,6 +1341,7 @@ def _scan_db_first(
                         project_context=ctx,
                         include_fields=fetch_fields_eagerly,
                         include_invalid=True,
+                        require_file_exists=True,
                         id6s=remaining_ids,
                         **type_kwargs,
                     )
@@ -1353,6 +1355,7 @@ def _scan_db_first(
                     project_context=ctx,
                     include_fields=True,
                     include_invalid=True,
+                    require_file_exists=True,
                     **type_kwargs,
                 )
             )
@@ -1387,13 +1390,7 @@ def _scan_db_first(
                 and research_contract.companion_owner_stem(rel) is not None
             ):
                 continue
-            st_path_s = st.path.replace("\\", "/")
-            if st_path_s.startswith("@repo/"):
-                if scan_repo_str is None or not os.path.isfile(
-                    os.path.join(scan_repo_str, st_path_s[6:])
-                ):
-                    continue
-            elif not os.path.isfile(os.path.join(records_root_str, st_path_s)):
+            if st.path.startswith("@repo/") and scan_repo_str is None:
                 continue
             raw_valid_entries.append((pol.name, rel, st))
 

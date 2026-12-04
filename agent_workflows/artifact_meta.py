@@ -5323,6 +5323,9 @@ def drop_scan_freshness() -> None:
     unidx_map = _SCAN_ONCE_UNINDEXED.get()
     if unidx_map is not None:
         unidx_map.clear()
+    leg_map = _SCAN_ONCE_LEGACY_CTX.get()
+    if leg_map is not None:
+        leg_map.clear()
 
 
 def _open_for_read(
@@ -6265,6 +6268,11 @@ def query(
                 "EXISTS (SELECT 1 FROM release_gates rg WHERE rg.id6 = a.id6)"
             )
 
+        if filters.get("require_file_exists"):
+            where_clauses.append(
+                "(a.valid = 0 OR EXISTS (SELECT 1 FROM files f WHERE f.path = a.path))"
+            )
+
         from_backlog_tuple: Optional[Tuple[str, ...]] = None
         if "from_backlog_ids" in filters and filters["from_backlog_ids"] is not None:
             raw_fb = filters["from_backlog_ids"]
@@ -6910,6 +6918,47 @@ def query_review_files(
         }
         for r in rows
     ]
+
+
+def query_review_file_paths(
+    *,
+    subject_id6: Optional[str] = None,
+    path_contains: Optional[str] = None,
+    project_context: Any = None,
+) -> List[str]:
+    """Read-only path-only query over ``review_files`` ordered by ``path``."""
+    ctx = project_context or _proj_ctx.resolve_project_context()
+    records_root = Path(ctx.logical_roots["records"])
+    state_root = Path(ctx.logical_roots["state"])
+    scan_repo = _scan_repo_root(ctx, records_root)
+    cache_key = _scan_root_key(records_root, state_root)
+    conn, should_close = _open_for_read(records_root, state_root, cache_key=cache_key)
+    try:
+        _maybe_check_freshness(
+            conn,
+            records_root,
+            state_root,
+            project_context=ctx,
+            repo_root=scan_repo,
+            cache_key=cache_key,
+        )
+        where_clauses: List[str] = []
+        params: List[Any] = []
+        if subject_id6 is not None:
+            where_clauses.append("subject_id6 = ?")
+            params.append(subject_id6)
+        if path_contains:
+            where_clauses.append("INSTR(path, ?) > 0")
+            params.append(str(path_contains))
+        where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
+        rows = conn.execute(
+            f"SELECT path FROM review_files {where_sql} ORDER BY path",
+            params,
+        ).fetchall()
+    finally:
+        if should_close:
+            conn.close()
+    return [r[0] for r in rows]
 
 
 def query_unindexed_record_files(

@@ -1300,12 +1300,31 @@ def _stored_physical_classes(
     root_class: str = RootClass.RECORDS.value,
 ) -> Optional[Mapping[str, str]]:
     """Return physical classes mapping if repository has stored placement for root_class, else None."""
+    _scan_ctx_map: Optional[Dict[Any, Any]] = None
+    _scan_key: Any = None
+    _meta_mod = sys.modules.get("agent_workflows.artifact_meta")
+    if _meta_mod is not None:
+        _cv = getattr(_meta_mod, "_SCAN_ONCE_LEGACY_CTX", None)
+        if _cv is not None:
+            _scan_ctx_map = _cv.get()
+            if _scan_ctx_map is not None:
+                _scan_key = (
+                    "_stored_physical_classes",
+                    str(repo_root),
+                    str(aw_home) if aw_home is not None else None,
+                    root_class,
+                )
+                if _scan_key in _scan_ctx_map:
+                    return _scan_ctx_map[_scan_key]
+
     repo = Path(repo_root)
     eff_aw_home, _, _ = _resolve_effective_aw_home(aw_home=aw_home)
     cfg, has_config, primary, eff_aw_home = _resolve_config_dir_and_primary(
         repo, eff_aw_home
     )
     if not has_config:
+        if _scan_ctx_map is not None:
+            _scan_ctx_map[_scan_key] = None
         return None
 
     repo_abs = _canonical_path(repo)
@@ -1352,7 +1371,11 @@ def _stored_physical_classes(
             or sys_src == "machine_local_binding"
         )
         if not is_stored:
+            if _scan_ctx_map is not None:
+                _scan_ctx_map[_scan_key] = None
             return None
+        if _scan_ctx_map is not None:
+            _scan_ctx_map[_scan_key] = physical_classes
         return physical_classes
 
     # Default: records_backend
@@ -1367,7 +1390,11 @@ def _stored_physical_classes(
         or delivery_mode_val == "clean-delta"
     )
     if not is_stored:
+        if _scan_ctx_map is not None:
+            _scan_ctx_map[_scan_key] = None
         return None
+    if _scan_ctx_map is not None:
+        _scan_ctx_map[_scan_key] = physical_classes
     return physical_classes
 
 
