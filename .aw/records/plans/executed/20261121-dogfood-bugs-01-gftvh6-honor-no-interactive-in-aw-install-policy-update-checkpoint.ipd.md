@@ -1,6 +1,6 @@
 ---
 id: gftvh6
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/gftvh6.jsonl; use `aw show gftvh6`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Lock in aw install --no-interactive never prompting on a terminal with regression tests
