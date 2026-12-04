@@ -4700,7 +4700,7 @@ def check_freshness(
                     ):
                         subdirs.append((entry.path, f"{rel_prefix}{fname}"))
                     continue
-                if fname.startswith("."):
+                if fname.startswith(".") or fname in _layout.RECORD_SCAN_SKIP_NAMES:
                     continue
                 rel_f = f"{rel_prefix}{fname}"
                 current_files_set.add(rel_f)

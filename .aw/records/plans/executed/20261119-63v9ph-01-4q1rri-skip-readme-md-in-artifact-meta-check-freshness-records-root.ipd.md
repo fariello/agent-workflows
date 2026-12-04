@@ -1,6 +1,6 @@
 ---
 id: 4q1rri
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/4q1rri.jsonl; use `aw show 4q1rri`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Skip README.md in artifact_meta.check_freshness records_root walk
@@ -25,25 +25,25 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Update check_freshness skip filter, cache eviction tests, and gates
 
-- [ ] E-01 Before editing any tracked file, save `aw check --agent > .aw/state/4q1rri/check-before.jsonl` (`mkdir -p .aw/state/4q1rri`). In `agent_workflows/artifact_meta.py`, reuse the existing `from agent_workflows import layout as _layout` import (do NOT add a duplicate import), update the `records_root` `os.scandir` file filter in `agent_workflows/artifact_meta.py::check_freshness` from `or fname == "STATUS.md"` to `or fname in _layout.RECORD_SCAN_SKIP_NAMES` (while keeping `fname.startswith(".")` and `fname.startswith("INDEX.")`), and verify that `agent_workflows/artifact_meta.py::_load_sources` retains its existing `if role == "removed" or not abs_p.exists():` cleanup branch so newly skipped files that still exist on disk are deleted from the SQLite `files` table as well as `artifacts`.
+- [x] E-01 Before editing any tracked file, save `aw check --agent > .aw/state/4q1rri/check-before.jsonl` (`mkdir -p .aw/state/4q1rri`). In `agent_workflows/artifact_meta.py`, reuse the existing `from agent_workflows import layout as _layout` import (do NOT add a duplicate import), update the `records_root` `os.scandir` file filter in `agent_workflows/artifact_meta.py::check_freshness` from `or fname == "STATUS.md"` to `or fname in _layout.RECORD_SCAN_SKIP_NAMES` (while keeping `fname.startswith(".")` and `fname.startswith("INDEX.")`), and verify that `agent_workflows/artifact_meta.py::_load_sources` retains its existing `if role == "removed" or not abs_p.exists():` cleanup branch so newly skipped files that still exist on disk are deleted from the SQLite `files` table as well as `artifacts`.
   - Depends on: none
   - Expected outcome: `artifact_meta.check_freshness` skips `README.md` in `records_root` alongside `INDEX.*`, `STATUS.md`, and dotfiles, and `artifact_meta._load_sources`'s `role == "removed"` branch deletes any pre-existing `files` and `artifacts` rows for an on-disk `README.md`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Add behavioral tests in `tests/test_artifact_meta_cache.py` driving `artifact_meta.query` and `artifact_meta.check_freshness` directly (without source-code inspection) to verify: (a) `README.md` files inside non-excluded directories of `records_root` (at `records_root / "README.md"` and under a record subdirectory such as `records_root / "plans" / "README.md"`, distinct from the existing excluded-dir `comms/README.md` test) are omitted from both `artifacts` and `files` while real records in those directories still index; and (b) pre-existing cached `files` and `artifacts` rows for an on-disk `plans/README.md` are deleted on the next freshness check with zero stale rows left on subsequent queries.
+- [x] E-02 Add behavioral tests in `tests/test_artifact_meta_cache.py` driving `artifact_meta.query` and `artifact_meta.check_freshness` directly (without source-code inspection) to verify: (a) `README.md` files inside non-excluded directories of `records_root` (at `records_root / "README.md"` and under a record subdirectory such as `records_root / "plans" / "README.md"`, distinct from the existing excluded-dir `comms/README.md` test) are omitted from both `artifacts` and `files` while real records in those directories still index; and (b) pre-existing cached `files` and `artifacts` rows for an on-disk `plans/README.md` are deleted on the next freshness check with zero stale rows left on subsequent queries.
   - Depends on: E-01
   - Expected outcome: Both new tests and all existing tests in `tests/test_artifact_meta_cache.py` pass when run through `pytest`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Update `tests/test_m0001_any_repo.py::test_ac42_corpus_shapes_end_to_end_migration` so post-migration `artifact_meta.query(project_context=ctx)` assertions verify that zero rows in `q.rows` have `Path(r.path).name == "README.md"` across all five corpus shapes, and for `legacy_agents_layout` specifically (where `.agents/plans/README.md` moves to `.aw/records/plans/README.md`) verify `[r for r in q.rows if r.id_derived] == []` and `len(q.rows) == EXPECTED_RECORD_COUNTS["legacy_agents_layout"]`.
+- [x] E-03 Update `tests/test_m0001_any_repo.py::test_ac42_corpus_shapes_end_to_end_migration` so post-migration `artifact_meta.query(project_context=ctx)` assertions verify that zero rows in `q.rows` have `Path(r.path).name == "README.md"` across all five corpus shapes, and for `legacy_agents_layout` specifically (where `.agents/plans/README.md` moves to `.aw/records/plans/README.md`) verify `[r for r in q.rows if r.id_derived] == []` and `len(q.rows) == EXPECTED_RECORD_COUNTS["legacy_agents_layout"]`.
   - Depends on: E-01
   - Expected outcome: `tests/test_m0001_any_repo.py` passes all five corpus shapes and directly fails if migrated `plans/README.md` is indexed as an id-less artifact.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Add one `- Fixed:` bullet under `## 2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` in `CHANGELOG.md` (using no em or en dashes): `artifact_meta.check_freshness` now skips `README.md` (via `layout.RECORD_SCAN_SKIP_NAMES`) in the `records_root` walk so repository and migrated `README.md` files are not indexed as id-less artifacts. Run `python3 -m pytest tests/test_artifact_meta_cache.py tests/test_artifact_meta_shapes.py tests/test_m0001_any_repo.py`, `aw suite`, `make typecheck`, `aw check --agent` (diffed by `(location, rule)` against `.aw/state/4q1rri/check-before.jsonl` with zero added error or warning pairs), `aw ipd lint` on this plan, and `aw sanitize --agent`; commit only the modified `Scope-Paths` via `aw commit 4q1rri -- <paths>`. Never push.
+- [x] E-04 Add one `- Fixed:` bullet under `## 2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` in `CHANGELOG.md` (using no em or en dashes): `artifact_meta.check_freshness` now skips `README.md` (via `layout.RECORD_SCAN_SKIP_NAMES`) in the `records_root` walk so repository and migrated `README.md` files are not indexed as id-less artifacts. Run `python3 -m pytest tests/test_artifact_meta_cache.py tests/test_artifact_meta_shapes.py tests/test_m0001_any_repo.py`, `aw suite`, `make typecheck`, `aw check --agent` (diffed by `(location, rule)` against `.aw/state/4q1rri/check-before.jsonl` with zero added error or warning pairs), `aw ipd lint` on this plan, and `aw sanitize --agent`; commit only the modified `Scope-Paths` via `aw commit 4q1rri -- <paths>`. Never push.
   - Depends on: E-02, E-03
   - Expected outcome: All targeted and full-core tests, `make typecheck`, `aw check --agent`, `aw ipd lint`, and `aw sanitize --agent` pass with zero regressions, and one path-scoped commit is recorded.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -114,25 +114,139 @@ None. Backlog item `63v9ph` specifies the exact behavior change (`README.md` ski
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)—as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction—name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff agent_workflows/artifact_meta.py` showing `fname == "STATUS.md"` replaced by `fname in _layout.RECORD_SCAN_SKIP_NAMES` in `check_freshness`'s `records_root` `os.scandir` walk, plus confirmation (line excerpt) that `from agent_workflows import layout as _layout` and `_load_sources`'s `if role == "removed" or not abs_p.exists():` branch remain intact.
   - Observed evidence:
-  - Result: pending
+    Note (decision `D-01`): commit `5079765c0` (plan `g45vyv` E-04, metadata-v2 cutover) retired `INDEX.*` and `STATUS.md` from `layout.RECORD_SCAN_SKIP_NAMES` (now `("README.md",)`) and removed them from both `check_freshness` walks, leaving `if fname.startswith("."):` in `records_root`. Updating that guard to `or fname in _layout.RECORD_SCAN_SKIP_NAMES` aligns `records_root` with `extra_root_dirs` without re-adding retired `INDEX.*`/`STATUS.md` entries.
+    ```diff
+    diff --git a/agent_workflows/artifact_meta.py b/agent_workflows/artifact_meta.py
+    index 4e6a6047a..df5ee127b 100644
+    --- a/agent_workflows/artifact_meta.py
+    +++ b/agent_workflows/artifact_meta.py
+    @@ -4700,7 +4700,7 @@ def check_freshness(
+                         ):
+                             subdirs.append((entry.path, f"{rel_prefix}{fname}"))
+                         continue
+    -                if fname.startswith("."):
+    +                if fname.startswith(".") or fname in _layout.RECORD_SCAN_SKIP_NAMES:
+                         continue
+                     rel_f = f"{rel_prefix}{fname}"
+                     current_files_set.add(rel_f)
+    ```
+    Confirmed intact via `sed -n '45,48p;4069,4084p' agent_workflows/artifact_meta.py`:
+    ```python
+    from agent_workflows import ipd_schema as _ipd_schema
+    from agent_workflows import layout as _layout
+    from agent_workflows import leak_sanitizer as _leak
+    from agent_workflows import lifecycle_dirs as _life_dirs
 
-- [ ] V-02 validates E-02
+                if role == "removed" or not abs_p.exists():
+                    prior_role = role
+                    if role == "removed":
+                        pr = conn.execute(
+                            "SELECT file_role FROM files WHERE path = ?", (path_str,)
+                        ).fetchone()
+                        prior_role = pr[0] if pr else role
+                    conn.execute("DELETE FROM files WHERE path = ?", (path_str,))
+    ```
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste `python3 -m pytest -v tests/test_artifact_meta_cache.py` output showing the new `README.md` exclusion test node id(s) (root and `plans/README.md`) and pre-existing `plans/README.md` cache eviction test node id(s) PASSED with zero failures, plus `rg -n "^(import|from) (inspect|ast)\b" tests/test_artifact_meta_cache.py` exiting 1 (no code-pinning imports).
   - Observed evidence:
-  - Result: pending
+    `python3 -m pytest -vv tests/test_artifact_meta_cache.py` (`-vv` overrides `-q` in `pyproject.toml` so xdist prints per-node PASS lines):
+    ```text
+    [gw1] [ 37%] PASSED tests/test_artifact_meta_cache.py::test_check_freshness_evicts_preexisting_readme_rows_while_file_stays_on_disk
+    [gw1] [ 56%] PASSED tests/test_artifact_meta_cache.py::test_check_freshness_skips_readme_in_records_root_and_record_subdirs
+    [gw4] [ 87%] PASSED tests/test_artifact_meta_cache.py::test_check_freshness_purges_existing_excluded_dir_rows_from_files_table
+    ============================== 16 passed in 2.74s ==============================
+    ```
+    `rg -n "^(import|from) (inspect|ast)\b" tests/test_artifact_meta_cache.py; echo "rg_exit=$?"`:
+    ```text
+    rg_exit=1
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste `python3 -m pytest -v tests/test_m0001_any_repo.py` output showing all five `test_ac42_corpus_shapes_end_to_end_migration` cases PASSED (including `legacy_agents_layout`) and the `git diff tests/test_m0001_any_repo.py` hunk asserting zero `README.md` rows and zero `id_derived` rows on `legacy_agents_layout`.
   - Observed evidence:
-  - Result: pending
+    `python3 -m pytest -vv tests/test_m0001_any_repo.py`:
+    ```text
+    [gw1] [ 20%] PASSED tests/test_m0001_any_repo.py::test_ac42_corpus_shapes_end_to_end_migration[no_sidecar]
+    [gw2] [ 40%] PASSED tests/test_m0001_any_repo.py::test_ac42_corpus_shapes_end_to_end_migration[idless_prose]
+    [gw4] [ 60%] PASSED tests/test_m0001_any_repo.py::test_ac42_corpus_shapes_end_to_end_migration[companion_backend]
+    [gw3] [ 80%] PASSED tests/test_m0001_any_repo.py::test_ac42_corpus_shapes_end_to_end_migration[mixed_layout]
+    [gw5] [100%] PASSED tests/test_m0001_any_repo.py::test_ac42_corpus_shapes_end_to_end_migration[legacy_agents_layout]
+    ============================== 5 passed in 3.23s ===============================
+    ```
+    `git diff tests/test_m0001_any_repo.py`:
+    ```diff
+    diff --git a/tests/test_m0001_any_repo.py b/tests/test_m0001_any_repo.py
+    index c8cf38a81..003be8267 100644
+    --- a/tests/test_m0001_any_repo.py
+    +++ b/tests/test_m0001_any_repo.py
+    @@ -577,6 +577,12 @@ def test_ac42_corpus_shapes_end_to_end_migration(
+         ctx = artifact_meta.legacy_context(repo)
+         q = artifact_meta.query(project_context=ctx)
+         assert not q.incomplete
+    +    readme_rows = [r for r in q.rows if r.path and Path(r.path).name == "README.md"]
+    +    assert readme_rows == [], f"Unexpected README.md rows in {shape}: {readme_rows}"
+    +    if shape == "legacy_agents_layout":
+    +        assert (records_root / "plans" / "README.md").is_file()
+    +        assert [r for r in q.rows if r.id_derived] == []
+    +        assert len(q.rows) == EXPECTED_RECORD_COUNTS["legacy_agents_layout"]
+         log_rows = [r for r in q.rows if not r.id_derived]
+         assert len(log_rows) == EXPECTED_RECORD_COUNTS[shape]
+         log_by_id = {r.id6: r for r in log_rows}
+    ```
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste the `CHANGELOG.md` diff hunk (confirming no em or en dashes), `aw suite` core tier summary, `make typecheck` output (0 new errors), the `(location, rule)` diff of `aw check --agent` against `.aw/state/4q1rri/check-before.jsonl` (zero added errors or warnings), `aw ipd lint` output on this plan, `aw sanitize --agent` output (`outcome: "clean"`), and `aw commit 4q1rri` output.
   - Observed evidence:
-  - Result: pending
+    `git diff CHANGELOG.md` (dash check confirmed zero U+2014 or U+2013 characters):
+    ```diff
+    diff --git a/CHANGELOG.md b/CHANGELOG.md
+    index 99b2f19be..c403158d6 100644
+    --- a/CHANGELOG.md
+    +++ b/CHANGELOG.md
+    @@ -24,6 +24,7 @@ now under way. The direction of the 2.x line (in progress, not all shipped in th
+
+     Major storage-layout boundary. The logical model (D126-D129) was superseded by the PHYSICAL `.aw/` hierarchy specified in `20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md` (D130, D134-D137), which the framework now implements and has migrated its own repository onto:
+
+    +- Fixed: `artifact_meta.check_freshness` now skips `README.md` (via `layout.RECORD_SCAN_SKIP_NAMES`) in the `records_root` walk so repository and migrated `README.md` files are not indexed as id-less artifacts.
+     - Changed: completed the attended metadata-v2 hard cutover (spec `4sd62s`, migration `m0001`, commit `5079765c0`).
+    ```
+    Targeted suite (`python3 -m pytest tests/test_artifact_meta_cache.py tests/test_artifact_meta_shapes.py tests/test_m0001_any_repo.py`):
+    `24 passed in 3.16s`
+    Core suite (`aw suite`):
+    `3076 passed, 1 skipped, 11 warnings in 78.83s (0:01:18)` (exit 0)
+    Static type check (`make typecheck`):
+    ```text
+    python3 -m mypy agent_workflows
+    agent_workflows/cli.py:1142: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+    Success: no issues found in 234 source files
+    ```
+    `(location, rule)` diff of `aw check --agent` vs `.aw/state/4q1rri/check-before.jsonl`:
+    ```text
+    before: {'error': 67, 'warning': 2, 'info': 95} after: {'error': 67, 'warning': 2, 'info': 95}
+    added: []
+    removed: []
+    ```
+    Plan lint (`aw ipd lint .aw/records/plans/pending/20261119-63v9ph-01-4q1rri-skip-readme-md-in-artifact-meta-check-freshness-records-root.ipd.md`):
+    ```text
+    - >  ◕  approved     plan        20261119-63v9ph-01-4q1rri  [medium]  [blocking]  advisory
+    ```
+    (exit 0; only 2 non-blocking `IPD-C802` advisories on boilerplate line 115)
+    Local leak scan (`aw sanitize --agent`):
+    ```json
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11191,"findings":0,"evidence":["leak-scan"],"next":null}
+    ```
+    Path-scoped work commit (`aw commit 4q1rri`):
+    ```text
+    aw commit: committed 4 path(s): 0efbb984514f205e66c876dbfb6b1e696a07cb99
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
