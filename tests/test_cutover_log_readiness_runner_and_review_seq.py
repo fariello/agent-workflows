@@ -688,8 +688,8 @@ def test_review_staleness_log_only_scope_paths_and_cache_invalidation(
     tmp_path: Path,
 ) -> None:
     """review_staleness_index finds log-only plan-review commits, flags log-only Scope-Paths mutations, and invalidates cache on log mtime."""
-    plan_readiness.clear_review_staleness_cache()
     repo = _init_log_repo(tmp_path, with_git=True)
+    plan_readiness.clear_review_staleness_cache(repo_root=repo)
     plan_path = _create_log_plan(
         repo,
         "st1001",

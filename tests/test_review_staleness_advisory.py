@@ -456,7 +456,7 @@ class TestBulkIndexResolver(unittest.TestCase):
         self.assertNotIn(key, idx)
 
     def test_cache_invalidation_on_mtime_change_and_clear(self):
-        clear_review_staleness_cache()
+        clear_review_staleness_cache(repo_root=self.root)
         oq_open = (
             "### OQ-01: Blocking question\n"
             "- Blocking: yes\n"
@@ -505,7 +505,7 @@ class TestBulkIndexResolver(unittest.TestCase):
         self.assertEqual(idx4[key].reasons, ("answered-blocking-question",))
 
         # 5. Clear cache explicitly and ensure fresh lookup works
-        clear_review_staleness_cache()
+        clear_review_staleness_cache(repo_root=self.root)
         idx5 = review_staleness_index(self.root, [plan_path])
         self.assertIn(key, idx5)
         self.assertEqual(idx5[key].reasons, ("answered-blocking-question",))

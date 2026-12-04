@@ -299,8 +299,8 @@ def test_persistent_staleness_cache_hit_across_process_zero_git_and_zero_reads(
     tmp_path: Path,
 ) -> None:
     """Clearing _STALENESS_CACHE alone serves verdicts from SQLite with 0 git calls and 0 Markdown reads."""
-    _pr.clear_review_staleness_cache()
     repo = _init_git_v2_repo(tmp_path, init_db=True)
+    _pr.clear_review_staleness_cache(repo_root=repo)
 
     p_stale = _write_v2_plan(
         repo,
@@ -380,61 +380,75 @@ def test_zero_arg_clear_review_staleness_cache_cross_process_invalidation(
     tmp_path: Path,
 ) -> None:
     """Zero-arg clear_review_staleness_cache() invalidates pre-existing SQLite rows even when _SEEN_STALENESS_REPOS is empty."""
-    _pr.clear_review_staleness_cache()
-    repo = _init_git_v2_repo(tmp_path, init_db=True)
-    plan = _write_v2_plan(repo, id6="clr001", status="reviewed")
-    _git(repo, "add", ".aw/records")
-    _git(repo, "commit", "-m", "plan-review: clr001")
-    _build_index_db(repo)
+    # Isolate global staleness-clear bookkeeping so zero-arg clear_review_staleness_cache()
+    # never deletes rows from the shared live repository index.db under parallel xdist workers.
+    saved_seen = set(_pr._SEEN_STALENESS_REPOS)
+    saved_cleared = dict(_pr._CLEARED_REPOS_AT_GEN)
+    saved_gen = _pr._STALENESS_CLEAR_GEN
+    try:
+        _pr._SEEN_STALENESS_REPOS.clear()
+        _pr._CLEARED_REPOS_AT_GEN.clear()
+        _pr._STALENESS_CACHE.clear()
+        repo = _init_git_v2_repo(tmp_path, init_db=True)
+        plan = _write_v2_plan(repo, id6="clr001", status="reviewed")
+        _git(repo, "add", ".aw/records")
+        _git(repo, "commit", "-m", "plan-review: clr001")
+        _build_index_db(repo)
 
-    # Prime SQLite cache.
-    assert _pr.review_staleness_index(repo, [plan]) == {}
-    ctx = _meta.legacy_context(repo)
-    rel = plan.relative_to(repo).as_posix()
-    assert rel in _meta.read_review_staleness_cache([rel], project_context=ctx)
-
-    # Simulate a fresh process that has never seen `repo`, then call zero-arg clear.
-    _pr._STALENESS_CACHE.clear()
-    _pr._SEEN_STALENESS_REPOS.clear()
-    _pr.clear_review_staleness_cache()
-
-    real_run = subprocess.run
-    git_log_calls: List[Any] = []
-
-    def spy_run(*args: Any, **kwargs: Any) -> Any:
-        cmd = args[0] if args else kwargs.get("args")
-        if (
-            isinstance(cmd, list)
-            and len(cmd) >= 2
-            and cmd[0] == "git"
-            and cmd[1] == "log"
-        ):
-            git_log_calls.append(cmd)
-        return real_run(*args, **kwargs)
-
-    # First call after zero-arg clear must clear SQLite rows and re-run git log.
-    with patch.object(subprocess, "run", side_effect=spy_run):
+        # Prime SQLite cache.
         assert _pr.review_staleness_index(repo, [plan]) == {}
-    assert len(git_log_calls) == 1
+        ctx = _meta.legacy_context(repo)
+        rel = plan.relative_to(repo).as_posix()
+        assert rel in _meta.read_review_staleness_cache([rel], project_context=ctx)
 
-    # Subsequent fresh-process hit (clearing _STALENESS_CACHE only) must hit SQLite with 0 git log calls.
-    _pr._STALENESS_CACHE.clear()
-    git_log_calls.clear()
-    with patch.object(subprocess, "run", side_effect=spy_run):
-        assert _pr.review_staleness_index(repo, [plan]) == {}
-    assert git_log_calls == []
+        # Simulate a fresh process that has never seen `repo`, then call zero-arg clear.
+        _pr._STALENESS_CACHE.clear()
+        _pr._SEEN_STALENESS_REPOS.clear()
+        _pr.clear_review_staleness_cache()
 
-    # Explicit repo_root clear removes persistent rows immediately.
-    _pr.clear_review_staleness_cache(repo_root=repo)
-    assert _meta.read_review_staleness_cache([rel], project_context=ctx) == {}
+        real_run = subprocess.run
+        git_log_calls: List[Any] = []
+
+        def spy_run(*args: Any, **kwargs: Any) -> Any:
+            cmd = args[0] if args else kwargs.get("args")
+            if (
+                isinstance(cmd, list)
+                and len(cmd) >= 2
+                and cmd[0] == "git"
+                and cmd[1] == "log"
+            ):
+                git_log_calls.append(cmd)
+            return real_run(*args, **kwargs)
+
+        # First call after zero-arg clear must clear SQLite rows and re-run git log.
+        with patch.object(subprocess, "run", side_effect=spy_run):
+            assert _pr.review_staleness_index(repo, [plan]) == {}
+        assert len(git_log_calls) == 1
+
+        # Subsequent fresh-process hit (clearing _STALENESS_CACHE only) must hit SQLite with 0 git log calls.
+        _pr._STALENESS_CACHE.clear()
+        git_log_calls.clear()
+        with patch.object(subprocess, "run", side_effect=spy_run):
+            assert _pr.review_staleness_index(repo, [plan]) == {}
+        assert git_log_calls == []
+
+        # Explicit repo_root clear removes persistent rows immediately.
+        _pr.clear_review_staleness_cache(repo_root=repo)
+        assert _meta.read_review_staleness_cache([rel], project_context=ctx) == {}
+    finally:
+        _pr._SEEN_STALENESS_REPOS.clear()
+        _pr._SEEN_STALENESS_REPOS.update(saved_seen)
+        _pr._CLEARED_REPOS_AT_GEN.clear()
+        _pr._CLEARED_REPOS_AT_GEN.update(saved_cleared)
+        _pr._STALENESS_CLEAR_GEN = saved_gen
 
 
 def test_invalidation_on_plan_edit_log_edit_head_advance_and_non_ancestor_reset(
     tmp_path: Path,
 ) -> None:
     """Verify invalidation across plan edit, log edit, ancestor HEAD advance, plan-review commit, log-only plan-review commit, and non-ancestor reset."""
-    _pr.clear_review_staleness_cache()
     repo = _init_git_v2_repo(tmp_path, init_db=True)
+    _pr.clear_review_staleness_cache(repo_root=repo)
     plan = _write_v2_plan(
         repo,
         id6="inv001",
@@ -645,8 +659,8 @@ def test_cold_miss_prefilters_non_candidates_without_opening_markdown_and_scopes
     tmp_path: Path,
 ) -> None:
     """On cold misses in a v2 repo, non-candidate statuses are skipped without reading their Markdown files, and unpassed siblings are never touched."""
-    _pr.clear_review_staleness_cache()
     repo = _init_git_v2_repo(tmp_path, init_db=True)
+    _pr.clear_review_staleness_cache(repo_root=repo)
 
     p_draft = _write_v2_plan(repo, id6="nd0001", order=1, slug="draft", status="draft")
     p_torev = _write_v2_plan(
@@ -702,7 +716,7 @@ def test_uninitialized_readonly_corrupt_cache_and_transient_git_failure_safety(
     tmp_path: Path,
 ) -> None:
     """Uninitialized repos, read-only DBs, corrupt cache JSON, and transient git failures all behave safely."""
-    _pr.clear_review_staleness_cache()
+    _pr._STALENESS_CACHE.clear()
 
     # 1. Uninitialized repo (no .aw/state/): never creates .aw/state/.
     uninit = _init_git_v2_repo(tmp_path, name="uninit", init_db=False)
@@ -793,8 +807,8 @@ def test_unlogged_non_conforming_plan_fallback_and_secondary_cache_hit(
     tmp_path: Path,
 ) -> None:
     """Non-conforming filenames without id6 in the name still resolve via read_text/mirror extraction."""
-    _pr.clear_review_staleness_cache()
     repo = _init_git_v2_repo(tmp_path, init_db=True)
+    _pr.clear_review_staleness_cache(repo_root=repo)
     # Create an unlogged plan with non-conforming filename (no id6 in name).
     plan_path = (
         repo / ".aw" / "records" / "plans" / "pending" / "legacy-nonconforming.md"

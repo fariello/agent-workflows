@@ -152,7 +152,7 @@ class TestGraduatedClosableWarning(unittest.TestCase):
             self.assertEqual(len(warnings), 1)
             d = warnings[0]
             self.assertEqual(d.rule, "check.graduated-item-closable")
-            self.assertEqual(d.location, str(item_file))
+            self.assertEqual(Path(d.location).resolve(), item_file.resolve())
             self.assertIn("aw backlog set bklg01 --status done --evidence ", d.detail)
             rel_plan = plan_file.resolve().relative_to(repo.resolve()).as_posix()
             self.assertIn(rel_plan, d.detail)
@@ -275,7 +275,7 @@ class TestGraduatedClosableWarning(unittest.TestCase):
             self.assertEqual(len(warnings), 1)
             d = warnings[0]
             self.assertEqual(d.rule, "check.graduated-item-closable")
-            self.assertEqual(d.location, str(item_file))
+            self.assertEqual(Path(d.location).resolve(), item_file.resolve())
             self.assertIn("aw backlog set bklg01 --status done --evidence ", d.detail)
 
     def test_case_5_open_and_done_items_produce_zero_warnings(self) -> None:

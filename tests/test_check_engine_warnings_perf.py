@@ -545,6 +545,14 @@ class TestZeroNPlusOneAndConstantResolves:
     def test_path_resolve_counts_stay_constant_from_5_to_50_records(
         self, tmp_path: Path
     ) -> None:
+        # Warm one-time lazy module imports on a separate throwaway repo so first-on-worker
+        # import-time Path.resolve() calls never inflate repo_small relative to repo_large.
+        repo_warmup = tmp_path / "warmup"
+        _populate_n_records(repo_warmup, 2)
+        check_engine._meta_records_with_fields(repo_warmup, "ipd", suffix=".ipd.md")
+        check_engine.release_gate_warnings(repo_warmup)
+        check_engine.graduated_closable_warnings(repo_warmup)
+
         repo_small = tmp_path / "small"
         repo_large = tmp_path / "large"
         ids_small = _populate_n_records(repo_small, 6)
