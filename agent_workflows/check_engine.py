@@ -11246,6 +11246,33 @@ class StaleScopePath(NamedTuple):
     resolved: Tuple[str, ...] = ()
 
 
+def _logical_scope_rel(hit: Path, repo_root: Path, records_dir: Path) -> str:
+    """Render a resolved scope-path hit as logical `.aw/records/<rel>`, repo-relative, or leak-free."""
+    try:
+        hit_res = hit.resolve()
+    except OSError:
+        hit_res = hit
+    try:
+        records_res = records_dir.resolve()
+    except OSError:
+        records_res = records_dir
+    try:
+        repo_res = repo_root.resolve()
+    except OSError:
+        repo_res = repo_root
+
+    try:
+        rec_rel = hit_res.relative_to(records_res).as_posix()
+        return f".aw/records/{rec_rel}"
+    except ValueError:
+        pass
+    try:
+        return hit_res.relative_to(repo_res).as_posix()
+    except ValueError:
+        pass
+    return _core.repo_relative_posix(hit_res, repo_res)
+
+
 def stale_record_scope_paths(
     repo_root: Path, plan_text: str, *, state: Optional[Any] = None
 ) -> List[StaleScopePath]:
@@ -11256,6 +11283,7 @@ def stale_record_scope_paths(
     from agent_workflows import ipd_lint as _lint
     from agent_workflows import selectors as _selectors
     from agent_workflows import status_set as _status_set
+    from agent_workflows.project_context import project_records_dir
 
     repo_root = Path(repo_root)
     st_obj = (
@@ -11281,6 +11309,7 @@ def stale_record_scope_paths(
     # entry is the other half of a declared pair and is skipped. A missing entry with no declared
     # counterpart is still reported exactly as before.
     declared_rel = {Path(p).as_posix() for p in paths}
+    records_dir = project_records_dir(repo_root)
 
     stale: List[StaleScopePath] = []
     for entry in paths:
@@ -11290,6 +11319,8 @@ def stale_record_scope_paths(
             continue
         target = repo_root / entry
         if target.exists():
+            continue
+        if (records_dir / entry[len(".aw/records/") :]).exists():
             continue
 
         entry_name = Path(entry).name
@@ -11306,9 +11337,6 @@ def stale_record_scope_paths(
                 hits = list(resolution.paths)
 
         if not hits and entry_name.endswith(_RECORDS_ARTIFACT_FACETS):
-            from agent_workflows.project_context import project_records_dir
-
-            records_dir = project_records_dir(repo_root)
             if records_dir.exists():
                 hits = sorted(
                     [
@@ -11320,12 +11348,7 @@ def stale_record_scope_paths(
                     ]
                 )
 
-        hit_rels = set()
-        for h in hits:
-            try:
-                hit_rels.add(h.resolve().relative_to(repo_root.resolve()).as_posix())
-            except (ValueError, OSError):
-                pass
+        hit_rels = {_logical_scope_rel(h, repo_root, records_dir) for h in hits}
         if hit_rels & declared_rel:
             continue  # dparot: the other half of a declared move pair.
 
@@ -11336,19 +11359,12 @@ def stale_record_scope_paths(
             classification = (
                 SCOPE_STALE_MOVED_TERMINAL if is_retired(hit) else SCOPE_STALE_MOVED
             )
-            try:
-                rel = hit.resolve().relative_to(repo_root.resolve()).as_posix()
-            except (ValueError, OSError):
-                rel = hit.as_posix()
+            rel = _logical_scope_rel(hit, repo_root, records_dir)
             stale.append(StaleScopePath(entry, classification, (rel,)))
         else:
-            resolved_paths: List[str] = []
-            for h in hits:
-                try:
-                    rel = h.resolve().relative_to(repo_root.resolve()).as_posix()
-                except (ValueError, OSError):
-                    rel = h.as_posix()
-                resolved_paths.append(rel)
+            resolved_paths = [
+                _logical_scope_rel(h, repo_root, records_dir) for h in hits
+            ]
             stale.append(
                 StaleScopePath(entry, SCOPE_STALE_MOVED, tuple(resolved_paths))
             )
