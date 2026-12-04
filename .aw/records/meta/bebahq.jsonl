@@ -7,3 +7,6 @@
 {"actor":{"tool":"aw set"},"append":6,"at":"2026-12-04T05:00:38.114645+00:00","from":"approved","message":"demoted approved -> to-review: APPROVAL WITHDRAWN: [stale-review] was set. hundreds of commits have transpired. Time to re-review","op":"transition","seq":6,"to":"to-review","v":1}
 {"actor":{"tool":"aw set"},"append":6,"at":"2026-12-04T05:00:38.114645+00:00","fields":["approval"],"op":"unset","seq":7,"v":1}
 {"actor":{"tool":"aw set"},"append":6,"at":"2026-12-04T05:00:38.114645+00:00","fields":["readiness"],"op":"unset","seq":8,"v":1}
+{"actor":{"tool":"aw reviews record"},"append":9,"at":"2026-12-04T18:12:29.744026+00:00","findings_summary":"PR-201 (BLOCKER, FIXED), PR-202 (HIGH, FIXED), PR-203 (HIGH, FIXED), PR-204 (MEDIUM, FIXED), PR-205 (LOW, FIXED)","op":"review","readiness":"go-pending-approval","review_depth":"standard","review_kind":"gate","reviewer":"antigravity/gemini-4-neon-high","round":2,"seq":9,"v":1,"verdict":"APPROVE WITH REVISIONS APPLIED"}
+{"actor":{"tool":"aw set"},"append":10,"at":"2026-12-04T18:12:32.200109+00:00","from":"to-review","message":"APPROVE WITH REVISIONS APPLIED; PR-201, PR-202, PR-203, PR-204, PR-205","op":"transition","seq":10,"to":"reviewed","v":1}
+{"actor":{"tool":"aw set"},"append":10,"at":"2026-12-04T18:12:32.200109+00:00","fields":{"from_spec":"4sd62s"},"op":"set","seq":11,"v":1}
