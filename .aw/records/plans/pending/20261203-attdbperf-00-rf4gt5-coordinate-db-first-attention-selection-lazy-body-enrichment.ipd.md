@@ -73,6 +73,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Carrier-Evidence: .aw/records/plans/executed/20261203-attselperf-01-s61ic0-deduplicate-attention-selector-resolution-and-eliminate-per.ipd.md
 - Removing N+1 `artifact_meta.read` calls in `check_engine.py`, caching root resolution and table columns in `artifact_meta.py`, and scoping advisory warning checks in `attention.py` (backlog `9jey5r`).
   - Carrier: 9pjh3j
+  - Carrier-Evidence: .aw/records/plans/executed/20261203-chkwarnperf-01-9pjh3j-eliminate-check-engine-n-1-reads-redundant-path-resolve-call.ipd.md
 - Skipping per-file `stat()` freshness checks on unchanged directories inside `artifact_meta.check_freshness`, which would miss Portable Operating System Interface (`POSIX`) in-place file edits and violate `spec 4sd62s` 4.5.
   - Carrier-Declined: `spec 4sd62s` 4.5 requires detecting in-place edits of tracked files without a manual rebuild.
 
