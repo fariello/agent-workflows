@@ -3824,6 +3824,9 @@ def observe_host_model(
     raw_bytes = bytearray()
     timed_out = False
     deadline = time.monotonic() + timeout
+    reader_thread: Any = None
+    stop_event: Any = None
+    want_chunk: Any = None
 
     try:
         stdout_stream = getattr(proc, "stdout", None)
@@ -3842,12 +3845,21 @@ def observe_host_model(
             import threading
 
             q: queue.Queue[bytes | None] = queue.Queue()
+            stop_event = threading.Event()
+            want_chunk = threading.Event()
 
+            # Read on demand through stdout_stream (never a raw integer fd) and wait
+            # for the thread to exit before closing stdout so Windows CRT fd reuse
+            # cannot let a stale reader consume bytes from a newly opened file.
             def _win_reader() -> None:
                 try:
-                    while len(raw_bytes) < HOST_MODEL_PREFIX_BYTES:
-                        if fd is not None:
-                            chunk = os.read(fd, HOST_MODEL_PREFIX_BYTES)
+                    while not stop_event.is_set():
+                        want_chunk.wait()
+                        if stop_event.is_set():
+                            break
+                        want_chunk.clear()
+                        if hasattr(stdout_stream, "read1"):
+                            chunk = stdout_stream.read1(HOST_MODEL_PREFIX_BYTES)
                         else:
                             chunk = stdout_stream.read(HOST_MODEL_PREFIX_BYTES)
                         if not chunk:
@@ -3864,6 +3876,7 @@ def observe_host_model(
                 if rem <= 0:
                     timed_out = True
                     break
+                want_chunk.set()
                 try:
                     item_chunk = q.get(timeout=rem)
                 except queue.Empty:
@@ -3921,6 +3934,13 @@ def observe_host_model(
     except Exception:
         return None
     finally:
+        if stop_event is not None:
+            stop_event.set()
+        if want_chunk is not None:
+            want_chunk.set()
+        if reader_thread is not None and not timed_out:
+            with contextlib.suppress(Exception):
+                reader_thread.join(timeout=1.0)
         try:
             if timed_out:
                 if hasattr(proc, "kill"):
@@ -3940,6 +3960,9 @@ def observe_host_model(
                         proc.wait(timeout=1.0)
         except Exception:
             pass
+        if reader_thread is not None and reader_thread.is_alive():
+            with contextlib.suppress(Exception):
+                reader_thread.join(timeout=1.0)
         for s in (getattr(proc, "stdout", None), getattr(proc, "stderr", None)):
             if s is not None and hasattr(s, "close"):
                 with contextlib.suppress(Exception):

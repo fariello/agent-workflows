@@ -584,6 +584,60 @@ class TestAttemptHostModelObservation(unittest.TestCase):
             self.assertIsNone(rec)
             mock_popen.assert_not_called()
 
+    def test_windows_reader_thread_stops_before_fd_reuse_and_hang_cleanup(
+        self,
+    ) -> None:
+        """Threaded Windows reader path never steals bytes from a file opened on a reused fd."""
+        import time
+        from unittest import mock
+
+        expected = '{"disposition": "executed"}'
+        payload = json.dumps(
+            {"info": {"model": {"id": "m1", "providerID": "p1"}}}
+        ).encode("utf-8")
+
+        with tempfile.TemporaryDirectory() as td:
+            outcome_path = str(Path(td) / "outcome.json")
+            with open(outcome_path, "w", encoding="utf-8") as fh:
+                fh.write(expected)
+
+            real_os_read = os.read
+            proc = FakePipeProcess(payload)
+            target_fd = proc.stdout.fileno()
+            target_calls = [0]
+
+            def slow_second_read(fd: int, n: int) -> bytes:
+                if fd == target_fd:
+                    target_calls[0] += 1
+                    if target_calls[0] == 2:
+                        time.sleep(0.02)
+                return real_os_read(fd, n)
+
+            with (
+                mock.patch.object(os, "name", "nt"),
+                mock.patch.object(os, "read", side_effect=slow_second_read),
+            ):
+                rec = oc_runipd.observe_host_model(
+                    "session-nt-reuse",
+                    launcher=lambda *a, **k: proc,
+                )
+                self.assertIsNotNone(rec)
+                assert rec is not None
+                self.assertEqual(rec["host_model"], "p1/m1")
+                with open(outcome_path, encoding="utf-8") as fh:
+                    time.sleep(0.04)
+                    self.assertEqual(fh.read(), expected)
+
+            hanging_proc = HangingPipeProcess()
+            with mock.patch.object(os, "name", "nt"):
+                rec_hang = oc_runipd.observe_host_model(
+                    "session-nt-hang",
+                    launcher=lambda *a, **k: hanging_proc,
+                    timeout=0.05,
+                )
+            self.assertIsNone(rec_hang)
+            self.assertTrue(hanging_proc.killed)
+
     @pytest.mark.slow
     def test_real_host_export_bounded_read(self) -> None:
         """Spawns the real opencode host binary on a known session if available."""
