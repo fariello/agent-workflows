@@ -109,6 +109,7 @@ flowchart TD
 
 - Core storage, `AW_HOME` unification, and companion `.gitignore` expansion live in Order 01 (`ywl7uc`).
   - Carrier: ywl7uc
+  - Carrier-Evidence: .aw/records/plans/executed/20261124-comphome-01-ywl7uc-fix-companion-and-aw-home-core-storage-context-placement-swi.ipd.md
 - Metadata commit locking, selectors, and finalize live in Order 03 (`mmuv3v`).
   - Carrier: mmuv3v
 - CLI record verbs, `aw attention`, `aw partition`, and non-staged `check_engine` rules live in Order 04 (`7eivm2`).

@@ -1223,6 +1223,19 @@ def _infer_type_from_template(template: str) -> tuple[str | None, str | None]:
     return None, None
 
 
+def _extract_leading_h1(template: str) -> tuple[str | None, str | None]:
+    """Return (raw_h1_line, title_text) from the first non-empty line if it is an H1."""
+    for line in template.splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        m = re.match(r"^#\s+(.+)$", s)
+        if m:
+            return s, m.group(1).strip()
+        break
+    return None, None
+
+
 def _parse_yaml_research_site(
     template: str, fvs: list[ast.FormattedValue]
 ) -> tuple[dict[str, tuple[str, ValueExpr]] | None, str | None, str | None]:
@@ -1496,6 +1509,14 @@ def _plan_site(
             "record type cannot be inferred from heading or written path",
         )
 
+    raw_h1_line: str | None = None
+    if inferred_type in ("backlog", "prompt") and not _PROMPT_COMMENT_SITE_RE.search(
+        template
+    ):
+        raw_h1_line, fallback_h1_title = _extract_leading_h1(template)
+        if heading_title is None:
+            heading_title = fallback_h1_title
+
     method_name = RECORD_TYPE_TO_METHOD[inferred_type]
     method_params = set(
         inspect.signature(
@@ -1544,6 +1565,29 @@ def _plan_site(
         elif inferred_type == "release":
             # Version from heading if Version bullet is absent
             kwargs_code.setdefault("version", title_vexpr.code)
+        elif inferred_type in ("backlog", "prompt"):
+            if title_vexpr.is_static or title_vexpr.code.startswith(("f'", 'f"')):
+                title_code = title_vexpr.code
+            else:
+                ph_match = _PLACEHOLDER_RE.fullmatch(heading_title.strip())
+                if ph_match is not None:
+                    fv = fvs[int(ph_match.group(1))]
+                    spec_text = (
+                        _static_text_of_expr(fv.format_spec)
+                        if fv.format_spec is not None
+                        else ""
+                    )
+                    title_code = (
+                        f"format({title_vexpr.code}, {spec_text!r})"
+                        if spec_text
+                        else f"str({title_vexpr.code})"
+                    )
+                else:
+                    title_code = title_vexpr.code
+            if inferred_type == "backlog":
+                kwargs_code.setdefault("summary", title_code)
+            else:
+                kwargs_code.setdefault("short_description", title_code)
 
     for orig_label, vexpr in parsed_fields.values():
         norm = orig_label.strip().lower().replace("-", "_").replace(" ", "_")
@@ -1698,7 +1742,24 @@ def _plan_site(
             if set_expr.startswith(("'", '"')) and set_expr.endswith(("'", '"')):
                 set_plain = ast.literal_eval(set_expr)
                 body_for_builder = f"# Walkthrough: {set_plain}\n\n{body_for_builder}"
+        elif (
+            inferred_type == "prompt"
+            and heading_title
+            and raw_h1_line
+            and not body_for_builder.lstrip().startswith("# ")
+        ):
+            body_for_builder = f"{raw_h1_line}\n\n{body_for_builder}"
         body_vexpr = _template_to_value_expr(body_for_builder, fvs, strip_val=False)
+        if body_vexpr is None:
+            return refuse("dynamic-construction", "unsupported expression in body")
+        kwargs_code["body"] = body_vexpr.code
+    elif (
+        inferred_type == "prompt"
+        and heading_title
+        and raw_h1_line
+        and "body" in method_params
+    ):
+        body_vexpr = _template_to_value_expr(raw_h1_line, fvs, strip_val=False)
         if body_vexpr is None:
             return refuse("dynamic-construction", "unsupported expression in body")
         kwargs_code["body"] = body_vexpr.code

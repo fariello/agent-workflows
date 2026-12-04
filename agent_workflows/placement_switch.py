@@ -28,6 +28,7 @@ from agent_workflows.install_wizard import (
     resolve_existing_policy,
 )
 from agent_workflows.project_context import (
+    PathSecurityError,
     _canonical_path,
     _derive_project_id,
     _resolve_effective_aw_home,
@@ -60,10 +61,14 @@ __all__ = [
     "render_plan",
 ]
 
-COMPANION_RECORD_IGNORE_PATTERNS = [
-    "records/*/untracked/",
-    "records/runs/",
-]
+COMPANION_RECORD_IGNORE_PATTERNS = list(storage.COMPANION_RECORD_IGNORE_PATTERNS)
+
+
+def _resolve_link_path(p: Path) -> Path:
+    """Resolve parent directories without dereferencing the final path component."""
+    if not p.name:
+        return p.resolve()
+    return p.parent.resolve() / p.name
 
 
 class PlacementSwitchError(Exception):
@@ -166,6 +171,8 @@ class SwitchPlan:
     companion_action: Optional[str] = None  # "attach", "detach", or None
     companion_create: bool = False
     config_retrack: Optional[str] = None  # "untrack", "track", or None
+    old_records_root: Optional[Path] = None
+    new_records_root: Optional[Path] = None
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -187,6 +194,16 @@ class SwitchPlan:
             "companion_action": self.companion_action,
             "companion_create": self.companion_create,
             "config_retrack": self.config_retrack,
+            "old_records_root": (
+                str(self.old_records_root)
+                if self.old_records_root is not None
+                else None
+            ),
+            "new_records_root": (
+                str(self.new_records_root)
+                if self.new_records_root is not None
+                else None
+            ),
         }
 
     @classmethod
@@ -209,6 +226,8 @@ class SwitchPlan:
                 )
             )
         comp_dir = data.get("companion_dir")
+        old_rec_root = data.get("old_records_root")
+        new_rec_root = data.get("new_records_root")
         return cls(
             repo=Path(data["repo"]),
             project_id=data["project_id"],
@@ -226,6 +245,8 @@ class SwitchPlan:
             companion_action=data.get("companion_action"),
             companion_create=bool(data.get("companion_create", False)),
             config_retrack=data.get("config_retrack"),
+            old_records_root=Path(old_rec_root) if old_rec_root else None,
+            new_records_root=Path(new_rec_root) if new_rec_root else None,
         )
 
 
@@ -486,15 +507,40 @@ def plan_placement_switch(
         old_ctx = resolve_project_context(target_repo=str(repo), aw_home=eff_aw_home)
 
         # Resolve NEW side project context
-        new_ctx = resolve_project_context(
-            target_repo=str(repo),
-            delivery_mode=new_policy.delivery_mode,
-            records_backend=new_policy.records_backend,
-            preset=new_policy.preset,
-            role=new_policy.role,
-            companion_dir=new_policy.companion_dir,
-            aw_home=eff_aw_home,
-        )
+        try:
+            new_ctx = resolve_project_context(
+                target_repo=str(repo),
+                delivery_mode=new_policy.delivery_mode,
+                records_backend=new_policy.records_backend,
+                preset=new_policy.preset,
+                role=new_policy.role,
+                companion_dir=new_policy.companion_dir,
+                aw_home=eff_aw_home,
+            )
+        except PathSecurityError as exc:
+            if new_is_companion:
+                msg = str(exc)
+                return SwitchPlan(
+                    repo=repo,
+                    project_id=derived_project_id,
+                    from_preset=from_preset,
+                    to_preset=to_preset,
+                    from_config_dir=from_config_dir,
+                    to_config_dir=from_config_dir,
+                    direction="",
+                    items=[],
+                    retire_side=None,
+                    blockers=[SwitchBlocker("companion-preflight", msg)],
+                    blocker_messages={"companion-preflight": msg},
+                    warnings={},
+                    companion_dir=(
+                        Path(new_policy.companion_dir)
+                        if new_policy.companion_dir
+                        else None
+                    ),
+                    companion_action="attach" if not old_is_companion else None,
+                )
+            raise
 
         old_companion_dir: Optional[Path] = (
             Path(old_ctx.physical_classes["records"]).parent
@@ -635,7 +681,7 @@ def plan_placement_switch(
             if file_path is None:
                 return None
             try:
-                resolved_f = file_path.resolve()
+                resolved_f = _resolve_link_path(file_path)
             except OSError:
                 return None
             if companion_res is not None and (
@@ -649,7 +695,7 @@ def plan_placement_switch(
         def is_tracked(file_path: Path) -> bool:
             owner = git_owner(file_path)
             try:
-                resolved_f = file_path.resolve()
+                resolved_f = _resolve_link_path(file_path)
                 if owner == "companion" and companion_res is not None:
                     rel = resolved_f.relative_to(companion_res).as_posix()
                     return rel in companion_tracked_files
@@ -1094,6 +1140,8 @@ def plan_placement_switch(
             companion_action=companion_action,
             companion_create=companion_create,
             config_retrack=config_retrack,
+            old_records_root=old_records_root,
+            new_records_root=new_records_root,
         )
     finally:
         if prev_env_aw_home is not None:
@@ -1195,7 +1243,7 @@ def plan_records_root_switch(
             if file_path is None:
                 return None
             try:
-                resolved_f = file_path.resolve()
+                resolved_f = _resolve_link_path(file_path)
             except OSError:
                 return None
             if repo_res in resolved_f.parents or resolved_f == repo_res:
@@ -1204,7 +1252,7 @@ def plan_records_root_switch(
 
         def is_tracked(file_path: Path) -> bool:
             try:
-                resolved_f = file_path.resolve()
+                resolved_f = _resolve_link_path(file_path)
                 if git_owner(file_path) == "target":
                     rel = resolved_f.relative_to(repo_res).as_posix()
                     return rel in tracked_files
@@ -1415,6 +1463,8 @@ def plan_records_root_switch(
             blockers=list(blockers),
             warnings=warnings,
             blocker_messages=blocker_messages,
+            old_records_root=old_records_root,
+            new_records_root=new_records_root,
         )
     finally:
         if prev_env_aw_home is not None:
@@ -1730,7 +1780,10 @@ def _ensure_companion_gitignore(companion_dir: Path, journal: Dict[str, Any]) ->
         )
 
     curr_text = comp_gi.read_text(encoding="utf-8")
-    missing = [pat for pat in COMPANION_RECORD_IGNORE_PATTERNS if pat not in curr_text]
+    existing_lines = {line.strip() for line in curr_text.splitlines()}
+    missing = [
+        pat for pat in COMPANION_RECORD_IGNORE_PATTERNS if pat not in existing_lines
+    ]
     if missing:
         new_text = curr_text
         if new_text and not new_text.endswith("\n"):
@@ -1826,8 +1879,8 @@ def _perform_rollback(
             repo, ["reset", "-q", "--", ".aw/config/project.json"], check=False
         )
 
-    # Restore companion identity and target attachment record
-    if plan.companion_dir is not None:
+    # Restore companion identity only when attach actually started
+    if plan.companion_dir is not None and journal.get("attach_started"):
         comp_ident_p = plan.companion_dir / ".aw" / "companion_identity.json"
         if journal.get("prior_companion_identity_bytes") is not None:
             comp_ident_p.parent.mkdir(parents=True, exist_ok=True)
@@ -1841,18 +1894,22 @@ def _perform_rollback(
                 except OSError:
                     pass
 
-    target_attach_p = repo / ".aw" / "state" / "durable" / "companion_attachment.json"
-    if journal.get("prior_attachment_record_bytes") is not None:
-        target_attach_p.parent.mkdir(parents=True, exist_ok=True)
-        target_attach_p.write_text(
-            journal["prior_attachment_record_bytes"], encoding="utf-8"
+    # Restore target attachment record only when attach or detach started
+    if journal.get("attach_started") or journal.get("detach_started"):
+        target_attach_p = (
+            repo / ".aw" / "state" / "durable" / "companion_attachment.json"
         )
-    else:
-        if target_attach_p.is_file() or target_attach_p.is_symlink():
-            try:
-                target_attach_p.unlink()
-            except OSError:
-                pass
+        if journal.get("prior_attachment_record_bytes") is not None:
+            target_attach_p.parent.mkdir(parents=True, exist_ok=True)
+            target_attach_p.write_text(
+                journal["prior_attachment_record_bytes"], encoding="utf-8"
+            )
+        else:
+            if target_attach_p.is_file() or target_attach_p.is_symlink():
+                try:
+                    target_attach_p.unlink()
+                except OSError:
+                    pass
 
     # Unstage every journaled companion path
     comp_staged = journal.get("staged", {}).get("companion", [])
@@ -2211,7 +2268,7 @@ def _run_transaction(
         for it in plan.items:
             if it.kind == "move" and it.destination is not None:
                 try:
-                    d_res = it.destination.resolve()
+                    d_res = _resolve_link_path(it.destination)
                     if it.dest_git == "target":
                         dest_rels_target.append(d_res.relative_to(repo_res).as_posix())
                     elif it.dest_git == "companion" and companion_res is not None:
@@ -2567,6 +2624,7 @@ def _run_transaction(
             target_attach_p = (
                 repo / ".aw" / "state" / "durable" / "companion_attachment.json"
             )
+            journal["detach_started"] = True
             journal["prior_attachment_record_bytes"] = (
                 target_attach_p.read_text(encoding="utf-8")
                 if target_attach_p.is_file()
@@ -2668,10 +2726,11 @@ def _run_transaction(
                 if item_states.get(src_key, {}).get("removed"):
                     continue
                 if src.exists() or src.is_symlink():
+                    src_link = _resolve_link_path(src)
                     if fault_injection == "mid-source-removal":
                         try:
                             if it.source_git == "target" and it.tracked:
-                                rel = src.resolve().relative_to(repo_res).as_posix()
+                                rel = src_link.relative_to(repo_res).as_posix()
                                 _run_git_cmd(
                                     repo, ["rm", "-q", "-f", "--", rel], check=False
                                 )
@@ -2679,8 +2738,9 @@ def _run_transaction(
                                 it.source_git == "companion"
                                 and it.tracked
                                 and plan.companion_dir is not None
+                                and comp_res is not None
                             ):
-                                rel = src.resolve().relative_to(comp_res).as_posix()
+                                rel = src_link.relative_to(comp_res).as_posix()
                                 _run_git_cmd(
                                     plan.companion_dir,
                                     ["rm", "-q", "-f", "--", rel],
@@ -2697,14 +2757,15 @@ def _run_transaction(
 
                     try:
                         if it.source_git == "target" and it.tracked:
-                            rel = src.resolve().relative_to(repo_res).as_posix()
+                            rel = src_link.relative_to(repo_res).as_posix()
                             tracked_target_rels.append(rel)
                         elif (
                             it.source_git == "companion"
                             and it.tracked
                             and plan.companion_dir is not None
+                            and comp_res is not None
                         ):
-                            rel = src.resolve().relative_to(comp_res).as_posix()
+                            rel = src_link.relative_to(comp_res).as_posix()
                             tracked_comp_rels.append(rel)
                         else:
                             src.unlink()
@@ -2748,10 +2809,11 @@ def _run_transaction(
                 if item_states.get(src_key, {}).get("removed"):
                     continue
                 if src.exists() or src.is_symlink():
+                    src_link = _resolve_link_path(src)
                     is_in_retired = False
                     for rd in retired_dirs:
                         try:
-                            src.resolve().relative_to(rd.resolve())
+                            src_link.relative_to(rd.resolve())
                             is_in_retired = True
                             break
                         except (ValueError, OSError):
@@ -2759,7 +2821,7 @@ def _run_transaction(
                     if not is_in_retired:
                         try:
                             if it.source_git == "target" and it.tracked:
-                                rel = src.resolve().relative_to(repo_res).as_posix()
+                                rel = src_link.relative_to(repo_res).as_posix()
                                 _run_git_cmd(
                                     repo, ["rm", "-q", "-f", "--", rel], check=False
                                 )
@@ -2767,8 +2829,9 @@ def _run_transaction(
                                 it.source_git == "companion"
                                 and it.tracked
                                 and plan.companion_dir is not None
+                                and comp_res is not None
                             ):
-                                rel = src.resolve().relative_to(comp_res).as_posix()
+                                rel = src_link.relative_to(comp_res).as_posix()
                                 _run_git_cmd(
                                     plan.companion_dir,
                                     ["rm", "-q", "-f", "--", rel],
@@ -2791,26 +2854,34 @@ def _run_transaction(
         _write_atomic_json(journal_file, journal)
 
         # Leftovers check
-        if plan.companion_action == "detach" and plan.companion_dir is not None:
+        if plan.old_records_root is not None:
+            old_records_root = plan.old_records_root
+        elif plan.companion_action == "detach" and plan.companion_dir is not None:
             old_records_root = plan.companion_dir / "records"
         elif plan.direction == "to-home":
             old_records_root = plan.from_config_dir.parent / "records"
         else:
             old_records_root = eff_aw_home / "projects" / plan.project_id / "records"
 
-        plan_sources = {it.source.resolve() for it in plan.items}
+        plan_sources = {_resolve_link_path(it.source) for it in plan.items}
         unplanned_leftovers = []
         if old_records_root.is_dir():
             for p in old_records_root.rglob("*"):
-                if p.is_file() and p.resolve() not in plan_sources:
+                if (
+                    (p.is_file() or p.is_symlink())
+                    and not (p.is_dir() and not p.is_symlink())
+                    and _resolve_link_path(p) not in plan_sources
+                ):
+                    p_link = _resolve_link_path(p)
                     try:
                         if (
                             plan.companion_action == "detach"
                             and plan.companion_dir is not None
+                            and comp_res is not None
                         ):
-                            rel = p.resolve().relative_to(comp_res).as_posix()
+                            rel = p_link.relative_to(comp_res).as_posix()
                         else:
-                            rel = p.resolve().relative_to(repo.resolve()).as_posix()
+                            rel = p_link.relative_to(repo.resolve()).as_posix()
                     except ValueError:
                         rel = str(p)
                     unplanned_leftovers.append(rel)
@@ -2925,6 +2996,7 @@ def _run_records_transaction(
 
     old_records_root = Path(
         journal.get("old_records_root")
+        or (str(plan.old_records_root) if plan.old_records_root is not None else "")
         or (
             plan.from_config_dir.parent / "records"
             if plan.direction == "records-to-home"
@@ -2933,6 +3005,7 @@ def _run_records_transaction(
     )
     new_records_root = Path(
         journal.get("new_records_root")
+        or (str(plan.new_records_root) if plan.new_records_root is not None else "")
         or (
             eff_aw_home / "projects" / plan.project_id / "records"
             if plan.direction == "records-to-home"
@@ -3038,44 +3111,66 @@ def _run_records_transaction(
 
         staged_paths = []
         if plan.direction == "records-to-target":
-            created_gi = engine._ensure_aw_gitignore(repo)
-            if created_gi:
+            aw_gi = repo / ".aw" / ".gitignore"
+            gi_existed_before = aw_gi.is_file()
+            if gi_existed_before and "prior_aw_gitignore_bytes" not in journal:
+                journal["prior_aw_gitignore_bytes"] = aw_gi.read_bytes().decode(
+                    "utf-8", errors="replace"
+                )
+            if new_policy.records_backend == "repository-untracked":
+                gi_changed = engine.ensure_untracked_records_ignore(repo)
+            else:
+                gi_changed = engine._ensure_aw_gitignore(
+                    repo, include_companion_records_ignore=False
+                )
+            if not gi_existed_before and gi_changed:
                 journal["created_aw_gitignore"] = True
+            if gi_changed:
+                journal["modified_aw_gitignore"] = True
+                _write_atomic_json(journal_file, journal)
                 _run_git_cmd(repo, ["add", "--", ".aw/.gitignore"], check=False)
 
-            repo_res = repo.resolve()
-            dest_rels = []
-            for it in plan.items:
-                if it.kind == "move" and it.destination is not None:
-                    try:
-                        d_res = it.destination.resolve()
-                        if repo_res in d_res.parents or d_res == repo_res:
-                            dest_rels.append(d_res.relative_to(repo_res).as_posix())
-                    except (ValueError, OSError):
-                        pass
+            if new_policy.records_backend != "repository-untracked":
+                repo_res = repo.resolve()
+                dest_rels = []
+                for it in plan.items:
+                    if it.kind == "move" and it.destination is not None:
+                        try:
+                            d_res = _resolve_link_path(it.destination)
+                            if repo_res in d_res.parents or d_res == repo_res:
+                                dest_rels.append(d_res.relative_to(repo_res).as_posix())
+                        except (ValueError, OSError):
+                            pass
 
-            if dest_rels:
-                res_ci = subprocess.run(
-                    ["git", "check-ignore", "--stdin", "-n", "-v", "--non-matching"],
-                    cwd=str(repo),
-                    input="\n".join(dest_rels) + "\n",
-                    capture_output=True,
-                    text=True,
-                    check=False,
-                )
-                non_ignored = [
-                    line[3:]
-                    for line in res_ci.stdout.splitlines()
-                    if line.startswith("::\t")
-                ]
-                if non_ignored:
-                    _run_git_cmd(
-                        repo,
-                        ["add", "--pathspec-from-file=-"],
-                        input_str="\n".join(non_ignored) + "\n",
-                        check=True,
+                if dest_rels:
+                    res_ci = subprocess.run(
+                        [
+                            "git",
+                            "check-ignore",
+                            "--stdin",
+                            "-n",
+                            "-v",
+                            "--non-matching",
+                        ],
+                        cwd=str(repo),
+                        input="\n".join(dest_rels) + "\n",
+                        capture_output=True,
+                        text=True,
+                        check=False,
                     )
-                staged_paths = sorted(non_ignored)
+                    non_ignored = [
+                        line[3:]
+                        for line in res_ci.stdout.splitlines()
+                        if line.startswith("::\t")
+                    ]
+                    if non_ignored:
+                        _run_git_cmd(
+                            repo,
+                            ["add", "--pathspec-from-file=-"],
+                            input_str="\n".join(non_ignored) + "\n",
+                            check=True,
+                        )
+                    staged_paths = sorted(non_ignored)
 
         journal["staged_paths"] = staged_paths
         journal["phase"] = "verified"
@@ -3199,9 +3294,10 @@ def _run_records_transaction(
                 if item_states.get(src_key, {}).get("removed"):
                     continue
                 if src.exists() or src.is_symlink():
+                    src_link = _resolve_link_path(src)
                     if fault_injection == "mid-source-removal":
                         try:
-                            rel = src.resolve().relative_to(repo.resolve()).as_posix()
+                            rel = src_link.relative_to(repo.resolve()).as_posix()
                             if rel in tracked_files or it.tracked:
                                 _run_git_cmd(
                                     repo, ["rm", "-q", "-f", "--", rel], check=False
@@ -3216,7 +3312,7 @@ def _run_records_transaction(
                         raise PlacementSwitchError("Fault injected: mid-source-removal")
 
                     try:
-                        rel = src.resolve().relative_to(repo.resolve()).as_posix()
+                        rel = src_link.relative_to(repo.resolve()).as_posix()
                         if rel in tracked_files or it.tracked:
                             tracked_in_tree_rels.append(rel)
                         else:
@@ -3263,13 +3359,19 @@ def _run_records_transaction(
         new_durable = Path(new_ctx.physical_classes["state_durable"])
         receipt_path = new_durable / "migrations" / "records_switch_receipt.json"
 
-        plan_sources = {it.source.resolve() for it in plan.items}
+        plan_sources = {_resolve_link_path(it.source) for it in plan.items}
         unplanned_leftovers = []
         if old_records_root.is_dir():
             for p in old_records_root.rglob("*"):
-                if p.is_file() and p.resolve() not in plan_sources:
+                if (
+                    (p.is_file() or p.is_symlink())
+                    and not (p.is_dir() and not p.is_symlink())
+                    and _resolve_link_path(p) not in plan_sources
+                ):
                     try:
-                        rel = p.resolve().relative_to(repo.resolve()).as_posix()
+                        rel = (
+                            _resolve_link_path(p).relative_to(repo.resolve()).as_posix()
+                        )
                     except ValueError:
                         rel = str(p)
                     unplanned_leftovers.append(rel)
@@ -3525,12 +3627,12 @@ def execute_records_root_switch(
             )
             from_rb = old_ctx.records_backend
 
-        old_records_root = (
+        old_records_root = plan.old_records_root or (
             plan.from_config_dir.parent / "records"
             if plan.direction == "records-to-home"
             else eff_aw_home / "projects" / plan.project_id / "records"
         )
-        new_records_root = (
+        new_records_root = plan.new_records_root or (
             eff_aw_home / "projects" / plan.project_id / "records"
             if plan.direction == "records-to-home"
             else plan.to_config_dir.parent / "records"

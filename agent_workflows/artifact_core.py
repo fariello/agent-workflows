@@ -341,6 +341,8 @@ def finalize_commit_subject(plan_id: str) -> str:
 _VERBATIM_PRESERVED_SEGMENTS = (
     (".aw", "records", "research"),
     (".aw", "records", "docs", "research"),
+    ("records", "research"),
+    ("records", "docs", "research"),
     (".agents", "docs", "research"),
 )
 
@@ -475,15 +477,15 @@ def git_mv(repo_root: Path, src_rel: str, dst_rel: str) -> None:
     resolved_src = (resolved_root / src_rel).resolve()
     resolved_dst = (resolved_root / dst_rel).resolve()
 
-    def _is_inside(p: Path) -> bool:
+    def _is_strictly_inside(p: Path, root: Path) -> bool:
         try:
-            p.relative_to(resolved_root)
-            return p != resolved_root
+            p.relative_to(root)
+            return p != root
         except ValueError:
             return False
 
-    src_inside = _is_inside(resolved_src)
-    dst_inside = _is_inside(resolved_dst)
+    src_inside = _is_strictly_inside(resolved_src, resolved_root)
+    dst_inside = _is_strictly_inside(resolved_dst, resolved_root)
 
     if resolved_dst == resolved_root:
         raise MoveOutsideRepositoryError(
@@ -497,6 +499,7 @@ def git_mv(repo_root: Path, src_rel: str, dst_rel: str) -> None:
             f"dst={dst_rel} ({resolved_dst}, inside={dst_inside}), root={repo_root} ({resolved_root})"
         )
 
+    use_git = True
     actual_git_root = resolved_root
     actual_src_arg = src_rel
     actual_dst_arg = dst_rel
@@ -505,39 +508,58 @@ def git_mv(repo_root: Path, src_rel: str, dst_rel: str) -> None:
         try:
             from agent_workflows import project_context
 
-            owner = project_context.record_owner_root(resolved_src)
-            if owner is not None:
-                ctx = project_context.resolve_project_context(target_repo=str(owner))
-                if (
-                    ctx.records_backend
-                    == project_context.RecordsBackend.COMPANION.value
-                ):
-                    gr = project_context.record_git_root(resolved_src)
-                    if gr is not None:
-                        actual_git_root = gr.resolve()
-                        actual_src_arg = str(resolved_src.relative_to(actual_git_root))
-                        actual_dst_arg = str(resolved_dst.relative_to(actual_git_root))
+            owner = project_context.record_owner_root(resolved_src) or resolved_root
+            ctx = project_context.resolve_project_context(target_repo=str(owner))
+            if ctx.records_backend in (
+                project_context.RecordsBackend.COMPANION.value,
+                project_context.RecordsBackend.HOME.value,
+            ):
+                records_root = Path(ctx.logical_roots["records"]).resolve()
+                gr = project_context.record_git_root(resolved_src)
+                if gr is not None:
+                    gr_res = gr.resolve()
+                    if not _is_strictly_inside(resolved_dst, gr_res):
+                        raise MoveOutsideRepositoryError(
+                            f"external records move escapes git repository {gr_res}: "
+                            f"src={src_rel} ({resolved_src}), dst={dst_rel} ({resolved_dst})"
+                        )
+                    actual_git_root = gr_res
+                    actual_src_arg = str(resolved_src.relative_to(actual_git_root))
+                    actual_dst_arg = str(resolved_dst.relative_to(actual_git_root))
+                else:
+                    use_git = False
+                    if _is_strictly_inside(
+                        resolved_src, records_root
+                    ) and not _is_strictly_inside(resolved_dst, records_root):
+                        raise MoveOutsideRepositoryError(
+                            f"external records move escapes records root {records_root}: "
+                            f"src={src_rel} ({resolved_src}), dst={dst_rel} ({resolved_dst})"
+                        )
+        except MoveOutsideRepositoryError:
+            raise
         except Exception:
             pass
 
     resolved_dst.parent.mkdir(parents=True, exist_ok=True)
-    result = subprocess.run(
-        [
-            "git",
-            "-C",
-            str(actual_git_root),
-            "mv",
-            "--",
-            str(actual_src_arg),
-            str(actual_dst_arg),
-        ],
-        capture_output=True,
-        text=True,
-    )
-    if result.returncode != 0:
-        import shutil
+    if use_git:
+        result = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(actual_git_root),
+                "mv",
+                "--",
+                str(actual_src_arg),
+                str(actual_dst_arg),
+            ],
+            capture_output=True,
+            text=True,
+        )
+        if result.returncode == 0:
+            return
+    import shutil
 
-        shutil.move(str(resolved_src), str(resolved_dst))
+    shutil.move(str(resolved_src), str(resolved_dst))
 
 
 # --------------------------------------------------------------------------------------

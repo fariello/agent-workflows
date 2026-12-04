@@ -5416,134 +5416,25 @@ def handle_integrate_command(args: argparse.Namespace) -> int:
 def handle_audit_command(args: argparse.Namespace) -> int:
     """Execute the `audit` verb: ONE fresh-session independent opinion on an already-executed plan.
 
-    reverify-01 (`mp289j`) E-05. This is the host binding; the two DECISIONS that are not
-    host-specific live in `runner_shared` and are shared by construction: which plan is auditable and
-    what it can be diffed against (`plan_audit_target`), and the prompt itself
-    (`build_verifier_prompt(..., audit=True)`).
-
-    NO SECOND VERIFIER, which is backlog `7u9kbm`'s hard constraint and `wlxkoz`'s argument against a
-    second completion checker. This function composes NO prompt text of its own: it calls the SAME
-    `build_verifier_prompt` the in-run turn calls, with `audit=True`, and launches it through the SAME
-    `run_opencode` with the SAME `use_verifier_launch=True` the in-run verifier uses, so the verifier's
-    configured model/variant/agent profile applies here too without a second resolution path.
-
-    WHAT IT DELIBERATELY DOES NOT DO, since each omission is a design decision rather than a gap:
-
-      * It mints a run directory but builds NO QUEUE and takes NO run lock. There is exactly one turn
-        and no ordering to own, so `initialize_run` (selector expansion, dependency preflight, the
-        mixed-type gate, the orchestrator coverage gate) would be machinery with nothing to decide.
-        `stop` and `integrate` are the precedent for an out-of-band verb that touches no queue.
-      * It performs NO LIFECYCLE TRANSITION and calls neither `aw ipd begin` nor `aw ipd finalize`.
-        The subject plan is already terminal; a transition is exactly what OQ-05 forbids.
-      * It does NOT INTEGRATE the lane. An audit's job is to form an opinion, and any CODE fix it makes
-        is a fix behind a finished plan, which must be reviewed on its own merits rather than
-        auto-merged by the verb that asked for it. The lane and its commits are reported by path so an
-        operator can inspect, then `aw oc run integrate <id6>` or merge by hand.
-
-    EXIT CONTRACT, matching `integrate`: 0 when the audit turn ran and wrote a verdict, 1 when the
-    request was refused (no plan, not executed) or the turn produced no verdict, 2 for a driver error.
+    Thin wrapper over :func:`runner_shared.handle_audit_command` (`reverify-02`, `mgp655`),
+    binding OpenCode's labels, verifier launch options, and fresh-session turn launcher while
+    preserving module-level monkeypatch seams (`run_opencode`, `build_verifier_prompt`,
+    `_fresh_audit_run_dir`).
     """
 
-    repo = Path(getattr(args, "repo", ".") or ".").resolve()
-    id6 = str(getattr(args, "id6", "") or "")
-    pal = Palette(should_color(sys.stdout))
-
-    target = runner_shared.plan_audit_target(
-        repo, id6, base=getattr(args, "base", None)
-    )
-    if target.refusal:
-        print(f"audit refused ({target.refusal}): {target.reason}", file=sys.stderr)
-        return 1
-
-    run_id, run_dir = _fresh_audit_run_dir(repo)
-    # ALL THREE, and `sessions/` is not optional decoration: `run_opencode` opens the attempt log with
-    # `log_path.open("w")` and does NOT create its parent, so omitting it raises FileNotFoundError at
-    # the moment of launch, after the prompt has been written and (with isolation on) after a lane has
-    # been allocated. Measured while wiring this verb end to end.
-    for sub in ("outcomes", "prompts", "sessions"):
-        (run_dir / sub).mkdir(parents=True, exist_ok=True)
-
-    # A MINIMAL STATE, written for the same reason a queued run writes one: the verdict must be
-    # readable afterwards by somebody who did not watch the terminal. `action` is `audit` so
-    # `aw runs` and the analytics reader can tell this apart from an execute or review turn rather
-    # than mis-attributing its cost to an execution.
-    item: dict[str, Any] = {
-        "position": 1,
-        "id6": target.id6,
-        "setid": target.setid or "audit",
-        "file": str(target.plan_path.relative_to(repo))
-        if target.plan_path.is_relative_to(repo)
-        else str(target.plan_path),
-        "configured_file": "",
-        "action": "audit",
-        "status": "pending",
-        "attempts": [],
-    }
-    state: dict[str, Any] = {
-        "schema_version": 1,
-        "run_id": run_id,
-        "repo": str(repo),
-        "created_at": runner_shared.utc_now(),
-        "kind": "audit",
-        "queue": [item],
-        "options": {
-            "opencode": getattr(args, "opencode", "opencode") or "opencode",
-            "auto": True,
-            # The audit reuses the VERIFIER launch profile when one is configured, which is the
-            # point: the operator who configured a stronger checker for turn 2 wants it here too.
-            **_audit_launch_options(args),
-        },
-        "audit": {
-            "plan": item["file"],
-            "diff_basis": target.basis,
-            "diff_basis_detail": target.basis_detail,
-        },
-    }
-    runner_shared.atomic_write_json(run_dir / "state.json", state)
-
-    prompt = build_verifier_prompt(
-        item,
-        state,
-        run_dir,
-        target.plan_path,
-        audit=True,
-        diff_basis=target.basis_detail,
-    )
-
-    handle = None
-    work_dir: str | None = None
-    if getattr(args, "isolate_worktree", True):
-        # THE SAME `worktree_lease` EVERY EXECUTE TURN USES, not a second isolation path. OQ-04 is
-        # recorded resolved as "do NOT run it in the shared primary checkout", and isolation is
-        # already the default for execute turns on both hosts, so a lane here is the consistent
-        # choice rather than a novel one.
-        try:
-            handle = runner_shared.allocate_isolation_worktree(repo, f"audit-{id6}")
-            work_dir = str(handle.path)
-        except Exception as exc:
-            print(
-                f"audit: could not allocate an isolated worktree ({exc}); refusing rather than "
-                f"running in the shared checkout, which other agents may be using. Pass "
-                f"--no-isolate-worktree to override deliberately.",
-                file=sys.stderr,
-            )
-            return 1
-
-    prompt_path = runner_shared.write_prompt(run_dir, item, prompt, 1, suffix="audit")
-    print(pal(f"Audit run: {run_id}", "cyan"))
-    print(f"  plan:  {item['file']}")
-    print(f"  basis: {target.basis}")
-    print(
-        f"  tree:  {work_dir or 'the shared primary checkout (--no-isolate-worktree)'}"
-    )
-
-    verdict_path = run_dir / "outcomes" / f"01-{target.id6}-verification.json"
-    try:
-        rc, _session, log_path, _argv = run_opencode(
+    def _launch_audit_turn(
+        state: dict[str, Any],
+        run_dir: Path,
+        item: dict[str, Any],
+        plan_path: Path,
+        prompt_path: Path,
+        work_dir: str | None,
+    ) -> tuple[int, str | None, Path, list[str]]:
+        return run_opencode(
             state,
             run_dir,
             item,
-            target.plan_path,
+            plan_path,
             prompt_path,
             1,
             fresh_session=True,
@@ -5553,58 +5444,20 @@ def handle_audit_command(args: argparse.Namespace) -> int:
             use_verifier_launch=True,
             telemetry_phase=runner_shared.TELEMETRY_PHASE_VALIDATE,
         )
-    finally:
-        # THE LANE IS NEVER TORN DOWN HERE, even on an exception, and that is deliberate:
-        # `teardown_isolation_worktree` is documented as destructive and safe only on a lane holding
-        # NO work, and an audit that fixed code in scope holds exactly that work. Preserving it is the
-        # same choice `reclaim_lanes_on_interrupt` makes for an interrupted execute lane.
-        if handle is not None:
-            print(f"  lane preserved: {handle.branch} at {handle.path}")
 
-    verdict: dict[str, Any] | None = None
-    for candidate in (
-        verdict_path,
-        (Path(work_dir) / verdict_path.relative_to(repo))
-        if work_dir and verdict_path.is_relative_to(repo)
-        else None,
-    ):
-        if candidate is not None and candidate.is_file():
-            try:
-                verdict = json.loads(candidate.read_text(encoding="utf-8"))
-                break
-            except (OSError, json.JSONDecodeError):
-                continue
-
-    item["attempts"].append(
-        {
-            "attempt": 1,
-            "exit_code": rc,
-            "log": str(log_path),
-            "verdict": (verdict or {}).get("verdict", ""),
-        }
+    return runner_shared.handle_audit_command(
+        args,
+        labels=runner_shared.OC_HOST_LABELS,
+        options={
+            "opencode": getattr(args, "opencode", "opencode") or "opencode",
+            "auto": True,
+            **_audit_launch_options(args),
+        },
+        launch_audit_turn=_launch_audit_turn,
+        mint_run_dir=_fresh_audit_run_dir,
+        build_prompt_fn=build_verifier_prompt,
+        allocate_worktree_fn=runner_shared.allocate_isolation_worktree,
     )
-    item["status"] = "audited" if verdict else "no-verdict"
-    state["audit"]["verdict"] = verdict or {}
-    state["audit"]["lane"] = (
-        {"branch": handle.branch, "path": str(handle.path)} if handle else None
-    )
-    runner_shared.atomic_write_json(run_dir / "state.json", state)
-
-    if not verdict:
-        print(
-            f"audit: the turn exited {rc} but wrote no verdict to {verdict_path}. The session log is "
-            f"at {log_path}; nothing about the audited plan changed.",
-            file=sys.stderr,
-        )
-        return 1
-
-    print(pal(f"  verdict: {verdict.get('verdict', '?')}", "cyan"))
-    print(f"  summary: {verdict.get('summary', '')}")
-    filed = verdict.get("findings_filed") or []
-    if filed:
-        print(f"  findings filed: {', '.join(str(f) for f in filed)}")
-    print(f"  full verdict: {verdict_path}")
-    return 0
 
 
 def _fresh_audit_run_dir(repo: Path) -> tuple[str, Path]:

@@ -16299,12 +16299,10 @@ def add_audit_parser(sub: Any, *, command: str = "aw oc run") -> Any:
     agent turn. An agent turn against a plan is what the HOST RUNNER noun owns, which is why `stop` and
     `integrate` live here too.
 
-    DECLARED ON BOTH HOSTS, IMPLEMENTED ON ONE. The declaration is shared because the two hosts'
-    subparser sets were a pinned contract (`tests/test_rununify_build_parser.py` was a code pin
-    deleted in `19313eed` under P16; will not return), and a verb existing on one host only is exactly
-    the surface fork `rununify` exists to prevent. The Antigravity BINDING
-    refuses with a message naming the OpenCode spelling rather than half-running, because wiring a
-    second launch path is out of plan `mp289j`'s fence.
+    DECLARED AND IMPLEMENTED ON BOTH HOSTS (`reverify-02`, `mgp655`). The declaration and
+    host-neutral audit orchestration (`handle_audit_command`) live once in `runner_shared`, and
+    both `oc_runipd` and `agy_runipd` bind their host labels, launch options, and session launcher
+    onto that shared helper so the two hosts keep identical CLI flags and lifecycle semantics.
     """
 
     import argparse
@@ -16365,7 +16363,11 @@ class AuditTarget(NamedTuple):
 
 
 def plan_audit_target(
-    repo: Path, id6: str, *, base: str | None = None
+    repo: Path,
+    id6: str,
+    *,
+    base: str | None = None,
+    command: str = "aw oc run",
 ) -> "AuditTarget":
     """Resolve ``id6`` to an EXECUTED plan and decide what diff basis the audit can offer.
 
@@ -16422,7 +16424,11 @@ def plan_audit_target(
                 "{0} is in {1}/, not executed/, so there is no finished execution to audit. This "
                 "verb exists to buy a second opinion on work that is already DONE and immutable; a "
                 "plan that has not executed is reviewed with `/plan-review` and run with "
-                "`aw oc run {0}`".format(id6, bucket or "an unrecognized directory")
+                "`{2} {0}`".format(
+                    id6,
+                    bucket or "an unrecognized directory",
+                    command or OC_HOST_LABELS.command,
+                )
             ),
         )
 
@@ -16481,6 +16487,208 @@ def plan_audit_target(
         basis=AUDIT_BASIS_NONE,
         basis_detail="",
     )
+
+
+def _default_audit_mint_run_dir(repo: Path) -> tuple[str, Path]:
+    return mint_run_dir(repo)
+
+
+def handle_audit_command(
+    args: argparse.Namespace,
+    *,
+    labels: HostLabels,
+    options: dict[str, Any],
+    launch_audit_turn: Callable[
+        [dict[str, Any], Path, dict[str, Any], Path, Path, str | None],
+        tuple[int, str | None, Path, list[str]],
+    ],
+    mint_run_dir: Callable[[Path], tuple[str, Path]] | None = None,
+    build_prompt_fn: Callable[..., str] | None = None,
+    allocate_worktree_fn: Callable[[Path, str], Any] | None = None,
+) -> int:
+    """Execute the `audit` verb: ONE fresh-session independent opinion on an already-executed plan.
+
+    Shared orchestration for both host drivers (`reverify-02`, `mgp655`; originally `reverify-01`
+    `mp289j` E-05). Each host driver injects its own :class:`HostLabels`, resolved launch
+    ``options``, and normalized ``launch_audit_turn`` callback so this module never imports a host
+    driver.
+
+    NO SECOND VERIFIER: this helper composes no prompt text of its own. It delegates to
+    ``build_verifier_prompt(..., labels=labels, audit=True, diff_basis=target.basis_detail)`` (or a
+    host-supplied label-bound ``build_prompt_fn`` without ``labels=``) and writes the existing
+    verification outcome schema.
+
+    WHAT IT DELIBERATELY DOES NOT DO:
+      * It mints a fresh run directory but builds NO QUEUE and takes NO run lock.
+      * It performs NO LIFECYCLE TRANSITION and calls neither `aw ipd begin` nor `aw ipd finalize`.
+      * It allocates an isolated worktree by default (`--isolate-worktree`), refuses rather than
+        falling back to the shared checkout on allocation failure, never tears the lane down, and
+        never auto-integrates it.
+
+    EXIT CONTRACT: 0 when the audit turn ran and wrote a verdict, 1 when the request was refused
+    (missing/unexecuted plan or failed worktree allocation) or the turn produced no verdict.
+    """
+
+    repo = Path(getattr(args, "repo", ".") or ".").resolve()
+    id6 = str(getattr(args, "id6", "") or "")
+    pal = Palette(should_color(sys.stdout))
+
+    target = plan_audit_target(
+        repo,
+        id6,
+        base=getattr(args, "base", None),
+        command=labels.command,
+    )
+    if target.refusal:
+        print(f"audit refused ({target.refusal}): {target.reason}", file=sys.stderr)
+        return 1
+
+    mint_fn = mint_run_dir if mint_run_dir is not None else _default_audit_mint_run_dir
+    alloc_fn = (
+        allocate_worktree_fn
+        if allocate_worktree_fn is not None
+        else allocate_isolation_worktree
+    )
+
+    run_id, run_dir = mint_fn(repo)
+    # Create all three subdirectories upfront (`sessions/` is required before launch because host
+    # turn loggers open attempt logs directly without creating parent directories).
+    for sub in ("outcomes", "prompts", "sessions"):
+        (run_dir / sub).mkdir(parents=True, exist_ok=True)
+
+    # Minimal run state so the verdict and run metadata remain inspectable after the turn exits.
+    item: dict[str, Any] = {
+        "position": 1,
+        "id6": target.id6,
+        "setid": target.setid or "audit",
+        "file": str(target.plan_path.relative_to(repo))
+        if target.plan_path.is_relative_to(repo)
+        else str(target.plan_path),
+        "configured_file": "",
+        "action": "audit",
+        "status": "pending",
+        "attempts": [],
+    }
+    state: dict[str, Any] = {
+        "schema_version": 1,
+        "run_id": run_id,
+        "repo": str(repo),
+        "created_at": utc_now(),
+        "kind": "audit",
+        "queue": [item],
+        "options": dict(options),
+        "audit": {
+            "plan": item["file"],
+            "diff_basis": target.basis,
+            "diff_basis_detail": target.basis_detail,
+        },
+    }
+    atomic_write_json(run_dir / "state.json", state)
+
+    if build_prompt_fn is None:
+        prompt = build_verifier_prompt(
+            item,
+            state,
+            run_dir,
+            target.plan_path,
+            labels=labels,
+            audit=True,
+            diff_basis=target.basis_detail,
+        )
+    else:
+        prompt = build_prompt_fn(
+            item,
+            state,
+            run_dir,
+            target.plan_path,
+            audit=True,
+            diff_basis=target.basis_detail,
+        )
+
+    handle = None
+    work_dir: str | None = None
+    if getattr(args, "isolate_worktree", True):
+        try:
+            handle = alloc_fn(repo, f"audit-{target.id6}")
+            work_dir = str(handle.path)
+        except Exception as exc:
+            print(
+                f"audit: could not allocate an isolated worktree ({exc}); refusing rather than "
+                f"running in the shared checkout, which other agents may be using. Pass "
+                f"--no-isolate-worktree to override deliberately.",
+                file=sys.stderr,
+            )
+            return 1
+
+    prompt_path = write_prompt(run_dir, item, prompt, 1, suffix="audit")
+    print(pal(f"Audit run: {run_id}", "cyan"))
+    print(f"  plan:  {item['file']}")
+    print(f"  basis: {target.basis}")
+    print(
+        f"  tree:  {work_dir or 'the shared primary checkout (--no-isolate-worktree)'}"
+    )
+
+    verdict_path = run_dir / "outcomes" / f"01-{target.id6}-verification.json"
+    try:
+        rc, _session, log_path, _argv = launch_audit_turn(
+            state,
+            run_dir,
+            item,
+            target.plan_path,
+            prompt_path,
+            work_dir,
+        )
+    finally:
+        # Never tear down the audit lane: an audit that committed in-scope fixes holds real work.
+        if handle is not None:
+            print(f"  lane preserved: {handle.branch} at {handle.path}")
+
+    verdict: dict[str, Any] | None = None
+    for candidate in (
+        verdict_path,
+        (Path(work_dir) / verdict_path.relative_to(repo))
+        if work_dir and verdict_path.is_relative_to(repo)
+        else None,
+    ):
+        if candidate is not None and candidate.is_file():
+            try:
+                parsed_verdict = json.loads(candidate.read_text(encoding="utf-8"))
+                if isinstance(parsed_verdict, dict):
+                    verdict = parsed_verdict
+                    break
+            except (OSError, json.JSONDecodeError):
+                continue
+
+    item["attempts"].append(
+        {
+            "attempt": 1,
+            "exit_code": rc,
+            "log": str(log_path),
+            "verdict": (verdict or {}).get("verdict", ""),
+        }
+    )
+    item["status"] = "audited" if verdict else "no-verdict"
+    state["audit"]["verdict"] = verdict or {}
+    state["audit"]["lane"] = (
+        {"branch": handle.branch, "path": str(handle.path)} if handle else None
+    )
+    atomic_write_json(run_dir / "state.json", state)
+
+    if not verdict:
+        print(
+            f"audit: the turn exited {rc} but wrote no verdict to {verdict_path}. The session log is "
+            f"at {log_path}; nothing about the audited plan changed.",
+            file=sys.stderr,
+        )
+        return 1
+
+    print(pal(f"  verdict: {verdict.get('verdict', '?')}", "cyan"))
+    print(f"  summary: {verdict.get('summary', '')}")
+    filed = verdict.get("findings_filed") or []
+    if filed:
+        print(f"  findings filed: {', '.join(str(f) for f in filed)}")
+    print(f"  full verdict: {verdict_path}")
+    return 0
 
 
 def reconcile_item_on_interrupt(

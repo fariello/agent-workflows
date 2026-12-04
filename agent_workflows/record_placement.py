@@ -84,18 +84,18 @@ def resolve_type_dir(record_type: str, repo_root: Optional[Path] = None) -> Path
     if modern_dir.is_dir():
         return modern_dir
 
+    if has_stored_records_placement(repo_root):
+        return modern_dir
+
     legacy_sub = _layout.LEGACY_RECORD_SUBPATH_OVERRIDES.get(record_type, record_type)
     legacy_dir = repo_root / ".agents" / legacy_sub
     if legacy_dir.is_dir():
         return legacy_dir
 
-    if has_stored_records_placement(repo_root):
+    try:
+        base = resolve_record_path(record_type, target_repo=str(repo_root))
+    except Exception:
         base = modern_dir
-    else:
-        try:
-            base = resolve_record_path(record_type, target_repo=str(repo_root))
-        except Exception:
-            base = modern_dir
 
     if not base.is_dir() and legacy_dir.is_dir():
         return legacy_dir
