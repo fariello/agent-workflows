@@ -26,6 +26,7 @@ from __future__ import annotations
 import argparse
 import io
 import json
+import os
 import sqlite3
 import subprocess
 import tempfile
@@ -714,6 +715,66 @@ class AttentionDbFirstParityMatrixTests(unittest.TestCase):
                 self.assertEqual(rc_db, rc_sc, msg=f"rc mismatch for {kw}")
                 self.assertEqual(out_db, out_sc, msg=f"stdout mismatch for {kw}")
                 self.assertEqual(err_db, err_sc, msg=f"stderr mismatch for {kw}")
+
+    def test_parity_visible_terminal_rows_in_large_set_under_color_and_run_filters(
+        self,
+    ):
+        with tempfile.TemporaryDirectory() as td:
+            root = _make_rich_v2_repo(Path(td), num_unrelated_plans=5)
+            rb = RecordBuilder(root)
+            for idx in range(26):
+                rb.plan(
+                    title=f"Large Set Executed {idx}",
+                    when="2026-10-01",
+                    set="bigset",
+                    order=idx + 1,
+                    slug=f"big-exec-{idx}",
+                    status="executed",
+                    disposition="executed",
+                    priority="high",
+                    id6=f"big{idx:03d}",
+                    history=["- 2026-10-01 executed (t): done."],
+                )
+            _warm_cache(root)
+
+            stem = "20261001-bigset-01-big000-big-exec-0"
+            with mock.patch.dict(os.environ, {"FORCE_COLOR": "1"}):
+                for kw in (
+                    dict(selectors=["bigset", stem], no_color=False),
+                    dict(selectors=["bigset", f"{stem}.ipd"], no_color=False),
+                    dict(
+                        selectors=[
+                            "bigset",
+                            f".aw/records/plans/executed/{stem}.ipd.md",
+                        ],
+                        no_color=False,
+                    ),
+                ):
+                    rc_db, out_db, err_db = _run_attention(root, **kw)
+                    rc_sc, out_sc, err_sc = _run_attention_forced_scan(root, **kw)
+                    self.assertEqual(rc_db, 0, msg=f"err={err_db} kw={kw}")
+                    self.assertEqual(rc_db, rc_sc, msg=f"rc mismatch for {kw}")
+                    self.assertEqual(out_db, out_sc, msg=f"stdout mismatch for {kw}")
+                    self.assertEqual(err_db, err_sc, msg=f"stderr mismatch for {kw}")
+                    self.assertIn("high", out_db)
+
+                with mock.patch.object(
+                    att, "get_active_runs_map", return_value={"big000": "done"}
+                ):
+                    for kw in (
+                        dict(selectors=["bigset"], active=True, no_color=False),
+                        dict(selectors=["bigset"], run_status=["done"], no_color=False),
+                    ):
+                        rc_db, out_db, err_db = _run_attention(root, **kw)
+                        rc_sc, out_sc, err_sc = _run_attention_forced_scan(root, **kw)
+                        self.assertEqual(rc_db, rc_sc, msg=f"rc mismatch for {kw}")
+                        self.assertEqual(
+                            out_db, out_sc, msg=f"stdout mismatch for {kw}"
+                        )
+                        self.assertEqual(
+                            err_db, err_sc, msg=f"stderr mismatch for {kw}"
+                        )
+                        self.assertIn("high", out_db)
 
     def test_parity_degraded_valid_and_incomplete_records(self):
         with tempfile.TemporaryDirectory() as td:

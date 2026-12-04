@@ -1158,6 +1158,8 @@ def _is_terminal_state_row(tree_name: str, rel: str, st: Any) -> bool:
     """Fast pure check: True only when ``st`` unambiguously maps to ``DONE`` or ``PARKED``."""
     if tree_name == "specs":
         return False
+    if tree_name == "backlog" and "open" in rel.replace("\\", "/").split("/")[:-1]:
+        return False
     if tree_name == "prompts":
         disp = _prompt_disposition_from_rel(rel)
         if not disp:
@@ -1419,6 +1421,7 @@ def _scan_db_first(
 
         if not fetch_fields_eagerly and valid_candidates:
             tok_set_low = set(token_lowers)
+            tok_norm_low = {_normalize_rel_posix(t).lower() for t in tokens}
             if len(valid_candidates) <= 25:
                 detail_ids = [
                     st.id6
@@ -1432,9 +1435,9 @@ def _scan_db_first(
                     if getattr(st, "id6", None)
                     and (
                         not _is_terminal_state_row(tn, r, st)
-                        or st.id6.lower() in tok_set_low
-                        or posixpath.basename(r).lower() in tok_set_low
-                        or r.lower() in tok_set_low
+                        or _matches_direct_selector_token(
+                            st.id6, r, tok_set_low, tok_norm_low
+                        )
                     )
                 ]
             if detail_ids:
@@ -5156,6 +5159,49 @@ def _normalize_warning_rel_path(
     return norm
 
 
+_COMPOUND_ARTIFACT_SUFFIXES: Tuple[str, ...] = (
+    ".ipd",
+    ".spec",
+    ".backlog",
+    ".research",
+    ".research-report",
+    ".prompt",
+    ".review",
+    ".release",
+    ".roadmap",
+    ".walkthrough",
+)
+
+
+def _matches_direct_selector_token(
+    id6: str,
+    rel: str,
+    tok_lowers: Collection[str],
+    tok_norm_lowers: Collection[str],
+) -> bool:
+    """Fast lexical check matching ``directly_named_item_paths`` forms (id6, path, name, stem)."""
+    if id6 and id6.lower() in tok_lowers:
+        return True
+    rel_low = _normalize_rel_posix(rel).lower()
+    if rel_low in tok_norm_lowers:
+        return True
+    base_low = posixpath.basename(rel_low)
+    if base_low in tok_norm_lowers:
+        return True
+    stem_low = posixpath.splitext(base_low)[0]
+    if stem_low in tok_norm_lowers:
+        return True
+    if base_low.endswith(".md"):
+        compound_stem = base_low[:-3]
+        for suffix in _COMPOUND_ARTIFACT_SUFFIXES:
+            if compound_stem.endswith(suffix):
+                compound_stem = compound_stem[: -len(suffix)]
+                break
+        if compound_stem in tok_norm_lowers:
+            return True
+    return False
+
+
 def directly_named_item_paths(
     items: Sequence[Item],
     selectors_list: Sequence[str],
@@ -5269,18 +5315,7 @@ def directly_named_item_paths(
         # Also match compound artifact stems (e.g. foo.ipd.md -> foo)
         if it_name.endswith(".md"):
             compound_stem = it_name[:-3]
-            for suffix in (
-                ".ipd",
-                ".spec",
-                ".backlog",
-                ".research",
-                ".research-report",
-                ".prompt",
-                ".review",
-                ".release",
-                ".roadmap",
-                ".walkthrough",
-            ):
+            for suffix in _COMPOUND_ARTIFACT_SUFFIXES:
                 if compound_stem.endswith(suffix):
                     compound_stem = compound_stem[: -len(suffix)]
                     break
@@ -6717,6 +6752,23 @@ def _run_with_scan_once(args, repo_root, check, ctx, type_filters) -> int:
             early_order_keys = [k.strip() for k in order_by.split(",") if k.strip()]
             early_terminal_tokens = _terminal_status_tokens()
             early_status_filters = parse_status_filters(getattr(args, "status", None))
+            early_active_flag = getattr(args, "active", False)
+            early_not_active_flag = getattr(args, "not_active", False)
+            if early_active_flag:
+                early_run_status_filters = {"any"}
+            elif early_not_active_flag:
+                early_run_status_filters = {"-", "none", "no", "false"}
+            else:
+                early_raw_run_st = (
+                    getattr(args, "run_status", None)
+                    or getattr(args, "arcive_state", None)
+                    or getattr(args, "active_state", None)
+                )
+                early_run_status_filters = parse_run_status_filters(early_raw_run_st)
+            early_has_terminal_run_status = any(
+                s in ("done", "failed", "completed", "executed", "any")
+                for s in early_run_status_filters
+            )
             early_need_terminal_fields = bool(
                 getattr(args, "all", False)
                 or ctx.is_agent
@@ -6727,6 +6779,7 @@ def _run_with_scan_once(args, repo_root, check, ctx, type_filters) -> int:
                 or getattr(args, "readiness", None)
                 or getattr(args, "open_questions", False)
                 or any(s in early_terminal_tokens for s in early_status_filters)
+                or early_has_terminal_run_status
                 or any(
                     k in ("priority", "blocking", "readiness", "depth", "date")
                     for k in early_order_keys
