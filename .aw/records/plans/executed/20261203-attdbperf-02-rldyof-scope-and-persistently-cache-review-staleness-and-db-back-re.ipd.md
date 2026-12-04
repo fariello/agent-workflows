@@ -1,6 +1,6 @@
 ---
 id: rldyof
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/rldyof.jsonl; use `aw show rldyof`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Scope and persistently cache review staleness and DB-back research reclassification
