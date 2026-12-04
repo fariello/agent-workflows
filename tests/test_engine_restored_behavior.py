@@ -151,6 +151,87 @@ def test_migrate_local_lanes_no_collision_idempotent(tmp_path: Path) -> None:
     assert ".aw/records/comms/untracked" not in res2
 
 
+def test_migrate_local_lanes_canonical_aw_never_creates_legacy_gitignore(
+    tmp_path: Path,
+) -> None:
+    """Canonical .aw/ repos with leftover .agents/*/untracked/ never get legacy nested .gitignore files."""
+    sys_dir = tmp_path / ".aw" / "system"
+    sys_dir.mkdir(parents=True)
+    (sys_dir / "VERSION").write_text("1.3.0\n", encoding="utf-8")
+
+    prompts_untracked = tmp_path / ".agents" / "prompts" / "untracked"
+    comms_untracked = tmp_path / ".agents" / "comms" / "untracked" / "inbox"
+    prompts_untracked.mkdir(parents=True)
+    comms_untracked.mkdir(parents=True)
+    (prompts_untracked / "handoff.md").write_text("handoff", encoding="utf-8")
+    (comms_untracked / "msg.md").write_text("msg", encoding="utf-8")
+
+    engine.migrate_local_lanes_to_untracked(tmp_path, {})
+    assert not (tmp_path / ".agents" / "prompts" / ".gitignore").exists()
+    assert not (tmp_path / ".agents" / "comms" / ".gitignore").exists()
+
+    engine.migrate_local_lanes_to_untracked(
+        tmp_path, {"prompts": ".agents/prompts", "comms": ".agents/comms"}
+    )
+    assert not (tmp_path / ".agents" / "prompts" / ".gitignore").exists()
+    assert not (tmp_path / ".agents" / "comms" / ".gitignore").exists()
+    assert (prompts_untracked / "handoff.md").read_text(encoding="utf-8") == "handoff"
+    assert (comms_untracked / "msg.md").read_text(encoding="utf-8") == "msg"
+
+
+def test_migrate_local_lanes_canonical_aw_renames_legacy_local_without_gitignore(
+    tmp_path: Path,
+) -> None:
+    """Canonical .aw/ repos still rename leftover .agents/prompts/local/ to untracked/ without nested .gitignore."""
+    sys_dir = tmp_path / ".aw" / "system"
+    sys_dir.mkdir(parents=True)
+    (sys_dir / "VERSION").write_text("1.3.0\n", encoding="utf-8")
+
+    local_dir = tmp_path / ".agents" / "prompts" / "local"
+    local_dir.mkdir(parents=True)
+    (local_dir / "draft.md").write_text("draft body", encoding="utf-8")
+
+    res = engine.migrate_local_lanes_to_untracked(tmp_path, {})
+    assert ".agents/prompts/untracked" in res
+    assert not local_dir.exists()
+    assert (tmp_path / ".agents" / "prompts" / "untracked" / "draft.md").read_text(
+        encoding="utf-8"
+    ) == "draft body"
+    assert not (tmp_path / ".agents" / "prompts" / ".gitignore").exists()
+
+
+def test_migrate_local_lanes_legacy_repo_renames_and_ensures_nested_gitignore(
+    tmp_path: Path,
+) -> None:
+    """Legacy .agents/ repos keep renaming local/ -> untracked/ and creating nested .gitignore files."""
+    wf_dir = tmp_path / ".agents" / "workflows"
+    wf_dir.mkdir(parents=True)
+    (wf_dir / "VERSION").write_text("1.2.1\n", encoding="utf-8")
+
+    prompts_local = tmp_path / ".agents" / "prompts" / "local"
+    comms_local = tmp_path / ".agents" / "comms" / "local" / "inbox"
+    prompts_local.mkdir(parents=True)
+    comms_local.mkdir(parents=True)
+    (prompts_local / "draft.md").write_text("legacy draft", encoding="utf-8")
+    (comms_local / "msg.md").write_text("legacy msg", encoding="utf-8")
+
+    res = engine.migrate_local_lanes_to_untracked(tmp_path, {})
+    assert ".agents/prompts/untracked" in res
+    assert ".agents/comms/untracked" in res
+    assert (tmp_path / ".agents" / "prompts" / "untracked" / "draft.md").read_text(
+        encoding="utf-8"
+    ) == "legacy draft"
+    assert (
+        tmp_path / ".agents" / "comms" / "untracked" / "inbox" / "msg.md"
+    ).read_text(encoding="utf-8") == "legacy msg"
+    prompts_gi = tmp_path / ".agents" / "prompts" / ".gitignore"
+    comms_gi = tmp_path / ".agents" / "comms" / ".gitignore"
+    assert prompts_gi.is_file() and "untracked/" in prompts_gi.read_text(
+        encoding="utf-8"
+    )
+    assert comms_gi.is_file() and "untracked/" in comms_gi.read_text(encoding="utf-8")
+
+
 # ======================================================================================
 # E-04: Slash-command shim grammar validation
 # ======================================================================================
