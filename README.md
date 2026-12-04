@@ -271,7 +271,7 @@ aw checkup --agent   # machine-readable aw.agent/v1 result record
 The checkup runs automatically at run start when the branch advances past the configured commit interval. Configure checkup behavior in `.aw/config/project.json`:
 
 - `ci_checkup_interval_commits`: Interval in commits between periodic run-start checkups and the red-CI run-start gate threshold (default `100`, `0` disables).
-- `ci_checkup_workflow`: Workflow file to inspect via `gh run list` (default `tests.yml`).
+- `ci_checkup_workflow`: Workflow file to inspect via `gh run list` (default `tests.yml`). When the named `.yml` or `.yaml` file is absent from `.github/workflows/`, `aw checkup` reports CI as `UNKNOWN` with a reason naming the missing file, and does not call `gh`.
 - `ci_checkup_branch`: Target branch to inspect (default `main`).
 - `ci_red_exempt_sets`: List of plan Set IDs exempt from the red-CI run-start gate (default `[]`).
 

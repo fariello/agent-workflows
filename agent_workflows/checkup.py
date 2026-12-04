@@ -210,6 +210,18 @@ def read_ci_status(
     wf = workflow or config.ci_checkup_workflow(root)
     br = branch or config.ci_checkup_branch(root)
 
+    is_bare_workflow_file = (
+        "/" not in wf and "\\" not in wf and wf.lower().endswith((".yml", ".yaml"))
+    )
+    if is_bare_workflow_file and not (root / ".github" / "workflows" / wf).is_file():
+        return CIRunResult(
+            status=CiHealth.UNKNOWN,
+            reason=(
+                f"no .github/workflows/{wf}; add a CI test workflow or set "
+                "ci_checkup_workflow in .aw/config/project.json"
+            ),
+        )
+
     cmd = [
         "gh",
         "run",
