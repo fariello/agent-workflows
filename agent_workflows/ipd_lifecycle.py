@@ -485,15 +485,24 @@ _CONTROL_ROOT_CACHE: Dict[str, Path] = {}
 # and a plain clear-on-overflow is adequate (no LRU bookkeeping for a cache this small).
 _CONTROL_ROOT_CACHE_MAX = 256
 
+# Memoize _aw_state_is_gitignored(anchor) per resolved anchor so hot paths (checkup, aw work leases,
+# suite-baseline lookups) do not repeatedly spawn `git check-ignore` on the same checkout.
+_AW_STATE_GITIGNORED_CACHE: Dict[str, bool] = {}
+_AW_STATE_GITIGNORED_CACHE_MAX = 256
+
+_AW_STATE_IGNORE_POSITIVE = frozenset({"/state/", "state/", "/state", "state", "*"})
+_AW_STATE_IGNORE_NEGATION = frozenset({"!/state", "!/state/", "!state", "!state/"})
+
 
 def clear_checkout_control_root_cache() -> None:
-    """Drop every memoized checkout->control-root entry (see :func:`checkout_control_root`).
+    """Drop every memoized checkout->control-root and state-gitignore entry.
 
     Call this from a test fixture that creates a FRESH checkout or ``git worktree`` per case, so a
     new tree at a previously-seen path cannot read the earlier tree's cached answer. Production code
     should not need it: a checkout's control root does not move while the process runs.
     """
     _CONTROL_ROOT_CACHE.clear()
+    _AW_STATE_GITIGNORED_CACHE.clear()
 
 
 def checkout_git_common_dir(start: Path) -> Optional[Path]:
@@ -658,18 +667,131 @@ def checkout_control_root(start: Path) -> Path:
     return base / ".aw"
 
 
-def control_state_dir(repo_root: Path | str, *parts: str | Path) -> Path:
-    """Return the control state directory under the control root (IPD qk0ew6 E-06).
+def _aw_state_is_gitignored(anchor: Path) -> bool:
+    """Return True if ``.aw/state/`` is gitignored under ``anchor``.
 
-    For clean-delta repositories, resolves to clean_delta_control_root(repo_root) / 'state' / parts
-    (<AW_HOME>/projects/<project_id>/state/...).
-    For all other repositories, resolves to repo_root / '.aw' / 'state' / parts byte-identically
-    (deliberately NOT collapsed to the main checkout for tracked lanes).
+    Inspects ``anchor / ".aw" / ".gitignore"`` directly first to avoid spawning a subprocess on the
+    common case, then falls back to ``git check-ignore -q -- .aw/state/`` when ``anchor / ".git"``
+    exists so root ``.gitignore``, ``.git/info/exclude``, nested ``.aw/.gitignore`` patterns, and
+    global ignore rules are honored. Probes the ``.aw/state/`` directory itself (trailing slash) so
+    a subtree-only rule such as ``/.aw/state/checkup/`` does not count as protecting the entire
+    runtime state tree. Memoized per resolved ``anchor`` and cleared by
+    :func:`clear_checkout_control_root_cache`. Total: catches ``OSError`` and returns ``False``.
+    """
+    try:
+        try:
+            key = str(anchor.resolve())
+        except OSError:
+            key = ""
+        if key:
+            cached = _AW_STATE_GITIGNORED_CACHE.get(key)
+            if cached is not None:
+                return cached
+
+        result = False
+        aw_gitignore = anchor / ".aw" / ".gitignore"
+        if aw_gitignore.is_file():
+            raw_lines = aw_gitignore.read_text(
+                encoding="utf-8", errors="replace"
+            ).splitlines()
+            has_positive = False
+            has_negation = False
+            for raw in raw_lines:
+                line = raw.strip()
+                if not line or line.startswith("#"):
+                    continue
+                if line in _AW_STATE_IGNORE_POSITIVE:
+                    has_positive = True
+                elif line in _AW_STATE_IGNORE_NEGATION:
+                    has_negation = True
+            if has_positive and not has_negation:
+                result = True
+
+        if not result and (anchor / ".git").exists():
+            rc, _out, _err = _git(anchor, ["check-ignore", "-q", "--", ".aw/state/"])
+            result = rc == 0
+
+        if key:
+            if len(_AW_STATE_GITIGNORED_CACHE) >= _AW_STATE_GITIGNORED_CACHE_MAX:
+                _AW_STATE_GITIGNORED_CACHE.clear()
+            _AW_STATE_GITIGNORED_CACHE[key] = result
+        return result
+    except OSError:
+        return False
+
+
+def home_state_project_root(repo_root: Path | str) -> Optional[Path]:
+    """Return ``<AW_HOME>/projects/<project_id>`` when runtime state must route to AW_HOME.
+
+    Routes runtime control state under ``AW_HOME`` when any of three conditions holds
+    (IPD 53z4se, backlog 2vj8w3):
+    1. The repository is a clean-delta checkout (:func:`clean_delta_control_root` is not ``None``).
+    2. The primary checkout has a legacy ``.agents/`` layout without a canonical ``.aw/`` layout.
+    3. The primary checkout explicitly configures ``records_backend == "home"`` (from
+       ``project_durable_config`` or ``machine_local_binding``) and ``.aw/state/`` is not
+       gitignored.
+
+    Returns ``None`` for all other repositories and for non-existent paths. Total: catches
+    ``OSError``, ``ValueError``, ``RuntimeError``, and ``ProjectContextError``.
     """
     root = Path(repo_root)
     cd_root = clean_delta_control_root(root)
     if cd_root is not None:
-        base = cd_root / "state"
+        return cd_root
+    if not root.is_dir():
+        return None
+    from agent_workflows import project_context
+    from agent_workflows.project_schema import PrecedenceLevel, RecordsBackend
+
+    try:
+        anchor = project_context.checkout_main_root(root) or root
+        has_aw_layout = project_context._is_project_marker(anchor / ".aw")
+        has_legacy_agents = project_context._is_project_marker(
+            anchor / ".agents", legacy=True
+        )
+        if not has_aw_layout and has_legacy_agents:
+            ctx = project_context.resolve_project_context(target_repo=str(anchor))
+            return Path(ctx.effective_aw_home) / "projects" / ctx.project_id
+
+        ctx = project_context.resolve_project_context(target_repo=str(anchor))
+        rec_prov = ctx.provenance.get("records_backend")
+        rec_source = (
+            rec_prov.get("source")
+            if isinstance(rec_prov, dict)
+            else getattr(rec_prov, "source", None)
+        )
+        if (
+            ctx.records_backend == RecordsBackend.HOME.value
+            and rec_source
+            in (
+                PrecedenceLevel.PROJECT_DURABLE_CONFIG.value,
+                PrecedenceLevel.MACHINE_LOCAL_BINDING.value,
+            )
+            and not _aw_state_is_gitignored(anchor)
+        ):
+            return Path(ctx.effective_aw_home) / "projects" / ctx.project_id
+        return None
+    except (OSError, ValueError, RuntimeError, project_context.ProjectContextError):
+        return None
+
+
+def control_state_dir(repo_root: Path | str, *parts: str | Path) -> Path:
+    """Return the control state directory for runtime state (IPD qk0ew6 E-06, IPD 53z4se E-01).
+
+    Routes to ``<AW_HOME>/projects/<project_id>/state/...`` via :func:`home_state_project_root`
+    for:
+    - clean-delta repositories,
+    - legacy ``.agents/`` repositories without a canonical ``.aw/`` layout, and
+    - explicitly configured ``Backend: home`` repositories (``project_durable_config`` or
+      ``machine_local_binding``) whose ``.aw/state/`` directory is not gitignored.
+
+    For all other repositories, resolves to ``repo_root / '.aw' / 'state' / parts``
+    byte-identically (deliberately NOT collapsed to the main checkout for tracked lanes).
+    """
+    root = Path(repo_root)
+    home_root = home_state_project_root(root)
+    if home_root is not None:
+        base = home_root / "state"
     else:
         base = root / ".aw" / "state"
     if parts:
