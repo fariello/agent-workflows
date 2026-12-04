@@ -485,17 +485,138 @@ def _dirs(args: argparse.Namespace) -> Tuple[Path, Path]:
     return repo_root, plans_dir
 
 
+def _query_plans_db_first(
+    plans_dir: Path,
+    *,
+    plan_id: Optional[str] = None,
+    set_id: Optional[str] = None,
+    status: Optional[str] = None,
+    disposition: Optional[str] = None,
+    status_not: Optional[str | Sequence[str]] = None,
+) -> Optional[List[PlanEntry]]:
+    """Query plan entries directly from `.aw/state/index.db` on metadata-v2 repositories.
+
+    Returns ``None`` when ``records_root / "meta"`` is absent so ``run_find`` falls back to
+    ``scan_plans``. Never creates ``.aw/state/`` on uninitialized repositories and performs
+    zero ``rglob("*.md")`` walks and zero Markdown file opens.
+    """
+    if not plans_dir.is_dir():
+        return []
+    pdir_res = plans_dir.resolve()
+    ctx, records_root, scan_repo = _meta_context_for_plans_dir(pdir_res)
+    if not (records_root / "meta").is_dir():
+        return None
+
+    qkw: Dict[str, Any] = {
+        "type": "ipd",
+        "project_context": ctx,
+        "include_fields": True,
+    }
+    if plan_id:
+        qkw["id6"] = plan_id
+    if set_id:
+        qkw["set_id"] = set_id
+        qkw["match_legacy_raw_set"] = True
+    if disposition:
+        qkw["path_contains"] = f"plans/{disposition}/"
+    if status_not:
+        if isinstance(status_not, str):
+            not_list = [s.strip() for s in status_not.split(",") if s.strip()]
+        else:
+            not_list = []
+            for item in status_not:
+                if item:
+                    not_list.extend(
+                        s.strip() for s in str(item).split(",") if s.strip()
+                    )
+        not_set = {s.lower() for s in not_list}
+        expanded_not = set(not_set)
+        for legacy_k, canon_v in _plans.LEGACY_MAP.items():
+            if canon_v in not_set:
+                expanded_not.add(legacy_k)
+        if expanded_not:
+            qkw["status_not"] = sorted(expanded_not)
+
+    with _am.scan_once(), _am.ephemeral_if_uninitialized():
+        res = _am.query(**qkw)
+
+    records_root_res = records_root.resolve()
+    scan_repo_res = scan_repo.resolve() if scan_repo is not None else None
+    ignored_dirs = _core.get_ignored_dirs(pdir_res)
+    entries: List[PlanEntry] = []
+    for st in res.rows:
+        if getattr(st, "type", None) != "ipd" or not st.path:
+            continue
+        try:
+            abs_p = Path(
+                os.path.normpath(
+                    _am.source_path(st.path, records_root_res, scan_repo_res)
+                )
+            )
+        except Exception:
+            continue
+        if not abs_p.is_relative_to(pdir_res):
+            continue
+        if (
+            abs_p.name in _EXCLUDE_NAMES
+            or not abs_p.name.endswith(".md")
+            or _core.is_ignored_path(abs_p, pdir_res, ignored_dirs)
+            or not os.path.isfile(abs_p)
+        ):
+            continue
+        rel = abs_p.relative_to(pdir_res).as_posix()
+        row_disp = rel.split("/", 1)[0]
+        fields = st.fields if isinstance(st.fields, dict) else {}
+        date_val = str(
+            st.created_day or st.filename_date or fields.get("date") or ""
+        ).strip()
+        entries.append(
+            PlanEntry(
+                plan_id=None if st.id_derived else (st.id6 or None),
+                path=rel,
+                disposition=row_disp,
+                date=date_val,
+                set_id=_state_set_id(st),
+                order=_state_order(st),
+                status=_canonical_status(st),
+                kind=fields.get("plan_role") or None,
+            )
+        )
+    return query(
+        entries,
+        plan_id=plan_id,
+        set_id=set_id,
+        status=status,
+        disposition=disposition,
+        status_not=status_not,
+    )
+
+
 def run_find(args: argparse.Namespace) -> int:
     repo_root, plans_dir = _dirs(args)
-    entries, _drift = scan_plans(plans_dir)
-    results = query(
-        entries,
-        plan_id=getattr(args, "id", None),
-        set_id=getattr(args, "set", None),
-        status=getattr(args, "status", None),
-        disposition=getattr(args, "disposition", None),
-        status_not=getattr(args, "status_not", None),
+    plan_id = getattr(args, "id", None)
+    set_id = getattr(args, "set", None)
+    status = getattr(args, "status", None)
+    disposition = getattr(args, "disposition", None)
+    status_not = getattr(args, "status_not", None)
+    results = _query_plans_db_first(
+        plans_dir,
+        plan_id=plan_id,
+        set_id=set_id,
+        status=status,
+        disposition=disposition,
+        status_not=status_not,
     )
+    if results is None:
+        entries, _drift = scan_plans(plans_dir)
+        results = query(
+            entries,
+            plan_id=plan_id,
+            set_id=set_id,
+            status=status,
+            disposition=disposition,
+            status_not=status_not,
+        )
     if not results:
         from agent_workflows.result_types import NextAction
         from agent_workflows.term import Term

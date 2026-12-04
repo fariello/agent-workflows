@@ -15,9 +15,10 @@ renames, moves, or writes plan files.
 
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
-from typing import Dict, List, NamedTuple, Optional, Tuple
+from typing import Any, Collection, Dict, List, NamedTuple, Optional, Tuple
 
 from agent_workflows import lifecycle_dirs as _LD
 
@@ -259,28 +260,215 @@ def _resolve_area_dir(root: Path, area: str) -> Path:
     return base
 
 
-def scan(root: Path, include_prompts: bool = True) -> List[PlanRecord]:
+def _scan_db_first(
+    root: Path,
+    area_base: Dict[str, Path],
+    *,
+    disposition: Optional[str],
+    status_norm: Optional[str],
+    status_not_set: set[str],
+) -> Optional[List[PlanRecord]]:
+    """Query plan/prompt records directly from `.aw/state/index.db` on metadata-v2 repos.
+
+    Returns ``None`` when the repository has no ``meta/`` log tree or an active area lives
+    outside ``records_root``, allowing ``scan()`` to fall back to directory walking.
+    """
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import project_context as _proj_ctx
+
+    ctx = _proj_ctx.resolve_project_context(target_repo=str(root))
+    records_root = Path(ctx.logical_roots["records"])
+    in_tree_records = root / ".aw" / "records"
+    if in_tree_records.is_dir():
+        if not records_root.is_dir() or (
+            in_tree_records.resolve() != records_root.resolve()
+            and not (records_root / "meta").is_dir()
+            and (in_tree_records / "meta").is_dir()
+        ):
+            ctx = _meta.legacy_context(root)
+            records_root = Path(ctx.logical_roots["records"])
+    if not (records_root / "meta").is_dir():
+        return None
+
+    records_root_res = records_root.resolve()
+    area_base_res = {area: base.resolve() for area, base in area_base.items()}
+    if not all(
+        base_res.is_relative_to(records_root_res) for base_res in area_base_res.values()
+    ):
+        return None
+
+    scan_repo = _meta._scan_repo_root(ctx, records_root)
+    scan_repo_res = scan_repo.resolve() if scan_repo is not None else None
+
+    area_to_meta = {"plans": "ipd", "prompts": "prompt"}
+    meta_to_area = {"ipd": "plans", "prompt": "prompts"}
+    allowed_meta = {area_to_meta[a] for a in area_base}
+
+    base_kwargs: Dict[str, Any] = {
+        "project_context": ctx,
+        "include_fields": False,
+    }
+    if status_norm is not None and status_norm in RECOGNIZED:
+        statuses = [status_norm] + [
+            k for k, v in LEGACY_MAP.items() if v == status_norm and k != status_norm
+        ]
+        base_kwargs["statuses"] = statuses
+    if status_not_set:
+        expanded_not = set(status_not_set)
+        for k, v in LEGACY_MAP.items():
+            if v in status_not_set:
+                expanded_not.add(k)
+        base_kwargs["status_not"] = sorted(expanded_not)
+
+    rows: List[Any] = []
+    with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+        if disposition is not None:
+            for area in area_base:
+                qkw = dict(base_kwargs)
+                qkw["type"] = area_to_meta[area]
+                qkw["path_contains"] = f"{area}/{disposition}/"
+                rows.extend(_meta.query(**qkw).rows)
+        else:
+            qkw = dict(base_kwargs)
+            active_metas = [area_to_meta[a] for a in area_base]
+            if len(active_metas) == 1:
+                qkw["type"] = active_metas[0]
+            else:
+                qkw["types"] = tuple(active_metas)
+            rows = list(_meta.query(**qkw).rows)
+
+    disp_order_map = {d: i for i, d in enumerate(DISPOSITION_DIRS)}
+    area_order_map = {"plans": 0, "prompts": 1}
+    seen_keys: set[tuple[str, str, str]] = set()
+    records: List[PlanRecord] = []
+    for st in rows:
+        st_type = getattr(st, "type", None)
+        if st_type not in allowed_meta or not getattr(st, "path", None):
+            continue
+        expected_area = meta_to_area[st_type]
+        if expected_area not in area_base:
+            continue
+        try:
+            abs_p = Path(
+                os.path.normpath(
+                    _meta.source_path(st.path, records_root_res, scan_repo_res)
+                )
+            )
+            rel_parts = abs_p.relative_to(records_root_res).parts
+        except Exception:
+            continue
+        if len(rel_parts) != 3:
+            continue
+        row_area, row_disp, fname = rel_parts
+        if (
+            row_area != expected_area
+            or row_disp not in disp_order_map
+            or fname == "README.md"
+            or not fname.endswith(".md")
+        ):
+            continue
+        if disposition is not None and row_disp != disposition:
+            continue
+        if not os.path.isfile(abs_p):
+            continue
+        dedup_key = (row_area, row_disp, fname)
+        if dedup_key in seen_keys:
+            continue
+        seen_keys.add(dedup_key)
+
+        rec_status = _status_from_state(st)
+        if status_norm is not None and rec_status != status_norm:
+            continue
+        if status_not_set and (
+            rec_status in status_not_set or row_disp in status_not_set
+        ):
+            continue
+        set_id, order = _set_order_from_state(st)
+        rec_path = area_base[row_area] / row_disp / fname
+        records.append(
+            PlanRecord(rec_path, row_area, row_disp, rec_status, set_id, order)
+        )
+
+    records.sort(
+        key=lambda r: (
+            area_order_map.get(r.area, 99),
+            disp_order_map.get(r.disposition, 99),
+            r.path.name,
+        )
+    )
+    return records
+
+
+def scan(
+    root: Path,
+    include_prompts: bool = True,
+    *,
+    disposition: Optional[str] = None,
+    status: Optional[str] = None,
+    status_not: Optional[Collection[str]] = None,
+) -> List[PlanRecord]:
     """Scan the records ``plans`` (and ``prompts``) area for plan/prompt records via `artifact_meta`.
 
     Layout-aware (IPD awretrofit Order 01): resolves ``.aw/records/{plans,prompts}`` with a legacy
     ``.agents/{plans,prompts}`` read-fallback. ``README.md`` files are skipped.
+
+    On metadata-v2 repositories (``.aw/records/meta/`` present), queries `.aw/state/index.db`
+    directly via ``artifact_meta.query(..., include_fields=False)`` with optional ``disposition``,
+    ``status``, and ``status_not`` pushdown filters and zero directory walks or Markdown reads.
     """
     from agent_workflows import artifact_meta as _meta
 
-    records: List[PlanRecord] = []
+    disp_filter = (
+        disposition.strip()
+        if isinstance(disposition, str) and disposition.strip()
+        else None
+    )
+    if disp_filter is not None and disp_filter not in DISPOSITION_DIRS:
+        return []
+
+    status_norm = normalize_status(status) if status is not None else None
+
+    status_not_set: set[str] = set()
+    if status_not:
+        if isinstance(status_not, str):
+            raw_not = [p.strip() for p in status_not.split(",") if p.strip()]
+        else:
+            raw_not = [str(p).strip() for p in status_not if str(p).strip()]
+        for tok in raw_not:
+            norm = normalize_status(tok)
+            if norm is not None:
+                status_not_set.add(norm)
+
     areas = ["plans"] + (["prompts"] if include_prompts else [])
+    area_base: Dict[str, Path] = {}
+    for area in areas:
+        base = _resolve_area_dir(root, area)
+        if base.is_dir():
+            area_base[area] = base
+    if not area_base:
+        return []
+
+    db_records = _scan_db_first(
+        root,
+        area_base,
+        disposition=disp_filter,
+        status_norm=status_norm,
+        status_not_set=status_not_set,
+    )
+    if db_records is not None:
+        return db_records
+
+    records: List[PlanRecord] = []
     by_path: Optional[Dict[Path, object]] = None
+    target_disps = (disp_filter,) if disp_filter is not None else DISPOSITION_DIRS
     with _meta.scan_once():
-        for area in areas:
-            base = _resolve_area_dir(root, area)
-            if not base.is_dir():
-                continue
+        for area, base in area_base.items():
             if by_path is None:
                 try:
                     by_path = _cached_states_by_path(root)
                 except Exception:
                     by_path = {}
-            for disp in DISPOSITION_DIRS:
+            for disp in target_disps:
                 d = base / disp
                 if not d.is_dir():
                     continue
@@ -297,14 +485,20 @@ def scan(root: Path, include_prompts: bool = True) -> List[PlanRecord]:
                                 st = _meta.read_text(text, record_type="ipd")
                         except OSError:
                             st = None
-                    status = _status_from_state(st) if st is not None else None
+                    rec_status = _status_from_state(st) if st is not None else None
+                    if status_norm is not None and rec_status != status_norm:
+                        continue
+                    if status_not_set and (
+                        rec_status in status_not_set or disp in status_not_set
+                    ):
+                        continue
                     if st is not None:
                         set_id, order = _set_order_from_state(st)
                         if not from_cache and set_id is None and order is None:
                             set_id, order = read_set(f)
                     else:
                         set_id, order = read_set(f)
-                    records.append(PlanRecord(f, area, disp, status, set_id, order))
+                    records.append(PlanRecord(f, area, disp, rec_status, set_id, order))
     return records
 
 

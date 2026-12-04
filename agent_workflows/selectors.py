@@ -750,48 +750,102 @@ def _iter_paths(repo_root: Path, record_type: str):
     seen: set = set()
     if record_type == "other":
         # Owned by a TYPE (primary or typed-but-not-primary, e.g. `reviews`) -> not `other`.
-        known_dirs = {
-            d.resolve()
+        # Prune known typed directories, excluded directories, and legacy non-record directories
+        # BEFORE descending so we never walk thousands of plans/reviews/specs just to discard them.
+        from agent_workflows import research_contract as _rc
+        from agent_workflows.project_context import project_records_dir
+
+        sep = os.sep
+        known_dir_strs = {
+            os.path.normpath(str(d.resolve()))
             for rt in KNOWN_PRIMARY_TYPES | NON_PRIMARY_RECORD_DIRS
             for d in record_dirs(repo_root, rt)
         }
-        from agent_workflows.project_context import project_records_dir
+        known_dir_prefixes = tuple(
+            s if s.endswith(sep) else s + sep for s in known_dir_strs
+        )
+
+        def _is_known_dir(p_res: Path) -> bool:
+            ps = os.path.normpath(str(p_res))
+            return ps in known_dir_strs or any(
+                ps.startswith(pfx) for pfx in known_dir_prefixes
+            )
 
         legacy_agents_root = repo_root / ".agents"
+        max_depth = _MAX_DEPTH
         for base in (project_records_dir(repo_root), legacy_agents_root):
             if not base.is_dir():
                 continue
             is_legacy_agents = base == legacy_agents_root
-            base_res = base.resolve()
-            for p in _iter_md(base):
-                if p.name in _SKIP_NAMES:
-                    continue
-                try:
-                    p_res = p.resolve()
-                except OSError:
-                    continue
-                if any(kd in p_res.parents or p_res == kd for kd in known_dirs):
-                    continue
-                try:
-                    rel_tuple = p_res.relative_to(base_res).parts
-                    if (
-                        is_legacy_agents
-                        and len(rel_tuple) > 1
-                        and rel_tuple[0] in _LEGACY_AGENTS_NON_RECORD_DIRS
-                    ):
+            try:
+                base_res = base.resolve()
+            except OSError:
+                continue
+            if _is_known_dir(base_res):
+                continue
+            base_depth = len(base.parts)
+            for dirpath, dirnames, filenames in os.walk(base):
+                cur_dir = Path(dirpath)
+                is_top = cur_dir == base
+                kept_dirs: List[str] = []
+                if max_depth is None or len(cur_dir.parts) - base_depth < max_depth:
+                    for d in dirnames:
+                        if (
+                            d in layout.RECORD_SCAN_EXCLUDED_DIRS
+                            or d in EXCLUDED_RECORD_DIRS
+                        ):
+                            continue
+                        if (
+                            is_top
+                            and is_legacy_agents
+                            and d in _LEGACY_AGENTS_NON_RECORD_DIRS
+                        ):
+                            continue
+                        child_path = cur_dir / d
+                        if (
+                            not _INCLUDE_IGNORED_DIRS
+                            and d.endswith(_rc.COMPANION_SUFFIX)
+                            and _rc.companion_owner_stem(child_path) is not None
+                        ):
+                            continue
+                        try:
+                            child_res = child_path.resolve()
+                        except OSError:
+                            continue
+                        if _is_known_dir(child_res):
+                            continue
+                        kept_dirs.append(d)
+                dirnames[:] = kept_dirs
+                for fn in filenames:
+                    if not fn.endswith(".md") or fn in _SKIP_NAMES:
                         continue
-                    rel_parts = set(rel_tuple)
-                    if any(ex in rel_parts for ex in EXCLUDED_RECORD_DIRS) or any(
-                        ex in rel_parts for ex in layout.RECORD_SCAN_EXCLUDED_DIRS
-                    ):
+                    p = cur_dir / fn
+                    try:
+                        p_res = p.resolve()
+                    except OSError:
                         continue
-                except ValueError:
-                    pass
-                rp = str(p_res)
-                if rp in seen:
-                    continue
-                seen.add(rp)
-                yield p
+                    if _is_known_dir(p_res):
+                        continue
+                    try:
+                        rel_tuple = p_res.relative_to(base_res).parts
+                        if (
+                            is_legacy_agents
+                            and len(rel_tuple) > 1
+                            and rel_tuple[0] in _LEGACY_AGENTS_NON_RECORD_DIRS
+                        ):
+                            continue
+                        rel_parts = set(rel_tuple)
+                        if any(ex in rel_parts for ex in EXCLUDED_RECORD_DIRS) or any(
+                            ex in rel_parts for ex in layout.RECORD_SCAN_EXCLUDED_DIRS
+                        ):
+                            continue
+                    except ValueError:
+                        pass
+                    rp = str(p_res)
+                    if rp in seen:
+                        continue
+                    seen.add(rp)
+                    yield p
         return
 
     for d in record_dirs(repo_root, record_type):

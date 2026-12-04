@@ -1336,18 +1336,196 @@ def _roots(args: argparse.Namespace) -> Tuple[Path, Path]:
     return repo_root, res_root
 
 
+def _query_research_db_first(
+    repo_root: Path,
+    research_root: Path,
+    *,
+    id6: Optional[str] = None,
+    set_id: Optional[str] = None,
+    topic: Optional[str] = None,
+    status: Optional[str] = None,
+    position: Optional[str] = None,
+    status_not: Optional[str | Sequence[str]] = None,
+) -> Optional[List[DocEntry]]:
+    """Query research docs directly from `.aw/state/index.db` on metadata-v2 repositories.
+
+    Returns ``None`` when ``records_root / "meta"`` is absent so ``run_find`` falls back to
+    ``_scan_docs``. When ``position`` is requested, delegates to ``scoped_pipeline_state``
+    BEFORE applying status/id/topic filters so sibling answer docs in each set are never
+    pruned before ``derive_pipeline_positions``. Performs zero ``rglob("*.md")`` walks,
+    never creates ``.aw/state/`` on uninitialized repositories, and opens zero Markdown
+    files on warm caches.
+    """
+    if not research_root.is_dir():
+        return []
+    rroot_res = research_root.resolve()
+    ctx, records_root, scan_repo = _meta_context_for_research_root(
+        rroot_res, repo_root=repo_root
+    )
+    if not (records_root / "meta").is_dir():
+        return None
+
+    if position:
+        by_id, _positions, _run_sets = scoped_pipeline_state(
+            repo_root,
+            research_root,
+            set_ids=(set_id,) if set_id else None,
+        )
+        return query(
+            list(by_id.values()),
+            id6=id6,
+            set_id=set_id,
+            topic=topic,
+            status=status,
+            position=position,
+            status_not=status_not,
+        )
+
+    qkw: Dict[str, Any] = {
+        "type": "research",
+        "project_context": ctx,
+        "include_fields": True,
+    }
+    if id6:
+        qkw["id6"] = id6
+    if set_id:
+        qkw["set_id"] = set_id
+    if status:
+        want = R.normalize_status(status).value or status
+        status_vals: List[str] = [want]
+        if status not in status_vals:
+            status_vals.append(status)
+        for alias, canon in R.STATUS_NORMALIZATIONS.items():
+            if canon == want and alias not in status_vals:
+                status_vals.append(alias)
+        qkw["statuses"] = status_vals
+    if status_not:
+        if isinstance(status_not, str):
+            not_list = [s.strip() for s in status_not.split(",") if s.strip()]
+        else:
+            not_list = []
+            for item in status_not:
+                if item:
+                    not_list.extend(
+                        s.strip() for s in str(item).split(",") if s.strip()
+                    )
+        expanded_not: Set[str] = set()
+        for raw_s in not_list:
+            norm_s = (R.normalize_status(raw_s).value or raw_s).lower()
+            expanded_not.add(norm_s)
+            expanded_not.add(raw_s.lower())
+            for alias, canon in R.STATUS_NORMALIZATIONS.items():
+                if canon == norm_s:
+                    expanded_not.add(alias)
+        if expanded_not:
+            qkw["status_not"] = sorted(expanded_not)
+
+    with _am.scan_once(), _am.ephemeral_if_uninitialized():
+        res = _am.query(**qkw)
+
+    records_root_res = records_root.resolve()
+    scan_repo_res = scan_repo.resolve() if scan_repo is not None else None
+    ignored_dirs = _core.get_ignored_dirs(rroot_res)
+    entries_out: List[DocEntry] = []
+    for st in res.rows:
+        if getattr(st, "type", None) != "research" or not st.path:
+            continue
+        try:
+            abs_p = Path(
+                os.path.normpath(
+                    _am.source_path(st.path, records_root_res, scan_repo_res)
+                )
+            )
+        except Exception:
+            continue
+        if not abs_p.is_relative_to(rroot_res):
+            continue
+        if (
+            abs_p.name == "README.md"
+            or not abs_p.name.endswith(".md")
+            or _core.is_ignored_path(abs_p, rroot_res, ignored_dirs)
+            or R.companion_owner_stem(abs_p, rroot_res) is not None
+        ):
+            continue
+        if not abs_p.is_file():
+            continue
+        parsed, _name_err = R.parse_name(abs_p.name, repo_root=repo_root)
+        if parsed is None:
+            continue
+        fm = _log_state_to_frontmatter(st, parsed=parsed)
+        if R.validate_frontmatter(fm, repo_root=repo_root):
+            continue
+        rel = abs_p.relative_to(rroot_res).as_posix()
+        topic_val = fm.get("topic")
+        topic_list = [str(t) for t in topic_val] if isinstance(topic_val, list) else []
+        consumed_val = fm.get("consumed-by")
+        consumed_list = (
+            [str(c) for c in consumed_val] if isinstance(consumed_val, list) else []
+        )
+        comp_dir = R.companion_dir_for(abs_p)
+        comp_rel = (
+            comp_dir.relative_to(rroot_res).as_posix() if comp_dir.is_dir() else ""
+        )
+        entries_out.append(
+            DocEntry(
+                id6=parsed.id6,
+                path=rel,
+                set_id=parsed.set_id,
+                order=parsed.order,
+                date=parsed.date,
+                created=str(fm.get("created", "")),
+                topic=topic_list,
+                model=str(fm.get("model", "") or ""),
+                kind=parsed.kind,
+                status=str(fm.get("status", "") or ""),
+                outcome=str(fm.get("outcome", "") or ""),
+                summary=str(fm.get("summary", "") or ""),
+                consumed_by=consumed_list,
+                priority=str(fm.get("priority", "") or ""),
+                has_body=False,
+                companion=comp_rel,
+            )
+        )
+    return query(
+        entries_out,
+        id6=id6,
+        set_id=set_id,
+        topic=topic,
+        status=status,
+        position=None,
+        status_not=status_not,
+    )
+
+
 def run_find(args: argparse.Namespace) -> int:
     repo_root, research_root = _roots(args)
-    entries, _drift = _scan_docs(research_root, repo_root=repo_root)
-    results = query(
-        entries,
-        id6=getattr(args, "id", None),
-        set_id=getattr(args, "set", None),
-        topic=getattr(args, "topic", None),
-        status=getattr(args, "status", None),
-        position=getattr(args, "position", None),
-        status_not=getattr(args, "status_not", None),
+    id6 = getattr(args, "id", None)
+    set_id = getattr(args, "set", None)
+    topic = getattr(args, "topic", None)
+    status = getattr(args, "status", None)
+    position = getattr(args, "position", None)
+    status_not = getattr(args, "status_not", None)
+    results = _query_research_db_first(
+        repo_root,
+        research_root,
+        id6=id6,
+        set_id=set_id,
+        topic=topic,
+        status=status,
+        position=position,
+        status_not=status_not,
     )
+    if results is None:
+        entries, _drift = _scan_docs(research_root, repo_root=repo_root)
+        results = query(
+            entries,
+            id6=id6,
+            set_id=set_id,
+            topic=topic,
+            status=status,
+            position=position,
+            status_not=status_not,
+        )
     if not results:
         from agent_workflows.term import Term
         from agent_workflows.result_types import NextAction

@@ -6847,6 +6847,63 @@ def clear_review_staleness_cache_rows(*, project_context: Any = None) -> None:
             conn.close()
 
 
+def query_review_files(
+    *,
+    subject_id6: Optional[str] = None,
+    path_contains: Optional[str] = None,
+    project_context: Any = None,
+) -> List[Dict[str, Any]]:
+    """Read-only query over the existing ``review_files`` table with optional filters.
+
+    Uses parameterized SQLite placeholders (``subject_id6 = ?``, ``INSTR(path, ?) > 0``),
+    ordered by ``path``. Performs zero schema changes and writes nothing under ``.aw/state/``
+    when called inside ``ephemeral_if_uninitialized()``.
+    """
+    ctx = project_context or _proj_ctx.resolve_project_context()
+    records_root = Path(ctx.logical_roots["records"])
+    state_root = Path(ctx.logical_roots["state"])
+    scan_repo = _scan_repo_root(ctx, records_root)
+    cache_key = _scan_root_key(records_root, state_root)
+    conn, should_close = _open_for_read(records_root, state_root, cache_key=cache_key)
+    try:
+        _maybe_check_freshness(
+            conn,
+            records_root,
+            state_root,
+            project_context=ctx,
+            repo_root=scan_repo,
+            cache_key=cache_key,
+        )
+        where_clauses: List[str] = []
+        params: List[Any] = []
+        if subject_id6 is not None:
+            where_clauses.append("subject_id6 = ?")
+            params.append(subject_id6)
+        if path_contains:
+            where_clauses.append("INSTR(path, ?) > 0")
+            params.append(str(path_contains))
+        where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
+        rows = conn.execute(
+            f"SELECT path, subject_id6, review_ref, round_count, parse_ok "
+            f"FROM review_files {where_sql} ORDER BY path",
+            params,
+        ).fetchall()
+    finally:
+        if should_close:
+            conn.close()
+    return [
+        {
+            "path": r[0],
+            "subject_id6": r[1],
+            "review_ref": r[2],
+            "round_count": r[3],
+            "parse_ok": bool(r[4]),
+            "review_kind": review_kind_of_file(r[0]),
+        }
+        for r in rows
+    ]
+
+
 def review_rows(
     subject_id6: str, *, project_context: Any = None
 ) -> List[Dict[str, Any]]:

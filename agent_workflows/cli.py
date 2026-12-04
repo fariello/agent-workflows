@@ -13211,13 +13211,19 @@ def _run_plans(
         )
         return 0
 
-    records = plans_mod.scan(root)
+    pending_only = bool(getattr(args, "pending", False))
+    want_status = plans_mod.normalize_status(status_filter) if status_filter else None
+    records = plans_mod.scan(
+        root,
+        disposition="pending" if pending_only else None,
+        status=want_status,
+        status_not=status_not_set or None,
+    )
 
-    if getattr(args, "pending", False):
+    if pending_only:
         records = [r for r in records if r.disposition == "pending"]
-    if status_filter:
-        want = plans_mod.normalize_status(status_filter)
-        records = [r for r in records if r.status == want]
+    if want_status:
+        records = [r for r in records if r.status == want_status]
     if status_not_set:
         records = [
             r
@@ -16003,12 +16009,631 @@ def _find_prompt_setid(p: Path, text: str, artifact_type: str) -> Optional[str]:
     return _filename_setid(p.name)
 
 
+def _find_lexical_clean_path(rel_p: str, repo_root: Path, schema_mod: Any) -> str:
+    """Return ``rel_p`` directly when already a clean repo-relative POSIX path, else normalize."""
+    if (
+        rel_p
+        and not rel_p.startswith(("/", "./"))
+        and "\\" not in rel_p
+        and not (len(rel_p) >= 2 and rel_p[1] == ":")
+        and ".." not in rel_p.split("/")
+    ):
+        return rel_p
+    return schema_mod.normalize_repo_path(rel_p, repo_root)
+
+
+def _find_dir_prefixes(dirs: Sequence[Path]) -> Tuple[str, ...]:
+    """Precompute normalized ``dir + os.sep`` prefixes for fast lexical containment checks."""
+    sep = os.sep
+    out: List[str] = []
+    for d in dirs:
+        s = os.path.normpath(str(d.resolve()))
+        out.append(s if s.endswith(sep) else s + sep)
+    return tuple(out)
+
+
+def _find_fast_abs_str(
+    stored: str,
+    records_root_res: Path,
+    records_root_prefix: str,
+    scan_repo_res: Optional[Path],
+    meta_mod: Any,
+) -> Optional[str]:
+    """Resolve a stored artifact/review path to a normalized absolute string without ``Path.resolve()``."""
+    if not stored:
+        return None
+    sep = os.sep
+    if (
+        "\\" not in stored
+        and "//" not in stored
+        and "/." not in stored
+        and ".." not in stored
+        and not stored.startswith(("/", "./", "../", "@repo/"))
+        and not (len(stored) >= 2 and stored[1] == ":")
+        and not stored.endswith("/")
+    ):
+        rel = stored if sep == "/" else stored.replace("/", sep)
+        return records_root_prefix + rel
+    try:
+        return os.path.normpath(
+            str(meta_mod.source_path(stored, records_root_res, scan_repo_res))
+        )
+    except Exception:
+        return None
+
+
+def _find_state_to_allowed_path(
+    st: Any,
+    allowed_dir_prefixes: Tuple[str, ...],
+    records_root_res: Path,
+    records_root_prefix: str,
+    scan_repo_res: Optional[Path],
+    *,
+    skip_names: FrozenSet[str],
+    excluded_dirs: FrozenSet[str],
+    meta_mod: Any,
+) -> Optional[Path]:
+    """Convert an ``artifact_meta.State`` stored path to a lexical ``Path`` within ``allowed_dir_prefixes``."""
+    st_path = getattr(st, "path", None)
+    if not st_path:
+        return None
+    abs_str = _find_fast_abs_str(
+        st_path, records_root_res, records_root_prefix, scan_repo_res, meta_mod
+    )
+    if abs_str is None:
+        return None
+    sep = os.sep
+    slash_idx = abs_str.rfind(sep)
+    name = abs_str[slash_idx + 1 :] if slash_idx != -1 else abs_str
+    if name in skip_names or not name.endswith(".md"):
+        return None
+    for prefix in allowed_dir_prefixes:
+        if not abs_str.startswith(prefix):
+            continue
+        rel_str = abs_str[len(prefix) :]
+        if sep in rel_str:
+            parts = rel_str.split(sep)
+            if any(seg in excluded_dirs for seg in parts[:-1]):
+                continue
+        if not os.path.isfile(abs_str):
+            return None
+        return Path(abs_str)
+    return None
+
+
+def _resolve_find_selectors_db_first(
+    repo_root: Path,
+    record_types: Sequence[str],
+    tokens: Sequence[str],
+    *,
+    ctx: Any,
+    records_root_res: Path,
+    scan_repo_res: Optional[Path],
+) -> Dict[str, Tuple[List[Path], List[_FindMatch], Dict[Path, Any]]]:
+    """Resolve ``tokens`` across indexed ``record_types`` via SQLite with exact match kinds.
+
+    Honors full ``selectors.resolve`` precedence (``path -> id6 -> setid -> status -> stem ->
+    substring``), enforces ``record_dirs`` boundaries (excluding ``prompt-library/`` from
+    ``prompts``), uses ``include_fields=False`` for selector matching and hydrates ``fields``
+    only for matched ``research`` rows, and performs zero ``_iter_paths`` walks and zero
+    per-row ``Path.resolve()`` calls.
+    """
+    from agent_workflows import artifact_core as _core
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import layout as _layout
+    from agent_workflows import plans as _plans
+    from agent_workflows import selectors as sel_mod
+
+    req_types = tuple(
+        dict.fromkeys(rt for rt in record_types if rt in sel_mod._META_TYPE_FOR_RECORD)
+    )
+    if not req_types:
+        return {}
+
+    meta_to_rt = {sel_mod._META_TYPE_FOR_RECORD[rt]: rt for rt in req_types}
+    records_root_str = os.path.normpath(str(records_root_res))
+    records_root_prefix = (
+        records_root_str
+        if records_root_str.endswith(os.sep)
+        else records_root_str + os.sep
+    )
+    allowed_dirs: Dict[str, Tuple[str, ...]] = {
+        rt: _find_dir_prefixes(sel_mod.record_dirs(repo_root, rt)) for rt in req_types
+    }
+    excluded_dirs = sel_mod.EXCLUDED_RECORD_DIRS | frozenset(
+        _layout.RECORD_SCAN_EXCLUDED_DIRS
+    )
+    skip_names = frozenset(sel_mod._SKIP_NAMES)
+
+    seen_paths: Dict[str, Dict[str, Path]] = {rt: {} for rt in req_types}
+    matches_by_rt: Dict[str, List[_FindMatch]] = {rt: [] for rt in req_types}
+    states_by_rt: Dict[str, Dict[Path, Any]] = {rt: {} for rt in req_types}
+
+    def _query_types(rem_metas: List[str], **kwargs: Any) -> Any:
+        if len(rem_metas) == 1:
+            return _meta.query(project_context=ctx, type=rem_metas[0], **kwargs)
+        return _meta.query(project_context=ctx, types=rem_metas, **kwargs)
+
+    for raw_tok in tokens:
+        tok = (raw_tok or "").strip()
+        if not tok:
+            continue
+        remaining_rts: List[str] = list(req_types)
+
+        def _commit_rung(
+            kind: str, hits_by_rt: Dict[str, List[Tuple[Path, Optional[Any]]]]
+        ) -> None:
+            nonlocal remaining_rts
+            if not hits_by_rt:
+                return
+            next_rem: List[str] = []
+            for rt in remaining_rts:
+                pairs = hits_by_rt.get(rt)
+                if pairs:
+                    uniq: Dict[str, Tuple[Path, Optional[Any]]] = {}
+                    for p, st in pairs:
+                        k = str(p)
+                        if k not in uniq or (uniq[k][1] is None and st is not None):
+                            uniq[k] = (p, st)
+                    for k in sorted(uniq):
+                        p, st = uniq[k]
+                        seen_paths[rt][k] = p
+                        matches_by_rt[rt].append(_FindMatch(tok, rt, p, kind))
+                        if st is not None and getattr(st, "valid", 1):
+                            states_by_rt[rt][p] = st
+                else:
+                    next_rem.append(rt)
+            remaining_rts = next_rem
+
+        # Rung 1: MATCH_PATH
+        cand = Path(tok)
+        cand_rel = cand if cand.is_absolute() else (repo_root / tok)
+        matched_file: Optional[Path] = None
+        for c in {cand, cand_rel}:
+            try:
+                if c.is_file():
+                    matched_file = c.resolve()
+                    break
+            except OSError:
+                continue
+        if matched_file is not None:
+            path_states_by_meta: Dict[str, Any] = {}
+            try:
+                stored_p = _meta.stored_path(
+                    matched_file, records_root_res, scan_repo_res
+                )
+                qr_path = _meta.query(
+                    project_context=ctx,
+                    path=stored_p,
+                    include_fields=("research" in remaining_rts),
+                )
+                for st in qr_path.rows:
+                    if getattr(st, "valid", 1) and getattr(st, "type", None):
+                        path_states_by_meta[st.type] = st
+            except Exception:
+                pass
+            path_hits = {
+                rt: [
+                    (
+                        matched_file,
+                        path_states_by_meta.get(sel_mod._META_TYPE_FOR_RECORD[rt]),
+                    )
+                ]
+                for rt in remaining_rts
+            }
+            _commit_rung(sel_mod.MATCH_PATH, path_hits)
+
+        # Rung 2: MATCH_ID6
+        if remaining_rts and _core.ID6_RE.match(tok):
+            rem_metas = [sel_mod._META_TYPE_FOR_RECORD[rt] for rt in remaining_rts]
+            rem_set = set(remaining_rts)
+            qres = _query_types(rem_metas, id6=tok, include_fields=False)
+            id_hits: Dict[str, List[Tuple[Path, Optional[Any]]]] = {}
+            for st in qres.rows:
+                if not getattr(st, "valid", 1):
+                    continue
+                rt = meta_to_rt.get(getattr(st, "type", None))
+                if rt not in rem_set:
+                    continue
+                if sel_mod._state_id_for_resolve(st) != tok:
+                    continue
+                abs_p = _find_state_to_allowed_path(
+                    st,
+                    allowed_dirs[rt],
+                    records_root_res,
+                    records_root_prefix,
+                    scan_repo_res,
+                    skip_names=skip_names,
+                    excluded_dirs=excluded_dirs,
+                    meta_mod=_meta,
+                )
+                if abs_p is not None:
+                    id_hits.setdefault(rt, []).append((abs_p, st))
+            _commit_rung(sel_mod.MATCH_ID6, id_hits)
+
+        # Rung 3: MATCH_SETID
+        if remaining_rts:
+            rem_metas = [sel_mod._META_TYPE_FOR_RECORD[rt] for rt in remaining_rts]
+            rem_set = set(remaining_rts)
+            qres = _query_types(
+                rem_metas,
+                set_id=tok,
+                match_legacy_raw_set=True,
+                include_fields=False,
+            )
+            set_hits: Dict[str, List[Tuple[Path, Optional[Any]]]] = {}
+            for st in qres.rows:
+                if not getattr(st, "valid", 1):
+                    continue
+                rt = meta_to_rt.get(getattr(st, "type", None))
+                if rt not in rem_set:
+                    continue
+                if sel_mod._state_set_for_resolve(st) != tok:
+                    continue
+                abs_p = _find_state_to_allowed_path(
+                    st,
+                    allowed_dirs[rt],
+                    records_root_res,
+                    records_root_prefix,
+                    scan_repo_res,
+                    skip_names=skip_names,
+                    excluded_dirs=excluded_dirs,
+                    meta_mod=_meta,
+                )
+                if abs_p is not None:
+                    set_hits.setdefault(rt, []).append((abs_p, st))
+            _commit_rung(sel_mod.MATCH_SETID, set_hits)
+
+        # Rung 4: MATCH_STATUS
+        if remaining_rts:
+            rem_set = set(remaining_rts)
+            status_hits: Dict[str, List[Tuple[Path, Optional[Any]]]] = {}
+            if "plans" in rem_set and tok == _plans.LEGACY_GROUP:
+                qr_plans = _meta.query(
+                    project_context=ctx, type="ipd", include_fields=False
+                )
+                for st in qr_plans.rows:
+                    if getattr(st, "type", None) != "ipd" or not getattr(
+                        st, "valid", 1
+                    ):
+                        continue
+                    if not sel_mod._state_matches_status(st, tok, "plans"):
+                        continue
+                    abs_p = _find_state_to_allowed_path(
+                        st,
+                        allowed_dirs["plans"],
+                        records_root_res,
+                        records_root_prefix,
+                        scan_repo_res,
+                        skip_names=skip_names,
+                        excluded_dirs=excluded_dirs,
+                        meta_mod=_meta,
+                    )
+                    if abs_p is not None:
+                        status_hits.setdefault("plans", []).append((abs_p, st))
+                other_rts = [rt for rt in remaining_rts if rt != "plans"]
+                if other_rts:
+                    other_metas = [
+                        sel_mod._META_TYPE_FOR_RECORD[rt] for rt in other_rts
+                    ]
+                    other_set = set(other_rts)
+                    qr_other = _query_types(
+                        other_metas, statuses=[tok], include_fields=False
+                    )
+                    for st in qr_other.rows:
+                        if not getattr(st, "valid", 1):
+                            continue
+                        rt = meta_to_rt.get(getattr(st, "type", None))
+                        if rt not in other_set:
+                            continue
+                        if not sel_mod._state_matches_status(st, tok, rt):
+                            continue
+                        abs_p = _find_state_to_allowed_path(
+                            st,
+                            allowed_dirs[rt],
+                            records_root_res,
+                            records_root_prefix,
+                            scan_repo_res,
+                            skip_names=skip_names,
+                            excluded_dirs=excluded_dirs,
+                            meta_mod=_meta,
+                        )
+                        if abs_p is not None:
+                            status_hits.setdefault(rt, []).append((abs_p, st))
+            else:
+                rem_metas = [sel_mod._META_TYPE_FOR_RECORD[rt] for rt in remaining_rts]
+                status_vals: List[str] = [tok]
+                if "plans" in rem_set:
+                    for legacy_k, canon_v in _plans.LEGACY_MAP.items():
+                        if canon_v == tok and legacy_k not in status_vals:
+                            status_vals.append(legacy_k)
+                qres = _query_types(
+                    rem_metas, statuses=status_vals, include_fields=False
+                )
+                for st in qres.rows:
+                    if not getattr(st, "valid", 1):
+                        continue
+                    rt = meta_to_rt.get(getattr(st, "type", None))
+                    if rt not in rem_set:
+                        continue
+                    if not sel_mod._state_matches_status(st, tok, rt):
+                        continue
+                    abs_p = _find_state_to_allowed_path(
+                        st,
+                        allowed_dirs[rt],
+                        records_root_res,
+                        records_root_prefix,
+                        scan_repo_res,
+                        skip_names=skip_names,
+                        excluded_dirs=excluded_dirs,
+                        meta_mod=_meta,
+                    )
+                    if abs_p is not None:
+                        status_hits.setdefault(rt, []).append((abs_p, st))
+            _commit_rung(sel_mod.MATCH_STATUS, status_hits)
+
+        # Rungs 5 & 6: MATCH_STEM then MATCH_SUBSTRING
+        if remaining_rts:
+            rem_metas = [sel_mod._META_TYPE_FOR_RECORD[rt] for rt in remaining_rts]
+            rem_set = set(remaining_rts)
+            qres = _query_types(
+                rem_metas,
+                path_contains=tok,
+                include_invalid=True,
+                include_fields=False,
+            )
+            stem_hits: Dict[str, List[Tuple[Path, Optional[Any]]]] = {}
+            sub_hits: Dict[str, List[Tuple[Path, Optional[Any]]]] = {}
+            for st in qres.rows:
+                rt = meta_to_rt.get(getattr(st, "type", None))
+                if rt not in rem_set:
+                    continue
+                abs_p = _find_state_to_allowed_path(
+                    st,
+                    allowed_dirs[rt],
+                    records_root_res,
+                    records_root_prefix,
+                    scan_repo_res,
+                    skip_names=skip_names,
+                    excluded_dirs=excluded_dirs,
+                    meta_mod=_meta,
+                )
+                if abs_p is None:
+                    continue
+                fname = abs_p.name
+                if sel_mod._stem_of(fname) == tok:
+                    stem_hits.setdefault(rt, []).append((abs_p, st))
+                elif tok in fname:
+                    sub_hits.setdefault(rt, []).append((abs_p, st))
+            _commit_rung(sel_mod.MATCH_STEM, stem_hits)
+            if remaining_rts and sub_hits:
+                rem_sub = {rt: sub_hits[rt] for rt in remaining_rts if rt in sub_hits}
+                _commit_rung(sel_mod.MATCH_SUBSTRING, rem_sub)
+
+    # Hydrate `fields` (topic, summary) ONLY for matched research rows.
+    res_states = states_by_rt.get("research")
+    if res_states:
+        need_ids = [
+            st.id6
+            for st in res_states.values()
+            if st is not None and st.id6 and not getattr(st, "fields", None)
+        ]
+        if need_ids:
+            qr_fields = _meta.query(
+                project_context=ctx,
+                type="research",
+                id6s=need_ids,
+                include_fields=True,
+            )
+            by_id6 = {st.id6: st for st in qr_fields.rows if st.id6}
+            for p_key, old_st in list(res_states.items()):
+                if old_st is not None and old_st.id6 in by_id6:
+                    res_states[p_key] = by_id6[old_st.id6]
+
+    return {
+        rt: (
+            [seen_paths[rt][k] for k in sorted(seen_paths[rt])],
+            matches_by_rt[rt],
+            states_by_rt[rt],
+        )
+        for rt in req_types
+    }
+
+
+def _db_first_type_candidates(
+    repo_root: Path,
+    artifact_type: str,
+    ctx: Any,
+    records_root_res: Path,
+    scan_repo_res: Optional[Path],
+    **query_kwargs: Any,
+) -> Tuple[List[Path], Dict[Path, Any]]:
+    """Query indexed candidates for one artifact type via SQLite without directory walks."""
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import layout as _layout
+    from agent_workflows import selectors as sel_mod
+
+    meta_type = sel_mod._META_TYPE_FOR_RECORD[artifact_type]
+    records_root_str = os.path.normpath(str(records_root_res))
+    records_root_prefix = (
+        records_root_str
+        if records_root_str.endswith(os.sep)
+        else records_root_str + os.sep
+    )
+    allowed_dirs = _find_dir_prefixes(sel_mod.record_dirs(repo_root, artifact_type))
+    excluded_dirs = sel_mod.EXCLUDED_RECORD_DIRS | frozenset(
+        _layout.RECORD_SCAN_EXCLUDED_DIRS
+    )
+    skip_names = frozenset(sel_mod._SKIP_NAMES)
+
+    qr = _meta.query(project_context=ctx, type=meta_type, **query_kwargs)
+    ordered_paths: List[Path] = []
+    state_by_path: Dict[Path, Any] = {}
+    for st in qr.rows:
+        if getattr(st, "type", None) != meta_type:
+            continue
+        abs_p = _find_state_to_allowed_path(
+            st,
+            allowed_dirs,
+            records_root_res,
+            records_root_prefix,
+            scan_repo_res,
+            skip_names=skip_names,
+            excluded_dirs=excluded_dirs,
+            meta_mod=_meta,
+        )
+        if abs_p is None or abs_p in state_by_path:
+            continue
+        state_by_path[abs_p] = st
+        ordered_paths.append(abs_p)
+    return ordered_paths, state_by_path
+
+
+def _resolve_review_files_db_first(
+    repo_root: Path,
+    tokens: Sequence[str],
+    *,
+    ctx: Any,
+    records_root_res: Path,
+    scan_repo_res: Optional[Path],
+) -> Tuple[List[Path], List[_FindMatch], set[Path]]:
+    """Resolve ``reviews`` paths from the indexed ``review_files`` table without opening files.
+
+    Returns ``(ordered_paths, matches, indexed_path_set)``. Honors ``MATCH_PATH -> MATCH_STEM ->
+    MATCH_SUBSTRING`` on ``review_files.path``.
+    """
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import layout as _layout
+    from agent_workflows import selectors as sel_mod
+
+    records_root_str = os.path.normpath(str(records_root_res))
+    records_root_prefix = (
+        records_root_str
+        if records_root_str.endswith(os.sep)
+        else records_root_str + os.sep
+    )
+    review_dir_prefixes = _find_dir_prefixes(sel_mod.record_dirs(repo_root, "reviews"))
+    excluded_dirs = sel_mod.EXCLUDED_RECORD_DIRS | frozenset(
+        _layout.RECORD_SCAN_EXCLUDED_DIRS
+    )
+    skip_names = frozenset(sel_mod._SKIP_NAMES)
+
+    def _row_to_path(stored: str) -> Optional[Path]:
+        abs_str = _find_fast_abs_str(
+            stored, records_root_res, records_root_prefix, scan_repo_res, _meta
+        )
+        if abs_str is None:
+            return None
+        sep = os.sep
+        slash_idx = abs_str.rfind(sep)
+        name = abs_str[slash_idx + 1 :] if slash_idx != -1 else abs_str
+        if name in skip_names or not name.endswith(".md"):
+            return None
+        for prefix in review_dir_prefixes:
+            if not abs_str.startswith(prefix):
+                continue
+            rel_str = abs_str[len(prefix) :]
+            if sep in rel_str:
+                parts = rel_str.split(sep)
+                if any(seg in excluded_dirs for seg in parts[:-1]):
+                    continue
+            if not os.path.isfile(abs_str):
+                return None
+            return Path(abs_str)
+        return None
+
+    indexed_paths: set[Path] = set()
+    if not tokens:
+        rows = _meta.query_review_files(project_context=ctx)
+        seen_all: Dict[str, Path] = {}
+        for row in rows:
+            abs_p = _row_to_path(row.get("path", ""))
+            if abs_p is not None:
+                seen_all[str(abs_p)] = abs_p
+                indexed_paths.add(abs_p)
+        return [seen_all[k] for k in sorted(seen_all)], [], indexed_paths
+
+    seen: Dict[str, Path] = {}
+    matches: List[_FindMatch] = []
+    for raw_tok in tokens:
+        tok = (raw_tok or "").strip()
+        if not tok:
+            continue
+        cand = Path(tok)
+        cand_rel = cand if cand.is_absolute() else (repo_root / tok)
+        matched_file: Optional[Path] = None
+        for c in {cand, cand_rel}:
+            try:
+                if c.is_file():
+                    matched_file = c.resolve()
+                    break
+            except OSError:
+                continue
+        if matched_file is not None:
+            seen[str(matched_file)] = matched_file
+            matches.append(_FindMatch(tok, "reviews", matched_file, sel_mod.MATCH_PATH))
+            continue
+
+        rows = _meta.query_review_files(path_contains=tok, project_context=ctx)
+        stem_hits: Dict[str, Path] = {}
+        sub_hits: Dict[str, Path] = {}
+        for row in rows:
+            abs_p = _row_to_path(row.get("path", ""))
+            if abs_p is None:
+                continue
+            indexed_paths.add(abs_p)
+            fname = abs_p.name
+            if sel_mod._stem_of(fname) == tok:
+                stem_hits[str(abs_p)] = abs_p
+            elif tok in fname:
+                sub_hits[str(abs_p)] = abs_p
+        if stem_hits:
+            for k in sorted(stem_hits):
+                p = stem_hits[k]
+                seen[k] = p
+                matches.append(_FindMatch(tok, "reviews", p, sel_mod.MATCH_STEM))
+        elif sub_hits:
+            for k in sorted(sub_hits):
+                p = sub_hits[k]
+                seen[k] = p
+                matches.append(_FindMatch(tok, "reviews", p, sel_mod.MATCH_SUBSTRING))
+    return [seen[k] for k in sorted(seen)], matches, indexed_paths
+
+
+def _research_topics_and_summary(st: Any) -> Tuple[List[str], str]:
+    """Extract decoded ``(topics_list, summary)`` from an ``artifact_meta.State``."""
+    fields = getattr(st, "fields", None) or {}
+    raw_topic = fields.get("topic")
+    topics_list: List[str] = []
+    if isinstance(raw_topic, list):
+        topics_list = [str(t) for t in raw_topic]
+    elif isinstance(raw_topic, str) and raw_topic.strip():
+        s = raw_topic.strip()
+        if s.startswith("["):
+            try:
+                import json as _json
+
+                decoded = _json.loads(s)
+                if isinstance(decoded, list):
+                    topics_list = [str(t) for t in decoded]
+            except Exception:
+                topics_list = [x.strip() for x in s.strip("[]").split(",") if x.strip()]
+        else:
+            topics_list = [x.strip() for x in s.split(",") if x.strip()]
+    summary_val = fields.get("summary")
+    return topics_list, str(summary_val or "")
+
+
 def _find_type_records(
     repo_root: Path,
     artifact_type: str,
     selectors_list: List[str],
     args: argparse.Namespace,
     term: Term,
+    *,
+    _pre_resolved: Optional[
+        Dict[str, Tuple[List[Path], List[_FindMatch], Dict[Path, Any]]]
+    ] = None,
 ) -> tuple[List[str], List[str], List[_FindMatch]]:
     """Find and format matching records for a given artifact type.
 
@@ -16016,6 +16641,16 @@ def _find_type_records(
     `_FindMatch` per (token, matched row), carrying the match kind. It ADDS information and removes
     no result - ``lines``/``paths`` are byte-identical to the pre-paw8so behavior.
     """
+    # Fast short-circuit when batched DB-first resolution already proved zero hits for this type.
+    if (
+        selectors_list
+        and _pre_resolved is not None
+        and artifact_type in _pre_resolved
+        and not _pre_resolved[artifact_type][0]
+        and not _pre_resolved[artifact_type][1]
+    ):
+        return _FindTypeResult([], [], [], items=[])
+
     # ONE spelling of the root for every comparison below. `research_index._roots` and
     # `resolve_record_path` return RESOLVED roots, while `repo_root` arrives as the caller typed it;
     # through a symlink (macOS `/var` -> `/private/var`, a symlinked checkout) the selector hits then
@@ -16040,6 +16675,13 @@ def _find_type_records(
         ctx = _meta.legacy_context(repo_root)
         records_root = Path(ctx.logical_roots["records"])
         scan_repo = _meta._scan_repo_root(ctx, records_root)
+        records_root_res = records_root.resolve()
+        scan_repo_res = scan_repo.resolve() if scan_repo is not None else None
+        db_first_v2 = (
+            not sel_mod._INCLUDE_IGNORED_DIRS
+            and sel_mod._MAX_DEPTH is None
+            and (records_root / "meta").is_dir()
+        )
 
         def _has_records_tree() -> bool:
             if records_root.is_dir():
@@ -16050,15 +16692,18 @@ def _find_type_records(
                 ).is_dir()
             return False
 
-        def _query_by_path(meta_type: Optional[str]) -> Dict[Path, _meta.State]:
+        def _query_by_path(
+            meta_type: Optional[str], *, include_fields: bool = False
+        ) -> Dict[Path, _meta.State]:
             if not _has_records_tree():
                 return {}
-            kwargs: Dict[str, Any] = {"project_context": ctx}
+            kwargs: Dict[str, Any] = {
+                "project_context": ctx,
+                "include_fields": include_fields,
+            }
             if meta_type is not None:
                 kwargs["type"] = meta_type
             qr = _meta.query(**kwargs)
-            records_root_res = records_root.resolve()
-            scan_repo_res = scan_repo.resolve() if scan_repo is not None else None
             by_p: Dict[Path, _meta.State] = {}
             for st in qr.rows:
                 if not st.path:
@@ -16076,28 +16721,24 @@ def _find_type_records(
 
             _repo, plans_dir = pi._dirs(args)
             plans_dir_res = plans_dir.resolve()
+            _pdir_res_str = os.path.normpath(str(plans_dir_res))
+            _pdir_res_prefix = (
+                _pdir_res_str
+                if _pdir_res_str.endswith(os.sep)
+                else _pdir_res_str + os.sep
+            )
+            _pdir_raw_str = os.path.normpath(str(plans_dir))
+            _pdir_raw_prefix = (
+                _pdir_raw_str
+                if _pdir_raw_str.endswith(os.sep)
+                else _pdir_raw_str + os.sep
+            )
             explicit_id = getattr(args, "id", None)
             explicit_set = getattr(args, "set", None)
             explicit_status = getattr(args, "status", None)
             explicit_disp = getattr(args, "disposition", None)
             explicit_status_not = getattr(args, "status_not", None)
             type_matches: List[_FindMatch] = []
-
-            state_by_path = _query_by_path("ipd")
-            if selectors_list:
-                matched_paths, type_matches = _resolve_selectors_with_kinds(
-                    repo_root, "plans", selectors_list
-                )
-                ordered_paths = sorted(
-                    matched_paths,
-                    key=lambda p: (
-                        p.relative_to(plans_dir_res)
-                        if p.is_relative_to(plans_dir_res)
-                        else p
-                    ),
-                )
-            else:
-                ordered_paths = list(sel_mod._iter_paths(repo_root, "plans"))
 
             not_set: set[str] = set()
             if explicit_status_not:
@@ -16114,6 +16755,64 @@ def _find_type_records(
                             )
                 not_set = {s.lower() for s in not_list}
 
+            used_db_first = False
+            if selectors_list:
+                if _pre_resolved is not None and "plans" in _pre_resolved:
+                    matched_paths, type_matches, state_by_path = _pre_resolved["plans"]
+                    used_db_first = True
+                elif db_first_v2:
+                    matched_paths, type_matches, state_by_path = (
+                        _resolve_find_selectors_db_first(
+                            repo_root,
+                            ["plans"],
+                            selectors_list,
+                            ctx=ctx,
+                            records_root_res=records_root_res,
+                            scan_repo_res=scan_repo_res,
+                        )["plans"]
+                    )
+                    used_db_first = True
+                else:
+                    state_by_path = _query_by_path("ipd")
+                    matched_paths, type_matches = _resolve_selectors_with_kinds(
+                        repo_root, "plans", selectors_list
+                    )
+
+                def _plans_sort_key(p: Path) -> Tuple[int, str]:
+                    ps = str(p)
+                    if ps.startswith(_pdir_res_prefix):
+                        return (0, ps[len(_pdir_res_prefix) :])
+                    return (1, ps)
+
+                ordered_paths = sorted(matched_paths, key=_plans_sort_key)
+            elif db_first_v2:
+                qkw_plans: Dict[str, Any] = {"include_fields": False}
+                if explicit_id and _core.is_valid_id6(explicit_id):
+                    qkw_plans["id6"] = explicit_id
+                if explicit_set:
+                    qkw_plans["set_id"] = explicit_set
+                    qkw_plans["match_legacy_raw_set"] = True
+                if explicit_disp:
+                    qkw_plans["path_contains"] = f"plans/{explicit_disp}/"
+                if not_set:
+                    expanded_not = set(not_set)
+                    for legacy_k, canon_v in _plans.LEGACY_MAP.items():
+                        if canon_v in not_set:
+                            expanded_not.add(legacy_k)
+                    qkw_plans["status_not"] = sorted(expanded_not)
+                ordered_paths, state_by_path = _db_first_type_candidates(
+                    repo_root,
+                    "plans",
+                    ctx,
+                    records_root_res,
+                    scan_repo_res,
+                    **qkw_plans,
+                )
+                used_db_first = True
+            else:
+                state_by_path = _query_by_path("ipd")
+                ordered_paths = list(sel_mod._iter_paths(repo_root, "plans"))
+
             plan_rows: List[
                 Tuple[
                     Optional[str],
@@ -16127,7 +16826,9 @@ def _find_type_records(
                 ]
             ] = []
             for p in ordered_paths:
-                st = state_by_path.get(p.resolve())
+                st = state_by_path.get(p)
+                if st is None and not used_db_first:
+                    st = state_by_path.get(p.resolve())
                 if st is None:
                     try:
                         st = _meta.read_text(
@@ -16139,7 +16840,12 @@ def _find_type_records(
                 set_val = (
                     st.legacy_raw_set if st.legacy_raw_set is not None else st.set_id
                 )
-                if p.is_relative_to(plans_dir_res):
+                p_str = str(p)
+                if p_str.startswith(_pdir_res_prefix):
+                    rel_plans = p_str[len(_pdir_res_prefix) :].replace("\\", "/")
+                elif p_str.startswith(_pdir_raw_prefix):
+                    rel_plans = p_str[len(_pdir_raw_prefix) :].replace("\\", "/")
+                elif p.is_relative_to(plans_dir_res):
                     rel_plans = p.relative_to(plans_dir_res).as_posix()
                 elif p.is_relative_to(plans_dir):
                     rel_plans = p.relative_to(plans_dir).as_posix()
@@ -16204,7 +16910,7 @@ def _find_type_records(
                 )
                 paths.append(rel_p)
 
-                clean_p = _schema.normalize_repo_path(rel_p, repo_root)
+                clean_p = _find_lexical_clean_path(rel_p, repo_root, _schema)
                 item_rec: Dict[str, Any] = {
                     "path": clean_p,
                     "type": "plans",
@@ -16218,57 +16924,23 @@ def _find_type_records(
             return _FindTypeResult(lines, paths, type_matches, items=items)
 
         if artifact_type == "research":
-            import json as _json
             from agent_workflows import research_contract as _rc
             from agent_workflows import research_index as ri
 
             _repo, research_root = ri._roots(args)
             research_root_res = research_root.resolve()
+            _rroot_res_str = os.path.normpath(str(research_root_res))
+            _rroot_res_prefix = (
+                _rroot_res_str
+                if _rroot_res_str.endswith(os.sep)
+                else _rroot_res_str + os.sep
+            )
             explicit_id = getattr(args, "id", None)
             explicit_set = getattr(args, "set", None)
             explicit_topic = getattr(args, "topic", None)
             explicit_status = getattr(args, "status", None)
             explicit_status_not = getattr(args, "status_not", None)
             type_matches = []
-
-            state_by_path = _query_by_path("research")
-            research_extras: Dict[str, Tuple[List[str], str]] = {}
-            if _has_records_tree():
-                state_root = Path(ctx.logical_roots["state"])
-                conn, should_close = _meta._open_for_read(records_root, state_root)
-                try:
-                    for rid6, rtopic, rsummary in conn.execute(
-                        "SELECT id6, topic, summary FROM research"
-                    ).fetchall():
-                        topics_list: List[str] = []
-                        if isinstance(rtopic, str) and rtopic.strip():
-                            try:
-                                decoded = _json.loads(rtopic)
-                                if isinstance(decoded, list):
-                                    topics_list = [str(t) for t in decoded]
-                            except Exception:
-                                topics_list = [
-                                    s.strip() for s in rtopic.split(",") if s.strip()
-                                ]
-                        research_extras[rid6] = (topics_list, str(rsummary or ""))
-                finally:
-                    if should_close:
-                        conn.close()
-
-            if selectors_list:
-                matched_paths, type_matches = _resolve_selectors_with_kinds(
-                    repo_root, "research", selectors_list
-                )
-                ordered_paths = sorted(
-                    matched_paths,
-                    key=lambda p: (
-                        p.relative_to(research_root_res)
-                        if p.is_relative_to(research_root_res)
-                        else p
-                    ),
-                )
-            else:
-                ordered_paths = list(sel_mod._iter_paths(repo_root, "research"))
 
             not_set_r: set[str] = set()
             if explicit_status_not:
@@ -16287,11 +16959,82 @@ def _find_type_records(
                     (_rc.normalize_status(s).value or s).lower() for s in not_list_r
                 }
 
+            used_db_first = False
+            if selectors_list:
+                if _pre_resolved is not None and "research" in _pre_resolved:
+                    matched_paths, type_matches, state_by_path = _pre_resolved[
+                        "research"
+                    ]
+                    used_db_first = True
+                elif db_first_v2:
+                    matched_paths, type_matches, state_by_path = (
+                        _resolve_find_selectors_db_first(
+                            repo_root,
+                            ["research"],
+                            selectors_list,
+                            ctx=ctx,
+                            records_root_res=records_root_res,
+                            scan_repo_res=scan_repo_res,
+                        )["research"]
+                    )
+                    used_db_first = True
+                else:
+                    state_by_path = _query_by_path("research", include_fields=True)
+                    matched_paths, type_matches = _resolve_selectors_with_kinds(
+                        repo_root, "research", selectors_list
+                    )
+
+                def _research_sort_key(p: Path) -> Tuple[int, str]:
+                    ps = str(p)
+                    if ps.startswith(_rroot_res_prefix):
+                        return (0, ps[len(_rroot_res_prefix) :])
+                    return (1, ps)
+
+                ordered_paths = sorted(matched_paths, key=_research_sort_key)
+            elif db_first_v2:
+                qkw_res: Dict[str, Any] = {"include_fields": True}
+                if explicit_id and _core.is_valid_id6(explicit_id):
+                    qkw_res["id6"] = explicit_id
+                if explicit_set:
+                    qkw_res["set_id"] = explicit_set
+                    qkw_res["match_legacy_raw_set"] = True
+                if explicit_status:
+                    want_rs = (
+                        _rc.normalize_status(explicit_status).value or explicit_status
+                    )
+                    rs_vals = [want_rs]
+                    if explicit_status not in rs_vals:
+                        rs_vals.append(explicit_status)
+                    for alias, canon in _rc.STATUS_NORMALIZATIONS.items():
+                        if canon == want_rs and alias not in rs_vals:
+                            rs_vals.append(alias)
+                    qkw_res["statuses"] = rs_vals
+                if not_set_r:
+                    expanded_r_not = set(not_set_r)
+                    for alias, canon in _rc.STATUS_NORMALIZATIONS.items():
+                        if canon in not_set_r:
+                            expanded_r_not.add(alias)
+                    qkw_res["status_not"] = sorted(expanded_r_not)
+                ordered_paths, state_by_path = _db_first_type_candidates(
+                    repo_root,
+                    "research",
+                    ctx,
+                    records_root_res,
+                    scan_repo_res,
+                    **qkw_res,
+                )
+                used_db_first = True
+            else:
+                state_by_path = _query_by_path("research", include_fields=True)
+                ordered_paths = list(sel_mod._iter_paths(repo_root, "research"))
+
             res_rows: List[
                 Tuple[str, int, str, Path, _meta.State, str, Optional[str], str, str]
             ] = []
             for p in ordered_paths:
-                st = state_by_path.get(p.resolve())
+                st = state_by_path.get(p)
+                if st is None and not used_db_first:
+                    st = state_by_path.get(p.resolve())
                 if st is None or st.id_derived:
                     continue
                 parsed, _ = _rc.parse_name(p.name, repo_root=repo_root)
@@ -16299,7 +17042,7 @@ def _find_type_records(
                     continue
                 res_id = st.id6 or (parsed.id6 if parsed is not None else "")
                 set_val = st.set_id or (parsed.set_id if parsed is not None else None)
-                topics_list, r_summary = research_extras.get(res_id, ([], ""))
+                topics_list, r_summary = _research_topics_and_summary(st)
                 raw_st = (
                     st.legacy_raw_status
                     if st.legacy_raw_status is not None
@@ -16366,7 +17109,7 @@ def _find_type_records(
                 lines.append(f"{status_txt}  {id6_txt}  {disp_p}{summary}")
                 paths.append(rel_p)
 
-                clean_p = _schema.normalize_repo_path(rel_p, repo_root)
+                clean_p = _find_lexical_clean_path(rel_p, repo_root, _schema)
                 item_rec = {
                     "path": clean_p,
                     "type": "research",
@@ -16400,26 +17143,122 @@ def _find_type_records(
                             s.strip().lower() for s in str(item).split(",") if s.strip()
                         )
 
-        type_matches = []
-        if selectors_list:
-            matched_paths, type_matches = _resolve_selectors_with_kinds(
-                repo_root, artifact_type, selectors_list
-            )
-        else:
-            matched_paths = list(sel_mod._iter_paths(repo_root, artifact_type))
-
         meta_t = sel_mod._META_TYPE_FOR_RECORD.get(artifact_type)
-        state_by_path = (
-            _query_by_path(meta_t)
-            if artifact_type != "reviews" and matched_paths
-            else {}
-        )
+        type_matches = []
+        state_by_path = {}
+        used_db_first = False
+        indexed_review_paths: set[Path] = set()
+
+        if meta_t is not None and db_first_v2:
+            if selectors_list:
+                if _pre_resolved is not None and artifact_type in _pre_resolved:
+                    matched_paths, type_matches, state_by_path = _pre_resolved[
+                        artifact_type
+                    ]
+                else:
+                    matched_paths, type_matches, state_by_path = (
+                        _resolve_find_selectors_db_first(
+                            repo_root,
+                            [artifact_type],
+                            selectors_list,
+                            ctx=ctx,
+                            records_root_res=records_root_res,
+                            scan_repo_res=scan_repo_res,
+                        )[artifact_type]
+                    )
+            else:
+                qkw_other: Dict[str, Any] = {"include_fields": False}
+                if (
+                    explicit_id
+                    and artifact_type != "prompts"
+                    and _core.is_valid_id6(explicit_id)
+                ):
+                    qkw_other["id6"] = explicit_id
+                if explicit_set:
+                    qkw_other["set_id"] = explicit_set
+                    qkw_other["match_legacy_raw_set"] = True
+                if explicit_status and artifact_type != "prompts":
+                    es_clean = explicit_status.strip()
+                    es_lower = es_clean.lower()
+                    qkw_other["statuses"] = (
+                        [es_lower] if es_clean == es_lower else [es_lower, es_clean]
+                    )
+                if status_not_tokens and artifact_type != "prompts":
+                    expanded_other_not: set[str] = set()
+                    for tok_n in status_not_tokens:
+                        expanded_other_not.add(tok_n)
+                        expanded_other_not.add(tok_n.replace("_", "-"))
+                        expanded_other_not.add(tok_n.replace("-", "_"))
+                    qkw_other["status_not"] = sorted(expanded_other_not)
+                matched_paths, state_by_path = _db_first_type_candidates(
+                    repo_root,
+                    artifact_type,
+                    ctx,
+                    records_root_res,
+                    scan_repo_res,
+                    **qkw_other,
+                )
+            used_db_first = True
+        elif (
+            artifact_type == "reviews"
+            and db_first_v2
+            and not explicit_status
+            and not explicit_set
+            and not explicit_id
+        ):
+            matched_paths, type_matches, indexed_review_paths = (
+                _resolve_review_files_db_first(
+                    repo_root,
+                    selectors_list,
+                    ctx=ctx,
+                    records_root_res=records_root_res,
+                    scan_repo_res=scan_repo_res,
+                )
+            )
+            used_db_first = True
+        else:
+            if selectors_list:
+                matched_paths, type_matches = _resolve_selectors_with_kinds(
+                    repo_root, artifact_type, selectors_list
+                )
+            else:
+                matched_paths = list(sel_mod._iter_paths(repo_root, artifact_type))
+            state_by_path = (
+                _query_by_path(meta_t)
+                if artifact_type != "reviews" and matched_paths
+                else {}
+            )
 
         lines = []
         paths = []
         items = []
         for p in sorted(matched_paths):
-            st = state_by_path.get(p.resolve())
+            if artifact_type == "reviews" and p in indexed_review_paths:
+                rel = _core.repo_relative_posix(p, repo_root)
+                status = "-"
+                if status_not_tokens and "-" in status_not_tokens:
+                    continue
+                id6 = "-"
+                status_txt, id6_txt = _find_status_and_id6(
+                    artifact_type, status, id6, term
+                )
+                disp_p = _highlight_filename_matches(rel, highlight_tokens, term)
+                lines.append(f"{status_txt}  {id6_txt}  {disp_p}")
+                paths.append(rel)
+                clean_p = _find_lexical_clean_path(rel, repo_root, _schema)
+                items.append(
+                    {
+                        "path": clean_p,
+                        "type": artifact_type,
+                        "id6": id6,
+                        "status": status,
+                    }
+                )
+                continue
+
+            st = state_by_path.get(p)
+            if st is None and not used_db_first:
+                st = state_by_path.get(p.resolve())
             if st is None:
                 try:
                     content = p.read_text(encoding="utf-8")
@@ -16475,7 +17314,7 @@ def _find_type_records(
             lines.append(f"{status_txt}  {id6_txt}  {disp_p}{desc_suffix}")
             paths.append(rel)
 
-            clean_p = _schema.normalize_repo_path(rel, repo_root)
+            clean_p = _find_lexical_clean_path(rel, repo_root, _schema)
             item_rec = {
                 "path": clean_p,
                 "type": artifact_type,
@@ -17110,8 +17949,48 @@ def _run_find_impl(
     )
     all_matches: List[_FindMatch] = []
     all_items: List[Dict[str, Any]] = []
+    pre_resolved: Optional[
+        Dict[str, Tuple[List[Path], List[_FindMatch], Dict[Path, Any]]]
+    ] = None
+    if selectors and len(types) > 1:
+        from agent_workflows import artifact_meta as _batch_meta
+        from agent_workflows import selectors as _batch_sel
+
+        indexed_types = [t for t in types if t in _batch_sel._META_TYPE_FOR_RECORD]
+        if (
+            indexed_types
+            and not _batch_sel._INCLUDE_IGNORED_DIRS
+            and _batch_sel._MAX_DEPTH is None
+        ):
+            repo_root_res = Path(repo_root).resolve()
+            batch_ctx = _batch_meta.legacy_context(repo_root_res)
+            batch_records_root = Path(batch_ctx.logical_roots["records"])
+            if (batch_records_root / "meta").is_dir():
+                batch_records_root_res = batch_records_root.resolve()
+                batch_scan_repo = _batch_meta._scan_repo_root(
+                    batch_ctx, batch_records_root
+                )
+                batch_scan_repo_res = (
+                    batch_scan_repo.resolve() if batch_scan_repo is not None else None
+                )
+                pre_resolved = _resolve_find_selectors_db_first(
+                    repo_root_res,
+                    indexed_types,
+                    selectors,
+                    ctx=batch_ctx,
+                    records_root_res=batch_records_root_res,
+                    scan_repo_res=batch_scan_repo_res,
+                )
+
     for t in types:
-        res = _find_type_records(repo_root, t, selectors, explicit_flags, term)
+        res = _find_type_records(
+            repo_root,
+            t,
+            selectors,
+            explicit_flags,
+            term,
+            _pre_resolved=pre_resolved,
+        )
         lines, paths, matches = res[0], res[1], res[2]
         all_lines.extend(lines)
         all_paths.extend(paths)
