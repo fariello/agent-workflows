@@ -1181,6 +1181,78 @@ def _state_matches_status(st: Any, tok: str, record_type: str) -> bool:
     return len(toks) == 1 and toks[0] == tok
 
 
+def resolve_path_selector(repo_root: Path, selector: str) -> Optional[Path]:
+    """Resolve a direct or records-relative path selector to an existing file path.
+
+    Accepts:
+      1. Existing absolute paths, or non-traversing cwd-relative / repo-relative paths.
+      2. Relative records-root tokens (``plans/pending/...``, ``records/plans/pending/...``,
+         ``.aw/records/...``) by stripping an optional leading ``.aw/records/`` or ``records/``
+         prefix, joining onto ``project_context.project_records_dir(repo_root).resolve()``,
+         and verifying the resolved target stays strictly inside ``records_dir`` (refusing
+         ``..`` traversal and symlink escapes).
+    """
+    tok = (selector or "").strip()
+    if not tok:
+        return None
+    cand = Path(tok)
+    if cand.is_absolute():
+        try:
+            if cand.is_file():
+                return cand.resolve()
+        except OSError:
+            pass
+        return None
+
+    norm_tok = tok.replace("\\", "/")
+    while norm_tok.startswith("./"):
+        norm_tok = norm_tok[2:]
+    if ".." in Path(norm_tok).parts:
+        return None
+
+    try:
+        cwd_res: Optional[Path] = Path.cwd().resolve()
+    except OSError:
+        cwd_res = None
+    try:
+        repo_res: Optional[Path] = Path(repo_root).resolve()
+    except OSError:
+        repo_res = None
+
+    for direct, anchor in ((cand, cwd_res), (repo_root / tok, repo_res)):
+        try:
+            if direct.is_file():
+                direct_res = direct.resolve()
+                if anchor is None or direct_res.is_relative_to(anchor):
+                    return direct_res
+        except OSError:
+            continue
+
+    stripped = norm_tok
+    if stripped.startswith(".aw/records/"):
+        stripped = stripped[len(".aw/records/") :]
+    elif stripped.startswith("records/"):
+        stripped = stripped[len("records/") :]
+    stripped = stripped.lstrip("/")
+    if not stripped or ".." in Path(stripped).parts:
+        return None
+
+    try:
+        from agent_workflows import project_context as _proj_ctx
+
+        records_dir = _proj_ctx.project_records_dir(repo_root).resolve()
+        rec_cand = (records_dir / stripped).resolve()
+        if (
+            rec_cand != records_dir
+            and rec_cand.is_relative_to(records_dir)
+            and rec_cand.is_file()
+        ):
+            return rec_cand
+    except Exception:
+        pass
+    return None
+
+
 def resolve(
     repo_root: Path,
     record_type: str,
@@ -1271,18 +1343,8 @@ def resolve(
 
     def _hits_for(kind: str) -> List[Path]:
         if kind == MATCH_PATH:
-            cand = Path(tok)
-            if not cand.is_absolute():
-                cand_rel = repo_root / tok
-            else:
-                cand_rel = cand
-            for c in {cand, cand_rel}:
-                try:
-                    if c.is_file():
-                        return [c.resolve()]
-                except OSError:
-                    continue
-            return []
+            resolved_path = resolve_path_selector(repo_root, tok)
+            return [resolved_path] if resolved_path is not None else []
         if kind == MATCH_ID6:
             if not _core.ID6_RE.match(tok):
                 return []

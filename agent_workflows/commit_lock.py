@@ -302,7 +302,42 @@ def commit_isolated(
     directory without creating an isolated worktree. This guard is defense for a direct caller,
     since ``offer_commit`` refuses a directory first.
     """
-    rel = [str(p) for p in paths if str(p).strip()]
+    raw_paths = [str(p).strip() for p in paths if str(p).strip()]
+    if not raw_paths:
+        return IsolatedCommitResult(ISO_NOTHING, None, "no paths requested")
+
+    # Refuse out-of-repo absolute paths and '..' traversals BEFORE directory checks or creating
+    # an isolated worktree (defense-in-depth for direct callers, alongside offer_commit).
+    root_res = repo_root.resolve()
+    outside_paths: list[str] = []
+    rel: list[str] = []
+    seen_rel: dict[str, None] = {}
+    for s in raw_paths:
+        pp = Path(s)
+        if ".." in pp.parts:
+            outside_paths.append(s)
+            continue
+        candidate = pp if pp.is_absolute() else (root_res / pp)
+        try:
+            resolved = candidate.resolve()
+            resolved.relative_to(root_res)
+        except (ValueError, OSError):
+            outside_paths.append(s)
+            continue
+        norm = (
+            resolved.relative_to(root_res).as_posix()
+            if pp.is_absolute()
+            else pp.as_posix()
+        )
+        if norm and norm not in seen_rel:
+            seen_rel[norm] = None
+            rel.append(norm)
+    if outside_paths:
+        return IsolatedCommitResult(
+            ISO_ERROR,
+            None,
+            f"refusing path(s) outside repository {root_res}: {', '.join(outside_paths)}",
+        )
     if not rel:
         return IsolatedCommitResult(ISO_NOTHING, None, "no paths requested")
 

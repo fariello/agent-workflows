@@ -22,6 +22,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import pytest
+
 from agent_workflows import (
     ipd_lifecycle,
     lane_containment,
@@ -1095,6 +1097,1073 @@ class CompanionPlanProductionTests(unittest.TestCase):
                 self.assertEqual(again, staged)
                 self.assertFalse(staged.exists())
                 self.assertTrue(moved.is_file())
+
+
+def _provision_custom_unregistered_companion(
+    td_path: Path,
+) -> tuple[Path, Path, dict[str, str]]:
+    """Provision a target repo and an unregistered, non-sibling custom companion repo."""
+    import json
+    from tests.test_companion_runner_integration import _make_env
+
+    env = _make_env(td_path)
+    target = td_path / "target_app"
+    custom_comp = td_path / "elsewhere" / "custom_companion_store"
+    target.mkdir(parents=True, exist_ok=True)
+    custom_comp.mkdir(parents=True, exist_ok=True)
+
+    for repo, email, name in (
+        (target, "target-dev@example.com", "Target Dev"),
+        (custom_comp, "comp-dev@example.com", "Companion Dev"),
+    ):
+        subprocess.run(["git", "-C", str(repo), "init", "-q"], env=env, check=True)
+        subprocess.run(
+            ["git", "-C", str(repo), "config", "user.email", email],
+            env=env,
+            check=True,
+        )
+        subprocess.run(
+            ["git", "-C", str(repo), "config", "user.name", name],
+            env=env,
+            check=True,
+        )
+
+    (target / "app.py").write_text("VALUE = 1\n", encoding="utf-8")
+    (target / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+    (target / ".aw" / ".gitignore").write_text(
+        "/config/local.json\n/state/\n/records/\n", encoding="utf-8"
+    )
+    (target / ".aw" / "config" / "project.json").write_text(
+        json.dumps(
+            {
+                "schema_version": 2,
+                "preset": "public-target-private-companion",
+                "delivery_mode": "tracked",
+                "records_backend": "companion",
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    (target / ".aw" / "config" / "local.json").write_text(
+        json.dumps(
+            {
+                "schema_version": 2,
+                "companion_dir": str(custom_comp),
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    _commit_in_repo(
+        target,
+        ["app.py", ".aw/.gitignore", ".aw/config/project.json"],
+        "init target with custom companion",
+        env,
+    )
+
+    (custom_comp / ".gitignore").write_text(".aw/state/runtime/\n", encoding="utf-8")
+    (custom_comp / "records" / "plans" / "pending").mkdir(parents=True, exist_ok=True)
+    (custom_comp / "records" / "meta").mkdir(parents=True, exist_ok=True)
+    (custom_comp / "records" / ".gitkeep").write_text("", encoding="utf-8")
+    _commit_in_repo(
+        custom_comp,
+        [".gitignore", "records/.gitkeep"],
+        "init custom companion",
+        env,
+    )
+    return target, custom_comp, env
+
+
+@pytest.mark.core
+class TestCompanionMetadataSelectorsAndLocking(unittest.TestCase):
+    """Fast behavioral tests for IPD mmuv3v across companion repos and commit containment."""
+
+    def test_custom_companion_self_commit_mixed_partition_and_out_of_repo_refusal(
+        self,
+    ) -> None:
+        import argparse
+        import contextlib
+        import io
+        import os
+        from agent_workflows import (
+            cli,
+            commit_lock,
+            git_commit_helper,
+            project_context,
+            status_set,
+        )
+
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td).resolve()
+            target, custom_comp, env = _provision_custom_unregistered_companion(td_path)
+            unrelated_cwd = td_path / "unrelated_cwd"
+            unrelated_cwd.mkdir()
+            with _patched_env(env):
+                plan_path = _write_conforming_plan(
+                    target, id6="cst101", slug="custom-self-commit", status="reviewed"
+                )
+                self.assertTrue(plan_path.resolve().is_relative_to(custom_comp))
+                _commit_in_repo(
+                    custom_comp,
+                    [
+                        f"records/plans/pending/{plan_path.name}",
+                        "records/meta/cst101.jsonl",
+                    ],
+                    "seed reviewed custom companion plan",
+                    env,
+                )
+
+                # Confirm custom non-sibling companion is genuinely unregistered from unrelated cwd.
+                prev_cwd = os.getcwd()
+                try:
+                    os.chdir(unrelated_cwd)
+                    self.assertIsNone(project_context.record_owner_root(plan_path))
+                    target_head_before = _git_head(target, env)
+                    comp_head_before = _git_head(custom_comp, env)
+
+                    out_buf, err_buf = io.StringIO(), io.StringIO()
+                    with (
+                        contextlib.redirect_stdout(out_buf),
+                        contextlib.redirect_stderr(err_buf),
+                    ):
+                        rc = cli.main(
+                            [
+                                "ipd",
+                                "set",
+                                "approved",
+                                "cst101",
+                                "--by-human",
+                                "--yes",
+                                "--dir",
+                                str(target),
+                            ]
+                        )
+                    self.assertEqual(rc, 0, out_buf.getvalue() + err_buf.getvalue())
+                    self.assertEqual(_git_head(target, env), target_head_before)
+                    self.assertNotEqual(_git_head(custom_comp, env), comp_head_before)
+                    comp_status = subprocess.run(
+                        ["git", "-C", str(custom_comp), "status", "--porcelain"],
+                        env=env,
+                        capture_output=True,
+                        text=True,
+                        check=True,
+                    ).stdout.strip()
+                    self.assertEqual(comp_status, "", comp_status)
+                finally:
+                    os.chdir(prev_cwd)
+
+                # Mixed-repo batch: one target-repo file and one custom-companion file commit independently.
+                target_note = target / "mixed_note.txt"
+                target_note.write_text("target side\n", encoding="utf-8")
+                comp_note = custom_comp / "records" / "mixed_comp.txt"
+                comp_note.write_text("companion side\n", encoding="utf-8")
+                t_before = _git_head(target, env)
+                c_before = _git_head(custom_comp, env)
+                out_mix = io.StringIO()
+                with contextlib.redirect_stdout(out_mix):
+                    status_set._offer_self_commit(
+                        argparse.Namespace(
+                            commit=True,
+                            yes=False,
+                            no_commit=False,
+                            agent=False,
+                            json=False,
+                            as_agent=False,
+                        ),
+                        target,
+                        ["mixed_note.txt", str(comp_note)],
+                        "approved",
+                        "plans",
+                    )
+                self.assertNotEqual(_git_head(target, env), t_before)
+                self.assertNotEqual(_git_head(custom_comp, env), c_before)
+                self.assertEqual(
+                    subprocess.run(
+                        ["git", "-C", str(target), "status", "--porcelain"],
+                        env=env,
+                        capture_output=True,
+                        text=True,
+                        check=True,
+                    ).stdout.strip(),
+                    "",
+                )
+                self.assertEqual(
+                    subprocess.run(
+                        ["git", "-C", str(custom_comp), "status", "--porcelain"],
+                        env=env,
+                        capture_output=True,
+                        text=True,
+                        check=True,
+                    ).stdout.strip(),
+                    "",
+                )
+
+                # Direct out-of-repo absolute path and '..' traversal refusal in offer_commit & commit_isolated.
+                outside_file = td_path / "outside_secret.txt"
+                outside_file.write_text("outside\n", encoding="utf-8")
+                t_head = _git_head(target, env)
+                before_siblings = {p.name for p in target.parent.iterdir()}
+
+                for bad_path in (str(outside_file), "../outside_secret.txt"):
+                    oc_res = git_commit_helper.offer_commit(
+                        target, [bad_path], message="bad", assume_yes=True
+                    )
+                    self.assertEqual(oc_res.status, git_commit_helper.STATUS_ERROR)
+                    self.assertIn("outside repository", oc_res.message)
+
+                    iso_res = commit_lock.commit_isolated(
+                        target, [bad_path], message="bad"
+                    )
+                    self.assertEqual(iso_res.status, commit_lock.ISO_ERROR)
+                    self.assertIn("outside repository", iso_res.detail)
+
+                self.assertEqual(_git_head(target, env), t_head)
+                self.assertEqual(
+                    subprocess.run(
+                        ["git", "-C", str(target), "diff", "--cached", "--name-only"],
+                        env=env,
+                        capture_output=True,
+                        text=True,
+                        check=True,
+                    ).stdout.strip(),
+                    "",
+                )
+                self.assertEqual(
+                    {p.name for p in target.parent.iterdir()}, before_siblings
+                )
+
+    def test_companion_writer_lock_vs_finalize_and_retire_orchestrator_contention(
+        self,
+    ) -> None:
+        import json
+        import sys
+        from unittest import mock
+        from agent_workflows import commit_lock
+
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td).resolve()
+            target, companion, env = _provision_companion_repos(td_path)
+            with _patched_env(env):
+                # Seed child plan (executed) + orchestrator (approved) + another child (approved).
+                child_done = _write_conforming_plan(
+                    target,
+                    id6="lck001",
+                    setid="lckset",
+                    order=1,
+                    slug="child-done",
+                    status="executed",
+                    disposition="executed",
+                    performed=True,
+                )
+                orch_path = _write_orchestrator_plan(
+                    target,
+                    id6="lck000",
+                    child_id6="lck001",
+                    setid="lckset",
+                    slug="orch",
+                )
+                plan_path = _write_conforming_plan(
+                    target,
+                    id6="lck002",
+                    setid="lckrun",
+                    order=1,
+                    slug="finalize-target",
+                    status="approved",
+                    performed=True,
+                )
+                _commit_in_repo(
+                    companion,
+                    [
+                        f"records/plans/executed/{child_done.name}",
+                        "records/meta/lck001.jsonl",
+                        f"records/plans/pending/{orch_path.name}",
+                        "records/meta/lck000.jsonl",
+                        f"records/plans/pending/{plan_path.name}",
+                        "records/meta/lck002.jsonl",
+                    ],
+                    "seed lock contention fixtures",
+                    env,
+                )
+
+                rc_begin, msg_begin = oc_runipd.driver_begin(
+                    target, "lck002", "test-agent", isolated=False
+                )
+                self.assertEqual(rc_begin, 0, msg_begin)
+                (target / "app.py").write_text("VALUE = 9\n", encoding="utf-8")
+                _commit_in_repo(target, ["app.py"], "work(lck002): update app", env)
+
+                # Verify canonical sorted lock roots ordering.
+                expected_order = sorted(
+                    {target.resolve(), companion.resolve()}, key=lambda p: p.as_posix()
+                )
+                self.assertEqual(
+                    ipd_lifecycle._finalize_lock_roots(target, companion),
+                    expected_order,
+                )
+
+                # Hold the shared companion writer lock from a distinct live PID.
+                sleeper = subprocess.Popen(
+                    [sys.executable, "-c", "import time; time.sleep(30)"]
+                )
+                comp_lock = commit_lock.lock_path(companion)
+                target_lock = commit_lock.lock_path(target)
+                try:
+                    comp_lock.parent.mkdir(parents=True, exist_ok=True)
+                    comp_lock.write_text(
+                        json.dumps(
+                            {
+                                "owner": "git_commit_helper.offer_commit",
+                                "pid": sleeper.pid,
+                                "timestamp": "2026-11-24T00:00:00+00:00",
+                            }
+                        ),
+                        encoding="utf-8",
+                    )
+
+                    with (
+                        mock.patch.object(
+                            ipd_lifecycle, "FINALIZE_LOCK_WAIT_SECONDS", 0.05
+                        ),
+                        mock.patch.object(
+                            ipd_lifecycle, "FINALIZE_LOCK_POLL_SECONDS", 0.01
+                        ),
+                    ):
+                        res_fin = ipd_lifecycle.finalize(
+                            target,
+                            plan_path,
+                            "test/model",
+                            "blocked finalize",
+                            apply=True,
+                            env=env,
+                        )
+                        self.assertEqual(
+                            res_fin.exit_code, ipd_lifecycle.EXIT_CANNOT_RUN
+                        )
+                        self.assertIn(str(sleeper.pid), res_fin.message)
+                        # Any target lock acquired before companion lock failed must be rolled back.
+                        self.assertFalse(target_lock.exists())
+                        self.assertTrue(comp_lock.exists())
+
+                        res_ret = ipd_lifecycle.retire_orchestrator(
+                            target,
+                            orch_path,
+                            "test/model",
+                            setid="lckset",
+                            apply=True,
+                            env=env,
+                        )
+                        self.assertEqual(
+                            res_ret.exit_code, ipd_lifecycle.EXIT_CANNOT_RUN
+                        )
+                        self.assertIn(str(sleeper.pid), res_ret.message)
+                        self.assertFalse(target_lock.exists())
+                        self.assertTrue(comp_lock.exists())
+                finally:
+                    sleeper.terminate()
+                    sleeper.wait(timeout=5)
+                    if comp_lock.exists():
+                        comp_lock.unlink()
+
+                # Once the companion writer lock is released, finalize succeeds and releases both locks.
+                res_ok = ipd_lifecycle.finalize(
+                    target,
+                    plan_path,
+                    "test/model",
+                    "unblocked finalize",
+                    apply=True,
+                    env=env,
+                )
+                self.assertEqual(
+                    res_ok.exit_code, ipd_lifecycle.EXIT_OK, res_ok.message
+                )
+                self.assertFalse(target_lock.exists())
+                self.assertFalse(comp_lock.exists())
+
+    def test_delegate_plan_executed_routes_to_staged_companion_lane_plan(self) -> None:
+        import contextlib
+        import io
+        from agent_workflows import cli
+
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td).resolve()
+            target, companion, env = _provision_companion_repos(td_path)
+            with _patched_env(env):
+                plan_path = _write_conforming_plan(
+                    target, id6="dlg101", slug="delegated-lane", status="approved"
+                )
+                comp_head_before = _commit_in_repo(
+                    companion,
+                    [
+                        f"records/plans/pending/{plan_path.name}",
+                        "records/meta/dlg101.jsonl",
+                    ],
+                    "seed dlg101",
+                    env,
+                )
+
+                rc_begin, msg_begin = oc_runipd.driver_begin(
+                    target, "dlg101", "test-agent", isolated=True
+                )
+                self.assertEqual(rc_begin, 0, msg_begin)
+
+                wt, _handle = _add_lane_worktree(target, "dlg101", env)
+                staged_plan = lane_containment.resolve_companion_lane_path(
+                    wt, plan_path, repo=target, overwrite=True
+                )
+                self.assertIsNotNone(staged_plan)
+                assert staged_plan is not None
+                self.assertTrue(staged_plan.is_file())
+
+                # Edit target code in lane and mark only the staged lane copy performed/pass.
+                (wt / "app.py").write_text("VALUE = 42\n", encoding="utf-8")
+                _commit_in_repo(wt, ["app.py"], "work(dlg101): set VALUE = 42", env)
+                txt = staged_plan.read_text(encoding="utf-8")
+                txt = (
+                    txt.replace("- [ ] E-01 ", "- [x] E-01 ", 1)
+                    .replace(
+                        "  - Execution state: pending",
+                        "  - Execution state: performed",
+                        1,
+                    )
+                    .replace(
+                        "- [ ] V-01 validates E-01", "- [x] V-01 validates E-01", 1
+                    )
+                    .replace(
+                        "  - Observed evidence:\n",
+                        "  - Observed evidence: verified in lane.\n",
+                        1,
+                    )
+                    .replace("  - Result: pending", "  - Result: pass", 1)
+                )
+                staged_plan.write_text(txt, encoding="utf-8")
+
+                out_buf, err_buf = io.StringIO(), io.StringIO()
+                with (
+                    contextlib.redirect_stdout(out_buf),
+                    contextlib.redirect_stderr(err_buf),
+                ):
+                    rc = cli.main(
+                        [
+                            "ipd",
+                            "set",
+                            "executed",
+                            "dlg101",
+                            "--actor",
+                            "test/model",
+                            "--message",
+                            "delegated lane finalize",
+                            "--dir",
+                            str(wt),
+                        ]
+                    )
+                self.assertEqual(rc, 0, out_buf.getvalue() + err_buf.getvalue())
+
+                # Staged lane copy moved to executed/, while live companion repo stayed untouched.
+                staged_exec = (
+                    wt / ".aw" / "records" / "plans" / "executed" / plan_path.name
+                )
+                self.assertTrue(staged_exec.is_file())
+                self.assertFalse(staged_plan.exists())
+                assert_field(staged_exec, "status", "executed")
+                self.assertTrue(plan_path.is_file())
+                self.assertEqual(_git_head(companion, env), comp_head_before)
+
+    def test_finalize_transaction_target_allowlist_companion_identity_and_run_record_exact(
+        self,
+    ) -> None:
+        import json
+
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td).resolve()
+            target, companion, env = _provision_companion_repos(td_path)
+            # Configure distinct git identities in target vs companion, and strip GIT_* overrides
+            # so agent_commit_identity reads git config from tx_git_root.
+            subprocess.run(
+                ["git", "-C", str(target), "config", "user.name", "Target Maintainer"],
+                env=env,
+                check=True,
+            )
+            subprocess.run(
+                [
+                    "git",
+                    "-C",
+                    str(target),
+                    "config",
+                    "user.email",
+                    "target-id@example.com",
+                ],
+                env=env,
+                check=True,
+            )
+            subprocess.run(
+                [
+                    "git",
+                    "-C",
+                    str(companion),
+                    "config",
+                    "user.name",
+                    "Companion Maintainer",
+                ],
+                env=env,
+                check=True,
+            )
+            subprocess.run(
+                [
+                    "git",
+                    "-C",
+                    str(companion),
+                    "config",
+                    "user.email",
+                    "companion-id@example.com",
+                ],
+                env=env,
+                check=True,
+            )
+
+            # Put a target-only leak allowlist entry permitting a synthetic username token
+            # that leak_sanitizer auto-flags via USER env when unallowlisted.
+            fin_env = dict(env)
+            for k in (
+                "GIT_AUTHOR_NAME",
+                "GIT_AUTHOR_EMAIL",
+                "GIT_COMMITTER_NAME",
+                "GIT_COMMITTER_EMAIL",
+            ):
+                fin_env.pop(k, None)
+            sentinel_user = "xcompallowuser99"
+            fin_env["USER"] = sentinel_user
+            allowlist_file = target / ".aw" / "config" / "local-leaks-allowlist.toml"
+            allowlist_file.write_text(
+                f'allow_line_substrings = ["{sentinel_user}"]\n', encoding="utf-8"
+            )
+            _commit_in_repo(
+                target,
+                [".aw/config/local-leaks-allowlist.toml"],
+                "add target leak allowlist",
+                env,
+            )
+
+            import os
+            from unittest import mock
+
+            with mock.patch.dict(os.environ, fin_env, clear=True):
+                plan_path = _write_conforming_plan(
+                    target,
+                    id6="fin301",
+                    slug="ctx-identity-runs",
+                    status="approved",
+                    performed=True,
+                )
+                _commit_in_repo(
+                    companion,
+                    [
+                        f"records/plans/pending/{plan_path.name}",
+                        "records/meta/fin301.jsonl",
+                    ],
+                    "seed fin301",
+                    env,
+                )
+
+                rc_begin, msg_begin = oc_runipd.driver_begin(
+                    target, "fin301", "test-agent", isolated=False
+                )
+                self.assertEqual(rc_begin, 0, msg_begin)
+
+                # Our commit modifies app.py; a peer commit modifies both app.py and foreign.py.
+                (target / "app.py").write_text("VALUE = 10\n", encoding="utf-8")
+                own_sha = _commit_in_repo(
+                    target, ["app.py"], "work(fin301): set VALUE = 10", env
+                )
+                (target / "app.py").write_text("VALUE = 11\n", encoding="utf-8")
+                (target / "foreign.py").write_text("PEER = True\n", encoding="utf-8")
+                _commit_in_repo(
+                    target,
+                    ["app.py", "foreign.py"],
+                    "peer commit touching shared file",
+                    env,
+                )
+
+                # Write run outcome under companion/records/runs/ (absent under target/.aw/records/runs/).
+                outcomes_dir = (
+                    companion
+                    / "records"
+                    / "runs"
+                    / "run-20261124T120000Z-301"
+                    / "outcomes"
+                )
+                outcomes_dir.mkdir(parents=True, exist_ok=True)
+                (outcomes_dir / "01-fin301.json").write_text(
+                    json.dumps(
+                        {
+                            "id6": "fin301",
+                            "commits": [own_sha],
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                self.assertFalse((target / ".aw" / "records" / "runs").exists())
+
+                res = ipd_lifecycle.finalize(
+                    target,
+                    plan_path,
+                    "test/model",
+                    f"finalized for {sentinel_user}",
+                    apply=True,
+                    env=fin_env,
+                )
+                self.assertEqual(res.exit_code, ipd_lifecycle.EXIT_OK, res.message)
+                self.assertEqual(
+                    res.evidence.get("attribution_source"), "run-record-exact"
+                )
+
+                # Companion commit must use companion git identity (+aw tagged), not target identity.
+                ce = subprocess.run(
+                    ["git", "-C", str(companion), "log", "-1", "--format=%ce"],
+                    env=fin_env,
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                ).stdout.strip()
+                self.assertEqual(ce, "companion-id+aw@example.com")
+                self.assertFalse(_target_has_aw_records(target, fin_env))
+
+    def test_dirty_companion_orchestrator_refusal_and_orch_log_self_commit(
+        self,
+    ) -> None:
+        import contextlib
+        import io
+        from agent_workflows import artifact_meta, cli
+
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td).resolve()
+            target, companion, env = _provision_companion_repos(td_path)
+            records_root = companion / "records"
+            with _patched_env(env):
+                c1 = _write_conforming_plan(
+                    target, id6="chd101", setid="orcset", order=1, slug="c1"
+                )
+                c2 = _write_conforming_plan(
+                    target, id6="chd102", setid="orcset", order=2, slug="c2"
+                )
+                c3 = _write_conforming_plan(
+                    target, id6="chd103", setid="orcset", order=3, slug="c3"
+                )
+                orch = _write_orchestrator_plan(
+                    target,
+                    id6="orc101",
+                    child_id6="chd101",
+                    setid="orcset",
+                    slug="orch",
+                )
+                _commit_in_repo(
+                    companion,
+                    [
+                        f"records/plans/pending/{c1.name}",
+                        "records/meta/chd101.jsonl",
+                        f"records/plans/pending/{c2.name}",
+                        "records/meta/chd102.jsonl",
+                        f"records/plans/pending/{c3.name}",
+                        "records/meta/chd103.jsonl",
+                        f"records/plans/pending/{orch.name}",
+                        "records/meta/orc101.jsonl",
+                    ],
+                    "seed companion orchestrator and children",
+                    env,
+                )
+                orch_log = records_root / "meta" / "orc101.jsonl"
+                orch_log_baseline = orch_log.read_text(encoding="utf-8")
+
+                # 1. Dirty orchestrator .ipd.md file in companion repo -> skip orchestrator update.
+                orig_orch_text = orch.read_text(encoding="utf-8")
+                orch.write_text(orig_orch_text + "\n<!-- dirty -->\n", encoding="utf-8")
+                out1 = io.StringIO()
+                with contextlib.redirect_stdout(out1):
+                    rc1 = cli.main(
+                        [
+                            "ipd",
+                            "set",
+                            "superseded",
+                            "chd101",
+                            "--message",
+                            "retire c1",
+                            "--no-commit",
+                            "--dir",
+                            str(target),
+                        ]
+                    )
+                self.assertEqual(rc1, 0, out1.getvalue())
+                self.assertIn("has uncommitted changes", out1.getvalue())
+                self.assertEqual(
+                    orch_log.read_text(encoding="utf-8"), orch_log_baseline
+                )
+                orch.write_text(orig_orch_text, encoding="utf-8")
+
+                # 2. Dirty orchestrator meta/<id6>.jsonl log in companion repo -> skip orchestrator update.
+                dirty_res = artifact_meta.append(
+                    "orc101",
+                    [{"op": "note", "message": "dirty uncommitted log entry"}],
+                    project_context=artifact_meta.legacy_context(target),
+                    actor={"tool": "test"},
+                )
+                self.assertTrue(dirty_res.get("committed"), dirty_res)
+                orch_log_dirty = orch_log.read_text(encoding="utf-8")
+                out2 = io.StringIO()
+                with contextlib.redirect_stdout(out2):
+                    rc2 = cli.main(
+                        [
+                            "ipd",
+                            "set",
+                            "not-executed",
+                            "chd102",
+                            "--message",
+                            "retire c2",
+                            "--no-commit",
+                            "--dir",
+                            str(target),
+                        ]
+                    )
+                self.assertEqual(rc2, 0, out2.getvalue())
+                self.assertIn("has uncommitted changes", out2.getvalue())
+                self.assertEqual(orch_log.read_text(encoding="utf-8"), orch_log_dirty)
+                orch_log.write_text(orch_log_baseline, encoding="utf-8")
+
+                # Clean out c1/c2 uncommitted moves in companion before testing clean self-commit on c3.
+                subprocess.run(
+                    ["git", "-C", str(companion), "add", "-A"], env=env, check=True
+                )
+                subprocess.run(
+                    ["git", "-C", str(companion), "commit", "-m", "checkpoint c1 c2"],
+                    env=env,
+                    check=True,
+                )
+
+                # 3. Clean companion orchestrator + --yes -> note appended AND meta/orc101.jsonl self-committed.
+                out3 = io.StringIO()
+                with contextlib.redirect_stdout(out3):
+                    rc3 = cli.main(
+                        [
+                            "ipd",
+                            "set",
+                            "superseded",
+                            "chd103",
+                            "--message",
+                            "retire c3",
+                            "--yes",
+                            "--dir",
+                            str(target),
+                        ]
+                    )
+                self.assertEqual(rc3, 0, out3.getvalue())
+                self.assertNotIn("has uncommitted changes", out3.getvalue())
+                self.assertIn("chd103", orch_log.read_text(encoding="utf-8"))
+                committed_files = subprocess.run(
+                    [
+                        "git",
+                        "-C",
+                        str(companion),
+                        "show",
+                        "--format=",
+                        "--name-only",
+                        "HEAD",
+                    ],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                ).stdout.splitlines()
+                self.assertIn("records/meta/orc101.jsonl", committed_files)
+                self.assertEqual(
+                    subprocess.run(
+                        ["git", "-C", str(companion), "status", "--porcelain"],
+                        env=env,
+                        capture_output=True,
+                        text=True,
+                        check=True,
+                    ).stdout.strip(),
+                    "",
+                )
+                _ = artifact_meta.history(
+                    "orc101", project_context=artifact_meta.legacy_context(target)
+                )
+
+    def test_companion_rewrite_citations_custom_staleness_and_head_probe(self) -> None:
+        import argparse
+        import contextlib
+        import io
+        import os
+        from agent_workflows import artifact_meta, cli, status_set
+
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td).resolve()
+            target, custom_comp, env = _provision_custom_unregistered_companion(td_path)
+            unrelated_cwd = td_path / "other_cwd"
+            unrelated_cwd.mkdir()
+            with _patched_env(env):
+                # 1. --rewrite-citations rewrites logical .aw/records/... Scope-Paths in companion plans.
+                plan_a = _write_conforming_plan(
+                    target, id6="cit101", setid="citset", order=1, slug="cited-plan"
+                )
+                plan_b = Path(
+                    RecordBuilder(target).plan(
+                        title="Citing plan",
+                        author="tester",
+                        when="2026-11-24",
+                        set="citset",
+                        order=2,
+                        slug="citing-plan",
+                        id6="cit102",
+                        status="draft",
+                        scope_paths=f"app.py, .aw/records/plans/pending/{plan_a.name}",
+                        item_dependencies="none",
+                        priority="medium",
+                        work_kind="chore",
+                    )
+                )
+                _commit_in_repo(
+                    custom_comp,
+                    [
+                        f"records/plans/pending/{plan_a.name}",
+                        "records/meta/cit101.jsonl",
+                        f"records/plans/pending/{plan_b.name}",
+                        "records/meta/cit102.jsonl",
+                    ],
+                    "seed citation pair",
+                    env,
+                )
+
+                out_cit = io.StringIO()
+                with contextlib.redirect_stdout(out_cit):
+                    rc_cit = cli.main(
+                        [
+                            "ipd",
+                            "set",
+                            "superseded",
+                            "cit101",
+                            "--rewrite-citations",
+                            "--no-commit",
+                            "--dir",
+                            str(target),
+                        ]
+                    )
+                self.assertEqual(rc_cit, 0, out_cit.getvalue())
+                st_b = artifact_meta.read(
+                    "cit102", project_context=artifact_meta.legacy_context(target)
+                )
+                scope_b = st_b.fields.get("scope_paths") or []
+                self.assertIn(f".aw/records/plans/superseded/{plan_a.name}", scope_b)
+
+                # 2. Custom non-sibling companion review staleness evaluated against custom_comp git root.
+                plan_s = _write_conforming_plan(
+                    target,
+                    id6="stl101",
+                    setid="stlset",
+                    order=1,
+                    slug="stale-custom",
+                    status="reviewed",
+                )
+                review_sha = _commit_in_repo(
+                    custom_comp,
+                    [
+                        f"records/plans/pending/{plan_s.name}",
+                        "records/meta/stl101.jsonl",
+                    ],
+                    "plan-review: stl101",
+                    env,
+                )
+                plan_s.write_text(
+                    plan_s.read_text(encoding="utf-8").replace(
+                        "- [ ] E-01 ", "- [ ] E-01 Substantively revised step: ", 1
+                    ),
+                    encoding="utf-8",
+                )
+                _commit_in_repo(
+                    custom_comp,
+                    [f"records/plans/pending/{plan_s.name}"],
+                    "edit stl101 after review",
+                    env,
+                )
+
+                # 3. Same-status HEAD probe on custom companion uses git-relative rel against custom_comp.
+                plan_h = _write_conforming_plan(
+                    target,
+                    id6="hed101",
+                    setid="hedset",
+                    order=1,
+                    slug="head-probe",
+                    status="to-review",
+                )
+                _commit_in_repo(
+                    custom_comp,
+                    [
+                        f"records/plans/pending/{plan_h.name}",
+                        "records/meta/hed101.jsonl",
+                    ],
+                    "commit hed101 at to-review",
+                    env,
+                )
+                # Untooled edit on disk: mirror status changed to reviewed while HEAD still says to-review.
+                plan_h.write_text(
+                    plan_h.read_text(encoding="utf-8").replace(
+                        "status: to-review", "status: reviewed", 1
+                    ),
+                    encoding="utf-8",
+                )
+
+                prev_cwd = os.getcwd()
+                try:
+                    os.chdir(unrelated_cwd)
+                    rec_s = status_set.read_artifact_record(
+                        plan_s, target, default_type="plans"
+                    )
+                    assert rec_s is not None
+                    prep_s = status_set._prepare_status_change(
+                        rec_s,
+                        "approved",
+                        target,
+                        argparse.Namespace(by_human=True, message="approve"),
+                        quiet=True,
+                    )
+                    self.assertIsNotNone(prep_s.demotion_warning)
+                    assert prep_s.demotion_warning is not None
+                    self.assertIn(
+                        "review may be stale for stl101", prep_s.demotion_warning
+                    )
+                    self.assertIn(review_sha[:8], prep_s.demotion_warning)
+
+                    rec_h = status_set.ArtifactRecord(
+                        path=plan_h,
+                        record_type="plans",
+                        id6="hed101",
+                        set_id="hedset",
+                        status="reviewed",
+                        raw_text=plan_h.read_text(encoding="utf-8"),
+                    )
+                    prep_h = status_set._prepare_status_change(
+                        rec_h,
+                        "reviewed",
+                        target,
+                        argparse.Namespace(by_human=False, message=None),
+                        quiet=True,
+                    )
+                    # Because HEAD has to-review while disk has reviewed, untooled_transition triggers.
+                    self.assertEqual(prep_h.message, "status set to reviewed")
+                    self.assertTrue(prep_h.write_history_anyway)
+                finally:
+                    os.chdir(prev_cwd)
+
+    def test_companion_records_relative_selectors_and_git_target_root(self) -> None:
+        import os
+        from agent_workflows import artifact_meta, commit_lock, selectors, status_set
+
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td).resolve()
+            target, custom_comp, env = _provision_custom_unregistered_companion(td_path)
+            unrelated_cwd = td_path / "sel_cwd"
+            unrelated_cwd.mkdir()
+            with _patched_env(env):
+                plan_path = _write_conforming_plan(
+                    target, id6="sel101", setid="selset", order=1, slug="rel-sel"
+                )
+                _commit_in_repo(
+                    custom_comp,
+                    [
+                        f"records/plans/pending/{plan_path.name}",
+                        "records/meta/sel101.jsonl",
+                    ],
+                    "seed sel101",
+                    env,
+                )
+
+                # Create an outside file and a symlink inside records/ pointing outside.
+                outside_md = td_path / "outside_escape.ipd.md"
+                outside_md.write_text("# Outside\n", encoding="utf-8")
+                escape_link = (
+                    custom_comp / "records" / "plans" / "pending" / "escape_link.ipd.md"
+                )
+                escape_link.symlink_to(outside_md)
+
+                prev_cwd = os.getcwd()
+                try:
+                    os.chdir(unrelated_cwd)
+                    all_recs = status_set.inventory_all_artifacts(target)
+                    for token in (
+                        f"plans/pending/{plan_path.name}",
+                        f"records/plans/pending/{plan_path.name}",
+                        f".aw/records/plans/pending/{plan_path.name}",
+                    ):
+                        res = selectors.resolve(target, "plans", token)
+                        self.assertEqual(res.kind, selectors.MATCH_PATH, token)
+                        self.assertEqual(res.paths, [plan_path.resolve()], token)
+                        matched = status_set.match_selector(
+                            token, all_recs, target, scoped_type="plans"
+                        )
+                        self.assertEqual(
+                            [r.path.resolve() for r in matched],
+                            [plan_path.resolve()],
+                            token,
+                        )
+
+                    # Traversal and symlink escape tokens must be refused.
+                    for bad_token in (
+                        "plans/pending/../../../outside_escape.ipd.md",
+                        "records/../../outside_escape.ipd.md",
+                        ".aw/records/../outside_escape.ipd.md",
+                        "plans/pending/escape_link.ipd.md",
+                        "records/plans/pending/escape_link.ipd.md",
+                    ):
+                        res_bad = selectors.resolve(target, "plans", bad_token)
+                        self.assertEqual(res_bad.paths, [], bad_token)
+                        self.assertEqual(
+                            status_set.match_selector(
+                                bad_token, all_recs, target, scoped_type="plans"
+                            ),
+                            [],
+                            bad_token,
+                        )
+
+                    # artifact_meta._git_target_root resolves custom companion and coordinator worktrees.
+                    self.assertEqual(
+                        artifact_meta._git_target_root(plan_path, target).resolve(),
+                        custom_comp.resolve(),
+                    )
+                    with commit_lock.coordinator_worktree(
+                        custom_comp, label="gtrcomp"
+                    ) as coord_comp:
+                        wt_plan = (
+                            coord_comp.path
+                            / "records"
+                            / "plans"
+                            / "pending"
+                            / plan_path.name
+                        )
+                        self.assertEqual(
+                            artifact_meta._git_target_root(wt_plan, target).resolve(),
+                            coord_comp.path.resolve(),
+                        )
+                    with commit_lock.coordinator_worktree(
+                        target, label="gtrtgt"
+                    ) as coord_tgt:
+                        wt_in_tree = (
+                            coord_tgt.path
+                            / ".aw"
+                            / "records"
+                            / "plans"
+                            / "pending"
+                            / "dummy.ipd.md"
+                        )
+                        wt_in_tree.parent.mkdir(parents=True, exist_ok=True)
+                        wt_in_tree.write_text("# dummy\n", encoding="utf-8")
+                        self.assertEqual(
+                            artifact_meta._git_target_root(
+                                wt_in_tree, target
+                            ).resolve(),
+                            coord_tgt.path.resolve(),
+                        )
+                finally:
+                    os.chdir(prev_cwd)
 
 
 if __name__ == "__main__":

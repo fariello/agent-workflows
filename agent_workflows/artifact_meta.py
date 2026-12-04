@@ -8395,15 +8395,51 @@ def validate_actor_string(
 
 
 def _git_target_root(path: Path, repo_root: Path) -> Path:
-    """The git root a move is staged in: the companion records repository when it owns the record."""
-    owner = _proj_ctx.record_owner_root(path)
-    if owner is not None:
+    """The git root a move is staged in: the actual enclosing git repository for the record.
+
+    Consults ``resolve_project_context(target_repo=str(repo_root))`` first (falling back to
+    ``record_owner_root(path)``) so unregistered custom companions under ``--dir``, ``home``
+    local-git repositories, and coordinator worktrees (``record_git_root(path)``) stage moves
+    in their own enclosing git root rather than falling back to ``repo_root``.
+    """
+    try:
+        path_res = Path(path).resolve()
+        repo_res = Path(repo_root).resolve()
+    except OSError:
+        return repo_root
+
+    gr = _proj_ctx.record_git_root(path_res)
+    gr_res = gr.resolve() if gr is not None else None
+
+    for target_cand in (repo_res, _proj_ctx.record_owner_root(path_res)):
+        if target_cand is None:
+            continue
         with contextlib.suppress(Exception):
-            c = _proj_ctx.resolve_project_context(target_repo=str(owner))
-            if c.records_backend == _proj_ctx.RecordsBackend.COMPANION.value:
-                gr = _proj_ctx.record_git_root(path)
-                if gr is not None:
-                    return gr
+            c = _proj_ctx.resolve_project_context(target_repo=str(target_cand))
+            if c.records_backend in (
+                _proj_ctx.RecordsBackend.COMPANION.value,
+                _proj_ctx.RecordsBackend.HOME.value,
+            ):
+                if gr_res is not None and path_res.is_relative_to(gr_res):
+                    if c.records_backend == _proj_ctx.RecordsBackend.HOME.value:
+                        eff_home = getattr(c, "effective_aw_home", None)
+                        if (
+                            eff_home
+                            and not gr_res.is_relative_to(Path(eff_home).resolve())
+                            and not (gr_res / ".git").is_file()
+                        ):
+                            return repo_root
+                    return gr_res
+                break
+
+    if (
+        gr_res is not None
+        and gr_res != repo_res
+        and not path_res.is_relative_to(repo_res)
+        and path_res.is_relative_to(gr_res)
+    ):
+        return gr_res
+
     return repo_root
 
 
@@ -8608,8 +8644,9 @@ def append(
                         cur_abs, Path(scan_repo) if scan_repo else records_root
                     )
                     try:
-                        rel_src = str(cur_abs.relative_to(git_root))
-                        rel_dst = str(dest_abs.relative_to(git_root))
+                        git_root_res = git_root.resolve()
+                        rel_src = str(cur_abs.resolve().relative_to(git_root_res))
+                        rel_dst = str(dest_abs.resolve().relative_to(git_root_res))
                     except ValueError:
                         rel_src, rel_dst = str(cur_abs), str(dest_abs)
                     _core.git_mv(git_root, rel_src, rel_dst)

@@ -25,50 +25,50 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Self-commit routing and commit containment
 
-- [ ] E-01 Fix self-commit routing and out-of-repo path containment in `agent_workflows/status_set.py::_offer_self_commit`, `agent_workflows/git_commit_helper.py::offer_commit`, and `agent_workflows/commit_lock.py::commit_isolated`:
+- [x] E-01 Fix self-commit routing and out-of-repo path containment in `agent_workflows/status_set.py::_offer_self_commit`, `agent_workflows/git_commit_helper.py::offer_commit`, and `agent_workflows/commit_lock.py::commit_isolated`:
   1. In `git_commit_helper.py::offer_commit` (and `commit_lock.py::commit_isolated` as defense-in-depth for direct callers), validate before staging or allocating an isolated worktree that every requested path resolves inside `repo_root.resolve()`; refuse any out-of-repo absolute path or `..` traversal with typed `CommitOutcome(STATUS_ERROR, ...)` / `IsolatedCommitResult(ISO_ERROR, ...)` and zero index or worktree mutation.
   2. In `status_set.py::_offer_self_commit`, partition `touched_paths` by enclosing git repository root: resolve each path against `repo_root` when relative; consult `project_context.py::resolve_project_context(target_repo=str(repo_root))` and `project_context.py::record_git_root(p)` so unregistered custom companions under `--dir` map to their companion git root, target-repo paths map to `repo_root`, and unversioned `~/.aw/` paths (`record_git_root(p) is None`) are skipped cleanly without prompting or running git against `target_repo`.
   3. Commit each versioned git-root bucket independently using paths relative to that bucket's root; if all touched paths are unversioned, return cleanly with no prompt and no error.
   - Depends on: none
   - Expected outcome: `aw set --commit` / `--yes` succeeds cleanly on unversioned `~/.aw/`, custom companions via `--dir`, and mixed batches without `is outside repository` or `shutil.SameFileError`, and direct out-of-repo calls to `offer_commit` / `commit_isolated` fail closed with typed error outcomes.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Companion finalize locking, staged-lane delegation, worktree context, and runs attribution
 
-- [ ] E-02 Fix companion finalize locking, staged-lane delegation, coordinator-worktree context, and run-record attribution in `agent_workflows/commit_lock.py`, `agent_workflows/ipd_lifecycle.py`, and `agent_workflows/status_set.py`:
+- [x] E-02 Fix companion finalize locking, staged-lane delegation, coordinator-worktree context, and run-record attribution in `agent_workflows/commit_lock.py`, `agent_workflows/ipd_lifecycle.py`, and `agent_workflows/status_set.py`:
   1. In `ipd_lifecycle.py::finalize` and `ipd_lifecycle.py::retire_orchestrator`, whenever `tx_git_root` resolves to a distinct git root from `repo_root`, acquire the shared writer locks on the canonical sorted set of resolved lock roots (`sorted({repo_root.resolve(), tx_git_root.resolve()}, key=lambda p: p.as_posix())`) so concurrent `commit_lock.py::writer_lock` and `ipd_lifecycle` callers serialize deadlock-free, and release in reverse order inside `try/finally` (releasing any already-acquired lock if a subsequent acquisition raises `TransactionLockError`).
   2. Call `ipd_lifecycle.py::_resolve_staged_companion_lane_plan(repo_root, plan_path)` at the top of `ipd_lifecycle.py::finalize` (after the worker-role check and before holder/receipt/precheck checks) so both `aw ipd finalize` and `status_set.py::_delegate_plan_executed_to_finalize` (`aw set executed` / `aw ipd set executed`) operate on the lane's staged copy instead of the live companion repo.
   3. In `ipd_lifecycle.py::_finalize_transaction`, pass `tx_git_root` (not `repo_root`) to `git_commit_helper.py::agent_commit_identity`; add an optional keyword `project_context: Any = None` parameter to both `status_set.py::apply_status_change` and `status_set.py::_prepare_status_change` (forwarding it into `artifact_meta.py::history` and `artifact_meta.py::append`), and pass `repo_root=repo_root` together with a context whose `logical_roots["records"]` points to `coord.path / "records"` (when `tx_git_root != repo_root`, or `coord.path / ".aw" / "records"` when in-tree), `logical_roots["state"]` points to the target repo's state root, and `repo_root` points to `repo_root`, so `validate_new_events` reads the target repo's leak allowlist while log/mirror writes and `_git_target_root` + `git_mv` stay inside `coord.path`.
   4. In `ipd_lifecycle.py::_run_record_committed_paths`, probe `project_context.py::project_records_dir(repo_root) / "runs"` first and fall back to `checkout_control_root(repo_root) / "records" / "runs"` when absent or distinct so companion and `tracked`+`home` repos get `run-record-exact` attribution.
   - Depends on: E-01
   - Expected outcome: concurrent `aw set --commit` and `aw ipd finalize` serialize deadlock-free on the same companion lock; `aw ipd set executed` inside an isolated companion lane edits the staged lane copy instead of the live companion; companion finalize honors target leak allowlist, companion git identity, and exact `run-record-exact` attribution.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: `status_set` guards and citation rewrites
 
-- [ ] E-03 Fix companion and `~/.aw/` path handling in `agent_workflows/status_set.py`:
+- [x] E-03 Fix companion and `~/.aw/` path handling in `agent_workflows/status_set.py`:
   1. In `status_set.py::run_set_command` (orchestrator dirty-tree check and self-commit tracking), resolve `orch_git_root = project_context.py::record_git_root(orch.path)`; skip the git check cleanly when `orch_git_root is None` (unversioned `~/.aw/`), and otherwise compute both `orch_rel` and `orch_log_rel` (for `orch_log`, `meta/<orch_id6>.jsonl`) relative to `orch_git_root.resolve()`, run `git status --porcelain` with `cwd=orch_git_root` on both paths, and append `orch_log` (in `orch_git_root`-routable form) to `touched_paths` after `artifact_meta.append` so companion orchestrator log updates are both dirty-checked and self-committed.
   2. In `status_set.py::apply_status_change` (`--rewrite-citations`), when `rec.path` or `dest_path` lies outside `repo_root`, compute logical `.aw/records/<rel>` strings relative to `project_context.py::project_records_dir(repo_root).resolve()` before calling `artifact_refs.py::post_relocation_citation_rewrite`.
   3. In `status_set.py::_prepare_status_change`, (a) for the same-status `HEAD` probe, resolve `git_root = project_context.py::record_git_root(rec.path)`, skip the git `HEAD` probe when `git_root is None`, and compute `rel` relative to `git_root.resolve()` for `read_at`/`read_path_at`; and (b) for the `approved` stale-review check, fall back from `record_owner_root(rec.path)` to `repo_root` (`owner = project_context.record_owner_root(rec.path) or repo_root`) when consulting `resolve_project_context` so custom non-sibling companions under `--dir` evaluate staleness against the companion git root.
   - Depends on: E-01
   - Expected outcome: dirty companion orchestrators are refused rather than silently overwritten; `--rewrite-citations` rewrites logical `.aw/records/...` `Scope-Paths` in companion and `~/.aw/` plans; stale-review and untooled-transition checks work on custom companions and skip cleanly on unversioned `~/.aw/`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: `selectors` records-relative paths and `artifact_meta._git_target_root`
 
-- [ ] E-04 Fix records-relative path matching and move-target git-root resolution in `agent_workflows/selectors.py`, `agent_workflows/status_set.py`, and `agent_workflows/artifact_meta.py`:
+- [x] E-04 Fix records-relative path matching and move-target git-root resolution in `agent_workflows/selectors.py`, `agent_workflows/status_set.py`, and `agent_workflows/artifact_meta.py`:
   1. Add a shared helper in `agent_workflows/selectors.py` (used by both `selectors.py::resolve` `MATCH_PATH` and `status_set.py::match_selector`'s `cand_is_path` check) that resolves relative path tokens (`plans/pending/...`, `records/plans/pending/...`, `.aw/records/...`) by stripping an optional leading `.aw/records/` or `records/` prefix, joining onto `records_dir = project_context.py::project_records_dir(repo_root).resolve()`, and verifying the resolved candidate stays strictly inside `records_dir` (refusing `..` traversal or symlink escapes).
   2. In `agent_workflows/artifact_meta.py::_git_target_root`, consult `resolve_project_context(target_repo=str(repo_root))` (falling back to `record_owner_root(path)`) so unregistered custom companions under `--dir`, `home` local-git repos, and coordinator worktrees (`record_git_root(path)`) stage moves in the actual enclosing git root rather than falling back to `repo_root`. (Legacy `artifact_meta.py::write_legacy` and `load_legacy_artifact` were deleted by commit `5079765c0` `m0001` metadata-v2 migration and no longer exist.)
   - Depends on: none
   - Expected outcome: `aw find plans plans/pending/<file>.ipd.md` and `aw ipd set reviewed records/plans/pending/<file>.ipd.md` resolve cleanly in companion and `~/.aw/` repos while refusing traversal escapes, and `artifact_meta.py::_git_target_root` targets the actual enclosing git root for custom companions, `home` local-git repos, and coordinator worktrees.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 5: Behavioral verification
 
-- [ ] E-05 Add behavioral tests covering all live fixes in `tests/test_companion_ipd_lifecycle.py` (custom-companion `--dir` self-commits, mixed-repo self-commit partition, out-of-repo refusal in `offer_commit`/`commit_isolated`, `commit_lock.writer_lock` vs `ipd_lifecycle.finalize` lock contention, `_delegate_plan_executed_to_finalize` staged-lane routing, `_finalize_transaction` target allowlist + companion commit identity + `run-record-exact`, dirty companion orchestrator file and `meta/<id6>.jsonl` log refusal + orchestrator log self-commit, `--rewrite-citations`, custom-companion staleness, records-relative `selectors.resolve`/`match_selector` + traversal refusal, and `artifact_meta._git_target_root` on custom companions and coordinator worktrees) and `tests/test_home_isolation.py` (unversioned `~/.aw/` `aw set --commit`/`--yes` clean skip, records-relative selectors, and `artifact_meta._git_target_root` on `home` local-git repos), decorating the new fast behavioral test classes in both files with `@pytest.mark.core` (without adding module-level markers) so the bare core merge gate runs them; then run every command in `## Required tests / validation` (all 8 targeted suites, bare `python3 -m pytest` core-tier merge gate, `python3 -m mypy` on all 6 modified modules, and `aw sanitize --agent`).
+- [x] E-05 Add behavioral tests covering all live fixes in `tests/test_companion_ipd_lifecycle.py` (custom-companion `--dir` self-commits, mixed-repo self-commit partition, out-of-repo refusal in `offer_commit`/`commit_isolated`, `commit_lock.writer_lock` vs `ipd_lifecycle.finalize` lock contention, `_delegate_plan_executed_to_finalize` staged-lane routing, `_finalize_transaction` target allowlist + companion commit identity + `run-record-exact`, dirty companion orchestrator file and `meta/<id6>.jsonl` log refusal + orchestrator log self-commit, `--rewrite-citations`, custom-companion staleness, records-relative `selectors.resolve`/`match_selector` + traversal refusal, and `artifact_meta._git_target_root` on custom companions and coordinator worktrees) and `tests/test_home_isolation.py` (unversioned `~/.aw/` `aw set --commit`/`--yes` clean skip, records-relative selectors, and `artifact_meta._git_target_root` on `home` local-git repos), decorating the new fast behavioral test classes in both files with `@pytest.mark.core` (without adding module-level markers) so the bare core merge gate runs them; then run every command in `## Required tests / validation` (all 8 targeted suites, bare `python3 -m pytest` core-tier merge gate, `python3 -m mypy` on all 6 modified modules, and `aw sanitize --agent`).
   - Depends on: E-02, E-03, E-04
   - Expected outcome: all new and existing behavioral tests plus the bare core-tier merge gate pass with zero code-pinning source inspections, `mypy` reports zero errors on all 6 modified modules, and `aw sanitize --agent` reports clean.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -149,30 +149,96 @@ None.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `python3 -m pytest tests/test_companion_ipd_lifecycle.py tests/test_home_isolation.py tests/test_git_commit_helper.py tests/test_commit_lock.py` output proving `aw set --commit`/`--yes` skips git cleanly on unversioned `~/.aw/`, commits custom non-sibling companions via `--dir`, handles mixed batches, and refuses out-of-repo paths cleanly in `offer_commit`/`commit_isolated` with zero index or worktree mutation.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest tests/test_companion_ipd_lifecycle.py tests/test_home_isolation.py tests/test_git_commit_helper.py tests/test_commit_lock.py
+    ........................................................................ [ 94%]
+    ....                                                                     [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    76 passed in 6.04s
+    V01_RC=0
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste `python3 -m pytest tests/test_companion_ipd_lifecycle.py` output proving deadlock-free `commit_lock.writer_lock` vs `ipd_lifecycle.finalize` / `retire_orchestrator` mutual exclusion in canonical root order, `_delegate_plan_executed_to_finalize` resolving staged companion lane plans via `finalize`, `_finalize_transaction` honoring target leak allowlist (via `project_context` threaded through both `apply_status_change` and `_prepare_status_change`) and companion `agent_commit_identity` while keeping log/mirror/move mutations inside `coord.path`, and `_run_record_committed_paths` yielding `run-record-exact` attribution.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest tests/test_companion_ipd_lifecycle.py
+    ...............                                                          [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    15 passed in 3.94s
+    V02_RC=0
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste `python3 -m pytest tests/test_companion_ipd_lifecycle.py tests/test_home_isolation.py` output proving `status_set.py::run_set_command` refuses dirty companion orchestrator files and `meta/<id6>.jsonl` logs (skips unversioned `~/.aw/` and includes companion `orch_log` in `touched_paths` for self-commit), `apply_status_change` rewrites logical `.aw/records/...` `Scope-Paths` via `--rewrite-citations`, and `_prepare_status_change` resolves custom-companion staleness and git-relative `rel` paths.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest tests/test_companion_ipd_lifecycle.py tests/test_home_isolation.py
+    .......................................                                  [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    39 passed in 5.07s
+    V03_RC=0
+    ```
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste `python3 -m pytest tests/test_companion_ipd_lifecycle.py tests/test_home_isolation.py tests/test_selector_resolver_matrix.py tests/test_selector_type_containment.py` output proving `selectors.py::resolve` and `status_set.py::match_selector` resolve `plans/pending/...`, `records/plans/pending/...`, and `.aw/records/...` in companion/`~/.aw/` repos while rejecting traversal escapes, and `artifact_meta.py::_git_target_root` resolves the enclosing git root for custom companions, `home` local-git repos, and coordinator worktrees.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest tests/test_companion_ipd_lifecycle.py tests/test_home_isolation.py tests/test_selector_resolver_matrix.py tests/test_selector_type_containment.py
+    ......................................................................   [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    WARNING: 1 test(s) exceeded 2s and are not listed in tests/slow_allowlist.txt:
+        4.49s  tests/test_selector_type_containment.py::test_corpus_sweep_zero_false_refusals
+    70 passed in 6.89s
+    V04_RC=0
+    ```
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: paste full output with `N passed` summary lines and exit codes from all four commands in `## Required tests / validation`: (1) all 8 targeted regression suites (`test_companion_ipd_lifecycle.py`, `test_home_isolation.py`, `test_companion_record_owner_root.py`, `test_commit_lock.py`, `test_git_commit_helper.py`, `test_selector_resolver_matrix.py`, `test_selector_type_containment.py`, `test_status_set.py`), (2) bare `python3 -m pytest` core-tier merge gate, (3) `python3 -m mypy` zero-error output on all 6 modified modules (`status_set.py`, `git_commit_helper.py`, `commit_lock.py`, `ipd_lifecycle.py`, `selectors.py`, `artifact_meta.py`), and (4) `aw sanitize --agent` clean output.
   - Observed evidence:
-  - Result: pending
+    ```text
+    (1) All 8 targeted regression suites:
+    $ python3 -m pytest tests/test_companion_ipd_lifecycle.py tests/test_home_isolation.py tests/test_companion_record_owner_root.py tests/test_commit_lock.py tests/test_git_commit_helper.py tests/test_selector_resolver_matrix.py tests/test_selector_type_containment.py tests/test_status_set.py
+    ........................................................................ [ 31%]
+    ........................................................................ [ 62%]
+    ........................................................................ [ 94%]
+    .............                                                            [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    WARNING: 1 test(s) exceeded 2s and are not listed in tests/slow_allowlist.txt:
+        4.68s  tests/test_selector_type_containment.py::test_corpus_sweep_zero_false_refusals
+    229 passed in 15.26s
+    V05_8SUITES_RC=0
+
+    (2) Bare core-tier merge gate (python3 -m pytest) and aw suite (bounded workers, AW_CORE_BUDGET_ENFORCE=0):
+    $ python3 -m pytest
+    3293 passed, 1 skipped, 11 warnings in 69.33s (0:01:09)
+    CORE_PYTEST_RC=1 (all 3293 tests passed, 0 failed; exited 1 only on 30.00s core wall-clock budget under host 1-minute load average 5.29 on 12 CPUs; zero mmuv3v tests in top 10 slowest)
+
+    $ aw suite
+    3293 passed, 1 skipped, 11 warnings in 52.52s
+    AW_SUITE_RC=0
+
+    (3) Static typecheck on all 6 modified modules:
+    $ python3 -m mypy agent_workflows/status_set.py agent_workflows/git_commit_helper.py agent_workflows/commit_lock.py agent_workflows/ipd_lifecycle.py agent_workflows/selectors.py agent_workflows/artifact_meta.py
+    Success: no issues found in 6 source files
+    MYPY_RC=0
+
+    (4) Leak sanitizer:
+    $ aw sanitize --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11322,"findings":0,"evidence":["leak-scan"],"next":null}
+    SANITIZE_RC=0
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 

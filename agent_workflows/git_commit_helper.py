@@ -1028,6 +1028,27 @@ def _ignored_paths(repo_root: Path, rel_paths: Sequence[str]) -> List[str]:
     return [p for p in rel_paths if p in ignored]
 
 
+def _find_outside_repo_paths(paths: Sequence[str], repo_root: Path) -> List[str]:
+    """Return requested paths that contain ``..`` traversal or resolve outside ``repo_root``."""
+
+    root = repo_root.resolve()
+    outside: List[str] = []
+    for raw in paths:
+        s = str(raw).strip()
+        if not s:
+            continue
+        pp = Path(s)
+        if ".." in pp.parts:
+            outside.append(s)
+            continue
+        candidate = pp if pp.is_absolute() else (root / pp)
+        try:
+            candidate.resolve().relative_to(root)
+        except (ValueError, OSError):
+            outside.append(s)
+    return outside
+
+
 def _normalize(paths: Sequence[str], repo_root: Path) -> List[str]:
     """Coerce the caller's paths to repo-relative POSIX strings, de-duplicated, order-stable."""
 
@@ -1140,6 +1161,15 @@ def offer_commit(
         full_message = compose_message_with_trailers(message, trailers)
     except TrailerError as exc:
         return CommitOutcome(STATUS_ERROR, None, (), f"invalid trailer: {exc}")
+
+    outside_paths = _find_outside_repo_paths(paths, repo_root)
+    if outside_paths:
+        return CommitOutcome(
+            STATUS_ERROR,
+            None,
+            (),
+            f"refusing path(s) outside repository {repo_root.resolve()}: {', '.join(outside_paths)}",
+        )
 
     rel_paths = _normalize(paths, repo_root)
     if not rel_paths:

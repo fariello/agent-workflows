@@ -1503,5 +1503,366 @@ class TestHomeLocalGitHooksMonitorsAndCleanDelta(unittest.TestCase):
             self.assertIn(".aw/inbox/", err_tr)
 
 
+@pytest.mark.core
+class TestHomeSelfCommitSelectorsAndGitTargetRoot(unittest.TestCase):
+    """Fast behavioral tests for IPD mmuv3v on unversioned and local-git ~/.aw/ repos."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name).resolve()
+        self.fake_home = self.root / "fake_home"
+        self.fake_home.mkdir()
+        self.aw_home = self.root / "aw_home"
+        self.aw_home.mkdir()
+        project_context._RESOLVE_CTX_CACHE.clear()
+
+    def tearDown(self) -> None:
+        project_context._RESOLVE_CTX_CACHE.clear()
+        self._tmp.cleanup()
+
+    def _env(self) -> dict[str, str]:
+        env = {
+            k: v
+            for k, v in os.environ.items()
+            if k not in ("AW_HOME", "AW_CONFIG_DIR", "XDG_CONFIG_HOME")
+        }
+        env["HOME"] = str(self.fake_home)
+        env["AW_HOME"] = str(self.aw_home)
+        env["XDG_CONFIG_HOME"] = str(self.fake_home / ".config")
+        env["AW_CONFIG_DIR"] = str(self.fake_home / ".config" / "agent-workflows")
+        return env
+
+    def _provision_home_repo(self, name: str) -> tuple[Path, Path, Path]:
+        repo = self.root / name
+        _init_git_repo(repo)
+        pid = project_context._derive_project_id(repo)
+        proj_home = self.aw_home / "projects" / pid
+        cfg_dir = proj_home / "config"
+        rec_dir = proj_home / "records"
+        cfg_dir.mkdir(parents=True, exist_ok=True)
+        (rec_dir / "plans" / "pending").mkdir(parents=True, exist_ok=True)
+        (rec_dir / "meta").mkdir(parents=True, exist_ok=True)
+        (cfg_dir / "project.json").write_text(
+            json.dumps(
+                {
+                    "schema_version": 2,
+                    "preset": Preset.COMPLETELY_CLEAN_TARGET.value,
+                    "delivery_mode": DeliveryMode.CLEAN_DELTA.value,
+                    "records_backend": RecordsBackend.HOME.value,
+                }
+            ),
+            encoding="utf-8",
+        )
+        project_registry.register_or_update_project(
+            str(repo), str(self.aw_home), project_id=pid
+        )
+        return repo, proj_home, rec_dir
+
+    def test_unversioned_home_set_commit_and_yes_skip_cleanly_and_rewrite_citations(
+        self,
+    ) -> None:
+        from agent_workflows import artifact_meta
+        from tests.record_builder import RecordBuilder, assert_field
+
+        with mock.patch.dict(os.environ, self._env(), clear=True):
+            repo, _proj_home, rec_dir = self._provision_home_repo("home_self_commit")
+            head_before = subprocess.run(
+                ["git", "-C", str(repo), "rev-parse", "HEAD"],
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout.strip()
+
+            child_p = Path(
+                RecordBuilder(repo).plan(
+                    title="Home child plan",
+                    author="tester",
+                    when="2026-11-24",
+                    set="hmset",
+                    order=1,
+                    slug="home-child",
+                    id6="hmc101",
+                    status="reviewed",
+                    scope_paths="README.md",
+                    item_dependencies="none",
+                    priority="medium",
+                    work_kind="chore",
+                    readiness="go-pending-approval",
+                )
+            )
+            citing_p = Path(
+                RecordBuilder(repo).plan(
+                    title="Home citing plan",
+                    author="tester",
+                    when="2026-11-24",
+                    set="hmset",
+                    order=2,
+                    slug="home-citing",
+                    id6="hmc102",
+                    status="draft",
+                    scope_paths=f"README.md, .aw/records/plans/pending/{child_p.name}",
+                    item_dependencies="none",
+                    priority="medium",
+                    work_kind="chore",
+                )
+            )
+            orch_p = Path(
+                RecordBuilder(repo).plan(
+                    plan_role="orchestrator",
+                    title="Home orchestrator",
+                    author="tester",
+                    when="2026-11-24",
+                    set="hmset",
+                    order=0,
+                    slug="home-orch",
+                    id6="hmc100",
+                    status="approved",
+                    scope_paths="grandfathered",
+                    item_dependencies="none",
+                    priority="medium",
+                    work_kind="chore",
+                    approval="2026-11-24, human: approved",
+                    readiness="go-pending-approval",
+                )
+            )
+            self.assertTrue(child_p.resolve().is_relative_to(rec_dir))
+            self.assertTrue(citing_p.resolve().is_relative_to(rec_dir))
+            self.assertTrue(orch_p.resolve().is_relative_to(rec_dir))
+
+            out_buf, err_buf = io.StringIO(), io.StringIO()
+            with (
+                mock.patch(
+                    "agent_workflows.git_commit_helper._is_interactive",
+                    return_value=True,
+                ),
+                mock.patch(
+                    "agent_workflows.git_commit_helper._prompt",
+                    side_effect=AssertionError(
+                        "prompt must not fire for unversioned ~/.aw/"
+                    ),
+                ),
+                contextlib.redirect_stdout(out_buf),
+                contextlib.redirect_stderr(err_buf),
+            ):
+                rc = cli.main(
+                    [
+                        "ipd",
+                        "set",
+                        "approved",
+                        "hmc101",
+                        "--by-human",
+                        "--commit",
+                        "--yes",
+                        "--dir",
+                        str(repo),
+                    ]
+                )
+            self.assertEqual(rc, 0, out_buf.getvalue() + err_buf.getvalue())
+            self.assertNotIn("warning: self-commit skipped", out_buf.getvalue())
+            self.assertNotIn("warning: self-commit skipped", err_buf.getvalue())
+            assert_field(child_p, "status", "approved")
+
+            # Retire child with --rewrite-citations and --yes: unversioned orchestrator dirty-check
+            # skips cleanly, orchestrator log gets retirement note, citations rewrite logically, and
+            # target repo remains untouched.
+            out2, err2 = io.StringIO(), io.StringIO()
+            with (
+                contextlib.redirect_stdout(out2),
+                contextlib.redirect_stderr(err2),
+            ):
+                rc2 = cli.main(
+                    [
+                        "ipd",
+                        "set",
+                        "superseded",
+                        "hmc101",
+                        "--rewrite-citations",
+                        "--commit",
+                        "--yes",
+                        "--dir",
+                        str(repo),
+                    ]
+                )
+            self.assertEqual(rc2, 0, out2.getvalue() + err2.getvalue())
+            self.assertNotIn("warning: self-commit skipped", out2.getvalue())
+            self.assertIn(
+                "hmc101",
+                (rec_dir / "meta" / "hmc100.jsonl").read_text(encoding="utf-8"),
+            )
+            st_citing = artifact_meta.read(
+                "hmc102", project_context=artifact_meta.legacy_context(repo)
+            )
+            self.assertIn(
+                f".aw/records/plans/superseded/{child_p.name}",
+                st_citing.fields.get("scope_paths") or [],
+            )
+            head_after = subprocess.run(
+                ["git", "-C", str(repo), "rev-parse", "HEAD"],
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout.strip()
+            self.assertEqual(head_after, head_before)
+            self.assertFalse((repo / ".aw").exists())
+
+    def test_home_records_relative_selectors_and_traversal_refusal(self) -> None:
+        from agent_workflows import selectors, status_set
+        from tests.record_builder import RecordBuilder
+
+        with mock.patch.dict(os.environ, self._env(), clear=True):
+            repo, _proj_home, rec_dir = self._provision_home_repo("home_selectors")
+            plan_p = Path(
+                RecordBuilder(repo).plan(
+                    title="Home selector plan",
+                    author="tester",
+                    when="2026-11-24",
+                    set="hmsel",
+                    order=1,
+                    slug="home-sel",
+                    id6="hms101",
+                    status="draft",
+                    scope_paths="README.md",
+                    item_dependencies="none",
+                    priority="medium",
+                    work_kind="chore",
+                )
+            )
+            outside_md = self.root / "outside_home.ipd.md"
+            outside_md.write_text("# Outside\n", encoding="utf-8")
+            esc_link = rec_dir / "plans" / "pending" / "esc_home.ipd.md"
+            esc_link.symlink_to(outside_md)
+
+            all_recs = status_set.inventory_all_artifacts(repo)
+            for token in (
+                f"plans/pending/{plan_p.name}",
+                f"records/plans/pending/{plan_p.name}",
+                f".aw/records/plans/pending/{plan_p.name}",
+            ):
+                res = selectors.resolve(repo, "plans", token)
+                self.assertEqual(res.kind, selectors.MATCH_PATH, token)
+                self.assertEqual(res.paths, [plan_p.resolve()], token)
+                matched = status_set.match_selector(
+                    token, all_recs, repo, scoped_type="plans"
+                )
+                self.assertEqual(
+                    [r.path.resolve() for r in matched], [plan_p.resolve()], token
+                )
+
+            for bad in (
+                "plans/pending/../../../../outside_home.ipd.md",
+                "records/../../outside_home.ipd.md",
+                "plans/pending/esc_home.ipd.md",
+            ):
+                self.assertEqual(selectors.resolve(repo, "plans", bad).paths, [], bad)
+                self.assertEqual(
+                    status_set.match_selector(bad, all_recs, repo, scoped_type="plans"),
+                    [],
+                    bad,
+                )
+
+    def test_home_local_git_target_root_and_self_commit(self) -> None:
+        from agent_workflows import artifact_meta
+        from tests.record_builder import RecordBuilder
+
+        with mock.patch.dict(os.environ, self._env(), clear=True):
+            repo, _proj_home, rec_dir = self._provision_home_repo("home_local_git")
+            _init_git_repo(rec_dir)
+            plan_p = Path(
+                RecordBuilder(repo).plan(
+                    title="Home local-git plan",
+                    author="tester",
+                    when="2026-11-24",
+                    set="hmlgit",
+                    order=1,
+                    slug="home-lgit",
+                    id6="hmg101",
+                    status="approved",
+                    scope_paths="README.md",
+                    item_dependencies="none",
+                    priority="medium",
+                    work_kind="chore",
+                    approval="2026-11-24, human: approved",
+                    readiness="go-pending-approval",
+                )
+            )
+            subprocess.run(
+                [
+                    "git",
+                    "-C",
+                    str(rec_dir),
+                    "add",
+                    "--",
+                    f"plans/pending/{plan_p.name}",
+                    "meta/hmg101.jsonl",
+                ],
+                check=True,
+            )
+            subprocess.run(
+                ["git", "-C", str(rec_dir), "commit", "-q", "-m", "seed home git plan"],
+                check=True,
+            )
+
+            self.assertEqual(
+                artifact_meta._git_target_root(plan_p, repo).resolve(),
+                rec_dir.resolve(),
+            )
+
+            rec_head_before = subprocess.run(
+                ["git", "-C", str(rec_dir), "rev-parse", "HEAD"],
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout.strip()
+            target_head_before = subprocess.run(
+                ["git", "-C", str(repo), "rev-parse", "HEAD"],
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout.strip()
+
+            out_buf, err_buf = io.StringIO(), io.StringIO()
+            with (
+                contextlib.redirect_stdout(out_buf),
+                contextlib.redirect_stderr(err_buf),
+            ):
+                rc = cli.main(
+                    [
+                        "ipd",
+                        "set",
+                        "superseded",
+                        "hmg101",
+                        "--commit",
+                        "--dir",
+                        str(repo),
+                    ]
+                )
+            self.assertEqual(rc, 0, out_buf.getvalue() + err_buf.getvalue())
+            self.assertTrue((rec_dir / "plans" / "superseded" / plan_p.name).is_file())
+            self.assertFalse(plan_p.exists())
+            rec_head_after = subprocess.run(
+                ["git", "-C", str(rec_dir), "rev-parse", "HEAD"],
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout.strip()
+            target_head_after = subprocess.run(
+                ["git", "-C", str(repo), "rev-parse", "HEAD"],
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout.strip()
+            self.assertNotEqual(rec_head_after, rec_head_before)
+            self.assertEqual(target_head_after, target_head_before)
+            self.assertEqual(
+                subprocess.run(
+                    ["git", "-C", str(rec_dir), "status", "--porcelain"],
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                ).stdout.strip(),
+                "",
+            )
+
+
 if __name__ == "__main__":
     unittest.main()

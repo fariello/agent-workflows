@@ -1088,6 +1088,31 @@ def release_finalize_lock(repo_root: Path) -> None:
             pass
 
 
+def _finalize_lock_roots(repo_root: Path, tx_git_root: Optional[Path]) -> List[Path]:
+    """Return canonical sorted lock roots for deadlock-free multi-repo finalize locking.
+
+    When ``tx_git_root`` is a distinct git repository from ``repo_root`` (for example a companion
+    records repo or a home local-git repo), both locks are acquired in sorted POSIX path order
+    and released in reverse order so ``commit_lock.writer_lock`` and ``ipd_lifecycle`` serialize
+    on the same lock files without deadlocking.
+    """
+    roots = {repo_root.resolve()}
+    if tx_git_root is not None:
+        roots.add(tx_git_root.resolve())
+    ordered = sorted(roots, key=lambda p: p.as_posix())
+    unique_roots: List[Path] = []
+    seen_locks: Set[Path] = set()
+    for root in ordered:
+        try:
+            lp = finalize_lock_path(root).resolve()
+        except OSError:
+            lp = finalize_lock_path(root)
+        if lp not in seen_locks:
+            seen_locks.add(lp)
+            unique_roots.append(root)
+    return unique_roots
+
+
 def read_finalize_journal(repo_root: Path, plan_id: str) -> Optional[Dict[str, Any]]:
     """Load the finalize journal for ``plan_id`` (None if absent/unreadable)."""
     p = finalize_journal_path(repo_root, plan_id)
@@ -3173,18 +3198,39 @@ def _run_record_committed_paths(
     """
     if not id6:
         return CommittedAttribution(False, frozenset())
-    runs_root = checkout_control_root(repo_root) / "records" / "runs"
-    if not runs_root.is_dir():
+
+    runs_roots: List[Path] = []
+    seen_runs_roots: Set[Path] = set()
+
+    def _add_runs_root(cand: Path) -> None:
+        try:
+            res = cand.resolve()
+        except OSError:
+            res = cand
+        if res not in seen_runs_roots and cand.is_dir():
+            seen_runs_roots.add(res)
+            runs_roots.append(cand)
+
+    try:
+        from agent_workflows import project_context as _pc
+
+        _add_runs_root(_pc.project_records_dir(repo_root) / "runs")
+    except Exception:
+        pass
+    _add_runs_root(checkout_control_root(repo_root) / "records" / "runs")
+    if not runs_roots:
         return CommittedAttribution(False, frozenset())
 
     # Collect every SHA any run recorded for THIS item. A plan can legitimately appear in several runs
     # (a re-dispatch, a resume, a retried attempt), so this is a union across the corpus rather than a
     # single lookup, and the two filters below are what keep that union honest.
     shas: Set[str] = set()
-    try:
-        outcome_files = sorted(runs_root.glob("*/outcomes/*.json"))
-    except OSError:
-        return CommittedAttribution(False, frozenset())
+    outcome_files: List[Path] = []
+    for runs_root in runs_roots:
+        try:
+            outcome_files.extend(sorted(runs_root.glob("*/outcomes/*.json")))
+        except OSError:
+            continue
     for path in outcome_files:
         # Cheap name filter first: the file is `<position>-<id6>.json`, so a corpus of hundreds is
         # narrowed without parsing JSON for every entry.
@@ -5990,9 +6036,15 @@ def retire_orchestrator(
     # refresh, the path-scoped commit and the post-transition lint). Taking the same lock is
     # mandatory, not defensive: this runs inside a live runner that may be finalizing a child at the
     # same moment, in a checkout shared with other agents.
+    lock_roots = _finalize_lock_roots(repo_root, storage_ctx.git_root)
+    acquired_locks: List[Path] = []
     try:
-        acquire_finalize_lock(repo_root, plan_id)
+        for lock_root in lock_roots:
+            acquire_finalize_lock(lock_root, plan_id)
+            acquired_locks.append(lock_root)
     except TransactionLockError as exc:
+        for lock_root in reversed(acquired_locks):
+            release_finalize_lock(lock_root)
         return FinalizeResult(EXIT_CANNOT_RUN, None, str(exc), evidence)
     try:
         return _finalize_transaction(
@@ -6010,7 +6062,8 @@ def retire_orchestrator(
             env=env,
         )
     finally:
-        release_finalize_lock(repo_root)
+        for lock_root in reversed(acquired_locks):
+            release_finalize_lock(lock_root)
 
 
 def finalize(
@@ -6083,6 +6136,12 @@ def finalize(
             evidence,
             (ROLLUP_REFUSED_WORKER_ROLE,),
         )
+
+    # Resolve staged companion lane copy once at the finalize choke point so direct CLI
+    # (`aw ipd finalize`), Python callers, and `status_set._delegate_plan_executed_to_finalize`
+    # (`aw set executed` / `aw ipd set executed`) all operate on the lane's staged copy instead
+    # of mutating the live companion repository.
+    plan_path = _resolve_staged_companion_lane_plan(repo_root, plan_path)
 
     # FENCE (e25iy9 E-05): The holder exception MUST come from the explicit `run_id` argument and
     # MUST NEVER be defaulted from `AW_RUN_ID` or any other environment variable. Both hosts export
@@ -6301,10 +6360,18 @@ def finalize(
     plan_id = (rec.id6 or "").strip() or Path(plan_path).name
     plan_rel = _repo_relative(repo_root, plan_path)
 
-    # Acquire the exclusive finalize lock (a live second finalizer fails with a retry diagnostic).
+    # Acquire the exclusive finalize lock(s) in canonical root order (a live second writer fails
+    # with a retry diagnostic; any already-acquired lock is released if a subsequent one fails).
+    storage_ctx = _plan_storage_context(repo_root, plan_path)
+    lock_roots = _finalize_lock_roots(repo_root, storage_ctx.git_root)
+    acquired_locks: List[Path] = []
     try:
-        acquire_finalize_lock(repo_root, plan_id)
+        for lock_root in lock_roots:
+            acquire_finalize_lock(lock_root, plan_id)
+            acquired_locks.append(lock_root)
     except TransactionLockError as exc:
+        for lock_root in reversed(acquired_locks):
+            release_finalize_lock(lock_root)
         return FinalizeResult(EXIT_CANNOT_RUN, None, str(exc), evidence)
 
     try:
@@ -6323,7 +6390,8 @@ def finalize(
             env=env,
         )
     finally:
-        release_finalize_lock(repo_root)
+        for lock_root in reversed(acquired_locks):
+            release_finalize_lock(lock_root)
 
 
 def _finalize_transaction(
@@ -6674,7 +6742,7 @@ def _finalize_transaction(
     )
     _fin_model = _gch.model_from_actor(actor)
     _fin_ident = _gch.agent_commit_identity(
-        repo_root,
+        tx_git_root,
         model=_fin_model,
         run_id=run_id,
         item_id6=item_id6 or plan_id,
@@ -6731,8 +6799,38 @@ def _finalize_transaction(
             ns, extra_events = _build_finalize_transition_inputs(
                 actor, message, evidence, run_id=run_id
             )
+            from agent_workflows import artifact_meta as _am
+
+            try:
+                _records_rel_in_tx = plans_dir.parent.resolve().relative_to(
+                    tx_git_root.resolve()
+                )
+                wt_records_root = (coord.path / _records_rel_in_tx).resolve()
+            except ValueError:
+                wt_records_root = (
+                    (coord.path / "records")
+                    if tx_git_root.resolve() != repo_root.resolve()
+                    else (coord.path / ".aw" / "records")
+                ).resolve()
+            target_state_root = _am.legacy_context(repo_root).logical_roots["state"]
+            wt_meta_ctx = type(
+                "_CoordWorktreeMetaCtx",
+                (),
+                {
+                    "logical_roots": {
+                        "records": str(wt_records_root),
+                        "state": str(target_state_root),
+                    },
+                    "repo_root": repo_root.resolve(),
+                },
+            )()
             wt_dest, _norm = _ss.apply_status_change(
-                wt_rec, "executed", coord.path, ns, extra_events=extra_events
+                wt_rec,
+                "executed",
+                repo_root,
+                ns,
+                extra_events=extra_events,
+                project_context=wt_meta_ctx,
             )
             if evidence.get("transition") == "orchestrator-rollup":
                 moved_text = wt_dest.read_text(encoding="utf-8")
