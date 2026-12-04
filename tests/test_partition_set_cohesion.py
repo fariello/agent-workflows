@@ -2160,3 +2160,264 @@ def test_render_set_block_bubbles_colors_and_same_set_cause_dedup() -> None:
     assert "--with-dependencies" not in rendered_internal
     assert "More Info" not in rendered_internal
     assert "/plan-review 6cltab" in rendered_internal
+
+
+def test_review_partition_hints_review_unreviewed_deps_when_relevant(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Review partitions hint --review-unreviewed-deps when Set cohesion, cross-shard waits, or unreviewed prereqs apply."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    make_fixture_plan(
+        repo,
+        "pending",
+        "20261204",
+        "orchestrator",
+        "to-review",
+        "revset",
+        "Review Set",
+        0,
+        "rv0000",
+        "Orchestrator",
+        child_orders=(
+            ("01", "rv0001", "Child 1"),
+            ("02", "rv0002", "Child 2"),
+            ("03", "rv0003", "Child 3"),
+        ),
+    )
+    make_fixture_plan(
+        repo,
+        "pending",
+        "20261204",
+        "child",
+        "to-review",
+        "revset",
+        "Review Set",
+        1,
+        "rv0001",
+        "Child 1",
+    )
+    make_fixture_plan(
+        repo,
+        "pending",
+        "20261204",
+        "child",
+        "to-review",
+        "revset",
+        "Review Set",
+        2,
+        "rv0002",
+        "Child 2",
+        item_dependencies="executed:rv0001",
+    )
+    make_fixture_plan(
+        repo,
+        "pending",
+        "20261204",
+        "child",
+        "to-review",
+        "revset",
+        "Review Set",
+        3,
+        "rv0003",
+        "Child 3",
+        item_dependencies="executed:rv0002",
+    )
+
+    # 1. Default review run keeps the Set in 1 shard and hints --review-unreviewed-deps (and --split-sets).
+    code_default = cli.main(
+        [
+            "partition",
+            "-t",
+            "plans",
+            "-s",
+            "to-review",
+            "--action",
+            "review",
+            "-n",
+            "2",
+            "--dir",
+            str(repo),
+            "revset",
+        ]
+    )
+    assert code_default == 0
+    cap_default = capsys.readouterr()
+    assert "--review-unreviewed-deps" in cap_default.err
+    assert "--split-sets" in cap_default.err
+
+    # 2. With --split-sets (without --review-unreviewed-deps), cross-shard waits hint --review-unreviewed-deps.
+    code_split = cli.main(
+        [
+            "partition",
+            "-t",
+            "plans",
+            "-s",
+            "to-review",
+            "--action",
+            "review",
+            "--split-sets",
+            "-n",
+            "2",
+            "--dir",
+            str(repo),
+            "revset",
+        ]
+    )
+    assert code_split == 0
+    cap_split = capsys.readouterr()
+    assert "--poll-for-deps" in cap_split.out
+    assert (
+        "hint: pass --review-unreviewed-deps to review dependent plans in parallel"
+        in cap_split.err
+    )
+
+    # 3. With --review-unreviewed-deps already passed, no hint is emitted and no --poll-for-deps is added.
+    code_relaxed = cli.main(
+        [
+            "partition",
+            "-t",
+            "plans",
+            "-s",
+            "to-review",
+            "--action",
+            "review",
+            "--review-unreviewed-deps",
+            "-n",
+            "2",
+            "--dir",
+            str(repo),
+            "revset",
+        ]
+    )
+    assert code_relaxed == 0
+    cap_relaxed = capsys.readouterr()
+    assert "--poll-for-deps" not in cap_relaxed.out
+    assert "hint: pass --review-unreviewed-deps" not in cap_relaxed.err
+
+    # 4. Review run blocked on an external unreviewed prerequisite hints --review-unreviewed-deps in the Fix box.
+    make_fixture_plan(
+        repo,
+        "pending",
+        "20261204",
+        "child",
+        "to-review",
+        "extpre",
+        "External Prereq",
+        1,
+        "ex0001",
+        "External Prereq",
+    )
+    make_fixture_plan(
+        repo,
+        "pending",
+        "20261204",
+        "orchestrator",
+        "to-review",
+        "depblk",
+        "Blocked Review Set",
+        0,
+        "db0000",
+        "Blocked Orchestrator",
+        child_orders=(("01", "db0001", "Blocked Child"),),
+    )
+    make_fixture_plan(
+        repo,
+        "pending",
+        "20261204",
+        "child",
+        "to-review",
+        "depblk",
+        "Blocked Review Set",
+        1,
+        "db0001",
+        "Blocked Child",
+        item_dependencies="executed:ex0001",
+    )
+    code_blocked = cli.main(
+        [
+            "partition",
+            "-t",
+            "plans",
+            "-s",
+            "to-review",
+            "-n",
+            "2",
+            "--dir",
+            str(repo),
+            "depblk",
+        ]
+    )
+    assert code_blocked == 2
+    cap_blocked = capsys.readouterr()
+    assert "--review-unreviewed-deps" in cap_blocked.err
+
+    code_unblocked = cli.main(
+        [
+            "partition",
+            "-t",
+            "plans",
+            "-s",
+            "to-review",
+            "--review-unreviewed-deps",
+            "-n",
+            "2",
+            "--dir",
+            str(repo),
+            "depblk",
+        ]
+    )
+    assert code_unblocked == 0
+    capsys.readouterr()
+
+    # 5. Execute run on an approved Set does NOT mention --review-unreviewed-deps.
+    repo_exec = tmp_path / "repo_exec"
+    repo_exec.mkdir()
+    make_fixture_plan(
+        repo_exec,
+        "pending",
+        "20261204",
+        "orchestrator",
+        "approved",
+        "exset",
+        "Exec Set",
+        0,
+        "es0000",
+        "Orchestrator",
+        child_orders=(
+            ("01", "es0001", "Child 1"),
+            ("02", "es0002", "Child 2"),
+            ("03", "es0003", "Child 3"),
+        ),
+    )
+    for idx in (1, 2, 3):
+        make_fixture_plan(
+            repo_exec,
+            "pending",
+            "20261204",
+            "child",
+            "approved",
+            "exset",
+            "Exec Set",
+            idx,
+            f"es000{idx}",
+            f"Child {idx}",
+        )
+    code_exec = cli.main(
+        [
+            "partition",
+            "-t",
+            "plans",
+            "-s",
+            "approved",
+            "-n",
+            "2",
+            "--dir",
+            str(repo_exec),
+            "exset",
+        ]
+    )
+    assert code_exec == 0
+    cap_exec = capsys.readouterr()
+    assert "--split-sets" in cap_exec.err
+    assert "--review-unreviewed-deps" not in cap_exec.err

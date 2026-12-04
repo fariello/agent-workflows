@@ -103,6 +103,7 @@ class SetClassification:
     blocked: List[BlockedMember]
     is_completeable: bool
     dep_notes: Tuple[Tuple[str, str, str], ...] = ()
+    unblockable_by_review_unreviewed_deps: bool = False
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -470,6 +471,7 @@ def classify_sets(
     pre_max_id_list = [it.id for it in pre_max_candidates if it.id]
 
     classifications: Dict[str, SetClassification] = {}
+    set_batch_actions: Dict[str, str] = {}
 
     for setid in sorted(distinct_setids):
         membership = runner_shared.read_set_membership(repo_root, setid)
@@ -517,6 +519,9 @@ def classify_sets(
                     batch_action = runnable_cand_actions[0]
                 else:
                     batch_action = orch_action
+
+        if batch_action:
+            set_batch_actions[setid] = batch_action
 
         finished: List[str] = []
         runnable: List[str] = []
@@ -765,16 +770,36 @@ def classify_sets(
         mid for cs in classifications.values() for mid in cs.runnable
     } | standalone_runnable_ids
 
+    def _consumer_action_for(mid: str) -> str:
+        if action_flag:
+            return action_flag
+        if mid in members_by_id:
+            act = set_batch_actions.get(members_by_id[mid][0])
+            if act:
+                return act
+        cand = cand_by_id.get(mid)
+        if cand is not None:
+            act = _run_selection_policy.action_for_status(
+                "ipd", getattr(cand, "status", None) or cand.native_status
+            )
+            if act not in (
+                _run_selection_policy.ACTION_SKIP,
+                _run_selection_policy.ACTION_UNDETERMINED,
+            ):
+                return act
+        return "execute"
+
     changed = True
     while changed:
         changed = False
         for mid in list(active_runnable_ids):
             edges = member_edges.get(mid, [])
+            c_act = _consumer_action_for(mid)
             for edge in edges:
                 sat_disk, _ = is_edge_satisfied_on_disk(
                     repo_root,
                     edge,
-                    consumer_action=action_flag or "execute",
+                    consumer_action=c_act,
                     review_unreviewed_deps=review_unreviewed_deps,
                 )
                 if sat_disk:
@@ -795,16 +820,18 @@ def classify_sets(
 
     # Collect ALL unsatisfied dependency targets for each blocked member once active_runnable_ids has converged.
     unsatisfied_targets: Dict[str, List[str]] = {}
+    relaxable_by_review_unreviewed_deps: Set[str] = set()
     for mid, edges in member_edges.items():
         if mid in active_runnable_ids:
             continue
         seen_targets: Set[str] = set()
         targets_for_mid: List[str] = []
+        c_act = _consumer_action_for(mid)
         for edge in edges:
             sat_disk, _ = is_edge_satisfied_on_disk(
                 repo_root,
                 edge,
-                consumer_action=action_flag or "execute",
+                consumer_action=c_act,
                 review_unreviewed_deps=review_unreviewed_deps,
             )
             if sat_disk:
@@ -819,6 +846,18 @@ def classify_sets(
             if not can_satisfy and target_id and target_id not in seen_targets:
                 seen_targets.add(target_id)
                 targets_for_mid.append(target_id)
+                if (
+                    c_act == _run_selection_policy.ACTION_REVIEW
+                    and not review_unreviewed_deps
+                ):
+                    sat_relaxed, _ = is_edge_satisfied_on_disk(
+                        repo_root,
+                        edge,
+                        consumer_action=c_act,
+                        review_unreviewed_deps=True,
+                    )
+                    if sat_relaxed:
+                        relaxable_by_review_unreviewed_deps.add(mid)
         if targets_for_mid:
             unsatisfied_targets[mid] = targets_for_mid
 
@@ -899,6 +938,9 @@ def classify_sets(
             runnable=new_runnable,
             blocked=new_blocked,
             is_completeable=len(new_blocked) == 0,
+            unblockable_by_review_unreviewed_deps=any(
+                b.id6 in relaxable_by_review_unreviewed_deps for b in new_blocked
+            ),
         )
 
     # Second pass: attach inline exclusion notes for root external unsatisfied deps
@@ -929,6 +971,7 @@ def classify_sets(
                 blocked=cs.blocked,
                 is_completeable=cs.is_completeable,
                 dep_notes=tuple(notes),
+                unblockable_by_review_unreviewed_deps=cs.unblockable_by_review_unreviewed_deps,
             )
 
     return classifications
@@ -1161,6 +1204,11 @@ def render_set_block(
                     fix_clauses.append(
                         f"run with {with_deps_flag}, or execute prerequisites {missing_joined} first"
                     )
+        if cs.unblockable_by_review_unreviewed_deps:
+            relax_flag = term.colorize("--review-unreviewed-deps", "cyan")
+            fix_clauses.append(
+                f"rerun with {relax_flag} to review without waiting on unreviewed prerequisites"
+            )
         for fb in fallback_fixes:
             if fb not in fix_clauses:
                 fix_clauses.append(fb)
@@ -2713,7 +2761,22 @@ def _run_partition_impl(args: Any, term: Any, context: Any = None) -> int:
             hint_lbl = err_term.colorize("hint:", "cyan", "bold")
             split_flag = err_term.colorize("--split-sets", "cyan")
             non_empty_shards = sum(1 for s in part_res.shards if s)
-            if non_empty_shards == 1 and shards_val > 1:
+            if canon_type == "plans" and effective_action == "review":
+                relax_flag = err_term.colorize("--review-unreviewed-deps", "cyan")
+                if non_empty_shards == 1 and shards_val > 1:
+                    print(
+                        f"{hint_lbl} all {len(candidates)} items ended up in 1 shard because Set cohesion kept Set {sets_str} whole; "
+                        f"pass {relax_flag} to review in parallel across {shards_val} shards without waiting on unreviewed prerequisites, "
+                        f"or pass {split_flag} to split while keeping dependency ordering.",
+                        file=sys.stderr,
+                    )
+                else:
+                    print(
+                        f"{hint_lbl} pass {relax_flag} to review oversized Set {sets_str} in parallel across shards "
+                        f"without waiting on unreviewed prerequisites, or pass {split_flag} to split while keeping dependency ordering.",
+                        file=sys.stderr,
+                    )
+            elif non_empty_shards == 1 and shards_val > 1:
                 print(
                     f"{hint_lbl} all {len(candidates)} items ended up in 1 shard because Set cohesion kept Set {sets_str} whole; "
                     f"pass {split_flag} to split Set members across {shards_val} shards.",
@@ -2730,6 +2793,7 @@ def _run_partition_impl(args: Any, term: Any, context: Any = None) -> int:
         poll_flag = err_term.colorize(
             f"--poll-for-deps {DEFAULT_POLL_FOR_DEPS}", "cyan"
         )
+        any_cross_shard_wait = False
         for sc in part_res.split_components:
             sc_waits: Dict[int, Set[int]] = {}
             for consumer_id, prereq_id in sc.cut_edges:
@@ -2739,6 +2803,7 @@ def _run_partition_impl(args: Any, term: Any, context: Any = None) -> int:
                     sc_waits.setdefault(c_idx, set()).add(p_idx)
             wait_clause = ""
             if sc_waits and not relax_reviews:
+                any_cross_shard_wait = True
                 parts_wait = [
                     f"shard {c_idx} waits on shard{'s' if len(ps) > 1 else ''} {sorted(ps)}"
                     for c_idx, ps in sorted(sc_waits.items())
@@ -2772,6 +2837,18 @@ def _run_partition_impl(args: Any, term: Any, context: Any = None) -> int:
                         f"  {c_fmt} (shard {c_idx}) <- {prereqs_fmt}",
                         file=sys.stderr,
                     )
+        if (
+            any_cross_shard_wait
+            and canon_type == "plans"
+            and effective_action == "review"
+            and not relax_reviews
+        ):
+            hint_lbl = err_term.colorize("hint:", "cyan", "bold")
+            relax_flag = err_term.colorize("--review-unreviewed-deps", "cyan")
+            print(
+                f"{hint_lbl} pass {relax_flag} to review dependent plans in parallel without waiting on unreviewed prerequisites.",
+                file=sys.stderr,
+            )
     if part_res.cycles:
         warn_lbl = err_term.colorize("warning:", "yellow", "bold")
         print(
