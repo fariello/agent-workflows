@@ -108,3 +108,86 @@ Tier: standard.
 
 - ELIGIBLE: kbh055 (reviewed; APPROVE WITH REVISIONS APPLIED; PR-001..PR-007 FIXED)
 - NOT REVIEWED: (none)
+
+## Round 2
+
+This re-review ran non-interactively in an isolated review-sweep lane worktree (`run-20261204T173843Z-3287941`) after `kbh055` was demoted from `approved` to `to-review` (`stale-review` following the `4sd62s`/`89mtbl` metadata-v2 log-format cutover). The target plan `.aw/records/plans/pending/20261121-b1j6bl-01-kbh055-preserve-concern-and-scope-bullets-in-fixture-codemod-plan-s.ipd.md` was committed and unmodified, so no pre-review snapshot commit was made. Preflight `aw ipd lint --phase author --agent` returned `clean` (`0` findings).
+
+Static inspection and an isolated temporary-directory probe (zero repository writes) confirmed that `tools/fixture_codemod.py::_plan_site` still drops `- Concern:` and `- Scope:` bullets on IPD fixtures, while `tests/record_builder.py::RecordBuilder.plan` (`RECORD_FORMAT == "log"`) now renders `raw_fields={"Concern": ..., "Scope": ...}` as `## Concern` and `## Scope` body sections ahead of `## Goal` via `_apply_raw_fields_to_text` and `_upsert_body_section_before_goal` rather than overwriting legacy `- Concern: TODO.` / `- Scope: TODO.` bullets. As a result, the Round 1 fixture assertions (`read_text(...).fields["concern"]`, `authoring_placeholders_resolved`, `C_DRAFT_READY`, and `- Concern:` / `- Scope:` lines on the rendered rewrite) and the `< 10s` serial wall-time bar on `tests/test_fixture_codemod.py` (which now measures `11 passed in 10.68s` unmodified) had become unsatisfiable. All five findings (`PR-201` through `PR-205`) were fixed in place and reconciled across the entire plan, including both Mermaid diagrams.
+
+`AW-TIER: standard`
+`AW-REVIEW: DONE`
+
+### Step T
+
+1. No: no spec, CLI flag, refusal reason code, or file format changes; the codemod's JSON report gains `raw_fields` entries (`"Concern"`, `"Scope"`) that the schema already supports.
+2. No: none of the guard modules is touched; the change is one branch in a standalone maintenance tool plus tests.
+3. Moderately: 4 E-items across one production branch, a new fixture module, two test modules, and `tests/slow_allowlist.txt`.
+4. Yes: `scope_paths` (inspected via `aw show kbh055`) lists all five files (`tools/fixture_codemod.py`, `tests/test_fixture_codemod.py`, `tests/test_fixture_codemod_slow.py`, `tests/fixtures/fixture_codemod/ipd_concern_scope.py.txt`, `tests/slow_allowlist.txt`).
+5. Low to medium: a wrong field mapping would cause rewritten IPD test fixtures to lose or misplace `Concern`/`Scope` sections, though the apply-time equivalence proof reverts non-equivalent sites.
+
+Tier: standard.
+
+### Proofreading
+
+#### Changes
+
+| Location | Old text summary | New text summary | Reason |
+|---|---|---|---|
+| Concern, Scope, Goal | Described legacy `build_skeleton` `Concern: TODO.` / `Scope: TODO.` bullets, `authoring_placeholders_resolved`, `C_DRAFT_READY`, and `6` matching HEAD modules | Describes post-cutover log-format `RecordBuilder.plan` `## Concern` / `## Scope` body sections via `_apply_raw_fields_to_text` / `_upsert_body_section_before_goal` and `12` matching HEAD modules (2 rewriting) | PR-201, PR-202, PR-204 |
+| E-01 | Cited removed `_apply_raw_fields` and `set_legacy_bullet_line` overwriting `TODO.` bullets | Cites `_apply_raw_fields_to_text` and `_upsert_body_section_before_goal` emitting `## Concern` and `## Scope` body sections ahead of `## Goal` and updates the branch comment accordingly | PR-202 |
+| E-02, V-02 | Fixture asserted `authoring_placeholders_resolved`, `C_DRAFT_READY`, and `read_text(...).fields["concern"]`; core test spawned a subprocess and demanded module total `< 10s` | Fixture asserts `read_text` id/status plus Concern/Scope text containment (holds on legacy literal and log-format rewrite; fails unpatched); site (ii) exercises lowercase + mixed f-string + single-placeholder f-string; core test runs in-process (`< 0.5s`, `0 unlisted slow tests`) and verifies `## Concern` / `## Scope` ahead of `## Goal` | PR-201, PR-203 |
+| E-03, V-03 | Asserted `rewrites == 3` and `'Concern':` | Adds `sites == 4`, `standard_rewrites == 2`, `invalid_input_rewrites == 1`, `'Scope':`, and Round 2 temp-dir probe baseline (`3` `not-equivalent` unpatched -> `0` patched) | PR-201 |
+| Project conventions, Findings (F-02..F-05), Proposed changes, Mermaid diagrams, Deferred, OQ-01 | Cited removed `_apply_raw_fields`, `set_legacy_bullet_line`, `_COMPLETE_PLAN`, stale `test_finalize_sendback.py` / `test_attention.py`, and pre-cutover `7.96s` timing | Reconciled every symbol, claim, measurement (`10.68s` core / `5.53s` slow), and both Mermaid diagrams (`erDiagram`, `flowchart TD`) to current HEAD | PR-202, PR-203, PR-204 |
+| E-04, Scope check, V-04, Approval and execution gate | Referenced legacy front-matter bullets (`- Scope-Paths:`, `- Status: approved`, `- Item-Dependencies: none`, `- Blocks-Release: next`) | Uses post-cutover metadata-log field names (`scope_paths`, `status`, `item_dependencies`, `blocks_release`, inspected via `aw show kbh055`) | PR-205 |
+
+#### Issues
+
+| ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
+|---|---|---|---|---|---|
+| (none) | - | None remaining. Every post-cutover discrepancy was verified statically and demonstrated in an isolated temp-dir probe; the plan has zero em or en dashes. | - | - | - |
+
+### Step R1
+
+- Checked: `tools/fixture_codemod.py` (`_plan_site`, `_parse_bullet_site`, `_template_to_value_expr`, `_is_known_ipd_non_skeleton_role`, `F01_PATTERN`, `ModuleResult`, `analyze_module`, `apply_rewrites_to_source`), `tests/record_builder.py` (`RECORD_FORMAT`, `RecordBuilder.plan`, `_apply_raw_fields_to_text`, `_upsert_body_section_before_goal`, `_normalize_raw_key`, `_validate_fields`), `agent_workflows/migrations/m0001_convert.py::FIELD_DESTINATIONS`, `agent_workflows/artifact_meta.py` (`registry_fields`, `read_text`), `agent_workflows/ipd_authoring.py` (`build_skeleton`, `_AUTHORING_PLACEHOLDERS`, `authoring_placeholders_resolved`), `agent_workflows/ipd_lint.py` (`lint_text`, `C_DRAFT_READY`, `_draft_ready_advisory`), `agent_workflows/check_engine.py::check_ipd_draft_ready`, `agent_workflows/attention.py::_extract_detail`, `tests/test_fixture_codemod.py`, `tests/test_fixture_codemod_slow.py`, `tests/slow_allowlist.txt`, `tests/test_ipd_lint.py::_conforming_child`, `tests/test_readers_attention.py::test_short_description_wins_over_extract_detail_fallback`, `tests/test_record_builder.py::RecordBuilderGoldenTests`, `tests/test_finalize_sendback.py`, `tests/test_attention.py`, `tests/test_run_selection_policy.py`, `tools/README.md`, `Makefile`, backlog `b1j6bl`, `e0wwtc`, `lufe6m`, executed plan `59aiyh`, and sibling pending plans `osq7nu` and `svpml2`.
+- Found removed/superseded symbols and stale rationale (`PR-202`) and stale HEAD corpus count (`PR-204`). All repaired and swept.
+
+### Step R2
+
+- Checked: E/V bijection 4/4 (`E-01..E-04` -> `V-01..V-04`), `highest_e_allocated: 04`, acyclic dependencies `E-01 -> E-02 -> E-03 -> E-04`, `scope_paths` (5 files), `item_dependencies: []`, `from_backlog: b1j6bl`, `blocks_release: next`, post-gate lifecycle contract (runner vs standalone `begin` + work commit + `finalize`).
+- Found unsatisfiable post-cutover test assertions in `E-02`/`V-02`/`E-03`/`V-03` (`PR-201`), unsatisfiable `< 10s` module-total bar (`PR-203`), and legacy bullet names for `kbh055`'s own metadata (`PR-205`). All repaired and verified by isolated temp-dir probe and `aw ipd lint --phase review-finalize --agent`.
+
+### Step R3
+
+- Checked: full security/privacy rubric (identity/authorization, trust-boundary input validation, subprocess/file/network safety, data/logging exposure, privileged bypasses). `vexpr.code` comes from AST-parsed local test literals validated by `ast.parse(replacement, mode="eval")`; `apply_and_prove_module` reverts atomically on mismatch or exception; `E-02` evaluates the static replacement string in an isolated `{"RecordBuilder": RecordBuilder}` namespace; `E-04` runs `aw sanitize --agent`. No security finding.
+
+### Step R4
+
+- Checked: correctness and data integrity, architecture/reuse (`raw_fields` body-section upsert in `RecordBuilder.plan`), anti-regression invariants (`F01_PATTERN`, non-IPD refusal, `standard` vs `invalid-input`, golden tests), testing/verification (in-process dry-run + slow subprocess apply equivalence + nested pytest), KISS/P16 compliance, right-sizing (4 E-items, 5 `scope_paths`, one focused pass per E-item), and spec/documentation sync (`tools/README.md` verified accurate as N/A).
+
+### Step S5
+
+- Checked: `OQ-01` remains resolved with updated post-cutover repository citations and temp-dir demonstration. No open question requires human input; every Round 2 decision is reversible and recorded below.
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+|---|---|---|---|---|---|---|---|---|
+| PR-201 | BLOCKER | IN-SCOPE | R2 Executability / Testing | `tests/record_builder.py:79` (`RECORD_FORMAT = "log"`), `tests/record_builder.py:443-486` (`_apply_raw_fields_to_text`), `tests/record_builder.py:319-348` (`_upsert_body_section_before_goal`), `agent_workflows/ipd_authoring.py:155-168` (`_AUTHORING_PLACEHOLDERS`), `agent_workflows/artifact_meta.py:5388` (`read_text`) | Post-cutover `RecordBuilder.plan(..., raw_fields=...)` renders `## Concern` and `## Scope` body sections (not `- Concern:`/`- Scope:` bullets), `read_text` returns only mirror keys (`id`, `status`), and `build_skeleton` keeps body `TODO` markers; E-02's assertions (`fields["concern"]`, `authoring_placeholders_resolved`, `C_DRAFT_READY`, and `- Concern:` lines) crash or fail on the rewrite and cause E-03 to refuse sites as `not-equivalent`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Rewrote E-02, V-02, E-03, and V-03 for log-format assertions (verified via isolated temp-dir probe: 3 `not-equivalent` unpatched, 0 patched, 4/4 nested tests passing); strength: very strong. |
+| PR-202 | HIGH | IN-SCOPE | R1 References / Diagrams | `tests/record_builder.py:443` (`_apply_raw_fields_to_text`), `agent_workflows/artifact_meta.py` (`set_legacy_bullet_line` removed), `tests/test_run_selection_policy.py` (`_COMPLETE_PLAN` removed), `tests/test_readers_attention.py:721-759`, `tests/test_ipd_lint.py:132`, `tests/test_finalize_sendback.py` | Plan prose, `F-02`, `F-03`, `OQ-01`, `Deferred`, and both Mermaid diagrams cited removed symbols (`_apply_raw_fields`, `set_legacy_bullet_line`, `_COMPLETE_PLAN`) and superseded legacy-bullet placeholder/detail-extraction behavior. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Swept and updated all affected sections and both Mermaid diagrams to cite live post-cutover symbols and verified log-format behavior; strength: very strong. |
+| PR-203 | MEDIUM | IN-SCOPE | R2 Executability / R4 Performance | `tests/test_fixture_codemod.py` unmodified baseline measured `11 passed in 10.68s` under `-n 0` (`0 unlisted slow tests`, max `1.47s`); sibling plans `osq7nu`, `svpml2` | E-02/V-02 demanded both a new subprocess `--dry-run` call in `tests/test_fixture_codemod.py` and a module total `< 10s`, which is already exceeded by the unmodified baseline. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Changed E-02/V-02 to fast in-process dry-run tests (`< 0.5s`, `0 unlisted slow tests`), matching `osq7nu` and `svpml2`, while keeping the subprocess CLI test in E-03 (`tests/test_fixture_codemod_slow.py`); strength: very strong. |
+| PR-204 | LOW | IN-SCOPE | R1 References | `git grep -l -E '"- (Concern|Scope): ' -- 'tests/test_*.py'` (12 modules at HEAD); `tools/fixture_codemod.py::analyze_module` on `tests/test_check_engine.py:839` and `tests/test_cutover_log_lifecycle_and_hooks.py:458` | `Concern` and `F-04` stated only 6 modules remained with 0 sites reaching `_plan_site`'s rewrite path; current HEAD has 12 matching modules and 2 live IPD sites that reach `_plan_site` with `raw_fields={}`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated `Concern` and `F-04` with the measured HEAD counts while keeping repository test-module rewrites out of scope; strength: strong. |
+| PR-205 | LOW | IN-SCOPE | R2 Executability | `.aw/records/meta/kbh055.jsonl`, `aw show kbh055` | `E-04`, `Scope check`, `V-04`, and `Approval and execution gate` referred to `kbh055`'s own metadata using removed legacy bullet names (`- Scope-Paths:`, `- Status: approved`, `- Item-Dependencies: none`, `- Blocks-Release: next`). | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Replaced with post-cutover metadata-log field names inspected via `aw show kbh055`; strength: strong. |
+
+### Decisions
+
+| ID | Question | Chosen | Alternatives considered | Basis | Reversible |
+|---|---|---|---|---|---|
+| D-1 | How should the `ipd_concern_scope.py.txt` fixture assert `Concern` and `Scope` preservation across legacy literal and log-format rewrite? | Assert `artifact_meta.read_text` identity/status (`id6`, `status` / `legacy_raw_status`) plus containment of the Concern/Scope text in `text`, and verify `## Concern` / `## Scope` ahead of `## Goal` on the evaluated replacement | Keep `fields["concern"]`, `authoring_placeholders_resolved`, and `C_DRAFT_READY` (rejected: fails on log-format `RecordBuilder.plan` rewrite and triggers `not-equivalent`) | `tests/record_builder.py:443-486`; temp-dir probe; PR-201 | yes |
+| D-2 | How should `tests/test_fixture_codemod.py` test `--dry-run` without breaching slow-test hygiene on a `10.68s` baseline? | Run the new `--dry-run` JSON checks in-process (`fixture_codemod.main` or `analyze_module` + `aggregate_results`, `< 0.5s`) and keep the subprocess CLI test in `tests/test_fixture_codemod_slow.py` | Add another subprocess call to `tests/test_fixture_codemod.py` (rejected: baseline already `10.68s`) | Solo timing run (`11 passed in 10.68s`); sibling plans `osq7nu`, `svpml2`; PR-203 | yes |
+| D-3 | Review tier for Round 2 | standard | simple, complex | Step T answers 3 and 5 | yes |
+
+### Plans reviewed and not reviewed
+
+- ELIGIBLE: .aw/records/plans/pending/20261121-b1j6bl-01-kbh055-preserve-concern-and-scope-bullets-in-fixture-codemod-plan-s.ipd.md (reviewed; APPROVE WITH REVISIONS APPLIED; PR-201..PR-205 FIXED)
+- NOT REVIEWED: (none)
