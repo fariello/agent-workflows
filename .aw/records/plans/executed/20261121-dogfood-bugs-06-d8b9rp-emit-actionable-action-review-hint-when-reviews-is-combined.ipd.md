@@ -1,6 +1,6 @@
 ---
 id: d8b9rp
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/d8b9rp.jsonl; use `aw show d8b9rp`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Refuse a status selector combined with another selector and name the correct review command
