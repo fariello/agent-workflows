@@ -1,0 +1,67 @@
+"""Fixture: IPD Concern and Scope bullet preservation in fixture_codemod."""
+
+from agent_workflows import artifact_meta
+
+
+def test_static_ipd_concern_and_scope() -> None:
+    text = (
+        "# IPD: Static Concern Scope Plan\n\n"
+        "- Id: pl9001\n"
+        "- Status: draft\n"
+        "- Set: demo\n"
+        "- Order: 1\n"
+        "- Concern: Static IPD concern text must survive rewrite.\n"
+        "- Scope: IN: fixture_codemod only. OUT: builder.\n"
+    )
+    st = artifact_meta.read_text(text, record_type="ipd")
+    assert st.id6 == "pl9001"
+    assert st.status == "draft"
+    assert "Static IPD concern text must survive rewrite." in text
+    assert "IN: fixture_codemod only. OUT: builder." in text
+
+
+def test_lowercase_and_fstring_ipd_concern_and_scope() -> None:
+    tag = "alpha"
+    scope_var = "IN: dynamic scope target."
+    text = (
+        "# IPD: Dynamic Concern Scope Plan\n\n"
+        "- Id: pl9002\n"
+        "- Status: draft\n"
+        "- Set: demo\n"
+        "- Order: 2\n"
+        f"- concern: Lowercase concern for {tag}.\n"
+        f"- Scope: {scope_var}\n"
+    )
+    st = artifact_meta.read_text(text, record_type="ipd")
+    assert st.id6 == "pl9002"
+    assert st.status == "draft"
+    assert f"Lowercase concern for {tag}." in text
+    assert scope_var in text
+
+
+def test_invalid_sibling_preserves_ipd_concern() -> None:
+    text = (
+        "# IPD: Invalid Sibling Plan\n\n"
+        "- Id: pl9003\n"
+        "- Status: EXECUTED\n"
+        "- Set: demo\n"
+        "- Order: 3\n"
+        "- Concern: Concern coexists with invalid status.\n"
+    )
+    st = artifact_meta.read_text(text, record_type="ipd")
+    assert st.id6 == "pl9003"
+    assert st.legacy_raw_status == "EXECUTED"
+    assert "Concern coexists with invalid status." in text
+
+
+def test_non_ipd_spec_with_concern_is_refused() -> None:
+    text = (
+        "# Spec: Non-IPD Concern Spec\n\n"
+        "- Id: sp9004\n"
+        "- Status: draft\n"
+        "- Concern: Specs do not accept Concern bullets.\n"
+    )
+    st = artifact_meta.read_text(text, record_type="spec")
+    assert st.id6 == "sp9004"
+    assert st.status == "draft"
+    assert "Specs do not accept Concern bullets." in text
