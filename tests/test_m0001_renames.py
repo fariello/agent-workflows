@@ -815,7 +815,7 @@ def test_keep_legacy_fixture_protects_inline_triple_quoted_and_parenthesized_spa
         ")\n"
     )
     blank_canceled_block = (
-        "# m0001: keep-legacy-fixture\n\n" f'AFTER_BLANK = "rewrite {old_spec}"\n'
+        f'# m0001: keep-legacy-fixture\n\nAFTER_BLANK = "rewrite {old_spec}"\n'
     )
     unmarked_line = f'UNMARKED = "rewrite {old_spec}"\n'
 
@@ -980,3 +980,116 @@ def test_live_renames_and_installed_text_test_files_remain_byte_identical_under_
     m0001_renames.apply_step3(repo, rmap, cplan, tmp_path / "live_copies_journal.json")
     assert scratch_renames.read_bytes() == orig_renames_bytes
     assert scratch_installed.read_bytes() == orig_installed_bytes
+
+
+def test_build_rename_map_handles_research_contract_and_legacy_research_facets(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Research records use research_contract [.<model>].<kind> suffixes rather than ARTIFACT_TYPE_FACETS."""
+    from agent_workflows import research_contract
+
+    repo = _init_repo(tmp_path, monkeypatch, name="research_facets")
+    research_dir = repo / ".aw" / "records" / "research"
+    research_dir.mkdir(parents=True)
+
+    # 1. Legacy timestamp with pre-contract `.reference.md` and declared YAML `kind: reference-research`
+    (
+        research_dir / "20260722-1547-01-benchmark-github-submission.reference.md"
+    ).write_text(
+        "---\nstatus: reference\nkind: reference-research\noutcome: adopted\n---\n# Ref\n",
+        encoding="utf-8",
+    )
+    # 2. Legacy timestamp bare `.md` with declared YAML `kind: research-prompt`
+    (research_dir / "20260720-1406-01-benchmark-intake-prompt.md").write_text(
+        "---\nstatus: reference\nkind: research-prompt\n---\n# Prompt\n",
+        encoding="utf-8",
+    )
+    # 3. Legacy timestamp with canonical `<model>.<kind>.md` suffix
+    (
+        research_dir / "20260721-0900-02-study-report.opus47.research-report.md"
+    ).write_text(
+        "---\nstatus: active\nkind: research-report\n---\n# Report\n",
+        encoding="utf-8",
+    )
+    # 4. Legacy timestamp with normalized singular `.finding.md` suffix
+    (research_dir / "20260721-1000-01-initial-takeaways.finding.md").write_text(
+        "---\nstatus: active\n---\n# Takeaways\n",
+        encoding="utf-8",
+    )
+    # 5. Legacy timestamp with pre-contract `.reference.md` and NO declared `kind:`
+    (research_dir / "20260723-1100-01-plain-notes.reference.md").write_text(
+        "# Plain pre-contract reference without front matter\n",
+        encoding="utf-8",
+    )
+    # 6. Non-legacy dated id-less research files (with canonical and legacy suffixes)
+    (research_dir / "20260724-dated-study.findings.md").write_text(
+        "---\nstatus: active\n---\n# Dated findings\n",
+        encoding="utf-8",
+    )
+    (research_dir / "20260725-dated-ref.reference.md").write_text(
+        "---\nstatus: reference\nkind: reference-research\n---\n# Dated ref\n",
+        encoding="utf-8",
+    )
+
+    rmap = m0001_renames.build_rename_map(repo)
+    by_old = {e.old_name: e for e in rmap.entries}
+    assert len(by_old) == 7
+
+    e_ref = by_old["20260722-1547-01-benchmark-github-submission.reference.md"]
+    parsed_ref, err_ref = research_contract.parse_name(e_ref.new_name, repo_root=repo)
+    assert err_ref is None and parsed_ref is not None
+    assert parsed_ref.kind == "reference-research"
+    assert parsed_ref.model is None
+    assert parsed_ref.slug == "benchmark-github-submission"
+
+    e_prompt = by_old["20260720-1406-01-benchmark-intake-prompt.md"]
+    parsed_prompt, err_prompt = research_contract.parse_name(
+        e_prompt.new_name, repo_root=repo
+    )
+    assert err_prompt is None and parsed_prompt is not None
+    assert parsed_prompt.kind == "research-prompt"
+
+    e_model = by_old["20260721-0900-02-study-report.opus47.research-report.md"]
+    parsed_model, err_model = research_contract.parse_name(
+        e_model.new_name, repo_root=repo
+    )
+    assert err_model is None and parsed_model is not None
+    assert parsed_model.model == "opus47"
+    assert parsed_model.kind == "research-report"
+    assert parsed_model.order == "02"
+
+    e_finding = by_old["20260721-1000-01-initial-takeaways.finding.md"]
+    parsed_finding, err_finding = research_contract.parse_name(
+        e_finding.new_name, repo_root=repo
+    )
+    assert err_finding is None and parsed_finding is not None
+    assert parsed_finding.kind == "findings"
+
+    e_plain = by_old["20260723-1100-01-plain-notes.reference.md"]
+    assert e_plain.new_name.endswith("-plain-notes-reference.md")
+    assert e_plain.facet is None
+
+    e_dated = by_old["20260724-dated-study.findings.md"]
+    parsed_dated, err_dated = research_contract.parse_name(
+        e_dated.new_name, repo_root=repo
+    )
+    assert err_dated is None and parsed_dated is not None
+    assert parsed_dated.kind == "findings"
+
+    e_dated_ref = by_old["20260725-dated-ref.reference.md"]
+    parsed_dated_ref, err_dated_ref = research_contract.parse_name(
+        e_dated_ref.new_name, repo_root=repo
+    )
+    assert err_dated_ref is None and parsed_dated_ref is not None
+    assert parsed_dated_ref.kind == "reference-research"
+
+    # Non-research records with `.reference.md` must still refuse against ARTIFACT_TYPE_FACETS.
+    repo_non_res = _init_repo(tmp_path, monkeypatch, name="non_research_ref_refusal")
+    specs_dir = repo_non_res / ".aw" / "records" / "specs" / "implemented"
+    specs_dir.mkdir(parents=True)
+    (specs_dir / "20260722-1547-01-not-research.reference.md").write_text(
+        "# Spec\n", encoding="utf-8"
+    )
+    with pytest.raises(m0001_renames.RenameRefusalError) as exc:
+        m0001_renames.build_rename_map(repo_non_res)
+    assert "20260722-1547-01-not-research.reference.md" in str(exc.value)

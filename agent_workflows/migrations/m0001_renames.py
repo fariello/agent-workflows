@@ -26,7 +26,18 @@ import json
 import os
 from pathlib import Path
 import re
-from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple, Union
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    List,
+    Mapping,
+    Optional,
+    Sequence,
+    Set,
+    Tuple,
+    Union,
+)
 
 from agent_workflows import (
     artifact_core,
@@ -36,6 +47,7 @@ from agent_workflows import (
     layout_migration,
     project_context,
     record_history,
+    research_contract,
 )
 from agent_workflows.migrations import m0001_discover
 
@@ -396,6 +408,110 @@ def _record_type_from_rel(rel_path: str, facet: Optional[str]) -> str:
     return facet or "other"
 
 
+def _is_research_rel(rel_path: str) -> bool:
+    parts = Path(rel_path).parts
+    return bool(parts) and parts[0] == "research"
+
+
+def _parse_research_facet_tokens(
+    raw_facet: Optional[str],
+    repo_root: Path,
+) -> Tuple[Optional[str], Optional[str], Optional[str]]:
+    """Parse a research filename suffix into ``(model, kind, unknown_suffix)``.
+
+    Research records use ``research_contract``'s ``[.<model>].<kind>.md`` grammar rather than
+    ``artifact_naming.ARTIFACT_TYPE_FACETS``. Returns ``(model, kind, None)`` when ``raw_facet``
+    matches a recognized research ``<kind>`` or ``<model>.<kind>`` suffix, or
+    ``(None, None, raw_facet)`` when it is a pre-contract legacy suffix (such as ``reference``).
+    """
+    if not raw_facet:
+        return None, None, None
+    parts = raw_facet.split(".")
+    if len(parts) == 1:
+        kr = research_contract.normalize_kind(parts[0])
+        if kr.ok and kr.value:
+            return None, kr.value, None
+        return None, None, raw_facet
+    if len(parts) == 2:
+        mr = research_contract.normalize_model(parts[0], repo_root=repo_root)
+        kr = research_contract.normalize_kind(parts[1])
+        if mr.ok and mr.value and kr.ok and kr.value:
+            return mr.value, kr.value, None
+        return None, None, raw_facet
+    return None, None, raw_facet
+
+
+def _build_research_clustered_name(
+    *,
+    date: str,
+    set_id: str,
+    order: int,
+    id6: str,
+    slug: str,
+    raw_facet: Optional[str],
+    fields: Mapping[str, Any],
+    repo_root: Path,
+) -> Tuple[str, Optional[str], str]:
+    """Build the clustered target filename for a ``research/`` record.
+
+    Returns ``(new_name, effective_facet, effective_slug)``. Prefers a valid ``[.<model>].<kind>``
+    suffix from the filename, falls back to declared ``kind``/``model`` front-matter fields so
+    pre-contract suffixes (such as ``.reference.md`` with ``kind: reference-research``) and bare
+    legacy ``.md`` research files land on canonical ``research_contract`` names, and folds an
+    unrecognized pre-contract suffix into the slug as bare ``.md`` when no ``kind`` is declared.
+    """
+    model_from_name, kind_from_name, unknown_suffix = _parse_research_facet_tokens(
+        raw_facet, repo_root
+    )
+
+    kind_from_field: Optional[str] = None
+    raw_field_kind = fields.get("kind") or fields.get("Kind")
+    if isinstance(raw_field_kind, str) and raw_field_kind.strip():
+        kr = research_contract.normalize_kind(raw_field_kind)
+        if kr.ok and kr.value:
+            kind_from_field = kr.value
+
+    model_from_field: Optional[str] = None
+    raw_field_model = fields.get("model") or fields.get("Model")
+    if isinstance(raw_field_model, str) and raw_field_model.strip():
+        mr = research_contract.normalize_model(raw_field_model, repo_root=repo_root)
+        if mr.ok and mr.recognized and mr.value:
+            model_from_field = mr.value
+
+    resolved_kind = kind_from_name or kind_from_field
+    resolved_model = model_from_name or model_from_field
+    eff_slug = artifact_core.kebab_slug(slug, 60, "record")
+
+    if resolved_kind is not None:
+        new_name = research_contract.format_name(
+            research_contract.ResearchName(
+                date=date,
+                set_id=artifact_core.kebab(set_id),
+                order=f"{order:02d}",
+                id6=id6,
+                slug=eff_slug,
+                model=resolved_model,
+                kind=resolved_kind,
+            )
+        )
+        eff_facet = (
+            f"{resolved_model}.{resolved_kind}" if resolved_model else resolved_kind
+        )
+        return new_name, eff_facet, eff_slug
+
+    if unknown_suffix:
+        eff_slug = artifact_core.kebab_slug(f"{slug}-{unknown_suffix}", 60, "record")
+    new_name = artifact_naming.build_clustered_name(
+        date=date,
+        set_id=set_id,
+        order=order,
+        id6=id6,
+        slug=eff_slug,
+        artifact_type=None,
+    )
+    return new_name, None, eff_slug
+
+
 def _parse_non_legacy_name_parts(
     path: Path,
     rel_path: str,
@@ -403,6 +519,8 @@ def _parse_non_legacy_name_parts(
 ) -> Tuple[str, str, Optional[str], int]:
     """Return ``(date, slug, facet, default_nn)`` for a non-legacy-timestamp id-less record."""
     fname = path.name
+    top_dir = Path(rel_path).parts[0] if Path(rel_path).parts else ""
+    is_research = top_dir == "research"
     m_dsf = artifact_naming._DATED_SLUG_FACET_RE.match(fname)
     if m_dsf:
         date = m_dsf.group("date")
@@ -419,24 +537,47 @@ def _parse_non_legacy_name_parts(
             stem = fname[:-3] if fname.endswith(".md") else fname
             raw_facet = None
             if "." in stem:
-                base, cand_facet = stem.rsplit(".", 1)
-                if cand_facet in artifact_naming.ARTIFACT_TYPE_FACETS:
-                    raw_slug = base
-                    raw_facet = cand_facet
+                if is_research:
+                    parts = stem.split(".")
+                    if len(parts) >= 3:
+                        cand_two = f"{parts[-2]}.{parts[-1]}"
+                        m_tok, k_tok, _ = _parse_research_facet_tokens(
+                            cand_two, repo_path
+                        )
+                        if m_tok and k_tok:
+                            raw_slug = ".".join(parts[:-2])
+                            raw_facet = cand_two
+                    if raw_facet is None:
+                        _, k_tok, _ = _parse_research_facet_tokens(parts[-1], repo_path)
+                        if k_tok:
+                            raw_slug = ".".join(parts[:-1])
+                            raw_facet = parts[-1]
+                        else:
+                            raw_slug = stem
                 else:
-                    raw_slug = stem
+                    base, cand_facet = stem.rsplit(".", 1)
+                    if cand_facet in artifact_naming.ARTIFACT_TYPE_FACETS:
+                        raw_slug = base
+                        raw_facet = cand_facet
+                    else:
+                        raw_slug = stem
             else:
                 raw_slug = stem
 
-    if raw_facet is not None and raw_facet not in artifact_naming.ARTIFACT_TYPE_FACETS:
+    if (
+        not is_research
+        and raw_facet is not None
+        and raw_facet not in artifact_naming.ARTIFACT_TYPE_FACETS
+    ):
         raise RenameRefusalError(
             f"Refused: record {rel_path} has unknown facet {raw_facet!r} "
             f"(must be in ARTIFACT_TYPE_FACETS)"
         )
 
-    top_dir = Path(rel_path).parts[0] if Path(rel_path).parts else ""
     facet = (
-        raw_facet if raw_facet is not None else artifact_naming.TYPE_FACET.get(top_dir)
+        raw_facet
+        if (is_research or raw_facet is not None)
+        else artifact_naming.TYPE_FACET.get(top_dir)
     )
     slug = artifact_core.kebab_slug(raw_slug, 60, "record")
     return date, slug, facet, 1
@@ -528,10 +669,15 @@ def build_rename_map(
     global_pool: Optional[Set[str]] = None
 
     for path, rel_path in rename_targets:
+        is_research = _is_research_rel(rel_path)
         m_leg = artifact_naming._LEGACY_TIMESTAMP_RE.match(path.name)
         if m_leg is not None:
             facet = m_leg.group("facet")
-            if facet is not None and facet not in artifact_naming.ARTIFACT_TYPE_FACETS:
+            if (
+                not is_research
+                and facet is not None
+                and facet not in artifact_naming.ARTIFACT_TYPE_FACETS
+            ):
                 raise RenameRefusalError(
                     f"Refused: legacy record {rel_path} has unknown facet {facet!r} "
                     f"(must be in ARTIFACT_TYPE_FACETS)"
@@ -604,14 +750,26 @@ def build_rename_map(
         )
         order_nn = logged_order if logged_order is not None else default_nn
 
-        new_name = artifact_naming.build_clustered_name(
-            date=date_str,
-            set_id=set_id,
-            order=order_nn,
-            id6=id6,
-            slug=slug_str,
-            artifact_type=facet,
-        )
+        if is_research:
+            new_name, facet, slug_str = _build_research_clustered_name(
+                date=date_str,
+                set_id=set_id,
+                order=order_nn,
+                id6=id6,
+                slug=slug_str,
+                raw_facet=facet,
+                fields=fields,
+                repo_root=repo_path,
+            )
+        else:
+            new_name = artifact_naming.build_clustered_name(
+                date=date_str,
+                set_id=set_id,
+                order=order_nn,
+                id6=id6,
+                slug=slug_str,
+                artifact_type=facet,
+            )
         parent_rel = Path(rel_path).parent
         new_rel = (
             new_name if parent_rel == Path(".") else (parent_rel / new_name).as_posix()
