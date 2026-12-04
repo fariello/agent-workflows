@@ -80,6 +80,61 @@ class TestAllowedLifecyclePairs(unittest.TestCase):
         )
         self.assertEqual(sp_pairs, [("approved", "approved")])
 
+    def test_pre_terminal_plan_branches_accept_auto_approved(self) -> None:
+        # Branch 1: initial_status present (both != auto-approved and == auto-approved)
+        pairs_from_review = _audit.allowed_lifecycle_pairs(
+            "plans",
+            "execute",
+            "queued",
+            initial_status="to-review",
+            is_explicit_type=True,
+        )
+        self.assertIn(("auto-approved", "pending"), pairs_from_review)
+        self.assertEqual(
+            pairs_from_review.index(("auto-approved", "pending")),
+            pairs_from_review.index(("approved", "pending")) + 1,
+        )
+
+        pairs_from_auto = _audit.allowed_lifecycle_pairs(
+            "plans",
+            "execute",
+            "queued",
+            initial_status="auto-approved",
+            is_explicit_type=True,
+        )
+        self.assertEqual(pairs_from_auto[0], ("auto-approved", "pending"))
+        self.assertEqual(pairs_from_auto.count(("auto-approved", "pending")), 1)
+
+        # Branch 2: explicit-type fallback (no initial_status)
+        pairs_explicit_fallback = _audit.allowed_lifecycle_pairs(
+            "plans", "execute", "queued", initial_status=None, is_explicit_type=True
+        )
+        self.assertIn(("auto-approved", "pending"), pairs_explicit_fallback)
+        self.assertEqual(
+            pairs_explicit_fallback.index(("auto-approved", "pending")),
+            pairs_explicit_fallback.index(("approved", "pending")) + 1,
+        )
+
+        # Branch 3: legacy untyped fallback
+        pairs_legacy = _audit.allowed_lifecycle_pairs(
+            None, "execute", "queued", initial_status=None, is_explicit_type=False
+        )
+        self.assertIn(("auto-approved", "pending"), pairs_legacy)
+        self.assertEqual(
+            pairs_legacy.index(("auto-approved", "pending")),
+            pairs_legacy.index(("approved", "pending")) + 1,
+        )
+
+        # Success branch stays unchanged: executed still requires executed/
+        pairs_exec = _audit.allowed_lifecycle_pairs(
+            "plans",
+            "execute",
+            "executed",
+            initial_status="to-review",
+            is_explicit_type=True,
+        )
+        self.assertNotIn(("auto-approved", "pending"), pairs_exec)
+
 
 class TestArtifactAuditEngine(unittest.TestCase):
     """Engine tests for audit_artifact, paired placement, type conflicts, and monthly shards (V-02, V-03)."""
@@ -873,3 +928,55 @@ class TestArtifactAuditEngine(unittest.TestCase):
             {},
             f"Fail-gate family members diverged from non-success reference 'complete': {sorted(diverging_members.keys())} (divergences per member: {diverging_members})",
         )
+
+    def test_auto_approved_pending_plan_accepted_for_pre_terminal_and_flagged_for_executed(
+        self,
+    ) -> None:
+        """feol8w E-04: pending auto-approved plan matches queued/interrupted/failed but mismatches executed."""
+        plan_path = Path(
+            RecordBuilder(self.root).plan(
+                id6="aa0001",
+                status="auto-approved",
+                set="b0en28",
+                order=1,
+                when="2026-11-21",
+                slug="auto-approved-handoff",
+            )
+        )
+        stem = plan_path.stem.removesuffix(".ipd")
+
+        for run_status in ("queued", "interrupted", "failed"):
+            for init_st in ("to-review", "auto-approved", None):
+                for art_type in ("ipd", None):
+                    with self.subTest(
+                        run_status=run_status,
+                        initial_status=init_st,
+                        artifact_type=art_type,
+                    ):
+                        audit = _audit.audit_artifact(
+                            self.root,
+                            "aa0001",
+                            stem,
+                            status=run_status,
+                            action="execute",
+                            initial_status=init_st,
+                            artifact_type=art_type,
+                        )
+                        self.assertFalse(audit.status_mismatch)
+                        self.assertFalse(audit.has_discrepancy)
+                        self.assertEqual(audit.difference_class, "unchanged")
+                        self.assertEqual(audit.expected_status, "auto-approved")
+
+        # Executed run status against a pending auto-approved plan still flags a discrepancy.
+        exec_audit = _audit.audit_artifact(
+            self.root,
+            "aa0001",
+            stem,
+            status="executed",
+            action="execute",
+            initial_status="to-review",
+            artifact_type="ipd",
+        )
+        self.assertTrue(exec_audit.has_discrepancy)
+        self.assertTrue(exec_audit.location_mismatch)
+        self.assertTrue(exec_audit.status_mismatch)

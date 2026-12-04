@@ -1661,3 +1661,208 @@ def test_summary_banner_says_why_the_run_stopped() -> None:
     )
     stranded = render_run_summary_table(_state(_stranded_item()), pal=Palette(False))
     assert "Why: some finished work was not merged to main" in stranded
+
+
+def test_is_review_completed_queued_execute_predicate_cases() -> None:
+    """feol8w E-03: predicate matches only auto-approved queued non-review items after a completed review."""
+    from agent_workflows.render_stream import is_review_completed_queued_execute
+
+    base = {
+        "action": "execute",
+        "status": "queued",
+        "auto_approved": True,
+        "attempts": [{"action": "review", "disposition": "reviewed"}],
+    }
+    assert is_review_completed_queued_execute(base) is True
+    assert (
+        is_review_completed_queued_execute(
+            {
+                **base,
+                "action": "orchestrate",
+                "attempts": [{"action": "review", "disposition": "approved"}],
+            }
+        )
+        is True
+    )
+    assert is_review_completed_queued_execute({**base, "action": "review"}) is False
+    assert is_review_completed_queued_execute({**base, "action": ""}) is False
+    assert is_review_completed_queued_execute({**base, "action": None}) is False
+    assert is_review_completed_queued_execute({**base, "status": "executed"}) is False
+    assert is_review_completed_queued_execute({**base, "auto_approved": False}) is False
+    assert (
+        is_review_completed_queued_execute(
+            {k: v for k, v in base.items() if k != "auto_approved"}
+        )
+        is False
+    )
+    assert is_review_completed_queued_execute({**base, "attempts": []}) is False
+    assert (
+        is_review_completed_queued_execute(
+            {
+                **base,
+                "attempts": [
+                    {"action": "review", "disposition": "reviewed"},
+                    {"action": "execute", "disposition": "interrupted"},
+                ],
+            }
+        )
+        is False
+    )
+    assert (
+        is_review_completed_queued_execute(
+            {
+                **base,
+                "attempts": [{"action": "review", "disposition": "fail-gate"}],
+            }
+        )
+        is False
+    )
+
+
+def test_render_run_summary_table_preserves_completed_review_handoff() -> None:
+    """feol8w E-03: historical-shape auto-approved item renders reviewed -> queued and counts as run."""
+    from agent_workflows.render_stream import (
+        is_review_completed_queued_execute,
+        resolve_item_lifecycle,
+    )
+
+    handoff_item = {
+        "position": 1,
+        "id6": "pbdtss",
+        "setid": "b0en28",
+        "action": "execute",
+        "status": "queued",
+        "initial_status": "to-review",
+        "auto_approved": True,
+        "attempts": [
+            {
+                "action": "review",
+                "disposition": "reviewed",
+                "started_at": "2026-11-21T14:16:36Z",
+                "ended_at": "2026-11-21T14:26:34Z",
+                "cost": 1.25,
+                "tokens": {
+                    "total": 301700,
+                    "input": 250000,
+                    "output": 1700,
+                    "cache": 50000,
+                },
+            }
+        ],
+    }
+    assert "review_completed" not in handoff_item
+    assert is_review_completed_queued_execute(handoff_item) is True
+
+    state = {
+        "run_id": "run-20261121T141636Z-2560095",
+        "queue": [handoff_item],
+        "driver": "oc",
+    }
+    rendered = render_run_summary_table(state, pal=Palette(False), use_unicode=True)
+    plain = _strip_ansi(rendered)
+
+    queued_marker = Term(color=False, unicode=True).format_lifecycle_marker(
+        resolve_item_lifecycle("queued", action="execute", activity=None),
+        width=2,
+        style=False,
+    )
+    row = next(line for line in plain.splitlines() if "pbdtss" in line)
+    assert "review -> execute" in row, row
+    assert f"{queued_marker}reviewed -> queued" in row, row
+    assert "Progress:" in plain and "1 reviewed -> queued" in plain, plain
+    assert "Total (1/1 items run)" in plain, plain
+    assert "Outcome: PARTIAL" in plain, plain
+
+    # With exit_reason set (the --after-call stop case), banner keeps exit_reason.
+    after_call = _strip_ansi(
+        render_run_summary_table(
+            state,
+            pal=Palette(False),
+            exit_reason="STOPPED (--after-call)",
+            use_unicode=True,
+        )
+    )
+    assert "Outcome: STOPPED (--after-call)" in after_call, after_call
+    assert "reviewed -> queued" in after_call, after_call
+    assert "Total (1/1 items run)" in after_call, after_call
+
+
+def test_render_run_summary_table_orchestrate_handoff_and_non_handoff_controls() -> (
+    None
+):
+    """feol8w E-03: orchestrate action renders review -> orchestrate; execute-requeued and non-auto-approved stay plain queued."""
+    orch_state = {
+        "run_id": "run-orch-handoff",
+        "queue": [
+            {
+                "position": 1,
+                "id6": "behm9r",
+                "setid": "b0en28",
+                "action": "orchestrate",
+                "status": "queued",
+                "initial_status": "to-review",
+                "auto_approved": True,
+                "attempts": [{"action": "review", "disposition": "approved"}],
+            }
+        ],
+    }
+    orch_out = _strip_ansi(render_run_summary_table(orch_state, pal=Palette(False)))
+    orch_row = next(line for line in orch_out.splitlines() if "behm9r" in line)
+    assert "review -> orchestrate" in orch_row, orch_row
+    assert "reviewed -> queued" in orch_row, orch_row
+    assert "1 reviewed -> queued" in orch_out, orch_out
+    assert "Total (1/1 items run)" in orch_out, orch_out
+
+    # Last attempt is execute -> plain queued, not counted as completed review handoff.
+    exec_requeued_state = {
+        "run_id": "run-exec-requeued",
+        "queue": [
+            {
+                "position": 1,
+                "id6": "exreq1",
+                "setid": "b0en28",
+                "action": "execute",
+                "status": "queued",
+                "initial_status": "to-review",
+                "auto_approved": True,
+                "attempts": [
+                    {"action": "review", "disposition": "reviewed"},
+                    {"action": "execute", "disposition": "interrupted"},
+                ],
+            }
+        ],
+    }
+    exec_out = _strip_ansi(
+        render_run_summary_table(exec_requeued_state, pal=Palette(False))
+    )
+    exec_row = next(line for line in exec_out.splitlines() if "exreq1" in line)
+    assert "reviewed -> queued" not in exec_row, exec_row
+    assert "review -> execute" not in exec_row, exec_row
+    assert "queued" in exec_row, exec_row
+    assert "(1 queued)" in exec_out, exec_out
+    assert "Total (0/1 items run)" in exec_out, exec_out
+
+    # Missing auto_approved -> plain queued.
+    no_auto_state = {
+        "run_id": "run-no-auto",
+        "queue": [
+            {
+                "position": 1,
+                "id6": "noaut1",
+                "setid": "b0en28",
+                "action": "execute",
+                "status": "queued",
+                "initial_status": "to-review",
+                "attempts": [{"action": "review", "disposition": "reviewed"}],
+            }
+        ],
+    }
+    no_auto_out = _strip_ansi(
+        render_run_summary_table(no_auto_state, pal=Palette(False))
+    )
+    no_auto_row = next(line for line in no_auto_out.splitlines() if "noaut1" in line)
+    assert "reviewed -> queued" not in no_auto_row, no_auto_row
+    assert "review -> execute" not in no_auto_row, no_auto_row
+    assert "queued" in no_auto_row, no_auto_row
+    assert "(1 queued)" in no_auto_out, no_auto_out
+    assert "Total (0/1 items run)" in no_auto_out, no_auto_out

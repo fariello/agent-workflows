@@ -547,3 +547,72 @@ def test_terminal_rules_skip_non_terminal_log(tmp_path, monkeypatch):
     _git(repo, "add", "--", _write_log(repo, log))
 
     assert meta_log_append_gate.check(repo) == (0, [])
+
+
+# --------------------------------------------------------------------------------------
+# IPD bebahq / E-06: log-judging callers use _read_log_state_at despite mirror faults
+# --------------------------------------------------------------------------------------
+
+
+def test_check_engine_staged_log_with_invalid_or_drifted_mirror_reports_drift(
+    tmp_path, monkeypatch
+):
+    """Staging a valid log alongside a broken/status-disagreeing mirror still reports check.meta-mirror-drift."""
+    repo = _init_repo(tmp_path, monkeypatch)
+    log = _approved_log("gh12aa")
+    rel_md = _PENDING.format(id6="gh12aa")
+    md = _write(repo, rel_md, "---\nid: gh12aa\n---\n# IPD: missing status\n")
+    _commit(repo, _write_log(repo, log), md)
+
+    # Stage a valid log append without fixing the broken 1-key mirror (where read_at fails closed).
+    log.append({"op": "note", "message": "log-only progress"})
+    _git(repo, "add", "--", _write_log(repo, log))
+
+    ctx = check_engine._git_read_at_context(repo)
+    assert meta.read_at("gh12aa", ":0:", project_context=ctx).kind == "corrupt"
+
+    drift = check_engine.check_staged_meta_mirror_drift(repo)
+    assert _rules(drift) == ["check.meta-mirror-drift"]
+    assert drift[0].location == md
+    assert "'approved'" in drift[0].detail
+
+    # Also verify staging a valid log with a status-drifted 2-key mirror reports drift.
+    _write(repo, rel_md, _plan_text("gh12aa", "reviewed"))
+    _git(repo, "add", "--", md)
+    drift_2 = check_engine.check_staged_meta_mirror_drift(repo)
+    assert _rules(drift_2) == ["check.meta-mirror-drift"]
+    assert "'reviewed'" in drift_2[0].detail and "'approved'" in drift_2[0].detail
+
+
+def test_executed_log_transition_with_drifted_or_invalid_mirror_is_refused(
+    tmp_path, monkeypatch
+):
+    """A log appending a transition to executed with a status-drifted or invalid mirror is refused."""
+    repo = _init_repo(tmp_path, monkeypatch)
+    log = _approved_log("gh12ab")
+    rel_md = _PENDING.format(id6="gh12ab")
+    # Seed a broken 1-key mirror (disagreeing status and invalid v2 mirror).
+    md = _write(repo, rel_md, "---\nid: gh12ab\n---\n# IPD: broken mirror\n")
+    _commit(repo, _write_log(repo, log), md)
+
+    # Stage ONLY a log transition to executed (even carrying finalize scope fields).
+    log.append(*_finalize_payloads("gh12ab"))
+    rel_log = _write_log(repo, log)
+    _git(repo, "add", "--", rel_log)
+
+    rc, msgs = executed_transition_gate.check(repo)
+    assert rc == 1 and len(msgs) == 1
+    assert msgs[0].startswith(f"{rel_log} (gh12ab): raw plan->executed transition")
+
+    # Contrast with a valid 2-key mirror whose status drifted (stays 'reviewed') and a bare
+    # log transition to executed: executed_transition_gate must also refuse.
+    repo2 = _init_repo(tmp_path / "drifted", monkeypatch)
+    log2 = _approved_log("gh12ac")
+    _seed(repo2, log2, _PENDING.format(id6="gh12ac"), "reviewed")
+    log2.append({"op": "transition", "from": "approved", "to": "executed"})
+    rel_log2 = _write_log(repo2, log2)
+    _git(repo2, "add", "--", rel_log2)
+
+    rc2, msgs2 = executed_transition_gate.check(repo2)
+    assert rc2 == 1 and len(msgs2) == 1
+    assert msgs2[0].startswith(f"{rel_log2} (gh12ac): raw plan->executed transition")

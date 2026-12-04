@@ -920,14 +920,22 @@ def test_read_at_commits_rev_mirrors_and_rev_log_states_cache(tmp_path: Path) ->
             }
         ).encode("utf-8")
     )
+    cm2_md = records_root / "plans" / "pending" / "20261101-demo-02-cm0002-log.ipd.md"
+    cm2_md.parent.mkdir(parents=True, exist_ok=True)
+    cm2_md.write_text(
+        meta.render_in_file_mirror("cm0002", "ipd", "draft") + "# IPD: cm0002\n",
+        encoding="utf-8",
+    )
     _git(tmp_path, "add", "-A")
     _git(tmp_path, "commit", "-q", "-m", "seed cache fixtures")
 
     assert meta.resolve_id_at(rel_plan, "HEAD", project_context=ctx) == "cm0001"
     r_v1 = meta.read_at("cm0001", "HEAD", project_context=ctx)
     assert r_v1.kind == "ok", r_v1.error
+    assert r_v1.state is not None and r_v1.state.mirror_status == "approved"
     r_v2 = meta.read_at("cm0002", "HEAD", project_context=ctx)
     assert r_v2.kind == "ok", r_v2.error
+    assert r_v2.state is not None and r_v2.state.mirror_status == "draft"
 
     conn = meta.open_cache(records_root, state_root)
     try:
@@ -940,6 +948,7 @@ def test_read_at_commits_rev_mirrors_and_rev_log_states_cache(tmp_path: Path) ->
     finally:
         conn.close()
     assert "cm0001" in mirror_ids
+    assert "cm0002" in mirror_ids
     assert "cm0002" in log_ids
 
 
@@ -1157,5 +1166,63 @@ def test_read_at_merge_stages_and_predicted_tree(tmp_path: Path) -> None:
                 and r3.state is not None
                 and r3.state.status == "reviewed"
             )
+    finally:
+        _git(tmp_path, "merge", "--abort")
+
+
+def test_read_at_merge_stage_log_conflict_with_cleanly_merged_mirror(
+    tmp_path: Path,
+) -> None:
+    """When meta/<id6>.jsonl conflicts at :1:/:2:/:3: while its .md mirror merged cleanly at :0:, read_at falls back to :0: for the mirror."""
+    from agent_workflows import artifact_meta as meta
+
+    _init_repo(tmp_path)
+    p = _write_plan(
+        tmp_path, "pending", id6="mg0002", slug="cleanmd", status="approved"
+    )
+    rel_plan = p.relative_to(tmp_path).as_posix()
+    _git(tmp_path, "add", "-A")
+    _git(tmp_path, "commit", "-q", "-m", "base")
+
+    # Branch appends a note to meta/mg0002.jsonl without touching the .md mirror.
+    _git(tmp_path, "checkout", "-q", "-b", "lane-note")
+    ctx_live = meta.legacy_context(tmp_path)
+    meta.append(
+        "mg0002",
+        [{"op": "note", "message": "lane note"}],
+        project_context=ctx_live,
+        actor={"tool": "test"},
+    )
+    _git(tmp_path, "add", ".aw/records/meta/mg0002.jsonl")
+    _git(tmp_path, "commit", "-q", "-m", "lane note")
+
+    # Main appends a different note to meta/mg0002.jsonl without touching the .md mirror.
+    _git(tmp_path, "checkout", "-q", "main")
+    meta.append(
+        "mg0002",
+        [{"op": "note", "message": "main note"}],
+        project_context=ctx_live,
+        actor={"tool": "test"},
+    )
+    _git(tmp_path, "add", ".aw/records/meta/mg0002.jsonl")
+    _git(tmp_path, "commit", "-q", "-m", "main note")
+
+    merge_proc = subprocess.run(
+        ["git", "merge", "--no-ff", "--no-edit", "lane-note"],
+        cwd=str(tmp_path),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert merge_proc.returncode != 0
+    ctx = check_engine._git_read_at_context(tmp_path, rel_path=rel_plan)
+    try:
+        with meta.ephemeral_if_uninitialized():
+            for stage in (":1:", ":2:", ":3:"):
+                res = meta.read_at("mg0002", stage, project_context=ctx)
+                assert res.kind == "ok", f"stage {stage} failed: {res.error}"
+                assert res.state is not None
+                assert res.state.status == "approved"
+                assert res.state.mirror_status == "approved"
     finally:
         _git(tmp_path, "merge", "--abort")

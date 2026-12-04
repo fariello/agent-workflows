@@ -1577,7 +1577,11 @@ def _plan_site(
                 elif inferred_type == "prompt":
                     reg_name = "prompt_kind"
             elif norm in ("concern", "scope") and inferred_type == "ipd":
-                # Template-owned IPD skeleton bullets (not in REGISTRY["ipd"]).
+                # Concern and Scope are IPD body sections (not in REGISTRY["ipd"]);
+                # pass them through raw_fields so RecordBuilder.plan preserves them
+                # as ## Concern and ## Scope sections without marking invalid-input.
+                canon_label = "Concern" if norm == "concern" else "Scope"
+                raw_fields_code[canon_label] = vexpr.code
                 continue
             elif norm == "summary" and "summary" in method_params:
                 reg_name = "summary"

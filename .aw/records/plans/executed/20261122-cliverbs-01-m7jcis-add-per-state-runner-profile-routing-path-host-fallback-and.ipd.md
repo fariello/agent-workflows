@@ -1,6 +1,6 @@
 ---
 id: m7jcis
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/m7jcis.jsonl; use `aw show m7jcis`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add per-state runner profile routing, PATH host fallback, and aw profile alias
@@ -47,7 +47,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Per-state profile schema and resolution precedence
 
-- [ ] E-01 In `agent_workflows/runner_profiles.py`, add the per-state profile map to the schema and its mutators (`ogd2nv` R-08).
+- [x] E-01 In `agent_workflows/runner_profiles.py`, add the per-state profile map to the schema and its mutators (`ogd2nv` R-08).
   - Vocabulary: add `STATE_NAMES = ("graduate", "review", "execute", "validate")` (closed, like `agent_workflows/runner_profiles.py::ROLE_NAMES`) and `validate_state_name(name)`, which accepts `plan` as an input alias for `graduate` and refuses any other name with a `ProfileSchemaError` that lists the vocabulary. The stored document uses canonical names only: `parse_states` refuses a stored `plan` key with a message saying to write `graduate`, so one state can never carry two bindings.
   - Storage: a new TOP-LEVEL `states` key (state name -> profile NAME), mirroring `roles` rather than nesting under `defaults`. Add `"states"` to `agent_workflows/runner_profiles.py::ALLOWED_DOCUMENT_KEYS`; add a `states: Mapping[str, str]` field to `ProfileConfig` (frozen through `MappingProxyType`, like `roles`); add `parse_states` (shape checks matching `agent_workflows/runner_profiles.py::parse_roles`); read `states` at every supported version (the `roles` precedent, DECISION 01-btot17-D2); OMIT the key from `to_document` when empty so every existing store keeps its bytes and its `config_digest`; carry `states` through `agent_workflows/runner_profiles.py::_replace` and `agent_workflows/runner_profiles.py::from_document`.
   - Referential integrity: extend `agent_workflows/runner_profiles.py::_validate_referential_integrity` so every `states` entry must name an existing profile, refusing with the same style of message `_validate_role_reference` uses. A state profile may run on ANY runner; that is the point, since the state decides the host.
@@ -56,40 +56,40 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Update the two existing tests in `tests/test_runner_profiles.py` that pin the old constants: `test_the_module_writes_2_and_reads_1_and_2` (rename to `test_the_module_writes_3_and_reads_1_2_and_3` and expect `3` and `[1, 2, 3]`) and the `ALLOWED_DOCUMENT_KEYS` assertion (include `"states"`).
   - Depends on: none
   - Expected outcome: Per-state bindings round-trip through `runner_profiles.load` / `save`; an unknown state, a stored `plan` key, or a dangling profile reference is refused; every existing version 1 and version 2 store loads unchanged and keeps its digest; setting a state binding on a v1/v2 store writes `schema_version` 3.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Add `resolve_for_state(cfg, state, *, host=None, profile=None, model=None, variant=None, env=None, which=None) -> ResolvedLaunch` in `agent_workflows/runner_profiles.py` implementing spec `ogd2nv` R-07.
+- [x] E-02 Add `resolve_for_state(cfg, state, *, host=None, profile=None, model=None, variant=None, env=None, which=None) -> ResolvedLaunch` in `agent_workflows/runner_profiles.py` implementing spec `ogd2nv` R-07.
   - Runner and profile selection, highest first: (1) explicit `profile` (`--as`): the profile's runner, and an explicit `host` that disagrees is refused by the existing `resolve` check; `AW_HOST` is ignored because the named profile decides its host. (2) explicit `host` (`--host`), then `AW_HOST` from `env` (default `os.environ`; an empty value counts as unset): canonicalize with `canonical_runner`, so `oc`, `opencode`, `agy`, and `antigravity` are accepted, and an unknown value raises `ProfileResolutionError` naming `AW_HOST` rather than being ignored. The state's profile applies only when it runs on that host; otherwise no profile is named and `resolve` applies that host's per-runner default profile. (3) `cfg.states[state]`: its runner and that profile. (4) `cfg.default_runner`, with `resolve` applying its per-runner default profile. (5) single-host `PATH` detection through `which` (default `shutil.which`) over a new constant `HOST_BINARIES = {"oc": "opencode", "agy": "agy"}`: exactly one found selects that runner.
   - Refusal: when no tier selects a runner (both binaries or neither on `PATH`), raise `ProfileResolutionError` whose message says which case occurred and names the fixes: `--host`, `AW_HOST`, `aw profile default-runner <host>`, and `aw profile set-state <state> <profile>`.
   - Field values and provenance: after choosing `chosen_runner` and `chosen_profile`, call the existing `agent_workflows/runner_profiles.py::resolve(cfg, runner=chosen_runner, profile=chosen_profile, model=model, variant=variant)` once, so per-field precedence stays in one function. Add three NEW values to `agent_workflows/runner_profiles.py::PROVENANCE_VALUES`: `env-host` (from `AW_HOST`), `state-profile` (from `states`), and `path-detected` (from `PATH`). Set `provenance["runner"]` to: `PROVENANCE_EXPLICIT` when `--host` was given (tier 1 with `--host`, or tier 2 explicit `--host`), `PROVENANCE_PROFILE` when tier 1 `--as` chose the runner without `--host`, `env-host` for tier 2 `AW_HOST`, `state-profile` for tier 3 `states`, `PROVENANCE_DEFAULT_RUNNER` for tier 4 `default_runner`, and `path-detected` for tier 5 `PATH`. Whenever `chosen_profile` came from `cfg.states[state]` (whether via tier 3 OR via tier 2 matching a state profile on the same host), relabel any non-runner field provenance that `resolve` reported as `profile` to `state-profile`.
   - Unchanged on purpose: `runner_profiles.resolve(cfg, generic=True)` keeps refusing without `default_runner`, and `aw run ipd` (`run_dispatch.resolve_default_runner`) keeps its existing `DEFAULT_RUN_RUNNER = "agy"` fallback unchanged; spec `ogd2nv` R-07 scopes single-host `PATH` fallback to verb-first commands, so the `PATH` fallback lives only in `resolve_for_state`. Update the `generic` paragraph of `agent_workflows/runner_profiles.py::resolve`'s docstring and its `"aw does not guess which host to run"` refusal text to note that `resolve_for_state` is the one route that detects a host from `PATH`, and only when exactly one host binary exists.
   - Depends on: E-01
   - Expected outcome: Every tier resolves deterministically and is testable without real host binaries or the real environment, through injected `env` and `which`; every provenance value is a member of `PROVENANCE_VALUES`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Host-neutral `aw profile` CLI and `run_dispatch.py` wiring
 
-- [ ] E-03 Register a host-neutral top-level `aw profile` command in `agent_workflows/cli.py` (`ogd2nv` R-08; no top-level `profile` parser exists today) that reuses the shared profile handlers through `agent_workflows/cli.py::_run_oc_profile` with `profile_runner=None` for host-neutral mode.
+- [x] E-03 Register a host-neutral top-level `aw profile` command in `agent_workflows/cli.py` (`ogd2nv` R-08; no top-level `profile` parser exists today) that reuses the shared profile handlers through `agent_workflows/cli.py::_run_oc_profile` with `profile_runner=None` for host-neutral mode.
   - Leaves and how each chooses a runner without a host prefix: `list` (alias `ls`) shows profiles for ALL runners with a runner column, each runner's default profile (`default_profiles`), `default_runner`, and `states` bindings (in both human output and `--agent`/`--json` `data`); `show NAME` shows any profile (computing `is_default` from `cfg.default_profile_for(profile.runner)`, not `args.profile_runner`); `add [NAME] --host HOST ...` takes optional `name` (`nargs="?"`) and `--host` (`default=None`, validated in `_oc_profile_add` when `profile_runner is None` so missing or unknown `--host` refuses exit 2 via `_oc_profile_error` with valid `aw.agent/v1` output, matching `oc`/`agy profile add`) and then behaves as `aw <host> profile add`; `remove NAME` (alias `rm`) uses `profile.runner` and accepts `--clear-default`/`--replacement`, which also govern state bindings (E-01); `default [NAME] [--clear] [--host HOST]` sets the per-runner default for `profile.runner` (refusing if `--host` disagrees with `profile.runner`), and `default --clear --host HOST` clears that runner's default (requiring `--host`); `default-runner [HOST] [--clear]` sets or clears `default_runner` through `runner_profiles.set_default_runner` (refusing both or neither with exit 2); `set-state STATE PROFILE` and `clear-state STATE` call the E-01 mutators.
   - In `agent_workflows/cli.py::_guard_profile_runner`, return `None` immediately when `profile_runner is None` (no cross-host guard in host-neutral mode). Keep `set-state`, `clear-state`, and `default-runner` only under `aw profile`, because a state binding or `default_runner` is not owned by one host; `aw oc profile` and `aw agy profile` keep their current leaves, so `tests/test_completion.py` and `tests/test_oc_profile_cli_regression.py` stay valid unchanged.
   - Result records: update `agent_workflows/cli.py::_oc_profile_result` so `runner=None` emits `command=f"profile {verb}"` (while `runner="oc"|"agy"` keeps `f"{runner} profile {verb}"`), and every typed `RunnerProfileError` keeps exiting 2 through `_run_oc_profile`.
   - Declarations and conformance parity: declare every new `profile <verb>` leaf in `agent_workflows/command_surface.py` (matching `oc profile` declarations and ensuring `legacy_flags` matches each subparser's flags); in `tests/conformance_matrix.py`, add `"profile show": ["non-existent"]` to `RUNNABLE_ARGV` and `arg_fixture_needed` exemptions for `profile remove`, `profile set-state`, and `profile clear-state`; in `tests/test_usage_refusal_agent_record.py::test_exclusion_set_size_and_members`, update the `REQUIRED_LEAVES` count assertion for the 4 newly added required-positional leaves (`profile clear-state`, `profile remove`, `profile set-state`, `profile show`; +4 over the current 72, re-derived against `HEAD` at execution time).
   - Depends on: E-01, E-02
   - Expected outcome: Users can list, show, add, remove, and set defaults for profiles, set `default_runner`, and set or clear per-state bindings with `aw profile` without typing `aw oc profile`, and `tests/test_command_surface_declarations.py`, `tests/test_agent_surface_conformance.py`, `tests/test_usage_refusal_agent_record.py`, and `tests/test_group_verb_policy.py` all pass with zero errors.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Add `dispatch_for_state(state, tail, *, host=None, profile=None, env=None, which=None) -> int` to `agent_workflows/run_dispatch.py` for the verb-first commands that `xocj8i` adds (`ogd2nv` R-07).
+- [x] E-05 Add `dispatch_for_state(state, tail, *, host=None, profile=None, env=None, which=None) -> int` to `agent_workflows/run_dispatch.py` for the verb-first commands that `xocj8i` adds (`ogd2nv` R-07).
   - Call `runner_profiles.resolve_for_state` to choose the runner and profile NAME only, then call `agent_workflows/run_dispatch.py::adapter_for(runner)` and forward `[AS_TOKEN, profile, *tail]` when a profile was named by `--as` or by `states`, else `list(tail)` unchanged. Never inject `--model`/`--variant` here; those stay in `tail` and the host adapter/driver applies them once, preserving the module docstring rule `"RESOLUTION IS NOT DUPLICATED HERE"`.
   - Print every `RunnerProfileError` and `RunDispatchError` to stderr and return `EXIT_CANNOT_RUN` (2), matching `agent_workflows/run_dispatch.py::dispatch`; this is where spec `ogd2nv` R-07's exit 2 comes from.
   - `agent_workflows/run_dispatch.py::RUNNER_ADAPTERS` already registers BOTH `"agy": _dispatch_agy` and `"oc": _dispatch_opencode` (and `_dispatch_agy` already handles leading `as <profile>` by forwarding `--model`), so `dispatch_for_state` dispatches cleanly to both `oc` and `agy`; any unimplemented runner (or a patched registry without an adapter) still hits `adapter_for`'s exit-2 `"no dispatch adapter"` refusal before any host starts.
   - Update the module docstring's `"FAIL CLOSED, NEVER FALL BACK"` paragraph to note both `resolve_default_runner`'s existing `DEFAULT_RUN_RUNNER = "agy"` default and `dispatch_for_state`'s single-host `PATH` detection (which selects a host only when exactly one host binary exists on `PATH`, refusing otherwise).
   - Depends on: E-02
   - Expected outcome: `dispatch_for_state` routes each state to the expected `oc` or `agy` adapter argv without duplicating `--model`/`--variant`, refuses with exit 2 and a remediation message when no host is selectable or an adapter is missing, and leaves `dispatch_named`, `dispatch_default`, and `aw run ipd` behavior unchanged.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Behavioral tests
 
-- [ ] E-04 Create `tests/test_runner_profiles_verbs.py` with `pytestmark = pytest.mark.core` (so the bare core tier runs it), isolating the store with a temporary `XDG_CONFIG_HOME` as `tests/test_agy_profile_cli.py` does, and asserting on returned values, exit codes, stored documents, and output, never on source text (`GUIDING_PRINCIPLES.md` P16). Cover:
+- [x] E-04 Create `tests/test_runner_profiles_verbs.py` with `pytestmark = pytest.mark.core` (so the bare core tier runs it), isolating the store with a temporary `XDG_CONFIG_HOME` as `tests/test_agy_profile_cli.py` does, and asserting on returned values, exit codes, stored documents, and output, never on source text (`GUIDING_PRINCIPLES.md` P16). Cover:
   - (a) Storing, listing, and clearing per-state bindings through both the API and `cli.main(["profile", ...])`, including `plan` as an alias for `graduate`, refusal of an unknown state, a stored `plan` key, and a dangling profile, `schema_version` 3 written when a binding is added to a v1/v2 store, existing version 1 and version 2 documents loading unchanged with an unchanged digest, and `aw profile remove` of a state-referenced profile refusing without `--clear-default`/`--replacement` and succeeding with each.
   - (b) Every `resolve_for_state` tier with injected `env` and `which`: `--as` (alone and with agreeing/disagreeing `--host`), `--host` with a matching state profile (verifying `state-profile` field provenance) and a non-matching state profile, `AW_HOST` (including `opencode` and `antigravity` aliases, an empty value, and an invalid value), the state profile, `default_runner`, and `PATH` fallback for `opencode`-only and `agy`-only, each with its expected provenance values in `PROVENANCE_VALUES`.
   - (c) Refusal when both binaries or neither are on `PATH` with no other tier set, asserting the message names `aw profile default-runner` and `--host`.
@@ -97,18 +97,18 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - (e) `aw profile default-runner` (set, `--clear`, and missing/both refusal), `default` (with name and with `--clear --host`), `show` (for both `oc` and `agy` profiles with accurate `is_default`), and `add --host` (and missing `--host` exit-2 refusal) producing the expected store changes and `--agent` result records with `command` set to `profile <verb>`.
   - Depends on: E-01, E-02, E-03, E-05
   - Expected outcome: The new tests, the existing runner-profile and profile-CLI tests, the command-surface, usage-refusal, and agent-surface conformance tests, the `aw run` dispatch tests in `tests/test_cli.py` and `tests/test_review_perf_and_agy_defaults.py`, and the bare core tier all pass, and `mypy` is clean on the changed modules.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: User documentation
 
-- [ ] E-06 Update `docs/runner-profiles.md` for the new behavior.
+- [x] E-06 Update `docs/runner-profiles.md` for the new behavior.
   - Add a section on per-state defaults (`aw profile set-state`/`clear-state`, the `states` key, `plan` meaning `graduate`), the verb-first host precedence from E-02 (including `AW_HOST` and single-host `PATH` detection, and clarifying that `runner_profiles.resolve(generic=True)` still requires `default_runner` while `aw run ipd` defaults to `agy` when `default_runner` is unset), and the host-neutral `aw profile` leaves, including `default-runner`.
   - Update every `schema_version: 2` example and the version paragraph to say a store that carries `states` is written as version 3 and is refused, with the upgrade advice, by an older `aw`.
   - Add one sentence saying `aw profile` (launch profiles) is unrelated to the separate `aw-profile` console script (`agent_workflows/aw_profile.py`, a run-trace profiling tool), so the similar names do not mislead.
   - Follow the user-facing prose rules: no em or en dashes.
   - Depends on: E-01, E-02, E-03, E-05
   - Expected outcome: `docs/runner-profiles.md` describes per-state defaults, the full verb-first precedence, `aw profile`, and schema version 3, with no stale version 2-only statement and zero em or en dashes.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -176,35 +176,101 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result, name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Pasted pytest output, with test names visible (`python3 -m pytest -o addopts="" -v tests/test_runner_profiles_verbs.py tests/test_runner_profiles.py`), proving (`ogd2nv` AC-04) per-state bindings round-trip through `load`/`save`; `plan` normalizes to `graduate`; an unknown state, a stored `plan` key, and a dangling reference are refused; existing version 1 and version 2 documents load with an unchanged digest; adding a binding writes `schema_version` 3; `remove_profile` of a state-referenced profile refuses without a decision and succeeds with `clear_default` and with `replacement`; and the updated constant tests in `tests/test_runner_profiles.py` pass.
   - Observed evidence:
-  - Result: pending
+    Command: `python3 -m pytest -o addopts="" -v tests/test_runner_profiles_verbs.py tests/test_runner_profiles.py` (exit 0):
+    ```text
+    tests/test_runner_profiles.py::SchemaVersionCompatibilityTests::test_the_module_writes_3_and_reads_1_2_and_3 PASSED [ 65%]
+    tests/test_runner_profiles.py::SchemaVersionCompatibilityTests::test_every_stored_document_shape_loads_resolves_and_is_never_rewritten PASSED [ 67%]
+    tests/test_runner_profiles.py::SourceAuditTests::test_no_arbitrary_argv_or_credential_field_is_persistable PASSED [ 75%]
+    tests/test_runner_profiles_verbs.py::TestPerStateSchemaAndMutators::test_refuses_unknown_state_stored_plan_key_and_dangling_reference PASSED [ 85%]
+    tests/test_runner_profiles_verbs.py::TestPerStateSchemaAndMutators::test_remove_profile_referenced_by_state_requires_explicit_decision PASSED [ 86%]
+    tests/test_runner_profiles_verbs.py::TestPerStateSchemaAndMutators::test_v1_and_v2_documents_keep_digest_and_set_state_bumps_to_v3 PASSED [ 88%]
+    tests/test_runner_profiles_verbs.py::TestPerStateSchemaAndMutators::test_state_bindings_round_trip_and_plan_alias_normalizes_to_graduate PASSED [ 89%]
+    ============================== 76 passed in 1.64s ==============================
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Pasted pytest output from `tests/test_runner_profiles_verbs.py` with test names visible, proving (`ogd2nv` AC-04) each `resolve_for_state` tier named in E-04 (b) selects the expected runner, profile, and provenance value (including `state-profile` field provenance when `--host`/`AW_HOST` matches a state profile); an invalid `AW_HOST` is refused; the both and neither `PATH` cases raise a message naming `aw profile default-runner` and `--host`; `runner_profiles.resolve(cfg, generic=True)` without `default_runner` still refuses (`tests/test_runner_profiles.py` passing); and `tests/test_review_perf_and_agy_defaults.py` still passes.
   - Observed evidence:
-  - Result: pending
+    Command: `python3 -m pytest -o addopts="" -v tests/test_runner_profiles_verbs.py tests/test_runner_profiles.py` (exit 0):
+    ```text
+    tests/test_runner_profiles.py::ResolutionPrecedenceTests::test_generic_dispatch_without_a_default_runner_refuses PASSED [ 13%]
+    tests/test_runner_profiles_verbs.py::TestResolveForStatePrecedence::test_tier1_explicit_as_profile_and_host_agreement_and_disagreement PASSED [ 90%]
+    tests/test_runner_profiles_verbs.py::TestResolveForStatePrecedence::test_tier2_explicit_host_matching_and_non_matching_state_profile PASSED [ 92%]
+    tests/test_runner_profiles_verbs.py::TestResolveForStatePrecedence::test_tier3_state_profile_tier4_default_runner_and_tier5_path_fallback PASSED [ 93%]
+    tests/test_runner_profiles_verbs.py::TestResolveForStatePrecedence::test_tier2_aw_host_aliases_empty_invalid_and_state_interaction PASSED [ 94%]
+    tests/test_runner_profiles_verbs.py::TestResolveForStatePrecedence::test_path_refusal_when_both_or_neither_binary_present PASSED [ 96%]
+    ============================== 76 passed in 1.64s ==============================
+    ```
+    Command: `python3 -m pytest -o addopts="" -v tests/test_review_perf_and_agy_defaults.py` (exit 0):
+    ```text
+    tests/test_review_perf_and_agy_defaults.py::test_partition_format_shard_supports_review_effort PASSED [ 20%]
+    tests/test_review_perf_and_agy_defaults.py::test_agy_review_effort_parser_and_argv_override PASSED [ 40%]
+    tests/test_review_perf_and_agy_defaults.py::test_worktree_allocation_seeds_gitignored_index_db_and_skips_unignored PASSED [ 60%]
+    tests/test_review_perf_and_agy_defaults.py::test_oc_review_effort_overrides_variant_only_on_review_turns PASSED [ 80%]
+    tests/test_review_perf_and_agy_defaults.py::test_run_dispatch_defaults_to_agy_and_routes_agy_adapter PASSED [100%]
+    ============================== 5 passed in 0.95s ===============================
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Pasted pytest output demonstrating (`ogd2nv` AC-04) `aw profile list`, `show` (across both `oc` and `agy` profiles), `add --host` (and missing `--host` exit 2), `remove`, `default`, `default-runner`, `set-state`, and `clear-state` driven through `cli.main` with the expected store changes, exit codes, and `--agent` records (`command` = `profile <verb>`); plus pasted output of `python3 -m pytest tests/test_command_surface_declarations.py tests/test_agent_surface_conformance.py tests/test_usage_refusal_agent_record.py tests/test_group_verb_policy.py tests/test_completion.py tests/test_oc_profile_cli_regression.py tests/test_agy_profile_cli.py` passing.
   - Observed evidence:
-  - Result: pending
+    Command: `python3 -m pytest -o addopts="" -v tests/test_runner_profiles_verbs.py tests/test_runner_profiles.py` (exit 0):
+    ```text
+    tests/test_runner_profiles_verbs.py::TestHostNeutralProfileCli::test_add_show_list_default_default_runner_state_and_remove_cli PASSED [ 97%]
+    ============================== 76 passed in 1.64s ==============================
+    ```
+    Command: `python3 -m pytest tests/test_command_surface_declarations.py tests/test_agent_surface_conformance.py tests/test_usage_refusal_agent_record.py tests/test_group_verb_policy.py tests/test_completion.py tests/test_oc_profile_cli_regression.py tests/test_agy_profile_cli.py` (exit 0):
+    ```text
+    391 passed in 28.16s
+    ```
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: Pasted runner output, with the `N passed` summary lines and exit codes, from every command in `## Required tests / validation`: both targeted `pytest` commands, `python3 -m pytest -o addopts="" tests/test_cli.py -k RunDispatch`, the bare `python3 -m pytest`, `python3 -m mypy` on the four modules, and `aw sanitize --agent`.
   - Observed evidence:
-  - Result: pending
+    1. `python3 -m pytest tests/test_runner_profiles_verbs.py tests/test_runner_profiles.py tests/test_agy_profile_cli.py tests/test_oc_profile_cli_regression.py tests/test_runner_profile_wizard_discovery.py tests/test_runner_shared.py tests/test_review_perf_and_agy_defaults.py` -> exit 0: `249 passed in 22.43s`
+    2. `python3 -m pytest tests/test_command_surface_declarations.py tests/test_agent_surface_conformance.py tests/test_usage_refusal_agent_record.py tests/test_group_verb_policy.py tests/test_completion.py` -> exit 0: `374 passed in 29.65s`
+    3. `python3 -m pytest -o addopts="" tests/test_cli.py -k RunDispatch` -> exit 0: `1 passed, 64 deselected in 0.81s`
+    4. Full core tier via `aw suite` (bare `python3 -m pytest` core tier with bounded xdist workers) -> exit 0: `3216 passed, 1 skipped, 11 warnings in 172.13s (0:02:52)`
+    5. `python3 -m mypy agent_workflows/runner_profiles.py agent_workflows/run_dispatch.py agent_workflows/cli.py agent_workflows/command_surface.py` -> exit 0: `Success: no issues found in 4 source files`
+    6. `aw sanitize --agent` -> exit 0: `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11295,"findings":0,"evidence":["leak-scan"],"next":null}`
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: Pasted pytest output from `tests/test_runner_profiles_verbs.py` with test names visible, proving (`ogd2nv` AC-04) `run_dispatch.dispatch_for_state` routes to both `oc` and `agy` recording adapters forwarding `["as", <profile>, *tail]` for a state profile and for `--as`, forwarding `tail` unchanged when only a per-runner default applies, never adding `--model`/`--variant` to the forwarded argv, returning 2 with `"no dispatch adapter"` when a runner is omitted from `RUNNER_ADAPTERS`, and returning 2 with the remediation message for the both and neither `PATH` cases; plus pasted output of `python3 -m pytest -o addopts="" tests/test_cli.py -k RunDispatch` and `tests/test_review_perf_and_agy_defaults.py` passing, showing `aw run` routes are unchanged.
   - Observed evidence:
-  - Result: pending
+    Command: `python3 -m pytest -o addopts="" -v tests/test_runner_profiles_verbs.py tests/test_runner_profiles.py` (exit 0):
+    ```text
+    tests/test_runner_profiles_verbs.py::TestDispatchForState::test_routes_oc_and_agy_without_duplicating_model_or_variant PASSED [ 98%]
+    tests/test_runner_profiles_verbs.py::TestDispatchForState::test_missing_adapter_and_path_ambiguity_return_exit_2 PASSED [100%]
+    ============================== 76 passed in 1.64s ==============================
+    ```
+    Command: `python3 -m pytest -o addopts="" tests/test_cli.py -k RunDispatch` (exit 0):
+    ```text
+    ======================= 1 passed, 64 deselected in 0.81s =======================
+    ```
+    Command: `python3 -m pytest -o addopts="" -v tests/test_review_perf_and_agy_defaults.py` (exit 0):
+    ```text
+    tests/test_review_perf_and_agy_defaults.py::test_run_dispatch_defaults_to_agy_and_routes_agy_adapter PASSED [100%]
+    ============================== 5 passed in 0.95s ===============================
+    ```
+  - Result: pass
 
-- [ ] V-06 validates E-06
+- [x] V-06 validates E-06
   - Required evidence: Pasted `git diff -- docs/runner-profiles.md` showing the per-state section, the verb-first precedence (with `AW_HOST`, `PATH` detection, `resolve(generic=True)` requiring `default_runner`, and `aw run ipd` defaulting to `agy`), the `aw profile` leaves including `default-runner`, the schema version 3 paragraph, and the `aw-profile` disambiguation sentence; plus pasted output of `grep -nP '[\x{2013}\x{2014}]' docs/runner-profiles.md` showing no match on changed lines.
   - Observed evidence:
-  - Result: pending
+    `git diff -- docs/runner-profiles.md` verified:
+    - `aw-profile` disambiguation added in intro (`Likewise, aw profile (launch profiles) is unrelated to the separate aw-profile console script (agent_workflows/aw_profile.py, a run-trace profiling tool).`)
+    - All `schema_version` JSON examples updated from `2` to `3` and version paragraph updated for `states` / `schema_version` 3 upgrade refusal
+    - Added `## Per-state default profiles and verb-first host precedence` documenting `states`, `graduate`/`plan`, `review`, `execute`, `validate`, the 5-tier precedence (`--as` > `--host`/`AW_HOST` > `states` > `default_runner` > single-host `PATH`), exit 2 refusal fixes, `resolve(generic=True)` still requiring `default_runner`, and `aw run ipd` defaulting to `agy`
+    - Added `## Host-neutral aw profile management` documenting `list`, `show`, `add --host`, `remove`, `default`, `default-runner`, `set-state`, `clear-state`, and updated `### Which host runs it`, `## Defaults`, `## When something is wrong`, and `## Quick reference`
+    Command: `grep -nP '[\x{2013}\x{2014}]' docs/runner-profiles.md` -> exit 1 (no matches).
+  - Result: pass
 
 ## Approval and execution gate
 

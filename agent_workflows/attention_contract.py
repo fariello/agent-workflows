@@ -109,8 +109,8 @@ ORDER_KEYS: Tuple[str, ...] = (
     "readiness",  # review readiness: go > go-pending-approval > no-go
     "oqs",  # unresolved open questions count (descending)
     "rqs",  # resolved questions count (descending)
-    "ctime",  # filesystem creation time (newest first)
-    "mtime",  # filesystem modification time (newest first)
+    "ctime",  # git history time, stat fallback (newest first)
+    "mtime",  # git history time, stat fallback (newest first)
     "runs",  # runner session status: running > merge-retry > interrupted > merge-unchecked > queued > reviewed > approved > executed > already-landed > fail-gate > fail-depend > fail-lane > fail-begin > fail-merge > fail-verify > failed > not-run > retired
     "run",  # alias for runs
 )

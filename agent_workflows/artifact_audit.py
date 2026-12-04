@@ -699,6 +699,7 @@ def allowed_lifecycle_pairs(
             pairs = [(init_st, exp_d)]
             for s in (
                 "approved",
+                "auto-approved",
                 "to-review",
                 "draft",
                 "reviewed",
@@ -724,6 +725,7 @@ def allowed_lifecycle_pairs(
             pairs = [(fallback, "pending")]
             for s in (
                 "approved",
+                "auto-approved",
                 "to-review",
                 "draft",
                 "reviewed",
@@ -740,7 +742,15 @@ def allowed_lifecycle_pairs(
     if canonical_type == "plans":
         return [
             (s, "pending")
-            for s in ("approved", "to-review", "draft", "reviewed", "queued", "running")
+            for s in (
+                "approved",
+                "auto-approved",
+                "to-review",
+                "draft",
+                "reviewed",
+                "queued",
+                "running",
+            )
         ]
     return [(_canon_status(run_status), "pending")]
 

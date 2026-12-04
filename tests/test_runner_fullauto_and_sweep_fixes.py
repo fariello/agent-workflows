@@ -19,7 +19,13 @@ from agent_workflows import (
     artifact_meta,
     coverage_record,
     oc_runipd,
+    run_viewer,
     runner_shared,
+)
+from agent_workflows.render_stream import (
+    Palette,
+    _strip_ansi,
+    render_run_summary_table,
 )
 from tests.record_builder import RecordBuilder, assert_field
 
@@ -306,6 +312,128 @@ class FullAutoAndReviewSweepFixTests(unittest.TestCase):
             )
             self.assertFalse(integrated_bad)
             self.assertIn("uncarried obligation", reason_bad)
+
+    def test_full_auto_review_stop_preserves_phase_summary_and_audit(self) -> None:
+        """feol8w V-02: end-to-end oc_runipd.execute_item review -> auto-approved handoff."""
+        with tempfile.TemporaryDirectory() as td:
+            repo = _init_repo(Path(td))
+            plan_path = _write_ipd(
+                repo,
+                "fa0009",
+                set_name="b0en28",
+                slug="handoff",
+                status="to-review",
+            )
+            _git(repo, "add", ".aw/records")
+            _git(repo, "commit", "-m", "add to-review plan fa0009")
+
+            run_dir = repo / ".aw" / "records" / "runs" / "run-test-fullauto-handoff"
+            run_dir.mkdir(parents=True, exist_ok=True)
+            item: dict[str, object] = {
+                "position": 1,
+                "id6": "fa0009",
+                "setid": "b0en28",
+                "configured_file": str(plan_path.relative_to(repo)),
+                "artifact_type": "ipd",
+                "action": "review",
+                "initial_status": "to-review",
+                "status": "queued",
+                "review_handler": "plan-review",
+                "attempts": [],
+            }
+            state: dict[str, object] = {
+                "run_id": "run-test-fullauto-handoff",
+                "repo": str(repo),
+                "options": {
+                    "full_auto": True,
+                    "isolate_worktree": False,
+                },
+                "queue": [item],
+            }
+
+            def fake_run(st, rd, it, p_rec, prompt_file, att_no, *a, **kw):
+                ctx = artifact_meta.legacy_context(Path(st["repo"]))
+                artifact_meta.append(
+                    it["id6"],
+                    [
+                        {
+                            "op": "review",
+                            "round": 1,
+                            "review_kind": "gate",
+                            "verdict": "APPROVE",
+                            "readiness": "go-pending-approval",
+                        },
+                        {
+                            "op": "transition",
+                            "from": "to-review",
+                            "to": "reviewed",
+                            "message": "/plan-review: APPROVE",
+                        },
+                    ],
+                    dry_run=False,
+                    project_context=ctx,
+                    actor={"tool": "opencode"},
+                )
+                RecordBuilder(repo).review(
+                    subject="fa0009",
+                    subject_type="ipd",
+                    when="2026-11-21",
+                    set="b0en28",
+                    order=1,
+                    slug="handoff",
+                    verdict="APPROVE",
+                    reviewer="test",
+                    readiness="go-pending-approval",
+                )
+                return 0, "ses-handoff", str(rd / "log"), ["oc"]
+
+            with mock.patch.object(oc_runipd, "run_opencode", fake_run):
+                oc_runipd.execute_item(run_dir, state, item, recovery=False)
+
+            saved_state = json.loads(
+                (run_dir / "state.json").read_text(encoding="utf-8")
+            )
+            saved_item = saved_state["queue"][0]
+            self.assertEqual(saved_item["action"], "execute")
+            self.assertEqual(saved_item["status"], "queued")
+            self.assertTrue(saved_item.get("auto_approved"))
+            self.assertEqual(saved_item["run_state_position"], "runnable")
+            self.assertEqual(saved_item["run_state_violations"], [])
+            self.assertEqual(
+                saved_item["run_state_check"],
+                {
+                    "outcome": "phase-advance",
+                    "source": None,
+                    "target": "runnable",
+                    "source_status": "reviewed",
+                    "target_status": "queued",
+                    "phase": "review -> execute",
+                },
+            )
+
+            # AW RUN SUMMARY surfaces the completed review handoff.
+            summary_plain = _strip_ansi(
+                render_run_summary_table(saved_state, pal=Palette(False))
+            )
+            row = next(line for line in summary_plain.splitlines() if "fa0009" in line)
+            self.assertIn("review -> execute", row)
+            self.assertIn("reviewed -> queued", row)
+            self.assertIn("1 reviewed -> queued", summary_plain)
+            self.assertIn("Total (1/1 items run)", summary_plain)
+
+            # aw runs viewer accepts the on-disk auto-approved plan with no status disagreement.
+            run_summary = run_viewer.load_run_summary(run_dir, repo_root=repo)
+            self.assertIsNotNone(run_summary)
+            assert run_summary is not None
+            self.assertEqual(len(run_summary.steps), 1)
+            step = run_summary.steps[0]
+            audit = run_viewer.audit_step_artifact(step, repo_root=repo)
+            reasons = run_viewer.step_issue_reasons(audit, step)
+            self.assertFalse(audit.status_mismatch)
+            self.assertFalse(audit.has_discrepancy)
+            self.assertEqual(audit.difference_class, "unchanged")
+            self.assertEqual(audit.expected_status, "auto-approved")
+            self.assertNotIn("on-disk status disagrees with the run record", reasons)
 
 
 def _init_routing_repo(root: Path) -> Path:

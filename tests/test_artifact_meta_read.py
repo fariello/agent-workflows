@@ -400,6 +400,12 @@ def test_read_at_rename_case(tmp_path: Path):
     log_p = _create_plan_log(
         records_root, "rn0001", "approved", path="plans/pending/rn0001.ipd.md"
     )
+    old_md = records_root / "plans" / "pending" / "rn0001.ipd.md"
+    old_md.parent.mkdir(parents=True, exist_ok=True)
+    old_md.write_text(
+        meta.render_in_file_mirror("rn0001", "ipd", "approved") + "# IPD: rn0001\n",
+        encoding="utf-8",
+    )
     subprocess.run(["git", "add", "."], cwd=repo_dir, check=True)
     subprocess.run(["git", "commit", "-m", "initial commit"], cwd=repo_dir, check=True)
 
@@ -417,6 +423,13 @@ def test_read_at_rename_case(tmp_path: Path):
     }
     with open(log_p, "a", encoding="utf-8", newline="\n") as f:
         f.write(meta.encode_event(ev2))
+    new_md = records_root / "plans" / "executed" / "rn0001.ipd.md"
+    new_md.parent.mkdir(parents=True, exist_ok=True)
+    old_md.unlink()
+    new_md.write_text(
+        meta.render_in_file_mirror("rn0001", "ipd", "executed") + "# IPD: rn0001\n",
+        encoding="utf-8",
+    )
     subprocess.run(["git", "add", "."], cwd=repo_dir, check=True)
     subprocess.run(["git", "commit", "-m", "rename commit"], cwd=repo_dir, check=True)
 
@@ -425,6 +438,7 @@ def test_read_at_rename_case(tmp_path: Path):
     assert res1.kind == "ok"
     assert res1.state is not None
     assert res1.state.status == "approved"
+    assert res1.state.mirror_status == "approved"
     assert res1.state.path == "plans/pending/rn0001.ipd.md"
 
     # read_at HEAD
@@ -432,6 +446,7 @@ def test_read_at_rename_case(tmp_path: Path):
     assert res2.kind == "ok"
     assert res2.state is not None
     assert res2.state.status == "executed"
+    assert res2.state.mirror_status == "executed"
     assert res2.state.path == "plans/executed/rn0001.ipd.md"
 
 
@@ -477,6 +492,12 @@ def test_read_at_companion_backend(tmp_path: Path):
     )()
 
     _create_plan_log(records_root, "cmp001", "approved")
+    cmp_md = records_root / "plans" / "pending" / "cmp001.ipd.md"
+    cmp_md.parent.mkdir(parents=True, exist_ok=True)
+    cmp_md.write_text(
+        meta.render_in_file_mirror("cmp001", "ipd", "approved") + "# IPD: cmp001\n",
+        encoding="utf-8",
+    )
     subprocess.run(["git", "add", "."], cwd=companion_repo, check=True)
     subprocess.run(
         ["git", "commit", "-m", "companion commit"], cwd=companion_repo, check=True
@@ -487,6 +508,7 @@ def test_read_at_companion_backend(tmp_path: Path):
     assert r.state is not None
     assert r.state.id6 == "cmp001"
     assert r.state.status == "approved"
+    assert r.state.mirror_status == "approved"
 
 
 def test_read_at_unversioned(tmp_path: Path):
@@ -611,8 +633,21 @@ def test_read_at_accepts_crlf_jsonl_log(tmp_path: Path):
     log_p = _create_plan_log(records_root, "cr0003", "approved")
     crlf_bytes = log_p.read_text(encoding="utf-8").replace("\n", "\r\n").encode("utf-8")
     log_p.write_bytes(crlf_bytes)
+    cr_md = records_root / "plans" / "pending" / "cr0003.ipd.md"
+    cr_md.parent.mkdir(parents=True, exist_ok=True)
+    cr_md.write_bytes(
+        (meta.render_in_file_mirror("cr0003", "ipd", "approved") + "# IPD: cr0003\n")
+        .replace("\n", "\r\n")
+        .encode("utf-8")
+    )
     subprocess.run(
-        ["git", "add", ".aw/records/meta/cr0003.jsonl", ".aw/config/project.json"],
+        [
+            "git",
+            "add",
+            ".aw/records/meta/cr0003.jsonl",
+            ".aw/records/plans/pending/cr0003.ipd.md",
+            ".aw/config/project.json",
+        ],
         cwd=repo_dir,
         check=True,
     )
@@ -622,9 +657,567 @@ def test_read_at_accepts_crlf_jsonl_log(tmp_path: Path):
     res1 = meta.read_at("cr0003", "HEAD", project_context=ctx)
     assert res1.kind == "ok", res1.error
     assert res1.state is not None and res1.state.status == "approved"
+    assert res1.state.mirror_status == "approved"
     assert len(res1.history) == 4
 
     res2 = meta.read_at("cr0003", ":0:", project_context=ctx)
     assert res2.kind == "ok", res2.error
     assert res2.state is not None and res2.state.status == "approved"
+    assert res2.state.mirror_status == "approved"
     assert len(res2.history) == 4
+
+
+# --------------------------------------------------------------------------------------
+# IPD bebahq / E-01: v2 rev_mirrors join, type-specific validation, and cache isolation
+# --------------------------------------------------------------------------------------
+
+
+def _init_v2_git_repo(
+    tmp_path: Path, name: str = "repo_v2"
+) -> tuple[Path, Path, Path, object]:
+    repo_dir = tmp_path / name
+    repo_dir.mkdir(parents=True, exist_ok=True)
+    _init_git_repo(repo_dir)
+    records_root = repo_dir / ".aw" / "records"
+    state_root = repo_dir / ".aw" / "state"
+    records_root.mkdir(parents=True, exist_ok=True)
+    state_root.mkdir(parents=True, exist_ok=True)
+    cfg = repo_dir / ".aw" / "config"
+    cfg.mkdir(parents=True, exist_ok=True)
+    (cfg / "project.json").write_text('{"metadata_schema": 2}\n', encoding="utf-8")
+    ctx = type(
+        "Ctx", (), {"logical_roots": {"records": records_root, "state": state_root}}
+    )()
+    return repo_dir, records_root, state_root, ctx
+
+
+def _write_typed_log(
+    records_root: Path,
+    id6: str,
+    art_type: str,
+    stored_path: str,
+    status: str | None = None,
+) -> Path:
+    meta_dir = records_root / "meta"
+    meta_dir.mkdir(parents=True, exist_ok=True)
+    log_p = meta_dir / f"{id6}.jsonl"
+    fields: dict[str, object] = {"id": id6, "type": art_type}
+    if status is not None:
+        fields["status"] = status
+    ev = {
+        "v": 1,
+        "seq": 1,
+        "append": 1,
+        "at": "2026-11-21T12:00:00Z",
+        "actor": {"tool": "test"},
+        "op": "create",
+        "path": stored_path,
+        "fields": fields,
+    }
+    log_p.write_bytes(meta.encode_event(ev).encode("utf-8"))
+    return log_p
+
+
+def _write_md_file(
+    repo_dir: Path, records_root: Path, stored_path: str, content: str
+) -> Path:
+    if stored_path.startswith("@repo/"):
+        target = repo_dir / stored_path[len("@repo/") :]
+    else:
+        target = records_root / stored_path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(content, encoding="utf-8")
+    return target
+
+
+def test_read_at_v2_populates_rev_mirrors_and_joins_mirror_status(tmp_path: Path):
+    """Cold and warm read_at hits populate rev_log_states and rev_mirrors and set mirror_status."""
+    import json
+
+    repo_dir, records_root, state_root, ctx = _init_v2_git_repo(tmp_path)
+    stored_path = "plans/pending/20261121-test-01-jn0001-join.ipd.md"
+    _create_plan_log(records_root, "jn0001", "approved", path=stored_path)
+    _write_md_file(
+        repo_dir,
+        records_root,
+        stored_path,
+        meta.render_in_file_mirror("jn0001", "ipd", "approved") + "# IPD: Join\n",
+    )
+    subprocess.run(["git", "add", "."], cwd=repo_dir, check=True)
+    subprocess.run(["git", "commit", "-qm", "seed jn0001"], cwd=repo_dir, check=True)
+
+    # Cold miss populates both rev_log_states and rev_mirrors.
+    res_cold = meta.read_at("jn0001", "HEAD", project_context=ctx)
+    assert res_cold.kind == "ok", res_cold.error
+    assert res_cold.state is not None
+    assert res_cold.state.status == "approved"
+    assert res_cold.state.mirror_status == "approved"
+
+    conn = meta.open_cache(records_root, state_root)
+    try:
+        log_rows = conn.execute(
+            "SELECT id6, status, state_json FROM rev_log_states"
+        ).fetchall()
+        mirror_rows = conn.execute("SELECT id6, status FROM rev_mirrors").fetchall()
+    finally:
+        conn.close()
+    assert len(log_rows) == 1
+    assert log_rows[0][0] == "jn0001"
+    assert json.loads(log_rows[0][2]).get("mirror_status") is None
+    assert mirror_rows == [("jn0001", "approved")]
+
+    # Warm hit on both rev_log_states and rev_mirrors preserves mirror_status.
+    res_warm = meta.read_at("jn0001", "HEAD", project_context=ctx)
+    assert res_warm.kind == "ok", res_warm.error
+    assert res_warm.state is not None
+    assert res_warm.state.status == "approved"
+    assert res_warm.state.mirror_status == "approved"
+
+
+def test_read_at_v2_shared_log_blob_divergent_mirror_status(tmp_path: Path):
+    """Two revisions sharing one log_blob_sha return identical status and distinct mirror_status."""
+    repo_dir, records_root, state_root, ctx = _init_v2_git_repo(tmp_path)
+    stored_path = "plans/pending/20261121-test-01-dv0001-drift.ipd.md"
+    _create_plan_log(records_root, "dv0001", "approved", path=stored_path)
+    _write_md_file(
+        repo_dir,
+        records_root,
+        stored_path,
+        meta.render_in_file_mirror("dv0001", "ipd", "approved") + "# IPD: Drift\n",
+    )
+    subprocess.run(["git", "add", "."], cwd=repo_dir, check=True)
+    subprocess.run(["git", "commit", "-qm", "rev1 matching"], cwd=repo_dir, check=True)
+
+    # Second commit edits ONLY the .md mirror (same log_blob_sha, new md_blob_sha).
+    _write_md_file(
+        repo_dir,
+        records_root,
+        stored_path,
+        meta.render_in_file_mirror("dv0001", "ipd", "reviewed") + "# IPD: Drift\n",
+    )
+    subprocess.run(["git", "add", "."], cwd=repo_dir, check=True)
+    subprocess.run(["git", "commit", "-qm", "rev2 drifted"], cwd=repo_dir, check=True)
+
+    r1 = meta.read_at("dv0001", "HEAD~1", project_context=ctx)
+    assert r1.kind == "ok", r1.error
+    assert r1.state is not None
+    assert r1.state.status == "approved"
+    assert r1.state.mirror_status == "approved"
+
+    # Warm rev_log_states hit + cold rev_mirrors miss on HEAD.
+    r2 = meta.read_at("dv0001", "HEAD", project_context=ctx)
+    assert r2.kind == "ok", r2.error
+    assert r2.state is not None
+    assert r2.state.status == "approved"
+    assert r2.state.mirror_status == "reviewed"
+
+    # Re-reading HEAD~1 (both warm) still returns HEAD~1's mirror_status.
+    r1_again = meta.read_at("dv0001", "HEAD~1", project_context=ctx)
+    assert r1_again.kind == "ok", r1_again.error
+    assert r1_again.state is not None
+    assert r1_again.state.status == "approved"
+    assert r1_again.state.mirror_status == "approved"
+
+    conn = meta.open_cache(records_root, state_root)
+    try:
+        log_count = conn.execute("SELECT COUNT(*) FROM rev_log_states").fetchone()[0]
+        mirror_statuses = sorted(
+            r[0] for r in conn.execute("SELECT status FROM rev_mirrors").fetchall()
+        )
+    finally:
+        conn.close()
+    assert log_count == 1
+    assert mirror_statuses == ["approved", "reviewed"]
+
+
+def test_read_at_v2_type_specific_mirrors_all_supported_types(tmp_path: Path):
+    """read_at validates and joins type-specific v2 mirrors across all eight SUPPORTED_TYPES."""
+    repo_dir, records_root, state_root, ctx = _init_v2_git_repo(tmp_path)
+
+    cases = [
+        (
+            "tp0001",
+            "ipd",
+            "plans/pending/20261121-demo-01-tp0001-p.ipd.md",
+            "approved",
+            meta.render_in_file_mirror("tp0001", "ipd", "approved") + "# IPD\n",
+            "approved",
+        ),
+        (
+            "tp0002",
+            "spec",
+            "specs/draft/20261121-demo-01-tp0002-s.spec.md",
+            "draft",
+            meta.render_in_file_mirror("tp0002", "spec", "draft") + "# Spec\n",
+            "draft",
+        ),
+        (
+            "tp0003",
+            "backlog",
+            "backlog/open/20261121-demo-01-tp0003-b.backlog.md",
+            "open",
+            meta.render_in_file_mirror("tp0003", "backlog", "open") + "# Backlog\n",
+            "open",
+        ),
+        (
+            "tp0004",
+            "release",
+            "releases/20261121-demo-01-tp0004-r.release.md",
+            "planned",
+            meta.render_in_file_mirror("tp0004", "release", "planned") + "# Release\n",
+            "planned",
+        ),
+        (
+            "tp0005",
+            "research",
+            "research/20261121-demo-01-tp0005-findings.md",
+            None,
+            meta.render_in_file_mirror("tp0005", "research", None) + "# Research\n",
+            None,
+        ),
+        (
+            "tp0006",
+            "research",
+            "research/20261121-demo-02-tp0006-draft.md",
+            "draft",
+            meta.render_in_file_mirror("tp0006", "research", "draft") + "# Research\n",
+            "draft",
+        ),
+        (
+            "tp0007",
+            "prompt",
+            "prompts/pending/20261121-demo-01-tp0007-ask.prompt.md",
+            "pending",
+            meta.render_in_file_mirror("tp0007", "prompt", "pending") + "# Prompt\n",
+            "pending",
+        ),
+        (
+            "tp0008",
+            "walkthrough",
+            "walkthroughs/20261121-demo-01-tp0008-walk.walkthrough.md",
+            None,
+            meta.render_in_file_mirror("tp0008", "walkthrough", None)
+            + "# Walkthrough\n",
+            None,
+        ),
+        (
+            "tp0009",
+            "roadmap",
+            "@repo/ROADMAP.md",
+            None,
+            meta.render_in_file_mirror("tp0009", "roadmap", None) + "# Roadmap\n",
+            None,
+        ),
+    ]
+    for id6, art_type, stored_path, log_status, md_text, _expected in cases:
+        _write_typed_log(records_root, id6, art_type, stored_path, status=log_status)
+        _write_md_file(repo_dir, records_root, stored_path, md_text)
+
+    subprocess.run(["git", "add", "."], cwd=repo_dir, check=True)
+    subprocess.run(
+        ["git", "commit", "-qm", "seed all 8 types"], cwd=repo_dir, check=True
+    )
+
+    # Staged prompt comment must also resolve cleanly via resolve_mirror_at.
+    p_id, p_status, p_exists = meta.resolve_mirror_at(
+        ".aw/records/prompts/pending/20261121-demo-01-tp0007-ask.prompt.md",
+        "HEAD",
+        project_context=ctx,
+    )
+    assert (p_id, p_status, p_exists) == ("tp0007", "pending", True)
+
+    for id6, art_type, _stored_path, log_status, _md_text, expected_mirror in cases:
+        res = meta.read_at(id6, "HEAD", project_context=ctx)
+        assert res.kind == "ok", f"{art_type} ({id6}) failed: {res.error}"
+        assert res.state is not None
+        assert res.state.type == art_type
+        assert res.state.status == log_status
+        assert res.state.mirror_status == expected_mirror
+
+    conn = meta.open_cache(records_root, state_root)
+    try:
+        cached_logs = {
+            r[0] for r in conn.execute("SELECT id6 FROM rev_log_states").fetchall()
+        }
+        cached_mirrors = {
+            r[0] for r in conn.execute("SELECT id6 FROM rev_mirrors").fetchall()
+        }
+    finally:
+        conn.close()
+    expected_ids = {c[0] for c in cases}
+    assert expected_ids.issubset(cached_logs)
+    assert expected_ids.issubset(cached_mirrors)
+
+
+def test_read_at_v2_staged_and_path_hint_after_hand_mv(tmp_path: Path):
+    """read_at reads staged :0: mirrors and falls back to path_hint after a hand git mv."""
+    repo_dir, records_root, _state_root, ctx = _init_v2_git_repo(tmp_path)
+    old_stored = "plans/pending/20261121-demo-01-mv0001-old.ipd.md"
+    new_stored = "plans/pending/20261121-demo-01-mv0001-new.ipd.md"
+    _create_plan_log(records_root, "mv0001", "approved", path=old_stored)
+    _write_md_file(
+        repo_dir,
+        records_root,
+        old_stored,
+        meta.render_in_file_mirror("mv0001", "ipd", "approved") + "# IPD\n",
+    )
+    subprocess.run(["git", "add", "."], cwd=repo_dir, check=True)
+    subprocess.run(["git", "commit", "-qm", "seed mv0001"], cwd=repo_dir, check=True)
+
+    # Stage a mirror edit at :0: without touching the log.
+    _write_md_file(
+        repo_dir,
+        records_root,
+        old_stored,
+        meta.render_in_file_mirror("mv0001", "ipd", "reviewed") + "# IPD\n",
+    )
+    subprocess.run(
+        ["git", "add", f".aw/records/{old_stored}"], cwd=repo_dir, check=True
+    )
+
+    r_staged = meta.read_at("mv0001", ":0:", project_context=ctx)
+    assert r_staged.kind == "ok", r_staged.error
+    assert r_staged.state is not None
+    assert r_staged.state.status == "approved"
+    assert r_staged.state.mirror_status == "reviewed"
+
+    r_head = meta.read_at("mv0001", "HEAD", project_context=ctx)
+    assert r_head.kind == "ok", r_head.error
+    assert r_head.state is not None
+    assert r_head.state.mirror_status == "approved"
+
+    # Hand git mv without updating meta/mv0001.jsonl: state.path is absent at HEAD,
+    # so read_at without path_hint fails closed and read_at with path_hint resolves it.
+    subprocess.run(
+        ["git", "mv", f".aw/records/{old_stored}", f".aw/records/{new_stored}"],
+        cwd=repo_dir,
+        check=True,
+    )
+    subprocess.run(["git", "commit", "-qm", "hand mv"], cwd=repo_dir, check=True)
+
+    r_missing = meta.read_at("mv0001", "HEAD", project_context=ctx)
+    assert r_missing.kind == "corrupt"
+    assert (r_missing.error or "").startswith("mirror-missing:")
+
+    r_hint = meta.read_at(
+        "mv0001", "HEAD", project_context=ctx, path_hint=f".aw/records/{new_stored}"
+    )
+    assert r_hint.kind == "ok", r_hint.error
+    assert r_hint.state is not None
+    assert r_hint.state.status == "approved"
+    assert r_hint.state.mirror_status == "reviewed"
+
+
+def test_read_at_v2_fail_closed_invalid_and_missing_mirrors_cache_nothing(
+    tmp_path: Path,
+):
+    """Missing, malformed, wrong-arity, or mismatched-id mirrors fail closed with zero cache writes."""
+    repo_dir, records_root, state_root, ctx = _init_v2_git_repo(tmp_path)
+
+    # 1. Missing .md mirror
+    _create_plan_log(
+        records_root, "fc0001", "approved", path="plans/pending/fc0001.ipd.md"
+    )
+    # 2. Malformed front matter
+    _create_plan_log(
+        records_root, "fc0002", "approved", path="plans/pending/fc0002.ipd.md"
+    )
+    _write_md_file(
+        repo_dir, records_root, "plans/pending/fc0002.ipd.md", "# Not front matter\n"
+    )
+    # 3. 1-key ipd mirror (missing status)
+    _create_plan_log(
+        records_root, "fc0003", "approved", path="plans/pending/fc0003.ipd.md"
+    )
+    _write_md_file(
+        repo_dir,
+        records_root,
+        "plans/pending/fc0003.ipd.md",
+        "---\nid: fc0003\n---\n# 1-key ipd\n",
+    )
+    # 4. 2-key walkthrough mirror (forbidden status key)
+    _write_typed_log(
+        records_root,
+        "fc0004",
+        "walkthrough",
+        "walkthroughs/fc0004.walkthrough.md",
+        status=None,
+    )
+    _write_md_file(
+        repo_dir,
+        records_root,
+        "walkthroughs/fc0004.walkthrough.md",
+        "---\nid: fc0004\nstatus: draft\n---\n# 2-key walkthrough\n",
+    )
+    # 5. Mismatched id6 mirror
+    _create_plan_log(
+        records_root, "fc0005", "approved", path="plans/pending/fc0005.ipd.md"
+    )
+    _write_md_file(
+        repo_dir,
+        records_root,
+        "plans/pending/fc0005.ipd.md",
+        meta.render_in_file_mirror("zz9999", "ipd", "approved") + "# Wrong id\n",
+    )
+
+    subprocess.run(["git", "add", "."], cwd=repo_dir, check=True)
+    subprocess.run(
+        ["git", "commit", "-qm", "seed bad mirrors"], cwd=repo_dir, check=True
+    )
+
+    expected = [
+        ("fc0001", "mirror-missing:"),
+        ("fc0002", "mirror-invalid:"),
+        ("fc0003", "mirror-invalid:"),
+        ("fc0004", "mirror-invalid:"),
+        ("fc0005", "mirror-id-mismatch:"),
+    ]
+    for id6, prefix in expected:
+        res = meta.read_at(id6, "HEAD", project_context=ctx)
+        assert res.kind == "corrupt", f"{id6} expected corrupt, got {res}"
+        assert (res.error or "").startswith(
+            prefix
+        ), f"{id6} expected prefix {prefix!r}, got {res.error!r}"
+
+    conn = meta.open_cache(records_root, state_root)
+    try:
+        assert conn.execute("SELECT COUNT(*) FROM rev_log_states").fetchone()[0] == 0
+        assert conn.execute("SELECT COUNT(*) FROM rev_mirrors").fetchone()[0] == 0
+    finally:
+        conn.close()
+
+    # Warm rev_log_states hit followed by a broken mirror sharing the same log_blob_sha
+    # must also fail closed and add zero rows to rev_mirrors for the broken blob.
+    _create_plan_log(
+        records_root, "fc0006", "approved", path="plans/pending/fc0006.ipd.md"
+    )
+    _write_md_file(
+        repo_dir,
+        records_root,
+        "plans/pending/fc0006.ipd.md",
+        meta.render_in_file_mirror("fc0006", "ipd", "approved") + "# Valid rev1\n",
+    )
+    subprocess.run(["git", "add", "."], cwd=repo_dir, check=True)
+    subprocess.run(["git", "commit", "-qm", "fc0006 valid"], cwd=repo_dir, check=True)
+    r_ok = meta.read_at("fc0006", "HEAD", project_context=ctx)
+    assert r_ok.kind == "ok", r_ok.error
+
+    # Corrupt ONLY the mirror in a new commit (same log_blob_sha -> warm rev_log_states hit).
+    _write_md_file(
+        repo_dir,
+        records_root,
+        "plans/pending/fc0006.ipd.md",
+        "---\nid: fc0006\n---\n# Broken rev2\n",
+    )
+    subprocess.run(["git", "add", "."], cwd=repo_dir, check=True)
+    subprocess.run(["git", "commit", "-qm", "fc0006 broken"], cwd=repo_dir, check=True)
+
+    r_bad_warm = meta.read_at("fc0006", "HEAD", project_context=ctx)
+    assert r_bad_warm.kind == "corrupt"
+    assert (r_bad_warm.error or "").startswith("mirror-invalid:")
+
+    conn = meta.open_cache(records_root, state_root)
+    try:
+        assert conn.execute("SELECT COUNT(*) FROM rev_mirrors").fetchone()[0] == 1
+    finally:
+        conn.close()
+
+
+def test_resolve_mirror_at_and_read_path_at_do_not_poison_rev_mirrors(tmp_path: Path):
+    """resolve_mirror_at and read_path_at do not cache invalid v2 mirrors into rev_mirrors."""
+    repo_dir, records_root, state_root, ctx = _init_v2_git_repo(tmp_path)
+
+    p1 = "plans/pending/20261121-demo-01-po0001-onekey.ipd.md"
+    _create_plan_log(records_root, "po0001", "approved", path=p1)
+    _write_md_file(repo_dir, records_root, p1, "---\nid: po0001\n---\n# 1-key\n")
+
+    p2 = "plans/pending/20261121-demo-02-po0002-threekey.ipd.md"
+    _create_plan_log(records_root, "po0002", "approved", path=p2)
+    _write_md_file(
+        repo_dir,
+        records_root,
+        p2,
+        "---\nid: po0002\nstatus: reviewed\nextra: bad\n---\n# 3-key\n",
+    )
+
+    subprocess.run(["git", "add", "."], cwd=repo_dir, check=True)
+    subprocess.run(
+        ["git", "commit", "-qm", "seed invalid v2 mirrors"], cwd=repo_dir, check=True
+    )
+
+    # resolve_mirror_at returns best-effort (id, status, True) without caching into rev_mirrors.
+    assert meta.resolve_mirror_at(f".aw/records/{p1}", "HEAD", project_context=ctx) == (
+        "po0001",
+        None,
+        True,
+    )
+    assert meta.resolve_mirror_at(f".aw/records/{p2}", "HEAD", project_context=ctx) == (
+        "po0002",
+        "reviewed",
+        True,
+    )
+
+    # read_path_at (_mirror_id6_at_blob -> read_at) fails closed and caches nothing.
+    r_path = meta.read_path_at(f".aw/records/{p1}", "HEAD", project_context=ctx)
+    assert r_path.kind == "corrupt"
+    assert (r_path.error or "").startswith("mirror-invalid:")
+
+    r_read = meta.read_at("po0002", "HEAD", project_context=ctx)
+    assert r_read.kind == "corrupt"
+    assert (r_read.error or "").startswith("mirror-invalid:")
+
+    conn = meta.open_cache(records_root, state_root)
+    try:
+        assert conn.execute("SELECT COUNT(*) FROM rev_log_states").fetchone()[0] == 0
+        assert conn.execute("SELECT COUNT(*) FROM rev_mirrors").fetchone()[0] == 0
+    finally:
+        conn.close()
+
+
+def test_loader_version_bump_rebuilds_preexisting_rev_mirrors_cache(tmp_path: Path):
+    """An index.db built under loader version log_v2 is rebuilt on open, purging stale rev_mirrors."""
+    import hashlib
+    import json
+
+    records_root = tmp_path / "records"
+    state_root = tmp_path / "state"
+    records_root.mkdir()
+    state_root.mkdir()
+
+    # Build a cache and stamp it with the pre-bump loader="log_v2" schema_hash
+    # plus a poisoned rev_mirrors row.
+    items = []
+    for t in sorted(meta.REGISTRY.keys()):
+        field_items = []
+        for f in sorted(meta.REGISTRY[t].keys()):
+            fdef = meta.REGISTRY[t][f]
+            vals = sorted(list(fdef.allowed_values)) if fdef.allowed_values else []
+            field_items.append((f, fdef.value_type, fdef.ownership, vals))
+        items.append((t, field_items))
+    log_v2_hash = hashlib.sha256(
+        json.dumps(
+            {"version": meta.LAYOUT_VERSION, "loader": "log_v2", "registry": items},
+            sort_keys=True,
+        ).encode("utf-8")
+    ).hexdigest()
+
+    conn = meta.open_cache(records_root, state_root)
+    with conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO meta (key, value) VALUES ('schema_hash', ?)",
+            (log_v2_hash,),
+        )
+        conn.execute(
+            "INSERT OR REPLACE INTO rev_mirrors VALUES (?, ?, ?)",
+            ("deadbeef" * 5, "stale1", "poisoned"),
+        )
+    conn.close()
+
+    # Re-opening with the bumped LOADER_VERSION must rebuild index.db and drop the old row.
+    assert meta.LOADER_VERSION == "log_v3"
+    conn2 = meta.open_cache(records_root, state_root)
+    try:
+        rows = conn2.execute("SELECT * FROM rev_mirrors").fetchall()
+    finally:
+        conn2.close()
+    assert rows == []

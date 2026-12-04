@@ -1396,6 +1396,7 @@ class State:
     loose_id: Optional[str] = None
     loose_status: Optional[str] = None
     loose_blocks_release: Optional[str] = None
+    mirror_status: Optional[str] = None
 
 
 def replay(
@@ -2320,6 +2321,73 @@ def parse_staged_prompt_mirror(text: str) -> Dict[str, Any]:
     return result
 
 
+def _parse_v2_mirror(text: str, art_type: str) -> Tuple[str, Optional[str]]:
+    """Strictly parse a v2 in-file mirror across all eight ``SUPPORTED_TYPES``.
+
+    Returns ``(id6, mirror_status)`` or raises ``ValueError`` on any mirror validation error.
+    """
+    if art_type not in SUPPORTED_TYPES:
+        raise ValueError(f"unsupported artifact type: {art_type!r}")
+    clean = (text or "").lstrip("\ufeff")
+    if art_type == "prompt":
+        parsed = parse_staged_prompt_mirror(clean)
+    elif art_type in ("walkthrough", "roadmap"):
+        parsed = parse_walkthrough_mirror(clean)
+    elif art_type == "research":
+        parsed = parse_artifact_mirror(clean, allow_statusless=True)
+    else:
+        parsed = parse_artifact_mirror(clean, allow_statusless=False)
+    status_val = parsed.get("status")
+    return str(parsed["id"]), (str(status_val) if status_val is not None else None)
+
+
+_REL_PATH_SUFFIX_TO_TYPE: Tuple[Tuple[str, str], ...] = (
+    (".ipd.md", "ipd"),
+    (".spec.md", "spec"),
+    (".backlog.md", "backlog"),
+    (".release.md", "release"),
+    (".prompt.md", "prompt"),
+    (".walkthrough.md", "walkthrough"),
+    ("-walkthrough.md", "walkthrough"),
+    (".roadmap.md", "roadmap"),
+    (".research-report.md", "research"),
+    (".research-prompt.md", "research"),
+    (".findings.md", "research"),
+    (".survey.md", "research"),
+)
+
+
+def _infer_record_type_from_rel_path(
+    rel_path: str, *, rel_records: str = ""
+) -> Optional[str]:
+    """Infer a canonical record type from a repo- or records-relative path, or ``None``."""
+    norm = _norm_git_rel_path(rel_path)
+    if not norm:
+        return None
+    if norm.startswith("@repo/"):
+        norm = norm[len("@repo/") :]
+    rec_rel = norm
+    rec_norm = _norm_git_rel_path(rel_records) if rel_records else ""
+    if rec_norm and rec_norm != "." and norm.startswith(f"{rec_norm}/"):
+        rec_rel = norm[len(rec_norm) + 1 :]
+    else:
+        for prefix in (".aw/records/", ".agents/"):
+            if norm.startswith(prefix):
+                rec_rel = norm[len(prefix) :]
+                break
+
+    parts = [p for p in rec_rel.split("/") if p]
+    if parts and parts[0] in _LEGACY_PLURAL_TO_TYPE:
+        return _LEGACY_PLURAL_TO_TYPE[parts[0]]
+    name = parts[-1].lower() if parts else ""
+    for suf, art_type in _REL_PATH_SUFFIX_TO_TYPE:
+        if name.endswith(suf):
+            return art_type
+    if name == "roadmap.md":
+        return "roadmap"
+    return None
+
+
 def read_mirror_id6(text: str) -> Optional[str]:
     """Read the declared ``id`` from a post-cutover in-file mirror, or ``None``.
 
@@ -2367,7 +2435,9 @@ LAYOUT_VERSION = "layout_v1"
 #: `migrations/m0001_metadata_v2.py`. "log_v2" (`0da2wl`): adds incrementally maintained
 #: `body_metrics`, `research_citations`, and `review_staleness_cache` projections plus
 #: `idx_artifacts_path`.
-LOADER_VERSION = "log_v2"
+#: "log_v3" (bebahq): validates v2 `.md` mirrors before writing `rev_mirrors` and joins
+#: `rev_mirrors` with `rev_log_states` in `read_at`, rebuilding pre-existing caches.
+LOADER_VERSION = "log_v3"
 
 # The cache table set (4.5a core + 0da2wl body/citation/staleness projections): 30 tables
 CACHE_TABLES_4_5A: Tuple[str, ...] = (
@@ -7249,6 +7319,33 @@ def _cache_rev_write(
             raise
 
 
+def _records_rel_prefix(records_root: Path, repo_dir: Path) -> str:
+    """Return ``records_root`` relative to ``repo_dir`` in POSIX form, or ``""``."""
+    try:
+        rel = str(records_root.resolve().relative_to(repo_dir.resolve())).replace(
+            "\\", "/"
+        )
+        return "" if rel == "." else rel
+    except Exception:
+        return ""
+
+
+def _peek_log_type(repo_dir: Path, log_blob_sha: str) -> Optional[str]:
+    """Return the declared ``fields.type`` from the first non-empty event of a log blob."""
+    raw_log = _read_git_blob(repo_dir, log_blob_sha)
+    if not raw_log:
+        return None
+    for raw_ln in raw_log.replace("\r\n", "\n").splitlines(keepends=True):
+        if raw_ln.strip():
+            with contextlib.suppress(Exception):
+                ev = decode_line(raw_ln)
+                cand_type = (ev.get("fields") or {}).get("type")
+                if cand_type in SUPPORTED_TYPES:
+                    return str(cand_type)
+            break
+    return None
+
+
 def resolve_mirror_at(
     rel_path: str,
     rev: str,
@@ -7257,8 +7354,9 @@ def resolve_mirror_at(
 ) -> Tuple[Optional[str], Optional[str], bool]:
     """Return ``(declared_id6, status, exists_at_rev)`` for ``rel_path`` at commit ``rev`` or ``:0:``.
 
-    Uses the git blob SHA keyed against ``rev_mirrors`` and feeds misses to ``read_text`` (the
-    same phase-B / v2 mirror loader), never falling back to the working tree.
+    Uses the git blob SHA keyed against ``rev_mirrors``, validates v2 mirrors strictly before
+    caching whenever ``meta/<declared>.jsonl`` exists at ``rev``, and falls back to best-effort
+    ``read_text`` (without caching) when a v2 mirror fails strict parsing.
     """
     ctx = project_context or _proj_ctx.resolve_project_context()
     records_root = Path(ctx.logical_roots["records"])
@@ -7281,6 +7379,7 @@ def resolve_mirror_at(
     if blob_sha is None:
         return None, None, False
 
+    rel_repo = _records_rel_prefix(records_root, repo_dir)
     conn, should_close = _open_for_read(records_root, state_root)
     try:
         cached = conn.execute(
@@ -7297,19 +7396,58 @@ def resolve_mirror_at(
         if text is None:
             return None, None, False
 
-        rt = read_text(text)
-        declared = rt.id6 if (rt.id6 and _core.ID6_RE.fullmatch(rt.id6)) else None
+        inferred_type = _infer_record_type_from_rel_path(rel_path, rel_records=rel_repo)
+        first_line = (text.lstrip("\ufeff").splitlines() or [""])[0].strip()
+        if inferred_type is None and _MANAGED_PROMPT_COMMENT_RE.match(first_line):
+            inferred_type = "prompt"
+        art_type = inferred_type or "ipd"
+
+        rt = read_text(text, record_type=art_type)
+        fallback_id = rt.id6 if (rt.id6 and _core.ID6_RE.fullmatch(rt.id6)) else None
+        cand_id = fallback_id or read_mirror_id6(text)
+
+        if cand_id is not None:
+            rel_log = (
+                f"meta/{cand_id}.jsonl"
+                if not rel_repo
+                else f"{rel_repo}/meta/{cand_id}.jsonl"
+            )
+            log_blob_sha = _git_blob_sha(repo_dir, rev, rel_log)
+            if log_blob_sha is not None:
+                eff_type = (
+                    inferred_type or _peek_log_type(repo_dir, log_blob_sha) or "ipd"
+                )
+                try:
+                    strict_id, strict_status = _parse_v2_mirror(text, eff_type)
+                except ValueError:
+                    fb = (
+                        rt
+                        if eff_type == art_type
+                        else read_text(text, record_type=eff_type)
+                    )
+                    fb_id = (
+                        fb.id6 if (fb.id6 and _core.ID6_RE.fullmatch(fb.id6)) else None
+                    )
+                    return fb_id, fb.status, True
+                _cache_rev_write(
+                    conn,
+                    "INSERT OR REPLACE INTO rev_mirrors VALUES (?, ?, ?)",
+                    (blob_sha, strict_id, strict_status),
+                )
+                return strict_id, strict_status, True
+
         mirror_status = rt.status or (
             rt.legacy_raw_status.strip().split()[0].lower()
             if rt.legacy_raw_status and rt.legacy_raw_status.strip()
             else None
         )
-        _cache_rev_write(
-            conn,
-            "INSERT OR REPLACE INTO rev_mirrors VALUES (?, ?, ?)",
-            (blob_sha, declared or "", mirror_status),
-        )
-        return declared, mirror_status, True
+        if fallback_id is not None:
+            _cache_rev_write(
+                conn,
+                "INSERT OR REPLACE INTO rev_mirrors VALUES (?, ?, ?)",
+                (blob_sha, fallback_id, mirror_status),
+            )
+        return fallback_id, mirror_status, True
     finally:
         if should_close:
             conn.close()
@@ -7333,6 +7471,8 @@ def _mirror_id6_at_blob(
     repo_dir: Path,
     rev: str,
     md_file_path: str,
+    *,
+    rel_records: str = "",
 ) -> Optional[str]:
     """The ``id`` the in-file mirror of ``md_file_path`` declares at ``rev`` (cached in
     ``rev_mirrors``), or ``None`` when the path is absent there or carries no valid mirror."""
@@ -7350,7 +7490,34 @@ def _mirror_id6_at_blob(
     declared = read_mirror_id6(blob_text)
     if declared is None:
         return None
-    rt = read_text(blob_text)
+    inferred_type = _infer_record_type_from_rel_path(
+        md_file_path, rel_records=rel_records
+    )
+    first_line = (blob_text.lstrip("\ufeff").splitlines() or [""])[0].strip()
+    if inferred_type is None and _MANAGED_PROMPT_COMMENT_RE.match(first_line):
+        inferred_type = "prompt"
+    rec_prefix = _norm_git_rel_path(rel_records) if rel_records else ""
+    rel_log = (
+        f"meta/{declared}.jsonl"
+        if not rec_prefix or rec_prefix == "."
+        else f"{rec_prefix}/meta/{declared}.jsonl"
+    )
+    log_blob_sha = _git_blob_sha(repo_dir, rev, rel_log)
+    if log_blob_sha is not None:
+        eff_type = inferred_type or _peek_log_type(repo_dir, log_blob_sha) or "ipd"
+        try:
+            strict_id, strict_status = _parse_v2_mirror(blob_text, eff_type)
+        except ValueError:
+            return declared
+        if strict_id == declared:
+            _cache_rev_write(
+                conn,
+                "INSERT OR REPLACE INTO rev_mirrors VALUES (?, ?, ?)",
+                (md_blob_sha, strict_id, strict_status),
+            )
+        return declared
+    art_type = inferred_type or "ipd"
+    rt = read_text(blob_text, record_type=art_type)
     _cache_rev_write(
         conn,
         "INSERT OR REPLACE INTO rev_mirrors VALUES (?, ?, ?)",
@@ -7390,10 +7557,11 @@ def read_path_at(
                 kind="invalid-revision", error=f"invalid revision {rev!r}"
             )
 
+    rel_repo = _records_rel_prefix(records_root, repo_dir)
     conn, should_close = _open_for_read(records_root, state_root)
     try:
         norm = _norm_git_rel_path(rel_path)
-        declared = _mirror_id6_at_blob(conn, repo_dir, rev, norm)
+        declared = _mirror_id6_at_blob(conn, repo_dir, rev, norm, rel_records=rel_repo)
     finally:
         if should_close:
             conn.close()
@@ -7404,14 +7572,35 @@ def read_path_at(
     return read_at(declared, rev, project_context=ctx, path_hint=rel_path)
 
 
-def read_at(
+def _stored_path_to_repo_rel(stored_path: str, rel_repo: str) -> str:
+    """Convert a log's stored ``path`` (records-relative or ``@repo/...``) to a repo-relative POSIX path."""
+    sp = str(stored_path).strip()
+    if sp.startswith("@repo/"):
+        return _norm_git_rel_path(sp[len("@repo/") :])
+    rec_prefix = "" if not rel_repo or rel_repo == "." else f"{rel_repo}/"
+    return _norm_git_rel_path(rec_prefix + sp)
+
+
+def _lookup_mirror_blob_sha(repo_dir: Path, rev: str, md_rel: str) -> Optional[str]:
+    """Look up ``md_rel``'s blob SHA at ``rev``, falling back to ``:0:`` for merge-stage revisions."""
+    sha = _git_blob_sha(repo_dir, rev, md_rel)
+    if sha is None and _index_stage_of(rev) in ("1", "2", "3"):
+        sha = _git_blob_sha(repo_dir, ":0:", md_rel)
+    return sha
+
+
+def _read_log_state_at(
     id6: str,
     rev: str,
     *,
     project_context: Any = None,
     path_hint: Optional[str] = None,
+    _conn: Optional[sqlite3.Connection] = None,
+    _persist: bool = True,
+    _meta_out: Optional[Dict[str, Any]] = None,
 ) -> ReadAtResult:
-    """Read metadata state at a git revision (``:0:`` staged index, HEAD, SHA, branch, etc.)."""
+    """Read and replay only ``meta/<id6>.jsonl`` at git revision ``rev`` (no ``.md`` mirror)."""
+    del path_hint  # accepted for signature parity with read_at
     validate_id6(id6)
     ctx = project_context or _proj_ctx.resolve_project_context()
     records_root = Path(ctx.logical_roots["records"])
@@ -7426,7 +7615,10 @@ def read_at(
 
     stage = _index_stage_of(rev)
     is_index = stage is not None
-    conn, should_close = _open_for_read(records_root, state_root)
+    if _conn is None:
+        conn, should_close = _open_for_read(records_root, state_root)
+    else:
+        conn, should_close = _conn, False
     try:
         # Verify tree-ish revision exists (index stages `:0:`..`:3:` are valid even with unborn HEAD)
         if not is_index:
@@ -7441,27 +7633,19 @@ def read_at(
                     kind="invalid-revision", error=f"invalid revision {rev!r}"
                 )
 
-        # Find the log file or artifact file in revision
-        try:
-            rel_repo = str(
-                records_root.resolve().relative_to(repo_dir.resolve())
-            ).replace("\\", "/")
-        except Exception:
-            rel_repo = ""
+        rel_repo = _records_rel_prefix(records_root, repo_dir)
         log_path = f"meta/{id6}.jsonl"
-        rel_log = (
-            log_path if not rel_repo or rel_repo == "." else f"{rel_repo}/{log_path}"
-        )
+        rel_log = log_path if not rel_repo else f"{rel_repo}/{log_path}"
 
         log_blob_sha = _git_blob_sha(repo_dir, rev, rel_log)
         if log_blob_sha:
-            # Lookup in rev_log_states
             cached = conn.execute(
                 "SELECT id6, status, last_seq, state_json FROM rev_log_states WHERE log_blob_sha = ?",
                 (log_blob_sha,),
             ).fetchone()
             if cached:
                 s_dict = json.loads(cached[3])
+                s_dict["mirror_status"] = None
                 st = State(**s_dict)
                 hist_events: List[Dict[str, Any]] = []
                 raw_log = _read_git_blob(repo_dir, log_blob_sha)
@@ -7472,6 +7656,15 @@ def read_at(
                         if raw_ln.strip():
                             with contextlib.suppress(Exception):
                                 hist_events.append(decode_line(raw_ln))
+                if _meta_out is not None:
+                    _meta_out.update(
+                        {
+                            "repo_dir": repo_dir,
+                            "rel_repo": rel_repo,
+                            "log_blob_sha": log_blob_sha,
+                            "log_was_cached": True,
+                        }
+                    )
                 return ReadAtResult(kind="ok", state=st, history=hist_events)
 
             raw_log = _read_git_blob(repo_dir, log_blob_sha)
@@ -7489,18 +7682,28 @@ def read_at(
                     if cand_type in SUPPORTED_TYPES:
                         art_type = cand_type
                 state, _, _, _ = replay(id6, art_type, lines, records_root=records_root)
-                # Cache valid state
-                _cache_rev_write(
-                    conn,
-                    "INSERT OR REPLACE INTO rev_log_states VALUES (?, ?, ?, ?, ?)",
-                    (
-                        log_blob_sha,
-                        id6,
-                        state.status,
-                        state.last_seq,
-                        json.dumps(dataclasses.asdict(state)),
-                    ),
-                )
+                state.mirror_status = None
+                if _persist:
+                    _cache_rev_write(
+                        conn,
+                        "INSERT OR REPLACE INTO rev_log_states VALUES (?, ?, ?, ?, ?)",
+                        (
+                            log_blob_sha,
+                            id6,
+                            state.status,
+                            state.last_seq,
+                            json.dumps(dataclasses.asdict(state)),
+                        ),
+                    )
+                if _meta_out is not None:
+                    _meta_out.update(
+                        {
+                            "repo_dir": repo_dir,
+                            "rel_repo": rel_repo,
+                            "log_blob_sha": log_blob_sha,
+                            "log_was_cached": False,
+                        }
+                    )
                 return ReadAtResult(kind="ok", state=state, history=decoded_events)
             except Exception as exc:
                 return ReadAtResult(kind="corrupt", error=str(exc))
@@ -7510,6 +7713,153 @@ def read_at(
         return ReadAtResult(
             kind="absent", error=f"record {id6} not found in revision {rev}"
         )
+    finally:
+        if should_close:
+            conn.close()
+
+
+def read_at(
+    id6: str,
+    rev: str,
+    *,
+    project_context: Any = None,
+    path_hint: Optional[str] = None,
+) -> ReadAtResult:
+    """Read metadata state at a git revision (``:0:`` staged index, HEAD, SHA, branch, etc.).
+
+    Replays ``meta/<id6>.jsonl`` via ``_read_log_state_at``, resolves and validates the
+    ``.md`` mirror blob at ``rev``, caches validated misses, and joins ``rev_log_states``
+    with ``rev_mirrors`` onto ``State.mirror_status`` (spec ``4sd62s`` 4.4, 4.5a, AC-33).
+    """
+    validate_id6(id6)
+    ctx = project_context or _proj_ctx.resolve_project_context()
+    records_root = Path(ctx.logical_roots["records"])
+    state_root = Path(ctx.logical_roots["state"])
+    _require_schema(ctx, records_root)
+
+    repo_dir = _proj_ctx.record_git_root(records_root)
+    if repo_dir is None:
+        return ReadAtResult(
+            kind="unversioned", error="unversioned placement: no git repository found"
+        )
+
+    conn, should_close = _open_for_read(records_root, state_root)
+    try:
+        log_meta: Dict[str, Any] = {}
+        log_res = _read_log_state_at(
+            id6,
+            rev,
+            project_context=ctx,
+            path_hint=path_hint,
+            _conn=conn,
+            _persist=False,
+            _meta_out=log_meta,
+        )
+        if log_res.kind != "ok" or log_res.state is None:
+            return log_res
+
+        state = log_res.state
+        rel_repo = str(log_meta.get("rel_repo", ""))
+        log_blob_sha = str(log_meta["log_blob_sha"])
+        log_was_cached = bool(log_meta.get("log_was_cached", False))
+
+        md_rel: Optional[str] = (
+            _stored_path_to_repo_rel(state.path, rel_repo) if state.path else None
+        )
+        md_blob_sha: Optional[str] = (
+            _lookup_mirror_blob_sha(repo_dir, rev, md_rel) if md_rel else None
+        )
+        if md_blob_sha is None and path_hint:
+            hint_stripped = path_hint.strip()
+            hint_direct = (
+                _norm_git_rel_path(hint_stripped[len("@repo/") :])
+                if hint_stripped.startswith("@repo/")
+                else _norm_git_rel_path(hint_stripped)
+            )
+            if hint_direct:
+                md_blob_sha = _lookup_mirror_blob_sha(repo_dir, rev, hint_direct)
+            if (
+                md_blob_sha is None
+                and rel_repo
+                and hint_direct
+                and not hint_direct.startswith(f"{rel_repo}/")
+            ):
+                md_blob_sha = _lookup_mirror_blob_sha(
+                    repo_dir, rev, f"{rel_repo}/{hint_direct}"
+                )
+
+        if md_blob_sha is None:
+            return ReadAtResult(
+                kind="corrupt",
+                error=(
+                    f"mirror-missing: no .md mirror blob for {id6} at {rev} "
+                    f"(path={md_rel or path_hint!r})"
+                ),
+            )
+
+        cached_mirror = conn.execute(
+            "SELECT id6, status FROM rev_mirrors WHERE md_blob_sha = ?",
+            (md_blob_sha,),
+        ).fetchone()
+        if cached_mirror is not None:
+            mirror_id = str(cached_mirror[0] or "")
+            mirror_status = cached_mirror[1]
+            mirror_was_cached = True
+        else:
+            mirror_was_cached = False
+            md_text = _read_git_blob(repo_dir, md_blob_sha)
+            if md_text is None:
+                return ReadAtResult(
+                    kind="corrupt",
+                    error=f"mirror-invalid: cannot read git blob {md_blob_sha} for {id6} at {rev}",
+                )
+            try:
+                mirror_id, mirror_status = _parse_v2_mirror(md_text, state.type)
+            except ValueError as exc:
+                return ReadAtResult(kind="corrupt", error=f"mirror-invalid: {exc}")
+
+        if mirror_id != id6:
+            return ReadAtResult(
+                kind="corrupt",
+                error=(
+                    f"mirror-id-mismatch: mirror declares id {mirror_id!r}, "
+                    f"expected {id6!r}"
+                ),
+            )
+
+        if not log_was_cached:
+            state.mirror_status = None
+            _cache_rev_write(
+                conn,
+                "INSERT OR REPLACE INTO rev_log_states VALUES (?, ?, ?, ?, ?)",
+                (
+                    log_blob_sha,
+                    id6,
+                    state.status,
+                    state.last_seq,
+                    json.dumps(dataclasses.asdict(state)),
+                ),
+            )
+        if not mirror_was_cached:
+            _cache_rev_write(
+                conn,
+                "INSERT OR REPLACE INTO rev_mirrors VALUES (?, ?, ?)",
+                (md_blob_sha, mirror_id, mirror_status),
+            )
+
+        joined = conn.execute(
+            "SELECT l.state_json, m.status "
+            "FROM rev_log_states l JOIN rev_mirrors m ON l.id6 = m.id6 "
+            "WHERE l.log_blob_sha = ? AND m.md_blob_sha = ?",
+            (log_blob_sha, md_blob_sha),
+        ).fetchone()
+        if joined is not None:
+            s_dict = json.loads(joined[0])
+            s_dict["mirror_status"] = joined[1]
+            joined_state = State(**s_dict)
+        else:
+            joined_state = dataclasses.replace(state, mirror_status=mirror_status)
+        return ReadAtResult(kind="ok", state=joined_state, history=log_res.history)
     finally:
         if should_close:
             conn.close()
@@ -7643,7 +7993,7 @@ def check_staged_log_append(
                 ]
             appended_events.append(ev)
 
-        head_res = read_at(id6, "HEAD", project_context=ctx)
+        head_res = _read_log_state_at(id6, "HEAD", project_context=ctx)
         if head_res.kind == "ok" and head_res.state is not None:
             expected_seq = head_res.state.last_seq + 1
             for offset, ev in enumerate(appended_events, start=1):
@@ -7721,7 +8071,7 @@ def check_staged_log_append(
                 ]
             expected_seq += 1
 
-    staged_res = read_at(id6, ":0:", project_context=ctx)
+    staged_res = _read_log_state_at(id6, ":0:", project_context=ctx)
     if staged_res.kind != "ok":
         detail = staged_res.error or f"staged log validation failed ({staged_res.kind})"
         return [

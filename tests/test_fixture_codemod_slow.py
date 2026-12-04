@@ -138,6 +138,93 @@ class FixtureCodemodEquivalenceTests(unittest.TestCase):
             )
             self.assertIn("3 passed", pytest_proc.stdout)
 
+    def test_ipd_concern_and_scope_apply_equivalence_and_rewritten_tests_pass(
+        self,
+    ) -> None:
+        """kbh055 E-03: --apply preserves IPD Concern/Scope with zero not-equivalent refusals."""
+        with tempfile.TemporaryDirectory() as td:
+            repo, target = _stage_fixture_in_temp_repo(
+                Path(td),
+                "ipd_concern_scope.py.txt",
+                "test_ipd_concern_scope_fixture.py",
+            )
+            rel_target = target.relative_to(repo).as_posix()
+
+            proc, report = _run_codemod(repo, "--apply", "--format", "json", rel_target)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(proc.stderr, "")
+            self.assertIsNotNone(report)
+            assert report is not None
+            totals = report["totals"]
+            self.assertEqual(totals["sites"], 4)
+            self.assertEqual(totals["rewrites"], 3)
+            self.assertEqual(totals["standard_rewrites"], 2)
+            self.assertEqual(totals["invalid_input_rewrites"], 1)
+            self.assertEqual(totals["refusals"], 1)
+            self.assertEqual(totals["by_reason"]["not-equivalent"], 0)
+            self.assertEqual(totals["by_reason"]["unsupported-shape"], 1)
+
+            mod = report["modules"][0]
+            self.assertTrue(mod["changed"])
+            self.assertTrue(mod["proof"]["equivalent"])
+            self.assertIsNotNone(mod["proof"]["before_hash"])
+            self.assertEqual(mod["proof"]["before_hash"], mod["proof"]["after_hash"])
+
+            rewritten = target.read_text(encoding="utf-8")
+            self.assertIn("from tests.record_builder import RecordBuilder\n", rewritten)
+            self.assertIn("RecordBuilder().plan(", rewritten)
+            self.assertIn("'Concern':", rewritten)
+            self.assertIn("'Scope':", rewritten)
+            self.assertIn('"# Spec: Non-IPD Concern Spec\\n\\n"', rewritten)
+            self.assertIn(
+                '"- Concern: Specs do not accept Concern bullets.\\n"', rewritten
+            )
+
+            pytest_proc = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "pytest",
+                    "-o",
+                    "addopts=",
+                    "-m",
+                    "",
+                    "-p",
+                    "no:randomly",
+                    "-n",
+                    "0",
+                    "-v",
+                    str(target.resolve()),
+                ],
+                cwd=str(support.REPO_ROOT),
+                env=support.pinned_env(),
+                capture_output=True,
+                text=True,
+                stdin=subprocess.DEVNULL,
+                check=False,
+            )
+            self.assertEqual(
+                pytest_proc.returncode,
+                0,
+                f"stdout:\n{pytest_proc.stdout}\nstderr:\n{pytest_proc.stderr}",
+            )
+            self.assertIn(
+                "test_static_ipd_concern_and_scope PASSED", pytest_proc.stdout
+            )
+            self.assertIn(
+                "test_lowercase_and_fstring_ipd_concern_and_scope PASSED",
+                pytest_proc.stdout,
+            )
+            self.assertIn(
+                "test_invalid_sibling_preserves_ipd_concern PASSED",
+                pytest_proc.stdout,
+            )
+            self.assertIn(
+                "test_non_ipd_spec_with_concern_is_refused PASSED",
+                pytest_proc.stdout,
+            )
+            self.assertIn("4 passed", pytest_proc.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

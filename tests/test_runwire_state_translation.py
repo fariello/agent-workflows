@@ -531,3 +531,96 @@ def test_both_hosts_save_state_and_mutation_guard(
     assert mut_oc["run_state_check"]["outcome"] == "skipped-unmapped"
     assert mut_agy["run_state_check"]["outcome"] == "skipped-unmapped"
     assert mut_oc["run_state_check"] == mut_agy["run_state_check"]
+
+
+def test_full_auto_review_to_execute_handoff_records_phase_advance(tmp_path: Path):
+    """feol8w E-02: reviewed/approved -> queued with auto_approved records phase-advance."""
+    run_dir = tmp_path / "phase_advance_run"
+    run_dir.mkdir()
+
+    item = _make_queue_item(action="review", status="queued")
+    state = {"run_id": "run-phase-adv", "queue": [item]}
+    runner_shared.save_state(run_dir, state, write_report=lambda p, s: None)
+
+    state["queue"][0]["status"] = "running"
+    runner_shared.save_state(run_dir, state, write_report=lambda p, s: None)
+
+    state["queue"][0]["status"] = "reviewed"
+    runner_shared.save_state(run_dir, state, write_report=lambda p, s: None)
+
+    state["queue"][0]["action"] = "execute"
+    state["queue"][0]["status"] = "queued"
+    state["queue"][0]["auto_approved"] = True
+    runner_shared.save_state(run_dir, state, write_report=lambda p, s: None)
+
+    saved = json.loads((run_dir / "state.json").read_text(encoding="utf-8"))
+    saved_item = saved["queue"][0]
+    assert saved_item["run_state_position"] == "runnable"
+    assert saved_item["run_state_status"] == "queued"
+    assert saved_item["run_state_violations"] == []
+    assert saved_item["run_state_check"] == {
+        "outcome": "phase-advance",
+        "source": None,
+        "target": "runnable",
+        "source_status": "reviewed",
+        "target_status": "queued",
+        "phase": "review -> execute",
+    }
+
+    # Also covers approved -> queued with an orchestrate target action.
+    orch_dir = tmp_path / "phase_advance_orch"
+    orch_dir.mkdir()
+    orch_state = {
+        "run_id": "run-phase-adv-orch",
+        "queue": [_make_queue_item(action="review", status="approved")],
+    }
+    runner_shared.save_state(orch_dir, orch_state, write_report=lambda p, s: None)
+    orch_state["queue"][0]["action"] = "orchestrate"
+    orch_state["queue"][0]["status"] = "queued"
+    orch_state["queue"][0]["auto_approved"] = True
+    runner_shared.save_state(orch_dir, orch_state, write_report=lambda p, s: None)
+
+    orch_saved = json.loads((orch_dir / "state.json").read_text(encoding="utf-8"))
+    orch_item = orch_saved["queue"][0]
+    assert orch_item["run_state_position"] == "runnable"
+    assert orch_item["run_state_violations"] == []
+    assert orch_item["run_state_check"] == {
+        "outcome": "phase-advance",
+        "source": None,
+        "target": "runnable",
+        "source_status": "approved",
+        "target_status": "queued",
+        "phase": "review -> orchestrate",
+    }
+
+
+def test_reviewed_to_queued_without_auto_approved_stays_skipped_unmapped(
+    tmp_path: Path,
+):
+    """feol8w E-02: reviewed -> queued without auto_approved remains skipped-unmapped."""
+    run_dir = tmp_path / "resume_requeue_run"
+    run_dir.mkdir()
+
+    item = _make_queue_item(action="review", status="queued")
+    state = {"run_id": "run-resume-requeue", "queue": [item]}
+    runner_shared.save_state(run_dir, state, write_report=lambda p, s: None)
+
+    state["queue"][0]["status"] = "running"
+    runner_shared.save_state(run_dir, state, write_report=lambda p, s: None)
+
+    state["queue"][0]["status"] = "reviewed"
+    runner_shared.save_state(run_dir, state, write_report=lambda p, s: None)
+
+    state["queue"][0]["status"] = "queued"
+    runner_shared.save_state(run_dir, state, write_report=lambda p, s: None)
+
+    saved = json.loads((run_dir / "state.json").read_text(encoding="utf-8"))
+    saved_item = saved["queue"][0]
+    assert saved_item["run_state_position"] == "runnable"
+    assert saved_item["run_state_violations"] == []
+    assert saved_item["run_state_check"]["outcome"] == "skipped-unmapped"
+    assert saved_item["run_state_check"]["unmapped_side"] == "source"
+    assert saved_item["run_state_check"]["source"] is None
+    assert saved_item["run_state_check"]["target"] == "runnable"
+    assert saved_item["run_state_check"]["source_status"] == "reviewed"
+    assert saved_item["run_state_check"]["target_status"] == "queued"

@@ -318,21 +318,23 @@ def _staged_log_only_executed_transitions(
             )
             if stem not in log_ids or stem in already:
                 continue
-            staged = _meta.read_at(stem, ":0:", project_context=ctx)
+            staged = _meta._read_log_state_at(stem, ":0:", project_context=ctx)
             if (
                 staged.kind != "ok"
                 or staged.state is None
                 or staged.state.type != "ipd"
             ):
                 continue
-            head = _meta.read_at(stem, "HEAD", project_context=ctx)
+            head = _meta._read_log_state_at(stem, "HEAD", project_context=ctx)
             head_state = head.state if head.kind == "ok" else None
             if _state_is_executed(staged.state) and not _state_is_executed(head_state):
                 found.append((rel, stem, "log transitions to executed"))
     return found
 
 
-def _log_executed_append_verdict(repo_root: Path, plan_id: str) -> Tuple[bool, str]:
+def _log_executed_append_verdict(
+    repo_root: Path, plan_id: str, *, path_hint: Optional[str] = None
+) -> Tuple[bool, str]:
     """Judge a log-format plan's transition into `executed` by the events its log appends now.
 
     Returns ``(accepted, detail)``. Accepted only for a finalize append or an orchestrator
@@ -343,7 +345,7 @@ def _log_executed_append_verdict(repo_root: Path, plan_id: str) -> Tuple[bool, s
 
     ctx = _ce._git_read_at_context(repo_root)
     with _meta.ephemeral_if_uninitialized():
-        staged = _meta.read_at(plan_id, ":0:", project_context=ctx)
+        staged = _meta.read_at(plan_id, ":0:", project_context=ctx, path_hint=path_hint)
         head = _meta.read_at(plan_id, "HEAD", project_context=ctx)
     if staged.kind != "ok" or staged.state is None:
         return False, f"the staged log does not replay ({staged.error or staged.kind})"
@@ -677,7 +679,11 @@ def check(repo_root: Optional[Path] = None) -> Tuple[int, List[str]]:
             )
             continue
         if plan_id in log_ids:
-            accepted, detail = _log_executed_append_verdict(root, plan_id)
+            accepted, detail = _log_executed_append_verdict(
+                root,
+                plan_id,
+                path_hint=staged_path if _is_plan_path(staged_path) else None,
+            )
             if not accepted:
                 refusals.append(
                     f"{staged_path} ({plan_id}): raw plan->executed transition ({reason}) on a "

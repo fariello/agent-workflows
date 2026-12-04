@@ -8,9 +8,10 @@ STDOUT as a human board or versioned JSON. It writes NOTHING to disk and never t
 Stdlib-only, Python 3.9 (D46). Reuses `artifact_core` (scan, Drift, render, exit code) and consumes
 the Order 01 contracts (`attention_contract`) and the Order 02 specs validator (`specs.validate_spec`).
 
-Determinism (spec Section 8.5): full scan every run; repo-relative POSIX paths; sort by class order,
-then normalized path, then id; UTF-8; LF; one final newline; fixed JSON key order/indent/separators;
-no timestamps/mtime/locale; `last_history_at` parsed from history, never mtime.
+Determinism (spec Section 8.5): full scan every run; repo-relative POSIX paths; default order
+sorts by class order, then normalized path, then id, with no timestamps, mtime, or locale;
+UTF-8; LF; one final newline; fixed JSON key order/indent/separators; `-o mtime` and `-o ctime`
+read `selectors.batched_artifact_timestamps`; `last_history_at` is parsed from history, never mtime.
 """
 
 from __future__ import annotations
@@ -2394,6 +2395,7 @@ def _order_key(
     depths: Optional[Dict[str, int]],
     repo_root: Optional[Path] = None,
     run_map: Optional[Dict[str, str]] = None,
+    times_map: Optional[Mapping[str, _sel.ArtifactTimes]] = None,
 ) -> Tuple:
     """The PRIMARY sort component for one item under ``order_by``.
 
@@ -2473,25 +2475,30 @@ def _order_key(
         rqs = getattr(it, "rqs", 0) or 0
         return (_PRESENT, -rqs) if rqs > 0 else (_ABSENT, 0)
     if order_by in ("ctime", "mtime"):
-        if repo_root is None:
-            try:
-                from agent_workflows.project_context import (
-                    is_project_dir,
-                    resolve_verb_repo_root,
-                )
+        resolved_times = times_map
+        if resolved_times is None:
+            eff_root = repo_root
+            if eff_root is None:
+                try:
+                    from agent_workflows.project_context import (
+                        is_project_dir,
+                        resolve_verb_repo_root,
+                    )
 
-                cand = resolve_verb_repo_root(None)
-                if is_project_dir(cand):
-                    repo_root = cand
-            except Exception:
-                pass
-        f = (repo_root / it.path) if repo_root else Path(it.path)
-        try:
-            st = f.stat()
-            ts = st.st_ctime if order_by == "ctime" else st.st_mtime
-            return (_PRESENT, -ts)
-        except OSError:
+                    cand = resolve_verb_repo_root(None)
+                    if is_project_dir(cand):
+                        eff_root = cand
+                except Exception:
+                    pass
+            resolved_times = _sel.batched_artifact_timestamps(
+                eff_root if eff_root is not None else Path.cwd(),
+                [it.path],
+            )
+        at = resolved_times.get(it.path)
+        if at is None:
             return (_ABSENT, 0.0)
+        ts_dt = at.created if order_by == "ctime" else at.modified
+        return (_PRESENT, -ts_dt.timestamp())
     # `class` (the default) adds no primary component; the default tail alone decides.
     return ()
 
@@ -2516,9 +2523,10 @@ def sort_items(
     """Return ``items`` ordered by ``order_by``. Never filters: the result is a PERMUTATION.
 
     The DEFAULT (`class`) reproduces the historical `(class order, path, id)` tuple exactly, byte for
-    byte, because that order is a pinned contract (`xprio`) and not merely a default. Every other key
-    prepends its own component and then FALLS THROUGH to that same tail, so every order is TOTAL and
-    stable across runs, with no timestamps, mtime or locale involved.
+    byte, because that order is a pinned contract (`xprio`) and not merely a default. The default
+    order uses no timestamps, mtime, or locale; `-o mtime` and `-o ctime` read
+    `selectors.batched_artifact_timestamps` once per sort. Every non-default key prepends its own
+    component and then FALLS THROUGH to that same tail, so every order is TOTAL and deterministic.
 
     `-o depth` needs the whole item set to compute a graph, so the depths are computed ONCE here
     rather than per comparison. Cycles are reported through `sort_items_with_notices`; this function
@@ -2584,9 +2592,32 @@ def sort_items_with_notices(
                 + " (those items keep the default order; run `aw check plans` for the fail-closed finding)"
             )
 
+    times_map: Optional[Dict[str, _sel.ArtifactTimes]] = None
+    if any(k in ("mtime", "ctime") for k in keys):
+        eff_root = repo_root
+        if eff_root is None:
+            try:
+                from agent_workflows.project_context import (
+                    is_project_dir,
+                    resolve_verb_repo_root,
+                )
+
+                cand = resolve_verb_repo_root(None)
+                if is_project_dir(cand):
+                    eff_root = cand
+            except Exception:
+                pass
+        if eff_root is None:
+            eff_root = Path.cwd()
+        times_map = _sel.batched_artifact_timestamps(
+            eff_root, [it.path for it in items]
+        )
+
     def key(it: Item) -> Tuple:
         return (
-            tuple(_order_key(it, k, depths, repo_root, run_map) for k in keys),
+            tuple(
+                _order_key(it, k, depths, repo_root, run_map, times_map) for k in keys
+            ),
             A.ATTENTION_CLASS_ORDER.index(it.attention_class),
             it.path,
             it.id,
@@ -3753,103 +3784,30 @@ _SINGULAR_TYPE = {
     "actions": "action",
 }
 
-TYPE_ALIASES: dict[str, str] = {
-    "plan": "plans",
-    "plans": "plans",
-    "ipd": "plans",
-    "spec": "specs",
-    "specs": "specs",
-    "backlog": "backlog",
-    "bk": "backlog",
-    "research": "research",
-    "survey": "research",
-    "findings": "research",
-    "release": "releases",
-    "releases": "releases",
-    "roadmap": "roadmaps",
-    "roadmaps": "roadmaps",
-    "walkthrough": "walkthroughs",
-    "walkthroughs": "walkthroughs",
-    "walkthr": "walkthroughs",
-    "prompt": "prompts",
-    "prompts": "prompts",
-    "prompt-library": "prompts",
-    "comms": "comms",
-    "actions": "actions",
-}
+TYPE_ALIASES: dict[str, str] = _sel.TYPE_ALIASES
 
 
 def parse_type_filters(raw_types: Sequence[str] | None) -> set[str]:
-    """Parse a sequence of type arguments (supporting comma-separated strings and repeated flags)
-    into a set of normalized canonical tree names (e.g. 'plans', 'specs', 'backlog').
-    """
-    if not raw_types:
-        return set()
-    result: set[str] = set()
-    for raw in raw_types:
-        if not raw:
-            continue
-        parts = [p.strip().lower() for p in raw.split(",") if p.strip()]
-        for p in parts:
-            canonical = TYPE_ALIASES.get(p, p)
-            result.add(canonical)
-    return result
+    """Delegate to ``selectors.parse_type_filters`` (single authority)."""
+    return _sel.parse_type_filters(raw_types)
 
 
 def parse_filter_tokens(raw_values: Sequence[str] | None) -> set[str]:
-    """Parse a sequence of filter arguments (supporting comma-separated strings and repeated flags)
-    into a set of normalized lowercase tokens.
-    """
-    if not raw_values:
-        return set()
-    result: set[str] = set()
-    for raw in raw_values:
-        if not raw:
-            continue
-        parts = [p.strip().lower() for p in str(raw).split(",") if p.strip()]
-        result.update(parts)
-    return result
+    """Delegate to ``selectors.parse_filter_tokens`` (single authority)."""
+    return _sel.parse_filter_tokens(raw_values)
 
 
 def parse_status_filters(raw_statuses: Sequence[str] | None) -> set[str]:
-    """Parse status filter arguments, normalizing hyphens and underscores."""
-    tokens = parse_filter_tokens(raw_statuses)
-    result: set[str] = set()
-    for t in tokens:
-        result.add(t)
-        if "_" in t:
-            result.add(t.replace("_", "-"))
-        elif "-" in t:
-            result.add(t.replace("-", "_"))
-    return result
+    """Delegate to ``selectors.parse_status_filters`` (single authority)."""
+    return _sel.parse_status_filters(raw_statuses)
 
 
-# READ-SIDE priority aliases, normalized at the PARSE boundary only (attcor `rkn8ya` E-06).
-#
-# `--priority` carries no argparse `choices`, and `matches_priority` does exact membership, so
-# `aw att --priority med` silently returned 0 items instead of erroring: a filter that answers
-# "nothing matches" to a typo is worse than one that refuses. `med` is already accepted by
-# `PRIORITY_RANK` in this same module and appears in the board's own table docstring, so accepting it
-# here REMOVES an internal inconsistency rather than inventing a new vocabulary.
-#
-# NORMALIZED AT PARSE TIME, DELIBERATELY, so exactly ONE vocabulary survives downstream:
-# `attention_contract.PRIORITY_ORDER` stays the single vocabulary and `_PRIORITY_SORT_RANK` stays
-# DERIVED from it (the comment at its definition records that a hardcoded second copy is the mistake
-# `ipd_schema` already made). Neither is touched.
-#
-# READ-SIDE ONLY: `aw ipd set` / `aw specs set` / `aw backlog set` keep their argparse `choices`, so
-# `med` can never be WRITTEN into an artifact. The alias is a convenience for asking a question, not
-# a second spelling of a stored value.
-# EXACTLY ONE ENTRY, and no speculative additions: `med` is the alias this module already accepts
-# elsewhere (`PRIORITY_RANK`), which is the whole justification for accepting it. Inventing further
-# spellings (`hi`, `lo`) would create vocabulary this repository uses nowhere else.
-_PRIORITY_FILTER_ALIASES = {"med": "medium"}
+_PRIORITY_FILTER_ALIASES = _sel._PRIORITY_FILTER_ALIASES
 
 
 def parse_priority_filters(raw_priorities: Sequence[str] | None) -> set[str]:
-    """Parse priority filter arguments, normalizing the read-side aliases (e.g. `med` -> `medium`)."""
-    tokens = parse_filter_tokens(raw_priorities)
-    return {_PRIORITY_FILTER_ALIASES.get(t, t) for t in tokens}
+    """Delegate to ``selectors.parse_priority_filters`` (single authority)."""
+    return _sel.parse_priority_filters(raw_priorities)
 
 
 def parse_blocking_filters(raw_blocking: Sequence[str] | None) -> set[str]:
@@ -3858,16 +3816,8 @@ def parse_blocking_filters(raw_blocking: Sequence[str] | None) -> set[str]:
 
 
 def parse_readiness_filters(raw_readiness: Sequence[str] | None) -> set[str]:
-    """Parse readiness filter arguments, normalizing hyphens and underscores."""
-    tokens = parse_filter_tokens(raw_readiness)
-    result: set[str] = set()
-    for t in tokens:
-        result.add(t)
-        if "_" in t:
-            result.add(t.replace("_", "-"))
-        elif "-" in t:
-            result.add(t.replace("-", "_"))
-    return result
+    """Delegate to ``selectors.parse_readiness_filters`` (single authority)."""
+    return _sel.parse_readiness_filters(raw_readiness)
 
 
 _RUN_STATUS_ALIASES = {
@@ -3928,30 +3878,13 @@ def parse_run_status_filters(raw_run_statuses: Sequence[str] | None) -> set[str]
 
 
 def matches_status(it: Item, status_filters: set[str]) -> bool:
-    """Return True if item matches any of the given status filters."""
-    if not status_filters:
-        return True
-    ns = (it.native_status or "").lower()
-    ac = (it.attention_class or "").lower()
-    candidates = {
-        ns,
-        ns.replace("_", "-"),
-        ns.replace("-", "_"),
-        ac,
-        ac.replace("_", "-"),
-        ac.replace("-", "_"),
-    }
-    return bool(candidates & status_filters)
+    """Delegate to ``selectors.matches_status`` (single authority)."""
+    return _sel.matches_status(it, status_filters)
 
 
 def matches_priority(it: Item, priority_filters: set[str]) -> bool:
-    """Return True if item matches any of the given priority filters."""
-    if not priority_filters:
-        return True
-    p = (it.priority or "").lower()
-    if not p or p == "-":
-        return "-" in priority_filters or "none" in priority_filters
-    return p in priority_filters
+    """Delegate to ``selectors.matches_priority`` (single authority)."""
+    return _sel.matches_priority(it, priority_filters)
 
 
 @functools.lru_cache(maxsize=32)
@@ -4030,18 +3963,8 @@ def matches_blocking(
 
 
 def matches_readiness(it: Item, readiness_filters: set[str]) -> bool:
-    """Return True if item matches any of the given readiness filters."""
-    if not readiness_filters:
-        return True
-    r = (it.readiness or "").lower()
-    if not r or r == "-":
-        return "-" in readiness_filters or "none" in readiness_filters
-    r_norm = r.replace("_", "-")
-    for tok in readiness_filters:
-        tok_norm = tok.replace("_", "-")
-        if tok_norm in (r, r_norm):
-            return True
-    return False
+    """Delegate to ``selectors.matches_readiness`` (single authority)."""
+    return _sel.matches_readiness(it, readiness_filters)
 
 
 def matches_run_status(

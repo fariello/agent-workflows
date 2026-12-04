@@ -29,11 +29,14 @@ Re-resolving `--model`/`--variant`/`--agent` here and injecting them into the fo
 would double-apply them and would fork the precedence chain, which is precisely what the Set's
 execution contract forbids.
 
-FAIL CLOSED, NEVER FALL BACK. An unknown profile, an absent `default_runner`, a malformed
-store, or a runner with no adapter is a REFUSAL with the exact setup command to fix it. There
-is no "assume OpenCode" path: guessing the host would launch a model the operator did not
-choose, and (with paid models) they would find out from the bill rather than from a diagnostic.
-Every refusal happens BEFORE the host is invoked, so a bad invocation costs nothing durable.
+FAIL CLOSED ON AMBIGUITY. An unknown profile, a malformed store, or a runner with no adapter is
+a REFUSAL with the exact setup command to fix it. Two controlled defaults exist:
+:func:`resolve_default_runner` (`aw run ipd`) falls back to :data:`DEFAULT_RUN_RUNNER` (`"agy"`)
+when `default_runner` is unset, and :func:`dispatch_for_state` (verb-first commands) uses
+single-host `PATH` detection via :func:`runner_profiles.resolve_for_state`, selecting a host ONLY
+when exactly one host binary exists on `PATH` and refusing with exit 2 when both or neither are
+present. Every refusal happens BEFORE the host is invoked, so a bad invocation costs nothing
+durable.
 
 Pure stdlib. The host adapter is imported LAZILY inside the adapter function, so routing to a
 future non-OpenCode runner never pays for importing the OpenCode driver.
@@ -341,4 +344,49 @@ def dispatch(token: str, tail: Sequence[str]) -> int:
         return route(tail)
     except RunDispatchError as exc:
         print(f"aw run {token}: {exc}", file=sys.stderr)
+        return EXIT_CANNOT_RUN
+
+
+def dispatch_for_state(
+    state: str,
+    tail: Sequence[str],
+    *,
+    host: Optional[str] = None,
+    profile: Optional[str] = None,
+    env: Optional[Mapping[str, str]] = None,
+    which: Optional[Callable[[str], Optional[str]]] = None,
+) -> int:
+    """Resolve runner and profile NAME for workflow ``state`` and forward to the host adapter.
+
+    Used by verb-first commands (`cliverbs` Order 01 `m7jcis`, consumed by Order 03 `xocj8i`;
+    spec `ogd2nv` R-07). Preserves ``RESOLUTION IS NOT DUPLICATED HERE``: resolves ONLY the
+    runner and profile name via :func:`runner_profiles.resolve_for_state`, forwards
+    ``["as", <profile>, *tail]`` when a profile was named by ``--as`` or by ``states``, else
+    forwards ``list(tail)`` unchanged, and never injects ``--model`` or ``--variant`` into the
+    forwarded argv.
+
+    Converts every :class:`runner_profiles.RunnerProfileError` and :class:`RunDispatchError`
+    to a stderr message and returns :data:`EXIT_CANNOT_RUN` (2).
+    """
+
+    tokens = [str(t) for t in tail]
+    try:
+        cfg = _load_config()
+        resolved = runner_profiles.resolve_for_state(
+            cfg,
+            state,
+            host=host,
+            profile=profile,
+            env=env,
+            which=which,
+        )
+        adapter = adapter_for(resolved.runner)
+        forwarded = (
+            [AS_TOKEN, resolved.requested_profile, *tokens]
+            if resolved.requested_profile is not None
+            else list(tokens)
+        )
+        return adapter(forwarded)
+    except (runner_profiles.RunnerProfileError, RunDispatchError) as exc:
+        print(f"aw {state}: {exc}", file=sys.stderr)
         return EXIT_CANNOT_RUN
