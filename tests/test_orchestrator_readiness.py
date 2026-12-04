@@ -868,6 +868,73 @@ class TestOrchestratorReadinessRefusalStylingAndFormatting(unittest.TestCase):
         expected_setid = color_term.colorize("setfoo", "bold")
         self.assertIn(expected_setid, color_out)
 
+    def test_review_readiness_coalesces_freshness_and_state_queries_across_children(
+        self,
+    ):
+        from agent_workflows import meta_cli, selectors
+
+        with tempfile.TemporaryDirectory(prefix="aw_orch_perf_") as td:
+            repo = _init_repo(Path(td))
+            cfg_dir = repo / ".aw" / "config"
+            cfg_dir.mkdir(parents=True, exist_ok=True)
+            (cfg_dir / "project.json").write_text(
+                json.dumps({"metadata_schema": 2}) + "\n", encoding="utf-8"
+            )
+            child_rows = []
+            for order_idx, cid in ((1, "chd101"), (2, "chd102"), (3, "chd103")):
+                cpath = _make_child(
+                    repo,
+                    id6=cid,
+                    setid="perfset",
+                    order=order_idx,
+                    status="to-review",
+                )
+                child_rows.append(
+                    (f"{order_idx:02d}", cid, cpath.relative_to(repo).as_posix())
+                )
+
+            checklist = "\n".join(
+                f"- [ ] E-{i:02d} CONFIRM {cid} REACHED executed\n"
+                "  - Depends on: none\n"
+                "  - Expected outcome: done\n"
+                "  - Execution state: pending"
+                for i, (_, cid, _) in enumerate(child_rows, start=1)
+            )
+            orch_path = _make_orchestrator(
+                repo,
+                id6="orc100",
+                setid="perfset",
+                status="reviewed",
+                child_rows=child_rows,
+                checklist_item=checklist,
+            )
+            meta_cli.index_rebuild(repo)
+
+            with (
+                mock.patch.object(
+                    artifact_meta,
+                    "check_freshness",
+                    wraps=artifact_meta.check_freshness,
+                ) as spy_fresh,
+                mock.patch.object(
+                    artifact_meta,
+                    "query",
+                    wraps=artifact_meta.query,
+                ) as spy_query,
+            ):
+                res = readiness.review_readiness(repo, orch_path, ask=False)
+
+            self.assertTrue(res.applies)
+            # Without a coverage record, only CODE_COVERAGE_ABSENT should be reported
+            # (proving all 3 children passed author lint under the shared scan_once scope).
+            self.assertEqual(
+                [f.code for f in res.findings], [readiness.CODE_COVERAGE_ABSENT]
+            )
+            self.assertLessEqual(spy_fresh.call_count, 1)
+            # One query for membership + one cached query for ipd_lint across all 3 children.
+            self.assertLessEqual(spy_query.call_count, 2)
+            self.assertIsNone(selectors.current_scan_cache())
+
 
 if __name__ == "__main__":
     unittest.main()

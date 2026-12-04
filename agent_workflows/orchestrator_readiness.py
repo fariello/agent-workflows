@@ -318,6 +318,7 @@ def review_readiness(
     from agent_workflows import ipd_lint as _ipd_lint
     from agent_workflows import run_selection_policy as _rsp
     from agent_workflows import runner_shared as _rs
+    from agent_workflows import selectors as _sel
 
     repo_path = Path(repo)
     path = Path(plan_path)
@@ -340,189 +341,194 @@ def review_readiness(
             ),
         )
 
-    plan_state = _read_plan_state(repo_path, path, text=text)
-    plan_fields = getattr(plan_state, "fields", None) or {}
-    kind = str(plan_fields.get("plan_role") or "").strip()
-    id6 = (
-        ""
-        if getattr(plan_state, "id_derived", False)
-        else (getattr(plan_state, "id6", None) or "").strip()
-    )
-    setid = (
-        (getattr(plan_state, "set_id", None) or "").strip()
-        or _first_set_token(getattr(plan_state, "legacy_raw_set", None))
-        or _first_set_token(plan_fields.get("set"))
-    )
-
-    if kind != "orchestrator":
-        return ReviewReadiness(
-            applies=False, ready=True, findings=(), id6=id6, setid=setid
+    with _sel.scan_once():
+        plan_state = _read_plan_state(repo_path, path, text=text)
+        plan_fields = getattr(plan_state, "fields", None) or {}
+        kind = str(plan_fields.get("plan_role") or "").strip()
+        id6 = (
+            ""
+            if getattr(plan_state, "id_derived", False)
+            else (getattr(plan_state, "id6", None) or "").strip()
+        )
+        setid = (
+            (getattr(plan_state, "set_id", None) or "").strip()
+            or _first_set_token(getattr(plan_state, "legacy_raw_set", None))
+            or _first_set_token(plan_fields.get("set"))
         )
 
-    doc = _ipd_lint.parse(text, state=plan_state)
-
-    findings: list[Finding] = []
-
-    # Condition 1: child table rows
-    active_membership = membership
-    if active_membership is None:
-        active_membership = _rs.read_set_membership(repo_path, setid)
-
-    unauthored_tokens, parsed = _rs.find_unauthored_child_rows(text, active_membership)
-    if not parsed:
-        findings.append(
-            Finding(
-                code=CODE_TABLE_UNUSABLE,
-                subject=id6,
-                detail="child table is absent or could not be parsed",
-                remedy=REMEDY_TABLE_UNUSABLE,
+        if kind != "orchestrator":
+            return ReviewReadiness(
+                applies=False, ready=True, findings=(), id6=id6, setid=setid
             )
+
+        doc = _ipd_lint.parse(text, state=plan_state)
+
+        findings: list[Finding] = []
+
+        # Condition 1: child table rows
+        active_membership = membership
+        if active_membership is None:
+            active_membership = _rs.read_set_membership(repo_path, setid)
+
+        unauthored_tokens, parsed = _rs.find_unauthored_child_rows(
+            text, active_membership
         )
-    else:
-        for token in unauthored_tokens:
-            if _ORDER_TOKEN_RE.match(token) is None:
-                findings.append(
-                    Finding(
-                        code=CODE_CHILD_OPEN_ENDED,
-                        subject=token,
-                        detail=f"row {token!r} in '## Child IPDs' is open-ended or unresolvable",
-                        remedy=REMEDY_CHILD_OPEN_ENDED,
-                    )
+        if not parsed:
+            findings.append(
+                Finding(
+                    code=CODE_TABLE_UNUSABLE,
+                    subject=id6,
+                    detail="child table is absent or could not be parsed",
+                    remedy=REMEDY_TABLE_UNUSABLE,
                 )
-            else:
-                findings.append(
-                    Finding(
-                        code=CODE_CHILD_UNAUTHORED,
-                        subject=token,
-                        detail=f"row {token!r} in '## Child IPDs' resolves to no plan on disk",
-                        remedy=REMEDY_CHILD_UNAUTHORED,
-                    )
-                )
-
-    # Condition 2: children status and lint
-    if parsed:
-        declared, _ = _rs.parse_declared_child_orders(text)
-        children_by_order: dict[int, list[_rs.SetMember]] = {}
-        for c in active_membership.children:
-            if c.order is not None:
-                children_by_order.setdefault(c.order, []).append(c)
-        children_by_id6 = {c.id6: c for c in active_membership.children}
-
-        checked_child_ids: set[str] = set()
-        for token in declared:
-            matched_children: list[_rs.SetMember] = []
-            m_ord = _ORDER_TOKEN_RE.match(token)
-            if m_ord is not None:
-                ord_val = int(m_ord.group("order"))
-                matched_children.extend(children_by_order.get(ord_val, []))
-            elif token.lower() in children_by_id6:
-                matched_children.append(children_by_id6[token.lower()])
-
-            for child in matched_children:
-                if child.id6 in checked_child_ids:
-                    continue
-                checked_child_ids.add(child.id6)
-
-                child_status = (
-                    status_overrides.get(child.id6)
-                    if (status_overrides and child.id6 in status_overrides)
-                    else child.status
-                )
-                in_terminal = _rsp.is_in_terminal_directory(child.path)
-                is_executed_dir = (
-                    child.path.parent.name == "executed"
-                    or "/executed/" in child.path.as_posix()
-                )
-                if child_status == "executed" and in_terminal and is_executed_dir:
-                    # A child under executed/ with Status: executed is ready without being linted
-                    continue
-                from agent_workflows import ipd_schema as _ipd_schema
-
-                if child_status in _ipd_schema.TERMINAL or in_terminal:
+            )
+        else:
+            for token in unauthored_tokens:
+                if _ORDER_TOKEN_RE.match(token) is None:
                     findings.append(
                         Finding(
-                            code=CODE_CHILD_TERMINAL,
-                            subject=child.id6,
-                            detail=f"child {child.id6} has status {child_status!r} (terminal or retired child may not remain in '## Child IPDs' table)",
-                            remedy=REMEDY_CHILD_TERMINAL,
-                        )
-                    )
-                elif child_status not in _READY_CHILD_STATUSES:
-                    findings.append(
-                        Finding(
-                            code=CODE_CHILD_STATUS,
-                            subject=child.id6,
-                            detail=f"child {child.id6} has status {child_status!r} (must be to-review, reviewed, approved, auto-approved, or executed)",
-                            remedy=REMEDY_CHILD_STATUS,
+                            code=CODE_CHILD_OPEN_ENDED,
+                            subject=token,
+                            detail=f"row {token!r} in '## Child IPDs' is open-ended or unresolvable",
+                            remedy=REMEDY_CHILD_OPEN_ENDED,
                         )
                     )
                 else:
-                    # Child status is in ready set; lint it if not in terminal directory
-                    if not in_terminal:
-                        child_lint = _ipd_lint.lint_file(
-                            child.path, checkpoint="author", suppress_s408=True
+                    findings.append(
+                        Finding(
+                            code=CODE_CHILD_UNAUTHORED,
+                            subject=token,
+                            detail=f"row {token!r} in '## Child IPDs' resolves to no plan on disk",
+                            remedy=REMEDY_CHILD_UNAUTHORED,
                         )
-                        if not child_lint.passing:
-                            diag_summary = "; ".join(
-                                f"{d.code} {d.message}" for d in child_lint.diagnostics
-                            )
-                            questions_list: list[tuple[str, str]] = []
-                            has_c_oq = any(
-                                d.code == _ipd_lint.C_OQ for d in child_lint.diagnostics
-                            )
-                            if has_c_oq:
-                                oq_headings: dict[str, str] = {}
-                                try:
-                                    child_text = child.path.read_text(
-                                        encoding="utf-8", errors="replace"
-                                    )
-                                    from agent_workflows import (
-                                        ipd_schema as _ipd_schema,
-                                    )
+                    )
 
-                                    for c_line in child_text.splitlines():
-                                        m_oq = _ipd_schema.OQ_HEADING_RE.match(
-                                            c_line.rstrip()
-                                        )
-                                        if m_oq:
-                                            oq_headings[m_oq.group(1)] = m_oq.group(
-                                                2
-                                            ).strip()
-                                except OSError:
-                                    pass
-                                for d in child_lint.diagnostics:
-                                    if d.code == _ipd_lint.C_OQ:
-                                        oq_id = d.message.split(":", 1)[0].strip()
-                                        if oq_id in oq_headings:
-                                            pair = (oq_id, oq_headings[oq_id])
-                                            if pair not in questions_list:
-                                                questions_list.append(pair)
-                            findings.append(
-                                Finding(
-                                    code=CODE_CHILD_LINT,
-                                    subject=child.id6,
-                                    detail=f"child {child.id6} fails author lint: {diag_summary}",
-                                    remedy=REMEDY_CHILD_LINT,
-                                    questions=tuple(questions_list),
+        # Condition 2: children status and lint
+        if parsed:
+            declared, _ = _rs.parse_declared_child_orders(text)
+            children_by_order: dict[int, list[_rs.SetMember]] = {}
+            for c in active_membership.children:
+                if c.order is not None:
+                    children_by_order.setdefault(c.order, []).append(c)
+            children_by_id6 = {c.id6: c for c in active_membership.children}
+
+            checked_child_ids: set[str] = set()
+            for token in declared:
+                matched_children: list[_rs.SetMember] = []
+                m_ord = _ORDER_TOKEN_RE.match(token)
+                if m_ord is not None:
+                    ord_val = int(m_ord.group("order"))
+                    matched_children.extend(children_by_order.get(ord_val, []))
+                elif token.lower() in children_by_id6:
+                    matched_children.append(children_by_id6[token.lower()])
+
+                for child in matched_children:
+                    if child.id6 in checked_child_ids:
+                        continue
+                    checked_child_ids.add(child.id6)
+
+                    child_status = (
+                        status_overrides.get(child.id6)
+                        if (status_overrides and child.id6 in status_overrides)
+                        else child.status
+                    )
+                    in_terminal = _rsp.is_in_terminal_directory(child.path)
+                    is_executed_dir = (
+                        child.path.parent.name == "executed"
+                        or "/executed/" in child.path.as_posix()
+                    )
+                    if child_status == "executed" and in_terminal and is_executed_dir:
+                        # A child under executed/ with Status: executed is ready without being linted
+                        continue
+                    from agent_workflows import ipd_schema as _ipd_schema
+
+                    if child_status in _ipd_schema.TERMINAL or in_terminal:
+                        findings.append(
+                            Finding(
+                                code=CODE_CHILD_TERMINAL,
+                                subject=child.id6,
+                                detail=f"child {child.id6} has status {child_status!r} (terminal or retired child may not remain in '## Child IPDs' table)",
+                                remedy=REMEDY_CHILD_TERMINAL,
+                            )
+                        )
+                    elif child_status not in _READY_CHILD_STATUSES:
+                        findings.append(
+                            Finding(
+                                code=CODE_CHILD_STATUS,
+                                subject=child.id6,
+                                detail=f"child {child.id6} has status {child_status!r} (must be to-review, reviewed, approved, auto-approved, or executed)",
+                                remedy=REMEDY_CHILD_STATUS,
+                            )
+                        )
+                    else:
+                        # Child status is in ready set; lint it if not in terminal directory
+                        if not in_terminal:
+                            child_lint = _ipd_lint.lint_file(
+                                child.path, checkpoint="author", suppress_s408=True
+                            )
+                            if not child_lint.passing:
+                                diag_summary = "; ".join(
+                                    f"{d.code} {d.message}"
+                                    for d in child_lint.diagnostics
                                 )
-                            )
+                                questions_list: list[tuple[str, str]] = []
+                                has_c_oq = any(
+                                    d.code == _ipd_lint.C_OQ
+                                    for d in child_lint.diagnostics
+                                )
+                                if has_c_oq:
+                                    oq_headings: dict[str, str] = {}
+                                    try:
+                                        child_text = child.path.read_text(
+                                            encoding="utf-8", errors="replace"
+                                        )
+                                        from agent_workflows import (
+                                            ipd_schema as _ipd_schema,
+                                        )
 
-    # Condition 3: checklist row conformance
-    row_result = _ipd_lint.orchestrator_row_conformance(text, doc=doc)
-    if not row_result.conforming:
-        for r in row_result.findings:
-            findings.append(
-                Finding(
-                    code=CODE_ROW_NONCONFORMING,
-                    subject=r.ident or f"line {r.line}",
-                    detail=r.message,
-                    remedy=REMEDY_ROW_NONCONFORMING,
+                                        for c_line in child_text.splitlines():
+                                            m_oq = _ipd_schema.OQ_HEADING_RE.match(
+                                                c_line.rstrip()
+                                            )
+                                            if m_oq:
+                                                oq_headings[m_oq.group(1)] = m_oq.group(
+                                                    2
+                                                ).strip()
+                                    except OSError:
+                                        pass
+                                    for d in child_lint.diagnostics:
+                                        if d.code == _ipd_lint.C_OQ:
+                                            oq_id = d.message.split(":", 1)[0].strip()
+                                            if oq_id in oq_headings:
+                                                pair = (oq_id, oq_headings[oq_id])
+                                                if pair not in questions_list:
+                                                    questions_list.append(pair)
+                                findings.append(
+                                    Finding(
+                                        code=CODE_CHILD_LINT,
+                                        subject=child.id6,
+                                        detail=f"child {child.id6} fails author lint: {diag_summary}",
+                                        remedy=REMEDY_CHILD_LINT,
+                                        questions=tuple(questions_list),
+                                    )
+                                )
+
+        # Condition 3: checklist row conformance
+        row_result = _ipd_lint.orchestrator_row_conformance(text, doc=doc)
+        if not row_result.conforming:
+            for r in row_result.findings:
+                findings.append(
+                    Finding(
+                        code=CODE_ROW_NONCONFORMING,
+                        subject=r.ident or f"line {r.line}",
+                        detail=r.message,
+                        remedy=REMEDY_ROW_NONCONFORMING,
+                    )
                 )
-            )
 
-    # Condition 4: coverage record
-    rec = _cr.read(text, state=plan_state, plan_path=path, repo=repo_path)
-    is_curr = _cr.is_current(text, state=plan_state, plan_path=path, repo=repo_path)
+        # Condition 4: coverage record (read-only lookup inside scan_once; any ask=True write runs below)
+        rec = _cr.read(text, state=plan_state, plan_path=path, repo=repo_path)
+        is_curr = _cr.is_current(text, state=plan_state, plan_path=path, repo=repo_path)
     cached = False
     calls = 0
     written = False

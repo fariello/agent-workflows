@@ -435,11 +435,32 @@ def _cached_state_for_path(
                             with contextlib.suppress(Exception):
                                 return _meta.read(st.id6, project_context=ctx)
                         return st
+        records_root_res = records_root.resolve()
+        scan_repo_res = scan_repo.resolve() if scan_repo is not None else None
         for st in _meta.query(project_context=ctx).rows:
             if not st.path:
                 continue
             try:
-                abs_res = _meta.source_path(st.path, records_root, scan_repo).resolve()
+                if (
+                    st.path.startswith("@repo/")
+                    and scan_repo_res is not None
+                    and "/../" not in st.path
+                    and not st.path.endswith("/..")
+                ):
+                    cand = scan_repo_res / st.path[6:]
+                    abs_res = cand.resolve() if cand.is_symlink() else cand
+                elif (
+                    not st.path.startswith("@repo/")
+                    and not st.path.startswith("..")
+                    and not st.path.startswith("/")
+                    and "/../" not in st.path
+                ):
+                    cand = records_root_res / st.path
+                    abs_res = cand.resolve() if cand.is_symlink() else cand
+                else:
+                    abs_res = _meta.source_path(
+                        st.path, records_root, scan_repo
+                    ).resolve()
             except Exception:
                 continue
             if abs_res == target_res:
@@ -448,6 +469,9 @@ def _cached_state_for_path(
                         return _meta.read(st.id6, project_context=ctx)
                 return st
     return None
+
+
+_UNSET_STATE: Any = object()
 
 
 def _record_from_state(path: Path, rtype: str, st: Any, text: str) -> ArtifactRecord:
@@ -478,7 +502,7 @@ def _read_artifact_record_with_state(
     repo_root: Path,
     default_type: str | None = None,
     *,
-    st: Any | None = None,
+    st: Any = _UNSET_STATE,
 ) -> ArtifactRecord | None:
     if not path.is_file():
         return None
@@ -491,7 +515,7 @@ def _read_artifact_record_with_state(
     if not rtype and default_type:
         rtype = default_type
 
-    if st is None:
+    if st is _UNSET_STATE:
         st = _cached_state_for_path(path, repo_root, load_fields=False)
     if st is None:
         from agent_workflows import artifact_meta as _meta
@@ -541,7 +565,7 @@ def inventory_all_artifacts(
         )
     )
 
-    with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+    with _sel.scan_once(), _meta.ephemeral_if_uninitialized():
         from agent_workflows import lane_containment as _lc
         from agent_workflows.project_context import project_records_dir
 
@@ -573,7 +597,7 @@ def inventory_all_artifacts(
                         if rp in seen:
                             continue
                         seen.add(rp)
-                        rec = _read_artifact_record_with_state(p, repo_root, st=None)
+                        rec = _read_artifact_record_with_state(p, repo_root)
                         if rec:
                             try:
                                 staged_rels.add(
@@ -3596,768 +3620,866 @@ def run_set_command(
             )
         return 2
 
-    all_records = inventory_all_artifacts(repo_root, scoped_type=scoped_type_canonical)
-
-    resolved_by_token: dict[str, list[ArtifactRecord]] = {}
-    matched_records: list[ArtifactRecord] = []
-    seen_paths: set[str] = set()
-
-    force = bool(getattr(args, "force", False))
-    for tok in selector_tokens:
-        matches = match_selector(
-            tok, all_records, repo_root, scoped_type=scoped_type_canonical
+    # Coalesce repeated freshness scans and SQLite state queries across read-only
+    # resolution and pre-flight validation; close before any mutation or finalize.
+    _preflight_scan = contextlib.ExitStack()
+    _preflight_scan.enter_context(_sel.scan_once())
+    try:
+        all_records = inventory_all_artifacts(
+            repo_root, scoped_type=scoped_type_canonical
         )
-        if not matches:
+
+        resolved_by_token: dict[str, list[ArtifactRecord]] = {}
+        matched_records: list[ArtifactRecord] = []
+        seen_paths: set[str] = set()
+
+        force = bool(getattr(args, "force", False))
+        for tok in selector_tokens:
+            matches = match_selector(
+                tok, all_records, repo_root, scoped_type=scoped_type_canonical
+            )
+            if not matches:
+                if scoped_type_canonical:
+                    term.status(
+                        "fail", f"No {scoped_type_canonical} artifact matched '{tok}'."
+                    )
+                else:
+                    term.status("fail", f"No artifact matched '{tok}'.")
+                return 2
+
+            for m in matches:
+                t = _non_lifecycle_record_type(m.path, repo_root)
+                if t:
+                    term.status(
+                        "fail",
+                        f"Selector '{tok}' resolved to a {t} record ({m.path}); "
+                        f"{t} records have no status lifecycle, so aw set cannot change them. "
+                        "Refusing before making changes.",
+                    )
+                    return 2
+
+            # IPD laykok E-07: kind-aware ambiguity for the MUTATING `set` verb. A setid legitimately
+            # transitions a whole Set (act on all, no --force); a UNIQUE-id collision (id6/path/stem)
+            # ALWAYS refuses; a filename SUBSTRING multi-match refuses unless --force. Determine the
+            # winning kind via the unified resolver (scoped to the matched type when known).
+            if len(matches) > 1:
+                _kind = None
+                _probe_type = scoped_type_canonical or (
+                    matches[0].record_type if matches else None
+                )
+                if _probe_type:
+                    _kind = _sel.resolve(repo_root, _probe_type, tok).kind
+                if _kind == _sel.MATCH_SETID:
+                    pass  # intentional multi-target
+                elif _kind in _sel.UNIQUE_KINDS:
+                    cand = "\n  ".join(str(m.path) for m in matches)
+                    term.status(
+                        "fail",
+                        f"Selector '{tok}' is a {_kind} collision matching multiple files "
+                        f"(a data bug to fix, not overridable by --force):\n  {cand}",
+                    )
+                    return 2
+                elif not force:
+                    cand = "\n  ".join(str(m.path) for m in matches)
+                    term.status(
+                        "fail",
+                        f"Selector '{tok}' is ambiguous ({_kind or 'substring'}) matching multiple "
+                        f"files; pass --force to act on all:\n  {cand}",
+                    )
+                    return 2
+
+            # setidfix `w2y5ac` E-02: THIS REFUSAL IS LIVE AND LOAD-BEARING. DO NOT DELETE IT AS DEAD
+            # CODE. `match_selector` does narrow `record_types` to `scoped_type` (its `if scoped_type:`
+            # branch setting `record_types = (canonical,)`), so it is
+            # tempting to conclude a scoped call can never surface a foreign type and that this branch is
+            # unreachable. That conclusion is FALSE FOR ONE SELECTOR KIND: the pre-filter only narrows
+            # which types the RESOLVER is QUERIED for, while `selectors.resolve`'s FIRST precedence rule
+            # (direct PATH) matches an existing FILE regardless of the type it was asked about, after
+            # which `detect_artifact_type` reads the record's real type off the real path. MEASURED:
+            # `match_selector(<a plan path>, scoped_type="specs")` returns one match of type `plans`.
+            # So a type-scoped verb handed a foreign-type PATH reaches here, and this is the ONLY guard
+            # between it and a cross-type write. Deleting it was measured to let
+            # `aw specs set approved <a plan path> --yes --by-human` rewrite the PLAN to `approved` and
+            # append a forged `--by-human` human-approval attestation to that plan's own history. Pinned
+            # by `test_scoped_verb_refuses_a_foreign_type_path_and_writes_nothing`; if that test ever
+            # looks removable, re-read this comment first.
             if scoped_type_canonical:
-                term.status(
-                    "fail", f"No {scoped_type_canonical} artifact matched '{tok}'."
-                )
-            else:
-                term.status("fail", f"No artifact matched '{tok}'.")
-            return 2
-
-        for m in matches:
-            t = _non_lifecycle_record_type(m.path, repo_root)
-            if t:
-                term.status(
-                    "fail",
-                    f"Selector '{tok}' resolved to a {t} record ({m.path}); "
-                    f"{t} records have no status lifecycle, so aw set cannot change them. "
-                    "Refusing before making changes.",
-                )
-                return 2
-
-        # IPD laykok E-07: kind-aware ambiguity for the MUTATING `set` verb. A setid legitimately
-        # transitions a whole Set (act on all, no --force); a UNIQUE-id collision (id6/path/stem)
-        # ALWAYS refuses; a filename SUBSTRING multi-match refuses unless --force. Determine the
-        # winning kind via the unified resolver (scoped to the matched type when known).
-        if len(matches) > 1:
-            _kind = None
-            _probe_type = scoped_type_canonical or (
-                matches[0].record_type if matches else None
-            )
-            if _probe_type:
-                _kind = _sel.resolve(repo_root, _probe_type, tok).kind
-            if _kind == _sel.MATCH_SETID:
-                pass  # intentional multi-target
-            elif _kind in _sel.UNIQUE_KINDS:
-                cand = "\n  ".join(str(m.path) for m in matches)
-                term.status(
-                    "fail",
-                    f"Selector '{tok}' is a {_kind} collision matching multiple files "
-                    f"(a data bug to fix, not overridable by --force):\n  {cand}",
-                )
-                return 2
-            elif not force:
-                cand = "\n  ".join(str(m.path) for m in matches)
-                term.status(
-                    "fail",
-                    f"Selector '{tok}' is ambiguous ({_kind or 'substring'}) matching multiple "
-                    f"files; pass --force to act on all:\n  {cand}",
-                )
-                return 2
-
-        # setidfix `w2y5ac` E-02: THIS REFUSAL IS LIVE AND LOAD-BEARING. DO NOT DELETE IT AS DEAD
-        # CODE. `match_selector` does narrow `record_types` to `scoped_type` (its `if scoped_type:`
-        # branch setting `record_types = (canonical,)`), so it is
-        # tempting to conclude a scoped call can never surface a foreign type and that this branch is
-        # unreachable. That conclusion is FALSE FOR ONE SELECTOR KIND: the pre-filter only narrows
-        # which types the RESOLVER is QUERIED for, while `selectors.resolve`'s FIRST precedence rule
-        # (direct PATH) matches an existing FILE regardless of the type it was asked about, after
-        # which `detect_artifact_type` reads the record's real type off the real path. MEASURED:
-        # `match_selector(<a plan path>, scoped_type="specs")` returns one match of type `plans`.
-        # So a type-scoped verb handed a foreign-type PATH reaches here, and this is the ONLY guard
-        # between it and a cross-type write. Deleting it was measured to let
-        # `aw specs set approved <a plan path> --yes --by-human` rewrite the PLAN to `approved` and
-        # append a forged `--by-human` human-approval attestation to that plan's own history. Pinned
-        # by `test_scoped_verb_refuses_a_foreign_type_path_and_writes_nothing`; if that test ever
-        # looks removable, re-read this comment first.
-        if scoped_type_canonical:
-            mismatches = [m for m in matches if m.record_type != scoped_type_canonical]
-            if mismatches:
-                mismatch_types = sorted({m.record_type for m in mismatches})
-                term.status(
-                    "fail",
-                    f"Type mismatch: selector '{tok}' resolved to artifact(s) of type {mismatch_types}, "
-                    f"but command is scoped to '{scoped_type_canonical}'. Refusing before making changes.",
-                )
-                return 2
-
-        # setidfix `w2y5ac` E-03 + E-04, implementing spec `2lcqno` N1/N4: a setid is a SHARED
-        # cross-type TOPIC label, so ONE token routinely names artifacts of several types. On the
-        # UNTYPED verb (`aw set`, the only surface reached with `scoped_type=None`) that makes the
-        # operator's intent genuinely unknown, and BOTH previous behaviors were wrong:
-        #   * when the requested status was invalid for one matched type, the per-record
-        #     `validate_transition_allowed` loop below died on whichever foreign artifact it reached
-        #     first, reporting an unrelated type's vocabulary (measured: `aw set approved
-        #     agentadhere` naming a BACKLOG item's valid-status list when the operator plainly meant
-        #     the 7-plan Set);
-        #   * when the status was valid for SEVERAL matched types - the COMMON case, since 15
-        #     statuses in `TYPE_STATUSES` are valid for two or more types - it silently wrote ALL of
-        #     them (measured: `aw set to-review <setid shared by a plan and a spec> --yes` rewrote
-        #     both at exit 0). N4 forbids exactly that: report the CANDIDATES BY TYPE, never guess.
-        # SO WE REFUSE AND ASK FOR THE TYPE, with ONE code path covering both cases, and print the
-        # candidates grouped by type with a RUNNABLE disambiguating command for each.
-        # THE DISAMBIGUATING SPELLING ALREADY SHIPS: `run_set_command` accepts a LEADING TYPE TOKEN
-        # on the untyped verb (see the `canonical_type(first_tok)` adoption at the top of this
-        # function), so `aw set <type> <status> <selector>` resolves within one type today. DO NOT
-        # ADD A `--type` FLAG; it would be a second spelling for a shipped one.
-        # NOT OVERRIDABLE BY `--force`, on the id6-collision precedent above: `--force` means "yes,
-        # act on all the files this ONE type matched", and cross-type fan-out is a different
-        # question (which tree did you mean?) whose answer is a type scope. A confirmation flag was
-        # the considered alternative and was REJECTED here because plan `4bc1nd` (Set `setterguard`,
-        # carrying backlog `f5pttg`) OWNS the confirmation-before-write question for every setter;
-        # implementing confirmation here too would be a second implementation of that fix.
-        # WITHIN-TYPE setid fan-out is untouched and stays deliberate (IPD `laykok` E-07): this
-        # refusal fires only when the matched records span MORE THAN ONE type.
-        if scoped_type_canonical is None:
-            matched_types = sorted({m.record_type for m in matches})
-            if len(matched_types) > 1:
-                by_type: dict[str, list[ArtifactRecord]] = {}
-                for m in matches:
-                    by_type.setdefault(m.record_type, []).append(m)
-                width = max(len(t) for t in matched_types)
-                lines = [
-                    f"Selector '{tok}' names artifacts of {len(matched_types)} types "
-                    f"({', '.join(matched_types)}), so 'aw set' cannot tell which you meant. "
-                    "A setid is a shared cross-type topic label, not an identity; name the type "
-                    "you meant. Candidates by type:"
+                mismatches = [
+                    m for m in matches if m.record_type != scoped_type_canonical
                 ]
-                for rtype in matched_types:
-                    n = len(by_type[rtype])
-                    lines.append(
-                        f"  {rtype.ljust(width)}  {n} artifact(s): "
-                        f"aw set {rtype} {target_status} {tok}"
+                if mismatches:
+                    mismatch_types = sorted({m.record_type for m in mismatches})
+                    term.status(
+                        "fail",
+                        f"Type mismatch: selector '{tok}' resolved to artifact(s) of type {mismatch_types}, "
+                        f"but command is scoped to '{scoped_type_canonical}'. Refusing before making changes.",
                     )
-                lines.append("Refusing before making changes; nothing was written.")
-                term.status("fail", "\n".join(lines))
-                return 2
+                    return 2
 
-        resolved_by_token[tok] = matches
-        for m in matches:
-            rp_key = str(m.path.resolve())
-            if rp_key not in seen_paths:
-                seen_paths.add(rp_key)
-                matched_records.append(m)
+            # setidfix `w2y5ac` E-03 + E-04, implementing spec `2lcqno` N1/N4: a setid is a SHARED
+            # cross-type TOPIC label, so ONE token routinely names artifacts of several types. On the
+            # UNTYPED verb (`aw set`, the only surface reached with `scoped_type=None`) that makes the
+            # operator's intent genuinely unknown, and BOTH previous behaviors were wrong:
+            #   * when the requested status was invalid for one matched type, the per-record
+            #     `validate_transition_allowed` loop below died on whichever foreign artifact it reached
+            #     first, reporting an unrelated type's vocabulary (measured: `aw set approved
+            #     agentadhere` naming a BACKLOG item's valid-status list when the operator plainly meant
+            #     the 7-plan Set);
+            #   * when the status was valid for SEVERAL matched types - the COMMON case, since 15
+            #     statuses in `TYPE_STATUSES` are valid for two or more types - it silently wrote ALL of
+            #     them (measured: `aw set to-review <setid shared by a plan and a spec> --yes` rewrote
+            #     both at exit 0). N4 forbids exactly that: report the CANDIDATES BY TYPE, never guess.
+            # SO WE REFUSE AND ASK FOR THE TYPE, with ONE code path covering both cases, and print the
+            # candidates grouped by type with a RUNNABLE disambiguating command for each.
+            # THE DISAMBIGUATING SPELLING ALREADY SHIPS: `run_set_command` accepts a LEADING TYPE TOKEN
+            # on the untyped verb (see the `canonical_type(first_tok)` adoption at the top of this
+            # function), so `aw set <type> <status> <selector>` resolves within one type today. DO NOT
+            # ADD A `--type` FLAG; it would be a second spelling for a shipped one.
+            # NOT OVERRIDABLE BY `--force`, on the id6-collision precedent above: `--force` means "yes,
+            # act on all the files this ONE type matched", and cross-type fan-out is a different
+            # question (which tree did you mean?) whose answer is a type scope. A confirmation flag was
+            # the considered alternative and was REJECTED here because plan `4bc1nd` (Set `setterguard`,
+            # carrying backlog `f5pttg`) OWNS the confirmation-before-write question for every setter;
+            # implementing confirmation here too would be a second implementation of that fix.
+            # WITHIN-TYPE setid fan-out is untouched and stays deliberate (IPD `laykok` E-07): this
+            # refusal fires only when the matched records span MORE THAN ONE type.
+            if scoped_type_canonical is None:
+                matched_types = sorted({m.record_type for m in matches})
+                if len(matched_types) > 1:
+                    by_type: dict[str, list[ArtifactRecord]] = {}
+                    for m in matches:
+                        by_type.setdefault(m.record_type, []).append(m)
+                    width = max(len(t) for t in matched_types)
+                    lines = [
+                        f"Selector '{tok}' names artifacts of {len(matched_types)} types "
+                        f"({', '.join(matched_types)}), so 'aw set' cannot tell which you meant. "
+                        "A setid is a shared cross-type topic label, not an identity; name the type "
+                        "you meant. Candidates by type:"
+                    ]
+                    for rtype in matched_types:
+                        n = len(by_type[rtype])
+                        lines.append(
+                            f"  {rtype.ljust(width)}  {n} artifact(s): "
+                            f"aw set {rtype} {target_status} {tok}"
+                        )
+                    lines.append("Refusing before making changes; nothing was written.")
+                    term.status("fail", "\n".join(lines))
+                    return 2
 
-    from agent_workflows.renderers import get_renderer
-    from agent_workflows.result_types import (
-        Change,
-        CommandResult,
-        Diagnostic,
-        NextAction,
-        select_output,
-    )
+            resolved_by_token[tok] = matches
+            for m in matches:
+                rp_key = str(m.path.resolve())
+                if rp_key not in seen_paths:
+                    seen_paths.add(rp_key)
+                    matched_records.append(m)
 
-    ctx = select_output(args)
-    refusals: list[_Refusal] = []
-    refused_paths: set[Path] = set()
-
-    # (a) validate_transition_allowed gate
-    for rec in matched_records:
-        if rec.path in refused_paths:
-            continue
-        ok, err_msg = validate_transition_allowed(rec, target_status, args, repo_root)
-        if not ok:
-            reason = err_msg or "transition not allowed"
-            refusal_code = (
-                2
-                if rec.record_type == "backlog"
-                and normalize_target_status(target_status, "backlog") == "blocked"
-                and "gate" in reason.lower()
-                else 1
-            )
-            refusals.append(
-                _Refusal(
-                    record=rec,
-                    rule="status.invalid_transition",
-                    exit_code=refusal_code,
-                    reason=reason,
-                    remedy=None,
-                )
-            )
-            refused_paths.add(rec.path)
-
-    # (b) gatebypass 47ttnv E-01/E-02/E-03: release-gate close-legitimacy check for backlog records.
-    # Calls the single shared predicate `check_engine.evaluate_blocking_close` on the positional
-    # dispatch path so both spellings of `aw backlog set` enforce the close-legitimacy rule.
-    # Placed in the pre-flight loop region:
-    #   (a) BEFORE `is_dry_run`, so a dry run on an illegitimate close refuses rather than previewing;
-    #   (b) BEFORE `apply_status_change`, so a refusal writes nothing and moves nothing;
-    #   (c) preserving the all-or-nothing batch contract (default behavior; partial batch
-    #       application is available via --skip-refused or interactive confirmation per IPD f42oxd).
-    # The predicate is evaluated against `repo_root`: the positional path has no `--gate-dir` concept
-    # (honored only by `backlog.run_set` for runner split-tree lane closes).
-    from agent_workflows import artifact_meta as _am
-    from agent_workflows import check_engine as _ce
-
-    def _render_gate_fields(state: Any, fields: dict[str, Any]) -> Any:
-        """The record state with gate-relevant ``fields`` applied, without writing (pure)."""
-        merged = dict(getattr(state, "fields", None) or {})
-        for k, v in fields.items():
-            if v is None or (isinstance(v, str) and v.strip() in ("", "-")):
-                merged.pop(k, None)
-            else:
-                merged[k] = v
-        return dataclasses.replace(state, fields=merged)
-
-    backlog_close_verdicts: dict[Path, _ce.CloseVerdict] = {}
-    for rec in matched_records:
-        if rec.path in refused_paths:
-            continue
-        if rec.record_type != "backlog":
-            continue
-
-        norm_target = normalize_target_status(target_status, rec.record_type)
-
-        # Compute gate-relevant post-mutation item text for the predicate (E-02).
-        # Ensures same-call de-gating (`--blocks-release -`) and same-call gate defaulting
-        # are judged against the state the item will actually carry.
-        item_text = _state_for_record(rec, repo_root)
-        if getattr(args, "priority", None) is not None:
-            item_text = _render_gate_fields(
-                item_text, {"priority": getattr(args, "priority", None)}
-            )
-        if getattr(args, "work_kind", None) is not None:
-            item_text = _render_gate_fields(
-                item_text, {"work_kind": getattr(args, "work_kind", None)}
-            )
-
-        _cached = _record_state(rec, repo_root)
-        br_arg = getattr(args, "blocks_release", None)
-        if br_arg is not None:
-            item_text = _render_gate_fields(item_text, {"blocks_release": br_arg})
-        else:
-            _current_text = item_text
-            _effective_kind = getattr(args, "work_kind", None) or _cached.get(
-                "work_kind"
-            )
-            _existing_br = _cached.get("blocks_release")
-            _ek = (
-                getattr(args, "release_exempt_kind", None)
-                if getattr(args, "release_exempt_kind", None) is not None
-                else _cached.get("release_exempt_kind")
-            )
-            _er = (
-                getattr(args, "release_exempt_ref", None)
-                if getattr(args, "release_exempt_ref", None) is not None
-                else _cached.get("release_exempt_ref")
-            )
-            _is_exempt = bool(_ek and _er and _ek != "-" and _er != "-")
-            _gate_default, _ = _backlog_mod.decide_gate_default(
-                repo_root,
-                kind=_effective_kind,
-                status=norm_target,
-                explicit_blocks_release=None,
-                existing_blocks_release=_existing_br,
-                is_exempt=_is_exempt,
-            )
-            if _gate_default is not None:
-                item_text = _render_gate_fields(
-                    _current_text, {"blocks_release": _gate_default}
-                )
-
-        ev_arg = getattr(args, "evidence", None)
-        prior_prio = _cached.get("priority")
-
-        verdict = _ce.evaluate_blocking_close(
-            gate_root,
-            rec.path,
-            norm_target,
-            evidence=ev_arg,
-            item_state=item_text,
-            prior_priority=prior_prio,
-            lane_carrier_ref=lane_carrier_ref,
-            lane_carrier_path=lane_carrier_path,
+        from agent_workflows.renderers import get_renderer
+        from agent_workflows.result_types import (
+            Change,
+            CommandResult,
+            Diagnostic,
+            NextAction,
+            select_output,
         )
 
-        prefix = (
-            "aw backlog set"
-            if (scoped_type_canonical == "backlog" or scoped_type == "backlog")
-            else "aw set"
-        )
-        if not verdict.legitimate and verdict.severity == "error":
-            rule_id = verdict.rule or "check.blocking-item-closed-without-gate"
-            refusals.append(
-                _Refusal(
-                    record=rec,
-                    rule=rule_id,
-                    exit_code=1,
-                    reason=verdict.reason,
-                    remedy=list(verdict.fixes),
-                )
-            )
-            refused_paths.add(rec.path)
-            continue
+        ctx = select_output(args)
+        refusals: list[_Refusal] = []
+        refused_paths: set[Path] = set()
 
-        if verdict.severity == "warn":
-            sys.stderr.write(f"{prefix}: warning: {verdict.reason}.\n")
-
-        backlog_close_verdicts[rec.path] = verdict
-
-    # (c) gradcover sbiv1j E-02 / E-03: refuse aw backlog set graduated and aw specs set implementing
-    # when handoff is not ready. Evaluated in the pre-flight loop before any file write or move.
-    for rec in matched_records:
-        if rec.path in refused_paths:
-            continue
-        norm_target = normalize_target_status(target_status, rec.record_type)
-        if (
-            rec.record_type == "backlog"
-            and norm_target == "graduated"
-            and rec.status != "graduated"
-        ):
-            handoff_res = _ce.evaluate_handoff_ready(repo_root, "backlog", rec.id6)
-            if not handoff_res.ready:
-                remedies = [
-                    f"[{f.code}]{' [' + f.plan_id6 + ']' if f.plan_id6 else ''} {f.detail}"
-                    + (f" (Remedy: {f.remedy})" if f.remedy else "")
-                    for f in handoff_res.findings
-                ]
-                refusals.append(
-                    _Refusal(
-                        record=rec,
-                        rule="check.graduation-incomplete",
-                        exit_code=1,
-                        reason=f"handoff for backlog {rec.id6} is not ready",
-                        remedy=remedies,
-                        readiness=handoff_res,
-                    )
-                )
-                refused_paths.add(rec.path)
-                continue
-
-        if (
-            rec.record_type == "specs"
-            and norm_target == "implementing"
-            and rec.status == "approved"
-        ):
-            handoff_res = _ce.evaluate_handoff_ready(repo_root, "spec", rec.id6)
-            if not handoff_res.ready:
-                remedies = [
-                    f"[{f.code}]{' [' + f.plan_id6 + ']' if f.plan_id6 else ''} {f.detail}"
-                    + (f" (Remedy: {f.remedy})" if f.remedy else "")
-                    for f in handoff_res.findings
-                ]
-                refusals.append(
-                    _Refusal(
-                        record=rec,
-                        rule="check.graduation-incomplete",
-                        exit_code=1,
-                        reason=f"handoff for spec {rec.id6} is not ready",
-                        remedy=remedies,
-                        readiness=handoff_res,
-                    )
-                )
-                refused_paths.add(rec.path)
-                continue
-
-    # ipdgates Order wezhxg: a request to move a PLAN to `executed` (or its `done` alias) MUST NOT
-    # use the raw ungated move - it transparently DELEGATES into the gated `aw ipd finalize`
-    # transaction (begin receipt + scope reconciliation + three gates + attributed history +
-    # rollback). Keyed on record_type == "plans" AND normalized target `executed` (NOT the status
-    # token alone, because PROMPTS share the `executed`/`done` tokens). All other transitions -
-    # nonterminal plan (draft/to-review/reviewed/approved), plan RETIREMENT (superseded/not-executed),
-    # and every non-plan artifact terminal transition - are UNCHANGED below.
-    _plan_executed = [
-        rec
-        for rec in matched_records
-        if rec.record_type == "plans"
-        and normalize_target_status(target_status, rec.record_type) == "executed"
-    ]
-    if _plan_executed:
-        return _delegate_plan_executed_to_finalize(
-            _plan_executed,
-            matched_records,
-            repo_root,
-            args,
-            term,
-            scoped_type=scoped_type,
-        )
-
-    # (d) setterguard `4bc1nd` E-02: REFUSE WALKING A PLAN BACKWARDS OUT OF A TERMINAL DISPOSITION.
-    _norm_for_plans = normalize_target_status(target_status, "plans")
-    _terminal = {s.strip().lower() for s in _plans_mod.TERMINAL}
-    if _norm_for_plans not in _terminal and not getattr(
-        args, "allow_terminal_reopen", False
-    ):
+        # (a) validate_transition_allowed gate
         for rec in matched_records:
             if rec.path in refused_paths:
                 continue
-            if rec.record_type == "plans":
-                cur_norm = (
-                    normalize_target_status((rec.status or ""), "plans").strip().lower()
+            ok, err_msg = validate_transition_allowed(
+                rec, target_status, args, repo_root
+            )
+            if not ok:
+                reason = err_msg or "transition not allowed"
+                refusal_code = (
+                    2
+                    if rec.record_type == "backlog"
+                    and normalize_target_status(target_status, "backlog") == "blocked"
+                    and "gate" in reason.lower()
+                    else 1
                 )
-                if cur_norm in _terminal:
+                refusals.append(
+                    _Refusal(
+                        record=rec,
+                        rule="status.invalid_transition",
+                        exit_code=refusal_code,
+                        reason=reason,
+                        remedy=None,
+                    )
+                )
+                refused_paths.add(rec.path)
+
+        # (b) gatebypass 47ttnv E-01/E-02/E-03: release-gate close-legitimacy check for backlog records.
+        # Calls the single shared predicate `check_engine.evaluate_blocking_close` on the positional
+        # dispatch path so both spellings of `aw backlog set` enforce the close-legitimacy rule.
+        # Placed in the pre-flight loop region:
+        #   (a) BEFORE `is_dry_run`, so a dry run on an illegitimate close refuses rather than previewing;
+        #   (b) BEFORE `apply_status_change`, so a refusal writes nothing and moves nothing;
+        #   (c) preserving the all-or-nothing batch contract (default behavior; partial batch
+        #       application is available via --skip-refused or interactive confirmation per IPD f42oxd).
+        # The predicate is evaluated against `repo_root`: the positional path has no `--gate-dir` concept
+        # (honored only by `backlog.run_set` for runner split-tree lane closes).
+        from agent_workflows import artifact_meta as _am
+        from agent_workflows import check_engine as _ce
+
+        def _render_gate_fields(state: Any, fields: dict[str, Any]) -> Any:
+            """The record state with gate-relevant ``fields`` applied, without writing (pure)."""
+            merged = dict(getattr(state, "fields", None) or {})
+            for k, v in fields.items():
+                if v is None or (isinstance(v, str) and v.strip() in ("", "-")):
+                    merged.pop(k, None)
+                else:
+                    merged[k] = v
+            return dataclasses.replace(state, fields=merged)
+
+        backlog_close_verdicts: dict[Path, _ce.CloseVerdict] = {}
+        for rec in matched_records:
+            if rec.path in refused_paths:
+                continue
+            if rec.record_type != "backlog":
+                continue
+
+            norm_target = normalize_target_status(target_status, rec.record_type)
+
+            # Compute gate-relevant post-mutation item text for the predicate (E-02).
+            # Ensures same-call de-gating (`--blocks-release -`) and same-call gate defaulting
+            # are judged against the state the item will actually carry.
+            item_text = _state_for_record(rec, repo_root)
+            if getattr(args, "priority", None) is not None:
+                item_text = _render_gate_fields(
+                    item_text, {"priority": getattr(args, "priority", None)}
+                )
+            if getattr(args, "work_kind", None) is not None:
+                item_text = _render_gate_fields(
+                    item_text, {"work_kind": getattr(args, "work_kind", None)}
+                )
+
+            _cached = _record_state(rec, repo_root)
+            br_arg = getattr(args, "blocks_release", None)
+            if br_arg is not None:
+                item_text = _render_gate_fields(item_text, {"blocks_release": br_arg})
+            else:
+                _current_text = item_text
+                _effective_kind = getattr(args, "work_kind", None) or _cached.get(
+                    "work_kind"
+                )
+                _existing_br = _cached.get("blocks_release")
+                _ek = (
+                    getattr(args, "release_exempt_kind", None)
+                    if getattr(args, "release_exempt_kind", None) is not None
+                    else _cached.get("release_exempt_kind")
+                )
+                _er = (
+                    getattr(args, "release_exempt_ref", None)
+                    if getattr(args, "release_exempt_ref", None) is not None
+                    else _cached.get("release_exempt_ref")
+                )
+                _is_exempt = bool(_ek and _er and _ek != "-" and _er != "-")
+                _gate_default, _ = _backlog_mod.decide_gate_default(
+                    repo_root,
+                    kind=_effective_kind,
+                    status=norm_target,
+                    explicit_blocks_release=None,
+                    existing_blocks_release=_existing_br,
+                    is_exempt=_is_exempt,
+                )
+                if _gate_default is not None:
+                    item_text = _render_gate_fields(
+                        _current_text, {"blocks_release": _gate_default}
+                    )
+
+            ev_arg = getattr(args, "evidence", None)
+            prior_prio = _cached.get("priority")
+
+            verdict = _ce.evaluate_blocking_close(
+                gate_root,
+                rec.path,
+                norm_target,
+                evidence=ev_arg,
+                item_state=item_text,
+                prior_priority=prior_prio,
+                lane_carrier_ref=lane_carrier_ref,
+                lane_carrier_path=lane_carrier_path,
+            )
+
+            prefix = (
+                "aw backlog set"
+                if (scoped_type_canonical == "backlog" or scoped_type == "backlog")
+                else "aw set"
+            )
+            if not verdict.legitimate and verdict.severity == "error":
+                rule_id = verdict.rule or "check.blocking-item-closed-without-gate"
+                refusals.append(
+                    _Refusal(
+                        record=rec,
+                        rule=rule_id,
+                        exit_code=1,
+                        reason=verdict.reason,
+                        remedy=list(verdict.fixes),
+                    )
+                )
+                refused_paths.add(rec.path)
+                continue
+
+            if verdict.severity == "warn":
+                sys.stderr.write(f"{prefix}: warning: {verdict.reason}.\n")
+
+            backlog_close_verdicts[rec.path] = verdict
+
+        # (c) gradcover sbiv1j E-02 / E-03: refuse aw backlog set graduated and aw specs set implementing
+        # when handoff is not ready. Evaluated in the pre-flight loop before any file write or move.
+        for rec in matched_records:
+            if rec.path in refused_paths:
+                continue
+            norm_target = normalize_target_status(target_status, rec.record_type)
+            if (
+                rec.record_type == "backlog"
+                and norm_target == "graduated"
+                and rec.status != "graduated"
+            ):
+                handoff_res = _ce.evaluate_handoff_ready(repo_root, "backlog", rec.id6)
+                if not handoff_res.ready:
+                    remedies = [
+                        f"[{f.code}]{' [' + f.plan_id6 + ']' if f.plan_id6 else ''} {f.detail}"
+                        + (f" (Remedy: {f.remedy})" if f.remedy else "")
+                        for f in handoff_res.findings
+                    ]
                     refusals.append(
                         _Refusal(
                             record=rec,
-                            rule="status.terminal_reopen_refused",
-                            exit_code=2,
-                            reason=(
-                                f"current status '{rec.status or '-'}' is terminal; target "
-                                f"'{_norm_for_plans}' is not"
-                            ),
-                            remedy="aw ipd scaffold --title <corrective plan title> (or retry with --allow-terminal-reopen --yes)",
+                            rule="check.graduation-incomplete",
+                            exit_code=1,
+                            reason=f"handoff for backlog {rec.id6} is not ready",
+                            remedy=remedies,
+                            readiness=handoff_res,
                         )
                     )
                     refused_paths.add(rec.path)
+                    continue
 
-    # (e) E-05: Require an explicit --message for every backward plan transition.
-    from agent_workflows.ipd_lifecycle import _LEGAL_BACKWARD_EDGES, _status_rank
+            if (
+                rec.record_type == "specs"
+                and norm_target == "implementing"
+                and rec.status == "approved"
+            ):
+                handoff_res = _ce.evaluate_handoff_ready(repo_root, "spec", rec.id6)
+                if not handoff_res.ready:
+                    remedies = [
+                        f"[{f.code}]{' [' + f.plan_id6 + ']' if f.plan_id6 else ''} {f.detail}"
+                        + (f" (Remedy: {f.remedy})" if f.remedy else "")
+                        for f in handoff_res.findings
+                    ]
+                    refusals.append(
+                        _Refusal(
+                            record=rec,
+                            rule="check.graduation-incomplete",
+                            exit_code=1,
+                            reason=f"handoff for spec {rec.id6} is not ready",
+                            remedy=remedies,
+                            readiness=handoff_res,
+                        )
+                    )
+                    refused_paths.add(rec.path)
+                    continue
 
-    _explicit_message = (getattr(args, "message", None) or "").strip()
-    if not _explicit_message:
-        for rec in matched_records:
-            if rec.path in refused_paths:
-                continue
-            if rec.record_type == "plans":
-                _cur = (
+        # ipdgates Order wezhxg: a request to move a PLAN to `executed` (or its `done` alias) MUST NOT
+        # use the raw ungated move - it transparently DELEGATES into the gated `aw ipd finalize`
+        # transaction (begin receipt + scope reconciliation + three gates + attributed history +
+        # rollback). Keyed on record_type == "plans" AND normalized target `executed` (NOT the status
+        # token alone, because PROMPTS share the `executed`/`done` tokens). All other transitions -
+        # nonterminal plan (draft/to-review/reviewed/approved), plan RETIREMENT (superseded/not-executed),
+        # and every non-plan artifact terminal transition - are UNCHANGED below.
+        _plan_executed = [
+            rec
+            for rec in matched_records
+            if rec.record_type == "plans"
+            and normalize_target_status(target_status, rec.record_type) == "executed"
+        ]
+        if _plan_executed:
+            _preflight_scan.close()
+            return _delegate_plan_executed_to_finalize(
+                _plan_executed,
+                matched_records,
+                repo_root,
+                args,
+                term,
+                scoped_type=scoped_type,
+            )
+
+        # (d) setterguard `4bc1nd` E-02: REFUSE WALKING A PLAN BACKWARDS OUT OF A TERMINAL DISPOSITION.
+        _norm_for_plans = normalize_target_status(target_status, "plans")
+        _terminal = {s.strip().lower() for s in _plans_mod.TERMINAL}
+        if _norm_for_plans not in _terminal and not getattr(
+            args, "allow_terminal_reopen", False
+        ):
+            for rec in matched_records:
+                if rec.path in refused_paths:
+                    continue
+                if rec.record_type == "plans":
+                    cur_norm = (
+                        normalize_target_status((rec.status or ""), "plans")
+                        .strip()
+                        .lower()
+                    )
+                    if cur_norm in _terminal:
+                        refusals.append(
+                            _Refusal(
+                                record=rec,
+                                rule="status.terminal_reopen_refused",
+                                exit_code=2,
+                                reason=(
+                                    f"current status '{rec.status or '-'}' is terminal; target "
+                                    f"'{_norm_for_plans}' is not"
+                                ),
+                                remedy="aw ipd scaffold --title <corrective plan title> (or retry with --allow-terminal-reopen --yes)",
+                            )
+                        )
+                        refused_paths.add(rec.path)
+
+        # (e) E-05: Require an explicit --message for every backward plan transition.
+        from agent_workflows.ipd_lifecycle import _LEGAL_BACKWARD_EDGES, _status_rank
+
+        _explicit_message = (getattr(args, "message", None) or "").strip()
+        if not _explicit_message:
+            for rec in matched_records:
+                if rec.path in refused_paths:
+                    continue
+                if rec.record_type == "plans":
+                    _cur = (
+                        normalize_target_status(rec.status or "draft", "plans")
+                        .strip()
+                        .lower()
+                    )
+                    _tgt = (
+                        normalize_target_status(target_status, "plans").strip().lower()
+                    )
+                    if (_cur, _tgt) in _LEGAL_BACKWARD_EDGES:
+                        refusals.append(
+                            _Refusal(
+                                record=rec,
+                                rule="status.backward_plan_message_required",
+                                exit_code=2,
+                                reason=f"demoting plan from '{_cur}' to '{_tgt}' requires an explicit --message",
+                                remedy="Specify --message with the demotion reason",
+                            )
+                        )
+                        refused_paths.add(rec.path)
+
+        # (e2) reviewgateux 55tt85 E-01: Refuse approving unreviewed plans (draft/to-review or missing
+        # '- Readiness:') unless --allow-unreviewed (alias --ignore-review-error) is explicitly passed.
+        # Runs after step (a) so negative review verdicts and unresolved blocking open questions remain
+        # un-overridable by --allow-unreviewed, and before step (f) so an unreviewed Set fails in one
+        # grouped refusal instead of a secondary orchestrator readiness error. Same-status metadata
+        # edits (cur_status == norm_plans_target) are skipped so dependency/priority updates keep working.
+        norm_plans_target = (
+            normalize_target_status(target_status, "plans").strip().lower()
+        )
+        if norm_plans_target in _ipd_schema.READY_TO_EXECUTE and not getattr(
+            args, "allow_unreviewed", False
+        ):
+            for rec in matched_records:
+                if rec.path in refused_paths:
+                    continue
+                if rec.record_type != "plans":
+                    continue
+                _cur_status = (
                     normalize_target_status(rec.status or "draft", "plans")
                     .strip()
                     .lower()
                 )
-                _tgt = normalize_target_status(target_status, "plans").strip().lower()
-                if (_cur, _tgt) in _LEGAL_BACKWARD_EDGES:
+                if _cur_status == norm_plans_target:
+                    continue
+                _missing_rev, _missing_reason = _plan_missing_review_attestation(
+                    rec, repo_root
+                )
+                if _missing_rev:
                     refusals.append(
                         _Refusal(
                             record=rec,
-                            rule="status.backward_plan_message_required",
+                            rule="status.unreviewed_approval_refused",
                             exit_code=2,
-                            reason=f"demoting plan from '{_cur}' to '{_tgt}' requires an explicit --message",
-                            remedy="Specify --message with the demotion reason",
+                            reason=_missing_reason,
+                            remedy="Run /plan-review (aw agy review / aw oc review) first, or pass --allow-unreviewed",
                         )
                     )
                     refused_paths.add(rec.path)
 
-    # (e2) reviewgateux 55tt85 E-01: Refuse approving unreviewed plans (draft/to-review or missing
-    # '- Readiness:') unless --allow-unreviewed (alias --ignore-review-error) is explicitly passed.
-    # Runs after step (a) so negative review verdicts and unresolved blocking open questions remain
-    # un-overridable by --allow-unreviewed, and before step (f) so an unreviewed Set fails in one
-    # grouped refusal instead of a secondary orchestrator readiness error. Same-status metadata
-    # edits (cur_status == norm_plans_target) are skipped so dependency/priority updates keep working.
-    norm_plans_target = normalize_target_status(target_status, "plans").strip().lower()
-    if norm_plans_target in _ipd_schema.READY_TO_EXECUTE and not getattr(
-        args, "allow_unreviewed", False
-    ):
+        # (f) E-01 / E-02 / E-03: Orchestrator review readiness gate.
+        from agent_workflows import orchestrator_readiness as _orch_readiness
+        from agent_workflows import ipd_lint as _ipd_lint
+
+        _ready_forward_targets = frozenset(
+            {"to-review", "reviewed", "approved", "auto-approved"}
+        )
+        if norm_plans_target in _ready_forward_targets:
+            for orch_rec in matched_records:
+                if orch_rec.path in refused_paths:
+                    continue
+                if orch_rec.record_type != "plans":
+                    continue
+                orch_doc = _ipd_lint.parse(
+                    orch_rec.raw_text, state=_state_for_record(orch_rec, repo_root)
+                )
+                orch_kind = (orch_doc.meta_fields.get("Kind") or "").strip().lower()
+                if orch_kind != "orchestrator":
+                    continue
+                orch_cur = (
+                    normalize_target_status(orch_rec.status or "draft", "plans")
+                    .strip()
+                    .lower()
+                )
+                if _status_rank(norm_plans_target) <= _status_rank(orch_cur):
+                    continue
+
+                raw_set = (orch_doc.meta_fields.get("Set") or "").strip()
+                orch_setid = (
+                    raw_set.split("(")[0].strip().split()[0].strip() if raw_set else ""
+                )
+
+                status_overrides: dict[str, str] = {}
+                for other_rec in matched_records:
+                    if other_rec.path in refused_paths:
+                        continue
+                    if other_rec.record_type == "plans":
+                        other_doc = _ipd_lint.parse(
+                            other_rec.raw_text,
+                            state=_state_for_record(other_rec, repo_root),
+                        )
+                        other_set_raw = (other_doc.meta_fields.get("Set") or "").strip()
+                        other_setid = (
+                            other_set_raw.split("(")[0].strip().split()[0].strip()
+                            if other_set_raw
+                            else ""
+                        )
+                        if other_setid == orch_setid:
+                            other_id6 = (other_doc.meta_fields.get("Id") or "").strip()
+                            if other_id6:
+                                status_overrides[other_id6] = norm_plans_target
+
+                r_res = _orch_readiness.review_readiness(
+                    repo_root,
+                    orch_rec.path,
+                    ask=False,
+                    status_overrides=status_overrides,
+                )
+                if not r_res.ready:
+                    remedy_texts = [f.remedy for f in r_res.findings if f.remedy]
+                    refusals.append(
+                        _Refusal(
+                            record=orch_rec,
+                            rule="status.orchestrator_not_ready",
+                            exit_code=1,
+                            reason=f"orchestrator {r_res.id6} is not ready for review ({len(r_res.findings)} finding(s))",
+                            remedy=remedy_texts,
+                            readiness=r_res,
+                        )
+                    )
+                    refused_paths.add(orch_rec.path)
+
+        # (g) E-01: validate_spec conformance refusal for specs records (type-scoped).
+        # Validate the complete rendered result in memory before touching any file.
         for rec in matched_records:
             if rec.path in refused_paths:
                 continue
-            if rec.record_type != "plans":
+            if rec.record_type != "specs":
                 continue
-            _cur_status = (
-                normalize_target_status(rec.status or "draft", "plans").strip().lower()
+            from agent_workflows import specs as _specs_mod
+
+            prep = _prepare_status_change(
+                rec, target_status, repo_root, args, quiet=True
             )
-            if _cur_status == norm_plans_target:
-                continue
-            _missing_rev, _missing_reason = _plan_missing_review_attestation(
-                rec, repo_root
+            residual = (
+                _specs_mod.validate_spec(
+                    prep.dest_path,
+                    prep.updated_text,
+                    state=prep.preview_state,
+                    has_history=True,
+                )
+                if _is_log_format_record(rec, repo_root)
+                and prep.preview_state is not None
+                else _specs_mod.validate_spec(prep.dest_path, prep.updated_text)
             )
-            if _missing_rev:
+            if residual:
+                findings = [f"{d.rule}: {d.detail}" for d in residual]
                 refusals.append(
                     _Refusal(
                         record=rec,
-                        rule="status.unreviewed_approval_refused",
-                        exit_code=2,
-                        reason=_missing_reason,
-                        remedy="Run /plan-review (aw agy review / aw oc review) first, or pass --allow-unreviewed",
+                        rule="spec.conformance",
+                        exit_code=1,
+                        reason="the resulting spec would not conform; refused (file unchanged)",
+                        remedy=findings,
                     )
                 )
                 refused_paths.add(rec.path)
 
-    # (f) E-01 / E-02 / E-03: Orchestrator review readiness gate.
-    from agent_workflows import orchestrator_readiness as _orch_readiness
-    from agent_workflows import ipd_lint as _ipd_lint
+        is_dry_run = getattr(args, "dry_run", False)
+        yes = getattr(args, "yes", False) or getattr(args, "assume_yes", False)
+        skipped_refusals: list[_Refusal] = []
 
-    _ready_forward_targets = frozenset(
-        {"to-review", "reviewed", "approved", "auto-approved"}
-    )
-    if norm_plans_target in _ready_forward_targets:
-        for orch_rec in matched_records:
-            if orch_rec.path in refused_paths:
-                continue
-            if orch_rec.record_type != "plans":
-                continue
-            orch_doc = _ipd_lint.parse(
-                orch_rec.raw_text, state=_state_for_record(orch_rec, repo_root)
-            )
-            orch_kind = (orch_doc.meta_fields.get("Kind") or "").strip().lower()
-            if orch_kind != "orchestrator":
-                continue
-            orch_cur = (
-                normalize_target_status(orch_rec.status or "draft", "plans")
-                .strip()
-                .lower()
-            )
-            if _status_rank(norm_plans_target) <= _status_rank(orch_cur):
-                continue
-
-            raw_set = (orch_doc.meta_fields.get("Set") or "").strip()
-            orch_setid = (
-                raw_set.split("(")[0].strip().split()[0].strip() if raw_set else ""
+        if refusals:
+            passing_records = [
+                r for r in matched_records if r.path not in refused_paths
+            ]
+            has_passing = len(passing_records) > 0
+            skip_refused = getattr(args, "skip_refused", False)
+            is_interactive_mode = (
+                not (ctx.is_agent or ctx.is_json)
+                and not is_dry_run
+                and _is_interactive(term)
             )
 
-            status_overrides: dict[str, str] = {}
-            for other_rec in matched_records:
-                if other_rec.path in refused_paths:
-                    continue
-                if other_rec.record_type == "plans":
-                    other_doc = _ipd_lint.parse(
-                        other_rec.raw_text,
-                        state=_state_for_record(other_rec, repo_root),
-                    )
-                    other_set_raw = (other_doc.meta_fields.get("Set") or "").strip()
-                    other_setid = (
-                        other_set_raw.split("(")[0].strip().split()[0].strip()
-                        if other_set_raw
-                        else ""
-                    )
-                    if other_setid == orch_setid:
-                        other_id6 = (other_doc.meta_fields.get("Id") or "").strip()
-                        if other_id6:
-                            status_overrides[other_id6] = norm_plans_target
-
-            r_res = _orch_readiness.review_readiness(
-                repo_root,
-                orch_rec.path,
-                ask=False,
-                status_overrides=status_overrides,
-            )
-            if not r_res.ready:
-                remedy_texts = [f.remedy for f in r_res.findings if f.remedy]
-                refusals.append(
-                    _Refusal(
-                        record=orch_rec,
-                        rule="status.orchestrator_not_ready",
-                        exit_code=1,
-                        reason=f"orchestrator {r_res.id6} is not ready for review ({len(r_res.findings)} finding(s))",
-                        remedy=remedy_texts,
-                        readiness=r_res,
-                    )
-                )
-                refused_paths.add(orch_rec.path)
-
-    # (g) E-01: validate_spec conformance refusal for specs records (type-scoped).
-    # Validate the complete rendered result in memory before touching any file.
-    for rec in matched_records:
-        if rec.path in refused_paths:
-            continue
-        if rec.record_type != "specs":
-            continue
-        from agent_workflows import specs as _specs_mod
-
-        prep = _prepare_status_change(rec, target_status, repo_root, args, quiet=True)
-        residual = (
-            _specs_mod.validate_spec(
-                prep.dest_path,
-                prep.updated_text,
-                state=prep.preview_state,
-                has_history=True,
-            )
-            if _is_log_format_record(rec, repo_root) and prep.preview_state is not None
-            else _specs_mod.validate_spec(prep.dest_path, prep.updated_text)
-        )
-        if residual:
-            findings = [f"{d.rule}: {d.detail}" for d in residual]
-            refusals.append(
-                _Refusal(
-                    record=rec,
-                    rule="spec.conformance",
-                    exit_code=1,
-                    reason="the resulting spec would not conform; refused (file unchanged)",
-                    remedy=findings,
-                )
-            )
-            refused_paths.add(rec.path)
-
-    is_dry_run = getattr(args, "dry_run", False)
-    yes = getattr(args, "yes", False) or getattr(args, "assume_yes", False)
-    skipped_refusals: list[_Refusal] = []
-
-    if refusals:
-        passing_records = [r for r in matched_records if r.path not in refused_paths]
-        has_passing = len(passing_records) > 0
-        skip_refused = getattr(args, "skip_refused", False)
-        is_interactive_mode = (
-            not (ctx.is_agent or ctx.is_json)
-            and not is_dry_run
-            and _is_interactive(term)
-        )
-
-        branch = "REFUSE"
-        if skip_refused and has_passing:
-            branch = "SKIP"
-        elif not skip_refused and has_passing and is_interactive_mode:
-            term.line(
-                f"Some records in this batch cannot be updated ({len(refusals)} refused):"
-            )
-            for r in refusals:
-                ident = r.record.id6 or r.record.path.name
-                term.line(f"  - {ident} ({r.rule}): {r.reason}")
-                if r.remedy:
-                    if isinstance(r.remedy, list):
-                        for fix in r.remedy:
-                            term.line(f"    Remedy: {fix}")
-                    else:
-                        term.line(f"    Remedy: {r.remedy}")
-            suffix = _get_yes_no_suffix(term)
-            prompt_msg = f"Apply the remaining {len(passing_records)} and skip these {len(refusals)}? {suffix} "
-            try:
-                sys.stdout.flush()
-                sys.stderr.flush()
-                ans = input(prompt_msg).strip().lower()
-            except (EOFError, KeyboardInterrupt):
-                ans = "n"
-            if ans in ("y", "yes"):
+            branch = "REFUSE"
+            if skip_refused and has_passing:
                 branch = "SKIP"
+            elif not skip_refused and has_passing and is_interactive_mode:
+                term.line(
+                    f"Some records in this batch cannot be updated ({len(refusals)} refused):"
+                )
+                for r in refusals:
+                    ident = r.record.id6 or r.record.path.name
+                    term.line(f"  - {ident} ({r.rule}): {r.reason}")
+                    if r.remedy:
+                        if isinstance(r.remedy, list):
+                            for fix in r.remedy:
+                                term.line(f"    Remedy: {fix}")
+                        else:
+                            term.line(f"    Remedy: {r.remedy}")
+                suffix = _get_yes_no_suffix(term)
+                prompt_msg = f"Apply the remaining {len(passing_records)} and skip these {len(refusals)}? {suffix} "
+                try:
+                    sys.stdout.flush()
+                    sys.stderr.flush()
+                    ans = input(prompt_msg).strip().lower()
+                except (EOFError, KeyboardInterrupt):
+                    ans = "n"
+                if ans in ("y", "yes"):
+                    branch = "SKIP"
+                else:
+                    branch = "REFUSE"
+
+            if branch == "SKIP":
+                skipped_refusals = list(refusals)
+                matched_records = passing_records
             else:
-                branch = "REFUSE"
+                return _render_refuse_batch(
+                    refusals,
+                    passing_records,
+                    matched_records,
+                    repo_root,
+                    args,
+                    raw_args,
+                    term,
+                    ctx,
+                    scoped_type,
+                    scoped_type_canonical,
+                    target_status,
+                )
 
-        if branch == "SKIP":
-            skipped_refusals = list(refusals)
-            matched_records = passing_records
-        else:
-            return _render_refuse_batch(
-                refusals,
-                passing_records,
-                matched_records,
-                repo_root,
-                args,
-                raw_args,
-                term,
-                ctx,
-                scoped_type,
-                scoped_type_canonical,
-                target_status,
+        # E-02: Sort writes so children are applied first, orchestrators last.
+        def _plan_is_orchestrator(r: ArtifactRecord) -> int:
+            if r.record_type != "plans":
+                return 0
+            from agent_workflows import ipd_lint as _ipd_lint_sort
+
+            doc = _ipd_lint_sort.parse(
+                r.raw_text, state=_state_for_record(r, repo_root)
+            )
+            return (
+                1
+                if (doc.meta_fields.get("Kind") or "").strip().lower() == "orchestrator"
+                else 0
             )
 
-    # E-02: Sort writes so children are applied first, orchestrators last.
-    def _plan_is_orchestrator(r: ArtifactRecord) -> int:
-        if r.record_type != "plans":
-            return 0
-        from agent_workflows import ipd_lint as _ipd_lint_sort
+        matched_records.sort(key=_plan_is_orchestrator)
 
-        doc = _ipd_lint_sort.parse(r.raw_text, state=_state_for_record(r, repo_root))
-        return (
-            1
-            if (doc.meta_fields.get("Kind") or "").strip().lower() == "orchestrator"
-            else 0
-        )
+        is_dry_run = getattr(args, "dry_run", False)
+        yes = getattr(args, "yes", False) or getattr(args, "assume_yes", False)
 
-    matched_records.sort(key=_plan_is_orchestrator)
-
-    is_dry_run = getattr(args, "dry_run", False)
-    yes = getattr(args, "yes", False) or getattr(args, "assume_yes", False)
-
-    # setterguard `4bc1nd` E-01: THE CONFIRMATION REFUSAL APPLIES TO EVERY CALLER, not only one
-    # renderer's. This predicate used to read `(ctx.is_agent or ctx.is_json) and not is_dry_run and
-    # not yes`, so the speed bump before a destructive bulk write existed ONLY for a caller that
-    # passed `--agent` or `--json`.
-    #
-    # WHAT THAT CONDITION ACTUALLY TESTED, stated precisely because the obvious reading is wrong: it
-    # tested THE `--agent`/`--json` FLAGS AND NOTHING ELSE. `select_output` consults no `isatty` for
-    # mode selection at all (`result_types.select_output`, whose docstring now says so explicitly
-    # after ttyflags `yaxr4i` retracted the never-implemented non-TTY rule), so the unguarded set was
-    # "every caller that passed NEITHER flag", TTY or pipe, human or script -- NOT "the human path".
-    # Do not re-describe this as protecting a machine rather than a human; that framing is the
-    # misreading this plan's review corrected (F-7), and it would have mislabelled the fix.
-    #
-    # WHY THE OLD SPLIT WAS BACKWARDS: the flags mark the AUDIENCE, not the RISK. A `--agent` caller
-    # is the one best able to parse a structured refusal and retry with `--yes`, while a flagless
-    # caller got an immediate multi-file write with no preview and no undo. MEASURED 2026-09-10 on
-    # the real repository: a bare `aw ipd set approved <setid>` moved SEVEN plans out of
-    # `.aw/records/plans/executed/` into `pending/` and rewrote each status, printing six
-    # `executed -> approved` lines at exit 0.
-    #
-    # For agent or json callers, require confirmation (--yes) to execute mutation.
-    # Interactive human callers execute the status change directly and are prompted by
-    # _offer_self_commit unless --yes / -y / --commit is provided for automatic commit.
-    if (ctx.is_agent or ctx.is_json) and not is_dry_run and not yes:
-        changes = [
-            Change(
-                path=str(r.path),
-                kind="update",
-                applied=False,
-                detail=f"status: {r.status or '-'} -> {normalize_target_status(target_status, r.record_type)}",
+        # setterguard `4bc1nd` E-01: THE CONFIRMATION REFUSAL APPLIES TO EVERY CALLER, not only one
+        # renderer's. This predicate used to read `(ctx.is_agent or ctx.is_json) and not is_dry_run and
+        # not yes`, so the speed bump before a destructive bulk write existed ONLY for a caller that
+        # passed `--agent` or `--json`.
+        #
+        # WHAT THAT CONDITION ACTUALLY TESTED, stated precisely because the obvious reading is wrong: it
+        # tested THE `--agent`/`--json` FLAGS AND NOTHING ELSE. `select_output` consults no `isatty` for
+        # mode selection at all (`result_types.select_output`, whose docstring now says so explicitly
+        # after ttyflags `yaxr4i` retracted the never-implemented non-TTY rule), so the unguarded set was
+        # "every caller that passed NEITHER flag", TTY or pipe, human or script -- NOT "the human path".
+        # Do not re-describe this as protecting a machine rather than a human; that framing is the
+        # misreading this plan's review corrected (F-7), and it would have mislabelled the fix.
+        #
+        # WHY THE OLD SPLIT WAS BACKWARDS: the flags mark the AUDIENCE, not the RISK. A `--agent` caller
+        # is the one best able to parse a structured refusal and retry with `--yes`, while a flagless
+        # caller got an immediate multi-file write with no preview and no undo. MEASURED 2026-09-10 on
+        # the real repository: a bare `aw ipd set approved <setid>` moved SEVEN plans out of
+        # `.aw/records/plans/executed/` into `pending/` and rewrote each status, printing six
+        # `executed -> approved` lines at exit 0.
+        #
+        # For agent or json callers, require confirmation (--yes) to execute mutation.
+        # Interactive human callers execute the status change directly and are prompted by
+        # _offer_self_commit unless --yes / -y / --commit is provided for automatic commit.
+        if (ctx.is_agent or ctx.is_json) and not is_dry_run and not yes:
+            changes = [
+                Change(
+                    path=str(r.path),
+                    kind="update",
+                    applied=False,
+                    detail=f"status: {r.status or '-'} -> {normalize_target_status(target_status, r.record_type)}",
+                )
+                for r in matched_records
+            ]
+            cmd_str = _retry_command(
+                args, raw_args, scoped_type=scoped_type, extra=["--yes"]
             )
-            for r in matched_records
-        ]
-        cmd_str = _retry_command(
-            args, raw_args, scoped_type=scoped_type, extra=["--yes"]
-        )
-        diagnostics = [
-            Diagnostic(
-                location=_agent_schema.normalize_repo_path(
-                    str(r.record.path), repo_root
-                ),
-                rule=r.rule,
-                detail=r.reason,
-                severity="error",
+            diagnostics = [
+                Diagnostic(
+                    location=_agent_schema.normalize_repo_path(
+                        str(r.record.path), repo_root
+                    ),
+                    rule=r.rule,
+                    detail=r.reason,
+                    severity="error",
+                )
+                for r in skipped_refusals
+            ]
+            res = CommandResult(
+                command="set",
+                status="cannot-run",
+                exit_code=2,
+                summary="confirmation required (--yes needed to execute mutation)",
+                changes=changes,
+                diagnostics=diagnostics,
+                next_actions=[
+                    NextAction(command=cmd_str, description="Apply status changes")
+                ],
+                verified=False,
+                complete=False,
             )
-            for r in skipped_refusals
-        ]
-        res = CommandResult(
-            command="set",
-            status="cannot-run",
-            exit_code=2,
-            summary="confirmation required (--yes needed to execute mutation)",
-            changes=changes,
-            diagnostics=diagnostics,
-            next_actions=[
-                NextAction(command=cmd_str, description="Apply status changes")
-            ],
-            verified=False,
-            complete=False,
-        )
-        return get_renderer(ctx).emit(res, ctx)
+            return get_renderer(ctx).emit(res, ctx)
 
-    if is_dry_run:
+        if is_dry_run:
 
-        def _dry_run_disposition(r: ArtifactRecord) -> tuple[str, bool]:
-            nstat = normalize_target_status(target_status, r.record_type)
-            curr = (r.status or "").strip().lower()
-            return nstat, curr != nstat.strip().lower()
+            def _dry_run_disposition(r: ArtifactRecord) -> tuple[str, bool]:
+                nstat = normalize_target_status(target_status, r.record_type)
+                curr = (r.status or "").strip().lower()
+                return nstat, curr != nstat.strip().lower()
 
-        dry_results = [(r, *_dry_run_disposition(r)) for r in matched_records]
+            dry_results = [(r, *_dry_run_disposition(r)) for r in matched_records]
 
-        if skipped_refusals:
-            if ctx.is_agent or ctx.is_json:
-                cmd_str = "ipd set" if scoped_type_canonical == "plans" else "set"
-                rec_payload = {
-                    "schema": "aw.agent/v1",
-                    "kind": "result",
-                    "cmd": cmd_str,
-                    "exit": 1,
-                    "outcome": "findings",
-                    "verified": True,
-                    "complete": True,
-                    "applied": False,
-                    "summary": f"would update status on {len([r for r, _, changed in dry_results if changed])} artifact(s), skipped {len(skipped_refusals)} refused",
-                    "changes": [
-                        {
-                            "path": _agent_schema.normalize_repo_path(
-                                str(r.path), repo_root
-                            ),
-                            "kind": "update" if changed else "noop",
-                        }
-                        for r, _, changed in dry_results
-                    ],
-                    "diagnostics": [
-                        {
-                            "location": _agent_schema.normalize_repo_path(
-                                str(r.record.path), repo_root
-                            ),
-                            "rule": r.rule,
-                            "detail": r.reason,
-                            "severity": "error",
-                        }
-                        for r in skipped_refusals
-                    ],
-                    "data": {
-                        "items": [
+            if skipped_refusals:
+                if ctx.is_agent or ctx.is_json:
+                    cmd_str = "ipd set" if scoped_type_canonical == "plans" else "set"
+                    rec_payload = {
+                        "schema": "aw.agent/v1",
+                        "kind": "result",
+                        "cmd": cmd_str,
+                        "exit": 1,
+                        "outcome": "findings",
+                        "verified": True,
+                        "complete": True,
+                        "applied": False,
+                        "summary": f"would update status on {len([r for r, _, changed in dry_results if changed])} artifact(s), skipped {len(skipped_refusals)} refused",
+                        "changes": [
                             {
                                 "path": _agent_schema.normalize_repo_path(
                                     str(r.path), repo_root
                                 ),
+                                "kind": "update" if changed else "noop",
+                            }
+                            for r, _, changed in dry_results
+                        ],
+                        "diagnostics": [
+                            {
+                                "location": _agent_schema.normalize_repo_path(
+                                    str(r.record.path), repo_root
+                                ),
+                                "rule": r.rule,
+                                "detail": r.reason,
+                                "severity": "error",
+                            }
+                            for r in skipped_refusals
+                        ],
+                        "data": {
+                            "items": [
+                                {
+                                    "path": _agent_schema.normalize_repo_path(
+                                        str(r.path), repo_root
+                                    ),
+                                    "type": r.record_type,
+                                    "old_status": r.status,
+                                    "new_status": nstat,
+                                    "changed": changed,
+                                    "dry_run": True,
+                                }
+                                for r, nstat, changed in dry_results
+                            ],
+                            "skipped": [
+                                {
+                                    "path": _agent_schema.normalize_repo_path(
+                                        str(r.record.path), repo_root
+                                    ),
+                                    "id6": r.record.id6 or r.record.path.stem,
+                                    "rule": r.rule,
+                                    "reason": r.reason,
+                                }
+                                for r in skipped_refusals
+                            ],
+                        },
+                    }
+                    if ctx.is_json:
+                        print(json.dumps(rec_payload, indent=2))
+                    else:
+                        print(_agent_schema.render_jsonl_record(rec_payload), end="")
+                    return 1
+
+                for r, nstat, changed in dry_results:
+                    term.line(
+                        _format_status_transition_line(
+                            r, r.path, nstat, term, args, dry_run=True, changed=changed
+                        )
+                    )
+                term.line(
+                    f"Applied {len(dry_results)}, skipped {len(skipped_refusals)} (refused):"
+                )
+                for r in skipped_refusals:
+                    ident = r.record.id6 or r.record.path.name
+                    term.line(f"  - {ident} ({r.rule}): {r.reason}")
+                    if r.remedy:
+                        if isinstance(r.remedy, list):
+                            for fix in r.remedy:
+                                term.line(f"    Remedy: {fix}")
+                        else:
+                            term.line(f"    Remedy: {r.remedy}")
+                return 1
+
+            if ctx.is_agent or ctx.is_json:
+                changes = [
+                    Change(
+                        path=str(r.path),
+                        kind="update" if changed else "noop",
+                        applied=False,
+                        detail=(
+                            f"status: {r.status or '-'} -> {nstat}"
+                            if changed
+                            else f"status: {nstat} (unchanged)"
+                        ),
+                    )
+                    for r, nstat, changed in dry_results
+                ]
+                res = CommandResult(
+                    command="set",
+                    status="clean",
+                    exit_code=0,
+                    summary=f"would update status on {len([r for r, _, changed in dry_results if changed])} artifact(s)",
+                    changes=changes,
+                    data={
+                        "items": [
+                            {
+                                "path": str(r.path),
                                 "type": r.record_type,
                                 "old_status": r.status,
                                 "new_status": nstat,
@@ -4365,25 +4487,12 @@ def run_set_command(
                                 "dry_run": True,
                             }
                             for r, nstat, changed in dry_results
-                        ],
-                        "skipped": [
-                            {
-                                "path": _agent_schema.normalize_repo_path(
-                                    str(r.record.path), repo_root
-                                ),
-                                "id6": r.record.id6 or r.record.path.stem,
-                                "rule": r.rule,
-                                "reason": r.reason,
-                            }
-                            for r in skipped_refusals
-                        ],
+                        ]
                     },
-                }
-                if ctx.is_json:
-                    print(json.dumps(rec_payload, indent=2))
-                else:
-                    print(_agent_schema.render_jsonl_record(rec_payload), end="")
-                return 1
+                    verified=True,
+                    complete=True,
+                )
+                return get_renderer(ctx).emit(res, ctx)
 
             for r, nstat, changed in dry_results:
                 term.line(
@@ -4391,65 +4500,10 @@ def run_set_command(
                         r, r.path, nstat, term, args, dry_run=True, changed=changed
                     )
                 )
-            term.line(
-                f"Applied {len(dry_results)}, skipped {len(skipped_refusals)} (refused):"
-            )
-            for r in skipped_refusals:
-                ident = r.record.id6 or r.record.path.name
-                term.line(f"  - {ident} ({r.rule}): {r.reason}")
-                if r.remedy:
-                    if isinstance(r.remedy, list):
-                        for fix in r.remedy:
-                            term.line(f"    Remedy: {fix}")
-                    else:
-                        term.line(f"    Remedy: {r.remedy}")
-            return 1
+            return 0
 
-        if ctx.is_agent or ctx.is_json:
-            changes = [
-                Change(
-                    path=str(r.path),
-                    kind="update" if changed else "noop",
-                    applied=False,
-                    detail=(
-                        f"status: {r.status or '-'} -> {nstat}"
-                        if changed
-                        else f"status: {nstat} (unchanged)"
-                    ),
-                )
-                for r, nstat, changed in dry_results
-            ]
-            res = CommandResult(
-                command="set",
-                status="clean",
-                exit_code=0,
-                summary=f"would update status on {len([r for r, _, changed in dry_results if changed])} artifact(s)",
-                changes=changes,
-                data={
-                    "items": [
-                        {
-                            "path": str(r.path),
-                            "type": r.record_type,
-                            "old_status": r.status,
-                            "new_status": nstat,
-                            "changed": changed,
-                            "dry_run": True,
-                        }
-                        for r, nstat, changed in dry_results
-                    ]
-                },
-                verified=True,
-                complete=True,
-            )
-            return get_renderer(ctx).emit(res, ctx)
-
-        for r, nstat, changed in dry_results:
-            term.line(
-                _format_status_transition_line(
-                    r, r.path, nstat, term, args, dry_run=True, changed=changed
-                )
-            )
-        return 0
+    finally:
+        _preflight_scan.close()
 
     results: list[tuple[Path, str, ArtifactRecord, bool]] = []
     touched_paths: list[str] = []

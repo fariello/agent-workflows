@@ -2731,11 +2731,14 @@ class FlaglessConfirmationRefusalTests(StatusSetTestBase):
 
     def test_interactive_commit_prompt_behavior(self):
         a, b = self._two_plan_set()
-        with patch(
-            "agent_workflows.git_commit_helper._is_interactive", return_value=True
-        ), patch(
-            "agent_workflows.git_commit_helper._prompt", return_value=False
-        ) as mock_prompt:
+        with (
+            patch(
+                "agent_workflows.git_commit_helper._is_interactive", return_value=True
+            ),
+            patch(
+                "agent_workflows.git_commit_helper._prompt", return_value=False
+            ) as mock_prompt,
+        ):
             rc = cli.main(
                 ["ipd", "set", "approved", "guardset", "--dir", str(self.repo_root)]
             )
@@ -2743,9 +2746,12 @@ class FlaglessConfirmationRefusalTests(StatusSetTestBase):
             mock_prompt.assert_called_once()
 
         c, d = self._two_plan_set(id_prefix="ge")
-        with patch(
-            "agent_workflows.git_commit_helper._is_interactive", return_value=True
-        ), patch("agent_workflows.git_commit_helper._prompt") as mock_prompt:
+        with (
+            patch(
+                "agent_workflows.git_commit_helper._is_interactive", return_value=True
+            ),
+            patch("agent_workflows.git_commit_helper._prompt") as mock_prompt,
+        ):
             rc = cli.main(
                 [
                     "ipd",
@@ -5005,6 +5011,114 @@ class RefusalMessagePolishAndGateTests(StatusSetTestBase):
         self.assertIn(
             "  - Work-Kind is still the 'unresolved' scaffold sentinel", out_prio
         )
+
+
+class StatusSetScanCoalescingTests(StatusSetTestBase):
+    """Behavioral regression tests for inventory and pre-flight scan coalescing."""
+
+    def _stamp_schema_v2(self) -> None:
+        cfg_dir = self.repo_root / ".aw" / "config"
+        cfg_dir.mkdir(parents=True, exist_ok=True)
+        (cfg_dir / "project.json").write_text(
+            json.dumps({"metadata_schema": 2}) + "\n", encoding="utf-8"
+        )
+
+    def test_inventory_unindexed_files_do_not_trigger_quadratic_cached_state_scans(
+        self,
+    ):
+        from agent_workflows import meta_cli, selectors, status_set
+
+        self._stamp_schema_v2()
+        # Create tracked plans and build the SQLite cache.
+        self.create_plan(
+            "20261204-demo-01-trk001-one.ipd.md",
+            "trk001",
+            "demo",
+            status="reviewed",
+        )
+        self.create_plan(
+            "20261204-demo-02-trk002-two.ipd.md",
+            "trk002",
+            "demo",
+            status="reviewed",
+        )
+        meta_cli.index_rebuild(self.repo_root)
+
+        # Add unindexed markdown files (not in SQLite) to reproduce the miss path.
+        untracked_dir = self.repo_root / ".aw" / "records" / "prompts" / "untracked"
+        untracked_dir.mkdir(parents=True, exist_ok=True)
+        for idx in range(5):
+            (
+                untracked_dir / f"20261204-note-{idx:02d}-u0000{idx}-note.prompt.md"
+            ).write_text(
+                f"---\nid: u0000{idx}\nstatus: draft\n---\n# Prompt {idx}\n",
+                encoding="utf-8",
+            )
+
+        with (
+            patch.object(
+                status_set,
+                "_cached_state_for_path",
+                wraps=status_set._cached_state_for_path,
+            ) as spy_cached,
+            patch.object(
+                artifact_meta, "query", wraps=artifact_meta.query
+            ) as spy_query,
+        ):
+            records = status_set.inventory_all_artifacts(self.repo_root)
+
+        found_ids = {r.id6 for r in records if r.id6}
+        self.assertIn("trk001", found_ids)
+        self.assertIn("trk002", found_ids)
+        for idx in range(5):
+            self.assertIn(f"u0000{idx}", found_ids)
+        self.assertEqual(spy_cached.call_count, 0)
+        self.assertLessEqual(spy_query.call_count, 1)
+        self.assertIsNone(selectors.current_scan_cache())
+
+    def test_run_set_command_coalesces_freshness_scans_and_closes_scope(self):
+        from agent_workflows import meta_cli, selectors
+
+        self._stamp_schema_v2()
+        self.create_plan(
+            "20261204-demo-01-scn001-one.ipd.md",
+            "scn001",
+            "demo",
+            status="draft",
+        )
+        self.create_plan(
+            "20261204-demo-02-scn002-two.ipd.md",
+            "scn002",
+            "demo",
+            status="draft",
+        )
+        meta_cli.index_rebuild(self.repo_root)
+
+        buf = io.StringIO()
+        with (
+            patch("sys.stdout", buf),
+            patch.object(
+                artifact_meta,
+                "check_freshness",
+                wraps=artifact_meta.check_freshness,
+            ) as spy_fresh,
+        ):
+            rc = cli.main(
+                [
+                    "set",
+                    "to-review",
+                    "scn001",
+                    "scn002",
+                    "--dry-run",
+                    "--dir",
+                    str(self.repo_root),
+                ]
+            )
+        self.assertEqual(rc, 0)
+        self.assertIn("scn001", buf.getvalue())
+        self.assertIn("scn002", buf.getvalue())
+        self.assertLessEqual(spy_fresh.call_count, 1)
+        self.assertIsNone(selectors.current_scan_cache())
 
 
 if __name__ == "__main__":
