@@ -114,3 +114,86 @@ Tier: standard.
 
 - ELIGIBLE: qpvem9 (reviewed; APPROVE WITH REVISIONS APPLIED; PR-001..PR-007 FIXED)
 - NOT REVIEWED: (none)
+
+
+## Round 2
+
+This re-review ran non-interactively in an isolated review-sweep lane worktree (run `run-20261204T173856Z-3292167`, HEAD `5951589ae`). The target plan `.aw/records/plans/pending/20261121-ujxi56-01-qpvem9-skip-legacy-agents-docs-readme-md-in-layout-migration-and-ve.ipd.md` was committed and unmodified on entry, so no pre-review snapshot commit was made. `aw ipd lint --phase author --agent` returned `clean` (`0` findings) before edits, and `aw ipd lint --phase review-finalize --agent` returned `clean` (`0` findings) after edits.
+
+Re-verification against current HEAD `5951589ae` (post-`metadata-v2` cutover) checked `agent_workflows/layout_inventory.py`, `agent_workflows/layout_migration.py`, `agent_workflows/engine.py`, `tests/test_layout_inventory.py`, `tests/test_layout_migration.py`, `tests/test_awphysical_tools.py`, `tests/test_m0001_layout_stage.py`, `tests/test_cli.py`, and `tests/slow_allowlist.txt`, and ran an in-memory scratch probe of the `E-03` fixture:
+
+- **The bug still reproduces and the fix still passes post-`metadata-v2`.** Running `cli.main(["install", str(repo), "--to-aw", "--yes"])` on the `E-03` fixture unpatched returned `install_rc=0`, `.aw/records/docs` present, `attention_valid=False`, and `attention --check` exit `1`. With `E-01`'s classification branch applied in memory, `install_rc=0`, `.aw/records/docs` absent, `.agents/docs` absent, `.aw/records/README.md` present, `git ls-files` empty for `.aw/workflow-artifacts` and `workflow-artifacts`, `git check-ignore -v` attributed to `.aw/.gitignore:59:/workflow-artifacts/`, `attention_valid=True` (`violations=[]`), and `attention --check` exit `0`.
+- **Gate status shifted since Round 1.** `tests/test_runner_resume_clears_stop.py` now passes (`13 passed`, `0 unlisted slow tests`). `aw check all --agent` exits `1` with `11` errors (none at a `scope_paths` file or at `qpvem9`). `python3 -m mypy agent_workflows/layout_inventory.py` passes (`Success: no issues found in 1 source file`), and the repository now enforces mypy via pre-commit and the lane integration gate.
+
+`AW-TIER: standard`
+`AW-REVIEW: DONE`
+
+### Step T
+
+1. No: no spec, CLI flag, output format, or config key changes. Migration output for one legacy file aligns with the existing `20260817-3nao8m-01` layout.
+2. No: `agent_workflows/layout_inventory.py` is not a listed guard module, though its output informs what `remove` deletes.
+3. No: 4 E-items in 3 task groups, one production module.
+4. Yes: `scope_paths` in `.aw/records/meta/qpvem9.jsonl` lists all four touched files.
+5. Yes, partly: under `remove` the migration deletes an unmodified tracked `.agents/docs/README.md` after backing it up.
+
+Tier: standard.
+
+### Proofreading
+
+#### Changes
+
+| Location | Old text summary | New text summary | Reason |
+|---|---|---|---|
+| Concern | Called `0hdqbw` an "approved dependency" and used legacy `Work-Kind`/`Priority`/`Blocks-Release` labels | Cites `0hdqbw` as executed (`f4792a7e4`) and uses `metadata-v2` field names (`work_kind`, `priority`, `blocks_release`) | PR-010 |
+| E-04 | Claimed `tests/test_runner_resume_clears_stop.py` has 3 failing tests (`rryabb`/`z6wodh`) and `aw check all` has 12 errors; lacked `mypy`; left stray `E-NEW` scaffold line; cited `- Scope-Paths:` | Adds `python3 -m mypy agent_workflows/layout_inventory.py` as command 3; drops stale `rryabb` failure and 12-error claims; removes stray `E-NEW` line; references `scope_paths` via `aw show qpvem9` | PR-008, PR-009, PR-010 |
+| Project conventions, F-03, Proposed changes 4, Deferred, Scope check, OQ-01, Approval and execution gate | Cited legacy `- Scope-Paths:`, `- Status:`, `- Item-Dependencies:`, `- Blocks-Release:`, `- From-Backlog:` bullets and `0hdqbw`'s old `pending/` path | References `metadata-v2` fields in `.aw/records/meta/qpvem9.jsonl` (`aw show qpvem9`), updates `OQ-01` path to `.aw/records/plans/executed/...0hdqbw...ipd.md`, and adds `mypy` in Proposed changes 4 | PR-009, PR-010 |
+| Required tests / validation, V-04 | Lacked `mypy`; repeated stale `rryabb` `make test-all` failure claim | Adds `python3 -m mypy agent_workflows/layout_inventory.py` and its required evidence line; keeps `make test-all` out of scope as a release-gate run without the stale failure claim | PR-008, PR-009 |
+
+#### Issues
+
+- None remaining. `aw ipd lint --phase review-finalize --agent` returned `clean` (`0` findings), and the plan contains no em or en dashes.
+
+### Step R1
+
+- Checked: every cited symbol still exists at HEAD `5951589ae` (`layout_inventory.classify_item`, `_AGENTS_RECORD_SUBDIRS`, `_RECORDS_SUBPATH_REWRITES`, `_flatten_records_subpath`, `build_migration_map` line 955 `if not preserve_in_place:`, `MigrationManager.execute_migration`, `apply_embedded_stage_one`, `project_stage_one_to_scratch`, `_handle_leftovers`, `_is_removable_leftover`, `commit_paths`, `_summarize_planned_groups`, `_perform_move_untracked`, `engine.collect_scaffold_members`, `engine.ensure_plans_readmes`, `engine.ARTIFACTS_DIR`, `InstallMigrationResidueSweepTests.test_agents_readme_disposition_per_leftover_mode`, `test_every_legacy_agents`, `test_e03_infrastructure`, `Order15CliTests::test_install_legacy_repo_to_aw_flag`, spec `20260817-3nao8m-01`, and executed plan `0hdqbw`).
+- Found: stale `tests/test_runner_resume_clears_stop.py` failure and `12 errors` count in `E-04` and `Required tests / validation` (PR-008); stale `0hdqbw` `pending/` path in `OQ-01`, stale `approved dependency` wording in `Concern`, legacy body-bullet metadata syntax after `metadata-v2` cutover, and a leftover `E-NEW` scaffold line after `E-04` (PR-010).
+
+### Step R2
+
+- Checked: E/V bijection remains 4/4 (`E-01`..`E-04` -> `V-01`..`V-04`), `highest_e_allocated: 04` unchanged, dependency graph `E-01 -> E-02, E-03 -> E-04` acyclic, `from_backlog: ujxi56`, `blocks_release: next`, `item_dependencies: [executed:0hdqbw]`, and `scope_paths` unchanged and complete.
+- Found: `E-04`, `Required tests / validation`, and `V-04` omitted `python3 -m mypy agent_workflows/layout_inventory.py`, which is now gated by pre-commit and lane integration (PR-009).
+
+### Step R3
+
+- Checked: `MigrationManager` leftover handling and rollback paths are unchanged at HEAD `5951589ae`; no new destructive, subprocess, network, or untrusted-input surface introduced. No security finding.
+
+### Step R4
+
+- Checked (simplicity and tests): the two-site `layout_inventory.py` change remains minimal and clean; `E-02` and `E-03` test observable outcomes with zero source-reading assertions; the live scratch probe confirmed `E-03` passes end-to-end post-`metadata-v2`.
+
+### Step S5
+
+- Checked: no human-owned open question blocks `qpvem9`. `OQ-01` and `OQ-02` remain resolved. Routing arbitrary non-`README.md` user files under `.agents/docs/` remains explicitly deferred per backlog `ujxi56`.
+
+### Pass 2
+
+- Re-read the revised plan after applying all Round 2 edits: zero em/en dashes, zero leftover `E-NEW` or stale `rryabb`/`z6wodh`/`12 errors` text, zero stale `pending/` path for `0hdqbw`, zero legacy body-bullet metadata references outside `OQ-01`/`OQ-02`'s required `- Status: resolved` subfields, and `aw ipd lint --phase review-finalize --agent` returned `clean` (`0` findings).
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+|---|---|---|---|---|---|---|---|---|
+| PR-008 | MEDIUM | IN-SCOPE | R1/V accuracy | `python3 -m pytest tests/test_runner_resume_clears_stop.py` passed (`13 passed`); `aw check all --agent` at `5951589ae` reported `11` errors (none at a `scope_paths` file or `qpvem9`) | `E-04` and `Required tests / validation` cited stale Round-1 gate facts (`tests/test_runner_resume_clears_stop.py` 3 failures under `rryabb`/`z6wodh`, and `12 errors` in `aw check all`). | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Removed the stale `rryabb` failure and 12-error count claims; kept baseline-and-compare for `aw check all --agent` and release-gate rationale for excluding `make test-all`. |
+| PR-009 | MEDIUM | IN-SCOPE | G executability | `CHANGELOG.md` documents the `mypy` pre-commit hook and lane integration gate; `python3 -m mypy agent_workflows/layout_inventory.py` passed (`0` issues) | `E-04`, `Required tests / validation`, and `V-04` did not run `mypy` on the modified production module before committing. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Added `python3 -m mypy agent_workflows/layout_inventory.py` to `E-04`, `Proposed changes`, `Required tests / validation`, and `V-04`. |
+| PR-010 | LOW | IN-SCOPE | R1 references / post-cutover drift | `0hdqbw` is in `.aw/records/plans/executed/`; `qpvem9` migrated to `metadata-v2` (`.aw/records/meta/qpvem9.jsonl`); line 72 had `Add further leaves as - [ ] E-NEW...` | `Concern` still called `0hdqbw` approved, `OQ-01` still cited `pending/...0hdqbw...`, multiple sections cited legacy `- Scope-Paths:` / `- Status:` body bullets, and a stray scaffold boilerplate line remained after `E-04`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated `Concern` and `OQ-01` to executed `0hdqbw`, aligned metadata references to `metadata-v2` (`aw show qpvem9`), and removed the stray `E-NEW` boilerplate line. |
+
+### Decisions
+
+| ID | Question | Chosen | Alternatives considered | Basis | Reversible |
+|---|---|---|---|---|---|
+| D-4 | Should `E-04` gate on `make test-all` now that `tests/test_runner_resume_clears_stop.py` passes? | No: keep `make test-all` out of scope as a release-gate run, and drop the stale `rryabb` failure claim | Require `make test-all` in `E-04` (rejected: thorough-tier suite belongs to the release gate, not a single bug-fix plan, and `E-04` already runs the affected slow suites explicitly with `-o addopts=""`) | PR-008 measurement and Round 1 D-1 rationale | yes |
+
+### Plans reviewed and not reviewed
+
+- ELIGIBLE: qpvem9 (reviewed Round 2; APPROVE WITH REVISIONS APPLIED; PR-008..PR-010 FIXED)
+- NOT REVIEWED: (none)
