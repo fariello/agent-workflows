@@ -1,6 +1,6 @@
 ---
 id: gftvh6
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/gftvh6.jsonl; use `aw show gftvh6`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Lock in aw install --no-interactive never prompting on a terminal with regression tests
@@ -28,9 +28,9 @@ The behavior is already correct on HEAD (see Step 0), so this plan adds no produ
 
 ```mermaid
 flowchart TD
-    A["aw install REPO --no-interactive [--dry-run]"] --> B["cli early-flag parse sets interactive_override = False (cli.py:21199-21207)"]
-    B --> C["term.set_interactive_override(False) (cli.py:21330)"]
-    C --> D["install_wizard.collect_policy_interactive (install_wizard.py:987)"]
+    A["aw install REPO --no-interactive [--dry-run]"] --> B["cli.py early-flag parse sets interactive_override = False"]
+    B --> C["term.set_interactive_override(False)"]
+    C --> D["install_wizard.collect_policy_interactive"]
     D --> E{"interactive is False, or get_interactive_override() is False, or AW_NONINTERACTIVE / CI set?"}
     E -->|"Yes (added by rznd0q, 90132cb4f)"| F["resolve_policy_noninteractive: no input() call"]
     E -->|No| G["AW Policy Update Checkpoint prompt"]
@@ -43,12 +43,12 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Regression tests
 
-- [ ] E-01 Create `tests/test_install_no_interactive_tty.py` with `pytestmark = pytest.mark.core` (as in `tests/test_runner_shared.py:58`), so the bare routine gate runs it. Import `_isolate_env`, `_make_modern_aw_repo`, `_FakeTTYStdin`, `_fail_input`, `_snapshot_tree`, and `_git_status_porcelain` from `tests/test_install_dry_run_noninteractive.py`; importing helpers from a sibling test module is an existing convention (for example `tests/test_agy_runipd_cli.py:23`). In each test, call `_isolate_env(monkeypatch, tmp_path, clear_ci=True)` so `CI` and `AW_NONINTERACTIVE` cannot make the test pass on their own, set `sys.stdin` to `_FakeTTYStdin()`, and call `cli.main([...])` under `redirect_stdout` and `redirect_stderr` into one buffer. Cases, parametrized where noted: (a) for `extra` in `["--no-interactive"]` and `["--no-interactive", "--dry-run"]`, with `builtins.input` patched to `_fail_input`, `cli.main(["install", str(repo), *extra])` returns 0, the output does not contain `AW Policy Update Checkpoint`, `_snapshot_tree(repo / ".aw")` equals its value before the call, and `_git_status_porcelain(repo)` is empty; (b) a control with no flag: patch `builtins.input` to record each prompt and answer `y` to the first and `n` to every later one, call `cli.main(["install", str(repo)])`, and assert that the first recorded prompt contains `Keep current policy and proceed?`. Case (b) proves that the simulated TTY reaches the checkpoint, so case (a) is not vacuous.
+- [ ] E-01 Create `tests/test_install_no_interactive_tty.py` with `pytestmark = pytest.mark.core` (as in `tests/test_runner_shared.py`), so the bare routine gate runs it. Import `_isolate_env`, `_make_modern_aw_repo`, `_FakeTTYStdin`, `_fail_input`, `_snapshot_tree`, and `_git_status_porcelain` from `tests/test_install_dry_run_noninteractive.py`; importing helpers from a sibling test module is an existing convention (for example `tests/test_agy_runipd_cli.py`). In each test, call `_isolate_env(monkeypatch, tmp_path, clear_ci=True)` so `CI` and `AW_NONINTERACTIVE` cannot make the test pass on their own, set `sys.stdin` to `_FakeTTYStdin()`, and call `cli.main([...])` under `redirect_stdout` and `redirect_stderr` into one buffer. Cases, parametrized where noted: (a) for `extra` in `["--no-interactive"]` and `["--no-interactive", "--dry-run"]`, with `builtins.input` patched to `_fail_input`, `cli.main(["install", str(repo), *extra])` returns 0, the output does not contain `AW Policy Update Checkpoint`, `_snapshot_tree(repo / ".aw")` equals its value before the call, and `_git_status_porcelain(repo)` is empty; (b) a control with no flag: patch `builtins.input` to record each prompt and answer `y` to the first and `n` to every later one, call `cli.main(["install", str(repo)])`, and assert that the first recorded prompt contains `Keep current policy and proceed?`. Case (b) proves that the simulated TTY reaches the checkpoint, so case (a) is not vacuous.
   - Depends on: none
   - Expected outcome: Three test cases exist and pass on unmodified HEAD. The review ran cases (a) without `--dry-run` and (b) by hand at `005bd41ed` and observed exactly these outcomes: (a) returned 0 with no checkpoint, an unchanged `.aw/` tree, and a clean `git status`; (b) recorded `Keep current policy and proceed? [Y/n/review] ` as its first prompt.
   - Execution state: pending
 
-- [ ] E-02 In the same file, add a real-PTY test, parametrized over `extra` in `["--no-interactive"]` and `["--no-interactive", "--dry-run"]`. Skip it when `os.name == "nt"`. Build the repository with `_make_modern_aw_repo` and an isolated `HOME`, `AW_HOME`, `XDG_CONFIG_HOME`, and `XDG_DATA_HOME` under `tmp_path`, and copy `os.environ` into the child environment with `CI` and `AW_NONINTERACTIVE` removed and `AW_NO_REEXEC=1` set. Open a PTY with `pty.openpty()` and start `[sys.executable, "-m", "agent_workflows", "install", str(repo), *extra]` with `subprocess.Popen`, with stdin, stdout, and stderr all on the PTY's child end, `cwd` set to the repository root of the test checkout (`Path(__file__).resolve().parents[1]`), and `close_fds=True`. Close the child end in the parent, then drain the parent end with `select` until end of file or a 30-second deadline, as `tests/test_agent_turn_noninteractive_pty.py::AgentChildEnvNonInteractiveTests.test_offer_commit_under_real_pty_does_not_prompt_when_agent_child_env_set` does (lines 76-110); the drain matters because macOS PTYs can lose output once the child end closes. If the deadline passes, kill the process and fail with the drained output. Assert that the process exited before the deadline with code 0, and that the output contains neither `Keep current policy and proceed?` nor `AW Policy Update Checkpoint`.
+- [ ] E-02 In the same file, add a real-PTY test, parametrized over `extra` in `["--no-interactive"]` and `["--no-interactive", "--dry-run"]`. Skip it when `os.name == "nt"`. Build the repository with `_make_modern_aw_repo` and an isolated `HOME`, `AW_HOME`, `XDG_CONFIG_HOME`, and `XDG_DATA_HOME` under `tmp_path`, and copy `os.environ` into the child environment with `CI` and `AW_NONINTERACTIVE` removed and `AW_NO_REEXEC=1` set. Open a PTY with `pty.openpty()` and start `[sys.executable, "-m", "agent_workflows", "install", str(repo), *extra]` with `subprocess.Popen`, with stdin, stdout, and stderr all on the PTY's child end, `cwd` set to the repository root of the test checkout (`Path(__file__).resolve().parents[1]`), and `close_fds=True`. Close the child end in the parent, then drain the parent end with `select` until end of file or a 30-second deadline, as `tests/test_agent_turn_noninteractive_pty.py::AgentChildEnvNonInteractiveTests.test_offer_commit_under_real_pty_does_not_prompt_when_agent_child_env_set` does; the drain matters because macOS PTYs can lose output once the child end closes. If the deadline passes, kill the process and fail with the drained output. Assert that the process exited before the deadline with code 0, and that the output contains neither `Keep current policy and proceed?` nor `AW Policy Update Checkpoint`.
   - Depends on: E-01
   - Expected outcome: Two test cases exist and pass on unmodified HEAD. The review ran both commands by hand on a real PTY at `005bd41ed`: each exited 0 in 0.3 seconds without the checkpoint text. The same harness with no flag reached the checkpoint and was still waiting at a 40-second timeout, which shows the harness reproduces the reported hang.
   - Execution state: pending
@@ -60,16 +60,16 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Expected outcome: All five cases pass. `git diff --stat` for this plan lists a production file only if a case failed first, and that failing output is pasted in V-03.
   - Execution state: pending
 
-- [ ] E-04 Add one bullet to `CHANGELOG.md` under `## 2.0.0 (pending)`, in the existing `- Fixed:` style and with no em or en dashes: `- Fixed: \\`aw install --no-interactive\\` (with or without \\`--dry-run\\`) no longer waits at the \\`Keep current policy and proceed?\\` prompt when run in a terminal.` First search `CHANGELOG.md` for `Keep current policy`; if an entry for this fix already exists, add nothing and record that in V-04.
+- [ ] E-04 Add one bullet to `CHANGELOG.md` under `## 2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state`, in the existing `- Fixed:` style and with no em or en dashes: `- Fixed: \`aw install --no-interactive\` (with or without \`--dry-run\`) no longer waits at the \`Keep current policy and proceed?\` prompt when run in a terminal.` First search `CHANGELOG.md` for `Keep current policy`; if an entry for this fix already exists, add nothing and record that in V-04.
   - Depends on: E-03
   - Expected outcome: Exactly one bullet describes the fix, and `git diff -- CHANGELOG.md` shows no other change.
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
 
-- The plan as first written targeted a change that had already landed. Measured at `005bd41ed`:
-  - `install_wizard.collect_policy_interactive` (`agent_workflows/install_wizard.py:987`) already has the keyword-only `interactive: Optional[bool] = None` and `dry_run: bool = False` parameters (lines 1001-1002). Lines 1008-1012 compute `forced_noninteractive` from `interactive is False`, `term.get_interactive_override() is False`, and `term.is_forced_noninteractive()`, and any of them sends the call to `resolve_policy_noninteractive` (line 1022). `git log -L` attributes this to `90132cb4f` ("rznd0q: preserve dry-run and non-interactive invariants in legacy aw install"), and the executed `rznd0q` plan's E-01 names this plan as the sibling it stays compatible with.
-  - `agent_workflows/cli.py` never needs to pass `interactive=` (the call at lines 9709-9721 does not). The CLI's early-flag parser turns `--no-interactive` into `interactive_override = False` (lines 21199-21207) and sets it process-wide with `term.set_interactive_override` (line 21330), which `collect_policy_interactive` reads. `ctx.interactive`, which the original E-02 named, does not exist in `cli.py`.
+- The plan as first written targeted a change that had already landed. Measured at `005bd41ed` and re-verified at `c4af73ebc`:
+  - `agent_workflows/install_wizard.py::collect_policy_interactive` already has the keyword-only `interactive: Optional[bool] = None` and `dry_run: bool = False` parameters. It computes `forced_noninteractive` from `interactive is False`, `agent_workflows/term.py::get_interactive_override() is False`, and `agent_workflows/term.py::is_forced_noninteractive()`, and any of them routes the call to `agent_workflows/install_wizard.py::resolve_policy_noninteractive`. `git log -L` attributes this to `90132cb4f` ("rznd0q: preserve dry-run and non-interactive invariants in legacy aw install"), and the executed `rznd0q` plan's E-01 names this plan as the sibling it stays compatible with.
+  - `agent_workflows/cli.py` never needs to pass `interactive=` to `collect_policy_interactive`. The CLI's early-flag parser turns `--no-interactive` into `interactive_override = False` and sets it process-wide with `agent_workflows/term.py::set_interactive_override` (saving and restoring the prior override around `main`), which `collect_policy_interactive` reads. `ctx.interactive`, which the original E-02 named, does not exist in `agent_workflows/cli.py`.
 - Probes at `005bd41ed`, run with `AW_NO_REEXEC=1`, `CI` and `AW_NONINTERACTIVE` unset, and an isolated `HOME`: on an installed repository with a simulated TTY stdin, `cli.main(["install", repo, "--no-interactive"])` returned 0 with no prompt, an unchanged `.aw/` tree, and a clean `git status`. Without the flag, the first prompt was `Keep current policy and proceed? [Y/n/review] `. On a real PTY, `--no-interactive` and `--no-interactive --dry-run` each exited 0 in 0.3 seconds. The PTY output of the first ended `aborted; nothing changed.`, and the second ended `[DRY RUN] No changes written to filesystem or Git state.`. With no flag, the PTY run was still waiting at the checkpoint after 40 seconds.
 - Existing coverage in `tests/test_install_dry_run_noninteractive.py` (10 tests, all passing at review, none marked `core`): the CLI `--dry-run --no-interactive` cases on legacy repositories, an interactive-TTY `--dry-run` case, and the direct `collect_policy_interactive` matrix (lines 301-397, including `interactive=False` and `set_interactive_override(False)` on a TTY). It has no CLI case for `--no-interactive` without `--dry-run` and no real-PTY case. Because it is not `core`-marked, the bare routine gate skips it.
 - The original Required tests glob `tests/test_install_wizard*.py` matches no file, and bare `python3 -m pytest <file>` hides per-test lines. Use `-o addopts=""` with explicit files.
@@ -97,15 +97,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Carrier-Evidence: .aw/records/backlog/done/20261117-o2or8a-01-o2or8a-install-project-json-preview-and-staging.backlog.md
 - Marking the existing `tests/test_install_dry_run_noninteractive.py` as `core`. Those tests belong to executed plan `rznd0q`, and changing the core tier's membership and time budget is a separate decision. E-01 and E-02 put the cases this bug needs into the core tier.
   - Carrier-Declined: the new core-marked module covers this bug's regression; tier changes for other plans' tests are outside it.
-- Sibling `qw9i5p` cites this plan's rationale ("both plans edit `agent_workflows/install_wizard.py`") for its `executed:gftvh6` dependency, and its Required tests use the same glob `tests/test_install_wizard*.py`, which matches no file. That file is outside this plan's Scope-Paths (finding F6).
-  - Carrier: qw9i5p
-- Orchestrator `p2zmjs` describes this child as "Thread `ctx.interactive` into `install_wizard.collect_policy_interactive`" (child table row 01) and its E-01 expected outcome as a code change. That file is outside this plan's Scope-Paths (finding F7).
-  - Carrier: p2zmjs
 
 ## Scope check
 
 - Over-scope: none. One test module, one changelog line, and production edits only if a test fails.
-- Under-scope: corrected at review. The original E-01 and E-02 added a parameter that already exists and passed a `ctx.interactive` value that does not exist. The original tests did not cover the non-dry-run spelling or a real PTY, and the user-visible fix had no release note (findings F1, F3, F5).
+- Under-scope: corrected at review. The original E-01 and E-02 added a parameter that already exists and passed a `ctx.interactive` value that does not exist. The original tests did not cover the non-dry-run spelling or a real PTY, and the user-visible fix had no release note (findings F1, F3, F5). Sibling `qw9i5p` and orchestrator `p2zmjs` have already been updated to align with this regression-lock scope and precise test commands.
 
 ## Required tests / validation
 
@@ -136,12 +132,12 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: Paste `git diff --stat -- agent_workflows/install_wizard.py agent_workflows/cli.py`. If it is empty, paste the first passing run of `python3 -m pytest -o addopts="" -v tests/test_install_no_interactive_tty.py`. If it is not empty, paste the failing run before the change, the diff, the passing run after it, and `make typecheck` with 0 errors. Then paste the summary line of `python3 -m pytest -o addopts="" -q tests/test_install_dry_run_noninteractive.py tests/test_stdin_interactive.py` with 0 failed.
+  - Required evidence: Paste `git diff --stat -- agent_workflows/install_wizard.py agent_workflows/cli.py`. If it is empty, paste the first passing run of `python3 -m pytest -o addopts="" -v tests/test_install_no_interactive_tty.py`. If it is not empty, paste the failing run before the change, the diff, the passing run after it, and `make typecheck` with 0 errors. Then paste the summary line of `python3 -m pytest -o addopts="" -q tests/test_install_dry_run_noninteractive.py tests/test_stdin_interactive.py` with 0 failed and 0 errors.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-04 validates E-04
-  - Required evidence: Paste `git diff -- CHANGELOG.md` showing exactly one added `- Fixed:` line under `## 2.0.0 (pending)` with no em or en dash, or paste the existing entry found by the search. Paste the `aw sanitize --agent` result record with status not `fail`.
+  - Required evidence: Paste `git diff -- CHANGELOG.md` showing exactly one added `- Fixed:` line under `## 2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` with no em or en dash, or paste the existing entry found by the search. Paste the `aw sanitize --agent` JSONL result record with `"exit": 0` and `"outcome"` not `"fail"` or `"error"`.
   - Observed evidence:
   - Result: pending
 
@@ -150,4 +146,9 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required. Four E-items: two groups of tests in one new module, a conditional fix, and one changelog line.
 
-This plan must reach `approved` before execution. Execute inside an isolated worktree, commit only `Scope-Paths` files via `aw commit gftvh6 -- <paths>`, paste actual command output into each `V-*` Observed evidence block, and finalize via `aw ipd finalize gftvh6`.
+Execution contract:
+- Approval and open questions: this plan must reach `approved` with all blocking open questions resolved before execution.
+- Scope fence: `Scope-Paths` declares `tests/test_install_no_interactive_tty.py`, `agent_workflows/install_wizard.py`, `agent_workflows/cli.py`, `CHANGELOG.md`, and this plan file. Justify any out-of-scope edit with `--scope-reason` and acknowledge any unmodified declared path (expected: `--scope-ack agent_workflows/install_wizard.py --scope-ack agent_workflows/cli.py` when all five tests pass on unmodified HEAD) at finalize; stop only for genuinely unsafe conditions (such as an unresolvable concurrent-edit conflict or missing prerequisite symbols), not for a scope-boundary question.
+- Honesty and evidence: paste actual runner and command output into each `V-*` Observed evidence block; never claim a check passed without running it.
+- Commits and push: execute inside an isolated worktree, commit path-scoped through `aw commit gftvh6 -- <paths>`, and never push without an explicit human request.
+- Lifecycle transition: every executed plan must complete the `aw ipd finalize gftvh6` lifecycle transition (never hand-roll `git mv` to `.aw/records/plans/executed/`). When run by a runner (`aw oc run` / `aw agy run`), commit the code changes and updated checklist/evidence and leave `aw ipd finalize gftvh6` to the runner; when executed standalone outside a runner, run `aw ipd finalize gftvh6` after all `E-*` and `V-*` items are complete.
