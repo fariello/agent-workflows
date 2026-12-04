@@ -76,6 +76,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Carrier: 3xwbvs
 - Review-staleness clearing on human approval and `aw show stale-reviews --diff` core renderer: implemented by prerequisite IPD `9ifwdx`.
   - Carrier: 9ifwdx
+  - Carrier-Evidence: .aw/records/plans/executed/20261122-rereviewux-01-9ifwdx-clear-review-staleness-on-human-approval-and-add-aw-show-sta.ipd.md
 - Relocating/renaming `aw reviews record` and removing top-level `aw reviews` completely before 2.0.0: tracked separately in follow-up backlog `pqqqzf` (its `cxxmyv` gate has now executed).
   - Carrier: pqqqzf
 
