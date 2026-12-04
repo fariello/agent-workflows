@@ -1,6 +1,6 @@
 ---
 id: k6s16e
-status: reviewed
+status: superseded
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/k6s16e.jsonl; use `aw show k6s16e`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add MNCuVCu-CuVCuMN ID allocator, issuance gate, and mnemonic set ID enforcement

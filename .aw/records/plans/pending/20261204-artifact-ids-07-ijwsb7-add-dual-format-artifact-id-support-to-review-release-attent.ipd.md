@@ -1,0 +1,142 @@
+---
+id: ijwsb7
+status: to-review
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/ijwsb7.jsonl; use `aw show ijwsb7`; agents read .aw/AGENT_QUICKSTART.md -->
+# IPD: Add dual-format artifact ID support to review, release, attention, plan, and citation callees
+
+> Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
+
+## Concern
+
+Direct runtime callees of `check_engine`, `ipd_lint`, `attention`, and `completion` (`review_findings.py`, `reviews.py`, `ipd_set_plan.py`, `releases.py`, `attention.py`, `plans.py`, and `spec_citations.py`) still enforce six-character `ID6_RE` / `is_valid_id6` or hardcoded `[0-9a-z]{6}` checks that reject the current `MNCuVCu-CuVCuMN` artifact ID format (where `M` is an ASCII digit in `1-9`, `N` is an ASCII digit in `0-9`, `Cu` is a lowercase ASCII consonant excluding `l` (`bcdfghjkmnpqrstvwxyz`), and `V` is a lowercase ASCII vowel (`aeiou`), for example `43bim-tox82`, spec `2aqq1c` R1).
+
+## Scope
+
+Update read and validation sites in `agent_workflows/review_findings.py`, `agent_workflows/reviews.py`, `agent_workflows/ipd_set_plan.py`, `agent_workflows/releases.py` (read sites only; minting at `_create_release_preview` is owned by Order 15 `s2hrcv`), `agent_workflows/attention.py`, `agent_workflows/plans.py`, and `agent_workflows/spec_citations.py` to use `artifact_core` dual-format helpers from `k4c3jb`, with behavioral core tests in `tests/test_artifact_id_callees.py` (8 work files). EXCLUDES spec/backlog/lifecycle readers (`lqmca6`), remaining tree/hook/diagnostic readers (`99gqto`, `cwo5ru`), and release minting (`s2hrcv`).
+
+## Goal
+
+Ensure review lookup/recording, plan-set dependency parsing, release reading/outcome resolution, `aw attention` scanning, plan companion lookup, and code-to-spec citation checks accept both `MNCuVCu-CuVCuMN` (`43bim-tox82`) and legacy six-character (`[0-9a-z]{6}`) artifact IDs without regressions (spec `2aqq1c` R1, R4.1, R4.3, R5.1-R5.3, AC-1, AC-2, AC-3).
+
+## Detailed Implementation Checklist (TODO)
+
+Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Right-sizing rule: write for a modest executor that cannot hold much in its head. Each E-item is one step (one concern, about one file, executable in one focused pass) and its V-item names each unit it covers with its own check; a plan stays at about 5 E-items and 8 work Scope-Paths, else split it into more child plans (guidance, `IPD-Z603`). Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
+
+### Task group 1: Dual-format direct callees
+
+- [ ] E-01 Update `agent_workflows/review_findings.py`, `agent_workflows/reviews.py`, `agent_workflows/ipd_set_plan.py`, and `agent_workflows/plans.py` to accept both canonical artifact ID forms via `artifact_core.is_valid_artifact_id` (spec `2aqq1c` R1, R5.1-R5.3, AC-1):
+  - `agent_workflows/review_findings.py`: replace `_core.ID6_RE.fullmatch` in `_cached_subject_review_files` (lines 948, 963) and `_cached_gate_review_in_reviews_table` (line 1181) with `_core.is_valid_artifact_id`.
+  - `agent_workflows/reviews.py`: replace `_core.ID6_RE.fullmatch` in `_resolve_selector_paths` (line 230, also normalizing explicit lookup tokens via `artifact_core.normalize_artifact_id_lookup` so compact `43BIMTOX82` resolves) and `record_review` (line 655) with `_core.is_valid_artifact_id`.
+  - `agent_workflows/ipd_set_plan.py`: replace `_core.is_valid_id6` in `_dep_tokens` (line 315) with `_core.is_valid_artifact_id`.
+  - `agent_workflows/plans.py`: replace `_core.is_valid_id6` in `_resolve_companion_state` (line 145) with `_core.is_valid_artifact_id`.
+  - Depends on: none
+  - Expected outcome: Review queries, `aw reviews record`, plan-set dependency graphs, and plan companion lookups resolve `43bim-tox82` and legacy six-character IDs identically while rejecting malformed IDs.
+  - Execution state: pending
+
+- [ ] E-02 Update `agent_workflows/releases.py` (read sites only), `agent_workflows/attention.py`, and `agent_workflows/spec_citations.py` to accept both canonical artifact ID forms (spec `2aqq1c` R1, R4.1, R4.3, R5.1-R5.3, AC-1, AC-2):
+  - `agent_workflows/releases.py`: switch `_read_release_fields` (line 72), `_release_fields_from_state` (line 163), `_read_release_state` (line 224), `_read_artifact_state_for_path` (line 312), `resolve_release_outcome` (line 592, using `normalize_artifact_id_lookup` / `is_valid_artifact_id` instead of `ID6_RE.match`), and `_declared_blocks_release` (line 919) to `artifact_core.is_valid_artifact_id` (leaving `_create_release_preview` minting for `s2hrcv`).
+  - `agent_workflows/attention.py`: switch `_scan_db_first` (line 1302), `_add` (line 4470), `_extract_dependency_id6s` (line 4480), and `_run_with_scan_once` (lines 7520, 7574) from `core.ID6_RE.fullmatch` / `core.is_valid_id6` to `core.is_valid_artifact_id`; replace `_ID6_IN_NAME_RE = re.compile(r"-([0-9a-z]{6})-")` (line 4402) with `artifact_naming.parse_clustered_prefix` or `re.compile(rf"-({core.ARTIFACT_ID_PATTERN})-", re.ASCII)` so `43bim-tox82` is never truncated at its internal hyphen.
+  - `agent_workflows/spec_citations.py`: replace local `_ID6_RE = re.compile(r"\b([a-z0-9]{6})\b")` (line 67) and `core.is_valid_id6` in `stale_spec_anchors` (lines 220, 267, 307, 319, 338, 343, 350) with `artifact_core.is_valid_artifact_id` and `artifact_core.iter_artifact_ids_in_text` so code/docstring/comment references to `43bim-tox82` specs are tracked without false-matching unbroken hex strings.
+  - Depends on: E-01
+  - Expected outcome: `aw attention`, release resolution, and spec-citation staleness checks handle mixed-format `43bim-tox82` and `id6` repositories cleanly.
+  - Execution state: pending
+
+- [ ] E-03 Add behavioral core tests in `tests/test_artifact_id_callees.py` (`pytestmark = pytest.mark.core`, fast in-process, zero `inspect`/`ast` checks per `GUIDING_PRINCIPLES.md` P16) covering mixed-format `43bim-tox82` and legacy `id6` records across `review_findings`, `reviews`, `ipd_set_plan`, `releases` (reads and `resolve_release_outcome`), `attention` (DB-first scan, dependency extraction, filename ID extraction), `plans`, and `spec_citations.stale_spec_anchors`, plus rejection of malformed IDs (`03bim-tox82`, `43lim-tox82`, `43BIM-TOX82`, trailing newline) (spec `2aqq1c` R1, R4.1, R4.3, R5.1-R5.3, AC-1, AC-2).
+  - Depends on: E-02
+  - Expected outcome: All tests in `tests/test_artifact_id_callees.py` pass deterministically under the `core` tier.
+  - Execution state: pending
+
+- [ ] E-04 Run static, leak, targeted pytest, and full core-suite verification across the declared work `scope_paths`: `ruff check` and `ruff format --check` on the 8 work files, `python3 -m mypy agent_workflows`, `aw check-local-leaks`, the targeted pytest suite in `## Required tests / validation`, and bare `python3 -m pytest` (spec `2aqq1c` AC-1, AC-2, AC-3).
+  - Depends on: E-03
+  - Expected outcome: Static checks, leak checks, targeted callee tests, and the core pytest suite pass cleanly.
+  - Execution state: pending
+
+## Project conventions discovered (Step 0)
+
+- `agent_workflows/attention.py::_ID6_IN_NAME_RE` matches `-([0-9a-z]{6})-`, which splits hyphenated `MNCuVCu-CuVCuMN` IDs; replacing it with `ARTIFACT_ID_PATTERN` (`re.ASCII`) or `parse_clustered_prefix` preserves the full `43bim-tox82` token.
+- `agent_workflows/releases.py` owns both read paths (updated here) and `_create_release_preview` minting (deferred to Order 15 `s2hrcv` once the allocator lands in Order 13 `ffuujj`).
+- `agent_workflows/spec_citations.py` extracts spec IDs from Python docstrings and comments via `_ID6_RE`; switching to `artifact_core.iter_artifact_ids_in_text` avoids matching 10-character hex hashes.
+
+## Findings
+
+| Finding | Evidence | Impact on this plan |
+| --- | --- | --- |
+| Seven direct check/attention/review/release callees enforce six-character `id6` only | `review_findings._cached_subject_review_files`, `reviews._resolve_selector_paths`, `ipd_set_plan._dep_tokens`, `releases._read_release_fields`, `attention._ID6_IN_NAME_RE`, `plans._resolve_companion_state`, `spec_citations.stale_spec_anchors` | Update all seven modules to consume `artifact_core` dual-format helpers from `k4c3jb` |
+
+## Proposed changes (ordered, validatable)
+
+```mermaid
+flowchart TD
+    A["review_findings, reviews, ipd_set_plan, plans: switch ID6 checks to is_valid_artifact_id"] --> B["releases reads, attention, spec_citations: dual-format readers and extractors"]
+    B --> C["tests/test_artifact_id_callees.py: mixed-format behavioral core tests"]
+    C --> D["Validation: ruff, mypy, check-local-leaks, targeted pytest, bare pytest"]
+```
+
+1. Switch six-character guards in `review_findings.py`, `reviews.py`, `ipd_set_plan.py`, and `plans.py` to `artifact_core` dual-format helpers.
+2. Update `releases.py` read sites, `attention.py` scan/filename/dependency checks, and `spec_citations.py` anchor extraction.
+3. Add `tests/test_artifact_id_callees.py` and run static, leak, targeted, and core-suite validation.
+
+## Deferred / out of scope (with reason)
+
+- Spec, backlog, authoring, lifecycle, and plan-index read sites: owned by Order 08 (`lqmca6`).
+  - Carrier: lqmca6
+- Release ID minting (`releases.py::_create_release_preview`): owned by Order 15 (`s2hrcv`).
+  - Carrier: s2hrcv
+
+## Scope check
+
+- Over-scope: none. Bounded to 8 work files (7 production modules + 1 test file); no minting behavior changes.
+- Under-scope: none. All seven direct callee modules are covered in full on their read/validation paths.
+
+## Required tests / validation
+
+- `python3 -m pytest -v tests/test_artifact_id_callees.py tests/test_attention.py tests/test_releases.py tests/test_readers_review_modules.py`
+- `ruff check` and `ruff format --check` on `agent_workflows/review_findings.py`, `agent_workflows/reviews.py`, `agent_workflows/ipd_set_plan.py`, `agent_workflows/releases.py`, `agent_workflows/attention.py`, `agent_workflows/plans.py`, `agent_workflows/spec_citations.py`, and `tests/test_artifact_id_callees.py`
+- `python3 -m mypy agent_workflows`
+- `aw check-local-leaks`
+- Bare `python3 -m pytest`
+
+## Spec / documentation sync
+
+- Spec and CLI help updates are owned by Order 16 (`lgh4yc`).
+
+## Open questions
+
+None blocking.
+
+## Validation and cross-check (verify before reporting done)
+
+Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result (which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
+
+- [ ] V-01 validates E-01
+  - Required evidence: paste passing test nodes from `tests/test_artifact_id_callees.py` and `tests/test_readers_review_modules.py` proving `review_findings`, `reviews` (including compact `43BIMTOX82` selector lookup), `ipd_set_plan._dep_tokens`, and `plans._resolve_companion_state` accept `43bim-tox82` and legacy `id6` while rejecting malformed IDs (spec `2aqq1c` R1, R5.1-R5.3, AC-1).
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-02 validates E-02
+  - Required evidence: paste passing output from `python3 -m pytest -v tests/test_attention.py tests/test_releases.py` plus test nodes in `tests/test_artifact_id_callees.py` proving `releases` reads/`resolve_release_outcome`, `attention` (`_scan_db_first`, `_ID6_IN_NAME_RE`, `_extract_dependency_id6s`), and `spec_citations.stale_spec_anchors` handle `43bim-tox82` and legacy `id6` cleanly (spec `2aqq1c` R1, R4.1, R4.3, R5.1-R5.3, AC-1, AC-2).
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-03 validates E-03
+  - Required evidence: paste `python3 -m pytest -v tests/test_artifact_id_callees.py` showing every test node PASSED (0 failed) under `@pytest.mark.core` (spec `2aqq1c` AC-1, AC-2), and `rg -n "^(import|from) (inspect|ast)\b" tests/test_artifact_id_callees.py` returning exit 1.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-04 validates E-04
+  - Required evidence: paste passing output of `ruff check` and `ruff format --check` on all 8 work files, `python3 -m mypy agent_workflows`, `aw check-local-leaks`, the targeted pytest pass, and the summary line of bare `python3 -m pytest` (spec `2aqq1c` AC-1, AC-2, AC-3).
+  - Observed evidence:
+  - Result: pending
+
+## Approval and execution gate
+
+- Size assessment: standard
+- Cohesion rationale: not required
+
+Execution contract:
+1. **Approval & prerequisite gate:** Execute only after human approval (`status: approved`), governing spec `2aqq1c` approval, and `executed:a7amz0` reached `executed` on disk.
+2. **Scope fence:** Limit all edits to declared `scope_paths` (recorded in `.aw/records/meta/ijwsb7.jsonl`, inspected with `aw show ijwsb7`). Any necessary extra path or omitted declared path must be justified via `--scope-reason` / `--scope-ack` at finalize time.
+3. **Validation honesty (hard MUST):** Paste actual post-final-edit command output into every `V-01..V-04` `Observed evidence:` field after re-running every required check. Never mark a `V-*` item `pass` from memory or before the final edit.
+4. **Isolation, commit, and push hygiene:** Do all editing, test runs, and commits inside an isolated git worktree (never edit directly on `main`). Commit only modified paths through `aw commit ijwsb7 -- <paths>` (never raw `git commit`, `git add -A`, `-a`, or `--no-verify`), and never push, tag, or release without an explicit human directive.
+5. **Lifecycle transition (conditional ownership):** When run under a runner (`aw oc run` / `aw agy run`), the runner owns the terminal transition to `.aw/records/plans/executed/`; do NOT run `aw ipd finalize` or `git mv` into `executed/`. In a standalone (non-runner) execution after all `E-*` are `performed` and all `V-*` are `pass`, finalize via `aw ipd finalize ijwsb7 --apply` (never raw `git mv`).

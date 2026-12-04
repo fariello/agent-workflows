@@ -1,6 +1,6 @@
 ---
 id: 1k9mzr
-status: reviewed
+status: superseded
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/1k9mzr.jsonl; use `aw show 1k9mzr`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add opt-in artifact ID enablement preflight, mixed-format rehearsal, and docs sync

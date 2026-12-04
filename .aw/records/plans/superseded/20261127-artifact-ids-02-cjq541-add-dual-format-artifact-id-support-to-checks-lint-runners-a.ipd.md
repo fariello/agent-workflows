@@ -1,6 +1,6 @@
 ---
 id: cjq541
-status: reviewed
+status: superseded
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/cjq541.jsonl; use `aw show cjq541`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add dual-format artifact ID support to checks, lint, runners, and CLI

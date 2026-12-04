@@ -1,6 +1,6 @@
 ---
 id: 2mbc20
-status: reviewed
+status: superseded
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/2mbc20.jsonl; use `aw show 2mbc20`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Adopt AceLM artifact IDs
