@@ -1,6 +1,6 @@
 ---
 id: lmlji2
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/lmlji2.jsonl; use `aw show lmlji2`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Orchestrate verb-first top-level CLI commands and unified aw show views
@@ -9,19 +9,22 @@ status: to-review
 
 ## Concern
 
-Deliver verb-first top-level CLI commands (`aw rev`/`review`, `aw exec`, `aw plan`/`grad`/`graduate`, `aw approve`), Antigravity (`agy`) + OpenCode (`oc`) dispatch parity, per-state runner profile routing with single-host `PATH` fallback, unified read-only `aw show` views, and removal of `aw reviews decisions` (keeping `aw reviews record` intact through `metastore` cutover `cxxmyv` until `pqqqzf`) per spec `ogd2nv` Sections 2-4 (`i8dc07`; `ogd2nv` R-15 `aw validate` deferred to backlog `2hssxe`).
+Deliver verb-first top-level CLI commands (`aw rev`/`review`, `aw exec`, `aw plan`/`grad`/`graduate`, `aw approve`), Antigravity (`agy`) + OpenCode (`oc`) native `as <profile>` dispatch parity, per-state runner profile routing with single-host `PATH` fallback, unified read-only `aw show` views, and removal of `aw reviews decisions` (keeping `aw reviews record` intact until follow-up backlog `pqqqzf`; cutover `cxxmyv` has now executed) per spec `ogd2nv` Sections 2-4 (`i8dc07`; `ogd2nv` R-15 `aw validate` deferred to backlog `2hssxe`).
 
 ## Scope
 
-Coordinate Orders 01 through 03 of Set `cliverbs`: Order 01 (`m7jcis`) adds per-state default profile routing, single-host `PATH` fallback, and host-neutral `aw profile`; Order 02 (`p06t7i`) unifies read-only views under `aw show` (`stale-reviews`, `review-decisions`, `graduation`, `board`, `history` matching durable `aw show <id6> --history`, `runs`, `artifact`) and removes `aw reviews decisions` while keeping `aw reviews record` intact through `metastore` cutover `cxxmyv` (full `aw reviews` retirement deferred to `pqqqzf`); Order 03 (`xocj8i`) adds the Antigravity (`agy`) dispatch adapter and `agy_runipd.py` `as <profile>` support (`E-06`), enables `--action execute`, adds the four verb-first top-level CLI commands (`rev`/`review`, `exec`, `plan`/`grad`/`graduate`, `approve`), updates completions/declarations/conformance/docs/`CHANGELOG.md`, and performs whole-Set verification (`E-05`/`V-05`; standalone `--action validate` and `aw validate` deferred to backlog `2hssxe`). This orchestrator performs no code edits itself.
+Coordinate Orders 01 through 03 of Set `cliverbs` (this orchestrator performs no code edits itself):
+1. Order 01 (`m7jcis`): adds per-state default profile routing, single-host `PATH` fallback, and host-neutral `aw profile`.
+2. Order 02 (`p06t7i`): unifies read-only views under `aw show` (`stale-reviews`, `review-decisions`, `graduation`, `board`, `history` matching durable `aw show <id6> --history`, `runs`, `artifact`) and removes `aw reviews decisions` while keeping `aw reviews record` intact until follow-up backlog `pqqqzf`.
+3. Order 03 (`xocj8i`): adds native `agy_runipd.py` `as <profile>` + `runner_profiles.resolve` support and simplifies `run_dispatch.py::_dispatch_agy` to match `_dispatch_opencode` (`E-06`), enables `--action execute`, adds the four verb-first top-level CLI commands (`rev`/`review`, `exec`, `plan`/`grad`/`graduate`, `approve`), updates completions/declarations/conformance/docs/`CHANGELOG.md`, and performs whole-Set verification (`E-05`/`V-05`; standalone `--action validate` and `aw validate` deferred to backlog `2hssxe`).
 
 ## Goal
 
-Deliver the verb-first CLI (`review`/`rev`, `exec`, `plan`/`grad`/`graduate`, `approve`), Antigravity (`agy`) + OpenCode (`oc`) dispatch parity, and unified `aw show` surface specified in `ogd2nv` Sections 2-4 (excluding deferred R-15 `aw validate`, tracked in backlog `2hssxe`) by sequencing Orders 01 (`m7jcis`), 02 (`p06t7i`), and 03 (`xocj8i`) and retiring this orchestrator once all three children reach `executed`.
+Deliver the verb-first CLI (`review`/`rev`, `exec`, `plan`/`grad`/`graduate`, `approve`), Antigravity (`agy`) + OpenCode (`oc`) native `as <profile>` dispatch parity, and unified `aw show` surface specified in `ogd2nv` Sections 2-4 (excluding deferred R-15 `aw validate`, tracked in backlog `2hssxe`) by sequencing Orders 01 (`m7jcis`), 02 (`p06t7i`), and 03 (`xocj8i`) and retiring this orchestrator once all three children reach `executed`.
 
 ```mermaid
 flowchart LR
-    C01["Order 01: m7jcis (per-state profiles + PATH fallback + aw profile)"] --> C03["Order 03: xocj8i (agy dispatch adapter + top-level verbs + completions + Set verification)"]
+    C01["Order 01: m7jcis (per-state profiles + PATH fallback + aw profile)"] --> C03["Order 03: xocj8i (native agy as-profile parity + top-level verbs + completions + Set verification)"]
     C02["Order 02: p06t7i (unified aw show views + remove aw reviews decisions)"] --> C03
     C03 --> O00["Order 00: lmlji2 (orchestrator retirement)"]
 ```
@@ -34,17 +37,17 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - [ ] E-01 CONFIRM m7jcis REACHED executed
   - Depends on: none
-  - Expected outcome: Child plan `m7jcis` (Order 01) has landed in `.aw/records/plans/executed/` with `- Status: executed`, providing per-state runner profile routing, single-host `PATH` fallback, and host-neutral `aw profile` (`ogd2nv` R-07, R-08).
+  - Expected outcome: Child plan `m7jcis` (Order 01) has landed in `.aw/records/plans/executed/` with `status: executed` (inspected with `aw show m7jcis`), providing per-state runner profile routing, single-host `PATH` fallback, and host-neutral `aw profile` (`ogd2nv` R-07, R-08).
   - Execution state: pending
 
 - [ ] E-02 CONFIRM p06t7i REACHED executed
   - Depends on: none
-  - Expected outcome: Child plan `p06t7i` (Order 02) has landed in `.aw/records/plans/executed/` with `- Status: executed`, consolidating read-only views under `aw show` (`stale-reviews`, `review-decisions`, `graduation`, `board`, `history` matching durable `aw show <id6> --history`, `runs`, `artifact`) and removing `aw reviews decisions` while keeping `aw reviews record` intact through `metastore` cutover `cxxmyv` (deferred retirement in `pqqqzf`, `ogd2nv` R-09..R-11).
+  - Expected outcome: Child plan `p06t7i` (Order 02) has landed in `.aw/records/plans/executed/` with `status: executed` (inspected with `aw show p06t7i`), consolidating read-only views under `aw show` (`stale-reviews`, `review-decisions`, `graduation`, `board`, `history` matching durable `aw show <id6> --history`, `runs`, `artifact`) and removing `aw reviews decisions` while keeping `aw reviews record` intact until follow-up backlog `pqqqzf` (`ogd2nv` R-09..R-11).
   - Execution state: pending
 
 - [ ] E-03 CONFIRM xocj8i REACHED executed
   - Depends on: E-01, E-02
-  - Expected outcome: Child plan `xocj8i` (Order 03) has landed in `.aw/records/plans/executed/` with `- Status: executed`, adding the Antigravity (`agy`) dispatch adapter and `agy_runipd.py` `as <profile>` support (`E-06`), enabling `--action execute`, exposing `aw rev`/`review`, `aw exec`, `aw plan`/`grad`/`graduate`, and `aw approve`, updating shell completions/declarations/conformance/docs/`CHANGELOG.md`, and passing whole-Set verification (`E-05`/`V-05`, `ogd2nv` R-07, R-12..R-14, R-16; `aw validate` / R-15 deferred to `2hssxe`).
+  - Expected outcome: Child plan `xocj8i` (Order 03) has landed in `.aw/records/plans/executed/` with `status: executed` (inspected with `aw show xocj8i`), adding native `agy_runipd.py` `as <profile>` + `runner_profiles.resolve` support and simplified `run_dispatch.py::_dispatch_agy` parity (`E-06`), enabling `--action execute`, exposing `aw rev`/`review`, `aw exec`, `aw plan`/`grad`/`graduate`, and `aw approve`, updating shell completions/declarations/conformance/docs/`CHANGELOG.md`, and passing whole-Set verification (`E-05`/`V-05`, `ogd2nv` R-07, R-12..R-14, R-16; `aw validate` / R-15 deferred to `2hssxe`).
   - Execution state: pending
 
 ## Child IPDs, sequence, and dependencies
@@ -52,18 +55,18 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 | Order | Id | File | What it does | Depends on |
 |---|---|---|---|---|
 | 01 | `m7jcis` | `20261122-cliverbs-01-m7jcis-add-per-state-runner-profile-routing-path-host-fallback-and.ipd.md` | Extends `runner_profiles.py` and `run_dispatch.py` with per-state default profile config/CLI control (`graduate`/`plan`, `review`, `execute`, `validate`), single-host `PATH` fallback, and host-neutral `aw profile`. | none |
-| 02 | `p06t7i` | `20261122-cliverbs-02-p06t7i-unify-read-only-views-under-aw-show-and-remove-aw-reviews-fo.ipd.md` | Adds reserved `aw show` views (`stale-reviews`, `review-decisions`, `graduation`, `board`, `history` matching durable `aw show <id6> --history`, `runs`) plus `aw show artifact <selector>` escape hatch, and removes `aw reviews decisions` while keeping `aw reviews record` intact until post-cutover backlog `pqqqzf`. | `executed:e36q6r`, `executed:9ifwdx` |
-| 03 | `xocj8i` | `20261122-cliverbs-03-xocj8i-add-verb-first-top-level-cli-commands-review-exec-grad-appro.ipd.md` | Adds the Antigravity (`agy`) dispatch adapter and `agy_runipd.py` `as <profile>` support (`E-06`), enables `--action execute`, adds `aw rev`/`review`, `aw exec`, `aw plan`/`grad`/`graduate`, and `aw approve` (TTY auto-attest vs non-TTY `--by-human --message`), updates completions/declarations/conformance/docs/`CHANGELOG.md`, and performs whole-Set verification (`E-05`/`V-05`; `aw validate` deferred to `2hssxe`). | `executed:m7jcis`, `executed:p06t7i`, `executed:e36q6r` |
+| 02 | `p06t7i` | `20261122-cliverbs-02-p06t7i-unify-read-only-views-under-aw-show-and-remove-aw-reviews-fo.ipd.md` | Adds reserved `aw show` views (`stale-reviews`, `review-decisions`, `graduation`, `board`, `history` matching durable `aw show <id6> --history`, `runs`) plus `aw show artifact <selector>` escape hatch, and removes `aw reviews decisions` while keeping `aw reviews record` intact until follow-up backlog `pqqqzf`. | `executed:e36q6r`, `executed:9ifwdx` |
+| 03 | `xocj8i` | `20261122-cliverbs-03-xocj8i-add-verb-first-top-level-cli-commands-review-exec-grad-appro.ipd.md` | Adds native `agy_runipd.py` `as <profile>` + `runner_profiles.resolve` support and simplifies `run_dispatch.py::_dispatch_agy` (`E-06`), enables `--action execute`, adds `aw rev`/`review`, `aw exec`, `aw plan`/`grad`/`graduate`, and `aw approve` (TTY auto-attest vs non-TTY `--by-human --message`), updates completions/declarations/conformance/docs/`CHANGELOG.md`, and performs whole-Set verification (`E-05`/`V-05`; `aw validate` deferred to `2hssxe`). | `executed:m7jcis`, `executed:p06t7i`, `executed:e36q6r` |
 
 ## Completion criteria (the whole Set is done only when)
 
 - Per-state default profile routing, single-host `PATH` fallback, and host-neutral `aw profile` satisfy spec `ogd2nv` R-07, R-08, and AC-04. Owner: `m7jcis`.
 - Unified read-only `aw show` views (`review-decisions`, durable `history`) and removal of `aw reviews decisions` (keeping `aw reviews record` intact until `pqqqzf`) satisfy spec `ogd2nv` R-09 through R-11 and AC-05. Owner: `p06t7i`.
-- Antigravity (`agy`) + OpenCode (`oc`) dispatch parity, verb-first top-level commands (`review`/`rev`, `exec`, `plan`/`grad`/`graduate`, `approve`), completions, declarations, conformance, docs, `CHANGELOG.md`, and whole-Set verification satisfy spec `ogd2nv` R-07, R-12 through R-14, R-16, and AC-06 (excluding deferred R-15 `aw validate`, tracked in backlog `2hssxe`). Owner: `xocj8i`.
+- Antigravity (`agy`) + OpenCode (`oc`) native `as <profile>` dispatch parity, verb-first top-level commands (`review`/`rev`, `exec`, `plan`/`grad`/`graduate`, `approve`), completions, declarations, conformance, docs, `CHANGELOG.md`, and whole-Set verification satisfy spec `ogd2nv` R-07, R-12 through R-14, R-16, and AC-06 (excluding deferred R-15 `aw validate`, tracked in backlog `2hssxe`). Owner: `xocj8i`.
 
 ## Cross-IPD validation
 
-- End-to-end verification combining normalized selectors (`e36q6r`), per-state profile routing (`m7jcis`), unified `aw show` views (`p06t7i`), Antigravity (`agy`) + OpenCode (`oc`) dispatch parity (`xocj8i` `E-06` / `V-06`), and all four shipped verb-first top-level commands (`review`/`rev`, `exec`, `plan`/`grad`/`graduate`, `approve`) while confirming `aw run`, `aw oc`, `aw agy`, and `aw set` remain unbroken is performed by `xocj8i` (`E-05` / `V-05`).
+- End-to-end verification combining normalized selectors (`e36q6r`), per-state profile routing (`m7jcis`), unified `aw show` views (`p06t7i`), Antigravity (`agy`) + OpenCode (`oc`) native `as <profile>` dispatch parity (`xocj8i` `E-06` / `V-06`), and all four shipped verb-first top-level commands (`review`/`rev`, `exec`, `plan`/`grad`/`graduate`, `approve`) while confirming `aw run`, `aw oc`, `aw agy`, and `aw set` remain unbroken is performed by `xocj8i` (`E-05` / `V-05`).
 
 ## Deferred / out of scope (with reason)
 
@@ -73,7 +76,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Carrier: 3xwbvs
 - Review-staleness clearing on human approval and `aw show stale-reviews --diff` core renderer: implemented by prerequisite IPD `9ifwdx`.
   - Carrier: 9ifwdx
-- Relocating/renaming `aw reviews record` and removing top-level `aw reviews` completely before 2.0.0: deferred until after the `metastore` cutover (`cxxmyv`) lands.
+- Relocating/renaming `aw reviews record` and removing top-level `aw reviews` completely before 2.0.0: tracked separately in follow-up backlog `pqqqzf` (its `cxxmyv` gate has now executed).
   - Carrier: pqqqzf
 
 ## Scope check
@@ -94,17 +97,17 @@ None; all five open questions in backlog item `i8dc07` were resolved by the main
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result, name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: Confirmed path `.aw/records/plans/executed/20261122-cliverbs-01-m7jcis-add-per-state-runner-profile-routing-path-host-fallback-and.ipd.md` with `- Status: executed` and all V-items `pass` (`ogd2nv` AC-04).
+  - Required evidence: Confirmed path `.aw/records/plans/executed/20261122-cliverbs-01-m7jcis-add-per-state-runner-profile-routing-path-host-fallback-and.ipd.md` with `status: executed` (inspected with `aw show m7jcis`) and all V-items `pass` (`ogd2nv` AC-04).
   - Observed evidence:
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: Confirmed path `.aw/records/plans/executed/20261122-cliverbs-02-p06t7i-unify-read-only-views-under-aw-show-and-remove-aw-reviews-fo.ipd.md` with `- Status: executed` and all V-items `pass` (`ogd2nv` AC-05).
+  - Required evidence: Confirmed path `.aw/records/plans/executed/20261122-cliverbs-02-p06t7i-unify-read-only-views-under-aw-show-and-remove-aw-reviews-fo.ipd.md` with `status: executed` (inspected with `aw show p06t7i`) and all V-items `pass` (`ogd2nv` AC-05).
   - Observed evidence:
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: Confirmed path `.aw/records/plans/executed/20261122-cliverbs-03-xocj8i-add-verb-first-top-level-cli-commands-review-exec-grad-appro.ipd.md` with `- Status: executed` and all V-items (`V-01..V-06`) `pass`, including whole-Set verification output in `V-05` (`ogd2nv` AC-06, excluding deferred R-15 `aw validate` in `2hssxe`).
+  - Required evidence: Confirmed path `.aw/records/plans/executed/20261122-cliverbs-03-xocj8i-add-verb-first-top-level-cli-commands-review-exec-grad-appro.ipd.md` with `status: executed` (inspected with `aw show xocj8i`) and all V-items (`V-01..V-06`) `pass`, including whole-Set verification output in `V-05` (`ogd2nv` AC-06, excluding deferred R-15 `aw validate` in `2hssxe`).
   - Observed evidence:
   - Result: pending
 
@@ -113,12 +116,12 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-Execute (retire) only after human approval (`- Status: approved`, recorded with `aw set approved lmlji2 --by-human`) is recorded and all three children (`m7jcis`, `p06t7i`, `xocj8i`) have reached `- Status: executed` in `.aw/records/plans/executed/`.
+Execute (retire) only after human approval (`status: approved` in `.aw/records/meta/lmlji2.jsonl`, recorded with `aw set approved lmlji2 --by-human` and inspected with `aw show lmlji2`) is recorded and all three children (`m7jcis`, `p06t7i`, `xocj8i`) have reached `status: executed` in `.aw/records/plans/executed/`.
 
 Resolved questions: all five `i8dc07` questions and all four child-review questions (`p06t7i` `OQ-01`/`OQ-02`, `xocj8i` `OQ-01`/`OQ-02`) are resolved by the maintainer; none open.
 
-Scope fence: this orchestrator declares only itself in `- Scope-Paths:` and performs no code edits. If an out-of-scope edit proves necessary, make it and justify it at finalize with `--scope-reason <path>`; acknowledge any declared path left unmodified with `--scope-ack <path>`.
+Scope fence: `.aw/records/meta/lmlji2.jsonl` (`scope_paths`, inspected with `aw show lmlji2`) declares only this orchestrator plan and performs no code edits. If an out-of-scope edit proves necessary, make it and justify it at finalize with `--scope-reason <path>`; acknowledge any declared path left unmodified with `--scope-ack <path>`.
 
-Honesty rule: confirm each child's actual executed file path, `- Status: executed`, and passing `V-*` evidence on disk before recording `V-01..V-03` as `pass`; never claim completion of an unexecuted child.
+Honesty rule: confirm each child's actual executed file path, `status: executed` (via `aw show <id6>`), and passing `V-*` evidence on disk before recording `V-01..V-03` as `pass`; never claim completion of an unexecuted child.
 
 Commits and lifecycle: commit only paths changed for this plan using `aw commit lmlji2 -- <paths>`; never `git add -A`, bare `git add`, or `git commit -a`, and never push. Never hand-roll a `git mv` of this plan into `.aw/records/plans/executed/`. Lifecycle transition is mandatory on completion with conditional ownership: when running inside a managed runner (`aw oc run` or `aw agy run`), the runner retires this orchestrator to `.aw/records/plans/executed/` automatically once every child in `## Child IPDs` is `executed` on disk (spending no agent turn); when retiring standalone outside a managed runner, run `aw ipd finalize lmlji2 --actor <agent/model> --message "<summary>" --apply`.
