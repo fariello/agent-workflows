@@ -1,6 +1,6 @@
 ---
 id: sz4h5i
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/sz4h5i.jsonl; use `aw show sz4h5i`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix load_legacy_review round parsing to match anchored headings and preserve sparse rounds
