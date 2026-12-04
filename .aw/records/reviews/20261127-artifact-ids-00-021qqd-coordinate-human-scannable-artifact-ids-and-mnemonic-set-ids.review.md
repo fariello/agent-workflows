@@ -125,3 +125,83 @@ None remaining.
 | ID | Question | Chosen | Alternatives considered | Basis | Reversible |
 |---|---|---|---|---|---|
 | D-02 | How to finalize `021qqd` after the maintainer chose Option 1 on `OQ-01` (`05-021qqd-a1-artifact-ids-set-coverage-gaps`)? | Mark `OQ-01` `resolved`, mark `F-04` `REPLAN`, record the full unified Set breakdown (`02a`..`02e`, `03b`) in Round 2, refresh `aw ipd coverage 021qqd` on the clean four-child body, and record gate verdict `REJECT - NEEDS REPLAN` with `--readiness no-go` and status `reviewed` | Leave `021qqd` with `coverage-fail` (blocks `aw ipd set reviewed` and fails the review-sweep orchestrator gate with `IPD-REVIEW-ORCHESTRATOR-READY`) or mark `go-pending-approval` (would authorize executing an incomplete four-child Set) | Maintainer answer 2026-12-04 (`Option 1`) + `cjq541` Option 2 (`4fe6d570a`) + `orchestrator_readiness.py` + `steps/s7-finalize.md` | yes |
+
+## Round 3
+
+This re-review ran non-interactively in the isolated review-sweep lane worktree `review-sweep-run-20261204T164412Z-3161101` after the 2026-12-04 Set `artifact-ids` replanning expanded `021qqd` to 13 active child plans (`k4c3jb`, `a7amz0`, `mj97x8`, `ijwsb7`, `lqmca6`, `99gqto`, `cwo5ru`, `rgh871`, `2rijnq`, `ffuujj`, `rk33e8`, `s2hrcv`, `lgh4yc`) and retired superseded plans `cjq541`, `k6s16e`, and `1k9mzr`. The plan was tracked and unchanged, so the pre-review snapshot commit was skipped. Before edits, `aw ipd lint --phase author --agent` returned `clean` (exit 0, 0 findings) and `aw ipd coverage 021qqd` returned `Orchestrator 021qqd is ready for review.`. The review read `021qqd`, `.aw/records/meta/021qqd.jsonl`, governing spec `2aqq1c` (`.aw/records/specs/reviewed/20261127-2aqq1c-01-2aqq1c-human-scannable-artifact-ids-and-mnemonic-setids.spec.md`, R1-R6, AC-1-AC-8), all 13 active child plans and their metadata logs and review records, the 3 superseded child plans, prerequisites `63ib9r` (`executed`), `3xwbvs` (`reviewed`), and `92ujfc` (`reviewed`), and ran a full static scan across `agent_workflows/**/*.py` for `is_valid_id6`, `ID6_RE`, `ID6_WORD_RE`, `mint_id6`, `generate_id6`, `[0-9a-z]{6}`, and `[a-z0-9]{6}`.
+
+### Proofreading
+
+#### Changes
+
+| Location | Old text summary | New text summary | Reason |
+|---|---|---|---|
+| `E-01..E-13`, `## Child IPDs`, `V-01..V-13` | Traced `R5.1-R5.3` and `R4.2` without citing spec `2aqq1c` `AC-7` or `AC-8`; `s2hrcv` row omitted `ipd_authoring` and test alignment | Added qualified `AC-7` on `R5.1-R5.3` / `lgh4yc` rows and `AC-8` on `R4.2` / `lgh4yc` rows; updated `s2hrcv` row to reflect `ipd_authoring` and test alignment | Spec `2aqq1c` AC-1..AC-8 full trace (`PR-001`) and accuracy against reviewed `s2hrcv` (`PR-002`) |
+| `## Deferred / out of scope`, `## Scope check` | Claimed every child has `<= 8` work files; omitted `m0001_*` exclusion and `oc_runipd`/`agy_runipd` re-export inheritance | Stated accurately that 12 of 13 children stay at `<= 8` work files while reviewed `s2hrcv` holds 11 work files, noted `oc_runipd`/`agy_runipd` re-exports under `mj97x8`, and added `Carrier-Declined` entry for pre-v2 `m0001_*` migration modules | Factual accuracy and whole-repo coverage honesty (`PR-002`, `PR-003`) |
+| `## Approval and execution gate` item 1 | Omitted runner `--ack-spec-edits` note for Order 16 (`lgh4yc`) | Noted `--ack-spec-edits` (spec `1g4i1t`) when dispatching the full Set under a runner because `lgh4yc` updates three implemented `.spec.md` files | Operational accuracy (`PR-004`) |
+
+#### Issues
+
+| ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
+|---|---|---|---|---|---|
+| (none) | | | | | |
+
+### Step T
+
+Skipped: `021qqd` is an Order-00 orchestrator (`plan_role: orchestrator` in `.aw/records/meta/021qqd.jsonl`), not rated by Check T per spec `k3yx72` Section 5.1 (`--review-depth orchestrator`).
+
+### Step R1
+
+- Checked: `021qqd`, `.aw/records/meta/021qqd.jsonl`, spec `2aqq1c`, prerequisites `63ib9r` (`executed`), `3xwbvs` (`reviewed`), `92ujfc` (`reviewed`), all 13 active child plans' filenames/orders/statuses/dependencies/scope paths, all 3 superseded plans (`cjq541`, `k6s16e`, `1k9mzr` in `plans/superseded/`), and all `agent_workflows/**/*.py` ID6/mint occurrences.
+- Confirmed Round 2 `F-04` is closed: all ~28 previously unowned consumer modules, all 5 remaining minting modules, and `check.setid-mnemonic` are now owned by `a7amz0..s2hrcv`. The only remaining `agent_workflows/**/*.py` modules matching `ID6_RE|is_valid_id6|mint_id6|generate_id6|[0-9a-z]{6}` outside child `scope_paths` are `oc_runipd.py` and `agy_runipd.py` (which re-export `runner_shared.ID6_RE`, verified by `mj97x8`) and the one-time pre-v2 migration modules `migrations/m0001_*.py` (strictly prerequisite to `id10` enablement per spec `2aqq1c` R6.3).
+- PR-002: `## Scope check` still claimed every child plan had `<= 8` work files, whereas reviewed child `s2hrcv` now holds 11 work files (adding `ipd_authoring.py` and 3 aligned test files during its review). Fixed in `## Scope check`, `E-12`, and `## Child IPDs`.
+- PR-003: Added explicit `Carrier-Declined` exclusion for `migrations/m0001_*.py` and noted `oc_runipd`/`agy_runipd` re-export inheritance.
+
+### Step R2
+
+- Checked: `IPD-S407` typed child-tracking row conformance (`E-01..E-13` all `CONFIRM <id> REACHED executed`), `IPD-S408` orchestrator review readiness (`aw ipd coverage 021qqd`), `E-01..E-13` / `V-01..V-13` bijection, `## Child IPDs` table parity with `runner_shared.read_set_membership(repo, "artifact-ids")`, `scope_paths` (plan file only), `item_dependencies`, and the five-clause execution contract.
+- PR-001: Added missing qualified `2aqq1c` `AC-7` and `AC-8` citations across `E-01..E-13`, `## Child IPDs`, and `V-01..V-13` so all eight acceptance criteria (`AC-1..AC-8`) of spec `2aqq1c` are traced.
+- PR-004: Added the `--ack-spec-edits` (spec `1g4i1t`) operational note to Execution contract item 1 for child `lgh4yc` (Order 16).
+- Post-edit verification: `aw ipd coverage 021qqd` returned `Orchestrator 021qqd is ready for review.` (fresh pass recorded in `.aw/records/meta/021qqd.jsonl`) and `aw ipd lint --phase review-finalize --agent` returned `clean` (exit 0, 0 findings).
+
+### Step R7
+
+- Checked: Cross-Set consistency across all 13 active children (`k4c3jb`, `a7amz0`, `mj97x8`, `ijwsb7`, `lqmca6`, `99gqto`, `cwo5ru`, `rgh871`, `2rijnq`, `ffuujj`, `rk33e8`, `s2hrcv`, `lgh4yc`) and 3 retired children (`cjq541`, `k6s16e`, `1k9mzr`).
+- Dependency DAG verified 100% consistent across every child's `.aw/records/meta/<id6>.jsonl`, `021qqd`'s `## Child IPDs` table, `021qqd`'s Mermaid flowchart, and `021qqd`'s `E-01..E-13` `Depends on:` chain:
+  - `021qqd`, `k4c3jb` -> `executed:63ib9r, executed:3xwbvs, executed:92ujfc`
+  - `a7amz0` -> `executed:k4c3jb`
+  - `mj97x8`, `ijwsb7` -> `executed:a7amz0`
+  - `lqmca6` -> `executed:ijwsb7`; `99gqto` -> `executed:lqmca6`; `cwo5ru` -> `executed:99gqto`
+  - `rgh871` -> `executed:mj97x8`; `2rijnq` -> `executed:rgh871`
+  - `ffuujj` -> `executed:2rijnq, executed:cwo5ru`
+  - `rk33e8` -> `executed:ffuujj`; `s2hrcv` -> `executed:rk33e8`; `lgh4yc` -> `executed:s2hrcv`
+- Child review status at time of check: 12 of 13 children (`k4c3jb..s2hrcv`) are `reviewed` with `readiness: go-pending-approval` and zero open/replan findings; `lgh4yc` (Order 16) is `to-review`.
+- Cross-plan hygiene note (non-blocking, outside `021qqd`'s edit scope): reviewed child `k4c3jb` (Order 01, authored prior to the 2026-12-04 split) still cites superseded IDs `cjq541`, `k6s16e`, and `1k9mzr` in its prose and `## Deferred / out of scope` carriers (`## Scope`, `E-03`, `## Deferred / out of scope`, `## Spec / documentation sync`). Because `k4c3jb` is not in this review's scope ledger, it was not edited here; its runtime `item_dependencies` and `scope_paths` are unaffected.
+
+### Step S5
+
+- Checked: `OQ-01` (`Status: resolved`, `Owner: maintainer`, `Blocking: yes` preserved), Round 2 `F-04` (resolved by the 2026-12-04 Set replanning), and Round 3 findings `PR-001..PR-004`.
+- All findings are `FIXED` from repository evidence; zero open questions remain and no human decision blocks `021qqd`. Governing spec `2aqq1c` is currently `reviewed` and gate item 1 requires its approval before execution.
+
+### Step S6
+
+- Checked: revised `021qqd` end to end after applying `PR-001..PR-004`.
+- No `E-*` or `V-*` items were added or removed (`E-01..E-13` map 1:1 to `V-01..V-13`), `scope_paths` and `item_dependencies` did not change, `aw ipd coverage 021qqd` passed on the final text, and `aw ipd lint --phase review-finalize --agent` returned `clean` (exit 0, 0 findings).
+- Re-review needed: no.
+- AW-REVIEW: DONE
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| F-04 | HIGH | UNDER-SCOPE | cross-plan | Round 2 `F-04`; `021qqd` `OQ-01` (resolved 2026-12-04); static scan of `agent_workflows/**/*.py` across all 13 active children `k4c3jb..lgh4yc` | Prior four-child breakdown left ~28 consumer modules and 5 additional minting modules unowned. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Resolved by the 2026-12-04 replanning (`a7amz0..lgh4yc` authored, `cjq541`/`k6s16e`/`1k9mzr` superseded, `021qqd` table and `E-01..E-13`/`V-01..V-13` updated, and static audit verified zero unowned live consumer/minter modules remain). Recommendation strength: very strong. |
+| PR-001 | MEDIUM | IN-SCOPE | R2 / R7 spec traceability | `.aw/records/specs/reviewed/20261127-2aqq1c-01-2aqq1c-human-scannable-artifact-ids-and-mnemonic-setids.spec.md` `## Acceptance criteria` (`AC-7`, `AC-8`); `021qqd` `E-01..E-13`, `## Child IPDs`, `V-01..V-13` | `021qqd` traced `R5.1-R5.3` and `R4.2` across its child rows but omitted spec `2aqq1c` acceptance criteria `AC-7` (storage/path confinement/legacy preservation/reviews) and `AC-8` (canonical serialization). | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Added qualified `AC-7` and `AC-8` citations to the corresponding `E-01..E-13`, `## Child IPDs`, and `V-01..V-13` rows so all eight acceptance criteria (`AC-1..AC-8`) of spec `2aqq1c` are traced. Recommendation strength: very strong. |
+| PR-002 | MEDIUM | IN-SCOPE | R1 / R7 accuracy | `021qqd` `## Scope check`, `E-12`, `## Child IPDs` row 15; `.aw/records/meta/s2hrcv.jsonl` (11 work files) | `## Scope check` claimed every child plan has `<= 8` work files, whereas reviewed child `s2hrcv` now holds 11 work files after adding `ipd_authoring.py` and three aligned existing test files during its review. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated `## Scope check` to state accurately that 12 of 13 children stay at `<= 8` work files and reviewed child `s2hrcv` holds 11 work files for test-alignment cohesion, and synced `E-12` and `## Child IPDs` row 15. Recommendation strength: strong. |
+| PR-003 | LOW | IN-SCOPE | R1 / R7 completeness | Static scan of `agent_workflows/**/*.py` (`oc_runipd.py`, `agy_runipd.py`, `migrations/m0001_*.py`); `k4c3jb` `## Deferred / out of scope` | `021qqd` did not state why one-time pre-v2 `migrations/m0001_*.py` modules and `oc_runipd`/`agy_runipd` re-exports need no dedicated child edits; reviewed child `k4c3jb` still carries stale prose/carriers referencing superseded `cjq541`/`k6s16e`/`1k9mzr`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Added a `Carrier-Declined` deferral entry for `migrations/m0001_*.py` and noted `oc_runipd`/`agy_runipd` re-export inheritance under `mj97x8` in `## Scope check`; recorded the non-blocking `k4c3jb` stale-carrier note in `### Step R7` (`D-03`). Recommendation strength: medium. |
+| PR-004 | LOW | IN-SCOPE | R1 / R2 operability | `021qqd` `## Approval and execution gate` item 1; `lgh4yc` Gate item 1 (`--ack-spec-edits`, spec `1g4i1t`) | Execution contract item 1 omitted noting that dispatching the full Set under a runner requires `--ack-spec-edits` because child `lgh4yc` edits three implemented `.spec.md` files. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Added the `--ack-spec-edits` (spec `1g4i1t`) operational note to Execution contract item 1. Recommendation strength: medium. |
+
+### Decisions
+
+| ID | Question | Chosen | Alternatives considered | Basis | Reversible |
+| --- | --- | --- | --- | --- | --- |
+| D-03 | Should `021qqd`'s review edit `k4c3jb` to replace stale prose/carrier references to superseded `cjq541`/`k6s16e`/`1k9mzr`, or record a cross-plan hygiene note? | Record a cross-plan hygiene note in Round 3 `### Step R7` without modifying `k4c3jb` | Edit `k4c3jb` inside `021qqd`'s review lane (rejected: `k4c3jb` is not in `021qqd`'s review-scope ledger and `steps/s7-finalize.md` restricts commits to the reviewed plan and its review record) | `steps/_kernel.md` rule 1; `steps/s7-finalize.md` ("Commit only reviewed plan files and any required review record"); `k4c3jb` runtime `item_dependencies` and `scope_paths` are unaffected | yes |
