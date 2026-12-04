@@ -189,6 +189,7 @@ RUNNABLE_ARGV: Dict[str, List[str]] = {
     ],
     "agy profile show": ["non-existent"],
     "oc profile show": ["non-existent"],
+    "profile show": ["non-existent"],
     "upgrade-test env": ["dummy"],
     "upgrade-test probe": ["dummy"],
     "partition": ["-t", "plans", "-s", "approved"],
@@ -477,6 +478,21 @@ MUTATION_EXEMPTION_REGISTRY: Dict[str, Exemption] = {
         reason_kind="arg_fixture_needed",
         citation="positional argument required",
         reason="Requires state positional argument.",
+    ),
+    "profile clear-state": Exemption(
+        reason_kind="arg_fixture_needed",
+        citation="positional argument required",
+        reason="Requires state positional argument.",
+    ),
+    "profile remove": Exemption(
+        reason_kind="arg_fixture_needed",
+        citation="positional argument required",
+        reason="Requires name positional argument.",
+    ),
+    "profile set-state": Exemption(
+        reason_kind="arg_fixture_needed",
+        citation="positional argument required",
+        reason="Requires state and profile positional arguments.",
     ),
     "oc prompt": Exemption(
         reason_kind="arg_fixture_needed",

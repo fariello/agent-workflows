@@ -3573,16 +3573,16 @@ class SchemaVersionCompatibilityTests(unittest.TestCase):
             f"no longer read their profiles at all.\n" + "\n".join(wrong),
         )
 
-    def test_the_module_writes_2_and_reads_1_and_2(self):
+    def test_the_module_writes_3_and_reads_1_2_and_3(self):
         """Kept separate: asserts the two CONSTANTS, before any document exists.
 
-        The table above proves both versions are read in practice; this pins the declared set, which
-        is what a reader consults, and pins that the WRITER still emits 2. `roles` deliberately did
-        NOT bump it (DECISION 01-btot17-D2), so this assertion is also the record that it stayed put.
+        The table above proves v1 and v2 are read in practice; this pins the declared set, which
+        is what a reader consults, and pins that the WRITER emits 3 (`cliverbs` Order 01, `m7jcis`,
+        the companion bump for top-level `states`).
         """
 
-        self.assertEqual(RP.SCHEMA_VERSION, 2)
-        self.assertEqual(sorted(RP.SUPPORTED_SCHEMA_VERSIONS), [1, 2])
+        self.assertEqual(RP.SCHEMA_VERSION, 3)
+        self.assertEqual(sorted(RP.SUPPORTED_SCHEMA_VERSIONS), [1, 2, 3])
 
     def test_an_older_aw_reading_a_v2_document_fails_closed_with_the_upgrade_message(
         self,
@@ -3973,7 +3973,14 @@ class SourceAuditTests(unittest.TestCase):
         # takes a reference.
         self.assertEqual(
             sorted(RP.ALLOWED_DOCUMENT_KEYS),
-            ["default_runner", "defaults", "profiles", "roles", "schema_version"],
+            [
+                "default_runner",
+                "defaults",
+                "profiles",
+                "roles",
+                "schema_version",
+                "states",
+            ],
         )
         self.assertEqual(
             sorted(RP.ALLOWED_DEFAULTS_KEYS), ["profiles", "validate", "verify_with"]

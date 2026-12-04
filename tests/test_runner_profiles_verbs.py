@@ -1,0 +1,946 @@
+"""Behavioral tests for per-state runner profiles, PATH host fallback, and `aw profile`.
+
+Validates `cliverbs` Order 01 (`m7jcis`, spec `ogd2nv` R-07, R-08, AC-04):
+(a) Per-state profile schema, mutators, aliases (`plan` -> `graduate`), schema v3 bump,
+    v1/v2 digest stability, and `remove_profile` explicit-decision enforcement for state bindings.
+(b) `runner_profiles.resolve_for_state` precedence tiers (`--as` > `--host` > `AW_HOST` >
+    `states` > `default_runner` > single-host `PATH`) and provenance invariants.
+(c) Both-on-PATH and neither-on-PATH refusals with actionable remediation text.
+(d) `run_dispatch.dispatch_for_state` routing across `oc` and `agy` without duplicating
+    `--model`/`--variant`, missing-adapter exit-2 refusal, and PATH-ambiguity exit-2 refusal.
+(e) Host-neutral `aw profile` CLI verbs (`list`, `show`, `add`, `remove`, `default`,
+    `default-runner`, `set-state`, `clear-state`) and `aw.agent/v1` result records.
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import os
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from unittest import mock
+
+import pytest
+
+from agent_workflows import agent_schema, cli, run_dispatch, runner_profiles as rp
+
+pytestmark = pytest.mark.core
+
+
+_OC_FLASH = "google/gemini-3.7-flash"
+_OC_SONNET = "anthropic/claude-sonnet-4-5"
+_AGY_OPUS = "claude-opus-5-5-medium"
+_AGY_GEM = "gemini-4-neon-high"
+
+
+def _run_cli(argv: Sequence[str]) -> Tuple[int, str, str]:
+    """Execute `cli.main(list(argv))` in-process, capturing exit code, stdout, and stderr."""
+    stdout_buf = io.StringIO()
+    stderr_buf = io.StringIO()
+    try:
+        with redirect_stdout(stdout_buf), redirect_stderr(stderr_buf):
+            code = cli.main(list(argv))
+    except SystemExit as exc:
+        code = exc.code if isinstance(exc.code, int) else 1
+    return int(code), stdout_buf.getvalue(), stderr_buf.getvalue()
+
+
+def _parse_agent_record(stdout: str) -> Dict[str, Any]:
+    """Parse and schema-validate the terminal `aw.agent/v1` JSONL record from stdout."""
+    lines = [line.strip() for line in stdout.splitlines() if line.strip()]
+    assert lines, "expected JSONL agent output, got empty stdout"
+    rec = json.loads(lines[-1])
+    errs = agent_schema.validate_agent_record(rec)
+    assert errs == [], f"agent record schema validation failed: {errs}\nrec={rec}"
+    return rec
+
+
+def _make_which(*present_binaries: str) -> Callable[[str], Optional[str]]:
+    """Build an injected `which` callable reporting only `present_binaries` as installed."""
+    present = set(present_binaries)
+
+    def _which(binary: str) -> Optional[str]:
+        if binary in present:
+            return f"/usr/local/bin/{binary}"
+        return None
+
+    return _which
+
+
+def _assert_all_provenance_valid(resolved: rp.ResolvedLaunch) -> None:
+    """Every provenance entry in a resolved launch must belong to `PROVENANCE_VALUES`."""
+    for key, val in resolved.provenance.items():
+        assert (
+            val in rp.PROVENANCE_VALUES
+        ), f"provenance[{key!r}]={val!r} is outside PROVENANCE_VALUES"
+
+
+class _IsolatedStoreTestCase(unittest.TestCase):
+    """Test base isolating `XDG_CONFIG_HOME` and `NO_COLOR` to a temp directory."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.base = Path(self._tmp.name)
+        self._old_xdg = os.environ.get("XDG_CONFIG_HOME")
+        os.environ["XDG_CONFIG_HOME"] = str(self.base / "cfg")
+        self._old_nocolor = os.environ.get("NO_COLOR")
+        os.environ["NO_COLOR"] = "1"
+        self.store_path = self.base / "cfg" / "agent-workflows" / "runner-profiles.json"
+
+    def tearDown(self) -> None:
+        if self._old_xdg is None:
+            os.environ.pop("XDG_CONFIG_HOME", None)
+        else:
+            os.environ["XDG_CONFIG_HOME"] = self._old_xdg
+        if self._old_nocolor is None:
+            os.environ.pop("NO_COLOR", None)
+        else:
+            os.environ["NO_COLOR"] = self._old_nocolor
+        self._tmp.cleanup()
+
+    def _seed_two_host_profiles(self) -> rp.ProfileConfig:
+        cfg = rp.empty_config(source=self.store_path)
+        cfg = rp.add_profile(
+            cfg,
+            "oc-fast",
+            rp.LaunchProfile(runner="oc", model=_OC_FLASH, variant="high"),
+        )
+        cfg = rp.add_profile(
+            cfg,
+            "oc-rev",
+            rp.LaunchProfile(runner="oc", model=_OC_SONNET, variant="medium"),
+        )
+        cfg = rp.add_profile(
+            cfg,
+            "agy-main",
+            rp.LaunchProfile(runner="agy", model=_AGY_OPUS),
+        )
+        cfg = rp.add_profile(
+            cfg,
+            "agy-alt",
+            rp.LaunchProfile(runner="agy", model=_AGY_GEM),
+        )
+        rp.save(cfg, self.store_path)
+        return rp.load(self.store_path)
+
+
+# ==================================================================================================
+# (a) Schema, mutators, aliases, v1/v2 stability, schema v3 bump, remove_profile state bindings
+# ==================================================================================================
+
+
+class TestPerStateSchemaAndMutators(_IsolatedStoreTestCase):
+    def test_state_bindings_round_trip_and_plan_alias_normalizes_to_graduate(
+        self,
+    ) -> None:
+        cfg = self._seed_two_host_profiles()
+        cfg = rp.set_state_profile(cfg, "plan", "agy-main")
+        cfg = rp.set_state_profile(cfg, "review", "oc-rev")
+        cfg = rp.set_state_profile(cfg, "execute", "oc-fast")
+        cfg = rp.set_state_profile(cfg, "validate", "agy-alt")
+        rp.save(cfg, self.store_path)
+
+        raw = json.loads(self.store_path.read_text(encoding="utf-8"))
+        self.assertEqual(raw["schema_version"], 3)
+        self.assertEqual(
+            raw["states"],
+            {
+                "execute": "oc-fast",
+                "graduate": "agy-main",
+                "review": "oc-rev",
+                "validate": "agy-alt",
+            },
+        )
+        self.assertNotIn("plan", raw["states"])
+
+        loaded = rp.load(self.store_path)
+        self.assertEqual(loaded.profile_for_state("plan"), "agy-main")
+        self.assertEqual(loaded.profile_for_state("graduate"), "agy-main")
+        self.assertEqual(loaded.profile_for_state("review"), "oc-rev")
+        self.assertEqual(loaded.profile_for_state("execute"), "oc-fast")
+        self.assertEqual(loaded.profile_for_state("validate"), "agy-alt")
+
+        cleared = rp.clear_state_profile(loaded, "plan")
+        self.assertIsNone(cleared.profile_for_state("graduate"))
+        # Idempotent clear on already-unset state
+        cleared_again = rp.clear_state_profile(cleared, "graduate")
+        self.assertEqual(dict(cleared_again.states), dict(cleared.states))
+
+    def test_refuses_unknown_state_stored_plan_key_and_dangling_reference(
+        self,
+    ) -> None:
+        cfg = self._seed_two_host_profiles()
+
+        with self.assertRaises(rp.ProfileSchemaError) as ctx:
+            rp.validate_state_name("deploy")
+        msg = str(ctx.exception)
+        for name in rp.STATE_NAMES:
+            self.assertIn(name, msg)
+
+        with self.assertRaises(rp.ProfileSchemaError):
+            rp.set_state_profile(cfg, "bogus", "oc-fast")
+        with self.assertRaises(rp.ProfileSchemaError):
+            rp.clear_state_profile(cfg, "bogus")
+
+        # Stored 'plan' key must be refused with instruction to write 'graduate'
+        stored_plan_doc = {
+            "schema_version": 3,
+            "states": {"plan": "oc-fast"},
+            "profiles": {"oc-fast": {"runner": "oc", "model": _OC_FLASH}},
+        }
+        with self.assertRaises(rp.ProfileSchemaError) as ctx_plan:
+            rp.from_document(stored_plan_doc)
+        self.assertIn("graduate", str(ctx_plan.exception))
+
+        # Dangling state reference in document
+        dangling_doc = {
+            "schema_version": 3,
+            "states": {"review": "ghost"},
+            "profiles": {"oc-fast": {"runner": "oc", "model": _OC_FLASH}},
+        }
+        with self.assertRaises(rp.ProfileSchemaError) as ctx_dangling:
+            rp.from_document(dangling_doc)
+        self.assertIn("ghost", str(ctx_dangling.exception))
+
+        # Dangling profile in set_state_profile
+        with self.assertRaises(rp.ProfileNotFoundError):
+            rp.set_state_profile(cfg, "review", "ghost")
+
+    def test_v1_and_v2_documents_keep_digest_and_set_state_bumps_to_v3(self) -> None:
+        for version in (1, 2):
+            doc = {
+                "schema_version": version,
+                "default_runner": "oc",
+                "defaults": {"profiles": {"oc": "oc-fast"}},
+                "profiles": {
+                    "oc-fast": {"runner": "oc", "model": _OC_FLASH},
+                },
+            }
+            path = self.base / f"store-v{version}.json"
+            canonical_before = json.dumps(doc, indent=2, sort_keys=True) + "\n"
+            path.write_text(canonical_before, encoding="utf-8")
+
+            loaded = rp.load(path)
+            self.assertEqual(loaded.schema_version, version)
+            self.assertEqual(dict(loaded.states), {})
+            # Omitting empty states keeps serialized bytes and digest identical
+            self.assertEqual(rp.dumps(loaded), canonical_before)
+            self.assertNotIn("states", loaded.to_document())
+
+            # Mutating a non-state setting preserves the loaded version
+            updated_default = rp.set_default_profile(loaded, "oc-fast")
+            self.assertEqual(updated_default.schema_version, version)
+            self.assertEqual(updated_default.digest, loaded.digest)
+
+            # Adding a state binding MUST bump schema_version to 3
+            with_state = rp.set_state_profile(loaded, "review", "oc-fast")
+            self.assertEqual(with_state.schema_version, 3)
+            rp.save(with_state, path)
+            reloaded_raw = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(reloaded_raw["schema_version"], 3)
+            self.assertEqual(reloaded_raw["states"], {"review": "oc-fast"})
+
+            # An older aw (understanding only v1/v2) refuses with upgrade guidance
+            with mock.patch.object(rp, "SUPPORTED_SCHEMA_VERSIONS", frozenset((1, 2))):
+                with self.assertRaises(rp.ProfileSchemaError) as ctx_old:
+                    rp.from_document(reloaded_raw)
+            self.assertIn("unsupported schema_version 3", str(ctx_old.exception))
+            self.assertIn("Upgrade aw", str(ctx_old.exception))
+
+    def test_remove_profile_referenced_by_state_requires_explicit_decision(
+        self,
+    ) -> None:
+        cfg = self._seed_two_host_profiles()
+        cfg = rp.set_state_profile(cfg, "review", "oc-rev")
+        cfg = rp.set_state_profile(cfg, "execute", "oc-rev")
+
+        # Refuses without clear_default or replacement
+        with self.assertRaises(rp.ProfileResolutionError) as ctx:
+            rp.remove_profile(cfg, "oc-rev")
+        self.assertIn("execute", str(ctx.exception))
+        self.assertIn("review", str(ctx.exception))
+
+        # Succeeds with clear_default=True
+        cleared = rp.remove_profile(cfg, "oc-rev", clear_default=True)
+        self.assertNotIn("oc-rev", cleared.profiles)
+        self.assertEqual(dict(cleared.states), {})
+
+        # Succeeds with cross-runner replacement for state-only bindings
+        repointed = rp.remove_profile(cfg, "oc-rev", replacement="agy-main")
+        self.assertNotIn("oc-rev", repointed.profiles)
+        self.assertEqual(
+            dict(repointed.states), {"execute": "agy-main", "review": "agy-main"}
+        )
+
+        # When ALSO a per-runner default, same-runner check still applies for the default
+        both_cfg = rp.set_default_profile(cfg, "oc-rev")
+        with self.assertRaises(rp.ProfileResolutionError):
+            rp.remove_profile(both_cfg, "oc-rev", replacement="agy-main")
+        ok_both = rp.remove_profile(both_cfg, "oc-rev", replacement="oc-fast")
+        self.assertEqual(ok_both.default_profile_for("oc"), "oc-fast")
+        self.assertEqual(
+            dict(ok_both.states), {"execute": "oc-fast", "review": "oc-fast"}
+        )
+
+
+# ==================================================================================================
+# (b) & (c) resolve_for_state precedence tiers, provenance, and PATH refusals
+# ==================================================================================================
+
+
+class TestResolveForStatePrecedence(_IsolatedStoreTestCase):
+    def test_tier1_explicit_as_profile_and_host_agreement_and_disagreement(
+        self,
+    ) -> None:
+        cfg = self._seed_two_host_profiles()
+        cfg = rp.set_state_profile(cfg, "review", "agy-main")
+
+        # --as alone ignores AW_HOST and states
+        res = rp.resolve_for_state(
+            cfg,
+            "review",
+            profile="oc-fast",
+            env={"AW_HOST": "agy"},
+            which=_make_which(),
+        )
+        self.assertEqual(res.runner, "oc")
+        self.assertEqual(res.requested_profile, "oc-fast")
+        self.assertEqual(res.applied_profile, "oc-fast")
+        self.assertEqual(res.model, _OC_FLASH)
+        self.assertEqual(res.provenance["runner"], rp.PROVENANCE_PROFILE)
+        self.assertEqual(res.provenance["model"], rp.PROVENANCE_PROFILE)
+        _assert_all_provenance_valid(res)
+
+        # --as with agreeing --host sets runner provenance to explicit
+        res_agree = rp.resolve_for_state(
+            cfg,
+            "review",
+            host="opencode",
+            profile="oc-fast",
+            env={},
+            which=_make_which(),
+        )
+        self.assertEqual(res_agree.runner, "oc")
+        self.assertEqual(res_agree.requested_profile, "oc-fast")
+        self.assertEqual(res_agree.provenance["runner"], rp.PROVENANCE_EXPLICIT)
+        self.assertEqual(res_agree.provenance["model"], rp.PROVENANCE_PROFILE)
+        _assert_all_provenance_valid(res_agree)
+
+        # --as with disagreeing --host refuses
+        with self.assertRaises(rp.ProfileResolutionError):
+            rp.resolve_for_state(
+                cfg,
+                "review",
+                host="agy",
+                profile="oc-fast",
+                env={},
+                which=_make_which(),
+            )
+
+    def test_tier2_explicit_host_matching_and_non_matching_state_profile(self) -> None:
+        cfg = self._seed_two_host_profiles()
+        cfg = rp.set_default_profile(cfg, "oc-fast")
+        cfg = rp.set_default_profile(cfg, "agy-alt")
+        cfg = rp.set_state_profile(cfg, "review", "oc-rev")
+
+        # --host oc matches state profile oc-rev -> state-profile field provenance
+        res_match = rp.resolve_for_state(
+            cfg,
+            "review",
+            host="oc",
+            env={"AW_HOST": "agy"},
+            which=_make_which(),
+        )
+        self.assertEqual(res_match.runner, "oc")
+        self.assertEqual(res_match.requested_profile, "oc-rev")
+        self.assertEqual(res_match.applied_profile, "oc-rev")
+        self.assertEqual(res_match.model, _OC_SONNET)
+        self.assertEqual(res_match.variant, "medium")
+        self.assertEqual(res_match.provenance["runner"], rp.PROVENANCE_EXPLICIT)
+        self.assertEqual(res_match.provenance["model"], rp.PROVENANCE_STATE_PROFILE)
+        self.assertEqual(res_match.provenance["variant"], rp.PROVENANCE_STATE_PROFILE)
+        _assert_all_provenance_valid(res_match)
+
+        # Explicit model override stays explicit while state profile variant stays state-profile
+        res_override = rp.resolve_for_state(
+            cfg,
+            "review",
+            host="oc",
+            model=_OC_FLASH,
+            env={},
+            which=_make_which(),
+        )
+        self.assertEqual(res_override.model, _OC_FLASH)
+        self.assertEqual(res_override.provenance["model"], rp.PROVENANCE_EXPLICIT)
+        self.assertEqual(
+            res_override.provenance["variant"], rp.PROVENANCE_STATE_PROFILE
+        )
+        _assert_all_provenance_valid(res_override)
+
+        # --host agy does NOT match oc-rev -> falls back to agy's per-runner default (agy-alt)
+        res_nomatch = rp.resolve_for_state(
+            cfg,
+            "review",
+            host="agy",
+            env={},
+            which=_make_which(),
+        )
+        self.assertEqual(res_nomatch.runner, "agy")
+        self.assertIsNone(res_nomatch.requested_profile)
+        self.assertEqual(res_nomatch.applied_profile, "agy-alt")
+        self.assertEqual(res_nomatch.model, _AGY_GEM)
+        self.assertEqual(res_nomatch.provenance["runner"], rp.PROVENANCE_EXPLICIT)
+        self.assertEqual(res_nomatch.provenance["model"], rp.PROVENANCE_DEFAULT_PROFILE)
+        _assert_all_provenance_valid(res_nomatch)
+
+    def test_tier2_aw_host_aliases_empty_invalid_and_state_interaction(self) -> None:
+        cfg = self._seed_two_host_profiles()
+        cfg = rp.set_default_profile(cfg, "agy-alt")
+        cfg = rp.set_state_profile(cfg, "review", "oc-rev")
+
+        # AW_HOST=opencode matches oc-rev -> runner env-host, fields state-profile
+        res_oc = rp.resolve_for_state(
+            cfg,
+            "review",
+            env={"AW_HOST": "opencode"},
+            which=_make_which(),
+        )
+        self.assertEqual(res_oc.runner, "oc")
+        self.assertEqual(res_oc.requested_profile, "oc-rev")
+        self.assertEqual(res_oc.provenance["runner"], rp.PROVENANCE_ENV_HOST)
+        self.assertEqual(res_oc.provenance["model"], rp.PROVENANCE_STATE_PROFILE)
+        _assert_all_provenance_valid(res_oc)
+
+        # AW_HOST=antigravity does not match oc-rev -> uses agy default profile
+        res_agy = rp.resolve_for_state(
+            cfg,
+            "review",
+            env={"AW_HOST": "antigravity"},
+            which=_make_which(),
+        )
+        self.assertEqual(res_agy.runner, "agy")
+        self.assertIsNone(res_agy.requested_profile)
+        self.assertEqual(res_agy.applied_profile, "agy-alt")
+        self.assertEqual(res_agy.provenance["runner"], rp.PROVENANCE_ENV_HOST)
+        self.assertEqual(res_agy.provenance["model"], rp.PROVENANCE_DEFAULT_PROFILE)
+        _assert_all_provenance_valid(res_agy)
+
+        # Empty AW_HOST counts as unset -> falls through to Tier 3 state profile
+        res_empty = rp.resolve_for_state(
+            cfg,
+            "review",
+            env={"AW_HOST": "   "},
+            which=_make_which(),
+        )
+        self.assertEqual(res_empty.runner, "oc")
+        self.assertEqual(res_empty.provenance["runner"], rp.PROVENANCE_STATE_PROFILE)
+        _assert_all_provenance_valid(res_empty)
+
+        # Invalid AW_HOST refuses naming AW_HOST rather than being ignored
+        with self.assertRaises(rp.ProfileResolutionError) as ctx:
+            rp.resolve_for_state(
+                cfg,
+                "review",
+                env={"AW_HOST": "not-a-runner"},
+                which=_make_which("opencode"),
+            )
+        self.assertIn("AW_HOST", str(ctx.exception))
+
+    def test_tier3_state_profile_tier4_default_runner_and_tier5_path_fallback(
+        self,
+    ) -> None:
+        cfg = self._seed_two_host_profiles()
+        cfg = rp.set_default_profile(cfg, "oc-fast")
+        cfg = rp.set_default_profile(cfg, "agy-alt")
+        cfg = rp.set_state_profile(cfg, "graduate", "agy-main")
+
+        # Tier 3: state profile (also via 'plan' alias)
+        res_state = rp.resolve_for_state(
+            cfg,
+            "plan",
+            env={},
+            which=_make_which(),
+        )
+        self.assertEqual(res_state.runner, "agy")
+        self.assertEqual(res_state.requested_profile, "agy-main")
+        self.assertEqual(res_state.applied_profile, "agy-main")
+        self.assertEqual(res_state.model, _AGY_OPUS)
+        self.assertEqual(res_state.provenance["runner"], rp.PROVENANCE_STATE_PROFILE)
+        self.assertEqual(res_state.provenance["model"], rp.PROVENANCE_STATE_PROFILE)
+        _assert_all_provenance_valid(res_state)
+
+        # Tier 4: default_runner when state is unset
+        cfg_dr = rp.set_default_runner(cfg, "oc")
+        res_dr = rp.resolve_for_state(
+            cfg_dr,
+            "execute",
+            env={},
+            which=_make_which("agy"),
+        )
+        self.assertEqual(res_dr.runner, "oc")
+        self.assertIsNone(res_dr.requested_profile)
+        self.assertEqual(res_dr.applied_profile, "oc-fast")
+        self.assertEqual(res_dr.provenance["runner"], rp.PROVENANCE_DEFAULT_RUNNER)
+        self.assertEqual(res_dr.provenance["model"], rp.PROVENANCE_DEFAULT_PROFILE)
+        _assert_all_provenance_valid(res_dr)
+
+        # Tier 5a: PATH fallback with opencode-only
+        res_path_oc = rp.resolve_for_state(
+            cfg,
+            "execute",
+            env={},
+            which=_make_which("opencode"),
+        )
+        self.assertEqual(res_path_oc.runner, "oc")
+        self.assertIsNone(res_path_oc.requested_profile)
+        self.assertEqual(res_path_oc.applied_profile, "oc-fast")
+        self.assertEqual(res_path_oc.provenance["runner"], rp.PROVENANCE_PATH_DETECTED)
+        self.assertEqual(res_path_oc.provenance["model"], rp.PROVENANCE_DEFAULT_PROFILE)
+        _assert_all_provenance_valid(res_path_oc)
+
+        # Tier 5b: PATH fallback with agy-only
+        res_path_agy = rp.resolve_for_state(
+            cfg,
+            "execute",
+            env={},
+            which=_make_which("agy"),
+        )
+        self.assertEqual(res_path_agy.runner, "agy")
+        self.assertIsNone(res_path_agy.requested_profile)
+        self.assertEqual(res_path_agy.applied_profile, "agy-alt")
+        self.assertEqual(res_path_agy.provenance["runner"], rp.PROVENANCE_PATH_DETECTED)
+        self.assertEqual(
+            res_path_agy.provenance["model"], rp.PROVENANCE_DEFAULT_PROFILE
+        )
+        _assert_all_provenance_valid(res_path_agy)
+
+    def test_path_refusal_when_both_or_neither_binary_present(self) -> None:
+        cfg = self._seed_two_host_profiles()
+
+        with self.assertRaises(rp.ProfileResolutionError) as ctx_both:
+            rp.resolve_for_state(
+                cfg,
+                "execute",
+                env={},
+                which=_make_which("opencode", "agy"),
+            )
+        msg_both = str(ctx_both.exception)
+        self.assertIn("multiple host binaries", msg_both)
+        self.assertIn("aw profile default-runner", msg_both)
+        self.assertIn("--host", msg_both)
+        self.assertIn("AW_HOST", msg_both)
+        self.assertIn("aw profile set-state", msg_both)
+
+        with self.assertRaises(rp.ProfileResolutionError) as ctx_neither:
+            rp.resolve_for_state(
+                cfg,
+                "execute",
+                env={},
+                which=_make_which(),
+            )
+        msg_neither = str(ctx_neither.exception)
+        self.assertIn("neither host binary", msg_neither)
+        self.assertIn("aw profile default-runner", msg_neither)
+        self.assertIn("--host", msg_neither)
+        self.assertIn("AW_HOST", msg_neither)
+        self.assertIn("aw profile set-state", msg_neither)
+
+
+# ==================================================================================================
+# (d) run_dispatch.dispatch_for_state routing and refusals
+# ==================================================================================================
+
+
+class TestDispatchForState(_IsolatedStoreTestCase):
+    def test_routes_oc_and_agy_without_duplicating_model_or_variant(self) -> None:
+        cfg = self._seed_two_host_profiles()
+        cfg = rp.set_default_profile(cfg, "oc-fast")
+        cfg = rp.set_default_profile(cfg, "agy-alt")
+        cfg = rp.set_state_profile(cfg, "review", "oc-rev")
+        cfg = rp.set_state_profile(cfg, "graduate", "agy-main")
+        rp.save(cfg, self.store_path)
+
+        calls: List[Tuple[str, List[str]]] = []
+
+        def _rec(host: str) -> Callable[[Sequence[str]], int]:
+            def _adapter(argv: Sequence[str]) -> int:
+                calls.append((host, list(argv)))
+                return 0
+
+            return _adapter
+
+        patched_adapters = {"oc": _rec("oc"), "agy": _rec("agy")}
+
+        with mock.patch.dict(
+            run_dispatch.RUNNER_ADAPTERS, patched_adapters, clear=True
+        ):
+            # 1. State profile -> oc: forwards ["as", "oc-rev", *tail] without injecting --model/--variant
+            rc = run_dispatch.dispatch_for_state(
+                "review", ["m7jcis", "--action", "review"], env={}, which=_make_which()
+            )
+            self.assertEqual(rc, 0)
+            self.assertEqual(
+                calls[-1], ("oc", ["as", "oc-rev", "m7jcis", "--action", "review"])
+            )
+            self.assertNotIn("--model", calls[-1][1])
+            self.assertNotIn("--variant", calls[-1][1])
+
+            # 2. State profile ('plan' alias) -> agy: forwards ["as", "agy-main", *tail]
+            rc = run_dispatch.dispatch_for_state(
+                "plan", ["i8dc07", "--action", "plan"], env={}, which=_make_which()
+            )
+            self.assertEqual(rc, 0)
+            self.assertEqual(
+                calls[-1], ("agy", ["as", "agy-main", "i8dc07", "--action", "plan"])
+            )
+            self.assertNotIn("--model", calls[-1][1])
+
+            # 3. Explicit --as -> forwards ["as", <profile>, *tail] verbatim
+            rc = run_dispatch.dispatch_for_state(
+                "execute",
+                ["m7jcis", "--variant", "max"],
+                profile="oc-fast",
+                env={},
+                which=_make_which(),
+            )
+            self.assertEqual(rc, 0)
+            self.assertEqual(
+                calls[-1], ("oc", ["as", "oc-fast", "m7jcis", "--variant", "max"])
+            )
+            self.assertEqual(calls[-1][1].count("--variant"), 1)
+            self.assertNotIn("--model", calls[-1][1])
+
+            # 4. Per-runner default only (no state profile for execute, PATH detects agy) -> tail unchanged
+            rc = run_dispatch.dispatch_for_state(
+                "execute",
+                ["m7jcis"],
+                env={},
+                which=_make_which("agy"),
+            )
+            self.assertEqual(rc, 0)
+            self.assertEqual(calls[-1], ("agy", ["m7jcis"]))
+            self.assertNotIn("as", calls[-1][1])
+            self.assertNotIn("--model", calls[-1][1])
+
+            # 5. --host overrides state profile on another host -> tail unchanged (per-runner default)
+            rc = run_dispatch.dispatch_for_state(
+                "review",
+                ["m7jcis"],
+                host="agy",
+                env={},
+                which=_make_which(),
+            )
+            self.assertEqual(rc, 0)
+            self.assertEqual(calls[-1], ("agy", ["m7jcis"]))
+
+    def test_missing_adapter_and_path_ambiguity_return_exit_2(self) -> None:
+        cfg = self._seed_two_host_profiles()
+        rp.save(cfg, self.store_path)
+
+        # Runner omitted from RUNNER_ADAPTERS -> exit 2 with "no dispatch adapter"
+        stderr_buf = io.StringIO()
+        with mock.patch.dict(
+            run_dispatch.RUNNER_ADAPTERS,
+            {"oc": lambda argv: 0},
+            clear=True,
+        ):
+            with redirect_stderr(stderr_buf):
+                rc = run_dispatch.dispatch_for_state(
+                    "execute",
+                    ["m7jcis"],
+                    host="agy",
+                    env={},
+                    which=_make_which(),
+                )
+        self.assertEqual(rc, 2)
+        self.assertIn("no dispatch adapter", stderr_buf.getvalue())
+
+        # Both binaries on PATH -> exit 2 with remediation message
+        stderr_both = io.StringIO()
+        with redirect_stderr(stderr_both):
+            rc_both = run_dispatch.dispatch_for_state(
+                "execute",
+                ["m7jcis"],
+                env={},
+                which=_make_which("opencode", "agy"),
+            )
+        self.assertEqual(rc_both, 2)
+        self.assertIn("aw profile default-runner", stderr_both.getvalue())
+        self.assertIn("--host", stderr_both.getvalue())
+
+        # Neither binary on PATH -> exit 2 with remediation message
+        stderr_none = io.StringIO()
+        with redirect_stderr(stderr_none):
+            rc_none = run_dispatch.dispatch_for_state(
+                "execute",
+                ["m7jcis"],
+                env={},
+                which=_make_which(),
+            )
+        self.assertEqual(rc_none, 2)
+        self.assertIn("aw profile default-runner", stderr_none.getvalue())
+        self.assertIn("--host", stderr_none.getvalue())
+
+
+# ==================================================================================================
+# (e) Host-neutral `aw profile` CLI verbs and `--agent` output records
+# ==================================================================================================
+
+
+class TestHostNeutralProfileCli(_IsolatedStoreTestCase):
+    def test_add_show_list_default_default_runner_state_and_remove_cli(self) -> None:
+        # 1. Missing --host on `aw profile add` refuses exit 2 with valid aw.agent/v1 record
+        rc, out, _ = _run_cli(
+            ["profile", "add", "gem", "--model", _OC_FLASH, "--yes", "--agent"]
+        )
+        self.assertEqual(rc, 2)
+        rec = _parse_agent_record(out)
+        self.assertEqual(rec["cmd"], "profile add")
+        self.assertEqual(rec["outcome"], "cannot-run")
+        self.assertEqual(rec["exit"], 2)
+
+        # Invalid --host also refuses exit 2 with valid agent record
+        rc, out, _ = _run_cli(
+            [
+                "profile",
+                "add",
+                "gem",
+                "--host",
+                "unknown-host",
+                "--model",
+                _OC_FLASH,
+                "--yes",
+                "--agent",
+            ]
+        )
+        self.assertEqual(rc, 2)
+        rec = _parse_agent_record(out)
+        self.assertEqual(rec["cmd"], "profile add")
+        self.assertEqual(rec["exit"], 2)
+
+        # 2. Add oc and agy profiles via `aw profile add --host`
+        rc, out, err = _run_cli(
+            [
+                "profile",
+                "add",
+                "gem",
+                "--host",
+                "oc",
+                "--model",
+                _OC_FLASH,
+                "--variant",
+                "high",
+                "--set-default",
+                "--yes",
+                "--agent",
+            ]
+        )
+        self.assertEqual(rc, 0, f"stderr={err}")
+        rec = _parse_agent_record(out)
+        self.assertEqual(rec["cmd"], "profile add")
+        self.assertEqual(rec["outcome"], "ok")
+        self.assertEqual(rec["exit"], 0)
+
+        rc, out, err = _run_cli(
+            [
+                "profile",
+                "add",
+                "opus",
+                "--host",
+                "agy",
+                "--model",
+                _AGY_OPUS,
+                "--yes",
+                "--agent",
+            ]
+        )
+        self.assertEqual(rc, 0, f"stderr={err}")
+        rec = _parse_agent_record(out)
+        self.assertEqual(rec["cmd"], "profile add")
+        self.assertEqual(rec["outcome"], "ok")
+        self.assertEqual(rec["exit"], 0)
+
+        # 3. `aw profile show` works for BOTH oc and agy profiles with accurate is_default
+        rc, out, err = _run_cli(["profile", "show", "gem", "--agent"])
+        self.assertEqual(rc, 0, f"stderr={err}")
+        rec = _parse_agent_record(out)
+        self.assertEqual(rec["cmd"], "profile show")
+        self.assertEqual(rec["outcome"], "clean")
+
+        rc, out, err = _run_cli(["profile", "show", "gem", "--json"])
+        self.assertEqual(rc, 0, f"stderr={err}")
+        payload = json.loads(out)
+        self.assertEqual(payload["command"], "profile show")
+        self.assertEqual(payload["data"]["profile"]["runner"], "oc")
+        self.assertTrue(payload["data"]["profile"]["is_default"])
+
+        rc, out, err = _run_cli(["profile", "show", "opus", "--json"])
+        self.assertEqual(rc, 0, f"stderr={err}")
+        payload = json.loads(out)
+        self.assertEqual(payload["command"], "profile show")
+        self.assertEqual(payload["data"]["profile"]["runner"], "agy")
+        self.assertFalse(payload["data"]["profile"]["is_default"])
+
+        # 4. `aw profile default` sets agy default, refuses disagreeing --host, clears with --host
+        rc, out, _ = _run_cli(["profile", "default", "opus", "--host", "oc", "--agent"])
+        self.assertEqual(rc, 2)
+        rec = _parse_agent_record(out)
+        self.assertEqual(rec["cmd"], "profile default")
+        self.assertEqual(rec["outcome"], "cannot-run")
+
+        rc, out, err = _run_cli(["profile", "default", "opus", "--agent"])
+        self.assertEqual(rc, 0, f"stderr={err}")
+        rec = _parse_agent_record(out)
+        self.assertEqual(rec["cmd"], "profile default")
+        self.assertEqual(rec["outcome"], "ok")
+
+        rc, out, _ = _run_cli(["profile", "show", "opus", "--json"])
+        self.assertEqual(rc, 0)
+        self.assertTrue(json.loads(out)["data"]["profile"]["is_default"])
+
+        # --clear without --host refuses exit 2
+        rc, out, _ = _run_cli(["profile", "default", "--clear", "--agent"])
+        self.assertEqual(rc, 2)
+        self.assertEqual(_parse_agent_record(out)["cmd"], "profile default")
+
+        # --clear --host agy succeeds
+        rc, out, err = _run_cli(
+            ["profile", "default", "--clear", "--host", "agy", "--json"]
+        )
+        self.assertEqual(rc, 0, f"stderr={err}")
+        payload = json.loads(out)
+        self.assertEqual(payload["command"], "profile default")
+        self.assertIsNone(payload["data"]["default_profile"])
+        self.assertIsNone(rp.load(self.store_path).default_profile_for("agy"))
+
+        # 5. `aw profile default-runner` set, --clear, and missing/both refusal
+        rc, out, _ = _run_cli(["profile", "default-runner", "--agent"])
+        self.assertEqual(rc, 2)
+        self.assertEqual(_parse_agent_record(out)["cmd"], "profile default-runner")
+
+        rc, out, _ = _run_cli(["profile", "default-runner", "oc", "--clear", "--agent"])
+        self.assertEqual(rc, 2)
+        self.assertEqual(_parse_agent_record(out)["cmd"], "profile default-runner")
+
+        rc, out, err = _run_cli(["profile", "default-runner", "opencode", "--agent"])
+        self.assertEqual(rc, 0, f"stderr={err}")
+        rec = _parse_agent_record(out)
+        self.assertEqual(rec["cmd"], "profile default-runner")
+        self.assertEqual(rec["outcome"], "ok")
+        self.assertEqual(rp.load(self.store_path).default_runner, "oc")
+
+        # 6. `aw profile set-state` (including 'plan' alias -> 'graduate') and `clear-state`
+        rc, out, err = _run_cli(["profile", "set-state", "plan", "opus", "--agent"])
+        self.assertEqual(rc, 0, f"stderr={err}")
+        rec = _parse_agent_record(out)
+        self.assertEqual(rec["cmd"], "profile set-state")
+        self.assertEqual(rec["outcome"], "ok")
+        self.assertEqual(dict(rp.load(self.store_path).states), {"graduate": "opus"})
+
+        rc, out, err = _run_cli(["profile", "set-state", "review", "gem", "--json"])
+        self.assertEqual(rc, 0, f"stderr={err}")
+        payload = json.loads(out)
+        self.assertEqual(payload["command"], "profile set-state")
+        self.assertEqual(
+            payload["data"]["states"], {"graduate": "opus", "review": "gem"}
+        )
+
+        # Unknown state refuses exit 2
+        rc, out, _ = _run_cli(["profile", "set-state", "deploy", "gem", "--agent"])
+        self.assertEqual(rc, 2)
+        self.assertEqual(_parse_agent_record(out)["cmd"], "profile set-state")
+
+        # 7. `aw profile list` shows BOTH runners, default_profiles, default_runner, and states
+        rc, out, err = _run_cli(["profile", "list", "--agent"])
+        self.assertEqual(rc, 0, f"stderr={err}")
+        rec = _parse_agent_record(out)
+        self.assertEqual(rec["cmd"], "profile list")
+        self.assertEqual(rec["outcome"], "clean")
+
+        rc, out, err = _run_cli(["profile", "list", "--json"])
+        self.assertEqual(rc, 0, f"stderr={err}")
+        payload = json.loads(out)
+        self.assertEqual(payload["command"], "profile list")
+        self.assertEqual(payload["data"]["count"], 2)
+        self.assertEqual(
+            {p["name"]: p["runner"] for p in payload["data"]["profiles"]},
+            {"gem": "oc", "opus": "agy"},
+        )
+        self.assertEqual(payload["data"]["default_profiles"], {"oc": "gem"})
+        self.assertEqual(payload["data"]["default_runner"], "oc")
+        self.assertEqual(
+            payload["data"]["states"], {"graduate": "opus", "review": "gem"}
+        )
+
+        # Human `aw profile list` includes runner column, default_runner, and state bindings
+        rc, human_out, err = _run_cli(["profile", "list"])
+        self.assertEqual(rc, 0, f"stderr={err}")
+        self.assertIn("RUNNER", human_out)
+        self.assertIn("gem", human_out)
+        self.assertIn("opus", human_out)
+        self.assertIn("default_runner: oc", human_out)
+        self.assertIn("graduate -> opus (agy)", human_out)
+        self.assertIn("review -> gem (oc)", human_out)
+
+        # 8. `aw profile remove` of state-referenced profile refuses without decision, succeeds with both
+        rc, out, _ = _run_cli(["profile", "remove", "opus", "--yes", "--agent"])
+        self.assertEqual(rc, 2)
+        rec = _parse_agent_record(out)
+        self.assertEqual(rec["cmd"], "profile remove")
+        self.assertEqual(rec["outcome"], "cannot-run")
+
+        # Repoint state binding with --replacement
+        rc, out, err = _run_cli(
+            [
+                "profile",
+                "remove",
+                "opus",
+                "--replacement",
+                "gem",
+                "--yes",
+                "--agent",
+            ]
+        )
+        self.assertEqual(rc, 0, f"stderr={err}")
+        rec = _parse_agent_record(out)
+        self.assertEqual(rec["cmd"], "profile remove")
+        self.assertEqual(rec["outcome"], "ok")
+        self.assertEqual(
+            dict(rp.load(self.store_path).states), {"graduate": "gem", "review": "gem"}
+        )
+
+        # Clear state binding via `aw profile clear-state plan`
+        rc, out, err = _run_cli(["profile", "clear-state", "plan", "--agent"])
+        self.assertEqual(rc, 0, f"stderr={err}")
+        rec = _parse_agent_record(out)
+        self.assertEqual(rec["cmd"], "profile clear-state")
+        self.assertEqual(rec["outcome"], "ok")
+        self.assertEqual(dict(rp.load(self.store_path).states), {"review": "gem"})
+
+        # Remove remaining profile (both default and state-bound) with --clear-default
+        rc, out, err = _run_cli(
+            ["profile", "remove", "gem", "--clear-default", "--yes", "--agent"]
+        )
+        self.assertEqual(rc, 0, f"stderr={err}")
+        rec = _parse_agent_record(out)
+        self.assertEqual(rec["cmd"], "profile remove")
+        self.assertEqual(rec["outcome"], "ok")
+        loaded = rp.load(self.store_path)
+        self.assertEqual(dict(loaded.states), {})
+        self.assertEqual(dict(loaded.profiles), {})
+
+        # Clear default-runner
+        rc, out, err = _run_cli(["profile", "default-runner", "--clear", "--agent"])
+        self.assertEqual(rc, 0, f"stderr={err}")
+        rec = _parse_agent_record(out)
+        self.assertEqual(rec["cmd"], "profile default-runner")
+        self.assertEqual(rec["outcome"], "ok")
+        self.assertIsNone(rp.load(self.store_path).default_runner)
+
+
+if __name__ == "__main__":
+    unittest.main()

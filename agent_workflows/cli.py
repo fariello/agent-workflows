@@ -7067,6 +7067,211 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Verification posture: 'on', 'off', or 'unset' (reverts to shipped host default).",
     )
 
+    # cliverbs Order 01 (m7jcis) E-03: host-neutral top-level `aw profile` management
+    # (spec `ogd2nv` R-08). Reuses the shared profile handlers with `profile_runner=None` and
+    # owns cross-host settings (`default-runner`, `set-state`, `clear-state`) that do not belong
+    # to a single runner prefix.
+    p_profile = sub.add_parser(
+        "profile",
+        aliases=["profiles"],
+        parents=[common],
+        help="Manage named launch profiles across hosts, default_runner, and per-state defaults.",
+        description=(
+            "Host-neutral launch profile management across all registered runners (oc/opencode "
+            "and agy/antigravity), plus default_runner and per-workflow-state bindings "
+            "(graduate/plan, review, execute, validate). Stored in user-local runner-profiles.json."
+        ),
+    )
+    p_profile.set_defaults(profile_runner=None)
+    profile_sub = p_profile.add_subparsers(dest="profile_command")
+
+    p_prof_list = profile_sub.add_parser(
+        "list",
+        aliases=["ls"],
+        parents=[common],
+        help="List profiles across all runners, per-runner defaults, default_runner, and state bindings.",
+        description=(
+            "List every launch profile across all runners with its runner, model, variant, agent, "
+            "per-runner defaults, default_runner, and per-state bindings."
+        ),
+    )
+    p_prof_list.set_defaults(profile_runner=None)
+
+    p_prof_show = profile_sub.add_parser(
+        "show",
+        parents=[common],
+        help="Show one launch profile across any host.",
+        description="Show one launch profile and its effective configuration across any runner.",
+    )
+    p_prof_show.set_defaults(profile_runner=None)
+    p_prof_show.add_argument("name", help="Profile name.")
+
+    p_prof_add = profile_sub.add_parser(
+        "add",
+        parents=[common],
+        help="Create a launch profile for --host <oc|agy>.",
+        description=(
+            "Create a named launch profile for the host given by --host (oc/opencode or "
+            "agy/antigravity). Behaves as `aw <host> profile add` once --host is resolved."
+        ),
+    )
+    p_prof_add.set_defaults(profile_runner=None)
+    p_prof_add.add_argument(
+        "name",
+        nargs="?",
+        help="Profile name (lowercase letters/digits/hyphens, e.g. gem).",
+    )
+    p_prof_add.add_argument(
+        "--host",
+        default=None,
+        help="Target runner host (oc/opencode or agy/antigravity; required).",
+    )
+    p_prof_add.add_argument(
+        "--model",
+        help="Exact model identifier (required for the noninteractive form).",
+    )
+    p_prof_add.add_argument(
+        "--variant",
+        help="Provider-specific variant/reasoning effort (OpenCode only).",
+    )
+    p_prof_add.add_argument(
+        "--oc-agent",
+        dest="oc_agent",
+        help="OpenCode agent to launch with (spelled --oc-agent because --agent selects machine output).",
+    )
+    p_prof_add.add_argument(
+        "--validate",
+        dest="validate",
+        action="store_true",
+        default=None,
+        help="Enable verification default for this profile.",
+    )
+    p_prof_add.add_argument(
+        "--no-validate",
+        dest="validate",
+        action="store_false",
+        help="Disable verification default for this profile.",
+    )
+    p_prof_add.add_argument(
+        "--replace",
+        action="store_true",
+        help="Overwrite an existing profile of this name (required; there is no silent overwrite).",
+    )
+    p_prof_add.add_argument(
+        "--yes",
+        action="store_true",
+        help="Confirm the noninteractive form (required without a TTY; never sets a default).",
+    )
+    p_prof_add.add_argument(
+        "--set-default",
+        action="store_true",
+        help="Also make this profile the default for its host (never implied).",
+    )
+
+    p_prof_remove = profile_sub.add_parser(
+        "remove",
+        aliases=["rm"],
+        parents=[common],
+        help="Remove a profile across any host; referenced defaults or states require an explicit decision.",
+        description=(
+            "Remove a profile. If it is a per-runner default or bound to a workflow state, pass "
+            "--clear-default to drop those bindings or --replacement NAME to repoint them."
+        ),
+    )
+    p_prof_remove.set_defaults(profile_runner=None)
+    p_prof_remove.add_argument("name", help="Profile name.")
+    p_prof_remove.add_argument(
+        "--clear-default",
+        action="store_true",
+        help="Also clear any per-runner default or state binding pointing at this profile.",
+    )
+    p_prof_remove.add_argument(
+        "--replacement",
+        help="Repoint any per-runner default or state binding to this profile.",
+    )
+    p_prof_remove.add_argument(
+        "--yes",
+        action="store_true",
+        help="Required without a TTY to confirm the removal.",
+    )
+
+    p_prof_default = profile_sub.add_parser(
+        "default",
+        parents=[common],
+        help="Set or clear a per-runner default profile.",
+        description=(
+            "Set the per-runner default profile for NAME's runner (optionally verified against "
+            "--host), or clear a runner's default with --clear --host HOST."
+        ),
+    )
+    p_prof_default.set_defaults(profile_runner=None)
+    p_prof_default.add_argument(
+        "name", nargs="?", help="Profile name (omit with --clear)."
+    )
+    p_prof_default.add_argument(
+        "--clear",
+        action="store_true",
+        help="Clear the default profile for --host HOST.",
+    )
+    p_prof_default.add_argument(
+        "--host",
+        default=None,
+        help="Runner host (required with --clear; must match NAME's runner when both are given).",
+    )
+
+    p_prof_dr = profile_sub.add_parser(
+        "default-runner",
+        parents=[common],
+        help="Set or clear default_runner (oc/opencode or agy/antigravity).",
+        description=(
+            "Set default_runner in runner-profiles.json, or clear it with --clear."
+        ),
+    )
+    p_prof_dr.set_defaults(profile_runner=None)
+    p_prof_dr.add_argument(
+        "host",
+        nargs="?",
+        help="Runner host (oc/opencode or agy/antigravity; omit with --clear).",
+    )
+    p_prof_dr.add_argument(
+        "--clear",
+        action="store_true",
+        help="Clear default_runner.",
+    )
+
+    p_prof_set_state = profile_sub.add_parser(
+        "set-state",
+        parents=[common],
+        help="Bind a workflow state (graduate/plan, review, execute, validate) to a profile.",
+        description=(
+            "Set the per-state default profile for a workflow state (graduate, review, execute, "
+            "validate; 'plan' is accepted as an alias for 'graduate')."
+        ),
+    )
+    p_prof_set_state.set_defaults(profile_runner=None)
+    p_prof_set_state.add_argument(
+        "state",
+        help="Workflow state (graduate/plan, review, execute, validate).",
+    )
+    p_prof_set_state.add_argument(
+        "profile",
+        help="Saved profile name.",
+    )
+
+    p_prof_clear_state = profile_sub.add_parser(
+        "clear-state",
+        parents=[common],
+        help="Clear the per-state default profile for a workflow state.",
+        description=(
+            "Remove the per-state default profile binding for a workflow state (idempotent)."
+        ),
+    )
+    p_prof_clear_state.set_defaults(profile_runner=None)
+    p_prof_clear_state.add_argument(
+        "state",
+        help="Workflow state (graduate/plan, review, execute, validate).",
+    )
+
     # runnernorm Order 02 (puot79): top-level `aw pwatch` graduates tools/pwatch.py.
     p_pwatch = sub.add_parser(
         "pwatch",
@@ -22512,12 +22717,13 @@ def _oc_profile_result(
     exit_code: int,
     summary: str,
     data: Optional[Dict[str, Any]] = None,
-    runner: str = "oc",
+    runner: Optional[str] = "oc",
 ):
     from agent_workflows.result_types import CommandResult
 
+    cmd = f"profile {verb}" if runner is None else f"{runner} profile {verb}"
     return CommandResult(
-        command=f"{runner} profile {verb}",
+        command=cmd,
         status=status,
         exit_code=exit_code,
         summary=summary,
@@ -22542,11 +22748,14 @@ def _oc_profile_error(args, verb: str, message: str) -> int:
 def _guard_profile_runner(args, verb: str, name: str, profile: Any) -> Optional[int]:
     """Guard runner-scoped verbs against cross-host operations in the flat profile namespace.
 
-    If `profile.runner != args.profile_runner`, refuse exit 2 naming the profile, the owning runner,
-    and the correct command to use, writing nothing (E-04).
+    In host-neutral mode (``profile_runner is None``), no cross-host guard applies.
+    Otherwise, if `profile.runner != args.profile_runner`, refuse exit 2 naming the profile,
+    the owning runner, and the correct command to use, writing nothing (E-04).
     """
 
     runner = getattr(args, "profile_runner", "oc")
+    if runner is None:
+        return None
     if profile.runner != runner:
         return _oc_profile_error(
             args,
@@ -22571,6 +22780,9 @@ def _run_oc_profile(args, verb: str) -> int:
         "rm": _oc_profile_remove,
         "default": _oc_profile_default,
         "validate-default": _profile_validate_default,
+        "default-runner": _profile_default_runner,
+        "set-state": _profile_set_state,
+        "clear-state": _profile_clear_state,
     }
     handler = handlers.get(verb)
     if handler is None:  # pragma: no cover - argparse already restricts the choices
@@ -22587,7 +22799,7 @@ def _run_oc_profile(args, verb: str) -> int:
 
 
 def _oc_profile_add(args) -> int:
-    """`aw {oc|agy} profile add [NAME]`: wizard on TTY (oc only), or complete noninteractive definition.
+    """`aw [oc|agy] profile add [NAME]`: wizard on TTY (oc only), or complete noninteractive definition.
 
     THE TWO FORMS ARE DELIBERATELY DISJOINT. Interactive means a TTY and no `--model`; the wizard
     prompts for whatever is missing, including the name. Noninteractive requires `--model` AND
@@ -22599,8 +22811,20 @@ def _oc_profile_add(args) -> int:
     from agent_workflows import runner_profile_wizard as wiz
     from agent_workflows import runner_profiles as rp
 
-    runner = getattr(args, "profile_runner", "oc")
-    host_display = _RUNNER_DISPLAY.get(runner, runner)
+    profile_runner = getattr(args, "profile_runner", "oc")
+    if profile_runner is None:
+        raw_host = getattr(args, "host", None)
+        if not raw_host:
+            return _oc_profile_error(
+                args,
+                "add",
+                "--host is required for 'aw profile add' (e.g. --host oc or --host agy). "
+                "Nothing was written.",
+            )
+        target_runner = rp.canonical_runner(raw_host)
+    else:
+        target_runner = profile_runner
+    host_display = _RUNNER_DISPLAY.get(target_runner, target_runner)
 
     name = getattr(args, "name", None)
     model = getattr(args, "model", None)
@@ -22614,11 +22838,11 @@ def _oc_profile_add(args) -> int:
 
     if model is None:
         # ---- interactive form ---------------------------------------------------------------
-        if runner != "oc":
+        if target_runner != "oc":
             return _oc_profile_error(
                 args,
                 "add",
-                f"aw {runner} profile add is noninteractive only: "
+                f"aw {target_runner} profile add is noninteractive only: "
                 "supply NAME --model <provider/model> --yes. Nothing was written.",
             )
         if not interactive:
@@ -22656,7 +22880,7 @@ def _oc_profile_add(args) -> int:
     profile = rp.parse_profile(
         name,
         {
-            "runner": runner,
+            "runner": target_runner,
             "model": model,
             **({"variant": variant} if variant else {}),
             **({"agent": oc_agent} if oc_agent else {}),
@@ -22674,20 +22898,20 @@ def _oc_profile_add(args) -> int:
     data = {
         "profile": dict(wiz.profile_dict(name, profile)),
         "store": _oc_profile_store_display(path),
-        "default_profile": new_cfg.default_profile_for(runner),
+        "default_profile": new_cfg.default_profile_for(target_runner),
         "replaced": bool(cfg.profiles.get(name)),
     }
     summary = f"saved profile {name!r} ({profile.model})"
     if set_default:
         summary += f"; now the default {host_display} profile"
-    result = _oc_profile_result("add", "ok", 0, summary, data, runner=runner)
+    result = _oc_profile_result("add", "ok", 0, summary, data, runner=profile_runner)
     rc = _oc_profile_out(args, result)
     if rc != -1:
         return rc
     for line in wiz.preview_lines(name, profile):
         print(line)
     print()
-    if runner == "oc":
+    if target_runner == "oc":
         print(f"Saved. Use it with: aw oc run as {name}")
         if set_default:
             print(f"{name!r} is now the default OpenCode profile.")
@@ -22697,35 +22921,51 @@ def _oc_profile_add(args) -> int:
             print(f"{name!r} is now the default {host_display} profile.")
         else:
             print(
-                f"Warning: profile is inert until made default with: aw {runner} profile default {name}"
+                f"Warning: profile is inert until made default with: aw {target_runner} profile default {name}"
             )
     return 0
 
 
 def _oc_profile_list(args) -> int:
-    """`aw {oc|agy} profile list`: every profile for runner, plus which one is default. Empty is CLEAN."""
+    """`aw [oc|agy] profile list`: profiles for one runner or all runners (host-neutral)."""
 
     from agent_workflows import runner_profile_wizard as wiz
     from agent_workflows import runner_profiles as rp
 
     runner = getattr(args, "profile_runner", "oc")
-    host_display = _RUNNER_DISPLAY.get(runner, runner)
 
     cfg = rp.load()
-    names = sorted(n for n, p in cfg.profiles.items() if p.runner == runner)
-    default_name = cfg.default_profile_for(runner)
-    entries = [dict(wiz.profile_dict(n, cfg.profiles[n])) for n in names]
-    for entry in entries:
-        entry["is_default"] = entry["name"] == default_name
+    if runner is None:
+        names = sorted(cfg.profiles)
+        entries = [dict(wiz.profile_dict(n, cfg.profiles[n])) for n in names]
+        for entry in entries:
+            entry["is_default"] = (
+                cfg.default_profile_for(entry["runner"]) == entry["name"]
+            )
+        data: Dict[str, Any] = {
+            "profiles": entries,
+            "count": len(entries),
+            "default_profiles": dict(cfg.default_profiles),
+            "default_runner": cfg.default_runner,
+            "states": dict(cfg.states),
+            "config_present": cfg.present,
+            "store": _oc_profile_store_display(cfg.source),
+        }
+    else:
+        names = sorted(n for n, p in cfg.profiles.items() if p.runner == runner)
+        default_name = cfg.default_profile_for(runner)
+        entries = [dict(wiz.profile_dict(n, cfg.profiles[n])) for n in names]
+        for entry in entries:
+            entry["is_default"] = entry["name"] == default_name
+        data = {
+            "profiles": entries,
+            "count": len(entries),
+            "default_profile": default_name,
+            "default_runner": cfg.default_runner,
+            "config_present": cfg.present,
+            "store": _oc_profile_store_display(cfg.source),
+        }
 
-    data = {
-        "profiles": entries,
-        "count": len(entries),
-        "default_profile": default_name,
-        "default_runner": cfg.default_runner,
-        "config_present": cfg.present,
-        "store": _oc_profile_store_display(cfg.source),
-    }
     result = _oc_profile_result(
         "list", "clean", 0, f"{len(entries)} runner profile(s)", data, runner=runner
     )
@@ -22737,17 +22977,26 @@ def _oc_profile_list(args) -> int:
     if not entries:
         from agent_workflows.result_types import NextAction
 
+        if runner is None:
+            next_cmd = "aw profile add gem --host oc --model <provider/model> --yes"
+            next_desc = "create a launch profile"
+        elif runner == "oc":
+            next_cmd = "aw oc profile add gem"
+            next_desc = "create one with the model selector"
+        else:
+            next_cmd = "aw agy profile add quiet"
+            next_desc = "create one with --model/--yes"
         term.empty_result(
             summary="no runner profiles configured",
-            next_action=NextAction(
-                command=f"aw {runner} profile add gem"
-                if runner == "oc"
-                else "aw agy profile add quiet",
-                description="create one with the model selector"
-                if runner == "oc"
-                else "create one with --model/--yes",
-            ),
+            next_action=NextAction(command=next_cmd, description=next_desc),
         )
+        if runner is None:
+            if cfg.default_runner:
+                sys.stdout.write(f"\ndefault_runner: {cfg.default_runner}\n")
+            if cfg.states:
+                sys.stdout.write("\nstate defaults:\n")
+                for st, prof_name in sorted(cfg.states.items()):
+                    sys.stdout.write(f"  {st} -> {prof_name}\n")
         return 0
     rows = [
         [
@@ -22762,19 +23011,35 @@ def _oc_profile_list(args) -> int:
     sys.stdout.write(
         term.format_table(["NAME", "RUNNER", "MODEL", "VARIANT", "AGENT"], rows) + "\n"
     )
-    if default_name:
-        sys.stdout.write(f"\n* default {host_display} profile: {default_name}\n")
+    if runner is None:
+        footer_lines: List[str] = []
+        for r, def_name in sorted(cfg.default_profiles.items()):
+            r_display = _RUNNER_DISPLAY.get(r, r)
+            footer_lines.append(f"* default {r_display} profile: {def_name}")
+        if cfg.default_runner:
+            footer_lines.append(f"default_runner: {cfg.default_runner}")
+        if cfg.states:
+            footer_lines.append("state defaults:")
+            for st, prof_name in sorted(cfg.states.items()):
+                st_runner = cfg.profiles[prof_name].runner
+                footer_lines.append(f"  {st} -> {prof_name} ({st_runner})")
+        if footer_lines:
+            sys.stdout.write("\n" + "\n".join(footer_lines) + "\n")
+    else:
+        host_display = _RUNNER_DISPLAY.get(runner, runner)
+        default_name = cfg.default_profile_for(runner)
+        if default_name:
+            sys.stdout.write(f"\n* default {host_display} profile: {default_name}\n")
     return 0
 
 
 def _oc_profile_show(args) -> int:
-    """`aw {oc|agy} profile show NAME`: one profile and the launch configuration it expands to."""
+    """`aw [oc|agy] profile show NAME`: one profile and the launch configuration it expands to."""
 
     from agent_workflows import runner_profile_wizard as wiz
     from agent_workflows import runner_profiles as rp
 
     runner = getattr(args, "profile_runner", "oc")
-    host_display = _RUNNER_DISPLAY.get(runner, runner)
 
     cfg = rp.load()
     name = args.name
@@ -22784,8 +23049,9 @@ def _oc_profile_show(args) -> int:
     err = _guard_profile_runner(args, "show", name, profile)
     if err is not None:
         return err
+    host_display = _RUNNER_DISPLAY.get(profile.runner, profile.runner)
     entry = dict(wiz.profile_dict(name, profile))
-    entry["is_default"] = cfg.default_profile_for(runner) == name
+    entry["is_default"] = cfg.default_profile_for(profile.runner) == name
     result = _oc_profile_result(
         "show",
         "clean",
@@ -22806,7 +23072,7 @@ def _oc_profile_show(args) -> int:
 
 
 def _oc_profile_remove(args) -> int:
-    """`aw {oc|agy} profile remove NAME`: removing a REFERENCED default requires an explicit decision.
+    """`aw [oc|agy] profile remove NAME`: removing a REFERENCED default or state requires an explicit decision.
 
     `runner_profiles.remove_profile` owns that rule and raises when the caller has not decided, so
     this verb only surfaces the choice; it never picks one. Silently dropping the reference would
@@ -22815,8 +23081,7 @@ def _oc_profile_remove(args) -> int:
 
     from agent_workflows import runner_profiles as rp
 
-    runner = getattr(args, "profile_runner", "oc")
-    host_display = _RUNNER_DISPLAY.get(runner, runner)
+    profile_runner = getattr(args, "profile_runner", "oc")
 
     name = args.name
     clear_default = bool(getattr(args, "clear_default", False))
@@ -22845,36 +23110,40 @@ def _oc_profile_remove(args) -> int:
             print("Nothing was changed.")
             return 1
 
+    target_runner = profile.runner if profile_runner is None else profile_runner
+    host_display = _RUNNER_DISPLAY.get(target_runner, target_runner)
+
     new_cfg = rp.remove_profile(
         cfg, name, clear_default=clear_default, replacement=replacement
     )
     path = rp.save(new_cfg)
-    data = {
+    data: Dict[str, Any] = {
         "removed": name,
         "store": _oc_profile_store_display(path),
-        "default_profile": new_cfg.default_profile_for(runner),
+        "default_profile": new_cfg.default_profile_for(target_runner),
         "remaining": sorted(new_cfg.profiles),
     }
+    if profile_runner is None:
+        data["states"] = dict(new_cfg.states)
     result = _oc_profile_result(
-        "remove", "ok", 0, f"removed profile {name!r}", data, runner=runner
+        "remove", "ok", 0, f"removed profile {name!r}", data, runner=profile_runner
     )
     rc = _oc_profile_out(args, result)
     if rc != -1:
         return rc
     print(f"Removed profile {name!r}.")
-    remaining = new_cfg.default_profile_for(runner)
+    remaining = new_cfg.default_profile_for(target_runner)
     if remaining:
         print(f"Default {host_display} profile: {remaining}")
     return 0
 
 
 def _oc_profile_default(args) -> int:
-    """`aw {oc|agy} profile default [NAME|--clear]`: set or clear the default runner profile."""
+    """`aw [oc|agy] profile default [NAME|--clear] [--host HOST]`: set or clear a per-runner default."""
 
     from agent_workflows import runner_profiles as rp
 
-    runner = getattr(args, "profile_runner", "oc")
-    host_display = _RUNNER_DISPLAY.get(runner, runner)
+    profile_runner = getattr(args, "profile_runner", "oc")
 
     name = getattr(args, "name", None)
     clear = bool(getattr(args, "clear", False))
@@ -22889,23 +23158,140 @@ def _oc_profile_default(args) -> int:
 
     cfg = rp.load()
     if clear:
-        new_cfg = rp.clear_default_profile(cfg, runner)
+        if profile_runner is None:
+            raw_host = getattr(args, "host", None)
+            if not raw_host:
+                return _oc_profile_error(
+                    args,
+                    "default",
+                    "--host is required with 'aw profile default --clear' (e.g. --host oc or --host agy).",
+                )
+            target_runner = rp.canonical_runner(raw_host)
+        else:
+            target_runner = profile_runner
+        host_display = _RUNNER_DISPLAY.get(target_runner, target_runner)
+        new_cfg = rp.clear_default_profile(cfg, target_runner)
         summary = f"cleared the default {host_display} profile"
     else:
         profile = cfg.get(str(name))
         err = _guard_profile_runner(args, "default", str(name), profile)
         if err is not None:
             return err
+        if profile_runner is None:
+            raw_host = getattr(args, "host", None)
+            if raw_host is not None:
+                requested_host = rp.canonical_runner(raw_host)
+                if requested_host != profile.runner:
+                    return _oc_profile_error(
+                        args,
+                        "default",
+                        f"profile {name!r} belongs to runner {profile.runner!r}, not {requested_host!r}.",
+                    )
+            target_runner = profile.runner
+        else:
+            target_runner = profile_runner
+        host_display = _RUNNER_DISPLAY.get(target_runner, target_runner)
         new_cfg = rp.set_default_profile(
             cfg, str(name)
         )  # raises when NAME does not exist
         summary = f"default {host_display} profile is now {name!r}"
     path = rp.save(new_cfg)
-    data = {
-        "default_profile": new_cfg.default_profile_for(runner),
+    data: Dict[str, Any] = {
+        "default_profile": new_cfg.default_profile_for(target_runner),
         "store": _oc_profile_store_display(path),
     }
-    result = _oc_profile_result("default", "ok", 0, summary, data, runner=runner)
+    if profile_runner is None:
+        data["runner"] = target_runner
+    result = _oc_profile_result(
+        "default", "ok", 0, summary, data, runner=profile_runner
+    )
+    rc = _oc_profile_out(args, result)
+    if rc != -1:
+        return rc
+    print(summary + ".")
+    return 0
+
+
+def _profile_default_runner(args) -> int:
+    """`aw profile default-runner [HOST|--clear]`: set or clear `default_runner`."""
+
+    from agent_workflows import runner_profiles as rp
+
+    host = getattr(args, "host", None)
+    clear = bool(getattr(args, "clear", False))
+    if clear and host:
+        return _oc_profile_error(
+            args, "default-runner", "choose one: a HOST or --clear, not both."
+        )
+    if not clear and not host:
+        return _oc_profile_error(
+            args,
+            "default-runner",
+            "name a host (oc/agy), or pass --clear to clear default_runner.",
+        )
+
+    cfg = rp.load()
+    if clear:
+        new_cfg = rp.set_default_runner(cfg, None)
+        summary = "cleared default_runner"
+    else:
+        new_cfg = rp.set_default_runner(cfg, str(host))
+        summary = f"default_runner is now {new_cfg.default_runner!r}"
+    path = rp.save(new_cfg)
+    data = {
+        "default_runner": new_cfg.default_runner,
+        "store": _oc_profile_store_display(path),
+    }
+    result = _oc_profile_result("default-runner", "ok", 0, summary, data, runner=None)
+    rc = _oc_profile_out(args, result)
+    if rc != -1:
+        return rc
+    print(summary + ".")
+    return 0
+
+
+def _profile_set_state(args) -> int:
+    """`aw profile set-state STATE PROFILE`: bind a workflow state to a saved profile."""
+
+    from agent_workflows import runner_profiles as rp
+
+    cfg = rp.load()
+    canonical_state = rp.validate_state_name(args.state)
+    new_cfg = rp.set_state_profile(cfg, canonical_state, args.profile)
+    path = rp.save(new_cfg)
+    profile = new_cfg.get(args.profile)
+    summary = f"state {canonical_state!r} now uses profile {args.profile!r} ({profile.runner})"
+    data = {
+        "state": canonical_state,
+        "profile": args.profile,
+        "runner": profile.runner,
+        "states": dict(new_cfg.states),
+        "store": _oc_profile_store_display(path),
+    }
+    result = _oc_profile_result("set-state", "ok", 0, summary, data, runner=None)
+    rc = _oc_profile_out(args, result)
+    if rc != -1:
+        return rc
+    print(summary + ".")
+    return 0
+
+
+def _profile_clear_state(args) -> int:
+    """`aw profile clear-state STATE`: clear a workflow state's default profile (idempotent)."""
+
+    from agent_workflows import runner_profiles as rp
+
+    cfg = rp.load()
+    canonical_state = rp.validate_state_name(args.state)
+    new_cfg = rp.clear_state_profile(cfg, canonical_state)
+    path = rp.save(new_cfg)
+    summary = f"cleared state binding for {canonical_state!r}"
+    data = {
+        "state": canonical_state,
+        "states": dict(new_cfg.states),
+        "store": _oc_profile_store_display(path),
+    }
+    result = _oc_profile_result("clear-state", "ok", 0, summary, data, runner=None)
     rc = _oc_profile_out(args, result)
     if rc != -1:
         return rc
@@ -24498,6 +24884,18 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
         return _show_family_help(
             parser, "agy", "aw agy runipd status <run-id>", term, context
         )
+    # cliverbs Order 01 (m7jcis) E-03: host-neutral top-level `aw profile`
+    if args.command in ("profile", "profiles"):
+        profile_cmd = getattr(args, "profile_command", None)
+        if profile_cmd is None:
+            return _show_family_help(
+                parser,
+                "profile",
+                "aw profile list | aw profile set-state review <profile>",
+                term,
+                context,
+            )
+        return _run_oc_profile(args, profile_cmd)
     # runnernorm Order 02 (puot79): top-level `aw pwatch` graduated from tools/pwatch.py.
     if args.command == "pwatch":
         from agent_workflows import pwatch

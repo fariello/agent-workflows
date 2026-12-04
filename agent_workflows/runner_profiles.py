@@ -1,4 +1,4 @@
-"""Named runner launch profiles: the versioned, user-local source of truth (schema version 1).
+"""Named runner launch profiles: the versioned, user-local source of truth (schema version 3).
 
 `runprofile` Order 01 (`f2mrsw`) E-01..E-04. A PROFILE binds a runner to a small set of
 STRUCTURED launch fields, so a user can say `gem` instead of repeating
@@ -19,10 +19,10 @@ turn `aw run as gem` into a quoting-and-injection surface; a credential field wo
 convenience file into a secret store. This module never invokes a process: it returns typed
 fields and the caller builds its own argv list.
 
-Schema version 2 document (version 1 is still READ unchanged; see :data:`SCHEMA_VERSION`)::
+Schema version 3 document (versions 1 and 2 are still READ unchanged; see :data:`SCHEMA_VERSION`)::
 
     {
-      "schema_version": 2,
+      "schema_version": 3,
       "default_runner": "oc",                 # optional; required only for GENERIC dispatch
       "defaults": {
         "profiles": {"oc": "gem"},            # optional per-runner default profile
@@ -34,6 +34,12 @@ Schema version 2 document (version 1 is still READ unchanged; see :data:`SCHEMA_
         "write-code": "opus",
         "check-content": "haiku",
         "verify": "opus"                      # the verifier role, an ENTRY in this same map
+      },
+      "states": {                             # optional; per-workflow-state default profile
+        "graduate": "opus",                   # canonical names only ('plan' is a CLI/API alias)
+        "review": "sonnet",
+        "execute": "gem",
+        "validate": "opus"
       },
       "profiles": {
         "gem": {
@@ -207,11 +213,12 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
-from typing import Any, Dict, Mapping, NamedTuple, Optional, Tuple
+from typing import Any, Callable, Dict, Mapping, NamedTuple, Optional, Tuple
 
 from agent_workflows import config as _config
 
@@ -219,39 +226,25 @@ from agent_workflows import config as _config
 # Constants & vocabularies
 # ==================================================================================================
 
-#: The only schema version this module writes.
+#: The schema version newly constructed stores and state-binding writes emit.
 #:
-#: BUMPED 1 -> 2 by `runprofile` Order 06 (`kgpptv`) when `verify_with` was added, and the bump is
-#: a DELIBERATE compatibility statement rather than bookkeeping (DECISION 06-kgpptv-D2). This
-#: schema FAILS CLOSED on an unknown key, so a document a NEW aw writes is unreadable by an OLDER
-#: aw either way; the only question is WHICH refusal the user sees. Left at 1, the old aw says
-#: "unknown field(s) ['verify_with']", which invites hand-deleting a field the new aw owns. At 2,
-#: the old aw says "unsupported schema_version 2 ... Upgrade aw rather than editing the file",
-#: which is the message this module deliberately wrote for exactly this situation, and `save`'s
-#: refuse-to-overwrite-a-newer-file guard already protects the document from being clobbered.
-SCHEMA_VERSION = 2
+#: BUMPED 1 -> 2 by `runprofile` Order 06 (`kgpptv`) when `verify_with` was added, and 2 -> 3 by
+#: `cliverbs` Order 01 (`m7jcis`) when top-level `states` became the first consumed new top-level
+#: key (the REQUIRED COMPANION bump noted in DECISION 01-btot17-D2). This schema FAILS CLOSED on an
+#: unknown key, so a document carrying `states` is unreadable by an OLDER aw either way; writing
+#: schema_version 3 ensures an older aw reports "unsupported schema_version 3 ... Upgrade aw rather
+#: than editing the file" instead of "unknown field(s) ['states']", and `save`'s
+#: refuse-to-overwrite-a-newer-file guard protects the store from being clobbered.
+SCHEMA_VERSION = 3
 
 #: Versions this module can READ. A document declaring anything else fails closed.
 #:
-#: BOTH 1 and 2 are read, so no existing store is invalidated and NOTHING is migrated: a v1
-#: document keeps loading byte-for-byte as it did, and is only rewritten as v2 if the user
-#: actually saves through `aw oc profile ...`. `verify_with` is accepted in a v1 document too:
-#: the reader is version-agnostic about the FIELD, so a hand-written store is not punished for
-#: carrying it while declaring 1.
-#:
-#: `roles` DELIBERATELY DID NOT BUMP THIS (DECISION 01-btot17-D2), which declines to follow
-#: 06-kgpptv-D2's precedent for a stated reason rather than by oversight. That precedent turns
-#: entirely on WHICH REFUSAL an OLDER aw shows a user who has a document carrying the new key:
-#: bumped, the old aw says "Upgrade aw rather than editing the file"; unbumped, it says "unknown
-#: field(s) ['roles']", which invites hand-deleting a field the new aw owns. That difference only
-#: MATTERS once such a document exists, and none can: no writer emits `roles` (the wizard writes
-#: profiles only) and no consumer reads it, because this Order ships the schema and no routing.
-#: So a bump now would spend a version number, and a user-facing documentation edit, on a field
-#: nothing can yet carry. The bump is the REQUIRED COMPANION of the first plan that makes the key
-#: consumable, and is recorded as such in that plan's spec. The asymmetry is why this is safe:
-#: staying at 2 and bumping later is free, while bumping early cannot be undone without breaking
-#: a store already written as 3.
-SUPPORTED_SCHEMA_VERSIONS: frozenset = frozenset((1, 2))
+#: Versions 1, 2, and 3 are ALL read unchanged, so no existing store is invalidated and NOTHING is
+#: silently migrated: a loaded v1 or v2 document keeps its loaded `schema_version` and exact digest
+#: until a mutator that writes `states` (`set_state_profile`) bumps it to version 3. Both `roles`
+#: and `states` are accepted at every supported version (the DECISION 01-btot17-D2 reader rule), so
+#: a hand-written store is not punished for carrying them while declaring an older version.
+SUPPORTED_SCHEMA_VERSIONS: frozenset = frozenset((1, 2, 3))
 
 #: The store's file name, inside :func:`agent_workflows.config.config_dir`.
 STORE_NAME = "runner-profiles.json"
@@ -276,8 +269,31 @@ SHIPPED_VALIDATE_DEFAULT = False
 #: N profiles each declare a role map with no rule saying which wins, which is the "two switches for
 #: one behavior" defect this module's precedence chains exist to prevent.
 ALLOWED_DOCUMENT_KEYS: frozenset = frozenset(
-    ("schema_version", "default_runner", "defaults", "profiles", "roles")
+    ("schema_version", "default_runner", "defaults", "profiles", "roles", "states")
 )
+
+#: The CLOSED workflow-state vocabulary for per-state default launch profiles (`cliverbs` Order 01,
+#: `m7jcis`; spec `ogd2nv` R-08). Each entry maps a canonical workflow state to a profile NAME
+#: (which may run on ANY registered runner, since the state profile decides the host when no
+#: explicit `--host` / `AW_HOST` / `--as` overrides it).
+STATE_NAMES: Tuple[str, ...] = (
+    "graduate",
+    "review",
+    "execute",
+    "validate",
+)
+
+#: CLI/API input aliases accepted by :func:`validate_state_name` and normalized to canonical
+#: :data:`STATE_NAMES`. Stored documents MUST use canonical names only (:func:`parse_states` refuses
+#: stored aliases so one state can never carry two bindings).
+STATE_ALIASES: Mapping[str, str] = MappingProxyType({"plan": "graduate"})
+
+#: Host executable names checked by :func:`resolve_for_state` during single-host `PATH` fallback
+#: (spec `ogd2nv` R-07). Keys are canonical runner names.
+HOST_BINARIES: Dict[str, str] = {
+    "oc": "opencode",
+    "agy": "agy",
+}
 
 #: The CLOSED role vocabulary: the kinds of work a model can be chosen FOR (`actmodel` Order 01,
 #: `btot17`; DECISION 01-btot17-D3).
@@ -577,6 +593,10 @@ class ProfileConfig:
     #: the normal state and means "no role declares a preference", which is every document written
     #: before this field existed. A DEFAULTED field, so every existing construction site is unchanged.
     roles: Mapping[str, str] = field(default_factory=dict)
+    #: The top-level ``states`` map: canonical state NAME (one of :data:`STATE_NAMES`) -> profile
+    #: NAME. EMPTY is the normal state and means "no workflow state declares a default profile".
+    #: Omitted from serialized documents when empty so existing stores keep their exact digest.
+    states: Mapping[str, str] = field(default_factory=dict)
     profiles: Mapping[str, LaunchProfile] = field(default_factory=dict)
     source: Optional[Path] = None
     present: bool = False
@@ -589,6 +609,7 @@ class ProfileConfig:
         )
         object.__setattr__(self, "profiles", MappingProxyType(dict(self.profiles)))
         object.__setattr__(self, "roles", MappingProxyType(dict(self.roles)))
+        object.__setattr__(self, "states", MappingProxyType(dict(self.states)))
 
     # -- reads -------------------------------------------------------------------------------
 
@@ -624,6 +645,15 @@ class ProfileConfig:
 
         return self.roles.get(validate_role_name(role))
 
+    def profile_for_state(self, state: str) -> Optional[str]:
+        """Return the profile NAME bound to workflow ``state``, or ``None`` when unset.
+
+        Accepts ``plan`` as an input alias for ``graduate`` via :func:`validate_state_name` and
+        refuses any unknown state name with :class:`ProfileSchemaError`.
+        """
+
+        return self.states.get(validate_state_name(state))
+
     def to_document(self) -> Dict[str, Any]:
         """Return the canonical JSON document, omitting absent optional parts."""
 
@@ -644,6 +674,9 @@ class ProfileConfig:
         # field existed, which is what keeps `config_digest` stable for every existing store.
         if self.roles:
             doc["roles"] = {role: self.roles[role] for role in sorted(self.roles)}
+        # Same omission rule for `states`: absent when empty preserves existing digests byte-for-byte.
+        if self.states:
+            doc["states"] = {state: self.states[state] for state in sorted(self.states)}
         doc["profiles"] = {
             name: self.profiles[name].to_document() for name in sorted(self.profiles)
         }
@@ -713,6 +746,12 @@ PROVENANCE_SAME_AS_EXECUTOR = "same-as-executor"
 #: DISTINCT value from `defaults`, because the two are different tiers of the same chain and an
 #: operator debugging "why did the verifier run on that model" needs to know WHICH one spoke.
 PROVENANCE_ROLE_MAP = "role-map"
+#: The `AW_HOST` environment variable supplied the runner (`cliverbs` Order 01, `m7jcis`).
+PROVENANCE_ENV_HOST = "env-host"
+#: The top-level `states` map supplied the runner and/or profile fields (`cliverbs` Order 01, `m7jcis`).
+PROVENANCE_STATE_PROFILE = "state-profile"
+#: Single-host `PATH` auto-detection supplied the runner (`cliverbs` Order 01, `m7jcis`).
+PROVENANCE_PATH_DETECTED = "path-detected"
 
 PROVENANCE_VALUES: frozenset = frozenset(
     (
@@ -725,6 +764,9 @@ PROVENANCE_VALUES: frozenset = frozenset(
         PROVENANCE_HOST_DEFAULT,
         PROVENANCE_SAME_AS_EXECUTOR,
         PROVENANCE_ROLE_MAP,
+        PROVENANCE_ENV_HOST,
+        PROVENANCE_STATE_PROFILE,
+        PROVENANCE_PATH_DETECTED,
     )
 )
 
@@ -810,6 +852,29 @@ def validate_role_name(name: Any) -> str:
             "misspelled role would silently route nothing."
         )
     return name
+
+
+def validate_state_name(name: Any) -> str:
+    """Validate and canonicalize a workflow state name, or raise :class:`ProfileSchemaError`.
+
+    Accepts canonical :data:`STATE_NAMES` (``graduate``, ``review``, ``execute``, ``validate``)
+    plus the input alias ``plan`` (normalized to ``graduate``). Refuses any other value with a
+    message listing the closed vocabulary.
+    """
+
+    if not isinstance(name, str):
+        raise ProfileSchemaError(
+            f"state name must be a string, got {type(name).__name__}"
+        )
+    if name in STATE_ALIASES:
+        return STATE_ALIASES[name]
+    if name in STATE_NAMES:
+        return name
+    known = ", ".join(STATE_NAMES)
+    raise ProfileSchemaError(
+        f"unknown state {name!r}; valid states are: {known} ('plan' is accepted as an alias for "
+        "'graduate')."
+    )
 
 
 def validate_model(value: Any, *, runner: Optional[str] = None) -> str:
@@ -1048,6 +1113,57 @@ def _validate_role_reference(
         )
 
 
+def parse_states(raw: Any) -> Dict[str, str]:
+    """Validate the top-level ``states`` map into canonical state NAME -> profile NAME.
+
+    Stored documents MUST use canonical state names only: a stored ``plan`` key is refused with a
+    message saying to write ``graduate`` instead, so one workflow state can never carry two
+    conflicting bindings. Referential integrity against ``profiles`` is verified by
+    :func:`_validate_referential_integrity`.
+    """
+
+    if not isinstance(raw, Mapping):
+        raise ProfileSchemaError("'states' must be an object")
+    states: Dict[str, str] = {}
+    for state, target in raw.items():
+        if not isinstance(state, str):
+            raise ProfileSchemaError(
+                f"state name must be a string, got {type(state).__name__}"
+            )
+        if state in STATE_ALIASES:
+            canonical = STATE_ALIASES[state]
+            raise ProfileSchemaError(
+                f"states[{state!r}] is not allowed in runner-profiles.json; write {canonical!r} "
+                "instead so one state cannot carry two bindings."
+            )
+        validate_state_name(state)
+        if not isinstance(target, str):
+            raise ProfileSchemaError(
+                f"states[{state!r}] must be a profile NAME string (a reference to a profile), "
+                f"got {type(target).__name__}. It is deliberately not an inline model: a "
+                "reference reuses a whole validated profile."
+            )
+        states[state] = validate_profile_name(target)
+    return states
+
+
+def _validate_state_reference(
+    state: str, target: str, profiles: Mapping[str, Any]
+) -> None:
+    """A ``states`` entry must name an EXISTING profile (`m7jcis` E-01).
+
+    A state profile may run on ANY registered runner, because the state binding decides the host.
+    """
+
+    if target not in profiles:
+        known = ", ".join(sorted(profiles)) or "(none)"
+        raise ProfileSchemaError(
+            f"states[{state!r}] points at {target!r}, which does not exist (known profiles: "
+            f"{known}). Remove the state binding or create the profile; a dangling state binding "
+            "would fall through as if no per-state default were configured."
+        )
+
+
 def _validate_verify_reference(
     where: str, target: str, profiles: Mapping[str, Any]
 ) -> None:
@@ -1081,6 +1197,7 @@ def _validate_referential_integrity(
     profiles: Mapping[str, LaunchProfile],
     verify_with: Optional[str] = None,
     roles: Optional[Mapping[str, str]] = None,
+    states: Optional[Mapping[str, str]] = None,
 ) -> None:
     """A default reference must resolve to an existing profile OF THAT RUNNER.
 
@@ -1089,8 +1206,9 @@ def _validate_referential_integrity(
     one the user chose.
 
     Every ``verify_with`` reference (each profile's own, plus ``defaults.verify_with``) must
-    resolve too; see :func:`_validate_verify_reference`. Every ``roles`` entry must resolve, on the
-    same rule and for the same reason; see :func:`_validate_role_reference`.
+    resolve too; see :func:`_validate_verify_reference`. Every ``roles`` and ``states`` entry must
+    resolve, on the same rule and for the same reason; see :func:`_validate_role_reference` and
+    :func:`_validate_state_reference`.
     """
 
     for runner, profile_name in sorted(default_profiles.items()):
@@ -1120,6 +1238,8 @@ def _validate_referential_integrity(
         _validate_verify_reference("defaults.verify_with", verify_with, profiles)
     for role in sorted(roles or {}):
         _validate_role_reference(role, (roles or {})[role], profiles)
+    for state in sorted(states or {}):
+        _validate_state_reference(state, (states or {})[state], profiles)
 
 
 def from_document(
@@ -1185,16 +1305,18 @@ def from_document(
                 f"got {type(raw_verify_with).__name__}"
             )
         raw_verify_with = validate_profile_name(raw_verify_with)
-    # `roles` is read at ANY supported version, deliberately (DECISION 01-btot17-D2), matching the
-    # precedent that a v1 document may carry `verify_with`: the reader is version-agnostic about the
-    # FIELD, so a hand-written store is not punished for using it while declaring an older version.
+    # `roles` and `states` are read at ANY supported version, deliberately (DECISION 01-btot17-D2),
+    # matching the precedent that a v1 document may carry `verify_with`: the reader is version-agnostic
+    # about the FIELD, so a hand-written store is not punished for using it while declaring an older version.
     roles = parse_roles(raw.get("roles", {}))
+    states = parse_states(raw.get("states", {}))
     _validate_referential_integrity(
         default_runner,
         default_profiles,
         profiles,
         verify_with=raw_verify_with,
         roles=roles,
+        states=states,
     )
 
     return ProfileConfig(
@@ -1204,6 +1326,7 @@ def from_document(
         validate=validate,
         verify_with=raw_verify_with,
         roles=roles,
+        states=states,
         profiles=profiles,
         source=source,
         present=present,
@@ -1354,6 +1477,7 @@ def _replace(cfg: ProfileConfig, **changes: Any) -> ProfileConfig:
         "validate": cfg.validate,
         "verify_with": cfg.verify_with,
         "roles": dict(cfg.roles),
+        "states": dict(cfg.states),
         "profiles": dict(cfg.profiles),
         "source": cfg.source,
         "present": cfg.present,
@@ -1366,6 +1490,7 @@ def _replace(cfg: ProfileConfig, **changes: Any) -> ProfileConfig:
         result.profiles,
         verify_with=result.verify_with,
         roles=result.roles,
+        states=result.states,
     )
     return result
 
@@ -1412,8 +1537,10 @@ def remove_profile(
         )
 
     referencing = sorted(r for r, p in cfg.default_profiles.items() if p == name)
+    referencing_states = sorted(s for s, p in cfg.states.items() if p == name)
     default_profiles = dict(cfg.default_profiles)
-    if referencing:
+    states = dict(cfg.states)
+    if referencing or referencing_states:
         if replacement is not None:
             if replacement not in cfg.profiles or replacement == name:
                 raise ProfileNotFoundError(
@@ -1426,19 +1553,38 @@ def remove_profile(
                         f"{cfg.profiles[replacement].runner!r}, not {runner!r}"
                     )
                 default_profiles[runner] = replacement
+            for state in referencing_states:
+                states[state] = replacement
         elif clear_default:
             for runner in referencing:
                 default_profiles.pop(runner, None)
+            for state in referencing_states:
+                states.pop(state, None)
         else:
+            if referencing and referencing_states:
+                raise ProfileResolutionError(
+                    f"profile {name!r} is the default for {referencing} and is bound to "
+                    f"state(s) {referencing_states}. Decide explicitly: clear them "
+                    "(clear_default=True) or name a replacement (replacement=<profile>). "
+                    "Removing it silently would fall back to the host default model."
+                )
+            if referencing:
+                raise ProfileResolutionError(
+                    f"profile {name!r} is the default for {referencing}. Decide explicitly: clear "
+                    "the default (clear_default=True) or name a replacement (replacement=<profile>). "
+                    "Removing it silently would fall back to the host default model."
+                )
             raise ProfileResolutionError(
-                f"profile {name!r} is the default for {referencing}. Decide explicitly: clear "
-                "the default (clear_default=True) or name a replacement (replacement=<profile>). "
-                "Removing it silently would fall back to the host default model."
+                f"profile {name!r} is bound to state(s) {referencing_states}. Decide explicitly: "
+                "clear the state binding(s) (clear_default=True) or name a replacement "
+                "(replacement=<profile>). Removing it silently would drop those per-state defaults."
             )
 
     profiles = dict(cfg.profiles)
     profiles.pop(name)
-    return _replace(cfg, profiles=profiles, default_profiles=default_profiles)
+    return _replace(
+        cfg, profiles=profiles, default_profiles=default_profiles, states=states
+    )
 
 
 def set_default_profile(cfg: ProfileConfig, name: str) -> ProfileConfig:
@@ -1508,6 +1654,33 @@ def set_role(cfg: ProfileConfig, role: str, name: Optional[str]) -> ProfileConfi
     return _replace(cfg, roles=roles)
 
 
+def set_state_profile(
+    cfg: ProfileConfig, state: str, profile_name: str
+) -> ProfileConfig:
+    """Return a new config binding workflow ``state`` to ``profile_name``.
+
+    Accepts ``plan`` as an input alias for ``graduate``, verifies ``profile_name`` exists in
+    ``cfg``, and bumps ``schema_version`` to :data:`SCHEMA_VERSION` (3) so a loaded v1/v2 store
+    carrying ``states`` is refused with the upgrade message by an older ``aw`` rather than an
+    unknown-field error.
+    """
+
+    canonical_state = validate_state_name(state)
+    cfg.get(profile_name)
+    states = dict(cfg.states)
+    states[canonical_state] = profile_name
+    return _replace(cfg, states=states, schema_version=SCHEMA_VERSION)
+
+
+def clear_state_profile(cfg: ProfileConfig, state: str) -> ProfileConfig:
+    """Return a new config with any per-state binding for ``state`` removed (idempotent)."""
+
+    canonical_state = validate_state_name(state)
+    states = dict(cfg.states)
+    states.pop(canonical_state, None)
+    return _replace(cfg, states=states)
+
+
 # ==================================================================================================
 # Resolution (E-03)
 # ==================================================================================================
@@ -1563,7 +1736,8 @@ def resolve(
 
     ``generic=True`` is host-neutral dispatch (`aw run ...`): when no named profile supplies a
     runner, ``default_runner`` is REQUIRED. It never guesses a runner, because guessing would
-    route a run to a host the user did not choose.
+    route a run to a host the user did not choose. :func:`resolve_for_state` is the one route that
+    detects a host from ``PATH``, and only when exactly one host binary exists.
     """
 
     provenance: Dict[str, str] = {}
@@ -1589,8 +1763,10 @@ def resolve(
         if cfg.default_runner is None:
             raise ProfileResolutionError(
                 "no runner was named and no 'default_runner' is configured. Set one (CLI: "
-                "'aw oc profile default ...' / default_runner) or name a profile with "
-                "'as <profile>'; aw does not guess which host to run."
+                "'aw profile default-runner <host>' / 'aw oc profile default ...') or name a "
+                "profile with 'as <profile>'; aw does not guess which host to run (only "
+                "resolve_for_state detects a host from PATH, and only when exactly one host "
+                "binary exists)."
             )
         resolved_runner = cfg.default_runner
         provenance["runner"] = PROVENANCE_DEFAULT_RUNNER
@@ -1769,3 +1945,145 @@ def resolve(
         verify_with=resolved_verify_with,
         execution_profile=resolved_execution_profile,
     )
+
+
+def resolve_for_state(
+    cfg: ProfileConfig,
+    state: str,
+    *,
+    host: Optional[str] = None,
+    profile: Optional[str] = None,
+    model: Optional[str] = None,
+    variant: Optional[str] = None,
+    env: Optional[Mapping[str, str]] = None,
+    which: Optional[Callable[[str], Optional[str]]] = None,
+) -> ResolvedLaunch:
+    """Resolve runner, profile, and launch fields for a workflow state (spec ``ogd2nv`` R-07).
+
+    Precedence for runner and profile selection, highest first:
+
+    1. Explicit ``profile`` (``--as``): uses that profile's runner; an explicit ``host`` that
+       disagrees is refused; ``AW_HOST`` is ignored because the profile fixes its host.
+    2. Explicit ``host`` (``--host``), then ``AW_HOST`` from ``env`` (default ``os.environ``;
+       empty counts as unset): canonicalized via :func:`canonical_runner`. The state's profile
+       applies only when it runs on that host; otherwise ``resolve`` applies that host's
+       per-runner default profile.
+    3. ``cfg.states[state]``: uses the state profile and its runner.
+    4. ``cfg.default_runner``: uses ``default_runner`` and its per-runner default profile, if any.
+    5. Single-host ``PATH`` detection via ``which`` (default :func:`shutil.which`) over
+       :data:`HOST_BINARIES`: selects the runner only when exactly one binary is found.
+
+    Refuses with :class:`ProfileResolutionError` naming the concrete remediation commands when
+    both or neither host binaries are present on ``PATH`` and no higher tier applied.
+    """
+
+    canonical_state = validate_state_name(state)
+    effective_env: Mapping[str, str] = os.environ if env is None else env
+    effective_which: Callable[[str], Optional[str]] = (
+        shutil.which if which is None else which
+    )
+
+    chosen_runner: str
+    chosen_profile: Optional[str] = None
+    runner_provenance: str
+    profile_from_state = False
+
+    if profile is not None:
+        # Tier 1: explicit --as PROFILE (AW_HOST ignored; explicit --host checked by resolve).
+        named = cfg.get(profile)
+        chosen_profile = profile
+        if host is not None:
+            chosen_runner = canonical_runner(host)
+            runner_provenance = PROVENANCE_EXPLICIT
+        else:
+            chosen_runner = named.runner
+            runner_provenance = PROVENANCE_PROFILE
+    else:
+        raw_env_host = effective_env.get("AW_HOST", "")
+        env_host = raw_env_host.strip() if isinstance(raw_env_host, str) else ""
+        if host is not None:
+            # Tier 2a: explicit --host
+            chosen_runner = canonical_runner(host)
+            runner_provenance = PROVENANCE_EXPLICIT
+            state_prof_name = cfg.states.get(canonical_state)
+            if state_prof_name is not None:
+                state_prof = cfg.get(state_prof_name)
+                if state_prof.runner == chosen_runner:
+                    chosen_profile = state_prof_name
+                    profile_from_state = True
+        elif env_host:
+            # Tier 2b: AW_HOST environment variable
+            try:
+                chosen_runner = canonical_runner(env_host)
+            except ProfileSchemaError as exc:
+                raise ProfileResolutionError(
+                    f"invalid AW_HOST={raw_env_host!r}: {exc}"
+                ) from exc
+            runner_provenance = PROVENANCE_ENV_HOST
+            state_prof_name = cfg.states.get(canonical_state)
+            if state_prof_name is not None:
+                state_prof = cfg.get(state_prof_name)
+                if state_prof.runner == chosen_runner:
+                    chosen_profile = state_prof_name
+                    profile_from_state = True
+        elif canonical_state in cfg.states:
+            # Tier 3: per-state default profile
+            chosen_profile = cfg.states[canonical_state]
+            state_prof = cfg.get(chosen_profile)
+            chosen_runner = state_prof.runner
+            runner_provenance = PROVENANCE_STATE_PROFILE
+            profile_from_state = True
+        elif cfg.default_runner is not None:
+            # Tier 4: configured default_runner
+            chosen_runner = canonical_runner(cfg.default_runner)
+            runner_provenance = PROVENANCE_DEFAULT_RUNNER
+        else:
+            # Tier 5: single-host PATH detection
+            found = [
+                runner
+                for runner, binary in HOST_BINARIES.items()
+                if effective_which(binary)
+            ]
+            if len(found) == 1:
+                chosen_runner = found[0]
+                runner_provenance = PROVENANCE_PATH_DETECTED
+            else:
+                remediation = (
+                    f"Specify a host with '--host <host>' or 'AW_HOST=<host>', set a default "
+                    f"runner with 'aw profile default-runner <host>', or bind this state with "
+                    f"'aw profile set-state {canonical_state} <profile>'."
+                )
+                if len(found) > 1:
+                    found_desc = ", ".join(
+                        f"{HOST_BINARIES[r]} ({r})" for r in sorted(found)
+                    )
+                    raise ProfileResolutionError(
+                        f"ambiguous host for state {canonical_state!r}: multiple host binaries "
+                        f"found on PATH ({found_desc}) and no host, profile, state binding, or "
+                        f"default_runner is configured. {remediation}"
+                    )
+                checked_desc = ", ".join(
+                    f"{binary} ({runner})"
+                    for runner, binary in sorted(HOST_BINARIES.items())
+                )
+                raise ProfileResolutionError(
+                    f"no host available for state {canonical_state!r}: neither host binary was "
+                    f"found on PATH (checked: {checked_desc}) and no host, profile, state "
+                    f"binding, or default_runner is configured. {remediation}"
+                )
+
+    base = resolve(
+        cfg,
+        runner=chosen_runner,
+        profile=chosen_profile,
+        model=model,
+        variant=variant,
+    )
+    updated_prov = dict(base.provenance)
+    updated_prov["runner"] = runner_provenance
+    if profile_from_state:
+        for key, value in list(updated_prov.items()):
+            if key != "runner" and value == PROVENANCE_PROFILE:
+                updated_prov[key] = PROVENANCE_STATE_PROFILE
+
+    return base._replace(provenance=MappingProxyType(updated_prov))
