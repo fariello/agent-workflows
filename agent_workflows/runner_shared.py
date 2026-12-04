@@ -56737,7 +56737,8 @@ def execute_item_core(
                     set_plan_approved(repo, item["id6"])
                     run_action = state.get("options", {}).get("action")
                     if run_action != "review":
-                        item["action"] = "execute"
+                        kind = item.get("kind") or plan_kind_from_file(plan_curr)
+                        item["action"] = action_for(kind, "auto-approved")
                         item["status"] = "queued"
                     item["auto_approved"] = True
                     auto_approved = True
@@ -56766,9 +56767,9 @@ def execute_item_core(
         # checkmark?". Both reads used to be unconditional `SUCCESS_STATES` membership, so an EXECUTE item
         # that ended `reviewed` got a green check for work that never ran. Judged against the item's own
         # action now: `item["action"]` is read through the entry rather than the local `action`, because
-        # the `--full-auto` bridge above may have just rewritten it from `review` to `execute`, and the
-        # glyph must describe what the item ACTUALLY did. A review pass that reached `reviewed` still
-        # checks green, unchanged.
+        # the `--full-auto` bridge above may have just rewritten it from `review` to `execute` or
+        # `orchestrate`, and the glyph must describe what the item ACTUALLY did. A review pass that
+        # reached `reviewed` still checks green, unchanged.
         reached_success = item_reached_success(
             {"action": item.get("action", action), "status": disposition}
         )
@@ -56802,10 +56803,17 @@ def execute_item_core(
         )
         print(finish)
         if auto_approved:
+            next_action = item.get("action")
+            if next_action == "orchestrate":
+                next_step = "progressing to orchestrator retirement"
+            elif next_action == "review":
+                next_step = "holding at auto-approved (--action review)"
+            else:
+                next_step = "progressing to execution"
             print(
                 pal(
                     f"  \u2713 IPD {item['id6']} auto-approved (review readiness cleared, "
-                    "NOT human approval); progressing to execution",
+                    f"NOT human approval); {next_step}",
                     "cyan",
                 )
             )

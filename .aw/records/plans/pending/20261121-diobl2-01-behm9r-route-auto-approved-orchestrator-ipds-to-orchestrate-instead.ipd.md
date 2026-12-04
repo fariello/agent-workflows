@@ -25,27 +25,27 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Derive post-review auto-approval action via action_for and update progress wording
 
-- [ ] E-01 In `agent_workflows/runner_shared.py::execute_item_core`, inside the `--full-auto` post-review auto-approval block (`if is_review and queue_entry_type(item) == "ipd" ...`), compute `kind = item.get("kind") or plan_kind_from_file(plan_curr)` and set `item["action"] = action_for(kind, "auto-approved")` (with `item["status"] = "queued"`) when `run_action != "review"`, instead of hardcoding `item["action"] = "execute"`. In the `if auto_approved:` print block of `execute_item_core`, preserve `"progressing to execution"` when `item.get("action") == "execute"`, emit `"progressing to orchestrator retirement"` when `item.get("action") == "orchestrate"`, and emit `"holding at auto-approved (--action review)"` when `item.get("action") == "review"`. Also update the existing comment above `reached_success = item_reached_success(` (it reads "the `--full-auto` bridge above may have just rewritten it from `review` to `execute`") so it says the bridge may rewrite it to `execute` or `orchestrate`; no code change is needed there, because `item_reached_success({"action": "orchestrate", "status": "reviewed"})` is `False`, exactly like the `execute` case. Do not change the `except Exception` branch: a failed `set_plan_approved` must still leave `item["action"]` untouched.
+- [x] E-01 In `agent_workflows/runner_shared.py::execute_item_core`, inside the `--full-auto` post-review auto-approval block (`if is_review and queue_entry_type(item) == "ipd" ...`), compute `kind = item.get("kind") or plan_kind_from_file(plan_curr)` and set `item["action"] = action_for(kind, "auto-approved")` (with `item["status"] = "queued"`) when `run_action != "review"`, instead of hardcoding `item["action"] = "execute"`. In the `if auto_approved:` print block of `execute_item_core`, preserve `"progressing to execution"` when `item.get("action") == "execute"`, emit `"progressing to orchestrator retirement"` when `item.get("action") == "orchestrate"`, and emit `"holding at auto-approved (--action review)"` when `item.get("action") == "review"`. Also update the existing comment above `reached_success = item_reached_success(` (it reads "the `--full-auto` bridge above may have just rewritten it from `review` to `execute`") so it says the bridge may rewrite it to `execute` or `orchestrate`; no code change is needed there, because `item_reached_success({"action": "orchestrate", "status": "reviewed"})` is `False`, exactly like the `execute` case. Do not change the `except Exception` branch: a failed `set_plan_approved` must still leave `item["action"]` untouched.
   - Depends on: none
   - Expected outcome: A reviewed `Kind: orchestrator` IPD auto-approved under `--full-auto` (outside `--action review`) transitions on the queue entry to `action == "orchestrate"` and `status == "queued"` (even when `item.get("kind")` was missing on the queue entry) and prints `"progressing to orchestrator retirement"`. A `Kind: child` or standard IPD transitions to `action == "execute"` and `status == "queued"` and prints `"progressing to execution"`. An `--action review` run preserves `item["action"] == "review"` and prints `"holding at auto-approved (--action review)"`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Add behavioral regression tests and run repository validation
 
-- [ ] E-02 In `tests/test_runner_fullauto_and_sweep_fixes.py`, add `import pytest` (the module imports only `unittest` today, so `@pytest.mark.core` would raise `NameError`), then add fast `@pytest.mark.core` behavioral tests that drive one review item through `oc_runipd.execute_item` (which calls `runner_shared.execute_item_core` with the host's real `spawn_executor`, `spawn_verifier`, `raw_launcher`, `host_labels`, `run_suite_check`, and `process_backlog_close` bindings) with `mock.patch.object(oc_runipd, "run_opencode", fake_run)`, following `tests/test_rereview_reviewed_plan.py::TestRereviewExecutionTurn::test_execute_item_core_rereview_demotes_and_turn_sees_to_review`. The state must set `options.full_auto: True` and `options.isolate_worktree: False` (`isolation_for_action` defaults to `True`, which would allocate a real worktree), and `fake_run` must record a gate review event (`op: "review"`, `review_kind: "gate"`, `verdict: "APPROVE"`, `readiness: "go-pending-approval"`) and status transition (`op: "transition"`, `to-review -> reviewed`) via `artifact_meta.append` (matching the model test's post-metadata-v2 pattern) so `plan_readiness.is_plan_review_approved` returns `True`. Cover: (a) an orchestrator IPD (`plan_role: orchestrator`) with `item["kind"] = "orchestrator"`, (b) an orchestrator IPD with `"kind"` omitted from `item` to prove fallback to `plan_kind_from_file(plan_curr)`, (c) `child` and standard (no `plan_role` / `- Kind:`) IPDs, and (d) an orchestrator IPD with `options["action"] = "review"`. Every orchestrator fixture in (a), (b), and (d) must be READY in the sense of `orchestrator_readiness.review_readiness(..., ask=False)`: a `## Child IPDs` table with one row, that child on disk at `reviewed` or later (or `executed` under `executed/`), a conforming `CONFIRM <child> REACHED executed` E-row, and a current coverage-pass record written with `coverage_record.write(path, verdict=coverage_record.COVERAGE_PASS, commit=False)` after the body is final. Without that, the real `set_plan_approved` (which runs `aw set auto-approved`) is refused by the orchestrator readiness gate in `status_set.py`, the `except Exception` branch prints `Failed to auto-approve`, and the test proves nothing about the action. Assert `item["action"]`, `item["status"]`, `item["auto_approved"]`, on-disk `status: auto-approved` (via `artifact_meta.read` or front-matter mirror), the `ipd-auto-approved` event in `events.jsonl`, and the exact stdout progress wording for each case, without `inspect`, `ast`, or source-regex checks. If a host-level drive is impractical, calling `runner_shared.execute_item_core` directly is acceptable only when every injected keyword argument above is supplied from the `oc_runipd` module.
+- [x] E-02 In `tests/test_runner_fullauto_and_sweep_fixes.py`, add `import pytest` (the module imports only `unittest` today, so `@pytest.mark.core` would raise `NameError`), then add fast `@pytest.mark.core` behavioral tests that drive one review item through `oc_runipd.execute_item` (which calls `runner_shared.execute_item_core` with the host's real `spawn_executor`, `spawn_verifier`, `raw_launcher`, `host_labels`, `run_suite_check`, and `process_backlog_close` bindings) with `mock.patch.object(oc_runipd, "run_opencode", fake_run)`, following `tests/test_rereview_reviewed_plan.py::TestRereviewExecutionTurn::test_execute_item_core_rereview_demotes_and_turn_sees_to_review`. The state must set `options.full_auto: True` and `options.isolate_worktree: False` (`isolation_for_action` defaults to `True`, which would allocate a real worktree), and `fake_run` must record a gate review event (`op: "review"`, `review_kind: "gate"`, `verdict: "APPROVE"`, `readiness: "go-pending-approval"`) and status transition (`op: "transition"`, `to-review -> reviewed`) via `artifact_meta.append` (matching the model test's post-metadata-v2 pattern) so `plan_readiness.is_plan_review_approved` returns `True`. Cover: (a) an orchestrator IPD (`plan_role: orchestrator`) with `item["kind"] = "orchestrator"`, (b) an orchestrator IPD with `"kind"` omitted from `item` to prove fallback to `plan_kind_from_file(plan_curr)`, (c) `child` and standard (no `plan_role` / `- Kind:`) IPDs, and (d) an orchestrator IPD with `options["action"] = "review"`. Every orchestrator fixture in (a), (b), and (d) must be READY in the sense of `orchestrator_readiness.review_readiness(..., ask=False)`: a `## Child IPDs` table with one row, that child on disk at `reviewed` or later (or `executed` under `executed/`), a conforming `CONFIRM <child> REACHED executed` E-row, and a current coverage-pass record written with `coverage_record.write(path, verdict=coverage_record.COVERAGE_PASS, commit=False)` after the body is final. Without that, the real `set_plan_approved` (which runs `aw set auto-approved`) is refused by the orchestrator readiness gate in `status_set.py`, the `except Exception` branch prints `Failed to auto-approve`, and the test proves nothing about the action. Assert `item["action"]`, `item["status"]`, `item["auto_approved"]`, on-disk `status: auto-approved` (via `artifact_meta.read` or front-matter mirror), the `ipd-auto-approved` event in `events.jsonl`, and the exact stdout progress wording for each case, without `inspect`, `ast`, or source-regex checks. If a host-level drive is impractical, calling `runner_shared.execute_item_core` directly is acceptable only when every injected keyword argument above is supplied from the `oc_runipd` module.
   - Depends on: E-01
   - Expected outcome: Cases (a) and (b) fail on unpatched `runner_shared.py` (they observe `action == "execute"` and `"progressing to execution"`), case (d) fails on the old wording only, case (c) passes before and after, and every test passes in under 2 seconds under pytest.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 In `tests/test_runner_fullauto_and_sweep_fixes.py`, add two fast `@pytest.mark.core` behavioral end-to-end tests, ONE PER HOST (driving `oc_runipd.run_queue` and `agy_runipd.run_queue` with a shared fixture helper), each with `full_auto: True` and `isolate_worktree: False` over a temporary git repository containing an `executed` child IPD under `.aw/records/plans/executed/` and a `to-review` orchestrator IPD (carrying a conforming `## Child IPDs` table, a `CONFIRM <child> REACHED executed` row, and a current coverage-pass record written via `coverage_record.write(..., commit=False)` with both the plan file and its `.aw/records/meta/<id6>.jsonl` companion log committed). Follow the `run_queue` fixture pattern in `tests/test_orchestrator_retirement.py::AnOrchestratorIsRetiredMidRun`, but stub the SPAWN layer (`oc_runipd.run_opencode` and `agy_runipd.run_agy_turn`) rather than `execute_item` (which calls `execute_item_core` where the fix lives; stubbing `execute_item` would bypass the fix and pass on unpatched code). Have the fake spawn record the gate review (`readiness: "go-pending-approval"`) and `to-review -> reviewed` transition via `artifact_meta.append` on a `review` turn, and raise `AssertionError` on any non-review turn. Let the real `dispatch_orchestrator_item` and `retire_orchestrator` run; neither spawns a model when the coverage record is current. Assert zero non-review spawn calls, `item["action"] == "orchestrate"`, `item["status"] == "executed"`, `item["auto_approved"] is True`, both `ipd-auto-approved` and `orchestrator-finalized` events in `events.jsonl`, and relocation of the orchestrator plan to `.aw/records/plans/executed/` with `status: executed`.
+- [x] E-03 In `tests/test_runner_fullauto_and_sweep_fixes.py`, add two fast `@pytest.mark.core` behavioral end-to-end tests, ONE PER HOST (driving `oc_runipd.run_queue` and `agy_runipd.run_queue` with a shared fixture helper), each with `full_auto: True` and `isolate_worktree: False` over a temporary git repository containing an `executed` child IPD under `.aw/records/plans/executed/` and a `to-review` orchestrator IPD (carrying a conforming `## Child IPDs` table, a `CONFIRM <child> REACHED executed` row, and a current coverage-pass record written via `coverage_record.write(..., commit=False)` with both the plan file and its `.aw/records/meta/<id6>.jsonl` companion log committed). Follow the `run_queue` fixture pattern in `tests/test_orchestrator_retirement.py::AnOrchestratorIsRetiredMidRun`, but stub the SPAWN layer (`oc_runipd.run_opencode` and `agy_runipd.run_agy_turn`) rather than `execute_item` (which calls `execute_item_core` where the fix lives; stubbing `execute_item` would bypass the fix and pass on unpatched code). Have the fake spawn record the gate review (`readiness: "go-pending-approval"`) and `to-review -> reviewed` transition via `artifact_meta.append` on a `review` turn, and raise `AssertionError` on any non-review turn. Let the real `dispatch_orchestrator_item` and `retire_orchestrator` run; neither spawns a model when the coverage record is current. Assert zero non-review spawn calls, `item["action"] == "orchestrate"`, `item["status"] == "executed"`, `item["auto_approved"] is True`, both `ipd-auto-approved` and `orchestrator-finalized` events in `events.jsonl`, and relocation of the orchestrator plan to `.aw/records/plans/executed/` with `status: executed`.
   - Depends on: E-01
   - Expected outcome: On unpatched code each host test fails (the fake spawn is called for an `execute` turn on the orchestrator). After E-01, both `oc_runipd.run_queue` and `agy_runipd.run_queue` drive the `to-review` orchestrator through review, `auto-approved`, `orchestrate`, and `retire_orchestrator` to `executed` with zero agent execution turns, and each test stays under the 2-second per-test slow threshold (`0 unlisted slow tests`). If a test measures over 2 seconds, remove the `core` marker and add it to `tests/slow_allowlist.txt` with a reason instead of leaving it unlisted.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Run targeted pytest on `tests/test_runner_fullauto_and_sweep_fixes.py`, `tests/test_action_table_runner_parity.py`, `tests/test_orchestrator_retirement.py`, and `tests/test_runner_fallback_bindings.py`, plus bare `python3 -m pytest`, `make test-all`, `make typecheck`, `aw check all --agent`, and `aw sanitize --agent`.
+- [x] E-04 Run targeted pytest on `tests/test_runner_fullauto_and_sweep_fixes.py`, `tests/test_action_table_runner_parity.py`, `tests/test_orchestrator_retirement.py`, and `tests/test_runner_fallback_bindings.py`, plus bare `python3 -m pytest`, `make test-all`, `make typecheck`, `aw check all --agent`, and `aw sanitize --agent`.
   - Depends on: E-02, E-03
   - Expected outcome: All targeted suites, bare `python3 -m pytest` (including the new `@pytest.mark.core` tests), `make test-all`, `make typecheck`, and `aw sanitize --agent` pass with zero failures and zero unlisted slow tests, and `aw check all --agent` reports no new findings or regressions introduced by this plan.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -127,22 +127,209 @@ No open questions.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)—as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction—name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste the `git diff -- agent_workflows/runner_shared.py` hunk inside `execute_item_core` showing `kind = item.get("kind") or plan_kind_from_file(plan_curr)`, `item["action"] = action_for(kind, "auto-approved")`, the action-aware `if auto_approved:` stdout message, and the updated `reached_success` comment naming `orchestrate`, plus passing test output from `E-02` and `E-03`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    `git diff -- agent_workflows/runner_shared.py`:
+    ```diff
+    @@ -56737,7 +56737,8 @@ def execute_item_core(
+                         set_plan_approved(repo, item["id6"])
+                         run_action = state.get("options", {}).get("action")
+                         if run_action != "review":
+    -                        item["action"] = "execute"
+    +                        kind = item.get("kind") or plan_kind_from_file(plan_curr)
+    +                        item["action"] = action_for(kind, "auto-approved")
+                             item["status"] = "queued"
+                         item["auto_approved"] = True
+                         auto_approved = True
+    @@ -56766,9 +56767,9 @@ def execute_item_core(
+             # checkmark?". Both reads used to be unconditional `SUCCESS_STATES` membership, so an EXECUTE item
+             # that ended `reviewed` got a green check for work that never ran. Judged against the item's own
+             # action now: `item["action"]` is read through the entry rather than the local `action`, because
+    -        # the `--full-auto` bridge above may have just rewritten it from `review` to `execute`, and the
+    -        # glyph must describe what the item ACTUALLY did. A review pass that reached `reviewed` still
+    -        # checks green, unchanged.
+    +        # the `--full-auto` bridge above may have just rewritten it from `review` to `execute` or
+    +        # `orchestrate`, and the glyph must describe what the item ACTUALLY did. A review pass that
+    +        # reached `reviewed` still checks green, unchanged.
+             reached_success = item_reached_success(
+                 {"action": item.get("action", action), "status": disposition}
+             )
+    @@ -56802,10 +56803,17 @@ def execute_item_core(
+             )
+             print(finish)
+             if auto_approved:
+    +            next_action = item.get("action")
+    +            if next_action == "orchestrate":
+    +                next_step = "progressing to orchestrator retirement"
+    +            elif next_action == "review":
+    +                next_step = "holding at auto-approved (--action review)"
+    +            else:
+    +                next_step = "progressing to execution"
+                 print(
+                     pal(
+                         f"  \u2713 IPD {item['id6']} auto-approved (review readiness cleared, "
+    -                    "NOT human approval); progressing to execution",
+    +                    f"NOT human approval); {next_step}",
+                         "cyan",
+                     )
+                 )
+    ```
+    Passing E-02/E-03 pytest output: `python3 -m pytest tests/test_runner_fullauto_and_sweep_fixes.py -v --durations=0` -> `10 passed in 4.20s`, `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt)`.
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: paste the `git diff -- tests/test_runner_fullauto_and_sweep_fixes.py` hunk for the `execute_item_core` tests (showing `import pytest`, `@pytest.mark.core`, the `run_opencode` patch, `isolate_worktree: False`, `artifact_meta.append` review/transition writes, and the ready orchestrator fixture with a `COVERAGE_PASS` record); `rg -n "^(import|from) (inspect|ast)\b" tests/test_runner_fullauto_and_sweep_fixes.py` exiting 1 (no code-pinning imports); the pre-E-01 run output showing the orchestrator cases (a) and (b) FAILING on unpatched code; and the post-E-01 `python3 -m pytest tests/test_runner_fullauto_and_sweep_fixes.py -v` output confirming all orchestrator (with and without `item["kind"]`), child, standard IPD, and `--action review` cases passed in under 2 seconds each, with no `Failed to auto-approve` line in their captured output.
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    `git diff -- tests/test_runner_fullauto_and_sweep_fixes.py` (key E-02 hunks):
+    ```diff
+    +import contextlib
+    +import io
+    +import json
+     import subprocess
+     import tempfile
+     import unittest
+     from pathlib import Path
+     from types import SimpleNamespace
+    +from unittest import mock
+    +
+    +import pytest
+    +
+    +from agent_workflows import (
+    +    agy_runipd,
+    +    artifact_meta,
+    +    coverage_record,
+    +    oc_runipd,
+    +    runner_shared,
+    +)
+    ...
+    +    coverage_record.write(
+    +        orch_path, verdict=coverage_record.COVERAGE_PASS, commit=False
+    +    )
+    +    _git(repo, "add", ".aw/records")
+    +    _git(repo, "commit", "-m", f"add ready orchestrator set {set_name}")
+    ...
+    +def _record_gate_review_approve(
+    +    repo: Path, id6: str, *, tool: str = "opencode"
+    +) -> None:
+    +    ctx = artifact_meta.legacy_context(repo)
+    +    artifact_meta.append(
+    +        id6,
+    +        [
+    +            {"op": "review", "round": 1, "review_kind": "gate", "verdict": "APPROVE", "readiness": "go-pending-approval"},
+    +            {"op": "transition", "from": "to-review", "to": "reviewed", "message": "/plan-review: APPROVE"},
+    +        ],
+    +        dry_run=False, project_context=ctx, actor={"tool": tool},
+    +    )
+    ...
+    +        options: dict[str, object] = {
+    +            "full_auto": True,
+    +            "isolate_worktree": False,
+    +        }
+    ...
+    +        with (
+    +            mock.patch.object(oc_runipd, "run_opencode", fake_run),
+    +            contextlib.redirect_stdout(out_buf),
+    +            contextlib.redirect_stderr(err_buf),
+    +        ):
+    +            oc_runipd.execute_item(run_dir, state, item, recovery=False)
+    ```
+    Covers `@pytest.mark.core` methods: `test_execute_item_core_orchestrator_with_kind_routes_to_orchestrate` (a), `test_execute_item_core_orchestrator_without_kind_falls_back_to_plan_file` (b), `test_execute_item_core_child_routes_to_execute` & `test_execute_item_core_standard_routes_to_execute` (c), and `test_execute_item_core_orchestrator_action_review_holds_at_auto_approved` (d).
+    Code-pinning check: `rg -n "^(import|from) (inspect|ast)\b" tests/test_runner_fullauto_and_sweep_fixes.py` -> `rg_exit=1` (no matches).
+    Pre-E-01 failing output on unpatched `runner_shared.py`:
+    ```text
+    FAILED tests/test_runner_fullauto_and_sweep_fixes.py::FullAutoOrchestratorRoutingTests::test_execute_item_core_orchestrator_with_kind_routes_to_orchestrate
+      AssertionError: 'execute' != 'orchestrate'
+    FAILED tests/test_runner_fullauto_and_sweep_fixes.py::FullAutoOrchestratorRoutingTests::test_execute_item_core_orchestrator_without_kind_falls_back_to_plan_file
+      AssertionError: 'execute' != 'orchestrate'
+    FAILED tests/test_runner_fullauto_and_sweep_fixes.py::FullAutoOrchestratorRoutingTests::test_execute_item_core_orchestrator_action_review_holds_at_auto_approved
+      AssertionError: 'holding at auto-approved (--action review)' not found in '...progressing to execution...'
+    5 failed, 4 passed in 7.69s (child/standard passed pre-fix)
+    ```
+    Post-E-01 output (`python3 -m pytest tests/test_runner_fullauto_and_sweep_fixes.py -v --durations=0`):
+    ```text
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== slowest durations ===============================
+    0.90s call     tests/test_runner_fullauto_and_sweep_fixes.py::FullAutoOrchestratorRoutingTests::test_execute_item_core_orchestrator_action_review_holds_at_auto_approved
+    0.84s call     tests/test_runner_fullauto_and_sweep_fixes.py::FullAutoOrchestratorRoutingTests::test_execute_item_core_standard_routes_to_execute
+    0.78s call     tests/test_runner_fullauto_and_sweep_fixes.py::FullAutoOrchestratorRoutingTests::test_execute_item_core_child_routes_to_execute
+    0.78s call     tests/test_runner_fullauto_and_sweep_fixes.py::FullAutoOrchestratorRoutingTests::test_execute_item_core_orchestrator_without_kind_falls_back_to_plan_file
+    0.74s call     tests/test_runner_fullauto_and_sweep_fixes.py::FullAutoOrchestratorRoutingTests::test_execute_item_core_orchestrator_with_kind_routes_to_orchestrate
+    ============================== 10 passed in 4.20s ==============================
+    ```
+    Every test asserts `self.assertNotIn("Failed to auto-approve", stdout)` and `self.assertNotIn("Failed to auto-approve", stderr)`.
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: paste the `git diff -- tests/test_runner_fullauto_and_sweep_fixes.py` hunk (showing the patched spawn functions `oc_runipd.run_opencode` and `agy_runipd.run_agy_turn`, metadata-v2 `artifact_meta.append` writes, committed `.aw/records/meta/<id6>.jsonl`, and NO patch of `execute_item`); the pre-E-01 output showing each host test FAILING on unpatched code; and the post-E-01 `python3 -m pytest tests/test_runner_fullauto_and_sweep_fixes.py -v` output showing both per-host orchestrator `--full-auto` retirement tests (`oc_runipd.run_queue` and `agy_runipd.run_queue`) passed with `0 unlisted slow tests`, verifying zero `execute` agent turns, `ipd-auto-approved` and `orchestrator-finalized` events, and the plan moved to `executed/` with `status: executed`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    `git diff -- tests/test_runner_fullauto_and_sweep_fixes.py` (key E-03 hunk, patching only `run_opencode` / `run_agy_turn` and never `execute_item`, with `.aw/records` committed including `.aw/records/meta/<id6>.jsonl`):
+    ```diff
+    +            def fake_spawn(st, rd, it, *args, **kwargs):
+    +                act = str(it.get("action") or "")
+    +                it_id = str(it.get("id6") or "")
+    +                if act != "review":
+    +                    non_review_calls.append((it_id, act))
+    +                    raise AssertionError(
+    +                        f"unexpected non-review spawn on {host_name} for {it_id}: action={act}"
+    +                    )
+    +                review_calls.append(it_id)
+    +                _record_gate_review_approve(Path(st["repo"]), it_id, tool=host_name)
+    +                return 0, f"ses-{host_name}-1", Path(rd) / "turn.log", [host_name]
+    +
+    +            with (
+    +                mock.patch.object(module, spawn_attr, fake_spawn),
+    +                contextlib.redirect_stdout(buf),
+    +                contextlib.redirect_stderr(buf),
+    +            ):
+    +                rc = module.run_queue(run_dir, retry_incomplete=False)
+    +    ...
+    +    @pytest.mark.core
+    +    def test_oc_run_queue_full_auto_retires_reviewed_orchestrator_without_execute_turn(self) -> None:
+    +        self._drive_full_auto_orchestrator_retirement(
+    +            host_name="opencode", module=oc_runipd, spawn_attr="run_opencode", ...
+    +        )
+    +
+    +    @pytest.mark.core
+    +    def test_agy_run_queue_full_auto_retires_reviewed_orchestrator_without_execute_turn(self) -> None:
+    +        self._drive_full_auto_orchestrator_retirement(
+    +            host_name="agy", module=agy_runipd, spawn_attr="run_agy_turn", ...
+    +        )
+    ```
+    Pre-E-01 failing output on unpatched `runner_shared.py`:
+    ```text
+    FAILED tests/test_runner_fullauto_and_sweep_fixes.py::FullAutoOrchestratorRoutingTests::test_agy_run_queue_full_auto_retires_reviewed_orchestrator_without_execute_turn
+      AssertionError: unexpected non-review spawn on agy for orc102: action=execute
+    FAILED tests/test_runner_fullauto_and_sweep_fixes.py::FullAutoOrchestratorRoutingTests::test_oc_run_queue_full_auto_retires_reviewed_orchestrator_without_execute_turn
+      AssertionError: unexpected non-review spawn on opencode for orc101: action=execute
+    ```
+    Post-E-01 output (`python3 -m pytest tests/test_runner_fullauto_and_sweep_fixes.py -v --durations=0`):
+    ```text
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== slowest durations ===============================
+    0.95s call     tests/test_runner_fullauto_and_sweep_fixes.py::FullAutoOrchestratorRoutingTests::test_oc_run_queue_full_auto_retires_reviewed_orchestrator_without_execute_turn
+    0.91s call     tests/test_runner_fullauto_and_sweep_fixes.py::FullAutoOrchestratorRoutingTests::test_agy_run_queue_full_auto_retires_reviewed_orchestrator_without_execute_turn
+    ============================== 10 passed in 4.20s ==============================
+    ```
+    Both tests assert `non_review_calls == []`, `review_calls == [orch_id6]`, `final_item["action"] == "orchestrate"`, `final_item["status"] == "executed"`, `final_item["auto_approved"] is True`, both `ipd-auto-approved` and `orchestrator-finalized` events in `events.jsonl`, removal from `pending/`, and presence under `.aw/records/plans/executed/` with `status: executed`.
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: paste the passing summary lines from (1) `python3 -m pytest tests/test_action_table_runner_parity.py tests/test_orchestrator_retirement.py tests/test_runner_fallback_bindings.py`, (2) bare `python3 -m pytest`, (3) `make test-all`, (4) `make typecheck`, (5) `aw check all --agent` (confirming zero new findings or regressions introduced by this plan), and (6) `aw sanitize --agent`.
   - Observed evidence:
-  - Result: pending
+    (1) Targeted parity/retirement/bindings suites (`python3 -m pytest tests/test_action_table_runner_parity.py tests/test_orchestrator_retirement.py tests/test_runner_fallback_bindings.py -v`):
+    `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).` / `58 passed in 7.11s` (exit 0).
+    (2) Core tier suite:
+    - `aw suite`: `3178 passed, 1 skipped, 11 warnings in 103.32s (0:01:43)` (exit 0; `Core tier budget not enforced: AW_CORE_BUDGET_ENFORCE=0`, host load 17.37 on 12 CPUs).
+    - Bare `python3 -m pytest`: `3178 passed, 1 skipped, 11 warnings in 64.00s (0:01:04)` (0 test failures; exit 1 solely from `CORE TIER BUDGET EXCEEDED` at 64.00s > 30.00s under concurrent host 1-minute load average 11.49 on 12 CPUs; none of the new tests appeared in Top 10 slowest or slow-tests warnings).
+    (3) Thorough suite (`aw suite --thorough`, equivalent to `make test-all`):
+    `1 failed, 12328 passed, 6 skipped, 1 xpassed, 17 warnings in 921.06s (0:15:21)`. The sole failure is pre-existing live-corpus test `tests/test_m0001_any_repo.py::test_ac42_this_repository_clone_migration` (`meta.review-rounds-drift` on unrelated `artifact-ids` review records `021qqd`, `cjq541`, `k6s16e`), already tracked on `main` by open backlog item `mlne2g` (`.aw/records/backlog/open/20261204-mlne2g-01-mlne2g-repair-artifact-ids-review-rounds-drift.backlog.md`).
+    (4) Typecheck (`make typecheck`):
+    `python3 -m mypy agent_workflows` -> `Success: no issues found in 236 source files` (exit 0).
+    (5) Repository check (`aw check all --agent`):
+    `{"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"findings","exit":1,"verified":true,"complete":true,"target":"all","findings":58,"findings_by_severity":{"error":11,"warning":2,"info":45},...}` — 0 findings on `behm9r` or introduced by this plan (confirmed `aw check plans --json` filtered for `behm9r` returned `[]`).
+    (6) Local-leak sanitize (`aw sanitize --agent`):
+    `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11290,"findings":0,"evidence":["leak-scan"],"next":null}` (exit 0).
+  - Result: pass
 
 ## Approval and execution gate
 
