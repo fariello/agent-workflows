@@ -1,6 +1,6 @@
 ---
 id: 0da2wl
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/0da2wl.jsonl; use `aw show 0da2wl`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add SQLite body metrics, batch history, and executed research citation projections to artifact_meta
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Build the SQLite metadata-cache foundation required to graduate backlog item `mt4ddz` (Order 01 of Set `attdbperf`, after sibling performance plans `s61ic0` and `9pjh3j` execute). Extend `.aw/state/index.db` in `agent_workflows/artifact_meta.py` with incrementally maintained projections for Markdown body metrics, executed research citations, and persistent review-staleness entries, plus batch history and query-filter APIs so downstream readers (`attention`, `plan_readiness`, `research_index`, `plans`, `plans_index`, and `cli`) perform artifact selection and enrichment in milliseconds without full-corpus disk walks or N+1 SQLite history queries.
+Build the SQLite metadata-cache foundation required to implement graduated backlog item `mt4ddz` (Order 01 of Set `attdbperf`, after sibling performance plans `s61ic0` and `9pjh3j` execute). Extend `.aw/state/index.db` in `agent_workflows/artifact_meta.py` with incrementally maintained projections for Markdown body metrics, executed research citations, and persistent review-staleness entries, plus batch history and query-filter APIs so downstream readers (`attention`, `plan_readiness`, `research_index`, `plans`, `plans_index`, and `cli`) perform artifact selection and enrichment in milliseconds without full-corpus disk walks or N+1 SQLite history queries.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -17,39 +17,39 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Extend SQLite cache schema and incremental refresh projections
 
-- [ ] E-01 Extend `agent_workflows/artifact_meta.py::generate_schema`, `CACHE_TABLES_4_5A`, and `LOADER_VERSION` (bump `"log_v1"` to `"log_v2"`) to add the `body_metrics`, `research_citations` (with `idx_research_citations_target`), and `review_staleness_cache` tables, and delete removed-file rows from `body_metrics` and `research_citations` inside `artifact_meta._load_sources`.
+- [ ] E-01 Extend `agent_workflows/artifact_meta.py::generate_schema`, `CACHE_TABLES_4_5A`, and `LOADER_VERSION` (bump `"log_v1"` to `"log_v2"`) to add the `body_metrics` (with `idx_body_metrics_id6`), `research_citations` (with `idx_research_citations_target`), and `review_staleness_cache` tables, add `idx_artifacts_path` on `artifacts(path)` (for indexed citation joins), and delete removed-file rows from `body_metrics` and `research_citations` inside `artifact_meta._load_sources`.
   - Depends on: none
-  - Expected outcome: Opening an older `.aw/state/index.db` automatically detects the changed `schema_hash` and rebuilds with all 30 tables in `CACHE_TABLES_4_5A`. Removing a tracked Markdown file deletes its rows from `files`, `body_metrics`, and `research_citations` in the same transaction.
+  - Expected outcome: Opening an older `.aw/state/index.db` automatically detects the changed `schema_hash` and rebuilds with all 30 tables in `CACHE_TABLES_4_5A` and the new indexes (`idx_body_metrics_id6`, `idx_research_citations_target`, and `idx_artifacts_path`). Removing a tracked Markdown file deletes its rows from `files`, `body_metrics`, and `research_citations` in the same transaction.
   - Execution state: pending
 
-- [ ] E-02 Populate `body_metrics` and `research_citations` incrementally inside `agent_workflows/artifact_meta.py::_load_sources` whenever `role in ("artifact", "walkthrough")` is loaded or refreshed (inheriting `files` table `(size, mtime_ns)` invalidation with zero extra file opens), and optimize `artifact_meta.check_freshness` to select `(path, size, mtime_ns)` first and fetch `content_digest` lazily only for changed or racy-mtime paths.
+- [ ] E-02 Populate `body_metrics` and `research_citations` incrementally inside `agent_workflows/artifact_meta.py::_load_sources` whenever `role in ("artifact", "walkthrough")` is loaded or refreshed (inheriting `files` table `(size, mtime_ns)` invalidation with zero extra file opens, using lazy imports for `attention`, `research_index`, and `_res_contract` to avoid circular imports), and optimize `artifact_meta.check_freshness` to select `(path, size, mtime_ns)` first and fetch `content_digest` lazily at both the `records_root` and `extra_root_dirs` staleness check sites only when needed for racy-mtime or forced digest comparison.
   - Depends on: E-01
-  - Expected outcome: Every loaded tracked Markdown file records `(path, id6, mtime_ns, size, oqs, rqs, exec_checked, exec_total, valid_checked, valid_total, has_research_body, detail_kind, detail_text)` in `body_metrics`, and every loaded plan, specification, or backlog Markdown file records its `research_contract.iter_id6_citations` targets in `research_citations(citer_path, citer_id6, target_id6)`. Modifying a Markdown file updates both tables on the next freshness check; untouched files incur zero re-reads, and `check_freshness` reduces its warm SQLite file-table read cost without changing any freshness detection invariant.
+  - Expected outcome: Every loaded tracked Markdown file records `(path, id6, mtime_ns, size, oqs, rqs, exec_checked, exec_total, valid_checked, valid_total, has_research_body, detail_kind, detail_text)` in `body_metrics`, and every loaded plan, specification, or backlog Markdown file (including `@repo/`-prefixed paths) records its `research_contract.iter_id6_citations` targets in `research_citations(citer_path, citer_id6, target_id6)`. Modifying a Markdown file updates both tables on the next freshness check; untouched files incur zero re-reads, and `check_freshness` reduces its warm SQLite file-table read cost without breaking `extra_root_dirs` or changing any freshness detection invariant.
   - Execution state: pending
 
 ### Task group 2: Add batch read, citation, query-filter, and staleness-cache APIs
 
 - [ ] E-03 Extend `agent_workflows/artifact_meta.py::query` with additive indexed filters (`set_ids`, `disposition`, `dispositions`, and `status_not`) and add batch read functions `artifact_meta.last_history_batch`, `artifact_meta.body_metrics_batch`, and `artifact_meta.query_research_citations`.
   - Depends on: E-02
-  - Expected outcome: `artifact_meta.query` supports multi-set, disposition, and excluded-status SQLite pushdowns (chunking `IN (...)` clauses at 500 parameters) while keeping all existing defaults and filter contracts unchanged. `last_history_batch(id6s, *, project_context=None, states=None)` resolves post-cutover `(last_history_at, precision)` for any batch of IDs in one SQLite query on `events` and `files` (and falls back to `last_history` per ID when a test monkeypatches `artifact_meta.history` so `tests/test_metadata_single_owner.py` stays green). `body_metrics_batch(paths_or_ids, *, project_context=None)` returns cached body metrics in one SQLite query, and `query_research_citations(candidate_ids=None, *, project_context=None)` returns research `id6`s cited by valid executed plans, implemented specs, or done backlog items via one indexed join on `research_citations` and `artifacts`.
+  - Expected outcome: `artifact_meta.query` supports multi-set, disposition, and excluded-status SQLite pushdowns (using parameterized `?` placeholders, chunking `set_ids` at 500 parameters with `st.id6` deduplication and `None`-safe `NULLS FIRST` ordering, and omitting the `status_not` predicate when empty) while keeping all existing defaults and filter contracts unchanged. `last_history_batch(id6s, *, project_context=None, states=None)` resolves post-cutover `(last_history_at, precision)` for any batch of IDs in one SQLite query on `events` and `artifacts` (returning `{}` on empty input, and falling back to `last_history` per ID when a test monkeypatches `artifact_meta.history` or `artifact_meta.read` so `tests/test_metadata_single_owner.py` stays green). `body_metrics_batch(*, paths=None, id6s=None, project_context=None)` returns cached body metrics in one indexed SQLite query (returning `{}` when both inputs are omitted or empty), and `query_research_citations(candidate_ids=None, *, project_context=None)` returns research `id6`s cited by valid executed plans, implemented specs, or done backlog items (handling both repo-relative and `@repo/` paths) via one indexed join on `research_citations` and `artifacts`.
   - Execution state: pending
 
 - [ ] E-04 Add `agent_workflows/artifact_meta.py::read_review_staleness_cache`, `write_review_staleness_cache`, and `clear_review_staleness_cache_rows` helpers over the `review_staleness_cache` table that operate only when `.aw/state/index.db` already exists and is writable.
   - Depends on: E-01
-  - Expected outcome: Reading or writing persistent review-staleness cache rows never creates `.aw/state/` or `.aw/state/index.db` on an uninitialized or read-only repository, fails open to empty results or no-op writes on `sqlite3.OperationalError` or read-only filesystems, and stores `(rel_posix, head_sha, plan_mtime_ns, plan_size, log_mtime_ns, log_size, reviewed_commit, reasons_json, question_ids_json)` for reuse across CLI invocations.
+  - Expected outcome: Reading or writing persistent review-staleness cache rows short-circuits on empty input, chunks `IN (?, ...)` lookups at 500 parameters with parameterized `?` placeholders, reuses the active file-backed `scan_once()` connection when open (or opens with `_SQLITE_CONNECT_TIMEOUT` and `PRAGMA busy_timeout`), never creates `.aw/state/` or `.aw/state/index.db` on an uninitialized or read-only repository, fails open to empty results or no-op writes on `sqlite3.OperationalError` or read-only filesystems, and stores `(rel_posix, head_sha, plan_mtime_ns, plan_size, log_mtime_ns, log_size, reviewed_commit, reasons_json, question_ids_json)` for reuse across CLI invocations.
   - Execution state: pending
 
 ### Task group 3: Behavioral, invalidation, single-owner, and timing verification
 
-- [ ] E-05 Add behavioral and performance regression tests in `tests/test_artifact_meta_body_cache.py` covering automatic schema rebuild, `(mtime_ns, size)` invalidation of `body_metrics` and `research_citations`, post-transition visibility in `query_research_citations`, `last_history_batch` parity with `last_history` (including monkeypatched `history` fallback), `review_staleness_cache` read-only safety, new `query` filters, and live-corpus warm query timings; then run all affected `artifact_meta` and single-owner metadata suites.
+- [ ] E-05 Add behavioral and performance regression tests in `tests/test_artifact_meta_body_cache.py` covering automatic schema rebuild, `(mtime_ns, size)` invalidation of `body_metrics` and `research_citations` (including `extra_root_dirs`), post-transition visibility in `query_research_citations`, `last_history_batch` parity with `last_history` (including monkeypatched `history` and `read` fallback), `review_staleness_cache` read-only and chunked safety, new `query` filters (including empty `status_not` and >500-item `set_ids`), and live-corpus warm query timings; then run all affected `artifact_meta` and single-owner metadata suites.
   - Depends on: E-03, E-04
   - Expected outcome: `tests/test_artifact_meta_body_cache.py`, all existing `tests/test_artifact_meta*.py` suites, and `tests/test_metadata_single_owner.py` pass unchanged, and warm batch queries for `metastore` (`body_metrics_batch`, `last_history_batch`, `query_research_citations`) complete in low single-digit milliseconds.
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
 
-- Single metadata reader (`spec 4sd62s` AC-1 / `tests/test_metadata_single_owner.py`): tests monkeypatch `artifact_meta.read`, `query`, `history`, `resolve`, and `read_at` to verify no CLI surface bypasses `artifact_meta`. Any batch helper (`last_history_batch`) must fall back to `last_history` when `artifact_meta.history` is monkeypatched (`artifact_meta.history is not _ORIGINAL_HISTORY`), and metadata selection must continue flowing through `artifact_meta.query`.
-- Cache schema tests (`tests/test_artifact_meta_cache.py::test_cache_schema_tables`): pins `sqlite_master` table names directly against `artifact_meta.CACHE_TABLES_4_5A`. Adding new cache tables requires updating both `generate_schema` and `CACHE_TABLES_4_5A`, and bumping `LOADER_VERSION` (included in `compute_schema_hash`) triggers an automatic rebuild on existing `.aw/state/index.db` files.
+- Single metadata reader (`spec 4sd62s` AC-1 / `tests/test_metadata_single_owner.py`): tests monkeypatch `artifact_meta.read`, `query`, `history`, `resolve`, and `read_at` to verify no CLI surface bypasses `artifact_meta`. Any batch helper (`last_history_batch`) must fall back to `last_history` when `artifact_meta.history` or `artifact_meta.read` is monkeypatched (`history is not _ORIGINAL_HISTORY or read is not _ORIGINAL_READ`), and metadata selection must continue flowing through `artifact_meta.query`.
+- Cache schema tests (`tests/test_artifact_meta_cache.py::test_cache_schema_tables`): pins `sqlite_master` table names directly against `artifact_meta.CACHE_TABLES_4_5A`. Adding new cache tables requires updating both `generate_schema` and `CACHE_TABLES_4_5A`, and bumping `LOADER_VERSION` (included in `compute_schema_hash`) triggers an automatic rebuild on existing `.aw/state/index.db` files. Note that `artifact_meta` caches the default schema hash and template connection in `_DEFAULT_SCHEMA_HASH` and `_SCHEMA_TEMPLATE_CONN` (commit `95fd182fd`), so schema-rebuild tests should seed an older DB by updating `meta.schema_hash` on disk rather than mutating `LOADER_VERSION` in memory.
 - Existing incremental file-load hook (`agent_workflows/artifact_meta.py::_load_sources`): for `role in ("artifact", "walkthrough")`, `_load_sources` already reads `pre_bytes` and decodes `text_s` whenever `(size, mtime_ns)` or content changes, and cleans up removed paths when `role == "removed"`. Projecting `body_metrics` and `research_citations` inside `_load_sources` reuses `files` invalidation with zero extra filesystem reads.
 - Dynamic execution status for citations: a plan may move to `plans/executed/` or a spec may transition to `implemented` in `meta/<id6>.jsonl` without modifying the `.md` body. Storing `research_citations` for all plan, spec, and backlog `.md` files keyed by `citer_path` and joining `artifacts` at query time reflects status transitions immediately without re-reading `.md` files.
 - Read-only / uninitialized repo safety (`agent_workflows/artifact_meta.py::ephemeral_if_uninitialized` and `force_in_memory_cache`): read paths must not stamp `.aw/state/` into uninitialized directories.
@@ -101,7 +101,7 @@ flowchart TD
 
 1. **`agent_workflows/artifact_meta.py` schema and cleanup (E-01):**
    - Bump `LOADER_VERSION` from `"log_v1"` to `"log_v2"` so `compute_schema_hash` triggers an automatic rebuild of existing `.aw/state/index.db` files.
-   - Add three cache tables to `CACHE_TABLES_4_5A` and `generate_schema`:
+   - Add three cache tables to `CACHE_TABLES_4_5A` and `generate_schema`, plus `idx_artifacts_path` on `artifacts(path)`:
      - `body_metrics`:
        ```sql
        CREATE TABLE IF NOT EXISTS body_metrics (
@@ -119,6 +119,7 @@ flowchart TD
            detail_kind TEXT,
            detail_text TEXT
        );
+       CREATE INDEX IF NOT EXISTS idx_body_metrics_id6 ON body_metrics(id6);
        ```
      - `research_citations`:
        ```sql
@@ -129,6 +130,10 @@ flowchart TD
            PRIMARY KEY (citer_path, target_id6)
        );
        CREATE INDEX IF NOT EXISTS idx_research_citations_target ON research_citations(target_id6);
+       ```
+     - `artifacts` path index (so `JOIN artifacts a ON a.path = rc.citer_path` in `query_research_citations` is indexed rather than scanning all rows of `artifacts`):
+       ```sql
+       CREATE INDEX IF NOT EXISTS idx_artifacts_path ON artifacts(path);
        ```
      - `review_staleness_cache`:
        ```sql
@@ -147,42 +152,44 @@ flowchart TD
    - In `_load_sources`, when `role == "removed" or not abs_p.exists()`, delete rows for `path_str` from `body_metrics` (`WHERE path = ?`) and `research_citations` (`WHERE citer_path = ?`) alongside `DELETE FROM files WHERE path = ?`.
 
 2. **`agent_workflows/artifact_meta.py` incremental projection and `check_freshness` trim (E-02):**
-   - Add a helper `_project_artifact_body(conn, path_str, file_id6, st, text_s)` called inside `_load_sources` for `role in ("artifact", "walkthrough")`:
+   - Add a helper `_project_artifact_body(conn, path_str, file_id6, st, text_s)` called inside `_load_sources` for `role in ("artifact", "walkthrough")`. Import `attention` and `research_index` lazily (via `_lazy_module` or local import inside `_project_artifact_body`) and use the existing lazy `_res_contract` module; never add top-level imports of `attention` or `research_index` to `artifact_meta.py` (which would introduce circular imports and hurt CLI startup):
      - Compute `(oqs, rqs)` via `attention.count_question_stats(text_s)`.
      - Compute `(exec_prog, valid_prog)` via `attention._extract_checklist_progress(text_s)` only when `path_str.startswith("plans/")` or `"/plans/" in path_str` (otherwise `(None, None)`).
      - Compute `has_research_body` via `research_index.has_research_body(text_s)` only when `path_str.startswith("research/")` or `"/research/" in path_str` (otherwise `False`).
      - Compute `(detail_kind, detail_text)` via `attention._extract_detail(text_s)` (for fallback when `short_description` is empty).
      - Upsert the row into `body_metrics`.
-     - Delete prior `research_citations` rows for `citer_path = path_str`. When `path_str` is a plan, spec, or backlog Markdown file (not under `research/`), extract distinct `target_id6` tokens using `research_contract.iter_id6_citations(text_s)` (guarded by a cheap `"RSCH-" in text_s or ".md" in text_s` precheck) and insert `(path_str, file_id6, target_id6)` rows into `research_citations`.
-   - In `check_freshness`, replace the eager `SELECT path, size, mtime_ns, content_digest FROM files` with `SELECT path, size, mtime_ns FROM files`. When a file misses the `(size, mtime_ns)` non-racy fast path and needs `_is_source_stale`, fetch `content_digest` on demand for that specific path (or batch-fetch digests for the small candidate list) so unchanged files never load SHA-256 strings from SQLite.
+     - Delete prior `research_citations` rows for `citer_path = path_str`. When `path_str` is a plan, spec, or backlog Markdown file (check repo-relative prefixes `plans/`, `specs/`, `backlog/` and `@repo/`-prefixed forms `/plans/`, `/specs/`, `/backlog/`, excluding `research/` and `/research/`), extract distinct `target_id6` tokens using `_res_contract.iter_id6_citations(text_s)` (which already includes a cheap `"RSCH-"` / filename precheck) and insert `(path_str, file_id6, target_id6)` rows into `research_citations`.
+   - In `check_freshness`, replace the eager `SELECT path, size, mtime_ns, content_digest FROM files` with `SELECT path, size, mtime_ns FROM files` (storing 2-tuples `(size, mtime_ns)` in `known_files`). Update BOTH `_is_source_stale` call sites (the main `records_root` loop and the `extra_root_dirs` loop) so `content_digest` is fetched on demand (`SELECT content_digest FROM files WHERE path = ?`, or batch-fetched for the small non-fast-path candidate list) only when `known is not None` and digest comparison is actually needed (same `(size, mtime_ns)` inside `_RACY_MTIME_WINDOW_NS`, or `force=True` with matching size). Never pass a 2-tuple into a 3-tuple unpack in `_is_source_stale`.
 
 3. **`agent_workflows/artifact_meta.py` query filters and batch read APIs (E-03):**
-   - Extend `query(*, project_context=None, include_fields=False, **filters)` with additive, backward-compatible filters:
-     - `set_ids`: collection of `set_id` strings -> deduplicate, short-circuit to empty `QueryResult([], incomplete)` if empty, else `a.set_id IN (?, ...)` (chunked at 500 parameters).
+   - Extend `query(*, project_context=None, include_fields=False, **filters)` with additive, backward-compatible filters (binding all filter values via parameterized `?` placeholders):
+     - `set_ids`: collection of `set_id` strings -> deduplicate, short-circuit to empty `QueryResult([], incomplete)` if empty, else `a.set_id IN (?, ...)` (chunked at 500 parameters; when merging >1 chunk, deduplicate by `st.id6` and sort with a `None`-safe `NULLS FIRST` key `(st.set_id is not None, st.set_id or "", st.order_nn is not None, st.order_nn if st.order_nn is not None else 0, st.id6 or "")` to match SQLite `ORDER BY`).
      - `disposition`: single string -> `a.disposition = ?`.
-     - `dispositions`: collection of disposition strings -> `a.disposition IN (?, ...)` (short-circuit if empty).
-     - `status_not`: collection of status strings -> `(a.status IS NULL OR a.status NOT IN (?, ...))`.
+     - `dispositions`: collection of disposition strings -> `a.disposition IN (?, ...)` (short-circuit to empty `QueryResult([], incomplete)` if empty).
+     - `status_not`: collection of status strings -> when empty, omit the `WHERE` predicate (excludes nothing, avoiding invalid SQL `NOT IN ()`); when non-empty, apply `(a.status IS NULL OR a.status NOT IN (?, ...))`.
    - Add `BodyMetrics(NamedTuple)` (proposed new symbol) with fields `(path, id6, mtime_ns, size, oqs, rqs, exec_progress, valid_progress, has_research_body, detail_kind, detail_text)`.
    - Add `last_history_batch(id6s: Collection[str], *, project_context: Any = None, states: Optional[Mapping[str, State]] = None) -> Dict[str, Tuple[Optional[str], Optional[str]]]` (proposed new symbol):
-     - If `history is not _ORIGINAL_HISTORY` (monkeypatched by single-owner tests), delegate to `last_history(id6, project_context=project_context, state=...)` for each valid `id6`.
-     - Otherwise, open/reuse the cache connection via `_open_for_read` + `_maybe_check_freshness`, query `events` in chunks of 500 IDs for the newest post-cutover event (`append != 0 AND op NOT IN ('legacy', 'checkpoint')`) ordered by `(id6, seq DESC)`, verify `_RFC3339_RE.match(at_val)`, and fall back to `(state.last_history_day, "day")` (reading `last_history_day` from `states` or `artifacts` when `states` is not provided) for IDs without a post-cutover event.
+     - Return `{}` immediately when `id6s` is empty.
+     - Capture `_ORIGINAL_HISTORY = history` and `_ORIGINAL_READ = read` at module level. If `history is not _ORIGINAL_HISTORY or read is not _ORIGINAL_READ` (monkeypatched by single-owner tests), delegate to `last_history(id6, project_context=project_context, state=...)` for each valid `id6`.
+     - Otherwise, open/reuse the cache connection via `_open_for_read` + `_maybe_check_freshness`, query `events` in chunks of 500 IDs (parameterized `?`) for the newest post-cutover event (`append != 0 AND op NOT IN ('legacy', 'checkpoint')`) ordered by `(id6, seq DESC)`, verify `_RFC3339_RE.match(at_val)`, and fall back to `(state.last_history_day, "day")` (reading `last_history_day` from `states` or `artifacts` when `states` is not provided, and returning `(None, None)` for unknown/absent IDs without raising).
    - Add `body_metrics_batch(*, paths: Optional[Collection[str]] = None, id6s: Optional[Collection[str]] = None, project_context: Any = None) -> Dict[str, BodyMetrics]` (proposed new symbol):
-     - Query `body_metrics` in 500-parameter chunks by `path IN (...)` (keyed by stored `path`) or by `id6 IN (...)` (keyed by `id6`), returning empty dict immediately when the input collection is empty.
+     - Query `body_metrics` in 500-parameter chunks (parameterized `?`) by `path IN (?, ...)` (keyed by stored `path`) or by `id6 IN (?, ...)` (using `idx_body_metrics_id6`, keyed by `id6`), returning `{}` immediately when both inputs are `None` or the supplied collection is empty.
    - Add `query_research_citations(candidate_ids: Optional[Collection[str]] = None, *, project_context: Any = None) -> Set[str]` (proposed new symbol):
      - If `candidate_ids is not None` and empty, return `set()` immediately.
-     - Query `research_citations rc JOIN artifacts a ON a.path = rc.citer_path` where `a.valid = 1` and `((a.type = 'ipd' AND (a.disposition = 'executed' OR a.path LIKE 'plans/executed/%')) OR (a.type = 'spec' AND a.status = 'implemented') OR (a.type = 'backlog' AND (a.status = 'done' OR a.path LIKE 'backlog/done/%')))`, adding `AND rc.target_id6 IN (?, ...)` (chunked at 500) when `candidate_ids is not None`.
+     - Query `research_citations rc JOIN artifacts a ON a.path = rc.citer_path` (indexed by `idx_artifacts_path` and `idx_research_citations_target`) where `a.valid = 1` and `((a.type = 'ipd' AND (a.disposition = 'executed' OR a.path LIKE 'plans/executed/%' OR a.path LIKE '%/plans/executed/%')) OR (a.type = 'spec' AND a.status = 'implemented') OR (a.type = 'backlog' AND (a.status = 'done' OR a.path LIKE 'backlog/done/%' OR a.path LIKE '%/backlog/done/%')))`, adding `AND rc.target_id6 IN (?, ...)` (chunked at 500, parameterized `?`) when `candidate_ids is not None`.
 
 4. **`agent_workflows/artifact_meta.py` persistent review-staleness cache helpers (E-04):**
    - Add `read_review_staleness_cache(rel_paths: Sequence[str], *, project_context: Any = None) -> Dict[str, Dict[str, Any]]`, `write_review_staleness_cache(entries: Sequence[Dict[str, Any]], *, project_context: Any = None) -> None`, and `clear_review_staleness_cache_rows(*, project_context: Any = None) -> None` (proposed new symbols).
-   - Gate every helper on `(state_root / "index.db").is_file()` and `not _FORCE_IN_MEMORY.get()` so uninitialized or read-only repositories never create `.aw/state/` or fail. On `sqlite3.OperationalError` (for example, read-only database or locked cache), return `{}` on reads and silently no-op on writes.
+   - Short-circuit immediately (returning `{}` or `None` without opening SQLite) when `rel_paths` or `entries` is empty. Chunk `WHERE rel_posix IN (?, ...)` reads at 500 parameters and bind all read/write values via parameterized `?` placeholders.
+   - Gate every helper on `(state_root / "index.db").is_file()` and `not _FORCE_IN_MEMORY.get()` so uninitialized or read-only repositories never create `.aw/state/` or fail. When an active file-backed `scan_once()` connection for the same database is already open, reuse it for reads (and open connections with `_SQLITE_CONNECT_TIMEOUT` and `PRAGMA busy_timeout`) to prevent lock contention. On `sqlite3.OperationalError` (for example, read-only database or locked cache), return `{}` on reads and silently no-op on writes.
 
 5. **`tests/test_artifact_meta_body_cache.py` (proposed new test file, E-05):**
-   - Verify `CACHE_TABLES_4_5A` and automatic schema rebuild when opening a pre-`log_v2` database.
-   - Verify `body_metrics` extracts `oqs`, `rqs`, `exec_progress`, `valid_progress`, `has_research_body`, and fallback `detail_kind`/`detail_text`, updates on Markdown edit (`(mtime_ns, size)` change), and removes rows on file deletion.
-   - Verify `research_citations` and `query_research_citations` detect `RSCH-<id6>` and filename citations from executed plans, implemented specs, and done backlog items, ignore pending/draft citers, and reflect a spec transitioning to `implemented` or a backlog item transitioning to `done` without re-editing the `.md` body.
-   - Verify `last_history_batch` returns identical `(value, precision)` tuples to `last_history` across post-cutover events, checkpoint-only records, and monkeypatched `artifact_meta.history`.
-   - Verify `read_review_staleness_cache` / `write_review_staleness_cache` / `clear_review_staleness_cache_rows` persist across connections, never create `.aw/state/` when absent, and fail open on read-only databases.
-   - Verify additive `query` filters (`set_ids`, `disposition`, `dispositions`, `status_not`) and measure warm batch timings on this repository when `.aw/state/index.db` exists.
+   - Verify `CACHE_TABLES_4_5A` and automatic schema rebuild when opening a pre-`log_v2` database (seeded by overwriting `meta.schema_hash` on disk so `_DEFAULT_SCHEMA_HASH` / `_SCHEMA_TEMPLATE_CONN` caches are exercised realistically).
+   - Verify `body_metrics` extracts `oqs`, `rqs`, `exec_progress`, `valid_progress`, `has_research_body`, and fallback `detail_kind`/`detail_text`, updates on Markdown edit (`(mtime_ns, size)` change), and removes rows on file deletion; also verify `check_freshness` detects stale files in both `records_root` and `extra_root_dirs` with lazy `content_digest` loading.
+   - Verify `research_citations` and `query_research_citations` detect `RSCH-<id6>` and filename citations from executed plans, implemented specs, and done backlog items (including `@repo/` paths), ignore pending/draft citers, and reflect a spec transitioning to `implemented` or a backlog item transitioning to `done` without re-editing the `.md` body.
+   - Verify `last_history_batch` returns identical `(value, precision)` tuples to `last_history` across post-cutover events, checkpoint-only records, empty/unknown IDs, and monkeypatched `artifact_meta.history` or `artifact_meta.read`.
+   - Verify `read_review_staleness_cache` / `write_review_staleness_cache` / `clear_review_staleness_cache_rows` persist across connections, handle empty inputs and >500-path chunks, never create `.aw/state/` when absent, and fail open on read-only databases.
+   - Verify additive `query` filters (`set_ids` including >500-item chunked merges with `NULL` `set_id`/`order_nn`, `disposition`, `dispositions`, and `status_not` including empty `status_not=[]`) and measure warm batch timings on this repository (warming `.aw/state/index.db` once via `aw index rebuild` first if absent in a fresh worktree).
 
 ## Deferred / out of scope (with reason)
 
@@ -206,7 +213,7 @@ Run the new regression test suite plus all existing `artifact_meta` and single-o
 
 1. `python3 -m pytest tests/test_artifact_meta_body_cache.py`
 2. `python3 -m pytest tests/test_artifact_meta_cache.py tests/test_artifact_meta_read.py tests/test_artifact_meta_legacy.py tests/test_artifact_meta_loader_parity.py tests/test_artifact_meta_replay.py tests/test_metadata_single_owner.py`
-3. Capture warm batch query timings on this repository (`body_metrics_batch`, `last_history_batch`, `query_research_citations`, and `check_freshness`) and paste actual output into `V-05`.
+3. Capture warm batch query timings on this repository (`body_metrics_batch`, `last_history_batch`, `query_research_citations`, and `check_freshness`; if `.aw/state/index.db` does not exist yet in a fresh worktree, run `aw index rebuild` once first to warm it) and paste actual output into `V-05`.
 4. Run bare `python3 -m pytest` before finalizing.
 
 ## Spec / documentation sync
@@ -222,23 +229,23 @@ None. Schema versioning (`LOADER_VERSION` in `compute_schema_hash`), `CACHE_TABL
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)(as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction)name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: Paste `git diff agent_workflows/artifact_meta.py` showing `LOADER_VERSION = "log_v2"`, `CACHE_TABLES_4_5A`, the `body_metrics`, `research_citations` (with `idx_research_citations_target`), and `review_staleness_cache` table definitions, and removed-path cleanup in `_load_sources`, plus actual `python3 -m pytest tests/test_artifact_meta_cache.py tests/test_artifact_meta_body_cache.py` output passing.
+  - Required evidence: Paste `git diff agent_workflows/artifact_meta.py` showing `LOADER_VERSION = "log_v2"`, `CACHE_TABLES_4_5A`, the `body_metrics` (with `idx_body_metrics_id6`), `research_citations` (with `idx_research_citations_target`), `idx_artifacts_path`, and `review_staleness_cache` definitions, and removed-path cleanup in `_load_sources`, plus actual `python3 -m pytest tests/test_artifact_meta_cache.py tests/test_artifact_meta_body_cache.py` output passing.
   - Observed evidence:
   - Result: pending
 - [ ] V-02 validates E-02
-  - Required evidence: Paste `git diff agent_workflows/artifact_meta.py` for `_project_artifact_body`, `_load_sources`, and `check_freshness`, plus actual `python3 -m pytest tests/test_artifact_meta_body_cache.py tests/test_artifact_meta_cache.py` output proving `(mtime_ns, size)` invalidation updates `body_metrics` and `research_citations` on Markdown edits and leaves unchanged files unread.
+  - Required evidence: Paste `git diff agent_workflows/artifact_meta.py` for `_project_artifact_body` (with lazy imports), `_load_sources`, and `check_freshness` (both `records_root` and `extra_root_dirs` sites), plus actual `python3 -m pytest tests/test_artifact_meta_body_cache.py tests/test_artifact_meta_cache.py` output proving `(mtime_ns, size)` invalidation updates `body_metrics` and `research_citations` on Markdown edits, leaves unchanged files unread, and preserves `extra_root_dirs` staleness detection.
   - Observed evidence:
   - Result: pending
 - [ ] V-03 validates E-03
-  - Required evidence: Paste `git diff agent_workflows/artifact_meta.py` for `query` (`set_ids`, `disposition`, `dispositions`, `status_not`), `last_history_batch`, `body_metrics_batch`, and `query_research_citations`, plus actual `python3 -m pytest tests/test_artifact_meta_body_cache.py tests/test_artifact_meta_read.py tests/test_metadata_single_owner.py` output proving exact parity with `last_history`, monkeypatch safety, and post-transition citation visibility.
+  - Required evidence: Paste `git diff agent_workflows/artifact_meta.py` for `query` (`set_ids`, `disposition`, `dispositions`, `status_not`), `last_history_batch`, `body_metrics_batch`, and `query_research_citations`, plus actual `python3 -m pytest tests/test_artifact_meta_body_cache.py tests/test_artifact_meta_read.py tests/test_metadata_single_owner.py` output proving exact parity with `last_history`, monkeypatch safety (`history` and `read`), empty/chunked edge cases, and post-transition citation visibility.
   - Observed evidence:
   - Result: pending
 - [ ] V-04 validates E-04
-  - Required evidence: Paste `git diff agent_workflows/artifact_meta.py` for `read_review_staleness_cache`, `write_review_staleness_cache`, and `clear_review_staleness_cache_rows`, plus actual `python3 -m pytest tests/test_artifact_meta_body_cache.py` output proving persistence across connections, zero `.aw/state/` creation on uninitialized repositories, and fail-open behavior on read-only databases.
+  - Required evidence: Paste `git diff agent_workflows/artifact_meta.py` for `read_review_staleness_cache`, `write_review_staleness_cache`, and `clear_review_staleness_cache_rows`, plus actual `python3 -m pytest tests/test_artifact_meta_body_cache.py` output proving persistence across connections, empty-input/chunked safety, zero `.aw/state/` creation on uninitialized repositories, and fail-open behavior on read-only databases.
   - Observed evidence:
   - Result: pending
 - [ ] V-05 validates E-05
-  - Required evidence: Paste actual `python3 -m pytest tests/test_artifact_meta_body_cache.py` output, actual live-repository warm timing output for `body_metrics_batch`, `last_history_batch`, `query_research_citations`, and `check_freshness`, and the final summary from bare `python3 -m pytest`.
+  - Required evidence: Paste actual `python3 -m pytest tests/test_artifact_meta_body_cache.py` output, actual live-repository warm timing output for `body_metrics_batch`, `last_history_batch`, `query_research_citations`, and `check_freshness` (warming `.aw/state/index.db` once via `aw index rebuild` first if absent in a fresh worktree), and the final summary from bare `python3 -m pytest`.
   - Observed evidence:
   - Result: pending
 
@@ -250,7 +257,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 Approval and execution contract:
 
 1. **Prerequisites:** Execution is gated on `executed:s61ic0` and `executed:9pjh3j` so `artifact_meta.py` changes land cleanly on top of sibling `query` and `scan_once()` optimizations.
-2. **Scope fence:** Declared `scope_paths` are `agent_workflows/artifact_meta.py` and `tests/test_artifact_meta_body_cache.py`. Justify any necessary out-of-fence edit at finalize (`--scope-reason`).
+2. **Scope fence:** Declared `scope_paths` are `agent_workflows/artifact_meta.py` and `tests/test_artifact_meta_body_cache.py`. Reconcile any necessary out-of-fence edit with `--scope-reason` and any declared-but-unmodified path with `--scope-ack` at finalize; stop only for a genuinely unsafe condition (such as missing prerequisite symbols or an unresolvable concurrent edit conflict).
 3. **Validation honesty (HARD MUST):** Paste actual test and timing runner outputs verbatim into every `V-*` `Observed evidence:` field; never claim un-run checks passed.
-4. **Path-scoped commits:** Commit only changed files through `aw commit 0da2wl -- <paths>`; never push without an explicit human directive.
-5. **Post-gate lifecycle transition:** After every `E-*` is `performed` and every `V-*` is `pass`, finalize via `aw ipd finalize 0da2wl --actor <agent/model> --message "<summary>" --apply`.
+4. **Path-scoped commits:** Commit only changed files through `aw commit 0da2wl -- <paths>`; never use `git add -A`, bare `git add`, or `git commit -a`, and never push without an explicit human directive.
+5. **Post-gate lifecycle transition:** After every `E-*` is `performed` and every `V-*` is `pass`, the lifecycle transition depends on execution mode: inside an automated runner lane (`aw oc run` / `aw agy run`), the runner owns `aw ipd finalize`; in a direct/interactive execution session, the executor runs `aw ipd finalize 0da2wl --actor <agent/model> --message "<summary>" --apply`. Never hand-roll a `git mv` to `.aw/records/plans/executed/`.
