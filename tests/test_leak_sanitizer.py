@@ -1529,5 +1529,114 @@ class ConfigReconciliationTests(unittest.TestCase):
             ls._cached_getfqdn.cache_clear()
 
 
+class CleanDeltaAllowlistTests(unittest.TestCase):
+    """Behavioral tests for 7gverp E-04: resolve_allowlist_path routes clean-delta repos to AW_HOME."""
+
+    def test_clean_delta_allowlist_routes_to_aw_home_with_zero_target_footprint(self):
+        from unittest import mock
+
+        from agent_workflows import project_context
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td).resolve()
+            aw_home = root / "aw_home"
+            aw_home.mkdir()
+            real_repo = _init_repo(root / "real_target")
+            # Symlink alias exercises canonicalized containment on symlinked tempdirs
+            link_repo = root / "symlink_target"
+            link_repo.symlink_to(real_repo)
+
+            # Plant a pre-existing legacy .agents/ allowlist in target to prove clean-delta ignores it
+            legacy_file = real_repo / ".agents" / "local-leaks-allowlist.toml"
+            legacy_file.parent.mkdir(parents=True, exist_ok=True)
+            legacy_original = 'allow_line_substrings = ["LEGACY_ONLY_MARKER"]\n'
+            legacy_file.write_text(legacy_original, encoding="utf-8")
+
+            # Synthesize a leak token at runtime so this test file contains no literal leak
+            planted_home = "/home/" + "alice_demo_user" + "/secret_proj"
+            _commit(
+                real_repo,
+                "allowed.txt",
+                f"doc example {planted_home} ALLOW_CLEAN_DELTA_DEMO\n",
+                "add allowlisted file",
+            )
+            _commit(
+                real_repo,
+                "control.txt",
+                f"unallowed {planted_home} leak\n",
+                "add control leak file",
+            )
+
+            env = dict(os.environ)
+            env["AW_HOME"] = str(aw_home)
+            env["HOME"] = str(root)
+            env["XDG_CONFIG_HOME"] = str(root / "xdg")
+
+            with mock.patch.dict(os.environ, env, clear=False):
+                project_context._RESOLVE_CTX_CACHE.clear()
+                pid = project_context._derive_project_id(
+                    project_context._canonical_path(real_repo)
+                )
+                home_cfg = aw_home / "projects" / pid / "config"
+                home_cfg.mkdir(parents=True, exist_ok=True)
+                (home_cfg / "project.json").write_text(
+                    json.dumps(
+                        {
+                            "schema_version": 2,
+                            "preset": "completely-clean-target",
+                            "delivery_mode": "clean-delta",
+                            "records_backend": "home",
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                project_context._RESOLVE_CTX_CACHE.clear()
+
+                expected_path = home_cfg / "local-leaks-allowlist.toml"
+                self.assertEqual(
+                    ls.resolve_allowlist_path(link_repo).resolve(),
+                    expected_path.resolve(),
+                )
+
+                written = ls.write_repo_allowlist(
+                    link_repo,
+                    allow_line_substrings=["ALLOW_CLEAN_DELTA_DEMO"],
+                    fail_patterns=[],
+                    ip_enabled=True,
+                    hostname_fail=False,
+                )
+                self.assertEqual(written.resolve(), expected_path.resolve())
+                self.assertTrue(expected_path.is_file())
+                # Target repo stays clean: no .aw/ created and .agents/ untouched
+                self.assertFalse((real_repo / ".aw").exists())
+                self.assertEqual(
+                    legacy_file.read_text(encoding="utf-8"), legacy_original
+                )
+
+                # Loaders read from AW_HOME allowlist
+                loaded = ls.load_repo_allowlist(link_repo)
+                self.assertIn(
+                    "ALLOW_CLEAN_DELTA_DEMO", loaded.get("allow_line_substrings", [])
+                )
+                self.assertNotIn(
+                    "LEGACY_ONLY_MARKER", loaded.get("allow_line_substrings", [])
+                )
+                bools = ls.load_repo_config_bools(link_repo)
+                self.assertTrue(bools.get("ip_enabled"))
+
+                # End-to-end ls.run honors the AW_HOME allowlist while still flagging control.txt
+                fails, _ = ls.run(link_repo)
+                fail_locs = [f.location for f in fails]
+                self.assertFalse(
+                    any("allowed.txt" in loc for loc in fail_locs),
+                    f"AW_HOME allowlist did not suppress allowed.txt: {fails}",
+                )
+                self.assertTrue(
+                    any("control.txt" in loc for loc in fail_locs),
+                    f"CONTROL row control.txt was not flagged (detector not looking): {fails}",
+                )
+                project_context._RESOLVE_CTX_CACHE.clear()
+
+
 if __name__ == "__main__":
     unittest.main()

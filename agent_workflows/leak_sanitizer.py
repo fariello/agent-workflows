@@ -198,15 +198,33 @@ USER_HINTS_FILENAME = "local-leaks-hints.json"
 
 
 def resolve_allowlist_path(repo_root: Path) -> Path:
-    """Return the repo allowlist path for ``repo_root`` with bounded legacy compatibility.
+    """Return the repo allowlist path for ``repo_root`` with clean-delta and legacy compatibility.
 
-    Resolution order: the new ``.aw/config/local-leaks-allowlist.toml`` if it exists, else the
-    legacy ``.agents/local-leaks-allowlist.toml`` if it exists, else the new location as the
-    CREATE default. A fresh repo and a migrated repo use ``.aw/config``; an un-migrated repo
-    whose allowlist is still under ``.agents/`` is read and rewritten in place until the layout
-    migration moves it. One resolver so every read/write site agrees on one location.
+    Resolves the project config directory via ``project_context.project_config_dir(repo_root)``
+    (falling back to ``repo_root / ".aw" / "config"`` on exception). When ``cfg_dir`` resolves
+    outside ``repo_root`` (as in ``clean-delta`` mode), returns
+    ``cfg_dir / "local-leaks-allowlist.toml"`` directly without checking
+    ``<repo>/.agents/local-leaks-allowlist.toml`` so ``aw sanitize --configure`` never writes
+    inside a ``clean-delta`` target repository. When ``cfg_dir`` resolves inside ``repo_root``,
+    preserves the existing precedence: ``new_path`` if present, else
+    ``repo_root / LEGACY_REPO_ALLOWLIST_REL`` if present, else ``new_path``.
     """
-    new_path = repo_root / REPO_ALLOWLIST_REL
+    from . import project_context as _project_context
+
+    try:
+        cfg_dir = _project_context.project_config_dir(repo_root)
+    except Exception:
+        cfg_dir = repo_root / ".aw" / "config"
+    new_path = cfg_dir / "local-leaks-allowlist.toml"
+    try:
+        in_repo = _project_context._is_safe_subpath(
+            _project_context._canonical_path(cfg_dir),
+            _project_context._canonical_path(repo_root),
+        )
+    except Exception:
+        in_repo = True
+    if not in_repo:
+        return new_path
     if new_path.exists():
         return new_path
     legacy_path = repo_root / LEGACY_REPO_ALLOWLIST_REL

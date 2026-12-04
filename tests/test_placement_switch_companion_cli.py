@@ -176,10 +176,7 @@ class TestPlacementSwitchCompanionCLI(unittest.TestCase):
             self.assertIn("Staged counts per repository:", out)
             self.assertIn("target:", out)
             self.assertIn("companion:", out)
-            self.assertIn(
-                "config-becomes-untracked: project.json becomes untracked in the target",
-                out,
-            )
+            self.assertNotIn("config-becomes-untracked", out)
             self.assertIn("records-leave-target-history:", out)
 
             # Assert no filesystem changes occurred

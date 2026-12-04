@@ -201,7 +201,7 @@ def get_preset_defaults(
     elif canonical_preset == Preset.PUBLIC_TARGET_PRIVATE_COMPANION.value:
         placements = {
             RootClass.SYSTEM.value: Placement.TARGET_TRACKED.value,
-            RootClass.CONFIG_PROJECT.value: Placement.COMPANION_TRACKED.value,
+            RootClass.CONFIG_PROJECT.value: Placement.TARGET_TRACKED.value,
             RootClass.CONFIG_LOCAL.value: Placement.HOME_UNTRACKED.value,
             RootClass.STATE_DURABLE.value: Placement.COMPANION_TRACKED.value,
             RootClass.STATE_RUNTIME.value: Placement.HOME_UNTRACKED.value,
@@ -209,7 +209,7 @@ def get_preset_defaults(
         }
         git_policies = {
             RootClass.SYSTEM.value: GitPolicy.TARGET_GIT.value,
-            RootClass.CONFIG_PROJECT.value: GitPolicy.COMPANION_GIT.value,
+            RootClass.CONFIG_PROJECT.value: GitPolicy.TARGET_GIT.value,
             RootClass.CONFIG_LOCAL.value: GitPolicy.UNTRACKED.value,
             RootClass.STATE_DURABLE.value: GitPolicy.COMPANION_GIT.value,
             RootClass.STATE_RUNTIME.value: GitPolicy.UNTRACKED.value,
@@ -686,20 +686,32 @@ def config_placement_switch(
             reason="path",
         )
 
-    # (b) label-based check: when existing_policy is passed, check preset defaults
+    # (b) label-based check: when existing_policy is passed and the preset changes, check preset defaults
     if existing_policy is not None:
-        existing_defaults = get_preset_defaults(existing_policy.preset)
-        existing_cfg_placement = existing_policy.placements.get(
-            RootClass.CONFIG_PROJECT.value
-        ) or existing_defaults[0].get(RootClass.CONFIG_PROJECT.value)
-        new_defaults = get_preset_defaults(policy.preset)
-        new_cfg_placement = new_defaults[0].get(RootClass.CONFIG_PROJECT.value)
-        if new_cfg_placement != existing_cfg_placement:
-            return PlacementSwitch(
-                current_dir=current_dir,
-                target_dir=target_dir,
-                reason="label",
+        existing_preset_norm = normalize_preset(existing_policy.preset)
+        new_preset_norm = normalize_preset(policy.preset)
+        if new_preset_norm != existing_preset_norm:
+            existing_defaults = get_preset_defaults(existing_preset_norm)
+            existing_cfg_placement = existing_policy.placements.get(
+                RootClass.CONFIG_PROJECT.value
+            ) or existing_defaults[0].get(RootClass.CONFIG_PROJECT.value)
+            new_defaults = get_preset_defaults(new_preset_norm)
+            new_cfg_placement = new_defaults[0].get(RootClass.CONFIG_PROJECT.value)
+            existing_is_companion = (
+                existing_preset_norm == Preset.PUBLIC_TARGET_PRIVATE_COMPANION.value
             )
+            new_is_companion = (
+                new_preset_norm == Preset.PUBLIC_TARGET_PRIVATE_COMPANION.value
+            )
+            if (
+                new_cfg_placement != existing_cfg_placement
+                or existing_is_companion != new_is_companion
+            ):
+                return PlacementSwitch(
+                    current_dir=current_dir,
+                    target_dir=target_dir,
+                    reason="label",
+                )
 
     return None
 
@@ -965,13 +977,31 @@ def resolve_policy_noninteractive(
     delivery_final = explicit_delivery or dm
     backend_final = explicit_backend or rb
 
+    companion_final = explicit_companion
+    if not (companion_final or "").strip() and (
+        preset_name == Preset.PUBLIC_TARGET_PRIVATE_COMPANION.value
+        or backend_final == RecordsBackend.COMPANION.value
+    ):
+        from agent_workflows.project_context import (
+            _canonical_path,
+            checkout_main_root,
+        )
+
+        anchor = Path(repo_path)
+        try:
+            if (anchor / ".git").exists():
+                anchor = checkout_main_root(anchor) or anchor
+        except (OSError, RuntimeError):
+            pass
+        companion_final = f"{_canonical_path(anchor)}.aw"
+
     pol = ProjectPolicy(
         preset=preset_name,
         delivery_mode=delivery_final,
         records_backend=backend_final,
         durability_state=ds,
         aw_home=explicit_aw_home,
-        companion_dir=explicit_companion,
+        companion_dir=companion_final,
         enabled_hosts=explicit_hosts
         if explicit_hosts is not None
         else ["opencode", "claude", "antigravity"],

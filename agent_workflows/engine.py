@@ -574,21 +574,36 @@ def _clean_delta_home_trees(repo_root: Path) -> Optional[dict[str, Any]]:
             return trees
 
         # (b) PARTIAL-UNINSTALL RECOVERY (PR-002)
-        # When no stored policy resolves, check derived project directory under AW_HOME
-        eff_aw_home, _, _ = project_context._resolve_effective_aw_home()
+        # When no stored policy resolves as clean-delta, check the derived project directory
+        # under AW_HOME, EXCEPT when an in-tree tracked policy file exists (tracked+home and
+        # companion repos keep .aw/config/project.json in-tree and must never be hijacked into
+        # clean-delta home recovery). Also check only ("system", "state", "worktrees") under
+        # AW_HOME so a records/-only home directory is never mistaken for a clean-delta tree.
         anchor = repo
         try:
             if (repo / ".git").exists():
                 anchor = project_context.checkout_main_root(repo) or repo
         except (OSError, RuntimeError):
             anchor = repo
+        policy_roots = [repo]
+        if anchor != repo:
+            policy_roots.append(anchor)
+        for policy_root in policy_roots:
+            cfg_dir = policy_root / ".aw" / "config"
+            if any(
+                (cfg_dir / fname).is_file()
+                for fname in ("project.json", "config.json", "policy.json")
+            ):
+                return None
+
+        eff_aw_home, _, _ = project_context._resolve_effective_aw_home()
         anchor_abs = project_context._canonical_path(anchor)
         derived_pid = project_context._derive_project_id(anchor_abs)
         candidate_dir = Path(eff_aw_home) / "projects" / derived_pid
         if candidate_dir.is_dir():
             has_child = any(
                 (candidate_dir / child).exists()
-                for child in ("system", "state", "worktrees", "records")
+                for child in ("system", "state", "worktrees")
             )
             if has_child:
                 return {
@@ -4929,6 +4944,16 @@ def plan_project_json_update(repo_root: Path) -> dict[str, bytes]:
     return {}
 
 
+def _diff_member_destination(repo_root: Path, rel: str) -> Path:
+    """Resolve the physical on-disk destination for a member path in ``aw install --diff``."""
+    rel_posix = rel.replace("\\", "/")
+    if rel_posix.startswith(f"{AW_SYSTEM_DIR}/") or rel_posix == AW_SYSTEM_DIR:
+        return _system_member_destination(repo_root, rel_posix)[0]
+    if rel_posix.startswith(".aw/records/") or rel_posix == ".aw/records":
+        return _records_member_destination(repo_root, rel_posix)
+    return repo_root / rel
+
+
 def show_install_diffs(
     plan: InstallPlan,
     body_members: list[str],
@@ -4970,7 +4995,7 @@ def show_install_diffs(
 
     has_diffs = False
     for rel, new_bytes in sorted(proposed.items()):
-        dest_path = plan.repo_root / rel
+        dest_path = _diff_member_destination(plan.repo_root, rel)
         current_lines = []
         dest_exists = dest_path.is_file()
         if dest_exists:
@@ -8557,25 +8582,41 @@ def migrate_local_lanes_to_untracked(repo_root: Path, dirs: dict) -> list[str]:
                 old.rename(new)
             else:
                 _merge_tree(old, new)  # recursive, non-clobbering (PR-002)
-            renamed.append(str(new.relative_to(repo_root)).replace("\\", "/"))
+            try:
+                renamed.append(new.relative_to(repo_root).as_posix())
+            except ValueError:
+                try:
+                    renamed.append(
+                        new.resolve().relative_to(repo_root.resolve()).as_posix()
+                    )
+                except ValueError:
+                    renamed.append(new.as_posix())
         if not new.is_dir():
             continue
         # awgitignore Order 01: a canonical `.aw/` lane is ignored by the ONE framework-owned
         # `.aw/.gitignore` (records/*/untracked/); drop any stale per-lane file. A legacy shared
         # `.agents/` lane keeps its nested `.gitignore` only on legacy-layout repositories.
+        # External companion and AW_HOME records trees never receive nested per-lane .gitignore files.
         try:
             rel = base.relative_to(repo_root).as_posix()
+            in_repo = True
         except ValueError:
-            rel = str(base).replace("\\", "/")
-        if rel.startswith(".aw/records/"):
+            try:
+                rel = base.resolve().relative_to(repo_root.resolve()).as_posix()
+                in_repo = True
+            except ValueError:
+                rel = base.as_posix()
+                in_repo = False
+        if in_repo and rel.startswith(".aw/records/"):
             want_aw_gitignore = True
             stale = base / ".gitignore"
             if stale.is_file():
                 stale.unlink()
-        elif is_canonical_aw and (rel == ".agents" or rel.startswith(".agents/")):
-            # Legacy residue on a canonical .aw/ repo; the root untracked-safety block ignores it.
-            pass
-        else:
+        elif (
+            in_repo
+            and not is_canonical_aw
+            and (rel == ".agents" or rel.startswith(".agents/"))
+        ):
             _ensure_untracked_gitignore(base)
     if want_aw_gitignore and not _is_clean_delta_install(repo_root):
         _ensure_aw_gitignore(repo_root)
@@ -9040,48 +9081,71 @@ def run(args: argparse.Namespace) -> int:
 
         if plan.diff:
             target_layout = resolve_target_layout(plan.repo_root)
+            clean = _is_clean_delta_install(plan.repo_root)
             workflows = parse_manifest(plan.source_root)
             body_members = collect_source_members(
                 plan.source_root, target_layout=target_layout
             )
-            shim_members = generate_shim_members(
-                workflows, plan.source_root, target_layout=target_layout
-            )
-            # The PREVIEW must compose the same generated map the APPLY composes, or the dry
-            # run under-reports the files an apply would write (backlog bplplj, plan at61gc).
-            # MEASURED before this call existed: `--diff` printed 213 proposed-file headers
-            # with ZERO under `.agents/skills/`, while an apply wrote 92 files there. The apply
-            # composition is `install_into_repo` (`skill_members = _build_skill_members(...)`
-            # then `{**shim_members, **skill_members}`); this MIRRORS it with the same call, the
-            # same arguments and the same merge order rather than inventing a second answer -
-            # a second composition is exactly how the two paths drifted. Shim and skill keys
-            # have zero overlap, so the merge order cannot drop a member. `show_install_diffs`
-            # itself is unchanged: it unions body members with whatever generated map it is
-            # handed, so the defect was the argument and not the renderer.
-            skill_members = _build_skill_members(
-                workflows, plan.source_root, target_layout
-            )
+            if clean:
+                generated_members: dict[str, str] = {}
+            else:
+                shim_members = generate_shim_members(
+                    workflows, plan.source_root, target_layout=target_layout
+                )
+                # The PREVIEW must compose the same generated map the APPLY composes, or the dry
+                # run under-reports the files an apply would write (backlog bplplj, plan at61gc).
+                # MEASURED before this call existed: `--diff` printed 213 proposed-file headers
+                # with ZERO under `.agents/skills/`, while an apply wrote 92 files there. The apply
+                # composition is `install_into_repo` (`skill_members = _build_skill_members(...)`
+                # then `{**shim_members, **skill_members}`); this MIRRORS it with the same call, the
+                # same arguments and the same merge order rather than inventing a second answer -
+                # a second composition is exactly how the two paths drifted. Shim and skill keys
+                # have zero overlap, so the merge order cannot drop a member. `show_install_diffs`
+                # itself resolves external `.aw/system/` and `.aw/records/` paths identically to apply.
+                skill_members = _build_skill_members(
+                    workflows, plan.source_root, target_layout
+                )
+                generated_members = {**shim_members, **skill_members}
             # The PREVIEW must also include only-when-absent scaffolding (IPD 3pwpq1),
-            # filtered on destination existence at this composition boundary (E-07).
+            # mirroring `_install_into_repo_impl`'s clean-delta exclusions and filtering on
+            # resolved physical destination existence at this composition boundary (E-07).
             # The scaffolding members are written only when absent (no-clobber), so
             # passing a present destination to the renderer would print a destructive diff
             # claiming the install will overwrite a user's customized file (PR-001 / F-11),
             # while the apply changes nothing. Body and generated members are overwrite-
             # semantics members whose updates MUST be diffed against existing files, which
             # is why the existence filter is applied here to the scaffolding map alone.
-            scaffold_all = collect_scaffold_members(
-                plan.repo_root, plan.source_root, target_layout=target_layout
-            )
+            if clean:
+                scaffold_all: dict[str, bytes] = {}
+                for cat in ("plans", "docs", "prompts", "setup"):
+                    scaffold_all.update(
+                        collect_scaffold_members(
+                            plan.repo_root,
+                            plan.source_root,
+                            target_layout=target_layout,
+                            category=cat,
+                        )
+                    )
+                for skipped_rel in (
+                    AW_GITIGNORE_PATH,
+                    GITLEAKSIGNORE_FILE,
+                    SECRET_SCAN_CI,
+                ):
+                    scaffold_all.pop(skipped_rel, None)
+            else:
+                scaffold_all = collect_scaffold_members(
+                    plan.repo_root, plan.source_root, target_layout=target_layout
+                )
             scaffold_members = {
                 rel: b
                 for rel, b in scaffold_all.items()
-                if not (plan.repo_root / rel).exists()
+                if not _diff_member_destination(plan.repo_root, rel).exists()
             }
             policy_members = plan_project_json_update(plan.repo_root)
             show_install_diffs(
                 plan,
                 body_members,
-                {**shim_members, **skill_members},
+                generated_members,
                 scaffold_members=scaffold_members,
                 policy_members=policy_members,
             )

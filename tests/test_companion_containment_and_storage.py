@@ -1158,5 +1158,246 @@ class TestCompanionCoreStorageAndContextFixes(unittest.TestCase):
             self.assertTrue((repo / ".aw" / "system" / "VERSION").is_file())
 
 
+@pytest.mark.core
+class TestCompanionPolicyInitMigrationAndDiff(unittest.TestCase):
+    """Behavioral tests for 7gverp E-01..E-03 on companion installs, policy tracking, noninteractive init, migration, and --diff."""
+
+    def setUp(self) -> None:
+        self._td = tempfile.TemporaryDirectory()
+        self.root = Path(self._td.name).resolve()
+        self.env = _make_env(self.root)
+        self.aw_home = Path(self.env["AW_HOME"])
+        self.source_root = self._make_minimal_source()
+        project_context._RESOLVE_CTX_CACHE.clear()
+
+    def _make_minimal_source(self) -> Path:
+        src = self.root / "min_source"
+        system = src / ".aw" / "system"
+        bundle = system / "workflows"
+        (bundle / "plan-review").mkdir(parents=True)
+        (bundle / "plan-review" / "plan-review.md").write_text(
+            "# plan-review body\n", encoding="utf-8"
+        )
+        (bundle / "index.md").write_text(
+            "# Workflows\n\n"
+            "<!-- WORKFLOWS-VERSION: 1.0.0 -->\n"
+            "Version: `1.0.0` (source of truth: `.aw/system/VERSION`). Scheme: semver.\n\n"
+            f"{engine.MANIFEST_BEGIN}\n"
+            "| command | body | lens | description |\n"
+            "|---|---|---|---|\n"
+            "| plan-review | .aw/system/workflows/plan-review/plan-review.md | - | Test workflow. |\n"
+            f"{engine.MANIFEST_END}\n",
+            encoding="utf-8",
+        )
+        (system / "VERSION").write_text("1.0.0\n", encoding="utf-8")
+        real_templates = engine.resolve_source_root(None) / "templates"
+        if real_templates.is_dir():
+            (bundle / "templates").symlink_to(real_templates)
+        else:
+            (bundle / "templates").mkdir()
+        return src
+
+    def tearDown(self) -> None:
+        project_context._RESOLVE_CTX_CACHE.clear()
+        self._td.cleanup()
+
+    def _run_engine_diff(self, repo: Path) -> tuple[int, str, str]:
+        out_buf = io.StringIO()
+        err_buf = io.StringIO()
+        with patch.dict(os.environ, self.env, clear=False):
+            with contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(
+                err_buf
+            ):
+                rc = engine.main(
+                    [
+                        "--repo",
+                        str(repo),
+                        "--source",
+                        str(self.source_root),
+                        "--diff",
+                        "--no-color",
+                    ]
+                )
+        return rc, out_buf.getvalue(), err_buf.getvalue()
+
+    def test_fresh_companion_install_tracks_project_json_and_stages_cleanly(
+        self,
+    ) -> None:
+        repo = self.root / "comp_target"
+        init_repo(repo)
+        comp = self.root / "custom_comp"
+
+        rc, out, err = _run_aw_inproc(
+            [
+                "install",
+                str(repo),
+                "--source",
+                str(self.source_root),
+                "--preset",
+                "public-target-private-companion",
+                "--companion-dir",
+                str(comp),
+                "-y",
+                "--no-interactive",
+            ],
+            env=self.env,
+        )
+        self.assertEqual(rc, 0, f"install failed:\n{out}\n{err}")
+
+        proj_file = repo / ".aw" / "config" / "project.json"
+        self.assertTrue(proj_file.is_file())
+        proj_data = json.loads(proj_file.read_text(encoding="utf-8"))
+        self.assertEqual(proj_data["placements"]["config_project"], "target-tracked")
+        self.assertEqual(proj_data["git_policies"]["config_project"], "target-git")
+        self.assertEqual(proj_data["git_policies"]["system"], "target-git")
+
+        with patch.dict(os.environ, self.env, clear=False):
+            ctx = project_context.resolve_project_context(target_repo=str(repo))
+        self.assertEqual(ctx.git_policies["config_project"], "target-git")
+        self.assertEqual(ctx.git_policies["system"], "target-git")
+
+        # project.json is tracked and committed cleanly in target git (no ?? .aw/config/project.json)
+        status = support.git(repo, "status", "--porcelain").stdout.strip()
+        self.assertEqual(status, "", f"target repo left dirty:\n{status}")
+        tracked = support.git(
+            repo, "ls-files", "--", ".aw/config/project.json"
+        ).stdout.strip()
+        self.assertEqual(tracked, ".aw/config/project.json")
+
+        # Up-to-date companion install reports zero spurious changes under --diff
+        rc_d, out_d, err_d = self._run_engine_diff(repo)
+        self.assertEqual(rc_d, 0, err_d)
+        self.assertIn("No changes (everything is already current).", out_d)
+        self.assertNotIn("Diff:", out_d)
+
+    def test_noninteractive_first_install_defaults_sibling_and_relocate_refuses_without_dir(
+        self,
+    ) -> None:
+        repo = self.root / "auto_sibling_target"
+        init_repo(repo)
+        expected_comp = Path(f"{repo.resolve()}.aw")
+        self.assertFalse(expected_comp.exists())
+
+        rc, out, err = _run_aw_inproc(
+            [
+                "install",
+                str(repo),
+                "--source",
+                str(self.source_root),
+                "--preset",
+                "public-target-private-companion",
+                "-y",
+                "--no-interactive",
+            ],
+            env=self.env,
+        )
+        self.assertEqual(
+            rc, 0, f"first install without --companion-dir failed:\n{out}\n{err}"
+        )
+
+        self.assertTrue((expected_comp / ".git").exists())
+        self.assertTrue((expected_comp / ".aw" / "companion_identity.json").is_file())
+        self.assertTrue((expected_comp / ".gitignore").is_file())
+        self.assertTrue(
+            (repo / ".aw" / "state" / "durable" / "companion_attachment.json").is_file()
+        )
+        local_data = json.loads(
+            (repo / ".aw" / "config" / "local.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(
+            Path(local_data["companion_dir"]).resolve(), expected_comp.resolve()
+        )
+
+        # --relocate into public-target-private-companion WITHOUT --companion-dir must still refuse
+        repo2 = self.root / "relocate_refuse_target"
+        init_repo(repo2)
+        rc_priv, out_priv, err_priv = _run_aw_inproc(
+            [
+                "install",
+                str(repo2),
+                "--source",
+                str(self.source_root),
+                "--preset",
+                "private-target",
+                "-y",
+                "--no-interactive",
+            ],
+            env=self.env,
+        )
+        self.assertEqual(rc_priv, 0, f"private install failed:\n{out_priv}\n{err_priv}")
+
+        rc_rel, out_rel, err_rel = _run_aw_inproc(
+            [
+                "install",
+                str(repo2),
+                "--source",
+                str(self.source_root),
+                "--preset",
+                "public-target-private-companion",
+                "--relocate",
+                "-y",
+                "--no-interactive",
+            ],
+            env=self.env,
+        )
+        self.assertEqual(rc_rel, 1)
+        self.assertIn("--companion-dir", out_rel + err_rel)
+
+    def test_migrate_local_lanes_external_companion_no_crash_and_no_stray_gitignore(
+        self,
+    ) -> None:
+        repo = self.root / "lane_mig_target"
+        init_repo(repo)
+        comp = self.root / "lane_mig_comp"
+        init_repo(comp)
+
+        cfg = repo / ".aw" / "config"
+        cfg.mkdir(parents=True, exist_ok=True)
+        (cfg / "project.json").write_text(
+            json.dumps(
+                {
+                    "schema_version": 2,
+                    "preset": Preset.PUBLIC_TARGET_PRIVATE_COMPANION.value,
+                    "delivery_mode": DeliveryMode.TRACKED.value,
+                    "records_backend": RecordsBackend.COMPANION.value,
+                }
+            ),
+            encoding="utf-8",
+        )
+        (cfg / "local.json").write_text(
+            json.dumps({"schema_version": 2, "companion_dir": str(comp)}),
+            encoding="utf-8",
+        )
+
+        local_prompt = comp / "records" / "prompts" / "local" / "p.prompt.md"
+        local_comm = comp / "records" / "comms" / "local" / "inbox" / "m.md"
+        local_prompt.parent.mkdir(parents=True, exist_ok=True)
+        local_comm.parent.mkdir(parents=True, exist_ok=True)
+        local_prompt.write_text("# prompt\n", encoding="utf-8")
+        local_comm.write_text("# msg\n", encoding="utf-8")
+
+        with patch.dict(os.environ, self.env, clear=False):
+            renamed = engine.migrate_local_lanes_to_untracked(
+                repo, engine._record_scaffold_dirs("aw")
+            )
+
+        self.assertTrue(
+            any(p.endswith("prompts/untracked") for p in renamed),
+            f"expected prompts/untracked in {renamed!r}",
+        )
+        self.assertTrue(
+            any(p.endswith("comms/untracked") for p in renamed),
+            f"expected comms/untracked in {renamed!r}",
+        )
+        self.assertTrue(
+            (comp / "records" / "prompts" / "untracked" / "p.prompt.md").is_file()
+        )
+        self.assertTrue(
+            (comp / "records" / "comms" / "untracked" / "inbox" / "m.md").is_file()
+        )
+        self.assertFalse((comp / "records" / "prompts" / ".gitignore").exists())
+        self.assertFalse((comp / "records" / "comms" / ".gitignore").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -190,7 +190,7 @@ class TestCompanionCensus(unittest.TestCase):
         self.assertEqual(plan.direction, "in-place")
         self.assertEqual(plan.companion_action, "attach")
         self.assertIsNone(plan.retire_side)
-        self.assertEqual(plan.config_retrack, "untrack")
+        self.assertIsNone(plan.config_retrack)
         self.assertEqual(plan.companion_dir, newcomp)
         self.assertTrue(plan.companion_create)
         self.assertEqual(plan.blockers, [])
@@ -207,6 +207,7 @@ class TestCompanionCensus(unittest.TestCase):
         self.assertEqual(len(proj), 1)
         self.assertEqual(proj[0].kind, "rewrite")
         self.assertEqual(proj[0].source, proj[0].destination)
+        self.assertEqual(proj[0].dest_git, "target")
         classes = {i.item_class for i in plan.items}
         self.assertNotIn("state_durable", classes)
         self.assertNotIn("state_runtime", classes)
@@ -219,7 +220,7 @@ class TestCompanionCensus(unittest.TestCase):
         self.assertEqual(
             plan.warnings.get("records-leave-target-history"), len(tracked_moves)
         )
-        self.assertEqual(plan.warnings.get("config-becomes-untracked"), 1)
+        self.assertNotIn("config-becomes-untracked", plan.warnings)
         self.assertNotIn("companion-left-in-place", plan.warnings)
         # The plan round-trips through its JSON form with the new keys.
         d = plan.to_dict()
@@ -235,7 +236,7 @@ class TestCompanionCensus(unittest.TestCase):
         self.assertEqual(plan.direction, "in-place")
         self.assertEqual(plan.companion_action, "detach")
         self.assertIsNone(plan.retire_side)
-        self.assertEqual(plan.config_retrack, "track")
+        self.assertIsNone(plan.config_retrack)
         self.assertFalse(plan.companion_create)
         self.assertEqual(plan.blockers, [])
 
@@ -250,6 +251,14 @@ class TestCompanionCensus(unittest.TestCase):
         self.assertEqual(len(attach), 1)
         self.assertEqual(attach[0].kind, "discard")
         self.assertEqual(plan.warnings.get("companion-left-in-place"), 1)
+
+        # Legacy pre-fix companion repo whose project.json was left untracked still gets
+        # config_retrack="track" and passes dirty-aw-tree tolerance.
+        s.git(s.repo, "rm", "--cached", "--", ".aw/config/project.json")
+        s.git(s.repo, "commit", "-q", "-m", "simulate legacy untracked project.json")
+        legacy_plan = s.plan(PRIV)
+        self.assertEqual(legacy_plan.blockers, [])
+        self.assertEqual(legacy_plan.config_retrack, "track")
 
     def _assert_pair_c(self, new_preset: str) -> None:
         s = self.s
@@ -312,7 +321,7 @@ class TestCompanionCensus(unittest.TestCase):
         self.assertEqual(
             proj[0].destination, s.repo / ".aw" / "config" / "project.json"
         )
-        self.assertIsNone(proj[0].dest_git)
+        self.assertEqual(proj[0].dest_git, "target")
 
     def test_pair_d_completely_clean_target_to_companion(self) -> None:
         self._assert_pair_d(CLEAN)

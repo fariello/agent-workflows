@@ -10798,14 +10798,28 @@ def _run_install(
                 ):
                     import subprocess
 
-                    subprocess.run(
+                    init_res = subprocess.run(
                         ["git", "-C", str(comp_p), "init"],
                         check=False,
                         capture_output=True,
+                        text=True,
                     )
+                    if init_res.returncode != 0:
+                        detail = (
+                            init_res.stderr.strip()
+                            or init_res.stdout.strip()
+                            or f"exit code {init_res.returncode}"
+                        )
+                        term.status(
+                            "fail",
+                            f"{repo_root}: failed to initialize companion git repository at {comp_p}: {detail}",
+                        )
+                        returncode = 1
+                        continue
                 storage.attach_companion(
                     target_repo=str(repo_root),
                     companion_dir=str(comp_p),
+                    aw_home=policy.aw_home,
                     dry_run=False,
                 )
 

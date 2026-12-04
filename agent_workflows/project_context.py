@@ -2620,15 +2620,18 @@ def _resolve_project_context_uncached(
     )
 
     # Git Policies calculation per physical class
+    _target_tracked_presets = (
+        Preset.PRIVATE_TARGET.value,
+        Preset.PUBLIC_TARGET_PRIVATE_COMPANION.value,
+        ProjectRole.SOURCE_CHECKOUT.value,
+    )
     git_policies = {
         RootClass.SYSTEM.value: GitPolicy.TARGET_GIT.value
-        if resolved_preset
-        in (Preset.PRIVATE_TARGET.value, ProjectRole.SOURCE_CHECKOUT.value)
+        if resolved_preset in _target_tracked_presets
         and resolved_delivery_mode == DeliveryMode.TRACKED.value
         else GitPolicy.IGNORED.value,
         RootClass.CONFIG_PROJECT.value: GitPolicy.TARGET_GIT.value
-        if resolved_preset
-        in (Preset.PRIVATE_TARGET.value, ProjectRole.SOURCE_CHECKOUT.value)
+        if resolved_preset in _target_tracked_presets
         and resolved_delivery_mode == DeliveryMode.TRACKED.value
         else GitPolicy.IGNORED.value,
         RootClass.CONFIG_LOCAL.value: GitPolicy.IGNORED.value,
