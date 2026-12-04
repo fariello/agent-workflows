@@ -103,3 +103,92 @@ Checked the plan against all 12 numbered requirements of `.aw/system/workflows/t
 
 | ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
 | --- | --- | --- | --- | --- | --- |
+
+
+## Round 2
+
+This re-review ran non-interactively in an isolated review-sweep lane worktree (run `run-20261204T173847Z-3288032`, HEAD `e97108af1`) after `wknwwz` was demoted from `approved` to `to-review` (`stale-review`) following the `metadata_schema: 2` hard cutover (`m0001`, commit `5079765c0`, `2026-12-03`). The target plan `.aw/records/plans/pending/20261121-es4blt-01-wknwwz-read-the-lane-copy-of-an-orchestrator-plan-in-the-review-rea.ipd.md` was committed and unmodified, so the pre-review snapshot commit was skipped unchanged. Before edits, `aw ipd lint --phase author --agent` returned `clean` (`0` errors, `0` warnings, `2` `IPD-C802` info advisories on line 166).
+
+Live scratch reproductions under `metadata_schema: 2` revealed two post-cutover blockers (`F8` and `F9`) plus two stale-recipe and gate findings (`F10` and `F11`), all fixed in place. Pass 2 re-verified the complete revised plan after adding `E-08`/`E-09` and updating `scope_paths`/`highest_e_allocated`.
+
+`AW-TIER: standard`
+`AW-REVIEW: DONE`
+
+### Step T
+
+1. No: no CLI flag, refusal code, or spec text changes; one CHANGELOG `- Fixed:` bullet is added.
+2. Yes, narrowly: `runner_shared.handle_review_orchestrator_readiness`, `orchestrator_readiness._read_plan_state`, and `coverage_record` govern post-review readiness, coverage persistence, and lane isolation in `aw oc run` / `aw agy run`.
+3. No: 6 E-items in 2 task groups across 3 tightly coupled production modules (`runner_shared.py`, `orchestrator_readiness.py`, `coverage_record.py`), 1 new test file, and `CHANGELOG.md`.
+4. Yes: `scope_paths` in `.aw/records/meta/wknwwz.jsonl` (updated via `artifact_meta.append`) lists `agent_workflows/runner_shared.py`, `agent_workflows/orchestrator_readiness.py`, `agent_workflows/coverage_record.py`, `tests/test_review_orch_readiness_companion.py`, `CHANGELOG.md`, and this IPD.
+5. Yes: a mistake in staged-lane metadata lookup can either silently wave through a broken orchestrator (`applies=False, ready=True`, observed live in `F8`) or write coverage directly into `<companion>/records/meta/<id6>.jsonl` (observed live in `F9`).
+
+Tier: standard.
+
+### Step R1
+
+- Checked: `agent_workflows/runner_shared.py::handle_review_orchestrator_readiness` (lines 34583-34785) and `_read_state_for_path` (lines 17171-17280), `agent_workflows/ipd_lifecycle.py::_resolve_staged_companion_lane_plan` (lines 2712-2755), `agent_workflows/lane_containment.py::stage_companion_lane_artifact` (lines 656-733, confirming it stages both `.ipd.md` and `meta/<id6>.jsonl`), `agent_workflows/orchestrator_readiness.py::_read_plan_state` (lines 166-217) and `review_readiness` (lines 297-560), `agent_workflows/coverage_record.py::_resolve_log_state_and_history` (lines 70-114) and `write` (lines 291-430), `tests/test_production_correction_turn.py` (`_write_orchestrator_plan`, `_write_child_plan`, `_fake_probe_pass`), `tests/test_companion_runner_integration.py` (`_provision_companion_repos`, `_patched_env`, `_add_lane_worktree`), `CHANGELOG.md` (`## 2.0.0 (pending)`), carriers `wdy3wg` and `82cles`, and spec `llbr2b`.
+- Live reproduction at HEAD `e97108af1` under `metadata_schema: 2`:
+  - Unfixed `handle_review_orchestrator_readiness` with `plan_path=companion_plan` still refuses a reviewed lane copy (`disposition='fail-gate', evaluated=True, refused=True`, `Orchestrator orc001 is ready but status remains to-review (transition not executed)`).
+  - Found `F8` (BLOCKER): passing `plan_path=lane_copy` when child `chd001` is missing returned `ReviewOrchestratorResult(disposition='reviewed', evaluated=True, refused=False)` instead of refusing, because `orchestrator_readiness._read_plan_state` ignores `companion_staged_records_root`, falls back to `read_text` on a v2 mirror lacking `plan_role`, and makes `review_readiness` return `ReviewReadiness(applies=False, ready=True)`.
+  - Found `F9` (BLOCKER): `coverage_record.write(lane_copy, COVERAGE_PASS, repo=lane, commit=False)` mutated `<companion>/records/meta/orc001.jsonl` while leaving `<lane>/.aw/records/meta/orc001.jsonl` unchanged, because `coverage_record` ignores `companion_staged_records_root`.
+  - Found `F10` (HIGH): `tests/test_production_correction_turn._write_orchestrator_plan` now uses `RecordBuilder` (v2 front matter + `meta/<id6>.jsonl`), so `E-05`'s legacy bullet instructions (`- Status: reviewed`, `- Readiness:`, `- Review-Depth:`, copying `.ipd.md` without `meta/*.jsonl`) could not run.
+
+### Step R2
+
+- Checked: `E-*`/`V-*` bijection (`6/6`: `E-03, E-08, E-09, E-05, E-06, E-07` <-> `V-03, V-08, V-09, V-05, V-06, V-07`, `highest_e_allocated: 09`), dependency edges, `scope_paths` updated via `artifact_meta.append` to include `agent_workflows/orchestrator_readiness.py` and `agent_workflows/coverage_record.py`, reachability of all `V-*`, and `Approval and execution gate`.
+- Found `F11` (MEDIUM): `Approval and execution gate` instructed an unconditional `aw ipd finalize wknwwz`, cited removed `- Scope-Paths:`, and omitted `--scope-reason`/`--scope-ack`, shared-checkout safety, honesty MUST, and standalone `aw ipd begin`; line 76 left template `E-NEW` text; `OQ-01` carried `- Owner: none`; line 166 carried two `IPD-C802` em dashes. Fixed in place.
+
+### Step R3
+
+- Checked (full form): fixing `F8` closes a silent gate-bypass defect (unauthored orchestrator children could slip past review readiness as `applies=False`); fixing `F9` prevents writes from leaking out of an isolated lane into `<companion>/records/meta/<id6>.jsonl` outside `route_companion_lane_records`. No secrets, outbound calls, or new trust-boundary inputs are introduced.
+
+### Step R4
+
+- Checked: correctness and data integrity (`F8`, `F9` align `orchestrator_readiness` and `coverage_record` with the existing `companion_staged_records_root` pattern already used in `runner_shared._read_state_for_path`, `status_set.py`, `check_engine.py`, `ipd_authoring.py`, and `production_checks.py`), testing (`E-05` pins both `companion_plan` and `companion_meta` byte-invariance plus `<lane>/.aw/records/meta/orc001.jsonl` coverage writes; `E-06` adds `tests/test_orchestrator_readiness.py` and `tests/test_coverage_record.py`), right-sizing (6 tiny 1-file E-items across 5 work files; cohesive single bugfix, `IPD-Z603` info advisory documented in `D3`), and `## Spec / documentation sync` (`llbr2b` row A-4 unchanged; `CHANGELOG.md` bullet updated in `E-07`).
+
+### Step S5
+
+- Checked: `OQ-01` remains `Blocking: no`, `Status: resolved`, owner updated from `none` to `plan author`. All four deferred rows carry `Carrier:` or `Carrier-Declined:`. Recorded `D3` (`Reversible: yes`) in `### Decisions`. Zero blocking or human-owned questions remain.
+
+### Pass 2
+
+- Re-read the complete revised plan end to end after adding `E-08`/`E-09` and updating `scope_paths`/`highest_e_allocated` (`seq: 9` in `.aw/records/meta/wknwwz.jsonl`).
+- Verified `6/6` E/V bijection (`E-03, E-08, E-09, E-05, E-06, E-07` <-> `V-03, V-08, V-09, V-05, V-06, V-07`), swept for superseded legacy metadata-v1 tokens (0 remaining), reconciled `F-03` with `E-08`/`E-09`, and ran `aw ipd lint --phase review-finalize --agent` (`clean`, `exit: 0`, `0` errors, `0` warnings, `1` `IPD-Z603` info advisory).
+- `AW-REVIEW: DONE`
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| F8 | BLOCKER | UNDER-SCOPE | R1 / R4 / Post-`m0001` vacuous readiness bypass | `agent_workflows/orchestrator_readiness.py::_read_plan_state:166-217`, `review_readiness:345-362`; Round 2 live probe at `e97108af1` (missing `chd001` with `plan_path=lane_copy` returned `disposition='reviewed', refused=False`) | Under `metadata_schema: 2`, `plan_role` lives only in `meta/<id6>.jsonl`. `orchestrator_readiness._read_plan_state` ignores `companion_staged_records_root`, falls back to `read_text` on a v2 lane copy, sees `plan_role=None`, and silently returns `ReviewReadiness(applies=False, ready=True)` without checking children or coverage. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Added `agent_workflows/orchestrator_readiness.py` to `scope_paths` (via `artifact_meta.append`) and added `E-08`/`V-08` to mirror `runner_shared._read_state_for_path`'s `companion_staged_records_root` context routing, plus `tests/test_orchestrator_readiness.py` to `E-06`. Recommendation strength: very strong. |
+| F9 | BLOCKER | UNDER-SCOPE | R1 / R4 / Post-`m0001` companion metadata log pollution | `agent_workflows/coverage_record.py::_resolve_log_state_and_history:92-95`, `write:371-372`; Round 2 live probe at `e97108af1` (`coverage_record.write(lane_copy, ..., repo=lane)` mutated `<companion>/records/meta/orc001.jsonl` while leaving `<lane>/.aw/records/meta/orc001.jsonl` unchanged) | `coverage_record` ignores `companion_staged_records_root`, so coverage reads and writes on a staged lane copy act on `<companion>/records/meta/<id6>.jsonl` instead of `<lane>/.aw/records/meta/<id6>.jsonl`, violating the plan's Goal and F-09. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Added `agent_workflows/coverage_record.py` to `scope_paths` (via `artifact_meta.append`) and added `E-09`/`V-09` (`_context_for_plan_path` helper honoring `companion_staged_records_root`), plus `tests/test_coverage_record.py` to `E-06`. Recommendation strength: very strong. |
+| F10 | HIGH | IN-SCOPE | R1 / R2 / Stale pre-`m0001` `E-05` test recipe | `tests/test_production_correction_turn.py::_write_orchestrator_plan:250-276` (uses `RecordBuilder`); `wknwwz` `E-05:44,55,59,60`, `F-09:99`, `V-05:174` | `E-05` copied `.ipd.md` without `meta/*.jsonl`, edited nonexistent `- Status: to-review` / `- Readiness:` / `- Review-Depth:` bullets, and did not assert `<companion>/records/meta/orc001.jsonl` byte-invariance. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Rewrote `E-05`, `F-09`, and `V-05` for `metadata_schema: 2` (copy `plans/pending` and `meta/*.jsonl`, use `aw reviews record` + `aw ipd set reviewed`, assert `<lane>/.aw/records/meta/orc001.jsonl` has `"op": "coverage"`, assert `status: to-review` in (c), and assert both `companion_plan` and `companion_meta` bytes unchanged in (a) and (c)). Recommendation strength: very strong. |
+| F11 | MEDIUM | IN-SCOPE | R2 / S7 / Execution gate, template text, `OQ-01` owner, `IPD-C802` | `wknwwz` lines 76, 161, 166, 193; `steps/r2-executability.md:59-62`, `steps/s7-finalize.md:31-46` | Gate had unconditional `aw ipd finalize wknwwz`, legacy `- Scope-Paths:`, and omitted `--scope-reason`/`--scope-ack`, shared-checkout safety, honesty MUST, and standalone `aw ipd begin`; line 76 left `E-NEW` template text; `OQ-01` had `Owner: none`; line 166 had two em dashes (`IPD-C802`). | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Rewrote `Approval and execution gate` with full execution contract and conditional runner/standalone finalize ownership, removed line 76, set `OQ-01` `Owner: plan author`, moved pre-transition lint out of `E-06`, and replaced the two em dashes with parentheses. Recommendation strength: very strong. |
+
+### Decisions
+
+| ID | Question | Chosen | Alternatives considered | Basis | Reversible |
+| --- | --- | --- | --- | --- | --- |
+| D3 | Expand `wknwwz` in place with `E-08` (`orchestrator_readiness.py`) and `E-09` (`coverage_record.py`) or split into a multi-plan Set? | Keep as one cohesive 6-item plan (`E-03, E-08, E-09, E-05, E-06, E-07`) across 5 work files. | Split into an orchestrator plus 2 child plans (rejected: the three code changes total ~35 lines across one tightly coupled `handle_review_orchestrator_readiness -> review_readiness -> coverage_record` call chain, and tests (a)/(c) cannot pass until all three land together). | Live reproduction of `F8` and `F9` at `e97108af1`; `aw ipd lint --phase review-finalize` returns `clean` (`0` errors, `0` warnings, `1` `IPD-Z603` info advisory). | yes |
+
+### Proofreading
+
+#### Changes
+
+| Location | Old text summary | New text summary | Reason |
+| --- | --- | --- | --- |
+| `Concern`, `Scope`, `Goal`, `Findings` (`F-03`, `F-09`, `F-10`), `Proposed changes`, `Scope check` | Described only `runner_shared.py::handle_review_orchestrator_readiness` under pre-cutover body bullets | Covers all three interlocking `metadata_schema: 2` sites (`runner_shared.py`, `orchestrator_readiness.py`, `coverage_record.py`) and companion metadata log invariance | F8, F9, F10 |
+| `Task group 1` (`E-08`, `E-09`) and `Validation` (`V-08`, `V-09`) | Absent | Added 1-file E/V pairs for `orchestrator_readiness._read_plan_state` and `coverage_record._context_for_plan_path`, updated `scope_paths` and `highest_e_allocated: 09` via `artifact_meta.append` | F8, F9 |
+| `E-05`, `V-05`, `E-06`, `V-06`, `E-07`, `Required tests / validation` | Pre-`m0001` bullet-editing recipe; omitted `test_orchestrator_readiness.py` and `test_coverage_record.py`; leftover `E-NEW` line; ran `aw ipd lint` inside `E-06` | Metadata-v2 test recipe (`meta/*.jsonl`, `aw reviews record` + `aw ipd set reviewed`, `companion_meta` invariance); added both neighboring suites; removed `E-NEW`; moved pre-transition lint to gate | F8, F9, F10, F11 |
+| `OQ-01`, `Validation-state rule`, `Approval and execution gate` | `Owner: none`; two em dashes (`IPD-C802`); unconditional `aw ipd finalize wknwwz` and legacy `- Scope-Paths:` | `Owner: plan author`; parentheses replacing em dashes; full execution contract with metadata-v2 `scope_paths` and conditional runner/standalone begin+finalize | F11 |
+
+#### Issues
+
+| ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
+| --- | --- | --- | --- | --- | --- |
+| (none) | - | None remaining after revision. | - | - | - |
+
+### Plans reviewed and not reviewed
+
+- ELIGIBLE: wknwwz (reviewed; APPROVE WITH REVISIONS APPLIED; F8..F11 FIXED)
+- NOT REVIEWED: (none)
