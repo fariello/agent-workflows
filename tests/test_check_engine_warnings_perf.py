@@ -1035,6 +1035,32 @@ class TestScopedWarningParityAndEdgeCases:
             approval="2026-10-12, human: approved",
             readiness="go-pending-approval",
         )
+        rb.backlog(
+            id6="bk0002",
+            status="open",
+            set="extset",
+            order=2,
+            when="2026-10-12",
+            slug="ext-open-2",
+            priority="high",
+            work_kind="bug",
+            blocks_release="rel001",
+            summary="External open blocker 2",
+        )
+        rb.plan(
+            title="External pending plan 2",
+            id6="pl0002",
+            status="approved",
+            disposition="pending",
+            set="extset",
+            order=2,
+            when="2026-10-12",
+            slug="ext-plan-2",
+            from_backlog="bk0002",
+            blocks_release="rel001",
+            approval="2026-10-12, human: approved",
+            readiness="go-pending-approval",
+        )
 
         # Verify external records_root produces the warning with zero artifact_meta.read
         with patch.object(
@@ -1045,8 +1071,13 @@ class TestScopedWarningParityAndEdgeCases:
             warnings = check_engine.graduated_closable_warnings(
                 repo, item_ids=["bk0001"]
             )
+            gate_warnings_base = check_engine.release_gate_warnings(
+                repo, item_ids=["bk0002"]
+            )
         assert len(warnings) == 1
         assert warnings[0].rule == "check.graduated-item-closable"
+        assert len(gate_warnings_base) == 1
+        assert gate_warnings_base[0].rule == "check.orphaned-live-blocker"
 
         # Verify companion staged overlay overrides base record and honors pushdown filters
         staged_root = tmp_path / "staged_records"
@@ -1059,6 +1090,16 @@ class TestScopedWarningParityAndEdgeCases:
         )
         staged_done.write_text(
             "---\nid: bk0001\nstatus: done\n---\n# Done in staged overlay\n",
+            encoding="utf-8",
+        )
+        staged_done_open = (
+            staged_root
+            / "backlog"
+            / "done"
+            / "20261012-extset-02-bk0002-ext-open-2.backlog.md"
+        )
+        staged_done_open.write_text(
+            "---\nid: bk0002\nstatus: done\n---\n# Closed open blocker in staged overlay\n",
             encoding="utf-8",
         )
         from agent_workflows import lane_containment as _lc
@@ -1079,6 +1120,8 @@ class TestScopedWarningParityAndEdgeCases:
             )
             assert len(done_recs) == 1
             assert done_recs[0][0] == staged_done
+            # Base bk0002 (open) must be suppressed even with parent_dirs={"open"} when staged in done/
+            assert check_engine.release_gate_warnings(repo, item_ids=["bk0002"]) == []
 
     def test_legacy_pre_cutover_fallback_without_meta_dir(self, tmp_path: Path) -> None:
         """When meta/ under records_root is absent, graduated_closable_warnings falls back to _iter_items."""

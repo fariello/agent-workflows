@@ -6187,8 +6187,6 @@ def _meta_records_with_fields(
                         continue
                     if suffix and not sp.name.endswith(suffix):
                         continue
-                    if parent_dirs is not None and sp.parent.name not in parent_dirs:
-                        continue
                     try:
                         raw_text = sp.read_text(encoding="utf-8")
                     except OSError:
@@ -6240,6 +6238,8 @@ def _meta_records_with_fields(
                     staged_rels.add(rel_rec)
                     if st.id6 and not getattr(st, "id_derived", False):
                         staged_ids.add(str(st.id6).lower())
+                    if parent_dirs is not None and sp.parent.name not in parent_dirs:
+                        continue
                     if status is not None and st.status != status:
                         continue
                     if norm_id6s is not None and (
