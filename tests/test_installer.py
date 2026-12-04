@@ -807,24 +807,31 @@ class InstallerEndToEndTests(unittest.TestCase):
         self.assertEqual(leftover, "", f"re-run left files dirty:\n{leftover}")
 
     def test_ignored_and_companion_preset_project_json_not_staged(self):
-        """Explicit ignored git_policies or public-target-private-companion preset leaves project.json unstaged."""
+        """Explicit ignored git_policies leaves project.json unstaged; public-target-private-companion stages it (OQ-01)."""
         import json
         from agent_workflows import engine
 
         source_root = engine.resolve_source_root(None)
-        for idx, payload in enumerate(
+        cases = (
             (
+                "ignored",
                 {
                     "schema_version": 2,
                     "git_policies": {"config_project": "ignored"},
                 },
+                False,
+            ),
+            (
+                "companion",
                 {
                     "schema_version": 2,
                     "preset": "public-target-private-companion",
                 },
-            )
-        ):
-            sub_repo = self.repo.parent / f"policy_unstaged_{idx}"
+                True,
+            ),
+        )
+        for label, payload, expect_staged in cases:
+            sub_repo = self.repo.parent / f"policy_staging_{label}"
             sub_repo.mkdir()
             git(sub_repo, "init", "-q")
             git(sub_repo, "config", "user.name", "Test")
@@ -837,7 +844,10 @@ class InstallerEndToEndTests(unittest.TestCase):
             staged = git(
                 sub_repo, "diff", "--cached", "--name-only"
             ).stdout.splitlines()
-            self.assertNotIn(".aw/config/project.json", staged)
+            if expect_staged:
+                self.assertIn(".aw/config/project.json", staged)
+            else:
+                self.assertNotIn(".aw/config/project.json", staged)
 
     def test_gitignored_opencode_does_not_abort(self):
         """Kept separate: the subject is which paths reached the git INDEX, with a gitignore precondition."""

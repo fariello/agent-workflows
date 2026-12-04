@@ -286,7 +286,7 @@ PRESET_PLACEMENTS: Dict[str, Dict[str, str]] = {
     },
     Preset.PUBLIC_TARGET_PRIVATE_COMPANION.value: {
         RootClass.SYSTEM.value: Placement.TARGET_TRACKED.value,
-        RootClass.CONFIG_PROJECT.value: Placement.COMPANION_TRACKED.value,
+        RootClass.CONFIG_PROJECT.value: Placement.TARGET_TRACKED.value,
         RootClass.CONFIG_LOCAL.value: Placement.HOME_UNTRACKED.value,
         RootClass.STATE_DURABLE.value: Placement.COMPANION_TRACKED.value,
         RootClass.STATE_RUNTIME.value: Placement.HOME_UNTRACKED.value,

@@ -662,10 +662,6 @@ def plan_placement_switch(
             direction = ""
             retire_side = None
 
-        config_retrack: Optional[str] = None
-        if direction == "in-place":
-            config_retrack = "untrack" if companion_action == "attach" else "track"
-
         # Build items
         tracked_files = _get_tracked_files(repo)
         companion_tracked_files: Set[str] = (
@@ -717,13 +713,17 @@ def plan_placement_switch(
                     break
         new_proj_file = to_config_dir / "project.json"
         sha, size, mode = _calc_file_meta(old_proj_file)
+        old_proj_tracked = is_tracked(old_proj_file)
+        config_retrack: Optional[str] = None
+        if direction == "in-place" and not old_proj_tracked:
+            config_retrack = "track"
         items.append(
             SwitchItem(
                 item_class="config_project",
                 source=old_proj_file,
                 destination=new_proj_file,
                 kind="rewrite",
-                tracked=is_tracked(old_proj_file),
+                tracked=old_proj_tracked,
                 sha256=sha,
                 size=size,
                 mode=mode,
@@ -855,14 +855,6 @@ def plan_placement_switch(
         for it in items:
             it.source_git = git_owner(it.source) if it.source else None
             it.dest_git = git_owner(it.destination)
-            if (
-                it.item_class == "config_project"
-                and new_is_companion
-                and companion_action == "attach"
-            ):
-                # The in-tree project.json must end untracked, as a fresh
-                # companion install leaves it (F-02): never staged.
-                it.dest_git = None
 
         # Blockers detection
         blockers: List[SwitchBlocker] = []
@@ -1117,7 +1109,6 @@ def plan_placement_switch(
                 # They stay in the public target's git history; the switch
                 # cannot rewrite history.
                 warnings["records-leave-target-history"] = len(leaving)
-            warnings["config-becomes-untracked"] = 1
         if companion_action == "detach":
             # The companion repository, its identity file and .gitignore are
             # left on disk, as storage.detach_companion does.

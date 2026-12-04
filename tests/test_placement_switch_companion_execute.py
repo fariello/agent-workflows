@@ -209,7 +209,7 @@ class _Scratch:
         data.setdefault("cutovers", {})["spec_id6"] = "2020-01-01"
         data["setids"] = {"warn_length": 10}
         proj_p.write_text(json.dumps(data, indent=2), encoding="utf-8")
-        if preset == PRIV:
+        if preset in (PRIV, COMP):
             self.git(self.repo, "add", "--", str(proj_p))
             self.git(self.repo, "commit", "-q", "-m", "customize project.json")
 
@@ -356,7 +356,7 @@ class TestPlacementSwitchCompanionExecute(unittest.TestCase):
             )
             self.assertTrue(attach_file.is_file())
 
-            # 10. For (a) project.json untracked D in git index but still on disk
+            # 10. For (a) project.json remains tracked in target git and on disk (OQ-01)
             proj_diff = s.git(
                 s.repo,
                 "diff",
@@ -365,7 +365,11 @@ class TestPlacementSwitchCompanionExecute(unittest.TestCase):
                 "--",
                 ".aw/config/project.json",
             )
-            self.assertIn("D\t.aw/config/project.json", proj_diff)
+            self.assertNotIn("D\t.aw/config/project.json", proj_diff)
+            tracked_proj = s.git(
+                s.repo, "ls-files", "--", ".aw/config/project.json"
+            ).strip()
+            self.assertEqual(tracked_proj, ".aw/config/project.json")
             self.assertTrue((s.repo / ".aw" / "config" / "project.json").is_file())
 
             # 11. Receipt present, control dir gone

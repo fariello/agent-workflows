@@ -14,6 +14,7 @@ import contextlib
 import io
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -23,7 +24,9 @@ from unittest import mock
 import pytest
 
 from agent_workflows import artifact_core
+from agent_workflows import cli
 from agent_workflows import config as CFG
+from agent_workflows import engine
 from agent_workflows import project_context
 from agent_workflows import project_layout
 from agent_workflows import project_registry
@@ -628,6 +631,309 @@ class TestHomeModeContextCacheAndGitMv(unittest.TestCase):
             )
             self.assertEqual(uninst["status"], "uninstalled")
             self.assertFalse(sys_root.exists())
+
+
+@pytest.mark.core
+class TestCleanDeltaRecoveryAndDiff(unittest.TestCase):
+    """Behavioral tests for 7gverp E-01: _clean_delta_home_trees non-hijack, partial recovery, external lane migration, and --diff."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name).resolve()
+        self.fake_home = self.root / "fake_home"
+        self.fake_home.mkdir()
+        self.aw_home = self.root / "aw_home"
+        self.aw_home.mkdir()
+        self.xdg_dir = self.root / "xdg"
+        self.xdg_dir.mkdir()
+        self.source_root = self._make_minimal_source()
+        project_context._RESOLVE_CTX_CACHE.clear()
+
+    def _make_minimal_source(self) -> Path:
+        """Build a small valid source bundle (1 workflow + real templates) so CLI install/uninstall stay fast."""
+        src = self.root / "min_source"
+        system = src / ".aw" / "system"
+        bundle = system / "workflows"
+        (bundle / "plan-review").mkdir(parents=True)
+        (bundle / "plan-review" / "plan-review.md").write_text(
+            "# plan-review body\n", encoding="utf-8"
+        )
+        (bundle / "index.md").write_text(
+            "# Workflows\n\n"
+            "<!-- WORKFLOWS-VERSION: 1.0.0 -->\n"
+            "Version: `1.0.0` (source of truth: `.aw/system/VERSION`). Scheme: semver.\n\n"
+            f"{engine.MANIFEST_BEGIN}\n"
+            "| command | body | lens | description |\n"
+            "|---|---|---|---|\n"
+            "| plan-review | .aw/system/workflows/plan-review/plan-review.md | - | Test workflow. |\n"
+            f"{engine.MANIFEST_END}\n",
+            encoding="utf-8",
+        )
+        (system / "VERSION").write_text("1.0.0\n", encoding="utf-8")
+        real_templates = engine.resolve_source_root(None) / "templates"
+        if real_templates.is_dir():
+            (bundle / "templates").symlink_to(real_templates)
+        else:
+            (bundle / "templates").mkdir()
+        return src
+
+    def tearDown(self) -> None:
+        project_context._RESOLVE_CTX_CACHE.clear()
+        self._tmp.cleanup()
+
+    def _env(self) -> dict[str, str]:
+        env = dict(os.environ)
+        env["HOME"] = str(self.fake_home)
+        env["AW_HOME"] = str(self.aw_home)
+        env["XDG_CONFIG_HOME"] = str(self.xdg_dir)
+        env["AW_NO_REEXEC"] = "1"
+        env["GIT_AUTHOR_NAME"] = "Test"
+        env["GIT_AUTHOR_EMAIL"] = "t@e.com"
+        env["GIT_COMMITTER_NAME"] = "Test"
+        env["GIT_COMMITTER_EMAIL"] = "t@e.com"
+        return env
+
+    def _run_cli(self, argv: list[str]) -> tuple[int, str, str]:
+        out_buf = io.StringIO()
+        err_buf = io.StringIO()
+        with contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
+            try:
+                rc = int(cli.main(argv))
+            except SystemExit as exc:
+                rc = int(exc.code) if isinstance(exc.code, int) else 1
+        return rc, out_buf.getvalue(), err_buf.getvalue()
+
+    def _run_engine_diff(self, repo: Path) -> tuple[int, str, str]:
+        out_buf = io.StringIO()
+        err_buf = io.StringIO()
+        with contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
+            rc = engine.main(
+                [
+                    "--repo",
+                    str(repo),
+                    "--source",
+                    str(self.source_root),
+                    "--diff",
+                    "--no-color",
+                ]
+            )
+        return rc, out_buf.getvalue(), err_buf.getvalue()
+
+    def test_tracked_home_update_and_worktree_not_hijacked_by_clean_delta_recovery(
+        self,
+    ) -> None:
+        repo = self.root / "tracked_home_repo"
+        _init_git_repo(repo)
+        wt = self.root / "tracked_home_wt"
+        subprocess.run(
+            [
+                "git",
+                "-C",
+                str(repo),
+                "worktree",
+                "add",
+                "-q",
+                "-b",
+                "wt-branch",
+                str(wt),
+            ],
+            check=True,
+        )
+
+        with mock.patch.dict(os.environ, self._env(), clear=True):
+            rc, out, err = self._run_cli(
+                [
+                    "install",
+                    str(repo),
+                    "--source",
+                    str(self.source_root),
+                    "--delivery-mode",
+                    "tracked",
+                    "--records-backend",
+                    "home",
+                    "-y",
+                    "--no-interactive",
+                ]
+            )
+            self.assertEqual(rc, 0, f"install failed:\n{out}\n{err}")
+
+            ctx = project_context.resolve_project_context(
+                target_repo=str(repo), aw_home=str(self.aw_home)
+            )
+            home_proj = self.aw_home / "projects" / ctx.project_id
+            self.assertTrue((home_proj / "records").is_dir())
+            self.assertFalse((home_proj / "system").exists())
+            self.assertTrue((repo / ".aw" / "system" / "VERSION").is_file())
+
+            # Neither primary checkout nor linked worktree may trigger clean-delta home recovery
+            self.assertIsNone(engine._clean_delta_home_trees(repo))
+            self.assertIsNone(engine._clean_delta_home_trees(wt))
+
+            # Re-install (update) must keep .aw/system in target repo, never creating home system/
+            rc2, out2, err2 = self._run_cli(
+                [
+                    "install",
+                    str(repo),
+                    "--source",
+                    str(self.source_root),
+                    "-y",
+                    "--no-interactive",
+                ]
+            )
+            self.assertEqual(rc2, 0, f"update failed:\n{out2}\n{err2}")
+            self.assertTrue((repo / ".aw" / "system" / "VERSION").is_file())
+            self.assertFalse((home_proj / "system").exists())
+
+    def test_tracked_home_uninstall_removes_in_tree_system_and_records_only_does_not_recover(
+        self,
+    ) -> None:
+        repo = self.root / "tracked_home_uninst_repo"
+        _init_git_repo(repo)
+
+        with mock.patch.dict(os.environ, self._env(), clear=True):
+            rc, out, err = self._run_cli(
+                [
+                    "install",
+                    str(repo),
+                    "--source",
+                    str(self.source_root),
+                    "--delivery-mode",
+                    "tracked",
+                    "--records-backend",
+                    "home",
+                    "-y",
+                    "--no-interactive",
+                ]
+            )
+            self.assertEqual(rc, 0, f"install failed:\n{out}\n{err}")
+            ctx = project_context.resolve_project_context(
+                target_repo=str(repo), aw_home=str(self.aw_home)
+            )
+            home_proj = self.aw_home / "projects" / ctx.project_id
+            self.assertTrue((home_proj / "records").is_dir())
+            self.assertTrue((repo / ".aw" / "system" / "VERSION").is_file())
+
+            # Uninstall must remove in-tree .aw/system rather than stranding it
+            rc3, out3, err3 = self._run_cli(["uninstall", str(repo), "-y"])
+            self.assertEqual(rc3, 0, f"uninstall failed:\n{out3}\n{err3}")
+            self.assertFalse((repo / ".aw" / "system").exists())
+            self.assertTrue((home_proj / "records").is_dir())
+
+            # Even without in-tree project.json, a records/-only home dir must NOT trigger recovery
+            self.assertIsNone(engine._clean_delta_home_trees(repo))
+
+    def test_clean_delta_partial_uninstall_recovery_triggers_without_config(
+        self,
+    ) -> None:
+        repo = self.root / "clean_partial_repo"
+        _init_git_repo(repo)
+        with mock.patch.dict(os.environ, self._env(), clear=True):
+            rc, out, err = self._run_cli(
+                [
+                    "install",
+                    str(repo),
+                    "--source",
+                    str(self.source_root),
+                    "--preset",
+                    "completely-clean-target",
+                    "-y",
+                    "--no-interactive",
+                ]
+            )
+            self.assertEqual(rc, 0, f"install failed:\n{out}\n{err}")
+            ctx = project_context.resolve_project_context(
+                target_repo=str(repo), aw_home=str(self.aw_home)
+            )
+            home_proj = self.aw_home / "projects" / ctx.project_id
+            shutil.rmtree(home_proj / "config")
+            project_context._RESOLVE_CTX_CACHE.clear()
+
+            recovered = engine._clean_delta_home_trees(repo)
+            self.assertIsNotNone(recovered)
+            assert recovered is not None
+            self.assertTrue(recovered.get("recovered"))
+            self.assertEqual(
+                Path(recovered["system"]).resolve(), (home_proj / "system").resolve()
+            )
+
+            rc_u, out_u, err_u = self._run_cli(["uninstall", str(repo), "-y"])
+            self.assertEqual(
+                rc_u, 0, f"partial recovery uninstall failed:\n{out_u}\n{err_u}"
+            )
+            self.assertFalse((home_proj / "system").exists())
+
+    def test_install_diff_clean_delta_and_tracked_home_and_external_lane_migration(
+        self,
+    ) -> None:
+        clean_repo = self.root / "diff_clean_repo"
+        _init_git_repo(clean_repo)
+        th_repo = self.root / "diff_tracked_home_repo"
+        _init_git_repo(th_repo)
+
+        with mock.patch.dict(os.environ, self._env(), clear=True):
+            # 1. Clean-delta install + --diff reports zero spurious changes
+            rc, out, err = self._run_cli(
+                [
+                    "install",
+                    str(clean_repo),
+                    "--source",
+                    str(self.source_root),
+                    "--preset",
+                    "completely-clean-target",
+                    "-y",
+                    "--no-interactive",
+                ]
+            )
+            self.assertEqual(rc, 0, f"clean install failed:\n{out}\n{err}")
+            self.assertFalse((clean_repo / ".aw").exists())
+            self.assertFalse((clean_repo / ".agents").exists())
+            rc_d, out_d, err_d = self._run_engine_diff(clean_repo)
+            self.assertEqual(rc_d, 0, err_d)
+            self.assertIn("No changes (everything is already current).", out_d)
+            self.assertNotIn("Diff:", out_d)
+
+            # 2. Tracked+home install + --diff reports zero spurious changes
+            rc2, out2, err2 = self._run_cli(
+                [
+                    "install",
+                    str(th_repo),
+                    "--source",
+                    str(self.source_root),
+                    "--delivery-mode",
+                    "tracked",
+                    "--records-backend",
+                    "home",
+                    "-y",
+                    "--no-interactive",
+                ]
+            )
+            self.assertEqual(rc2, 0, f"tracked+home install failed:\n{out2}\n{err2}")
+            rc_d2, out_d2, err_d2 = self._run_engine_diff(th_repo)
+            self.assertEqual(rc_d2, 0, err_d2)
+            self.assertIn("No changes (everything is already current).", out_d2)
+            self.assertNotIn("Diff:", out_d2)
+
+            # 3. External home records local/ lane migrates without ValueError or stray nested .gitignore
+            th_ctx = project_context.resolve_project_context(
+                target_repo=str(th_repo), aw_home=str(self.aw_home)
+            )
+            home_records = Path(th_ctx.physical_classes["records"])
+            local_prompt = home_records / "prompts" / "local" / "draft.prompt.md"
+            local_prompt.parent.mkdir(parents=True, exist_ok=True)
+            local_prompt.write_text("# draft\n", encoding="utf-8")
+
+            renamed = engine.migrate_local_lanes_to_untracked(
+                th_repo, engine._record_scaffold_dirs("aw")
+            )
+            self.assertTrue(
+                any(p.endswith("prompts/untracked") for p in renamed),
+                f"expected external prompts/untracked in {renamed!r}",
+            )
+            self.assertTrue(
+                (home_records / "prompts" / "untracked" / "draft.prompt.md").is_file()
+            )
+            self.assertFalse((home_records / "prompts" / ".gitignore").exists())
+            self.assertFalse((home_records / "comms" / ".gitignore").exists())
 
 
 if __name__ == "__main__":
