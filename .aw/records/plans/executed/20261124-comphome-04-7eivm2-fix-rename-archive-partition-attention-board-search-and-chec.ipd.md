@@ -1,6 +1,6 @@
 ---
 id: 7eivm2
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/7eivm2.jsonl; use `aw show 7eivm2`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix rename archive partition attention board search and check_engine external-record bugs
