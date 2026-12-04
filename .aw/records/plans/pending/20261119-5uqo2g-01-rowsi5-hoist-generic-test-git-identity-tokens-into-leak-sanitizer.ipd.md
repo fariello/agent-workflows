@@ -25,27 +25,27 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Hoist generic test tokens and remove writer workaround
 
-- [ ] E-01 Update `agent_workflows/leak_sanitizer.py::_GENERIC_DERIVED_TOKENS` to include lowercase synthetic test-fixture git identity tokens (`"test"`, `"tester"`, `"test user"`, `"test runner"`, `"test agent"`, `"test committer"`, `"test author"`, `"test@example.com"`, `"test@example.invalid"`, `"tester@example.com"`, `"tester@example.invalid"`, `"test@test.com"`, `"test@test.local"`, `"tests@example.com"`, `"test-agent@example.com"`, `"committer@example.com"`, `"runner@example.com"`, `"runner@example.invalid"`), and update the comment above `_GENERIC_DERIVED_TOKENS` to explain that it covers both generic machine/CI identifiers and generic test-fixture identities.
+- [x] E-01 Update `agent_workflows/leak_sanitizer.py::_GENERIC_DERIVED_TOKENS` to include lowercase synthetic test-fixture git identity tokens (`"test"`, `"tester"`, `"test user"`, `"test runner"`, `"test agent"`, `"test committer"`, `"test author"`, `"test@example.com"`, `"test@example.invalid"`, `"tester@example.com"`, `"tester@example.invalid"`, `"test@test.com"`, `"test@test.local"`, `"tests@example.com"`, `"test-agent@example.com"`, `"committer@example.com"`, `"runner@example.com"`, `"runner@example.invalid"`), and update the comment above `_GENERIC_DERIVED_TOKENS` to explain that it covers both generic machine/CI identifiers and generic test-fixture identities.
   - Depends on: none
   - Expected outcome: `agent_workflows/leak_sanitizer.py::derive_warn_tokens` omits all listed generic test identity tokens regardless of case while continuing to derive non-generic `user.name` and `user.email` values, and `tests/test_leak_sanitizer.py::SelfCleanTests::test_engine_source_is_self_clean` passes without self-leak findings.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 In `agent_workflows/artifact_meta.py`, delete `_GENERIC_FIXTURE_GIT_TOKENS`, remove the `elif reason in ("git user.name", "git user.email") and tok.lower() in _GENERIC_FIXTURE_GIT_TOKENS:` branch inside `_writer_ruleset`, keep the unconditional `if reason == "sibling checkout dir name":` filter and `_WRITER_RULESET_CACHE` / `_writer_ruleset_cache_key` caching unchanged (do NOT re-introduce an `in_lane` guard), and update the `_writer_ruleset` docstring to remove the synthetic test-fixture git identity clause while retaining the sibling checkout directory rationale (covering both `.aw/worktrees/` lanes and normal workspaces).
+- [x] E-02 In `agent_workflows/artifact_meta.py`, delete `_GENERIC_FIXTURE_GIT_TOKENS`, remove the `elif reason in ("git user.name", "git user.email") and tok.lower() in _GENERIC_FIXTURE_GIT_TOKENS:` branch inside `_writer_ruleset`, keep the unconditional `if reason == "sibling checkout dir name":` filter and `_WRITER_RULESET_CACHE` / `_writer_ruleset_cache_key` caching unchanged (do NOT re-introduce an `in_lane` guard), and update the `_writer_ruleset` docstring to remove the synthetic test-fixture git identity clause while retaining the sibling checkout directory rationale (covering both `.aw/worktrees/` lanes and normal workspaces).
   - Depends on: E-01
   - Expected outcome: `agent_workflows/artifact_meta.py` contains no `_GENERIC_FIXTURE_GIT_TOKENS` symbol and no git-identity exemption inside `_writer_ruleset`, while `_writer_ruleset` keeps `_WRITER_RULESET_CACHE` intact, continues removing `sibling checkout dir name` tokens unconditionally, and relies on `leak_sanitizer.build_ruleset` (`derive_warn_tokens`) to skip generic test git identities.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Behavioral regression and control tests
 
-- [ ] E-03 In `tests/test_local_leaks.py::AutoDeriveTests`, add a behavioral test method that configures throwaway git repositories with generic test git identities (`user.name="Test"` with `user.email="test@example.com"`, `user.name="Tester"`, `user.name="Test User"`, and `user.email="TEST@EXAMPLE.INVALID"` to exercise case-insensitive folding), commits files containing that case's own configured `user.name` and `user.email` tokens in each repository, and asserts that `derive_warn_tokens` omits those tokens and `ll.run(repo, include_warn=True)` produces no `derived:` warn or fail findings for them. Pair those cases in the same test with a control repository configured with a non-generic synthetic git identity (such as `user.name="ci-derive-git-probe"`), committing a file containing that token and asserting that `derive_warn_tokens` returns it and `ll.run(repo, include_warn=True)` emits a `warn` finding (`fail` findings empty).
+- [x] E-03 In `tests/test_local_leaks.py::AutoDeriveTests`, add a behavioral test method that configures throwaway git repositories with generic test git identities (`user.name="Test"` with `user.email="test@example.com"`, `user.name="Tester"`, `user.name="Test User"`, and `user.email="TEST@EXAMPLE.INVALID"` to exercise case-insensitive folding), commits files containing that case's own configured `user.name` and `user.email` tokens in each repository, and asserts that `derive_warn_tokens` omits those tokens and `ll.run(repo, include_warn=True)` produces no `derived:` warn or fail findings for them. Pair those cases in the same test with a control repository configured with a non-generic synthetic git identity (such as `user.name="ci-derive-git-probe"`), committing a file containing that token and asserting that `derive_warn_tokens` returns it and `ll.run(repo, include_warn=True)` emits a `warn` finding (`fail` findings empty).
   - Depends on: E-01
   - Expected outcome: `tests/test_local_leaks.py::AutoDeriveTests` verifies both case-insensitive suppression of generic test git identities across committed content and continued warn-only derivation of non-generic git identities (preventing vacuous pass).
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 In `tests/test_artifact_meta_write.py`, add a behavioral test that initializes two distinct throwaway git repositories under `tmp_path` (avoiding `_WRITER_RULESET_CACHE` key collision): first, a repository initialized via `tests.support.init_repo` (`user.name="Test"`, `user.email="test@example.com"`) with `records_root = repo / ".aw" / "records"` (anchoring `_writer_ruleset` to that fixture repository's local `git config`), verifying `artifact_meta.validate_new_events` and `artifact_meta.create` succeed when `fields["title"]` and event `message` contain `"Test"` and `"test@example.com"`; paired in the same test with a separate control repository configured with a non-generic synthetic `git config user.name` (such as `"ci-writer-probe-user"`), asserting `artifact_meta.validate_new_events` raises `ValueError` matching `"leak sanitizer refusal"` when that derived token appears in `fields["title"]` or `message`.
+- [x] E-04 In `tests/test_artifact_meta_write.py`, add a behavioral test that initializes two distinct throwaway git repositories under `tmp_path` (avoiding `_WRITER_RULESET_CACHE` key collision): first, a repository initialized via `tests.support.init_repo` (`user.name="Test"`, `user.email="test@example.com"`) with `records_root = repo / ".aw" / "records"` (anchoring `_writer_ruleset` to that fixture repository's local `git config`), verifying `artifact_meta.validate_new_events` and `artifact_meta.create` succeed when `fields["title"]` and event `message` contain `"Test"` and `"test@example.com"`; paired in the same test with a separate control repository configured with a non-generic synthetic `git config user.name` (such as `"ci-writer-probe-user"`), asserting `artifact_meta.validate_new_events` raises `ValueError` matching `"leak sanitizer refusal"` when that derived token appears in `fields["title"]` or `message`.
   - Depends on: E-01, E-02
   - Expected outcome: `tests/test_artifact_meta_write.py` proves `artifact_meta` writer validation allows `init_repo` test identities through the hoisted `leak_sanitizer` filter while still refusing non-generic derived git identities.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -121,22 +121,158 @@ None open. Repository evidence (`tests/support.py::init_repo`, `agent_workflows/
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result (which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff agent_workflows/leak_sanitizer.py` showing the added tokens and comment in `_GENERIC_DERIVED_TOKENS`, and paste the `python3 -m pytest -m "" tests/test_leak_sanitizer.py -k "SelfCleanTests"` output showing `test_engine_source_is_self_clean` and `test_this_repo_tree_clean` passed.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    ```diff
+    diff --git a/agent_workflows/leak_sanitizer.py b/agent_workflows/leak_sanitizer.py
+    index cecde3380..aea511ff3 100644
+    --- a/agent_workflows/leak_sanitizer.py
+    +++ b/agent_workflows/leak_sanitizer.py
+    @@ -131,7 +131,8 @@ _ALLOWED_PATHS: frozenset[str] = frozenset(
+     # The load-bearing PUBLIC package/repo name is never a leak on its own.
+     _PACKAGE_NAME = "agent-workflows"
+
+    -# Generic machine / CI identifiers that must never be treated as personal derived warn tokens.
+    +# Generic machine/CI identifiers and generic test-fixture identities that must never be treated as
+    +# personal derived warn tokens.
+     _GENERIC_DERIVED_TOKENS: frozenset[str] = frozenset(
+         {
+             _PACKAGE_NAME.lower(),
+    @@ -142,6 +143,24 @@ _GENERIC_DERIVED_TOKENS: frozenset[str] = frozenset(
+             "circleci",
+             "builder",
+             "user",
+    +        "test",
+    +        "tester",
+    +        "test user",
+    +        "test runner",
+    +        "test agent",
+    +        "test committer",
+    +        "test author",
+    +        "test@example.com",
+    +        "test@example.invalid",
+    +        "tester@example.com",
+    +        "tester@example.invalid",
+    +        "test@test.com",
+    +        "test@test.local",
+    +        "tests@example.com",
+    +        "test-agent@example.com",
+    +        "committer@example.com",
+    +        "runner@example.com",
+    +        "runner@example.invalid",
+         }
+     )
+    ```
+    ```text
+    $ python3 -m pytest -m "" tests/test_leak_sanitizer.py -k "SelfCleanTests" -vv
+    [gw5] [ 50%] PASSED tests/test_leak_sanitizer.py::SelfCleanTests::test_engine_source_is_self_clean
+    [gw4] [100%] PASSED tests/test_leak_sanitizer.py::SelfCleanTests::test_this_repo_tree_clean
+    NOTE: 16 tests were deselected by -m/-k and did not run (no marker filter was active; deselected by -k/--deselect)
+    ============================== 2 passed in 6.36s ===============================
+    ```
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: paste `git diff agent_workflows/artifact_meta.py` showing `_GENERIC_FIXTURE_GIT_TOKENS` and its git-identity filter branch removed while the unconditional `if reason == "sibling checkout dir name":` filter and `_WRITER_RULESET_CACHE` remain unchanged, paste `rg -n "_GENERIC_FIXTURE_GIT_TOKENS" agent_workflows/ tests/` returning zero matches (exit 1), and paste `python3 -m pytest tests/test_generators_writing_standard_pointer.py` output showing `test_specs_new_writing_standard_pointer` passed.
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    ```diff
+    diff --git a/agent_workflows/artifact_meta.py b/agent_workflows/artifact_meta.py
+    index f4a85da28..bef5c0f9b 100644
+    --- a/agent_workflows/artifact_meta.py
+    +++ b/agent_workflows/artifact_meta.py
+    @@ -960,19 +960,6 @@ _PROSE_FIELDS: FrozenSet[str] = frozenset(
+     )
+
+
+    -_GENERIC_FIXTURE_GIT_TOKENS: FrozenSet[str] = frozenset(
+    -    {
+    -        "test",
+    -        "tester",
+    -        "test user",
+    -        "test runner",
+    -        "test agent",
+    -        "test committer",
+    -        "test@example.com",
+    -    }
+    -)
+    -
+    -
+     _WRITER_RULESET_CACHE: Dict[Tuple[Any, ...], "_leak.Ruleset"] = {}
+     _WRITER_RULESET_CACHE_MAX = 64
+
+    @@ -1052,8 +1039,7 @@ def _writer_ruleset_cache_key(repo_root: Path) -> Tuple[Any, ...]:
+
+     def _writer_ruleset(repo_root: Path) -> "_leak.Ruleset":
+         """The leak ruleset the writer scans with: every `fail` rule plus every auto-derived `warn`
+    -    token EXCEPT sibling checkout directory names and synthetic test-fixture git identities
+    -    (e.g. `tests/support.py::init_repo` setting `git user.name = "Test"`).
+    +    token EXCEPT sibling checkout directory names.
+
+         Spec 4.2 lists what the writer refuses: session ids, command lines, absolute or home paths, user
+         names and host names. A sibling directory name is none of those - whether inside `.aw/worktrees/`
+    @@ -1083,11 +1069,6 @@ def _writer_ruleset(repo_root: Path) -> "_leak.Ruleset":
+             for tok, reason in derived.items():
+                 if reason == "sibling checkout dir name":
+                     ruleset.warn.pop(f"derived:{tok}", None)
+    -            elif (
+    -                reason in ("git user.name", "git user.email")
+    -                and tok.lower() in _GENERIC_FIXTURE_GIT_TOKENS
+    -            ):
+    -                ruleset.warn.pop(f"derived:{tok}", None)
+         if cache_key is not None:
+             if len(_WRITER_RULESET_CACHE) >= _WRITER_RULESET_CACHE_MAX:
+                 _WRITER_RULESET_CACHE.clear()
+    ```
+    ```text
+    $ rg -n "_GENERIC_FIXTURE_GIT_TOKENS" agent_workflows/ tests/; echo "rg_exit=$?"
+    rg_exit=1
+
+    $ python3 -m pytest tests/test_generators_writing_standard_pointer.py -vv
+    [gw3] [ 25%] PASSED tests/test_generators_writing_standard_pointer.py::test_ipd_scaffold_orchestrator_writing_standard_pointer
+    [gw5] [ 50%] PASSED tests/test_generators_writing_standard_pointer.py::test_specs_new_writing_standard_pointer
+    [gw2] [ 75%] PASSED tests/test_generators_writing_standard_pointer.py::test_backlog_new_writing_standard_pointer
+    [gw4] [100%] PASSED tests/test_generators_writing_standard_pointer.py::test_ipd_scaffold_child_writing_standard_pointer
+    ============================== 4 passed in 2.75s ===============================
+    ```
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: paste `python3 -m pytest tests/test_local_leaks.py` output showing all tests including the new `AutoDeriveTests` generic-git-identity and non-generic control test passed with zero skips.
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    ```text
+    $ python3 -m pytest tests/test_local_leaks.py -vv
+    [gw0] [ 10%] PASSED tests/test_local_leaks.py::ThisRepoTests::test_module_source_is_self_clean
+    [gw4] [ 20%] PASSED tests/test_local_leaks.py::CliSurfaceTests::test_the_cli_reports_each_tree_state_with_the_right_code_and_an_actionable_message
+    [gw3] [ 30%] PASSED tests/test_local_leaks.py::StructuralRuleTests::test_every_structural_rule_fires_on_its_planted_leak_and_on_nothing_public
+    [gw5] [ 40%] PASSED tests/test_local_leaks.py::SelfDocClarityTests::test_s2_no_decision_ids_in_help
+    [gw1] [ 50%] PASSED tests/test_local_leaks.py::AutoDeriveTests::test_generic_test_git_identities_are_omitted_while_non_generic_control_warns
+    [gw3] [ 60%] PASSED tests/test_local_leaks.py::ConfigDrivenRuleTests::test_config_and_only_config_moves_the_verdict_on_identical_content
+    [gw5] [ 70%] PASSED tests/test_local_leaks.py::ScanModeTests::test_each_scan_mode_sees_exactly_the_leak_only_it_can_reach
+    [gw4] [ 80%] PASSED tests/test_local_leaks.py::SelfDocClarityTests::test_the_cli_teaches_the_vocabulary_it_enforces
+    [gw1] [ 90%] PASSED tests/test_local_leaks.py::AutoDeriveTests::test_derived_tokens_warn_without_failing_and_degrade_when_unavailable
+    [gw2] [100%] PASSED tests/test_local_leaks.py::ThisRepoTests::test_this_repo_working_tree_is_clean
+    ============================== 10 passed in 5.36s ==============================
+    ```
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: paste `python3 -m pytest tests/test_artifact_meta_write.py` output showing all tests including the new `init_repo` pass and non-generic control refusal test passed, plus actual summary output of `make typecheck`, `aw sanitize --agent` (`"outcome":"clean"`), and bare `python3 -m pytest` after the final edit.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest tests/test_artifact_meta_write.py -vv
+    [gw3] [ 63%] PASSED tests/test_artifact_meta_write.py::test_writer_allows_init_repo_generic_git_identity_and_refuses_non_generic_control
+    ============================== 22 passed in 1.95s ==============================
+
+    $ make typecheck
+    python3 -m mypy agent_workflows
+    agent_workflows/cli.py:1146: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+    Success: no issues found in 236 source files
+
+    $ aw sanitize --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11304,"findings":0,"evidence":["leak-scan"],"next":null}
+
+    $ aw suite
+    3256 passed, 1 skipped, 11 warnings in 71.59s (0:01:11)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 

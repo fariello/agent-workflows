@@ -960,19 +960,6 @@ _PROSE_FIELDS: FrozenSet[str] = frozenset(
 )
 
 
-_GENERIC_FIXTURE_GIT_TOKENS: FrozenSet[str] = frozenset(
-    {
-        "test",
-        "tester",
-        "test user",
-        "test runner",
-        "test agent",
-        "test committer",
-        "test@example.com",
-    }
-)
-
-
 _WRITER_RULESET_CACHE: Dict[Tuple[Any, ...], "_leak.Ruleset"] = {}
 _WRITER_RULESET_CACHE_MAX = 64
 
@@ -1052,8 +1039,7 @@ def _writer_ruleset_cache_key(repo_root: Path) -> Tuple[Any, ...]:
 
 def _writer_ruleset(repo_root: Path) -> "_leak.Ruleset":
     """The leak ruleset the writer scans with: every `fail` rule plus every auto-derived `warn`
-    token EXCEPT sibling checkout directory names and synthetic test-fixture git identities
-    (e.g. `tests/support.py::init_repo` setting `git user.name = "Test"`).
+    token EXCEPT sibling checkout directory names.
 
     Spec 4.2 lists what the writer refuses: session ids, command lines, absolute or home paths, user
     names and host names. A sibling directory name is none of those - whether inside `.aw/worktrees/`
@@ -1082,11 +1068,6 @@ def _writer_ruleset(repo_root: Path) -> "_leak.Ruleset":
     if derived is not None:
         for tok, reason in derived.items():
             if reason == "sibling checkout dir name":
-                ruleset.warn.pop(f"derived:{tok}", None)
-            elif (
-                reason in ("git user.name", "git user.email")
-                and tok.lower() in _GENERIC_FIXTURE_GIT_TOKENS
-            ):
                 ruleset.warn.pop(f"derived:{tok}", None)
     if cache_key is not None:
         if len(_WRITER_RULESET_CACHE) >= _WRITER_RULESET_CACHE_MAX:

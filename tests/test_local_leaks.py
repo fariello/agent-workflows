@@ -714,6 +714,144 @@ class AutoDeriveTests(unittest.TestCase):
             f"guess can be reported without blocking anyone.\n" + "\n".join(wrong),
         )
 
+    #: (case, git user.name, git user.email, whether user.name MUST be derived as a warn finding,
+    #: why this row exists)
+    GIT_IDENTITY_CASES = (
+        (
+            "init_repo default generic identity (Test / test@example.com)",
+            "Test",
+            "test@example.com",
+            False,
+            "tests/support.py::init_repo configures Test and test@example.com; deriving either "
+            "causes false-positive derived: findings across every fixture repository",
+        ),
+        (
+            "generic Tester identity",
+            "Tester",
+            "tester@example.com",
+            False,
+            "inline test fixtures configure Tester and tester@example.com; both must be omitted "
+            "from derived warn tokens",
+        ),
+        (
+            "generic Test User identity",
+            "Test User",
+            "test@test.local",
+            False,
+            "inline test fixtures configure multi-word Test User and test@test.local; both must "
+            "be omitted from derived warn tokens",
+        ),
+        (
+            "uppercase generic email exercises case-insensitive folding",
+            "Test Author",
+            "TEST@EXAMPLE.INVALID",
+            False,
+            "derive_warn_tokens folds tokens with val.lower() before checking "
+            "_GENERIC_DERIVED_TOKENS, so uppercase generic test emails must also be omitted",
+        ),
+        (
+            "non-generic synthetic git identity control",
+            "ci-derive-git-probe",
+            "test@example.com",
+            True,
+            "THE CONTROL ROW: a non-generic git user.name must still be derived and reported at "
+            "warn severity (never fail), proving the generic rows above are not passing vacuously",
+        ),
+    )
+
+    def test_generic_test_git_identities_are_omitted_while_non_generic_control_warns(
+        self,
+    ):
+        wrong = []
+        control_broken = False
+        for idx, (case, name, email, expect_name_derived, why) in enumerate(
+            self.GIT_IDENTITY_CASES
+        ):
+            repo = _init_repo(Path(self._tmp.name) / f"git-id-{idx}")
+            subprocess.run(
+                ["git", "-C", str(repo), "config", "--local", "user.name", name],
+                check=True,
+            )
+            subprocess.run(
+                ["git", "-C", str(repo), "config", "--local", "user.email", email],
+                check=True,
+            )
+            _commit(repo, "identity.md", f"{name}\n{email}\n", "add identity tokens")
+            derived = ll.derive_warn_tokens(repo)
+            derived_lower = {tok.lower(): reason for tok, reason in derived.items()}
+            fails, warns = ll.run(repo, include_warn=True)
+            problems = []
+            if fails:
+                problems.append(
+                    f"expected no `fail` findings for git identity content; got "
+                    f"{[(f.rule, f.severity) for f in fails]!r}"
+                )
+            if email.lower() in derived_lower:
+                problems.append(
+                    f"generic git user.email {email!r} must be omitted from derive_warn_tokens; "
+                    f"got reason {derived_lower[email.lower()]!r}"
+                )
+            email_warns = [
+                w for w in warns if w.rule.lower() == f"derived:{email.lower()}"
+            ]
+            if email_warns:
+                problems.append(
+                    f"generic git user.email {email!r} must not emit a derived: warn; got "
+                    f"{[(w.rule, w.severity) for w in email_warns]!r}"
+                )
+            if expect_name_derived:
+                if name not in derived:
+                    control_broken = True
+                    problems.append(
+                        f"expected control git user.name {name!r} in derive_warn_tokens; "
+                        f"derived keys were {sorted(derived)!r}"
+                    )
+                name_warns = [
+                    w
+                    for w in warns
+                    if w.severity == "warn"
+                    and w.rule == f"derived:{name}"
+                    and name in w.snippet
+                ]
+                if not name_warns:
+                    control_broken = True
+                    problems.append(
+                        f"expected a `warn` finding for control rule `derived:{name}`; warns "
+                        f"were {[(w.rule, w.severity) for w in warns]!r}"
+                    )
+            else:
+                if name.lower() in derived_lower:
+                    problems.append(
+                        f"generic git user.name {name!r} must be omitted from derive_warn_tokens; "
+                        f"got reason {derived_lower[name.lower()]!r}"
+                    )
+                name_warns = [
+                    w for w in warns if w.rule.lower() == f"derived:{name.lower()}"
+                ]
+                if name_warns:
+                    problems.append(
+                        f"generic git user.name {name!r} must not emit a derived: warn; got "
+                        f"{[(w.rule, w.severity) for w in name_warns]!r}"
+                    )
+            if problems:
+                wrong.append(
+                    f"  {case}:\n"
+                    + "".join(f"    - {p}\n" for p in problems)
+                    + f"    this row exists because: {why}"
+                )
+        note = ""
+        if control_broken:
+            note = (
+                " THE CONTROL ROW FAILED: non-generic git user.name was not derived or warned, "
+                "so the generic-exemption rows above are vacuous."
+            )
+        self.assertEqual(
+            wrong,
+            [],
+            f"git-identity auto-derivation mishandled {len(wrong)} of "
+            f"{len(self.GIT_IDENTITY_CASES)} cases.{note}\n" + "\n".join(wrong),
+        )
+
 
 class CliSurfaceTests(unittest.TestCase):
     """The `check-local-leaks` CLI: exit code, human confirmation, and no internal jargon.

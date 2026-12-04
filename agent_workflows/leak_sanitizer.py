@@ -131,7 +131,8 @@ _ALLOWED_PATHS: frozenset[str] = frozenset(
 # The load-bearing PUBLIC package/repo name is never a leak on its own.
 _PACKAGE_NAME = "agent-workflows"
 
-# Generic machine / CI identifiers that must never be treated as personal derived warn tokens.
+# Generic machine/CI identifiers and generic test-fixture identities that must never be treated as
+# personal derived warn tokens.
 _GENERIC_DERIVED_TOKENS: frozenset[str] = frozenset(
     {
         _PACKAGE_NAME.lower(),
@@ -142,6 +143,24 @@ _GENERIC_DERIVED_TOKENS: frozenset[str] = frozenset(
         "circleci",
         "builder",
         "user",
+        "test",
+        "tester",
+        "test user",
+        "test runner",
+        "test agent",
+        "test committer",
+        "test author",
+        "test@example.com",
+        "test@example.invalid",
+        "tester@example.com",
+        "tester@example.invalid",
+        "test@test.com",
+        "test@test.local",
+        "tests@example.com",
+        "test-agent@example.com",
+        "committer@example.com",
+        "runner@example.com",
+        "runner@example.invalid",
     }
 )
 
