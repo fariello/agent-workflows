@@ -55,6 +55,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - Unattended default installation without user consent, dotfile RC modification, and additional extras beyond `gemini-quota` and its `agy-quota` alias: handled or explicitly deferred by `58isyp`.
   - Carrier: 58isyp
+  - Carrier-Evidence: .aw/records/plans/executed/20261117-installmore-02-58isyp-add-aw-install-more-opt-in-companion-installer-and-discovery.ipd.md
 
 ## Scope check
 
