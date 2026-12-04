@@ -206,3 +206,95 @@ AW-TIER: complex
 |---|---|---|---|---|---|
 | D-4 | How should `p06t7i` handle `aw reviews` and name the read-only review-decisions view? | Keep `aw reviews` solely for `aw reviews record` until after `cxxmyv` (tracking full removal in `pqqqzf`), remove only `aw reviews decisions`, and name the new view `aw show review-decisions` (maintainer decision on `OQ-01`). | Remove top-level `aw reviews` now or keep `aw show decisions` (rejected by the maintainer on 2026-11-27). | Maintainer answer to `OQ-01` (2026-11-27, terminal channel); `ogd2nv` R-09/R-11/AC-05 (commit `4a626eb41`); backlog `pqqqzf`. | yes |
 | D-5 | Which history source should `aw show history <id6>` display? | Route `aw show history <id6>` to durable git-tracked workflow and metadata history (`_run_show_meta(..., want_history=True)`, with optional `--format` `text` or `json`), leaving `aw record-history <id6>` intact for the local sidecar (maintainer decision on `OQ-02`). | Route `aw show history` to `_run_record_history` or add `--sidecar` (rejected by the maintainer on 2026-11-27). | Maintainer answer to `OQ-02` (2026-11-27, terminal channel); `ogd2nv` R-09/AC-05 (commit `4a626eb41`). | yes |
+
+
+## Round 3
+
+This re-review ran in an isolated review-sweep lane worktree (`review-sweep-run-20261204T173856Z-3292167`) after `p06t7i` was demoted from `approved` to `to-review` (`stale-review` following the `m0001` metadata-v2 cutover commit `5079765c0`). The target plan `.aw/records/plans/pending/20261122-cliverbs-02-p06t7i-unify-read-only-views-under-aw-show-and-remove-aw-reviews-fo.ipd.md` was committed and clean, so the pre-review snapshot commit was skipped. Before edits, `aw ipd lint --phase author --agent` returned `clean` (`exit: 0`, `error: 0`, `warning: 0`, advisory `IPD-Z603`). The review inspected `.aw/records/meta/p06t7i.jsonl`, spec `ogd2nv`, Set `cliverbs` orchestrator `lmlji2` and sibling `xocj8i`, prerequisites `9ifwdx` and `mnlaoa`, backlog `pqqqzf`, metadata logs for `cxxmyv`/`4sd62s`/`724acb`/`1ajqaa`/`e36q6r`/`bzsoai`/`m7jcis`, `agent_workflows/cli.py`, `agent_workflows/reviews.py`, `agent_workflows/check_engine.py`, `agent_workflows/command_surface.py`, `tests/conformance_matrix.py`, `tests/test_command_surface_declarations.py`, `tests/test_agent_surface_conformance.py`, `tests/test_usage_refusal_agent_record.py`, `tests/test_cli_show.py`, `tests/test_review_decisions.py`, `tests/test_read_verb_zero_match_refusal.py`, `tests/test_group_verb_policy.py`, `docs/cli-output-contract.md`, `docs/artifact-lifecycles.md`, `.aw/records/reviews/README.md`, `.aw/system/workflows/plan-review/steps/s5-questions.md`, `.aw/system/workflows/plan-review-long/03-resolve-and-finalize.md`, and `CHANGELOG.md`.
+
+### Step T
+
+1. Yes; the plan changes the public `aw show` CLI contract (adding seven reserved subcommand views and bare fallback routing) and retires `aw reviews decisions`.
+2. No; the plan does not alter private-data guards, commit helpers, worktree isolation, merge locks, or sandbox profiles.
+3. Large; 5 E-items across 3 task groups touching 16 work `scope_paths` (CLI parser, reviews module, check engine, command surface, conformance matrix, docs, workflows, changelog, and test suites) in Set `cliverbs`.
+4. Yes; `scope_paths` in `.aw/records/meta/p06t7i.jsonl` declares every modified path.
+5. Yes; breaking `p_show` option parsing, `COMMAND_INVENTORY` leaf parity, or `aw reviews record` would break core CLI lookup, conformance gates, and post-cutover review recording.
+
+AW-TIER: complex
+
+### Step R1
+
+- Checked: all cited files, symbols, and linked artifacts against the post-`5079765c0` tree.
+- Found non-existent symbol `agent_workflows/cli.py::_COMMAND_HELP` in `E-03 (1)` and `Project conventions`; the real help-description mapping is `agent_workflows/cli.py::_DESCRIPTIONS` (`"reviews"` at line 441, `"reviews decisions"` at line 486, `"show"` at line 596) (`PR-009`).
+- Found `agent_workflows/cli.py::p_graduation` registers `--kind` with `dest="source_kind"` (line 5334), which `_run_graduation` reads (line 15095), and `GraduationCluster` carries both `artifacts` and `forward_artifacts` (`PR-011`, `PR-013`).
+- Found `agent_workflows/command_surface.py::discover_parser_leaves` skips parent parsers with `_SubParsersAction`, `COMMAND_INVENTORY` omits the bare `runs` family root (putting its contract on `runs list`, lines 1141-1151), `tests/test_cli_show.py:255` calls `command_surface.get_declaration("show")`, and `tests/conformance_matrix.py:185` carries `"show": ["f36de0"]` (`PR-010`).
+- Found `cxxmyv` is now `executed`, `4sd62s` is `implemented`, and `.aw/system/cutover/metastore-docs.cutover.patch` was removed on cutover; verified zero remaining `aw reviews decisions` hits outside the files in `scope_paths` (`PR-014`).
+
+### Step R2
+
+- Checked: `5/5` E/V bijection, `item_dependencies: [executed:9ifwdx, executed:e36q6r]`, `from_spec=ogd2nv` qualified `R-*`/`AC-*` citations in every E/V item, `scope_paths` coverage, `tests/test_usage_refusal_agent_record.py` `REQUIRED_LEAVES` net `+2` delta (`-1` bare `show`, `+3` `show graduation`/`show history`/`show artifact`) (`PR-012`), and execution gate contract.
+
+### Step R3
+
+- Checked: read-only inspection views (`prune=False` on `review_basis.stale_bases`) mutate nothing, invalid selector expressions fail closed with exit 2, and `aw reviews record` stays intact so the metadata-log review attestation path is preserved.
+
+### Step R4
+
+- Checked: hybrid `_ShowViewOrArtifactSubParsersAction` mechanics against `_ViewerOrLeafSubParsersAction` and `_RunsArgumentParser` (`cli.py:1099-1190`, `3585-3640`). Caught option-before-positional breakage if bare flags are omitted from `p_show`, silent empty-argv fallthrough when `_SubParsersAction` is optional, incompatible parent-flag rejection on `show runs` and `show stale-reviews --history`, missing `dest="source_kind"` on `show graduation --kind`, and `show graduation` filtering both reverse and forward cluster artifacts (`PR-011`, `PR-013`).
+- Checked `## Spec / documentation sync`: `ogd2nv`, `lmlji2`, and `xocj8i` already match commit `4a626eb41`, and all user docs/workflows/changelog paths are in `E-04` and `scope_paths`.
+
+### Step R5
+
+- Checked through all eight personas (`.aw/system/workflows/release-review/00-run-protocol.md#Review mindset: the eight reviewer personas`): QA/QC (`dest="source_kind"`, bare `aw show` refusal, incompatible flag rejection), Testing/regression (`test_cli_show.py:255`, `REQUIRED_LEAVES` `+2` delta, `test_agent_surface_conformance.py`), UI/UX (option-before-positional support for `aw show --history <id6>` and `aw show -s approved <setid>`), Architect (`runs`/`runs list` parity in `COMMAND_INVENTORY`), Software engineer (`_DESCRIPTIONS` vs `_COMMAND_HELP`, reverse+forward graduation filtering), Power user & Novice (`aw show artifact <reserved-name>` escape hatch and per-view `--help`), and Stakeholder (preserving settled `OQ-01`/`OQ-02` decisions and `aw reviews record` until `pqqqzf`).
+
+### Step R6
+
+- Checked: 5 E-items across 3 task groups and 16 work `scope_paths` (advisory `IPD-Z603`). Every extra path is a mandatory command-surface declaration, conformance entry, test mirror, or doc reference needed for an atomic green CLI transition; splitting across child plans would break `test_command_surface_declarations.py` and `test_read_verb_zero_match_refusal.py` mid-Set. No split recommended.
+
+### Step R7
+
+- Checked: Set `cliverbs` alignment across orchestrator `lmlji2` (Order 00), sibling `m7jcis` (Order 01, `reviewed`), sibling `xocj8i` (Order 03, `to-review`), spec `ogd2nv` (`to-review`), backlog `pqqqzf`, and prerequisites `9ifwdx` and `e36q6r`/`mnlaoa`/`bzsoai` (all `reviewed`). All seven `aw show` views, `reviews decisions` retirement, `reviews record` preservation, and dependency edges match across the Set.
+
+### Step S5
+
+- Checked: `OQ-01` and `OQ-02` remain resolved by the maintainer (2026-11-27); keeping `OQ-01` settled (retaining `pqqqzf` as the separate carrier for relocating `aw reviews record` now that `cxxmyv` has executed) avoids bloating `p06t7i` and stays aligned with `ogd2nv`, `lmlji2`, and `xocj8i` (`D-6`). Zero open or blocking questions remain; outcome JSON records `{"questions": []}`.
+
+### Pass 2
+
+- Re-read the complete revised `p06t7i`, verified zero stale tokens (`_COMMAND_HELP`, `metastore-docs.cutover.patch`, legacy body bullets, stale `"Unresolved;"` prefix, em/en dashes), added a component `erDiagram` under `## Proposed changes` (`technical-writing.md` requirement 12(a)), and replaced bare `path:line` hints with `path::Symbol` anchors (`IPD-C801`).
+- Re-ran `aw ipd lint --phase review-finalize --agent` after the anchor cleanup: `clean` (`exit: 0`, `error: 0`, `warning: 0`, advisory `IPD-Z603` only).
+- `AW-REVIEW: DONE`
+
+### Proofreading
+
+#### Changes
+
+| Location | Old text summary | New text summary | Reason |
+|---|---|---|---|
+| `Scope`, `E-01 (1)`, `E-05 (2)` | Single dense multi-clause paragraphs | Structured IN/OUT lists and bulleted sub-items | Technical writing standard requirements 2 and 9. |
+| `Proposed changes` | Flowchart only | Added component `erDiagram` matching normative entities | Technical writing standard requirement 12(a) and 12(e). |
+| `Concern`, `Goal`, `E-03`, `Project conventions`, `Deferred`, `Scope check`, `OQ-01`, `OQ-02`, `Approval and execution gate` | Called `cxxmyv` pending, cited deleted cutover patch, used legacy `- Scope-Paths:` / `- Status:` bullets, kept stale `"Unresolved;"` prefix on resolved OQs | Reconciled with post-`cxxmyv` metadata-v2 state and `.aw/records/meta/p06t7i.jsonl` | `PR-014` and technical writing standard requirement 11. |
+
+#### Issues
+
+| ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
+|---|---|---|---|---|---|
+| (none) | - | None remaining after revisions | - | - | - |
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+|---|---|---|---|---|---|---|---|---|
+| PR-009 | HIGH | IN-SCOPE | R1 / R2 Non-existent symbol `_COMMAND_HELP` | `agent_workflows/cli.py:225` (`_DESCRIPTIONS`), `agent_workflows/cli.py:441` (`"reviews"`), `agent_workflows/cli.py:486` (`"reviews decisions"`); zero `_COMMAND_HELP` hits | `E-03 (1)` and `Project conventions` instructed editing `cli.py::_COMMAND_HELP`, which does not exist; the real dict is `cli.py::_DESCRIPTIONS`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Replaced `_COMMAND_HELP` with `_DESCRIPTIONS` in `E-03 (1)` and `Project conventions`, specifying updates to `"reviews"` and `"show"` and removal of `"reviews decisions"`. (Recommendation strength: very strong.) |
+| PR-010 | HIGH | IN-SCOPE | R1 / R2 / R4 Hybrid `show` `COMMAND_INVENTORY` and `test_cli_show.py` parity | `agent_workflows/command_surface.py:1141-1151` (`runs`/`runs list`), `agent_workflows/command_surface.py:221` (`"show"`), `agent_workflows/command_surface.py:2827-2869` (`discover_parser_leaves`), `tests/conformance_matrix.py:185`, `tests/test_cli_show.py:255` | Converting `p_show` to a parent with `_SubParsersAction` drops bare `"show"` from `discover_parser_leaves`; `E-03 (2)` did not state to remove bare `"show"`, declare `"show runs"` as `summary`/`(0, 1, 2)`, move `RUNNABLE_ARGV["show"]` to `"show artifact"`, or update `tests/test_cli_show.py:255`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated `E-03 (2)-(3)`, `E-05 (1)`, `Project conventions`, `Required tests`, and `V-03` to match `runs`/`runs list` parity (`show artifact` carries bare `show`'s declaration, `show runs` mirrors `runs list`, `test_cli_show.py` checks `get_declaration("show artifact")`, and `test_agent_surface_conformance.py` is explicitly run). (Recommendation strength: very strong.) |
+| PR-011 | HIGH | IN-SCOPE | R4 Argparse traps (`source_kind`, pre-positional flags, bare `aw show` refusal) | `agent_workflows/cli.py:5334` (`dest="source_kind"`), `agent_workflows/cli.py:15095`, `agent_workflows/cli.py:3615-3635` (`p_runs`), `agent_workflows/cli.py:1139-1159` | `E-01` omitted `dest="source_kind"` on `show graduation --kind` (causing silent no-op), omitted bare-mode flags on `p_show` itself (breaking `aw show --history <id6>` and `aw show -s approved <setid>`), and omitted explicit empty-argv refusal and parent-flag rejection on incompatible leaves (`show runs`, `show stale-reviews --history`). | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated `E-01 (1)-(2), (5)`, `E-05 (2)`, `V-01`, and the flowchart to require `dest="source_kind"`, parent-plus-sibling bare flags on `p_show`, explicit bare `aw show` exit-2 refusal with `aw.agent/v1` cannot-run output, and exit-2 rejection of incompatible parent flags on `runs` and `stale-reviews`. (Recommendation strength: very strong.) |
+| PR-012 | MEDIUM | IN-SCOPE | R2 / R4 `REQUIRED_LEAVES` net delta and lost bare-`show` sweep | `tests/test_usage_refusal_agent_record.py:40-95` (`_discover_required_arg_leaves`, `len(REQUIRED_LEAVES) == 72`) | Turning `p_show` into a subparser parent drops `"show"` (`-1`) and adds `"show graduation"`, `"show history"`, and `"show artifact"` (`+3`) for a net `+2` delta, and removes automatic bare `aw show --agent`/`--json` coverage from `test_required_arg_leaf_modes`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Documented the exact net `+2` delta in `E-03 (4)` and `Project conventions`, and added explicit bare `aw show` / `--agent` / `--json` exit-2 tests to `E-05 (2)` and `V-01`. (Recommendation strength: strong.) |
+| PR-013 | MEDIUM | IN-SCOPE | R1 / R4 `show graduation` reverse + forward filtering | `agent_workflows/cli.py:15100-15155` (`_run_graduation`), `agent_workflows/check_engine.py:6967-6985`, `7212-7227` (`GraduationCluster`) | `E-01 (4)` did not specify filtering both `cluster.artifacts` and `cluster.forward_artifacts` via `selectors.selector_records` and recomputing reported `setids`, `artifact_count`, `forward_count`, and `terminal_count`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Specified filtering both reverse and forward cluster artifact lists through `selectors.filter_records(selectors.selector_records(...))` and recomputing derived counts in `E-01 (4)` and `E-05 (2)(c)`. (Recommendation strength: strong.) |
+| PR-014 | LOW | IN-SCOPE | R1 / R7 / Check P Post-cutover tense, legacy bullet labels, and dense prose | `.aw/records/meta/cxxmyv.jsonl` (`executed`), `.aw/records/meta/4sd62s.jsonl` (`implemented`), `.aw/records/meta/p06t7i.jsonl`, `.aw/system/cutover/` absent | Plan still described `cxxmyv` as pending, cited removed `metastore-docs.cutover.patch`, used legacy `- Scope-Paths:`/`- Status:` labels, kept `"Unresolved;"` prefixes on resolved OQs, and packed `Scope` into one paragraph. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated cutover tense, metadata-v2 field references, OQ rationales, `Scope` formatting, and added a component `erDiagram`. (Recommendation strength: strong.) |
+
+### Decisions
+
+| ID | Question | Chosen | Alternatives considered | Basis | Reversible |
+|---|---|---|---|---|---|
+| D-6 | Now that `cxxmyv` has executed, should `p06t7i` still preserve `aw reviews record` and leave full `aw reviews` removal to `pqqqzf`? | Yes: preserve the maintainer's 2026-11-27 `OQ-01` decision and keep `pqqqzf` as the separate carrier for relocating `aw reviews record` and retiring `aw reviews`. | Reopen `OQ-01` and fold `pqqqzf` into `p06t7i` (rejected: `p06t7i` already spans 16 `scope_paths`, `pqqqzf` has its own naming choice and 25+ workflow/spec touchpoints, and `ogd2nv`/`lmlji2`/`xocj8i` all pin this boundary). | Maintainer `OQ-01` ruling (2026-11-27); `ogd2nv` R-11; `lmlji2`; `xocj8i`; backlog `pqqqzf`. | yes |
+| D-7 | Should bare `"show"` stay in `COMMAND_INVENTORY` once `p_show` becomes a hybrid subparser parent? | Remove bare `"show"` from `COMMAND_INVENTORY`, move its contract to leaf `"show artifact"`, declare `"show runs"` mirroring `"runs list"`, and update `tests/test_cli_show.py` and `tests/conformance_matrix.py`. | Keep bare `"show"` in `COMMAND_INVENTORY` (rejected: violates the explicit `runs`/`runs list` family-root rule at `agent_workflows/command_surface.py:1141-1151` where `discover_parser_leaves` skips parent parsers). | `agent_workflows/command_surface.py:1141-1151`, `2827-2869`; `tests/test_cli_show.py:255`; `tests/conformance_matrix.py:185`. | yes |
