@@ -2200,5 +2200,145 @@ class UntrackedLaneRelocationTests(unittest.TestCase):
         )
 
 
+@pytest.mark.slow
+def test_install_to_aw_workflow_artifacts_and_docs_readme_attention_valid(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """End-to-end aw install --to-aw --yes leaves aw attention --check valid with both workflow-artifacts and .agents/docs/README.md."""
+    import contextlib
+    import io
+    from agent_workflows import attention, cli
+
+    aw_home = tmp_path / "aw_home"
+    aw_home.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("AW_HOME", str(aw_home))
+    monkeypatch.setenv("NO_COLOR", "1")
+    monkeypatch.setenv("AW_NONINTERACTIVE", "1")
+
+    repo = tmp_path / "legacy_121_repo"
+    repo.mkdir(parents=True, exist_ok=True)
+    for git_args in (
+        ["init", "-q", "-b", "main"],
+        ["config", "user.email", "test@example.com"],
+        ["config", "user.name", "Test User"],
+        ["config", "commit.gpgsign", "false"],
+        ["config", "core.autocrlf", "false"],
+    ):
+        subprocess.run(
+            ["git", "-C", str(repo), *git_args], check=True, capture_output=True
+        )
+
+    assess_bugs_bytes = b"# Assess bugs report\n\nFound sample issue.\n"
+    advise_arch_bytes = b"# Advise architect notes\n\nTrade-off summary.\n"
+    seeded_files = {
+        ".agents/workflows/VERSION": b"1.2.1\n",
+        ".agents/workflows/index.md": b"# Workflows\n",
+        ".agents/README.md": b"# Legacy .agents README\n",
+        ".agents/docs/README.md": b"# Legacy docs README\n",
+        ".agents/docs/specs/README.md": b"# Specs\n",
+        ".agents/docs/research/README.md": b"# Research\n",
+        ".agents/docs/walkthroughs/README.md": b"# Walkthroughs\n",
+        ".agents/docs/prompts/README.md": b"# Prompt Library\n",
+        ".agents/plans/README.md": b"# Plans\n",
+        "workflow-artifacts/README.md": b"# Legacy workflow-artifacts README\n",
+        "workflow-artifacts/assess-bugs/20260726-115243/report.md": assess_bugs_bytes,
+        "workflow-artifacts/advise-architect/20260727-100000/notes.md": advise_arch_bytes,
+    }
+    for rel, content in seeded_files.items():
+        target = repo / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(content)
+
+    subprocess.run(
+        ["git", "-C", str(repo), "add", "."], check=True, capture_output=True
+    )
+    subprocess.run(
+        ["git", "-C", str(repo), "commit", "-q", "-m", "seed legacy 1.2.1 repo"],
+        check=True,
+        capture_output=True,
+    )
+
+    install_buf = io.StringIO()
+    with (
+        contextlib.redirect_stdout(install_buf),
+        contextlib.redirect_stderr(install_buf),
+    ):
+        rc = cli.main(["install", str(repo), "--to-aw", "--yes"])
+    assert rc == 0, install_buf.getvalue()
+
+    assess_dst = repo / ".aw/workflow-artifacts/assess-bugs/20260726-115243/report.md"
+    advise_dst = (
+        repo / ".aw/workflow-artifacts/advise-architect/20260727-100000/notes.md"
+    )
+    assert assess_dst.is_file()
+    assert assess_dst.read_bytes() == assess_bugs_bytes
+    assert advise_dst.is_file()
+    assert advise_dst.read_bytes() == advise_arch_bytes
+    assert not (repo / "workflow-artifacts").exists()
+
+    ls_files = subprocess.run(
+        [
+            "git",
+            "-C",
+            str(repo),
+            "ls-files",
+            "--",
+            ".aw/workflow-artifacts",
+            "workflow-artifacts",
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert ls_files.stdout.strip() == "", ls_files.stdout
+
+    check_ignore = subprocess.run(
+        [
+            "git",
+            "-C",
+            str(repo),
+            "check-ignore",
+            "-v",
+            ".aw/workflow-artifacts/assess-bugs/20260726-115243/report.md",
+        ],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert check_ignore.returncode == 0, check_ignore.stderr
+    assert ".aw/.gitignore" in check_ignore.stdout, check_ignore.stdout
+
+    for forbidden in (
+        ".aw/records/docs",
+        ".aw/records/assess-bugs",
+        ".aw/records/advise-architect",
+        ".agents/docs",
+    ):
+        assert not (repo / forbidden).exists(), forbidden
+
+    for expected_readme in (
+        ".aw/records/README.md",
+        ".aw/records/specs/README.md",
+        ".aw/records/research/README.md",
+        ".aw/records/walkthroughs/README.md",
+        ".aw/records/prompt-library/README.md",
+    ):
+        assert (repo / expected_readme).is_file(), expected_readme
+
+    att_doc = json.loads(attention.render_json(*attention.scan(repo), repo_root=repo))
+    assert att_doc["valid"] is True, att_doc
+    uninventoried = [
+        v
+        for v in att_doc.get("violations", [])
+        if v.get("rule") == "attention.uninventoried-tree"
+    ]
+    assert uninventoried == [], uninventoried
+
+    att_buf = io.StringIO()
+    with contextlib.redirect_stdout(att_buf), contextlib.redirect_stderr(att_buf):
+        att_rc = cli.main(["attention", "--check", "--dir", str(repo)])
+    assert att_rc == 0, att_buf.getvalue()
+
+
 if __name__ == "__main__":
     unittest.main()
