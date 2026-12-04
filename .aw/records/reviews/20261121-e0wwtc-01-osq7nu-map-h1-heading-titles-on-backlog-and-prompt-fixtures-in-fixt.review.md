@@ -100,3 +100,85 @@ Checked the plan against all 12 numbered requirements of `.aw/system/workflows/t
 
 | ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
 | --- | --- | --- | --- | --- | --- |
+
+## Round 2
+
+This re-review ran non-interactively in an isolated review-sweep lane worktree (`run-20261204T173843Z-3287941`) after `osq7nu` was demoted from `approved` to `to-review` (`stale-review` following the `4sd62s`/`89mtbl` metadata-v2 log-format cutover). The target plan `.aw/records/plans/pending/20261121-e0wwtc-01-osq7nu-map-h1-heading-titles-on-backlog-and-prompt-fixtures-in-fixt.ipd.md` was committed and unmodified, so no pre-review snapshot commit was made. Preflight `aw ipd lint --phase author --agent` returned `clean` (`0` findings).
+
+Static inspection and an isolated temporary-directory probe (zero repository writes) confirmed that `tools/fixture_codemod.py::_plan_site` still drops H1 titles on backlog and prompt fixtures and that both `RecordBuilder.backlog(summary=1)` and `RecordBuilder.prompt(short_description=1)` still raise `AttributeError`. However, under post-cutover log format (`RECORD_FORMAT == "log"`), `RecordBuilder.backlog(..., text_only=True)` emits only the two-key YAML mirror (`id`, `status`), managed banner, and `body` (no `- Summary:` bullet and no H1), and `aw search` enforces metadata schema v2 (`MetadataSchemaError` on legacy bullet files without `meta/<id6>.jsonl`). In addition, `E-04`/`V-04` ran pre-transition lint inside `E-04`, and `E-05`/`V-05` demanded `< 10s` for `tests/test_fixture_codemod.py` whose unmodified baseline now runs in `10.68s`. All five findings (`PR-201` through `PR-205`) were fixed in place and reconciled across the plan and flowchart.
+
+`AW-TIER: standard`
+`AW-REVIEW: DONE`
+
+### Step T
+
+1. No: no spec, CLI flag, refusal reason code, or file format changes; `tools/README.md` does not document backlog/prompt H1 handling.
+2. No: none of the guard modules is touched; the change is in `tools/fixture_codemod.py` and tests only.
+3. Moderately: 5 E-items across one production module, a new fixture module, two test modules, and `tests/slow_allowlist.txt`.
+4. Yes: `scope_paths` (inspected via `aw show osq7nu`) lists all five files (`tools/fixture_codemod.py`, `tests/test_fixture_codemod.py`, `tests/test_fixture_codemod_slow.py`, `tests/fixtures/fixture_codemod/backlog_prompt_h1_title.py.txt`, `tests/slow_allowlist.txt`).
+5. Low to medium: a wrong rewrite would drop or alter titles/bodies on backlog or prompt fixtures, though the apply-time equivalence proof reverts breaking sites.
+
+Tier: standard.
+
+### Proofreading
+
+#### Changes
+
+| Location | Old text summary | New text summary | Reason |
+|---|---|---|---|
+| E-02, V-02, E-03, V-03 | Fixture drove `cli.main(["search", ...])` over `Path.write_text` legacy and `text_only=True` files (which raises `MetadataSchemaError` on legacy files and misses `bkl001`/`bkl002` in `text_only=True`) | Three `test_*` functions asserting `artifact_meta.read_text` id/status and body/prompt-H1 content (verified by temp-dir probe: 1 `not-equivalent` unpatched -> 0 patched, 3/3 nested tests passing); `E-03` pins emitted `summary=` / `short_description=` / `body=` / `raw_fields=` | PR-201 |
+| E-05, V-05 | Asserted rendered `"- Summary: <title>"` and `"- Summary: 1"` on `text_only=True` output; demanded `< 10s` module total and moving an existing subprocess test if exceeded | Asserts `SiteResult.kwargs`/`replacement`, non-raising `text_only=True` evaluation, and disk-mode `RecordBuilder(repo).backlog(...)` `assert_field(..., "summary", ...)` persistence (including `str(idx)` and `format(idx, '02d')`), with each new in-process test under 0.5 s and `0 unlisted slow tests` | PR-201, PR-203 |
+| E-04, V-04, Required tests, POST-GATE LIFECYCLE | Ran `aw ipd lint --phase pre-transition` inside `E-04`; omitted `aw ipd begin` for standalone executors | Moved pre-transition lint out of `E-04`/`V-04` to `POST-GATE LIFECYCLE` and added `aw ipd begin osq7nu` for standalone execution | PR-202 |
+| Project conventions, E-01 Expected outcome, F-03, F-04, F-05, OQ-01 | Described legacy `- Summary:` bullet and `<!-- aw-prompt: ... | Short-Description: ... -->` comment rendering, 7-site corpus census, and `8.51s` baseline | Updated to log-format `RecordBuilder.backlog` / `RecordBuilder.prompt` behavior, current HEAD 21-site corpus (5 titled backlog sites), and `10.68s` / `5.53s` baselines | PR-203, PR-204 |
+| Flowchart, Concern, E-04, Scope check, V-04, Approval and execution gate | Flowchart cited `title_vexpr.code` and included `lint` in `E-04`; prose used legacy `- Scope-Paths:` / `- Status:` / `- Item-Dependencies:` / `- Blocks-Release:` bullet names | Flowchart uses `title_code` and removes `lint` from `E-04`; plan uses post-cutover metadata-log field names (`scope_paths`, `status`, `item_dependencies`, `blocks_release`) | PR-205 |
+
+#### Issues
+
+| ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
+|---|---|---|---|---|---|
+| (none) | - | None remaining. Every post-cutover discrepancy was verified statically and demonstrated in an isolated temp-dir probe; the plan has zero em or en dashes. | - | - | - |
+
+### Step R1
+
+- Checked: `tools/fixture_codemod.py` (`_plan_site`, `_parse_bullet_site`, `_infer_type_from_template`, `_template_to_value_expr`, `_HEADING_TO_RECORD_TYPE`, `_PROMPT_COMMENT_SITE_RE`, `_registry_field_map`, `F01_PATTERN`, `analyze_module`), `tests/record_builder.py` (`RECORD_FORMAT`, `RecordBuilder.backlog`, `RecordBuilder.prompt`, `assert_field`), `agent_workflows/cli.py::_run_search`, `agent_workflows/migrations/chain.py::require_current_schema`, `tests/test_cli_search.py`, `tests/test_fixture_codemod.py`, `tests/test_fixture_codemod_slow.py`, `tests/slow_allowlist.txt`, `tests/test_partition_set_cohesion.py`, `tests/test_readers_attention.py::test_prompts_tree_attention_pin`, `tests/test_dead_status_token_scan.py`, `tools/README.md`, and corpus scan across all `tests/test_*.py` modules.
+- Found stale pre-cutover `RecordBuilder` rendering descriptions and stale 7-site corpus census (`PR-204`), plus flowchart label drift (`PR-205`). All fixed and swept.
+
+### Step R2
+
+- Checked: E/V bijection 5/5 (`E-01..E-05` -> `V-01..V-05`), `highest_e_allocated: 05`, acyclic dependencies (`E-01 -> E-02 -> E-03 -> E-04` and `E-01 -> E-05 -> E-04`), `scope_paths` (5 files), `item_dependencies: []`, `from_backlog: e0wwtc`, `blocks_release: next`, post-gate lifecycle contract.
+- Found broken post-cutover fixture/test assertions (`PR-201`), circular pre-transition lint inside `E-04` and missing `aw ipd begin` (`PR-202`), unsatisfiable `< 10s` module-total bar (`PR-203`), and legacy bullet names for `osq7nu`'s own metadata (`PR-205`). All fixed and verified via isolated temp-dir probe and `aw ipd lint --phase review-finalize --agent`.
+
+### Step R3
+
+- Checked: full security/privacy rubric. `title_code` and `body` expressions come from AST-parsed local test literals validated by `ast.parse(replacement, mode="eval")`; `apply_and_prove_module` reverts atomically on mismatch or exception; `E-05` evaluates replacements in isolated namespaces; `E-04` runs `aw sanitize --agent`. No security finding.
+
+### Step R4
+
+- Checked: correctness (`str(...)` / `format(...)` wrapping avoids `AttributeError` on bare non-`str` placeholders in both `RecordBuilder.backlog` and `RecordBuilder.prompt`), architecture/reuse (matches existing `release` and `walkthrough` heading-prepend pattern), anti-regression invariants (`_HEADING_TO_RECORD_TYPE`, `F01_PATTERN`, explicit bullet precedence, comment-dialect prompts), testing/verification (in-process core tests + disk-mode `assert_field` + slow subprocess apply equivalence + nested pytest), KISS/P16 compliance, right-sizing (5 focused E-items, 5 `scope_paths`), and spec/doc sync (`tools/README.md` verified accurate as N/A).
+
+### Step S5
+
+- Checked: `OQ-01` and `OQ-02` remain resolved from repository evidence (with `OQ-01` updated to post-cutover log format and Round 2 temp-dir demonstration). No open question requires human input; every Round 2 decision is reversible and recorded below.
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+|---|---|---|---|---|---|---|---|---|
+| PR-201 | BLOCKER | IN-SCOPE | R2 Executability / Testing | `tests/record_builder.py:79` (`RECORD_FORMAT = "log"`), `tests/record_builder.py:1185-1255` (`RecordBuilder.backlog`), `agent_workflows/cli.py:19074` (`_run_search`), `agent_workflows/migrations/chain.py:341` (`MetadataSchemaError`) | Under log format, E-02's `cli.main(["search", ...])` over `Path.write_text` legacy files raises `MetadataSchemaError`, `RecordBuilder().backlog(..., summary=..., text_only=True)` emits no `- Summary:` line or H1 (so `aw search` misses `bkl001`/`bkl002`), and E-05's assertions for rendered `"- Summary: <title>"` and `"- Summary: 1"` fail unconditionally. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Rewrote E-02, V-02, E-03, V-03, E-05, and V-05 for log-format behavior (temp-dir probe: 1 `not-equivalent` unpatched -> 0 patched, 3/3 nested tests passing; disk-mode `assert_field` verifies `summary` persistence); strength: very strong. |
+| PR-202 | MEDIUM | IN-SCOPE | R2 Lifecycle | Plan `E-04` line 63, `V-04` line 204, `POST-GATE LIFECYCLE` line 226; `aw ipd finalize --help` | `E-04` and `V-04` ran `aw ipd lint --phase pre-transition` inside `E-04` (which refuses while `E-04` and `V-*` are `pending`), and `POST-GATE LIFECYCLE` omitted `aw ipd begin` for standalone executors. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Moved pre-transition lint to `POST-GATE LIFECYCLE` and added `aw ipd begin osq7nu` for standalone execution; strength: very strong. |
+| PR-203 | MEDIUM | IN-SCOPE | R2 Executability / R4 Performance | `tests/test_fixture_codemod.py` unmodified baseline measured `11 passed in 10.68s` under `-n 0` (`0 unlisted slow tests`, max `1.47s`) | E-05 and V-05 demanded a module total `< 10s` under `-n 0` (and moving an unrelated existing test if exceeded), which is already exceeded by the unmodified baseline. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Replaced `< 10s` module-total bar with in-process new tests under 0.5 s and `0 unlisted slow tests`, removing the instruction to relocate existing tests; strength: very strong. |
+| PR-204 | LOW | IN-SCOPE | R1 References | `tools/fixture_codemod.py::analyze_module` across `tests/test_*.py` (21 backlog/prompt sites, 5 titled backlog sites); `tests/record_builder.py:1185-1521` | `Project conventions`, `E-01` Expected outcome, `F-04`, and `OQ-01` described removed legacy `- Summary:` / `<!-- aw-prompt: ... | Short-Description: ... -->` rendering and a stale 7-site census naming already-converted `test_partition_split_sets_for_backlog`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated rendering descriptions and corpus census to current HEAD while keeping existing repo test-module conversions out of scope; strength: strong. |
+| PR-205 | LOW | IN-SCOPE | R2 Executability / Diagrams | Flowchart lines 108, 117-118; `.aw/records/meta/osq7nu.jsonl` (`aw show osq7nu`) | Flowchart cited `title_vexpr.code` (disagreeing with E-01's `title_code`) and included `lint` in `E-04`; prose used legacy `- Scope-Paths:` / `- Status:` / `- Item-Dependencies:` / `- Blocks-Release:` bullet names for `osq7nu`'s own metadata. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Synchronized flowchart labels and updated plan metadata references to post-cutover log field names; strength: strong. |
+
+### Decisions
+
+| ID | Question | Chosen | Alternatives considered | Basis | Reversible |
+|---|---|---|---|---|---|
+| D-1 | How should `backlog_prompt_h1_title.py.txt` and `E-05` test backlog `summary` and prompt H1 preservation in log format? | Keep `E-02`/`E-03` on `artifact_meta.read_text` + prompt H1/body assertions (discriminating unpatched vs patched `--apply`) and verify `summary=` kwargs + disk-mode `RecordBuilder(repo).backlog` `assert_field` persistence in `E-05` | Keep `cli.main(["search", ...])` and `"- Summary:"` checks (rejected: crashes with `MetadataSchemaError` and fails on log-format `text_only=True` output) | `tests/record_builder.py:1185-1521`; temp-dir probe; PR-201 | yes |
+| D-2 | What timing bar should `E-05`/`V-05` enforce on `tests/test_fixture_codemod.py`? | Keep new tests in-process under 0.5 s each with `0 unlisted slow tests` | Keep `< 10s` module total and relocate existing `j2xjtt` tests (rejected: unmodified baseline is `10.68s` and relocating unrelated tests is out of scope) | Solo timing run (`11 passed in 10.68s`); PR-203 | yes |
+| D-3 | Review tier for Round 2 | standard | simple, complex | Step T answers 3 and 5 | yes |
+
+### Plans reviewed and not reviewed
+
+- ELIGIBLE: .aw/records/plans/pending/20261121-e0wwtc-01-osq7nu-map-h1-heading-titles-on-backlog-and-prompt-fixtures-in-fixt.ipd.md (reviewed; APPROVE WITH REVISIONS APPLIED; PR-201..PR-205 FIXED)
+- NOT REVIEWED: (none)
