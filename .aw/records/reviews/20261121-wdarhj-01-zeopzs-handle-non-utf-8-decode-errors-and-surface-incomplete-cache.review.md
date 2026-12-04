@@ -85,3 +85,86 @@ AW-TIER: standard
 | D-2 | How is `aw check all --agent` judged when it already fails? | Compare against a baseline saved before edits; require no new diagnostic. | Require exit 0 (rejected: unreachable); drop the check (rejected: loses regression detection). | `aw check all --agent` on the unmodified tree: exit 1, 12 errors. | Yes |
 | D-3 | Should the `aw search` and `aw ipd board` crashes join this plan? | No; carry them in new backlog `t5t02b` with `Blocks-Release: next`. | Widen this plan to `plans.py` and `_run_search` (rejected: outside `wdarhj`, and two more surfaces exceed the right-sizing guidance). | Measured crashes; AGENTS.md live-bug release-gate rule. | Yes |
 | D-4 | Should `PermissionError` on a `chmod 0` record be handled here? | No; record it as a declined deferral. | Catch it in `_find_type_records` (rejected: it raises inside `artifact_meta.query`, out of scope, and `qfpnrm` pins it). | tests/test_find_single_read.py `test_f_unreadable_matched_plan_raises_permission_error`. | Yes |
+
+## Round 2
+
+This re-review ran at local HEAD `49076ed9b` (after the metadata-v2 cutover `5079765c0`, the introduction of the `db_first_v2` SQLite fast path in `agent_workflows/cli.py`, and the 2026-12-04 stale-review demotion of `zeopzs` from `approved` to `to-review`) in an isolated review-sweep lane worktree. The target plan `.aw/records/plans/pending/20261121-wdarhj-01-zeopzs-handle-non-utf-8-decode-errors-and-surface-incomplete-cache.ipd.md` was committed and clean at turn start, so no pre-review snapshot commit was needed. Before edits, `aw ipd lint --phase author --agent` returned `clean` (exit 0, 0 findings).
+
+The central result: both underlying defects still exist at HEAD `49076ed9b`, and the architecture of `zeopzs` remains sound, but two post-Round-1 changes in the codebase made the Round 1 plan incomplete: (1) `agent_workflows/cli.py` gained a `db_first_v2` fast path (`_db_first_type_candidates`, `_resolve_find_selectors_db_first`, `_pre_resolved` short-circuit) that bypasses `_query_by_path` completely when `query_unindexed_record_files` returns `()`, so a log-only corrupt `meta/<id6>.jsonl` would still be silently missed and exit `2` on selector lookup unless `incomplete_ids` is also collected on the `db_first_v2` path (`PR-001`); (2) after metadata-v2, `tests/test_readers_cache_parity.py::_build_corpus_repo` creates `meta/pln001.jsonl`, so Case 1 (overwriting `plan_p` with non-UTF-8 bytes while `meta/pln001.jsonl` stays intact) no longer triggers `UnicodeDecodeError` in `aw find` (`PR-002`); and (3) `E-01`/`V-01` hardcoded `/tmp/opencode/...`, omitted the `db_first_v2` `_resolve_review_files_db_first` filter requirement for `reviews` non-UTF-8 tests, and passed `-v` without `-o addopts=""` (`PR-003`). All three findings were fixed in place.
+
+AW-TIER: standard
+
+### Step T
+
+- Checked: the five tier questions in `steps/t-tier.md` against `aw show zeopzs --history` and the plan body.
+
+1. No: `aw find` keeps its flags, exit codes (`exit_contract=(0, 2)`), and record kinds; `outcome: "partial"` / `complete: false` uses existing `docs/cli-output-contract.md` values.
+2. No: `aw find` is read-only.
+3. Moderate: 5 E-items in 1 task group across 1 production module (`agent_workflows/cli.py`) and 2 test modules (`tests/test_readers_selectors_find.py`, `tests/test_readers_cache_parity.py`).
+4. Yes: `scope_paths` in `.aw/records/meta/zeopzs.jsonl` lists `agent_workflows/cli.py`, `tests/test_readers_selectors_find.py`, and `tests/test_readers_cache_parity.py`.
+5. Moderate: `_find_type_records` and `_run_find_impl` serve every `aw find` type across both `db_first_v2` and fallback paths, and single-open tests in `tests/test_find_single_read.py` constrain fallback reads.
+
+AW-TIER: standard
+
+### Step R1
+
+- Checked: `agent_workflows/cli.py::_FindTypeResult` (15937-15964), `_resolve_find_selectors_db_first` (16295-16525), `_db_first_type_candidates` (16528-16580), `_unindexed_record_types` (16582-16622), `_resolve_review_files_db_first` (16683-16799), `_find_type_records` (16826-17685), `_run_find_impl` (18113-18688); `agent_workflows/artifact_meta.py::query` (6281-6458) and `query_unindexed_record_files` (6964-6989); `agent_workflows/selectors.py::_cached_states_by_path` (1105-1122); `agent_workflows/renderers.py::AgentRenderer.render_summary` (274-315) and `render_stream` (318-345); `agent_workflows/run_analytics_cli.py::_emit_query_agent` (211-266); `tests/test_readers_cache_parity.py::_build_corpus_repo` (147-211) and `test_invalid_replacement_reported_not_omitted_or_stale` (611-670); `tests/test_find_single_read.py` (all 6 tests verified present, including `test_b`, `test_e`, `test_f`); all 10 cited test modules verified present; backlogs `wdarhj` (`graduated`) and `t5t02b` (`open`).
+- Probed at HEAD `49076ed9b` in temporary directories:
+  - Case 1 (non-UTF-8 `plan_p` with valid `meta/pln001.jsonl`): `query_unindexed_record_files == ()`, `query().incomplete == []`, `aw find plans --agent` exits `0` emitting `pln001` from SQLite without crashing (`PR-002`).
+  - Case 2 (valid `plan_p` + corrupt `meta/pln001.jsonl`): `query_unindexed_record_files == ('plans/pending/20261101-cset-01-pln001-clean-plan.ipd.md',)`, `query().incomplete == ['pln001']`, `aw find plans --agent` exits `0` emitting unwarned `pln001` with `"status":"pending"`, `"set":"-"` under `clean`/`complete: true`.
+  - Case 3 (log-only corrupt `meta/zzz999.jsonl`): `query_unindexed_record_files == ()` (keeping `db_first_v2 = True`), `query(id6s=()).incomplete == ['zzz999']`, `aw find --agent` emits `clean` with zero warning, and `aw find zzz999 --agent` exits `2` (`PR-001`).
+  - Unindexed non-UTF-8 plan (`bad001`), unindexed non-UTF-8 spec (`bad002`), non-UTF-8 plan with corrupt `meta/pln001.jsonl`, and non-UTF-8 review with `--status open`: all raise unhandled `UnicodeDecodeError`. Unfiltered `aw find reviews --agent` uses `_resolve_review_files_db_first` and does not open the file (`PR-003`).
+
+### Step R2
+
+- Checked: E/V bijection (`E-01`..`E-05` <-> `V-01`..`V-05`), `scope_paths`, `item_dependencies`, runtime-demonstration reachability (`V-03` names `agent_workflows/cli.py::_run_find_impl` changed by `E-03`), `aw ipd finalize --actor --message --apply` flags (verified via `--help`), and execution contract in `## Approval and execution gate` (all required clauses present, including conditional runner/standalone finalize ownership and no hand-`git mv`).
+- Fixed `PR-001` (HIGH), `PR-002` (HIGH), and `PR-003` (MEDIUM) in place across `Scope`, `E-01`..`E-03`, `Findings` (`F-01`..`F-05`), `Proposed changes`, and `V-01`..`V-03`.
+
+### Step R3
+
+- Checked (full form): `aw find` is read-only; no secrets, network calls, or writes are introduced. All diagnostic paths and text pass through `agent_schema.normalize_repo_path` / `artifact_core.repo_relative_posix` and `agent_schema.redact_home_paths`. Replacing hardcoded `/tmp/opencode/zeopzs-check-all-before.jsonl` with `${TMPDIR:-/tmp}/zeopzs-check-all-before.jsonl` (`PR-003`) keeps baseline capture host- and sandbox-portable.
+
+### Step R4
+
+- Checked: correctness across both `db_first_v2` and fallback paths (`artifact_meta.query(project_context=batch_ctx, id6s=())` verified to return `QueryResult([], incomplete)` in one SQLite query without row hydration inside `scan_once()`), anti-regression (`test_b_find_research_single_read_non_matched`, `test_e_unparseable_research_doc_produces_no_rows`, `test_f_unreadable_matched_plan_raises_permission_error`, and `find.id6-collision` byte-identity preserved), right-sizing (5 focused E-items and 3 work Scope-Paths), and `## Spec / documentation sync` (`N/A` verified truthful).
+
+### Step S5
+
+- Checked: `OQ-01` and `OQ-02` remain `Blocking: no`, `Status: resolved` and remain accurate after the `db_first_v2` updates. Deferred rows carry `Carrier: t5t02b` (open) or valid `Carrier-Declined` reasons. Recorded reversible decision `D-1` in `### Decisions`. No human decision is required before approval.
+
+### Step S6
+
+- Checked: re-read the complete revised plan end to end. No `E-*`/`V-*` items were added or removed, `scope_paths` and `item_dependencies` did not change, every cross-reference is reconciled, and `aw ipd lint --phase review-finalize --agent` returned `clean` (exit 0, 0 findings).
+- AW-REVIEW: DONE
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| PR-001 | HIGH | IN-SCOPE | R1 / R2 / R4 `db_first_v2` fast path skips `_query_by_path` | `agent_workflows/cli.py:16528-16580` `_db_first_type_candidates`, `16848-16937` `_find_type_records`, `18326-18378` `_run_find_impl`; probe at HEAD `49076ed9b` for log-only `meta/zzz999.jsonl`: `query_unindexed_record_files == ()`, `aw find --agent` emits `clean`, `aw find zzz999` exits `2` | Since Round 1, `cli.py` added a `db_first_v2` SQLite fast path that bypasses `_query_by_path` whenever `query_unindexed_record_files` returns `()`. A log-only corrupt `meta/<id6>.jsonl` leaves `query_unindexed_record_files` empty, so replacing only `_query_by_path` would leave `incomplete_ids` empty on every `db_first_v2` run and fail to surface log-only corrupt logs. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated `Scope`, `E-02`, `E-03`, `F-01`, `F-03`, `F-04`, `Proposed changes`, `V-02`, and `V-03` to also collect `incomplete_ids` on the `db_first_v2` fast path (including seeding via `artifact_meta.query(project_context=batch_ctx, id6s=()).incomplete` inside `scan_once()`). Recommendation strength: very strong. |
+| PR-002 | HIGH | IN-SCOPE | R1 / R2 Metadata-v2 Case 1 fixture behavior | `tests/test_readers_cache_parity.py:147-211,611-670`; probe at HEAD `49076ed9b`: Case 1 `aw find plans --agent` exits `0` with `pln001` from SQLite (`incomplete == []`), while unindexed or corrupt-log non-UTF-8 files raise `UnicodeDecodeError` | After metadata-v2, `_build_corpus_repo` creates `meta/pln001.jsonl`. In Case 1 (non-UTF-8 `plan_p` with intact `meta/pln001.jsonl`), SQLite serves `pln001` without reading `plan_p` and does not crash; E-01's expectation that Case 1 fails with `UnicodeDecodeError` on unmodified HEAD would fail to reproduce the crash. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated `Scope`, `E-01`, `F-03`, `F-05`, `Proposed changes` item 1, and `V-01` to pin `UnicodeDecodeError` on unindexed or corrupt-log non-UTF-8 files (extending `test_invalid_replacement_reported_not_omitted_or_stale` on Case 2 and a Case 3 / unindexed non-UTF-8 plan). Recommendation strength: very strong. |
+| PR-003 | MEDIUM | IN-SCOPE | R1 / R2 Portable baseline path, filtered `reviews` test, and pytest flags | `.aw/records/plans/pending/20261121-wdarhj-01-zeopzs-handle-non-utf-8-decode-errors-and-surface-incomplete-cache.ipd.md:28,166,171,176`; `agent_workflows/cli.py:16683-16799,17511-17531` `_resolve_review_files_db_first`; `AGENTS.md:307` | `E-01`/`V-01` hardcoded `/tmp/opencode/zeopzs-check-all-before.jsonl` (host-specific path); unfiltered `aw find reviews` in `db_first_v2` mode uses `_resolve_review_files_db_first` without opening files (only filtered `reviews` hits `read_text`); and `V-01`..`V-03` passed `-v` without `-o addopts=""`, under which xdist `-n auto` hides per-test `PASSED` lines. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Changed baseline path to `${TMPDIR:-/tmp}/zeopzs-check-all-before.jsonl`, specified filtered `reviews` (e.g. `--status`) for the non-UTF-8 review test in `E-01`/`F-02`/`Proposed changes`, and updated `V-01`..`V-03` to `python3 -m pytest -o addopts="" -v`. Recommendation strength: strong. |
+
+### Decisions
+
+| ID | Question | Chosen | Alternatives considered | Basis | Reversible |
+| --- | --- | --- | --- | --- | --- |
+| D-1 | How should `incomplete_ids` be collected when `db_first_v2` is active in `_run_find_impl` / `_find_type_records`? | Collect `incomplete_ids` on the `db_first_v2` path and seed in `_run_find_impl` inside `with _batch_meta.scan_once():` via `_batch_meta.query(project_context=batch_ctx, id6s=()).incomplete` | Force `db_first_v2 = False` whenever any `valid = 0` row exists (rejected: slows every clean-file type back to directory walks even for one log-only orphan) or rely only on `_query_cache` (rejected: misses log-only corrupt logs completely) | `agent_workflows/artifact_meta.py:6281-6286` (`id6s=()` returns `QueryResult([], incomplete)` in one SQLite query without row hydration), verified by probe at HEAD `49076ed9b` | yes |
+
+### Proofreading
+
+Checked the complete revised plan against all 12 numbered requirements of `.aw/system/workflows/technical-writing/technical-writing.md`, including requirement 12 (both Mermaid diagrams in `## Proposed changes` remain consistent with the text).
+
+#### Changes
+
+| Location | Old text summary | New text summary | Reason |
+| --- | --- | --- | --- |
+| `## Scope` | Covered `_query_by_path` -> `_query_cache` only and assumed all non-UTF-8 files crash | Adds `db_first_v2` `incomplete_ids` collection and clarifies unindexed/corrupt-log non-UTF-8 and filtered `reviews` triggers | PR-001, PR-002, PR-003 |
+| `E-01`, `V-01` | Expected Case 1 to crash with `UnicodeDecodeError`, hardcoded `/tmp/opencode/...`, and passed pytest `-v` without `-o addopts=""` | Pins Case 2 + unindexed/corrupt-log non-UTF-8 + filtered `reviews` + `db_first_v2` log-only corrupt logs; uses `${TMPDIR:-/tmp}/zeopzs-check-all-before.jsonl` and `-o addopts="" -v` | PR-001, PR-002, PR-003 |
+| `E-02`, `E-03`, `V-02`, `V-03` | Collected `incomplete_ids` only via `_query_cache`; passed `-v` without `-o addopts=""` | Also collects `incomplete_ids` on `db_first_v2` (and seeds via `_batch_meta.query(project_context=batch_ctx, id6s=()).incomplete` inside `scan_once()`); uses `-o addopts="" -v` | PR-001, PR-003 |
+| `## Findings` (`F-01`..`F-05`), `## Proposed changes` | Described pre-`db_first_v2` / pre-metadata-v2 Case 1 behavior | Updated with HEAD `49076ed9b` measured `db_first_v2` and metadata-v2 facts | PR-001, PR-002, PR-003 |
+
+#### Issues
+
+| ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
+| --- | --- | --- | --- | --- | --- |
