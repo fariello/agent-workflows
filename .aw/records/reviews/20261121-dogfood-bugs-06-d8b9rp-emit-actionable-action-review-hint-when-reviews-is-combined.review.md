@@ -102,3 +102,86 @@ Checked the plan against all 12 numbered requirements of `.aw/system/workflows/t
 | D2 | What about a Set literally named `reviews`? | Exempt exact `sets` keys | Refuse it too | Spec 25kzda 2.3 puts exact Set id before exact status token | yes |
 | D3 | Which error and exit code? | `DriverError`, exit 2, before any run directory | `EmptyStatusSelection` (exit 0) | Spec 2.3: zero or invalid matches exit 2; exit 0 is reserved for an empty lone `reviews` | yes |
 | D4 | Enforce spec 2.1's one-selector rule for named selectors too? | No; status tokens only | Refuse every multi-selector run | Multi-name runs work and are used; changing that is a contract decision outside this bug | yes |
+
+
+## Round 2
+
+This re-review ran at HEAD `be53ffb4f63e7717986d8e8838ca8495a624dc56` in an isolated runner review-sweep lane worktree after `d8b9rp` was demoted from `approved` to `to-review` (`stale-review`). The target plan `.aw/records/plans/pending/20261121-dogfood-bugs-06-d8b9rp-emit-actionable-action-review-hint-when-reviews-is-combined.ipd.md` was committed and clean at turn start, so no pre-review snapshot commit was needed. Before edits, `aw ipd lint --phase author --agent` returned `clean` (exit 0, 0 findings).
+
+AW-TIER: standard
+
+### Step T
+
+1. Yes, minor: a multi-selector list combining a status token (`reviews`, `review`, `to-review`, `all`) with another selector will now be refused with exit 2 and a host-specific hint instead of failing with a misleading message or matching a filename substring. No CLI flag, JSON schema, or spec contract changes (spec `25kzda` 2.1 already states a new run accepts one selector).
+2. No: the guard operates on selector strings in `agent_workflows/runner_shared.py::expand_selectors` before any run directory, commit, worktree, merge, or sandbox step runs.
+3. No: 4 E-items across 2 task groups and 4 `scope_paths` (one shared function, one new test file, one `CHANGELOG.md` bullet, and the plan file itself).
+4. Yes: `scope_paths` in `.aw/records/meta/d8b9rp.jsonl` (inspected with `aw show d8b9rp`) explicitly lists all 4 files.
+5. No: single status selectors (`["reviews"]`, `["all"]`), named-only lists, and a Set literally named after a status token remain unchanged and pinned by E-02 cases (f)-(h).
+
+`AW-TIER: standard`
+
+### Step R1
+
+- Checked: `agent_workflows/runner_shared.py` (`DriverError` 276, `EmptyStatusSelection` 309, `build_dynamic_manifest` 17531, `expand_selectors` 18555 with `selectors_list` at 18582 and single-token `reviews` branch at 18584, `describe_unresolved_plan_selector` 18968, `STATUS_SELECTOR_TOKENS` 19117, `REVIEW_SELECTOR_TOKENS` 19121, `is_status_selector` 19124, `is_review_selector` 19138, `HostLabels` 39821, `OC_HOST_LABELS` 39946, `AGY_HOST_LABELS` 39965); `agent_workflows/oc_runipd.py::expand_selectors` (1743); `agent_workflows/agy_runipd.py::expand_selectors` (2051); `agent_workflows/cli.py::expand_host_review_argv` (22492); `agent_workflows/result_types.py::CommandResult.to_agent_record` (356-381); `tests/repo_template.py::copy_template_repo` (63); `tests/test_runner_shared.py:58` (`pytestmark = pytest.mark.core`); `tests/test_agy_runipd_cli.py` (`test_main_exit_codes_for_empty_sweep_and_missing_id6` 1956-1975); `tests/test_unresolved_selector_near_match.py`; `CHANGELOG.md` line 7; orchestrator `p2zmjs` (E-06 expected outcome line 65, child table row 06 line 77, Cross-IPD validation line 91 already updated); backlog `bqqhdu`. Ran one read-only in-tempdir CLI probe at `be53ffb4f` confirming `oc_runipd.main(["reviews", "perfopt", "--repo", str(repo), "--prepare-only"])` and `agy_runipd.main` both reach `expand_selectors` and exit 2 with no `runs/` directory created.
+- Found PR-002: `V-04` required `aw sanitize --agent` result record with `status` not `fail`, whereas `aw.agent/v1` emits `"outcome"` (not `"status"`) alongside `"exit"`. Fixed (and added `0 errors` alongside `0 failed` for pytest).
+- Found PR-004: Orchestrator `p2zmjs` has already been updated to reference `runner_shared.py::expand_selectors` and `V-04`, making Deferred item 4 stale; Step 0 and E-02/E-03 carried drifted line numbers (`runner_shared.py` shifted ~360 lines, `cli.py` shifted ~1470 lines, `test_agy_runipd_cli.py` shifted 10 lines); `CHANGELOG.md` heading was shortened. Fixed with symbol-anchored citations and exact heading text.
+
+### Step R2
+
+- Checked: E/V bijection (`E-01`..`E-04` <-> `V-01`..`V-04`), `scope_paths` (4 files in `.aw/records/meta/d8b9rp.jsonl`), `item_dependencies` (`[]`), concrete evidence in every `V-*`, live-artifact/test-count re-derivation (no collected test count or test function name bar), runtime-demonstration reachability (all `V-*` items demand diffs, pytest output, asserted source lines, `make typecheck`, and `aw sanitize --agent`, all reachable by construction), and the execution contract in `## Approval and execution gate`.
+- Found PR-001: `## Approval and execution gate` (line 145) unconditionally instructed `and finalize via aw ipd finalize d8b9rp` (prohibited by R2/S7; must specify conditional runner/executor finalize ownership and forbid hand-rolled `git mv`), omitted resolved-open-questions and never-push clauses, and lacked scope-fence declaration wording (`--scope-reason`/`--scope-ack`). Fixed in place.
+- Found PR-003: `E-01` defined `{others}` as "the remaining selectors" while also saying `{others}` is empty when every selector is a status token (for example `reviews all`), leaving an ambiguity if an executor excluded only `{tok}` instead of all misused status tokens, and hardcoded `'all'` instead of `'{tok}'` for the `all` branch. Fixed by explicitly defining `non_status` as tokens not matching the misused predicate, ordering the empty-`non_status` branch first, and using `REVIEW_SELECTOR_TOKENS` and `'{tok}'` consistently.
+
+### Step R3
+
+- Checked (full form): the guard checks strings from argv against `STATUS_SELECTOR_TOKENS` and `sets` keys, then raises `DriverError` before any filesystem write, run directory, worktree, subprocess, or network call occurs. Echoes only the caller's own selector strings and `HostLabels` command templates.
+- No security finding.
+
+### Step R4
+
+- Checked: correctness against spec `25kzda` 2.1 and 2.3 (exact Set id exempted before status token; `DriverError` exits 2 rather than `EmptyStatusSelection` exit 0), edge cases (uppercase tokens like `REVIEWS`, status token in non-first position, multiple status tokens like `["reviews", "all"]`, Set literally named `reviews`), KISS and right-sizing (4 single-concern E-items across 4 `scope_paths`, one shared guard covering both hosts via `HostLabels`), test tier (`pytestmark = pytest.mark.core`), and spec/doc sync (`CHANGELOG.md` bullet in E-04; no spec edit needed).
+- All R4 issues covered under PR-003 and PR-004 above.
+
+### Proofreading
+
+Checked the plan against all 12 numbered requirements of `.aw/system/workflows/technical-writing/technical-writing.md` and `steps/p-proofread.md` Sections 6.1 and 11.1.
+
+#### Changes
+
+| Location | Old text summary | New text summary | Reason |
+| --- | --- | --- | --- |
+| Goal, E-02, E-03, Step 0, Deferred | Bare module refs and drifted line-number citations (`runner_shared.py:18194/18607/18756`, `cli.py:21023`, `test_agy_runipd_cli.py:1964-1982`) | Durable `path::Symbol` citations throughout | PR-004; Section 11.1 |
+| E-01 | `{others}` ambiguously described as "remaining selectors"; hardcoded `'all'` | Explicitly defines `non_status` (excluding all misused status tokens), orders empty-`non_status` branch first, uses `REVIEW_SELECTOR_TOKENS` and `'{tok}'` | PR-003; technical-writing req 5 |
+| E-04 and V-04 | Shortened `## 2.0.0 (pending)` heading; `V-04` checked `status` not `fail` on `aw sanitize --agent` and `0 failed` only | Exact `CHANGELOG.md` heading; `V-04` checks `"exit": 0` and `"outcome"` not `"fail"` or `"error"`, and `0 failed and 0 errors` | PR-002, PR-004 |
+| Deferred and Scope check | Deferred `p2zmjs` rewording (`Carrier: p2zmjs`) | Removed stale deferral; noted `p2zmjs` already aligns with guard site and `V-04` | PR-004 |
+| Approval and execution gate | Single sentence with unconditional `aw ipd finalize d8b9rp`, missing resolved-OQ, never-push, and scope-fence declaration clauses | Complete 5-bullet execution contract with conditional runner/executor finalize ownership, no hand-rolled `git mv`, scope-fence declaration wording, honesty rule, and never-push | PR-001; R2/S7 execution contract |
+
+#### Issues
+
+| ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
+| --- | --- | --- | --- | --- | --- |
+
+### Step S5
+
+- Checked: the plan has no pre-existing open questions (`None.`). All four review findings (`PR-001`..`PR-004`) had Low remediation risk and were fixed in place from repository evidence. Reversible review decisions are recorded in `### Decisions` below (`D-1`..`D-2`). No human decision is required before approval.
+
+### Step S6
+
+- Re-read the full revised plan after edits. No `E-*`/`V-*` IDs, `scope_paths`, or `item_dependencies` were added or removed, and all cross-references agree. `aw ipd lint --phase review-finalize --agent` exited 0 (`outcome: clean`, 0 findings).
+- `AW-REVIEW: DONE`
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| PR-001 | MEDIUM | IN-SCOPE | R2 / S7 Execution contract | `.aw/records/plans/pending/20261121-dogfood-bugs-06-d8b9rp-emit-actionable-action-review-hint-when-reviews-is-combined.ipd.md:145` `## Approval and execution gate` | Gate unconditionally instructed `aw ipd finalize d8b9rp` (prohibited by R2/S7), omitted resolved-open-questions and never-push clauses, and lacked scope-fence declaration wording (`--scope-reason`/`--scope-ack`). | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Replaced gate prose with a complete 5-bullet execution contract including conditional runner/executor finalize ownership and no hand-rolled `git mv` (recommendation strength: very strong). |
+| PR-002 | MEDIUM | IN-SCOPE | R2 Evidence | `agent_workflows/result_types.py:356` `CommandResult.to_agent_record`; plan `V-04:136` | `V-04` required `aw sanitize --agent` field `status` not `fail`, whereas `aw.agent/v1` emits `"outcome"` (and `"exit"`), not `"status"`; also omitted `0 errors` on neighboring pytest check. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated `V-04` to check `"exit": 0` and `"outcome"` not `"fail"` or `"error"`, and `0 failed and 0 errors` (recommendation strength: very strong). |
+| PR-003 | MEDIUM | IN-SCOPE | R2 / R4 Guard specification | Plan `E-01:40-43` | `E-01` defined `{others}` as "the remaining selectors" while also expecting `{others}` to be empty for `["reviews", "all"]`, risking an implementation that excludes only `{tok}` and suggests `aw oc review all`, and hardcoded `'all'` instead of `'{tok}'`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Explicitly defined `non_status` as tokens not matching the misused predicate, ordered the empty-`non_status` branch first, and used `REVIEW_SELECTOR_TOKENS` and `'{tok}'` consistently (recommendation strength: very strong). |
+| PR-004 | MEDIUM | IN-SCOPE | R1 / R4 Stale deferral & citations | `p2zmjs:65,77,91`; `agent_workflows/runner_shared.py:18555,18968,19117`; `agent_workflows/cli.py:22492`; `CHANGELOG.md:7`; plan `E-02:50`, `E-03:55`, `E-04:60`, `Step 0:67-70`, `Deferred:94-95` | Deferred item 4 claimed `p2zmjs` still named `describe_unresolved_plan_selector` and `V-02` (already updated); multiple line numbers drifted by 10-1470 lines; `CHANGELOG.md` heading was shortened. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Removed stale `p2zmjs` deferral, noted alignment in `## Scope check`, replaced drifted line numbers with `path::Symbol` anchors, and used exact `CHANGELOG.md` heading text (recommendation strength: strong). |
+
+### Decisions
+
+| ID | Question | Chosen | Alternatives considered | Basis | Reversible |
+| --- | --- | --- | --- | --- | --- |
+| D-1 | How should `E-01` compute `{others}` when multiple misused status tokens are passed (for example `["reviews", "all"]` or `["reviews", "to-review", "perfopt"]`)? | Exclude all misused status tokens (`non_status = [s for s in selectors_list if not (s.lower() in STATUS_SELECTOR_TOKENS and s not in sets)]`) | Exclude only the first token `tok` | Excluding only `tok` would leave `"all"` in `{others}` for `["reviews", "all"]`, contradicting `E-01`'s empty-`{others}` rule and suggesting invalid `aw oc review all` | yes |
+| D-2 | Remove the `p2zmjs` rewording entry from `## Deferred / out of scope` now that `p2zmjs` has been updated? | Remove the stale deferred entry and note alignment in `## Scope check` | Keep as `Carrier-Declined` | Verified in `p2zmjs` lines 65, 77, and 91: the orchestrator already names `agent_workflows/runner_shared.py::expand_selectors` and `d8b9rp` (`V-04`) | yes |

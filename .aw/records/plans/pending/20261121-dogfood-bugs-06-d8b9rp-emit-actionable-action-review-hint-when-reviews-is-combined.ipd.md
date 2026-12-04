@@ -1,6 +1,6 @@
 ---
 id: d8b9rp
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/d8b9rp.jsonl; use `aw show d8b9rp`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Refuse a status selector combined with another selector and name the correct review command
@@ -19,7 +19,7 @@ Add one guard at the top of `agent_workflows/runner_shared.py::expand_selectors`
 
 When an operator passes a status selector (`reviews`, `review`, `to-review`, or `all`) together with any other selector to `aw oc run` or `aw agy run`, the run is refused before any queue, session, or run directory exists. The refusal names the token, the other selectors, and the exact command that does what the operator most likely meant, spelled for the host in use.
 
-A status selector picks items by their state rather than by name. Spec `25kzda` 2.1 already says "A new run accepts exactly one selector", and both hosts treat these tokens as status selectors only when they are the sole selector (`runner_shared.is_status_selector`, `len(tokens) == 1`). In any longer list, each token goes through the per-name resolver, where `reviews` is not a plan, Set, or id6, so it falls through to filename-substring matching.
+A status selector picks items by their state rather than by name. Spec `25kzda` 2.1 already says "A new run accepts exactly one selector", and both hosts treat these tokens as status selectors only when they are the sole selector (`agent_workflows/runner_shared.py::is_status_selector`, `len(tokens) == 1`). In any longer list, each token goes through the per-name resolver, where `reviews` is not a plan, Set, or id6, so it falls through to filename-substring matching.
 
 ```mermaid
 flowchart TD
@@ -37,39 +37,39 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: The guard
 
-- [ ] E-01 In `agent_workflows/runner_shared.py::expand_selectors`, immediately after `selectors_list` is built and before the single-token `reviews` branch, add the guard. Let `misused` be the tokens in `selectors_list` whose `.lower()` is in `STATUS_SELECTOR_TOKENS` and that are not an exact key of `sets`. If `len(selectors_list) > 1` and `misused` is not empty, raise `DriverError`. Do not raise `EmptyStatusSelection`, because that class exits 0. The message has this shape, with `{tok}` the first misused token as typed, `{others}` the remaining selectors joined by one space in their original order, and `{cmd}` and `{review}` taken from `labels.command` and `labels.review_command`:
-  - For a review token: `'{tok}' is a status selector and must be the only selector; it was combined with: {others}. To review only those, run: {review} {others} (the same as {cmd} {others} --action review). To review everything awaiting review, run: {review}. No run was started.`
-  - For `all`: `'all' is a status selector and must be the only selector; it was combined with: {others}. To run every actionable pending IPD, run: {cmd} all. To run only the others, run: {cmd} {others}. No run was started.`
-  - If every selector is a status token (for example `reviews all`), `{others}` is empty. Use the message for the first token, ending after `must be the only selector.` and followed by `No run was started.`
+- [ ] E-01 In `agent_workflows/runner_shared.py::expand_selectors`, immediately after `selectors_list` is built and before the single-token `reviews` branch, add the guard. Let `misused` be the tokens in `selectors_list` whose `.lower()` is in `STATUS_SELECTOR_TOKENS` and that are not an exact key of `sets`, and let `non_status` be the tokens in `selectors_list` not matching that misused predicate (preserving their original order). If `len(selectors_list) > 1` and `misused` is not empty, raise `DriverError`. Do not raise `EmptyStatusSelection`, because that class exits 0. The message has this shape, with `{tok}` the first misused token as typed, `{others}` equal to `" ".join(non_status)`, and `{cmd}` and `{review}` taken from `labels.command` and `labels.review_command`:
+  - If `non_status` is empty (every selector is a misused status token, for example `reviews all`): `'{tok}' is a status selector and must be the only selector. No run was started.`
+  - Else if `tok.lower()` is in `REVIEW_SELECTOR_TOKENS`: `'{tok}' is a status selector and must be the only selector; it was combined with: {others}. To review only those, run: {review} {others} (the same as {cmd} {others} --action review). To review everything awaiting review, run: {review}. No run was started.`
+  - Else (`tok.lower() == "all"`): `'{tok}' is a status selector and must be the only selector; it was combined with: {others}. To run every actionable pending IPD, run: {cmd} all. To run only the others, run: {cmd} {others}. No run was started.`
   - Depends on: none
   - Expected outcome: `oc_runipd.expand_selectors(m, ["reviews", "perfopt"])` raises `DriverError` whose message contains `aw oc review perfopt` and `aw oc run perfopt --action review`; the `agy_runipd` call contains `aw agy review perfopt`. A single `["reviews"]` or `["all"]` call and every list without a status token behave exactly as before.
   - Execution state: pending
 
 ### Task group 2: Tests and changelog
 
-- [ ] E-02 Create `tests/test_runner_reviews_selector_hint.py` with `pytestmark = pytest.mark.core`, as in `tests/test_runner_shared.py:58`. Build a small in-memory manifest of the shape `build_dynamic_manifest` returns. Use plan `aaa111` in Set `perfopt` (file `.aw/records/plans/pending/20261121-perfopt-01-aaa111-speed-up.ipd.md`, status `to-review`) and plan `bbb222` in Set `docs` (file `.aw/records/plans/pending/20261121-docs-01-bbb222-to-review-cleanup.ipd.md`, status `to-review`). Parametrize over both hosts (`oc_runipd`, `agy_runipd`) and assert on the raised message. Cases: (a) `["reviews", "perfopt"]`, `["review", "perfopt"]`, and `["REVIEWS", "perfopt"]` refuse with the host's review command and `--action review`; (b) `["to-review", "perfopt"]` refuses, where today it silently returns `['bbb222', 'aaa111']` because `bbb222`'s filename contains `to-review`; (c) `["all", "perfopt"]` refuses with `{cmd} all` and `{cmd} perfopt`; (d) `["perfopt", "reviews"]` (status token second) refuses; (e) `["reviews", "all"]` refuses; (f) `["reviews"]` returns `['aaa111', 'bbb222']` and `["all"]` returns `['aaa111', 'bbb222']`, unchanged; (g) `["perfopt", "docs"]` returns `['aaa111', 'bbb222']`, unchanged; (h) with a third Set literally named `reviews` holding plan `ccc333`, `["reviews", "perfopt"]` returns `['ccc333', 'aaa111']`, unchanged. Pass each call a fresh copy of the manifest, because `expand_selectors` mutates it.
+- [ ] E-02 Create `tests/test_runner_reviews_selector_hint.py` with `pytestmark = pytest.mark.core`, as in `tests/test_runner_shared.py`. Build a small in-memory manifest of the shape `agent_workflows/runner_shared.py::build_dynamic_manifest` returns. Use plan `aaa111` in Set `perfopt` (file `.aw/records/plans/pending/20261121-perfopt-01-aaa111-speed-up.ipd.md`, status `to-review`) and plan `bbb222` in Set `docs` (file `.aw/records/plans/pending/20261121-docs-01-bbb222-to-review-cleanup.ipd.md`, status `to-review`). Parametrize over both hosts (`oc_runipd`, `agy_runipd`) and assert on the raised message. Cases: (a) `["reviews", "perfopt"]`, `["review", "perfopt"]`, and `["REVIEWS", "perfopt"]` refuse with the host's review command and `--action review`; (b) `["to-review", "perfopt"]` refuses, where today it silently returns `['bbb222', 'aaa111']` because `bbb222`'s filename contains `to-review`; (c) `["all", "perfopt"]` refuses with `{cmd} all` and `{cmd} perfopt`; (d) `["perfopt", "reviews"]` (status token second) refuses; (e) `["reviews", "all"]` refuses; (f) `["reviews"]` returns `['aaa111', 'bbb222']` and `["all"]` returns `['aaa111', 'bbb222']`, unchanged; (g) `["perfopt", "docs"]` returns `['aaa111', 'bbb222']`, unchanged; (h) with a third Set literally named `reviews` holding plan `ccc333`, `["reviews", "perfopt"]` returns `['ccc333', 'aaa111']`, unchanged. Pass each call a fresh copy of the manifest, because `expand_selectors` mutates it.
   - Depends on: E-01
   - Expected outcome: All cases pass for both hosts. Before E-01, cases (a) through (e) fail and (f) through (h) pass; the review observed (b), (f), and (h) by hand at `34792ea0b`.
   - Execution state: pending
 
-- [ ] E-03 In the same file, add one CLI test per host. Create a repository with `tests.repo_template.copy_template_repo` and one `to-review` plan in Set `perfopt`, then call `oc_runipd.main(["reviews", "perfopt", "--repo", str(repo), "--prepare-only"])`, and the `agy_runipd.main` equivalent, under `redirect_stdout` and `redirect_stderr`, as `tests/test_agy_runipd_cli.py:1964-1982` does. Assert that the return code is 2, that the output contains the host's review command followed by `perfopt`, that it does not contain `No IPD plan, Set, or file matching` or `Ambiguous filename selector`, and that `repo / ".aw" / "records" / "runs"` does not exist.
+- [ ] E-03 In the same file, add one CLI test per host. Create a repository with `tests/repo_template.py::copy_template_repo` and one `to-review` plan in Set `perfopt`, then call `oc_runipd.main(["reviews", "perfopt", "--repo", str(repo), "--prepare-only"])`, and the `agy_runipd.main` equivalent, under `redirect_stdout` and `redirect_stderr`, as `tests/test_agy_runipd_cli.py` (`test_main_exit_codes_for_empty_sweep_and_missing_id6`) does. Assert that the return code is 2, that the output contains the host's review command followed by `perfopt`, that it does not contain `No IPD plan, Set, or file matching` or `Ambiguous filename selector`, and that `repo / ".aw" / "records" / "runs"` does not exist.
   - Depends on: E-01
   - Expected outcome: Both CLI tests pass.
   - Execution state: pending
 
-- [ ] E-04 Add one bullet to `CHANGELOG.md` under `## 2.0.0 (pending)`, in the existing `- Fixed:` style and with no em or en dashes: `- Fixed: \`aw oc run\` and \`aw agy run\` now refuse a status selector (\`reviews\`, \`review\`, \`to-review\`, \`all\`) combined with another selector, and print the command to use instead, such as \`aw oc review <set>\`. Before, the run failed with a misleading "not found" or "ambiguous" message, or silently queued a plan whose filename contained the word.`
+- [ ] E-04 Add one bullet to `CHANGELOG.md` under `## 2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state`, in the existing `- Fixed:` style and with no em or en dashes: `- Fixed: \`aw oc run\` and \`aw agy run\` now refuse a status selector (\`reviews\`, \`review\`, \`to-review\`, \`all\`) combined with another selector, and print the command to use instead, such as \`aw oc review <set>\`. Before, the run failed with a misleading "not found" or "ambiguous" message, or silently queued a plan whose filename contained the word.`
   - Depends on: E-01
   - Expected outcome: One new bullet exists, and `git diff -- CHANGELOG.md` shows no other change.
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
 
-- `runner_shared.STATUS_SELECTOR_TOKENS` (`{"reviews", "review", "to-review", "all"}`, line 18756) and `REVIEW_SELECTOR_TOKENS` (line 18760) are the shared token sets. `is_status_selector` and `is_review_selector` require `len(tokens) == 1`.
-- Both hosts' `expand_selectors` (`agent_workflows/oc_runipd.py:1742`, `agent_workflows/agy_runipd.py:2050`) are thin wrappers over `runner_shared.expand_selectors` (line 18194). They pass `labels=runner_shared.OC_HOST_LABELS` or `AGY_HOST_LABELS`, whose `command` is `aw oc run` / `aw agy run` and whose `review_command` is `aw oc review` / `aw agy review`. So one guard in the shared function fixes both hosts and can render each host's own commands.
-- The plan's first fix site, `describe_unresolved_plan_selector` (line 18607), is reached only after the filename-substring step finds zero matches (line 18397). Measured at `34792ea0b`: in this repository `reviews` is a substring of 9 plan filenames, `review` of 89, `to-review` of 4, and `all` of 141. Both hosts' `expand_selectors(manifest, ["reviews", "dogfood-bugs"], repo)` raised `Ambiguous filename selector: reviews matches multiple plans: [...]`. That is also what `aw oc run --prepare-only reviews dogfood-bugs` and `aw agy run --prepare-only reviews dogfood-bugs` printed, with exit 2. A fix there would never run in a repository with review-related plan names. The `polyopen` message appeared only because no plan filename there contained `reviews`.
-- `aw <host> review <selector>` is defined as `aw <host> run <selector> --action review` (spec `25kzda` 2.1; `agent_workflows/cli.py::expand_host_review_argv`, line 21023), and passes several selectors through unchanged. So `aw oc review perfopt` is the correct suggestion.
+- `agent_workflows/runner_shared.py::STATUS_SELECTOR_TOKENS` (`frozenset({"reviews", "review", "to-review", "all"})`) and `agent_workflows/runner_shared.py::REVIEW_SELECTOR_TOKENS` (`frozenset({"reviews", "review", "to-review"})`) are the shared token sets. `agent_workflows/runner_shared.py::is_status_selector` and `agent_workflows/runner_shared.py::is_review_selector` require `len(tokens) == 1`.
+- Both hosts' `expand_selectors` (`agent_workflows/oc_runipd.py::expand_selectors`, `agent_workflows/agy_runipd.py::expand_selectors`) are thin wrappers over `agent_workflows/runner_shared.py::expand_selectors`. They pass `labels=runner_shared.OC_HOST_LABELS` or `AGY_HOST_LABELS`, whose `command` is `aw oc run` / `aw agy run` and whose `review_command` is `aw oc review` / `aw agy review`. So one guard in the shared function fixes both hosts and can render each host's own commands.
+- The plan's first fix site, `agent_workflows/runner_shared.py::describe_unresolved_plan_selector`, is reached only after the filename-substring step finds zero matches. Measured at `34792ea0b`: in this repository `reviews` is a substring of 9 plan filenames, `review` of 89, `to-review` of 4, and `all` of 141. Both hosts' `expand_selectors(manifest, ["reviews", "dogfood-bugs"], repo)` raised `Ambiguous filename selector: reviews matches multiple plans: [...]`. That is also what `aw oc run --prepare-only reviews dogfood-bugs` and `aw agy run --prepare-only reviews dogfood-bugs` printed, with exit 2. A fix there would never run in a repository with review-related plan names. The `polyopen` message appeared only because no plan filename there contained `reviews` (re-verified at `be53ffb4f` on a temp repo).
+- `aw <host> review <selector>` is defined as `aw <host> run <selector> --action review` (spec `25kzda` 2.1; `agent_workflows/cli.py::expand_host_review_argv`), and passes several selectors through unchanged. So `aw oc review perfopt` is the correct suggestion.
 - Spec `25kzda` 2.3 puts an exact Set id before an exact status token, so a Set literally named `reviews` must keep resolving as that Set in a list. That is why the guard exempts exact Set ids.
-- A `DriverError` from `expand_selectors` exits 2 before any run directory exists (observed: `aw oc run --prepare-only reviews dogfood-bugs` returned 2). No existing test passes a status token together with another selector to `expand_selectors` or a host `main` (searched `tests/` for both shapes).
+- A `DriverError` from `expand_selectors` exits 2 before any run directory exists (observed at `34792ea0b` and re-verified at `be53ffb4f`). No existing test passes a status token together with another selector to `expand_selectors` or a host `main` (searched `tests/` for both shapes).
 
 ## Findings
 
@@ -89,15 +89,13 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Carrier-Declined: the alias `aw <host> review <selector>` already provides it; the refusal message points there.
 - Enforcing spec `25kzda` 2.1's "exactly one selector" for ordinary names (for example `aw oc run abc123 def456`). The runner accepts several named selectors today, and refusing them would break existing invocations. That divergence between spec and code is a contract decision, not part of this bug.
   - Carrier-Declined: no reported harm; changing it would break working multi-name runs.
-- Changing `describe_unresolved_plan_selector`. After E-01, a status token never reaches it inside a list, and a lone status token never reaches it at all.
+- Changing `agent_workflows/runner_shared.py::describe_unresolved_plan_selector`. After E-01, a status token never reaches it inside a list, and a lone status token never reaches it at all.
   - Carrier-Declined: unreachable for this input once E-01 lands.
-- Rewording orchestrator `p2zmjs`, which names `describe_unresolved_plan_selector` as this child's fix site (E-06 expected outcome, child table row 06) and cites this plan's `V-02` for typecheck (now `V-04`). That file is outside this plan's Scope-Paths (finding F8).
-  - Carrier: p2zmjs
 
 ## Scope check
 
 - Over-scope: none. One guard, one new test module, and one CHANGELOG bullet.
-- Under-scope: corrected at review. The original E-01 changed a function the reported input does not reach in this repository, and it had no test for the silent wrong-plan case. The original Scope-Paths had no user-facing note for a user-visible change. All three are now covered (findings F1, F2, F6).
+- Under-scope: corrected at review. The original E-01 changed a function the reported input does not reach in this repository, and it had no test for the silent wrong-plan case. The original Scope-Paths had no user-facing note for a user-visible change. All three are now covered (findings F1, F2, F6). Orchestrator `p2zmjs` (E-06 expected outcome, child table row 06, and Cross-IPD validation) has already been updated to match this guard site and `V-04`.
 
 ## Required tests / validation
 
@@ -133,7 +131,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pending
 
 - [ ] V-04 validates E-04
-  - Required evidence: Paste `git diff -- CHANGELOG.md` showing exactly one added `- Fixed:` line under `## 2.0.0 (pending)`, with no em or en dash in it. Paste the summary line of `python3 -m pytest -o addopts="" -q tests/test_runner_shared.py tests/test_agy_runipd_cli.py tests/test_unresolved_selector_near_match.py` with 0 failed, `make typecheck` with 0 errors, and the `aw sanitize --agent` result record with status not `fail`.
+  - Required evidence: Paste `git diff -- CHANGELOG.md` showing exactly one added `- Fixed:` line under `## 2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state`, with no em or en dash in it. Paste the summary line of `python3 -m pytest -o addopts="" -q tests/test_runner_shared.py tests/test_agy_runipd_cli.py tests/test_unresolved_selector_near_match.py` with 0 failed and 0 errors, `make typecheck` with 0 errors, and the `aw sanitize --agent` JSONL result record with `"exit": 0` and `"outcome"` not `"fail"` or `"error"`.
   - Observed evidence:
   - Result: pending
 
@@ -142,4 +140,9 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required. Four E-items: one guard in one function, its tests in one new module, and one changelog line.
 
-This plan must reach `approved` before execution. Execute inside an isolated worktree, commit only `Scope-Paths` files via `aw commit d8b9rp -- <paths>`, paste actual command output into each `V-*` Observed evidence block, and finalize via `aw ipd finalize d8b9rp`.
+Execution contract:
+- Approval and open questions: this plan must reach `approved` with all blocking open questions resolved before execution.
+- Scope fence: `Scope-Paths` declares `agent_workflows/runner_shared.py`, `tests/test_runner_reviews_selector_hint.py`, `CHANGELOG.md`, and this plan file. Justify any out-of-scope edit with `--scope-reason` and acknowledge any unmodified declared path with `--scope-ack` at finalize; stop only for genuinely unsafe conditions (such as an unresolvable concurrent-edit conflict or missing prerequisite symbols), not for a scope-boundary question.
+- Honesty and evidence: paste actual runner and command output into each `V-*` Observed evidence block; never claim a check passed without running it.
+- Commits and push: execute inside an isolated worktree, commit path-scoped through `aw commit d8b9rp -- <paths>`, and never push without an explicit human request.
+- Lifecycle transition: every executed plan must complete the `aw ipd finalize d8b9rp` lifecycle transition (never hand-roll `git mv` to `.aw/records/plans/executed/`). When run by a runner (`aw oc run` / `aw agy run`), commit the code changes and updated checklist/evidence and leave `aw ipd finalize d8b9rp` to the runner; when executed standalone outside a runner, run `aw ipd finalize d8b9rp` after all `E-*` and `V-*` items are complete.
