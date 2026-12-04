@@ -28,10 +28,12 @@ import time
 from typing import (
     TYPE_CHECKING,
     Any,
+    Collection,
     Dict,
     FrozenSet,
     Iterable,
     List,
+    Mapping,
     NamedTuple,
     Optional,
     Sequence,
@@ -49,6 +51,7 @@ from agent_workflows import plan_readiness as _plan_read
 from agent_workflows import project_context as _proj_ctx
 
 if TYPE_CHECKING:
+    from agent_workflows import attention as _attention_mod
     from agent_workflows import ipd_lifecycle as _ipd_life
     from agent_workflows import ipd_schema as _ipd_schema
     from agent_workflows import leak_sanitizer as _leak
@@ -56,10 +59,12 @@ if TYPE_CHECKING:
     from agent_workflows import platform_lock as _lock
     from agent_workflows import releases as _releases
     from agent_workflows import research_contract as _res_contract
+    from agent_workflows import research_index as _res_index
     from agent_workflows import review_findings as _rev_findings
 else:
     from agent_workflows._lazy import lazy_module as _lazy_module
 
+    _attention_mod = _lazy_module("agent_workflows.attention")
     _ipd_life = _lazy_module("agent_workflows.ipd_lifecycle")
     _ipd_schema = _lazy_module("agent_workflows.ipd_schema")
     _leak = _lazy_module("agent_workflows.leak_sanitizer")
@@ -67,6 +72,7 @@ else:
     _lock = _lazy_module("agent_workflows.platform_lock")
     _releases = _lazy_module("agent_workflows.releases")
     _res_contract = _lazy_module("agent_workflows.research_contract")
+    _res_index = _lazy_module("agent_workflows.research_index")
     _rev_findings = _lazy_module("agent_workflows.review_findings")
 
 # --------------------------------------------------------------------------------------
@@ -2357,15 +2363,18 @@ LAYOUT_VERSION = "layout_v1"
 #: The loader's own version, folded into the schema hash so that a change to WHAT THE LOADER READS
 #: rebuilds every existing cache (backlog `suth7l`). "log_v1" (cutover, `2k5t16`): the loader reads
 #: `meta/<id6>.jsonl` logs; the bullet-format loader and its `legacy_v*` history moved to
-#: `migrations/m0001_metadata_v2.py`.
-LOADER_VERSION = "log_v1"
+#: `migrations/m0001_metadata_v2.py`. "log_v2" (`0da2wl`): adds incrementally maintained
+#: `body_metrics`, `research_citations`, and `review_staleness_cache` projections plus
+#: `idx_artifacts_path`.
+LOADER_VERSION = "log_v2"
 
-# The 4.5a Table Set as listed in E-08: exactly 26 tables
+# The cache table set (4.5a core + 0da2wl body/citation/staleness projections): 30 tables
 CACHE_TABLES_4_5A: Tuple[str, ...] = (
     "actors",
     "artifact_paths",
     "artifacts",
     "backlog",
+    "body_metrics",
     "dependencies",
     "directories",
     "events",
@@ -2380,9 +2389,11 @@ CACHE_TABLES_4_5A: Tuple[str, ...] = (
     "release",
     "release_gates",
     "research",
+    "research_citations",
     "rev_log_states",
     "rev_mirrors",
     "review_files",
+    "review_staleness_cache",
     "reviews",
     "roadmap",
     "scope_exceptions",
@@ -2631,10 +2642,45 @@ def generate_schema(registry: Optional[Dict[str, Dict[str, FieldDef]]] = None) -
             id6 TEXT,
             status TEXT
         );""",
+            """CREATE TABLE IF NOT EXISTS body_metrics (
+            path TEXT PRIMARY KEY,
+            id6 TEXT,
+            mtime_ns INTEGER,
+            size INTEGER,
+            oqs INTEGER NOT NULL DEFAULT 0,
+            rqs INTEGER NOT NULL DEFAULT 0,
+            exec_checked INTEGER,
+            exec_total INTEGER,
+            valid_checked INTEGER,
+            valid_total INTEGER,
+            has_research_body INTEGER NOT NULL DEFAULT 0,
+            detail_kind TEXT,
+            detail_text TEXT
+        );""",
+            """CREATE TABLE IF NOT EXISTS research_citations (
+            citer_path TEXT NOT NULL,
+            citer_id6 TEXT,
+            target_id6 TEXT NOT NULL,
+            PRIMARY KEY (citer_path, target_id6)
+        );""",
+            """CREATE TABLE IF NOT EXISTS review_staleness_cache (
+            rel_posix TEXT PRIMARY KEY,
+            head_sha TEXT NOT NULL,
+            plan_mtime_ns INTEGER NOT NULL,
+            plan_size INTEGER NOT NULL,
+            log_mtime_ns INTEGER NOT NULL,
+            log_size INTEGER NOT NULL,
+            reviewed_commit TEXT,
+            reasons_json TEXT NOT NULL,
+            question_ids_json TEXT NOT NULL
+        );""",
             # Indexes
+            "CREATE INDEX IF NOT EXISTS idx_artifacts_path ON artifacts(path);",
             "CREATE INDEX IF NOT EXISTS idx_artifacts_status ON artifacts(status);",
             "CREATE INDEX IF NOT EXISTS idx_artifacts_type_status ON artifacts(type, status);",
             "CREATE INDEX IF NOT EXISTS idx_artifacts_set_order ON artifacts(set_id, order_nn);",
+            "CREATE INDEX IF NOT EXISTS idx_body_metrics_id6 ON body_metrics(id6);",
+            "CREATE INDEX IF NOT EXISTS idx_research_citations_target ON research_citations(target_id6);",
             "CREATE INDEX IF NOT EXISTS idx_dependencies_target_id6 ON dependencies(target_id6);",
             "CREATE INDEX IF NOT EXISTS idx_lineage_parent_id6 ON lineage(parent_id6);",
             "CREATE INDEX IF NOT EXISTS idx_graduation_targets_set_id ON graduation_targets(target_set_id);",
@@ -4009,6 +4055,72 @@ def _delete_artifact_projection(conn: sqlite3.Connection, id6: str) -> None:
     conn.execute("DELETE FROM reviews WHERE subject_id6 = ?", (id6,))
 
 
+def _project_artifact_body(
+    conn: sqlite3.Connection,
+    path_str: str,
+    file_id6: Optional[str],
+    st: os.stat_result,
+    text_s: str,
+) -> None:
+    """Project Markdown body metrics and outgoing research citations for ``path_str``.
+
+    Runs inside ``_load_sources`` on already-decoded text whenever a tracked artifact or
+    walkthrough Markdown file is added or modified, inheriting ``files`` table
+    ``(size, mtime_ns)`` invalidation with zero extra file opens.
+    """
+    p_norm = path_str.replace("\\", "/")
+    is_research = p_norm.startswith("research/") or "/research/" in p_norm
+    is_plan = not is_research and (p_norm.startswith("plans/") or "/plans/" in p_norm)
+    is_spec = not is_research and (p_norm.startswith("specs/") or "/specs/" in p_norm)
+    is_backlog = not is_research and (
+        p_norm.startswith("backlog/") or "/backlog/" in p_norm
+    )
+
+    oqs, rqs = _attention_mod.count_question_stats(text_s)
+    if is_plan:
+        exec_prog, valid_prog = _attention_mod._extract_checklist_progress(text_s)
+    else:
+        exec_prog, valid_prog = None, None
+    exec_checked, exec_total = exec_prog if exec_prog is not None else (None, None)
+    valid_checked, valid_total = valid_prog if valid_prog is not None else (None, None)
+    has_rb = 1 if (is_research and _res_index.has_research_body(text_s)) else 0
+    detail_kind, detail_text = _attention_mod._extract_detail(text_s)
+
+    conn.execute(
+        """INSERT OR REPLACE INTO body_metrics (
+            path, id6, mtime_ns, size, oqs, rqs,
+            exec_checked, exec_total, valid_checked, valid_total,
+            has_research_body, detail_kind, detail_text
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (
+            path_str,
+            file_id6,
+            st.st_mtime_ns,
+            st.st_size,
+            int(oqs),
+            int(rqs),
+            exec_checked,
+            exec_total,
+            valid_checked,
+            valid_total,
+            has_rb,
+            detail_kind,
+            detail_text,
+        ),
+    )
+
+    conn.execute("DELETE FROM research_citations WHERE citer_path = ?", (path_str,))
+    if is_plan or is_spec or is_backlog:
+        targets = set(_res_contract.iter_id6_citations(text_s))
+        if targets:
+            conn.executemany(
+                """INSERT OR REPLACE INTO research_citations (
+                    citer_path, citer_id6, target_id6
+                ) VALUES (?, ?, ?)""",
+                [(path_str, file_id6, tid) for tid in sorted(targets)],
+            )
+
+
 def _load_sources(
     conn: sqlite3.Connection,
     changed_sources: List[Dict[str, Any]],
@@ -4130,6 +4242,10 @@ def _load_sources(
                     ).fetchone()
                     prior_role = pr[0] if pr else role
                 conn.execute("DELETE FROM files WHERE path = ?", (path_str,))
+                conn.execute("DELETE FROM body_metrics WHERE path = ?", (path_str,))
+                conn.execute(
+                    "DELETE FROM research_citations WHERE citer_path = ?", (path_str,)
+                )
                 if prior_role == "review":
                     rf = conn.execute(
                         "SELECT subject_id6, review_ref FROM review_files WHERE path = ?",
@@ -4536,6 +4652,7 @@ def _load_sources(
                         load_error,
                     ),
                 )
+                _project_artifact_body(conn, path_str, file_id6, st, text_s)
                 if load_error is not None and file_id6:
                     conn.execute(
                         """INSERT OR IGNORE INTO artifacts (
@@ -4621,21 +4738,36 @@ _RACY_MTIME_WINDOW_NS = 2_000_000_000
 
 def _is_source_stale(
     fpath: Path,
-    prev_info: Optional[Tuple[int, int, str]],
+    prev_info: Optional[Union[Tuple[int, int], Tuple[int, int, str]]],
     force: bool,
     *,
     now_ns: Optional[int] = None,
+    conn: Optional[sqlite3.Connection] = None,
+    stored_rel_path: Optional[str] = None,
 ) -> bool:
     if force or prev_info is None:
         return True
     st_f = fpath.stat()
-    prev_size, prev_mtime_f, prev_digest = prev_info
+    if len(prev_info) == 3:
+        prev_size, prev_mtime_f, prev_digest = prev_info
+    else:
+        prev_size, prev_mtime_f = prev_info
+        prev_digest = None
     if prev_size != st_f.st_size or prev_mtime_f != st_f.st_mtime_ns:
         return True
     # Standard racy-git fast path: when size and mtime_ns match and the file has not been
     # modified within the last 2 seconds, skip re-hashing its full contents on every check.
     if now_ns is not None and (now_ns - st_f.st_mtime_ns) > _RACY_MTIME_WINDOW_NS:
         return False
+    if prev_digest is None:
+        if conn is None or stored_rel_path is None:
+            return True
+        row = conn.execute(
+            "SELECT content_digest FROM files WHERE path = ?", (stored_rel_path,)
+        ).fetchone()
+        if not row or row[0] is None:
+            return True
+        prev_digest = row[0]
     return _compute_digest(fpath) != prev_digest
 
 
@@ -4773,11 +4905,9 @@ def check_freshness(
     known_dirs: Dict[str, int] = dict(
         conn.execute("SELECT path, mtime_ns FROM directories").fetchall()
     )
-    known_files: Dict[str, Tuple[int, int, str]] = {
-        row[0]: (row[1], row[2], row[3])
-        for row in conn.execute(
-            "SELECT path, size, mtime_ns, content_digest FROM files"
-        ).fetchall()
+    known_files: Dict[str, Tuple[int, int]] = {
+        row[0]: (row[1], row[2])
+        for row in conn.execute("SELECT path, size, mtime_ns FROM files").fetchall()
     }
 
     changed_sources: List[Dict[str, Any]] = []
@@ -4850,7 +4980,14 @@ def check_freshness(
                 if not role:
                     continue
 
-                if _is_source_stale(Path(entry.path), known, force, now_ns=now_ns):
+                if _is_source_stale(
+                    Path(entry.path),
+                    known,
+                    force,
+                    now_ns=now_ns,
+                    conn=conn,
+                    stored_rel_path=rel_f,
+                ):
                     changed_sources.append(
                         {
                             "path": rel_f,
@@ -4917,7 +5054,12 @@ def check_freshness(
                         continue
 
                     if _is_source_stale(
-                        fpath, known_files.get(rel_f), force, now_ns=now_ns
+                        fpath,
+                        known_files.get(rel_f),
+                        force,
+                        now_ns=now_ns,
+                        conn=conn,
+                        stored_rel_path=rel_f,
                     ):
                         changed_sources.append(
                             {
@@ -5010,11 +5152,9 @@ def check_freshness(
         fresh_dirs: Dict[str, int] = dict(
             conn.execute("SELECT path, mtime_ns FROM directories").fetchall()
         )
-        fresh_files: Dict[str, Tuple[int, int, str]] = {
-            row[0]: (row[1], row[2], row[3])
-            for row in conn.execute(
-                "SELECT path, size, mtime_ns, content_digest FROM files"
-            ).fetchall()
+        fresh_files: Dict[str, Tuple[int, int]] = {
+            row[0]: (row[1], row[2])
+            for row in conn.execute("SELECT path, size, mtime_ns FROM files").fetchall()
         }
         remaining_dirs = [
             (d_path, m_ns)
@@ -5031,7 +5171,12 @@ def check_freshness(
             else:
                 abs_p = source_path(p_str, records_root, scan_repo)
                 if not abs_p.exists() or _is_source_stale(
-                    abs_p, fresh_files.get(p_str), force, now_ns=now_ns_locked
+                    abs_p,
+                    fresh_files.get(p_str),
+                    force,
+                    now_ns=now_ns_locked,
+                    conn=conn,
+                    stored_rel_path=p_str,
                 ):
                     remaining_sources.append(src)
         if remaining_dirs or remaining_sources:
@@ -5744,6 +5889,121 @@ def history(id6: str, *, project_context: Any = None) -> List[Dict[str, Any]]:
             conn.close()
 
 
+_ORIGINAL_READ = read
+_ORIGINAL_HISTORY = history
+
+
+def last_history_batch(
+    id6s: Collection[str],
+    *,
+    project_context: Any = None,
+    states: Optional[Mapping[str, State]] = None,
+) -> Dict[str, Tuple[Optional[str], Optional[str]]]:
+    """Return post-cutover ``(last_history_at, precision)`` for a batch of artifact IDs.
+
+    Resolves the newest post-cutover event (``append != 0`` and
+    ``op NOT IN ('legacy', 'checkpoint')``) for each ID from the SQLite ``events`` table in
+    chunks of 500 IDs, falling back to ``last_history_day`` (from ``states`` or ``artifacts``)
+    with precision ``"day"`` and returning ``(None, None)`` for absent or unknown IDs without
+    raising. When ``artifact_meta.history`` or ``artifact_meta.read`` is monkeypatched,
+    delegates to :func:`last_history` per valid ``id6``.
+    """
+    if not id6s:
+        return {}
+    unique_ids: Tuple[str, ...] = (
+        (id6s,) if isinstance(id6s, str) else tuple(dict.fromkeys(id6s))
+    )
+    if not unique_ids:
+        return {}
+
+    if history is not _ORIGINAL_HISTORY or read is not _ORIGINAL_READ:
+        out_patched: Dict[str, Tuple[Optional[str], Optional[str]]] = {}
+        for id6 in unique_ids:
+            if not isinstance(id6, str) or not _core.ID6_RE.fullmatch(id6):
+                out_patched[id6] = (None, None)
+                continue
+            st_arg = states.get(id6) if states is not None else None
+            try:
+                out_patched[id6] = last_history(
+                    id6, project_context=project_context, state=st_arg
+                )
+            except ValueError:
+                out_patched[id6] = (None, None)
+        return out_patched
+
+    ctx = project_context or _proj_ctx.resolve_project_context()
+    records_root = Path(ctx.logical_roots["records"])
+    state_root = Path(ctx.logical_roots["state"])
+    scan_repo = _scan_repo_root(ctx, records_root)
+    cache_key = _scan_root_key(records_root, state_root)
+    conn, should_close = _open_for_read(records_root, state_root, cache_key=cache_key)
+    try:
+        _maybe_check_freshness(
+            conn,
+            records_root,
+            state_root,
+            project_context=ctx,
+            repo_root=scan_repo,
+            cache_key=cache_key,
+        )
+
+        result: Dict[str, Tuple[Optional[str], Optional[str]]] = {}
+        valid_ids = [
+            i for i in unique_ids if isinstance(i, str) and _core.ID6_RE.fullmatch(i)
+        ]
+        for idx in range(0, len(valid_ids), _SQLITE_IN_CHUNK_SIZE):
+            chunk = valid_ids[idx : idx + _SQLITE_IN_CHUNK_SIZE]
+            placeholders = ", ".join("?" for _ in chunk)
+            rows = conn.execute(
+                f"""SELECT id6, at
+                    FROM events
+                    WHERE id6 IN ({placeholders})
+                      AND (append IS NULL OR append != 0)
+                      AND (op IS NULL OR op NOT IN ('legacy', 'checkpoint'))
+                      AND at IS NOT NULL
+                    ORDER BY id6, seq DESC""",
+                chunk,
+            ).fetchall()
+            for r_id6, at_val in rows:
+                if r_id6 in result:
+                    continue
+                if isinstance(at_val, str) and _RFC3339_RE.match(at_val):
+                    result[r_id6] = (at_val, "time")
+
+        need_artifact_lookup: List[str] = []
+        for id6 in valid_ids:
+            if id6 in result:
+                continue
+            if states is not None and id6 in states:
+                day = getattr(states[id6], "last_history_day", None)
+                if isinstance(day, str) and day:
+                    result[id6] = (day, "day")
+                else:
+                    result[id6] = (None, None)
+            else:
+                need_artifact_lookup.append(id6)
+
+        for idx in range(0, len(need_artifact_lookup), _SQLITE_IN_CHUNK_SIZE):
+            chunk = need_artifact_lookup[idx : idx + _SQLITE_IN_CHUNK_SIZE]
+            placeholders = ", ".join("?" for _ in chunk)
+            rows = conn.execute(
+                f"""SELECT id6, last_history_day
+                    FROM artifacts
+                    WHERE id6 IN ({placeholders}) AND valid = 1""",
+                chunk,
+            ).fetchall()
+            for r_id6, day in rows:
+                if isinstance(day, str) and day:
+                    result[r_id6] = (day, "day")
+
+        for id6 in unique_ids:
+            result.setdefault(id6, (None, None))
+        return result
+    finally:
+        if should_close:
+            conn.close()
+
+
 def resolve(
     path_or_id6: Union[str, Path], *, project_context: Any = None
 ) -> Optional[str]:
@@ -5812,8 +6072,15 @@ def query(
       - ``status`` / ``statuses``: exact status or sequence of status strings matching
         ``a.status`` or ``a.legacy_raw_status`` (an empty ``statuses`` sequence
         short-circuits to an empty ``QueryResult``).
+      - ``status_not``: collection of excluded status strings; omitted when empty, otherwise
+        applies ``(a.status IS NULL OR a.status NOT IN (?, ...))``.
+      - ``disposition`` / ``dispositions``: exact ``a.disposition`` match or collection of
+        disposition strings (an empty ``dispositions`` collection short-circuits to an empty
+        ``QueryResult``).
       - ``set_id`` / ``set``: exact ``a.set_id`` match; pass ``match_legacy_raw_set=True``
         to match ``(a.set_id = ? OR a.legacy_raw_set = ?)``.
+      - ``set_ids``: collection of ``set_id`` strings (deduplicated; an empty collection
+        short-circuits to an empty ``QueryResult``; chunked at 500 parameters per SQL query).
       - ``order_nn`` / ``order``: exact integer order match.
       - ``path``: exact path lookup in ``artifact_paths``.
       - ``path_contains``: non-empty case-sensitive substring match via ``INSTR(a.path, ?) > 0``.
@@ -5902,6 +6169,42 @@ def query(
             params.extend(statuses_list)
             params.extend(statuses_list)
 
+        if "status_not" in filters and filters["status_not"] is not None:
+            raw_snot = filters["status_not"]
+            snot_list = (
+                [raw_snot]
+                if isinstance(raw_snot, str)
+                else list(dict.fromkeys(raw_snot))
+            )
+            if snot_list:
+                for i in range(0, len(snot_list), _SQLITE_IN_CHUNK_SIZE):
+                    chunk = snot_list[i : i + _SQLITE_IN_CHUNK_SIZE]
+                    placeholders = ", ".join("?" for _ in chunk)
+                    where_clauses.append(
+                        f"(a.status IS NULL OR a.status NOT IN ({placeholders}))"
+                    )
+                    params.extend(chunk)
+
+        if "disposition" in filters and filters["disposition"] is not None:
+            where_clauses.append("a.disposition = ?")
+            params.append(filters["disposition"])
+
+        if "dispositions" in filters and filters["dispositions"] is not None:
+            raw_disps = filters["dispositions"]
+            disps_list = (
+                [raw_disps]
+                if isinstance(raw_disps, str)
+                else list(dict.fromkeys(raw_disps))
+            )
+            if not disps_list:
+                incomplete_rows = conn.execute(
+                    "SELECT id6 FROM artifacts WHERE valid = 0"
+                ).fetchall()
+                return QueryResult([], [ir[0] for ir in incomplete_rows])
+            placeholders = ", ".join("?" for _ in disps_list)
+            where_clauses.append(f"a.disposition IN ({placeholders})")
+            params.extend(disps_list)
+
         match_legacy_raw_set = bool(filters.get("match_legacy_raw_set", False))
         if "set_id" in filters or "set" in filters:
             set_val = filters["set_id"] if "set_id" in filters else filters["set"]
@@ -5911,6 +6214,20 @@ def query(
             else:
                 where_clauses.append("a.set_id = ?")
                 params.append(set_val)
+
+        set_ids_tuple: Optional[Tuple[str, ...]] = None
+        if "set_ids" in filters and filters["set_ids"] is not None:
+            raw_set_ids = filters["set_ids"]
+            set_ids_tuple = (
+                (raw_set_ids,)
+                if isinstance(raw_set_ids, str)
+                else tuple(sorted(set(raw_set_ids)))
+            )
+            if not set_ids_tuple:
+                incomplete_rows = conn.execute(
+                    "SELECT id6 FROM artifacts WHERE valid = 0"
+                ).fetchall()
+                return QueryResult([], [ir[0] for ir in incomplete_rows])
 
         if "order_nn" in filters:
             where_clauses.append("a.order_nn = ?")
@@ -5975,70 +6292,97 @@ def query(
             if from_backlog_tuple is not None
             else [None]
         )
+        set_chunk_size = (
+            _SQLITE_IN_CHUNK_SIZE // 2
+            if match_legacy_raw_set
+            else _SQLITE_IN_CHUNK_SIZE
+        )
+        set_id_chunks: List[Optional[Tuple[str, ...]]] = (
+            [
+                set_ids_tuple[i : i + set_chunk_size]
+                for i in range(0, len(set_ids_tuple), set_chunk_size)
+            ]
+            if set_ids_tuple is not None
+            else [None]
+        )
         select_kw = "SELECT DISTINCT" if from_backlog_tuple is not None else "SELECT"
         from_sql = (
             "FROM artifacts a JOIN lineage l ON l.child_id6 = a.id6"
             if from_backlog_tuple is not None
             else "FROM artifacts a"
         )
-        multi_chunk = len(id6_chunks) * len(fb_chunks) > 1
+        multi_chunk = len(id6_chunks) * len(fb_chunks) * len(set_id_chunks) > 1
         states: List[State] = []
         seen_id6s: Optional[Set[str]] = set() if multi_chunk else None
 
         for id6_chunk in id6_chunks:
             for fb_chunk in fb_chunks:
-                chunk_where = list(where_clauses)
-                chunk_params = list(params)
-                if id6_chunk is not None:
-                    placeholders = ", ".join("?" for _ in id6_chunk)
-                    chunk_where.append(f"a.id6 IN ({placeholders})")
-                    chunk_params.extend(id6_chunk)
-                if fb_chunk is not None:
-                    placeholders = ", ".join("?" for _ in fb_chunk)
-                    chunk_where.append(
-                        f"l.relation = 'from_backlog' AND l.parent_id6 IN ({placeholders})"
-                    )
-                    chunk_params.extend(fb_chunk)
-                where_sql = f"WHERE {' AND '.join(chunk_where)}" if chunk_where else ""
-                order_sql = (
-                    "" if multi_chunk else "ORDER BY a.set_id, a.order_nn, a.id6"
-                )
-                sql = f"""{select_kw} a.id6, a.type, a.path, a.disposition, a.status, a.title, a.short_description,
-                                 a.set_id, a.order_nn, a.filename_date, a.created_day, a.created_at, a.updated_at,
-                                 a.last_history_day, a.last_seq, a.valid, a.defect, a.id_derived,
-                                 a.legacy_raw_status, a.legacy_raw_set
-                          {from_sql}
-                          {where_sql}
-                          {order_sql}"""
-                for r in conn.execute(sql, chunk_params).fetchall():
-                    if seen_id6s is not None:
-                        if r[0] in seen_id6s:
-                            continue
-                        seen_id6s.add(r[0])
-                    states.append(
-                        State(
-                            id6=r[0],
-                            type=r[1],
-                            path=r[2],
-                            disposition=r[3],
-                            status=r[4],
-                            title=r[5],
-                            short_description=r[6],
-                            set_id=r[7],
-                            order_nn=r[8],
-                            filename_date=r[9],
-                            created_day=r[10],
-                            created_at=r[11],
-                            updated_at=r[12],
-                            last_history_day=r[13],
-                            last_seq=r[14],
-                            valid=r[15],
-                            defect=r[16],
-                            id_derived=bool(r[17]),
-                            legacy_raw_status=r[18],
-                            legacy_raw_set=r[19],
+                for set_id_chunk in set_id_chunks:
+                    chunk_where = list(where_clauses)
+                    chunk_params = list(params)
+                    if id6_chunk is not None:
+                        placeholders = ", ".join("?" for _ in id6_chunk)
+                        chunk_where.append(f"a.id6 IN ({placeholders})")
+                        chunk_params.extend(id6_chunk)
+                    if fb_chunk is not None:
+                        placeholders = ", ".join("?" for _ in fb_chunk)
+                        chunk_where.append(
+                            f"l.relation = 'from_backlog' AND l.parent_id6 IN ({placeholders})"
                         )
+                        chunk_params.extend(fb_chunk)
+                    if set_id_chunk is not None:
+                        placeholders = ", ".join("?" for _ in set_id_chunk)
+                        if match_legacy_raw_set:
+                            chunk_where.append(
+                                f"(a.set_id IN ({placeholders}) OR a.legacy_raw_set IN ({placeholders}))"
+                            )
+                            chunk_params.extend(set_id_chunk)
+                            chunk_params.extend(set_id_chunk)
+                        else:
+                            chunk_where.append(f"a.set_id IN ({placeholders})")
+                            chunk_params.extend(set_id_chunk)
+                    where_sql = (
+                        f"WHERE {' AND '.join(chunk_where)}" if chunk_where else ""
                     )
+                    order_sql = (
+                        "" if multi_chunk else "ORDER BY a.set_id, a.order_nn, a.id6"
+                    )
+                    sql = f"""{select_kw} a.id6, a.type, a.path, a.disposition, a.status, a.title, a.short_description,
+                                     a.set_id, a.order_nn, a.filename_date, a.created_day, a.created_at, a.updated_at,
+                                     a.last_history_day, a.last_seq, a.valid, a.defect, a.id_derived,
+                                     a.legacy_raw_status, a.legacy_raw_set
+                              {from_sql}
+                              {where_sql}
+                              {order_sql}"""
+                    for r in conn.execute(sql, chunk_params).fetchall():
+                        if seen_id6s is not None:
+                            if r[0] in seen_id6s:
+                                continue
+                            seen_id6s.add(r[0])
+                        states.append(
+                            State(
+                                id6=r[0],
+                                type=r[1],
+                                path=r[2],
+                                disposition=r[3],
+                                status=r[4],
+                                title=r[5],
+                                short_description=r[6],
+                                set_id=r[7],
+                                order_nn=r[8],
+                                filename_date=r[9],
+                                created_day=r[10],
+                                created_at=r[11],
+                                updated_at=r[12],
+                                last_history_day=r[13],
+                                last_seq=r[14],
+                                valid=r[15],
+                                defect=r[16],
+                                id_derived=bool(r[17]),
+                                legacy_raw_status=r[18],
+                                legacy_raw_set=r[19],
+                            )
+                        )
 
         if multi_chunk and states:
             states.sort(
@@ -6152,6 +6496,352 @@ def query_lineage(
             }
             for r in rows
         ]
+    finally:
+        if should_close:
+            conn.close()
+
+
+class BodyMetrics(NamedTuple):
+    """Cached Markdown body metrics projected in the SQLite ``body_metrics`` table."""
+
+    path: str
+    id6: Optional[str]
+    mtime_ns: Optional[int]
+    size: Optional[int]
+    oqs: int
+    rqs: int
+    exec_progress: Optional[Tuple[int, int]]
+    valid_progress: Optional[Tuple[int, int]]
+    has_research_body: bool
+    detail_kind: Optional[str]
+    detail_text: Optional[str]
+
+
+def _row_to_body_metrics(row: Tuple[Any, ...]) -> BodyMetrics:
+    exec_prog = (
+        (int(row[6]), int(row[7]))
+        if (row[6] is not None and row[7] is not None)
+        else None
+    )
+    valid_prog = (
+        (int(row[8]), int(row[9]))
+        if (row[8] is not None and row[9] is not None)
+        else None
+    )
+    return BodyMetrics(
+        path=row[0],
+        id6=row[1],
+        mtime_ns=row[2],
+        size=row[3],
+        oqs=int(row[4] or 0),
+        rqs=int(row[5] or 0),
+        exec_progress=exec_prog,
+        valid_progress=valid_prog,
+        has_research_body=bool(row[10]),
+        detail_kind=row[11],
+        detail_text=row[12],
+    )
+
+
+def body_metrics_batch(
+    *,
+    paths: Optional[Collection[str]] = None,
+    id6s: Optional[Collection[str]] = None,
+    project_context: Any = None,
+) -> Dict[str, BodyMetrics]:
+    """Return cached :class:`BodyMetrics` rows keyed by stored ``path`` or by ``id6``.
+
+    Supply either ``paths`` or ``id6s`` (passing both raises ``ValueError``). Returns ``{}``
+    immediately without opening SQLite when both inputs are omitted or the supplied collection
+    is empty. Lookups are chunked at 500 parameters using parameterized ``?`` placeholders.
+    """
+    if paths is not None and id6s is not None:
+        raise ValueError("body_metrics_batch accepts either paths or id6s, not both")
+    if paths is None and id6s is None:
+        return {}
+
+    by_path = paths is not None
+    raw_keys = paths if by_path else id6s
+    assert raw_keys is not None
+    keys: Tuple[str, ...] = (
+        (raw_keys,)
+        if isinstance(raw_keys, str)
+        else tuple(dict.fromkeys(k for k in raw_keys if k))
+    )
+    if not keys:
+        return {}
+
+    ctx = project_context or _proj_ctx.resolve_project_context()
+    records_root = Path(ctx.logical_roots["records"])
+    state_root = Path(ctx.logical_roots["state"])
+    scan_repo = _scan_repo_root(ctx, records_root)
+    cache_key = _scan_root_key(records_root, state_root)
+    conn, should_close = _open_for_read(records_root, state_root, cache_key=cache_key)
+    try:
+        _maybe_check_freshness(
+            conn,
+            records_root,
+            state_root,
+            project_context=ctx,
+            repo_root=scan_repo,
+            cache_key=cache_key,
+        )
+        out: Dict[str, BodyMetrics] = {}
+        col = "path" if by_path else "id6"
+        order_sql = "" if by_path else " ORDER BY path"
+        for idx in range(0, len(keys), _SQLITE_IN_CHUNK_SIZE):
+            chunk = keys[idx : idx + _SQLITE_IN_CHUNK_SIZE]
+            placeholders = ", ".join("?" for _ in chunk)
+            rows = conn.execute(
+                f"""SELECT path, id6, mtime_ns, size, oqs, rqs,
+                           exec_checked, exec_total, valid_checked, valid_total,
+                           has_research_body, detail_kind, detail_text
+                    FROM body_metrics
+                    WHERE {col} IN ({placeholders}){order_sql}""",
+                chunk,
+            ).fetchall()
+            for r in rows:
+                bm = _row_to_body_metrics(r)
+                if by_path:
+                    out[bm.path] = bm
+                elif bm.id6 is not None and bm.id6 not in out:
+                    out[bm.id6] = bm
+        return out
+    finally:
+        if should_close:
+            conn.close()
+
+
+def query_research_citations(
+    candidate_ids: Optional[Collection[str]] = None,
+    *,
+    project_context: Any = None,
+) -> Set[str]:
+    """Return research ``id6`` values cited by executed plans, implemented specs, or done backlog items.
+
+    Uses an indexed join between ``research_citations`` and ``artifacts`` (via
+    ``idx_research_citations_target`` and ``idx_artifacts_path``) so status transitions on
+    existing Markdown files become visible immediately without re-reading Markdown bodies.
+    Returns ``set()`` immediately when ``candidate_ids`` is provided and empty.
+    """
+    cand_tuple: Optional[Tuple[str, ...]] = None
+    if candidate_ids is not None:
+        cand_tuple = (
+            (candidate_ids,)
+            if isinstance(candidate_ids, str)
+            else tuple(sorted(set(c for c in candidate_ids if c)))
+        )
+        if not cand_tuple:
+            return set()
+
+    ctx = project_context or _proj_ctx.resolve_project_context()
+    records_root = Path(ctx.logical_roots["records"])
+    state_root = Path(ctx.logical_roots["state"])
+    scan_repo = _scan_repo_root(ctx, records_root)
+    cache_key = _scan_root_key(records_root, state_root)
+    conn, should_close = _open_for_read(records_root, state_root, cache_key=cache_key)
+    try:
+        _maybe_check_freshness(
+            conn,
+            records_root,
+            state_root,
+            project_context=ctx,
+            repo_root=scan_repo,
+            cache_key=cache_key,
+        )
+        base_sql = """SELECT DISTINCT rc.target_id6
+                      FROM research_citations rc
+                      JOIN artifacts a ON a.path = rc.citer_path
+                      WHERE a.valid = 1
+                        AND (
+                            (a.type = 'ipd' AND (
+                                a.disposition = 'executed'
+                                OR a.path LIKE 'plans/executed/%'
+                                OR a.path LIKE '%/plans/executed/%'
+                            ))
+                            OR (a.type = 'spec' AND a.status = 'implemented')
+                            OR (a.type = 'backlog' AND (
+                                a.status = 'done'
+                                OR a.path LIKE 'backlog/done/%'
+                                OR a.path LIKE '%/backlog/done/%'
+                            ))
+                        )"""
+        cited: Set[str] = set()
+        if cand_tuple is None:
+            for (tid,) in conn.execute(base_sql).fetchall():
+                if tid:
+                    cited.add(tid)
+        else:
+            for idx in range(0, len(cand_tuple), _SQLITE_IN_CHUNK_SIZE):
+                chunk = cand_tuple[idx : idx + _SQLITE_IN_CHUNK_SIZE]
+                placeholders = ", ".join("?" for _ in chunk)
+                rows = conn.execute(
+                    f"{base_sql} AND rc.target_id6 IN ({placeholders})", chunk
+                ).fetchall()
+                for (tid,) in rows:
+                    if tid:
+                        cited.add(tid)
+        return cited
+    finally:
+        if should_close:
+            conn.close()
+
+
+def _open_existing_staleness_db(
+    project_context: Any,
+) -> Tuple[Optional[sqlite3.Connection], bool]:
+    """Open or reuse an already-existing on-disk ``index.db`` for ``review_staleness_cache``.
+
+    Never creates ``.aw/state/`` or ``index.db``. Returns ``(None, False)`` when in-memory
+    cache mode is forced, ``index.db`` does not exist, or SQLite cannot open the file.
+    """
+    if _FORCE_IN_MEMORY.get():
+        return None, False
+    ctx = project_context or _proj_ctx.resolve_project_context()
+    records_root = Path(ctx.logical_roots["records"])
+    state_root = Path(ctx.logical_roots["state"])
+    db_path = state_root / "index.db"
+    if not db_path.is_file():
+        return None, False
+
+    conns_map = _SCAN_ONCE_CONNS.get()
+    if conns_map is not None:
+        key = _scan_root_key(records_root, state_root)
+        existing = conns_map.get(key)
+        if existing is not None:
+            existing_file = _db_file_path(existing)
+            if existing_file is not None:
+                with contextlib.suppress(OSError):
+                    if os.path.realpath(str(existing_file)) == os.path.realpath(
+                        str(db_path)
+                    ):
+                        return existing, False
+
+    try:
+        conn = sqlite3.connect(str(db_path), timeout=_SQLITE_CONNECT_TIMEOUT)
+        conn.execute(f"PRAGMA busy_timeout={_SQLITE_BUSY_TIMEOUT_MS};")
+        return conn, True
+    except (sqlite3.Error, OSError):
+        return None, False
+
+
+def read_review_staleness_cache(
+    rel_paths: Sequence[str],
+    *,
+    project_context: Any = None,
+) -> Dict[str, Dict[str, Any]]:
+    """Read cached ``review_staleness_cache`` rows for ``rel_paths`` from an existing ``index.db``.
+
+    Short-circuits to ``{}`` when ``rel_paths`` is empty, chunks lookups at 500 parameters,
+    never creates ``.aw/state/`` or ``index.db``, and fails open to ``{}`` on SQLite or
+    read-only filesystem errors.
+    """
+    if not rel_paths:
+        return {}
+    unique_paths: Tuple[str, ...] = (
+        (rel_paths,)
+        if isinstance(rel_paths, str)
+        else tuple(dict.fromkeys(p for p in rel_paths if p))
+    )
+    if not unique_paths:
+        return {}
+
+    conn, should_close = _open_existing_staleness_db(project_context)
+    if conn is None:
+        return {}
+    try:
+        out: Dict[str, Dict[str, Any]] = {}
+        for idx in range(0, len(unique_paths), _SQLITE_IN_CHUNK_SIZE):
+            chunk = unique_paths[idx : idx + _SQLITE_IN_CHUNK_SIZE]
+            placeholders = ", ".join("?" for _ in chunk)
+            rows = conn.execute(
+                f"""SELECT rel_posix, head_sha, plan_mtime_ns, plan_size,
+                           log_mtime_ns, log_size, reviewed_commit,
+                           reasons_json, question_ids_json
+                    FROM review_staleness_cache
+                    WHERE rel_posix IN ({placeholders})""",
+                chunk,
+            ).fetchall()
+            for r in rows:
+                out[r[0]] = {
+                    "rel_posix": r[0],
+                    "head_sha": r[1],
+                    "plan_mtime_ns": r[2],
+                    "plan_size": r[3],
+                    "log_mtime_ns": r[4],
+                    "log_size": r[5],
+                    "reviewed_commit": r[6],
+                    "reasons_json": r[7],
+                    "question_ids_json": r[8],
+                }
+        return out
+    except (sqlite3.Error, OSError):
+        return {}
+    finally:
+        if should_close:
+            conn.close()
+
+
+def write_review_staleness_cache(
+    entries: Sequence[Mapping[str, Any]],
+    *,
+    project_context: Any = None,
+) -> None:
+    """Persist ``review_staleness_cache`` rows into an existing writable ``index.db``.
+
+    Short-circuits immediately when ``entries`` is empty, never creates ``.aw/state/`` or
+    ``index.db``, and silently no-ops on ``sqlite3.OperationalError`` or read-only filesystems.
+    """
+    if not entries:
+        return
+    conn, should_close = _open_existing_staleness_db(project_context)
+    if conn is None:
+        return
+    try:
+        rows_to_write = [
+            (
+                str(e["rel_posix"]),
+                str(e["head_sha"]),
+                int(e["plan_mtime_ns"]),
+                int(e["plan_size"]),
+                int(e["log_mtime_ns"]),
+                int(e["log_size"]),
+                e.get("reviewed_commit"),
+                str(e["reasons_json"]),
+                str(e["question_ids_json"]),
+            )
+            for e in entries
+        ]
+        with conn:
+            conn.executemany(
+                """INSERT OR REPLACE INTO review_staleness_cache (
+                    rel_posix, head_sha, plan_mtime_ns, plan_size,
+                    log_mtime_ns, log_size, reviewed_commit,
+                    reasons_json, question_ids_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                rows_to_write,
+            )
+    except (sqlite3.Error, OSError):
+        return
+    finally:
+        if should_close:
+            conn.close()
+
+
+def clear_review_staleness_cache_rows(*, project_context: Any = None) -> None:
+    """Delete all rows from ``review_staleness_cache`` in an existing writable ``index.db``.
+
+    Never creates ``.aw/state/`` or ``index.db``, and silently no-ops on SQLite or read-only
+    filesystem errors.
+    """
+    conn, should_close = _open_existing_staleness_db(project_context)
+    if conn is None:
+        return
+    try:
+        with conn:
+            conn.execute("DELETE FROM review_staleness_cache")
+    except (sqlite3.Error, OSError):
+        return
     finally:
         if should_close:
             conn.close()
