@@ -25,14 +25,14 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Preserve IPD Concern and Scope bullets in the codemod
 
-- [ ] E-01 Update `tools/fixture_codemod.py::_plan_site` where `norm in ("concern", "scope") and inferred_type == "ipd"` so it maps `norm` to canonical key `"Concern"` or `"Scope"` and sets `raw_fields_code[canon_label] = vexpr.code` before continuing. Do not set `has_invalid_input = True` for `Concern` or `Scope`, so valid IPD fixtures stay `rewrite_class == "standard"` while any invalid sibling field (such as `- Status: EXECUTED`) still sets `has_invalid_input = True` and coexists in `raw_fields`. Replace the branch's comment `# Template-owned IPD skeleton bullets (not in REGISTRY["ipd"]).` with one stating that `Concern` and `Scope` are body sections (not in `REGISTRY["ipd"]`) and travel through `raw_fields` so `RecordBuilder.plan` preserves them as `## Concern` and `## Scope` sections. Confirm `tools/fixture_codemod.py::F01_PATTERN` and non-IPD handling remain unchanged: a `- Concern:` bullet on a spec still refuses with `unsupported-shape` ("unknown field 'Concern' for record type 'spec'").
+- [x] E-01 Update `tools/fixture_codemod.py::_plan_site` where `norm in ("concern", "scope") and inferred_type == "ipd"` so it maps `norm` to canonical key `"Concern"` or `"Scope"` and sets `raw_fields_code[canon_label] = vexpr.code` before continuing. Do not set `has_invalid_input = True` for `Concern` or `Scope`, so valid IPD fixtures stay `rewrite_class == "standard"` while any invalid sibling field (such as `- Status: EXECUTED`) still sets `has_invalid_input = True` and coexists in `raw_fields`. Replace the branch's comment `# Template-owned IPD skeleton bullets (not in REGISTRY["ipd"]).` with one stating that `Concern` and `Scope` are body sections (not in `REGISTRY["ipd"]`) and travel through `raw_fields` so `RecordBuilder.plan` preserves them as `## Concern` and `## Scope` sections. Confirm `tools/fixture_codemod.py::F01_PATTERN` and non-IPD handling remain unchanged: a `- Concern:` bullet on a spec still refuses with `unsupported-shape` ("unknown field 'Concern' for record type 'spec'").
   - Depends on: none
   - Expected outcome: `tools/fixture_codemod.py::_plan_site` emits `raw_fields={'Concern': ..., 'Scope': ...}` (for static strings, mixed f-strings, single-placeholder f-strings, and lowercase `- concern:`/`- scope:` bullets) with `rewrite_class == "standard"`, so `tests/record_builder.py::RecordBuilder.plan` renders `## Concern` and `## Scope` body sections ahead of `## Goal` via `tests/record_builder.py::_apply_raw_fields_to_text` and `tests/record_builder.py::_upsert_body_section_before_goal`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Add behavioral fixture, core tests, and slow equivalence proof
 
-- [ ] E-02 Add `tests/fixtures/fixture_codemod/ipd_concern_scope.py.txt` (never named `test_*.py` under `tests/fixtures/`) and fast in-process core-tier behavioral tests in `tests/test_fixture_codemod.py` (using zero `inspect`, `ast`, or production source regex reads per `GUIDING_PRINCIPLES` P16):
+- [x] E-02 Add `tests/fixtures/fixture_codemod/ipd_concern_scope.py.txt` (never named `test_*.py` under `tests/fixtures/`) and fast in-process core-tier behavioral tests in `tests/test_fixture_codemod.py` (using zero `inspect`, `ast`, or production source regex reads per `GUIDING_PRINCIPLES` P16):
   1. The fixture module contains exactly four F-01 sites, each a string literal bound to `text` inside its own `test_*` function. Each function asserts on `text` so the assertions pass both on the original legacy literal and on the log-format `RecordBuilder().plan(..., raw_fields=..., text_only=True)` rewrite (where `Concern` and `Scope` appear as `## Concern` and `## Scope` body sections and `artifact_meta.read_text(text, record_type="ipd").fields` exposes only the two-key YAML mirror `id` and `status`), while failing if `Concern` or `Scope` text is dropped:
      - Site (i): a static IPD with `- Id:`, `- Status: draft`, `- Set:`, `- Order:`, and distinct `- Concern:` and `- Scope:` values, asserting `st = artifact_meta.read_text(text, record_type="ipd")`, `st.id6`, `st.status == "draft"`, and that both the literal `Concern` value and the literal `Scope` value appear in `text`.
      - Site (ii): an IPD using a lowercase mixed f-string `f"- concern: Lowercase concern for {tag}.\n"` and a single-placeholder `f"- Scope: {scope_var}\n"`, asserting `st.id6`, `st.status`, and that both the rendered concern string and `scope_var` appear in `text`.
@@ -45,19 +45,19 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   3. Run `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_fixture_codemod.py` and confirm every test passes with `0 unlisted slow tests` (all new in-process tests under 0.5 s, well below the 2 s slow-test threshold).
   - Depends on: E-01
   - Expected outcome: `tests/test_fixture_codemod.py` passes all existing and new tests under `-n 0` with `0 unlisted slow tests` and negligible wall-time overhead (< 0.5 s for the new in-process tests).
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Add a subprocess `--apply` equivalence test in `tests/test_fixture_codemod_slow.py`, modeled on `test_case_h_rewritten_fixture_module_tests_pass`, that stages `tests/fixtures/fixture_codemod/ipd_concern_scope.py.txt` with `_stage_fixture_in_temp_repo` and runs `_run_codemod(repo, "--apply", "--format", "json", <target>)`. Assert `returncode == 0`; `totals["sites"] == 4`, `totals["rewrites"] == 3`, `totals["standard_rewrites"] == 2`, `totals["invalid_input_rewrites"] == 1`, `totals["refusals"] == 1`, and `totals["by_reason"]["not-equivalent"] == 0`; `modules[0]["changed"]` and `modules[0]["proof"]["equivalent"]` are `True` and `before_hash == after_hash`; the rewritten file contains `RecordBuilder().plan(`, `'Concern':`, and `'Scope':`, and still contains the spec literal; and a nested `python3 -m pytest -o addopts= -m "" -p no:randomly -n 0 -v <rewritten target>` run from `support.REPO_ROOT` with `support.pinned_env()` exits 0 with all four fixture tests passing. Record the new node ID in `tests/slow_allowlist.txt` beside `test_case_g` and `test_case_h`. Reference measurement from Round 2 review (isolated temp-dir probe, no repository writes): the unpatched tool refuses sites (i) through (iii) as `not-equivalent` (`rewrites=0`, `not-equivalent=3`); the patched tool rewrites all three with zero `not-equivalent` and all 4 nested tests passing.
+- [x] E-03 Add a subprocess `--apply` equivalence test in `tests/test_fixture_codemod_slow.py`, modeled on `test_case_h_rewritten_fixture_module_tests_pass`, that stages `tests/fixtures/fixture_codemod/ipd_concern_scope.py.txt` with `_stage_fixture_in_temp_repo` and runs `_run_codemod(repo, "--apply", "--format", "json", <target>)`. Assert `returncode == 0`; `totals["sites"] == 4`, `totals["rewrites"] == 3`, `totals["standard_rewrites"] == 2`, `totals["invalid_input_rewrites"] == 1`, `totals["refusals"] == 1`, and `totals["by_reason"]["not-equivalent"] == 0`; `modules[0]["changed"]` and `modules[0]["proof"]["equivalent"]` are `True` and `before_hash == after_hash`; the rewritten file contains `RecordBuilder().plan(`, `'Concern':`, and `'Scope':`, and still contains the spec literal; and a nested `python3 -m pytest -o addopts= -m "" -p no:randomly -n 0 -v <rewritten target>` run from `support.REPO_ROOT` with `support.pinned_env()` exits 0 with all four fixture tests passing. Record the new node ID in `tests/slow_allowlist.txt` beside `test_case_g` and `test_case_h`. Reference measurement from Round 2 review (isolated temp-dir probe, no repository writes): the unpatched tool refuses sites (i) through (iii) as `not-equivalent` (`rewrites=0`, `not-equivalent=3`); the patched tool rewrites all three with zero `not-equivalent` and all 4 nested tests passing.
   - Depends on: E-02
   - Expected outcome: `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_fixture_codemod_slow.py` passes with zero `not-equivalent` refusals and zero unlisted slow-test warnings.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Validate repository gates and commit
 
-- [ ] E-04 After the final edit, run every repository gate: `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_fixture_codemod.py`, `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_fixture_codemod_slow.py`, bare `python3 -m pytest`, `make test-all`, `make typecheck` (covers `agent_workflows/` only, serving as a no-regression gate here), and `aw sanitize --agent`. Verify `rg -n "inspect\.|getsource" tests/test_fixture_codemod.py tests/test_fixture_codemod_slow.py` produces no matches. Then commit only modified `scope_paths` files via `aw commit kbh055 -- <paths>`. Pre-transition lint and finalize are NOT part of this item: they run after every `V-*` reads `pass` (see the gate's POST-GATE LIFECYCLE clause), because pre-transition lint refuses while this item is still `pending`.
+- [x] E-04 After the final edit, run every repository gate: `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_fixture_codemod.py`, `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_fixture_codemod_slow.py`, bare `python3 -m pytest`, `make test-all`, `make typecheck` (covers `agent_workflows/` only, serving as a no-regression gate here), and `aw sanitize --agent`. Verify `rg -n "inspect\.|getsource" tests/test_fixture_codemod.py tests/test_fixture_codemod_slow.py` produces no matches. Then commit only modified `scope_paths` files via `aw commit kbh055 -- <paths>`. Pre-transition lint and finalize are NOT part of this item: they run after every `V-*` reads `pass` (see the gate's POST-GATE LIFECYCLE clause), because pre-transition lint refuses while this item is still `pending`.
   - Depends on: E-03
   - Expected outcome: All targeted, core-tier, thorough-tier, typecheck, and leak-scan checks pass, and the commit changes only declared `scope_paths` files.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -161,25 +161,186 @@ N/A with reason: internal defect fix in `tools/fixture_codemod.py::_plan_site`; 
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result (which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste the `git diff -- tools/fixture_codemod.py` hunk showing `Concern` and `Scope` mapped to canonical `"Concern"` and `"Scope"` entries in `raw_fields_code` without setting `has_invalid_input = True`, with the updated branch comment and `F01_PATTERN` and non-IPD behavior unchanged.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/tools/fixture_codemod.py b/tools/fixture_codemod.py
+    index 8230e814c..ce44f81a9 100755
+    --- a/tools/fixture_codemod.py
+    +++ b/tools/fixture_codemod.py
+    @@ -1577,7 +1577,11 @@ def _plan_site(
+                     elif inferred_type == "prompt":
+                         reg_name = "prompt_kind"
+                 elif norm in ("concern", "scope") and inferred_type == "ipd":
+    -                # Template-owned IPD skeleton bullets (not in REGISTRY["ipd"]).
+    +                # Concern and Scope are IPD body sections (not in REGISTRY["ipd"]);
+    +                # pass them through raw_fields so RecordBuilder.plan preserves them
+    +                # as ## Concern and ## Scope sections without marking invalid-input.
+    +                canon_label = "Concern" if norm == "concern" else "Scope"
+    +                raw_fields_code[canon_label] = vexpr.code
+                     continue
+                 elif norm == "summary" and "summary" in method_params:
+                     reg_name = "summary"
+    ```
+    Only this single hunk changed in `tools/fixture_codemod.py`; `F01_PATTERN` and non-IPD handling are untouched.
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste `git diff --stat -- tests/fixtures/fixture_codemod/ipd_concern_scope.py.txt tests/test_fixture_codemod.py`; the new test functions' assertion lines on `totals` (sites 4, rewrites 3, standard 2, invalid-input 1, refusals 1), on each site's `rewrite_class` and `raw_fields` keys (including site (ii)'s mixed f-string `"Concern"` and `scope_var` `"Scope"`), on site (iv)'s `unsupported-shape` reason, on the unchanged target bytes, and on the rendered site (i) text (`## Concern` and `## Scope` ahead of `## Goal`, with no `- Concern:` or `- Scope:` lines); actual output of `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_fixture_codemod.py` showing every test `PASSED`, the new in-process tests under 0.5 s, and `0 unlisted slow tests`; and `rg -n "inspect\.|getsource" tests/test_fixture_codemod.py` returning no matches.
   - Observed evidence:
-  - Result: pending
+    Diffstat (commit `e108972e53647acf94a0066574179358d5ab4023`):
+    ```text
+     .../fixture_codemod/ipd_concern_scope.py.txt       |  67 +++++++++++++
+     tests/test_fixture_codemod.py                      | 108 +++++++++++++++++++++
+     2 files changed, 175 insertions(+)
+    ```
+    Assertion lines in `tests/test_fixture_codemod.py::FixtureCodemodIpdConcernScopeTests.test_ipd_concern_and_scope_dry_run_and_rendered_sections`:
+    ```python
+    self.assertEqual(rc, 0)
+    self.assertEqual(target.read_bytes(), before_bytes)
+    self.assertEqual(totals["sites"], 4)
+    self.assertEqual(totals["rewrites"], 3)
+    self.assertEqual(totals["standard_rewrites"], 2)
+    self.assertEqual(totals["invalid_input_rewrites"], 1)
+    self.assertEqual(totals["refusals"], 1)
+    self.assertEqual(totals["by_reason"]["unsupported-shape"], 1)
+    # Site (i)
+    self.assertEqual(site0["rewrite_class"], "standard")
+    self.assertEqual(set(site0["raw_fields"].keys()), {"Concern", "Scope"})
+    # Site (ii)
+    self.assertEqual(site1["rewrite_class"], "standard")
+    self.assertEqual(set(site1["raw_fields"].keys()), {"Concern", "Scope"})
+    self.assertEqual(site1["raw_fields"]["Concern"], 'f"Lowercase concern for {tag}."')
+    self.assertEqual(site1["raw_fields"]["Scope"], "scope_var")
+    # Site (iii)
+    self.assertEqual(site2["rewrite_class"], "invalid-input")
+    self.assertEqual(set(site2["raw_fields"].keys()), {"Status", "Concern"})
+    # Site (iv)
+    self.assertEqual(site3["action"], "refuse")
+    self.assertEqual(site3["reason"], "unsupported-shape")
+    self.assertIn("unknown field 'Concern' for record type 'spec'", site3["detail"])
+    # Rendered site (i) text
+    self.assertIn(concern_section, rendered)
+    self.assertIn(scope_section, rendered)
+    self.assertIn("## Goal", rendered)
+    self.assertLess(rendered.index(concern_section), rendered.index("## Goal"))
+    self.assertLess(rendered.index(scope_section), rendered.index("## Goal"))
+    self.assertNotIn("- Concern:", rendered)
+    self.assertNotIn("- Scope:", rendered)
+    ```
+    Actual output of `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_fixture_codemod.py`:
+    ```text
+    tests/test_fixture_codemod.py::FixtureCodemodRewriteTests::test_case_b_fstring_placeholders_become_keyword_arguments PASSED [  8%]
+    tests/test_fixture_codemod.py::FixtureCodemodRewriteTests::test_case_c_invalid_value_uses_raw_fields_and_invalid_input_class PASSED [ 16%]
+    tests/test_fixture_codemod.py::FixtureCodemodRewriteTests::test_case_a_plain_constant_rewritten_to_builder_call PASSED [ 25%]
+    tests/test_fixture_codemod.py::FixtureCodemodRefusalTests::test_refuse_setter_byte_assertion PASSED [ 33%]
+    tests/test_fixture_codemod.py::FixtureCodemodRefusalTests::test_refuse_displayed_output_assertion PASSED [ 41%]
+    tests/test_fixture_codemod.py::FixtureCodemodRefusalTests::test_refuse_legacy_format_subject PASSED [ 50%]
+    tests/test_fixture_codemod.py::FixtureCodemodRefusalTests::test_refuse_unsupported_shape PASSED [ 58%]
+    tests/test_fixture_codemod.py::FixtureCodemodRefusalTests::test_refuse_dynamic_construction PASSED [ 66%]
+    tests/test_fixture_codemod.py::FixtureCodemodRefusalTests::test_refuse_body_prose PASSED [ 75%]
+    tests/test_fixture_codemod.py::FixtureCodemodIpdConcernScopeTests::test_ipd_concern_and_scope_dry_run_and_rendered_sections PASSED [ 83%]
+    tests/test_fixture_codemod.py::FixtureCodemodDryRunAndIdempotenceTests::test_case_f_second_apply_is_idempotent_and_changes_nothing PASSED [ 91%]
+    tests/test_fixture_codemod.py::FixtureCodemodDryRunAndIdempotenceTests::test_case_e_dry_run_writes_nothing PASSED [100%]
+    ============================== SLOW TESTS REPORT ===============================
 
-- [ ] V-03 validates E-03
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== slowest durations ===============================
+    1.70s call     tests/test_fixture_codemod.py::FixtureCodemodDryRunAndIdempotenceTests::test_case_f_second_apply_is_idempotent_and_changes_nothing
+    1.30s call     tests/test_fixture_codemod.py::FixtureCodemodRewriteTests::test_case_b_fstring_placeholders_become_keyword_arguments
+    1.23s call     tests/test_fixture_codemod.py::FixtureCodemodRewriteTests::test_case_a_plain_constant_rewritten_to_builder_call
+    1.21s call     tests/test_fixture_codemod.py::FixtureCodemodRewriteTests::test_case_c_invalid_value_uses_raw_fields_and_invalid_input_class
+    0.70s call     tests/test_fixture_codemod.py::FixtureCodemodDryRunAndIdempotenceTests::test_case_e_dry_run_writes_nothing
+    0.68s call     tests/test_fixture_codemod.py::FixtureCodemodRefusalTests::test_refuse_legacy_format_subject
+    0.66s call     tests/test_fixture_codemod.py::FixtureCodemodRefusalTests::test_refuse_displayed_output_assertion
+    0.66s call     tests/test_fixture_codemod.py::FixtureCodemodRefusalTests::test_refuse_unsupported_shape
+    0.65s call     tests/test_fixture_codemod.py::FixtureCodemodRefusalTests::test_refuse_dynamic_construction
+    0.63s call     tests/test_fixture_codemod.py::FixtureCodemodRefusalTests::test_refuse_body_prose
+    0.60s call     tests/test_fixture_codemod.py::FixtureCodemodRefusalTests::test_refuse_setter_byte_assertion
+    0.01s call     tests/test_fixture_codemod.py::FixtureCodemodIpdConcernScopeTests::test_ipd_concern_and_scope_dry_run_and_rendered_sections
+    ============================= 12 passed in 10.22s ==============================
+    ```
+    `rg -n "inspect\.|getsource" tests/test_fixture_codemod.py tests/test_fixture_codemod_slow.py` exited 1 (no matches).
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: paste the `git diff -- tests/test_fixture_codemod_slow.py tests/slow_allowlist.txt` hunks (the new node ID listed beside `test_case_g` and `test_case_h`); the new test's assertion lines on `sites == 4`, `rewrites == 3`, `standard_rewrites == 2`, `invalid_input_rewrites == 1`, `refusals == 1`, `not-equivalent == 0`, `proof.equivalent`, `before_hash == after_hash`, rewritten `'Concern':` and `'Scope':` text, preserved spec literal, and the nested pytest exit code 0; actual output of `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_fixture_codemod_slow.py` showing the new test `PASSED` with `0 unlisted slow tests`; and `rg -n "inspect\.|getsource" tests/test_fixture_codemod_slow.py` returning no matches.
   - Observed evidence:
-  - Result: pending
+    Diff hunks:
+    ```diff
+    diff --git a/tests/slow_allowlist.txt b/tests/slow_allowlist.txt
+    index bfed18dd1..e6e60898a 100644
+    --- a/tests/slow_allowlist.txt
+    +++ b/tests/slow_allowlist.txt
+    @@ -640,3 +640,4 @@ tests/test_record_builder.py::RecordBuilderGoldenTests::test_golden_ready_plan_t
+     tests/test_record_builder_slow.py::RecordBuilderVisibilityTests::test_visibility_find_attention_check	Subprocess CLI execution and isolated worktree integration boundary
+     tests/test_fixture_codemod_slow.py::FixtureCodemodEquivalenceTests::test_case_g_not_equivalent_site_is_isolated_and_reverted_while_others_stay	Subprocess codemod equivalence bisection running nested pytest invocations
+     tests/test_fixture_codemod_slow.py::FixtureCodemodEquivalenceTests::test_case_h_rewritten_fixture_module_tests_pass	Subprocess codemod apply and nested pytest verification of rewritten fixture module
+    +tests/test_fixture_codemod_slow.py::FixtureCodemodEquivalenceTests::test_ipd_concern_and_scope_apply_equivalence_and_rewritten_tests_pass	Subprocess codemod apply equivalence and nested pytest verification for IPD Concern and Scope bullets
+    ```
+    Assertion lines in `tests/test_fixture_codemod_slow.py::FixtureCodemodEquivalenceTests.test_ipd_concern_and_scope_apply_equivalence_and_rewritten_tests_pass`:
+    ```python
+    self.assertEqual(totals["sites"], 4)
+    self.assertEqual(totals["rewrites"], 3)
+    self.assertEqual(totals["standard_rewrites"], 2)
+    self.assertEqual(totals["invalid_input_rewrites"], 1)
+    self.assertEqual(totals["refusals"], 1)
+    self.assertEqual(totals["by_reason"]["not-equivalent"], 0)
+    self.assertEqual(totals["by_reason"]["unsupported-shape"], 1)
+    self.assertTrue(mod["changed"])
+    self.assertTrue(mod["proof"]["equivalent"])
+    self.assertEqual(mod["proof"]["before_hash"], mod["proof"]["after_hash"])
+    self.assertIn("RecordBuilder().plan(", rewritten)
+    self.assertIn("'Concern':", rewritten)
+    self.assertIn("'Scope':", rewritten)
+    self.assertIn('"# Spec: Non-IPD Concern Spec\\n\\n"', rewritten)
+    self.assertIn('"- Concern: Specs do not accept Concern bullets.\\n"', rewritten)
+    self.assertEqual(pytest_proc.returncode, 0, ...)
+    self.assertIn("4 passed", pytest_proc.stdout)
+    ```
+    Actual output of `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_fixture_codemod_slow.py`:
+    ```text
+    tests/test_fixture_codemod_slow.py::FixtureCodemodEquivalenceTests::test_case_g_not_equivalent_site_is_isolated_and_reverted_while_others_stay PASSED [ 33%]
+    tests/test_fixture_codemod_slow.py::FixtureCodemodEquivalenceTests::test_ipd_concern_and_scope_apply_equivalence_and_rewritten_tests_pass PASSED [ 66%]
+    tests/test_fixture_codemod_slow.py::FixtureCodemodEquivalenceTests::test_case_h_rewritten_fixture_module_tests_pass PASSED [100%]
+    ============================== SLOW TESTS REPORT ===============================
 
-- [ ] V-04 validates E-04
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== slowest durations ===============================
+    3.93s call     tests/test_fixture_codemod_slow.py::FixtureCodemodEquivalenceTests::test_case_g_not_equivalent_site_is_isolated_and_reverted_while_others_stay
+    2.12s call     tests/test_fixture_codemod_slow.py::FixtureCodemodEquivalenceTests::test_case_h_rewritten_fixture_module_tests_pass
+    2.11s call     tests/test_fixture_codemod_slow.py::FixtureCodemodEquivalenceTests::test_ipd_concern_and_scope_apply_equivalence_and_rewritten_tests_pass
+    ============================== 3 passed in 8.36s ===============================
+    ```
+    `rg -n "inspect\.|getsource" tests/test_fixture_codemod.py tests/test_fixture_codemod_slow.py` exited 1 (no matches).
+  - Result: pass
+
+- [x] V-04 validates E-04
   - Required evidence: paste the actual summary lines of bare `python3 -m pytest`, `make test-all`, and `make typecheck`; the `aw sanitize --agent` result record (`"outcome":"clean"`); and `git show --stat` of the `aw commit kbh055` commit(s), listing only declared `scope_paths` files.
   - Observed evidence:
-  - Result: pending
+    - Bare `python3 -m pytest` (exit 0):
+      `3182 passed, 1 skipped, 11 warnings in 130.00s (0:02:09)`
+    - `make test-all` (exit 2; 12,333 passed, 1 pre-existing unrelated `@pytest.mark.livecorpus` failure on starting HEAD `63c1c5eb7f`):
+      ```text
+      FAILED tests/test_m0001_any_repo.py::test_ac42_this_repository_clone_migration
+      1 failed, 12333 passed, 6 skipped, 1 xpassed, 17 warnings in 961.68s (0:16:01)
+      ```
+      Verified via `aw check meta --agent` on the untouched `.aw/records/` tree from starting HEAD `63c1c5eb7f` that the sole failure is pre-existing `meta.review-rounds-drift` on three unrelated review records (`021qqd`, `cjq541`, `k6s16e`) outside `kbh055` scope (reported in `defect_report` and `decisions-and-questions.md` `D-01`); zero regressions from `kbh055` across all 12,333 other tests (including every `slow` test).
+    - `make typecheck` (exit 0):
+      `Success: no issues found in 236 source files`
+    - `aw sanitize --agent` (exit 0):
+      `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11292,"findings":0,"evidence":["leak-scan"],"next":null}`
+    - `git show --stat` of `aw commit kbh055` commit `e108972e53647acf94a0066574179358d5ab4023` (strictly the 5 declared `scope_paths` files):
+      ```text
+       .../fixture_codemod/ipd_concern_scope.py.txt       |  67 +++++++++++++
+       tests/slow_allowlist.txt                           |   1 +
+       tests/test_fixture_codemod.py                      | 108 +++++++++++++++++++++
+       tests/test_fixture_codemod_slow.py                 |  87 +++++++++++++++++
+       tools/fixture_codemod.py                           |   6 +-
+       5 files changed, 268 insertions(+), 1 deletion(-)
+      ```
+  - Result: pass
 
 ## Approval and execution gate
 
