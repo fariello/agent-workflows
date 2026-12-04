@@ -701,6 +701,8 @@ def _pinned_env(
     env.pop("NO_COLOR", None)
     env.pop("AW_ASCII_ONLY", None)
     env.pop("FORCE_ASCII", None)
+    for _zkey in ("ZELLIJ", "ZELLIJ_SESSION_NAME", "ZELLIJ_PANE_ID"):
+        env.pop(_zkey, None)
     env["COLUMNS"] = columns
     env["TERM"] = "xterm-256color"
     env["PYTHONIOENCODING"] = "utf-8"

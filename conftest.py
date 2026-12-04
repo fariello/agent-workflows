@@ -411,6 +411,12 @@ os.environ.pop("AW_CONFIG_DIR", None)
 os.environ.pop("CI", None)
 os.environ.pop("AW_NONINTERACTIVE", None)
 
+# Scrub inherited Zellij session/pane variables so test runs (including conformance tests
+# that execute `aw reset-title --agent`) never rename or strip glyphs from a live Zellij tab.
+# Tests that exercise Zellij behavior set these explicitly via monkeypatch with a mocked runner.
+for _zellij_key in ("ZELLIJ", "ZELLIJ_SESSION_NAME", "ZELLIJ_PANE_ID"):
+    os.environ.pop(_zellij_key, None)
+
 # --------------------------------------------------------------------------------------
 # Tree-relative import root: guarantee the test session and its subprocesses measure THIS
 # repository tree, not an editable install pin to another checkout (IPD `lhjsu0`).
@@ -465,9 +471,13 @@ def _restore_home_sandbox():
     """Re-point AW_HOME/XDG_CONFIG_HOME/XDG_DATA_HOME at the session sandbox around every test."""
     os.environ.update(_SANDBOX_ENV)
     os.environ.pop("AW_CONFIG_DIR", None)
+    for _zellij_key in ("ZELLIJ", "ZELLIJ_SESSION_NAME", "ZELLIJ_PANE_ID"):
+        os.environ.pop(_zellij_key, None)
     yield
     os.environ.update(_SANDBOX_ENV)
     os.environ.pop("AW_CONFIG_DIR", None)
+    for _zellij_key in ("ZELLIJ", "ZELLIJ_SESSION_NAME", "ZELLIJ_PANE_ID"):
+        os.environ.pop(_zellij_key, None)
     for _xdg_key in ("XDG_CONFIG_HOME", "XDG_DATA_HOME"):
         _xdg_dir = _SANDBOX_ENV[_xdg_key]
         if os.path.exists(_xdg_dir):

@@ -36559,7 +36559,10 @@ class SuiteBaselineRun:
         self._custom_popen = popen
         spawn = popen or subprocess.Popen
         if popen is None:
+            from agent_workflows import tab_status as _tab_status
+
             child_env = dict(os.environ)
+            _tab_status.strip_zellij_env(child_env)
             child_env["AW_NO_REEXEC"] = "1"
             pkg_root = str(Path(__file__).resolve().parent.parent)
             existing_pp = child_env.get("PYTHONPATH", "").strip()
@@ -43610,8 +43613,16 @@ def runner_package_root() -> str:
 
 
 def pinned_child_env(env: dict[str, str] | None = None) -> dict[str, str]:
-    """Child environment with the runner's own package root PREPENDED to ``PYTHONPATH``."""
+    """Child environment with the runner's own package root PREPENDED to ``PYTHONPATH``.
+
+    Strips inherited Zellij session/pane variables so autonomous child agents and
+    subprocesses (such as ``pytest`` runs inside a lane) cannot rename or clear the
+    driver's own Zellij tab via ``aw reset-title`` or ``zellij action rename-tab``.
+    """
+    from agent_workflows import tab_status as _tab_status
+
     merged = os.environ.copy()
+    _tab_status.strip_zellij_env(merged)
     root = runner_package_root()
     current = merged.get("PYTHONPATH", "")
     if root not in current.split(os.pathsep):

@@ -911,3 +911,47 @@ def test_transient_list_panes_timeout_retries_and_reset_title_falls_back_to_acti
     )
     assert ctrl_no_pane.set_state(tab_status.STATE_EXECUTING) is False
     assert tab_list[0]["name"] == "ag4"
+
+
+def test_pinned_child_env_and_conformance_harness_strip_zellij_vars(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Runner child envs and conformance test helpers strip inherited Zellij vars so child processes cannot clear live tabs."""
+    import os
+
+    from tests import conformance_matrix
+
+    # Session fixture keeps Zellij vars absent by default
+    for key in tab_status.ZELLIJ_ENV_VARS:
+        assert key not in os.environ
+
+    # Simulate a driver running inside a live Zellij tab
+    monkeypatch.setenv("ZELLIJ", "0")
+    monkeypatch.setenv("ZELLIJ_SESSION_NAME", "aw")
+    monkeypatch.setenv("ZELLIJ_PANE_ID", "5")
+
+    child = runner_shared.pinned_child_env()
+    for key in tab_status.ZELLIJ_ENV_VARS:
+        assert key not in child
+
+    # Explicit overrides still pass through pinned_child_env when requested
+    explicit = runner_shared.pinned_child_env({"ZELLIJ_SESSION_NAME": "custom"})
+    assert explicit["ZELLIJ_SESSION_NAME"] == "custom"
+    assert "ZELLIJ_PANE_ID" not in explicit
+
+    # Conformance harness running `reset-title --agent` must NEVER call real Zellij
+    zellij_calls: list[list[str]] = []
+
+    def _forbid_zellij(argv: Sequence[str]) -> subprocess.CompletedProcess[str]:
+        zellij_calls.append(list(argv))
+        return subprocess.CompletedProcess(list(argv), 0, stdout="", stderr="")
+
+    monkeypatch.setattr(tab_status, "_default_zellij_runner", _forbid_zellij)
+
+    res = conformance_matrix.run_cli_inproc(["reset-title", "--agent"], cwd=tmp_path)
+    assert res.returncode == 0
+    assert zellij_calls == []
+    rec = json.loads(res.stdout.strip())
+    assert rec["cmd"] == "reset-title"
+    assert rec["environment"] == "terminal"
+    assert rec["changed"] is False

@@ -220,6 +220,14 @@ def _target_tty_stream(stream: Optional[TextIO] = None) -> Optional[TextIO]:
 
 
 ZELLIJ_CMD_TIMEOUT_SECONDS = 10.0
+ZELLIJ_ENV_VARS: tuple[str, ...] = ("ZELLIJ", "ZELLIJ_SESSION_NAME", "ZELLIJ_PANE_ID")
+
+
+def strip_zellij_env(env: dict[str, str]) -> dict[str, str]:
+    """Remove inherited Zellij session/pane variables from a mutable child environment dict."""
+    for key in ZELLIJ_ENV_VARS:
+        env.pop(key, None)
+    return env
 
 
 def _default_zellij_runner(argv: Sequence[str]) -> subprocess.CompletedProcess[str]:
