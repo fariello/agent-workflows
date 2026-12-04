@@ -101,3 +101,99 @@ AW-TIER: standard
 | D-3 | How are runner flags completed? | Static list from a `selectors` spellings constant | Build the driver parser at completion time (rejected: breaks the 250 ms bound) | PR-006 measurements | yes |
 | D-4 | Does `aw agy exec` keep a `-p` alias? | No | Hidden alias (rejected: unreleased flag, and it would keep the collision) | PR-003; `4579ba873` postdates `v1.3.0-rc.1` | yes |
 | D-5 | Are the new prefix ambiguities on the drivers acceptable? | Yes, documented | `allow_abbrev=False` on the drivers (rejected: out of scope) | PR-004 | yes |
+
+
+## Round 2
+
+This Round 2 re-review ran in an isolated review-sweep lane worktree (`review-sweep-run-20261204T051842Z-4142160`) after `e36q6r` was demoted from `approved` to `to-review` (`[stale-review]`, hundreds of commits elapsed including the `m0001` metadata-v2 cutover `5079765c0`, delegated parser completion `d2e6a99cb`, and runner prompt flags `e8be54fe0`). The target plan `.aw/records/plans/pending/20261122-selectors-03-e36q6r-wire-normalized-artifact-selectors-into-runner-clis-shell-co.ipd.md` was committed and clean at `044b7b017e`, so the pre-review snapshot commit was skipped. Before edits, `aw ipd lint --phase author` reported conforming (0 errors, 0 warnings, 1 advisory `IPD-Z603`). The review statically inspected spec `ogd2nv`, sibling plans `3xwbvs`, `bzsoai` (Round-2 `reviewed`), and `mnlaoa` (Round-2 `reviewed`), every cited production module, doc, and test file, and ran narrow Python probes against live `cli._build_parser()`, `oc_runipd.build_parser()`, `agy_runipd.build_parser()`, `completion.complete_query()`, and `command_surface.get_all_declarations()`. No test suite was run.
+
+### Proofreading
+
+#### Changes
+
+| Location | Old text summary | New text summary | Reason |
+|---|---|---|---|
+| `Scope`, `Goal`, Goal Mermaid | Static runner completion list via `selectors` spellings constant | Delegated `_attach_delegated_subtrees` introspection plus `_is_status_position` | PR-014, technical writing standard Req 12 |
+| Common rules, `E-01`, `V-01` | `parse_selector_namespace(args)`, unspecified `selector_filter` serialization, inline `- Priority:` fixture note, stale line anchors | `parse_selector_namespace(args, include_types=False)`, `not spec.is_empty`, JSON-serializable `selector_filter`, pre-empty and `DriverError` guards, `RecordBuilder` `metadata_schema: 2` fixtures, `--type spec` non-leak test, live symbol/line anchors | PR-013, PR-016, PR-017 |
+| `E-02`, `V-02` | Stale line anchors; Round 1 abbreviation list | Live symbol/line anchors; re-measured newly-ambiguous prefixes (`--c`, `--mo`, `--mod`, `--se`, `--st`, `--sta` on both drivers plus `--da` on `oc_runipd`) | PR-017, PR-019 |
+| `E-03`, `V-03` | Only lines 35 and 42 in `tools/README.md`, "around 393" in `test_agy_run.py`, broad `-p` grep | All four `aw agy exec -p` lines in `tools/README.md` (35, 42, 43, 46), exact lines in `test_agy_run.py` (incl. 392, 408) and `test_agy_tools_graduation.py`, targeted `agy exec.*-p\b` grep | PR-015 |
+| `E-04`, `V-04`, Proposed changes Mermaid | Duplicate static runner completion list + `selectors.SELECTOR_FLAG_SPELLINGS` | Rely on shipped `_attach_delegated_subtrees` (`--scope-ack agent_workflows/selectors.py`), extend `_is_status_position` for `--not-status`, runner leaves (excluding `agy exec`), and `mnlaoa` selecting verbs; run `DelegatedAndFlagCompletionTests` | PR-014, PR-017 |
+| `E-05`, `V-05` | Conditional `aw specs note`, Section 15 at line 564, unspecified fixture format | Mandatory `aw specs note ogd2nv` with `--scope-reason .aw/records/meta/ogd2nv.jsonl`, Section 15 at line 599, `RecordBuilder` `metadata_schema: 2` parity fixture, 0-match dash check | PR-017, PR-019 |
+| Step 0, Findings, `Scope check`, `Spec / documentation sync`, `Approval and execution gate` | Legacy `- Scope-Paths:` / `- Status:` / `- Item-Dependencies:` references and pre-`d2e6a99cb` completion notes | `metadata_schema: 2` field names (`scope_paths`, `status: approved`, `item_dependencies`), `d2e6a99cb` delegated-completion facts, `bzsoai`/`mnlaoa` Round-2 contracts, `--scope-ack`/`--scope-reason` guidance | PR-013, PR-014, PR-017 |
+
+#### Issues
+
+| ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
+|---|---|---|---|---|---|
+| (none) | | | | | |
+
+### Step T
+
+1. Yes; the plan adds public selector flags to `aw oc run`/`review` and `aw agy run`/`review`, removes `-p` from `aw agy exec`, extends status completion, and updates `docs/cli-output-contract.md` and `CHANGELOG.md`.
+2. Partly; it narrows runner queue construction in `agent_workflows/runner_shared.py::_initialize_run_core_once`, with no commit, worktree, merge, or sandbox edits.
+3. Yes; 5 E-items spanning 6 modified production modules (plus `selectors.py` acked), 7 test files, 1 spec + metadata note, and 3 docs.
+4. Yes; `scope_paths` in `.aw/records/meta/e36q6r.jsonl` covers every modified file except `.aw/records/meta/ogd2nv.jsonl` (explicitly called out for `--scope-reason`), and unmodified `agent_workflows/selectors.py` is explicitly called out for `--scope-ack`.
+5. Yes; omitting `include_types=False` on `parse_selector_namespace` would break every runner `--type` sweep, and failing to serialize `options["selector_filter"]` would crash queue freezing.
+
+AW-TIER: standard
+
+### Step R1
+
+- Checked: live `agent_workflows/runner_shared.py::_initialize_run_core_once` (line 42354), `lookup_manifest_artifact` (line 17707), `RUN_TYPE_CHOICES` (line 18008), `register_run_policy_flags` (line 20121, `--type` at line 19641, `--prompt` at line 20275), `oc_runipd.py::build_parser` (lines 5007/5139/5188), `agy_runipd.py::build_parser` (lines 4177/4331/4351), `agy_run.py::build_parser` (lines 197-203, external `agy -p` line 660), `cli.py::expand_host_review_argv` (line 21234, verified with `-p high` -> `['reviews', '-p', 'high', ..., '--action', 'review']`), `completion.py::_attach_delegated_subtrees` (lines 266-399) and `_is_status_position` (line 1594), `command_surface.py` (all 192 declarations), `docs/cli-output-contract.md` (Section 15 ends at line 599), `CHANGELOG.md`, and `tools/README.md`.
+- Found: `E-01` omitted `include_types=False` when calling `parse_selector_namespace`, which would leak the runner's `args.types` (`RUN_TYPE_CHOICES`) into `SelectorSpec.types` (`PR-013`); `E-04` prescribed a static runner candidate list and a new `selectors.SELECTOR_FLAG_SPELLINGS` constant that commit `d2e6a99cb` (`_attach_delegated_subtrees`) already superseded (`PR-014`); `E-03` missed two `aw agy exec ... -p` examples in `tools/README.md` (lines 43 and 46) and line 408 in `tests/test_agy_run.py` (`PR-015`); and line anchors plus metadata-v2 (`m0001`) conventions drifted across the plan (`PR-017`).
+
+### Step R2
+
+- Checked: 5/5 E/V bijection, dependency order (`E-04` now depends on `E-02, E-03` because `SelectorCompletionTests` asserts `agy exec` drops `-p`), test markers across all 16 validation suites (`tests/test_completion.py` carries `@pytest.mark.slow` on one test; `-o addopts=""` runs all named suites while bare `python3 -m pytest` runs the core/default gate), `SelectorQueueFilterTests` and parity test fixture builders (`RecordBuilder`), and `V-01..V-05` evidence demands.
+- Found: `options["selector_filter"]` must be explicitly serialized to JSON-safe `dict[str, list[str]]` before `atomic_write_json` (`PR-016`), `tools/README.md` lines 469 and 561 contain pytest `-p` flags so V-03's grep must target `agy exec.*-p\b` (`PR-015`), and `SelectorQueueFilterTests` plus parity tests must build `metadata_schema: 2` fixtures via `RecordBuilder` instead of legacy `- Priority:` inline bullets (`PR-016`, `PR-019`).
+
+### Step R3
+
+- Checked: `resume` refusal, empty-queue vs filter-emptied-queue distinction, unresolved manifest id handling, and `aw agy exec -s` vs status completion.
+- Found: `E-01` must guard its filter-emptied error on `queue_ids` having been non-empty before filtering and catch `DriverError` / empty `"file"` around `lookup_manifest_artifact` so unresolved ids remain for downstream refusal (`PR-016`); `E-04` `_is_status_position` must explicitly exclude `agy exec` (where `-s` is `--session-id`) when adding runner leaves (`PR-014`).
+
+### Step R4
+
+- Checked: live `complete_query` latency (`102.0ms` cold for `oc run --p`, `0.0ms` cached for subsequent queries), `DelegatedAndFlagCompletionTests` (lines 3468-3661), `_is_status_position` (line 1594), and all 192 `command_surface.py` declarations against `cli._build_parser()`.
+- Found: `complete_query` already completes all delegated runner flags via `_attach_delegated_subtrees`, while `_is_status_position` fails on `--not-status` (`['i4gpto']`), `oc run -s` (`['audit']`), `agy review -S` (`[]`), and `show`/`group`/`rename`/`archive`/`set` (`[]`) (`PR-014`); all 192 `command_surface.py` declarations currently match the parser, with `specs set`, `rename`, `group`, and `set` requiring post-`mnlaoa` updates in E-04.
+
+### Step R5
+
+- Checked: operator ergonomics (distinct error for filter-emptied queue, `--type` non-leak, accurate `--help` and `docs/cli-output-contract.md` Section 16), zero em/en dashes across `docs/cli-output-contract.md`, `CHANGELOG.md`, and `tools/README.md`, and `tests/test_docs_test_citations.py` / `tests/test_cli_agent_protocol_doc.py` constraints.
+- Found: no additional gaps beyond `PR-013..PR-019`.
+
+### Step R6
+
+- Checked: 5 E-items and 17 declared work `scope_paths` (16 modified + `agent_workflows/selectors.py` acked, plus `.aw/records/meta/ogd2nv.jsonl` via `--scope-reason`). Advisory `IPD-Z603` remains accepted with cohesion rationale; each E-item owns a single concern and its matching V-item names every unit covered.
+
+### Step R7
+
+- Checked: sibling plans `bzsoai` (Order 01, Round-2 `reviewed`), `mnlaoa` (Order 02, Round-2 `reviewed`), and orchestrator `3xwbvs` (Order 00, `to-review`), plus spec `ogd2nv` (`to-review`).
+- Found: `bzsoai` Scope check explicitly required `e36q6r` to pass `include_types=False` to `parse_selector_namespace` (`PR-013`, fixed in `e36q6r`); `mnlaoa` E-08/E-09 rename `specs set --date` and `group`/`rename --date` without updating `command_surface.py` `legacy_flags` (leaving a temporary `specs set` declaration mismatch between Order 02 and Order 03 that `e36q6r` E-04 closes idempotently; `PR-018` reported out-of-scope); `3xwbvs` line 56 still says `e36q6r` "adds static runner completion flags", which should be refreshed when `3xwbvs` is re-reviewed (`PR-018` reported out-of-scope); and spec `ogd2nv` remains `to-review` (noted in `Spec / documentation sync`).
+
+### Step S5
+
+- Checked: `## Open questions` and every Round 2 finding under the askme three-way sort. Round 1 decision `D-1` (keeping runner `--type` with `include_types=False`) was already approved by the maintainer on 2026-11-27 and codified across `bzsoai` and `3xwbvs`. Every Round 2 finding (`PR-013` through `PR-019`) is settled deterministically from live code, tests, and sibling plans; zero blocking or non-blocking human questions remain (`questions: []` in the outcome JSON).
+
+### Pass 2
+
+- Re-read the complete revised plan (lines 1-216): verified front matter unchanged (`id: e36q6r`, `status: to-review`), all H2 headings in original order, `5/5` E/V bijection intact with all checkboxes `- [ ]`, all `Execution state: pending`, all `Result: pending`, both Mermaid diagrams accurate to the revised architecture and dependency graph, zero em/en dashes, zero bare `path:line` citations, and `aw ipd lint --phase review-finalize` conforming (0 errors, 0 warnings, 1 advisory `IPD-Z603`).
+- `AW-REVIEW: DONE`
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+|---|---|---|---|---|---|---|---|---|
+| PR-013 | HIGH | IN-SCOPE | R1 / R7 `include_types=False` on parse | `bzsoai` E-01 & Scope check (`parse_selector_namespace(args, *, include_types=True)`); `agent_workflows/runner_shared.py::register_run_policy_flags` line 19641 (`--type` uses `dest="types"`) | E-01 called `parse_selector_namespace(args)` without `include_types=False`, which would read the runner's `args.types` (`RUN_TYPE_CHOICES`) into `SelectorSpec.types` and break `--type` sweeps. | C:Low; U:Low; S:Low; Overall:Low | fixed | E-01, common rules, Step 0, Findings, and V-01 now mandate `parse_selector_namespace(args, include_types=False)`, `not spec.is_empty`, and a `reviews --type spec` non-leak test. |
+| PR-014 | HIGH | IN-SCOPE | R1 / R4 Superseded completion design | commit `d2e6a99cb`; `agent_workflows/completion.py::_attach_delegated_subtrees` (lines 266-399), `_is_status_position` (line 1594); `tests/test_completion.py::DelegatedAndFlagCompletionTests` (lines 3468-3661); live `complete_query` measurements | Delegated runner flag completion already works via `_attach_delegated_subtrees`, so adding a static runner candidate list and `selectors.SELECTOR_FLAG_SPELLINGS` would duplicate it; meanwhile `_is_status_position` lacks `--not-status`, runner leaves (excluding `agy exec -s`), and `mnlaoa` selecting verbs. | C:Low; U:Low; S:Low; Overall:Low | fixed | Rewrote E-04, Goal/Scope/Mermaid, Step 0, Findings, and V-04 to rely on `_attach_delegated_subtrees` (`--scope-ack agent_workflows/selectors.py`), extend `_is_status_position` across all selector-bearing leaves while excluding `agy exec`, and run `DelegatedAndFlagCompletionTests`. |
+| PR-015 | MEDIUM | IN-SCOPE | R1 / R2 Missed `-p` callers & grep | `tools/README.md` lines 35, 42, 43, 46 (plus pytest `-p` on lines 469, 561); `tests/test_agy_run.py` lines 82-151, 392, 408; `tests/test_agy_tools_graduation.py` lines 135, 137, 154, 155; `agent_workflows/agy_run.py` line 660 | E-03 omitted `tools/README.md` lines 43 and 46 (which would fail V-03), misstated `test_agy_run.py` line 408, and V-03's broad `-p` grep would match pytest `-p` lines. | C:Low; U:Low; S:Low; Overall:Low | fixed | E-03 lists all four `tools/README.md` lines and exact test/source lines; V-03 greps `agy exec.*-p\b` for zero matches. |
+| PR-016 | MEDIUM | IN-SCOPE | R2 / R3 JSON freeze & filter guards | `agent_workflows/runner_shared.py::_initialize_run_core_once` lines 42451, 43240, 43292 (`atomic_write_json`); `tests/record_builder.py::RecordBuilder.plan`; `tests/test_oc_runipd.py::_repo_with_statuses` line 5005 | `SelectorSpec` date/mtime/ctime hold non-JSON objects; empty-result check needed a pre-empty guard and `DriverError` catch on `lookup_manifest_artifact`; E-01 cited legacy inline `- Priority:` fixtures instead of `RecordBuilder` `metadata_schema: 2` logs. | C:Low; U:Low; S:Low; Overall:Low | fixed | E-01 and V-01 specify JSON-serializable `dict[str, list[str]]` for `options["selector_filter"]`, pre-empty and unresolved-id guards, and `RecordBuilder` `metadata_schema: 2` fixtures. |
+| PR-017 | MEDIUM | IN-SCOPE | R1 / R2 / P `m0001` metadata-v2 & anchor drift | commit `5079765c0`; `.aw/records/meta/e36q6r.jsonl`; `docs/cli-output-contract.md` line 599; `agent_workflows/specs.py` `aw specs note`; `tests/test_specs_evidence_gate_parity.py` lines 693-712; `tests/test_group_verb_policy.py` lines 1023-1054 | Legacy front-matter bullet names (`- Scope-Paths:`, `- Status:`, `- Item-Dependencies:`), conditional `aw specs note` without `--scope-reason .aw/records/meta/ogd2nv.jsonl`, and drifted line numbers across cited files. | C:Low; U:Low; S:Low; Overall:Low | fixed | Updated all metadata-v2 references, live symbol/line anchors, mandatory `aw specs note ogd2nv` with `--scope-reason`, and `--scope-ack agent_workflows/selectors.py`. |
+| PR-018 | MEDIUM | OUT-OF-SCOPE | R7 Sibling cross-plan notes | `mnlaoa` E-08/E-09; `3xwbvs` line 56; spec `ogd2nv` (`status: to-review`) | `mnlaoa` leaves `command_surface.py` `specs set` `--date` -> `--history-date` to `e36q6r` E-04 (temporary mismatch between Order 02 and Order 03); `3xwbvs` line 56 still says `e36q6r` adds static runner completion flags; `ogd2nv` is still `to-review`. | C:Low; U:Low; S:Low; Overall:Low | deferred | Out of scope for `e36q6r` (carriers: `3xwbvs` for orchestrator wording at its own Round 2 review, `ogd2nv` for spec review); kept E-04 `legacy_flags` updates idempotent and noted `ogd2nv` `to-review` in `Spec / documentation sync`. |
+| PR-019 | LOW | IN-SCOPE | R2 Prefix re-measurement & parity fixtures | live probe of `oc_runipd`/`agy_runipd` `build_parser()` (incl. `e8be54fe0` `--prompt` flags); `docs/cli-output-contract.md`, `CHANGELOG.md`, `tools/README.md` (0 en/em dashes) | Re-measured newly-ambiguous prefixes on live HEAD (six on both drivers plus `--da` on `oc_runipd`) and updated E-05/V-05 to use `RecordBuilder` `metadata_schema: 2` parity fixtures and assert 0 en/em-dash matches. | C:Low; U:Low; S:Low; Overall:Low | fixed | Updated E-02, E-05, Step 0, and V-05 with exact re-measured prefixes, `RecordBuilder` fixture note, and 0-match dash check. |
+
+### Decisions
+
+| ID | Question | Chosen | Alternatives considered | Basis | Reversible |
+|---|---|---|---|---|---|
+| D-6 | Should `e36q6r` still add a static runner flag list and `selectors.SELECTOR_FLAG_SPELLINGS` in `completion.py` / `selectors.py`? | No; rely on the already-shipped `completion._attach_delegated_subtrees` (`d2e6a99cb`) for runner flag completion, acknowledge unmodified `agent_workflows/selectors.py` via `--scope-ack`, and focus `completion.py` edits on `_is_status_position` | Keep Round 1's static list + `SELECTOR_FLAG_SPELLINGS` (rejected: duplicates live `_attach_delegated_subtrees` introspection, drifts from single source of truth, and adds unnecessary churn to `selectors.py`) | PR-014; `tests/test_completion.py::DelegatedAndFlagCompletionTests`; measured `complete_query` latency `102.0ms` cold / `0.0ms` cached | yes |
