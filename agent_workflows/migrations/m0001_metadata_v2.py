@@ -579,15 +579,18 @@ def _append_git_info_exclude(repo_path: Path, pattern: str) -> None:
 def _ensure_state_gitignored_via_exclude(
     repo_path: Path, journal_dir: Path, *, apply: bool = False
 ) -> None:
-    """Ensure ``.aw/state/`` (and apply-time ``.aw/records/runs/``) are gitignored via ``info/exclude``.
+    """Ensure ``.aw/state/`` and the apply-time integration lock runs directory are ignored via ``info/exclude``.
 
     On ``.agents/``-only repositories, ``<repo>/.aw/.gitignore`` does not exist during dry run
     or after stage-one rollback. When ``journal_dir`` lives under ``<repo>/.aw/state`` and
     ``git check-ignore`` reports it is not ignored, idempotently append ``/.aw/state/`` to
     ``<git_common_dir>/info/exclude`` without creating an untracked ``.aw/.gitignore``.
-    Likewise, when ``apply=True`` acquires the integration lock inside ``<repo>/.aw/records/runs``
-    on a repository lacking ``.aw/.gitignore`` (e.g. ``no_sidecar``), keep ``/.aw/records/runs/``
-    out of ``git status``.
+    When ``apply=True``, resolve the git repository root that owns the integration lock via
+    ``project_context.record_git_root(lock_path)`` (covering repository-backed checkouts and
+    external companion record repositories, and skipping non-git backends such as ``home``).
+    If ``git check-ignore`` reports that the lock parent directory is not ignored in that
+    repository, idempotently append ``/<rel_runs>/`` to its ``<git_common_dir>/info/exclude``
+    so acquiring the lock leaves no untracked ``runs/`` directory in ``git status``.
     """
     aw_state = repo_path / ".aw" / "state"
     try:
@@ -609,29 +612,32 @@ def _ensure_state_gitignored_via_exclude(
         from agent_workflows import runner_shared
 
         lock_path = runner_shared.integration_lock_path(repo_path)
-        runs_dir = repo_path / ".aw" / "records" / "runs"
-        try:
-            l_res = lock_path.resolve()
-            r_res = runs_dir.resolve()
-            within_repo_runs = l_res == r_res or r_res in l_res.parents
-        except OSError:
-            within_repo_runs = False
-        if within_repo_runs:
-            ign_runs = subprocess.run(
-                [
-                    "git",
-                    "-C",
-                    str(repo_path),
-                    "check-ignore",
-                    "-q",
-                    "--",
-                    ".aw/records/runs/",
-                ],
-                capture_output=True,
-                check=False,
-            )
-            if ign_runs.returncode != 0:
-                _append_git_info_exclude(repo_path, "/.aw/records/runs/")
+        lock_git_root = project_context.record_git_root(lock_path)
+        if lock_git_root is not None:
+            try:
+                rel_runs = (
+                    lock_path.parent.resolve()
+                    .relative_to(lock_git_root.resolve())
+                    .as_posix()
+                )
+            except (OSError, ValueError):
+                rel_runs = ""
+            if rel_runs and rel_runs != ".":
+                ign_runs = subprocess.run(
+                    [
+                        "git",
+                        "-C",
+                        str(lock_git_root),
+                        "check-ignore",
+                        "-q",
+                        "--",
+                        f"{rel_runs}/",
+                    ],
+                    capture_output=True,
+                    check=False,
+                )
+                if ign_runs.returncode != 0:
+                    _append_git_info_exclude(lock_git_root, f"/{rel_runs}/")
 
 
 def _root_kind_and_rel(

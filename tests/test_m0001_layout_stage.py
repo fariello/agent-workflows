@@ -22,8 +22,10 @@ from agent_workflows import (
     artifact_meta,
     attention,
     cli,
+    ipd_lifecycle,
     layout_migration,
     project_context,
+    runner_shared,
 )
 from agent_workflows.migrations import chain, m0001_metadata_v2, m0001_verify
 from tests import migration_corpus
@@ -783,4 +785,187 @@ def test_m0001_stage2_failure_rollback_restores_workflow_artifacts_and_prunes_aw
         assert (repo / rel).read_bytes() == content
     assert not (repo / ".aw" / "workflow-artifacts").exists()
     assert _tree_sha256(repo) == before
+    assert _git(repo, "status", "--porcelain").stdout.strip() == ""
+
+
+# --------------------------------------------------------------------------------------
+# IPD dvxh1p (backlog 9bg1uk): integration lock runs/ info/exclude across backends
+# --------------------------------------------------------------------------------------
+
+
+def test_companion_backend_info_exclude_dry_run_apply_and_idempotency(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """companion_backend without .gitignore: dry-run leaves info/exclude untouched; apply excludes /records/runs/ idempotently."""
+    aw_home = tmp_path / "aw_home"
+    aw_home.mkdir()
+    monkeypatch.setenv("AW_HOME", str(aw_home))
+
+    dest = tmp_path / "comp_exclude"
+    dest.mkdir()
+    target = migration_corpus.companion_backend(dest)
+    companion = dest / "companion"
+    companion_common = ipd_lifecycle.checkout_git_common_dir(companion)
+    assert companion_common is not None
+    exclude_path = companion_common / "info" / "exclude"
+    exclude_before = exclude_path.read_bytes() if exclude_path.is_file() else None
+
+    dry = m0001_metadata_v2.run(target, apply=False)
+    assert dry["status"] == "dry_run"
+    assert (
+        exclude_path.read_bytes() if exclude_path.is_file() else None
+    ) == exclude_before
+
+    applied = m0001_metadata_v2.run(
+        target, apply=True, describer=_stub_describer, commit=True
+    )
+    assert applied["status"] == "applied"
+    assert exclude_path.is_file()
+    assert "/records/runs/" in exclude_path.read_text(encoding="utf-8").splitlines()
+
+    ign = subprocess.run(
+        ["git", "-C", str(companion), "check-ignore", "-q", "--", "records/runs/"],
+        env=_clean_git_env(),
+        capture_output=True,
+        check=False,
+    )
+    assert ign.returncode == 0
+    assert _git(companion, "status", "--porcelain").stdout.strip() == ""
+
+    journal_dir, _ = m0001_metadata_v2._journal_dir_for(target)
+    m0001_metadata_v2._ensure_state_gitignored_via_exclude(
+        target, journal_dir, apply=True
+    )
+    m0001_metadata_v2._ensure_state_gitignored_via_exclude(
+        target, journal_dir, apply=True
+    )
+    assert (
+        exclude_path.read_text(encoding="utf-8").splitlines().count("/records/runs/")
+        == 1
+    )
+
+
+def test_companion_backend_preserves_existing_gitignore_without_editing_info_exclude(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """When companion/.gitignore already ignores records/runs/, apply leaves info/exclude untouched."""
+    aw_home = tmp_path / "aw_home"
+    aw_home.mkdir()
+    monkeypatch.setenv("AW_HOME", str(aw_home))
+
+    dest = tmp_path / "comp_gitignored"
+    dest.mkdir()
+    target = migration_corpus.companion_backend(dest)
+    companion = dest / "companion"
+    (companion / ".gitignore").write_text("records/runs/\n", encoding="utf-8")
+    _git(companion, "add", ".gitignore")
+    _git(companion, "commit", "-q", "-m", "ignore records/runs in companion")
+
+    companion_common = ipd_lifecycle.checkout_git_common_dir(companion)
+    assert companion_common is not None
+    exclude_path = companion_common / "info" / "exclude"
+    exclude_before = exclude_path.read_bytes() if exclude_path.is_file() else None
+
+    applied = m0001_metadata_v2.run(
+        target, apply=True, describer=_stub_describer, commit=True
+    )
+    assert applied["status"] == "applied"
+    assert (
+        exclude_path.read_bytes() if exclude_path.is_file() else None
+    ) == exclude_before
+    assert _git(companion, "status", "--porcelain").stdout.strip() == ""
+
+
+def test_repository_backend_without_aw_gitignore_excludes_runs_via_info_exclude(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Repository backend without .aw/.gitignore (no_sidecar) writes /.aw/records/runs/ to info/exclude."""
+    aw_home = tmp_path / "aw_home"
+    aw_home.mkdir()
+    monkeypatch.setenv("AW_HOME", str(aw_home))
+
+    dest = tmp_path / "repo_no_gi"
+    dest.mkdir()
+    repo = migration_corpus.no_sidecar(dest)
+    assert not (repo / ".aw" / ".gitignore").exists()
+
+    repo_common = ipd_lifecycle.checkout_git_common_dir(repo)
+    assert repo_common is not None
+    exclude_path = repo_common / "info" / "exclude"
+
+    applied = m0001_metadata_v2.run(
+        repo, apply=True, force=False, describer=_stub_describer, commit=True
+    )
+    assert applied["status"] == "applied"
+    assert exclude_path.is_file()
+    assert "/.aw/records/runs/" in exclude_path.read_text(encoding="utf-8").splitlines()
+
+    ign = subprocess.run(
+        ["git", "-C", str(repo), "check-ignore", "-q", "--", ".aw/records/runs/"],
+        env=_clean_git_env(),
+        capture_output=True,
+        check=False,
+    )
+    assert ign.returncode == 0
+    assert _git(repo, "status", "--porcelain").stdout.strip() == ""
+
+
+def test_home_backend_apply_skips_runs_info_exclude_entry(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Home backend (record_git_root(lock_path) is None) writes no runs/ lock-dir entry to repo info/exclude."""
+    aw_home = tmp_path / "aw_home"
+    aw_home.mkdir()
+    monkeypatch.setenv("AW_HOME", str(aw_home))
+
+    repo = tmp_path / "home_exclude_target"
+    repo.mkdir()
+    _git(repo, "init")
+    _git(repo, "config", "user.name", "Test User")
+    _git(repo, "config", "user.email", "test@example.com")
+    (repo / ".aw" / "config").mkdir(parents=True)
+    (repo / ".aw" / "config" / "project.json").write_text(
+        json.dumps({"schema_version": 2, "records_backend": "home"}, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    _git(repo, "add", ".aw/config/project.json")
+    _git(repo, "commit", "-q", "-m", "init home-backend target")
+
+    home_records = project_context.project_records_dir(repo, aw_home=aw_home)
+    (home_records / "plans" / "pending").mkdir(parents=True)
+    (
+        home_records
+        / "plans"
+        / "pending"
+        / "20260901-zeta-01-hm0002-home-exclude.ipd.md"
+    ).write_text(
+        "# IPD: Home backend exclude check\n\n"
+        "- Date: 2026-09-01\n"
+        "- Kind: child\n"
+        "- Set: zeta\n"
+        "- Order: 01\n"
+        "- Status: approved\n"
+        "- Id: hm0002\n\n"
+        "## Goal\n\n"
+        "Verify home backend skips info/exclude for external runs directory.\n",
+        encoding="utf-8",
+    )
+
+    lock_path = runner_shared.integration_lock_path(repo)
+    assert project_context.record_git_root(lock_path) is None
+
+    repo_common = ipd_lifecycle.checkout_git_common_dir(repo)
+    assert repo_common is not None
+    exclude_path = repo_common / "info" / "exclude"
+
+    applied = m0001_metadata_v2.run(
+        repo, apply=True, describer=_stub_describer, commit=True
+    )
+    assert applied["status"] == "applied"
+    exclude_lines = (
+        exclude_path.read_text(encoding="utf-8").splitlines()
+        if exclude_path.is_file()
+        else []
+    )
+    assert not any("runs" in line for line in exclude_lines), exclude_lines
     assert _git(repo, "status", "--porcelain").stdout.strip() == ""

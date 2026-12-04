@@ -1,6 +1,6 @@
 ---
 id: dvxh1p
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/dvxh1p.jsonl; use `aw show dvxh1p`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Ignore companion records/runs via git info/exclude in m0001_metadata_v2._ensure_state_gitignored_via_exclude
@@ -25,25 +25,25 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Exclude integration lock runs directory in owning git root and verify behavior
 
-- [ ] E-01 Before editing any tracked file, save `aw check --agent > .aw/state/dvxh1p/check-before.jsonl` (`mkdir -p .aw/state/dvxh1p`). In `agent_workflows/migrations/m0001_metadata_v2.py::_ensure_state_gitignored_via_exclude`, replace the `<repo_path>/.aw/records/runs` containment check under `if apply:` with resolving `lock_git_root = project_context.record_git_root(lock_path)` (`agent_workflows/project_context.py::record_git_root`), computing `rel_runs = lock_path.parent.resolve().relative_to(lock_git_root.resolve()).as_posix()` (guarding `OSError`, `ValueError`, empty string, and `"."`), running `git -C <lock_git_root> check-ignore -q -- <rel_runs>/`, and calling `agent_workflows/migrations/m0001_metadata_v2.py::_append_git_info_exclude(lock_git_root, f"/{rel_runs}/")` when `returncode != 0`. Update the `_ensure_state_gitignored_via_exclude` docstring to describe resolving the integration lock git root rather than only `<repo>/.aw/records/runs`.
+- [x] E-01 Before editing any tracked file, save `aw check --agent > .aw/state/dvxh1p/check-before.jsonl` (`mkdir -p .aw/state/dvxh1p`). In `agent_workflows/migrations/m0001_metadata_v2.py::_ensure_state_gitignored_via_exclude`, replace the `<repo_path>/.aw/records/runs` containment check under `if apply:` with resolving `lock_git_root = project_context.record_git_root(lock_path)` (`agent_workflows/project_context.py::record_git_root`), computing `rel_runs = lock_path.parent.resolve().relative_to(lock_git_root.resolve()).as_posix()` (guarding `OSError`, `ValueError`, empty string, and `"."`), running `git -C <lock_git_root> check-ignore -q -- <rel_runs>/`, and calling `agent_workflows/migrations/m0001_metadata_v2.py::_append_git_info_exclude(lock_git_root, f"/{rel_runs}/")` when `returncode != 0`. Update the `_ensure_state_gitignored_via_exclude` docstring to describe resolving the integration lock git root rather than only `<repo>/.aw/records/runs`.
   - Depends on: none
   - Expected outcome: `agent_workflows/migrations/m0001_metadata_v2.py::_ensure_state_gitignored_via_exclude(..., apply=True)` excludes `/.aw/records/runs/` on repository-backed checkouts, excludes `/records/runs/` on unignored `companion_backend` companion repositories, preserves `.gitignore` overrides, and is a clean no-op when `lock_git_root` is `None` (`home` backend).
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Add behavioral fixture tests in `tests/test_m0001_layout_stage.py` using isolated `tmp_path` git repositories (with zero source-code inspection via `inspect`, `ast`, or regex) to verify: (a) on `companion_backend` with no `.gitignore` entry for `records/runs/`, dry-run (`m0001_metadata_v2.run(..., apply=False)`) does not modify `<companion_common_dir>/info/exclude`, whereas `m0001_metadata_v2.run(..., apply=True)` writes `/records/runs/` to `<companion_common_dir>/info/exclude`, `git -C companion check-ignore -q -- records/runs/` exits `0`, `git -C companion status --porcelain` is empty, and repeated `_ensure_state_gitignored_via_exclude(..., apply=True)` calls do not duplicate `/records/runs/`; (b) when a committed `companion/.gitignore` already ignores `records/runs/`, `<companion_common_dir>/info/exclude` is not modified (byte-identical or still absent) and `git -C companion status --porcelain` is empty; (c) on a `repository`-backed checkout lacking `.aw/.gitignore` (`no_sidecar`), `/.aw/records/runs/` is still written to `<repo_common_dir>/info/exclude`; and (d) on a `home` backend (`agent_workflows/project_context.py::record_git_root(lock_path) is None`), `m0001_metadata_v2.run(..., apply=True)` succeeds without writing any `runs/` lock-directory entry to `<repo_common_dir>/info/exclude` (noting that `/.aw/state/` may still be written for `journal_dir` when the target repository lacks `.aw/.gitignore`).
+- [x] E-02 Add behavioral fixture tests in `tests/test_m0001_layout_stage.py` using isolated `tmp_path` git repositories (with zero source-code inspection via `inspect`, `ast`, or regex) to verify: (a) on `companion_backend` with no `.gitignore` entry for `records/runs/`, dry-run (`m0001_metadata_v2.run(..., apply=False)`) does not modify `<companion_common_dir>/info/exclude`, whereas `m0001_metadata_v2.run(..., apply=True)` writes `/records/runs/` to `<companion_common_dir>/info/exclude`, `git -C companion check-ignore -q -- records/runs/` exits `0`, `git -C companion status --porcelain` is empty, and repeated `_ensure_state_gitignored_via_exclude(..., apply=True)` calls do not duplicate `/records/runs/`; (b) when a committed `companion/.gitignore` already ignores `records/runs/`, `<companion_common_dir>/info/exclude` is not modified (byte-identical or still absent) and `git -C companion status --porcelain` is empty; (c) on a `repository`-backed checkout lacking `.aw/.gitignore` (`no_sidecar`), `/.aw/records/runs/` is still written to `<repo_common_dir>/info/exclude`; and (d) on a `home` backend (`agent_workflows/project_context.py::record_git_root(lock_path) is None`), `m0001_metadata_v2.run(..., apply=True)` succeeds without writing any `runs/` lock-directory entry to `<repo_common_dir>/info/exclude` (noting that `/.aw/state/` may still be written for `journal_dir` when the target repository lacks `.aw/.gitignore`).
   - Depends on: E-01
   - Expected outcome: All new and existing behavioral tests in `tests/test_m0001_layout_stage.py` pass under `python3 -m pytest`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Update `tests/test_m0001_any_repo.py::test_ac42_corpus_shapes_end_to_end_migration` so the `shape == "companion_backend"` check asserts `_git(companion_dir, "status", "--porcelain").stdout.strip() == ""` without `--untracked-files=no`, confirming that `aw migrate metadata --apply` leaves zero untracked `records/runs/` files in the companion repository.
+- [x] E-03 Update `tests/test_m0001_any_repo.py::test_ac42_corpus_shapes_end_to_end_migration` so the `shape == "companion_backend"` check asserts `_git(companion_dir, "status", "--porcelain").stdout.strip() == ""` without `--untracked-files=no`, confirming that `aw migrate metadata --apply` leaves zero untracked `records/runs/` files in the companion repository.
   - Depends on: E-01
   - Expected outcome: All parameterized `CORPUS_SHAPES` cases in `tests/test_m0001_any_repo.py::test_ac42_corpus_shapes_end_to_end_migration` (including `companion_backend`) pass with clean untracked `git status` on `companion_dir`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Add one `- Fixed:` bullet under `CHANGELOG.md#2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` (with no em or en dashes): `aw migrate metadata --apply` now detects the git repository that holds the integration lock and excludes its relative `runs/` directory via `info/exclude` when unignored, so companion record repositories without a `.gitignore` entry do not retain an untracked `records/runs/` directory. Run `python3 -m pytest tests/test_m0001_layout_stage.py tests/test_m0001_any_repo.py tests/test_m0001_preflight.py`, `aw suite`, `make typecheck`, `aw check --agent` (diffed by `(location, rule)` against `.aw/state/dvxh1p/check-before.jsonl` with zero added error or warning pairs), `aw ipd lint --phase pre-transition --agent` on this plan, and `aw sanitize --agent`; commit only the modified `Scope-Paths` via `aw commit dvxh1p -- <paths>`. Never push.
+- [x] E-04 Add one `- Fixed:` bullet under `CHANGELOG.md#2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` (with no em or en dashes): `aw migrate metadata --apply` now detects the git repository that holds the integration lock and excludes its relative `runs/` directory via `info/exclude` when unignored, so companion record repositories without a `.gitignore` entry do not retain an untracked `records/runs/` directory. Run `python3 -m pytest tests/test_m0001_layout_stage.py tests/test_m0001_any_repo.py tests/test_m0001_preflight.py`, `aw suite`, `make typecheck`, `aw check --agent` (diffed by `(location, rule)` against `.aw/state/dvxh1p/check-before.jsonl` with zero added error or warning pairs), `aw ipd lint --phase pre-transition --agent` on this plan, and `aw sanitize --agent`; commit only the modified `Scope-Paths` via `aw commit dvxh1p -- <paths>`. Never push.
   - Depends on: E-02, E-03
   - Expected outcome: All targeted and full-core tests, `make typecheck`, `aw check --agent`, `aw ipd lint --phase pre-transition --agent`, and `aw sanitize --agent` pass with zero regressions, and one path-scoped commit is recorded.
-  - Execution state: pending
+  - Execution state: performed
 
 Add further leaves as `- [ ] E-NEW <action>` and run `aw ipd sync` to assign ids.
 
@@ -119,25 +119,207 @@ None. Backlog item `9bg1uk` specifies the exact behavior change (`agent_workflow
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)—as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction—name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff agent_workflows/migrations/m0001_metadata_v2.py` showing the updated `_ensure_state_gitignored_via_exclude` implementation (using `project_context.record_git_root(lock_path)`, computing `rel_runs`, running `git -C <lock_git_root> check-ignore -q -- <rel_runs>/`, and calling `_append_git_info_exclude(lock_git_root, f"/{rel_runs}/")`) and updated docstring.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/agent_workflows/migrations/m0001_metadata_v2.py b/agent_workflows/migrations/m0001_metadata_v2.py
+    index 44375b9f4..f9da862e7 100644
+    --- a/agent_workflows/migrations/m0001_metadata_v2.py
+    +++ b/agent_workflows/migrations/m0001_metadata_v2.py
+    @@ -579,15 +579,18 @@ def _append_git_info_exclude(repo_path: Path, pattern: str) -> None:
+     def _ensure_state_gitignored_via_exclude(
+         repo_path: Path, journal_dir: Path, *, apply: bool = False
+     ) -> None:
+    -    """Ensure ``.aw/state/`` (and apply-time ``.aw/records/runs/``) are gitignored via ``info/exclude``.
+    +    """Ensure ``.aw/state/`` and the apply-time integration lock runs directory are ignored via ``info/exclude``.
 
-- [ ] V-02 validates E-02
+         On ``.agents/``-only repositories, ``<repo>/.aw/.gitignore`` does not exist during dry run
+         or after stage-one rollback. When ``journal_dir`` lives under ``<repo>/.aw/state`` and
+         ``git check-ignore`` reports it is not ignored, idempotently append ``/.aw/state/`` to
+         ``<git_common_dir>/info/exclude`` without creating an untracked ``.aw/.gitignore``.
+    -    Likewise, when ``apply=True`` acquires the integration lock inside ``<repo>/.aw/records/runs``
+    -    on a repository lacking ``.aw/.gitignore`` (e.g. ``no_sidecar``), keep ``/.aw/records/runs/``
+    -    out of ``git status``.
+    +    When ``apply=True``, resolve the git repository root that owns the integration lock via
+    +    ``project_context.record_git_root(lock_path)`` (covering repository-backed checkouts and
+    +    external companion record repositories, and skipping non-git backends such as ``home``).
+    +    If ``git check-ignore`` reports that the lock parent directory is not ignored in that
+    +    repository, idempotently append ``/<rel_runs>/`` to its ``<git_common_dir>/info/exclude``
+    +    so acquiring the lock leaves no untracked ``runs/`` directory in ``git status``.
+         """
+         aw_state = repo_path / ".aw" / "state"
+         try:
+    @@ -609,29 +612,32 @@ def _ensure_state_gitignored_via_exclude(
+             from agent_workflows import runner_shared
+
+             lock_path = runner_shared.integration_lock_path(repo_path)
+    -        runs_dir = repo_path / ".aw" / "records" / "runs"
+    -        try:
+    -            l_res = lock_path.resolve()
+    -            r_res = runs_dir.resolve()
+    -            within_repo_runs = l_res == r_res or r_res in l_res.parents
+    -        except OSError:
+    -            within_repo_runs = False
+    -        if within_repo_runs:
+    -            ign_runs = subprocess.run(
+    -                [
+    -                    "git",
+    -                    "-C",
+    -                    str(repo_path),
+    -                    "check-ignore",
+    -                    "-q",
+    -                    "--",
+    -                    ".aw/records/runs/",
+    -                ],
+    -                capture_output=True,
+    -                check=False,
+    -            )
+    -            if ign_runs.returncode != 0:
+    -                _append_git_info_exclude(repo_path, "/.aw/records/runs/")
+    +        lock_git_root = project_context.record_git_root(lock_path)
+    +        if lock_git_root is not None:
+    +            try:
+    +                rel_runs = (
+    +                    lock_path.parent.resolve()
+    +                    .relative_to(lock_git_root.resolve())
+    +                    .as_posix()
+    +                )
+    +            except (OSError, ValueError):
+    +                rel_runs = ""
+    +            if rel_runs and rel_runs != ".":
+    +                ign_runs = subprocess.run(
+    +                    [
+    +                        "git",
+    +                        "-C",
+    +                        str(lock_git_root),
+    +                        "check-ignore",
+    +                        "-q",
+    +                        "--",
+    +                        f"{rel_runs}/",
+    +                    ],
+    +                    capture_output=True,
+    +                    check=False,
+    +                )
+    +                if ign_runs.returncode != 0:
+    +                    _append_git_info_exclude(lock_git_root, f"/{rel_runs}/")
+    ```
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste `python3 -m pytest -v tests/test_m0001_layout_stage.py` output showing the new `companion_backend` (dry-run non-mutation, unignored apply, already-ignored `.gitignore` preservation, idempotency), `repository`-backend non-regression, and `home`-backend (no `runs/` exclude entry) test node ids PASSED with zero failures, plus `rg -n "^(import|from) (inspect|ast)\b" tests/test_m0001_layout_stage.py` exiting `1` (no code-pinning imports).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -vv --no-header tests/test_m0001_layout_stage.py
+    6 workers [16 items]
+    [gw4] [  6%] PASSED tests/test_m0001_layout_stage.py::test_stage1_embedded_apply_backfill_false_and_snapshot_rollback
+    [gw1] [ 12%] PASSED tests/test_m0001_layout_stage.py::test_home_backend_apply_skips_runs_info_exclude_entry
+    [gw0] [ 18%] PASSED tests/test_m0001_layout_stage.py::test_no_sidecar_skip_notice_and_apply_without_force
+    [gw3] [ 25%] PASSED tests/test_m0001_layout_stage.py::test_m0001_stage2_failure_rollback_restores_workflow_artifacts_and_prunes_aw_dir
+    [gw4] [ 31%] PASSED tests/test_m0001_layout_stage.py::test_companion_backend_external_records_root_in_place_migration_and_query
+    [gw0] [ 37%] PASSED tests/test_m0001_layout_stage.py::test_repository_backend_without_aw_gitignore_excludes_runs_via_info_exclude
+    [gw2] [ 43%] PASSED tests/test_m0001_layout_stage.py::test_legacy_agents_cli_fault_injection_stage2_failure_rollback
+    [gw1] [ 50%] PASSED tests/test_m0001_layout_stage.py::test_companion_backend_info_exclude_dry_run_apply_and_idempotency
+    [gw1] [ 56%] PASSED tests/test_m0001_layout_stage.py::test_stage1_embedded_preserves_configured_companion_backend
+    [gw4] [ 62%] PASSED tests/test_m0001_layout_stage.py::test_home_backend_external_records_root_in_place_migration_and_query
+    [gw0] [ 68%] PASSED tests/test_m0001_layout_stage.py::test_companion_backend_preserves_existing_gitignore_without_editing_info_exclude
+    [gw5] [ 75%] PASSED tests/test_m0001_layout_stage.py::test_legacy_agents_two_stage_dry_run_id_stability_apply_and_skills_preserved
+    [gw5] [ 81%] PASSED tests/test_m0001_layout_stage.py::test_stage1_embedded_plan_backend_selection_and_scratch_projection
+    [gw2] [ 87%] PASSED tests/test_m0001_layout_stage.py::test_m0001_two_stage_routes_legacy_workflow_artifacts_untracked_and_validates_attention
+    [gw3] [ 93%] PASSED tests/test_m0001_layout_stage.py::test_two_stage_interrupt_mid_apply_and_resume_matches_uninterrupted
+    [gw3] [100%] PASSED tests/test_m0001_layout_stage.py::test_mixed_layout_two_stage_dry_run_apply_and_cli_stage2_failure_rollback
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 16 passed in 4.79s ==============================
 
-- [ ] V-03 validates E-03
+    $ rg -n "^(import|from) (inspect|ast)\b" tests/test_m0001_layout_stage.py; echo "rg_exit=$?"
+    rg_exit=1
+    ```
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: paste `python3 -m pytest -v tests/test_m0001_any_repo.py` output showing all parameterized `CORPUS_SHAPES` cases of `test_ac42_corpus_shapes_end_to_end_migration` PASSED (including `companion_backend`) and the `git diff tests/test_m0001_any_repo.py` hunk removing `--untracked-files=no` from the `companion_dir` `git status` assertion.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -vv --no-header tests/test_m0001_any_repo.py
+    6 workers [5 items]
+    [gw5] [ 20%] PASSED tests/test_m0001_any_repo.py::test_ac42_corpus_shapes_end_to_end_migration[no_sidecar]
+    [gw1] [ 40%] PASSED tests/test_m0001_any_repo.py::test_ac42_corpus_shapes_end_to_end_migration[idless_prose]
+    [gw3] [ 60%] PASSED tests/test_m0001_any_repo.py::test_ac42_corpus_shapes_end_to_end_migration[mixed_layout]
+    [gw2] [ 80%] PASSED tests/test_m0001_any_repo.py::test_ac42_corpus_shapes_end_to_end_migration[companion_backend]
+    [gw4] [100%] PASSED tests/test_m0001_any_repo.py::test_ac42_corpus_shapes_end_to_end_migration[legacy_agents_layout]
+    NOTE: 1 tests were deselected by -m/-k and did not run (this run's marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 5 passed in 4.98s ===============================
+    ```
+    ```diff
+    diff --git a/tests/test_m0001_any_repo.py b/tests/test_m0001_any_repo.py
+    index 003be8267..f22664963 100644
+    --- a/tests/test_m0001_any_repo.py
+    +++ b/tests/test_m0001_any_repo.py
+    @@ -320,12 +320,7 @@ def test_ac42_corpus_shapes_end_to_end_migration(
 
-- [ ] V-04 validates E-04
+         if shape == "companion_backend":
+             companion_dir = repo.parent / "companion"
+    -        assert (
+    -            _git(
+    -                companion_dir, "status", "--untracked-files=no", "--porcelain"
+    -            ).stdout.strip()
+    -            == ""
+    -        )
+    +        assert _git(companion_dir, "status", "--porcelain").stdout.strip() == ""
+             assert not (repo / ".aw" / "records").exists()
+    ```
+  - Result: pass
+
+- [x] V-04 validates E-04
   - Required evidence: paste the `CHANGELOG.md` diff hunk (confirming no em or en dashes), `python3 -m pytest tests/test_m0001_layout_stage.py tests/test_m0001_any_repo.py tests/test_m0001_preflight.py` output, `aw suite` core tier summary, `make typecheck` output (zero added errors), the `(location, rule)` diff of `aw check --agent` against `.aw/state/dvxh1p/check-before.jsonl` (zero added errors or warnings), `aw ipd lint --phase pre-transition --agent` output on this plan, `aw sanitize --agent` output (`outcome: "clean"`), and `aw commit dvxh1p` output.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/CHANGELOG.md b/CHANGELOG.md
+    index c403158d6..91fcda94b 100644
+    --- a/CHANGELOG.md
+    +++ b/CHANGELOG.md
+    @@ -24,6 +24,7 @@ now under way. The direction of the 2.x line (in progress, not all shipped in th
+
+     Major storage-layout boundary. The logical model (D126-D129) was superseded by the PHYSICAL `.aw/` hierarchy specified in `20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md` (D130, D134-D137), which the framework now implements and has migrated its own repository onto:
+
+    +- Fixed: `aw migrate metadata --apply` now detects the git repository that holds the integration lock and excludes its relative `runs/` directory via `info/exclude` when unignored, so companion record repositories without a `.gitignore` entry do not retain an untracked `records/runs/` directory.
+     - Fixed: `artifact_meta.check_freshness` now skips `README.md` (via `layout.RECORD_SCAN_SKIP_NAMES`) in the `records_root` walk so repository and migrated `README.md` files are not indexed as id-less artifacts.
+    ```
+    ```text
+    $ python3 -m pytest tests/test_m0001_layout_stage.py tests/test_m0001_any_repo.py tests/test_m0001_preflight.py
+    ..................................                                       [100%]
+    NOTE: 1 tests were deselected by -m/-k and did not run (this run's marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    34 passed in 7.61s
+
+    $ aw suite
+    3080 passed, 1 skipped, 11 warnings in 139.52s (0:02:19)
+
+    $ make typecheck
+    python3 -m mypy agent_workflows
+    agent_workflows/cli.py:1142: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+    Success: no issues found in 234 source files
+
+    $ aw check --agent (diffed by (location, rule) against .aw/state/dvxh1p/check-before.jsonl)
+    before_findings_by_severity: {'error': 67, 'warning': 2, 'info': 94}
+    after_findings_by_severity: {'error': 67, 'warning': 2, 'info': 94}
+    added_pairs: 0 []
+    removed_pairs: 0 []
+
+    $ aw ipd lint --phase pre-transition --agent .aw/records/plans/pending/20261119-9bg1uk-01-dvxh1p-ignore-companion-records-runs-via-git-info-exclude-in-m0001.ipd.md
+    {"schema":"aw.agent/v1","kind":"result","cmd":"ipd lint","outcome":"clean","exit":0,"verified":true,"complete":true,"findings":2,"findings_by_severity":{"error":0,"warning":0,"info":2},"evidence":["plans-lint"],"diagnostics":[{"location":".aw/records/plans/pending/20261119-9bg1uk-01-dvxh1p-ignore-companion-records-runs-via-git-info-exclude-in-m0001.ipd.md","rule":"IPD-C802"},{"location":".aw/records/plans/pending/20261119-9bg1uk-01-dvxh1p-ignore-companion-records-runs-via-git-info-exclude-in-m0001.ipd.md","rule":"IPD-C802"}],"next":null}
+
+    $ aw sanitize --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11193,"findings":0,"evidence":["leak-scan"],"next":null}
+
+    $ aw commit dvxh1p -m "dvxh1p: ignore integration lock runs dir in owning git root via info/exclude" -- agent_workflows/migrations/m0001_metadata_v2.py tests/test_m0001_layout_stage.py tests/test_m0001_any_repo.py CHANGELOG.md
+    aw commit: committed 4 path(s): f3e07f81f4e1f7dec457140090d987d0b17f32de
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 

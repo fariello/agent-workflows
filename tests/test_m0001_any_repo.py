@@ -320,12 +320,7 @@ def test_ac42_corpus_shapes_end_to_end_migration(
 
     if shape == "companion_backend":
         companion_dir = repo.parent / "companion"
-        assert (
-            _git(
-                companion_dir, "status", "--untracked-files=no", "--porcelain"
-            ).stdout.strip()
-            == ""
-        )
+        assert _git(companion_dir, "status", "--porcelain").stdout.strip() == ""
         assert not (repo / ".aw" / "records").exists()
 
     # Second --apply changes nothing
