@@ -87,3 +87,86 @@ Re-read the revised IPD end-to-end: every `E-01..E-06` pairs 1:1 with `V-01..V-0
 - D-2: Key `agent_workflows/plan_readiness.py::review_staleness_index` results by `artifact_core.py::repo_relative_posix(abs_path, repo_root_path)` and cache by `(git_root, git_rel, st.st_mtime_ns)` so all four callers (`ipd_lint.py`, `status_set.py`, `attention.py`, `check_engine.py::check_review_stale`) share one consistent contract without touching `ipd_lint.py` or `status_set.py` (recommendation strength: very strong).
 - D-3: Keep `agent_workflows/artifact_refs.py::post_relocation_citation_rewrite`'s returned path list contract unchanged for `status_set.py` (`mmuv3v`) while using `artifact_core.py::repo_relative_posix` for `rewrite_scope_path_citations` stdout and `Change` entries to satisfy `assert_valid_agent_record` (recommendation strength: strong).
 - D-4: Retain `7eivm2` as a single `- Size assessment: exception` child IPD rather than splitting into additional Set `comphome` children (recommendation strength: strong; preserves cross-module key/path cohesion and avoids churning orchestrator `92ujfc`'s child table).
+
+## Round 2
+
+### Proofreading
+
+Checked against `.aw/system/workflows/technical-writing/technical-writing.md` (all 12 requirements):
+- Changes: Corrected four drifted symbol names (`_order_key`, `prune_drift_to_selection`, `_run_with_scan_once`, `check_ipd_review_stale`), updated `metadata_schema: 2` terminology (`status: approved`, `scope_paths`, `meta/<id6>.jsonl`), aligned `E-06`/`## Required tests / validation`/`V-06` to `aw sanitize --agent` and bare `python3 -m pytest`, and rewrote the `## Approval and execution gate` execution contract for conditional finalize ownership and scope-fence handling.
+- Issues: None remaining. Verified zero em or en dashes across the IPD and this review record, and confirmed both Mermaid diagrams (Requirement 12) remain accurate and syntactically clean.
+
+### Step T
+
+AW-TIER: complex
+
+Selected review tier: `complex` (unchanged from Round 1). The plan spans 11 production modules and 2 test files (14 declared `scope_paths`), fixes 9 bug clusters across CLI record verbs, `attention`, `partition`, `plan_readiness`, `artifact_refs`, `ipd_authoring`, and `check_engine`, involves post-`m0001` (`metadata_schema: 2`) companion log invariants and path-containment security boundaries, and shares files with sibling plans inside Set `comphome`.
+
+### Step R1
+
+Re-verified every cited module, symbol, line anchor, and caller contract after the `2026-12-03` `m0001` (`metadata_schema: 2`) cutover and subsequent commits:
+- Found four non-existent symbol names in the plan (`attention.py::_order_primary` -> `_order_key` L1128; `attention.py::_filter_drift_by_selection` -> `prune_drift_to_selection` L4173; `attention.py::run_attention` -> `_run_with_scan_once` L4936; `check_engine.py::check_review_stale` -> `check_ipd_review_stale` L4590) plus a newly added `repo_root /` site in `attention.py::directly_named_item_paths` (L3715, L3747, L3793, commit `95ca0c8e4`) -> `PR-008`.
+- Found three `metadata_schema: 2` companion-log regressions/gaps: `plan_readiness.py::review_staleness_index` (L1802) now uses a 6-tuple `_STALENESS_CACHE` key `(repo_root_path, rel_posix, st.st_mtime_ns, st.st_size, log_sig[0], log_sig[1])` and queries `log_rel` (`meta/<id6>.jsonl`) via `relative_to(repo_root_path)` (dropping companion logs); `research_refs.py` (L634-636) and `research_archive.py::apply_moves` (L388-396) drop external `meta/<meta_id6>.jsonl` from `touched`; and `artifact_refs.py::post_relocation_citation_rewrite` (L1234-1241) drops external `meta/<plan_id6>.jsonl` logs from its returned list -> `PR-009`.
+
+### Step R2
+
+Audited end-to-end executability, failure modes, and gate contracts:
+- Confirmed `check_engine.py::graduated_closable_warnings` (L8984) emits `Drift.location = str(item_path)` and `tests/test_graduated_closable_warning.py` (L155) explicitly pins `d.location == str(item_file)`. To prevent absolute-path leaks in `aw attention` uncolored/`--long` output without breaking that contract, `attention.py::_run_with_scan_once` (L5528, L5559) must format displayed `w.location` via `artifact_core.py::repo_relative_posix(Path(w.location), repo_root)` -> `PR-010`.
+- Found gate contract defects in `## Approval and execution gate` (unconditional `aw ipd finalize 7eivm2` breaking runner-owned finalize, missing `--scope-reason`/`--scope-ack` scope-fence clause, and retired `- Status:`/`- Scope-Paths:` bullet wording) -> `PR-011`.
+
+### Step R3
+
+Security, threat-model, and leak-posture audit (full form):
+- Path traversal / containment: verified strict `is_relative_to(records_root)` containment remains specified for `check_engine.py::stale_record_scope_paths`, `check_engine.py::resolve_gate_ref`, `plan_readiness.py::_resolve_recheck_review_binding`, `artifact_refs.py::_is_pending_plan_file`, `artifact_refs.py::filter_in_flight_plan_edits`, and `research_archive.py::apply_moves` (before the first `artifact_meta.append` status write).
+- Machine-local path leak posture: verified `artifact_core.py::repo_relative_posix` is mandated across all human, JSON, `--agent`, `MutationTarget`, `MutationRefEdit`, `Change`, and `aw attention` warning-display surfaces (`PR-010`).
+- In-flight lane integrity: verified `artifact_refs.py::filter_in_flight_plan_edits` and `_is_pending_plan_file` fail closed on external companion/`~/.aw/` plans holding begin receipts.
+- Subprocess / git safety: verified `_offer_records_commit` and `review_staleness_index` skip unversioned `~/.aw/` (`record_git_root is None`) cleanly without invoking git and pass argument arrays without shell interpolation.
+
+### Step R4
+
+Checked engineering rigor, testing strategy, and validation commands:
+- Verified all 14 listed test files exist and none carries `pytestmark = pytest.mark.slow`, so bare `python3 -m pytest <14 files>` executes every test without `-m ""` and new fast behavioral tests in `tests/test_companion_doctor_and_carriers.py` and `tests/test_research_companion.py` run under the default `python3 -m pytest` core-tier merge gate.
+- Upgraded `E-06`, `## Required tests / validation`, and `V-06` from bare `aw sanitize` to canonical `aw sanitize --agent` and added bare `python3 -m pytest` -> `PR-012`.
+
+### Step R5
+
+Persona and documentation check:
+- Verified `docs/cli-output-contract.md` and specs `4sd62s` (metadata-v2 store) and `25kzda` (plan readiness/lifecycle) remain satisfied with zero public CLI flag or schema changes; `## Spec / documentation sync` stays accurate.
+
+### Step R6
+
+Decomposition and sizing check:
+- Confirmed `IPD-Z603` advisories (6 E-items, 14 `scope_paths`, 11 production modules) remain justified under `- Size assessment: exception` by the single shared root cause and cross-module key/path coupling across `attention`, `plan_readiness`, `check_engine`, `partition`, and CLI self-commits.
+
+### Step R7
+
+Cross-plan and Set `comphome` check:
+- Verified `item_dependencies: ["executed:ywl7uc"]` matches `ywl7uc` (`reviewed` in Round 2 of this sweep; `ywl7uc` `E-05` `artifact_core.py::git_mv` contract unchanged).
+- Verified `artifact_refs.py::post_relocation_citation_rewrite` returning `log_path.resolve().as_posix()` on `ValueError` matches `status_set.py` (`L4508`, owned by `mmuv3v`) and preserves clean compatibility with `mmuv3v` without editing `status_set.py`.
+- Verified disjoint function boundaries with `7gverp` (`cli.py`), `7hfx7r` (`check_engine.py`, `attention.py`), and `4vnd36`.
+
+### Step S5
+
+All five Round 2 findings (`PR-008..PR-012`) are Low or Medium Remediation Risk and resolved unambiguously from current repository code, existing tests, and documented workflow contracts. Zero human-owned blocking questions remain; recorded three autonomous engineering decisions (`D-5..D-7`) below.
+
+### Pass 2
+
+Re-read the complete revised IPD end-to-end: every `E-01..E-06` pairs 1:1 with `V-01..V-06`, all symbol names and `metadata_schema: 2` log contracts match the codebase, both Mermaid diagrams render cleanly, zero unresolved `TODO` or open questions exist, and the gate execution contract is compliant.
+
+AW-REVIEW: DONE
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+|---|---|---|---|---|---|---|---|---|
+| PR-008 | High | in-scope | References / Drifted Symbols | `agent_workflows/attention.py::_order_key` (L1128), `directly_named_item_paths` (L3715, L3747, L3793), `prune_drift_to_selection` (L4173, L4211, L4238), `_run_with_scan_once` (L4936, L5507-5559); `agent_workflows/check_engine.py::check_ipd_review_stale` (L4590) | Four cited function names did not exist in the codebase (`_order_primary`, `_filter_drift_by_selection`, `run_attention`, `check_review_stale`), and `attention.py::directly_named_item_paths` (added in `95ca0c8e4`) introduced two new `repo_root /` joins that fail on external companion/home paths. | Low | fixed | Corrected all four symbol names across `Concern`, `E-03`, `Findings`, `Proposed changes`, `E-05`, and `V-03`, and added `attention.py::directly_named_item_paths` to `E-03` item 3, `E-05`, and `V-03` (recommendation strength: very strong). |
+| PR-009 | High | in-scope | Contract / Metadata-v2 Drift | `agent_workflows/plan_readiness.py::review_staleness_index` (L1802, L1872-1949); `agent_workflows/research_refs.py` (L634-636); `agent_workflows/research_archive.py::apply_moves` (L388-396); `agent_workflows/artifact_refs.py::post_relocation_citation_rewrite` (L1234-1241) | After `m0001` (`metadata_schema: 2`), `review_staleness_index` uses a 6-tuple `_STALENESS_CACHE` key including `meta/<id6>.jsonl` `(mtime_ns, size)` and queries `log_rel` in git (which drops companion logs via `relative_to(repo_root_path)`), while `research_refs.py`, `research_archive.py::apply_moves`, and `artifact_refs.py::post_relocation_citation_rewrite` all catch `ValueError` on `log_path.relative_to(repo_root)` and silently drop companion `meta/<id6>.jsonl` logs from `touched` / returned paths. | Medium | fixed | Updated `E-03` item 4 to preserve the 6-tuple cache key `(git_root, git_rel, st.st_mtime_ns, st.st_size, log_sig[0], log_sig[1])` and compute `log_rel` relative to `git_root`; updated `E-01` item 1 to use `repo_relative_posix` for `log_rel` in `research_refs.py` and `research_archive.py::apply_moves`; updated `E-04` item 4 so `post_relocation_citation_rewrite` falls back to `log_path.resolve().as_posix()` matching `status_set.py` (recommendation strength: very strong). |
+| PR-010 | Medium | in-scope | Completeness / Leak Posture | `agent_workflows/check_engine.py::graduated_closable_warnings` (L8982-8988); `agent_workflows/attention.py::_run_with_scan_once` (L5528, L5559); `tests/test_graduated_closable_warning.py` (L155) | `graduated_closable_warnings` and `release_gate_warnings` emit `Drift.location = str(item_path)` (pinned by `tests/test_graduated_closable_warning.py` L155), causing `attention.py::_run_with_scan_once` to leak absolute companion/home paths in uncolored or `--long` output. | Low | fixed | Updated `E-03` item 3 to format displayed `w.location` in `attention.py::_run_with_scan_once` via `artifact_core.py::repo_relative_posix(Path(w.location), repo_root)` while preserving `Drift.location == str(item_path)` in `E-04` item 3 (recommendation strength: strong). |
+| PR-011 | High | in-scope | Gate Contract / Metadata-v2 Wording | `.aw/records/plans/pending/20261124-comphome-04-7eivm2-fix-rename-archive-partition-attention-board-search-and-chec.ipd.md` (`## Approval and execution gate`) | Gate contract unconditionally instructed `aw ipd finalize 7eivm2` (conflicting with runner-owned finalization), omitted the `--scope-reason`/`--scope-ack` scope-fence declaration rule, and used retired pre-`m0001` `- Status: approved` and `- Scope-Paths:` bullet wording. | Low | fixed | Rewrote the `Execution contract:` bullets in `## Approval and execution gate` with conditional runner/standalone finalize ownership, explicit `--scope-reason`/`--scope-ack` scope-fence handling, and `metadata_schema: 2` wording (recommendation strength: very strong). |
+| PR-012 | Medium | in-scope | Testing / Validation Commands | `.aw/records/plans/pending/20261124-comphome-04-7eivm2-fix-rename-archive-partition-attention-board-search-and-chec.ipd.md` (`E-06`, `## Required tests / validation`, `V-06`); `pyproject.toml` | Validation used bare `aw sanitize` instead of canonical `aw sanitize --agent` and omitted the bare `python3 -m pytest` core-tier merge gate. | Low | fixed | Updated `E-06`, `## Required tests / validation`, and `V-06` to run bare `python3 -m pytest` alongside the 14 targeted suites (noting none carries `pytestmark = pytest.mark.slow`), `mypy` on all 11 modules, and `aw sanitize --agent` (recommendation strength: strong). |
+
+### Decisions
+
+- D-5: Preserve the post-`m0001` 6-tuple `_STALENESS_CACHE` key `(git_root, git_rel, st.st_mtime_ns, st.st_size, log_sig[0], log_sig[1])` in `plan_readiness.py::review_staleness_index` and compute `log_rel` relative to `git_root` so companion-repo `meta/<id6>.jsonl` edits invalidate staleness cache and resolve `plan-review:` commits via `artifact_meta.read_at` (recommendation strength: very strong).
+- D-6: Keep `check_engine.py::graduated_closable_warnings` emitting `Drift.location = str(item_path)` (preserving `tests/test_graduated_closable_warning.py` L155) and prevent absolute-path leaks at the `attention.py::_run_with_scan_once` render boundary via `artifact_core.py::repo_relative_posix` (recommendation strength: strong).
+- D-7: In `artifact_refs.py::post_relocation_citation_rewrite`, fall back to `log_path.resolve().as_posix()` on `ValueError` rather than setting `log_rel = None` so companion-repo `meta/<plan_id6>.jsonl` rewrites are returned to `status_set.py` (`mmuv3v`) consistently with `status_set.py` L4508 (recommendation strength: very strong).
