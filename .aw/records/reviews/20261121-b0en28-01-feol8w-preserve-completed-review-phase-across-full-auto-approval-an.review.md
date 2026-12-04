@@ -106,3 +106,86 @@ Tier: standard.
 
 - ELIGIBLE: feol8w (reviewed; APPROVE WITH REVISIONS APPLIED; PR-001..PR-009 FIXED)
 - NOT REVIEWED: (none)
+
+
+## Round 2
+
+This stale-review re-review ran non-interactively in an isolated review-sweep lane worktree (run `run-20261204T173847Z-3288032`, HEAD `6473311d0`). The target plan `.aw/records/plans/pending/20261121-b0en28-01-feol8w-preserve-completed-review-phase-across-full-auto-approval-an.ipd.md` was committed and unmodified before edits, so no pre-review snapshot commit was made. Before edits, `aw ipd lint --phase author --verbose --agent` returned `clean` (exit 0, 0 findings). After edits, `aw ipd lint --phase review-finalize --verbose --agent` returned `clean` (exit 0, 0 findings).
+
+Round 2 re-checked every symbol, test harness convention, and cross-plan dependency against the post-metadata-v2 tree (following commit `5079765c0` `aw migrate metadata` and commit `05e11968a`, which fails closed in `reconcile_disposition` when a `.review.md` attestation file is missing). All production runtime hooks (`runner_shared._check_queue_item_run_state`, `runner_shared.execute_item_core`, `render_stream.render_run_summary_table`, and `artifact_audit.allowed_lifecycle_pairs`) still match Round 1's design, and all three defects remain open on current `main`. Four post-cutover and consistency findings (`PR-201` through `PR-204`, all Low Remediation Risk) were identified and fixed in place.
+
+`AW-TIER: standard`
+`AW-REVIEW: DONE`
+
+### Step T
+
+1. No: no spec, CLI option, file format, or configuration key changes; `run_state_check` gains one outcome value (`phase-advance`) recorded in `state.json`, and the summary table gains a display label.
+2. No: none of the listed guard modules are touched; the plan edits runner state checking, summary rendering, and artifact audit.
+3. Yes, moderately: 5 E-items across three runtime modules (`runner_shared.py`, `render_stream.py`, `artifact_audit.py`) and four test files.
+4. Yes: `scope_paths` (inspected via `aw show feol8w`) lists all seven files explicitly.
+5. Medium: an incorrect `allowed_lifecycle_pairs` edit could mask real status disagreements in `aw runs`, and an incorrect `completed_count` edit misreports run progress.
+
+Tier: standard.
+
+### Proofreading
+
+#### Changes
+
+| Location | Old text summary | New text summary | Reason |
+|---|---|---|---|
+| Goal, E-01(c), E-04, F-02, V-04 | Cited legacy `- Status: auto-approved` front-matter bullet | Updated to metadata-v2 `status: auto-approved` (seeded via `RecordBuilder`) | PR-201 |
+| V-02 | Fake review turn wrote legacy bullets (`- Status: reviewed`, `- Readiness: go-pending-approval`, history line) with no `.review.md` | Fake review turn appends gate `review` + `transition` events via `artifact_meta.append` (following `TestRereviewExecutionTurn`) and writes a conforming `.review.md` file under `.aw/records/reviews/` | PR-201 |
+| E-01, E-05, V-01 | Saved `aw check all` baseline to hardcoded `/tmp/opencode/feol8w-check-all-before.jsonl` | Saves baseline to `.aw/state/runtime/feol8w-check-all-before.jsonl` (with `mkdir -p .aw/state/runtime`) | PR-202 |
+| E-02 | Hardcoded `"phase": "review -> execute"` in `run_state_check` | Uses `"phase": f"review -> {item.get('action') or 'execute'}"` to align with E-03 and `behm9r` | PR-203 |
+| E-05, Spec / documentation sync, V-05, Approval and execution gate | Referenced retired legacy front-matter bullets (`- Scope-Paths:`, `- Status: approved`, `- Blocks-Release: next`) | Updated to metadata-v2 terms (`scope_paths`, `status: approved`, `blocks_release: next`) inspected via `aw show feol8w` | PR-204 |
+
+#### Issues
+
+- None remaining. `aw ipd lint --phase review-finalize --verbose --agent` reports `clean` with zero findings.
+
+### Step R1
+
+- Checked: every cited production and test symbol exists at HEAD `6473311d0`, including `agent_workflows/runner_shared.py::_check_queue_item_run_state`, `agent_workflows/runner_shared.py::execute_item_core`, `agent_workflows/render_stream.py::render_run_summary_table`, `agent_workflows/artifact_audit.py::allowed_lifecycle_pairs`, `agent_workflows/artifact_audit.py::audit_artifact`, `tests/test_rereview_reviewed_plan.py::TestRereviewExecutionTurn`, `tests/test_artifact_audit.py::test_substantially_complete_and_complete_plans_lifecycle_symmetry`, `tests/test_run_summary_table.py` (`pytestmark = pytest.mark.core`), and `tests/test_runner_fullauto_and_sweep_fixes.py`.
+- Checked: post-metadata-v2 cutover (`5079765c0`) and fail-closed `.review.md` attestation (`05e11968a`) broke V-02's legacy bullet fake review turn and left legacy front-matter bullet names across Goal, E-01(c), E-04, F-02, V-04, E-05, Spec sync, V-05, and the execution gate (`PR-201`, `PR-204`).
+- Checked: `/tmp/opencode/feol8w-check-all-before.jsonl` is not portable across non-opencode hosts or workspace-scoped sandboxes (`PR-202`).
+
+### Step R2
+
+- Checked: E/V bijection 5/5 unchanged; `Highest E allocated: 05` unchanged; dependency graph E-01 -> E-02/E-03/E-04 -> E-05 is acyclic. `from_backlog: b0en28`, `blocks_release: next`, and `item_dependencies: []` match `aw show feol8w` and `aw show b0en28`.
+- Checked: E-02 hardcoded `"phase": "review -> execute"` while E-03 generalized to any non-review action (`review -> <action>`) to cover `orchestrate` from pending plan `behm9r` (`PR-203`). Reconciled E-02 to `f"review -> {item.get('action') or 'execute'}"`.
+- Checked: all 6 execution contract clauses (scope fence without stop-on-scope-question wording, safety, order, honesty, path-scoped `aw commit` / never-push, and conditional runner/executor `aw ipd finalize` lifecycle) remain intact and conformant.
+
+### Step R3
+
+- Checked: no new subprocess, network, credential, or untrusted-input surface. Moving the temporary `aw check all` baseline file from `/tmp/opencode/` into gitignored `.aw/state/runtime/` keeps all runtime scratch files inside the repo workspace boundary. The `allowed_lifecycle_pairs` edit remains confined to pre-terminal plan branches and preserves strict discrepancy checks on `executed` runs. No security finding.
+
+### Step R4
+
+- Checked (KISS and compatibility): Round 1's simplified design (keying only on existing `auto_approved` and the attempt list, preserving frozen `initial_status`, and adding `("auto-approved", "pending")` to the three pre-terminal branches of `allowed_lifecycle_pairs`) remains optimal on current `main`. Reconciling `E-02`'s `phase` label with `E-03` avoids future drift when `behm9r` lands.
+- Checked (test conventions): `tests/test_rereview_reviewed_plan.py::TestRereviewExecutionTurn` and `tests/test_artifact_audit.py` / `tests/test_runner_fullauto_and_sweep_fixes.py` use `RecordBuilder` and `artifact_meta.append` plus `.review.md` files; V-02, E-01(c), and V-04 now match those exact post-cutover patterns.
+
+### Step S5
+
+- Checked: no question requires human input. `OQ-01` and `OQ-02` remain resolved from repository evidence, and all four Round 2 findings have Low Remediation Risk and were fixed in place.
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+|---|---|---|---|---|---|---|---|---|
+| PR-201 | HIGH | IN-SCOPE | R1 / E testing | `tests/test_rereview_reviewed_plan.py:520-542` (`TestRereviewExecutionTurn`); `tests/test_artifact_audit.py:12` (`RecordBuilder`); `tests/test_runner_fullauto_and_sweep_fixes.py:12` (`RecordBuilder`); commits `5079765c0` and `05e11968a`; plan `V-02`, `E-01(c)`, `E-04`, `F-02`, `V-04` | Post-metadata-v2 cutover and fail-closed `.review.md` attestation broke `V-02`'s fake review turn (which wrote retired `- Status: reviewed` / `- Readiness: go-pending-approval` / history lines with no `.review.md`), causing `reconcile_disposition` to fail with `fail-gate` before reaching the full-auto bridge; `E-01(c)`, `E-04`, `F-02`, `Goal`, and `V-04` also cited legacy `- Status: auto-approved` bullets instead of metadata-v2 records seeded via `RecordBuilder`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated `V-02` to seed via `RecordBuilder`, append gate `review` and `to-review -> reviewed` transition events via `artifact_meta.append`, and write a conforming `.review.md` attestation file; updated `Goal`, `E-01(c)`, `E-04`, `F-02`, and `V-04` to metadata-v2 `status: auto-approved` via `RecordBuilder` (recommendation strength: very strong). |
+| PR-202 | MEDIUM | IN-SCOPE | R1 / Sandbox portability | Plan `E-01`, `E-05`, `V-01` (`/tmp/opencode/feol8w-check-all-before.jsonl`) | Hardcoding `/tmp/opencode/` for the `aw check all` baseline fails on `agy` hosts, clean containers, or workspace-scoped sandboxes where `/tmp/opencode/` does not exist or is not writable. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Moved baseline path to gitignored `.aw/state/runtime/feol8w-check-all-before.jsonl` with `mkdir -p .aw/state/runtime` across `E-01`, `E-05`, and `V-01` (recommendation strength: strong). |
+| PR-203 | LOW | IN-SCOPE | C consistency | Plan `E-02` (`"phase": "review -> execute"`) vs `E-03` (`review -> <action>` covering `orchestrate` from pending plan `behm9r`) | `E-02` hardcoded `"phase": "review -> execute"` even though `E-03` generalized the phase advance to any non-review action (`orchestrate` included). | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated `E-02` to record `"phase": f"review -> {item.get('action') or 'execute'}"` so `state.json` matches `E-03` and `behm9r` (recommendation strength: strong). |
+| PR-204 | LOW | IN-SCOPE | R1 terminology | Commit `5079765c0`; `aw show feol8w`; plan `E-05`, `Spec / documentation sync`, `V-05`, `Approval and execution gate` | Execution gate, `E-05`, `V-05`, and spec-sync prose still referred to retired legacy front-matter bullets (`- Scope-Paths:`, `- Status: approved`, `- Blocks-Release: next`). | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated those references to metadata-v2 fields (`scope_paths`, `status: approved`, `blocks_release: next`) inspected via `aw show feol8w` (recommendation strength: strong). |
+
+### Decisions
+
+| ID | Question | Chosen | Alternatives considered | Basis | Reversible |
+|---|---|---|---|---|---|
+| D-1 | Where should `E-01`/`E-05`/`V-01` store the `aw check all` baseline file? | `.aw/state/runtime/feol8w-check-all-before.jsonl` (gitignored, inside workspace) | Keep `/tmp/opencode/feol8w-check-all-before.jsonl` (rejected: fails on non-opencode hosts and workspace sandboxes) | PR-202 | yes |
+| D-2 | Should `E-02`'s `run_state_check["phase"]` hardcode `review -> execute` or reflect the target action? | `f"review -> {item.get('action') or 'execute'}"` | Hardcode `"review -> execute"` (rejected: conflicts with `E-03` and pending plan `behm9r`'s `orchestrate` action) | PR-203 | yes |
+| D-3 | Review tier | standard | simple, complex | Step T answers 3 and 5 | yes |
+
+### Plans reviewed and not reviewed
+
+- ELIGIBLE: feol8w (reviewed; APPROVE WITH REVISIONS APPLIED; PR-201..PR-204 FIXED)
+- NOT REVIEWED: (none)
