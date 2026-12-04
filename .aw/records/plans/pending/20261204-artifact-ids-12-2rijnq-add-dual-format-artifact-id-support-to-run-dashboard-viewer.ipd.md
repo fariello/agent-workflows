@@ -1,6 +1,6 @@
 ---
 id: 2rijnq
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/2rijnq.jsonl; use `aw show 2rijnq`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add dual-format artifact ID support to run dashboard, viewer, telemetry, and profiler readers
@@ -9,11 +9,11 @@ status: to-review
 
 ## Concern
 
-Run observability readers (`run_dashboard.py`, `run_viewer.py`, `run_analytics_telemetry.py`, and `aw_profile.py`) still hardcode `[a-z0-9]{6}` regexes on attempt filenames, retry keys, short stems, and `ipd_id6` telemetry schemas that reject the current `MNCuVCu-CuVCuMN` artifact ID format (where `M` is an ASCII digit in `1-9`, `N` is an ASCII digit in `0-9`, `Cu` is a lowercase ASCII consonant excluding `l` (`bcdfghjkmnpqrstvwxyz`), and `V` is a lowercase ASCII vowel (`aeiou`), for example `43bim-tox82`, spec `2aqq1c` R1).
+Run observability readers (`run_dashboard.py`, `run_viewer.py`, `run_analytics_telemetry.py`, and `aw_profile.py`) still hardcode `[a-z0-9]{6}` regexes on attempt filenames, retry keys, short stems, and the `ipd_id6` telemetry field, and the telemetry `set_id` field refuses any hyphenated Set id. Together these reject the current `MNCuVCu-CuVCuMN` artifact ID format (where `M` is an ASCII digit in `1-9`, `N` is an ASCII digit in `0-9`, `Cu` is a lowercase ASCII consonant excluding `l` (`bcdfghjkmnpqrstvwxyz`), and `V` is a lowercase ASCII vowel (`aeiou`), for example `43bim-tox82`, spec `2aqq1c` R1).
 
 ## Scope
 
-Update the six-character artifact-ID regexes in `agent_workflows/run_dashboard.py`, `agent_workflows/run_viewer.py`, `agent_workflows/run_analytics_telemetry.py`, and `agent_workflows/aw_profile.py` to embed `artifact_core.ARTIFACT_ID_PATTERN` with strict `\A...\Z` and `re.ASCII`, with behavioral core tests in `tests/test_artifact_id_observability_readers.py` (5 work files). EXCLUDES runner core (`mj97x8`), runner companions (`rgh871`), and allocator/issuance rollout (`ffuujj`..`lgh4yc`).
+Update the six-character artifact-ID regexes in `agent_workflows/run_dashboard.py`, `agent_workflows/run_viewer.py`, `agent_workflows/run_analytics_telemetry.py`, and `agent_workflows/aw_profile.py` to embed `artifact_core.ARTIFACT_ID_PATTERN` with strict `\A...\Z` and `re.ASCII`, widen the telemetry `set_id` shape to allow single internal hyphens, and add behavioral core tests in `tests/test_artifact_id_observability_readers.py` (5 work files). EXCLUDES runner core (`mj97x8`), runner companions (`rgh871`), and allocator/issuance rollout (`ffuujj`..`lgh4yc`).
 
 ## Goal
 
@@ -26,20 +26,26 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ### Task group 1: Dual-format observability readers
 
 - [ ] E-01 Update artifact-ID filename and retry-key regexes in `agent_workflows/run_dashboard.py` and `agent_workflows/run_viewer.py` (spec `2aqq1c` R1, R4.3, R5.1-R5.3, AC-1):
-  - `agent_workflows/run_dashboard.py`: update the attempt-filename regex (line 732) and `_RETRY_KEY_RE` (line 1109) to embed `artifact_core.ARTIFACT_ID_PATTERN` anchored with `\A...\Z` and `re.ASCII` so `01-43bim-tox82-attempt-1` and `43bim-tox82:attempt-2` parse identically to `01-99mu2h-attempt-1` and `99mu2h:attempt-2`.
+  - None of the four production modules imports `artifact_core` directly today (`run_analytics_telemetry.py` does not load it at all), so add `from agent_workflows import artifact_core as _core` to each module touched in E-01 and E-02 before using `_core.ARTIFACT_ID_PATTERN`. Spec `2aqq1c` R1 requires importing the one definition rather than copying the pattern literal. Keep every existing named capture group (`id6`, `pos`, `vpre`, `att`, `role`, `n`), because callers read them by name and spec `2aqq1c` R1 keeps `id6` as the compatibility name.
+  - `agent_workflows/run_dashboard.py`: update `_SESSION_NAME_RE` (the session attempt-filename regex, pattern on line 732, read by `collect_rows`) and `_RETRY_KEY_RE` (line 1109, read by `_attach_redo_counts`) to embed `_core.ARTIFACT_ID_PATTERN` anchored with `\A...\Z` and `re.ASCII` so `01-43bim-tox82-attempt-1.jsonl` and `43bim-tox82:attempt-2` parse identically to `01-99mu2h-attempt-1.jsonl` and `99mu2h:attempt-2`. Keys of other shapes, such as `99mu2h:verify-attempt-2` (minted by `runner_shared.verification_retry_idempotency_key`), must stay unmatched, as they are today.
   - `agent_workflows/run_viewer.py`: update `_SHORT_STEM_RE` (line 2033) to embed `artifact_core.ARTIFACT_ID_PATTERN` (`rf"\A([a-z0-9-]+?)-({_core.ARTIFACT_ID_PATTERN})\Z"`, `re.ASCII`) so `<set>-43bim-tox82` and `<set>-99mu2h` both extract their exact `(set, id)` pair without splitting `43bim-tox82` across its internal hyphen.
   - Depends on: none
   - Expected outcome: `run_dashboard` and `run_viewer` parse `43bim-tox82` and legacy `id6` attempt artifacts, retry keys, and short stems cleanly.
   - Execution state: pending
 
-- [ ] E-02 Update telemetry validation and profiler log matching in `agent_workflows/run_analytics_telemetry.py` and `agent_workflows/aw_profile.py` (spec `2aqq1c` R1, R5.1-R5.3, AC-1, AC-2):
-  - `agent_workflows/run_analytics_telemetry.py`: update `"ipd_id6"` schema regex (line 280) from `re.compile(r"^[a-z0-9]{6}$")` to `re.compile(rf"\A{_core.ARTIFACT_ID_PATTERN}\Z", re.ASCII)`, closing the trailing-newline `$` gap while keeping the compatibility field name `ipd_id6`.
-  - `agent_workflows/aw_profile.py`: update the attempt-log filename regex (line 162) to embed `artifact_core.ARTIFACT_ID_PATTERN` anchored with `\A...\Z` (preserving case-insensitive filename matching only if existing tests require it, or validating extracted lowercase canonical artifact IDs strictly via `artifact_core.is_valid_artifact_id` so uppercase `43BIM-TOX82` is rejected where required).
+- [ ] E-02 Update telemetry validation and profiler log matching in `agent_workflows/run_analytics_telemetry.py` and `agent_workflows/aw_profile.py` (spec `2aqq1c` R1, R2.1, R5.1-R5.3, AC-1, AC-2):
+  - `agent_workflows/run_analytics_telemetry.py`: in `_SHAPED_ID_KEYS`, update the `"ipd_id6"` shape (line 280) from `re.compile(r"^[a-z0-9]{6}$")` to `re.compile(rf"\A{_core.ARTIFACT_ID_PATTERN}\Z", re.ASCII)`, closing the trailing-newline `$` gap while keeping the compatibility field name `ipd_id6`, and update its `#:` comment ("stable 6-character artifact handle") to name both forms. This matters at runtime: `runner_shared.telemetry_safe_context` drops any field the schema refuses, so without this change every `43bim-tox82` item would silently lose its `ipd_id6` correlation once such IDs are issued.
+  - `agent_workflows/run_analytics_telemetry.py`: in the same table, update the `"set_id"` shape (line 282) from `re.compile(r"^[a-z0-9]{2,32}$")` to `re.compile(r"\A[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9])){1,31}\Z", re.ASCII)`, and update its `#:` comment to say single internal hyphens are allowed. Reason: the current shape refuses every hyphenated Set id, including this Set's own `artifact-ids` and every mnemonic Set id that spec `2aqq1c` R2.1 makes the norm, so `telemetry_safe_context` drops `set_id` for those runs. The new shape still refuses a dot (hostname, IPv4 address), slash (path), colon (network address), underscore (`ses_` session id), whitespace, uppercase, and a trailing newline, which keeps the privacy property the table's own comment states.
+  - `agent_workflows/aw_profile.py`: update `_ATTEMPT_FILE_RE` (pattern on line 162, read by `_infer_role_from_filename`) to `re.compile(rf"\A(?:\d+-)?({_core.ARTIFACT_ID_PATTERN})-attempt-(\d+)(?:-(.+))?\.jsonl\Z", re.I | re.ASCII)`. Keep `re.I` and the existing `.lower()` on the captured ID, so the profiler keeps its current tolerant reading of attempt filenames and always yields a lowercase canonical ID; adding `re.ASCII` stops `re.I` from matching non-ASCII lookalikes such as the Kelvin sign `U+212A` for `k`.
   - Depends on: E-01
-  - Expected outcome: Telemetry validation accepts `ipd_id6 = "43bim-tox82"` and legacy `id6` while rejecting invalid/newline-bearing IDs, and `aw_profile` parses `01-43bim-tox82-attempt-1.jsonl` cleanly.
+  - Expected outcome: Telemetry validation accepts `ipd_id6 = "43bim-tox82"` and legacy `id6` while rejecting invalid/newline-bearing IDs, accepts `set_id = "artifact-ids"` while still refusing path, address, hostname, and session-id shapes, and `aw_profile` parses `01-43bim-tox82-attempt-1.jsonl` cleanly.
   - Execution state: pending
 
-- [ ] E-03 Add behavioral core tests in `tests/test_artifact_id_observability_readers.py` (`pytestmark = pytest.mark.core`, fast in-process, zero `inspect`/`ast` checks per `GUIDING_PRINCIPLES.md` P16) covering `43bim-tox82` and legacy `id6` across `run_dashboard` attempt/retry parsing, `run_viewer._SHORT_STEM_RE` on hyphenated set+id stems, `run_analytics_telemetry` `ipd_id6` schema validation (including trailing-newline and invalid-ID rejection), and `aw_profile` attempt-log parsing (spec `2aqq1c` R1, R4.3, R5.1-R5.3, AC-1, AC-2).
+- [ ] E-03 Add behavioral core tests in `tests/test_artifact_id_observability_readers.py` (`pytestmark = pytest.mark.core`, fast in-process, zero `inspect`/`ast` checks per `GUIDING_PRINCIPLES.md` P16) covering `43bim-tox82` and legacy `id6` (spec `2aqq1c` R1, R2.1, R4.3, R5.1-R5.3, AC-1, AC-2). Drive each module through the function that reads the regex, not the regex object alone, so the test proves the observable result:
+  - `run_dashboard`: `collect_rows` (or the smallest public reader over a temporary run directory) yields `id6 == "43bim-tox82"` for session file `01-43bim-tox82-attempt-1.jsonl` and `99mu2h` for `01-99mu2h-attempt-1.jsonl`; `_attach_redo_counts` counts a `43bim-tox82:attempt-2` retry key and ignores `43bim-tox82:verify-attempt-2`.
+  - `run_viewer.extract_identity_parts`: the short stems `artifact-ids-43bim-tox82` and `artifact-ids-99mu2h` yield set `artifact-ids` with IDs `43bim-tox82` and `99mu2h`; `artifact-ids-43bimtox82` is not read as an ID.
+  - `run_analytics_telemetry.validate_event`: accepts `ipd_id6` values `43bim-tox82` and `99mu2h`; refuses `43BIM-TOX82`, `03bim-tox82`, `43lim-tox82`, `43bimtox82`, and `99mu2h\n`; accepts `set_id` values `artifact-ids` and `runanalytics`; refuses `set_id` values `a--b`, `-ab`, `10.0.0.5`, `ses_9f3a`, `a/b`, `a:b`, `Artifact`, and `artifact-ids\n`.
+  - `aw_profile._infer_role_from_filename`: `01-43bim-tox82-attempt-1.jsonl` yields `("43bim-tox82", 1, "main")`, `01-43BIM-TOX82-attempt-2-verify.jsonl` yields `("43bim-tox82", 2, "verify")`, and a name carrying a trailing newline or the Kelvin sign `U+212A` yields `(None, None, "other")`.
   - Depends on: E-02
   - Expected outcome: All tests in `tests/test_artifact_id_observability_readers.py` pass deterministically under the `core` tier.
   - Execution state: pending
@@ -52,25 +58,28 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ## Project conventions discovered (Step 0)
 
 - `run_analytics_telemetry.py` keeps the wire/schema key name `ipd_id6` for backwards compatibility while validating canonical artifact ID values.
+- `run_analytics_telemetry.py::_SHAPED_ID_KEYS` is a privacy boundary: its comment requires each shape to be narrow enough that a path, network address, session id, or hostname fails it. Any widening here (the `set_id` hyphen) ships with tests proving those shapes are still refused.
+- `runner_shared.telemetry_safe_context` silently drops a correlation field the schema refuses, so a too-narrow shape shows up as missing data, not as an error.
 - `run_viewer.py::_SHORT_STEM_RE` uses a lazy prefix `([a-z0-9-]+?)-` before the ID; embedding `ARTIFACT_ID_PATTERN` (`43bim-tox82`) parses the full hyphenated ID cleanly because the trailing group is anchored to `\Z`.
 
 ## Findings
 
 | Finding | Evidence | Impact on this plan |
 | --- | --- | --- |
-| Four run observability modules hardcode `[a-z0-9]{6}` and `^...$` | `run_dashboard._RETRY_KEY_RE`, `run_viewer._SHORT_STEM_RE`, `run_analytics_telemetry` (`ipd_id6`), `aw_profile` attempt-log filename regex | Embed `artifact_core.ARTIFACT_ID_PATTERN` with `\A...\Z` and `re.ASCII` across all four modules |
+| Four run observability modules hardcode `[a-z0-9]{6}` and `^...$` | `run_dashboard._SESSION_NAME_RE`, `run_dashboard._RETRY_KEY_RE`, `run_viewer._SHORT_STEM_RE`, `run_analytics_telemetry._SHAPED_ID_KEYS["ipd_id6"]`, `aw_profile._ATTEMPT_FILE_RE` | Embed `artifact_core.ARTIFACT_ID_PATTERN` with `\A...\Z` and `re.ASCII` across all four modules |
+| Telemetry `set_id` refuses hyphenated Set ids | `run_analytics_telemetry._SHAPED_ID_KEYS["set_id"]` is `^[a-z0-9]{2,32}$`; `validate_event` with `set_id="artifact-ids"` raises `SchemaRefusal` (checked at review) | Widen to single internal hyphens; keep refusing path, address, hostname, and session-id shapes |
 
 ## Proposed changes (ordered, validatable)
 
 ```mermaid
 flowchart TD
-    A["run_dashboard & run_viewer: dual-format attempt, retry-key, and short-stem regexes"] --> B["run_analytics_telemetry & aw_profile: dual-format ipd_id6 schema and profile log regex"]
+    A["run_dashboard & run_viewer: dual-format attempt, retry-key, and short-stem regexes"] --> B["run_analytics_telemetry & aw_profile: dual-format ipd_id6, hyphenated set_id, profile log regex"]
     B --> C["tests/test_artifact_id_observability_readers.py: behavioral core tests"]
     C --> D["Validation: ruff, mypy, check-local-leaks, targeted pytest, bare pytest"]
 ```
 
 1. Update attempt, retry-key, and short-stem regexes in `run_dashboard.py` and `run_viewer.py`.
-2. Update `ipd_id6` telemetry validation in `run_analytics_telemetry.py` and attempt-log matching in `aw_profile.py`.
+2. Update `ipd_id6` and `set_id` telemetry validation in `run_analytics_telemetry.py` and attempt-log matching in `aw_profile.py`.
 3. Add `tests/test_artifact_id_observability_readers.py` and run static, leak, targeted, and core-suite validation.
 
 ## Deferred / out of scope (with reason)
@@ -85,7 +94,7 @@ flowchart TD
 
 ## Required tests / validation
 
-- `python3 -m pytest -v tests/test_artifact_id_observability_readers.py tests/test_run_dashboard.py tests/test_run_viewer.py tests/test_run_analytics_telemetry.py tests/test_aw_profile.py`
+- `python3 -m pytest -v tests/test_artifact_id_observability_readers.py tests/test_run_dashboard.py tests/test_run_viewer.py tests/test_run_analytics_telemetry.py tests/test_aw_profile.py tests/test_one_filename_parser.py tests/test_run_id_collision.py` (`tests/test_run_viewer.py` and `tests/test_aw_profile.py` carry no `core` marker, so bare `python3 -m pytest` does not run them; `tests/test_one_filename_parser.py` covers `run_viewer.extract_identity_parts` and `tests/test_run_id_collision.py` covers `runner_shared.telemetry_safe_context`)
 - `ruff check` and `ruff format --check` on `agent_workflows/run_dashboard.py`, `agent_workflows/run_viewer.py`, `agent_workflows/run_analytics_telemetry.py`, `agent_workflows/aw_profile.py`, and `tests/test_artifact_id_observability_readers.py`
 - `python3 -m mypy agent_workflows`
 - `aw check-local-leaks`
@@ -93,7 +102,8 @@ flowchart TD
 
 ## Spec / documentation sync
 
-- Spec and CLI help updates are owned by Order 16 (`lgh4yc`).
+- No spec edit in this plan. Spec `2aqq1c` already states the behavior (R1 dual-format readers under existing compatibility names; R2.1 hyphenated mnemonic Set ids). Standing-spec and help updates are owned by Order 16 (`lgh4yc`).
+- No user-visible text changes. The telemetry `set_id` shape change alters which values are persisted in run telemetry, not the field set, so the privacy boundary in `ALLOWED_FIELDS` is unchanged.
 
 ## Open questions
 
@@ -104,12 +114,12 @@ None blocking.
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result (which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: paste passing output from `python3 -m pytest -v tests/test_run_dashboard.py tests/test_run_viewer.py` plus test nodes in `tests/test_artifact_id_observability_readers.py` proving `run_dashboard` attempt/retry parsing and `run_viewer._SHORT_STEM_RE` accept `43bim-tox82` and legacy `id6` (spec `2aqq1c` R1, R4.3, R5.1-R5.3, AC-1).
+  - Required evidence: paste passing output from `python3 -m pytest -v tests/test_run_dashboard.py tests/test_run_viewer.py` plus test nodes in `tests/test_artifact_id_observability_readers.py` proving `run_dashboard` session-file and retry-key parsing (including `verify-attempt` keys staying unmatched) and `run_viewer.extract_identity_parts` short stems accept `43bim-tox82` and legacy `id6`, plus the passing summary line of `python3 -m pytest -v tests/test_one_filename_parser.py` (spec `2aqq1c` R1, R4.3, R5.1-R5.3, AC-1).
   - Observed evidence:
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: paste passing output from `python3 -m pytest -v tests/test_run_analytics_telemetry.py tests/test_aw_profile.py` plus test nodes in `tests/test_artifact_id_observability_readers.py` proving `run_analytics_telemetry` (`ipd_id6`) and `aw_profile` accept `43bim-tox82` and legacy `id6` while rejecting malformed/newline-bearing tokens (spec `2aqq1c` R1, R5.1-R5.3, AC-1, AC-2).
+  - Required evidence: paste passing output from `python3 -m pytest -v tests/test_run_analytics_telemetry.py tests/test_aw_profile.py` plus test nodes in `tests/test_artifact_id_observability_readers.py` proving `run_analytics_telemetry.validate_event` (`ipd_id6` dual-format; `set_id` accepting `artifact-ids` and refusing path, address, hostname, session-id, uppercase, and newline shapes) and `aw_profile._infer_role_from_filename` (lowercase canonical ID from an uppercase filename, Kelvin sign and newline refused) behave as stated in E-03, plus the passing summary line of `python3 -m pytest -v tests/test_run_id_collision.py` (spec `2aqq1c` R1, R2.1, R5.1-R5.3, AC-1, AC-2).
   - Observed evidence:
   - Result: pending
 
