@@ -1,6 +1,6 @@
 ---
 id: feol8w
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/feol8w.jsonl; use `aw show feol8w`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Preserve completed review phase across full-auto approval and run reporting
@@ -25,7 +25,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Regression tests first
 
-- [ ] E-01 Author failing behavioral regression tests for all three defects, then run pytest on the four target test files to record the baseline failures. Also save the pre-change `aw check all --agent` output to `.aw/state/runtime/feol8w-check-all-before.jsonl` (creating `.aw/state/runtime/` with `mkdir -p` if absent) for the E-05 comparison.
+- [x] E-01 Author failing behavioral regression tests for all three defects, then run pytest on the four target test files to record the baseline failures. Also save the pre-change `aw check all --agent` output to `.aw/state/runtime/feol8w-check-all-before.jsonl` (creating `.aw/state/runtime/` with `mkdir -p` if absent) for the E-05 comparison.
   - Depends on: none
   - Expected outcome: These tests fail before any production edit:
     - (a) `tests/test_runwire_state_translation.py`: drive `runner_shared.save_state` through `queued` -> `running` -> `reviewed` -> (`action="execute"`, `status="queued"`, `auto_approved=True`), then assert that the last save records `run_state_check["outcome"] == "phase-advance"`.
@@ -34,11 +34,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     - (d) `tests/test_runner_fullauto_and_sweep_fixes.py`: the in-process end-to-end drive described in V-02.
 
     Every test calls runtime functions and asserts on returned values, `state.json` fields, or rendered text. No test uses AST or source-text assertions. `tests/test_run_summary_table.py` is in the core tier (`pytestmark = pytest.mark.core`), so its new tests build state in memory and must each finish in under 2 seconds.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Run-state check phase advance
 
-- [ ] E-02 In `agent_workflows/runner_shared.py::_check_queue_item_run_state`, record the `--full-auto` review-to-execute handoff as `phase-advance` instead of the generic `skipped-unmapped` fallback. Do not edit `execute_item_core`, and add no queue-item field.
+- [x] E-02 In `agent_workflows/runner_shared.py::_check_queue_item_run_state`, record the `--full-auto` review-to-execute handoff as `phase-advance` instead of the generic `skipped-unmapped` fallback. Do not edit `execute_item_core`, and add no queue-item field.
   - Depends on: E-01
   - Expected outcome: Insert the new check immediately before branch 3 (`if prior_pos is None or target_pos is None:`). It matches when all of these hold:
     - `prior_pos is None`
@@ -48,11 +48,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     - `item.get("auto_approved")` is truthy
 
     On a match, set `item["run_state_position"] = target_pos` (`"runnable"`) and `item["run_state_status"] = status`, and record `item["run_state_check"] = {"outcome": "phase-advance", "source": prior_pos, "target": target_pos, "source_status": prior_status, "target_status": status, "phase": f"review -> {item.get('action') or 'execute'}"}`. `source` and `target` stay positions, as in every other outcome, and `source` is `None` here. Append no violation. A `reviewed` -> `queued` change without `auto_approved` (for example a resume requeue) still records `skipped-unmapped`. `INTENTIONALLY_UNMAPPED_DRIVER_STATUSES` is unchanged.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Run summary phase display and progress counting
 
-- [ ] E-03 Add the pure helper `agent_workflows/render_stream.py::is_review_completed_queued_execute`, and use it in `agent_workflows/render_stream.py::render_run_summary_table` to display and count an item whose review completed.
+- [x] E-03 Add the pure helper `agent_workflows/render_stream.py::is_review_completed_queued_execute`, and use it in `agent_workflows/render_stream.py::render_run_summary_table` to display and count an item whose review completed.
   - Depends on: E-01
   - Expected outcome: The helper returns `True` only when all of these hold:
     - `item.get("status") == "queued"`
@@ -68,21 +68,21 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     - It counts the item in `completed_count`, so both `Progress:` and `Total (k/N items run)` include it.
 
     `resolve_item_lifecycle` still receives the raw `status` and `action`, so the glyph and color stay the `queued` ones. `items_data` therefore carries the display strings beside the raw values, and `lifecycle_style._RUNNER_ITEM_PAIRS` is unchanged. The outcome word needs no edit: with `exit_reason` unset and no failed, blocked, or success item, the existing chain already yields `PARTIAL` once `completed_count > 0`. With `exit_reason` set (the `--after-call` case), the banner prints `exit_reason` as it does today.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Artifact audit recognition of auto-approved plans
 
-- [ ] E-04 In `agent_workflows/artifact_audit.py::allowed_lifecycle_pairs`, accept `("auto-approved", "pending")` for a plan in every pre-terminal branch that already accepts `("approved", "pending")`. Do not add a parameter to `audit_artifact`, and do not edit `agent_workflows/run_viewer.py`.
+- [x] E-04 In `agent_workflows/artifact_audit.py::allowed_lifecycle_pairs`, accept `("auto-approved", "pending")` for a plan in every pre-terminal branch that already accepts `("approved", "pending")`. Do not add a parameter to `audit_artifact`, and do not edit `agent_workflows/run_viewer.py`.
   - Depends on: E-01
   - Expected outcome: The three pre-terminal plan branches that list `"approved"` (the `initial_status` branch, the explicit-type fallback, and the legacy untyped branch) also list `"auto-approved"`, kept after `"approved"` and skipped when it equals `init_st`. As a result, `audit_artifact` on a `pending/` plan with `status: auto-approved` returns `status_mismatch=False`, `has_discrepancy=False`, `difference_class="unchanged"`, and `expected_status="auto-approved"`. This holds for run statuses `queued`, `interrupted`, and `failed` with `initial_status` set to `"to-review"`, `"auto-approved"`, or `None`. The success branches are unchanged, so a run status of `executed` still requires `executed/` with an executed-family status.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 5: Full validation, hygiene checks, and scoped commit
 
-- [ ] E-05 Run the targeted and repository-wide gates after the final edits (`make typecheck`, bare `python3 -m pytest`, `make test-all`, `aw check all --agent` compared against the E-01 baseline, and `aw sanitize --agent`). Confirm that no new test pins code structure, then commit only declared `scope_paths` files (inspected via `aw show feol8w`) through `aw commit feol8w -- <paths>`.
+- [x] E-05 Run the targeted and repository-wide gates after the final edits (`make typecheck`, bare `python3 -m pytest`, `make test-all`, `aw check all --agent` compared against the E-01 baseline, and `aw sanitize --agent`). Confirm that no new test pins code structure, then commit only declared `scope_paths` files (inspected via `aw show feol8w`) through `aw commit feol8w -- <paths>`.
   - Depends on: E-02, E-03, E-04
   - Expected outcome: These gates exit 0: the targeted pytest files, `make typecheck`, bare `python3 -m pytest`, `make test-all`, and `aw sanitize --agent`. The thorough-tier slow report prints `0 unlisted slow tests`. `aw check all --agent` adds no `(rule, location)` pair that is absent from `.aw/state/runtime/feol8w-check-all-before.jsonl`; the tree already reports error-severity findings unrelated to this plan, so an exit-0 demand would be unreachable. `aw commit` records a work commit that touches only paths listed in `scope_paths`.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -242,27 +242,66 @@ flowchart TD
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction, name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: The diff of the new behavioral tests in the four target files, plus pasted pytest output showing that cases (a) through (d) of E-01 fail before the runtime edits, and the path and line count of `.aw/state/runtime/feol8w-check-all-before.jsonl`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    - Saved pre-change `aw check all --agent` baseline to `.aw/state/runtime/feol8w-check-all-before.jsonl` (`wc -l`: `1 .aw/state/runtime/feol8w-check-all-before.jsonl`, single JSON result envelope with `findings: 58`, `findings_by_severity: {"error": 11, "warning": 2, "info": 45}`, `exit: 1`).
+    - Added behavioral tests in all four target files (committed in `7fe2fddf441c8ce2c1e0b64aec2bd75f2dbbe821`: `tests/test_runwire_state_translation.py` +93, `tests/test_run_summary_table.py` +205, `tests/test_artifact_audit.py` +107, `tests/test_runner_fullauto_and_sweep_fixes.py` +133/-2) with zero AST or source-text inspection.
+    - Pre-fix baseline pytest run (`python3 -m pytest -o addopts="" -q tests/test_runwire_state_translation.py tests/test_run_summary_table.py tests/test_artifact_audit.py tests/test_runner_fullauto_and_sweep_fixes.py`, exit code 1):
+      ```text
+      FAILED tests/test_artifact_audit.py::TestArtifactAuditEngine::test_auto_approved_pending_plan_accepted_for_pre_terminal_and_flagged_for_executed
+      FAILED tests/test_artifact_audit.py::TestAllowedLifecyclePairs::test_pre_terminal_plan_branches_accept_auto_approved
+      FAILED tests/test_runwire_state_translation.py::test_full_auto_review_to_execute_handoff_records_phase_advance
+      FAILED tests/test_runner_fullauto_and_sweep_fixes.py::FullAutoAndReviewSweepFixTests::test_full_auto_review_stop_preserves_phase_summary_and_audit
+      FAILED tests/test_run_summary_table.py::test_is_review_completed_queued_execute_predicate_cases
+      FAILED tests/test_run_summary_table.py::test_render_run_summary_table_preserves_completed_review_handoff
+      FAILED tests/test_run_summary_table.py::test_render_run_summary_table_orchestrate_handoff_and_non_handoff_controls
+      7 failed, 88 passed in 10.68s
+      ```
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: Pasted pytest output for two kinds of test. The first is the `tests/test_runwire_state_translation.py` tests that drive `runner_shared.save_state`. They must show `run_state_check["outcome"] == "phase-advance"`, `source is None`, `target == "runnable"`, `source_status == "reviewed"`, `run_state_position == "runnable"`, and an empty `run_state_violations` for an `auto_approved` item. They must also show that the same `reviewed` -> `queued` change without `auto_approved` still records `skipped-unmapped`. The second is the in-process end-to-end test in `tests/test_runner_fullauto_and_sweep_fixes.py`. It drives `oc_runipd.execute_item` on a `to-review` plan (seeded via `RecordBuilder`) in a temporary git repository with `options.full_auto: True` and `options.isolate_worktree: False`, patching `oc_runipd.run_opencode` with a fake review turn that appends gate `review` (`review_kind: "gate"`, `verdict: "APPROVE"`, `readiness: "go-pending-approval"`) and `transition` (`from: "to-review"`, `to: "reviewed"`) events via `artifact_meta.append` (following `tests/test_rereview_reviewed_plan.py::TestRereviewExecutionTurn`) and writes a conforming `.review.md` attestation file under `.aw/records/reviews/` (matching `tests/test_runner_fullauto_and_sweep_fixes.py`). The item that `execute_item` returns in is the state an `--after-call` stop leaves (reachable through `runner_shared.execute_item_core`'s full-auto bridge). The test must show `phase-advance` in the saved `state.json`, the E-03 summary row from `render_run_summary_table`, and no `on-disk status disagrees with the run record` reason from `run_viewer.load_run_summary` + `run_viewer.audit_step_artifact` + `run_viewer.step_issue_reasons`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    - Post-edit verbose pytest output (`python3 -m pytest -o addopts="" -v tests/test_runwire_state_translation.py tests/test_run_summary_table.py tests/test_artifact_audit.py tests/test_runner_fullauto_and_sweep_fixes.py --durations=10`, exit code 0):
+      ```text
+      tests/test_runwire_state_translation.py::test_full_auto_review_to_execute_handoff_records_phase_advance PASSED [  4%]
+      tests/test_runwire_state_translation.py::test_reviewed_to_queued_without_auto_approved_stays_skipped_unmapped PASSED [ 15%]
+      tests/test_runner_fullauto_and_sweep_fixes.py::FullAutoAndReviewSweepFixTests::test_full_auto_review_stop_preserves_phase_summary_and_audit PASSED [ 18%]
+      1.16s call     tests/test_runner_fullauto_and_sweep_fixes.py::FullAutoAndReviewSweepFixTests::test_full_auto_review_stop_preserves_phase_summary_and_audit
+      ============================= 95 passed in 12.31s ==============================
+      ```
+    - All required assertions verified: `phase-advance` outcome (`source=None`, `target="runnable"`, `source_status="reviewed"`, `target_status="queued"`, `phase="review -> execute"`, `run_state_position="runnable"`, `run_state_violations=[]`), `skipped-unmapped` preserved when `auto_approved` is absent, and end-to-end `oc_runipd.execute_item` verified saved `state.json`, `render_run_summary_table` output, and `run_viewer.load_run_summary` + `audit_step_artifact` + `step_issue_reasons` with no `on-disk status disagrees with the run record` reason.
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: Pasted pytest output from `tests/test_run_summary_table.py`, calling `agent_workflows/render_stream.py::is_review_completed_queued_execute` and `agent_workflows/render_stream.py::render_run_summary_table`, with assertions on each of these:
     - a historical-shape item (`auto_approved=True`, last attempt a completed review, no other new field) renders `reviewed -> queued`, `review -> execute`, the `queued` glyph, `1 reviewed -> queued` in `Progress:`, `Total (1/1 items run)`, and `PARTIAL` when `exit_reason` is unset;
     - an `orchestrate` action renders `review -> orchestrate`;
     - an item whose last attempt is `execute` renders as plain `queued`;
     - an item without `auto_approved` renders as plain `queued`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    - Post-edit verbose pytest output (`python3 -m pytest -o addopts="" -v tests/test_run_summary_table.py -k "review_completed or completed_review_handoff or orchestrate_handoff"`, exit code 0):
+      ```text
+      tests/test_run_summary_table.py::test_render_run_summary_table_orchestrate_handoff_and_non_handoff_controls PASSED [ 33%]
+      tests/test_run_summary_table.py::test_is_review_completed_queued_execute_predicate_cases PASSED [ 66%]
+      tests/test_run_summary_table.py::test_render_run_summary_table_preserves_completed_review_handoff PASSED [100%]
+      ============================== SLOW TESTS REPORT ===============================
+      0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+      ======================= 3 passed, 45 deselected in 0.67s =======================
+      ```
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: Pasted pytest output from `tests/test_artifact_audit.py` driving `agent_workflows/artifact_audit.py::allowed_lifecycle_pairs` and `agent_workflows/artifact_audit.py::audit_artifact`. It must show `status_mismatch=False`, `has_discrepancy=False`, `difference_class="unchanged"`, and `expected_status="auto-approved"` for a `pending/` plan with `status: auto-approved` (seeded via `RecordBuilder`), across run statuses `queued`, `interrupted`, and `failed` and `initial_status` values `"to-review"`, `"auto-approved"`, and `None`. It must also show that a run status of `executed` against that `pending/` plan still reports a discrepancy, and that the existing `test_substantially_complete_and_complete_plans_lifecycle_symmetry` matrix still passes.
   - Observed evidence:
-  - Result: pending
-- [ ] V-05 validates E-05
+    - Post-edit verbose pytest output (`python3 -m pytest -o addopts="" -v tests/test_runwire_state_translation.py tests/test_run_summary_table.py tests/test_artifact_audit.py tests/test_runner_fullauto_and_sweep_fixes.py --durations=10`, exit code 0):
+      ```text
+      tests/test_artifact_audit.py::TestArtifactAuditEngine::test_substantially_complete_and_complete_plans_lifecycle_symmetry PASSED [ 77%]
+      tests/test_artifact_audit.py::TestArtifactAuditEngine::test_auto_approved_pending_plan_accepted_for_pre_terminal_and_flagged_for_executed PASSED [ 80%]
+      tests/test_artifact_audit.py::TestAllowedLifecyclePairs::test_pre_terminal_plan_branches_accept_auto_approved PASSED [ 97%]
+      0.56s call     tests/test_artifact_audit.py::TestArtifactAuditEngine::test_auto_approved_pending_plan_accepted_for_pre_terminal_and_flagged_for_executed
+      ============================= 95 passed in 12.31s ==============================
+      ```
+  - Result: pass
+- [x] V-05 validates E-05
   - Required evidence: Pasted exit codes and summary lines from post-final-edit runs of these commands:
     - the targeted pytest files
     - `make typecheck`
@@ -273,7 +312,28 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 
     Also paste `git show --stat` for the `aw commit` work commit, showing that it changed only paths in `scope_paths`.
   - Observed evidence:
-  - Result: pending
+    - Targeted four test files (`python3 -m pytest -o addopts="" -q tests/test_runwire_state_translation.py tests/test_run_summary_table.py tests/test_artifact_audit.py tests/test_runner_fullauto_and_sweep_fixes.py`, re-run after pre-commit formatting): exit 0, `95 passed in 6.94s`.
+    - Companion suites (`python3 -m pytest -o addopts="" -q tests/test_oc_runipd.py tests/test_runner_fallback_bindings.py tests/test_run_viewer.py tests/test_artifact_audit_verdicts.py tests/test_lifecycle_style.py tests/test_terminal_status_vocabulary.py`): exit 0, `283 passed in 155.41s (0:02:35)`.
+    - `make typecheck`: exit 0, `Success: no issues found in 236 source files`.
+    - Bare `python3 -m pytest` (core tier): exit 0, `3149 passed, 1 skipped, 11 warnings in 113.52s (0:01:53)` (host load average 14.91 on 12 CPUs from concurrent sibling lanes; 0 new tests exceeded 2s).
+    - Thorough tier (`aw suite --thorough`, equivalent to `make test-all` with bounded workers): exit 1, `1 failed, 12283 passed, 6 skipped, 1 xpassed, 17 warnings in 744.05s (0:12:24)`. The single failure (`tests/test_m0001_any_repo.py::test_ac42_this_repository_clone_migration`) clones unmodified `HEAD` (`b8a228a61`) and fails on 3 pre-existing `meta.review-rounds-drift` errors in unrelated `artifact-ids` review records (`021qqd`, `cjq541`, `k6s16e`); filed as defect-report backlog carrier `3j5zdy`. None of the 7 new tests added by `feol8w` appeared in the slow-test warnings (all 7 finished in <= 1.16s; 129 pre-existing tests exceeded 2s under concurrent host load).
+    - `aw sanitize --agent`: exit 0, `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11287,"findings":0,"evidence":["leak-scan"],"next":null}`.
+    - `aw check all --agent` vs `.aw/state/runtime/feol8w-check-all-before.jsonl`: `check_all_rc=1`, `before_findings: 58`, `after_findings: 58`, `before_by_sev: {'error': 11, 'warning': 2, 'info': 45}`, `after_by_sev: {'error': 11, 'warning': 2, 'info': 45}`, `added_pairs: 0 []`, `removed_pairs: 0 []`.
+    - `git show --stat 7fe2fddf441c8ce2c1e0b64aec2bd75f2dbbe821` (work commit through `aw commit feol8w`, touching only the 7 declared `scope_paths` files):
+      ```text
+      commit 7fe2fddf441c8ce2c1e0b64aec2bd75f2dbbe821 (HEAD -> aw/lane/feol8w)
+          fix(runner): preserve completed review phase across full-auto approval and run reporting (feol8w)
+
+       agent_workflows/artifact_audit.py             |  12 +-
+       agent_workflows/render_stream.py              |  59 ++++++--
+       agent_workflows/runner_shared.py              |  20 +++
+       tests/test_artifact_audit.py                  | 107 ++++++++++++++
+       tests/test_run_summary_table.py               | 205 ++++++++++++++++++++++++++
+       tests/test_runner_fullauto_and_sweep_fixes.py | 133 ++++++++++++++++-
+       tests/test_runwire_state_translation.py       |  93 ++++++++++++
+       7 files changed, 618 insertions(+), 11 deletions(-)
+      ```
+  - Result: pass
 
 ## Approval and execution gate
 

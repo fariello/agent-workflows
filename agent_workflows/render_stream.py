@@ -4849,6 +4849,37 @@ def _outcome_explanation(outcome: str, completed: int, total: int) -> str:
     return ""
 
 
+def is_review_completed_queued_execute(item: Mapping[str, Any]) -> bool:
+    """Return True when a queued item already completed a --full-auto review phase.
+
+    Reads only fields already written by execute_item_core (`status`, `action`,
+    `auto_approved`, and `attempts`) so historical and newly written `state.json`
+    records render identically without adding a new queue-item field.
+    """
+    if not isinstance(item, Mapping):
+        return False
+    if item.get("status") != "queued":
+        return False
+    action = item.get("action")
+    if not isinstance(action, str) or not action.strip() or action == "review":
+        return False
+    if not item.get("auto_approved"):
+        return False
+    attempts = item.get("attempts")
+    if (
+        not isinstance(attempts, Sequence)
+        or isinstance(attempts, (str, bytes))
+        or not attempts
+    ):
+        return False
+    last_attempt = attempts[-1]
+    if not isinstance(last_attempt, Mapping):
+        return False
+    return last_attempt.get("action") == "review" and last_attempt.get(
+        "disposition"
+    ) in ("reviewed", "approved")
+
+
 def render_run_summary_table(
     state: dict[str, Any],
     run_dir: Path | str | None = None,
@@ -4967,6 +4998,8 @@ def render_run_summary_table(
                     "setid": UNREADABLE_MARKER,
                     "action": UNREADABLE_MARKER,
                     "status": MALFORMED_ENTRY_TOKEN,
+                    "display_action": UNREADABLE_MARKER,
+                    "display_status": MALFORMED_ENTRY_TOKEN,
                     "activity": None,
                     "verify": "-",
                     "dur_str": "-",
@@ -4997,16 +5030,19 @@ def render_run_summary_table(
         setid = item.get("setid", "-")
         action = item.get("action", "execute")
         status = item.get("status", "queued")
+        completed_review_handoff = is_review_completed_queued_execute(item)
+        display_action = f"review -> {action}" if completed_review_handoff else action
+        display_status = "reviewed -> queued" if completed_review_handoff else status
         verify = item.get("verification_status") or "-"
-        status_counts[status] = status_counts.get(status, 0) + 1
+        status_counts[display_status] = status_counts.get(display_status, 0) + 1
 
         # COUNTED ONLY IF THIS RUN COULD DISPATCH IT (`progdenom`). Both halves of the fraction must
         # exclude the same entries or the bar is wrong twice: a pre-executed Set member used to be
         # counted here (its status is not `queued`) AND in the total, so a run that had performed
         # nothing opened at `10/62` rather than `0/50`.
-        if canonical_terminal_status(status) not in (
-            "queued",
-            "not-run",
+        if (
+            canonical_terminal_status(status) not in ("queued", "not-run")
+            or completed_review_handoff
         ) and item_is_dispatchable_work(item):
             completed_count += 1
 
@@ -5090,6 +5126,8 @@ def render_run_summary_table(
                 "setid": setid,
                 "action": action,
                 "status": status,
+                "display_action": display_action,
+                "display_status": display_status,
                 # lifeglyph (`qdd5jq`) E-03: the Section 7.1 activity this entry can actually
                 # SIGNAL, derived from the field that carries it rather than from `action` alone.
                 # `None` when nothing is in flight, which is the honest answer for a settled row.
@@ -5341,7 +5379,8 @@ def render_run_summary_table(
     styled_rows = []
     for it in items_data:
         st_val = it["status"]
-        st_val_str = str(st_val)
+        display_st_str = str(it.get("display_status", st_val))
+        display_act_str = it.get("display_action", it["action"])
         # THE STATUS CELL RESOLVES THROUGH THE SHARED MODULE (E-03, spec Section 7.2), and it is
         # ACTION-AWARE for an in-flight row: a running `review` turn styles `reviewing` and a running
         # `execute` turn styles `executing`, while a SETTLED row keeps its native mapping so a stale
@@ -5356,11 +5395,13 @@ def render_run_summary_table(
         st_marker_raw = glyph_term.format_lifecycle_marker(
             st_resolved, width=2, style=False
         )
-        raw_status = f"{st_marker_raw}{st_val_str}"
+        raw_status = f"{st_marker_raw}{display_st_str}"
         st_marker_styled = glyph_term.format_lifecycle_marker(
             st_resolved, width=2, style=color
         )
-        st_styled = pal.lifecycle(st_resolved, st_val_str) if color else st_val_str
+        st_styled = (
+            pal.lifecycle(st_resolved, display_st_str) if color else display_st_str
+        )
         styled_status = f"{st_marker_styled}{st_styled}"
         v_val = it["verify"]
         if v_val == "pass":
@@ -5380,7 +5421,7 @@ def render_run_summary_table(
             it["pos"],
             it["id6"],
             it["setid"],
-            it["action"],
+            display_act_str,
             raw_status,
             v_val,
             it["dur_str"],
@@ -5395,7 +5436,7 @@ def render_run_summary_table(
             it["pos"],
             it["id6"],
             it["setid"],
-            it["action"],
+            display_act_str,
             styled_status,
             v_styled,
             it["dur_str"],

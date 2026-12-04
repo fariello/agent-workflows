@@ -45856,6 +45856,26 @@ def _check_queue_item_run_state(item: dict[str, Any]) -> None:
     if prior_pos is None and target_pos is None and status == prior_status:
         return
 
+    # 2b. Full-auto phase advance: reviewed/approved -> queued on an auto-approved item
+    if (
+        prior_pos is None
+        and prior_status in ("reviewed", "approved")
+        and status == "queued"
+        and target_pos is not None
+        and item.get("auto_approved")
+    ):
+        item["run_state_position"] = target_pos
+        item["run_state_status"] = status
+        item["run_state_check"] = {
+            "outcome": "phase-advance",
+            "source": prior_pos,
+            "target": target_pos,
+            "source_status": prior_status,
+            "target_status": status,
+            "phase": f"review -> {item.get('action') or 'execute'}",
+        }
+        return
+
     # 3. Unmapped position on either side: skipped-unmapped (no violation)
     if prior_pos is None or target_pos is None:
         side = (
