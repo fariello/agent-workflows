@@ -1,6 +1,6 @@
 ---
 id: behm9r
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/behm9r.jsonl; use `aw show behm9r`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Route auto-approved orchestrator IPDs to orchestrate instead of execute

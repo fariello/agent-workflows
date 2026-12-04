@@ -1,6 +1,6 @@
 ---
 id: mx7azn
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/mx7azn.jsonl; use `aw show mx7azn`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Verify aw meta repair subparser description and REQUIRED_LEAVES count

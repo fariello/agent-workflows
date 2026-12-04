@@ -1,6 +1,6 @@
 ---
 id: rowsi5
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/rowsi5.jsonl; use `aw show rowsi5`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Hoist generic test git identity tokens into leak_sanitizer

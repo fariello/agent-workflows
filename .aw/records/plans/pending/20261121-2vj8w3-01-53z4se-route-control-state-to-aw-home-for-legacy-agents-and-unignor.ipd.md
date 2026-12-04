@@ -1,6 +1,6 @@
 ---
 id: 53z4se
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/53z4se.jsonl; use `aw show 53z4se`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Route control state to AW_HOME for legacy .agents and unignored home-backend repos

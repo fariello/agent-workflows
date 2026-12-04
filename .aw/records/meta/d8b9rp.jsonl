@@ -9,3 +9,5 @@
 {"actor":{"tool":"aw set"},"append":6,"at":"2026-12-04T05:00:47.655169+00:00","fields":["readiness"],"op":"unset","seq":8,"v":1}
 {"actor":{"tool":"aw reviews record"},"append":9,"at":"2026-12-04T17:59:35.251755+00:00","findings_summary":"PR-001..PR-004 FIXED (0 open)","op":"review","readiness":"go-pending-approval","review_depth":"standard","review_kind":"gate","reviewer":"antigravity","round":2,"seq":9,"v":1,"verdict":"APPROVE WITH REVISIONS APPLIED"}
 {"actor":{"tool":"aw set"},"append":10,"at":"2026-12-04T17:59:38.531757+00:00","from":"to-review","message":"APPROVE WITH REVISIONS APPLIED; PR-001..PR-004 FIXED; review record .aw/records/reviews/20261121-dogfood-bugs-06-d8b9rp-emit-actionable-action-review-hint-when-reviews-is-combined.review.md","op":"transition","seq":10,"to":"reviewed","v":1}
+{"actor":{"tool":"aw set"},"append":11,"at":"2026-12-04T18:54:49.775389+00:00","from":"reviewed","message":"status set to approved","op":"transition","seq":11,"to":"approved","v":1}
+{"actor":{"tool":"aw set"},"append":11,"at":"2026-12-04T18:54:49.775389+00:00","fields":{"approval":"2026-12-04, recorded via aw ipd set: status set to approved"},"op":"set","seq":12,"v":1}

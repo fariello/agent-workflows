@@ -1,6 +1,6 @@
 ---
 id: kbh055
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/kbh055.jsonl; use `aw show kbh055`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Preserve Concern and Scope bullets in fixture_codemod._plan_site

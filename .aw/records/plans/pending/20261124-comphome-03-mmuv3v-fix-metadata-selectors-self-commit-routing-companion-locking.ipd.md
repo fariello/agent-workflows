@@ -1,6 +1,6 @@
 ---
 id: mmuv3v
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/mmuv3v.jsonl; use `aw show mmuv3v`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix metadata selectors self-commit routing companion locking and ipd finalize bugs

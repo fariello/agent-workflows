@@ -1,6 +1,6 @@
 ---
 id: p06t7i
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/p06t7i.jsonl; use `aw show p06t7i`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Unify read-only views under aw show and remove aw reviews for 2.0.0

@@ -1,6 +1,6 @@
 ---
 id: 9ifwdx
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/9ifwdx.jsonl; use `aw show 9ifwdx`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Clear review staleness on human approval and add aw show stale-reviews

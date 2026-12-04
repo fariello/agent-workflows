@@ -1,6 +1,6 @@
 ---
 id: 5qqgfb
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/5qqgfb.jsonl; use `aw show 5qqgfb`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Package gemini-quota and add opt-in aw install more with discovery tip

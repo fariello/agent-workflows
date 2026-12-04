@@ -12,3 +12,5 @@
 {"actor":{"tool":"aw set"},"append":9,"at":"2026-12-04T05:01:04.745367+00:00","fields":["readiness"],"op":"unset","seq":11,"v":1}
 {"actor":{"tool":"aw reviews record"},"append":12,"at":"2026-12-04T05:44:52.868117+00:00","findings_summary":"PR-301..PR-306 FIXED","op":"review","readiness":"go-pending-approval","review_depth":"standard","review_kind":"gate","reviewer":"antigravity/gemini-4-neon","round":3,"seq":12,"v":1,"verdict":"APPROVE WITH REVISIONS APPLIED"}
 {"actor":{"tool":"aw set"},"append":13,"at":"2026-12-04T05:44:54.588071+00:00","from":"to-review","message":"APPROVE WITH REVISIONS APPLIED; PR-301..PR-306 FIXED","op":"transition","seq":13,"to":"reviewed","v":1}
+{"actor":{"tool":"aw set"},"append":14,"at":"2026-12-04T18:55:06.491550+00:00","from":"reviewed","message":"status set to approved","op":"transition","seq":14,"to":"approved","v":1}
+{"actor":{"tool":"aw set"},"append":14,"at":"2026-12-04T18:55:06.491550+00:00","fields":{"approval":"2026-12-04, recorded via aw ipd set: status set to approved"},"op":"set","seq":15,"v":1}

@@ -1,6 +1,6 @@
 ---
 id: p2zmjs
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/p2zmjs.jsonl; use `aw show p2zmjs`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate six dogfooding bug fixes across install, checkup, check, doctor, and runner selectors

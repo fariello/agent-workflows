@@ -1,6 +1,6 @@
 ---
 id: bebahq
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/bebahq.jsonl; use `aw show bebahq`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Join rev_mirrors with rev_log_states in artifact_meta.read_at for v2 log-backed records

@@ -1,6 +1,6 @@
 ---
 id: wknwwz
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/wknwwz.jsonl; use `aw show wknwwz`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Read the lane copy of an orchestrator plan in the review readiness gate under companion records

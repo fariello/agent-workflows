@@ -1,6 +1,6 @@
 ---
 id: mgp655
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/mgp655.jsonl; use `aw show mgp655`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Implement aw agy run audit via shared audit runner helper

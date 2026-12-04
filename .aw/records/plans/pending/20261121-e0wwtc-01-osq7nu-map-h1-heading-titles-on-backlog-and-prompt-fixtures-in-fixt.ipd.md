@@ -1,6 +1,6 @@
 ---
 id: osq7nu
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/osq7nu.jsonl; use `aw show osq7nu`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Map H1 heading titles on backlog and prompt fixtures in fixture_codemod

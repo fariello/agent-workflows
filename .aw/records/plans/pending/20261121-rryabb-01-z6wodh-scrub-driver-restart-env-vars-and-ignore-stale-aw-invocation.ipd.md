@@ -1,6 +1,6 @@
 ---
 id: z6wodh
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/z6wodh.jsonl; use `aw show z6wodh`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Scrub driver restart env vars and ignore stale AW_INVOCATION_START_WALL on manual resume
