@@ -1,6 +1,6 @@
 ---
 id: 4sd62s
-status: approved
+status: implementing
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/4sd62s.jsonl; use `aw show 4sd62s`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Artifact metadata store: id+status front matter, per-artifact event logs, SQLite cache
