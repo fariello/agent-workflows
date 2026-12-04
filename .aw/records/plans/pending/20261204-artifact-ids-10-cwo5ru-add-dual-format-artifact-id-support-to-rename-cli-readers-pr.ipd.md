@@ -1,6 +1,6 @@
 ---
 id: cwo5ru
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/cwo5ru.jsonl; use `aw show cwo5ru`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add dual-format artifact ID support to rename/CLI readers, pre-commit hooks, and diagnostics
@@ -27,22 +27,34 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - [ ] E-01 Update read/lookup sites in `agent_workflows/artifact_rename.py` and `agent_workflows/cli.py` (spec `2aqq1c` R1, R4.1, R5.1-R5.3, AC-1, AC-2):
   - `agent_workflows/artifact_rename.py`: switch `_core.ID6_RE.fullmatch` / `_core.is_valid_id6` in `_bullet_id6` (line 64), `_read_existing_id6` (line 450), and `_existing_type_id6s` (line 619) to `_core.is_valid_artifact_id` (leave `compute_target_name` / `run_rename_generic` minting and standalone mnemonic default for `s2hrcv`).
-  - `agent_workflows/cli.py`: switch `_run_describe` (line 14826), `_find_prompt_id6` (line 16005), `_resolve_find_selectors_db_first` (line 16301, normalizing compact `43BIMTOX82` via `artifact_core.normalize_artifact_id_lookup`), `_find_type_records` (lines 17047, 17286, 17477, 17618), and `_artifact_core_id6` (line 17758) from `_core.ID6_RE` / `_core.is_valid_id6` to `_core.is_valid_artifact_id` / `normalize_artifact_id_lookup`.
+  - `agent_workflows/cli.py`, file-read sites (strict `_core.is_valid_artifact_id`, no normalization, because the value comes from a record, not from the user): `_run_describe` (line 14826), `_find_prompt_id6` (line 16005), and the prompt mirror check in `_find_type_records` (line 17618).
+  - `agent_workflows/cli.py`, `aw find` positional selector rung `MATCH_ID6` in `_resolve_find_selectors_db_first` (line 16301): compute `norm = _core.normalize_artifact_id_lookup(raw_tok or "")` (from the raw token, so the existing `.strip()` at line 16229 cannot let a trailing newline through, spec `2aqq1c` R4.1); when `norm` is not `None`, pass `id6=norm` to `_query_types` and compare `_state_id_for_resolve(st)` against `norm`. Leave `tok` unchanged for the path rung and every later rung (`setid`, `status`, `stem`, `substring`), so a token that fails normalization passes through unmutated (spec `2aqq1c` R4.1).
+  - `agent_workflows/cli.py`, `aw find --id` flag (spec `2aqq1c` R4.1 "ID-specific flags"): normalize `explicit_id` once where it is read in `_find_type_records` (lines 16990, 17217, 17428) with `_core.normalize_artifact_id_lookup`, falling back to the raw value when normalization returns `None` so a malformed `--id` still matches nothing exactly as today; then switch the `_core.is_valid_id6(explicit_id)` query guards (lines 17047, 17286, 17477) to `_core.is_valid_artifact_id`. Without the normalization, `--id 43BIMTOX82` skips the indexed query and the later `plan_id != explicit_id` / `res_id != explicit_id` / `raw_id != explicit_id` filters (lines 17128, 17347, 17622) drop every row.
+  - `agent_workflows/cli.py`, collision surface: switch `_artifact_core_id6` (line 17758) to `_core.is_valid_artifact_id`, and in `_detect_id6_collisions` (line 17725) group rows by `_core.normalize_artifact_id_lookup(m.token)` (skip rows where it returns `None`) and pass that canonical id to `selectors.id6_ownership`, because `_FindMatch.token` carries the user's spelling (`43BIMTOX82`) and a compact lookup would otherwise never be checked for collisions.
   - Depends on: none
-  - Expected outcome: `aw find`, `aw describe`, and rename ID readers accept `43bim-tox82` (and compact `43BIMTOX82` lookups) alongside legacy `id6`.
+  - Expected outcome: `aw find`, `aw describe`, and rename ID readers accept `43bim-tox82` (and compact `43BIMTOX82` lookups, both positional and via `--id`) alongside legacy `id6`; ids read from files stay strictly validated.
   - Execution state: pending
 
 - [ ] E-02 Update the three pre-commit hooks, `agent_workflows/doctor.py`, and `agent_workflows/production_checks.py` (spec `2aqq1c` R1, R4.3, R5.1-R5.3, AC-1, AC-2):
   - `agent_workflows/hooks/executed_transition_gate.py`: switch `_core.ID6_RE.fullmatch` in `_plan_id_of` (line 127) to `_core.is_valid_artifact_id`.
-  - `agent_workflows/hooks/meta_log_append_gate.py`: switch `_core.ID6_RE.fullmatch(stem)` in `staged_log_messages` (line 231) to `_core.is_valid_artifact_id(stem)` while keeping the `"/" in stem` path-traversal guard intact so `meta/43bim-tox82.jsonl` is validated and non-append edits are refused.
+  - `agent_workflows/hooks/meta_log_append_gate.py`: switch `_core.ID6_RE.fullmatch(stem)` in `staged_log_messages` (line 231) to `_core.is_valid_artifact_id(stem)` (strict; never `normalize_artifact_id_lookup`, since the stem names a file) while keeping the `"/" in stem` path-traversal guard intact so `meta/43bim-tox82.jsonl` is validated and non-append edits are refused; reword the refusal "must be `<id6>.jsonl`" to name `<id>.jsonl` with either accepted form.
   - `agent_workflows/hooks/ipd_dependency_statement_gate.py`: switch `_core.is_valid_id6` in `_staged_ipd_overlay` (line 155) to `_core.is_valid_artifact_id`.
   - `agent_workflows/doctor.py`: switch `core.ID6_RE.match` in `_extract_record_id6` (lines 1372, 1385) to `core.is_valid_artifact_id` (strict full match, not prefix `match`), and update `build_remediation` (line 1443) from `r"item '([a-z0-9]{6})'"` to `rf"item '({core.ARTIFACT_ID_PATTERN})'"` (`re.ASCII`).
-  - `agent_workflows/production_checks.py`: replace `_core.is_valid_id6` and `len(parts[3]) == 6` filename splitting in `_plan_id_from_state` (lines 97, 101, 104, using `artifact_naming.parse_clustered_prefix` instead of `split("-")` / `len == 6`), `_read_staged_state` (line 174), `_read_plan_state` (line 228), `_find_spec_state_and_path` (line 437), `_find_backlog_state_and_path` (line 1246), and `backlog_graduate_legitimacy` (lines 1701, 1726, 1727) with `_core.is_valid_artifact_id`.
+  - `agent_workflows/production_checks.py`, validator sites: replace `_core.is_valid_id6` with `_core.is_valid_artifact_id` in `_plan_id_from_state` (lines 97, 101), `_read_staged_state` (line 174), `_read_plan_state` (line 228), `_find_spec_state_and_path` (line 437), and `_find_backlog_state_and_path` (line 1246).
+  - `agent_workflows/production_checks.py`, filename fallback in `_plan_id_from_state` (line 104): replace the `path.stem.split("-")` / `len(parts[3]) == 6` fallback with `artifact_naming.identity_parts(path.name)` (already used at lines 172 and 226 of this module), returning `parts[3]` when it passes `_core.is_valid_artifact_id`, else `path.stem` as today.
+  - `agent_workflows/production_checks.py`, free-text searches in `backlog_graduate_legitimacy` (lines 1701, 1726, 1727): these are `re.search` calls over history messages, not whole-string validators, so do NOT use `is_valid_artifact_id` there (it would never match free text and would turn every legitimate graduation into a `BACKLOG-GRADUATE-LEGITIMACY` finding). Replace the literal `[a-z0-9]{6}` alternative with `_core.ARTIFACT_ID_PATTERN` inside the same `re.search` (one module-level compiled regex, `re.compile(rf"{_core.ARTIFACT_ID_PATTERN}|run-[0-9a-zA-Z]+")`). Because the unanchored `ID6_PATTERN` alternative is the same `[0-9a-z]{6}` body, every message that matches today still matches, and a message naming only `43bim-tox82` now matches too.
   - Depends on: E-01
   - Expected outcome: Pre-commit hooks guard `43bim-tox82` plans and `meta/43bim-tox82.jsonl` logs identically to legacy `id6`, and `doctor` / `production_checks` handle hyphenated `43bim-tox82` filenames without `split("-")` truncation.
   - Execution state: pending
 
-- [ ] E-03 Add behavioral core tests in `tests/test_artifact_id_hooks_and_diagnostics.py` (`pytestmark = pytest.mark.core`, fast in-process, zero `inspect`/`ast` checks per `GUIDING_PRINCIPLES.md` P16) covering `43bim-tox82` and legacy `id6` across `artifact_rename` read helpers, `cli` find/describe lookups (including compact `43BIMTOX82`), all three hooks (`executed_transition_gate`, `meta_log_append_gate` including path-traversal refusal, `ipd_dependency_statement_gate`), `doctor` (`_extract_record_id6`, `build_remediation`), and `production_checks` (`_plan_id_from_state` on hyphenated filenames, `_find_spec_state_and_path`, `backlog_graduate_legitimacy`) (spec `2aqq1c` R1, R4.1, R4.3, R5.1-R5.3, AC-1, AC-2).
+- [ ] E-03 Add behavioral core tests in `tests/test_artifact_id_hooks_and_diagnostics.py` (`pytestmark = pytest.mark.core`, fast in-process, zero `inspect`/`ast` checks per `GUIDING_PRINCIPLES.md` P16) covering `43bim-tox82` and legacy `id6` across `artifact_rename` read helpers, `cli` find/describe lookups (including compact `43BIMTOX82`), all three hooks (`executed_transition_gate`, `meta_log_append_gate` including path-traversal refusal, `ipd_dependency_statement_gate`), `doctor` (`_extract_record_id6`, `build_remediation`), and `production_checks` (`_plan_id_from_state` on hyphenated filenames, `_find_spec_state_and_path`, `backlog_graduate_legitimacy`) (spec `2aqq1c` R1, R4.1, R4.3, R5.1-R5.3, AC-1, AC-2). Build fixtures in `tmp_path` record trees (and a `tmp_path` git repository for the hooks); cover at minimum:
+  - `artifact_rename._bullet_id6` and `artifact_rename._read_existing_id6` return `43bim-tox82` for a record declaring it and `None` for `43BIM-TOX82` and `43bim-tox82\n`.
+  - `aw find` (driven through `cli.main` or the `find` subprocess) resolves one plan by `43bim-tox82`, `43BIMTOX82`, and `--id 43BIMTOX82`; a token such as `43bim-tox8` that fails normalization still reaches the stem/substring rungs; two records both declaring `43bim-tox82` produce the `find.id6-collision` finding when looked up as `43BIMTOX82`.
+  - `meta_log_append_gate.staged_log_messages` accepts an append to a staged `meta/43bim-tox82.jsonl`, refuses a non-append rewrite of it, and refuses the stems `43BIM-TOX82`, `../43bim-tox82`, and `sub/43bim-tox82` with the filename message.
+  - `executed_transition_gate._plan_id_of` and the `ipd_dependency_statement_gate` overlay accept a `43bim-tox82` plan and its `meta/43bim-tox82.jsonl` log.
+  - `doctor._extract_record_id6` returns `43bim-tox82` for a record declaring it and for a `...-01-43bim-tox82-slug.ipd.md` filename, and `None` for `43bim-tox82x`; `doctor.build_remediation` on a backlog-transition drift whose detail reads `item '43bim-tox82'` emits `aw backlog set <status> 43bim-tox82`.
+  - `production_checks._plan_id_from_state(None, Path("20261204-artifact-ids-01-43bim-tox82-slug.ipd.md"))` returns `43bim-tox82`; `backlog_graduate_legitimacy` accepts a graduation message naming only `43bim-tox82` and still accepts each message shape the existing graduation tests use.
+  - Each module also keeps one legacy-`id6` case passing, so the change is proven additive (spec `2aqq1c` R5.2).
   - Depends on: E-02
   - Expected outcome: All tests in `tests/test_artifact_id_hooks_and_diagnostics.py` pass deterministically under the `core` tier.
   - Execution state: pending
@@ -55,14 +67,15 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ## Project conventions discovered (Step 0)
 
 - `hooks/meta_log_append_gate.py::staged_log_messages` validates `.aw/records/meta/<stem>.jsonl` with `"/" in stem` and `_core.ID6_RE.fullmatch(stem)` to enforce append-only logs and prevent path traversal.
-- `production_checks.py::_plan_id_from_state` falls back to `len(parts) >= 4 and len(parts[3]) == 6` on hyphen-split filenames, which fails for hyphenated `43bim-tox82`; `artifact_naming.parse_clustered_prefix` parses both formats safely.
+- `production_checks.py::_plan_id_from_state` falls back to `len(parts) >= 4 and len(parts[3]) == 6` on hyphen-split filenames, which fails for hyphenated `43bim-tox82`; `artifact_naming.identity_parts` (built on `_CLUSTERED_PREFIX_RE`, dual-format after Order 01 `k4c3jb` E-02) parses both formats and is already used by `_read_staged_state` and `_read_plan_state` in the same module.
+- `cli.py` has two explicit-ID entry points: the positional `aw find <selector>` token (rung `MATCH_ID6` in `_resolve_find_selectors_db_first`) and the `aw find --id` flag (`explicit_id` in `_find_type_records`). Spec `2aqq1c` R4.1 requires lookup normalization on both; ids read from record files are validated strictly.
 - `doctor.py::_extract_record_id6` uses `ID6_RE.match`; switching to `is_valid_artifact_id` prevents prefix-only matches and trailing newlines.
 
 ## Findings
 
 | Finding | Evidence | Impact on this plan |
 | --- | --- | --- |
-| Rename/CLI read sites, all 3 pre-commit hooks, `doctor.py`, and `production_checks.py` reject `id10` | `artifact_rename._bullet_id6`, `cli._resolve_find_selectors_db_first`, `executed_transition_gate._plan_id_of`, `meta_log_append_gate.staged_log_messages`, `ipd_dependency_statement_gate._staged_ipd_overlay`, `doctor._extract_record_id6`, `production_checks._plan_id_from_state` | Switch all seven modules to `artifact_core` dual-format helpers and `parse_clustered_prefix`, preserving path confinement |
+| Rename/CLI read sites, all 3 pre-commit hooks, `doctor.py`, and `production_checks.py` reject current-format (`MNCuVCu-CuVCuMN`) IDs | `artifact_rename._bullet_id6`, `cli._resolve_find_selectors_db_first`, `executed_transition_gate._plan_id_of`, `meta_log_append_gate.staged_log_messages`, `ipd_dependency_statement_gate._staged_ipd_overlay`, `doctor._extract_record_id6`, `production_checks._plan_id_from_state` | Switch all seven modules to `artifact_core` dual-format helpers and `parse_clustered_prefix`, preserving path confinement |
 
 ## Proposed changes (ordered, validatable)
 
@@ -87,11 +100,11 @@ flowchart TD
 ## Scope check
 
 - Over-scope: none. Bounded to 8 work files (7 production modules + 1 test file).
-- Under-scope: none. All read/hook/diagnostic sites across these seven modules are covered.
+- Under-scope: none. Every `is_valid_id6` / `ID6_RE` / `[0-9a-z]{6}` / `[a-z0-9]{6}` / `len(...) == 6` site across these seven modules is covered (re-derive at execution with `rg -n "is_valid_id6|ID6_RE|\[0-9a-z\]\{6\}|\[a-z0-9\]\{6\}|== 6" <the 7 modules>`, which must then report no match). `hooks/ipd_dependency_statement_gate.py` also relies on `artifact_meta.meta_log_id6_from_path`, which does no id validation and needs no change.
 
 ## Required tests / validation
 
-- `python3 -m pytest -v tests/test_artifact_id_hooks_and_diagnostics.py tests/test_artifact_rename.py tests/test_doctor.py tests/test_production_checks_trace.py tests/test_cutover_log_lifecycle_and_hooks.py`
+- `python3 -m pytest -v tests/test_artifact_id_hooks_and_diagnostics.py tests/test_artifact_rename.py tests/test_find_filters.py tests/test_find_agent_stream.py tests/test_m0001_describe.py tests/test_doctor.py tests/test_production_checks_trace.py tests/test_backlog_production.py tests/test_cutover_log_gradcover_gates.py tests/test_cutover_log_lifecycle_and_hooks.py tests/test_meta_log_append_gate.py tests/test_executed_transition_gate.py tests/test_ipd_dependency_statement_gate.py` (regression coverage for existing legacy-`id6` behavior: the three hook test files drive each hook directly, `test_backlog_production.py` and `test_cutover_log_gradcover_gates.py` drive `backlog_graduate_legitimacy`, and the `find` / `describe` files drive the `cli.py` lookup paths)
 - `ruff check` and `ruff format --check` on `agent_workflows/artifact_rename.py`, `agent_workflows/cli.py`, `agent_workflows/hooks/executed_transition_gate.py`, `agent_workflows/hooks/meta_log_append_gate.py`, `agent_workflows/hooks/ipd_dependency_statement_gate.py`, `agent_workflows/doctor.py`, `agent_workflows/production_checks.py`, and `tests/test_artifact_id_hooks_and_diagnostics.py`
 - `python3 -m mypy agent_workflows`
 - `aw check-local-leaks`
@@ -110,12 +123,12 @@ None blocking.
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result (which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: paste passing output from `python3 -m pytest -v tests/test_artifact_rename.py` plus test nodes in `tests/test_artifact_id_hooks_and_diagnostics.py` proving `artifact_rename` read helpers and `cli` find/describe lookups accept `43bim-tox82`, compact `43BIMTOX82`, and legacy `id6` while rejecting malformed IDs (spec `2aqq1c` R1, R4.1, R5.1-R5.3, AC-1, AC-2).
+  - Required evidence: paste passing output from `python3 -m pytest -v tests/test_artifact_rename.py tests/test_find_filters.py tests/test_find_agent_stream.py tests/test_m0001_describe.py` plus test nodes in `tests/test_artifact_id_hooks_and_diagnostics.py` proving `artifact_rename` read helpers and `cli` find/describe lookups accept `43bim-tox82`, compact `43BIMTOX82` (positional and `--id`), and legacy `id6`, pass a non-normalizable token through to later rungs, report a collision for a compact lookup, and reject malformed IDs read from files (spec `2aqq1c` R1, R4.1, R5.1-R5.3, AC-1, AC-2).
   - Observed evidence:
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: paste passing output from `python3 -m pytest -v tests/test_doctor.py tests/test_production_checks_trace.py tests/test_cutover_log_lifecycle_and_hooks.py` plus test nodes in `tests/test_artifact_id_hooks_and_diagnostics.py` proving all three pre-commit hooks, `doctor`, and `production_checks` handle `43bim-tox82` and legacy `id6` cleanly and refuse path-traversal/non-append log edits (spec `2aqq1c` R1, R4.3, R5.1-R5.3, AC-1, AC-2).
+  - Required evidence: paste passing output from `python3 -m pytest -v tests/test_doctor.py tests/test_production_checks_trace.py tests/test_backlog_production.py tests/test_cutover_log_gradcover_gates.py tests/test_cutover_log_lifecycle_and_hooks.py tests/test_meta_log_append_gate.py tests/test_executed_transition_gate.py tests/test_ipd_dependency_statement_gate.py` plus test nodes in `tests/test_artifact_id_hooks_and_diagnostics.py` proving all three pre-commit hooks, `doctor`, and `production_checks` handle `43bim-tox82` and legacy `id6` cleanly, refuse path-traversal, uppercase, and non-append log edits, and that `backlog_graduate_legitimacy` accepts a message naming only `43bim-tox82` (spec `2aqq1c` R1, R4.3, R5.1-R5.3, AC-1, AC-2).
   - Observed evidence:
   - Result: pending
 
