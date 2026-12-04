@@ -663,8 +663,8 @@ review may later change the design the dependent was reviewed against. The reche
 At run end the runner compares each recorded digest with the prerequisite's current text, and
 reports every dependent whose prerequisite's steps or scope changed (`[REVIEW-BASIS-STALE]`) along
 with an `aw <host> run --action review <id6>...` command. A record is deleted when its prerequisites
-are all reviewed with an unchanged contract, or when the dependent is re-reviewed against settled
-prerequisites. Under the flag the dependency cascade does not mark a review consumer blocked when a
+are all reviewed with an unchanged contract, when the dependent is re-reviewed against settled
+prerequisites, or when a human approves or re-affirms the dependent with `--by-human`. Under the flag the dependency cascade does not mark a review consumer blocked when a
 prerequisite review fails, because that prerequisite stays `to-review` on disk and still satisfies
 the edge. The flag never admits `draft`, and never applies to an execute turn.
 

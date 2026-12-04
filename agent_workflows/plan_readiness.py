@@ -106,6 +106,7 @@ __all__ = [
     "newest_verdict",
     "recheck_conditions",
     "recheck_readiness",
+    "review_contract_diff",
     "review_staleness_from_texts",
     "review_staleness_index",
 ]
@@ -1691,6 +1692,123 @@ def _normalize_scope_paths_for_staleness(raw: Any) -> Tuple[bool, Tuple[str, ...
     return False, tuple(sorted(paths))
 
 
+def _extract_oq_states(text: str) -> Dict[str, Tuple[Optional[str], Optional[str]]]:
+    """Map each ``### OQ-NN:`` heading id in ``text`` to ``(blocking, status)`` (lowercased)."""
+    oqs: Dict[str, Tuple[Optional[str], Optional[str]]] = {}
+    for block in _open_question_blocks(text):
+        m_head = _OQ_HEADING_RE.match(block[0].rstrip())
+        if not m_head:
+            continue
+        oq_id = m_head.group(1)
+        blk_val: Optional[str] = None
+        st_val: Optional[str] = None
+        for line in block[1:]:
+            m = _OQ_FIELD_RE.match(line.strip())
+            if not m:
+                continue
+            f = m.group(1).strip().lower()
+            v = m.group(2).strip().lower()
+            if f == "blocking" and blk_val is None:
+                blk_val = v
+            elif f == "status" and st_val is None:
+                st_val = v
+        oqs[oq_id] = (blk_val, st_val)
+    return oqs
+
+
+def review_contract_diff(
+    reviewed_text: str,
+    current_text: str,
+    *,
+    reviewed_scope_paths: Any = None,
+    current_scope_paths: Any = None,
+) -> Dict[str, Any]:
+    """Compute a structured diff of the reviewed contract between baseline and current plan state.
+
+    Pure; uses no external diff binary. Returns:
+      - ``scope_paths_added`` / ``scope_paths_removed``: sorted ``Scope-Paths`` deltas (comparing
+        ``reviewed_scope_paths`` and ``current_scope_paths`` via
+        ``_normalize_scope_paths_for_staleness`` when provided, falling back to inline
+        ``- Scope-Paths:`` parsed from text when omitted);
+      - ``items_added`` / ``items_removed`` / ``items_changed``: ``E-*`` and ``V-*`` leaves paired
+        by ``Leaf.ident`` (from ``ipd_lint.parse``) with their full action blocks (from
+        ``ipd_lint.leaf_action_blocks``);
+      - ``resolved_blocking_oqs``: sorted ids of blocking open questions that moved from ``open``
+        to ``resolved``.
+    """
+    from agent_workflows import ipd_lint as _lint
+
+    rev_doc = _lint.parse(reviewed_text or "")
+    cur_doc = _lint.parse(current_text or "")
+
+    raw_rev_sp = (
+        reviewed_scope_paths
+        if reviewed_scope_paths is not None
+        else rev_doc.meta_fields.get(_schema.META_SCOPE_PATHS)
+    )
+    raw_cur_sp = (
+        current_scope_paths
+        if current_scope_paths is not None
+        else cur_doc.meta_fields.get(_schema.META_SCOPE_PATHS)
+    )
+    rev_gf, rev_norm = _normalize_scope_paths_for_staleness(raw_rev_sp)
+    cur_gf, cur_norm = _normalize_scope_paths_for_staleness(raw_cur_sp)
+    if rev_gf or cur_gf:
+        scope_paths_added: List[str] = []
+        scope_paths_removed: List[str] = []
+    else:
+        rev_sp_set = set(rev_norm)
+        cur_sp_set = set(cur_norm)
+        scope_paths_added = sorted(cur_sp_set - rev_sp_set)
+        scope_paths_removed = sorted(rev_sp_set - cur_sp_set)
+
+    def _leaf_map(text: str, doc: Any) -> Dict[str, str]:
+        out: Dict[str, str] = {}
+        leaves = [lf for lf in doc.exec_leaves if lf.kind == "E"] + [
+            lf for lf in doc.valid_leaves if lf.kind == "V"
+        ]
+        for lf in leaves:
+            blocks = _lint.leaf_action_blocks(text, (lf,))
+            out[lf.ident] = blocks[0] if blocks else ""
+        return out
+
+    rev_items = _leaf_map(reviewed_text or "", rev_doc)
+    cur_items = _leaf_map(current_text or "", cur_doc)
+
+    items_added = [
+        {"id": ident, "new": cur_items[ident]}
+        for ident in sorted(cur_items.keys() - rev_items.keys())
+    ]
+    items_removed = [
+        {"id": ident, "old": rev_items[ident]}
+        for ident in sorted(rev_items.keys() - cur_items.keys())
+    ]
+    items_changed = [
+        {"id": ident, "old": rev_items[ident], "new": cur_items[ident]}
+        for ident in sorted(rev_items.keys() & cur_items.keys())
+        if rev_items[ident] != cur_items[ident]
+    ]
+
+    reviewed_oqs = _extract_oq_states(reviewed_text or "")
+    current_oqs = _extract_oq_states(current_text or "")
+    resolved_blocking_oqs = sorted(
+        oq_id
+        for oq_id, (blk_val, st_val) in reviewed_oqs.items()
+        if blk_val == "yes"
+        and st_val == "open"
+        and current_oqs.get(oq_id, (None, None))[1] == "resolved"
+    )
+
+    return {
+        "scope_paths_added": scope_paths_added,
+        "scope_paths_removed": scope_paths_removed,
+        "items_added": items_added,
+        "items_removed": items_removed,
+        "items_changed": items_changed,
+        "resolved_blocking_oqs": resolved_blocking_oqs,
+    }
+
+
 def review_staleness_from_texts(
     reviewed_text: str,
     current_text: str,
@@ -1718,45 +1836,8 @@ def review_staleness_from_texts(
 
     if reviewed_text == current_text and not scope_paths_differ:
         return None
-    reviewed_oqs: Dict[str, Tuple[Optional[str], Optional[str]]] = {}
-    for block in _open_question_blocks(reviewed_text):
-        m_head = _OQ_HEADING_RE.match(block[0].rstrip())
-        if not m_head:
-            continue
-        oq_id = m_head.group(1)
-        blk_val: Optional[str] = None
-        st_val: Optional[str] = None
-        for line in block[1:]:
-            m = _OQ_FIELD_RE.match(line.strip())
-            if not m:
-                continue
-            f = m.group(1).strip().lower()
-            v = m.group(2).strip().lower()
-            if f == "blocking" and blk_val is None:
-                blk_val = v
-            elif f == "status" and st_val is None:
-                st_val = v
-        reviewed_oqs[oq_id] = (blk_val, st_val)
-
-    current_oqs: Dict[str, Tuple[Optional[str], Optional[str]]] = {}
-    for block in _open_question_blocks(current_text):
-        m_head = _OQ_HEADING_RE.match(block[0].rstrip())
-        if not m_head:
-            continue
-        oq_id = m_head.group(1)
-        blk_val = None
-        st_val = None
-        for line in block[1:]:
-            m = _OQ_FIELD_RE.match(line.strip())
-            if not m:
-                continue
-            f = m.group(1).strip().lower()
-            v = m.group(2).strip().lower()
-            if f == "blocking" and blk_val is None:
-                blk_val = v
-            elif f == "status" and st_val is None:
-                st_val = v
-        current_oqs[oq_id] = (blk_val, st_val)
+    reviewed_oqs = _extract_oq_states(reviewed_text)
+    current_oqs = _extract_oq_states(current_text)
 
     answered_blocking_oqs: List[str] = []
     for oq_id, (blk_val, st_val) in reviewed_oqs.items():
@@ -1964,14 +2045,58 @@ def _decode_staleness_cache_row(
     )
 
 
-def _parse_plan_review_git_log(
+_LEGACY_HUMAN_APPROVAL_HIST_RE = re.compile(
+    r"^- \d{4}-\d{2}-\d{2} (?:approved|same-status) \([^)]*--by-human[^)]*\):"
+)
+
+
+def _parse_touched_plans_git_log(
     stdout: str,
     plan_set: Mapping[str, Any] | Set[str],
     log_rel_to_plan: Mapping[str, str],
-) -> Dict[str, str]:
-    """Map each candidate plan path to the newest ``plan-review:`` commit SHA touching it or its log."""
-    reviewed_commits: Dict[str, str] = {}
+) -> Set[str]:
+    """Return every candidate plan path touched (directly or via companion log) in a ``git log`` walk."""
+    touched: Set[str] = set()
     target_count = len(plan_set)
+    for section in stdout.split("\x01")[1:]:
+        lines = section.splitlines()
+        if not lines:
+            continue
+        if "\x00" not in lines[0]:
+            continue
+        for raw_line in lines[1:]:
+            f = raw_line.strip()
+            if not f:
+                continue
+            target_rel = f if f in plan_set else log_rel_to_plan.get(f)
+            if target_rel:
+                touched.add(target_rel)
+        if len(touched) == target_count:
+            break
+    return touched
+
+
+def _parse_baseline_candidates_git_log(
+    stdout: str,
+    candidate_map: Mapping[str, "_StalenessEvalTarget"],
+    log_rel_to_plan: Mapping[str, str],
+) -> Tuple[Dict[str, str], Dict[str, List[str]]]:
+    """Walk one subject-agnostic ``git log`` to collect each plan's baseline candidates.
+
+    For each plan in ``candidate_map``:
+      - Records the newest commit touching the plan or its companion log whose subject starts
+        with ``plan-review:`` in ``plan_review_commits[rel]``.
+      - Records strictly newer commits (in newest-first order) that modified ``target.log_rel``
+        (or ``rel`` for legacy plans where ``target.log_rel is None``) in
+        ``approval_candidates[rel]``.
+      - Stops collecting for a plan once its latest ``plan-review:`` commit is seen, and stops
+        the walk early once every candidate plan has found one.
+      - Discards collected approval commits for any plan with no ``plan-review:`` commit in its
+        history (an approval never creates a baseline on its own).
+    """
+    plan_review_commits: Dict[str, str] = {}
+    approval_candidates: Dict[str, List[str]] = {}
+    target_count = len(candidate_map)
     for section in stdout.split("\x01")[1:]:
         lines = section.splitlines()
         if not lines:
@@ -1980,18 +2105,168 @@ def _parse_plan_review_git_log(
         if "\x00" not in header:
             continue
         sha, subject = header.split("\x00", 1)
-        if not subject.startswith("plan-review:"):
-            continue
+        is_plan_review = subject.startswith("plan-review:")
+        seen_in_commit: Set[str] = set()
         for raw_line in lines[1:]:
             f = raw_line.strip()
             if not f:
                 continue
-            target_rel = f if f in plan_set else log_rel_to_plan.get(f)
-            if target_rel and target_rel not in reviewed_commits:
-                reviewed_commits[target_rel] = sha
-        if len(reviewed_commits) == target_count:
+            if is_plan_review:
+                target_rel = f if f in candidate_map else log_rel_to_plan.get(f)
+                if target_rel and target_rel not in plan_review_commits:
+                    plan_review_commits[target_rel] = sha
+            else:
+                target_rel = None
+                if f in log_rel_to_plan:
+                    target_rel = log_rel_to_plan[f]
+                elif f in candidate_map and candidate_map[f].log_rel is None:
+                    target_rel = f
+                if (
+                    target_rel
+                    and target_rel not in plan_review_commits
+                    and target_rel not in seen_in_commit
+                ):
+                    seen_in_commit.add(target_rel)
+                    approval_candidates.setdefault(target_rel, []).append(sha)
+        if len(plan_review_commits) == target_count:
             break
-    return reviewed_commits
+    # Discard approval commits for plans with no plan-review: commit in history.
+    filtered_approvals = {
+        rel: shas
+        for rel, shas in approval_candidates.items()
+        if rel in plan_review_commits
+    }
+    return plan_review_commits, filtered_approvals
+
+
+def _batch_read_git_blobs(
+    repo_root_path: Path, specs: Sequence[Tuple[str, str]]
+) -> Optional[Dict[Tuple[str, str], Optional[str]]]:
+    """Read deduplicated ``(sha, path)`` git blobs in a single ``git cat-file --batch`` call."""
+    unique_specs: List[Tuple[str, str]] = []
+    seen: Set[Tuple[str, str]] = set()
+    for spec in specs:
+        if spec not in seen:
+            seen.add(spec)
+            unique_specs.append(spec)
+    if not unique_specs:
+        return {}
+    batch_input = "".join(f"{sha}:{path}\n" for sha, path in unique_specs)
+    proc = subprocess.Popen(
+        ["git", "cat-file", "--batch"],
+        cwd=repo_root_path,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    stdout_bytes, _ = proc.communicate(batch_input.encode("utf-8"))
+    if proc.returncode != 0:
+        return None
+    out: Dict[Tuple[str, str], Optional[str]] = {}
+    stream = stdout_bytes
+    idx = 0
+    for spec in unique_specs:
+        newline_pos = stream.find(b"\n", idx)
+        if newline_pos == -1:
+            break
+        header_line = stream[idx:newline_pos].decode("utf-8", errors="replace")
+        idx = newline_pos + 1
+        if header_line.endswith(" missing"):
+            out[spec] = None
+            continue
+        parts = header_line.split()
+        if len(parts) >= 3 and parts[1] == "blob":
+            size = int(parts[2])
+            blob_bytes = stream[idx : idx + size]
+            idx += size
+            if idx < len(stream) and stream[idx : idx + 1] == b"\n":
+                idx += 1
+            out[spec] = blob_bytes.decode("utf-8", errors="replace")
+        else:
+            out[spec] = None
+    return out
+
+
+def _qualifying_human_approval_from_log_blob(
+    id6: str, raw_log: str, *, records_root: Optional[Path] = None
+) -> Tuple[bool, Optional[Any]]:
+    """Whether a committed metadata-v2 log blob's final append group is a ``--by-human`` approval.
+
+    Returns ``(True, replayed_state)`` iff the log replays to status ``approved`` and its final
+    ``append`` group (all events sharing the final event's ``append`` sequence number) carries
+    ``"by_human": True`` and contains either ``op == "transition"`` with ``to == "approved"`` or
+    ``op == "note"`` (a same-status re-affirmation).
+    """
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import check_engine as _ce
+
+    try:
+        lines = [
+            ln
+            for ln in raw_log.replace("\r\n", "\n").splitlines(keepends=True)
+            if ln.strip()
+        ]
+        if not lines:
+            return False, None
+        events = [_meta.decode_line(ln) for ln in lines]
+        state, _, _, _ = _meta.replay(id6, "ipd", events, records_root=records_root)
+    except Exception:
+        return False, None
+
+    if _ce._plan_status_from_state(state) != "approved":
+        return False, None
+
+    events.sort(key=lambda e: e["seq"])
+    final_append = events[-1].get("append")
+    final_group = [e for e in events if e.get("append") == final_append]
+    if not final_group:
+        return False, None
+    if not all(e.get("by_human") is True for e in final_group):
+        return False, None
+    has_qualifying_op = any(
+        (
+            e.get("op") == "transition"
+            and str(e.get("to") or "").strip().lower() == "approved"
+        )
+        or e.get("op") == "note"
+        for e in final_group
+    )
+    if not has_qualifying_op:
+        return False, None
+    return True, state
+
+
+def _newest_legacy_history_record(raw_text: Optional[str]) -> Optional[str]:
+    """Return the newest ``## Workflow history`` record in legacy plan text, or None."""
+    if not raw_text:
+        return None
+    from agent_workflows import artifact_meta as _meta
+
+    try:
+        return _meta._newest_history_record(_meta.history_records(raw_text).records)
+    except Exception:
+        return None
+
+
+def _qualifying_human_approval_from_legacy_blob(
+    raw_text: str, newest_record: Optional[str] = None
+) -> bool:
+    """Whether a committed legacy bullet-format plan blob is a ``--by-human`` approval."""
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import check_engine as _ce
+
+    try:
+        cand_state = _meta.read_text(raw_text, record_type="ipd")
+        if _ce._plan_status_from_state(cand_state) != "approved":
+            return False
+        newest = (
+            newest_record
+            if newest_record is not None
+            else _newest_legacy_history_record(raw_text)
+        )
+        return bool(newest and _LEGACY_HUMAN_APPROVAL_HIST_RE.match(newest))
+    except Exception:
+        return False
 
 
 class _StalenessPlanInput(NamedTuple):
@@ -2062,15 +2337,29 @@ def review_staleness_index(
 ) -> Dict[str, ReviewStaleness]:
     """Bulk-resolve review staleness for candidates among ``plan_paths``.
 
-    Processes strictly the caller-supplied ``plan_paths``. Keys both in-memory
-    ``_STALENESS_CACHE`` and SQLite ``review_staleness_cache`` by
+    Processes strictly the caller-supplied ``plan_paths``. The staleness baseline for each
+    ``reviewed``/``approved``/``auto-approved`` plan is the newest of:
+      (a) the latest commit touching the plan or its companion metadata log whose subject starts
+          with ``plan-review:``; or
+      (b) any strictly newer committed ``--by-human`` approval or same-status re-affirmation
+          commit (subject-agnostic: for metadata-v2 plans, a commit modifying the companion log
+          whose replayed status is ``approved`` and whose final ``append`` group carries
+          ``"by_human": True`` with ``transition(to="approved")`` or ``note``; for legacy
+          bullet-format plans, a commit modifying the plan whose status is ``approved`` and whose
+          newest ``## Workflow history`` record matches ``approved|same-status (...--by-human...)``).
+    A plan with no ``plan-review:`` commit in its history stays silent (an approval alone never
+    creates a baseline), and an uncommitted approval does not clear staleness until committed.
+
+    Keys both in-memory ``_STALENESS_CACHE`` and SQLite ``review_staleness_cache`` by
     ``(head_sha, plan_mtime_ns, plan_size, log_mtime_ns, log_size)`` so warm hits perform zero
     Markdown reads and zero ``git log`` / ``git cat-file`` subprocesses. When ``HEAD`` advances
-    on a verified ancestor commit while plan and companion-log stats are unchanged, runs an
-    incremental ``git log --grep=^plan-review: <prev_head>..HEAD`` check over the plan and
-    companion-log paths and reuses cached verdicts when untouched. On cold misses in
+    on a verified ancestor commit while plan and companion-log stats are unchanged, runs a
+    subject-agnostic incremental ``git log <prev_head>..HEAD`` check over the plan and
+    companion-log paths so committing an already-cached approval under any commit subject
+    invalidates the cached verdict, while untouched plans reuse cached verdicts. On cold misses in
     metadata-v2 repositories, batch-queries ``artifact_meta.query(type="ipd", id6s=...)`` to
-    skip non-candidate statuses without reading Markdown files.
+    skip non-candidate statuses without reading Markdown files, then executes one subject-agnostic
+    ``git log`` walk and one ``git cat-file --batch`` call.
 
     Returns a dict mapping repo-relative POSIX paths to ``ReviewStaleness``.
     Never raises: any git error, unborn ``HEAD``, or non-git environment yields an empty dict.
@@ -2237,7 +2526,6 @@ def review_staleness_index(
             inc_cmd = [
                 "git",
                 "log",
-                "--grep=^plan-review:",
                 "--format=%x01%H%x00%s",
                 "--name-only",
                 f"{prev_head_sha}..{head_sha}",
@@ -2255,7 +2543,7 @@ def review_staleness_index(
                 cold_misses.extend(m for m, _ in group_items)
                 continue
 
-            touched = _parse_plan_review_git_log(
+            touched = _parse_touched_plans_git_log(
                 inc_proc.stdout, group_plan_set, group_log_to_plan
             )
             for miss, decoded in group_items:
@@ -2472,7 +2760,6 @@ def review_staleness_index(
             cmd = [
                 "git",
                 "log",
-                "--grep=^plan-review:",
                 "--format=%x01%H%x00%s",
                 "--name-only",
                 "--",
@@ -2492,12 +2779,14 @@ def review_staleness_index(
                     )
                 return results
 
-            candidate_reviewed_commits = _parse_plan_review_git_log(
-                proc.stdout, candidate_map, log_rel_to_plan
+            plan_review_commits, approval_candidates = (
+                _parse_baseline_candidates_git_log(
+                    proc.stdout, candidate_map, log_rel_to_plan
+                )
             )
 
             for rel, target in candidate_map.items():
-                if rel not in candidate_reviewed_commits:
+                if rel not in plan_review_commits:
                     _STALENESS_CACHE[target.cache_key] = None
                     rows_to_persist.append(
                         _encode_staleness_cache_row(
@@ -2511,41 +2800,131 @@ def review_staleness_index(
                         )
                     )
 
-            if not candidate_reviewed_commits:
+            if not plan_review_commits:
                 if rows_to_persist:
                     _meta.write_review_staleness_cache(
                         rows_to_persist, project_context=ctx
                     )
                 return results
 
-            batch_input_str = "".join(
-                f"{sha}:{rel}\n" for rel, sha in candidate_reviewed_commits.items()
-            )
-            p = subprocess.Popen(
-                ["git", "cat-file", "--batch"],
-                cwd=repo_root_path,
-                stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-            )
-            stdout_bytes, _ = p.communicate(batch_input_str.encode("utf-8"))
-            if p.returncode != 0:
-                if rows_to_persist:
-                    _meta.write_review_staleness_cache(
-                        rows_to_persist, project_context=ctx
-                    )
-                return results
-
-            stream = stdout_bytes
-            idx = 0
-            for rel, sha in candidate_reviewed_commits.items():
+            blob_specs: List[Tuple[str, str]] = []
+            for rel, pr_sha in plan_review_commits.items():
                 target = candidate_map[rel]
-                newline_pos = stream.find(b"\n", idx)
-                if newline_pos == -1:
-                    break
-                header_line = stream[idx:newline_pos].decode("utf-8", errors="replace")
-                idx = newline_pos + 1
-                if header_line.endswith(" missing"):
+                blob_specs.append((pr_sha, rel))
+                if target.log_rel is not None:
+                    blob_specs.append((pr_sha, target.log_rel))
+                for cand_sha in approval_candidates.get(rel, ()):
+                    blob_specs.append((cand_sha, rel))
+                    if target.log_rel is not None:
+                        blob_specs.append((cand_sha, target.log_rel))
+
+            blobs = _batch_read_git_blobs(repo_root_path, blob_specs)
+            if blobs is None:
+                if rows_to_persist:
+                    _meta.write_review_staleness_cache(
+                        rows_to_persist, project_context=ctx
+                    )
+                return results
+
+            for rel, pr_sha in plan_review_commits.items():
+                target = candidate_map[rel]
+                baseline_sha: str = pr_sha
+                reviewed_text: Optional[str] = None
+                rev_sp: Any = None
+                cur_sp: Any = None
+                approved_baseline_found = False
+
+                if target.log_rel is not None and target.log_id6 is not None:
+                    for cand_sha in approval_candidates.get(rel, ()):
+                        raw_log = blobs.get((cand_sha, target.log_rel))
+                        if raw_log is None:
+                            continue
+                        ok_apprv, apprv_state = (
+                            _qualifying_human_approval_from_log_blob(
+                                target.log_id6, raw_log, records_root=records_root
+                            )
+                        )
+                        if ok_apprv and apprv_state is not None:
+                            baseline_sha = cand_sha
+                            reviewed_text = blobs.get((cand_sha, rel))
+                            rev_sp = (apprv_state.fields or {}).get("scope_paths")
+                            if target.cur_log_state is not None:
+                                cur_sp = (target.cur_log_state.fields or {}).get(
+                                    "scope_paths"
+                                )
+                            approved_baseline_found = True
+                            break
+                elif target.log_rel is None:
+                    # Walk oldest -> newest from pr_sha so a later body-only edit commit
+                    # inheriting an earlier --by-human history line does not hijack the baseline.
+                    prev_newest = _newest_legacy_history_record(
+                        blobs.get((pr_sha, rel))
+                    )
+                    for cand_sha in reversed(approval_candidates.get(rel, ())):
+                        cand_text = blobs.get((cand_sha, rel))
+                        if cand_text is None:
+                            continue
+                        cand_newest = _newest_legacy_history_record(cand_text)
+                        if (
+                            cand_newest != prev_newest
+                            and _qualifying_human_approval_from_legacy_blob(
+                                cand_text, newest_record=cand_newest
+                            )
+                        ):
+                            baseline_sha = cand_sha
+                            reviewed_text = cand_text
+                            approved_baseline_found = True
+                        prev_newest = cand_newest
+
+                if not approved_baseline_found:
+                    baseline_sha = pr_sha
+                    reviewed_text = blobs.get((pr_sha, rel))
+                    if target.log_id6 is not None and target.cur_log_state is not None:
+                        pr_log_raw = (
+                            blobs.get((pr_sha, target.log_rel))
+                            if target.log_rel is not None
+                            else None
+                        )
+                        if pr_log_raw is not None:
+                            try:
+                                pr_lines = [
+                                    ln
+                                    for ln in pr_log_raw.replace(
+                                        "\r\n", "\n"
+                                    ).splitlines(keepends=True)
+                                    if ln.strip()
+                                ]
+                                pr_events = [_meta.decode_line(ln) for ln in pr_lines]
+                                pr_state, _, _, _ = _meta.replay(
+                                    target.log_id6,
+                                    "ipd",
+                                    pr_events,
+                                    records_root=records_root,
+                                )
+                                rev_sp = (pr_state.fields or {}).get("scope_paths")
+                                cur_sp = (target.cur_log_state.fields or {}).get(
+                                    "scope_paths"
+                                )
+                            except Exception:
+                                rev_sp = None
+                                cur_sp = None
+                        else:
+                            try:
+                                rev_res = _meta.read_at(
+                                    target.log_id6, pr_sha, project_context=ctx
+                                )
+                                if rev_res.kind == "ok" and rev_res.state is not None:
+                                    rev_sp = (rev_res.state.fields or {}).get(
+                                        "scope_paths"
+                                    )
+                                    cur_sp = (target.cur_log_state.fields or {}).get(
+                                        "scope_paths"
+                                    )
+                            except Exception:
+                                rev_sp = None
+                                cur_sp = None
+
+                if reviewed_text is None:
                     _STALENESS_CACHE[target.cache_key] = None
                     rows_to_persist.append(
                         _encode_staleness_cache_row(
@@ -2559,63 +2938,28 @@ def review_staleness_index(
                         )
                     )
                     continue
-                parts = header_line.split()
-                if len(parts) >= 3 and parts[1] == "blob":
-                    size = int(parts[2])
-                    blob_bytes = stream[idx : idx + size]
-                    idx += size
-                    if idx < len(stream) and stream[idx : idx + 1] == b"\n":
-                        idx += 1
-                    reviewed_text = blob_bytes.decode("utf-8", errors="replace")
-                    rev_sp: Any = None
-                    cur_sp: Any = None
-                    if target.log_id6 is not None and target.cur_log_state is not None:
-                        try:
-                            rev_res = _meta.read_at(
-                                target.log_id6, sha, project_context=ctx
-                            )
-                            if rev_res.kind == "ok" and rev_res.state is not None:
-                                rev_sp = (rev_res.state.fields or {}).get("scope_paths")
-                                cur_sp = (target.cur_log_state.fields or {}).get(
-                                    "scope_paths"
-                                )
-                        except Exception:
-                            rev_sp = None
-                            cur_sp = None
-                    stale = review_staleness_from_texts(
-                        reviewed_text,
-                        target.text,
-                        sha,
-                        reviewed_scope_paths=rev_sp,
-                        current_scope_paths=cur_sp,
+
+                stale = review_staleness_from_texts(
+                    reviewed_text,
+                    target.text,
+                    baseline_sha,
+                    reviewed_scope_paths=rev_sp,
+                    current_scope_paths=cur_sp,
+                )
+                _STALENESS_CACHE[target.cache_key] = stale
+                if stale is not None:
+                    results[rel] = stale
+                rows_to_persist.append(
+                    _encode_staleness_cache_row(
+                        rel,
+                        head_sha,
+                        target.plan_mtime_ns,
+                        target.plan_size,
+                        target.log_mtime_ns,
+                        target.log_size,
+                        stale,
                     )
-                    _STALENESS_CACHE[target.cache_key] = stale
-                    if stale is not None:
-                        results[rel] = stale
-                    rows_to_persist.append(
-                        _encode_staleness_cache_row(
-                            rel,
-                            head_sha,
-                            target.plan_mtime_ns,
-                            target.plan_size,
-                            target.log_mtime_ns,
-                            target.log_size,
-                            stale,
-                        )
-                    )
-                else:
-                    _STALENESS_CACHE[target.cache_key] = None
-                    rows_to_persist.append(
-                        _encode_staleness_cache_row(
-                            rel,
-                            head_sha,
-                            target.plan_mtime_ns,
-                            target.plan_size,
-                            target.log_mtime_ns,
-                            target.log_size,
-                            None,
-                        )
-                    )
+                )
 
             if rows_to_persist:
                 _meta.write_review_staleness_cache(rows_to_persist, project_context=ctx)

@@ -5526,6 +5526,10 @@ def render_table(
                 f"{oqs_lbl} = Open Questions (open/total), {exec_lbl} = Executed items, "
                 f"{valid_lbl} = Validated items, {deps_lbl} = Dependencies"
             )
+        if any(it.review_stale for it in visible):
+            lines.append(
+                "legend: [stale-review] review may be stale (aw show stale-reviews)"
+            )
 
     return "\n".join(lines).rstrip("\n") + "\n"
 
@@ -5684,7 +5688,7 @@ def render_board(
             )
     if colored and legend:
         lines.append(
-            "legend: ! stale(>30d)  ? unknown-age  # blocked-by-gate  > release-blocker  [priority]"
+            "legend: ! stale(>30d)  ? unknown-age  # blocked-by-gate  > release-blocker  [priority]  [stale-review] review may be stale (aw show stale-reviews)"
         )
     return "\n".join(lines).rstrip("\n") + "\n" if lines else ""
 
@@ -7049,6 +7053,7 @@ def _run_with_scan_once(args, repo_root, check, ctx, type_filters) -> int:
     filenames_only = getattr(args, "filenames", False)
     is_list_mode = bool(id6_only or paths_only or filenames_only)
     open_questions_filter = getattr(args, "open_questions", False)
+    stale_review_filter = bool(getattr(args, "stale_review", False))
     needs_all_body_metrics = bool(
         open_questions_filter
         or ("oqs" in order_keys)
@@ -7117,7 +7122,7 @@ def _run_with_scan_once(args, repo_root, check, ctx, type_filters) -> int:
                     only_paths=visible_paths,
                 )
 
-        if not is_list_mode:
+        if not is_list_mode or stale_review_filter:
             plan_items = [
                 it
                 for it in items
@@ -7153,6 +7158,13 @@ def _run_with_scan_once(args, repo_root, check, ctx, type_filters) -> int:
                         ]
                 except Exception:
                     pass
+
+    if stale_review_filter:
+        items = [it for it in items if it.review_stale]
+        if drift:
+            drift = prune_drift_to_selection(
+                drift, items, repo_root, selected_trees=type_filters or None
+            )
 
     # Re-order the (possibly filtered) items.
     if order_by != A.ORDER_CLASS:

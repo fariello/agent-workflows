@@ -73,6 +73,30 @@ class StaleBasis:
     consumer_status: Optional[str] = None
 
 
+def clear_basis(repo: Path, consumer_id6: str) -> bool:
+    """Delete ``basis_dir(repo) / f"{consumer_id6}.json"`` when present; return whether deleted."""
+    path = basis_dir(repo) / f"{consumer_id6}.json"
+    try:
+        path.unlink()
+        return True
+    except FileNotFoundError:
+        return False
+
+
+def rereview_host() -> str:
+    """Return the user's configured default runner host ('oc' or 'agy'), falling back to 'oc'."""
+    from agent_workflows import runner_profiles
+
+    try:
+        cfg = runner_profiles.load()
+        host = cfg.default_runner
+        if host in ("oc", "agy"):
+            return host
+    except (runner_profiles.RunnerProfileError, OSError):
+        pass
+    return "oc"
+
+
 def record_basis(
     repo: Path,
     consumer_id6: str,

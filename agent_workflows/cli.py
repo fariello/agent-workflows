@@ -2555,6 +2555,13 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     p_ipd_set.add_argument(
         "--by-human", action="store_true", help="Attest human approval."
     )
+    p_ipd_set.add_argument(
+        "--accept-stale",
+        dest="accept_stale",
+        action="store_true",
+        default=False,
+        help="Confirm approving a batch that contains plans whose review may be stale",
+    )
     # apprvguard d7bnhc E-06: the ONE named override on the approval gate. It is deliberately NOT
     # implied by --by-human (a human attesting they approved is not a human saying which question
     # they decided to approve over), and it overrides ONLY the blocking-open-question refusal - a
@@ -5305,6 +5312,12 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         default=None,
         help="Output format: 'json' prints the replayed metadata state (with --history, the events too).",
     )
+    p_show.add_argument(
+        "--diff",
+        action="store_true",
+        default=False,
+        help="With 'aw show stale-reviews': also print what changed since the review baseline",
+    )
 
     # graduate Order 01 (`jxxec8`): the PRE-GRADUATION VIEW. Read-only and advisory: it reports the
     # plans and specs a source already has so whoever is about to graduate it sees the cluster BEFORE
@@ -5890,6 +5903,13 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     )
     p_set.add_argument("--message", "-m", default=None, help="History record message.")
     p_set.add_argument("--by-human", action="store_true", help="Attest human approval.")
+    p_set.add_argument(
+        "--accept-stale",
+        dest="accept_stale",
+        action="store_true",
+        default=False,
+        help="Confirm approving a batch that contains plans whose review may be stale",
+    )
     # apprvguard d7bnhc E-06: same named override as `aw ipd set`, declared on every surface that
     # reaches the approval path so the gate is not bypassable by choosing a different spelling.
     p_set.add_argument(
@@ -6196,6 +6216,13 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "--all",
         action="store_true",
         help="Show done/parked items in the board (hidden by default unless --all, a terminal status, or an item's own ID/path is given).",
+    )
+    p_attention.add_argument(
+        "--stale-review",
+        dest="stale_review",
+        action="store_true",
+        default=False,
+        help="Show only plans whose review may be stale",
     )
     # worksequence i6015i E-04: the `choices` are GENERATED from the single contract tuple
     # (attention_contract.ORDER_KEYS) rather than re-typed here, so the CLI, the completion list and
@@ -14538,6 +14565,43 @@ def _run_show(
     # through `meta_cli`; the no-flag path below is unchanged.
     want_history = bool(getattr(args, "history", False))
     want_json_state = getattr(args, "format", None) == "json"
+    want_diff = bool(getattr(args, "diff", False))
+
+    # rereviewux `9ifwdx` E-03 (`i8dc07` OQ-02 Option A): reserved view names dispatch FIRST,
+    # before both `_run_show_meta` and artifact selector resolution.
+    if ref == "stale-reviews":
+        if want_history:
+            msg = (
+                "--history is not valid with 'aw show stale-reviews'; "
+                "use 'aw show <id6> --history'"
+            )
+            if ctx.is_agent or ctx.is_json:
+                from agent_workflows.renderers import emit_usage_refusal
+
+                return emit_usage_refusal("show", msg, "aw show <id6> --history", ctx)
+            sys.stderr.write(f"aw show: {msg}\n")
+            return 2
+        return _run_show_stale_reviews(
+            args,
+            term,
+            ctx,
+            repo_root,
+            want_diff=want_diff,
+            want_json_state=want_json_state,
+        )
+
+    if want_diff:
+        msg = (
+            "--diff is only valid with 'aw show stale-reviews'; "
+            "use 'aw show stale-reviews --diff'"
+        )
+        if ctx.is_agent or ctx.is_json:
+            from agent_workflows.renderers import emit_usage_refusal
+
+            return emit_usage_refusal("show", msg, "aw show stale-reviews --diff", ctx)
+        sys.stderr.write(f"aw show: {msg}\n")
+        return 2
+
     if want_history or want_json_state:
         return _run_show_meta(
             args,
@@ -14634,6 +14698,281 @@ def _run_show(
         ),
         status="clean",
     )
+    return 0
+
+
+def _run_show_stale_reviews(
+    args: argparse.Namespace,
+    term: Term,
+    ctx: Any,
+    repo_root: Path,
+    *,
+    want_diff: bool,
+    want_json_state: bool,
+) -> int:
+    """Read-only unified view of self-stale and basis-stale plans (`aw show stale-reviews [--diff]`)."""
+    import json as _json
+
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import check_engine as _ce
+    from agent_workflows import plan_readiness as _pr
+    from agent_workflows import project_context as _proj_ctx
+    from agent_workflows import review_basis as _rb
+    from agent_workflows.renderers import JsonRenderer, get_renderer
+    from agent_workflows.result_types import CommandResult, Evidence
+
+    meta_ctx = _meta.legacy_context(repo_root)
+    records_root = Path(meta_ctx.logical_roots["records"])
+    scan_repo = _meta._scan_repo_root(meta_ctx, records_root)
+
+    staleness_root = repo_root
+    try:
+        pctx = _proj_ctx.resolve_project_context(target_repo=str(repo_root))
+        if pctx.records_backend == _proj_ctx.RecordsBackend.COMPANION.value:
+            git_root = _proj_ctx.record_git_root(records_root)
+            if git_root is not None:
+                staleness_root = git_root
+    except Exception:
+        pass
+    staleness_root_res = staleness_root.resolve()
+
+    plan_info_by_id: dict[str, dict[str, Any]] = {}
+    candidate_abs_paths: list[Path] = []
+    rel_to_id: dict[str, str] = {}
+
+    with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+        try:
+            qres = _meta.query(
+                type="ipd", project_context=meta_ctx, include_fields=True
+            )
+            ipd_rows = list(qres.rows)
+        except Exception:
+            ipd_rows = []
+
+        for st in ipd_rows:
+            id6 = getattr(st, "id6", None)
+            st_path = getattr(st, "path", None)
+            if not id6 or not st_path:
+                continue
+            try:
+                abs_p = _meta.source_path(st_path, records_root, scan_repo)
+            except Exception:
+                continue
+            if not abs_p.is_file():
+                continue
+            try:
+                rel_posix = abs_p.resolve().relative_to(staleness_root_res).as_posix()
+            except ValueError:
+                rel_posix = abs_p.as_posix()
+            status = _ce._plan_status_from_state(st) or ""
+            set_id = getattr(st, "set_id", None) or (st.fields or {}).get("set") or ""
+            plan_info_by_id[id6] = {
+                "id6": id6,
+                "abs_path": abs_p,
+                "rel_posix": rel_posix,
+                "status": status,
+                "set": str(set_id or ""),
+                "state": st,
+                "has_log": (records_root / "meta" / f"{id6}.jsonl").is_file(),
+            }
+            if status in ("reviewed", "approved", "auto-approved"):
+                candidate_abs_paths.append(abs_p)
+                rel_to_id[rel_posix] = id6
+
+        self_stale_map = (
+            _pr.review_staleness_index(staleness_root, candidate_abs_paths)
+            if candidate_abs_paths
+            else {}
+        )
+        self_by_id: dict[str, _pr.ReviewStaleness] = {}
+        for rel_posix, stale_obj in self_stale_map.items():
+            pid = rel_to_id.get(rel_posix)
+            if pid:
+                self_by_id[pid] = stale_obj
+
+        basis_list_all = _rb.stale_bases(repo_root, prune=False)
+        basis_by_id: dict[str, list[_rb.StaleBasis]] = {}
+        for sb in basis_list_all:
+            basis_by_id.setdefault(sb.consumer, []).append(sb)
+
+        baseline_blobs: dict[tuple[str, str], Optional[str]] = {}
+        if want_diff and self_by_id:
+            specs: list[tuple[str, str]] = []
+            for pid, stale_obj in self_by_id.items():
+                info = plan_info_by_id.get(pid)
+                if info is not None:
+                    specs.append((stale_obj.reviewed_commit, info["rel_posix"]))
+            fetched = _pr._batch_read_git_blobs(staleness_root_res, specs)
+            if fetched is not None:
+                baseline_blobs = fetched
+
+        all_stale_ids = sorted(set(self_by_id.keys()) | set(basis_by_id.keys()))
+        dep_only_note = (
+            "only a digest was recorded for prerequisite basis records; "
+            "no prerequisite text diff is available"
+        )
+        rows: list[dict[str, Any]] = []
+        for pid in all_stale_ids:
+            info = plan_info_by_id.get(pid)
+            s_self = self_by_id.get(pid)
+            s_basis = basis_by_id.get(pid, [])
+            is_self = s_self is not None
+            is_dep = bool(s_basis)
+
+            if is_self and is_dep:
+                stale_kind = "both"
+            elif is_self:
+                stale_kind = "self-edited"
+            else:
+                stale_kind = "dep-changed"
+
+            dep_ids = sorted({b.target for b in s_basis})
+            if is_self and is_dep:
+                assert s_self is not None
+                baseline = f"{s_self.reviewed_commit} (deps: {', '.join(dep_ids)})"
+            elif is_self:
+                assert s_self is not None
+                baseline = s_self.reviewed_commit
+            else:
+                baseline = ", ".join(dep_ids)
+
+            reasons: list[str] = []
+            if s_self is not None:
+                for r in s_self.reasons:
+                    if r == "answered-blocking-question" and s_self.question_ids:
+                        reasons.append(f"{r} ({', '.join(s_self.question_ids)})")
+                    else:
+                        reasons.append(r)
+            for sb in s_basis:
+                reasons.append(sb.reason)
+
+            status_val = (
+                info["status"]
+                if info is not None
+                else (s_basis[0].consumer_status or "" if s_basis else "")
+            )
+            set_val = info["set"] if info is not None else ""
+
+            row: dict[str, Any] = {
+                "id6": pid,
+                "status": status_val,
+                "set": set_val,
+                "stale_kind": stale_kind,
+                "baseline": baseline,
+                "reasons": reasons,
+            }
+
+            if want_diff:
+                if is_self and info is not None:
+                    assert s_self is not None
+                    rev_text = (
+                        baseline_blobs.get((s_self.reviewed_commit, info["rel_posix"]))
+                        or ""
+                    )
+                    try:
+                        cur_text = info["abs_path"].read_text(encoding="utf-8")
+                    except OSError:
+                        cur_text = ""
+                    rev_sp: Any = None
+                    cur_sp: Any = None
+                    if info["has_log"]:
+                        cur_sp = (info["state"].fields or {}).get("scope_paths")
+                        try:
+                            rev_res = _meta.read_at(
+                                pid, s_self.reviewed_commit, project_context=meta_ctx
+                            )
+                            if rev_res.kind == "ok" and rev_res.state is not None:
+                                rev_sp = (rev_res.state.fields or {}).get("scope_paths")
+                        except Exception:
+                            rev_sp = None
+                    diff_payload = _pr.review_contract_diff(
+                        rev_text,
+                        cur_text,
+                        reviewed_scope_paths=rev_sp,
+                        current_scope_paths=cur_sp,
+                    )
+                    if is_dep:
+                        diff_payload["dep_note"] = dep_only_note
+                    row["diff"] = diff_payload
+                else:
+                    row["diff"] = {"note": dep_only_note}
+
+            rows.append(row)
+
+    summary = (
+        "no stale reviews" if not rows else f"{len(rows)} plan(s) with stale reviews"
+    )
+    res = CommandResult(
+        command="show",
+        status="clean",
+        exit_code=0,
+        summary=summary,
+        evidence=[
+            Evidence(
+                key="stale-reviews",
+                value={"count": len(rows)},
+                status="verified",
+            )
+        ],
+        data={"rows": rows},
+        repo_root=repo_root,
+    )
+
+    if ctx.is_agent:
+        return get_renderer(ctx).emit(res, ctx)
+    if ctx.is_json:
+        return get_renderer(ctx).emit(res, ctx)
+    if want_json_state:
+        out = JsonRenderer().render(res, ctx)
+        _json.loads(out)
+        ctx.stdout.write(out)
+        ctx.stdout.flush()
+        return res.exit_code
+
+    if not rows:
+        print("no stale reviews")
+        return 0
+
+    for row in rows:
+        base_disp = row["baseline"]
+        if row["stale_kind"] == "self-edited" and len(base_disp) >= 8:
+            base_disp = base_disp[:8]
+        elif row["stale_kind"] == "both" and " (deps:" in base_disp:
+            sha_part, dep_part = base_disp.split(" (deps:", 1)
+            base_disp = f"{sha_part[:8]} (deps:{dep_part}"
+        set_disp = row["set"] or "-"
+        status_disp = row["status"] or "-"
+        print(
+            f"{row['id6']}  [{row['stale_kind']}]  status={status_disp}  "
+            f"set={set_disp}  baseline={base_disp}"
+        )
+        for reason in row["reasons"]:
+            print(f"  reason: {reason}")
+        if want_diff and "diff" in row:
+            d = row["diff"]
+            if "note" in d:
+                print(f"  diff: {d['note']}")
+            else:
+                if d.get("scope_paths_added") or d.get("scope_paths_removed"):
+                    print("  Scope-Paths:")
+                    for sp in d.get("scope_paths_added", ()):
+                        print(f"    + {sp}")
+                    for sp in d.get("scope_paths_removed", ()):
+                        print(f"    - {sp}")
+                for item in d.get("items_added", ()):
+                    print(f"  + {item['id']}: {item['new']}")
+                for item in d.get("items_removed", ()):
+                    print(f"  - {item['id']}: {item['old']}")
+                for item in d.get("items_changed", ()):
+                    print(f"  ~ {item['id']}:")
+                    print(f"    old: {item['old']}")
+                    print(f"    new: {item['new']}")
+                if d.get("resolved_blocking_oqs"):
+                    print(
+                        f"  resolved blocking OQs: {', '.join(d['resolved_blocking_oqs'])}"
+                    )
+                if d.get("dep_note"):
+                    print(f"  diff (deps): {d['dep_note']}")
     return 0
 
 

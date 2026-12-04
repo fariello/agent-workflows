@@ -109,6 +109,7 @@ RENAME_VERBS: FrozenSet[str] = frozenset(("rename", "group", "archive"))
 
 SUPPORTED_OVERRIDES: FrozenSet[str] = frozenset(
     (
+        "accept-stale",
         "allow-open-questions",
         "allow-terminal-reopen",
         "allow-unreviewed",

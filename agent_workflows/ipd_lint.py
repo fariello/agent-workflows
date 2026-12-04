@@ -3448,6 +3448,7 @@ def _review_stale_advisory(
         return []
 
     try:
+        from agent_workflows import review_basis as _rb
         from agent_workflows.plan_readiness import review_staleness_index
 
         stale_map = review_staleness_index(repo_root, [path])
@@ -3462,13 +3463,14 @@ def _review_stale_advisory(
         reasons_text = ", ".join(stale.reasons)
         oq_text = f" ({', '.join(stale.question_ids)})" if stale.question_ids else ""
         short_hash = stale.reviewed_commit[:8]
+        hint_host = _rb.rereview_host()
         return [
             Diagnostic(
                 0,
                 0,
                 C_REVIEW_STALE,
                 f"review may be stale: {reasons_text}{oq_text} since {short_hash}; "
-                f"to re-review: aw oc review {id6} --yes",
+                f"to re-review: aw {hint_host} review {id6} --yes",
             )
         ]
     except Exception:

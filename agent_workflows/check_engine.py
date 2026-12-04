@@ -4611,6 +4611,7 @@ def check_ipd_review_stale(
     ``plan_readiness.review_staleness_index``, and emits one enriched drift diagnostic per stale plan
     naming the reasons, question ids, review commit (short hash), and recovery command.
     """
+    from agent_workflows import review_basis as _rb
     from agent_workflows.plan_readiness import review_staleness_index
 
     pending_plans: List[Path] = []
@@ -4643,7 +4644,8 @@ def check_ipd_review_stale(
         reasons_text = ", ".join(stale.reasons)
         oq_text = f" ({', '.join(stale.question_ids)})" if stale.question_ids else ""
         short_hash = stale.reviewed_commit[:8]
-        recovery = f"aw oc review {id6} --yes"
+        hint_host = _rb.rereview_host()
+        recovery = f"aw {hint_host} review {id6} --yes"
         drift.append(
             enrich_drift(
                 _core.Drift(

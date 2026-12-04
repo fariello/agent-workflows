@@ -225,7 +225,8 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         mutation_gate="none",
         empty_error_renderer="shared_empty_result",
         # metastore `1ajqaa` (spec `4sd62s` 4.8): `--history` and `--format json` answered by artifact_meta.
-        legacy_flags=("--json", "--agent", "--dir", "--history", "--format"),
+        # rereviewux `9ifwdx` E-03: `--diff` prints contract deltas with `aw show stale-reviews`.
+        legacy_flags=("--json", "--agent", "--dir", "--history", "--format", "--diff"),
         # Pure read verb: zero-match refusal exits 2 (upryxf; docs/cli-output-contract.md Section 11.1); no reachable exit 1 path.
         exit_contract=(0, 2),
     ),
@@ -358,6 +359,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
             "--all",
             "--long",
             "--order-by",
+            "--stale-review",
         ),
         exit_contract=(0, 1, 2),
     ),
@@ -741,6 +743,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         legacy_flags=(
             "--message",
             "--by-human",
+            "--accept-stale",
             "--actor",
             "--scope-reason",
             "--scope-ack",
@@ -1093,6 +1096,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         legacy_flags=(
             "--message",
             "--by-human",
+            "--accept-stale",
             "--actor",
             "--scope-reason",
             "--scope-ack",

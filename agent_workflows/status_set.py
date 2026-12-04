@@ -1728,6 +1728,28 @@ class _PreparedStatusChange:
     preview_state: Any = None
 
 
+def _staleness_root_for_record(rec_path: Path, repo_root: Path | None) -> Path:
+    """Resolve the git root for review-staleness lookup, honoring companion records backends."""
+    from agent_workflows import project_context
+
+    owner = project_context.record_owner_root(rec_path)
+    is_companion = False
+    if owner is not None:
+        try:
+            ctx = project_context.resolve_project_context(target_repo=str(owner))
+            is_companion = (
+                ctx.records_backend == project_context.RecordsBackend.COMPANION.value
+            )
+        except Exception:
+            pass
+
+    effective_root = repo_root if repo_root is not None else _repo_root_of(rec_path)
+    if is_companion:
+        git_root = project_context.record_git_root(rec_path)
+        return git_root if git_root is not None else effective_root
+    return effective_root
+
+
 def _prepare_status_change(
     rec: ArtifactRecord,
     target_status: str,
@@ -1837,6 +1859,7 @@ def _prepare_status_change(
 
     _is_backward_plan = False
     _demotion_warning: str | None = None
+    _plan_stale: Any = None
     if rec.record_type == "plans":
         from agent_workflows.ipd_lifecycle import _LEGAL_BACKWARD_EDGES
 
@@ -1856,36 +1879,10 @@ def _prepare_status_change(
             message = getattr(args, "message", None) or default_message
         if norm_status == "approved":
             try:
+                from agent_workflows import review_basis as _rb
                 from agent_workflows.plan_readiness import review_staleness_index
 
-                from agent_workflows import project_context
-
-                owner = project_context.record_owner_root(rec.path)
-                is_companion = False
-                if owner is not None:
-                    try:
-                        ctx = project_context.resolve_project_context(
-                            target_repo=str(owner)
-                        )
-                        is_companion = (
-                            ctx.records_backend
-                            == project_context.RecordsBackend.COMPANION.value
-                        )
-                    except Exception:
-                        pass
-
-                effective_root = (
-                    repo_root if repo_root is not None else _repo_root_of(rec.path)
-                )
-
-                if is_companion:
-                    git_root = project_context.record_git_root(rec.path)
-                    staleness_root = (
-                        git_root if git_root is not None else effective_root
-                    )
-                else:
-                    staleness_root = effective_root
-
+                staleness_root = _staleness_root_for_record(rec.path, repo_root)
                 stale_map = review_staleness_index(staleness_root, [rec.path])
                 try:
                     rel_posix = (
@@ -1896,6 +1893,7 @@ def _prepare_status_change(
                 except ValueError:
                     rel_posix = rec.path.as_posix()
                 stale = stale_map.get(rel_posix)
+                _plan_stale = stale
                 if stale:
                     plan_id = rec.id6 or rec.path.name
                     reasons_text = ", ".join(stale.reasons)
@@ -1905,9 +1903,10 @@ def _prepare_status_change(
                         else ""
                     )
                     short_hash = stale.reviewed_commit[:8]
+                    hint_host = _rb.rereview_host()
                     stale_warn = (
                         f"review may be stale for {plan_id}: {reasons_text}{oq_text} since {short_hash}; "
-                        f"to re-review: aw oc review {plan_id} --yes"
+                        f"to re-review: aw {hint_host} review {plan_id} --yes"
                     )
                     if _demotion_warning:
                         _demotion_warning = f"{_demotion_warning}\n{stale_warn}"
@@ -1932,6 +1931,13 @@ def _prepare_status_change(
     event_overrides: list[str] = []
     if getattr(args, "by_human", False):
         actor = f"{actor}, --by-human"
+    if (
+        getattr(args, "accept_stale", False)
+        and rec.record_type == "plans"
+        and norm_status == "approved"
+    ):
+        actor = f"{actor}, --accept-stale"
+        event_overrides.append("accept-stale")
     if getattr(args, "allow_open_questions", False) and (
         (rec.record_type == "plans" and norm_status in _ipd_schema.READY_TO_EXECUTE)
         or (rec.record_type == "specs" and norm_status == "approved")
@@ -2170,6 +2176,35 @@ def _prepare_status_change(
 
     # The history line and its duplicate judgement: judged on log history when present, else text.
     _explicit_message = (getattr(args, "message", None) or "").strip()
+    _is_stale_reaffirmation = False
+    if (
+        is_same_status
+        and rec.record_type == "plans"
+        and norm_status == "approved"
+        and bool(getattr(args, "by_human", False))
+    ):
+        _plan_basis_stale = False
+        try:
+            from agent_workflows import review_basis as _rb
+
+            _plan_basis_stale = any(
+                s.consumer == target_id6
+                for s in _rb.stale_bases(repo_root, prune=False)
+            )
+        except Exception:
+            _plan_basis_stale = False
+        if _plan_stale is not None or _plan_basis_stale:
+            _is_stale_reaffirmation = True
+            _sha8 = (
+                _plan_stale.reviewed_commit[:8] if _plan_stale is not None else "basis"
+            )
+            _clear_suffix = f"; clears review staleness since {_sha8}"
+            if _explicit_message:
+                if _clear_suffix not in message:
+                    message = f"{message}{_clear_suffix}"
+            else:
+                message = f"re-affirmed by human{_clear_suffix}"
+
     is_dup = (
         same_status_message_is_duplicate(
             text,
@@ -2184,6 +2219,7 @@ def _prepare_status_change(
     _write_history_anyway = (
         bool(_explicit_message)
         or untooled_transition
+        or _is_stale_reaffirmation
         or (rec.record_type == "backlog" and not is_dup)
     ) and not is_dup
     should_write_history = not (is_same_status and is_dup)
@@ -2419,6 +2455,16 @@ def apply_status_change(
             str(res.get("error") or f"{rec.path}: the metadata write failed")
         )
 
+    if (
+        rec.record_type == "plans"
+        and prep.norm_status == "approved"
+        and bool(getattr(args, "by_human", False))
+        and not getattr(args, "dry_run", False)
+    ):
+        from agent_workflows import review_basis as _rb
+
+        _rb.clear_basis(repo_root, _am.file_id6(rec.path, rec.id6))
+
     rewritten_citations: list[str] = []
     if (
         moving
@@ -2491,6 +2537,7 @@ _RETRY_FLAG_ALLOWLIST: tuple[tuple[str, str, bool], ...] = (
     ("gate_ref", "--gate-ref", True),
     ("gate_summary", "--gate-summary", True),
     ("force", "--force", False),
+    ("accept_stale", "--accept-stale", False),
     ("allow_open_questions", "--allow-open-questions", False),
     ("allow_unreviewed", "--allow-unreviewed", False),
     ("no_commit", "--no-commit", False),
@@ -4298,6 +4345,169 @@ def run_set_command(
 
         is_dry_run = getattr(args, "dry_run", False)
         yes = getattr(args, "yes", False) or getattr(args, "assume_yes", False)
+
+        # rereviewux 9ifwdx E-06: Bulk-approval staleness guard. Runs after pre-flight refusals
+        # (so matched_records holds only records that would actually be approved) and before the
+        # --yes confirmation gate and dry-run preview (skipped under --dry-run). Single-plan
+        # approval is never guarded because the human named that plan explicitly; --yes does NOT
+        # satisfy this guard because agent/json callers already require --yes for every mutation.
+        if (
+            not is_dry_run
+            and norm_plans_target == "approved"
+            and bool(getattr(args, "by_human", False))
+            and len(matched_records) > 1
+            and not bool(getattr(args, "accept_stale", False))
+        ):
+            plan_recs = [r for r in matched_records if r.record_type == "plans"]
+            if plan_recs:
+                from agent_workflows import review_basis as _rb
+                from agent_workflows.plan_readiness import review_staleness_index
+
+                by_sroot: dict[Path, list[ArtifactRecord]] = {}
+                for pr in plan_recs:
+                    sroot = _staleness_root_for_record(pr.path, repo_root)
+                    by_sroot.setdefault(sroot, []).append(pr)
+
+                self_stale_by_path: dict[Path, Any] = {}
+                for sroot, group in by_sroot.items():
+                    try:
+                        smap = review_staleness_index(sroot, [r.path for r in group])
+                    except Exception:
+                        smap = {}
+                    for r in group:
+                        try:
+                            rel_p = (
+                                r.path.resolve().relative_to(sroot.resolve()).as_posix()
+                            )
+                        except ValueError:
+                            rel_p = r.path.as_posix()
+                        if rel_p in smap:
+                            self_stale_by_path[r.path] = smap[rel_p]
+
+                basis_by_id: dict[str, list[Any]] = {}
+                try:
+                    for sb in _rb.stale_bases(repo_root, prune=False):
+                        basis_by_id.setdefault(sb.consumer, []).append(sb)
+                except Exception:
+                    basis_by_id = {}
+
+                stale_entries: list[tuple[ArtifactRecord, Any, list[Any]]] = []
+                for pr in plan_recs:
+                    s_self = self_stale_by_path.get(pr.path)
+                    s_basis = basis_by_id.get(pr.id6 or "", [])
+                    if s_self is not None or s_basis:
+                        stale_entries.append((pr, s_self, s_basis))
+
+                if stale_entries:
+
+                    def _stale_detail(s_self: Any, s_basis: list[Any]) -> str:
+                        parts: list[str] = []
+                        if s_self is not None:
+                            rtxt = ", ".join(s_self.reasons)
+                            oqtxt = (
+                                f" ({', '.join(s_self.question_ids)})"
+                                if s_self.question_ids
+                                else ""
+                            )
+                            parts.append(
+                                f"self-edited: {rtxt}{oqtxt} since {s_self.reviewed_commit[:8]}"
+                            )
+                        for sb in s_basis:
+                            parts.append(f"dep-changed: {sb.reason}")
+                        return "; ".join(parts)
+
+                    confirmed_bulk_stale = False
+                    if not (ctx.is_agent or ctx.is_json) and _is_interactive(term):
+                        term.line(
+                            f"This batch contains {len(stale_entries)} plan(s) whose review may be stale:"
+                        )
+                        for pr, s_self, s_basis in stale_entries:
+                            ident = pr.id6 or pr.path.name
+                            term.line(f"  - {ident}: {_stale_detail(s_self, s_basis)}")
+                        prompt_msg = (
+                            f"Approve and clear staleness for these "
+                            f"{len(stale_entries)} plans? [y/N] "
+                        )
+                        try:
+                            sys.stdout.flush()
+                            sys.stderr.flush()
+                            ans = input(prompt_msg).strip().lower()
+                        except (EOFError, KeyboardInterrupt):
+                            ans = "n"
+                        if ans in ("y", "yes"):
+                            confirmed_bulk_stale = True
+
+                    if not confirmed_bulk_stale:
+                        extra_retry = (
+                            ["--accept-stale", "--yes"]
+                            if (ctx.is_agent or ctx.is_json)
+                            else ["--accept-stale"]
+                        )
+                        retry_cmd = _retry_command(
+                            args,
+                            raw_args,
+                            scoped_type=scoped_type,
+                            extra=extra_retry,
+                        )
+                        stale_ids = [
+                            pr.id6 or pr.path.name for pr, _, _ in stale_entries
+                        ]
+                        summary_msg = (
+                            f"refusing bulk approval: {len(stale_entries)} plan(s) in this batch "
+                            f"have stale reviews ({', '.join(stale_ids)}); pass --accept-stale to confirm"
+                        )
+                        if ctx.is_agent or ctx.is_json:
+                            res = CommandResult(
+                                command="set",
+                                status="findings",
+                                exit_code=1,
+                                summary=summary_msg,
+                                diagnostics=[
+                                    Diagnostic(
+                                        location=_agent_schema.normalize_repo_path(
+                                            str(pr.path), repo_root
+                                        ),
+                                        rule="status.bulk_stale_approval_unconfirmed",
+                                        detail=_stale_detail(s_self, s_basis),
+                                        severity="error",
+                                    )
+                                    for pr, s_self, s_basis in stale_entries
+                                ],
+                                next_actions=[
+                                    NextAction(
+                                        command=retry_cmd,
+                                        description="Approve and clear staleness for all plans in this batch",
+                                    )
+                                ],
+                                data={
+                                    "rule": "status.bulk_stale_approval_unconfirmed",
+                                    "stale_plans": [
+                                        {
+                                            "id6": pr.id6,
+                                            "path": _agent_schema.normalize_repo_path(
+                                                str(pr.path), repo_root
+                                            ),
+                                            "detail": _stale_detail(s_self, s_basis),
+                                        }
+                                        for pr, s_self, s_basis in stale_entries
+                                    ],
+                                },
+                                verified=False,
+                                complete=False,
+                                repo_root=repo_root,
+                            )
+                            return get_renderer(ctx).emit(res, ctx)
+
+                        sys.stderr.write(
+                            f"aw set: {summary_msg} (status.bulk_stale_approval_unconfirmed)\n"
+                        )
+                        for pr, s_self, s_basis in stale_entries:
+                            ident = pr.id6 or pr.path.name
+                            sys.stderr.write(
+                                f"  - {ident}: {_stale_detail(s_self, s_basis)}\n"
+                            )
+                        sys.stderr.write(f"  Retry with: {retry_cmd}\n")
+                        return 1
 
         # setterguard `4bc1nd` E-01: THE CONFIRMATION REFUSAL APPLIES TO EVERY CALLER, not only one
         # renderer's. This predicate used to read `(ctx.is_agent or ctx.is_json) and not is_dry_run and
