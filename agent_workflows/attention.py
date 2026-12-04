@@ -31,6 +31,7 @@ from typing import (
     Dict,
     FrozenSet,
     List,
+    Mapping,
     NamedTuple,
     Optional,
     Sequence,
@@ -493,6 +494,21 @@ def _rel_posix(repo_root: Path, p: Path) -> str:
     return core.repo_relative_posix(p, repo_root)
 
 
+_DOCS_FAMILY_PREFIXES = frozenset(
+    {"specs", "research", "walkthroughs", "roadmaps", "prompt-library"}
+)
+_TREE_POLICY_NORM: Tuple[Tuple[str, str, A.TreePolicy], ...] = tuple(
+    sorted(
+        (
+            (pol.root.replace("\\", "/"), pol.root.replace("\\", "/") + "/", pol)
+            for pol in A.TREE_POLICY
+        ),
+        key=lambda item: len(item[0]),
+        reverse=True,
+    )
+)
+
+
 def _classify_tree(rel_posix: str) -> Optional[A.TreePolicy]:
     """Return the TreePolicy whose root is a path-prefix of the file, or None (unclassified)."""
 
@@ -502,50 +518,49 @@ def _classify_tree(rel_posix: str) -> Optional[A.TreePolicy]:
         # Order 07 flattened the doc-family types out of docs/ in the .aw/ layout, but the
         # TreePolicy keys (and legacy .agents/) keep the docs/ grouping. Re-insert docs/ for those
         # types so the flat .aw/records/<type> classifies under the same policy as .agents/docs/<type>.
-        _DOCS_FAMILY = (
-            "specs",
-            "research",
-            "walkthroughs",
-            "roadmaps",
-            "prompt-library",
-        )
-        first = tail.split("/", 1)[0]
-        if first in _DOCS_FAMILY:
+        slash = tail.find("/")
+        first = tail if slash == -1 else tail[:slash]
+        if first in _DOCS_FAMILY_PREFIXES:
             # prompt-library maps to the legacy docs/prompts policy key (renamed in Order 07).
             legacy_type = "prompts" if first == "prompt-library" else first
-            tail = "docs/" + legacy_type + tail[len(first) :]
-        norm_rel = ".agents/" + tail
+            norm_rel = ".agents/docs/" + legacy_type + tail[len(first) :]
+        else:
+            norm_rel = ".agents/" + tail
 
-    best: Optional[A.TreePolicy] = None
-    for pol in A.TREE_POLICY:
-        root = pol.root.replace("\\", "/")
-        if norm_rel == root or norm_rel.startswith(root + "/"):
-            # choose the longest matching root (specs under docs, etc.)
-            if best is None or len(pol.root) > len(best.root):
-                best = pol
-    return best
+    for root, root_slash, pol in _TREE_POLICY_NORM:
+        if norm_rel.startswith(root_slash) or norm_rel == root:
+            return pol
+    return None
+
+
+@functools.lru_cache(maxsize=4096)
+def _canonical_dep_edge(raw: str) -> Optional[str]:
+    """Parse one raw dependency edge token into canonical form (pure, cached)."""
+    edge, err = _schema._parse_item_dependency_edge(raw)
+    return edge.canonical() if (not err and edge is not None) else None
 
 
 def _format_structured_dependency(entry: Any) -> Optional[str]:
     """Format one cached structured dependency entry into canonical token form."""
     if isinstance(entry, str):
-        edge, err = _schema._parse_item_dependency_edge(entry)
-        return edge.canonical() if (not err and edge is not None) else None
+        return _canonical_dep_edge(entry)
     if isinstance(entry, dict):
         cond = entry.get("condition")
         target = entry.get("target_raw") or entry.get("target_id6") or entry.get("id6")
-        ttype = entry.get("target_type")
-        req_status = entry.get("required_status")
-        if cond == "state" and ttype and req_status and target:
-            raw = f"state:{ttype}:{req_status}:{target}"
-        elif cond == "exists" and ttype and target:
-            raw = f"exists:{ttype}:{target}"
-        elif cond and target:
-            raw = f"{cond}:{target}"
-        else:
+        if cond == "state":
+            ttype = entry.get("target_type")
+            req_status = entry.get("required_status")
+            if ttype and req_status and target:
+                return _canonical_dep_edge(f"state:{ttype}:{req_status}:{target}")
             return None
-        edge, err = _schema._parse_item_dependency_edge(raw)
-        return edge.canonical() if (not err and edge is not None) else None
+        if cond == "exists":
+            ttype = entry.get("target_type")
+            if ttype and target:
+                return _canonical_dep_edge(f"exists:{ttype}:{target}")
+            return None
+        if cond and target:
+            return _canonical_dep_edge(f"{cond}:{target}")
+        return None
     return None
 
 
@@ -572,18 +587,20 @@ def _extract_item_dependencies(
         if dep_decl in ("none", "unresolved"):
             return ()
         return None
-    if isinstance(raw, str):
-        edges, _ready, err = _schema.parse_item_dependencies(raw)
-        if err:
-            return ()
-        return tuple(e.canonical() for e in edges)
     if isinstance(raw, (list, tuple)):
+        if not raw:
+            return ()
         out = []
         for entry in raw:
             tok = _format_structured_dependency(entry)
             if tok is not None:
                 out.append(tok)
         return tuple(out)
+    if isinstance(raw, str):
+        edges, _ready, err = _schema.parse_item_dependencies(raw)
+        if err:
+            return ()
+        return tuple(e.canonical() for e in edges)
     return ()
 
 
@@ -666,6 +683,1118 @@ def _filename_id6(name: str) -> Optional[str]:
     return m.group("id6") if m else None
 
 
+def _is_metadata_v2_repo(repo_root: Path, records_root: Path) -> bool:
+    """Return True when ``records_root`` uses metadata-v2 (``meta/`` log directory present)."""
+    return (records_root / "meta").is_dir()
+
+
+def _compute_records_rel_prefix(repo_root_res: Path, records_root_res: Path) -> str:
+    """Compute the repo-relative POSIX prefix for ``records_root_res`` once outside loops.
+
+    Falls back to ``.aw/records`` for companion repositories whose ``records_root`` sits outside
+    ``repo_root_res``, matching :func:`artifact_core.repo_relative_posix`.
+    """
+    try:
+        prefix = records_root_res.relative_to(repo_root_res).as_posix()
+        return "" if prefix == "." else prefix.rstrip("/")
+    except ValueError:
+        return ".aw/records"
+
+
+def _stored_path_to_rel(stored: str, records_rel_prefix: str) -> Optional[str]:
+    """Lexically map a cache-stored path (records-relative or ``@repo/...``) to repo-relative POSIX."""
+    if not stored:
+        return None
+    if (
+        "\\" not in stored
+        and "//" not in stored
+        and "/." not in stored
+        and not stored.startswith(("@repo/", "/", "./", "../"))
+        and stored not in (".", "..")
+        and not stored.endswith("/")
+    ):
+        return f"{records_rel_prefix}/{stored}" if records_rel_prefix else stored
+    s = stored.replace("\\", "/")
+    if s.startswith("@repo/"):
+        tail = s[len("@repo/") :]
+        if not tail or tail.startswith("/"):
+            return None
+        norm = posixpath.normpath(tail)
+        if norm in (".", "..") or norm.startswith("../"):
+            return None
+        return norm
+    if s.startswith("/"):
+        return None
+    norm_s = posixpath.normpath(s)
+    if norm_s in (".", "..") or norm_s.startswith("../"):
+        return None
+    if records_rel_prefix:
+        return posixpath.normpath(f"{records_rel_prefix}/{norm_s}")
+    return norm_s
+
+
+def _state_is_log_backed(state: Any, records_root: Optional[Path] = None) -> bool:
+    """Return True when ``state`` represents a metadata-v2 log-backed record."""
+    if state is None:
+        return False
+    id6 = getattr(state, "id6", None)
+    if not id6 or getattr(state, "id_derived", False):
+        return False
+    if (
+        getattr(state, "created_at", None) is not None
+        or getattr(state, "updated_at", None) is not None
+        or (getattr(state, "last_seq", 0) or 0) > 0
+    ):
+        return True
+    if records_root is not None:
+        from agent_workflows import artifact_meta as _meta
+
+        return _meta._storage_format(records_root, id6) == "log"
+    return False
+
+
+def _item_from_state(
+    tree: str,
+    rel: str,
+    state: Any,
+    *,
+    repo_root: Path,
+    hist_entry: Tuple[Optional[str], Optional[str]] = (None, None),
+    post_cutover: bool = False,
+    records_root: Optional[Path] = None,
+    project_context: Any = None,
+    is_log_backed: Optional[bool] = None,
+) -> Tuple[Optional[Item], List[core.Drift]]:
+    """Build an attention ``Item`` and per-record ``Drift`` directly from ``artifact_meta.State``.
+
+    Reads no Markdown body on metadata-v2 log-backed records: body-derived fields (``oqs``,
+    ``rqs``, ``exec_progress``, ``valid_progress``, and fallback ``detail_kind``/``detail_text``
+    when ``short_description`` is absent) are left at defaults for :func:`_enrich_body_metrics`.
+    """
+    from agent_workflows import artifact_meta as _meta
+
+    fields = getattr(state, "fields", None) or {}
+    if is_log_backed is None:
+        is_log_backed = _state_is_log_backed(state, records_root=records_root)
+
+    if post_cutover and is_log_backed:
+        lha, lha_precision = hist_entry
+    else:
+        lha_precision = None
+        if (
+            _meta.history is not _meta._ORIGINAL_HISTORY
+            or getattr(state, "last_history_day", None) is None
+        ):
+            lha = _last_history_at_for_state(state, project_context=project_context)
+        else:
+            lha = state.last_history_day
+
+    sd = getattr(state, "short_description", None)
+    if isinstance(sd, str) and sd.strip():
+        d_kind: Optional[str] = "summary"
+        d_text: Optional[str] = sd.strip()
+    else:
+        d_kind, d_text = None, None
+
+    deps = _extract_item_dependencies("", state=state)
+    rd = _normalize_readiness_value(fields.get("readiness"))
+
+    if tree == "plans":
+        drift: List[core.Drift] = []
+        raw_status = (
+            state.legacy_raw_status
+            if state.legacy_raw_status is not None
+            else state.status
+        )
+        if raw_status is None:
+            raw_status = getattr(state, "loose_status", None)
+        if raw_status and str(raw_status).strip():
+            status = plans_mod.normalize_status(str(raw_status).strip().split()[0])
+        else:
+            status = None
+        if status is None:
+            drift.append(core.Drift(rel, "attention.missing-status", "no plan Status"))
+            return None, drift
+        if status not in plans_mod.RECOGNIZED:
+            drift.append(
+                core.Drift(
+                    rel,
+                    "attention.unknown-status",
+                    f"plan status {status!r}",
+                )
+            )
+            return None, drift
+        disp = _plan_disposition_from_rel(rel)
+        if (
+            disp in plans_mod.DIR_TERMINAL
+            and plans_mod.DIR_TERMINAL[disp] != status
+            and status in plans_mod.TERMINAL
+        ):
+            drift.append(
+                core.Drift(
+                    rel,
+                    "attention.disposition-mismatch",
+                    f"dir {disp} vs status {status}",
+                )
+            )
+        pid = (
+            ""
+            if getattr(state, "id_derived", False)
+            else (state.id6 or getattr(state, "loose_id", None) or "")
+        )
+        br_raw = fields.get("blocks_release") or getattr(
+            state, "loose_blocks_release", None
+        )
+        br = str(br_raw).strip() if br_raw not in (None, "") else None
+        pr_val = fields.get("priority")
+        pr = str(pr_val).strip().split()[0] if pr_val and str(pr_val).strip() else None
+        return Item(
+            pid,
+            rel,
+            "plans",
+            status,
+            A.class_of("plans", status),
+            None,
+            lha,
+            blocks_release=br,
+            priority=pr,
+            detail_kind=d_kind,
+            detail_text=d_text,
+            readiness=rd,
+            oqs=0,
+            rqs=0,
+            item_dependencies=deps,
+            exec_progress=None,
+            valid_progress=None,
+            last_history_precision=lha_precision,
+        ), drift
+
+    if tree == "specs":
+        if is_log_backed:
+            spec_has_history = bool(lha)
+            if not spec_has_history:
+                spec_has_history = bool(
+                    _last_history_at_for_state(state, project_context=project_context)
+                )
+            drift = specs_mod.validate_spec_state(
+                repo_root / rel, state, has_history=spec_has_history
+            )
+        else:
+            spec_text = ""
+            if records_root is not None and getattr(state, "path", None):
+                try:
+                    scan_repo = (
+                        _meta._scan_repo_root(project_context, records_root)
+                        if project_context is not None
+                        else repo_root
+                    )
+                    spec_abs = _meta.source_path(state.path, records_root, scan_repo)
+                    spec_text = spec_abs.read_text(encoding="utf-8")
+                except (OSError, UnicodeDecodeError, ValueError):
+                    spec_text = ""
+            drift = specs_mod.validate_spec(repo_root / rel, spec_text)
+        raw_status = (
+            state.status
+            if is_log_backed
+            else (
+                state.legacy_raw_status
+                if state.legacy_raw_status is not None
+                else state.status
+            )
+        )
+        status = (
+            str(raw_status).strip()
+            if (raw_status is not None and len(str(raw_status).split()) == 1)
+            else None
+        )
+        if status is None or status not in A.SPEC_STATUSES:
+            return None, drift
+        kind = fields.get("gate_kind") or None
+        ref = fields.get("gate_ref") or None
+        summary = fields.get("gate_summary") or None
+        gate = None
+        if status == "deferred" and kind and ref:
+            gate = {"kind": kind, "ref": ref}
+            if summary:
+                gate["summary"] = summary
+        br_val = fields.get("blocks_release")
+        br = str(br_val).strip() if br_val not in (None, "") else None
+        pr_val = fields.get("priority")
+        pr = str(pr_val).strip().split()[0] if pr_val and str(pr_val).strip() else None
+        sid = "" if getattr(state, "id_derived", False) else (state.id6 or "")
+        return Item(
+            sid,
+            rel,
+            "specs",
+            status,
+            A.class_of("specs", status),
+            gate,
+            lha,
+            blocks_release=br,
+            priority=pr,
+            detail_kind=d_kind,
+            detail_text=d_text,
+            readiness=rd,
+            oqs=0,
+            rqs=0,
+            item_dependencies=deps,
+            last_history_precision=lha_precision,
+        ), drift
+
+    if tree == "research":
+        drift = []
+        has_yaml = is_log_backed or bool(
+            fields or state.status is not None or state.legacy_raw_status is not None
+        )
+        if not has_yaml:
+            drift.append(
+                core.Drift(
+                    rel, "attention.missing-status", "no research frontmatter status"
+                )
+            )
+            return None, drift
+        is_prompt = fields.get("research_kind") == "research-prompt"
+        raw_status = (
+            state.legacy_raw_status
+            if state.legacy_raw_status is not None
+            else state.status
+        )
+        if raw_status in (None, ""):
+            if is_prompt:
+                status = ""
+                cls = A.READY
+            else:
+                drift.append(
+                    core.Drift(
+                        rel,
+                        "attention.missing-status",
+                        "no research frontmatter status",
+                    )
+                )
+                return None, drift
+        else:
+            raw_status_str = str(raw_status)
+            norm = research_contract.normalize_status(raw_status_str)
+            if not norm.ok:
+                drift.append(
+                    core.Drift(
+                        rel,
+                        "attention.unknown-status",
+                        f"research status {raw_status_str!r}",
+                    )
+                )
+                return None, drift
+            status = norm.value or raw_status_str
+            cls = A.class_of("research", status)
+        rid = "" if getattr(state, "id_derived", False) else (state.id6 or "")
+        pr_val = fields.get("priority")
+        pr = str(pr_val).strip() if pr_val not in (None, "") else None
+        br_val = fields.get("blocks_release")
+        br = str(br_val).strip() if br_val not in (None, "") else None
+        return Item(
+            rid,
+            rel,
+            "research",
+            status,
+            cls,
+            None,
+            lha,
+            priority=pr,
+            blocks_release=br,
+            detail_kind=d_kind,
+            detail_text=d_text,
+            readiness=rd,
+            oqs=0,
+            rqs=0,
+            item_dependencies=deps,
+            last_history_precision=lha_precision,
+        ), drift
+
+    if tree == "backlog":
+        from agent_workflows import backlog as backlog_mod
+
+        drift = []
+        raw_status = (
+            state.legacy_raw_status
+            if state.legacy_raw_status is not None
+            else state.status
+        )
+        status = (
+            str(raw_status).strip()
+            if (raw_status is not None and len(str(raw_status).split()) == 1)
+            else None
+        )
+        if status is None:
+            drift.append(
+                core.Drift(rel, "attention.missing-status", "no backlog Status")
+            )
+            return None, drift
+        if status not in backlog_mod.STATUSES:
+            drift.append(
+                core.Drift(
+                    rel,
+                    "attention.unknown-status",
+                    f"backlog status {status!r}",
+                )
+            )
+            return None, drift
+        gate = None
+        g_kind = fields.get("gate_kind") or None
+        g_ref = fields.get("gate_ref") or None
+        if status == "blocked" and g_kind and g_ref:
+            gate = {"kind": g_kind, "ref": g_ref}
+        bid = "" if getattr(state, "id_derived", False) else (state.id6 or "")
+        pr_val = fields.get("priority")
+        pr = str(pr_val).strip() if pr_val not in (None, "") else None
+        br_val = fields.get("blocks_release")
+        br = str(br_val).strip() if br_val not in (None, "") else None
+        return Item(
+            bid,
+            rel,
+            "backlog",
+            status,
+            A.class_of("backlog", status),
+            gate,
+            lha,
+            priority=pr,
+            blocks_release=br,
+            detail_kind=d_kind,
+            detail_text=d_text,
+            readiness=rd,
+            oqs=0,
+            rqs=0,
+            item_dependencies=deps,
+            last_history_precision=lha_precision,
+        ), drift
+
+    if tree == "releases":
+        drift = []
+        raw_status = (
+            state.legacy_raw_status
+            if state.legacy_raw_status is not None
+            else state.status
+        )
+        status = (
+            str(raw_status).strip()
+            if (raw_status is not None and len(str(raw_status).split()) == 1)
+            else None
+        )
+        if status is None:
+            drift.append(
+                core.Drift(rel, "attention.missing-status", "no release Status")
+            )
+            return None, drift
+        try:
+            cls = A.class_of("releases", status)
+        except A.UnknownNativeStatus:
+            drift.append(
+                core.Drift(
+                    rel,
+                    "attention.unknown-status",
+                    f"release status {status!r}",
+                )
+            )
+            return None, drift
+        rid = "" if getattr(state, "id_derived", False) else (state.id6 or "")
+        return Item(
+            rid,
+            rel,
+            "releases",
+            status,
+            cls,
+            None,
+            lha,
+            detail_kind=d_kind,
+            detail_text=d_text,
+            oqs=0,
+            rqs=0,
+            item_dependencies=deps,
+            last_history_precision=lha_precision,
+        ), drift
+
+    if tree == "prompts":
+        drift = []
+        disp = _prompt_disposition_from_rel(rel)
+        if not disp:
+            drift.append(
+                core.Drift(
+                    rel, "attention.missing-status", "prompt has no bucket directory"
+                )
+            )
+            return None, drift
+        status = "executed" if disp == "done" else disp
+        try:
+            cls = A.class_of("prompts", status)
+        except A.UnknownNativeStatus:
+            drift.append(
+                core.Drift(
+                    rel,
+                    "attention.unknown-status",
+                    f"prompt disposition {disp!r}",
+                )
+            )
+            return None, drift
+        id6 = "" if getattr(state, "id_derived", False) else (state.id6 or "")
+        return Item(
+            id6,
+            rel,
+            "prompts",
+            status,
+            cls,
+            None,
+            lha,
+            detail_kind=d_kind,
+            detail_text=d_text,
+            oqs=0,
+            rqs=0,
+            item_dependencies=deps,
+            last_history_precision=lha_precision,
+        ), drift
+
+    return None, []
+
+
+def _is_terminal_state_row(tree_name: str, rel: str, st: Any) -> bool:
+    """Fast pure check: True only when ``st`` unambiguously maps to ``DONE`` or ``PARKED``."""
+    if tree_name == "specs":
+        return False
+    if tree_name == "backlog" and "open" in rel.replace("\\", "/").split("/")[:-1]:
+        return False
+    if tree_name == "prompts":
+        disp = _prompt_disposition_from_rel(rel)
+        if not disp:
+            return False
+        status = "executed" if disp == "done" else disp
+        try:
+            return A.class_of("prompts", status) in (A.DONE, A.PARKED)
+        except A.UnknownNativeStatus:
+            return False
+    raw_status = st.legacy_raw_status if st.legacy_raw_status is not None else st.status
+    if tree_name == "plans":
+        if raw_status is None:
+            raw_status = getattr(st, "loose_status", None)
+        if not raw_status or not str(raw_status).strip():
+            return False
+        status = plans_mod.normalize_status(str(raw_status).strip().split()[0])
+        if status not in plans_mod.RECOGNIZED:
+            return False
+        return A.class_of("plans", status) in (A.DONE, A.PARKED)
+    if tree_name == "research":
+        if raw_status in (None, ""):
+            return False
+        norm = research_contract.normalize_status(str(raw_status))
+        if not norm.ok:
+            return False
+        status = norm.value or str(raw_status)
+        return A.class_of("research", status) in (A.DONE, A.PARKED)
+    if not raw_status or len(str(raw_status).split()) != 1:
+        return False
+    status = str(raw_status).strip()
+    try:
+        return A.class_of(tree_name, status) in (A.DONE, A.PARKED)
+    except A.UnknownNativeStatus:
+        return False
+
+
+def _scan_db_first(
+    repo_root: Path,
+    *,
+    type_filters: Optional[Collection[str]] = None,
+    resolved_selectors: Optional[_sel.BatchSelectorResolution] = None,
+    selectors_arg: Optional[Sequence[str]] = None,
+    status_filters: Optional[Collection[str]] = None,
+    status_not_filters: Optional[Collection[str]] = None,
+    extra_id6s: Optional[Collection[str]] = None,
+    need_terminal_fields: bool = True,
+) -> Tuple[List[Item], List[core.Drift], Dict[str, Any]]:
+    """Select and construct attention ``Item`` records directly from SQLite via ``artifact_meta.query``.
+
+    Avoids ``iter_scan_files`` directory walks, per-item ``Path.resolve()`` calls, eager Markdown
+    body reads, and N+1 ``artifact_meta.history`` queries on metadata-v2 repositories while
+    preserving degraded-item synthesis for both ``valid == 1`` status failures and ``valid == 0``
+    / ``incomplete`` records.
+    """
+    from agent_workflows import artifact_meta as _meta
+
+    all_tracked_meta_types = tuple(_TREE_TO_META_TYPE.values())
+    if type_filters:
+        meta_types = tuple(
+            dict.fromkeys(
+                _TREE_TO_META_TYPE[t] for t in type_filters if t in _TREE_TO_META_TYPE
+            )
+        )
+        if not meta_types:
+            return [], [], {}
+    else:
+        meta_types = all_tracked_meta_types
+    allowed_meta_types = frozenset(meta_types)
+    type_kwargs: Dict[str, Any] = (
+        {"type": meta_types[0]} if len(meta_types) == 1 else {"types": meta_types}
+    )
+
+    ctx = _meta.legacy_context(repo_root)
+    records_root = Path(ctx.logical_roots["records"])
+    scan_repo = _meta._scan_repo_root(ctx, records_root)
+    records_root_str = str(records_root)
+    scan_repo_str = str(scan_repo) if scan_repo is not None else None
+    repo_root_res = Path(repo_root).resolve()
+    records_root_res = records_root.resolve()
+    records_rel_prefix = _compute_records_rel_prefix(repo_root_res, records_root_res)
+
+    tokens = [str(t).strip() for t in (selectors_arg or ()) if str(t).strip()]
+    token_lowers = [t.lower() for t in tokens]
+    can_pushdown = False
+    if extra_id6s is not None:
+        can_pushdown = True
+    elif tokens and resolved_selectors is not None and resolved_selectors.used_sqlite:
+        vocab = selector_vocabulary()
+        prefix_lower = (records_rel_prefix + "/").lower() if records_rel_prefix else ""
+        if not any(
+            (tl in vocab) or (prefix_lower and tl in prefix_lower) or (tl in ".agents/")
+            for tl in token_lowers
+        ):
+            can_pushdown = True
+
+    rows_by_id: Dict[str, Any] = {}
+    ordered_rows: List[Any] = []
+    incomplete_ids: List[str] = []
+    incomplete_seen: set = set()
+
+    def _merge_qres(qr: Any) -> None:
+        for inc in getattr(qr, "incomplete", ()) or ():
+            if inc not in incomplete_seen:
+                incomplete_seen.add(inc)
+                incomplete_ids.append(inc)
+        for st in qr:
+            st_id = getattr(st, "id6", None)
+            if st_id:
+                if st_id in rows_by_id:
+                    continue
+                rows_by_id[st_id] = st
+            ordered_rows.append(st)
+
+    fetch_fields_eagerly = bool(need_terminal_fields or not can_pushdown)
+
+    with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+        if extra_id6s is not None:
+            id_batch = tuple(dict.fromkeys(str(i) for i in extra_id6s if i))
+            if id_batch:
+                _merge_qres(
+                    _meta.query(
+                        project_context=ctx,
+                        include_fields=True,
+                        include_invalid=True,
+                        id6s=id_batch,
+                        **type_kwargs,
+                    )
+                )
+        elif can_pushdown:
+            matched_ids: List[str] = []
+            seen_mid: set = set()
+            assert resolved_selectors is not None
+            for tok, tok_low in zip(tokens, token_lowers):
+                tok_res = resolved_selectors.by_token.get(tok)
+                if tok_res is not None:
+                    for mid in tok_res.matched_ids:
+                        if mid not in seen_mid:
+                            seen_mid.add(mid)
+                            matched_ids.append(mid)
+                if core.ID6_RE.fullmatch(tok_low) and tok_low not in seen_mid:
+                    seen_mid.add(tok_low)
+                    matched_ids.append(tok_low)
+
+            queried_substrings: set = set()
+            did_query = False
+            for tok in tokens:
+                tok_norm = _normalize_rel_posix(tok)
+                tok_rel = tok_norm
+                for pfx in (
+                    (records_rel_prefix + "/") if records_rel_prefix else "",
+                    ".aw/records/",
+                    ".agents/",
+                ):
+                    if pfx and tok_rel.lower().startswith(pfx.lower()):
+                        tok_rel = tok_rel[len(pfx) :]
+                        break
+                if not tok_rel or _needs_root_resolution(tok_rel):
+                    continue
+                for cand_sub in dict.fromkeys((tok_rel, tok_rel.lower())):
+                    if cand_sub and cand_sub not in queried_substrings:
+                        queried_substrings.add(cand_sub)
+                        did_query = True
+                        _merge_qres(
+                            _meta.query(
+                                project_context=ctx,
+                                include_fields=fetch_fields_eagerly,
+                                include_invalid=True,
+                                path_contains=cand_sub,
+                                **type_kwargs,
+                            )
+                        )
+
+            remaining_ids = [mid for mid in matched_ids if mid not in rows_by_id]
+            if remaining_ids:
+                did_query = True
+                _merge_qres(
+                    _meta.query(
+                        project_context=ctx,
+                        include_fields=fetch_fields_eagerly,
+                        include_invalid=True,
+                        id6s=remaining_ids,
+                        **type_kwargs,
+                    )
+                )
+
+            if not did_query:
+                _merge_qres(_meta.query(project_context=ctx, id6s=()))
+        else:
+            _merge_qres(
+                _meta.query(
+                    project_context=ctx,
+                    include_fields=True,
+                    include_invalid=True,
+                    **type_kwargs,
+                )
+            )
+
+        invalid_rows_by_id: Dict[str, Any] = {}
+        raw_valid_entries: List[Tuple[str, str, Any]] = []
+        for st in ordered_rows:
+            if getattr(st, "valid", 1) == 0:
+                if getattr(st, "id6", None):
+                    invalid_rows_by_id[st.id6] = st
+                    if st.id6 not in incomplete_seen:
+                        incomplete_seen.add(st.id6)
+                        incomplete_ids.append(st.id6)
+                continue
+            if getattr(st, "type", None) not in allowed_meta_types:
+                continue
+            if not getattr(st, "path", None):
+                continue
+            rel = _stored_path_to_rel(st.path, records_rel_prefix)
+            if not rel:
+                continue
+            pol = _classify_tree(rel)
+            if pol is None or not pol.tracked:
+                continue
+            if type_filters and pol.name not in type_filters:
+                continue
+            if A.is_nonartifact_name(posixpath.basename(rel)):
+                continue
+            if (
+                pol.name == "research"
+                and ".data" in rel
+                and research_contract.companion_owner_stem(rel) is not None
+            ):
+                continue
+            st_path_s = st.path.replace("\\", "/")
+            if st_path_s.startswith("@repo/"):
+                if scan_repo_str is None or not os.path.isfile(
+                    os.path.join(scan_repo_str, st_path_s[6:])
+                ):
+                    continue
+            elif not os.path.isfile(os.path.join(records_root_str, st_path_s)):
+                continue
+            raw_valid_entries.append((pol.name, rel, st))
+
+        # Sort by repo-relative path for deterministic duplicate-path/id reporting matching scan().
+        raw_valid_entries.sort(key=lambda tup: tup[1])
+
+        items: List[Item] = []
+        drift: List[core.Drift] = []
+        seen_paths: set = set()
+        seen_ids: Dict[str, str] = {}
+        state_by_rel: Dict[str, Any] = {}
+        valid_candidates: List[Tuple[str, str, Any]] = []
+
+        for tree_name, rel, st in raw_valid_entries:
+            if rel in seen_paths:
+                drift.append(
+                    core.Drift(
+                        rel, "attention.duplicate-path", "duplicate normalized path"
+                    )
+                )
+                continue
+            seen_paths.add(rel)
+            state_by_rel[rel] = st
+            valid_candidates.append((tree_name, rel, st))
+
+        if not fetch_fields_eagerly and valid_candidates:
+            tok_set_low = set(token_lowers)
+            tok_norm_low = {_normalize_rel_posix(t).lower() for t in tokens}
+            if len(valid_candidates) <= 25:
+                detail_ids = [
+                    st.id6
+                    for _tn, _r, st in valid_candidates
+                    if getattr(st, "id6", None)
+                ]
+            else:
+                detail_ids = [
+                    st.id6
+                    for tn, r, st in valid_candidates
+                    if getattr(st, "id6", None)
+                    and (
+                        not _is_terminal_state_row(tn, r, st)
+                        or _matches_direct_selector_token(
+                            st.id6, r, tok_set_low, tok_norm_low
+                        )
+                    )
+                ]
+            if detail_ids:
+                det_qres = _meta.query(
+                    project_context=ctx,
+                    include_fields=True,
+                    include_invalid=False,
+                    id6s=detail_ids,
+                    **type_kwargs,
+                )
+                det_by_id = {st.id6: st for st in det_qres if getattr(st, "id6", None)}
+                if det_by_id:
+                    updated_candidates: List[Tuple[str, str, Any]] = []
+                    for tn, r, st in valid_candidates:
+                        full_st = det_by_id.get(getattr(st, "id6", ""))
+                        if full_st is not None:
+                            state_by_rel[r] = full_st
+                            updated_candidates.append((tn, r, full_st))
+                        else:
+                            updated_candidates.append((tn, r, st))
+                    valid_candidates = updated_candidates
+
+        post_cutover = _post_cutover_history_applies(repo_root)
+        log_flags = [
+            _state_is_log_backed(st, records_root=records_root)
+            for _tree_name, _rel, st in valid_candidates
+        ]
+        hist_by_id: Dict[str, Tuple[Optional[str], Optional[str]]] = {}
+        if post_cutover and valid_candidates:
+            if fetch_fields_eagerly or len(valid_candidates) <= 25:
+                log_states_by_id: Dict[str, Any] = {
+                    st.id6: st
+                    for (_tree_name, _rel, st), is_log in zip(
+                        valid_candidates, log_flags
+                    )
+                    if is_log
+                }
+            else:
+                detail_id_set = set(detail_ids) if detail_ids else set()
+                log_states_by_id = {
+                    st.id6: st
+                    for (_tree_name, _rel, st), is_log in zip(
+                        valid_candidates, log_flags
+                    )
+                    if is_log and st.id6 in detail_id_set
+                }
+            if log_states_by_id:
+                hist_by_id = _meta.last_history_batch(
+                    tuple(log_states_by_id.keys()),
+                    project_context=ctx,
+                    states=log_states_by_id,
+                )
+
+        for (tree_name, rel, st), is_log in zip(valid_candidates, log_flags):
+            hist_entry = (
+                hist_by_id.get(st.id6, (None, None))
+                if (post_cutover and is_log)
+                else (None, None)
+            )
+            rec, rec_drift = _item_from_state(
+                tree_name,
+                rel,
+                st,
+                repo_root=repo_root,
+                hist_entry=hist_entry,
+                post_cutover=post_cutover,
+                records_root=records_root,
+                project_context=ctx,
+                is_log_backed=is_log,
+            )
+            drift.extend(rec_drift)
+            if rec is None:
+                state_by_rel.pop(rel, None)
+                if any(d.rule in FATAL_STATUS_PARSE_RULES for d in rec_drift):
+                    deg_id = _filename_id6(posixpath.basename(rel)) or ""
+                    deg_lha, deg_prec = (
+                        hist_entry if (post_cutover and is_log) else (None, None)
+                    )
+                    items.append(
+                        Item(
+                            id=deg_id,
+                            path=rel,
+                            tree=tree_name,
+                            native_status="-",
+                            attention_class=A.BLOCKED,
+                            gate=None,
+                            last_history_at=deg_lha,
+                            last_history_precision=deg_prec,
+                        )
+                    )
+                continue
+
+            if rec.id:
+                if rec.id in seen_ids:
+                    drift.append(
+                        core.Drift(
+                            rel,
+                            "attention.duplicate-id",
+                            A.escape_detail(f"id {rec.id} also on {seen_ids[rec.id]}"),
+                        )
+                    )
+                else:
+                    seen_ids[rec.id] = rel
+            items.append(rec)
+
+        if incomplete_ids:
+            bm_inc = _meta.body_metrics_batch(id6s=incomplete_ids, project_context=ctx)
+            for inc_id in incomplete_ids:
+                inc_stored: Optional[str] = None
+                bm_row = bm_inc.get(inc_id)
+                if bm_row is not None and bm_row.path:
+                    inc_stored = bm_row.path
+                elif inc_id in invalid_rows_by_id:
+                    cand_path = getattr(invalid_rows_by_id[inc_id], "path", None)
+                    if cand_path:
+                        inc_stored = cand_path
+
+                inc_rel = (
+                    _stored_path_to_rel(inc_stored, records_rel_prefix)
+                    if inc_stored
+                    else None
+                )
+                inc_pol = _classify_tree(inc_rel) if inc_rel else None
+                if (
+                    inc_rel
+                    and inc_pol is not None
+                    and inc_pol.tracked
+                    and not A.is_nonartifact_name(posixpath.basename(inc_rel))
+                    and not (
+                        inc_pol.name == "research"
+                        and ".data" in inc_rel
+                        and research_contract.companion_owner_stem(inc_rel) is not None
+                    )
+                ):
+                    if type_filters and inc_pol.name not in type_filters:
+                        continue
+                    if can_pushdown and extra_id6s is None:
+                        inc_id_low = inc_id.lower()
+                        inc_rel_low = inc_rel.lower()
+                        if not any(
+                            tl == inc_id_low or tl in inc_rel_low for tl in token_lowers
+                        ):
+                            continue
+                    elif extra_id6s is not None and inc_id not in set(extra_id6s):
+                        continue
+                    if inc_rel in seen_paths:
+                        continue
+                    seen_paths.add(inc_rel)
+                    drift.append(
+                        core.Drift(
+                            inc_rel,
+                            "attention.missing-status",
+                            f"incomplete metadata record {inc_id}",
+                        )
+                    )
+                    items.append(
+                        Item(
+                            id=inc_id,
+                            path=inc_rel,
+                            tree=inc_pol.name,
+                            native_status="-",
+                            attention_class=A.BLOCKED,
+                            gate=None,
+                            last_history_at=None,
+                        )
+                    )
+                else:
+                    if type_filters:
+                        continue
+                    log_rel = (
+                        f"{records_rel_prefix}/meta/{inc_id}.jsonl"
+                        if records_rel_prefix
+                        else f"meta/{inc_id}.jsonl"
+                    )
+                    if can_pushdown and extra_id6s is None:
+                        inc_id_low = inc_id.lower()
+                        log_rel_low = log_rel.lower()
+                        if not any(
+                            tl == inc_id_low or tl in log_rel_low for tl in token_lowers
+                        ):
+                            continue
+                    elif extra_id6s is not None and inc_id not in set(extra_id6s):
+                        continue
+                    log_path = records_root / "meta" / f"{inc_id}.jsonl"
+                    loc = log_rel if log_path.exists() else inc_id
+                    drift.append(
+                        core.Drift(
+                            loc,
+                            "attention.missing-status",
+                            f"incomplete metadata record {inc_id}",
+                        )
+                    )
+
+    if not type_filters and not tokens and extra_id6s is None:
+        from agent_workflows.project_context import project_records_dir
+
+        records_dir = project_records_dir(repo_root)
+        using_legacy_agents_fallback = False
+        if not records_dir.is_dir():
+            records_dir = repo_root / ".agents"
+            using_legacy_agents_fallback = True
+        if records_dir.is_dir():
+            for entry in sorted(records_dir.iterdir(), key=lambda p: p.name):
+                if not entry.is_dir():
+                    continue
+                if (
+                    using_legacy_agents_fallback
+                    and entry.name in _LEGACY_AGENTS_NON_RECORD_DIRS
+                ):
+                    continue
+                if core.is_ignored_path(entry, repo_root):
+                    continue
+                rel_dir = (
+                    f"{records_rel_prefix}/{entry.name}"
+                    if records_rel_prefix
+                    else entry.name
+                )
+                if _classify_tree(rel_dir) is None and not any(
+                    pol.root.startswith(rel_dir + "/") for pol in A.TREE_POLICY
+                ):
+                    drift.append(
+                        core.Drift(
+                            rel_dir,
+                            "attention.uninventoried-tree",
+                            "tree directory under records root matching no policy",
+                        )
+                    )
+
+    items = sort_items(items)
+    drift.sort(key=lambda d: (d.location, d.rule))
+    return items, drift, state_by_rel
+
+
+def _enrich_body_metrics(
+    repo_root: Path,
+    items: List[Item],
+    state_by_rel: Mapping[str, Any],
+    ctx: Any,
+    *,
+    only_paths: Optional[Collection[str]] = None,
+) -> List[Item]:
+    """Populate body-derived metrics for target rows from ``body_metrics_batch`` or lazy file reads.
+
+    Skips non-target rows (when ``only_paths`` is provided) and degraded items
+    (``native_status == "-"``), looks up stored ``state.path`` keys in one batched SQLite query
+    opening zero Markdown files on cache hit, preserves ``short_description`` precedence when
+    ``it.detail_text`` is already populated, and falls back to single-file reads via
+    :func:`artifact_meta.source_path` only for individual cache misses.
+    """
+    if not items:
+        return items
+    only_set: Optional[set[str]] = None
+    if only_paths is not None:
+        only_set = set(only_paths)
+        if not only_set:
+            return items
+
+    target_paths: List[str] = []
+    has_targets = False
+    for it in items:
+        if only_set is not None and it.path not in only_set:
+            continue
+        if it.native_status == "-":
+            continue
+        has_targets = True
+        st = state_by_rel.get(it.path)
+        if st is not None and getattr(st, "path", None):
+            target_paths.append(st.path)
+
+    if not has_targets:
+        return items
+
+    from agent_workflows import artifact_meta as _meta
+
+    metrics_by_path: Dict[str, Any] = {}
+    if target_paths:
+        with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+            metrics_by_path = _meta.body_metrics_batch(
+                paths=target_paths, project_context=ctx
+            )
+
+    records_root: Optional[Path] = None
+    scan_repo: Optional[Path] = None
+
+    out: List[Item] = []
+    for it in items:
+        if (only_set is not None and it.path not in only_set) or (
+            it.native_status == "-"
+        ):
+            out.append(it)
+            continue
+
+        st = state_by_rel.get(it.path)
+        stored_path = getattr(st, "path", None) if st is not None else None
+        bm = metrics_by_path.get(stored_path) if stored_path else None
+        if bm is not None:
+            exec_prog = bm.exec_progress if it.tree == "plans" else it.exec_progress
+            valid_prog = bm.valid_progress if it.tree == "plans" else it.valid_progress
+            if it.detail_text is None:
+                d_kind, d_text = bm.detail_kind, bm.detail_text
+            else:
+                d_kind, d_text = it.detail_kind, it.detail_text
+            out.append(
+                it._replace(
+                    oqs=bm.oqs,
+                    rqs=bm.rqs,
+                    exec_progress=exec_prog,
+                    valid_progress=valid_prog,
+                    detail_kind=d_kind,
+                    detail_text=d_text,
+                )
+            )
+            continue
+
+        # Cache miss (unindexed file, cleared body_metrics, or legacy fixture): read one file lazily.
+        if records_root is None and ctx is not None:
+            records_root = Path(ctx.logical_roots["records"])
+            scan_repo = _meta._scan_repo_root(ctx, records_root)
+        if stored_path and records_root is not None:
+            try:
+                abs_p = _meta.source_path(stored_path, records_root, scan_repo)
+            except Exception:
+                abs_p = repo_root / it.path
+        else:
+            abs_p = repo_root / it.path
+        try:
+            text = abs_p.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            text = ""
+
+        oqs, rqs = count_question_stats(text)
+        if it.tree == "plans":
+            exec_prog, valid_prog = _extract_checklist_progress(text)
+        else:
+            exec_prog, valid_prog = it.exec_progress, it.valid_progress
+        if it.detail_text is None:
+            d_kind, d_text = _extract_detail(text)
+            if d_text is None and st is not None:
+                title_val = getattr(st, "title", None)
+                if isinstance(title_val, str) and title_val.strip():
+                    d_kind, d_text = "title", title_val.strip()
+        else:
+            d_kind, d_text = it.detail_kind, it.detail_text
+
+        out.append(
+            it._replace(
+                oqs=oqs,
+                rqs=rqs,
+                exec_progress=exec_prog,
+                valid_progress=valid_prog,
+                detail_kind=d_kind,
+                detail_text=d_text,
+            )
+        )
+    return out
+
+
 def scan(
     repo_root: Path, type_filters: Optional[Collection[str]] = None
 ) -> Tuple[List[Item], List[core.Drift]]:
@@ -700,7 +1829,11 @@ def scan(
 
     ctx = _meta.legacy_context(repo_root)
     records_root = Path(ctx.logical_roots["records"])
-    scan_repo = _meta._scan_repo_root(ctx, records_root)
+    repo_root_res = Path(repo_root).resolve()
+    records_root_res = records_root.resolve()
+    records_rel_prefix = _compute_records_rel_prefix(repo_root_res, records_root_res)
+    is_v2 = _is_metadata_v2_repo(repo_root, records_root)
+    post_cutover = _post_cutover_history_applies(repo_root)
 
     with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
         q_kwargs: Dict[str, Any] = {"project_context": ctx, "include_fields": True}
@@ -712,16 +1845,38 @@ def scan(
         for st in qres:
             if not st.path:
                 continue
-            try:
-                abs_p = _meta.source_path(st.path, records_root, scan_repo)
-                st_rel = _rel_posix(repo_root, abs_p)
-            except Exception:
+            st_rel = _stored_path_to_rel(st.path, records_rel_prefix)
+            if st_rel is None:
                 continue
             state_by_rel[st_rel] = st
+
+        hist_by_id: Dict[str, Tuple[Optional[str], Optional[str]]] = {}
+        bm_by_path: Dict[str, Any] = {}
+        if is_v2 and state_by_rel:
+            if post_cutover:
+                log_states_by_id = {
+                    st.id6: st
+                    for st in state_by_rel.values()
+                    if _state_is_log_backed(st, records_root=records_root)
+                }
+                if log_states_by_id:
+                    hist_by_id = _meta.last_history_batch(
+                        tuple(log_states_by_id.keys()),
+                        project_context=ctx,
+                        states=log_states_by_id,
+                    )
+            stored_paths = [
+                st.path for st in state_by_rel.values() if getattr(st, "path", None)
+            ]
+            if stored_paths:
+                bm_by_path = _meta.body_metrics_batch(
+                    paths=stored_paths, project_context=ctx
+                )
 
         incomplete_ids: List[str] = list(getattr(qres, "incomplete", ()) or ())
         incomplete_set = set(incomplete_ids)
         handled_incomplete: set = set()
+        batched_history_paths: set = set()
 
         scan_files = (
             core.iter_scan_files(repo_root, scan_roots=scan_roots)
@@ -751,7 +1906,7 @@ def scan(
             # IPD mtdxiu E-06 (Set rescomp): companion files belonging to a research document
             # companion directory (<doc-stem>.data/) are not artifacts and are not tracked by
             # attention (an orphaned companion is policed by check.research-companion-orphaned).
-            if pol.name == "research":
+            if pol.name == "research" and ".data" in rel:
                 from agent_workflows import research_contract as _rc
 
                 if _rc.companion_owner_stem(f, repo_root) is not None:
@@ -779,6 +1934,7 @@ def scan(
 
             meta_type = _TREE_TO_META_TYPE.get(pol.name, "ipd")
             state = state_by_rel.get(rel)
+            state_from_db = state is not None
             if state is None:
                 cand_id = _filename_id6(f.name)
                 if not cand_id:
@@ -807,11 +1963,112 @@ def scan(
                     continue
                 state = _meta.read_text(text, record_type=meta_type)
 
-            tok = _ACTIVE_META_CTX.set((state, ctx))
-            try:
-                rec, rec_drift = _record_for(pol.name, rel, f, text)
-            finally:
-                _ACTIVE_META_CTX.reset(tok)
+            if (
+                is_v2
+                and state_from_db
+                and (_record_for is _ORIGINAL_RECORD_FOR)
+                and _state_is_log_backed(state, records_root=records_root)
+            ):
+                hist_entry = (
+                    hist_by_id.get(state.id6, (None, None))
+                    if post_cutover
+                    else (None, None)
+                )
+                rec, rec_drift = _item_from_state(
+                    pol.name,
+                    rel,
+                    state,
+                    repo_root=repo_root,
+                    hist_entry=hist_entry,
+                    post_cutover=post_cutover,
+                    records_root=records_root,
+                    project_context=ctx,
+                )
+                if rec is None:
+                    drift.extend(rec_drift)
+                    if any(d.rule in FATAL_STATUS_PARSE_RULES for d in rec_drift):
+                        deg_id = _filename_id6(f.name) or ""
+                        if post_cutover:
+                            batched_history_paths.add(rel)
+                        deg_lha, deg_prec = hist_entry if post_cutover else (None, None)
+                        items.append(
+                            Item(
+                                id=deg_id,
+                                path=rel,
+                                tree=pol.name,
+                                native_status="-",
+                                attention_class=A.BLOCKED,
+                                gate=None,
+                                last_history_at=deg_lha,
+                                last_history_precision=deg_prec,
+                            )
+                        )
+                    continue
+                if post_cutover:
+                    batched_history_paths.add(rel)
+                bm = (
+                    bm_by_path.get(state.path) if getattr(state, "path", None) else None
+                )
+                bm_match = None
+                if bm is not None and bm.mtime_ns is not None and bm.size is not None:
+                    try:
+                        fst = f.stat()
+                        if fst.st_mtime_ns == bm.mtime_ns and fst.st_size == bm.size:
+                            bm_match = bm
+                    except OSError:
+                        bm_match = None
+                if bm_match is not None:
+                    exec_prog = (
+                        bm_match.exec_progress
+                        if pol.name == "plans"
+                        else rec.exec_progress
+                    )
+                    valid_prog = (
+                        bm_match.valid_progress
+                        if pol.name == "plans"
+                        else rec.valid_progress
+                    )
+                    if rec.detail_text is None:
+                        d_kind, d_text = bm_match.detail_kind, bm_match.detail_text
+                    else:
+                        d_kind, d_text = rec.detail_kind, rec.detail_text
+                    rec = rec._replace(
+                        oqs=bm_match.oqs,
+                        rqs=bm_match.rqs,
+                        exec_progress=exec_prog,
+                        valid_progress=valid_prog,
+                        detail_kind=d_kind,
+                        detail_text=d_text,
+                    )
+                else:
+                    oqs, rqs = count_question_stats(text)
+                    if pol.name == "plans":
+                        exec_prog, valid_prog = _extract_checklist_progress(text)
+                    else:
+                        exec_prog, valid_prog = rec.exec_progress, rec.valid_progress
+                    if rec.detail_text is None:
+                        d_kind, d_text = _extract_detail(text)
+                    else:
+                        d_kind, d_text = rec.detail_kind, rec.detail_text
+                    rec = rec._replace(
+                        oqs=oqs,
+                        rqs=rqs,
+                        exec_progress=exec_prog,
+                        valid_progress=valid_prog,
+                        detail_kind=d_kind,
+                        detail_text=d_text,
+                    )
+            else:
+                tok = _ACTIVE_META_CTX.set((state, ctx))
+                try:
+                    rec, rec_drift = _record_for(pol.name, rel, f, text)
+                finally:
+                    _ACTIVE_META_CTX.reset(tok)
+                if rec is not None:
+                    deps = _extract_item_dependencies(text, state=state)
+                    if deps is not None:
+                        rec = rec._replace(item_dependencies=deps)
+
             drift.extend(rec_drift)
             if rec is None:
                 if any(d.rule in FATAL_STATUS_PARSE_RULES for d in rec_drift):
@@ -828,10 +2085,6 @@ def scan(
                         )
                     )
                 continue
-
-            deps = _extract_item_dependencies(text, state=state)
-            if deps is not None:
-                rec = rec._replace(item_dependencies=deps)
 
             if rec.id:
                 if rec.id in seen_ids:
@@ -943,16 +2196,27 @@ def scan(
     # worksequence i6015i E-04: the default order is unchanged. `sort_items` with the default key
     # reproduces exactly the `(class order, path, id)` tuple this line always used, which is what makes
     # `aw next` byte-identical to the pre-rename `aw attention`.
-    if _post_cutover_history_applies(repo_root):
-        with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
-            items = [
-                _with_post_cutover_history(it, state_by_rel.get(it.path), ctx)
-                for it in items
-            ]
+    if post_cutover:
+        remaining_hist = [it for it in items if it.path not in batched_history_paths]
+        if remaining_hist:
+            with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+                items = [
+                    (
+                        it
+                        if it.path in batched_history_paths
+                        else _with_post_cutover_history(
+                            it, state_by_rel.get(it.path), ctx
+                        )
+                    )
+                    for it in items
+                ]
 
     items = sort_items(items)
     drift.sort(key=lambda d: (d.location, d.rule))
     return items, drift
+
+
+_ORIGINAL_SCAN = scan
 
 
 # --------------------------------------------------------------------------------------
@@ -1338,33 +2602,57 @@ def _reclassify_stale_research(repo_root: Path, items: List[Item]) -> List[Item]
     """Return ``items`` with STALE research ``todo`` rows moved from READY to PARKED,
     and statusless prompts classified by derived pipeline position (or DONE if absent).
 
-    Shelf status outranks position: prompts with reference/archive keep their class.
+    Delegates to :func:`research_index.scoped_pipeline_state` (scoped strictly to the candidate
+    research ``set_id`` values when all candidate filenames resolve a set, else ``set_ids=None``)
+    and indexed :func:`research_index.cited_by_executed_ids` so interactive attention queries avoid
+    full-corpus research and executed-artifact disk walks. Shelf status outranks position: prompts
+    with reference/archive keep their class.
     """
 
     research_items = [it for it in items if it.tree == "research"]
     if not research_items:
         return items
-    needs_reclass = any(
-        (it.native_status == "todo" and it.attention_class == A.READY)
-        or (not it.native_status)
+    candidate_items = [
+        it
         for it in research_items
-    )
-    if not needs_reclass:
+        if (it.native_status == "todo" and it.attention_class == A.READY)
+        or (not it.native_status)
+    ]
+    if not candidate_items:
         return items
 
     try:
         from agent_workflows import research_index as _ridx
 
+        candidate_sets: List[str] = []
+        all_have_set = True
+        for it in candidate_items:
+            base = posixpath.basename(it.path.replace("\\", "/"))
+            parsed, _err = research_contract.parse_name(base, repo_root=repo_root)
+            sid = (
+                parsed.set_id
+                if parsed is not None
+                else _name_grammar_fields(it.path)[0]
+            )
+            if sid:
+                candidate_sets.append(sid)
+            else:
+                all_have_set = False
+        set_ids_arg: Optional[Tuple[str, ...]] = (
+            tuple(dict.fromkeys(candidate_sets))
+            if (all_have_set and candidate_sets)
+            else None
+        )
+
         research_root = research_contract.resolve_research_root(repo_root)
-        entries, _drift = _ridx._scan_docs(research_root)
-        positions = _ridx.derive_pipeline_positions(entries)
-        run_sets = _ridx.run_prompt_set_ids(entries)
-        by_id = {e.id6: e for e in entries}
-        # Only scan executed plans/specs/backlog for research citations when at least one
+        by_id, positions, run_sets = _ridx.scoped_pipeline_state(
+            repo_root, research_root, set_ids=set_ids_arg
+        )
+        # Only query executed plans/specs/backlog for research citations when at least one
         # ready `todo` research doc is not already covered by `run_sets`.
         candidate_todo_ids = {
             it.id
-            for it in research_items
+            for it in candidate_items
             if it.native_status == "todo"
             and it.attention_class == A.READY
             and it.id in by_id
@@ -1450,6 +2738,9 @@ def _record_for(
             rel, path, text, state=state, project_context=project_context
         )
     return None, []
+
+
+_ORIGINAL_RECORD_FOR = _record_for
 
 
 def item_for_path(path: Path, repo_root: Optional[Path] = None) -> Optional[Item]:
@@ -3868,6 +5159,49 @@ def _normalize_warning_rel_path(
     return norm
 
 
+_COMPOUND_ARTIFACT_SUFFIXES: Tuple[str, ...] = (
+    ".ipd",
+    ".spec",
+    ".backlog",
+    ".research",
+    ".research-report",
+    ".prompt",
+    ".review",
+    ".release",
+    ".roadmap",
+    ".walkthrough",
+)
+
+
+def _matches_direct_selector_token(
+    id6: str,
+    rel: str,
+    tok_lowers: Collection[str],
+    tok_norm_lowers: Collection[str],
+) -> bool:
+    """Fast lexical check matching ``directly_named_item_paths`` forms (id6, path, name, stem)."""
+    if id6 and id6.lower() in tok_lowers:
+        return True
+    rel_low = _normalize_rel_posix(rel).lower()
+    if rel_low in tok_norm_lowers:
+        return True
+    base_low = posixpath.basename(rel_low)
+    if base_low in tok_norm_lowers:
+        return True
+    stem_low = posixpath.splitext(base_low)[0]
+    if stem_low in tok_norm_lowers:
+        return True
+    if base_low.endswith(".md"):
+        compound_stem = base_low[:-3]
+        for suffix in _COMPOUND_ARTIFACT_SUFFIXES:
+            if compound_stem.endswith(suffix):
+                compound_stem = compound_stem[: -len(suffix)]
+                break
+        if compound_stem in tok_norm_lowers:
+            return True
+    return False
+
+
 def directly_named_item_paths(
     items: Sequence[Item],
     selectors_list: Sequence[str],
@@ -3981,18 +5315,7 @@ def directly_named_item_paths(
         # Also match compound artifact stems (e.g. foo.ipd.md -> foo)
         if it_name.endswith(".md"):
             compound_stem = it_name[:-3]
-            for suffix in (
-                ".ipd",
-                ".spec",
-                ".backlog",
-                ".research",
-                ".research-report",
-                ".prompt",
-                ".review",
-                ".release",
-                ".roadmap",
-                ".walkthrough",
-            ):
+            for suffix in _COMPOUND_ARTIFACT_SUFFIXES:
                 if compound_stem.endswith(suffix):
                     compound_stem = compound_stem[: -len(suffix)]
                     break
@@ -4584,6 +5907,7 @@ def filter_items_by_selectors(
     return filtered
 
 
+@functools.lru_cache(maxsize=1)
 def selector_vocabulary() -> frozenset:
     """The set of selector tokens that are a STANDING QUESTION about repository state.
 
@@ -5290,7 +6614,83 @@ def run(args) -> int:
         return _run_with_scan_once(args, repo_root, check, ctx, type_filters)
 
 
+def _resolve_dep_id_map(
+    repo_root: Path,
+    visible_items: Sequence[Item],
+    base_map: Dict[str, Item],
+    *,
+    meta_ctx: Any,
+    records_rel_prefix: str,
+) -> Dict[str, Item]:
+    """Resolve missing dependency ``id6`` targets via one lightweight SQLite lookup for colored Deps."""
+    missing_ids: List[str] = []
+    seen_missing: set = set()
+    for it in visible_items:
+        for dep in _extract_dependency_id6s(it):
+            if dep not in base_map and dep not in seen_missing:
+                seen_missing.add(dep)
+                missing_ids.append(dep)
+    if not missing_ids:
+        return base_map
+
+    from agent_workflows import artifact_meta as _meta
+
+    out = dict(base_map)
+    try:
+        dep_qres = _meta.query(
+            project_context=meta_ctx,
+            id6s=missing_ids,
+            include_fields=False,
+        )
+        for st in dep_qres:
+            if not getattr(st, "id6", None) or not getattr(st, "path", None):
+                continue
+            rel = _stored_path_to_rel(st.path, records_rel_prefix)
+            if not rel:
+                continue
+            pol = _classify_tree(rel)
+            if pol is None or not pol.tracked:
+                continue
+            raw_st = (
+                st.legacy_raw_status if st.legacy_raw_status is not None else st.status
+            )
+            if pol.name == "plans":
+                ns = (
+                    plans_mod.normalize_status(str(raw_st).strip().split()[0])
+                    if (raw_st and str(raw_st).strip())
+                    else "-"
+                )
+            elif pol.name == "prompts":
+                disp = _prompt_disposition_from_rel(rel)
+                ns = "executed" if disp == "done" else (disp or "-")
+            elif pol.name == "research":
+                if raw_st in (None, ""):
+                    ns = ""
+                else:
+                    norm = research_contract.normalize_status(str(raw_st))
+                    ns = (norm.value or str(raw_st)) if norm.ok else str(raw_st)
+            else:
+                ns = str(raw_st).strip() if raw_st else "-"
+            try:
+                ac = A.class_of(pol.name, ns) if ns and ns != "-" else A.BLOCKED
+            except Exception:
+                ac = A.BLOCKED
+            out[st.id6] = Item(
+                st.id6,
+                rel,
+                pol.name,
+                ns,
+                ac,
+                None,
+                None,
+            )
+    except Exception:
+        pass
+    return out
+
+
 def _run_with_scan_once(args, repo_root, check, ctx, type_filters) -> int:
+    from agent_workflows import artifact_meta as _meta
     from agent_workflows.renderers import get_renderer
     from agent_workflows.result_types import (
         CommandResult,
@@ -5298,8 +6698,123 @@ def _run_with_scan_once(args, repo_root, check, ctx, type_filters) -> int:
         Evidence,
     )
 
+    order_by = getattr(args, "order_by", None) or A.ORDER_CLASS
+    order_notices: List[str] = []
+    type_filters = parse_type_filters(getattr(args, "types", None))
+    selectors_arg = getattr(args, "selectors", None) or []
+
+    meta_ctx = _meta.legacy_context(repo_root)
+    records_root = Path(meta_ctx.logical_roots["records"])
+    fmt_early = getattr(args, "format", None)
+    is_unfiltered_full_json_audit = bool(
+        not selectors_arg
+        and not type_filters
+        and getattr(args, "all", False)
+        and (fmt_early == "json" or ctx.is_json)
+    )
+    use_db_first = (
+        (not check)
+        and (not is_unfiltered_full_json_audit)
+        and (scan is _ORIGINAL_SCAN)
+        and _is_metadata_v2_repo(repo_root, records_root)
+    )
+
+    state_by_rel: Dict[str, Any] = {}
+    resolved_selectors: Optional[_sel.BatchSelectorResolution] = None
+    reclassified_research = False
+    used_selector_pushdown = False
+    rec_pfx_db = ""
+
     try:
-        items, drift = scan(repo_root, type_filters=type_filters)
+        if use_db_first:
+            if selectors_arg:
+                resolved_selectors = _sel.resolve_tokens_across_types(
+                    repo_root, _SELECTOR_RECORD_TYPES, selectors_arg
+                )
+            vocab = selector_vocabulary() if selectors_arg else frozenset()
+            tokens_clean = [str(t).strip() for t in selectors_arg if str(t).strip()]
+            rec_pfx_db = _compute_records_rel_prefix(
+                Path(repo_root).resolve(), records_root.resolve()
+            )
+            pfx_low = (rec_pfx_db + "/").lower() if rec_pfx_db else ""
+            used_selector_pushdown = bool(
+                tokens_clean
+                and resolved_selectors is not None
+                and resolved_selectors.used_sqlite
+                and not any(
+                    (t.lower() in vocab)
+                    or (pfx_low and t.lower() in pfx_low)
+                    or (t.lower() in ".agents/")
+                    for t in tokens_clean
+                )
+            )
+            has_non_vocab_selector = any(t.lower() not in vocab for t in tokens_clean)
+            early_order_keys = [k.strip() for k in order_by.split(",") if k.strip()]
+            early_terminal_tokens = _terminal_status_tokens()
+            early_status_filters = parse_status_filters(getattr(args, "status", None))
+            early_active_flag = getattr(args, "active", False)
+            early_not_active_flag = getattr(args, "not_active", False)
+            if early_active_flag:
+                early_run_status_filters = {"any"}
+            elif early_not_active_flag:
+                early_run_status_filters = {"-", "none", "no", "false"}
+            else:
+                early_raw_run_st = (
+                    getattr(args, "run_status", None)
+                    or getattr(args, "arcive_state", None)
+                    or getattr(args, "active_state", None)
+                )
+                early_run_status_filters = parse_run_status_filters(early_raw_run_st)
+            early_has_terminal_run_status = any(
+                s in ("done", "failed", "completed", "executed", "any")
+                for s in early_run_status_filters
+            )
+            early_need_terminal_fields = bool(
+                getattr(args, "all", False)
+                or ctx.is_agent
+                or ctx.is_json
+                or fmt_early == "json"
+                or getattr(args, "priority", None)
+                or getattr(args, "blocking", None)
+                or getattr(args, "readiness", None)
+                or getattr(args, "open_questions", False)
+                or any(s in early_terminal_tokens for s in early_status_filters)
+                or early_has_terminal_run_status
+                or any(
+                    k in ("priority", "blocking", "readiness", "depth", "date")
+                    for k in early_order_keys
+                )
+            )
+            if type_filters and has_non_vocab_selector:
+                fact_items, fact_drift, state_by_rel = _scan_db_first(
+                    repo_root,
+                    type_filters=None,
+                    resolved_selectors=resolved_selectors,
+                    selectors_arg=selectors_arg,
+                    need_terminal_fields=early_need_terminal_fields,
+                )
+                items = [it for it in fact_items if it.tree in type_filters]
+                drift = prune_drift_to_selection(
+                    fact_drift, items, repo_root, selected_trees=type_filters
+                )
+            else:
+                items, drift, state_by_rel = _scan_db_first(
+                    repo_root,
+                    type_filters=type_filters,
+                    resolved_selectors=resolved_selectors,
+                    selectors_arg=selectors_arg,
+                    need_terminal_fields=early_need_terminal_fields,
+                )
+                fact_items = list(items)
+                fact_drift = list(drift)
+            unnarrowed_items = list(fact_items)
+            unnarrowed_drift = list(fact_drift)
+        else:
+            items, drift = scan(repo_root, type_filters=type_filters)
+            unnarrowed_items = list(items)
+            unnarrowed_drift = list(drift)
+            fact_items = unnarrowed_items
+            fact_drift = unnarrowed_drift
     except (
         Exception
     ) as exc:  # a could-not-run condition (missing contract symbol, etc.)
@@ -5322,28 +6837,9 @@ def _run_with_scan_once(args, repo_root, check, ctx, type_filters) -> int:
         sys.stderr.write(f"aw attention: could not run: {exc}\n")
         return 2
 
-    all_items_by_id = {it.id: it for it in items if it.id}
+    all_items_by_id = {it.id: it for it in unnarrowed_items if it.id}
 
-    # attsel `fqnj8k` E-03: HOLD THE UNNARROWED SCAN RESULT for the selector match facts. `items` and
-    # `drift` are both rebound by the filters below, and the match fact must be answered against what
-    # the scan actually found rather than against what a filter left. Captured here, immediately after
-    # the ONE scan, so no filter can have touched it and no second scan is needed in the common case.
-    unnarrowed_items = list(items)
-    unnarrowed_drift = list(drift)
-
-    # worksequence i6015i E-04/E-09: apply the requested ORDER to the items the ONE existing scan
-    # produced. Read through `getattr` with the contract default, matching how every other option on
-    # this path is read, so a narrower caller (a test harness, or an alias parser) still works.
-    #
-    # ORDERING IS APPLIED AFTER the filters below, deliberately: sorting first and filtering second
-    # would give the same sequence but would sort rows that are about to be discarded. The set of items
-    # is decided ONLY by the filters, never by the order, which is what makes "ordering never filters"
-    # true by construction rather than by assertion.
-    order_by = getattr(args, "order_by", None) or A.ORDER_CLASS
-    order_notices: List[str] = []
-
-    type_filters = parse_type_filters(getattr(args, "types", None))
-    if type_filters:
+    if not use_db_first and type_filters:
         items = [it for it in items if it.tree in type_filters]
         # attcor `rkn8ya` E-01: prune through the ONE shared helper, which retains a violation from a
         # SELECTED TREE even when the offending file produced no item. `selected_trees` is the
@@ -5353,45 +6849,115 @@ def _run_with_scan_once(args, repo_root, check, ctx, type_filters) -> int:
             drift, items, repo_root, selected_trees=type_filters
         )
 
-    selectors_arg = getattr(args, "selectors", None) or []
     selector_facts: Optional[SelectorMatchFacts] = None
     if selectors_arg:
-        # attsel `fqnj8k` E-03: THE MATCH FACT IS COMPUTED AGAINST THE UNFILTERED SCAN, and that is
-        # the load-bearing detail of this whole fix.
-        #
-        # `--type` narrowed `items` fifteen lines above, so asking "did this token match?" of the list
-        # the selector filter RECEIVES answers NO for a token whose artifact `--type` already removed.
-        # Measured at review: the same filter matches `sv0sf3` over the full 1063-item scan and 0 items
-        # over the `-t plans` 661-item scan, so `aw att sv0sf3 -t plans` would be reported as a TYPO.
-        # Reporting a FALSE no-match is a WORSE defect than the silence this change removes, so the
-        # fact is pinned to a scan that no filter has narrowed.
-        #
-        # A SECOND SCAN IS PAID ONLY WHEN `--type` COULD HAVE HIDDEN A MATCH. `scan()` itself honors
-        # `type_filters`, so under `--type` even `unnarrowed_items` never saw the other trees and the
-        # only way to know whether a token matches one of them is to scan them. Without `--type`,
-        # `unnarrowed_items` IS the complete scan and re-scanning would buy nothing: a full scan of this
-        # repository measures about 1.3s against about 0.65s narrowed, and paying that on every plain
-        # `aw att <id6>` would be a user-perceptible slowdown for no change in output.
-        resolved_selectors = _sel.resolve_tokens_across_types(
-            repo_root, _SELECTOR_RECORD_TYPES, selectors_arg
-        )
-        fact_items = unnarrowed_items
-        fact_drift = unnarrowed_drift
-        if type_filters:
-            try:
-                fact_items, fact_drift = scan(repo_root)
-            except Exception:
-                # A scan that fails here must not break the view: fall back to the narrowed result,
-                # which can only ever UNDER-report a match. Under-reporting means the refusal does not
-                # fire, i.e. the pre-change behavior, never a false accusation.
-                fact_items, fact_drift = unnarrowed_items, unnarrowed_drift
-        selector_facts = selector_match_facts(
-            fact_items,
-            selectors_arg,
-            repo_root,
-            drift=fact_drift,
-            resolved=resolved_selectors,
-        )
+        if use_db_first:
+            if any(
+                str(tok).strip().lower() in A.ATTENTION_CLASSES for tok in selectors_arg
+            ):
+                items = _reclassify_stale_research(repo_root, items)
+                fact_items = _reclassify_stale_research(repo_root, fact_items)
+                reclassified_research = True
+            selector_facts = selector_match_facts(
+                fact_items,
+                selectors_arg,
+                repo_root,
+                drift=fact_drift,
+                resolved=resolved_selectors,
+            )
+            if selector_facts.refusable and used_selector_pushdown:
+                all_tracked_types = tuple(_TREE_TO_META_TYPE.values())
+                fb_qres = _meta.query(
+                    project_context=meta_ctx,
+                    types=all_tracked_types,
+                    include_fields=False,
+                    include_invalid=True,
+                )
+                refusable_lowers = [t.lower() for t in selector_facts.refusable]
+                existing_ids = {it.id for it in fact_items if it.id}
+                extra_ids: List[str] = []
+                seen_extra: set = set()
+                for st in fb_qres:
+                    if (
+                        getattr(st, "valid", 1) != 0
+                        and st.type not in all_tracked_types
+                    ):
+                        continue
+                    st_rel = (
+                        _stored_path_to_rel(st.path, rec_pfx_db)
+                        if getattr(st, "path", None)
+                        else None
+                    )
+                    if st_rel and any(rl in st_rel.lower() for rl in refusable_lowers):
+                        if (
+                            st.id6
+                            and st.id6 not in existing_ids
+                            and st.id6 not in seen_extra
+                        ):
+                            seen_extra.add(st.id6)
+                            extra_ids.append(st.id6)
+                if extra_ids:
+                    ex_items, ex_drift, ex_states = _scan_db_first(
+                        repo_root,
+                        type_filters=None,
+                        extra_id6s=extra_ids,
+                    )
+                    state_by_rel.update(ex_states)
+                    existing_paths_f = {it.path for it in fact_items}
+                    fact_items.extend(
+                        it for it in ex_items if it.path not in existing_paths_f
+                    )
+                    fact_drift.extend(ex_drift)
+                    existing_paths_i = {it.path for it in items}
+                    if type_filters:
+                        items.extend(
+                            it
+                            for it in ex_items
+                            if it.tree in type_filters
+                            and it.path not in existing_paths_i
+                        )
+                        drift = prune_drift_to_selection(
+                            drift + ex_drift,
+                            items,
+                            repo_root,
+                            selected_trees=type_filters,
+                        )
+                    else:
+                        items.extend(
+                            it for it in ex_items if it.path not in existing_paths_i
+                        )
+                        drift.extend(ex_drift)
+                    for it in ex_items:
+                        if it.id and it.id not in all_items_by_id:
+                            all_items_by_id[it.id] = it
+                    selector_facts = selector_match_facts(
+                        fact_items,
+                        selectors_arg,
+                        repo_root,
+                        drift=fact_drift,
+                        resolved=resolved_selectors,
+                    )
+        else:
+            resolved_selectors = _sel.resolve_tokens_across_types(
+                repo_root, _SELECTOR_RECORD_TYPES, selectors_arg
+            )
+            fact_items = unnarrowed_items
+            fact_drift = unnarrowed_drift
+            if type_filters:
+                try:
+                    fact_items, fact_drift = scan(repo_root)
+                except Exception:
+                    # A scan that fails here must not break the view: fall back to the narrowed result,
+                    # which can only ever UNDER-report a match. Under-reporting means the refusal does not
+                    # fire, i.e. the pre-change behavior, never a false accusation.
+                    fact_items, fact_drift = unnarrowed_items, unnarrowed_drift
+            selector_facts = selector_match_facts(
+                fact_items,
+                selectors_arg,
+                repo_root,
+                drift=fact_drift,
+                resolved=resolved_selectors,
+            )
         items = filter_items_by_selectors(
             items, selectors_arg, repo_root, resolved=resolved_selectors
         )
@@ -5399,24 +6965,7 @@ def _run_with_scan_once(args, repo_root, check, ctx, type_filters) -> int:
             drift, items, repo_root, selected_trees=type_filters or None
         )
 
-    # attsel `fqnj8k` E-04/E-05/E-06/E-09/E-10: THE REFUSAL, EVALUATED ONCE, BEFORE EVERY
-    # SURFACE-SPECIFIC BRANCH.
-    #
-    # WHY HERE AND NOT IN THE RENDERERS (decision D4, answering OQ-02). `--check` returns before the
-    # board is composed, and so do `-id`/`--paths`/`--filenames`; a message appended to the board
-    # reaches NEITHER, which is precisely how five output surfaces stayed silent while the defect was
-    # thought to be about two. Evaluating the ONE predicate here is what makes all eight surfaces agree
-    # without eight copies of it.
-    #
-    # AND IT IS A SEPARATE CONDITION FROM DRIFT, deliberately. A `Drift` record is a repository-CONTRACT
-    # finding about an artifact; an unmatched token is an OPERATOR INPUT error. Routing the refusal
-    # through the drift set would get the `--check` behavior for free but would make `--json`'s `valid`
-    # flag mean "you typed wrong", and would leave the maintainer unable to relax OQ-02 without
-    # touching the drift path.
     # treegap `uxb0tz` E-04: THE EXCLUDED-TREE EXPLANATION, EVALUATED BEFORE THE REFUSAL GUARD.
-    # Evaluated immediately before the refusal guard, keyed on the excluded-tree fact rather than
-    # on refusable, so it fires for an excluded token even when a second token in the same
-    # invocation is refusable (ordering matters; mixed case emits explanation first, then refuses).
     if selector_facts is not None and selector_facts.excluded_tree:
         _emit_excluded_tree_explanation(
             selector_facts, args=args, ctx=ctx, repo_root=repo_root
@@ -5428,16 +6977,6 @@ def _run_with_scan_once(args, repo_root, check, ctx, type_filters) -> int:
         return _emit_unresolved_selector_refusal(
             selector_facts, args=args, ctx=ctx, repo_root=repo_root
         )
-
-    terminal_tokens = _terminal_status_tokens()
-    status_filters = parse_status_filters(getattr(args, "status", None))
-    has_terminal_status = any(s in terminal_tokens for s in status_filters)
-    if status_filters:
-        items = [it for it in items if matches_status(it, status_filters)]
-
-    status_not_filters = parse_status_filters(getattr(args, "status_not", None))
-    if status_not_filters:
-        items = [it for it in items if not matches_status(it, status_not_filters)]
 
     priority_filters = parse_priority_filters(getattr(args, "priority", None))
     if priority_filters:
@@ -5453,26 +6992,19 @@ def _run_with_scan_once(args, repo_root, check, ctx, type_filters) -> int:
     if readiness_filters:
         items = [it for it in items if matches_readiness(it, readiness_filters)]
 
-    open_questions_filter = getattr(args, "open_questions", False)
-    if open_questions_filter:
-        # attcor `rkn8ya` E-07: the FILTER, and ONLY the filter. The second narrowing that used to sit
-        # here (dropping DONE/PARKED when `--all`/a selector/a terminal status was absent) has moved
-        # to where every other default-visibility decision is already made: the RENDER stage.
-        #
-        # WHY THE MOVE, in one measurement: `--priority high --format json` kept 90 `done` + 2
-        # `parked` items while `--open-questions --format json` kept 0 of either, because this was the
-        # ONE filter applying default visibility in the filter stage. The JSON and `--agent` renderers
-        # deliberately apply NO visibility narrowing, so the payload silently disagreed with every
-        # other filter's payload.
-        #
-        # IT ALSO POISONED `--check`: the shrunken item set shrank `selected_paths`, so a contract
-        # violation on a `done` artifact carrying open questions was pruned out of the drift set and
-        # `--check` exited 0 on it.
-        #
-        # THE DEFAULT HUMAN BOARD IS UNCHANGED, and that is by construction rather than by care: the
-        # render stage recomputes the SAME predicate (`args.all or selectors or has_terminal_status`)
-        # and passes it as `show_all`, which `render_board`/`render_table`/`--id6-only` already honor.
-        items = [it for it in items if (getattr(it, "oqs", 0) or 0) > 0]
+    if use_db_first and not reclassified_research:
+        items = _reclassify_stale_research(repo_root, items)
+        reclassified_research = True
+
+    terminal_tokens = _terminal_status_tokens()
+    status_filters = parse_status_filters(getattr(args, "status", None))
+    has_terminal_status = any(s in terminal_tokens for s in status_filters)
+    if status_filters:
+        items = [it for it in items if matches_status(it, status_filters)]
+
+    status_not_filters = parse_status_filters(getattr(args, "status_not", None))
+    if status_not_filters:
+        items = [it for it in items if not matches_status(it, status_not_filters)]
 
     active_flag = getattr(args, "active", False)
     not_active_flag = getattr(args, "not_active", False)
@@ -5514,6 +7046,27 @@ def _run_with_scan_once(args, repo_root, check, ctx, type_filters) -> int:
             it for it in items if matches_run_status(it, run_status_filters, run_map)
         ]
 
+    fmt = getattr(args, "format", None)
+    id6_only = getattr(args, "id6_only", False)
+    paths_only = getattr(args, "paths", False)
+    filenames_only = getattr(args, "filenames", False)
+    is_list_mode = bool(id6_only or paths_only or filenames_only)
+    open_questions_filter = getattr(args, "open_questions", False)
+    needs_all_body_metrics = bool(
+        open_questions_filter
+        or ("oqs" in order_keys)
+        or ("rqs" in order_keys)
+        or ctx.is_agent
+        or ctx.is_json
+        or fmt == "json"
+    )
+
+    if use_db_first and needs_all_body_metrics:
+        items = _enrich_body_metrics(repo_root, items, state_by_rel, meta_ctx)
+
+    if open_questions_filter:
+        items = [it for it in items if (getattr(it, "oqs", 0) or 0) > 0]
+
     if (
         any(
             (
@@ -5528,41 +7081,89 @@ def _run_with_scan_once(args, repo_root, check, ctx, type_filters) -> int:
         )
         and drift
     ):
-        # attcor `rkn8ya` E-01, the third of the three formerly-duplicated prune sites. A status,
-        # priority, blocking, readiness, open-questions or run-status narrowing says nothing about
-        # TYPES, so the tree selection passed through is whatever `--types` asked for (or every
-        # tracked tree), and a malformed artifact's violation survives instead of being deleted with
-        # the item it never produced.
         drift = prune_drift_to_selection(
             drift, items, repo_root, selected_trees=type_filters or None
         )
 
-    # lanestrand-01 (`pr5b0t`) E-04/E-05/E-06: JOIN THE STRANDED LANES AT RENDER TIME, after the
-    # artifact filters and before anything consumes `drift`.
-    #
-    # AFTER THE FILTERS DELIBERATELY. Each filter above prunes `drift` down to the SELECTED artifact
-    # paths, and a lane's `Drift` location is a git BRANCH that matches no path, so adding lanes before
-    # the filters would have every filter silently delete them. Adding them here also means one thing
-    # for both surfaces: `render_json` derives its `stranded_lanes` list from this same set, and
-    # `core.drift_exit_code` reads it for the exit code, so the payload's `valid` flag and the gate can
-    # never disagree.
-    #
-    # SUPPRESSED UNDER AN EXPLICIT NARROWING, matching what the filters above already do to artifact
-    # drift: a user who asked for `--types specs` asked about specs, and a lane belongs to no tree they
-    # selected. The DEFAULT invocation (what CI and an agent run) is the one that must fail closed, and
-    # it does.
     if not type_filters and not selectors_arg:
         drift = drift + stranded_lane_drift(repo_root)
         drift.sort(key=lambda d: (d.location, d.rule))
 
-    # Re-order the (possibly filtered) items. `scan()` already returned them in the default order, so
-    # for `-o class` this is a no-op re-sort of an already-sorted list and the output is unchanged.
+    has_terminal_selector = any(
+        str(tok).strip().lower().replace("_", "-") in terminal_tokens
+        for tok in selectors_arg
+    )
+    directly_named = (
+        directly_named_item_paths(items, selectors_arg, repo_root)
+        if selectors_arg
+        else set()
+    )
+    effective_show_all = (
+        getattr(args, "all", False) or has_terminal_status or has_terminal_selector
+    )
+
+    if use_db_first:
+        if not needs_all_body_metrics and not is_list_mode:
+            visible_paths = {
+                it.path
+                for it in items
+                if _is_item_visible(
+                    it, show_all=effective_show_all, directly_named=directly_named
+                )
+            }
+            if visible_paths:
+                items = _enrich_body_metrics(
+                    repo_root,
+                    items,
+                    state_by_rel,
+                    meta_ctx,
+                    only_paths=visible_paths,
+                )
+
+        if not is_list_mode:
+            plan_items = [
+                it
+                for it in items
+                if it.tree == "plans"
+                and it.native_status in ("reviewed", "approved", "auto-approved")
+            ]
+            if plan_items:
+                try:
+                    from agent_workflows.plan_readiness import review_staleness_index
+
+                    scan_repo = _meta._scan_repo_root(meta_ctx, records_root)
+                    plan_abs_paths: List[Path] = []
+                    for it in plan_items:
+                        st = state_by_rel.get(it.path)
+                        if st is not None and getattr(st, "path", None):
+                            try:
+                                plan_abs_paths.append(
+                                    _meta.source_path(st.path, records_root, scan_repo)
+                                )
+                                continue
+                            except Exception:
+                                pass
+                        plan_abs_paths.append(repo_root / it.path)
+                    stale_map = review_staleness_index(repo_root, plan_abs_paths)
+                    if stale_map:
+                        items = [
+                            (
+                                it._replace(review_stale=stale_map[it.path].reasons)
+                                if it.tree == "plans" and it.path in stale_map
+                                else it
+                            )
+                            for it in items
+                        ]
+                except Exception:
+                    pass
+
+    # Re-order the (possibly filtered) items.
     if order_by != A.ORDER_CLASS:
         items, order_notices = sort_items_with_notices(
             items, order_by, repo_root=repo_root, run_map=run_map
         )
-
-    fmt = getattr(args, "format", None)
+    elif use_db_first:
+        items = sort_items(items)
 
     if check:
         exit_code = core.drift_exit_code(drift)
@@ -5615,23 +7216,6 @@ def _run_with_scan_once(args, repo_root, check, ctx, type_filters) -> int:
         else:
             sys.stdout.write(f"aw attention --check: the view is valid. {summary}.\n")
         return exit_code
-
-    has_terminal_selector = any(
-        str(tok).strip().lower().replace("_", "-") in terminal_tokens
-        for tok in selectors_arg
-    )
-    directly_named = (
-        directly_named_item_paths(items, selectors_arg, repo_root)
-        if selectors_arg
-        else set()
-    )
-    effective_show_all = (
-        getattr(args, "all", False) or has_terminal_status or has_terminal_selector
-    )
-
-    id6_only = getattr(args, "id6_only", False)
-    paths_only = getattr(args, "paths", False)
-    filenames_only = getattr(args, "filenames", False)
 
     if id6_only or paths_only or filenames_only:
         visible = [
@@ -5822,6 +7406,22 @@ def _run_with_scan_once(args, repo_root, check, ctx, type_filters) -> int:
                             + "\n"
                         )
         else:
+            board_id_map = all_items_by_id
+            if use_db_first:
+                visible_for_deps = [
+                    it
+                    for it in items
+                    if _is_item_visible(
+                        it, show_all=show_all, directly_named=directly_named
+                    )
+                ]
+                board_id_map = _resolve_dep_id_map(
+                    repo_root,
+                    visible_for_deps,
+                    all_items_by_id,
+                    meta_ctx=meta_ctx,
+                    records_rel_prefix=rec_pfx_db,
+                )
             board = render_board(
                 items,
                 drift,
@@ -5832,7 +7432,7 @@ def _run_with_scan_once(args, repo_root, check, ctx, type_filters) -> int:
                 legend=True,
                 repo_root=repo_root,
                 order_by=order_by,
-                id_map=all_items_by_id,
+                id_map=board_id_map,
                 runs_mode=runs_mode,
                 run_map=run_map,
                 directly_named=directly_named,
