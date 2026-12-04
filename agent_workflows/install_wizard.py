@@ -545,9 +545,10 @@ def render_pre_write_plan(
 
     if policy.records_backend == RecordsBackend.COMPANION.value:
         comp_path = _format_path(policy.companion_dir or f"{repo_path}.aw")
-        lines.append(
-            f"  Companion Delta:  {comp_path}/.aw/records and config created/updated."
+        records_path = (
+            resolved_roots.get("records") or f"{comp_path.rstrip('/')}/records/"
         )
+        lines.append(f"  Companion Delta:  {records_path} created/updated.")
     else:
         lines.append("  Companion Delta:  None.")
 
