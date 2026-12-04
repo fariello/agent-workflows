@@ -620,3 +620,102 @@ def test_configured_companion_and_home_layouts_preserved(
         Path(git_ctx_comp.logical_roots["records"]).resolve()
         == (comp_repo / "records").resolve()
     )
+
+
+def test_item_close_date_uses_historical_checkpoint_day_not_migration_at(
+    tmp_path: Path,
+) -> None:
+    """Migrated checkpoint/legacy events report historical close dates, not migration `at`."""
+    repo = tmp_path / "migrated_close_date"
+    repo.mkdir()
+    records = repo / ".aw" / "records"
+    meta_dir = records / "meta"
+    done_dir = records / "backlog" / "done"
+    cfg_dir = repo / ".aw" / "config"
+    for d in (meta_dir, done_dir, cfg_dir):
+        d.mkdir(parents=True, exist_ok=True)
+    (cfg_dir / "project.json").write_text(
+        json.dumps({"metadata_schema": 2, "release_gate_at_rest_cutover": "2026-09-25"})
+        + "\n",
+        encoding="utf-8",
+    )
+
+    bk_rel = "backlog/done/20260820-demo-01-mg0001-historical-done.backlog.md"
+    (records / bk_rel).write_text(
+        "---\nid: mg0001\nstatus: done\n---\n\n# Historical item\n",
+        encoding="utf-8",
+    )
+    events = [
+        {
+            "v": 1,
+            "seq": 0,
+            "append": 0,
+            "at": "2026-12-03T23:51:24Z",
+            "actor": {"tool": "aw migrate metadata"},
+            "op": "checkpoint",
+            "path": bk_rel,
+            "fields": {
+                "id": "mg0001",
+                "type": "backlog",
+                "status": "done",
+                "set": "demo",
+                "priority": "high",
+                "work_kind": "bug",
+                "blocks_release": "next",
+                "filename_date": "2026-08-20",
+                "last_history_day": "2026-08-21",
+                "short_description": "Historical done item",
+            },
+        },
+        {
+            "v": 1,
+            "seq": 1,
+            "append": 0,
+            "at": "2026-12-03T23:51:24Z",
+            "actor": {"tool": "aw migrate metadata"},
+            "op": "legacy",
+            "source": "history",
+            "position": 0,
+            "observed_day": "2026-08-21",
+            "ordering_confidence": "unknown",
+            "line": "- 2026-08-21 set (aw backlog): status -> done",
+        },
+        {
+            "v": 1,
+            "seq": 2,
+            "append": 0,
+            "at": "2026-12-03T23:51:24Z",
+            "actor": {"tool": "aw migrate metadata"},
+            "op": "legacy",
+            "source": "sidecar",
+            "position": 1,
+            "observed_day": "2026-08-20",
+            "ordering_confidence": "unknown",
+            "line": {
+                "actor": "aw backlog",
+                "date": "20260820",
+                "id6": "mg0001",
+                "message": "status -> open",
+                "tree": "backlog",
+            },
+        },
+    ]
+    (meta_dir / "mg0001.jsonl").write_bytes(
+        "".join(meta.encode_event(e) for e in events).encode("utf-8")
+    )
+
+    assert (
+        check_engine._item_close_date(repo_root=repo, item_id6="mg0001") == "20260821"
+    )
+    findings = check_engine.check_release_gate_consistency(repo, at_rest=True)
+    assert not [
+        d for d in findings if d.rule == "check.blocking-item-closed-without-gate"
+    ]
+
+    # Also verify meta_cli.render_history_human formats migrated sidecar dict messages cleanly.
+    from agent_workflows import meta_cli
+
+    hist_res = meta_cli.show_history(repo, "mg0001")
+    rendered = meta_cli.render_history_human(hist_res)
+    assert "mg0001" in rendered
+    assert "status -> open" in rendered

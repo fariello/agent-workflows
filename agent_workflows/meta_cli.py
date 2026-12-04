@@ -541,8 +541,14 @@ def _fmt_event_row(
         )
         if x
     )
-    msg = ev.get("message") or ""
-    if rename_map and isinstance(msg, str):
+    raw_msg = ev.get("message")
+    if isinstance(raw_msg, dict):
+        msg = _safe(json.dumps(raw_msg, sort_keys=True, ensure_ascii=False))
+    elif raw_msg is None:
+        msg = ""
+    else:
+        msg = str(raw_msg)
+    if rename_map and msg:
         # Display only: the stored message keeps the historical filename (AC-10, AC-41 case 4).
         msg = _safe(_apply_rename_map(msg, rename_map))
     parts = [f"{ev.get('seq', '-'):>4}", f"{when:<25}", f"{op:<10}"]

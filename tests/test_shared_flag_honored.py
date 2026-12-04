@@ -610,9 +610,16 @@ def test_partition_fields_branch_behavior(tmp_path: Path) -> None:
     assert "blocked_sets" in payload
 
 
-def test_oc_models_fields_branch_behavior(tmp_path: Path) -> None:
+def test_oc_models_fields_branch_behavior(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """(c) oc update-models, oc sync-models, and standalone oc_models.run honor --fields."""
     from agent_workflows import oc_models
+
+    # Isolate from host CLI binaries (kiro-cli, agy, opencode) so the test verifies
+    # --fields output shaping deterministically without spawning external harnesses.
+    monkeypatch.setattr(oc_models, "probe_installed_harnesses", lambda **kw: {})
+    monkeypatch.setattr(oc_models, "is_v2", lambda: False)
 
     fake_cfg = tmp_path / "opencode.json"
     fake_cfg.write_text(json.dumps({"providers": {}}), encoding="utf-8")

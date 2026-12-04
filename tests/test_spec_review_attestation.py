@@ -1233,14 +1233,18 @@ class GrandfatheringAndCheckerTests(unittest.TestCase):
         over the same corpus are kept in one test because they answer one question: did shipping this
         gate dirty any existing spec?
         """
+        from agent_workflows import artifact_meta as _meta
+
         offenders = []
-        for path, text in check_engine._iter_spec_records(REPO):
-            drift = specs.validate_spec(path, text)
-            if drift:
-                offenders.append(f"  {path.name}: {[d.rule for d in drift]}")
-        unattested = [
-            f"  {d.location}" for d in check_engine.check_spec_review_attestation(REPO)
-        ]
+        with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+            for path, text in check_engine._iter_spec_records(REPO):
+                drift = specs.validate_spec(path, text)
+                if drift:
+                    offenders.append(f"  {path.name}: {[d.rule for d in drift]}")
+            unattested = [
+                f"  {d.location}"
+                for d in check_engine.check_spec_review_attestation(REPO)
+            ]
         self.assertEqual(
             (offenders, unattested),
             ([], []),

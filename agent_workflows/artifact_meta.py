@@ -23,8 +23,10 @@ import re
 import shutil
 import sqlite3
 import subprocess
+import threading
 import time
 from typing import (
+    TYPE_CHECKING,
     Any,
     Dict,
     FrozenSet,
@@ -41,18 +43,31 @@ from typing import (
 from agent_workflows import artifact_core as _core
 from agent_workflows import artifact_naming as _naming
 from agent_workflows import attention_contract as _att
-from agent_workflows import ipd_lifecycle as _ipd_life
-from agent_workflows import ipd_schema as _ipd_schema
 from agent_workflows import layout as _layout
-from agent_workflows import leak_sanitizer as _leak
 from agent_workflows import lifecycle_dirs as _life_dirs
 from agent_workflows import plan_readiness as _plan_read
-from agent_workflows import plans as _plans
-from agent_workflows import platform_lock as _lock
 from agent_workflows import project_context as _proj_ctx
-from agent_workflows import releases as _releases
-from agent_workflows import research_contract as _res_contract
-from agent_workflows import review_findings as _rev_findings
+
+if TYPE_CHECKING:
+    from agent_workflows import ipd_lifecycle as _ipd_life
+    from agent_workflows import ipd_schema as _ipd_schema
+    from agent_workflows import leak_sanitizer as _leak
+    from agent_workflows import plans as _plans
+    from agent_workflows import platform_lock as _lock
+    from agent_workflows import releases as _releases
+    from agent_workflows import research_contract as _res_contract
+    from agent_workflows import review_findings as _rev_findings
+else:
+    from agent_workflows._lazy import lazy_module as _lazy_module
+
+    _ipd_life = _lazy_module("agent_workflows.ipd_lifecycle")
+    _ipd_schema = _lazy_module("agent_workflows.ipd_schema")
+    _leak = _lazy_module("agent_workflows.leak_sanitizer")
+    _plans = _lazy_module("agent_workflows.plans")
+    _lock = _lazy_module("agent_workflows.platform_lock")
+    _releases = _lazy_module("agent_workflows.releases")
+    _res_contract = _lazy_module("agent_workflows.research_contract")
+    _rev_findings = _lazy_module("agent_workflows.review_findings")
 
 # --------------------------------------------------------------------------------------
 # 1. Field Registry and Constants (E-01, E-18, 4.2c, 4.5c)
@@ -2377,10 +2392,30 @@ CACHE_TABLES_4_5A: Tuple[str, ...] = (
 )
 
 
+_DEFAULT_SCHEMA_HASH: Optional[str] = None
+_DEFAULT_SCHEMA_SQL: Optional[str] = None
+_SCHEMA_TEMPLATE_LOCK = threading.Lock()
+_SCHEMA_TEMPLATE_CONN: Optional[sqlite3.Connection] = None
+
+
+def _get_schema_template() -> sqlite3.Connection:
+    """Return a reusable in-memory SQLite DB pre-populated with the default schema."""
+    global _SCHEMA_TEMPLATE_CONN
+    if _SCHEMA_TEMPLATE_CONN is None:
+        tmpl = sqlite3.connect(":memory:", check_same_thread=False)
+        tmpl.executescript(f"BEGIN;\n{generate_schema(None)}\nCOMMIT;")
+        _SCHEMA_TEMPLATE_CONN = tmpl
+    return _SCHEMA_TEMPLATE_CONN
+
+
 def compute_schema_hash(
     registry: Optional[Dict[str, Dict[str, FieldDef]]] = None,
 ) -> str:
     """Compute the SHA-256 hash of the canonical registry + layout version constant."""
+    global _DEFAULT_SCHEMA_HASH
+    use_default = registry is None or registry is REGISTRY
+    if use_default and _DEFAULT_SCHEMA_HASH is not None:
+        return _DEFAULT_SCHEMA_HASH
     reg = registry if registry is not None else REGISTRY
     items = []
     for t in sorted(reg.keys()):
@@ -2394,11 +2429,18 @@ def compute_schema_hash(
         {"version": LAYOUT_VERSION, "loader": LOADER_VERSION, "registry": items},
         sort_keys=True,
     ).encode("utf-8")
-    return hashlib.sha256(canon_bytes).hexdigest()
+    digest = hashlib.sha256(canon_bytes).hexdigest()
+    if use_default:
+        _DEFAULT_SCHEMA_HASH = digest
+    return digest
 
 
 def generate_schema(registry: Optional[Dict[str, Dict[str, FieldDef]]] = None) -> str:
     """Generate DDL for the 4.5a cache tables and indexes from the field registry."""
+    global _DEFAULT_SCHEMA_SQL
+    use_default = registry is None or registry is REGISTRY
+    if use_default and _DEFAULT_SCHEMA_SQL is not None:
+        return _DEFAULT_SCHEMA_SQL
     reg = registry if registry is not None else REGISTRY
     statements: List[str] = [
         """CREATE TABLE IF NOT EXISTS meta (
@@ -2602,7 +2644,10 @@ def generate_schema(registry: Optional[Dict[str, Dict[str, FieldDef]]] = None) -
             "CREATE INDEX IF NOT EXISTS idx_artifact_paths_path ON artifact_paths(path);",
         ]
     )
-    return "\n\n".join(statements)
+    ddl = "\n\n".join(statements)
+    if use_default:
+        _DEFAULT_SCHEMA_SQL = ddl
+    return ddl
 
 
 def init_cache(
@@ -2611,35 +2656,37 @@ def init_cache(
     registry: Optional[Dict[str, Dict[str, FieldDef]]] = None,
 ) -> None:
     """Initialize or reset the SQLite cache schema and metadata."""
-    schema_sql = generate_schema(registry)
-    # Wrap DDL statements in a single explicit transaction so `executescript` does not
-    # issue a separate disk fsync per CREATE TABLE / CREATE INDEX statement.
-    conn.executescript(f"BEGIN;\n{schema_sql}\nCOMMIT;")
+    use_default = registry is None or registry is REGISTRY
+    cloned = False
+    if use_default:
+        try:
+            is_empty = (
+                conn.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone() is None
+            )
+        except Exception:
+            is_empty = False
+        if is_empty:
+            with _SCHEMA_TEMPLATE_LOCK:
+                _get_schema_template().backup(conn)
+            cloned = True
+    if not cloned:
+        schema_sql = generate_schema(registry)
+        # Wrap DDL statements in a single explicit transaction so `executescript` does not
+        # issue a separate disk fsync per CREATE TABLE / CREATE INDEX statement.
+        conn.executescript(f"BEGIN;\n{schema_sql}\nCOMMIT;")
     with conn:
         shash = compute_schema_hash(registry)
         now_str = datetime.datetime.now(timezone.utc).isoformat()
-        conn.execute(
+        conn.executemany(
             "INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)",
-            ("schema_hash", shash),
-        )
-        conn.execute(
-            "INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)",
-            ("records_root", str(records_root.resolve())),
-        )
-        conn.execute(
-            "INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)",
-            ("built_at", now_str),
-        )
-        conn.execute(
-            "INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)",
-            ("tool_version", "1.0.0"),
-        )
-        conn.execute(
-            "INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", ("runs_root", "")
-        )
-        conn.execute(
-            "INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)",
-            ("run_reader_version", "1.0.0"),
+            (
+                ("schema_hash", shash),
+                ("records_root", str(records_root.resolve())),
+                ("built_at", now_str),
+                ("tool_version", "1.0.0"),
+                ("runs_root", ""),
+                ("run_reader_version", "1.0.0"),
+            ),
         )
 
 
@@ -2726,6 +2773,7 @@ def open_cache(
             conn_local = sqlite3.connect(str(db_path), timeout=_SQLITE_CONNECT_TIMEOUT)
             conn_local.execute(f"PRAGMA busy_timeout={_SQLITE_BUSY_TIMEOUT_MS};")
             conn_local.execute("PRAGMA journal_mode=WAL;")
+            conn_local.execute("PRAGMA synchronous=NORMAL;")
             row_hash = conn_local.execute(
                 "SELECT value FROM meta WHERE key = 'schema_hash'"
             ).fetchone()
@@ -2785,6 +2833,7 @@ def open_cache(
                     )
                     conn.execute(f"PRAGMA busy_timeout={_SQLITE_BUSY_TIMEOUT_MS};")
                     conn.execute("PRAGMA journal_mode=WAL;")
+                    conn.execute("PRAGMA synchronous=NORMAL;")
                     init_cache(conn, records_root, registry)
                     return conn
         except Exception:
@@ -4616,31 +4665,106 @@ def check_freshness(
     if scan_repo is not None:
         from agent_workflows import selectors as _sel
 
-        rec_resolved = records_root.resolve()
-        seen_extra_dirs: Set[Path] = set()
-        with _sel.scan_once():
-            for etype in (
-                "plans",
-                "specs",
-                "prompts",
-                "backlog",
-                "releases",
-                "research",
-                "walkthroughs",
-                "roadmaps",
-                "other",
-            ):
-                for d in _sel.record_dirs(scan_repo, etype):
+        rec_res_str = os.path.realpath(str(records_root))
+        rec_resolved = Path(rec_res_str)
+        # Fast path: `_sel.record_dirs(scan_repo, etype)` can only return directories
+        # outside `records_root` if the repo's resolved records dir differs from
+        # `records_root` or if `scan_repo/.agents/` holds a legacy record dir or `.md`.
+        skip_extra_scan = False
+        std_rec_str = os.path.realpath(str(scan_repo / ".aw" / "records"))
+        if std_rec_str == rec_res_str:
+            rec_matches = False
+            if project_context is not None:
+                l_resolved_rec = getattr(project_context, "_resolved_records_dir", None)
+                if l_resolved_rec is not None:
+                    lroots = getattr(project_context, "logical_roots", None)
+                    if (
+                        isinstance(lroots, dict)
+                        and os.path.realpath(str(lroots.get("records", "")))
+                        == rec_res_str
+                        and (
+                            l_resolved_rec == rec_res_str
+                            or not os.path.isdir(l_resolved_rec)
+                        )
+                    ):
+                        rec_matches = True
+                if not rec_matches:
+                    phys = getattr(project_context, "physical_classes", None)
+                    prov = getattr(project_context, "provenance", None)
+                    rb_prov = (
+                        prov.get("records_backend") if isinstance(prov, dict) else None
+                    )
+                    rb_src = (
+                        rb_prov.get("source")
+                        if isinstance(rb_prov, dict)
+                        else getattr(rb_prov, "source", None)
+                    )
+                    if (
+                        isinstance(phys, dict)
+                        and getattr(project_context, "records_backend", None)
+                        == "repository"
+                        and rb_src != "explicit_flags"
+                        and os.path.realpath(str(phys.get("records", "")))
+                        == rec_res_str
+                    ):
+                        rec_matches = True
+            else:
+                rec_dir, _ = _proj_ctx.project_records_dir_and_stored(scan_repo)
+                if os.path.realpath(str(rec_dir)) == rec_res_str:
+                    rec_matches = True
+
+            if rec_matches:
+                agents_dir = scan_repo / ".agents"
+                if not agents_dir.is_dir():
+                    skip_extra_scan = True
+                else:
+                    non_record_names = (
+                        _sel._LEGACY_AGENTS_NON_RECORD_DIRS | _sel.EXCLUDED_RECORD_DIRS
+                    )
+                    has_possible_legacy = False
                     try:
-                        d_res = d.resolve()
+                        with os.scandir(agents_dir) as it:
+                            for entry in it:
+                                if entry.is_dir(follow_symlinks=True):
+                                    if entry.name not in non_record_names:
+                                        has_possible_legacy = True
+                                        break
+                                elif (
+                                    entry.name.endswith(".md")
+                                    and entry.name not in _sel._SKIP_NAMES
+                                ):
+                                    has_possible_legacy = True
+                                    break
                     except OSError:
-                        continue
-                    if d_res == rec_resolved or d_res.is_relative_to(rec_resolved):
-                        continue
-                    if d_res in seen_extra_dirs or not d.is_dir():
-                        continue
-                    seen_extra_dirs.add(d_res)
-                    extra_root_dirs.append((etype, d))
+                        has_possible_legacy = True
+                    if not has_possible_legacy:
+                        skip_extra_scan = True
+
+        if not skip_extra_scan:
+            seen_extra_dirs: Set[Path] = set()
+            with _sel.scan_once():
+                for etype in (
+                    "plans",
+                    "specs",
+                    "prompts",
+                    "backlog",
+                    "releases",
+                    "research",
+                    "walkthroughs",
+                    "roadmaps",
+                    "other",
+                ):
+                    for d in _sel.record_dirs(scan_repo, etype):
+                        try:
+                            d_res = d.resolve()
+                        except OSError:
+                            continue
+                        if d_res == rec_resolved or d_res.is_relative_to(rec_resolved):
+                            continue
+                        if d_res in seen_extra_dirs or not d.is_dir():
+                            continue
+                        seen_extra_dirs.add(d_res)
+                        extra_root_dirs.append((etype, d))
 
     if not records_root.exists() and not extra_root_dirs:
         return
@@ -4925,12 +5049,31 @@ _SCAN_ONCE_FRESH: contextvars.ContextVar[Optional[Set[Tuple[str, str]]]] = (
 _SCAN_ONCE_CONNS: contextvars.ContextVar[
     Optional[Dict[Tuple[str, str], sqlite3.Connection]]
 ] = contextvars.ContextVar("_SCAN_ONCE_CONNS", default=None)
+_SCAN_ONCE_KEYS: contextvars.ContextVar[
+    Optional[Dict[Tuple[str, str], Tuple[str, str]]]
+] = contextvars.ContextVar("_SCAN_ONCE_KEYS", default=None)
+_SCAN_ONCE_LEGACY_CTX: contextvars.ContextVar[Optional[Dict[str, Any]]] = (
+    contextvars.ContextVar("_SCAN_ONCE_LEGACY_CTX", default=None)
+)
 _EPHEMERAL_IF_ABSENT: contextvars.ContextVar[bool] = contextvars.ContextVar(
     "_EPHEMERAL_IF_ABSENT", default=False
 )
 _FORCE_IN_MEMORY: contextvars.ContextVar[bool] = contextvars.ContextVar(
     "_FORCE_IN_MEMORY", default=False
 )
+
+
+def _scan_root_key(records_root: Path, state_root: Path) -> Tuple[str, str]:
+    raw_key = (str(records_root), str(state_root))
+    keys_map = _SCAN_ONCE_KEYS.get()
+    if keys_map is not None:
+        cached = keys_map.get(raw_key)
+        if cached is not None:
+            return cached
+        resolved = (os.path.realpath(raw_key[0]), os.path.realpath(raw_key[1]))
+        keys_map[raw_key] = resolved
+        return resolved
+    return (os.path.realpath(raw_key[0]), os.path.realpath(raw_key[1]))
 
 
 @contextlib.contextmanager
@@ -4963,12 +5106,16 @@ def scan_once() -> Any:
     token_f = _SCAN_ONCE_FRESH.set(set())
     conns_map: Dict[Tuple[str, str], sqlite3.Connection] = {}
     token_c = _SCAN_ONCE_CONNS.set(conns_map)
+    token_k = _SCAN_ONCE_KEYS.set({})
+    token_l = _SCAN_ONCE_LEGACY_CTX.set({})
     try:
         yield
     finally:
         for conn in conns_map.values():
             with contextlib.suppress(Exception):
                 conn.close()
+        _SCAN_ONCE_LEGACY_CTX.reset(token_l)
+        _SCAN_ONCE_KEYS.reset(token_k)
         _SCAN_ONCE_CONNS.reset(token_c)
         _SCAN_ONCE_FRESH.reset(token_f)
 
@@ -4984,7 +5131,7 @@ def _open_for_read(
     records_root: Path, state_root: Path
 ) -> Tuple[sqlite3.Connection, bool]:
     """Open or reuse a cache connection for a read operation; returns (conn, should_close)."""
-    key = (str(records_root.resolve()), str(state_root.resolve()))
+    key = _scan_root_key(records_root, state_root)
     conns_map = _SCAN_ONCE_CONNS.get()
     if conns_map is not None and key in conns_map:
         return conns_map[key], False
@@ -5007,7 +5154,7 @@ def _maybe_check_freshness(
     repo_root: Optional[Path] = None,
 ) -> None:
     fresh_set = _SCAN_ONCE_FRESH.get()
-    key = (str(records_root.resolve()), str(state_root.resolve()))
+    key = _scan_root_key(records_root, state_root)
     if fresh_set is not None and key in fresh_set:
         return
     check_freshness(
@@ -5399,12 +5546,10 @@ def read(id6: str, *, project_context: Any = None) -> State:
         # Populate type-specific fields
         t = row[1]
         if t in SUPPORTED_TYPES:
-            t_row = conn.execute(
-                f'SELECT * FROM "{t}" WHERE id6 = ?', (id6,)
-            ).fetchone()
+            t_cur = conn.execute(f'SELECT * FROM "{t}" WHERE id6 = ?', (id6,))
+            t_row = t_cur.fetchone()
             if t_row:
-                cursor = conn.execute(f'SELECT * FROM "{t}" LIMIT 0')
-                col_names = [d[0] for d in cursor.description]
+                col_names = [d[0] for d in t_cur.description]
                 for col, val in zip(col_names, t_row):
                     if col == "id6":
                         continue
@@ -6166,7 +6311,9 @@ def read_at(
                 hist_events: List[Dict[str, Any]] = []
                 raw_log = _read_git_blob(repo_dir, log_blob_sha)
                 if raw_log is not None:
-                    for raw_ln in raw_log.splitlines(keepends=True):
+                    for raw_ln in raw_log.replace("\r\n", "\n").splitlines(
+                        keepends=True
+                    ):
                         if raw_ln.strip():
                             with contextlib.suppress(Exception):
                                 hist_events.append(decode_line(raw_ln))
@@ -6179,7 +6326,7 @@ def read_at(
                 )
 
             try:
-                lines = raw_log.splitlines(keepends=True)
+                lines = raw_log.replace("\r\n", "\n").splitlines(keepends=True)
                 decoded_events = [decode_line(ln) for ln in lines if ln.strip()]
                 art_type = "ipd"
                 if decoded_events:
@@ -6560,13 +6707,20 @@ def legacy_context(repo_root: Union[str, Path]) -> Any:
     while the setter reads `<repo>/.aw/records` (backlog `ggp2pf`), so the setter builds this context
     from the SAME records root it resolved the record from. The cache therefore always describes the
     tree the setter edits."""
+    raw_repo = str(repo_root)
+    lctx_cache = _SCAN_ONCE_LEGACY_CTX.get()
+    if lctx_cache is not None and raw_repo in lctx_cache:
+        return lctx_cache[raw_repo]
     root = Path(repo_root).resolve()
     records = Path(_proj_ctx.project_records_dir(root))
     records_res = records.resolve()
     state: Optional[Path] = None
+    resolved_records_dir: Optional[str] = None
     with contextlib.suppress(Exception):
         resolved = _proj_ctx.resolve_project_context(target_repo=str(root))
-        if Path(resolved.logical_roots["records"]).resolve() == records_res:
+        resolved_rec_path = Path(resolved.logical_roots["records"]).resolve()
+        resolved_records_dir = str(resolved_rec_path)
+        if resolved_rec_path == records_res:
             cand_state = Path(resolved.logical_roots["state"])
             cand_state_res = cand_state.resolve()
             # When records live under AW_HOME (`records_backend == "home"`), keep meta
@@ -6589,14 +6743,18 @@ def legacy_context(repo_root: Union[str, Path]) -> Any:
             state = records_res.parent / "state"
         else:
             state = root / ".aw" / "state"
-    return type(
+    ctx_obj = type(
         "LegacyContext",
         (),
         {
             "logical_roots": {"records": str(records), "state": str(state)},
             "repo_root": root,
+            "_resolved_records_dir": resolved_records_dir,
         },
     )()
+    if lctx_cache is not None:
+        lctx_cache[raw_repo] = ctx_obj
+    return ctx_obj
 
 
 def _storage_format(records_root: Path, target: Any) -> str:

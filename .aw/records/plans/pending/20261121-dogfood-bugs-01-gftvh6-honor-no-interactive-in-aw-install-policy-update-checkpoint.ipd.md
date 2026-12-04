@@ -92,8 +92,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - Fixing the obsolete `Companion Delta` preview path in `agent_workflows/install_wizard.py::render_pre_write_plan` is owned by sibling plan `qw9i5p` (Order 02).
   - Carrier: qw9i5p
-- Aligning `.aw/config/project.json` preview parity and target staging in companion mode is already tracked by backlog `o2or8a` and pending plan `ippuby`.
-  - Carrier: ippuby
+- Aligning `.aw/config/project.json` preview parity and target staging in companion mode was tracked by backlog `o2or8a` (fixed on `main` in commit `2c0a0fe21`; plan `ippuby` retired `not-executed`).
+  - Carrier: o2or8a
+  - Carrier-Evidence: .aw/records/backlog/done/20261117-o2or8a-01-o2or8a-install-project-json-preview-and-staging.backlog.md
 - Marking the existing `tests/test_install_dry_run_noninteractive.py` as `core`. Those tests belong to executed plan `rznd0q`, and changing the core tier's membership and time budget is a separate decision. E-01 and E-02 put the cases this bug needs into the core tier.
   - Carrier-Declined: the new core-marked module covers this bug's regression; tier changes for other plans' tests are outside it.
 - Sibling `qw9i5p` cites this plan's rationale ("both plans edit `agent_workflows/install_wizard.py`") for its `executed:gftvh6` dependency, and its Required tests use the same glob `tests/test_install_wizard*.py`, which matches no file. That file is outside this plan's Scope-Paths (finding F6).

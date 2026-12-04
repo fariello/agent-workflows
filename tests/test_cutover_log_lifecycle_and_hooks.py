@@ -550,14 +550,14 @@ def test_ipd_lifecycle_retire_orchestrator_dirty_log_and_commit(tmp_path: Path) 
     # Dirty companion log (valid uncommitted event append while .ipd.md is clean)
     # must be refused before rollup mutation.
     orch_log = repo / ".aw" / "records" / "meta" / "or0000.jsonl"
-    clean_log_bytes = orch_log.read_text(encoding="utf-8")
+    clean_log_bytes = orch_log.read_bytes()
     meta.append(
         "or0000",
         [{"op": "note", "message": "uncommitted peer note"}],
         project_context=ctx,
         actor=_TEST_ACTOR,
     )
-    assert orch_log.read_text(encoding="utf-8") != clean_log_bytes
+    assert orch_log.read_bytes() != clean_log_bytes
 
     refused = ipd_lifecycle.retire_orchestrator(
         repo, orch_path, "antigravity/gemini", setid="alpha", apply=True
@@ -570,7 +570,7 @@ def test_ipd_lifecycle_retire_orchestrator_dirty_log_and_commit(tmp_path: Path) 
     assert "meta/or0000.jsonl" in refused.message
 
     # Clean companion log allows rollup retirement and commits both moved plan and meta log
-    orch_log.write_text(clean_log_bytes, encoding="utf-8")
+    orch_log.write_bytes(clean_log_bytes)
     retired = ipd_lifecycle.retire_orchestrator(
         repo, orch_path, "antigravity/gemini", setid="alpha", apply=True
     )

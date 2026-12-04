@@ -314,15 +314,16 @@ class TestLivePendingCorpus(unittest.TestCase):
         )
 
         failures = []
-        for p in plan_paths:
-            refusals = plan_readiness.approval_refusals(REPO_ROOT, p)
-            verdict_refusals = [
-                r
-                for r in refusals
-                if "states a verdict that does not clear this plan" in r
-            ]
-            if verdict_refusals:
-                failures.append(f"{p.name}: {verdict_refusals}")
+        with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+            for p in plan_paths:
+                refusals = plan_readiness.approval_refusals(REPO_ROOT, p)
+                verdict_refusals = [
+                    r
+                    for r in refusals
+                    if "states a verdict that does not clear this plan" in r
+                ]
+                if verdict_refusals:
+                    failures.append(f"{p.name}: {verdict_refusals}")
 
         self.assertEqual(
             failures,

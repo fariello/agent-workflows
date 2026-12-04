@@ -830,7 +830,14 @@ class RecordBuilder:
                 rel_dest = candidate.relative_to(records_root.resolve()).as_posix()
             except ValueError:
                 rel_dest = str(destination).replace("\\", "/")
-            abs_dest = records_root / rel_dest
+            display_records_root = records_root
+            try:
+                rel_records = records_root.resolve().relative_to(repo_root.resolve())
+            except ValueError:
+                pass
+            else:
+                display_records_root = repo_root / rel_records
+            abs_dest = display_records_root / rel_dest
         abs_dest.parent.mkdir(parents=True, exist_ok=True)
         create_kwargs: dict[str, Any] = {
             "destination": rel_dest,

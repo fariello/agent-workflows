@@ -1818,7 +1818,7 @@ def redact_public_context(ctx_dict: Dict[str, Any]) -> Dict[str, Any]:
 
 
 _RESOLVE_CTX_CACHE: Dict[
-    tuple, tuple[tuple[tuple[str, Optional[tuple]], ...], ProjectContext]
+    tuple, tuple[tuple[tuple[str, bool, Optional[tuple]], ...], ProjectContext]
 ] = {}
 _RESOLVE_CTX_CACHE_MAX = 128
 
@@ -1826,6 +1826,17 @@ _RESOLVE_CTX_CACHE_MAX = 128
 def _stat_sig(path_str: str) -> Optional[tuple]:
     try:
         st = os.stat(path_str)
+        return (st.st_mode, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+    except OSError:
+        return None
+
+
+def _dir_presence_sig(path_str: str) -> Optional[tuple]:
+    """Watch directory existence, permissions, and identity without invalidating on child writes."""
+    try:
+        st = os.stat(path_str)
+        if (st.st_mode & 0o170000) == 0o040000:
+            return (st.st_mode, st.st_ino)
         return (st.st_mode, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
     except OSError:
         return None
@@ -1856,7 +1867,14 @@ def _clone_project_context(ctx: ProjectContext) -> ProjectContext:
     )
 
 
-def _watched_context_paths(ctx: ProjectContext) -> tuple[str, ...]:
+def _watched_context_paths(ctx: ProjectContext) -> tuple[tuple[str, bool], ...]:
+    """Return ``(path, presence_only)`` watch entries for `_RESOLVE_CTX_CACHE`.
+
+    Config files/dirs and `.git/index` use full stat signatures (`presence_only=False`).
+    Working/record/state directories whose children change on every artifact or SQLite WAL write
+    use `presence_only=True` (`_dir_presence_sig`), since `resolve_project_context` only inspects
+    their existence/readability (while explicitly watching `state/actions/open` with full stat).
+    """
     repo = ctx.target_repo
     aw_home = ctx.effective_aw_home
     pid = ctx.project_id
@@ -1864,27 +1882,27 @@ def _watched_context_paths(ctx: ProjectContext) -> tuple[str, ...]:
         os.environ.get("XDG_CONFIG_HOME") or os.path.join(str(Path.home()), ".config"),
         "agent-workflows",
     )
-    paths = [
-        repo,
-        os.path.join(repo, ".git"),
-        os.path.join(repo, ".git", "index"),
-        os.path.join(repo, ".aw"),
-        os.path.join(repo, ".aw", "config"),
-        os.path.join(repo, ".aw", "config", "project.json"),
-        os.path.join(repo, ".aw", "config", "local.json"),
-        os.path.join(repo, ".aw", "config", "config.json"),
-        os.path.join(repo, ".aw", "config", "policy.json"),
-        os.path.join(repo, _COMPANION_ATTACHMENT_RELPATH),
-        os.path.join(repo, ".aw", "system", "VERSION"),
-        os.path.join(repo, ".agents"),
-        os.path.join(repo, ".agents", "config.json"),
-        os.path.join(repo, ".agents", "workflows", "VERSION"),
-        os.path.join(user_cfg_dir, "config.json"),
-        os.path.join(user_cfg_dir, "profiles"),
-        os.path.join(aw_home, "registry.json"),
-        os.path.join(aw_home, "projects", pid, "config"),
-        os.path.join(aw_home, "projects", pid, "config", "project.json"),
-        os.path.join(aw_home, "projects", pid, "config", "local.json"),
+    entries: List[tuple[str, bool]] = [
+        (repo, True),
+        (os.path.join(repo, ".git"), True),
+        (os.path.join(repo, ".git", "index"), False),
+        (os.path.join(repo, ".aw"), True),
+        (os.path.join(repo, ".aw", "config"), False),
+        (os.path.join(repo, ".aw", "config", "project.json"), False),
+        (os.path.join(repo, ".aw", "config", "local.json"), False),
+        (os.path.join(repo, ".aw", "config", "config.json"), False),
+        (os.path.join(repo, ".aw", "config", "policy.json"), False),
+        (os.path.join(repo, _COMPANION_ATTACHMENT_RELPATH), False),
+        (os.path.join(repo, ".aw", "system", "VERSION"), False),
+        (os.path.join(repo, ".agents"), False),
+        (os.path.join(repo, ".agents", "config.json"), False),
+        (os.path.join(repo, ".agents", "workflows", "VERSION"), False),
+        (os.path.join(user_cfg_dir, "config.json"), False),
+        (os.path.join(user_cfg_dir, "profiles"), False),
+        (os.path.join(aw_home, "registry.json"), False),
+        (os.path.join(aw_home, "projects", pid, "config"), False),
+        (os.path.join(aw_home, "projects", pid, "config", "project.json"), False),
+        (os.path.join(aw_home, "projects", pid, "config", "local.json"), False),
     ]
     dot_git = os.path.join(repo, ".git")
     if os.path.isfile(dot_git):
@@ -1895,42 +1913,44 @@ def _watched_context_paths(ctx: ProjectContext) -> tuple[str, ...]:
                 gd = line[len("gitdir:") :].strip()
                 if not os.path.isabs(gd):
                     gd = os.path.normpath(os.path.join(repo, gd))
-                paths.append(os.path.join(gd, "index"))
+                entries.append((os.path.join(gd, "index"), False))
         except OSError:
             pass
     primary = _linked_worktree_primary(Path(repo))
     if primary is not None:
         primary_str = _canonical_path(primary)
-        paths.extend(
+        entries.extend(
             [
-                os.path.join(primary_str, ".aw", "config"),
-                os.path.join(primary_str, ".aw", "config", "project.json"),
-                os.path.join(primary_str, ".aw", "config", "local.json"),
-                os.path.join(primary_str, ".aw", "config", "config.json"),
-                os.path.join(primary_str, ".aw", "config", "policy.json"),
-                os.path.join(primary_str, _COMPANION_ATTACHMENT_RELPATH),
+                (os.path.join(primary_str, ".aw", "config"), False),
+                (os.path.join(primary_str, ".aw", "config", "project.json"), False),
+                (os.path.join(primary_str, ".aw", "config", "local.json"), False),
+                (os.path.join(primary_str, ".aw", "config", "config.json"), False),
+                (os.path.join(primary_str, ".aw", "config", "policy.json"), False),
+                (os.path.join(primary_str, _COMPANION_ATTACHMENT_RELPATH), False),
             ]
         )
+    state_root = ctx.logical_roots.get(LogicalRoot.STATE.value)
+    if state_root:
+        entries.append((os.path.join(state_root, "actions", "open"), False))
     for p in ctx.logical_roots.values():
         if p:
-            paths.append(p)
+            entries.append((p, True))
     records_root = ctx.logical_roots.get(LogicalRoot.RECORDS.value)
     if records_root:
-        paths.append(os.path.join(records_root, ".git"))
+        entries.append((os.path.join(records_root, ".git"), True))
         comp_git = _companion_parent_git_path(records_root, ctx.records_backend)
         if comp_git is not None:
-            paths.append(comp_git)
+            entries.append((comp_git, True))
     if ctx.physical_classes:
         for p in ctx.physical_classes.values():
             if p:
-                paths.append(p)
-    seen: set[str] = set()
-    unique: List[str] = []
-    for p in paths:
-        if p not in seen:
-            seen.add(p)
-            unique.append(p)
-    return tuple(unique)
+                entries.append((p, True))
+    # Deduplicate: full stat (presence_only=False) wins over presence_only=True.
+    merged: Dict[str, bool] = {}
+    for p, pres_only in entries:
+        if p not in merged or (merged[p] and not pres_only):
+            merged[p] = pres_only
+    return tuple(merged.items())
 
 
 def resolve_project_context(
@@ -1984,7 +2004,10 @@ def resolve_project_context(
         entry = _RESOLVE_CTX_CACHE.get(cache_key)
         if entry is not None:
             watched_sigs, cached_ctx = entry
-            if all(_stat_sig(p) == sig for p, sig in watched_sigs):
+            if all(
+                (_dir_presence_sig(p) if pres_only else _stat_sig(p)) == sig
+                for p, pres_only, sig in watched_sigs
+            ):
                 return _clone_project_context(cached_ctx)
 
     ctx = _resolve_project_context_uncached(
@@ -2003,7 +2026,10 @@ def resolve_project_context(
         if len(_RESOLVE_CTX_CACHE) >= _RESOLVE_CTX_CACHE_MAX:
             _RESOLVE_CTX_CACHE.clear()
         watched = _watched_context_paths(ctx)
-        sigs = tuple((p, _stat_sig(p)) for p in watched)
+        sigs = tuple(
+            (p, pres_only, _dir_presence_sig(p) if pres_only else _stat_sig(p))
+            for p, pres_only in watched
+        )
         _RESOLVE_CTX_CACHE[cache_key] = (sigs, _clone_project_context(ctx))
     return ctx
 

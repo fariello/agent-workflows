@@ -157,6 +157,10 @@ RuntimeStateClass = _derive_str_enum(
     "Closed set of runtime state classes (spec Section 4.1), derived from `layout.py`.",
 )
 
+_RECORD_CLASS_VALUES = frozenset(r.value for r in RecordClass)
+_DURABLE_STATE_CLASS_VALUES = frozenset(d.value for d in DurableStateClass)
+_RUNTIME_STATE_CLASS_VALUES = frozenset(rt.value for rt in RuntimeStateClass)
+
 
 # FINAL `.aw/records/` subpaths (IPD awretrofit Order 07, spec 20260817-3nao8m-01): the durable doc
 # types are FLATTENED out of `docs/` (specs/research/walkthroughs sit directly under `.aw/records/`).
@@ -418,12 +422,14 @@ def resolve_record_path(
     relative_subpath: str = "",
     target_repo: Optional[str] = None,
     aw_home: Optional[str] = None,
+    *,
+    _ctx: Optional[Any] = None,
 ) -> Path:
     """Resolve physical path for a closed record, durable state, or runtime state class (E-01)."""
 
-    is_record = record_class in [r.value for r in RecordClass]
-    is_durable = record_class in [d.value for d in DurableStateClass]
-    is_runtime = record_class in [rt.value for rt in RuntimeStateClass]
+    is_record = record_class in _RECORD_CLASS_VALUES
+    is_durable = record_class in _DURABLE_STATE_CLASS_VALUES
+    is_runtime = record_class in _RUNTIME_STATE_CLASS_VALUES
 
     if not (is_record or is_durable or is_runtime):
         raise InvalidRecordClassError(
@@ -439,7 +445,11 @@ def resolve_record_path(
                 f"Subpath '{relative_subpath}' contains parent traversal '..'."
             )
 
-    ctx = resolve_project_context(target_repo=target_repo, aw_home=aw_home)
+    ctx = (
+        _ctx
+        if _ctx is not None
+        else resolve_project_context(target_repo=target_repo, aw_home=aw_home)
+    )
 
     if is_record:
         base_root = Path(ctx.physical_classes[RootClass.RECORDS.value])
@@ -634,12 +644,12 @@ def resolve_record_read_paths(
     aw_home: Optional[str] = None,
 ) -> List[Path]:
     """Resolve active and retained read paths for a record class with bounded compatibility (E-06)."""
+    ctx = resolve_project_context(target_repo=target_repo, aw_home=aw_home)
     primary = resolve_record_path(
-        record_class, target_repo=target_repo, aw_home=aw_home
+        record_class, target_repo=target_repo, aw_home=aw_home, _ctx=ctx
     )
     paths: List[Path] = [primary]
 
-    ctx = resolve_project_context(target_repo=target_repo, aw_home=aw_home)
     manifest_file = (
         Path(ctx.physical_classes[RootClass.STATE_DURABLE.value])
         / "migrations"

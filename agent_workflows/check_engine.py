@@ -26,6 +26,7 @@ import re as _re
 from collections.abc import Iterable, Sequence
 from pathlib import Path, PurePosixPath
 from typing import (
+    TYPE_CHECKING,
     Any,
     Callable,
     Dict,
@@ -40,7 +41,13 @@ from typing import (
 
 from agent_workflows import artifact_core as _core
 from agent_workflows import artifact_naming as _naming
-from agent_workflows import engine as _engine
+
+if TYPE_CHECKING:
+    from agent_workflows import engine as _engine
+else:
+    from agent_workflows._lazy import lazy_module as _lazy_module
+
+    _engine = _lazy_module("agent_workflows.engine")
 from agent_workflows import (
     ipd_schema as _S,
 )  # low-level; safe (no cycle) - ipddeps ovbnyq
@@ -48,6 +55,25 @@ from agent_workflows import layout
 from agent_workflows import lifecycle_dirs as _LD
 from agent_workflows import record_producers as _rp
 from agent_workflows import run_selection_policy as _rsp
+
+_F = TypeVar("_F", bound=Callable[..., Any])
+
+
+def _with_scan_once(fn: _F) -> _F:
+    @functools.wraps(fn)
+    def _wrapped(*args: Any, **kwargs: Any) -> Any:
+        from agent_workflows import artifact_meta as _meta
+        from agent_workflows import selectors as _sel
+
+        with (
+            _meta.scan_once(),
+            _meta.ephemeral_if_uninitialized(),
+            _sel.scan_once(),
+        ):
+            return fn(*args, **kwargs)
+
+    return _wrapped  # type: ignore[return-value]
+
 
 # Which check kinds each type supports today. "names" = filename-grammar conformity;
 # "content" = front-matter/status/contract; "refs" = reference integrity (via the index drift).
@@ -1434,6 +1460,7 @@ def _load_normalizer():
     return mod
 
 
+@_with_scan_once
 def check_names(
     repo_root: Path,
     record_type: str,
@@ -1599,6 +1626,7 @@ def _walkthrough_requires_id6(filename: str, repo_root: Optional[Path] = None) -
     return m.group(1) >= cutover
 
 
+@_with_scan_once
 def check_content(
     repo_root: Path,
     record_type: str,
@@ -2052,6 +2080,7 @@ def validate_prompt_content(
     return drift
 
 
+@_with_scan_once
 def check_refs(repo_root: Path, record_type: str) -> List[_core.Drift]:
     """Reference integrity. DELEGATES to per-type ``check_drift`` (IPD 3cmnfc E-04): the dangling-
     citation detection for plans and research is delivered by ``plans_index.check_drift`` /
@@ -2178,6 +2207,7 @@ def _parse_setid(text: str):
     return setid, desc
 
 
+@_with_scan_once
 def check_collisions(
     repo_root: Path,
     include_untracked: bool = False,
@@ -2585,6 +2615,7 @@ def scan_lifecycle_placement_conflicts(
     return find_lifecycle_placement_conflicts(records)
 
 
+@_with_scan_once
 def check_lifecycle_placement(
     repo_root: Path,
     include_untracked: bool = False,
@@ -5521,25 +5552,6 @@ def check_push_authorization(repo_root: Path, ack: bool = False) -> List[_core.D
     ]
 
 
-_F = TypeVar("_F", bound=Callable[..., Any])
-
-
-def _with_scan_once(fn: _F) -> _F:
-    @functools.wraps(fn)
-    def _wrapped(*args: Any, **kwargs: Any) -> Any:
-        from agent_workflows import artifact_meta as _meta
-        from agent_workflows import selectors as _sel
-
-        with (
-            _meta.scan_once(),
-            _meta.ephemeral_if_uninitialized(),
-            _sel.scan_once(),
-        ):
-            return fn(*args, **kwargs)
-
-    return _wrapped  # type: ignore[return-value]
-
-
 @_with_scan_once
 def check_type(
     repo_root: Path,
@@ -5981,9 +5993,11 @@ def _meta_records_with_fields(
     out: List[Tuple[Path, Any]] = []
     seen_paths: Set[Path] = set()
     with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
-        res = _meta.query(type=meta_type, project_context=ctx)
+        res = _meta.query(type=meta_type, project_context=ctx, include_fields=True)
         for st in res.rows:
             if not st.path or not st.id6:
+                continue
+            if st.valid == 0 or st.defect:
                 continue
             try:
                 abs_p = _meta.source_path(st.path, records_root, scan_repo)
@@ -6002,12 +6016,8 @@ def _meta_records_with_fields(
                 continue
             if parent_dirs is not None and abs_p.parent.name not in parent_dirs:
                 continue
-            try:
-                full = _meta.read(st.id6, project_context=ctx)
-            except Exception:
-                continue
             seen_paths.add(resolved_p)
-            out.append((abs_p, full))
+            out.append((abs_p, st))
 
     from agent_workflows import lane_containment as _lc
 
@@ -7735,9 +7745,18 @@ def _item_close_date(
             events = []
         dates: List[str] = []
         for ev in events:
-            day = ev.get("observed_day")
-            if not day and ev.get("at"):
-                day = str(ev["at"])[:10]
+            op = ev.get("op")
+            if op == "checkpoint":
+                # Migration checkpoint events carry the migration timestamp in `at`
+                # and the historical record date in `fields.last_history_day`; never
+                # treat the migration timestamp itself as the item's close date.
+                day = (ev.get("fields") or {}).get("last_history_day")
+            elif op == "legacy":
+                day = ev.get("observed_day")
+            else:
+                day = ev.get("observed_day")
+                if not day and ev.get("at"):
+                    day = str(ev["at"])[:10]
             if day:
                 compact = str(day).replace("-", "").strip()
                 if len(compact) >= 8 and compact[:8].isdigit():
@@ -8182,6 +8201,7 @@ def _spec_implementing_date(
     return None
 
 
+@_with_scan_once
 def check_graduation_incomplete(
     repo_root: Path,
     record_type: str = "backlog",
@@ -8342,6 +8362,7 @@ def check_graduation_incomplete(
     return drift
 
 
+@_with_scan_once
 def check_release_gate_consistency(
     repo_root: Path,
     *,
@@ -8635,6 +8656,7 @@ def check_release_gate_consistency(
 _LIVE_BUG_GATE_RULE = "check.live-bug-ungated"
 
 
+@_with_scan_once
 def check_live_bug_gate(repo_root: Path) -> List[_core.Drift]:
     """A LIVE backlog item in the gating work-kind set carrying NO `- Blocks-Release:`.
 
@@ -8769,6 +8791,7 @@ RELEASE_GATE_RULES = (
 )
 
 
+@_with_scan_once
 def check_release_gates(
     repo_root: Path,
     *,
@@ -9771,6 +9794,7 @@ def _review_subject_id_sets(repo_root: Path) -> Dict[str, set]:
         }
 
 
+@_with_scan_once
 def check_review_dangling(repo_root: Path) -> List[_core.Drift]:
     """Flag a `.review.md` whose `- Subject-Id:` does not resolve to any artifact of its declared type.
 
@@ -9884,6 +9908,7 @@ def parse_decision_ids(path_or_root: Path | str) -> Set[str]:
     return set(_DECISION_HEADING_RE.findall(text))
 
 
+@_with_scan_once
 def check_decision_ref_dangling(repo_root: Path) -> List[_core.Drift]:
     """Flag a Gate-Kind: decision ref that does not resolve to any heading in DECISIONS.md.
 
@@ -10138,6 +10163,7 @@ def _iter_live_gate_carriers(
             yield path, kind, ref
 
 
+@_with_scan_once
 def check_gate_ref_dangling(
     repo_root: Path,
     index: Optional[_DepIndex] = None,
@@ -10188,6 +10214,7 @@ def check_gate_ref_dangling(
     return drift
 
 
+@_with_scan_once
 def check_gate_ref_discharged(
     repo_root: Path,
     index: Optional[_DepIndex] = None,
@@ -10246,6 +10273,7 @@ def check_gate_ref_discharged(
 _SPEC_REVIEW_ATTESTATION_RULE = "check.spec-review-unattested"
 
 
+@_with_scan_once
 def check_spec_review_attestation(repo_root: Path) -> List[_core.Drift]:
     """Flag a spec CURRENTLY at `- Status: reviewed` with no conforming review record.
 
@@ -10360,6 +10388,7 @@ def known_spec_ids(repo_root: Path) -> Set[str]:
     return known
 
 
+@_with_scan_once
 def check_from_spec_dangling(repo_root: Path) -> List[_core.Drift]:
     """Flag a plan (or spec) whose `- From-Spec:` does not resolve to an existing spec id6.
 
@@ -10537,6 +10566,7 @@ def parse_cited_spec_ids(
     return cited
 
 
+@_with_scan_once
 def check_plan_spec_link_missing(
     repo_root: Path, include_untracked: bool = False
 ) -> List[_core.Drift]:
@@ -10768,6 +10798,7 @@ def extract_plan_validation_space(plan_text: str) -> str:
     return "\n".join(parts)
 
 
+@_with_scan_once
 def check_spec_criteria_uncovered(
     repo_root: Path,
     include_untracked: bool = False,
@@ -12679,6 +12710,7 @@ def evaluate_durable_carrier(
     return drift
 
 
+@_with_scan_once
 def check_durable_carrier(
     repo_root: Path, include_untracked: bool = False
 ) -> List[_core.Drift]:
@@ -12819,6 +12851,7 @@ def evaluate_carrier_ungated(
     return drift
 
 
+@_with_scan_once
 def check_carrier_ungated(
     repo_root: Path, include_untracked: bool = False
 ) -> List[_core.Drift]:
@@ -12967,6 +13000,7 @@ def evaluate_ipd_lint_diagnostics(
     return drift
 
 
+@_with_scan_once
 def check_ipd_lint_reach(
     repo_root: Path, include_untracked: bool = False
 ) -> List[_core.Drift]:
@@ -13110,6 +13144,7 @@ def check_ipd_lint_reach(
 _ORCH_NOT_REVIEW_READY_RULE = "check.orchestrator-not-review-ready"
 
 
+@_with_scan_once
 def check_orchestrator_not_review_ready(
     repo_root: Path, include_untracked: bool = False
 ) -> List[_core.Drift]:

@@ -588,3 +588,43 @@ def test_read_and_query_accept_crlf_jsonl_log(tmp_path: Path):
     assert state.status == "approved"
     rows = meta.query(project_context=ctx, status="approved")
     assert [r.id6 for r in rows] == ["cr0002"]
+
+
+def test_read_at_accepts_crlf_jsonl_log(tmp_path: Path):
+    """artifact_meta.read_at normalizes CRLF git blobs on Windows core.autocrlf checkouts."""
+    repo_dir = tmp_path / "repo_crlf"
+    repo_dir.mkdir()
+    subprocess.run(["git", "init", "-q"], cwd=repo_dir, check=True)
+    subprocess.run(
+        ["git", "config", "user.email", "test@example.com"], cwd=repo_dir, check=True
+    )
+    subprocess.run(["git", "config", "user.name", "Test"], cwd=repo_dir, check=True)
+    records_root = repo_dir / ".aw" / "records"
+    state_root = repo_dir / ".aw" / "state"
+    records_root.mkdir(parents=True)
+    state_root.mkdir(parents=True)
+    cfg = repo_dir / ".aw" / "config"
+    cfg.mkdir(parents=True)
+    (cfg / "project.json").write_text('{"metadata_schema": 2}\n', encoding="utf-8")
+    ctx = meta.legacy_context(repo_dir)
+
+    log_p = _create_plan_log(records_root, "cr0003", "approved")
+    crlf_bytes = log_p.read_text(encoding="utf-8").replace("\n", "\r\n").encode("utf-8")
+    log_p.write_bytes(crlf_bytes)
+    subprocess.run(
+        ["git", "add", ".aw/records/meta/cr0003.jsonl", ".aw/config/project.json"],
+        cwd=repo_dir,
+        check=True,
+    )
+    subprocess.run(["git", "commit", "-qm", "crlf log"], cwd=repo_dir, check=True)
+
+    # First read (cache miss) and second read (rev_log_states cache hit) both succeed.
+    res1 = meta.read_at("cr0003", "HEAD", project_context=ctx)
+    assert res1.kind == "ok", res1.error
+    assert res1.state is not None and res1.state.status == "approved"
+    assert len(res1.history) == 4
+
+    res2 = meta.read_at("cr0003", ":0:", project_context=ctx)
+    assert res2.kind == "ok", res2.error
+    assert res2.state is not None and res2.state.status == "approved"
+    assert len(res2.history) == 4

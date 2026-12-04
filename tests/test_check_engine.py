@@ -1012,7 +1012,7 @@ class LifecyclePlacementTests(unittest.TestCase):
             (
                 (
                     ".aw/records/research/20260101-demo-01-ddd444-topic.research-report.md",
-                    _RESEARCH_TEXT,
+                    _RESEARCH_TEXT.__func__,
                 ),
             ),
             (),

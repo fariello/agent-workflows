@@ -46,9 +46,14 @@ import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
-from typing import Any, NamedTuple, Optional, Protocol
+from typing import TYPE_CHECKING, Any, NamedTuple, Optional, Protocol
 
-from agent_workflows import runner_shared
+if TYPE_CHECKING:
+    from agent_workflows import runner_shared
+else:
+    from agent_workflows._lazy import lazy_module as _lazy_module
+
+    runner_shared = _lazy_module("agent_workflows.runner_shared")
 
 #: The STABLE ERROR CODE for a missing-input report (spec R3.1, R6.1; re-homed from wtiso_gate by
 #: IPD 38pxaz). Single definition: `MISSING_INPUT_TOKEN_FORM` composes around it, and both the worker

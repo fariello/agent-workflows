@@ -80,8 +80,9 @@ flowchart TD
 
 ## Deferred / out of scope (with reason)
 
-- Aligning `.aw/config/project.json` preview parity and target staging when `git_policies.config_project == "companion-git"` is owned by backlog `o2or8a` and pending plan `ippuby`.
-  - Carrier: ippuby
+- Aligning `.aw/config/project.json` preview parity and target staging when `git_policies.config_project == "companion-git"` was owned by backlog `o2or8a` (fixed on `main` in commit `2c0a0fe21`; plan `ippuby` retired `not-executed`).
+  - Carrier: o2or8a
+  - Carrier-Evidence: .aw/records/backlog/done/20261117-o2or8a-01-o2or8a-install-project-json-preview-and-staging.backlog.md
 - With no `--companion-dir`, the default companion `<repo>.aw/` receives `records/` but no `git init`, identity file, or `.gitignore`, while the preview labels `records` as `companion-git`. This was observed at review and is a different code path (the attach block in `cli.py`) from this preview text, and it is not yet triaged.
   - Carrier-Declined: observation recorded for human triage in the review record; this plan changes preview text only and must not change what the installer writes.
 

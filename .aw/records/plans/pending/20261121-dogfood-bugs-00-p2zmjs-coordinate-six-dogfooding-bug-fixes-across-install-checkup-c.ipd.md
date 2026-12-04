@@ -92,8 +92,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Deferred / out of scope (with reason)
 
-- `.aw/config/project.json` untracked target status and preview parity in `public-target-private-companion` mode is already owned by backlog `o2or8a` and pending plan `ippuby`.
-  - Carrier: ippuby
+- `.aw/config/project.json` untracked target status and preview parity in `public-target-private-companion` mode was tracked by backlog `o2or8a` (fixed on `main` in commit `2c0a0fe21`; plan `ippuby` retired `not-executed`).
+  - Carrier: o2or8a
+  - Carrier-Evidence: .aw/records/backlog/done/20261117-o2or8a-01-o2or8a-install-project-json-preview-and-staging.backlog.md
 
 ## Scope check
 

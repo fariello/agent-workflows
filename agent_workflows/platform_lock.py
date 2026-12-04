@@ -84,9 +84,14 @@ import errno
 import os
 import re
 from pathlib import Path
-from typing import Any, Iterator, Optional, Union
+from typing import TYPE_CHECKING, Any, Iterator, Optional, Union
 
-import filelock
+if TYPE_CHECKING:
+    import filelock
+else:
+    from agent_workflows._lazy import lazy_module as _lazy_module
+
+    filelock = _lazy_module("filelock")
 
 __all__ = [
     "LockBusy",
