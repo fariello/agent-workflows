@@ -4,3 +4,4 @@
 {"actor":{"tool":"aw set"},"append":3,"at":"2026-12-04T15:29:34.108300+00:00","message":"set Item-Dependencies to executed:rk33e8","op":"note","seq":4,"v":1}
 {"actor":{"tool":"aw set"},"append":5,"at":"2026-12-04T15:29:43.886110+00:00","from":"draft","message":"Authored review-ready child plan per Set artifact-ids 2026-12-04 replanning decisions.","op":"transition","seq":5,"to":"to-review","v":1}
 {"actor":{"tool":"aw set"},"append":5,"at":"2026-12-04T15:29:43.886110+00:00","fields":{"from_spec":"2aqq1c"},"op":"set","seq":6,"v":1}
+{"actor":{"tool":"aw set"},"append":7,"at":"2026-12-04T15:54:05.269362+00:00","message":"review note from lqmca6 plan-review round 1: the aw ipd sync '- Id:' backfill mint in ipd_authoring.backfill_plan_ids and ipd_authoring._backfill_id (generate_id6 over global_id6s) is owned by no artifact-ids child (rk33e8 covers run_scaffold only). lqmca6 names s2hrcv as its carrier; absorb it here or decline with a reason.","op":"note","seq":7,"v":1}

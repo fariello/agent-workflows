@@ -1,6 +1,6 @@
 ---
 id: lqmca6
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/lqmca6.jsonl; use `aw show lqmca6`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add dual-format artifact ID support to spec, backlog, authoring, lifecycle, and plan-index readers
@@ -9,7 +9,7 @@ status: to-review
 
 ## Concern
 
-Read and lifecycle helpers in `specs.py`, `backlog.py`, `ipd_authoring.py`, `ipd_lifecycle.py`, `plans_index.py`, `plans_archive.py`, and `plans_refs.py` still reject the current `MNCuVCu-CuVCuMN` artifact ID format (where `M` is an ASCII digit in `1-9`, `N` is an ASCII digit in `0-9`, `Cu` is a lowercase ASCII consonant excluding `l` (`bcdfghjkmnpqrstvwxyz`), and `V` is a lowercase ASCII vowel (`aeiou`), for example `43bim-tox82`, spec `2aqq1c` R1) through six-character `is_valid_id6` / `ID6_RE` checks and `PLAN-[0-9a-z]{6}` regexes.
+Read and lifecycle helpers in `specs.py`, `backlog.py`, `ipd_authoring.py`, `ipd_lifecycle.py`, `plans_index.py`, `plans_archive.py`, and `plans_refs.py` still reject the current `MNCuVCu-CuVCuMN` artifact ID format (where `M` is an ASCII digit in `1-9`, `N` is an ASCII digit in `0-9`, `Cu` is a lowercase ASCII consonant excluding `l` (`bcdfghjkmnpqrstvwxyz`), and `V` is a lowercase ASCII vowel (`aeiou`), for example `43bim-tox82`, spec `2aqq1c` R1) through six-character `is_valid_id6` / `ID6_RE` checks and the `plans_index._PLAN_ID_CITE_RE` `PLAN-[0-9a-z]{6}` citation regex.
 
 ## Scope
 
@@ -27,22 +27,31 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - [ ] E-01 Update read/validation sites in `agent_workflows/specs.py`, `agent_workflows/backlog.py`, and `agent_workflows/ipd_authoring.py` to accept both canonical artifact ID forms via `artifact_core.is_valid_artifact_id` (spec `2aqq1c` R1, R5.1-R5.3, AC-1):
   - `agent_workflows/specs.py`: switch `core.is_valid_id6` to `core.is_valid_artifact_id` in `companion_log_path` (line 373), `read_spec_state` (line 405), `run_migrate` (line 1089), `run_note` (line 1238), and `_existing_spec_ids` (line 1287); leave `run_new` minting/setid logic for Order 14 (`rk33e8`).
-  - `agent_workflows/backlog.py`: switch `core.is_valid_id6` to `core.is_valid_artifact_id` in `companion_log_path` (line 440), `read_item_state` (line 469), `_validate_backlog_fields` (line 569), and `run_check` (line 1792); leave `run_new` minting/setid logic for Order 14 (`rk33e8`).
-  - `agent_workflows/ipd_authoring.py`: switch `_core.ID6_RE.fullmatch` in `_declared_plan_id` (line 363) to `_core.is_valid_artifact_id`; leave `run_scaffold` and backfill minting for Order 14 (`rk33e8`).
+  - `agent_workflows/backlog.py`: switch `core.is_valid_id6` to `core.is_valid_artifact_id` in `companion_log_path` (line 440), `read_item_state` (line 469), `_validate_backlog_fields` (line 569), and `run_check` (line 1792), keeping the rule id `backlog.id-invalid` unchanged and rewording its message "missing/invalid id6" to "missing/invalid artifact id"; leave `run_new` minting/setid logic for Order 14 (`rk33e8`).
+  - `agent_workflows/ipd_authoring.py`: switch `_core.ID6_RE.fullmatch` in `_declared_plan_id` (line 363) to `_core.is_valid_artifact_id`; leave `run_scaffold` minting for Order 14 (`rk33e8`) and leave the `- Id:` backfill mint (`backfill_plan_ids`, `_backfill_id`) unchanged (see `## Deferred / out of scope`). This is the guard `insert_id_line`, `_backfill_id`, and `backfill_plan_ids` use to decide whether a plan already has an Id, so without it `aw ipd sync` could write a second, freshly minted `- Id:` into a plan that already carries `43bim-tox82`.
+  - Every site above keeps strict whole-string validation (`is_valid_artifact_id`, never `normalize_artifact_id_lookup`), because `companion_log_path` and `read_spec_state` / `read_item_state` build `meta/<id>.jsonl` paths from file-supplied text and must not accept case-folded, compact, or whitespace-padded spellings.
   - Depends on: none
-  - Expected outcome: Reading, validating, noting, and checking specs, backlog items, and plans carrying `43bim-tox82` or legacy `id6` succeeds cleanly while rejecting malformed IDs.
+  - Expected outcome: Reading, validating, noting, and checking specs, backlog items, and plans carrying `43bim-tox82` or legacy `id6` succeeds cleanly while rejecting malformed IDs, and `ipd_authoring.insert_id_line` leaves a plan that already declares `43bim-tox82` unchanged (returns `None`).
   - Execution state: pending
 
 - [ ] E-02 Update `agent_workflows/ipd_lifecycle.py`, `agent_workflows/plans_index.py`, `agent_workflows/plans_archive.py`, and `agent_workflows/plans_refs.py` to accept both canonical artifact ID forms (spec `2aqq1c` R1, R4.3, R5.1-R5.3, AC-1, AC-2):
-  - `agent_workflows/ipd_lifecycle.py`: switch `is_valid_id6` to `is_valid_artifact_id` in `_resolve_plan_state` (line 257), `begin` (line 2285), and `is_own_meta_log_path` (line 3416).
-  - `agent_workflows/plans_index.py`: switch `_core.is_valid_id6` to `_core.is_valid_artifact_id` in `plan_entry` (lines 241, 270); update `_PLAN_ID_CITE_RE` (line 383) to `re.compile(rf"\bPLAN-({_core.ARTIFACT_ID_PATTERN})(?!\w)", re.ASCII)` so `PLAN-43bim-tox82` citations match without matching `PLAN-43bim-tox820`.
+  - `agent_workflows/ipd_lifecycle.py`: switch `is_valid_id6` to `is_valid_artifact_id` in `_resolve_plan_state` (line 257), `begin` (line 2285), and `is_own_meta_log_path` (line 3416); reword the `begin` refusal "has no valid 6-char '- Id:' handle" to name a valid artifact Id instead of a 6-char one.
+  - `agent_workflows/plans_index.py`: switch `_core.is_valid_id6` to `_core.is_valid_artifact_id` in `plan_entry` (lines 241, 270) and reword the `id-invalid` drift message "is not a 6-char base36 token" to name both accepted forms; update `_PLAN_ID_CITE_RE` (line 383) to `re.compile(rf"\bPLAN-({_core.ARTIFACT_ID_PATTERN})(?!\w)", re.ASCII)` so `_plan_cite_matcher` matches `PLAN-43bim-tox82` without matching `PLAN-43bim-tox820`. Note: `_plan_cite_matcher` has no caller today; the live dangling-citation path in `check_drift` uses `artifact_refs.make_cite_matcher("PLAN")` (dual-format via Order 01 `k4c3jb`) against `current_ids` built from `plan_entry`, so the `plan_entry` fix is what stops a cited `PLAN-43bim-tox82` from being reported as a dangling citation.
   - `agent_workflows/plans_archive.py`: switch `_core.is_valid_id6` in `plan_shard_move` (line 162) to `_core.is_valid_artifact_id`.
   - `agent_workflows/plans_refs.py`: switch `_core.is_valid_id6` in `_read_id` (line 57) and `_find_plan_by_id` (line 61) to `_core.is_valid_artifact_id`.
   - Depends on: E-01
   - Expected outcome: Plan `begin`/`finalize` state resolution, own-meta-log detection, plan indexing/citation scanning, weekly archival moves, and ID lookup handle both `43bim-tox82` and legacy `id6`.
   - Execution state: pending
 
-- [ ] E-03 Add behavioral core tests in `tests/test_artifact_id_lifecycle_readers.py` (`pytestmark = pytest.mark.core`, fast in-process, zero `inspect`/`ast` checks per `GUIDING_PRINCIPLES.md` P16) exercising `43bim-tox82`, legacy `id6`, and malformed-ID rejections across the seven updated reader modules (`specs`, `backlog`, `ipd_authoring`, `ipd_lifecycle`, `plans_index`, `plans_archive`, and `plans_refs`) (spec `2aqq1c` R1, R4.3, R5.1-R5.3, AC-1, AC-2).
+- [ ] E-03 Add behavioral core tests in `tests/test_artifact_id_lifecycle_readers.py` (`pytestmark = pytest.mark.core`, fast in-process, zero `inspect`/`ast` checks per `GUIDING_PRINCIPLES.md` P16) exercising `43bim-tox82`, legacy `id6`, and malformed-ID rejections across the seven updated reader modules (`specs`, `backlog`, `ipd_authoring`, `ipd_lifecycle`, `plans_index`, `plans_archive`, and `plans_refs`) (spec `2aqq1c` R1, R4.3, R5.1-R5.3, AC-1, AC-2). Build fixtures in `tmp_path` record trees; cover at minimum:
+  - `specs.companion_log_path` / `specs.read_spec_state` and `backlog.companion_log_path` / `backlog.read_item_state` resolve `meta/43bim-tox82.jsonl` and `meta/<legacy id6>.jsonl`, and return `None` / no state for the malformed AC-1 spellings `03bim-tox82`, `43lim-tox82`, `43BIM-TOX82`, `43bimtox82`, and `43bim-tox82\n`.
+  - `backlog._validate_backlog_fields` emits no `backlog.id-invalid` drift for `43bim-tox82` or a legacy `id6`, and emits it for `43BIM-TOX82`.
+  - `ipd_authoring._declared_plan_id` returns `43bim-tox82`, and `ipd_authoring.insert_id_line` returns `None` for a plan already declaring it.
+  - `ipd_lifecycle._resolve_plan_state` loads the state from `meta/43bim-tox82.jsonl`; `ipd_lifecycle.begin` on a `tmp_path` git repository whose plan declares `43bim-tox82` does not return the invalid-Id refusal (it may still refuse at a later, unrelated check), and does return it for a plan declaring `43BIM-TOX82`.
+  - `ipd_lifecycle.is_own_meta_log_path(".aw/records/meta/43bim-tox82.jsonl", <plan rel>, plan_id="43bim-tox82")` is `True`, is `False` for another plan's log, and is `False` for `plan_id="43BIM-TOX82"`.
+  - `plans_index.plan_entry` returns `plan_id == "43bim-tox82"` with no `id-invalid` drift; `plans_index._plan_cite_matcher` extracts `43bim-tox82` from `PLAN-43bim-tox82,` and nothing from `PLAN-43bim-tox820`.
+  - `plans_archive.plan_shard_move` on a terminal-root plan (for example under `executed/`) declaring `43bim-tox82`, called with `_states={}` so the text-fallback branch runs, returns a `ShardMove` whose `plan_id` is `43bim-tox82`; `plans_refs._find_plan_by_id` returns the `43bim-tox82` plan and returns `None` for `43BIM-TOX82`.
+  - Each module also keeps one legacy-`id6` case passing, so the change is proven additive (spec `2aqq1c` R5.2).
   - Depends on: E-02
   - Expected outcome: All tests in `tests/test_artifact_id_lifecycle_readers.py` pass deterministically under the `core` tier.
   - Execution state: pending
@@ -62,7 +71,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 | Finding | Evidence | Impact on this plan |
 | --- | --- | --- |
-| Seven spec/backlog/lifecycle/plan-index modules reject `id10` on read and lookup | `specs.read_spec_state`, `backlog.read_item_state`, `ipd_authoring._declared_plan_id`, `ipd_lifecycle.is_own_meta_log_path`, `plans_index._PLAN_ID_CITE_RE`, `plans_archive.plan_shard_move`, `plans_refs._find_plan_by_id` | Switch all seven modules' read/validation sites to `artifact_core` dual-format helpers while keeping minting unchanged |
+| Seven spec/backlog/lifecycle/plan-index modules reject current-format (`MNCuVCu-CuVCuMN`) IDs on read and lookup | `specs.read_spec_state`, `backlog.read_item_state`, `ipd_authoring._declared_plan_id`, `ipd_lifecycle.is_own_meta_log_path`, `plans_index._PLAN_ID_CITE_RE`, `plans_archive.plan_shard_move`, `plans_refs._find_plan_by_id` | Switch all seven modules' read/validation sites to `artifact_core` dual-format helpers while keeping minting unchanged |
 
 ## Proposed changes (ordered, validatable)
 
@@ -81,17 +90,19 @@ flowchart TD
 
 - Prompt, research, set-record, status, and meta CLI read sites: owned by Order 09 (`99gqto`).
   - Carrier: 99gqto
-- Minting and mnemonic `<setid>` enforcement in `specs.py`, `backlog.py`, and `ipd_authoring.py`: owned by Order 14 (`rk33e8`).
+- Minting and mnemonic `<setid>` enforcement in `specs.run_new`, `backlog.run_new`, and `ipd_authoring.run_scaffold`: owned by Order 14 (`rk33e8`).
   - Carrier: rk33e8
+- The `aw ipd sync` `- Id:` backfill mint in `ipd_authoring.backfill_plan_ids` and `ipd_authoring._backfill_id` (`_core.generate_id6` over `_core.global_id6s`): no Set child names it today (`rk33e8` covers `run_scaffold` only; `s2hrcv` covers five other minters). Minting is outside this reader plan, and the gap was recorded on `s2hrcv` (the "remaining minters" child) by a same-status note for its review to absorb or decline.
+  - Carrier: s2hrcv
 
 ## Scope check
 
 - Over-scope: none. Bounded to 8 work files (7 production modules + 1 test file); issuance remains legacy `id6`.
-- Under-scope: none. Every read/validation site across these seven modules is covered.
+- Under-scope: none. Every `is_valid_id6` / `ID6_RE` / `[0-9a-z]{6}` read or validation site across these seven modules is covered (re-derive at execution with `rg -n "is_valid_id6|ID6_RE|\[0-9a-z\]\{6\}" <the 7 modules>`, which must then report no match). The `_core.global_id6s` / `_core.generate_id6` calls in `ipd_authoring.backfill_plan_ids`, `ipd_authoring._backfill_id`, and the `_backfill_id` caller in the `aw ipd sync` path are mint sites and are not changed here (see `## Deferred / out of scope`).
 
 ## Required tests / validation
 
-- `python3 -m pytest -v tests/test_artifact_id_lifecycle_readers.py tests/test_specs_verbs.py tests/test_backlog.py tests/test_ipd_authoring.py tests/test_ipd_lifecycle_cli.py tests/test_plans_index.py`
+- `python3 -m pytest -v tests/test_artifact_id_lifecycle_readers.py tests/test_specs_verbs.py tests/test_backlog.py tests/test_backlog_log_format.py tests/test_ipd_authoring.py tests/test_ipd_lifecycle_cli.py tests/test_begin_dirty_gate_scope.py tests/test_plans_index.py tests/test_plans_archive.py tests/test_readers_record_modules.py` (regression coverage for existing legacy-`id6` behavior in every touched module: `test_backlog_log_format.py` pins `backlog.id-invalid`, `test_begin_dirty_gate_scope.py` drives `ipd_lifecycle.begin`, `test_plans_archive.py` drives `plans_archive`, and `test_readers_record_modules.py` drives `plans_refs._find_plan_by_id`)
 - `ruff check` and `ruff format --check` on `agent_workflows/specs.py`, `agent_workflows/backlog.py`, `agent_workflows/ipd_authoring.py`, `agent_workflows/ipd_lifecycle.py`, `agent_workflows/plans_index.py`, `agent_workflows/plans_archive.py`, `agent_workflows/plans_refs.py`, and `tests/test_artifact_id_lifecycle_readers.py`
 - `python3 -m mypy agent_workflows`
 - `aw check-local-leaks`
@@ -110,12 +121,12 @@ None blocking.
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result (which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: paste passing output from `python3 -m pytest -v tests/test_specs_verbs.py tests/test_backlog.py tests/test_ipd_authoring.py` plus test nodes in `tests/test_artifact_id_lifecycle_readers.py` proving `specs`, `backlog`, and `ipd_authoring._declared_plan_id` read and validate `43bim-tox82` and legacy `id6` while rejecting malformed IDs (spec `2aqq1c` R1, R5.1-R5.3, AC-1).
+  - Required evidence: paste passing output from `python3 -m pytest -v tests/test_specs_verbs.py tests/test_backlog.py tests/test_backlog_log_format.py tests/test_ipd_authoring.py` plus test nodes in `tests/test_artifact_id_lifecycle_readers.py` proving `specs`, `backlog`, and `ipd_authoring._declared_plan_id` read and validate `43bim-tox82` and legacy `id6` while rejecting the malformed AC-1 spellings listed in E-03, and proving `ipd_authoring.insert_id_line` returns `None` for a plan already declaring `43bim-tox82` (spec `2aqq1c` R1, R5.1-R5.3, AC-1).
   - Observed evidence:
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: paste passing output from `python3 -m pytest -v tests/test_ipd_lifecycle_cli.py tests/test_plans_index.py` plus test nodes in `tests/test_artifact_id_lifecycle_readers.py` proving `ipd_lifecycle` (`_resolve_plan_state`, `begin`, `is_own_meta_log_path`), `plans_index` (`plan_entry`, `PLAN-43bim-tox82`), `plans_archive.plan_shard_move`, and `plans_refs._find_plan_by_id` work for both formats (spec `2aqq1c` R1, R4.3, R5.1-R5.3, AC-1, AC-2).
+  - Required evidence: paste passing output from `python3 -m pytest -v tests/test_ipd_lifecycle_cli.py tests/test_begin_dirty_gate_scope.py tests/test_plans_index.py tests/test_plans_archive.py tests/test_readers_record_modules.py` plus test nodes in `tests/test_artifact_id_lifecycle_readers.py` proving `ipd_lifecycle` (`_resolve_plan_state`, `begin`, `is_own_meta_log_path`), `plans_index` (`plan_entry`, `_plan_cite_matcher` on `PLAN-43bim-tox82` versus `PLAN-43bim-tox820`), `plans_archive.plan_shard_move`, and `plans_refs._find_plan_by_id` work for both formats and reject `43BIM-TOX82` (spec `2aqq1c` R1, R4.3, R5.1-R5.3, AC-1, AC-2).
   - Observed evidence:
   - Result: pending
 
