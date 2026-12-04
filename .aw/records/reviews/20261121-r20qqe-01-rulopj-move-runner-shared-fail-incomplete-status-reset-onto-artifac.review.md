@@ -78,3 +78,78 @@ AW-TIER: standard
 | ID | Question | Chosen | Alternatives considered | Basis | Reversible |
 |---|---|---|---|---|---|
 | D-1 | How should `run_review_sequence._fail_incomplete` classify backward transitions and stale `Approval` cleanup before calling `artifact_meta.append`? | Normalize `cur_status = (doc_c.meta_fields.get("Status") or "").strip().lower()`, consult `(cur_status, "to-review") in ipd_lifecycle._LEGAL_BACKWARD_EDGES` to unset `"readiness"`, and unset `"approval"` whenever `cur_status == "approved"` or `bool(doc_c.meta_fields.get("Approval"))`, importing `artifact_core` and `artifact_meta` inside `run_review_sequence`. | Hardcode `cur_status in ("reviewed", "approved", "auto-approved")` without `.lower()` and nest `Approval` cleanup inside that branch (rejected: duplicates `_LEGAL_BACKWARD_EDGES` against `status_set.py:1090`, misses mixed-case legacy values, and leaves stale `Approval` bullets on non-backward resets). | `agent_workflows/ipd_lifecycle.py::_LEGAL_BACKWARD_EDGES:1167-1179`, `agent_workflows/status_set.py:1090,1862-1872`, `agent_workflows/artifact_meta.py::_check_owned_fields:6088-6145` | yes |
+
+## Round 2
+
+This re-review ran at local HEAD `49076ed9b` (after executed plans `k6nukd` on 2026-11-24 and `cxxmyv` on 2026-12-03, and the 2026-12-04 stale-review demotion of `rulopj` from `approved` to `to-review`) in an isolated review-sweep lane worktree. The target plan `.aw/records/plans/pending/20261119-r20qqe-01-rulopj-move-runner-shared-fail-incomplete-status-reset-onto-artifac.ipd.md` was committed and clean at turn start, so no pre-review snapshot commit was needed. Before review, `aw ipd lint --phase author --agent` returned `clean` (exit 0, 0 errors, 0 warnings, 2 non-blocking `IPD-C802` info advisories on boilerplate prose).
+
+The central result: **`REJECT - NEEDS REPLAN`** (`readiness: no-go`). The entire production defect and pre-cutover work `rulopj` describes was already completed by executed plans `k6nukd` (commit `46809aebc9ff38398fefb6e3287ec407f1a6dde7`, 2026-11-24) and `cxxmyv` (commit `5079765c04cb271cb32a368f6b923288d018fd23`, 2026-12-03). The legacy `re.sub(r"(?m)^- Status:.*$", ...)` writer is gone from `agent_workflows/runner_shared.py::run_review_sequence._fail_incomplete`, every Phase-B symbol `rulopj` prescribes (`artifact_meta.LegacyTarget`, `artifact_meta.LegacyRender`, `write_legacy`, `restore_legacy_snapshot`) was deleted in the metadata-v2 cutover, and a `@pytest.mark.core` behavioral regression test on both hosts already lives at `tests/test_runner_shared.py::ReviewSequenceIncompleteStatusRestoreTests`. Because the plan is fundamentally obsolete and cannot be repaired with bounded edits, no edits were applied to the plan body.
+
+AW-TIER: standard
+
+### Step T
+
+- Checked: the five tier questions in `steps/t-tier.md` against `aw show rulopj --history` and the plan body.
+
+1. No: `rulopj` targeted an internal rollback helper (`agent_workflows/runner_shared.py::run_review_sequence._fail_incomplete`) without changing any CLI option, output format, file format, or spec contract.
+2. No: touches only the incomplete-review status-reset path in `agent_workflows/runner_shared.py` and tests in `tests/test_review_sequence_runner.py`, with no private-data, commit, worktree-isolation, merge-to-main, or sandbox code.
+3. No: 3 E-items in 1 task group across 1 production file and 1 test file.
+4. Yes: `scope_paths` in `.aw/records/meta/rulopj.jsonl` lists `agent_workflows/runner_shared.py`, `tests/test_review_sequence_runner.py`, and this plan file.
+5. Yes: `run_review_sequence._fail_incomplete` is the rollback/cleanup path for failed multi-step reviews on both hosts; executing `rulopj` as written would reference deleted `artifact_meta` Phase-B APIs (`LegacyTarget`, `LegacyRender`) and fail at runtime or violate post-cutover log-first metadata semantics.
+
+AW-TIER: standard
+
+### Step R1
+
+- Checked: `agent_workflows/runner_shared.py::run_review_sequence` (34920-35360) and `_fail_incomplete` (35274-35323); git history of `_fail_incomplete` (`46809aebc9ff38398fefb6e3287ec407f1a6dde7` from `k6nukd` and `5079765c04cb271cb32a368f6b923288d018fd23` from `cxxmyv`); `agent_workflows/artifact_meta.py` (`append` at 7983, `legacy_context` at 7775, and 0 occurrences of `LegacyTarget`, `LegacyRender`, `write_legacy`, `restore_legacy_snapshot`); `rg` audit of the `9o83cr` E-14 regex on `agent_workflows/runner_shared.py` (0 hits in `_fail_incomplete`, only 6 unrelated Open Questions block hits at 23026-23074); `tests/test_runner_shared.py::ReviewSequenceIncompleteStatusRestoreTests` (6382-6476); `tests/test_review_sequence_runner.py`; backlog `r20qqe` (status `graduated`); executed plans `k6nukd`, `cxxmyv`, `9o83cr`, `2k5t16`, `y97k46`, `k3hb06`; and `git grep -E 'rulopj|r20qqe' .aw/records/plans/pending/` (zero other pending plans depend on `rulopj`).
+- Found `PR-001` (`BLOCKER`, `REPLAN`): the `re.sub` bypass was already eliminated by `k6nukd` and migrated to metadata-v2 by `cxxmyv`, and every Phase-B symbol (`LegacyTarget`, `LegacyRender`, `write_legacy`, `restore_legacy_snapshot`) and inline bullet mechanism `rulopj` specifies has been deleted from the codebase.
+
+### Step R2
+
+- Checked: E/V executability (`E-01`..`E-03`, `V-01`..`V-03`), `scope_paths`, `item_dependencies`, and `## Deferred / out of scope`.
+- Every E-item and V-item is unexecutable at HEAD `49076ed9b`: `E-01`/`V-01` attempt to replace a removed `re.sub` statement using deleted symbols (`LegacyTarget`, `LegacyRender`) and obsolete `artifact_meta.append` keyword arguments (`legacy_render`, `repo_root`, `from_status`) to strip retired inline bullets; `E-02`/`V-02` assert calls with deleted `LegacyTarget`/`LegacyRender`; `E-03`/`V-03` depend on `E-01`/`E-02`. `## Deferred / out of scope` cites `- Carrier: cxxmyv`, which is already `executed`.
+
+### Step R3
+
+- Checked (full form): executing `rulopj` as written would crash on missing `artifact_meta.LegacyTarget` / `LegacyRender`, and naively re-implementing it to append `transition`/`unset` events inside `_fail_incomplete` would contradict the metadata-v2 invariant at `agent_workflows/runner_shared.py:35313-35315` (status lives in `meta/<id6>.jsonl`; `_fail_incomplete` restores `baseline_meta_log_bytes` when `review_steps` is empty and re-renders only the two-key YAML in-file mirror from the log's state via `artifact_meta.apply_in_file_mirror` and `artifact_core.atomic_write`). Current HEAD already upholds data integrity and atomic writes.
+
+### Step R4
+
+- Checked: correctness, anti-regression, testing, and replacement shape. `tests/test_runner_shared.py::ReviewSequenceIncompleteStatusRestoreTests::test_review_sequence_incomplete_restores_to_review_on_both_hosts` (6382-6476, under module-level `pytestmark = pytest.mark.core`) already exercises incomplete review sequences on both `oc` and `agy`, verifying stale YAML mirror restoration from the log, preservation of quoted `- Status: approved` body prose, and `review_outcome == "incomplete"`.
+- Minimum shape of a sound replacement (`steps/_findings.md` 2.4): **no replacement plan is needed** because `k6nukd` and `cxxmyv` already satisfied backlog `r20qqe`. Recommended action (strength: `very strong`): retire `rulopj` as `superseded` (`aw ipd set superseded rulopj --by-human --message "Superseded by executed plans k6nukd (46809aebc) and cxxmyv (5079765c0)"`) and close backlog `r20qqe` as `done`. Only if the maintainer separately wants extra post-cutover coverage of `_fail_incomplete` (for example, verifying mirror re-rendering when `review_steps` is non-empty and a restored intermediate snapshot carries a stale YAML mirror) should a small, newly scoped test-only plan be authored against `artifact_meta.read` and `artifact_meta.apply_in_file_mirror`.
+
+### Step S5
+
+- Checked: `OQ-01` (`Blocking: no`, `Status: resolved`) is moot because `cxxmyv` deleted both `restore_legacy_snapshot` and `LegacyTarget`/`LegacyRender`. `PR-001` carries `Decision: REPLAN`, which `agent_workflows/check_engine.py:11605-11612` deliberately excludes from `check.review-finding-unescalated` (while `agent_workflows/review_findings.py::subject_gating_blocks` still blocks approval and execution). No blocking question is added to the plan, and no human answer is required to complete this `REJECT - NEEDS REPLAN` verdict.
+
+### Step S6
+
+- Checked: plan body left unchanged (superseded pre-cutover plan cannot be repaired with bounded edits); review record updated with Round 2 `REJECT - NEEDS REPLAN` and `no-go` readiness.
+- AW-REVIEW: DONE
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| PR-001 | BLOCKER | IN-SCOPE | R1 / R2 / R4 Superseded pre-cutover plan targeting deleted APIs | `agent_workflows/runner_shared.py:35274-35323` `run_review_sequence._fail_incomplete`; git commits `46809aebc` (`k6nukd`) and `5079765c0` (`cxxmyv`); `agent_workflows/artifact_meta.py:7983` `append` (0 occurrences of `LegacyTarget`, `LegacyRender`, `write_legacy`, `restore_legacy_snapshot`); `tests/test_runner_shared.py:6382-6476` `ReviewSequenceIncompleteStatusRestoreTests` | The `re.sub` status-reset bypass in `run_review_sequence._fail_incomplete` was already removed by executed plan `k6nukd` (with core regression coverage on both hosts in `tests/test_runner_shared.py`) and migrated to metadata-v2 by executed plan `cxxmyv`. Every Phase-B API (`LegacyTarget`, `LegacyRender`, `legacy_render=...`, `from_status=...`) and inline bullet mechanism `rulopj` prescribes has been deleted, making `E-01`..`E-03` and `V-01`..`V-03` unexecutable and obsolete. | C:High; U:High; S:Medium; F:High; Overall:High | REPLAN | Retire `rulopj` as `superseded` (citing executed plans `k6nukd` and `cxxmyv`) and mark backlog `r20qqe` `done`; only author a new narrow test-only plan if additional post-cutover snapshot-mirror test cases are desired. Recommendation strength: very strong. |
+
+### Decisions
+
+| ID | Question | Chosen | Alternatives considered | Basis | Reversible |
+| --- | --- | --- | --- | --- | --- |
+
+### Proofreading
+
+Checked the plan against `.aw/system/workflows/technical-writing/technical-writing.md`. Because the entire plan is obsolete and rejected (`PR-001`, `REPLAN`), no wording edits were applied to the plan body.
+
+#### Changes
+
+| Location | Old text summary | New text summary | Reason |
+| --- | --- | --- | --- |
+| (none) | Plan body left unchanged | Plan body left unchanged | Rejected as superseded (`PR-001`, `REPLAN`) |
+
+#### Issues
+
+| ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
+| --- | --- | --- | --- | --- | --- |
+| PI-01 | Whole plan (`rulopj`) and backlog `r20qqe` | Work was already delivered by executed plans `k6nukd` and `cxxmyv`; maintainer must choose lifecycle disposition | Confirm whether to retire `rulopj` as `superseded` and mark `r20qqe` `done`, or author a separate post-cutover test-only plan | Retire `rulopj` as `superseded` (citing `k6nukd` and `cxxmyv`) and mark `r20qqe` `done` | very strong |
