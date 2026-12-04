@@ -577,6 +577,12 @@ def test_ac42_corpus_shapes_end_to_end_migration(
     ctx = artifact_meta.legacy_context(repo)
     q = artifact_meta.query(project_context=ctx)
     assert not q.incomplete
+    readme_rows = [r for r in q.rows if r.path and Path(r.path).name == "README.md"]
+    assert readme_rows == [], f"Unexpected README.md rows in {shape}: {readme_rows}"
+    if shape == "legacy_agents_layout":
+        assert (records_root / "plans" / "README.md").is_file()
+        assert [r for r in q.rows if r.id_derived] == []
+        assert len(q.rows) == EXPECTED_RECORD_COUNTS["legacy_agents_layout"]
     log_rows = [r for r in q.rows if not r.id_derived]
     assert len(log_rows) == EXPECTED_RECORD_COUNTS[shape]
     log_by_id = {r.id6: r for r in log_rows}

@@ -552,3 +552,147 @@ def test_check_freshness_purges_existing_excluded_dir_rows_from_files_table(
     finally:
         conn.close()
     assert remaining == []
+
+
+def test_check_freshness_skips_readme_in_records_root_and_record_subdirs(
+    tmp_path: Path,
+):
+    records_root = tmp_path / "records"
+    state_root = tmp_path / "state"
+    records_root.mkdir()
+    state_root.mkdir()
+    ctx = type(
+        "Ctx", (), {"logical_roots": {"records": records_root, "state": state_root}}
+    )()
+
+    _create_sample_record(records_root, "rdm001", "approved")
+    plan_mirror = records_root / "plans" / "pending" / "rdm001.ipd.md"
+    plan_mirror.parent.mkdir(parents=True, exist_ok=True)
+    plan_mirror.write_text(
+        meta.render_in_file_mirror("rdm001", "ipd", "approved") + "\n# Real Plan\n",
+        encoding="utf-8",
+    )
+
+    root_readme = records_root / "README.md"
+    root_readme.write_text("# Records Root\n", encoding="utf-8")
+    plans_readme = records_root / "plans" / "README.md"
+    plans_readme.write_text("# Plans Directory\n", encoding="utf-8")
+
+    conn = meta.open_cache(records_root, state_root)
+    try:
+        meta.check_freshness(conn, records_root, project_context=ctx)
+        readme_files = conn.execute(
+            "SELECT path FROM files WHERE path IN (?, ?)",
+            ("README.md", "plans/README.md"),
+        ).fetchall()
+        readme_artifacts = conn.execute(
+            "SELECT id6, path FROM artifacts WHERE path IN (?, ?)",
+            ("README.md", "plans/README.md"),
+        ).fetchall()
+        real_artifacts = conn.execute("SELECT id6 FROM artifacts").fetchall()
+    finally:
+        conn.close()
+
+    assert readme_files == []
+    assert readme_artifacts == []
+    assert real_artifacts == [("rdm001",)]
+
+    q = meta.query(project_context=ctx)
+    assert [st.id6 for st in q] == ["rdm001"]
+    assert all(not (st.path and Path(st.path).name == "README.md") for st in q)
+
+
+def test_check_freshness_evicts_preexisting_readme_rows_while_file_stays_on_disk(
+    tmp_path: Path,
+):
+    records_root = tmp_path / "records"
+    state_root = tmp_path / "state"
+    records_root.mkdir()
+    state_root.mkdir()
+    ctx = type(
+        "Ctx", (), {"logical_roots": {"records": records_root, "state": state_root}}
+    )()
+
+    _create_sample_record(records_root, "rdm002", "draft")
+    plans_readme = records_root / "plans" / "README.md"
+    plans_readme.parent.mkdir(parents=True, exist_ok=True)
+    plans_readme.write_text("# Plans Directory\n", encoding="utf-8")
+    old_mtime = plans_readme.stat().st_mtime - 60
+    os.utime(plans_readme, (old_mtime, old_mtime))
+
+    # Populate cache first, then inject stale pre-fix rows for an on-disk plans/README.md.
+    assert [st.id6 for st in meta.query(project_context=ctx)] == ["rdm002"]
+    db_path = state_root / "index.db"
+    conn = sqlite3.connect(str(db_path))
+    try:
+        st = plans_readme.stat()
+        conn.execute(
+            "INSERT OR REPLACE INTO files (path, file_role, id6, size, mtime_ns, content_digest, loaded_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (
+                "plans/README.md",
+                "artifact",
+                "zmb001",
+                st.st_size,
+                st.st_mtime_ns,
+                "deadbeef",
+                "2026-01-01T00:00:00Z",
+            ),
+        )
+        conn.execute(
+            "INSERT OR REPLACE INTO artifacts (id6, type, path, status, valid, id_derived) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            ("zmb001", "ipd", "plans/README.md", None, 1, 1),
+        )
+        conn.execute(
+            "INSERT OR REPLACE INTO ipd (id6, status, path) VALUES (?, ?, ?)",
+            ("zmb001", None, "plans/README.md"),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    # Freshness check must evict both files and artifacts rows while plans/README.md remains on disk.
+    cache_conn = meta.open_cache(records_root, state_root)
+    try:
+        meta.check_freshness(cache_conn, records_root, project_context=ctx)
+        remaining_files = cache_conn.execute(
+            "SELECT path FROM files WHERE path = ?", ("plans/README.md",)
+        ).fetchall()
+        remaining_artifacts = cache_conn.execute(
+            "SELECT id6, path FROM artifacts WHERE id6 = ? OR path = ?",
+            ("zmb001", "plans/README.md"),
+        ).fetchall()
+        remaining_ipd = cache_conn.execute(
+            "SELECT id6 FROM ipd WHERE id6 = ?", ("zmb001",)
+        ).fetchall()
+    finally:
+        cache_conn.close()
+
+    assert plans_readme.exists()
+    assert remaining_files == []
+    assert remaining_artifacts == []
+    assert remaining_ipd == []
+
+    # Subsequent queries must continue returning only real records with zero stale rows.
+    for _ in range(2):
+        q = meta.query(project_context=ctx)
+        assert [st.id6 for st in q] == ["rdm002"]
+
+    verify_conn = sqlite3.connect(str(db_path))
+    try:
+        assert (
+            verify_conn.execute(
+                "SELECT path FROM files WHERE path = ?", ("plans/README.md",)
+            ).fetchall()
+            == []
+        )
+        assert (
+            verify_conn.execute(
+                "SELECT id6 FROM artifacts WHERE id6 = ? OR path = ?",
+                ("zmb001", "plans/README.md"),
+            ).fetchall()
+            == []
+        )
+    finally:
+        verify_conn.close()
