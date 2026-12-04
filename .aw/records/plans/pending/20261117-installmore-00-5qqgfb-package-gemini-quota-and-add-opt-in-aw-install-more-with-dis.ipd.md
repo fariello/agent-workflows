@@ -1,6 +1,6 @@
 ---
 id: 5qqgfb
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/5qqgfb.jsonl; use `aw show 5qqgfb`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Package gemini-quota and add opt-in aw install more with discovery tip
@@ -27,12 +27,12 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - [ ] E-01 CONFIRM z403j4 REACHED executed
   - Depends on: none
-  - Expected outcome: `20261117-installmore-01-z403j4-add-gemini-quota-cli-module-and-behavioral-tests-to-agent-wo.ipd.md` (Order 01) is in `.aw/records/plans/executed/` with `Status: executed`, providing `agent_workflows/gemini_quota.py` and `tests/test_gemini_quota.py`.
+  - Expected outcome: `20261117-installmore-01-z403j4-add-gemini-quota-cli-module-and-behavioral-tests-to-agent-wo.ipd.md` (Order 01) is in `.aw/records/plans/executed/` with `status: executed`, providing `agent_workflows/gemini_quota.py` and `tests/test_gemini_quota.py`.
   - Execution state: pending
 
 - [ ] E-02 CONFIRM 58isyp REACHED executed
   - Depends on: E-01
-  - Expected outcome: `20261117-installmore-02-58isyp-add-aw-install-more-opt-in-companion-installer-and-discovery.ipd.md` (Order 02) is in `.aw/records/plans/executed/` with `Status: executed`, providing `aw install more`, the opt-in prompt, the `aw install` discovery tip, docs, and tests.
+  - Expected outcome: `20261117-installmore-02-58isyp-add-aw-install-more-opt-in-companion-installer-and-discovery.ipd.md` (Order 02) is in `.aw/records/plans/executed/` with `status: executed`, providing `aw install more` (`gemini-quota` and `agy-quota` launchers), the opt-in prompt, the `aw install` discovery tip, docs, and tests.
   - Execution state: pending
 
 ## Child IPDs, sequence, and dependencies
@@ -53,7 +53,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Deferred / out of scope (with reason)
 
-- Unattended default installation without user consent, dotfile RC modification, and additional extras beyond `gemini-quota`: handled or explicitly deferred by `58isyp`.
+- Unattended default installation without user consent, dotfile RC modification, and additional extras beyond `gemini-quota` and its `agy-quota` alias: handled or explicitly deferred by `58isyp`.
   - Carrier: 58isyp
 
 ## Scope check
@@ -67,19 +67,19 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Open questions
 
-None (child-level open questions are tracked in `z403j4` and `58isyp`).
+None in `5qqgfb` itself (`z403j4` reached `executed` on 2026-11-27; `58isyp` is `reviewed` with no blocking open questions).
 
 ## Validation and cross-check (verify before reporting the Set complete)
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)—as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction—name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: paste `aw find plans z403j4` confirming `20261117-installmore-01-z403j4-add-gemini-quota-cli-module-and-behavioral-tests-to-agent-wo.ipd.md` is in `.aw/records/plans/executed/` with `Status: executed`.
+  - Required evidence: paste `aw find plans z403j4` confirming `20261117-installmore-01-z403j4-add-gemini-quota-cli-module-and-behavioral-tests-to-agent-wo.ipd.md` is in `.aw/records/plans/executed/` with `status: executed`.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: paste `aw find plans 58isyp` confirming `20261117-installmore-02-58isyp-add-aw-install-more-opt-in-companion-installer-and-discovery.ipd.md` is in `.aw/records/plans/executed/` with `Status: executed`.
+  - Required evidence: paste `aw find plans 58isyp` confirming `20261117-installmore-02-58isyp-add-aw-install-more-opt-in-companion-installer-and-discovery.ipd.md` is in `.aw/records/plans/executed/` with `status: executed`.
   - Observed evidence:
   - Result: pending
 
@@ -88,10 +88,10 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-Execution contract:
-- **Open questions**: None in `5qqgfb` itself; child-level open questions are gated inside `z403j4` and `58isyp` before child execution.
-- **Scope fence**: Declared work paths are listed in `- Scope-Paths:`. An out-of-scope edit must be justified at finalize with `--scope-reason`, and any declared path left unmodified must be acknowledged with `--scope-ack`.
+Execution contract (proceed only after human approval, `status: approved` in `aw show 5qqgfb`, or runner dispatch of an approved plan):
+- **Open questions**: None in `5qqgfb` itself; child-level open questions are gated inside `z403j4` (already `executed`) and `58isyp` before child execution.
+- **Scope fence**: Declared work paths are listed in `scope_paths` in `.aw/records/meta/5qqgfb.jsonl` (inspected with `aw show 5qqgfb`). An out-of-scope edit must be justified at finalize with `--scope-reason`, and any declared path left unmodified must be acknowledged with `--scope-ack`.
 - **Safety stop**: Stop and report only on a genuinely unsafe condition (such as an unresolvable concurrent-edit conflict or a child plan failing to reach `executed`).
-- **Evidence honesty**: MUST paste the actual `aw find plans` output confirming both children reached `.aw/records/plans/executed/` with `Status: executed` before marking `V-01`/`V-02` `pass`.
+- **Evidence honesty**: MUST paste the actual `aw find plans` output confirming both children reached `.aw/records/plans/executed/` with `status: executed` before marking `V-01`/`V-02` `pass`.
 - **Commit and push**: Commit only orchestrator-owned changes, limited to named paths, via `aw commit 5qqgfb -- <paths>`. Never use `git add -A`, `git commit -a`, or `--no-verify`, and never push without an explicit human directive.
-- **Lifecycle transition**: Sequence execution as `z403j4` -> `58isyp`. Once both children reach `executed` on disk, the runner retires `5qqgfb` automatically (`aw ipd finalize 5qqgfb` for a hand executor); never perform a hand `git mv` to `executed/`.
+- **Lifecycle transition**: Sequence execution as `z403j4` -> `58isyp`. Once both children reach `executed` on disk, the runner retires `5qqgfb` automatically (for a hand executor: start with `aw ipd begin 5qqgfb --actor <agent/model>` and finalize after the evidence commit with `aw ipd finalize 5qqgfb --actor <agent/model> --message "<summary>" --apply` once `aw ipd lint --phase pre-transition 5qqgfb` conforms); never perform a hand `git mv` to `executed/`.
