@@ -115,3 +115,98 @@ AW-TIER: complex
 | D-3 | Which module owns the single canonical companion `.gitignore` pattern list? | Define `COMPANION_RECORD_IGNORE_PATTERNS` and `COMPANION_GITIGNORE_PATTERNS` in `agent_workflows/storage.py` and import into `agent_workflows/placement_switch.py` | Duplicate lists in both modules (violates P8); import from `placement_switch.py` into `storage.py` (import cycle because `placement_switch.py:885` imports `storage`) | `agent_workflows/placement_switch.py:63-73`, `885`, `1701-1725`; `agent_workflows/storage.py:623-633`; `GUIDING_PRINCIPLES.md` P8 | yes |
 | D-4 | How should `placement_switch.py` determine `old_records_root` and `new_records_root` across `in-place` attach and custom `project_id`? | Persist optional `old_records_root` and `new_records_root` on `SwitchPlan` (backwards-compatible in `from_dict`) from planner-resolved roots | Add `"in-place"` to the `_run_transaction:2779` heuristic (fails for `tracked`+`home` -> companion attach) and only store in `journal.json` for `execute_records_root_switch` | `agent_workflows/placement_switch.py:713`, `1188-1189`, `2779-2785`, `2911-2928`, `3513-3522`; `GUIDING_PRINCIPLES.md` P8 | yes |
 | D-5 | How should `artifact_core.py::git_mv` guard external escapes without breaking `test_case_c2_both_outside_repo_allowed`? | Enforce strict containment on `actual_git_root` when `record_git_root(resolved_src)` exists and on `ctx.logical_roots["records"]` when `resolved_src` lies inside unversioned `records_root`, preserving fallback for arbitrary non-project external paths, and re-raise `MoveOutsideRepositoryError` outside `except Exception:` | Refuse every non-git external move (breaks `test_case_c2_both_outside_repo_allowed`); guard only git-backed roots (leaves unversioned `home` records unguarded) | `agent_workflows/artifact_core.py:465-541`; `tests/test_artifact_core_git_mv_containment.py:198-216` | yes |
+
+## Round 2
+
+This re-review ran in an isolated review-sweep lane worktree (`review-sweep-run-20261204T051842Z-4142160`) after `ywl7uc` was demoted from `approved` to `to-review` (`stale-review` after hundreds of commits, including `metadata_schema: 2` cutover `5079765c0` on 2026-12-03). The target plan `.aw/records/plans/pending/20261124-comphome-01-ywl7uc-fix-companion-and-aw-home-core-storage-context-placement-swi.ipd.md` was committed and clean on entry, so the pre-review snapshot commit was skipped. Before edits, `aw ipd lint --phase author --agent` returned `clean` (exit `0`, `0` errors, `0` warnings, `3` info `IPD-Z603` advisories). The review checked git history since 2026-11-24 on all 8 production modules and 11 validation test files, inspected every live diff (`agent_workflows/placement_switch.py`, `agent_workflows/project_context.py`, `agent_workflows/artifact_core.py`, `agent_workflows/storage.py`, `agent_workflows/config.py`, `agent_workflows/record_placement.py`, `agent_workflows/project_layout.py`, `agent_workflows/project_registry.py`, `agent_workflows/engine.py`, `agent_workflows/migrations/m0001_metadata_v2.py`), verified test markers across all 11 test suites (`pyproject.toml`, `tests/test_project_context.py`, `tests/test_home_isolation.py`, `tests/test_placement_switch_companion_execute.py`, `tests/test_placement_switch_companion_plan.py`, `tests/test_records_root_switch_cli.py`), and checked orchestrator `92ujfc`. It found three `HIGH` and one `LOW` findings (`PR-201..PR-204`), all fixed in place in the plan. No product code or tests were modified.
+
+### Proofreading
+
+#### Changes
+| Location | Old text summary | New text summary | Reason |
+|---|---|---|---|
+| `## Concern`, `E-03` item 3, `## Findings` (`BUG-08`), `V-03` | Listed 9 companion record ignore patterns including retired `records/history.jsonl` and six `INDEX.{json,md}` files | Aligned `COMPANION_RECORD_IGNORE_PATTERNS` with post-`m0001` `placement_switch.py:63-66` (`records/*/untracked/`, `records/runs/`), explicitly barring re-addition of retired `m0001` patterns | PR-201 (post-`metadata-v2` contract conformance) |
+| `E-02` items 4-5, `## Findings` (`BUG-12`), `V-02` | Treated `_watched_context_paths` as flat path list missing `actions/open` | Updated for current `tuple[tuple[str, bool], ...]` `(path, presence_only)` shape requiring `presence_only=False` on new watched files, preserving already-landed `(state_root/actions/open, False)` (`1932-1934`), and reusing `_watched_context_paths:1907-1918` gitfile logic | PR-202 (code drift since Round 1) |
+| `E-06`, `## Required tests / validation`, `V-04`, `V-06` | Ran bare `python3 -m pytest` on `slow`-marked switch files and bare `aw sanitize`, without core-tier merge gate or `@pytest.mark.core` guidance | Split fast vs slow targeted pytest commands (passing `-m ""` for the three `slow`-marked switch files), added bare `python3 -m pytest` core-tier merge gate, added `@pytest.mark.core` on new fast test classes, and updated `aw sanitize` to `aw sanitize --agent` | PR-203 (unsatisfiable `V-04` under `pyproject.toml` `addopts` and canonical sanitizer invocation) |
+| `## Deferred / out of scope`, `## Approval and execution gate` | Asked `92ujfc`'s review to re-home `artifact_meta.check_freshness` carrier; cited legacy `Status: approved` and `- Scope-Paths:` bullets | Cited open backlog carrier `f3qdqh` (`92ujfc:127-128`) and updated gate wording to `status: approved` and `scope_paths` in `.aw/records/meta/ywl7uc.jsonl` | PR-204 (R7 carrier sync and post-`metadata-v2` terminology) |
+
+#### Issues
+| ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
+|---|---|---|---|---|---|
+| (none) | - | All Round 2 findings were settled from current repository code and records. | - | - | - |
+
+### Step T
+
+1. Yes; the plan changes shared core contracts consumed by Orders 02-06 and CLI commands (`AW_HOME` resolution, `local.json:companion_dir` persistence, `.aw/companion_identity.json:git_common_dir_hash`, companion `.gitignore`, `SwitchPlan` serialized fields, `artifact_core.git_mv` escape behavior, and `project_layout` signatures).
+2. Yes; it touches path security (`_check_path_security`, bidirectional `_is_safe_subpath`, `MoveOutsideRepositoryError`), machine-local path leak prevention (`companion_identity.json:git_common_dir_hash`), and linked-worktree git policy cache invalidation (`_git_index_stamp`).
+3. Yes; 6 E-items across 5 task groups touching 8 production modules and 3 test files (`- Size assessment: exception`).
+4. Yes; `scope_paths` in `.aw/records/meta/ywl7uc.jsonl` lists all 8 production modules, 3 test files, and the plan file itself.
+5. Yes; defects in `placement_switch.py` rollback, `storage.py` detach/move, `artifact_core.py::git_mv`, or `project_layout.py::uninstall_system_tree` can delete tracked `.aw/.gitignore`, companion identity/attachment files, or move records outside their repository.
+
+AW-TIER: complex
+
+### Step R1
+
+- Checked: git log and diffs since 2026-11-24 across all 8 target modules and all 11 validation test files. Confirmed all 14 underlying bugs remain live on HEAD with two material code evolutions since Round 1:
+  - Commit `5079765c0` (`m0001` metadata-v2 cutover, 2026-12-03) intentionally removed `records/history.jsonl` and all six `records/{plans,research,prompts}/INDEX.{json,md}` patterns from `agent_workflows/placement_switch.py::COMPANION_RECORD_IGNORE_PATTERNS:63-66` and `.aw/.gitignore`, leaving only `records/*/untracked/` and `records/runs/` (`PR-201`).
+  - Perf commits `ac1aad50d`/`3a94b2d41` changed `agent_workflows/project_context.py::_watched_context_paths:1890-1954` to return `tuple[tuple[str, bool], ...]` `(path, presence_only)` pairs, added `(os.path.join(state_root, "actions", "open"), False)` at lines 1932-1934, and kept `.git` gitfile parsing at lines 1907-1918 while `_git_index_stamp:98-110` still hardcodes `.git/index` and line 1902 still watches `<aw_home>/registry.json` (`PR-202`).
+  - Verified `tests/test_project_context.py::test_xdg_config_home_aw_home_resolution:340` sets `aw_home` inside `$XDG_CONFIG_HOME/agent-workflows/config.json` (unaffected by `E-01`) and `tests/test_home_isolation.py:34` runs with `conftest.py`'s `AW_HOME` set (unaffected by `E-01`).
+  - Verified all 11 test files exist, and found three (`tests/test_placement_switch_companion_execute.py:42`, `tests/test_placement_switch_companion_plan.py:25`, `tests/test_records_root_switch_cli.py:27`) carry `pytestmark = pytest.mark.slow` (`PR-203`).
+
+### Step R2
+
+- Checked: `6/6` E/V bijection (`E-01..E-06` to `V-01..V-06`), `scope_paths`, `item_dependencies: []`, V-item evidence feasibility, and `## Approval and execution gate`.
+- Found that `V-04` and `## Required tests / validation` ran bare `python3 -m pytest` on `slow`-marked test files, which `pyproject.toml:227` (`-m 'not slow and not livecorpus'`) deselects completely (0 tests run), and used bare `aw sanitize` instead of `aw sanitize --agent` (`PR-203`). Also updated legacy `- Status:` / `- Scope-Paths:` gate wording to `metadata_schema: 2` (`PR-204`). All fixed in place.
+
+### Step R3
+
+- Checked: path traversal checks on raw and expanded `AW_HOME`/`companion_dir`, bidirectional non-nesting against `repo_abs` and `primary_abs`, zero-footprint `clean-delta` containment, SHA-256 hashing of `comp_git_common`, `MoveOutsideRepositoryError` non-swallowing in `artifact_core.py::git_mv`, and linked-worktree `_git_index_stamp` policy cache invalidation. Confirmed `presence_only=False` is required on newly watched `_watched_context_paths` entries so edits to external `VERSION`, active profile, or `config/registry.json` cannot serve stale cached policy (`PR-202`). No unresolved security or privacy gap.
+
+### Step R4
+
+- Checked: post-`m0001` companion `.gitignore` single source of truth (`PR-201`), `_watched_context_paths` `(path, presence_only)` invariant (`PR-202`), test execution under `pyproject.toml` markers (`PR-203`), anti-regression of `test_xdg_config_home_aw_home_resolution`, `test_home_isolation.py`, and `test_case_c2_both_outside_repo_allowed`, P16 behavioral testing, and `## Spec / documentation sync`.
+
+### Step R5
+
+- Checked through all eight personas:
+  - **QA / QC:** caught the post-`m0001` `.gitignore` regression (`PR-201`) and `slow`-marker deselection in `V-04` (`PR-203`).
+  - **Testing and regression:** verified `test_xdg_config_home_aw_home_resolution` and `test_home_isolation.py` compatibility under `E-01`, separated fast vs `-m ""` slow suites, and added `@pytest.mark.core` on new fast test classes so the core merge gate covers them (`PR-203`).
+  - **UI / UX:** preserved one-time-per-process stderr legacy XDG warning without polluting stdout.
+  - **Architect:** aligned `storage.py::COMPANION_RECORD_IGNORE_PATTERNS` with post-`m0001` `placement_switch.py` and preserved `_watched_context_paths`'s `(path, presence_only)` performance optimization (`PR-201`, `PR-202`).
+  - **Software engineer:** verified exact post-refactor signatures and line hints in `project_context.py`, `placement_switch.py`, `storage.py`, `artifact_core.py`, `config.py`, `record_placement.py`, and `project_layout.py`.
+  - **Power user:** preserved explicit `--aw-home`, `$VAR`, custom `project_id`, linked worktrees, and custom companion dirs.
+  - **Novice:** ensured `V-04`/`V-06` validation commands actually execute every named suite rather than silently deselecting `slow` tests.
+  - **Stakeholder:** kept all 14 core companion/`AW_HOME` fixes intact and aligned with `metadata_schema: 2`.
+
+### Step R6
+
+- Checked: 6 E-items in 5 task groups across 11 work `scope_paths` (`- Size assessment: exception`, `3` info `IPD-Z603` advisories). Round 1 decision `D-1` still holds: all five downstream Set `comphome` children (`7gverp`, `mmuv3v`, `7eivm2`, `7hfx7r`, `4vnd36`) depend on `executed:ywl7uc` as the single core-storage foundation, `placement_switch.py` shares constants and calls directly into `storage.py`, and each fix is localized. No split recommended.
+
+### Step R7
+
+- Checked: orchestrator `92ujfc` and Set `comphome` carrier alignment. Confirmed `92ujfc:127-128` already re-homed the out-of-scope `artifact_meta.check_freshness` carrier to open backlog item `f3qdqh`; updated `ywl7uc` `## Deferred / out of scope` to cite `f3qdqh` instead of asking `92ujfc`'s review to re-home it (`PR-204`). All five downstream children remain cleanly serialized behind `executed:ywl7uc`.
+
+### Step S5
+
+- Checked: `## Open questions` (`OQ-01` already `Status: resolved`, `Blocking: no`, `Owner: maintainer`). All four Round 2 findings (`PR-201..PR-204`) have `Overall:Low` remediation risk and were fixed in place. One reversible Round 2 decision (`D-1`) is recorded below. No human decision or blocking open question remains.
+
+### Pass 2
+
+- Re-read the complete revised plan end to end (`lines 1-241`), checking every section and both Mermaid diagrams for consistency after `PR-201..PR-204`.
+- Verified structural preservation (`6/6` E/V bijection, unchanged headings, E/V IDs, checkboxes, `Execution state`/`Result` values, and `OQ-01` fields) and clean `aw ipd lint --phase review-finalize --agent` (`0` errors, `0` warnings).
+- `AW-REVIEW: DONE`
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+|---|---|---|---|---|---|---|---|---|
+| PR-201 | HIGH | IN-SCOPE | R1 / R4 / Post-`m0001` companion `.gitignore` | `.aw/records/plans/pending/20261124-comphome-01-ywl7uc-fix-companion-and-aw-home-core-storage-context-placement-swi.ipd.md:12,53,55,105,210`; `agent_workflows/placement_switch.py::COMPANION_RECORD_IGNORE_PATTERNS:63-66` (commit `5079765c0`); `agent_workflows/migrations/m0001_metadata_v2.py:57-64,342-366`; `.aw/.gitignore:6,13` | Commit `5079765c0` (`m0001` metadata-v2 migration, spec `4sd62s`) intentionally retired `records/history.jsonl` and all six `records/{plans,research,prompts}/INDEX.{json,md}` files and removed those 7 lines from `.aw/.gitignore` and `placement_switch.py::COMPANION_RECORD_IGNORE_PATTERNS` (leaving only `records/*/untracked/` and `records/runs/`). `E-03` item 3 and `V-03` still instructed re-adding all 7 retired patterns and asserting them in `git status`, contradicting `metadata_schema: 2`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Recommendation strength: very strong. Updated `## Concern`, `E-03` item 3, `## Findings` (`BUG-08`), and `V-03` to define `COMPANION_RECORD_IGNORE_PATTERNS` with the active post-`m0001` patterns (`records/*/untracked/`, `records/runs/`) plus `.aw/config/local.json` and `.aw/state/runtime/` in `COMPANION_GITIGNORE_PATTERNS`, explicitly prohibiting re-adding retired `m0001` patterns. Recorded as `D-1`. |
+| PR-202 | HIGH | IN-SCOPE | R1 / R3 / R4 / `_watched_context_paths` shape drift and landed `actions/open` | `.aw/records/plans/pending/20261124-comphome-01-ywl7uc-fix-companion-and-aw-home-core-storage-context-placement-swi.ipd.md:42-43,109,205`; `agent_workflows/project_context.py::_watched_context_paths:1890-1954`; `agent_workflows/project_context.py::resolve_project_context:2007-2010,2029-2032` | Since Round 1, `_watched_context_paths` changed from returning `tuple[str, ...]` to `tuple[tuple[str, bool], ...]` `(path, presence_only)` pairs, already added `(os.path.join(state_root, "actions", "open"), False)` at lines 1932-1934, and already parses `.git` gitfiles at lines 1907-1918. `E-02` item 5 omitted `presence_only=False` for newly added watched files (a `presence_only=True` entry would fail to invalidate cache on in-place edits). | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Recommendation strength: very strong. Updated `E-02` items 4-5, `## Findings` (`BUG-12`), and `V-02` to require `presence_only=False` on all newly added watched file tuples, preserve the existing `(state_root/actions/open, False)` entry, and extract the existing gitfile parsing at `_watched_context_paths:1907-1918` into the shared helper for `_git_index_stamp`. |
+| PR-203 | HIGH | IN-SCOPE | R2 / R4 E / `slow`-marked test suites deselected by default `addopts` and `aw sanitize` | `.aw/records/plans/pending/20261124-comphome-01-ywl7uc-fix-companion-and-aw-home-core-storage-context-placement-swi.ipd.md:83-85,178-180,215,225`; `pyproject.toml:227` (`-m 'not slow and not livecorpus'`); `tests/test_placement_switch_companion_execute.py:42`; `tests/test_placement_switch_companion_plan.py:25`; `tests/test_records_root_switch_cli.py:27` | Three of the 11 validation test files carry `pytestmark = pytest.mark.slow`, so running bare `python3 -m pytest tests/test_placement_switch_companion_execute.py` (as `V-04` and `## Required tests / validation` instructed) deselects every test in those files (0 ran). Also `tests/test_companion_containment_and_storage.py` and `tests/test_home_isolation.py` lack `pytest.mark.core`, `## Required tests / validation` omitted the bare `python3 -m pytest` merge gate, and `aw sanitize` omitted `--agent`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Recommendation strength: very strong. Split fast vs slow targeted pytest commands (passing `-m ""` for the 3 `slow`-marked switch files in `## Required tests / validation`, `V-04`, and `V-06`), added the bare `python3 -m pytest` core-tier merge gate, instructed decorating the new fast test classes with `@pytest.mark.core` in `E-06`, and updated `aw sanitize` to `aw sanitize --agent`. |
+| PR-204 | LOW | IN-SCOPE | R2 / R7 / Proofreading / Stale `92ujfc` carrier note and pre-`metadata-v2` gate bullets | `.aw/records/plans/pending/20261124-comphome-01-ywl7uc-fix-companion-and-aw-home-core-storage-context-placement-swi.ipd.md:168-169,235-236`; `.aw/records/plans/pending/20261124-comphome-00-92ujfc-coordinate-companion-repo-and-aw-home-bug-fixes.ipd.md:127-128`; `.aw/config/project.json:43` | `## Deferred / out of scope` still asked `92ujfc`'s review to re-home the `artifact_meta.check_freshness` carrier, which `92ujfc:127-128` already re-homed to backlog item `f3qdqh`. `## Approval and execution gate` still referenced legacy `Status: approved` and `- Scope-Paths:` bullets instead of `metadata_schema: 2`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Recommendation strength: strong. Updated `## Deferred / out of scope` to cite `- Carrier: f3qdqh` and updated gate wording to `status: approved` and `scope_paths` in `.aw/records/meta/ywl7uc.jsonl`. |
+
+### Decisions
+
+| ID | Question | Chosen | Alternatives considered | Basis | Reversible |
+|---|---|---|---|---|---|
+| D-1 | Should `storage.py::COMPANION_RECORD_IGNORE_PATTERNS` retain only post-`m0001` active patterns (`records/*/untracked/`, `records/runs/`) or re-add retired `records/history.jsonl` and `records/*/INDEX.{json,md}`? | Retain only the active post-`m0001` patterns (`records/*/untracked/`, `records/runs/`) plus `.aw/config/local.json` and `.aw/state/runtime/` in `COMPANION_GITIGNORE_PATTERNS`, matching `placement_switch.py:63-66` and `.aw/.gitignore`. | Re-adding the 7 retired `m0001` patterns (rejected: directly contradicts commit `5079765c0` and `m0001_metadata_v2.py:342-366`, which intentionally removed them under `metadata_schema: 2`). | Commit `5079765c0`; `agent_workflows/placement_switch.py:63-66`; `agent_workflows/migrations/m0001_metadata_v2.py:57-64,342-366`; `.aw/.gitignore:6,13`. | yes |
