@@ -1,6 +1,6 @@
 ---
 id: ms06pi
-status: graduated
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/ms06pi.jsonl; use `aw show ms06pi`; agents read .aw/AGENT_QUICKSTART.md -->
 MAINTAINER DIRECTION 2026-09-05: research this BEFORE touching the reader again. Asked whether to
