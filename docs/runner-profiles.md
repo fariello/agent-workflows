@@ -8,14 +8,17 @@ is wrong.
 
 This is about WHICH MODEL A RUN LAUNCHES. It is unrelated to
 [model profiles](model-profiles.md), which are evidence-backed transport and reasoning-tier
-defaults for a workflow. Different concept, similar word.
+defaults for a workflow. Different concept, similar word. Likewise, `aw profile` (launch profiles)
+is unrelated to the separate `aw-profile` console script (`agent_workflows/aw_profile.py`, a
+run-trace profiling tool).
 
 ## The short version
 
 ```bash
 aw oc profile add                 # interactive: pick a model, name it, confirm
 aw run as gem 3cm15q              # run an IPD with that profile
-aw oc profile list                # see what you have
+aw profile list                   # see profiles across all hosts, defaults, and state bindings
+aw profile set-state review gem   # bind a workflow state to a profile
 ```
 
 Nothing is ever written without your confirmation, and no profile is created or made default
@@ -180,7 +183,7 @@ The equivalent stored JSON form:
 
 ```json
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "profiles": {
     "agy-quiet": {"runner": "agy", "model": "google/gemini-3-pro", "validate": false}
   },
@@ -203,7 +206,7 @@ The equivalent stored JSON form uses `defaults.validate`:
 
 ```json
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "defaults": {"validate": true}
 }
 ```
@@ -218,7 +221,7 @@ name the profile that VERIFIES its work:
 
 ```json
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "profiles": {
     "cheap": {"runner": "oc", "model": "vendor/fast-1", "verify_with": "strong"},
     "strong": {"runner": "oc", "model": "vendor/deep-9", "variant": "high"}
@@ -262,10 +265,91 @@ A reference that names a profile which does not exist is refused when the store 
 run has any durable side effect. That refusal is deliberate: falling back to the executor's model
 would leave you believing an independent model checked the work when the same model did.
 
-This field arrived with `schema_version` 2. A store still declaring version 1 is read exactly as
-before and is never rewritten unless you save a change, but a store this version of `aw` WRITES is
-declared as version 2 and an older `aw` will refuse it and tell you to upgrade rather than treat it
-as empty.
+`verify_with` arrived with `schema_version` 2, and top-level `states` (per-state default
+profiles) arrived with `schema_version` 3. Existing version 1 and version 2 stores are read
+unchanged and keep their digest without silent migration. A newly created store, or any store
+written with a `states` binding via `aw profile set-state`, is written as `schema_version` 3; an
+older `aw` refuses version 3 with an upgrade message rather than treating the store as empty or
+reporting `states` as an unknown field.
+
+## Per-state default profiles and verb-first host precedence
+
+Different workflow states can default to different hosts and models through the top-level `states`
+map in `runner-profiles.json`. The valid state names are closed: `graduate` (CLI and API input
+alias: `plan`), `review`, `execute`, and `validate`. Stored documents record canonical names only
+(`graduate`, never `plan`), so one state cannot carry two bindings.
+
+```bash
+aw profile set-state graduate opus   # alias: aw profile set-state plan opus
+aw profile set-state review sonnet
+aw profile set-state execute gem
+aw profile clear-state review
+```
+
+```json
+{
+  "schema_version": 3,
+  "default_runner": "oc",
+  "states": {
+    "graduate": "opus",
+    "review": "sonnet",
+    "execute": "gem"
+  },
+  "profiles": {
+    "gem": {"runner": "oc", "model": "google/gemini-3.7-flash", "variant": "high"},
+    "sonnet": {"runner": "oc", "model": "anthropic/claude-sonnet-4-5"},
+    "opus": {"runner": "agy", "model": "claude-opus-5-5-medium"}
+  }
+}
+```
+
+Verb-first commands resolve the host runner and profile name with this precedence (highest first):
+
+1. Explicit `--as <profile>`: selects that profile and its host runner. An explicit `--host` that
+   disagrees with the profile's runner is refused. `AW_HOST` is ignored because the named profile
+   fixes its host.
+2. Explicit `--host <oc|opencode|agy|antigravity>`, then the `AW_HOST` environment variable (an
+   empty value counts as unset; an unknown value is refused rather than ignored). If the state's
+   configured profile runs on that host, that state profile applies; otherwise that host's
+   per-runner default profile applies.
+3. The per-state binding in `states[<state>]`: selects that profile and its host runner.
+4. `default_runner`: selects that host and its per-runner default profile, if any.
+5. Single-host `PATH` detection: checks for `opencode` (`oc`) and `agy` (`agy`) on `PATH`. If
+   exactly one binary is present, that host is selected (provenance `path-detected`). If both or
+   neither binaries are present, the command exits 2 and names the concrete fixes (`--host`,
+   `AW_HOST`, `aw profile default-runner <host>`, or `aw profile set-state <state> <profile>`).
+
+Per-field values (`model`, `variant`, `agent`, `validate`, `verify_with`, `execution_profile`)
+still resolve through the single `runner_profiles.resolve` chain after the runner and profile name
+are selected.
+
+The single-host `PATH` fallback applies only to verb-first state routing (`resolve_for_state` /
+`dispatch_for_state`):
+
+- `runner_profiles.resolve(cfg, generic=True)` still requires `default_runner` and refuses when it
+  is unset.
+- `aw run ipd` honors `default_runner` when configured and defaults to `agy` when `default_runner`
+  is unset.
+
+## Host-neutral `aw profile` management
+
+Use `aw profile` to inspect and manage profiles across all runners without naming a host prefix:
+
+```bash
+aw profile list                                          # all runners, defaults, default_runner, states
+aw profile show opus                                     # inspect any profile across hosts
+aw profile add gem --host oc --model vendor/model --yes  # create a profile for a host
+aw profile remove gem --clear-default --yes              # clear or --replacement for defaults/states
+aw profile default gem                                   # set per-runner default (uses profile's runner)
+aw profile default --clear --host oc                     # clear one runner's default profile
+aw profile default-runner oc                             # set default_runner (or --clear)
+aw profile set-state review gem                          # bind workflow state to a profile
+aw profile clear-state review                            # clear workflow state binding
+```
+
+`aw oc profile` and `aw agy profile` keep their existing host-scoped leaves unchanged. Removing a
+profile referenced by any `states` entry requires `--clear-default` or `--replacement <profile>`,
+following the same explicit-decision rule as a per-runner default.
 
 ## Asking for the OS sandbox (Linux only, and it refuses elsewhere)
 
@@ -277,7 +361,7 @@ without protection.
 
 ```json
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "profiles": {
     "jail": {"runner": "oc", "model": "vendor/deep-9", "execution_profile": "hardened"}
   }
@@ -315,10 +399,12 @@ written before this field does.
 
 ### Which host runs it
 
-`aw run as <profile>` asks the PROFILE, which names exactly one runner. `aw run ipd` has no
-profile to ask, so it requires `default_runner` to be configured and REFUSES (exit 2) when it is
-not. It does not assume OpenCode: guessing would launch a model you did not choose, and with a
-paid model you would find out from the bill.
+`aw run as <profile>` asks the PROFILE, which names exactly one runner. `aw run ipd` uses
+`default_runner` when configured, and defaults to `agy` when `default_runner` is unset. Verb-first
+commands use the per-state precedence chain above (falling back to single-host `PATH` detection
+only when exactly one of `opencode` or `agy` is installed, and refusing with exit 2 otherwise).
+`runner_profiles.resolve(cfg, generic=True)` continues to require `default_runner` and refuses
+when it is unset.
 
 ## Defaults are separate, explicit decisions
 
@@ -332,8 +418,10 @@ aw oc profile default --clear    # back to the host's own default
 
 - The DEFAULT PROFILE (per runner) applies to `aw oc run <selector>` when you name no profile
   and pass no explicit `--model`.
-- The DEFAULT RUNNER (`default_runner`) is what makes the unqualified host-neutral form
-  `aw run ipd <selector>` work at all.
+- The DEFAULT RUNNER (`default_runner`, set via `aw profile default-runner <host>`) selects the
+  host for `aw run ipd <selector>` and serves as tier 4 in verb-first routing.
+- PER-STATE DEFAULTS (`states`, set via `aw profile set-state <state> <profile>`) select both host
+  and profile for each workflow state (`graduate`/`plan`, `review`, `execute`, `validate`).
 
 ## Managing what you have
 
@@ -371,8 +459,8 @@ convenience file into a secret store. There is no field through which a secret c
 so there is none to leak.
 
 Repository-shared profiles do not exist in this version, for the disclosure reason above.
-OpenCode is the only runner with an adapter; a second host needs its own adapter rather than a
-widened schema.
+Both OpenCode (`oc`) and Antigravity (`agy`) are registered dispatch adapters; adding another host
+requires its own adapter rather than a widened schema.
 
 ## Durability: a running run does not change under you
 
@@ -409,7 +497,9 @@ directory, no partial state.
 | Unknown profile name | Exit 2, names the profile and how to list the real ones. Nothing is created. |
 | Malformed or unsupported `runner-profiles.json` | Exit 2 with the parse error. It is NEVER treated as empty, because that would silently launch the host default model instead of the one you configured. |
 | A profile belonging to another runner | Refused rather than launched by the wrong host. |
-| `aw run ipd` with no `default_runner` | Exit 2, naming the command that sets one. |
+| Verb-first routing with no configured host and both or neither binaries on `PATH` | Exit 2, naming `--host`, `AW_HOST`, `aw profile default-runner <host>`, and `aw profile set-state <state> <profile>`. |
+| `runner_profiles.resolve(..., generic=True)` with no `default_runner` | Refused with `ProfileResolutionError` naming the command that sets one (`aw run ipd` itself defaults to `agy` when `default_runner` is unset). |
+| A dangling state binding (points at a name that no longer exists) | Refused at load, so a broken store surfaces at once. |
 | A runner that is valid in the schema but has no adapter in this build | Refused, and reported as unimplemented rather than as a typo. |
 | A dangling default profile (points at a name that no longer exists) | Refused at load, so a broken store surfaces at once. |
 | A duplicate name without `--replace` | Refused, and the existing profile survives untouched. |
@@ -434,9 +524,11 @@ can still repair by hand is never written over.
 | Verify with a different model | Add `"verify_with": "strong"` to the profile, or `--verify-with strong` |
 | Ask for the OS sandbox (Linux only) | Add `"execution_profile": "hardened"` to the profile |
 | See the resolved launch without running | `aw oc run as gem <selector> --prepare-only` |
-| See what you have | `aw oc profile list` |
-| Set or clear the default profile | `aw oc profile default gem` / `--clear` |
-| Remove a profile | `aw oc profile remove gem` |
+| See what you have | `aw profile list` (all hosts) or `aw oc profile list` |
+| Set or clear the default profile | `aw profile default gem` / `aw profile default --clear --host oc` |
+| Set or clear the default runner | `aw profile default-runner oc` / `--clear` |
+| Set or clear a per-state default | `aw profile set-state review gem` / `aw profile clear-state review` |
+| Remove a profile | `aw profile remove gem` |
 
 ## OpenCode model discovery and default selection (`aw oc update-models`)
 
