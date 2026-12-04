@@ -25,7 +25,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Metadata state-root routing and tests
 
-- [ ] E-01 In `agent_workflows/artifact_meta.py`, add one shared helper `_meta_state_root(ctx: Any) -> Path` and update `agent_workflows/artifact_meta.py::legacy_context(repo_root)` plus all 19 `artifact_meta` functions that read `Path(ctx.logical_roots["state"])` (`read`, `history`, `last_history_batch`, `resolve`, `query`, `query_lineage`, `body_metrics_batch`, `query_research_citations`, `_open_existing_staleness_db`, `query_review_files`, `query_review_file_paths`, `query_unindexed_record_files`, `review_rows`, `resolve_mirror_at`, `read_path_at`, `read_at`, `append`, `create`, `repair`) to call `_meta_state_root(ctx)`. Apply this rule:
+- [x] E-01 In `agent_workflows/artifact_meta.py`, add one shared helper `_meta_state_root(ctx: Any) -> Path` and update `agent_workflows/artifact_meta.py::legacy_context(repo_root)` plus all 19 `artifact_meta` functions that read `Path(ctx.logical_roots["state"])` (`read`, `history`, `last_history_batch`, `resolve`, `query`, `query_lineage`, `body_metrics_batch`, `query_research_citations`, `_open_existing_staleness_db`, `query_review_files`, `query_review_file_paths`, `query_unindexed_record_files`, `review_rows`, `resolve_mirror_at`, `read_path_at`, `read_at`, `append`, `create`, `repair`) to call `_meta_state_root(ctx)`. Apply this rule:
   1. Start from `state = Path(ctx.logical_roots["state"])`. Read `rec_prov = (getattr(ctx, "provenance", None) or {}).get("records_backend")` and extract `rec_src = rec_prov.get("source") if isinstance(rec_prov, dict) else getattr(rec_prov, "source", None)`.
   2. When `ctx` carries `target_repo` and `state.resolve() == (Path(target_repo).resolve() / ".aw" / "state").resolve()` (meaning no explicit `local.json` `state_root` override moved `state` away from the default tracked in-target path, whether outside or inside `target_repo`):
      - If `getattr(ctx, "records_backend", None) == _proj_ctx.RecordsBackend.HOME.value` and (`rec_src in ("project_durable_config", "machine_local_binding")` or `getattr(ctx, "delivery_mode", None) == "clean-delta"`), return `Path(ctx.effective_aw_home) / "projects" / ctx.project_id / "state"`.
@@ -35,14 +35,14 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   4. In all other cases (`records_backend == "companion"`, unconfigured repositories where `records_backend` provenance is `builtin_defaults` and `project_records_dir` returns `<repo>/.aw/records`, explicit `local.json` `state_root` overrides, `clean-delta` which already resolves to `AW_HOME`, `repository`/`repository-untracked`, and synthetic `Ctx` or `LegacyContext` objects without `records_backend`), keep `state` unchanged. Do not modify `agent_workflows/project_context.py::resolve_project_context`.
   - Depends on: none
   - Expected outcome: `agent_workflows/artifact_meta.py::legacy_context(target)` and `agent_workflows/artifact_meta.py::_meta_state_root(resolved_ctx)` both return `<AW_HOME>/projects/<project_id>/state` for stored `records_backend: "home"` (whether configured in `<target>/.aw/config/project.json`, `<target>/.aw/config/local.json`, or `<AW_HOME>/projects/<project_id>/config/project.json`), preserve the resolved state root for `companion` (never returning `<companion>/state`), honor any explicit `local.json` `state_root` binding (outside or inside `<target>`) on all backends, preserve `_SCAN_ONCE_LEGACY_CTX` caching and `_resolved_records_dir` on `LegacyContext`, and return `<target>/.aw/state` for unconfigured or `repository`/`repository-untracked` repositories; all 19 `artifact_meta` state-root call sites use `_meta_state_root(ctx)` with zero writes to `<target>/.aw/state/` for stored `home` targets.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 In `agent_workflows/meta_cli.py`, update `meta_context(repo_root)` to delegate to `agent_workflows/artifact_meta.py::legacy_context(repo_root)` (`ctx = _meta.legacy_context(repo_root); return MetaContext(logical_roots=dict(ctx.logical_roots), repo_root=ctx.repo_root)`) instead of duplicating `project_records_dir` and `resolve_project_context` state resolution.
+- [x] E-02 In `agent_workflows/meta_cli.py`, update `meta_context(repo_root)` to delegate to `agent_workflows/artifact_meta.py::legacy_context(repo_root)` (`ctx = _meta.legacy_context(repo_root); return MetaContext(logical_roots=dict(ctx.logical_roots), repo_root=ctx.repo_root)`) instead of duplicating `project_records_dir` and `resolve_project_context` state resolution.
   - Depends on: E-01
   - Expected outcome: `agent_workflows/meta_cli.py::meta_context` and `agent_workflows/artifact_meta.py::legacy_context` return identical `records` and `state` roots across every backend (`home`, `repository`, `repository-untracked`, `companion`, `clean-delta`, explicit `state_root`, and unconfigured), and `aw show` plus `aw index rebuild` write `index.db` under `<AW_HOME>/projects/<project_id>/state/index.db` on a stored `records_backend: "home"` repository instead of creating `<target>/.aw/state/`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 In `tests/test_records_root_accessor.py`, keep `test_home_records_reproduction_backlog` unmodified and add behavioral outcome tests (zero production source-code inspection) covering:
+- [x] E-03 In `tests/test_records_root_accessor.py`, keep `test_home_records_reproduction_backlog` unmodified and add behavioral outcome tests (zero production source-code inspection) covering:
   1. `aw backlog new --apply --dir <target>` on `home_records_env` creates `meta-<id6>.lock` under `<AW_HOME>/projects/*/state/locks/` and does not create `<target>/.aw/state`.
   2. `aw backlog note --dir <target>` on `home_records_env` leaves `git status --porcelain --ignored` free of `??` entries and places its lock under `<AW_HOME>/projects/*/state/locks/`.
   3. `aw specs new --apply --dir <target>`, `aw show <id6> --dir <target>`, and `aw index rebuild --dir <target>` on `home_records_env` leave `git status --porcelain --ignored` free of `??` entries, create no `<target>/.aw/state`, and write `index.db` under `<AW_HOME>/projects/*/state/index.db`.
@@ -51,12 +51,12 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   6. Run a mutation proof by temporarily making `_meta_state_root` in `agent_workflows/artifact_meta.py` return `Path(ctx.logical_roots["state"])` unconditionally, confirming `test_home_records_reproduction_backlog`, the new `aw show` / `aw index rebuild` clean-target tests, and the direct `ProjectContext` `artifact_meta.query` test fail with `?? .aw/state/` (or `<target>/.aw/state` creation), and restoring the fix.
   - Depends on: E-02
   - Expected outcome: `python3 -m pytest -o addopts="" tests/test_records_root_accessor.py` passes all tests including `test_home_records_reproduction_backlog`, and the mutation proof demonstrates falsifiability across `legacy_context`, `meta_context`, and direct `ProjectContext` callers.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Run the targeted test modules (`python3 -m pytest -o addopts="" tests/test_records_root_accessor.py tests/test_artifact_meta_write.py tests/test_artifact_meta_cache.py tests/test_artifact_meta_body_cache.py tests/test_artifact_meta_shapes.py tests/test_index_rebuild.py tests/test_project_layout.py tests/test_writers_obligations.py`), run bare `python3 -m pytest`, and run `aw sanitize --agent`. Pre-transition `aw ipd lint --phase pre-transition rntx9a` is NOT part of this item: it runs post-gate after every `V-*` reads `pass` (see Approval and execution gate), because it refuses while this item is still `pending`.
+- [x] E-04 Run the targeted test modules (`python3 -m pytest -o addopts="" tests/test_records_root_accessor.py tests/test_artifact_meta_write.py tests/test_artifact_meta_cache.py tests/test_artifact_meta_body_cache.py tests/test_artifact_meta_shapes.py tests/test_index_rebuild.py tests/test_project_layout.py tests/test_writers_obligations.py`), run bare `python3 -m pytest`, and run `aw sanitize --agent`. Pre-transition `aw ipd lint --phase pre-transition rntx9a` is NOT part of this item: it runs post-gate after every `V-*` reads `pass` (see Approval and execution gate), because it refuses while this item is still `pending`.
   - Depends on: E-03
   - Expected outcome: All 8 targeted test modules pass, bare `python3 -m pytest` passes the core suite with zero regressions, and `aw sanitize --agent` returns `"outcome":"clean"`.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -141,25 +141,180 @@ flowchart TD
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result (which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff agent_workflows/artifact_meta.py` showing `_meta_state_root`, `legacy_context` (preserving `_SCAN_ONCE_LEGACY_CTX` and `_resolved_records_dir`), and all 19 `artifact_meta` state lookups (`read`, `history`, `last_history_batch`, `resolve`, `query`, `query_lineage`, `body_metrics_batch`, `query_research_citations`, `_open_existing_staleness_db`, `query_review_files`, `query_review_file_paths`, `query_unindexed_record_files`, `review_rows`, `resolve_mirror_at`, `read_path_at`, `read_at`, `append`, `create`, `repair`) routed through `_meta_state_root` with `agent_workflows/project_context.py` untouched (`git diff agent_workflows/project_context.py` empty), plus pasted Python output showing `artifact_meta.legacy_context(target)` and `artifact_meta._meta_state_root(project_context.resolve_project_context(target_repo=str(target)))` return `<AW_HOME>/projects/<id>/state` for stored `records_backend: "home"`, keep the resolved state root (never `<companion>/state`) for `companion`, keep the explicit path when `local.json` sets `state_root` (both external and custom in-target), and return `<target>/.aw/state` for an unconfigured repo.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `git diff agent_workflows/project_context.py | wc -l` returned `0`. All 20 `state_root` call sites in `agent_workflows/artifact_meta.py` (the 19 named functions plus internal helper `_read_log_state_at`, which sits between `read_path_at` and `read_at`) and `legacy_context` (preserving `_SCAN_ONCE_LEGACY_CTX` and `_resolved_records_dir`) now call `_meta_state_root(ctx)`:
+    ```diff
+    diff --git a/agent_workflows/artifact_meta.py b/agent_workflows/artifact_meta.py
+    index 7760aaa08..606a81e37 100644
+    --- a/agent_workflows/artifact_meta.py
+    +++ b/agent_workflows/artifact_meta.py
+    @@ -3974,6 +3974,49 @@ def _scan_repo_root(ctx: Any, records_root: Path) -> Optional[Path]:
+         return _proj_ctx.record_git_root(records_root)
 
-- [ ] V-02 validates E-02
+
+    +def _meta_state_root(ctx: Any) -> Path:
+    +    """Resolve the state root for artifact metadata locks, operation journals, and index.db.
+    +    ...
+    +    """
+    +    state = Path(ctx.logical_roots["state"])
+    +    target_repo = getattr(ctx, "target_repo", None)
+    +    if not target_repo:
+    +        return state
+    +    try:
+    +        default_in_target_state = (
+    +            Path(target_repo).resolve() / ".aw" / "state"
+    +        ).resolve()
+    +        is_default_in_target = state.resolve() == default_in_target_state
+    +    except OSError:
+    +        return state
+    +    if not is_default_in_target:
+    +        return state
+    +    rec_prov = (getattr(ctx, "provenance", None) or {}).get("records_backend")
+    +    rec_src = (
+    +        rec_prov.get("source")
+    +        if isinstance(rec_prov, dict)
+    +        else getattr(rec_prov, "source", None)
+    +    )
+    +    if getattr(ctx, "records_backend", None) == _proj_ctx.RecordsBackend.HOME.value and (
+    +        rec_src in ("project_durable_config", "machine_local_binding")
+    +        or getattr(ctx, "delivery_mode", None) == "clean-delta"
+    +    ):
+    +        effective_aw_home = getattr(ctx, "effective_aw_home", None)
+    +        project_id = getattr(ctx, "project_id", None)
+    +        if effective_aw_home and project_id:
+    +            return Path(effective_aw_home) / "projects" / project_id / "state"
+    +    return state
+    @@ -5852,7 +5895,7 @@ def read(id6: str, *, project_context: Any = None) -> State:
+    -    state_root = Path(ctx.logical_roots["state"])
+    +    state_root = _meta_state_root(ctx)
+    # Same replacement applied in history, last_history_batch, resolve, query, query_lineage,
+    # body_metrics_batch, query_research_citations, _open_existing_staleness_db,
+    # query_review_files, query_review_file_paths, query_unindexed_record_files, review_rows,
+    # resolve_mirror_at, read_path_at, _read_log_state_at, read_at, append, create, and repair.
+    @@ -8227,25 +8270,12 @@ def legacy_context(repo_root: Union[str, Path]) -> Any:
+             resolved_rec_path = Path(resolved.logical_roots["records"]).resolve()
+             resolved_records_dir = str(resolved_rec_path)
+             if resolved_rec_path == records_res:
+    -            cand_state = Path(resolved.logical_roots["state"])
+    -            ...
+    -                state = cand_state
+    +            state = _meta_state_root(resolved)
+    ```
+    Python parity verification output:
+    ```text
+    home: legacy=<AW_HOME>/projects/home_repo-11e6e5/state meta_cli=<AW_HOME>/projects/home_repo-11e6e5/state _meta_state_root=<AW_HOME>/projects/home_repo-11e6e5/state equal=True
+    companion: legacy=<target>/.aw/state meta_cli=<target>/.aw/state _meta_state_root=<target>/.aw/state equal=True
+    home_ext_override: legacy=<base>/ext_state meta_cli=<base>/ext_state _meta_state_root=<base>/ext_state equal=True
+    home_in_target_override: legacy=<target>/custom-in-target-state meta_cli=<target>/custom-in-target-state _meta_state_root=<target>/custom-in-target-state equal=True
+    repository: legacy=<target>/.aw/state meta_cli=<target>/.aw/state _meta_state_root=<target>/.aw/state equal=True
+    unconfigured: legacy=<target>/.aw/state meta_cli=<target>/.aw/state _meta_state_root=<target>/.aw/state equal=True
+    ```
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste `git diff agent_workflows/meta_cli.py` showing `meta_context` delegating to `agent_workflows/artifact_meta.py::legacy_context`, plus pasted output showing `meta_cli.meta_context(target).state_root == Path(artifact_meta.legacy_context(target).logical_roots["state"])` for stored `records_backend: "home"`, `companion`, explicit `local.json` `state_root` (external and in-target), and `repository`-backed repos.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/agent_workflows/meta_cli.py b/agent_workflows/meta_cli.py
+    index e05ad0046..a09894026 100644
+    --- a/agent_workflows/meta_cli.py
+    +++ b/agent_workflows/meta_cli.py
+    @@ -74,24 +74,14 @@ class MetaContext:
+     def meta_context(repo_root: Path) -> MetaContext:
+         """Build the `artifact_meta` project context for ``repo_root``.
 
-- [ ] V-03 validates E-03
+    -    The records root is the one every other record verb reads (`project_context.project_records_dir`,
+    -    which honors a stored records placement and otherwise uses `<repo>/.aw/records`), so `aw show`
+    -    and `aw index rebuild` look at the same tree `aw find` does. The state root comes from the full
+    -    project-context resolver, falling back to `<repo>/.aw/state` if that resolver refuses.
+    +    Delegates to `artifact_meta.legacy_context` so `aw show`, `aw index rebuild`, and every
+    +    metadata reader and writer share identical `records` and `state` roots across every
+    +    records backend (`home`, `companion`, `repository`, `repository-untracked`,
+    +    `clean-delta`, explicit `local.json` `state_root` overrides, and unconfigured repos).
+         """
+    -    from agent_workflows import project_context as _pc
+    -
+    -    root = Path(repo_root).resolve()
+    -    records = Path(_pc.project_records_dir(root))
+    -    state: Optional[Path] = None
+    -    with contextlib.suppress(Exception):
+    -        state = Path(
+    -            _pc.resolve_project_context(target_repo=str(root)).logical_roots["state"]
+    -        )
+    -    if state is None:
+    -        state = root / ".aw" / "state"
+    +    ctx = _meta.legacy_context(repo_root)
+         return MetaContext(
+    -        logical_roots={"records": str(records), "state": str(state)}, repo_root=root
+    +        logical_roots=dict(ctx.logical_roots), repo_root=ctx.repo_root
+         )
+    ```
+    Parity output for `meta_cli.meta_context(target).state_root == Path(artifact_meta.legacy_context(target).logical_roots["state"])`:
+    ```text
+    home: legacy=<AW_HOME>/projects/home_repo-11e6e5/state meta_cli=<AW_HOME>/projects/home_repo-11e6e5/state _meta_state_root=<AW_HOME>/projects/home_repo-11e6e5/state equal=True
+    companion: legacy=<target>/.aw/state meta_cli=<target>/.aw/state _meta_state_root=<target>/.aw/state equal=True
+    home_ext_override: legacy=<base>/ext_state meta_cli=<base>/ext_state _meta_state_root=<base>/ext_state equal=True
+    home_in_target_override: legacy=<target>/custom-in-target-state meta_cli=<target>/custom-in-target-state _meta_state_root=<target>/custom-in-target-state equal=True
+    repository: legacy=<target>/.aw/state meta_cli=<target>/.aw/state _meta_state_root=<target>/.aw/state equal=True
+    ```
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: paste `python3 -m pytest -o addopts="" -v tests/test_records_root_accessor.py` output showing all tests including `test_home_records_reproduction_backlog` and every added lock-location, `backlog note`, `specs new`, `aw show`, `aw index rebuild`, direct `ProjectContext` `artifact_meta.query`, and parity test PASSED (0 failures, 0 errors, 0 skips), `rg -n "^(import|from) (inspect|ast)\b" tests/test_records_root_accessor.py` exiting 1 (no code-pinning tests), plus the pasted failure output from the `_meta_state_root` mutation proof (showing `?? .aw/state/` or `<target>/.aw/state` creation) and the subsequent restored pass output.
   - Observed evidence:
-  - Result: pending
+    Mutation proof (temporarily making `_meta_state_root` return `Path(ctx.logical_roots["state"])` unconditionally):
+    ```text
+    collected 25 items / 22 deselected / 3 selected
+    tests/test_records_root_accessor.py::test_home_records_reproduction_backlog FAILED [ 33%]
+    tests/test_records_root_accessor.py::test_home_records_direct_project_context_query_uses_aw_home_state FAILED [ 66%]
+    tests/test_records_root_accessor.py::test_home_records_show_and_index_rebuild_clean_target FAILED [100%]
+    AssertionError: Target working tree not clean:
+      ?? .aw/state/
+    AssertionError: artifact_meta.query created target/.aw/state/index.db
+    AssertionError: aw show created target/.aw/state/index.db
+    ======================= 3 failed, 22 deselected in 1.76s =======================
+    ```
+    Restored pass output (`python3 -m pytest -o addopts="" -v tests/test_records_root_accessor.py`, seed 879095496):
+    ```text
+    collected 25 items
+    tests/test_records_root_accessor.py::test_home_records_runner_discovery PASSED [  4%]
+    tests/test_records_root_accessor.py::test_home_records_backlog_new_lock_under_aw_home PASSED [  8%]
+    tests/test_records_root_accessor.py::test_accessor_companion PASSED      [ 12%]
+    tests/test_records_root_accessor.py::test_accessor_cache_invalidation PASSED [ 16%]
+    tests/test_records_root_accessor.py::test_accessor_local_json_only_home PASSED [ 20%]
+    tests/test_records_root_accessor.py::test_home_records_specs_new_clean_target PASSED [ 24%]
+    tests/test_records_root_accessor.py::test_accessor_repository_untracked PASSED [ 28%]
+    tests/test_records_root_accessor.py::test_home_records_prompts_index_refuses_absent_dir PASSED [ 32%]
+    tests/test_records_root_accessor.py::test_home_records_direct_project_context_query_uses_aw_home_state PASSED [ 36%]
+    tests/test_records_root_accessor.py::test_accessor_stored_project_json_no_records_backend_no_preset PASSED [ 40%]
+    tests/test_records_root_accessor.py::test_home_records_find_attention_check PASSED [ 44%]
+    tests/test_records_root_accessor.py::test_legacy_and_meta_context_state_parity PASSED [ 48%]
+    tests/test_records_root_accessor.py::test_accessor_home PASSED           [ 52%]
+    tests/test_records_root_accessor.py::test_accessor_stored_completely_clean_target_no_records_key PASSED [ 56%]
+    tests/test_records_root_accessor.py::test_bare_unconfigured_repo_parity PASSED [ 60%]
+    tests/test_records_root_accessor.py::test_accessor_home_stored_config PASSED [ 64%]
+    tests/test_records_root_accessor.py::test_is_ignored_path_external_records PASSED [ 68%]
+    tests/test_records_root_accessor.py::test_home_records_backlog_note_clean_target_and_lock PASSED [ 72%]
+    tests/test_records_root_accessor.py::test_home_records_reproduction_prompts_index PASSED [ 76%]
+    tests/test_records_root_accessor.py::test_home_records_reproduction_history_sidecar PASSED [ 80%]
+    tests/test_records_root_accessor.py::test_home_records_reproduction_specs PASSED [ 84%]
+    tests/test_records_root_accessor.py::test_accessor_repository PASSED     [ 88%]
+    tests/test_records_root_accessor.py::test_home_records_show_and_index_rebuild_clean_target PASSED [ 92%]
+    tests/test_records_root_accessor.py::test_accessor_unconfigured PASSED   [ 96%]
+    tests/test_records_root_accessor.py::test_home_records_reproduction_backlog PASSED [100%]
+    ============================== 25 passed in 8.98s ==============================
+    ```
+    `rg -n "^(import|from) (inspect|ast)\b" tests/test_records_root_accessor.py` exited with code `1` (zero matches).
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste the actual summary line of `python3 -m pytest -o addopts="" tests/test_records_root_accessor.py tests/test_artifact_meta_write.py tests/test_artifact_meta_cache.py tests/test_artifact_meta_body_cache.py tests/test_artifact_meta_shapes.py tests/test_index_rebuild.py tests/test_project_layout.py tests/test_writers_obligations.py`, the actual summary line of bare `python3 -m pytest`, and the clean output of `aw sanitize --agent` showing `"outcome":"clean"`.
   - Observed evidence:
-  - Result: pending
+    - Targeted 8 modules (`python3 -m pytest -o addopts="" tests/test_records_root_accessor.py tests/test_artifact_meta_write.py tests/test_artifact_meta_cache.py tests/test_artifact_meta_body_cache.py tests/test_artifact_meta_shapes.py tests/test_index_rebuild.py tests/test_project_layout.py tests/test_writers_obligations.py`): `============================= 113 passed in 12.70s =============================`
+    - Core test suite (`aw suite`, running bare `python3 -m pytest` with bounded xdist workers): `3209 passed, 1 skipped, 11 warnings in 89.53s (0:01:29)`
+    - Sanitizer (`aw sanitize --agent`): `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11296,"findings":0,"evidence":["leak-scan"],"next":null}`
+  - Result: pass
 
 ## Approval and execution gate
 

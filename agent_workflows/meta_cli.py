@@ -74,25 +74,13 @@ class MetaContext:
 def meta_context(repo_root: Path) -> MetaContext:
     """Build the `artifact_meta` project context for ``repo_root``.
 
-    The records root is the one every other record verb reads (`project_context.project_records_dir`,
-    which honors a stored records placement and otherwise uses `<repo>/.aw/records`), so `aw show`
-    and `aw index rebuild` look at the same tree `aw find` does. The state root comes from the full
-    project-context resolver, falling back to `<repo>/.aw/state` if that resolver refuses.
+    Delegates to `artifact_meta.legacy_context` so `aw show`, `aw index rebuild`, and every
+    metadata reader and writer share identical `records` and `state` roots across every
+    records backend (`home`, `companion`, `repository`, `repository-untracked`,
+    `clean-delta`, explicit `local.json` `state_root` overrides, and unconfigured repos).
     """
-    from agent_workflows import project_context as _pc
-
-    root = Path(repo_root).resolve()
-    records = Path(_pc.project_records_dir(root))
-    state: Optional[Path] = None
-    with contextlib.suppress(Exception):
-        state = Path(
-            _pc.resolve_project_context(target_repo=str(root)).logical_roots["state"]
-        )
-    if state is None:
-        state = root / ".aw" / "state"
-    return MetaContext(
-        logical_roots={"records": str(records), "state": str(state)}, repo_root=root
-    )
+    ctx = _meta.legacy_context(repo_root)
+    return MetaContext(logical_roots=dict(ctx.logical_roots), repo_root=ctx.repo_root)
 
 
 # --------------------------------------------------------------------------------------------------

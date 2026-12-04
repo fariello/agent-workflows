@@ -3974,6 +3974,51 @@ def _scan_repo_root(ctx: Any, records_root: Path) -> Optional[Path]:
     return _proj_ctx.record_git_root(records_root)
 
 
+def _meta_state_root(ctx: Any) -> Path:
+    """Resolve the state root for artifact metadata locks, operation journals, and index.db.
+
+    When ``ctx`` is a resolved ProjectContext with stored ``records_backend == "home"``
+    (or ``clean-delta`` delivery mode) and ``logical_roots["state"]`` still points to the
+    default tracked in-target path ``<target_repo>/.aw/state``, route metadata state to
+    ``<effective_aw_home>/projects/<project_id>/state`` so metadata locks and caches never
+    dirty a clean home-backed target checkout. Any explicit ``local.json`` ``state_root``
+    override (external or custom in-target), ``companion``, ``repository``,
+    ``repository-untracked``, unconfigured repositories (``builtin_defaults``), and
+    synthetic contexts without ``target_repo``/``records_backend`` keep
+    ``logical_roots["state"]`` unchanged.
+    """
+    state = Path(ctx.logical_roots["state"])
+    target_repo = getattr(ctx, "target_repo", None)
+    if not target_repo:
+        return state
+    try:
+        default_in_target_state = (
+            Path(target_repo).resolve() / ".aw" / "state"
+        ).resolve()
+        is_default_in_target = state.resolve() == default_in_target_state
+    except OSError:
+        return state
+    if not is_default_in_target:
+        return state
+    rec_prov = (getattr(ctx, "provenance", None) or {}).get("records_backend")
+    rec_src = (
+        rec_prov.get("source")
+        if isinstance(rec_prov, dict)
+        else getattr(rec_prov, "source", None)
+    )
+    if getattr(
+        ctx, "records_backend", None
+    ) == _proj_ctx.RecordsBackend.HOME.value and (
+        rec_src in ("project_durable_config", "machine_local_binding")
+        or getattr(ctx, "delivery_mode", None) == "clean-delta"
+    ):
+        effective_aw_home = getattr(ctx, "effective_aw_home", None)
+        project_id = getattr(ctx, "project_id", None)
+        if effective_aw_home and project_id:
+            return Path(effective_aw_home) / "projects" / project_id / "state"
+    return state
+
+
 def load_legacy_review(
     path: Path,
     records_root: Path,
@@ -5852,7 +5897,7 @@ def read(id6: str, *, project_context: Any = None) -> State:
     validate_id6(id6)
     ctx = project_context or _proj_ctx.resolve_project_context()
     records_root = Path(ctx.logical_roots["records"])
-    state_root = Path(ctx.logical_roots["state"])
+    state_root = _meta_state_root(ctx)
 
     cache_key = _scan_root_key(records_root, state_root)
     conn, should_close = _open_for_read(records_root, state_root, cache_key=cache_key)
@@ -5962,7 +6007,7 @@ def history(id6: str, *, project_context: Any = None) -> List[Dict[str, Any]]:
     validate_id6(id6)
     ctx = project_context or _proj_ctx.resolve_project_context()
     records_root = Path(ctx.logical_roots["records"])
-    state_root = Path(ctx.logical_roots["state"])
+    state_root = _meta_state_root(ctx)
 
     scan_repo = _scan_repo_root(ctx, records_root)
     cache_key = _scan_root_key(records_root, state_root)
@@ -6096,7 +6141,7 @@ def last_history_batch(
 
     ctx = project_context or _proj_ctx.resolve_project_context()
     records_root = Path(ctx.logical_roots["records"])
-    state_root = Path(ctx.logical_roots["state"])
+    state_root = _meta_state_root(ctx)
     scan_repo = _scan_repo_root(ctx, records_root)
     cache_key = _scan_root_key(records_root, state_root)
     conn, should_close = _open_for_read(records_root, state_root, cache_key=cache_key)
@@ -6173,7 +6218,7 @@ def resolve(
     """Resolve a path or id6 to its canonical records-root-relative path."""
     ctx = project_context or _proj_ctx.resolve_project_context()
     records_root = Path(ctx.logical_roots["records"])
-    state_root = Path(ctx.logical_roots["state"])
+    state_root = _meta_state_root(ctx)
 
     scan_repo = _scan_repo_root(ctx, records_root)
     cache_key = _scan_root_key(records_root, state_root)
@@ -6257,7 +6302,7 @@ def query(
     """
     ctx = project_context or _proj_ctx.resolve_project_context()
     records_root = Path(ctx.logical_roots["records"])
-    state_root = Path(ctx.logical_roots["state"])
+    state_root = _meta_state_root(ctx)
 
     scan_repo = _scan_repo_root(ctx, records_root)
     cache_key = _scan_root_key(records_root, state_root)
@@ -6619,7 +6664,7 @@ def query_lineage(
     """Query cached lineage rows joined with valid artifact metadata."""
     ctx = project_context or _proj_ctx.resolve_project_context()
     records_root = Path(ctx.logical_roots["records"])
-    state_root = Path(ctx.logical_roots["state"])
+    state_root = _meta_state_root(ctx)
     scan_repo = _scan_repo_root(ctx, records_root)
     cache_key = _scan_root_key(records_root, state_root)
     conn, should_close = _open_for_read(records_root, state_root, cache_key=cache_key)
@@ -6741,7 +6786,7 @@ def body_metrics_batch(
 
     ctx = project_context or _proj_ctx.resolve_project_context()
     records_root = Path(ctx.logical_roots["records"])
-    state_root = Path(ctx.logical_roots["state"])
+    state_root = _meta_state_root(ctx)
     scan_repo = _scan_repo_root(ctx, records_root)
     cache_key = _scan_root_key(records_root, state_root)
     conn, should_close = _open_for_read(records_root, state_root, cache_key=cache_key)
@@ -6804,7 +6849,7 @@ def query_research_citations(
 
     ctx = project_context or _proj_ctx.resolve_project_context()
     records_root = Path(ctx.logical_roots["records"])
-    state_root = Path(ctx.logical_roots["state"])
+    state_root = _meta_state_root(ctx)
     scan_repo = _scan_repo_root(ctx, records_root)
     cache_key = _scan_root_key(records_root, state_root)
     conn, should_close = _open_for_read(records_root, state_root, cache_key=cache_key)
@@ -6867,7 +6912,7 @@ def _open_existing_staleness_db(
         return None, False
     ctx = project_context or _proj_ctx.resolve_project_context()
     records_root = Path(ctx.logical_roots["records"])
-    state_root = Path(ctx.logical_roots["state"])
+    state_root = _meta_state_root(ctx)
     db_path = state_root / "index.db"
     if not db_path.is_file():
         return None, False
@@ -7029,7 +7074,7 @@ def query_review_files(
     """
     ctx = project_context or _proj_ctx.resolve_project_context()
     records_root = Path(ctx.logical_roots["records"])
-    state_root = Path(ctx.logical_roots["state"])
+    state_root = _meta_state_root(ctx)
     scan_repo = _scan_repo_root(ctx, records_root)
     cache_key = _scan_root_key(records_root, state_root)
     conn, should_close = _open_for_read(records_root, state_root, cache_key=cache_key)
@@ -7081,7 +7126,7 @@ def query_review_file_paths(
     """Read-only path-only query over ``review_files`` ordered by ``path``."""
     ctx = project_context or _proj_ctx.resolve_project_context()
     records_root = Path(ctx.logical_roots["records"])
-    state_root = Path(ctx.logical_roots["state"])
+    state_root = _meta_state_root(ctx)
     scan_repo = _scan_repo_root(ctx, records_root)
     cache_key = _scan_root_key(records_root, state_root)
     conn, should_close = _open_for_read(records_root, state_root, cache_key=cache_key)
@@ -7127,7 +7172,7 @@ def query_unindexed_record_files(
     """
     ctx = project_context or _proj_ctx.resolve_project_context()
     records_root = Path(ctx.logical_roots["records"])
-    state_root = Path(ctx.logical_roots["state"])
+    state_root = _meta_state_root(ctx)
     scan_repo = _scan_repo_root(ctx, records_root)
     cache_key = _scan_root_key(records_root, state_root)
     unidx_map = _SCAN_ONCE_UNINDEXED.get()
@@ -7174,7 +7219,7 @@ def review_rows(
     review file that is still uncommitted in a lane worktree is seen exactly as it is on disk."""
     ctx = project_context or _proj_ctx.resolve_project_context()
     records_root = Path(ctx.logical_roots["records"])
-    state_root = Path(ctx.logical_roots["state"])
+    state_root = _meta_state_root(ctx)
     scan_repo = _scan_repo_root(ctx, records_root)
     cache_key = _scan_root_key(records_root, state_root)
     conn, should_close = _open_for_read(records_root, state_root, cache_key=cache_key)
@@ -7360,7 +7405,7 @@ def resolve_mirror_at(
     """
     ctx = project_context or _proj_ctx.resolve_project_context()
     records_root = Path(ctx.logical_roots["records"])
-    state_root = Path(ctx.logical_roots["state"])
+    state_root = _meta_state_root(ctx)
     repo_dir = _proj_ctx.record_git_root(records_root)
     if repo_dir is None:
         return None, None, False
@@ -7535,7 +7580,7 @@ def read_path_at(
     """Read metadata state for a path at ``rev`` (``:0:`` or commit) when no valid id6 is declared."""
     ctx = project_context or _proj_ctx.resolve_project_context()
     records_root = Path(ctx.logical_roots["records"])
-    state_root = Path(ctx.logical_roots["state"])
+    state_root = _meta_state_root(ctx)
     _require_schema(ctx, records_root)
 
     repo_dir = _proj_ctx.record_git_root(records_root)
@@ -7604,7 +7649,7 @@ def _read_log_state_at(
     validate_id6(id6)
     ctx = project_context or _proj_ctx.resolve_project_context()
     records_root = Path(ctx.logical_roots["records"])
-    state_root = Path(ctx.logical_roots["state"])
+    state_root = _meta_state_root(ctx)
     _require_schema(ctx, records_root)
 
     repo_dir = _proj_ctx.record_git_root(records_root)
@@ -7734,7 +7779,7 @@ def read_at(
     validate_id6(id6)
     ctx = project_context or _proj_ctx.resolve_project_context()
     records_root = Path(ctx.logical_roots["records"])
-    state_root = Path(ctx.logical_roots["state"])
+    state_root = _meta_state_root(ctx)
     _require_schema(ctx, records_root)
 
     repo_dir = _proj_ctx.record_git_root(records_root)
@@ -8227,25 +8272,12 @@ def legacy_context(repo_root: Union[str, Path]) -> Any:
         resolved_rec_path = Path(resolved.logical_roots["records"]).resolve()
         resolved_records_dir = str(resolved_rec_path)
         if resolved_rec_path == records_res:
-            cand_state = Path(resolved.logical_roots["state"])
-            cand_state_res = cand_state.resolve()
-            # When records live under AW_HOME (`records_backend == "home"`), keep meta
-            # locks/cache beside the external home records root instead of creating
-            # untracked `.aw/state/` inside the target repo. For companion repos, honor
-            # the resolved state root so we never create untracked `state/` inside the
-            # companion git repository.
-            if not (
-                getattr(resolved, "records_backend", None) == "home"
-                and not records_res.is_relative_to(root)
-                and cand_state_res.is_relative_to(root)
-            ):
-                state = cand_state
+            state = _meta_state_root(resolved)
     if state is None:
         if not records_res.is_relative_to(root):
-            # External records root whose resolved state would land inside the target repo
-            # (e.g. home backend with tracked delivery_mode): keep meta locks/cache beside
-            # the external records root rather than creating untracked `.aw/state/` inside
-            # a clean target repo.
+            # External records root when resolve_project_context failed or disagreed on
+            # records: keep meta locks/cache beside the external records root rather than
+            # creating untracked `.aw/state/` inside a clean target repo.
             state = records_res.parent / "state"
         else:
             state = root / ".aw" / "state"
@@ -8437,7 +8469,7 @@ def append(
     validate_id6(id6)
     ctx = project_context or _proj_ctx.resolve_project_context()
     records_root = Path(ctx.logical_roots["records"])
-    state_root = Path(ctx.logical_roots["state"])
+    state_root = _meta_state_root(ctx)
 
     log_path = records_root / "meta" / f"{id6}.jsonl"
     lock_path = state_root / "locks" / f"meta-{id6}.lock"
@@ -8720,7 +8752,7 @@ def create(
     validate_id6(id6)
     ctx = project_context or _proj_ctx.resolve_project_context()
     records_root = Path(ctx.logical_roots["records"])
-    state_root = Path(ctx.logical_roots["state"])
+    state_root = _meta_state_root(ctx)
 
     if not destination:
         destination = f"{artifact_type}s/pending/{id6}.md"
@@ -8814,7 +8846,7 @@ def repair(
     validate_id6(id6)
     ctx = project_context or _proj_ctx.resolve_project_context()
     records_root = Path(ctx.logical_roots["records"])
-    state_root = Path(ctx.logical_roots["state"])
+    state_root = _meta_state_root(ctx)
 
     log_path = records_root / "meta" / f"{id6}.jsonl"
     lock_path = state_root / "locks" / f"meta-{id6}.lock"
