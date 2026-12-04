@@ -95,14 +95,34 @@ def _is_safe_subpath(child_path: str, parent_path: str) -> bool:
         return False
 
 
-def _git_index_stamp(repo_abs: str) -> tuple:
-    """Cheap fingerprint of the Git index: (mtime_ns, size) of .git/index, or () if absent.
+def _git_index_path(repo_abs: str) -> str:
+    """Resolve the Git index file path, honoring linked-worktree `.git` gitfiles."""
+    dot_git = os.path.join(repo_abs, ".git")
+    if os.path.isfile(dot_git):
+        try:
+            with open(dot_git, "r", encoding="utf-8") as f:
+                for raw_line in f:
+                    line = raw_line.strip()
+                    if line.startswith("gitdir:"):
+                        gd = line[len("gitdir:") :].strip()
+                        if gd:
+                            if not os.path.isabs(gd):
+                                gd = os.path.normpath(os.path.join(repo_abs, gd))
+                            return os.path.join(gd, "index")
+                        break
+        except OSError:
+            pass
+    return os.path.join(dot_git, "index")
 
-    This is the CACHE KEY for the tracked-file listing. `git add` rewrites .git/index, so the
+
+def _git_index_stamp(repo_abs: str) -> tuple:
+    """Cheap fingerprint of the Git index: (mtime_ns, size) of .git/index (or worktree gitdir/index), or () if absent.
+
+    This is the CACHE KEY for the tracked-file listing. `git add` rewrites the Git index, so the
     stamp changes and the cache misses -- which is why the policy gate still fires on a newly
     staged forbidden file (tests/test_project_layout.py::test_e01 asserts exactly that).
     """
-    idx = os.path.join(repo_abs, ".git", "index")
+    idx = _git_index_path(repo_abs)
     try:
         st = os.stat(idx)
         return (st.st_mtime_ns, st.st_size)
@@ -245,24 +265,64 @@ def validate_physical_git_policy(
         pass
 
 
+_WARNED_LEGACY_XDG_AW_HOMES: set[str] = set()
+
+
 def _check_path_security(path_str: str, label: str) -> str:
     """Validate path against path traversal attacks."""
-    if ".." in path_str.split("/") or ".." in path_str.split("\\"):
+    if ".." in path_str.replace("\\", "/").split("/"):
         raise PathSecurityError(
             f"Path security error in {label}: traversal '..' detected in {path_str}"
         )
     return _canonical_path(path_str)
 
 
+def _resolve_aw_home_path(raw_path: str, label: str) -> str:
+    """Expand env vars and '~' for AW_HOME while enforcing traversal checks before and after."""
+    raw = raw_path.strip()
+    if ".." in raw.replace("\\", "/").split("/"):
+        raise PathSecurityError(
+            f"Path security error in {label}: traversal '..' detected in {raw}"
+        )
+    expanded = os.path.expanduser(os.path.expandvars(raw))
+    return _check_path_security(expanded, label)
+
+
+def _maybe_warn_legacy_xdg_aw_home(default_aw_home: str) -> None:
+    """Emit a one-time stderr warning if legacy XDG project data exists when defaulting to ~/.aw."""
+    xdg_config = (os.environ.get("XDG_CONFIG_HOME") or "").strip()
+    if not xdg_config:
+        return
+    try:
+        xdg_expanded = Path(os.path.expanduser(os.path.expandvars(xdg_config)))
+        legacy_root = xdg_expanded / "agent-workflows"
+        legacy_projects = legacy_root / "projects"
+        if not legacy_projects.is_dir():
+            return
+        if not any(legacy_projects.iterdir()):
+            return
+        legacy_canon = _canonical_path(legacy_projects)
+        default_projects_canon = _canonical_path(Path(default_aw_home) / "projects")
+        if legacy_canon == default_projects_canon:
+            return
+        if legacy_canon in _WARNED_LEGACY_XDG_AW_HOMES:
+            return
+        _WARNED_LEGACY_XDG_AW_HOMES.add(legacy_canon)
+        legacy_home_canon = _canonical_path(legacy_root)
+        sys.stderr.write(
+            f"warning: AW_HOME defaults to ~/.aw (ignoring XDG_CONFIG_HOME), "
+            f"but legacy project data exists at {legacy_canon}. "
+            f"Set AW_HOME={legacy_home_canon} (or `aw config set aw_home {legacy_home_canon}`) "
+            f"to keep using it, or move its contents into {default_aw_home}.\n"
+        )
+    except OSError:
+        return
+
+
 def get_default_aw_home() -> str:
-    """Determine platform default AW_HOME (spec Section 7.1)."""
-    env_home = os.environ.get("AW_HOME")
-    if env_home:
-        return _canonical_path(env_home)
-    xdg_config = os.environ.get("XDG_CONFIG_HOME")
-    if xdg_config:
-        return _canonical_path(Path(xdg_config) / "agent-workflows")
-    return _canonical_path(Path.home() / ".aw")
+    """Determine effective AW_HOME via the canonical resolver (spec Section 7.1)."""
+    aw_home_abs, _, _ = _resolve_effective_aw_home()
+    return aw_home_abs
 
 
 @functools.lru_cache(maxsize=256)
@@ -311,16 +371,18 @@ def _resolve_effective_aw_home(
     aw_home: Optional[str | Path] = None,
     user_config_dir: Optional[str | Path] = None,
 ) -> tuple[str, PrecedenceLevel, str]:
-    """Determine effective AW_HOME and its provenance (pure, side-effect-free)."""
-    if aw_home:
-        aw_home_abs = _check_path_security(str(aw_home), "aw_home")
+    """Determine effective AW_HOME and its provenance (canonical single source of truth)."""
+    if aw_home is not None and str(aw_home).strip():
+        raw_flag = str(aw_home).strip()
+        aw_home_abs = _resolve_aw_home_path(raw_flag, "aw_home")
         return (
             aw_home_abs,
             PrecedenceLevel.EXPLICIT_FLAGS,
-            f"--aw-home flag ({aw_home})",
+            f"--aw-home flag ({raw_flag})",
         )
-    if os.environ.get("AW_HOME"):
-        aw_home_abs = _check_path_security(os.environ["AW_HOME"], "AW_HOME env")
+    env_val = (os.environ.get("AW_HOME") or "").strip()
+    if env_val:
+        aw_home_abs = _resolve_aw_home_path(env_val, "AW_HOME env")
         return (
             aw_home_abs,
             PrecedenceLevel.MACHINE_LOCAL_BINDING,
@@ -329,18 +391,23 @@ def _resolve_effective_aw_home(
     user_cfg_path = str(user_config_dir) if user_config_dir else str(_config_dir())
     cfg_file = os.path.join(user_cfg_path, "config.json")
     user_cfg = _read_json_file(cfg_file)
-    if user_cfg and user_cfg.get("aw_home"):
-        aw_home_abs = _check_path_security(str(user_cfg["aw_home"]), "user_cfg aw_home")
+    if (
+        user_cfg
+        and isinstance(user_cfg.get("aw_home"), str)
+        and user_cfg["aw_home"].strip()
+    ):
+        aw_home_abs = _resolve_aw_home_path(user_cfg["aw_home"], "user_cfg aw_home")
         return (
             aw_home_abs,
             PrecedenceLevel.GLOBAL_DEFAULTS,
             f"global config ({cfg_file})",
         )
-    aw_home_abs = get_default_aw_home()
+    aw_home_abs = _canonical_path(os.path.expanduser("~/.aw"))
+    _maybe_warn_legacy_xdg_aw_home(aw_home_abs)
     return (
         aw_home_abs,
         PrecedenceLevel.BUILTIN_DEFAULTS,
-        "platform default path",
+        "platform default (~/.aw)",
     )
 
 
@@ -1059,6 +1126,29 @@ def _companion_parent_git_path(
     return None
 
 
+def _validate_companion_dir(
+    raw_comp: str,
+    repo_abs: str,
+    primary_abs: Optional[str],
+    label: str,
+) -> str:
+    """Validate companion_dir against traversal and bidirectional repo nesting."""
+    comp_canon = _check_path_security(raw_comp.strip(), label)
+    anchors = [repo_abs]
+    if primary_abs and primary_abs != repo_abs:
+        anchors.append(primary_abs)
+    for anchor in anchors:
+        if _is_safe_subpath(comp_canon, anchor):
+            raise PathSecurityError(
+                f"Companion directory ({comp_canon}) from {label} cannot resolve inside target repo ({anchor})"
+            )
+        if _is_safe_subpath(anchor, comp_canon):
+            raise PathSecurityError(
+                f"Target repo ({anchor}) cannot resolve inside companion directory ({comp_canon}) from {label}"
+            )
+    return comp_canon
+
+
 def _read_validated_companion_attachment(
     repo_abs: str, primary_abs: Optional[str]
 ) -> Optional[str]:
@@ -1070,9 +1160,6 @@ def _read_validated_companion_attachment(
     candidates = [os.path.join(repo_abs, _COMPANION_ATTACHMENT_RELPATH)]
     if primary_abs and primary_abs != repo_abs:
         candidates.append(os.path.join(primary_abs, _COMPANION_ATTACHMENT_RELPATH))
-    anchors = [repo_abs]
-    if primary_abs and primary_abs != repo_abs:
-        anchors.append(primary_abs)
     for att_path in candidates:
         data = _read_json_file(att_path)
         if not data:
@@ -1080,19 +1167,9 @@ def _read_validated_companion_attachment(
         raw_comp = data.get("companion_dir")
         if not isinstance(raw_comp, str) or not raw_comp.strip():
             continue
-        comp_canon = _check_path_security(
-            raw_comp.strip(), "companion_attachment.companion_dir"
+        return _validate_companion_dir(
+            raw_comp, repo_abs, primary_abs, "companion_attachment.companion_dir"
         )
-        for anchor in anchors:
-            if _is_safe_subpath(comp_canon, anchor):
-                raise PathSecurityError(
-                    f"Companion directory ({comp_canon}) in attachment record cannot resolve inside target repo ({anchor})"
-                )
-            if _is_safe_subpath(anchor, comp_canon):
-                raise PathSecurityError(
-                    f"Target repo ({anchor}) cannot resolve inside companion directory ({comp_canon}) from attachment record"
-                )
-        return comp_canon
     return None
 
 
@@ -1499,14 +1576,10 @@ def record_owner_root(
     unless the project has been attached to the registry.
     """
     try:
-        parts = Path(path).parts
-    except Exception:
-        return None
-
-    try:
         eff_aw_home, _, _ = _resolve_effective_aw_home(aw_home=aw_home)
         canon_path = Path(_canonical_path(path))
         canon_aw_home = Path(_canonical_path(eff_aw_home))
+        parts = canon_path.parts
     except (
         OSError,
         ValueError,
@@ -1894,7 +1967,11 @@ def _clone_project_context(ctx: ProjectContext) -> ProjectContext:
     )
 
 
-def _watched_context_paths(ctx: ProjectContext) -> tuple[tuple[str, bool], ...]:
+def _watched_context_paths(
+    ctx: ProjectContext,
+    *,
+    selected_profile: Optional[str] = None,
+) -> tuple[tuple[str, bool], ...]:
     """Return ``(path, presence_only)`` watch entries for `_RESOLVE_CTX_CACHE`.
 
     Config files/dirs and `.git/index` use full stat signatures (`presence_only=False`).
@@ -1905,14 +1982,11 @@ def _watched_context_paths(ctx: ProjectContext) -> tuple[tuple[str, bool], ...]:
     repo = ctx.target_repo
     aw_home = ctx.effective_aw_home
     pid = ctx.project_id
-    user_cfg_dir = os.environ.get("AW_CONFIG_DIR") or os.path.join(
-        os.environ.get("XDG_CONFIG_HOME") or os.path.join(str(Path.home()), ".config"),
-        "agent-workflows",
-    )
+    user_cfg_dir = str(_config_dir())
     entries: List[tuple[str, bool]] = [
         (repo, True),
         (os.path.join(repo, ".git"), True),
-        (os.path.join(repo, ".git", "index"), False),
+        (_git_index_path(repo), False),
         (os.path.join(repo, ".aw"), True),
         (os.path.join(repo, ".aw", "config"), False),
         (os.path.join(repo, ".aw", "config", "project.json"), False),
@@ -1926,23 +2000,32 @@ def _watched_context_paths(ctx: ProjectContext) -> tuple[tuple[str, bool], ...]:
         (os.path.join(repo, ".agents", "workflows", "VERSION"), False),
         (os.path.join(user_cfg_dir, "config.json"), False),
         (os.path.join(user_cfg_dir, "profiles"), False),
-        (os.path.join(aw_home, "registry.json"), False),
+        (os.path.join(aw_home, "config", "registry.json"), False),
         (os.path.join(aw_home, "projects", pid, "config"), False),
         (os.path.join(aw_home, "projects", pid, "config", "project.json"), False),
         (os.path.join(aw_home, "projects", pid, "config", "local.json"), False),
     ]
-    dot_git = os.path.join(repo, ".git")
-    if os.path.isfile(dot_git):
-        try:
-            with open(dot_git, "r", encoding="utf-8") as f:
-                line = f.readline().strip()
-            if line.startswith("gitdir:"):
-                gd = line[len("gitdir:") :].strip()
-                if not os.path.isabs(gd):
-                    gd = os.path.normpath(os.path.join(repo, gd))
-                entries.append((os.path.join(gd, "index"), False))
-        except OSError:
-            pass
+    active_profile = selected_profile
+    if not active_profile:
+        cfg_root = ctx.logical_roots.get(LogicalRoot.CONFIG.value)
+        for cfg_p in (
+            os.path.join(cfg_root, "local.json") if cfg_root else "",
+            os.path.join(cfg_root, "project.json") if cfg_root else "",
+            os.path.join(user_cfg_dir, "config.json"),
+        ):
+            if cfg_p:
+                data = _read_json_file(cfg_p)
+                if (
+                    isinstance(data, dict)
+                    and isinstance(data.get("profile"), str)
+                    and data["profile"].strip()
+                ):
+                    active_profile = data["profile"].strip()
+                    break
+    if active_profile:
+        entries.append(
+            (os.path.join(user_cfg_dir, "profiles", f"{active_profile}.json"), False)
+        )
     primary = _linked_worktree_primary(Path(repo))
     if primary is not None:
         primary_str = _canonical_path(primary)
@@ -1956,6 +2039,10 @@ def _watched_context_paths(ctx: ProjectContext) -> tuple[tuple[str, bool], ...]:
                 (os.path.join(primary_str, _COMPANION_ATTACHMENT_RELPATH), False),
             ]
         )
+    system_root = ctx.logical_roots.get(LogicalRoot.SYSTEM.value)
+    if system_root:
+        entries.append((os.path.join(system_root, "VERSION"), False))
+        entries.append((os.path.join(system_root, "workflows", "VERSION"), False))
     state_root = ctx.logical_roots.get(LogicalRoot.STATE.value)
     if state_root:
         entries.append((os.path.join(state_root, "actions", "open"), False))
@@ -2016,10 +2103,12 @@ def resolve_project_context(
     cache_key: Optional[tuple] = None
     if cacheable:
         repo_key = str(target_repo) if target_repo else os.getcwd()
+        resolved_aw_home_key, _, _ = _resolve_effective_aw_home()
         cache_key = (
             repo_key,
             target_repo is not None,
             os.environ.get("AW_HOME"),
+            resolved_aw_home_key,
             os.environ.get("XDG_CONFIG_HOME"),
             os.environ.get("AW_CONFIG_DIR"),
             os.environ.get("HOME"),
@@ -2037,6 +2126,7 @@ def resolve_project_context(
             ):
                 return _clone_project_context(cached_ctx)
 
+    selected_profile_capture: List[str] = []
     ctx = _resolve_project_context_uncached(
         target_repo=target_repo,
         aw_home=aw_home,
@@ -2048,11 +2138,17 @@ def resolve_project_context(
         preset=preset,
         role=role,
         companion_dir=companion_dir,
+        _selected_profile_out=selected_profile_capture,
     )
     if cacheable and cache_key is not None:
         if len(_RESOLVE_CTX_CACHE) >= _RESOLVE_CTX_CACHE_MAX:
             _RESOLVE_CTX_CACHE.clear()
-        watched = _watched_context_paths(ctx)
+        watched = _watched_context_paths(
+            ctx,
+            selected_profile=(
+                selected_profile_capture[0] if selected_profile_capture else None
+            ),
+        )
         sigs = tuple(
             (p, pres_only, _dir_presence_sig(p) if pres_only else _stat_sig(p))
             for p, pres_only in watched
@@ -2072,6 +2168,8 @@ def _resolve_project_context_uncached(
     preset: Optional[str] = None,
     role: Optional[str] = None,
     companion_dir: Optional[str] = None,
+    *,
+    _selected_profile_out: Optional[List[str]] = None,
 ) -> ProjectContext:
     provenance_map: Dict[str, Provenance] = {}
 
@@ -2213,6 +2311,8 @@ def _resolve_project_context_uncached(
     )
     profile_cfg_data: Dict[str, Any] = {}
     if selected_profile_name:
+        if _selected_profile_out is not None:
+            _selected_profile_out.append(str(selected_profile_name))
         profile_file = os.path.join(
             user_cfg_dir_effective, "profiles", f"{selected_profile_name}.json"
         )
@@ -2296,11 +2396,14 @@ def _resolve_project_context_uncached(
             source=PrecedenceLevel.PROJECT_DURABLE_CONFIG.value,
             detail=f"durable config ({project_policy_file})",
         )
-    elif resolved_preset == Preset.COMPLETELY_CLEAN_TARGET.value:
+    elif resolved_preset in (
+        Preset.COMPLETELY_CLEAN_TARGET.value,
+        Preset.LOCAL_ONLY.value,
+    ):
         resolved_delivery_mode = DeliveryMode.CLEAN_DELTA.value
         provenance_map["delivery_mode"] = Provenance(
             source=PrecedenceLevel.PROJECT_DURABLE_CONFIG.value,
-            detail="derived from completely-clean-target preset",
+            detail=f"derived from {resolved_preset} preset",
         )
     elif profile_cfg_data.get("delivery_mode"):
         resolved_delivery_mode = profile_cfg_data["delivery_mode"]
@@ -2457,12 +2560,20 @@ def _resolve_project_context_uncached(
         records_root = _canonical_path(os.path.join(repo_abs, ".aw", "records"))
     elif resolved_records_backend == RecordsBackend.COMPANION.value:
         anchor_abs = primary_abs or repo_abs
-        eff_companion_dir = (
-            companion_dir
-            or merged_local_binding.get("companion_dir")
-            or _read_validated_companion_attachment(repo_abs, primary_abs)
-            or f"{anchor_abs}.aw"
-        )
+        raw_local_comp = merged_local_binding.get("companion_dir")
+        if companion_dir is not None and str(companion_dir).strip():
+            eff_companion_dir = _validate_companion_dir(
+                str(companion_dir), repo_abs, primary_abs, "companion_dir"
+            )
+        elif isinstance(raw_local_comp, str) and raw_local_comp.strip():
+            eff_companion_dir = _validate_companion_dir(
+                raw_local_comp, repo_abs, primary_abs, "local_binding.companion_dir"
+            )
+        else:
+            eff_companion_dir = (
+                _read_validated_companion_attachment(repo_abs, primary_abs)
+                or f"{anchor_abs}.aw"
+            )
         records_root = _canonical_path(os.path.join(eff_companion_dir, "records"))
     else:  # HOME
         records_root = _canonical_path(os.path.join(project_aw_dir, "records"))

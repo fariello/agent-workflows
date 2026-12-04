@@ -1,6 +1,6 @@
 ---
 id: ywl7uc
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/ywl7uc.jsonl; use `aw show ywl7uc`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix companion and AW_HOME core storage context placement switch and git_mv bugs
@@ -25,7 +25,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Context, `AW_HOME` unification, and cache invalidation
 
-- [ ] E-01 Unify `AW_HOME` resolution across `agent_workflows/project_context.py`, `agent_workflows/config.py`, and `agent_workflows/project_registry.py`, and plumb `aw_home` and linked-worktree primary-checkout fallback into cutover resolution:
+- [x] E-01 Unify `AW_HOME` resolution across `agent_workflows/project_context.py`, `agent_workflows/config.py`, and `agent_workflows/project_registry.py`, and plumb `aw_home` and linked-worktree primary-checkout fallback into cutover resolution:
   1. Share one canonical `AW_HOME` resolver with precedence `--aw-home` flag > `AW_HOME` environment variable > `aw_home` in user `config.json` (preserving `user_config_dir` override and `XDG_CONFIG_HOME` / `AW_CONFIG_DIR` lookup for `config.json`) > built-in default `~/.aw` (per resolved `OQ-01`, ignoring `XDG_CONFIG_HOME` as a default `AW_HOME` root).
   2. Expand environment variables (`os.path.expandvars`) and `~` (`os.path.expanduser`) before canonicalizing, and enforce `_check_path_security` traversal (`..`) checks on both the raw and expanded path strings.
   3. When falling through to built-in default `~/.aw`, if `XDG_CONFIG_HOME` is set and `$XDG_CONFIG_HOME/agent-workflows/projects` is an existing non-empty directory whose canonical path differs from `~/.aw/projects`, emit a one-time-per-process-and-path warning to `sys.stderr` (never `stdout`, never mutating disk) explaining that `AW_HOME` defaults to `~/.aw` and how to set `AW_HOME` or migrate legacy data.
@@ -33,9 +33,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. Plumb optional `aw_home` into `agent_workflows/config.py::_find_install_history_cutover` and `agent_workflows/config.py::resolve_cutover_date`, stop discarding `aw_home` in `agent_workflows/config.py::plan_cutovers_update`, forward `aw_home` to `resolve_project_context`, and check the linked-worktree primary checkout's `.aw/state/durable/history/installs.jsonl` and `.aw/state/history/installs.jsonl` (via `checkout_main_root`) when `repo_root` is a linked worktree.
   - Depends on: none
   - Expected outcome: `config.py::get_aw_home()`, `project_context.py::_resolve_effective_aw_home()`, and `project_registry.py::find_project()` resolve the exact same `AW_HOME` under `XDG_CONFIG_HOME` and `$VAR` inputs, default to `~/.aw` with a bounded stderr warning when legacy XDG project data exists, and `plan_cutovers_update` honors explicit `aw_home` and linked worktrees.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Harden companion path security, `record_owner_root`, preset derivation, and cache invalidation in `agent_workflows/project_context.py`:
+- [x] E-02 Harden companion path security, `record_owner_root`, preset derivation, and cache invalidation in `agent_workflows/project_context.py`:
   1. Extract one shared companion-path validator enforcing `_check_path_security` and bidirectional `_is_safe_subpath` non-nesting against both `repo_abs` and `primary_abs` (when distinct for a linked worktree), and call it for explicit `companion_dir`, `merged_local_binding.get("companion_dir")`, and `_read_validated_companion_attachment`.
   2. Switch both fast-path checks in `agent_workflows/project_context.py::record_owner_root` from `Path(path).parts` to `canon_path.parts` so relative paths inside external `records/` trees resolve cleanly.
   3. Derive `DeliveryMode.CLEAN_DELTA` for `Preset.LOCAL_ONLY` alongside `Preset.COMPLETELY_CLEAN_TARGET` in `agent_workflows/project_context.py::_resolve_project_context_uncached` (with provenance naming the resolved preset).
@@ -43,21 +43,21 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. Update `agent_workflows/project_context.py::_watched_context_paths:1890-1954` (which returns `tuple[tuple[str, bool], ...]` of `(path, presence_only)` pairs, and already watches `(os.path.join(state_root, "actions", "open"), False)` at lines 1932-1934) to add `presence_only=False` entries for `<system_root>/VERSION`, `<system_root>/workflows/VERSION`, the active profile file (`<user_cfg_dir>/profiles/<selected_profile>.json` when active), and `<aw_home>/config/registry.json` (replacing the wrong `<aw_home>/registry.json` entry at line 1902), while preserving the existing `(state_root/actions/open, False)` entry.
   - Depends on: E-01
   - Expected outcome: nested or traversal `companion_dir` (explicit, `local.json`, or user binding) raises `PathSecurityError`; relative paths under external `records/` resolve in `record_owner_root`; `Preset.LOCAL_ONLY` derives `clean-delta`; linked-worktree staged policy violations and external `~/.aw/` file edits invalidate the context cache.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Companion storage attachment, `.gitignore`, and portable identity
 
-- [ ] E-03 Fix companion storage persistence, portable identity hashing, and companion `.gitignore` in `agent_workflows/storage.py`:
+- [x] E-03 Fix companion storage persistence, portable identity hashing, and companion `.gitignore` in `agent_workflows/storage.py`:
   1. Resolve the target project's local binding file via `project_context.py::project_config_dir(target_repo, aw_home=aw_home) / "local.json"` (never creating `<target>/.aw/config/local.json` in `clean-delta` mode, and performing no writes when `dry_run=True`). Atomically set `"companion_dir"` (canonical path, preserving all other keys) in `attach_companion`, `move_companion`, and `reattach_companion` (which delegates to `attach_companion`) before returning `get_storage_status`, and atomically remove `"companion_dir"` in `detach_companion` only when `local.json` already exists.
   2. SHA-256 hash `comp_git_common` (`hashlib.sha256(comp_git_common.encode("utf-8")).hexdigest()` when non-empty, else `""`) before passing `git_common_dir_hash` to `create_companion_identity` in both `attach_companion` and `move_companion` so no raw machine-local path is ever written to `.aw/companion_identity.json`.
   3. Define one canonical list of explicit gitignore patterns in `agent_workflows/storage.py` aligned with post-`m0001` (`metadata_schema: 2`, spec `4sd62s`) `agent_workflows/placement_switch.py::COMPANION_RECORD_IGNORE_PATTERNS:63-66`: `COMPANION_RECORD_IGNORE_PATTERNS` containing `records/*/untracked/` and `records/runs/` (do NOT re-introduce retired `records/history.jsonl` or `records/{plans,research,prompts}/INDEX.{json,md}`, which `m0001` intentionally removed from `.aw/.gitignore` and `placement_switch.py`), plus `COMPANION_GITIGNORE_PATTERNS` adding `.aw/config/local.json` and `.aw/state/runtime/` (explicit lines, never shell brace expansion). Update `agent_workflows/storage.py::materialize_companion_storage:596-633` to append any missing pattern line-by-line (comparing stripped lines rather than gating on `".aw/state/runtime/" not in curr`) so both fresh and pre-existing companion repositories receive all rules idempotently.
   - Depends on: E-02
   - Expected outcome: after `move_companion` or `reattach_companion`, `resolve_project_context` immediately resolves the new companion target; after `detach_companion`, stale `local.json:companion_dir` no longer overrides resolution; `.aw/companion_identity.json` contains a SHA-256 hex digest with no raw local paths; companion `git status` ignores `.aw/config/local.json`, `.aw/state/runtime/`, `records/runs/`, and `records/*/untracked/` on both fresh and pre-existing companions without re-adding retired `m0001` index/sidecar patterns.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Placement-switch rollback, leftovers, custom `project_id`, and symlinks
 
-- [ ] E-04 Fix `agent_workflows/placement_switch.py` transaction, rollback, custom `project_id`, and symlink defects:
+- [x] E-04 Fix `agent_workflows/placement_switch.py` transaction, rollback, custom `project_id`, and symlink defects:
   1. Reuse `storage.py::COMPANION_RECORD_IGNORE_PATTERNS` in `placement_switch.py::_ensure_companion_gitignore` (matching stripped lines rather than substrings) so companion ignore patterns have one source of truth.
   2. Record `journal["detach_started"] = True` before calling `storage.detach_companion` in `_run_transaction`, and guard `_perform_rollback` so `.aw/companion_identity.json` is restored or unlinked only when `journal.get("attach_started")` is truthy, and `.aw/state/durable/companion_attachment.json` is restored or unlinked only when `journal.get("attach_started") or journal.get("detach_started")` is truthy.
   3. In `_run_records_transaction`, check `gi_existed_before = aw_gi.is_file()` and snapshot `prior_aw_gitignore_bytes` before modifying `.aw/.gitignore`; call `engine.py::ensure_untracked_records_ignore(repo)` when `new_policy.records_backend == "repository-untracked"` (or `engine.py::_ensure_aw_gitignore(repo, include_companion_records_ignore=False)` for `"repository"`), set `created_aw_gitignore` only when `not gi_existed_before and gi_changed` and `modified_aw_gitignore` when `gi_changed`, stage `.aw/.gitignore`, and skip staging `.aw/records/**` when `new_policy.records_backend == "repository-untracked"`.
@@ -65,25 +65,25 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. Add a helper `_resolve_link_path(p: Path) -> Path` returning `p.parent.resolve() / p.name` and use it instead of `p.resolve()` in `git_owner`, `is_tracked`, destination staging, source removal, and leftover checks across `plan_placement_switch`, `plan_records_root_switch`, `_run_transaction`, and `_run_records_transaction` so tracked symlinks targeting outside the repo migrate intact.
   - Depends on: E-03
   - Expected outcome: detach and records-switch rollbacks preserve pre-existing companion identity, attachment metadata, and tracked `.aw/.gitignore`; `home -> repository-untracked` leaves records ignored and unstaged; `in-place` attach leftover checks and custom `project_id` switches pass verification; tracked symlinks targeting outside the repo migrate intact.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Record placement, `artifact_core.git_mv`, verbatim research, and `project_layout`
 
-- [ ] E-05 Fix external-records path, move, verbatim-preservation, and layout helpers in `agent_workflows/record_placement.py`, `agent_workflows/artifact_core.py`, and `agent_workflows/project_layout.py`:
+- [x] E-05 Fix external-records path, move, verbatim-preservation, and layout helpers in `agent_workflows/record_placement.py`, `agent_workflows/artifact_core.py`, and `agent_workflows/project_layout.py`:
   1. In `agent_workflows/record_placement.py::resolve_type_dir`, check `has_stored_records_placement(repo_root)` before the `<target>/.agents/` fallback so first-record creation in a companion or `~/.aw/` repo never falls back to target `.agents/`.
   2. In `agent_workflows/artifact_core.py::git_mv`, when both `resolved_src` and `resolved_dst` are outside `resolved_root`: resolve `owner = project_context.record_owner_root(resolved_src) or resolved_root` and `ctx = project_context.resolve_project_context(target_repo=str(owner))`; for `ctx.records_backend in ("companion", "home")`, redirect `actual_git_root` via `project_context.record_git_root(resolved_src)` when present (requiring `resolved_dst` strictly inside `actual_git_root`, else raising `MoveOutsideRepositoryError`), and when `record_git_root` is `None` (unversioned `home` or companion) skip `git -C resolved_root mv` and require `resolved_dst` to remain strictly inside `Path(ctx.logical_roots["records"]).resolve()` whenever `resolved_src` is inside it (else raising `MoveOutsideRepositoryError`, while preserving `test_case_c2_both_outside_repo_allowed` for arbitrary non-project external dirs). Explicitly re-raise `MoveOutsideRepositoryError` outside any `except Exception:` guard.
   3. Add `("records", "research")` and `("records", "docs", "research")` to `agent_workflows/artifact_core.py::_VERBATIM_PRESERVED_SEGMENTS`.
   4. Pass `companion_dir=policy.companion_dir`, `preset=policy.preset`, `role=policy.role`, and `aw_home=aw_home or policy.aw_home` in `agent_workflows/project_layout.py::materialize_project_layout`, pass `preset=policy.preset`, `role=role or policy.role`, and `companion_dir=policy.companion_dir` in `agent_workflows/project_layout.py::install_system_tree`, and update `agent_workflows/project_layout.py::uninstall_system_tree` to accept optional `aw_home: Optional[str | Path] = None` and resolve `system_root` via `project_context.py::project_system_dir(repo, aw_home=aw_home)`.
   - Depends on: E-02
   - Expected outcome: first-record creation in companion/`~/.aw/` repos never falls back to target `.agents/`; `git_mv` stages renames cleanly in both `home` local-git and custom companion repos while raising `MoveOutsideRepositoryError` on escapes and preserving `test_case_c2_both_outside_repo_allowed`; external research files preserve verbatim formatting; `project_layout` honors custom companion dirs and clean-delta system roots.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 5: Behavioral verification
 
-- [ ] E-06 Add behavioral tests covering all 14 fixes in `tests/test_companion_containment_and_storage.py`, `tests/test_home_isolation.py`, and `tests/test_placement_switch_companion_execute.py` (placing `E-01` and `E-02`/`E-05` `~/.aw/` tests in `tests/test_home_isolation.py` with isolated temporary `HOME` so default `~/.aw` tests never touch the developer home directory; placing `E-02`/`E-03`/`E-05` companion and `record_placement`/`git_mv`/`project_layout` tests in `tests/test_companion_containment_and_storage.py`; decorating the new fast test classes in those two files with `@pytest.mark.core` without adding module-level markers so the bare core merge gate runs them; placing `E-04` rollback/records-switch/custom-`project_id`/symlink tests in `tests/test_placement_switch_companion_execute.py`, which carries `pytestmark = pytest.mark.slow`), then run all five validation commands in `## Required tests / validation` (fast targeted suites, slow targeted suites with `-m ""` so `slow` tests execute, bare core-tier `python3 -m pytest`, `python3 -m mypy` on all 8 modified modules, and `aw sanitize --agent`).
+- [x] E-06 Add behavioral tests covering all 14 fixes in `tests/test_companion_containment_and_storage.py`, `tests/test_home_isolation.py`, and `tests/test_placement_switch_companion_execute.py` (placing `E-01` and `E-02`/`E-05` `~/.aw/` tests in `tests/test_home_isolation.py` with isolated temporary `HOME` so default `~/.aw` tests never touch the developer home directory; placing `E-02`/`E-03`/`E-05` companion and `record_placement`/`git_mv`/`project_layout` tests in `tests/test_companion_containment_and_storage.py`; decorating the new fast test classes in those two files with `@pytest.mark.core` without adding module-level markers so the bare core merge gate runs them; placing `E-04` rollback/records-switch/custom-`project_id`/symlink tests in `tests/test_placement_switch_companion_execute.py`, which carries `pytestmark = pytest.mark.slow`), then run all five validation commands in `## Required tests / validation` (fast targeted suites, slow targeted suites with `-m ""` so `slow` tests execute, bare core-tier `python3 -m pytest`, `python3 -m mypy` on all 8 modified modules, and `aw sanitize --agent`).
   - Depends on: E-03, E-04, E-05
   - Expected outcome: all new and existing behavioral tests (including the three `slow`-marked switch suites under `-m ""` and the bare core-tier merge gate) pass with zero code-pinning source inspections, `mypy` reports zero errors on all 8 modified modules, and `aw sanitize --agent` reports clean.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -198,35 +198,35 @@ No spec or user-doc edit is required. Checked `.aw/records/specs/` (`20260706-s2
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `python3 -m pytest tests/test_home_isolation.py` output (with isolated temporary `HOME`) proving `config.py::get_aw_home`, `project_context.py::_resolve_effective_aw_home`, `project_context.py::get_default_aw_home`, and `project_registry.py::find_project` all default to `<HOME>/.aw` when `XDG_CONFIG_HOME` is set and `AW_HOME` is unset, emit a bounded stderr (not stdout) warning when legacy `$XDG_CONFIG_HOME/agent-workflows/projects` data exists, expand `$VAR` before `_check_path_security`, and prove `config.py::plan_cutovers_update` / `resolve_cutover_date` honor explicit `aw_home` and linked worktrees.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `python3 -m pytest tests/test_home_isolation.py` exited 0: `14 passed in 2.36s` (0 unlisted slow tests), including `TestUnifiedAwHomeAndCutovers` (`test_default_aw_home_ignores_xdg_and_unifies_all_resolvers`, `test_legacy_xdg_projects_emits_bounded_stderr_warning_only`, `test_aw_home_env_var_expansion_traversal_and_cache_key`, `test_cutover_resolution_honors_explicit_aw_home_and_linked_worktree`).
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste `python3 -m pytest tests/test_companion_containment_and_storage.py tests/test_home_isolation.py` output proving `PathSecurityError` on nested or traversal explicit/`local.json` `companion_dir` (against both worktree and primary roots), relative-path `record_owner_root`, `Preset.LOCAL_ONLY` clean-delta derivation, linked-worktree `_git_index_stamp` invalidation on staged forbidden files, and `_watched_context_paths` invalidation (`presence_only=False`) on `<system_root>/VERSION`, `<system_root>/workflows/VERSION`, `<state_root>/actions/open` (preserved), active profile file, and `<aw_home>/config/registry.json`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `python3 -m pytest tests/test_companion_containment_and_storage.py tests/test_home_isolation.py` exited 0: `26 passed in 8.30s` (0 unlisted slow tests), including `test_companion_dir_security_explicit_local_json_and_worktree`, `test_record_owner_root_resolves_relative_companion_record_path`, `test_record_owner_root_resolves_relative_home_record_path`, `test_local_only_preset_derives_clean_delta`, `test_linked_worktree_git_index_stamp_invalidates_policy_cache`, and `test_watched_context_paths_invalidate_version_profile_actions_and_registry`.
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste `python3 -m pytest tests/test_companion_containment_and_storage.py` output proving `attach_companion`/`move_companion`/`reattach_companion`/`detach_companion` sync `project_config_dir/local.json` atomically (respecting `dry_run=True`, preserving other keys, not creating `local.json` on detach when absent, and keeping `clean-delta` target repos clean), `attach_companion` and `move_companion` write a SHA-256 hex digest in `.aw/companion_identity.json:git_common_dir_hash` with no raw local path, and `materialize_companion_storage` ignores `.aw/config/local.json`, `.aw/state/runtime/`, `records/runs/`, and `records/*/untracked/` (explicit lines, verified with `git status` on both fresh and pre-existing companions, without re-adding retired `m0001` `history.jsonl` or `INDEX.{json,md}` patterns).
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `python3 -m pytest tests/test_companion_containment_and_storage.py` exited 0: `12 passed in 7.65s` (0 unlisted slow tests), including `test_attach_move_reattach_detach_local_json_sync_and_sha256_identity` and `test_materialize_companion_storage_gitignore_fresh_and_preexisting`.
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste `python3 -m pytest -m "" tests/test_placement_switch_companion_execute.py` output proving `_perform_rollback` preserves pre-existing `companion_identity.json` and `companion_attachment.json` before `attach_started`/`detach_started`, `_perform_records_rollback` preserves tracked `.aw/.gitignore`, `home -> repository-untracked` adds `/records/` ignore and leaves `.aw/records/**` unstaged, `in-place` attach leftover checks (from both `repository` and `home` sources) and custom `project_id` records switches pass verification, and tracked symlinks targeting outside the repo migrate intact.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `python3 -m pytest -m "" tests/test_placement_switch_companion_execute.py` exited 0: `17 passed in 30.76s`, including `TestPlacementSwitchCoreBugFixes` (`test_detach_and_attach_rollback_preserves_preexisting_identity_and_attachment`, `test_records_switch_rollback_preserves_tracked_aw_gitignore`, `test_records_switch_home_to_repository_untracked_ignores_and_does_not_stage`, `test_in_place_attach_leftovers_detected_for_repository_and_home_sources`, `test_records_root_switch_preserves_custom_project_id`, `test_tracked_symlink_targeting_outside_repo_migrates_intact`).
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: paste `python3 -m pytest tests/test_companion_containment_and_storage.py tests/test_home_isolation.py tests/test_artifact_core_git_mv_containment.py tests/test_record_placement.py tests/test_project_layout.py` output proving `record_placement.py::resolve_type_dir` skips `.agents/` when external placement is stored, `artifact_core.py::git_mv` stages moves in `home` local-git and custom companion repos while raising `MoveOutsideRepositoryError` on escapes and preserving `test_case_c2_both_outside_repo_allowed`, external `records/research` and `records/docs/research` stay verbatim, and `project_layout.py` (`materialize_project_layout`, `install_system_tree`, `uninstall_system_tree`) honors custom companion and clean-delta roots.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `python3 -m pytest tests/test_companion_containment_and_storage.py tests/test_home_isolation.py tests/test_artifact_core_git_mv_containment.py tests/test_record_placement.py tests/test_project_layout.py` exited 0: `57 passed in 6.57s` (0 unlisted slow tests), including `test_record_placement_skips_legacy_agents_when_external_placement_stored`, `test_git_mv_custom_companion_stages_rename_refuses_escape_and_verbatim_research`, `test_git_mv_home_local_git_and_unversioned_and_verbatim_research`, `test_case_c2_both_outside_repo_allowed`, `test_project_layout_honors_custom_companion_dir_and_preset`, and `test_project_layout_clean_delta_install_and_uninstall_system_tree`.
+  - Result: pass
 
-- [ ] V-06 validates E-06
+- [x] V-06 validates E-06
   - Required evidence: paste full output with `N passed` summary lines and exit codes from all five commands in `## Required tests / validation` (the 8 fast targeted suites, the 3 `slow`-marked switch suites with `-m ""`, the bare `python3 -m pytest` core-tier merge gate, `python3 -m mypy` zero-error output on all 8 modified modules, and `aw sanitize --agent` clean output).
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: (1) Fast targeted suites (8 files): `python3 -m pytest tests/test_companion_containment_and_storage.py tests/test_home_isolation.py tests/test_project_context.py tests/test_config.py tests/test_storage.py tests/test_project_layout.py tests/test_record_placement.py tests/test_artifact_core_git_mv_containment.py` -> exit 0, `127 passed in 9.12s` (0 unlisted slow tests). (2) Slow targeted switch suites (3 files with `-m ""`): `python3 -m pytest -m "" tests/test_placement_switch_companion_execute.py tests/test_placement_switch_companion_plan.py tests/test_records_root_switch_cli.py` -> exit 0, `47 passed in 37.68s`. (3) Core-tier merge gate via `aw suite` (bare `python3 -m pytest` core tier): exit 0, `3238 passed, 1 skipped, 11 warnings in 134.84s (0:02:14)`. (4) Static typecheck: `python3 -m mypy agent_workflows/project_context.py agent_workflows/config.py agent_workflows/project_registry.py agent_workflows/storage.py agent_workflows/placement_switch.py agent_workflows/record_placement.py agent_workflows/artifact_core.py agent_workflows/project_layout.py` -> exit 0, `Success: no issues found in 8 source files`. (5) Leak sanitizer: `aw sanitize --agent` -> exit 0, `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11300,"findings":0,"evidence":["leak-scan"],"next":null}`.
+  - Result: pass
 
 ## Approval and execution gate
 

@@ -20,8 +20,26 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from agent_workflows import cli, engine, work_cmd
-from agent_workflows.project_schema import DurabilityState
+import pytest
+
+from agent_workflows import (
+    artifact_core,
+    cli,
+    engine,
+    project_context,
+    project_layout,
+    record_placement,
+    storage,
+    work_cmd,
+)
+from agent_workflows.install_wizard import ProjectPolicy
+from agent_workflows.project_context import PathSecurityError
+from agent_workflows.project_schema import (
+    DeliveryMode,
+    DurabilityState,
+    Preset,
+    RecordsBackend,
+)
 from agent_workflows.storage import get_storage_status, init_records_storage
 from tests import support
 from tests.support import REPO_ROOT, init_repo
@@ -763,6 +781,381 @@ class TestCompanionContainmentAndStorage(unittest.TestCase):
             )
             self.assertNotIn("Companion records storage", managed_priv)
             self.assertNotIn("public-target-private-companion", managed_priv)
+
+
+@pytest.mark.core
+class TestCompanionCoreStorageAndContextFixes(unittest.TestCase):
+    """Behavioral tests for E-02, E-03, and E-05 companion fixes."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name).resolve()
+        self.env = _make_env(self.root)
+        self.aw_home = Path(self.env["AW_HOME"])
+        project_context._RESOLVE_CTX_CACHE.clear()
+
+    def tearDown(self) -> None:
+        project_context._RESOLVE_CTX_CACHE.clear()
+        self._tmp.cleanup()
+
+    def _init_target_with_companion_policy(
+        self, name: str = "target", companion_dir: Path | None = None
+    ) -> Path:
+        repo = self.root / name
+        init_repo(repo)
+        (repo / "app.py").write_text("X = 1\n", encoding="utf-8")
+        support.git(repo, "add", "app.py")
+        support.git(repo, "commit", "-m", "init")
+        cfg_dir = repo / ".aw" / "config"
+        cfg_dir.mkdir(parents=True, exist_ok=True)
+        (cfg_dir / "project.json").write_text(
+            json.dumps(
+                {
+                    "schema_version": 2,
+                    "preset": Preset.PUBLIC_TARGET_PRIVATE_COMPANION.value,
+                    "delivery_mode": DeliveryMode.TRACKED.value,
+                    "records_backend": RecordsBackend.COMPANION.value,
+                }
+            ),
+            encoding="utf-8",
+        )
+        if companion_dir is not None:
+            (cfg_dir / "local.json").write_text(
+                json.dumps({"companion_dir": str(companion_dir)}), encoding="utf-8"
+            )
+        return repo
+
+    def test_companion_dir_security_explicit_local_json_and_worktree(self) -> None:
+        repo = self._init_target_with_companion_policy("sec_target")
+        nested_inside = repo / "nested_comp"
+        enclosing_parent = repo.parent
+
+        with patch.dict(os.environ, self.env, clear=False):
+            # Explicit companion_dir: nested inside, enclosing parent, traversal
+            for bad in (
+                str(nested_inside),
+                str(enclosing_parent),
+                f"{self.root}/../escape_comp",
+            ):
+                with self.assertRaises(PathSecurityError):
+                    project_context.resolve_project_context(
+                        target_repo=str(repo),
+                        records_backend=RecordsBackend.COMPANION.value,
+                        companion_dir=bad,
+                        aw_home=str(self.aw_home),
+                    )
+
+            # local.json companion_dir: nested inside, enclosing parent, traversal
+            local_file = repo / ".aw" / "config" / "local.json"
+            for bad in (
+                str(nested_inside),
+                str(enclosing_parent),
+                f"{self.root}/../escape_local",
+            ):
+                local_file.write_text(
+                    json.dumps({"companion_dir": bad}), encoding="utf-8"
+                )
+                with self.assertRaises(PathSecurityError):
+                    project_context.resolve_project_context(
+                        target_repo=str(repo), aw_home=str(self.aw_home)
+                    )
+            local_file.unlink()
+
+            # Linked worktree: rejects nesting inside primary OR inside worktree
+            wt = self.root / "sec_wt"
+            support.git(repo, "worktree", "add", "-q", "-b", "wt-sec", str(wt))
+            for bad in (str(repo / "in_primary"), str(wt / "in_wt")):
+                with self.assertRaises(PathSecurityError):
+                    project_context.resolve_project_context(
+                        target_repo=str(wt),
+                        records_backend=RecordsBackend.COMPANION.value,
+                        companion_dir=bad,
+                        aw_home=str(self.aw_home),
+                    )
+
+    def test_record_owner_root_resolves_relative_companion_record_path(self) -> None:
+        comp = self.root / "rel_target.aw"
+        repo = self._init_target_with_companion_policy("rel_target", companion_dir=comp)
+        plan_dir = comp / "records" / "plans" / "pending"
+        plan_dir.mkdir(parents=True)
+        (plan_dir / "sample.ipd.md").write_text("# plan\n", encoding="utf-8")
+
+        old_cwd = Path.cwd()
+        try:
+            os.chdir(plan_dir)
+            with patch.dict(os.environ, self.env, clear=False):
+                owner = project_context.record_owner_root(
+                    "sample.ipd.md", aw_home=str(self.aw_home)
+                )
+        finally:
+            os.chdir(old_cwd)
+        self.assertEqual(owner, repo)
+
+    def test_attach_move_reattach_detach_local_json_sync_and_sha256_identity(
+        self,
+    ) -> None:
+        repo = self._init_target_with_companion_policy("sync_target")
+        comp1 = self.root / "comp_one"
+        comp2 = self.root / "comp_two"
+        init_repo(comp1)
+        init_repo(comp2)
+
+        local_file = repo / ".aw" / "config" / "local.json"
+        att_file = repo / ".aw" / "state" / "durable" / "companion_attachment.json"
+
+        with patch.dict(os.environ, self.env, clear=False):
+            # dry_run=True performs zero writes
+            storage.attach_companion(
+                repo, comp1, dry_run=True, aw_home=str(self.aw_home)
+            )
+            self.assertFalse(local_file.exists())
+            self.assertFalse(att_file.exists())
+            self.assertFalse((comp1 / ".aw" / "companion_identity.json").exists())
+
+            # Seed local.json with extra key -> attach preserves extra key and sets companion_dir
+            local_file.write_text(
+                json.dumps({"human_slug": "keep-me", "custom_flag": True}),
+                encoding="utf-8",
+            )
+            res_att = storage.attach_companion(repo, comp1, aw_home=str(self.aw_home))
+            local_after_att = json.loads(local_file.read_text(encoding="utf-8"))
+            self.assertEqual(local_after_att["companion_dir"], comp1.as_posix())
+            self.assertEqual(local_after_att["human_slug"], "keep-me")
+            self.assertTrue(local_after_att["custom_flag"])
+            self.assertEqual(
+                Path(res_att["storage_status"]["records_path"]).resolve(),
+                (comp1 / "records").resolve(),
+            )
+            ctx_att = project_context.resolve_project_context(
+                target_repo=str(repo), aw_home=str(self.aw_home)
+            )
+            self.assertEqual(
+                Path(ctx_att.logical_roots["records"]).resolve(),
+                (comp1 / "records").resolve(),
+            )
+
+            # Identity file carries 64-char SHA-256 hex digest with NO raw local path
+            ident1_raw = (comp1 / ".aw" / "companion_identity.json").read_text(
+                encoding="utf-8"
+            )
+            ident1 = json.loads(ident1_raw)
+            self.assertRegex(ident1["git_common_dir_hash"], r"^[0-9a-f]{64}$")
+            self.assertNotIn(str(self.root), ident1_raw)
+            self.assertNotIn(str(comp1), ident1_raw)
+
+            # move_companion updates local.json, context resolves comp2 immediately, identity hashed
+            storage.move_companion(repo, comp2, aw_home=str(self.aw_home))
+            local_after_move = json.loads(local_file.read_text(encoding="utf-8"))
+            self.assertEqual(local_after_move["companion_dir"], comp2.as_posix())
+            self.assertEqual(local_after_move["human_slug"], "keep-me")
+            ctx_move = project_context.resolve_project_context(
+                target_repo=str(repo), aw_home=str(self.aw_home)
+            )
+            self.assertEqual(
+                Path(ctx_move.logical_roots["records"]).resolve(),
+                (comp2 / "records").resolve(),
+            )
+            ident2_raw = (comp2 / ".aw" / "companion_identity.json").read_text(
+                encoding="utf-8"
+            )
+            ident2 = json.loads(ident2_raw)
+            self.assertRegex(ident2["git_common_dir_hash"], r"^[0-9a-f]{64}$")
+            self.assertNotIn(str(comp2), ident2_raw)
+
+            # detach_companion removes companion_dir while preserving other keys
+            storage.detach_companion(repo, aw_home=str(self.aw_home))
+            local_after_detach = json.loads(local_file.read_text(encoding="utf-8"))
+            self.assertNotIn("companion_dir", local_after_detach)
+            self.assertEqual(local_after_detach["human_slug"], "keep-me")
+            ctx_detach = project_context.resolve_project_context(
+                target_repo=str(repo), aw_home=str(self.aw_home)
+            )
+            self.assertNotEqual(
+                Path(ctx_detach.logical_roots["records"]).resolve(),
+                (comp2 / "records").resolve(),
+            )
+
+            # detach_companion when local.json is absent does NOT create local.json
+            local_file.unlink()
+            storage.detach_companion(repo, aw_home=str(self.aw_home))
+            self.assertFalse(local_file.exists())
+
+            # reattach_companion restores companion_dir in local.json
+            storage.reattach_companion(repo, comp1, aw_home=str(self.aw_home))
+            local_after_reatt = json.loads(local_file.read_text(encoding="utf-8"))
+            self.assertEqual(local_after_reatt["companion_dir"], comp1.as_posix())
+            ctx_reatt = project_context.resolve_project_context(
+                target_repo=str(repo), aw_home=str(self.aw_home)
+            )
+            self.assertEqual(
+                Path(ctx_reatt.logical_roots["records"]).resolve(),
+                (comp1 / "records").resolve(),
+            )
+
+            # clean-delta target repo stays clean (no <target>/.aw created)
+            clean_repo = self.root / "clean_comp_target"
+            init_repo(clean_repo)
+            pid = project_context._derive_project_id(clean_repo)
+            home_cfg = self.aw_home / "projects" / pid / "config"
+            home_cfg.mkdir(parents=True)
+            (home_cfg / "project.json").write_text(
+                json.dumps(
+                    {
+                        "schema_version": 2,
+                        "preset": Preset.COMPLETELY_CLEAN_TARGET.value,
+                        "delivery_mode": DeliveryMode.CLEAN_DELTA.value,
+                        "records_backend": RecordsBackend.COMPANION.value,
+                    }
+                ),
+                encoding="utf-8",
+            )
+            comp_clean = self.root / "comp_clean"
+            init_repo(comp_clean)
+            storage.attach_companion(clean_repo, comp_clean, aw_home=str(self.aw_home))
+            self.assertFalse((clean_repo / ".aw").exists())
+            home_local = json.loads(
+                (home_cfg / "local.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(home_local["companion_dir"], comp_clean.as_posix())
+
+    def test_materialize_companion_storage_gitignore_fresh_and_preexisting(
+        self,
+    ) -> None:
+        target = self._init_target_with_companion_policy("gi_target")
+
+        def _assert_ignored_by_git(comp_repo: Path) -> None:
+            for rel in (
+                ".aw/config/local.json",
+                ".aw/state/runtime/lock.pid",
+                "records/runs/run-1/state.json",
+                "records/prompts/untracked/scratch.md",
+            ):
+                p = comp_repo / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text("x\n", encoding="utf-8")
+            st = subprocess.run(
+                [
+                    "git",
+                    "-C",
+                    str(comp_repo),
+                    "status",
+                    "--porcelain",
+                    "--untracked-files=all",
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout
+            for rel in (
+                ".aw/config/local.json",
+                ".aw/state/runtime/lock.pid",
+                "records/runs/run-1/state.json",
+                "records/prompts/untracked/scratch.md",
+            ):
+                self.assertNotIn(rel, st)
+            gi_text = (comp_repo / ".gitignore").read_text(encoding="utf-8")
+            self.assertNotIn("history.jsonl", gi_text)
+            self.assertNotIn("INDEX.json", gi_text)
+            self.assertNotIn("INDEX.md", gi_text)
+
+        # Fresh companion
+        fresh_comp = self.root / "fresh_comp"
+        init_repo(fresh_comp)
+        storage.materialize_companion_storage(target, fresh_comp)
+        _assert_ignored_by_git(fresh_comp)
+
+        # Pre-existing companion that already has .aw/config/local.json & .aw/state/runtime/
+        pre_comp = self.root / "pre_comp"
+        init_repo(pre_comp)
+        (pre_comp / ".gitignore").write_text(
+            ".aw/config/local.json\n.aw/state/runtime/\n", encoding="utf-8"
+        )
+        storage.materialize_companion_storage(target, pre_comp)
+        storage.materialize_companion_storage(target, pre_comp)  # idempotent
+        lines = [
+            ln.strip()
+            for ln in (pre_comp / ".gitignore").read_text(encoding="utf-8").splitlines()
+            if ln.strip()
+        ]
+        self.assertEqual(len(lines), len(set(lines)))
+        self.assertIn("records/runs/", lines)
+        self.assertIn("records/*/untracked/", lines)
+        _assert_ignored_by_git(pre_comp)
+
+    def test_record_placement_skips_legacy_agents_when_external_placement_stored(
+        self,
+    ) -> None:
+        comp = self.root / "rp_custom_comp"
+        comp.mkdir()
+        repo = self._init_target_with_companion_policy("rp_target", companion_dir=comp)
+        # Pre-existing legacy .agents/specs directory in target repo; companion records/specs does NOT exist yet
+        (repo / ".agents" / "specs").mkdir(parents=True)
+
+        with patch.dict(os.environ, self.env, clear=False):
+            resolved = record_placement.resolve_type_dir("specs", repo_root=repo)
+        self.assertEqual(resolved.resolve(), (comp / "records" / "specs").resolve())
+
+    def test_git_mv_custom_companion_stages_rename_refuses_escape_and_verbatim_research(
+        self,
+    ) -> None:
+        comp = self.root / "custom_non_sibling_comp"
+        init_repo(comp)
+        repo = self._init_target_with_companion_policy("mv_target", companion_dir=comp)
+        src = comp / "records" / "specs" / "draft" / "s1.spec.md"
+        dst = comp / "records" / "specs" / "to-review" / "s1.spec.md"
+        src.parent.mkdir(parents=True)
+        src.write_text("# spec 1\n", encoding="utf-8")
+        support.git(comp, "add", "records/specs/draft/s1.spec.md")
+        support.git(comp, "commit", "-m", "add spec")
+
+        with patch.dict(os.environ, self.env, clear=False):
+            with self.assertRaises(artifact_core.MoveOutsideRepositoryError):
+                artifact_core.git_mv(repo, str(src), str(self.root / "escaped.spec.md"))
+            self.assertTrue(src.exists())
+
+            artifact_core.git_mv(repo, str(src), str(dst))
+            st = support.git(comp, "status", "--short").stdout
+            self.assertIn(
+                "R  records/specs/draft/s1.spec.md -> records/specs/to-review/s1.spec.md",
+                st,
+            )
+
+            # External companion research files stay verbatim
+            raw = "Intentional trailing spaces   \n"
+            for rpath in (
+                comp / "records" / "research" / "ext.md",
+                comp / "records" / "docs" / "research" / "ext.md",
+            ):
+                artifact_core.atomic_write(rpath, raw)
+                self.assertEqual(rpath.read_text(encoding="utf-8"), raw)
+
+    def test_project_layout_honors_custom_companion_dir_and_preset(self) -> None:
+        repo = self.root / "layout_comp_target"
+        init_repo(repo)
+        custom_comp = self.root / "layout_custom_comp"
+        src_tree = self.root / "layout_src"
+        src_tree.mkdir()
+        (src_tree / "VERSION").write_text("2.0.0\n", encoding="utf-8")
+
+        policy = ProjectPolicy(
+            preset=Preset.PUBLIC_TARGET_PRIVATE_COMPANION.value,
+            delivery_mode=DeliveryMode.TRACKED.value,
+            records_backend=RecordsBackend.COMPANION.value,
+            companion_dir=str(custom_comp),
+            aw_home=str(self.aw_home),
+        )
+        with patch.dict(os.environ, self.env, clear=False):
+            roots = project_layout.materialize_project_layout(str(repo), policy)
+            self.assertEqual(
+                Path(roots["records"]).resolve(),
+                (custom_comp / "records").resolve(),
+            )
+            self.assertFalse((repo / ".aw" / "records").exists())
+            self.assertFalse((self.root / "layout_comp_target.aw").exists())
+
+            inst = project_layout.install_system_tree(str(repo), src_tree, policy)
+            self.assertEqual(inst["status"], "installed")
+            self.assertTrue((repo / ".aw" / "system" / "VERSION").is_file())
 
 
 if __name__ == "__main__":

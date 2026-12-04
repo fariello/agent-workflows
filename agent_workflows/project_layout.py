@@ -33,7 +33,10 @@ from agent_workflows.manifest import (
     load as load_manifest,
     save as save_manifest,
 )
-from agent_workflows.project_context import resolve_project_context
+from agent_workflows.project_context import (
+    project_system_dir,
+    resolve_project_context,
+)
 from agent_workflows.project_schema import LogicalRoot, RecordsBackend
 
 
@@ -172,9 +175,12 @@ def materialize_project_layout(
     """
     ctx = resolve_project_context(
         target_repo=target_repo,
-        aw_home=aw_home,
+        aw_home=aw_home or policy.aw_home,
         delivery_mode=policy.delivery_mode,
         records_backend=policy.records_backend,
+        preset=policy.preset,
+        role=policy.role,
+        companion_dir=policy.companion_dir,
     )
     roots = ctx.logical_roots
 
@@ -278,6 +284,9 @@ def install_system_tree(
         aw_home=policy.aw_home,
         delivery_mode=policy.delivery_mode,
         records_backend=policy.records_backend,
+        preset=policy.preset,
+        role=role or policy.role,
+        companion_dir=policy.companion_dir,
     )
     system_root = Path(ctx.logical_roots[LogicalRoot.SYSTEM.value])
     state_root = Path(ctx.logical_roots[LogicalRoot.STATE.value])
@@ -403,6 +412,7 @@ def uninstall_system_tree(
     target_repo: str,
     source_root: Optional[Path] = None,
     role: Optional[str] = None,
+    aw_home: Optional[str | Path] = None,
 ) -> Dict[str, Any]:
     """Conservative uninstall of system content (IPD Order 04, E-06)."""
     from agent_workflows.engine import is_source_checkout
@@ -416,7 +426,7 @@ def uninstall_system_tree(
             "message": "Source checkout detected: canonical source preserved, zero files removed.",
         }
 
-    system_root = repo / ".aw" / "system"
+    system_root = project_system_dir(repo, aw_home=aw_home)
     removed = []
 
     if system_root.is_dir():

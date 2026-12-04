@@ -14,14 +14,19 @@ Invariants:
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, Optional, Union
+from typing import Any, Dict, Optional, Tuple, Union
 
-from agent_workflows.project_context import resolve_project_context
+from agent_workflows.project_context import (
+    project_config_dir,
+    resolve_project_context,
+)
 from agent_workflows.project_registry import (
     find_project,
     get_git_origin_url,
@@ -29,6 +34,7 @@ from agent_workflows.project_registry import (
     get_registry_path,
 )
 from agent_workflows.project_schema import (
+    DeliveryMode,
     DurabilityState,
     LogicalRoot,
     RecordsBackend,
@@ -362,6 +368,87 @@ def init_records_storage(
 COMPANION_IDENTITY_RELPATH = ".aw/companion_identity.json"
 LOCAL_ATTACHMENT_RELPATH = ".aw/state/durable/companion_attachment.json"
 
+COMPANION_RECORD_IGNORE_PATTERNS: Tuple[str, ...] = (
+    "records/*/untracked/",
+    "records/runs/",
+)
+
+COMPANION_GITIGNORE_PATTERNS: Tuple[str, ...] = (
+    ".aw/config/local.json",
+    ".aw/state/runtime/",
+    *COMPANION_RECORD_IGNORE_PATTERNS,
+)
+
+
+def _hash_git_common_dir(git_common_dir: Optional[str]) -> str:
+    """Return a SHA-256 hex digest of a non-empty Git common directory path, else empty string."""
+    if not git_common_dir:
+        return ""
+    return hashlib.sha256(git_common_dir.encode("utf-8")).hexdigest()
+
+
+def _resolve_local_binding_path(
+    target_repo: Union[str, Path],
+    aw_home: Optional[str] = None,
+) -> Path:
+    """Resolve the local.json binding file path without creating in-target files in clean-delta mode."""
+    cfg_dir = project_config_dir(target_repo, aw_home=aw_home)
+    ctx = resolve_project_context(target_repo=str(target_repo), aw_home=aw_home)
+    if ctx.delivery_mode == DeliveryMode.CLEAN_DELTA.value:
+        return Path(ctx.logical_roots[LogicalRoot.CONFIG.value]) / "local.json"
+    return cfg_dir / "local.json"
+
+
+def _sync_local_binding_companion_dir(
+    target_repo: Union[str, Path],
+    companion_dir: Optional[Union[str, Path]],
+    *,
+    aw_home: Optional[str] = None,
+    dry_run: bool = False,
+) -> None:
+    """Atomically set or remove ``companion_dir`` in the project's ``local.json``."""
+    if dry_run:
+        return
+    local_path = _resolve_local_binding_path(target_repo, aw_home=aw_home)
+    if companion_dir is None:
+        if not local_path.is_file():
+            return
+        try:
+            data = json.loads(local_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return
+        if not isinstance(data, dict) or "companion_dir" not in data:
+            return
+        updated = dict(data)
+        updated.pop("companion_dir", None)
+    else:
+        existing: Dict[str, Any] = {}
+        if local_path.is_file():
+            try:
+                loaded = json.loads(local_path.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict):
+                    existing = loaded
+            except (OSError, ValueError):
+                existing = {}
+        updated = dict(existing)
+        updated["companion_dir"] = _canonical_path(companion_dir)
+        local_path.parent.mkdir(parents=True, exist_ok=True)
+
+    payload = json.dumps(updated, indent=2) + "\n"
+    fd, tmp_name = tempfile.mkstemp(
+        dir=str(local_path.parent), prefix=".local.", suffix=".tmp"
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(payload)
+        os.replace(tmp_name, str(local_path))
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
 
 def load_companion_identity(
     companion_dir: Union[str, Path],
@@ -427,6 +514,8 @@ def write_local_attachment_record(
     selected_root_classes: list[str],
     git_common_dir: Optional[str] = None,
     dry_run: bool = False,
+    *,
+    state_durable_dir: Optional[Union[str, Path]] = None,
 ) -> Dict[str, Any]:
     """Write machine-local attachment record binding companion to target project (E-01)."""
     from datetime import datetime
@@ -440,7 +529,10 @@ def write_local_attachment_record(
         "attached_at": datetime.now().isoformat(),
     }
     if not dry_run:
-        p = Path(target_repo) / LOCAL_ATTACHMENT_RELPATH
+        if state_durable_dir is not None:
+            p = Path(state_durable_dir) / "companion_attachment.json"
+        else:
+            p = Path(target_repo) / LOCAL_ATTACHMENT_RELPATH
         p.parent.mkdir(parents=True, exist_ok=True)
         tmp = p.parent / ".attachment.tmp"
         with open(tmp, "w", encoding="utf-8") as f:
@@ -621,15 +713,22 @@ def materialize_companion_storage(
             deltas.append("Created records/")
 
         gitignore_path = comp_p / ".gitignore"
-        ignore_content = ".aw/config/local.json\n.aw/state/runtime/\n"
         if gitignore_path.is_file():
             curr = gitignore_path.read_text(encoding="utf-8")
-            if ".aw/state/runtime/" not in curr:
-                gitignore_path.write_text(
-                    curr + "\n" + ignore_content, encoding="utf-8"
-                )
+            existing_lines = {line.strip() for line in curr.splitlines()}
+            missing = [
+                pat for pat in COMPANION_GITIGNORE_PATTERNS if pat not in existing_lines
+            ]
+            if missing:
+                new_text = curr
+                if new_text and not new_text.endswith("\n"):
+                    new_text += "\n"
+                new_text += "\n".join(missing) + "\n"
+                gitignore_path.write_text(new_text, encoding="utf-8")
         else:
-            gitignore_path.write_text(ignore_content, encoding="utf-8")
+            gitignore_path.write_text(
+                "\n".join(COMPANION_GITIGNORE_PATTERNS) + "\n", encoding="utf-8"
+            )
         deltas.append("Configured companion .gitignore ignore rules")
     else:
         deltas = [
@@ -694,12 +793,18 @@ def attach_companion(
     classes = selected_root_classes or ["config", "durable_state", "records"]
 
     comp_git_common = get_git_common_dir(comp_str)
+    comp_git_common_hash = _hash_git_common_dir(comp_git_common)
     ident = create_companion_identity(
         comp_str,
         ctx.project_id,
         classes,
-        git_common_dir_hash=comp_git_common,
+        git_common_dir_hash=comp_git_common_hash,
         dry_run=dry_run,
+    )
+    state_durable_dir = (
+        Path(ctx.logical_roots[LogicalRoot.STATE.value]) / "durable"
+        if ctx.delivery_mode == DeliveryMode.CLEAN_DELTA.value
+        else None
     )
     rec = write_local_attachment_record(
         target_str,
@@ -708,9 +813,13 @@ def attach_companion(
         classes,
         git_common_dir=comp_git_common,
         dry_run=dry_run,
+        state_durable_dir=state_durable_dir,
     )
     mat = materialize_companion_storage(
         target_str, comp_str, selected_root_classes=classes, dry_run=dry_run
+    )
+    _sync_local_binding_companion_dir(
+        target_str, comp_str, aw_home=aw_home, dry_run=dry_run
     )
 
     if acknowledge_remote and not dry_run:
@@ -740,10 +849,25 @@ def detach_companion(
 ) -> Dict[str, Any]:
     """Detach companion binding from target repo without deleting companion data (E-05)."""
     target_canon = _canonical_path(target_repo)
-    p = Path(target_canon) / LOCAL_ATTACHMENT_RELPATH
-    existed = p.is_file()
-    if existed and not dry_run:
-        p.unlink()
+    attachment_paths = [Path(target_canon) / LOCAL_ATTACHMENT_RELPATH]
+    try:
+        ctx = resolve_project_context(target_repo=target_canon, aw_home=aw_home)
+        state_att = (
+            Path(ctx.logical_roots[LogicalRoot.STATE.value])
+            / "durable"
+            / "companion_attachment.json"
+        )
+        if state_att not in attachment_paths:
+            attachment_paths.append(state_att)
+    except Exception:
+        pass
+    if not dry_run:
+        for p in attachment_paths:
+            if p.is_file():
+                p.unlink()
+    _sync_local_binding_companion_dir(
+        target_canon, None, aw_home=aw_home, dry_run=dry_run
+    )
 
     return {
         "target_repo": target_canon,
@@ -769,13 +893,19 @@ def move_companion(
     ctx = resolve_project_context(target_repo=target_str, aw_home=aw_home)
     classes = ["config", "durable_state", "records"]
     comp_git_common = get_git_common_dir(new_comp_str)
+    comp_git_common_hash = _hash_git_common_dir(comp_git_common)
 
     ident = create_companion_identity(
         new_comp_str,
         ctx.project_id,
         classes,
-        git_common_dir_hash=comp_git_common,
+        git_common_dir_hash=comp_git_common_hash,
         dry_run=dry_run,
+    )
+    state_durable_dir = (
+        Path(ctx.logical_roots[LogicalRoot.STATE.value]) / "durable"
+        if ctx.delivery_mode == DeliveryMode.CLEAN_DELTA.value
+        else None
     )
     rec = write_local_attachment_record(
         target_str,
@@ -784,6 +914,10 @@ def move_companion(
         classes,
         git_common_dir=comp_git_common,
         dry_run=dry_run,
+        state_durable_dir=state_durable_dir,
+    )
+    _sync_local_binding_companion_dir(
+        target_str, new_comp_str, aw_home=aw_home, dry_run=dry_run
     )
 
     return {

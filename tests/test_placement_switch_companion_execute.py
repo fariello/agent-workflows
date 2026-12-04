@@ -29,6 +29,7 @@ from agent_workflows.placement_switch import (
     _derive_project_id,
     checkout_main_root,
     execute_placement_switch,
+    execute_records_root_switch,
     placement_switch_status,
     resume_placement_switch,
     rollback_placement_switch,
@@ -914,3 +915,299 @@ class TestPlacementSwitchCompanionExecute(unittest.TestCase):
             self.assertEqual(_take_tree_snapshot(s.aw_home), pre_aw_home_snap)
             pid = s.derive_project_id()
             self.assertFalse((s.aw_home / "placement-switches" / pid).exists())
+
+
+class TestPlacementSwitchCoreBugFixes(unittest.TestCase):
+    """Behavioral regression tests for E-04 placement switch defects."""
+
+    def test_detach_and_attach_rollback_preserves_preexisting_identity_and_attachment(
+        self,
+    ) -> None:
+        # 1. Detach rollback before detach_started (after-copy) and after detach_started (after-switch)
+        for fp in ("after-copy", "after-switch"):
+            with tempfile.TemporaryDirectory() as td:
+                s = _Scratch(Path(td))
+                s.install(COMP)
+                s.commit_companion("commit initial companion")
+                s.add_user_record(COMP)
+                assert s.companion is not None
+                ident_p = s.companion / ".aw" / "companion_identity.json"
+                att_p = (
+                    s.repo / ".aw" / "state" / "durable" / "companion_attachment.json"
+                )
+                self.assertTrue(ident_p.is_file())
+                self.assertTrue(att_p.is_file())
+                ident_before = ident_p.read_bytes()
+                att_before = att_p.read_bytes()
+
+                pol = s.policy(PRIV)
+                with self.assertRaises(PlacementSwitchError):
+                    execute_placement_switch(
+                        s.repo, pol, aw_home=s.aw_home, fault_injection=fp
+                    )
+                rollback_placement_switch(s.repo, aw_home=s.aw_home)
+
+                self.assertTrue(ident_p.is_file(), f"identity deleted on {fp}")
+                self.assertEqual(ident_p.read_bytes(), ident_before)
+                self.assertTrue(att_p.is_file(), f"attachment deleted on {fp}")
+                self.assertEqual(att_p.read_bytes(), att_before)
+
+        # 2. Attach rollback BEFORE attach_started (after-copy) preserves pre-existing identity/attachment
+        with tempfile.TemporaryDirectory() as td:
+            s = _Scratch(Path(td))
+            s.install(PRIV)
+            s.add_user_record(PRIV)
+            comp = s.root / "preexisting_comp"
+            s.init_repo(comp)
+            pid = s.derive_project_id()
+            ident_p = comp / ".aw" / "companion_identity.json"
+            ident_p.parent.mkdir(parents=True, exist_ok=True)
+            ident_bytes = (
+                json.dumps(
+                    {
+                        "schema_version": "1.0.0",
+                        "project_id": pid,
+                        "selected_root_classes": ["records"],
+                        "git_common_dir_hash": "a" * 64,
+                    }
+                )
+                + "\n"
+            ).encode("utf-8")
+            ident_p.write_bytes(ident_bytes)
+            s.git(comp, "add", "-A")
+            s.git(comp, "commit", "-q", "-m", "seed matching identity")
+
+            att_p = s.repo / ".aw" / "state" / "durable" / "companion_attachment.json"
+            att_p.parent.mkdir(parents=True, exist_ok=True)
+            att_bytes = b'{"preexisting": true}\n'
+            att_p.write_bytes(att_bytes)
+
+            pol = s.policy(COMP, companion_dir=comp)
+            with self.assertRaises(PlacementSwitchError):
+                execute_placement_switch(
+                    s.repo, pol, aw_home=s.aw_home, fault_injection="after-copy"
+                )
+            rollback_placement_switch(s.repo, aw_home=s.aw_home)
+
+            self.assertEqual(ident_p.read_bytes(), ident_bytes)
+            self.assertEqual(att_p.read_bytes(), att_bytes)
+
+    def test_records_switch_rollback_preserves_tracked_aw_gitignore(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            s = _Scratch(Path(td))
+            s.install(PRIV)
+            s.add_user_record(PRIV)
+
+            # Switch repository -> home first so we can switch home -> repository
+            to_home = ProjectPolicy(
+                preset=PRIV,
+                role="target",
+                delivery_mode="tracked",
+                records_backend="home",
+                aw_home=str(s.aw_home),
+            )
+            execute_records_root_switch(s.repo, to_home, aw_home=s.aw_home)
+            s.git(s.repo, "add", "-A")
+            s.git(s.repo, "commit", "-q", "-m", "switch to home")
+
+            # Strip one backfilled rule from tracked .aw/.gitignore so _ensure_aw_gitignore modifies it
+            aw_gi = s.repo / ".aw" / ".gitignore"
+            self.assertTrue(aw_gi.is_file())
+            orig_lines = [
+                ln
+                for ln in aw_gi.read_text(encoding="utf-8").splitlines(keepends=True)
+                if "records/runs/" not in ln
+            ]
+            aw_gi.write_text("".join(orig_lines), encoding="utf-8")
+            s.git(s.repo, "add", "--", ".aw/.gitignore")
+            s.git(s.repo, "commit", "-q", "-m", "trim gitignore")
+            gi_before = aw_gi.read_bytes()
+
+            to_repo = ProjectPolicy(
+                preset=PRIV,
+                role="target",
+                delivery_mode="tracked",
+                records_backend="repository",
+                aw_home=str(s.aw_home),
+            )
+            with self.assertRaises(PlacementSwitchError):
+                execute_records_root_switch(
+                    s.repo,
+                    to_repo,
+                    aw_home=s.aw_home,
+                    fault_injection="after-switch",
+                )
+            rollback_placement_switch(s.repo, aw_home=s.aw_home)
+
+            self.assertTrue(aw_gi.is_file())
+            self.assertEqual(aw_gi.read_bytes(), gi_before)
+            self.assertEqual(_git_status(s.repo, s.env).strip(), "")
+
+    def test_records_switch_home_to_repository_untracked_ignores_and_does_not_stage(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            s = _Scratch(Path(td))
+            s.install(PRIV)
+            s.add_user_record(PRIV)
+
+            to_home = ProjectPolicy(
+                preset=PRIV,
+                role="target",
+                delivery_mode="tracked",
+                records_backend="home",
+                aw_home=str(s.aw_home),
+            )
+            execute_records_root_switch(s.repo, to_home, aw_home=s.aw_home)
+            s.git(s.repo, "add", "-A")
+            s.git(s.repo, "commit", "-q", "-m", "switch to home")
+
+            to_untracked = ProjectPolicy(
+                preset=PRIV,
+                role="target",
+                delivery_mode="tracked",
+                records_backend="repository-untracked",
+                aw_home=str(s.aw_home),
+            )
+            res = execute_records_root_switch(s.repo, to_untracked, aw_home=s.aw_home)
+            self.assertEqual(res.staged_paths, [])
+
+            aw_gi_text = (s.repo / ".aw" / ".gitignore").read_text(encoding="utf-8")
+            self.assertIn("/records/", [ln.strip() for ln in aw_gi_text.splitlines()])
+            staged_names = s.git(s.repo, "diff", "--cached", "--name-only").splitlines()
+            self.assertFalse(
+                any(p.startswith(".aw/records/") for p in staged_names),
+                f"repository-untracked staged records: {staged_names}",
+            )
+            self.assertTrue((s.repo / ".aw" / "records" / RECORD_REL).is_file())
+
+    def test_in_place_attach_leftovers_detected_for_repository_and_home_sources(
+        self,
+    ) -> None:
+        # Case A: repository source -> companion (in-place attach)
+        with tempfile.TemporaryDirectory() as td:
+            s = _Scratch(Path(td))
+            s.install(PRIV)
+            s.add_user_record(PRIV)
+            comp = s.root / "comp_a"
+            pol = s.policy(COMP, companion_dir=comp)
+            with self.assertRaises(PlacementSwitchError):
+                execute_placement_switch(
+                    s.repo, pol, aw_home=s.aw_home, fault_injection="before-retire"
+                )
+            stray_repo = s.repo / ".aw" / "records" / "backlog" / "open" / "stray.md"
+            stray_repo.parent.mkdir(parents=True, exist_ok=True)
+            stray_repo.write_text("# stray\n", encoding="utf-8")
+            res_a = resume_placement_switch(s.repo, aw_home=s.aw_home)
+            self.assertIn(
+                ".aw/records/backlog/open/stray.md", res_a.unplanned_leftovers
+            )
+
+        # Case B: tracked + home records source -> companion (in-place attach)
+        with tempfile.TemporaryDirectory() as td:
+            s = _Scratch(Path(td))
+            s.install(PRIV)
+            s.add_user_record(PRIV)
+            to_home = ProjectPolicy(
+                preset=PRIV,
+                role="target",
+                delivery_mode="tracked",
+                records_backend="home",
+                aw_home=str(s.aw_home),
+            )
+            execute_records_root_switch(s.repo, to_home, aw_home=s.aw_home)
+            s.git(s.repo, "add", "-A")
+            s.git(s.repo, "commit", "-q", "-m", "home backend")
+
+            comp = s.root / "comp_b"
+            pol = s.policy(COMP, companion_dir=comp)
+            with self.assertRaises(PlacementSwitchError):
+                execute_placement_switch(
+                    s.repo, pol, aw_home=s.aw_home, fault_injection="before-retire"
+                )
+            pid = s.derive_project_id()
+            stray_home = (
+                s.aw_home
+                / "projects"
+                / pid
+                / "records"
+                / "backlog"
+                / "open"
+                / "stray_home.md"
+            )
+            stray_home.parent.mkdir(parents=True, exist_ok=True)
+            stray_home.write_text("# stray home\n", encoding="utf-8")
+            res_b = resume_placement_switch(s.repo, aw_home=s.aw_home)
+            self.assertTrue(
+                any("stray_home.md" in entry for entry in res_b.unplanned_leftovers),
+                f"expected stray_home.md in leftovers, got {res_b.unplanned_leftovers}",
+            )
+
+    def test_records_root_switch_preserves_custom_project_id(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            s = _Scratch(Path(td))
+            s.install(PRIV)
+            s.add_user_record(PRIV)
+            local_json = s.repo / ".aw" / "config" / "local.json"
+            local_json.write_text(
+                json.dumps({"schema_version": 2, "project_id": "custom-pid-42"}),
+                encoding="utf-8",
+            )
+
+            to_home = ProjectPolicy(
+                preset=PRIV,
+                role="target",
+                delivery_mode="tracked",
+                records_backend="home",
+                aw_home=str(s.aw_home),
+            )
+            res_home = execute_records_root_switch(s.repo, to_home, aw_home=s.aw_home)
+            self.assertEqual(res_home.direction, "records-to-home")
+            custom_rec = (
+                s.aw_home / "projects" / "custom-pid-42" / "records" / RECORD_REL
+            )
+            self.assertTrue(custom_rec.is_file())
+
+            s.git(s.repo, "add", "-A")
+            s.git(s.repo, "commit", "-q", "-m", "switch custom pid to home")
+
+            to_repo = ProjectPolicy(
+                preset=PRIV,
+                role="target",
+                delivery_mode="tracked",
+                records_backend="repository",
+                aw_home=str(s.aw_home),
+            )
+            res_repo = execute_records_root_switch(s.repo, to_repo, aw_home=s.aw_home)
+            self.assertEqual(res_repo.direction, "records-to-target")
+            self.assertTrue((s.repo / ".aw" / "records" / RECORD_REL).is_file())
+            self.assertFalse(custom_rec.exists())
+
+    def test_tracked_symlink_targeting_outside_repo_migrates_intact(self) -> None:
+        if not hasattr(os, "symlink"):
+            self.skipTest("Symlinks not supported on this platform")
+        with tempfile.TemporaryDirectory() as td:
+            s = _Scratch(Path(td))
+            s.install(PRIV)
+            ext_target = s.root / "outside_reference.md"
+            ext_target.write_text("# external target\n", encoding="utf-8")
+
+            link_rel = "backlog/open/ext_link.md"
+            src_link = s.repo / ".aw" / "records" / link_rel
+            src_link.parent.mkdir(parents=True, exist_ok=True)
+            src_link.symlink_to(ext_target)
+            s.git(s.repo, "add", "--", f".aw/records/{link_rel}")
+            s.git(s.repo, "commit", "-q", "-m", "track external symlink")
+
+            comp = s.root / "comp_sym"
+            pol = s.policy(COMP, companion_dir=comp)
+            res = execute_placement_switch(s.repo, pol, aw_home=s.aw_home)
+
+            dst_link = comp / "records" / link_rel
+            self.assertTrue(dst_link.is_symlink())
+            self.assertEqual(os.readlink(dst_link), str(ext_target))
+            self.assertFalse(src_link.exists() or src_link.is_symlink())
+            self.assertEqual(res.unplanned_leftovers, [])
+            self.assertIn(f"records/{link_rel}", res.staged["companion"])
+            target_staged = s.git(s.repo, "diff", "--cached", "--name-status")
+            self.assertIn(f"D\t.aw/records/{link_rel}", target_staged)

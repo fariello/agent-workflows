@@ -312,9 +312,10 @@ def find_project(
       4. Origin match -> candidate hint ONLY (never auto-attach!)
     """
     if registry_data is None:
-        reg_path = get_registry_path(
-            aw_home or os.environ.get("AW_HOME") or os.path.expanduser("~/.aw")
-        )
+        from agent_workflows.project_context import _resolve_effective_aw_home
+
+        eff_aw_home, _, _ = _resolve_effective_aw_home(aw_home=aw_home)
+        reg_path = get_registry_path(eff_aw_home)
         registry_data = load_registry(reg_path)
 
     projects_dict = registry_data.get("projects", {})
