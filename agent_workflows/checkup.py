@@ -29,7 +29,10 @@ from agent_workflows import platform_lock
 # Paths and Record Storage (E-01)
 # --------------------------------------------------------------------------------------
 
-# The in-repo checkup state directory layout. For clean-delta repositories, routed via control_state_dir.
+# The default in-repo checkup state directory layout. Routed via control_state_dir to
+# <AW_HOME>/projects/<project_id>/state/checkup for clean-delta repositories, legacy .agents/
+# repositories without canonical .aw/, and configured Backend: home repositories lacking
+# gitignore protection for .aw/state/.
 CHECKUP_STATE_REL = Path(".aw") / "state" / "checkup"
 CHECKUP_RECORD_FILENAME = "last.json"
 CHECKUP_LOCK_FILENAME = "lock"
@@ -38,8 +41,10 @@ CHECKUP_LOCK_FILENAME = "lock"
 def checkup_dir(repo_root: Path | str) -> Path:
     """Return the checkup state directory under the primary checkout.
 
-    For clean-delta repositories, routed via ipd_lifecycle.control_state_dir under AW_HOME
-    (IPD qk0ew6 E-06).
+    Delegates to :func:`agent_workflows.ipd_lifecycle.control_state_dir`, which routes to
+    ``<AW_HOME>/projects/<project_id>/state/checkup`` for clean-delta repositories, legacy
+    ``.agents/`` repositories without canonical ``.aw/``, and configured ``Backend: home``
+    repositories lacking gitignore protection for ``.aw/state/`` (IPD qk0ew6 E-06, IPD 53z4se).
     """
     from agent_workflows import ipd_lifecycle
     from agent_workflows.runner_shared import runs_repo_root
@@ -965,6 +970,7 @@ def run_checkup_cli(
         print(f"    Note: {slow.get('reason')}")
 
     rel_record_raw = checkup_record_path(repo_root)
+    rel_record: Path | str
     try:
         from agent_workflows.runner_shared import runs_repo_root
 
@@ -974,9 +980,11 @@ def run_checkup_cli(
         try:
             from agent_workflows import ipd_lifecycle
 
-            cd_root = ipd_lifecycle.clean_delta_control_root(Path(repo_root))
-            if cd_root is not None:
-                rel_record = f"<project home>/{rel_record_raw.relative_to(cd_root)}"
+            home_root = ipd_lifecycle.home_state_project_root(Path(repo_root))
+            if home_root is not None:
+                rel_record = (
+                    f"<project home>/{rel_record_raw.relative_to(home_root).as_posix()}"
+                )
         except Exception:
             pass
     print(f"  Saved record: {rel_record}")
