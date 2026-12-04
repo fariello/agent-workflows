@@ -96,3 +96,84 @@ Checked the plan against all 12 numbered requirements of `.aw/system/workflows/t
 
 | ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
 | --- | --- | --- | --- | --- | --- |
+
+## Round 2
+
+This re-review ran at local HEAD `49076ed9b` (after the metadata-v2 cutover `5079765c0` and the 2026-12-04 stale-review demotion of `qw9i5p` from `approved` to `to-review`) in an isolated review-sweep lane worktree. The target plan `.aw/records/plans/pending/20261121-dogfood-bugs-02-qw9i5p-fix-aw-install-pre-write-plan-companion-delta-to-print-compa.ipd.md` was committed and clean at turn start, so no pre-review snapshot commit was needed. Before edits, `aw ipd lint --phase author --agent` returned `clean` (exit 0, 0 findings).
+
+The central result: the defect in `agent_workflows/install_wizard.py::render_pre_write_plan` (lines 546-550 still hardcoding `f"  Companion Delta:  {comp_path}/.aw/records and config created/updated."`) is unchanged at HEAD `49076ed9b` and the planned fix (`E-01`..`E-03`) remains sound. Three issues surfaced and were fixed in place: the execution gate omitted required contract clauses and unconditionally demanded `aw ipd finalize qw9i5p` (`PR-001`); E-02/V-02 used `git worktree add` for the base-commit red-phase check, which mutates shared `.git/worktrees` and fails in hardened lane sandboxes (`PR-002`); and `## Scope` still cited retired plan `ippuby` while E-01's fallback did not strip a trailing slash from `comp_path` (`PR-003`).
+
+AW-TIER: standard
+
+### Step T
+
+- Checked: the five tier questions in `steps/t-tier.md` against `aw show qw9i5p --history` and the plan body.
+
+1. No: no CLI flag, reason code, or spec text changes; one `CHANGELOG.md` bullet is included.
+2. No: preview text only; nothing the installer writes changes.
+3. No: 3 E-items in 1 task group across 1 production file, 1 new test file, and `CHANGELOG.md`.
+4. Yes: `scope_paths` in `.aw/records/meta/qw9i5p.jsonl` declares `agent_workflows/install_wizard.py`, `tests/test_install_wizard_companion_preview.py`, `CHANGELOG.md`, and the plan file itself.
+5. Low: one formatted line in `agent_workflows/install_wizard.py::render_pre_write_plan`.
+
+AW-TIER: standard
+
+### Step R1
+
+- Checked: `agent_workflows/install_wizard.py::get_preset_defaults` (168-255) and `render_pre_write_plan` (453-582: `resolved_roots` built at 470-493 with `_format_path` and trailing `/`, `- records` row formatted at 516 with path as 4th whitespace token, companion branch still hardcoding `{comp_path}/.aw/records and config created/updated.` at 546-550); callers in `agent_workflows/cli.py:9972` and `agent_workflows/install_wizard.py:1260`; `tests/test_install_consent_truth.py:76-120`, `tests/test_records_untracked_backend.py`, and `tests/test_companion_containment_and_storage.py` (all exist; `tests/test_install_wizard_companion_preview.py` and `tests/test_install_no_interactive_tty.py` do not yet exist); `CHANGELOG.md` line 7 (`## 2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state`); dependency `gftvh6` (`reviewed` in `pending/`), backlog `479wfb` (`graduated`), backlog `o2or8a` (`done` at cited path), `mnsbzt` (`executed`), and `ippuby` (`not-executed`).
+
+### Step R2
+
+- Checked: E/V bijection (`E-01`..`E-03` <-> `V-01`..`V-03`), `scope_paths`, `item_dependencies` (`executed:gftvh6`), runtime-demonstration reachability (`V-01` names `render_pre_write_plan` in `cli.py`'s dry-run branch), sandbox safety of E-02/V-02 red-phase verification, and `## Approval and execution gate`.
+- Found `PR-001` (MEDIUM): `## Approval and execution gate` unconditionally instructed `finalize via aw ipd finalize qw9i5p` instead of conditional runner/executor ownership, and omitted required contract clauses (resolved blocking open questions, `--scope-reason`/`--scope-ack` fence wording, never-push, no hand-`git mv`). Fixed in place.
+- Found `PR-002` (MEDIUM): E-02 and V-02 instructed `git worktree add --detach "$BASE_WT" <base>` for the red-phase check, which mutates shared `.git/worktrees` and fails inside hardened lane sandboxes (`agent_workflows/host_sandbox_profile.py:20-26`). Fixed to run before editing `install_wizard.py` or against a read-only `git archive <base>` snapshot.
+- Found `PR-003` (LOW): `## Scope` still cited retired plan `ippuby` rather than completed backlog `o2or8a` (`2c0a0fe21`), E-01's `comp_path` fallback did not strip a trailing slash (`comp_path.rstrip('/')`), and E-03 cited only `## 2.0.0 (pending)`. Fixed in place.
+
+### Step R3
+
+- Checked (full form): read-only preview text formatting with `_format_path` home-path redaction already in place; no new input parsing, subprocess, network, or credential handling. Replacing `git worktree add` in E-02/V-02 (`PR-002`) removes shared `.git/worktrees` writes during execution.
+
+### Step R4
+
+- Checked: both `render_pre_write_plan` callers (`cli.py:9972` and `install_wizard.py:1260`) get the fix; `resolved_roots.get("records") or f"{comp_path.rstrip('/')}/records/"` prevents double slashes on fallback while keeping the `Companion Delta:` line guaranteed identical to the `- records` row whenever the resolver succeeds; right-sizing verified (3 focused E-items, 4 Scope-Paths); `## Spec / documentation sync` verified truthful.
+
+### Step S5
+
+- Checked: `## Open questions` is `None.`. All three Round 2 findings (`PR-001`..`PR-003`) have Low remediation risk and were fixed from repository evidence. Recorded reversible decision `D-1` in `### Decisions`. Round 1's low out-of-scope observation (default-companion `git init`) remains documented in `## Deferred / out of scope` with a `Carrier-Declined` reason and does not gate this plan. No human decision is required before approval.
+
+### Step S6
+
+- Checked: re-read the complete revised plan end to end. No `E-*`/`V-*` items were added or removed, `scope_paths` and `item_dependencies` did not change, every cross-reference is reconciled, and `aw ipd lint --phase review-finalize --agent` returned `clean` (exit 0, 0 findings).
+- AW-REVIEW: DONE
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| PR-001 | MEDIUM | IN-SCOPE | R2 / S7 Execution gate contract | `.aw/records/plans/pending/20261121-dogfood-bugs-02-qw9i5p-fix-aw-install-pre-write-plan-companion-delta-to-print-compa.ipd.md:133` `## Approval and execution gate`; `steps/r2-executability.md:59-62`; `steps/s7-finalize.md:31-46` | The gate unconditionally instructed `finalize via aw ipd finalize qw9i5p` instead of conditional runner/executor ownership, and omitted required contract clauses (resolved blocking open questions, `--scope-reason`/`--scope-ack` fence wording, never-push, no hand-rolled `git mv`). | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Replaced the gate paragraph with the full execution contract including conditional runner/standalone finalize ownership, `--scope-reason`/`--scope-ack` fence wording, honesty rule, path-scoped commit and never-push, and no hand-rolled `git mv`. Recommendation strength: very strong. |
+| PR-002 | MEDIUM | IN-SCOPE | R2 / R3 Sandbox-safe base-commit check | `.aw/records/plans/pending/20261121-dogfood-bugs-02-qw9i5p-fix-aw-install-pre-write-plan-companion-delta-to-print-compa.ipd.md:38,119`; `agent_workflows/host_sandbox_profile.py:20-26` | E-02 and V-02 prescribed `git worktree add --detach "$BASE_WT" <base>` for the red-phase check, which mutates shared `.git/worktrees` and fails inside hardened lane sandboxes. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated E-02 and V-02 to run the test module before editing `install_wizard.py` or against a read-only `git archive <base>` snapshot extracted into a temp directory, forbidding `git worktree add` and `git stash`. Recommendation strength: strong. |
+| PR-003 | LOW | IN-SCOPE | R1 / P Scope citation and fallback slash hygiene | `.aw/records/plans/pending/20261121-dogfood-bugs-02-qw9i5p-fix-aw-install-pre-write-plan-companion-delta-to-print-compa.ipd.md:16,28,43`; `aw show ippuby` (`not-executed`), `aw show o2or8a` (`done`); `CHANGELOG.md:7` | `## Scope` still referred to `ippuby` as owning `config_project` preview (reconciled in `Deferred` to `o2or8a` / `2c0a0fe21`), E-01's `comp_path` fallback did not strip a trailing slash, and E-03 omitted the full `CHANGELOG.md` heading anchor. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated `## Scope` to cite completed backlog `o2or8a` (`ippuby` retired `not-executed`), changed E-01 fallback to `f"{comp_path.rstrip('/')}/records/"`, and added the full `CHANGELOG.md` heading anchor in E-03. Recommendation strength: strong. |
+
+### Decisions
+
+| ID | Question | Chosen | Alternatives considered | Basis | Reversible |
+| --- | --- | --- | --- | --- | --- |
+| D-1 | How should E-02/V-02 capture the red-phase failure against unmodified `install_wizard.py` without `git worktree add`? | Run the new test module before editing `install_wizard.py`, or extract a read-only `git archive <base>` snapshot into a temp directory if already edited | Keep `git worktree add --detach` (rejected: mutates shared `.git/worktrees` and fails in hardened lane sandboxes) or drop the red-phase proof (rejected: weakens test sensitivity proof) | `agent_workflows/host_sandbox_profile.py:20-26`, `AGENTS.md` shared-checkout rules | yes |
+
+### Proofreading
+
+Checked the complete revised plan against all 12 numbered requirements of `.aw/system/workflows/technical-writing/technical-writing.md`, including requirement 12 (the Mermaid flowchart in `## Proposed changes` matches the text).
+
+#### Changes
+
+| Location | Old text summary | New text summary | Reason |
+| --- | --- | --- | --- |
+| `## Scope` | Cited `ippuby` as owning `config_project` preview | Cites completed backlog `o2or8a` (commit `2c0a0fe21`; `ippuby` retired `not-executed`) and names `tests/test_install_wizard_companion_preview.py` | PR-003 |
+| `E-01` | Fallback `f"{comp_path}/records/"` | Fallback `f"{comp_path.rstrip('/')}/records/"` | PR-003 |
+| `E-02`, `V-02` | Used `git worktree add --detach` + `git worktree remove` for base-commit run | Uses pre-edit run or read-only `git archive <base>` snapshot in a temp directory | PR-002 |
+| `E-03` | Cited `## 2.0.0 (pending)` only | Adds full heading anchor `CHANGELOG.md#2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` | PR-003; Section 11.1 |
+| `## Approval and execution gate` | One-sentence gate unconditionally demanding `aw ipd finalize qw9i5p` | Complete execution contract with approval/open-questions, `--scope-reason`/`--scope-ack` fence, honesty rule, path-scoped commit and never-push, and conditional runner/standalone finalize ownership | PR-001 |
+
+#### Issues
+
+| ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
+| --- | --- | --- | --- | --- | --- |
