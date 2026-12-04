@@ -92,3 +92,78 @@ Checked `.aw/records/plans/pending/20261116-reverify-02-mgp655-implement-aw-agy-
 | D-1 | How should `agy_runipd._audit_launch_options` handle a `defaults.verify_with` or `roles["verify"]` profile whose runner is `"oc"` rather than `"agy"`? | Catch `runner_profiles.ProfileResolutionError` around verifier profile resolution and fall back to the resolved `"agy"` executor profile (then to `agy_models.resolve_agy_default_model()`). | Let `ProfileResolutionError` abort `aw agy run audit`, or catch it at the outer level and drop the `"agy"` default profile too. | `agent_workflows/runner_profiles.py:1577-1584`, `1706-1729`; `i4gpto` Section 9 | yes |
 | D-2 | How should `runner_shared.handle_audit_command` reconcile `build_prompt_fn` with host-bound `build_verifier_prompt` wrappers? | Default `build_prompt_fn=None` (calling `runner_shared.build_verifier_prompt(..., labels=labels)`), call host-supplied `build_prompt_fn` without `labels=`, and add `*, audit=False, diff_basis=""` to `agy_runipd.build_verifier_prompt`. | Add an unused `labels` parameter to `oc_runipd.build_verifier_prompt` or bypass `agy_runipd.build_verifier_prompt`. | `agent_workflows/oc_runipd.py:2315-2339`; `agent_workflows/agy_runipd.py:2405-2413`; `i4gpto` R-13 and AC-8 | yes |
 | D-3 | Should `runner_shared.plan_audit_target` parameterize the recommended run command in its `audit-plan-not-executed` refusal message? | Yes: add optional `command: str = OC_HOST_LABELS.command` and pass `command=labels.command` from `runner_shared.handle_audit_command`. | Leave `aw oc run` hardcoded in `plan_audit_target` for both hosts. | `agent_workflows/runner_shared.py:14439-14445`; `agent_workflows/runner_shared.py:35213-35229` (`AGY_HOST_LABELS`) | yes |
+
+## Round 2
+
+This re-review ran at HEAD `64041fb8119360bd84805cd71d2c2bb2c1f95e15` in an isolated review-sweep lane worktree after `mgp655` was demoted `approved -> to-review` following the `metadata-v2` cutover (`4sd62s`) and subsequent commits. The target plan `.aw/records/plans/pending/20261116-reverify-02-mgp655-implement-aw-agy-run-audit-via-shared-audit-runner-helper.ipd.md` was committed and clean at turn start, so no pre-review snapshot commit was needed. Before edits, `aw ipd lint --phase author --agent` returned `clean` (exit 0; 0 errors, 0 warnings, 2 info: boilerplate `IPD-C802`).
+
+AW-TIER: standard
+
+### Step T
+
+1. Yes: the plan changes the public CLI behavior of `aw agy run audit <id6>` (from exit-2 refusal to full audit execution) and updates spec `i4gpto` (`R-10`, Section 10 AC-9, `## Implemented-by`).
+2. Yes: it lifts `runner_shared.handle_audit_command`, which allocates and preserves isolated git worktrees via `runner_shared.allocate_isolation_worktree`, renders prompts enforcing the executed-plan immutability guard, and invokes host turn launchers carrying `AW_EXECUTION_ROLE=worker`.
+3. No: 4 focused `E-*` items across 4 task groups touching 7 cohesive work `scope_paths` around one shared audit helper.
+4. No: prior `scope_paths` omitted `.aw/records/meta/i4gpto.jsonl`, which `aw specs note` modifies during E-04 and which `ipd_lifecycle` scope reconciliation does not auto-exempt; added via `artifact_meta.append` during this review.
+5. Yes: a defect in the shared lift could regress `aw oc run audit`, run an audit in the shared primary checkout on worktree allocation failure, tear down a lane holding fixes, or fail finalize scope reconciliation on `.aw/records/meta/i4gpto.jsonl`.
+
+AW-TIER: standard
+
+### Step R1
+
+- Checked: `agent_workflows/oc_runipd.py` (`handle_audit_command` lines 5420-5608, `_fresh_audit_run_dir` 5610, `_audit_launch_options` 5628, `build_verifier_prompt`, `run_opencode`); `agent_workflows/agy_runipd.py` (`build_verifier_prompt` 2404-2412, `run_agy_turn` 2500-2595 verifying `explicit_model` guard at 2539-2541 and `telemetry_phase` at 2516, `handle_audit_command` 4515-4542 still exiting 2); `agent_workflows/runner_shared.py` (`add_audit_parser`, `plan_audit_target` line 16425 still hardcoding `` `aw oc run {0}` ``, `mint_run_dir`, `allocate_isolation_worktree`, `build_verifier_prompt`); `tests/test_runner_bare_verb_shim.py::BareAuditNotRewrittenTests` (lines 184-257 still asserting exit 2 for Antigravity); `agent_workflows/ipd_lifecycle.py:3397-3399` (scope reconciliation only auto-exempts the finalized plan's own `meta/<id6>.jsonl`, not another artifact's log); `.aw/records/specs/draft/20260920-i4gpto-01-i4gpto-standalone-executed-plan-audit.spec.md` (YAML front matter `id: i4gpto` / `status: draft`, `## Implemented-by` at line 19, no `## Workflow history` heading, no `- Status:` bullet); `agent_workflows/specs.py::run_note` (writes to `.aw/records/meta/<id6>.jsonl`); `executed:mp289j` (verified in `.aw/records/plans/executed/`).
+- Confirmed all E-01..E-03 code symbols, signatures, and test seams remain accurate on live HEAD; found 4 post-cutover/validation defects (`PR-201..PR-204`), all fixed in place.
+
+### Step R2
+
+- Checked: E/V 1:1 bijection (`E-01..E-04` <-> `V-01..V-04`, unchanged IDs and checkboxes), dependency chain (`E-01 -> E-02 -> E-03 -> E-04`), updated `scope_paths` (7 paths including `.aw/records/meta/i4gpto.jsonl`), `item_dependencies` (`executed:mp289j`, verified present in `executed/`), concrete satisfiable evidence in every `V-*` (fixed unsatisfiable `## Workflow history` diff demand on `i4gpto.spec.md` in `V-04` and added `mypy` + `aw sanitize --agent` to `V-03`), carrier obligations on `Deferred` (both carry `Carrier-Declined`), and post-cutover execution contract in the gate.
+
+### Step R3
+
+- Checked (full form): `plan_audit_target` checks terminal `executed/` directory before creating run dirs or worktrees; `allocate_isolation_worktree` fails closed (exit 1, no fallback to primary checkout) on allocation failure; audit lanes are never torn down or auto-integrated (`i4gpto` R-16, R-17); `run_agy_turn` invokes argv lists with no shell interpolation, exports `AW_EXECUTION_ROLE=worker`, and forbids editing the executed plan (`R-2`) or pushing (`R-1`). No new security or privacy risks introduced.
+
+### Step R4
+
+- Checked: correctness (`build_prompt_fn` signature split, `explicit_model` omission so `options["model"]` takes effect in `run_agy_turn`, cross-runner `verify_with` fallback in `_audit_launch_options`, `ipd_lifecycle` scope reconciliation for `.aw/records/meta/i4gpto.jsonl`), anti-regression (`oc_runipd.handle_audit_command` characterization and monkeypatch seams, byte-identical `agy_runipd.build_verifier_prompt(..., audit=False)`, host independence), validation completeness (added `mypy` on the three modified modules and `aw sanitize --agent` to match the pre-commit and lane-integration gates), right-sizing (4 focused single-concern E-items, 7 work Scope-Paths), and spec sync (`i4gpto` updated cleanly under metadata-v2 via `aw specs note`).
+
+### Proofreading
+
+Checked the complete revised plan against all 12 numbered requirements of `.aw/system/workflows/technical-writing/technical-writing.md` and Section 11.1 code-citation rules.
+
+#### Changes
+
+| Location | Old text summary | New text summary | Reason |
+| --- | --- | --- | --- |
+| `Scope`, `E-04`, `Findings` F-5, `Proposed changes` #5, `Spec / documentation sync`, `V-04` | Instructed editing `Implemented-by:` and `## Workflow history` inside `i4gpto.spec.md` without changing `- Status: draft`, and diffing `## Workflow history` in `V-04` | Instructs editing `R-10`, Section 10 AC-9, and `## Implemented-by` in `i4gpto.spec.md` (preserving YAML front-matter `status: draft`), recording the note via `aw specs note` (updating `.aw/records/meta/i4gpto.jsonl`), and verifying via `git diff` plus `aw show i4gpto --history` | `PR-201` |
+| `scope_paths`, `Scope check`, `E-04` | Omitted `.aw/records/meta/i4gpto.jsonl` | Added `.aw/records/meta/i4gpto.jsonl` to `scope_paths` (7 work paths) via `artifact_meta.append` so finalize scope reconciliation passes | `PR-202` |
+| `Required tests / validation`, `V-03` | Omitted `mypy` and `aw sanitize --agent` | Added `python3 -m mypy agent_workflows/runner_shared.py agent_workflows/oc_runipd.py agent_workflows/agy_runipd.py` and `aw sanitize --agent` | `PR-203` |
+| `Approval and execution gate` | Referenced legacy `Status: approved` and `Scope-Paths` | Updated to `status approved` and `scope_paths` inspected via `aw show mgp655` | `PR-204` |
+
+#### Issues
+
+| ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
+| --- | --- | --- | --- | --- | --- |
+
+### Step S5
+
+- Checked: `OQ-01` (`Blocking: no`, `Status: resolved`, `- Owner: plan author`) remains valid against live `agy_runipd.py` and `runner_profiles.py`. Both deferred rows carry valid `Carrier-Declined` justifications. Round 2 decision `D-1` is grounded in `ipd_lifecycle.py` and `specs.py` and is `Reversible: yes`. Zero findings remain OPEN or DEFERRED, and zero human-owned questions remain.
+
+### Pass 2
+
+- Re-read the revised plan end to end after updating `scope_paths` via `artifact_meta.append`. Swept for superseded pre-cutover tokens (`Implemented-by:, and ## Workflow history`, `without changing - Status:`, `without altering - Status:`, `(Status: approved)`) with zero matches. Re-ran `aw ipd lint --phase review-finalize --agent`: `outcome: clean`, `exit: 0`, 0 errors, 0 warnings, 2 info (boilerplate `IPD-C802`).
+- `AW-REVIEW: DONE`
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| PR-201 | HIGH | IN-SCOPE | R1 / R2 / Post-cutover spec format | .aw/records/specs/draft/20260920-i4gpto-01-i4gpto-standalone-executed-plan-audit.spec.md:1-22 (YAML front matter `status: draft`, `## Implemented-by`, no `## Workflow history` heading); agent_workflows/specs.py:1255 `specs.run_note`; plan E-04, V-04 | E-04 and V-04 demanded editing/diffing `Implemented-by:` and `## Workflow history` inside `i4gpto.spec.md` without changing `- Status:`. Post-cutover specs carry no `## Workflow history` section or `- Status:` bullet; history notes must use `aw specs note` (writing `.aw/records/meta/i4gpto.jsonl`) and be verified via `aw show i4gpto --history`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated `Scope`, `E-04`, `Findings` F-5, `Proposed changes` #5, `Spec / documentation sync`, and `V-04` to update `R-10`, Section 10 AC-9, and `## Implemented-by` in `i4gpto.spec.md` (preserving `status: draft`), run `aw specs note`, and verify via `git diff` plus `aw show i4gpto --history`. |
+| PR-202 | MEDIUM | UNDER-SCOPE | R2 / Scope fence | agent_workflows/ipd_lifecycle.py:3397-3399 ("Only the plan's own log is admitted; another artifact's `meta/<other>.jsonl` returns False"); `aw show mgp655` `scope_paths` | Running `aw specs note` on `i4gpto` modifies `.aw/records/meta/i4gpto.jsonl`, which is not auto-exempted during `mgp655` finalize scope reconciliation and was absent from `scope_paths`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Added `.aw/records/meta/i4gpto.jsonl` to `scope_paths` via `artifact_meta.append` (7 work paths total) and documented it in `E-04` and `Scope check`. |
+| PR-203 | MEDIUM | IN-SCOPE | R4 / Merge-gate validation | CHANGELOG.md:44 (pre-commit hook and lane integration refuse commits adding mypy type errors); plan `Required tests / validation`, `V-03` | Validation omitted `mypy` on the three modified runner modules (`runner_shared.py`, `oc_runipd.py`, `agy_runipd.py`) and `aw sanitize --agent`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Added `python3 -m mypy agent_workflows/runner_shared.py agent_workflows/oc_runipd.py agent_workflows/agy_runipd.py` and `aw sanitize --agent` to `Required tests / validation` and `V-03`. |
+| PR-204 | LOW | IN-SCOPE | P / R2 / Post-cutover gate wording | plan `Approval and execution gate` lines 190, 192 (`Status: approved`, `Scope-Paths`) | The gate cited legacy `Status: approved` and `Scope-Paths` phrasing instead of metadata-v2 `aw show mgp655`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated gate wording to cite `status approved` and `scope_paths` inspected via `aw show mgp655`. |
+
+### Decisions
+
+| ID | Question | Chosen | Alternatives considered | Basis | Reversible |
+| --- | --- | --- | --- | --- | --- |
+| D-1 | How should `E-04` record the amendment note on spec `i4gpto` under metadata-v2? | Run `aw specs note` (updating `.aw/records/meta/i4gpto.jsonl`), declare `.aw/records/meta/i4gpto.jsonl` in `mgp655`'s `scope_paths`, and verify with `aw show i4gpto --history` | Add a legacy `## Workflow history` section to `i4gpto.spec.md`, or leave `.aw/records/meta/i4gpto.jsonl` out of `scope_paths` | `agent_workflows/specs.py:1255`, `agent_workflows/ipd_lifecycle.py:3397-3399`, spec `4sd62s`; keeps `i4gpto` metadata-v2 conformant and avoids an out-of-scope finalize refusal | yes |
