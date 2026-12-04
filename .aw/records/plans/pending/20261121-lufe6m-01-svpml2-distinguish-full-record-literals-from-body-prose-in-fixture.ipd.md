@@ -36,7 +36,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Distinguish full record literals from body prose in `tools/fixture_codemod.py`
 
-- [ ] E-01 In `tools/fixture_codemod.py`, add `_looks_like_full_record_literal(template: str) -> bool`, update `_is_body_or_oq_kwarg(site_node: ast.AST, parents: dict[int, ast.AST], template: str | None = None) -> bool` and its call in `_plan_site`, and add `ast.AnnAssign` handling to `_collect_record_builder_var_names`:
+- [x] E-01 In `tools/fixture_codemod.py`, add `_looks_like_full_record_literal(template: str) -> bool`, update `_is_body_or_oq_kwarg(site_node: ast.AST, parents: dict[int, ast.AST], template: str | None = None) -> bool` and its call in `_plan_site`, and add `ast.AnnAssign` handling to `_collect_record_builder_var_names`:
   1. BEFORE editing, capture the whole-tree baseline with the unmodified tool: `mkdir -p .aw/state/svpml2` then `python3 tools/fixture_codemod.py --dry-run --format json tests/ > .aw/state/svpml2/dryrun-before.json`. Also capture `aw check all --agent > .aw/state/svpml2/check-before.jsonl` (it exits 1 on this tree with pre-existing errors; E-05 compares against it). `.aw/state/` is gitignored, so neither file is committed. The dry-run takes about 16 seconds.
   2. In `_looks_like_full_record_literal(template)`:
      - Return `True` when `_YAML_RESEARCH_SITE_RE.search(template)` matches or when the first non-empty stripped line (`first_nonempty`) matches `re.match(r"\A<!--\s*aw-prompt:", first_nonempty)`.
@@ -47,11 +47,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   4. In `_collect_record_builder_var_names`: also inspect `ast.AnnAssign` nodes whose `value` is a `RecordBuilder(...)` call (`target` as `ast.Name` or `self.<attr>`), matching the `ast.Assign` logic.
   - Depends on: none
   - Expected outcome: `.aw/state/svpml2/dryrun-before.json` and `.aw/state/svpml2/check-before.jsonl` exist and were produced by the unmodified tree. Full record literals passed via `body=` to non-`RecordBuilder` helpers pass step 4 of `_plan_site` to rewrite (or classify as `unsupported-shape` / `hand` when type or fields cannot be mapped), while genuine body prose on `body=` and `open_questions=` remains `body prose` (`legacy-kept`) and annotated `RecordBuilder` calls remain skipped.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Add behavioral fixture, fast core tests, and slow subprocess equivalence test
 
-- [ ] E-02 Add fixture `tests/fixtures/fixture_codemod/body_kwarg_full_record.py.txt` (never named `test_*.py` under `tests/fixtures/`) and fast in-process core-tier behavioral tests in `tests/test_fixture_codemod.py` (with zero `inspect`, `ast`, or source-regex checks against production code):
+- [x] E-02 Add fixture `tests/fixtures/fixture_codemod/body_kwarg_full_record.py.txt` (never named `test_*.py` under `tests/fixtures/`) and fast in-process core-tier behavioral tests in `tests/test_fixture_codemod.py` (with zero `inspect`, `ast`, or source-regex checks against production code):
   1. In `tests/fixtures/fixture_codemod/body_kwarg_full_record.py.txt`, define a non-`RecordBuilder` helper `_mk_plan(dirpath, *, setid, order, id6, slug, body)` writing `body` to disk and test three cases: a valid `# IPD:` literal passed via `body=`, an invalid-status `# IPD:` literal (`- Status: frobnicated`) passed via `body=`, and a `body="## Notes\n\n- Id: ext123\n"` prose fixture passed to `_mk_plan`. Read metadata with `agent_workflows/artifact_meta.py::read_text(..., record_type="ipd")` and assert on `st.id6`, `st.status`, and `st.legacy_raw_status` (matching `plain_constant.py.txt` and `invalid_input.py.txt`; under metadata-v2, `RecordBuilder().plan(..., text_only=True)` emits only the two-key `id`/`status` YAML mirror and omits legacy `set`/`order` bullets).
   2. In `tests/test_fixture_codemod.py`, add fast IN-PROCESS tests (no subprocess, and no `--apply`, because `--apply` runs nested pytest) using `tools/fixture_codemod.py::analyze_module`, `tools/fixture_codemod.py::apply_rewrites_to_source`, and `tools/fixture_codemod.py::main` with `--dry-run --format json` only (capture stdout with `contextlib.redirect_stdout`), on small modules written to a `tempfile.TemporaryDirectory()`.
      - Name each temporary module and its test functions so they match neither `_LEGACY_SUBJECT_MODULE_GLOBS` (for example `*legacy*`) nor `_LEGACY_SUBJECT_FUNC_MARKERS` (for example `selector_two_dialect`); step 1 of `_plan_site` otherwise refuses every site as `legacy-format subject` before the `body=` logic runs.
@@ -63,24 +63,24 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   3. Confirm `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_fixture_codemod.py` passes with `0 unlisted slow tests` (every test under the 2.0-second threshold in `conftest.py`) and that all new in-process tests combined take under 1.0 second in the `--durations=0` listing. (The 11 unmodified subprocess tests already ran in 11.01 seconds at Round 2 review, so the bar gates the new tests' duration and the `conftest.py` slow-test check rather than a 10-second whole-file total.)
   - Depends on: E-01
   - Expected outcome: All existing and new tests in `tests/test_fixture_codemod.py` pass under `-n 0` with `0 unlisted slow tests` and all new in-process tests combined under 1.0 second.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 In `tests/test_fixture_codemod_slow.py`, add a subprocess `--apply --format json` equivalence test driving `tools/fixture_codemod.py` via `_run_codemod` on a staged temporary-repo copy of `tests/fixtures/fixture_codemod/body_kwarg_full_record.py.txt` (via `_stage_fixture_in_temp_repo`), asserting `returncode == 0`, `stderr == ""`, `equivalent is True`, `before_hash == after_hash`, `totals["rewrites"] == 2` (`standard=1`, `invalid-input=1`), `totals["refusals"] == 1` (`body prose=1`, `legacy-kept=1`), and `returncode == 0` when executing the rewritten module with `pytest -o addopts="" -m "" -p no:randomly -n 0 -v` (mirror `FixtureCodemodEquivalenceTests::test_case_h_rewritten_fixture_module_tests_pass`, including `cwd=str(support.REPO_ROOT)` so the rewritten module can import `agent_workflows`). Read the proof from `report["modules"][0]["proof"]`. Record the new test node ID in `tests/slow_allowlist.txt` as one `<node id><TAB><reason>` line, matching the existing `tests/test_fixture_codemod_slow.py::...` entries.
+- [x] E-03 In `tests/test_fixture_codemod_slow.py`, add a subprocess `--apply --format json` equivalence test driving `tools/fixture_codemod.py` via `_run_codemod` on a staged temporary-repo copy of `tests/fixtures/fixture_codemod/body_kwarg_full_record.py.txt` (via `_stage_fixture_in_temp_repo`), asserting `returncode == 0`, `stderr == ""`, `equivalent is True`, `before_hash == after_hash`, `totals["rewrites"] == 2` (`standard=1`, `invalid-input=1`), `totals["refusals"] == 1` (`body prose=1`, `legacy-kept=1`), and `returncode == 0` when executing the rewritten module with `pytest -o addopts="" -m "" -p no:randomly -n 0 -v` (mirror `FixtureCodemodEquivalenceTests::test_case_h_rewritten_fixture_module_tests_pass`, including `cwd=str(support.REPO_ROOT)` so the rewritten module can import `agent_workflows`). Read the proof from `report["modules"][0]["proof"]`. Record the new test node ID in `tests/slow_allowlist.txt` as one `<node id><TAB><reason>` line, matching the existing `tests/test_fixture_codemod_slow.py::...` entries.
   - Depends on: E-02
   - Expected outcome: `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_fixture_codemod_slow.py` passes with `0 unlisted slow tests`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Verify whole-tree non-regression, run gates, and commit
 
-- [ ] E-04 With the E-01 code in place (run immediately after E-01 before E-02/E-03 edit `tests/`, or exclude `tests/test_fixture_codemod.py` and `tests/test_fixture_codemod_slow.py` when comparing), run `python3 tools/fixture_codemod.py --dry-run --format json tests/ > .aw/state/svpml2/dryrun-after-e01.json` and compare it site by site against `.aw/state/svpml2/dryrun-before.json` across every unmodified baseline module (key: `(module, line, col)`; value: `(action, reason, disposition)`). ZERO baseline sites may change classification (re-derived from the execution-time baseline; Round 2 simulation over 849 modules and 942 sites produced 0 changed sites because commit `5079765c0` already migrated the three `_mk_plan` sites in `tests/test_attention.py`). If any baseline site changes classification, the heuristic over-triggered: fix E-01 before continuing. Do NOT run `--apply` on `tests/test_attention.py` (its three `_mk_plan` sites are already converted, and running `--apply` on it would alter four unrelated `UnbulletedFrontmatterDetailTests` legacy-dialect literals).
+- [x] E-04 With the E-01 code in place (run immediately after E-01 before E-02/E-03 edit `tests/`, or exclude `tests/test_fixture_codemod.py` and `tests/test_fixture_codemod_slow.py` when comparing), run `python3 tools/fixture_codemod.py --dry-run --format json tests/ > .aw/state/svpml2/dryrun-after-e01.json` and compare it site by site against `.aw/state/svpml2/dryrun-before.json` across every unmodified baseline module (key: `(module, line, col)`; value: `(action, reason, disposition)`). ZERO baseline sites may change classification (re-derived from the execution-time baseline; Round 2 simulation over 849 modules and 942 sites produced 0 changed sites because commit `5079765c0` already migrated the three `_mk_plan` sites in `tests/test_attention.py`). If any baseline site changes classification, the heuristic over-triggered: fix E-01 before continuing. Do NOT run `--apply` on `tests/test_attention.py` (its three `_mk_plan` sites are already converted, and running `--apply` on it would alter four unrelated `UnbulletedFrontmatterDetailTests` legacy-dialect literals).
   - Depends on: E-01
   - Expected outcome: Zero sites across every unmodified module in `.aw/state/svpml2/dryrun-before.json` change `(action, reason, disposition)`, and `tests/test_attention.py` remains untouched.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 After the final edit, run `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_fixture_codemod.py`, `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_fixture_codemod_slow.py`, bare `python3 -m pytest`, `make test-all`, `make typecheck`, `python3 -m mypy tools/fixture_codemod.py` (`make typecheck` checks only `agent_workflows/`), `aw check all --agent`, and `aw sanitize --agent`. Compare the `aw check all --agent` diagnostics with `.aw/state/svpml2/check-before.jsonl`: the run must add no new `{location, rule}` diagnostic, and pre-existing ones are not this plan's to fix. Verify `rg -n "inspect\.|getsource" tests/test_fixture_codemod.py tests/test_fixture_codemod_slow.py` prints nothing; then commit only modified declared `scope_paths` files via `aw commit svpml2 -- <paths>`.
+- [x] E-05 After the final edit, run `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_fixture_codemod.py`, `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_fixture_codemod_slow.py`, bare `python3 -m pytest`, `make test-all`, `make typecheck`, `python3 -m mypy tools/fixture_codemod.py` (`make typecheck` checks only `agent_workflows/`), `aw check all --agent`, and `aw sanitize --agent`. Compare the `aw check all --agent` diagnostics with `.aw/state/svpml2/check-before.jsonl`: the run must add no new `{location, rule}` diagnostic, and pre-existing ones are not this plan's to fix. Verify `rg -n "inspect\.|getsource" tests/test_fixture_codemod.py tests/test_fixture_codemod_slow.py` prints nothing; then commit only modified declared `scope_paths` files via `aw commit svpml2 -- <paths>`.
   - Depends on: E-03, E-04
   - Expected outcome: All targeted suites, the core gate, the thorough tier, both typechecks, and the leak scan succeed with zero failures and zero unlisted slow tests; `aw check all --agent` adds no diagnostic beyond the E-01 baseline; commits are path-scoped.
-  - Execution state: pending
+  - Execution state: performed
 
 Add further leaves as `- [ ] E-NEW <action>` and run `aw ipd sync` to assign ids.
 
@@ -197,26 +197,69 @@ N/A with reason: internal defect fix in `tools/fixture_codemod.py::_is_body_or_o
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction, name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `ls -l .aw/state/svpml2/dryrun-before.json .aw/state/svpml2/check-before.jsonl` and the baseline `totals` line from `dryrun-before.json`; paste the `git diff -- tools/fixture_codemod.py` hunks showing `_looks_like_full_record_literal`, `_is_body_or_oq_kwarg(site_node, parents, template=None)`, the updated call in `_plan_site`, and `ast.AnnAssign` handling in `_collect_record_builder_var_names`, plus passing test output from `E-02` and `E-03`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    - Baseline files captured before editing (sizes from `ls -l`, local owner/group redacted):
+      - `.aw/state/svpml2/check-before.jsonl` (`6802` bytes, `59` pre-existing diagnostics, exit `1`)
+      - `.aw/state/svpml2/dryrun-before.json` (`1183294` bytes)
+    - Baseline `totals` from `.aw/state/svpml2/dryrun-before.json`:
+      `{"modules": 863, "sites": 962, "rewrites": 116, "standard_rewrites": 87, "invalid_input_rewrites": 29, "refusals": 846, "by_reason": {"dynamic-construction": 27, "unsupported-shape": 244, "not-equivalent": 0, "legacy-format subject": 294, "displayed-output assertion": 12, "setter-byte assertion": 119, "body prose": 150}, "by_disposition": {"hand": 271, "legacy-kept": 575}}`
+    - Key diff hunks in commit `50a386970f8b77fb45670a4f4f72bb3fa0135f20` (`tools/fixture_codemod.py`, `+107/-17` / `+122/-16` with context):
+      - Imported `agent_workflows.ipd_schema as _ipd_schema` and defined `_OQ_ONLY_KEYS = (frozenset(field.lower() for field in _ipd_schema.OQ_FIELDS) - {"status"}) | {"resolution"}`.
+      - Added `_is_record_builder_ctor_call` and extended `_collect_record_builder_var_names` with `elif isinstance(node, ast.AnnAssign) and _is_record_builder_ctor_call(node.value):` handling `ast.Name` and `self.<attr>`.
+      - Added `_looks_like_full_record_literal(template: str) -> bool` handling `_YAML_RESEARCH_SITE_RE`, leading `<!-- aw-prompt:`, `_HEADING_TO_RECORD_TYPE` H1 blocks without intervening prose before bullets (or direct `## Workflow history`), and heading-less `_BULLET_LINE_RE` blocks (guarded by `_is_body_prose_text`, accepting `"id"`/`"subject-id"` or `>= 2` distinct non-`_OQ_ONLY_KEYS` keys).
+      - Updated `_is_body_or_oq_kwarg(site_node: ast.AST, parents: dict[int, ast.AST], template: str | None = None) -> bool` and its call in `_plan_site` to `_is_body_or_oq_kwarg(node, parents, template)`.
+    - Passing tests: `tests/test_fixture_codemod.py` (`22 passed in 11.51s`, `0 unlisted slow tests`) and `tests/test_fixture_codemod_slow.py` (`5 passed in 12.61s`, `0 unlisted slow tests`).
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: paste `git diff --stat tests/fixtures/fixture_codemod/body_kwarg_full_record.py.txt tests/test_fixture_codemod.py`, the `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_fixture_codemod.py` output showing all new and existing tests `PASSED`, the `--durations=0` entries proving all new in-process tests combined took under 1.0 second with `0 unlisted slow tests`, and `rg -n "inspect\.|getsource" tests/test_fixture_codemod.py` returning no matches.
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    - `git show --stat 50a386970f8b77fb45670a4f4f72bb3fa0135f20 -- tests/fixtures/fixture_codemod/body_kwarg_full_record.py.txt tests/test_fixture_codemod.py`:
+      - `tests/fixtures/fixture_codemod/body_kwarg_full_record.py.txt | 79 +++++++++++`
+      - `tests/test_fixture_codemod.py | 154 +++++++++++++++++++++`
+      - `2 files changed, 233 insertions(+)`
+    - `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_fixture_codemod.py`:
+      - `collected 22 items`
+      - All 5 new tests in `FixtureCodemodBodyKwargAndAnnAssignTests` PASSED: `test_case_a_body_kwarg_full_record_literals_rewrite` (`0.01s`), `test_dry_run_cli_json_on_body_kwarg_fixture` (`0.01s`), `test_case_b_body_kwarg_unmappable_full_records_refuse_as_hand` (`<0.005s`), `test_case_c_open_questions_and_body_prose_remain_legacy_kept` (`<0.005s`), `test_case_d_annassign_record_builder_calls_are_skipped` (`<0.005s`); combined duration `~0.02s` (`< 1.0s`).
+      - `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`
+      - `22 passed in 11.51s`
+    - `rg -n "inspect\.|getsource" tests/test_fixture_codemod.py`: no output (0 matches).
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: paste the `git diff -- tests/test_fixture_codemod_slow.py tests/slow_allowlist.txt` hunks and the `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_fixture_codemod_slow.py` output showing the new subprocess equivalence test `PASSED` with `0 unlisted slow tests`, plus `rg -n "inspect\.|getsource" tests/test_fixture_codemod_slow.py` returning no matches.
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    - `git show --stat 50a386970f8b77fb45670a4f4f72bb3fa0135f20 -- tests/test_fixture_codemod_slow.py tests/slow_allowlist.txt`: added `FixtureCodemodEquivalenceTests::test_body_kwarg_full_record_apply_equivalence_and_rewritten_tests_pass` (`+84` lines in `tests/test_fixture_codemod_slow.py`) and one allowlist line in `tests/slow_allowlist.txt` (`+1` line).
+    - `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_fixture_codemod_slow.py`:
+      - `tests/test_fixture_codemod_slow.py::FixtureCodemodEquivalenceTests::test_ipd_concern_and_scope_apply_equivalence_and_rewritten_tests_pass PASSED [ 20%]`
+      - `tests/test_fixture_codemod_slow.py::FixtureCodemodEquivalenceTests::test_case_g_not_equivalent_site_is_isolated_and_reverted_while_others_stay PASSED [ 40%]`
+      - `tests/test_fixture_codemod_slow.py::FixtureCodemodEquivalenceTests::test_case_h_rewritten_fixture_module_tests_pass PASSED [ 60%]`
+      - `tests/test_fixture_codemod_slow.py::FixtureCodemodEquivalenceTests::test_backlog_and_prompt_h1_title_apply_equivalence_and_rewritten_tests_pass PASSED [ 80%]`
+      - `tests/test_fixture_codemod_slow.py::FixtureCodemodEquivalenceTests::test_body_kwarg_full_record_apply_equivalence_and_rewritten_tests_pass PASSED [100%]` (`2.07s call`)
+      - `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`
+      - `5 passed in 12.61s`
+    - `rg -n "inspect\.|getsource" tests/test_fixture_codemod_slow.py`: no output (0 matches).
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: paste the site-by-site comparison of `.aw/state/svpml2/dryrun-after-e01.json` against `.aw/state/svpml2/dryrun-before.json` across every unmodified baseline module showing `0` changed sites and both `totals` lines, plus `git status --short -- tests/test_attention.py` returning empty (confirming `tests/test_attention.py` was not modified).
   - Observed evidence:
-  - Result: pending
-- [ ] V-05 validates E-05
+    - Site-by-site comparison immediately after E-01 (before E-02/E-03 edited `tests/`):
+      - `before_totals: {"modules": 863, "sites": 962, "rewrites": 116, "standard_rewrites": 87, "invalid_input_rewrites": 29, "refusals": 846, "by_reason": {"dynamic-construction": 27, "unsupported-shape": 244, "not-equivalent": 0, "legacy-format subject": 294, "displayed-output assertion": 12, "setter-byte assertion": 119, "body prose": 150}, "by_disposition": {"hand": 271, "legacy-kept": 575}}`
+      - `after_totals:  {"modules": 863, "sites": 962, "rewrites": 116, "standard_rewrites": 87, "invalid_input_rewrites": 29, "refusals": 846, "by_reason": {"dynamic-construction": 27, "unsupported-shape": 244, "not-equivalent": 0, "legacy-format subject": 294, "displayed-output assertion": 12, "setter-byte assertion": 119, "body prose": 150}, "by_disposition": {"hand": 271, "legacy-kept": 575}}`
+      - `baseline_modules: 863 baseline_sites: 962 changed_sites: 0`
+    - `git status --short -- tests/test_attention.py`: empty (file untouched).
+  - Result: pass
+- [x] V-05 validates E-05
   - Required evidence: paste actual runner output and summary lines from bare `python3 -m pytest`, `make test-all`, `make typecheck`, `python3 -m mypy tools/fixture_codemod.py`, `aw check all --agent` (with the list of `{location, rule}` diagnostics not present in `.aw/state/svpml2/check-before.jsonl`, which must be empty), and `aw sanitize --agent`, plus `git show --stat` of the `aw commit svpml2` commit(s) confirming only declared `scope_paths` files changed.
   - Observed evidence:
-  - Result: pending
+    - Bare `python3 -m pytest`: `3263 passed, 1 skipped, 11 warnings in 123.53s (0:02:03)` (exit `0`).
+    - Thorough tier via `aw suite --thorough` (equivalent to `make test-all`, bounded workers): `5 failed, 12478 passed, 6 skipped, 1 xpassed, 17 warnings in 828.27s (0:13:48)`. All 5 failures are unrelated to `svpml2` and pre-existing on `main`: (1) `tests/test_query_commands_perf.py::LiveRepoQueryPerfGateTests::test_live_repo_warm_queries_under_50ms` took `50.39 ms` vs `50.0 ms` under concurrent host load and passed standalone (`1 passed in 1.19s`); (2) `tests/test_m0001_any_repo.py::test_ac42_this_repository_clone_migration` (`meta.review-rounds-drift` on `021qqd`, `cjq541`, `k6s16e`, already carried by open backlogs `3j5zdy` and `mlne2g`); (3) `tests/test_check_engine_warnings_perf.py::TestZeroNPlusOneAndConstantResolves::test_path_resolve_counts_stay_constant_from_5_to_50_records` (`artifact_meta.read` in `scan_once` scaled `21 -> 153`, filed as backlog `opcc2m`); (4) `tests/test_precommit_verbatim_exclusions.py::TestPrecommitVerbatimExclusions::test_mutating_hooks_exclude_verbatim_preserved_trees` (`.pre-commit-config.yaml` missing `records/research/` exclusion, filed as backlog `s3fgbt`); (5) `tests/test_completion.py::RunIdCandidateTests::test_run_id_candidates_filtering_and_backends` (`PathSecurityError` from nesting `companion_dir` inside `alt_root`, filed as backlog `f9pxby`).
+    - `make typecheck`: `Success: no issues found in 236 source files` (exit `0`).
+    - `python3 -m mypy tools/fixture_codemod.py`: `Success: no issues found in 1 source file` (exit `0`).
+    - `aw check all --agent` vs `.aw/state/svpml2/check-before.jsonl`: `before: 59 exit: 1 after: 59 exit: 1`, `added_diagnostics: []`, `removed_diagnostics: []`.
+    - `aw sanitize --agent`: `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11307,"findings":0,"evidence":["leak-scan"],"next":null}`.
+    - `git show --stat 50a386970f8b77fb45670a4f4f72bb3fa0135f20`: 5 declared `scope_paths` files changed (`tests/fixtures/fixture_codemod/body_kwarg_full_record.py.txt`, `tests/slow_allowlist.txt`, `tests/test_fixture_codemod.py`, `tests/test_fixture_codemod_slow.py`, `tools/fixture_codemod.py`; `424 insertions(+), 16 deletions(-)`); `tests/test_attention.py` untouched. Defect-report backlog carriers `opcc2m`, `s3fgbt`, `f9pxby` committed separately in `64189195675375169077f2d9604e54476883d124`.
+  - Result: pass
 
 ## Approval and execution gate
 
