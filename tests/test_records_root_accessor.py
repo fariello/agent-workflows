@@ -12,7 +12,7 @@ import subprocess
 import sys
 import pytest
 
-from agent_workflows import project_context
+from agent_workflows import artifact_meta, meta_cli, project_context
 from tests.record_builder import RecordBuilder
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -723,3 +723,407 @@ def test_home_records_runner_discovery(
     ), f"prepare-only failed: {res_prep.stdout}\n{res_prep.stderr}"
     assert "Run order (1 item(s)): 01 zq9fx1" in res_prep.stdout
     assert "fixtset 01 zq9fx1" in res_prep.stdout
+
+
+def _assert_target_clean_and_no_state(target: Path) -> None:
+    st = subprocess.run(
+        ["git", "status", "--porcelain", "--ignored"],
+        cwd=target,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert "??" not in st.stdout, f"Target working tree not clean:\n{st.stdout}"
+    assert not (
+        target / ".aw" / "state"
+    ).exists(), f"Unexpected target/.aw/state created under {target}"
+
+
+def test_home_records_backlog_new_lock_under_aw_home(home_records_env):
+    """aw backlog new places meta-<id6>.lock under AW_HOME state and leaves target/.aw/state absent."""
+    target, home, aw_home = home_records_env
+    res = run_aw(
+        [
+            "backlog",
+            "new",
+            "--summary",
+            "lock-check",
+            "--work-kind",
+            "chore",
+            "--priority",
+            "low",
+            "--slug",
+            "lock-check",
+            "--apply",
+            "--dir",
+            str(target),
+        ],
+        cwd=target,
+        home=home,
+        aw_home=aw_home,
+    )
+    assert res.returncode == 0, f"stdout: {res.stdout}\nstderr: {res.stderr}"
+    _assert_target_clean_and_no_state(target)
+
+    meta_files = list((aw_home / "projects").glob("*/records/meta/*.jsonl"))
+    assert len(meta_files) == 1, f"Expected 1 meta log, found: {meta_files}"
+    id6 = meta_files[0].stem
+    lock_files = list((aw_home / "projects").glob(f"*/state/locks/meta-{id6}.lock"))
+    assert (
+        len(lock_files) == 1
+    ), f"Expected meta-{id6}.lock under AW_HOME state/locks, found: {lock_files}"
+
+
+def test_home_records_backlog_note_clean_target_and_lock(home_records_env):
+    """aw backlog note keeps target clean and places its lock under AW_HOME state/locks."""
+    target, home, aw_home = home_records_env
+    res_new = run_aw(
+        [
+            "backlog",
+            "new",
+            "--summary",
+            "note-check",
+            "--work-kind",
+            "chore",
+            "--priority",
+            "low",
+            "--slug",
+            "note-check",
+            "--apply",
+            "--dir",
+            str(target),
+        ],
+        cwd=target,
+        home=home,
+        aw_home=aw_home,
+    )
+    assert (
+        res_new.returncode == 0
+    ), f"stdout: {res_new.stdout}\nstderr: {res_new.stderr}"
+    meta_files = list((aw_home / "projects").glob("*/records/meta/*.jsonl"))
+    assert len(meta_files) == 1
+    id6 = meta_files[0].stem
+
+    # Remove lock created by `backlog new` so we prove `backlog note` creates its lock under AW_HOME.
+    for existing_lock in (aw_home / "projects").glob("*/state/locks/meta-*.lock"):
+        existing_lock.unlink()
+
+    res_note = run_aw(
+        [
+            "backlog",
+            "note",
+            id6,
+            "--message",
+            "follow-up note recorded",
+            "--dir",
+            str(target),
+        ],
+        cwd=target,
+        home=home,
+        aw_home=aw_home,
+    )
+    assert (
+        res_note.returncode == 0
+    ), f"stdout: {res_note.stdout}\nstderr: {res_note.stderr}"
+    _assert_target_clean_and_no_state(target)
+
+    lock_files = list((aw_home / "projects").glob(f"*/state/locks/meta-{id6}.lock"))
+    assert (
+        len(lock_files) == 1
+    ), f"Expected meta-{id6}.lock under AW_HOME after backlog note, found: {lock_files}"
+
+
+def test_home_records_specs_new_clean_target(home_records_env):
+    """aw specs new keeps target clean and places its lock under AW_HOME state/locks."""
+    target, home, aw_home = home_records_env
+    res_spec = run_aw(
+        [
+            "specs",
+            "new",
+            "--title",
+            "Alpha Spec",
+            "--slug",
+            "alpha-spec",
+            "--apply",
+            "--dir",
+            str(target),
+        ],
+        cwd=target,
+        home=home,
+        aw_home=aw_home,
+    )
+    assert (
+        res_spec.returncode == 0
+    ), f"stdout: {res_spec.stdout}\nstderr: {res_spec.stderr}"
+    _assert_target_clean_and_no_state(target)
+
+    meta_files = list((aw_home / "projects").glob("*/records/meta/*.jsonl"))
+    assert len(meta_files) == 1
+    id6 = meta_files[0].stem
+    lock_files = list((aw_home / "projects").glob(f"*/state/locks/meta-{id6}.lock"))
+    assert (
+        len(lock_files) == 1
+    ), f"Expected meta-{id6}.lock under AW_HOME after specs new, found: {lock_files}"
+
+
+def test_home_records_show_and_index_rebuild_clean_target(
+    home_records_env, monkeypatch: pytest.MonkeyPatch
+):
+    """aw show and aw index rebuild keep target clean and write index.db under AW_HOME."""
+    target, home, aw_home = home_records_env
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("AW_HOME", str(aw_home))
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    monkeypatch.delenv("AW_CONFIG_DIR", raising=False)
+
+    RecordBuilder(target).plan(
+        id6="abc123",
+        set="test",
+        order=1,
+        when="2026-10-15",
+        slug="alpha-plan",
+        plan_role="child",
+        status="draft",
+        body="## Summary\nPlan fixture.",
+    )
+
+    res_show = run_aw(
+        ["show", "abc123", "--dir", str(target)],
+        cwd=target,
+        home=home,
+        aw_home=aw_home,
+    )
+    assert (
+        res_show.returncode == 0
+    ), f"stdout: {res_show.stdout}\nstderr: {res_show.stderr}"
+    assert "abc123" in res_show.stdout
+    assert not (
+        target / ".aw" / "state" / "index.db"
+    ).exists(), "aw show created target/.aw/state/index.db"
+    _assert_target_clean_and_no_state(target)
+    dbs_after_show = list((aw_home / "projects").glob("*/state/index.db"))
+    assert (
+        len(dbs_after_show) == 1
+    ), f"Expected index.db under AW_HOME after aw show, found: {dbs_after_show}"
+
+    # Remove index.db to prove `aw index rebuild` recreates it under AW_HOME, not target/.aw/state.
+    for db in (aw_home / "projects").glob("*/state/index.db*"):
+        db.unlink()
+
+    res_rebuild = run_aw(
+        ["index", "rebuild", "--dir", str(target)],
+        cwd=target,
+        home=home,
+        aw_home=aw_home,
+    )
+    assert (
+        res_rebuild.returncode == 0
+    ), f"stdout: {res_rebuild.stdout}\nstderr: {res_rebuild.stderr}"
+    _assert_target_clean_and_no_state(target)
+    dbs_after_rebuild = list((aw_home / "projects").glob("*/state/index.db"))
+    assert (
+        len(dbs_after_rebuild) == 1
+    ), f"Expected index.db under AW_HOME after index rebuild, found: {dbs_after_rebuild}"
+
+
+def test_home_records_direct_project_context_query_uses_aw_home_state(
+    home_records_env, monkeypatch: pytest.MonkeyPatch
+):
+    """Direct ProjectContext passed to artifact_meta.query writes index.db under AW_HOME, not target."""
+    target, home, aw_home = home_records_env
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("AW_HOME", str(aw_home))
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    monkeypatch.delenv("AW_CONFIG_DIR", raising=False)
+
+    RecordBuilder(target).plan(
+        id6="def456",
+        set="test",
+        order=1,
+        when="2026-10-15",
+        slug="beta-plan",
+        plan_role="child",
+        status="draft",
+        body="## Summary\nDirect context fixture.",
+    )
+
+    ctx = project_context.resolve_project_context(target_repo=str(target))
+    # resolve_project_context itself stays unchanged for tracked delivery_mode (spec 20260810-hc47zz-01).
+    assert (
+        Path(ctx.logical_roots["state"]).resolve()
+        == (target / ".aw" / "state").resolve()
+    )
+
+    rows = artifact_meta.query(project_context=ctx)
+    assert (
+        len(rows) == 1 and rows[0].id6 == "def456"
+    ), f"Unexpected queried rows: {rows}"
+    assert not (
+        target / ".aw" / "state" / "index.db"
+    ).exists(), "artifact_meta.query created target/.aw/state/index.db"
+    _assert_target_clean_and_no_state(target)
+
+    expected_db = aw_home / "projects" / ctx.project_id / "state" / "index.db"
+    assert expected_db.is_file(), f"Expected {expected_db} to exist"
+
+
+def test_legacy_and_meta_context_state_parity(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """legacy_context, meta_context, and _meta_state_root agree across all backends and overrides."""
+    home = tmp_path / "home"
+    home.mkdir()
+    aw_home = tmp_path / "aw_home"
+    aw_home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("AW_HOME", str(aw_home))
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    monkeypatch.delenv("AW_CONFIG_DIR", raising=False)
+
+    def _assert_parity(target: Path, expected_state: Path) -> None:
+        leg = artifact_meta.legacy_context(target)
+        mctx = meta_cli.meta_context(target)
+        resolved = project_context.resolve_project_context(target_repo=str(target))
+        expected = expected_state.resolve()
+
+        assert Path(leg.logical_roots["state"]).resolve() == expected
+        assert mctx.state_root.resolve() == expected
+        assert (
+            Path(leg.logical_roots["records"]).resolve() == mctx.records_root.resolve()
+        )
+        assert artifact_meta._meta_state_root(resolved).resolve() == expected
+
+    # 1. Stored project.json records_backend: "home" (delivery_mode: "tracked")
+    t_home = tmp_path / "t_home"
+    (t_home / ".aw" / "config").mkdir(parents=True)
+    (t_home / ".aw" / "config" / "project.json").write_text(
+        json.dumps({"delivery_mode": "tracked", "records_backend": "home"}),
+        encoding="utf-8",
+    )
+    pid_home = project_context._derive_project_id(str(t_home.resolve()))
+    _assert_parity(t_home, aw_home / "projects" / pid_home / "state")
+
+    # 2. local.json-only records_backend: "home"
+    t_local_home = tmp_path / "t_local_home"
+    (t_local_home / ".aw" / "config").mkdir(parents=True)
+    (t_local_home / ".aw" / "config" / "local.json").write_text(
+        json.dumps({"records_backend": "home"}),
+        encoding="utf-8",
+    )
+    pid_local = project_context._derive_project_id(str(t_local_home.resolve()))
+    _assert_parity(t_local_home, aw_home / "projects" / pid_local / "state")
+
+    # 3. AW_HOME-stored project.json records_backend: "home"
+    t_aw_cfg = tmp_path / "t_aw_cfg"
+    t_aw_cfg.mkdir()
+    pid_aw_cfg = project_context._derive_project_id(str(t_aw_cfg.resolve()))
+    aw_cfg_dir = aw_home / "projects" / pid_aw_cfg / "config"
+    aw_cfg_dir.mkdir(parents=True)
+    (aw_cfg_dir / "project.json").write_text(
+        json.dumps({"records_backend": "home"}),
+        encoding="utf-8",
+    )
+    _assert_parity(t_aw_cfg, aw_home / "projects" / pid_aw_cfg / "state")
+
+    # 4. Explicit local.json state_root override (external) on home
+    t_home_ext = tmp_path / "t_home_ext"
+    ext_state_home = tmp_path / "ext_state_home"
+    (t_home_ext / ".aw" / "config").mkdir(parents=True)
+    (t_home_ext / ".aw" / "config" / "project.json").write_text(
+        json.dumps({"delivery_mode": "tracked", "records_backend": "home"}),
+        encoding="utf-8",
+    )
+    (t_home_ext / ".aw" / "config" / "local.json").write_text(
+        json.dumps({"state_root": str(ext_state_home)}),
+        encoding="utf-8",
+    )
+    _assert_parity(t_home_ext, ext_state_home)
+
+    # 5. Explicit local.json state_root override (custom in-target path) on home
+    t_home_in = tmp_path / "t_home_in"
+    in_state_home = t_home_in / "custom-in-target-state"
+    (t_home_in / ".aw" / "config").mkdir(parents=True)
+    (t_home_in / ".aw" / "config" / "project.json").write_text(
+        json.dumps({"delivery_mode": "tracked", "records_backend": "home"}),
+        encoding="utf-8",
+    )
+    (t_home_in / ".aw" / "config" / "local.json").write_text(
+        json.dumps({"state_root": str(in_state_home)}),
+        encoding="utf-8",
+    )
+    _assert_parity(t_home_in, in_state_home)
+
+    # 6. records_backend: "companion" without explicit state_root (must NOT return <companion>/state)
+    t_comp = tmp_path / "t_comp"
+    comp_dir = tmp_path / "comp_repo"
+    comp_dir.mkdir()
+    (t_comp / ".aw" / "config").mkdir(parents=True)
+    (t_comp / ".aw" / "config" / "project.json").write_text(
+        json.dumps({"delivery_mode": "tracked", "records_backend": "companion"}),
+        encoding="utf-8",
+    )
+    (t_comp / ".aw" / "config" / "local.json").write_text(
+        json.dumps({"companion_dir": str(comp_dir)}),
+        encoding="utf-8",
+    )
+    _assert_parity(t_comp, t_comp / ".aw" / "state")
+    assert (
+        Path(artifact_meta.legacy_context(t_comp).logical_roots["state"]).resolve()
+        != (comp_dir / "state").resolve()
+    )
+
+    # 7. Explicit local.json state_root override (external) on companion
+    t_comp_ext = tmp_path / "t_comp_ext"
+    comp_ext_dir = tmp_path / "comp_ext_repo"
+    comp_ext_dir.mkdir()
+    ext_state_comp = tmp_path / "ext_state_comp"
+    (t_comp_ext / ".aw" / "config").mkdir(parents=True)
+    (t_comp_ext / ".aw" / "config" / "project.json").write_text(
+        json.dumps({"delivery_mode": "tracked", "records_backend": "companion"}),
+        encoding="utf-8",
+    )
+    (t_comp_ext / ".aw" / "config" / "local.json").write_text(
+        json.dumps(
+            {
+                "companion_dir": str(comp_ext_dir),
+                "state_root": str(ext_state_comp),
+            }
+        ),
+        encoding="utf-8",
+    )
+    _assert_parity(t_comp_ext, ext_state_comp)
+
+    # 8. Explicit local.json state_root override (custom in-target path) on companion
+    t_comp_in = tmp_path / "t_comp_in"
+    comp_in_dir = tmp_path / "comp_in_repo"
+    comp_in_dir.mkdir()
+    in_state_comp = t_comp_in / "custom-comp-state"
+    (t_comp_in / ".aw" / "config").mkdir(parents=True)
+    (t_comp_in / ".aw" / "config" / "project.json").write_text(
+        json.dumps({"delivery_mode": "tracked", "records_backend": "companion"}),
+        encoding="utf-8",
+    )
+    (t_comp_in / ".aw" / "config" / "local.json").write_text(
+        json.dumps(
+            {
+                "companion_dir": str(comp_in_dir),
+                "state_root": str(in_state_comp),
+            }
+        ),
+        encoding="utf-8",
+    )
+    _assert_parity(t_comp_in, in_state_comp)
+
+    # 9. records_backend: "repository"
+    t_repo = tmp_path / "t_repo"
+    (t_repo / ".aw" / "config").mkdir(parents=True)
+    (t_repo / ".aw" / "config" / "project.json").write_text(
+        json.dumps({"records_backend": "repository"}),
+        encoding="utf-8",
+    )
+    _assert_parity(t_repo, t_repo / ".aw" / "state")
+
+    # 10. Unconfigured repository (no project.json or local.json)
+    t_unconf = tmp_path / "t_unconf"
+    t_unconf.mkdir()
+    _assert_parity(t_unconf, t_unconf / ".aw" / "state")
