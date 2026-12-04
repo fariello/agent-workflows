@@ -18,8 +18,10 @@ about auditing a RUN LEDGER, and this verb audits a PLAN'S CLAIMS. Section 6 sta
 
 ## Implemented-by
 
-`.aw/records/plans/pending/20260908-reverify-01-mp289j-run-the-existing-verifier-prompt-against-an-already-executed.ipd.md`
-(`mp289j`)
+- `.aw/records/plans/executed/20260908-reverify-01-mp289j-run-the-existing-verifier-prompt-against-an-already-executed.ipd.md`
+  (`mp289j`, OpenCode host binding and shared verifier-prompt audit mode)
+- `mgp655` (`20261116-reverify-02-mgp655-implement-aw-agy-run-audit-via-shared-audit-runner-helper.ipd.md`,
+  shared `agent_workflows/runner_shared.py::handle_audit_command` helper and Antigravity host binding)
 
 ## 1. The gap, and why it could not be closed by configuration
 
@@ -186,11 +188,14 @@ evidence validity, its resumable steps. This verb audits A PLAN'S CLAIMS, needs 
 a plan whose run records are long gone (or which was executed by hand). So it does not duplicate that
 row and does not amend it.
 
-R-10. The verb is DECLARED on both hosts through one shared declarator, so an operator meets the same
-command line on either, and it is IMPLEMENTED on the OpenCode host only. The Antigravity binding REFUSES
-with a message naming the OpenCode spelling, exiting 2 ("cannot run") rather than 1 ("refused after
-checking"). Wiring a second launch path doubles the review burden while the two drivers are still being
-unified (`5e4sb6`), and one independent opinion is the whole product.
+R-10. The verb is DECLARED and IMPLEMENTED on both hosts (`aw oc run audit` and `aw agy run audit`)
+through one shared declarator (`agent_workflows/runner_shared.py::add_audit_parser`) and one shared
+orchestrator (`agent_workflows/runner_shared.py::handle_audit_command`), so an operator meets the same
+command line, refusal contract, worktree isolation, and verdict persistence on either host. Each host
+driver (`agent_workflows/oc_runipd.py::handle_audit_command` and
+`agent_workflows/agy_runipd.py::handle_audit_command`) supplies only its host labels, resolved launch
+options, and fresh-session turn launcher. (Historically, `mp289j` implemented only OpenCode and had
+Antigravity exit 2; `mgp655` lifted the orchestration into `runner_shared.py` and wired Antigravity.)
 
 R-11. The verb MUST appear in each driver's implicit-start shim subcommand set. An unregistered first
 token is rewritten into `start <token>`, so a bare `audit <id6>` would LAUNCH A RUN with `audit` as a
@@ -263,7 +268,9 @@ in-scope fix R-1 authorizes, which is an instruction-versus-reality gap.
 7. The in-run verifier prompt is byte-identical to its pre-change text.
 8. Exactly one `build_verifier_prompt` body exists in `agent_workflows/`, with the two host functions as
    delegations.
-9. Both hosts declare the verb with an identical command line; the Antigravity binding exits 2 naming the
-   OpenCode spelling.
+9. Both hosts (`aw oc run audit` and `aw agy run audit`, including `aw antigravity run audit` and
+   `aw agy runipd audit`) declare the verb with an identical command line and execute it through
+   `agent_workflows/runner_shared.py::handle_audit_command` with host-specific labels and session
+   launchers.
 10. `audit` is present in both drivers' implicit-start shim sets, and a bare refused `audit` creates no
     run directory.

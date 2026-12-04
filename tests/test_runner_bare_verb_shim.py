@@ -221,12 +221,10 @@ class BareAuditNotRewrittenTests(unittest.TestCase):
             redirect_stderr(io.StringIO()) as agy_err,
         ):
             rc = agy_runipd.main(["audit", "audt01", "--repo", os.fspath(self.repo)])
-        self.assertEqual(rc, 2)
+        self.assertEqual(rc, 1)
         self.assertEqual(agy_out.getvalue(), "")
-        self.assertIn(
-            "audit is not implemented on the Antigravity host", agy_err.getvalue()
-        )
-        self.assertIn("aw oc run audit audt01", agy_err.getvalue())
+        self.assertIn("audit refused (audit-plan-not-executed)", agy_err.getvalue())
+        self.assertIn("aw agy run audt01", agy_err.getvalue())
         runs_dir = self.repo / ".aw" / "records" / "runs"
         self.assertTrue(not runs_dir.exists() or not any(runs_dir.iterdir()))
 
@@ -243,15 +241,18 @@ class BareAuditNotRewrittenTests(unittest.TestCase):
         self.assertTrue(not runs_dir.exists() or not any(runs_dir.iterdir()))
 
         with (
+            unittest.mock.patch(
+                "agent_workflows.agy_runipd.run_queue",
+                side_effect=AssertionError(
+                    "audit was rewritten into start and dispatched run_queue"
+                ),
+            ),
             redirect_stdout(io.StringIO()) as agy_out,
             redirect_stderr(io.StringIO()) as agy_err,
         ):
             rc = agy_runipd.main(["audit", "nosuch", "--repo", os.fspath(self.repo)])
-        self.assertEqual(rc, 2)
+        self.assertEqual(rc, 1)
         self.assertEqual(agy_out.getvalue(), "")
-        self.assertIn(
-            "audit is not implemented on the Antigravity host", agy_err.getvalue()
-        )
-        self.assertIn("aw oc run audit nosuch", agy_err.getvalue())
+        self.assertIn("audit refused (audit-plan-not-found)", agy_err.getvalue())
         runs_dir = self.repo / ".aw" / "records" / "runs"
         self.assertTrue(not runs_dir.exists() or not any(runs_dir.iterdir()))
