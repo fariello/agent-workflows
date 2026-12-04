@@ -43,8 +43,11 @@ def _init_repo(path: Path) -> Path:
     _run_git(path, "config", "user.email", "test@example.com")
     _run_git(path, "config", "user.name", "Test User")
     (path / "README.md").write_text("# Test Repo\n", encoding="utf-8")
+    workflows_dir = path / ".github" / "workflows"
+    workflows_dir.mkdir(parents=True, exist_ok=True)
+    (workflows_dir / "tests.yml").write_text("name: tests\n", encoding="utf-8")
     (path / ".aw" / "config").mkdir(parents=True, exist_ok=True)
-    _run_git(path, "add", "README.md")
+    _run_git(path, "add", "README.md", ".github/workflows/tests.yml")
     _run_git(path, "commit", "-qm", "Initial commit")
     return path
 
@@ -806,6 +809,11 @@ def test_record_written_to_primary_checkout_from_linked_worktree(tmp_path, gh_en
 
 def test_custom_workflow_and_branch_reach_gh_argv(tmp_path, gh_env):
     repo = _init_repo(tmp_path / "repo")
+    (repo / ".github" / "workflows" / "custom-ci.yml").write_text(
+        "name: custom-ci\n", encoding="utf-8"
+    )
+    _run_git(repo, "add", ".github/workflows/custom-ci.yml")
+    _run_git(repo, "commit", "-qm", "Add custom CI workflow")
     head_sha = _run_git(repo, "rev-parse", "HEAD")
 
     cfg_dir = repo / ".aw" / "config"

@@ -189,6 +189,15 @@ the detected stack (e.g. Python: lint + pytest; Node: install + lint + test). Ke
 minimal and use repo-native commands; do not invent tests. Skip if CI already covers it
 or the repo is docs-only.
 
+Read `ci_checkup_workflow` from `.aw/config/project.json` (default `tests.yml`) and check
+whether `.github/workflows/<ci_checkup_workflow>` exists. `aw checkup` reads this workflow
+to report CI status; without it, `aw checkup` reports CI as `UNKNOWN`. Classify this area
+as conformant when the file exists. When the file is absent, ask before making any change
+and offer two choices, applying only the choice the user approves: (1) scaffold a minimal,
+stack-appropriate `.github/workflows/tests.yml` under the step 5 rules above, or (2) when
+an existing workflow already runs the tests, set `ci_checkup_workflow` in
+`.aw/config/project.json` to that workflow's filename.
+
 ### 6. Pre-commit framework (multi-hook)
 
 Offer to install `pre-commit` (via the helper) and add a `.pre-commit-config.yaml` with
