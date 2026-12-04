@@ -115,6 +115,7 @@ flowchart TD
   - Carrier-Evidence: .aw/records/plans/executed/20261124-comphome-01-ywl7uc-fix-companion-and-aw-home-core-storage-context-placement-swi.ipd.md
 - Installer policy alignment and `leak_sanitizer` allowlist placement live in Order 02 (`7gverp`).
   - Carrier: 7gverp
+  - Carrier-Evidence: .aw/records/plans/executed/20261124-comphome-02-7gverp-fix-installer-clean-delta-hijack-companion-project-policy-di.ipd.md
 - CLI archive/rename `_offer_*_commit` helpers are fixed alongside `aw rename`/`aw archive` in Order 04 (`7eivm2`).
   - Carrier: 7eivm2
   - Carrier-Evidence: .aw/records/plans/executed/20261124-comphome-04-7eivm2-fix-rename-archive-partition-attention-board-search-and-chec.ipd.md

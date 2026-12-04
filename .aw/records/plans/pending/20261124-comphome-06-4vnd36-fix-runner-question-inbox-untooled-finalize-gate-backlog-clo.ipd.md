@@ -167,6 +167,7 @@ flowchart TD
   - Carrier-Evidence: .aw/records/plans/executed/20261124-comphome-01-ywl7uc-fix-companion-and-aw-home-core-storage-context-placement-swi.ipd.md
 - Installer policy alignment and `leak_sanitizer` allowlist placement are owned by Order 02 (`7gverp`).
   - Carrier: 7gverp
+  - Carrier-Evidence: .aw/records/plans/executed/20261124-comphome-02-7gverp-fix-installer-clean-delta-hijack-companion-project-policy-di.ipd.md
 - `status_set.py` self-commits, companion finalize locking, `selectors.py`, and `artifact_meta.py` are owned by Order 03 (`mmuv3v`).
   - Carrier: mmuv3v
 - CLI record verbs, `attention.py::scan`, `plan_readiness.py`, and non-staged `check_engine.py` rules are owned by Order 04 (`7eivm2`).
