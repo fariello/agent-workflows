@@ -1960,11 +1960,26 @@ def initialize_run(args: argparse.Namespace) -> Path:
     # runprofile-06 (`kgpptv`) E-02: BOTH launches are resolved here in this same position.
     resolved_launch, resolved_verify = resolve_launch_pair(args)
 
+    raw_review_effort = getattr(args, "review_effort", None)
+    review_effort_val: str | None = None
+    if raw_review_effort is not None:
+        try:
+            review_effort_val = runner_profiles._validate_field(
+                "variant", raw_review_effort
+            )
+        except runner_profiles.RunnerProfileError as exc:
+            raise DriverError(f"--review-effort: {exc}") from exc
+
     host_options = {
         "opencode": getattr(args, "opencode", "opencode"),
         "model": resolved_launch.model,
         "variant": resolved_launch.variant,
         "agent": resolved_launch.agent,
+        **(
+            {"review_effort": review_effort_val}
+            if review_effort_val is not None
+            else {}
+        ),
         "launch_profile": launch_profile_record(resolved_launch),
         # runverdict Order 07 (`w33lrl`) E-01/E-02: WHICH model incurred this run's cost and at WHAT
         # PRICES. Before this, `options.model` was `null` on a run where no `--model` was passed and
@@ -2820,6 +2835,7 @@ def run_opencode(
     # from frozen state entirely), so the argv below is byte-identical to what it was before this
     # field existed.
     verify_launch = use_verifier_launch and bool(options.get("verify_launch_profile"))
+    is_review = item.get("action") == "review"
     model_key, variant_key, agent_key = (
         ("verify_model", "verify_variant", "verify_agent")
         if verify_launch
@@ -2827,14 +2843,18 @@ def run_opencode(
     )
     if options.get(model_key):
         argv.extend(["--model", options[model_key]])
-    if options.get(variant_key):
-        argv.extend(["--variant", options[variant_key]])
+    effective_variant = (
+        options.get("review_effort")
+        if (is_review and not verify_launch and options.get("review_effort"))
+        else options.get(variant_key)
+    )
+    if effective_variant:
+        argv.extend(["--variant", effective_variant])
     if options.get(agent_key):
         argv.extend(["--agent", options[agent_key]])
     if options.get("auto", True):
         argv.append("--auto")
 
-    is_review = item.get("action") == "review"
     is_adhoc_prompt = plan_path is None or item.get("action") == "prompt"
     action_label = label_suffix or (
         "prompt" if is_adhoc_prompt else ("review" if is_review else "exec")
@@ -5080,6 +5100,14 @@ LAUNCH IDENTITY (model / variant / agent):
         "'minimal'). Overrides only the variant of a profile named with 'as'",
     )
     start.add_argument(
+        "--review-effort",
+        dest="review_effort",
+        default=None,
+        help="Model variant / reasoning effort used ONLY for review turns (e.g. 'medium', 'low', "
+        "'high'). Overrides --variant and profile variant on review items while keeping execute "
+        "turns unchanged",
+    )
+    start.add_argument(
         "--agent",
         nargs="?",
         const=True,
@@ -5302,6 +5330,12 @@ LAUNCH IDENTITY (model / variant / agent):
         "--variant",
         default=None,
         help="Override model variant / reasoning effort for OpenCode",
+    )
+    resume.add_argument(
+        "--review-effort",
+        dest="review_effort",
+        default=None,
+        help="Override model variant / reasoning effort used ONLY for resumed review turns",
     )
     # runprofile-06 (`kgpptv`) E-02: registered with `default=None` so an OMITTED flag can never
     # clobber the frozen verifier launch, which is the `--full-auto`/`--retry-budget` pattern. When
@@ -6031,6 +6065,16 @@ def main(argv: list[str] | None = None) -> int:
                         state.setdefault("options", {})["stall_timeout"] = (
                             args.stall_timeout
                         )
+                        save_state(run_dir, state)
+                    if getattr(args, "review_effort", None) is not None:
+                        try:
+                            validated_re = runner_profiles._validate_field(
+                                "variant", args.review_effort
+                            )
+                        except runner_profiles.RunnerProfileError as exc:
+                            raise DriverError(f"--review-effort: {exc}") from exc
+                        state = load_state(run_dir)
+                        state.setdefault("options", {})["review_effort"] = validated_re
                         save_state(run_dir, state)
                     # runprofile-03 (`3cm15q`) E-04 & `c9v6ie`: explicit `--model`, `--variant`,
                     # and `--opencode` overrides on resume (plus cross-host `agy -> oc` handoff)

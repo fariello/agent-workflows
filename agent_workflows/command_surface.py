@@ -268,6 +268,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
             "--as",
             "--model",
             "--variant",
+            "--review-effort",
             "--stdin",
             "--agent",
             "--json",

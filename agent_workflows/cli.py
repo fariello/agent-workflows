@@ -5465,7 +5465,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         dest="run",
         choices=("oc", "agy", "none"),
         default=None,
-        help="Runner command format: 'oc' (aw oc run), 'agy' (aw agy run), or 'none' (space-separated IDs). Default: oc.",
+        help="Runner command format: 'oc' (aw oc run), 'agy' (aw agy run), or 'none' (space-separated IDs). Default: agy.",
     )
     p_partition.add_argument(
         "--as",
@@ -5484,6 +5484,12 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         dest="variant",
         default=None,
         help="Passthrough variant flag for the runner command.",
+    )
+    p_partition.add_argument(
+        "--review-effort",
+        dest="review_effort",
+        default=None,
+        help="Passthrough review reasoning effort flag (--review-effort) for the runner command.",
     )
     p_partition.add_argument(
         "--stdin",

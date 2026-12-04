@@ -1700,6 +1700,7 @@ def format_shard(
     profile: Optional[str] = None,
     model: Optional[str] = None,
     variant: Optional[str] = None,
+    review_effort: Optional[str] = None,
     extra_flags: Sequence[str] = (),
 ) -> str:
     """Format shard IDs into an executable command line string."""
@@ -1717,6 +1718,8 @@ def format_shard(
             parts.extend(["--model", shlex.quote(model)])
         if variant:
             parts.extend(["--variant", shlex.quote(variant)])
+        if review_effort:
+            parts.extend(["--review-effort", shlex.quote(review_effort)])
         parts.extend(extra_flags)
         return " ".join(parts)
 
@@ -1731,6 +1734,8 @@ def format_shard(
             parts.extend(["--model", shlex.quote(model)])
         if variant:
             parts.extend(["--variant", shlex.quote(variant)])
+        if review_effort:
+            parts.extend(["--review-effort", shlex.quote(review_effort)])
         parts.extend(extra_flags)
         return " ".join(parts)
     else:
@@ -2294,9 +2299,10 @@ def _run_partition_impl(args: Any, term: Any, context: Any = None) -> int:
         )
         return 2
 
-    runner = "as" if profile else (run_flag or "oc")
+    runner = "as" if profile else (run_flag or "agy")
     model = getattr(args, "model", None)
     variant = getattr(args, "variant", None)
+    review_effort = getattr(args, "review_effort", None)
     action_flag = getattr(args, "action", None)
     if getattr(args, "review_unreviewed_deps", False):
         if action_flag not in (None, "review"):
@@ -2550,6 +2556,7 @@ def _run_partition_impl(args: Any, term: Any, context: Any = None) -> int:
                         profile=profile,
                         model=model,
                         variant=variant,
+                        review_effort=review_effort,
                     )
                     note_lbl = err_term.colorize("note:", "cyan", "bold")
                     styled_set = err_term.colorize(cs.setid, "bold")
@@ -2698,6 +2705,7 @@ def _run_partition_impl(args: Any, term: Any, context: Any = None) -> int:
                 profile=profile,
                 model=model,
                 variant=variant,
+                review_effort=review_effort,
                 extra_flags=per_shard_flags,
             )
             commands.append(cmd)

@@ -6,7 +6,7 @@ For each eligible plan:
 1. Read the whole plan.
 2. List material files, requirements, issues, ADRs, APIs, schemas, tests, and
    behaviors it relies on.
-3. Open the referenced evidence.
+3. Open the referenced evidence. Batch multi-symbol, multi-file, and sibling-artifact lookups into 1-2 compound commands or a short read-only Python script instead of running one shell turn per symbol or file.
 4. Verify material claims with `path:line` evidence:
    - Locate the cited construct by symbol, heading, section ID, or quoted string, treating the line number as a hint (spec `ipd-structure-and-linting` Section 10.2).
    - Disposition:

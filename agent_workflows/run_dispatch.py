@@ -95,21 +95,40 @@ def _dispatch_opencode(argv: Sequence[str]) -> int:
     return oc_runipd.main(list(argv))
 
 
+def _dispatch_agy(argv: Sequence[str]) -> int:
+    """Hand `argv` to the Antigravity driver's own parser and return its exit code unchanged.
+
+    When called through `aw run as <profile> ...`, resolves the profile's model via
+    ``runner_profiles`` and forwards ``--model`` (unless the caller already passed one) before
+    invoking ``agy_runipd.main`` in-process.
+    """
+
+    from agent_workflows import agy_runipd
+
+    tokens = list(argv)
+    if len(tokens) >= 2 and tokens[0] == AS_TOKEN:
+        profile_name = tokens[1]
+        rest = tokens[2:]
+        config = _load_config()
+        try:
+            resolved = runner_profiles.resolve(
+                config, runner="agy", profile=profile_name
+            )
+        except runner_profiles.RunnerProfileError as exc:
+            raise RunDispatchError(f"runner profiles: {exc}") from exc
+        has_explicit_model = any(
+            t == "--model" or t.startswith("--model=") for t in rest
+        )
+        if resolved.model and not has_explicit_model:
+            rest = [*rest, "--model", resolved.model]
+        return agy_runipd.main(rest)
+    return agy_runipd.main(tokens)
+
+
 #: Canonical runner name -> adapter. THE HOST SEAM, and deliberately DATA rather than a
 #: `register()` mutator so nothing at runtime can widen the set of hosts a run may reach.
-#:
-#: This table registers OpenCode only, and it DELIBERATELY NO LONGER MATCHES
-#: `runner_profiles.RUNNER_REGISTRY`, which registers both `oc` and `agy` (`hostdefault-01`).
-#: THAT DISAGREEMENT IS WHAT MAKES THE SECOND REFUSAL BELOW REACHABLE, so a reader who assumes
-#: the two tables are kept in sync will not understand why `adapter_for` refuses a runner name the
-#: schema happily accepted. A runner that is a valid SCHEMA value but has no row here is
-#: "registered but not implemented", which is a distinct and separately-reported failure from
-#: "not a runner at all": the first is a roadmap gap, the second is a typo, and telling the
-#: operator which one they hit is the difference between a five-second fix and a bug report.
-#: `agy` is exactly that roadmap gap today: a store may name it (so the schema can record that
-#: host's verification posture), and every dispatch route refuses it fail-closed rather than
-#: launching the wrong driver.
 RUNNER_ADAPTERS: Dict[str, Callable[[Sequence[str]], int]] = {
+    "agy": _dispatch_agy,
     "oc": _dispatch_opencode,
 }
 
@@ -183,22 +202,26 @@ def resolve_named_runner(
         raise RunDispatchError(f"runner profiles: {exc}") from exc
 
 
+#: Default runner for unqualified `aw run ipd ...` when `default_runner` is not configured.
+DEFAULT_RUN_RUNNER = "agy"
+
+
 def resolve_default_runner(
     cfg: Optional[runner_profiles.ProfileConfig] = None,
 ) -> str:
-    """Return the canonical runner for UNQUALIFIED dispatch (E-02, default dispatch).
+    """Return the canonical runner for UNQUALIFIED dispatch (`aw run ipd`).
 
-    Delegates to :func:`runner_profiles.resolve` with ``generic=True`` rather than reading
-    ``cfg.default_runner`` directly, so the "no runner was named and no default_runner is
-    configured" refusal (and its remediation text) is authored ONCE, in the resolver that owns
-    the precedence chain.
+    Honors ``cfg.default_runner`` when configured in ``runner-profiles.json``; otherwise defaults
+    to ``agy`` (:data:`DEFAULT_RUN_RUNNER`).
     """
 
     config = cfg if cfg is not None else _load_config()
-    try:
-        return runner_profiles.resolve(config, generic=True).runner
-    except runner_profiles.RunnerProfileError as exc:
-        raise RunDispatchError(f"runner profiles: {exc}") from exc
+    if config.default_runner is not None:
+        try:
+            return runner_profiles.resolve(config, generic=True).runner
+        except runner_profiles.RunnerProfileError as exc:
+            raise RunDispatchError(f"runner profiles: {exc}") from exc
+    return DEFAULT_RUN_RUNNER
 
 
 # ==================================================================================================

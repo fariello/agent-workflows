@@ -921,9 +921,9 @@ def test_cli_partition_backlog_graduation_and_ordering(
     ]
     assert len(lines) == 2
 
-    # Both shards must emit `aw oc run --action plan ...`
+    # Both shards must emit `aw agy run --action plan ...` (default runner is agy)
     for line in lines:
-        assert line.startswith("aw oc run --action plan ")
+        assert line.startswith("aw agy run --action plan ")
 
     # Oldest 3 open items are bkl001, bkl002, bkl003; bkl004 (newest) is excluded by --max 3
     # bkl001 and bkl002 are connected (size 2 <= cap 2), kept in one shard
@@ -1199,7 +1199,7 @@ def test_cli_partition_specs_review_and_plan_actions(
     )
     assert exit_code == 0
     captured = capsys.readouterr()
-    assert captured.out.strip() == "aw oc run --action review spc001 spc002"
+    assert captured.out.strip() == "aw agy run --action review spc001 spc002"
 
     # 2. approved specs produce `--action plan`
     exit_code = cli.main(
@@ -1217,7 +1217,7 @@ def test_cli_partition_specs_review_and_plan_actions(
     )
     assert exit_code == 0
     captured = capsys.readouterr()
-    assert captured.out.strip() == "aw oc run --action plan spc003"
+    assert captured.out.strip() == "aw agy run --action plan spc003"
 
     # 3. Launch profile formatting: --as gem with --action review
     exit_code = cli.main(
@@ -1313,7 +1313,7 @@ def test_cli_partition_deduplication_and_stdin(
     )
     assert exit_code == 0
     captured = capsys.readouterr()
-    assert captured.out.strip() == "aw oc run --action plan bkl001 bkl003"
+    assert captured.out.strip() == "aw agy run --action plan bkl001 bkl003"
     assert "Partitioned 2 items across 1 shard(s)" in captured.err
 
 
@@ -1337,7 +1337,7 @@ def test_cli_partition_ambiguous_and_positional_types(
         )
         == 0
     )
-    assert capsys.readouterr().out.strip() == "aw oc run --action plan bkl001"
+    assert capsys.readouterr().out.strip() == "aw agy run --action plan bkl001"
 
     # 2. Positional selector for specs
     assert (
@@ -1353,7 +1353,7 @@ def test_cli_partition_ambiguous_and_positional_types(
         )
         == 0
     )
-    assert capsys.readouterr().out.strip() == "aw oc run --action review spc001"
+    assert capsys.readouterr().out.strip() == "aw agy run --action review spc001"
 
     # 3. Wrong-type selector for specs (passing plnx01 from plans)
     assert (
@@ -1405,7 +1405,7 @@ def test_cli_partition_ambiguous_and_positional_types(
         == 0
     )
     captured = capsys.readouterr()
-    assert captured.out.strip() == "aw oc run --action plan bkl001"
+    assert captured.out.strip() == "aw agy run --action plan bkl001"
     assert "Partitioned 1 items across 1 shard(s)" in captured.err
 
 

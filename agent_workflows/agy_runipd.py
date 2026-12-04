@@ -2231,12 +2231,18 @@ def initialize_run(args: argparse.Namespace) -> Path:
     effective_model = cli_model or config_model
     effective_source = "cli-argument" if cli_model else model_source
 
+    raw_review_effort = getattr(args, "review_effort", None)
     host_options = {
         "agy_executable": getattr(args, "agy_executable", None)
         or getattr(args, "agy", None),
         "model": effective_model,
         "explicit_model": cli_model,
         "effort": getattr(args, "effort", None),
+        **(
+            {"review_effort": raw_review_effort}
+            if raw_review_effort is not None
+            else {}
+        ),
         "timeout": getattr(args, "timeout", DEFAULT_TIMEOUT),
         "new_session": getattr(args, "new_session", False),
         "dangerously_skip_permissions": getattr(
@@ -2535,8 +2541,14 @@ def run_agy_turn(
         model_flag = options.get("model")
     if model_flag:
         argv.extend(["--model", model_flag])
-    if options.get("effort"):
-        argv.extend(["--effort", options["effort"]])
+    is_review = item.get("action") == "review"
+    effective_effort = (
+        options.get("review_effort")
+        if (is_review and options.get("review_effort"))
+        else options.get("effort")
+    )
+    if effective_effort:
+        argv.extend(["--effort", effective_effort])
 
     # lanesess (xd9sll): mirror oc_runipd.run_opencode. An isolated worktree turn must NEVER pass
     # `--continue`, which attaches to whatever foreign conversation was most recently active on the
@@ -4214,6 +4226,12 @@ RED-CI GATE:
     )
     start.add_argument("--effort", help="Reasoning effort (low|medium|high)")
     start.add_argument(
+        "--review-effort",
+        dest="review_effort",
+        default=None,
+        help="Reasoning effort used ONLY for review turns (low|medium|high). Overrides --effort on review items while keeping execute turns unchanged",
+    )
+    start.add_argument(
         "--timeout",
         default=DEFAULT_TIMEOUT,
         help=f"Timeout per turn (default: {DEFAULT_TIMEOUT})",
@@ -4379,6 +4397,12 @@ RED-CI GATE:
         "--effort",
         default=None,
         help="Override reasoning effort (low|medium|high) for resumed turns",
+    )
+    resume.add_argument(
+        "--review-effort",
+        dest="review_effort",
+        default=None,
+        help="Override reasoning effort (low|medium|high) used ONLY for resumed review turns",
     )
     resume.add_argument(
         "--session", help="Override or attach Antigravity session ID for resuming turns"
@@ -4777,6 +4801,12 @@ def main(argv: list[str] | None = None) -> int:
                         state = load_state(run_dir)
                         state.setdefault("options", {})["stall_timeout"] = (
                             args.stall_timeout
+                        )
+                        save_state(run_dir, state)
+                    if getattr(args, "review_effort", None) is not None:
+                        state = load_state(run_dir)
+                        state.setdefault("options", {})["review_effort"] = (
+                            args.review_effort
                         )
                         save_state(run_dir, state)
                     if getattr(args, "max_items_per_session", None) is not None:

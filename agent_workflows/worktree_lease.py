@@ -28,6 +28,7 @@ import json
 import os
 import re
 import socket
+import sqlite3
 import stat
 import subprocess
 import time
@@ -1052,6 +1053,60 @@ def _attempt_scoped_lane_id(repo_root: Path, lane_id: str, base_commit: str) -> 
     )
 
 
+def _seed_worktree_index_db(repo_root: Path, wt_path: Path) -> bool:
+    """Best-effort online-backup seed of ``.aw/state/index.db`` from ``repo_root`` into ``wt_path``.
+
+    Every stored path in ``index.db`` is repo-relative, so a newly created isolated worktree can
+    reuse the primary checkout's SQLite index instead of triggering repeated ~40-50s ephemeral
+    in-memory rebuilds on every read-only ``aw show`` / ``aw ipd lint`` call inside the lane.
+
+    Guarded by ``git check-ignore`` so synthetic repos without a ``.gitignore`` rule for
+    ``.aw/state/`` never receive an untracked file in the fresh worktree. Never raises.
+    """
+    src_db = Path(repo_root) / ".aw" / "state" / "index.db"
+    dst_db = Path(wt_path) / ".aw" / "state" / "index.db"
+    if not src_db.is_file() or dst_db.exists():
+        return False
+    try:
+        ig_rc, _ig_out, _ig_err = _git(
+            wt_path, ["check-ignore", "-q", ".aw/state/index.db"]
+        )
+        if ig_rc != 0:
+            return False
+    except Exception:
+        return False
+
+    tmp_db = dst_db.parent / f".index.db.seed.{os.getpid()}.tmp"
+    src_conn: Optional[sqlite3.Connection] = None
+    dst_conn: Optional[sqlite3.Connection] = None
+    try:
+        dst_db.parent.mkdir(parents=True, exist_ok=True)
+        src_conn = sqlite3.connect(
+            f"{src_db.resolve().as_uri()}?mode=ro", uri=True, timeout=5.0
+        )
+        dst_conn = sqlite3.connect(str(tmp_db), timeout=5.0)
+        src_conn.backup(dst_conn)
+        dst_conn.close()
+        dst_conn = None
+        src_conn.close()
+        src_conn = None
+        os.replace(str(tmp_db), str(dst_db))
+        return True
+    except Exception:
+        for conn in (dst_conn, src_conn):
+            if conn is not None:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+        try:
+            if tmp_db.exists():
+                tmp_db.unlink()
+        except Exception:
+            pass
+        return False
+
+
 def allocate_worktree(
     repo_root: Path,
     lane_id: str,
@@ -1112,6 +1167,7 @@ def allocate_worktree(
                     _ensure_clean_delta_lane_ignore(existing.worktree_path)
             except Exception:
                 pass
+            _seed_worktree_index_db(repo_root, existing.worktree_path)
             write_lane_owner(
                 repo_root,
                 lane_id,
@@ -1170,6 +1226,7 @@ def allocate_worktree(
             _ensure_clean_delta_lane_ignore(wt_path)
     except Exception:
         pass
+    _seed_worktree_index_db(repo_root, wt_path)
     write_lane_owner(
         repo_root,
         target_lane,
