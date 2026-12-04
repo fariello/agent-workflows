@@ -1,6 +1,6 @@
 ---
 id: qpvem9
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/qpvem9.jsonl; use `aw show qpvem9`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Skip legacy .agents/docs/README.md in layout migration and verify aw install --to-aw attention validity
