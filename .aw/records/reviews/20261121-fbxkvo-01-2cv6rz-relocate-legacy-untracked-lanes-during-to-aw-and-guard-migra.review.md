@@ -91,3 +91,81 @@ Tier: standard.
 | D-1 | Where to gate legacy lanes on a canonical repo? | Only the nested `.gitignore` call in `migrate_local_lanes_to_untracked`, for `.agents/` bases | Gate `_lane_bases` too (rejected: undoes `njfyjt` both-layout rename and strands an unignored `local/` lane) | Executed plan `njfyjt`; `engine.UNTRACKED_PATTERNS`; `engine._lane_bases` docstring | yes |
 | D-2 | Behavior for external companion or home records roots | Unchanged | Skip nested `.gitignore` for every non-`.aw/records/` base on canonical repos | `engine._records_member_destination`; backlog `fbxkvo` scope names only `.agents/` | yes |
 | D-3 | Review tier | standard | simple | Step T answers 1 yes, 5 medium | yes |
+
+
+## Round 2
+
+Re-reviewed at HEAD `1c718b23b` in a runner review-sweep lane worktree (non-interactive) after `aw migrate metadata` (`5079765c0`) and stale-review demotion (`approved -> to-review`). The plan was committed and unmodified before edits, so no pre-review snapshot was taken. `aw ipd lint --phase author` was clean before revisions, and `aw ipd lint --phase review-finalize` is clean after them. Re-verified against backlog `fbxkvo`, `agent_workflows/layout_migration.py` (`MigrationManager._records_root_for_backend`, `_raw_move`, `commit_paths`, `_is_removable_leftover`, `_handle_leftovers`, `execute_migration`, `resume_migration`, `rollback_migration`, `apply_embedded_stage_one`, `rollback_embedded_stage_one`), `agent_workflows/layout_inventory.py` (`_ignored_dirs`, `_walk`, `DEFAULT_ROOTS`, `classify_item`), `agent_workflows/engine.py` (`resolve_target_layout`, `UNTRACKED_PATTERNS`, `_AW_GITIGNORE_TEMPLATE`, `create_setup_artifacts`, `_merge_tree`, `_ensure_untracked_gitignore`, `_lane_bases`, `migrate_local_lanes_to_untracked`, `install_into_repo`), `agent_workflows/cli.py` (`_handle_legacy_migration`, `normalize-lanes`), `tests/test_layout_migration.py` (`test_rollback_reverses_the_move`, `LeftoverDispositionTests`, `InstallMigrationResidueSweepTests`), `tests/test_engine_restored_behavior.py`, `tests/test_m0001_layout_stage.py`, `tests/slow_allowlist.txt`, `pyproject.toml`, `Makefile`, `conftest.py`, and `.aw/records/specs/implemented/20260715-4qkg03-01-4qkg03-agent-comms-convention.spec.md` "Gitignore:".
+
+`AW-TIER: standard`
+`AW-REVIEW: DONE`
+
+### Proofreading
+
+#### Changes
+
+| Location | Old text summary | New text summary | Reason |
+|---|---|---|---|
+| Concern, E-04, Proposed changes #4, Scope check, V-04, Approval and execution gate | Legacy header bullet spellings (`Work-Kind`, `Priority`, `Blocks-Release`, `- Scope-Paths:`, `- Status: approved`, `- Item-Dependencies: none`, `- Blocks-Release: next`) | Metadata-v2 field names (`work_kind`, `priority`, `blocks_release`, `scope_paths`, `status: approved`, `item_dependencies: none`) inspected via `aw show 2cv6rz` | PR-203 (post-`aw migrate metadata` accuracy) |
+| Scope | Single long sentence packing IN and OUT clauses | Short bulleted IN and OUT lists preserving every obligation | Technical writing standard requirement 2 and 9 |
+| E-01 steps 3-5 | Walk `os.walk(..., followlinks=False)` without addressing directory symlinks or non-directory destination parent collisions | Explicitly collect symlink entries from `dirnames` alongside sorted `filenames`, treat non-directory destination ancestors as non-clobbering collisions, and `rmdir()` only real empty directories | PR-202 |
+| E-01 step 7, Proposed changes #1, E-03 step 1 rollback test, V-01 | Prune strictly below `<records_root>/<lane>/untracked/` and leave `<records_root>/<lane>/untracked/` to existing pruning | Prune empty directories through `<records_root>/<lane>/untracked/` inclusive; continue through empty `<records_root>/<lane>` and in-repo `<records_root>` in `rollback_migration`, deferring `<records_root>/<lane>` and `<records_root>` to step 6's `prune_roots` in `rollback_embedded_stage_one`; assert no empty destination directories linger in E-03/V-01 | PR-201 |
+| Project conventions, Spec / documentation sync | Unanchored `agent_workflows/cli.py` and prose citations for `_AW_GITIGNORE_TEMPLATE` and spec `4qkg03` | Spec Section 11.1 forms (`agent_workflows/cli.py` "normalize-lanes", `agent_workflows/engine.py::_AW_GITIGNORE_TEMPLATE`, `.aw/records/specs/implemented/20260715-4qkg03-01-4qkg03-agent-comms-convention.spec.md` "Gitignore:") | PR-203 |
+| Proposed changes Mermaid diagram (nodes D, I) | `dst exists`, `install_into_repo calls migrate_local_lanes_to_untracked` | `dst or non-dir ancestor exists`, `install_into_repo -> create_setup_artifacts calls migrate_local_lanes_to_untracked` | Technical writing standard requirement 12(d)-(e) alignment with text |
+
+#### Issues
+
+None.
+
+### Step T
+
+1. Yes: `migrate_local_lanes_to_untracked` runs on every `aw install` and on `aw normalize-lanes`, and untracked-lane relocation runs inside the shared `MigrationManager` used by `aw install --to-aw`, `aw migrate-layout`, and embedded m0001 stage one.
+2. No: does not touch leak sanitizer, commit helper, worktree isolation, merge lock, or sandbox modules.
+3. No: 4 E-items across 4 task groups, 5 `scope_paths` entries.
+4. Yes: `scope_paths` (via `aw show 2cv6rz`) lists `agent_workflows/layout_migration.py`, `agent_workflows/engine.py`, `tests/test_layout_migration.py`, `tests/test_engine_restored_behavior.py`, `tests/slow_allowlist.txt`; no `.spec.md` path.
+5. Yes: the migration relocates gitignored user content that Git history cannot recover, so a move or rollback defect risks data loss or stranded directories.
+
+Tier: standard.
+
+### Step R1
+
+- Checked: every cited file, symbol, test, spec paragraph, and CLI command resolves in HEAD `1c718b23b` (`layout_inventory._ignored_dirs`, `layout_inventory._walk`, `MigrationManager._records_root_for_backend`, `_raw_move`, `commit_paths`, `_is_removable_leftover`, `_handle_leftovers`, `execute_migration`, `resume_migration`, `rollback_migration`, `apply_embedded_stage_one`, `rollback_embedded_stage_one`, `engine.resolve_target_layout`, `engine._lane_bases`, `engine.migrate_local_lanes_to_untracked`, `engine.create_setup_artifacts`, `engine._AW_GITIGNORE_TEMPLATE`, `engine.UNTRACKED_PATTERNS`, `cli._handle_legacy_migration`, `cli` `"normalize-lanes"`, `LeftoverDispositionTests.test_remove_preserves_untracked_ignored_local_lanes`, `InstallMigrationResidueSweepTests`, `test_stage1_embedded_apply_backfill_false_and_snapshot_rollback`, `test_install_legacy_repo_to_aw_flag`, `tests/slow_allowlist.txt`, executed plan `njfyjt`, backlog `ujxi56`, and spec `4qkg03` `"Gitignore:"`).
+- Checked: no other tests in `tests/` rely on `migrate_local_lanes_to_untracked` creating `.agents/{prompts,comms}/.gitignore` on canonical `.aw/` repositories (`test_engine_restored_behavior.py` tests `.aw/records/comms/local` only).
+- Found post-metadata-v2 wording drift (legacy `- Scope-Paths:` / `- Status:` / `- Item-Dependencies:` / `- Blocks-Release:` bullets) and three non-standard citation forms (PR-203).
+
+### Step R2
+
+- Checked: E/V bijection is 4/4 (`E-01`..`E-04` to `V-01`..`V-04`); `scope_paths` covers all 5 modified files; `item_dependencies` is `none`; every `V-*` demands concrete pasted diffs and runner output with no hardcoded mutable counts or test counts; execution contract in the gate satisfies the scope-fence ruling (2026-09-01), honesty rule, path-scoped `aw commit`, never-push, and conditional runner/executor `aw ipd finalize` ownership; `AGENTS.md` sanctions `-o addopts=""` for narrowed per-test runs and `make test-all` for thorough-tier verification.
+- Checked: `tests/test_layout_migration.py` and `tests/test_engine_restored_behavior.py` currently have 0 matches for `inspect.`, `getsource`, or `\bast\.`, so `V-03`'s P16 check is clean.
+
+### Step R3
+
+- Checked: `_relocate_legacy_untracked_lanes` moves gitignored files via `_raw_move` only (never `git mv` or `git add`), keeps `untracked_lane_relocations` out of `commit_paths()`, walks with `followlinks=False` (never dereferencing symlinks), skips non-directory destination ancestors and existing destinations non-clobberingly, and on rollback only restores when destination exists and source slot is empty (never clobbering post-migration user files). No secrets, credentials, network, or trust-boundary bypasses.
+
+### Step R4
+
+- Checked: A correctness/data integrity — found `rollback_migration`'s existing pruning loop (`layout_migration.py:1732-1751`) visits only `tx["items"]` parents, so stopping rollback pruning strictly below `<records_root>/<lane>/untracked/` stranded empty `.aw/records/{prompts,comms}/untracked/` and blocked `.aw/records/` cleanup required by `test_rollback_reverses_the_move:487` (PR-201); also found `os.walk(..., followlinks=False)` directory-symlink omission and non-directory destination parent `FileExistsError` hazard in E-01 steps 3-5 (PR-202).
+- Checked: C architecture — reuses `_raw_move`, `_records_root_for_backend`, `resolve_target_layout`, and existing transaction persistence.
+- Checked: D anti-regression — preserves `.agents/{prompts,comms}/local/` in `MigrationManager`, preserves `njfyjt` both-layout `local/`-to-`untracked/` rename in `engine.py`, preserves legacy `.agents/` nested `.gitignore` maintenance, and preserves external companion/home records-root behavior.
+- Checked: E testing — fast unit/migration tests, collision test, rollback test (now asserting destination directory cleanup), dry-run test, local-lane non-regression, embedded stage-one parity, end-to-end `@pytest.mark.slow` `aw install --to-aw --yes` test registered in `tests/slow_allowlist.txt`, and canonical/legacy `migrate_local_lanes_to_untracked` tests; all behavioral (P16 compliant).
+- Checked: F KISS and right-sizing — 4 cohesive E-items across 5 `scope_paths`; no decomposition needed.
+- Checked: Spec/documentation sync — verified `.aw/records/specs/implemented/20260715-4qkg03-01-4qkg03-agent-comms-convention.spec.md` "Gitignore:" already defines canonical `.aw/.gitignore` ownership and legacy `.agents/` nested `.gitignore` behavior.
+
+### Step S5
+
+- Checked: `OQ-01` and `OQ-02` remain resolved from repository evidence; no human decision is needed. Every Round 2 finding (`PR-201`, `PR-202`, `PR-203`) has Low Remediation Risk and was fixed in place.
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+|---|---|---|---|---|---|---|---|---|
+| PR-201 | HIGH | IN-SCOPE | A/D rollback invariant | `agent_workflows/layout_migration.py::MigrationManager.rollback_migration:1732-1751`; `tests/test_layout_migration.py::test_rollback_reverses_the_move:487`; `2cv6rz` E-01 step 7 | E-01 step 7 told both rollback methods to prune only strictly below `<records_root>/<lane>/untracked/` and leave `<records_root>/<lane>/untracked/` to existing pruning. Unlike `rollback_embedded_stage_one` (which sweeps `self.records_dir.rglob("*")`, lines 2454-2472), `rollback_migration`'s pruning loop visits only `tx["items"]` parents, which never contain `<records_root>/<lane>/untracked/`. Leaving that directory unpruned strands empty `.aw/records/{prompts,comms}/untracked/` directories and prevents `rollback_migration` from pruning `.aw/records/<lane>` and `.aw/records/`, violating `test_rollback_reverses_the_move:487` (`not (repo / ".aw/records").exists()`). | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated E-01 step 7 to prune empty real directories through `<records_root>/<lane>/untracked/` inclusive (stopping on non-empty dirs so pre-existing colliding files survive), continuing upward through empty `<records_root>/<lane>` and in-repo `<records_root>` in `rollback_migration` (never touching `.aw/state`, `self.aw_dir`, or an external `records_root` itself) while letting `rollback_embedded_stage_one` step 6 handle `<records_root>/<lane>` and `<records_root>`. Updated Proposed changes #1, E-03 step 1 rollback test, and V-01 accordingly (recommendation strength: very strong). |
+| PR-202 | MEDIUM | IN-SCOPE | A edge-case safety | `2cv6rz` E-01 steps 3-5; Python `os.walk(..., followlinks=False)` yields directory symlinks in `dirnames`; `Path.mkdir(parents=True, exist_ok=True)` raises `FileExistsError` on non-directory ancestors | Under `os.walk(..., followlinks=False)`, symlinks pointing to directories appear in `dirnames` rather than `filenames`, so iterating only `filenames` would miss directory symlinks and leave `src_lane` unprunable. Additionally, if an ancestor between `<records_root>/<lane>/untracked` and `dst_item.parent` already exists as a regular file or symlink, `dst_item.exists() or dst_item.is_symlink()` is False and `dst_item.parent.mkdir(parents=True, exist_ok=True)` raises `FileExistsError` instead of skipping non-clobberingly. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Clarified E-01 step 3 to collect symlink entries from `dirnames` (removing them from `dirnames`) alongside sorted `filenames`, clarified E-01 step 4 to treat a non-directory ancestor along the destination parent chain as a non-clobbering collision, clarified E-01 step 5 to `rmdir()` only real directories (`not d.is_symlink() and d.is_dir()`), and aligned diagram node D (recommendation strength: strong). |
+| PR-203 | LOW | IN-SCOPE | R1 metadata-v2 & citations | Commit `5079765c0` (`aw migrate metadata`); `aw show 2cv6rz`; `2cv6rz` Concern, E-04, Project conventions, Proposed changes, Scope check, Spec / documentation sync, V-04, Approval and execution gate | Plan prose still cited retired legacy metadata bullets (`- Scope-Paths:`, `- Status: approved`, `- Item-Dependencies: none`, `- Blocks-Release: next`) that moved into `.aw/records/meta/2cv6rz.jsonl` during `aw migrate metadata`, and three citations (`cli.py` `"normalize-lanes"`, `engine.py::_AW_GITIGNORE_TEMPLATE`, spec `4qkg03` `"Gitignore:"`) lacked spec Section 11.1 format. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated metadata field references to metadata-v2 names inspected via `aw show 2cv6rz`, normalized the three citations to spec Section 11.1 forms, and tightened Scope and Mermaid node I wording (recommendation strength: strong). |
+
+### Decisions
+
+| ID | Question | Chosen | Alternatives considered | Basis | Reversible |
+|---|---|---|---|---|---|
+| D-1 | How far upward should rollback prune empty directories after reversing `untracked_lane_relocations`? | Prune through `<records_root>/<lane>/untracked/` inclusive in both rollback methods; in `rollback_migration`, continue through empty `<records_root>/<lane>` and in-repo `<records_root>` (never touching `.aw/state`, `self.aw_dir`, or external `records_root`); in `rollback_embedded_stage_one`, defer `<records_root>/<lane>` and `<records_root>` to step 6's `prune_roots` sweep | Keep Round 1's "strictly below `<records_root>/<lane>/untracked/`" boundary (rejected: `rollback_migration`'s `tx["items"]` loop never visits `<records_root>/<lane>/untracked/`, stranding empty directories and breaking `test_rollback_reverses_the_move:487`) | `agent_workflows/layout_migration.py::MigrationManager.rollback_migration:1732-1751`; `agent_workflows/layout_migration.py::MigrationManager.rollback_embedded_stage_one:2433-2473`; `tests/test_layout_migration.py::test_rollback_reverses_the_move:487` | yes |
+| D-2 | Review tier for Round 2 | standard | simple (rejected: touches shared migration/install contracts and relocates gitignored user data that git history cannot restore) | Step T answers (1 Yes, 2 No, 3 No, 4 Yes, 5 Yes) | yes |
