@@ -104,3 +104,97 @@ AW-TIER: complex
 | D-2 | Where should the shared `clean-delta`-aware inbox resolver live so `artifact_adopt.py` and `attention.py` share one source of truth without widening `- Scope-Paths:`? | Place `resolve_inbox_dir(repo_root)` in `agent_workflows/artifact_adopt.py` with a zero-file-open fast path for non-git dirs and tracked `.aw/config/project.json` repos, and import it from `agent_workflows/attention.py::inbox_waiting` and the footer formatter. | Add a helper to `agent_workflows/project_context.py` (rejected: `project_context.py` is owned by `ywl7uc` and outside `7hfx7r`'s `Scope-Paths`) or duplicate resolution in `attention.py` (rejected: violates `GUIDING_PRINCIPLES.md` P8). | `tests/test_attention.py:3795-3816`; `agent_workflows/artifact_adopt.py:64,740`; `GUIDING_PRINCIPLES.md` P8 | yes |
 | D-3 | What user-facing display label should `attention.py` and `artifact_adopt.py` emit for the `clean-delta` inbox directory? | Emit `<project home>/inbox` (rendered as `` `<project home>/inbox/` `` in `attention.py`'s footer), preserving `.aw/inbox` byte-identically for tracked repositories. | Print the raw `~/.aw/projects/<pid>/inbox` absolute path (rejected: leaks machine-local home paths into output, violating `docs/cli-output-contract.md` and `aw sanitize`). | `agent_workflows/checkup.py:920`; `docs/cli-output-contract.md`; `tests/test_attention.py:3891` | yes |
 | D-4 | Should `7hfx7r` stay a single `- Size assessment: exception` child IPD in Set `comphome` or split into two children? | Retain `7hfx7r` as Order 05 with `- Size assessment: exception` and strengthened `- Cohesion rationale:`. | Split hooks/`check_engine` from `runners_monitor`/`run_viewer`/`checkup`/`set_records`/`adopt` (rejected: all are small bounded fixes in an already-decomposed 6-child Set and splitting would churn orchestrator `92ujfc` and `4vnd36`'s `Item-Dependencies`). | `.aw/records/plans/pending/20261124-comphome-00-92ujfc-coordinate-companion-repo-and-aw-home-bug-fixes.ipd.md`; `.aw/records/plans/pending/20261124-comphome-06-4vnd36-fix-runner-question-inbox-untooled-finalize-gate-backlog-clo.ipd.md` | yes |
+
+
+## Round 2
+
+This re-review ran in an isolated review-sweep lane worktree (`review-sweep-run-20261204T051842Z-4142160`) after `7hfx7r` was demoted from `approved` to `to-review` (`stale-review` after hundreds of commits, including the `metadata_schema: 2` cutover `5079765c0` on 2026-12-03 and `metastore` refactors across `check_engine.py`, `attention.py`, `artifact_adopt.py`, `set_records.py`, and `hooks/*`). The target plan `.aw/records/plans/pending/20261124-comphome-05-7hfx7r-fix-pre-commit-hooks-staged-gates-runners-monitor-run-viewer.ipd.md` was committed and clean on entry, so the pre-review snapshot commit was skipped. Before edits, `aw ipd lint --phase author --agent` returned `clean` (exit `0`, `0` errors, `0` warnings, `3` info `IPD-Z603` advisories). The review checked git history since 2026-11-24 on all 10 production modules, statically inspected every cited symbol across `agent_workflows/hooks/executed_transition_gate.py`, `agent_workflows/hooks/meta_log_append_gate.py`, `agent_workflows/hooks/ipd_dependency_statement_gate.py`, `agent_workflows/check_engine.py`, `agent_workflows/artifact_meta.py`, `agent_workflows/ipd_lifecycle.py`, `agent_workflows/runners_monitor.py`, `agent_workflows/run_viewer.py`, `agent_workflows/checkup.py`, `agent_workflows/set_records.py`, `agent_workflows/artifact_adopt.py`, and `agent_workflows/attention.py`, verified pytest markers across all 18 validation test suites plus `tests/test_attention.py::InboxWaitingCountTests.test_counts_without_opening_any_file`, and verified cross-plan alignment with orchestrator `92ujfc` and siblings `ywl7uc` and `7gverp`. It found three `HIGH` and one `MEDIUM` findings (`PR-201..PR-204`), all fixed in place in the plan. No product code or tests were modified.
+
+### Proofreading
+
+#### Changes
+| Location | Old text summary | New text summary | Reason |
+|---|---|---|---|
+| `E-01` sub-step 3, `E-05` sub-step 1, `V-01` | Scoped only `_staged_plan_executed_transitions` to `root`'s index; left `_indexed_log_ids` and `_staged_log_only_executed_transitions` calling `_staged_meta_layout` unchecked | Guarded `_indexed_log_ids` and `_staged_log_only_executed_transitions` to return `frozenset()`/`[]` when `repo_dir.resolve() != repo_root.resolve()` so target-repo code commits are unaffected by unrelated staged companion logs or plans | PR-203 (cross-repo hook leakage on target code commits) |
+| `E-01` sub-step 4, `E-05` sub-step 1, `V-01` | Fixed only `ipd_dependency_statement_gate.py::check`; left `_staged_ipd_overlay` deriving `plans_prefixes`/`extra_meta_dirs` from `project_records_dir(repo_root)` | Added `_staged_ipd_overlay` fix using `_staged_meta_layout(repo_root, _git_read_at_context(repo_root))` to populate `plans_prefixes` and `extra_meta_dirs` for companion (`records/plans/`, `records/meta`) and `home` local-git (`plans/`, `meta`) | PR-201 (companion/`home` fail-open in `_staged_ipd_overlay`) |
+| `E-02` sub-steps 2-3, `E-05` sub-step 1, `V-02` | `check_staged_illegal_backlog_transition` updated backlog pathspecs only (omitting `meta_dir` and `extra_meta_dirs=(meta_dir,)`); `check_release_gate_consistency` named staged/at-rest arms only | Added `meta_dir` pathspec + `extra_meta_dirs=(meta_dir,)` in `check_staged_illegal_backlog_transition` and explicit Rule 1 + Rule 2 `owner_root` routing in `check_release_gate_consistency` | PR-202 (post-`metadata-v2` log-only illegal backlog transitions failing open) |
+| `E-05`, `E-06`, Mermaid diagram, `## Required tests / validation`, `V-06`, `## Approval and execution gate` | Omitted `@pytest.mark.core` on new fast classes, bare `python3 -m pytest` merge gate, and unit names in `V-06`; used bare `aw sanitize` and pre-`metadata-v2` gate bullets (`Status: approved`, `- Scope-Paths:`) | Added `@pytest.mark.core` class decoration guidance, bare `python3 -m pytest` core-tier merge gate, `aw sanitize --agent`, explicit suite/module enumeration in `V-06`, and `metadata_schema: 2` gate terminology (`status: approved`, `scope_paths`) | PR-204 (core merge-gate coverage, `IPD-Z603` line 206, and `metadata_schema: 2` alignment) |
+
+#### Issues
+| ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
+|---|---|---|---|---|---|
+| (none) | - | All Round 2 findings were resolved from current repository code, tests, and specs. | - | - | - |
+
+### Step T
+
+1. Yes; the plan changes pre-commit hook enforcement (`executed_transition_gate.py`, `meta_log_append_gate.py`, `ipd_dependency_statement_gate.py`), staged `check_engine.py` governance behavior, `aw runners`/`aw runs` discovery, and `clean-delta` inbox/workflow-artifacts locations.
+2. Yes; it modifies commit-gating pre-commit hooks, staged commit invariant rules in `check_engine.py`, and single-directory inbox containment in `artifact_adopt.py`.
+3. Yes; 6 E-items across 4 task groups spanning 10 production modules and 2 test suites (`- Size assessment: exception`) inside Set `comphome`.
+4. Yes; `scope_paths` in `.aw/records/meta/7hfx7r.jsonl` lists all 10 production modules, 2 test files, and the plan file itself.
+5. Yes; defects in pre-commit hooks or staged `check_engine` rules can either fail open on corrupt/untooled transitions or block legitimate commits/handoffs, and misrouting `clean-delta` inbox or `set_records` breaks zero-footprint containment.
+
+AW-TIER: complex
+
+### Step R1
+
+- Checked: git log since 2026-11-24 (25+ commits including `m0001` cutover `5079765c0` and `metastore` refactors) and live symbols across all 10 target modules plus `artifact_meta.py` and `ipd_lifecycle.py`:
+  - `agent_workflows/hooks/ipd_dependency_statement_gate.py::_staged_ipd_overlay:118-156` calls `project_records_dir(repo_root)`, which resolves `<companion>/.aw/records` on a companion root and misses `records/plans/`, `records/meta`, `plans/`, and `meta` (`PR-201`).
+  - `agent_workflows/check_engine.py::check_staged_illegal_backlog_transition:4322-4347` hardcodes `*_meta.DEFAULT_META_LOG_DIRS` (`".aw/records/meta"`, `".agents/meta"` at `artifact_meta.py:2051`) and calls `_meta.is_meta_log_path(rel_path)` without `extra_meta_dirs`, missing companion `records/meta/*.jsonl` and `home` local-git `meta/*.jsonl` (`PR-202`).
+  - `agent_workflows/hooks/executed_transition_gate.py::_indexed_log_ids:266-272` and `_staged_log_only_executed_transitions:275-307` run git against `_staged_meta_layout`'s `repo_dir` without checking `repo_dir.resolve() == repo_root.resolve()`, causing unrelated staged companion logs to block target-repo code commits (`PR-203`).
+  - Verified `check_engine.py::check_staged_meta_mirror_drift:4153-4254` already delegates to `_git_read_at_context` + `_staged_meta_layout`; `ipd_lifecycle.py:6426` writes `dest_path` relative to `plan_root` (matching `records/plans/executed/...` in companion repos); `runners_monitor.py:101-141`, `run_viewer.py:537-551,1666-1715`, `checkup.py:706-740`, `set_records.py:46-48`, `artifact_adopt.py:66,804-860,1013-1167`, and `attention.py:2813-2860,5625-5629` retain all verified bugs; `tests/test_attention.py::InboxWaitingCountTests.test_counts_without_opening_any_file:3737` exists; and none of the 18 validation test files carry `pytest.mark.slow` or `pytest.mark.livecorpus`.
+
+### Step R2
+
+- Checked: `6/6` E/V bijection (`E-01..E-06` to `V-01..V-06`), `scope_paths` (all 12 work files already declared in `.aw/records/meta/7hfx7r.jsonl`), `item_dependencies: [executed:ywl7uc]`, V-item evidence feasibility and unit naming (`PR-204`), and `## Approval and execution gate` post-`metadata-v2` wording (`PR-204`).
+
+### Step R3
+
+- Checked: fail-closed companion and `home` local-git pre-commit gates on BOTH `.md` and post-`metadata-v2` `meta/*.jsonl` logs (`PR-201`, `PR-202`), target-repo commit isolation from unrelated companion index state (`PR-203`), `clean-delta` zero-footprint containment for `checkup`, `set_records`, `artifact_adopt`, and `attention.inbox_waiting`, symlink escape resistance, and leak-free `<project home>/inbox` labeling. No unresolved security or privacy gap.
+
+### Step R4
+
+- Checked: single-source-of-truth `_staged_meta_layout` reuse across `meta_log_append_gate.py`, `ipd_dependency_statement_gate.py::_staged_ipd_overlay`, `executed_transition_gate.py`, and `check_engine.py` (`PR-201`, `PR-202`, `PR-203`); Rule 1 + Rule 2 `owner_root` handling in `check_release_gate_consistency` (`PR-202`); core-tier test coverage (`@pytest.mark.core` + bare `python3 -m pytest` merge gate) and `aw sanitize --agent` (`PR-204`); P16 behavioral testing; and substantiated `## Spec / documentation sync`.
+
+### Step R5
+
+- Checked through all eight personas:
+  - **QA / QC:** caught two post-`metadata-v2` fail-open gaps (`ipd_dependency_statement_gate.py::_staged_ipd_overlay` and `check_staged_illegal_backlog_transition` missing `records/meta` / `meta`, `PR-201`, `PR-202`) and one cross-repo false-block bug (`executed_transition_gate.py::_staged_log_only_executed_transitions`, `PR-203`).
+  - **Testing and regression:** verified zero `slow`/`livecorpus` markers across all 18 targeted suites, added `@pytest.mark.core` on new fast behavioral test classes, added the bare core-tier merge gate, and added explicit tests for staged `records/meta/*.jsonl` dependency and illegal backlog checks (`PR-201..PR-204`).
+  - **UI / UX:** preserved leak-free `<project home>/inbox/` footer and refusal labels in `clean-delta` mode.
+  - **Architect:** unified `_staged_meta_layout` across all four staged-gate modules rather than duplicating path derivation (`PR-201`, `PR-202`).
+  - **Software engineer:** verified exact post-`metastore` signatures (`is_meta_log_path(..., extra_meta_dirs=...)`, `DEFAULT_META_LOG_DIRS`, `_staged_meta_layout`, `ipd_lifecycle.py` `dest_rel`).
+  - **Power user:** ensured unrelated staged companion logs never block target-repo code commits (`PR-203`).
+  - **Novice:** made `V-06` enumerate every suite, module, and command clearly (`PR-204`).
+  - **Stakeholder:** kept all 8 `/assess-bugs` hook/gate/monitor/viewer/inbox defects fully closed under `metadata_schema: 2`.
+
+### Step R6
+
+- Checked: `7hfx7r` remains `6` E-items in `4` task groups with the same `12` work `scope_paths` (`- Size assessment: exception`). Re-confirmed Round 1 `D-4`: keeping Order 05 unified avoids churning orchestrator `92ujfc` and downstream `4vnd36` (`executed:7hfx7r`).
+
+### Step R7
+
+- Checked: orchestrator `92ujfc`, predecessor `ywl7uc` (`reviewed`), siblings `7gverp` (`reviewed`), `7eivm2` (`reviewed`), `mmuv3v`, and successor `4vnd36` (`executed:7hfx7r`). All `check_engine.py` and `attention.py` edit surfaces remain disjoint from `7eivm2`, and `E-04` continues to honor `ywl7uc`'s `Preset.LOCAL_ONLY -> clean-delta` fix.
+
+### Step S5
+
+- Checked: `## Open questions` is `None.`. All four Round 2 findings (`PR-201..PR-204`) have `Overall:Low` remediation risk and were fixed in place. No autonomous new policy decisions were needed (all four Round 2 fixes enforce existing fail-closed hook/isolation contracts and `metadata_schema: 2` rules). No human decision or blocking open question remains.
+
+### Pass 2
+
+- Re-read the complete revised plan end to end after applying all Round 2 edits (`PR-201..PR-204`), recorded Round 2 via `aw reviews record 7hfx7r --round 2 --kind gate`, transitioned status to `reviewed` via `aw ipd set reviewed 7hfx7r`, and ran `aw ipd lint --phase review-finalize --agent`.
+- Verified `6/6` E/V bijection, unchanged E/V IDs and checkbox states, `status: reviewed`, `readiness: go-pending-approval`, `review_depth: complex`, matching Mermaid diagram terms, and zero `error` or `warning` diagnostics.
+- `AW-REVIEW: DONE`
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+|---|---|---|---|---|---|---|---|---|
+| PR-201 | HIGH | IN-SCOPE | R1 / R3 / R4 A | `.aw/records/plans/pending/20261124-comphome-05-7hfx7r-fix-pre-commit-hooks-staged-gates-runners-monitor-run-viewer.ipd.md` `E-01` sub-step 4; `agent_workflows/hooks/ipd_dependency_statement_gate.py::_staged_ipd_overlay:118-156`; `agent_workflows/artifact_meta.py::DEFAULT_META_LOG_DIRS:2051` | `_staged_ipd_overlay` builds `plans_prefixes` and `extra_meta_dirs` from `project_records_dir(repo_root)`, which resolves `<companion>/.aw/records` on a companion root and misses `records/plans/`, `records/meta`, `plans/`, and `meta`. Because `DEFAULT_META_LOG_DIRS` contains only `(".aw/records/meta", ".agents/meta")`, `_staged_ipd_overlay` skips staged companion/`home` `.ipd.md` and `meta/*.jsonl` files and fails completely open. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated `E-01` sub-step 4, `E-05` sub-step 1, and `V-01` to derive `rel_records` in `_staged_ipd_overlay` via `check_engine.py::_staged_meta_layout(repo_root, _git_read_at_context(repo_root))` and populate both `plans_prefixes` and `extra_meta_dirs`. Recommendation strength: very strong. |
+| PR-202 | HIGH | IN-SCOPE | R1 / R3 / R4 A | `.aw/records/plans/pending/20261124-comphome-05-7hfx7r-fix-pre-commit-hooks-staged-gates-runners-monitor-run-viewer.ipd.md` `E-02` sub-steps 2-3; `agent_workflows/check_engine.py::check_staged_illegal_backlog_transition:4322-4347`, `check_release_gate_consistency:8425-8625`; `agent_workflows/artifact_meta.py::DEFAULT_META_LOG_DIRS:2051`, `is_meta_log_path:2085` | Post-`metadata-v2` `check_staged_illegal_backlog_transition` hardcodes `*_meta.DEFAULT_META_LOG_DIRS` in `git diff --cached` and calls `_meta.is_meta_log_path(rel_path)` without `extra_meta_dirs`; `E-02` sub-step 2 omitted `meta_dir` and `extra_meta_dirs=(meta_dir,)`, leaving log-only illegal backlog transitions in companion `records/meta/*.jsonl` and `home` local-git `meta/*.jsonl` failing open. `E-02` sub-step 3 also omitted Rule 2 of `check_release_gate_consistency` from `owner_root` routing. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated `E-02` sub-steps 2-3, `E-05` sub-step 1, and `V-02` to include `meta_dir` in `git diff --cached` pathspecs, pass `extra_meta_dirs=(meta_dir,)` into `_meta.is_meta_log_path`, and route both Rule 1 and Rule 2 of `check_release_gate_consistency` through `owner_root`. Recommendation strength: very strong. |
+| PR-203 | HIGH | IN-SCOPE | R1 / R4 A / R4 D | `.aw/records/plans/pending/20261124-comphome-05-7hfx7r-fix-pre-commit-hooks-staged-gates-runners-monitor-run-viewer.ipd.md` `E-01` sub-step 3, `E-05` sub-step 1; `agent_workflows/hooks/executed_transition_gate.py::_indexed_log_ids:266-272`, `_staged_log_only_executed_transitions:275-307` | `_indexed_log_ids` and `_staged_log_only_executed_transitions` run git against `_staged_meta_layout`'s `repo_dir` without checking `repo_dir.resolve() == repo_root.resolve()`. On a target repository with a companion backend, `repo_dir` resolves to `companion_dir`, causing unrelated staged `records/meta/*.jsonl` logs in the companion to block code commits in `target_repo` (contradicting `E-01` sub-step 3 and `E-05` sub-step 1). | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated `E-01` sub-step 3, `E-05` sub-step 1, and `V-01` to guard `_indexed_log_ids` and `_staged_log_only_executed_transitions` to return `frozenset()`/`[]` whenever `repo_dir.resolve() != repo_root.resolve()`. Recommendation strength: very strong. |
+| PR-204 | MEDIUM | IN-SCOPE | R2 / R4 E | `.aw/records/plans/pending/20261124-comphome-05-7hfx7r-fix-pre-commit-hooks-staged-gates-runners-monitor-run-viewer.ipd.md` `E-05`, `E-06`, `## Required tests / validation`, `V-06`, `## Approval and execution gate`; `pyproject.toml:201-227`; `aw ipd lint` `IPD-Z603` (line 206) | `E-05` omitted `@pytest.mark.core` on new fast test classes; `E-06`/`## Required tests / validation`/`V-06` omitted the bare `python3 -m pytest` core-tier merge gate, used bare `aw sanitize` instead of `aw sanitize --agent`, and left `V-06` without explicit unit/suite names (`IPD-Z603` line 206); `## Approval and execution gate` used pre-`metadata-v2` bullet names (`Status: approved`, `- Scope-Paths:`). | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Added `@pytest.mark.core` class decoration guidance in `E-05`, added the bare `python3 -m pytest` merge gate and `aw sanitize --agent` across `E-06`, Mermaid diagram, `## Required tests / validation`, and `V-06` (enumerating all 18 suites and 10 modules), and updated gate terminology to `status: approved` and `scope_paths`. Recommendation strength: strong. |
+
+### Decisions
+
+| ID | Question | Chosen | Alternatives considered | Basis | Reversible |
+|---|---|---|---|---|---|
