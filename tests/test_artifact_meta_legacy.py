@@ -410,6 +410,165 @@ Approved.
     assert reviews[2]["observed_day"] == "2026-10-24"
 
 
+def test_legacy_sparse_rounds_review(tmp_path: Path):
+    """Sparse review rounds [1, 3, 4] emit 3 rows with contiguous seq and K5a fields on round 4 only."""
+    records_root = tmp_path / "records"
+    rev_dir = records_root / "reviews"
+    rev_dir.mkdir(parents=True)
+    p = rev_dir / "20261119-rev012-01-sub012-sparse.review.md"
+    content = """# Plan Review
+
+- Subject-Id: sub012
+- Verdict: APPROVE
+- Reviewer: reviewer1
+- Reviewed-At: 2026-11-19
+- Readiness: go
+
+## Round 1
+Initial pass.
+
+## Round 3
+Follow-up pass.
+
+## Round 4
+Final pass.
+"""
+    p.write_text(content, encoding="utf-8")
+    rf_row, reviews = meta.load_legacy_review(p, records_root)
+
+    assert rf_row["round_count"] == 3
+    assert [r["round"] for r in reviews] == [1, 3, 4]
+    assert [r["seq"] for r in reviews] == [1, 2, 3]
+    for row in reviews[:-1]:
+        assert row["verdict"] is None
+        assert row["reviewer"] is None
+        assert row["observed_day"] is None
+    assert reviews[-1]["round"] == 4
+    assert reviews[-1]["verdict"] == "APPROVE"
+    assert reviews[-1]["reviewer"] == "reviewer1"
+    assert reviews[-1]["observed_day"] == "2026-11-19"
+
+
+def test_legacy_single_high_round_review(tmp_path: Path):
+    """Single high round (Round 11 only) emits 1 row without synthesizing rounds 1..10."""
+    records_root = tmp_path / "records"
+    rev_dir = records_root / "reviews"
+    rev_dir.mkdir(parents=True)
+    p = rev_dir / "20261119-rev013-01-sub013-high.review.md"
+    content = """# Plan Review
+
+- Subject-Id: sub013
+- Verdict: APPROVE
+- Reviewer: reviewer2
+- Reviewed-At: 2026-11-19
+
+## Round 11
+Only round present.
+"""
+    p.write_text(content, encoding="utf-8")
+    rf_row, reviews = meta.load_legacy_review(p, records_root)
+
+    assert rf_row["round_count"] == 1
+    assert [r["round"] for r in reviews] == [11]
+    assert [r["seq"] for r in reviews] == [1]
+    assert reviews[0]["verdict"] == "APPROVE"
+    assert reviews[0]["observed_day"] == "2026-11-19"
+
+
+def test_legacy_anchored_headings_and_fenced_block_exclusion_review(tmp_path: Path):
+    """Unanchored round headings and headings inside fenced code blocks are ignored."""
+    records_root = tmp_path / "records"
+    rev_dir = records_root / "reviews"
+    rev_dir.mkdir(parents=True)
+    p = rev_dir / "20261119-rev014-01-sub014-anchored.review.md"
+    content = (
+        "# Plan Review\n\n"
+        "- Subject-Id: sub014\n"
+        "- Verdict: APPROVE\n"
+        "- Reviewer: reviewer3\n"
+        "- Reviewed-At: 2026-11-19\n\n"
+        "## Round 1\n"
+        "Real round 1.\n\n"
+        "## Round 2 escalation\n"
+        "Escalation prose, not a round heading.\n\n"
+        "```markdown\n"
+        "## Round 5\n"
+        "Inside a fenced code block.\n"
+        "```\n\n"
+        "## round  3  \n"
+        "Case and whitespace variant for round 3.\n\n"
+        "## Round 99 notes\n"
+        "Trailing notes heading, not a round heading.\n"
+    )
+    p.write_text(content, encoding="utf-8")
+    rf_row, reviews = meta.load_legacy_review(p, records_root)
+
+    assert rf_row["round_count"] == 2
+    assert [r["round"] for r in reviews] == [1, 3]
+    assert [r["seq"] for r in reviews] == [1, 2]
+    assert reviews[0]["verdict"] is None
+    assert reviews[1]["verdict"] == "APPROVE"
+
+
+def test_legacy_reverse_and_duplicate_rounds_review(tmp_path: Path):
+    """Reverse-chronological and duplicate round headings deduplicate, sort ascending, and anchor on max round."""
+    records_root = tmp_path / "records"
+    rev_dir = records_root / "reviews"
+    rev_dir.mkdir(parents=True)
+    p = rev_dir / "20261119-rev015-01-sub015-reverse.review.md"
+    content = """# Plan Review
+
+- Subject-Id: sub015
+- Verdict: APPROVE
+- Reviewer: reviewer4
+- Reviewed-At: 2026-11-19
+
+## Round 2
+Newer round listed first.
+
+## Round 1
+Older round listed second.
+
+## Round 2
+Duplicate round 2 heading.
+"""
+    p.write_text(content, encoding="utf-8")
+    rf_row, reviews = meta.load_legacy_review(p, records_root)
+
+    assert rf_row["round_count"] == 2
+    assert [r["round"] for r in reviews] == [1, 2]
+    assert [r["seq"] for r in reviews] == [1, 2]
+    assert reviews[0]["verdict"] is None
+    assert reviews[0]["reviewer"] is None
+    assert reviews[1]["round"] == 2
+    assert reviews[1]["verdict"] == "APPROVE"
+    assert reviews[1]["reviewer"] == "reviewer4"
+
+
+def test_legacy_missing_round_headings_fallback_review(tmp_path: Path):
+    """A review file with no Round headings falls back to a single Round 1 row."""
+    records_root = tmp_path / "records"
+    rev_dir = records_root / "reviews"
+    rev_dir.mkdir(parents=True)
+    p = rev_dir / "20261119-rev016-01-sub016-norounds.review.md"
+    content = """# Plan Review
+
+- Subject-Id: sub016
+- Verdict: APPROVE
+- Reviewer: reviewer5
+- Reviewed-At: 2026-11-19
+
+General notes with no round heading.
+"""
+    p.write_text(content, encoding="utf-8")
+    rf_row, reviews = meta.load_legacy_review(p, records_root)
+
+    assert rf_row["round_count"] == 1
+    assert [r["round"] for r in reviews] == [1]
+    assert [r["seq"] for r in reviews] == [1]
+    assert reviews[0]["verdict"] == "APPROVE"
+
+
 def test_legacy_two_review_files_distinct_bindings(tmp_path: Path):
     """Two review files for one subject keep distinct bindings."""
     records_root = tmp_path / "records"

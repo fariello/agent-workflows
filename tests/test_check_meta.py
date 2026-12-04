@@ -424,10 +424,11 @@ def test_drift_disposition(tmp_path: Path) -> None:
 
 
 def test_drift_review_rounds(tmp_path: Path) -> None:
-    """Review file rounds disagree with op=review events in subject log -> meta.review-rounds-drift."""
-    repo = _init_repo(tmp_path, "review_rounds")
-    _write_clean_plan(repo, "rr0001")
-    rev_p = RecordBuilder(repo).review(
+    """Duplicate headings and logged-vs-file round mismatches report drift; sparse, unanchored, and fenced headings do not."""
+    # (a1) Logged-vs-file round mismatch reports meta.review-rounds-drift.
+    repo_mismatch = _init_repo(tmp_path, "review_rounds_mismatch")
+    _write_clean_plan(repo_mismatch, "rr0001")
+    rev_mismatch = RecordBuilder(repo_mismatch).review(
         subject="rr0001",
         when="2026-11-09",
         set="cmset",
@@ -436,21 +437,82 @@ def test_drift_review_rounds(tmp_path: Path) -> None:
         verdict="APPROVE",
         rounds=[{"number": 1}, {"number": 2}, {"number": 3}],
     )
-    # Skips Round 2 in the review file: file has [1, 3] while op="review" events have [1, 2, 3].
-    rev_p.write_text(
-        RecordBuilder().review(
-            subject="rr0001",
-            verdict="APPROVE",
-            rounds=[{"number": 1}, {"number": 3}],
-            text_only=True,
+    rev_mismatch.write_text(
+        str(
+            RecordBuilder().review(
+                subject="rr0001",
+                verdict="APPROVE",
+                rounds=[{"number": 1}, {"number": 3}],
+                text_only=True,
+            )
         ),
         encoding="utf-8",
     )
-
-    rc, out, _ = _run_check_meta(repo, "--agent")
+    rc, out, _ = _run_check_meta(repo_mismatch, "--agent")
     recs = _parse_jsonl(out)
     assert rc == 1
     assert _finding_rules(recs) == ["meta.review-rounds-drift"]
+
+    # (a2) Genuine duplicate round headings (## Round 1 repeated twice) report meta.review-rounds-drift.
+    repo_dup = _init_repo(tmp_path, "review_rounds_dup")
+    _write_clean_plan(repo_dup, "rr0002")
+    rev_dup = RecordBuilder(repo_dup).review(
+        subject="rr0002",
+        when="2026-11-09",
+        set="cmset",
+        order=1,
+        slug="clean-plan",
+        verdict="APPROVE",
+        rounds=[{"number": 1}],
+    )
+    rev_dup.write_text(
+        rev_dup.read_text(encoding="utf-8") + "\n## Round 1\n\nDuplicate heading.\n",
+        encoding="utf-8",
+    )
+    rc_dup, out_dup, _ = _run_check_meta(repo_dup, "--agent")
+    recs_dup = _parse_jsonl(out_dup)
+    assert rc_dup == 1
+    assert _finding_rules(recs_dup) == ["meta.review-rounds-drift"]
+
+    # (b1) Sparse review file (## Round 1, ## Round 3) reports zero meta.review-rounds-drift errors.
+    repo_sparse = _init_repo(tmp_path, "review_rounds_sparse")
+    _write_clean_plan(repo_sparse, "rr0003")
+    RecordBuilder(repo_sparse).review(
+        subject="rr0003",
+        when="2026-11-09",
+        set="cmset",
+        order=1,
+        slug="clean-plan",
+        verdict="APPROVE",
+        rounds=[{"number": 1}, {"number": 3}],
+    )
+    rc_sparse, out_sparse, _ = _run_check_meta(repo_sparse, "--agent")
+    recs_sparse = _parse_jsonl(out_sparse)
+    assert rc_sparse == 0, out_sparse
+    assert _finding_rules(recs_sparse) == []
+
+    # (b2) Review file containing unanchored (## Round 2 escalation) and fenced (## Round 4) headings
+    # reports zero meta.review-rounds-drift errors.
+    repo_fenced = _init_repo(tmp_path, "review_rounds_fenced")
+    _write_clean_plan(repo_fenced, "rr0004")
+    rev_fenced = RecordBuilder(repo_fenced).review(
+        subject="rr0004",
+        when="2026-11-09",
+        set="cmset",
+        order=1,
+        slug="clean-plan",
+        verdict="APPROVE",
+        rounds=[{"number": 1}, {"number": 3}],
+    )
+    rev_fenced.write_text(
+        rev_fenced.read_text(encoding="utf-8")
+        + "\n## Round 2 escalation\n\nEscalation prose.\n\n```markdown\n## Round 4\n```\n",
+        encoding="utf-8",
+    )
+    rc_fenced, out_fenced, _ = _run_check_meta(repo_fenced, "--agent")
+    recs_fenced = _parse_jsonl(out_fenced)
+    assert rc_fenced == 0, out_fenced
+    assert _finding_rules(recs_fenced) == []
 
 
 def test_drift_orphan_log(tmp_path: Path) -> None:
