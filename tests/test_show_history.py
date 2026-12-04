@@ -458,3 +458,93 @@ def test_mirror_file_does_not_replace_the_log_state(tmp_path: Path) -> None:
     assert rc == 0
     [rec] = json.loads(out)["data"]["records"]
     assert rec["status"] == "to-review" and len(rec["history"]) == 4
+
+
+def test_sparse_anchored_fenced_review_round_trip(tmp_path: Path) -> None:
+    """Sparse, unanchored, and fenced review headings round-trip through SQLite and `aw show --history`."""
+    repo = _repo(tmp_path)
+    _write_plan_fixture(repo)
+    reviews_dir = repo / ".aw" / "records" / "reviews"
+    reviews_dir.mkdir(parents=True, exist_ok=True)
+    ctx = artifact_meta.legacy_context(repo)
+
+    # 1. Post-cutover plan + review file with sparse rounds, unanchored heading, and fenced heading:
+    #    verify `aw show <id6> --history --format json` and SQLite `review_files` via `review_rows`.
+    plan_rev = reviews_dir / f"20261106-hxset-01-{PLAN_ID}-plan.review.md"
+    plan_rev.write_text(
+        str(
+            RecordBuilder().review(
+                subject=PLAN_ID,
+                subject_type="ipd",
+                verdict="APPROVE",
+                reviewer="r1",
+                rounds=[{"number": 1}, {"number": 3}],
+                text_only=True,
+            )
+        )
+        + "\n## Round 2 escalation\n\nEscalation prose.\n\n```markdown\n## Round 4\n```\n",
+        encoding="utf-8",
+    )
+    artifact_meta.append(
+        PLAN_ID,
+        [
+            {"op": "review", "round": 1, "review_kind": "gate", "reviewer": "r1"},
+            {
+                "op": "review",
+                "round": 3,
+                "review_kind": "gate",
+                "reviewer": "r1",
+                "verdict": "APPROVE",
+            },
+        ],
+        dry_run=False,
+        project_context=ctx,
+        actor={"tool": "test"},
+    )
+
+    rc, out, _ = _run(repo, [PLAN_ID, "--history", "--format", "json"])
+    assert rc == 0
+    records = json.loads(out)["data"]["records"]
+    assert [r["id6"] for r in records] == [PLAN_ID]
+    review_events = [e for e in records[0]["history"] if e["op"] == "review"]
+    assert [e["round"] for e in review_events] == [1, 3]
+    assert "verdict" not in review_events[0]
+    assert review_events[1]["verdict"] == "APPROVE"
+
+    rows = artifact_meta.review_rows(PLAN_ID, project_context=ctx)
+    assert len(rows) == 1
+    assert rows[0]["round_count"] == 2
+
+    # 2. Legacy 5-bullet review file whose subject has no metadata log:
+    #    verify `check_freshness` populates SQLite `reviews` and `review_files` without phantom rounds.
+    cfg_dir = repo / ".aw" / "config"
+    cfg_dir.mkdir(parents=True, exist_ok=True)
+    (cfg_dir / "project.json").write_text(
+        json.dumps({"schema_version": 2, "metadata_schema": 2}),
+        encoding="utf-8",
+    )
+    legacy_subject = "sp0001"
+    legacy_rev = reviews_dir / f"20261106-hxset-01-{legacy_subject}-sparse.review.md"
+    legacy_rev.write_text(
+        "# Plan Review\n\n"
+        f"- Subject-Id: {legacy_subject}\n"
+        "- Verdict: APPROVE\n"
+        "- Reviewer: r1\n"
+        "- Reviewed-At: 2026-11-06\n\n"
+        "## Round 1\n\nInitial findings.\n\n"
+        "## Round 2 escalation\n\nUnanchored escalation notes.\n\n"
+        "```markdown\n## Round 4\n```\n\n"
+        "## Round 3\n\nFinal approval.\n",
+        encoding="utf-8",
+    )
+    legacy_history = [
+        e
+        for e in artifact_meta.history(legacy_subject, project_context=ctx)
+        if e["op"] == "review"
+    ]
+    assert [e["round"] for e in legacy_history] == [1, 3]
+    assert "verdict" not in legacy_history[0]
+    assert legacy_history[1]["verdict"] == "APPROVE"
+    legacy_rf_rows = artifact_meta.review_rows(legacy_subject, project_context=ctx)
+    assert len(legacy_rf_rows) == 1
+    assert legacy_rf_rows[0]["round_count"] == 2

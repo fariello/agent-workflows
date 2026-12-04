@@ -29,6 +29,7 @@ from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 from agent_workflows import artifact_meta as _meta
 from agent_workflows import attention_contract as _att
+from agent_workflows import review_findings
 from agent_workflows.result_types import (
     Change,
     CommandResult,
@@ -912,7 +913,6 @@ def index_alias(
 # aw check meta (spec 4sd62s 4.6)
 # --------------------------------------------------------------------------------------------------
 
-_ROUND_HEADING_RE = re.compile(r"^##\s+Round\s+(\d+)\s*$", re.MULTILINE | re.IGNORECASE)
 _ISO_DAY_RE = re.compile(r"\A(\d{4})-(\d{2})-(\d{2})\Z")
 _COMPACT_DAY_RE = re.compile(r"\A(\d{4})(\d{2})(\d{2})\Z")
 
@@ -1431,7 +1431,9 @@ def check_meta(repo_root: Path) -> CommandResult:
         if not abs_rf.is_file():
             continue
         rf_text = abs_rf.read_text(encoding="utf-8", errors="replace")
-        file_rounds = [int(m) for m in _ROUND_HEADING_RE.findall(rf_text)]
+        file_rounds = [
+            r.number for r in review_findings.parse_review_text(rf_text).rounds
+        ]
         subject_has_log = (meta_dir / f"{sid}.jsonl").is_file()
         if subject_has_log:
             expected_rounds = logged_review_rounds.get(binding, [])

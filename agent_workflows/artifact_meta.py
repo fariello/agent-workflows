@@ -3851,20 +3851,20 @@ def load_legacy_review(
 
     validate_id6(subject_id)
 
-    # Round count
-    round_matches = re.findall(
-        r"^##\s+Round\s+(\d+)\s*$", text, re.MULTILINE | re.IGNORECASE
-    )
-    rounds = [int(r) for r in round_matches] if round_matches else [1]
-    round_count = max(rounds) if rounds else 1
-
-    # Check parse_ok via review_findings (parse_review_text never raises; check diagnostics)
+    # Parse review text once for parse_ok and anchored round headings outside code fences
     parse_ok = 1
+    parsed_rounds: List[int] = []
     try:
         doc = _rev_findings.parse_review_text(text)
         parse_ok = 0 if doc.diagnostics else 1
+        parsed_rounds = [r.number for r in doc.rounds]
     except Exception:
         parse_ok = 0
+        parsed_rounds = []
+
+    rounds = sorted(set(parsed_rounds)) if parsed_rounds else [1]
+    round_count = len(rounds)
+    last_round = max(rounds)
 
     # Binding ref (4.1a K4):
     review_ref: Optional[str] = None
@@ -3904,12 +3904,12 @@ def load_legacy_review(
     rdepth_raw = bullets.get("Review-Depth")
     fsummary_raw = bullets.get("Findings")
 
-    for r in range(1, round_count + 1):
-        is_last = r == round_count
+    for seq, r in enumerate(rounds, start=1):
+        is_last = r == last_round
         reviews_list.append(
             {
                 "subject_id6": subject_id,
-                "seq": r,
+                "seq": seq,
                 "review_ref": review_ref,
                 "round": r,
                 "review_kind": review_kind,
