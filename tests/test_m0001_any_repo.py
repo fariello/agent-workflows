@@ -686,27 +686,31 @@ def test_ac42_this_repository_clone_migration(
         assert _git(clone, "rev-parse", "HEAD").stdout.strip() == head_before_dry
         assert _git(clone, "status", "--porcelain").stdout.strip() == ""
 
-        # AC-42 (3): live-corpus `meta/<id6>.jsonl` checkpoint and replay integrity.
+        # AC-42 (3): live-corpus `meta/<id6>.jsonl` checkpoint/create and replay integrity.
         records_root = project_context.project_records_dir(clone)
         meta_dir = records_root / "meta"
         assert meta_dir.is_dir()
         log_files = sorted(meta_dir.glob("*.jsonl"))
         assert len(log_files) > 0
+        checkpoint_id6s: list[str] = []
         for lf in log_files:
             id6 = lf.stem
             raw_lines = lf.read_text(encoding="utf-8").splitlines(keepends=True)
             ev0 = artifact_meta.decode_line(raw_lines[0])
-            assert ev0["op"] == "checkpoint"
+            assert ev0["op"] in ("checkpoint", "create")
+            if ev0["op"] == "checkpoint":
+                checkpoint_id6s.append(id6)
             art_type = ev0["fields"]["type"]
             replayed, _, _, _ = artifact_meta.replay(
                 id6, art_type, raw_lines, records_root=records_root
             )
             assert replayed.id6 == id6
+        assert checkpoint_id6s, "expected migrated checkpoint logs in live corpus"
 
         # AC-42 (4): `aw find <probe_id6> --agent`, `aw show --history`/`--format json`,
         # `aw attention --format json` / `--all --format json`, `aw check meta --agent`,
         # and `aw find --agent`.
-        probe_id6 = log_files[0].stem
+        probe_id6 = checkpoint_id6s[0]
         rc_find_probe, out_find_probe, err_find_probe = _run_cli_inproc(
             clone, ["find", probe_id6, "--agent"], aw_home=aw_home
         )
