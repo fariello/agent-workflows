@@ -8,6 +8,8 @@ rewritten or untouched file contents.
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import subprocess
 import sys
@@ -19,6 +21,8 @@ from typing import Any
 import pytest
 
 from tests import support
+from tests.record_builder import RecordBuilder
+from tools import fixture_codemod
 
 pytestmark = pytest.mark.core
 
@@ -377,6 +381,110 @@ class FixtureCodemodRefusalTests(unittest.TestCase):
             "body prose",
             "legacy-kept",
         )
+
+
+class FixtureCodemodIpdConcernScopeTests(unittest.TestCase):
+    """kbh055 E-02: preserve IPD Concern and Scope bullets via raw_fields in-process."""
+
+    def test_ipd_concern_and_scope_dry_run_and_rendered_sections(self) -> None:
+        """Dry-run maps IPD Concern/Scope to raw_fields and RecordBuilder renders body sections."""
+        with tempfile.TemporaryDirectory() as td:
+            target = Path(td) / "test_ipd_concern_scope.py"
+            before_bytes = (FIXTURES_DIR / "ipd_concern_scope.py.txt").read_bytes()
+            target.write_bytes(before_bytes)
+
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = fixture_codemod.main(
+                    ["--dry-run", "--format", "json", str(target)]
+                )
+
+            self.assertEqual(rc, 0)
+            self.assertEqual(target.read_bytes(), before_bytes)
+
+            report = json.loads(buf.getvalue())
+            self.assertEqual(report["mode"], "dry-run")
+            totals = report["totals"]
+            self.assertEqual(totals["sites"], 4)
+            self.assertEqual(totals["rewrites"], 3)
+            self.assertEqual(totals["standard_rewrites"], 2)
+            self.assertEqual(totals["invalid_input_rewrites"], 1)
+            self.assertEqual(totals["refusals"], 1)
+            self.assertEqual(totals["by_reason"]["unsupported-shape"], 1)
+
+            mod = report["modules"][0]
+            self.assertFalse(mod["applied"])
+            self.assertFalse(mod["changed"])
+            sites = mod["sites"]
+            self.assertEqual(len(sites), 4)
+
+            # Site (i): static IPD with Concern and Scope
+            site0 = sites[0]
+            self.assertEqual(site0["action"], "rewrite")
+            self.assertEqual(site0["rewrite_class"], "standard")
+            self.assertEqual(site0["record_type"], "ipd")
+            self.assertEqual(set(site0["raw_fields"].keys()), {"Concern", "Scope"})
+            self.assertEqual(
+                site0["raw_fields"]["Concern"],
+                "'Static IPD concern text must survive rewrite.'",
+            )
+            self.assertEqual(
+                site0["raw_fields"]["Scope"],
+                "'IN: fixture_codemod only. OUT: builder.'",
+            )
+
+            # Site (ii): lowercase mixed f-string Concern and single-placeholder Scope
+            site1 = sites[1]
+            self.assertEqual(site1["action"], "rewrite")
+            self.assertEqual(site1["rewrite_class"], "standard")
+            self.assertEqual(site1["record_type"], "ipd")
+            self.assertEqual(set(site1["raw_fields"].keys()), {"Concern", "Scope"})
+            self.assertEqual(
+                site1["raw_fields"]["Concern"],
+                'f"Lowercase concern for {tag}."',
+            )
+            self.assertEqual(site1["raw_fields"]["Scope"], "scope_var")
+
+            # Site (iii): invalid sibling Status coexists with Concern
+            site2 = sites[2]
+            self.assertEqual(site2["action"], "rewrite")
+            self.assertEqual(site2["rewrite_class"], "invalid-input")
+            self.assertEqual(site2["record_type"], "ipd")
+            self.assertEqual(set(site2["raw_fields"].keys()), {"Status", "Concern"})
+            self.assertEqual(site2["raw_fields"]["Status"], "'EXECUTED'")
+            self.assertEqual(
+                site2["raw_fields"]["Concern"],
+                "'Concern coexists with invalid status.'",
+            )
+
+            # Site (iv): non-IPD spec carrying Concern is refused unsupported-shape
+            site3 = sites[3]
+            self.assertEqual(site3["action"], "refuse")
+            self.assertEqual(site3["reason"], "unsupported-shape")
+            self.assertEqual(site3["disposition"], "hand")
+            self.assertIn(
+                "unknown field 'Concern' for record type 'spec'", site3["detail"]
+            )
+
+            # Evaluate site (i)'s static replacement in an isolated dict and verify sections.
+            replacement = site0["replacement"]
+            self.assertIsNotNone(replacement)
+            assert isinstance(replacement, str)
+            rendered = eval(
+                replacement, {"__builtins__": {}, "RecordBuilder": RecordBuilder}
+            )
+            self.assertIsInstance(rendered, str)
+            concern_section = (
+                "## Concern\n\nStatic IPD concern text must survive rewrite."
+            )
+            scope_section = "## Scope\n\nIN: fixture_codemod only. OUT: builder."
+            self.assertIn(concern_section, rendered)
+            self.assertIn(scope_section, rendered)
+            self.assertIn("## Goal", rendered)
+            self.assertLess(rendered.index(concern_section), rendered.index("## Goal"))
+            self.assertLess(rendered.index(scope_section), rendered.index("## Goal"))
+            self.assertNotIn("- Concern:", rendered)
+            self.assertNotIn("- Scope:", rendered)
 
 
 if __name__ == "__main__":
