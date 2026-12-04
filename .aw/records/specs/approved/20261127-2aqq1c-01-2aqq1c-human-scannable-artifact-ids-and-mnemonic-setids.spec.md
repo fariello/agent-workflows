@@ -1,6 +1,6 @@
 ---
 id: 2aqq1c
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/2aqq1c.jsonl; use `aw show 2aqq1c`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Human-scannable artifact identifiers and mnemonic set IDs
