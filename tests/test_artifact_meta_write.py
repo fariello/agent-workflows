@@ -13,6 +13,7 @@ import pytest
 
 from agent_workflows import artifact_core as core
 from agent_workflows import artifact_meta as meta
+from tests.support import init_repo
 
 
 pytestmark = pytest.mark.core
@@ -911,3 +912,101 @@ def test_append_message_with_home_path_refused(tmp_path: Path) -> None:
         [{"op": "note", "message": f"see {home}"}],
         "message",
     )
+
+
+def test_writer_allows_init_repo_generic_git_identity_and_refuses_non_generic_control(
+    tmp_path: Path,
+) -> None:
+    """Writer validation allows generic init_repo git identities while still refusing non-generic derived git identities."""
+    # Distinct throwaway repository 1: tests.support.init_repo sets Test / test@example.com.
+    fixture_repo = init_repo(tmp_path / "fixture-repo")
+    fixture_records = fixture_repo / ".aw" / "records"
+    fixture_state = fixture_repo / ".aw" / "state"
+    fixture_records.mkdir(parents=True)
+    fixture_state.mkdir(parents=True)
+    fixture_ctx = type(
+        "Ctx",
+        (),
+        {"logical_roots": {"records": fixture_records, "state": fixture_state}},
+    )()
+
+    fixture_event = {
+        "v": 1,
+        "seq": 1,
+        "append": 1,
+        "at": "2026-11-19T12:00:00Z",
+        "actor": {"tool": "test"},
+        "op": "create",
+        "path": "plans/pending/20261119-tset-01-fix001-plan.ipd.md",
+        "fields": {
+            "id": "fix001",
+            "type": "ipd",
+            "status": "draft",
+            "title": "Test plan for test@example.com",
+        },
+        "message": "Created by Test (test@example.com)",
+    }
+    meta.validate_new_events("ipd", [fixture_event], records_root=fixture_records)
+
+    created = meta.create(
+        "fix001",
+        "ipd",
+        {
+            "status": "draft",
+            "set": "tset",
+            "order": 1,
+            "title": "Test plan for test@example.com",
+        },
+        "# Test Plan\n",
+        destination="plans/pending/20261119-tset-01-fix001-plan.ipd.md",
+        message="Created by Test (test@example.com)",
+        project_context=fixture_ctx,
+    )
+    assert created["committed"] is True
+
+    # Distinct throwaway repository 2 (avoids _WRITER_RULESET_CACHE collision): non-generic control.
+    probe_user = "ci-writer-probe-user"
+    control_repo = init_repo(tmp_path / "control-repo")
+    subprocess.run(
+        ["git", "-C", str(control_repo), "config", "--local", "user.name", probe_user],
+        check=True,
+    )
+    control_records = control_repo / ".aw" / "records"
+    control_records.mkdir(parents=True)
+
+    title_event = {
+        "v": 1,
+        "seq": 1,
+        "append": 1,
+        "at": "2026-11-19T12:00:00Z",
+        "actor": {"tool": "test"},
+        "op": "create",
+        "path": "plans/pending/20261119-cset-01-ctl001-plan.ipd.md",
+        "fields": {
+            "id": "ctl001",
+            "type": "ipd",
+            "status": "draft",
+            "title": f"Plan authored by {probe_user}",
+        },
+    }
+    with pytest.raises(ValueError, match="leak sanitizer refusal"):
+        meta.validate_new_events("ipd", [title_event], records_root=control_records)
+
+    message_event = {
+        "v": 1,
+        "seq": 1,
+        "append": 1,
+        "at": "2026-11-19T12:00:00Z",
+        "actor": {"tool": "test"},
+        "op": "create",
+        "path": "plans/pending/20261119-cset-01-ctl002-plan.ipd.md",
+        "fields": {
+            "id": "ctl002",
+            "type": "ipd",
+            "status": "draft",
+            "title": "Clean control title",
+        },
+        "message": f"Note mentioning {probe_user}",
+    }
+    with pytest.raises(ValueError, match="leak sanitizer refusal"):
+        meta.validate_new_events("ipd", [message_event], records_root=control_records)
