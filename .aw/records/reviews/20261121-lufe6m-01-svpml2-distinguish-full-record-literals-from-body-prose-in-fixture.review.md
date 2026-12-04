@@ -82,3 +82,86 @@ AW-TIER: standard
 |---|---|---|---|---|---|
 | D-1 | How does the executor show the heuristic changes nothing else? | A whole-tree dry-run JSON before E-01, diffed site by site after E-01, allowing only the three known `tests/test_attention.py` sites to change. | Rely on the new unit tests alone (rejected: they cover chosen shapes, not the 1394 real sites). | Review-time simulation: forcing the keyword check off changes exactly those three sites. | Yes |
 | D-2 | How is `aw check all --agent` judged when it already fails? | Compare against a baseline captured before edits; require no new diagnostic. | Require exit 0 (rejected: unreachable for unrelated reasons); drop the check (rejected: loses regression detection). | `aw check all --agent` on the unmodified tree: exit 1, 12 errors. | Yes |
+
+
+## Round 2
+
+This re-review ran in an isolated review-sweep lane worktree (`review-sweep-run-20261204T173856Z-3292167`) after `svpml2` was demoted from `approved` to `to-review` (`stale-review` following the `m0001` metadata-v2 migration commit `5079765c0`). The target plan `.aw/records/plans/pending/20261121-lufe6m-01-svpml2-distinguish-full-record-literals-from-body-prose-in-fixture.ipd.md` was committed and clean, so the pre-review snapshot commit was skipped. Before edits, `aw ipd lint --phase author --agent` returned `clean` (`exit: 0`, `findings: 0`). The review inspected `.aw/records/meta/svpml2.jsonl`, backlog `lufe6m`, executed plans `lf0fe4`, `59aiyh`, `y3uowx`, `j2xjtt`, and `n0li9v`, sibling plans `kbh055` and `osq7nu`, `tools/fixture_codemod.py`, `tests/test_fixture_codemod.py`, `tests/test_fixture_codemod_slow.py`, `tests/fixtures/fixture_codemod/`, `tests/slow_allowlist.txt`, `tests/test_attention.py`, `tests/test_orchestrator_shape_gate.py`, `tests/test_readers_check_engine.py`, `tests/test_review_rereview.py`, `tests/test_selector_two_dialect_readers.py`, `tests/record_builder.py`, `agent_workflows/artifact_meta.py`, `agent_workflows/ipd_schema.py`, `agent_workflows/check_engine.py`, `agent_workflows/runner_shared.py`, `conftest.py`, `Makefile`, `tools/README.md`, and git commit `5079765c0`.
+
+### Proofreading
+
+#### Changes
+
+| Location | Old text summary | New text summary | Reason |
+|---|---|---|---|
+| `Scope`, `E-02 (2)` | Single dense multi-clause paragraphs | Numbered/bulleted items with one main action or test group per item | Technical writing standard requirements 2 and 9 (short, complete sentences and clear organization). |
+| `Concern`, `Scope`, `Goal`, `E-04`, `V-04`, `E-05`, `V-05`, `Findings`, `Proposed changes`, `Deferred`, `Scope check`, `Required tests`, `Approval and execution gate` | Instructed converting 3 `_mk_plan` sites in `tests/test_attention.py` and checking `< 10s` whole-file serial time | Reconciled against post-`5079765c0` tree: `E-04` verifies zero site diffs across baseline modules, `tests/test_attention.py` stays untouched with `--scope-ack`, `E-02`/`V-02` gate new tests `< 1.0s` + `0 unlisted slow tests` | Prevented execution failure and unwanted edits to unrelated legacy-dialect tests (`PR-011`, `PR-012`). |
+| `Proposed changes` Mermaid diagrams | `erDiagram` referenced `TEST_ATTENTION`; `flowchart TD` had `E-04` running `--apply` on `tests/test_attention.py` | Both diagrams now reference `DRYRUN_BASELINE` and zero-diff baseline verification | Technical writing standard requirement 12(d)-(e) (diagrams must match normative text). |
+| `Scope check`, `E-05`, `V-05`, `Approval and execution gate` | Cited legacy front-matter bullets (`- Scope-Paths:`, `- Status: approved`, `- Item-Dependencies: none`, `- Blocks-Release: next`) | Cited `.aw/records/meta/svpml2.jsonl` fields inspected with `aw show svpml2` | Metadata-v2 cutover (`5079765c0`) moved metadata out of plan body bullets (`PR-014`). |
+
+#### Issues
+
+| ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
+|---|---|---|---|---|---|
+| (none) | - | None remaining after revisions | - | - | - |
+
+### Step T
+
+1. No; the change is internal to standalone maintenance tool `tools/fixture_codemod.py` and introduces no CLI flag, refusal reason code, or public contract change.
+2. No; the plan does not touch private-data guards, commit helpers, worktree isolation, merge locks, or sandbox profiles.
+3. Moderate; 5 execution items across 3 task groups touching 1 tool, 1 fixture, 2 test modules, and `tests/slow_allowlist.txt`.
+4. Yes; `scope_paths` in `.aw/records/meta/svpml2.jsonl` lists every modified file (plus `tests/test_attention.py`, which stays unmodified and is acknowledged at finalize).
+5. Moderate; `_looks_like_full_record_literal` affects classification for every `body=` literal in `tests/`, and executing the stale `E-04` would have modified unrelated legacy-dialect tests in `tests/test_attention.py`.
+
+AW-TIER: standard
+
+### Step R1
+
+- Checked: every cited symbol in `tools/fixture_codemod.py` (`_is_body_or_oq_kwarg`, `_plan_site`, `_extract_template`, `_is_body_prose_text`, `_infer_type_from_template`, `_collect_record_builder_var_names`, `_YAML_RESEARCH_SITE_RE`, `_HEADING_TO_RECORD_TYPE`, `_PLACEHOLDER_RE`, `_BULLET_LINE_RE`, `analyze_module`, `apply_rewrites_to_source`, `main`), `agent_workflows/ipd_schema.py::OQ_FIELDS`, `agent_workflows/artifact_meta.py::read_text`, and `tests/record_builder.py::RecordBuilder.plan` exists and matches the plan's description.
+- Found stale post-`5079765c0` claims in `tests/test_attention.py`: commit `5079765c0` (`chore(migrate): apply m0001 metadata-v2 migration`) already converted all three `_mk_plan(..., body=...)` sites in `DriftSurvivesEveryNarrowingTests._fixture` and `DispositionMismatchFiresUnderTheModernLayoutTests.test_disposition_mismatch_fires_under_modern_layout` onto `RecordBuilder(tmp).plan(...)` and `_meta.create(...)`, leaving `_mk_plan` unused and `0` `body prose` sites in `tests/test_attention.py`. `tools/fixture_codemod.py --dry-run` on `tests/test_attention.py` now finds 6 unrelated sites (4 rewrites in `UnbulletedFrontmatterDetailTests`, 1 `unsupported-shape` and 1 `setter-byte assertion` in `PlansIdWindowTests`) (`PR-011`).
+- Re-measured whole-tree dry-run across `tests/` (`849` modules, `942` sites, `rewrites=113`, `refusals=829`, `body prose=144`): forcing `_is_body_or_oq_kwarg` to `False` changes `0` sites across all 849 modules. Re-measured direct `body=`/`open_questions=` candidate census: 13 sites across `tests/` (0 in `tests/test_attention.py`, 2 dynamic in `test_cutover_log_check_engine_and_dep_hook.py` and `test_ipd_lint.py`, 4 `## Goal` in `test_orchestrator_shape_gate.py`, 5 in `test_readers_check_engine.py`, 1 `open_questions=` in `test_review_rereview.py`, and 1 `# Quoting Report` in `test_selector_two_dialect_readers.py`) (`PR-011`).
+- Measured `RecordBuilder().plan(..., text_only=True)` under metadata-v2: it emits two-key YAML frontmatter (`id` and `status`) without legacy `set`/`order` bullets (`PR-013`).
+- Verified `python3 -m mypy tools/fixture_codemod.py` passes (`Success: no issues found in 1 source file`) and `aw check all --agent` exits 1 (`error: 11, warning: 2, info: 47`) on the unmodified tree.
+
+### Step R2
+
+- Checked: E/V bijection (`5/5`), dependency DAG, `item_dependencies: []`, `scope_paths` reconciliation, carrier rules (`agent_workflows/check_engine.py::evaluate_carrier_obligation`), V-item evidence feasibility, live-artifact re-derivation, and execution gate contract.
+- Found `E-04`/`V-04` unsatisfiable and harmful as written because `tests/test_attention.py`'s three `_mk_plan` sites are already converted and `--apply` would modify unrelated tests (`PR-011`).
+- Found `E-02 (3)`/`V-02`'s `< 10 seconds` whole-file serial total bar unsatisfiable because the 11 unmodified subprocess tests in `tests/test_fixture_codemod.py` already run in `11.01s` (`0 unlisted slow tests`, 2.0-second per-test threshold in `conftest.py`) (`PR-012`).
+- Found `E-04` lacked ordering guidance relative to `E-02`/`E-03` edits to `tests/` (`PR-015`).
+- Verified `tests/test_attention.py` remains in `.aw/records/meta/svpml2.jsonl` (`scope_paths`) because no CLI verb shrinks `scope_paths`; documented runner auto-acknowledgement (`agent_workflows/runner_shared.py:40678`) and standalone `--scope-ack` in `Scope check` and `Approval and execution gate`.
+
+### Step R3
+
+- Checked: no security, credential, authorization, or privacy boundary is affected. `tools/fixture_codemod.py` analyzes local repository test files and proves per-module pytest equivalence under `--apply`.
+
+### Step R4
+
+- Checked: `_looks_like_full_record_literal` logic across all record dialects and prose shapes (including fenced `<!-- aw-prompt: -->`, `OQ_FIELDS`-derived open-question exclusion, and `ast.AnnAssign`), right-sizing/conceptual density of E-01..E-05, `body_kwarg_full_record.py.txt` equivalence under metadata-v2 `RecordBuilder(..., text_only=True)` (`PR-013`), and `Spec / documentation sync` truthfulness (`tools/README.md` lines 508-555 already document the intended distinction).
+
+### Step S5
+
+- Checked: `## Open questions`. `OQ-01` remains validly resolved from repository evidence (updated to cite current test modules including `tests/test_orchestrator_shape_gate.py`). No blocking open question or human-decision question remains (`questions: []` in lane outcome JSON).
+
+### Pass 2
+
+- Re-read the complete revised plan and ran a stale-token scan confirming zero remaining references to lines 2678/2688/2973, `under 10 seconds`, `9.31s`, `TEST_ATTENTION`, legacy metadata bullets, or em/en dashes.
+- Ran `aw ipd lint --phase author --agent` and `aw ipd lint --phase review-finalize --agent`: both returned `clean` (`exit: 0`, `findings: 0`).
+- `AW-REVIEW: DONE`
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+|---|---|---|---|---|---|---|---|---|
+| PR-011 | BLOCKER | IN-SCOPE | R1 / R2 Obsolete conversion & stale dry-run expectations | `tests/test_attention.py:2589` (`_mk_plan` unused); `tests/test_attention.py:2640-2677` (`DriftSurvivesEveryNarrowingTests._fixture`); `tests/test_attention.py:2875-2955`; `tests/test_attention.py:3062-3075`; commit `5079765c0`; whole-tree simulation (`849` modules, `942` sites, `0` changed) | Commit `5079765c0` already converted all three `_mk_plan(..., body=...)` sites in `tests/test_attention.py`, leaving 0 `body prose` sites. Running `E-04`'s `--apply` on `tests/test_attention.py` would rewrite 4 unrelated `UnbulletedFrontmatterDetailTests` sites, fail `E-04`'s 3-site diff bar (0 sites now change), and fail `V-04`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Removed `tests/test_attention.py` conversion from `Scope`, `Goal`, `E-04`, `V-04`, `E-05`, `V-05`, `Proposed changes` (prose + both diagrams), `Required tests`, and `Gate`; added `Carrier-Declined` row citing `5079765c0`; documented `--scope-ack` for unmodified `tests/test_attention.py`; updated `F-02..F-04` and set `E-04`/`V-04` to require 0 changed baseline sites. (Recommendation strength: very strong.) |
+| PR-012 | HIGH | IN-SCOPE | R2 / R4 Unsatisfiable wall-time bar | `python3 -m pytest -o addopts="" --no-cov -n 0 -v tests/test_fixture_codemod.py` (`11 passed in 11.01s`, `0 unlisted slow tests`); `conftest.py:303-332` (2.0s threshold) | `Scope`, `E-02 (3)`, `Required tests`, and `V-02` required all tests in `tests/test_fixture_codemod.py` to finish under 10 seconds under `-n 0`, but the 11 unmodified subprocess tests already take 11.01s. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Replaced the `< 10s` whole-file bar with `< 1.0s` combined `--durations=0` time for all new in-process tests plus `0 unlisted slow tests` (every test under `conftest.py`'s 2.0s threshold), keeping the 11.01s baseline as context. (Recommendation strength: very strong.) |
+| PR-013 | MEDIUM | IN-SCOPE | R1 / R4 Metadata-v2 fixture equivalence trap | `agent_workflows/artifact_meta.py::read_text`; `tests/record_builder.py::RecordBuilder.plan(..., text_only=True)` | Under metadata-v2, `RecordBuilder().plan(..., text_only=True)` emits only the two-key `id`/`status` YAML mirror; asserting on legacy `st.fields["set"]` or `st.fields["order"]` in `body_kwarg_full_record.py.txt` would break `E-03` equivalence. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Specified in `E-02 (1)` and `Project conventions` that `body_kwarg_full_record.py.txt` calls `read_text(..., record_type="ipd")` and asserts on `st.id6`, `st.status`, and `st.legacy_raw_status`. (Recommendation strength: strong.) |
+| PR-014 | LOW | IN-SCOPE | R1 / Check P Metadata-v2 terminology and dense prose | `.aw/records/meta/svpml2.jsonl`; plan `Scope`, `E-02 (2)`, `Scope check`, `Approval and execution gate` | Plan still cited legacy body bullets (`- Scope-Paths:`, `- Status: approved`, `- Item-Dependencies: none`, `- Blocks-Release: next`) and packed dense multi-clause prose into `Scope` and `E-02 (2)`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated metadata references to `.aw/records/meta/svpml2.jsonl` inspected via `aw show svpml2`, and structured `Scope` and `E-02 (2)` into short numbered/bulleted items. (Recommendation strength: strong.) |
+| PR-015 | LOW | IN-SCOPE | R2 Baseline diff ordering hazard | Plan `E-04` (`Depends on: E-01`), `E-02` (`Depends on: E-01`), `E-03` (`Depends on: E-02`) | Running `E-04` after `E-02`/`E-03` edit `tests/test_fixture_codemod*.py` would produce spurious diffs against `dryrun-before.json` if compared without excluding edited test files. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated `E-04` and `V-04` to capture `dryrun-after-e01.json` immediately after `E-01` or exclude `tests/test_fixture_codemod.py` and `tests/test_fixture_codemod_slow.py` when diffing baseline modules. (Recommendation strength: strong.) |
+
+### Decisions
+
+| ID | Question | Chosen | Alternatives considered | Basis | Reversible |
+|---|---|---|---|---|---|
+| D-1 | How should `E-04` handle `tests/test_attention.py` now that `5079765c0` already migrated all three `_mk_plan` calls? | Remove `--apply` on `tests/test_attention.py`, keep `E-04` as whole-tree zero-diff verification against `dryrun-before.json`, and acknowledge unmodified `tests/test_attention.py` at finalize via `--scope-ack`. | Keep `--apply` on `tests/test_attention.py` (rejected: rewrites 4 unrelated `UnbulletedFrontmatterDetailTests` literals and fails `V-04`); abandon `svpml2` (rejected: the defect in `tools/fixture_codemod.py::_is_body_or_oq_kwarg` and `_collect_record_builder_var_names` still exists and backlog `lufe6m` blocks `next`). | Commit `5079765c0`, `tests/test_attention.py:2589-3075`, Round 2 whole-tree simulation (`0` changed sites across `849` modules). | yes |
+| D-2 | How should `E-02`/`V-02` enforce speed in `tests/test_fixture_codemod.py` when the 11 unmodified subprocess tests already take 11.01s? | Gate on `< 1.0s` combined `--durations=0` call time for all new in-process tests plus `0 unlisted slow tests` under `conftest.py`'s 2.0s threshold. | Keep `< 10s` whole-file total (rejected: already exceeded by unmodified baseline at 11.01s); move new tests to `test_fixture_codemod_slow.py` (rejected: fast in-process tests belong in the core tier). | `python3 -m pytest -o addopts="" --no-cov -n 0 -v tests/test_fixture_codemod.py` (`11 passed in 11.01s`, `0 unlisted slow tests`); `conftest.py:303-332`. | yes |

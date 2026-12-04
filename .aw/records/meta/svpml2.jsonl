@@ -8,3 +8,5 @@
 {"actor":{"tool":"aw set"},"append":7,"at":"2026-12-04T05:00:52.600636+00:00","from":"approved","message":"demoted approved -> to-review: APPROVAL WITHDRAWN: [stale-review] was set. hundreds of commits have transpired. Time to re-review","op":"transition","seq":7,"to":"to-review","v":1}
 {"actor":{"tool":"aw set"},"append":7,"at":"2026-12-04T05:00:52.600636+00:00","fields":["approval"],"op":"unset","seq":8,"v":1}
 {"actor":{"tool":"aw set"},"append":7,"at":"2026-12-04T05:00:52.600636+00:00","fields":["readiness"],"op":"unset","seq":9,"v":1}
+{"actor":{"tool":"aw reviews record"},"append":10,"at":"2026-12-04T18:22:58.466023+00:00","findings_summary":"PR-011..PR-015 FIXED","op":"review","readiness":"go-pending-approval","review_depth":"standard","review_kind":"gate","reviewer":"antigravity/gemini-4-neon-high","round":2,"seq":10,"v":1,"verdict":"APPROVE WITH REVISIONS APPLIED"}
+{"actor":{"tool":"aw set"},"append":11,"at":"2026-12-04T18:23:00.549458+00:00","from":"to-review","message":"APPROVE WITH REVISIONS APPLIED; PR-011..PR-015 FIXED","op":"transition","seq":11,"to":"reviewed","v":1}
