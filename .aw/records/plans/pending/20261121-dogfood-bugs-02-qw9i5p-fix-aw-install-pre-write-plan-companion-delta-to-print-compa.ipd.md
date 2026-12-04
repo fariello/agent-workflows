@@ -1,6 +1,6 @@
 ---
 id: qw9i5p
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/qw9i5p.jsonl; use `aw show qw9i5p`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix aw install pre-write plan Companion Delta to print companion records/ path
@@ -13,7 +13,7 @@ status: to-review
 
 ## Scope
 
-In `agent_workflows/install_wizard.py::render_pre_write_plan`, print the companion records directory in `Companion Delta:` from the same resolved `records` path the `Resolved Physical Classes` section prints, and drop the unsupported "and config" claim. Add a core-tier behavioral regression test module and one CHANGELOG bullet. EXCLUDES what `aw install` writes into the companion, and the `config_project` preview owned by `ippuby`.
+In `agent_workflows/install_wizard.py::render_pre_write_plan`, print the companion records directory in `Companion Delta:` from the same resolved `records` path the `Resolved Physical Classes` section prints, and drop the unsupported "and config" claim. Add a core-tier behavioral regression test module (`tests/test_install_wizard_companion_preview.py`) and one `CHANGELOG.md` bullet. EXCLUDES what `aw install` writes into the companion, and the `config_project` preview owned by backlog `o2or8a` (already fixed on `main` in commit `2c0a0fe21`; plan `ippuby` retired `not-executed`).
 
 ## Goal
 
@@ -25,7 +25,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Align the Companion Delta preview with the companion layout
 
-- [ ] E-01 First record the base commit with `git rev-parse HEAD`; E-02 needs it. Then, in `agent_workflows/install_wizard.py::render_pre_write_plan`, change only the companion branch under `if policy.records_backend == RecordsBackend.COMPANION.value:`. Keep `comp_path = _format_path(policy.companion_dir or f"{repo_path}.aw")`. Set `records_path = resolved_roots.get("records") or f"{comp_path}/records/"`; `resolved_roots` already holds the formatted, slash-terminated path that the `records` row prints, and it is empty only when the resolver failed. Replace the appended line with `f"  Companion Delta:  {records_path} created/updated."`. Leave the `Companion Delta:  None.` branch and every other line unchanged.
+- [ ] E-01 First record the base commit with `git rev-parse HEAD`; E-02 needs it. Then, in `agent_workflows/install_wizard.py::render_pre_write_plan`, change only the companion branch under `if policy.records_backend == RecordsBackend.COMPANION.value:`. Keep `comp_path = _format_path(policy.companion_dir or f"{repo_path}.aw")`. Set `records_path = resolved_roots.get("records") or f"{comp_path.rstrip('/')}/records/"`; `resolved_roots` already holds the formatted, slash-terminated path that the `records` row prints, and it is empty only when the resolver failed. Replace the appended line with `f"  Companion Delta:  {records_path} created/updated."`. Leave the `Companion Delta:  None.` branch and every other line unchanged.
   - Depends on: none
   - Expected outcome: For a companion-backend policy, the `Companion Delta:` line names `<companion>/records/`, matches the path in the `records` row, and contains no `/.aw/records`. Non-companion output is unchanged.
   - Execution state: pending
@@ -35,12 +35,12 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   (b) **default companion directory**: the same preset with no `companion_dir`. Assert the line contains the `records` row path, that path ends with `f"{repo.name}.aw/records/"` (the default companion is the sibling directory `<repo>.aw`), and the line does not contain `.aw/.aw/records`.
   (c) **non-companion preset**: preset `private-target`. Assert the output contains `  Companion Delta:  None.`.
   Assert on rendered text only, never on source text.
-  Then prove (a) and (b) fail without the fix, without touching the lane's working tree. Run `BASE_WT="$(mktemp -d)/qw9i5p-base"` and `git worktree add --detach "$BASE_WT" <base commit from E-01>`, then copy only the new test module into it. Run `AW_NO_REEXEC=1 python3 -m pytest -o addopts="" -v tests/test_install_wizard_companion_preview.py` with `$BASE_WT` as the working directory, then run `git worktree remove --force "$BASE_WT"`. Do not use `git stash`.
+  Then prove (a) and (b) fail without the fix, without modifying the lane's git state or shared `.git/worktrees`: either run `AW_NO_REEXEC=1 python3 -m pytest -o addopts="" -v tests/test_install_wizard_companion_preview.py` against unmodified `agent_workflows/install_wizard.py` before applying E-01, or if E-01 is already applied, extract a read-only `git archive <base commit from E-01>` snapshot into a temporary directory (`BASE_SNAP="$(mktemp -d)"`), copy only `tests/test_install_wizard_companion_preview.py` into it, run `AW_NO_REEXEC=1 python3 -m pytest -o addopts="" -v tests/test_install_wizard_companion_preview.py` with `$BASE_SNAP` as the working directory, and remove `$BASE_SNAP`. Do not use `git worktree add` (writes to the shared `.git/worktrees` directory and fails in hardened lane sandboxes) and do not use `git stash`.
   - Depends on: E-01
-  - Expected outcome: All three cases pass in the lane. At the base commit, (a) and (b) fail on their `/.aw/records` assertions and (c) passes.
+  - Expected outcome: All three cases pass in the lane. Against unmodified `agent_workflows/install_wizard.py` at the base commit, (a) and (b) fail on their `/.aw/records` assertions and (c) passes.
   - Execution state: pending
 
-- [ ] E-03 Add one bullet to `CHANGELOG.md` under `## 2.0.0 (pending)`, next to the existing `- Fixed:` bullets, with no em or en dashes: `- Fixed: \`aw install\` with companion records storage now names the companion \`records/\` directory in its pre-write plan, instead of a \`.aw/records\` directory inside the companion that is never created.`
+- [ ] E-03 Add one bullet to `CHANGELOG.md` under `CHANGELOG.md#2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` (`## 2.0.0 (pending)`), next to the existing `- Fixed:` bullets, with no em or en dashes: `- Fixed: \`aw install\` with companion records storage now names the companion \`records/\` directory in its pre-write plan, instead of a \`.aw/records\` directory inside the companion that is never created.`
   - Depends on: E-01
   - Expected outcome: `CHANGELOG.md` gains exactly that bullet and no other change.
   - Execution state: pending
@@ -116,7 +116,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: paste the `python3 -m pytest -o addopts="" -v tests/test_install_wizard_companion_preview.py` output with three PASSED node ids for (a), (b), and (c), and the `pytestmark = pytest.mark.core` line. Paste the base commit sha and the base-worktree run showing (a) and (b) FAILED on assertions and (c) PASSED, plus the `git worktree remove` exit code. Paste the summary line and exit code of the neighbouring-suite run, the bare `python3 -m pytest` run (its `N passed` line), `make typecheck`, and `aw sanitize --agent`.
+  - Required evidence: paste the `python3 -m pytest -o addopts="" -v tests/test_install_wizard_companion_preview.py` output with three PASSED node ids for (a), (b), and (c), and the `pytestmark = pytest.mark.core` line. Paste the base commit sha and the unmodified-base run (pre-edit or `git archive <base-sha>` snapshot) showing (a) and (b) FAILED on assertions and (c) PASSED. Paste the summary line and exit code of the neighbouring-suite run, the bare `python3 -m pytest` run (its `N passed` line), `make typecheck`, and `aw sanitize --agent`.
   - Observed evidence:
   - Result: pending
 
@@ -130,4 +130,9 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-This plan must reach `approved` before execution. Execute inside an isolated worktree, commit only `Scope-Paths` files via `aw commit qw9i5p -- <paths>`, paste actual command output into each `V-*` Observed evidence block, and finalize via `aw ipd finalize qw9i5p`.
+Execution contract:
+- Approval and open questions: this plan must reach `approved` with all blocking open questions resolved before execution.
+- Scope fence: `scope_paths` (inspected via `aw show qw9i5p`) declares `agent_workflows/install_wizard.py`, `tests/test_install_wizard_companion_preview.py`, `CHANGELOG.md`, and this plan file. Any out-of-scope edit must be justified with `--scope-reason` and any unmodified declared path acknowledged with `--scope-ack` at finalize; stop only for genuinely unsafe conditions (such as an unresolvable concurrent-edit conflict or missing prerequisite symbols), not for a scope-boundary question.
+- Honesty and evidence: paste actual command output into each `V-*` Observed evidence block; never claim a test or check passed without running it.
+- Commits and push: execute inside an isolated worktree, commit only paths you modified via `aw commit qw9i5p -- <paths>`, and never push without an explicit human request.
+- Lifecycle transition: when run by a runner (`aw oc run` or `aw agy run`), leave finalization to the runner; when executed standalone outside a runner, run `aw ipd finalize qw9i5p` after all `E-*` items are `performed` and all `V-*` items are `pass`. Never hand-roll `git mv` to `.aw/records/plans/executed/`.
