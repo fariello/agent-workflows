@@ -42,7 +42,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Route non-canonical and unignored home-backend control state to AW_HOME
 
-- [ ] E-01 In `agent_workflows/ipd_lifecycle.py`, add `_aw_state_is_gitignored(anchor: Path) -> bool` and `home_state_project_root(repo_root: Path | str) -> Optional[Path]`, and update `control_state_dir(repo_root: Path | str, *parts: str | Path) -> Path`:
+- [x] E-01 In `agent_workflows/ipd_lifecycle.py`, add `_aw_state_is_gitignored(anchor: Path) -> bool` and `home_state_project_root(repo_root: Path | str) -> Optional[Path]`, and update `control_state_dir(repo_root: Path | str, *parts: str | Path) -> Path`:
   1. Implement `_aw_state_is_gitignored(anchor: Path) -> bool`:
      - If `(anchor / ".aw" / ".gitignore")` is a regular file, read its lines, strip whitespace, ignore blank lines and `#` comments, and check whether any line equals `"/state/"`, `"state/"`, `"/state"`, `"state"`, or `"*"` while no negation line (`"!/state"`, `"!/state/"`, `"!state"`, `"!state/"`) is present; if so, return `True` without spawning a subprocess.
      - Otherwise, if `(anchor / ".git").exists()`, run `_git(anchor, ["check-ignore", "-q", "--", ".aw/state/"])` and return `rc == 0` so root `.gitignore`, `.git/info/exclude`, nested `.aw/.gitignore` patterns, and global ignore rules are honored. Probe the `.aw/state/` directory itself (trailing slash), NOT a checkup-specific file: `control_state_dir` also serves `work/` (`work_cmd._work_dir`) and `suite-baselines/` (`runner_shared.suite_baseline_checkout_path`), so a narrower rule such as `/.aw/state/checkup/` must NOT count as protecting the whole state tree. Measured with git 2.43 in a scratch repository: with a root `.gitignore` of `/.aw/state/checkup/`, `git check-ignore -q -- .aw/state/checkup/last.json` exits 0 while `.aw/state/` and `.aw/state/work/x/l.json` exit 1; with `.aw/state/` or `.aw/state/*`, the `.aw/state/` probe exits 0.
@@ -61,20 +61,20 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   4. Leave `clean_delta_control_root` and `checkout_control_root` behavior unchanged so `agent_workflows/worktree_lease.py`, `agent_workflows/oc_runipd.py`, and `tests/test_clean_target_control_state.py` keep exact clean-delta-only semantics.
   - Depends on: none
   - Expected outcome: `control_state_dir` routes to `<AW_HOME>/projects/<project_id>/state/...` for clean-delta repositories, legacy `.agents/` repositories without canonical `.aw/` (including those with a stray `.aw/state/` directory), and explicitly configured `Backend: home` repositories whose `.aw/state/` is not gitignored, while preserving `<repo_root>/.aw/state/...` for tracked canonical `.aw/` repositories, `Backend: home` repositories whose `.aw/state/` is gitignored, and unconfigured `.aw/config/` fixtures.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Relativize Saved record display in checkup Command-Line Interface (CLI)
 
-- [ ] E-02 In `agent_workflows/checkup.py`, update `run_checkup_cli` and the `CHECKUP_STATE_REL` / `checkup_dir` documentation:
+- [x] E-02 In `agent_workflows/checkup.py`, update `run_checkup_cli` and the `CHECKUP_STATE_REL` / `checkup_dir` documentation:
   1. In `run_checkup_cli`, inside the `Saved record:` relativization `except Exception:` block, replace `ipd_lifecycle.clean_delta_control_root(Path(repo_root))` with `ipd_lifecycle.home_state_project_root(Path(repo_root))`. When `home_root is not None`, format `rel_record = f"<project home>/{rel_record_raw.relative_to(home_root).as_posix()}"` so legacy `.agents/` and unignored `Backend: home` repositories never print raw absolute machine paths.
   2. Update the comment on `CHECKUP_STATE_REL` and the docstring on `checkup_dir` to state that `control_state_dir` routes to `<AW_HOME>/projects/<project_id>/state/checkup` for clean-delta repositories, legacy `.agents/` repositories without canonical `.aw/`, and configured `Backend: home` repositories lacking gitignore protection for `.aw/state/`.
   - Depends on: E-01
   - Expected outcome: Running `aw checkup` in a legacy `.agents/` repository or an unignored `Backend: home` repository prints `Saved record: <project home>/state/checkup/last.json` with no absolute machine paths, while `checkup.checkup_dir`, `checkup.write_checkup_record`, `checkup.read_checkup_record`, and `checkup.checkup_lock_path` all resolve consistently through `control_state_dir`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Add behavioral outcome tests
 
-- [ ] E-03 Create `tests/test_checkup_legacy_state_routing.py` with behavioral tests (using zero `inspect`, `ast`, or source-regex checks against production code) using an isolated temporary `AW_HOME`, a stub `gh` executable, and a committed `.github/workflows/tests.yml` in test fixtures so the tests remain independent of local workflow pre-checks:
+- [x] E-03 Create `tests/test_checkup_legacy_state_routing.py` with behavioral tests (using zero `inspect`, `ast`, or source-regex checks against production code) using an isolated temporary `AW_HOME`, a stub `gh` executable, and a committed `.github/workflows/tests.yml` in test fixtures so the tests remain independent of local workflow pre-checks:
   1. **Legacy `.agents/` git repository (`aw checkup` end-to-end):** create a clean git repository with `.agents/workflows/index.md` committed and no `.aw/` directory; run `cli.main(["checkup", "--dir", str(repo)])` with captured stdout; assert exit code `0`, `<AW_HOME>/projects/<project_id>/state/checkup/last.json` exists and parses as valid JSON, `(repo / ".aw").exists()` is `False`, `git status --porcelain` is `""`, stdout contains `Saved record: <project home>/state/checkup/last.json` and contains neither `str(aw_home)` nor `str(repo)`, `checkup.read_checkup_record(repo)` returns the saved record (not `None`), and `doctor.inspect_repo(repo).evidence` contains an `Evidence` whose `key == "checkup"` and whose `value["record"]` is not `None` (`doctor.inspect_repo` reads the record through `checkup.read_checkup_record` and appends that evidence entry). Also assert that `ipd_lifecycle.control_state_dir(repo, "work", "wk0001")` and `ipd_lifecycle.control_state_dir(repo, "suite-baselines")` both resolve under `<AW_HOME>/projects/<project_id>/state/`, since `work_cmd._work_dir` and `runner_shared.suite_baseline_checkout_path` share the same accessor.
   2. **Linked worktree of a legacy `.agents/` repository:** attach a linked `git worktree` to the legacy `.agents/` repository; run `checkup.perform_checkup(lane)`; assert `checkup.checkup_dir(lane) == checkup.checkup_dir(repo)`, `last.json` is written under `AW_HOME`, and `git status --porcelain` is `""` in both `repo` and `lane`.
   3. **Legacy `.agents/` repository containing stray `.aw/state/`:** create an empty `.aw/state/` directory inside a legacy `.agents/` repository (no `.aw/system`, `.aw/records`, or `.aw/config`); assert `checkup.checkup_dir(repo)` still resolves under `<AW_HOME>/projects/<project_id>/state/checkup` rather than `<repo>/.aw/state/checkup`.
@@ -87,14 +87,14 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   6. **Tracked and unconfigured control cases:** verify that a canonical `.aw/` repository with `records_backend: "repository"` and `.aw/.gitignore`, and an unconfigured `.aw/config/` fixture without `project.json` (matching `tests/test_checkup.py::_init_repo`), both return `home_state_project_root(repo) is None` and `checkup.checkup_dir(repo) == repo / ".aw" / "state" / "checkup"`. Repeat the unconfigured `.aw/config/` case with a user-level global default: write `{"default_records_backend": "home"}` to `config.json` under the test's sandboxed user config directory (`agent_workflows.config.config_dir()`, which follows the `XDG_CONFIG_HOME` that `conftest.py` already sandboxes), and assert `home_state_project_root(repo) is None` and `checkup.checkup_dir(repo) == repo / ".aw" / "state" / "checkup"`, proving a `global_defaults` provenance does not trigger Condition B. Call `ipd_lifecycle.clear_checkout_control_root_cache()` in `setUp` and `tearDown` so a fresh fixture at a reused temporary path cannot read a cached answer.
   - Depends on: E-01, E-02
   - Expected outcome: Every test in `tests/test_checkup_legacy_state_routing.py` passes, and all existing tests in `tests/test_checkup.py`, `tests/test_clean_target_control_state.py`, `tests/test_red_ci_stop.py`, `tests/test_work_gate_severity.py`, `tests/test_work_begin_plan_path_outside_root.py`, `tests/test_resolve_plan_path_typed.py` (which writes in-repo `.aw/state/suite-baselines/` fixtures), and `tests/test_legacy_finalize.py` (which mixes `.agents/` and `.aw/` trees) remain green.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Validate suites and commit path-scoped changes
 
-- [ ] E-04 After the final edit, run the targeted pytest suites listed in `## Required tests / validation`, bare `python3 -m pytest`, `make typecheck`, `aw check all --agent`, and `aw sanitize --agent`, then commit only modified `scope_paths` files through `aw commit 53z4se -- agent_workflows/ipd_lifecycle.py agent_workflows/checkup.py tests/test_checkup_legacy_state_routing.py`.
+- [x] E-04 After the final edit, run the targeted pytest suites listed in `## Required tests / validation`, bare `python3 -m pytest`, `make typecheck`, `aw check all --agent`, and `aw sanitize --agent`, then commit only modified `scope_paths` files through `aw commit 53z4se -- agent_workflows/ipd_lifecycle.py agent_workflows/checkup.py tests/test_checkup_legacy_state_routing.py`.
   - Depends on: E-03
   - Expected outcome: All targeted suites, bare `python3 -m pytest`, `make typecheck`, `aw sanitize --agent`, and the path-scoped commit pass with zero errors, and `aw check all --agent` reports no new findings or regressions introduced by this plan.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -151,25 +151,327 @@ None.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste `git diff -- agent_workflows/ipd_lifecycle.py` showing `_aw_state_is_gitignored`, `home_state_project_root`, and the updated `control_state_dir` (with `clean_delta_control_root` and `checkout_control_root` unchanged), plus pasted `python3 -m pytest tests/test_checkup_legacy_state_routing.py tests/test_clean_target_control_state.py` output proving legacy `.agents/`, unignored `Backend: home`, ignored `Backend: home`, subtree-only ignore rule (`/.aw/state/checkup/`), user-level `default_records_backend` (no reroute), clean-delta, and tracked control routing all pass.
   - Observed evidence:
-  - Result: pending
+    `git diff -- agent_workflows/ipd_lifecycle.py`:
+    ```diff
+    diff --git a/agent_workflows/ipd_lifecycle.py b/agent_workflows/ipd_lifecycle.py
+    index 9735c4452..1bd74067a 100644
+    --- a/agent_workflows/ipd_lifecycle.py
+    +++ b/agent_workflows/ipd_lifecycle.py
+    @@ -485,15 +485,24 @@ _CONTROL_ROOT_CACHE: Dict[str, Path] = {}
+     # and a plain clear-on-overflow is adequate (no LRU bookkeeping for a cache this small).
+     _CONTROL_ROOT_CACHE_MAX = 256
 
-- [ ] V-02 validates E-02
+    +# Memoize _aw_state_is_gitignored(anchor) per resolved anchor so hot paths (checkup, aw work leases,
+    +# suite-baseline lookups) do not repeatedly spawn `git check-ignore` on the same checkout.
+    +_AW_STATE_GITIGNORED_CACHE: Dict[str, bool] = {}
+    +_AW_STATE_GITIGNORED_CACHE_MAX = 256
+    +
+    +_AW_STATE_IGNORE_POSITIVE = frozenset({"/state/", "state/", "/state", "state", "*"})
+    +_AW_STATE_IGNORE_NEGATION = frozenset({"!/state", "!/state/", "!state", "!state/"})
+    +
+
+     def clear_checkout_control_root_cache() -> None:
+    -    """Drop every memoized checkout->control-root entry (see :func:`checkout_control_root`).
+    +    """Drop every memoized checkout->control-root and state-gitignore entry.
+
+         Call this from a test fixture that creates a FRESH checkout or ``git worktree`` per case, so a
+         new tree at a previously-seen path cannot read the earlier tree's cached answer. Production code
+         should not need it: a checkout's control root does not move while the process runs.
+         """
+         _CONTROL_ROOT_CACHE.clear()
+    +    _AW_STATE_GITIGNORED_CACHE.clear()
+
+
+     def checkout_git_common_dir(start: Path) -> Optional[Path]:
+    @@ -658,18 +667,131 @@ def checkout_control_root(start: Path) -> Path:
+         return base / ".aw"
+
+
+    -def control_state_dir(repo_root: Path | str, *parts: str | Path) -> Path:
+    -    """Return the control state directory under the control root (IPD qk0ew6 E-06).
+    +def _aw_state_is_gitignored(anchor: Path) -> bool:
+    +    """Return True if ``.aw/state/`` is gitignored under ``anchor``.
+
+    -    For clean-delta repositories, resolves to clean_delta_control_root(repo_root) / 'state' / parts
+    -    (<AW_HOME>/projects/<project_id>/state/...).
+    -    For all other repositories, resolves to repo_root / '.aw' / 'state' / parts byte-identically
+    -    (deliberately NOT collapsed to the main checkout for tracked lanes).
+    +    Inspects ``anchor / ".aw" / ".gitignore"`` directly first to avoid spawning a subprocess on the
+    +    common case, then falls back to ``git check-ignore -q -- .aw/state/`` when ``anchor / ".git"``
+    +    exists so root ``.gitignore``, ``.git/info/exclude``, nested ``.aw/.gitignore`` patterns, and
+    +    global ignore rules are honored. Probes the ``.aw/state/`` directory itself (trailing slash) so
+    +    a subtree-only rule such as ``/.aw/state/checkup/`` does not count as protecting the entire
+    +    runtime state tree. Memoized per resolved ``anchor`` and cleared by
+    +    :func:`clear_checkout_control_root_cache`. Total: catches ``OSError`` and returns ``False``.
+    +    """
+    +    try:
+    +        try:
+    +            key = str(anchor.resolve())
+    +        except OSError:
+    +            key = ""
+    +        if key:
+    +            cached = _AW_STATE_GITIGNORED_CACHE.get(key)
+    +            if cached is not None:
+    +                return cached
+    +
+    +        result = False
+    +        aw_gitignore = anchor / ".aw" / ".gitignore"
+    +        if aw_gitignore.is_file():
+    +            raw_lines = aw_gitignore.read_text(
+    +                encoding="utf-8", errors="replace"
+    +            ).splitlines()
+    +            has_positive = False
+    +            has_negation = False
+    +            for raw in raw_lines:
+    +                line = raw.strip()
+    +                if not line or line.startswith("#"):
+    +                    continue
+    +                if line in _AW_STATE_IGNORE_POSITIVE:
+    +                    has_positive = True
+    +                elif line in _AW_STATE_IGNORE_NEGATION:
+    +                    has_negation = True
+    +            if has_positive and not has_negation:
+    +                result = True
+    +
+    +        if not result and (anchor / ".git").exists():
+    +            rc, _out, _err = _git(anchor, ["check-ignore", "-q", "--", ".aw/state/"])
+    +            result = rc == 0
+    +
+    +        if key:
+    +            if len(_AW_STATE_GITIGNORED_CACHE) >= _AW_STATE_GITIGNORED_CACHE_MAX:
+    +                _AW_STATE_GITIGNORED_CACHE.clear()
+    +            _AW_STATE_GITIGNORED_CACHE[key] = result
+    +        return result
+    +    except OSError:
+    +        return False
+    +
+    +
+    +def home_state_project_root(repo_root: Path | str) -> Optional[Path]:
+    +    """Return ``<AW_HOME>/projects/<project_id>`` when runtime state must route to AW_HOME.
+    +
+    +    Routes runtime control state under ``AW_HOME`` when any of three conditions holds
+    +    (IPD 53z4se, backlog 2vj8w3):
+    +    1. The repository is a clean-delta checkout (:func:`clean_delta_control_root` is not ``None``).
+    +    2. The primary checkout has a legacy ``.agents/`` layout without a canonical ``.aw/`` layout.
+    +    3. The primary checkout explicitly configures ``records_backend == "home"`` (from
+    +       ``project_durable_config`` or ``machine_local_binding``) and ``.aw/state/`` is not
+    +       gitignored.
+    +
+    +    Returns ``None`` for all other repositories and for non-existent paths. Total: catches
+    +    ``OSError``, ``ValueError``, ``RuntimeError``, and ``ProjectContextError``.
+         """
+         root = Path(repo_root)
+         cd_root = clean_delta_control_root(root)
+         if cd_root is not None:
+    -        base = cd_root / "state"
+    +        return cd_root
+    +    if not root.is_dir():
+    +        return None
+    +    from agent_workflows import project_context
+    +    from agent_workflows.project_schema import PrecedenceLevel, RecordsBackend
+    +
+    +    try:
+    +        anchor = project_context.checkout_main_root(root) or root
+    +        has_aw_layout = project_context._is_project_marker(anchor / ".aw")
+    +        has_legacy_agents = project_context._is_project_marker(
+    +            anchor / ".agents", legacy=True
+    +        )
+    +        if not has_aw_layout and has_legacy_agents:
+    +            ctx = project_context.resolve_project_context(target_repo=str(anchor))
+    +            return Path(ctx.effective_aw_home) / "projects" / ctx.project_id
+    +
+    +        ctx = project_context.resolve_project_context(target_repo=str(anchor))
+    +        rec_prov = ctx.provenance.get("records_backend")
+    +        rec_source = (
+    +            rec_prov.get("source")
+    +            if isinstance(rec_prov, dict)
+    +            else getattr(rec_prov, "source", None)
+    +        )
+    +        if (
+    +            ctx.records_backend == RecordsBackend.HOME.value
+    +            and rec_source
+    +            in (
+    +                PrecedenceLevel.PROJECT_DURABLE_CONFIG.value,
+    +                PrecedenceLevel.MACHINE_LOCAL_BINDING.value,
+    +            )
+    +            and not _aw_state_is_gitignored(anchor)
+    +        ):
+    +            return Path(ctx.effective_aw_home) / "projects" / ctx.project_id
+    +        return None
+    +    except (OSError, ValueError, RuntimeError, project_context.ProjectContextError):
+    +        return None
+    +
+    +
+    +def control_state_dir(repo_root: Path | str, *parts: str | Path) -> Path:
+    +    """Return the control state directory for runtime state (IPD qk0ew6 E-06, IPD 53z4se E-01).
+    +
+    +    Routes to ``<AW_HOME>/projects/<project_id>/state/...`` via :func:`home_state_project_root`
+    +    for:
+    +    - clean-delta repositories,
+    +    - legacy ``.agents/`` repositories without a canonical ``.aw/`` layout, and
+    +    - explicitly configured ``Backend: home`` repositories (``project_durable_config`` or
+    +      ``machine_local_binding``) whose ``.aw/state/`` directory is not gitignored.
+    +
+    +    For all other repositories, resolves to ``repo_root / '.aw' / 'state' / parts``
+    +    byte-identically (deliberately NOT collapsed to the main checkout for tracked lanes).
+    +    """
+    +    root = Path(repo_root)
+    +    home_root = home_state_project_root(root)
+    +    if home_root is not None:
+    +        base = home_root / "state"
+         else:
+             base = root / ".aw" / "state"
+         if parts:
+    ```
+    `python3 -m pytest tests/test_checkup_legacy_state_routing.py tests/test_clean_target_control_state.py`:
+    ```text
+    ..................                                                       [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    18 passed in 5.96s
+    ```
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: Paste `git diff -- agent_workflows/checkup.py` showing `run_checkup_cli` relativizing `Saved record:` via `ipd_lifecycle.home_state_project_root` and updated docstrings, plus pasted `python3 -m pytest tests/test_checkup_legacy_state_routing.py tests/test_checkup.py` output proving `Saved record: <project home>/state/checkup/last.json` is emitted without machine paths and existing checkup tests remain green.
   - Observed evidence:
-  - Result: pending
+    `git diff -- agent_workflows/checkup.py`:
+    ```diff
+    diff --git a/agent_workflows/checkup.py b/agent_workflows/checkup.py
+    index c1cbc391a..7f43f9b86 100644
+    --- a/agent_workflows/checkup.py
+    +++ b/agent_workflows/checkup.py
+    @@ -29,7 +29,10 @@ from agent_workflows import platform_lock
+     # Paths and Record Storage (E-01)
+     # --------------------------------------------------------------------------------------
 
-- [ ] V-03 validates E-03
+    -# The in-repo checkup state directory layout. For clean-delta repositories, routed via control_state_dir.
+    +# The default in-repo checkup state directory layout. Routed via control_state_dir to
+    +# <AW_HOME>/projects/<project_id>/state/checkup for clean-delta repositories, legacy .agents/
+    +# repositories without canonical .aw/, and configured Backend: home repositories lacking
+    +# gitignore protection for .aw/state/.
+     CHECKUP_STATE_REL = Path(".aw") / "state" / "checkup"
+     CHECKUP_RECORD_FILENAME = "last.json"
+     CHECKUP_LOCK_FILENAME = "lock"
+    @@ -38,8 +41,10 @@ CHECKUP_LOCK_FILENAME = "lock"
+     def checkup_dir(repo_root: Path | str) -> Path:
+         """Return the checkup state directory under the primary checkout.
+
+    -    For clean-delta repositories, routed via ipd_lifecycle.control_state_dir under AW_HOME
+    -    (IPD qk0ew6 E-06).
+    +    Delegates to :func:`agent_workflows.ipd_lifecycle.control_state_dir`, which routes to
+    +    ``<AW_HOME>/projects/<project_id>/state/checkup`` for clean-delta repositories, legacy
+    +    ``.agents/`` repositories without canonical ``.aw/``, and configured ``Backend: home``
+    +    repositories lacking gitignore protection for ``.aw/state/`` (IPD qk0ew6 E-06, IPD 53z4se).
+         """
+         from agent_workflows import ipd_lifecycle
+         from agent_workflows.runner_shared import runs_repo_root
+    @@ -953,6 +958,7 @@ def run_checkup_cli(
+             print(f"    Note: {slow.get('reason')}")
+
+         rel_record_raw = checkup_record_path(repo_root)
+    +    rel_record: Path | str
+         try:
+             from agent_workflows.runner_shared import runs_repo_root
+
+    @@ -962,9 +968,11 @@ def run_checkup_cli(
+             try:
+                 from agent_workflows import ipd_lifecycle
+
+    -            cd_root = ipd_lifecycle.clean_delta_control_root(Path(repo_root))
+    -            if cd_root is not None:
+    -                rel_record = f"<project home>/{rel_record_raw.relative_to(cd_root)}"
+    +            home_root = ipd_lifecycle.home_state_project_root(Path(repo_root))
+    +            if home_root is not None:
+    +                rel_record = (
+    +                    f"<project home>/{rel_record_raw.relative_to(home_root).as_posix()}"
+    +                )
+             except Exception:
+                 pass
+         print(f"  Saved record: {rel_record}")
+    ```
+    `python3 -m pytest tests/test_checkup_legacy_state_routing.py tests/test_checkup.py`:
+    ```text
+    ...........................                                              [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    27 passed in 3.39s
+    ```
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: Paste full `python3 -m pytest tests/test_checkup_legacy_state_routing.py` output showing all six behavioral test groups pass with zero failures, plus `rg -n "^(import|from) (inspect|ast)\b" tests/test_checkup_legacy_state_routing.py` returning exit 1 (no code-pinning imports).
   - Observed evidence:
-  - Result: pending
+    `python3 -m pytest tests/test_checkup_legacy_state_routing.py`:
+    ```text
+    .........                                                                [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    9 passed in 2.18s
+    ```
+    `rg -n "^(import|from) (inspect|ast)\b" tests/test_checkup_legacy_state_routing.py; echo "EXIT:$?"`:
+    ```text
+    EXIT:1
+    ```
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: Paste full outputs of targeted `python3 -m pytest`, bare `python3 -m pytest`, `make typecheck`, `aw check all --agent`, `aw sanitize --agent`, and `git show --stat HEAD` after `aw commit 53z4se -- agent_workflows/ipd_lifecycle.py agent_workflows/checkup.py tests/test_checkup_legacy_state_routing.py`, confirming zero failures on pytest/typecheck/sanitize, no new findings or regressions introduced by this plan in `aw check all --agent`, and only `scope_paths` files (`.aw/records/meta/53z4se.jsonl`) in the commit.
   - Observed evidence:
-  - Result: pending
+    Targeted `python3 -m pytest tests/test_checkup_legacy_state_routing.py tests/test_checkup.py tests/test_clean_target_control_state.py tests/test_red_ci_stop.py tests/test_work_gate_severity.py tests/test_work_begin_plan_path_outside_root.py tests/test_resolve_plan_path_typed.py tests/test_legacy_finalize.py`:
+    ```text
+    ........................................................................ [ 59%]
+    .................................................                        [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    WARNING: 1 test(s) exceeded 2s and are not listed in tests/slow_allowlist.txt:
+        2.08s  tests/test_red_ci_stop.py::test_case_d_exempt_set_runs_and_mixed_queue_refused
+    121 passed in 18.90s
+    ```
+    Bare `python3 -m pytest`:
+    ```text
+    NOTE: 9105 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    WARNING: 3 test(s) exceeded 2s and are not listed in tests/slow_allowlist.txt:
+        3.51s  tests/test_notify_cli.py::test_listen_lifecycle_and_answering
+        2.25s  tests/test_fixture_codemod.py::FixtureCodemodDryRunAndIdempotenceTests::test_case_f_second_apply_is_idempotent_and_changes_nothing
+        2.02s  tests/test_attributable_typecheck.py::LaneIntegrationTypecheckTests::test_lane_branched_from_a_red_main_is_NOT_refused_for_mains_error
+    3121 passed, 1 skipped, 11 warnings in 82.99s (0:01:22)
+    ```
+    `make typecheck`:
+    ```text
+    python3 -m mypy agent_workflows
+    agent_workflows/cli.py:1143: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+    Success: no issues found in 235 source files
+    ```
+    `aw sanitize --agent`:
+    ```json
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11281,"findings":0,"evidence":["leak-scan"],"next":null}
+    ```
+    `aw check all --agent` (after commit; zero findings for 53z4se or any modified/created file; all 59 findings are pre-existing in unrelated artifacts):
+    ```json
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"findings","exit":1,"verified":true,"complete":true,"target":"all","findings":59,"findings_by_severity":{"error":12,"warning":2,"info":45},"evidence":["inventory","rules"]}
+    ```
+    `git show --stat HEAD` after `aw commit 53z4se -- agent_workflows/ipd_lifecycle.py agent_workflows/checkup.py tests/test_checkup_legacy_state_routing.py`:
+    ```text
+    commit e5d64f3aed627bb6e75a95b7666e6e3839c1dc03 (HEAD -> aw/lane/53z4se)
+    Author: Gabriele Fariello <gabriele.fariello@gmail.com>
+    Date:   Fri Dec 4 14:29:40 2026 -0500
+
+        fix(state): route control_state_dir to AW_HOME for legacy .agents and unignored home-backend repos (53z4se)
+
+        AW-Run: run-20261204T190346Z-3472853
+        AW-Item: 53z4se
+        AW-Runner: aw agy run
+
+     agent_workflows/checkup.py                 |  20 +-
+     agent_workflows/ipd_lifecycle.py           | 138 +++++++++++-
+     tests/test_checkup_legacy_state_routing.py | 331 +++++++++++++++++++++++++++++
+     3 files changed, 475 insertions(+), 14 deletions(-)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
