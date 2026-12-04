@@ -2,3 +2,4 @@
 {"actor":{"tool":"aw ipd authoring"},"append":2,"at":"2026-12-04T03:54:34.966397+00:00","fields":{"highest_e_allocated":"05","scope_paths":["agent_workflows/artifact_meta.py","tests/test_artifact_meta_body_cache.py"]},"message":"Set highest_e_allocated and concrete scope_paths for 0da2wl","op":"set","seq":2,"v":1}
 {"actor":{"tool":"aw set"},"append":3,"at":"2026-12-04T03:55:23.220557+00:00","fields":{"item_dependencies":"executed:9pjh3j, executed:s61ic0"},"op":"set","seq":3,"v":1}
 {"actor":{"tool":"aw set"},"append":3,"at":"2026-12-04T03:55:23.220557+00:00","message":"Gate Order 01 on sibling metastore perf plans s61ic0 and 9pjh3j","op":"note","seq":4,"v":1}
+{"actor":{"tool":"aw set"},"append":5,"at":"2026-12-04T03:56:57.327050+00:00","from":"draft","message":"Author review-ready child IPDs for Set attdbperf from backlog mt4ddz","op":"transition","seq":5,"to":"to-review","v":1}

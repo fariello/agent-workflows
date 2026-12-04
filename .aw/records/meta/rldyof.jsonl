@@ -2,3 +2,4 @@
 {"actor":{"tool":"aw ipd authoring"},"append":2,"at":"2026-12-04T03:54:35.641412+00:00","fields":{"highest_e_allocated":"05","scope_paths":["agent_workflows/plan_readiness.py","agent_workflows/research_index.py","tests/test_staleness_and_research_perf.py"]},"message":"Set highest_e_allocated and concrete scope_paths for rldyof","op":"set","seq":2,"v":1}
 {"actor":{"tool":"aw set"},"append":3,"at":"2026-12-04T03:55:37.646863+00:00","fields":{"item_dependencies":"executed:0da2wl"},"op":"set","seq":3,"v":1}
 {"actor":{"tool":"aw set"},"append":3,"at":"2026-12-04T03:55:37.646863+00:00","message":"Gate Order 02 on Order 01 (0da2wl)","op":"note","seq":4,"v":1}
+{"actor":{"tool":"aw set"},"append":5,"at":"2026-12-04T03:57:00.069276+00:00","from":"draft","message":"Author review-ready child IPDs for Set attdbperf from backlog mt4ddz","op":"transition","seq":5,"to":"to-review","v":1}
