@@ -12,6 +12,7 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -19,6 +20,8 @@ from contextlib import ExitStack, redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 from typing import Any
+
+import pytest
 
 from agent_workflows import artifact_meta as _meta
 from agent_workflows import attention as att
@@ -4601,3 +4604,153 @@ class SelectorDirectIdentityVisibilityTests(unittest.TestCase):
             self.assertIn("aaa111", table)
             self.assertIn("bbb222", table)
             self.assertNotIn("ccc333", table)
+
+
+@pytest.mark.core
+class AttentionOrderByGitAndStatTimestampsTests(unittest.TestCase):
+    """Covers bzsoai E-03/E-04: attention.sort_items(..., order_by='mtime'|'ctime') uses
+    selectors.batched_artifact_timestamps, sorts missing paths last, handles non-git stat
+    fallback, and resolves cleanly when repo_root=None."""
+
+    def _git(
+        self, repo: Path, args: list[str], *, env_extra: dict[str, str] | None = None
+    ) -> None:
+        env = os.environ.copy()
+        for key in list(env):
+            if key.startswith("GIT_"):
+                del env[key]
+        if env_extra:
+            env.update(env_extra)
+        subprocess.run(
+            ["git", *args],
+            cwd=str(repo),
+            env=env,
+            check=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+        )
+
+    def _commit_at(self, repo: Path, iso_utc: str, message: str) -> None:
+        self._git(
+            repo,
+            ["commit", "-m", message],
+            env_extra={"GIT_AUTHOR_DATE": iso_utc, "GIT_COMMITTER_DATE": iso_utc},
+        )
+
+    def test_sort_by_mtime_and_ctime_matches_batched_artifact_timestamps(self) -> None:
+        from agent_workflows import selectors as sel
+
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            self._git(repo, ["init"])
+            self._git(repo, ["config", "user.email", "test@example.com"])
+            self._git(repo, ["config", "user.name", "Test User"])
+            self._git(repo, ["config", "commit.gpgsign", "false"])
+
+            pending = repo / ".aw" / "records" / "plans" / "pending"
+            executed = repo / ".aw" / "records" / "plans" / "executed"
+            pending.mkdir(parents=True)
+            executed.mkdir(parents=True)
+
+            # Plan A: created earliest (Jan), renamed via git mv latest (Mar).
+            a_p = pending / "20260101-s-01-aaa111-a.ipd.md"
+            a_e = executed / "20260101-s-01-aaa111-a.ipd.md"
+            a_p.write_text(
+                "# IPD: Plan A\n\nContent for git rename detection.\n", encoding="utf-8"
+            )
+            self._git(repo, ["add", str(a_p.relative_to(repo))])
+            self._commit_at(repo, "2026-01-01T12:00:00Z", "add A")
+
+            # Plan B: created middle (Feb), untouched after.
+            b_p = pending / "20260201-s-02-bbb222-b.ipd.md"
+            b_p.write_text("# IPD: Plan B\n", encoding="utf-8")
+            self._git(repo, ["add", str(b_p.relative_to(repo))])
+            self._commit_at(repo, "2026-02-01T12:00:00Z", "add B")
+
+            # Rename Plan A in Mar -> A has oldest ctime (Jan) and newest mtime (Mar).
+            self._git(
+                repo, ["mv", str(a_p.relative_to(repo)), str(a_e.relative_to(repo))]
+            )
+            self._commit_at(repo, "2026-03-01T12:00:00Z", "mv A")
+
+            # Invert filesystem mtimes to prove git history timestamps govern sort order.
+            os.utime(a_e, (1600000000, 1600000000))
+            os.utime(b_p, (1750000000, 1750000000))
+
+            rel_a = a_e.relative_to(repo).as_posix()
+            rel_b = b_p.relative_to(repo).as_posix()
+            rel_missing = (
+                ".aw/records/plans/pending/20260101-s-03-ccc333-missing.ipd.md"
+            )
+
+            items = [
+                att.Item("ccc333", rel_missing, "plans", "draft", A.READY, None, None),
+                att.Item("bbb222", rel_b, "plans", "draft", A.READY, None, None),
+                att.Item("aaa111", rel_a, "plans", "executed", A.DONE, None, None),
+            ]
+
+            times = sel.batched_artifact_timestamps(repo, [it.path for it in items])
+            self.assertGreater(times[rel_a].modified, times[rel_b].modified)
+            self.assertGreater(times[rel_b].created, times[rel_a].created)
+            self.assertNotIn(rel_missing, times)
+
+            by_mtime = att.sort_items(items, order_by="mtime", repo_root=repo)
+            self.assertEqual([it.id for it in by_mtime], ["aaa111", "bbb222", "ccc333"])
+
+            by_ctime = att.sort_items(items, order_by="ctime", repo_root=repo)
+            self.assertEqual([it.id for it in by_ctime], ["bbb222", "aaa111", "ccc333"])
+
+            # Verify repo_root=None resolves cleanly from cwd inside the repo.
+            old_cwd = Path.cwd()
+            try:
+                os.chdir(repo)
+                by_mtime_none = att.sort_items(items, order_by="mtime", repo_root=None)
+                self.assertEqual(
+                    [it.id for it in by_mtime_none], ["aaa111", "bbb222", "ccc333"]
+                )
+            finally:
+                os.chdir(old_cwd)
+
+    def test_sort_by_mtime_in_non_git_dir_uses_stat_and_puts_missing_last(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            plans = root / ".aw" / "records" / "plans" / "pending"
+            plans.mkdir(parents=True)
+            older = plans / "20260101-s-01-aaa111-older.ipd.md"
+            newer = plans / "20260101-s-02-bbb222-newer.ipd.md"
+            older.write_text("# older\n", encoding="utf-8")
+            newer.write_text("# newer\n", encoding="utf-8")
+            os.utime(older, (1700000000, 1700000000))
+            os.utime(newer, (1710000000, 1710000000))
+
+            items = [
+                att.Item(
+                    "ccc333",
+                    ".aw/records/plans/pending/missing.ipd.md",
+                    "plans",
+                    "draft",
+                    A.READY,
+                    None,
+                    None,
+                ),
+                att.Item(
+                    "aaa111",
+                    older.relative_to(root).as_posix(),
+                    "plans",
+                    "draft",
+                    A.READY,
+                    None,
+                    None,
+                ),
+                att.Item(
+                    "bbb222",
+                    newer.relative_to(root).as_posix(),
+                    "plans",
+                    "draft",
+                    A.READY,
+                    None,
+                    None,
+                ),
+            ]
+            ordered = att.sort_items(items, order_by="mtime", repo_root=root)
+            self.assertEqual([it.id for it in ordered], ["bbb222", "aaa111", "ccc333"])

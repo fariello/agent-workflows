@@ -53,12 +53,30 @@ explicitly could not override."""
 
 from __future__ import annotations
 
+import argparse
+import calendar
 import contextlib
 import os
 import posixpath
 import re
+import stat
+import subprocess
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, FrozenSet, List, NamedTuple, Optional, Sequence, Tuple
+from typing import (
+    Any,
+    Collection,
+    Dict,
+    FrozenSet,
+    List,
+    Mapping,
+    NamedTuple,
+    Optional,
+    Sequence,
+    Tuple,
+    TypeVar,
+)
 
 from agent_workflows import artifact_core as _core
 from agent_workflows import artifact_naming as _naming
@@ -2180,3 +2198,1240 @@ def resolve_tokens_across_types(
         by_token=by_token,
         used_sqlite=False,
     )
+
+
+# ----------------------------------------------------------------------------------------------
+# Shared normalized artifact-selector spec, flag builder, date/time expressions, batched
+# git/history timestamp engine, and record predicate filter (spec `ogd2nv` R-01..R-04, IPD bzsoai).
+# ----------------------------------------------------------------------------------------------
+
+TYPE_ALIASES: dict[str, str] = {
+    "plan": "plans",
+    "plans": "plans",
+    "ipd": "plans",
+    "spec": "specs",
+    "specs": "specs",
+    "backlog": "backlog",
+    "bk": "backlog",
+    "research": "research",
+    "survey": "research",
+    "findings": "research",
+    "release": "releases",
+    "releases": "releases",
+    "roadmap": "roadmaps",
+    "roadmaps": "roadmaps",
+    "walkthrough": "walkthroughs",
+    "walkthroughs": "walkthroughs",
+    "walkthr": "walkthroughs",
+    "prompt": "prompts",
+    "prompts": "prompts",
+    "prompt-library": "prompts",
+    "comms": "comms",
+    "actions": "actions",
+}
+
+
+def parse_type_filters(raw_types: Sequence[str] | None) -> set[str]:
+    """Parse a sequence of type arguments (supporting comma-separated strings and repeated flags)
+    into a set of normalized canonical tree names (e.g. 'plans', 'specs', 'backlog').
+    """
+    if not raw_types:
+        return set()
+    result: set[str] = set()
+    for raw in raw_types:
+        if not raw:
+            continue
+        parts = [p.strip().lower() for p in raw.split(",") if p.strip()]
+        for p in parts:
+            canonical = TYPE_ALIASES.get(p, p)
+            result.add(canonical)
+    return result
+
+
+def parse_filter_tokens(raw_values: Sequence[str] | None) -> set[str]:
+    """Parse a sequence of filter arguments (supporting comma-separated strings and repeated flags)
+    into a set of normalized lowercase tokens.
+    """
+    if not raw_values:
+        return set()
+    result: set[str] = set()
+    for raw in raw_values:
+        if not raw:
+            continue
+        parts = [p.strip().lower() for p in str(raw).split(",") if p.strip()]
+        result.update(parts)
+    return result
+
+
+def parse_status_filters(raw_statuses: Sequence[str] | None) -> set[str]:
+    """Parse status filter arguments, normalizing hyphens and underscores."""
+    tokens = parse_filter_tokens(raw_statuses)
+    result: set[str] = set()
+    for t in tokens:
+        result.add(t)
+        if "_" in t:
+            result.add(t.replace("_", "-"))
+        elif "-" in t:
+            result.add(t.replace("-", "_"))
+    return result
+
+
+# Read-side priority aliases normalized at the parse boundary (attcor `rkn8ya` E-06).
+_PRIORITY_FILTER_ALIASES: dict[str, str] = {"med": "medium"}
+
+
+def parse_priority_filters(raw_priorities: Sequence[str] | None) -> set[str]:
+    """Parse priority filter arguments, normalizing read-side aliases (e.g. `med` -> `medium`)."""
+    tokens = parse_filter_tokens(raw_priorities)
+    return {_PRIORITY_FILTER_ALIASES.get(t, t) for t in tokens}
+
+
+def parse_readiness_filters(raw_readiness: Sequence[str] | None) -> set[str]:
+    """Parse readiness filter arguments, normalizing hyphens and underscores."""
+    tokens = parse_filter_tokens(raw_readiness)
+    result: set[str] = set()
+    for t in tokens:
+        result.add(t)
+        if "_" in t:
+            result.add(t.replace("_", "-"))
+        elif "-" in t:
+            result.add(t.replace("-", "_"))
+    return result
+
+
+def matches_status(it: Any, status_filters: Collection[str]) -> bool:
+    """Return True if record matches any of the given status filters."""
+    if not status_filters:
+        return True
+    ns = (getattr(it, "native_status", None) or "").lower()
+    ac = (getattr(it, "attention_class", None) or "").lower()
+    candidates = (
+        ns,
+        ns.replace("_", "-"),
+        ns.replace("-", "_"),
+        ac,
+        ac.replace("_", "-"),
+        ac.replace("-", "_"),
+    )
+    return any(c in status_filters for c in candidates)
+
+
+def matches_priority(it: Any, priority_filters: Collection[str]) -> bool:
+    """Return True if record matches any of the given priority filters."""
+    if not priority_filters:
+        return True
+    p = (getattr(it, "priority", None) or "").lower()
+    if not p or p == "-":
+        return "-" in priority_filters or "none" in priority_filters
+    return p in priority_filters
+
+
+def matches_readiness(it: Any, readiness_filters: Collection[str]) -> bool:
+    """Return True if record matches any of the given readiness filters."""
+    if not readiness_filters:
+        return True
+    r = (getattr(it, "readiness", None) or "").lower()
+    if not r or r == "-":
+        return "-" in readiness_filters or "none" in readiness_filters
+    r_norm = r.replace("_", "-")
+    for tok in readiness_filters:
+        tok_norm = tok.replace("_", "-")
+        if tok_norm in (r, r_norm):
+            return True
+    return False
+
+
+_DATE_YYYYMMDD_RE = re.compile(r"^(\d{4})(\d{2})(\d{2})$")
+_DATE_ISO_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
+_DATE_YYYYMM_RE = re.compile(r"^(\d{4})(\d{2})$")
+_DATE_ISO_YM_RE = re.compile(r"^(\d{4})-(\d{2})$")
+_DATE_YYYY_RE = re.compile(r"^(\d{4})$")
+_RELATIVE_TIME_RE = re.compile(r"^([+-]?\d+)([A-Za-z]+)$")
+_LEADING_YYYYMMDD_RE = re.compile(r"^(\d{8})(?:-|$)")
+
+
+def _local_midnight(day: date) -> datetime:
+    """Return an aware datetime at 00:00:00 on ``day`` in the local time zone."""
+    try:
+        return datetime(day.year, day.month, day.day).astimezone()
+    except (OverflowError, OSError, ValueError):
+        return datetime(day.year, day.month, day.day, tzinfo=timezone.utc)
+
+
+def _parse_date_atom(atom: str, *, orig: str, kind: str) -> Tuple[date, date]:
+    """Parse one calendar date or prefix atom into an inclusive ``(start_day, end_day)`` pair."""
+    s = atom.strip()
+    m = _DATE_YYYYMMDD_RE.match(s) or _DATE_ISO_RE.match(s)
+    if m:
+        try:
+            d = date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        except ValueError as exc:
+            raise ValueError(f"invalid {kind} expression {orig!r}") from exc
+        return d, d
+
+    m = _DATE_YYYYMM_RE.match(s) or _DATE_ISO_YM_RE.match(s)
+    if m:
+        try:
+            y, mo = int(m.group(1)), int(m.group(2))
+            last_day = calendar.monthrange(y, mo)[1]
+            return date(y, mo, 1), date(y, mo, last_day)
+        except ValueError as exc:
+            raise ValueError(f"invalid {kind} expression {orig!r}") from exc
+
+    m = _DATE_YYYY_RE.match(s)
+    if m:
+        try:
+            y = int(m.group(1))
+            return date(y, 1, 1), date(y, 12, 31)
+        except ValueError as exc:
+            raise ValueError(f"invalid {kind} expression {orig!r}") from exc
+
+    raise ValueError(f"invalid {kind} expression {orig!r}")
+
+
+@dataclass(frozen=True)
+class DateExpr:
+    """Parsed calendar-date expression for filename-date filtering (`-d`/`--date`)."""
+
+    raw: str
+    start: Optional[date]
+    end: Optional[date]  # inclusive calendar date
+    always_false: bool = False
+
+    def matches(self, value: date) -> bool:
+        if self.always_false:
+            return False
+        if self.start is not None and value < self.start:
+            return False
+        if self.end is not None and value > self.end:
+            return False
+        return True
+
+
+@dataclass(frozen=True)
+class TimeExpr:
+    """Parsed timestamp expression for `--modified-time` and `--created-time` filtering."""
+
+    raw: str
+    start_day: Optional[date] = None
+    end_day: Optional[date] = None  # inclusive local calendar day
+    relative: Optional[timedelta] = None
+    always_false: bool = False
+
+    def matches(self, ts: datetime, *, now: Optional[datetime] = None) -> bool:
+        if self.always_false:
+            return False
+        aware_ts = ts if ts.tzinfo is not None else ts.astimezone()
+        if self.relative is not None:
+            ref_now = now if now is not None else datetime.now(timezone.utc)
+            if ref_now.tzinfo is None:
+                ref_now = ref_now.astimezone()
+            return aware_ts >= (ref_now - self.relative)
+        if self.start_day is not None and aware_ts < _local_midnight(self.start_day):
+            return False
+        if self.end_day is not None and self.end_day < date.max:
+            if aware_ts >= _local_midnight(self.end_day + timedelta(days=1)):
+                return False
+        return True
+
+
+def _parse_calendar_bounds(
+    token: str, *, orig: str, kind: str
+) -> Tuple[Optional[date], Optional[date], bool]:
+    """Parse exact date, prefix, range (`A..B`, `A..`, `..B`), or comparator (`>=`, `<=`, `>`, `<`).
+
+    Returns ``(start_day_inclusive, end_day_inclusive, always_false)``.
+    """
+    for op in (">=", "<=", ">", "<"):
+        if token.startswith(op):
+            rest = token[len(op) :].strip()
+            if not rest:
+                raise ValueError(f"invalid {kind} expression {orig!r}")
+            a_start, a_end = _parse_date_atom(rest, orig=orig, kind=kind)
+            if op == ">=":
+                return a_start, None, False
+            if op == "<=":
+                return None, a_end, False
+            if op == "<":
+                if a_start == date.min:
+                    return None, None, True
+                return None, a_start - timedelta(days=1), False
+            # op == ">"
+            if a_end == date.max:
+                return None, None, True
+            return a_end + timedelta(days=1), None, False
+
+    if ".." in token:
+        parts = token.split("..")
+        if len(parts) != 2:
+            raise ValueError(f"invalid {kind} expression {orig!r}")
+        left_s, right_s = parts[0].strip(), parts[1].strip()
+        if not left_s and not right_s:
+            raise ValueError(f"invalid {kind} expression {orig!r}: empty range")
+        start_day: Optional[date] = None
+        end_day: Optional[date] = None
+        if left_s:
+            start_day, _ = _parse_date_atom(left_s, orig=orig, kind=kind)
+        if right_s:
+            _, end_day = _parse_date_atom(right_s, orig=orig, kind=kind)
+        if start_day is not None and end_day is not None and start_day > end_day:
+            raise ValueError(f"invalid {kind} expression {orig!r}: inverted range")
+        return start_day, end_day, False
+
+    a_start, a_end = _parse_date_atom(token, orig=orig, kind=kind)
+    return a_start, a_end, False
+
+
+def parse_date_expr(expr: str) -> DateExpr:
+    """Parse a filename-date filter expression (no relative windows)."""
+    orig = str(expr)
+    tok = orig.strip()
+    if not tok:
+        raise ValueError(f"invalid date expression {orig!r}")
+    if _RELATIVE_TIME_RE.match(tok):
+        raise ValueError(
+            f"invalid date expression {orig!r}: relative windows are only supported for time filters"
+        )
+    start_day, end_day, always_false = _parse_calendar_bounds(
+        tok, orig=orig, kind="date"
+    )
+    return DateExpr(raw=tok, start=start_day, end=end_day, always_false=always_false)
+
+
+def parse_time_expr(expr: str) -> TimeExpr:
+    """Parse a timestamp filter expression (calendar dates/ranges/comparators or `Nd`/`Nh`/`Nm`).
+
+    In relative windows, ``m`` means MINUTES (``Nd`` days, ``Nh`` hours, ``Nm`` minutes).
+    """
+    orig = str(expr)
+    tok = orig.strip()
+    if not tok:
+        raise ValueError(f"invalid time expression {orig!r}")
+
+    rel_match = _RELATIVE_TIME_RE.match(tok)
+    if rel_match:
+        amount = int(rel_match.group(1))
+        unit = rel_match.group(2)
+        if amount <= 0:
+            raise ValueError(
+                f"invalid time expression {orig!r}: relative window must be >= 1"
+            )
+        if unit == "d":
+            return TimeExpr(raw=tok, relative=timedelta(days=amount))
+        if unit == "h":
+            return TimeExpr(raw=tok, relative=timedelta(hours=amount))
+        if unit == "m":
+            return TimeExpr(raw=tok, relative=timedelta(minutes=amount))
+        raise ValueError(
+            f"invalid time expression {orig!r}: unknown unit {unit!r} (expected d, h, or m for minutes)"
+        )
+
+    start_day, end_day, always_false = _parse_calendar_bounds(
+        tok, orig=orig, kind="time"
+    )
+    return TimeExpr(
+        raw=tok,
+        start_day=start_day,
+        end_day=end_day,
+        always_false=always_false,
+    )
+
+
+@dataclass(frozen=True)
+class SelectorSpec:
+    """Normalized include/exclude artifact selector specification (spec `ogd2nv` R-01..R-03)."""
+
+    types: FrozenSet[str] = frozenset()
+    not_types: FrozenSet[str] = frozenset()
+    statuses: FrozenSet[str] = frozenset()
+    not_statuses: FrozenSet[str] = frozenset()
+    priorities: FrozenSet[str] = frozenset()
+    not_priorities: FrozenSet[str] = frozenset()
+    readiness: FrozenSet[str] = frozenset()
+    not_readiness: FrozenSet[str] = frozenset()
+    set_ids: FrozenSet[str] = frozenset()
+    not_set_ids: FrozenSet[str] = frozenset()
+    dates: Tuple[DateExpr, ...] = ()
+    not_dates: Tuple[DateExpr, ...] = ()
+    mtimes: Tuple[TimeExpr, ...] = ()
+    not_mtimes: Tuple[TimeExpr, ...] = ()
+    ctimes: Tuple[TimeExpr, ...] = ()
+    not_ctimes: Tuple[TimeExpr, ...] = ()
+
+    @property
+    def is_empty(self) -> bool:
+        """True when every include and exclude dimension is empty."""
+        return not (
+            self.types
+            or self.not_types
+            or self.statuses
+            or self.not_statuses
+            or self.priorities
+            or self.not_priorities
+            or self.readiness
+            or self.not_readiness
+            or self.set_ids
+            or self.not_set_ids
+            or self.dates
+            or self.not_dates
+            or self.mtimes
+            or self.not_mtimes
+            or self.ctimes
+            or self.not_ctimes
+        )
+
+
+def add_selector_args(
+    parser: argparse.ArgumentParser,
+    *,
+    include_types: bool = True,
+    allow_set_alias: bool = True,
+) -> None:
+    """Register the uniform artifact-selector flags (spec `ogd2nv` R-02) on ``parser``.
+
+    Single-dash multi-letter forms (`-sid`, `-nsid`, `-mtime`, `-ctime`, `-nmtime`, `-nctime`) and
+    `--<field>-not` aliases are accepted by argparse but suppressed from `--help`.
+    """
+    if include_types:
+        parser.add_argument(
+            "-t",
+            "--type",
+            "--tree",
+            dest="types",
+            action="append",
+            default=None,
+            metavar="TYPE",
+            help="Filter by artifact type or tree (repeatable, comma-separated).",
+        )
+        parser.add_argument(
+            "-T",
+            "--not-type",
+            dest="not_types",
+            action="append",
+            default=None,
+            metavar="TYPE",
+            help="Exclude by artifact type or tree (repeatable, comma-separated).",
+        )
+        parser.add_argument(
+            "--type-not",
+            dest="not_types",
+            action="append",
+            default=argparse.SUPPRESS,
+            help=argparse.SUPPRESS,
+        )
+
+    parser.add_argument(
+        "-s",
+        "--status",
+        dest="status",
+        action="append",
+        default=None,
+        metavar="STATUS",
+        help="Filter by native status or attention class (repeatable, comma-separated).",
+    )
+    parser.add_argument(
+        "-S",
+        "--not-status",
+        dest="not_status",
+        action="append",
+        default=None,
+        metavar="STATUS",
+        help="Exclude by native status or attention class (repeatable, comma-separated).",
+    )
+    parser.add_argument(
+        "--status-not",
+        dest="not_status",
+        action="append",
+        default=argparse.SUPPRESS,
+        help=argparse.SUPPRESS,
+    )
+
+    parser.add_argument(
+        "-p",
+        "--priority",
+        dest="priority",
+        action="append",
+        default=None,
+        metavar="PRIORITY",
+        help="Filter by priority (high, medium/med, low, none/-; repeatable, comma-separated).",
+    )
+    parser.add_argument(
+        "-P",
+        "--not-priority",
+        dest="not_priority",
+        action="append",
+        default=None,
+        metavar="PRIORITY",
+        help="Exclude by priority (repeatable, comma-separated).",
+    )
+    parser.add_argument(
+        "--priority-not",
+        dest="not_priority",
+        action="append",
+        default=argparse.SUPPRESS,
+        help=argparse.SUPPRESS,
+    )
+
+    parser.add_argument(
+        "-r",
+        "--readiness",
+        dest="readiness",
+        action="append",
+        default=None,
+        metavar="READINESS",
+        help="Filter by review readiness (repeatable, comma-separated).",
+    )
+    parser.add_argument(
+        "-R",
+        "--not-readiness",
+        dest="not_readiness",
+        action="append",
+        default=None,
+        metavar="READINESS",
+        help="Exclude by review readiness (repeatable, comma-separated).",
+    )
+    parser.add_argument(
+        "--readiness-not",
+        dest="not_readiness",
+        action="append",
+        default=argparse.SUPPRESS,
+        help=argparse.SUPPRESS,
+    )
+
+    set_flags: Tuple[str, ...] = (
+        ("--set-id", "--sid", "--set") if allow_set_alias else ("--set-id", "--sid")
+    )
+    parser.add_argument(
+        *set_flags,
+        dest="set_id",
+        action="append",
+        default=None,
+        metavar="SET_ID",
+        help="Filter by Set ID (repeatable, comma-separated).",
+    )
+    parser.add_argument(
+        "-sid",
+        dest="set_id",
+        action="append",
+        default=argparse.SUPPRESS,
+        help=argparse.SUPPRESS,
+    )
+    parser.add_argument(
+        "--not-set-id",
+        "--nsid",
+        dest="not_set_id",
+        action="append",
+        default=None,
+        metavar="SET_ID",
+        help="Exclude by Set ID (repeatable, comma-separated).",
+    )
+    parser.add_argument(
+        "--set-id-not",
+        "-nsid",
+        dest="not_set_id",
+        action="append",
+        default=argparse.SUPPRESS,
+        help=argparse.SUPPRESS,
+    )
+
+    parser.add_argument(
+        "-d",
+        "--date",
+        dest="date",
+        action="append",
+        default=None,
+        metavar="EXPR",
+        help=(
+            "Filter by filename date prefix (YYYYMMDD, YYYY-MM-DD, prefix, A..B, A.., ..B, "
+            ">=, <=, >, <; repeatable, comma-separated)."
+        ),
+    )
+    parser.add_argument(
+        "-D",
+        "--not-date",
+        dest="not_date",
+        action="append",
+        default=None,
+        metavar="EXPR",
+        help="Exclude by filename date prefix (same expression syntax as --date; repeatable, comma-separated).",
+    )
+    parser.add_argument(
+        "--date-not",
+        dest="not_date",
+        action="append",
+        default=argparse.SUPPRESS,
+        help=argparse.SUPPRESS,
+    )
+
+    parser.add_argument(
+        "--modified-time",
+        "--mtime",
+        dest="mtime",
+        action="append",
+        default=None,
+        metavar="EXPR",
+        help=(
+            "Filter by modified time from git history with stat fallback "
+            "(YYYYMMDD, YYYY-MM-DD, prefix, A..B, >=, <=, >, <, or Nd/Nh/Nm where m is minutes; "
+            "repeatable, comma-separated)."
+        ),
+    )
+    parser.add_argument(
+        "-mtime",
+        dest="mtime",
+        action="append",
+        default=argparse.SUPPRESS,
+        help=argparse.SUPPRESS,
+    )
+    parser.add_argument(
+        "--not-modified-time",
+        "--not-mtime",
+        dest="not_mtime",
+        action="append",
+        default=None,
+        metavar="EXPR",
+        help=(
+            "Exclude by modified time from git history with stat fallback "
+            "(same expression syntax as --modified-time; m is minutes; repeatable, comma-separated)."
+        ),
+    )
+    parser.add_argument(
+        "--mtime-not",
+        "-nmtime",
+        dest="not_mtime",
+        action="append",
+        default=argparse.SUPPRESS,
+        help=argparse.SUPPRESS,
+    )
+
+    parser.add_argument(
+        "--created-time",
+        "--ctime",
+        dest="ctime",
+        action="append",
+        default=None,
+        metavar="EXPR",
+        help=(
+            "Filter by created time from git history with stat fallback "
+            "(YYYYMMDD, YYYY-MM-DD, prefix, A..B, >=, <=, >, <, or Nd/Nh/Nm where m is minutes; "
+            "repeatable, comma-separated)."
+        ),
+    )
+    parser.add_argument(
+        "-ctime",
+        dest="ctime",
+        action="append",
+        default=argparse.SUPPRESS,
+        help=argparse.SUPPRESS,
+    )
+    parser.add_argument(
+        "--not-created-time",
+        "--not-ctime",
+        dest="not_ctime",
+        action="append",
+        default=None,
+        metavar="EXPR",
+        help=(
+            "Exclude by created time from git history with stat fallback "
+            "(same expression syntax as --created-time; m is minutes; repeatable, comma-separated)."
+        ),
+    )
+    parser.add_argument(
+        "--ctime-not",
+        "-nctime",
+        dest="not_ctime",
+        action="append",
+        default=argparse.SUPPRESS,
+        help=argparse.SUPPRESS,
+    )
+
+
+def _split_expr_tokens(raw_values: Any) -> List[str]:
+    """Split comma-separated expression arguments and strip whitespace without lowercasing."""
+    if raw_values is None:
+        return []
+    seq: Sequence[Any] = [raw_values] if isinstance(raw_values, str) else raw_values
+    out: List[str] = []
+    for raw in seq:
+        if raw is None:
+            continue
+        raw_s = str(raw)
+        if not raw_s.strip():
+            out.append(raw_s)
+            continue
+        for part in raw_s.split(","):
+            tok = part.strip()
+            if tok:
+                out.append(tok)
+    return out
+
+
+def parse_selector_namespace(args: Any, *, include_types: bool = True) -> SelectorSpec:
+    """Build a normalized ``SelectorSpec`` from an ``argparse.Namespace`` (or any attribute object).
+
+    Reads every attribute with ``getattr(args, ..., None)``. When ``include_types`` is False,
+    ``args.types`` and ``args.not_types`` are ignored so callers with their own ``--type`` option
+    do not leak values into ``SelectorSpec``. Propagates ``ValueError`` from date/time parsing
+    unchanged.
+    """
+    types_val = (
+        frozenset(parse_type_filters(getattr(args, "types", None)))
+        if include_types
+        else frozenset()
+    )
+    not_types_val = (
+        frozenset(parse_type_filters(getattr(args, "not_types", None)))
+        if include_types
+        else frozenset()
+    )
+    statuses_val = frozenset(parse_status_filters(getattr(args, "status", None)))
+    not_statuses_val = frozenset(
+        parse_status_filters(getattr(args, "not_status", None))
+    )
+    priorities_val = frozenset(parse_priority_filters(getattr(args, "priority", None)))
+    not_priorities_val = frozenset(
+        parse_priority_filters(getattr(args, "not_priority", None))
+    )
+    readiness_val = frozenset(parse_readiness_filters(getattr(args, "readiness", None)))
+    not_readiness_val = frozenset(
+        parse_readiness_filters(getattr(args, "not_readiness", None))
+    )
+    set_ids_val = frozenset(parse_filter_tokens(getattr(args, "set_id", None)))
+    not_set_ids_val = frozenset(parse_filter_tokens(getattr(args, "not_set_id", None)))
+
+    dates_val = tuple(
+        parse_date_expr(tok) for tok in _split_expr_tokens(getattr(args, "date", None))
+    )
+    not_dates_val = tuple(
+        parse_date_expr(tok)
+        for tok in _split_expr_tokens(getattr(args, "not_date", None))
+    )
+    mtimes_val = tuple(
+        parse_time_expr(tok) for tok in _split_expr_tokens(getattr(args, "mtime", None))
+    )
+    not_mtimes_val = tuple(
+        parse_time_expr(tok)
+        for tok in _split_expr_tokens(getattr(args, "not_mtime", None))
+    )
+    ctimes_val = tuple(
+        parse_time_expr(tok) for tok in _split_expr_tokens(getattr(args, "ctime", None))
+    )
+    not_ctimes_val = tuple(
+        parse_time_expr(tok)
+        for tok in _split_expr_tokens(getattr(args, "not_ctime", None))
+    )
+
+    return SelectorSpec(
+        types=types_val,
+        not_types=not_types_val,
+        statuses=statuses_val,
+        not_statuses=not_statuses_val,
+        priorities=priorities_val,
+        not_priorities=not_priorities_val,
+        readiness=readiness_val,
+        not_readiness=not_readiness_val,
+        set_ids=set_ids_val,
+        not_set_ids=not_set_ids_val,
+        dates=dates_val,
+        not_dates=not_dates_val,
+        mtimes=mtimes_val,
+        not_mtimes=not_mtimes_val,
+        ctimes=ctimes_val,
+        not_ctimes=not_ctimes_val,
+    )
+
+
+@dataclass(frozen=True)
+class ArtifactTimes:
+    """Resolved creation and modification timestamps for an artifact."""
+
+    created: datetime
+    modified: datetime
+    source: str  # "git" or "stat"
+
+
+def _stat_artifact_times(phys_path: Path) -> Optional[ArtifactTimes]:
+    """Return ``ArtifactTimes`` from ``stat()``, or ``None`` if absent/unreadable/directory.
+
+    Uses ``st_birthtime`` when provided by the platform, else ``st_mtime`` (never Linux
+    ``st_ctime``, which is inode change time).
+    """
+    try:
+        st = phys_path.stat()
+    except OSError:
+        return None
+    if stat.S_ISDIR(st.st_mode):
+        return None
+    mod_dt = datetime.fromtimestamp(st.st_mtime, tz=timezone.utc)
+    birth = getattr(st, "st_birthtime", None)
+    cre_ts = birth if isinstance(birth, (int, float)) else st.st_mtime
+    cre_dt = datetime.fromtimestamp(cre_ts, tz=timezone.utc)
+    return ArtifactTimes(created=cre_dt, modified=mod_dt, source="stat")
+
+
+def _parse_git_status_z(output: str) -> Tuple[set[str], set[str]]:
+    """Parse ``git status --porcelain -z`` into ``(dirty_paths, untracked_entries)``."""
+    dirty: set[str] = set()
+    untracked: set[str] = set()
+    if not output:
+        return dirty, untracked
+    tokens = output.split("\x00")
+    idx = 0
+    n = len(tokens)
+    while idx < n:
+        entry = tokens[idx]
+        idx += 1
+        if len(entry) < 4:
+            continue
+        xy = entry[:2]
+        path_str = entry[3:]
+        if xy == "??":
+            untracked.add(path_str)
+        elif xy != "!!":
+            dirty.add(path_str)
+            if xy[0] in ("R", "C") or xy[1] in ("R", "C"):
+                # Rename/copy entries carry a second NUL-terminated original path.
+                idx += 1
+    return dirty, untracked
+
+
+def _is_untracked_git_path(git_rel: str, untracked_entries: Collection[str]) -> bool:
+    if git_rel in untracked_entries:
+        return True
+    for entry in untracked_entries:
+        if entry.endswith("/") and git_rel.startswith(entry):
+            return True
+    return False
+
+
+def _git_batched_history_times(
+    git_root: Path, target_git_rels: Collection[str]
+) -> Tuple[Dict[str, Tuple[int, int]], set[str], set[str], bool]:
+    """Run one unscoped ``git log -M --diff-filter=AMR`` pass and one ``git status`` pass.
+
+    Returns ``(times_by_git_rel, dirty_paths, untracked_entries, git_ok)`` where each value in
+    ``times_by_git_rel`` is ``(created_epoch, modified_epoch)``.
+    """
+    try:
+        log_proc = subprocess.run(
+            [
+                "git",
+                "log",
+                "-M",
+                "--diff-filter=AMR",
+                "--format=%x1e%at",
+                "--name-status",
+                "-z",
+            ],
+            cwd=str(git_root),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="surrogateescape",
+            shell=False,
+            check=False,
+        )
+    except OSError:
+        return {}, set(), set(), False
+
+    try:
+        st_proc = subprocess.run(
+            ["git", "status", "--porcelain", "-z"],
+            cwd=str(git_root),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="surrogateescape",
+            shell=False,
+            check=False,
+        )
+    except OSError:
+        return {}, set(), set(), False
+
+    dirty, untracked = (
+        _parse_git_status_z(st_proc.stdout)
+        if st_proc.returncode == 0
+        else (set(), set())
+    )
+
+    if log_proc.returncode != 0 or not log_proc.stdout:
+        return {}, dirty, untracked, log_proc.returncode == 0
+
+    active: Dict[str, set[str]] = {p: {p} for p in target_git_rels}
+    git_modified: Dict[str, int] = {}
+    git_created: Dict[str, int] = {}
+
+    for chunk in log_proc.stdout.split("\x1e"):
+        if not chunk:
+            continue
+        if not active:
+            break
+        tokens = chunk.split("\x00")
+        if len(tokens) < 2:
+            continue
+        try:
+            ts = int(tokens[0].strip())
+        except ValueError:
+            continue
+
+        pending_add: Dict[str, set[str]] = {}
+        to_remove: set[str] = set()
+        idx = 1
+        n = len(tokens)
+        while idx < n:
+            status = tokens[idx].lstrip("\r\n")
+            if not status:
+                idx += 1
+                continue
+            if status.startswith("R"):
+                if idx + 2 >= n:
+                    break
+                old_path = tokens[idx + 1]
+                new_path = tokens[idx + 2]
+                idx += 3
+                targets = active.get(new_path)
+                if targets:
+                    for orig in targets:
+                        if orig not in git_modified:
+                            git_modified[orig] = ts
+                        git_created[orig] = ts
+                    to_remove.add(new_path)
+                    pending_add.setdefault(old_path, set()).update(targets)
+            elif status == "M":
+                if idx + 1 >= n:
+                    break
+                p = tokens[idx + 1]
+                idx += 2
+                targets = active.get(p)
+                if targets:
+                    for orig in targets:
+                        if orig not in git_modified:
+                            git_modified[orig] = ts
+                        git_created[orig] = ts
+            elif status == "A":
+                if idx + 1 >= n:
+                    break
+                p = tokens[idx + 1]
+                idx += 2
+                targets = active.get(p)
+                if targets:
+                    for orig in targets:
+                        if orig not in git_modified:
+                            git_modified[orig] = ts
+                        git_created[orig] = ts
+                    to_remove.add(p)
+            else:
+                idx += 2
+
+        if to_remove:
+            for k in to_remove:
+                active.pop(k, None)
+        if pending_add:
+            for k, tset in pending_add.items():
+                active.setdefault(k, set()).update(tset)
+
+    times_by_path: Dict[str, Tuple[int, int]] = {
+        orig: (git_created[orig], git_modified[orig]) for orig in git_created
+    }
+    return times_by_path, dirty, untracked, True
+
+
+def _resolve_physical_path(
+    repo_root: Path, records_dir: Optional[Path], rel: str
+) -> Path:
+    p = Path(rel)
+    if p.is_absolute():
+        return p
+    cand = repo_root / rel
+    if cand.exists() or records_dir is None:
+        return cand
+    norm_rel = rel.replace("\\", "/")
+    if norm_rel.startswith(".aw/records/"):
+        alt = records_dir / norm_rel[len(".aw/records/") :]
+        if alt.exists():
+            return alt
+        # Companion records root where the file may exist in git history even if removed on disk.
+        try:
+            records_dir.resolve().relative_to(repo_root.resolve())
+        except (OSError, ValueError):
+            return alt
+    alt2 = records_dir / norm_rel
+    if alt2.exists():
+        return alt2
+    return cand
+
+
+def _rel_to_git_root(phys_res: Path, git_root_res: Optional[Path]) -> Optional[str]:
+    if git_root_res is None:
+        return None
+    try:
+        rel = phys_res.relative_to(git_root_res).as_posix()
+        return rel if rel and rel != "." else None
+    except ValueError:
+        return None
+
+
+def batched_artifact_timestamps(
+    repo_root: Path, rel_paths: Sequence[str]
+) -> Dict[str, ArtifactTimes]:
+    """Resolve created and modified timestamps for ``rel_paths`` in one batched git pass per root.
+
+    Uses ``project_context.record_git_root(project_context.project_records_dir(repo_root))`` (and
+    per-path enclosing git roots when paths live in a companion records repo or another root).
+    Runs one unscoped ``git log -M --diff-filter=AMR --format=%x1e%at --name-status -z`` and one
+    ``git status --porcelain -z`` per git root (two git subprocesses per git root total).
+
+    Precedence per path:
+    - Tracked, clean: git history creation (following renames) and modification times (`source="git"`).
+    - Tracked, dirty in working tree/index: git creation time, `stat().st_mtime` modified time (`source="git"`).
+    - Untracked, or outside git / git unavailable: `stat()` fallback (`st_birthtime` if available
+      else `st_mtime` for creation, `st_mtime` for modification, never Linux `st_ctime`; `source="stat"`).
+    - Absent from both git history and disk: omitted cleanly without raising.
+    """
+    unique_rels = [r for r in dict.fromkeys(rel_paths) if r and str(r).strip()]
+    if not unique_rels:
+        return {}
+
+    from agent_workflows import project_context as _proj_ctx
+
+    root_path = Path(repo_root)
+    try:
+        records_dir: Optional[Path] = _proj_ctx.project_records_dir(root_path)
+    except Exception:
+        records_dir = None
+
+    records_git_root = (
+        _proj_ctx.record_git_root(records_dir) if records_dir is not None else None
+    )
+    repo_git_root = _proj_ctx.record_git_root(root_path)
+    records_git_res = (
+        records_git_root.resolve() if records_git_root is not None else None
+    )
+    repo_git_res = repo_git_root.resolve() if repo_git_root is not None else None
+
+    grouped: Dict[Path, List[Tuple[str, Path, str]]] = {}
+    ungrouped: List[Tuple[str, Path]] = []
+
+    for orig_rel in unique_rels:
+        phys = _resolve_physical_path(root_path, records_dir, orig_rel)
+        try:
+            phys_res = phys.resolve()
+        except OSError:
+            phys_res = phys
+
+        chosen_root: Optional[Path] = None
+        chosen_git_rel: Optional[str] = None
+        for cand_root in (records_git_res, repo_git_res):
+            g_rel = _rel_to_git_root(phys_res, cand_root)
+            if g_rel is not None:
+                chosen_root = cand_root
+                chosen_git_rel = g_rel
+                break
+        if chosen_root is None:
+            per_path_root = _proj_ctx.record_git_root(phys_res)
+            if per_path_root is not None:
+                per_path_res = per_path_root.resolve()
+                g_rel = _rel_to_git_root(phys_res, per_path_res)
+                if g_rel is not None:
+                    chosen_root = per_path_res
+                    chosen_git_rel = g_rel
+
+        if chosen_root is not None and chosen_git_rel is not None:
+            grouped.setdefault(chosen_root, []).append((orig_rel, phys, chosen_git_rel))
+        else:
+            ungrouped.append((orig_rel, phys))
+
+    result: Dict[str, ArtifactTimes] = {}
+
+    for orig_rel, phys in ungrouped:
+        st_times = _stat_artifact_times(phys)
+        if st_times is not None:
+            result[orig_rel] = st_times
+
+    for git_root, entries in grouped.items():
+        target_git_rels = {git_rel for _, _, git_rel in entries}
+        git_times, dirty, untracked, _git_ok = _git_batched_history_times(
+            git_root, target_git_rels
+        )
+        for orig_rel, phys, git_rel in entries:
+            if _is_untracked_git_path(git_rel, untracked):
+                st_times = _stat_artifact_times(phys)
+                if st_times is not None:
+                    result[orig_rel] = st_times
+                continue
+            gt = git_times.get(git_rel)
+            if gt is None:
+                st_times = _stat_artifact_times(phys)
+                if st_times is not None:
+                    result[orig_rel] = st_times
+                continue
+            cre_epoch, mod_epoch = gt
+            cre_dt = datetime.fromtimestamp(cre_epoch, tz=timezone.utc)
+            mod_dt = datetime.fromtimestamp(mod_epoch, tz=timezone.utc)
+            if git_rel in dirty:
+                st_times = _stat_artifact_times(phys)
+                if st_times is not None:
+                    mod_dt = st_times.modified
+            result[orig_rel] = ArtifactTimes(
+                created=cre_dt, modified=mod_dt, source="git"
+            )
+
+    return result
+
+
+def _extract_set_id_and_filename_date(
+    path: str,
+) -> Tuple[Optional[str], Optional[date]]:
+    """Extract ``(set_id, filename_date)`` from an artifact path basename.
+
+    Uses ``artifact_naming.parse_clustered`` / ``parse_clustered_prefix`` first, and falls back to
+    a leading ``YYYYMMDD`` prefix validated as a calendar date for non-clustered filenames.
+    """
+    name = path.replace("\\", "/").rsplit("/", 1)[-1]
+    m = _naming.parse_clustered(name) or _naming.parse_clustered_prefix(name)
+    set_id: Optional[str] = None
+    date_str: Optional[str] = None
+    if m is not None:
+        set_id = m.group("set")
+        date_str = m.group("date")
+    if date_str is None:
+        dm = _LEADING_YYYYMMDD_RE.match(name)
+        if dm is not None:
+            date_str = dm.group(1)
+
+    fname_date: Optional[date] = None
+    if date_str is not None and len(date_str) == 8 and date_str.isdigit():
+        try:
+            fname_date = date(
+                int(date_str[0:4]), int(date_str[4:6]), int(date_str[6:8])
+            )
+        except ValueError:
+            fname_date = None
+    return set_id, fname_date
+
+
+def _resolve_effective_repo_root(repo_root: Optional[Path]) -> Path:
+    if repo_root is not None:
+        return Path(repo_root)
+    try:
+        from agent_workflows.project_context import (
+            is_project_dir,
+            resolve_verb_repo_root,
+        )
+
+        cand = resolve_verb_repo_root(None)
+        if is_project_dir(cand):
+            return cand
+    except Exception:
+        pass
+    return Path.cwd()
+
+
+_RecordT = TypeVar("_RecordT")
+
+
+def filter_records(
+    records: Sequence[_RecordT],
+    spec: SelectorSpec,
+    *,
+    repo_root: Optional[Path] = None,
+    now: Optional[datetime] = None,
+    times: Optional[Mapping[str, ArtifactTimes]] = None,
+) -> List[_RecordT]:
+    """Filter artifact records against ``spec`` (AND across dimensions, OR within a dimension).
+
+    Any exclusion match removes the record. For filename-date, mtime, and ctime filters, a record
+    carrying no value on that dimension does not match an include filter and is not excluded by an
+    exclude filter. Calls ``batched_artifact_timestamps`` at most once, only when ``spec`` carries
+    an mtime or ctime expression and ``times`` was not supplied.
+    """
+    if spec.is_empty:
+        return list(records)
+
+    needs_times = bool(spec.mtimes or spec.not_mtimes or spec.ctimes or spec.not_ctimes)
+    times_map: Optional[Mapping[str, ArtifactTimes]] = times
+    ref_now: Optional[datetime] = now
+    if needs_times:
+        if ref_now is None:
+            ref_now = datetime.now(timezone.utc)
+        if times_map is None:
+            eff_root = _resolve_effective_repo_root(repo_root)
+            times_map = batched_artifact_timestamps(
+                eff_root, [str(getattr(r, "path", "") or "") for r in records]
+            )
+
+    needs_name_fields = bool(
+        spec.set_ids or spec.not_set_ids or spec.dates or spec.not_dates
+    )
+
+    out: List[_RecordT] = []
+    for rec in records:
+        if spec.types or spec.not_types:
+            tree_raw = (getattr(rec, "tree", None) or "").lower()
+            tree_norm = TYPE_ALIASES.get(tree_raw, tree_raw)
+            if spec.types and (not tree_norm or tree_norm not in spec.types):
+                continue
+            if spec.not_types and tree_norm and tree_norm in spec.not_types:
+                continue
+
+        if spec.statuses and not matches_status(rec, spec.statuses):
+            continue
+        if spec.not_statuses and matches_status(rec, spec.not_statuses):
+            continue
+
+        if spec.priorities and not matches_priority(rec, spec.priorities):
+            continue
+        if spec.not_priorities and matches_priority(rec, spec.not_priorities):
+            continue
+
+        if spec.readiness and not matches_readiness(rec, spec.readiness):
+            continue
+        if spec.not_readiness and matches_readiness(rec, spec.not_readiness):
+            continue
+
+        if needs_name_fields:
+            rec_path = str(getattr(rec, "path", "") or "")
+            set_id, fname_date = _extract_set_id_and_filename_date(rec_path)
+            set_norm = (set_id or "").lower()
+            if spec.set_ids and (not set_norm or set_norm not in spec.set_ids):
+                continue
+            if spec.not_set_ids and set_norm and set_norm in spec.not_set_ids:
+                continue
+            if spec.dates:
+                if fname_date is None or not any(
+                    expr.matches(fname_date) for expr in spec.dates
+                ):
+                    continue
+            if spec.not_dates:
+                if fname_date is not None and any(
+                    expr.matches(fname_date) for expr in spec.not_dates
+                ):
+                    continue
+
+        if needs_times:
+            rec_path = str(getattr(rec, "path", "") or "")
+            at = times_map.get(rec_path) if times_map is not None else None
+            if spec.mtimes:
+                if at is None or not any(
+                    expr.matches(at.modified, now=ref_now) for expr in spec.mtimes
+                ):
+                    continue
+            if spec.not_mtimes:
+                if at is not None and any(
+                    expr.matches(at.modified, now=ref_now) for expr in spec.not_mtimes
+                ):
+                    continue
+            if spec.ctimes:
+                if at is None or not any(
+                    expr.matches(at.created, now=ref_now) for expr in spec.ctimes
+                ):
+                    continue
+            if spec.not_ctimes:
+                if at is not None and any(
+                    expr.matches(at.created, now=ref_now) for expr in spec.not_ctimes
+                ):
+                    continue
+
+        out.append(rec)
+
+    return out

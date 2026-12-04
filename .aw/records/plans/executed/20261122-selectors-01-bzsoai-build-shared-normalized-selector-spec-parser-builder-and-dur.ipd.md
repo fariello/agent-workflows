@@ -1,6 +1,6 @@
 ---
 id: bzsoai
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/bzsoai.jsonl; use `aw show bzsoai`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Build shared normalized selector spec, parser builder, and durable date/time filter engine
@@ -35,7 +35,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Shared selector spec, argparse builder, and date/time parser
 
-- [ ] E-01 Add `SelectorSpec` (a frozen dataclass of normalized include/exclude token sets per dimension, parsed date/mtime/ctime expressions, and an `is_empty` property that is true when every dimension is empty), `add_selector_args(parser, *, include_types=True, allow_set_alias=True)`, and `parse_selector_namespace(args, *, include_types=True)` in `agent_workflows/selectors.py` implementing spec `ogd2nv` R-01, R-02, and the `1iojci` OQ-01/OQ-05 rules recorded in the spec. Register EVERY row of the `ogd2nv` R-02 matrix, with the first-listed long form as the canonical `--help` spelling, every other spelling an alias, and these canonical `dest` names:
+- [x] E-01 Add `SelectorSpec` (a frozen dataclass of normalized include/exclude token sets per dimension, parsed date/mtime/ctime expressions, and an `is_empty` property that is true when every dimension is empty), `add_selector_args(parser, *, include_types=True, allow_set_alias=True)`, and `parse_selector_namespace(args, *, include_types=True)` in `agent_workflows/selectors.py` implementing spec `ogd2nv` R-01, R-02, and the `1iojci` OQ-01/OQ-05 rules recorded in the spec. Register EVERY row of the `ogd2nv` R-02 matrix, with the first-listed long form as the canonical `--help` spelling, every other spelling an alias, and these canonical `dest` names:
   - Type/tree (registered only when `include_types=True`): `-t`/`--type`/`--tree` (`dest="types"`) and `-T`/`--not-type` (alias `--type-not`, `dest="not_types"`).
   - Status: `-s`/`--status` (`dest="status"`) and `-S`/`--not-status` (alias `--status-not`, `dest="not_status"`).
   - Priority: `-p`/`--priority` (`dest="priority"`) and `-P`/`--not-priority` (alias `--priority-not`, `dest="not_priority"`).
@@ -49,9 +49,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Pass `parse_date_expr`/`parse_time_expr` errors through unchanged as `ValueError`; do not call `parser.error` here. Mapping a `ValueError` to exit code 2 is the CLI caller's job, owned by `mnlaoa` and `e36q6r`.
   - Depends on: none
   - Expected outcome: Any `argparse.ArgumentParser(allow_abbrev=False)` (the setting `agent_workflows/cli.py::_AwArgumentParser` forces) wired with `selectors.add_selector_args` accepts every R-02 spelling, including `-sid x -s done -nsid y`, `-sdraft`, `-nmtime 24h`, `-mtime 7d`, and `-ctime ..20261101`, and produces the same `SelectorSpec` for equivalent spellings; `--help` omits exactly the hidden spellings named above; `parse_selector_namespace(args, include_types=False)` ignores a pre-existing `args.types` and returns an empty `SelectorSpec` (`is_empty is True`) when no other selector flag is set; and the existing `attention.parse_*_filters` callers return the same values as before the move.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Add pure date/time expression parsers (`parse_date_expr`, `parse_time_expr`) and the batched timestamp resolver (`batched_artifact_timestamps(repo_root, rel_paths) -> dict[str, ArtifactTimes]`) in `agent_workflows/selectors.py` implementing spec `ogd2nv` R-03 and R-04.
+- [x] E-02 Add pure date/time expression parsers (`parse_date_expr`, `parse_time_expr`) and the batched timestamp resolver (`batched_artifact_timestamps(repo_root, rel_paths) -> dict[str, ArtifactTimes]`) in `agent_workflows/selectors.py` implementing spec `ogd2nv` R-03 and R-04.
   - Expression grammar (both parsers): exact dates (`YYYYMMDD`, `YYYY-MM-DD`), prefixes (`2026`, `202611`), closed and open ranges (`A..B`, `A..`, `..B`, both bounds inclusive at day granularity), comparators (`>=`, `<=`, `>`, `<`), and, for `parse_time_expr` only, relative windows `Nd`, `Nh`, `Nm` where `N` is a positive integer (`>= 1`) meaning "within the last N days/hours/minutes" (`m` is MINUTES, as spec `ogd2nv` R-03 writes `Nm`; this deliberately differs from `agent_workflows/run_viewer.py::parse_since_timestamp:456-488`, where `m` means months, and the help text must say so).
   - Time semantics: calendar dates and prefixes are interpreted in the LOCAL time zone (a user typing `20261122` means their own day). Comparators on timestamps use the same local day boundaries as ranges: `>=YYYYMMDD` matches from `00:00:00` of that day onward, `<YYYYMMDD` matches strictly before `00:00:00` of that day, `<=YYYYMMDD` includes the entire local day (strictly before `00:00:00` of the next day), and `>YYYYMMDD` excludes the entire local day (from `00:00:00` of the next day onward). Relative windows are measured back from an injectable `now` (an aware datetime, default `datetime.now(timezone.utc)`); all comparisons use aware datetimes. Filename dates (`--date`) compare the 8-digit filename prefix as a calendar date, with no time zone involved.
   - Errors: raise `ValueError` whose message quotes the offending token verbatim, for example `invalid date expression '2026-13-40'`; an empty range `..`, an inverted range `B..A`, a relative window passed to `parse_date_expr` (such as `'7d'`), a zero or negative window (such as `'0d'` or `'-7d'`), and an unknown unit all raise.
@@ -60,11 +60,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Cost: exactly two git subprocesses per call per git root regardless of path count, no subprocess per file. Measured at Round 1 review (2026-11-24, 14564 commits): the unscoped `-M --name-status` pass took about 2.4 seconds and `git status` about 0.02 seconds, so callers must invoke the resolver only when a time filter or time sort is actually requested.
   - Depends on: E-01
   - Expected outcome: Filename-date matching and git/stat created/modified timestamp matching evaluate deterministically with two git subprocesses per git root, a plan moved from `pending/` to `executed/` by `git mv` keeps its original creation time, and missing paths are omitted without raising.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Predicate engine and `attention.py` timestamp alignment
 
-- [ ] E-03 Add `filter_records(records, spec, *, repo_root=None, now=None, times=None)` in `agent_workflows/selectors.py` and align `agent_workflows/attention.py` with it.
+- [x] E-03 Add `filter_records(records, spec, *, repo_root=None, now=None, times=None)` in `agent_workflows/selectors.py` and align `agent_workflows/attention.py` with it.
   - Semantics: AND across dimensions, OR within the repeated values of one dimension, and any exclusion match removes the record. For filename-date, mtime, and ctime filters, a record carrying no value on that dimension does not match an include filter and is not excluded by an exclude filter.
   - Single authority, no duplicate matchers: MOVE the bodies of `matches_status`, `matches_priority`, and `matches_readiness` from `agent_workflows/attention.py` (around lines 2640-2754) into `agent_workflows/selectors.py` as attribute-reading functions, and leave same-named delegates in `agent_workflows/attention.py` so `cli.py` and `tests/test_attention.py` keep working unchanged; `filter_records` uses these and the parsers E-01 moved. Preserve their current behavior exactly: status matches `native_status` OR `attention_class` with `_`/`-` interchangeable; `-` or `none` selects a record whose priority or readiness is absent.
   - No import cycle: `agent_workflows/attention.py` already imports `selectors` (`from agent_workflows import selectors as _sel`, line 47), so `agent_workflows/selectors.py` must not import `attention`. `filter_records` reads records by attribute (`id`, `path`, `tree`, `native_status`, `attention_class`, `priority`, `readiness`), which `agent_workflows/attention.py::Item` already satisfies. Extract set id from `agent_workflows/artifact_naming.py::parse_clustered` / `parse_clustered_prefix` on the basename (matching `agent_workflows/attention.py::_name_grammar_fields:1048-1061`). Extract filename date from that match first, and fall back to a leading 8-digit `YYYYMMDD` prefix (`^\d{8}(?:-|$)`) validated as a real calendar date so non-clustered legacy or dated-slug filenames also match `-d`/`-D` (`ogd2nv` R-02).
@@ -73,11 +73,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Stale text: update the `agent_workflows/attention.py` module docstring ("no timestamps/mtime/locale", line 13) and the `agent_workflows/attention.py::sort_items` docstring ("no timestamps, mtime or locale involved", line 1258) to say the default order uses no timestamps while `-o mtime|ctime` reads `selectors.batched_artifact_timestamps`; change the `ctime`/`mtime` comments in `agent_workflows/attention_contract.py::ORDER_KEYS` (lines 112-113) from "filesystem" time to "git history time, stat fallback". This is a comment and docstring change only, and the `-o` help text in `cli.py` stays with `mnlaoa`.
   - Depends on: E-02
   - Expected outcome: `selectors.filter_records` filters `attention.Item` records with the same answers the existing `aw att --status/--priority/--readiness` filters give, and `attention.py` mtime/ctime sort keys equal the `--mtime`/`--ctime` filter timestamps across git commits, renames, and uncommitted working-tree changes, with one batched lookup per sort.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Behavioral tests
 
-- [ ] E-04 Create `tests/test_normalized_selectors.py` (with `pytestmark = pytest.mark.core`, as `tests/test_selector_resolver_matrix.py` does) and extend `tests/test_attention.py` (decorating the new test class with `@pytest.mark.core`, without adding a module-level marker to `tests/test_attention.py`) with behavioral tests that call the functions and assert on returned values, never on source text. Cover:
+- [x] E-04 Create `tests/test_normalized_selectors.py` (with `pytestmark = pytest.mark.core`, as `tests/test_selector_resolver_matrix.py` does) and extend `tests/test_attention.py` (decorating the new test class with `@pytest.mark.core`, without adding a module-level marker to `tests/test_attention.py`) with behavioral tests that call the functions and assert on returned values, never on source text. Cover:
   - (a) Every R-02 spelling listed in E-01, each parsed by a real `argparse.ArgumentParser(allow_abbrev=False)` built with `add_selector_args`, asserting equal `SelectorSpec` values for equivalent spellings, comma and repeat splitting (including set ids and date/time expressions), `--set` present only with `allow_set_alias=True`, hidden aliases absent from `format_help()` output, `parse_selector_namespace(args, include_types=False)` ignoring a pre-existing `args.types`, and `SelectorSpec.is_empty`.
   - (b) Expression forms: exact, prefix, closed and open `..` ranges, each comparator including day-boundary timestamps (`<=20261122` includes midday on `2026-11-22`, `>20261122` excludes it), `7d`/`24h`/`30m` against a fixed injected `now`, and a `ValueError` whose message contains the offending token verbatim for each malformed case named in E-02 (including `parse_date_expr("7d")`, `0d`, `-7d`, `..`, inverted range, and bad date/unit).
   - (c) Timestamps in a temporary `git init` repository with commits made under fixed `GIT_AUTHOR_DATE`/`GIT_COMMITTER_DATE`: created and modified times equal the commit dates after `os.utime` resets the file times; a file renamed by `git mv` in a later commit keeps its ORIGINAL creation time; an untracked file and a non-git directory use `stat()`; a tracked file with an uncommitted edit uses `stat()` for modified and git for created; a missing/non-existent path is omitted cleanly without raising; and the resolver gives the same answer for a path whether it is asked about alone or among 50 paths.
@@ -85,7 +85,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - (e) `attention.sort_items(..., order_by="mtime")` and `"ctime"` order items by the same timestamps `batched_artifact_timestamps` returns, with a missing/non-existent path sorting last while an untracked file in a non-git directory sorts by its `stat()` time, and with `repo_root=None` resolving cleanly.
   - Depends on: E-01, E-02, E-03
   - Expected outcome: All new and existing selector and attention tests pass under `python3 -m pytest`, and `python3 -m mypy agent_workflows/selectors.py agent_workflows/attention.py agent_workflows/attention_contract.py` passes cleanly.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -163,25 +163,102 @@ None; all design questions were resolved in `1iojci` and codified in spec `ogd2n
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result, name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Pasted pytest output from `tests/test_normalized_selectors.py` (test names visible, for example via `python3 -m pytest -o addopts="" -v tests/test_normalized_selectors.py`) proving `add_selector_args` and `parse_selector_namespace` parse EVERY `ogd2nv` R-02 spelling listed in E-01, including `--modified-time`/`--created-time`, `--not-modified-time`/`--not-created-time`, `--not-mtime`/`--mtime-not`/`-nmtime`, `--not-ctime`/`--ctime-not`/`-nctime`, `--set-id`/`--sid`/`-sid`, `--not-set-id`/`--nsid`/`-nsid`/`--set-id-not`, `--tree`, and `--set` gated by `allow_set_alias`; comma-separated and repeated inputs; hidden aliases absent from `format_help()`; `parse_selector_namespace(args, include_types=False)` ignoring a pre-existing `args.types`; and `SelectorSpec.is_empty`. This is the library half of `ogd2nv` AC-01.
   - Observed evidence:
-  - Result: pending
+    Command: `python3 -m pytest -o addopts="" -v tests/test_normalized_selectors.py` (exit 0)
+    ```text
+    tests/test_normalized_selectors.py::SelectorArgBuilderAndNamespaceTests::test_hidden_aliases_absent_from_help_and_visible_spellings_present PASSED [ 41%]
+    tests/test_normalized_selectors.py::SelectorArgBuilderAndNamespaceTests::test_include_types_false_ignores_preexisting_args_types_and_is_empty PASSED [ 47%]
+    tests/test_normalized_selectors.py::SelectorArgBuilderAndNamespaceTests::test_comma_and_repeat_splitting_across_dimensions PASSED [ 52%]
+    tests/test_normalized_selectors.py::SelectorArgBuilderAndNamespaceTests::test_allow_set_alias_gate PASSED [ 58%]
+    tests/test_normalized_selectors.py::SelectorArgBuilderAndNamespaceTests::test_attention_parser_delegates_match_selectors PASSED [ 64%]
+    tests/test_normalized_selectors.py::SelectorArgBuilderAndNamespaceTests::test_every_r02_spelling_and_equivalence PASSED [ 70%]
+    tests/test_normalized_selectors.py::SelectorArgBuilderAndNamespaceTests::test_combined_single_dash_and_attached_short_flags PASSED [ 76%]
+    17 passed in 1.45s
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Pasted pytest output from `tests/test_normalized_selectors.py` proving `parse_date_expr`, `parse_time_expr`, and `batched_artifact_timestamps` handle exact dates, prefixes, closed/open `..` ranges, comparators with local day boundaries (`<=` inclusive, `>` exclusive), relative `7d`/`24h`/`30m` windows against an injected `now`, an invalid-expression `ValueError` whose message contains the offending token verbatim (including `parse_date_expr("7d")`, `0d`, `-7d`, `..`, inverted range, and bad date/unit), real git commit timestamps surviving `os.utime` resets, a `git mv` rename keeping the original creation time, the dirty tracked file (stat modified, git created), the untracked and non-git `stat()` fallback, and a missing/non-existent path omitted cleanly without raising. This is the library half of `ogd2nv` AC-02.
   - Observed evidence:
-  - Result: pending
+    Command: `python3 -m pytest -o addopts="" -v tests/test_normalized_selectors.py` (exit 0)
+    ```text
+    tests/test_normalized_selectors.py::BatchedArtifactTimestampsTests::test_companion_records_git_root_maps_back_to_caller_rel_paths PASSED [ 17%]
+    tests/test_normalized_selectors.py::BatchedArtifactTimestampsTests::test_non_git_directory_uses_stat_fallback PASSED [ 23%]
+    tests/test_normalized_selectors.py::BatchedArtifactTimestampsTests::test_git_commits_utime_rename_dirty_untracked_and_missing PASSED [ 29%]
+    tests/test_normalized_selectors.py::BatchedArtifactTimestampsTests::test_single_path_matches_50_path_batch PASSED [ 35%]
+    tests/test_normalized_selectors.py::DateAndTimeExpressionTests::test_parse_time_expr_relative_windows_days_hours_minutes PASSED [ 82%]
+    tests/test_normalized_selectors.py::DateAndTimeExpressionTests::test_invalid_expressions_raise_value_error_quoting_verbatim_token PASSED [ 88%]
+    tests/test_normalized_selectors.py::DateAndTimeExpressionTests::test_parse_date_expr_forms PASSED [ 94%]
+    tests/test_normalized_selectors.py::DateAndTimeExpressionTests::test_parse_time_expr_local_day_boundaries PASSED [100%]
+    17 passed in 1.45s
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Pasted pytest output from `tests/test_normalized_selectors.py` and `tests/test_attention.py` proving `filter_records` evaluates combined include/exclude filters (including non-clustered `YYYYMMDD` filenames and absent dates/times), returns the same items as the existing `attention.matches_status`/`matches_priority`/`matches_readiness` (including `-`/`none` and `med`), and that `attention.sort_items(..., order_by="mtime"|"ctime")` orders by the timestamps `selectors.batched_artifact_timestamps` returns (with a missing path sorting last, an untracked file sorting by `stat()`, and `repo_root=None` resolving cleanly); plus the pasted `git diff` of `agent_workflows/attention.py` showing the timestamp map computed once in `sort_items_with_notices` and the updated docstrings.
   - Observed evidence:
-  - Result: pending
+    Commands: `python3 -m pytest -o addopts="" -v tests/test_normalized_selectors.py` (exit 0) and `python3 -m pytest -o addopts="" -v tests/test_attention.py -k AttentionOrderByGitAndStatTimestampsTests` (exit 0):
+    ```text
+    tests/test_normalized_selectors.py::FilterRecordsParityAndSemanticsTests::test_combined_include_exclude_nonclustered_date_and_absent_values PASSED [  5%]
+    tests/test_normalized_selectors.py::FilterRecordsParityAndSemanticsTests::test_parity_with_attention_matchers PASSED [ 11%]
+    17 passed in 1.45s
 
-- [ ] V-04 validates E-04
+    tests/test_attention.py::AttentionOrderByGitAndStatTimestampsTests::test_sort_by_mtime_and_ctime_matches_batched_artifact_timestamps PASSED [ 50%]
+    tests/test_attention.py::AttentionOrderByGitAndStatTimestampsTests::test_sort_by_mtime_in_non_git_dir_uses_stat_and_puts_missing_last PASSED [100%]
+    2 passed, 83 deselected in 1.37s
+    ```
+    Excerpt of `git diff -- agent_workflows/attention.py` (docstrings, `_order_key`, `sort_items_with_notices`):
+    ```diff
+    @@ -8,9 +8,10 @@
+    -Determinism (spec Section 8.5): full scan every run; repo-relative POSIX paths; sort by class order,
+    -then normalized path, then id; UTF-8; LF; one final newline; fixed JSON key order/indent/separators;
+    -no timestamps/mtime/locale; `last_history_at` parsed from history, never mtime.
+    +Determinism (spec Section 8.5): full scan every run; repo-relative POSIX paths; default order
+    +sorts by class order, then normalized path, then id, with no timestamps, mtime, or locale;
+    +UTF-8; LF; one final newline; fixed JSON key order/indent/separators; `-o mtime` and `-o ctime`
+    +read `selectors.batched_artifact_timestamps`; `last_history_at` is parsed from history, never mtime.
+    @@ -2516,9 +2523,10 @@ def sort_items(
+    -    byte, because that order is a pinned contract (`xprio`) and not merely a default. Every other key
+    -    prepends its own component and then FALLS THROUGH to that same tail, so every order is TOTAL and
+    -    stable across runs, with no timestamps, mtime or locale involved.
+    +    byte, because that order is a pinned contract (`xprio`) and not merely a default. The default
+    +    order uses no timestamps, mtime, or locale; `-o mtime` and `-o ctime` read
+    +    `selectors.batched_artifact_timestamps` once per sort. Every non-default key prepends its own
+    +    component and then FALLS THROUGH to that same tail, so every order is TOTAL and deterministic.
+    @@ -2584,9 +2592,32 @@ def sort_items_with_notices(
+    +    times_map: Optional[Dict[str, _sel.ArtifactTimes]] = None
+    +    if any(k in ("mtime", "ctime") for k in keys):
+    +        eff_root = repo_root
+    +        if eff_root is None:
+    +            ...
+    +        if eff_root is None:
+    +            eff_root = Path.cwd()
+    +        times_map = _sel.batched_artifact_timestamps(
+    +            eff_root, [it.path for it in items]
+    +        )
+         def key(it: Item) -> Tuple:
+             return (
+    -            tuple(_order_key(it, k, depths, repo_root, run_map) for k in keys),
+    +            tuple(
+    +                _order_key(it, k, depths, repo_root, run_map, times_map) for k in keys
+    +            ),
+    ```
+  - Result: pass
+
+- [x] V-04 validates E-04
   - Required evidence: Pasted runner output, with the `N passed` summary lines and exit codes, from every command in `## Required tests / validation`: the targeted `python3 -m pytest tests/test_normalized_selectors.py tests/test_attention.py tests/test_selector_resolver_matrix.py tests/test_selector_scan_once.py tests/test_selector_precedence_outcomes.py`, the bare `python3 -m pytest`, `python3 -m mypy agent_workflows/selectors.py agent_workflows/attention.py agent_workflows/attention_contract.py`, and `aw sanitize --agent`, all exiting 0.
   - Observed evidence:
-  - Result: pending
+    1. `python3 -m pytest tests/test_normalized_selectors.py tests/test_attention.py tests/test_selector_resolver_matrix.py tests/test_selector_scan_once.py tests/test_selector_precedence_outcomes.py` -> exit 0:
+       `131 passed in 17.69s` (0 unlisted slow tests)
+    2. `aw suite` (bare core-tier `python3 -m pytest`) -> exit 0:
+       `3165 passed, 1 skipped, 11 warnings in 107.48s (0:01:47)`
+    3. `python3 -m mypy agent_workflows/selectors.py agent_workflows/attention.py agent_workflows/attention_contract.py` -> exit 0:
+       `Success: no issues found in 3 source files`
+    4. `aw sanitize --agent` -> exit 0:
+       `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11287,"findings":0,"evidence":["leak-scan"],"next":null}`
+  - Result: pass
 
 ## Approval and execution gate
 
