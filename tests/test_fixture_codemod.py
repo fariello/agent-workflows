@@ -753,5 +753,159 @@ class FixtureCodemodBacklogPromptH1TitleTests(unittest.TestCase):
         self.assertEqual(b_bad.disposition, "hand")
 
 
+class FixtureCodemodBodyKwargAndAnnAssignTests(unittest.TestCase):
+    """svpml2 E-02: distinguish full record literals from body prose on body= and track AnnAssign."""
+
+    def _analyze_probe(
+        self, source: str, filename: str = "test_body_kwarg_probe.py"
+    ) -> tuple[fixture_codemod.ModuleResult, str, Any]:
+        with tempfile.TemporaryDirectory() as td:
+            probe = Path(td) / filename
+            probe.write_text(source, encoding="utf-8")
+            return fixture_codemod.analyze_module(probe)
+
+    def test_case_a_body_kwarg_full_record_literals_rewrite(self) -> None:
+        """Full record literals passed via body= rewrite across H1, YAML, prompt, and review shapes."""
+        source = (
+            "import textwrap\n\n"
+            "def _helper(*, body: str) -> str:\n"
+            "    return body\n\n"
+            "def test_body_kwarg_full_records() -> None:\n"
+            '    tag = "alpha"\n'
+            '    _helper(body="# IPD: Static Plan\\n\\n- Id: bk2001\\n- Status: draft\\n")\n'
+            '    _helper(body=f"# IPD: Dynamic {tag}\\n\\n- Id: bk2002\\n- Status: draft\\n")\n'
+            "    _helper(\n"
+            '        body=textwrap.dedent("""\\\n'
+            "            # IPD: Dedented Plan\n\n"
+            "            - Id: bk2003\n"
+            "            - Status: approved\n"
+            '        """)\n'
+            "    )\n"
+            '    _helper(body="# IPD: Bad Status\\n\\n- Id: bk2004\\n- Status: frobnicated\\n")\n'
+            '    _helper(body="# Spec: Body Spec\\n\\n- Id: sp2005\\n- Status: draft\\n")\n'
+            "    _helper(\n"
+            '        body="---\\nid: rs2006\\nstatus: active\\nkind: findings\\n---\\n\\n# Notes\\n"\n'
+            "    )\n"
+            "    _helper(\n"
+            '        body="<!-- aw-prompt: id: pr2007 | status: pending -->\\n\\n# Prompt Body\\n"\n'
+            "    )\n"
+            "    _helper(\n"
+            '        body="- Subject-Id: bk2001\\n- Subject-Type: ipd\\n- Verdict: APPROVE\\n"\n'
+            "    )\n"
+            "    _helper(\n"
+            '        body="- Subject-Id: bk2002\\n- Verdict: APPROVE\\n"\n'
+            "    )\n"
+        )
+        result, src, tree = self._analyze_probe(source)
+        self.assertEqual(len(result.sites), 9)
+        expected = [
+            ("ipd", "standard"),
+            ("ipd", "standard"),
+            ("ipd", "standard"),
+            ("ipd", "invalid-input"),
+            ("spec", "standard"),
+            ("research", "standard"),
+            ("prompt", "standard"),
+            ("review", "standard"),
+            ("review", "standard"),
+        ]
+        for site, (rec_type, rw_class) in zip(result.sites, expected):
+            self.assertEqual(site.action, "rewrite", site)
+            self.assertEqual(site.record_type, rec_type, site)
+            self.assertEqual(site.rewrite_class, rw_class, site)
+
+        self.assertEqual(result.sites[3].raw_fields, {"Status": "'frobnicated'"})
+        rewritten = fixture_codemod.apply_rewrites_to_source(src, tree, result.sites)
+        self.assertIn("from tests.record_builder import RecordBuilder\n", rewritten)
+        self.assertIn("body=RecordBuilder().plan(", rewritten)
+        self.assertIn("body=RecordBuilder().spec(", rewritten)
+        self.assertIn("body=RecordBuilder().research(", rewritten)
+        self.assertIn("body=RecordBuilder().prompt(", rewritten)
+        self.assertIn("body=RecordBuilder().review(", rewritten)
+        self.assertIn("raw_fields={'Status': 'frobnicated'}", rewritten)
+
+    def test_case_b_body_kwarg_unmappable_full_records_refuse_as_hand(self) -> None:
+        """Heading-less full records and unknown-field IPDs via body= refuse as unsupported-shape (hand)."""
+        source = (
+            "def _helper(*, body: str) -> str:\n"
+            "    return body\n\n"
+            "def test_body_kwarg_hand_refusals() -> None:\n"
+            '    _helper(body="- Id: bk3001\\n- Status: draft\\n")\n'
+            '    _helper(body="- Status: draft\\n- Priority: high\\n")\n'
+            '    _helper(body="# IPD: Unknown Field\\n\\n- Id: bk3002\\n- Status: draft\\n- Mystery: yes\\n")\n'
+        )
+        result, _, _ = self._analyze_probe(source)
+        self.assertEqual(len(result.sites), 3)
+        for site in result.sites:
+            self.assertEqual(site.action, "refuse", site)
+            self.assertEqual(site.reason, "unsupported-shape", site)
+            self.assertEqual(site.disposition, "hand", site)
+
+    def test_case_c_open_questions_and_body_prose_remain_legacy_kept(self) -> None:
+        """open_questions= and non-record body= fragments stay classified as body prose (legacy-kept)."""
+        source = (
+            "def _helper(*, body: str = '', open_questions: str = '') -> tuple[str, str]:\n"
+            "    return body, open_questions\n\n"
+            "def test_kept_body_prose_cases() -> None:\n"
+            '    _helper(open_questions="- Status: open\\n")\n'
+            '    _helper(open_questions="# IPD: In OQ\\n\\n- Id: bk4001\\n- Status: draft\\n")\n'
+            '    _helper(body="## Notes\\n\\n- Id: ext123\\n")\n'
+            '    _helper(body="## Workflow history\\n\\n- 2026-01-01 draft: created\\n")\n'
+            '    _helper(body="# Quoting Report\\n\\nReviewing...\\n- Id: aaaaaa\\n")\n'
+            '    _helper(body="# Spec: Quoted\\n\\nProse before bullet:\\n- Id: ffffff\\n")\n'
+            '    _helper(body="- Status: open\\n- Finding: F-001\\n")\n'
+            '    _helper(body="Example:\\n\\n```md\\n<!-- aw-prompt: id: pr4001 | status: pending -->\\n```\\n")\n'
+            '    _helper(body="```md\\n<!-- aw-prompt: id: pr4002 | status: pending -->\\n```\\n")\n'
+        )
+        result, _, _ = self._analyze_probe(source)
+        self.assertEqual(len(result.sites), 9)
+        for site in result.sites:
+            self.assertEqual(site.action, "refuse", site)
+            self.assertEqual(site.reason, "body prose", site)
+            self.assertEqual(site.disposition, "legacy-kept", site)
+
+    def test_case_d_annassign_record_builder_calls_are_skipped(self) -> None:
+        """RecordBuilder variables bound via AnnAssign are skipped even with F-01 literals inside."""
+        source = (
+            "from tests.record_builder import RecordBuilder\n\n"
+            "def test_local_annassign_builder() -> None:\n"
+            "    rb: RecordBuilder = RecordBuilder()\n"
+            '    rb.plan(body="# IPD: x\\n\\n- Id: aaaaaa\\n- Status: draft\\n", text_only=True)\n\n'
+            "class AttrAnnAssignHelper:\n"
+            "    def run(self) -> None:\n"
+            "        self.rb: RecordBuilder = RecordBuilder()\n"
+            '        self.rb.plan(body="# IPD: y\\n\\n- Id: bbbbbb\\n- Status: draft\\n", text_only=True)\n'
+        )
+        result, _, _ = self._analyze_probe(source)
+        self.assertEqual(result.totals()["sites"], 0)
+        self.assertEqual(result.sites, [])
+
+    def test_dry_run_cli_json_on_body_kwarg_fixture(self) -> None:
+        """In-process main(--dry-run --format json) classifies body_kwarg_full_record.py.txt cleanly."""
+        with tempfile.TemporaryDirectory() as td:
+            target = Path(td) / "test_body_kwarg_full_record.py"
+            before_bytes = (FIXTURES_DIR / "body_kwarg_full_record.py.txt").read_bytes()
+            target.write_bytes(before_bytes)
+
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = fixture_codemod.main(
+                    ["--dry-run", "--format", "json", str(target)]
+                )
+
+            self.assertEqual(rc, 0)
+            self.assertEqual(target.read_bytes(), before_bytes)
+            report = json.loads(buf.getvalue())
+            self.assertEqual(report["mode"], "dry-run")
+            totals = report["totals"]
+            self.assertEqual(totals["sites"], 3)
+            self.assertEqual(totals["rewrites"], 2)
+            self.assertEqual(totals["standard_rewrites"], 1)
+            self.assertEqual(totals["invalid_input_rewrites"], 1)
+            self.assertEqual(totals["refusals"], 1)
+            self.assertEqual(totals["by_reason"]["body prose"], 1)
+            self.assertEqual(totals["by_disposition"]["legacy-kept"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()

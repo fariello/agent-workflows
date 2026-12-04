@@ -44,6 +44,7 @@ if str(REPO_ROOT) not in sys.path:
 from agent_workflows import artifact_core as _artifact_core  # noqa: E402
 from agent_workflows import artifact_meta as _artifact_meta  # noqa: E402
 from agent_workflows import backlog as _backlog_mod  # noqa: E402
+from agent_workflows import ipd_schema as _ipd_schema  # noqa: E402
 from agent_workflows import plan_readiness as _plan_readiness  # noqa: E402
 from agent_workflows import prompts as _prompts_mod  # noqa: E402
 from agent_workflows import research_contract as _research_contract  # noqa: E402
@@ -170,6 +171,9 @@ _PLACEHOLDER_RE = re.compile(r"\x00AWEXPR_(\d+)\x00")
 
 _BULLET_LINE_RE = re.compile(r"^-\s+([A-Za-z][A-Za-z0-9 /-]*?)\s*:\s*(.*)$")
 _OUTCOME_LINE_RE = re.compile(r"^(PASSED|FAILED|ERROR|SKIPPED|XFAIL|XPASS) ")
+_OQ_ONLY_KEYS: frozenset[str] = (
+    frozenset(field.lower() for field in _ipd_schema.OQ_FIELDS) - {"status"}
+) | {"resolution"}
 
 _DISPLAYED_OUTPUT_TOKENS: set[str] = {
     "stdout",
@@ -439,21 +443,38 @@ def _is_record_builder_call(node: ast.AST, rb_names: set[str]) -> bool:
     return False
 
 
+def _is_record_builder_ctor_call(value: ast.AST | None) -> bool:
+    """Return True if value is a RecordBuilder(...) constructor call."""
+    if not isinstance(value, ast.Call):
+        return False
+    callee = value.func
+    return (isinstance(callee, ast.Name) and callee.id == "RecordBuilder") or (
+        isinstance(callee, ast.Attribute) and callee.attr == "RecordBuilder"
+    )
+
+
 def _collect_record_builder_var_names(tree: ast.AST) -> set[str]:
     """Find variable or attribute names bound to RecordBuilder(...)."""
     names: set[str] = set()
     for node in ast.walk(tree):
-        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call):
-            callee = node.value.func
-            is_rb = (isinstance(callee, ast.Name) and callee.id == "RecordBuilder") or (
-                isinstance(callee, ast.Attribute) and callee.attr == "RecordBuilder"
-            )
-            if is_rb:
-                for target in node.targets:
-                    if isinstance(target, ast.Name):
-                        names.add(target.id)
-                    elif isinstance(target, ast.Attribute):
-                        names.add(target.attr)
+        if isinstance(node, ast.Assign) and _is_record_builder_ctor_call(node.value):
+            for target in node.targets:
+                if isinstance(target, ast.Name):
+                    names.add(target.id)
+                elif isinstance(target, ast.Attribute):
+                    names.add(target.attr)
+        elif isinstance(node, ast.AnnAssign) and _is_record_builder_ctor_call(
+            node.value
+        ):
+            target = node.target
+            if isinstance(target, ast.Name):
+                names.add(target.id)
+            elif (
+                isinstance(target, ast.Attribute)
+                and isinstance(target.value, ast.Name)
+                and target.value.id == "self"
+            ):
+                names.add(target.attr)
     return names
 
 
@@ -883,11 +904,80 @@ def _find_written_path_expr(
     return None
 
 
-def _is_body_or_oq_kwarg(site_node: ast.AST, parents: dict[int, ast.AST]) -> bool:
+def _looks_like_full_record_literal(template: str) -> bool:
+    """Return True when template has the top-level structure of a full record literal."""
+    if _YAML_RESEARCH_SITE_RE.search(template):
+        return True
+
+    lines = template.splitlines()
+    first_idx: int | None = None
+    first_nonempty = ""
+    for idx, line in enumerate(lines):
+        s = line.strip()
+        if s:
+            first_idx = idx
+            first_nonempty = s
+            break
+    if first_idx is None:
+        return False
+
+    if re.match(r"\A<!--\s*aw-prompt:", first_nonempty):
+        return True
+
+    if any(pat.match(first_nonempty) for pat, _ in _HEADING_TO_RECORD_TYPE):
+        saw_bullet = False
+        for line in lines[first_idx + 1 :]:
+            s = line.strip()
+            if not s or s.startswith("> ") or _PLACEHOLDER_RE.fullmatch(s):
+                continue
+            if s.startswith("## "):
+                if re.match(r"^##\s+Workflow history\s*$", s):
+                    return True
+                return saw_bullet
+            if _BULLET_LINE_RE.match(s):
+                saw_bullet = True
+                continue
+            if not saw_bullet:
+                return False
+        return saw_bullet
+
+    if _BULLET_LINE_RE.match(first_nonempty):
+        if _is_body_prose_text(template):
+            return False
+        meta_keys: set[str] = set()
+        for line in lines[first_idx:]:
+            s = line.strip()
+            if not s:
+                continue
+            if s.startswith("## "):
+                break
+            m = _BULLET_LINE_RE.match(s)
+            if not m:
+                break
+            meta_keys.add(m.group(1).strip().lower())
+        if "id" in meta_keys or "subject-id" in meta_keys:
+            return True
+        non_oq_keys = meta_keys - _OQ_ONLY_KEYS
+        return len(non_oq_keys) >= 2
+
+    return False
+
+
+def _is_body_or_oq_kwarg(
+    site_node: ast.AST,
+    parents: dict[int, ast.AST],
+    template: str | None = None,
+) -> bool:
     parent = parents.get(id(site_node))
-    return bool(
-        isinstance(parent, ast.keyword) and parent.arg in ("open_questions", "body")
-    )
+    if not isinstance(parent, ast.keyword):
+        return False
+    if parent.arg == "open_questions":
+        return True
+    if parent.arg == "body":
+        if template is None:
+            return True
+        return not _looks_like_full_record_literal(template)
+    return False
 
 
 # --------------------------------------------------------------------------------------
@@ -1492,7 +1582,7 @@ def _plan_site(
 
     # 4. Extract template and check body prose.
     template, fvs, _ = _extract_template(node)
-    if _is_body_or_oq_kwarg(node, parents) or _is_body_prose_text(template):
+    if _is_body_or_oq_kwarg(node, parents, template) or _is_body_prose_text(template):
         return refuse(
             "body prose", "bullets appear in body prose rather than record metadata"
         )
