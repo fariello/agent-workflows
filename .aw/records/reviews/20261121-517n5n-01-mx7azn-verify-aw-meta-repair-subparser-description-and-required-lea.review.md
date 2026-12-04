@@ -82,3 +82,76 @@ Tier: simple.
 
 - ELIGIBLE: mx7azn (reviewed; APPROVE WITH REVISIONS APPLIED; PR-001..PR-004 FIXED)
 - NOT REVIEWED: (none)
+
+
+## Round 2
+
+This re-review ran non-interactively in an isolated review-sweep lane worktree (run `run-20261204T173847Z-3288032`, HEAD `d4010678d`) after `mx7azn` was demoted from `approved` to `to-review` (`stale-review`, commit `9cfcdd271`) following the `metadata_schema: 2` cutover (`aw migrate metadata`, `2026-12-03T23:51:24Z`). The target plan `.aw/records/plans/pending/20261121-517n5n-01-mx7azn-verify-aw-meta-repair-subparser-description-and-required-lea.ipd.md` was committed and unmodified, so the pre-review snapshot commit was skipped. Before edits, `aw ipd lint --phase author --agent` returned `clean` (`exit: 0`, `findings: 0`).
+
+All empirical claims were re-verified against HEAD `d4010678d`:
+
+- `git merge-base --is-ancestor 0cb279ae0c1f2778e89b862ea80cb80f555ef733 HEAD` exits `0`; commit dates for `6de2e014d`, `0cb279ae0`, `6be40f11b`, `92a2865db`, and `b61073951` match the plan.
+- `agent_workflows/cli.py::_build_parser` keeps `p_meta_repair` at a 280-character `description=` against a 92-character `help=`, and `p_meta` at 201 against 62; `aw meta repair --help` prints the multi-line description.
+- `tests/test_cli.py` retains `pytestmark = pytest.mark.slow`, collects `65` tests with `-o addopts=""`, and `python3 -m pytest -o addopts="" tests/test_cli.py -k "SubcommandDescriptionTests" -v` passes (`2 passed, 63 deselected in 1.05s`).
+- `tests/test_usage_refusal_agent_record.py` has no slow or livecorpus module markers, collects `187` tests, pins `assert len(REQUIRED_LEAVES) == 72` with `"meta repair"` present, and `python3 -m pytest -o addopts="" tests/test_usage_refusal_agent_record.py -k "test_exclusion_set_size_and_members or (test_required_arg_leaf_modes and meta)" -v` passes (`2 passed, 185 deselected in 0.22s`).
+- `tests/test_meta_repair_cli.py` retains `pytestmark = pytest.mark.core` (`7` tests collected); `tests/test_shared_flag_honored.py` has no module marker and `-k "test_parser_usage_refusal_fields_honored_required_leaves and meta"` collects `1` test.
+- `aw sanitize --agent` exits `0` with `"outcome":"clean"` (`findings: 0`).
+- Backlog `517n5n` (`work_kind: bug`, `blocks_release: next`) remains `graduated`; backlog `rryabb` remains `graduated` with child plan `z6wodh` still `to-review` in `pending/`; `docs/cli-output-contract.md` Section 15 and `CHANGELOG.md` document `aw meta repair <id6> [--apply] [--confirm]`.
+
+`AW-TIER: simple`
+`AW-REVIEW: DONE`
+
+### Step T
+
+1. No: the plan is verification-only and changes no spec, public CLI interface, output format, file format, or contract.
+2. No: it edits no code or guard modules (it runs `aw sanitize --agent` read-only).
+3. No: 3 execution items (`E-01`..`E-03`) in 1 task group, all verification commands.
+4. Yes: `scope_paths` in `.aw/records/meta/mx7azn.jsonl` (inspected with `aw show mx7azn`) lists only `.aw/records/plans/pending/20261121-517n5n-01-mx7azn-verify-aw-meta-repair-subparser-description-and-required-lea.ipd.md`.
+5. No: the plan performs read-only verification and stops on any failure rather than modifying source or test files, so a mistake cannot lose data or break code.
+
+Tier: simple.
+
+### Proofreading
+
+#### Changes
+
+| Location | Old text summary | New text summary | Reason |
+|---|---|---|---|
+| Concern | Legacy bullet names ``(`Work-Kind: bug`, `Blocks-Release: next`)`` | Metadata-v2 field names (`work_kind: bug`, `blocks_release: next` in `.aw/records/meta/517n5n.jsonl`, inspected with `aw show 517n5n`) | PR-005 |
+| Scope | Clause (3) bundled `aw ipd lint` inside E-03 alongside `python3 -m pytest` and `aw sanitize --agent` | Separates post-gate `aw ipd lint --phase pre-transition --agent` after every `V-*` reads `pass` | PR-006 |
+| Scope check | Legacy `` `- Scope-Paths:` `` bullet reference | `scope_paths` in `.aw/records/meta/mx7azn.jsonl` (inspected with `aw show mx7azn`) | PR-005 |
+| V-02 | "the summary lines" (plural) for one pytest invocation | "the summary line" (singular) | PR-006 |
+| Approval and execution gate | Legacy `` `- Status: approved` ``, `` `- Scope-Paths:` ``, and `` `- Blocks-Release: next` `` bullet references | Metadata-v2 fields `status: approved`, `scope_paths`, and `blocks_release: next` (in `.aw/records/meta/mx7azn.jsonl`, inspected with `aw show mx7azn`) | PR-005 |
+
+#### Issues
+
+| ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
+|---|---|---|---|---|---|
+| (none) | - | None remaining after revision. | - | - | - |
+
+### Step Q
+
+- Checked: what this change could break, what depends on it, and whether any cited code, test, or lifecycle contract drifted between Round 1 (2026-11-25) and Round 2 (2026-12-04). The plan edits no source or test files, so runtime risk is zero; backlog `517n5n` (`blocks_release: next`) depends on `mx7azn` reaching `executed/` to close via executed-carrier handoff. All code, git ancestry, test markers, `REQUIRED_LEAVES` count (`72`), subparser description lengths (`280 > 92`, `201 > 62`), and `aw sanitize --agent` claims still hold at HEAD `d4010678d`. Two minor consistency defects were found and fixed in place: five legacy metadata-v1 bullet references (`- Scope-Paths:`, `- Status: approved`, `- Blocks-Release: next`, `Work-Kind: bug`) left over after `aw migrate metadata` (`PR-005`), and `## Scope` clause (3) still listing `aw ipd lint` inside E-03's command group plus plural "summary lines" in `V-02` (`PR-006`).
+
+### Step S5
+
+- Checked: `OQ-01` remains `Status: resolved`, `Blocking: no`, `Owner: plan author`, backed by re-verified repository evidence. All three deferred rows carry `- Carrier-Declined:` rationales. No human decision is required.
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+|---|---|---|---|---|---|---|---|---|
+| PR-005 | LOW | IN-SCOPE | Post-cutover metadata accuracy (Step P / Technical writing req. 4) | `.aw/config/project.json` (`metadata_schema: 2`), `.aw/records/meta/mx7azn.jsonl`, and `mx7azn` lines 12, 92, 144, 146, 152 | Five body passages still referenced legacy metadata-v1 bullets (`- Scope-Paths:`, `- Status: approved`, `- Blocks-Release: next`, `Work-Kind: bug`) removed by `aw migrate metadata`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Replaced all five references with metadata-v2 field names (`scope_paths`, `status: approved`, `blocks_release: next`, `work_kind: bug`) and `.aw/records/meta/<id6>.jsonl` / `aw show <id6>` citations. |
+| PR-006 | LOW | IN-SCOPE | Internal consistency (Step P / `_findings.md` 2.4) | `mx7azn` `## Scope` line 16 vs `E-03` line 38; `V-02` line 130 | `## Scope` clause (3) still grouped `aw ipd lint` with `E-03` commands even though Round 1 (`PR-002`) moved pre-transition lint to the post-gate lifecycle clause; `V-02` used plural "summary lines" for a single pytest invocation. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated `## Scope` clause (3) to separate post-gate `aw ipd lint --phase pre-transition --agent` after every `V-*` reads `pass`, and changed "summary lines" to "summary line" in `V-02`. |
+
+### Decisions
+
+| ID | Question | Chosen | Alternatives considered | Basis | Reversible |
+|---|---|---|---|---|---|
+| D-1 | Update legacy metadata-v1 bullet references in the plan body after `metadata_schema: 2`? | Yes, replace with metadata-v2 field names and `aw show <id6>` citations | Leave legacy bullet names unchanged (rejected: those bullets no longer exist in the plan file and mislead an executor checking scope or status) | `.aw/config/project.json` (`metadata_schema: 2`), `.aw/records/meta/mx7azn.jsonl`, `steps/t-tier.md`, `steps/r2-executability.md` | yes |
+| D-2 | Review tier for Round 2 re-review | simple | standard (rejected: every Step T answer except 4 is no, and the plan edits no code) | Step T answers and `.aw/records/meta/mx7azn.jsonl` (`scope_paths` lists only the plan file) | yes |
+
+### Plans reviewed and not reviewed
+
+- ELIGIBLE: mx7azn (reviewed; APPROVE WITH REVISIONS APPLIED; PR-005..PR-006 FIXED)
+- NOT REVIEWED: (none)

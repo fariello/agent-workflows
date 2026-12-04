@@ -1,6 +1,6 @@
 ---
 id: mx7azn
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/mx7azn.jsonl; use `aw show mx7azn`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Verify aw meta repair subparser description and REQUIRED_LEAVES count
@@ -9,11 +9,11 @@ status: to-review
 
 ## Concern
 
-Backlog `517n5n` (`Work-Kind: bug`, `Blocks-Release: next`) reports two thorough-tier test failures caused by Implementation Plan Document (IPD) `a5ijjx` adding `aw meta repair <id6>` in `agent_workflows/cli.py`: `tests/test_cli.py::SubcommandDescriptionTests.test_every_subparser_has_fuller_description` failed with `['meta repair: empty description']`, and `tests/test_usage_refusal_agent_record.py::test_exclusion_set_size_and_members` failed with `assert 70 == 69` because the required positional `id6` argument increased `REQUIRED_LEAVES` from 69 to 70. Commit `0cb279ae0` (landed `2026-11-21 00:11:45 -0500`, after `6de2e014d` filed `517n5n` at `2026-11-20 23:51:17 -0500`) already added `description=` to the `meta repair` subparser in `agent_workflows/cli.py` and updated `test_exclusion_set_size_and_members` to `70` in `tests/test_usage_refusal_agent_record.py`. Commit `6be40f11b` (plan `724acb`) later added `reviews record` and `walkthrough new`, so at review HEAD the assertion reads `assert len(REQUIRED_LEAVES) == 72` and `"meta repair"` is still a member. This plan verifies on the executing commit (`HEAD`) that both fixes remain intact and both tests pass so `517n5n` can close on observed evidence.
+Backlog `517n5n` (`work_kind: bug`, `blocks_release: next` in `.aw/records/meta/517n5n.jsonl`, inspected with `aw show 517n5n`) reports two thorough-tier test failures caused by Implementation Plan Document (IPD) `a5ijjx` adding `aw meta repair <id6>` in `agent_workflows/cli.py`: `tests/test_cli.py::SubcommandDescriptionTests.test_every_subparser_has_fuller_description` failed with `['meta repair: empty description']`, and `tests/test_usage_refusal_agent_record.py::test_exclusion_set_size_and_members` failed with `assert 70 == 69` because the required positional `id6` argument increased `REQUIRED_LEAVES` from 69 to 70. Commit `0cb279ae0` (landed `2026-11-21 00:11:45 -0500`, after `6de2e014d` filed `517n5n` at `2026-11-20 23:51:17 -0500`) already added `description=` to the `meta repair` subparser in `agent_workflows/cli.py` and updated `test_exclusion_set_size_and_members` to `70` in `tests/test_usage_refusal_agent_record.py`. Commit `6be40f11b` (plan `724acb`) later added `reviews record` and `walkthrough new`, so at review HEAD the assertion reads `assert len(REQUIRED_LEAVES) == 72` and `"meta repair"` is still a member. This plan verifies on the executing commit (`HEAD`) that both fixes remain intact and both tests pass so `517n5n` can close on observed evidence.
 
 ## Scope
 
-IN: (1) verify commit `0cb279ae0` is an ancestor of `HEAD`, inspect `aw meta repair --help`, and run the slow-marked `tests/test_cli.py` suite including `SubcommandDescriptionTests.test_every_subparser_has_fuller_description` with `-o addopts=""`; (2) run `tests/test_usage_refusal_agent_record.py`, `tests/test_meta_repair_cli.py`, and the `meta repair` case in `tests/test_shared_flag_honored.py::test_parser_usage_refusal_fields_honored_required_leaves`; and (3) run bare `python3 -m pytest`, `aw ipd lint`, and `aw sanitize --agent` with zero source modifications. OUT: modifying `agent_workflows/cli.py` or `tests/test_usage_refusal_agent_record.py` (already fixed by `0cb279ae0`; if any check fails, the executor stops and reports rather than expanding scope), running a full 10-minute `aw suite --thorough` sweep across unrelated slow failures (such as `rryabb`), and updating pre-existing stale leaf-count comments outside `test_exclusion_set_size_and_members`.
+IN: (1) verify commit `0cb279ae0` is an ancestor of `HEAD`, inspect `aw meta repair --help`, and run the slow-marked `tests/test_cli.py` suite including `SubcommandDescriptionTests.test_every_subparser_has_fuller_description` with `-o addopts=""`; (2) run `tests/test_usage_refusal_agent_record.py`, `tests/test_meta_repair_cli.py`, and the `meta repair` case in `tests/test_shared_flag_honored.py::test_parser_usage_refusal_fields_honored_required_leaves`; and (3) run bare `python3 -m pytest` and `aw sanitize --agent` with zero source modifications (followed by post-gate `aw ipd lint --phase pre-transition --agent` once every `V-*` reads `pass`). OUT: modifying `agent_workflows/cli.py` or `tests/test_usage_refusal_agent_record.py` (already fixed by `0cb279ae0`; if any check fails, the executor stops and reports rather than expanding scope), running a full 10-minute `aw suite --thorough` sweep across unrelated slow failures (such as `rryabb`), and updating pre-existing stale leaf-count comments outside `test_exclusion_set_size_and_members`.
 
 ## Goal
 
@@ -89,7 +89,7 @@ flowchart TD
 
 ## Scope check
 
-- Over-scope: none. `- Scope-Paths:` declares only this plan file; zero Python or test files are modified.
+- Over-scope: none. `scope_paths` in `.aw/records/meta/mx7azn.jsonl` (inspected with `aw show mx7azn`) declares only this plan file; zero Python or test files are modified.
 - Under-scope: none. `E-01` through `E-03` verify commit `0cb279ae0`, `aw meta repair --help`, `SubcommandDescriptionTests.test_every_subparser_has_fuller_description`, `test_exclusion_set_size_and_members`, `test_required_arg_leaf_modes[meta repair]`, `tests/test_meta_repair_cli.py`, `test_shared_flag_honored.py`, and the bare core suite `python3 -m pytest`.
 
 ## Required tests / validation
@@ -127,7 +127,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Observed evidence:
   - Result: pending
 - [ ] V-02 validates E-02
-  - Required evidence: paste the `python3 -m pytest -o addopts="" tests/test_usage_refusal_agent_record.py -k "test_exclusion_set_size_and_members or (test_required_arg_leaf_modes and meta)" -v` output showing both tests `PASSED`, the summary lines for `python3 -m pytest tests/test_usage_refusal_agent_record.py tests/test_meta_repair_cli.py`, and the `python3 -m pytest -o addopts="" tests/test_shared_flag_honored.py -k "test_parser_usage_refusal_fields_honored_required_leaves and meta" -v` output showing `[meta repair] PASSED`.
+  - Required evidence: paste the `python3 -m pytest -o addopts="" tests/test_usage_refusal_agent_record.py -k "test_exclusion_set_size_and_members or (test_required_arg_leaf_modes and meta)" -v` output showing both tests `PASSED`, the summary line for `python3 -m pytest tests/test_usage_refusal_agent_record.py tests/test_meta_repair_cli.py`, and the `python3 -m pytest -o addopts="" tests/test_shared_flag_honored.py -k "test_parser_usage_refusal_fields_honored_required_leaves and meta" -v` output showing `[meta repair] PASSED`.
   - Observed evidence:
   - Result: pending
 - [ ] V-03 validates E-03
@@ -141,12 +141,12 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-Execute only after explicit human approval (`- Status: approved`, or an authorized automated gate). All open questions are resolved (`OQ-01`).
+Execute only after explicit human approval (`status: approved` in `aw show mx7azn`, or an authorized automated gate). All open questions are resolved (`OQ-01`).
 
-SCOPE FENCE. `- Scope-Paths:` declares only this plan file because commit `0cb279ae0` already landed the fix. Do not expand scope casually; if the work genuinely requires editing a file outside the fence, make the edit and justify it in the two-way scope reconciliation at finalize (`--scope-reason`), or acknowledge any declared-but-unmodified path with `--scope-ack`. However, if `E-01` or `E-02` detects a missing `meta repair` description or a `REQUIRED_LEAVES` failure, STOP and report the regression rather than modifying Python source or test files under this verification plan.
+SCOPE FENCE. `scope_paths` in `.aw/records/meta/mx7azn.jsonl` (inspected with `aw show mx7azn`) declares only this plan file because commit `0cb279ae0` already landed the fix. Do not expand scope casually; if the work genuinely requires editing a file outside the fence, make the edit and justify it in the two-way scope reconciliation at finalize (`--scope-reason`), or acknowledge any declared-but-unmodified path with `--scope-ack`. However, if `E-01` or `E-02` detects a missing `meta repair` description or a `REQUIRED_LEAVES` failure, STOP and report the regression rather than modifying Python source or test files under this verification plan.
 
 HONESTY. Every `V-*` evidence block must paste the actual runner or command output observed during execution; never claim a pass that was not run.
 
 COMMIT. Commit only this plan's changed path through `aw commit mx7azn -- <plan-path>`; verify `git diff --cached --name-only` contains only that path; never use `git add -A` or `-a`; never push without an explicit human request.
 
-POST-GATE LIFECYCLE. Once every `E-*` item has `Execution state: performed`, every `V-*` item has `Result: pass`, and `aw ipd lint --phase pre-transition` reports `conforming`, the plan moves to `.aw/records/plans/executed/` only through `aw ipd finalize`, never a hand `git mv`. When `aw oc run` or `aw agy run` executes this plan, the runner owns the begin receipt and the finalize. When this plan is executed by hand or by a direct agent turn, start with `aw ipd begin mx7azn --actor <agent/model>` and end, after the evidence commit, with `aw ipd finalize mx7azn --actor <agent/model> --message "<summary>" --apply`. This plan inherits `- Blocks-Release: next` from backlog `517n5n`, so closing `517n5n` as `done` after execution uses the executed-carrier HANDOFF path.
+POST-GATE LIFECYCLE. Once every `E-*` item has `Execution state: performed`, every `V-*` item has `Result: pass`, and `aw ipd lint --phase pre-transition` reports `conforming`, the plan moves to `.aw/records/plans/executed/` only through `aw ipd finalize`, never a hand `git mv`. When `aw oc run` or `aw agy run` executes this plan, the runner owns the begin receipt and the finalize. When this plan is executed by hand or by a direct agent turn, start with `aw ipd begin mx7azn --actor <agent/model>` and end, after the evidence commit, with `aw ipd finalize mx7azn --actor <agent/model> --message "<summary>" --apply`. This plan inherits `blocks_release: next` (in `.aw/records/meta/mx7azn.jsonl`, inspected with `aw show mx7azn`) from backlog `517n5n`, so closing `517n5n` as `done` after execution uses the executed-carrier HANDOFF path.
