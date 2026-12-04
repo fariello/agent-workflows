@@ -1,6 +1,6 @@
 ---
 id: rowsi5
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/rowsi5.jsonl; use `aw show rowsi5`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Hoist generic test git identity tokens into leak_sanitizer
@@ -30,9 +30,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Expected outcome: `agent_workflows/leak_sanitizer.py::derive_warn_tokens` omits all listed generic test identity tokens regardless of case while continuing to derive non-generic `user.name` and `user.email` values, and `tests/test_leak_sanitizer.py::SelfCleanTests::test_engine_source_is_self_clean` passes without self-leak findings.
   - Execution state: pending
 
-- [ ] E-02 In `agent_workflows/artifact_meta.py`, delete `_GENERIC_FIXTURE_GIT_TOKENS`, remove the `elif reason in ("git user.name", "git user.email") and tok.lower() in _GENERIC_FIXTURE_GIT_TOKENS:` branch inside `_writer_ruleset`, keep the unconditional `if reason == "sibling checkout dir name":` filter unchanged (do NOT re-introduce an `in_lane` guard), and update the `_writer_ruleset` docstring to remove the synthetic test-fixture git identity clause while retaining the sibling checkout directory rationale (covering both `.aw/worktrees/` lanes and normal workspaces).
+- [ ] E-02 In `agent_workflows/artifact_meta.py`, delete `_GENERIC_FIXTURE_GIT_TOKENS`, remove the `elif reason in ("git user.name", "git user.email") and tok.lower() in _GENERIC_FIXTURE_GIT_TOKENS:` branch inside `_writer_ruleset`, keep the unconditional `if reason == "sibling checkout dir name":` filter and `_WRITER_RULESET_CACHE` / `_writer_ruleset_cache_key` caching unchanged (do NOT re-introduce an `in_lane` guard), and update the `_writer_ruleset` docstring to remove the synthetic test-fixture git identity clause while retaining the sibling checkout directory rationale (covering both `.aw/worktrees/` lanes and normal workspaces).
   - Depends on: E-01
-  - Expected outcome: `agent_workflows/artifact_meta.py` contains no `_GENERIC_FIXTURE_GIT_TOKENS` symbol and no git-identity exemption inside `_writer_ruleset`, while `_writer_ruleset` continues removing `sibling checkout dir name` tokens unconditionally and relies on `leak_sanitizer.build_ruleset` (`derive_warn_tokens`) to skip generic test git identities.
+  - Expected outcome: `agent_workflows/artifact_meta.py` contains no `_GENERIC_FIXTURE_GIT_TOKENS` symbol and no git-identity exemption inside `_writer_ruleset`, while `_writer_ruleset` keeps `_WRITER_RULESET_CACHE` intact, continues removing `sibling checkout dir name` tokens unconditionally, and relies on `leak_sanitizer.build_ruleset` (`derive_warn_tokens`) to skip generic test git identities.
   - Execution state: pending
 
 ### Task group 2: Behavioral regression and control tests
@@ -42,7 +42,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Expected outcome: `tests/test_local_leaks.py::AutoDeriveTests` verifies both case-insensitive suppression of generic test git identities across committed content and continued warn-only derivation of non-generic git identities (preventing vacuous pass).
   - Execution state: pending
 
-- [ ] E-04 In `tests/test_artifact_meta_write.py`, add a behavioral test that initializes a throwaway git repository via `tests.support.init_repo` (`user.name="Test"`, `user.email="test@example.com"`) with `records_root = repo / ".aw" / "records"` (anchoring `_writer_ruleset` to that fixture repository's local `git config`) and verifies `artifact_meta.validate_new_events` and `artifact_meta.create` succeed when `fields["title"]` and event `message` contain `"Test"` and `"test@example.com"`, paired in the same test with a control repository configured with a non-generic synthetic `git config user.name` (such as `"ci-writer-probe-user"`) asserting `artifact_meta.validate_new_events` raises `ValueError` matching `"leak sanitizer refusal"` when that derived token appears in `fields["title"]` or `message`.
+- [ ] E-04 In `tests/test_artifact_meta_write.py`, add a behavioral test that initializes two distinct throwaway git repositories under `tmp_path` (avoiding `_WRITER_RULESET_CACHE` key collision): first, a repository initialized via `tests.support.init_repo` (`user.name="Test"`, `user.email="test@example.com"`) with `records_root = repo / ".aw" / "records"` (anchoring `_writer_ruleset` to that fixture repository's local `git config`), verifying `artifact_meta.validate_new_events` and `artifact_meta.create` succeed when `fields["title"]` and event `message` contain `"Test"` and `"test@example.com"`; paired in the same test with a separate control repository configured with a non-generic synthetic `git config user.name` (such as `"ci-writer-probe-user"`), asserting `artifact_meta.validate_new_events` raises `ValueError` matching `"leak sanitizer refusal"` when that derived token appears in `fields["title"]` or `message`.
   - Depends on: E-01, E-02
   - Expected outcome: `tests/test_artifact_meta_write.py` proves `artifact_meta` writer validation allows `init_repo` test identities through the hoisted `leak_sanitizer` filter while still refusing non-generic derived git identities.
   - Execution state: pending
@@ -62,7 +62,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 | F-01 | `tests/support.py::init_repo` | Sets `git config --local user.email "test@example.com"` and `git config --local user.name "Test"` for deterministic fixture commits. |
 | F-02 | `tests/` scan of `git config user.name` and `user.email` | More than 30 test modules also configure synthetic git identities inline, including `"Test"`, `"Tester"`, `"Test User"`, `"Test Runner"`, `"Test Agent"`, `"Test Committer"`, `"Test Author"`, `"test@example.com"`, `"test@example.invalid"`, `"tester@example.com"`, `"tester@example.invalid"`, `"test@test.com"`, `"test@test.local"`, `"tests@example.com"`, `"test-agent@example.com"`, `"committer@example.com"`, `"runner@example.com"`, and `"runner@example.invalid"`. |
 | F-03 | `agent_workflows/leak_sanitizer.py::_GENERIC_DERIVED_TOKENS`, `derive_warn_tokens` | `derive_warn_tokens` skips values `< 3` characters or matching `_GENERIC_DERIVED_TOKENS` (case-folded via `val.lower()`). `_GENERIC_DERIVED_TOKENS` currently contains only machine/CI tokens (`agent-workflows`, `runner`, `runneradmin`, `root`, `ubuntu`, `circleci`, `builder`, `user`). |
-| F-04 | `agent_workflows/artifact_meta.py::_GENERIC_FIXTURE_GIT_TOKENS`, `_writer_ruleset` | `_writer_ruleset` unconditionally pops `reason == "sibling checkout dir name"` (for both `.aw/worktrees/` lanes and normal workspaces) and manually pops `derived:<tok>` for `_GENERIC_FIXTURE_GIT_TOKENS` when `reason in ("git user.name", "git user.email")`. Other `build_ruleset(..., include_warn=True)` callers (`artifact_adopt.scan_drop_for_leaks`, `install_history._redact_details`, `migrations/m0001_verify.py`, `leak_sanitizer.run(..., include_warn=True)`) do not use `_writer_ruleset` and still receive `derived:Test`. |
+| F-04 | `agent_workflows/artifact_meta.py::_GENERIC_FIXTURE_GIT_TOKENS`, `_writer_ruleset`, `_WRITER_RULESET_CACHE` | `_writer_ruleset` caches built rulesets in `_WRITER_RULESET_CACHE` (keyed on resolved repo path and git config stat signatures via `_writer_ruleset_cache_key`), unconditionally pops `reason == "sibling checkout dir name"` (for both `.aw/worktrees/` lanes and normal workspaces), and manually pops `derived:<tok>` for `_GENERIC_FIXTURE_GIT_TOKENS` when `reason in ("git user.name", "git user.email")`. Other `build_ruleset(..., include_warn=True)` callers (`artifact_adopt.scan_drop_for_leaks`, `install_history._redact_details`, `migrations/m0001_verify.py`, `leak_sanitizer.run(..., include_warn=True)`) do not use `_writer_ruleset` and still receive `derived:Test`. |
 | F-05 | `agent_workflows/leak_sanitizer.py::_FAIL_PATTERNS`, `tests/test_leak_sanitizer.py::SelfCleanTests` | None of the hoisted generic test tokens match `_FAIL_PATTERNS` (`_ACCT` uses underscores as `"test_" + "user_1"`), so adding the lowercase literals to `_GENERIC_DERIVED_TOKENS` keeps `SelfCleanTests::test_engine_source_is_self_clean` clean. |
 
 ## Behavior decisions
@@ -95,15 +95,19 @@ flowchart TD
 ## Scope check
 
 - Over-scope: none.
-- Under-scope: none. Every modified production and test file (`agent_workflows/leak_sanitizer.py`, `agent_workflows/artifact_meta.py`, `tests/test_local_leaks.py`, `tests/test_artifact_meta_write.py`) is listed in `- Scope-Paths:`.
+- Under-scope: none. Every modified production and test file (`agent_workflows/leak_sanitizer.py`, `agent_workflows/artifact_meta.py`, `tests/test_local_leaks.py`, `tests/test_artifact_meta_write.py`) is listed in declared `scope_paths` (inspected via `aw show rowsi5`).
 
 ## Required tests / validation
 
 - Core targeted run covering modified and directly exercised modules:
   `python3 -m pytest tests/test_local_leaks.py tests/test_artifact_meta_write.py tests/test_generators_writing_standard_pointer.py tests/test_core_module_coverage.py`
-- Slow leak-sanitizer self-clean and tier checks:
-  `python3 -m pytest tests/test_leak_sanitizer.py -k "SelfCleanTests or RuleTierTests"`
+- Slow leak-sanitizer self-clean and tier checks (`-m ""` required because `tests/test_leak_sanitizer.py` carries `pytestmark = pytest.mark.slow`):
+  `python3 -m pytest -m "" tests/test_leak_sanitizer.py -k "SelfCleanTests or RuleTierTests"`
+- Static typecheck and leak-sanitizer CLI gate:
+  - `make typecheck`
+  - `aw sanitize --agent`
 - Full core test suite (`python3 -m pytest`) before finalizing.
+- Lifecycle gate, after every `V-*` reads `pass`: `aw ipd lint --phase pre-transition --agent .aw/records/plans/pending/20261119-5uqo2g-01-rowsi5-hoist-generic-test-git-identity-tokens-into-leak-sanitizer.ipd.md` reports `conforming`.
 
 ## Spec / documentation sync
 
@@ -115,14 +119,14 @@ None open. Repository evidence (`tests/support.py::init_repo`, `agent_workflows/
 
 ## Validation and cross-check (verify before reporting done)
 
-Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)—as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction—name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
+Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result (which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: paste `git diff agent_workflows/leak_sanitizer.py` showing the added tokens and comment in `_GENERIC_DERIVED_TOKENS`, and paste the `python3 -m pytest tests/test_leak_sanitizer.py -k "SelfCleanTests"` output showing `test_engine_source_is_self_clean` and `test_this_repo_tree_clean` passed.
+  - Required evidence: paste `git diff agent_workflows/leak_sanitizer.py` showing the added tokens and comment in `_GENERIC_DERIVED_TOKENS`, and paste the `python3 -m pytest -m "" tests/test_leak_sanitizer.py -k "SelfCleanTests"` output showing `test_engine_source_is_self_clean` and `test_this_repo_tree_clean` passed.
   - Observed evidence:
   - Result: pending
 - [ ] V-02 validates E-02
-  - Required evidence: paste `git diff agent_workflows/artifact_meta.py` showing `_GENERIC_FIXTURE_GIT_TOKENS` and its git-identity filter branch removed while the unconditional `if reason == "sibling checkout dir name":` filter remains unchanged, paste `rg -n "_GENERIC_FIXTURE_GIT_TOKENS" agent_workflows/ tests/` returning zero matches (exit 1), and paste `python3 -m pytest tests/test_generators_writing_standard_pointer.py` output showing `test_specs_new_writing_standard_pointer` passed.
+  - Required evidence: paste `git diff agent_workflows/artifact_meta.py` showing `_GENERIC_FIXTURE_GIT_TOKENS` and its git-identity filter branch removed while the unconditional `if reason == "sibling checkout dir name":` filter and `_WRITER_RULESET_CACHE` remain unchanged, paste `rg -n "_GENERIC_FIXTURE_GIT_TOKENS" agent_workflows/ tests/` returning zero matches (exit 1), and paste `python3 -m pytest tests/test_generators_writing_standard_pointer.py` output showing `test_specs_new_writing_standard_pointer` passed.
   - Observed evidence:
   - Result: pending
 - [ ] V-03 validates E-03
@@ -130,7 +134,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Observed evidence:
   - Result: pending
 - [ ] V-04 validates E-04
-  - Required evidence: paste `python3 -m pytest tests/test_artifact_meta_write.py` output showing all tests including the new `init_repo` pass and non-generic control refusal test passed, plus the full `python3 -m pytest` summary after the final edit.
+  - Required evidence: paste `python3 -m pytest tests/test_artifact_meta_write.py` output showing all tests including the new `init_repo` pass and non-generic control refusal test passed, plus actual summary output of `make typecheck`, `aw sanitize --agent` (`"outcome":"clean"`), and bare `python3 -m pytest` after the final edit.
   - Observed evidence:
   - Result: pending
 
@@ -139,10 +143,10 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-Preconditions: execute only after human approval (`Status: approved`) and with all blocking open questions resolved (zero open questions remain).
+Preconditions: execute only after human approval (`status: approved` in `aw show rowsi5`) with `item_dependencies: []` (`dependency_declaration: none`) confirmed and all blocking open questions resolved (zero open questions remain).
 
-Scope fence: `Scope-Paths` declares the expected file set (`agent_workflows/leak_sanitizer.py`, `agent_workflows/artifact_meta.py`, `tests/test_local_leaks.py`, `tests/test_artifact_meta_write.py`); do not expand scope casually. If execution genuinely requires editing a file outside `Scope-Paths`, make the edit and justify it in two-way scope reconciliation at finalize (`--scope-reason`), and acknowledge any declared path left unmodified (`--scope-ack`). Only stop for genuinely unsafe conditions (for example an unresolvable conflict with a co-worker's concurrent edits).
+Scope fence: declared `scope_paths` (inspected via `aw show rowsi5`) lists the expected file set (`agent_workflows/leak_sanitizer.py`, `agent_workflows/artifact_meta.py`, `tests/test_local_leaks.py`, `tests/test_artifact_meta_write.py`); do not expand scope casually. If execution genuinely requires editing a file outside `scope_paths`, make the edit and justify it in two-way scope reconciliation at finalize (`--scope-reason`), and acknowledge any declared path left unmodified (`--scope-ack`). Only stop for genuinely unsafe conditions (for example an unresolvable conflict with a co-worker's concurrent edits).
 
 Honesty rule: paste the ACTUAL output of each command; never claim test or check results you did not run after your final edit.
 
-Commits and lifecycle: commit only the paths you changed for this plan using `aw commit rowsi5 -- <paths>`; never `git add -A`, bare `git add`, or `git commit -a`, and never push without explicit human instruction. Never hand-roll a `git mv` of this plan into `.aw/records/plans/executed/`. Lifecycle transition is mandatory on completion with conditional ownership: when running inside a managed runner lane (`AW_EXECUTION_ROLE=worker`), leave `aw ipd finalize` to the runner after verification and integration; when executing standalone outside a managed lane, after `V-01` through `V-04` reach `pass`, finalize with `aw ipd finalize rowsi5 --actor <agent/model> --message "<summary>" --apply` so the tool moves the plan to `executed/` and refreshes the plans index cleanly.
+Commits and lifecycle: commit only the paths you changed for this plan using `aw commit rowsi5 -- <paths>`; never `git add -A`, bare `git add`, or `git commit -a`, and never push without explicit human instruction. Never hand-roll a `git mv` of this plan into `.aw/records/plans/executed/`. Lifecycle transition is mandatory on completion with conditional ownership: when `aw oc run` or `aw agy run` executes this plan (`AW_EXECUTION_ROLE=worker`), the runner owns the begin receipt and `aw ipd finalize`; when executing standalone outside a managed lane, start with `aw ipd begin rowsi5 --actor <agent/model>`, and after `V-01` through `V-04` reach `pass` and `aw ipd lint --phase pre-transition` reports `conforming`, finalize with `aw ipd finalize rowsi5 --actor <agent/model> --message "<summary>" --apply` so the tool moves the plan to `executed/` cleanly. This plan inherits `blocks_release: next` from backlog `5uqo2g`, so closing `5uqo2g` as `done` after execution follows the executed-carrier handoff path.
