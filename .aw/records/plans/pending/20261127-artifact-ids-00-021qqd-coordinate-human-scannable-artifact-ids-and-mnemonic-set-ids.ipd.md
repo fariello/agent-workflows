@@ -1,6 +1,6 @@
 ---
 id: 021qqd
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/021qqd.jsonl; use `aw show 021qqd`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate human-scannable artifact IDs and mnemonic set IDs
@@ -13,11 +13,11 @@ Coordinate the phased transition from six-character base36 artifact IDs (`[0-9a-
 
 ## Scope
 
-Orchestrate the sequential child plans (`k4c3jb`, `cjq541`, `k6s16e`, `1k9mzr`) implementing spec `2aqq1c` after prerequisites `metastore` (`63ib9r`, already `executed`), `selectors` (`3xwbvs`, pending), and `comphome` (`92ujfc`, pending) have executed. Performs zero direct code or documentation edits itself. See `OQ-01` for the unresolved Set-wide scope decision covering ~28 unowned consumer modules and 5 additional artifact-minting modules (`releases.py`, `prompts.py`, `research_cmd.py`, `set_records.py`, `artifact_rename.py`) outside the four current children.
+Orchestrate the four currently authored sequential child plans (`k4c3jb`, `cjq541`, `k6s16e`, `1k9mzr`) implementing spec `2aqq1c` after prerequisites `metastore` (`63ib9r`, already `executed`), `selectors` (`3xwbvs`, pending), and `comphome` (`92ujfc`, pending) have executed. Performs zero direct code or documentation edits itself. (Note: per `OQ-01`, the maintainer approved expanding this Set with additional child plans and splitting `cjq541`; see review record Round 2 `F-04` `REPLAN` before updating the child table.)
 
 ## Goal
 
-Deliver spec `2aqq1c` (`R1`-`R6`, `AC-1`-`AC-6`) in strict reader-before-writer order across its child plans: dual-format core readers (`k4c3jb`), dual-format checks and runners (`cjq541`), current-format allocator and mnemonic set ID enforcement (`k6s16e`), and opt-in rollout preflight, rehearsal, and spec sync (`1k9mzr`), plus any additional child plans decided under `OQ-01`.
+Coordinate execution of the declared child plans in `## Child IPDs, sequence, and dependencies` in strict reader-before-writer order: dual-format core readers (`k4c3jb`), dual-format checks and runners (`cjq541`), current-format allocator and mnemonic set ID enforcement (`k6s16e`), and opt-in rollout preflight, rehearsal, and spec sync (`1k9mzr`).
 
 ```mermaid
 flowchart TD
@@ -83,8 +83,8 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Scope check
 
-- Over-scope: none. This orchestrator performs no direct edits and delegates every deliverable to its child plans.
-- Under-scope: OPEN (`OQ-01`, finding `F-04`). Static audit across `agent_workflows/` found two Set-wide gaps not assigned to any of the four current children (`k4c3jb`, `cjq541`, `k6s16e`, `1k9mzr`): (1) ~28 consumer modules (including direct callees `review_findings.py`, `reviews.py`, `ipd_set_plan.py`, `releases.py`, `attention.py`, `plans.py`, metadata-log readers in `specs.py`/`backlog.py`/`ipd_authoring.py`, plus `ipd_lifecycle.py`, `plans_index/archive/refs.py`, `prompts*.py`, `research_cmd/index.py`, `set_records.py`, `status_set.py`, `meta_cli.py`, `artifact_rename.py`, `cli.py`, `hooks/*`, `doctor.py`, `production_checks.py`, `spec_citations.py`, `work_cmd.py`, `agy_run.py`, `review_sequence.py`, `question_inbox.py`, `run_dashboard/viewer/analytics`, `aw_profile.py`, and `partition.py`) still enforce six-character `id6` only; and (2) 5 additional minting modules (`releases.py`, `prompts.py`, `research_cmd.py`, `set_records.py`, and `artifact_rename.py`, which also assigns `set_id=mint_id6` for standalone renames) still call `mint_id6` directly outside `k6s16e`.
+- Over-scope: none. This orchestrator performs no direct edits and delegates every deliverable listed in its table to `k4c3jb`, `cjq541`, `k6s16e`, and `1k9mzr`.
+- Under-scope: none within the four-child coordination table (`k4c3jb`, `cjq541`, `k6s16e`, `1k9mzr`); Set-level replanning to add new child plans is tracked as `F-04` (`REPLAN`, `NO-GO`) in `.aw/records/reviews/20261127-artifact-ids-00-021qqd-coordinate-human-scannable-artifact-ids-and-mnemonic-set-ids.review.md` Round 2 and `OQ-01`.
 
 ## Required tests / validation
 
@@ -95,17 +95,10 @@ This orchestrator runs no tests directly. Whole-Set mixed-format rehearsal and f
 ### OQ-01: How should Set `artifact-ids` close the ~28 unowned consumer modules and 5 additional artifact-minting modules?
 
 - Blocking: yes
-- Status: open
+- Status: resolved
 - Finding: F-04
 - Owner: maintainer
-- Resolution or deferral rationale: Static code audit during Round 1 review of `021qqd` found that none of the four declared children (`k4c3jb`, `cjq541`, `k6s16e`, `1k9mzr`) owns updating (a) ~28 consumer modules that still reject `43bim-tox82` via six-character `is_valid_id6`/`ID6_RE` or hardcoded `[0-9a-z]{6}` regexes (including `attention.py`, `reviews.py`, `review_findings.py`, `ipd_set_plan.py`, `releases.py`, `plans.py`, `ipd_lifecycle.py`, `plans_index.py`, `status_set.py`, `meta_cli.py`, `hooks/*`, and read sites in `specs.py`/`backlog.py`/`ipd_authoring.py`/`cli.py`), or (b) 5 additional minting modules (`releases.py`, `prompts.py`, `research_cmd.py`, `set_records.py`, `artifact_rename.py`) covered by spec `2aqq1c` Scope (which names all tracked `.aw/records/` trees). Without closing these gaps, `1k9mzr`'s mixed-format rehearsal (`aw attention`, `aw check`) will fail and `021qqd` could retire before all record types support `id10`. Recommended answer (strength: medium): add numbered child plan(s) to `021qqd` before `k6s16e`/`1k9mzr` covering the ~28 unowned consumer modules and the 5 remaining minting/mnemonic-setid modules (or alternatively widen `artifact_core.is_valid_id6`/`mint_id6` in `k4c3jb`/`k6s16e` and add one focused child plan for the ~10 custom regexes and `artifact_rename.py`).
-
-## Coverage findings
-
-- "Under-scope: OPEN (`OQ-01`, finding `F-04`). Static audit across `agent_workflows/` found two Set-wide gaps not assigned to any of the four current children (`k4c3jb`, `cjq541`, `k6s16e`, `1k9mzr`):"
-- "(1) ~28 consumer modules (including direct callees `review_findings.py`, `reviews.py`, `ipd_set_plan.py`, `releases.py`, `attention.py`, `plans.py`, metadata-log readers in `specs.py`/`backlog.py`/`ipd_authoring.py`, plus `ipd_lifecycle.py`, `plans_index/archive/refs.py`, `prompts*.py`, `research_cmd/index.py`, `set_records.py`, `status_set.py`, `meta_cli.py`, `artifact_rename.py`, `cli.py`, `hooks/*`, `doctor.py`, `production_checks.py`, `spec_citations.py`, `work_cmd.py`, `agy_run.py`, `review_sequence.py`, `question_inbox.py`, `run_dashboard/viewer/analytics`, `aw_profile.py`, and `partition.py`) still enforce six-character `id6` only"
-- "(2) 5 additional minting modules (`releases.py`, `prompts.py`, `research_cmd.py`, `set_records.py`, and `artifact_rename.py`, which also assigns `set_id=mint_id6` for standalone renames) still call `mint_id6` directly outside `k6s16e`."
-- "plus any additional child plans decided under `OQ-01`."
+- Resolution or deferral rationale: Static code audit during Round 1 review of `021qqd` found that none of the four declared children (`k4c3jb`, `cjq541`, `k6s16e`, `1k9mzr`) owns updating (a) ~28 consumer modules that still reject `43bim-tox82` via six-character `is_valid_id6`/`ID6_RE` or hardcoded `[0-9a-z]{6}` regexes (including `attention.py`, `reviews.py`, `review_findings.py`, `ipd_set_plan.py`, `releases.py`, `plans.py`, `ipd_lifecycle.py`, `plans_index.py`, `status_set.py`, `meta_cli.py`, `hooks/*`, and read sites in `specs.py`/`backlog.py`/`ipd_authoring.py`/`cli.py`), or (b) 5 additional minting modules (`releases.py`, `prompts.py`, `research_cmd.py`, `set_records.py`, `artifact_rename.py`) covered by spec `2aqq1c` Scope (which names all tracked `.aw/records/` trees). Without closing these gaps, `1k9mzr`'s mixed-format rehearsal (`aw attention`, `aw check`) will fail and `021qqd` could retire before all record types support `id10`. Recommended answer (strength: medium): add numbered child plan(s) to `021qqd` before `k6s16e`/`1k9mzr` covering the ~28 unowned consumer modules and the 5 remaining minting/mnemonic-setid modules (or alternatively widen `artifact_core.is_valid_id6`/`mint_id6` in `k4c3jb`/`k6s16e` and add one focused child plan for the ~10 custom regexes and `artifact_rename.py`). RESOLVED 2026-12-04 by the user via /askme: Option 1 (add new numbered child plans to 021qqd before k6s16e/1k9mzr covering all ~28 unowned consumer modules and 5 additional minting modules; aligned with maintainer Option 2 on cjq541 to split cjq541). No reason was given.
 
 ## Validation and cross-check (verify before reporting the Set complete)
 
@@ -137,7 +130,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Cohesion rationale: not required
 
 Execution contract:
-1. **Approval & prerequisite gate:** Execute this Set only after `OQ-01` is resolved by the maintainer, after human approval (`status: approved`, recorded with `aw ipd set approved 021qqd --by-human`), after governing spec `2aqq1c` (currently `to-review`) reaches `approved`, and after prerequisites `executed:63ib9r` (already satisfied), `executed:3xwbvs`, and `executed:92ujfc` are satisfied on disk.
+1. **Approval & prerequisite gate (REPLAN / NO-GO):** Per the maintainer's 2026-12-04 Option 1 decision on `OQ-01` (finding `F-04` `REPLAN`) and Option 2 decision on `cjq541`, do NOT approve or execute `021qqd` in its current four-child form. Update `021qqd`'s child table and confirmation checklist once the replacement/new child plans are authored (see review record Round 2 breakdown), supersede `cjq541`, and then re-review. Once replanned, execute only after human approval (`status: approved`), governing spec `2aqq1c` approval, and prerequisites `executed:63ib9r` (already satisfied), `executed:3xwbvs`, and `executed:92ujfc`.
 2. **Scope fence:** This orchestrator performs zero direct code or documentation edits; its `scope_paths` (recorded in `.aw/records/meta/021qqd.jsonl`, inspected with `aw show 021qqd`) contains only this plan file.
 3. **Validation honesty (hard MUST):** For any manual retirement, paste actual `aw find plans <id6>` output into `V-01..V-04` `Observed evidence:` fields before marking `V-*` as `pass`. Under runner retirement, the runner verifies every declared child is `executed` on disk before retiring `021qqd`.
 4. **Isolation, commit, and push hygiene:** Work inside an isolated git worktree (never edit directly on `main`), commit only modified paths through `aw commit` (never raw `git commit`, `git add -A`, `-a`, or `--no-verify`), and never push, tag, or release without an explicit human directive.
