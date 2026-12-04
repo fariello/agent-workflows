@@ -454,10 +454,19 @@ points at which a live driver consumes them.
   `cli`/`terminal`), `artifact_hash` (copied from the question, R5.6), and `answered_at`. Rationale:
   adapters become interchangeable and the `actor == "human"` rule (R5.4) is enforced in ONE reader.
 - **R9.2 ONE SHARED ANSWER WRITER.** All adapters MUST write through one function that: takes a lock on
-  the question, refuses if an answer already exists (FIRST ANSWER WINS; a second answer is reported as
-  "already answered" and recorded, never applied), writes atomically (temp file in the same directory,
-  fsync, rename), refuses an answer to a question id that does not exist in `questions/`, and records the
-  `human_answer` ledger entry (R5.4). No adapter may write `answers/` itself.
+  the question, refuses if an answer already exists by default (`replace=False`, FIRST ANSWER WINS; a
+  second unflagged answer is reported as "already answered" and recorded in the rejection sidecar, never
+  applied), writes atomically (temp file in the same directory, fsync, rename), refuses an answer to a
+  question id that does not exist in `questions/`, and records the `human_answer` ledger entry (R5.4).
+  Amended 2026-12-04 (IPD `04ygpo`): an explicit replacement call (`replace=True`, exposed via `--replace`
+  in R9.5) MUST atomically overwrite an existing unconsumed answer only while `questions/<qid>.json` still
+  has `status == "open"` and `events.jsonl` contains no `answer-consumed` event for that `question_id`,
+  MUST record an `answer-replaced` audit event in `events.jsonl` naming the prior answer and replacement
+  timestamp (alongside the new `human_answer` and `question_disposition` events), and MUST refuse and log
+  a rejection once the question is no longer `open` (`answered` or `stale`) or an `answer-consumed` event
+  has already been recorded. When `replace=True` is called and no prior answer file exists, the writer
+  records a normal first answer without an `answer-replaced` event. Concurrent unflagged adapters (such as
+  chat channels in R10) keep `replace=False`. No adapter may write `answers/` itself.
 - **R9.3 CHECKPOINT CONSUMPTION.** The driver MUST scan `answers/` at every dispatch checkpoint (the same
   points it reads `runner_stop.poll_stop`), not only at the drain. An answered parked item MUST be
   re-queued AHEAD of every not-yet-started item, because its lane holds real work against a base that
@@ -473,9 +482,16 @@ points at which a live driver consumes them.
   open questions of one run (or of every live run when omitted), and answer them interactively in its
   OWN process: one question at a time, free text or a numbered option, each answer written through R9.2
   BEFORE the next question is shown (R1.7's rule). Non-interactive form:
-  `aw runs answer <run-id> <question_id> --answer TEXT` (or `--choice N`). `--agent`/`--json` emit the
-  canonical result record. It works against a LIVE run (the 4-hour-gap case of A10c) and a finished one.
-  It is the adapter every other channel is tested against.
+  `aw runs answer <run-id> <question_id> --answer TEXT` (or `--choice N`), or `--group <group_id>` for a
+  deduplicated group. Amended 2026-12-04 (IPD `04ygpo`): `aw runs answer` MUST accept `--replace` to pass
+  `replace=True` through R9.2 for single-question, `--group`, and interactive replacement of unconsumed
+  answers while preserving first-answer-wins when `--replace` is omitted; in interactive mode, if any
+  member of a question group already has an unconsumed answer file, the CLI MUST display the sanitized
+  existing answer summary upfront (including the `"already answered"` indicator) before prompting for new
+  input, and when `--replace` is not set MUST require explicit confirmation (`r`/`R`) to replace or skip
+  on `Enter` or any other input. `--agent`/`--json` emit the canonical result record. It works against a
+  LIVE run (the 4-hour-gap case of A10c) and a finished one. It is the adapter every other channel is
+  tested against.
 - **R9.6 TERMINAL SURFACES.** R4a.3 (statusline count) and R4a.4/R4a.5 (one bell, TTY only) are unchanged
   and are the in-terminal notification. Additionally, the statusline line MUST name the command that
   answers (`aw runs answer <run-id>`), so a human seeing the count knows what to type in a second
@@ -655,9 +671,15 @@ points at which a live driver consumes them.
   review: R7.1 had no criterion, and a forked presence check is exactly how one host would come to prompt
   when the other does not.
 
-- **A42** (R9.1, R9.2) Two adapters answering the same question concurrently produce exactly ONE
-  applied answer; the second is reported "already answered"; an answer to an unknown question id is
-  refused; a non-`human` actor is refused (A11 reused through the writer).
+- **A42** (R9.1, R9.2) Two unflagged adapters (`replace=False`) answering the same question concurrently
+  produce exactly ONE applied answer; the second is reported "already answered"; an answer to an unknown
+  question id is refused; a non-`human` actor is refused (A11 reused through the writer). Amended
+  2026-12-04 (IPD `04ygpo`): an explicit `replace=True` (`--replace`) call atomically overwrites an
+  existing unconsumed answer while `questions/<qid>.json` has `status == "open"` and no `answer-consumed`
+  event exists for `qid`, emits an `answer-replaced` audit event naming the prior answer and replacement
+  timestamp, records a normal first answer without `answer-replaced` when no prior answer exists, and is
+  refused with a logged rejection once `status != "open"` or `answer-consumed` has been recorded (for both
+  preflight-committed and checkpoint-consumed items).
 - **A43** (R9.3) In a 3-item run where item 1 parks, an answer written to `answers/` while item 2 runs is
   consumed at the next checkpoint and item 1 resumes BEFORE item 3 starts. Assert the dispatch order.
 - **A44** (R9.4) The resumed turn reuses the recorded session id through the host launcher and its

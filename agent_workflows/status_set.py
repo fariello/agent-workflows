@@ -1750,6 +1750,53 @@ def _staleness_root_for_record(rec_path: Path, repo_root: Path | None) -> Path:
     return effective_root
 
 
+def _precompute_plan_staleness(
+    records: Sequence[ArtifactRecord],
+    repo_root: Path,
+) -> dict[Path, Any]:
+    """Batch-resolve review staleness once per git root for a set of plan records.
+
+    Caches companion/git-root resolution per parent directory and calls
+    ``plan_readiness.review_staleness_index`` once per root, populating both the returned
+    per-path map and ``plan_readiness._STALENESS_CACHE`` for downstream ``ipd_lint`` checks.
+    """
+    plan_recs = [r for r in records if r.record_type == "plans"]
+    if not plan_recs:
+        return {}
+    try:
+        from agent_workflows.plan_readiness import review_staleness_index
+
+        parent_root_cache: dict[Path, Path] = {}
+        by_root: dict[Path, list[tuple[Path, Path]]] = {}
+        for rec in plan_recs:
+            try:
+                rp = rec.path.resolve()
+            except OSError:
+                continue
+            par = rp.parent
+            staleness_root = parent_root_cache.get(par)
+            if staleness_root is None:
+                staleness_root = _staleness_root_for_record(rec.path, repo_root)
+                parent_root_cache[par] = staleness_root
+            by_root.setdefault(staleness_root, []).append((rec.path, rp))
+
+        out: dict[Path, Any] = {}
+        for staleness_root, items in by_root.items():
+            stale_map = review_staleness_index(
+                staleness_root, [raw_p for raw_p, _ in items]
+            )
+            root_resolved = staleness_root.resolve()
+            for raw_p, rp in items:
+                try:
+                    rel_posix = rp.relative_to(root_resolved).as_posix()
+                except ValueError:
+                    rel_posix = raw_p.as_posix()
+                out[rp] = stale_map.get(rel_posix)
+        return out
+    except Exception:
+        return {}
+
+
 def _prepare_status_change(
     rec: ArtifactRecord,
     target_status: str,
@@ -1762,6 +1809,7 @@ def _prepare_status_change(
     lane_carrier_path: str | None = None,
     *,
     extra_events: Sequence[Mapping[str, Any]] | None = None,
+    precomputed_staleness: Mapping[Path, Any] | None = None,
 ) -> _PreparedStatusChange:
     """Compute candidate status change in memory without modifying disk."""
     effective_gate_root = gate_root
@@ -1880,19 +1928,31 @@ def _prepare_status_change(
         if norm_status == "approved":
             try:
                 from agent_workflows import review_basis as _rb
-                from agent_workflows.plan_readiness import review_staleness_index
 
-                staleness_root = _staleness_root_for_record(rec.path, repo_root)
-                stale_map = review_staleness_index(staleness_root, [rec.path])
-                try:
-                    rel_posix = (
-                        rec.path.resolve()
-                        .relative_to(staleness_root.resolve())
-                        .as_posix()
-                    )
-                except ValueError:
-                    rel_posix = rec.path.as_posix()
-                stale = stale_map.get(rel_posix)
+                stale = None
+                _used_precomputed = False
+                if precomputed_staleness is not None:
+                    try:
+                        _rp = rec.path.resolve()
+                    except OSError:
+                        _rp = rec.path
+                    if _rp in precomputed_staleness:
+                        stale = precomputed_staleness[_rp]
+                        _used_precomputed = True
+                if not _used_precomputed:
+                    from agent_workflows.plan_readiness import review_staleness_index
+
+                    staleness_root = _staleness_root_for_record(rec.path, repo_root)
+                    stale_map = review_staleness_index(staleness_root, [rec.path])
+                    try:
+                        rel_posix = (
+                            rec.path.resolve()
+                            .relative_to(staleness_root.resolve())
+                            .as_posix()
+                        )
+                    except ValueError:
+                        rel_posix = rec.path.as_posix()
+                    stale = stale_map.get(rel_posix)
                 _plan_stale = stale
                 if stale:
                     plan_id = rec.id6 or rec.path.name
@@ -2313,40 +2373,46 @@ def _prepare_status_change(
                         events.pop(-2)
                     )  # the note carrying the message stays last
 
-    preview = _preview(events, history=should_write_history)
+    # For a genuine non-spec status transition, `content_changed` is already True and the real
+    # `_am.append()` in `apply_status_change` performs the same validation and mirror rendering
+    # before writing, so skip redundant dry-run lock + full JSONL replays.
+    _needs_preview = is_same_status or rec.record_type == "specs"
+    if _needs_preview:
+        preview = _preview(events, history=should_write_history)
+        preview_text = preview.text
+        preview_state = preview.state
+        fields_changed = (
+            preview_state is not None
+            and {
+                k: v
+                for k, v in (getattr(preview_state, "fields", None) or {}).items()
+                if v is not None
+            }
+            != before_fields
+        ) or bool(extra_events)
+        content_changed = (
+            (not is_same_status)
+            or fields_changed
+            or (
+                _preview(events, history=False).text.rstrip() != text.rstrip()
+                if should_write_history
+                else preview_text.rstrip() != text.rstrip()
+            )
+        )
+    else:
+        preview_text = text
+        preview_state = None
+        content_changed = True
     for note in notes:
         if not quiet:
             sys.stdout.write(note)
-    # `content_changed` compares the rendered text WITHOUT the history line against the current
-    # text, as the line-list comparison did before the history entry was prepended, and also checks
-    # full log-stored metadata fields so same-status field-only mutations on post-cutover log
-    # records (where the two-field YAML mirror is unchanged) append their events while true no-ops
-    # remain idempotent.
-    fields_changed = (
-        preview.state is not None
-        and {
-            k: v
-            for k, v in (getattr(preview.state, "fields", None) or {}).items()
-            if v is not None
-        }
-        != before_fields
-    ) or bool(extra_events)
-    content_changed = (
-        (
-            _preview(events, history=False).text.rstrip() != text.rstrip()
-            if should_write_history
-            else preview.text.rstrip() != text.rstrip()
-        )
-        or fields_changed
-        or not is_same_status
-    )
     path_changed = dest_path.resolve() != rec.path.resolve()
 
     return _PreparedStatusChange(
         rec=rec,
         dest_path=dest_path,
         norm_status=norm_status,
-        updated_text=preview.text,
+        updated_text=preview_text,
         today=today,
         actor=actor,
         message=message,
@@ -2357,11 +2423,11 @@ def _prepare_status_change(
         demotion_warning=_demotion_warning,
         events=events,
         render=render,
-        source_digest=_am._compute_digest(rec.path) if rec.path.is_file() else None,
+        source_digest=None,
         event_actor=event_actor,
         event_overrides=event_overrides,
         unreviewed_overridden=_unreviewed_overridden,
-        preview_state=preview.state,
+        preview_state=preview_state,
     )
 
 
@@ -2376,6 +2442,7 @@ def apply_status_change(
     lane_carrier_path: str | None = None,
     *,
     extra_events: Sequence[Mapping[str, Any]] | None = None,
+    precomputed_staleness: Mapping[Path, Any] | None = None,
 ) -> tuple[Path, str]:
     """Apply the status change on disk, recording workflow history (NEWEST-FIRST: the record is
     PREPENDED under the `## Workflow history` heading, not appended) and moving the file if needed.
@@ -2400,6 +2467,7 @@ def apply_status_change(
         lane_carrier_ref=lane_carrier_ref,
         lane_carrier_path=lane_carrier_path,
         extra_events=extra_events,
+        precomputed_staleness=precomputed_staleness,
     )
 
     if (
@@ -3667,10 +3735,19 @@ def run_set_command(
             )
         return 2
 
-    # Coalesce repeated freshness scans and SQLite state queries across read-only
-    # resolution and pre-flight validation; close before any mutation or finalize.
+    # Coalesce repeated freshness scans and SQLite state queries across pre-flight,
+    # apply (paired with batch_writes), and post-apply orchestrator loops.
+    # `_meta_scan` keeps one SQLite WAL connection open until just before self-commit;
+    # `_preflight_scan` drops selector in-memory caches before mutations start.
+    from agent_workflows import artifact_meta as _am
+
+    _meta_scan = contextlib.ExitStack()
+    _meta_scan.enter_context(_am.scan_once())
     _preflight_scan = contextlib.ExitStack()
     _preflight_scan.enter_context(_sel.scan_once())
+    _preflight_completed = False
+    precomputed_staleness: dict[Path, Any] | None = None
+    _orchestrator_paths: set[Path] = set()
     try:
         all_records = inventory_all_artifacts(
             repo_root, scoped_type=scoped_type_canonical
@@ -4048,6 +4125,7 @@ def run_set_command(
         ]
         if _plan_executed:
             _preflight_scan.close()
+            _meta_scan.close()
             return _delegate_plan_executed_to_finalize(
                 _plan_executed,
                 matched_records,
@@ -4163,6 +4241,27 @@ def run_set_command(
             {"to-review", "reviewed", "approved", "auto-approved"}
         )
         if norm_plans_target in _ready_forward_targets:
+            # Pre-compute review staleness ONCE for all candidate plans in this batch so both
+            # orchestrator readiness (`ipd_lint.lint_file`) and per-record approval warnings hit
+            # the batch result instead of running N per-plan git/SQLite lookups.
+            _staleness_candidates = [
+                r
+                for r in matched_records
+                if r.record_type == "plans" and r.path not in refused_paths
+            ]
+            if _staleness_candidates and (
+                norm_plans_target == "approved"
+                or any(
+                    (_state_for_record(r, repo_root).fields or {}).get("kind")
+                    == "orchestrator"
+                    if _state_for_record(r, repo_root) is not None
+                    else False
+                    for r in _staleness_candidates
+                )
+            ):
+                precomputed_staleness = _precompute_plan_staleness(
+                    _staleness_candidates, repo_root
+                )
             for orch_rec in matched_records:
                 if orch_rec.path in refused_paths:
                     continue
@@ -4327,6 +4426,7 @@ def run_set_command(
                 )
 
         # E-02: Sort writes so children are applied first, orchestrators last.
+        # Record candidate orchestrator paths once so post-apply checks skip leaf plans.
         def _plan_is_orchestrator(r: ArtifactRecord) -> int:
             if r.record_type != "plans":
                 return 0
@@ -4335,11 +4435,12 @@ def run_set_command(
             doc = _ipd_lint_sort.parse(
                 r.raw_text, state=_state_for_record(r, repo_root)
             )
-            return (
-                1
-                if (doc.meta_fields.get("Kind") or "").strip().lower() == "orchestrator"
-                else 0
-            )
+            kind = (doc.meta_fields.get("Kind") or "").strip().lower()
+            order_raw = (doc.meta_fields.get("Order") or "").strip()
+            is_order_zero = bool(order_raw) and order_raw.lstrip("0") == ""
+            if kind == "orchestrator" or is_order_zero or "-00-" in r.path.name:
+                _orchestrator_paths.add(r.path)
+            return 1 if kind == "orchestrator" else 0
 
         matched_records.sort(key=_plan_is_orchestrator)
 
@@ -4361,28 +4462,28 @@ def run_set_command(
             plan_recs = [r for r in matched_records if r.record_type == "plans"]
             if plan_recs:
                 from agent_workflows import review_basis as _rb
-                from agent_workflows.plan_readiness import review_staleness_index
 
-                by_sroot: dict[Path, list[ArtifactRecord]] = {}
-                for pr in plan_recs:
-                    sroot = _staleness_root_for_record(pr.path, repo_root)
-                    by_sroot.setdefault(sroot, []).append(pr)
-
-                self_stale_by_path: dict[Path, Any] = {}
-                for sroot, group in by_sroot.items():
-                    try:
-                        smap = review_staleness_index(sroot, [r.path for r in group])
-                    except Exception:
-                        smap = {}
-                    for r in group:
+                if precomputed_staleness is not None:
+                    self_stale_by_path: dict[Path, Any] = {}
+                    for pr in plan_recs:
                         try:
-                            rel_p = (
-                                r.path.resolve().relative_to(sroot.resolve()).as_posix()
-                            )
-                        except ValueError:
-                            rel_p = r.path.as_posix()
-                        if rel_p in smap:
-                            self_stale_by_path[r.path] = smap[rel_p]
+                            pr_res = pr.path.resolve()
+                        except OSError:
+                            pr_res = pr.path
+                        st_val = precomputed_staleness.get(pr_res)
+                        if st_val is not None:
+                            self_stale_by_path[pr.path] = st_val
+                else:
+                    batch_stale = _precompute_plan_staleness(plan_recs, repo_root)
+                    self_stale_by_path = {}
+                    for pr in plan_recs:
+                        try:
+                            pr_res = pr.path.resolve()
+                        except OSError:
+                            pr_res = pr.path
+                        st_val = batch_stale.get(pr_res)
+                        if st_val is not None:
+                            self_stale_by_path[pr.path] = st_val
 
                 basis_by_id: dict[str, list[Any]] = {}
                 try:
@@ -4712,301 +4813,402 @@ def run_set_command(
                 )
             return 0
 
+        _preflight_completed = True
     finally:
         _preflight_scan.close()
+        if not _preflight_completed:
+            _meta_scan.close()
 
     results: list[tuple[Path, str, ArtifactRecord, bool]] = []
     touched_paths: list[str] = []
     demotion_warnings: list[tuple[Path, str]] = []
     unreviewed_overrides: list[tuple[Path, str]] = []
-    for rec in matched_records:
-        old_text = rec.raw_text
-        log_p = _log_path_for_record(rec, repo_root)
-        old_log = (
-            log_p.read_bytes() if (log_p is not None and log_p.is_file()) else None
-        )
-        res = apply_status_change(
-            rec,
-            target_status,
-            repo_root,
-            args,
-            close_verdict=backlog_close_verdicts.get(rec.path),
-            gate_root=gate_root,
-            lane_carrier_ref=lane_carrier_ref,
-            lane_carrier_path=lane_carrier_path,
-        )
-        dest_path, norm_stat = res
-        if getattr(res, "warning", None):
-            demotion_warnings.append((dest_path, res.warning))
-        if getattr(res, "unreviewed_overridden", False):
-            unreviewed_overrides.append((dest_path, rec.id6 or dest_path.name))
-        new_text = dest_path.read_text(encoding="utf-8") if dest_path.exists() else ""
-        text_or_path_changed = (old_text != new_text) or (
-            dest_path.resolve() != rec.path.resolve()
-        )
-        log_changed = (
-            log_p is not None and log_p.is_file() and log_p.read_bytes() != old_log
-        )
-        changed = text_or_path_changed or log_changed
-        results.append((dest_path, norm_stat, rec, changed))
-        if text_or_path_changed:
-            try:
-                dest_rel = (
-                    dest_path.resolve().relative_to(repo_root.resolve()).as_posix()
-                )
-            except ValueError:
-                dest_rel = dest_path.as_posix()
-            try:
-                src_rel = rec.path.resolve().relative_to(repo_root.resolve()).as_posix()
-            except ValueError:
-                src_rel = rec.path.as_posix()
-            if src_rel != dest_rel and src_rel not in touched_paths:
-                touched_paths.append(src_rel)
-            if dest_rel not in touched_paths:
-                touched_paths.append(dest_rel)
-        if log_changed:
-            # A log-format record's change lives in its event log; commit it with the file.
-            try:
-                log_rel = log_p.resolve().relative_to(repo_root.resolve()).as_posix()
-            except ValueError:
-                log_rel = log_p.as_posix()
-            if log_rel not in touched_paths:
-                touched_paths.append(log_rel)
-        if hasattr(res, "rewritten_paths"):
-            for rp in res.rewritten_paths:
-                if rp not in touched_paths:
-                    touched_paths.append(rp)
-
-    # E-03: When a child plan is retired (superseded or not-executed),
-    # update its Set's orchestrator workflow history if applicable.
-    from agent_workflows import orchestrator_readiness as _orch_readiness
-    from agent_workflows import run_selection_policy as _rsp
-    from agent_workflows import runner_shared as _rs
-
     orchestrator_updates: list[tuple[Path, str, str, str]] = []
     orchestrator_hints: list[str] = []
     orchestrator_next_actions: list[NextAction] = []
     command_modified_orch_paths: set[Path] = set()
+    rendered_transition_lines: list[str] = []
 
-    # Advisory warning when an orchestrator is approved while children in its Set remain unapproved.
-    _approved_ids_in_batch = {
-        rec.id6
-        for _dest, _ns, rec, _ch in results
-        if rec.record_type == "plans" and _ns == "approved" and rec.id6
-    }
-    _child_ok_statuses = frozenset(
-        {"approved", "executed", "superseded", "not-executed", "archived", "done"}
-    )
-    for dest_path, norm_stat, rec, _changed in results:
-        if rec.record_type != "plans" or norm_stat != "approved" or not rec.set_id:
-            continue
-        try:
-            membership = _rs.read_set_membership(repo_root, rec.set_id)
-        except Exception:
-            continue
-        orch_member = membership.orchestrator
-        if orch_member is None or (
-            orch_member.id6 != rec.id6
-            and orch_member.path.resolve() != dest_path.resolve()
-        ):
-            continue
-        unapproved_children: list[tuple[str, str]] = []
-        reviewed_child_ids: list[str] = []
-        for child in membership.children:
-            cid = child.id6
-            if not cid or cid in _approved_ids_in_batch:
-                continue
-            cst = (child.status or "").strip().lower()
-            if cst in _child_ok_statuses:
-                continue
-            unapproved_children.append((cid, cst or "unknown"))
-            if cst == "reviewed":
-                reviewed_child_ids.append(cid)
-        if unapproved_children:
-            orch_id = rec.id6 or dest_path.name
-            summary_list = ", ".join(
-                f"{cid} ({cst})" for cid, cst in unapproved_children
-            )
-            if reviewed_child_ids:
-                approve_cmd = f"aw ipd set approved {' '.join(reviewed_child_ids)}"
-                warn_msg = (
-                    f"warning: orchestrator {orch_id} (Set '{rec.set_id}') is approved, but "
-                    f"{len(unapproved_children)} child plan(s) are not yet approved: "
-                    f"{summary_list}; approve the reviewed child plan(s) with: {approve_cmd}"
+    try:
+        with _am.batch_writes():
+            for rec in matched_records:
+                old_text = rec.raw_text
+                log_p = _log_path_for_record(rec, repo_root)
+                old_log = (
+                    log_p.read_bytes()
+                    if (log_p is not None and log_p.is_file())
+                    else None
                 )
-                orchestrator_next_actions.append(
-                    NextAction(
-                        command=approve_cmd,
-                        description=f"Approve reviewed child plans of Set '{rec.set_id}'",
+                res = apply_status_change(
+                    rec,
+                    target_status,
+                    repo_root,
+                    args,
+                    close_verdict=backlog_close_verdicts.get(rec.path),
+                    gate_root=gate_root,
+                    lane_carrier_ref=lane_carrier_ref,
+                    lane_carrier_path=lane_carrier_path,
+                    precomputed_staleness=precomputed_staleness,
+                )
+                if rec.record_type == "releases":
+                    # Subsequent release records in the same batch may query planned releases.
+                    _am.flush_batch_writes()
+                dest_path, norm_stat = res
+                if getattr(res, "warning", None):
+                    demotion_warnings.append((dest_path, res.warning))
+                if getattr(res, "unreviewed_overridden", False):
+                    unreviewed_overrides.append((dest_path, rec.id6 or dest_path.name))
+                new_text = (
+                    dest_path.read_text(encoding="utf-8") if dest_path.exists() else ""
+                )
+                text_or_path_changed = (old_text != new_text) or (
+                    dest_path.resolve() != rec.path.resolve()
+                )
+                log_changed = (
+                    log_p is not None
+                    and log_p.is_file()
+                    and log_p.read_bytes() != old_log
+                )
+                changed = text_or_path_changed or log_changed
+                results.append((dest_path, norm_stat, rec, changed))
+                if text_or_path_changed:
+                    try:
+                        dest_rel = (
+                            dest_path.resolve()
+                            .relative_to(repo_root.resolve())
+                            .as_posix()
+                        )
+                    except ValueError:
+                        dest_rel = dest_path.as_posix()
+                    try:
+                        src_rel = (
+                            rec.path.resolve()
+                            .relative_to(repo_root.resolve())
+                            .as_posix()
+                        )
+                    except ValueError:
+                        src_rel = rec.path.as_posix()
+                    if src_rel != dest_rel and src_rel not in touched_paths:
+                        touched_paths.append(src_rel)
+                    if dest_rel not in touched_paths:
+                        touched_paths.append(dest_rel)
+                if log_changed:
+                    # A log-format record's change lives in its event log; commit it with the file.
+                    try:
+                        log_rel = (
+                            log_p.resolve().relative_to(repo_root.resolve()).as_posix()
+                        )
+                    except ValueError:
+                        log_rel = log_p.as_posix()
+                    if log_rel not in touched_paths:
+                        touched_paths.append(log_rel)
+                if hasattr(res, "rewritten_paths") and res.rewritten_paths:
+                    _am.drop_scan_freshness()
+                    for rp in res.rewritten_paths:
+                        if rp not in touched_paths:
+                            touched_paths.append(rp)
+
+        # E-03: When a child plan is retired (superseded or not-executed),
+        # update its Set's orchestrator workflow history if applicable.
+        from agent_workflows import orchestrator_readiness as _orch_readiness
+        from agent_workflows import run_selection_policy as _rsp
+        from agent_workflows import runner_shared as _rs
+
+        # Advisory warning when an orchestrator is approved while children in its Set remain unapproved.
+        _approved_ids_in_batch = {
+            rec.id6
+            for _dest, _ns, rec, _ch in results
+            if rec.record_type == "plans" and _ns == "approved" and rec.id6
+        }
+        _child_ok_statuses = frozenset(
+            {"approved", "executed", "superseded", "not-executed", "archived", "done"}
+        )
+        _has_approved_orchestrators = any(
+            rec.record_type == "plans"
+            and norm_stat == "approved"
+            and rec.set_id
+            and rec.path in _orchestrator_paths
+            for _dest, norm_stat, rec, _changed in results
+        )
+        _has_retired_plans = any(
+            rec.record_type == "plans"
+            and norm_stat in ("superseded", "not-executed")
+            and changed
+            for _dest, norm_stat, rec, changed in results
+        )
+        if _has_approved_orchestrators or _has_retired_plans:
+            with _sel.scan_once():
+                _membership_cache: dict[str, Any] = {}
+                for dest_path, norm_stat, rec, _changed in results:
+                    if (
+                        rec.record_type != "plans"
+                        or norm_stat != "approved"
+                        or not rec.set_id
+                        or rec.path not in _orchestrator_paths
+                    ):
+                        continue
+                    try:
+                        if rec.set_id not in _membership_cache:
+                            _membership_cache[rec.set_id] = _rs.read_set_membership(
+                                repo_root, rec.set_id
+                            )
+                        membership = _membership_cache[rec.set_id]
+                    except Exception:
+                        continue
+                    orch_member = membership.orchestrator
+                    if orch_member is None or (
+                        orch_member.id6 != rec.id6
+                        and orch_member.path.resolve() != dest_path.resolve()
+                    ):
+                        continue
+                    unapproved_children: list[tuple[str, str]] = []
+                    reviewed_child_ids: list[str] = []
+                    for child in membership.children:
+                        cid = child.id6
+                        if not cid or cid in _approved_ids_in_batch:
+                            continue
+                        cst = (child.status or "").strip().lower()
+                        if cst in _child_ok_statuses:
+                            continue
+                        unapproved_children.append((cid, cst or "unknown"))
+                        if cst == "reviewed":
+                            reviewed_child_ids.append(cid)
+                    if unapproved_children:
+                        orch_id = rec.id6 or dest_path.name
+                        summary_list = ", ".join(
+                            f"{cid} ({cst})" for cid, cst in unapproved_children
+                        )
+                        if reviewed_child_ids:
+                            approve_cmd = (
+                                f"aw ipd set approved {' '.join(reviewed_child_ids)}"
+                            )
+                            warn_msg = (
+                                f"warning: orchestrator {orch_id} (Set '{rec.set_id}') is approved, but "
+                                f"{len(unapproved_children)} child plan(s) are not yet approved: "
+                                f"{summary_list}; approve the reviewed child plan(s) with: {approve_cmd}"
+                            )
+                            orchestrator_next_actions.append(
+                                NextAction(
+                                    command=approve_cmd,
+                                    description=f"Approve reviewed child plans of Set '{rec.set_id}'",
+                                )
+                            )
+                        else:
+                            warn_msg = (
+                                f"warning: orchestrator {orch_id} (Set '{rec.set_id}') is approved, but "
+                                f"{len(unapproved_children)} child plan(s) are not yet approved: "
+                                f"{summary_list}; review and approve them before running the Set."
+                            )
+                        demotion_warnings.append((dest_path, warn_msg))
+
+                for dest_path, norm_stat, rec, changed in results:
+                    if (
+                        rec.record_type != "plans"
+                        or norm_stat not in ("superseded", "not-executed")
+                        or not changed
+                    ):
+                        continue
+                    if not rec.set_id:
+                        hint = f"skipping orchestrator update: plan {rec.id6 or rec.path.name} has no Set"
+                        orchestrator_hints.append(hint)
+                        orchestrator_next_actions.append(
+                            NextAction(command="", description=hint)
+                        )
+                        continue
+
+                    active_membership = _rs.read_set_membership(repo_root, rec.set_id)
+                    orch = active_membership.orchestrator
+                    if orch is None:
+                        hint = f"skipping orchestrator update: Set '{rec.set_id}' has no orchestrator"
+                        orchestrator_hints.append(hint)
+                        orchestrator_next_actions.append(
+                            NextAction(command="", description=hint)
+                        )
+                        continue
+
+                    # If the retired plan is itself the orchestrator, no child retirement history is prepended.
+                    if (
+                        orch.id6 == rec.id6
+                        or orch.path.resolve() == dest_path.resolve()
+                    ):
+                        continue
+
+                    # Check skip condition: orchestrator is itself terminal
+                    _terminal_statuses = {
+                        s.strip().lower() for s in _plans_mod.TERMINAL
+                    }
+                    orch_status = (
+                        normalize_target_status((orch.status or ""), "plans")
+                        .strip()
+                        .lower()
                     )
-                )
-            else:
-                warn_msg = (
-                    f"warning: orchestrator {orch_id} (Set '{rec.set_id}') is approved, but "
-                    f"{len(unapproved_children)} child plan(s) are not yet approved: "
-                    f"{summary_list}; review and approve them before running the Set."
-                )
-            demotion_warnings.append((dest_path, warn_msg))
+                    if (
+                        orch_status in _terminal_statuses
+                        or _rsp.is_in_terminal_directory(orch.path)
+                    ):
+                        skip_reason = (
+                            f"orchestrator {orch.id6} is terminal ({orch.status})"
+                        )
+                        hint = f"skipping orchestrator update: {skip_reason}"
+                        orchestrator_hints.append(hint)
+                        orchestrator_next_actions.append(
+                            NextAction(command="", description=hint)
+                        )
+                        continue
 
-    for dest_path, norm_stat, rec, changed in results:
-        if (
-            rec.record_type != "plans"
-            or norm_stat not in ("superseded", "not-executed")
-            or not changed
-        ):
-            continue
-        if not rec.set_id:
-            hint = f"skipping orchestrator update: plan {rec.id6 or rec.path.name} has no Set"
-            orchestrator_hints.append(hint)
-            orchestrator_next_actions.append(NextAction(command="", description=hint))
-            continue
+                    # Check skip condition: orchestrator is in this command's matched_records
+                    if any(
+                        m.path.resolve() == orch.path.resolve() for m in matched_records
+                    ):
+                        skip_reason = f"orchestrator {orch.id6} is also being retired in this command"
+                        hint = f"skipping orchestrator update: {skip_reason}"
+                        orchestrator_hints.append(hint)
+                        orchestrator_next_actions.append(
+                            NextAction(command="", description=hint)
+                        )
+                        continue
 
-        active_membership = _rs.read_set_membership(repo_root, rec.set_id)
-        orch = active_membership.orchestrator
-        if orch is None:
-            hint = (
-                f"skipping orchestrator update: Set '{rec.set_id}' has no orchestrator"
-            )
-            orchestrator_hints.append(hint)
-            orchestrator_next_actions.append(NextAction(command="", description=hint))
-            continue
-
-        # If the retired plan is itself the orchestrator, no child retirement history is prepended.
-        if orch.id6 == rec.id6 or orch.path.resolve() == dest_path.resolve():
-            continue
-
-        # Check skip condition: orchestrator is itself terminal
-        _terminal_statuses = {s.strip().lower() for s in _plans_mod.TERMINAL}
-        orch_status = (
-            normalize_target_status((orch.status or ""), "plans").strip().lower()
-        )
-        if orch_status in _terminal_statuses or _rsp.is_in_terminal_directory(
-            orch.path
-        ):
-            skip_reason = f"orchestrator {orch.id6} is terminal ({orch.status})"
-            hint = f"skipping orchestrator update: {skip_reason}"
-            orchestrator_hints.append(hint)
-            orchestrator_next_actions.append(NextAction(command="", description=hint))
-            continue
-
-        # Check skip condition: orchestrator is in this command's matched_records
-        if any(m.path.resolve() == orch.path.resolve() for m in matched_records):
-            skip_reason = (
-                f"orchestrator {orch.id6} is also being retired in this command"
-            )
-            hint = f"skipping orchestrator update: {skip_reason}"
-            orchestrator_hints.append(hint)
-            orchestrator_next_actions.append(NextAction(command="", description=hint))
-            continue
-
-        orch_meta_ctx = _am.legacy_context(repo_root)
-        orch_records_root = Path(orch_meta_ctx.logical_roots["records"])
-        orch_id6_for_log = _am.file_id6(orch.path, orch.id6)
-        orch_log: Path | None = (
-            orch_records_root / "meta" / f"{orch_id6_for_log}.jsonl"
-            if orch_id6_for_log
-            else None
-        )
-        orch_log_rel: str | None = None
-        if orch_log is not None:
-            try:
-                orch_log_rel = (
-                    orch_log.resolve().relative_to(repo_root.resolve()).as_posix()
-                )
-            except ValueError:
-                orch_log_rel = None
-
-        # Check skip condition: orchestrator file or companion log has uncommitted changes in worktree or index
-        if orch.path.resolve() not in command_modified_orch_paths:
-            status_targets = [str(orch.path)]
-            if orch_log is not None and orch_log.exists() and orch_log_rel is not None:
-                status_targets.append(str(orch_log))
-            proc = subprocess.run(
-                [
-                    "git",
-                    "--no-optional-locks",
-                    "status",
-                    "--porcelain",
-                    "--",
-                    *status_targets,
-                ],
-                cwd=repo_root,
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            if proc.stdout.strip():
-                skip_reason = f"orchestrator {orch.id6} has uncommitted changes"
-                hint = f"skipping orchestrator update: {skip_reason}"
-                orchestrator_hints.append(hint)
-                try:
-                    rel = (
-                        orch.path.resolve().relative_to(repo_root.resolve()).as_posix()
+                    orch_meta_ctx = _am.legacy_context(repo_root)
+                    orch_records_root = Path(orch_meta_ctx.logical_roots["records"])
+                    orch_id6_for_log = _am.file_id6(orch.path, orch.id6)
+                    orch_log: Path | None = (
+                        orch_records_root / "meta" / f"{orch_id6_for_log}.jsonl"
+                        if orch_id6_for_log
+                        else None
                     )
-                except ValueError:
-                    rel = orch.path.as_posix()
-                orchestrator_next_actions.append(
-                    NextAction(command=f"git status -- {rel}", description=hint)
+                    orch_log_rel: str | None = None
+                    if orch_log is not None:
+                        try:
+                            orch_log_rel = (
+                                orch_log.resolve()
+                                .relative_to(repo_root.resolve())
+                                .as_posix()
+                            )
+                        except ValueError:
+                            orch_log_rel = None
+
+                    # Check skip condition: orchestrator file or companion log has uncommitted changes in worktree or index
+                    if orch.path.resolve() not in command_modified_orch_paths:
+                        status_targets = [str(orch.path)]
+                        if (
+                            orch_log is not None
+                            and orch_log.exists()
+                            and orch_log_rel is not None
+                        ):
+                            status_targets.append(str(orch_log))
+                        proc = subprocess.run(
+                            [
+                                "git",
+                                "--no-optional-locks",
+                                "status",
+                                "--porcelain",
+                                "--",
+                                *status_targets,
+                            ],
+                            cwd=repo_root,
+                            capture_output=True,
+                            text=True,
+                            check=False,
+                        )
+                        if proc.stdout.strip():
+                            skip_reason = (
+                                f"orchestrator {orch.id6} has uncommitted changes"
+                            )
+                            hint = f"skipping orchestrator update: {skip_reason}"
+                            orchestrator_hints.append(hint)
+                            try:
+                                rel = (
+                                    orch.path.resolve()
+                                    .relative_to(repo_root.resolve())
+                                    .as_posix()
+                                )
+                            except ValueError:
+                                rel = orch.path.as_posix()
+                            orchestrator_next_actions.append(
+                                NextAction(
+                                    command=f"git status -- {rel}", description=hint
+                                )
+                            )
+                            continue
+
+                    # Update the orchestrator
+                    actor = getattr(args, "actor", None) or "aw set"
+                    from agent_workflows import attention_contract as _ac
+
+                    _actor_problem = _ac.actor_refusal(actor)
+                    if _actor_problem is not None:
+                        raise ValueError(_actor_problem)
+                    msg = getattr(args, "message", None) or f"status set to {norm_stat}"
+                    orch_before_bytes = (
+                        orch.path.read_bytes() if orch.path.exists() else None
+                    )
+                    # plan 2xwb9b E-09: one `note` event on the orchestrator's log.
+                    orch_res = _am.append(
+                        orch_id6_for_log,
+                        [
+                            {
+                                "op": "note",
+                                "message": f"child {rec.id6 or rec.path.name} retired {norm_stat}: {msg}",
+                            }
+                        ],
+                        actor=_build_event_actor(
+                            actor,
+                            default_tool="aw set",
+                            run_id=getattr(args, "run_id", None),
+                        ),
+                        by_human=bool(getattr(args, "by_human", False)),
+                        project_context=orch_meta_ctx,
+                    )
+                    if not orch_res.get("committed"):
+                        raise ValueError(
+                            str(
+                                orch_res.get("error")
+                                or f"failed to record retirement note on orchestrator {orch.id6}"
+                            )
+                        )
+                    command_modified_orch_paths.add(orch.path.resolve())
+
+                    orch_after_bytes = (
+                        orch.path.read_bytes() if orch.path.exists() else None
+                    )
+                    if orch_after_bytes != orch_before_bytes:
+                        try:
+                            orch_rel = (
+                                orch.path.resolve()
+                                .relative_to(repo_root.resolve())
+                                .as_posix()
+                            )
+                        except ValueError:
+                            orch_rel = orch.path.as_posix()
+                        if orch_rel not in touched_paths:
+                            touched_paths.append(orch_rel)
+                    if (
+                        orch_log is not None
+                        and orch_log.exists()
+                        and orch_log_rel is not None
+                    ):
+                        if orch_log_rel not in touched_paths:
+                            touched_paths.append(orch_log_rel)
+
+                    orchestrator_updates.append(
+                        (orch.path, orch.id6, rec.id6 or rec.path.name, norm_stat)
+                    )
+                    hint = f"orchestrator {orch.id6} child table may need an edit: {_orch_readiness.REMEDY_CHILD_TERMINAL}"
+                    orchestrator_hints.append(hint)
+                    orchestrator_next_actions.append(
+                        NextAction(
+                            command=f"aw ipd coverage {orch.id6}", description=hint
+                        )
+                    )
+        if not (ctx.is_agent or ctx.is_json):
+            rendered_transition_lines = [
+                _format_status_transition_line(
+                    rec, dest, norm_stat, term, args, dry_run=False, changed=changed
                 )
-                continue
-
-        # Update the orchestrator
-        actor = getattr(args, "actor", None) or "aw set"
-        from agent_workflows import attention_contract as _ac
-
-        _actor_problem = _ac.actor_refusal(actor)
-        if _actor_problem is not None:
-            raise ValueError(_actor_problem)
-        msg = getattr(args, "message", None) or f"status set to {norm_stat}"
-        orch_before_bytes = orch.path.read_bytes() if orch.path.exists() else None
-        # plan 2xwb9b E-09: one `note` event on the orchestrator's log.
-        orch_res = _am.append(
-            orch_id6_for_log,
-            [
-                {
-                    "op": "note",
-                    "message": f"child {rec.id6 or rec.path.name} retired {norm_stat}: {msg}",
-                }
-            ],
-            actor=_build_event_actor(
-                actor,
-                default_tool="aw set",
-                run_id=getattr(args, "run_id", None),
-            ),
-            by_human=bool(getattr(args, "by_human", False)),
-            project_context=orch_meta_ctx,
-        )
-        if not orch_res.get("committed"):
-            raise ValueError(
-                str(
-                    orch_res.get("error")
-                    or f"failed to record retirement note on orchestrator {orch.id6}"
-                )
-            )
-        command_modified_orch_paths.add(orch.path.resolve())
-
-        orch_after_bytes = orch.path.read_bytes() if orch.path.exists() else None
-        if orch_after_bytes != orch_before_bytes:
-            try:
-                orch_rel = (
-                    orch.path.resolve().relative_to(repo_root.resolve()).as_posix()
-                )
-            except ValueError:
-                orch_rel = orch.path.as_posix()
-            if orch_rel not in touched_paths:
-                touched_paths.append(orch_rel)
-        if orch_log is not None and orch_log.exists() and orch_log_rel is not None:
-            if orch_log_rel not in touched_paths:
-                touched_paths.append(orch_log_rel)
-
-        orchestrator_updates.append(
-            (orch.path, orch.id6, rec.id6 or rec.path.name, norm_stat)
-        )
-        hint = f"orchestrator {orch.id6} child table may need an edit: {_orch_readiness.REMEDY_CHILD_TERMINAL}"
-        orchestrator_hints.append(hint)
-        orchestrator_next_actions.append(
-            NextAction(command=f"aw ipd coverage {orch.id6}", description=hint)
-        )
+                for dest, norm_stat, rec, changed in results
+            ]
+    finally:
+        _meta_scan.close()
 
     if ctx.is_agent or ctx.is_json:
         changes = [
@@ -5186,12 +5388,8 @@ def run_set_command(
             "execution with IPD-M113 until /plan-review runs.",
         )
 
-    for dest, norm_stat, rec, changed in results:
-        term.line(
-            _format_status_transition_line(
-                rec, dest, norm_stat, term, args, dry_run=False, changed=changed
-            )
-        )
+    for line in rendered_transition_lines:
+        term.line(line)
 
     if skipped_refusals:
         term.line(f"Applied {len(results)}, skipped {len(skipped_refusals)} (refused):")

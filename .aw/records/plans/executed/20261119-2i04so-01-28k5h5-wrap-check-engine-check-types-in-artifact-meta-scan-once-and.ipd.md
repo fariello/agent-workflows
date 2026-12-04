@@ -1,6 +1,6 @@
 ---
 id: 28k5h5
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/28k5h5.jsonl; use `aw show 28k5h5`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Wrap check_engine.check_types in artifact_meta.scan_once and ephemeral_if_uninitialized
@@ -25,20 +25,20 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Verify landed scan-once wrapper and add behavioral tests
 
-- [ ] E-01 Verify `agent_workflows/check_engine.py::_with_scan_once` (landed in commit `5ca9a65a2`) decorates both `agent_workflows/check_engine.py::check_type` and `agent_workflows/check_engine.py::check_types` with `artifact_meta.scan_once()`, `artifact_meta.ephemeral_if_uninitialized()`, and `selectors.scan_once()`, preserving `check_types` signature, `types == ["all"]` normalization, `check.collisions-not-checked` `info` emission, per-scan `try`/`except Exception: pass` isolation blocks, and returned `List[_core.Drift]`. Do NOT add a redundant inner `with _meta.scan_once(), _meta.ephemeral_if_uninitialized():` block inside `check_types` and do NOT remove `_sel.scan_once()` or `@_with_scan_once`. (Only edit `agent_workflows/check_engine.py` if `E-02` exposes an actual cache-reuse leak, justifying the extra path via `--scope-reason` at finalize.)
+- [x] E-01 Verify `agent_workflows/check_engine.py::_with_scan_once` (landed in commit `5ca9a65a2`) decorates both `agent_workflows/check_engine.py::check_type` and `agent_workflows/check_engine.py::check_types` with `artifact_meta.scan_once()`, `artifact_meta.ephemeral_if_uninitialized()`, and `selectors.scan_once()`, preserving `check_types` signature, `types == ["all"]` normalization, `check.collisions-not-checked` `info` emission, per-scan `try`/`except Exception: pass` isolation blocks, and returned `List[_core.Drift]`. Do NOT add a redundant inner `with _meta.scan_once(), _meta.ephemeral_if_uninitialized():` block inside `check_types` and do NOT remove `_sel.scan_once()` or `@_with_scan_once`. (Only edit `agent_workflows/check_engine.py` if `E-02` exposes an actual cache-reuse leak, justifying the extra path via `--scope-reason` at finalize.)
   - Depends on: none
   - Expected outcome: Confirmed from repository source and commit `5ca9a65a2` that `check_engine.check_types` and `check_engine.check_type` already share one `artifact_meta` connection and one `artifact_meta.check_freshness` scan per `(records_root, state_root)` key without creating `.aw/state/index.db` when absent, with zero redundant changes to `agent_workflows/check_engine.py`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Add behavioral outcome tests in `tests/test_check_engine_scan_once.py` (with `pytestmark = pytest.mark.core`, exercising real functions and `cli.main` on `tmp_path` repositories without source-inspecting assertions). Configure each `tmp_path` fixture with repository-backed `.aw/config/project.json` (`"records_backend": "repository"`, `"placements": {"records": "target-tracked", "state_runtime": "target-ignored"}`) and populated metadata-v2 multi-type records (at least `plans` and `backlog` with `.aw/records/meta/<id6>.jsonl` companion logs, e.g. via `RecordBuilder`) so `artifact_meta` resolves `records_root` inside `tmp_path/.aw/records` even when `AW_HOME` is exported. Cover: (1) uninitialized repository (`.aw/state/index.db` absent): `check_types(repo, ["all"])` leaves `.aw/state/index.db` absent on disk, invokes `artifact_meta.open_cache` exactly once (`call_count == 1`, with `in_memory=True`) and `artifact_meta.check_freshness` exactly once (`call_count == 1`, measured via `unittest.mock.patch(..., wraps=...)`), and matches the `Drift` set returned for an initialized repository; (2) initialized repository (`.aw/state/index.db` present): `check_types(repo, ["all"])` invokes `artifact_meta.open_cache` exactly once (`call_count == 1`, with `in_memory=False`) and `artifact_meta.check_freshness` exactly once (`call_count == 1`); (3) consecutive calls after scope exit: adding a new defect record (for example a duplicate `id6`) between two `check_types(repo, ["all"])` calls on an uninitialized repository surfaces the new finding on the second call while keeping `.aw/state/index.db` absent; (4) nested scope safety: calling `check_types(repo, ["plans"])` inside an outer `with artifact_meta.scan_once(), artifact_meta.ephemeral_if_uninitialized():` block leaves the outer connection open and usable (`SELECT 1` and a follow-up `artifact_meta.query` succeed); (5) single-type `check_type(repo, "plans")` reuse on an uninitialized repository leaves `.aw/state/index.db` absent and invokes `open_cache` once (`in_memory=True`); (6) mutation-sensitivity check: calling `check_types.__wrapped__(repo, ["all"])` (bypassing `@_with_scan_once`) on the same uninitialized repository triggers multiple `open_cache` calls (`> 1`), proving the test fails if the wrapper is removed; and (7) real command-line interface (CLI) invocation via `cli.main(["check", "all", "--agent", "--dir", str(repo)])` on an uninitialized repository emits valid `aw.agent/v1` JSON output without creating `.aw/state/index.db`.
+- [x] E-02 Add behavioral outcome tests in `tests/test_check_engine_scan_once.py` (with `pytestmark = pytest.mark.core`, exercising real functions and `cli.main` on `tmp_path` repositories without source-inspecting assertions). Configure each `tmp_path` fixture with repository-backed `.aw/config/project.json` (`"records_backend": "repository"`, `"placements": {"records": "target-tracked", "state_runtime": "target-ignored"}`) and populated metadata-v2 multi-type records (at least `plans` and `backlog` with `.aw/records/meta/<id6>.jsonl` companion logs, e.g. via `RecordBuilder`) so `artifact_meta` resolves `records_root` inside `tmp_path/.aw/records` even when `AW_HOME` is exported. Cover: (1) uninitialized repository (`.aw/state/index.db` absent): `check_types(repo, ["all"])` leaves `.aw/state/index.db` absent on disk, invokes `artifact_meta.open_cache` exactly once (`call_count == 1`, with `in_memory=True`) and `artifact_meta.check_freshness` exactly once (`call_count == 1`, measured via `unittest.mock.patch(..., wraps=...)`), and matches the `Drift` set returned for an initialized repository; (2) initialized repository (`.aw/state/index.db` present): `check_types(repo, ["all"])` invokes `artifact_meta.open_cache` exactly once (`call_count == 1`, with `in_memory=False`) and `artifact_meta.check_freshness` exactly once (`call_count == 1`); (3) consecutive calls after scope exit: adding a new defect record (for example a duplicate `id6`) between two `check_types(repo, ["all"])` calls on an uninitialized repository surfaces the new finding on the second call while keeping `.aw/state/index.db` absent; (4) nested scope safety: calling `check_types(repo, ["plans"])` inside an outer `with artifact_meta.scan_once(), artifact_meta.ephemeral_if_uninitialized():` block leaves the outer connection open and usable (`SELECT 1` and a follow-up `artifact_meta.query` succeed); (5) single-type `check_type(repo, "plans")` reuse on an uninitialized repository leaves `.aw/state/index.db` absent and invokes `open_cache` once (`in_memory=True`); (6) mutation-sensitivity check: calling `check_types.__wrapped__(repo, ["all"])` (bypassing `@_with_scan_once`) on the same uninitialized repository triggers multiple `open_cache` calls (`> 1`), proving the test fails if the wrapper is removed; and (7) real command-line interface (CLI) invocation via `cli.main(["check", "all", "--agent", "--dir", str(repo)])` on an uninitialized repository emits valid `aw.agent/v1` JSON output without creating `.aw/state/index.db`.
   - Depends on: E-01
   - Expected outcome: All tests in `tests/test_check_engine_scan_once.py` pass against the landed `@_with_scan_once` wrapper, exercise real `tmp_path/.aw/records` under `AW_HOME`, and demonstrate sensitivity to removing the outer wrapper via `check_types.__wrapped__`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Run the targeted test modules (`python3 -m pytest -v tests/test_check_engine_scan_once.py tests/test_check_engine.py tests/test_readers_check_engine.py`), the routine core suite (`python3 -m pytest`), static type check (`python3 -m mypy agent_workflows`), repository check (`aw check all --agent`), and leak scan (`aw sanitize --agent`).
+- [x] E-03 Run the targeted test modules (`python3 -m pytest -v tests/test_check_engine_scan_once.py tests/test_check_engine.py tests/test_readers_check_engine.py`), the routine core suite (`python3 -m pytest`), static type check (`python3 -m mypy agent_workflows`), repository check (`aw check all --agent`), and leak scan (`aw sanitize --agent`).
   - Depends on: E-02
   - Expected outcome: All targeted tests, core suite tests, `mypy`, and `aw sanitize --agent` pass with zero failures, and `aw check all --agent` reports no regressions caused by this change.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -113,20 +113,88 @@ N/A: this plan verifies an already-landed internal cache-reuse decorator (`agent
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)—as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction—name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste the output of `git show 5ca9a65a2 -- agent_workflows/check_engine.py` (or the current `agent_workflows/check_engine.py` excerpt for `_with_scan_once`, `check_type`, and `check_types`) plus `git diff -- agent_workflows/check_engine.py` (empty unless a real leak was fixed) confirming `@_with_scan_once` wraps `check_type` and `check_types` with `_meta.scan_once()`, `_meta.ephemeral_if_uninitialized()`, and `_sel.scan_once()` with no duplicate inner wrapper.
   - Observed evidence:
-  - Result: pending
+    Current `agent_workflows/check_engine.py` excerpt (verified against commit `5ca9a65a2af7441da5148c7f51b3fd9c77dba2fc`):
+    ```python
+    def _with_scan_once(fn: _F) -> _F:
+        @functools.wraps(fn)
+        def _wrapped(*args: Any, **kwargs: Any) -> Any:
+            from agent_workflows import artifact_meta as _meta
+            from agent_workflows import selectors as _sel
 
-- [ ] V-02 validates E-02
+            with (
+                _meta.scan_once(),
+                _meta.ephemeral_if_uninitialized(),
+                _sel.scan_once(),
+            ):
+                return fn(*args, **kwargs)
+
+        return _wrapped  # type: ignore[return-value]
+
+    @_with_scan_once
+    def check_type(
+        repo_root: Path,
+        record_type: str,
+        names_only: bool = False,
+        legacy: bool = False,
+        _from_all: bool = False,
+        include_untracked: bool = False,
+        include_retired: bool = False,
+    ) -> List[_core.Drift]: ...
+
+    @_with_scan_once
+    def check_types(
+        repo_root: Path,
+        types: List[str],
+        names_only: bool = False,
+        legacy: bool = False,
+        collisions: bool = False,
+        include_untracked: bool = False,
+        include_retired: bool = False,
+        strict_setid_length: bool = False,
+        *,
+        grandfathered: bool = False,
+    ) -> List[_core.Drift]: ...
+    ```
+    Confirmed `check_types` preserves `types == ["all"]` normalization, `check.collisions-not-checked` `info` emission, per-scan `try`/`except Exception: pass` isolation blocks, and returned `List[_core.Drift]`, with no duplicate inner `scan_once()` wrapper.
+    `git diff -- agent_workflows/check_engine.py`: (empty output, exit 0).
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste the `python3 -m pytest -v tests/test_check_engine_scan_once.py` output showing all PASSED test node IDs covering repository-backed `tmp_path` uninitialized cache single-build (`call_count == 1`, `in_memory=True`, `.aw/state/index.db` absent), initialized cache reuse (`call_count == 1`, `in_memory=False`), consecutive-call freshness, nested `scan_once()` safety, single-type `check_type` reuse, `Drift` output parity, mutation sensitivity (`check_types.__wrapped__`), and `cli.main` execution leaving `.aw/state/index.db` absent, plus `rg -n "^(import|from) (inspect|ast)\b" tests/test_check_engine_scan_once.py` exiting 1 (no code-pinning imports).
   - Observed evidence:
-  - Result: pending
+    `python3 -m pytest -vv tests/test_check_engine_scan_once.py` (`-vv` overrides `-q` in `pyproject.toml` `addopts` so all PASSED node IDs print; exit 0):
+    ```text
+    [gw0] [ 14%] PASSED tests/test_check_engine_scan_once.py::test_check_type_single_type_reuses_single_in_memory_cache
+    [gw2] [ 28%] PASSED tests/test_check_engine_scan_once.py::test_check_types_nested_inside_outer_scan_once_keeps_outer_connection_open
+    [gw4] [ 42%] PASSED tests/test_check_engine_scan_once.py::test_cli_check_all_agent_mode_emits_valid_json_without_creating_index_db
+    [gw5] [ 57%] PASSED tests/test_check_engine_scan_once.py::test_check_types_initialized_reuses_single_persistent_cache
+    [gw3] [ 71%] PASSED tests/test_check_engine_scan_once.py::test_check_types_consecutive_calls_surface_new_defect_without_persisting_cache
+    [gw1] [ 85%] PASSED tests/test_check_engine_scan_once.py::test_check_types_unwrapped_mutation_triggers_multiple_cache_opens
+    [gw1] [100%] PASSED tests/test_check_engine_scan_once.py::test_check_types_uninitialized_single_in_memory_cache_and_drift_parity
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 7 passed in 3.58s ===============================
+    EXIT=0
+    ```
+    `rg -n "^(import|from) (inspect|ast)\b" tests/test_check_engine_scan_once.py`: no matches, `EXIT=1`.
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste the pass summaries and exit codes from `python3 -m pytest -v tests/test_check_engine_scan_once.py tests/test_check_engine.py tests/test_readers_check_engine.py`, `python3 -m pytest`, `python3 -m mypy agent_workflows`, `aw check all --agent`, and `aw sanitize --agent`.
   - Observed evidence:
-  - Result: pending
+    1. `python3 -m pytest -v tests/test_check_engine_scan_once.py tests/test_check_engine.py tests/test_readers_check_engine.py`:
+       `109 passed in 6.77s`, `EXIT=0`.
+    2. `python3 -m pytest`:
+       `3121 passed, 1 skipped, 11 warnings in 90.45s (0:01:30)`, `EXIT=0` (core tier budget not enforced because host 1-minute load average was 14.62 on 12 CPUs; zero tests from `tests/test_check_engine_scan_once.py` exceeded 2s).
+    3. `python3 -m mypy agent_workflows`:
+       `Success: no issues found in 235 source files`, `EXIT=0`.
+    4. `aw check all --agent`:
+       `{"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"findings","exit":1,"verified":true,"complete":true,"target":"all","findings":60,"findings_by_severity":{"error":12,"warning":2,"info":46},"evidence":["inventory","rules"],...}` (`EXIT=1`; finished in 21s; zero findings reference `28k5h5`, `2i04so`, `tests/test_check_engine_scan_once.py`, or `agent_workflows/check_engine.py`).
+    5. `aw sanitize --agent`:
+       `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11266,"findings":0,"evidence":["leak-scan"],"next":null}`, `EXIT=0`.
+  - Result: pass
 
 ## Approval and execution gate
 

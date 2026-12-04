@@ -613,6 +613,32 @@ def _record_rejection(
         )
 
 
+def _is_answer_consumed(run_dir: Path, qid: str) -> bool:
+    """Return True if events.jsonl already contains an answer-consumed event for qid."""
+    events_file = run_dir / "events.jsonl"
+    if not events_file.is_file():
+        return False
+    try:
+        with events_file.open("r", encoding="utf-8") as handle:
+            for raw_line in handle:
+                line = raw_line.strip()
+                if not line:
+                    continue
+                try:
+                    ev = json.loads(line)
+                except Exception:
+                    continue
+                if (
+                    isinstance(ev, dict)
+                    and ev.get("event") == "answer-consumed"
+                    and ev.get("question_id") == qid
+                ):
+                    return True
+    except OSError:
+        return False
+    return False
+
+
 def write_answer(
     run_dir: Path | str,
     qid: str,
@@ -623,6 +649,7 @@ def write_answer(
     sender: str,
     actor: str,
     applied_to: list[dict[str, Any]] | None = None,
+    replace: bool = False,
 ) -> AnswerResult:
     """Write answers/<qid>.json as the ONLY answer writer (spec 6kwd2e R9.2, E-02).
 
@@ -634,7 +661,10 @@ def write_answer(
     - free text permitted only when allow_free_text is true
     - length limits: answer <= 4000, channel/sender <= 200
     - control character rejection (only newline and tab allowed)
-    - per-question lock (first answer wins; subsequent returns 'already')
+    - per-question lock (default replace=False preserves first-answer-wins with
+      status 'already'; explicit replace=True atomically overwrites an unconsumed
+      open answer and records an 'answer-replaced' audit event, refusing if status
+      is not 'open' or 'answer-consumed' is already logged)
     - atomic write
     - events.jsonl ledger records (human_answer, question_disposition)
     - projection update
@@ -757,33 +787,57 @@ def write_answer(
     lock_file = answers_dir / f"{qid}.lock"
 
     with FileLock(str(lock_file)):
-        ans_file = answers_dir / f"{qid}.json"
-        if ans_file.exists():
+        # Re-check question status inside the lock before inspecting answers/<qid>.json
+        try:
+            q_data_locked = json.loads(q_file.read_text(encoding="utf-8"))
+        except Exception as exc:
+            reason = f"failed to read question file: {exc}"
             _record_rejection(
-                run_dir,
-                qid,
-                "already answered",
-                actor,
-                channel,
-                sender,
-                answer,
-                choice,
-                status="already",
+                run_dir, qid, reason, actor, channel, sender, answer, choice
             )
-            return AnswerResult(
-                status="already",
-                reason="already answered",
-                path=ans_file,
-            )
+            return AnswerResult(status="rejected", reason=reason)
 
-        # Re-check question status inside the lock
-        q_data_locked = json.loads(q_file.read_text(encoding="utf-8"))
         if q_data_locked.get("status") != QUESTION_STATUS_OPEN:
             reason = f"question status is not open: {q_data_locked.get('status')!r}"
             _record_rejection(
                 run_dir, qid, reason, actor, channel, sender, answer, choice
             )
             return AnswerResult(status="rejected", reason=reason)
+
+        ans_file = answers_dir / f"{qid}.json"
+        replacing = False
+        existing_answer: dict[str, Any] | None = None
+        if ans_file.exists():
+            if not replace:
+                _record_rejection(
+                    run_dir,
+                    qid,
+                    "already answered",
+                    actor,
+                    channel,
+                    sender,
+                    answer,
+                    choice,
+                    status="already",
+                )
+                return AnswerResult(
+                    status="already",
+                    reason="already answered",
+                    path=ans_file,
+                )
+            if _is_answer_consumed(run_dir, qid):
+                reason = f"answer already consumed for question_id: {qid!r}"
+                _record_rejection(
+                    run_dir, qid, reason, actor, channel, sender, answer, choice
+                )
+                return AnswerResult(status="rejected", reason=reason)
+            replacing = True
+            try:
+                raw_prev = json.loads(ans_file.read_text(encoding="utf-8"))
+                if isinstance(raw_prev, dict):
+                    existing_answer = raw_prev
+            except Exception:
+                existing_answer = {}
 
         artifact_hash = str(q_data_locked.get("artifact_hash", ""))
         answered_at = utc_now()
@@ -819,6 +873,25 @@ def write_answer(
         finally:
             if tmp_ans.exists():
                 tmp_ans.unlink()
+
+        if replacing:
+            prev = existing_answer or {}
+            _append_jsonl(
+                run_dir / "events.jsonl",
+                {
+                    "at": answered_at,
+                    "event": "answer-replaced",
+                    "question_id": qid,
+                    "previous_answer": prev.get("answer"),
+                    "previous_choice": prev.get("choice"),
+                    "previous_answered_at": prev.get("answered_at"),
+                    "answer": str_answer,
+                    "choice": choice,
+                    "actor": actor,
+                    "channel": str_channel,
+                    "sender": str_sender,
+                },
+            )
 
         # Append human_answer and question_disposition events
         _append_jsonl(
@@ -1330,6 +1403,7 @@ def write_group_answer(
     channel: str,
     sender: str,
     actor: str,
+    replace: bool = False,
 ) -> GroupAnswerResult:
     """Write an answer to all open questions in a question group (spec 6kwd2e R4.2, R9.2, E-02).
 
@@ -1382,6 +1456,7 @@ def write_group_answer(
                 sender=sender,
                 actor=actor,
                 applied_to=applied_to,
+                replace=replace,
             )
             results[qid] = res
             if res.recorded:

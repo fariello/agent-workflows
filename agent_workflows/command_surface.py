@@ -781,6 +781,8 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
             # migleftover Order 01 (z1yefm) E-02: the install-time leftover disposition, which
             # makes a cleanup reachable from `--to-aw` instead of being hardcoded to `defer`.
             "--leftovers",
+            # installmore Order 02 (58isyp) E-02: target bin directory override for `aw install more`.
+            "--bin-dir",
         ),
         exit_contract=(0, 1, 2),
     ),

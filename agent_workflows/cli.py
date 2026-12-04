@@ -280,10 +280,13 @@ _DESCRIPTIONS = {
     "install": (
         "Install or update the agent-workflows framework in one or more target repos "
         "(idempotent: safe to re-run). With no target, acts on the current directory; "
-        "'install all' installs into every configured/discovered repo. Runs the policy "
-        "wizard, writes the managed AGENTS.md pointer + host shims, and backs up before "
-        "overwrite unless --no-backup. A repo on the never-install exclude list is skipped "
-        "(non-interactive) or guarded (interactive). Never pushes."
+        "'install all' installs into every configured/discovered repo; 'install more' "
+        "offers opt-in installation of optional companion CLI tools (such as gemini-quota "
+        "and agy-quota) into --bin-dir, $XDG_BIN_HOME, or ~/.local/bin after confirmation. "
+        "For repo installs, runs the policy wizard, writes the managed AGENTS.md pointer + "
+        "host shims, and backs up before overwrite unless --no-backup. A repo on the "
+        "never-install exclude list is skipped (non-interactive) or guarded (interactive). "
+        "Never pushes."
     ),
     "setup": (
         "Guided first-run wizard: interview for search roots, discover git repos under "
@@ -1774,13 +1777,13 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     p_install = sub.add_parser(
         "install",
         parents=[common],
-        help="Install or update the framework in a repo (idempotent), creating the canonical .aw/ layout; 'install all' does every configured repo.",
+        help="Install or update the framework in a repo (idempotent), creating the canonical .aw/ layout; 'install all' updates every configured repo; 'install more' installs optional companion tools.",
     )
     p_install.add_argument(
         "targets",
         nargs="*",
         default=None,
-        help="Repo dirs (default: cwd), or 'all' for every configured repo.",
+        help="Repo dirs (default: cwd), 'all' for every configured repo, or 'more' for optional companion tools.",
     )
     p_install.add_argument(
         "--source",
@@ -1860,6 +1863,12 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "--migrate",
         action="store_true",
         help="Run pending metadata migrations after install without prompting (does not add --force or --force-worktree).",
+    )
+    p_install.add_argument(
+        "--bin-dir",
+        type=Path,
+        default=None,
+        help="Target bin directory for 'install more' launchers (default: $XDG_BIN_HOME or ~/.local/bin).",
     )
     grp_relocate = p_install.add_mutually_exclusive_group()
     grp_relocate.add_argument(
@@ -4176,9 +4185,12 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="MUTATES: answer open questions for a live or finished run.",
         description=(
             "Answer open questions for a live or finished run. "
-            "In interactive mode, questions are presented one at a time and answers are written "
-            "through the shared question inbox writer. In non-interactive mode, specific questions "
-            "can be answered with --answer or --choice, or open questions can be listed. "
+            "In interactive mode, questions are presented one at a time, any existing unconsumed "
+            "answer is shown before prompting, and answers are written through the shared question "
+            "inbox writer. In non-interactive mode, specific questions or groups can be answered "
+            "with --answer or --choice, or open questions can be listed. By default, first-answer-wins "
+            "refuses duplicate answers; pass --replace to overwrite an existing unconsumed answer "
+            "while the question is still open (consumed or non-open questions are rejected). "
             "Exit 0 recorded or questions listed, 1 nothing open or already answered, 2 cannot-run/usage error."
         ),
         formatter_class=_AlphaHelpFormatter,
@@ -4188,6 +4200,8 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
             "  aw runs answer <run-id>          # answer open questions for one run\n"
             "  aw runs answer <run-id> <qid> --answer 'Use option A'\n"
             "  aw runs answer <run-id> <qid> --choice 1\n"
+            "  aw runs answer <run-id> <qid> --answer 'Use option B' --replace\n"
+            "  aw runs answer <run-id> --group <group-id> --answer 'Use option B' --replace\n"
             "\n"
             "OUTPUT & EXITS\n"
             "  Exit codes: 0 recorded or questions listed, 1 nothing open or already answered, 2 cannot-run/usage error.\n"
@@ -4213,6 +4227,12 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         default=None,
         metavar="group_id",
         help="Specific question group ID to answer.",
+    )
+    _p_runs_answer.add_argument(
+        "--replace",
+        action="store_true",
+        default=False,
+        help="Replace an existing unconsumed answer while the question is still open.",
     )
     _p_runs_answer.add_argument(
         "--dir",
@@ -9750,10 +9770,370 @@ def _handle_legacy_migration(
     return True
 
 
-def _run_install(args: argparse.Namespace, term: Term) -> int:
+_INSTALL_MORE_DISALLOWED_FLAGS: tuple[tuple[str, str], ...] = (
+    ("source_root", "--source"),
+    ("no_backup", "--no-backup"),
+    ("no_prune", "--no-prune"),
+    ("preset", "--preset"),
+    ("delivery_mode", "--delivery-mode"),
+    ("records_backend", "--records-backend"),
+    ("companion_dir", "--companion-dir"),
+    ("to_aw", "--to-aw"),
+    ("keep_legacy", "--keep-legacy"),
+    ("leftovers", "--leftovers"),
+    ("completion", "--completion"),
+    ("migrate", "--migrate"),
+    ("relocate", "--relocate"),
+    ("relocate_resume", "--relocate-resume"),
+    ("relocate_rollback", "--relocate-rollback"),
+)
+
+
+def _emit_install_more_error(
+    detail: str,
+    *,
+    cmd: str,
+    next_cmd: str,
+    term: Term,
+    context: OutputContext,
+) -> int:
+    """Emit a usage/precondition error (exit 2) for ``aw install more`` across output modes."""
+    if context.is_agent:
+        from agent_workflows import agent_schema
+
+        rec: dict[str, Any] = {
+            "schema": agent_schema.SCHEMA_VERSION,
+            "kind": "error",
+            "cmd": cmd,
+            "outcome": "cannot-run",
+            "exit": 2,
+            "verified": False,
+            "complete": False,
+            "error": agent_schema.redact_home_paths(detail),
+            "next": next_cmd,
+        }
+        if context.fields:
+            rec = agent_schema.filter_record_fields(rec, context.fields)
+        sys.stdout.write(agent_schema.render_guarded_jsonl_record(rec))
+        return 2
+    if context.is_json:
+        print(
+            json.dumps(
+                {
+                    "cmd": cmd,
+                    "exit": 2,
+                    "outcome": "cannot-run",
+                    "error": detail,
+                    "next": next_cmd,
+                },
+                indent=2,
+                ensure_ascii=False,
+            )
+        )
+        return 2
+    term.status("fail", detail)
+    return 2
+
+
+def _install_more(
+    args: argparse.Namespace,
+    term: Term,
+    *,
+    context: OutputContext | None = None,
+) -> int:
+    """Opt-in installer for optional companion CLI tools (``aw install more``)."""
+    from agent_workflows import agent_schema
+    from agent_workflows import install_more as _im
+
+    ctx = context if context is not None else select_output(args)
+    dry_run = bool(getattr(args, "dry_run", False))
+    assume_yes = bool(getattr(args, "yes", False))
+
+    try:
+        bin_dir = _im.resolve_bin_dir(getattr(args, "bin_dir", None))
+    except _im.InstallMoreError as exc:
+        return _emit_install_more_error(
+            str(exc),
+            cmd="install more",
+            next_cmd="aw install more --bin-dir <dir>",
+            term=term,
+            context=ctx,
+        )
+
+    on_path = _im.is_bin_dir_on_path(bin_dir)
+    path_hint = _im.format_path_hint(bin_dir)
+
+    def _serialize_result(
+        res: _im.ExtraInstallResult, *, redact: bool
+    ) -> dict[str, Any]:
+        path_str = str(res.path)
+        backup_str = str(res.backup_path) if res.backup_path is not None else None
+        msg_str = res.message
+        if redact:
+            path_str = agent_schema.redact_home_paths(path_str)
+            if backup_str is not None:
+                backup_str = agent_schema.redact_home_paths(backup_str)
+            msg_str = agent_schema.redact_home_paths(msg_str)
+        return {
+            "name": res.name,
+            "path": path_str,
+            "status": res.status,
+            "backup_path": backup_str,
+            "message": msg_str,
+        }
+
+    def _emit_machine(
+        *,
+        outcome: str,
+        exit_code: int,
+        complete: bool,
+        applied: bool,
+        results: Sequence[_im.ExtraInstallResult],
+        next_cmd: str | None,
+        message: str | None = None,
+    ) -> int:
+        if ctx.is_agent:
+            rec: dict[str, Any] = {
+                "schema": agent_schema.SCHEMA_VERSION,
+                "kind": "result",
+                "cmd": "install more",
+                "outcome": outcome,
+                "exit": exit_code,
+                "verified": True,
+                "complete": complete,
+                "applied": applied,
+                "dry_run": dry_run,
+                "bin_dir": agent_schema.redact_home_paths(str(bin_dir)),
+                "on_path": on_path,
+                "path_hint": (
+                    agent_schema.redact_home_paths(path_hint) if not on_path else None
+                ),
+                "results": [_serialize_result(r, redact=True) for r in results],
+                "next": next_cmd,
+            }
+            if message:
+                rec["message"] = agent_schema.redact_home_paths(message)
+            if ctx.fields:
+                rec = agent_schema.filter_record_fields(rec, ctx.fields)
+            sys.stdout.write(agent_schema.render_guarded_jsonl_record(rec))
+            return exit_code
+
+        payload: dict[str, Any] = {
+            "cmd": "install more",
+            "outcome": outcome,
+            "exit": exit_code,
+            "applied": applied,
+            "dry_run": dry_run,
+            "bin_dir": str(bin_dir),
+            "on_path": on_path,
+            "path_hint": path_hint if not on_path else None,
+            "results": [_serialize_result(r, redact=False) for r in results],
+            "next": next_cmd,
+        }
+        if message:
+            payload["message"] = message
+        print(json.dumps(payload, indent=2, ensure_ascii=False))
+        return exit_code
+
+    if dry_run:
+        preview_results: list[_im.ExtraInstallResult] = []
+        for extra in _im.MORE_EXTRAS:
+            preview_results.append(
+                _im.install_extra(extra, bin_dir=bin_dir, dry_run=True, force=False)
+            )
+        if ctx.is_agent or ctx.is_json:
+            return _emit_machine(
+                outcome="preview",
+                exit_code=0,
+                complete=False,
+                applied=False,
+                results=preview_results,
+                next_cmd="aw install more --yes",
+            )
+        term.heading("Optional companion tools (dry-run preview)")
+        term.kv("Target dir", str(bin_dir))
+        for extra, res in zip(_im.MORE_EXTRAS, preview_results):
+            term.status("info", f"{extra.name} -> {res.path} ({res.status})")
+            term.line(f"  {extra.description}")
+            if res.status == "collision":
+                term.status("warn", res.message)
+        if not on_path:
+            term.line()
+            term.status("warn", f"{bin_dir} is not on your PATH.")
+            term.line(f"Add it manually (shell dotfiles are not edited): {path_hint}")
+        term.status("ok", "[DRY RUN] No directories or files were created.")
+        return 0
+
+    interactive = ctx.is_human and term.is_interactive()
+    if not assume_yes and not interactive:
+        msg = (
+            "Confirmation required in non-interactive mode. "
+            "Rerun with 'aw install more --yes' (or preview with '--dry-run')."
+        )
+        if ctx.is_agent or ctx.is_json:
+            return _emit_machine(
+                outcome="fail",
+                exit_code=1,
+                complete=False,
+                applied=False,
+                results=[],
+                next_cmd="aw install more --yes",
+                message=msg,
+            )
+        term.status("fail", msg)
+        return 1
+
+    def _prompt_default_no(prompt_text: str) -> bool:
+        try:
+            answer = input(f"{prompt_text} {_yes_no(False, term)} ").strip().lower()
+        except EOFError:
+            return False
+        return answer in ("y", "yes")
+
+    if ctx.is_human:
+        term.heading("Optional companion tools")
+        term.kv("Target dir", str(bin_dir))
+        for extra in _im.MORE_EXTRAS:
+            target_path = _im._launcher_path(bin_dir, extra.name)
+            if _im.is_extra_installed(extra, bin_dir):
+                state_label = "installed"
+            elif _im.is_foreign_extra(extra, bin_dir):
+                state_label = "non-managed file present"
+            else:
+                state_label = "not installed"
+            term.line(f"  - {extra.name} [{state_label}]: {extra.description}")
+            term.line(f"    path: {target_path}")
+        term.line()
+
+    results: list[_im.ExtraInstallResult] = []
+    for extra in _im.MORE_EXTRAS:
+        target_path = _im._launcher_path(bin_dir, extra.name)
+        if not assume_yes:
+            if not _prompt_default_no(f"Install '{extra.name}' to {target_path}?"):
+                skipped_res = _im.ExtraInstallResult(
+                    name=extra.name,
+                    path=target_path,
+                    status="skipped",
+                    backup_path=None,
+                    message=f"Skipped {extra.name}.",
+                )
+                results.append(skipped_res)
+                if ctx.is_human:
+                    term.status("skip", skipped_res.message)
+                continue
+
+        try:
+            res = _im.install_extra(extra, bin_dir=bin_dir, dry_run=False, force=False)
+            if res.status == "collision" and interactive:
+                backup_preview = _im._next_backup_path(res.path)
+                if _prompt_default_no(
+                    f"Non-managed file exists at {res.path}. "
+                    f"Back up to {backup_preview} and install '{extra.name}'?"
+                ):
+                    res = _im.install_extra(
+                        extra, bin_dir=bin_dir, dry_run=False, force=True
+                    )
+        except _im.InstallMoreError as exc:
+            return _emit_install_more_error(
+                str(exc),
+                cmd="install more",
+                next_cmd="aw install more --bin-dir <dir>",
+                term=term,
+                context=ctx,
+            )
+
+        results.append(res)
+        if ctx.is_human:
+            if res.status in ("installed", "updated"):
+                term.status("ok", res.message)
+            elif res.status == "collision":
+                term.status("fail", res.message)
+            else:
+                term.status("skip", res.message)
+
+    collisions = [r for r in results if r.status == "collision"]
+    installed = [r for r in results if r.status in ("installed", "updated")]
+    skipped = [r for r in results if r.status == "skipped"]
+
+    if collisions:
+        exit_code = 1
+        outcome = "partial" if installed else "fail"
+        complete = False
+        applied = bool(installed)
+        next_cmd: str | None = "aw install more --bin-dir <dir> --yes"
+    else:
+        exit_code = 0
+        if installed:
+            outcome = "ok"
+            applied = True
+        else:
+            outcome = "skipped"
+            applied = False
+        complete = True
+        next_cmd = None
+
+    if ctx.is_agent or ctx.is_json:
+        return _emit_machine(
+            outcome=outcome,
+            exit_code=exit_code,
+            complete=complete,
+            applied=applied,
+            results=results,
+            next_cmd=next_cmd,
+        )
+
+    if installed and not on_path:
+        term.line()
+        term.status("warn", f"{bin_dir} is not on your PATH.")
+        term.line(f"Add it manually (shell dotfiles are never edited): {path_hint}")
+    elif not installed and not collisions and skipped:
+        term.status("info", "No companion tools were installed.")
+    return exit_code
+
+
+def _run_install(
+    args: argparse.Namespace,
+    term: Term,
+    *,
+    context: OutputContext | None = None,
+) -> int:
     from agent_workflows.install_wizard import PolicyCancelledError
 
-    targets = args.targets if getattr(args, "targets", None) else []
+    ctx = context if context is not None else select_output(args)
+    targets = list(args.targets) if getattr(args, "targets", None) else []
+    if "more" in targets:
+        if len(targets) != 1:
+            return _emit_install_more_error(
+                "'install more' cannot be combined with 'all' or repository paths.",
+                cmd="install more",
+                next_cmd="aw install more --help",
+                term=term,
+                context=ctx,
+            )
+        bad_flags = [
+            flag_name
+            for attr, flag_name in _INSTALL_MORE_DISALLOWED_FLAGS
+            if getattr(args, attr, None) not in (None, False)
+        ]
+        if bad_flags:
+            return _emit_install_more_error(
+                f"Repository install flag(s) cannot be used with 'install more': {', '.join(bad_flags)}.",
+                cmd="install more",
+                next_cmd="aw install more --help",
+                term=term,
+                context=ctx,
+            )
+        return _install_more(args, term, context=ctx)
+
+    if getattr(args, "bin_dir", None) is not None:
+        return _emit_install_more_error(
+            "--bin-dir can only be used with 'aw install more'.",
+            cmd="install",
+            next_cmd="aw install more --bin-dir <dir>",
+            term=term,
+            context=ctx,
+        )
+
     if "all" in targets:
         if (
             getattr(args, "relocate", False)
@@ -9765,7 +10145,7 @@ def _run_install(args: argparse.Namespace, term: Term) -> int:
                 "Relocation flags (--relocate, --relocate-resume, --relocate-rollback) cannot be used with 'install all'.",
             )
             return 1
-        return _install_all(args, term)
+        return _install_all(args, term, context=ctx)
 
     repo_roots = (
         [Path(t).expanduser().resolve() for t in targets] if targets else [Path.cwd()]
@@ -10219,11 +10599,20 @@ def _run_install(args: argparse.Namespace, term: Term) -> int:
     # invocation (not per repo) because completion is a per-user/per-machine concern.
     _configure_completion(args, term)
     _completion_tip(term)
+    if returncode == 0:
+        _install_more_tip(term, args=args, context=ctx)
     return returncode
 
 
-def _install_all(args: argparse.Namespace, term: Term) -> int:
+def _install_all(
+    args: argparse.Namespace,
+    term: Term,
+    *,
+    context: OutputContext | None = None,
+) -> int:
     """Install into every repo in the config allowlist, with per-repo isolation (R-3/R-4)."""
+
+    ctx = context if context is not None else select_output(args)
 
     cfg = config.load()
     repos = config.expanded_repos(cfg)
@@ -10287,6 +10676,8 @@ def _install_all(args: argparse.Namespace, term: Term) -> int:
     # single-repo path); still a per-user concern, so it is NOT inside the per-repo loop.
     _configure_completion(args, term)
     _completion_tip(term)
+    if failed == 0:
+        _install_more_tip(term, args=args, context=ctx)
     return 1 if failed else 0
 
 
@@ -10332,6 +10723,46 @@ def _completion_tip(term: Term) -> None:
         term.status("warn", STALE_COMPLETION_NOTICE)
         return
     term.status("ok", "Tip: Enable tab-completion with 'aw completion install'")
+
+
+def _install_more_tip(
+    term: Term,
+    *,
+    args: argparse.Namespace | None = None,
+    context: OutputContext | None = None,
+) -> None:
+    """Print a once-per-invocation discovery tip for ``aw install more`` when uninstalled extras remain."""
+    if context is not None and not context.is_human:
+        return
+    if args is not None:
+        if (
+            getattr(args, "agent", False)
+            or getattr(args, "as_agent", False)
+            or getattr(args, "json", False)
+            or getattr(args, "as_json", False)
+            or getattr(args, "dry_run", False)
+        ):
+            return
+    try:
+        from agent_workflows import install_more as _im
+
+        if not _im.has_uninstalled_extras():
+            return
+        names_list = [
+            extra.name
+            for extra in _im.MORE_EXTRAS
+            if not (_im.is_extra_installed(extra) or _im.is_foreign_extra(extra))
+        ]
+        if not names_list:
+            names_list = [extra.name for extra in _im.MORE_EXTRAS]
+    except Exception:
+        return
+    names = ", ".join(names_list)
+    term.line()
+    term.status(
+        "ok",
+        f"Tip: Optional companion tools are available ({names}). Run 'aw install more' to review and install them.",
+    )
 
 
 def _yes_no(default: bool, term: Term) -> str:
@@ -23456,7 +23887,7 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
             return _run_migrate_layout(args, term)
         return _run_migrate_bare(args, term, context=context)
     if args.command == "install":
-        return _run_install(args, term)
+        return _run_install(args, term, context=context)
     if args.command == "uninstall":
         return _run_uninstall(args, term)
     if args.command == "list-repos":
