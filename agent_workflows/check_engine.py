@@ -23,7 +23,7 @@ import functools
 import importlib.util
 import os
 import re as _re
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from pathlib import Path, PurePosixPath
 from typing import (
     TYPE_CHECKING,
@@ -1201,7 +1201,22 @@ _SKIP_NAMES = layout.RECORD_SCAN_SKIP_NAMES
 
 
 def _is_record_excluded_dir(path: Path, *bases: Optional[Path]) -> bool:
-    """Return True if any directory segment of ``path`` under the first matching base is excluded."""
+    """Return True if any directory segment of ``path`` under the first matching base is excluded.
+
+    Checks lexical ``Path.relative_to`` across ``bases`` first (zero filesystem syscalls) and falls
+    back to ``Path.resolve()`` only when no lexical base matches (for example symlink aliases).
+    """
+    if ".." not in path.parts:
+        for base in bases:
+            if base is None:
+                continue
+            try:
+                rel_parts = path.relative_to(base).parts[:-1]
+                return any(
+                    part in layout.RECORD_SCAN_EXCLUDED_DIRS for part in rel_parts
+                )
+            except ValueError:
+                continue
     try:
         resolved = path.resolve()
     except OSError:
@@ -5966,15 +5981,58 @@ def _meta_context_for_repo(repo_root: Path) -> Any:
     return ctx
 
 
+def _normalize_id6_filter(
+    values: Optional[Collection[str]],
+) -> Optional[FrozenSet[str]]:
+    """Normalize an optional collection of id6 tokens to a frozenset of valid id6 strings."""
+    if values is None:
+        return None
+    raw_iter = (values,) if isinstance(values, str) else values
+    out: Set[str] = set()
+    for val in raw_iter:
+        if isinstance(val, str):
+            tok = val.strip()
+            if tok and _ID6_RE.fullmatch(tok):
+                out.add(tok)
+    return frozenset(out)
+
+
 def _meta_records_with_fields(
     repo_root: Path,
     meta_type: str,
     *,
     suffix: Optional[str] = None,
     parent_dirs: Optional[FrozenSet[str]] = None,
+    status: Optional[str] = None,
+    id6s: Optional[Collection[str]] = None,
+    has_release_gate: bool = False,
+    from_backlog_ids: Optional[Collection[str]] = None,
 ) -> List[Tuple[Path, Any]]:
-    """Query `artifact_meta` for `meta_type` records and load each record's typed fields."""
+    """Query `artifact_meta` for `meta_type` records and load each record's typed fields.
+
+    Optional pushdown filters (``status``, ``id6s``, ``has_release_gate``, ``from_backlog_ids``)
+    are forwarded to :func:`artifact_meta.query` (with ``include_fields=True``) and applied
+    consistently to companion staged overlays.
+    """
     from agent_workflows import artifact_meta as _meta
+
+    norm_id6s: Optional[FrozenSet[str]] = None
+    if id6s is not None:
+        raw_id6s = (id6s,) if isinstance(id6s, str) else id6s
+        norm_id6s = frozenset(str(x) for x in raw_id6s if x)
+        if not norm_id6s:
+            return []
+
+    norm_from_backlog_ids: Optional[FrozenSet[str]] = None
+    if from_backlog_ids is not None:
+        raw_fb = (
+            (from_backlog_ids,)
+            if isinstance(from_backlog_ids, str)
+            else from_backlog_ids
+        )
+        norm_from_backlog_ids = frozenset(str(x) for x in raw_fb if x)
+        if not norm_from_backlog_ids:
+            return []
 
     repo_root = Path(repo_root)
     ctx = _meta_context_for_repo(repo_root)
@@ -5989,29 +6047,109 @@ def _meta_records_with_fields(
     if not has_tree:
         return []
 
+    records_root_res = records_root.resolve()
+    scan_repo_res = scan_repo.resolve() if scan_repo is not None else None
+    repo_root_res = repo_root.resolve()
+    try:
+        records_root_res.relative_to(repo_root_res)
+        records_in_repo = True
+    except ValueError:
+        records_in_repo = False
+    external_default_ignored = set(_core.DEFAULT_IGNORED_DIR_NAMES)
+
     ignored_dirs = _core.get_ignored_dirs(repo_root)
     out: List[Tuple[Path, Any]] = []
     seen_paths: Set[Path] = set()
+    query_kwargs: Dict[str, Any] = {
+        "type": meta_type,
+        "project_context": ctx,
+        "include_fields": True,
+    }
+    if status is not None:
+        query_kwargs["status"] = status
+    if norm_id6s is not None:
+        query_kwargs["id6s"] = norm_id6s
+    if has_release_gate:
+        query_kwargs["has_release_gate"] = True
+    if norm_from_backlog_ids is not None:
+        query_kwargs["from_backlog_ids"] = norm_from_backlog_ids
+
     with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
-        res = _meta.query(type=meta_type, project_context=ctx, include_fields=True)
+        res = _meta.query(**query_kwargs)
         for st in res.rows:
             if not st.path or not st.id6:
                 continue
             if st.valid == 0 or st.defect:
                 continue
-            try:
-                abs_p = _meta.source_path(st.path, records_root, scan_repo)
-                resolved_p = abs_p.resolve()
-            except Exception:
+            if status is not None and st.status != status:
                 continue
-            if resolved_p in seen_paths:
+            if norm_id6s is not None and st.id6 not in norm_id6s:
+                continue
+            if has_release_gate and not (st.fields or {}).get("blocks_release"):
                 continue
             if (
-                abs_p.name in _SKIP_NAMES
-                or _is_record_excluded_dir(abs_p, records_root, scan_repo)
-                or _core.is_ignored_path(abs_p, repo_root, ignored_dirs)
+                norm_from_backlog_ids is not None
+                and _meta_from_backlog(st) not in norm_from_backlog_ids
             ):
                 continue
+
+            raw_p = st.path
+            is_repo_prefixed = raw_p.startswith("@repo/")
+            rel_body = raw_p[6:] if is_repo_prefixed else raw_p
+            rel_segments = rel_body.split("/") if rel_body else []
+            safe_norm = (
+                bool(rel_body)
+                and "\\" not in rel_body
+                and not rel_body.startswith("/")
+                and ".." not in rel_segments
+                and (
+                    not is_repo_prefixed
+                    or (scan_repo is not None and scan_repo_res is not None)
+                )
+            )
+            if safe_norm:
+                if is_repo_prefixed:
+                    assert scan_repo is not None and scan_repo_res is not None
+                    abs_p = scan_repo / rel_body
+                    resolved_p = scan_repo_res / rel_body
+                else:
+                    abs_p = records_root / rel_body
+                    resolved_p = records_root_res / rel_body
+                if resolved_p in seen_paths:
+                    continue
+                if abs_p.name in _SKIP_NAMES:
+                    continue
+                if any(
+                    part in layout.RECORD_SCAN_EXCLUDED_DIRS
+                    for part in rel_segments[:-1]
+                ):
+                    continue
+                if is_repo_prefixed or records_in_repo:
+                    ignored = _core.is_ignored_path(
+                        resolved_p, repo_root_res, ignored_dirs
+                    )
+                else:
+                    ignored = _core.is_ignored_path(
+                        repo_root_res / ".aw" / "records" / rel_body,
+                        repo_root_res,
+                        external_default_ignored,
+                    )
+                if ignored:
+                    continue
+            else:
+                try:
+                    abs_p = _meta.source_path(raw_p, records_root, scan_repo)
+                    resolved_p = abs_p.resolve()
+                except Exception:
+                    continue
+                if resolved_p in seen_paths:
+                    continue
+                if (
+                    abs_p.name in _SKIP_NAMES
+                    or _is_record_excluded_dir(abs_p, records_root, scan_repo)
+                    or _core.is_ignored_path(abs_p, repo_root, ignored_dirs)
+                ):
+                    continue
             if suffix and not abs_p.name.endswith(suffix):
                 continue
             if parent_dirs is not None and abs_p.parent.name not in parent_dirs:
@@ -6036,7 +6174,6 @@ def _meta_records_with_fields(
         subdir = _meta_type_to_subdir.get(meta_type)
         if subdir:
             staged_root_res = staged_root.resolve()
-            records_root_res = records_root.resolve()
             baseline = _lc.read_companion_staged_baseline(repo_root)
             staged_entries: List[Tuple[Path, Any]] = []
             staged_rels: Set[str] = set()
@@ -6050,13 +6187,19 @@ def _meta_records_with_fields(
                         continue
                     if suffix and not sp.name.endswith(suffix):
                         continue
-                    if parent_dirs is not None and sp.parent.name not in parent_dirs:
-                        continue
                     try:
                         raw_text = sp.read_text(encoding="utf-8")
-                        rel_rec = sp.resolve().relative_to(staged_root_res).as_posix()
-                    except (OSError, ValueError):
+                    except OSError:
                         continue
+                    try:
+                        rel_rec = sp.relative_to(staged_root).as_posix()
+                    except ValueError:
+                        try:
+                            rel_rec = (
+                                sp.resolve().relative_to(staged_root_res).as_posix()
+                            )
+                        except (OSError, ValueError):
+                            continue
                     st = None
                     _cand_id6 = _meta.read_mirror_id6(raw_text)
                     if not _cand_id6:
@@ -6081,9 +6224,7 @@ def _meta_records_with_fields(
                                 "physical_classes": getattr(
                                     ctx, "physical_classes", {}
                                 ),
-                                "repo_root": getattr(
-                                    ctx, "repo_root", repo_root.resolve()
-                                ),
+                                "repo_root": getattr(ctx, "repo_root", repo_root_res),
                                 "target_repo": getattr(ctx, "target_repo", None),
                             },
                         )()
@@ -6097,16 +6238,40 @@ def _meta_records_with_fields(
                     staged_rels.add(rel_rec)
                     if st.id6 and not getattr(st, "id_derived", False):
                         staged_ids.add(str(st.id6).lower())
+                    if parent_dirs is not None and sp.parent.name not in parent_dirs:
+                        continue
+                    if status is not None and st.status != status:
+                        continue
+                    if norm_id6s is not None and (
+                        not st.id6 or st.id6 not in norm_id6s
+                    ):
+                        continue
+                    if has_release_gate and not (st.fields or {}).get("blocks_release"):
+                        continue
+                    if (
+                        norm_from_backlog_ids is not None
+                        and _meta_from_backlog(st) not in norm_from_backlog_ids
+                    ):
+                        continue
                     staged_entries.append((sp, st))
-            if staged_entries or baseline:
+            if staged_entries or staged_rels or staged_ids or baseline:
                 filtered_out: List[Tuple[Path, Any]] = []
                 for abs_p, full in out:
-                    try:
-                        rel_rec = (
-                            abs_p.resolve().relative_to(records_root_res).as_posix()
-                        )
-                    except (OSError, ValueError):
-                        rel_rec = None
+                    rel_rec = None
+                    if ".." not in abs_p.parts:
+                        for base in (records_root, records_root_res):
+                            try:
+                                rel_rec = abs_p.relative_to(base).as_posix()
+                                break
+                            except ValueError:
+                                continue
+                    if rel_rec is None:
+                        try:
+                            rel_rec = (
+                                abs_p.resolve().relative_to(records_root_res).as_posix()
+                            )
+                        except (OSError, ValueError):
+                            rel_rec = None
                     st_id = (
                         str(full.id6).lower()
                         if (full.id6 and not getattr(full, "id_derived", False))
@@ -6676,15 +6841,15 @@ def _iter_spec_records(repo_root: Path):
 def find_from_backlog_plans(repo_root: Path, item_id6: str) -> List[Tuple[Path, str]]:
     """Every plan whose `- From-Backlog:` names `item_id6`. Returns [(path, blocks_release_or_'')].
 
-    SINGLE-ITEM ONLY (IPD jpn6hy): This call costs one full walk of the plans tree, so it is correct for a
-    SINGLE known item and quadratic in a per-item loop. Callers needing many items must use
-    `_from_backlog_carrier_index` instead.
-    See `find_from_backlog_artifacts` below for the full cost analysis and measurement.
+    Uses an indexed ``from_backlog_ids`` SQLite lookup through :func:`_meta_records_with_fields`
+    and validates each returned plan via :func:`_meta_from_backlog`.
     """
     out: List[Tuple[Path, str]] = []
-    if not item_id6:
+    if not item_id6 or not _ID6_RE.fullmatch(item_id6):
         return out
-    for p, st in _meta_records_with_fields(repo_root, "ipd", suffix=".ipd.md"):
+    for p, st in _meta_records_with_fields(
+        repo_root, "ipd", suffix=".ipd.md", from_backlog_ids=(item_id6,)
+    ):
         if _meta_from_backlog(st) == item_id6:
             out.append((p, _meta_single_token(st.fields.get("blocks_release")) or ""))
     return out
@@ -6693,15 +6858,15 @@ def find_from_backlog_plans(repo_root: Path, item_id6: str) -> List[Tuple[Path, 
 def find_from_backlog_specs(repo_root: Path, item_id6: str) -> List[Tuple[Path, str]]:
     """Every spec whose `- From-Backlog:` names `item_id6`. Returns [(path, blocks_release_or_'')].
 
-    SINGLE-ITEM ONLY (IPD jpn6hy): This call costs one full walk of the specs tree, so it is correct for a
-    SINGLE known item and quadratic in a per-item loop. Callers needing many items must use
-    `_from_backlog_carrier_index` instead.
-    See `find_from_backlog_artifacts` below for the full cost analysis and measurement.
+    Uses an indexed ``from_backlog_ids`` SQLite lookup through :func:`_meta_records_with_fields`
+    and validates each returned spec via :func:`_meta_from_backlog`.
     """
     out: List[Tuple[Path, str]] = []
-    if not item_id6:
+    if not item_id6 or not _ID6_RE.fullmatch(item_id6):
         return out
-    for p, st in _meta_records_with_fields(repo_root, "spec", suffix=".spec.md"):
+    for p, st in _meta_records_with_fields(
+        repo_root, "spec", suffix=".spec.md", from_backlog_ids=(item_id6,)
+    ):
         if _meta_from_backlog(st) == item_id6:
             out.append((p, _meta_single_token(st.fields.get("blocks_release")) or ""))
     return out
@@ -7300,6 +7465,16 @@ def _carrier_is_executed(path: Path) -> bool:
     return False
 
 
+def _carrier_state_is_executed(path: Path, state: Optional[Any]) -> bool:
+    """Return True iff the carrier artifact is in a finished terminal state using its loaded State."""
+    p = Path(path)
+    if p.name.endswith(".ipd.md"):
+        return "executed" in p.parts
+    if p.name.endswith(".spec.md") and state is not None:
+        return getattr(state, "status", None) == "implemented"
+    return _carrier_is_executed(p)
+
+
 def _lane_carrier_is_executed(
     repo_root: Path,
     carrier_path: Path,
@@ -7677,48 +7852,72 @@ def _staged_backlog_done_items(repo_root: Path) -> List[str]:
     return paths
 
 
+def _from_backlog_carrier_records(
+    repo_root: Path,
+    *,
+    backlog_ids: Optional[Collection[str]] = None,
+    meta_types: Tuple[Tuple[str, str], ...] = (
+        ("ipd", ".ipd.md"),
+        ("spec", ".spec.md"),
+    ),
+) -> Dict[str, List[Tuple[Path, Any]]]:
+    """Indexed ``from_backlog`` carrier lookup returning ``{item_id6: [(path, State), ...]}``.
+
+    When ``backlog_ids`` is given, queries only carriers referencing those backlog ``id6`` tokens
+    via :func:`_meta_records_with_fields` (short-circuiting to ``{}`` when empty) and validates
+    every returned carrier through :func:`_meta_from_backlog`.
+    """
+    norm_ids = _normalize_id6_filter(backlog_ids)
+    if norm_ids is not None and not norm_ids:
+        return {}
+    index: Dict[str, List[Tuple[Path, Any]]] = {}
+    for meta_type, suffix in meta_types:
+        for p, st in _meta_records_with_fields(
+            repo_root,
+            meta_type,
+            suffix=suffix,
+            from_backlog_ids=norm_ids,
+        ):
+            val = _meta_from_backlog(st)
+            if not val:
+                continue
+            if norm_ids is not None and val not in norm_ids:
+                continue
+            index.setdefault(val, []).append((p, st))
+    return index
+
+
 def _from_backlog_carrier_index(
     repo_root: Path,
+    *,
+    backlog_ids: Optional[Collection[str]] = None,
 ) -> Dict[str, List[Tuple[Path, Optional[str]]]]:
-    """ONE walk of the plans AND specs trees, indexed by the `- From-Backlog:` item id6 each
-    artifact names: ``{item_id6: [(carrier_path, carrier_blocks_release_or_None), ...]}``.
+    """Query plans and specs indexed by `- From-Backlog:` item id6:
+    ``{item_id6: [(carrier_path, carrier_blocks_release_or_None), ...]}``.
 
     nobugship rgaasb E-01. THE SINGLE OWNER of "which artifacts carry a handoff for this item",
     consumed by BOTH `check_release_gate_consistency` (Rule 2) and `check_live_bug_gate`, so the two
     rules cannot disagree about what a carrier is and neither needs its own copy of the
     `Blocks-Release` / `From-Backlog` regexes.
 
-    WHY AN INDEX RATHER THAN A PER-ITEM `find_from_backlog_artifacts` CALL, measured rather than
-    assumed: `find_from_backlog_artifacts` re-walks the COMPLETE plans tree plus the specs tree on
-    every call, so asking it once per candidate item costs O(items x corpus). Driven on this
-    repository (671 plans, 34 specs, 65 candidate items): 65 per-item calls took 11.13 s, while this
-    single shared walk produced the identical mapping in 207 ms - a 54x difference on a command a
-    human waits on (`aw check all`). The exact same defect was already found and fixed one function
-    below in `release_gate_warnings`, whose comment records it ("Calling `find_from_backlog_plans`
-    for every open blocker re-walked the complete plans tree per item, even when no warning
-    existed"); this helper generalizes that fix instead of re-learning it a third time.
-
-    `find_from_backlog_artifacts` REMAINS the right call for a SINGLE known item (the setter gate and
-    `evaluate_blocking_close`'s HANDOFF branch), and is deliberately left untouched: it is O(corpus)
-    once, which is correct when there is exactly one item to answer for.
+    When ``backlog_ids`` is provided, narrows the underlying SQLite lineage query to carriers
+    referencing those backlog items.
 
     The carrier gate is None when the artifact carries no `- Blocks-Release:` line at all, and is
     kept DISTINCT from the empty string so a caller can tell "no gate field" from a malformed one.
     """
+    records = _from_backlog_carrier_records(repo_root, backlog_ids=backlog_ids)
     index: Dict[str, List[Tuple[Path, Optional[str]]]] = {}
-    for meta_type, suffix in (("ipd", ".ipd.md"), ("spec", ".spec.md")):
-        for p, st in _meta_records_with_fields(repo_root, meta_type, suffix=suffix):
-            val = _meta_from_backlog(st)
-            if not val:
-                continue
-            index.setdefault(val, []).append(
-                (
-                    p,
-                    _meta_blocks_release_preserving_empty(
-                        st.fields.get("blocks_release")
-                    ),
-                )
+    for val, entries in records.items():
+        index[val] = [
+            (
+                p,
+                _meta_blocks_release_preserving_empty(
+                    (st.fields or {}).get("blocks_release")
+                ),
             )
+            for p, st in entries
+        ]
     return index
 
 
@@ -8849,39 +9048,38 @@ def check_release_gates(
     return drift
 
 
-def release_gate_warnings(repo_root: Path) -> List[_core.Drift]:
+def release_gate_warnings(
+    repo_root: Path,
+    *,
+    item_ids: Optional[Collection[str]] = None,
+) -> List[_core.Drift]:
     """bklggrad orb9zb E-06: WARN-severity release-gate findings for the attention human view. These
     NEVER set an exit code (returned separately from the exit-blocking `check_release_gate_consistency`).
 
       check.orphaned-live-blocker - a still-`open` blocking backlog item that has ALREADY been
         graduated to a blocking plan (a From-Backlog plan with the same Blocks-Release); it should
         probably be closed `done` via the handoff path.
+
+    When ``item_ids`` is given, scopes the indexed SQLite backlog and ``from_backlog`` carrier
+    queries to those candidate backlog ``id6`` tokens (short-circuiting to ``[]`` when empty).
     """
+    norm_ids = _normalize_id6_filter(item_ids)
+    if norm_ids is not None and not norm_ids:
+        return []
+
     repo_root = Path(repo_root)
     from agent_workflows import artifact_meta as _meta
-    from agent_workflows import backlog as _backlog
 
-    plan_gates_by_backlog: Dict[str, Dict[str, bool]] = {}
-    all_plans_executed_by_backlog: Dict[str, bool] = {}
     warnings: List[_core.Drift] = []
     with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
-        for _p, st in _meta_records_with_fields(repo_root, "ipd", suffix=".ipd.md"):
-            backlog_id = _meta_from_backlog(st)
-            if not backlog_id:
-                continue
-            gate = _meta_single_token((st.fields or {}).get("blocks_release")) or ""
-            is_exec = _carrier_is_executed(_p)
-            gates_map = plan_gates_by_backlog.setdefault(backlog_id, {})
-            gates_map[gate] = gates_map.get(gate, True) and is_exec
-            all_plans_executed_by_backlog[backlog_id] = (
-                all_plans_executed_by_backlog.get(backlog_id, True) and is_exec
-            )
-
+        open_items: List[Tuple[Path, str, str]] = []
         for f, st in _meta_records_with_fields(
             repo_root,
             "backlog",
             suffix=".md",
-            parent_dirs=frozenset(_backlog.STATUS_DIRS),
+            parent_dirs=frozenset({"open"}),
+            id6s=norm_ids,
+            has_release_gate=True,
         ):
             if f.parent.name != "open":
                 continue
@@ -8889,6 +9087,33 @@ def release_gate_warnings(repo_root: Path) -> List[_core.Drift]:
             _id6 = _meta_declared_id6(st)
             if not item_gate or not _id6:
                 continue
+            if norm_ids is not None and _id6 not in norm_ids:
+                continue
+            open_items.append((f, _id6, item_gate))
+
+        if not open_items:
+            return []
+
+        open_ids = frozenset(item_id for _, item_id, _ in open_items)
+        carrier_records = _from_backlog_carrier_records(
+            repo_root,
+            backlog_ids=open_ids,
+            meta_types=(("ipd", ".ipd.md"),),
+        )
+
+        plan_gates_by_backlog: Dict[str, Dict[str, bool]] = {}
+        all_plans_executed_by_backlog: Dict[str, bool] = {}
+        for backlog_id, entries in carrier_records.items():
+            gates_map = plan_gates_by_backlog.setdefault(backlog_id, {})
+            for _p, st in entries:
+                gate = _meta_single_token((st.fields or {}).get("blocks_release")) or ""
+                is_exec = _carrier_state_is_executed(_p, st)
+                gates_map[gate] = gates_map.get(gate, True) and is_exec
+                all_plans_executed_by_backlog[backlog_id] = (
+                    all_plans_executed_by_backlog.get(backlog_id, True) and is_exec
+                )
+
+        for f, _id6, item_gate in open_items:
             gates_map = plan_gates_by_backlog.get(_id6)
             all_plans_exec = all_plans_executed_by_backlog.get(_id6, False)
             if gates_map is not None and item_gate in gates_map:
@@ -8921,41 +9146,92 @@ def release_gate_warnings(repo_root: Path) -> List[_core.Drift]:
     return warnings
 
 
-def graduated_closable_warnings(repo_root: Path) -> List[_core.Drift]:
+def graduated_closable_warnings(
+    repo_root: Path,
+    *,
+    item_ids: Optional[Collection[str]] = None,
+) -> List[_core.Drift]:
     """isnqja E-03: advisory findings for the attention human view.
 
     Surfaces graduated backlog items whose From-Backlog carriers are ALL terminal
     (plans executed, specs implemented), advising to close the item done with an
     in-tree terminal carrier cited as --evidence.
+
+    When ``item_ids`` is given, scopes the indexed SQLite backlog and ``from_backlog`` carrier
+    queries to those candidate backlog ``id6`` tokens (short-circuiting to ``[]`` when empty).
     """
+    norm_ids = _normalize_id6_filter(item_ids)
+    if norm_ids is not None and not norm_ids:
+        return []
+
     repo_root = Path(repo_root)
     from agent_workflows import artifact_meta as _meta
     from agent_workflows import backlog as _backlog
 
     with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
-        carrier_index = _from_backlog_carrier_index(repo_root)
-        state_map = _meta_state_map(repo_root, "backlog")
-        warnings: List[_core.Drift] = []
+        ctx = _meta_context_for_repo(repo_root)
+        records_root = Path(ctx.logical_roots["records"])
+        graduated_items: List[Tuple[Path, str]] = []
 
-        for item_path in _backlog._iter_items(repo_root):
-            try:
-                st_obj, _ = _meta_state_for_cached_path(
-                    item_path, state_map, record_type="backlog"
-                )
-                if st_obj is None:
-                    continue
-                if st_obj.status != "graduated":
+        if (records_root / "meta").is_dir():
+            for item_path, st_obj in _meta_records_with_fields(
+                repo_root,
+                "backlog",
+                suffix=".md",
+                status="graduated",
+                id6s=norm_ids,
+            ):
+                if st_obj is None or st_obj.status != "graduated":
                     continue
                 item_id6 = _meta_declared_id6(st_obj)
                 if not item_id6:
                     continue
-                carrier_entries = carrier_index.get(item_id6)
-                if not carrier_entries:
+                if norm_ids is not None and item_id6 not in norm_ids:
                     continue
-                carrier_paths = [c[0] for c in carrier_entries]
-                if not all(_carrier_is_executed(p) for p in carrier_paths):
+                graduated_items.append((item_path, item_id6))
+        else:
+            state_map = _meta_state_map(repo_root, "backlog")
+            for item_path in _backlog._iter_items(repo_root):
+                try:
+                    st_obj, _ = _meta_state_for_cached_path(
+                        item_path, state_map, record_type="backlog"
+                    )
+                    if st_obj is None or st_obj.status != "graduated":
+                        continue
+                    item_id6 = _meta_declared_id6(st_obj)
+                    if not item_id6:
+                        continue
+                    if norm_ids is not None and item_id6 not in norm_ids:
+                        continue
+                    graduated_items.append((item_path, item_id6))
+                except Exception:
                     continue
 
+        if not graduated_items:
+            return []
+
+        graduated_ids = frozenset(item_id for _, item_id in graduated_items)
+        carrier_records = _from_backlog_carrier_records(
+            repo_root, backlog_ids=graduated_ids
+        )
+        if not carrier_records:
+            return []
+
+        repo_root_res: Optional[Path] = None
+        warnings: List[_core.Drift] = []
+
+        for item_path, item_id6 in graduated_items:
+            try:
+                carrier_entries = carrier_records.get(item_id6)
+                if not carrier_entries:
+                    continue
+                if not all(
+                    _carrier_state_is_executed(p, carrier_st)
+                    for p, carrier_st in carrier_entries
+                ):
+                    continue
+
+                carrier_paths = [p for p, _ in carrier_entries]
                 plans = [p for p in carrier_paths if p.name.endswith(".ipd.md")]
                 specs = [p for p in carrier_paths if p.name.endswith(".spec.md")]
                 other = [
@@ -8966,14 +9242,30 @@ def graduated_closable_warnings(repo_root: Path) -> List[_core.Drift]:
                 ]
                 first_carrier = (plans + specs + other)[0]
 
-                try:
-                    rel_carrier = (
-                        first_carrier.resolve()
-                        .relative_to(repo_root.resolve())
-                        .as_posix()
-                    )
-                except ValueError:
-                    rel_carrier = str(first_carrier).replace("\\", "/")
+                rel_carrier: Optional[str] = None
+                if ".." not in first_carrier.parts:
+                    try:
+                        rel_carrier = first_carrier.relative_to(repo_root).as_posix()
+                    except ValueError:
+                        if repo_root_res is None:
+                            repo_root_res = repo_root.resolve()
+                        try:
+                            rel_carrier = first_carrier.relative_to(
+                                repo_root_res
+                            ).as_posix()
+                        except ValueError:
+                            rel_carrier = None
+                if rel_carrier is None:
+                    if repo_root_res is None:
+                        repo_root_res = repo_root.resolve()
+                    try:
+                        rel_carrier = (
+                            first_carrier.resolve()
+                            .relative_to(repo_root_res)
+                            .as_posix()
+                        )
+                    except (ValueError, OSError):
+                        rel_carrier = str(first_carrier).replace("\\", "/")
 
                 detail = (
                     "a graduated item's carriers are all terminal (plans executed, specs implemented); close it done.\n"

@@ -3816,6 +3816,58 @@ def _canonical_rel_posix_for_path(
     return norm
 
 
+def _normalize_warning_rel_path(
+    raw_path: str,
+    repo_root: Path,
+    repo_root_res: Optional[Path],
+    records_root_res: Optional[Path] = None,
+    *,
+    records_root: Optional[Path] = None,
+) -> str:
+    """Normalize a warning or item path to a repo-relative POSIX string without per-item resolves.
+
+    Uses ``posixpath.normpath`` and lexical prefix checks against ``repo_root``, once-resolved
+    ``repo_root_res``, and optional external/companion ``records_root`` / ``records_root_res``
+    (mapped to ``.aw/records/<rel>``).
+    """
+    raw = str(raw_path or "")
+    if not raw:
+        return ""
+    norm = _normalize_rel_posix(raw)
+    if not _needs_root_resolution(norm):
+        return norm
+
+    if norm == ".." or norm.startswith("../"):
+        base_for_rel = repo_root_res if repo_root_res is not None else repo_root
+        p_lex = Path(os.path.normpath(os.path.join(str(base_for_rel), raw)))
+    else:
+        p_lex = Path(os.path.normpath(raw))
+
+    repo_lex = Path(os.path.normpath(str(repo_root)))
+    repo_cands = (repo_lex, repo_root_res) if repo_root_res is not None else (repo_lex,)
+    for root_cand in repo_cands:
+        if root_cand.is_absolute():
+            try:
+                return _normalize_rel_posix(p_lex.relative_to(root_cand).as_posix())
+            except ValueError:
+                pass
+
+    rec_cands: List[Path] = []
+    if records_root is not None:
+        rec_cands.append(Path(os.path.normpath(str(records_root))))
+    if records_root_res is not None:
+        rec_cands.append(records_root_res)
+    for rec_cand in rec_cands:
+        if rec_cand.is_absolute():
+            try:
+                rel = p_lex.relative_to(rec_cand).as_posix()
+                return _normalize_rel_posix(f".aw/records/{rel}")
+            except ValueError:
+                pass
+
+    return norm
+
+
 def directly_named_item_paths(
     items: Sequence[Item],
     selectors_list: Sequence[str],
@@ -5814,17 +5866,81 @@ def _run_with_scan_once(args, repo_root, check, ctx, type_filters) -> int:
         # bklggrad orb9zb E-06: advisory release-gate warnings (human view only; NEVER affect the
         # exit code). Surfaces orphaned-live-blocker (an open blocking item already handed off to a
         # plan) with a de-gate/close hint.
+        warning_repo_root_res: Optional[Path] = None
+        warning_records_root: Optional[Path] = None
+        warning_records_root_res: Optional[Path] = None
+        warning_roots_loaded = False
+        warning_selected_rel_paths: Optional[set[str]] = None
+
+        def _get_warning_selected_rel_paths() -> set[str]:
+            nonlocal \
+                warning_repo_root_res, \
+                warning_records_root, \
+                warning_records_root_res
+            nonlocal warning_roots_loaded, warning_selected_rel_paths
+            if warning_selected_rel_paths is None:
+                if not warning_roots_loaded:
+                    warning_repo_root_res = repo_root.resolve()
+                    try:
+                        from agent_workflows.project_context import (
+                            project_records_dir,
+                        )
+
+                        warning_records_root = project_records_dir(Path(repo_root))
+                        warning_records_root_res = warning_records_root.resolve()
+                    except Exception:
+                        warning_records_root = None
+                        warning_records_root_res = None
+                    warning_roots_loaded = True
+                warning_selected_rel_paths = {
+                    _normalize_warning_rel_path(
+                        it.path,
+                        repo_root,
+                        warning_repo_root_res,
+                        warning_records_root_res,
+                        records_root=warning_records_root,
+                    )
+                    for it in items
+                }
+            return warning_selected_rel_paths
+
         run_gate_warnings = not type_filters or "backlog" in type_filters
         gate_warnings = []
         if run_gate_warnings:
             try:
-                gate_warnings = _ce.release_gate_warnings(repo_root)
+                if selectors_arg:
+                    open_blocker_ids = frozenset(
+                        it.id
+                        for it in items
+                        if it.tree == "backlog"
+                        and (
+                            it.native_status == "open"
+                            or "open" in it.path.replace("\\", "/").split("/")[:-1]
+                        )
+                        and it.blocks_release
+                        and it.blocks_release != "-"
+                        and it.id
+                        and core.ID6_RE.fullmatch(it.id)
+                    )
+                    if open_blocker_ids:
+                        gate_warnings = _ce.release_gate_warnings(
+                            repo_root, item_ids=open_blocker_ids
+                        )
+                else:
+                    gate_warnings = _ce.release_gate_warnings(repo_root)
                 if selectors_arg and gate_warnings:
-                    selected_paths = {(repo_root / it.path).resolve() for it in items}
+                    selected_rel_paths = _get_warning_selected_rel_paths()
                     gate_warnings = [
                         w
                         for w in gate_warnings
-                        if (repo_root / w.location).resolve() in selected_paths
+                        if _normalize_warning_rel_path(
+                            w.location,
+                            repo_root,
+                            warning_repo_root_res,
+                            warning_records_root_res,
+                            records_root=warning_records_root,
+                        )
+                        in selected_rel_paths
                     ]
             except Exception:
                 gate_warnings = []
@@ -5851,13 +5967,34 @@ def _run_with_scan_once(args, repo_root, check, ctx, type_filters) -> int:
         closable_warnings = []
         if run_closable_warnings:
             try:
-                closable_warnings = _ce.graduated_closable_warnings(repo_root)
+                if selectors_arg:
+                    graduated_ids = frozenset(
+                        it.id
+                        for it in items
+                        if it.tree == "backlog"
+                        and it.native_status == "graduated"
+                        and it.id
+                        and core.ID6_RE.fullmatch(it.id)
+                    )
+                    if graduated_ids:
+                        closable_warnings = _ce.graduated_closable_warnings(
+                            repo_root, item_ids=graduated_ids
+                        )
+                else:
+                    closable_warnings = _ce.graduated_closable_warnings(repo_root)
                 if selectors_arg and closable_warnings:
-                    selected_paths = {(repo_root / it.path).resolve() for it in items}
+                    selected_rel_paths = _get_warning_selected_rel_paths()
                     closable_warnings = [
                         w
                         for w in closable_warnings
-                        if (repo_root / w.location).resolve() in selected_paths
+                        if _normalize_warning_rel_path(
+                            w.location,
+                            repo_root,
+                            warning_repo_root_res,
+                            warning_records_root_res,
+                            records_root=warning_records_root,
+                        )
+                        in selected_rel_paths
                     ]
             except Exception:
                 closable_warnings = []

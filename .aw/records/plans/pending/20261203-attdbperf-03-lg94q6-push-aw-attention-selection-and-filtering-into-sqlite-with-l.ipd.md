@@ -176,6 +176,7 @@ flowchart TD
   - Carrier: iukwg4
 - Changing `check_engine.release_gate_warnings` or `graduated_closable_warnings` (already scoped by prerequisite `9pjh3j`).
   - Carrier: 9pjh3j
+  - Carrier-Evidence: .aw/records/plans/executed/20261203-chkwarnperf-01-9pjh3j-eliminate-check-engine-n-1-reads-redundant-path-resolve-call.ipd.md
 
 ## Scope check
 
