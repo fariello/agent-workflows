@@ -18581,6 +18581,40 @@ def expand_selectors(
     sets = manifest.get("sets", {})
     selectors_list = [str(s).strip() for s in selectors]
 
+    misused = [
+        s
+        for s in selectors_list
+        if s.lower() in STATUS_SELECTOR_TOKENS and s not in sets
+    ]
+    non_status = [
+        s
+        for s in selectors_list
+        if not (s.lower() in STATUS_SELECTOR_TOKENS and s not in sets)
+    ]
+    if len(selectors_list) > 1 and misused:
+        tok = misused[0]
+        if not non_status:
+            raise DriverError(
+                f"'{tok}' is a status selector and must be the only selector. "
+                "No run was started."
+            )
+        others = " ".join(non_status)
+        if tok.lower() in REVIEW_SELECTOR_TOKENS:
+            raise DriverError(
+                f"'{tok}' is a status selector and must be the only selector; "
+                f"it was combined with: {others}. To review only those, run: "
+                f"{labels.review_command} {others} "
+                f"(the same as {labels.command} {others} --action review). "
+                f"To review everything awaiting review, run: {labels.review_command}. "
+                "No run was started."
+            )
+        raise DriverError(
+            f"'{tok}' is a status selector and must be the only selector; "
+            f"it was combined with: {others}. To run every actionable pending IPD, "
+            f"run: {labels.command} all. To run only the others, run: "
+            f"{labels.command} {others}. No run was started."
+        )
+
     if len(selectors_list) == 1 and selectors_list[0].lower() in (
         "reviews",
         "review",

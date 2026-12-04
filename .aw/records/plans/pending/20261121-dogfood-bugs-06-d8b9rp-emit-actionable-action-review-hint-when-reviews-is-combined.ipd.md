@@ -37,30 +37,30 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: The guard
 
-- [ ] E-01 In `agent_workflows/runner_shared.py::expand_selectors`, immediately after `selectors_list` is built and before the single-token `reviews` branch, add the guard. Let `misused` be the tokens in `selectors_list` whose `.lower()` is in `STATUS_SELECTOR_TOKENS` and that are not an exact key of `sets`, and let `non_status` be the tokens in `selectors_list` not matching that misused predicate (preserving their original order). If `len(selectors_list) > 1` and `misused` is not empty, raise `DriverError`. Do not raise `EmptyStatusSelection`, because that class exits 0. The message has this shape, with `{tok}` the first misused token as typed, `{others}` equal to `" ".join(non_status)`, and `{cmd}` and `{review}` taken from `labels.command` and `labels.review_command`:
+- [x] E-01 In `agent_workflows/runner_shared.py::expand_selectors`, immediately after `selectors_list` is built and before the single-token `reviews` branch, add the guard. Let `misused` be the tokens in `selectors_list` whose `.lower()` is in `STATUS_SELECTOR_TOKENS` and that are not an exact key of `sets`, and let `non_status` be the tokens in `selectors_list` not matching that misused predicate (preserving their original order). If `len(selectors_list) > 1` and `misused` is not empty, raise `DriverError`. Do not raise `EmptyStatusSelection`, because that class exits 0. The message has this shape, with `{tok}` the first misused token as typed, `{others}` equal to `" ".join(non_status)`, and `{cmd}` and `{review}` taken from `labels.command` and `labels.review_command`:
   - If `non_status` is empty (every selector is a misused status token, for example `reviews all`): `'{tok}' is a status selector and must be the only selector. No run was started.`
   - Else if `tok.lower()` is in `REVIEW_SELECTOR_TOKENS`: `'{tok}' is a status selector and must be the only selector; it was combined with: {others}. To review only those, run: {review} {others} (the same as {cmd} {others} --action review). To review everything awaiting review, run: {review}. No run was started.`
   - Else (`tok.lower() == "all"`): `'{tok}' is a status selector and must be the only selector; it was combined with: {others}. To run every actionable pending IPD, run: {cmd} all. To run only the others, run: {cmd} {others}. No run was started.`
   - Depends on: none
   - Expected outcome: `oc_runipd.expand_selectors(m, ["reviews", "perfopt"])` raises `DriverError` whose message contains `aw oc review perfopt` and `aw oc run perfopt --action review`; the `agy_runipd` call contains `aw agy review perfopt`. A single `["reviews"]` or `["all"]` call and every list without a status token behave exactly as before.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Tests and changelog
 
-- [ ] E-02 Create `tests/test_runner_reviews_selector_hint.py` with `pytestmark = pytest.mark.core`, as in `tests/test_runner_shared.py`. Build a small in-memory manifest of the shape `agent_workflows/runner_shared.py::build_dynamic_manifest` returns. Use plan `aaa111` in Set `perfopt` (file `.aw/records/plans/pending/20261121-perfopt-01-aaa111-speed-up.ipd.md`, status `to-review`) and plan `bbb222` in Set `docs` (file `.aw/records/plans/pending/20261121-docs-01-bbb222-to-review-cleanup.ipd.md`, status `to-review`). Parametrize over both hosts (`oc_runipd`, `agy_runipd`) and assert on the raised message. Cases: (a) `["reviews", "perfopt"]`, `["review", "perfopt"]`, and `["REVIEWS", "perfopt"]` refuse with the host's review command and `--action review`; (b) `["to-review", "perfopt"]` refuses, where today it silently returns `['bbb222', 'aaa111']` because `bbb222`'s filename contains `to-review`; (c) `["all", "perfopt"]` refuses with `{cmd} all` and `{cmd} perfopt`; (d) `["perfopt", "reviews"]` (status token second) refuses; (e) `["reviews", "all"]` refuses; (f) `["reviews"]` returns `['aaa111', 'bbb222']` and `["all"]` returns `['aaa111', 'bbb222']`, unchanged; (g) `["perfopt", "docs"]` returns `['aaa111', 'bbb222']`, unchanged; (h) with a third Set literally named `reviews` holding plan `ccc333`, `["reviews", "perfopt"]` returns `['ccc333', 'aaa111']`, unchanged. Pass each call a fresh copy of the manifest, because `expand_selectors` mutates it.
+- [x] E-02 Create `tests/test_runner_reviews_selector_hint.py` with `pytestmark = pytest.mark.core`, as in `tests/test_runner_shared.py`. Build a small in-memory manifest of the shape `agent_workflows/runner_shared.py::build_dynamic_manifest` returns. Use plan `aaa111` in Set `perfopt` (file `.aw/records/plans/pending/20261121-perfopt-01-aaa111-speed-up.ipd.md`, status `to-review`) and plan `bbb222` in Set `docs` (file `.aw/records/plans/pending/20261121-docs-01-bbb222-to-review-cleanup.ipd.md`, status `to-review`). Parametrize over both hosts (`oc_runipd`, `agy_runipd`) and assert on the raised message. Cases: (a) `["reviews", "perfopt"]`, `["review", "perfopt"]`, and `["REVIEWS", "perfopt"]` refuse with the host's review command and `--action review`; (b) `["to-review", "perfopt"]` refuses, where today it silently returns `['bbb222', 'aaa111']` because `bbb222`'s filename contains `to-review`; (c) `["all", "perfopt"]` refuses with `{cmd} all` and `{cmd} perfopt`; (d) `["perfopt", "reviews"]` (status token second) refuses; (e) `["reviews", "all"]` refuses; (f) `["reviews"]` returns `['aaa111', 'bbb222']` and `["all"]` returns `['aaa111', 'bbb222']`, unchanged; (g) `["perfopt", "docs"]` returns `['aaa111', 'bbb222']`, unchanged; (h) with a third Set literally named `reviews` holding plan `ccc333`, `["reviews", "perfopt"]` returns `['ccc333', 'aaa111']`, unchanged. Pass each call a fresh copy of the manifest, because `expand_selectors` mutates it.
   - Depends on: E-01
   - Expected outcome: All cases pass for both hosts. Before E-01, cases (a) through (e) fail and (f) through (h) pass; the review observed (b), (f), and (h) by hand at `34792ea0b`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 In the same file, add one CLI test per host. Create a repository with `tests/repo_template.py::copy_template_repo` and one `to-review` plan in Set `perfopt`, then call `oc_runipd.main(["reviews", "perfopt", "--repo", str(repo), "--prepare-only"])`, and the `agy_runipd.main` equivalent, under `redirect_stdout` and `redirect_stderr`, as `tests/test_agy_runipd_cli.py` (`test_main_exit_codes_for_empty_sweep_and_missing_id6`) does. Assert that the return code is 2, that the output contains the host's review command followed by `perfopt`, that it does not contain `No IPD plan, Set, or file matching` or `Ambiguous filename selector`, and that `repo / ".aw" / "records" / "runs"` does not exist.
+- [x] E-03 In the same file, add one CLI test per host. Create a repository with `tests/repo_template.py::copy_template_repo` and one `to-review` plan in Set `perfopt`, then call `oc_runipd.main(["reviews", "perfopt", "--repo", str(repo), "--prepare-only"])`, and the `agy_runipd.main` equivalent, under `redirect_stdout` and `redirect_stderr`, as `tests/test_agy_runipd_cli.py` (`test_main_exit_codes_for_empty_sweep_and_missing_id6`) does. Assert that the return code is 2, that the output contains the host's review command followed by `perfopt`, that it does not contain `No IPD plan, Set, or file matching` or `Ambiguous filename selector`, and that `repo / ".aw" / "records" / "runs"` does not exist.
   - Depends on: E-01
   - Expected outcome: Both CLI tests pass.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Add one bullet to `CHANGELOG.md` under `## 2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state`, in the existing `- Fixed:` style and with no em or en dashes: `- Fixed: \`aw oc run\` and \`aw agy run\` now refuse a status selector (\`reviews\`, \`review\`, \`to-review\`, \`all\`) combined with another selector, and print the command to use instead, such as \`aw oc review <set>\`. Before, the run failed with a misleading "not found" or "ambiguous" message, or silently queued a plan whose filename contained the word.`
+- [x] E-04 Add one bullet to `CHANGELOG.md` under `## 2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state`, in the existing `- Fixed:` style and with no em or en dashes: `- Fixed: \`aw oc run\` and \`aw agy run\` now refuse a status selector (\`reviews\`, \`review\`, \`to-review\`, \`all\`) combined with another selector, and print the command to use instead, such as \`aw oc review <set>\`. Before, the run failed with a misleading "not found" or "ambiguous" message, or silently queued a plan whose filename contained the word.`
   - Depends on: E-01
   - Expected outcome: One new bullet exists, and `git diff -- CHANGELOG.md` shows no other change.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -115,25 +115,166 @@ None.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste `git diff -- agent_workflows/runner_shared.py`, showing one guard placed before the single-token `reviews` branch, using `STATUS_SELECTOR_TOKENS`, exempting exact `sets` keys, raising `DriverError` (not `EmptyStatusSelection`), and reading `labels.command` and `labels.review_command`. Fail if any other hunk changes behavior, or if a host command is a literal string instead of a `labels` field.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/agent_workflows/runner_shared.py b/agent_workflows/runner_shared.py
+    index 8c08bc86d..176d487e9 100644
+    --- a/agent_workflows/runner_shared.py
+    +++ b/agent_workflows/runner_shared.py
+    @@ -18581,6 +18581,40 @@ def expand_selectors(
+         sets = manifest.get("sets", {})
+         selectors_list = [str(s).strip() for s in selectors]
 
-- [ ] V-02 validates E-02
+    +    misused = [
+    +        s
+    +        for s in selectors_list
+    +        if s.lower() in STATUS_SELECTOR_TOKENS and s not in sets
+    +    ]
+    +    non_status = [
+    +        s
+    +        for s in selectors_list
+    +        if not (s.lower() in STATUS_SELECTOR_TOKENS and s not in sets)
+    +    ]
+    +    if len(selectors_list) > 1 and misused:
+    +        tok = misused[0]
+    +        if not non_status:
+    +            raise DriverError(
+    +                f"'{tok}' is a status selector and must be the only selector. "
+    +                "No run was started."
+    +            )
+    +        others = " ".join(non_status)
+    +        if tok.lower() in REVIEW_SELECTOR_TOKENS:
+    +            raise DriverError(
+    +                f"'{tok}' is a status selector and must be the only selector; "
+    +                f"it was combined with: {others}. To review only those, run: "
+    +                f"{labels.review_command} {others} "
+    +                f"(the same as {labels.command} {others} --action review). "
+    +                f"To review everything awaiting review, run: {labels.review_command}. "
+    +                "No run was started."
+    +            )
+    +        raise DriverError(
+    +            f"'{tok}' is a status selector and must be the only selector; "
+    +            f"it was combined with: {others}. To run every actionable pending IPD, "
+    +            f"run: {labels.command} all. To run only the others, run: "
+    +            f"{labels.command} {others}. No run was started."
+    +        )
+    +
+         if len(selectors_list) == 1 and selectors_list[0].lower() in (
+             "reviews",
+             "review",
+    ```
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: Paste the `-v` lines of `python3 -m pytest -o addopts="" -v tests/test_runner_reviews_selector_hint.py` for cases (a) through (h) under both hosts, each `PASSED`. Paste the assertion lines that check for `aw oc review perfopt`, `aw agy review perfopt`, and `--action review`, and the unchanged return values for (f), (g), and (h). Fail if a case or a host is missing.
   - Observed evidence:
-  - Result: pending
+    ```text
+    tests/test_runner_reviews_selector_hint.py::test_case_a_review_tokens_combined_with_set_refuse[reviews-agy] PASSED [  4%]
+    tests/test_runner_reviews_selector_hint.py::test_case_g_non_status_multi_selectors_unchanged[oc] PASSED [  9%]
+    tests/test_runner_reviews_selector_hint.py::test_case_a_review_tokens_combined_with_set_refuse[reviews-oc] PASSED [ 13%]
+    tests/test_runner_reviews_selector_hint.py::test_case_f_single_status_selectors_unchanged[agy] PASSED [ 18%]
+    tests/test_runner_reviews_selector_hint.py::test_case_c_all_combined_with_set_refuses[oc] PASSED [ 22%]
+    tests/test_runner_reviews_selector_hint.py::test_case_b_to_review_combined_with_set_refuses_instead_of_filename_match[oc] PASSED [ 27%]
+    tests/test_runner_reviews_selector_hint.py::test_case_f_single_status_selectors_unchanged[oc] PASSED [ 31%]
+    tests/test_runner_reviews_selector_hint.py::test_case_e_multiple_status_tokens_only_refuse[agy] PASSED [ 36%]
+    tests/test_runner_reviews_selector_hint.py::test_case_h_exact_set_named_reviews_unchanged[agy] PASSED [ 40%]
+    tests/test_runner_reviews_selector_hint.py::test_case_c_all_combined_with_set_refuses[agy] PASSED [ 45%]
+    tests/test_runner_reviews_selector_hint.py::test_case_a_review_tokens_combined_with_set_refuse[REVIEWS-agy] PASSED [ 50%]
+    tests/test_runner_reviews_selector_hint.py::test_case_a_review_tokens_combined_with_set_refuse[review-oc] PASSED [ 59%]
+    tests/test_runner_reviews_selector_hint.py::test_case_d_status_token_second_refuses[agy] PASSED [ 63%]
+    tests/test_runner_reviews_selector_hint.py::test_case_d_status_token_second_refuses[oc] PASSED [ 68%]
+    tests/test_runner_reviews_selector_hint.py::test_case_g_non_status_multi_selectors_unchanged[agy] PASSED [ 72%]
+    tests/test_runner_reviews_selector_hint.py::test_case_h_exact_set_named_reviews_unchanged[oc] PASSED [ 77%]
+    tests/test_runner_reviews_selector_hint.py::test_case_a_review_tokens_combined_with_set_refuse[REVIEWS-oc] PASSED [ 81%]
+    tests/test_runner_reviews_selector_hint.py::test_case_e_multiple_status_tokens_only_refuse[oc] PASSED [ 90%]
+    tests/test_runner_reviews_selector_hint.py::test_case_b_to_review_combined_with_set_refuses_instead_of_filename_match[agy] PASSED [ 95%]
+    tests/test_runner_reviews_selector_hint.py::test_case_a_review_tokens_combined_with_set_refuse[review-agy] PASSED [100%]
+    ============================== 22 passed in 0.59s ==============================
+    ```
+    Assertion lines in `tests/test_runner_reviews_selector_hint.py`:
+    ```python
+    # case (a), lines 91-97:
+    if host_mod is oc_runipd:
+        assert "aw oc review perfopt" in msg
+        assert "aw oc run perfopt --action review" in msg
+    else:
+        assert "aw agy review perfopt" in msg
+        assert "aw agy run perfopt --action review" in msg
+    assert f"{review_cmd} perfopt (the same as {cmd} perfopt --action review)" in msg
+    # case (f), lines 171-178:
+    assert host_mod.expand_selectors(_base_manifest(), ["reviews"]) == [
+        "aaa111",
+        "bbb222",
+    ]
+    assert host_mod.expand_selectors(_base_manifest(), ["all"]) == [
+        "aaa111",
+        "bbb222",
+    ]
+    # case (g), lines 186-189:
+    assert host_mod.expand_selectors(_base_manifest(), ["perfopt", "docs"]) == [
+        "aaa111",
+        "bbb222",
+    ]
+    # case (h), lines 197-199:
+    assert host_mod.expand_selectors(
+        _base_manifest(include_reviews_set=True), ["reviews", "perfopt"]
+    ) == ["ccc333", "aaa111"]
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Paste the same run's lines for both CLI tests, each `PASSED`, and the assertion lines for return code 2, the host review command, the two absent old messages, and the absent `runs` directory.
   - Observed evidence:
-  - Result: pending
+    ```text
+    tests/test_runner_reviews_selector_hint.py::test_cli_combined_reviews_and_set_refuses_cleanly[oc] PASSED [ 54%]
+    tests/test_runner_reviews_selector_hint.py::test_cli_combined_reviews_and_set_refuses_cleanly[agy] PASSED [ 86%]
+    ```
+    Assertion lines in `tests/test_runner_reviews_selector_hint.py` (lines 228-232):
+    ```python
+    assert rc == 2, combined
+    assert f"{review_cmd} perfopt" in combined, combined
+    assert "No IPD plan, Set, or file matching" not in combined, combined
+    assert "Ambiguous filename selector" not in combined, combined
+    assert not (repo / ".aw" / "records" / "runs").exists()
+    ```
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: Paste `git diff -- CHANGELOG.md` showing exactly one added `- Fixed:` line under `## 2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state`, with no em or en dash in it. Paste the summary line of `python3 -m pytest -o addopts="" -q tests/test_runner_shared.py tests/test_agy_runipd_cli.py tests/test_unresolved_selector_near_match.py` with 0 failed and 0 errors, `make typecheck` with 0 errors, and the `aw sanitize --agent` JSONL result record with `"exit": 0` and `"outcome"` not `"fail"` or `"error"`.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/CHANGELOG.md b/CHANGELOG.md
+    index 113c0903b..8d1a247ae 100644
+    --- a/CHANGELOG.md
+    +++ b/CHANGELOG.md
+    @@ -24,6 +24,7 @@ now under way. The direction of the 2.x line (in progress, not all shipped in th
+
+     Major storage-layout boundary. The logical model (D126-D129) was superseded by the PHYSICAL `.aw/` hierarchy specified in `20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md` (D130, D134-D137), which the framework now implements and has migrated its own repository onto:
+
+    +- Fixed: `aw oc run` and `aw agy run` now refuse a status selector (`reviews`, `review`, `to-review`, `all`) combined with another selector, and print the command to use instead, such as `aw oc review <set>`. Before, the run failed with a misleading "not found" or "ambiguous" message, or silently queued a plan whose filename contained the word.
+     - Fixed: `aw checkup` (`checkup.read_ci_status`) now checks for a bare `.yml` or `.yaml` workflow file under `.github/workflows/` before invoking `gh`, returning CI `UNKNOWN` with an actionable reason naming the missing file instead of a raw GitHub API HTTP 404 when the file is absent.
+    ```
+    Regression pytest summary (`python3 -m pytest -o addopts="" -q tests/test_runner_shared.py tests/test_agy_runipd_cli.py tests/test_unresolved_selector_near_match.py`):
+    ```text
+    203 passed, 1 skipped in 51.34s
+    ```
+    `make typecheck`:
+    ```text
+    python3 -m mypy agent_workflows
+    agent_workflows/cli.py:1146: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+    Success: no issues found in 236 source files
+    ```
+    `aw sanitize --agent`:
+    ```json
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11286,"findings":0,"evidence":["leak-scan"],"next":null}
+    ```
+    Full core suite (`aw suite`):
+    ```text
+    3168 passed, 1 skipped, 11 warnings in 143.55s (0:02:23)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
