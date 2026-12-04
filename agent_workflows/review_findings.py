@@ -482,21 +482,26 @@ _SEPARATOR_CELL_RE = re.compile(r"^:?-{3,}:?$")
 _FENCE_RE = re.compile(r"^\s*(```|~~~)")
 
 
-def _split_row(line: str) -> List[str]:
-    """Split a markdown table row into cells, honoring `\\|` escapes."""
+def _strip_outer_pipes(line: str) -> str:
     s = line.strip()
     if s.startswith("|"):
         s = s[1:]
     if s.endswith("|") and not s.endswith("\\|"):
         s = s[:-1]
+    return s
+
+
+def _split_row_escaped(s: str) -> List[str]:
+    """Split a stripped markdown table row honoring ``\\|`` escapes only (GFM block rule)."""
     if "\\|" not in s:
         return [c.strip() for c in s.split("|")]
     cells: List[str] = []
     buf: List[str] = []
     i = 0
-    while i < len(s):
+    n = len(s)
+    while i < n:
         ch = s[i]
-        if ch == "\\" and i + 1 < len(s) and s[i + 1] == "|":
+        if ch == "\\" and i + 1 < n and s[i + 1] == "|":
             buf.append("|")
             i += 2
             continue
@@ -509,6 +514,97 @@ def _split_row(line: str) -> List[str]:
         i += 1
     cells.append("".join(buf).strip())
     return cells
+
+
+def _find_closing_backticks(s: str, start: int, run_len: int) -> int:
+    """Return the index of the next unescaped run of exactly ``run_len`` backticks, or ``-1``."""
+    n = len(s)
+    j = start
+    while j < n:
+        if s[j] == "\\" and j + 1 < n and s[j + 1] == "`":
+            j += 2
+            continue
+        if s[j] == "`":
+            k = j
+            while k < n and s[k] == "`":
+                k += 1
+            if k - j == run_len:
+                return j
+            j = k
+            continue
+        j += 1
+    return -1
+
+
+def _split_row_backtick_aware(s: str) -> List[str]:
+    """Split a stripped markdown table row honoring both ``\\|`` escapes and backtick code spans."""
+    if "\\|" not in s and "`" not in s:
+        return [c.strip() for c in s.split("|")]
+    cells: List[str] = []
+    buf: List[str] = []
+    n = len(s)
+    i = 0
+    while i < n:
+        ch = s[i]
+        if ch == "\\" and i + 1 < n and s[i + 1] == "|":
+            buf.append("|")
+            i += 2
+            continue
+        if ch == "\\" and i + 1 < n and s[i + 1] == "`":
+            buf.append("\\`")
+            i += 2
+            continue
+        if ch == "`":
+            run_end = i
+            while run_end < n and s[run_end] == "`":
+                run_end += 1
+            run_len = run_end - i
+            close_idx = _find_closing_backticks(s, run_end, run_len)
+            if close_idx != -1:
+                span_end = close_idx + run_len
+                buf.append(s[i:span_end].replace("\\|", "|"))
+                i = span_end
+                continue
+            buf.append(s[i:run_end])
+            i = run_end
+            continue
+        if ch == "|":
+            cells.append("".join(buf).strip())
+            buf = []
+            i += 1
+            continue
+        buf.append(ch)
+        i += 1
+    cells.append("".join(buf).strip())
+    return cells
+
+
+def _split_row(line: str, *, expected_columns: Optional[int] = None) -> List[str]:
+    """Split a markdown table row into cells, honoring ``\\|`` escapes and backtick code spans.
+
+    When ``expected_columns`` is provided (Findings = 9, Decisions = 6), standard GFM table
+    splitting (honoring ``\\|`` escapes) is tried first so a stray or unbalanced backtick in one
+    cell can never pair with a backtick in a later cell and swallow column boundaries. Only when
+    GFM splitting yields MORE than ``expected_columns`` cells and the row contains backticks does
+    the parser re-split keeping pipes inside balanced backtick code spans (such as
+    `` `re.I | re.ASCII` `` or `` `\\A[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9])){1,31}\\Z` ``), adopting
+    that result only if it yields ``expected_columns`` cells. Without ``expected_columns``,
+    backtick-aware splitting is used directly.
+    """
+    s = _strip_outer_pipes(line)
+    if expected_columns is None:
+        return _split_row_backtick_aware(s)
+    escaped = _split_row_escaped(s)
+    if (
+        len(escaped) == expected_columns
+        or len(escaped) < expected_columns
+        or "`" not in s
+    ):
+        return escaped
+    backtick_aware = _split_row_backtick_aware(s)
+    if len(backtick_aware) == expected_columns:
+        return backtick_aware
+    return escaped
 
 
 def _is_separator(cells: Sequence[str]) -> bool:
@@ -636,7 +732,15 @@ def parse_review_text(text: str, path: Optional[Path] = None) -> ReviewDocument:
         if not raw.strip().startswith("|"):
             continue
 
-        cells = _split_row(raw)
+        expected_cols: Optional[int] = None
+        if cur_section.startswith(H_FINDINGS.lower()):
+            expected_cols = len(FINDING_COLUMNS)
+        elif cur_section.startswith(H_DECISIONS.lower()):
+            expected_cols = len(DECISION_COLUMNS)
+        else:
+            continue
+
+        cells = _split_row(raw, expected_columns=expected_cols)
         if _is_separator(cells):
             continue
 

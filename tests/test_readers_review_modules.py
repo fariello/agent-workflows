@@ -170,6 +170,133 @@ class TestReviewFindingsReaders:
         assert {d.code for d in doc_no_rounds.diagnostics} == {rf.D_NO_ROUNDS}
         assert doc_no_rounds.subject_id == "rf1003"
 
+    def test_review_findings_parse_text_handles_pipes_inside_backtick_code_spans(
+        self,
+    ) -> None:
+        raw = "\n".join(
+            [
+                "---",
+                "subject: rf1004",
+                "subject_type: ipd",
+                "---",
+                "# Review findings: ipd rf1004",
+                "",
+                "## Round 1",
+                "",
+                "### Findings",
+                "",
+                "| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |",
+                "|---|---|---|---|---|---|---|---|---|",
+                (
+                    "| PR-001 | MEDIUM | IN-SCOPE | correctness "
+                    "| `aw_profile.py:162` | left flags unspecified "
+                    "| C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED "
+                    "| E-02 pins `re.I | re.ASCII` and keeps `.lower()` |"
+                ),
+                (
+                    "| PR-002 | LOW | IN-SCOPE | quoting "
+                    "| ``wrap `a | b` inside`` | multi-backtick code span "
+                    "| C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED "
+                    "| Keeps `x \\| y` and plain a \\| b intact |"
+                ),
+                (
+                    "| PR-003 | LOW | IN-SCOPE | unmatched "
+                    "| stray `backtick | normal finding "
+                    "| C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED "
+                    "| later cell with `code` stays separate |"
+                ),
+                (
+                    "| PR-004 | LOW | IN-SCOPE | escaped-backtick "
+                    "| `git show a | grep b`; `git log -S'in \\`dir\\`'` | piped command plus escaped backticks "
+                    "| C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED "
+                    "| parsed cleanly without swallowing columns |"
+                ),
+                "",
+                "### Decisions",
+                "",
+                "| ID | Question | Chosen | Alternatives considered | Basis | Reversible |",
+                "|---|---|---|---|---|---|",
+                (
+                    "| D-1 | Exact `set_id` shape "
+                    "| `\\A[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9])){1,31}\\Z`, `re.ASCII` "
+                    "| letter-first regex | spec 2aqq1c R2.6 | yes |"
+                ),
+                "",
+            ]
+        )
+        doc = rf.parse_review_text(raw)
+        assert doc.diagnostics == ()
+        findings = doc.current_findings()
+        assert [f.id for f in findings] == ["PR-001", "PR-002", "PR-003", "PR-004"]
+        assert (
+            findings[0].resolution == "E-02 pins `re.I | re.ASCII` and keeps `.lower()`"
+        )
+        assert findings[1].evidence == "``wrap `a | b` inside``"
+        assert findings[1].resolution == "Keeps `x | y` and plain a | b intact"
+        assert findings[2].evidence == "stray `backtick"
+        assert findings[2].finding == "normal finding"
+        assert findings[2].resolution == "later cell with `code` stays separate"
+        assert (
+            findings[3].evidence == "`git show a | grep b`; `git log -S'in \\`dir\\`'`"
+        )
+        assert findings[3].finding == "piped command plus escaped backticks"
+
+        decisions = doc.current_decisions()
+        assert len(decisions) == 1
+        assert (
+            decisions[0].chosen
+            == r"`\A[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9])){1,31}\Z`, `re.ASCII`"
+        )
+
+        # render_review -> parse_review_text round-trips pipes both inside and outside backticks.
+        rendered = rf.render_review(
+            subject_id="rf1005",
+            subject_type="ipd",
+            reviewed_at="2026-12-04",
+            reviewer="tester",
+            verdict="APPROVE WITH REVISIONS APPLIED",
+            rounds=[
+                rf.Round(
+                    1,
+                    (
+                        rf.Finding(
+                            id="PR-001",
+                            severity="medium",
+                            scope="IN-SCOPE",
+                            area="correctness",
+                            evidence="a | b",
+                            finding="regex `(foo|bar)`",
+                            remediation_risk="Overall:Low",
+                            decision="fixed",
+                            resolution="Use `re.I | re.ASCII`",
+                        ),
+                    ),
+                    (
+                        rf.Decision(
+                            id="D-1",
+                            question="pattern?",
+                            chosen=r"`\A[a-z]|b\Z`",
+                            alternatives="x | y",
+                            basis="spec",
+                            reversible="yes",
+                        ),
+                    ),
+                )
+            ],
+        )
+        rt = rf.parse_review_text(rendered)
+        assert rt.diagnostics == ()
+        assert rt.current_findings()[0].evidence == "a | b"
+        assert rt.current_findings()[0].finding == "regex `(foo|bar)`"
+        assert rt.current_findings()[0].resolution == "Use `re.I | re.ASCII`"
+        assert rt.current_decisions()[0].chosen == r"`\A[a-z]|b\Z`"
+        assert rt.current_decisions()[0].alternatives == "x | y"
+
+        # An unescaped pipe OUTSIDE backticks still reports D_MALFORMED_ROW (REV-P001).
+        broken = raw.replace("`re.I | re.ASCII`", "re.I | re.ASCII")
+        broken_doc = rf.parse_review_text(broken)
+        assert [d.code for d in broken_doc.diagnostics] == [rf.D_MALFORMED_ROW]
+
     def test_review_findings_subject_records_and_gating_blocks(
         self, tmp_path: Path
     ) -> None:
