@@ -444,6 +444,17 @@ def _apply_renames(
     )
     warnings = list(warnings) + _in_flight_notes
     notes_list: List[str] = list(notes)
+
+    def _rel(path: Path) -> str:
+        return _core.repo_relative_posix(path, repo_root)
+
+    def _preview_display(path: Path) -> str:
+        try:
+            path.resolve().relative_to(repo_root.resolve())
+            return str(path)
+        except ValueError:
+            return _rel(path)
+
     if not apply:
         for w in warnings:
             if emit_human:
@@ -452,11 +463,13 @@ def _apply_renames(
         targets: List[MutationTarget] = []
         for p in plans:
             if emit_human:
-                print(f"--- would rename {p.old_path} -> {p.new_path.name} ---")
+                print(
+                    f"--- would rename {_preview_display(p.old_path)} -> {p.new_path.name} ---"
+                )
             parsed, parse_err = R.parse_name(p.new_path.name)
             target_id6 = parsed.id6 if parsed else ""
-            src_rel = p.old_path.relative_to(repo_root).as_posix()
-            dst_rel = p.new_path.relative_to(repo_root).as_posix()
+            src_rel = _rel(p.old_path)
+            dst_rel = _rel(p.new_path)
             targets.append(
                 MutationTarget(
                     old_path=src_rel,
@@ -470,9 +483,11 @@ def _apply_renames(
             if old_comp.is_dir():
                 new_comp = R.companion_dir_for(p.new_path)
                 if emit_human:
-                    print(f"--- would rename {old_comp} -> {new_comp.name} ---")
-                src_comp_rel = old_comp.relative_to(repo_root).as_posix()
-                dst_comp_rel = new_comp.relative_to(repo_root).as_posix()
+                    print(
+                        f"--- would rename {_preview_display(old_comp)} -> {new_comp.name} ---"
+                    )
+                src_comp_rel = _rel(old_comp)
+                dst_comp_rel = _rel(new_comp)
                 targets.append(
                     MutationTarget(
                         old_path=src_comp_rel,
@@ -491,7 +506,7 @@ def _apply_renames(
                 updates = _planned_frontmatter_updates(parsed)
                 if emit_human:
                     print(
-                        f"--- would set metadata {'/'.join(updates.keys())} in {p.old_path} ---"
+                        f"--- would set metadata {'/'.join(updates.keys())} in {_preview_display(p.old_path)} ---"
                     )
                 targets.append(
                     MutationTarget(
@@ -505,13 +520,11 @@ def _apply_renames(
         for e in ref_edits:
             if emit_human:
                 print(
-                    f"--- would rewrite {e.hits}x '{e.old_name}' -> '{e.new_name}' in {e.file} ---"
+                    f"--- would rewrite {e.hits}x '{e.old_name}' -> '{e.new_name}' in {_rel(e.file)} ---"
                 )
         preview_ref_edits = tuple(
             MutationRefEdit(
-                file=e.file.relative_to(repo_root).as_posix()
-                if isinstance(e.file, Path)
-                else str(e.file),
+                file=_rel(e.file) if isinstance(e.file, Path) else str(e.file),
                 kind=_refs.FULL_NAME if e.old_name.endswith(".md") else _refs.BARE_STEM,
                 old=e.old_name,
                 new=e.new_name,
@@ -532,17 +545,7 @@ def _apply_renames(
     touched: List[str] = []
     targets_applied: List[MutationTarget] = []
 
-    def _rel(path: Path) -> str:
-        try:
-            return path.resolve().relative_to(repo_root.resolve()).as_posix()
-        except ValueError:
-            return path.as_posix()
-
-    def _rel_in_repo(path: Path) -> Optional[str]:
-        try:
-            return path.resolve().relative_to(repo_root.resolve()).as_posix()
-        except ValueError:
-            return None
+    from agent_workflows import artifact_rename as _rename
 
     meta_ctx = artifact_meta.legacy_context(repo_root)
     meta_records = Path(meta_ctx.logical_roots["records"])
@@ -631,9 +634,8 @@ def _apply_renames(
                         or f"log append for {meta_id6} failed"
                     )
                 )
-            log_rel = _rel_in_repo(meta_records / "meta" / f"{meta_id6}.jsonl")
-            if log_rel is not None:
-                touched.append(log_rel)
+            log_rel = _rel(meta_records / "meta" / f"{meta_id6}.jsonl")
+            touched.append(log_rel)
 
         if path_changed:
             if emit_human:
@@ -652,7 +654,10 @@ def _apply_renames(
             if has_comp and new_comp is not None:
                 src_comp_rel = _rel(old_comp)
                 dst_comp_rel = _rel(new_comp)
-                _git_mv(repo_root, src_comp_rel, dst_comp_rel)
+                mv_src_comp, mv_dst_comp = _rename.git_mv_args(
+                    repo_root, old_comp, new_comp
+                )
+                _git_mv(repo_root, mv_src_comp, mv_dst_comp)
                 if emit_human:
                     print(f"renamed {src_comp_rel} -> {dst_comp_rel}")
                 targets_applied.append(
@@ -711,9 +716,10 @@ def _apply_renames(
     if ref_edits:
         apply_reference_rewrites(ref_edits)
         for e in ref_edits:
+            rel_f = _rel(e.file)
             if emit_human:
-                print(f"rewrote {e.hits}x '{e.old_name}' -> '{e.new_name}' in {e.file}")
-            touched.append(_rel(e.file))
+                print(f"rewrote {e.hits}x '{e.old_name}' -> '{e.new_name}' in {rel_f}")
+            touched.append(rel_f)
 
     seen: dict = {}
     for t in touched:

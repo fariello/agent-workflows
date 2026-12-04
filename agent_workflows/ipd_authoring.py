@@ -1019,22 +1019,28 @@ def _run_bulk_id_backfill(args: argparse.Namespace, targets: List[str]) -> int:
     paths: List[Path] = []
     missing: List[str] = []
     if getattr(args, "all", False):
-        root_arg = getattr(args, "dir", None) or "."
-        # The repository's own tree first; the backend router only when there is none (a home or
-        # companion records backend), since the router falls back to a home-backend path for an
-        # unconfigured repo even when the repo carries its plans itself.
-        plans_root = Path(root_arg).resolve() / ".aw" / "records" / "plans"
-        if not plans_root.is_dir():
-            from agent_workflows.record_producers import resolve_record_path
+        from agent_workflows.project_context import (
+            has_stored_records_placement,
+            project_records_dir,
+            resolve_verb_repo_root,
+        )
+        from agent_workflows.record_producers import resolve_record_path
 
-            try:
-                plans_root = resolve_record_path(
-                    "plans", target_repo=str(Path(root_arg).resolve())
-                )
-            except Exception:
-                pass
+        repo_root = resolve_verb_repo_root(getattr(args, "dir", None))
+        modern_plans = project_records_dir(repo_root) / "plans"
+        if has_stored_records_placement(repo_root):
+            plans_root = modern_plans
+        else:
+            plans_root = repo_root / ".aw" / "records" / "plans"
+            if not plans_root.is_dir():
+                try:
+                    plans_root = resolve_record_path(
+                        "plans", target_repo=str(repo_root)
+                    )
+                except Exception:
+                    plans_root = modern_plans
         if not plans_root.is_dir():
-            print(f"error: no plans tree found under {root_arg}")
+            print(f"error: no plans tree found under {repo_root}")
             return 2
         paths = sorted(p for p in plans_root.rglob("*.md") if p.name != "README.md")
     for t in targets:

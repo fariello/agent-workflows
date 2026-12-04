@@ -312,7 +312,7 @@ def expand_candidates_with_dependencies(
             if _is_finished_plan(tgt_it, repo_root):
                 continue
 
-            tgt_p = repo_root / tgt_it.path
+            tgt_p = _att.resolve_logical_record_path(repo_root, tgt_it.path)
             sid = None
             if tgt_p.exists():
                 try:
@@ -385,13 +385,10 @@ def _is_active_member(
     """Return True if a SetMember is currently active in a live runner session."""
     if not run_map:
         return False
+    from agent_workflows import artifact_core as _core
+
     path_name = m.path.name if m.path else ""
-    rel_path = ""
-    if m.path:
-        try:
-            rel_path = str(m.path.resolve().relative_to(repo_root.resolve()))
-        except Exception:
-            rel_path = str(m.path)
+    rel_path = _core.repo_relative_posix(m.path, repo_root) if m.path else ""
     st = (
         run_map.get(m.id6)
         or (run_map.get(rel_path) if rel_path else None)
@@ -412,7 +409,10 @@ def _is_orchestrator_plan(it: _att.Item, repo_root: Path) -> bool:
     """Return True when ``it`` is a plan whose front-matter/log ``plan_role`` is ``orchestrator``."""
     if it.tree != "plans":
         return False
-    p = repo_root / it.path
+    try:
+        p = _att.resolve_logical_record_path(repo_root, it.path)
+    except ValueError:
+        return False
     if not p.is_file():
         return False
     try:
@@ -457,7 +457,10 @@ def classify_sets(
     distinct_setids: Set[str] = set()
     with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
         for it in pre_max_candidates:
-            p = repo_root / it.path
+            try:
+                p = _att.resolve_logical_record_path(repo_root, it.path)
+            except ValueError:
+                continue
             if p.exists():
                 try:
                     sid = _read_plan_setid(p, repo_root, item_id=it.id)
@@ -653,9 +656,9 @@ def classify_sets(
                 )
 
         if not is_orch_terminal:
-            orch_p = membership.orchestrator.path
-            if not orch_p.exists():
-                orch_p = repo_root / orch_p
+            orch_p = _att.resolve_logical_record_path(
+                repo_root, membership.orchestrator.path
+            )
             orch_text = orch_p.read_text(encoding="utf-8") if orch_p.exists() else ""
 
             if len(membership.children) == 0:
@@ -727,7 +730,7 @@ def classify_sets(
         if item_id in cand_by_id and cand_by_id[item_id].item_dependencies is not None:
             deps = list(cand_by_id[item_id].item_dependencies or ())
         elif item_path:
-            mp = item_path if item_path.is_absolute() else (repo_root / item_path)
+            mp = _att.resolve_logical_record_path(repo_root, item_path)
             if mp.exists():
                 try:
                     st = _read_plan_state(mp, repo_root, item_id=item_id)
@@ -1827,7 +1830,21 @@ def collect(
             _run_selection_policy.ACTION_UNDETERMINED,
         )
 
-    by_path = {(repo_root / it.path).resolve(): it for it in items}
+    from agent_workflows import project_context as _pc
+
+    try:
+        _collect_rec_root: Optional[Path] = _pc.project_records_dir(repo_root)
+    except Exception:
+        _collect_rec_root = None
+    by_path: Dict[Path, _att.Item] = {}
+    for it in items:
+        try:
+            phys = _att.resolve_logical_record_path(
+                repo_root, it.path, records_root=_collect_rec_root
+            )
+        except ValueError:
+            phys = (repo_root / it.path).resolve()
+        by_path[phys] = it
 
     tokens: Optional[List[str]] = None
     if stdin_ids is not None:
