@@ -106,3 +106,98 @@ AW-TIER: complex
 | D-1 | What canonical lock order should `ipd_lifecycle.py` use when `tx_git_root != repo_root`? | Sort distinct resolved lock roots lexicographically (`sorted({repo_root.resolve(), tx_git_root.resolve()}, key=lambda p: p.as_posix())`), acquire in order, release in reverse order | Fixed `repo_root` then `tx_git_root` without canonical sorting (could invert if two paths cross-reference) | `agent_workflows/commit_lock.py:76-78`, `798`; `agent_workflows/ipd_lifecycle.py:5604`, `5914` | yes |
 | D-2 | How should `_finalize_transaction` pass target-repo allowlist/config context into `apply_status_change` while mutating `coord.path`? | Add optional `project_context: Any = None` keyword parameter to `status_set.py::apply_status_change` and pass `repo_root=repo_root` with a context pointing `records` to `coord.path / "records"` (or `coord.path / ".aw" / "records"`) | Keep passing `coord.path` as `repo_root` (loses target allowlist and log-format metadata); add separate `allowlist_root` and `log_format_root` args (fragments context) | `agent_workflows/ipd_lifecycle.py:6299-6309`; `agent_workflows/status_set.py:2121-2240`; `agent_workflows/artifact_meta.py:8494-8505` | yes |
 | D-3 | Should `selectors.py::resolve` and `status_set.py::match_selector` share one containment-checked records-relative path helper? | Yes; define in `selectors.py` and reuse from `status_set.py::match_selector` | Duplicate path checks in both modules (violates P8 and risks divergence on `..`/symlink escapes) | `agent_workflows/selectors.py:1013-1025`; `agent_workflows/status_set.py:597-600`; `GUIDING_PRINCIPLES.md` P8 | yes |
+
+
+## Round 2
+
+This re-review ran in an isolated review-sweep lane worktree (`review-sweep-run-20261204T051842Z-4142160`) after `mmuv3v` was demoted from `approved` to `to-review` (`stale-review` after hundreds of commits, including commit `5079765c0` `m0001` metadata-v2 cutover on 2026-12-03 and `metastore` refactors across `status_set.py`, `artifact_meta.py`, `selectors.py`, `ipd_lifecycle.py`, `commit_lock.py`, and `git_commit_helper.py`). The target plan `.aw/records/plans/pending/20261124-comphome-03-mmuv3v-fix-metadata-selectors-self-commit-routing-companion-locking.ipd.md` was committed and clean on entry, so the pre-review snapshot commit was skipped. Before edits, `aw ipd lint --phase author --agent` returned `clean` (exit `0`, `0` errors, `0` warnings, `1` info `IPD-Z603` advisory on line 169). The review checked git history since 2026-11-24 on all 6 production modules, statically inspected every live symbol in `agent_workflows/status_set.py`, `agent_workflows/git_commit_helper.py`, `agent_workflows/commit_lock.py`, `agent_workflows/ipd_lifecycle.py`, `agent_workflows/selectors.py`, `agent_workflows/artifact_meta.py`, and `agent_workflows/record_placement.py`, verified pytest markers across all 8 validation test suites, and checked cross-plan alignment with Set `comphome` orchestrator `92ujfc` and siblings `ywl7uc`, `7gverp`, `7eivm2`, `7hfx7r`, and `4vnd36`. It found three `HIGH` and one `MEDIUM` findings (`PR-201..PR-204`), all fixed in place in the plan. No product code or tests were modified.
+
+### Proofreading
+
+#### Changes
+| Location | Old text summary | New text summary | Reason |
+|---|---|---|---|
+| `## Concern`, `E-04`, `E-05`, `## Findings`, `## Proposed changes`, `V-04` | Instructed editing and testing `artifact_meta.py::write_legacy` and `artifact_meta.py::load_legacy_artifact` | Removed obsolete `write_legacy` and `load_legacy_artifact` sub-steps (deleted in commit `5079765c0` `m0001` cutover) and retained live `artifact_meta.py::_git_target_root` fix | PR-201 (prevent stopping on absent symbols during execution) |
+| `## Concern`, `E-03` sub-step 1, `E-05`, `## Findings`, `V-03` | Scoped orchestrator dirty-tree check only to `orch.path` | Included post-`m0001` `orch_log` (`meta/<orch_id6>.jsonl`) relative to `orch_git_root.resolve()` in both `git status --porcelain` and `touched_paths` for self-commit | PR-202 (post-`m0001` companion `orch_log` dropped from dirty check and self-commit) |
+| `## Concern`, `E-02` sub-step 3, `## Proposed changes`, `V-02` | Added `project_context` only to `apply_status_change` and cited legacy "log-format detection" | Threaded optional `project_context: Any = None` through both `apply_status_change` and `_prepare_status_change` into `artifact_meta.history` and `artifact_meta.append` (pointing `records` to `coord.path`, `state` to target state root, and `repo_root` to target `repo_root` for `validate_new_events`) | PR-203 (post-`m0001` `_prepare_status_change` context isolation) |
+| `E-05`, `## Required tests / validation`, `V-05`, `## Approval and execution gate` | Omitted `@pytest.mark.core` on new fast classes, bare `python3 -m pytest` merge gate, and unit names in `V-05`; used bare `aw sanitize` and pre-`metadata-v2` gate bullets | Added `@pytest.mark.core` class decoration guidance, bare `python3 -m pytest` core-tier merge gate, `aw sanitize --agent`, explicit suite/module enumeration in `V-05` (clearing `IPD-Z603`), and `metadata_schema: 2` gate terminology (`status: approved`, `scope_paths`) | PR-204 (core merge-gate coverage, `IPD-Z603`, and `metadata_schema: 2` terminology) |
+
+#### Issues
+| ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
+|---|---|---|---|---|---|
+| (none) | - | All Round 2 findings were resolved from current repository code, git history, and records. | - | - | - |
+
+### Step T
+
+1. Yes; the plan adds an optional `project_context` parameter on `status_set.py::apply_status_change` and `_prepare_status_change`, extends `selectors.py::resolve` (`MATCH_PATH`) to records-relative paths, changes `git_commit_helper.py::offer_commit` / `commit_lock.py::commit_isolated` out-of-repo refusal behavior, and defines canonical multi-repo lock ordering consumed by Order 06 (`4vnd36`).
+2. Yes; it directly modifies `agent_workflows/git_commit_helper.py` and `agent_workflows/commit_lock.py` (explicit Tier-question-2 commit/isolation modules) plus `ipd_lifecycle.py` coordinator-worktree finalization.
+3. Moderate; `5` E-items in `5` task groups across `6` production modules and `2` test files (`- Size assessment: standard`).
+4. Yes; `scope_paths` in `.aw/records/meta/mmuv3v.jsonl` lists all 6 production modules, 2 test files, and the plan file itself.
+5. Yes; defects in multi-repo locking, isolated commits, coordinator-worktree finalization, or `artifact_meta._git_target_root` can deadlock, corrupt indexes, commit out-of-repo paths, or bypass companion lane isolation.
+
+AW-TIER: complex
+
+### Step R1
+
+- Checked: git log since 2026-11-24 (35+ commits including `5079765c0` `m0001` metadata-v2 migration) and every live symbol across all 6 production modules plus `record_placement.py::resolve_transition_path`:
+  - Confirmed `agent_workflows/artifact_meta.py::write_legacy` and `load_legacy_artifact` were deleted in commit `5079765c0`, while `agent_workflows/artifact_meta.py::_git_target_root:6878-6888` remains live and still ignores `repo_root`, `home` local-git, and coordinator worktrees (`PR-201`).
+  - Confirmed `agent_workflows/status_set.py::run_set_command:4585-4627,4674-4676` now checks and tracks `orch_log` (`meta/<orch_id6>.jsonl`), but computes `orch_log_rel` against `repo_root.resolve()`, silently dropping companion `orch_log` from both dirty-tree checks and `touched_paths` (`PR-202`).
+  - Confirmed `agent_workflows/status_set.py::_prepare_status_change:2138` and `apply_status_change:2388` both call `_meta_context_for_record_path(repo_root, rec.path)`, `artifact_meta.py::append:6999-7007` reads leak allowlists from `ctx.repo_root`, and `record_placement.py::resolve_transition_path:165-178` keeps transitions inside `coord.path` (`PR-203`).
+  - Verified live bugs remain in `status_set.py` (`match_selector:677-680`, `_prepare_status_change:1782-1840`, `apply_status_change:2404-2430`, `_delegate_plan_executed_to_finalize:2653`, `_offer_self_commit:2734-2753`), `git_commit_helper.py` (`_normalize:1031-1048`, `offer_commit:1144`), `commit_lock.py` (`commit_isolated:305-380`), `ipd_lifecycle.py` (`_run_record_committed_paths:3054`, `retire_orchestrator:5872`, `finalize:5954-6184`, `_finalize_transaction:6554-6614`), and `selectors.py` (`resolve:1052-1060`).
+  - Verified none of the 8 validation test files carry `pytest.mark.slow` or `pytest.mark.livecorpus`.
+
+### Step R2
+
+- Checked: `5/5` E/V bijection (`E-01..E-05` to `V-01..V-05`), `scope_paths` (all 8 work files already declared in `.aw/records/meta/mmuv3v.jsonl`), `item_dependencies: [executed:ywl7uc]`, V-item evidence feasibility and unit naming (`PR-204`), and `## Approval and execution gate` post-`metadata-v2` wording (`PR-204`).
+
+### Step R3
+
+- Checked: out-of-repo path rejection in `git_commit_helper.py::offer_commit` and `commit_lock.py::commit_isolated` before staging or worktree allocation, strict `records_dir` containment in `selectors.py` records-relative path matching, and target-repo leak allowlist validation in `artifact_meta.py::validate_new_events` during companion coordinator-worktree finalization (`PR-203`). No unresolved security or privacy gap.
+
+### Step R4
+
+- Checked: deadlock-free lexicographic lock ordering in `ipd_lifecycle.py`, full post-`m0001` context isolation between live companion and `coord.path` across `_prepare_status_change` and `apply_status_change` (`PR-203`), companion `orch_log` dirty-tree and self-commit parity (`PR-202`), removal of deleted legacy targets (`PR-201`), core-tier merge-gate coverage and `aw sanitize --agent` (`PR-204`), P16 behavioral testing, and substantiated `## Spec / documentation sync`.
+
+### Step R5
+
+- Checked through all eight personas:
+  - **QA / QC:** caught the deleted `write_legacy`/`load_legacy_artifact` symbols (`PR-201`), dropped companion `orch_log` dirty check and self-commit (`PR-202`), and missing `project_context` forwarding in `_prepare_status_change` (`PR-203`).
+  - **Testing and regression:** verified zero `slow`/`livecorpus` markers across all 8 suites, added `@pytest.mark.core` on new fast classes, added bare `python3 -m pytest` merge gate, and enumerated every suite and module in `V-05` (`PR-204`).
+  - **UI / UX:** ensured unversioned `~/.aw/` skips self-commit silently and dirty companion orchestrator logs report accurate `git status` guidance (`PR-202`).
+  - **Architect:** preserved single-source-of-truth `_meta_context_for_record_path` / `project_context` override through `_prepare_status_change` and `apply_status_change` without duplicating context builders (`PR-203`).
+  - **Software engineer:** verified `record_placement.py::resolve_transition_path:165-178` keeps `coord.path` moves inside the coordinator worktree while `validate_new_events` reads target `repo_root` allowlists (`PR-203`).
+  - **Power user:** ensured custom non-sibling `--dir` companions, mixed-repo batches, and `home` local-git moves work cleanly under `metadata_schema: 2`.
+  - **Novice:** cleared `IPD-Z603` by naming all 8 suites and 6 modules explicitly in `V-05` (`PR-204`).
+  - **Stakeholder:** kept all live Order 03 bugs cleanly aligned with post-`m0001` HEAD for downstream Order 06 (`4vnd36`).
+
+### Step R6
+
+- Checked: `5` E-items in `5` task groups across `8` work `scope_paths` (`- Size assessment: standard`; zero `IPD-Z603` advisories after `PR-204`). No split warranted.
+
+### Step R7
+
+- Checked: orchestrator `92ujfc`, prerequisite `ywl7uc` (`reviewed`), siblings `7gverp` (`reviewed`), `7eivm2` (`reviewed`), `7hfx7r` (`reviewed`), and successor `4vnd36` (`executed:mmuv3v`). Zero production file overlap with Orders 02, 04, and 05.
+
+### Step S5
+
+- Checked: `## Open questions` is `None.`. All four Round 2 findings (`PR-201..PR-204`) have `Overall:Low` remediation risk and were fixed in place. No new autonomous policy decisions were needed (Round 1 `D-1..D-3` remain intact). No human decision or blocking open question remains.
+
+### Pass 2
+
+- Re-read the complete revised plan end to end after applying all Round 2 edits (`PR-201..PR-204`), recorded Round 2 via `aw reviews record mmuv3v --round 2 --kind gate`, transitioned status to `reviewed` via `aw ipd set reviewed mmuv3v`, and ran `aw ipd lint --phase review-finalize --agent`.
+- Verified `5/5` E/V bijection, unchanged E/V IDs and checkbox states, `status: reviewed`, `readiness: go-pending-approval`, `review_depth: complex`, zero `IPD-Z603` advisories, and zero `error` or `warning` diagnostics.
+- `AW-REVIEW: DONE`
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+|---|---|---|---|---|---|---|---|---|
+| PR-201 | HIGH | IN-SCOPE | R1 / R2 | `.aw/records/plans/pending/20261124-comphome-03-mmuv3v-fix-metadata-selectors-self-commit-routing-companion-locking.ipd.md` `E-04` sub-steps 2 and 4, `V-04`; `agent_workflows/artifact_meta.py` (commit `5079765c0`) | Commit `5079765c0` (`m0001` metadata-v2 migration) deleted `artifact_meta.py::write_legacy` and `load_legacy_artifact`, while `artifact_meta.py::_git_target_root:6878-6888` remains live and broken. Leaving deleted symbols in `E-04`/`V-04` would halt execution on absent targets. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Removed the obsolete `write_legacy` and `load_legacy_artifact` sub-steps (documenting their retirement by `5079765c0`), retained the live `artifact_meta.py::_git_target_root` fix for custom companions, `home` local-git, and coordinator worktrees, and updated `E-05`/`V-04`. Recommendation strength: very strong. |
+| PR-202 | HIGH | IN-SCOPE | R1 / R4 A | `.aw/records/plans/pending/20261124-comphome-03-mmuv3v-fix-metadata-selectors-self-commit-routing-companion-locking.ipd.md` `E-03` sub-step 1, `V-03`; `agent_workflows/status_set.py::run_set_command:4585-4627,4674-4676` | Post-`m0001` `status_set.py::run_set_command` computes `orch_log_rel` against `repo_root.resolve()`, which raises `ValueError` for companion `meta/<orch_id6>.jsonl` and drops `orch_log` from both the orchestrator dirty-tree check (line 4598) and `touched_paths` for self-commit (line 4674). | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated `E-03` sub-step 1, `E-05`, and `V-03` to resolve both `orch_rel` and `orch_log_rel` against `orch_git_root.resolve()` for `git status --porcelain` and append companion `orch_log` to `touched_paths` for self-commit. Recommendation strength: very strong. |
+| PR-203 | HIGH | IN-SCOPE | R1 / R4 A | `.aw/records/plans/pending/20261124-comphome-03-mmuv3v-fix-metadata-selectors-self-commit-routing-companion-locking.ipd.md` `E-02` sub-step 3, `V-02`; `agent_workflows/status_set.py::_prepare_status_change:2138`, `apply_status_change:2308-2392`; `agent_workflows/ipd_lifecycle.py::_finalize_transaction:6554-6614`; `agent_workflows/artifact_meta.py::append:6931-7092` | Both `_prepare_status_change` (line 2138) and `apply_status_change` (line 2388) call `_meta_context_for_record_path(repo_root, rec.path)`. Adding `project_context` only to `apply_status_change` without forwarding it to `_prepare_status_change` and `_am.append` leaves `_prepare_status_change` reading the live companion log instead of `coord.path`, and `E-02` still referenced retired legacy "log-format detection". | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated `E-02` sub-step 3 and `V-02` to thread optional `project_context: Any = None` through both `apply_status_change` and `_prepare_status_change` into `_am.history` and `_am.append`, setting `logical_roots["records"]` inside `coord.path`, `logical_roots["state"]` to target state root, and `repo_root` to target `repo_root`. Recommendation strength: very strong. |
+| PR-204 | MEDIUM | IN-SCOPE | R2 / R4 E | `.aw/records/plans/pending/20261124-comphome-03-mmuv3v-fix-metadata-selectors-self-commit-routing-companion-locking.ipd.md` `E-05`, `## Required tests / validation`, `V-05`, `## Approval and execution gate`; `pyproject.toml:201-227`; `aw ipd lint` `IPD-Z603` (line 169) | `E-05` omitted `@pytest.mark.core` on new fast test classes; `## Required tests / validation`/`E-05`/`V-05` omitted the bare `python3 -m pytest` merge gate, used bare `aw sanitize` instead of `aw sanitize --agent`, and left `V-05` naming no individual suite/module units (`IPD-Z603` line 169); gate used pre-`metadata-v2` bullet names (`Status: approved`, `- Scope-Paths:`). | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Added `@pytest.mark.core` class-decorator guidance in `E-05`, added bare `python3 -m pytest` merge gate and `aw sanitize --agent`, explicitly enumerated all 8 suites and 6 modules in `V-05` (clearing `IPD-Z603`), and updated gate terminology to `status: approved` and `scope_paths`. Recommendation strength: strong. |
+
+### Decisions
+
+| ID | Question | Chosen | Alternatives considered | Basis | Reversible |
+|---|---|---|---|---|---|
