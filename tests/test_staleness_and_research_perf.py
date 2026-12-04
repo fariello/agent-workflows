@@ -586,9 +586,12 @@ def test_resolve_head_sha_worktree_packed_refs_detached_and_cycles(
     wt_dir = tmp_path / "wt_lane"
     _git(repo, "worktree", "add", "-b", "lane-branch", str(wt_dir), "HEAD")
     # Convert .git file to relative gitdir: to test relative resolution explicitly.
+    # Unlink first because Git on Windows marks worktree .git files hidden, which
+    # causes direct open(..., "w") truncation to fail with PermissionError.
     wt_dot_git = wt_dir / ".git"
     abs_gitdir = wt_dot_git.read_text(encoding="utf-8").split("gitdir:", 1)[1].strip()
-    rel_gitdir = os.path.relpath(abs_gitdir, wt_dir)
+    rel_gitdir = os.path.relpath(abs_gitdir, wt_dir).replace("\\", "/")
+    wt_dot_git.unlink()
     wt_dot_git.write_text(f"gitdir: {rel_gitdir}\n", encoding="utf-8")
     with patch.object(
         subprocess, "run", side_effect=AssertionError("unexpected git subprocess")
