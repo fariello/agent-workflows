@@ -1,6 +1,6 @@
 ---
 id: 5q8whb
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/5q8whb.jsonl; use `aw show 5q8whb`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Handle missing local CI workflow in aw checkup instead of raw HTTP 404 on tests.yml
