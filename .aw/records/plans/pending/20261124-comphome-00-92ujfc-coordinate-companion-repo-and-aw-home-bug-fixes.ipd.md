@@ -1,6 +1,6 @@
 ---
 id: 92ujfc
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/92ujfc.jsonl; use `aw show 92ujfc`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate companion repo and AW_HOME bug fixes
@@ -61,7 +61,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 |---:|---|---|---|---|
 | 01 | `ywl7uc` | `20261124-comphome-01-ywl7uc-fix-companion-and-aw-home-core-storage-context-placement-swi.ipd.md` | Fix core storage, `AW_HOME` unification, companion security/local.json sync, placement-switch rollback, `record_placement`, `artifact_core.git_mv`, and `project_layout`. | `none` |
 | 02 | `7gverp` | `20261124-comphome-02-7gverp-fix-installer-clean-delta-hijack-companion-project-policy-di.ipd.md` | Fix `engine._clean_delta_home_trees` hijack, `public-target-private-companion` policy/attachment gaps (`install_wizard`, `project_context`, `project_schema`, `placement_switch`), `aw install --diff`, local-lane migration crash, and `leak_sanitizer` allowlist path. | `executed:ywl7uc` |
-| 03 | `mmuv3v` | `20261124-comphome-03-mmuv3v-fix-metadata-selectors-self-commit-routing-companion-locking.ipd.md` | Fix `status_set` self-commit routing, `commit_lock` vs `ipd_lifecycle` companion locking, finalize staged-lane/worktree/runs fixes, `selectors` records-relative paths, and `artifact_meta` companion lookup bugs. | `executed:ywl7uc` |
+| 03 | `mmuv3v` | `20261124-comphome-03-mmuv3v-fix-metadata-selectors-self-commit-routing-companion-locking.ipd.md` | Fix `status_set` self-commit routing, `commit_lock` vs `ipd_lifecycle` companion locking, finalize staged-lane/worktree/runs fixes, `selectors` records-relative paths, and `artifact_meta._git_target_root` (legacy `write_legacy`/`load_legacy_artifact` retired by `m0001` `5079765c0`). | `executed:ywl7uc` |
 | 04 | `7eivm2` | `20261124-comphome-04-7eivm2-fix-rename-archive-partition-attention-board-search-and-chec.ipd.md` | Fix `aw rename`, `aw group`, `aw archive`, `aw partition`, `aw ipd board`, `aw search`, `attention.scan` `.data/` and path-join bugs, `plan_readiness`, `artifact_refs`, `ipd_authoring`, and `check_engine` logical-path rules. | `executed:ywl7uc` |
 | 05 | `7hfx7r` | `20261124-comphome-05-7hfx7r-fix-pre-commit-hooks-staged-gates-runners-monitor-run-viewer.ipd.md` | Fix companion pre-commit hooks (`executed_transition_gate`, `meta_log_append_gate`, `ipd_dependency_statement_gate`, staged `check_engine` gates), `runners_monitor`, `run_viewer`, `checkup`, `attention.inbox_waiting`, `set_records`, and clean-delta `aw adopt` inbox. | `executed:ywl7uc` |
 | 06 | `4vnd36` | `20261124-comphome-06-4vnd36-fix-runner-question-inbox-untooled-finalize-gate-backlog-clo.ipd.md` | Fix `consume_answers` companion/home commit rollback, untooled `executed/` move gate bypass, `process_backlog_close`, `read_zero_work_evidence`, companion review/carrier helpers, and `~/.aw/` (`home`) lane staging/routing/merge guard. | `executed:ywl7uc`, `executed:mmuv3v`, `executed:7hfx7r` |
@@ -85,8 +85,8 @@ flowchart LR
 
 ## Completion criteria (the whole Set is done only when)
 
-- Every child IPD in `## Child IPDs, sequence, and dependencies` (`ywl7uc`, `7gverp`, `mmuv3v`, `7eivm2`, `7hfx7r`, `4vnd36`) is in `.aw/records/plans/executed/` with `Status: executed` and all `V-*` checks passing.
-- Each child IPD landed with behavioral regression coverage (zero code-pinning source-inspection tests), clean `mypy` on its modified modules, and clean `aw sanitize`.
+- Every child IPD in `## Child IPDs, sequence, and dependencies` (`ywl7uc`, `7gverp`, `mmuv3v`, `7eivm2`, `7hfx7r`, `4vnd36`) is in `.aw/records/plans/executed/` with `status: executed` (verified via `aw show <id6>` and front-matter mirror) and all `V-*` checks passing.
+- Each child IPD landed with behavioral regression coverage (zero code-pinning source-inspection tests), passing targeted `pytest` suites (including `-m ""` for `slow`-marked suites in `ywl7uc` and `7gverp`) and the bare core-tier `python3 -m pytest` merge gate, clean `mypy` on its modified modules, and clean `aw sanitize --agent`.
 - This orchestrator performs no code edits of its own and retires automatically once all six children are `executed`.
 
 ## Cross-IPD validation
@@ -106,7 +106,7 @@ flowchart LR
 Summary of the 55 confirmed companion and `~/.aw/` bugs by child owner (full catalog in `.aw/workflow-artifacts/assess-bugs/20261124-213000/findings.csv`):
 - `ywl7uc` (Order 01): 14 bugs in `agent_workflows/project_context.py`, `agent_workflows/config.py`, `agent_workflows/project_registry.py`, `agent_workflows/storage.py`, `agent_workflows/placement_switch.py`, `agent_workflows/record_placement.py`, `agent_workflows/artifact_core.py`, and `agent_workflows/project_layout.py`.
 - `7gverp` (Order 02): 6 bugs in `agent_workflows/engine.py`, `agent_workflows/install_wizard.py`, `agent_workflows/cli.py`, `agent_workflows/project_context.py`, `agent_workflows/project_schema.py`, `agent_workflows/placement_switch.py`, and `agent_workflows/leak_sanitizer.py`.
-- `mmuv3v` (Order 03): 9 bugs in `agent_workflows/status_set.py`, `agent_workflows/git_commit_helper.py`, `agent_workflows/commit_lock.py`, `agent_workflows/ipd_lifecycle.py`, `agent_workflows/selectors.py`, and `agent_workflows/artifact_meta.py`.
+- `mmuv3v` (Order 03): 9 bugs in `agent_workflows/status_set.py`, `agent_workflows/git_commit_helper.py`, `agent_workflows/commit_lock.py`, `agent_workflows/ipd_lifecycle.py`, `agent_workflows/selectors.py`, and `agent_workflows/artifact_meta.py` (with two legacy helpers in bug 9, `write_legacy` and `load_legacy_artifact`, retired by `m0001` commit `5079765c0`, leaving `_git_target_root` and the other 8 bugs live).
 - `7eivm2` (Order 04): 9 bugs in `agent_workflows/artifact_rename.py`, `agent_workflows/research_refs.py`, `agent_workflows/plans_archive.py`, `agent_workflows/research_archive.py`, `agent_workflows/partition.py`, `agent_workflows/attention.py`, `agent_workflows/plan_readiness.py`, `agent_workflows/artifact_refs.py`, `agent_workflows/check_engine.py`, `agent_workflows/ipd_authoring.py`, and `agent_workflows/cli.py`.
 - `7hfx7r` (Order 05): 8 bugs in `agent_workflows/hooks/executed_transition_gate.py`, `agent_workflows/hooks/meta_log_append_gate.py`, `agent_workflows/hooks/ipd_dependency_statement_gate.py`, `agent_workflows/check_engine.py`, `agent_workflows/runners_monitor.py`, `agent_workflows/run_viewer.py`, `agent_workflows/checkup.py`, `agent_workflows/artifact_adopt.py`, `agent_workflows/attention.py`, and `agent_workflows/set_records.py`.
 - `4vnd36` (Order 06): 9 bugs in `agent_workflows/runner_shared.py`, `agent_workflows/question_inbox.py`, `agent_workflows/review_findings.py`, `agent_workflows/lane_containment.py`, and `agent_workflows/ipd_lifecycle.py`.
@@ -124,7 +124,7 @@ Summary of the 55 confirmed companion and `~/.aw/` bugs by child owner (full cat
 
 - Backlog `vo0y6q` (`aw backlog new --apply` state lock in `tracked`+`home` fixture) is already carried by existing plan `rntx9a`.
   - Carrier: rntx9a
-- Backend-agnostic `agent_workflows/artifact_meta.py::check_freshness` `ReleaseResolution` attribute mismatch (`rel_outcome.status`/`rel_outcome.candidates` at lines 4976-4984 vs `agent_workflows/releases.py::ReleaseResolution` fields `outcome`/`paths`) is outside the companion/`~/.aw/` scope of this assessment (and `ywl7uc` explicitly declined carrying it); tracked by open backlog item `f3qdqh`.
+- Backend-agnostic `agent_workflows/artifact_meta.py::check_freshness` `ReleaseResolution` attribute mismatch (`rel_outcome.status`/`rel_outcome.candidates` vs `agent_workflows/releases.py::ReleaseResolution` fields `outcome`/`paths`) is outside the companion/`~/.aw/` scope of this assessment (and `ywl7uc` explicitly declined carrying it); tracked by open backlog item `f3qdqh`.
   - Carrier: f3qdqh
 
 ## Scope check
@@ -134,11 +134,11 @@ Summary of the 55 confirmed companion and `~/.aw/` bugs by child owner (full cat
 
 ## Required tests / validation
 
-Each child IPD (`ywl7uc`, `7gverp`, `mmuv3v`, `7eivm2`, `7hfx7r`, `4vnd36`) runs its own targeted `python3 -m pytest` suite, `mypy`, and `aw sanitize`. This orchestrator runs no tests of its own.
+Each child IPD (`ywl7uc`, `7gverp`, `mmuv3v`, `7eivm2`, `7hfx7r`, `4vnd36`) runs its own targeted `python3 -m pytest` suites (including `-m ""` for `slow`-marked suites in `ywl7uc` and `7gverp`), the bare core-tier `python3 -m pytest` merge gate, `mypy` on its modified modules, and `aw sanitize --agent`. This orchestrator runs no tests of its own.
 
 ## Spec / documentation sync
 
-No spec or user-doc edit is required for this orchestrator or its six reviewed children. During `/plan-review`, all six children (`ywl7uc`, `7gverp`, `mmuv3v`, `7eivm2`, `7hfx7r`, `4vnd36`) checked the governing specs and user docs (including `ARCHITECTURE.md:91` and `README.md:138` for `7gverp`'s resolved `OQ-02`, plus `docs/cli-output-contract.md` and specs `11037v`, `yfz5u9`, `4sd62s`, `25kzda`, `6kwd2e`, and `7ckptx`) and confirmed that the fixes restore documented behavior without changing public contracts.
+No spec or user-doc edit is required for this orchestrator or its six reviewed children. During `/plan-review`, all six children (`ywl7uc`, `7gverp`, `mmuv3v`, `7eivm2`, `7hfx7r`, `4vnd36`) checked the governing specs and user docs (including `ARCHITECTURE.md#Storage Policies and Presets` and `README.md#Placement Presets and Storage Backends` for `7gverp`'s resolved `OQ-02`, plus `docs/cli-output-contract.md` and specs `11037v`, `yfz5u9`, `4sd62s`, `25kzda`, `6kwd2e`, and `7ckptx`) and confirmed that the fixes restore documented behavior without changing public contracts.
 
 ## Open questions
 
@@ -196,8 +196,8 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Cohesion rationale: not required
 
 Execution contract:
-1. **Approval & prerequisite gate:** This orchestrator retires only after human approval (`Status: approved`) and after all six children (`ywl7uc`, `7gverp`, `mmuv3v`, `7eivm2`, `7hfx7r`, `4vnd36`) reach `.aw/records/plans/executed/` with `Status: executed` and passing validation. Both `OQ-01` and `OQ-02` are resolved by the maintainer (`2026-11-24`).
-2. **Scope fence:** `- Scope-Paths:` declares only `.aw/records/plans/pending/20261124-comphome-00-92ujfc-coordinate-companion-repo-and-aw-home-bug-fixes.ipd.md`; this orchestrator performs no source-code edits of its own. Any unexpected out-of-scope edit or omitted declared path in a standalone retirement must be justified via `--scope-reason` / `--scope-ack` at finalize time.
+1. **Approval & prerequisite gate:** This orchestrator retires only after human approval (`status: approved`, recorded with `aw ipd set approved 92ujfc --by-human`) and after all six children (`ywl7uc`, `7gverp`, `mmuv3v`, `7eivm2`, `7hfx7r`, `4vnd36`) reach `.aw/records/plans/executed/` with `status: executed` and passing validation. Both `OQ-01` and `OQ-02` are resolved by the maintainer (`2026-11-24`).
+2. **Scope fence:** `scope_paths` (recorded in `.aw/records/meta/92ujfc.jsonl`, inspected with `aw show 92ujfc`) declares only `.aw/records/plans/pending/20261124-comphome-00-92ujfc-coordinate-companion-repo-and-aw-home-bug-fixes.ipd.md`; this orchestrator performs no source-code edits of its own. Any unexpected out-of-scope edit or omitted declared path in a standalone retirement must be justified via `--scope-reason` / `--scope-ack` at finalize time.
 3. **Validation honesty (hard MUST):** In any standalone retirement, every `V-01..V-06` entry MUST paste the actual command output of `aw find plans <id6>` showing the child under `.aw/records/plans/executed/`. Never mark a `V-*` item `pass` from memory or without real output.
 4. **Commit & push hygiene:** Any standalone commit MUST be path-scoped via `aw commit 92ujfc -- <paths>` (never `git add -A` or `-a`), and MUST NEVER push, tag, or release.
 5. **Lifecycle transition (conditional ownership):** When run under a runner (`aw oc run` / `aw agy run`), the runner retires this orchestrator automatically to `.aw/records/plans/executed/` once all six children are `executed` on disk, spending no agent turn; do NOT hand-run `git mv` into `executed/`. In a standalone (non-runner) retirement after all six children are `executed`, run `aw ipd finalize 92ujfc` rather than hand-moving files.
