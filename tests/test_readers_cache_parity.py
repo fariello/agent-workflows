@@ -20,7 +20,7 @@ from unittest.mock import patch
 
 import pytest
 
-from agent_workflows import artifact_meta, cli, meta_cli
+from agent_workflows import agent_schema, artifact_meta, cli, meta_cli
 from tests.record_builder import RecordBuilder
 
 pytestmark = pytest.mark.core
@@ -667,6 +667,45 @@ def test_invalid_replacement_reported_not_omitted_or_stale(tmp_path: Path) -> No
         and "pln001.jsonl" in rec.get("location", "")
         for rec in meta_items2
     )
+
+    # Case 2 (aw find): withholds fallback markdown row for pln001 and reports find.incomplete-record.
+    rc_f2, out_f2, err_f2 = _run_cli(["find", "plans", "--agent", "--dir", str(repo)])
+    assert rc_f2 == 0 and err_f2 == ""
+    find_recs2 = [json.loads(ln) for ln in out_f2.splitlines() if ln.strip()]
+    assert all(
+        not (r.get("kind") == "item" and r.get("id6") == "pln001") for r in find_recs2
+    )
+    find_sum2 = find_recs2[-1]
+    assert find_sum2["kind"] == "summary"
+    assert find_sum2["outcome"] == "partial"
+    assert find_sum2["complete"] is False
+    assert find_sum2["exit"] == 0
+    assert agent_schema.validate_agent_record(find_sum2) == []
+    assert any(
+        d.get("rule") == "find.incomplete-record" and "pln001" in d.get("location", "")
+        for d in find_sum2.get("diagnostics", [])
+    )
+
+    # Case 3 (aw find): non-UTF-8 markdown paired with corrupt meta/pln001.jsonl plus an unindexed
+    # non-UTF-8 plan (no meta/pln002.jsonl) -> no UnicodeDecodeError crash, each reported once.
+    plan_p.write_bytes(b"\xff\xfe\x00\x00unparseable-record")
+    unindexed_bad = plan_p.parent / "20261101-cset-02-pln002-unindexed-bad.ipd.md"
+    unindexed_bad.write_bytes(b"\xff\xfe\x00\x00unindexed-bad-plan")
+    rc_f3, out_f3, err_f3 = _run_cli(["find", "plans", "--agent", "--dir", str(repo)])
+    assert rc_f3 == 0 and err_f3 == ""
+    find_recs3 = [json.loads(ln) for ln in out_f3.splitlines() if ln.strip()]
+    assert [r for r in find_recs3 if r.get("kind") == "item"] == []
+    find_sum3 = find_recs3[-1]
+    assert find_sum3["kind"] == "summary"
+    assert find_sum3["outcome"] == "partial"
+    assert find_sum3["complete"] is False
+    assert find_sum3["exit"] == 0
+    assert agent_schema.validate_agent_record(find_sum3) == []
+    diags3 = find_sum3.get("diagnostics", [])
+    assert len(diags3) == 2
+    assert all(d.get("rule") == "find.unreadable-record" for d in diags3)
+    assert any("pln001" in d.get("location", "") for d in diags3)
+    assert any("pln002" in d.get("location", "") for d in diags3)
 
 
 # --------------------------------------------------------------------------------------------------
