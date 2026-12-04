@@ -74,3 +74,83 @@ Reviewed `.aw/records/plans/pending/20261121-rryabb-01-z6wodh-scrub-driver-resta
 
 | ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
 |---|---|---|---|---|---|
+
+## Round 2
+
+This re-review ran non-interactively in an isolated review-sweep lane worktree (`run-20261204T173843Z-3287941`) after `z6wodh` was demoted from `approved` to `to-review` (`stale-review`). The target plan `.aw/records/plans/pending/20261121-rryabb-01-z6wodh-scrub-driver-restart-env-vars-and-ignore-stale-aw-invocation.ipd.md` was committed and unmodified, so no pre-review snapshot commit was made. Preflight `aw ipd lint --phase author --agent` returned `clean` (`0` errors, `0` warnings, `3` info advisories: `IPD-Z603` justified by cohesion rationale and `2` `IPD-C802` em dashes).
+
+Static inspection against current HEAD confirmed all four production gaps remain live: `runner_shared.DRIVER_RESTART_ENV_VARS` and `scrub_driver_restart_env` are absent, `runner_shared.resolve_invocation_start` still reads `AW_INVOCATION_START_WALL` without `require_restart_env`, `runner_shared.run_attended_turn`, `agy_runipd.run_agy_turn`, `oc_runipd.run_opencode`, and `conftest.py` do not scrub the two variables, and `ClearStopRequestHelperTests` still strips only `AW_DRIVER_RESTART`. Commit `5079765c0` already updated `env_manual` in the two resume test classes to strip both keys (so the 13 existing tests currently pass under leaked env), which made `E-04`/`F-03`/`F-04` factually stale (`PR-201`). Four findings (`PR-201` through `PR-204`) were fixed in place.
+
+`AW-TIER: standard`
+`AW-REVIEW: DONE`
+
+### Step T
+
+1. No: no public CLI option, output format, or spec changes; `resolve_invocation_start` gains a keyword-only parameter with a backward-compatible default (`require_restart_env: bool = False`).
+2. No: touches runner child-environment construction and pytest env scrubbing rather than commit, merge, worktree-isolation, or sandbox guards.
+3. Moderately: six E-items in two task groups across five files sharing one root cause.
+4. Yes: `scope_paths` (inspected via `aw show z6wodh`) names all five files (`agent_workflows/runner_shared.py`, `agent_workflows/agy_runipd.py`, `agent_workflows/oc_runipd.py`, `conftest.py`, `tests/test_runner_resume_clears_stop.py`).
+5. Yes, moderately: a wrong gate could make a self-restart clear a live `stop-request.json` or lose elapsed-time continuity.
+
+Tier: standard.
+
+### Proofreading
+
+#### Changes
+
+| Location | Old text summary | New text summary | Reason |
+|---|---|---|---|
+| `E-04`, `F-03`, `F-04` | Stated `env_manual` in the two resume classes still stripped only `AW_DRIVER_RESTART` and that the 3 existing tests still fail on HEAD | Notes commit `5079765c0` updated `env_manual` in the two resume classes (masking the still-live production bug on existing tests) while `ClearStopRequestHelperTests` still strips only `AW_DRIVER_RESTART` and regressions (a)-(d) reproduce RED on current HEAD | PR-201 |
+| `E-05`, `Proposed changes` #6, flowchart, `Required tests`, `V-05` | Omitted `make typecheck` | Added `make typecheck` for the three modified `agent_workflows/` modules | PR-203 |
+| `Concern`, `Approval and execution gate` | Omitted standalone `aw ipd begin z6wodh`; used legacy `- Status:` / `- Scope-Paths:` / `- Blocks-Release:` bullet names | Added standalone `aw ipd begin z6wodh --actor <agent/model>` and post-cutover metadata-log field names (`status`, `scope_paths`, `item_dependencies`, `blocks_release`) | PR-202 |
+| Checklist line 60, `Validation and cross-check` intro | Retained `Add further leaves as - [ ] E-NEW` boilerplate line and two `IPD-C802` em dashes | Removed `E-NEW` boilerplate line and replaced both em dashes with parentheses | PR-204 |
+
+#### Issues
+
+| ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
+|---|---|---|---|---|---|
+| (none) | - | None remaining. Every cited symbol, commit, and behavior was verified at current HEAD. | - | - | - |
+
+### Step R1
+
+- Checked: `agent_workflows/runner_shared.py` (`restart_on_new_code_if_needed:45092`, `resolve_invocation_start:45118`, `resolve_invocation_start_mono:45160`, `track_startup_timings:45368`, `run_attended_turn:28424`), `agent_workflows/agy_runipd.py` (`run_agy_turn:2500`, `main:4574`), `agent_workflows/oc_runipd.py` (`run_opencode:2662`, `main:5762`), `conftest.py` (import-time scrubs lines 389-412, `_restore_home_sandbox:464`), `tests/test_runner_resume_clears_stop.py` (lines 76-160 and 270-792), `tests/test_driver_restart.py`, `tests/test_runner_startup_timings.py`, `tests/test_statusline_behavior.py`, `tests/test_commit_run_trailers_env.py`, `tests/test_agent_user_config_containment.py`, `agent_workflows/suite_cache.py`, `Makefile`, and backlog `rryabb`.
+- Found factual drift in `E-04`/`F-03`/`F-04` after commit `5079765c0` (`PR-201`). Fixed in place.
+
+### Step R2
+
+- Checked: E/V bijection 6/6 (`E-01..E-06` <-> `V-01..V-06`), `highest_e_allocated: 06`, acyclic dependencies, `scope_paths` (5 files), `item_dependencies: []`, `from_backlog: rryabb`, `blocks_release: next`, carrier obligations (`Carrier-Declined` on both Deferred rows), runtime reachability of `V-01..V-06`, and execution gate.
+- Found missing standalone `aw ipd begin` and legacy bullet labels (`PR-202`) plus leftover `E-NEW` template line (`PR-204`). Fixed in place.
+
+### Step R3
+
+- Checked: full security/privacy rubric. Removing `AW_DRIVER_RESTART` and `AW_INVOCATION_START_WALL` from child environments and gating `AW_INVOCATION_START_WALL` on `AW_DRIVER_RESTART` narrows trust boundaries without introducing secrets, privilege bypasses, or new untrusted inputs; `float()` parsing remains inside `try/except`; `E-05` runs `aw sanitize --agent`. No security finding.
+
+### Step R4
+
+- Checked: correctness and data integrity, architecture/reuse (shared `scrub_driver_restart_env` and existing pop-before-spawn pattern in both drivers), anti-regression invariants (self-restart preserves `stop-request.json` and elapsed time; manual resume clears older stop file; explicit-env `resolve_invocation_start_mono` default preserved), verification (`make typecheck` added in `PR-203`), right-sizing (6 focused E-items with cohesion rationale for `IPD-Z603`), and spec/doc sync (spec `25kzda` cited truthfully).
+
+### Step S5
+
+- Checked: `## Open questions` (`No open questions.`). Zero human decisions needed; Round 2 decisions are reversible and recorded below.
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+|---|---|---|---|---|---|---|---|---|
+| PR-201 | MEDIUM | IN-SCOPE | R1 References / Factual drift | `tests/test_runner_resume_clears_stop.py:270,342,428,578,676,735,792` (commit `5079765c0`); leaked-env pytest run returned `13 passed in 0.75s` | `E-04`, `F-03`, and `F-04` claimed `env_manual` in the two resume classes still stripped only `AW_DRIVER_RESTART` and that the 3 existing tests still failed on HEAD; `5079765c0` already patched `env_manual`, while `ClearStopRequestHelperTests` (`env`) and all production leaks remain live. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated `E-04`, `F-03`, and `F-04` to match current HEAD accurately while keeping `_manual_resume_env()` unification and RED regressions (a)-(d); strength: very strong. |
+| PR-202 | MEDIUM | IN-SCOPE | R2 Lifecycle | `z6wodh` `Approval and execution gate` lines 181-189; `aw ipd finalize --help`; `.aw/records/meta/z6wodh.jsonl` | Gate omitted standalone `aw ipd begin z6wodh --actor <agent/model>` and used legacy bullet names (`- Status:`, `- Scope-Paths:`, `- Blocks-Release:`). | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Added standalone `aw ipd begin z6wodh` to `POST-GATE LIFECYCLE` and updated metadata references to post-cutover `aw show z6wodh` field names; strength: very strong. |
+| PR-203 | MEDIUM | IN-SCOPE | R4 Verification | `Makefile` (`typecheck: python3 -m mypy agent_workflows`); `z6wodh` `E-05` line 55, `V-05` line 168 | `E-05`, `Required tests`, and `V-05` omitted `make typecheck` despite adding typed helpers and keyword-only parameters across three `agent_workflows/` modules. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Added `make typecheck` to `E-05`, `Proposed changes` #6, flowchart, `Required tests`, and `V-05`; strength: strong. |
+| PR-204 | LOW | IN-SCOPE | Proofreading / Lint hygiene | `z6wodh` line 60 (`E-NEW` template line); `aw ipd lint --phase author --agent` (`2` `IPD-C802` advisories on line 149) | Plan retained the scaffold `E-NEW` boilerplate line and two em dashes (`IPD-C802`). | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Removed the `E-NEW` boilerplate line and replaced both em dashes with parentheses; strength: strong. |
+
+### Decisions
+
+| ID | Question | Chosen | Alternatives considered | Basis | Reversible |
+|---|---|---|---|---|---|
+| D-1 | Should `E-04` still extract `_manual_resume_env()` now that commit `5079765c0` patched `env_manual` in two classes? | Yes: `ClearStopRequestHelperTests` still strips only `AW_DRIVER_RESTART`, and unifying all three classes onto `_manual_resume_env()` removes duplication and fixes the helper class | Edit only `ClearStopRequestHelperTests` (rejected: leaves 7 duplicated dict comprehensions across the file) | `tests/test_runner_resume_clears_stop.py:76-160,270-792`; PR-201 | yes |
+| D-2 | Should `E-05`/`V-05` include `make typecheck`? | Yes: `z6wodh` edits three core `agent_workflows/` modules (`runner_shared.py`, `agy_runipd.py`, `oc_runipd.py`) | Omit `make typecheck` (rejected: leaves new typed signatures unchecked by `mypy`) | `Makefile`; PR-203 | yes |
+| D-3 | Review tier for Round 2 | standard | simple, complex | Step T answers 3 and 5 | yes |
+
+### Plans reviewed and not reviewed
+
+- ELIGIBLE: .aw/records/plans/pending/20261121-rryabb-01-z6wodh-scrub-driver-restart-env-vars-and-ignore-stale-aw-invocation.ipd.md (reviewed; APPROVE WITH REVISIONS APPLIED; PR-201..PR-204 FIXED)
+- NOT REVIEWED: (none)
