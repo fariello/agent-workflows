@@ -21,7 +21,7 @@ from typing import Any
 import pytest
 
 from tests import support
-from tests.record_builder import RecordBuilder
+from tests.record_builder import RecordBuilder, assert_field
 from tools import fixture_codemod
 
 pytestmark = pytest.mark.core
@@ -485,6 +485,272 @@ class FixtureCodemodIpdConcernScopeTests(unittest.TestCase):
             self.assertLess(rendered.index(scope_section), rendered.index("## Goal"))
             self.assertNotIn("- Concern:", rendered)
             self.assertNotIn("- Scope:", rendered)
+
+
+class FixtureCodemodBacklogPromptH1TitleTests(unittest.TestCase):
+    """osq7nu E-05: map H1 heading titles on backlog and prompt fixtures in-process."""
+
+    def _analyze_probe(
+        self, source: str, filename: str = "test_probe.py"
+    ) -> list[fixture_codemod.SiteResult]:
+        with tempfile.TemporaryDirectory() as td:
+            probe = Path(td) / filename
+            probe.write_text(source, encoding="utf-8")
+            result, _, _ = fixture_codemod.analyze_module(probe)
+            return result.sites
+
+    def _eval_replacement(
+        self, replacement: str | None, extra_ns: dict[str, Any] | None = None
+    ) -> str:
+        self.assertIsNotNone(replacement)
+        assert isinstance(replacement, str)
+        ns: dict[str, Any] = {
+            "__builtins__": {"str": str, "format": format},
+            "RecordBuilder": RecordBuilder,
+        }
+        if extra_ns:
+            ns.update(extra_ns)
+        rendered = eval(replacement, ns)
+        self.assertIsInstance(rendered, str)
+        assert isinstance(rendered, str)
+        return rendered
+
+    def test_backlog_h1_variants_map_to_summary_and_persist_in_log(self) -> None:
+        """E-05(a): Backlog H1 prefixes map to summary and persist to meta/<id6>.jsonl."""
+        source = (
+            "def test_backlog_variants():\n"
+            '    a = "# Backlog: Fix parser crash\\n\\n- Id: bkl101\\n- Status: open\\n"\n'
+            '    b = "# Backlog Item Track cache lag\\n\\n- Id: bkl102\\n- Status: open\\n"\n'
+            '    c = "# Backlog Prune stale locks\\n\\n- Id: bkl103\\n- Status: open\\n"\n'
+            "    return a, b, c\n"
+        )
+        sites = self._analyze_probe(source)
+        self.assertEqual(len(sites), 3)
+        expected = [
+            ("bkl101", "Fix parser crash"),
+            ("bkl102", "Track cache lag"),
+            ("bkl103", "Prune stale locks"),
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td) / "repo"
+            repo.mkdir()
+            for site, (id6, title) in zip(sites, expected):
+                self.assertEqual(site.action, "rewrite")
+                self.assertEqual(site.rewrite_class, "standard")
+                self.assertEqual(site.record_type, "backlog")
+                self.assertEqual(site.kwargs["summary"], repr(title))
+                rendered = self._eval_replacement(site.replacement)
+                self.assertIn(f"id: {id6}", rendered)
+                record_path = RecordBuilder(repo).backlog(
+                    id6=id6, status="open", summary=title
+                )
+                assert_field(record_path, "summary", title)
+
+    def test_backlog_explicit_summary_and_titleless_headings(self) -> None:
+        """E-05(b)-(c): explicit - Summary: wins over H1; titleless headings leave summary unset."""
+        source = (
+            "def test_backlog_precedence_and_titleless():\n"
+            "    explicit = (\n"
+            '        "# Backlog: Heading Title\\n\\n"\n'
+            '        "- Id: bkl201\\n"\n'
+            '        "- Status: open\\n"\n'
+            '        "- Summary: Explicit Bullet Summary\\n"\n'
+            "    )\n"
+            '    bare = "# Backlog\\n\\n- Id: bkl202\\n- Status: open\\n"\n'
+            '    bare_item = "# Backlog item\\n\\n- Id: bkl203\\n- Status: open\\n"\n'
+            "    return explicit, bare, bare_item\n"
+        )
+        sites = self._analyze_probe(source)
+        self.assertEqual(len(sites), 3)
+
+        self.assertEqual(sites[0].action, "rewrite")
+        self.assertEqual(sites[0].rewrite_class, "standard")
+        self.assertEqual(sites[0].kwargs["summary"], "'Explicit Bullet Summary'")
+
+        for site in sites[1:]:
+            self.assertEqual(site.action, "rewrite")
+            self.assertEqual(site.rewrite_class, "standard")
+            self.assertNotIn("summary", site.kwargs)
+
+    def test_path_inferred_arbitrary_h1_on_backlog_and_prompt(self) -> None:
+        """E-05(d): path-inferred backlog and prompt H1 headings map title and preserve prompt H1."""
+        source = (
+            "def test_path_inferred(repo):\n"
+            '    bpath = repo / ".aw" / "records" / "backlog" / "open" / "item.backlog.md"\n'
+            '    bpath.write_text("# Fix login timeout\\n\\n- Id: bkl301\\n- Status: open\\n")\n'
+            '    ppath = repo / ".aw" / "records" / "prompts" / "pending" / "item.prompt.md"\n'
+            '    ppath.write_text("# Audit cache parity\\n\\n- Id: prm301\\n- Status: pending\\n")\n'
+        )
+        sites = self._analyze_probe(source)
+        self.assertEqual(len(sites), 2)
+
+        b_site, p_site = sites
+        self.assertEqual(b_site.action, "rewrite")
+        self.assertEqual(b_site.rewrite_class, "standard")
+        self.assertEqual(b_site.record_type, "backlog")
+        self.assertEqual(b_site.kwargs["summary"], "'Fix login timeout'")
+        self._eval_replacement(b_site.replacement)
+
+        self.assertEqual(p_site.action, "rewrite")
+        self.assertEqual(p_site.rewrite_class, "standard")
+        self.assertEqual(p_site.record_type, "prompt")
+        self.assertEqual(p_site.kwargs["short_description"], "'Audit cache parity'")
+        self.assertEqual(p_site.kwargs["body"], "'# Audit cache parity'")
+        rendered_prompt = self._eval_replacement(p_site.replacement)
+        self.assertIn("# Audit cache parity", rendered_prompt)
+        self.assertNotIn("# Prompt:", rendered_prompt)
+        self.assertNotIn("Prompt body.", rendered_prompt)
+
+    def test_prompt_h1_without_and_with_body_precedence_titleless_and_comment(
+        self,
+    ) -> None:
+        """E-05(e)-(h): prompt H1 mapping, body preservation, precedence, titleless, and comment dialect."""
+        source = (
+            "def test_prompt_cases():\n"
+            '    no_body = "# Prompt: Release Audit\\n\\n- Id: prm401\\n- Status: pending\\n"\n'
+            "    with_body = (\n"
+            '        "# Prompt: Security Sweep\\n\\n"\n'
+            '        "- Id: prm402\\n"\n'
+            '        "- Status: reviewed\\n\\n"\n'
+            '        "## Prompt\\n\\nCheck egress paths.\\n"\n'
+            "    )\n"
+            "    explicit = (\n"
+            '        "# Prompt: Heading Prompt Title\\n\\n"\n'
+            '        "- Id: prm403\\n"\n'
+            '        "- Status: pending\\n"\n'
+            '        "- Short-Description: Explicit Short Desc\\n"\n'
+            "    )\n"
+            "    titleless = (\n"
+            '        "# Prompt\\n\\n"\n'
+            '        "- Id: prm404\\n"\n'
+            '        "- Status: pending\\n\\n"\n'
+            '        "## Prompt\\n\\nUnprefixed body.\\n"\n'
+            "    )\n"
+            "    comment = (\n"
+            '        "<!-- aw-prompt: id: prm405 | status: pending -->\\n\\n"\n'
+            '        "# Comment Dialect Heading\\n\\n"\n'
+            '        "Body stays intact.\\n"\n'
+            "    )\n"
+            "    return no_body, with_body, explicit, titleless, comment\n"
+        )
+        sites = self._analyze_probe(source)
+        self.assertEqual(len(sites), 5)
+
+        no_body, with_body, explicit, titleless, comment = sites
+
+        # (e) without ## section
+        self.assertEqual(no_body.action, "rewrite")
+        self.assertEqual(no_body.rewrite_class, "standard")
+        self.assertEqual(no_body.kwargs["short_description"], "'Release Audit'")
+        self.assertEqual(no_body.kwargs["body"], "'# Prompt: Release Audit'")
+        rendered_no_body = self._eval_replacement(no_body.replacement)
+        self.assertIn("# Prompt: Release Audit", rendered_no_body)
+        self.assertNotIn("Prompt body.", rendered_no_body)
+
+        # (e) with ## Prompt body and invalid Status: reviewed
+        self.assertEqual(with_body.action, "rewrite")
+        self.assertEqual(with_body.rewrite_class, "invalid-input")
+        self.assertEqual(with_body.kwargs["short_description"], "'Security Sweep'")
+        self.assertEqual(with_body.raw_fields, {"Status": "'reviewed'"})
+        rendered_with_body = self._eval_replacement(with_body.replacement)
+        self.assertIn(
+            "# Prompt: Security Sweep\n\n## Prompt\n\nCheck egress paths.",
+            rendered_with_body,
+        )
+
+        # (f) explicit - Short-Description: wins over H1
+        self.assertEqual(explicit.action, "rewrite")
+        self.assertEqual(explicit.rewrite_class, "standard")
+        self.assertEqual(explicit.kwargs["short_description"], "'Explicit Short Desc'")
+
+        # (g) titleless # Prompt leaves short_description unset and body unprefixed
+        self.assertEqual(titleless.action, "rewrite")
+        self.assertEqual(titleless.rewrite_class, "standard")
+        self.assertNotIn("short_description", titleless.kwargs)
+        rendered_titleless = self._eval_replacement(titleless.replacement)
+        self.assertIn("## Prompt\n\nUnprefixed body.", rendered_titleless)
+        self.assertNotIn("# Prompt\n\n## Prompt", rendered_titleless)
+
+        # (h) comment-dialect prompt keeps post-comment H1 once in body, not short_description
+        self.assertEqual(comment.action, "rewrite")
+        self.assertEqual(comment.rewrite_class, "standard")
+        self.assertNotIn("short_description", comment.kwargs)
+        rendered_comment = self._eval_replacement(comment.replacement)
+        self.assertEqual(rendered_comment.count("# Comment Dialect Heading"), 1)
+        self.assertIn("Body stays intact.", rendered_comment)
+
+    def test_fstring_mixed_bare_placeholder_and_unsupported_conversion(self) -> None:
+        """E-05(i)-(k): mixed f-strings, bare non-str placeholders, and unsupported conversion."""
+        source = (
+            "def test_fstring_titles():\n"
+            '    tag = "alpha"\n'
+            "    idx = 1\n"
+            '    b_mixed = f"# Backlog: Fix {tag} drift\\n\\n- Id: bkl501\\n- Status: open\\n"\n'
+            '    p_mixed_no_body = f"# Prompt: Check {tag}\\n\\n- Id: prm501\\n- Status: pending\\n"\n'
+            "    p_mixed_body = (\n"
+            '        f"# Prompt: Audit {tag}\\n\\n"\n'
+            '        "- Id: prm502\\n"\n'
+            '        "- Status: pending\\n\\n"\n'
+            '        "## Prompt\\n\\nInspect logs.\\n"\n'
+            "    )\n"
+            '    b_bare = f"# Backlog Item {idx}\\n\\n- Id: bkl001\\n- Status: open\\n"\n'
+            '    b_fmt = f"# Backlog Item {idx:02d}\\n\\n- Id: bkl002\\n- Status: open\\n"\n'
+            '    b_bad = f"# Backlog: {tag!r}\\n\\n- Id: bkl503\\n- Status: open\\n"\n'
+            "    return b_mixed, p_mixed_no_body, p_mixed_body, b_bare, b_fmt, b_bad\n"
+        )
+        sites = self._analyze_probe(source)
+        self.assertEqual(len(sites), 6)
+
+        b_mixed, p_mixed_no_body, p_mixed_body, b_bare, b_fmt, b_bad = sites
+
+        # (i) mixed f-string titles on backlog and prompt (without and with ## body)
+        self.assertEqual(b_mixed.action, "rewrite")
+        self.assertEqual(b_mixed.kwargs["summary"], 'f"Fix {tag} drift"')
+        self._eval_replacement(b_mixed.replacement, {"tag": "alpha"})
+
+        self.assertEqual(p_mixed_no_body.action, "rewrite")
+        self.assertEqual(p_mixed_no_body.kwargs["short_description"], 'f"Check {tag}"')
+        self.assertEqual(p_mixed_no_body.kwargs["body"], 'f"# Prompt: Check {tag}"')
+        rendered_p_no_body = self._eval_replacement(
+            p_mixed_no_body.replacement, {"tag": "alpha"}
+        )
+        self.assertIn("# Prompt: Check alpha", rendered_p_no_body)
+        self.assertNotIn("Prompt body.", rendered_p_no_body)
+
+        self.assertEqual(p_mixed_body.action, "rewrite")
+        self.assertEqual(p_mixed_body.kwargs["short_description"], 'f"Audit {tag}"')
+        rendered_p_body = self._eval_replacement(
+            p_mixed_body.replacement, {"tag": "alpha"}
+        )
+        self.assertIn(
+            "# Prompt: Audit alpha\n\n## Prompt\n\nInspect logs.", rendered_p_body
+        )
+
+        # (j) bare non-str placeholders emit str(...) / format(...) and persist string summary
+        self.assertEqual(b_bare.action, "rewrite")
+        self.assertEqual(b_bare.kwargs["summary"], "str(idx)")
+        self._eval_replacement(b_bare.replacement, {"idx": 1})
+
+        self.assertEqual(b_fmt.action, "rewrite")
+        self.assertEqual(b_fmt.kwargs["summary"], "format(idx, '02d')")
+        self._eval_replacement(b_fmt.replacement, {"idx": 1})
+
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td) / "repo"
+            repo.mkdir()
+            p1 = RecordBuilder(repo).backlog(
+                id6="bkl001", status="open", summary=str(1)
+            )
+            assert_field(p1, "summary", "1")
+            p2 = RecordBuilder(repo).backlog(
+                id6="bkl002", status="open", summary=format(1, "02d")
+            )
+            assert_field(p2, "summary", "01")
+
+        # (k) unsupported conversion refuses as dynamic-construction
+        self.assertEqual(b_bad.action, "refuse")
+        self.assertEqual(b_bad.reason, "dynamic-construction")
+        self.assertEqual(b_bad.disposition, "hand")
 
 
 if __name__ == "__main__":

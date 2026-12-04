@@ -225,6 +225,82 @@ class FixtureCodemodEquivalenceTests(unittest.TestCase):
             )
             self.assertIn("4 passed", pytest_proc.stdout)
 
+    def test_backlog_and_prompt_h1_title_apply_equivalence_and_rewritten_tests_pass(
+        self,
+    ) -> None:
+        """osq7nu E-03: --apply maps backlog/prompt H1 titles with zero not-equivalent refusals."""
+        with tempfile.TemporaryDirectory() as td:
+            repo, target = _stage_fixture_in_temp_repo(
+                Path(td),
+                "backlog_prompt_h1_title.py.txt",
+                "test_backlog_prompt_h1_title_fixture.py",
+            )
+            rel_target = target.relative_to(repo).as_posix()
+
+            proc, report = _run_codemod(repo, "--apply", "--format", "json", rel_target)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(proc.stderr, "")
+            self.assertIsNotNone(report)
+            assert report is not None
+            totals = report["totals"]
+            self.assertEqual(totals["sites"], 3)
+            self.assertEqual(totals["rewrites"], 3)
+            self.assertEqual(totals["standard_rewrites"], 2)
+            self.assertEqual(totals["invalid_input_rewrites"], 1)
+            self.assertEqual(totals["refusals"], 0)
+            self.assertEqual(totals["by_reason"]["not-equivalent"], 0)
+
+            mod = report["modules"][0]
+            self.assertTrue(mod["changed"])
+            self.assertTrue(mod["proof"]["equivalent"])
+            self.assertIsNotNone(mod["proof"]["before_hash"])
+            self.assertEqual(mod["proof"]["before_hash"], mod["proof"]["after_hash"])
+
+            rewritten = target.read_text(encoding="utf-8")
+            self.assertIn("from tests.record_builder import RecordBuilder\n", rewritten)
+            self.assertIn("RecordBuilder().backlog(", rewritten)
+            self.assertIn("summary='Sample Backlog Title ALPHA_SECRET'", rewritten)
+            self.assertIn("summary=str(bkl_tag)", rewritten)
+            self.assertIn("RecordBuilder().prompt(", rewritten)
+            self.assertIn("short_description='Sample Prompt ALPHA_SECRET'", rewritten)
+            self.assertIn("# Prompt: Sample Prompt ALPHA_SECRET", rewritten)
+            self.assertIn("raw_fields={'Status': 'reviewed'}", rewritten)
+
+            pytest_proc = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "pytest",
+                    "-o",
+                    "addopts=",
+                    "-m",
+                    "",
+                    "-p",
+                    "no:randomly",
+                    "-n",
+                    "0",
+                    "-v",
+                    str(target.resolve()),
+                ],
+                cwd=str(support.REPO_ROOT),
+                env=support.pinned_env(),
+                capture_output=True,
+                text=True,
+                stdin=subprocess.DEVNULL,
+                check=False,
+            )
+            self.assertEqual(
+                pytest_proc.returncode,
+                0,
+                f"stdout:\n{pytest_proc.stdout}\nstderr:\n{pytest_proc.stderr}",
+            )
+            self.assertIn("test_static_backlog_h1_title PASSED", pytest_proc.stdout)
+            self.assertIn("test_fstring_backlog_h1_title PASSED", pytest_proc.stdout)
+            self.assertIn(
+                "test_prompt_h1_title_and_custom_body PASSED", pytest_proc.stdout
+            )
+            self.assertIn("3 passed", pytest_proc.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
