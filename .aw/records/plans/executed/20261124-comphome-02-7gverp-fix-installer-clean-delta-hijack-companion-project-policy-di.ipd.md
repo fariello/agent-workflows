@@ -1,6 +1,6 @@
 ---
 id: 7gverp
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/7gverp.jsonl; use `aw show 7gverp`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix installer clean-delta hijack companion project policy diff and leak allowlist bugs
