@@ -1,6 +1,6 @@
 ---
 id: s61ic0
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/s61ic0.jsonl; use `aw show s61ic0`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Deduplicate attention selector resolution and eliminate per-item Path.resolve loops

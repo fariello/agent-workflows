@@ -1,6 +1,6 @@
 ---
 id: rf4gt5
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/rf4gt5.jsonl; use `aw show rf4gt5`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate DB-first attention selection, lazy body enrichment, scoped side passes, and fast query commands

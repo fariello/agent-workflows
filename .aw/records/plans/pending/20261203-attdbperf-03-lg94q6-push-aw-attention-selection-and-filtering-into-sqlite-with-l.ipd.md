@@ -1,6 +1,6 @@
 ---
 id: lg94q6
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/lg94q6.jsonl; use `aw show lg94q6`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Push aw attention selection and filtering into SQLite with lazy body enrichment and scoped side passes
