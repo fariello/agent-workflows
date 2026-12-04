@@ -1,6 +1,6 @@
 ---
 id: iukwg4
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/iukwg4.jsonl; use `aw show iukwg4`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Push aw find and aw ipd board onto DB-first SQLite queries and validate < 50 ms performance
