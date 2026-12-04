@@ -153,6 +153,7 @@ def test_runs_answer_help(tmp_path: Path) -> None:
     assert "Answer open questions for a live or finished run" in proc.stdout
     assert "--answer" in proc.stdout
     assert "--choice" in proc.stdout
+    assert "--replace" in proc.stdout
     assert "Exit codes: 0 recorded or questions listed" in proc.stdout
 
     # aw runs --help names answer among the exceptions
@@ -775,3 +776,385 @@ def test_runs_questions_set_run_ledger_unchanged(tmp_path: Path) -> None:
     proc = _run_cli(repo, ["runs", "questions", "test-set-001"])
     assert proc.returncode == 1
     assert "_No unresolved questions._" in proc.stdout
+
+
+def test_runs_answer_cli_replace_single_question(tmp_path: Path) -> None:
+    """E-03 / E-04: CLI --replace updates unconsumed single-question answers (--answer, --choice) and preserves default refusal."""
+    repo = _create_test_repo(tmp_path)
+    plan = _create_plan_file(repo, "rep001", setid="qrep", order=1)
+
+    run_id = "run-20261204T190000Z-rep001"
+    run_dir = repo / ".aw" / "records" / "runs" / run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+    runner_shared.save_state(
+        run_dir,
+        {
+            "run_id": run_id,
+            "repo": str(repo),
+            "queue": [],
+        },
+    )
+
+    item: dict[str, Any] = {
+        "position": 1,
+        "id6": "rep001",
+        "action": "execute",
+        "configured_file": str(plan),
+        "repo": str(repo),
+        "run_id": run_id,
+    }
+    qid1 = "01-rep001-a1-q1"
+    question_inbox.write_question(
+        run_dir,
+        item,
+        {
+            "question_id": qid1,
+            "text": "Select rollout tier",
+            "options": ["Canary", "Full"],
+            "allow_free_text": True,
+        },
+    )
+    qid2 = "01-rep001-a1-q2"
+    question_inbox.write_question(
+        run_dir,
+        item,
+        {
+            "question_id": qid2,
+            "text": "Optional tag name",
+            "options": None,
+            "allow_free_text": True,
+        },
+    )
+
+    # 1. Record initial answer via --choice
+    proc_init = _run_cli(repo, ["runs", "answer", run_id, qid1, "--choice", "0"])
+    assert proc_init.returncode == 0
+    assert "recorded" in proc_init.stdout
+    ans1 = json.loads(
+        (run_dir / "answers" / f"{qid1}.json").read_text(encoding="utf-8")
+    )
+    assert ans1["answer"] == "Canary"
+    assert ans1["choice"] == 0
+    first_at = ans1["answered_at"]
+
+    # 2. Repeat without --replace keeps first-answer-wins
+    proc_dup = _run_cli(
+        repo, ["runs", "answer", run_id, qid1, "--answer", "Wrong overwrite"]
+    )
+    assert proc_dup.returncode == 1
+    assert "already answered" in proc_dup.stdout
+    ans1_still = json.loads(
+        (run_dir / "answers" / f"{qid1}.json").read_text(encoding="utf-8")
+    )
+    assert ans1_still["answer"] == "Canary"
+    assert ans1_still["choice"] == 0
+
+    # 3. Replace with --answer --replace
+    proc_rep_text = _run_cli(
+        repo,
+        ["runs", "answer", run_id, qid1, "--answer", "Gradual 10%", "--replace"],
+    )
+    assert proc_rep_text.returncode == 0
+    assert "recorded" in proc_rep_text.stdout
+    ans1_text = json.loads(
+        (run_dir / "answers" / f"{qid1}.json").read_text(encoding="utf-8")
+    )
+    assert ans1_text["answer"] == "Gradual 10%"
+    assert ans1_text["choice"] is None
+
+    # 4. Replace again with --choice --replace
+    proc_rep_choice = _run_cli(
+        repo,
+        ["runs", "answer", run_id, qid1, "--choice", "1", "--replace"],
+    )
+    assert proc_rep_choice.returncode == 0
+    assert "recorded" in proc_rep_choice.stdout
+    ans1_choice = json.loads(
+        (run_dir / "answers" / f"{qid1}.json").read_text(encoding="utf-8")
+    )
+    assert ans1_choice["answer"] == "Full"
+    assert ans1_choice["choice"] == 1
+
+    # 5. First answer with --replace on qid2 records normally without answer-replaced event
+    proc_first_rep = _run_cli(
+        repo,
+        ["runs", "answer", run_id, qid2, "--answer", "v1-rc", "--replace"],
+    )
+    assert proc_first_rep.returncode == 0
+    assert "recorded" in proc_first_rep.stdout
+
+    events = [
+        json.loads(line)
+        for line in (run_dir / "events.jsonl").read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    replaced_q1 = [
+        e
+        for e in events
+        if e.get("event") == "answer-replaced" and e.get("question_id") == qid1
+    ]
+    assert len(replaced_q1) == 2
+    assert replaced_q1[0]["previous_answer"] == "Canary"
+    assert replaced_q1[0]["previous_choice"] == 0
+    assert replaced_q1[0]["previous_answered_at"] == first_at
+    assert replaced_q1[0]["answer"] == "Gradual 10%"
+    assert replaced_q1[0]["choice"] is None
+    assert "kind" not in replaced_q1[0]
+    assert replaced_q1[1]["previous_answer"] == "Gradual 10%"
+    assert replaced_q1[1]["answer"] == "Full"
+    assert replaced_q1[1]["choice"] == 1
+    assert "kind" not in replaced_q1[1]
+
+    replaced_q2 = [
+        e
+        for e in events
+        if e.get("event") == "answer-replaced" and e.get("question_id") == qid2
+    ]
+    assert replaced_q2 == []
+
+
+def test_runs_answer_cli_group_and_replace(tmp_path: Path) -> None:
+    """E-03 / E-04: CLI --group handles counts/reasons properly in human and --agent modes, with and without --replace."""
+    repo = _create_test_repo(tmp_path)
+    p1 = _create_plan_file(repo, "grp001", setid="qgrp", order=1)
+    p2 = _create_plan_file(repo, "grp002", setid="qgrp", order=2)
+
+    run_id = "run-20261204T190000Z-grp001"
+    run_dir = repo / ".aw" / "records" / "runs" / run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+    runner_shared.save_state(
+        run_dir,
+        {
+            "run_id": run_id,
+            "repo": str(repo),
+            "queue": [],
+        },
+    )
+
+    q_payload = {
+        "question_id": "q-shared",
+        "text": "Shared migration window?",
+        "options": ["Weekend", "Weekday"],
+        "allow_free_text": True,
+    }
+    question_inbox.write_question(
+        run_dir,
+        {
+            "position": 1,
+            "id6": "grp001",
+            "configured_file": str(p1),
+            "repo": str(repo),
+            "run_id": run_id,
+        },
+        q_payload,
+    )
+    question_inbox.write_question(
+        run_dir,
+        {
+            "position": 2,
+            "id6": "grp002",
+            "configured_file": str(p2),
+            "repo": str(repo),
+            "run_id": run_id,
+        },
+        q_payload,
+    )
+    groups = question_inbox.group_open_questions(run_dir)
+    assert len(groups) == 1
+    group_id = groups[0].group_id
+
+    # 1. Human-mode group answer
+    proc_grp = _run_cli(
+        repo, ["runs", "answer", run_id, "--group", group_id, "--choice", "0"]
+    )
+    assert proc_grp.returncode == 0
+    assert "recorded (2 answer(s) written)" in proc_grp.stdout
+
+    # 2. Repeat without --replace under --agent reports already_count=2
+    proc_already = _run_cli(
+        repo,
+        ["runs", "answer", run_id, "--group", group_id, "--choice", "1", "--agent"],
+    )
+    assert proc_already.returncode == 1
+    rec_already = json.loads(proc_already.stdout.strip())
+    assert agent_schema.validate_agent_record(rec_already) == []
+    assert rec_already["answer"]["status"] == "already"
+    assert rec_already["answer"]["recorded_count"] == 0
+    assert rec_already["answer"]["already_count"] == 2
+    assert rec_already["answer"]["refused_count"] == 0
+
+    # 3. Replace group answer under --agent reports recorded_count=2
+    proc_rep = _run_cli(
+        repo,
+        [
+            "runs",
+            "answer",
+            run_id,
+            "--group",
+            group_id,
+            "--answer",
+            "Next Tuesday",
+            "--replace",
+            "--agent",
+        ],
+    )
+    assert proc_rep.returncode == 0
+    rec_rep = json.loads(proc_rep.stdout.strip())
+    assert agent_schema.validate_agent_record(rec_rep) == []
+    assert rec_rep["answer"]["status"] == "recorded"
+    assert rec_rep["answer"]["recorded_count"] == 2
+    assert rec_rep["answer"]["already_count"] == 0
+    assert rec_rep["answer"]["refused_count"] == 0
+
+    for qid in ("01-grp001-a1-q-shared", "02-grp002-a1-q-shared"):
+        ans_data = json.loads(
+            (run_dir / "answers" / f"{qid}.json").read_text(encoding="utf-8")
+        )
+        assert ans_data["answer"] == "Next Tuesday"
+
+    # 4. Unknown group exits 2 in both human and --agent modes
+    proc_unk_human = _run_cli(
+        repo, ["runs", "answer", run_id, "--group", "g-doesnotexist", "--answer", "x"]
+    )
+    assert proc_unk_human.returncode == 2
+    assert "unknown group" in proc_unk_human.stdout
+
+    proc_unk_agent = _run_cli(
+        repo,
+        [
+            "runs",
+            "answer",
+            run_id,
+            "--group",
+            "g-doesnotexist",
+            "--answer",
+            "x",
+            "--agent",
+        ],
+    )
+    assert proc_unk_agent.returncode == 2
+    rec_unk = json.loads(proc_unk_agent.stdout.strip())
+    assert agent_schema.validate_agent_record(rec_unk) == []
+    assert rec_unk["answer"]["status"] == "rejected"
+    assert "unknown group" in rec_unk["answer"]["reason"]
+
+
+def test_runs_answer_interactive_existing_answer_skip_confirm_and_replace(
+    tmp_path: Path,
+) -> None:
+    """E-03 / E-04: Interactive mode shows sanitized prior answer, skips on Enter/non-r, replaces on r/R or --replace."""
+    repo = _create_test_repo(tmp_path)
+    plan = _create_plan_file(repo, "int001", setid="qint", order=1)
+
+    run_id = "run-20261204T190000Z-int001"
+    run_dir = repo / ".aw" / "records" / "runs" / run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+    runner_shared.save_state(
+        run_dir,
+        {
+            "run_id": run_id,
+            "repo": str(repo),
+            "queue": [],
+        },
+    )
+
+    qid = "01-int001-a1-q1"
+    question_inbox.write_question(
+        run_dir,
+        {
+            "position": 1,
+            "id6": "int001",
+            "configured_file": str(plan),
+            "repo": str(repo),
+            "run_id": run_id,
+        },
+        {
+            "question_id": qid,
+            "text": "Pick cache policy",
+            "options": ["LRU", "LFU"],
+            "allow_free_text": True,
+        },
+    )
+    res_init = question_inbox.write_answer(
+        run_dir,
+        qid,
+        answer="Initial paste",
+        channel="cli",
+        sender="tester",
+        actor="human",
+    )
+    assert res_init.recorded
+
+    # Inject ANSI escapes into the stored answer text to verify interactive display sanitizes it
+    ans_path = run_dir / "answers" / f"{qid}.json"
+    raw_ans = json.loads(ans_path.read_text(encoding="utf-8"))
+    raw_ans["answer"] = "\x1b[31mAccidental Paste\x1b[0m"
+    ans_path.write_text(json.dumps(raw_ans, indent=2) + "\n", encoding="utf-8")
+
+    # 1. Press Enter at confirmation -> skips without modifying answer, prints sanitized prior answer + "already answered"
+    proc_enter = _run_cli(
+        repo,
+        ["runs", "answer", run_id, "--interactive"],
+        input_str="\n",
+    )
+    assert proc_enter.returncode == 1
+    assert "already answered" in proc_enter.stdout
+    assert "Accidental Paste" in proc_enter.stdout
+    assert "\x1b" not in proc_enter.stdout
+    assert (
+        json.loads(ans_path.read_text(encoding="utf-8"))["answer"]
+        == "\x1b[31mAccidental Paste\x1b[0m"
+    )
+
+    # 2. Type non-'r' input -> skips without modifying answer
+    proc_other = _run_cli(
+        repo,
+        ["runs", "answer", run_id, "--interactive"],
+        input_str="n\n",
+    )
+    assert proc_other.returncode == 1
+    assert "already answered" in proc_other.stdout
+    assert (
+        json.loads(ans_path.read_text(encoding="utf-8"))["answer"]
+        == "\x1b[31mAccidental Paste\x1b[0m"
+    )
+
+    # 3. Type 'r' then new free-text answer -> replaces cleanly
+    proc_confirm = _run_cli(
+        repo,
+        ["runs", "answer", run_id, "--interactive"],
+        input_str="r\nConfirmed replacement\n",
+    )
+    assert proc_confirm.returncode == 0
+    assert "already answered" in proc_confirm.stdout
+    assert "recorded" in proc_confirm.stdout
+    assert (
+        json.loads(ans_path.read_text(encoding="utf-8"))["answer"]
+        == "Confirmed replacement"
+    )
+
+    # 4. Type uppercase 'R' then choice -> replaces cleanly
+    proc_upper = _run_cli(
+        repo,
+        ["runs", "answer", run_id, "--interactive"],
+        input_str="R\n1\n",
+    )
+    assert proc_upper.returncode == 0
+    assert "recorded" in proc_upper.stdout
+    ans_after_upper = json.loads(ans_path.read_text(encoding="utf-8"))
+    assert ans_after_upper["answer"] == "LRU"
+    assert ans_after_upper["choice"] == 0
+
+    # 5. Pass --replace interactively -> shows prior answer banner and replaces directly without 'r' confirmation
+    proc_flag = _run_cli(
+        repo,
+        ["runs", "answer", run_id, "--interactive", "--replace"],
+        input_str="2\n",
+    )
+    assert proc_flag.returncode == 0
+    assert "already answered" in proc_flag.stdout
+    assert "LRU" in proc_flag.stdout
+    assert "recorded" in proc_flag.stdout
+    ans_after_flag = json.loads(ans_path.read_text(encoding="utf-8"))
+    assert ans_after_flag["answer"] == "LFU"
+    assert ans_after_flag["choice"] == 1
