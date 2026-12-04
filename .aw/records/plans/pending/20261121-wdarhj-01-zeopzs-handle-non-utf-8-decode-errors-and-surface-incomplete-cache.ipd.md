@@ -25,30 +25,30 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Pin defects, implement find error/incomplete handling, and verify gates
 
-- [ ] E-01 Before modifying `agent_workflows/cli.py`, add behavioral regression tests in `tests/test_readers_selectors_find.py` and `tests/test_readers_cache_parity.py::test_invalid_replacement_reported_not_omitted_or_stale` covering: (1) unindexed or corrupt-log non-UTF-8 files across `plans` and non-plan types (including filtered `reviews` such as `--status`, because unfiltered `aw find reviews` in `db_first_v2` mode uses `_resolve_review_files_db_first` without opening files); (2) corrupt `meta/<id6>.jsonl` records with valid markdown mirrors (Case 2 in `test_invalid_replacement_reported_not_omitted_or_stale`); (3) non-UTF-8 markdown paired with a corrupt or absent `meta/<id6>.jsonl` (extending `test_invalid_replacement_reported_not_omitted_or_stale` with a Case 3 / unindexed non-UTF-8 plan, since in metadata-v2 Case 1 leaves `meta/pln001.jsonl` intact and SQLite serves `pln001` without reading `plan_p`); and (4) log-only corrupt `meta/<id6>.jsonl` records in a `db_first_v2` repo across all four `aw find` output modes (asserting the `--agent` summary carries `complete: false`, `outcome: "partial"`, and `exit: 0` whenever a record is withheld). Then run baseline tests on unmodified `HEAD` to observe the existing failures. Also capture the pre-change `aw check all --agent` baseline: save the full output to `${TMPDIR:-/tmp}/zeopzs-check-all-before.jsonl` (outside the repository, in a host-writable temp directory) and record its `findings_by_severity`.
+- [x] E-01 Before modifying `agent_workflows/cli.py`, add behavioral regression tests in `tests/test_readers_selectors_find.py` and `tests/test_readers_cache_parity.py::test_invalid_replacement_reported_not_omitted_or_stale` covering: (1) unindexed or corrupt-log non-UTF-8 files across `plans` and non-plan types (including filtered `reviews` such as `--status`, because unfiltered `aw find reviews` in `db_first_v2` mode uses `_resolve_review_files_db_first` without opening files); (2) corrupt `meta/<id6>.jsonl` records with valid markdown mirrors (Case 2 in `test_invalid_replacement_reported_not_omitted_or_stale`); (3) non-UTF-8 markdown paired with a corrupt or absent `meta/<id6>.jsonl` (extending `test_invalid_replacement_reported_not_omitted_or_stale` with a Case 3 / unindexed non-UTF-8 plan, since in metadata-v2 Case 1 leaves `meta/pln001.jsonl` intact and SQLite serves `pln001` without reading `plan_p`); and (4) log-only corrupt `meta/<id6>.jsonl` records in a `db_first_v2` repo across all four `aw find` output modes (asserting the `--agent` summary carries `complete: false`, `outcome: "partial"`, and `exit: 0` whenever a record is withheld). Then run baseline tests on unmodified `HEAD` to observe the existing failures. Also capture the pre-change `aw check all --agent` baseline: save the full output to `${TMPDIR:-/tmp}/zeopzs-check-all-before.jsonl` (outside the repository, in a host-writable temp directory) and record its `findings_by_severity`.
   - Depends on: none
   - Expected outcome: `git diff --stat agent_workflows/` is empty, existing clean tests in `tests/test_find_single_read.py`, `tests/test_readers_selectors_find.py`, and `tests/test_readers_cache_parity.py` pass, and the new regression tests fail on unmodified `HEAD` with `UnicodeDecodeError` (on unindexed or corrupt-log non-UTF-8 files), unwarned fallback emission (Case 2 emits `pln001` with `"status":"pending"`, `"set":"-"` under a `clean`/`complete: true` summary), and missed/exit-2 log-only corrupt `meta/<id6>.jsonl` records in `db_first_v2` mode. Both target test modules carry `pytestmark = pytest.mark.core`, so the core tier's 30-second wall budget (`conftest.py::pytest_sessionfinish`, `AW_CORE_BUDGET_SECONDS`) applies: build each fixture with a handful of records (reuse `tests/test_readers_cache_parity.py::_build_corpus_repo` where it fits), call the CLI in-process through `_run_cli` rather than a subprocess, and keep every new test under the 2-second slow-report threshold.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 In `agent_workflows/cli.py`, define `_FIND_INCOMPLETE_RECORD_RULE`, `_FIND_UNREADABLE_RECORD_RULE`, and `_FindInvalidRecord` on `_FindTypeResult` (preserving 3-tuple unpacking), replace `_query_by_path` with `_query_cache` returning `(state_by_path, incomplete_ids)`, ensure `incomplete_ids` is also collected when `db_first_v2` is active (including via `_db_first_type_candidates`, `_resolve_find_selectors_db_first`, or `_meta.query(project_context=ctx, id6s=()).incomplete` when the `_pre_resolved` short-circuit returns early), and extract one shared helper in `_find_type_records` for all three branches (`plans`, `research`, `all other types`) to catch `(OSError, UnicodeDecodeError)` and suppress fallback rows when an `artifact_meta`-backed record's `id6` is in `QueryResult.incomplete`. In the `research` branch, keep the existing `if st is None or st.id_derived: continue` skip for a record the cache DID return (`st is not None` and `st.id_derived`), and call the helper only when `st is None`; the helper must read the file at most once, so `tests/test_find_single_read.py::test_b_find_research_single_read_non_matched` (each non-matched research doc opened exactly once) and `test_e_unparseable_research_doc_produces_no_rows` still pass unchanged. Record each withheld record exactly once: a non-UTF-8 markdown file whose filename `id6` is also in `incomplete` (measured at review: its `valid = 0` row carries `type = 'ipd'` and the markdown path) gets one `find.unreadable-record` diagnostic, and its `id6` is added to `handled_incomplete_ids` so E-03 does not report it a second time as log-only.
+- [x] E-02 In `agent_workflows/cli.py`, define `_FIND_INCOMPLETE_RECORD_RULE`, `_FIND_UNREADABLE_RECORD_RULE`, and `_FindInvalidRecord` on `_FindTypeResult` (preserving 3-tuple unpacking), replace `_query_by_path` with `_query_cache` returning `(state_by_path, incomplete_ids)`, ensure `incomplete_ids` is also collected when `db_first_v2` is active (including via `_db_first_type_candidates`, `_resolve_find_selectors_db_first`, or `_meta.query(project_context=ctx, id6s=()).incomplete` when the `_pre_resolved` short-circuit returns early), and extract one shared helper in `_find_type_records` for all three branches (`plans`, `research`, `all other types`) to catch `(OSError, UnicodeDecodeError)` and suppress fallback rows when an `artifact_meta`-backed record's `id6` is in `QueryResult.incomplete`. In the `research` branch, keep the existing `if st is None or st.id_derived: continue` skip for a record the cache DID return (`st is not None` and `st.id_derived`), and call the helper only when `st is None`; the helper must read the file at most once, so `tests/test_find_single_read.py::test_b_find_research_single_read_non_matched` (each non-matched research doc opened exactly once) and `test_e_unparseable_research_doc_produces_no_rows` still pass unchanged. Record each withheld record exactly once: a non-UTF-8 markdown file whose filename `id6` is also in `incomplete` (measured at review: its `valid = 0` row carries `type = 'ipd'` and the markdown path) gets one `find.unreadable-record` diagnostic, and its `id6` is added to `handled_incomplete_ids` so E-03 does not report it a second time as log-only.
   - Depends on: E-01
   - Expected outcome: `_find_type_records` never raises `UnicodeDecodeError`, collects `incomplete_ids` on both the `db_first_v2` fast path and the fallback path, emits `find.unreadable-record` or `find.incomplete-record` diagnostics instead of unverified markdown rows (excluding `reviews` filenames from `incomplete_set` matching), and respects `--id` and `--disposition` scoping. `PermissionError` behavior is unchanged: a `chmod 0` record still raises from `artifact_meta.query` -> `_load_sources` -> `read_bytes()` before the fallback loop runs, and `test_f_unreadable_matched_plan_raises_permission_error` still passes.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 In `agent_workflows/cli.py::_run_find_impl`, aggregate `invalid_records`, `incomplete_ids`, and `handled_incomplete_ids` across queried types (also seeding `incomplete_ids` inside `with _batch_meta.scan_once():` via `_batch_meta.query(project_context=batch_ctx, id6s=()).incomplete` when `db_first_v2_base` is active so log-only corrupt `meta/<id6>.jsonl` files are never missed when `query_unindexed_record_files` returns `()`), surface remaining log-only `incomplete` IDs when `norm == "all"` without narrowing filters or when explicitly named by an unowned selector (exempting them from `facts.refusable`), and render all warning diagnostics at exit `0` across `--agent`, `--json`, `--paths`, and human output (including after `term.empty_result` when `all_lines` is empty). When at least one record was withheld, report the answer as incomplete, because `docs/cli-output-contract.md` "Anti-Greenwashing Invariant" forbids a positive outcome for partial work: the `--agent` summary carries `complete: false`, `outcome: "partial"`, `exit: 0`, and `next: "aw check meta --agent"` (unless `--limit` truncation already supplies the continuation `next`); `--json` uses `CommandResult(status="partial", complete=False, ...)`. `renderers.AgentRenderer.render_stream` derives `complete` only from `--limit` truncation and is out of scope, so on the withheld path render each item with `render_item` and the summary with `render_summary(..., complete=False, outcome="partial")` directly, as `agent_workflows/run_analytics_cli.py::_emit_query_agent` does. With no withheld record, output stays byte-identical to `HEAD`, including `find.id6-collision`, which withholds no row and stays `clean`.
+- [x] E-03 In `agent_workflows/cli.py::_run_find_impl`, aggregate `invalid_records`, `incomplete_ids`, and `handled_incomplete_ids` across queried types (also seeding `incomplete_ids` inside `with _batch_meta.scan_once():` via `_batch_meta.query(project_context=batch_ctx, id6s=()).incomplete` when `db_first_v2_base` is active so log-only corrupt `meta/<id6>.jsonl` files are never missed when `query_unindexed_record_files` returns `()`), surface remaining log-only `incomplete` IDs when `norm == "all"` without narrowing filters or when explicitly named by an unowned selector (exempting them from `facts.refusable`), and render all warning diagnostics at exit `0` across `--agent`, `--json`, `--paths`, and human output (including after `term.empty_result` when `all_lines` is empty). When at least one record was withheld, report the answer as incomplete, because `docs/cli-output-contract.md` "Anti-Greenwashing Invariant" forbids a positive outcome for partial work: the `--agent` summary carries `complete: false`, `outcome: "partial"`, `exit: 0`, and `next: "aw check meta --agent"` (unless `--limit` truncation already supplies the continuation `next`); `--json` uses `CommandResult(status="partial", complete=False, ...)`. `renderers.AgentRenderer.render_stream` derives `complete` only from `--limit` truncation and is out of scope, so on the withheld path render each item with `render_item` and the summary with `render_summary(..., complete=False, outcome="partial")` directly, as `agent_workflows/run_analytics_cli.py::_emit_query_agent` does. With no withheld record, output stays byte-identical to `HEAD`, including `find.id6-collision`, which withholds no row and stays `clean`.
   - Depends on: E-02
   - Expected outcome: All four `aw find` modes surface `find.unreadable-record` and `find.incomplete-record` diagnostics at exit `0` with empty `stderr` in `--agent`/`--json`, pure valid paths on `stdout` in `--paths`, the `--agent` summary passes `agent_schema.validate_agent_record` with `complete: false` and `outcome: "partial"` on the withheld path, and all new regression tests in `tests/test_readers_selectors_find.py` and `tests/test_readers_cache_parity.py` pass.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Run the targeted `aw find` and cache-parity regression modules (`tests/test_readers_selectors_find.py`, `tests/test_readers_cache_parity.py`, `tests/test_find_single_read.py`, `tests/test_find_agent_stream.py`, `tests/test_find_human_limit.py`, `tests/test_find_filters.py`, and `tests/test_find_prompts_lane_status.py`).
+- [x] E-04 Run the targeted `aw find` and cache-parity regression modules (`tests/test_readers_selectors_find.py`, `tests/test_readers_cache_parity.py`, `tests/test_find_single_read.py`, `tests/test_find_agent_stream.py`, `tests/test_find_human_limit.py`, `tests/test_find_filters.py`, and `tests/test_find_prompts_lane_status.py`).
   - Depends on: E-03
   - Expected outcome: All seven targeted test modules pass with zero failures and zero skipped assertions.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Run `tests/test_cli_find.py`, `tests/test_readers_offline.py`, and `tests/test_exit_contract_conformance.py`, run bare `python3 -m pytest`, `aw check all --agent`, and `aw sanitize --agent`, and commit only changed files via `aw commit zeopzs -- <paths>`.
+- [x] E-05 Run `tests/test_cli_find.py`, `tests/test_readers_offline.py`, and `tests/test_exit_contract_conformance.py`, run bare `python3 -m pytest`, `aw check all --agent`, and `aw sanitize --agent`, and commit only changed files via `aw commit zeopzs -- <paths>`.
   - Depends on: E-04
   - Expected outcome: All three conformance/CLI modules and bare `python3 -m pytest` pass with zero failures; `aw sanitize --agent` reports `"outcome":"clean"` with zero findings; `aw check all --agent` adds no diagnostic beyond the E-01 baseline (compare the sorted `(rule, location)` pairs of the two outputs; a nonzero exit caused only by baseline diagnostics is acceptable, any new pair is a failure to fix); and commits stay strictly within `- Scope-Paths:`.
-  - Execution state: pending
+  - Execution state: performed
 
 Add further leaves as `- [ ] E-NEW <action>` and run `aw ipd sync` to assign ids.
 
@@ -162,30 +162,130 @@ N/A with reason: no CLI flag, schema version, record kind, outcome value, or exi
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction, name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff --stat agent_workflows/` empty before `E-02` begins, the `git diff -- tests/test_readers_selectors_find.py tests/test_readers_cache_parity.py` summary, and the `python3 -m pytest -o addopts="" -v tests/test_readers_selectors_find.py tests/test_readers_cache_parity.py tests/test_find_single_read.py` output on unmodified `HEAD` showing existing tests passing and the new `E-01` tests failing with `UnicodeDecodeError`, silent fallback emission, and missed/exit-2 log-only corrupt records, plus the last line of the saved `${TMPDIR:-/tmp}/zeopzs-check-all-before.jsonl` baseline showing its `exit` and `findings_by_severity`.
   - Observed evidence:
-  - Result: pending
+    - `git diff --stat agent_workflows/` before E-02: (empty output)
+    - `git diff --stat -- tests/test_readers_selectors_find.py tests/test_readers_cache_parity.py`:
+      ```text
+       tests/test_readers_cache_parity.py   |  43 +++++-
+       tests/test_readers_selectors_find.py | 278 ++++++++++++++++++++++++++++++++++-
+       2 files changed, 319 insertions(+), 2 deletions(-)
+      ```
+    - Baseline `python3 -m pytest -o addopts="" -v tests/test_readers_selectors_find.py tests/test_readers_cache_parity.py tests/test_find_single_read.py` on unmodified `agent_workflows/`:
+      ```text
+      FAILED tests/test_readers_selectors_find.py::test_find_log_only_corrupt_meta_db_first_all_four_modes (AssertionError: assert 'clean' == 'partial')
+      FAILED tests/test_readers_selectors_find.py::test_find_corrupt_meta_log_withholds_fallback_and_excludes_reviews (AssertionError: assert ['pln001', 'pln002'] == ['pln002'])
+      FAILED tests/test_readers_selectors_find.py::test_find_non_utf8_files_surface_unreadable_without_crash (UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 0: invalid start byte in agent_workflows/cli.py::_find_type_records)
+      FAILED tests/test_readers_cache_parity.py::test_invalid_replacement_reported_not_omitted_or_stale (Case 2 emitted pln001 fallback item instead of withholding)
+      0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+      4 failed, 33 passed in 7.99s
+      ```
+    - Pre-change `aw check all --agent` baseline saved to `${TMPDIR:-/tmp}/zeopzs-check-all-before.jsonl`:
+      `exit: 1`, `findings: 57`, `findings_by_severity: {"error":11,"warning":2,"info":44}`, `"outcome":"findings"`, `"complete":true`.
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste the `git diff -- agent_workflows/cli.py` hunks for `_FIND_INCOMPLETE_RECORD_RULE`, `_FIND_UNREADABLE_RECORD_RULE`, `_FindInvalidRecord`, `_FindTypeResult`, `_query_cache`, `db_first_v2` `incomplete_ids` collection, and the shared `_find_type_records` fallback helper (including the `research` branch hunk showing the `st.id_derived` skip retained), plus `python3 -m pytest -o addopts="" -v tests/test_find_single_read.py` showing `test_b_find_research_single_read_non_matched`, `test_e_unparseable_research_doc_produces_no_rows`, `test_f_unreadable_matched_plan_raises_permission_error`, and all other single-read tests `PASSED`.
   - Observed evidence:
-  - Result: pending
+    - Key `agent_workflows/cli.py` hunks in commit `0f98a72fa8a6e64d4b08abe55cb489cedde4ad79`:
+      ```diff
+      +_FIND_INCOMPLETE_RECORD_RULE = "find.incomplete-record"
+      +_FIND_UNREADABLE_RECORD_RULE = "find.unreadable-record"
+      +
+      +class _FindInvalidRecord(NamedTuple):
+      +    rule: str
+      +    location: str
+      +    artifact_type: str
+      +    id6: Optional[str]
+      +    detail: str
+      +    fix: str
+      +
+      +class _FindTypeResult(tuple):  # preserves 3-tuple (lines, paths, matches)
+      +    invalid_records: List[_FindInvalidRecord]
+      +    incomplete_ids: List[str]
+      +    handled_incomplete_ids: List[str]
+      ```
+      - `_resolve_find_selectors_db_first` captures `qr.incomplete` (falling back to `_meta.query(project_context=ctx, id6s=()).incomplete` when no rung queries) and returns 4-tuples `(paths, matches, states, incomplete_ids)`; `_db_first_type_candidates` returns `(ordered_paths, state_by_path, list(qr.incomplete))`; `_find_type_records` `_pre_resolved` short-circuit preserves `incomplete_ids=pre_inc`.
+      - `_query_by_path` replaced by `_query_cache` returning `(by_p, list(qr.incomplete))`, and shared `_load_fallback_state` handles `(OSError, UnicodeDecodeError)` and corrupt-log `incomplete_set` withholding (checking `(records_root_res / "meta" / f"{cand_id}.jsonl").is_file()` so unlogged valid UTF-8 markdown records still render while corrupt logs are withheld, excluding `reviews`, and respecting `--id` and `--disposition`).
+      - Research branch retains `st.id_derived` skip:
+      ```diff
+                   if st is None:
+                       st = _load_fallback_state(
+                           p_str,
+                           record_type="research",
+                           incomplete_set=incomplete_set,
+                           check_incomplete=True,
+                           explicit_id=explicit_id,
+                       )
+                   if st is None or st.id_derived:
+                       continue
+      ```
+    - Post-edit `python3 -m pytest -o addopts="" -v tests/test_find_single_read.py`:
+      ```text
+      tests/test_find_single_read.py::test_d_status_disagreement_record_matches_and_preserves_plans_index_status PASSED [ 16%]
+      tests/test_find_single_read.py::test_b_find_research_single_read_non_matched PASSED [ 33%]
+      tests/test_find_single_read.py::test_a_find_plans_single_read_non_matched PASSED [ 50%]
+      tests/test_find_single_read.py::test_f_unreadable_matched_plan_raises_permission_error PASSED [ 66%]
+      tests/test_find_single_read.py::test_c_find_plans_setid_matches_oracle_and_shard_ordering PASSED [ 83%]
+      tests/test_find_single_read.py::test_e_unparseable_research_doc_produces_no_rows PASSED [100%]
+      0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+      6 passed in 0.70s
+      ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste the `git diff -- agent_workflows/cli.py` hunks for `_run_find_impl` diagnostic aggregation, `db_first_v2` log-only `incomplete_ids` surfacing, and four-mode output emission, plus `python3 -m pytest -o addopts="" -v tests/test_readers_selectors_find.py tests/test_readers_cache_parity.py` output showing every existing and new `E-01` test `PASSED`, and the observed `aw find plans --agent` summary line from the Case 2 corpus (valid plan, corrupt `meta/pln001.jsonl`) showing `"outcome":"partial"`, `"exit":0`, `"complete":false`, and a `find.incomplete-record` diagnostic; this runtime observation is produced by `agent_workflows/cli.py::_run_find_impl`, which E-03 changes.
   - Observed evidence:
-  - Result: pending
+    - Key `_run_find_impl` hunks in commit `0f98a72fa8a6e64d4b08abe55cb489cedde4ad79`:
+      - Inside `with _batch_meta.scan_once():`, seeds `all_incomplete_ids.update(_batch_meta.query(project_context=batch_ctx, id6s=()).incomplete)` when `db_first_v2_base` is active; aggregates deduplicated `all_invalid_records`, `all_incomplete_ids`, and `all_handled_incomplete_ids` across `types`.
+      - Computes `remaining_incomplete` for existing corrupt `meta/<id6>.jsonl` logs not handled by a markdown file, surfaces them when `norm == "all"` without narrowing filters or when explicitly named by a selector / `--id`, and exempts surfaced log-only selectors from `facts.refusable`.
+      - Emits diagnostics at exit `0` across `--paths` (pure paths on stdout, `_find_invalid_record_message` on stderr), `--agent` (`render_item` + `render_summary(..., outcome="partial", exit_code=0, complete=False, next_cmd=...)` when `has_withheld`, else `render_stream` byte-identical), `--json` (`CommandResult(status="partial", complete=False, ...)` when `has_withheld`), and human mode (after rows and after `term.empty_result` when `all_lines` is empty).
+    - Post-edit `python3 -m pytest -o addopts="" -v tests/test_readers_selectors_find.py tests/test_readers_cache_parity.py`:
+      ```text
+      tests/test_readers_cache_parity.py::test_invalid_replacement_reported_not_omitted_or_stale PASSED
+      tests/test_readers_selectors_find.py::test_find_non_utf8_files_surface_unreadable_without_crash PASSED
+      tests/test_readers_selectors_find.py::test_find_log_only_corrupt_meta_db_first_all_four_modes PASSED
+      tests/test_readers_selectors_find.py::test_find_corrupt_meta_log_withholds_fallback_and_excludes_reviews PASSED
+      0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+      31 passed in 3.49s
+      ```
+    - Case 2 runtime observation (`aw find plans --agent` on valid `plan_p` with corrupt `meta/pln001.jsonl`, produced by `agent_workflows/cli.py::_run_find_impl`):
+      ```json
+      {"schema":"aw.agent/v1","kind":"summary","cmd":"find","outcome":"partial","exit":0,"total":0,"emitted":0,"omitted":0,"complete":false,"next":"aw check meta --agent","diagnostics":[{"location":".aw/records/plans/pending/20261101-cset-01-pln001-clean-plan.ipd.md","rule":"find.incomplete-record","detail":"plans record pln001 has an invalid or unreadable metadata log (meta/pln001.jsonl); markdown fallback withheld","severity":"warning","fix":"run aw check meta --agent to inspect and repair the metadata log"}]}
+      ```
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste the passing `N passed` summary lines from running `python3 -m pytest tests/test_readers_selectors_find.py tests/test_readers_cache_parity.py tests/test_find_single_read.py tests/test_find_agent_stream.py tests/test_find_human_limit.py tests/test_find_filters.py tests/test_find_prompts_lane_status.py`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    91 passed in 7.10s
+    ```
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: paste the passing `N passed` summary lines from (1) `python3 -m pytest tests/test_cli_find.py tests/test_readers_offline.py tests/test_exit_contract_conformance.py`, (2) bare `python3 -m pytest`, (3) `aw check all --agent` with its `findings_by_severity` and the result of comparing its sorted `(rule, location)` pairs against the E-01 baseline (expected: no new pair), (4) `aw sanitize --agent` showing `"outcome":"clean"`, and (5) `git show --stat` of the `aw commit zeopzs` commit(s) confirming only `- Scope-Paths:` files changed.
   - Observed evidence:
-  - Result: pending
+    1. `python3 -m pytest tests/test_cli_find.py tests/test_readers_offline.py tests/test_exit_contract_conformance.py`:
+       `44 passed in 5.31s` (0 unlisted slow tests). Also verified `tests/test_query_commands_perf.py`: `11 passed in 3.85s`.
+    2. Full core suite (`aw suite` / bare `python3 -m pytest`):
+       `3268 passed, 1 skipped, 11 warnings in 68.78s (0:01:08)`
+    3. `aw check all --agent` vs E-01 baseline:
+       `before: exit 1, {'error': 11, 'warning': 2, 'info': 44}`
+       `after: exit 1, {'error': 11, 'warning': 2, 'info': 44}`
+       `added pairs: []`, `removed pairs: []`
+    4. `aw sanitize --agent`:
+       `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11322,"findings":0,"evidence":["leak-scan"],"next":null}`
+    5. `git show --stat` of `aw commit zeopzs` (`0f98a72fa8a6e64d4b08abe55cb489cedde4ad79`):
+       ```text
+       agent_workflows/cli.py               | 597 +++++++++++++++++++++++++++--------
+       tests/test_readers_cache_parity.py   |  41 ++-
+       tests/test_readers_selectors_find.py | 292 ++++++++++++++++-
+       3 files changed, 802 insertions(+), 128 deletions(-)
+       ```
+  - Result: pass
 
 ## Approval and execution gate
 
