@@ -1,6 +1,6 @@
 ---
 id: p0hq1k
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/p0hq1k.jsonl; use `aw show p0hq1k`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Resolve companion records paths in check.scope-path-target-stale without absolute paths
@@ -9,11 +9,11 @@ status: to-review
 
 ## Concern
 
-In companion records mode (`public-target-private-companion`), `agent_workflows/check_engine.py::stale_record_scope_paths` tests `repo_root / entry` instead of the logical records root, falsely flags valid `.aw/records/...` `Scope-Paths` entries as moved, and recommends replacing them with an absolute machine-local path into the companion repository.
+In companion records mode (`public-target-private-companion`), `agent_workflows/check_engine.py::stale_record_scope_paths` tests `repo_root / entry` instead of the logical records root and falsely flags valid `.aw/records/...` `Scope-Paths` entries as moved. Downstream, `agent_workflows/check_engine.py::check_scope_path_target_stale` recommends replacing them with an absolute machine-local path into the companion repository.
 
 ## Scope
 
-Resolve `.aw/records/...` entries in `agent_workflows/check_engine.py::stale_record_scope_paths` against `project_context.project_records_dir(repo_root)`, render every resolved hit (including the hits the declared-move check compares) in logical `.aw/records/<rel>` form, never as an absolute filesystem path, add behavioral tests, and add one CHANGELOG bullet.
+Update `agent_workflows/check_engine.py::stale_record_scope_paths` to resolve `.aw/records/...` entries against `agent_workflows/project_context.py::project_records_dir` and render every resolved hit (including the hits compared by the declared-move check) in logical `.aw/records/<rel>` form rather than an absolute filesystem path. Add behavioral tests in `tests/test_scope_path_stale_companion.py` and one `CHANGELOG.md` bullet.
 
 ## Goal
 
@@ -63,20 +63,20 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 2: Behavioral tests
 
-- [ ] E-03 Add `tests/test_scope_path_stale_companion.py`, a `unittest.TestCase` module. Provision each case with `_provision_lightweight_companion_repo(Path(tmp))` from `tests/test_companion_doctor_and_carriers.py` (it returns `(target, companion, env)` and creates `companion/records/plans/pending` and `executed`), write plans with `RecordBuilder().plan(..., scope_paths=..., text_only=True)` into the companion, and call the predicates inside `_patched_env(env)` (which clears the project-context caches). Cases:
+- [ ] E-03 Add `tests/test_scope_path_stale_companion.py`, a `unittest.TestCase` module whose `setUp` calls `tests/support.py::declare_execution_role(self)` (matching `tests/test_scope_path_target_stale.py` so worker-lane role markers do not leak into the test). Provision each case with `_provision_lightweight_companion_repo(Path(tmp))` from `tests/test_companion_doctor_and_carriers.py` (which returns `(target, companion, env)` and creates `companion/records/plans/pending` and `executed`). Inside `with _patched_env(env):` (which clears the project-context caches), create companion plans with `RecordBuilder(target).plan(..., scope_paths=...)` from `tests/record_builder.py` (without `text_only=True`, so `artifact_meta.legacy_context(target)` writes both the companion plan file and its `<companion>/records/meta/<id6>.jsonl` metadata log), then call the predicates inside `_patched_env(env)`. Cases:
   (a) a pending companion plan whose `Scope-Paths` cites itself and a second existing companion plan as `.aw/records/plans/pending/<file>`: `stale_record_scope_paths(target, text)` returns `[]` and `check_scope_path_target_stale(target)` returns no finding;
   (b) the second plan moved with `Path.rename` from `pending/` to `executed/`: exactly one `StaleScopePath` with classification `moved-terminal` and `resolved == (".aw/records/plans/executed/<file>",)`; the matching finding's `detail` and `recovery` contain that string, and neither contains `str(companion)`, `str(target)`, or the temporary directory path;
   (c) a declared move pair (both the `pending/` and `executed/` spellings of the moved plan listed): `stale_record_scope_paths` returns `[]`;
   (d) end to end, after (b): `_run_aw_inproc(["check", "--dir", str(target), "--agent"], env=env)` returns rc 1, its output names `check.scope-path-target-stale`, and the output does not contain the temporary directory path (at HEAD the `next` field contains it);
-  (e) `check_engine._logical_scope_rel(outside, target, records_dir)` for a path outside both roots returns a value that is not absolute (`not Path(v).is_absolute()`). Reach the helper by attribute access inside the test, not by a module-level `from ... import`, so that at the base commit only case (e) errors and cases (a) to (d) still run and fail on their assertions.
-  Repository-backed behavior is covered by the existing `tests/test_scope_path_target_stale.py` (25 tests, including the `dparot` move-pair cases) and `tests/test_scope_paths_status_agnostic.py`, which must still pass unchanged.
+  (e) `check_engine._logical_scope_rel(outside, target, records_dir)` for a path outside both roots returns a value that is not absolute (`not Path(v).is_absolute()`). Reach the helper by attribute access inside the test, not by a module-level `from ... import`, so that against unmodified `check_engine.py` only case (e) errors and cases (a) to (d) still run and fail on their assertions.
+  Repository-backed behavior is covered by the existing `tests/test_scope_path_target_stale.py` (25 tests at review, including the `dparot` move-pair cases) and `tests/test_scope_paths_status_agnostic.py`, which must still pass unchanged.
   - Depends on: E-01, E-02
-  - Expected outcome: Cases (a) to (d) fail at HEAD and pass after E-01 and E-02. The existing stale-scope tests pass unchanged. Measured at HEAD: provisioning takes about 0.03s and one in-process `aw check` about 0.2s, so the module stays well inside the core tier and needs no `tests/slow_allowlist.txt` entry.
+  - Expected outcome: Cases (a) to (d) fail against unmodified `agent_workflows/check_engine.py` and pass after E-01 and E-02. The existing stale-scope tests pass unchanged. Measured at review: provisioning takes about 0.03s and one in-process `aw check` about 0.2s, so the module stays well inside the core tier and needs no `tests/slow_allowlist.txt` entry.
   - Execution state: pending
 
 ### Task group 3: User-facing note
 
-- [ ] E-04 Add one bullet to `CHANGELOG.md` under `## 2.0.0 (pending)`, in the existing `- Fixed:` style and with no em or en dashes: `- Fixed: in a repository whose records live in a companion repository, \`aw check\` no longer reports valid \`.aw/records/\` Scope-Paths entries as moved, and it never suggests an absolute path on this machine as the replacement.`
+- [ ] E-04 Add one bullet to `CHANGELOG.md` under `CHANGELOG.md#2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` (`## 2.0.0 (pending)`), in the existing `- Fixed:` style and with no em or en dashes: `- Fixed: in a repository whose records live in a companion repository, \`aw check\` no longer reports valid \`.aw/records/\` Scope-Paths entries as moved, and it never suggests an absolute path on this machine as the replacement.`
   - Depends on: E-02
   - Expected outcome: One new bullet exists, and `git diff -- CHANGELOG.md` shows no other change.
   - Execution state: pending
@@ -94,7 +94,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 | ID | Severity | Area | Finding |
 |---|---|---|---|
 | DF-03 | High | `agent_workflows/check_engine.py::stale_record_scope_paths`, `check_scope_path_target_stale` | Observed on `polyopen` (`p1f0or`): `aw check` flagged valid companion plan `.aw/records/plans/pending/20261121-perf-opt-00-p1f0or-...ipd.md` as `moved` and told the user to put the absolute path to `polyopen.aw/records/plans/pending/...` into `Scope-Paths:`. |
-| DF-03a | High | same | Reproduced at review (HEAD `341d7137a`) with `_provision_lightweight_companion_repo`: an existing companion plan is classified `moved` with an absolute `resolved`; a moved one is `moved-terminal` with an absolute `resolved`; a declared move pair is reported twice as `moved-terminal`; and `aw check --dir <target> --agent` prints the temporary directory path in its `next` field. |
+| DF-03a | High | same | Reproduced at Round 1 (HEAD `341d7137a`) and re-confirmed at Round 2 (HEAD `49076ed9b`, post-metadata-v2) with `_provision_lightweight_companion_repo` and `RecordBuilder(target).plan(...)`: an existing companion plan is classified `moved` with an absolute `resolved`; a moved one is `moved-terminal` with an absolute `resolved`; a declared move pair is reported twice as `moved-terminal`; and `aw check --dir <target> --agent` prints the temporary directory path in its `next` field. |
 
 ## Proposed changes (ordered, validatable)
 
@@ -114,7 +114,7 @@ None.
 
 ## Required tests / validation
 
-- Run `python3 -m pytest -o addopts="" -n 0 -v tests/test_scope_path_stale_companion.py tests/test_scope_path_target_stale.py tests/test_scope_paths_status_agnostic.py tests/test_companion_doctor_and_carriers.py`.
+- Run `python3 -m pytest -o addopts="" -v tests/test_scope_path_stale_companion.py tests/test_scope_path_target_stale.py tests/test_scope_paths_status_agnostic.py tests/test_companion_doctor_and_carriers.py`.
 - Run `make typecheck` and `aw sanitize --agent`.
 
 ## Spec / documentation sync
@@ -140,7 +140,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: Paste the full output of `python3 -m pytest -o addopts="" -n 0 -v tests/test_scope_path_stale_companion.py tests/test_scope_path_target_stale.py tests/test_scope_paths_status_agnostic.py tests/test_companion_doctor_and_carriers.py` showing every test `PASSED` and the `N passed` line; the output of `make typecheck` ending `Success: no issues found`; and the `aw sanitize --agent` result record with `"outcome":"clean"`. Also paste the result of running the new module's cases (a) to (d) against the unmodified `check_engine.py` (add a throwaway worktree at the plan's base commit with `git worktree add <tmp> <base-sha>`, copy only the new test module into it, run it there with the same pytest flags, then `git worktree remove <tmp>`) showing cases (a) to (d) FAILED on assertions, which proves they detect the defect.
+  - Required evidence: Paste the full output of `python3 -m pytest -o addopts="" -v tests/test_scope_path_stale_companion.py tests/test_scope_path_target_stale.py tests/test_scope_paths_status_agnostic.py tests/test_companion_doctor_and_carriers.py` showing every test `PASSED` and the `N passed` line; the output of `make typecheck` ending `Success: no issues found`; and the `aw sanitize --agent` result record with `"outcome":"clean"`. Also paste the result of running the new module's cases (a) to (d) against unmodified `agent_workflows/check_engine.py` (either run `python3 -m pytest -o addopts="" -v tests/test_scope_path_stale_companion.py` before editing `agent_workflows/check_engine.py`, or if `check_engine.py` is already edited, extract a read-only `git archive <base-sha>` snapshot into a temporary directory, copy only `tests/test_scope_path_stale_companion.py` into it, and run pytest there; do not use `git worktree add`, which writes to the shared `.git/worktrees` directory and fails in hardened lane sandboxes) showing cases (a) to (d) FAILED on assertions, which proves they detect the defect.
   - Observed evidence:
   - Result: pending
 
@@ -154,4 +154,9 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required. Four E-items and four work Scope-Paths, all serving one user-visible fix.
 
-This plan must reach `approved` before execution. Execute inside an isolated worktree, commit only `Scope-Paths` files via `aw commit p0hq1k -- <paths>`, paste actual command output into each `V-*` Observed evidence block, and finalize via `aw ipd finalize p0hq1k`.
+Execution contract:
+- Approval and open questions: this plan must reach `approved` with all blocking open questions resolved before execution.
+- Scope fence: `scope_paths` (inspected via `aw show p0hq1k`) declares `agent_workflows/check_engine.py`, `tests/test_scope_path_stale_companion.py`, `CHANGELOG.md`, and this plan file. Any out-of-scope edit must be justified with `--scope-reason` and any unmodified declared path acknowledged with `--scope-ack` at finalize; stop only for genuinely unsafe conditions (such as an unresolvable concurrent-edit conflict or missing prerequisite symbols), not for a scope-boundary question.
+- Honesty and evidence: paste actual command output into each `V-*` Observed evidence block; never claim a test or check passed without running it.
+- Commits and push: execute inside an isolated worktree, commit only paths you modified via `aw commit p0hq1k -- <paths>`, and never push without an explicit human request.
+- Lifecycle transition: when run by a runner (`aw oc run` or `aw agy run`), leave finalization to the runner; when executed standalone outside a runner, run `aw ipd finalize p0hq1k` after all `E-*` items are `performed` and all `V-*` items are `pass`. Never hand-roll `git mv` to `.aw/records/plans/executed/`.
