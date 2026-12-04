@@ -16212,8 +16212,18 @@ def _resolve_find_selectors_db_first(
 
     def _query_types(rem_metas: List[str], **kwargs: Any) -> Any:
         if len(rem_metas) == 1:
-            return _meta.query(project_context=ctx, type=rem_metas[0], **kwargs)
-        return _meta.query(project_context=ctx, types=rem_metas, **kwargs)
+            return _meta.query(
+                project_context=ctx,
+                type=rem_metas[0],
+                require_file_exists=True,
+                **kwargs,
+            )
+        return _meta.query(
+            project_context=ctx,
+            types=rem_metas,
+            require_file_exists=True,
+            **kwargs,
+        )
 
     for raw_tok in tokens:
         tok = (raw_tok or "").strip()
@@ -16354,7 +16364,10 @@ def _resolve_find_selectors_db_first(
             status_hits: Dict[str, List[Tuple[str, Optional[Any]]]] = {}
             if "plans" in rem_set and tok == _plans.LEGACY_GROUP:
                 qr_plans = _meta.query(
-                    project_context=ctx, type="ipd", include_fields=False
+                    project_context=ctx,
+                    type="ipd",
+                    include_fields=False,
+                    require_file_exists=True,
                 )
                 for st in qr_plans.rows:
                     if getattr(st, "type", None) != "ipd" or not getattr(
@@ -16532,7 +16545,12 @@ def _db_first_type_candidates(
     )
     skip_names = frozenset(sel_mod._SKIP_NAMES)
 
-    qr = _meta.query(project_context=ctx, type=meta_type, **query_kwargs)
+    qr = _meta.query(
+        project_context=ctx,
+        type=meta_type,
+        require_file_exists=True,
+        **query_kwargs,
+    )
     ordered_paths: List[str] = []
     state_by_path: Dict[str, Any] = {}
     for st in qr.rows:
