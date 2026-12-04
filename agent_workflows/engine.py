@@ -8541,11 +8541,14 @@ def _lane_bases(repo_root: Path, dirs: dict) -> list[Path]:
 def migrate_local_lanes_to_untracked(repo_root: Path, dirs: dict) -> list[str]:
     """awuntracked Order 01 + awuntrackedfix Order 01/02: rename the prompts/comms `local/` quarantine
     lane to `untracked/` in EVERY layout present (canonical `.aw/records/` AND legacy `.agents/`),
-    preserving contents (recursive merge, PR-002), and ensure a nested `.gitignore` ignores
-    `untracked/`. Idempotent. Returns the list of renamed lane paths (repo-relative)."""
+    preserving contents (recursive merge, PR-002), and ensure nested `.agents/{prompts,comms}/.gitignore`
+    ignores `untracked/` only when `resolve_target_layout(repo_root) == "legacy"` (canonical `.aw/`
+    repositories rely on `.aw/.gitignore` and the root untracked-safety block). Idempotent. Returns
+    the list of renamed lane paths (repo-relative)."""
     repo_root = Path(repo_root)
     renamed: list[str] = []
     want_aw_gitignore = False
+    is_canonical_aw = resolve_target_layout(repo_root) == "aw"
     for base in _lane_bases(repo_root, dirs or {}):
         old = base / "local"
         new = base / "untracked"
@@ -8559,7 +8562,7 @@ def migrate_local_lanes_to_untracked(repo_root: Path, dirs: dict) -> list[str]:
             continue
         # awgitignore Order 01: a canonical `.aw/` lane is ignored by the ONE framework-owned
         # `.aw/.gitignore` (records/*/untracked/); drop any stale per-lane file. A legacy shared
-        # `.agents/` lane keeps its nested `.gitignore`.
+        # `.agents/` lane keeps its nested `.gitignore` only on legacy-layout repositories.
         try:
             rel = base.relative_to(repo_root).as_posix()
         except ValueError:
@@ -8569,6 +8572,9 @@ def migrate_local_lanes_to_untracked(repo_root: Path, dirs: dict) -> list[str]:
             stale = base / ".gitignore"
             if stale.is_file():
                 stale.unlink()
+        elif is_canonical_aw and (rel == ".agents" or rel.startswith(".agents/")):
+            # Legacy residue on a canonical .aw/ repo; the root untracked-safety block ignores it.
+            pass
         else:
             _ensure_untracked_gitignore(base)
     if want_aw_gitignore and not _is_clean_delta_install(repo_root):

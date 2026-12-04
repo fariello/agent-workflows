@@ -579,6 +579,168 @@ class MigrationManager:
         else:
             shutil.move(str(src_p), str(dst_p))
 
+    def _relocate_legacy_untracked_lanes(
+        self, target_backend: str
+    ) -> List[Dict[str, str]]:
+        """Move legacy `.agents/{prompts,comms}/untracked/` entries into the canonical records root.
+
+        Performs non-clobbering filesystem moves via ``_raw_move`` (never ``git mv`` or ``git add``)
+        and prunes emptied real legacy directories bottom-up. Leaves `.agents/{prompts,comms}/local/`
+        untouched.
+        """
+        records_root = self._records_root_for_backend(target_backend)
+        repo_path = Path(self.target_repo)
+        lanes = (
+            ("prompts", repo_path / ".agents" / "prompts" / "untracked"),
+            ("comms", repo_path / ".agents" / "comms" / "untracked"),
+        )
+        relocations: List[Dict[str, str]] = []
+        processed_any_lane = False
+
+        for lane_name, src_lane in lanes:
+            if src_lane.is_symlink() or not src_lane.is_dir():
+                continue
+            processed_any_lane = True
+            dst_lane = records_root / lane_name / "untracked"
+
+            for dirpath, dirnames, filenames in os.walk(src_lane, followlinks=False):
+                root_p = Path(dirpath)
+                dirnames.sort()
+                dir_symlinks: List[str] = []
+                real_dirs: List[str] = []
+                for dname in dirnames:
+                    if (root_p / dname).is_symlink():
+                        dir_symlinks.append(dname)
+                    else:
+                        real_dirs.append(dname)
+                dirnames[:] = real_dirs
+
+                candidates = sorted(dir_symlinks + sorted(filenames))
+                for name in candidates:
+                    src_item = root_p / name
+                    rel_item = src_item.relative_to(src_lane)
+                    dst_item = dst_lane / rel_item
+
+                    # Non-clobbering: skip if any ancestor from dst_lane through dst_item.parent
+                    # (inclusive) already exists as a non-directory (file or symlink), or if
+                    # dst_item itself already exists or is a symlink.
+                    ancestors: List[Path] = [dst_lane]
+                    cur = dst_lane
+                    for part in rel_item.parent.parts:
+                        cur = cur / part
+                        ancestors.append(cur)
+                    if any(
+                        anc.is_symlink() or (anc.exists() and not anc.is_dir())
+                        for anc in ancestors
+                    ):
+                        continue
+                    if dst_item.exists() or dst_item.is_symlink():
+                        continue
+
+                    dst_item.parent.mkdir(parents=True, exist_ok=True)
+                    self._raw_move(src_item, dst_item)
+                    relocations.append(
+                        {"source": str(src_item), "destination": str(dst_item)}
+                    )
+
+            # Prune emptied real directories bottom-up inside src_lane, then src_lane itself,
+            # then src_lane.parent (.agents/prompts or .agents/comms).
+            for dirpath, _dirnames, _filenames in os.walk(
+                src_lane, topdown=False, followlinks=False
+            ):
+                d = Path(dirpath)
+                if not d.is_symlink() and d.is_dir():
+                    try:
+                        if not any(d.iterdir()):
+                            d.rmdir()
+                    except OSError:
+                        pass
+            lane_parent = src_lane.parent
+            if not lane_parent.is_symlink() and lane_parent.is_dir():
+                try:
+                    if not any(lane_parent.iterdir()):
+                        lane_parent.rmdir()
+                except OSError:
+                    pass
+
+        if processed_any_lane:
+            agents_root = repo_path / ".agents"
+            if not agents_root.is_symlink() and agents_root.is_dir():
+                try:
+                    if not any(agents_root.iterdir()):
+                        agents_root.rmdir()
+                except OSError:
+                    pass
+
+        return relocations
+
+    def _rollback_untracked_lane_relocations(
+        self,
+        entries: List[Dict[str, str]],
+        target_backend: str,
+        *,
+        prune_above_untracked: bool,
+    ) -> None:
+        """Reverse recorded legacy untracked-lane moves and prune emptied destination directories."""
+        if not entries:
+            return
+        records_root = self._records_root_for_backend(target_backend)
+        lane_untracked_roots = tuple(
+            records_root / lane_name / "untracked" for lane_name in ("prompts", "comms")
+        )
+        records_inside_aw = (
+            self._is_within(records_root, self.aw_dir)
+            and records_root.resolve() != self.aw_dir.resolve()
+        )
+        for entry in reversed(entries):
+            src_p = Path(entry["source"])
+            dst_p = Path(entry["destination"])
+            if not (dst_p.exists() or dst_p.is_symlink()):
+                continue
+            if src_p.exists() or src_p.is_symlink():
+                continue
+            lane_untracked_root: Optional[Path] = None
+            for cand in lane_untracked_roots:
+                if self._is_within(dst_p.parent, cand):
+                    lane_untracked_root = cand
+                    break
+            src_p.parent.mkdir(parents=True, exist_ok=True)
+            self._raw_move(dst_p, src_p)
+            if lane_untracked_root is None:
+                continue
+            if prune_above_untracked:
+                stop_root = (
+                    records_root if records_inside_aw else lane_untracked_root.parent
+                )
+            else:
+                stop_root = lane_untracked_root
+            try:
+                stop_resolved = stop_root.resolve()
+            except OSError:
+                continue
+            parent = dst_p.parent
+            while True:
+                try:
+                    parent_resolved = parent.resolve()
+                except OSError:
+                    break
+                if not (
+                    parent_resolved == stop_resolved
+                    or self._is_within(parent_resolved, stop_resolved)
+                ):
+                    break
+                if parent.is_symlink() or not parent.is_dir():
+                    break
+                try:
+                    if any(parent.iterdir()):
+                        break
+                    parent.rmdir()
+                except OSError:
+                    break
+                if parent_resolved == stop_resolved or parent == parent.parent:
+                    break
+                parent = parent.parent
+
     # ------------------------------------------------------------------
     # Post-move usability pass: plan Ids, .aw/.gitignore, summary, commit set
     # ------------------------------------------------------------------
@@ -1494,6 +1656,15 @@ class MigrationManager:
         with open(self.retention_manifest_file, "w", encoding="utf-8") as f:
             json.dump(retention_data, f, indent=2)
 
+        # Relocate gitignored legacy `.agents/{prompts,comms}/untracked/` lanes into the
+        # canonical records root without clobbering, and prune emptied legacy directories
+        # before leftover handling inspects `.agents/`.
+        untracked_relocations = self._relocate_legacy_untracked_lanes(target_backend)
+        tx_data.setdefault("untracked_lane_relocations", []).extend(
+            untracked_relocations
+        )
+        self._save_transaction(tx_data)
+
         # Interactive leftover disposition (IPD hnzr8v E-04): after the moves, anything still
         # under the legacy roots is UNMOVED/unclassified material. Decide its fate - keep (leave
         # in place), remove (delete), or defer (record for a later cleanup). Non-interactive
@@ -1726,6 +1897,12 @@ class MigrationManager:
                         self._restore_tracked_source(target_top, src_p)
                 else:
                     self._perform_move(dst_p, src_p, was_tracked)
+
+        self._rollback_untracked_lane_relocations(
+            (tx or {}).get("untracked_lane_relocations") or [],
+            (tx or {}).get("target_backend", "repository"),
+            prune_above_untracked=True,
+        )
 
         # Prune any now-empty relocated-class directories left under .aw/ (never touch
         # host-adapter-in-place destinations, whose "destination" is a live repo-root path).
@@ -2279,6 +2456,14 @@ class MigrationManager:
             with open(self.retention_manifest_file, "w", encoding="utf-8") as f:
                 json.dump(retention_data, f, indent=2)
 
+            untracked_relocations = self._relocate_legacy_untracked_lanes(
+                target_backend
+            )
+            ls.setdefault("untracked_lane_relocations", []).extend(
+                untracked_relocations
+            )
+            self._save_transaction(tx_data)
+
             ls["leftover_disposition"] = self._handle_leftovers(
                 ls, leftover_disposition=leftover_disposition
             )
@@ -2429,6 +2614,12 @@ class MigrationManager:
                         self._restore_tracked_source(target_top, src_p)
                 else:
                     self._perform_move(dst_p, src_p, was_tracked)
+
+        self._rollback_untracked_lane_relocations(
+            ls.get("untracked_lane_relocations") or [],
+            str(ls.get("target_backend") or "repository"),
+            prune_above_untracked=False,
+        )
 
         # 6. Prune newly created empty directories under .aw/records, .aw/system, .aw/config,
         # and .aw/workflow-artifacts (plus external records_root subdirs if any), leaving

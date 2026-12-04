@@ -1685,5 +1685,520 @@ class InstallMigrationResidueSweepTests(unittest.TestCase):
                     self.tearDown()
 
 
+class UntrackedLaneRelocationTests(unittest.TestCase):
+    """Behavioral tests for IPD 2cv6rz (backlog fbxkvo): relocate legacy `.agents/*/untracked/`
+    quarantine lanes during layout migration without clobbering, prune emptied legacy dirs,
+    reverse cleanly on rollback, and avoid recreating legacy nested `.gitignore` files."""
+
+    def setUp(self):
+        self.tmp_dir = tempfile.mkdtemp()
+        self._prev_aw_home = os.environ.get("AW_HOME")
+        self.aw_home = os.path.join(self.tmp_dir, "aw_home")
+        os.makedirs(self.aw_home, exist_ok=True)
+        os.environ["AW_HOME"] = self.aw_home
+
+    def tearDown(self):
+        if self._prev_aw_home is None:
+            os.environ.pop("AW_HOME", None)
+        else:
+            os.environ["AW_HOME"] = self._prev_aw_home
+        shutil.rmtree(self.tmp_dir, ignore_errors=True)
+
+    def _init_git_repo(self, name: str) -> Path:
+        repo = Path(self.tmp_dir) / name
+        repo.mkdir(parents=True, exist_ok=True)
+        for args in (
+            ["init", "-q"],
+            ["config", "user.email", "t@example.com"],
+            ["config", "user.name", "T"],
+            ["config", "commit.gpgsign", "false"],
+        ):
+            subprocess.run(
+                ["git", "-C", str(repo), *args], check=True, capture_output=True
+            )
+        return repo
+
+    def _seed_relocation_fixture(self, name: str = "repo") -> Path:
+        repo = self._init_git_repo(name)
+        (repo / ".agents" / "workflows").mkdir(parents=True)
+        (repo / ".agents" / "workflows" / "VERSION").write_text(
+            "1.2.1\n", encoding="utf-8"
+        )
+        (repo / ".agents" / "workflows" / "index.md").write_text(
+            "# index\n", encoding="utf-8"
+        )
+        (repo / ".agents" / "prompts" / "untracked").mkdir(parents=True)
+        (repo / ".agents" / "prompts" / ".gitignore").write_text(
+            "untracked/\n", encoding="utf-8"
+        )
+        (
+            repo
+            / ".agents"
+            / "prompts"
+            / "untracked"
+            / "20260722-0002-01-session-handoff-resume.md"
+        ).write_bytes(b"session handoff resume bytes\n")
+        (repo / ".agents" / "comms" / "untracked" / "inbox").mkdir(parents=True)
+        (repo / ".agents" / "comms" / ".gitignore").write_text(
+            "untracked/\n", encoding="utf-8"
+        )
+        (repo / ".agents" / "comms" / "untracked" / "inbox" / "msg.md").write_bytes(
+            b"comms inbox payload\n"
+        )
+        subprocess.run(
+            [
+                "git",
+                "-C",
+                str(repo),
+                "add",
+                ".agents/workflows",
+                ".agents/prompts/.gitignore",
+                ".agents/comms/.gitignore",
+            ],
+            check=True,
+            capture_output=True,
+        )
+        subprocess.run(
+            ["git", "-C", str(repo), "commit", "-q", "-m", "seed legacy untracked"],
+            check=True,
+            capture_output=True,
+        )
+        return repo
+
+    def test_untracked_lanes_relocated_and_pruned(self):
+        """Relocates gitignored prompts/comms untracked files, prunes emptied dirs, excludes from commit_paths."""
+        repo = self._seed_relocation_fixture("relocate")
+        mgr = MigrationManager(target_repo=str(repo), aw_home=self.aw_home)
+        mgr.execute_migration(
+            target_backend="repository", leftover_disposition="remove"
+        )
+
+        dst_prompt = (
+            repo
+            / ".aw"
+            / "records"
+            / "prompts"
+            / "untracked"
+            / "20260722-0002-01-session-handoff-resume.md"
+        )
+        dst_comms = (
+            repo / ".aw" / "records" / "comms" / "untracked" / "inbox" / "msg.md"
+        )
+        self.assertTrue(dst_prompt.is_file())
+        self.assertEqual(dst_prompt.read_bytes(), b"session handoff resume bytes\n")
+        self.assertTrue(dst_comms.is_file())
+        self.assertEqual(dst_comms.read_bytes(), b"comms inbox payload\n")
+        self.assertFalse((repo / ".agents" / "prompts").exists())
+        self.assertFalse((repo / ".agents" / "comms").exists())
+
+        cpaths = mgr.commit_paths()
+        self.assertFalse(
+            any("20260722-0002-01-session-handoff-resume.md" in p for p in cpaths),
+            f"untracked prompt leaked into commit_paths: {cpaths}",
+        )
+        self.assertFalse(
+            any("comms/untracked/inbox/msg.md" in p for p in cpaths),
+            f"untracked comms leaked into commit_paths: {cpaths}",
+        )
+
+    def test_untracked_lanes_non_clobbering_collision(self):
+        """Non-clobbering merge preserves existing destination files and non-dir ancestors while moving uniques."""
+        repo = self._init_git_repo("collision")
+        (repo / ".gitignore").write_text("**/*untracked*/\n", encoding="utf-8")
+        (repo / ".agents" / "workflows").mkdir(parents=True)
+        (repo / ".agents" / "workflows" / "VERSION").write_text(
+            "1.2.1\n", encoding="utf-8"
+        )
+        (repo / ".agents" / "workflows" / "index.md").write_text(
+            "# index\n", encoding="utf-8"
+        )
+        subprocess.run(
+            ["git", "-C", str(repo), "add", ".gitignore", ".agents/workflows"],
+            check=True,
+            capture_output=True,
+        )
+        subprocess.run(
+            ["git", "-C", str(repo), "commit", "-q", "-m", "seed collision"],
+            check=True,
+            capture_output=True,
+        )
+
+        # Pre-populate gitignored destination lane alongside legacy untracked lane.
+        dst_prompts = repo / ".aw" / "records" / "prompts" / "untracked"
+        dst_prompts.mkdir(parents=True)
+        (dst_prompts / "same.md").write_text("NEW", encoding="utf-8")
+
+        src_prompts = repo / ".agents" / "prompts" / "untracked"
+        src_prompts.mkdir(parents=True)
+        (src_prompts / "same.md").write_text("OLD", encoding="utf-8")
+        (src_prompts / "unique.md").write_text("UNIQUE", encoding="utf-8")
+
+        # Also test non-directory ancestor collision under comms/untracked/.
+        dst_comms = repo / ".aw" / "records" / "comms" / "untracked"
+        dst_comms.mkdir(parents=True)
+        (dst_comms / "blocked").write_text("FILE", encoding="utf-8")
+        src_comms_blocked = repo / ".agents" / "comms" / "untracked" / "blocked"
+        src_comms_blocked.mkdir(parents=True)
+        (src_comms_blocked / "child.md").write_text("CHILD", encoding="utf-8")
+
+        mgr = MigrationManager(target_repo=str(repo), aw_home=self.aw_home)
+        mgr.execute_migration(
+            target_backend="repository", leftover_disposition="remove"
+        )
+
+        self.assertEqual(
+            (dst_prompts / "unique.md").read_text(encoding="utf-8"), "UNIQUE"
+        )
+        self.assertEqual((dst_prompts / "same.md").read_text(encoding="utf-8"), "NEW")
+        self.assertEqual((src_prompts / "same.md").read_text(encoding="utf-8"), "OLD")
+        self.assertTrue(src_prompts.is_dir())
+        self.assertEqual((dst_comms / "blocked").read_text(encoding="utf-8"), "FILE")
+        self.assertEqual(
+            (src_comms_blocked / "child.md").read_text(encoding="utf-8"), "CHILD"
+        )
+
+    def test_untracked_lanes_rollback_restores_and_prunes_destination(self):
+        """rollback_migration restores relocated untracked files and removes empty destination dirs."""
+        repo = self._seed_relocation_fixture("rollback")
+        mgr = MigrationManager(target_repo=str(repo), aw_home=self.aw_home)
+        mgr.execute_migration(
+            target_backend="repository", leftover_disposition="remove"
+        )
+        mgr.rollback_migration()
+
+        src_prompt = (
+            repo
+            / ".agents"
+            / "prompts"
+            / "untracked"
+            / "20260722-0002-01-session-handoff-resume.md"
+        )
+        src_comms = repo / ".agents" / "comms" / "untracked" / "inbox" / "msg.md"
+        self.assertTrue(src_prompt.is_file())
+        self.assertEqual(src_prompt.read_bytes(), b"session handoff resume bytes\n")
+        self.assertTrue(src_comms.is_file())
+        self.assertEqual(src_comms.read_bytes(), b"comms inbox payload\n")
+        self.assertFalse(
+            (
+                repo
+                / ".aw"
+                / "records"
+                / "prompts"
+                / "untracked"
+                / "20260722-0002-01-session-handoff-resume.md"
+            ).exists()
+        )
+        self.assertFalse(
+            (
+                repo / ".aw" / "records" / "comms" / "untracked" / "inbox" / "msg.md"
+            ).exists()
+        )
+        self.assertFalse((repo / ".aw" / "records" / "prompts" / "untracked").exists())
+        self.assertFalse((repo / ".aw" / "records" / "comms" / "untracked").exists())
+        self.assertFalse((repo / ".aw" / "records").exists())
+
+    def test_untracked_lanes_dry_run_is_read_only(self):
+        """dry_run=True never moves untracked lane files or creates destination directories."""
+        repo = self._seed_relocation_fixture("dry_run")
+        mgr = MigrationManager(target_repo=str(repo), aw_home=self.aw_home)
+        mgr.execute_migration(target_backend="repository", dry_run=True)
+
+        src_prompt = (
+            repo
+            / ".agents"
+            / "prompts"
+            / "untracked"
+            / "20260722-0002-01-session-handoff-resume.md"
+        )
+        self.assertTrue(src_prompt.is_file())
+        self.assertEqual(src_prompt.read_bytes(), b"session handoff resume bytes\n")
+        self.assertFalse((repo / ".aw" / "records" / "prompts" / "untracked").exists())
+
+    def test_untracked_lanes_relocation_preserves_local_lane(self):
+        """Relocating untracked/ leaves legacy .agents/prompts/local/ untouched in place."""
+        repo = self._seed_relocation_fixture("local_non_regression")
+        (repo / ".gitignore").write_text(".agents/prompts/local/\n", encoding="utf-8")
+        local_notes = repo / ".agents" / "prompts" / "local" / "notes.md"
+        local_notes.parent.mkdir(parents=True)
+        local_notes.write_bytes(b"local notes must stay\n")
+        subprocess.run(
+            ["git", "-C", str(repo), "add", ".gitignore"],
+            check=True,
+            capture_output=True,
+        )
+        subprocess.run(
+            ["git", "-C", str(repo), "commit", "-q", "-m", "add local ignore"],
+            check=True,
+            capture_output=True,
+        )
+
+        mgr = MigrationManager(target_repo=str(repo), aw_home=self.aw_home)
+        mgr.execute_migration(
+            target_backend="repository", leftover_disposition="remove"
+        )
+
+        self.assertTrue(local_notes.is_file())
+        self.assertEqual(local_notes.read_bytes(), b"local notes must stay\n")
+        self.assertFalse((repo / ".agents" / "prompts" / "untracked").exists())
+        dst_prompt = (
+            repo
+            / ".aw"
+            / "records"
+            / "prompts"
+            / "untracked"
+            / "20260722-0002-01-session-handoff-resume.md"
+        )
+        self.assertTrue(dst_prompt.is_file())
+        self.assertEqual(dst_prompt.read_bytes(), b"session handoff resume bytes\n")
+
+    def test_untracked_lanes_symlinks_relocated_without_traversal(self):
+        """Relocates file, broken, and directory symlinks as links without traversing, and skips a symlinked lane."""
+        repo = self._init_git_repo("symlinks")
+        (repo / ".gitignore").write_text("**/*untracked*/\n", encoding="utf-8")
+        (repo / ".agents" / "workflows").mkdir(parents=True)
+        (repo / ".agents" / "workflows" / "VERSION").write_text(
+            "1.2.1\n", encoding="utf-8"
+        )
+        (repo / ".agents" / "workflows" / "index.md").write_text(
+            "# index\n", encoding="utf-8"
+        )
+        subprocess.run(
+            ["git", "-C", str(repo), "add", ".gitignore", ".agents/workflows"],
+            check=True,
+            capture_output=True,
+        )
+        subprocess.run(
+            ["git", "-C", str(repo), "commit", "-q", "-m", "seed symlink test"],
+            check=True,
+            capture_output=True,
+        )
+
+        ext_dir = Path(self.tmp_dir) / "external_dir"
+        ext_dir.mkdir()
+        (ext_dir / "stay.txt").write_text("stay put", encoding="utf-8")
+        ext_file = Path(self.tmp_dir) / "external_file.txt"
+        ext_file.write_text("file target", encoding="utf-8")
+
+        src_prompts = repo / ".agents" / "prompts" / "untracked"
+        src_prompts.mkdir(parents=True)
+        os.symlink(str(ext_file), src_prompts / "file_link")
+        os.symlink("nonexistent_target.md", src_prompts / "broken_link")
+        os.symlink(str(ext_dir), src_prompts / "dir_link")
+
+        mgr = MigrationManager(target_repo=str(repo), aw_home=self.aw_home)
+        mgr.execute_migration(
+            target_backend="repository", leftover_disposition="remove"
+        )
+
+        dst_prompts = repo / ".aw" / "records" / "prompts" / "untracked"
+        self.assertTrue((dst_prompts / "file_link").is_symlink())
+        self.assertEqual(os.readlink(dst_prompts / "file_link"), str(ext_file))
+        self.assertTrue((dst_prompts / "broken_link").is_symlink())
+        self.assertEqual(
+            os.readlink(dst_prompts / "broken_link"), "nonexistent_target.md"
+        )
+        self.assertTrue((dst_prompts / "dir_link").is_symlink())
+        self.assertEqual(os.readlink(dst_prompts / "dir_link"), str(ext_dir))
+        self.assertEqual((ext_dir / "stay.txt").read_text(encoding="utf-8"), "stay put")
+        self.assertFalse((repo / ".agents" / "prompts").exists())
+
+        # Symlinked lane root under comms/untracked must be skipped untouched by the helper.
+        (repo / ".agents" / "comms").mkdir(parents=True)
+        os.symlink(str(ext_dir), repo / ".agents" / "comms" / "untracked")
+        self.assertEqual(mgr._relocate_legacy_untracked_lanes("repository"), [])
+        self.assertTrue((repo / ".agents" / "comms" / "untracked").is_symlink())
+        self.assertFalse((repo / ".aw" / "records" / "comms" / "untracked").exists())
+
+        # Rollback restores all three symlinks and prunes destination.
+        mgr.rollback_migration()
+        self.assertTrue((src_prompts / "file_link").is_symlink())
+        self.assertTrue((src_prompts / "broken_link").is_symlink())
+        self.assertTrue((src_prompts / "dir_link").is_symlink())
+        self.assertFalse(dst_prompts.exists())
+
+    def test_untracked_lanes_embedded_stage_one_apply_and_rollback(self):
+        """Embedded stage-one apply relocates untracked lanes and rollback restores them."""
+        repo = self._seed_relocation_fixture("embedded")
+        jdir = repo / ".aw" / "state" / "durable" / "migrations" / "m0001"
+        mgr = MigrationManager(target_repo=str(repo), aw_home=self.aw_home)
+        mgr.transaction_file = jdir / "journal.json"
+        mgr.lock_file = jdir / "writer.lock"
+        mgr._acquire_lock("caller-tx-untracked")
+        try:
+            tx_data = {
+                "migration_id": "m0001",
+                "transaction_id": "caller-tx-untracked",
+                "status": "applying",
+                "timestamps": {
+                    "started_at": "2026-11-22T00:00:00Z",
+                    "updated_at": "",
+                },
+            }
+            ls = mgr.apply_embedded_stage_one(
+                tx_data, backfill_ids=False, caller_holds_lock=True
+            )
+            self.assertEqual(ls["status"], "completed")
+
+            dst_prompt = (
+                repo
+                / ".aw"
+                / "records"
+                / "prompts"
+                / "untracked"
+                / "20260722-0002-01-session-handoff-resume.md"
+            )
+            dst_comms = (
+                repo / ".aw" / "records" / "comms" / "untracked" / "inbox" / "msg.md"
+            )
+            self.assertTrue(dst_prompt.is_file())
+            self.assertEqual(dst_prompt.read_bytes(), b"session handoff resume bytes\n")
+            self.assertTrue(dst_comms.is_file())
+            self.assertEqual(dst_comms.read_bytes(), b"comms inbox payload\n")
+            self.assertFalse((repo / ".agents" / "prompts").exists())
+            self.assertFalse((repo / ".agents" / "comms").exists())
+
+            rb = mgr.rollback_embedded_stage_one(tx_data, caller_holds_lock=True)
+            self.assertEqual(rb["status"], "rolled_back")
+
+            src_prompt = (
+                repo
+                / ".agents"
+                / "prompts"
+                / "untracked"
+                / "20260722-0002-01-session-handoff-resume.md"
+            )
+            src_comms = repo / ".agents" / "comms" / "untracked" / "inbox" / "msg.md"
+            self.assertTrue(src_prompt.is_file())
+            self.assertEqual(src_prompt.read_bytes(), b"session handoff resume bytes\n")
+            self.assertTrue(src_comms.is_file())
+            self.assertEqual(src_comms.read_bytes(), b"comms inbox payload\n")
+            self.assertFalse(
+                (repo / ".aw" / "records" / "prompts" / "untracked").exists()
+            )
+            self.assertFalse(
+                (repo / ".aw" / "records" / "comms" / "untracked").exists()
+            )
+            self.assertFalse((repo / ".aw" / "records").exists())
+        finally:
+            mgr._release_lock()
+
+    @pytest.mark.slow
+    def test_untracked_lanes_cli_install_to_aw_end_to_end(self):
+        """End-to-end `aw install --to-aw --yes` relocates untracked lanes and leaves no untracked legacy .gitignore."""
+        import contextlib
+        import io
+        from agent_workflows import cli
+
+        def _run_cli(argv):
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+                rc = cli.main(argv)
+            return rc, buf.getvalue()
+
+        # Fixture A: tracked legacy .agents/{prompts,comms}/.gitignore + gitignored untracked files.
+        repo_a = self._seed_relocation_fixture("cli_fixture_a")
+        rc, out = _run_cli(["install", str(repo_a), "--to-aw", "--yes"])
+        self.assertEqual(rc, 0, out)
+
+        dst_prompt = (
+            repo_a
+            / ".aw"
+            / "records"
+            / "prompts"
+            / "untracked"
+            / "20260722-0002-01-session-handoff-resume.md"
+        )
+        dst_comms = (
+            repo_a / ".aw" / "records" / "comms" / "untracked" / "inbox" / "msg.md"
+        )
+        self.assertTrue(dst_prompt.is_file())
+        self.assertEqual(dst_prompt.read_bytes(), b"session handoff resume bytes\n")
+        self.assertTrue(dst_comms.is_file())
+        self.assertEqual(dst_comms.read_bytes(), b"comms inbox payload\n")
+        self.assertFalse((repo_a / ".agents" / "prompts").exists())
+        self.assertFalse((repo_a / ".agents" / "comms").exists())
+        self.assertFalse((repo_a / ".agents" / "prompts" / ".gitignore").exists())
+        self.assertFalse((repo_a / ".agents" / "comms" / ".gitignore").exists())
+
+        status_a1 = subprocess.run(
+            ["git", "-C", str(repo_a), "status", "-u", "--porcelain"],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.splitlines()
+        self.assertFalse(
+            any("?? .agents/prompts/.gitignore" in ln for ln in status_a1), status_a1
+        )
+        self.assertFalse(
+            any("?? .agents/comms/.gitignore" in ln for ln in status_a1), status_a1
+        )
+
+        # Commit migrated repo and re-run `aw install --yes`: no legacy nested .gitignore appears.
+        subprocess.run(
+            ["git", "-C", str(repo_a), "add", "-A"], check=True, capture_output=True
+        )
+        subprocess.run(
+            ["git", "-C", str(repo_a), "commit", "-q", "-m", "commit migrated repo"],
+            check=True,
+            capture_output=True,
+        )
+        rc2, out2 = _run_cli(["install", str(repo_a), "--yes"])
+        self.assertEqual(rc2, 0, out2)
+        status_a2 = subprocess.run(
+            ["git", "-C", str(repo_a), "status", "-u", "--porcelain"],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.splitlines()
+        self.assertFalse(
+            any(
+                ".agents/prompts/.gitignore" in ln or ".agents/comms/.gitignore" in ln
+                for ln in status_a2
+            ),
+            status_a2,
+        )
+
+        # Fixture B: root .gitignore carries **/*untracked*/, no .agents/prompts/.gitignore.
+        repo_b = self._init_git_repo("cli_fixture_b")
+        (repo_b / ".gitignore").write_text("**/*untracked*/\n", encoding="utf-8")
+        (repo_b / ".agents" / "workflows").mkdir(parents=True)
+        (repo_b / ".agents" / "workflows" / "VERSION").write_text(
+            "1.2.1\n", encoding="utf-8"
+        )
+        (repo_b / ".agents" / "workflows" / "index.md").write_text(
+            "# index\n", encoding="utf-8"
+        )
+        (repo_b / ".agents" / "prompts" / "untracked").mkdir(parents=True)
+        (repo_b / ".agents" / "prompts" / "untracked" / "handoff.md").write_bytes(
+            b"fixture b handoff\n"
+        )
+        subprocess.run(
+            ["git", "-C", str(repo_b), "add", ".gitignore", ".agents/workflows"],
+            check=True,
+            capture_output=True,
+        )
+        subprocess.run(
+            ["git", "-C", str(repo_b), "commit", "-q", "-m", "seed fixture b"],
+            check=True,
+            capture_output=True,
+        )
+
+        rc_b, out_b = _run_cli(["install", str(repo_b), "--to-aw", "--yes"])
+        self.assertEqual(rc_b, 0, out_b)
+        dst_b = repo_b / ".aw" / "records" / "prompts" / "untracked" / "handoff.md"
+        self.assertTrue(dst_b.is_file())
+        self.assertEqual(dst_b.read_bytes(), b"fixture b handoff\n")
+        self.assertFalse((repo_b / ".agents" / "prompts").exists())
+        status_b = subprocess.run(
+            ["git", "-C", str(repo_b), "status", "-u", "--porcelain"],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.splitlines()
+        self.assertFalse(
+            any(".agents/prompts/.gitignore" in ln for ln in status_b), status_b
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
