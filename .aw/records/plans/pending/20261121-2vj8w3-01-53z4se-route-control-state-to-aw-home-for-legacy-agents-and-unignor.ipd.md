@@ -1,6 +1,6 @@
 ---
 id: 53z4se
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/53z4se.jsonl; use `aw show 53z4se`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Route control state to AW_HOME for legacy .agents and unignored home-backend repos
@@ -91,9 +91,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 4: Validate suites and commit path-scoped changes
 
-- [ ] E-04 After the final edit, run targeted suites (`python3 -m pytest tests/test_checkup_legacy_state_routing.py tests/test_checkup.py tests/test_clean_target_control_state.py tests/test_red_ci_stop.py tests/test_work_gate_severity.py tests/test_work_begin_plan_path_outside_root.py tests/test_resolve_plan_path_typed.py tests/test_legacy_finalize.py`), bare `python3 -m pytest`, `make typecheck`, `aw check all --agent`, and `aw sanitize --agent`, then commit only modified `- Scope-Paths:` files through `aw commit 53z4se -- agent_workflows/ipd_lifecycle.py agent_workflows/checkup.py tests/test_checkup_legacy_state_routing.py`.
+- [ ] E-04 After the final edit, run the targeted pytest suites listed in `## Required tests / validation`, bare `python3 -m pytest`, `make typecheck`, `aw check all --agent`, and `aw sanitize --agent`, then commit only modified `scope_paths` files through `aw commit 53z4se -- agent_workflows/ipd_lifecycle.py agent_workflows/checkup.py tests/test_checkup_legacy_state_routing.py`.
   - Depends on: E-03
-  - Expected outcome: All targeted suites, the full test suite, type checks, repository checks, leak scan, and the path-scoped commit succeed with zero errors.
+  - Expected outcome: All targeted suites, bare `python3 -m pytest`, `make typecheck`, `aw sanitize --agent`, and the path-scoped commit pass with zero errors, and `aw check all --agent` reports no new findings or regressions introduced by this plan.
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
@@ -141,7 +141,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Spec / documentation sync
 
-No separate specification or user-facing documentation files require edits. The only spec that names the path, `.aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md` (red-CI gate), says the gate "reads the saved checkup record from `.aw/state/checkup/last.json`" through `checkup.run_start_checkup` and the saved-record readers; it describes the default in-repo location, which clean-delta repositories already reroute through `control_state_dir`, and this plan changes only which repositories are rerouted, not the gate contract. That spec is therefore left unamended and is not listed in `- Scope-Paths:`. In-code docstrings and comments on `agent_workflows/ipd_lifecycle.py::control_state_dir`, `agent_workflows/ipd_lifecycle.py::home_state_project_root`, `agent_workflows/checkup.py::CHECKUP_STATE_REL`, and `agent_workflows/checkup.py::checkup_dir` are updated directly in `E-01` and `E-02`.
+No separate specification or user-facing documentation files require edits. The only spec that names the path, `.aw/records/specs/approved/20260826-25kzda-01-25kzda-aw-run-deterministic-run-and-verify.spec.md` (red-CI gate), says the gate "reads the saved checkup record from `.aw/state/checkup/last.json`" through `checkup.run_start_checkup` and the saved-record readers; it describes the default in-repo location, which clean-delta repositories already reroute through `control_state_dir`, and this plan changes only which repositories are rerouted, not the gate contract. That spec is therefore left unamended and is not listed in `scope_paths` (`.aw/records/meta/53z4se.jsonl`). In-code docstrings and comments on `agent_workflows/ipd_lifecycle.py::control_state_dir`, `agent_workflows/ipd_lifecycle.py::home_state_project_root`, `agent_workflows/checkup.py::CHECKUP_STATE_REL`, and `agent_workflows/checkup.py::checkup_dir` are updated directly in `E-01` and `E-02`.
 
 ## Open questions
 
@@ -162,12 +162,12 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: Paste full `python3 -m pytest tests/test_checkup_legacy_state_routing.py` output showing all six behavioral test groups pass with zero failures and zero source-inspection tests.
+  - Required evidence: Paste full `python3 -m pytest tests/test_checkup_legacy_state_routing.py` output showing all six behavioral test groups pass with zero failures, plus `rg -n "^(import|from) (inspect|ast)\b" tests/test_checkup_legacy_state_routing.py` returning exit 1 (no code-pinning imports).
   - Observed evidence:
   - Result: pending
 
 - [ ] V-04 validates E-04
-  - Required evidence: Paste full outputs of targeted `python3 -m pytest`, bare `python3 -m pytest`, `make typecheck`, `aw check all --agent`, `aw sanitize --agent`, and `git show --stat HEAD` after `aw commit 53z4se -- agent_workflows/ipd_lifecycle.py agent_workflows/checkup.py tests/test_checkup_legacy_state_routing.py`, confirming all checks pass and only `- Scope-Paths:` files are in the commit.
+  - Required evidence: Paste full outputs of targeted `python3 -m pytest`, bare `python3 -m pytest`, `make typecheck`, `aw check all --agent`, `aw sanitize --agent`, and `git show --stat HEAD` after `aw commit 53z4se -- agent_workflows/ipd_lifecycle.py agent_workflows/checkup.py tests/test_checkup_legacy_state_routing.py`, confirming zero failures on pytest/typecheck/sanitize, no new findings or regressions introduced by this plan in `aw check all --agent`, and only `scope_paths` files (`.aw/records/meta/53z4se.jsonl`) in the commit.
   - Observed evidence:
   - Result: pending
 
@@ -176,4 +176,10 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-This plan must reach `approved` before execution. Execute inside an isolated worktree, commit only `- Scope-Paths:` files via `aw commit 53z4se -- <paths>`, paste actual command output into each `V-*` Observed evidence block, and finalize via `aw ipd finalize 53z4se` (or write the lane outcome file when run under a driver that owns lifecycle transitions).
+Execution contract:
+- **Preconditions**: Execute only after human approval (`status: approved`, inspected via `aw show 53z4se`) with zero unresolved blocking open questions (`## Open questions` is `None`).
+- **Scope fence**: Declared work paths live in `scope_paths` in `.aw/records/meta/53z4se.jsonl` (inspected via `aw show 53z4se`: `agent_workflows/ipd_lifecycle.py`, `agent_workflows/checkup.py`, `tests/test_checkup_legacy_state_routing.py`). Any out-of-scope edit required by execution must be justified via `--scope-reason`, and any declared path left unmodified must be acknowledged via `--scope-ack`.
+- **Safety stop**: Stop and report only on a genuinely unsafe condition (such as an unresolvable concurrent-edit conflict or absent prerequisite symbols `ipd_lifecycle.control_state_dir`, `ipd_lifecycle.clean_delta_control_root`, `project_context.checkout_main_root`, or `checkup.run_checkup_cli`).
+- **Evidence honesty**: MUST paste the actual runner output for every command and test run into each `V-*` `Observed evidence:` block; never claim passing results without running them after the final edit.
+- **Commit and push**: Execute inside an isolated worktree and commit only files you changed for this plan via `aw commit 53z4se -- <paths>`. Never use `git add -A`, bare `git add`, `git commit -a`, or `--no-verify`, and never push without an explicit human directive.
+- **Lifecycle transition**: Never hand-roll a `git mv` of this plan into `.aw/records/plans/executed/`. When running inside a managed runner lane (`AW_EXECUTION_ROLE=worker`), write the lane outcome file and leave `aw ipd finalize 53z4se` to the runner after verification and integration; when executing standalone outside a managed lane, finalize via `aw ipd finalize 53z4se --actor <agent/model> --message "<summary>" --apply` after `V-01`..`V-04` reach `pass`. After finalization, close backlog `2vj8w3` via `aw backlog set done 2vj8w3 --message "..."` (using carrier validation once `53z4se` is in `executed/`, or `--evidence`).
