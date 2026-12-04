@@ -112,6 +112,7 @@ flowchart TD
 
 - Core storage, `AW_HOME` unification, and `artifact_core.git_mv` live in Order 01 (`ywl7uc`).
   - Carrier: ywl7uc
+  - Carrier-Evidence: .aw/records/plans/executed/20261124-comphome-01-ywl7uc-fix-companion-and-aw-home-core-storage-context-placement-swi.ipd.md
 - Installer policy alignment and `leak_sanitizer` allowlist placement live in Order 02 (`7gverp`).
   - Carrier: 7gverp
 - CLI archive/rename `_offer_*_commit` helpers are fixed alongside `aw rename`/`aw archive` in Order 04 (`7eivm2`).

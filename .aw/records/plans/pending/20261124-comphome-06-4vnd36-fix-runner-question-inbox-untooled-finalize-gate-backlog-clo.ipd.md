@@ -164,6 +164,7 @@ flowchart TD
 
 - Core storage, unified `AW_HOME`, and `artifact_core.py::git_mv` are owned by Order 01 (`ywl7uc`).
   - Carrier: ywl7uc
+  - Carrier-Evidence: .aw/records/plans/executed/20261124-comphome-01-ywl7uc-fix-companion-and-aw-home-core-storage-context-placement-swi.ipd.md
 - Installer policy alignment and `leak_sanitizer` allowlist placement are owned by Order 02 (`7gverp`).
   - Carrier: 7gverp
 - `status_set.py` self-commits, companion finalize locking, `selectors.py`, and `artifact_meta.py` are owned by Order 03 (`mmuv3v`).
