@@ -99,3 +99,85 @@ Checked the plan against all 12 numbered requirements of `.aw/system/workflows/t
 | D1 | Retire the plan as superseded, or keep it? | Keep it as a regression lock | Retire to `superseded/` (by `f1yjlx`, `w819as`, `6qh68x`) and close `gqpgvm` with `--evidence` | No test pins either symptom today, and a bare-filename emitter would bring `- .` back silently; keeping the plan also hands off `gqpgvm`'s release gate by the normal path. The human may still retire it at approval. | yes |
 | D2 | Change `_categorize_drift` to search the companion root for bare filenames? | No; `Carrier-Declined` | Add the search | No live emitter passes a bare filename for a companion record (probes at HEAD) | yes |
 | D3 | Where do the tests get a companion install? | Import `_install_companion_repo`, `_patched_env`, `_run_aw_inproc` from `tests/test_companion_doctor_and_carriers.py` | Copy the helpers | Sibling-module helper imports are an existing convention (`tests/test_agy_runipd_cli.py:23`) | yes |
+
+
+## Round 2
+
+This re-review ran at HEAD `c553cae440cdf865ff561c8b07af6db70610a407` in an isolated runner review-sweep lane worktree after `c74ey2` was demoted from `approved` to `to-review` (`stale-review`) following the `m0001` metadata-v2 cutover and subsequent commits. The target plan `.aw/records/plans/pending/20261121-dogfood-bugs-05-c74ey2-fix-aw-doctor-stale-index-remediation-command-and-companion.ipd.md` was committed and clean at turn start, so no pre-review snapshot commit was needed. Before edits, `aw ipd lint --phase author --agent` returned `clean` (exit 0; info only: `IPD-Z602`, `IPD-Z603`, `IPD-C801`).
+
+AW-TIER: standard
+
+### Step T
+
+1. No: the plan adds regression tests (`tests/test_doctor_companion_paths.py`) and edits `agent_workflows/doctor.py` only if a test fails on unmodified HEAD (all seven cases verified passing on HEAD `c553cae44`). No CLI flag, output format, schema, or spec changes.
+2. No: neither `tests/test_doctor_companion_paths.py` nor conditional `agent_workflows/doctor.py` guards commits, worktree isolation, merges, or sandboxing (the test asserts no absolute companion-path leak in doctor output).
+3. No: 3 E-items across 2 task groups and 3 `scope_paths`.
+4. Yes: `scope_paths` in `.aw/records/meta/c74ey2.jsonl` (inspected with `aw show c74ey2`) lists `tests/test_doctor_companion_paths.py`, `agent_workflows/doctor.py`, and the plan file itself.
+5. No: adding regression tests changes no production behavior unless a test fails, and is trivially reversible. Rated `standard` matching prior `review_depth=standard`, release-blocking gate (`blocks_release=next`), and the conditional production file `agent_workflows/doctor.py`.
+
+`AW-TIER: standard`
+
+### Step R1
+
+- Checked: `agent_workflows/doctor.py` (`_DANGLING_REF_ALLOWLIST` line 763 is now the sole `aw index` comment; `_infer_artifact_type` 1293, `_normalize_rel_path` 1355, `build_remediation` 1390, `_categorize_drift` 1866-1913); `agent_workflows/artifact_core.py::repo_relative_posix` (551, companion records-root mapping moved to 691-708); `agent_workflows/result_types.py::CommandResult.to_agent_record` (356-381); `tests/test_companion_doctor_and_carriers.py` (`_patched_env` 53, `_run_aw_inproc` 82, `_install_companion_repo` 94, `TestCompanionDoctorDiagnostics.test_fresh_companion_install_has_zero_dangling_doc_refs_and_no_abs_leak`); `tests/test_doctor.py` and `tests/test_record_residual_helpers.py` (both present); orchestrator `p2zmjs` (E-05 expected outcome, child table row 05, completion criteria line 85 already updated to describe `c74ey2` as regression tests with conditional `doctor.py` edit); backlog `gqpgvm`. Ran one read-only in-tempdir Python probe at `c553cae44` exercising all seven cases (a)-(g) and `aw index` (exit 2): all seven cases passed on unmodified HEAD.
+- Found PR-002: `V-03` required `aw sanitize --agent` result record with `status` not `fail`, whereas `aw.agent/v1` emits `"outcome"` (not `"status"`) alongside `"exit"`. Fixed.
+- Found PR-003: Four claims drifted since Round 1: (1) Deferred item 3 and `## Scope check` still claimed `p2zmjs` described `c74ey2` as `doctor.py` code changes, though `p2zmjs` has already been updated; (2) Step 0 claimed two allowlist comments at lines 763 and 766, whereas only line 763 remains; (3) bare line-number citations `agent_workflows/artifact_core.py:657-673` (flagged by `IPD-C801`, now 691-708) and `agent_workflows/doctor.py:1891-1916` (now 1866-1913) had drifted; (4) E-02 case (f) described its fixture as "an unknown status", whereas under metadata-v2 (`m0001`) the fixture triggers `attention.missing-status` (`incomplete metadata record q9q9q9`) and `check.ipd-lint-diagnostic` while still locating `.aw/records/plans/pending/20261121-zzprobe-01-q9q9q9-probe.ipd.md`. Fixed.
+
+### Step R2
+
+- Checked: E/V bijection (`E-01`..`E-03` <-> `V-01`..`V-03`), `scope_paths` (3 files in `.aw/records/meta/c74ey2.jsonl`), `item_dependencies` (`[]`), concrete evidence in every `V-*`, live-artifact/test-count re-derivation (no collected test count or test function name serves as a bar), runtime-demonstration reachability (all `V-*` items demand pytest output, asserted source lines, `git diff --stat`, `aw sanitize --agent`, and conditional `make typecheck`, all reachable by construction), and the execution contract in `## Approval and execution gate`.
+- Found PR-001: `## Approval and execution gate` (line 138) unconditionally instructed `and finalize via aw ipd finalize c74ey2` (prohibited by R2/S7; must specify conditional runner/executor finalize ownership and forbid hand-rolled `git mv`), omitted the resolved-open-questions and never-push clauses, and lacked scope-fence declaration wording (`--scope-reason` / `--scope-ack`, specifically noting expected `--scope-ack agent_workflows/doctor.py` when tests pass on unmodified HEAD). Fixed in place.
+
+### Step R3
+
+- Checked (full form): the plan adds temp-directory tests running `aw doctor` in-process and edits `agent_workflows/doctor.py` only if a test fails. No credentials, network calls, shell commands with untrusted input, or privileged bypasses. Cases (f) and (g) assert that neither human nor `--agent` output leaks the absolute companion directory path (`str(companion)`).
+- No security finding.
+
+### Step R4
+
+- Checked: correctness and anti-regression (probed all seven cases (a)-(g) on post-metadata-v2 HEAD `c553cae44`: cases (a)-(d) returned `.aw/records/plans/INDEX.json`, `.aw/records/research/INDEX.json`, `"plans"`/`"research"`, `.aw/records/plans`/`.aw/records/research`, and `command=None` without `'aw index'`; case (e) had no `check.stale-index-*`, no `- .`, and no bare `aw index`; case (f) listed `.aw/records/plans/pending` and `.aw/records/plans/pending/20261121-zzprobe-01-q9q9q9-probe.ipd.md` with no `str(companion)` leak; case (g) listed `.aw/records/research/badname.md` in both human and `--agent` output with no `str(companion)` leak; `aw index` with no args still exits 2), KISS and right-sizing (3 single-concern E-items in one test file plus conditional production file), and spec/doc sync (`4sd62s` 4.5 deleted the stale-index rules; no user-visible behavior changes).
+- Found PR-004: Minor citation standardization to `path::Symbol` per Section 11.1, symmetric `--agent` assertion on case (g) in `E-02`/`V-02`, and adding `0 errors` alongside `0 failed` in `V-03`. Fixed.
+
+### Proofreading
+
+Checked the plan against all 12 numbered requirements of `.aw/system/workflows/technical-writing/technical-writing.md` and `steps/p-proofread.md` Sections 6.1 and 11.1.
+
+#### Changes
+
+| Location | Old text summary | New text summary | Reason |
+| --- | --- | --- | --- |
+| Goal, E-01, Step 0, Deferred | Bare module refs and drifted line-number citations (`artifact_core.py:657-673`, `doctor.py:1891-1916`, lines 763 and 766) | Symbol-anchored `path::Symbol` citations; accurate single-comment description in `_DANGLING_REF_ALLOWLIST` | PR-003, PR-004; clears `IPD-C801` |
+| E-02 and V-02 | Case (f) called "unknown status"; case (g) checked human output only; expected outcome cited only `34792ea0b` | Case (f) explains metadata-v2 `attention.missing-status`/`check.ipd-lint-diagnostic` trigger; case (g) checks both human and `--agent` outputs; cites `c553cae44` re-verification | PR-003, PR-004 |
+| Deferred and Scope check | Deferred `p2zmjs` rewording and claimed `p2zmjs` still described `doctor.py` edits | Removed stale deferral; noted `p2zmjs` already matches regression-lock scope | PR-003 |
+| V-03 | Checked `status` not `fail` on `aw sanitize --agent` and `0 failed` only | Checks `"exit": 0` and `"outcome"` not `"fail"` or `"error"`, and `0 failed and 0 errors` | PR-002, PR-004 |
+| Approval and execution gate | Single sentence with unconditional `aw ipd finalize c74ey2`, missing resolved-OQ, never-push, and scope-fence declaration clauses | Complete 5-bullet execution contract with conditional runner/executor finalize ownership, no hand-rolled `git mv`, scope-fence declaration wording (noting expected `--scope-ack agent_workflows/doctor.py`), honesty rule, and never-push | PR-001; R2/S7 execution contract |
+
+#### Issues
+
+| ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
+| --- | --- | --- | --- | --- | --- |
+
+### Step S5
+
+- Checked: the plan has no pre-existing open questions (`None.`). All four review findings (`PR-001`..`PR-004`) had Low remediation risk and were fixed in place from repository evidence and the read-only probe at `c553cae44`. Reversible review decisions are recorded in `### Decisions` below (`D-1`..`D-2`). No human decision is required before approval.
+
+### Step S6
+
+- Re-read the full revised plan after edits. No `E-*`/`V-*` IDs, `scope_paths`, or `item_dependencies` were added or removed, and all cross-references agree. `aw ipd lint --phase review-finalize --agent` exited 0 (`outcome: clean`, 0 errors, 0 warnings; info only: `IPD-Z602`; `IPD-C801` and `IPD-Z603` cleared).
+- `AW-REVIEW: DONE`
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| PR-001 | MEDIUM | IN-SCOPE | R2 / S7 Execution contract | `.aw/records/plans/pending/20261121-dogfood-bugs-05-c74ey2-fix-aw-doctor-stale-index-remediation-command-and-companion.ipd.md:138` `## Approval and execution gate` | Gate unconditionally instructed `aw ipd finalize c74ey2` (prohibited by R2/S7), omitted resolved-open-questions and never-push clauses, and lacked scope-fence declaration wording (`--scope-reason`/`--scope-ack`). | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Replaced gate prose with a complete 5-bullet execution contract including conditional runner/executor finalize ownership, no hand-rolled `git mv`, and expected `--scope-ack agent_workflows/doctor.py` (recommendation strength: very strong). |
+| PR-002 | MEDIUM | IN-SCOPE | R2 Evidence | `agent_workflows/result_types.py:356` `CommandResult.to_agent_record`; plan `V-03:129` | `V-03` required `aw sanitize --agent` field `status` not `fail`, whereas `aw.agent/v1` emits `"outcome"` (and `"exit"`), not `"status"`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated `V-03` to check `"exit": 0` and `"outcome"` not `"fail"` or `"error"` (recommendation strength: very strong). |
+| PR-003 | MEDIUM | IN-SCOPE | R1 / R4 Post-cutover accuracy | `agent_workflows/doctor.py:763`, `1866-1913`; `agent_workflows/artifact_core.py:691-708`; `p2zmjs:60,76,85`; plan `E-02:51`, `Step 0:65-71`, `Deferred:92-93`, `Scope check:98` | Plan carried stale post-`m0001` claims: claimed `p2zmjs` still described `doctor.py` edits (already updated), cited drifted bare line numbers (`artifact_core.py:657-673` flagged by `IPD-C801`; `doctor.py:1891-1916`; non-existent line 766 comment), and described E-02 case (f) as an unknown-status trigger rather than metadata-v2 `attention.missing-status`/`check.ipd-lint-diagnostic`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Removed stale `p2zmjs` deferral, updated Scope check and Step 0 with symbol-anchored citations, and clarified E-02 case (f) metadata-v2 behavior after probing all seven cases at `c553cae44` (recommendation strength: very strong). |
+| PR-004 | LOW | IN-SCOPE | P / R1 / R4 Citations & test symmetry | Plan `## Goal:25`, `E-01:46`, `E-02:51`, `V-02:124`, `V-03:129` | Several citations used bare module names instead of `path::Symbol`; case (g) checked human output only while `--agent` output also carries `.aw/records/research/badname.md`; `V-03` omitted `0 errors` on neighboring tests. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Standardized citations to `path::Symbol`, checked both human and `--agent` outputs in case (g) (`E-02`/`V-02`), and required `0 failed and 0 errors` in `V-03` (recommendation strength: strong). |
+
+### Decisions
+
+| ID | Question | Chosen | Alternatives considered | Basis | Reversible |
+| --- | --- | --- | --- | --- | --- |
+| D-1 | Keep `E-02` case (f)'s fixture text (`- Status: bogus` and `- Id: q9q9q9` with no metadata log) after the `m0001` metadata-v2 cutover, or switch to a metadata-v2 front-matter fixture? | Keep the fixture and document its actual metadata-v2 diagnostic (`attention.missing-status` / `check.ipd-lint-diagnostic`) | Switch fixture to YAML front matter with missing meta log | Verified by probe at `c553cae44`: the fixture still produces the exact expected directory `.aw/records/plans/pending` and location `.aw/records/plans/pending/20261121-zzprobe-01-q9q9q9-probe.ipd.md` with no `str(companion)` leak | yes |
+| D-2 | Remove the `p2zmjs` rewording entry from `## Deferred / out of scope` now that `p2zmjs` has been updated? | Remove the stale deferred entry and note the alignment in `## Scope check` | Keep as `Carrier-Declined` | Verified in `p2zmjs` lines 60, 76, and 85: the orchestrator already describes `c74ey2` as regression tests with conditional `doctor.py` edit | yes |
