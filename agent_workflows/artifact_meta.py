@@ -5215,6 +5215,9 @@ _EPHEMERAL_IF_ABSENT: contextvars.ContextVar[bool] = contextvars.ContextVar(
 _FORCE_IN_MEMORY: contextvars.ContextVar[bool] = contextvars.ContextVar(
     "_FORCE_IN_MEMORY", default=False
 )
+_BATCH_WRITES: contextvars.ContextVar[
+    Optional[Dict[Tuple[str, str], Dict[str, Any]]]
+] = contextvars.ContextVar("_BATCH_WRITES", default=None)
 
 _SQLITE_IN_CHUNK_SIZE = 500
 
@@ -5326,6 +5329,84 @@ def drop_scan_freshness() -> None:
     leg_map = _SCAN_ONCE_LEGACY_CTX.get()
     if leg_map is not None:
         leg_map.clear()
+
+
+def _open_for_write_cache(
+    records_root: Path,
+    state_root: Path,
+) -> Tuple[sqlite3.Connection, bool]:
+    """Reuse an open on-disk ``scan_once()`` connection for cache writes, or open a new one."""
+    conns_map = _SCAN_ONCE_CONNS.get()
+    if conns_map is not None:
+        key = _scan_root_key(records_root, state_root)
+        existing = conns_map.get(key)
+        if existing is not None:
+            if _db_file_path(existing) is not None:
+                return existing, False
+            return open_cache(records_root, state_root), True
+        conn = open_cache(records_root, state_root)
+        conns_map[key] = conn
+        return conn, False
+    return open_cache(records_root, state_root), True
+
+
+def _flush_batch_writes_map(pending: Dict[Tuple[str, str], Dict[str, Any]]) -> None:
+    """Flush queued ``batch_writes()`` source updates in one SQLite transaction per root."""
+    if not pending:
+        return
+    role_rank = {"log": 0, "artifact": 1, "walkthrough": 1, "review": 2, "removed": 3}
+    for entry in list(pending.values()):
+        sources_by_key: Dict[Tuple[str, str], Dict[str, Any]] = entry["sources"]
+        if not sources_by_key:
+            continue
+        records_root: Path = entry["records_root"]
+        state_root: Path = entry["state_root"]
+        scan_repo: Optional[Path] = entry["scan_repo"]
+        ordered = sorted(
+            sources_by_key.values(),
+            key=lambda it: role_rank.get(str(it.get("role") or ""), 9),
+        )
+        conn, should_close = _open_for_write_cache(records_root, state_root)
+        try:
+            db_file = _db_file_path(conn)
+            if db_file is not None:
+                with _cache_refresh_lock(db_file):
+                    _load_sources(conn, ordered, records_root, repo_root=scan_repo)
+            else:
+                _load_sources(conn, ordered, records_root, repo_root=scan_repo)
+        finally:
+            if should_close:
+                conn.close()
+    pending.clear()
+
+
+def flush_batch_writes() -> None:
+    """Flush any pending ``batch_writes()`` cache updates immediately while keeping the batch open."""
+    pending = _BATCH_WRITES.get()
+    if pending:
+        _flush_batch_writes_map(pending)
+
+
+@contextlib.contextmanager
+def batch_writes() -> Any:
+    """Coalesce SQLite index updates and skip per-file ``os.fsync()`` across a multi-record write batch.
+
+    Safe for multi-artifact verbs (e.g. bulk ``aw set``) that write N records before a single git
+    commit: each ``append()`` still writes atomically via temp-file + ``os.replace()``, and all
+    mutated logs, mirrors, and disposition moves are loaded into ``index.db`` in ONE SQLite
+    transaction on exit (even if a later write fails partway through). Re-entrant when nested.
+    """
+    if _BATCH_WRITES.get() is not None:
+        yield
+        return
+    pending: Dict[Tuple[str, str], Dict[str, Any]] = {}
+    with scan_once():
+        token = _BATCH_WRITES.set(pending)
+        try:
+            yield
+        finally:
+            _BATCH_WRITES.reset(token)
+            _flush_batch_writes_map(pending)
 
 
 def _open_for_read(
@@ -7660,14 +7741,15 @@ def check_staged_log_append(
 # --------------------------------------------------------------------------------------
 
 
-def _atomic_replace_fsync(path: Path, content: str) -> None:
-    """Write content to temporary file in path.parent, fsync, and replace."""
+def _atomic_replace_fsync(path: Path, content: str, *, fsync: bool = True) -> None:
+    """Write content to temporary file in path.parent, optionally fsync, and replace."""
     path.parent.mkdir(parents=True, exist_ok=True)
     temp_path = path.parent / f".tmp-{path.name}-{os.getpid()}"
     with open(temp_path, "wb") as f:
         f.write(content.encode("utf-8"))
         f.flush()
-        os.fsync(f.fileno())
+        if fsync:
+            os.fsync(f.fileno())
     os.replace(temp_path, path)
 
 
@@ -8130,10 +8212,11 @@ def append(
                 "state": state,
             }
 
-        # Step 1: Write log via temp file, fsync, os.replace (THE COMMIT POINT)
+        # Step 1: Write log via temp file, fsync (unless coalesced in batch_writes), os.replace (THE COMMIT POINT)
+        batch_map = _BATCH_WRITES.get()
         log_content = "".join(all_lines)
         try:
-            _atomic_replace_fsync(log_path, log_content)
+            _atomic_replace_fsync(log_path, log_content, fsync=(batch_map is None))
         except Exception as exc:
             return {"committed": False, "error": f"no change; write failed: {exc}"}
 
@@ -8141,6 +8224,7 @@ def append(
         try:
             # Step 2: In-file mirror, on the file where it is now.
             cur_abs = None
+            mirror_updated = False
             if old_path:
                 cur_abs = source_path(old_path, records_root, scan_repo)
                 if cur_abs.exists():
@@ -8148,8 +8232,10 @@ def append(
                     new_txt = apply_in_file_mirror(txt, id6, art_type, state.status)
                     if new_txt != txt:
                         _core.atomic_write(cur_abs, new_txt)
+                        mirror_updated = True
 
             # Step 3: Disposition move, when the append moved the record.
+            moved_record = False
             if cur_abs is not None and state.path and state.path != old_path:
                 dest_abs = source_path(state.path, records_root, scan_repo)
                 if cur_abs.exists() and not dest_abs.exists():
@@ -8163,25 +8249,88 @@ def append(
                     except ValueError:
                         rel_src, rel_dst = str(cur_abs), str(dest_abs)
                     _core.git_mv(git_root, rel_src, rel_dst)
+                    moved_record = True
 
-            # Step 4: Cache update
-            conn = open_cache(records_root, state_root)
-            try:
-                _load_sources(
-                    conn,
-                    [
+            # Step 4: Cache update (deferred into one SQLite transaction when batch_writes() is active)
+            log_source = {
+                "path": f"meta/{id6}.jsonl",
+                "role": "log",
+                "id6": id6,
+                "type": art_type,
+            }
+            if batch_map is not None:
+                bkey = _scan_root_key(records_root, state_root)
+                bucket = batch_map.get(bkey)
+                if bucket is None:
+                    bucket = {
+                        "records_root": records_root,
+                        "state_root": state_root,
+                        "scan_repo": scan_repo,
+                        "sources": {},
+                    }
+                    batch_map[bkey] = bucket
+                sources_by_key = bucket["sources"]
+                sources_by_key[(log_source["path"], "log")] = log_source
+                if moved_record and old_path and state.path:
+                    sources_by_key[(old_path, "removed")] = {
+                        "path": old_path,
+                        "role": "removed",
+                        "id6": id6,
+                        "type": art_type,
+                    }
+                    sources_by_key.pop((old_path, "artifact"), None)
+                    sources_by_key[(state.path, "artifact")] = {
+                        "path": state.path,
+                        "role": "artifact",
+                        "id6": id6,
+                        "type": art_type,
+                    }
+                elif mirror_updated and old_path:
+                    sources_by_key[(old_path, "artifact")] = {
+                        "path": old_path,
+                        "role": "artifact",
+                        "id6": id6,
+                        "type": art_type,
+                    }
+            else:
+                sources_to_load = [log_source]
+                if moved_record and old_path and state.path:
+                    sources_to_load.append(
                         {
-                            "path": f"meta/{id6}.jsonl",
-                            "role": "log",
+                            "path": state.path,
+                            "role": "artifact",
                             "id6": id6,
                             "type": art_type,
                         }
-                    ],
-                    records_root,
-                    repo_root=scan_repo,
-                )
-            finally:
-                conn.close()
+                    )
+                    sources_to_load.append(
+                        {
+                            "path": old_path,
+                            "role": "removed",
+                            "id6": id6,
+                            "type": art_type,
+                        }
+                    )
+                elif mirror_updated and old_path:
+                    sources_to_load.append(
+                        {
+                            "path": old_path,
+                            "role": "artifact",
+                            "id6": id6,
+                            "type": art_type,
+                        }
+                    )
+                conn, should_close = _open_for_write_cache(records_root, state_root)
+                try:
+                    _load_sources(
+                        conn,
+                        sources_to_load,
+                        records_root,
+                        repo_root=scan_repo,
+                    )
+                finally:
+                    if should_close:
+                        conn.close()
 
             return {
                 "committed": True,
