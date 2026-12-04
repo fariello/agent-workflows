@@ -3850,10 +3850,10 @@ def _scan_repo_root(ctx: Any, records_root: Path) -> Optional[Path]:
     if ctx is not None:
         raw_repo = getattr(ctx, "repo_root", None)
         if raw_repo:
-            return Path(raw_repo).resolve()
+            return _resolve_root_path(Path(raw_repo))
         raw_target = getattr(ctx, "target_repo", None)
         if raw_target:
-            return Path(raw_target).resolve()
+            return _resolve_root_path(Path(raw_target))
     return _proj_ctx.record_git_root(records_root)
 
 
@@ -5052,6 +5052,12 @@ _SCAN_ONCE_CONNS: contextvars.ContextVar[
 _SCAN_ONCE_KEYS: contextvars.ContextVar[
     Optional[Dict[Tuple[str, str], Tuple[str, str]]]
 ] = contextvars.ContextVar("_SCAN_ONCE_KEYS", default=None)
+_SCAN_ONCE_RESOLVED: contextvars.ContextVar[Optional[Dict[str, Path]]] = (
+    contextvars.ContextVar("_SCAN_ONCE_RESOLVED", default=None)
+)
+_SCAN_ONCE_TABLE_COLS: contextvars.ContextVar[
+    Optional[Dict[Tuple[int, str], Tuple[str, ...]]]
+] = contextvars.ContextVar("_SCAN_ONCE_TABLE_COLS", default=None)
 _SCAN_ONCE_LEGACY_CTX: contextvars.ContextVar[Optional[Dict[str, Any]]] = (
     contextvars.ContextVar("_SCAN_ONCE_LEGACY_CTX", default=None)
 )
@@ -5061,6 +5067,38 @@ _EPHEMERAL_IF_ABSENT: contextvars.ContextVar[bool] = contextvars.ContextVar(
 _FORCE_IN_MEMORY: contextvars.ContextVar[bool] = contextvars.ContextVar(
     "_FORCE_IN_MEMORY", default=False
 )
+
+_SQLITE_IN_CHUNK_SIZE = 500
+
+
+def _resolve_root_path(path: Path) -> Path:
+    """Resolve a repository or target root path, caching per raw string inside ``scan_once()``."""
+    resolved_map = _SCAN_ONCE_RESOLVED.get()
+    if resolved_map is not None:
+        key = str(path)
+        cached = resolved_map.get(key)
+        if cached is not None:
+            return cached
+        resolved = path.resolve()
+        resolved_map[key] = resolved
+        return resolved
+    return path.resolve()
+
+
+def _table_columns(
+    conn: sqlite3.Connection, table_name: str, cursor: sqlite3.Cursor
+) -> Tuple[str, ...]:
+    """Return column names for ``table_name`` on ``conn``, cached inside ``scan_once()``."""
+    cols_map = _SCAN_ONCE_TABLE_COLS.get()
+    if cols_map is not None:
+        cache_key = (id(conn), table_name)
+        cached = cols_map.get(cache_key)
+        if cached is not None:
+            return cached
+        cols = tuple(d[0] for d in cursor.description)
+        cols_map[cache_key] = cols
+        return cols
+    return tuple(d[0] for d in cursor.description)
 
 
 def _scan_root_key(records_root: Path, state_root: Path) -> Tuple[str, str]:
@@ -5107,6 +5145,8 @@ def scan_once() -> Any:
     conns_map: Dict[Tuple[str, str], sqlite3.Connection] = {}
     token_c = _SCAN_ONCE_CONNS.set(conns_map)
     token_k = _SCAN_ONCE_KEYS.set({})
+    token_r = _SCAN_ONCE_RESOLVED.set({})
+    token_tc = _SCAN_ONCE_TABLE_COLS.set({})
     token_l = _SCAN_ONCE_LEGACY_CTX.set({})
     try:
         yield
@@ -5115,6 +5155,8 @@ def scan_once() -> Any:
             with contextlib.suppress(Exception):
                 conn.close()
         _SCAN_ONCE_LEGACY_CTX.reset(token_l)
+        _SCAN_ONCE_TABLE_COLS.reset(token_tc)
+        _SCAN_ONCE_RESOLVED.reset(token_r)
         _SCAN_ONCE_KEYS.reset(token_k)
         _SCAN_ONCE_CONNS.reset(token_c)
         _SCAN_ONCE_FRESH.reset(token_f)
@@ -5125,13 +5167,21 @@ def drop_scan_freshness() -> None:
     fresh_set = _SCAN_ONCE_FRESH.get()
     if fresh_set is not None:
         fresh_set.clear()
+    cols_map = _SCAN_ONCE_TABLE_COLS.get()
+    if cols_map is not None:
+        cols_map.clear()
 
 
 def _open_for_read(
-    records_root: Path, state_root: Path
+    records_root: Path,
+    state_root: Path,
+    *,
+    cache_key: Optional[Tuple[str, str]] = None,
 ) -> Tuple[sqlite3.Connection, bool]:
     """Open or reuse a cache connection for a read operation; returns (conn, should_close)."""
-    key = _scan_root_key(records_root, state_root)
+    key = (
+        cache_key if cache_key is not None else _scan_root_key(records_root, state_root)
+    )
     conns_map = _SCAN_ONCE_CONNS.get()
     if conns_map is not None and key in conns_map:
         return conns_map[key], False
@@ -5152,9 +5202,12 @@ def _maybe_check_freshness(
     *,
     project_context: Any = None,
     repo_root: Optional[Path] = None,
+    cache_key: Optional[Tuple[str, str]] = None,
 ) -> None:
     fresh_set = _SCAN_ONCE_FRESH.get()
-    key = _scan_root_key(records_root, state_root)
+    key = (
+        cache_key if cache_key is not None else _scan_root_key(records_root, state_root)
+    )
     if fresh_set is not None and key in fresh_set:
         return
     check_freshness(
@@ -5493,7 +5546,8 @@ def read(id6: str, *, project_context: Any = None) -> State:
     records_root = Path(ctx.logical_roots["records"])
     state_root = Path(ctx.logical_roots["state"])
 
-    conn, should_close = _open_for_read(records_root, state_root)
+    cache_key = _scan_root_key(records_root, state_root)
+    conn, should_close = _open_for_read(records_root, state_root, cache_key=cache_key)
     try:
         _maybe_check_freshness(
             conn,
@@ -5501,6 +5555,7 @@ def read(id6: str, *, project_context: Any = None) -> State:
             state_root,
             project_context=ctx,
             repo_root=_scan_repo_root(ctx, records_root),
+            cache_key=cache_key,
         )
 
         row = conn.execute(
@@ -5549,7 +5604,7 @@ def read(id6: str, *, project_context: Any = None) -> State:
             t_cur = conn.execute(f'SELECT * FROM "{t}" WHERE id6 = ?', (id6,))
             t_row = t_cur.fetchone()
             if t_row:
-                col_names = [d[0] for d in t_cur.description]
+                col_names = _table_columns(conn, t, t_cur)
                 for col, val in zip(col_names, t_row):
                     if col == "id6":
                         continue
@@ -5602,7 +5657,8 @@ def history(id6: str, *, project_context: Any = None) -> List[Dict[str, Any]]:
     state_root = Path(ctx.logical_roots["state"])
 
     scan_repo = _scan_repo_root(ctx, records_root)
-    conn, should_close = _open_for_read(records_root, state_root)
+    cache_key = _scan_root_key(records_root, state_root)
+    conn, should_close = _open_for_read(records_root, state_root, cache_key=cache_key)
     try:
         _maybe_check_freshness(
             conn,
@@ -5610,6 +5666,7 @@ def history(id6: str, *, project_context: Any = None) -> List[Dict[str, Any]]:
             state_root,
             project_context=ctx,
             repo_root=scan_repo,
+            cache_key=cache_key,
         )
 
         # Check if we have events
@@ -5696,7 +5753,8 @@ def resolve(
     state_root = Path(ctx.logical_roots["state"])
 
     scan_repo = _scan_repo_root(ctx, records_root)
-    conn, should_close = _open_for_read(records_root, state_root)
+    cache_key = _scan_root_key(records_root, state_root)
+    conn, should_close = _open_for_read(records_root, state_root, cache_key=cache_key)
     try:
         _maybe_check_freshness(
             conn,
@@ -5704,6 +5762,7 @@ def resolve(
             state_root,
             project_context=ctx,
             repo_root=scan_repo,
+            cache_key=cache_key,
         )
 
         val = str(path_or_id6).strip()
@@ -5746,6 +5805,8 @@ def query(
 
     Supported filters (all bound through parameterized SQLite placeholders):
       - ``id6``: exact artifact ``id6`` match.
+      - ``id6s``: collection of artifact ``id6`` strings (deduplicated; an empty collection
+        short-circuits to an empty ``QueryResult``; chunked at 500 parameters per SQL query).
       - ``type`` / ``types``: exact type or sequence of canonical ``SUPPORTED_TYPES``
         (an empty ``types`` sequence short-circuits to an empty ``QueryResult``).
       - ``status`` / ``statuses``: exact status or sequence of status strings matching
@@ -5757,6 +5818,10 @@ def query(
       - ``path``: exact path lookup in ``artifact_paths``.
       - ``path_contains``: non-empty case-sensitive substring match via ``INSTR(a.path, ?) > 0``.
       - ``depends_on``: dependency target ``id6`` match.
+      - ``has_release_gate``: when ``True``, require an entry in ``release_gates`` for ``a.id6``.
+      - ``from_backlog_ids``: collection of parent backlog ``id6`` strings matched through the
+        indexed ``lineage`` table (``relation = 'from_backlog'``; deduplicated; an empty
+        collection short-circuits to an empty ``QueryResult``; chunked at 500 parameters).
       - ``latest_gate_review_of``: subject ``id6`` with a gate review.
       - ``include_invalid``: when ``True``, include ``valid = 0`` rows (defaults to ``False``).
     """
@@ -5765,7 +5830,8 @@ def query(
     state_root = Path(ctx.logical_roots["state"])
 
     scan_repo = _scan_repo_root(ctx, records_root)
-    conn, should_close = _open_for_read(records_root, state_root)
+    cache_key = _scan_root_key(records_root, state_root)
+    conn, should_close = _open_for_read(records_root, state_root, cache_key=cache_key)
     try:
         _maybe_check_freshness(
             conn,
@@ -5773,6 +5839,7 @@ def query(
             state_root,
             project_context=ctx,
             repo_root=scan_repo,
+            cache_key=cache_key,
         )
 
         include_invalid = bool(filters.get("include_invalid", False))
@@ -5783,6 +5850,20 @@ def query(
         if "id6" in filters:
             where_clauses.append("a.id6 = ?")
             params.append(filters["id6"])
+
+        id6s_tuple: Optional[Tuple[str, ...]] = None
+        if "id6s" in filters and filters["id6s"] is not None:
+            raw_id6s = filters["id6s"]
+            id6s_tuple = (
+                (raw_id6s,)
+                if isinstance(raw_id6s, str)
+                else tuple(sorted(set(raw_id6s)))
+            )
+            if not id6s_tuple:
+                incomplete_rows = conn.execute(
+                    "SELECT id6 FROM artifacts WHERE valid = 0"
+                ).fetchall()
+                return QueryResult([], [ir[0] for ir in incomplete_rows])
 
         if "type" in filters:
             where_clauses.append("a.type = ?")
@@ -5854,6 +5935,23 @@ def query(
             )
             params.append(filters["depends_on"])
 
+        if filters.get("has_release_gate"):
+            where_clauses.append(
+                "EXISTS (SELECT 1 FROM release_gates rg WHERE rg.id6 = a.id6)"
+            )
+
+        from_backlog_tuple: Optional[Tuple[str, ...]] = None
+        if "from_backlog_ids" in filters and filters["from_backlog_ids"] is not None:
+            raw_fb = filters["from_backlog_ids"]
+            from_backlog_tuple = (
+                (raw_fb,) if isinstance(raw_fb, str) else tuple(sorted(set(raw_fb)))
+            )
+            if not from_backlog_tuple:
+                incomplete_rows = conn.execute(
+                    "SELECT id6 FROM artifacts WHERE valid = 0"
+                ).fetchall()
+                return QueryResult([], [ir[0] for ir in incomplete_rows])
+
         if "latest_gate_review_of" in filters:
             subj_id = filters["latest_gate_review_of"]
             where_clauses.append(
@@ -5861,41 +5959,97 @@ def query(
             )
             params.append(subj_id)
 
-        where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
-        sql = f"""SELECT a.id6, a.type, a.path, a.disposition, a.status, a.title, a.short_description,
-                         a.set_id, a.order_nn, a.filename_date, a.created_day, a.created_at, a.updated_at,
-                         a.last_history_day, a.last_seq, a.valid, a.defect, a.id_derived,
-                         a.legacy_raw_status, a.legacy_raw_set
-                  FROM artifacts a
-                  {where_sql}
-                  ORDER BY a.set_id, a.order_nn, a.id6"""
-
-        rows = conn.execute(sql, params).fetchall()
+        id6_chunks: List[Optional[Tuple[str, ...]]] = (
+            [
+                id6s_tuple[i : i + _SQLITE_IN_CHUNK_SIZE]
+                for i in range(0, len(id6s_tuple), _SQLITE_IN_CHUNK_SIZE)
+            ]
+            if id6s_tuple is not None
+            else [None]
+        )
+        fb_chunks: List[Optional[Tuple[str, ...]]] = (
+            [
+                from_backlog_tuple[i : i + _SQLITE_IN_CHUNK_SIZE]
+                for i in range(0, len(from_backlog_tuple), _SQLITE_IN_CHUNK_SIZE)
+            ]
+            if from_backlog_tuple is not None
+            else [None]
+        )
+        select_kw = "SELECT DISTINCT" if from_backlog_tuple is not None else "SELECT"
+        from_sql = (
+            "FROM artifacts a JOIN lineage l ON l.child_id6 = a.id6"
+            if from_backlog_tuple is not None
+            else "FROM artifacts a"
+        )
+        multi_chunk = len(id6_chunks) * len(fb_chunks) > 1
         states: List[State] = []
-        for r in rows:
-            st = State(
-                id6=r[0],
-                type=r[1],
-                path=r[2],
-                disposition=r[3],
-                status=r[4],
-                title=r[5],
-                short_description=r[6],
-                set_id=r[7],
-                order_nn=r[8],
-                filename_date=r[9],
-                created_day=r[10],
-                created_at=r[11],
-                updated_at=r[12],
-                last_history_day=r[13],
-                last_seq=r[14],
-                valid=r[15],
-                defect=r[16],
-                id_derived=bool(r[17]),
-                legacy_raw_status=r[18],
-                legacy_raw_set=r[19],
+        seen_id6s: Optional[Set[str]] = set() if multi_chunk else None
+
+        for id6_chunk in id6_chunks:
+            for fb_chunk in fb_chunks:
+                chunk_where = list(where_clauses)
+                chunk_params = list(params)
+                if id6_chunk is not None:
+                    placeholders = ", ".join("?" for _ in id6_chunk)
+                    chunk_where.append(f"a.id6 IN ({placeholders})")
+                    chunk_params.extend(id6_chunk)
+                if fb_chunk is not None:
+                    placeholders = ", ".join("?" for _ in fb_chunk)
+                    chunk_where.append(
+                        f"l.relation = 'from_backlog' AND l.parent_id6 IN ({placeholders})"
+                    )
+                    chunk_params.extend(fb_chunk)
+                where_sql = f"WHERE {' AND '.join(chunk_where)}" if chunk_where else ""
+                order_sql = (
+                    "" if multi_chunk else "ORDER BY a.set_id, a.order_nn, a.id6"
+                )
+                sql = f"""{select_kw} a.id6, a.type, a.path, a.disposition, a.status, a.title, a.short_description,
+                                 a.set_id, a.order_nn, a.filename_date, a.created_day, a.created_at, a.updated_at,
+                                 a.last_history_day, a.last_seq, a.valid, a.defect, a.id_derived,
+                                 a.legacy_raw_status, a.legacy_raw_set
+                          {from_sql}
+                          {where_sql}
+                          {order_sql}"""
+                for r in conn.execute(sql, chunk_params).fetchall():
+                    if seen_id6s is not None:
+                        if r[0] in seen_id6s:
+                            continue
+                        seen_id6s.add(r[0])
+                    states.append(
+                        State(
+                            id6=r[0],
+                            type=r[1],
+                            path=r[2],
+                            disposition=r[3],
+                            status=r[4],
+                            title=r[5],
+                            short_description=r[6],
+                            set_id=r[7],
+                            order_nn=r[8],
+                            filename_date=r[9],
+                            created_day=r[10],
+                            created_at=r[11],
+                            updated_at=r[12],
+                            last_history_day=r[13],
+                            last_seq=r[14],
+                            valid=r[15],
+                            defect=r[16],
+                            id_derived=bool(r[17]),
+                            legacy_raw_status=r[18],
+                            legacy_raw_set=r[19],
+                        )
+                    )
+
+        if multi_chunk and states:
+            states.sort(
+                key=lambda st: (
+                    st.set_id is not None,
+                    st.set_id or "",
+                    st.order_nn is not None,
+                    st.order_nn if st.order_nn is not None else 0,
+                    st.id6 or "",
+                )
             )
-            states.append(st)
 
         if include_fields and states:
             by_type: Dict[str, Dict[str, State]] = {}
@@ -5903,8 +6057,16 @@ def query(
                 if st.type in SUPPORTED_TYPES and st.id6:
                     by_type.setdefault(st.type, {})[st.id6] = st
             for t, state_by_id in by_type.items():
-                cur = conn.execute(f'SELECT * FROM "{t}"')
-                col_names = [d[0] for d in cur.description]
+                if len(state_by_id) <= _SQLITE_IN_CHUNK_SIZE:
+                    id_list = tuple(state_by_id.keys())
+                    placeholders = ", ".join("?" for _ in id_list)
+                    cur = conn.execute(
+                        f'SELECT * FROM "{t}" WHERE id6 IN ({placeholders})',
+                        id_list,
+                    )
+                else:
+                    cur = conn.execute(f'SELECT * FROM "{t}"')
+                col_names = _table_columns(conn, t, cur)
                 try:
                     id_idx = col_names.index("id6")
                 except ValueError:
@@ -5947,7 +6109,8 @@ def query_lineage(
     records_root = Path(ctx.logical_roots["records"])
     state_root = Path(ctx.logical_roots["state"])
     scan_repo = _scan_repo_root(ctx, records_root)
-    conn, should_close = _open_for_read(records_root, state_root)
+    cache_key = _scan_root_key(records_root, state_root)
+    conn, should_close = _open_for_read(records_root, state_root, cache_key=cache_key)
     try:
         _maybe_check_freshness(
             conn,
@@ -5955,6 +6118,7 @@ def query_lineage(
             state_root,
             project_context=ctx,
             repo_root=scan_repo,
+            cache_key=cache_key,
         )
         where_clauses = ["a.valid = 1"]
         params: List[Any] = []
@@ -6008,7 +6172,8 @@ def review_rows(
     records_root = Path(ctx.logical_roots["records"])
     state_root = Path(ctx.logical_roots["state"])
     scan_repo = _scan_repo_root(ctx, records_root)
-    conn, should_close = _open_for_read(records_root, state_root)
+    cache_key = _scan_root_key(records_root, state_root)
+    conn, should_close = _open_for_read(records_root, state_root, cache_key=cache_key)
     try:
         _maybe_check_freshness(
             conn,
@@ -6016,6 +6181,7 @@ def review_rows(
             state_root,
             project_context=ctx,
             repo_root=scan_repo,
+            cache_key=cache_key,
         )
         rows = conn.execute(
             "SELECT path, parse_ok, round_count FROM review_files WHERE subject_id6 = ? ORDER BY path",

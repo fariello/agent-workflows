@@ -17,36 +17,36 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Cache root resolution and table columns, and add indexed/PK-chunked queries in artifact_meta
 
-- [ ] E-01 Cache `_scan_repo_root` and per-connection type-table column tuples inside `agent_workflows/artifact_meta.py::scan_once()`, avoid duplicate standalone root-key resolution across `_open_for_read` and `_maybe_check_freshness`, optimize `artifact_meta.py::query(..., include_fields=True)` to fetch small result sets by primary key (`WHERE id6 IN (?, ...)`), and add additive parameterized indexed filters (`id6s`, `has_release_gate`, and `from_backlog_ids`) to `artifact_meta.py::query`.
+- [x] E-01 Cache `_scan_repo_root` and per-connection type-table column tuples inside `agent_workflows/artifact_meta.py::scan_once()`, avoid duplicate standalone root-key resolution across `_open_for_read` and `_maybe_check_freshness`, optimize `artifact_meta.py::query(..., include_fields=True)` to fetch small result sets by primary key (`WHERE id6 IN (?, ...)`), and add additive parameterized indexed filters (`id6s`, `has_release_gate`, and `from_backlog_ids`) to `artifact_meta.py::query`.
   - Depends on: none
   - Expected outcome: Inside `artifact_meta.scan_once()`, `_scan_repo_root` caches resolved repo roots alongside the existing `_SCAN_ONCE_KEYS` cache (each distinct `records_root`, `state_root`, and `repo_root` resolves once, `O(1)` per root), and standalone calls outside `scan_once()` compute `_scan_root_key` once per read call instead of twice. `artifact_meta.read()` and `artifact_meta.query(..., include_fields=True)` reuse cached column tuples per `(id(conn), table_name)` inside `scan_once()` (keeping zero `SELECT * FROM "<type>" LIMIT 0` statements, already removed in `95fd182fd`). `artifact_meta.query()` binds all new filters via SQLite `?` placeholders, supports `id6s`, `has_release_gate`, and `from_backlog_ids` using existing SQLite indexes (`artifacts` primary key, `release_gates` primary key, and `idx_lineage_parent_id6`) with `None`-safe `NULLS FIRST` sort and deduplication across 500-item chunks, fetches type-table fields by `WHERE id6 IN (?, ...)` when the matched row count is at or below 500, and preserves all existing defaults, sort order, and single-owner metadata contracts.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Eliminate per-row Path.resolve calls and scope advisory warnings in check_engine
 
-- [ ] E-02 Extend `agent_workflows/check_engine.py::_meta_records_with_fields` with optional filter pushdowns (`status`, `id6s`, `has_release_gate`, and `from_backlog_ids`) into `artifact_meta.py::query(..., include_fields=True)` and eliminate per-row `Path.resolve()` calls in `check_engine.py::_meta_records_with_fields` and `check_engine.py::_is_record_excluded_dir`.
+- [x] E-02 Extend `agent_workflows/check_engine.py::_meta_records_with_fields` with optional filter pushdowns (`status`, `id6s`, `has_release_gate`, and `from_backlog_ids`) into `artifact_meta.py::query(..., include_fields=True)` and eliminate per-row `Path.resolve()` calls in `check_engine.py::_meta_records_with_fields` and `check_engine.py::_is_record_excluded_dir`.
   - Depends on: E-01
   - Expected outcome: `_meta_records_with_fields` forwards `status`, `id6s`, `has_release_gate`, and `from_backlog_ids` into `artifact_meta.query(..., include_fields=True)` (preserving zero per-row `artifact_meta.read()` calls and defect skipping from `95fd182fd`), resolves `records_root`, `scan_repo`, and `repo_root` at most once outside the row loop, builds `seen_paths` deduplication keys lexically under the resolved roots while continuing to return `abs_p` anchored under the unresolved `records_root` (preserving cross-platform `d.location == str(item_file)` parity on macOS `/var` vs `/private/var` and Windows short paths), checks excluded directories directly against relative segments on safe normalized cache paths (handling `@repo/` prefixes), and applies the new pushdown filters consistently to companion staged overlays without per-row `Path.resolve()`. `_is_record_excluded_dir` checks lexical `Path.relative_to()` across bases before falling back to `Path.resolve()`, cutting per-row `Path.resolve()` calls to zero for normalized paths under a base.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Scope `agent_workflows/check_engine.py::release_gate_warnings`, `graduated_closable_warnings`, `_from_backlog_carrier_index`, `find_from_backlog_plans`, and `find_from_backlog_specs` through indexed SQLite lookups on candidate backlog items and their `from_backlog` carriers, while preserving backward-compatible signatures, legacy pre-cutover fallback, and companion staged overlay parity.
+- [x] E-03 Scope `agent_workflows/check_engine.py::release_gate_warnings`, `graduated_closable_warnings`, `_from_backlog_carrier_index`, `find_from_backlog_plans`, and `find_from_backlog_specs` through indexed SQLite lookups on candidate backlog items and their `from_backlog` carriers, while preserving backward-compatible signatures, legacy pre-cutover fallback, and companion staged overlay parity.
   - Depends on: E-02
   - Expected outcome: `release_gate_warnings(repo_root, *, item_ids=None)` and `graduated_closable_warnings(repo_root, *, item_ids=None)` accept an optional keyword-only `item_ids` collection (defaulting to `None` for all existing callers) and return `[]` immediately with zero queries or disk walks when `item_ids` is empty. `release_gate_warnings` queries only open release-gated backlog items first and then queries only `ipd` carriers linked to those item IDs via `from_backlog_ids`. `graduated_closable_warnings` queries only `graduated` backlog items via SQLite on metadata-v2 repositories (when `(records_root / "meta").is_dir()`, skipping `_backlog._iter_items` full-directory disk walks while retaining fallback when `meta/` is absent), queries only `ipd` and `spec` carriers linked to those IDs via `from_backlog_ids`, evaluates `.spec.md` terminal status from the already-loaded carrier `State.status == "implemented"` without calling `_meta_state_for_path` or `artifact_meta.read`, and formats `rel_carrier` lexically against `repo_root` / once-resolved `repo_root_res`. Every carrier's `from_backlog` field continues to be validated through `_meta_from_backlog` (`ipd_schema.classify_source_link`) so multi-valued, malformed, and sentinel values keep identical rejection behavior.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Scope attention advisory warnings to matched backlog items
 
-- [ ] E-04 Update `agent_workflows/attention.py::_run_with_scan_once` to pass matched candidate backlog `item_ids` into `check_engine.release_gate_warnings` and `check_engine.graduated_closable_warnings` when `selectors_arg` is set, short-circuiting when no candidate backlog item matches, and eliminate per-item `Path.resolve()` calls in the warning post-filters.
+- [x] E-04 Update `agent_workflows/attention.py::_run_with_scan_once` to pass matched candidate backlog `item_ids` into `check_engine.release_gate_warnings` and `check_engine.graduated_closable_warnings` when `selectors_arg` is set, short-circuiting when no candidate backlog item matches, and eliminate per-item `Path.resolve()` calls in the warning post-filters.
   - Depends on: E-03
   - Expected outcome: During a selector-filtered invocation such as `aw att metastore`, `_run_with_scan_once` derives open-blocker candidate backlog IDs (`it.tree == "backlog"` with `open` status or `/open/` path and `blocks_release`) for `release_gate_warnings` and graduated candidate backlog IDs (`it.tree == "backlog"` and `it.native_status == "graduated"`) for `graduated_closable_warnings`, skipping each call completely when its candidate set is empty. The post-filter canonicalizes `repo_root` at most once outside the loop and compares normalized repo-relative Portable Operating System Interface (`POSIX`) paths instead of calling `(repo_root / it.path).resolve()` and `(repo_root / w.location).resolve()` per item. Unfiltered invocations (`not selectors_arg`) keep identical behavior by calling both functions with `item_ids=None`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Behavioral, call-count, parity, and timing verification
 
-- [ ] E-05 Add behavioral and performance regression tests in `tests/test_check_engine_warnings_perf.py` covering zero N+1 `artifact_meta.read` calls, zero `SELECT * FROM "<type>" LIMIT 0` queries, `O(1)` root `Path.resolve()` counts, scoped vs unscoped warning parity, multi-valued/sentinel `from_backlog` rejection, multi-carrier and `.spec.md` terminal checks, legacy pre-cutover fallback, single-owner metadata monkeypatch compatibility, and live-corpus timing measurements; then run all affected suites and the full test suite.
+- [x] E-05 Add behavioral and performance regression tests in `tests/test_check_engine_warnings_perf.py` covering zero N+1 `artifact_meta.read` calls, zero `SELECT * FROM "<type>" LIMIT 0` queries, `O(1)` root `Path.resolve()` counts, scoped vs unscoped warning parity, multi-valued/sentinel `from_backlog` rejection, multi-carrier and `.spec.md` terminal checks, legacy pre-cutover fallback, single-owner metadata monkeypatch compatibility, and live-corpus timing measurements; then run all affected suites and the full test suite.
   - Depends on: E-04
   - Expected outcome: `tests/test_check_engine_warnings_perf.py` and all existing `check_engine`, `artifact_meta`, `attention`, and single-owner metadata test suites pass unchanged, and measured combined scoped wall-clock time for `release_gate_warnings` plus `graduated_closable_warnings` on this repository for `metastore` is single-digit milliseconds (well under `< 50 ms`, down from the pre-`95fd182fd` baseline of ~4,692 ms) with zero `artifact_meta.read` calls, zero `LIMIT 0` queries, and `O(1)` `Path.resolve()` calls per root.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -226,26 +226,160 @@ None. All boundaries with sibling backlog items `5x14bs` (plan `s61ic0`) and `mt
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste `git diff agent_workflows/artifact_meta.py` showing `scan_once()` `_scan_repo_root` resolution and table-column caches (`_SCAN_ONCE_RESOLVED`, `_SCAN_ONCE_TABLE_COLS`), single-resolution `cache_key` reuse across `_open_for_read` and `_maybe_check_freshness`, PK-chunked `WHERE id6 IN (?, ...)` field loading in `query(..., include_fields=True)`, and additive parameterized `id6s` / `has_release_gate` / `from_backlog_ids` filters (with `None`-safe `NULLS FIRST` chunk merge), plus actual `python3 -m pytest tests/test_artifact_meta_read.py tests/test_artifact_meta_cache.py tests/test_metadata_single_owner.py tests/test_check_engine_warnings_perf.py` runner output proving zero `LIMIT 0` statements, `O(1)` root `Path.resolve()` calls, indexed query plans, and intact single-owner metadata behavior.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    Diff summary (`git diff --stat agent_workflows/artifact_meta.py`): `agent_workflows/artifact_meta.py | 256 ++++++++++++++++----` (adds `_SCAN_ONCE_RESOLVED`, `_SCAN_ONCE_TABLE_COLS`, `_resolve_root_path`, `_table_columns`, `drop_scan_freshness()` clearing `_SCAN_ONCE_TABLE_COLS`, single-resolution `cache_key` reuse across `_open_for_read` / `_maybe_check_freshness` in `read`/`history`/`resolve`/`query`/`query_lineage`/`review_rows`, parameterized `id6s` / `has_release_gate` / `from_backlog_ids` with 500-item chunking and `None`-safe `NULLS FIRST` sort, and `WHERE id6 IN (?, ...)` PK field loading when `len(state_by_id) <= 500`):
+    ```diff
+    --- a/agent_workflows/artifact_meta.py
+    +++ b/agent_workflows/artifact_meta.py
+    @@ -3850,10 +3850,10 @@ def _scan_repo_root(ctx: Any, records_root: Path) -> Optional[Path]:
+             raw_repo = getattr(ctx, "repo_root", None)
+             if raw_repo:
+    -            return Path(raw_repo).resolve()
+    +            return _resolve_root_path(Path(raw_repo))
+             raw_target = getattr(ctx, "target_repo", None)
+             if raw_target:
+    -            return Path(raw_target).resolve()
+    +            return _resolve_root_path(Path(raw_target))
+    @@ -5052,6 +5052,12 @@ _SCAN_ONCE_KEYS: contextvars.ContextVar[
+    +_SCAN_ONCE_RESOLVED: contextvars.ContextVar[Optional[Dict[str, Path]]] = (
+    +    contextvars.ContextVar("_SCAN_ONCE_RESOLVED", default=None)
+    +)
+    +_SCAN_ONCE_TABLE_COLS: contextvars.ContextVar[
+    +    Optional[Dict[Tuple[int, str], Tuple[str, ...]]]
+    +] = contextvars.ContextVar("_SCAN_ONCE_TABLE_COLS", default=None)
+    @@ -5903,8 +6053,16 @@ def query(
+    -                cur = conn.execute(f'SELECT * FROM "{t}"')
+    -                col_names = [d[0] for d in cur.description]
+    +                if len(state_by_id) <= _SQLITE_IN_CHUNK_SIZE:
+    +                    id_list = tuple(state_by_id.keys())
+    +                    placeholders = ", ".join("?" for _ in id_list)
+    +                    cur = conn.execute(
+    +                        f'SELECT * FROM "{t}" WHERE id6 IN ({placeholders})',
+    +                        id_list,
+    +                    )
+    +                else:
+    +                    cur = conn.execute(f'SELECT * FROM "{t}"')
+    +                col_names = _table_columns(conn, t, cur)
+    ```
+    Test run (`python3 -m pytest tests/test_artifact_meta_read.py tests/test_artifact_meta_cache.py tests/test_artifact_meta_legacy.py tests/test_artifact_meta_loader_parity.py tests/test_artifact_meta_replay.py tests/test_metadata_single_owner.py tests/test_check_engine_warnings_perf.py`):
+    ```text
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    112 passed in 4.23s
+    ```
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: Paste `git diff agent_workflows/check_engine.py` for `_meta_records_with_fields` (pushdown filters, lexical deduplication under resolved roots while returning unresolved `abs_p`, `@repo/` segment checks, and companion staged overlay filtering) and `_is_record_excluded_dir` (lexical `relative_to` fast path), plus actual `python3 -m pytest tests/test_cutover_log_cli_creators_and_find.py tests/test_readers_check_engine.py tests/test_check_engine_warnings_perf.py` runner output proving zero `artifact_meta.read` calls inside `_meta_records_with_fields` and constant `O(1)` `Path.resolve()` counts across 5-record vs 50-record fixtures (including excluded dirs, ignored paths, and companion staged overlays).
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    Diff excerpt (`git diff agent_workflows/check_engine.py` for `_is_record_excluded_dir` and `_meta_records_with_fields`):
+    ```diff
+    --- a/agent_workflows/check_engine.py
+    +++ b/agent_workflows/check_engine.py
+    @@ -1202,5 +1202,20 @@ def _is_record_excluded_dir(path: Path, *bases: Optional[Path]) -> bool:
+    +    if ".." not in path.parts:
+    +        for base in bases:
+    +            if base is None:
+    +                continue
+    +            try:
+    +                rel_parts = path.relative_to(base).parts[:-1]
+    +                return any(
+    +                    part in layout.RECORD_SCAN_EXCLUDED_DIRS for part in rel_parts
+    +                )
+    +            except ValueError:
+    +                continue
+    @@ -5973,8 +6004,35 @@ def _meta_records_with_fields(
+         suffix: Optional[str] = None,
+         parent_dirs: Optional[FrozenSet[str]] = None,
+    +    status: Optional[str] = None,
+    +    id6s: Optional[Collection[str]] = None,
+    +    has_release_gate: bool = False,
+    +    from_backlog_ids: Optional[Collection[str]] = None,
+     ) -> List[Tuple[Path, Any]]:
+    ```
+    Resolves `records_root_res`, `scan_repo_res`, and `repo_root_res` once outside the row loop; builds `seen_paths` lexically under resolved roots while returning unresolved `abs_p`; checks `@repo/` and excluded/ignored segments lexically (honoring `DEFAULT_IGNORED_DIR_NAMES` for external records roots); applies `status`, `id6s`, `has_release_gate`, and `from_backlog_ids` consistently to companion staged overlays and suppresses overridden base records without per-row `Path.resolve()`.
+    Test run (`python3 -m pytest tests/test_cutover_log_cli_creators_and_find.py tests/test_readers_check_engine.py tests/test_check_engine_warnings_perf.py`):
+    ```text
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    68 passed in 4.60s
+    ```
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: Paste `git diff agent_workflows/check_engine.py` for `release_gate_warnings`, `graduated_closable_warnings`, `_from_backlog_carrier_index`, `_from_backlog_carrier_records`, `_carrier_state_is_executed`, `find_from_backlog_plans`, and `find_from_backlog_specs`, plus actual `python3 -m pytest tests/test_check_engine_release_gate.py tests/test_graduated_closable_warning.py tests/test_from_backlog_cardinality.py tests/test_readers_check_engine.py tests/test_check_engine_warnings_perf.py` runner output proving zero N+1 `artifact_meta.read` calls, scoped `item_ids` parity, empty `item_ids` short-circuiting, `.spec.md` terminal evaluation without re-reads, malformed/sentinel `from_backlog` rejection, and legacy pre-cutover fallback parity.
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    Diff summary (`agent_workflows/check_engine.py | 498 +++++++++++++++++++++++++++++++---------`): adds `_normalize_id6_filter`, `_from_backlog_carrier_records`, `_carrier_state_is_executed`; updates `_from_backlog_carrier_index(repo_root, *, backlog_ids=None)`, `find_from_backlog_plans`, and `find_from_backlog_specs` to push down `from_backlog_ids` while validating through `_meta_from_backlog`; updates `release_gate_warnings(repo_root, *, item_ids=None)` to query open release-gated backlog items first and then only linked `ipd` carriers; updates `graduated_closable_warnings(repo_root, *, item_ids=None)` to query `status="graduated"` backlog items via SQLite when `(records_root / "meta").is_dir()` (retaining `_backlog._iter_items` fallback when absent), evaluate `.spec.md` via `State.status == "implemented"` without re-reads, and compute `rel_carrier` lexically against `repo_root` / once-resolved `repo_root_res`.
+    Test run (`python3 -m pytest tests/test_check_engine_release_gate.py tests/test_graduated_closable_warning.py tests/test_from_backlog_cardinality.py tests/test_readers_check_engine.py tests/test_check_engine_warnings_perf.py`):
+    ```text
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    127 passed in 7.53s
+    ```
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: Paste `git diff agent_workflows/attention.py` for `_run_with_scan_once` and `_normalize_warning_rel_path`, plus actual `python3 -m pytest tests/test_attention.py tests/test_readers_attention.py tests/test_graduated_closable_warning.py tests/test_check_engine_warnings_perf.py` runner output proving selector-scoped `aw attention` passes only matched candidate backlog `item_ids` into `release_gate_warnings` and `graduated_closable_warnings`, short-circuits when none match, produces identical warning text, and executes zero per-item `Path.resolve()` calls in the warning post-filters.
   - Observed evidence:
-  - Result: pending
-- [ ] V-05 validates E-05
+    Diff excerpt (`git diff --stat agent_workflows/attention.py`: `agent_workflows/attention.py | 146 +++++++++++-`):
+    ```diff
+    --- a/agent_workflows/attention.py
+    +++ b/agent_workflows/attention.py
+    @@ -3816,6 +3816,58 @@ def _canonical_rel_posix_for_path(
+    +def _normalize_warning_rel_path(
+    +    raw_path: str,
+    +    repo_root: Path,
+    +    repo_root_res: Optional[Path],
+    +    records_root_res: Optional[Path] = None,
+    +    *,
+    +    records_root: Optional[Path] = None,
+    +) -> str:
+    @@ -5814,17 +5866,78 @@ def _run_with_scan_once(args, repo_root, check, ctx, type_filters) -> int:
+    -                gate_warnings = _ce.release_gate_warnings(repo_root)
+    +                if selectors_arg:
+    +                    open_blocker_ids = frozenset(...)
+    +                    if open_blocker_ids:
+    +                        gate_warnings = _ce.release_gate_warnings(
+    +                            repo_root, item_ids=open_blocker_ids
+    +                        )
+    +                else:
+    +                    gate_warnings = _ce.release_gate_warnings(repo_root)
+    ```
+    Same candidate scoping (`graduated_ids`) and lazy once-resolved `_get_warning_selected_rel_paths()` + `_normalize_warning_rel_path` post-filter applied to `graduated_closable_warnings`.
+    Test run (`python3 -m pytest tests/test_attention.py tests/test_readers_attention.py tests/test_graduated_closable_warning.py tests/test_check_engine_warnings_perf.py`):
+    ```text
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    120 passed in 8.80s
+    ```
+  - Result: pass
+- [x] V-05 validates E-05
   - Required evidence: Paste actual `python3 -m pytest tests/test_check_engine_warnings_perf.py` output (asserting `< 50 ms` ceiling), actual warm-cache live-repository timing and call-count output for `release_gate_warnings` and `graduated_closable_warnings` on `metastore` (confirming combined scoped wall-clock time is single-digit milliseconds well under `< 50 ms`, zero `artifact_meta.read` calls, zero `LIMIT 0` queries, and `O(1)` `Path.resolve()` calls per root) plus unscoped repository-wide timing, and the final summary from bare `python3 -m pytest`.
   - Observed evidence:
-  - Result: pending
+    1. Regression suite (`python3 -m pytest tests/test_check_engine_warnings_perf.py`):
+    ```text
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    14 passed in 3.37s
+    ```
+    2. Warm-cache live-repository timing and call counts (`.aw/state/index.db` rebuilt via `python3 -m agent_workflows index rebuild`, 3,733 valid artifacts, 0 invalid):
+    ```text
+    Live corpus: 3733 cached artifacts; all open gated=69; all graduated=33
+    metastore open_ids (0): []; metastore grad_ids (2): ['9jey5r', 'mt4ddz']
+    SCOPED metastore: gw=0.007 ms (0 warnings), cw=5.456 ms (0 warnings), total=5.463 ms
+      artifact_meta.read=0, LIMIT 0=0, Path.resolve=23, sql_stmts=8
+    SCOPED (2 open + 2 grad): gw=2.702 ms (0 warnings), cw=4.366 ms (0 warnings), total=7.068 ms
+      artifact_meta.read=0, LIMIT 0=0, Path.resolve=37, sql_stmts=13
+    UNSCOPED repo-wide: gw=36.783 ms (0 warnings), cw=10.725 ms (0 warnings), total=47.508 ms
+      artifact_meta.read=0, LIMIT 0=0, Path.resolve=37, sql_stmts=13
+    ```
+    3. Full repository test suite (`python3 -m agent_workflows suite`, running bare `python3 -m pytest`):
+    ```text
+    ============================== SLOW TESTS REPORT ===============================
+    WARNING: 1 test(s) exceeded 2s and are not listed in tests/slow_allowlist.txt:
+        3.36s  tests/test_notify_cli.py::test_listen_lifecycle_and_answering
+    3088 passed, 1 skipped, 11 warnings in 67.81s (0:01:07)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
