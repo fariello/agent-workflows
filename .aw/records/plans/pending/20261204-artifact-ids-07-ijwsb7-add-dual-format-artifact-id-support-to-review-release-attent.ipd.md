@@ -1,6 +1,6 @@
 ---
 id: ijwsb7
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/ijwsb7.jsonl; use `aw show ijwsb7`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add dual-format artifact ID support to review, release, attention, plan, and citation callees
@@ -9,7 +9,7 @@ status: to-review
 
 ## Concern
 
-Direct runtime callees of `check_engine`, `ipd_lint`, `attention`, and `completion` (`review_findings.py`, `reviews.py`, `ipd_set_plan.py`, `releases.py`, `attention.py`, `plans.py`, and `spec_citations.py`) still enforce six-character `ID6_RE` / `is_valid_id6` or hardcoded `[0-9a-z]{6}` checks that reject the current `MNCuVCu-CuVCuMN` artifact ID format (where `M` is an ASCII digit in `1-9`, `N` is an ASCII digit in `0-9`, `Cu` is a lowercase ASCII consonant excluding `l` (`bcdfghjkmnpqrstvwxyz`), and `V` is a lowercase ASCII vowel (`aeiou`), for example `43bim-tox82`, spec `2aqq1c` R1).
+Seven modules (`review_findings.py`, `reviews.py`, `ipd_set_plan.py`, `releases.py`, `attention.py`, `plans.py`, and `spec_citations.py`), which `check_engine`, `ipd_lint`, `attention`, and `completion` call directly or which back `aw attention` itself, still enforce six-character `ID6_RE` / `is_valid_id6` or hardcoded `[0-9a-z]{6}` checks that reject the current `MNCuVCu-CuVCuMN` artifact ID format (where `M` is an ASCII digit in `1-9`, `N` is an ASCII digit in `0-9`, `Cu` is a lowercase ASCII consonant excluding `l` (`bcdfghjkmnpqrstvwxyz`), and `V` is a lowercase ASCII vowel (`aeiou`), for example `43bim-tox82`, spec `2aqq1c` R1).
 
 ## Scope
 
@@ -25,24 +25,31 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Dual-format direct callees
 
-- [ ] E-01 Update `agent_workflows/review_findings.py`, `agent_workflows/reviews.py`, `agent_workflows/ipd_set_plan.py`, and `agent_workflows/plans.py` to accept both canonical artifact ID forms via `artifact_core.is_valid_artifact_id` (spec `2aqq1c` R1, R5.1-R5.3, AC-1):
+- [ ] E-01 Update `agent_workflows/review_findings.py`, `agent_workflows/reviews.py`, `agent_workflows/ipd_set_plan.py`, and `agent_workflows/plans.py` to accept both canonical artifact ID forms via `artifact_core.is_valid_artifact_id`, normalizing explicit lookup inputs with `artifact_core.normalize_artifact_id_lookup` (spec `2aqq1c` R1, R4.1, R5.1-R5.3, AC-1, AC-2):
   - `agent_workflows/review_findings.py`: replace `_core.ID6_RE.fullmatch` in `_cached_subject_review_files` (lines 948, 963) and `_cached_gate_review_in_reviews_table` (line 1181) with `_core.is_valid_artifact_id`.
-  - `agent_workflows/reviews.py`: replace `_core.ID6_RE.fullmatch` in `_resolve_selector_paths` (line 230, also normalizing explicit lookup tokens via `artifact_core.normalize_artifact_id_lookup` so compact `43BIMTOX82` resolves) and `record_review` (line 655) with `_core.is_valid_artifact_id`.
-  - `agent_workflows/ipd_set_plan.py`: replace `_core.is_valid_id6` in `_dep_tokens` (line 315) with `_core.is_valid_artifact_id`.
+  - `agent_workflows/reviews.py`: in `_resolve_selector_paths` (line 230), normalize the selector token with `artifact_core.normalize_artifact_id_lookup` and, when it returns a canonical ID, pass that canonical ID to `review_findings._cached_subject_review_files` (so compact `43BIMTOX82` resolves); pass the unmodified token to the `selectors.resolve_selectors` fallback. In `record_review` (line 655), the `subject` argument of `aw reviews record` is an explicit ID argument (spec `2aqq1c` R4.1): normalize it with `normalize_artifact_id_lookup`, refuse when the result is `None`, and use only the canonical result for `meta/<id>.jsonl` and the recorded event. Keep the refusal rule id `reviews-record.invalid-id6` unchanged, and change its message text from "expected 6 lowercase base36 characters" to name both accepted forms (for example `43bim-tox82` or a legacy six-character id6).
+  - `agent_workflows/ipd_set_plan.py`: replace `_core.is_valid_id6` in `_dep_tokens` (line 315) with `_core.is_valid_artifact_id`. The Order-range branch above it (`if "-" in tok`) already falls through for `43bim-tox82` because neither half is all digits; keep that behavior so a bare sibling `43bim-tox82` maps to its Order and is never read as a range.
   - `agent_workflows/plans.py`: replace `_core.is_valid_id6` in `_resolve_companion_state` (line 145) with `_core.is_valid_artifact_id`.
   - Depends on: none
   - Expected outcome: Review queries, `aw reviews record`, plan-set dependency graphs, and plan companion lookups resolve `43bim-tox82` and legacy six-character IDs identically while rejecting malformed IDs.
   - Execution state: pending
 
-- [ ] E-02 Update `agent_workflows/releases.py` (read sites only), `agent_workflows/attention.py`, and `agent_workflows/spec_citations.py` to accept both canonical artifact ID forms (spec `2aqq1c` R1, R4.1, R4.3, R5.1-R5.3, AC-1, AC-2):
-  - `agent_workflows/releases.py`: switch `_read_release_fields` (line 72), `_release_fields_from_state` (line 163), `_read_release_state` (line 224), `_read_artifact_state_for_path` (line 312), `resolve_release_outcome` (line 592, using `normalize_artifact_id_lookup` / `is_valid_artifact_id` instead of `ID6_RE.match`), and `_declared_blocks_release` (line 919) to `artifact_core.is_valid_artifact_id` (leaving `_create_release_preview` minting for `s2hrcv`).
-  - `agent_workflows/attention.py`: switch `_scan_db_first` (line 1302), `_add` (line 4470), `_extract_dependency_id6s` (line 4480), and `_run_with_scan_once` (lines 7520, 7574) from `core.ID6_RE.fullmatch` / `core.is_valid_id6` to `core.is_valid_artifact_id`; replace `_ID6_IN_NAME_RE = re.compile(r"-([0-9a-z]{6})-")` (line 4402) with `artifact_naming.parse_clustered_prefix` or `re.compile(rf"-({core.ARTIFACT_ID_PATTERN})-", re.ASCII)` so `43bim-tox82` is never truncated at its internal hyphen.
-  - `agent_workflows/spec_citations.py`: replace local `_ID6_RE = re.compile(r"\b([a-z0-9]{6})\b")` (line 67) and `core.is_valid_id6` in `stale_spec_anchors` (lines 220, 267, 307, 319, 338, 343, 350) with `artifact_core.is_valid_artifact_id` and `artifact_core.iter_artifact_ids_in_text` so code/docstring/comment references to `43bim-tox82` specs are tracked without false-matching unbroken hex strings.
+- [ ] E-02 Update `agent_workflows/releases.py` (read sites only), `agent_workflows/attention.py`, and `agent_workflows/spec_citations.py` to accept both canonical artifact ID forms (spec `2aqq1c` R1, R4.1, R4.2, R4.3, R5.1-R5.3, AC-1, AC-2):
+  - `agent_workflows/releases.py`: switch `_read_release_fields` (line 72), `_release_fields_from_state` (line 163), `_read_release_state` (line 224), `_read_artifact_state_for_path` (line 312), `resolve_release_outcome` (line 592, replacing `ID6_RE.match` with `is_valid_artifact_id` and NOT normalizing: its input is a stored `Blocks-Release` typed reference, which spec `2aqq1c` R4.2 requires in canonical form, so a non-canonical stored value such as `43BIMTOX82` must stay unresolved and remain reportable by `aw check`), and `_declared_blocks_release` (line 919) to `artifact_core.is_valid_artifact_id` (leaving `_create_release_preview` minting for `s2hrcv`).
+  - `agent_workflows/attention.py`: in `_scan_db_first` (line 1302), the token is an explicit `aw attention` selector (spec `2aqq1c` R4.1), so replace `core.ID6_RE.fullmatch(tok_low)` with `core.normalize_artifact_id_lookup(tok)` and add the canonical result (not `tok_low`) to `matched_ids` when it is not `None`. Switch `_extract_dependency_id6s` (its nested `_add` at line 4470 and its gate-ref check at line 4480), and `_run_with_scan_once` (lines 7520, 7574) from `core.ID6_RE.fullmatch` / `core.is_valid_id6` to `core.is_valid_artifact_id`; replace the `_ID6_IN_NAME_RE = re.compile(r"-([0-9a-z]{6})-")` (line 4402) search on a gate ref by first reading the ID from the ref's basename with `artifact_naming.identity_parts` (the one filename-grammar reader, which `k4c3jb` makes dual-format; `attention._extract_identity_parts` already uses it per the "no private grammar" ruling), and fall back to `re.compile(rf"-({core.ARTIFACT_ID_PATTERN})-", re.ASCII)` only when the basename is not a clustered name, so `43bim-tox82` is never truncated at its internal hyphen.
+  - `agent_workflows/spec_citations.py`: in `stale_spec_anchors`, replace `core.is_valid_id6(raw_id)` (line 220) with `artifact_core.is_valid_artifact_id`, and replace every `_ID6_RE.findall(...)` call (lines 267, 307, 319, 338, 343, 350) with `artifact_core.iter_artifact_ids_in_text(...)`; then remove the local `_ID6_RE = re.compile(r"\b([a-z0-9]{6})\b")` (line 67). In `_find_anchors_on_line`, wrap each interpolated spec ID in `re.escape` so the regex is built from the ID as literal text whatever its form. Result: code, docstring, and comment references to `43bim-tox82` specs are tracked, and unbroken 10-character hex strings are not matched as current-format IDs.
   - Depends on: E-01
   - Expected outcome: `aw attention`, release resolution, and spec-citation staleness checks handle mixed-format `43bim-tox82` and `id6` repositories cleanly.
   - Execution state: pending
 
-- [ ] E-03 Add behavioral core tests in `tests/test_artifact_id_callees.py` (`pytestmark = pytest.mark.core`, fast in-process, zero `inspect`/`ast` checks per `GUIDING_PRINCIPLES.md` P16) covering mixed-format `43bim-tox82` and legacy `id6` records across `review_findings`, `reviews`, `ipd_set_plan`, `releases` (reads and `resolve_release_outcome`), `attention` (DB-first scan, dependency extraction, filename ID extraction), `plans`, and `spec_citations.stale_spec_anchors`, plus rejection of malformed IDs (`03bim-tox82`, `43lim-tox82`, `43BIM-TOX82`, trailing newline) (spec `2aqq1c` R1, R4.1, R4.3, R5.1-R5.3, AC-1, AC-2).
+- [ ] E-03 Add behavioral core tests in `tests/test_artifact_id_callees.py` (`pytestmark = pytest.mark.core`, fast in-process, zero `inspect`/`ast` checks per `GUIDING_PRINCIPLES.md` P16) covering mixed-format `43bim-tox82` and legacy `id6` records across `review_findings`, `reviews`, `ipd_set_plan`, `releases` (reads and `resolve_release_outcome`), `attention` (DB-first scan, dependency extraction, filename ID extraction), `plans`, and `spec_citations.stale_spec_anchors`. Cover these distinct cases:
+  - `attention._scan_db_first` adds the canonical `43bim-tox82` to its matched IDs for a `43BIMTOX82` selector token.
+  - Validation sites that read stored IDs (`review_findings`, `ipd_set_plan._dep_tokens`, `releases` reads and `resolve_release_outcome`, `attention._extract_dependency_id6s` and `_run_with_scan_once`, `plans._resolve_companion_state`, `spec_citations`) reject `03bim-tox82`, `43lim-tox82`, `43BIM-TOX82`, `43bimtox82`, and `43bim-tox82\n`.
+  - Explicit lookup sites (`reviews._resolve_selector_paths` and `reviews.record_review`) accept `43BIMTOX82` and `43BIM-TOX82` after normalization to `43bim-tox82`, write or read only `meta/43bim-tox82.jsonl`, and refuse `03bim-tox82`, `43lim-tox82`, and `43bim-tox82\n` with rule `reviews-record.invalid-id6` and the updated message.
+  - `ipd_set_plan._dep_tokens` maps a bare sibling `43bim-tox82` to its Order and does not treat it as an Order range.
+  - `attention` extracts the whole `43bim-tox82` from a hyphenated clustered filename in a gate ref.
+  - `spec_citations.stale_spec_anchors` reports a stale anchor citing a `43bim-tox82` spec and ignores the unbroken hex string `43badcab82`.
+  - (spec `2aqq1c` R1, R4.1, R4.2, R4.3, R5.1-R5.3, AC-1, AC-2)
   - Depends on: E-02
   - Expected outcome: All tests in `tests/test_artifact_id_callees.py` pass deterministically under the `core` tier.
   - Execution state: pending
@@ -54,7 +61,8 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Project conventions discovered (Step 0)
 
-- `agent_workflows/attention.py::_ID6_IN_NAME_RE` matches `-([0-9a-z]{6})-`, which splits hyphenated `MNCuVCu-CuVCuMN` IDs; replacing it with `ARTIFACT_ID_PATTERN` (`re.ASCII`) or `parse_clustered_prefix` preserves the full `43bim-tox82` token.
+- `agent_workflows/attention.py::_ID6_IN_NAME_RE` matches `-([0-9a-z]{6})-`, which splits hyphenated `MNCuVCu-CuVCuMN` IDs; reading the basename with `artifact_naming.identity_parts`, with an `ARTIFACT_ID_PATTERN` (`re.ASCII`) fallback, preserves the full `43bim-tox82` token.
+- Explicit lookup inputs (spec `2aqq1c` R4.1) are normalized with `normalize_artifact_id_lookup`: the `aw reviews record` subject, review selectors, and `aw attention` selector tokens. Stored values (mirror IDs, `Blocks-Release`, `Item-Dependencies`, gate refs, cited spec IDs) are validated with `is_valid_artifact_id` and never normalized, because spec `2aqq1c` R4.2 requires them in canonical form.
 - `agent_workflows/releases.py` owns both read paths (updated here) and `_create_release_preview` minting (deferred to Order 15 `s2hrcv` once the allocator lands in Order 13 `ffuujj`).
 - `agent_workflows/spec_citations.py` extracts spec IDs from Python docstrings and comments via `_ID6_RE`; switching to `artifact_core.iter_artifact_ids_in_text` avoids matching 10-character hex hashes.
 
@@ -91,7 +99,7 @@ flowchart TD
 
 ## Required tests / validation
 
-- `python3 -m pytest -v tests/test_artifact_id_callees.py tests/test_attention.py tests/test_releases.py tests/test_readers_review_modules.py`
+- `python3 -m pytest -v tests/test_artifact_id_callees.py tests/test_attention.py tests/test_releases.py tests/test_readers_review_modules.py tests/test_ipd_set_plan.py tests/test_spec_citation_anchors.py tests/test_reviews_record_walkthrough_new.py tests/test_review_findings_gate.py` (the last four are existing regression suites for `ipd_set_plan`, `spec_citations`, `reviews.record_review`, and `review_findings`; `tests/test_ipd_set_plan.py` and `tests/test_spec_citation_anchors.py` carry no `core` marker, so bare `python3 -m pytest` does not run them)
 - `ruff check` and `ruff format --check` on `agent_workflows/review_findings.py`, `agent_workflows/reviews.py`, `agent_workflows/ipd_set_plan.py`, `agent_workflows/releases.py`, `agent_workflows/attention.py`, `agent_workflows/plans.py`, `agent_workflows/spec_citations.py`, and `tests/test_artifact_id_callees.py`
 - `python3 -m mypy agent_workflows`
 - `aw check-local-leaks`
@@ -99,7 +107,8 @@ flowchart TD
 
 ## Spec / documentation sync
 
-- Spec and CLI help updates are owned by Order 16 (`lgh4yc`).
+- No spec edit in this plan. Spec `2aqq1c` already states the behavior implemented here (R1, R4.1-R4.3, R5.1-R5.3). Standing-spec and `aw migrate artifact-ids` help updates are owned by Order 16 (`lgh4yc`).
+- The one user-visible text change is the `reviews-record.invalid-id6` refusal message in `agent_workflows/reviews.py::record_review`, updated in E-01. The `aw reviews record` argument help in `agent_workflows/cli.py` ("The id6 of the reviewed plan or spec") stays unchanged: `id6` remains the compatibility name for the identifier field (spec `2aqq1c` R1), and `cli.py` is outside this plan's `scope_paths`.
 
 ## Open questions
 
@@ -110,12 +119,12 @@ None blocking.
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result (which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: paste passing test nodes from `tests/test_artifact_id_callees.py` and `tests/test_readers_review_modules.py` proving `review_findings`, `reviews` (including compact `43BIMTOX82` selector lookup), `ipd_set_plan._dep_tokens`, and `plans._resolve_companion_state` accept `43bim-tox82` and legacy `id6` while rejecting malformed IDs (spec `2aqq1c` R1, R5.1-R5.3, AC-1).
+  - Required evidence: paste passing test nodes from `tests/test_artifact_id_callees.py` proving `review_findings`, `reviews` (compact `43BIMTOX82` selector lookup, and `record_review` writing only `meta/43bim-tox82.jsonl` for a compact subject and refusing a malformed one with the updated message), `ipd_set_plan._dep_tokens` (bare sibling `43bim-tox82` mapped to its Order), and `plans._resolve_companion_state` accept `43bim-tox82` and legacy `id6` while rejecting malformed stored IDs; plus the passing summary lines of `tests/test_readers_review_modules.py`, `tests/test_ipd_set_plan.py`, `tests/test_reviews_record_walkthrough_new.py`, and `tests/test_review_findings_gate.py` (spec `2aqq1c` R1, R4.1, R5.1-R5.3, AC-1, AC-2).
   - Observed evidence:
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: paste passing output from `python3 -m pytest -v tests/test_attention.py tests/test_releases.py` plus test nodes in `tests/test_artifact_id_callees.py` proving `releases` reads/`resolve_release_outcome`, `attention` (`_scan_db_first`, `_ID6_IN_NAME_RE`, `_extract_dependency_id6s`), and `spec_citations.stale_spec_anchors` handle `43bim-tox82` and legacy `id6` cleanly (spec `2aqq1c` R1, R4.1, R4.3, R5.1-R5.3, AC-1, AC-2).
+  - Required evidence: paste passing output from `python3 -m pytest -v tests/test_attention.py tests/test_releases.py tests/test_spec_citation_anchors.py` plus test nodes in `tests/test_artifact_id_callees.py` proving `releases` reads and `resolve_release_outcome` (resolves stored `43bim-tox82`, leaves stored `43BIMTOX82` unresolved), `attention` (`_scan_db_first` with a compact `43BIMTOX82` selector, the replaced `_ID6_IN_NAME_RE` filename extraction, `_extract_dependency_id6s`), and `spec_citations.stale_spec_anchors` (stale `43bim-tox82` anchor reported, `43badcab82` ignored) handle `43bim-tox82` and legacy `id6` (spec `2aqq1c` R1, R4.2, R4.3, R5.1-R5.3, AC-1, AC-2).
   - Observed evidence:
   - Result: pending
 
