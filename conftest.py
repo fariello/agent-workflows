@@ -404,6 +404,12 @@ os.environ.pop("GIT_COMMITTER_EMAIL", None)
 # sandbox would be bypassed by the outer turn's value.
 os.environ.pop("AW_CONFIG_DIR", None)
 
+# rryabb (z6wodh) E-03: scrub driver self-restart variables at the pytest session boundary
+# so tests never inherit AW_DRIVER_RESTART or a stale AW_INVOCATION_START_WALL from an
+# outer restarted driver or shell.
+os.environ.pop("AW_DRIVER_RESTART", None)
+os.environ.pop("AW_INVOCATION_START_WALL", None)
+
 # Scrub CI / AW_NONINTERACTIVE at the session boundary so tests that exercise interactive
 # prompt machinery (e.g. `--interactive`, completion installation offers, confirmation prompts)
 # are not forced into unattended non-interactive mode by the ambient CI runner environment.
@@ -471,11 +477,15 @@ def _restore_home_sandbox():
     """Re-point AW_HOME/XDG_CONFIG_HOME/XDG_DATA_HOME at the session sandbox around every test."""
     os.environ.update(_SANDBOX_ENV)
     os.environ.pop("AW_CONFIG_DIR", None)
+    os.environ.pop("AW_DRIVER_RESTART", None)
+    os.environ.pop("AW_INVOCATION_START_WALL", None)
     for _zellij_key in ("ZELLIJ", "ZELLIJ_SESSION_NAME", "ZELLIJ_PANE_ID"):
         os.environ.pop(_zellij_key, None)
     yield
     os.environ.update(_SANDBOX_ENV)
     os.environ.pop("AW_CONFIG_DIR", None)
+    os.environ.pop("AW_DRIVER_RESTART", None)
+    os.environ.pop("AW_INVOCATION_START_WALL", None)
     for _zellij_key in ("ZELLIJ", "ZELLIJ_SESSION_NAME", "ZELLIJ_PANE_ID"):
         os.environ.pop(_zellij_key, None)
     for _xdg_key in ("XDG_CONFIG_HOME", "XDG_DATA_HOME"):

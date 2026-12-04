@@ -3003,6 +3003,7 @@ def run_opencode(
     from agent_workflows import ipd_lifecycle
 
     child_env = pinned_child_env()
+    runner_shared.scrub_driver_restart_env(child_env)
     # vl3pvt: OpenCode v2 dropped `run --dir` and resolves its workspace from `$PWD` before
     # `getcwd()`. `pinned_child_env()` copies the driver's environment (whose `$PWD` points at the
     # main checkout), so a lane turn spawned with `cwd=agent_dir` would bind its session and shell
@@ -5612,7 +5613,9 @@ def extract_profile_clause(argv: list[str]) -> tuple[list[str], str | None]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    script_start_mono, invocation_start_wall = runner_shared.resolve_invocation_start()
+    script_start_mono, invocation_start_wall = runner_shared.resolve_invocation_start(
+        require_restart_env=True
+    )
     if argv is None:
         argv = sys.argv[1:]
     from agent_workflows import term as _term_stdio

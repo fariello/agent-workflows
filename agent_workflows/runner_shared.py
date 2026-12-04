@@ -28739,8 +28739,10 @@ def run_attended_turn(
 
     _rs.pause_active_statusline()
     started_mono = time.monotonic()
+    child_env = att.child_env(extra_env)
+    scrub_driver_restart_env(child_env)
     try:
-        rc = att.run_interactive_session(argv, cwd=cwd, env=att.child_env(extra_env))
+        rc = att.run_interactive_session(argv, cwd=cwd, env=child_env)
     finally:
         _rs.resume_active_statusline()
     duration_s = round(max(0.0, time.monotonic() - started_mono), 3)
@@ -45383,20 +45385,40 @@ def _utc_iso_from_epoch(epoch_seconds: float) -> str:
     )
 
 
+DRIVER_RESTART_ENV_VARS: tuple[str, ...] = (
+    "AW_DRIVER_RESTART",
+    "AW_INVOCATION_START_WALL",
+)
+
+
+def scrub_driver_restart_env(env: MutableMapping[str, str]) -> None:
+    """Remove driver self-restart environment variables from ``env`` in place."""
+    for key in DRIVER_RESTART_ENV_VARS:
+        env.pop(key, None)
+
+
 def resolve_invocation_start(
     env: Mapping[str, str] | None = None,
+    *,
+    require_restart_env: bool = False,
 ) -> tuple[float, float]:
     """Return ``(monotonic, wall_epoch)`` representing when this runner command started.
 
     Resolution order:
     1. ``AW_INVOCATION_START_WALL`` from ``env`` (preserves elapsed time across
-       ``restart_on_new_code_if_needed`` reloads).
+       ``restart_on_new_code_if_needed`` reloads). When ``require_restart_env`` is
+       ``True``, ``AW_INVOCATION_START_WALL`` is read only if ``AW_DRIVER_RESTART``
+       is also set to a non-empty value.
     2. Entry timestamp captured by ``agent_workflows.cli.main`` when invoked through
        the CLI (only when ``env`` is ``None`` and ``cli`` is already imported).
     3. Current ``(time.monotonic(), time.time())``.
     """
     source = os.environ if env is None else env
-    raw = source.get("AW_INVOCATION_START_WALL")
+    raw = (
+        source.get("AW_INVOCATION_START_WALL")
+        if (not require_restart_env or source.get("AW_DRIVER_RESTART"))
+        else None
+    )
     now_mono = time.monotonic()
     now_wall = time.time()
     if raw:
@@ -45633,7 +45655,7 @@ def track_startup_timings(
     start_wall: float | None = None,
 ) -> Iterator[StartupLatencyTracker]:
     """Install a scoped :class:`StartupLatencyTracker` and self-unwrapping stdio proxies."""
-    resolved_mono, resolved_wall = resolve_invocation_start()
+    resolved_mono, resolved_wall = resolve_invocation_start(require_restart_env=True)
     tracker = StartupLatencyTracker(
         invocation_kind=invocation_kind,
         start_mono=resolved_mono if start_mono is None else start_mono,
