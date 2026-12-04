@@ -428,7 +428,7 @@ class SetOutcomeTests(unittest.TestCase):
             self.research, self.id6, "adopted", ["pln001", "spc002"]
         )
         self.assertIsNone(err)
-        self.assertEqual(target, self.doc)
+        self.assertEqual(target.resolve(), self.doc.resolve())
         self.assertIn("outcome: not-frontmatter", new_text)
         self.assertEqual(
             before.split("---", 2)[2], new_text.split("---", 2)[2], "body changed"

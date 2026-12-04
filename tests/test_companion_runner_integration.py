@@ -942,7 +942,8 @@ class CompanionPromptPurityTests(unittest.TestCase):
                     encoding="utf-8",
                 )
                 spec_rel_logical = (
-                    ".aw/records/" + spec_src.relative_to(records_root).as_posix()
+                    ".aw/records/"
+                    + spec_src.resolve().relative_to(records_root.resolve()).as_posix()
                 )
                 spec_item = {
                     "position": 2,

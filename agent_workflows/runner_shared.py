@@ -34559,7 +34559,7 @@ def handle_review_orchestrator_readiness(
     repo = Path(state.get("repo", "."))
     plan_file: Path | None = None
     try:
-        rel = plan_path.relative_to(repo)
+        rel = plan_path.resolve().relative_to(repo.resolve())
         candidate = tree / rel
         if candidate.is_file():
             plan_file = candidate
@@ -57857,7 +57857,9 @@ def _read_lane_companion_log(
     if len(raw_bytes) > max_bytes:
         return "error", f"companion-log-too-large:{len(raw_bytes)}>{max_bytes}"
     try:
-        return "present", raw_bytes.decode("utf-8", errors="strict")
+        return "present", raw_bytes.decode("utf-8", errors="strict").replace(
+            "\r\n", "\n"
+        )
     except UnicodeDecodeError:
         return "error", "companion-log-invalid-utf8"
 

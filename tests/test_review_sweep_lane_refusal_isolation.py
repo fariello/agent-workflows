@@ -229,10 +229,8 @@ def test_deferred_review_is_parked_next_review_lands_and_retry_integrates(
     }
 
     # Dirty plan 1 in main so Review 1 hits dirty_tree_overlap -> merge-retry.
-    original_plan1 = plans[0].read_text(encoding="utf-8")
-    plans[0].write_text(
-        original_plan1 + "\n<!-- dirty local edit -->\n", encoding="utf-8"
-    )
+    original_plan1_bytes = plans[0].read_bytes()
+    plans[0].write_bytes(original_plan1_bytes + b"\n<!-- dirty local edit -->\n")
 
     def run(item: dict[str, Any]) -> None:
         with (
@@ -265,7 +263,7 @@ def test_deferred_review_is_parked_next_review_lands_and_retry_integrates(
 
     # 3. Once main's dirty edit on plan 1 is cleared, retry integrates Review 1 from parked branch
     #    and deletes the temporary parked branch.
-    plans[0].write_text(original_plan1, encoding="utf-8")
+    plans[0].write_bytes(original_plan1_bytes)
     with coordinator_role():
         results = driver.retry_deferred_integrations(run_dir, state)
     assert any(

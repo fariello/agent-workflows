@@ -2451,3 +2451,39 @@ def test_runner_main_captures_unexpected_failure_to_crash_log_without_raw_traceb
     updated_state = json.loads((run_dir / "state.json").read_text(encoding="utf-8"))
     assert updated_state["unexpected_failure"]["error_type"] == "ValueError"
     assert updated_state["unexpected_failure"]["crash_log"] == str(crash_log)
+
+
+def test_read_lane_companion_log_normalizes_crlf_blob(tmp_path: Path) -> None:
+    """Windows git blobs with CRLF line endings normalize to LF for canonical JSONL replay."""
+    repo = _create_test_repo(tmp_path)
+    attempt_branch = "aw/lane/crlf01/attempt-1"
+    backlog_rel = (
+        ".aw/records/backlog/open/20261121-crlf01-01-crlf01-crlf-log.backlog.md"
+    )
+    log_rel = ".aw/records/meta/crlf01.jsonl"
+
+    def _populate_lane(wt: Path) -> None:
+        _write_open_backlog(
+            wt,
+            "crlf01",
+            rel=backlog_rel,
+            summary="CRLF companion log regression",
+            blocks_release="next",
+        )
+        log_path = wt / log_rel
+        lf_bytes = log_path.read_bytes()
+        crlf_bytes = lf_bytes.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+        log_path.write_bytes(crlf_bytes)
+
+    _commit_on_lane_branch(repo, tmp_path, attempt_branch, _populate_lane)
+
+    status, payload = runner_shared._read_lane_companion_log(
+        repo, attempt_branch, log_rel
+    )
+    assert status == "present"
+    assert "\r" not in payload
+    from agent_workflows import artifact_meta as _meta
+
+    lines = [ln for ln in payload.splitlines(keepends=True) if ln.strip()]
+    state, _, _, _ = _meta.replay("crlf01", "backlog", lines)
+    assert state.id6 == "crlf01"
