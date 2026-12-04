@@ -1,6 +1,6 @@
 ---
 id: ywl7uc
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/ywl7uc.jsonl; use `aw show ywl7uc`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix companion and AW_HOME core storage context placement switch and git_mv bugs
