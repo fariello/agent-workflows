@@ -216,3 +216,93 @@ None.
 |---|---|---|---|---|---|
 | D-4 | Should bare/flag-only `aw exec` or `aw plan` synthesize `"all"` as a default selector, and should `agy_runipd.initialize_run` freeze a `"launch_profile"` key in `host_options`? | Forward `tail` verbatim on `aw exec` and `aw plan`/`grad`/`graduate` (requiring an explicit selector, while `aw review`/`rev` keeps its `"reviews"` default); omit `"launch_profile"` from `agy_runipd` `host_options`. | Synthesize `"all"` on bare `aw exec` (rejected: `expand_selectors("all")` includes `to-review` plans, causing `--action execute` refusal, and risks accidental whole-repo execution); add `"launch_profile"` to `agy_runipd` `host_options` (rejected: breaks `tests/test_runner_shared.py:2389` and `agy_runipd.write_report` has no `render_launch_identity`). | `agent_workflows/runner_shared.py:18281-18333`; `agent_workflows/agy_runipd.py:2290`; `tests/test_runner_shared.py:2389`. | yes |
 | D-5 | Under the maintainer's `OQ-02` ruling ("Add a prerequisite child plan (or expand xocj8i)"), should the `agy` dispatch adapter be added as `E-06` inside `xocj8i` or as a separate new child IPD? | Expand `xocj8i` with `E-06`/`V-06` (placing shared `extract_profile_clause` in `runner_shared.py` and wiring `agy_runipd.py` + `run_dispatch.py`). | Create a new unreviewed child IPD and edit orchestrator `lmlji2` during `xocj8i`'s review lane (rejected: mutates a sibling plan outside `xocj8i`'s lane and delays `xocj8i` approval behind an extra review cycle, whereas `agy_runipd.py` already imports `runner_profiles` and the adapter fits in one focused E-item). | 2026-11-27 maintainer ruling on `03-xocj8i-a1-q-agy-dispatch-adapter-scope`; `agent_workflows/agy_runipd.py:658,5104-5126`; `agent_workflows/runner_shared.py:5345-5360`. | yes |
+
+
+## Round 3
+
+This re-review ran in an isolated review-sweep lane worktree (`review-sweep-run-20261204T173856Z-3292167`) after `xocj8i` was demoted from `approved` to `to-review` (`stale-review` following `m0001` metadata-v2 cutover commit `5079765c0` and runner updates including `0bac20376`). The target plan `.aw/records/plans/pending/20261122-cliverbs-03-xocj8i-add-verb-first-top-level-cli-commands-review-exec-grad-appro.ipd.md` was committed and clean, so the pre-review snapshot commit was skipped. Before edits, `aw ipd lint --phase author --agent` returned `clean` (`exit: 0`, `error: 0`, `warning: 0`, advisory `IPD-Z603`). The review inspected `.aw/records/meta/xocj8i.jsonl`, Set `cliverbs` orchestrator `lmlji2`, reviewed siblings `m7jcis` (Order 01) and `p06t7i` (Order 02), reviewed prerequisite `e36q6r`, spec `ogd2nv`, backlog items `2hssxe` and `pqqqzf`, executed plans `55tt85` and `cxxmyv`, `agent_workflows/run_dispatch.py`, `agent_workflows/agy_runipd.py`, `agent_workflows/runner_shared.py`, `agent_workflows/cli.py`, `agent_workflows/completion.py`, `agent_workflows/command_surface.py`, `agent_workflows/status_set.py`, `tests/conformance_matrix.py`, `tests/test_oc_runipd.py`, `tests/test_agy_runipd_cli.py`, `tests/test_runner_shared.py`, `tests/test_review_perf_and_agy_defaults.py`, `tests/test_completion.py`, and `tests/test_usage_refusal_agent_record.py`.
+
+### Step T
+
+1. Yes; introduces four top-level public CLI commands (`review`/`rev`, `exec`, `plan`/`grad`/`graduate`, `approve`), native `as <profile>` / `runner_profiles.resolve` support in `agy_runipd.py`, `--action execute` enablement, completions, command declarations, docs, and `CHANGELOG.md`.
+2. Yes; `aw approve` enforces `ogd2nv` R-16 human approval attestation (`--by-human` + `--message` vs TTY auto-attestation), and `E-06` touches `agy_runipd.py` verification and profile resolution.
+3. Large; 6 E-items across 3 task groups touching 15 work `scope_paths` and coordinating Set `cliverbs` and Set `selectors`.
+4. Yes; `scope_paths` in `.aw/records/meta/xocj8i.jsonl` declares every edited path (plus `tests/test_review_perf_and_agy_defaults.py` is run read-only for validation).
+5. Yes; a dead prerequisite STOP check (`selectors.SELECTOR_FLAG_SPELLINGS`), mismatched `_dispatch_agy` / `m7jcis` assumptions, or an unupdated `enforce_requested_action` illegality check would halt or break execution.
+
+AW-TIER: complex
+
+### Step R1
+
+- Checked: `agent_workflows/run_dispatch.py:79-168` (`_dispatch_opencode`, `_dispatch_agy`, `RUNNER_ADAPTERS`), `agent_workflows/completion.py:266-399,1594-1645` (`_attach_delegated_subtrees`, `_is_status_position`), `agent_workflows/runner_shared.py:40257-40258,41149-41233` (`ACTION_CHOICES`, `ACTION_IMPLEMENTED`, `enforce_requested_action`), `agent_workflows/agy_runipd.py:2198-2260`, `tests/test_review_perf_and_agy_defaults.py:252-273`, `tests/test_runner_shared.py:2404-2440`, `tests/test_oc_runipd.py:5680`, `tests/conformance_matrix.py:531-590`, reviewed `m7jcis` E-04(d)/E-05, and reviewed `e36q6r` E-04.
+- Found `BLOCKER` cross-plan drift in `E-03 (3)` and `Approval and execution gate`: `e36q6r` E-04 explicitly forbids creating `selectors.SELECTOR_FLAG_SPELLINGS` because `completion.py::_attach_delegated_subtrees` already introspects `oc_runipd.build_parser()` and `agy_runipd.build_parser()`; `xocj8i`'s gate had `if ... selectors.SELECTOR_FLAG_SPELLINGS are absent at execution time, STOP and report`, which would unconditionally abort execution (`PR-010`).
+- Found `HIGH` post-`0bac20376` drift in `E-06 (3)-(4)`: `run_dispatch.RUNNER_ADAPTERS` ALREADY registers `"agy": _dispatch_agy` (with a model-only `as <profile>` shim, pinned by `tests/test_review_perf_and_agy_defaults.py:252`), and `m7jcis` E-04(d) was already updated to test both `oc` and `agy` via patched `RUNNER_ADAPTERS` (`PR-011`).
+- Found `HIGH` implementation details in `runner_shared.py::enforce_requested_action:41192-41195` (`illegal` checks `derived != action` before `ACTION_IMPLEMENTED`, so `"orchestrate"` requires updating that comprehension) and `agy_runipd.py::initialize_run:2229-2232` (explicit `cli_model` > `resolved.model` > `agy_models.resolve_agy_default_model()` precedence) (`PR-012`).
+- Found `tests/conformance_matrix.py` uses `MUTATION_EXEMPTION_REGISTRY` for mutation leaves (`run as`, `run ipd`, `set`) and `REQUIRED_LEAVES` is unaffected (`PR-013`).
+- Found stale `cxxmyv` future tense, deleted `.aw/system/cutover/metastore-docs.cutover.patch` citation, and legacy `- Scope-Paths:`/`- Status:` bullet references (`PR-014`).
+
+### Step R2
+
+- Checked: `6/6` E/V bijection (`E-01..E-06`/`V-01..V-06`), dependency DAG (`E-06 -> E-01 -> E-02 -> E-03 -> E-04 -> E-05`), `item_dependencies: [executed:e36q6r, executed:m7jcis, executed:p06t7i]`, qualified `ogd2nv` citations, carrier validity (`2hssxe`, `pqqqzf`), runtime-demonstration reachability (fixed dead `SELECTOR_FLAG_SPELLINGS` STOP condition), and execution gate contract.
+
+### Step R3
+
+- Checked (full form, `complex` tier): `aw approve` enforces `ogd2nv` R-16 (`--by-human` + non-empty `--message` on non-TTY/`--agent`/`--json`; TTY auto-attestation preserving `plan_readiness.approval_refusals`, `9ifwdx`, and `55tt85`); `aw exec` and `aw plan` require explicit selectors; `agy_runipd.py` resolves profiles once pre-run and refuses `as <profile>` on non-`start` subcommands.
+
+### Step R4
+
+- Checked: `_dispatch_agy` simplification matches `_dispatch_opencode` cleanly (`RESOLUTION IS NOT DUPLICATED HERE`), `_attach_delegated_subtrees` keeps one single source of truth for delegated `REMAINDER` flags (`d2e6a99cb`), `enforce_requested_action` allows `("execute", "orchestrate")` cleanly while refusing non-approved items, and `Spec / documentation sync` accurately records `ogd2nv` R-15 deferral to `2hssxe`.
+
+### Step R5
+
+- Checked through all eight personas (`.aw/system/workflows/release-review/00-run-protocol.md#Review mindset: the eight reviewer personas`): QA/QC & Testing/regression (caught dead `SELECTOR_FLAG_SPELLINGS` STOP condition, `_dispatch_agy` + `test_review_perf_and_agy_defaults.py` parity, `enforce_requested_action` `illegal` comprehension, and `MUTATION_EXEMPTION_REGISTRY`), Architect & Software engineer (single-source completion introspection via `_attach_delegated_subtrees` and keeping `_dispatch_agy` name), UI/UX / Power user / Novice (uniform verb-first commands + `--host`/`--as` completion + safe bare `aw exec`/`aw plan` refusal), and Stakeholder (both 2026-11-27 maintainer rulings preserved intact).
+
+### Step R6
+
+- Checked: 6 E-items across 3 task groups and 15 work `scope_paths` (advisory `IPD-Z603`). Keeps the maintainer-authorized `E-06` (`agy` native `as <profile>` parity) alongside the four thin verb-first commands and their required mirror updates. No split recommended.
+
+### Step R7
+
+- Checked: full cross-plan alignment across Set `cliverbs` (`lmlji2`, reviewed `m7jcis`, reviewed `p06t7i`, `xocj8i`) and prerequisite Set `selectors` (`e36q6r`, `mnlaoa`, `bzsoai`). Eliminated both cross-plan contradictions with reviewed `m7jcis` E-04(d)/E-05 (`_dispatch_agy`) and reviewed `e36q6r` E-04 (`_attach_delegated_subtrees` vs forbidden `SELECTOR_FLAG_SPELLINGS`).
+
+### Step S5
+
+- Checked: `OQ-01` and `OQ-02` remain validly resolved by the maintainer (2026-11-27). Zero open or human-decision questions remain; outcome JSON records `{"questions": []}`.
+
+### Pass 2
+
+- Re-read the complete revised `xocj8i`, verified zero remaining `_dispatch_antigravity`, `metastore-docs.cutover.patch`, legacy body-bullet, or em/en-dash tokens, added a component `erDiagram` under `## Proposed changes` (`technical-writing.md` requirement 12(a)), and verified `aw ipd lint --phase author --agent` and `aw ipd lint --phase review-finalize --agent` both return `clean` (`exit: 0`, `error: 0`, `warning: 0`, advisory `IPD-Z603` only).
+- `AW-REVIEW: DONE`
+
+### Proofreading
+
+#### Changes
+
+| Location | Old text summary | New text summary | Reason |
+|---|---|---|---|
+| `Scope` | Single 215-word paragraph | Structured IN/OUT lists | Technical writing standard requirements 2 and 9. |
+| `Proposed changes` | Flowchart only | Added component `erDiagram` matching normative entities | Technical writing standard requirement 12(a) and 12(e). |
+| `Concern`, `Scope`, `E-06`, `E-01`, `E-03`, `Project conventions`, `Findings`, `Deferred`, `Scope check`, `Required tests`, `OQ-02`, `V-03`, `V-06`, `Approval and execution gate` | Cited nonexistent `selectors.SELECTOR_FLAG_SPELLINGS` (with gate STOP), new `_dispatch_antigravity`, stale `m7jcis` E-04(d) `"no dispatch adapter"` test, pending `cxxmyv`, deleted cutover patch, and legacy `- Scope-Paths:`/`- Status:` bullets | Reconciled with `_attach_delegated_subtrees`, existing `_dispatch_agy` (commit `0bac20376`), `enforce_requested_action` `illegal` comprehension, `MUTATION_EXEMPTION_REGISTRY`, executed `cxxmyv`, and `.aw/records/meta/xocj8i.jsonl` | `PR-010..PR-014`. |
+
+#### Issues
+
+| ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
+|---|---|---|---|---|---|
+| (none) | - | None remaining after revisions | - | - | - |
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+|---|---|---|---|---|---|---|---|---|
+| PR-010 | BLOCKER | IN-SCOPE | R1 / R2 / R7 Dead STOP condition on forbidden `selectors.SELECTOR_FLAG_SPELLINGS` | `e36q6r` E-04 (`Do NOT add ... selectors.SELECTOR_FLAG_SPELLINGS`); `agent_workflows/completion.py:266-354` (`_attach_delegated_subtrees`); `xocj8i` `E-03 (3)`, Gate (`STOP and report`) | Prerequisite `e36q6r` explicitly forbids creating `selectors.SELECTOR_FLAG_SPELLINGS` because `completion.py::_attach_delegated_subtrees` already introspects `oc_runipd`/`agy_runipd`; `xocj8i`'s gate STOP check would unconditionally abort execution. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Rewrote `E-03 (3)`, `Project conventions`, `Findings`, `V-03`, and `Approval and execution gate` to wire `review`/`exec`/`plan` into `completion.py::_attach_delegated_subtrees` (with `--host`/`--as`) and `_is_status_position`, replacing `SELECTOR_FLAG_SPELLINGS` in the gate STOP check with `completion._attach_delegated_subtrees`. (Recommendation strength: very strong.) |
+| PR-011 | HIGH | IN-SCOPE | R1 / R4 / R7 Existing `_dispatch_agy` (commit `0bac20376`) and updated `m7jcis` E-04(d) | `agent_workflows/run_dispatch.py:98-133` (`_dispatch_agy`, `RUNNER_ADAPTERS`); `tests/test_review_perf_and_agy_defaults.py:252-273`; `m7jcis` E-04(d), E-05 | `RUNNER_ADAPTERS` already registers `"agy": _dispatch_agy` (a model-only `as <profile>` shim), and `m7jcis` E-04(d) was already updated to test both `oc` and `agy` via patched `RUNNER_ADAPTERS`; `E-06` still asked to create `_dispatch_antigravity` and rewrite a nonexistent `m7jcis` refusal test. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated `E-06 (3)-(4)`, `Concern`, `Scope`, flowchart, `Project conventions`, `Findings`, `Required tests`, and `V-06` to simplify existing `_dispatch_agy` to forward `list(argv)` directly to `agy_runipd.main`, add a real `_dispatch_agy` profile test in `tests/test_runner_profiles_verbs.py`, and run `tests/test_review_perf_and_agy_defaults.py`. (Recommendation strength: very strong.) |
+| PR-012 | HIGH | IN-SCOPE | R1 / R4 `enforce_requested_action` `illegal` check order and `agy_runipd` model precedence | `agent_workflows/runner_shared.py:41192-41211` (`enforce_requested_action`); `agent_workflows/agy_runipd.py:2228-2258` (`initialize_run`) | `enforce_requested_action` computes `illegal` with `derived != action` before checking `ACTION_IMPLEMENTED` (so `"orchestrate"` fails unless that comprehension is updated), and `E-06 (2)` needed explicit `cli_model` > `resolved.model` > default precedence so CLI `--model` always overrides a profile model. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Specified updating the `illegal` comprehension in `E-01 (1)` and stated strict `cli_model` > `resolved.model` > `agy_models.resolve_agy_default_model()` precedence in `E-06 (2)`. (Recommendation strength: strong.) |
+| PR-013 | MEDIUM | IN-SCOPE | R1 / R4 `MUTATION_EXEMPTION_REGISTRY` and `REQUIRED_LEAVES` clarity | `tests/conformance_matrix.py:531-590` (`MUTATION_EXEMPTION_REGISTRY`); `tests/test_usage_refusal_agent_record.py:40-95` (`_discover_required_arg_leaves`) | `E-03 (2)` did not name `MUTATION_EXEMPTION_REGISTRY` (where mutation leaves `"run as"`, `"run ipd"`, `"set"` live), and `E-03 (1)` did not note `cli.py::_DESCRIPTIONS` or that `REQUIRED_LEAVES` count stays unchanged. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Named `MUTATION_EXEMPTION_REGISTRY` in `E-03 (2)`, `_DESCRIPTIONS` in `E-01 (2)`/`E-02 (1)`, and documented unchanged `REQUIRED_LEAVES` in `E-03 (1)`. (Recommendation strength: strong.) |
+| PR-014 | LOW | IN-SCOPE | R1 / R7 / Check P Post-cutover tense, legacy bullet labels, dense prose, and component diagram | `.aw/records/meta/cxxmyv.jsonl` (`executed`), `.aw/records/meta/xocj8i.jsonl`, `.aw/system/cutover/` absent, `technical-writing.md` reqs 2, 9, 12(a) | Plan cited future `cxxmyv`, removed `metastore-docs.cutover.patch`, legacy `- Scope-Paths:`/`- Status:` labels, packed `Scope` into one paragraph, and lacked a component `erDiagram`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated cutover tense and `.aw/records/meta/xocj8i.jsonl` field references, structured `Scope` into IN/OUT lists, and added a component `erDiagram`. (Recommendation strength: strong.) |
+
+### Decisions
+
+| ID | Question | Chosen | Alternatives considered | Basis | Reversible |
+|---|---|---|---|---|---|
+| D-6 | How should `xocj8i` complete flags on the new top-level `REMAINDER` runner verbs now that `e36q6r` E-04 forbids `selectors.SELECTOR_FLAG_SPELLINGS`? | Extend `agent_workflows/completion.py::_attach_delegated_subtrees` to attach `_get_oc_tree()` / `_get_agy_tree()` (plus `--host` and `--as`) onto `review`, `exec`, and `plan`, and add those verbs + `approve` to `_is_status_position`. | Introduce `selectors.SELECTOR_FLAG_SPELLINGS` in `xocj8i` (rejected: duplicates `completion._attach_delegated_subtrees`, which already introspects both drivers, and contradicts reviewed `e36q6r` E-04). | `agent_workflows/completion.py:266-354,1594-1645`; reviewed `e36q6r` E-04. | yes |
+| D-7 | How should `xocj8i` `E-06` reconcile with `run_dispatch.py::_dispatch_agy` (landed in `0bac20376`)? | Keep the existing `"agy": _dispatch_agy` name in `RUNNER_ADAPTERS` and simplify it to forward `list(argv)` directly to `agy_runipd.main` once `agy_runipd.main` natively handles `as <profile>` for both `model` and `validate`. | Rename `_dispatch_agy` to `_dispatch_antigravity` (rejected: unnecessary churn against shipped `0bac20376` and `m7jcis` E-05). | `agent_workflows/run_dispatch.py:98-133`; `tests/test_review_perf_and_agy_defaults.py:252-273`; reviewed `m7jcis` E-05. | yes |
