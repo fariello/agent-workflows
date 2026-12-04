@@ -170,6 +170,7 @@ flowchart TD
   - Carrier-Evidence: .aw/records/plans/executed/20261124-comphome-02-7gverp-fix-installer-clean-delta-hijack-companion-project-policy-di.ipd.md
 - `status_set.py` self-commits, companion finalize locking, `selectors.py`, and `artifact_meta.py` are owned by Order 03 (`mmuv3v`).
   - Carrier: mmuv3v
+  - Carrier-Evidence: .aw/records/plans/executed/20261124-comphome-03-mmuv3v-fix-metadata-selectors-self-commit-routing-companion-locking.ipd.md
 - CLI record verbs, `attention.py::scan`, `plan_readiness.py`, and non-staged `check_engine.py` rules are owned by Order 04 (`7eivm2`).
   - Carrier: 7eivm2
   - Carrier-Evidence: .aw/records/plans/executed/20261124-comphome-04-7eivm2-fix-rename-archive-partition-attention-board-search-and-chec.ipd.md
