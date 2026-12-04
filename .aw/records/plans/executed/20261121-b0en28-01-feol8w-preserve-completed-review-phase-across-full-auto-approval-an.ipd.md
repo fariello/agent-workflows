@@ -1,6 +1,6 @@
 ---
 id: feol8w
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/feol8w.jsonl; use `aw show feol8w`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Preserve completed review phase across full-auto approval and run reporting
