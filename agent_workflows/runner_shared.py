@@ -25995,7 +25995,59 @@ def enforce_freeze_time_refusal(
                         if target_id6
                         else edge_tok
                     )
-                    recovery = f"Add it to the selection or run with --with-dependencies, then: aw {host} run {styled_id6}"
+                    t_status_norm = str(target_status or "").strip().lower()
+                    in_queue = bool(target_id6 and target_id6 in queue_by_id)
+                    t_artifact_type = (
+                        str(queue_by_id[target_id6].get("artifact_type") or "")
+                        if in_queue
+                        else str(getattr(edge, "target_type", None) or "plan")
+                    )
+                    approve_verb = (
+                        "aw specs set approved"
+                        if t_artifact_type in ("spec", "specs")
+                        else "aw ipd set approved"
+                    )
+                    if in_queue:
+                        if t_status_norm == "reviewed":
+                            recovery = (
+                                f"Approve {styled_target_id6} ({approve_verb} {styled_target_id6}) "
+                                f"or re-run with --full-auto, then: aw {host} run {styled_id6}"
+                            )
+                        elif t_status_norm in ("draft", "to-review"):
+                            recovery = (
+                                f"Review and approve {styled_target_id6} first (status is '{target_status}'), "
+                                f"then: aw {host} run {styled_id6}"
+                            )
+                        elif "queued for review only" in why:
+                            recovery = (
+                                f"Approve {styled_target_id6} after review (or re-run with --full-auto), "
+                                f"then: aw {host} run {styled_id6}"
+                            )
+                        else:
+                            recovery = (
+                                f"Advance {styled_target_id6} to satisfy {styled_edge_tok}, "
+                                f"then: aw {host} run {styled_id6}"
+                            )
+                    elif t_status_norm == "absent":
+                        recovery = (
+                            f"Create or restore {styled_target_id6} to satisfy {styled_edge_tok}, "
+                            f"then: aw {host} run {styled_id6}"
+                        )
+                    elif t_status_norm == "reviewed":
+                        recovery = (
+                            f"Approve {styled_target_id6} ({approve_verb} {styled_target_id6}) and add it "
+                            f"to the selection or pass --with-dependencies, then: aw {host} run {styled_id6}"
+                        )
+                    elif t_status_norm in ("draft", "to-review"):
+                        recovery = (
+                            f"Review and approve {styled_target_id6} (currently '{target_status}') and "
+                            f"include it in the run (or pass --with-dependencies), then: aw {host} run {styled_id6}"
+                        )
+                    else:
+                        recovery = (
+                            f"Add it to the selection or run with --with-dependencies, "
+                            f"then: aw {host} run {styled_id6}"
+                        )
                     finding_msg = (
                         f"[RUN-DEPENDENCY-UNSATISFIABLE] {styled_id6} requires {styled_edge_tok}; {styled_target_id6} is {target_status} and {why} "
                         f"[{atype} {styled_id6} at {rel_path}, status: {status}]. {recovery}"

@@ -4578,6 +4578,66 @@ def run_set_command(
     orchestrator_next_actions: list[NextAction] = []
     command_modified_orch_paths: set[Path] = set()
 
+    # Advisory warning when an orchestrator is approved while children in its Set remain unapproved.
+    _approved_ids_in_batch = {
+        rec.id6
+        for _dest, _ns, rec, _ch in results
+        if rec.record_type == "plans" and _ns == "approved" and rec.id6
+    }
+    _child_ok_statuses = frozenset(
+        {"approved", "executed", "superseded", "not-executed", "archived", "done"}
+    )
+    for dest_path, norm_stat, rec, _changed in results:
+        if rec.record_type != "plans" or norm_stat != "approved" or not rec.set_id:
+            continue
+        try:
+            membership = _rs.read_set_membership(repo_root, rec.set_id)
+        except Exception:
+            continue
+        orch_member = membership.orchestrator
+        if orch_member is None or (
+            orch_member.id6 != rec.id6
+            and orch_member.path.resolve() != dest_path.resolve()
+        ):
+            continue
+        unapproved_children: list[tuple[str, str]] = []
+        reviewed_child_ids: list[str] = []
+        for child in membership.children:
+            cid = child.id6
+            if not cid or cid in _approved_ids_in_batch:
+                continue
+            cst = (child.status or "").strip().lower()
+            if cst in _child_ok_statuses:
+                continue
+            unapproved_children.append((cid, cst or "unknown"))
+            if cst == "reviewed":
+                reviewed_child_ids.append(cid)
+        if unapproved_children:
+            orch_id = rec.id6 or dest_path.name
+            summary_list = ", ".join(
+                f"{cid} ({cst})" for cid, cst in unapproved_children
+            )
+            if reviewed_child_ids:
+                approve_cmd = f"aw ipd set approved {' '.join(reviewed_child_ids)}"
+                warn_msg = (
+                    f"warning: orchestrator {orch_id} (Set '{rec.set_id}') is approved, but "
+                    f"{len(unapproved_children)} child plan(s) are not yet approved: "
+                    f"{summary_list}; approve the reviewed child plan(s) with: {approve_cmd}"
+                )
+                orchestrator_next_actions.append(
+                    NextAction(
+                        command=approve_cmd,
+                        description=f"Approve reviewed child plans of Set '{rec.set_id}'",
+                    )
+                )
+            else:
+                warn_msg = (
+                    f"warning: orchestrator {orch_id} (Set '{rec.set_id}') is approved, but "
+                    f"{len(unapproved_children)} child plan(s) are not yet approved: "
+                    f"{summary_list}; review and approve them before running the Set."
+                )
+            demotion_warnings.append((dest_path, warn_msg))
+
     for dest_path, norm_stat, rec, changed in results:
         if (
             rec.record_type != "plans"
