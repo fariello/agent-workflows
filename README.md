@@ -117,6 +117,32 @@ source <(aw completion bash)     # one-off for the current shell only
 `aw setup` also offers completion with a single confirmation when run interactively. Batch and
 `--yes` runs write nothing to your completion directories unless you pass `--completion`.
 
+### Optional Companion Tools (`aw install more`)
+
+`agent-workflows` packages optional companion CLI tools that are not installed onto your `PATH` by default. Run `aw install more` to review the catalog and opt in:
+
+```bash
+aw install more --dry-run                # preview available tools and target paths
+aw install more                          # prompt [y/N] for each companion tool
+aw install more --yes                    # install without interactive prompts
+aw install more --bin-dir ~/bin --yes    # install launchers into a custom directory
+```
+
+Currently included companion tools:
+
+| Tool | Purpose |
+|---|---|
+| `gemini-quota` | Gemini and third-party quota/credit status and burn-rate forecast CLI for Antigravity (AGY). |
+| `agy-quota` | Alias for `gemini-quota` wrapping the same packaged module (`agent_workflows.gemini_quota`). |
+
+By default, launchers are written to `$XDG_BIN_HOME` when set, or `~/.local/bin` otherwise (overridable with `--bin-dir`). Key safety rules:
+
+- **Opt-in confirmation:** Interactive runs prompt `[y/N]` (default No) before installing each tool. Non-interactive runs refuse to write unless you pass `--yes`.
+- **No silent overwrites:** Managed launchers carry a `# managed-by: agent-workflows (aw install more)` marker. If an unmanaged file already exists at a target path, interactive runs ask before backing it up to `.bak`, and non-interactive runs leave it untouched and exit `1`.
+- **No dotfile edits:** If the target directory is not on your `PATH`, `aw install more` prints a manual `export PATH=...` snippet (or Windows `%PATH%` note) and never edits `~/.bashrc`, `~/.zshrc`, or other shell startup files.
+
+When optional tools remain uninstalled, human non-dry-run `aw install` and `aw install all` runs print a single tip pointing to `aw install more`.
+
 ### The `.aw/` Physical Layout and Four Roots
 
 Fresh installations create the canonical `.aw/` directory structure with four dedicated roots:
