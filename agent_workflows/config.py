@@ -1113,26 +1113,13 @@ def get_aw_home(explicit_flag: Optional[str] = None) -> Tuple[Path, str]:
     Precedence:
       1. explicit_flag (--aw-home flag)
       2. AW_HOME environment variable
-      3. saved XDG config value (~/.config/agent-workflows/config.json)
-      4. platform default (~/.aw)
+      3. saved user config value (config.json)
+      4. built-in default (~/.aw)
     """
-    if explicit_flag:
-        p = Path(os.path.expandvars(os.path.expanduser(explicit_flag))).resolve()
-        return p, f"--aw-home flag ({explicit_flag})"
+    from agent_workflows.project_context import _resolve_effective_aw_home
 
-    env_val = os.environ.get("AW_HOME")
-    if env_val:
-        p = Path(os.path.expandvars(os.path.expanduser(env_val))).resolve()
-        return p, "AW_HOME environment variable"
-
-    cfg = load()
-    saved_home = cfg.get("aw_home")
-    if saved_home:
-        p = expand_path(saved_home).resolve()
-        return p, f"saved user config ({config_path()})"
-
-    default_home = Path.home() / ".aw"
-    return default_home.resolve(), "platform default (~/.aw)"
+    aw_home_abs, _, detail = _resolve_effective_aw_home(aw_home=explicit_flag)
+    return Path(aw_home_abs), detail
 
 
 def config_version_of(config: Any) -> int:
@@ -1494,17 +1481,45 @@ def _format_date(date_str: str, compact: bool = True) -> str:
     return date_str
 
 
-def _find_install_history_cutover(repo_root: Path, feature: str) -> Optional[str]:
+def _find_install_history_cutover(
+    repo_root: Path,
+    feature: str,
+    *,
+    aw_home: Optional["os.PathLike[str] | str"] = None,
+) -> Optional[str]:
     """Find the first install date in installs.jsonl on or after the feature introduction."""
     intro_date = KNOWN_FEATURE_CUTOVERS.get(feature)
     if not intro_date:
         return None
     intro_compact = _format_date(intro_date, compact=True)
 
+    from agent_workflows.project_context import (
+        checkout_main_root,
+        resolve_project_context,
+    )
+
     history_paths = [
         repo_root / ".aw" / "state" / "durable" / "history" / "installs.jsonl",
         repo_root / ".aw" / "state" / "history" / "installs.jsonl",
     ]
+    primary_root = checkout_main_root(repo_root)
+    if primary_root is not None:
+        try:
+            if primary_root.resolve() != repo_root.resolve():
+                history_paths.extend(
+                    [
+                        primary_root
+                        / ".aw"
+                        / "state"
+                        / "durable"
+                        / "history"
+                        / "installs.jsonl",
+                        primary_root / ".aw" / "state" / "history" / "installs.jsonl",
+                    ]
+                )
+        except OSError:
+            pass
+
     entries: List[str] = []
     for hpath in history_paths:
         if hpath.is_file():
@@ -1526,10 +1541,11 @@ def _find_install_history_cutover(repo_root: Path, feature: str) -> Optional[str
                 break
 
     if not entries:
-        from agent_workflows.project_context import resolve_project_context
-
         try:
-            ctx = resolve_project_context(target_repo=str(repo_root))
+            ctx = resolve_project_context(
+                target_repo=str(repo_root),
+                aw_home=str(aw_home) if aw_home is not None else None,
+            )
             dur_class = ctx.physical_classes.get("state_durable")
             if dur_class:
                 home_hist = Path(dur_class) / "history" / "installs.jsonl"
@@ -1568,6 +1584,8 @@ def resolve_cutover_date(
     repo_root: "os.PathLike[str] | str",
     feature: str,
     compact: bool = True,
+    *,
+    aw_home: Optional["os.PathLike[str] | str"] = None,
 ) -> Optional[str]:
     """Resolve the cutover date for a feature in the target repository.
 
@@ -1579,7 +1597,7 @@ def resolve_cutover_date(
     root = Path(repo_root)
     from agent_workflows.project_context import project_config_dir
 
-    project_file = project_config_dir(root) / "project.json"
+    project_file = project_config_dir(root, aw_home=aw_home) / "project.json"
     data: Dict[str, Any] = {}
     if project_file.is_file():
         try:
@@ -1610,7 +1628,7 @@ def resolve_cutover_date(
             return _format_date(date.strip(), compact=compact)
 
     # (2) Check install history
-    hist_cutover = _find_install_history_cutover(root, feature)
+    hist_cutover = _find_install_history_cutover(root, feature, aw_home=aw_home)
     if hist_cutover:
         return _format_date(hist_cutover, compact=compact)
 
@@ -1629,7 +1647,6 @@ def plan_cutovers_update(
 
     Returns ``(updated_data, modified)`` on a copy of ``data``.
     """
-    _ = aw_home
     root = Path(repo_root)
     updated: Dict[str, Any] = dict(data)
     raw_cutovers = updated.get(CUTOVERS_KEY)
@@ -1662,7 +1679,9 @@ def plan_cutovers_update(
                 cutovers[feature] = _format_date(legacy_date, compact=False)
                 modified = True
             else:
-                hist_date = _find_install_history_cutover(root, feature)
+                hist_date = _find_install_history_cutover(
+                    root, feature, aw_home=aw_home
+                )
                 if hist_date:
                     cutovers[feature] = _format_date(hist_date, compact=False)
                     modified = True
