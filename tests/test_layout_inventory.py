@@ -694,3 +694,230 @@ def test_workflow_artifacts_edge_cases_merge_collision_rename_home_and_rollback(
         _git_out(repo_rb_ign, "ls-files", "--", "workflow-artifacts").stdout.strip()
         == "workflow-artifacts/assess-bugs/20260726-115243/report.md"
     )
+
+
+def _attention_summary(repo: Path) -> tuple[dict, list[dict]]:
+    att_doc = json.loads(attention.render_json(*attention.scan(repo), repo_root=repo))
+    uninventoried = [
+        v
+        for v in att_doc.get("violations", [])
+        if v.get("rule") == "attention.uninventoried-tree"
+    ]
+    return att_doc, uninventoried
+
+
+def test_legacy_docs_readme_classify_and_map_coexistence(tmp_path: Path) -> None:
+    """Legacy .agents/docs/README.md and .agents/records/docs/README.md classify as regenerate without collisions."""
+    expected_cls = {
+        "ownership": "doc",
+        "lifecycle_class": "doc",
+        "expected_destination_class": "doc",
+        "disposition": "regenerate",
+        "destination_relpath_override": "records/README.md",
+    }
+    assert layout_inventory.classify_item("agents", "docs/README.md") == expected_cls
+    assert (
+        layout_inventory.classify_item("agents", "records/docs/README.md")
+        == expected_cls
+    )
+
+    doc_family_files = {
+        ".agents/docs/specs/README.md": b"# Specs\n",
+        ".agents/docs/research/README.md": b"# Research\n",
+        ".agents/docs/walkthroughs/README.md": b"# Walkthroughs\n",
+        ".agents/docs/prompts/README.md": b"# Prompt Library\n",
+        ".agents/docs/roadmaps/README.md": b"# Roadmaps\n",
+    }
+    repo = _make_git_repo(
+        tmp_path / "repo_docs_readme_map",
+        {
+            ".agents/README.md": b"# Legacy agents README\n",
+            ".agents/docs/README.md": b"# Legacy docs overview A\n",
+            ".agents/records/docs/README.md": b"# Intermediate records docs overview B\n",
+            **doc_family_files,
+        },
+    )
+
+    roots = layout_inventory._default_roots(repo)
+    inv_res = layout_inventory.inventory(repo, roots, include_paths=False)
+    assert inv_res["valid"] is True, inv_res["errors"]
+
+    map_res = layout_inventory.build_migration_map(
+        repo, inv_res, target_backend="repository"
+    )
+    assert map_res["valid"] is True, map_res["errors"]
+    assert not any(
+        err.get("rule") == "destination-collision" for err in map_res["errors"]
+    ), map_res["errors"]
+
+    kind_by_id = {item["item_id"]: item["kind"] for item in inv_res["items"]}
+    by_agents_rel = {
+        item["source_relpath"]: item
+        for item in map_res["items"]
+        if item["source_root"] == "agents"
+    }
+
+    expected_doc_family_dests = {
+        "docs/specs/README.md": "records/specs/README.md",
+        "docs/research/README.md": "records/research/README.md",
+        "docs/walkthroughs/README.md": "records/walkthroughs/README.md",
+        "docs/prompts/README.md": "records/prompt-library/README.md",
+        "docs/roadmaps/README.md": "records/roadmaps/README.md",
+    }
+    for src_rel, expected_dest in expected_doc_family_dests.items():
+        assert by_agents_rel[src_rel]["destination_relpath"] == expected_dest
+        assert by_agents_rel[src_rel]["disposition"] == "migrate"
+
+    assert by_agents_rel["docs/README.md"]["disposition"] == "regenerate"
+    assert by_agents_rel["records/docs/README.md"]["disposition"] == "regenerate"
+    assert by_agents_rel["README.md"]["disposition"] == "regenerate"
+
+    file_records_docs = [
+        item
+        for item in map_res["items"]
+        if kind_by_id.get(item["item_id"]) == "file"
+        and (
+            item["destination_relpath"] == "records/docs"
+            or item["destination_relpath"].startswith("records/docs/")
+        )
+    ]
+    assert file_records_docs == [], file_records_docs
+
+
+def test_legacy_docs_readme_execute_migration_remove_clean_tracked(
+    tmp_path: Path,
+) -> None:
+    """Under remove, clean tracked .agents/docs/README.md is backed up, removed, pruned, and attention stays valid."""
+    import tarfile
+
+    specs_bytes = b"# Specs overview\n"
+    docs_readme_bytes = b"# Legacy docs README\n"
+    repo = _make_git_repo(
+        tmp_path / "repo_docs_remove_clean",
+        {
+            ".agents/docs/README.md": docs_readme_bytes,
+            ".agents/docs/specs/README.md": specs_bytes,
+        },
+    )
+    mgr = layout_migration.MigrationManager(str(repo))
+    mgr.execute_migration(dry_run=False, leftover_disposition="remove")
+
+    assert not (repo / ".aw/records/docs").exists()
+    assert (repo / ".aw/records/specs/README.md").read_bytes() == specs_bytes
+    assert not (repo / ".agents/docs/README.md").exists()
+    assert not (repo / ".agents/docs").exists()
+
+    tx_path = repo / ".aw/state/runtime/transactions/migration_transaction.json"
+    tx = json.loads(tx_path.read_text(encoding="utf-8"))
+    leftover_res = tx["leftover_disposition"]
+    assert ".agents/docs/README.md" in leftover_res["removed"]
+    assert ".agents/docs/README.md" in mgr.commit_paths()
+
+    backup_rel = leftover_res.get("backup")
+    assert backup_rel, leftover_res
+    backup_path = repo / backup_rel
+    assert backup_path.is_file()
+    with tarfile.open(backup_path, "r:gz") as tar:
+        assert ".agents/docs/README.md" in tar.getnames()
+
+    att_doc, uninventoried = _attention_summary(repo)
+    assert att_doc["valid"] is True, att_doc
+    assert uninventoried == []
+
+
+def test_legacy_docs_readme_execute_migration_remove_modified_and_untracked(
+    tmp_path: Path,
+) -> None:
+    """Under remove, locally modified or untracked .agents/docs/README.md stays in place and never creates .aw/records/docs/."""
+    # Subcase A: tracked file with uncommitted local modification
+    modified_bytes = b"# User-edited docs README\n"
+    repo_mod = _make_git_repo(
+        tmp_path / "repo_docs_remove_modified",
+        {
+            ".agents/docs/README.md": b"# Original docs README\n",
+            ".agents/docs/specs/README.md": b"# Specs\n",
+        },
+    )
+    (repo_mod / ".agents/docs/README.md").write_bytes(modified_bytes)
+
+    mgr_mod = layout_migration.MigrationManager(str(repo_mod))
+    mgr_mod.execute_migration(dry_run=False, leftover_disposition="remove")
+
+    assert not (repo_mod / ".aw/records/docs").exists()
+    assert (repo_mod / ".agents/docs/README.md").read_bytes() == modified_bytes
+    tx_mod = json.loads(
+        (
+            repo_mod / ".aw/state/runtime/transactions/migration_transaction.json"
+        ).read_text(encoding="utf-8")
+    )
+    assert ".agents/docs/README.md" in tx_mod["leftover_disposition"]["preserved"]
+    assert ".agents/docs/README.md" not in tx_mod["leftover_disposition"]["removed"]
+    att_mod, uninv_mod = _attention_summary(repo_mod)
+    assert att_mod["valid"] is True, att_mod
+    assert uninv_mod == []
+
+    # Subcase B: untracked .agents/docs/README.md
+    untracked_bytes = b"# Untracked docs README\n"
+    repo_untr = _make_git_repo(
+        tmp_path / "repo_docs_remove_untracked",
+        {
+            ".agents/docs/specs/README.md": b"# Specs\n",
+        },
+    )
+    (repo_untr / ".agents/docs/README.md").write_bytes(untracked_bytes)
+
+    mgr_untr = layout_migration.MigrationManager(str(repo_untr))
+    mgr_untr.execute_migration(dry_run=False, leftover_disposition="remove")
+
+    assert not (repo_untr / ".aw/records/docs").exists()
+    assert (repo_untr / ".agents/docs/README.md").read_bytes() == untracked_bytes
+    tx_untr = json.loads(
+        (
+            repo_untr / ".aw/state/runtime/transactions/migration_transaction.json"
+        ).read_text(encoding="utf-8")
+    )
+    assert ".agents/docs/README.md" in tx_untr["leftover_disposition"]["preserved"]
+    assert ".agents/docs/README.md" not in tx_untr["leftover_disposition"]["removed"]
+    att_untr, uninv_untr = _attention_summary(repo_untr)
+    assert att_untr["valid"] is True, att_untr
+    assert uninv_untr == []
+
+
+def test_legacy_docs_readme_execute_migration_defer_and_keep(tmp_path: Path) -> None:
+    """Under defer and keep, .aw/records/docs/ is never created and .agents/docs/README.md stays intact."""
+    docs_readme_bytes = b"# Legacy docs README\n"
+    for mode in ("defer", "keep"):
+        repo = _make_git_repo(
+            tmp_path / f"repo_docs_{mode}",
+            {
+                ".agents/docs/README.md": docs_readme_bytes,
+                ".agents/docs/specs/README.md": b"# Specs\n",
+            },
+        )
+        mgr = layout_migration.MigrationManager(str(repo))
+        mgr.execute_migration(dry_run=False, leftover_disposition=mode)
+
+        assert not (repo / ".aw/records/docs").exists(), mode
+        assert (repo / ".agents/docs/README.md").read_bytes() == docs_readme_bytes, mode
+        assert (repo / ".aw/records/specs/README.md").read_bytes() == b"# Specs\n", mode
+
+
+def test_legacy_docs_readme_stage_one_scratch_projection(tmp_path: Path) -> None:
+    """plan_embedded_stage_one + project_stage_one_to_scratch omits .aw/records/docs/ while projecting specs."""
+    specs_bytes = b"# Specs in scratch\n"
+    repo = _make_git_repo(
+        tmp_path / "repo_docs_scratch",
+        {
+            ".agents/docs/README.md": b"# Legacy docs README\n",
+            ".agents/docs/specs/README.md": specs_bytes,
+        },
+    )
+    mgr = layout_migration.MigrationManager(str(repo))
+    plan_doc = mgr.plan_embedded_stage_one(target_backend="repository")
+    assert plan_doc["valid"] is True, plan_doc
+
+    scratch_root = tmp_path / "scratch_proj"
+    mgr.project_stage_one_to_scratch(plan_doc, scratch_root, backfill_ids=False)
+
+    assert not (scratch_root / ".aw/records/docs").exists()
+    assert (scratch_root / ".aw/records/specs/README.md").read_bytes() == specs_bytes

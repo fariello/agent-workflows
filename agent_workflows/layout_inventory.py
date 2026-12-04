@@ -244,6 +244,21 @@ def classify_item(
                 "expected_destination_class": "system",
                 "disposition": "migrate",
             }
+        # Doc-family subtrees flatten directly under `.aw/records/` (spec 20260817-3nao8m-01
+        # Order 07), and `.aw/records/README.md` replaces this legacy overview
+        # (`engine.collect_scaffold_members` emits no `docs/README.md` in canonical `.aw/` layout).
+        # Marking it `regenerate` prevents migration from creating an uninventoried
+        # `.aw/records/docs/` directory, and `MigrationManager._handle_leftovers` removes an
+        # unmodified tracked copy under `remove` while preserving locally modified or untracked
+        # copies in place.
+        if posix in {"docs/README.md", "records/docs/README.md"}:
+            return {
+                "ownership": "doc",
+                "lifecycle_class": "doc",
+                "expected_destination_class": "doc",
+                "disposition": "regenerate",
+                "destination_relpath_override": "records/README.md",
+            }
         if first in _AGENTS_RECORD_SUBDIRS:
             return {
                 "ownership": "records",
@@ -952,7 +967,7 @@ def build_migration_map(
             dest_relpath = f"unknown/{source_relpath}"
 
         collision_policy = "fail_on_collision"
-        if not preserve_in_place:
+        if not preserve_in_place and item.get("disposition") != "regenerate":
             dest_key = (dest_class, dest_relpath)
             if dest_key in dest_seen:
                 prev = dest_seen[dest_key]
