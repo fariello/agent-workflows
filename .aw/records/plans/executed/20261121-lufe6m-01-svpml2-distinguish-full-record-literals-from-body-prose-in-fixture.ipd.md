@@ -1,6 +1,6 @@
 ---
 id: svpml2
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/svpml2.jsonl; use `aw show svpml2`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Distinguish full record literals from body prose in fixture_codemod._is_body_or_oq_kwarg
