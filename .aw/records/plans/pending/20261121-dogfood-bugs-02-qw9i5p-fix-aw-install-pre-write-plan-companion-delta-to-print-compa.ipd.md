@@ -25,12 +25,12 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Align the Companion Delta preview with the companion layout
 
-- [ ] E-01 First record the base commit with `git rev-parse HEAD`; E-02 needs it. Then, in `agent_workflows/install_wizard.py::render_pre_write_plan`, change only the companion branch under `if policy.records_backend == RecordsBackend.COMPANION.value:`. Keep `comp_path = _format_path(policy.companion_dir or f"{repo_path}.aw")`. Set `records_path = resolved_roots.get("records") or f"{comp_path.rstrip('/')}/records/"`; `resolved_roots` already holds the formatted, slash-terminated path that the `records` row prints, and it is empty only when the resolver failed. Replace the appended line with `f"  Companion Delta:  {records_path} created/updated."`. Leave the `Companion Delta:  None.` branch and every other line unchanged.
+- [x] E-01 First record the base commit with `git rev-parse HEAD`; E-02 needs it. Then, in `agent_workflows/install_wizard.py::render_pre_write_plan`, change only the companion branch under `if policy.records_backend == RecordsBackend.COMPANION.value:`. Keep `comp_path = _format_path(policy.companion_dir or f"{repo_path}.aw")`. Set `records_path = resolved_roots.get("records") or f"{comp_path.rstrip('/')}/records/"`; `resolved_roots` already holds the formatted, slash-terminated path that the `records` row prints, and it is empty only when the resolver failed. Replace the appended line with `f"  Companion Delta:  {records_path} created/updated."`. Leave the `Companion Delta:  None.` branch and every other line unchanged.
   - Depends on: none
   - Expected outcome: For a companion-backend policy, the `Companion Delta:` line names `<companion>/records/`, matches the path in the `records` row, and contains no `/.aw/records`. Non-companion output is unchanged.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Create `tests/test_install_wizard_companion_preview.py` with `pytestmark = pytest.mark.core`. Build each policy from `install_wizard.get_preset_defaults(preset)`, which returns `(placements, git_policies, delivery_mode, records_backend, durability_state)`, and pass those values to `ProjectPolicy(preset=..., placements=..., git_policies=..., delivery_mode=..., records_backend=..., durability_state=...)`. A bare `ProjectPolicy(preset=...)` keeps `records_backend="repository"` and never reaches the companion branch (measured). Use a `tempfile.TemporaryDirectory()` holding a `git init` target repository, and call `render_pre_write_plan(policy, str(repo), Term(color=False))`. Read the `records` row path as the fourth whitespace-separated token of the line whose stripped text starts with `- records`, as `tests/test_install_consent_truth.py` does. Cases:
+- [x] E-02 Create `tests/test_install_wizard_companion_preview.py` with `pytestmark = pytest.mark.core`. Build each policy from `install_wizard.get_preset_defaults(preset)`, which returns `(placements, git_policies, delivery_mode, records_backend, durability_state)`, and pass those values to `ProjectPolicy(preset=..., placements=..., git_policies=..., delivery_mode=..., records_backend=..., durability_state=...)`. A bare `ProjectPolicy(preset=...)` keeps `records_backend="repository"` and never reaches the companion branch (measured). Use a `tempfile.TemporaryDirectory()` holding a `git init` target repository, and call `render_pre_write_plan(policy, str(repo), Term(color=False))`. Read the `records` row path as the fourth whitespace-separated token of the line whose stripped text starts with `- records`, as `tests/test_install_consent_truth.py` does. Cases:
   (a) **explicit companion directory**: preset `public-target-private-companion` with `companion_dir=str(<tmp>/priv)`. Assert the `Companion Delta:` line ends with `/records/ created/updated.`, contains the `records` row path, and does not contain `/.aw/records`.
   (b) **default companion directory**: the same preset with no `companion_dir`. Assert the line contains the `records` row path, that path ends with `f"{repo.name}.aw/records/"` (the default companion is the sibling directory `<repo>.aw`), and the line does not contain `.aw/.aw/records`.
   (c) **non-companion preset**: preset `private-target`. Assert the output contains `  Companion Delta:  None.`.
@@ -38,12 +38,12 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   Then prove (a) and (b) fail without the fix, without modifying the lane's git state or shared `.git/worktrees`: either run `AW_NO_REEXEC=1 python3 -m pytest -o addopts="" -v tests/test_install_wizard_companion_preview.py` against unmodified `agent_workflows/install_wizard.py` before applying E-01, or if E-01 is already applied, extract a read-only `git archive <base commit from E-01>` snapshot into a temporary directory (`BASE_SNAP="$(mktemp -d)"`), copy only `tests/test_install_wizard_companion_preview.py` into it, run `AW_NO_REEXEC=1 python3 -m pytest -o addopts="" -v tests/test_install_wizard_companion_preview.py` with `$BASE_SNAP` as the working directory, and remove `$BASE_SNAP`. Do not use `git worktree add` (writes to the shared `.git/worktrees` directory and fails in hardened lane sandboxes) and do not use `git stash`.
   - Depends on: E-01
   - Expected outcome: All three cases pass in the lane. Against unmodified `agent_workflows/install_wizard.py` at the base commit, (a) and (b) fail on their `/.aw/records` assertions and (c) passes.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Add one bullet to `CHANGELOG.md` under `CHANGELOG.md#2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` (`## 2.0.0 (pending)`), next to the existing `- Fixed:` bullets, with no em or en dashes: `- Fixed: \`aw install\` with companion records storage now names the companion \`records/\` directory in its pre-write plan, instead of a \`.aw/records\` directory inside the companion that is never created.`
+- [x] E-03 Add one bullet to `CHANGELOG.md` under `CHANGELOG.md#2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` (`## 2.0.0 (pending)`), next to the existing `- Fixed:` bullets, with no em or en dashes: `- Fixed: \`aw install\` with companion records storage now names the companion \`records/\` directory in its pre-write plan, instead of a \`.aw/records\` directory inside the companion that is never created.`
   - Depends on: E-01
   - Expected outcome: `CHANGELOG.md` gains exactly that bullet and no other change.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -110,20 +110,124 @@ None.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff -- agent_workflows/install_wizard.py` showing that only the companion `Companion Delta:` line changed, now built from `resolved_roots.get("records")` with the `comp_path` fallback, with no `/.aw/records` and no "and config". Also paste the `Companion Delta:` line and the `records` row from `aw install . --preset public-target-private-companion --companion-dir <tmp>/priv --no-interactive --dry-run -y` run in a throwaway repository (path from the `render_pre_write_plan` call in `cli.py`'s dry-run branch), showing they name the same directory.
   - Observed evidence:
-  - Result: pending
+    `git diff -- agent_workflows/install_wizard.py`:
+    ```diff
+    diff --git a/agent_workflows/install_wizard.py b/agent_workflows/install_wizard.py
+    index 09092825f..dfe746a74 100644
+    --- a/agent_workflows/install_wizard.py
+    +++ b/agent_workflows/install_wizard.py
+    @@ -545,9 +545,8 @@ def render_pre_write_plan(
 
-- [ ] V-02 validates E-02
+         if policy.records_backend == RecordsBackend.COMPANION.value:
+             comp_path = _format_path(policy.companion_dir or f"{repo_path}.aw")
+    -        lines.append(
+    -            f"  Companion Delta:  {comp_path}/.aw/records and config created/updated."
+    -        )
+    +        records_path = resolved_roots.get("records") or f"{comp_path.rstrip('/')}/records/"
+    +        lines.append(f"  Companion Delta:  {records_path} created/updated.")
+         else:
+             lines.append("  Companion Delta:  None.")
+    ```
+    Relevant lines from `python3 -m agent_workflows.cli install . --preset public-target-private-companion --companion-dir "$TD/priv" --no-interactive --dry-run -y` (exit code 0, throwaway git repository in `$TD/repo` with isolated `HOME`/`AW_HOME` and worktree package on `PYTHONPATH`):
+    ```text
+      - records        : /tmp/tmp.5gbXjNvEfo/priv/records/             [companion] (companion-git)
+      Companion Delta:  /tmp/tmp.5gbXjNvEfo/priv/records/ created/updated.
+    ```
+    Both lines name the same directory (`/tmp/tmp.5gbXjNvEfo/priv/records/`), with no `/.aw/records` and no `"and config"`.
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste the `python3 -m pytest -o addopts="" -v tests/test_install_wizard_companion_preview.py` output with three PASSED node ids for (a), (b), and (c), and the `pytestmark = pytest.mark.core` line. Paste the base commit sha and the unmodified-base run (pre-edit or `git archive <base-sha>` snapshot) showing (a) and (b) FAILED on assertions and (c) PASSED. Paste the summary line and exit code of the neighbouring-suite run, the bare `python3 -m pytest` run (its `N passed` line), `make typecheck`, and `aw sanitize --agent`.
   - Observed evidence:
-  - Result: pending
+    Marker line in `tests/test_install_wizard_companion_preview.py`:
+    ```python
+    pytestmark = pytest.mark.core
+    ```
+    Base commit SHA recorded before edit (`git rev-parse HEAD`): `aac0a33767bb6003a902ea8604db7c945b706959`
 
-- [ ] V-03 validates E-03
+    Pre-edit run against unmodified `agent_workflows/install_wizard.py` at `aac0a33767bb6003a902ea8604db7c945b706959` (`AW_NO_REEXEC=1 python3 -m pytest -o addopts="" -v tests/test_install_wizard_companion_preview.py`, exit code 1):
+    ```text
+    collected 3 items
+
+    tests/test_install_wizard_companion_preview.py::test_companion_delta_non_companion_preset PASSED [ 33%]
+    tests/test_install_wizard_companion_preview.py::test_companion_delta_default_companion_dir FAILED [ 66%]
+    tests/test_install_wizard_companion_preview.py::test_companion_delta_explicit_companion_dir FAILED [100%]
+
+    =================================== FAILURES ===================================
+    __________________ test_companion_delta_default_companion_dir __________________
+    >           assert "/.aw/records" not in delta_line
+    E           AssertionError: assert '/.aw/records' not in '  Companion...ted/updated.'
+    E             '/.aw/records' is contained here:
+    E                 Companion Delta:  /tmp/tmp6cag27ch/target.aw/.aw/records and config created/updated.
+    _________________ test_companion_delta_explicit_companion_dir __________________
+    >           assert "/.aw/records" not in delta_line
+    E           AssertionError: assert '/.aw/records' not in '  Companion...ted/updated.'
+    E             '/.aw/records' is contained here:
+    E                 Companion Delta:  /tmp/tmpw61_8zc2/priv/.aw/records and config created/updated.
+    =========================== short test summary info ============================
+    FAILED tests/test_install_wizard_companion_preview.py::test_companion_delta_default_companion_dir
+    FAILED tests/test_install_wizard_companion_preview.py::test_companion_delta_explicit_companion_dir
+    ========================= 2 failed, 1 passed in 0.23s ==========================
+    ```
+
+    Post-edit run (`python3 -m pytest -o addopts="" -v tests/test_install_wizard_companion_preview.py`, exit code 0):
+    ```text
+    collected 3 items
+
+    tests/test_install_wizard_companion_preview.py::test_companion_delta_default_companion_dir PASSED [ 33%]
+    tests/test_install_wizard_companion_preview.py::test_companion_delta_explicit_companion_dir PASSED [ 66%]
+    tests/test_install_wizard_companion_preview.py::test_companion_delta_non_companion_preset PASSED [100%]
+    ============================== SLOW TESTS REPORT ===============================
+
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 3 passed in 0.23s ===============================
+    ```
+
+    Neighbouring-suite run (`python3 -m pytest -v tests/test_install_consent_truth.py tests/test_records_untracked_backend.py tests/test_companion_containment_and_storage.py tests/test_install_no_interactive_tty.py`, exit code 0):
+    ```text
+    ============================== 28 passed in 7.12s ==============================
+    ```
+
+    Bare core gate (`python3 -m pytest`, exit code 0):
+    ```text
+    3212 passed, 1 skipped, 11 warnings in 115.47s (0:01:55)
+    ```
+
+    Static type check (`make typecheck`, exit code 0):
+    ```text
+    python3 -m mypy agent_workflows
+    agent_workflows/cli.py:1146: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+    Success: no issues found in 236 source files
+    ```
+
+    Local leak scan (`aw sanitize --agent`, exit code 0):
+    ```json
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11299,"findings":0,"evidence":["leak-scan"],"next":null}
+    ```
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: paste `git diff CHANGELOG.md` showing exactly one added `- Fixed:` line under `## 2.0.0 (pending)` and no other change.
   - Observed evidence:
-  - Result: pending
+    `git diff CHANGELOG.md`:
+    ```diff
+    diff --git a/CHANGELOG.md b/CHANGELOG.md
+    index 4f7e2f936..fdd84c736 100644
+    --- a/CHANGELOG.md
+    +++ b/CHANGELOG.md
+    @@ -24,6 +24,7 @@ now under way. The direction of the 2.x line (in progress, not all shipped in th
+
+     Major storage-layout boundary. The logical model (D126-D129) was superseded by the PHYSICAL `.aw/` hierarchy specified in `20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md` (D130, D134-D137), which the framework now implements and has migrated its own repository onto:
+
+    +- Fixed: `aw install` with companion records storage now names the companion `records/` directory in its pre-write plan, instead of a `.aw/records` directory inside the companion that is never created.
+     - Fixed: in a repository whose records live in a companion repository, `aw check` no longer reports valid `.aw/records/` Scope-Paths entries as moved, and it never suggests an absolute path on this machine as the replacement.
+     - Fixed: `aw install --no-interactive` (with or without `--dry-run`) no longer waits at the `Keep current policy and proceed?` prompt when run in a terminal.
+     - Fixed: `aw oc run` and `aw agy run` now refuse a status selector (`reviews`, `review`, `to-review`, `all`) combined with another selector, and print the command to use instead, such as `aw oc review <set>`. Before, the run failed with a misleading "not found" or "ambiguous" message, or silently queued a plan whose filename contained the word.
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
