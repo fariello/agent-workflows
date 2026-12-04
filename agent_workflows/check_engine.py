@@ -3620,10 +3620,10 @@ def _git_capture(repo_root: Path, args: List[str]):
     return proc.returncode, proc.stdout, proc.stderr
 
 
-def _is_plan_ipd_path(path: str) -> bool:
-    """True for a plan IPD record path under .aw/records/plans/** (a ``.ipd.md``)."""
+def _is_plan_ipd_path(path: str, *, plans_prefix: str = _PLANS_PREFIX) -> bool:
+    """True for a plan IPD record path under ``plans_prefix`` (default `.aw/records/plans/`)."""
     p = path.strip().replace("\\", "/")
-    return p.startswith(_PLANS_PREFIX) and p.endswith(".ipd.md")
+    return p.startswith(plans_prefix) and p.endswith(".ipd.md")
 
 
 def _has_matching_history_line(text: str | None, status: str) -> bool:
@@ -3647,12 +3647,14 @@ def _has_matching_history_line(text: str | None, status: str) -> bool:
     return False
 
 
-def _plan_lifecycle_bucket(path: str) -> str | None:
-    """Extract the first directory under .aw/records/plans/ (e.g. 'pending', 'executed', 'superseded')."""
+def _plan_lifecycle_bucket(
+    path: str, *, plans_prefix: str = _PLANS_PREFIX
+) -> str | None:
+    """Extract the first directory under ``plans_prefix`` (e.g. 'pending', 'executed', 'superseded')."""
     p = path.strip().replace("\\", "/")
-    if not p.startswith(_PLANS_PREFIX):
+    if not p.startswith(plans_prefix):
         return None
-    rel = p[len(_PLANS_PREFIX) :]
+    rel = p[len(plans_prefix) :]
     parts = rel.split("/")
     return parts[0] if parts else None
 
@@ -3660,8 +3662,13 @@ def _plan_lifecycle_bucket(path: str) -> str | None:
 def _git_read_at_context(repo_root: Path, *, rel_path: Optional[str] = None) -> Any:
     """Resolve a project_context whose records root sits inside a git repo for ``read_at``."""
     from agent_workflows import project_context as _proj_ctx
+    from agent_workflows import storage as _storage
 
     root = Path(repo_root).resolve()
+    if root.is_dir():
+        rc_top, top_out, _top_err = _git_capture(root, ["rev-parse", "--show-toplevel"])
+        if rc_top == 0 and top_out.strip():
+            root = Path(top_out.strip()).resolve()
     norm_rel = (rel_path or "").strip().replace("\\", "/")
     while norm_rel.startswith("./"):
         norm_rel = norm_rel[2:]
@@ -3678,6 +3685,54 @@ def _git_read_at_context(repo_root: Path, *, rel_path: Optional[str] = None) -> 
                 "target_repo": str(root),
             },
         )()
+
+    # Check companion and home-records repository layouts BEFORE calling
+    # resolve_project_context(root), which otherwise defaults to <companion>/.aw/records.
+    if (root / "records").is_dir() or norm_rel.startswith("records/"):
+        owner = _proj_ctx.record_owner_root(root / "records")
+        if owner is not None:
+            return _proj_ctx.resolve_project_context(target_repo=str(owner))
+    if _storage.load_companion_identity(root) is not None or (
+        norm_rel.startswith("records/")
+        and (root / "records").is_dir()
+        and not (root / ".aw" / "records").is_dir()
+    ):
+        return type(
+            "_GitReadAtCtx",
+            (),
+            {
+                "logical_roots": {
+                    "records": root / "records",
+                    "state": root / ".aw" / "state",
+                },
+                "repo_root": root,
+                "target_repo": str(root),
+            },
+        )()
+    if root.name == "records":
+        owner = _proj_ctx.record_owner_root(root)
+        if owner is not None:
+            return _proj_ctx.resolve_project_context(target_repo=str(owner))
+        if (
+            (root / ".git").exists()
+            and not (root / ".aw" / "records").is_dir()
+            and any(
+                (root / sub).is_dir()
+                for sub in ("plans", "meta", "backlog", "specs", "research")
+            )
+        ):
+            return type(
+                "_GitReadAtCtx",
+                (),
+                {
+                    "logical_roots": {
+                        "records": root,
+                        "state": root.parent / "state",
+                    },
+                    "repo_root": root,
+                    "target_repo": str(root),
+                },
+            )()
     ctx = _proj_ctx.resolve_project_context(target_repo=str(root))
     records_root = Path(ctx.logical_roots["records"])
     in_tree_records = root / ".aw" / "records"
@@ -3813,13 +3868,14 @@ def _check_untooled_plan_transition(
     *,
     old_mirror_status: Optional[str] = None,
     new_mirror_status: Optional[str] = None,
+    plans_prefix: str = _PLANS_PREFIX,
 ) -> Optional[_core.Drift]:
     """Check a single plan transition between old and new ``read_at`` states for untooled changes.
 
     Shared core between commit-scoped `check_status_untooled` (comparing :0: against HEAD)
     and range-scoped `check_status_untooled_range` (comparing base..head across lane commits).
     """
-    if not _is_plan_ipd_path(new_path) or new_state is None:
+    if not _is_plan_ipd_path(new_path, plans_prefix=plans_prefix) or new_state is None:
         return None
 
     new_status = _plan_status_from_state(new_state)
@@ -3908,8 +3964,12 @@ def _check_untooled_plan_transition(
     if new_status is None:
         return None
 
-    old_bucket = _plan_lifecycle_bucket(old_path) if old_path else None
-    new_bucket = _plan_lifecycle_bucket(new_path)
+    old_bucket = (
+        _plan_lifecycle_bucket(old_path, plans_prefix=plans_prefix)
+        if old_path
+        else None
+    )
+    new_bucket = _plan_lifecycle_bucket(new_path, plans_prefix=plans_prefix)
     bucket_changed = bool(old_bucket and new_bucket and old_bucket != new_bucket)
     status_changed = new_status != old_status
 
@@ -3953,12 +4013,14 @@ def check_status_untooled(repo_root: Path) -> List[_core.Drift]:
     from agent_workflows import artifact_meta as _meta
 
     repo_root = Path(repo_root)
+    ctx = _git_read_at_context(repo_root)
+    repo_dir, rel_records = _staged_meta_layout(repo_root, ctx)
+    plans_prefix = f"{rel_records}/plans/" if rel_records else "plans/"
     rc, out, _err = _git_capture(
-        repo_root, ["diff", "--cached", "--name-status", "-M", "--", _PLANS_PREFIX]
+        repo_dir, ["diff", "--cached", "--name-status", "-M", "--", plans_prefix]
     )
     if rc != 0 or not out.strip():
         return []  # fast no-op: nothing staged under plans/
-    ctx = _git_read_at_context(repo_root)
     drift: List[_core.Drift] = []
     with _meta.ephemeral_if_uninitialized():
         for line in out.splitlines():
@@ -3977,10 +4039,10 @@ def check_status_untooled(repo_root: Path) -> List[_core.Drift]:
                     old_path = new_path  # same path, compare staged vs HEAD content
             else:
                 continue
-            if not _is_plan_ipd_path(new_path):
+            if not _is_plan_ipd_path(new_path, plans_prefix=plans_prefix):
                 continue
             staged_state, staged_history, _sid, staged_corrupt = (
-                _read_plan_state_at_checked(repo_root, ":0:", new_path, ctx=ctx)
+                _read_plan_state_at_checked(repo_dir, ":0:", new_path, ctx=ctx)
             )
             if staged_corrupt is not None:
                 drift.append(
@@ -4004,7 +4066,7 @@ def check_status_untooled(repo_root: Path) -> List[_core.Drift]:
             old_mirror_status: Optional[str] = None
             if old_path:
                 head_state, _hh, _hid = _read_plan_state_at(
-                    repo_root, "HEAD", old_path, ctx=ctx
+                    repo_dir, "HEAD", old_path, ctx=ctx
                 )
                 _hm_id, head_mirror_raw, head_mirror_exists = _meta.resolve_mirror_at(
                     old_path, "HEAD", project_context=ctx
@@ -4021,6 +4083,7 @@ def check_status_untooled(repo_root: Path) -> List[_core.Drift]:
                 scope_label="this commit",
                 old_mirror_status=old_mirror_status,
                 new_mirror_status=new_mirror_status,
+                plans_prefix=plans_prefix,
             )
             if d is not None:
                 drift.append(d)
@@ -4035,7 +4098,8 @@ def check_status_untooled_range(
     """RANGE-SCOPED detector for untooled plan status transitions and moves in base..head.
 
     Compares the net diff across `base..head` via ``artifact_meta.read_at`` for plans under
-    `.aw/records/plans/`:
+    the resolved plans prefix (`.aw/records/plans/`, companion `records/plans/`, or `home`
+    local-git `plans/`):
     - An arrival in `executed/` (or gaining `executed` status) requires a commit whose
       subject starts with `lifecycle(<id6>): finalize` within `base..head`.
     - Intermediate status transitions and retirements (`superseded`, `not-executed`)
@@ -4045,19 +4109,73 @@ def check_status_untooled_range(
     from agent_workflows import artifact_meta as _meta
 
     repo_root = Path(repo_root)
-    rc, out, _err = _git_capture(repo_root, ["log", "--format=%s", f"{base}..{head}"])
+    root_top = repo_root.resolve()
+    if root_top.is_dir():
+        rc_top, top_out, _top_err = _git_capture(
+            root_top, ["rev-parse", "--show-toplevel"]
+        )
+        if rc_top == 0 and top_out.strip():
+            root_top = Path(top_out.strip()).resolve()
+    base_ctx = _git_read_at_context(repo_root)
+    rec_repo_dir, rel_records = _staged_meta_layout(repo_root, base_ctx)
+
+    def _rev_is_commit(git_dir: Path, rev: str) -> bool:
+        if not git_dir.is_dir():
+            return False
+        rc_r, _o, _e = _git_capture(
+            git_dir, ["rev-parse", "--verify", f"{rev}^{{commit}}"]
+        )
+        return rc_r == 0
+
+    try:
+        same_repo = rec_repo_dir.resolve() == root_top
+    except OSError:
+        same_repo = rec_repo_dir == root_top
+
+    if _rev_is_commit(repo_root, base) and _rev_is_commit(repo_root, head):
+        git_root = repo_root
+        if same_repo:
+            ctx = base_ctx
+            plans_prefix = f"{rel_records}/plans/" if rel_records else "plans/"
+        else:
+            # Isolated target-repo lane range (e.g. runner_shared.py checking lane_base..lane_head):
+            # bind ctx directly to repo_root's own in-tree `.aw/records` tree.
+            ctx = type(
+                "_GitReadAtCtx",
+                (),
+                {
+                    "logical_roots": {
+                        "records": root_top / ".aw" / "records",
+                        "state": root_top / ".aw" / "state",
+                    },
+                    "repo_root": root_top,
+                    "target_repo": str(root_top),
+                },
+            )()
+            plans_prefix = _PLANS_PREFIX
+    elif (
+        not same_repo
+        and _rev_is_commit(rec_repo_dir, base)
+        and _rev_is_commit(rec_repo_dir, head)
+    ):
+        git_root = rec_repo_dir
+        ctx = base_ctx
+        plans_prefix = f"{rel_records}/plans/" if rel_records else "plans/"
+    else:
+        return []
+
+    rc, out, _err = _git_capture(git_root, ["log", "--format=%s", f"{base}..{head}"])
     if rc != 0:
         return []
     commit_subjects = [line.strip() for line in out.splitlines() if line.strip()]
 
     rc, out, _err = _git_capture(
-        repo_root,
-        ["diff", "--name-status", "-M", base, head, "--", _PLANS_PREFIX],
+        git_root,
+        ["diff", "--name-status", "-M", base, head, "--", plans_prefix],
     )
     if rc != 0 or not out.strip():
         return []
 
-    ctx = _git_read_at_context(repo_root)
     drift: List[_core.Drift] = []
     with _meta.ephemeral_if_uninitialized():
         for line in out.splitlines():
@@ -4076,10 +4194,10 @@ def check_status_untooled_range(
                     old_path = new_path
             else:
                 continue
-            if not _is_plan_ipd_path(new_path):
+            if not _is_plan_ipd_path(new_path, plans_prefix=plans_prefix):
                 continue
             new_state, new_history, _nid, new_corrupt = _read_plan_state_at_checked(
-                repo_root, head, new_path, ctx=ctx
+                git_root, head, new_path, ctx=ctx
             )
             if new_corrupt is not None:
                 drift.append(
@@ -4101,7 +4219,7 @@ def check_status_untooled_range(
             old_mirror_status = None
             if old_path:
                 old_state, _oh, _oid = _read_plan_state_at(
-                    repo_root, base, old_path, ctx=ctx
+                    git_root, base, old_path, ctx=ctx
                 )
                 _om_id, old_mirror_raw, old_mirror_exists = _meta.resolve_mirror_at(
                     old_path, base, project_context=ctx
@@ -4118,6 +4236,7 @@ def check_status_untooled_range(
                 scope_label="this range",
                 old_mirror_status=old_mirror_status,
                 new_mirror_status=new_mirror_status,
+                plans_prefix=plans_prefix,
             )
             if d is not None:
                 drift.append(d)
@@ -4143,6 +4262,29 @@ def _staged_meta_layout(repo_root: Path, ctx: Any) -> Tuple[Path, str]:
     except ValueError:
         rel_records = ".aw/records"
     return Path(repo_dir), "" if rel_records == "." else rel_records
+
+
+def _resolve_owner_root_for_records_repo(
+    repo_root: Path, repo_dir: Path, rel_records: str
+) -> Path:
+    """Resolve the owning target repository when ``repo_root`` itself is a companion or home records repo."""
+    from agent_workflows import project_context as _proj_ctx
+
+    root = Path(repo_root).resolve()
+    if root.is_dir():
+        rc_top, top_out, _top_err = _git_capture(root, ["rev-parse", "--show-toplevel"])
+        if rc_top == 0 and top_out.strip():
+            root = Path(top_out.strip()).resolve()
+    try:
+        in_records_repo = root == repo_dir.resolve()
+    except OSError:
+        in_records_repo = root == repo_dir
+    if in_records_repo:
+        records_path = (repo_dir / rel_records) if rel_records else repo_dir
+        owner = _proj_ctx.record_owner_root(records_path)
+        if owner is not None:
+            return owner
+    return Path(repo_root)
 
 
 def _indexed_meta_logs(repo_dir: Path, rel_records: str) -> Dict[str, str]:
@@ -4334,17 +4476,30 @@ def check_staged_illegal_backlog_transition(repo_root: Path) -> List[_core.Drift
     from agent_workflows import artifact_meta as _meta
 
     repo_root = Path(repo_root)
+    base_ctx = _git_read_at_context(repo_root)
+    repo_dir, rel_records = _staged_meta_layout(repo_root, base_ctx)
+    backlog_dir = f"{rel_records}/backlog" if rel_records else "backlog"
+    meta_dir = f"{rel_records}/meta" if rel_records else "meta"
+    try:
+        same_repo = repo_dir.resolve() == repo_root.resolve()
+    except OSError:
+        same_repo = repo_dir == repo_root
+    pathspecs: List[str] = [backlog_dir]
+    if same_repo and ".agents/backlog" not in pathspecs:
+        pathspecs.append(".agents/backlog")
+    for md in (meta_dir, *_meta.DEFAULT_META_LOG_DIRS):
+        if md not in pathspecs:
+            pathspecs.append(md)
+
     rc, out, _err = _git_capture(
-        repo_root,
+        repo_dir,
         [
             "diff",
             "--cached",
             "--name-status",
             "-M",
             "--",
-            ".aw/records/backlog",
-            ".agents/backlog",
-            *_meta.DEFAULT_META_LOG_DIRS,
+            *pathspecs,
         ],
     )
     if rc != 0 or not out.strip():
@@ -4358,7 +4513,13 @@ def check_staged_illegal_backlog_transition(repo_root: Path) -> List[_core.Drift
     )
 
     def _is_meta_log_path(rel_path: str) -> bool:
-        return _meta.is_meta_log_path(rel_path)
+        return _meta.is_meta_log_path(rel_path, extra_meta_dirs=(meta_dir,))
+
+    def _ctx_for(rel_path: str) -> Any:
+        norm = rel_path.strip().replace("\\", "/").removeprefix("./")
+        if norm.startswith(".agents/"):
+            return _git_read_at_context(repo_dir, rel_path=rel_path)
+        return base_ctx
 
     def _parse_illegal_backlog_transition(
         error: Optional[str],
@@ -4392,7 +4553,7 @@ def check_staged_illegal_backlog_transition(repo_root: Path) -> List[_core.Drift
         return existing_path
 
     def _record_head(rel_path: str) -> None:
-        ctx = _git_read_at_context(repo_root, rel_path=rel_path)
+        ctx = _ctx_for(rel_path)
         item_id = _resolve_staged_item_id(rel_path, "HEAD", ctx)
         if not item_id:
             return
@@ -4416,7 +4577,7 @@ def check_staged_illegal_backlog_transition(repo_root: Path) -> List[_core.Drift
             head_items[item_id] = (chosen_path, res.state.status)
 
     def _record_staged(rel_path: str) -> None:
-        ctx = _git_read_at_context(repo_root, rel_path=rel_path)
+        ctx = _ctx_for(rel_path)
         item_id = _resolve_staged_item_id(rel_path, ":0:", ctx)
         if not item_id:
             return
@@ -5507,17 +5668,21 @@ def check_commit_invariants(repo_root: Path) -> List[_core.Drift]:
     LIMIT: this is a LOCAL best-effort gate (``--no-verify`` bypasses it, not cloned by default); the
     portable authority is ``aw check`` + CI.
     """
+    repo_root = Path(repo_root)
+    base_ctx = _git_read_at_context(repo_root)
+    repo_dir, rel_records = _staged_meta_layout(repo_root, base_ctx)
+    owner_root = _resolve_owner_root_for_records_repo(repo_root, repo_dir, rel_records)
     drift: List[_core.Drift] = []
-    for fn in (
-        check_status_untooled,
-        check_staged_illegal_backlog_transition,
-        check_staged_meta_mirror_drift,
-        check_staged_meta_log_append,
-        check_release_gate_consistency,
-        check_scope_drift,
+    for fn, target in (
+        (check_status_untooled, repo_root),
+        (check_staged_illegal_backlog_transition, repo_root),
+        (check_staged_meta_mirror_drift, repo_root),
+        (check_staged_meta_log_append, repo_root),
+        (check_release_gate_consistency, repo_root),
+        (check_scope_drift, owner_root),
     ):
         try:
-            drift.extend(fn(repo_root))
+            drift.extend(fn(target))
         except Exception:
             # A single rule's failure must not take down the whole pre-commit gate.
             continue
@@ -7481,14 +7646,57 @@ def _lane_carrier_is_executed(
 ) -> bool:
     """Verify whether ``carrier_path`` is terminal executed/implemented in git ``ref``.
 
-    Checked via `git ls-tree -r --name-only <ref>` against the shared object store and never
-    trusted. For a plan (.ipd.md), requires a path in the ref whose parts contain 'executed'
-    for that carrier's id6/filename. For a spec (.spec.md), reads its state at that ref via
-    `artifact_meta.read_at` and checks for status `implemented`.
+    Checked via `git ls-tree -r --name-only <ref>` against the repository that holds ``ref``
+    (probing ``record_git_root(carrier_path)``, ``record_git_root(project_records_dir(repo_root))``,
+    and ``repo_root``) and never trusted. For a plan (.ipd.md), requires a path in the ref whose
+    parts contain 'executed' for that carrier's id6/filename. For a spec (.spec.md), reads its
+    state at that ref via `artifact_meta.read_at` bound to that same repository and checks for
+    status `implemented`.
     """
+    from agent_workflows import project_context as _proj_ctx
+
     p = Path(carrier_path)
+    if not (p.name.endswith(".ipd.md") or p.name.endswith(".spec.md")):
+        return False
+
+    candidates: List[Path] = []
+    seen: Set[Path] = set()
+
+    def _add_candidate(cand: Optional[Path]) -> None:
+        if cand is None:
+            return
+        try:
+            key = cand.resolve()
+        except OSError:
+            key = cand
+        if key not in seen:
+            seen.add(key)
+            candidates.append(cand)
+
+    _add_candidate(_proj_ctx.record_git_root(p))
+    try:
+        _add_candidate(
+            _proj_ctx.record_git_root(_proj_ctx.project_records_dir(repo_root))
+        )
+    except Exception:
+        pass
+    _add_candidate(Path(repo_root))
+
+    git_root: Optional[Path] = None
+    for cand in candidates:
+        if not cand.is_dir():
+            continue
+        rc_v, _o_v, _e_v = _git_capture(
+            cand, ["rev-parse", "--verify", f"{ref}^{{tree}}"]
+        )
+        if rc_v == 0:
+            git_root = cand
+            break
+    if git_root is None:
+        return False
+
     if p.name.endswith(".ipd.md"):
-        rc, out, _err = _git_capture(repo_root, ["ls-tree", "-r", "--name-only", ref])
+        rc, out, _err = _git_capture(git_root, ["ls-tree", "-r", "--name-only", ref])
         if rc != 0:
             return False
         from agent_workflows import artifact_naming as _naming
@@ -7505,7 +7713,7 @@ def _lane_carrier_is_executed(
                     return True
         return False
     if p.name.endswith(".spec.md"):
-        rc, out, _err = _git_capture(repo_root, ["ls-tree", "-r", "--name-only", ref])
+        rc, out, _err = _git_capture(git_root, ["ls-tree", "-r", "--name-only", ref])
         if rc != 0:
             return False
         from agent_workflows import artifact_meta as _meta
@@ -7524,11 +7732,39 @@ def _lane_carrier_is_executed(
                 break
         if not target_path:
             try:
-                target_path = str(p.resolve().relative_to(Path(repo_root).resolve()))
+                target_path = str(p.resolve().relative_to(git_root.resolve()))
             except ValueError:
                 target_path = str(p)
         with _meta.ephemeral_if_uninitialized():
-            ctx = _git_read_at_context(repo_root, rel_path=target_path)
+            ctx = _git_read_at_context(git_root, rel_path=target_path)
+            layout_repo, _rel_rec = _staged_meta_layout(git_root, ctx)
+            try:
+                same_git = layout_repo.resolve() == git_root.resolve()
+            except OSError:
+                same_git = layout_repo == git_root
+            if not same_git:
+                norm_tp = target_path.replace("\\", "/").removeprefix("./")
+                git_root_res = git_root.resolve()
+                if norm_tp.startswith(".agents/"):
+                    rec_root = git_root_res / ".agents"
+                elif norm_tp.startswith("records/"):
+                    rec_root = git_root_res / "records"
+                elif norm_tp.startswith("specs/"):
+                    rec_root = git_root_res
+                else:
+                    rec_root = git_root_res / ".aw" / "records"
+                ctx = type(
+                    "_GitReadAtCtx",
+                    (),
+                    {
+                        "logical_roots": {
+                            "records": rec_root,
+                            "state": git_root_res / ".aw" / "state",
+                        },
+                        "repo_root": git_root_res,
+                        "target_repo": str(git_root_res),
+                    },
+                )()
             spec_id = cid6 or _meta.resolve_id_at(target_path, ref, project_context=ctx)
             if not spec_id:
                 return False
@@ -7812,16 +8048,27 @@ def _staged_backlog_done_items(repo_root: Path) -> List[str]:
     """Repo-relative paths of backlog items UNDER a `backlog/done/` dir that are added/modified/renamed
     in the STAGED index of the current commit (commit-scoped, like check_status_untooled). Empty when
     nothing under backlog/ is staged (fast no-op on an ordinary `aw check`)."""
+    repo_root = Path(repo_root)
+    ctx = _git_read_at_context(repo_root)
+    repo_dir, rel_records = _staged_meta_layout(repo_root, ctx)
+    backlog_dir = f"{rel_records}/backlog" if rel_records else "backlog"
+    try:
+        same_repo = repo_dir.resolve() == repo_root.resolve()
+    except OSError:
+        same_repo = repo_dir == repo_root
+    pathspecs: List[str] = [backlog_dir]
+    if same_repo and ".agents/backlog" not in pathspecs:
+        pathspecs.append(".agents/backlog")
+
     rc, out, _err = _git_capture(
-        repo_root,
+        repo_dir,
         [
             "diff",
             "--cached",
             "--name-status",
             "-M",
             "--",
-            ".aw/records/backlog",
-            ".agents/backlog",
+            *pathspecs,
         ],
     )
     if rc != 0 or not out.strip():
@@ -8610,6 +8857,9 @@ def check_release_gate_consistency(
     exit code).
     """
     repo_root = Path(repo_root)
+    base_ctx = _git_read_at_context(repo_root)
+    repo_dir, rel_records = _staged_meta_layout(repo_root, base_ctx)
+    owner_root = _resolve_owner_root_for_records_repo(repo_root, repo_dir, rel_records)
     drift: List[_core.Drift] = []
 
     # Rule 1: the hand-edit-bypass backstop. COMMIT-SCOPED (the check_status_untooled philosophy):
@@ -8622,7 +8872,12 @@ def check_release_gate_consistency(
     seen_blocking_locations: Set[str] = set()
     with _meta.ephemeral_if_uninitialized():
         for staged_path in _staged_backlog_done_items(repo_root):
-            ctx = _git_read_at_context(repo_root, rel_path=staged_path)
+            norm_staged = staged_path.strip().replace("\\", "/").removeprefix("./")
+            ctx = (
+                _git_read_at_context(repo_dir, rel_path=staged_path)
+                if norm_staged.startswith(".agents/")
+                else base_ctx
+            )
             sid = _meta.resolve_id_at(staged_path, ":0:", project_context=ctx)
             if sid:
                 sres = _meta.read_at(
@@ -8651,7 +8906,7 @@ def check_release_gate_consistency(
             if st.status != "done":
                 continue
             verdict = evaluate_blocking_close(
-                repo_root, repo_root / staged_path, "done", item_state=st
+                owner_root, repo_dir / staged_path, "done", item_state=st
             )
             if not verdict.legitimate and verdict.severity == "error":
                 seen_blocking_locations.add(staged_path)
@@ -8678,7 +8933,7 @@ def check_release_gate_consistency(
 
     with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
         backlog_states = _meta_records_with_fields(
-            repo_root,
+            owner_root,
             "backlog",
             suffix=".md",
             parent_dirs=frozenset(_backlog.STATUS_DIRS),
@@ -8687,26 +8942,33 @@ def check_release_gate_consistency(
             from agent_workflows import config as _config
 
             cutover = _config.resolve_cutover_date(
-                repo_root, "release_gate_at_rest", compact=True
+                owner_root, "release_gate_at_rest", compact=True
             )
 
-            repo_root_resolved = repo_root.resolve()
+            owner_root_resolved = owner_root.resolve()
+            repo_dir_resolved = repo_dir.resolve()
             at_rest_candidates: List[Tuple[Path, str, Any]] = []
             grandfathered_candidates: List[Tuple[Path, str, Any, Optional[str]]] = []
             for item_p, st in backlog_states:
+                item_p_res = item_p.resolve()
                 try:
-                    rel_path = str(
-                        item_p.resolve().relative_to(repo_root_resolved)
-                    ).replace("\\", "/")
+                    rel_path = str(item_p_res.relative_to(owner_root_resolved)).replace(
+                        "\\", "/"
+                    )
                 except ValueError:
-                    rel_path = str(item_p).replace("\\", "/")
+                    try:
+                        rel_path = str(
+                            item_p_res.relative_to(repo_dir_resolved)
+                        ).replace("\\", "/")
+                    except ValueError:
+                        rel_path = str(item_p).replace("\\", "/")
                 if rel_path in seen_blocking_locations:
                     continue
                 if st.status != "done":
                     continue
                 if not _meta_single_token((st.fields or {}).get("blocks_release")):
                     continue
-                cdate = _item_close_date(repo_root=repo_root, item_id6=st.id6)
+                cdate = _item_close_date(repo_root=owner_root, item_id6=st.id6)
                 if (
                     at_rest
                     and cutover is not None
@@ -8722,13 +8984,13 @@ def check_release_gate_consistency(
                         grandfathered_candidates.append((item_p, rel_path, st, cdate))
 
             if at_rest_candidates or grandfathered_candidates:
-                shared_carrier_idx = _from_backlog_carrier_index(repo_root)
+                shared_carrier_idx = _from_backlog_carrier_index(owner_root)
                 release_cache_gf: Dict[str, Optional[Path]] = {}
 
                 if at_rest_candidates:
                     for item_p, rel_path, st in at_rest_candidates:
                         verdict = evaluate_blocking_close(
-                            repo_root,
+                            owner_root,
                             item_p,
                             "done",
                             item_state=st,
@@ -8753,7 +9015,7 @@ def check_release_gate_consistency(
                         if rel_path in seen_blocking_locations:
                             continue
                         verdict = evaluate_blocking_close(
-                            repo_root,
+                            owner_root,
                             item_p,
                             "done",
                             item_state=st,
@@ -8775,7 +9037,7 @@ def check_release_gate_consistency(
                                 p
                                 for p, c_br in carrier_items
                                 if _same_release(
-                                    repo_root, c_br, blocks_rel, cache=release_cache_gf
+                                    owner_root, c_br, blocks_rel, cache=release_cache_gf
                                 )
                             ]
                             if cutover is not None:
@@ -8824,7 +9086,7 @@ def check_release_gate_consistency(
         # nobugship rgaasb E-01: the walk itself now comes from the shared `_from_backlog_carrier_index`
         # so this rule and `check_live_bug_gate` have ONE definition of a carrier between them.
         release_cache: Dict[str, Optional[Path]] = {}
-        for target_id6, carriers in _from_backlog_carrier_index(repo_root).items():
+        for target_id6, carriers in _from_backlog_carrier_index(owner_root).items():
             if target_id6 not in item_gate:
                 continue  # dangling From-Backlog is check.from-backlog-dangling's job (ku93tn)
             item_br, _item_path = item_gate[target_id6]
@@ -8835,7 +9097,7 @@ def check_release_gate_consistency(
                 if is_retired(p):
                     continue
                 if not _same_release(
-                    repo_root, carrier_br, item_br, cache=release_cache
+                    owner_root, carrier_br, item_br, cache=release_cache
                 ):
                     kind = "spec" if str(p).endswith(".spec.md") else "plan"
                     drift.append(

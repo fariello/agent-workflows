@@ -121,6 +121,7 @@ flowchart TD
   - Carrier-Evidence: .aw/records/plans/executed/20261124-comphome-04-7eivm2-fix-rename-archive-partition-attention-board-search-and-chec.ipd.md
 - Companion pre-commit hooks, staged `check_engine` gates, monitors, and clean-delta inbox live in Order 05 (`7hfx7r`).
   - Carrier: 7hfx7r
+  - Carrier-Evidence: .aw/records/plans/executed/20261124-comphome-05-7hfx7r-fix-pre-commit-hooks-staged-gates-runners-monitor-run-viewer.ipd.md
 - Runner execution, question inbox, backlog close, and `~/.aw/` lane containment live in Order 06 (`4vnd36`).
   - Carrier: 4vnd36
 

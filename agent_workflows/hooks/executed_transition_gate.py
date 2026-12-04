@@ -94,10 +94,45 @@ def _repo_root(start: Path) -> Path:
     return start.resolve()
 
 
-def _is_plan_path(path: str) -> bool:
-    """True for a plan IPD record path under .aw/records/plans/** (a `.ipd.md`)."""
+def _owner_repo_root(repo_root: Path) -> Path:
+    """Resolve the owning target repository when ``repo_root`` is a companion or home records repo."""
+    from agent_workflows import project_context as _pc
+
+    root = Path(repo_root).resolve()
+    if (root / "records").is_dir():
+        owner = _pc.record_owner_root(root / "records")
+        if owner is not None:
+            return owner
+    if root.name == "records":
+        owner = _pc.record_owner_root(root)
+        if owner is not None:
+            return owner
+    return root
+
+
+def _same_repo_path(a: Path, b: Path) -> bool:
+    try:
+        return a.resolve() == b.resolve()
+    except OSError:
+        return a == b
+
+
+def _plans_prefix_for(repo_root: Path, ctx: Any = None) -> str:
+    """Derive the plans pathspec prefix for ``repo_root``'s own git index."""
+    from agent_workflows import check_engine as _ce
+
+    use_ctx = ctx if ctx is not None else _ce._git_read_at_context(repo_root)
+    repo_dir, rel_records = _ce._staged_meta_layout(repo_root, use_ctx)
+    if _same_repo_path(repo_dir, repo_root):
+        return f"{rel_records}/plans/" if rel_records else "plans/"
+    return _PLANS_PREFIX
+
+
+def _is_plan_path(path: str, *, plans_prefix: Optional[str] = None) -> bool:
+    """True for a plan IPD record path under ``plans_prefix`` (default `.aw/records/plans/`)."""
     p = path.strip().replace("\\", "/")
-    return p.startswith(_PLANS_PREFIX) and p.endswith(".ipd.md")
+    prefix = _PLANS_PREFIX if plans_prefix is None else plans_prefix
+    return p.startswith(prefix) and p.endswith(".ipd.md")
 
 
 def _has_executed_status(text: Optional[str]) -> bool:
@@ -170,12 +205,13 @@ def _staged_plan_executed_transitions(
     from agent_workflows import artifact_meta as _meta
     from agent_workflows import check_engine as _ce
 
+    ctx = _ce._git_read_at_context(repo_root)
+    plans_prefix = _plans_prefix_for(repo_root, ctx)
     rc, out, _err = _git(
-        repo_root, ["diff", "--cached", "--name-status", "-M", "--", _PLANS_PREFIX]
+        repo_root, ["diff", "--cached", "--name-status", "-M", "--", plans_prefix]
     )
     if rc != 0 or not out.strip():
         return []
-    ctx = _ce._git_read_at_context(repo_root)
     transitions: List[Tuple[str, Optional[str], str]] = []
     with _meta.ephemeral_if_uninitialized():
         for line in out.splitlines():
@@ -193,7 +229,7 @@ def _staged_plan_executed_transitions(
                 )
             else:
                 continue
-            if not _is_plan_path(new_path):
+            if not _is_plan_path(new_path, plans_prefix=plans_prefix):
                 continue
 
             plan_id, staged_mirror_status, staged_exists = _meta.resolve_mirror_at(
@@ -269,6 +305,8 @@ def _indexed_log_ids(repo_root: Path) -> FrozenSet[str]:
 
     ctx = _ce._git_read_at_context(repo_root)
     repo_dir, rel_records = _ce._staged_meta_layout(repo_root, ctx)
+    if not _same_repo_path(repo_dir, repo_root):
+        return frozenset()
     return frozenset(_ce._indexed_meta_logs(repo_dir, rel_records))
 
 
@@ -290,6 +328,8 @@ def _staged_log_only_executed_transitions(
 
     ctx = _ce._git_read_at_context(repo_root)
     repo_dir, rel_records = _ce._staged_meta_layout(repo_root, ctx)
+    if not _same_repo_path(repo_dir, repo_root):
+        return []
     meta_dir = f"{rel_records}/meta" if rel_records else "meta"
     rc, out, _err = _git(
         repo_dir,
@@ -398,7 +438,8 @@ def _finalize_evidence_ok(repo_root: Path, plan_id: str, staged_path: str) -> bo
     """
     from agent_workflows import ipd_lifecycle as _life
 
-    journal = _life.read_finalize_journal(repo_root, plan_id)
+    owner_root = _owner_repo_root(repo_root)
+    journal = _life.read_finalize_journal(owner_root, plan_id)
     if journal is None:
         return False
     if journal.get("phase") not in _FINALIZE_PHASES:
@@ -548,19 +589,26 @@ def _candidate_state_durable_dirs(repo_root: Path) -> List[Path]:
             seen.add(key)
             candidates.append(cand)
 
-    try:
-        ctx = _pc.resolve_project_context(target_repo=str(repo_root))
-        _add(ctx.physical_classes.get("state_durable"))
-        _add(ctx.logical_roots.get("state_durable"))
-        if ctx.logical_roots.get("state"):
-            _add(Path(ctx.logical_roots["state"]) / "durable")
-    except Exception:
-        pass
+    owner_root = _owner_repo_root(repo_root)
+    search_roots = (
+        [owner_root, repo_root]
+        if not _same_repo_path(owner_root, repo_root)
+        else [owner_root]
+    )
+    for target_root in search_roots:
+        try:
+            ctx = _pc.resolve_project_context(target_repo=str(target_root))
+            _add(ctx.physical_classes.get("state_durable"))
+            _add(ctx.logical_roots.get("state_durable"))
+            if ctx.logical_roots.get("state"):
+                _add(Path(ctx.logical_roots["state"]) / "durable")
+        except Exception:
+            pass
 
-    try:
-        _add(_life.checkout_control_root(repo_root) / "state" / "durable")
-    except Exception:
-        pass
+        try:
+            _add(_life.checkout_control_root(target_root) / "state" / "durable")
+        except Exception:
+            pass
 
     return candidates
 
@@ -650,6 +698,7 @@ def check(repo_root: Optional[Path] = None) -> Tuple[int, List[str]]:
         return 0, []
 
     # Empty in a legacy-format repository, which keeps every verdict below byte-identical (6jd6mh).
+    plans_prefix = _plans_prefix_for(root)
     log_ids = _indexed_log_ids(root)
     transitions = _staged_plan_executed_transitions(root, log_ids)
     transitions += _staged_log_only_executed_transitions(
@@ -682,7 +731,11 @@ def check(repo_root: Optional[Path] = None) -> Tuple[int, List[str]]:
             accepted, detail = _log_executed_append_verdict(
                 root,
                 plan_id,
-                path_hint=staged_path if _is_plan_path(staged_path) else None,
+                path_hint=(
+                    staged_path
+                    if _is_plan_path(staged_path, plans_prefix=plans_prefix)
+                    else None
+                ),
             )
             if not accepted:
                 refusals.append(

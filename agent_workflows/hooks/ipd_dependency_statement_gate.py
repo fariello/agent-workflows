@@ -117,20 +117,15 @@ def _staged_ipd_overlay(
     extra_meta_dirs: List[str] = []
     plans_prefixes = (".aw/records/plans/", ".agents/plans/")
     try:
-        from agent_workflows.project_context import project_records_dir
-
-        rec_rel = (
-            project_records_dir(repo_root)
-            .resolve()
-            .relative_to(repo_root.resolve())
-            .as_posix()
-        )
-        extra_meta_dirs.append(
-            f"{rec_rel}/meta" if rec_rel and rec_rel != "." else "meta"
-        )
-        rec_plans = f"{rec_rel}/plans/" if rec_rel and rec_rel != "." else "plans/"
-        if rec_plans not in plans_prefixes:
-            plans_prefixes = (*plans_prefixes, rec_plans)
+        rec_ctx = _ce._git_read_at_context(repo_root)
+        layout_repo, rec_rel = _ce._staged_meta_layout(repo_root, rec_ctx)
+        if layout_repo.resolve() == repo_root.resolve():
+            meta_dir = f"{rec_rel}/meta" if rec_rel else "meta"
+            if meta_dir not in extra_meta_dirs:
+                extra_meta_dirs.append(meta_dir)
+            rec_plans = f"{rec_rel}/plans/" if rec_rel else "plans/"
+            if rec_plans not in plans_prefixes:
+                plans_prefixes = (*plans_prefixes, rec_plans)
     except Exception:
         pass
 
@@ -259,8 +254,16 @@ def check(repo_root: Optional[Path] = None) -> Tuple[int, List[str]]:
     """
     from agent_workflows import check_engine as _ce
     from agent_workflows import ipd_schema as _S
+    from agent_workflows import project_context as _pc
 
-    root = Path(repo_root).resolve() if repo_root is not None else Path(".").resolve()
+    start = Path(repo_root).resolve() if repo_root is not None else Path(".").resolve()
+    root = start
+    if start.is_dir():
+        rc_top, top_out, _top_err = _ce._git_capture(
+            start, ["rev-parse", "--show-toplevel"]
+        )
+        if rc_top == 0 and top_out.strip():
+            root = Path(top_out.strip()).resolve()
     overlay_states, statuses, corrupt_messages = _staged_ipd_overlay(root)
     if not overlay_states and not corrupt_messages:
         return 0, []  # fast no-op: no staged IPD
@@ -268,10 +271,20 @@ def check(repo_root: Optional[Path] = None) -> Tuple[int, List[str]]:
     messages: List[str] = list(corrupt_messages)
     if overlay_states:
         staged_plans = [(Path(ps), "") for ps in overlay_states]
+        owner_root: Optional[Path] = None
+        for ps in overlay_states:
+            owner_root = _pc.record_owner_root(Path(ps))
+            if owner_root is not None:
+                break
+        if owner_root is None and (root / "records").is_dir():
+            owner_root = _pc.record_owner_root(root / "records")
+        if owner_root is None and root.name == "records":
+            owner_root = _pc.record_owner_root(root)
+        eval_root = owner_root or root
         # Evaluate at a blocking phase so dangling/ambiguous/cycle/malformed are all errors; the overlay
         # makes the whole-repo graph reflect the staged content.
         drift = _ce.evaluate_ipd_dependencies(
-            root,
+            eval_root,
             phase="pre-execution",
             plans=staged_plans,
             overlay_states=overlay_states,

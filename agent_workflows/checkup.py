@@ -750,9 +750,9 @@ def run_start_checkup(
     elif run_dir is not None:
         ev_path = Path(run_dir) / "events.jsonl"
     elif run_id is not None:
-        from agent_workflows.runner_shared import runs_repo_root
+        from agent_workflows.runner_shared import runs_repo_root, state_root
 
-        ev_path = runs_repo_root(repo_path) / ".aw" / "runs" / run_id / "events.jsonl"
+        ev_path = state_root(runs_repo_root(repo_path)) / run_id / "events.jsonl"
     else:
         ev_path = repo_path / "events.jsonl"
 

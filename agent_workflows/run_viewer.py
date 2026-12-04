@@ -535,19 +535,43 @@ def resolve_since_timestamp(
 
 
 def _find_stem_for_id6(repo_root: Path, id6: str) -> str | None:
-    """Find the plan file stem for a given id6 across pending and executed plans."""
-    for base_rel in (
-        Path(".aw/records/plans/pending"),
-        Path(".aw/records/plans/executed"),
-        Path(".aw/records/plans/reusable"),
-        Path(".agents/plans/pending"),
-        Path(".agents/plans/executed"),
-    ):
-        base = repo_root / base_rel
-        if base.is_dir():
-            for p in base.glob("*.md"):
-                if id6 in p.name:
-                    return _identity_stem(str(p))
+    """Find the plan file stem for a given id6 across pending, executed (including shards), and reusable plans."""
+    from agent_workflows.project_context import project_records_dir
+
+    repo_root = Path(repo_root)
+    records_dir = project_records_dir(repo_root)
+    plans_dir = records_dir / "plans"
+    candidate_dirs: list[tuple[Path, bool]] = [
+        (plans_dir / "pending", False),
+        (plans_dir / "executed", True),
+        (plans_dir / "reusable", False),
+    ]
+    comp_plans = repo_root / "records" / "plans"
+    try:
+        comp_diff = comp_plans.resolve() != plans_dir.resolve()
+    except OSError:
+        comp_diff = comp_plans != plans_dir
+    if comp_diff and comp_plans.is_dir():
+        candidate_dirs.extend(
+            [
+                (comp_plans / "pending", False),
+                (comp_plans / "executed", True),
+                (comp_plans / "reusable", False),
+            ]
+        )
+    candidate_dirs.extend(
+        [
+            (repo_root / ".agents" / "plans" / "pending", False),
+            (repo_root / ".agents" / "plans" / "executed", True),
+        ]
+    )
+    for base, recursive in candidate_dirs:
+        if not base.is_dir():
+            continue
+        it = sorted(base.rglob("*.md")) if recursive else sorted(base.glob("*.md"))
+        for p in it:
+            if p.is_file() and id6 in p.name:
+                return _identity_stem(str(p))
     return None
 
 
@@ -1712,8 +1736,16 @@ def discover_runs_in_directory(
         p / ".aw" / "records" / "runs",
         p / ".aw" / "runs",
         p / ".agents" / "runs",
+        p / "records" / "runs",
     ):
         _collect_children(sub)
+    try:
+        from agent_workflows import runner_shared as _rs
+
+        ext_runs = _rs.state_root(_rs.runs_repo_root(p))
+        _collect_children(ext_runs)
+    except Exception:
+        pass
     return found
 
 

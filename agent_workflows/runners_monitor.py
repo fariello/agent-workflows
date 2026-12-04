@@ -99,23 +99,16 @@ def format_time_mmss(seconds: float) -> str:
 
 
 def find_active_runners(repo: Path) -> list[tuple[int, Path, str]]:
-    """Discover active runner processes holding live locks under .aw/records/runs.
+    """Discover active runner processes holding live locks under the resolved runs directory.
 
     Returns a list of tuples: (pid, run_dir, run_id).
     """
-    runs_dir = repo / ".aw" / "records" / "runs"
-    if not runs_dir.is_dir():
-        # Check if we are inside a linked git worktree
-        git_file = repo / ".git"
-        if git_file.is_file():
-            try:
-                content = git_file.read_text(encoding="utf-8").strip()
-                if content.startswith("gitdir:"):
-                    gitdir = Path(content.split(":", 1)[1].strip()).resolve()
-                    primary_repo = gitdir.parent.parent.parent
-                    runs_dir = primary_repo / ".aw" / "records" / "runs"
-            except Exception:
-                pass
+    from agent_workflows import runner_shared as _rs
+
+    repo = Path(repo)
+    runs_dir = _rs.state_root(_rs.runs_repo_root(repo))
+    if not runs_dir.is_dir() and (repo / "records" / "runs").is_dir():
+        runs_dir = repo / "records" / "runs"
 
     if not runs_dir.is_dir():
         return []

@@ -16,6 +16,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import pytest
+
 from agent_workflows import (
     artifact_core,
     check_engine,
@@ -135,6 +137,21 @@ def _install_companion_repo(
     stage_paths = [".aw/.gitignore", "AGENTS.md"]
     if commit_project_json and proj_json.is_file():
         stage_paths.append(".aw/config/project.json")
+    else:
+        subprocess.run(
+            [
+                "git",
+                "-C",
+                str(target),
+                "rm",
+                "--cached",
+                "--ignore-unmatch",
+                ".aw/config/project.json",
+            ],
+            env=env,
+            capture_output=True,
+            check=False,
+        )
     subprocess.run(
         ["git", "-C", str(target), "add", "-f", *stage_paths],
         env=env,
@@ -2004,6 +2021,895 @@ class TestExternalRecordsCliAttentionAndCheckEngine(unittest.TestCase):
                         bf_out = out_buf.getvalue()
                         self.assertIn("20261124-ext-01-missing-id.ipd.md", bf_out)
                         self.assertNotIn("20261124-stale-01-stale-local.ipd.md", bf_out)
+
+
+def _provision_registered_companion_repo(
+    td_path: Path,
+) -> tuple[Path, Path, dict[str, str]]:
+    """Fast real target + companion Git repo registered in AW_HOME with companion identity."""
+    from agent_workflows import project_registry
+
+    target, companion, env = _provision_lightweight_companion_repo(
+        td_path, commit_project_json=True
+    )
+    with _patched_env(env):
+        ctx = project_context.resolve_project_context(target_repo=str(target))
+        project_registry.register_or_update_project(
+            str(target),
+            env["AW_HOME"],
+            project_id=ctx.project_id,
+        )
+        storage.create_companion_identity(
+            companion,
+            ctx.project_id,
+            ["config", "durable_state", "records"],
+        )
+    for sub in (
+        "records/plans/pending",
+        "records/plans/executed",
+        "records/plans/reusable",
+        "records/backlog/open",
+        "records/backlog/done",
+        "records/backlog/parked",
+        "records/specs",
+        "records/meta",
+        "records/runs",
+    ):
+        (companion / sub).mkdir(parents=True, exist_ok=True)
+    support.git(companion, "add", ".aw/companion_identity.json")
+    support.git(companion, "commit", "-m", "init companion identity")
+    return target, companion, env
+
+
+@pytest.mark.core
+class TestCompanionHooksStagedGatesAndRunDiscovery(unittest.TestCase):
+    """Behavioral regression tests for 7hfx7r E-01, E-02, and E-03 on companion repos."""
+
+    def test_executed_transition_gate_companion_raw_finalize_marker_and_target_isolation(
+        self,
+    ) -> None:
+        from agent_workflows import artifact_meta, ipd_lifecycle
+        from agent_workflows.hooks import (
+            backlog_blocking_close_gate,
+            executed_transition_gate,
+        )
+
+        with tempfile.TemporaryDirectory() as td:
+            target, companion, env = _provision_registered_companion_repo(Path(td))
+            with _patched_env(env):
+                # 1. Legacy-format (no meta log) plan in companion: raw status flip & move refused,
+                #    valid target-repo finalize journal accepted.
+                leg_rel = (
+                    "records/plans/pending/20261124-cmp-01-leg001-legacy-plan.ipd.md"
+                )
+                leg_exec_rel = (
+                    "records/plans/executed/20261124-cmp-01-leg001-legacy-plan.ipd.md"
+                )
+                leg_file = companion / leg_rel
+                leg_file.write_text(
+                    "# IPD: Legacy companion plan\n\n"
+                    "- Id: leg001\n"
+                    "- Status: approved\n\n"
+                    "## Workflow history\n\n"
+                    "- 2026-11-24 approved (human): approved\n",
+                    encoding="utf-8",
+                )
+                support.git(companion, "add", leg_rel)
+                support.git(companion, "commit", "-m", "add legacy companion plan")
+
+                # Raw status flip in pending/ -> refused
+                leg_file.write_text(
+                    leg_file.read_text(encoding="utf-8").replace(
+                        "- Status: approved", "- Status: executed"
+                    ),
+                    encoding="utf-8",
+                )
+                support.git(companion, "add", leg_rel)
+                rc_flip, msgs_flip = executed_transition_gate.check(companion)
+                self.assertEqual(rc_flip, 1, msgs_flip)
+
+                # Raw move to records/plans/executed/ -> refused
+                support.git(companion, "mv", leg_rel, leg_exec_rel)
+                rc_mv, msgs_mv = executed_transition_gate.check(companion)
+                self.assertEqual(rc_mv, 1, msgs_mv)
+
+                # Target-repo code commit must NOT be blocked by staged companion plans
+                (target / "app.py").write_text("VALUE = 2\n", encoding="utf-8")
+                support.git(target, "add", "app.py")
+                rc_tgt, msgs_tgt = executed_transition_gate.check(target)
+                self.assertEqual(rc_tgt, 0, msgs_tgt)
+                support.git(target, "reset", "HEAD", "--", "app.py")
+                (target / "app.py").write_text("VALUE = 1\n", encoding="utf-8")
+
+                # Write finalize journal in owning TARGET repo (not companion) -> accepted!
+                ipd_lifecycle._write_finalize_journal(
+                    target,
+                    {
+                        "schema_version": 1,
+                        "plan_id": "leg001",
+                        "dest_path": leg_exec_rel,
+                        "phase": "ready-to-commit",
+                    },
+                )
+                rc_ok, msgs_ok = executed_transition_gate.check(companion)
+                self.assertEqual(rc_ok, 0, msgs_ok)
+                ipd_lifecycle._clear_finalize_journal(target, "leg001")
+
+                # Target-repo m0001 migration marker accepts companion commit (both hooks)
+                tree_id = support.git(companion, "write-tree").stdout.strip()
+                m0001_dir = (
+                    target / ".aw" / "state" / "durable" / "migrations" / "m0001"
+                )
+                m0001_dir.mkdir(parents=True, exist_ok=True)
+                marker_file = m0001_dir / "terminal_commit_marker.json"
+                marker_file.write_text(
+                    json.dumps({"migration_id": "m0001", "tree_id": tree_id}),
+                    encoding="utf-8",
+                )
+                rc_m1, msgs_m1 = executed_transition_gate.check(companion)
+                self.assertEqual(rc_m1, 0, msgs_m1)
+                rc_m1_b, msgs_m1_b = backlog_blocking_close_gate.check(companion)
+                self.assertEqual(rc_m1_b, 0, msgs_m1_b)
+                marker_file.unlink()
+                support.git(companion, "reset", "--hard", "HEAD")
+
+                # 2. Log-format plan in companion: log-only transition without scope_result refused,
+                #    target-repo code commit unaffected, finalize append accepted.
+                p_log = RecordBuilder(target).plan(
+                    id6="log001",
+                    set="cmp",
+                    order=2,
+                    slug="log-plan",
+                    status="approved",
+                    disposition="pending",
+                )
+                support.git(companion, "add", "records/plans", "records/meta")
+                support.git(companion, "commit", "-m", "add log-format companion plan")
+
+                ctx = artifact_meta.legacy_context(target)
+                # Bare transition to executed in records/meta/log001.jsonl -> refused
+                artifact_meta.append(
+                    "log001",
+                    [
+                        {
+                            "op": "transition",
+                            "from": "approved",
+                            "to": "executed",
+                            "message": "raw log flip",
+                        }
+                    ],
+                    project_context=ctx,
+                    actor={"tool": "test"},
+                )
+                support.git(companion, "add", "records/meta/log001.jsonl")
+                rc_log_bad, msgs_log_bad = executed_transition_gate.check(companion)
+                self.assertEqual(rc_log_bad, 1, msgs_log_bad)
+
+                # Target-repo code commit still unaffected by staged companion records/meta/*.jsonl
+                (target / "app.py").write_text("VALUE = 3\n", encoding="utf-8")
+                support.git(target, "add", "app.py")
+                rc_tgt2, msgs_tgt2 = executed_transition_gate.check(target)
+                self.assertEqual(rc_tgt2, 0, msgs_tgt2)
+                support.git(target, "reset", "HEAD", "--", "app.py")
+                (target / "app.py").write_text("VALUE = 1\n", encoding="utf-8")
+
+                # Reset and stage a valid finalize append (transition + scope_result) -> accepted
+                support.git(companion, "reset", "--hard", "HEAD")
+                exec_dest = companion / "records" / "plans" / "executed" / p_log.name
+                artifact_meta.append(
+                    "log001",
+                    [
+                        {
+                            "op": "transition",
+                            "from": "approved",
+                            "to": "executed",
+                            "path": f"plans/executed/{p_log.name}",
+                            "message": "finalized",
+                        },
+                        {
+                            "op": "set",
+                            "fields": {"scope_result": "within"},
+                        },
+                    ],
+                    project_context=ctx,
+                    actor={"tool": "aw ipd finalize"},
+                )
+                support.git(companion, "add", "-A", "records/plans", "records/meta")
+                rc_log_ok, msgs_log_ok = executed_transition_gate.check(companion)
+                self.assertEqual(rc_log_ok, 0, msgs_log_ok)
+                self.assertTrue(exec_dest.is_file())
+
+    def test_meta_log_append_gate_companion_and_standalone(self) -> None:
+        from agent_workflows import artifact_meta
+        from agent_workflows.hooks import meta_log_append_gate
+
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td)
+            target, companion, env = _provision_registered_companion_repo(td_path)
+            with _patched_env(env):
+                RecordBuilder(target).plan(
+                    id6="mta001",
+                    set="cmp",
+                    order=1,
+                    slug="meta-append-plan",
+                    status="draft",
+                    disposition="pending",
+                )
+                support.git(companion, "add", "records/plans", "records/meta")
+                support.git(companion, "commit", "-m", "commit initial meta log")
+
+                log_file = companion / "records" / "meta" / "mta001.jsonl"
+                original = log_file.read_text(encoding="utf-8")
+
+                # Non-append rewrite of records/meta/mta001.jsonl -> refused
+                log_file.write_text(
+                    original.replace("meta-append-plan", "rewritten-plan"),
+                    encoding="utf-8",
+                )
+                support.git(companion, "add", "records/meta/mta001.jsonl")
+                rc_bad, msgs_bad = meta_log_append_gate.check(companion)
+                self.assertEqual(rc_bad, 1, msgs_bad)
+
+                # Restore and perform valid append -> accepted
+                support.git(companion, "reset", "--hard", "HEAD")
+                artifact_meta.append(
+                    "mta001",
+                    [{"op": "note", "message": "valid append"}],
+                    project_context=artifact_meta.legacy_context(target),
+                    actor={"tool": "test"},
+                )
+                support.git(companion, "add", "records/meta/mta001.jsonl")
+                rc_ok, msgs_ok = meta_log_append_gate.check(companion)
+                self.assertEqual(rc_ok, 0, msgs_ok)
+
+                # Standalone companion fixture (identity only, no registered owner) also resolves records/meta
+                standalone = td_path / "standalone_companion"
+                init_repo(standalone)
+                storage.create_companion_identity(
+                    standalone, "standalone-proj", ["records"]
+                )
+                (standalone / "records" / "meta").mkdir(parents=True, exist_ok=True)
+                s_log = standalone / "records" / "meta" / "mta001.jsonl"
+                s_log.write_text(original, encoding="utf-8")
+                support.git(
+                    standalone,
+                    "add",
+                    ".aw/companion_identity.json",
+                    "records/meta/mta001.jsonl",
+                )
+                support.git(standalone, "commit", "-m", "init standalone companion")
+                s_log.write_text(
+                    original.replace("meta-append-plan", "corrupted-standalone"),
+                    encoding="utf-8",
+                )
+                support.git(standalone, "add", "records/meta/mta001.jsonl")
+                rc_sa, msgs_sa = meta_log_append_gate.check(standalone)
+                self.assertEqual(rc_sa, 1, msgs_sa)
+
+    def test_ipd_dependency_statement_gate_companion_valid_dangling_and_cycle(
+        self,
+    ) -> None:
+        from agent_workflows import artifact_meta
+        from agent_workflows.hooks import ipd_dependency_statement_gate
+
+        with tempfile.TemporaryDirectory() as td:
+            target, companion, env = _provision_registered_companion_repo(Path(td))
+            with _patched_env(env):
+                p_base = RecordBuilder(target).plan(
+                    id6="dep001",
+                    set="cmp",
+                    order=1,
+                    slug="base-plan",
+                    status="approved",
+                    disposition="pending",
+                )
+                p_child = RecordBuilder(target).plan(
+                    id6="dep002",
+                    set="cmp",
+                    order=2,
+                    slug="child-plan",
+                    status="draft",
+                    disposition="pending",
+                )
+                ctx = artifact_meta.legacy_context(target)
+                artifact_meta.append(
+                    "dep002",
+                    [
+                        {
+                            "op": "set",
+                            "fields": {
+                                "dependency_declaration": "listed",
+                                "item_dependencies": [
+                                    {
+                                        "condition": "executed",
+                                        "raw": "executed:dep001",
+                                        "required_status": None,
+                                        "target_id6": "dep001",
+                                        "target_type": "ipd",
+                                    }
+                                ],
+                            },
+                        }
+                    ],
+                    project_context=ctx,
+                    actor={"tool": "test"},
+                )
+                support.git(companion, "add", "records/plans", "records/meta")
+                support.git(companion, "commit", "-m", "commit valid companion dep")
+
+                # Re-stage child .ipd.md: valid dependency accepted from root AND subdirectory
+                p_child.write_text(
+                    p_child.read_text(encoding="utf-8") + "\n<!-- touch -->\n",
+                    encoding="utf-8",
+                )
+                support.git(companion, "add", f"records/plans/pending/{p_child.name}")
+                rc_ok, msgs_ok = ipd_dependency_statement_gate.check(companion)
+                self.assertEqual(rc_ok, 0, msgs_ok)
+                rc_sub, msgs_sub = ipd_dependency_statement_gate.check(
+                    companion / "records" / "plans" / "pending"
+                )
+                self.assertEqual(rc_sub, 0, msgs_sub)
+
+                # Stage dangling dependency via records/meta/dep002.jsonl -> refused
+                support.git(companion, "reset", "--hard", "HEAD")
+                artifact_meta.append(
+                    "dep002",
+                    [
+                        {
+                            "op": "set",
+                            "fields": {
+                                "dependency_declaration": "listed",
+                                "item_dependencies": [
+                                    {
+                                        "condition": "executed",
+                                        "raw": "executed:zzz999",
+                                        "required_status": None,
+                                        "target_id6": "zzz999",
+                                        "target_type": "ipd",
+                                    }
+                                ],
+                            },
+                        }
+                    ],
+                    project_context=ctx,
+                    actor={"tool": "test"},
+                )
+                support.git(companion, "add", "records/meta/dep002.jsonl")
+                rc_dang, msgs_dang = ipd_dependency_statement_gate.check(companion)
+                self.assertEqual(rc_dang, 1, msgs_dang)
+                self.assertTrue(
+                    any("ipd-dependency-dangling" in m for m in msgs_dang), msgs_dang
+                )
+
+                # Stage cyclic dependency via records/meta/dep001.jsonl AND staged .ipd.md -> refused
+                support.git(companion, "reset", "--hard", "HEAD")
+                artifact_meta.append(
+                    "dep001",
+                    [
+                        {
+                            "op": "set",
+                            "fields": {
+                                "dependency_declaration": "listed",
+                                "item_dependencies": [
+                                    {
+                                        "condition": "executed",
+                                        "raw": "executed:dep002",
+                                        "required_status": None,
+                                        "target_id6": "dep002",
+                                        "target_type": "ipd",
+                                    }
+                                ],
+                            },
+                        }
+                    ],
+                    project_context=ctx,
+                    actor={"tool": "test"},
+                )
+                support.git(companion, "add", "records/meta/dep001.jsonl")
+                rc_cyc_log, msgs_cyc_log = ipd_dependency_statement_gate.check(
+                    companion
+                )
+                self.assertEqual(rc_cyc_log, 1, msgs_cyc_log)
+                self.assertTrue(
+                    any("ipd-dependency-cycle" in m for m in msgs_cyc_log), msgs_cyc_log
+                )
+
+                p_base.write_text(
+                    p_base.read_text(encoding="utf-8") + "\n<!-- touch -->\n",
+                    encoding="utf-8",
+                )
+                support.git(companion, "add", f"records/plans/pending/{p_base.name}")
+                rc_cyc_md, msgs_cyc_md = ipd_dependency_statement_gate.check(companion)
+                self.assertEqual(rc_cyc_md, 1, msgs_cyc_md)
+                self.assertTrue(
+                    any("ipd-dependency-cycle" in m for m in msgs_cyc_md), msgs_cyc_md
+                )
+
+    def test_staged_and_range_check_engine_gates_and_lane_carrier_in_companion(
+        self,
+    ) -> None:
+        from agent_workflows import artifact_meta
+        from agent_workflows.hooks import (
+            backlog_blocking_close_gate,
+            precommit_scope_gate,
+            status_untooled_gate,
+        )
+
+        with tempfile.TemporaryDirectory() as td:
+            target, companion, env = _provision_registered_companion_repo(Path(td))
+            with _patched_env(env):
+                ctx = artifact_meta.legacy_context(target)
+
+                # 1. check_status_untooled + status_untooled_gate + precommit_scope_gate
+                p_plan = RecordBuilder(target).plan(
+                    id6="st0001",
+                    set="cmp",
+                    order=1,
+                    slug="untooled-plan",
+                    status="draft",
+                    disposition="pending",
+                )
+                support.git(companion, "add", "records/plans", "records/meta")
+                support.git(companion, "commit", "-m", "commit draft plan")
+                comp_base = support.git(companion, "rev-parse", "HEAD").stdout.strip()
+
+                # Hand-edit mirror status without updating meta log -> caught on companion and target
+                p_plan.write_text(
+                    p_plan.read_text(encoding="utf-8").replace(
+                        "status: draft", "status: approved"
+                    ),
+                    encoding="utf-8",
+                )
+                support.git(companion, "add", f"records/plans/pending/{p_plan.name}")
+                self.assertTrue(check_engine.check_status_untooled(companion))
+                self.assertTrue(check_engine.check_status_untooled(target))
+                rc_su, msgs_su = status_untooled_gate.check(companion)
+                self.assertEqual(rc_su, 1, msgs_su)
+                rc_ps, msgs_ps = precommit_scope_gate.check(companion)
+                self.assertEqual(rc_ps, 1, msgs_ps)
+
+                # Commit untooled move to records/plans/executed/ -> caught by check_status_untooled_range
+                exec_rel = f"records/plans/executed/{p_plan.name}"
+                support.git(
+                    companion,
+                    "mv",
+                    f"records/plans/pending/{p_plan.name}",
+                    exec_rel,
+                )
+                support.git(companion, "commit", "-m", "raw move to executed")
+                comp_head = support.git(companion, "rev-parse", "HEAD").stdout.strip()
+                range_drift_comp = check_engine.check_status_untooled_range(
+                    companion, comp_base, comp_head
+                )
+                self.assertTrue(range_drift_comp)
+                range_drift_tgt = check_engine.check_status_untooled_range(
+                    target, comp_base, comp_head
+                )
+                self.assertTrue(range_drift_tgt)
+
+                # check_status_untooled_range also works on TARGET-repo lane SHAs
+                tgt_base = support.git(target, "rev-parse", "HEAD").stdout.strip()
+                tgt_plan_rel = (
+                    ".aw/records/plans/executed/20261124-lane-01-ln0001-raw-lane.ipd.md"
+                )
+                tgt_plan = target / tgt_plan_rel
+                tgt_plan.parent.mkdir(parents=True, exist_ok=True)
+                tgt_plan.write_text(
+                    "---\nid: ln0001\nstatus: executed\n---\n# IPD: Raw lane plan\n",
+                    encoding="utf-8",
+                )
+                tgt_plan_log_rel = ".aw/records/meta/ln0001.jsonl"
+                tgt_plan_log = target / tgt_plan_log_rel
+                tgt_plan_log.parent.mkdir(parents=True, exist_ok=True)
+                tgt_plan_log.write_text(
+                    json.dumps(
+                        {
+                            "v": 1,
+                            "seq": 1,
+                            "append": 1,
+                            "at": "2026-11-24T12:00:00Z",
+                            "actor": {"tool": "test"},
+                            "op": "create",
+                            "path": "plans/executed/20261124-lane-01-ln0001-raw-lane.ipd.md",
+                            "fields": {
+                                "id": "ln0001",
+                                "type": "ipd",
+                                "set": "lane",
+                                "order": 1,
+                                "status": "executed",
+                            },
+                        }
+                    )
+                    + "\n",
+                    encoding="utf-8",
+                )
+                support.git(target, "add", "-f", tgt_plan_rel, tgt_plan_log_rel)
+                support.git(target, "commit", "-m", "raw target lane executed move")
+                tgt_head = support.git(target, "rev-parse", "HEAD").stdout.strip()
+                lane_drift = check_engine.check_status_untooled_range(
+                    target, tgt_base, tgt_head
+                )
+                self.assertTrue(lane_drift)
+
+                # 2. _lane_carrier_is_executed on BOTH companion-repo ref and target-lane ref
+                # Companion .ipd.md executed at comp_head
+                self.assertTrue(
+                    check_engine._lane_carrier_is_executed(
+                        target, companion / exec_rel, comp_head
+                    )
+                )
+                self.assertFalse(
+                    check_engine._lane_carrier_is_executed(
+                        target, companion / exec_rel, comp_base
+                    )
+                )
+                # Target-lane .ipd.md executed at tgt_head
+                self.assertTrue(
+                    check_engine._lane_carrier_is_executed(target, tgt_plan, tgt_head)
+                )
+                # Companion .spec.md implemented
+                p_spec = RecordBuilder(target).spec(
+                    id6="sp0001",
+                    set="cmp",
+                    order=1,
+                    slug="comp-spec",
+                    status="implemented",
+                )
+                support.git(companion, "add", "records/specs", "records/meta")
+                support.git(
+                    companion, "commit", "-m", "commit implemented companion spec"
+                )
+                comp_spec_ref = support.git(
+                    companion, "rev-parse", "HEAD"
+                ).stdout.strip()
+                self.assertTrue(
+                    check_engine._lane_carrier_is_executed(
+                        target, p_spec, comp_spec_ref
+                    )
+                )
+                # Target-lane .spec.md implemented
+                tgt_spec_rel = (
+                    ".aw/records/specs/20261124-lane-01-sp0002-tgt-spec.spec.md"
+                )
+                tgt_spec = target / tgt_spec_rel
+                tgt_spec.parent.mkdir(parents=True, exist_ok=True)
+                tgt_spec.write_text(
+                    "---\nid: sp0002\nstatus: implemented\n---\n# Spec: Target lane spec\n",
+                    encoding="utf-8",
+                )
+                tgt_spec_log_rel = ".aw/records/meta/sp0002.jsonl"
+                tgt_spec_log = target / tgt_spec_log_rel
+                tgt_spec_log.parent.mkdir(parents=True, exist_ok=True)
+                tgt_spec_log.write_text(
+                    json.dumps(
+                        {
+                            "v": 1,
+                            "seq": 1,
+                            "append": 1,
+                            "at": "2026-11-24T12:00:00Z",
+                            "actor": {"tool": "test"},
+                            "op": "create",
+                            "path": "specs/20261124-lane-01-sp0002-tgt-spec.spec.md",
+                            "fields": {
+                                "id": "sp0002",
+                                "type": "spec",
+                                "set": "lane",
+                                "order": 1,
+                                "status": "implemented",
+                            },
+                        }
+                    )
+                    + "\n",
+                    encoding="utf-8",
+                )
+                support.git(target, "add", "-f", tgt_spec_rel, tgt_spec_log_rel)
+                support.git(target, "commit", "-m", "commit target lane spec")
+                tgt_spec_ref = support.git(target, "rev-parse", "HEAD").stdout.strip()
+                self.assertTrue(
+                    check_engine._lane_carrier_is_executed(
+                        target, tgt_spec, tgt_spec_ref
+                    )
+                )
+
+                # 3. check_staged_illegal_backlog_transition (both .backlog.md and log-only)
+                RecordBuilder(target).backlog(
+                    id6="bk0001",
+                    slug="parked-item",
+                    status="parked",
+                    disposition="parked",
+                    priority="medium",
+                    work_kind="feature",
+                )
+                support.git(companion, "add", "records/backlog", "records/meta")
+                support.git(companion, "commit", "-m", "commit parked backlog item")
+
+                # Log-only illegal transition parked -> done in companion records/meta/bk0001.jsonl
+                b_log = companion / "records" / "meta" / "bk0001.jsonl"
+                b_log_orig = b_log.read_text(encoding="utf-8")
+                bad_ev = json.dumps(
+                    {
+                        "v": 1,
+                        "seq": 2,
+                        "append": 2,
+                        "at": "2026-11-24T12:00:00Z",
+                        "actor": {"tool": "test"},
+                        "op": "transition",
+                        "from": "parked",
+                        "to": "done",
+                        "message": "illegal jump",
+                    }
+                )
+                b_log.write_text(b_log_orig + bad_ev + "\n", encoding="utf-8")
+                support.git(companion, "add", "records/meta/bk0001.jsonl")
+                ill_log = check_engine.check_staged_illegal_backlog_transition(
+                    companion
+                )
+                self.assertTrue(
+                    any(
+                        d.rule == "check.staged-illegal-backlog-transition"
+                        for d in ill_log
+                    ),
+                    ill_log,
+                )
+                ill_log_tgt = check_engine.check_staged_illegal_backlog_transition(
+                    target
+                )
+                self.assertTrue(
+                    any(
+                        d.rule == "check.staged-illegal-backlog-transition"
+                        for d in ill_log_tgt
+                    ),
+                    ill_log_tgt,
+                )
+
+                # Also test staged .backlog.md move parked -> done alongside its log (prefers .backlog.md path)
+                support.git(companion, "reset", "--hard", "HEAD")
+                b_md_item = RecordBuilder(target).backlog(
+                    id6="bk0002",
+                    slug="md-parked",
+                    status="parked",
+                    disposition="parked",
+                    priority="low",
+                    work_kind="chore",
+                )
+                support.git(companion, "add", "records/backlog", "records/meta")
+                support.git(companion, "commit", "-m", "commit md parked backlog")
+                bk2_rel = f"records/backlog/parked/{b_md_item.name}"
+                bk2_done = f"records/backlog/done/{b_md_item.name}"
+                b_md_item.write_text(
+                    b_md_item.read_text(encoding="utf-8").replace(
+                        "status: parked", "status: done"
+                    ),
+                    encoding="utf-8",
+                )
+                support.git(companion, "mv", bk2_rel, bk2_done)
+                b2_log = companion / "records" / "meta" / "bk0002.jsonl"
+                b2_log.write_text(
+                    b2_log.read_text(encoding="utf-8")
+                    + json.dumps(
+                        {
+                            "v": 1,
+                            "seq": 2,
+                            "append": 2,
+                            "at": "2026-11-24T12:00:00Z",
+                            "actor": {"tool": "test"},
+                            "op": "transition",
+                            "from": "parked",
+                            "to": "done",
+                            "path": f"backlog/done/{b_md_item.name}",
+                            "message": "illegal md move",
+                        }
+                    )
+                    + "\n",
+                    encoding="utf-8",
+                )
+                support.git(companion, "add", "records/meta/bk0002.jsonl")
+                ill_md = check_engine.check_staged_illegal_backlog_transition(companion)
+                self.assertTrue(
+                    any(
+                        d.rule == "check.staged-illegal-backlog-transition"
+                        and d.location == bk2_done
+                        for d in ill_md
+                    ),
+                    ill_md,
+                )
+                support.git(companion, "reset", "--hard", "HEAD")
+
+                # 4. backlog_blocking_close_gate & check_release_gate_consistency in companion
+                b_gate = RecordBuilder(target).backlog(
+                    id6="bg0001",
+                    slug="blocking-bug",
+                    status="open",
+                    disposition="open",
+                    priority="high",
+                    work_kind="bug",
+                )
+                artifact_meta.append(
+                    "bg0001",
+                    [{"op": "set", "fields": {"blocks_release": "next"}}],
+                    project_context=ctx,
+                    actor={"tool": "test"},
+                )
+                support.git(companion, "add", "records/backlog", "records/meta")
+                support.git(companion, "commit", "-m", "commit open blocking bug")
+
+                # Ungated staged close to records/backlog/done/ -> refused on companion & target
+                done_dest_rel = f"records/backlog/done/{b_gate.name}"
+                artifact_meta.append(
+                    "bg0001",
+                    [
+                        {
+                            "op": "transition",
+                            "from": "open",
+                            "to": "done",
+                            "path": f"backlog/done/{b_gate.name}",
+                            "message": "ungated close",
+                        }
+                    ],
+                    project_context=ctx,
+                    actor={"tool": "test"},
+                )
+                support.git(companion, "add", "-A", "records/backlog", "records/meta")
+                rc_bg_bad, msgs_bg_bad = backlog_blocking_close_gate.check(companion)
+                self.assertEqual(rc_bg_bad, 1, msgs_bg_bad)
+                rc_bg_tgt, msgs_bg_tgt = backlog_blocking_close_gate.check(target)
+                self.assertEqual(rc_bg_tgt, 1, msgs_bg_tgt)
+
+                # Add executed From-Backlog carrier with matching Blocks-Release: next -> accepted!
+                RecordBuilder(target).plan(
+                    id6="cr0001",
+                    set="cmp",
+                    order=3,
+                    slug="carrier-plan",
+                    status="executed",
+                    disposition="executed",
+                )
+                artifact_meta.append(
+                    "cr0001",
+                    [
+                        {
+                            "op": "set",
+                            "fields": {
+                                "from_backlog": "bg0001",
+                                "blocks_release": "next",
+                            },
+                        }
+                    ],
+                    project_context=ctx,
+                    actor={"tool": "test"},
+                )
+                rc_bg_ok, msgs_bg_ok = backlog_blocking_close_gate.check(companion)
+                self.assertEqual(rc_bg_ok, 0, msgs_bg_ok)
+
+                # Rule 2 mismatch when invoked on companion root: live carrier with wrong gate
+                RecordBuilder(target).plan(
+                    id6="cr0002",
+                    set="cmp",
+                    order=4,
+                    slug="mismatched-carrier",
+                    status="approved",
+                    disposition="pending",
+                )
+                artifact_meta.append(
+                    "cr0002",
+                    [
+                        {
+                            "op": "set",
+                            "fields": {
+                                "from_backlog": "bg0001",
+                                "blocks_release": "v9.9.9",
+                            },
+                        }
+                    ],
+                    project_context=ctx,
+                    actor={"tool": "test"},
+                )
+                rg_drift = check_engine.check_release_gate_consistency(companion)
+                self.assertTrue(
+                    any(d.rule == "check.from-backlog-gate-mismatch" for d in rg_drift),
+                    rg_drift,
+                )
+                self.assertTrue((companion / done_dest_rel).is_file())
+
+    def test_runners_monitor_and_run_viewer_discover_companion_runs_and_stems(
+        self,
+    ) -> None:
+        from agent_workflows import platform_lock, run_viewer, runners_monitor
+
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td)
+            target, companion, env = _provision_registered_companion_repo(td_path)
+            wt = _add_linked_worktree(target, td_path / "wt_mon", "feat/mon", env)
+
+            run_id = "run-20261124T120000Z-55555"
+            run_dir = companion / "records" / "runs" / run_id
+            run_dir.mkdir(parents=True, exist_ok=True)
+            (run_dir / "state.json").write_text(
+                json.dumps({"run_id": run_id, "queue": []}), encoding="utf-8"
+            )
+            # Analytics dir must still be excluded
+            analytics_run = (
+                companion
+                / "records"
+                / "runs"
+                / "analytics"
+                / "run-20261124T120001Z-99999"
+            )
+            analytics_run.mkdir(parents=True, exist_ok=True)
+            (analytics_run / "state.json").write_text("{}", encoding="utf-8")
+
+            # Pending, sharded executed, and reusable plans in companion
+            p_pend = (
+                companion
+                / "records"
+                / "plans"
+                / "pending"
+                / "20261124-cmp-01-st1111-pending-stem.ipd.md"
+            )
+            p_pend.write_text("# IPD: Pending\n", encoding="utf-8")
+            p_shard_dir = companion / "records" / "plans" / "executed" / "2026-W47"
+            p_shard_dir.mkdir(parents=True, exist_ok=True)
+            p_exec = p_shard_dir / "20261124-cmp-02-st2222-sharded-exec.ipd.md"
+            p_exec.write_text("# IPD: Exec\n", encoding="utf-8")
+            p_reus = (
+                companion
+                / "records"
+                / "plans"
+                / "reusable"
+                / "20261124-cmp-03-st3333-reusable-stem.ipd.md"
+            )
+            p_reus.write_text("# IPD: Reusable\n", encoding="utf-8")
+
+            lock_path = run_dir / "driver.lock"
+            with _patched_env(env):
+                handle = platform_lock.acquire(lock_path)
+                try:
+                    stream = handle.dup_stream("r+")
+                    assert stream is not None
+                    with stream:
+                        stream.write(f"pid={os.getpid()}\n")
+                        stream.flush()
+                    # runners_monitor finds live runner from target, linked worktree, and companion
+                    for probe_root in (target, wt, companion):
+                        active = runners_monitor.find_active_runners(probe_root)
+                        self.assertEqual(len(active), 1, f"failed for {probe_root}")
+                        self.assertEqual(active[0][0], os.getpid())
+                        self.assertEqual(active[0][1].resolve(), run_dir.resolve())
+                        self.assertEqual(active[0][2], run_id)
+                finally:
+                    handle.release()
+
+                # run_viewer.discover_runs_in_directory from target and companion (excludes analytics)
+                for probe_root in (target, companion):
+                    discovered = run_viewer.discover_runs_in_directory(
+                        probe_root, repo_root=target
+                    )
+                    resolved_runs = [d.resolve() for d in discovered]
+                    self.assertEqual(resolved_runs, [run_dir.resolve()])
+
+                # run_viewer._find_stem_for_id6 finds pending, sharded executed, reusable, and legacy .agents
+                self.assertEqual(
+                    run_viewer._find_stem_for_id6(target, "st1111"),
+                    "20261124-cmp-01-st1111",
+                )
+                self.assertEqual(
+                    run_viewer._find_stem_for_id6(target, "st2222"),
+                    "20261124-cmp-02-st2222",
+                )
+                self.assertEqual(
+                    run_viewer._find_stem_for_id6(target, "st3333"),
+                    "20261124-cmp-03-st3333",
+                )
+                # Legacy .agents/plans fallback still works
+                leg_dir = target / ".agents" / "plans" / "pending"
+                leg_dir.mkdir(parents=True, exist_ok=True)
+                (leg_dir / "20261124-leg-01-st4444-legacy-stem.ipd.md").write_text(
+                    "# IPD: Legacy\n", encoding="utf-8"
+                )
+                self.assertEqual(
+                    run_viewer._find_stem_for_id6(target, "st4444"),
+                    "20261124-leg-01-st4444",
+                )
 
 
 if __name__ == "__main__":

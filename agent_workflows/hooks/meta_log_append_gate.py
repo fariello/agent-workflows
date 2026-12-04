@@ -166,20 +166,10 @@ def terminal_log_refusals(id6: str, rel_log: str, *, project_context: Any) -> Li
 
 def _staged_meta_logs(root: Path, ctx: Any) -> Tuple[Path, str, List[str]]:
     """Return ``(repo_dir, meta_prefix, staged meta paths)`` for the staged `meta/` changes."""
-    from agent_workflows import project_context as _proj_ctx
+    from agent_workflows import check_engine as _ce
 
-    records_root = Path(ctx.logical_roots["records"])
-    repo_dir = _proj_ctx.record_git_root(records_root) or root
-    try:
-        rel_records = str(
-            records_root.resolve().relative_to(repo_dir.resolve())
-        ).replace("\\", "/")
-    except Exception:
-        rel_records = ".aw/records"
-
-    meta_dir = (
-        "meta" if not rel_records or rel_records == "." else f"{rel_records}/meta"
-    )
+    repo_dir, rel_records = _ce._staged_meta_layout(root, ctx)
+    meta_dir = f"{rel_records}/meta" if rel_records else "meta"
     meta_prefix = f"{meta_dir}/"
 
     rc, out, _err = _git(
