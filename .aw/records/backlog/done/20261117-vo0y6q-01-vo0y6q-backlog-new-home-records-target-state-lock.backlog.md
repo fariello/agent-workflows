@@ -1,6 +1,6 @@
 ---
 id: vo0y6q
-status: graduated
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/vo0y6q.jsonl; use `aw show vo0y6q`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
