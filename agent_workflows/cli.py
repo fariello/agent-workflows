@@ -4169,9 +4169,12 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="MUTATES: answer open questions for a live or finished run.",
         description=(
             "Answer open questions for a live or finished run. "
-            "In interactive mode, questions are presented one at a time and answers are written "
-            "through the shared question inbox writer. In non-interactive mode, specific questions "
-            "can be answered with --answer or --choice, or open questions can be listed. "
+            "In interactive mode, questions are presented one at a time, any existing unconsumed "
+            "answer is shown before prompting, and answers are written through the shared question "
+            "inbox writer. In non-interactive mode, specific questions or groups can be answered "
+            "with --answer or --choice, or open questions can be listed. By default, first-answer-wins "
+            "refuses duplicate answers; pass --replace to overwrite an existing unconsumed answer "
+            "while the question is still open (consumed or non-open questions are rejected). "
             "Exit 0 recorded or questions listed, 1 nothing open or already answered, 2 cannot-run/usage error."
         ),
         formatter_class=_AlphaHelpFormatter,
@@ -4181,6 +4184,8 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
             "  aw runs answer <run-id>          # answer open questions for one run\n"
             "  aw runs answer <run-id> <qid> --answer 'Use option A'\n"
             "  aw runs answer <run-id> <qid> --choice 1\n"
+            "  aw runs answer <run-id> <qid> --answer 'Use option B' --replace\n"
+            "  aw runs answer <run-id> --group <group-id> --answer 'Use option B' --replace\n"
             "\n"
             "OUTPUT & EXITS\n"
             "  Exit codes: 0 recorded or questions listed, 1 nothing open or already answered, 2 cannot-run/usage error.\n"
@@ -4206,6 +4211,12 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         default=None,
         metavar="group_id",
         help="Specific question group ID to answer.",
+    )
+    _p_runs_answer.add_argument(
+        "--replace",
+        action="store_true",
+        default=False,
+        help="Replace an existing unconsumed answer while the question is still open.",
     )
     _p_runs_answer.add_argument(
         "--dir",

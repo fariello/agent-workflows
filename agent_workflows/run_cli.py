@@ -395,6 +395,7 @@ def _run_answer(args: argparse.Namespace) -> int:
     group_arg = getattr(args, "group", None)
     ans_flag = getattr(args, "answer", None)
     choice_flag = getattr(args, "choice", None)
+    replace_flag = bool(getattr(args, "replace", False))
     is_machine = _machine(args)
 
     # Validate flag dependencies: --answer or --choice requires run_id and either question_id or --group
@@ -445,13 +446,20 @@ def _run_answer(args: argparse.Namespace) -> int:
             channel="cli",
             sender=getpass.getuser(),
             actor="human",
+            replace=replace_flag,
         )
+        refusal_reasons = list(res.refused_reasons)
+        if not refusal_reasons and res.rejected and res.reason:
+            refusal_reasons.append(res.reason)
+
         if res.recorded:
             exit_code = 0
         elif res.already:
             exit_code = 1
         else:
-            if any("unknown group" in r for r in res.refused_reasons):
+            if any("unknown group" in r for r in refusal_reasons) or (
+                "unknown group" in (res.reason or "")
+            ):
                 exit_code = 2
             else:
                 exit_code = 1
@@ -463,20 +471,19 @@ def _run_answer(args: argparse.Namespace) -> int:
                 answer={
                     "run_id": run_dir.name,
                     "group_id": group_arg,
-                    "status": "recorded"
-                    if res.recorded
-                    else ("already" if res.already else "rejected"),
-                    "recorded_count": len(res.recorded),
-                    "already_count": len(res.already),
-                    "refused_count": len(res.refused),
+                    "status": res.status,
+                    "reason": res.reason,
+                    "recorded_count": res.recorded_count,
+                    "already_count": res.already_count,
+                    "refused_count": res.refused_count,
                 },
             )
         if res.recorded:
-            _print_human(f"recorded ({len(res.recorded)} answer(s) written)")
+            _print_human(f"recorded ({res.recorded_count} answer(s) written)")
         elif res.already:
             _print_human("already answered")
         else:
-            _print_human("; ".join(res.refused_reasons) or "rejected")
+            _print_human("; ".join(refusal_reasons) or res.reason or "rejected")
         return exit_code
 
     # If --answer or --choice is given with qid_arg: write single answer
@@ -491,6 +498,7 @@ def _run_answer(args: argparse.Namespace) -> int:
             channel="cli",
             sender=getpass.getuser(),
             actor="human",
+            replace=replace_flag,
         )
         if res_single.status == "recorded":
             exit_code = 0
@@ -645,9 +653,55 @@ def _run_answer(args: argparse.Namespace) -> int:
             )
             _print_human(question_inbox.format_question_group_for_terminal(g))
 
+            existing_answers: list[tuple[str, dict[str, Any]]] = []
+            for m in g.members:
+                existing = question_inbox.read_answer(r_dir, m.question_id)
+                if existing is not None:
+                    existing_answers.append((m.question_id, existing))
+
+            confirmed_replace = False
+            if existing_answers:
+                rendered_entries: list[tuple[str, str]] = []
+                for eq_qid, eq_ans in existing_answers:
+                    clean_ans = _clean_worker_text(eq_ans.get("answer", ""))
+                    clean_ch = _clean_worker_text(eq_ans.get("channel", ""))
+                    clean_at = _clean_worker_text(eq_ans.get("answered_at", ""))
+                    meta_parts = [p for p in (clean_ch, clean_at) if p]
+                    meta_str = f" ({', '.join(meta_parts)})" if meta_parts else ""
+                    rendered_entries.append(
+                        (_clean_worker_text(eq_qid), f"{clean_ans}{meta_str}")
+                    )
+                distinct_bodies = list(
+                    dict.fromkeys(body for _, body in rendered_entries)
+                )
+                _print_human("Existing unconsumed answer (already answered):")
+                if len(distinct_bodies) == 1:
+                    _print_human(f"  {distinct_bodies[0]}")
+                else:
+                    for eq_qid, body in rendered_entries:
+                        _print_human(f"  {eq_qid}: {body}")
+
+                if not replace_flag:
+                    try:
+                        confirm_line = input(
+                            "Already answered (unconsumed). Type 'r' to replace or press Enter to skip: "
+                        ).strip()
+                    except (EOFError, KeyboardInterrupt):
+                        interrupted = True
+                        break
+                    if confirm_line.lower() != "r":
+                        continue
+                    confirmed_replace = True
+
+            prompt_label = (
+                "Replacement answer (Enter to skip): "
+                if (existing_answers and (replace_flag or confirmed_replace))
+                else "Answer (Enter to skip): "
+            )
+
             while True:
                 try:
-                    user_line = input("Answer (Enter to skip): ").strip()
+                    user_line = input(prompt_label).strip()
                 except (EOFError, KeyboardInterrupt):
                     interrupted = True
                     break
@@ -688,6 +742,7 @@ def _run_answer(args: argparse.Namespace) -> int:
                     channel="cli",
                     sender=getpass.getuser(),
                     actor="human",
+                    replace=replace_flag or confirmed_replace,
                 )
                 if ans_res.recorded:
                     _print_human("recorded")
@@ -695,7 +750,11 @@ def _run_answer(args: argparse.Namespace) -> int:
                 elif ans_res.already:
                     _print_human("already answered")
                 else:
-                    _print_human("; ".join(ans_res.refused_reasons) or "rejected")
+                    _print_human(
+                        "; ".join(ans_res.refused_reasons)
+                        or ans_res.reason
+                        or "rejected"
+                    )
                 break
 
             if interrupted:

@@ -1724,3 +1724,409 @@ class TestQuestionResume:
         # A37: Check plan file on main: no unauthorized Readiness: go was injected by runner
         plan_content = p.read_text(encoding="utf-8")
         assert "Readiness: go" not in plan_content
+
+    def test_write_answer_replace_and_refusals(self, tmp_path: Path) -> None:
+        """E-02 / E-04: Library replace=True vs default replace=False, group replace, non-open and consumed refusals."""
+        repo = _create_test_repo(tmp_path)
+        p1 = _create_plan_file(repo, "rpl001", setid="qrpl", order=1)
+        p2 = _create_plan_file(repo, "rpl002", setid="qrpl", order=2)
+
+        run_dir = repo / ".aw" / "records" / "runs" / "run-replace-lib"
+        run_dir.mkdir(parents=True, exist_ok=True)
+
+        item1 = {
+            "position": 1,
+            "id6": "rpl001",
+            "configured_file": str(p1),
+            "repo": str(repo),
+        }
+        item2 = {
+            "position": 2,
+            "id6": "rpl002",
+            "configured_file": str(p2),
+            "repo": str(repo),
+        }
+
+        question_inbox.write_question(
+            run_dir,
+            item1,
+            {
+                "question_id": "q-shared",
+                "text": "Shared retention days?",
+                "options": ["7", "30"],
+                "allow_free_text": True,
+            },
+            attempt=1,
+            repo=repo,
+        )
+        question_inbox.write_question(
+            run_dir,
+            item2,
+            {
+                "question_id": "q-shared",
+                "text": "Shared retention days?",
+                "options": ["7", "30"],
+                "allow_free_text": True,
+            },
+            attempt=1,
+            repo=repo,
+        )
+        qid1 = "01-rpl001-a1-q-shared"
+        qid2 = "02-rpl002-a1-q-shared"
+
+        # 1. First answer with replace=True when no answer exists records normally with no answer-replaced event
+        first_res = question_inbox.write_answer(
+            run_dir,
+            qid1,
+            choice=0,
+            channel="cli",
+            sender="alice",
+            actor="human",
+            replace=True,
+        )
+        assert first_res.recorded
+        assert first_res.answer is not None
+        first_at = first_res.answer["answered_at"]
+        events_after_first = _read_events(run_dir)
+        assert not any(e.get("event") == "answer-replaced" for e in events_after_first)
+
+        # 2. Default replace=False preserves first-answer-wins
+        dup_res = question_inbox.write_answer(
+            run_dir,
+            qid1,
+            choice=1,
+            channel="telegram",
+            sender="bob",
+            actor="human",
+        )
+        assert dup_res.already
+        assert dup_res.reason == "already answered"
+        assert question_inbox.read_answer(run_dir, qid1)["answer"] == "7"
+
+        # 3. Explicit replace=True overwrites unconsumed open answer and emits answer-replaced without kind
+        rep_res = question_inbox.write_answer(
+            run_dir,
+            qid1,
+            answer="14",
+            channel="cli",
+            sender="alice",
+            actor="human",
+            replace=True,
+        )
+        assert rep_res.recorded
+        updated = question_inbox.read_answer(run_dir, qid1)
+        assert updated is not None
+        assert updated["answer"] == "14"
+        assert updated["choice"] is None
+
+        events = _read_events(run_dir)
+        rep_events = [e for e in events if e.get("event") == "answer-replaced"]
+        assert len(rep_events) == 1
+        ev = rep_events[0]
+        assert ev["question_id"] == qid1
+        assert ev["previous_answer"] == "7"
+        assert ev["previous_choice"] == 0
+        assert ev["previous_answered_at"] == first_at
+        assert ev["answer"] == "14"
+        assert ev["choice"] is None
+        assert ev["actor"] == "human"
+        assert ev["channel"] == "cli"
+        assert ev["sender"] == "alice"
+        assert "kind" not in ev
+
+        # 4. write_group_answer with replace=True replaces existing member and records new member
+        groups = question_inbox.group_open_questions(run_dir)
+        assert len(groups) == 1
+        grp_res = question_inbox.write_group_answer(
+            run_dir,
+            None,
+            groups[0].group_id,
+            choice=1,
+            channel="cli",
+            sender="alice",
+            actor="human",
+            replace=True,
+        )
+        assert grp_res.recorded
+        assert grp_res.recorded_count == 2
+        assert question_inbox.read_answer(run_dir, qid1)["answer"] == "30"
+        assert question_inbox.read_answer(run_dir, qid2)["answer"] == "30"
+
+        # 5. Non-open status ("answered" and "stale") rejects replace=True and logs rejection
+        assert question_inbox.set_question_status(
+            run_dir, qid1, question_inbox.QUESTION_STATUS_ANSWERED, reason="dispatched"
+        )
+        assert question_inbox.set_question_status(
+            run_dir, qid2, question_inbox.QUESTION_STATUS_STALE, reason="hash moved"
+        )
+
+        ref_ans = question_inbox.write_answer(
+            run_dir,
+            qid1,
+            answer="too late answered",
+            channel="cli",
+            sender="alice",
+            actor="human",
+            replace=True,
+        )
+        assert ref_ans.rejected
+        assert "question status is not open" in ref_ans.reason
+        assert question_inbox.read_answer(run_dir, qid1)["answer"] == "30"
+
+        ref_stale = question_inbox.write_answer(
+            run_dir,
+            qid2,
+            answer="too late stale",
+            channel="cli",
+            sender="alice",
+            actor="human",
+            replace=True,
+        )
+        assert ref_stale.rejected
+        assert "question status is not open" in ref_stale.reason
+        assert question_inbox.read_answer(run_dir, qid2)["answer"] == "30"
+
+        # 6. Malformed and blank lines in events.jsonl do not block answer-consumed detection
+        question_inbox.write_question(
+            run_dir,
+            item1,
+            {"question_id": "q-malformed-log", "text": "Check malformed log?"},
+            attempt=1,
+            repo=repo,
+        )
+        qid3 = "01-rpl001-a1-q-malformed-log"
+        assert question_inbox.write_answer(
+            run_dir, qid3, answer="first", channel="cli", sender="alice", actor="human"
+        ).recorded
+        with (run_dir / "events.jsonl").open("a", encoding="utf-8") as handle:
+            handle.write("\nnot-valid-json\n")
+            handle.write(
+                json.dumps(
+                    {
+                        "at": question_inbox.utc_now(),
+                        "event": "answer-consumed",
+                        "question_id": qid3,
+                    }
+                )
+                + "\n"
+            )
+        ref_consumed = question_inbox.write_answer(
+            run_dir,
+            qid3,
+            answer="after consumed",
+            channel="cli",
+            sender="alice",
+            actor="human",
+            replace=True,
+        )
+        assert ref_consumed.rejected
+        assert "answer already consumed for question_id" in ref_consumed.reason
+        assert question_inbox.read_answer(run_dir, qid3)["answer"] == "first"
+        rej_lines = (
+            (run_dir / "answers" / f"{qid3}.rejected.jsonl")
+            .read_text(encoding="utf-8")
+            .strip()
+            .splitlines()
+        )
+        assert any("answer already consumed" in line for line in rej_lines)
+
+    def test_replace_refused_after_checkpoint_consume_answers(
+        self, tmp_path: Path
+    ) -> None:
+        """E-02 / E-04: Mid-run checkpoint consume_answers logs answer-consumed and blocks later replace=True."""
+        repo = _create_test_repo(tmp_path)
+        plan = _create_plan_file(repo, "chk001", setid="qchk", order=1)
+
+        run_dir = repo / ".aw" / "records" / "runs" / "run-chk-consume"
+        run_dir.mkdir(parents=True, exist_ok=True)
+        qid = "01-chk001-a1-q1"
+        item: dict[str, Any] = {
+            "id6": "chk001",
+            "setid": "qchk",
+            "position": 1,
+            "action": "execute",
+            "status": runner_shared.AWAITING_HUMAN_STATUS,
+            "configured_file": str(plan),
+            "question_ids": [qid],
+            "questions": [{"question_id": qid, "gates_verdict": True}],
+            "attempts": [],
+        }
+        state: dict[str, Any] = {
+            "repo": str(repo),
+            "run_id": "run-chk-consume",
+            "queue": [item],
+        }
+        question_inbox.write_question(
+            run_dir,
+            item,
+            {"question_id": qid, "text": "Choose mode?", "gates_verdict": True},
+            attempt=1,
+            repo=repo,
+        )
+
+        # Write and replace before consume_answers -> allowed
+        assert question_inbox.write_answer(
+            run_dir,
+            qid,
+            answer="draft answer",
+            channel="cli",
+            sender="tester",
+            actor="human",
+        ).recorded
+        assert question_inbox.write_answer(
+            run_dir,
+            qid,
+            answer="final unconsumed answer",
+            channel="cli",
+            sender="tester",
+            actor="human",
+            replace=True,
+        ).recorded
+
+        # Consume at dispatch checkpoint (queues item with resume_with_answers while question status is still open)
+        requeued = runner_shared.consume_answers(run_dir, state)
+        assert requeued == ["chk001"]
+        assert item["resume_with_answers"] is True
+        assert item["answers_pending"][0]["answer"] == "final unconsumed answer"
+        assert question_inbox.read_question(run_dir, qid)["status"] == "open"
+
+        # Replacement after consume_answers MUST be rejected and logged
+        late_res = question_inbox.write_answer(
+            run_dir,
+            qid,
+            answer="late overwrite",
+            channel="cli",
+            sender="tester",
+            actor="human",
+            replace=True,
+        )
+        assert late_res.rejected
+        assert "answer already consumed for question_id" in late_res.reason
+        assert (
+            question_inbox.read_answer(run_dir, qid)["answer"]
+            == "final unconsumed answer"
+        )
+
+        events = _read_events(run_dir)
+        assert any(
+            e.get("event") == "answer-rejected"
+            and e.get("question_id") == qid
+            and "answer already consumed" in e.get("reason", "")
+            for e in events
+        )
+
+    def test_replace_refused_after_preflight_consume_answers(
+        self, tmp_path: Path
+    ) -> None:
+        """E-02 / E-04: Preflight consume_answers marks question answered after commit and blocks later replace=True."""
+        repo = _create_test_repo(tmp_path)
+        plans_dir = repo / ".aw" / "records" / "plans" / "pending"
+        plan = plans_dir / "20261204-qpre-01-pre001-plan.ipd.md"
+        plan.write_text(
+            str(
+                RecordBuilder().plan(
+                    title="Preflight Plan pre001",
+                    when="2026-12-04",
+                    plan_role="child",
+                    status="approved",
+                    set="qpre",
+                    order=1,
+                    id6="pre001",
+                    priority="medium",
+                    work_kind="feature",
+                    scope_paths="README.md",
+                    body=(
+                        "## Open questions\n\n"
+                        "### OQ-01: Pick retention?\n\n"
+                        "- Blocking: yes\n"
+                        "- Status: open\n"
+                        "- Owner: maintainer\n"
+                        "- Resolution or deferral rationale:\n"
+                    ),
+                    text_only=True,
+                )
+            ),
+            encoding="utf-8",
+        )
+        subprocess.run(["git", "add", str(plan)], cwd=repo, check=True)
+        subprocess.run(
+            ["git", "commit", "-qm", "add preflight plan pre001"], cwd=repo, check=True
+        )
+
+        run_dir = repo / ".aw" / "records" / "runs" / "run-pre-consume"
+        run_dir.mkdir(parents=True, exist_ok=True)
+        qid = "01-pre001-a1-OQ-01"
+        item: dict[str, Any] = {
+            "id6": "pre001",
+            "setid": "qpre",
+            "position": 1,
+            "action": "execute",
+            "status": runner_shared.AWAITING_HUMAN_STATUS,
+            "preflight_parked": True,
+            "configured_file": str(plan),
+            "question_ids": [qid],
+            "questions": [
+                {"question_id": qid, "oq_id": "OQ-01", "gates_verdict": True}
+            ],
+            "attempts": [],
+        }
+        state: dict[str, Any] = {
+            "repo": str(repo),
+            "run_id": "run-pre-consume",
+            "queue": [item],
+        }
+        question_inbox.write_question(
+            run_dir,
+            item,
+            {
+                "question_id": qid,
+                "oq_id": "OQ-01",
+                "text": "Pick retention?",
+                "gates_verdict": True,
+            },
+            attempt=1,
+            repo=repo,
+        )
+
+        # Write and replace before consume_answers
+        assert question_inbox.write_answer(
+            run_dir, qid, answer="7 days", channel="cli", sender="tester", actor="human"
+        ).recorded
+        assert question_inbox.write_answer(
+            run_dir,
+            qid,
+            answer="30 days",
+            channel="cli",
+            sender="tester",
+            actor="human",
+            replace=True,
+        ).recorded
+
+        # Preflight consume commits OQ answer to git and transitions question status to answered
+        requeued = runner_shared.consume_answers(run_dir, state)
+        assert requeued == ["pre001"]
+        q_after = question_inbox.read_question(run_dir, qid)
+        assert q_after is not None
+        assert q_after["status"] == question_inbox.QUESTION_STATUS_ANSWERED
+        assert "30 days" in plan.read_text(encoding="utf-8")
+
+        # Subsequent replace=True MUST be rejected and logged
+        late_res = question_inbox.write_answer(
+            run_dir,
+            qid,
+            answer="90 days",
+            channel="cli",
+            sender="tester",
+            actor="human",
+            replace=True,
+        )
+        assert late_res.rejected
+        assert "question status is not open" in late_res.reason
+        assert question_inbox.read_answer(run_dir, qid)["answer"] == "30 days"
+        events = _read_events(run_dir)
+        assert any(
+            e.get("event") == "answer-rejected"
+            and e.get("question_id") == qid
+            and "question status is not open" in e.get("reason", "")
+            for e in events
+        )

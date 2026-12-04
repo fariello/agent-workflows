@@ -29933,6 +29933,12 @@ def consume_answers(
                         "channel": ans.get("channel"),
                     },
                 )
+                question_inbox.set_question_status(
+                    run_dir,
+                    qid,
+                    question_inbox.QUESTION_STATUS_ANSWERED,
+                    reason="preflight answer consumed and committed",
+                )
 
             if item_commit_failed:
                 continue
