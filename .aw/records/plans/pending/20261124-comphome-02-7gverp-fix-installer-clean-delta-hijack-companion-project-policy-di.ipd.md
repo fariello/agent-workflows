@@ -1,6 +1,6 @@
 ---
 id: 7gverp
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/7gverp.jsonl; use `aw show 7gverp`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix installer clean-delta hijack companion project policy diff and leak allowlist bugs
@@ -28,7 +28,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 - [ ] E-01 Fix `agent_workflows/engine.py::_clean_delta_home_trees`, `agent_workflows/engine.py::migrate_local_lanes_to_untracked`, and `aw install --diff` (`agent_workflows/engine.py::run`, `agent_workflows/engine.py::show_install_diffs`):
   1. In `_clean_delta_home_trees` branch (b) (partial-uninstall recovery), return `None` whenever an in-tree tracked policy file exists (`<repo>/.aw/config/{project,config,policy}.json` or the linked-worktree primary checkout equivalent), and check only `("system", "state", "worktrees")` under `<AW_HOME>/projects/<pid>` (never treating a `records/`-only home directory as a clean-delta system tree, while keeping partial-uninstall recovery working when `config/` was removed from a `clean-delta` project per `test_case_u_uninstall_recovers_partial`).
   2. In `migrate_local_lanes_to_untracked`, guard `new.relative_to(repo_root)` with `try/except ValueError` (falling back to POSIX string form for external lanes), and call `_ensure_untracked_gitignore(base)` only for legacy `.agents/` lanes (not external companion or `~/.aw/` records directories, which do not need nested per-lane `.gitignore` files).
-  3. In `run()` (`if plan.diff:`), mirror `install_into_repo`'s `clean = _is_clean_delta_install(plan.repo_root)` exclusions: pass `{}` for generated shim/skill members when `clean` is `True`, filter out clean-delta-excluded scaffold members (`workflow_artifacts`, `inbox`, and in-target setup files skipped by `create_setup_artifacts`), and test scaffold existence against the resolved physical destination (`_records_member_destination` for `.aw/records/...`, `_system_member_destination` for `.aw/system/...`, `plan.repo_root / rel` otherwise).
+  3. In `run()` (`if plan.diff:`), mirror `_install_into_repo_impl`'s `clean = _is_clean_delta_install(plan.repo_root)` exclusions: pass `{}` for generated shim/skill members when `clean` is `True`, filter out clean-delta-excluded scaffold members (`workflow_artifacts`, `inbox`, `quickstarts`, and in-target setup files `AW_GITIGNORE_PATH`, `GITLEAKSIGNORE_FILE`, and `SECRET_SCAN_CI` skipped by `create_setup_artifacts`), and test scaffold existence against the resolved physical destination (`_records_member_destination` for `.aw/records/...`, `_system_member_destination` for `.aw/system/...`, `plan.repo_root / rel` otherwise).
   4. In `show_install_diffs()`, resolve each member's current on-disk path through `_system_member_destination(plan.repo_root, rel)[0]` for `.aw/system/...` and `_records_member_destination(plan.repo_root, rel)` for `.aw/records/...` instead of `plan.repo_root / rel`.
   - Depends on: none
   - Expected outcome: `tracked`+`home` update and uninstall keep `.aw/system/` in the target repo while clean-delta partial-uninstall recovery still works; legacy `prompts/local/` migration succeeds on companion and `home` records without writing stray nested `.gitignore` files; `aw install --diff` on an up-to-date companion, `tracked`+`home`, or `clean-delta` install reports zero spurious changes.
@@ -40,8 +40,8 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   1. In `agent_workflows/install_wizard.py::get_preset_defaults` and `agent_workflows/project_schema.py::PRESET_PLACEMENTS`, set `RootClass.CONFIG_PROJECT` to `Placement.TARGET_TRACKED` and `GitPolicy.TARGET_GIT` for `Preset.PUBLIC_TARGET_PRIVATE_COMPANION`.
   2. In `agent_workflows/project_context.py::_resolve_project_context_uncached`, include `Preset.PUBLIC_TARGET_PRIVATE_COMPANION.value` alongside `Preset.PRIVATE_TARGET.value` and `ProjectRole.SOURCE_CHECKOUT.value` when computing `GitPolicy.TARGET_GIT` for both `RootClass.SYSTEM` and `RootClass.CONFIG_PROJECT` under `DeliveryMode.TRACKED`.
   3. Verify `agent_workflows/engine.py::stage_tracked_policy_files` stages `.aw/config/project.json` on fresh `public-target-private-companion` installs (and leaves explicit `"config_project": "ignored"` unstaged).
-  4. In `agent_workflows/placement_switch.py::plan_placement_switch`, stop setting `config_retrack = "untrack"` and stop emitting `warnings["config-becomes-untracked"]` on `in-place` companion attach (and leave `config_retrack = None` on `in-place` detach when `.aw/config/project.json` is already tracked in target git), since both `private-target` and `public-target-private-companion` track `project.json` in `target-git`.
-  5. Update existing tests that pinned the overruled unstaged/`untrack` behavior (`tests/test_installer.py::test_ignored_and_companion_preset_project_json_not_staged`, `tests/test_placement_switch_companion_plan.py`, `tests/test_placement_switch_companion_execute.py`, and `tests/test_placement_switch_companion_cli.py`).
+  4. In `agent_workflows/placement_switch.py::plan_placement_switch`, stop setting `config_retrack = "untrack"`, stop emitting `warnings["config-becomes-untracked"]`, and remove the `it.dest_git = None` override for `config_project` on companion attach (so `config_project.dest_git` resolves to `"target"` via `git_owner`). Evaluate `config_retrack` after `is_tracked(old_proj_file)` so `in-place` switches leave `config_retrack = None` whenever `.aw/config/project.json` is already tracked in target git (retaining `config_retrack = "track"` only for legacy pre-fix companion repos whose `.aw/config/project.json` is untracked, and preserving `dirty-aw-tree`'s narrow `?? .aw/config/project.json` tolerance for legacy pre-fix companion installs).
+  5. Update existing tests that pinned the overruled unstaged/`untrack`/`dest_git is None` behavior (`tests/test_installer.py::test_ignored_and_companion_preset_project_json_not_staged`, `tests/test_placement_switch_companion_plan.py` including `_assert_pair_d`'s `proj[0].dest_git == "target"`, `tests/test_placement_switch_companion_execute.py` including committing `project.json` for `preset in (PRIV, COMP)` in `_Scratch.customize_project_json` and asserting `project.json` remains tracked in `test_case_1_happy_path_pair_a`, and `tests/test_placement_switch_companion_cli.py`).
   - Depends on: E-01
   - Expected outcome: fresh `aw install --preset public-target-private-companion --companion-dir ../repo.aw --yes` writes `config_project: target-tracked` / `target-git`, stages `.aw/config/project.json` in target git, and leaves no untracked/unignored `project.json`; switching between `private-target` and `public-target-private-companion` keeps `.aw/config/project.json` tracked in target git.
   - Execution state: pending
@@ -57,7 +57,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - [ ] E-04 Route `agent_workflows/leak_sanitizer.py::resolve_allowlist_path` (which `write_repo_allowlist`, `load_repo_allowlist`, and `load_repo_config_bools` all call) through `project_context.py::project_config_dir(repo_root) / "local-leaks-allowlist.toml"`:
   1. Resolve `cfg_dir = project_context.project_config_dir(repo_root)` (falling back to `repo_root / ".aw" / "config"` on exception) and set `new_path = cfg_dir / "local-leaks-allowlist.toml"`.
-  2. When `cfg_dir` resolves outside `repo_root` (`clean-delta` mode), return `new_path` directly without falling back to `<repo>/.agents/local-leaks-allowlist.toml` so `aw sanitize --configure` never writes inside a `clean-delta` target repo.
+  2. When `cfg_dir` resolves outside `repo_root` (checked via canonicalized path containment, `not project_context._is_safe_subpath(project_context._canonical_path(cfg_dir), project_context._canonical_path(repo_root))`, as in `clean-delta` mode), return `new_path` directly without falling back to `<repo>/.agents/local-leaks-allowlist.toml` so `aw sanitize --configure` never writes inside a `clean-delta` target repo.
   3. When `cfg_dir` resolves inside `repo_root`, preserve the existing precedence (`new_path` if present, else `repo_root / LEGACY_REPO_ALLOWLIST_REL` if present, else `new_path`).
   - Depends on: none
   - Expected outcome: `aw sanitize --configure` writes to `<AW_HOME>/projects/<pid>/config/local-leaks-allowlist.toml` in `clean-delta` mode with zero target-repo dirtiness, `aw sanitize` reads allowlists stored there, and tracked/legacy repos preserve `.aw/config/` and `.agents/` behavior unchanged.
@@ -65,9 +65,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 4: Behavioral verification
 
-- [ ] E-05 Add behavioral tests covering all six fixes across `tests/test_home_isolation.py` (`tracked`+`home` `_clean_delta_home_trees` non-hijack + `clean-delta` partial-uninstall recovery + `clean-delta` `aw install --diff`), `tests/test_companion_containment_and_storage.py` (fresh `public-target-private-companion` target-git staging, noninteractive first install without `--companion-dir`, `--relocate` refusal without `--companion-dir`, external `migrate_local_lanes_to_untracked`, and companion `aw install --diff`), and `tests/test_leak_sanitizer.py` (`clean-delta` allowlist read/write with zero target footprint even when `.agents/` exists), then run bare `python3 -m pytest` on the suites listed in `## Required tests / validation`, `python3 -m mypy` on all 7 modified modules, and `aw sanitize`.
+- [ ] E-05 Add behavioral tests covering all six fixes across `tests/test_home_isolation.py` (`tracked`+`home` `_clean_delta_home_trees` non-hijack + `clean-delta` partial-uninstall recovery + `clean-delta` `aw install --diff`), `tests/test_companion_containment_and_storage.py` (fresh `public-target-private-companion` target-git staging, noninteractive first install without `--companion-dir`, `--relocate` refusal without `--companion-dir`, external `migrate_local_lanes_to_untracked`, and companion `aw install --diff`), and `tests/test_leak_sanitizer.py` (`clean-delta` allowlist read/write with zero target footprint even when `.agents/` exists), decorating the new fast behavioral test classes in `tests/test_home_isolation.py` and `tests/test_companion_containment_and_storage.py` with `@pytest.mark.core` (without module-level markers) so the bare core merge gate runs them; then run every command in `## Required tests / validation` (fast targeted suites, slow targeted suites with `-m ""`, bare `python3 -m pytest` core-tier merge gate, `python3 -m mypy` on all 7 modified modules, and `aw sanitize --agent`).
   - Depends on: E-01, E-02, E-03, E-04
-  - Expected outcome: all new and updated behavioral tests plus existing regression suites pass with zero code-pinning source inspections, `mypy` reports zero errors on all 7 modified modules, and `aw sanitize` reports clean.
+  - Expected outcome: all new and updated behavioral tests (including all five `slow`-marked suites under `-m ""` and the bare core-tier merge gate) pass with zero code-pinning source inspections, `mypy` reports zero errors on all 7 modified modules, and `aw sanitize --agent` reports clean.
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
@@ -97,12 +97,12 @@ flowchart TD
   INS["aw install / uninstall / --diff"] --> POL{"In-tree .aw/config/project.json exists?"}
   POL -->|Yes: tracked+home or companion| KEEP["Skip clean-delta recovery; keep .aw/system in target"]
   POL -->|No| HOME{"AW_HOME project has system/state/worktrees?"}
-  HOME -->|Yes| CD["Clean-delta home tree: exclude shims/skills/in-target scaffolds in --diff"]
+  HOME -->|Yes| CD["Clean-delta home tree: exclude shims/skills/quickstarts/in-target scaffolds in --diff"]
   HOME -->|No| FRESH{"First install noninteractive companion?"}
   FRESH -->|Yes, no --companion-dir| SIB["Default companion_dir = anchor.aw; init git and attach"]
-  FRESH -->|Relocate without --companion-dir| REF["Refuse per spec 20260810-1447-01"]
+  FRESH -->|Relocate without --companion-dir| REF["Refuse per spec 20260810-hc47zz-01"]
   KEEP --> COMP{"Preset == public-target-private-companion?"}
-  COMP -->|Yes| TGIT["config_project = target-tracked / target-git; stage project.json; no untrack on attach"]
+  COMP -->|Yes| TGIT["config_project = target-tracked / target-git; stage project.json; dest_git = target; no untrack on attach"]
 ```
 
 ## Deferred / out of scope (with reason)
@@ -125,14 +125,16 @@ flowchart TD
 
 ## Required tests / validation
 
-- `python3 -m pytest tests/test_home_isolation.py tests/test_companion_containment_and_storage.py tests/test_leak_sanitizer.py tests/test_installer.py tests/test_placement_switch_companion_plan.py tests/test_placement_switch_companion_execute.py tests/test_placement_switch_companion_cli.py tests/test_project_layout.py tests/test_reinstall_preserves_config.py`
-- `python3 -m pytest tests/test_clean_target_config_home.py -k "test_case_j_public_target_private_companion or test_case_u_uninstall_recovers_partial"`
-- `python3 -m mypy agent_workflows/engine.py agent_workflows/install_wizard.py agent_workflows/cli.py agent_workflows/project_context.py agent_workflows/project_schema.py agent_workflows/placement_switch.py agent_workflows/leak_sanitizer.py`
-- `aw sanitize`
+- Fast targeted suites: `python3 -m pytest tests/test_home_isolation.py tests/test_companion_containment_and_storage.py tests/test_project_layout.py tests/test_reinstall_preserves_config.py`
+- Fast clean-target cases: `python3 -m pytest tests/test_clean_target_config_home.py -k "test_case_j_public_target_private_companion or test_case_u_uninstall_recovers_partial"`
+- Slow targeted suites (`-m ""` required because these five files carry `pytestmark = pytest.mark.slow`, plus a `@pytest.mark.slow` test in `test_reinstall_preserves_config.py`, which `pyproject.toml` default `addopts` otherwise deselects): `python3 -m pytest -m "" tests/test_leak_sanitizer.py tests/test_installer.py tests/test_placement_switch_companion_plan.py tests/test_placement_switch_companion_execute.py tests/test_placement_switch_companion_cli.py tests/test_reinstall_preserves_config.py`
+- Bare core-tier merge gate: `python3 -m pytest`
+- Static typecheck: `python3 -m mypy agent_workflows/engine.py agent_workflows/install_wizard.py agent_workflows/cli.py agent_workflows/project_context.py agent_workflows/project_schema.py agent_workflows/placement_switch.py agent_workflows/leak_sanitizer.py`
+- Leak sanitizer: `aw sanitize --agent`
 
 ## Spec / documentation sync
 
-No spec or user-doc edit is required. Checked `ARCHITECTURE.md:91` (already documents that `public-target-private-companion` keeps system, config, and state tracked in the target repository), `README.md:138` (consistent), and `.aw/records/specs/implemented/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md:143` (requires explicit `--companion-dir <path>` on `--relocate`, which `E-03` explicitly preserves).
+No spec or user-doc edit is required. Checked `ARCHITECTURE.md#Storage Policies and Presets` (already documents that `public-target-private-companion` keeps system, config, and state tracked in the target repository), `README.md#Placement Presets and Storage Backends` (consistent), and `.aw/records/specs/implemented/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md#8.1 Placement switch on update` (item 3 requires explicit `--companion-dir <path>` on `--relocate`, which `E-03` explicitly preserves).
 
 ## Open questions
 
@@ -153,7 +155,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: paste `python3 -m pytest tests/test_companion_containment_and_storage.py tests/test_installer.py tests/test_placement_switch_companion_plan.py tests/test_placement_switch_companion_execute.py tests/test_placement_switch_companion_cli.py tests/test_project_layout.py` output proving a fresh `public-target-private-companion` install writes `config_project: target-tracked` / `target-git`, stages `.aw/config/project.json` cleanly, leaves explicit `config_project: ignored` unstaged, and keeps `.aw/config/project.json` tracked across `private-target <-> public-target-private-companion` switches.
+  - Required evidence: paste `python3 -m pytest tests/test_companion_containment_and_storage.py tests/test_project_layout.py` and `python3 -m pytest -m "" tests/test_installer.py tests/test_placement_switch_companion_plan.py tests/test_placement_switch_companion_execute.py tests/test_placement_switch_companion_cli.py` output (with non-zero passed counts proving the `slow`-marked suites ran) proving a fresh `public-target-private-companion` install writes `config_project: target-tracked` / `target-git`, stages `.aw/config/project.json` cleanly, leaves explicit `config_project: ignored` unstaged, sets `config_project.dest_git == "target"` on companion attach, and keeps `.aw/config/project.json` tracked across `private-target <-> public-target-private-companion` switches.
   - Observed evidence:
   - Result: pending
 
@@ -163,23 +165,23 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pending
 
 - [ ] V-04 validates E-04
-  - Required evidence: paste `python3 -m pytest tests/test_leak_sanitizer.py` output proving `aw sanitize --configure` writes to `<AW_HOME>/projects/<pid>/config/local-leaks-allowlist.toml` without creating `.aw/` or writing `.agents/` in a `clean-delta` target repo, `aw sanitize` reads allowlists stored there, and tracked/legacy repos retain existing resolution behavior.
+  - Required evidence: paste `python3 -m pytest -m "" tests/test_leak_sanitizer.py` output (with non-zero passed count proving the `slow`-marked suite ran) proving `aw sanitize --configure` writes to `<AW_HOME>/projects/<pid>/config/local-leaks-allowlist.toml` without creating `.aw/` or writing `.agents/` in a `clean-delta` target repo, `aw sanitize` reads allowlists stored there, and tracked/legacy repos retain existing resolution behavior (including canonicalized path containment on symlinked tempdirs).
   - Observed evidence:
   - Result: pending
 
 - [ ] V-05 validates E-05
-  - Required evidence: paste full bare `python3 -m pytest` summary across all suites listed in `## Required tests / validation`, `python3 -m mypy` zero-error output on all 7 modified modules (`engine.py`, `install_wizard.py`, `cli.py`, `project_context.py`, `project_schema.py`, `placement_switch.py`, `leak_sanitizer.py`), and `aw sanitize` clean output.
+  - Required evidence: paste full output with `N passed` summary lines and exit codes from all six commands in `## Required tests / validation` (fast targeted suites, clean-target cases, `-m ""` slow targeted suites, bare `python3 -m pytest` core-tier merge gate, `python3 -m mypy` zero-error output on all 7 modified modules, and `aw sanitize --agent` clean output).
   - Observed evidence:
   - Result: pending
 
 ## Approval and execution gate
 
 - Size assessment: exception
-- Cohesion rationale: The plan stays within the 5-item `IPD-Z603` E-item guidance (`5` E-items, `4` task groups); its `14` work `Scope-Paths` reflect the single atomic `OQ-01` policy alignment (`config_project = target-tracked / target-git` for `public-target-private-companion`) across `install_wizard.py`, `project_schema.py`, `project_context.py`, `placement_switch.py`, and the 4 existing test files that pinned the overruled `untrack`/unstaged behavior, which cannot merge separately without leaving `pytest` red.
+- Cohesion rationale: The plan stays within the 5-item `IPD-Z603` E-item guidance (`5` E-items, `4` task groups); its `14` work `scope_paths` (recorded in `.aw/records/meta/7gverp.jsonl`, inspected with `aw show 7gverp`) reflect the single atomic `OQ-01` policy alignment (`config_project = target-tracked / target-git` for `public-target-private-companion`) across `install_wizard.py`, `project_schema.py`, `project_context.py`, `placement_switch.py`, and the 4 existing test files that pinned the overruled `untrack`/unstaged behavior, which cannot merge separately without leaving `pytest` red.
 
 Execution contract:
-- **Approval and open questions:** Execute only after human approval (`Status: approved`) and after `executed:ywl7uc`. All open questions (`OQ-01`) are resolved; no blocking open question remains.
-- **Scope fence:** `- Scope-Paths:` declares the expected edit surface. If execution genuinely requires editing a file outside `- Scope-Paths:` or leaving a declared path unmodified, complete the work and supply `--scope-reason` / `--scope-ack` at finalize (do not abandon the turn over a scope declaration; stop only for an unsafe condition such as an unresolvable concurrent-edit conflict or absent prerequisite symbols).
-- **Honesty rule (MUST):** Paste actual command output in `Observed evidence:` for every `V-*` item; never claim a test, `mypy`, or `aw sanitize` run passed without executing it on the final code.
+- **Approval and open questions:** Execute only after human approval (`status: approved`, recorded with `aw ipd set approved 7gverp --by-human`) and after `executed:ywl7uc`. All open questions (`OQ-01`) are resolved; no blocking open question remains.
+- **Scope fence:** `scope_paths` (recorded in `.aw/records/meta/7gverp.jsonl`, inspected with `aw show 7gverp`) declares the expected edit surface. If execution genuinely requires editing a file outside `scope_paths` or leaving a declared path unmodified, complete the work and supply `--scope-reason` / `--scope-ack` at finalize (do not abandon the turn over a scope declaration; stop only for an unsafe condition such as an unresolvable concurrent-edit conflict or absent prerequisite symbols).
+- **Honesty rule (MUST):** Paste actual command output in `Observed evidence:` for every `V-*` item; never claim a test, `mypy`, or `aw sanitize --agent` run passed without executing it on the final code.
 - **Commit and push:** Commit only path-scoped files you modified via `aw commit 7gverp -- <paths>` inside an isolated worktree (never `git add -A`, `-a`, or bare `git add`); never push, tag, or release.
 - **Lifecycle transition:** Finalize is mandatory once all `E-*` items are `performed` and all `V-*` items are `pass`. When executed by an automated runner (`aw oc run` / `aw agy run`), leave status transition and finalize to the runner; when executed standalone by an agent or human, run `aw ipd finalize 7gverp`. Never hand-roll `git mv` into `.aw/records/plans/executed/`.
