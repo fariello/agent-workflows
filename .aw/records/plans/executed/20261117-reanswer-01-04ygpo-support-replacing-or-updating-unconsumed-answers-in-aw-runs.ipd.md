@@ -1,6 +1,6 @@
 ---
 id: 04ygpo
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/04ygpo.jsonl; use `aw show 04ygpo`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Support replacing or updating unconsumed answers in aw runs answer and question_inbox
