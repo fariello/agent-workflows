@@ -17,34 +17,34 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: DB-first item construction and lazy/cached body enrichment
 
-- [ ] E-01 Add DB-first item construction (`_item_from_state`, `_scan_db_first`) in `agent_workflows/attention.py` backed by `artifact_meta.query(..., include_fields=True)` and `artifact_meta.last_history_batch`, synthesizing degraded `Item` records and `Drift` for matched status-parse failures and `incomplete` / `valid == 0` rows without opening unrelated Markdown files.
+- [x] E-01 Add DB-first item construction (`_item_from_state`, `_scan_db_first`) in `agent_workflows/attention.py` backed by `artifact_meta.query(..., include_fields=True)` and `artifact_meta.last_history_batch`, synthesizing degraded `Item` records and `Drift` for matched status-parse failures and `incomplete` / `valid == 0` rows without opening unrelated Markdown files.
   - Depends on: none
   - Expected outcome: On any metadata-v2 repository (`(records_root / "meta").is_dir()`), `_scan_db_first` constructs `Item` objects directly from SQLite `State` rows for the requested types, selectors, or statuses with zero `iter_scan_files` disk walks, zero per-item `Path.resolve()` calls (using once-computed lexical Portable Operating System Interface (`POSIX`) path mapping), and one batched `last_history_batch` call on post-cutover repositories instead of per-item N+1 `artifact_meta.history` calls (running before `_item_from_state` so `specs_mod.validate_spec_state(..., has_history=bool(lha))` receives the exact history presence flag, and preserving pre-cutover `last_history_precision=None` parity when `metadata_schema < 2`). Selector pushdown unions `resolved_selectors.matched_ids` with prefix-stripped `path_contains` queries (skipping pushdown for standing vocabulary words or records-prefix substrings such as `.aw` and verifying `st.type` in Python for monkeypatched `artifact_meta.query`) so zero path-substring matches are dropped. Both `valid == 1` rows that fail per-tree status validation (`FATAL_STATUS_PARSE_RULES`) and `valid == 0` / `qres.incomplete` rows (mapped to tracked Markdown paths via `body_metrics_batch(id6s=...)` without a full disk walk, or to `meta/<id6>.jsonl` when log-only) synthesize exact degraded `Item(native_status="-", attention_class=BLOCKED)` records and `attention.missing-status` / `attention.unknown-status` `Drift` findings.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Add lazy and cached body-metric enrichment (`_enrich_body_metrics`) in `agent_workflows/attention.py` that skips eager Markdown reads for non-matched and hidden (`done`/`parked` when `--all` is absent) rows and fills `oqs`, `rqs`, `exec_progress`, `valid_progress`, and fallback `detail_kind`/`detail_text` from `artifact_meta.body_metrics_batch` (falling back to lazy single-file reads via `artifact_meta.source_path` only for individual cache misses or legacy fixtures).
+- [x] E-02 Add lazy and cached body-metric enrichment (`_enrich_body_metrics`) in `agent_workflows/attention.py` that skips eager Markdown reads for non-matched and hidden (`done`/`parked` when `--all` is absent) rows and fills `oqs`, `rqs`, `exec_progress`, `valid_progress`, and fallback `detail_kind`/`detail_text` from `artifact_meta.body_metrics_batch` (falling back to lazy single-file reads via `artifact_meta.source_path` only for individual cache misses or legacy fixtures).
   - Depends on: E-01
   - Expected outcome: Non-matched artifacts and hidden `done`/`parked` artifacts are never opened or parsed during interactive `aw attention` queries when `--all` is absent and no body-dependent filter or machine output is requested. When rendering visible rows, filtering by `--open-questions`, ordering by `-o oqs` or `-o rqs`, or emitting `--format json` / `--agent`, `_enrich_body_metrics` looks up `state.path` keys via one `artifact_meta.body_metrics_batch` call (opening zero Markdown files on a warm cache, or only the missing visible files via `artifact_meta.source_path` on a cache miss) and populates exact `oqs`, `rqs`, `exec_progress`, `valid_progress`, and fallback `detail_kind`/`detail_text` (preserving `short_description` precedence while populating `_extract_detail` fallback whenever `short_description` was absent).
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: SQLite-first interactive pipeline and intact full-repository --check audit
 
-- [ ] E-03 Refactor `agent_workflows/attention.py::_run_with_scan_once` and `_reclassify_stale_research` so interactive queries (`not check` on metadata-v2 repositories) run SQLite selector and filter pushdown before any Markdown reads, run `_reclassify_stale_research` (delegating to `research_index.scoped_pipeline_state` and indexed `cited_by_executed_ids`) strictly on matched candidate `todo`/statusless research items before status/class filtering and visibility partitioning, and invoke `plan_readiness.review_staleness_index` strictly on matched candidate `reviewed`/`approved`/`auto-approved` plans.
+- [x] E-03 Refactor `agent_workflows/attention.py::_run_with_scan_once` and `_reclassify_stale_research` so interactive queries (`not check` on metadata-v2 repositories) run SQLite selector and filter pushdown before any Markdown reads, run `_reclassify_stale_research` (delegating to `research_index.scoped_pipeline_state` and indexed `cited_by_executed_ids`) strictly on matched candidate `todo`/statusless research items before status/class filtering and visibility partitioning, and invoke `plan_readiness.review_staleness_index` strictly on matched candidate `reviewed`/`approved`/`auto-approved` plans.
   - Depends on: E-02
   - Expected outcome: Running `aw att metastore` resolves the selector once via `selectors.resolve_tokens_across_types` (from `s61ic0`), queries matched rows (both `matched_ids` and slug-substring `path_contains`) from SQLite via `_scan_db_first`, passes `resolved=resolved_selectors` to `selector_match_facts` and `filter_items_by_selectors` (computing cross-tree `fact_items`/`fact_drift` when both `--types` and non-vocabulary selectors are supplied, plus a case-insensitive pre-refusal guard for unmatched non-vocabulary tokens), runs `_reclassify_stale_research` before `--status`/`--status-not` filters (and before selector filtering when a selector token is an attention class, skipping completely when matched items contain no `todo` or statusless research docs and passing resolved candidate `set_id`s or `set_ids=None` on unresolved filenames), passes only matched `reviewed`/`approved`/`auto-approved` plans to `review_staleness_index` (skipping both enrichment and staleness in list modes `--id6-only`/`--paths`/`--filenames` when unneeded), enriches body metrics only for visible rows (or all surviving rows when body-dependent filters or JSON/agent output require them), preserves `9pjh3j`'s scoped advisory warning blocks, and keeps exact unresolved-selector refusal (`EXIT_UNRESOLVED_SELECTOR`), excluded-tree explanation, colored `Deps` `id_map` rendering, visibility footer counts, and ordering semantics.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Preserve full-repository fail-closed contract validation in `aw attention --check` and direct `attention.scan(repo_root, type_filters=...)` calls while upgrading `scan()` to use `artifact_meta.last_history_batch`, `artifact_meta.body_metrics_batch`, lexical `records_rel_prefix` path mapping, and scoped `research_index.scoped_pipeline_state` / `cited_by_executed_ids`.
+- [x] E-04 Preserve full-repository fail-closed contract validation in `aw attention --check` and direct `attention.scan(repo_root, type_filters=...)` calls while upgrading `scan()` to use `artifact_meta.last_history_batch`, `artifact_meta.body_metrics_batch`, lexical `records_rel_prefix` path mapping, and scoped `research_index.scoped_pipeline_state` / `cited_by_executed_ids`.
   - Depends on: E-03
   - Expected outcome: `aw attention --check` and unfiltered `attention.scan(repo_root)` retain every existing full-tree contract check (unclassified trees, uninventoried trees, unreadable/invalid-UTF-8 files via `f.read_text(encoding="utf-8")`, duplicate paths/IDs, disposition mismatch, missing/unknown status, invalid/incomplete logs, and stranded lanes) with identical items, drift, exit codes, and JSON payloads. On metadata-v2 repositories, `scan()` eliminates per-item N+1 `artifact_meta.history` queries (using one `last_history_batch` call on post-cutover repos), eliminates per-row `_rel_posix`/`Path.resolve()` calls when indexing `qres` into `state_by_rel`, and reuses `body_metrics_batch` when file `(mtime_ns, size)` matches to skip redundant Markdown body regex parsing, while keeping legacy pre-cutover fixtures without `.aw/records/meta/` on the unchanged full disk-read path.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Behavioral, file-open, scoping, parity, and < 50 ms verification
 
-- [ ] E-05 Add behavioral and performance regression tests in `tests/test_attention_db_first_perf.py` covering zero unrelated Markdown opens during `aw att metastore`, lazy body enrichment (cached vs cache-miss visible-only reads and `short_description` vs `_extract_detail` fallback parity), scoped `review_staleness_index` and `_reclassify_stale_research` arguments (including `--status ready`/`parked` and attention-class selector parity), exact item/drift/visibility/ordering parity against full `scan()` (including slug-substring matches, `.aw` prefix tokens, `--types` + cross-tree selector, mixed-case selectors, degraded `valid == 1` and `incomplete` items, and excluded trees), intact `aw attention --check` fail-closed drift detection, and warm `< 50 ms` selection+filtering timing on this repository; then run all `attention` and single-owner metadata test suites.
+- [x] E-05 Add behavioral and performance regression tests in `tests/test_attention_db_first_perf.py` covering zero unrelated Markdown opens during `aw att metastore`, lazy body enrichment (cached vs cache-miss visible-only reads and `short_description` vs `_extract_detail` fallback parity), scoped `review_staleness_index` and `_reclassify_stale_research` arguments (including `--status ready`/`parked` and attention-class selector parity), exact item/drift/visibility/ordering parity against full `scan()` (including slug-substring matches, `.aw` prefix tokens, `--types` + cross-tree selector, mixed-case selectors, degraded `valid == 1` and `incomplete` items, and excluded trees), intact `aw attention --check` fail-closed drift detection, and warm `< 50 ms` selection+filtering timing on this repository; then run all `attention` and single-owner metadata test suites.
   - Depends on: E-04
   - Expected outcome: `tests/test_attention_db_first_perf.py`, all existing `tests/test_attention*.py`, `tests/test_readers_attention.py`, `tests/test_prompts_attention.py`, and `tests/test_metadata_single_owner.py` suites pass unchanged, and warm selection plus filtering for `aw att metastore` completes in `< 50 ms` while opening zero unrelated Markdown files.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -205,26 +205,209 @@ None. All contracts for degraded items, excluded trees, `--check` fail-closed dr
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)(as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction)name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste `git diff agent_workflows/attention.py` for `_item_from_state` and `_scan_db_first` (showing `last_history_batch` before `_item_from_state`, lexical `records_rel_prefix` path mapping, `matched_ids` + `path_contains` selector pushdown, `st.type` Python guard, and degraded-item synthesis for both `valid == 1` status failures and `qres.incomplete` rows), plus actual `python3 -m pytest tests/test_attention_db_first_perf.py tests/test_attention_degraded_item.py tests/test_readers_attention.py tests/test_metadata_single_owner.py` output proving DB-first item construction with zero `iter_scan_files` walks, zero per-item `Path.resolve()` calls, zero N+1 `artifact_meta.history` calls, and intact degraded-item synthesis.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    - `git diff agent_workflows/attention.py` excerpts (`_item_from_state` and `_scan_db_first`):
+      ```diff
+      +def _item_from_state(
+      +    tree: str,
+      +    rel: str,
+      +    state: Any,
+      +    *,
+      +    repo_root: Path,
+      +    hist_entry: Tuple[Optional[str], Optional[str]] = (None, None),
+      +    post_cutover: bool = False,
+      +    records_root: Optional[Path] = None,
+      +    project_context: Any = None,
+      +    is_log_backed: Optional[bool] = None,
+      +) -> Tuple[Optional[Item], List[core.Drift]]:
+      ...
+      +def _scan_db_first(
+      ...
+      +    allowed_meta_types = frozenset(meta_types)
+      +    records_rel_prefix = _compute_records_rel_prefix(repo_root_res, records_root_res)
+      ...
+      +                        _merge_qres(
+      +                            _meta.query(
+      +                                project_context=ctx,
+      +                                include_fields=fetch_fields_eagerly,
+      +                                include_invalid=True,
+      +                                path_contains=cand_sub,
+      +                                **type_kwargs,
+      +                            )
+      +                        )
+      +            remaining_ids = [mid for mid in matched_ids if mid not in rows_by_id]
+      ...
+      +            if getattr(st, "type", None) not in allowed_meta_types:
+      +                continue
+      ...
+      +                hist_by_id = _meta.last_history_batch(
+      +                    tuple(log_states_by_id.keys()),
+      +                    project_context=ctx,
+      +                    states=log_states_by_id,
+      +                )
+      +        for (tree_name, rel, st), is_log in zip(valid_candidates, log_flags):
+      +            rec, rec_drift = _item_from_state(...)
+      +            if rec is None:
+      +                if any(d.rule in FATAL_STATUS_PARSE_RULES for d in rec_drift):
+      ...
+      +        if incomplete_ids:
+      +            bm_inc = _meta.body_metrics_batch(id6s=incomplete_ids, project_context=ctx)
+      ```
+    - `python3 -m pytest tests/test_attention_db_first_perf.py tests/test_attention_degraded_item.py tests/test_readers_attention.py tests/test_metadata_single_owner.py`:
+      ```text
+      ..................................................                       [100%]
+      ============================== SLOW TESTS REPORT ===============================
+      0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+      50 passed in 5.49s
+      ```
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: Paste `git diff agent_workflows/attention.py` for `_enrich_body_metrics` (showing `state.path` lookup key, `short_description` vs `_extract_detail` fallback parity, and `artifact_meta.source_path` single-file fallback), plus actual `python3 -m pytest tests/test_attention_db_first_perf.py tests/test_readers_attention.py` output proving hidden and non-matched Markdown bodies are never read and visible/filter-needed rows populate exact `oqs`, `rqs`, `exec_progress`, `valid_progress`, and fallback detail values from `body_metrics_batch` (or lazy single-file fallback on miss).
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    - `git diff agent_workflows/attention.py` excerpt (`_enrich_body_metrics`):
+      ```diff
+      +def _enrich_body_metrics(
+      +    repo_root: Path,
+      +    items: List[Item],
+      +    state_by_rel: Mapping[str, Any],
+      +    ctx: Any,
+      +    *,
+      +    only_paths: Optional[Collection[str]] = None,
+      +) -> List[Item]:
+      ...
+      +        with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+      +            metrics_by_path = _meta.body_metrics_batch(
+      +                paths=target_paths, project_context=ctx
+      +            )
+      ...
+      +        stored_path = getattr(st, "path", None) if st is not None else None
+      +        bm = metrics_by_path.get(stored_path) if stored_path else None
+      +        if bm is not None:
+      ...
+      +            if it.detail_text is None:
+      +                d_kind, d_text = bm.detail_kind, bm.detail_text
+      ...
+      +        if stored_path and records_root is not None:
+      +            try:
+      +                abs_p = _meta.source_path(stored_path, records_root, scan_repo)
+      ...
+      +        if it.detail_text is None:
+      +            d_kind, d_text = _extract_detail(text)
+      ```
+    - `python3 -m pytest tests/test_attention_db_first_perf.py tests/test_readers_attention.py`:
+      ```text
+      ..........................                                               [100%]
+      ============================== SLOW TESTS REPORT ===============================
+      0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+      26 passed in 4.28s
+      ```
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: Paste `git diff agent_workflows/attention.py` for `_run_with_scan_once` and `_reclassify_stale_research` (showing `_reclassify_stale_research` ordered before `--status`/`--status-not`, `resolved=resolved_selectors` forwarding, cross-tree `fact_items` under `--types`, list-mode skip, and `9pjh3j` warning preservation), plus actual `python3 -m pytest tests/test_attention_db_first_perf.py tests/test_attention.py tests/test_attention_excluded_tree_selector.py tests/test_attention_selector_perf.py tests/test_check_engine_warnings_perf.py` output proving `review_staleness_index` and `_reclassify_stale_research` receive only matched candidates and all selector/status/visibility/refusal semantics remain unchanged.
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    - `git diff agent_workflows/attention.py` excerpts (`_reclassify_stale_research`, `_resolve_dep_id_map`, and `_run_with_scan_once`):
+      ```diff
+      @@ -1338,33 +2602,57 @@ def _reclassify_stale_research(repo_root: Path, items: List[Item]) -> List[Item]
+      +        by_id, positions, run_sets = _ridx.scoped_pipeline_state(
+      +            repo_root, research_root, set_ids=set_ids_arg
+      +        )
+      ...
+      +    use_db_first = (
+      +        (not check)
+      +        and (not is_unfiltered_full_json_audit)
+      +        and (scan is _ORIGINAL_SCAN)
+      +        and _is_metadata_v2_repo(repo_root, records_root)
+      +    )
+      ...
+      +                resolved_selectors = _sel.resolve_tokens_across_types(
+      +                    repo_root, _SELECTOR_RECORD_TYPES, selectors_arg
+      +                )
+      ...
+      +            if type_filters and has_non_vocab_selector:
+      +                fact_items, fact_drift, state_by_rel = _scan_db_first(
+      +                    repo_root, type_filters=None, resolved_selectors=resolved_selectors, ...
+      +                )
+      ...
+      +    if use_db_first and not reclassified_research:
+      +        items = _reclassify_stale_research(repo_root, items)
+      +        reclassified_research = True
+      +    status_filters = parse_status_filters(getattr(args, "status", None))
+      ...
+      +    is_list_mode = bool(id6_only or paths_only or filenames_only)
+      +    if use_db_first:
+      +        if not needs_all_body_metrics and not is_list_mode:
+      +            items = _enrich_body_metrics(..., only_paths=visible_paths)
+      +        if not is_list_mode:
+      +            stale_map = review_staleness_index(repo_root, plan_abs_paths)
+      ...
+      +                board_id_map = _resolve_dep_id_map(...)
+      ```
+    - `python3 -m pytest tests/test_attention_db_first_perf.py tests/test_attention.py tests/test_attention_excluded_tree_selector.py tests/test_attention_selector_perf.py tests/test_check_engine_warnings_perf.py`:
+      ```text
+      ........................................................................ [ 56%]
+      ........................................................                 [100%]
+      ============================== SLOW TESTS REPORT ===============================
+      0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+      128 passed in 7.87s
+      ```
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: Paste `git diff agent_workflows/attention.py` for `scan()`, plus actual `python3 -m pytest tests/test_attention.py tests/test_attention_blind_spot.py tests/test_attention_degraded_item.py tests/test_readers_attention.py tests/test_prompts_attention.py tests/test_metadata_single_owner.py` output proving full-repository `aw attention --check` and direct `attention.scan()` keep every contract drift rule (including `attention.unreadable` on invalid UTF-8) intact while eliminating N+1 history queries and per-row `Path.resolve()` calls.
   - Observed evidence:
-  - Result: pending
-- [ ] V-05 validates E-05
+    - `git diff agent_workflows/attention.py` excerpt (`scan()`):
+      ```diff
+      @@ -701,6 +1827,13 @@ def scan(
+      +    records_rel_prefix = _compute_records_rel_prefix(repo_root_res, records_root_res)
+      +    is_v2 = _is_metadata_v2_repo(repo_root, records_root)
+      +    post_cutover = _post_cutover_history_applies(repo_root)
+      ...
+      +                    hist_by_id = _meta.last_history_batch(
+      +                        tuple(log_states_by_id.keys()), project_context=ctx, states=log_states_by_id
+      +                    )
+      +                bm_by_path = _meta.body_metrics_batch(paths=stored_paths, project_context=ctx)
+      ...
+      +                rec, rec_drift = _item_from_state(...)
+      +                bm_match = None
+      +                if bm is not None and bm.mtime_ns is not None and bm.size is not None:
+      +                    fst = f.stat()
+      +                    if fst.st_mtime_ns == bm.mtime_ns and fst.st_size == bm.size:
+      +                        bm_match = bm
+      ...
+      +_ORIGINAL_SCAN = scan
+      ```
+    - `python3 -m pytest tests/test_attention.py tests/test_attention_blind_spot.py tests/test_attention_degraded_item.py tests/test_readers_attention.py tests/test_prompts_attention.py tests/test_metadata_single_owner.py`:
+      ```text
+      ........................................................................ [ 51%]
+      ...................................................................      [100%]
+      ============================== SLOW TESTS REPORT ===============================
+      0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+      139 passed in 7.68s
+      ```
+  - Result: pass
+- [x] V-05 validates E-05
   - Required evidence: Paste actual `python3 -m pytest tests/test_attention_db_first_perf.py` output, actual standalone live-repository warm timing and file-open-count measurement for `aw att metastore` (warming `.aw/state/index.db` via `aw index rebuild` and priming `review_staleness_cache` once first if absent in a fresh worktree; confirming `< 50 ms` selection+filtering and zero unrelated Markdown opens), and the final summary from bare `python3 -m pytest`.
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest tests/test_attention_db_first_perf.py`:
+      ```text
+      ............                                                             [100%]
+      ============================== SLOW TESTS REPORT ===============================
+      0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+      12 passed in 2.80s
+      ```
+    - Standalone live-repository warm measurement for `aw att metastore` (index warm, staleness cache primed):
+      ```text
+      Live repo aw att metastore warm selection+filtering+reclass+lazy-enrich:
+        matched=340, visible=4, hidden=336
+        iter_scan_files_calls=0, md_read_text_calls=0
+        5 warm runs (ms): [18.3, 18.13, 17.29, 16.16, 15.48], best=15.48 ms (< 50 ms budget)
+      ```
+    - Full validation suite (`aw suite`, running bare `python3 -m pytest` with bounded workers):
+      ```text
+      3110 passed, 1 skipped, 11 warnings in 57.90s
+      ```
+  - Result: pass
 
 ## Approval and execution gate
 
