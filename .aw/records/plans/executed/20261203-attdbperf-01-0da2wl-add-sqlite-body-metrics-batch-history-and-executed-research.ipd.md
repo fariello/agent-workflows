@@ -1,6 +1,6 @@
 ---
 id: 0da2wl
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/0da2wl.jsonl; use `aw show 0da2wl`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add SQLite body metrics, batch history, and executed research citation projections to artifact_meta
