@@ -1,6 +1,6 @@
 ---
 id: xocj8i
-status: approved
+status: to-review
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/xocj8i.jsonl; use `aw show xocj8i`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add verb-first top-level CLI commands (review, exec, plan, approve) and Antigravity dispatch adapter

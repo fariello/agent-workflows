@@ -1,6 +1,6 @@
 ---
 id: e36q6r
-status: approved
+status: to-review
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/e36q6r.jsonl; use `aw show e36q6r`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Wire normalized artifact selectors into runner CLIs, shell completions, and docs

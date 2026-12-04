@@ -1,6 +1,6 @@
 ---
 id: 92ujfc
-status: approved
+status: to-review
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/92ujfc.jsonl; use `aw show 92ujfc`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate companion repo and AW_HOME bug fixes

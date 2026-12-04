@@ -5,3 +5,6 @@
 {"actor":{"tool":"aw migrate metadata"},"append":0,"at":"2026-12-03T23:51:24Z","line":"- 2026-11-19 to-review (aw set): authored plan for backlog 5uqo2g","observed_day":"2026-11-19","op":"legacy","ordering_confidence":"unknown","position":3,"seq":4,"source":"history","v":1}
 {"actor":{"tool":"aw migrate metadata"},"append":0,"at":"2026-12-03T23:51:24Z","line":"- 2026-11-19 draft (Gemini 4 Hydrogen): created from backlog `5uqo2g`.","observed_day":"2026-11-19","op":"legacy","ordering_confidence":"unknown","position":4,"seq":5,"source":"history","v":1}
 {"actor":{"tool":"aw migrate metadata"},"append":0,"at":"2026-12-03T23:51:24Z","legacy_verdict":"APPROVE WITH REVISIONS APPLIED","observed_day":"2026-11-21","op":"review","review_kind":"gate","reviewer":"antigravity/gemini-4-neon-high","round":1,"seq":6,"v":1}
+{"actor":{"tool":"aw set"},"append":7,"at":"2026-12-04T05:00:31.592955+00:00","from":"approved","message":"demoted approved -> to-review: APPROVAL WITHDRAWN: [stale-review] was set. hundreds of commits have transpired. Time to re-review","op":"transition","seq":7,"to":"to-review","v":1}
+{"actor":{"tool":"aw set"},"append":7,"at":"2026-12-04T05:00:31.592955+00:00","fields":["approval"],"op":"unset","seq":8,"v":1}
+{"actor":{"tool":"aw set"},"append":7,"at":"2026-12-04T05:00:31.592955+00:00","fields":["readiness"],"op":"unset","seq":9,"v":1}

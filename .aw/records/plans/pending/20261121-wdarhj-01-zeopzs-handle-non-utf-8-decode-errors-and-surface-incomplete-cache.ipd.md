@@ -1,6 +1,6 @@
 ---
 id: zeopzs
-status: approved
+status: to-review
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/zeopzs.jsonl; use `aw show zeopzs`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Handle non-UTF-8 decode errors and surface incomplete cache records in aw find

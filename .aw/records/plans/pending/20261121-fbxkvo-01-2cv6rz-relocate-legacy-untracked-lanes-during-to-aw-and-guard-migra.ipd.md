@@ -1,6 +1,6 @@
 ---
 id: 2cv6rz
-status: approved
+status: to-review
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/2cv6rz.jsonl; use `aw show 2cv6rz`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Relocate legacy untracked lanes during --to-aw and guard migrate_local_lanes_to_untracked

@@ -1,6 +1,6 @@
 ---
 id: 3xwbvs
-status: approved
+status: to-review
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/3xwbvs.jsonl; use `aw show 3xwbvs`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Orchestrate normalized artifact selector flags across all aw commands

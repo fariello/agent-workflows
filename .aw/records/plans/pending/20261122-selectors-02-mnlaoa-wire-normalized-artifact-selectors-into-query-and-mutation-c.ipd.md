@@ -1,6 +1,6 @@
 ---
 id: mnlaoa
-status: approved
+status: to-review
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/mnlaoa.jsonl; use `aw show mnlaoa`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Wire normalized artifact selectors into query and mutation CLI commands

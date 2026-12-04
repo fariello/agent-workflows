@@ -1,6 +1,6 @@
 ---
 id: bzsoai
-status: approved
+status: to-review
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/bzsoai.jsonl; use `aw show bzsoai`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Build shared normalized selector spec, parser builder, and durable date/time filter engine

@@ -1,6 +1,6 @@
 ---
 id: p0hq1k
-status: approved
+status: to-review
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/p0hq1k.jsonl; use `aw show p0hq1k`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Resolve companion records paths in check.scope-path-target-stale without absolute paths

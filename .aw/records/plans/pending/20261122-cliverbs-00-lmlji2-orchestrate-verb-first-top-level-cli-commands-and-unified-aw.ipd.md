@@ -1,6 +1,6 @@
 ---
 id: lmlji2
-status: approved
+status: to-review
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/lmlji2.jsonl; use `aw show lmlji2`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Orchestrate verb-first top-level CLI commands and unified aw show views

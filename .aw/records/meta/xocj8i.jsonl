@@ -8,3 +8,6 @@
 {"actor":{"tool":"aw migrate metadata"},"append":0,"at":"2026-12-03T23:51:24Z","line":"- 2026-11-23 draft (antigravity): created and authored as Order 03 of Set `cliverbs` graduating `i8dc07` under spec `ogd2nv`.","observed_day":"2026-11-23","op":"legacy","ordering_confidence":"unknown","position":6,"seq":7,"source":"history","v":1}
 {"actor":{"tool":"aw migrate metadata"},"append":0,"at":"2026-12-03T23:51:24Z","legacy_verdict":null,"op":"review","review_kind":"gate","round":1,"seq":8,"v":1}
 {"actor":{"tool":"aw migrate metadata"},"append":0,"at":"2026-12-03T23:51:24Z","legacy_verdict":"APPROVE WITH REVISIONS APPLIED","observed_day":"2026-11-27","op":"review","review_kind":"gate","reviewer":"antigravity/gemini","round":2,"seq":9,"v":1}
+{"actor":{"tool":"aw set"},"append":10,"at":"2026-12-04T05:01:02.545807+00:00","from":"approved","message":"demoted approved -> to-review: APPROVAL WITHDRAWN: [stale-review] was set. hundreds of commits have transpired. Time to re-review","op":"transition","seq":10,"to":"to-review","v":1}
+{"actor":{"tool":"aw set"},"append":10,"at":"2026-12-04T05:01:02.545807+00:00","fields":["approval"],"op":"unset","seq":11,"v":1}
+{"actor":{"tool":"aw set"},"append":10,"at":"2026-12-04T05:01:02.545807+00:00","fields":["readiness"],"op":"unset","seq":12,"v":1}

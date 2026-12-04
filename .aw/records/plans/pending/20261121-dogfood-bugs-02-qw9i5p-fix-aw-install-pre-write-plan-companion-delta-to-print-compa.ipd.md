@@ -1,6 +1,6 @@
 ---
 id: qw9i5p
-status: approved
+status: to-review
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/qw9i5p.jsonl; use `aw show qw9i5p`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix aw install pre-write plan Companion Delta to print companion records/ path

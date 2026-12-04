@@ -1,6 +1,6 @@
 ---
 id: 7hfx7r
-status: approved
+status: to-review
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/7hfx7r.jsonl; use `aw show 7hfx7r`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix pre-commit hooks staged gates runners monitor run viewer checkup and clean-delta inbox

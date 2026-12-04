@@ -1,6 +1,6 @@
 ---
 id: c74ey2
-status: approved
+status: to-review
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/c74ey2.jsonl; use `aw show c74ey2`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Lock in the aw doctor companion index path and typed index remedy fixes with regression tests

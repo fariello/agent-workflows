@@ -1,6 +1,6 @@
 ---
 id: 28k5h5
-status: approved
+status: to-review
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/28k5h5.jsonl; use `aw show 28k5h5`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Wrap check_engine.check_types in artifact_meta.scan_once and ephemeral_if_uninitialized
