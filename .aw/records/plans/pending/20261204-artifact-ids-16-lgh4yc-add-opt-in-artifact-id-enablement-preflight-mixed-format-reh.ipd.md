@@ -1,6 +1,6 @@
 ---
 id: lgh4yc
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/lgh4yc.jsonl; use `aw show lgh4yc`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add opt-in artifact ID enablement preflight, mixed-format rehearsal, and docs/spec sync

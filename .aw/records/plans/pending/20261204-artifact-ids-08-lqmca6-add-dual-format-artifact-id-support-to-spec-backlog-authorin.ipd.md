@@ -1,6 +1,6 @@
 ---
 id: lqmca6
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/lqmca6.jsonl; use `aw show lqmca6`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add dual-format artifact ID support to spec, backlog, authoring, lifecycle, and plan-index readers

@@ -7,3 +7,5 @@
 {"actor":{"tool":"aw ipd sync"},"append":7,"at":"2026-12-04T16:19:07.764684+00:00","fields":{"highest_e_allocated":"05"},"op":"set","seq":7,"v":1}
 {"actor":{"tool":"aw reviews record"},"append":8,"at":"2026-12-04T16:31:38.072567+00:00","findings_summary":"8 findings (1 high, 6 medium, 1 low), all fixed in place (PR-001..PR-008)","op":"review","readiness":"go-pending-approval","review_depth":"standard","review_kind":"gate","reviewer":"uri/its_direct/pt3-claude-opus-5.5-1m-us","round":1,"seq":8,"v":1,"verdict":"APPROVE WITH REVISIONS APPLIED"}
 {"actor":{"tool":"aw set"},"append":9,"at":"2026-12-04T16:31:46.674412+00:00","from":"to-review","message":"APPROVE WITH REVISIONS APPLIED; PR-001..PR-008 fixed","op":"transition","seq":9,"to":"reviewed","v":1}
+{"actor":{"tool":"aw set"},"append":10,"at":"2026-12-04T17:21:14.014482+00:00","from":"reviewed","message":"status set to approved","op":"transition","seq":10,"to":"approved","v":1}
+{"actor":{"tool":"aw set"},"append":10,"at":"2026-12-04T17:21:14.014482+00:00","fields":{"approval":"2026-12-04, recorded via aw ipd set: status set to approved"},"op":"set","seq":11,"v":1}

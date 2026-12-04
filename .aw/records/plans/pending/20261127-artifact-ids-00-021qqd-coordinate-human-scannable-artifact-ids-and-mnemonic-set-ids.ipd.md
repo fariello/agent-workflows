@@ -1,6 +1,6 @@
 ---
 id: 021qqd
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/021qqd.jsonl; use `aw show 021qqd`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate human-scannable artifact IDs and mnemonic set IDs

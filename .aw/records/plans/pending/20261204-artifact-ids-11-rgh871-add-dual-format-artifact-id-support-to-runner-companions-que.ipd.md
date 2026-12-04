@@ -1,6 +1,6 @@
 ---
 id: rgh871
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/rgh871.jsonl; use `aw show rgh871`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add dual-format artifact ID support to runner companions, question inbox, and partition

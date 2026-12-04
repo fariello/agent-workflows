@@ -1,6 +1,6 @@
 ---
 id: s2hrcv
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/s2hrcv.jsonl; use `aw show s2hrcv`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Wire remaining artifact minters, standalone rename mnemonics, and check_engine setid-mnemonic check

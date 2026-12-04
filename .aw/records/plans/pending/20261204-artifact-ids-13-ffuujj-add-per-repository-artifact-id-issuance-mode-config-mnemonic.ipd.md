@@ -1,6 +1,6 @@
 ---
 id: ffuujj
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/ffuujj.jsonl; use `aw show ffuujj`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add per-repository artifact ID issuance mode config, mnemonic cutover, and lock-guarded allocator

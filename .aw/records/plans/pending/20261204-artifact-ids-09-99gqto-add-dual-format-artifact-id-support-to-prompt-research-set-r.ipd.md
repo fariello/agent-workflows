@@ -1,6 +1,6 @@
 ---
 id: 99gqto
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/99gqto.jsonl; use `aw show 99gqto`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add dual-format artifact ID support to prompt, research, set-record, status, and meta CLI readers

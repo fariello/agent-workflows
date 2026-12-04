@@ -1,6 +1,6 @@
 ---
 id: cwo5ru
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/cwo5ru.jsonl; use `aw show cwo5ru`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add dual-format artifact ID support to rename/CLI readers, pre-commit hooks, and diagnostics

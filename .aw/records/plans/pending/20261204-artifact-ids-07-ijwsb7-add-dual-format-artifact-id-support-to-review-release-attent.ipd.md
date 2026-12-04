@@ -1,6 +1,6 @@
 ---
 id: ijwsb7
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/ijwsb7.jsonl; use `aw show ijwsb7`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add dual-format artifact ID support to review, release, attention, plan, and citation callees
