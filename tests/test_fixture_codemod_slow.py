@@ -301,6 +301,90 @@ class FixtureCodemodEquivalenceTests(unittest.TestCase):
             )
             self.assertIn("3 passed", pytest_proc.stdout)
 
+    def test_body_kwarg_full_record_apply_equivalence_and_rewritten_tests_pass(
+        self,
+    ) -> None:
+        """svpml2 E-03: --apply rewrites full record body= literals and keeps body prose."""
+        with tempfile.TemporaryDirectory() as td:
+            repo, target = _stage_fixture_in_temp_repo(
+                Path(td),
+                "body_kwarg_full_record.py.txt",
+                "test_body_kwarg_full_record_fixture.py",
+            )
+            rel_target = target.relative_to(repo).as_posix()
+
+            proc, report = _run_codemod(repo, "--apply", "--format", "json", rel_target)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(proc.stderr, "")
+            self.assertIsNotNone(report)
+            assert report is not None
+
+            totals = report["totals"]
+            self.assertEqual(totals["sites"], 3)
+            self.assertEqual(totals["rewrites"], 2)
+            self.assertEqual(totals["standard_rewrites"], 1)
+            self.assertEqual(totals["invalid_input_rewrites"], 1)
+            self.assertEqual(totals["refusals"], 1)
+            self.assertEqual(totals["by_reason"]["body prose"], 1)
+            self.assertEqual(totals["by_disposition"]["legacy-kept"], 1)
+
+            mod = report["modules"][0]
+            proof = mod["proof"]
+            self.assertTrue(mod["changed"])
+            self.assertIs(proof["equivalent"], True)
+            self.assertIsNotNone(proof["before_hash"])
+            self.assertEqual(proof["before_hash"], proof["after_hash"])
+
+            rewritten = target.read_text(encoding="utf-8")
+            self.assertIn("from tests.record_builder import RecordBuilder\n", rewritten)
+            self.assertIn("RecordBuilder().plan(title='Valid Body Plan'", rewritten)
+            self.assertIn(
+                "RecordBuilder().plan(title='Invalid Status Body Plan'", rewritten
+            )
+            self.assertIn("raw_fields={'Status': 'frobnicated'}", rewritten)
+            self.assertIn('body="## Notes\\n\\n- Id: ext123\\n"', rewritten)
+
+            pytest_proc = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "pytest",
+                    "-o",
+                    "addopts=",
+                    "-m",
+                    "",
+                    "-p",
+                    "no:randomly",
+                    "-n",
+                    "0",
+                    "-v",
+                    str(target.resolve()),
+                ],
+                cwd=str(support.REPO_ROOT),
+                env=support.pinned_env(),
+                capture_output=True,
+                text=True,
+                stdin=subprocess.DEVNULL,
+                check=False,
+            )
+            self.assertEqual(
+                pytest_proc.returncode,
+                0,
+                f"stdout:\n{pytest_proc.stdout}\nstderr:\n{pytest_proc.stderr}",
+            )
+            self.assertIn(
+                "test_body_kwarg_valid_ipd_rewrites PASSED", pytest_proc.stdout
+            )
+            self.assertIn(
+                "test_body_kwarg_invalid_status_ipd_rewrites_via_raw_fields PASSED",
+                pytest_proc.stdout,
+            )
+            self.assertIn(
+                "test_body_kwarg_prose_fragment_stays_legacy_kept PASSED",
+                pytest_proc.stdout,
+            )
+            self.assertIn("3 passed", pytest_proc.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

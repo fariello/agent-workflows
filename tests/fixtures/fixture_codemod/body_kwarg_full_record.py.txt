@@ -1,0 +1,79 @@
+"""Fixture: full record literals vs body prose passed via body= to a non-RecordBuilder helper."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from agent_workflows import artifact_meta
+
+
+def _mk_plan(
+    dirpath: Path,
+    *,
+    setid: str,
+    order: int,
+    id6: str,
+    slug: str,
+    body: str,
+) -> Path:
+    path = dirpath / f"20261121-{setid}-{order:02d}-{id6}-{slug}.ipd.md"
+    path.write_text(body, encoding="utf-8")
+    return path
+
+
+def test_body_kwarg_valid_ipd_rewrites(tmp_path: Path) -> None:
+    plan_path = _mk_plan(
+        tmp_path,
+        setid="demo",
+        order=1,
+        id6="bk1001",
+        slug="valid-body-plan",
+        body=(
+            "# IPD: Valid Body Plan\n\n"
+            "- Id: bk1001\n"
+            "- Status: approved\n"
+            "- Set: demo\n"
+            "- Order: 1\n"
+        ),
+    )
+    text = plan_path.read_text(encoding="utf-8")
+    st = artifact_meta.read_text(text, record_type="ipd")
+    assert st.id6 == "bk1001"
+    assert st.status == "approved"
+    assert "# IPD: Valid Body Plan" in text
+
+
+def test_body_kwarg_invalid_status_ipd_rewrites_via_raw_fields(tmp_path: Path) -> None:
+    plan_path = _mk_plan(
+        tmp_path,
+        setid="demo",
+        order=2,
+        id6="bk1002",
+        slug="invalid-status-plan",
+        body=(
+            "# IPD: Invalid Status Body Plan\n\n"
+            "- Id: bk1002\n"
+            "- Status: frobnicated\n"
+            "- Set: demo\n"
+            "- Order: 2\n"
+        ),
+    )
+    text = plan_path.read_text(encoding="utf-8")
+    st = artifact_meta.read_text(text, record_type="ipd")
+    assert st.id6 == "bk1002"
+    assert st.legacy_raw_status == "frobnicated"
+    assert "# IPD: Invalid Status Body Plan" in text
+
+
+def test_body_kwarg_prose_fragment_stays_legacy_kept(tmp_path: Path) -> None:
+    plan_path = _mk_plan(
+        tmp_path,
+        setid="demo",
+        order=3,
+        id6="bk1003",
+        slug="prose-fragment",
+        body="## Notes\n\n- Id: ext123\n",
+    )
+    text = plan_path.read_text(encoding="utf-8")
+    assert text.startswith("## Notes\n")
+    assert "ext123" in text
