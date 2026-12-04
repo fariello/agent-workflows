@@ -4225,7 +4225,7 @@ def check_staged_meta_mirror_drift(repo_root: Path) -> List[_core.Drift]:
             if declared and declared in logs:
                 pairs.append((declared, md))
         for id6, md in pairs:
-            res = _meta.read_at(id6, ":0:", project_context=ctx)
+            res = _meta._read_log_state_at(id6, ":0:", project_context=ctx)
             if res.kind != "ok" or res.state is None:
                 continue
             st = res.state
