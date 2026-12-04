@@ -5206,6 +5206,9 @@ _SCAN_ONCE_TABLE_COLS: contextvars.ContextVar[
 _SCAN_ONCE_LEGACY_CTX: contextvars.ContextVar[Optional[Dict[str, Any]]] = (
     contextvars.ContextVar("_SCAN_ONCE_LEGACY_CTX", default=None)
 )
+_SCAN_ONCE_UNINDEXED: contextvars.ContextVar[
+    Optional[Dict[Tuple[str, str], Tuple[str, ...]]]
+] = contextvars.ContextVar("_SCAN_ONCE_UNINDEXED", default=None)
 _EPHEMERAL_IF_ABSENT: contextvars.ContextVar[bool] = contextvars.ContextVar(
     "_EPHEMERAL_IF_ABSENT", default=False
 )
@@ -5293,12 +5296,14 @@ def scan_once() -> Any:
     token_r = _SCAN_ONCE_RESOLVED.set({})
     token_tc = _SCAN_ONCE_TABLE_COLS.set({})
     token_l = _SCAN_ONCE_LEGACY_CTX.set({})
+    token_u = _SCAN_ONCE_UNINDEXED.set({})
     try:
         yield
     finally:
         for conn in conns_map.values():
             with contextlib.suppress(Exception):
                 conn.close()
+        _SCAN_ONCE_UNINDEXED.reset(token_u)
         _SCAN_ONCE_LEGACY_CTX.reset(token_l)
         _SCAN_ONCE_TABLE_COLS.reset(token_tc)
         _SCAN_ONCE_RESOLVED.reset(token_r)
@@ -5315,6 +5320,9 @@ def drop_scan_freshness() -> None:
     cols_map = _SCAN_ONCE_TABLE_COLS.get()
     if cols_map is not None:
         cols_map.clear()
+    unidx_map = _SCAN_ONCE_UNINDEXED.get()
+    if unidx_map is not None:
+        unidx_map.clear()
 
 
 def _open_for_read(
@@ -6902,6 +6910,54 @@ def query_review_files(
         }
         for r in rows
     ]
+
+
+def query_unindexed_record_files(
+    *,
+    project_context: Any = None,
+) -> Tuple[str, ...]:
+    """Return stored paths from ``files`` that lack a matching valid row in ``artifacts``.
+
+    Detects unlogged artifacts, orphan/invalid artifacts (``valid = 0``), unlogged
+    walkthroughs, and secondary claimants of an ``id6`` collision (where ``artifacts.id6``
+    primary key holds only one claimant). Cached per root inside ``scan_once()`` and
+    returns ``()`` on clean metadata-v2 repositories with zero directory walks and zero
+    Markdown reads.
+    """
+    ctx = project_context or _proj_ctx.resolve_project_context()
+    records_root = Path(ctx.logical_roots["records"])
+    state_root = Path(ctx.logical_roots["state"])
+    scan_repo = _scan_repo_root(ctx, records_root)
+    cache_key = _scan_root_key(records_root, state_root)
+    unidx_map = _SCAN_ONCE_UNINDEXED.get()
+    if unidx_map is not None and cache_key in unidx_map:
+        return unidx_map[cache_key]
+    conn, should_close = _open_for_read(records_root, state_root, cache_key=cache_key)
+    try:
+        _maybe_check_freshness(
+            conn,
+            records_root,
+            state_root,
+            project_context=ctx,
+            repo_root=scan_repo,
+            cache_key=cache_key,
+        )
+        rows = conn.execute(
+            """SELECT f.path
+               FROM files f
+               LEFT JOIN artifacts a
+                 ON a.id6 = f.id6 AND a.path = f.path AND a.valid = 1
+               WHERE f.file_role IN ('artifact', 'walkthrough')
+                 AND a.id6 IS NULL
+               ORDER BY f.path"""
+        ).fetchall()
+    finally:
+        if should_close:
+            conn.close()
+    result = tuple(str(r[0]) for r in rows if r and r[0])
+    if unidx_map is not None:
+        unidx_map[cache_key] = result
+    return result
 
 
 def review_rows(

@@ -16489,6 +16489,107 @@ def _db_first_type_candidates(
     return ordered_paths, state_by_path
 
 
+def _unindexed_record_types(
+    repo_root: Path,
+    record_types: Sequence[str],
+    ctx: Any,
+    records_root_res: Path,
+    scan_repo_res: Optional[Path],
+) -> FrozenSet[str]:
+    """Return subset of ``record_types`` whose directories contain unindexed/invalid/colliding files."""
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import selectors as sel_mod
+
+    unindexed_paths = _meta.query_unindexed_record_files(project_context=ctx)
+    if not unindexed_paths:
+        return frozenset()
+    records_root_str = os.path.normpath(str(records_root_res))
+    records_root_prefix = (
+        records_root_str
+        if records_root_str.endswith(os.sep)
+        else records_root_str + os.sep
+    )
+    dir_prefixes_by_rt: Dict[str, Tuple[str, ...]] = {
+        rt: _find_dir_prefixes(sel_mod.record_dirs(repo_root, rt))
+        for rt in record_types
+        if rt in sel_mod._META_TYPE_FOR_RECORD
+    }
+    found: set[str] = set()
+    for st_path in unindexed_paths:
+        abs_str = _find_fast_abs_str(
+            st_path, records_root_res, records_root_prefix, scan_repo_res, _meta
+        )
+        if abs_str is None:
+            continue
+        for rt, prefixes in dir_prefixes_by_rt.items():
+            if rt in found:
+                continue
+            if any(abs_str.startswith(pfx) for pfx in prefixes):
+                found.add(rt)
+        if len(found) == len(dir_prefixes_by_rt):
+            break
+    return frozenset(found)
+
+
+def _match_research_nonartifact_filenames(
+    repo_root: Path,
+    tokens: Sequence[str],
+) -> Tuple[List[Path], List[_FindMatch]]:
+    """Match non-artifact research ``.md`` filenames (e.g. ``*-template.md``) without reading contents."""
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import layout as _layout
+    from agent_workflows import selectors as sel_mod
+
+    excluded_dirs = sel_mod.EXCLUDED_RECORD_DIRS | frozenset(
+        _layout.RECORD_SCAN_EXCLUDED_DIRS
+    )
+    skip_names = frozenset(sel_mod._SKIP_NAMES)
+    candidates: List[Path] = []
+    seen_dirs: set[Path] = set()
+    for base in sel_mod.record_dirs(repo_root, "research"):
+        if not base.is_dir():
+            continue
+        try:
+            base_res = base.resolve()
+        except OSError:
+            continue
+        if base_res in seen_dirs:
+            continue
+        seen_dirs.add(base_res)
+        for dirpath, dirnames, filenames in os.walk(base_res):
+            dirnames[:] = [d for d in dirnames if d not in excluded_dirs]
+            for fn in filenames:
+                if not fn.endswith(".md") or fn in skip_names:
+                    continue
+                if _meta._att.is_nonartifact_name(fn):
+                    candidates.append(Path(dirpath) / fn)
+    if not candidates:
+        return [], []
+    candidates.sort()
+    matched_paths: List[Path] = []
+    seen_p: set[Path] = set()
+    matches: List[_FindMatch] = []
+    for raw_tok in tokens:
+        tok = (raw_tok or "").strip()
+        if not tok:
+            continue
+        stem_hits = [p for p in candidates if sel_mod._stem_of(p.name) == tok]
+        if stem_hits:
+            for p in stem_hits:
+                if p not in seen_p:
+                    seen_p.add(p)
+                    matched_paths.append(p)
+                matches.append(_FindMatch(tok, "research", p, sel_mod.MATCH_STEM))
+            continue
+        sub_hits = [p for p in candidates if tok in p.name]
+        for p in sub_hits:
+            if p not in seen_p:
+                seen_p.add(p)
+                matched_paths.append(p)
+            matches.append(_FindMatch(tok, "research", p, sel_mod.MATCH_SUBSTRING))
+    return matched_paths, matches
+
+
 def _resolve_review_files_db_first(
     repo_root: Path,
     tokens: Sequence[str],
@@ -16682,6 +16783,15 @@ def _find_type_records(
             and sel_mod._MAX_DEPTH is None
             and (records_root / "meta").is_dir()
         )
+        if db_first_v2 and artifact_type in sel_mod._META_TYPE_FOR_RECORD:
+            if artifact_type in _unindexed_record_types(
+                repo_root,
+                (artifact_type,),
+                ctx,
+                records_root_res,
+                scan_repo_res,
+            ):
+                db_first_v2 = False
 
         def _has_records_tree() -> bool:
             if records_root.is_dir():
@@ -16978,6 +17088,13 @@ def _find_type_records(
                         )["research"]
                     )
                     used_db_first = True
+                    if not matched_paths and not type_matches:
+                        na_paths, na_matches = _match_research_nonartifact_filenames(
+                            repo_root, selectors_list
+                        )
+                        if na_paths:
+                            matched_paths = na_paths
+                            type_matches = na_matches
                 else:
                     state_by_path = _query_by_path("research", include_fields=True)
                     matched_paths, type_matches = _resolve_selectors_with_kinds(
@@ -17952,50 +18069,68 @@ def _run_find_impl(
     pre_resolved: Optional[
         Dict[str, Tuple[List[Path], List[_FindMatch], Dict[Path, Any]]]
     ] = None
-    if selectors and len(types) > 1:
-        from agent_workflows import artifact_meta as _batch_meta
-        from agent_workflows import selectors as _batch_sel
+    from agent_workflows import artifact_meta as _batch_meta
+    from agent_workflows import selectors as _batch_sel
 
-        indexed_types = [t for t in types if t in _batch_sel._META_TYPE_FOR_RECORD]
-        if (
-            indexed_types
-            and not _batch_sel._INCLUDE_IGNORED_DIRS
-            and _batch_sel._MAX_DEPTH is None
-        ):
-            repo_root_res = Path(repo_root).resolve()
-            batch_ctx = _batch_meta.legacy_context(repo_root_res)
-            batch_records_root = Path(batch_ctx.logical_roots["records"])
-            if (batch_records_root / "meta").is_dir():
-                batch_records_root_res = batch_records_root.resolve()
-                batch_scan_repo = _batch_meta._scan_repo_root(
-                    batch_ctx, batch_records_root
-                )
-                batch_scan_repo_res = (
-                    batch_scan_repo.resolve() if batch_scan_repo is not None else None
-                )
-                pre_resolved = _resolve_find_selectors_db_first(
-                    repo_root_res,
-                    indexed_types,
-                    selectors,
-                    ctx=batch_ctx,
-                    records_root_res=batch_records_root_res,
-                    scan_repo_res=batch_scan_repo_res,
-                )
+    with (
+        _batch_meta.scan_once(),
+        _batch_meta.ephemeral_if_uninitialized(),
+        _batch_sel.scan_once(),
+    ):
+        if selectors and len(types) > 1:
+            indexed_types = [t for t in types if t in _batch_sel._META_TYPE_FOR_RECORD]
+            if (
+                indexed_types
+                and not _batch_sel._INCLUDE_IGNORED_DIRS
+                and _batch_sel._MAX_DEPTH is None
+            ):
+                repo_root_res = Path(repo_root).resolve()
+                batch_ctx = _batch_meta.legacy_context(repo_root_res)
+                batch_records_root = Path(batch_ctx.logical_roots["records"])
+                if (batch_records_root / "meta").is_dir():
+                    batch_records_root_res = batch_records_root.resolve()
+                    batch_scan_repo = _batch_meta._scan_repo_root(
+                        batch_ctx, batch_records_root
+                    )
+                    batch_scan_repo_res = (
+                        batch_scan_repo.resolve()
+                        if batch_scan_repo is not None
+                        else None
+                    )
+                    unindexed_batch = _unindexed_record_types(
+                        repo_root_res,
+                        indexed_types,
+                        batch_ctx,
+                        batch_records_root_res,
+                        batch_scan_repo_res,
+                    )
+                    clean_indexed = [
+                        t for t in indexed_types if t not in unindexed_batch
+                    ]
+                    if clean_indexed:
+                        pre_resolved = _resolve_find_selectors_db_first(
+                            repo_root_res,
+                            clean_indexed,
+                            selectors,
+                            ctx=batch_ctx,
+                            records_root_res=batch_records_root_res,
+                            scan_repo_res=batch_scan_repo_res,
+                        )
 
-    for t in types:
-        res = _find_type_records(
-            repo_root,
-            t,
-            selectors,
-            explicit_flags,
-            term,
-            _pre_resolved=pre_resolved,
-        )
-        lines, paths, matches = res[0], res[1], res[2]
-        all_lines.extend(lines)
-        all_paths.extend(paths)
-        all_matches.extend(matches)
-        all_items.extend(getattr(res, "items", []))
+        for t in types:
+            res = _find_type_records(
+                repo_root,
+                t,
+                selectors,
+                explicit_flags,
+                term,
+                _pre_resolved=pre_resolved,
+            )
+            lines, paths, matches = res[0], res[1], res[2]
+            all_lines.extend(lines)
+            all_paths.extend(paths)
+            all_matches.extend(matches)
+            all_items.extend(getattr(res, "items", []))
 
     # IPD paw8so E-03: a GENUINE id6 collision among the rows we are about to print. Computed over
     # already-matched rows only (no corpus scan), and SILENT for every legitimate shape: a review
