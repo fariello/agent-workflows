@@ -124,6 +124,7 @@ Summary of the 55 confirmed companion and `~/.aw/` bugs by child owner (full cat
 
 - Backlog `vo0y6q` (`aw backlog new --apply` state lock in `tracked`+`home` fixture) is already carried by existing plan `rntx9a`.
   - Carrier: rntx9a
+  - Carrier-Evidence: .aw/records/plans/executed/20261119-vo0y6q-01-rntx9a-route-artifact-meta-state-and-lock-paths-to-aw-home-when-rec.ipd.md
 - Backend-agnostic `agent_workflows/artifact_meta.py::check_freshness` `ReleaseResolution` attribute mismatch (`rel_outcome.status`/`rel_outcome.candidates` vs `agent_workflows/releases.py::ReleaseResolution` fields `outcome`/`paths`) is outside the companion/`~/.aw/` scope of this assessment (and `ywl7uc` explicitly declined carrying it); tracked by open backlog item `f3qdqh`.
   - Carrier: f3qdqh
 
