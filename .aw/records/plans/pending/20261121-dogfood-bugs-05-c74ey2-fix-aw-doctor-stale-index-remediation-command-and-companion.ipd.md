@@ -43,22 +43,22 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Regression tests
 
-- [ ] E-01 Create `tests/test_doctor_companion_paths.py` with function-level regression tests. Build a real companion install with `_install_companion_repo` and `_patched_env` imported from `tests/test_companion_doctor_and_carriers.py`; importing helpers from a sibling test module is an existing convention, for example `tests/test_agy_runipd_cli.py`. Inside `_patched_env(env)`, set `rec = project_context.project_records_dir(target)` and assert that `rec` is inside the companion directory, so the test cannot pass on a non-companion layout. Cases: (a) `agent_workflows/doctor.py::_normalize_rel_path` on `str(rec / "plans" / "INDEX.json")` returns `.aw/records/plans/INDEX.json`, and on `str(rec / "research" / "INDEX.json")` returns `.aw/records/research/INDEX.json`; (b) `agent_workflows/doctor.py::_infer_artifact_type` on those two results returns `"plans"` and `"research"`; (c) `agent_workflows/doctor.py::_categorize_drift` on an `agent_workflows/artifact_core.py::Drift` carrying each normalized location returns directories `.aw/records/plans` and `.aw/records/research`, not `.`; (d) `agent_workflows/doctor.py::build_remediation` on `core.Drift(".aw/records/plans/INDEX.json", "check.stale-index-missing", "x")` returns a `Remediation` whose `command` is not `"aw index"` and whose `summary_fix` and `detailed_fix` do not contain the quoted bare command `'aw index'`.
+- [x] E-01 Create `tests/test_doctor_companion_paths.py` with function-level regression tests. Build a real companion install with `_install_companion_repo` and `_patched_env` imported from `tests/test_companion_doctor_and_carriers.py`; importing helpers from a sibling test module is an existing convention, for example `tests/test_agy_runipd_cli.py`. Inside `_patched_env(env)`, set `rec = project_context.project_records_dir(target)` and assert that `rec` is inside the companion directory, so the test cannot pass on a non-companion layout. Cases: (a) `agent_workflows/doctor.py::_normalize_rel_path` on `str(rec / "plans" / "INDEX.json")` returns `.aw/records/plans/INDEX.json`, and on `str(rec / "research" / "INDEX.json")` returns `.aw/records/research/INDEX.json`; (b) `agent_workflows/doctor.py::_infer_artifact_type` on those two results returns `"plans"` and `"research"`; (c) `agent_workflows/doctor.py::_categorize_drift` on an `agent_workflows/artifact_core.py::Drift` carrying each normalized location returns directories `.aw/records/plans` and `.aw/records/research`, not `.`; (d) `agent_workflows/doctor.py::build_remediation` on `core.Drift(".aw/records/plans/INDEX.json", "check.stale-index-missing", "x")` returns a `Remediation` whose `command` is not `"aw index"` and whose `summary_fix` and `detailed_fix` do not contain the quoted bare command `'aw index'`.
   - Depends on: none
   - Expected outcome: Four test functions (or one parametrized group per case) exist and pass on unmodified `agent_workflows/doctor.py`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 In the same file, add end-to-end tests that drive the CLI through `_run_aw_inproc(["doctor", "--dir", str(target), ...], env=env)` on a companion install. Cases: (e) a fresh companion install: neither the human output nor the `--agent` output contains a diagnostic rule starting `check.stale-index-`, a line whose stripped text is `- .`, or the quoted bare command (`'aw index'` or `"aw index"`); (f) write a malformed plan `20261121-zzprobe-01-q9q9q9-probe.ipd.md` with `- Status: bogus` and `- Id: q9q9q9` (and no metadata log, triggering `attention.missing-status` and `check.ipd-lint-diagnostic` under metadata-v2) under `rec / "plans" / "pending"`. The human output must list the group directory `.aw/records/plans/pending`, the `--agent` `diagnostics[]` must contain location `.aw/records/plans/pending/20261121-zzprobe-01-q9q9q9-probe.ipd.md`, and neither output may contain `str(companion)`; (g) write `rec / "research" / "badname.md"` with no front matter: both the human output and the `--agent` `diagnostics[]` must name `.aw/records/research/badname.md`, and neither output may contain `str(companion)`.
+- [x] E-02 In the same file, add end-to-end tests that drive the CLI through `_run_aw_inproc(["doctor", "--dir", str(target), ...], env=env)` on a companion install. Cases: (e) a fresh companion install: neither the human output nor the `--agent` output contains a diagnostic rule starting `check.stale-index-`, a line whose stripped text is `- .`, or the quoted bare command (`'aw index'` or `"aw index"`); (f) write a malformed plan `20261121-zzprobe-01-q9q9q9-probe.ipd.md` with `- Status: bogus` and `- Id: q9q9q9` (and no metadata log, triggering `attention.missing-status` and `check.ipd-lint-diagnostic` under metadata-v2) under `rec / "plans" / "pending"`. The human output must list the group directory `.aw/records/plans/pending`, the `--agent` `diagnostics[]` must contain location `.aw/records/plans/pending/20261121-zzprobe-01-q9q9q9-probe.ipd.md`, and neither output may contain `str(companion)`; (g) write `rec / "research" / "badname.md"` with no front matter: both the human output and the `--agent` `diagnostics[]` must name `.aw/records/research/badname.md`, and neither output may contain `str(companion)`.
   - Depends on: E-01
   - Expected outcome: Three end-to-end tests exist and pass on unmodified `agent_workflows/doctor.py`. Review probes at `34792ea0b` and post-metadata-v2 HEAD `c553cae44` observed these exact outcomes.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Conditional production fix
 
-- [ ] E-03 Run `python3 -m pytest -o addopts="" -v tests/test_doctor_companion_paths.py` on unmodified `agent_workflows/doctor.py`. If every case passes, make no change to `agent_workflows/doctor.py`, and acknowledge it at finalize with `--scope-ack agent_workflows/doctor.py`. If a case fails, make the smallest change to `agent_workflows/doctor.py` that makes it pass without weakening the test, and re-run.
+- [x] E-03 Run `python3 -m pytest -o addopts="" -v tests/test_doctor_companion_paths.py` on unmodified `agent_workflows/doctor.py`. If every case passes, make no change to `agent_workflows/doctor.py`, and acknowledge it at finalize with `--scope-ack agent_workflows/doctor.py`. If a case fails, make the smallest change to `agent_workflows/doctor.py` that makes it pass without weakening the test, and re-run.
   - Depends on: E-01, E-02
   - Expected outcome: All seven cases pass. `git diff --stat` for this plan lists `agent_workflows/doctor.py` only if a case failed first, and the failing output is pasted in V-03.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -113,20 +113,123 @@ None.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste the `python3 -m pytest -o addopts="" -v tests/test_doctor_companion_paths.py` lines for cases (a) through (d), each `PASSED`. Paste the test source lines that assert `rec` is inside the companion directory, and the expected strings `.aw/records/plans/INDEX.json`, `.aw/records/research/INDEX.json`, `.aw/records/plans`, and `.aw/records/research`. Fail if any case is missing or not `PASSED`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    tests/test_doctor_companion_paths.py::TestDoctorCompanionPathHelpers::test_case_a_normalize_rel_path_maps_companion_index_paths PASSED [ 57%]
+    tests/test_doctor_companion_paths.py::TestDoctorCompanionPathHelpers::test_case_c_categorize_drift_preserves_logical_directories PASSED [ 71%]
+    tests/test_doctor_companion_paths.py::TestDoctorCompanionPathHelpers::test_case_d_build_remediation_never_emits_bare_aw_index PASSED [ 85%]
+    tests/test_doctor_companion_paths.py::TestDoctorCompanionPathHelpers::test_case_b_infer_artifact_type_on_normalized_companion_paths PASSED [100%]
+    ```
+    Test source lines from `tests/test_doctor_companion_paths.py` (`TestDoctorCompanionPathHelpers`):
+    ```python
+            rec = project_context.project_records_dir(target)
+            self.assertTrue(
+                rec.resolve().is_relative_to(companion.resolve()),
+                f"Expected records dir {rec} inside companion {companion}",
+            )
+            self.assertEqual(plans_norm, ".aw/records/plans/INDEX.json")
+            self.assertEqual(research_norm, ".aw/records/research/INDEX.json")
+            self.assertEqual(doctor._infer_artifact_type(plans_norm), "plans")
+            self.assertEqual(doctor._infer_artifact_type(research_norm), "research")
+            self.assertEqual(plans_dir, ".aw/records/plans")
+            self.assertNotEqual(plans_dir, ".")
+            self.assertEqual(research_dir, ".aw/records/research")
+            self.assertNotEqual(research_dir, ".")
+            self.assertNotEqual(rem.command, "aw index")
+            self.assertNotIn("'aw index'", rem.summary_fix)
+            self.assertNotIn("'aw index'", rem.detailed_fix)
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Paste the same run's lines for cases (e), (f), and (g), each `PASSED`. Paste the assertion lines that check for the absent `check.stale-index-` rule, the absent `- .` line, the absent quoted bare `aw index`, the location `.aw/records/plans/pending/20261121-zzprobe-01-q9q9q9-probe.ipd.md`, `.aw/records/research/badname.md` (in both human and `--agent` output), and the absence of `str(companion)`. Fail if any case is missing or not `PASSED`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    tests/test_doctor_companion_paths.py::TestDoctorCompanionEndToEnd::test_case_e_fresh_companion_install_has_no_stale_index_dot_group_or_bare_aw_index PASSED [ 14%]
+    tests/test_doctor_companion_paths.py::TestDoctorCompanionEndToEnd::test_case_g_badname_companion_research_reports_logical_path_without_abs_leak PASSED [ 28%]
+    tests/test_doctor_companion_paths.py::TestDoctorCompanionEndToEnd::test_case_f_malformed_companion_plan_reports_logical_pending_path_without_abs_leak PASSED [ 42%]
+    ```
+    Assertion lines from `tests/test_doctor_companion_paths.py` (`TestDoctorCompanionEndToEnd`):
+    ```python
+        # Case (e): absent check.stale-index-, absent '- .', absent quoted bare 'aw index' / "aw index"
+        self.assertNotIn("check.stale-index-", human_out)
+        self.assertNotIn("check.stale-index-", agent_out)
+        stale_rules = [
+            d.get("rule")
+            for d in payload.get("diagnostics", [])
+            if str(d.get("rule", "")).startswith("check.stale-index-")
+        ]
+        self.assertEqual(stale_rules, [])
+        self.assertNotIn("- .", [line.strip() for line in human_out.splitlines()])
+        self.assertNotIn("- .", [line.strip() for line in agent_out.splitlines()])
+        self.assertNotIn("'aw index'", human_out)
+        self.assertNotIn('"aw index"', human_out)
+        self.assertNotIn("'aw index'", agent_out)
+        self.assertNotIn('"aw index"', agent_out)
+        _assert_no_quoted_bare_aw_index_in_payload(self, payload)
 
-- [ ] V-03 validates E-03
+        # Case (f): logical pending directory and location, no str(companion)
+        self.assertIn(".aw/records/plans/pending", human_out)
+        self.assertNotIn("- .", [line.strip() for line in human_out.splitlines()])
+        locations = [d.get("location") for d in payload.get("diagnostics", [])]
+        self.assertIn(
+            ".aw/records/plans/pending/20261121-zzprobe-01-q9q9q9-probe.ipd.md",
+            locations,
+        )
+        self.assertNotIn(str(companion), human_out)
+        self.assertNotIn(str(companion), agent_out)
+
+        # Case (g): logical research path in human and --agent output, no str(companion)
+        self.assertIn(".aw/records/research/badname.md", human_out)
+        locations = [d.get("location") for d in payload.get("diagnostics", [])]
+        self.assertIn(".aw/records/research/badname.md", locations)
+        self.assertNotIn(str(companion), human_out)
+        self.assertNotIn(str(companion), agent_out)
+    ```
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: Paste `git diff --stat` for this plan's commits. If it does not list `agent_workflows/doctor.py`, paste the first `-v` run on unmodified HEAD showing all seven cases `PASSED`. If it does list `agent_workflows/doctor.py`, paste the failing run first, then the diff, then the passing run. Paste the summary line of `python3 -m pytest -o addopts="" -q tests/test_doctor.py tests/test_companion_doctor_and_carriers.py tests/test_record_residual_helpers.py` with 0 failed and 0 errors, and the `aw sanitize --agent` JSONL result record with `"exit": 0` and `"outcome"` not `"fail"` or `"error"` (plus `make typecheck` with 0 errors if `agent_workflows/doctor.py` changed).
   - Observed evidence:
-  - Result: pending
+    `git diff --stat 511df24e1603ad6061f04ca1ea092a0bc6980edf..03f5c19e6ae1a3fabdd33338d95beafab9979c11` (does not list `agent_workflows/doctor.py`; runner acknowledges `--scope-ack agent_workflows/doctor.py` at finalize):
+    ```text
+     tests/test_doctor_companion_paths.py | 326 +++++++++++++++++++++++++++++++++++
+     1 file changed, 326 insertions(+)
+    ```
+    First `python3 -m pytest -o addopts="" -v tests/test_doctor_companion_paths.py` run on unmodified HEAD (`agent_workflows/doctor.py` unchanged; seed 3095679393):
+    ```text
+    tests/test_doctor_companion_paths.py::TestDoctorCompanionEndToEnd::test_case_f_malformed_companion_plan_reports_logical_pending_path_without_abs_leak PASSED [ 14%]
+    tests/test_doctor_companion_paths.py::TestDoctorCompanionEndToEnd::test_case_e_fresh_companion_install_has_no_stale_index_dot_group_or_bare_aw_index PASSED [ 28%]
+    tests/test_doctor_companion_paths.py::TestDoctorCompanionEndToEnd::test_case_g_badname_companion_research_reports_logical_path_without_abs_leak PASSED [ 42%]
+    tests/test_doctor_companion_paths.py::TestDoctorCompanionPathHelpers::test_case_a_normalize_rel_path_maps_companion_index_paths PASSED [ 57%]
+    tests/test_doctor_companion_paths.py::TestDoctorCompanionPathHelpers::test_case_c_categorize_drift_preserves_logical_directories PASSED [ 71%]
+    tests/test_doctor_companion_paths.py::TestDoctorCompanionPathHelpers::test_case_b_infer_artifact_type_on_normalized_companion_paths PASSED [ 85%]
+    tests/test_doctor_companion_paths.py::TestDoctorCompanionPathHelpers::test_case_d_build_remediation_never_emits_bare_aw_index PASSED [100%]
+    7 passed in 11.74s
+    ```
+    Final `python3 -m pytest -o addopts="" -v tests/test_doctor_companion_paths.py` run after moving companion fixture setup to `setUpClass` (seed 675868888; 0 unlisted slow tests):
+    ```text
+    tests/test_doctor_companion_paths.py::TestDoctorCompanionEndToEnd::test_case_e_fresh_companion_install_has_no_stale_index_dot_group_or_bare_aw_index PASSED [ 14%]
+    tests/test_doctor_companion_paths.py::TestDoctorCompanionEndToEnd::test_case_g_badname_companion_research_reports_logical_path_without_abs_leak PASSED [ 28%]
+    tests/test_doctor_companion_paths.py::TestDoctorCompanionEndToEnd::test_case_f_malformed_companion_plan_reports_logical_pending_path_without_abs_leak PASSED [ 42%]
+    tests/test_doctor_companion_paths.py::TestDoctorCompanionPathHelpers::test_case_a_normalize_rel_path_maps_companion_index_paths PASSED [ 57%]
+    tests/test_doctor_companion_paths.py::TestDoctorCompanionPathHelpers::test_case_c_categorize_drift_preserves_logical_directories PASSED [ 71%]
+    tests/test_doctor_companion_paths.py::TestDoctorCompanionPathHelpers::test_case_d_build_remediation_never_emits_bare_aw_index PASSED [ 85%]
+    tests/test_doctor_companion_paths.py::TestDoctorCompanionPathHelpers::test_case_b_infer_artifact_type_on_normalized_companion_paths PASSED [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    7 passed in 3.89s
+    ```
+    Summary line of `python3 -m pytest -o addopts="" -q tests/test_doctor.py tests/test_companion_doctor_and_carriers.py tests/test_record_residual_helpers.py`:
+    ```text
+    54 passed in 12.49s
+    ```
+    `aw sanitize --agent` JSONL result record:
+    ```json
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11282,"findings":0,"evidence":["leak-scan"],"next":null}
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
