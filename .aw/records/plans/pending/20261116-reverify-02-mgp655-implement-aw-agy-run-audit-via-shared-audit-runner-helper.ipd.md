@@ -1,6 +1,6 @@
 ---
 id: mgp655
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/mgp655.jsonl; use `aw show mgp655`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Implement aw agy run audit via shared audit runner helper
@@ -13,7 +13,7 @@ status: to-review
 
 ## Scope
 
-Lift the host-neutral audit orchestration from `agent_workflows/oc_runipd.py::handle_audit_command` into `agent_workflows/runner_shared.py::handle_audit_command` and parameterize `agent_workflows/runner_shared.py::plan_audit_target` with the host command label; keep `agent_workflows/oc_runipd.py::handle_audit_command` as a thin wrapper; update `agent_workflows/agy_runipd.py::build_verifier_prompt` to forward `audit` and `diff_basis`; implement `agent_workflows/agy_runipd.py::handle_audit_command` and `agent_workflows/agy_runipd.py::_audit_launch_options` delegating to the same shared helper and launching `agent_workflows/agy_runipd.py::run_agy_turn`; update `tests/test_runner_bare_verb_shim.py` and add end-to-end Antigravity audit and OpenCode delegation parity behavioral coverage in `tests/test_agy_runipd_audit.py`; update `i4gpto` (`R-10`, Section 10 AC-9, `Implemented-by:`, and `## Workflow history`) to record dual-host support. EXCLUDES: changing per-host in-run verification defaults (`RUNNER_REGISTRY` rows owned by `tm2cz8`/`ybkmzp`), adding `--model`/`--profile` CLI flags to `add_audit_parser` (audit reuses the host verifier/default launch configuration per `i4gpto` Section 9), or changing `aw runs verify-ledger`.
+Lift the host-neutral audit orchestration from `agent_workflows/oc_runipd.py::handle_audit_command` into `agent_workflows/runner_shared.py::handle_audit_command` and parameterize `agent_workflows/runner_shared.py::plan_audit_target` with the host command label; keep `agent_workflows/oc_runipd.py::handle_audit_command` as a thin wrapper; update `agent_workflows/agy_runipd.py::build_verifier_prompt` to forward `audit` and `diff_basis`; implement `agent_workflows/agy_runipd.py::handle_audit_command` and `agent_workflows/agy_runipd.py::_audit_launch_options` delegating to the same shared helper and launching `agent_workflows/agy_runipd.py::run_agy_turn`; update `tests/test_runner_bare_verb_shim.py` and add end-to-end Antigravity audit and OpenCode delegation parity behavioral coverage in `tests/test_agy_runipd_audit.py`; update spec `i4gpto` (`R-10`, Section 10 AC-9, `## Implemented-by`, and a metadata-log note via `aw specs note` updating `.aw/records/meta/i4gpto.jsonl`) to record dual-host support. EXCLUDES: changing per-host in-run verification defaults (`RUNNER_REGISTRY` rows owned by `tm2cz8`/`ybkmzp`), adding `--model`/`--profile` CLI flags to `add_audit_parser` (audit reuses the host verifier/default launch configuration per `i4gpto` Section 9), or changing `aw runs verify-ledger`.
 
 ## Goal
 
@@ -46,9 +46,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 4: Spec sync
 
-- [ ] E-04 Update spec `.aw/records/specs/draft/20260920-i4gpto-01-i4gpto-standalone-executed-plan-audit.spec.md` (or its current lifecycle directory under `.aw/records/specs/`) (`R-10`, Section 10 AC-9, `Implemented-by:`, and `## Workflow history`) to reflect dual-host support.
+- [ ] E-04 Update spec `.aw/records/specs/draft/20260920-i4gpto-01-i4gpto-standalone-executed-plan-audit.spec.md` (or its current lifecycle directory under `.aw/records/specs/`) (`R-10`, Section 10 AC-9, and `## Implemented-by`) and record the amendment via `aw specs note` (updating `.aw/records/meta/i4gpto.jsonl`) to reflect dual-host support.
   - Depends on: E-03
-  - Expected outcome: Spec `i4gpto` records that `audit` is implemented on both `aw oc run audit` and `aw agy run audit` via `agent_workflows/runner_shared.py::handle_audit_command`, updates `Implemented-by:` to cite both `mp289j` (in `executed/`) and `mgp655`, appends a dated history note (without changing `- Status: draft` unless separately reviewed), and `python3 -m agent_workflows specs check` plus `python3 -m agent_workflows attention --check --agent` pass without regressions.
+  - Expected outcome: Spec `i4gpto` records that `audit` is implemented on both `aw oc run audit` and `aw agy run audit` via `agent_workflows/runner_shared.py::handle_audit_command`, updates its `## Implemented-by` section to cite both `mp289j` (in `executed/`) and `mgp655`, preserves its YAML front-matter `status: draft` (never adding a legacy `## Workflow history` heading to the spec body), records a dated note in `.aw/records/meta/i4gpto.jsonl` via `aw specs note <spec-path> --message "<summary> (plan mgp655)"` visible in `aw show i4gpto --history`, and passes `python3 -m agent_workflows specs check` and `python3 -m agent_workflows attention --check --agent` without regressions.
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
@@ -69,7 +69,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 | F-2 | HIGH | Launcher and prompt wrapper signature mismatch | `agent_workflows/oc_runipd.py::run_opencode` accepts `(state, run_dir, item, plan_path, prompt_path, attempt_no, ...)` whereas `agent_workflows/agy_runipd.py::run_agy_turn` accepts `(state, run_dir, item, prompt_path, attempt_no, session_id, use_continue, ...)` without `plan_path`. Likewise, `agent_workflows/oc_runipd.py::build_verifier_prompt` binds `OC_HOST_LABELS` internally and does not accept `labels=`, while `agent_workflows/agy_runipd.py::build_verifier_prompt` does not yet accept `audit` or `diff_basis`. `runner_shared.handle_audit_command` must invoke an injected normalized `launch_audit_turn` callback and call a host-supplied `build_prompt_fn` without `labels=`, while `agy_runipd.build_verifier_prompt` must forward `audit` and `diff_basis`. | `agent_workflows/oc_runipd.py::run_opencode`, `agent_workflows/oc_runipd.py::build_verifier_prompt`, `agent_workflows/agy_runipd.py::run_agy_turn`, `agent_workflows/agy_runipd.py::build_verifier_prompt` |
 | F-3 | HIGH | AGY model lookup and cross-runner `verify_with` subtlety | `agent_workflows/agy_runipd.py::run_agy_turn` skips `options.get("model")` if `"explicit_model"` exists as a key with value `None` (`if model_flag is None and "explicit_model" not in options:`). Additionally, `runner_profiles.resolve(cfg, runner="agy", profile=executor.verify_with)` raises `ProfileResolutionError` when `defaults.verify_with` or `roles["verify"]` names an `"oc"` profile. `_audit_launch_options` on AGY must omit `"explicit_model": None` and catch `ProfileResolutionError` around verifier profile resolution so cross-runner `verify_with` falls back to the `"agy"` default profile cleanly. | `agent_workflows/agy_runipd.py::run_agy_turn` `"explicit_model" not in options`, `agent_workflows/runner_profiles.py::resolve`, `agent_workflows/runner_profiles.py::RUNNER_REGISTRY` |
 | F-4 | MEDIUM | Existing test pin on AGY refusal and missing OC audit characterization | `tests/test_runner_bare_verb_shim.py::BareAuditNotRewrittenTests` asserts exit `2` and `"audit is not implemented on the Antigravity host"` for `agy_runipd.main(["audit", ...])`, and no existing test exercises `oc_runipd.handle_audit_command` end-to-end. Updating `BareAuditNotRewrittenTests` to check exit `1` and `audit-plan-not-executed` (citing `aw agy run audt01`) / `audit-plan-not-found`, and adding both AGY end-to-end and OC delegation characterization coverage in `tests/test_agy_runipd_audit.py`, keeps both hosts covered. | `tests/test_runner_bare_verb_shim.py::BareAuditNotRewrittenTests`, `tests/test_oc_runipd.py` |
-| F-5 | LOW | Spec drift | Draft spec `.aw/records/specs/draft/20260920-i4gpto-01-i4gpto-standalone-executed-plan-audit.spec.md` (`R-10`, Section 10 AC-9, `Implemented-by:`) still specifies `audit` as implemented on OpenCode only and returning exit `2` on Antigravity. | `.aw/records/specs/draft/20260920-i4gpto-01-i4gpto-standalone-executed-plan-audit.spec.md#6. Surface: which noun, and which host`, `#10. Acceptance criteria` |
+| F-5 | LOW | Spec drift | Draft spec `.aw/records/specs/draft/20260920-i4gpto-01-i4gpto-standalone-executed-plan-audit.spec.md` (`R-10`, Section 10 AC-9, `## Implemented-by`) still specifies `audit` as implemented on OpenCode only and returning exit `2` on Antigravity. | `.aw/records/specs/draft/20260920-i4gpto-01-i4gpto-standalone-executed-plan-audit.spec.md#6. Surface: which noun, and which host`, `#10. Acceptance criteria`, `#Implemented-by` |
 
 ## Proposed changes (ordered, validatable)
 
@@ -126,7 +126,7 @@ flowchart TD
    - Create `tests/test_agy_runipd_audit.py` testing real CLI/main invocation (`aw agy run`, `aw antigravity run`, `aw agy runipd`), verdict persistence, plan byte-identity, isolated vs non-isolated worktree handling and worktree-allocation-failure refusal, diff basis precedence (`--base`, receipt, `none`), missing-verdict handling, `AGY_HOST_LABELS` prompt rendering and in-run byte-identity, same-second run directory collision handling, `_audit_launch_options` (including cross-runner `verify_with` fallback), and `oc_runipd.handle_audit_command` delegation/monkeypatch characterization parity.
 
 5. **Spec sync (`i4gpto`)**:
-   - Update `.aw/records/specs/draft/20260920-i4gpto-01-i4gpto-standalone-executed-plan-audit.spec.md` (`R-10`, Section 10 AC-9, `Implemented-by:`, and `## Workflow history`) so it documents both `aw oc run audit` and `aw agy run audit`.
+   - Update `.aw/records/specs/draft/20260920-i4gpto-01-i4gpto-standalone-executed-plan-audit.spec.md` (`R-10`, Section 10 AC-9, and `## Implemented-by`) so it documents both `aw oc run audit` and `aw agy run audit`, and record the amendment in `.aw/records/meta/i4gpto.jsonl` via `aw specs note`.
 
 ## Deferred / out of scope (with reason)
 
@@ -137,19 +137,19 @@ flowchart TD
 
 ## Scope check
 
-- Over-scope: none. Every file in `Scope-Paths` directly implements the shared audit extraction, Antigravity wiring, test coverage (including OpenCode delegation parity), and spec sync.
-- Under-scope: none. CLI forwarding in `agent_workflows/cli.py` already forwards all `aw agy run` / `aw agy runipd` / `aw antigravity run` subcommands verbatim via `argparse.REMAINDER` and pre-parse dispatch, and `agent_workflows/agy_runipd.py` already registers `audit` in `add_audit_parser` and its implicit-start shim set.
+- Over-scope: none. Every file in `scope_paths` directly implements the shared audit extraction, Antigravity wiring, test coverage (including OpenCode delegation parity), and spec sync (including `.aw/records/meta/i4gpto.jsonl` written by `aw specs note`).
+- Under-scope: corrected at Round 2 by adding `.aw/records/meta/i4gpto.jsonl` to `scope_paths` (7 work paths total), because `ipd_lifecycle` scope reconciliation auto-exempts only the finalized plan's own metadata log (`meta/mgp655.jsonl`). CLI forwarding in `agent_workflows/cli.py` already forwards all `aw agy run` / `aw agy runipd` / `aw antigravity run` subcommands verbatim via `argparse.REMAINDER` and pre-parse dispatch, and `agent_workflows/agy_runipd.py` already registers `audit` in `add_audit_parser` and its implicit-start shim set.
 
 ## Required tests / validation
 
 - Bare `python3 -m pytest tests/test_runner_bare_verb_shim.py tests/test_agy_runipd_audit.py tests/test_agy_runipd_cli.py tests/test_oc_runipd.py tests/test_runner_delegation_and_host_independence.py`
-- `python3 -m pytest` (full suite)
-- `python3 -m agent_workflows specs check` and `python3 -m agent_workflows attention --check --agent`
-- `python3 -m agent_workflows check`
+- `python3 -m pytest` (bare core tier)
+- `python3 -m mypy agent_workflows/runner_shared.py agent_workflows/oc_runipd.py agent_workflows/agy_runipd.py`
+- `python3 -m agent_workflows specs check`, `python3 -m agent_workflows attention --check --agent`, `python3 -m agent_workflows check`, and `aw sanitize --agent`
 
 ## Spec / documentation sync
 
-- Update `.aw/records/specs/draft/20260920-i4gpto-01-i4gpto-standalone-executed-plan-audit.spec.md` (`R-10`, Section 10 AC-9, `Implemented-by:`, and `## Workflow history`) per `E-04`.
+- Update `.aw/records/specs/draft/20260920-i4gpto-01-i4gpto-standalone-executed-plan-audit.spec.md` (`R-10`, Section 10 AC-9, and `## Implemented-by`) and record the note via `aw specs note` (updating `.aw/records/meta/i4gpto.jsonl`) per `E-04`.
 - No user-facing doc (`README.md`, `docs/`) currently documents `audit` as OpenCode-only or Antigravity-refused (verified across `README.md` and `docs/**/*.md`), so no user-facing doc edit is required.
 
 ## Open questions
@@ -174,11 +174,11 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Observed evidence:
   - Result: pending
 - [ ] V-03 validates E-03
-  - Required evidence: paste the verbatim output of `python3 -m pytest tests/test_runner_bare_verb_shim.py tests/test_agy_runipd_audit.py tests/test_agy_runipd_cli.py` showing every test passing (0 failed, 0 skipped), plus the full bare `python3 -m pytest` summary line after final edits.
+  - Required evidence: paste the verbatim output of `python3 -m pytest tests/test_runner_bare_verb_shim.py tests/test_agy_runipd_audit.py tests/test_agy_runipd_cli.py` showing every test passing (0 failed, 0 skipped), plus the full bare `python3 -m pytest` summary line, `python3 -m mypy agent_workflows/runner_shared.py agent_workflows/oc_runipd.py agent_workflows/agy_runipd.py` reporting `Success`, and `aw sanitize --agent` exit `0` after final edits.
   - Observed evidence:
   - Result: pending
 - [ ] V-04 validates E-04
-  - Required evidence: paste `git diff -- '.aw/records/specs/**/20260920-i4gpto-01-i4gpto-standalone-executed-plan-audit.spec.md'` showing `R-10`, Section 10 AC-9, `Implemented-by:`, and `## Workflow history` updated for dual-host support without altering `- Status:`, alongside passing outputs of `python3 -m agent_workflows specs check` and `python3 -m agent_workflows attention --check --agent`.
+  - Required evidence: paste `git diff -- '.aw/records/specs/**/20260920-i4gpto-01-i4gpto-standalone-executed-plan-audit.spec.md'` showing `R-10`, Section 10 AC-9, and `## Implemented-by` updated for dual-host support without altering YAML front-matter `status: draft`, pasted `aw show i4gpto --history` tail showing the `aw specs note` event citing `mgp655`, alongside passing outputs of `python3 -m agent_workflows specs check` and `python3 -m agent_workflows attention --check --agent`.
   - Observed evidence:
   - Result: pending
 
@@ -187,9 +187,9 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-Preconditions: execute only after human approval (`Status: approved`), with all blocking open questions resolved (`OQ-01` is resolved and non-blocking; zero open blocking questions remain), and with `mp289j` verified in `.aw/records/plans/executed/` (satisfied: `executed:mp289j`).
+Preconditions: execute only after human approval (status `approved` in `aw show mgp655`), with all blocking open questions resolved (`OQ-01` is resolved and non-blocking; zero open blocking questions remain), and with `mp289j` verified in `.aw/records/plans/executed/` (satisfied: `executed:mp289j`).
 
-Scope fence: `Scope-Paths` declares the expected file set; do not expand scope casually. If the work genuinely requires editing a file outside `Scope-Paths`, make the edit and justify it in the two-way scope reconciliation at finalize (`--scope-reason`), and acknowledge any declared path left unmodified (`--scope-ack`). Only stop for genuinely unsafe conditions (for example an unresolvable conflict with a co-worker's concurrent edits or missing prerequisite symbols).
+Scope fence: `scope_paths` (inspected with `aw show mgp655`) declares the expected file set; do not expand scope casually. If the work genuinely requires editing a file outside `scope_paths`, make the edit and justify it in the two-way scope reconciliation at finalize (`--scope-reason`), and acknowledge any declared path left unmodified (`--scope-ack`). Only stop for genuinely unsafe conditions (for example an unresolvable conflict with a co-worker's concurrent edits or missing prerequisite symbols).
 
 Honesty rule: paste the ACTUAL output of each command; never claim test or check results you did not run after your final edit.
 
