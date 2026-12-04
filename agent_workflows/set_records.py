@@ -44,8 +44,27 @@ DEFERRED_WORK_FILE = "deferred-work.md"
 
 
 def run_artifacts_dir(repo_root: Path, workflow: str, run_id: str) -> Path:
-    """Return the local, untracked run-artifacts dir ``.aw/workflow-artifacts/<workflow>/<run-id>``."""
-    return repo_root / RUN_ARTIFACTS_SUBDIR / workflow / run_id
+    """Return the local, untracked run-artifacts dir for ``workflow``/``run_id``."""
+    from agent_workflows import ipd_lifecycle as _life
+
+    root = Path(repo_root)
+    cd_root = _life.clean_delta_control_root(root)
+    if (
+        cd_root is None
+        and (root / ".git").exists()
+        and not (root / ".aw" / "config" / "project.json").is_file()
+    ):
+        try:
+            from agent_workflows import project_context as _pc
+
+            ctx = _pc.resolve_project_context(target_repo=str(root))
+            if ctx.delivery_mode == "clean-delta":
+                cd_root = Path(ctx.logical_roots["config"]).parent
+        except Exception:
+            cd_root = None
+    if cd_root is not None:
+        return cd_root / "workflow-artifacts" / workflow / run_id
+    return root / RUN_ARTIFACTS_SUBDIR / workflow / run_id
 
 
 # --------------------------------------------------------------------------------------------------

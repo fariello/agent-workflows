@@ -64,6 +64,36 @@ SUPPORTED_TYPES: Tuple[str, ...] = ("research",)
 # arbitrary file, "move it and delete the original" is a destructive operation on something the
 # human may not have meant as a draft.
 INBOX_REL = ".aw/inbox"
+CLEAN_DELTA_INBOX_LABEL = "<project home>/inbox"
+
+
+def resolve_inbox_dir(repo_root: Path) -> Tuple[Path, str]:
+    """Resolve the single anchored inbox directory and leak-free display label for ``repo_root``.
+
+    Fast-paths with zero file opens when ``repo_root`` is not a git checkout or carries a tracked
+    ``.aw/config/project.json`` so zero-file-open inbox counting and tracked-repo performance stay
+    intact. In ``clean-delta`` repositories, returns ``(<AW_HOME>/projects/<pid>/inbox,
+    "<project home>/inbox")`` without writing to or leaking raw home paths.
+    """
+    root = Path(repo_root)
+    if (
+        not (root / ".git").exists()
+        or (root / ".aw" / "config" / "project.json").is_file()
+    ):
+        return root / INBOX_REL, INBOX_REL
+    try:
+        from agent_workflows import project_context as _pc
+
+        ctx = _pc.resolve_project_context(target_repo=str(root))
+        if ctx.delivery_mode == "clean-delta":
+            return (
+                Path(ctx.logical_roots["config"]).parent / "inbox",
+                CLEAN_DELTA_INBOX_LABEL,
+            )
+    except Exception:
+        pass
+    return root / INBOX_REL, INBOX_REL
+
 
 # --------------------------------------------------------------------------------------
 # Body identity scanning: the two front-matter dialects, and the forged-identity guard
@@ -833,7 +863,8 @@ def plan_adoption(
             "equivalent planner)"
         )
 
-    inbox = (repo_root / INBOX_REL).resolve()
+    inbox_dir, inbox_label = resolve_inbox_dir(repo_root)
+    inbox = inbox_dir.resolve()
     try:
         resolved = source.resolve()
     except OSError as exc:  # pragma: no cover - defensive
@@ -844,7 +875,7 @@ def plan_adoption(
         resolved.relative_to(inbox)
     except ValueError:
         return None, (
-            f"refusing a path outside {INBOX_REL}/ ({source}). `aw adopt` is an INBOX verb: the leak "
+            f"refusing a path outside {inbox_label}/ ({source}). `aw adopt` is an INBOX verb: the leak "
             "gate, the untrusted-input stance, and the remove-the-original behavior are all "
             "justified by the inbox being a drop zone for unvetted external material. Filing an "
             "arbitrary in-repo file is a different verb with different defaults."
@@ -1162,9 +1193,10 @@ def apply_adoption(
                 log_path.unlink()
             except OSError:  # pragma: no cover - defensive
                 pass
+        _inbox_dir, inbox_label = resolve_inbox_dir(repo_root)
         return None, (
             f"index refresh failed after the destination write; rolled the destination back and "
-            f"left the original in {INBOX_REL}/: {exc}"
+            f"left the original in {inbox_label}/: {exc}"
         )
 
     # Step 3 (destructive, LAST): remove the original.

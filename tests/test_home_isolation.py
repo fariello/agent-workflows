@@ -139,8 +139,9 @@ class TestUnifiedAwHomeAndCutovers(unittest.TestCase):
         # Empty projects dir must not emit a warning
         out_empty, err_empty = io.StringIO(), io.StringIO()
         with mock.patch.dict(os.environ, self._clean_env(), clear=True):
-            with contextlib.redirect_stdout(out_empty), contextlib.redirect_stderr(
-                err_empty
+            with (
+                contextlib.redirect_stdout(out_empty),
+                contextlib.redirect_stderr(err_empty),
             ):
                 project_context._resolve_effective_aw_home()
         self.assertEqual(out_empty.getvalue(), "")
@@ -934,6 +935,572 @@ class TestCleanDeltaRecoveryAndDiff(unittest.TestCase):
             )
             self.assertFalse((home_records / "prompts" / ".gitignore").exists())
             self.assertFalse((home_records / "comms" / ".gitignore").exists())
+
+
+@pytest.mark.core
+class TestHomeLocalGitHooksMonitorsAndCleanDelta(unittest.TestCase):
+    """Behavioral regression tests for 7hfx7r E-01..E-04 on ~/.aw/ (home) and clean-delta repos."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name).resolve()
+        self.fake_home = self.root / "fake_home"
+        self.fake_home.mkdir()
+        self.aw_home = self.root / "aw_home"
+        self.aw_home.mkdir()
+        project_context._RESOLVE_CTX_CACHE.clear()
+        project_context._resolve_stored_physical_classes_cached.cache_clear()
+
+    def tearDown(self) -> None:
+        project_context._RESOLVE_CTX_CACHE.clear()
+        project_context._resolve_stored_physical_classes_cached.cache_clear()
+        self._tmp.cleanup()
+
+    def _env(self) -> dict[str, str]:
+        env = dict(os.environ)
+        env["HOME"] = str(self.fake_home)
+        env["AW_HOME"] = str(self.aw_home)
+        env["XDG_CONFIG_HOME"] = str(self.fake_home / ".config")
+        env["AW_CONFIG_DIR"] = str(self.fake_home / ".config" / "agent-workflows")
+        env["AW_NO_REEXEC"] = "1"
+        env["GIT_AUTHOR_NAME"] = "Test"
+        env["GIT_AUTHOR_EMAIL"] = "t@e.com"
+        env["GIT_COMMITTER_NAME"] = "Test"
+        env["GIT_COMMITTER_EMAIL"] = "t@e.com"
+        return env
+
+    def _provision_clean_delta_home_repo(
+        self,
+        name: str,
+        *,
+        preset: Preset = Preset.COMPLETELY_CLEAN_TARGET,
+        init_records_git: bool = False,
+    ) -> tuple[Path, Path, Path]:
+        """Create a real clean-delta repo with external AW_HOME config/records/state and zero target .aw/."""
+        repo = self.root / name
+        _init_git_repo(repo)
+        pid = project_context._derive_project_id(repo)
+        proj_home = self.aw_home / "projects" / pid
+        cfg_dir = proj_home / "config"
+        rec_dir = proj_home / "records"
+        state_dir = proj_home / "state"
+        for d in (
+            cfg_dir,
+            rec_dir / "plans" / "pending",
+            rec_dir / "plans" / "executed",
+            rec_dir / "plans" / "reusable",
+            rec_dir / "backlog" / "open",
+            rec_dir / "backlog" / "done",
+            rec_dir / "backlog" / "parked",
+            rec_dir / "research",
+            rec_dir / "meta",
+            rec_dir / "runs",
+            state_dir / "durable",
+            state_dir / "runtime",
+        ):
+            d.mkdir(parents=True, exist_ok=True)
+        (cfg_dir / "project.json").write_text(
+            json.dumps(
+                {
+                    "schema_version": 2,
+                    "metadata_schema": 2,
+                    "preset": preset.value,
+                    "delivery_mode": DeliveryMode.CLEAN_DELTA.value,
+                    "records_backend": RecordsBackend.HOME.value,
+                },
+                indent=2,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        (cfg_dir / "local.json").write_text(
+            json.dumps({"common_dir": str((repo / ".git").resolve())}) + "\n",
+            encoding="utf-8",
+        )
+        project_registry.register_or_update_project(
+            str(repo), str(self.aw_home), project_id=pid
+        )
+        if init_records_git:
+            subprocess.run(["git", "init", "-q"], cwd=rec_dir, check=True)
+            subprocess.run(
+                ["git", "config", "user.email", "t@e.com"], cwd=rec_dir, check=True
+            )
+            subprocess.run(["git", "config", "user.name", "T"], cwd=rec_dir, check=True)
+            (rec_dir / ".gitkeep").write_text("", encoding="utf-8")
+            subprocess.run(["git", "add", ".gitkeep"], cwd=rec_dir, check=True)
+            subprocess.run(
+                ["git", "commit", "-q", "-m", "init home records git"],
+                cwd=rec_dir,
+                check=True,
+            )
+        return repo, proj_home, rec_dir
+
+    def test_home_local_git_hooks_and_staged_gates(self) -> None:
+        from agent_workflows import artifact_meta, check_engine, ipd_lifecycle
+        from agent_workflows.hooks import (
+            backlog_blocking_close_gate,
+            executed_transition_gate,
+            ipd_dependency_statement_gate,
+            meta_log_append_gate,
+        )
+        from tests.record_builder import RecordBuilder
+
+        with mock.patch.dict(os.environ, self._env(), clear=True):
+            repo, _proj_home, rec_dir = self._provision_clean_delta_home_repo(
+                "home_git_hooks", init_records_git=True
+            )
+            ctx = artifact_meta.legacy_context(repo)
+
+            # 1. Legacy plan in home local-git (`plans/` prefix): raw move refused, target journal accepted
+            leg_rel = "plans/pending/20261124-hm-01-hm0001-home-legacy.ipd.md"
+            leg_exec = "plans/executed/20261124-hm-01-hm0001-home-legacy.ipd.md"
+            (rec_dir / leg_rel).write_text(
+                "# IPD: Home legacy\n\n- Id: hm0001\n- Status: approved\n",
+                encoding="utf-8",
+            )
+            subprocess.run(["git", "add", leg_rel], cwd=rec_dir, check=True)
+            subprocess.run(
+                ["git", "commit", "-q", "-m", "add home legacy plan"],
+                cwd=rec_dir,
+                check=True,
+            )
+            subprocess.run(["git", "mv", leg_rel, leg_exec], cwd=rec_dir, check=True)
+            rc_raw, msgs_raw = executed_transition_gate.check(rec_dir)
+            self.assertEqual(rc_raw, 1, msgs_raw)
+
+            ipd_lifecycle._write_finalize_journal(
+                repo,
+                {
+                    "schema_version": 1,
+                    "plan_id": "hm0001",
+                    "dest_path": leg_exec,
+                    "phase": "ready-to-commit",
+                },
+            )
+            rc_jok, msgs_jok = executed_transition_gate.check(rec_dir)
+            self.assertEqual(rc_jok, 0, msgs_jok)
+            ipd_lifecycle._clear_finalize_journal(repo, "hm0001")
+            subprocess.run(["git", "reset", "--hard", "HEAD"], cwd=rec_dir, check=True)
+
+            # 2. Log-format plans in home local-git (`plans/` and `meta/` prefixes)
+            p_base = RecordBuilder(repo).plan(
+                id6="hm0002",
+                set="hm",
+                order=1,
+                slug="home-base",
+                status="approved",
+                disposition="pending",
+            )
+            p_dep = RecordBuilder(repo).plan(
+                id6="hm0003",
+                set="hm",
+                order=2,
+                slug="home-dep",
+                status="draft",
+                disposition="pending",
+            )
+            artifact_meta.append(
+                "hm0003",
+                [
+                    {
+                        "op": "set",
+                        "fields": {
+                            "dependency_declaration": "listed",
+                            "item_dependencies": [
+                                {
+                                    "condition": "executed",
+                                    "raw": "executed:hm0002",
+                                    "required_status": None,
+                                    "target_id6": "hm0002",
+                                    "target_type": "ipd",
+                                }
+                            ],
+                        },
+                    }
+                ],
+                project_context=ctx,
+                actor={"tool": "test"},
+            )
+            subprocess.run(["git", "add", "plans", "meta"], cwd=rec_dir, check=True)
+            subprocess.run(
+                ["git", "commit", "-q", "-m", "add home log plans"],
+                cwd=rec_dir,
+                check=True,
+            )
+
+            # meta_log_append_gate rejects rewrite of meta/hm0002.jsonl and accepts valid append
+            m_log = rec_dir / "meta" / "hm0002.jsonl"
+            m_orig = m_log.read_text(encoding="utf-8")
+            m_log.write_text(m_orig.replace("home-base", "hacked"), encoding="utf-8")
+            subprocess.run(["git", "add", "meta/hm0002.jsonl"], cwd=rec_dir, check=True)
+            rc_ma, msgs_ma = meta_log_append_gate.check(rec_dir)
+            self.assertEqual(rc_ma, 1, msgs_ma)
+            subprocess.run(["git", "reset", "--hard", "HEAD"], cwd=rec_dir, check=True)
+
+            artifact_meta.append(
+                "hm0002",
+                [{"op": "note", "message": "ok append"}],
+                project_context=ctx,
+                actor={"tool": "test"},
+            )
+            subprocess.run(["git", "add", "meta/hm0002.jsonl"], cwd=rec_dir, check=True)
+            rc_ma_ok, msgs_ma_ok = meta_log_append_gate.check(rec_dir)
+            self.assertEqual(rc_ma_ok, 0, msgs_ma_ok)
+            subprocess.run(["git", "reset", "--hard", "HEAD"], cwd=rec_dir, check=True)
+
+            # ipd_dependency_statement_gate accepts valid dep and rejects dangling in home local-git
+            p_dep.write_text(
+                p_dep.read_text(encoding="utf-8") + "\n<!-- touch -->\n",
+                encoding="utf-8",
+            )
+            subprocess.run(
+                ["git", "add", f"plans/pending/{p_dep.name}"], cwd=rec_dir, check=True
+            )
+            rc_dep_ok, msgs_dep_ok = ipd_dependency_statement_gate.check(rec_dir)
+            self.assertEqual(rc_dep_ok, 0, msgs_dep_ok)
+
+            artifact_meta.append(
+                "hm0003",
+                [
+                    {
+                        "op": "set",
+                        "fields": {
+                            "dependency_declaration": "listed",
+                            "item_dependencies": [
+                                {
+                                    "condition": "executed",
+                                    "raw": "executed:bad999",
+                                    "required_status": None,
+                                    "target_id6": "bad999",
+                                    "target_type": "ipd",
+                                }
+                            ],
+                        },
+                    }
+                ],
+                project_context=ctx,
+                actor={"tool": "test"},
+            )
+            subprocess.run(["git", "add", "meta/hm0003.jsonl"], cwd=rec_dir, check=True)
+            rc_dep_bad, msgs_dep_bad = ipd_dependency_statement_gate.check(rec_dir)
+            self.assertEqual(rc_dep_bad, 1, msgs_dep_bad)
+            subprocess.run(["git", "reset", "--hard", "HEAD"], cwd=rec_dir, check=True)
+
+            # check_status_untooled catches untooled mirror flip on plans/pending/
+            p_base.write_text(
+                p_base.read_text(encoding="utf-8").replace(
+                    "status: approved", "status: draft"
+                ),
+                encoding="utf-8",
+            )
+            subprocess.run(
+                ["git", "add", f"plans/pending/{p_base.name}"], cwd=rec_dir, check=True
+            )
+            self.assertTrue(check_engine.check_status_untooled(rec_dir))
+            subprocess.run(["git", "reset", "--hard", "HEAD"], cwd=rec_dir, check=True)
+
+            # Staged illegal backlog transition (log-only meta/<id6>.jsonl) & ungated close in home local-git
+            b_item = RecordBuilder(repo).backlog(
+                id6="hmb001",
+                slug="home-parked-bug",
+                status="parked",
+                disposition="parked",
+                priority="high",
+                work_kind="bug",
+            )
+            artifact_meta.append(
+                "hmb001",
+                [{"op": "set", "fields": {"blocks_release": "next"}}],
+                project_context=ctx,
+                actor={"tool": "test"},
+            )
+            subprocess.run(["git", "add", "backlog", "meta"], cwd=rec_dir, check=True)
+            subprocess.run(
+                ["git", "commit", "-q", "-m", "add home backlog item"],
+                cwd=rec_dir,
+                check=True,
+            )
+            b_log = rec_dir / "meta" / "hmb001.jsonl"
+            b_log.write_text(
+                b_log.read_text(encoding="utf-8")
+                + json.dumps(
+                    {
+                        "v": 1,
+                        "seq": 3,
+                        "append": 3,
+                        "at": "2026-11-24T12:00:00Z",
+                        "actor": {"tool": "test"},
+                        "op": "transition",
+                        "from": "parked",
+                        "to": "done",
+                        "message": "illegal home jump",
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            subprocess.run(["git", "add", "meta/hmb001.jsonl"], cwd=rec_dir, check=True)
+            ill = check_engine.check_staged_illegal_backlog_transition(rec_dir)
+            self.assertTrue(
+                any(d.rule == "check.staged-illegal-backlog-transition" for d in ill),
+                ill,
+            )
+            subprocess.run(["git", "reset", "--hard", "HEAD"], cwd=rec_dir, check=True)
+
+            # Ungated close of open blocking item in home local-git -> caught by backlog_blocking_close_gate
+            b_open = RecordBuilder(repo).backlog(
+                id6="hmb002",
+                slug="home-open-bug",
+                status="open",
+                disposition="open",
+                priority="high",
+                work_kind="bug",
+            )
+            artifact_meta.append(
+                "hmb002",
+                [{"op": "set", "fields": {"blocks_release": "next"}}],
+                project_context=ctx,
+                actor={"tool": "test"},
+            )
+            subprocess.run(["git", "add", "backlog", "meta"], cwd=rec_dir, check=True)
+            subprocess.run(
+                ["git", "commit", "-q", "-m", "add home open blocking bug"],
+                cwd=rec_dir,
+                check=True,
+            )
+            artifact_meta.append(
+                "hmb002",
+                [
+                    {
+                        "op": "transition",
+                        "from": "open",
+                        "to": "done",
+                        "path": f"backlog/done/{b_open.name}",
+                        "message": "ungated close",
+                    }
+                ],
+                project_context=ctx,
+                actor={"tool": "test"},
+            )
+            subprocess.run(
+                ["git", "add", "-A", "backlog", "meta"], cwd=rec_dir, check=True
+            )
+            rc_bg, msgs_bg = backlog_blocking_close_gate.check(rec_dir)
+            self.assertEqual(rc_bg, 1, msgs_bg)
+            self.assertFalse((repo / ".aw").exists())
+            self.assertTrue(b_item.is_file())
+
+    def test_home_runners_monitor_run_viewer_checkup_and_set_records(self) -> None:
+        from agent_workflows import (
+            checkup,
+            platform_lock,
+            run_viewer,
+            runner_shared,
+            runners_monitor,
+            set_records,
+        )
+
+        with mock.patch.dict(os.environ, self._env(), clear=True):
+            repo, proj_home, rec_dir = self._provision_clean_delta_home_repo(
+                "home_mon_checkup", preset=Preset.COMPLETELY_CLEAN_TARGET
+            )
+            local_only_repo, lo_proj_home, _lo_rec = (
+                self._provision_clean_delta_home_repo(
+                    "home_local_only", preset=Preset.LOCAL_ONLY
+                )
+            )
+
+            # 1. runners_monitor + run_viewer on ~/.aw/ repo
+            run_id = "run-20261124T130000Z-77777"
+            run_dir = rec_dir / "runs" / run_id
+            run_dir.mkdir(parents=True, exist_ok=True)
+            (run_dir / "state.json").write_text(
+                json.dumps({"run_id": run_id, "queue": []}), encoding="utf-8"
+            )
+            shard_dir = rec_dir / "plans" / "executed" / "2026-W47"
+            shard_dir.mkdir(parents=True, exist_ok=True)
+            (shard_dir / "20261124-hm-01-hm7777-home-sharded.ipd.md").write_text(
+                "# IPD: Home sharded\n", encoding="utf-8"
+            )
+
+            lock_handle = platform_lock.acquire(run_dir / "driver.lock")
+            try:
+                stream = lock_handle.dup_stream("r+")
+                assert stream is not None
+                with stream:
+                    stream.write(f"pid={os.getpid()}\n")
+                    stream.flush()
+                active = runners_monitor.find_active_runners(repo)
+                self.assertEqual(len(active), 1)
+                self.assertEqual(active[0][0], os.getpid())
+                self.assertEqual(active[0][1].resolve(), run_dir.resolve())
+                self.assertEqual(active[0][2], run_id)
+            finally:
+                lock_handle.release()
+
+            discovered = run_viewer.discover_runs_in_directory(repo, repo_root=repo)
+            self.assertEqual([d.resolve() for d in discovered], [run_dir.resolve()])
+            self.assertEqual(
+                run_viewer._find_stem_for_id6(repo, "hm7777"),
+                "20261124-hm-01-hm7777",
+            )
+
+            # 2. checkup.run_start_checkup(repo, run_id=...) writes under state_root, zero target .aw/
+            checkup.run_start_checkup(
+                repo,
+                run_id="run-checkup-home-1",
+                config={"ci_checkup_interval_commits": 0},
+            )
+            expected_ev = (
+                runner_shared.state_root(repo) / "run-checkup-home-1" / "events.jsonl"
+            )
+            self.assertTrue(expected_ev.is_file())
+            self.assertFalse((repo / ".aw").exists())
+
+            # 3. set_records.run_artifacts_dir routes both COMPLETELY_CLEAN_TARGET and LOCAL_ONLY
+            #    under <AW_HOME>/projects/<pid>/workflow-artifacts/ with zero target .aw/ creation
+            art_cd = set_records.run_artifacts_dir(repo, "exec-set", "run-1")
+            self.assertEqual(
+                art_cd.resolve(),
+                (proj_home / "workflow-artifacts" / "exec-set" / "run-1").resolve(),
+            )
+            set_records.write_local_projections(repo, "exec-set", "run-1", [])
+            self.assertTrue((art_cd / set_records.DECISIONS_FILE).is_file())
+            self.assertFalse((repo / ".aw").exists())
+
+            art_lo = set_records.run_artifacts_dir(local_only_repo, "exec-set", "run-2")
+            self.assertEqual(
+                art_lo.resolve(),
+                (lo_proj_home / "workflow-artifacts" / "exec-set" / "run-2").resolve(),
+            )
+            self.assertFalse((local_only_repo / ".aw").exists())
+
+            # Tracked repo still resolves <repo>/.aw/workflow-artifacts/...
+            tracked = self.root / "tracked_set_records"
+            _init_git_repo(tracked)
+            (tracked / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+            (tracked / ".aw" / "config" / "project.json").write_text(
+                json.dumps(
+                    {
+                        "schema_version": 2,
+                        "preset": "local-standard",
+                        "delivery_mode": "tracked",
+                        "records_backend": "repository",
+                    }
+                ),
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                set_records.run_artifacts_dir(tracked, "exec-set", "run-3").resolve(),
+                (
+                    tracked / ".aw" / "workflow-artifacts" / "exec-set" / "run-3"
+                ).resolve(),
+            )
+
+    def test_clean_delta_artifact_adopt_and_attention_inbox_containment(self) -> None:
+        from agent_workflows import artifact_adopt, attention
+
+        with mock.patch.dict(os.environ, self._env(), clear=True):
+            repo, proj_home, rec_dir = self._provision_clean_delta_home_repo(
+                "clean_delta_inbox", preset=Preset.COMPLETELY_CLEAN_TARGET
+            )
+            home_inbox = proj_home / "inbox"
+            home_inbox.mkdir(parents=True, exist_ok=True)
+            (home_inbox / "README.md").write_text("# inbox\n", encoding="utf-8")
+            (home_inbox / ".gitkeep").write_text("", encoding="utf-8")
+
+            resolved_box, label = artifact_adopt.resolve_inbox_dir(repo)
+            self.assertEqual(resolved_box.resolve(), home_inbox.resolve())
+            self.assertEqual(label, "<project home>/inbox")
+            self.assertEqual(attention.inbox_waiting(repo), 0)
+
+            drop = home_inbox / "external-notes.md"
+            drop.write_text("# External Notes\n\nClean content.\n", encoding="utf-8")
+            self.assertEqual(attention.inbox_waiting(repo), 1)
+
+            # Human attention output renders leak-free `<project home>/inbox/` label
+            out_buf = io.StringIO()
+            err_buf = io.StringIO()
+            with (
+                contextlib.redirect_stdout(out_buf),
+                contextlib.redirect_stderr(err_buf),
+            ):
+                rc_att = cli.main(["attention", "--dir", str(repo)])
+            self.assertEqual(rc_att, 0, err_buf.getvalue())
+            att_out = out_buf.getvalue()
+            self.assertIn("`<project home>/inbox/`", att_out)
+            self.assertNotIn(str(self.aw_home), att_out)
+            self.assertFalse((repo / ".aw").exists())
+
+            # Clean-delta refuses symlink escaping <AW_HOME>/projects/<pid>/inbox
+            outside = self.root / "outside_secret.md"
+            outside.write_text("# Secret\n", encoding="utf-8")
+            esc_link = home_inbox / "escape.md"
+            esc_link.symlink_to(outside)
+            plan_esc, err_esc = artifact_adopt.plan_adoption(
+                repo_root=repo, source=esc_link
+            )
+            self.assertIsNone(plan_esc)
+            self.assertIsNotNone(err_esc)
+            assert err_esc is not None
+            self.assertIn("<project home>/inbox/", err_esc)
+            esc_link.unlink()
+
+            # Clean-delta refuses drop inside <target>/.aw/inbox/
+            target_fake_inbox = repo / ".aw" / "inbox"
+            target_fake_inbox.mkdir(parents=True, exist_ok=True)
+            target_drop = target_fake_inbox / "drop.md"
+            target_drop.write_text("# Target drop\n", encoding="utf-8")
+            plan_tgt, err_tgt = artifact_adopt.plan_adoption(
+                repo_root=repo, source=target_drop
+            )
+            self.assertIsNone(plan_tgt)
+            self.assertIsNotNone(err_tgt)
+            shutil.rmtree(repo / ".aw")
+
+            # Adopt genuine drop from <AW_HOME>/projects/<pid>/inbox/ -> succeeds with zero target .aw/
+            plan_ok, err_ok = artifact_adopt.plan_adoption(repo_root=repo, source=drop)
+            self.assertIsNone(err_ok, err_ok)
+            assert plan_ok is not None
+            res, apply_err = artifact_adopt.apply_adoption(plan_ok, repo_root=repo)
+            self.assertIsNone(apply_err, apply_err)
+            assert res is not None
+            self.assertTrue(res.destination.is_file())
+            self.assertTrue(
+                res.destination.resolve().is_relative_to(
+                    (rec_dir / "research").resolve()
+                )
+            )
+            self.assertFalse(drop.exists())
+            self.assertFalse((repo / ".aw").exists())
+
+            # Tracked repo refuses drop inside <AW_HOME>/projects/<pid>/inbox/
+            tracked = self.root / "tracked_inbox_repo"
+            _init_git_repo(tracked)
+            (tracked / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+            (tracked / ".aw" / "config" / "project.json").write_text(
+                json.dumps(
+                    {
+                        "schema_version": 2,
+                        "preset": "local-standard",
+                        "delivery_mode": "tracked",
+                        "records_backend": "repository",
+                    }
+                ),
+                encoding="utf-8",
+            )
+            t_pid = project_context._derive_project_id(tracked)
+            t_home_inbox = self.aw_home / "projects" / t_pid / "inbox"
+            t_home_inbox.mkdir(parents=True, exist_ok=True)
+            t_home_drop = t_home_inbox / "drop.md"
+            t_home_drop.write_text("# Home drop\n", encoding="utf-8")
+            plan_tr, err_tr = artifact_adopt.plan_adoption(
+                repo_root=tracked, source=t_home_drop
+            )
+            self.assertIsNone(plan_tr)
+            self.assertIsNotNone(err_tr)
+            assert err_tr is not None
+            self.assertIn(".aw/inbox/", err_tr)
 
 
 if __name__ == "__main__":

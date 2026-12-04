@@ -4113,7 +4113,9 @@ def inbox_waiting(repo_root: Path) -> int:
     `.report.md`) must not be missed.
     """
     try:
-        inbox = Path(repo_root) / ".aw" / "inbox"
+        from agent_workflows.artifact_adopt import resolve_inbox_dir
+
+        inbox, _label = resolve_inbox_dir(Path(repo_root))
         with os.scandir(inbox) as entries:
             return sum(1 for e in entries if e.name not in _INBOX_BOOKKEEPING_NAMES)
     except Exception:
@@ -7731,9 +7733,12 @@ def _run_with_scan_once(args, repo_root, check, ctx, type_filters) -> int:
         # awinbox Order 03 (`olmvgw`, recovering `9iiqmm`): the waiting-inbox-drops nudge.
         waiting = inbox_waiting(repo_root)
         if waiting:
+            from agent_workflows.artifact_adopt import resolve_inbox_dir
+
+            _inbox_dir, inbox_label = resolve_inbox_dir(Path(repo_root))
             noun = "file" if waiting == 1 else "files"
             footer_lines.append(
-                f"TODO: {waiting} {noun} waiting in `.aw/inbox/`. Run `aw adopt <path>` to file one."
+                f"TODO: {waiting} {noun} waiting in `{inbox_label}/`. Run `aw adopt <path>` to file one."
             )
 
         needs_setup = setup_needed(repo_root)
