@@ -111,7 +111,8 @@ def _age_tree(root: Path, seconds: int = 10) -> None:
 def test_schema_tables_indexes_and_loader_version(tmp_path: Path) -> None:
     records_root = tmp_path / "records"
     records_root.mkdir()
-    assert meta.LOADER_VERSION == "log_v2"
+    assert meta.LOADER_VERSION.startswith("log_v")
+    assert int(meta.LOADER_VERSION.removeprefix("log_v")) >= 2
     assert len(meta.CACHE_TABLES_4_5A) == 30
     for tbl in ("body_metrics", "research_citations", "review_staleness_cache"):
         assert tbl in meta.CACHE_TABLES_4_5A

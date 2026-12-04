@@ -137,10 +137,10 @@ def terminal_log_refusals(id6: str, rel_log: str, *, project_context: Any) -> Li
     """
     from agent_workflows import artifact_meta as _meta
 
-    head = _meta.read_at(id6, "HEAD", project_context=project_context)
+    head = _meta._read_log_state_at(id6, "HEAD", project_context=project_context)
     if head.kind != "ok" or head.state is None:
         return []
-    staged = _meta.read_at(id6, ":0:", project_context=project_context)
+    staged = _meta._read_log_state_at(id6, ":0:", project_context=project_context)
     if staged.kind != "ok" or staged.state is None:
         return []
     terminal = _terminal_statuses(staged.state.type)
