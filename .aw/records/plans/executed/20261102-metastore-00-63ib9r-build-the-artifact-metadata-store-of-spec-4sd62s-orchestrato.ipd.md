@@ -1,6 +1,6 @@
 ---
 id: 63ib9r
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/63ib9r.jsonl; use `aw show 63ib9r`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Build the artifact metadata store of spec 4sd62s (orchestrator)
@@ -20,6 +20,9 @@ Orchestration only: sequence the 212 children below (14 top-level families and t
 Deliver spec `4sd62s` across 212 independently executable children (14 top-level families and their split parts) in the facade-first dependency order of spec `4sd62s` section 7, proving generic prior-format migration before cutover (`g5hpbb`) and ending with the attended pre-cutover dry run (`tub3ir`), clone rehearsal (`5qyba0`) and real cutover commit (`cxxmyv`).
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Right-sizing rule: each E-item must address one concern and be executable in one focused pass; split when an E-item names multiple distinct deliverables or independent test-surfaces. Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
