@@ -1,6 +1,6 @@
 ---
 id: 58isyp
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/58isyp.jsonl; use `aw show 58isyp`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add aw install more opt-in companion installer and discovery tip in aw install
