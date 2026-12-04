@@ -1,6 +1,6 @@
 ---
 id: 4q1rri
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/4q1rri.jsonl; use `aw show 4q1rri`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Skip README.md in artifact_meta.check_freshness records_root walk
