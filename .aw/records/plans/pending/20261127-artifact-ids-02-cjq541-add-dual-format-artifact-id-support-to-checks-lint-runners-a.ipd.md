@@ -1,6 +1,6 @@
 ---
 id: cjq541
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/cjq541.jsonl; use `aw show cjq541`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add dual-format artifact ID support to checks, lint, runners, and CLI
@@ -106,7 +106,7 @@ flowchart TD
 ## Scope check
 
 - Over-scope: none. No writer switches to issuing `MNCuVCu-CuVCuMN` IDs in this plan.
-- Under-scope: OPEN (`OQ-01`, finding `F-06`). Direct callees of `check_engine.py`, `ipd_lint.py`, and `completion.py` (`review_findings.py`, `reviews.py`, `ipd_set_plan.py`, `releases.py`, `attention.py`, `plans.py`, and read sites in `specs.py`, `backlog.py`, and `ipd_authoring.py`) plus ~20 additional lifecycle, CLI, hook, and runner-companion modules across `agent_workflows/` still enforce six-character `id6` only and are not assigned to any child in Set `artifact-ids`. Human decision in `OQ-01` determines how to cover those modules and whether to split `cjq541`.
+- Under-scope: REPLAN (`OQ-01` resolved 2026-12-04 as Option 2; finding `F-06` `REPLAN`). Direct callees of `check_engine.py`, `ipd_lint.py`, and `completion.py` (`review_findings.py`, `reviews.py`, `ipd_set_plan.py`, `releases.py`, `attention.py`, `plans.py`, and read sites in `specs.py`, `backlog.py`, and `ipd_authoring.py`) plus ~19 additional lifecycle, CLI, hook, and runner-companion modules across `agent_workflows/` still enforce six-character `id6` only and are not assigned to any child in Set `artifact-ids`. Per the maintainer's Option 2 decision, `cjq541` is rejected for replanning: split `cjq541` into two smaller child plans (checks/research/schema/lint vs. runner_shared/git_commit_helper/completion) and add sibling child plans before `k6s16e` for the ~28 unowned modules (see review record Round 2 breakdown), then supersede `cjq541`.
 
 ## Required tests / validation
 
@@ -125,10 +125,10 @@ flowchart TD
 ### OQ-01: How should Set `artifact-ids` cover ~28 unowned modules (including direct callees of `check_engine`, `ipd_lint`, and `completion`) and right-size `cjq541`?
 
 - Blocking: yes
-- Status: open
+- Status: resolved
 - Finding: F-06
 - Owner: maintainer
-- Resolution or deferral rationale: Static code audit during Round 1 review found that direct runtime callees of `cjq541`'s modules (`review_findings.py`, `reviews.py`, `ipd_set_plan.py`, `releases.py`, `attention.py`, `plans.py`, plus read sites in `specs.py`, `backlog.py`, and `ipd_authoring.py`) and ~20 additional consumer modules (`ipd_lifecycle.py`, `plans_index.py`, `plans_archive.py`, `plans_refs.py`, `prompts.py`, `prompts_index.py`, `research_cmd.py`, `research_index.py`, `set_records.py`, `status_set.py`, `meta_cli.py`, `artifact_rename.py`, `cli.py`, `hooks/*`, `doctor.py`, `production_checks.py`, `spec_citations.py`, `work_cmd.py`, `agy_run.py`, `review_sequence.py`, `question_inbox.py`, `run_dashboard.py`, `run_viewer.py`, `run_analytics_telemetry.py`, `aw_profile.py`, `partition.py`) still call `ID6_RE` / `is_valid_id6` or hardcoded `[0-9a-z]{6}` regexes and are not owned by any child in Set `artifact-ids`. In addition, `cjq541` currently bundles 63k-line `runner_shared.py` and 13k-line `check_engine.py` with four other modules in three E-items. Recommended answer (strength: medium): keep `cjq541` scoped to its declared modules (or split it into checks/lint vs. runners/commit), narrow `cjq541`'s tests to owned paths, and add sibling child plans before `k6s16e` for direct callees and remaining consumer modules (or alternatively decide to widen `artifact_core.is_valid_id6` in `k4c3jb`/spec `2aqq1c` and update only the ~10 custom hardcoded regexes).
+- Resolution or deferral rationale: Static code audit during Round 1 review found that direct runtime callees of `cjq541`'s modules (`review_findings.py`, `reviews.py`, `ipd_set_plan.py`, `releases.py`, `attention.py`, `plans.py`, plus read sites in `specs.py`, `backlog.py`, and `ipd_authoring.py`) and ~20 additional consumer modules (`ipd_lifecycle.py`, `plans_index.py`, `plans_archive.py`, `plans_refs.py`, `prompts.py`, `prompts_index.py`, `research_cmd.py`, `research_index.py`, `set_records.py`, `status_set.py`, `meta_cli.py`, `artifact_rename.py`, `cli.py`, `hooks/*`, `doctor.py`, `production_checks.py`, `spec_citations.py`, `work_cmd.py`, `agy_run.py`, `review_sequence.py`, `question_inbox.py`, `run_dashboard.py`, `run_viewer.py`, `run_analytics_telemetry.py`, `aw_profile.py`, `partition.py`) still call `ID6_RE` / `is_valid_id6` or hardcoded `[0-9a-z]{6}` regexes and are not owned by any child in Set `artifact-ids`. In addition, `cjq541` currently bundles 63k-line `runner_shared.py` and 13k-line `check_engine.py` with four other modules in three E-items. Recommended answer (strength: medium): keep `cjq541` scoped to its declared modules (or split it into checks/lint vs. runners/commit), narrow `cjq541`'s tests to owned paths, and add sibling child plans before `k6s16e` for direct callees and remaining consumer modules (or alternatively decide to widen `artifact_core.is_valid_id6` in `k4c3jb`/spec `2aqq1c` and update only the ~10 custom hardcoded regexes). RESOLVED 2026-12-04 by the user via /askme: Option 2 (split cjq541 into two smaller plans: checks/lint vs. runners/commit, and add sibling child plans before k6s16e for the ~28 unowned consumer modules). No reason was given.
 
 ## Validation and cross-check (verify before reporting done)
 
@@ -165,7 +165,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Cohesion rationale: not required
 
 Execution contract:
-1. **Approval & prerequisite gate:** Execute only after `OQ-01` is resolved by the maintainer, after human approval (`status: approved`, recorded with `aw ipd set approved cjq541 --by-human`), after governing spec `2aqq1c` (currently `to-review`) reaches `approved`, and after item dependency `executed:k4c3jb` is satisfied on disk.
+1. **Approval & prerequisite gate (REPLAN / NO-GO):** Per the maintainer's 2026-12-04 Option 2 decision on `OQ-01` (finding `F-06` `REPLAN`), do NOT approve or execute `cjq541` directly as a single 7-module plan. Replace it with the two split child plans (checks/research/schema/lint and runner_shared/git_commit_helper/completion) plus sibling child plans for the ~28 unowned consumer modules before `k6s16e`, update orchestrator `021qqd`, and supersede `cjq541`. Any replacement child executes only after human approval (`status: approved`), governing spec `2aqq1c` approval, and `executed:k4c3jb`.
 2. **Scope fence:** Limit all edits to declared `scope_paths` (recorded in `.aw/records/meta/cjq541.jsonl`, inspected with `aw show cjq541`). Any necessary extra path or omitted declared path (such as `agent_workflows/completion.py` if no code change is required) must be justified via `--scope-reason` / `--scope-ack` at finalize time.
 3. **Validation honesty (hard MUST):** Paste actual post-final-edit command output into every `V-01..V-05` `Observed evidence:` field after re-running every required check. Never mark a `V-*` item `pass` from memory or before the final edit.
 4. **Isolation, commit, and push hygiene:** Do all editing, test runs, and commits inside an isolated git worktree (never edit directly on `main`). Commit only modified paths through `aw commit cjq541 -- <paths>` (never raw `git commit`, `git add -A`, `-a`, or `--no-verify`), and never push, tag, or release without an explicit human directive.

@@ -105,3 +105,53 @@ AW-TIER: complex
 | D-01 | Should `runner_shared.ID6_RE` accept both canonical forms (`\A<ARTIFACT_ID_PATTERN>\Z`, `re.ASCII`) while keeping its compatibility symbol name? | Update `runner_shared.ID6_RE` to match `ARTIFACT_ID_PATTERN` with `\A...\Z` and `re.ASCII` | Keep `runner_shared.ID6_RE` 6-char only and introduce a second symbol (leaves re-exports in `oc_runipd.py:292` and `agy_runipd.py:286` rejecting `id10`) | spec `2aqq1c` R1 compatibility preservation + `oc_runipd.py:292` / `agy_runipd.py:286` re-exports | yes |
 | D-02 | How should `cjq541` handle `agent_workflows/completion.py` given it has zero local six-character regexes? | Keep `completion.py` verified behaviorally in `E-04`/`V-03` and note `--scope-ack` at finalize if no production edit is needed | Remove `completion.py` from `scope_paths` now (changes plan metadata before `OQ-01` is settled) | `agent_workflows/completion.py::_id6_of_path:1335`, `plan_id6_candidates:1408`, `entity_id6_candidates:1512` | yes |
 | D-03 | How should `cjq541` handle the ~28 unowned modules across `agent_workflows/` and high conceptual density (`F-06`)? | Escalate to human via `OQ-01` (`Blocking: yes`, `Finding: F-06`) and park review (`gates_verdict: true`) rather than silently rewriting Set `artifact-ids` or widening `cjq541` to 35 files | Silently narrow `cjq541` and file a backlog item without asking (risks shipping Set `artifact-ids` with `1k9mzr` and `aw check` broken on `id10` specs/backlog/reviews/attention) or silently rewrite `k4c3jb`/`2aqq1c` | `askme.md` three-way sort + `steps/r6-decomposition.md` + `steps/s5-questions.md` | yes |
+
+## Round 2
+
+### Proofreading
+
+#### Changes
+
+| Location | Old text summary | New text summary | Reason |
+|---|---|---|---|
+| `## Scope check`, `## Open questions` (`OQ-01`), `## Approval and execution gate` | `OQ-01` marked `Status: open` awaiting maintainer decision on `F-06` | Recorded maintainer's 2026-12-04 Option 2 answer on `OQ-01` (`Status: resolved`, preserving `Blocking: yes`) and marked `cjq541` `REPLAN` / `NO-GO` pending split into two replacement child plans plus sibling child plans before `k6s16e` | `askme.md` decision recording rule + `steps/r6-decomposition.md` split rule |
+
+#### Issues
+
+None remaining.
+
+### Step R6
+
+- Checked: Maintainer decision on `02-cjq541-a1-artifact-ids-unowned-modules-and-sizing` (`Option 2`, 2026-12-04) and `steps/r6-decomposition.md` decomposition contract.
+- Proposed Set breakdown (for maintainer execution per `steps/r6-decomposition.md`, replacing `cjq541` inside Set `artifact-ids` coordinated by orchestrator `021qqd`):
+  - **Proposed Set id**: `artifact-ids` (existing Set, orchestrator `021qqd`).
+  - **Orchestrator scope (`021qqd`)**: Replace row `02` (`cjq541`) with the split and sibling child rows below, re-gate `k6s16e` on all reader/consumer children, and supersede `cjq541` (`aw ipd set superseded cjq541`) once replacement children are authored.
+  - **Order 01 (existing, reviewed): `k4c3jb`** - `artifact_core.py`, `artifact_naming.py`, `artifact_adopt.py`, `artifact_meta.py`, `artifact_refs.py`, `selectors.py`, `tests/test_artifact_id_readers.py`. Depends on: `executed:63ib9r`, `executed:3xwbvs`, `executed:92ujfc`.
+  - **Order 02a (replaces `cjq541` first half): Dual-format check engine, research contract, and IPD schema/lint** - `agent_workflows/check_engine.py`, `agent_workflows/research_contract.py`, `agent_workflows/ipd_schema.py`, `agent_workflows/ipd_lint.py`, `tests/test_artifact_id_checks_and_lint.py`. Depends on: `executed:k4c3jb`.
+  - **Order 02b (replaces `cjq541` second half): Dual-format runner core, commit identity, and completion verification** - `agent_workflows/runner_shared.py`, `agent_workflows/git_commit_helper.py`, `agent_workflows/completion.py` (behavioral verification), `tests/test_artifact_id_runners_and_commit.py`. Depends on: `executed:<02a>`.
+  - **Order 02c (new sibling child): Direct check/lint/attention/review/release/spec/backlog read callees** - `agent_workflows/review_findings.py`, `agent_workflows/reviews.py`, `agent_workflows/ipd_set_plan.py`, `agent_workflows/releases.py`, `agent_workflows/attention.py`, `agent_workflows/plans.py`, plus read-only `is_valid_id6`/`ID6_RE` paths in `agent_workflows/specs.py`, `agent_workflows/backlog.py`, and `agent_workflows/ipd_authoring.py` (with end-to-end mixed-format `aw check` and `aw attention` tests). Depends on: `executed:<02a>`.
+  - **Order 02d (new sibling child; split into two ~8-file children if needed for `IPD-Z603`): Lifecycle, index, archive, rename, status, prompts, research CLI, hooks, and diagnostics** - `agent_workflows/ipd_lifecycle.py`, `agent_workflows/plans_index.py`, `agent_workflows/plans_archive.py`, `agent_workflows/plans_refs.py`, `agent_workflows/prompts.py`, `agent_workflows/prompts_index.py`, `agent_workflows/research_cmd.py`, `agent_workflows/research_index.py`, `agent_workflows/set_records.py`, `agent_workflows/status_set.py`, `agent_workflows/meta_cli.py`, `agent_workflows/artifact_rename.py`, `agent_workflows/cli.py` (read sites), `agent_workflows/hooks/executed_transition_gate.py`, `agent_workflows/hooks/meta_log_append_gate.py`, `agent_workflows/hooks/ipd_dependency_statement_gate.py`, `agent_workflows/doctor.py`, `agent_workflows/production_checks.py`, `agent_workflows/spec_citations.py`. Depends on: `executed:<02c>`.
+  - **Order 02e (new sibling child): Runner companion, question inbox, and observability/dashboard readers** - `agent_workflows/work_cmd.py`, `agent_workflows/agy_run.py`, `agent_workflows/review_sequence.py`, `agent_workflows/question_inbox.py`, `agent_workflows/run_dashboard.py`, `agent_workflows/run_viewer.py`, `agent_workflows/run_analytics_telemetry.py`, `agent_workflows/aw_profile.py`, `agent_workflows/partition.py`. Depends on: `executed:<02b>`.
+  - **Order 03 (existing, re-gated): `k6s16e`** - `MNCuVCu-CuVCuMN` allocator, issuance gate, mnemonic `<setid>` enforcement. Depends on: `executed:<02d>`, `executed:<02e>` (plus any decision from `021qqd` on the 5 additional minting modules).
+  - **Order 04 (existing): `1k9mzr`** - opt-in enablement preflight, mixed-format rehearsal, docs/spec sync. Depends on: `executed:k6s16e`.
+
+### Step S5
+
+- Checked: `OQ-01` resolved by maintainer (`Option 2`, 2026-12-04); zero open questions remain on `cjq541`. `F-06` transitioned from `OPEN` to `REPLAN`, which forces verdict `REJECT - NEEDS REPLAN` and readiness `no-go` per `steps/r6-decomposition.md` and `steps/s7-finalize.md`.
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+|---|---|---|---|---|---|---|---|---|
+| F-01 | HIGH | IN-SCOPE | references | `agent_workflows/research_contract.py::_CORE_RE:297`, `_CITE_RSCH_RE:52`, `validate_frontmatter:537` | Falsely claimed `research_contract.py` owns its own `_CORE_RE` regex while omitting `_CITE_RSCH_RE` and `validate_frontmatter` | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Fixed in Round 1 |
+| F-02 | HIGH | IN-SCOPE | contracts | `agent_workflows/ipd_schema.py::CARRIER_ID6_RE:1817`, `agent_workflows/ipd_lint.py::ORCH_ROW_GRAMMAR:294`, `agent_workflows/check_engine.py::_CITED_SPEC_TOKEN_RE:10466` | Misattributed `Carrier:` to `check_engine.py`, omitted `ORCH_ROW_GRAMMAR` regex-fragment update, and omitted `check_engine` direct `_core.ID6_RE` / `_CITED_SPEC_TOKEN_RE` sites | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Fixed in Round 1 |
+| F-03 | HIGH | IN-SCOPE | security | `agent_workflows/runner_shared.py::ID6_RE:242`, `17240`, `17415`, `18711`, `18720`, `21416`, `40633`, `60529`; `agent_workflows/git_commit_helper.py::_ENV_ITEM_ID6_RE:540`; `agent_workflows/completion.py::_id6_of_path:1335` | Omitted hyphen-splitting traps, `len == 6` guards, `$` trailing-newline bugs, `re.IGNORECASE` trap, non-artifact `\d{6}` shard guard, and accurate `git_commit_helper`/`completion` roles | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Fixed in Round 1 |
+| F-04 | HIGH | IN-SCOPE | executability | `steps/r2-executability.md`, `steps/s7-finalize.md`, `cjq541` `## Approval and execution gate` | Execution contract unconditionally instructed `aw ipd finalize` and omitted approval, prerequisite, isolation, and never-push clauses | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Fixed in Round 1 and updated in Round 2 with `REPLAN` / `NO-GO` gate note |
+| F-05 | MEDIUM | IN-SCOPE | traceability | `aw ipd lint --phase author` (`IPD-Z603`, `IPD-C802`), `steps/r2-executability.md` | Missing qualified `2aqq1c` citations, suite-only `V-05`, unscoped `ruff`, missing targeted test files, and two em dashes | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Fixed in Round 1 |
+| F-06 | HIGH | UNDER-SCOPE | decomposition | Maintainer decision 2026-12-04 on `OQ-01` (`Option 2`); `agent_workflows/review_findings.py:948,1181`, `reviews.py:230`, `ipd_set_plan.py:315`, `releases.py:72`, `attention.py:3114`, `plans.py:144`, `specs.py:405`, `backlog.py:469`, `ipd_authoring.py:363`, plus ~19 unowned consumer modules; `runner_shared.py` (63.2k lines) + `check_engine.py` (13.2k lines) | Direct runtime callees and ~19 additional consumer modules across `agent_workflows/` still reject `43bim-tox82`, and `cjq541` bundles 63k-line `runner_shared.py` and 13k-line `check_engine.py` with four other modules in 3 E-items | C:Medium-High; U:Medium; S:Low; F:Medium-High; Overall:Medium-High | REPLAN | Maintainer chose Option 2 on `OQ-01` (2026-12-04): split `cjq541` into two replacement child plans (`02a` checks/research/schema/lint and `02b` runner_shared/git_commit_helper/completion) and add sibling child plans (`02c`-`02e`) before `k6s16e` for the ~28 unowned consumer modules, update orchestrator `021qqd`, and supersede `cjq541`. Verdict: `REJECT - NEEDS REPLAN`; readiness: `no-go` (strength: very strong, directly instructed by maintainer) |
+
+### Decisions
+
+| ID | Question | Chosen | Alternatives considered | Basis | Reversible |
+|---|---|---|---|---|---|
+| D-04 | How to finalize `cjq541` after the maintainer chose Option 2 on `OQ-01` (`02-cjq541-a1-artifact-ids-unowned-modules-and-sizing`)? | Mark `OQ-01` `resolved`, mark `F-06` `REPLAN`, record the full Set split breakdown in Round 2, and record gate verdict `REJECT - NEEDS REPLAN` with `--readiness no-go` and status `reviewed` | Mark `APPROVE WITH REVISIONS APPLIED` / `go-pending-approval` (would authorize executing the unsplit 7-module plan, violating maintainer's Option 2 decision and `steps/r6-decomposition.md`) | Maintainer answer 2026-12-04 (`Option 2`) + `steps/r6-decomposition.md` + `steps/s7-finalize.md` | yes |
