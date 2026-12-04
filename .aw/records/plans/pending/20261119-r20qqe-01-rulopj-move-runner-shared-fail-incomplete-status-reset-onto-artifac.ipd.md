@@ -1,6 +1,6 @@
 ---
 id: rulopj
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/rulopj.jsonl; use `aw show rulopj`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Move runner_shared._fail_incomplete status reset onto artifact_meta
