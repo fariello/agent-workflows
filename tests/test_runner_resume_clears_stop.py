@@ -5,6 +5,8 @@ from __future__ import annotations
 import io
 import json
 import os
+import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -12,7 +14,28 @@ from contextlib import redirect_stderr
 from pathlib import Path
 from unittest import mock
 
-from agent_workflows import agy_runipd, oc_runipd, runner_shared, runner_stop
+from agent_workflows import (
+    agy_runipd,
+    attended_session,
+    oc_runipd,
+    runner_shared,
+    runner_stop,
+)
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+_SCRUB_PROBE_MARKER_ENV = "AW_TEST_DRIVER_RESTART_SCRUB_PROBE"
+
+
+def _manual_resume_env(extra: dict[str, str] | None = None) -> dict[str, str]:
+    """Return a copy of os.environ without driver-restart variables."""
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k not in ("AW_DRIVER_RESTART", "AW_INVOCATION_START_WALL")
+    }
+    if extra:
+        env.update(extra)
+    return env
 
 
 def _write_run_state(
@@ -73,8 +96,7 @@ class ClearStopRequestHelperTests(unittest.TestCase):
 
         # Ensure invocation_started_at is strictly after the stop request was created.
         started_at = time.time() + 1.0
-        env = {k: v for k, v in os.environ.items() if k != "AW_DRIVER_RESTART"}
-        with mock.patch.dict(os.environ, env, clear=True):
+        with mock.patch.dict(os.environ, _manual_resume_env(), clear=True):
             cleared = runner_stop.clear_stop_request_on_manual_resume(
                 self.run_dir, invocation_started_at=started_at
             )
@@ -107,8 +129,7 @@ class ClearStopRequestHelperTests(unittest.TestCase):
         started_at = time.time() - 5.0
         runner_stop.request_stop(self.run_dir, runner_stop.LEVEL_NOW, "stop-command")
 
-        env = {k: v for k, v in os.environ.items() if k != "AW_DRIVER_RESTART"}
-        with mock.patch.dict(os.environ, env, clear=True):
+        with mock.patch.dict(os.environ, _manual_resume_env(), clear=True):
             cleared = runner_stop.clear_stop_request_on_manual_resume(
                 self.run_dir, invocation_started_at=started_at
             )
@@ -127,8 +148,7 @@ class ClearStopRequestHelperTests(unittest.TestCase):
         future = started_at + 10.0
         os.utime(path, (future, future))
 
-        env = {k: v for k, v in os.environ.items() if k != "AW_DRIVER_RESTART"}
-        with mock.patch.dict(os.environ, env, clear=True):
+        with mock.patch.dict(os.environ, _manual_resume_env(), clear=True):
             cleared = runner_stop.clear_stop_request_on_manual_resume(
                 self.run_dir, invocation_started_at=started_at
             )
@@ -137,8 +157,7 @@ class ClearStopRequestHelperTests(unittest.TestCase):
         self.assertTrue(path.is_file())
 
     def test_absent_stop_request_creates_no_sidecar_lock(self) -> None:
-        env = {k: v for k, v in os.environ.items() if k != "AW_DRIVER_RESTART"}
-        with mock.patch.dict(os.environ, env, clear=True):
+        with mock.patch.dict(os.environ, _manual_resume_env(), clear=True):
             cleared = runner_stop.clear_stop_request_on_manual_resume(
                 self.run_dir, invocation_started_at=time.time() + 1.0
             )
@@ -157,8 +176,7 @@ class ClearStopRequestHelperTests(unittest.TestCase):
             )
         self.assertIsNotNone(runner_stop.pending_deferred_request())
 
-        env = {k: v for k, v in os.environ.items() if k != "AW_DRIVER_RESTART"}
-        with mock.patch.dict(os.environ, env, clear=True):
+        with mock.patch.dict(os.environ, _manual_resume_env(), clear=True):
             cleared = runner_stop.clear_stop_request_on_manual_resume(
                 self.run_dir, invocation_started_at=time.time() + 1.0
             )
@@ -264,11 +282,7 @@ class ResumeReconciliationAndStopLevelsTests(unittest.TestCase):
                         q_item["status"] = "executed"
                         runner_shared.save_state(rd, st)
 
-                    env_manual = {
-                        k: v
-                        for k, v in os.environ.items()
-                        if k not in ("AW_DRIVER_RESTART", "AW_INVOCATION_START_WALL")
-                    }
+                    env_manual = _manual_resume_env()
                     stderr_buf = io.StringIO()
                     with (
                         mock.patch.dict(os.environ, env_manual, clear=True),
@@ -336,11 +350,7 @@ class ResumeReconciliationAndStopLevelsTests(unittest.TestCase):
                 )
                 stop_path = self._backdate_stop_file(run_dir)
 
-                env_manual = {
-                    k: v
-                    for k, v in os.environ.items()
-                    if k not in ("AW_DRIVER_RESTART", "AW_INVOCATION_START_WALL")
-                }
+                env_manual = _manual_resume_env()
                 stderr_buf = io.StringIO()
                 with (
                     mock.patch.dict(os.environ, env_manual, clear=True),
@@ -422,11 +432,7 @@ class ResumeReconciliationAndStopLevelsTests(unittest.TestCase):
                     q_item["status"] = "executed"
                     runner_shared.save_state(rd, st)
 
-                env_manual = {
-                    k: v
-                    for k, v in os.environ.items()
-                    if k not in ("AW_DRIVER_RESTART", "AW_INVOCATION_START_WALL")
-                }
+                env_manual = _manual_resume_env()
 
                 # Pass 1: reconcile ONLY ind201 -> ind202 MUST still refuse, nothing dispatched, stop file kept.
                 stderr_1 = io.StringIO()
@@ -572,11 +578,7 @@ class ResumeReconciliationAndStopLevelsTests(unittest.TestCase):
                 )
                 stop_path = self._backdate_stop_file(run_dir)
 
-                env_manual = {
-                    k: v
-                    for k, v in os.environ.items()
-                    if k not in ("AW_DRIVER_RESTART", "AW_INVOCATION_START_WALL")
-                }
+                env_manual = _manual_resume_env()
                 for bad_args, expected_err in (
                     (
                         ["--reconcile", "ind301", "--reconcile", "no_such"],
@@ -612,8 +614,10 @@ class ResumeCLIClearsStaleStopTests(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name).resolve()
         (self.root / ".git").mkdir(parents=True, exist_ok=True)
+        runner_stop.reset_deferred_request()
 
     def tearDown(self) -> None:
+        runner_stop.reset_deferred_request()
         self._tmp.cleanup()
 
     def test_manual_resume_clears_stale_stop_while_self_restart_preserves(self) -> None:
@@ -670,11 +674,7 @@ class ResumeCLIClearsStaleStopTests(unittest.TestCase):
 
                 # 2. Manual resume (no AW_DRIVER_RESTART) clears stale stop-request.json,
                 #    prints notice, records ledger event, and lets run_queue see no stop.
-                env_manual = {
-                    k: v
-                    for k, v in os.environ.items()
-                    if k not in ("AW_DRIVER_RESTART", "AW_INVOCATION_START_WALL")
-                }
+                env_manual = _manual_resume_env()
                 stderr_buf = io.StringIO()
                 with (
                     mock.patch.dict(os.environ, env_manual, clear=True),
@@ -729,11 +729,7 @@ class ResumeCLIClearsStaleStopTests(unittest.TestCase):
                 past = time.time() - 60.0
                 os.utime(stop_path, (past, past))
 
-                env_manual = {
-                    k: v
-                    for k, v in os.environ.items()
-                    if k not in ("AW_DRIVER_RESTART", "AW_INVOCATION_START_WALL")
-                }
+                env_manual = _manual_resume_env()
                 # Hold the run lock to simulate an active live driver.
                 with runner_shared.run_lock(run_dir):
                     stderr_buf = io.StringIO()
@@ -786,11 +782,7 @@ class ResumeCLIClearsStaleStopTests(unittest.TestCase):
                 past = time.time() - 60.0
                 os.utime(stop_path, (past, past))
 
-                env_manual = {
-                    k: v
-                    for k, v in os.environ.items()
-                    if k not in ("AW_DRIVER_RESTART", "AW_INVOCATION_START_WALL")
-                }
+                env_manual = _manual_resume_env()
                 stderr_buf = io.StringIO()
                 with (
                     mock.patch.dict(os.environ, env_manual, clear=True),
@@ -808,6 +800,344 @@ class ResumeCLIClearsStaleStopTests(unittest.TestCase):
                 self.assertEqual(
                     runner_stop.poll_stop(run_dir), runner_stop.LEVEL_NOW_FORCE
                 )
+
+    def test_manual_resume_ignores_stale_invocation_start_wall_without_restart_env(
+        self,
+    ) -> None:
+        """Stale AW_INVOCATION_START_WALL without AW_DRIVER_RESTART clears stop-request.json; both together preserve it."""
+        for host_mod, driver_id in (
+            (agy_runipd, "agy_runipd"),
+            (oc_runipd, "oc_runipd"),
+        ):
+            with self.subTest(host=driver_id):
+                run_id = f"run-20261119T120003Z-{driver_id}"
+                run_dir = self.root / ".aw" / "runs" / run_id
+                _write_run_state(
+                    run_dir, run_id=run_id, repo=self.root, driver_id=driver_id
+                )
+                runner_stop.request_stop(
+                    run_dir, runner_stop.LEVEL_AFTER_CALL, "signal pid=888"
+                )
+                stop_path = runner_stop.stop_request_path(run_dir)
+                payload = json.loads(stop_path.read_text(encoding="utf-8"))
+                payload["requested_at"] = "2026-11-18T13:42:47+00:00"
+                stop_path.write_text(json.dumps(payload), encoding="utf-8")
+                past = time.time() - 60.0
+                os.utime(stop_path, (past, past))
+
+                stale_wall = repr(time.time() - 300.0)
+                seen_levels: list[int | None] = []
+
+                def _fake_run_queue(rd: Path, **kwargs: object) -> int:
+                    seen_levels.append(runner_stop.poll_stop(rd))
+                    return 0
+
+                # 1. Self-restart: AW_DRIVER_RESTART=1 + stale AW_INVOCATION_START_WALL preserves stop-request.json.
+                env_restart = _manual_resume_env(
+                    {
+                        "AW_DRIVER_RESTART": "1",
+                        "AW_INVOCATION_START_WALL": stale_wall,
+                    }
+                )
+                with (
+                    mock.patch.dict(os.environ, env_restart, clear=True),
+                    mock.patch.object(
+                        host_mod, "resolve_run_dir", return_value=run_dir
+                    ),
+                    mock.patch.object(host_mod, "install_stop_triggers"),
+                    mock.patch.object(
+                        host_mod, "run_queue", side_effect=_fake_run_queue
+                    ),
+                ):
+                    rc_restart = host_mod.main(
+                        ["resume", run_id, "--repo", str(self.root)]
+                    )
+                self.assertEqual(rc_restart, 0)
+                self.assertEqual(seen_levels[-1], runner_stop.LEVEL_AFTER_CALL)
+                self.assertTrue(stop_path.is_file())
+
+                # 2. Manual resume: stale AW_INVOCATION_START_WALL WITHOUT AW_DRIVER_RESTART clears stop-request.json.
+                env_stale_manual = _manual_resume_env(
+                    {"AW_INVOCATION_START_WALL": stale_wall}
+                )
+                stderr_buf = io.StringIO()
+                with (
+                    mock.patch.dict(os.environ, env_stale_manual, clear=True),
+                    mock.patch.object(
+                        host_mod, "resolve_run_dir", return_value=run_dir
+                    ),
+                    mock.patch.object(host_mod, "install_stop_triggers"),
+                    mock.patch.object(
+                        host_mod, "run_queue", side_effect=_fake_run_queue
+                    ),
+                    redirect_stderr(stderr_buf),
+                ):
+                    rc_manual = host_mod.main(
+                        ["resume", run_id, "--repo", str(self.root)]
+                    )
+                self.assertEqual(rc_manual, 0, stderr_buf.getvalue())
+                self.assertIsNone(seen_levels[-1])
+                self.assertFalse(stop_path.exists())
+
+
+class DriverRestartBoundaryScrubTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name).resolve()
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def test_scrub_driver_restart_env_and_gated_resolve_invocation_start(self) -> None:
+        """scrub_driver_restart_env strips both keys; resolve_invocation_start(require_restart_env=True) gates on AW_DRIVER_RESTART."""
+        stale_wall = time.time() - 300.0
+        env = {
+            "AW_DRIVER_RESTART": "2",
+            "AW_INVOCATION_START_WALL": repr(stale_wall),
+            "KEEP_ME": "yes",
+        }
+        runner_shared.scrub_driver_restart_env(env)
+        self.assertNotIn("AW_DRIVER_RESTART", env)
+        self.assertNotIn("AW_INVOCATION_START_WALL", env)
+        self.assertEqual(env.get("KEEP_ME"), "yes")
+
+        before = time.time()
+        _, wall_ignored = runner_shared.resolve_invocation_start(
+            env={"AW_INVOCATION_START_WALL": repr(stale_wall)},
+            require_restart_env=True,
+        )
+        after = time.time()
+        self.assertGreaterEqual(wall_ignored, before - 5.0)
+        self.assertLessEqual(wall_ignored, after + 5.0)
+
+        _, wall_honored = runner_shared.resolve_invocation_start(
+            env={
+                "AW_DRIVER_RESTART": "1",
+                "AW_INVOCATION_START_WALL": repr(stale_wall),
+            },
+            require_restart_env=True,
+        )
+        self.assertAlmostEqual(wall_honored, stale_wall, delta=0.01)
+
+    def test_run_agy_turn_scrubs_driver_restart_env(self) -> None:
+        """agy_runipd.run_agy_turn removes AW_DRIVER_RESTART and AW_INVOCATION_START_WALL from child_env."""
+        run_dir = self.root / ".aw" / "records" / "runs" / "run-test"
+        (run_dir / "sessions").mkdir(parents=True, exist_ok=True)
+        prompt_path = self.root / "prompt.md"
+        prompt_path.write_text("do something", encoding="utf-8")
+        dummy_agy = self.root / (
+            "dummy_agy.cmd" if sys.platform == "win32" else "dummy_agy"
+        )
+        dummy_agy.write_text("", encoding="utf-8")
+        dummy_agy.chmod(0o755)
+
+        state = {
+            "run_id": "run-test",
+            "options": {
+                "opencode": "opencode",
+                "agy_executable": str(dummy_agy),
+                "stall_timeout": 10.0,
+                "timeout": 10.0,
+            },
+            "repo": str(self.root),
+            "queue": [],
+        }
+        item = {"position": 1, "id6": "abc123", "setid": "demo"}
+        leaked = {
+            "AW_DRIVER_RESTART": "1",
+            "AW_INVOCATION_START_WALL": repr(time.time() - 300.0),
+        }
+
+        with (
+            mock.patch.dict(os.environ, leaked),
+            mock.patch("agent_workflows.lane_containment.record_host_posture"),
+            mock.patch("subprocess.Popen") as mock_popen,
+        ):
+            mock_popen.return_value.poll.return_value = 0
+            mock_popen.return_value.returncode = 0
+            mock_popen.return_value.stdout = mock.MagicMock()
+            mock_popen.return_value.stderr = mock.MagicMock()
+
+            agy_runipd.run_agy_turn(
+                state=state,
+                run_dir=run_dir,
+                item=item,
+                prompt_path=prompt_path,
+                attempt_no=1,
+                session_id=None,
+                use_continue=False,
+                work_dir=str(self.root / "worktree"),
+            )
+
+            self.assertTrue(mock_popen.called)
+            child_env = mock_popen.call_args[1].get("env", {})
+            self.assertFalse(
+                "AW_DRIVER_RESTART" in child_env,
+                "AW_DRIVER_RESTART leaked into agy child_env",
+            )
+            self.assertFalse(
+                "AW_INVOCATION_START_WALL" in child_env,
+                "AW_INVOCATION_START_WALL leaked into agy child_env",
+            )
+
+    def test_run_opencode_scrubs_driver_restart_env(self) -> None:
+        """oc_runipd.run_opencode removes AW_DRIVER_RESTART and AW_INVOCATION_START_WALL from child_env."""
+        run_dir = self.root / ".aw" / "records" / "runs" / "run-test"
+        (run_dir / "sessions").mkdir(parents=True, exist_ok=True)
+        prompt_path = self.root / "prompt.md"
+        prompt_path.write_text("do something", encoding="utf-8")
+        plan_path = self.root / "plan.ipd.md"
+        plan_path.write_text("plan", encoding="utf-8")
+
+        state = {
+            "run_id": "run-test",
+            "options": {
+                "opencode": "opencode",
+                "agy_executable": "agy",
+                "stall_timeout": 10.0,
+                "timeout": 10.0,
+            },
+            "repo": str(self.root),
+            "queue": [],
+        }
+        item = {"position": 1, "id6": "abc123", "setid": "demo"}
+        leaked = {
+            "AW_DRIVER_RESTART": "1",
+            "AW_INVOCATION_START_WALL": repr(time.time() - 300.0),
+        }
+
+        with (
+            mock.patch.dict(os.environ, leaked),
+            mock.patch(
+                "agent_workflows.oc_runipd.observe_opencode_policy",
+                return_value="observed",
+            ),
+            mock.patch("agent_workflows.lane_containment.record_host_posture"),
+            mock.patch("subprocess.Popen") as mock_popen,
+        ):
+            mock_popen.return_value.poll.return_value = 0
+            mock_popen.return_value.returncode = 0
+            io_empty = mock.MagicMock()
+            io_empty.readline.return_value = ""
+            mock_popen.return_value.stdout = io_empty
+            mock_popen.return_value.stderr = mock.MagicMock()
+
+            oc_runipd.run_opencode(
+                state=state,
+                run_dir=run_dir,
+                item=item,
+                plan_path=plan_path,
+                prompt_path=prompt_path,
+                attempt_no=1,
+                work_dir=str(self.root / "worktree"),
+            )
+
+            self.assertTrue(mock_popen.called)
+            child_env = mock_popen.call_args[1].get("env", {})
+            self.assertFalse(
+                "AW_DRIVER_RESTART" in child_env,
+                "AW_DRIVER_RESTART leaked into opencode child_env",
+            )
+            self.assertFalse(
+                "AW_INVOCATION_START_WALL" in child_env,
+                "AW_INVOCATION_START_WALL leaked into opencode child_env",
+            )
+
+    def test_run_attended_turn_scrubs_driver_restart_env(self) -> None:
+        """runner_shared.run_attended_turn removes AW_DRIVER_RESTART and AW_INVOCATION_START_WALL from child_env."""
+        run_dir = self.root / ".aw" / "records" / "runs" / "run-test"
+        run_dir.mkdir(parents=True, exist_ok=True)
+        prompt_path = self.root / "prompt.md"
+        prompt_path.write_text("do something", encoding="utf-8")
+        state = {"run_id": "run-test", "repo": str(self.root)}
+        item = {"position": 1, "id6": "abc123", "setid": "demo"}
+        leaked = {
+            "AW_DRIVER_RESTART": "1",
+            "AW_INVOCATION_START_WALL": repr(time.time() - 300.0),
+        }
+
+        stderr_buf = io.StringIO()
+        with (
+            mock.patch.dict(os.environ, leaked),
+            mock.patch("agent_workflows.term.ring_bell"),
+            mock.patch.object(
+                attended_session, "run_interactive_session", return_value=0
+            ) as mock_interactive,
+            redirect_stderr(stderr_buf),
+        ):
+            rc, _, _, _ = runner_shared.run_attended_turn(
+                state=state,
+                run_dir=run_dir,
+                item=item,
+                prompt_path=prompt_path,
+                attempt_no=1,
+                work_dir=self.root,
+                host="agy",
+                binary="agy",
+            )
+
+        self.assertEqual(rc, 0)
+        self.assertTrue(mock_interactive.called)
+        child_env = mock_interactive.call_args[1].get("env", {})
+        self.assertFalse(
+            "AW_DRIVER_RESTART" in child_env,
+            "AW_DRIVER_RESTART leaked into attended child_env",
+        )
+        self.assertFalse(
+            "AW_INVOCATION_START_WALL" in child_env,
+            "AW_INVOCATION_START_WALL leaked into attended child_env",
+        )
+
+    def test_conftest_scrubs_driver_restart_env_probe(self) -> None:
+        """Subprocess probe verifying conftest.py strips driver-restart env vars before test execution."""
+        if os.environ.get(_SCRUB_PROBE_MARKER_ENV) != "1":
+            self.skipTest(
+                f"set {_SCRUB_PROBE_MARKER_ENV}=1 to run conftest scrub probe"
+            )
+        self.assertFalse(
+            "AW_DRIVER_RESTART" in os.environ,
+            "AW_DRIVER_RESTART was not scrubbed by conftest.py",
+        )
+        self.assertFalse(
+            "AW_INVOCATION_START_WALL" in os.environ,
+            "AW_INVOCATION_START_WALL was not scrubbed by conftest.py",
+        )
+
+    def test_conftest_scrubs_driver_restart_env_in_pytest_session(self) -> None:
+        """Launching pytest with driver-restart env vars exported scrubs both before any collected test runs."""
+        probe_node = (
+            "tests/test_runner_resume_clears_stop.py"
+            "::DriverRestartBoundaryScrubTests"
+            "::test_conftest_scrubs_driver_restart_env_probe"
+        )
+        env = dict(os.environ)
+        env[_SCRUB_PROBE_MARKER_ENV] = "1"
+        env["AW_DRIVER_RESTART"] = "1"
+        env["AW_INVOCATION_START_WALL"] = repr(time.time() - 300.0)
+        proc = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "pytest",
+                probe_node,
+                "-o",
+                "addopts=",
+                "-p",
+                "no:cacheprovider",
+                "-q",
+            ],
+            cwd=str(_REPO_ROOT),
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(
+            proc.returncode,
+            0,
+            f"probe failed (rc={proc.returncode})\nstdout:\n{proc.stdout}\nstderr:\n{proc.stderr}",
+        )
+        self.assertIn("1 passed", proc.stdout)
 
 
 if __name__ == "__main__":

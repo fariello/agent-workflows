@@ -2603,6 +2603,7 @@ def run_agy_turn(
     from agent_workflows import ipd_lifecycle
 
     child_env = pinned_child_env()
+    runner_shared.scrub_driver_restart_env(child_env)
     # vl3pvt: mirror of the oc twin. Strip inherited PWD/OLDPWD so the child agent and its shells
     # resolve their working directory from the OS cwd (`agent_dir`) rather than the driver's main
     # checkout.
@@ -4649,7 +4650,9 @@ def install_stop_triggers(run_dir: Path) -> dict[str, str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    script_start_mono, invocation_start_wall = runner_shared.resolve_invocation_start()
+    script_start_mono, invocation_start_wall = runner_shared.resolve_invocation_start(
+        require_restart_env=True
+    )
     if argv is None:
         argv = sys.argv[1:]
     from agent_workflows import term as _term_stdio
