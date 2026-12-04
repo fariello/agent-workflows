@@ -25,20 +25,20 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Verify subparser description, leaf count, and regression gates
 
-- [ ] E-01 Confirm commit `0cb279ae0` is present in `HEAD` (`git merge-base --is-ancestor 0cb279ae0c1f2778e89b862ea80cb80f555ef733 HEAD`), run `aw meta repair --help`, and run `python3 -m pytest -o addopts="" tests/test_cli.py -k "SubcommandDescriptionTests" -v` followed by `python3 -m pytest -o addopts="" tests/test_cli.py`. If `git merge-base` exits nonzero or any test in `tests/test_cli.py` fails, mark `E-01` `failed`, stop execution, and report the regression instead of editing `agent_workflows/cli.py`.
+- [x] E-01 Confirm commit `0cb279ae0` is present in `HEAD` (`git merge-base --is-ancestor 0cb279ae0c1f2778e89b862ea80cb80f555ef733 HEAD`), run `aw meta repair --help`, and run `python3 -m pytest -o addopts="" tests/test_cli.py -k "SubcommandDescriptionTests" -v` followed by `python3 -m pytest -o addopts="" tests/test_cli.py`. If `git merge-base` exits nonzero or any test in `tests/test_cli.py` fails, mark `E-01` `failed`, stop execution, and report the regression instead of editing `agent_workflows/cli.py`.
   - Depends on: none
   - Expected outcome: `git merge-base` exits `0`, `aw meta repair --help` prints the multi-line `description=` text for `p_meta_repair`, `SubcommandDescriptionTests.test_every_subparser_has_fuller_description` passes, and every collected test in `tests/test_cli.py` passes with zero failed and zero deselected tests.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Run `python3 -m pytest -o addopts="" tests/test_usage_refusal_agent_record.py -k "test_exclusion_set_size_and_members or (test_required_arg_leaf_modes and meta)" -v`, `python3 -m pytest tests/test_usage_refusal_agent_record.py tests/test_meta_repair_cli.py`, and `python3 -m pytest -o addopts="" tests/test_shared_flag_honored.py -k "test_parser_usage_refusal_fields_honored_required_leaves and meta" -v` to confirm `REQUIRED_LEAVES` and `meta repair` usage refusal behavior remain green. If `test_exclusion_set_size_and_members` or any `meta repair` test fails, mark `E-02` `failed`, stop execution, and report whether `meta repair` regressed or an unrelated commit changed the total leaf count.
+- [x] E-02 Run `python3 -m pytest -o addopts="" tests/test_usage_refusal_agent_record.py -k "test_exclusion_set_size_and_members or (test_required_arg_leaf_modes and meta)" -v`, `python3 -m pytest tests/test_usage_refusal_agent_record.py tests/test_meta_repair_cli.py`, and `python3 -m pytest -o addopts="" tests/test_shared_flag_honored.py -k "test_parser_usage_refusal_fields_honored_required_leaves and meta" -v` to confirm `REQUIRED_LEAVES` and `meta repair` usage refusal behavior remain green. If `test_exclusion_set_size_and_members` or any `meta repair` test fails, mark `E-02` `failed`, stop execution, and report whether `meta repair` regressed or an unrelated commit changed the total leaf count.
   - Depends on: E-01
   - Expected outcome: `tests/test_usage_refusal_agent_record.py::test_exclusion_set_size_and_members` (which pins the current total, `72` at review HEAD; a pass at a total other than `70` is the expected result, not drift), `test_required_arg_leaf_modes[meta repair]`, `tests/test_meta_repair_cli.py`, and `tests/test_shared_flag_honored.py::test_parser_usage_refusal_fields_honored_required_leaves[meta repair]` all pass.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Run bare `python3 -m pytest`, run `aw sanitize --agent`, and run `git status --short -- agent_workflows tests` to confirm this execution edited no Python source or test file. Pre-transition lint is NOT part of this item: it runs after every `V-*` reads `pass` (see the gate's POST-GATE LIFECYCLE clause), because it refuses while this item is still `pending`.
+- [x] E-03 Run bare `python3 -m pytest`, run `aw sanitize --agent`, and run `git status --short -- agent_workflows tests` to confirm this execution edited no Python source or test file. Pre-transition lint is NOT part of this item: it runs after every `V-*` reads `pass` (see the gate's POST-GATE LIFECYCLE clause), because it refuses while this item is still `pending`.
   - Depends on: E-02
   - Expected outcome: Bare `python3 -m pytest` passes the core suite, `aw sanitize --agent` returns `"outcome":"clean"`, and `git status --short -- agent_workflows tests` prints nothing.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -122,18 +122,66 @@ N/A with reason: `docs/cli-output-contract.md` Section 15 and `CHANGELOG.md` alr
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result (which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste the `git merge-base --is-ancestor 0cb279ae0c1f2778e89b862ea80cb80f555ef733 HEAD` exit status (`0`), the `aw meta repair --help` output showing the multi-line description, the `python3 -m pytest -o addopts="" tests/test_cli.py -k "SubcommandDescriptionTests" -v` output showing `test_every_subparser_has_fuller_description PASSED`, and the full `python3 -m pytest -o addopts="" tests/test_cli.py` summary line showing `N passed` with zero failed and zero deselected tests.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    - `git merge-base --is-ancestor 0cb279ae0c1f2778e89b862ea80cb80f555ef733 HEAD` (on `HEAD` `e8e8f4fd11a87f9d8315347b15e7d7eab978df90`): `merge-base exit: 0`
+    - `aw meta repair --help`:
+      ```text
+      usage: agent-workflows meta repair [-h] [--no-color | --color]
+                                         [--no-interactive | --interactive]
+                                         [--no-bell | --bell]
+                                         [--title-style {short,medium,long,none}]
+                                         [--agent] [--json] [--fields FIELDS]
+                                         [--verbose] [--apply] [--confirm]
+                                         [--dir DIR]
+                                         id6
+
+      Preview or apply metadata repairs for a single tracked artifact identified by its stable id6.
+      Dry-run by default (writes nothing); pass --apply to reconcile in-file mirrors, recorded moves,
+      or pending journals, and --apply --confirm to resequence a diverged tail after inspection.
+      ```
+    - `python3 -m pytest -o addopts="" tests/test_cli.py -k "SubcommandDescriptionTests" -v`:
+      ```text
+      collected 65 items / 63 deselected / 2 selected
+      tests/test_cli.py::SubcommandDescriptionTests::test_install_help_shows_description PASSED [ 50%]
+      tests/test_cli.py::SubcommandDescriptionTests::test_every_subparser_has_fuller_description PASSED [100%]
+      ======================= 2 passed, 63 deselected in 0.29s =======================
+      ```
+    - `python3 -m pytest -o addopts="" tests/test_cli.py`:
+      ```text
+      collected 65 items
+      ============================= 65 passed in 53.52s ==============================
+      ```
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: paste the `python3 -m pytest -o addopts="" tests/test_usage_refusal_agent_record.py -k "test_exclusion_set_size_and_members or (test_required_arg_leaf_modes and meta)" -v` output showing both tests `PASSED`, the summary line for `python3 -m pytest tests/test_usage_refusal_agent_record.py tests/test_meta_repair_cli.py`, and the `python3 -m pytest -o addopts="" tests/test_shared_flag_honored.py -k "test_parser_usage_refusal_fields_honored_required_leaves and meta" -v` output showing `[meta repair] PASSED`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    - `python3 -m pytest -o addopts="" tests/test_usage_refusal_agent_record.py -k "test_exclusion_set_size_and_members or (test_required_arg_leaf_modes and meta)" -v`:
+      ```text
+      collected 187 items / 185 deselected / 2 selected
+      tests/test_usage_refusal_agent_record.py::test_required_arg_leaf_modes[meta repair] PASSED [ 50%]
+      tests/test_usage_refusal_agent_record.py::test_exclusion_set_size_and_members PASSED [100%]
+      ====================== 2 passed, 185 deselected in 0.34s =======================
+      ```
+    - `python3 -m pytest tests/test_usage_refusal_agent_record.py tests/test_meta_repair_cli.py`:
+      ```text
+      194 passed in 5.91s
+      ```
+    - `python3 -m pytest -o addopts="" tests/test_shared_flag_honored.py -k "test_parser_usage_refusal_fields_honored_required_leaves and meta" -v`:
+      ```text
+      collected 290 items / 289 deselected / 1 selected
+      tests/test_shared_flag_honored.py::test_parser_usage_refusal_fields_honored_required_leaves[meta repair] PASSED [100%]
+      ====================== 1 passed, 289 deselected in 2.16s =======================
+      ```
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: paste the bare `python3 -m pytest` final `N passed` summary line, the `aw sanitize --agent` result showing `"outcome":"clean"`, and the `git status --short -- agent_workflows tests` output (empty).
   - Observed evidence:
-  - Result: pending
+    - Bare `python3 -m pytest`: `3204 passed, 1 skipped, 11 warnings in 138.68s (0:02:18)` (exit `0`).
+    - `aw sanitize --agent`: `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11295,"findings":0,"evidence":["leak-scan"],"next":null}` (exit `0`).
+    - `git status --short -- agent_workflows tests`: empty output (exit `0`).
+  - Result: pass
 
 
 ## Approval and execution gate
