@@ -4564,7 +4564,7 @@ def _detect_file_role(
 
 _FRESHNESS_EXCLUDED_DIRS: FrozenSet[str] = frozenset(
     _layout.TRAVERSAL_EXCLUSIONS
-) | frozenset({"comms", "prompt-library"})
+) | frozenset({"comms", "prompt-library", "untracked"})
 
 
 _RACY_MTIME_WINDOW_NS = 2_000_000_000

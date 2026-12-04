@@ -689,3 +689,24 @@ def test_review_round_escalation_heading_not_counted_as_duplicate(
         r.get("kind") == "item" and r.get("rule") == "meta.review-rounds-drift"
         for r in recs
     )
+
+
+def test_prompts_untracked_lane_is_excluded_from_orphan_check(
+    tmp_path: Path,
+) -> None:
+    """Gitignored records/*/untracked/ files (e.g. prompts/untracked/) are not orphans."""
+    repo = _init_repo(tmp_path, "prompts_untracked")
+    _write_clean_plan(repo, "pu0001")
+    untracked_dir = repo / ".aw" / "records" / "prompts" / "untracked"
+    untracked_dir.mkdir(parents=True, exist_ok=True)
+    (untracked_dir / "20261203-1000-01-session-handoff.md").write_text(
+        "# Local handoff\n\nGitignored draft.\n", encoding="utf-8"
+    )
+
+    rc, out, _ = _run_check_meta(repo, "--agent")
+    recs = _parse_jsonl(out)
+    assert rc == 0, out
+    assert _finding_rules(recs) == []
+    assert not any(
+        r.get("kind") == "item" and r.get("rule") == "meta.invalid-record" for r in recs
+    )
