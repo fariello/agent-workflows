@@ -6787,6 +6787,12 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "a path under the records meta/ directory is refused.",
     )
     p_migrate_metadata.add_argument(
+        "--describe-fallback",
+        choices=("none", "title"),
+        default="none",
+        help="Offline short-description mode: 'title' derives short_description deterministically from each record's H1 title or filename stem with zero model calls (default: none).",
+    )
+    p_migrate_metadata.add_argument(
         "--no-describe",
         action="store_true",
         help="Skip short-description generation (no record text is sent to any model) and list undescribed records as still lacking a description.",
@@ -23656,6 +23662,7 @@ def _run_migrate_metadata(
     describe_host = str(getattr(args, "describe_host", "oc") or "oc")
     describe_model = getattr(args, "describe_model", None)
     describe_limit = getattr(args, "describe_limit", None)
+    describe_fallback = str(getattr(args, "describe_fallback", "none") or "none")
     no_describe = bool(getattr(args, "no_describe", False))
     no_leak_gate = bool(getattr(args, "no_leak_gate", False))
     include_paths = getattr(args, "include_paths", None)
@@ -23680,7 +23687,7 @@ def _run_migrate_metadata(
         return 1
 
     try:
-        if describe_host != "oc" or not no_describe:
+        if describe_fallback != "title" and (describe_host != "oc" or not no_describe):
             _m0001_describe.describe_argv(
                 describe_host, describe_model, scratch_dir=repo_path
             )
@@ -23689,6 +23696,7 @@ def _run_migrate_metadata(
             model=describe_model,
             limit=describe_limit,
             enabled=not no_describe,
+            fallback=describe_fallback,
             progress_fn=(
                 None if (ctx.is_json or ctx.is_agent) else (lambda msg: term.line(msg))
             ),

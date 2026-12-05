@@ -2561,8 +2561,10 @@ def run(
     """
     repo_path = Path(repo)
     eff_describer = m0001_describe.Describer() if describer is None else describer
-    if isinstance(eff_describer, m0001_describe.Describer) and (
-        eff_describer.enabled or eff_describer.host != "oc"
+    if (
+        isinstance(eff_describer, m0001_describe.Describer)
+        and eff_describer.fallback != "title"
+        and (eff_describer.enabled or eff_describer.host != "oc")
     ):
         eff_describer.validate_host(repo_path)
 

@@ -1148,15 +1148,21 @@ class Describer:
         runner: DescribeRunnerFn | None = None,
         major: int | None = None,
         progress_fn: Callable[[str], None] | None = None,
+        fallback: str = "none",
     ) -> None:
         if limit is not None and (isinstance(limit, bool) or int(limit) < 0):
             raise ValueError(
                 f"--describe-limit must be a non-negative integer, got {limit!r}"
             )
+        if fallback not in ("none", "title"):
+            raise ValueError(
+                f"--describe-fallback must be 'none' or 'title', got {fallback!r}"
+            )
         self.host = host
         self.model = model.strip() if isinstance(model, str) and model.strip() else None
         self.limit = int(limit) if limit is not None else None
         self.enabled = bool(enabled)
+        self.fallback = fallback
         self.base_env = dict(base_env) if base_env is not None else None
         self.opencode = opencode
         self.runner = runner
@@ -1259,6 +1265,48 @@ _FATAL_PROVIDER_DETAIL_MARKERS: tuple[str, ...] = (
 )
 
 
+def _derive_title_description(record_bytes: bytes, rel_path: str) -> str:
+    """Derive a clean one-line description offline from the first Markdown H1 or filename stem."""
+    text = record_bytes.decode("utf-8", errors="replace")
+    lines = text.splitlines()
+    idx = 0
+    if lines and lines[0].strip() == "---":
+        idx = 1
+        while idx < len(lines) and lines[idx].strip() != "---":
+            idx += 1
+        idx += 1
+    candidate = ""
+    for line in lines[idx:]:
+        stripped = line.strip()
+        if not stripped or stripped.startswith("<!--"):
+            continue
+        if stripped.startswith("# "):
+            candidate = stripped[2:].strip()
+            break
+    if not candidate:
+        stem = Path(rel_path).name
+        for suffix in (
+            ".ipd.md",
+            ".spec.md",
+            ".backlog.md",
+            ".walkthrough.md",
+            ".prompt.md",
+            ".review.md",
+            ".md",
+        ):
+            if stem.endswith(suffix):
+                stem = stem[: -len(suffix)]
+                break
+        stem = re.sub(r"^\d{8}-[a-z0-9-]+-\d{2,3}-(?:[0-9a-z]{6}-)?", "", stem)
+        candidate = (
+            stem.replace("-", " ").replace("_", " ").strip() or Path(rel_path).name
+        )
+    cleaned = re.sub(r"\s+", " ", candidate).strip()
+    if len(cleaned) > 240:
+        cleaned = cleaned[:237].rstrip() + "..."
+    return cleaned
+
+
 def _is_fatal_provider_detail(detail: str | None) -> bool:
     """Return True when a could-not-ask detail indicates a run-wide model/provider error."""
     if not detail:
@@ -1316,6 +1364,58 @@ def describe_all(
     prompt_version, _template, prompt_digest = load_prompt()
     child_env = describe_env(eff.base_env)
     cli_model, recorded_model = eff.resolve_model(repo_path, child_env=child_env)
+
+    if eff.fallback == "title":
+        descriptions_fb: dict[str, dict[str, Any]] = {}
+        rows_fb: list[dict[str, Any]] = []
+        for target in targets:
+            desc_text = _derive_title_description(target.record_bytes, target.rel_path)
+            descriptions_fb[target.key] = {
+                "short_description": desc_text,
+                "description_source": "fallback-title",
+                "description_model": "offline-title",
+                "description_prompt_version": "title-v1",
+            }
+            rows_fb.append(
+                {
+                    "key": target.key,
+                    "rel_path": target.rel_path,
+                    "bytes": len(target.record_bytes),
+                    "tokens": 0,
+                    "cost": 0.0,
+                    "seconds": 0.0,
+                    "status": "generated",
+                    "failure": None,
+                    "detail": "fallback-title",
+                    "calls": 0,
+                }
+            )
+        summary_fb = f"Descriptions: fallback=title ({len(targets)} derived offline, 0 model calls)"
+        if emit_progress is not None:
+            emit_progress(summary_fb)
+        return DescribeAllResult(
+            enabled=True,
+            host="offline",
+            model="offline-title",
+            prompt_version="title-v1",
+            prompt_digest="title-v1",
+            total_records=len(targets),
+            generated=len(targets),
+            reused=0,
+            failed=0,
+            could_not_ask=0,
+            limit_skipped=0,
+            calls=0,
+            total_cost=0.0,
+            mean_cost_per_call=0.0,
+            total_tokens=0,
+            total_seconds=0.0,
+            summary_line=summary_fb,
+            descriptions=descriptions_fb,
+            deliberate_absences={},
+            lacking_description=(),
+            records=tuple(rows_fb),
+        )
 
     if not eff.enabled:
         lacking = tuple(t.rel_path for t in targets)

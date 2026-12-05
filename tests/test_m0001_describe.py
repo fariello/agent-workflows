@@ -2049,3 +2049,44 @@ def test_describe_all_fails_fast_and_surfaces_fatal_provider_error(
     # Only the first target invokes the provider; the other 3 short-circuit immediately.
     assert len(calls) == 1
     assert "Free usage limit reached" in res.summary_line
+
+
+def test_describe_fallback_title_derives_offline_and_allows_apply(
+    tmp_path: Path,
+) -> None:
+    """--describe-fallback title makes zero host calls and populates descriptions from H1/slug."""
+    repo = tmp_path / "repo_title_fb"
+    repo.mkdir()
+    j_dir = tmp_path / "journal_fb"
+    j_dir.mkdir()
+
+    def _forbid_runner(*_args: Any, **_kwargs: Any) -> tuple[int, str, str]:
+        raise AssertionError("fallback=title must never invoke any external host")
+
+    targets = [
+        m0001_describe.DescribeTarget(
+            key="rec001",
+            rel_path="plans/executed/20260715-demo-01-rec001-with-heading.ipd.md",
+            record_bytes=b"---\nid: rec001\n---\n# IPD: Improve Widget Speed\n\nBody.\n",
+        ),
+        m0001_describe.DescribeTarget(
+            key="rec002",
+            rel_path="walkthroughs/20260715-demo-01-rec002-no-heading-slug.walkthrough.md",
+            record_bytes=b"Just prose without an H1 heading.\n",
+        ),
+    ]
+    describer = m0001_describe.Describer(
+        fallback="title",
+        runner=_forbid_runner,
+    )
+    res = m0001_describe.describe_all(
+        targets, repo=repo, journal_dir=j_dir, describer=describer
+    )
+    assert res.generated == 2
+    assert res.calls == 0
+    assert res.lacking_description == ()
+    assert (
+        res.descriptions["rec001"]["short_description"] == "IPD: Improve Widget Speed"
+    )
+    assert res.descriptions["rec001"]["description_source"] == "fallback-title"
+    assert res.descriptions["rec002"]["short_description"] == "no heading slug"
