@@ -7,61 +7,76 @@ status: to-review
 
 ## Goal
 
-Establish the Kiro CLI V3 contract that the queue driver may trust. The driver must refuse an unqualified host rather than infer support from installed files or an adapter row.
+Establish the Kiro CLI (command-line interface) V3 host contract that the queue driver may trust (`pplqzh` R-01, `pplqzh` R-04, `pplqzh` R-05). The qualification probes and host capability reports must refuse an unqualified, version 2 (V2), or unprobed Kiro installation rather than infer support from installed files or a static adapter row.
 
 ## Detailed Implementation Checklist (TODO)
 
-- [ ] E-02 Define Kiro V3 version, headless, stream, session, permission, and sandbox capability probes in `host_capability_registry.py`, `host_sandbox_profile.py`, `host_adapters.py`, `host_cmd.py`, and `host_matrix.json`.
+- [ ] E-02 Define Kiro V3 version, headless, JSON Lines (`stream-json`), session (`--resume-id`), permission, and optional sandbox capability probes and fail-closed reporting across `agent_workflows/host_capability_registry.py`, `agent_workflows/host_sandbox_profile.py`, `agent_workflows/host_adapters.py`, `agent_workflows/host_cmd.py`, and `.aw/system/workflows/conformance/tools/host_matrix.json` per the per-module changes in `## Proposed changes (ordered, validatable)` (`pplqzh` R-01, `pplqzh` R-04, `pplqzh` R-05): add Kiro version detection and matrix fallback, build one canonical list-argv V3 probe (`shell=False`, subprocess `cwd`, bounded timeout, no `--dir`, no default `--trust-all-tools`) with a JSON Lines terminal-event classifier reusable by `j3qvfz`, isolate `KIRO_HOME` alongside `HOME` with `RedactionPolicy` redaction and executed-only negative probes, keep Kiro `unverified` in `host_adapters.py` until promoted by current registry evidence, and refuse `execute` for unqualified Kiro with `RUN-HOST-CAPABILITY` while keeping existing hosts and `DEFAULT_HOSTS` unchanged.
   - Depends on: none
-  - Expected outcome: Kiro is reported as unsupported or unverified until its V3 contract has current positive and fail-closed negative evidence.
+  - Expected outcome: Kiro is reported as unsupported or unverified, and `execute` is refused for unqualified Kiro, until its V3 contract has current positive and fail-closed negative executed probe evidence, with zero regressions on existing hosts.
   - Execution state: pending
-- [ ] E-03 Add a fake `kiro-cli` fixture and behavioral tests that exercise version detection, stream JSON argv, `--resume-id`, terminal error classification, and the unsupported V2 path without making a paid host call.
+- [ ] E-03 Add a reusable fake `kiro-cli` test fixture module (`tests/fake_kiro_cli.py`, shared with child `j3qvfz` per orchestrator `wt8vnk` Cross-IPD validation) and behavioral tests (`tests/test_kiro_capability_probes.py`, plus updates to `tests/test_host_sandbox_profile.py` if `CONTRACT_FIELDS` changes) that exercise V3 version detection, canonical probe argv construction (`--v3`, `--no-interactive`, `--output-format stream-json`, `--resume-id`, subprocess `cwd`, `shell=False`, no `--dir`, no `--trust-all-tools`), isolated `HOME`/`KIRO_HOME` and secret redaction, JSON Lines terminal error classification (`runError`, exit 3, exit 4, malformed/missing terminal record), optional `--sandbox` fail-closed checks, and refusal of V2 (including observed local 2.21.0 behavior) or incomplete contracts without making a paid host call (`pplqzh` R-01, `pplqzh` R-04, `pplqzh` R-05).
   - Depends on: E-02
-  - Expected outcome: Tests prove the Kiro probe observes real driver argv and refuses unknown or incomplete contracts.
+  - Expected outcome: Behavioral tests (conforming to `GUIDING_PRINCIPLES.md` P16, with no source-text or AST pins) prove the Kiro qualification probe observes canonical probe argv, records versioned TTL-bounded evidence, redacts secrets, and refuses V2, missing, or incomplete contracts offline.
   - Execution state: pending
-- [ ] E-04 Complete and review spec `pplqzh` with the qualification evidence, supported-version decision, authentication policy, and capability definitions.
+- [ ] E-04 Synchronize spec `pplqzh` (`Spec: Kiro CLI V3 runner host`, `.aw/records/specs/to-review/20261204-pplqzh-01-pplqzh-kiro-cli-v3-runner.spec.md`) with the qualification probe contract, supported-version capability-floor decision, authentication and `KIRO_HOME` policy, capability definitions, and observed qualification evidence according to the maintainer's resolution of `OQ-03` (`pplqzh` R-01, `pplqzh` R-04, `pplqzh` R-05).
   - Depends on: E-03
-  - Expected outcome: The spec records the V3-only boundary and the qualification evidence before Kiro execution code is approved.
+  - Expected outcome: Spec `pplqzh` accurately records the V3-only boundary, capability vocabulary, authentication/sandbox fail-closed rules, and the exact qualification evidence established by this plan (without overclaiming unexecuted live V3 results) before Kiro execution code (`j3qvfz`) is approved.
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
 
-- `HostCapabilityRegistry` treats unproven and expired evidence as unverified.
-- `host_sandbox_profile.detect_host_capabilities` uses executed probes, not host-name assertions.
-- `host_matrix.json` currently supplies Kiro with `--dir`, which the observed local Kiro 2.21 help does not support.
+- `agent_workflows/host_capability_registry.py::HostCapabilityRegistry` treats unproven, static-migration, and TTL-expired (default 90-day) evidence as `unverified`. Its `detect_host_version` currently omits `"kiro"` (falling back to `["kiro", "--version"]` instead of `["kiro-cli", "--version"]`), `run_isolated_probe` uses `shell=True` without a timeout, `scaffold_probe_fixture` isolates `HOME`/`XDG_*` but not `KIRO_HOME`, and `evaluate_negative_probe` fabricates synthetic strings when `runner=None`.
+- `agent_workflows/host_sandbox_profile.py::detect_host_capabilities` decides runtime capabilities by executed probes, not host-name assertions; its boolean fields are guarded by `tests/test_host_sandbox_profile.py::CONTRACT_FIELDS`. Currently `detect_host_capabilities("kiro")` leaves `supports_session_resume` and `emits_structured_tool_events` `False` (no Kiro driver exists until `j3qvfz`), yet `check_action_capabilities("execute", ...)` reports `ALLOWED execute` for `kiro` because `ACTION_CAPABILITY_REQUIREMENTS[ACTION_EXECUTE]` checks only host-agnostic `supports_fresh_verifier_session`.
+- `agent_workflows/host_cmd.py::DEFAULT_HOSTS` deliberately lists only runner hosts this repository drives (`opencode`, `antigravity`, `scripted`); `aw host capabilities kiro` already accepts an explicit host argument.
+- `.aw/system/workflows/conformance/tools/host_matrix.json` currently supplies `"kiro"` with `command_template` containing `--dir {target_repo}`, which observed local `kiro-cli 2.21.0` help does not support, and `tests/test_host_capability_registry.py` plus `tests/test_host_runner.py::KiroMatrixRowV03` assert the matrix row keys (`display_name`, `t1_policy`, `t2_layout`, `t3_global`, `diagnostic_commands`, `command_template`).
 
 ## Findings
 
-Research `ne7vef` records that the available local Kiro is 2.21.0 while the requested contract requires V3. Official Kiro documentation describes `--v3`, `--no-interactive`, `--output-format stream-json`, `--resume-id`, and optional `--sandbox`.
+Research `ne7vef` (and local verification) records that the available local `kiro-cli` is version `2.21.0`, while the requested contract requires Kiro CLI V3. Official Kiro documentation cited in `ne7vef` R-05..R-08 describes `kiro-cli chat --v3 --no-interactive --output-format stream-json`, `--resume-id`, terminal `runError` JSON Lines records, exits 3 and 4, `KIRO_HOME` state scoping, and optional `--sandbox`. Because `agent_workflows/kiro_runipd.py` is not created until child `j3qvfz` (Order 03), this plan qualifies the Kiro CLI V3 binary/contract via a canonical probe argv builder and JSON Lines classifier reusable by `j3qvfz`, and keeps driver-level argv/renderer probes in `host_sandbox_profile.py` fail-closed until `j3qvfz` wires them.
 
 ## Proposed changes (ordered, validatable)
 
-1. Add the Kiro V3 capability vocabulary and live probe recipe.
-2. Correct Kiro command templates to use subprocess `cwd` instead of an unproven directory flag.
-3. Add fake-host fixtures and behavior tests.
-4. Update `pplqzh` with the evidence and acceptance criteria.
+```mermaid
+flowchart TD
+    A[Detect kiro-cli version and V3 flags] --> B{V3 flags and headless stream-json pass?}
+    B -->|No| C[Record unsupported or unverified and refuse execute]
+    B -->|Yes| D[Run isolated HOME and KIRO_HOME positive and negative probes]
+    D --> E{Stream, resume, permissions, redaction, and sandbox pass?}
+    E -->|No| C
+    E -->|Yes| F[Record versioned TTL-bounded EvidenceRecord]
+    F --> G[Report Kiro capability status truthfully]
+```
+
+1. In `agent_workflows/host_capability_registry.py`, add `"kiro": ["kiro-cli", "--version"]` to `detect_host_version`, add `"kiro"` to `load_host_matrix`'s fallback dict, define the Kiro V3 capability vocabulary, canonical list-argv builder (`shell=False`, subprocess `cwd`, bounded timeout, no `--dir`, no `--trust-all-tools`), JSON Lines terminal-event classifier, `KIRO_HOME` fixture containment, `RedactionPolicy` redaction, and executed positive/negative Kiro probe helpers (with no synthetic `runner=None` pass fallback).
+2. In `.aw/system/workflows/conformance/tools/host_matrix.json` and `agent_workflows/host_adapters.py`, replace Kiro's unproven `--dir {target_repo}` template with the V3 subprocess-`cwd` command while preserving required matrix keys and keeping Kiro `unverified` in `build_host_adapter` until promoted by current evidence.
+3. In `agent_workflows/host_sandbox_profile.py` and `agent_workflows/host_cmd.py`, surface Kiro's V3 qualification status fail-closed so `aw host capabilities kiro` reports unqualified/V2 Kiro as unsupported/unverified and refuses `execute` for unqualified `kiro` with `RUN-HOST-CAPABILITY` while preserving `DEFAULT_HOSTS` and all existing `opencode`/`antigravity`/`scripted` verdicts.
+4. Add reusable fake-CLI fixture `tests/fake_kiro_cli.py` and behavioral tests `tests/test_kiro_capability_probes.py` (plus `tests/test_host_sandbox_profile.py::CONTRACT_FIELDS` sync if needed) covering positive V3 qualification, V2 refusal, incomplete contract refusal, terminal error classification, `KIRO_HOME` isolation, and secret redaction offline.
+5. Update spec `pplqzh` in accordance with the resolution of `OQ-03` so the spec matches the implemented capability vocabulary, fail-closed policy, and observed qualification evidence.
 
 ## Deferred / out of scope (with reason)
 
-- Implementing `aw kiro run` is owned by child `j3qvfz`.
+- Implementing `agent_workflows/kiro_runipd.py` (`aw kiro run`) and wiring `kiro_runipd` into `host_sandbox_profile.py::_capture_turn_argv` and `_probe_host_event_renderer` is owned by child `j3qvfz`.
   - Carrier: j3qvfz
+- Adding `"kiro"` to `agent_workflows/host_cmd.py::DEFAULT_HOSTS` and registering public Kiro commands/profiles/analytics is owned by child `gct15n`.
+  - Carrier: gct15n
 - Supporting Kiro CLI 2.x is excluded because its V3 stream and containment contract is not qualified.
   - Carrier-Declined: the maintainer selected a V3-only runner.
 
 ## Scope check
 
-- Over-scope: no production queue-driver implementation.
-- Under-scope: none. The qualification and evidence needed before production dispatch are included.
+- Over-scope: no production queue-driver (`kiro_runipd.py`), no runner-profile registration, no `host_cmd.DEFAULT_HOSTS` change.
+- Under-scope: none after adding `KIRO_HOME`/redaction/`shell=False` guardrails, reusable `tests/fake_kiro_cli.py`, `CONTRACT_FIELDS` sync, and unqualified-Kiro `execute` refusal; note metadata `scope_paths` still carries a scaffold placeholder tracked in `OQ-02`.
 
 ## Required tests / validation
 
-- Focused host-capability and sandbox-profile tests using the fake Kiro CLI.
-- `python3 -m pytest`.
-- `aw host capabilities kiro --agent` and `aw check all --agent`.
+- Focused behavioral test suites: `python3 -m pytest tests/test_kiro_capability_probes.py tests/test_host_capability_registry.py tests/test_host_sandbox_profile.py tests/test_host_capability_extension.py tests/test_hostcapgate_execute_requirement.py tests/test_host_adapters_skills.py tests/test_host_runner.py`.
+- Full repository suite: `python3 -m pytest`.
+- Capability and repository checks: `aw host capabilities kiro --agent`, `aw host capabilities kiro`, `aw specs check`, and `aw check all --agent`.
 
 ## Spec / documentation sync
 
-Update spec `pplqzh` in the same change because this child defines the implementation contract. Update `docs/host-adapters.md` only after a current live probe can truthfully advertise Kiro support.
+Update spec `pplqzh` (`Spec: Kiro CLI V3 runner host`) in the same change per `OQ-03` because this child defines the qualification contract and capability vocabulary. Do NOT update `docs/host-adapters.md` to advertise Kiro support until a current, separately authorized live V3 probe promotes Kiro in the registry (`docs/host-adapters.md` renders support dynamically from `HostCapabilityRegistry`).
 
 ## Open questions
 
@@ -72,17 +87,33 @@ Update spec `pplqzh` in the same change because this child defines the implement
 - Owner: plan author
 - Resolution or deferral rationale: The first release uses a capability floor, not a numeric version floor. It requires a CLI that passes the recorded V3 flag, stream, session, permission, and sandbox probes. The capability report names the observed version, and an unsupported version remains refused.
 
+### OQ-02: How should concrete `scope_paths` be recorded in `ay3ya8`'s metadata log before approval?
+
+- Blocking: yes
+- Status: open
+- Owner: maintainer
+- Finding: F-01
+- Resolution or deferral rationale: `.aw/records/meta/ay3ya8.jsonl` (seq 1) still carries `scope_paths: "TODO (comma-separated repo-relative paths or pathspecs)"`, which triggers blocking error `IPD-M106` at `aw ipd lint --phase pre-execution` and on `approved` status (all five plans in Set `kirorunner` carry this placeholder). No `aw` CLI verb currently updates `scope_paths` on an existing metadata-v2 plan and reviewers must not hand-edit metadata logs. Intended repo-relative paths for `ay3ya8`: `agent_workflows/host_capability_registry.py`, `agent_workflows/host_sandbox_profile.py`, `agent_workflows/host_adapters.py`, `agent_workflows/host_cmd.py`, `.aw/system/workflows/conformance/tools/host_matrix.json`, `tests/fake_kiro_cli.py`, `tests/test_kiro_capability_probes.py`, `tests/test_host_sandbox_profile.py`, `.aw/records/specs/to-review/20261204-pplqzh-01-pplqzh-kiro-cli-v3-runner.spec.md` (or its current status path once transitioned). Recommended answer: populate concrete `scope_paths` via a sanctioned `artifact_meta.append` migration or add a CLI setter before approving `kirorunner` (recommendation strength: strong).
+
+### OQ-03: Does `ay3ya8` execute before or after spec `pplqzh` is approved, and does it require a live Kiro CLI V3 binary or offline fake-CLI qualification only?
+
+- Blocking: yes
+- Status: open
+- Owner: maintainer
+- Finding: F-02
+- Resolution or deferral rationale: E-04 instructs the executor to "Complete and review spec `pplqzh` with the qualification evidence, supported-version decision, authentication policy, and capability definitions", while the Approval and execution gate requires "Execute only after `pplqzh` is approved" (and `item_dependencies` is currently `none`, while `pplqzh` is `to-review`). Additionally, local `kiro-cli` is version `2.21.0` and E-03 forbids paid host calls, whereas `ne7vef` Limitations and `j3qvfz` OQ-01 expect `ay3ya8` to prove live V3 stream, sandbox, and `KIRO_HOME`/`KIRO_API_KEY` authentication behavior. Recommended answer: review and approve `pplqzh` first (adding `state:spec:approved:pplqzh` to `ay3ya8` `item_dependencies`), scope `ay3ya8` to offline probe-harness implementation, fake-CLI qualification tests, observed local V2.21.0 refusal, and amending `pplqzh` with the probe contract and operator live-probe recipe, keeping live Kiro dispatch gated on a separate operator-run V3 probe (recommendation strength: strong).
+
 ## Validation and cross-check (verify before reporting done)
 - [ ] V-02 validates E-02
-  - Required evidence: Paste fake-Kiro capability test output and the capability report, including the observed unsupported and qualified outcomes.
+  - Required evidence: Covers `pplqzh` AC-01. Paste: (1) `aw host capabilities kiro` and `aw host capabilities kiro --agent` output showing unqualified/local V2.21.0 Kiro reported as unsupported/unverified and `execute` refused with `RUN-HOST-CAPABILITY` (while `opencode`, `antigravity`, and `scripted` verdicts remain unchanged); (2) focused pytest output for `tests/test_host_capability_registry.py`, `tests/test_host_sandbox_profile.py`, `tests/test_host_capability_extension.py`, `tests/test_hostcapgate_execute_requirement.py`, `tests/test_host_adapters_skills.py`, and `tests/test_host_runner.py` showing exit 0 and passed counts; and (3) verification that `.aw/system/workflows/conformance/tools/host_matrix.json` `"kiro"` `command_template` omits `--dir` and `host_adapters.build_host_adapter("kiro", ...)` remains `unverified` without current evidence.
   - Observed evidence:
   - Result: pending
 - [ ] V-03 validates E-03
-  - Required evidence: Paste fake-Kiro capability test output and the capability report, including the observed unsupported and qualified outcomes.
+  - Required evidence: Covers `pplqzh` AC-01. Paste the actual `python3 -m pytest tests/test_kiro_capability_probes.py` and full `python3 -m pytest` runner output (exit code and pass summary) demonstrating that `tests/fake_kiro_cli.py` exercises V3 version detection, canonical list-argv with `shell=False` and subprocess `cwd`, `--resume-id`, JSON Lines `runError`/exit 3/exit 4/malformed-stream classification, `KIRO_HOME` containment, `RedactionPolicy` redaction of injected test secrets, optional `--sandbox` failure refusal, V2 refusal, and zero paid/live host calls.
   - Observed evidence:
   - Result: pending
 - [ ] V-04 validates E-04
-  - Required evidence: Paste fake-Kiro capability test output and the capability report, including the observed unsupported and qualified outcomes.
+  - Required evidence: Paste the actual `git diff` summary for spec `pplqzh`, `aw show pplqzh`, `aw specs check` output, and `aw check all --agent` output confirming spec `pplqzh` records the V3-only boundary, capability definitions, authentication/`KIRO_HOME` policy, and observed qualification evidence (per the resolved `OQ-03` scope) with zero check errors.
   - Observed evidence:
   - Result: pending
 
@@ -90,6 +121,6 @@ Update spec `pplqzh` in the same change because this child defines the implement
 ## Approval and execution gate
 
 - Size assessment: standard
-- Cohesion rationale: This child owns qualification only.
+- Cohesion rationale: This child owns Kiro V3 qualification probes, reusable fake-CLI fixture tests, and spec synchronization only.
 
-Execute only after `pplqzh` is approved and the blocking version-floor question is resolved. Scope fence: do not expand scope casually; justify required changes outside the declared paths at finalize. Commit only this plan's scoped changes with `aw commit ay3ya8 -- <paths>`. Do not push. Outside a managed runner lane, finalize only through `aw ipd finalize ay3ya8 --actor <agent/model> --message <summary> --apply` after every validation item passes.
+Execute only after human approval and after blocking questions `OQ-02` (concrete `scope_paths` recorded in `.aw/records/meta/ay3ya8.jsonl` to clear `IPD-M106`) and `OQ-03` (`pplqzh` approval sequence and offline-vs-live V3 qualification boundary) are resolved. Scope fence (intended repo-relative paths): `agent_workflows/host_capability_registry.py`, `agent_workflows/host_sandbox_profile.py`, `agent_workflows/host_adapters.py`, `agent_workflows/host_cmd.py`, `.aw/system/workflows/conformance/tools/host_matrix.json`, `tests/fake_kiro_cli.py`, `tests/test_kiro_capability_probes.py`, `tests/test_host_sandbox_profile.py`, and spec `pplqzh`; do not expand scope casually, and justify any required edit outside the declared paths with `--scope-reason` at finalize. Hard-MUST honesty rule: paste the actual runner output for every test and validation command in `V-02`..`V-04`; never claim test or check success you did not run. Commit only this plan's scoped changes with `aw commit ay3ya8 -- <paths>`. Do not push. Outside a managed runner lane, finalize only through `aw ipd finalize ay3ya8 --actor <agent/model> --message <summary> --apply` after every validation item passes.
