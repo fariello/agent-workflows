@@ -159,7 +159,7 @@ class SearchOptionsTests(unittest.TestCase):
     def test_status_filter_comma_separated(self):
         """1. --status / -s with comma-separated list returns ONLY matching statuses."""
         rc, out = self._run(
-            "search", "-s", "open,to-review,pending,approved", "-p", "ALPHA_SECRET"
+            "search", "-s", "open,to-review,pending,approved", "--paths", "ALPHA_SECRET"
         )
         self.assertEqual(rc, 0)
         lines = [line.strip() for line in out.strip().split("\n") if line.strip()]
@@ -178,7 +178,7 @@ class SearchOptionsTests(unittest.TestCase):
     def test_status_filter_repeated_flags(self):
         """1. --status / -s with multiple flags."""
         rc, out = self._run(
-            "search", "-s", "open", "-s", "approved", "-p", "ALPHA_SECRET"
+            "search", "-s", "open", "-s", "approved", "--paths", "ALPHA_SECRET"
         )
         self.assertEqual(rc, 0)
         lines = [line.strip() for line in out.strip().split("\n") if line.strip()]
@@ -188,8 +188,8 @@ class SearchOptionsTests(unittest.TestCase):
 
     def test_status_normalization_hyphens_and_underscores(self):
         """Status filters handle to-review and to_review identically."""
-        rc1, out1 = self._run("search", "-s", "to-review", "-p", "ALPHA_SECRET")
-        rc2, out2 = self._run("search", "-s", "to_review", "-p", "ALPHA_SECRET")
+        rc1, out1 = self._run("search", "-s", "to-review", "--paths", "ALPHA_SECRET")
+        rc2, out2 = self._run("search", "-s", "to_review", "--paths", "ALPHA_SECRET")
         self.assertEqual(rc1, 0)
         self.assertEqual(rc2, 0)
         self.assertEqual(out1, out2)
@@ -197,7 +197,7 @@ class SearchOptionsTests(unittest.TestCase):
 
     def test_short_flag_uppercase_S(self):
         """2. --short should have -S as the one-letter arg."""
-        rc, out = self._run("search", "-s", "approved", "-S", "ALPHA_SECRET")
+        rc, out = self._run("search", "-s", "approved", "--short", "ALPHA_SECRET")
         self.assertEqual(rc, 0)
         self.assertIn("approved", out)
         self.assertIn("pln001", out)
@@ -206,7 +206,7 @@ class SearchOptionsTests(unittest.TestCase):
 
     def test_type_filter_comma_separated(self):
         """3. --type / -t accepts comma-separated types."""
-        rc, out = self._run("search", "-t", "plan,prompt", "-p", "ALPHA_SECRET")
+        rc, out = self._run("search", "-t", "plan,prompt", "--paths", "ALPHA_SECRET")
         self.assertEqual(rc, 0)
         lines = [line.strip() for line in out.strip().split("\n") if line.strip()]
         # pln001, pln002, and prm001
@@ -221,7 +221,7 @@ class SearchOptionsTests(unittest.TestCase):
     def test_type_filter_repeated_flags(self):
         """3. --type / -t accepts repeated flags."""
         rc, out = self._run(
-            "search", "-t", "spec", "-t", "backlog", "-p", "ALPHA_SECRET"
+            "search", "-t", "spec", "-t", "backlog", "--paths", "ALPHA_SECRET"
         )
         self.assertEqual(rc, 0)
         lines = [line.strip() for line in out.strip().split("\n") if line.strip()]
@@ -234,7 +234,7 @@ class SearchOptionsTests(unittest.TestCase):
 
     def test_type_filter_with_aliases(self):
         """3. --type / -t supports aliases like ipd and bk."""
-        rc, out = self._run("search", "-t", "ipd,bk", "-p", "ALPHA_SECRET")
+        rc, out = self._run("search", "-t", "ipd,bk", "--paths", "ALPHA_SECRET")
         self.assertEqual(rc, 0)
         lines = [line.strip() for line in out.strip().split("\n") if line.strip()]
         self.assertEqual(len(lines), 4)
@@ -243,7 +243,7 @@ class SearchOptionsTests(unittest.TestCase):
 
     def test_type_flag_with_positional_pattern(self):
         """3. When -t is specified, positional arguments are the search pattern."""
-        rc, out = self._run("search", "-t", "plans", "ALPHA_SECRET", "-p")
+        rc, out = self._run("search", "-t", "plans", "ALPHA_SECRET", "--paths")
         self.assertEqual(rc, 0)
         lines = [line.strip() for line in out.strip().split("\n") if line.strip()]
         self.assertEqual(len(lines), 2)
@@ -253,7 +253,7 @@ class SearchOptionsTests(unittest.TestCase):
     def test_default_search_only_filename_and_metadata(self):
         """4. Without --full / -F, search matches filename and metadata, not body."""
         # ALPHA_SECRET is in metadata/title -> matches without -F
-        rc, out = self._run("search", "-p", "ALPHA_SECRET")
+        rc, out = self._run("search", "--paths", "ALPHA_SECRET")
         self.assertEqual(rc, 0)
         self.assertIn("pln001", out)
 
@@ -264,7 +264,7 @@ class SearchOptionsTests(unittest.TestCase):
 
     def test_full_search_with_F_flag(self):
         """4. With --full / -F, search searches entire artifact body."""
-        rc, out = self._run("search", "-F", "-p", "BETA_BODY")
+        rc, out = self._run("search", "-F", "--paths", "BETA_BODY")
         self.assertEqual(rc, 0)
         lines = [line.strip() for line in out.strip().split("\n") if line.strip()]
         # All 8 documents contain BETA_BODY in their body
@@ -272,7 +272,7 @@ class SearchOptionsTests(unittest.TestCase):
 
     def test_full_flag_long_form(self):
         """4. --full works identically to -F."""
-        rc, out = self._run("search", "--full", "-p", "BETA_BODY")
+        rc, out = self._run("search", "--full", "--paths", "BETA_BODY")
         self.assertEqual(rc, 0)
         lines = [line.strip() for line in out.strip().split("\n") if line.strip()]
         self.assertEqual(len(lines), 8)
@@ -280,7 +280,7 @@ class SearchOptionsTests(unittest.TestCase):
     def test_filename_match_without_F(self):
         """4. Filename matches are found even if token is not in file content."""
         # 'sample-plan' is in the filename of pln001
-        rc, out = self._run("search", "-t", "plan", "-p", "sample-plan")
+        rc, out = self._run("search", "-t", "plan", "--paths", "sample-plan")
         self.assertEqual(rc, 0)
         self.assertIn("pln001", out)
 
@@ -293,7 +293,7 @@ class SearchOptionsTests(unittest.TestCase):
             "-s",
             "approved",
             "-F",
-            "-p",
+            "--paths",
             "BETA_BODY",
         )
         self.assertEqual(rc, 0)
@@ -325,14 +325,20 @@ class SearchOptionsTests(unittest.TestCase):
     def test_status_not_filter(self):
         """Negative status filter --status-not excludes matching artifacts."""
         # Without status-not, ALPHA_SECRET matches both pln001 and pln002
-        rc, out = self._run("search", "-t", "plan", "-p", "ALPHA_SECRET")
+        rc, out = self._run("search", "-t", "plan", "--paths", "ALPHA_SECRET")
         self.assertEqual(rc, 0)
         lines = [line.strip() for line in out.strip().split("\n") if line.strip()]
         self.assertEqual(len(lines), 2)
 
         # With --status-not executed, only pln001 matches
         rc_not, out_not = self._run(
-            "search", "-t", "plan", "-p", "--status-not", "executed", "ALPHA_SECRET"
+            "search",
+            "-t",
+            "plan",
+            "--paths",
+            "--status-not",
+            "executed",
+            "ALPHA_SECRET",
         )
         self.assertEqual(rc_not, 0)
         lines_not = [
@@ -346,7 +352,7 @@ class SearchOptionsTests(unittest.TestCase):
             "search",
             "-t",
             "plan",
-            "-p",
+            "--paths",
             "--status-not",
             "approved,executed",
             "ALPHA_SECRET",
@@ -371,3 +377,86 @@ class SearchOptionsTests(unittest.TestCase):
         self.assertEqual(data["status"], "clean")
         self.assertIn("status_not", data["data"]["filters"])
         self.assertEqual(data["data"]["filters"]["status_not"], ["executed"])
+
+    def test_normalized_selector_flags_on_search(self):
+        """Covers mnlaoa E-07 / V-07: -p high, -S done, -T backlog, --sid, --short, --paths."""
+        # Give pln001 high priority and pln002 low priority via a fresh repo so we test -p high cleanly.
+        tmp2 = tempfile.TemporaryDirectory()
+        try:
+            repo2 = Path(tmp2.name)
+            rb = RecordBuilder(repo2)
+            rb.plan(
+                title="Target ALPHA_SEL High",
+                id6="hi1111",
+                status="approved",
+                priority="high",
+                when="2026-11-20",
+                set="salpha",
+                order=1,
+                slug="high-plan",
+            )
+            rb.plan(
+                title="Target ALPHA_SEL Low",
+                id6="lo2222",
+                status="executed",
+                disposition="executed",
+                priority="low",
+                when="2026-11-20",
+                set="sbeta",
+                order=1,
+                slug="low-plan",
+            )
+            rb.backlog(
+                id6="bk3333",
+                status="open",
+                priority="high",
+                when="2026-11-20",
+                set="salpha",
+                order=1,
+                slug="bk-item",
+                summary="Target ALPHA_SEL Backlog",
+            )
+
+            def _run2(*argv: str) -> tuple[int, str]:
+                buf = io.StringIO()
+                with redirect_stdout(buf), redirect_stderr(buf):
+                    rc = cli.main(list(argv) + ["--dir", str(repo2)])
+                return rc, buf.getvalue()
+
+            # -p high selects hi1111 and bk3333, excludes lo2222
+            rc, out = _run2("search", "-p", "high", "--paths", "ALPHA_SEL")
+            self.assertEqual(rc, 0)
+            self.assertIn("hi1111", out)
+            self.assertIn("bk3333", out)
+            self.assertNotIn("lo2222", out)
+
+            # -S done excludes executed plan lo2222
+            rc, out = _run2("search", "-S", "done", "--paths", "ALPHA_SEL")
+            self.assertEqual(rc, 0)
+            self.assertIn("hi1111", out)
+            self.assertIn("bk3333", out)
+            self.assertNotIn("lo2222", out)
+
+            # -T backlog excludes bk3333
+            rc, out = _run2("search", "-T", "backlog", "--paths", "ALPHA_SEL")
+            self.assertEqual(rc, 0)
+            self.assertIn("hi1111", out)
+            self.assertIn("lo2222", out)
+            self.assertNotIn("bk3333", out)
+
+            # --sid salpha selects hi1111 and bk3333, excludes sbeta lo2222
+            rc, out = _run2("search", "--sid", "salpha", "--paths", "ALPHA_SEL")
+            self.assertEqual(rc, 0)
+            self.assertIn("hi1111", out)
+            self.assertIn("bk3333", out)
+            self.assertNotIn("lo2222", out)
+
+            # --short preserves attention format
+            rc, out = _run2(
+                "search", "--sid", "salpha", "-T", "backlog", "--short", "ALPHA_SEL"
+            )
+            self.assertEqual(rc, 0)
+            self.assertIn("approved", out)
+            self.assertIn("hi1111", out)
+        finally:
+            tmp2.cleanup()

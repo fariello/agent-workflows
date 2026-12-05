@@ -2885,7 +2885,7 @@ def item_for_path(path: Path, repo_root: Optional[Path] = None) -> Optional[Item
 def format_plan_detail_line(
     plan_path: Path, term: Optional[T.Term] = None
 ) -> Optional[str]:
-    """Format the detail line for a plan identically to `aw att -d`."""
+    """Format the detail line for a plan identically to `aw att --details`."""
     try:
         text = plan_path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
@@ -5979,7 +5979,7 @@ def selector_vocabulary() -> frozenset:
       `roadmaps`/`walkthroughs` file are invisible to the view at all - is owned by approved plan
       `m867ox`, which declares `attention_contract.py`; this function deliberately does NOT edit that
       file and only stops those tokens being reported as typos.)
-    * RUN-STATUS WORDS. `abandoned` reaches this verb through `--arcive-state`/`-as`, whose alias
+    * RUN-STATUS WORDS. `abandoned` reaches this verb through `--active-state`/`-as`, whose alias
       table is `_RUN_STATUS_ALIASES` and whose canonical values `matches_run_status` consumes. Asking
       "what is abandoned?" and hearing "nothing" is a successful answer, exactly like asking about an
       empty tree, so these join the vocabulary too. Sourced from the alias table and the `lanes`
@@ -6643,17 +6643,34 @@ def run(args) -> int:
         sys.stderr.write((refusal.human_message or "") + "\n")
         return EXIT_CANNOT_RUN
 
-    type_filters = parse_type_filters(getattr(args, "types", None))
-
     from agent_workflows import artifact_meta as _att_meta
     from agent_workflows import selectors as _att_sel
+
+    try:
+        selector_spec = _att_sel.parse_selector_namespace(args)
+    except ValueError as exc:
+        msg = str(exc)
+        if ctx.is_agent or ctx.is_json:
+            res = CommandResult(
+                command="attention",
+                status="cannot-run",
+                exit_code=2,
+                summary=msg,
+            )
+            return get_renderer(ctx).emit(res, ctx)
+        T.Term(stream=sys.stderr, color=False).status("fail", f"aw attention: {msg}")
+        return EXIT_CANNOT_RUN
+
+    type_filters = set(selector_spec.types)
 
     with (
         _att_meta.scan_once(),
         _att_meta.ephemeral_if_uninitialized(),
         _att_sel.scan_once(),
     ):
-        return _run_with_scan_once(args, repo_root, check, ctx, type_filters)
+        return _run_with_scan_once(
+            args, repo_root, check, ctx, type_filters, selector_spec=selector_spec
+        )
 
 
 def _resolve_dep_id_map(
@@ -6731,7 +6748,15 @@ def _resolve_dep_id_map(
     return out
 
 
-def _run_with_scan_once(args, repo_root, check, ctx, type_filters) -> int:
+def _run_with_scan_once(
+    args,
+    repo_root,
+    check,
+    ctx,
+    type_filters,
+    *,
+    selector_spec: Optional[_sel.SelectorSpec] = None,
+) -> int:
     from agent_workflows import artifact_meta as _meta
     from agent_workflows.renderers import get_renderer
     from agent_workflows.result_types import (
@@ -6740,9 +6765,11 @@ def _run_with_scan_once(args, repo_root, check, ctx, type_filters) -> int:
         Evidence,
     )
 
+    if selector_spec is None:
+        selector_spec = _sel.parse_selector_namespace(args)
     order_by = getattr(args, "order_by", None) or A.ORDER_CLASS
     order_notices: List[str] = []
-    type_filters = parse_type_filters(getattr(args, "types", None))
+    type_filters = set(selector_spec.types)
     selectors_arg = getattr(args, "selectors", None) or []
 
     meta_ctx = _meta.legacy_context(repo_root)
@@ -6750,7 +6777,7 @@ def _run_with_scan_once(args, repo_root, check, ctx, type_filters) -> int:
     fmt_early = getattr(args, "format", None)
     is_unfiltered_full_json_audit = bool(
         not selectors_arg
-        and not type_filters
+        and selector_spec.is_empty
         and getattr(args, "all", False)
         and (fmt_early == "json" or ctx.is_json)
     )
@@ -6793,7 +6820,7 @@ def _run_with_scan_once(args, repo_root, check, ctx, type_filters) -> int:
             has_non_vocab_selector = any(t.lower() not in vocab for t in tokens_clean)
             early_order_keys = [k.strip() for k in order_by.split(",") if k.strip()]
             early_terminal_tokens = _terminal_status_tokens()
-            early_status_filters = parse_status_filters(getattr(args, "status", None))
+            early_status_filters = set(selector_spec.statuses)
             early_active_flag = getattr(args, "active", False)
             early_not_active_flag = getattr(args, "not_active", False)
             if early_active_flag:
@@ -6816,9 +6843,11 @@ def _run_with_scan_once(args, repo_root, check, ctx, type_filters) -> int:
                 or ctx.is_agent
                 or ctx.is_json
                 or fmt_early == "json"
-                or getattr(args, "priority", None)
+                or selector_spec.priorities
+                or selector_spec.not_priorities
                 or getattr(args, "blocking", None)
-                or getattr(args, "readiness", None)
+                or selector_spec.readiness
+                or selector_spec.not_readiness
                 or getattr(args, "open_questions", False)
                 or any(s in early_terminal_tokens for s in early_status_filters)
                 or early_has_terminal_run_status
@@ -7020,33 +7049,20 @@ def _run_with_scan_once(args, repo_root, check, ctx, type_filters) -> int:
             selector_facts, args=args, ctx=ctx, repo_root=repo_root
         )
 
-    priority_filters = parse_priority_filters(getattr(args, "priority", None))
-    if priority_filters:
-        items = [it for it in items if matches_priority(it, priority_filters)]
-
     blocking_filters = parse_blocking_filters(getattr(args, "blocking", None))
     if blocking_filters:
         items = [
             it for it in items if matches_blocking(it, blocking_filters, repo_root)
         ]
 
-    readiness_filters = parse_readiness_filters(getattr(args, "readiness", None))
-    if readiness_filters:
-        items = [it for it in items if matches_readiness(it, readiness_filters)]
-
     if use_db_first and not reclassified_research:
         items = _reclassify_stale_research(repo_root, items)
         reclassified_research = True
 
     terminal_tokens = _terminal_status_tokens()
-    status_filters = parse_status_filters(getattr(args, "status", None))
-    has_terminal_status = any(s in terminal_tokens for s in status_filters)
-    if status_filters:
-        items = [it for it in items if matches_status(it, status_filters)]
-
-    status_not_filters = parse_status_filters(getattr(args, "status_not", None))
-    if status_not_filters:
-        items = [it for it in items if not matches_status(it, status_not_filters)]
+    has_terminal_status = any(s in terminal_tokens for s in selector_spec.statuses)
+    if not selector_spec.is_empty:
+        items = _sel.filter_records(items, selector_spec, repo_root=repo_root)
 
     active_flag = getattr(args, "active", False)
     not_active_flag = getattr(args, "not_active", False)
@@ -7111,19 +7127,11 @@ def _run_with_scan_once(args, repo_root, check, ctx, type_filters) -> int:
         items = [it for it in items if (getattr(it, "oqs", 0) or 0) > 0]
 
     if (
-        any(
-            (
-                status_filters,
-                status_not_filters,
-                priority_filters,
-                blocking_filters,
-                readiness_filters,
-                open_questions_filter,
-                run_status_filters,
-            )
-        )
-        and drift
-    ):
+        not selector_spec.is_empty
+        or blocking_filters
+        or open_questions_filter
+        or run_status_filters
+    ) and drift:
         drift = prune_drift_to_selection(
             drift, items, repo_root, selected_trees=type_filters or None
         )

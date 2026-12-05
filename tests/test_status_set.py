@@ -5121,5 +5121,148 @@ class StatusSetScanCoalescingTests(StatusSetTestBase):
         self.assertIsNone(selectors.current_scan_cache())
 
 
+class TestSetNormalizedSelectors(StatusSetTestBase):
+    """Covers mnlaoa E-09 / V-09: selector narrowing on aw set, dest_prefix write isolation,
+    positional-selector requirement, and retry command preserving canonical selector flags."""
+
+    def test_set_narrows_targets_and_does_not_write_selector_priority(self) -> None:
+        rb = RecordBuilder(self.repo_root)
+        p_tr = rb.plan(
+            id6="st0001",
+            set_name="selgrp",
+            order=1,
+            slug="plan-tr",
+            status="to-review",
+            priority="high",
+            when="2026-11-20",
+        )
+        p_dr = rb.plan(
+            id6="st0002",
+            set_name="selgrp",
+            order=2,
+            slug="plan-dr",
+            status="draft",
+            priority="low",
+            when="2026-11-21",
+        )
+        assert isinstance(p_tr, Path) and isinstance(p_dr, Path)
+
+        # Narrowing selgrp by -s to-review transitions ONLY st0001; st0002 stays draft.
+        # Passing -p high must filter only and NOT write priority into st0001.
+        buf = io.StringIO()
+        with patch("sys.stdout", buf), patch("sys.stderr", buf):
+            rc = cli.main(
+                [
+                    "set",
+                    "reviewed",
+                    "selgrp",
+                    "-s",
+                    "to-review",
+                    "-p",
+                    "high",
+                    "--yes",
+                    "--no-commit",
+                    "--dir",
+                    str(self.repo_root),
+                ]
+            )
+        self.assertEqual(rc, 0, buf.getvalue())
+        assert_field(p_tr, "status", "reviewed")
+        assert_field(p_tr, "priority", "high")
+        assert_field(p_dr, "status", "draft")
+        assert_field(p_dr, "priority", "low")
+
+        # Also prove -p low on a medium-priority plan filters it out rather than overwriting its priority!
+        p_med = rb.plan(
+            id6="st0003",
+            set_name="selgrp2",
+            order=1,
+            slug="plan-med",
+            status="draft",
+            priority="medium",
+            when="2026-11-22",
+        )
+        assert isinstance(p_med, Path)
+        buf2 = io.StringIO()
+        with patch("sys.stdout", buf2), patch("sys.stderr", buf2):
+            rc2 = cli.main(
+                [
+                    "set",
+                    "to-review",
+                    "selgrp2",
+                    "-p",
+                    "medium",
+                    "--yes",
+                    "--no-commit",
+                    "--dir",
+                    str(self.repo_root),
+                ]
+            )
+        self.assertEqual(rc2, 0, buf2.getvalue())
+        assert_field(p_med, "status", "to-review")
+        # Priority stays medium and no priority-write event was appended from selector -p.
+        ctx = artifact_meta.legacy_context(self.repo_root)
+        evs = artifact_meta.history("st0003", project_context=ctx)
+        self.assertFalse(
+            any(
+                ev.get("op") == "set" and "priority" in (ev.get("fields") or {})
+                for ev in evs
+            ),
+            evs,
+        )
+
+    def test_set_flags_without_positional_selector_still_fail(self) -> None:
+        buf = io.StringIO()
+        with patch("sys.stdout", buf), patch("sys.stderr", buf):
+            rc = cli.main(
+                ["set", "reviewed", "-s", "to-review", "--dir", str(self.repo_root)]
+            )
+        self.assertEqual(rc, 2)
+        self.assertIn(
+            "aw set: at least one target selector (id6, setid, or filename) is required.",
+            buf.getvalue(),
+        )
+
+    def test_set_refused_bulk_write_retry_command_keeps_selector_flags(self) -> None:
+        rb = RecordBuilder(self.repo_root)
+        rb.plan(
+            id6="st0011",
+            set_name="blkset",
+            order=1,
+            slug="blk-one",
+            status="to-review",
+            when="2026-11-20",
+        )
+        rb.plan(
+            id6="st0012",
+            set_name="blkset",
+            order=2,
+            slug="blk-two",
+            status="to-review",
+            when="2026-11-21",
+        )
+        out_buf = io.StringIO()
+        with patch("sys.stdout", out_buf), patch("sys.stderr", io.StringIO()):
+            rc = cli.main(
+                [
+                    "set",
+                    "reviewed",
+                    "blkset",
+                    "-s",
+                    "to-review",
+                    "--json",
+                    "--dir",
+                    str(self.repo_root),
+                ]
+            )
+        self.assertEqual(rc, 2, out_buf.getvalue())
+        payload = json.loads(out_buf.getvalue())
+        next_cmds = [a.get("command", "") for a in payload.get("next_actions", [])]
+        self.assertTrue(
+            any("--status to-review" in cmd and "--yes" in cmd for cmd in next_cmds),
+            next_cmds,
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

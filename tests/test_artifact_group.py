@@ -13,6 +13,8 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
+import pytest
+
 from agent_workflows import artifact_meta, cli
 from agent_workflows.migrations import chain as _chain
 from tests.record_builder import RecordBuilder, assert_field
@@ -324,6 +326,121 @@ class TestArtifactGroup(unittest.TestCase):
         rc, out = self._run(["group", "comms", "c12345", "--set", "foo"])
         self.assertEqual(rc, 2)
         self.assertIn("not supported for comms", out)
+
+
+@pytest.mark.core
+class TestGroupNormalizedSelectors(unittest.TestCase):
+    """Covers mnlaoa E-08 / V-08 for aw group: -s/--sid/-d narrowing, --new-date, and --help."""
+
+    def test_group_help_lists_new_date_and_selector_date_distinctly(self) -> None:
+        import argparse
+
+        parser = cli._build_parser()
+        sub_actions = [
+            a for a in parser._actions if isinstance(a, argparse._SubParsersAction)
+        ]
+        group_parser = sub_actions[0].choices["group"]
+        help_txt = group_parser.format_help()
+        self.assertIn("--new-date", help_txt)
+        self.assertTrue(
+            any("-d" in ln and "--date" in ln for ln in help_txt.splitlines()),
+            help_txt,
+        )
+
+    def test_group_narrows_with_date_and_writes_new_date(self) -> None:
+        import json
+        from unittest.mock import patch
+
+        tmp = Path(tempfile.mkdtemp(prefix="aw_group_sel_"))
+        self.addCleanup(lambda: shutil.rmtree(tmp, ignore_errors=True))
+        subprocess.run(["git", "init", "-q"], cwd=tmp, check=True)
+        subprocess.run(["git", "config", "user.name", "Test"], cwd=tmp, check=True)
+        subprocess.run(["git", "config", "user.email", "t@e.com"], cwd=tmp, check=True)
+        rb = RecordBuilder(tmp)
+        r_2026 = rb.research(
+            id6="rs0001",
+            when="2026-06-15",
+            set="origset",
+            order=1,
+            slug="new-doc",
+            status="active",
+            research_kind="research-report",
+            summary="doc 2026",
+        )
+        r_2025 = rb.research(
+            id6="rs0002",
+            when="2025-05-10",
+            set="origset",
+            order=2,
+            slug="old-doc",
+            status="active",
+            research_kind="research-report",
+            summary="doc 2025",
+        )
+        assert isinstance(r_2026, Path) and isinstance(r_2025, Path)
+        subprocess.run(["git", "add", "-A"], cwd=tmp, check=True)
+        subprocess.run(["git", "commit", "-qm", "init"], cwd=tmp, check=True)
+
+        # Preview with -d 2026 --new-date 20261201 in --json mode keeps -d 2026 in reconstructed --apply command
+        out_buf = io.StringIO()
+        argv_sim = [
+            "aw",
+            "group",
+            "research",
+            "origset",
+            "--set",
+            "newset",
+            "-d",
+            "2026",
+            "--new-date",
+            "20261201",
+            "--json",
+            "--dir",
+            str(tmp),
+        ]
+        with patch("sys.argv", argv_sim), redirect_stdout(out_buf), redirect_stderr(
+            io.StringIO()
+        ):
+            rc_prev = cli.main(argv_sim[1:])
+        self.assertEqual(rc_prev, 0, out_buf.getvalue())
+        payload = json.loads(out_buf.getvalue())
+        next_cmds = [a.get("command", "") for a in payload.get("next_actions", [])]
+        self.assertTrue(
+            any(
+                "-d 2026" in cmd and "--new-date 20261201" in cmd and "--apply" in cmd
+                for cmd in next_cmds
+            ),
+            next_cmds,
+        )
+
+        # Apply with -d 2026 --new-date 20261201: moves ONLY rs0001 to 20261201-newset-..., leaves rs0002 untouched
+        apply_buf = io.StringIO()
+        with redirect_stdout(apply_buf), redirect_stderr(apply_buf):
+            rc_app = cli.main(
+                [
+                    "group",
+                    "research",
+                    "origset",
+                    "--set",
+                    "newset",
+                    "-d",
+                    "2026",
+                    "--new-date",
+                    "20261201",
+                    "--apply",
+                    "--no-commit",
+                    "--dir",
+                    str(tmp),
+                ]
+            )
+        self.assertEqual(rc_app, 0, apply_buf.getvalue())
+        self.assertFalse(r_2026.exists())
+        self.assertTrue(
+            r_2025.exists(), "2025 doc must not be moved when filtered by -d 2026"
+        )
+        res_dir = tmp / ".aw" / "records" / "research"
+        moved = list(res_dir.glob("20261201-newset-*-rs0001-*.md"))
+        self.assertEqual(len(moved), 1, list(res_dir.glob("*.md")))
 
 
 if __name__ == "__main__":

@@ -2241,3 +2241,131 @@ class TestArtifactMetaWidenedFrontMatterReaders:
             "  - Already-Indented: stays\n"
             "- Plain bullet without colon\n"
         )
+
+
+@pytest.mark.core
+class TestPartitionNormalizedSelectors:
+    """Covers mnlaoa E-02 / V-02: normalized selectors on aw partition (-P, -r/-R, --sid/--nsid,
+    -d/-D, --mtime, --ctime) and exit-2 on invalid --mtime."""
+
+    def _make_repo(self, tmp_path: Path) -> Path:
+        import os
+        import time
+
+        from tests.record_builder import RecordBuilder
+
+        rb = RecordBuilder(tmp_path)
+        p1 = rb.plan(
+            id6="aaa111",
+            set_name="alpha",
+            order=1,
+            slug="high-go",
+            status="approved",
+            priority="high",
+            readiness="go-pending-approval",
+            when="2026-11-20",
+        )
+        p2 = rb.plan(
+            id6="bbb222",
+            set_name="beta",
+            order=1,
+            slug="low-other",
+            status="approved",
+            priority="low",
+            readiness="go",
+            when="2025-10-05",
+        )
+        now_ts = time.time()
+        os.utime(p1, (now_ts - 1800, now_ts - 1800))
+        os.utime(p2, (1580000000, 1580000000))
+        return tmp_path
+
+    def _run(self, repo: Path, *extra: str) -> tuple[int, str, str]:
+        import io
+        from contextlib import redirect_stderr, redirect_stdout
+
+        from agent_workflows import cli
+
+        out_buf = io.StringIO()
+        err_buf = io.StringIO()
+        with redirect_stdout(out_buf), redirect_stderr(err_buf):
+            rc = cli.main(
+                [
+                    "partition",
+                    "-t",
+                    "plans",
+                    "-n",
+                    "1",
+                    "--run",
+                    "none",
+                    "--dir",
+                    str(repo),
+                    *extra,
+                ]
+            )
+        return rc, out_buf.getvalue().strip(), err_buf.getvalue()
+
+    def test_partition_filters_by_priority_readiness_set_date_and_times(
+        self, tmp_path: Path
+    ) -> None:
+        repo = self._make_repo(tmp_path)
+
+        # -P low excludes bbb222
+        rc, out, _ = self._run(repo, "-P", "low")
+        assert rc == 0
+        assert out == "aaa111"
+
+        # -r go-pending-approval selects aaa111; -R go-pending-approval selects bbb222
+        rc, out, _ = self._run(repo, "-r", "go-pending-approval")
+        assert rc == 0
+        assert out == "aaa111"
+
+        rc, out, _ = self._run(repo, "-R", "go-pending-approval")
+        assert rc == 0
+        assert out == "bbb222"
+
+        # --sid alpha / --nsid alpha
+        rc, out, _ = self._run(repo, "--sid", "alpha")
+        assert rc == 0
+        assert out == "aaa111"
+
+        rc, out, _ = self._run(repo, "--nsid", "alpha")
+        assert rc == 0
+        assert out == "bbb222"
+
+        # -d 2026 / -D 2026
+        rc, out, _ = self._run(repo, "-d", "2026")
+        assert rc == 0
+        assert out == "aaa111"
+
+        rc, out, _ = self._run(repo, "-D", "2026")
+        assert rc == 0
+        assert out == "bbb222"
+
+        # --mtime 7d and --ctime 7d keep recent aaa111 (stat fallback in non-git temp repo)
+        rc, out, _ = self._run(repo, "--mtime", "7d")
+        assert rc == 0
+        assert out == "aaa111"
+
+        rc, out, _ = self._run(repo, "--ctime", "7d")
+        assert rc == 0
+        assert out == "aaa111"
+
+        # Existing -s/-p still work identically
+        rc, out, _ = self._run(repo, "-s", "approved", "-p", "high")
+        assert rc == 0
+        assert out == "aaa111"
+
+    def test_partition_invalid_mtime_exits_2_naming_token(self, tmp_path: Path) -> None:
+        repo = self._make_repo(tmp_path)
+        rc, _, err = self._run(repo, "--mtime", "7x")
+        assert rc == 2
+        assert "7x" in err
+
+        # --json surface emits CommandResult cannot-run with exit_code=2
+        rc_j, out_j, _ = self._run(repo, "--mtime", "7x", "--json")
+        assert rc_j == 2
+        payload = json.loads(out_j)
+        assert payload["status"] == "cannot-run"
+        assert payload["exit_code"] == 2
+        assert "7x" in payload["summary"]

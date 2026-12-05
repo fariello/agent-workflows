@@ -169,7 +169,7 @@ class TestFindFilters(unittest.TestCase):
 
     def test_01_find_specs_filter_status_to_review(self):
         """(1) find specs --status to-review prints exactly the two to-review paths."""
-        rc, out = self.run_find(["specs", "--status", "to-review", "-p"])
+        rc, out = self.run_find(["specs", "--status", "to-review", "--paths"])
         self.assertEqual(rc, 0)
         lines = [line.strip() for line in out.splitlines() if line.strip()]
         self.assertEqual(len(lines), 2)
@@ -179,7 +179,7 @@ class TestFindFilters(unittest.TestCase):
 
     def test_02_find_specs_filter_id(self):
         """(2) find specs --id <id6> prints exactly one."""
-        rc, out = self.run_find(["specs", "--id", "spc001", "-p"])
+        rc, out = self.run_find(["specs", "--id", "spc001", "--paths"])
         self.assertEqual(rc, 0)
         lines = [line.strip() for line in out.splitlines() if line.strip()]
         self.assertEqual(len(lines), 1)
@@ -187,7 +187,7 @@ class TestFindFilters(unittest.TestCase):
 
     def test_03_find_backlog_filter_set(self):
         """(3) find backlog --set <setid> prints only that Set's items."""
-        rc, out = self.run_find(["backlog", "--set", "setgamma", "-p"])
+        rc, out = self.run_find(["backlog", "--set", "setgamma", "--paths"])
         self.assertEqual(rc, 0)
         lines = [line.strip() for line in out.splitlines() if line.strip()]
         self.assertEqual(len(lines), 1)
@@ -196,7 +196,9 @@ class TestFindFilters(unittest.TestCase):
 
     def test_04_find_specs_selector_plus_status_intersects(self):
         """(4) find specs <selector> --status approved (selector plus flag) intersects."""
-        rc, out = self.run_find(["specs", "setalpha", "--status", "approved", "-p"])
+        rc, out = self.run_find(
+            ["specs", "setalpha", "--status", "approved", "--paths"]
+        )
         self.assertEqual(rc, 0)
         lines = [line.strip() for line in out.splitlines() if line.strip()]
         self.assertEqual(len(lines), 1)
@@ -224,7 +226,7 @@ class TestFindFilters(unittest.TestCase):
 
     def test_07_find_research_status_intake_accepted(self):
         """(7) find research --status intake is ACCEPTED (legacy spelling, exits 0)."""
-        rc, out = self.run_find(["research", "--status", "intake", "-p"])
+        rc, out = self.run_find(["research", "--status", "intake", "--paths"])
         self.assertEqual(rc, 0)
         lines = [line.strip() for line in out.splitlines() if line.strip()]
         self.assertEqual(len(lines), 1)
@@ -232,7 +234,7 @@ class TestFindFilters(unittest.TestCase):
 
     def test_08_find_backlog_status_open_filtered(self):
         """(8) find backlog --status open exits 0 and prints only open items."""
-        rc, out = self.run_find(["backlog", "--status", "open", "-p"])
+        rc, out = self.run_find(["backlog", "--status", "open", "--paths"])
         self.assertEqual(rc, 0)
         lines = [line.strip() for line in out.splitlines() if line.strip()]
         self.assertEqual(len(lines), 1)
@@ -242,7 +244,7 @@ class TestFindFilters(unittest.TestCase):
     def test_09_find_all_status_accepted_open_and_bogusvalue(self):
         """(9) find all --status open is accepted AND find all --status bogusvalue is ALSO accepted at exit 0 with an empty result."""
         # find all --status open is accepted (valid for backlog)
-        rc_open, out_open = self.run_find(["all", "--status", "open", "-p"])
+        rc_open, out_open = self.run_find(["all", "--status", "open", "--paths"])
         self.assertEqual(rc_open, 0)
         self.assertIn("bkl001", out_open)
 
@@ -250,7 +252,9 @@ class TestFindFilters(unittest.TestCase):
         # This reverses the authored expectation after review measured that refusing it contradicts OQ-01:
         # 'all' always spans the six enum-less types, so validating it would make the broad query stricter than
         # the narrow one (find walkthroughs --status bogusvalue accepts the same value).
-        rc_bogus, out_bogus = self.run_find(["all", "--status", "bogusvalue", "-p"])
+        rc_bogus, out_bogus = self.run_find(
+            ["all", "--status", "bogusvalue", "--paths"]
+        )
         self.assertEqual(rc_bogus, 0)
         lines_bogus = [line.strip() for line in out_bogus.splitlines() if line.strip()]
         self.assertEqual(len(lines_bogus), 0)
@@ -258,21 +262,21 @@ class TestFindFilters(unittest.TestCase):
     def test_10_find_walkthroughs_status_anything_accepted_zero_rows(self):
         """(10) find walkthroughs --status anything is ACCEPTED (exit 0, no enum) and returns ZERO rows."""
         # All walkthrough records lack a readable `- Status:`, so filtering on status returns zero rows.
-        rc, out = self.run_find(["walkthroughs", "--status", "anything", "-p"])
+        rc, out = self.run_find(["walkthroughs", "--status", "anything", "--paths"])
         self.assertEqual(rc, 0)
         lines = [line.strip() for line in out.splitlines() if line.strip()]
         self.assertEqual(len(lines), 0)
 
     def test_11_find_specs_no_flags_prints_all(self):
         """(11) find specs with no flags prints every spec (the unchanged path)."""
-        rc, out = self.run_find(["specs", "-p"])
+        rc, out = self.run_find(["specs", "--paths"])
         self.assertEqual(rc, 0)
         lines = [line.strip() for line in out.splitlines() if line.strip()]
         self.assertEqual(len(lines), 3)
 
     def test_12_find_specs_filter_status_not(self):
         """(12) find specs --status-not to-review prints only non-to-review specs."""
-        rc, out = self.run_find(["specs", "--status-not", "to-review", "-p"])
+        rc, out = self.run_find(["specs", "--status-not", "to-review", "--paths"])
         self.assertEqual(rc, 0)
         lines = [line.strip() for line in out.splitlines() if line.strip()]
         self.assertEqual(len(lines), 1)
@@ -280,7 +284,7 @@ class TestFindFilters(unittest.TestCase):
 
     def test_13_find_specs_filter_status_not_short_flag(self):
         """(13) find specs -S to-review uses the -S shorthand for --status-not."""
-        rc, out = self.run_find(["specs", "-S", "to-review", "-p"])
+        rc, out = self.run_find(["specs", "-S", "to-review", "--paths"])
         self.assertEqual(rc, 0)
         lines = [line.strip() for line in out.splitlines() if line.strip()]
         self.assertEqual(len(lines), 1)
@@ -289,7 +293,7 @@ class TestFindFilters(unittest.TestCase):
     def test_14_find_backlog_filter_status_not_comma_and_repeat(self):
         """(14) find backlog --status-not supports single, comma-separated, and repeated flags."""
         # Single
-        rc, out = self.run_find(["backlog", "--status-not", "done", "-p"])
+        rc, out = self.run_find(["backlog", "--status-not", "done", "--paths"])
         self.assertEqual(rc, 0)
         lines = [line.strip() for line in out.splitlines() if line.strip()]
         self.assertEqual(len(lines), 1)
@@ -297,7 +301,7 @@ class TestFindFilters(unittest.TestCase):
 
         # Comma-separated
         rc_comma, out_comma = self.run_find(
-            ["backlog", "--status-not", "open,done", "-p"]
+            ["backlog", "--status-not", "open,done", "--paths"]
         )
         self.assertEqual(rc_comma, 0)
         lines_comma = [line.strip() for line in out_comma.splitlines() if line.strip()]
@@ -305,7 +309,7 @@ class TestFindFilters(unittest.TestCase):
 
         # Repeated flags
         rc_rep, out_rep = self.run_find(
-            ["backlog", "--status-not", "open", "--status-not", "done", "-p"]
+            ["backlog", "--status-not", "open", "--status-not", "done", "--paths"]
         )
         self.assertEqual(rc_rep, 0)
         lines_rep = [line.strip() for line in out_rep.splitlines() if line.strip()]
@@ -313,7 +317,7 @@ class TestFindFilters(unittest.TestCase):
 
     def test_15_find_plans_filter_status_not(self):
         """(15) find plans --status-not draft prints only non-draft plans."""
-        rc, out = self.run_find(["plans", "--status-not", "draft", "-p"])
+        rc, out = self.run_find(["plans", "--status-not", "draft", "--paths"])
         self.assertEqual(rc, 0)
         lines = [line.strip() for line in out.splitlines() if line.strip()]
         self.assertEqual(len(lines), 1)
@@ -332,18 +336,20 @@ class TestFindFilters(unittest.TestCase):
 
     def test_17_find_all_status_not_accepted(self):
         """(17) find all --status-not filters across types without upfront enum refusal."""
-        rc, out = self.run_find(["all", "--status-not", "open", "-p"])
+        rc, out = self.run_find(["all", "--status-not", "open", "--paths"])
         self.assertEqual(rc, 0)
         self.assertNotIn("bkl001", out)
         self.assertIn("bkl002", out)
 
         # Enum-less types in 'all' disable upfront validation for --status-not as well
-        rc_bogus, out_bogus = self.run_find(["all", "--status-not", "bogusvalue", "-p"])
+        rc_bogus, out_bogus = self.run_find(
+            ["all", "--status-not", "bogusvalue", "--paths"]
+        )
         self.assertEqual(rc_bogus, 0)
 
     def test_18_find_walkthroughs_status_not_accepted(self):
         """(18) find walkthroughs --status-not anything is accepted (exit 0) and returns rows."""
-        rc, out = self.run_find(["walkthroughs", "--status-not", "anything", "-p"])
+        rc, out = self.run_find(["walkthroughs", "--status-not", "anything", "--paths"])
         self.assertEqual(rc, 0)
         lines = [line.strip() for line in out.splitlines() if line.strip()]
         self.assertEqual(len(lines), 1)

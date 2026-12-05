@@ -17,6 +17,8 @@ from contextlib import redirect_stderr, redirect_stdout
 from datetime import date
 from pathlib import Path
 
+import pytest
+
 from agent_workflows import cli
 from tests.record_builder import RecordBuilder
 
@@ -442,3 +444,71 @@ def test_e05_guard_foreign_type_path_refuses(tmp_path: Path):
     assert rc != 0
     assert "plans verb cannot act on" in out
     assert "it is not inside the plans records tree" in out
+
+
+@pytest.mark.core
+class TestArchiveNormalizedSelectors:
+    """Covers mnlaoa E-03 / V-03 for aw archive: -s/-d narrow preview and --apply only moves matching files."""
+
+    def test_archive_preview_and_apply_narrowed_by_status_and_date(
+        self, tmp_path: Path
+    ) -> None:
+        repo = _init_repo(tmp_path)
+        rb = RecordBuilder(repo)
+        p_exec_2025 = rb.plan(
+            id6="ar0001",
+            title="Executed 2025",
+            when="2025-05-10",
+            set="arset",
+            order=1,
+            status="executed",
+            disposition="executed",
+            slug="exec-old",
+            author="test",
+            body="## Goal\n\nOld executed plan.",
+        )
+        p_sup_2026 = rb.plan(
+            id6="ar0002",
+            title="Superseded 2026",
+            when="2026-07-01",
+            set="arset",
+            order=2,
+            status="superseded",
+            disposition="superseded",
+            slug="sup-new",
+            author="test",
+            body="## Goal\n\nNew superseded plan.",
+        )
+        assert isinstance(p_exec_2025, Path) and isinstance(p_sup_2026, Path)
+
+        # Preview narrowed by -d 2025 shows only ar0001
+        rc, out, _ = _run_archive("plans", "arset", "-d", "2025", "--dir", str(repo))
+        assert rc == 0
+        assert p_exec_2025.name in out
+        assert p_sup_2026.name not in out
+
+        # --apply narrowed by -s executed -d 2025 moves ONLY ar0001 and leaves ar0002 untouched
+        rc_a, out_a, _ = _run_archive(
+            "plans",
+            "arset",
+            "-s",
+            "executed",
+            "-d",
+            "2025",
+            "--apply",
+            "--no-commit",
+            "--dir",
+            str(repo),
+        )
+        assert rc_a == 0
+        assert not p_exec_2025.exists()
+        assert (
+            repo
+            / ".aw"
+            / "records"
+            / "plans"
+            / "executed"
+            / "202505"
+            / p_exec_2025.name
+        ).exists()
+        assert p_sup_2026.exists()

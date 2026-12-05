@@ -523,3 +523,90 @@ def test_guard_multi_match_refusal_and_force_f15(
     assert parsed_renamed is not None
     assert parsed_renamed.group("id6") == "m11111"
     assert parsed_renamed.group("slug") == "renamed-multi"
+
+
+@pytest.mark.core
+class TestPlansRenameAndGroupSelectorNarrowing:
+    """Covers mnlaoa E-08 / V-08 for plans rename/group narrowing with -s, --sid, -d."""
+
+    def test_plans_group_and_rename_narrowed_by_status_sid_and_date(
+        self, tmp_path: Path
+    ) -> None:
+        import json
+
+        subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+        subprocess.run(["git", "config", "user.name", "Test"], cwd=tmp_path, check=True)
+        subprocess.run(
+            ["git", "config", "user.email", "t@e.com"], cwd=tmp_path, check=True
+        )
+        rb = RecordBuilder(tmp_path)
+        p_draft_2026 = rb.plan(
+            title="Draft 2026",
+            when="2026-11-20",
+            plan_role="child",
+            id6="ps0001",
+            set="psset",
+            order=1,
+            slug="draft-new",
+            status="draft",
+        )
+        p_app_2025 = rb.plan(
+            title="Approved 2025",
+            when="2025-08-10",
+            plan_role="child",
+            id6="ps0002",
+            set="psset",
+            order=2,
+            slug="app-old",
+            status="approved",
+        )
+        assert isinstance(p_draft_2026, Path) and isinstance(p_app_2025, Path)
+        subprocess.run(["git", "add", "."], cwd=tmp_path, check=True)
+        subprocess.run(["git", "commit", "-qm", "init"], cwd=tmp_path, check=True)
+
+        # Preview with -s draft --sid psset -d 2026 shows only ps0001 and keeps --date 2026 in next_action
+        rc_prev, out_prev = run_aw(
+            tmp_path,
+            "rename",
+            "plans",
+            "psset",
+            "-s",
+            "draft",
+            "--sid",
+            "psset",
+            "-d",
+            "2026",
+            "--slug",
+            "narrowed-slug",
+            "--json",
+        )
+        assert rc_prev == 0, out_prev
+        payload = json.loads(out_prev)
+        changes = payload.get("changes", [])
+        assert len(changes) == 1
+        assert "ps0001" in changes[0].get("location", "") or "ps0001" in str(changes)
+        next_cmds = [a.get("command", "") for a in payload.get("next_actions", [])]
+        assert any(
+            ("--date 2026" in c or "-d 2026" in c) and "--apply" in c for c in next_cmds
+        ), next_cmds
+
+        # Apply rename with -s draft -d 2026 renames ONLY ps0001; ps0002 stays untouched
+        rc_app, out_app = run_aw(
+            tmp_path,
+            "rename",
+            "plans",
+            "psset",
+            "-s",
+            "draft",
+            "-d",
+            "2026",
+            "--slug",
+            "narrowed-slug",
+            "--apply",
+            "--no-commit",
+        )
+        assert rc_app == 0, out_app
+        assert not p_draft_2026.exists()
+        assert p_app_2025.exists()
+        plans_dir = tmp_path / ".aw" / "records" / "plans" / "pending"
+        assert len(list(plans_dir.glob("*ps0001-narrowed-slug*"))) == 1

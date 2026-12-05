@@ -14,6 +14,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 from agent_workflows import agent_schema, cli, command_surface
 from tests import conformance_matrix
 from tests.record_builder import RecordBuilder
@@ -330,6 +332,74 @@ class CliShowCommandTests(unittest.TestCase):
         self.assertEqual(rc_c, 2)
         self.assertEqual(out_c, "")
         self.assertIn("conflicting output format flags", err_c)
+
+
+@pytest.mark.core
+class ShowNormalizedSelectorsTests(unittest.TestCase):
+    """Covers mnlaoa E-03 / V-03 for aw show: -s, --sid, and filtered-to-empty != no-artifact refusal."""
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.mkdtemp(prefix="aw_show_sel_")
+        self.repo = Path(self.tmp)
+        rb = RecordBuilder(self.repo)
+        rb.plan(
+            id6="sh0001",
+            title="Show One",
+            when="2026-11-20",
+            set_name="shset",
+            order=1,
+            slug="show-one",
+            status="approved",
+            body="BODY_SHOW_ONE\n",
+        )
+        rb.plan(
+            id6="sh0002",
+            title="Show Two",
+            when="2026-11-21",
+            set_name="shset",
+            order=2,
+            slug="show-two",
+            status="draft",
+            body="BODY_SHOW_TWO\n",
+        )
+
+    def tearDown(self) -> None:
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _run(self, argv: list[str]) -> tuple[int, str, str]:
+        out_buf = io.StringIO()
+        err_buf = io.StringIO()
+        with patch("sys.stdout", out_buf), patch("sys.stderr", err_buf):
+            rc = cli.main(["show", *argv, "--dir", str(self.repo)])
+        return rc, out_buf.getvalue(), err_buf.getvalue()
+
+    def test_show_narrows_with_status_and_sid_and_filtered_empty_is_exit_0(
+        self,
+    ) -> None:
+        # Narrowing a set token with -s approved shows only sh0001
+        rc, out, _ = self._run(["shset", "-s", "approved"])
+        self.assertEqual(rc, 0)
+        self.assertIn("BODY_SHOW_ONE", out)
+        self.assertNotIn("BODY_SHOW_TWO", out)
+
+        # Narrowing a status token with --sid shset shows sh0001
+        rc, out, _ = self._run(["approved", "--sid", "shset"])
+        self.assertEqual(rc, 0)
+        self.assertIn("BODY_SHOW_ONE", out)
+
+        # Token matched sh0001, but -s executed removes all hits -> exit 0 empty result naming filter (NOT exit 2 refusal)
+        rc, out, err = self._run(["sh0001", "-s", "executed"])
+        self.assertEqual(rc, 0)
+        self.assertIn("selector filters", out)
+        self.assertIn("--status executed", out)
+        self.assertNotIn("no artifact matched", err)
+
+        rc_j, out_j, _ = self._run(["sh0001", "-s", "executed", "--json"])
+        self.assertEqual(rc_j, 0)
+        data = json.loads(out_j)
+        self.assertEqual(data["status"], "clean")
+        self.assertEqual(data["data"]["matches"], [])
+        self.assertIn("--status executed", data["data"]["filters"]["selector_filters"])
 
 
 if __name__ == "__main__":

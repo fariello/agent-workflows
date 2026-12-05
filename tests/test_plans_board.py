@@ -14,6 +14,8 @@ import unittest.mock
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import pytest
+
 from agent_workflows import cli
 from agent_workflows import plans as plans_mod
 from agent_workflows.term import Term
@@ -269,6 +271,78 @@ class BoardCliFilterTests(unittest.TestCase):
                     ]
                 )
             self.assertEqual(rc_bad, 2)
+
+
+@pytest.mark.core
+class BoardNormalizedSelectorsTests(unittest.TestCase):
+    """Covers mnlaoa E-03 / V-03 for aw ipd board: -s approved, -S executed, --status bogus exit 2."""
+
+    def test_ipd_board_normalized_selectors(self) -> None:
+        with TemporaryDirectory() as td:
+            root = Path(td)
+            rb = RecordBuilder(root)
+            rb.plan(
+                id6="bd0001",
+                set_name="balpha",
+                order=1,
+                slug="app-high",
+                status="approved",
+                priority="high",
+                when="2026-11-20",
+            )
+            rb.plan(
+                id6="bd0002",
+                set_name="bbeta",
+                order=1,
+                slug="draft-low",
+                status="draft",
+                priority="low",
+                when="2025-10-05",
+            )
+            rb.plan(
+                id6="bd0003",
+                set_name="balpha",
+                order=2,
+                slug="exec-plan",
+                status="executed",
+                disposition="executed",
+                priority="medium",
+                when="2026-11-22",
+            )
+
+            def _board(*extra: str) -> tuple[int, str]:
+                buf = io.StringIO()
+                with unittest.mock.patch("sys.stdout", buf):
+                    rc = cli.main(
+                        ["ipd", "board", "--dir", str(root), "--json", *extra]
+                    )
+                return rc, buf.getvalue()
+
+            # -s approved selects only bd0001
+            rc, out = _board("-s", "approved")
+            self.assertEqual(rc, 0)
+            paths = [p["path"] for p in json.loads(out)["data"]["plans"]]
+            self.assertEqual(len(paths), 1)
+            self.assertIn("bd0001", paths[0])
+
+            # -S executed excludes bd0003
+            rc, out = _board("-S", "executed")
+            self.assertEqual(rc, 0)
+            paths = [p["path"] for p in json.loads(out)["data"]["plans"]]
+            self.assertEqual(len(paths), 2)
+            self.assertFalse(any("bd0003" in p for p in paths))
+
+            # Additional selector dimension (-p high / --sid balpha / -d 2026)
+            rc, out = _board("-p", "high", "--sid", "balpha", "-d", "2026")
+            self.assertEqual(rc, 0)
+            paths = [p["path"] for p in json.loads(out)["data"]["plans"]]
+            self.assertEqual(len(paths), 1)
+            self.assertIn("bd0001", paths[0])
+
+            # --status bogus exits 2 with Unrecognized --status message
+            rc_bad, out_bad = _board("--status", "bogus")
+            self.assertEqual(rc_bad, 2)
+            self.assertIn("Unrecognized --status", json.loads(out_bad)["summary"])
 
 
 if __name__ == "__main__":

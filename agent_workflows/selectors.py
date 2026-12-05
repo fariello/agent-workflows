@@ -1096,7 +1096,9 @@ def _resolve_selector_meta_context(
     return ctx, records_root, scan_repo, has_tree
 
 
-def _cached_states_by_path(repo_root: Path, record_type: str) -> Dict[Path, Any]:
+def _cached_states_by_path(
+    repo_root: Path, record_type: str, *, include_fields: bool = False
+) -> Dict[Path, Any]:
     """Query `artifact_meta` for cached states keyed by resolved Path."""
     meta_t = _META_TYPE_FOR_RECORD.get(record_type)
     if meta_t is None or record_type == "reviews":
@@ -1118,7 +1120,11 @@ def _cached_states_by_path(repo_root: Path, record_type: str) -> Dict[Path, Any]
         # one record type. Returning {} lets resolve() use bounded header reads over this type's
         # candidate paths only.
         return {}
-    filters: Dict[str, Any] = {"project_context": ctx, "type": meta_t}
+    filters: Dict[str, Any] = {
+        "project_context": ctx,
+        "type": meta_t,
+        "include_fields": include_fields,
+    }
     with _meta.ephemeral_if_uninitialized():
         res = _meta.query(**filters)
     records_root_res = records_root.resolve()
@@ -2375,7 +2381,18 @@ def matches_status(it: Any, status_filters: Collection[str]) -> bool:
         ac.replace("_", "-"),
         ac.replace("-", "_"),
     )
-    return any(c in status_filters for c in candidates)
+    if any(c in status_filters for c in candidates):
+        return True
+    tree = (getattr(it, "tree", None) or "").lower()
+    if tree == "research" and ns:
+        from agent_workflows import research_contract as _rc
+
+        norm_ns = (_rc.normalize_status(ns).value or ns).lower()
+        for tok in status_filters:
+            norm_tok = (_rc.normalize_status(tok).value or tok).lower()
+            if norm_ns == norm_tok:
+                return True
+    return False
 
 
 def matches_priority(it: Any, priority_filters: Collection[str]) -> bool:
@@ -2648,18 +2665,25 @@ def add_selector_args(
     *,
     include_types: bool = True,
     allow_set_alias: bool = True,
+    dest_prefix: str = "",
 ) -> None:
     """Register the uniform artifact-selector flags (spec `ogd2nv` R-02) on ``parser``.
 
     Single-dash multi-letter forms (`-sid`, `-nsid`, `-mtime`, `-ctime`, `-nmtime`, `-nctime`) and
     `--<field>-not` aliases are accepted by argparse but suppressed from `--help`.
+
+    When ``dest_prefix`` is non-empty, every registered ``dest`` is prefixed with ``dest_prefix``
+    (for example ``sel_status``, ``sel_priority``, ``sel_date``) so mutation verbs do not let
+    selector filter values collide with write-target attributes on the parsed namespace.
     """
+    pfx = dest_prefix
+
     if include_types:
         parser.add_argument(
             "-t",
             "--type",
             "--tree",
-            dest="types",
+            dest=f"{pfx}types",
             action="append",
             default=None,
             metavar="TYPE",
@@ -2668,7 +2692,7 @@ def add_selector_args(
         parser.add_argument(
             "-T",
             "--not-type",
-            dest="not_types",
+            dest=f"{pfx}not_types",
             action="append",
             default=None,
             metavar="TYPE",
@@ -2676,7 +2700,7 @@ def add_selector_args(
         )
         parser.add_argument(
             "--type-not",
-            dest="not_types",
+            dest=f"{pfx}not_types",
             action="append",
             default=argparse.SUPPRESS,
             help=argparse.SUPPRESS,
@@ -2685,7 +2709,7 @@ def add_selector_args(
     parser.add_argument(
         "-s",
         "--status",
-        dest="status",
+        dest=f"{pfx}status",
         action="append",
         default=None,
         metavar="STATUS",
@@ -2694,7 +2718,7 @@ def add_selector_args(
     parser.add_argument(
         "-S",
         "--not-status",
-        dest="not_status",
+        dest=f"{pfx}not_status",
         action="append",
         default=None,
         metavar="STATUS",
@@ -2702,7 +2726,7 @@ def add_selector_args(
     )
     parser.add_argument(
         "--status-not",
-        dest="not_status",
+        dest=f"{pfx}not_status",
         action="append",
         default=argparse.SUPPRESS,
         help=argparse.SUPPRESS,
@@ -2711,7 +2735,7 @@ def add_selector_args(
     parser.add_argument(
         "-p",
         "--priority",
-        dest="priority",
+        dest=f"{pfx}priority",
         action="append",
         default=None,
         metavar="PRIORITY",
@@ -2720,7 +2744,7 @@ def add_selector_args(
     parser.add_argument(
         "-P",
         "--not-priority",
-        dest="not_priority",
+        dest=f"{pfx}not_priority",
         action="append",
         default=None,
         metavar="PRIORITY",
@@ -2728,7 +2752,7 @@ def add_selector_args(
     )
     parser.add_argument(
         "--priority-not",
-        dest="not_priority",
+        dest=f"{pfx}not_priority",
         action="append",
         default=argparse.SUPPRESS,
         help=argparse.SUPPRESS,
@@ -2737,7 +2761,7 @@ def add_selector_args(
     parser.add_argument(
         "-r",
         "--readiness",
-        dest="readiness",
+        dest=f"{pfx}readiness",
         action="append",
         default=None,
         metavar="READINESS",
@@ -2746,7 +2770,7 @@ def add_selector_args(
     parser.add_argument(
         "-R",
         "--not-readiness",
-        dest="not_readiness",
+        dest=f"{pfx}not_readiness",
         action="append",
         default=None,
         metavar="READINESS",
@@ -2754,7 +2778,7 @@ def add_selector_args(
     )
     parser.add_argument(
         "--readiness-not",
-        dest="not_readiness",
+        dest=f"{pfx}not_readiness",
         action="append",
         default=argparse.SUPPRESS,
         help=argparse.SUPPRESS,
@@ -2765,7 +2789,7 @@ def add_selector_args(
     )
     parser.add_argument(
         *set_flags,
-        dest="set_id",
+        dest=f"{pfx}set_id",
         action="append",
         default=None,
         metavar="SET_ID",
@@ -2773,7 +2797,7 @@ def add_selector_args(
     )
     parser.add_argument(
         "-sid",
-        dest="set_id",
+        dest=f"{pfx}set_id",
         action="append",
         default=argparse.SUPPRESS,
         help=argparse.SUPPRESS,
@@ -2781,7 +2805,7 @@ def add_selector_args(
     parser.add_argument(
         "--not-set-id",
         "--nsid",
-        dest="not_set_id",
+        dest=f"{pfx}not_set_id",
         action="append",
         default=None,
         metavar="SET_ID",
@@ -2790,7 +2814,7 @@ def add_selector_args(
     parser.add_argument(
         "--set-id-not",
         "-nsid",
-        dest="not_set_id",
+        dest=f"{pfx}not_set_id",
         action="append",
         default=argparse.SUPPRESS,
         help=argparse.SUPPRESS,
@@ -2799,7 +2823,7 @@ def add_selector_args(
     parser.add_argument(
         "-d",
         "--date",
-        dest="date",
+        dest=f"{pfx}date",
         action="append",
         default=None,
         metavar="EXPR",
@@ -2811,7 +2835,7 @@ def add_selector_args(
     parser.add_argument(
         "-D",
         "--not-date",
-        dest="not_date",
+        dest=f"{pfx}not_date",
         action="append",
         default=None,
         metavar="EXPR",
@@ -2819,7 +2843,7 @@ def add_selector_args(
     )
     parser.add_argument(
         "--date-not",
-        dest="not_date",
+        dest=f"{pfx}not_date",
         action="append",
         default=argparse.SUPPRESS,
         help=argparse.SUPPRESS,
@@ -2828,7 +2852,7 @@ def add_selector_args(
     parser.add_argument(
         "--modified-time",
         "--mtime",
-        dest="mtime",
+        dest=f"{pfx}mtime",
         action="append",
         default=None,
         metavar="EXPR",
@@ -2840,7 +2864,7 @@ def add_selector_args(
     )
     parser.add_argument(
         "-mtime",
-        dest="mtime",
+        dest=f"{pfx}mtime",
         action="append",
         default=argparse.SUPPRESS,
         help=argparse.SUPPRESS,
@@ -2848,7 +2872,7 @@ def add_selector_args(
     parser.add_argument(
         "--not-modified-time",
         "--not-mtime",
-        dest="not_mtime",
+        dest=f"{pfx}not_mtime",
         action="append",
         default=None,
         metavar="EXPR",
@@ -2860,7 +2884,7 @@ def add_selector_args(
     parser.add_argument(
         "--mtime-not",
         "-nmtime",
-        dest="not_mtime",
+        dest=f"{pfx}not_mtime",
         action="append",
         default=argparse.SUPPRESS,
         help=argparse.SUPPRESS,
@@ -2869,7 +2893,7 @@ def add_selector_args(
     parser.add_argument(
         "--created-time",
         "--ctime",
-        dest="ctime",
+        dest=f"{pfx}ctime",
         action="append",
         default=None,
         metavar="EXPR",
@@ -2881,7 +2905,7 @@ def add_selector_args(
     )
     parser.add_argument(
         "-ctime",
-        dest="ctime",
+        dest=f"{pfx}ctime",
         action="append",
         default=argparse.SUPPRESS,
         help=argparse.SUPPRESS,
@@ -2889,7 +2913,7 @@ def add_selector_args(
     parser.add_argument(
         "--not-created-time",
         "--not-ctime",
-        dest="not_ctime",
+        dest=f"{pfx}not_ctime",
         action="append",
         default=None,
         metavar="EXPR",
@@ -2901,7 +2925,7 @@ def add_selector_args(
     parser.add_argument(
         "--ctime-not",
         "-nctime",
-        dest="not_ctime",
+        dest=f"{pfx}not_ctime",
         action="append",
         default=argparse.SUPPRESS,
         help=argparse.SUPPRESS,
@@ -2928,59 +2952,100 @@ def _split_expr_tokens(raw_values: Any) -> List[str]:
     return out
 
 
-def parse_selector_namespace(args: Any, *, include_types: bool = True) -> SelectorSpec:
+_CANONICAL_SELECTOR_FLAGS: Tuple[Tuple[str, str, bool], ...] = (
+    ("types", "--type", True),
+    ("not_types", "--not-type", True),
+    ("status", "--status", False),
+    ("not_status", "--not-status", False),
+    ("priority", "--priority", False),
+    ("not_priority", "--not-priority", False),
+    ("readiness", "--readiness", False),
+    ("not_readiness", "--not-readiness", False),
+    ("set_id", "--set-id", False),
+    ("not_set_id", "--not-set-id", False),
+    ("date", "--date", False),
+    ("not_date", "--not-date", False),
+    ("mtime", "--modified-time", False),
+    ("not_mtime", "--not-modified-time", False),
+    ("ctime", "--created-time", False),
+    ("not_ctime", "--not-created-time", False),
+)
+
+
+def selector_cli_args(
+    args: Any, *, include_types: bool = True, dest_prefix: str = ""
+) -> List[str]:
+    """Return canonical long-form CLI flag/value pairs for every populated selector attribute."""
+    out: List[str] = []
+    for attr_name, flag, is_type_field in _CANONICAL_SELECTOR_FLAGS:
+        if is_type_field and not include_types:
+            continue
+        raw = getattr(args, f"{dest_prefix}{attr_name}", None)
+        if raw is None and attr_name == "not_status" and not dest_prefix:
+            raw = getattr(args, "status_not", None)
+        if raw is None:
+            continue
+        vals: Sequence[Any] = [raw] if isinstance(raw, str) else raw
+        for v in vals:
+            if v is None:
+                continue
+            s = str(v).strip()
+            if s:
+                out.extend([flag, s])
+    return out
+
+
+def parse_selector_namespace(
+    args: Any, *, include_types: bool = True, dest_prefix: str = ""
+) -> SelectorSpec:
     """Build a normalized ``SelectorSpec`` from an ``argparse.Namespace`` (or any attribute object).
 
-    Reads every attribute with ``getattr(args, ..., None)``. When ``include_types`` is False,
-    ``args.types`` and ``args.not_types`` are ignored so callers with their own ``--type`` option
-    do not leak values into ``SelectorSpec``. Propagates ``ValueError`` from date/time parsing
-    unchanged.
+    Reads every attribute with ``getattr(args, f"{dest_prefix}...", None)``. When ``include_types``
+    is False, ``types`` and ``not_types`` are ignored so callers with their own ``--type`` option
+    do not leak values into ``SelectorSpec``. When ``dest_prefix`` is empty and ``not_status`` is
+    unset, also honors legacy ``getattr(args, "status_not", None)``. Propagates ``ValueError``
+    from date/time parsing unchanged.
     """
+    pfx = dest_prefix
+
+    def _get(name: str) -> Any:
+        return getattr(args, f"{pfx}{name}", None)
+
     types_val = (
-        frozenset(parse_type_filters(getattr(args, "types", None)))
-        if include_types
-        else frozenset()
+        frozenset(parse_type_filters(_get("types"))) if include_types else frozenset()
     )
     not_types_val = (
-        frozenset(parse_type_filters(getattr(args, "not_types", None)))
+        frozenset(parse_type_filters(_get("not_types")))
         if include_types
         else frozenset()
     )
-    statuses_val = frozenset(parse_status_filters(getattr(args, "status", None)))
-    not_statuses_val = frozenset(
-        parse_status_filters(getattr(args, "not_status", None))
-    )
-    priorities_val = frozenset(parse_priority_filters(getattr(args, "priority", None)))
-    not_priorities_val = frozenset(
-        parse_priority_filters(getattr(args, "not_priority", None))
-    )
-    readiness_val = frozenset(parse_readiness_filters(getattr(args, "readiness", None)))
-    not_readiness_val = frozenset(
-        parse_readiness_filters(getattr(args, "not_readiness", None))
-    )
-    set_ids_val = frozenset(parse_filter_tokens(getattr(args, "set_id", None)))
-    not_set_ids_val = frozenset(parse_filter_tokens(getattr(args, "not_set_id", None)))
+    statuses_val = frozenset(parse_status_filters(_get("status")))
+    raw_not_status = _get("not_status")
+    if raw_not_status is None and not pfx:
+        raw_not_status = getattr(args, "status_not", None)
+    not_statuses_val = frozenset(parse_status_filters(raw_not_status))
+    priorities_val = frozenset(parse_priority_filters(_get("priority")))
+    not_priorities_val = frozenset(parse_priority_filters(_get("not_priority")))
+    readiness_val = frozenset(parse_readiness_filters(_get("readiness")))
+    not_readiness_val = frozenset(parse_readiness_filters(_get("not_readiness")))
+    set_ids_val = frozenset(parse_filter_tokens(_get("set_id")))
+    not_set_ids_val = frozenset(parse_filter_tokens(_get("not_set_id")))
 
-    dates_val = tuple(
-        parse_date_expr(tok) for tok in _split_expr_tokens(getattr(args, "date", None))
-    )
+    dates_val = tuple(parse_date_expr(tok) for tok in _split_expr_tokens(_get("date")))
     not_dates_val = tuple(
-        parse_date_expr(tok)
-        for tok in _split_expr_tokens(getattr(args, "not_date", None))
+        parse_date_expr(tok) for tok in _split_expr_tokens(_get("not_date"))
     )
     mtimes_val = tuple(
-        parse_time_expr(tok) for tok in _split_expr_tokens(getattr(args, "mtime", None))
+        parse_time_expr(tok) for tok in _split_expr_tokens(_get("mtime"))
     )
     not_mtimes_val = tuple(
-        parse_time_expr(tok)
-        for tok in _split_expr_tokens(getattr(args, "not_mtime", None))
+        parse_time_expr(tok) for tok in _split_expr_tokens(_get("not_mtime"))
     )
     ctimes_val = tuple(
-        parse_time_expr(tok) for tok in _split_expr_tokens(getattr(args, "ctime", None))
+        parse_time_expr(tok) for tok in _split_expr_tokens(_get("ctime"))
     )
     not_ctimes_val = tuple(
-        parse_time_expr(tok)
-        for tok in _split_expr_tokens(getattr(args, "not_ctime", None))
+        parse_time_expr(tok) for tok in _split_expr_tokens(_get("not_ctime"))
     )
 
     return SelectorSpec(
@@ -3454,6 +3519,10 @@ def filter_records(
         if needs_name_fields:
             rec_path = str(getattr(rec, "path", "") or "")
             set_id, fname_date = _extract_set_id_and_filename_date(rec_path)
+            if not set_id:
+                meta_set = getattr(rec, "set_id", None)
+                if isinstance(meta_set, str) and meta_set.strip():
+                    set_id = _first_set_token(meta_set)
             set_norm = (set_id or "").lower()
             if spec.set_ids and (not set_norm or set_norm not in spec.set_ids):
                 continue
@@ -3495,5 +3564,254 @@ def filter_records(
                     continue
 
         out.append(rec)
+
+    return out
+
+
+_RECORD_TYPE_FOR_META: Dict[str, str] = {
+    meta_t: rec_t for rec_t, meta_t in _META_TYPE_FOR_RECORD.items()
+}
+_RECORD_TYPE_FOR_META["review"] = "reviews"
+_RECORD_TYPE_FOR_META["comm"] = "comms"
+
+
+@dataclass(frozen=True)
+class SelectorRecord:
+    """Lightweight per-path artifact record carrying the fields ``filter_records`` reads."""
+
+    id: Optional[str]
+    path: str
+    tree: Optional[str]
+    native_status: Optional[str]
+    attention_class: Optional[str]
+    priority: Optional[str]
+    readiness: Optional[str]
+    set_id: Optional[str] = None
+    source_path: Optional[Path] = None
+
+
+def _infer_tree_from_path(path: Path, rel_posix: str) -> Optional[str]:
+    """Infer canonical record tree name from filename facet or records directory segment."""
+    name = path.name
+    for rec_type, facet in _naming.TYPE_FACET.items():
+        if name.endswith(f".{facet}.md"):
+            return TYPE_ALIASES.get(rec_type, rec_type)
+    if name.endswith(".review.md"):
+        return "reviews"
+
+    parts = [p for p in rel_posix.replace("\\", "/").split("/") if p]
+    for i, part in enumerate(parts):
+        if part in ("records", ".agents", ".aw") and i + 1 < len(parts):
+            nxt = parts[i + 1]
+            if nxt == "records" and i + 2 < len(parts):
+                nxt = parts[i + 2]
+            if nxt in TYPE_ALIASES:
+                return TYPE_ALIASES[nxt]
+            if nxt in ("reviews", "other"):
+                return nxt
+            if nxt == "docs" and i + 2 < len(parts):
+                doc_part = parts[i + 2]
+                if doc_part in TYPE_ALIASES:
+                    return TYPE_ALIASES[doc_part]
+    return None
+
+
+def _optional_str(value: Any) -> Optional[str]:
+    if value is None:
+        return None
+    s = str(value).strip()
+    return s or None
+
+
+def selector_records(
+    repo_root: Path, paths: Sequence[Path | str]
+) -> List[SelectorRecord]:
+    """Build ``SelectorRecord`` entries for ``paths`` without a whole-tree ``attention.scan``.
+
+    Under ``metadata_schema: 2``, reads log/index state first (from cached metadata states or
+    ``.aw/records/meta/<id6>.jsonl`` via ``artifact_meta.read``) so fields stored in the metadata
+    log (``priority``, ``readiness``, ``set_id``) are populated even when the markdown body carries
+    only the two-key YAML mirror. Falls back to ``artifact_meta.read_text`` for legacy
+    inline-metadata records without a metadata log.
+    """
+    if not paths:
+        return []
+
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import attention_contract as _ac
+
+    root_path = Path(repo_root)
+    try:
+        repo_root_res = root_path.resolve()
+    except OSError:
+        repo_root_res = root_path
+
+    ctx: Any = None
+    records_root: Optional[Path] = None
+    has_tree = False
+    try:
+        ctx, records_root, _scan_repo, has_tree = _resolve_selector_meta_context(
+            root_path
+        )
+    except Exception:
+        has_tree = False
+
+    records_root_res: Optional[Path] = None
+    if records_root is not None:
+        try:
+            records_root_res = records_root.resolve()
+        except OSError:
+            records_root_res = records_root
+
+    meta_dir_exists = records_root is not None and (records_root / "meta").is_dir()
+    state_has_db = (
+        ctx is not None and (Path(ctx.logical_roots["state"]) / "index.db").exists()
+    )
+    use_cached_batch = (
+        has_tree
+        and (state_has_db or bool(_meta._SCAN_ONCE_CONNS.get()) or len(paths) > 8)
+        and (state_has_db or meta_dir_exists or bool(_meta._SCAN_ONCE_CONNS.get()))
+    )
+
+    prepared: List[Tuple[Path, Path, str, Optional[str]]] = []
+    trees_seen: set[str] = set()
+    for raw_p in paths:
+        orig_p = raw_p if isinstance(raw_p, Path) else Path(raw_p)
+        if orig_p.is_absolute():
+            phys_p = orig_p
+        else:
+            cand = root_path / orig_p
+            phys_p = (
+                cand
+                if cand.exists()
+                else _resolve_physical_path(root_path, records_root, str(raw_p))
+            )
+        rel_posix = _path_to_rel_posix(
+            orig_p, root_path, repo_root_res, records_root, records_root_res
+        )
+        inferred_tree = _infer_tree_from_path(phys_p, rel_posix)
+        prepared.append((orig_p, phys_p, rel_posix, inferred_tree))
+        if inferred_tree and inferred_tree in _META_TYPE_FOR_RECORD:
+            trees_seen.add(inferred_tree)
+
+    cached_by_tree: Dict[str, Dict[Path, Any]] = {}
+    if use_cached_batch:
+        for rt in trees_seen:
+            try:
+                cached_by_tree[rt] = _cached_states_by_path(
+                    root_path, rt, include_fields=True
+                )
+            except Exception:
+                cached_by_tree[rt] = {}
+
+    out: List[SelectorRecord] = []
+    for orig_p, phys_p, rel_posix, inferred_tree in prepared:
+        st: Any = None
+        if inferred_tree and inferred_tree in cached_by_tree:
+            by_path = cached_by_tree[inferred_tree]
+            st = by_path.get(phys_p)
+            if st is None:
+                with contextlib.suppress(OSError):
+                    st = by_path.get(phys_p.resolve())
+
+        hdr: Optional[str] = None
+        if st is None:
+            hdr = _read_header(phys_p)
+            if hdr is not None:
+                clean_hdr = hdr.lstrip("\ufeff")
+                mirror_id = _meta.read_mirror_id6(clean_hdr)
+                if (
+                    mirror_id
+                    and meta_dir_exists
+                    and records_root is not None
+                    and ctx is not None
+                    and (records_root / "meta" / f"{mirror_id}.jsonl").is_file()
+                ):
+                    try:
+                        with _meta.ephemeral_if_uninitialized():
+                            st = _meta.read(mirror_id, project_context=ctx)
+                    except Exception:
+                        st = None
+                if st is None:
+                    meta_t = (
+                        _META_TYPE_FOR_RECORD.get(inferred_tree)
+                        if inferred_tree
+                        else None
+                    )
+                    st = _meta.read_text(
+                        _meta.metadata_region(clean_hdr), record_type=meta_t
+                    )
+
+        rec_id: Optional[str] = None
+        rec_tree: Optional[str] = inferred_tree
+        native_status: Optional[str] = None
+        priority: Optional[str] = None
+        readiness: Optional[str] = None
+        set_id: Optional[str] = None
+
+        if st is not None:
+            rec_id = _optional_str(getattr(st, "id6", None))
+            st_type = _optional_str(getattr(st, "type", None))
+            if st_type and st_type in _RECORD_TYPE_FOR_META:
+                rec_tree = _RECORD_TYPE_FOR_META[st_type]
+            raw_status = _optional_str(getattr(st, "status", None)) or _optional_str(
+                getattr(st, "legacy_raw_status", None)
+            )
+            if raw_status:
+                toks = raw_status.split()
+                native_status = toks[0] if toks else None
+            fields = getattr(st, "fields", None)
+            if isinstance(fields, dict):
+                priority = _optional_str(fields.get("priority"))
+                readiness = _optional_str(fields.get("readiness"))
+            set_id = _optional_str(getattr(st, "set_id", None))
+            if not set_id:
+                raw_set = _optional_str(getattr(st, "legacy_raw_set", None))
+                if raw_set:
+                    set_id = _first_set_token(raw_set)
+
+        if native_status is None and hdr is not None:
+            native_status = _read_status(hdr)
+        if native_status is None and rec_tree == "prompts":
+            for part in rel_posix.split("/"):
+                if part in (
+                    "pending",
+                    "executed",
+                    "superseded",
+                    "not-executed",
+                    "reusable",
+                ):
+                    native_status = part
+                    break
+        if rec_id is None and hdr is not None:
+            rec_id = _read_id(hdr)
+
+        att_class: Optional[str] = None
+        if rec_tree and native_status:
+            status_for_class = native_status
+            if rec_tree == "research":
+                from agent_workflows import research_contract as _rc
+
+                status_for_class = (
+                    _rc.normalize_status(native_status).value or native_status
+                )
+            try:
+                att_class = _ac.class_of(rec_tree, status_for_class)
+            except _ac.UnknownNativeStatus:
+                att_class = None
+
+        out.append(
+            SelectorRecord(
+                id=rec_id,
+                path=rel_posix,
+                tree=rec_tree,
+                native_status=native_status,
+                attention_class=att_class,
+                priority=priority,
+                readiness=readiness,
+                set_id=set_id,
+                source_path=orig_p,
+            )
+        )
 
     return out

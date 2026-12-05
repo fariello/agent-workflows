@@ -11,6 +11,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 from agent_workflows import cli
 from tests.record_builder import RecordBuilder
 
@@ -59,7 +61,7 @@ class CliFindResearchStatusTests(unittest.TestCase):
         buf = io.StringIO()
         with patch("sys.stdout", buf):
             rc = cli.main(
-                ["find", "research", "todo", "-p", "--dir", str(self.repo_root)]
+                ["find", "research", "todo", "--paths", "--dir", str(self.repo_root)]
             )
         self.assertEqual(rc, 0)
         output = buf.getvalue()
@@ -78,7 +80,9 @@ class CliFindResearchStatusTests(unittest.TestCase):
         rel = Path(self.repo_root).relative_to(self.temp_dir)
         buf = io.StringIO()
         with patch("sys.stdout", buf):
-            rc = cli.main(["find", "research", "todo", "-p", "--dir", str(link / rel)])
+            rc = cli.main(
+                ["find", "research", "todo", "--paths", "--dir", str(link / rel)]
+            )
         self.assertEqual(rc, 0)
         self.assertIn("rpt001", buf.getvalue())
 
@@ -150,7 +154,7 @@ class CliFindExitMatrixTests(unittest.TestCase):
         self.assertIn("zzzzzz", out_json)
 
         rc_paths, out_paths, err_paths = self._invoke(
-            ["plans", "zzzzzz", "-p"], self.repo_root
+            ["plans", "zzzzzz", "--paths"], self.repo_root
         )
         self.assertEqual(rc_paths, 2)
         self.assertEqual(out_paths, "")
@@ -175,7 +179,7 @@ class CliFindExitMatrixTests(unittest.TestCase):
         self.assertEqual(rc_b_json, 0)
 
         rc_b_paths, out_b_paths, err_b_paths = self._invoke(
-            ["plans", "reusable", "-p"], self.repo_root
+            ["plans", "reusable", "--paths"], self.repo_root
         )
         self.assertEqual(rc_b_paths, 0)
         self.assertEqual(out_b_paths, "")
@@ -189,7 +193,9 @@ class CliFindExitMatrixTests(unittest.TestCase):
         self.assertEqual(
             self._invoke(["plans", "pln001", "--json"], self.repo_root)[0], 0
         )
-        rc_c_p, out_c_p, _ = self._invoke(["plans", "pln001", "-p"], self.repo_root)
+        rc_c_p, out_c_p, _ = self._invoke(
+            ["plans", "pln001", "--paths"], self.repo_root
+        )
         self.assertEqual(rc_c_p, 0)
         self.assertIn("pln001", out_c_p)
 
@@ -197,7 +203,7 @@ class CliFindExitMatrixTests(unittest.TestCase):
         self.assertEqual(self._invoke(["plans"], self.empty_repo)[0], 0)
         self.assertEqual(self._invoke(["plans", "--agent"], self.empty_repo)[0], 0)
         self.assertEqual(self._invoke(["plans", "--json"], self.empty_repo)[0], 0)
-        self.assertEqual(self._invoke(["plans", "-p"], self.empty_repo)[0], 0)
+        self.assertEqual(self._invoke(["plans", "--paths"], self.empty_repo)[0], 0)
 
 
 class CliFindVocabularyAndMatchFactsTests(unittest.TestCase):
@@ -272,7 +278,7 @@ class CliFindVocabularyAndMatchFactsTests(unittest.TestCase):
 
         buf = io.StringIO()
         with patch("sys.stdout", buf):
-            rc = cli.main(["find", "bkl001", "-p", "--dir", str(self.repo_root)])
+            rc = cli.main(["find", "bkl001", "--paths", "--dir", str(self.repo_root)])
         self.assertEqual(rc, 0)
         self.assertIn("bkl001", buf.getvalue())
 
@@ -374,7 +380,7 @@ class CliFindRefusalSurfacesTests(unittest.TestCase):
         err_typo = io.StringIO()
         with patch("sys.stdout", buf_typo), patch("sys.stderr", err_typo):
             rc_typo = cli.main(
-                ["find", "plans", "zzzzzz", "-p", "--dir", str(self.repo_root)]
+                ["find", "plans", "zzzzzz", "--paths", "--dir", str(self.repo_root)]
             )
         self.assertEqual(rc_typo, 2)
         self.assertEqual(buf_typo.getvalue(), "")
@@ -385,7 +391,7 @@ class CliFindRefusalSurfacesTests(unittest.TestCase):
         err_vocab = io.StringIO()
         with patch("sys.stdout", buf_vocab), patch("sys.stderr", err_vocab):
             rc_vocab = cli.main(
-                ["find", "plans", "reusable", "-p", "--dir", str(self.repo_root)]
+                ["find", "plans", "reusable", "--paths", "--dir", str(self.repo_root)]
             )
         self.assertEqual(rc_vocab, 0)
         self.assertEqual(buf_vocab.getvalue(), "")
@@ -395,10 +401,125 @@ class CliFindRefusalSurfacesTests(unittest.TestCase):
         buf_match = io.StringIO()
         with patch("sys.stdout", buf_match):
             rc_match = cli.main(
-                ["find", "plans", "pln001", "-p", "--dir", str(self.repo_root)]
+                ["find", "plans", "pln001", "--paths", "--dir", str(self.repo_root)]
             )
         self.assertEqual(rc_match, 0)
         self.assertIn("pln001", buf_match.getvalue())
+
+
+@pytest.mark.core
+class FindNormalizedSelectorsTests(unittest.TestCase):
+    """Covers mnlaoa E-06 / V-06: normalized selector flags on aw find, --paths, and -p priority."""
+
+    def setUp(self) -> None:
+        self.temp_dir = tempfile.mkdtemp(prefix="aw_test_find_sel_")
+        self.repo_root = Path(self.temp_dir)
+        rb = RecordBuilder(self.repo_root)
+        rb.plan(
+            id6="aaa111",
+            set_name="alpha",
+            order=1,
+            slug="high-go",
+            status="approved",
+            priority="high",
+            readiness="go",
+            when="2026-11-20",
+        )
+        rb.plan(
+            id6="bbb222",
+            set_name="beta",
+            order=1,
+            slug="low-draft",
+            status="draft",
+            priority="low",
+            readiness="no-go",
+            when="2025-10-05",
+        )
+        rb.plan(
+            id6="ccc333",
+            set_name="alpha",
+            order=2,
+            slug="done-plan",
+            status="executed",
+            disposition="executed",
+            priority="medium",
+            readiness="go",
+            when="2026-11-22",
+        )
+
+    def tearDown(self) -> None:
+        shutil.rmtree(self.temp_dir, ignore_errors=True)
+
+    def _find_paths(self, *argv: str) -> tuple[int, list[str], str]:
+        out_buf = io.StringIO()
+        err_buf = io.StringIO()
+        with patch("sys.stdout", out_buf), patch("sys.stderr", err_buf):
+            rc = cli.main(["find", *argv, "--paths", "--dir", str(self.repo_root)])
+        lines = [ln.strip() for ln in out_buf.getvalue().splitlines() if ln.strip()]
+        return rc, lines, err_buf.getvalue()
+
+    def test_find_selector_flags_and_paths_mode(self) -> None:
+        # -p high selects only aaa111
+        rc, paths, _ = self._find_paths("plans", "-p", "high")
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(paths), 1)
+        self.assertIn("aaa111", paths[0])
+
+        # -P low excludes bbb222
+        rc, paths, _ = self._find_paths("plans", "-P", "low")
+        self.assertEqual(rc, 0)
+        self.assertTrue(any("aaa111" in p for p in paths))
+        self.assertTrue(any("ccc333" in p for p in paths))
+        self.assertFalse(any("bbb222" in p for p in paths))
+
+        # -r go selects aaa111 and ccc333
+        rc, paths, _ = self._find_paths("plans", "-r", "go")
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(paths), 2)
+        self.assertFalse(any("bbb222" in p for p in paths))
+
+        # --sid and --set (compatibility alias) both select set alpha
+        for flag in ("--sid", "--set"):
+            rc, paths, _ = self._find_paths("plans", flag, "alpha")
+            self.assertEqual(rc, 0, flag)
+            self.assertEqual(len(paths), 2, flag)
+            self.assertFalse(any("bbb222" in p for p in paths), flag)
+
+        # Repeated -s a -s b selects both statuses
+        rc, paths, _ = self._find_paths("plans", "-s", "approved", "-s", "draft")
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(paths), 2)
+        self.assertFalse(any("ccc333" in p for p in paths))
+
+        # -S done excludes executed plan ccc333 (attention class 'done')
+        rc, paths, _ = self._find_paths("plans", "-S", "done")
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(paths), 2)
+        self.assertFalse(any("ccc333" in p for p in paths))
+
+        # -d 2026 selects 2026 plans only
+        rc, paths, _ = self._find_paths("plans", "-d", "2026")
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(paths), 2)
+        self.assertFalse(any("bbb222" in p for p in paths))
+
+        # Disjoint positional type + -t returns empty result (exit 0)
+        rc, paths, _ = self._find_paths("plans", "-t", "specs")
+        self.assertEqual(rc, 0)
+        self.assertEqual(paths, [])
+
+    def test_bare_dash_p_is_usage_error_not_paths_mode(self) -> None:
+        parser = cli._build_parser()
+        with patch("sys.stderr", io.StringIO()):
+            with self.assertRaises(SystemExit) as ctx_err:
+                parser.parse_args(["find", "plans", "-p"])
+        self.assertEqual(ctx_err.exception.code, 2)
+
+        # Invalid date expression exits 2 naming the offending token
+        rc, paths, err = self._find_paths("plans", "-d", "2026-99-99")
+        self.assertEqual(rc, 2)
+        self.assertEqual(paths, [])
+        self.assertIn("2026-99-99", err)
 
 
 if __name__ == "__main__":

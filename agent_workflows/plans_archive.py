@@ -385,6 +385,16 @@ def _dirs(args: argparse.Namespace) -> Tuple[Path, Path]:
 
 
 def run_archive(args: argparse.Namespace) -> int:
+    from agent_workflows import selectors as _sel
+
+    try:
+        selector_spec = _sel.parse_selector_namespace(args, dest_prefix="sel_")
+    except ValueError as exc:
+        from agent_workflows.term import Term
+
+        Term().status("fail", f"aw archive: {exc}")
+        return 2
+
     repo_root, plans_dir = _dirs(args)
     target = getattr(args, "target", None)
     apply = getattr(args, "apply", False)
@@ -413,6 +423,22 @@ def run_archive(args: argparse.Namespace) -> int:
                 ),
             )
             return 2
+        if not selector_spec.is_empty:
+            recs = _sel.selector_records(repo_root, paths)
+            kept = _sel.filter_records(recs, selector_spec, repo_root=repo_root)
+            paths = [r.source_path for r in kept if r.source_path is not None]
+            if not paths:
+                from agent_workflows.term import Term
+                from agent_workflows.result_types import NextAction
+
+                Term().empty_result(
+                    summary=f"no matching plans for '{target}' after selector filters",
+                    filters={"target": target},
+                    next_action=NextAction(
+                        command="aw find plans", description="find plans"
+                    ),
+                )
+                return 0
         with _am.scan_once(), _am.ephemeral_if_uninitialized():
             states = _idx._cached_plan_states(plans_dir, include_fields=False)
             moves = [
@@ -447,6 +473,10 @@ def run_archive(args: argparse.Namespace) -> int:
 
     with _am.scan_once(), _am.ephemeral_if_uninitialized():
         cands = sweep_candidates(plans_dir, older_than_days=older_than_days)
+        if cands and not selector_spec.is_empty:
+            recs = _sel.selector_records(repo_root, cands)
+            kept = _sel.filter_records(recs, selector_spec, repo_root=repo_root)
+            cands = [r.source_path for r in kept if r.source_path is not None]
         if not cands:
             from agent_workflows.term import Term
             from agent_workflows.result_types import NextAction

@@ -1024,5 +1024,241 @@ class FilterRecordsParityAndSemanticsTests(unittest.TestCase):
         )
 
 
+@pytest.mark.core
+class DestPrefixAndSelectorRecordsTests(unittest.TestCase):
+    """Covers mnlaoa E-05 / V-05: dest_prefix isolation, legacy status_not fallback,
+    include_types=False, and metadata_schema: 2 + legacy selector_records adapter."""
+
+    def test_dest_prefix_isolates_selector_dests(self) -> None:
+        parser = argparse.ArgumentParser(prog="aw set", allow_abbrev=False)
+        parser.add_argument("--priority-write", dest="priority", default=None)
+        parser.add_argument("--status-write", dest="status", default=None)
+        sel.add_selector_args(
+            parser, include_types=True, allow_set_alias=False, dest_prefix="sel_"
+        )
+
+        ns = parser.parse_args(["-p", "high", "-s", "draft", "--sid", "alpha"])
+        self.assertIsNone(ns.priority)
+        self.assertIsNone(ns.status)
+        self.assertEqual(ns.sel_priority, ["high"])
+        self.assertEqual(ns.sel_status, ["draft"])
+        self.assertEqual(ns.sel_set_id, ["alpha"])
+
+        spec = sel.parse_selector_namespace(ns, dest_prefix="sel_")
+        self.assertEqual(spec.priorities, frozenset({"high"}))
+        self.assertEqual(spec.statuses, frozenset({"draft"}))
+        self.assertEqual(spec.set_ids, frozenset({"alpha"}))
+
+        # Unprefixed parse must NOT see sel_* attributes.
+        unprefixed = sel.parse_selector_namespace(ns)
+        self.assertTrue(unprefixed.is_empty)
+
+        # Canonical CLI formatter emits canonical long flags.
+        self.assertEqual(
+            sel.selector_cli_args(ns, dest_prefix="sel_"),
+            ["--status", "draft", "--priority", "high", "--set-id", "alpha"],
+        )
+
+    def test_default_prefix_and_legacy_status_not_fallback(self) -> None:
+        parser = _build_parser()
+        ns = parser.parse_args(["-s", "approved", "-S", "done", "-p", "med"])
+        self.assertEqual(ns.status, ["approved"])
+        self.assertEqual(ns.not_status, ["done"])
+        self.assertEqual(ns.priority, ["med"])
+
+        # Hand-constructed namespace with legacy status_not (and no not_status) works when dest_prefix=="".
+        legacy_ns = argparse.Namespace(
+            types=["plans"], status=["open"], status_not=["done"]
+        )
+        spec_default = sel.parse_selector_namespace(legacy_ns)
+        self.assertEqual(spec_default.types, frozenset({"plans"}))
+        self.assertEqual(spec_default.statuses, frozenset({"open"}))
+        self.assertEqual(spec_default.not_statuses, frozenset({"done"}))
+
+        # include_types=False ignores args.types.
+        spec_no_types = sel.parse_selector_namespace(legacy_ns, include_types=False)
+        self.assertEqual(spec_no_types.types, frozenset())
+        self.assertEqual(spec_no_types.not_statuses, frozenset({"done"}))
+
+        # Prefixed parse does NOT inherit unprefixed legacy status_not.
+        spec_prefixed = sel.parse_selector_namespace(legacy_ns, dest_prefix="sel_")
+        self.assertTrue(spec_prefixed.is_empty)
+
+    def test_selector_records_schema2_log_and_legacy_inline(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            (repo / ".aw" / "config").mkdir(parents=True)
+            (repo / ".aw" / "config" / "project.json").write_text(
+                json.dumps({"schema_version": 2, "metadata_schema": 2}) + "\n",
+                encoding="utf-8",
+            )
+            records = repo / ".aw" / "records"
+            meta_dir = records / "meta"
+            (records / "plans" / "pending").mkdir(parents=True)
+            (records / "specs" / "to-review").mkdir(parents=True)
+            (records / "backlog" / "open").mkdir(parents=True)
+            meta_dir.mkdir(parents=True)
+
+            # Schema 2 plan: body has ONLY id + status; priority, readiness, set live in meta/<id6>.jsonl.
+            plan_s2 = (
+                records
+                / "plans"
+                / "pending"
+                / "20261122-selset-01-aaa111-schema2-plan.ipd.md"
+            )
+            plan_s2.write_text(
+                "---\nid: aaa111\nstatus: reviewed\n---\n# IPD: Schema2 plan\n",
+                encoding="utf-8",
+            )
+            (meta_dir / "aaa111.jsonl").write_text(
+                json.dumps(
+                    {
+                        "v": 1,
+                        "seq": 0,
+                        "append": 0,
+                        "op": "checkpoint",
+                        "at": "2026-11-22T00:00:00Z",
+                        "actor": {"tool": "test"},
+                        "path": "plans/pending/20261122-selset-01-aaa111-schema2-plan.ipd.md",
+                        "fields": {
+                            "id": "aaa111",
+                            "type": "ipd",
+                            "status": "reviewed",
+                            "priority": "high",
+                            "readiness": "go-pending-approval",
+                            "set": "selset",
+                        },
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+
+            # Schema 2 spec: body has ONLY id + status; priority lives in meta/<id6>.jsonl.
+            spec_s2 = (
+                records
+                / "specs"
+                / "to-review"
+                / "20261122-bbb222-01-bbb222-schema2-spec.spec.md"
+            )
+            spec_s2.write_text(
+                "---\nid: bbb222\nstatus: to-review\n---\n# Spec: Schema2 spec\n",
+                encoding="utf-8",
+            )
+            (meta_dir / "bbb222.jsonl").write_text(
+                json.dumps(
+                    {
+                        "v": 1,
+                        "seq": 0,
+                        "append": 0,
+                        "op": "checkpoint",
+                        "at": "2026-11-22T00:00:00Z",
+                        "actor": {"tool": "test"},
+                        "path": "specs/to-review/20261122-bbb222-01-bbb222-schema2-spec.spec.md",
+                        "fields": {
+                            "id": "bbb222",
+                            "type": "spec",
+                            "status": "to-review",
+                            "priority": "medium",
+                        },
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+
+            # Schema 2 backlog item: body has ONLY id + status; priority in meta/<id6>.jsonl.
+            bk_s2 = (
+                records
+                / "backlog"
+                / "open"
+                / "20261122-ccc333-01-ccc333-schema2-item.backlog.md"
+            )
+            bk_s2.write_text(
+                "---\nid: ccc333\nstatus: open\n---\n# Backlog: Schema2 item\n",
+                encoding="utf-8",
+            )
+            (meta_dir / "ccc333.jsonl").write_text(
+                json.dumps(
+                    {
+                        "v": 1,
+                        "seq": 0,
+                        "append": 0,
+                        "op": "checkpoint",
+                        "at": "2026-11-22T00:00:00Z",
+                        "actor": {"tool": "test"},
+                        "path": "backlog/open/20261122-ccc333-01-ccc333-schema2-item.backlog.md",
+                        "fields": {
+                            "id": "ccc333",
+                            "type": "backlog",
+                            "status": "open",
+                            "priority": "low",
+                        },
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+
+            recs = sel.selector_records(repo, [plan_s2, spec_s2, bk_s2])
+            by_id = {r.id: r for r in recs}
+
+            self.assertEqual(set(by_id.keys()), {"aaa111", "bbb222", "ccc333"})
+            self.assertEqual(by_id["aaa111"].tree, "plans")
+            self.assertEqual(by_id["aaa111"].native_status, "reviewed")
+            self.assertEqual(by_id["aaa111"].attention_class, A.READY)
+            self.assertEqual(by_id["aaa111"].priority, "high")
+            self.assertEqual(by_id["aaa111"].readiness, "go-pending-approval")
+
+            self.assertEqual(by_id["bbb222"].tree, "specs")
+            self.assertEqual(by_id["bbb222"].native_status, "to-review")
+            self.assertEqual(by_id["bbb222"].attention_class, A.READY)
+            self.assertEqual(by_id["bbb222"].priority, "medium")
+            self.assertIsNone(by_id["bbb222"].readiness)
+
+            self.assertEqual(by_id["ccc333"].tree, "backlog")
+            self.assertEqual(by_id["ccc333"].native_status, "open")
+            self.assertEqual(by_id["ccc333"].attention_class, A.READY)
+            self.assertEqual(by_id["ccc333"].priority, "low")
+            self.assertIsNone(by_id["ccc333"].readiness)
+
+            # Filtering works seamlessly over the returned SelectorRecord list.
+            high_plans = sel.filter_records(
+                recs,
+                sel.SelectorSpec(
+                    types=frozenset({"plans"}),
+                    priorities=frozenset({"high"}),
+                    readiness=frozenset({"go-pending-approval"}),
+                ),
+                repo_root=repo,
+            )
+            self.assertEqual([r.id for r in high_plans], ["aaa111"])
+
+        # Legacy inline-metadata repo (no metadata log).
+        with tempfile.TemporaryDirectory() as td_leg:
+            leg_repo = Path(td_leg)
+            leg_plans = leg_repo / ".aw" / "records" / "plans" / "pending"
+            leg_plans.mkdir(parents=True)
+            plan_legacy = leg_plans / "20261015-legset-01-ddd444-legacy-plan.ipd.md"
+            plan_legacy.write_text(
+                "# IPD: Legacy plan\n"
+                "- Id: ddd444\n"
+                "- Status: approved\n"
+                "- Priority: high\n"
+                "- Readiness: go\n"
+                "- Set: legset\n",
+                encoding="utf-8",
+            )
+            leg_recs = sel.selector_records(leg_repo, [plan_legacy])
+            self.assertEqual(len(leg_recs), 1)
+            rec = leg_recs[0]
+            self.assertEqual(rec.id, "ddd444")
+            self.assertEqual(rec.tree, "plans")
+            self.assertEqual(rec.native_status, "approved")
+            self.assertEqual(rec.attention_class, A.READY)
+            self.assertEqual(rec.priority, "high")
+            self.assertEqual(rec.readiness, "go")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -203,7 +203,7 @@ def test_setter_writes_no_overrides_key_without_an_override_flag(
 
 
 # --------------------------------------------------------------------------------------------------
-# aw specs set --date
+# aw specs set --history-date and aw set --history-date
 # --------------------------------------------------------------------------------------------------
 
 
@@ -214,12 +214,109 @@ def test_specs_set_date_is_refused_at_schema_2_and_leaves_the_fixture_byte_ident
     _log_spec(repo, open_question=False)
     before = _tree_bytes(repo)
 
-    rc, out, err = _specs_set(repo, "--date", "2026-11-01")
+    rc, out, err = _specs_set(repo, "--history-date", "2026-11-01")
     assert rc != 0
     combined = out + err
-    assert "--date is refused once metadata_schema is 2" in combined
+    assert "--history-date is refused once metadata_schema is 2" in combined
     assert "--message" in combined
     assert _tree_bytes(repo) == before
+
+    # Top-level aw set --history-date is also refused on a spec target at schema 2.
+    rc_top, out_top, err_top = _run_cli(
+        [
+            "set",
+            "approved",
+            _ID6,
+            "--dir",
+            str(repo),
+            "--by-human",
+            "--message",
+            "approved for the test",
+            "--history-date",
+            "2026-11-01",
+            "--yes",
+            "--no-commit",
+        ]
+    )
+    assert rc_top != 0
+    assert "--history-date is refused once metadata_schema is 2" in (out_top + err_top)
+    assert _tree_bytes(repo) == before
+
+
+def test_specs_set_legacy_date_flag_is_usage_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = _init_repo(tmp_path, monkeypatch, schema=2)
+    _log_spec(repo, open_question=False)
+    rc, out, err = _specs_set(repo, "--date", "2026-11-01")
+    assert rc == 2
+    assert "--date" in (out + err)
+
+
+def test_history_date_accepted_and_propagated_on_schema_1_for_specs_set_and_set(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On a pre-schema-2 repo (schema=1), --history-date is accepted by both `aw specs set` and
+    `aw set`, transitions the spec cleanly, and propagates the requested date into `_prepare_status_change`.
+    (Note: post-cutover `status_set` writes all transitions via `artifact_meta.append` event logs,
+    where event `at` is write time; `_spec_date_refusal` gates schema >= 2.)"""
+    from agent_workflows import status_set as _ss
+    from agent_workflows.migrations import chain as _chain
+
+    monkeypatch.setattr(_chain, "CURRENT_METADATA_SCHEMA", 1)
+    repo = _init_repo(tmp_path, monkeypatch, schema=1)
+    _log_spec(repo, open_question=False)
+
+    observed_todays: list[str] = []
+    orig_prepare = _ss._prepare_status_change
+
+    def _spy_prepare(*a: Any, **kw: Any) -> Any:
+        res = orig_prepare(*a, **kw)
+        observed_todays.append(res.today)
+        return res
+
+    monkeypatch.setattr(_ss, "_prepare_status_change", _spy_prepare)
+
+    rc_a, out_a, err_a = _run_cli(
+        [
+            "specs",
+            "set",
+            "approved",
+            _ID6,
+            "--dir",
+            str(repo),
+            "--by-human",
+            "--history-date",
+            "2026-10-15",
+            "--message",
+            "approved via specs set",
+            "--yes",
+            "--no-commit",
+        ]
+    )
+    assert rc_a == 0, out_a + err_a
+    assert observed_todays and set(observed_todays) == {"2026-10-15"}
+    assert (repo / ".aw" / "records" / _APPROVED_REL).is_file()
+
+    observed_todays.clear()
+    rc_b, out_b, err_b = _run_cli(
+        [
+            "set",
+            "parked",
+            _ID6,
+            "--dir",
+            str(repo),
+            "--history-date",
+            "2026-10-16",
+            "--message",
+            "parked via aw set",
+            "--yes",
+            "--no-commit",
+        ]
+    )
+    assert rc_b == 0, out_b + err_b
+    assert observed_todays and set(observed_todays) == {"2026-10-16"}
+    assert _log_events(repo)[-1]["to"] == "parked"
 
 
 def test_setter_self_commit_includes_the_event_log_of_a_log_format_record(

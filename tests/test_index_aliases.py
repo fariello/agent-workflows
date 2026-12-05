@@ -300,7 +300,7 @@ def _commit(repo: Path, message: str) -> None:
 
 
 def _find_paths(repo: Path, argv: List[str]) -> List[str]:
-    rc, out, err = _run(repo, ["find", *argv, "-p"])
+    rc, out, err = _run(repo, ["find", *argv, "--paths"])
     assert rc == 0, err
     return out.splitlines()
 
@@ -428,3 +428,19 @@ def test_producers_write_no_index_files_and_find_sees_each_change(
     (new_path,) = added
     assert payload["data"]["id6"] in new_path
     assert _find_paths(repo, ["research", payload["data"]["id6"]]) == [new_path]
+
+
+def test_index_accepts_and_ignores_selector_flags_with_notice(tmp_path: Path) -> None:
+    """Covers mnlaoa E-03 / V-03 for aw index: selector flags parse uniformly and print ignored notice."""
+    repo = _repo(tmp_path)
+    rc, out, err = _run(repo, ["index", "plans", "-s", "draft"])
+    assert rc == 0, out + err
+    assert "ignored" in err
+    assert "aw find" in err
+
+    rc_j, out_j, _ = _run(repo, ["index", "plans", "-s", "draft", "--json"])
+    assert rc_j == 0, out_j
+    payload = json.loads(out_j)
+    diag_rules = [d.get("rule") for d in payload.get("diagnostics", [])]
+    assert "index-selector-ignored" in diag_rules
+    assert any("aw find" in d.get("detail", "") for d in payload.get("diagnostics", []))

@@ -54,7 +54,7 @@ class RecordBuilderVisibilityTests(unittest.TestCase):
             rb.walkthrough(id6="w10001", set="vis", order=1, target_id="p10001")
             rb.review("p10001", set="vis", order=1)
 
-            res_find = support.run_cli("find", "-p", cwd=repo)
+            res_find = support.run_cli("find", "--paths", cwd=repo)
             self.assertEqual(res_find.returncode, 0, res_find.stderr)
             find_paths = [
                 ln.strip() for ln in res_find.stdout.splitlines() if ln.strip()

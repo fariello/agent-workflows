@@ -825,12 +825,12 @@ def _resolve_record_lifecycle(record_type: str, native_status: str) -> _LS.Resol
 
 
 def _spec_date_refusal(repo_root: Path) -> None:
-    """Refuse `aw specs set --date` once `metadata_schema` is 2 (spec `4sd62s` 4.2 `overrides`)."""
+    """Refuse `--history-date` once `metadata_schema` is 2 (spec `4sd62s` 4.2 `overrides`)."""
     from agent_workflows.migrations import chain as _chain
 
     if (_chain.read_metadata_schema(repo_root) or 0) >= 2:
         raise ValueError(
-            "--date is refused once metadata_schema is 2: an event's `at` is always its "
+            "--history-date is refused once metadata_schema is 2: an event's `at` is always its "
             "write time. Put the original day in --message instead."
         )
 
@@ -1865,10 +1865,10 @@ def _prepare_status_change(
         .lower()
     )
     is_same_status = old_status == norm_status.strip().lower()
-    # E-02: Carry --date override into shared engine, type-scoped to specs, preserving UTC default
-    if rec.record_type == "specs" and getattr(args, "date", None):
+    # E-02 / mnlaoa E-09: Carry --history-date override into shared engine, type-scoped to specs, preserving UTC default
+    if rec.record_type == "specs" and getattr(args, "history_date", None):
         _spec_date_refusal(repo_root)
-        today = str(args.date)
+        today = str(args.history_date)
     else:
         today = _core.utc_history_date()
 
@@ -2691,7 +2691,7 @@ _RETRY_FLAG_ALLOWLIST: tuple[tuple[str, str, bool], ...] = (
     ("no_commit", "--no-commit", False),
     ("commit", "--commit", False),
     ("status", "--status", True),
-    ("date", "--date", True),
+    ("history_date", "--history-date", True),
     ("skip_refused", "--skip-refused", False),
 )
 
@@ -2764,6 +2764,10 @@ def _retry_command(
             else:
                 if val:
                     tokens.append(flag)
+        sel_cli = _sel.selector_cli_args(args, dest_prefix="sel_")
+        for i in range(0, len(sel_cli), 2):
+            tokens.append(sel_cli[i])
+            tokens.append(shlex.quote(sel_cli[i + 1]))
 
     if extra:
         if isinstance(extra, str):
@@ -3669,7 +3673,7 @@ def run_set_command(
         target_status = raw_args[0]
         selector_tokens = raw_args[1:]
 
-    if scoped_type == "specs" and getattr(args, "date", None):
+    if scoped_type == "specs" and getattr(args, "history_date", None):
         try:
             _spec_date_refusal(repo_root)
         except ValueError as exc:
@@ -3682,6 +3686,26 @@ def run_set_command(
             "fail",
             "aw set: at least one target selector (id6, setid, or filename) is required.",
         )
+        return 2
+
+    try:
+        selector_spec = _sel.parse_selector_namespace(args, dest_prefix="sel_")
+    except ValueError as exc:
+        err_msg = str(exc)
+        from agent_workflows.renderers import get_renderer as _get_set_renderer
+        from agent_workflows.result_types import CommandResult as _SetCmdResult
+        from agent_workflows.result_types import select_output as _select_set_output
+
+        _sel_ctx = _select_set_output(args)
+        if _sel_ctx.is_agent or _sel_ctx.is_json:
+            res = _SetCmdResult(
+                command="set",
+                status="cannot-run",
+                exit_code=2,
+                summary=err_msg,
+            )
+            return _get_set_renderer(_sel_ctx).emit(res, _sel_ctx)
+        term.status("fail", f"aw set: {err_msg}")
         return 2
 
     scoped_type_canonical = canonical_type(scoped_type)
@@ -4009,6 +4033,30 @@ def run_set_command(
             # implementing confirmation here too would be a second implementation of that fix.
             # WITHIN-TYPE setid fan-out is untouched and stays deliberate (IPD `laykok` E-07): this
             # refusal fires only when the matched records span MORE THAN ONE type.
+            if scoped_type_canonical is None and (
+                selector_spec.types or selector_spec.not_types
+            ):
+                matches = [
+                    m
+                    for m in matches
+                    if (
+                        not selector_spec.types
+                        or _sel.TYPE_ALIASES.get(
+                            m.record_type.lower(), m.record_type.lower()
+                        )
+                        in selector_spec.types
+                    )
+                    and (
+                        not selector_spec.not_types
+                        or _sel.TYPE_ALIASES.get(
+                            m.record_type.lower(), m.record_type.lower()
+                        )
+                        not in selector_spec.not_types
+                    )
+                ]
+                if not matches:
+                    continue
+
             if scoped_type_canonical is None:
                 matched_types = sorted({m.record_type for m in matches})
                 if len(matched_types) > 1:
@@ -4049,6 +4097,55 @@ def run_set_command(
         )
 
         ctx = select_output(args)
+
+        if not selector_spec.is_empty and matched_records:
+            sel_recs = _sel.selector_records(
+                repo_root, [r.path for r in matched_records]
+            )
+            kept_recs = _sel.filter_records(
+                sel_recs, selector_spec, repo_root=repo_root
+            )
+            kept_obj_ids = {id(r) for r in kept_recs}
+            matched_records = [
+                matched_records[i]
+                for i, r in enumerate(sel_recs)
+                if id(r) in kept_obj_ids
+            ]
+
+        if not selector_spec.is_empty and not matched_records:
+            msg = "no matching artifacts after selector filters; nothing was written."
+            if ctx.is_agent or ctx.is_json:
+                res = CommandResult(
+                    command="set",
+                    status="clean",
+                    exit_code=0,
+                    summary=msg,
+                    applied=False,
+                    complete=True,
+                )
+                return get_renderer(ctx).emit(res, ctx)
+            term.status("info", f"aw set: {msg}")
+            return 0
+
+        if getattr(args, "history_date", None) and any(
+            r.record_type == "specs" for r in matched_records
+        ):
+            try:
+                _spec_date_refusal(repo_root)
+            except ValueError as exc:
+                label = getattr(args, "_verb_label", None) or "aw set"
+                if ctx.is_agent or ctx.is_json:
+                    res = CommandResult(
+                        command="set",
+                        status="cannot-run",
+                        exit_code=1,
+                        summary=f"{label}: {exc}",
+                        applied=False,
+                        complete=False,
+                    )
+                    return get_renderer(ctx).emit(res, ctx)
+                term.status("fail", f"{label}: {exc}")
+                return 1
         refusals: list[_Refusal] = []
         refused_paths: set[Path] = set()
 

@@ -477,11 +477,31 @@ def _write_roots(args: argparse.Namespace) -> Tuple[Path, Path]:
 
 def run_archive(args: argparse.Namespace) -> int:
     """`aw archive [<set-id|doc-id>]`: targeted deep-shelve, or a bare aged sweep."""
+    from agent_workflows import selectors as _sel
     from agent_workflows.renderers import get_renderer
     from agent_workflows.result_types import CommandResult, NextAction, select_output
 
     ctx = select_output(args)
     is_agent_or_json = ctx.is_agent or ctx.is_json
+
+    try:
+        selector_spec = _sel.parse_selector_namespace(args, dest_prefix="sel_")
+    except ValueError as exc:
+        err_msg = str(exc)
+        if is_agent_or_json:
+            res = CommandResult(
+                status="cannot-run",
+                summary=err_msg,
+                command="archive",
+                exit_code=2,
+                verified=False,
+                complete=False,
+            )
+            return get_renderer(ctx).emit(res, ctx)
+        from agent_workflows.term import Term
+
+        Term().status("fail", f"aw archive: {err_msg}")
+        return 2
 
     repo_root, research_root = _write_roots(args)
     target = getattr(args, "target", None)
@@ -534,6 +554,11 @@ def run_archive(args: argparse.Namespace) -> int:
                 return get_renderer(ctx).emit(res, ctx)
             print(f"error: {err}")
             return 2
+
+        if paths and not selector_spec.is_empty:
+            recs = _sel.selector_records(repo_root, paths)
+            kept = _sel.filter_records(recs, selector_spec, repo_root=repo_root)
+            paths = [r.source_path for r in kept if r.source_path is not None]
 
         if not paths:
             if is_agent_or_json:
@@ -714,6 +739,18 @@ def run_archive(args: argparse.Namespace) -> int:
     candidates = sweep_candidates(
         repo_root, research_root, older_than_days=older_than_days
     )
+    if candidates and not selector_spec.is_empty:
+        id_to_path = {parsed.id6: p for p, parsed, _fm in _all_docs(research_root)}
+        cand_pairs = [(cid, id_to_path[cid]) for cid in candidates if cid in id_to_path]
+        if cand_pairs:
+            recs = _sel.selector_records(repo_root, [p for _, p in cand_pairs])
+            kept = _sel.filter_records(recs, selector_spec, repo_root=repo_root)
+            kept_obj_ids = {id(r) for r in kept}
+            candidates = [
+                cand_pairs[i][0] for i, r in enumerate(recs) if id(r) in kept_obj_ids
+            ]
+        else:
+            candidates = []
     if not candidates:
         if is_agent_or_json:
             res = CommandResult(

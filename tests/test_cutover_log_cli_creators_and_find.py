@@ -230,7 +230,7 @@ def test_aw_find_bare_repo_returns_all_eight_types_including_research(
     rb.walkthrough(id6="w10001", set="vis", order=1, target_id="p10001")
     rb.review("p10001", set="vis", order=1)
 
-    rc, out, err = _run_cli_in_repo(repo, ["find", "-p"], monkeypatch)
+    rc, out, err = _run_cli_in_repo(repo, ["find", "--paths"], monkeypatch)
     assert rc == 0, err
     paths = [line.strip() for line in out.splitlines() if line.strip()]
     assert len(paths) == 8, paths
@@ -532,7 +532,7 @@ def test_configured_companion_and_home_layouts_preserved(
     # Even with an unrelated empty in-tree .aw/records dir, configured home layout wins
     (home_repo / ".aw" / "records").mkdir(parents=True, exist_ok=True)
 
-    rc, out, err = _run_cli_in_repo(home_repo, ["find", "-p"], monkeypatch)
+    rc, out, err = _run_cli_in_repo(home_repo, ["find", "--paths"], monkeypatch)
     assert rc == 0, err
     assert home_rs_path.name in out
     assert home_bk_path.name in out
@@ -600,7 +600,7 @@ def test_configured_companion_and_home_layouts_preserved(
         ["git", "commit", "-q", "-m", "seed companion"], cwd=comp_repo, check=True
     )
 
-    rc, out, err = _run_cli_in_repo(target_repo, ["find", "-p"], monkeypatch)
+    rc, out, err = _run_cli_in_repo(target_repo, ["find", "--paths"], monkeypatch)
     assert rc == 0, err
     assert comp_bk_path.name in out
 

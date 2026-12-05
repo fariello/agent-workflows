@@ -1166,10 +1166,10 @@ class AttentionFilteringTests(unittest.TestCase):
         args_not = parser.parse_args(
             ["attention", "--status-not", "graduated", "--status-not", "done"]
         )
-        self.assertEqual(args_not.status_not, ["graduated", "done"])
+        self.assertEqual(args_not.not_status, ["graduated", "done"])
 
         args_short = parser.parse_args(["att", "-S", "graduated,done"])
-        self.assertEqual(args_short.status_not, ["graduated,done"])
+        self.assertEqual(args_short.not_status, ["graduated,done"])
 
         with tempfile.TemporaryDirectory() as td:
             root = _mk_repo(Path(td))
@@ -4754,3 +4754,199 @@ class AttentionOrderByGitAndStatTimestampsTests(unittest.TestCase):
             ]
             ordered = att.sort_items(items, order_by="mtime", repo_root=root)
             self.assertEqual([it.id for it in ordered], ["bbb222", "aaa111", "ccc333"])
+
+
+@pytest.mark.core
+class AttentionNormalizedSelectorsTests(unittest.TestCase):
+    """Covers mnlaoa E-01 / V-01: normalized selectors on aw att/next, --desc/-desc,
+    hidden --arcive-state, and exit-2 invalid date/time expressions."""
+
+    def _run_att_json(self, root: Path, extra_args: list[str]) -> tuple[int, str, str]:
+        from agent_workflows import cli
+
+        out_buf = io.StringIO()
+        err_buf = io.StringIO()
+        with mock.patch("sys.stdout", out_buf), mock.patch("sys.stderr", err_buf):
+            rc = cli.main(
+                [
+                    "att",
+                    "--dir",
+                    str(root),
+                    "--format",
+                    "json",
+                    "--no-color",
+                    *extra_args,
+                ]
+            )
+        return rc, out_buf.getvalue(), err_buf.getvalue()
+
+    def _build_fixture(self, root: Path) -> None:
+        rb = RecordBuilder(root)
+        p1 = rb.plan(
+            id6="aaa111",
+            set_name="alpha",
+            order=1,
+            slug="high-plan",
+            status="reviewed",
+            priority="high",
+            readiness="go-pending-approval",
+            when="2026-11-20",
+            short_description="High plan summary details",
+        )
+        p2 = rb.plan(
+            id6="bbb222",
+            set_name="beta",
+            order=1,
+            slug="low-plan",
+            status="approved",
+            priority="low",
+            readiness="go",
+            when="2025-10-05",
+            short_description="Low plan summary details",
+        )
+        b1 = rb.backlog(
+            id6="ccc333",
+            slug="open-bk",
+            status="open",
+            priority="medium",
+            when="2026-11-22",
+        )
+        # Set mtime: p1 and b1 recent, p2 very old (year 2020)
+        import time
+
+        now_ts = time.time()
+        os.utime(p1, (now_ts - 3600, now_ts - 3600))
+        os.utime(b1, (now_ts - 1800, now_ts - 1800))
+        os.utime(p2, (1580000000, 1580000000))
+
+    def test_selector_dimensions_narrow_output(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            self._build_fixture(root)
+
+            # -T excludes tree
+            rc, out, _ = self._run_att_json(root, ["-T", "backlog"])
+            self.assertEqual(rc, 0)
+            ids = {it["id"] for it in json.loads(out)["items"]}
+            self.assertEqual(ids, {"aaa111", "bbb222"})
+
+            # -P excludes priority
+            rc, out, _ = self._run_att_json(root, ["-P", "low"])
+            self.assertEqual(rc, 0)
+            ids = {it["id"] for it in json.loads(out)["items"]}
+            self.assertEqual(ids, {"aaa111", "ccc333"})
+
+            # -R excludes readiness
+            rc, out, _ = self._run_att_json(root, ["-t", "plans", "-R", "go"])
+            self.assertEqual(rc, 0)
+            ids = {it["id"] for it in json.loads(out)["items"]}
+            self.assertEqual(ids, {"aaa111"})
+
+            # --sid and -sid filter set id
+            for flag in ("--sid", "-sid"):
+                rc, out, _ = self._run_att_json(root, [flag, "alpha"])
+                self.assertEqual(rc, 0)
+                ids = {it["id"] for it in json.loads(out)["items"]}
+                self.assertEqual(ids, {"aaa111"}, flag)
+
+            # --nsid and -nsid exclude set id
+            for flag in ("--nsid", "-nsid"):
+                rc, out, _ = self._run_att_json(root, ["-t", "plans", flag, "alpha"])
+                self.assertEqual(rc, 0)
+                ids = {it["id"] for it in json.loads(out)["items"]}
+                self.assertEqual(ids, {"bbb222"}, flag)
+
+            # -d 2026 and -D 2026
+            rc, out, _ = self._run_att_json(root, ["-d", "2026"])
+            self.assertEqual(rc, 0)
+            ids = {it["id"] for it in json.loads(out)["items"]}
+            self.assertEqual(ids, {"aaa111", "ccc333"})
+
+            rc, out, _ = self._run_att_json(root, ["-D", "2026"])
+            self.assertEqual(rc, 0)
+            ids = {it["id"] for it in json.loads(out)["items"]}
+            self.assertEqual(ids, {"bbb222"})
+
+            # --mtime 7d keeps recent files and drops old p2
+            rc, out, _ = self._run_att_json(root, ["--mtime", "7d"])
+            self.assertEqual(rc, 0)
+            ids = {it["id"] for it in json.loads(out)["items"]}
+            self.assertEqual(ids, {"aaa111", "ccc333"})
+
+    def test_desc_and_single_dash_desc_show_details_and_d_is_date(self) -> None:
+        from agent_workflows import cli
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            self._build_fixture(root)
+
+            for flag in ("--details", "--desc", "-desc"):
+                out_buf = io.StringIO()
+                with mock.patch("sys.stdout", out_buf):
+                    rc = cli.main(
+                        [
+                            "att",
+                            "--dir",
+                            str(root),
+                            "--no-color",
+                            flag,
+                            "--sid",
+                            "alpha",
+                        ]
+                    )
+                self.assertEqual(rc, 0, flag)
+                self.assertIn("High plan summary details", out_buf.getvalue(), flag)
+
+            # Bare -d requires a date expression argument (no longer a boolean details flag).
+            parser = cli._build_parser()
+            with mock.patch("sys.stderr", io.StringIO()):
+                with self.assertRaises(SystemExit) as ctx_err:
+                    parser.parse_args(["att", "-d"])
+            self.assertEqual(ctx_err.exception.code, 2)
+
+            parsed_d = parser.parse_args(["att", "-d", "2026"])
+            self.assertFalse(parsed_d.details)
+            self.assertEqual(parsed_d.date, ["2026"])
+
+    def test_arcive_state_hidden_from_help_but_still_parses(self) -> None:
+        from agent_workflows import cli
+
+        parser = cli._build_parser()
+        parsed = parser.parse_args(["att", "--arcive-state", "running"])
+        self.assertEqual(parsed.run_status, ["running"])
+        self.assertEqual(parsed.arcive_state, ["running"])
+        self.assertEqual(parsed.active_state, ["running"])
+
+        # Help text must hide --arcive-state while showing --active-state and git/stat mtime note.
+        sub_actions = [
+            a for a in parser._actions if isinstance(a, argparse._SubParsersAction)
+        ]
+        att_parser = sub_actions[0].choices["att"]
+        help_txt = att_parser.format_help()
+        self.assertNotIn("--arcive-state", help_txt)
+        self.assertIn("--active-state", help_txt)
+        self.assertIn("git history", help_txt)
+        self.assertIn("MINUTES", help_txt)
+
+    def test_invalid_date_expression_exits_2_naming_token(self) -> None:
+        from agent_workflows import cli
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            self._build_fixture(root)
+
+            out_buf = io.StringIO()
+            err_buf = io.StringIO()
+            with mock.patch("sys.stdout", out_buf), mock.patch("sys.stderr", err_buf):
+                rc = cli.main(
+                    ["att", "--dir", str(root), "--no-color", "-d", "2026-13-40"]
+                )
+            self.assertEqual(rc, 2)
+            self.assertIn("2026-13-40", err_buf.getvalue())
+
+            rc_json, out_json, _ = self._run_att_json(root, ["-d", "2026-13-40"])
+            self.assertEqual(rc_json, 2)
+            payload = json.loads(out_json)
+            self.assertEqual(payload["status"], "cannot-run")
+            self.assertEqual(payload["exit_code"], 2)
+            self.assertIn("2026-13-40", payload["summary"])

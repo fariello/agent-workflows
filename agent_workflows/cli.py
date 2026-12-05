@@ -2485,18 +2485,9 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     p_ipd_board.add_argument(
         "--dir", default=None, help="Repo root (default: current directory)."
     )
-    p_ipd_board.add_argument(
-        "--status",
-        dest="status_filter",
-        default=None,
-        help="Filter by disposition (e.g. executed, pending, reusable).",
-    )
-    p_ipd_board.add_argument(
-        "--status-not",
-        dest="status_not_filter",
-        default=None,
-        help="Filter out by disposition (e.g. executed, superseded). Supports comma-separated list.",
-    )
+    from agent_workflows import selectors as _board_selectors
+
+    _board_selectors.add_selector_args(p_ipd_board, include_types=False)
 
     p_ipd_set = ipd_sub.add_parser(
         "set",
@@ -5338,6 +5329,9 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         default=False,
         help="With 'aw show stale-reviews': also print what changed since the review baseline",
     )
+    from agent_workflows import selectors as _show_selectors
+
+    _show_selectors.add_selector_args(p_show)
 
     # graduate Order 01 (`jxxec8`): the PRE-GRADUATION VIEW. Read-only and advisory: it reports the
     # plans and specs a source already has so whoever is about to graduate it sees the cluster BEFORE
@@ -5437,29 +5431,9 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         default=3,
         help="Number of balanced shards to produce (default: 3).",
     )
-    p_partition.add_argument(
-        "-s",
-        "--status",
-        dest="status",
-        action="append",
-        default=[],
-        help="Filter by artifact status (repeatable, exact match).",
-    )
-    p_partition.add_argument(
-        "--status-not",
-        dest="status_not",
-        action="append",
-        default=[],
-        help="Filter out by artifact status (repeatable, exact match).",
-    )
-    p_partition.add_argument(
-        "-p",
-        "--priority",
-        dest="priority",
-        action="append",
-        default=[],
-        help="Filter by priority (high, medium, low).",
-    )
+    from agent_workflows import selectors as _part_selectors
+
+    _part_selectors.add_selector_args(p_partition, include_types=False)
     p_partition.add_argument(
         "--review-unreviewed-deps",
         dest="review_unreviewed_deps",
@@ -5639,7 +5613,6 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
             )
         if _verb in ("search", "find"):
             _p.add_argument(
-                "-p",
                 "--paths",
                 action="store_true",
                 help="Output bare matching repo-relative file paths only (one per line, token-efficient).",
@@ -5699,34 +5672,9 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
             )
             _p.add_argument(
                 "--short",
-                "-S",
                 dest="short",
                 action="store_true",
                 help="Print matching files with type and status in attention format (- [type] path (status)).",
-            )
-            _p.add_argument(
-                "--type",
-                "-t",
-                "--tree",
-                dest="types",
-                action="append",
-                default=[],
-                help="Filter by artifact type (plans/specs/backlog/research/releases/roadmaps/walkthroughs/prompts/comms/reviews). Supports multiple flags or comma-separated lists (e.g. -t plans,specs or -t plans -t specs).",
-            )
-            _p.add_argument(
-                "--status",
-                "-s",
-                dest="status",
-                action="append",
-                default=[],
-                help="Filter by artifact status (e.g. open, to-review, reviewed, approved). Supports multiple flags or comma-separated lists (e.g. -s open,to-review or -s open -s to-review).",
-            )
-            _p.add_argument(
-                "--status-not",
-                dest="status_not",
-                action="append",
-                default=[],
-                help="Filter out by artifact status (e.g. graduated, done). Supports multiple flags or comma-separated lists (e.g. --status-not graduated,done).",
             )
             _p.add_argument(
                 "--full",
@@ -5742,7 +5690,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
             action="store_true",
             help="Validation mode (index/check): fail on drift.",
         )
-        if _verb != "search":
+        if _verb == "check":
             _p.add_argument("--status", default=None, help="Filter/selector: status.")
             _p.add_argument(
                 "--status-not",
@@ -5753,7 +5701,8 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
                 help="Filter out by artifact status (e.g. graduated, done). Supports multiple flags or comma-separated lists (e.g. -S graduated,done or -S graduated -S done).",
             )
         _p.add_argument("--id", default=None, help="Filter/selector: id6.")
-        _p.add_argument("--set", default=None, help="Filter/selector: Set id.")
+        if _verb in ("check", "rename", "group"):
+            _p.add_argument("--set", default=None, help="Filter/selector: Set id.")
         _p.add_argument(
             "--topic", default=None, help="Filter/selector: topic (research)."
         )
@@ -5772,11 +5721,29 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
                 "(for plans, a child Order must be >= 1, an orchestrator Order must be 0)."
             ),
         )
-        _p.add_argument(
-            "--date",
-            default=None,
-            help="Date (YYYYMMDD; default preserves existing date or today).",
-        )
+        if _verb in ("rename", "group"):
+            _p.add_argument(
+                "--new-date",
+                dest="date",
+                default=None,
+                help="Date (YYYYMMDD; default preserves existing date or today).",
+            )
+        elif _verb == "check":
+            _p.add_argument(
+                "--date",
+                default=None,
+                help="Date (YYYYMMDD; default preserves existing date or today).",
+            )
+        if _verb in ("find", "search", "index"):
+            from agent_workflows import selectors as _nv_selectors
+
+            _nv_selectors.add_selector_args(_p, allow_set_alias=True)
+        elif _verb in ("rename", "group"):
+            from agent_workflows import selectors as _nv_selectors
+
+            _nv_selectors.add_selector_args(
+                _p, dest_prefix="sel_", allow_set_alias=False
+            )
         _p.add_argument(
             "--rename",
             action="store_true",
@@ -6077,6 +6044,15 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         metavar="REASON",
         help="Override a live holder on this plan with a required non-empty reason, recorded in workflow history. This is an explicit recorded speed bump, not authorization.",
     )
+    p_set.add_argument(
+        "--history-date",
+        dest="history_date",
+        default=None,
+        help="Override the history date for spec targets (YYYY-MM-DD; refused once metadata_schema is 2).",
+    )
+    from agent_workflows import selectors as _set_selectors
+
+    _set_selectors.add_selector_args(p_set, dest_prefix="sel_", allow_set_alias=False)
     _add_without_receipt_flags(p_set)
     # selfcommit jgcm68 E-01: `aw set` (and every family routing through it) offers to commit its
     # own path-scoped metadata rewrite. The subcommand `set` parsers (ipd/spec/prompts/backlog) that
@@ -6259,8 +6235,9 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
             "Sort the view by one or more comma-separated keys (default: %(default)s, the "
             "historical class/path/id order). Multi-attribute sorting applies keys in order "
             "(e.g. -o priority,status,id6). 'depth' sequences declared dependencies so a "
-            "prerequisite precedes its dependents. Items lacking the selected key sort LAST; "
-            "ordering never filters."
+            "prerequisite precedes its dependents. 'mtime' and 'ctime' use git history times "
+            "with a stat fallback (in --mtime/--ctime relative windows, m means MINUTES). "
+            "Items lacking the selected key sort LAST; ordering never filters."
         ),
     )
     out_format_grp = p_attention.add_mutually_exclusive_group()
@@ -6297,44 +6274,21 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     )
     p_attention.add_argument(
         "--details",
-        "-d",
+        "--desc",
         dest="details",
         action="store_true",
         help="Show summary, scope, or description details beneath each item.",
     )
     p_attention.add_argument(
-        "--type",
-        "-t",
-        "--tree",
-        dest="types",
-        action="append",
-        default=[],
-        help="Filter by artifact type (plans/specs/backlog/research/releases/roadmaps/walkthroughs). Supports multiple flags or comma-separated lists (e.g. -t plans,specs or -t plans -t specs).",
+        "-desc",
+        dest="details",
+        action="store_true",
+        default=argparse.SUPPRESS,
+        help=argparse.SUPPRESS,
     )
-    p_attention.add_argument(
-        "--status",
-        "-s",
-        dest="status",
-        action="append",
-        default=[],
-        help="Filter by artifact status (e.g. to-review, draft, open, approved). Supports multiple flags or comma-separated lists (e.g. --status to-review,draft or --status to-review --status draft).",
-    )
-    p_attention.add_argument(
-        "--status-not",
-        "-S",
-        dest="status_not",
-        action="append",
-        default=[],
-        help="Filter out by artifact status (e.g. graduated, done). Supports multiple flags or comma-separated lists (e.g. --status-not graduated,done or -S graduated -S done).",
-    )
-    p_attention.add_argument(
-        "--priority",
-        "-p",
-        dest="priority",
-        action="append",
-        default=[],
-        help="Filter by priority (e.g. high, medium, low, -). Supports multiple flags or comma-separated lists (e.g. --priority high,medium or --priority high --priority medium).",
-    )
+    from agent_workflows import selectors as _att_selectors
+
+    _att_selectors.add_selector_args(p_attention)
     p_attention.add_argument(
         "--blocking",
         "-b",
@@ -6342,14 +6296,6 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         action="append",
         default=[],
         help="Filter by release-blocking status or release version (e.g. 2.0.0, next, -, true, false). Supports multiple flags or comma-separated lists (e.g. --blocking 2.0.0,-).",
-    )
-    p_attention.add_argument(
-        "--readiness",
-        "-r",
-        dest="readiness",
-        action="append",
-        default=[],
-        help="Filter by readiness (e.g. go-pending-approval, -). Supports multiple flags or comma-separated lists.",
     )
     p_attention.add_argument(
         "--open-questions",
@@ -6369,7 +6315,6 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     p_attention.set_defaults(arcive_state=[], active_state=[])
     run_status_grp = p_attention.add_mutually_exclusive_group()
     run_status_grp.add_argument(
-        "--arcive-state",
         "--active-state",
         "--archive-state",
         "--run-status",
@@ -6384,6 +6329,13 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
             "(e.g. running, queued, executed, fail-gate, failed, -). "
             "Supports multiple flags or comma-separated lists."
         ),
+    )
+    run_status_grp.add_argument(
+        "--arcive-state",
+        dest="run_status",
+        action=_RunStatusAction,
+        default=argparse.SUPPRESS,
+        help=argparse.SUPPRESS,
     )
     run_status_grp.add_argument(
         "--active",
@@ -8275,7 +8227,10 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "its history. Does NOT override a negative review verdict (that has no override).",
     )
     p_specs_set.add_argument(
-        "--date", default=None, help="Override the history date (YYYY-MM-DD)."
+        "--history-date",
+        dest="history_date",
+        default=None,
+        help="Override the history date (YYYY-MM-DD).",
     )
     p_specs_set.add_argument(
         "--dry-run", action="store_true", help="Preview without writing."
@@ -8852,6 +8807,11 @@ EXAMPLES
         type=int,
         default=5,
         help="Number of newest runs to keep per workflow in workflow-artifacts sweep (default: 5).",
+    )
+    from agent_workflows import selectors as _arch_selectors
+
+    _arch_selectors.add_selector_args(
+        p_archive, dest_prefix="sel_", allow_set_alias=False
     )
     p_archive.add_argument(
         "--apply",
@@ -13884,18 +13844,13 @@ def _run_plans(
         sys.stderr.write((refusal.human_message or "") + "\n")
         return EXIT_CANNOT_RUN
 
-    # Validate --status up front so a typo teaches the valid set instead of silently
-    # returning an empty board (assess-self-documentation S1). Handler-side (not argparse
-    # choices=) to preserve normalize_status's legacy/alias tolerance.
-    status_filter = getattr(args, "status_filter", None)
-    if (
-        status_filter
-        and plans_mod.normalize_status(status_filter) not in plans_mod.RECOGNIZED
-    ):
-        valid = ", ".join(
-            plans_mod.PRE_TERMINAL + plans_mod.TERMINAL + plans_mod.STANDING
-        )
-        err_msg = f"Unrecognized --status '{status_filter}'. Valid readiness statuses: {valid}."
+    from agent_workflows import attention_contract as _board_ac
+    from agent_workflows import selectors as _board_sel
+
+    try:
+        selector_spec = _board_sel.parse_selector_namespace(args, include_types=False)
+    except ValueError as exc:
+        err_msg = str(exc)
         if ctx.is_agent or ctx.is_json:
             res = CommandResult(
                 command="ipd board",
@@ -13904,34 +13859,84 @@ def _run_plans(
                 summary=err_msg,
             )
             return get_renderer(ctx).emit(res, ctx)
-        term.status(
-            "warn",
-            err_msg,
-        )
+        term.status("fail", f"aw ipd board: {err_msg}")
         return 2
 
-    status_not_filter = getattr(args, "status_not_filter", None)
-    status_not_set = set()
-    if status_not_filter:
-        parts = [p.strip() for p in status_not_filter.split(",") if p.strip()]
-        for p in parts:
-            norm = plans_mod.normalize_status(p)
-            if norm not in plans_mod.RECOGNIZED:
-                valid = ", ".join(
-                    plans_mod.PRE_TERMINAL + plans_mod.TERMINAL + plans_mod.STANDING
+    def _board_split_tokens(raw_val: Any) -> list[str]:
+        if not raw_val:
+            return []
+        if isinstance(raw_val, str):
+            return [p.strip() for p in raw_val.split(",") if p.strip()]
+        out_t: list[str] = []
+        for item in raw_val:
+            if item:
+                out_t.extend(p.strip() for p in str(item).split(",") if p.strip())
+        return out_t
+
+    raw_status_list = _board_split_tokens(
+        getattr(args, "status", None)
+        if getattr(args, "status", None) is not None
+        else getattr(args, "status_filter", None)
+    )
+    raw_not_list = _board_split_tokens(
+        getattr(args, "not_status", None)
+        if getattr(args, "not_status", None) is not None
+        else (
+            getattr(args, "status_not_filter", None)
+            if getattr(args, "status_not_filter", None) is not None
+            else getattr(args, "status_not", None)
+        )
+    )
+
+    # Validate --status / --not-status up front so a typo teaches the valid set instead of
+    # silently returning an empty board (assess-self-documentation S1).
+    valid_list = ", ".join(
+        plans_mod.PRE_TERMINAL + plans_mod.TERMINAL + plans_mod.STANDING
+    )
+    att_classes_low = {c.lower() for c in _board_ac.ATTENTION_CLASSES}
+    want_statuses_norm: set[str] = set()
+    has_att_class_status = False
+    for raw_st in raw_status_list:
+        norm_st = plans_mod.normalize_status(raw_st)
+        if norm_st in plans_mod.RECOGNIZED:
+            want_statuses_norm.add(norm_st)
+        elif raw_st.lower() in att_classes_low:
+            has_att_class_status = True
+        else:
+            err_msg = f"Unrecognized --status '{raw_st}'. Valid readiness statuses: {valid_list}."
+            if ctx.is_agent or ctx.is_json:
+                res = CommandResult(
+                    command="ipd board",
+                    status="cannot-run",
+                    exit_code=2,
+                    summary=err_msg,
                 )
-                err_msg = f"Unrecognized --status-not '{p}'. Valid readiness statuses: {valid}."
-                if ctx.is_agent or ctx.is_json:
-                    res = CommandResult(
-                        command="ipd board",
-                        status="cannot-run",
-                        exit_code=2,
-                        summary=err_msg,
-                    )
-                    return get_renderer(ctx).emit(res, ctx)
-                term.status("warn", err_msg)
-                return 2
-            status_not_set.add(norm)
+                return get_renderer(ctx).emit(res, ctx)
+            term.status("warn", err_msg)
+            return 2
+
+    status_not_set: set[str] = set()
+    for raw_not in raw_not_list:
+        norm_not = plans_mod.normalize_status(raw_not)
+        if norm_not in plans_mod.RECOGNIZED:
+            status_not_set.add(norm_not)
+        elif raw_not.lower() in att_classes_low:
+            continue
+        else:
+            err_msg = f"Unrecognized --status-not '{raw_not}'. Valid readiness statuses: {valid_list}."
+            if ctx.is_agent or ctx.is_json:
+                res = CommandResult(
+                    command="ipd board",
+                    status="cannot-run",
+                    exit_code=2,
+                    summary=err_msg,
+                )
+                return get_renderer(ctx).emit(res, ctx)
+            term.status("warn", err_msg)
+            return 2
+
+    status_filter = ",".join(raw_status_list) if raw_status_list else None
+    status_not_filter = ",".join(raw_not_list) if raw_not_list else None
 
     # Layout-aware (IPD awretrofit Order 01): resolve the plans dir (.aw/records/plans with a
     # legacy .agents/plans read-fallback) rather than gating on the vanished legacy path.
@@ -13967,23 +13972,36 @@ def _run_plans(
         return 0
 
     pending_only = bool(getattr(args, "pending", False))
-    want_status = plans_mod.normalize_status(status_filter) if status_filter else None
+    single_want_status = (
+        next(iter(want_statuses_norm))
+        if (len(want_statuses_norm) == 1 and not has_att_class_status)
+        else None
+    )
     records = plans_mod.scan(
         root,
         disposition="pending" if pending_only else None,
-        status=want_status,
+        status=single_want_status,
         status_not=status_not_set or None,
     )
 
     if pending_only:
         records = [r for r in records if r.disposition == "pending"]
-    if want_status:
-        records = [r for r in records if r.status == want_status]
+    if single_want_status:
+        records = [r for r in records if r.status == single_want_status]
     if status_not_set:
         records = [
             r
             for r in records
             if r.status not in status_not_set and r.disposition not in status_not_set
+        ]
+    if not selector_spec.is_empty and records:
+        board_sel_recs = _board_sel.selector_records(root, [r.path for r in records])
+        kept_recs = _board_sel.filter_records(
+            board_sel_recs, selector_spec, repo_root=root
+        )
+        kept_obj_ids = {id(r) for r in kept_recs}
+        records = [
+            records[i] for i, r in enumerate(board_sel_recs) if id(r) in kept_obj_ids
         ]
 
     if ctx.is_agent or ctx.is_json:
@@ -15283,6 +15301,21 @@ def _run_show(
     #    searching each record type; print every match.
     repo_root = resolve_verb_repo_root(getattr(args, "dir", None))
 
+    try:
+        selector_spec = selectors.parse_selector_namespace(args)
+    except ValueError as exc:
+        err_msg = str(exc)
+        if ctx.is_agent or ctx.is_json:
+            res = CommandResult(
+                command="show",
+                status="cannot-run",
+                exit_code=2,
+                summary=err_msg,
+            )
+            return get_renderer(ctx).emit(res, ctx)
+        term.status("fail", f"aw show: {err_msg}")
+        return 2
+
     # metastore `1ajqaa` E-03: `--history` and `--format json` are answered by `artifact_meta`
     # through `meta_cli`; the no-flag path below is unchanged.
     want_history = bool(getattr(args, "history", False))
@@ -15349,6 +15382,13 @@ def _run_show(
     # de-dup preserving order
     seen: set = set()
     unique = [p for p in hits if not (str(p) in seen or seen.add(str(p)))]  # type: ignore[func-returns-value]  # idiom: set.add returns None in de-dup comprehension
+    unfiltered_count = len(unique)
+    if unique and not selector_spec.is_empty:
+        sel_recs = selectors.selector_records(repo_root, unique)
+        kept_recs = selectors.filter_records(
+            sel_recs, selector_spec, repo_root=repo_root
+        )
+        unique = [r.source_path for r in kept_recs if r.source_path is not None]
     if unique:
         if ctx.is_agent or ctx.is_json:
             contents = {}
@@ -15376,6 +15416,44 @@ def _run_show(
         for p in unique:
             term.heading(str(p))
             print(p.read_text(encoding="utf-8"))
+        return 0
+
+    if unfiltered_count > 0 and not selector_spec.is_empty:
+        sel_tokens = selectors.selector_cli_args(args)
+        active_filters: Dict[str, Any] = {"ref": ref}
+        if sel_tokens:
+            active_filters["selector_filters"] = " ".join(sel_tokens)
+        if ctx.is_agent or ctx.is_json:
+            res = CommandResult(
+                command="show",
+                status="clean",
+                exit_code=0,
+                summary=f"matched 0 artifact(s) for '{ref}' after selector filters ({active_filters.get('selector_filters', '')})",
+                evidence=[
+                    Evidence(
+                        key="show-match",
+                        value={"count": 0},
+                        status="verified",
+                    )
+                ],
+                data={"matches": [], "contents": {}, "filters": active_filters},
+                next_actions=[
+                    NextAction(
+                        command=f"aw show {ref}",
+                        description="show matching records without selector filters",
+                    )
+                ],
+            )
+            return get_renderer(ctx).emit(res, ctx)
+        term.empty_result(
+            summary=f"no matching records for '{ref}' after selector filters",
+            filters=active_filters,
+            next_action=NextAction(
+                command=f"aw show {ref}",
+                description="show matching records without selector filters",
+            ),
+            status="clean",
+        )
         return 0
 
     refusable = selector_tokens_naming_no_artifact(repo_root, [ref])
@@ -16499,10 +16577,10 @@ def _reconstruct_apply_command(
             if tok in ("--json", "--agent", "--as-agent", "--apply"):
                 i += 1
                 continue
-            if tok in ("--dir", "-d"):
+            if tok == "--dir":
                 i += 2
                 continue
-            if tok.startswith(("--dir=", "-d=")):
+            if tok.startswith("--dir="):
                 i += 1
                 continue
             tokens.append(tok)
@@ -16528,6 +16606,12 @@ def _reconstruct_apply_command(
         set_val = getattr(args, "set", None)
         if set_val:
             parts.extend(["--set", str(set_val)])
+        date_val = getattr(args, "date", None)
+        if date_val:
+            parts.extend(["--new-date", str(date_val)])
+        from agent_workflows import selectors as _rec_sel
+
+        parts.extend(_rec_sel.selector_cli_args(args, dest_prefix="sel_"))
     parts.append("--apply")
     return " ".join(shlex.quote(p) for p in parts)
 
@@ -16732,11 +16816,48 @@ def _run_noun_verb(
     # the type as its first positional and no record type is named `rebuild`.
     if verb == "index" and str(getattr(args, "type", "") or "").strip() == "rebuild":
         from agent_workflows import meta_cli
+        from agent_workflows import selectors as _idx_sel
+
+        try:
+            idx_spec = _idx_sel.parse_selector_namespace(args)
+        except ValueError as exc:
+            err_msg = str(exc)
+            if ctx.is_agent or ctx.is_json:
+                res = CommandResult(
+                    command="index rebuild",
+                    status="cannot-run",
+                    exit_code=2,
+                    summary=err_msg,
+                )
+                return get_renderer(ctx).emit(res, ctx)
+            term.status("fail", f"aw index: {err_msg}")
+            return 2
 
         repo_root = resolve_verb_repo_root(getattr(args, "dir", None))
         rb = meta_cli.index_rebuild(
             repo_root, explicit_dir=bool(getattr(args, "dir", None))
         )
+        if not idx_spec.is_empty:
+            sel_notice = (
+                "selector flags are accepted and ignored by `aw index`; "
+                "use `aw find` to list and filter records"
+            )
+            if ctx.is_human:
+                try:
+                    ctx.stderr.write(sel_notice + "\n")
+                    ctx.stderr.flush()
+                except (BrokenPipeError, OSError):
+                    pass
+            else:
+                rb.diagnostics.insert(
+                    0,
+                    Diagnostic(
+                        location="aw index rebuild",
+                        rule="index-selector-ignored",
+                        detail=sel_notice,
+                        severity="info",
+                    ),
+                )
         return get_renderer(ctx).emit(rb, ctx)
 
     types, err_msg = _nv_resolve_types(args, term, verb, emit_human=emit_human)
@@ -16779,9 +16900,35 @@ def _run_noun_verb(
             b_args = _nv_backend_args(args, norm_type)
             return fn(b_args)
 
+    nv_selector_spec = None
+    if verb in ("group", "rename"):
+        from agent_workflows import selectors as _nv_sel
+
+        try:
+            nv_selector_spec = _nv_sel.parse_selector_namespace(
+                args, dest_prefix="sel_"
+            )
+        except ValueError as exc:
+            err_msg = str(exc)
+            if not emit_human:
+                res = CommandResult(
+                    command=f"{verb} {getattr(args, 'type', '')}".strip(),
+                    status="cannot-run",
+                    exit_code=2,
+                    summary=err_msg,
+                )
+                return get_renderer(ctx).emit(res, ctx)
+            term.status("fail", f"aw {verb}: {err_msg}")
+            return 2
+
     rc = 0
     results_by_type: list[tuple[str, Any]] = []
     touched_all: list[str] = []
+    nv_repo_root = (
+        resolve_verb_repo_root(getattr(args, "dir", None))
+        if verb in ("group", "rename")
+        else None
+    )
     for t in types:
         fn = at.resolve_backend(t, verb)
         if fn is None:
@@ -16808,6 +16955,105 @@ def _run_noun_verb(
             )
             continue
         b_args = _nv_backend_args(args, t)
+        if (
+            verb in ("group", "rename")
+            and nv_selector_spec is not None
+            and not nv_selector_spec.is_empty
+            and nv_repo_root is not None
+        ):
+            raw_tokens = list(getattr(args, "selector", None) or [])
+            if not raw_tokens and getattr(args, "id", None):
+                raw_tokens = [str(args.id)]
+            if raw_tokens:
+                from agent_workflows import selectors as _nv_sel
+
+                force_flag = bool(getattr(args, "force", False))
+                resolved_paths: list[Path] = []
+                seen_res: set[Path] = set()
+                amb_fail: Optional[str] = None
+                for tok in raw_tokens:
+                    r_paths, amb_err = _nv_sel.resolve_for_mutation(
+                        nv_repo_root, t, tok, force=force_flag
+                    )
+                    if amb_err:
+                        amb_fail = amb_err
+                        break
+                    for rp in r_paths:
+                        rp_res = rp.resolve()
+                        if rp_res not in seen_res:
+                            seen_res.add(rp_res)
+                            resolved_paths.append(rp)
+                if amb_fail is not None:
+                    msg = f"error: {amb_fail}"
+                    if emit_human:
+                        print(msg)
+                    rc = max(rc, 2)
+                    results_by_type.append(
+                        (
+                            t,
+                            MutationResult(
+                                2,
+                                diagnostics=(
+                                    MutationDiagnostic(
+                                        location=" ".join(raw_tokens),
+                                        rule="ambiguous-selector",
+                                        detail=msg,
+                                        severity="error",
+                                    ),
+                                ),
+                            ),
+                        )
+                    )
+                    continue
+                sel_recs = _nv_sel.selector_records(nv_repo_root, resolved_paths)
+                kept_recs = _nv_sel.filter_records(
+                    sel_recs, nv_selector_spec, repo_root=nv_repo_root
+                )
+                if not kept_recs:
+                    note_msg = f"no matching {t} artifacts after selector filters"
+                    if emit_human:
+                        print(note_msg)
+                    results_by_type.append(
+                        (
+                            t,
+                            MutationResult(0, applied=False, notes=(note_msg,)),
+                        )
+                    )
+                    continue
+                if verb == "rename" and len(kept_recs) > 1 and not force_flag:
+                    cand = "\n  ".join(str(r.source_path) for r in kept_recs)
+                    msg = (
+                        f"error: selector '{raw_tokens[0]}' matched multiple files; rename targets one "
+                        f"(pass --force to rename the first, or use a unique id6):\n  {cand}"
+                    )
+                    if emit_human:
+                        print(msg)
+                    rc = max(rc, 2)
+                    results_by_type.append(
+                        (
+                            t,
+                            MutationResult(
+                                2,
+                                diagnostics=(
+                                    MutationDiagnostic(
+                                        location=raw_tokens[0],
+                                        rule="multiple-targets",
+                                        detail=msg,
+                                        severity="error",
+                                    ),
+                                ),
+                            ),
+                        )
+                    )
+                    continue
+                kept_tokens = [
+                    (r.id if (t == "research" and r.id) else str(r.source_path))
+                    for r in kept_recs
+                    if r.source_path is not None
+                ]
+                b_args.selector = kept_tokens
+                b_args.ids = kept_tokens
+                b_args.id = kept_tokens[0]
         if verb in ("group", "rename"):
             result = fn(b_args, emit_human=emit_human)
         else:
@@ -18750,6 +18996,7 @@ def _find_type_records(
             and not explicit_status
             and not explicit_set
             and not explicit_id
+            and not getattr(args, "has_selector_filter", False)
         ):
             (
                 _matched_rev_paths,
@@ -19329,17 +19576,11 @@ def _build_find_continuation_parts(
         parts.append(_sanitize(s))
     if getattr(args, "id", None):
         parts.append(f"--id {_sanitize(args.id)}")
-    if getattr(args, "set", None):
-        parts.append(f"--set {_sanitize(args.set)}")
-    if getattr(args, "status", None):
-        parts.append(f"--status {_sanitize(args.status)}")
-    if getattr(args, "status_not", None):
-        st_not = getattr(args, "status_not", None)
-        if isinstance(st_not, (list, tuple)):
-            for item in st_not:
-                parts.append(f"--status-not {_sanitize(item)}")
-        else:
-            parts.append(f"--status-not {_sanitize(st_not)}")
+    from agent_workflows import selectors as _cont_sel
+
+    sel_tokens = _cont_sel.selector_cli_args(args)
+    for i in range(0, len(sel_tokens), 2):
+        parts.append(f"{sel_tokens[i]} {_sanitize(sel_tokens[i + 1])}")
     if getattr(args, "topic", None):
         parts.append(f"--topic {_sanitize(args.topic)}")
     if getattr(args, "disposition", None):
@@ -19417,24 +19658,61 @@ def _run_find_impl(
         sys.stderr.write((refusal.human_message or "") + "\n")
         return EXIT_CANNOT_RUN
 
-    types = at.ARTIFACT_TYPES if norm == "all" else (norm,)
+    from agent_workflows import selectors as _find_sel_mod
 
-    status_filter = getattr(args, "status", None)
-    status_not_filter = getattr(args, "status_not", None)
-    if status_filter or status_not_filter:
+    try:
+        selector_spec = _find_sel_mod.parse_selector_namespace(args)
+    except ValueError as exc:
+        err_msg = str(exc)
+        if ctx.is_agent or ctx.is_json:
+            res = CommandResult(
+                command="find",
+                status="cannot-run",
+                exit_code=2,
+                summary=err_msg,
+            )
+            return get_renderer(ctx).emit(res, ctx)
+        if getattr(args, "paths", False):
+            Term(stream=sys.stderr, color=term.color, unicode=term.unicode).status(
+                "fail", f"aw find: {err_msg}"
+            )
+            return 2
+        term.status("fail", f"aw find: {err_msg}")
+        return 2
+
+    base_types = at.ARTIFACT_TYPES if norm == "all" else (norm,)
+    types = tuple(
+        t
+        for t in base_types
+        if (not selector_spec.types or t in selector_spec.types)
+        and (not selector_spec.not_types or t not in selector_spec.not_types)
+    )
+
+    def _split_status_arg(raw_val: Any) -> list[str]:
+        if not raw_val:
+            return []
+        if isinstance(raw_val, str):
+            return [s.strip() for s in raw_val.split(",") if s.strip()]
+        out_toks: list[str] = []
+        for item in raw_val:
+            if item:
+                out_toks.extend(s.strip() for s in str(item).split(",") if s.strip())
+        return out_toks
+
+    raw_status_tokens = _split_status_arg(getattr(args, "status", None))
+    raw_not_tokens = _split_status_arg(
+        getattr(args, "not_status", None)
+        if getattr(args, "not_status", None) is not None
+        else getattr(args, "status_not", None)
+    )
+    if types and (raw_status_tokens or raw_not_tokens):
         # Status validation (IPD wja06w E-04 / F-7 / OQ-01):
         # Collect the enums of the resolved types. If ANY resolved type has NO enum
         # (e.g. prompts, walkthroughs, roadmaps, comms, reviews, other, or 'all' which
         # always spans all eleven types), DO NOT VALIDATE AT ALL (accept and let the filter answer).
-        # Otherwise refuse when the value is in none of the collected enums.
-        # THE "ANY TYPE WITHOUT AN ENUM DISABLES VALIDATION" RULE IS LOAD-BEARING:
-        # at.ARTIFACT_TYPES spans all eleven types, so 'all' always includes the six enum-less ones.
-        # Under an "at least one type has an enum" rule, `aw find all --status <v>` would refuse any
-        # value outside the 25-value union, while `aw find walkthroughs --status <v>` accepts the
-        # exact same value because walkthroughs have no enum - making the broader query stricter
-        # than the narrow one and refusing legitimate queries.
-        # Under this corrected rule, validation is OFF for 'all' and applies to single-type and
-        # multi-type queries where every type has a canonical enum.
+        # Otherwise refuse when the value is in none of the collected enums (or attention classes).
+        from agent_workflows import attention_contract as _find_ac
+
         valid_enums: List[FrozenSet[str]] = []
         has_enumless_type = False
         for t in types:
@@ -19448,67 +19726,67 @@ def _run_find_impl(
             union_valid: set[str] = set()
             for ev in valid_enums:
                 union_valid.update(ev)
-            valid_lowers = {s.lower() for s in union_valid}
+            valid_lowers = (
+                {s.lower() for s in union_valid}
+                | {s.lower().replace("_", "-") for s in union_valid}
+                | {c.lower() for c in _find_ac.ATTENTION_CLASSES}
+            )
             sorted_valid = sorted(union_valid)
             types_label = norm if norm != "all" else ", ".join(sorted(types))
 
-            if status_filter and status_filter.strip().lower() not in valid_lowers:
-                err_msg = (
-                    f"Unrecognized --status '{status_filter}' for {types_label}. "
-                    f"Valid statuses: {', '.join(sorted_valid)}."
-                )
-                if ctx.is_agent or ctx.is_json:
-                    res = CommandResult(
-                        command="find",
-                        status="cannot-run",
-                        exit_code=2,
-                        summary=err_msg,
+            for tok in raw_status_tokens:
+                tok_low = tok.lower()
+                if (
+                    tok_low not in valid_lowers
+                    and tok_low.replace("_", "-") not in valid_lowers
+                ):
+                    err_msg = (
+                        f"Unrecognized --status '{tok}' for {types_label}. "
+                        f"Valid statuses: {', '.join(sorted_valid)}."
                     )
-                    return get_renderer(ctx).emit(res, ctx)
-                if getattr(args, "paths", False):
-                    # stdout stays empty so a -p consumer sees no path; write refusal to stderr
-                    Term(
-                        stream=sys.stderr, color=term.color, unicode=term.unicode
-                    ).status("fail", err_msg)
-                    return 2
-                term.status("fail", err_msg)
-                return 2
-
-            if status_not_filter:
-                raw_not_tokens: list[str] = []
-                if isinstance(status_not_filter, str):
-                    raw_not_tokens = [
-                        s.strip() for s in status_not_filter.split(",") if s.strip()
-                    ]
-                else:
-                    for item in status_not_filter:
-                        if item:
-                            raw_not_tokens.extend(
-                                s.strip() for s in str(item).split(",") if s.strip()
-                            )
-                for tok in raw_not_tokens:
-                    if tok.lower() not in valid_lowers:
-                        err_msg = (
-                            f"Unrecognized --status-not '{tok}' for {types_label}. "
-                            f"Valid statuses: {', '.join(sorted_valid)}."
+                    if ctx.is_agent or ctx.is_json:
+                        res = CommandResult(
+                            command="find",
+                            status="cannot-run",
+                            exit_code=2,
+                            summary=err_msg,
                         )
-                        if ctx.is_agent or ctx.is_json:
-                            res = CommandResult(
-                                command="find",
-                                status="cannot-run",
-                                exit_code=2,
-                                summary=err_msg,
-                            )
-                            return get_renderer(ctx).emit(res, ctx)
-                        if getattr(args, "paths", False):
-                            Term(
-                                stream=sys.stderr,
-                                color=term.color,
-                                unicode=term.unicode,
-                            ).status("fail", err_msg)
-                            return 2
-                        term.status("fail", err_msg)
+                        return get_renderer(ctx).emit(res, ctx)
+                    if getattr(args, "paths", False):
+                        Term(
+                            stream=sys.stderr, color=term.color, unicode=term.unicode
+                        ).status("fail", err_msg)
                         return 2
+                    term.status("fail", err_msg)
+                    return 2
+
+            for tok in raw_not_tokens:
+                tok_low = tok.lower()
+                if (
+                    tok_low not in valid_lowers
+                    and tok_low.replace("_", "-") not in valid_lowers
+                ):
+                    err_msg = (
+                        f"Unrecognized --status-not '{tok}' for {types_label}. "
+                        f"Valid statuses: {', '.join(sorted_valid)}."
+                    )
+                    if ctx.is_agent or ctx.is_json:
+                        res = CommandResult(
+                            command="find",
+                            status="cannot-run",
+                            exit_code=2,
+                            summary=err_msg,
+                        )
+                        return get_renderer(ctx).emit(res, ctx)
+                    if getattr(args, "paths", False):
+                        Term(
+                            stream=sys.stderr,
+                            color=term.color,
+                            unicode=term.unicode,
+                        ).status("fail", err_msg)
+                        return 2
+                    term.status("fail", err_msg)
+                    return 2
 
     # IPD okiso1 E-03 / OQ-02: Validate --limit upfront.
     # Non-positive limit (<= 0) is refused at exit 2 with cannot-run record, matching
@@ -19547,12 +19825,13 @@ def _run_find_impl(
     all_paths = []
     explicit_flags = argparse.Namespace(
         id=getattr(args, "id", None),
-        set=getattr(args, "set", None),
-        status=getattr(args, "status", None),
-        status_not=getattr(args, "status_not", None),
+        set=None,
+        status=None,
+        status_not=None,
         topic=getattr(args, "topic", None),
         disposition=getattr(args, "disposition", None),
         dir=getattr(args, "dir", None),
+        has_selector_filter=not selector_spec.is_empty,
     )
     all_matches: List[_FindMatch] = []
     all_items: List[Dict[str, Any]] = []
@@ -19647,6 +19926,18 @@ def _run_find_impl(
                 getattr(res, "handled_incomplete_ids", [])
             )
 
+        if not selector_spec.is_empty and all_paths:
+            sel_recs = _batch_sel.selector_records(repo_root_res, all_paths)
+            kept_recs = _batch_sel.filter_records(
+                sel_recs, selector_spec, repo_root=repo_root_res
+            )
+            kept_obj_ids = {id(r) for r in kept_recs}
+            kept_idx = [i for i, r in enumerate(sel_recs) if id(r) in kept_obj_ids]
+            all_lines = [all_lines[i] for i in kept_idx]
+            all_paths = [all_paths[i] for i in kept_idx]
+            if all_items:
+                all_items = [all_items[i] for i in kept_idx]
+
     remaining_incomplete = sorted(
         inc_id
         for inc_id in (all_incomplete_ids - all_handled_incomplete_ids)
@@ -19657,10 +19948,8 @@ def _run_find_impl(
     }
     has_narrowing_filters = bool(
         selectors
+        or not selector_spec.is_empty
         or explicit_flags.id
-        or explicit_flags.set
-        or explicit_flags.status
-        or explicit_flags.status_not
         or explicit_flags.topic
         or explicit_flags.disposition
     )
@@ -19715,14 +20004,10 @@ def _run_find_impl(
     filters_dict = {"type": norm}
     if selectors:
         filters_dict["selector"] = " ".join(selectors)
-    if status_filter:
-        filters_dict["status"] = status_filter
-    if status_not_filter:
-        filters_dict["status_not"] = (
-            ",".join(status_not_filter)
-            if isinstance(status_not_filter, (list, tuple))
-            else str(status_not_filter)
-        )
+    if raw_status_tokens:
+        filters_dict["status"] = ",".join(raw_status_tokens)
+    if raw_not_tokens:
+        filters_dict["status_not"] = ",".join(raw_not_tokens)
 
     if selectors:
         next_cmd = f"aw find {norm}" if norm != "all" else "aw find"
@@ -20097,6 +20382,26 @@ def _run_archive(args: argparse.Namespace, term: Term) -> int:
     """awcmdsurf Order 03: generalized `archive <type> [target]`. If the first positional is a known
     TYPE (research|plans|all), route by type; otherwise treat it as a research target (back-compat:
     `aw archive <id6>` still archives research)."""
+    from agent_workflows import selectors as _arch_sel
+    from agent_workflows.renderers import get_renderer
+    from agent_workflows.result_types import CommandResult, select_output
+
+    try:
+        _arch_sel.parse_selector_namespace(args, dest_prefix="sel_")
+    except ValueError as exc:
+        err_msg = str(exc)
+        ctx = select_output(args)
+        if ctx.is_agent or ctx.is_json:
+            res = CommandResult(
+                command="archive",
+                status="cannot-run",
+                exit_code=2,
+                summary=err_msg,
+            )
+            return get_renderer(ctx).emit(res, ctx)
+        term.status("fail", f"aw archive: {err_msg}")
+        return 2
+
     tot = getattr(args, "type_or_target", None)
     if tot == "workflow-artifacts":
         from agent_workflows import workflow_artifacts_prune as wap
@@ -20152,23 +20457,20 @@ def _build_search_continuation(
     """Construct runnable continuation command for search (E-03)."""
     import shlex
     from agent_workflows import agent_schema as _schema
+    from agent_workflows import selectors as _cont_sel
 
     parts = ["aw", "search"]
     flag_types = list(getattr(args, "types", None) or [])
-    if flag_types:
-        parts.extend(["--types", ",".join(flag_types)])
-    elif norm != "all":
+    if not flag_types and norm != "all":
         parts.append(norm)
 
     clean_pat = _schema.redact_home_paths(pattern)
     parts.append(shlex.quote(clean_pat) if " " in clean_pat else clean_pat)
 
-    flag_status = list(getattr(args, "status", None) or [])
-    if flag_status:
-        parts.extend(["--status", ",".join(flag_status)])
-    flag_status_not = list(getattr(args, "status_not", None) or [])
-    if flag_status_not:
-        parts.extend(["--status-not", ",".join(flag_status_not)])
+    sel_tokens = _cont_sel.selector_cli_args(args)
+    for i in range(0, len(sel_tokens), 2):
+        val = sel_tokens[i + 1]
+        parts.extend([sel_tokens[i], shlex.quote(val) if " " in val else val])
     if getattr(args, "full", False):
         parts.append("--full")
 
@@ -20358,11 +20660,24 @@ def _run_search(
         term.status("fail", "--limit must be a positive integer.")
         return 2
 
+    try:
+        selector_spec = selectors.parse_selector_namespace(args)
+    except ValueError as exc:
+        err_msg = str(exc)
+        if ctx.is_agent or ctx.is_json:
+            res = CommandResult(
+                command="search",
+                status="cannot-run",
+                exit_code=2,
+                summary=err_msg,
+            )
+            return get_renderer(ctx).emit(res, ctx)
+        term.status("fail", f"aw search: {err_msg}")
+        return 2
+
     raw_type = getattr(args, "type", None)
     raw_selector = list(getattr(args, "selector", None) or [])
     flag_types = list(getattr(args, "types", None) or [])
-    flag_status = list(getattr(args, "status", None) or [])
-    flag_status_not = list(getattr(args, "status_not", None) or [])
     full_search = bool(getattr(args, "full", False))
     line_numbers = bool(getattr(args, "line_numbers", False))
     short_format = bool(getattr(args, "short", False))
@@ -20393,6 +20708,9 @@ def _run_search(
         norm = "all"
         types_set = set(at.ARTIFACT_TYPES)
         pattern_tokens = ([raw_type] if raw_type is not None else []) + raw_selector
+
+    if selector_spec.not_types:
+        types_set -= set(selector_spec.not_types)
 
     pattern = " ".join(pattern_tokens) if pattern_tokens else None
     if not pattern:
@@ -20446,8 +20764,8 @@ def _run_search(
         sys.stderr.write((refusal.human_message or "") + "\n")
         return EXIT_CANNOT_RUN
     types = [t for t in at.ARTIFACT_TYPES if t in types_set]
-    status_filters = att.parse_status_filters(flag_status)
-    status_not_filters = att.parse_status_filters(flag_status_not)
+    status_filters = set(selector_spec.statuses)
+    status_not_filters = set(selector_spec.not_statuses)
 
     hits = 0
     json_results = []
@@ -20558,7 +20876,7 @@ def _run_search(
     from agent_workflows import artifact_core as _core
 
     item_map = None
-    if short_format or status_filters or status_not_filters:
+    if short_format:
         try:
             items_scanned, _ = att.scan(repo_root)
             rec_root_for_map = _proj_ctx.project_records_dir(repo_root).resolve()
@@ -20575,6 +20893,7 @@ def _run_search(
             item_map = {}
 
     seen_files = set()
+    candidate_entries: List[Tuple[str, Path, Path]] = []
     for t in types:
         from agent_workflows.project_context import project_records_dir
 
@@ -20595,203 +20914,198 @@ def _run_search(
                 if resolved_p in seen_files:
                     continue
                 seen_files.add(resolved_p)
-                try:
-                    text = p.read_text(encoding="utf-8")
-                except OSError:
-                    continue
+                candidate_entries.append((t, p, resolved_p))
 
-                # Status filtering
-                file_status = None
-                if item_map and resolved_p in item_map:
-                    file_status = item_map[resolved_p].native_status
-                # A degraded item from attention.scan carries "-" as native_status, which is
-                # truthy, but "-" is the view's rendering of "unreadable" rather than a real
-                # declared status. aw search -s asks a question about the file's declared status,
-                # which is a different question, so treat "-" as carrying no status and fall through
-                # to _artifact_status(p, text).
-                if not file_status or file_status == "-":
-                    file_status = _artifact_status(p, text)
+    if not selector_spec.is_empty and candidate_entries:
+        # Apply shared selector filter (status, priority, readiness, set_id, date, mtime, ctime)
+        # before the regex pass. Types were already narrowed via types_set (supporting `all`).
+        search_filter_spec = selectors.SelectorSpec(
+            statuses=selector_spec.statuses,
+            not_statuses=selector_spec.not_statuses,
+            priorities=selector_spec.priorities,
+            not_priorities=selector_spec.not_priorities,
+            readiness=selector_spec.readiness,
+            not_readiness=selector_spec.not_readiness,
+            set_ids=selector_spec.set_ids,
+            not_set_ids=selector_spec.not_set_ids,
+            dates=selector_spec.dates,
+            not_dates=selector_spec.not_dates,
+            mtimes=selector_spec.mtimes,
+            not_mtimes=selector_spec.not_mtimes,
+            ctimes=selector_spec.ctimes,
+            not_ctimes=selector_spec.not_ctimes,
+        )
+        if not search_filter_spec.is_empty:
+            cand_recs = selectors.selector_records(
+                repo_root, [p for _, p, _ in candidate_entries]
+            )
+            kept_recs = selectors.filter_records(
+                cand_recs, search_filter_spec, repo_root=repo_root
+            )
+            kept_obj_ids = {id(r) for r in kept_recs}
+            candidate_entries = [
+                candidate_entries[i]
+                for i, r in enumerate(cand_recs)
+                if id(r) in kept_obj_ids
+            ]
 
-                if status_filters:
-                    norm_st = file_status.lower()
-                    if (
-                        norm_st not in status_filters
-                        and norm_st.replace("_", "-") not in status_filters
-                    ):
-                        continue
+    for t, p, resolved_p in candidate_entries:
+        try:
+            text = p.read_text(encoding="utf-8")
+        except OSError:
+            continue
 
-                if status_not_filters:
-                    norm_st = file_status.lower()
-                    if (
-                        norm_st in status_not_filters
-                        or norm_st.replace("_", "-") in status_not_filters
-                        or norm_st.replace("-", "_") in status_not_filters
-                    ):
-                        continue
+        file_status = None
+        if item_map and resolved_p in item_map:
+            file_status = item_map[resolved_p].native_status
+        if not file_status or file_status == "-":
+            file_status = _artifact_status(p, text)
 
-                rel_p = _core.repo_relative_posix(p, repo_root)
+        rel_p = _core.repo_relative_posix(p, repo_root)
 
-                filename_matched = bool(rx.search(p.name) or rx.search(rel_p))
+        filename_matched = bool(rx.search(p.name) or rx.search(rel_p))
 
-                all_lines = text.split("\n")
-                if full_search:
-                    search_lines = list(enumerate(all_lines, 1))
+        all_lines = text.split("\n")
+        if full_search:
+            search_lines = list(enumerate(all_lines, 1))
+        else:
+            m_open = _YAML_FENCE_OPEN_RE.match(text)
+            if m_open is not None:
+                m_close = _YAML_FENCE_CLOSE_RE.search(text, m_open.end())
+                if m_close is not None:
+                    end_offset = m_close.end()
+                    line_count = text[:end_offset].count("\n") + 1
+                    post_fence = text[end_offset:]
+                    m_h1 = re.search(
+                        r"\A(?:[ \t]*\r?\n)*(?:[ \t]*<!--\s*aw-managed(?:-prompt)?:[^\n]*?-->[ \t]*\r?\n)?(?:[ \t]*\r?\n)*#\s+[^\n]+",
+                        post_fence,
+                    )
+                    if m_h1 is not None:
+                        line_count += text[end_offset : end_offset + m_h1.end()].count(
+                            "\n"
+                        )
+                    search_lines = list(enumerate(all_lines[:line_count], 1))
                 else:
-                    m_open = _YAML_FENCE_OPEN_RE.match(text)
-                    if m_open is not None:
-                        m_close = _YAML_FENCE_CLOSE_RE.search(text, m_open.end())
-                        if m_close is not None:
-                            end_offset = m_close.end()
-                            line_count = text[:end_offset].count("\n") + 1
-                            post_fence = text[end_offset:]
-                            m_h1 = re.search(
-                                r"\A(?:[ \t]*\r?\n)*(?:[ \t]*<!--\s*aw-managed(?:-prompt)?:[^\n]*?-->[ \t]*\r?\n)?(?:[ \t]*\r?\n)*#\s+[^\n]+",
-                                post_fence,
+                    search_lines = list(enumerate(all_lines, 1))
+            else:
+                m_end = _METADATA_END_RE.search(text)
+                if m_end is not None:
+                    line_count = text[: m_end.start()].count("\n")
+                    search_lines = list(enumerate(all_lines[:line_count], 1))
+                else:
+                    search_lines = list(enumerate(all_lines, 1))
+
+        file_matches = []
+        for i, line in search_lines:
+            if rx.search(line):
+                hits += 1
+                file_matches.append((i, line))
+                json_results.append({"path": str(p), "line": i, "text": line.strip()})
+
+        st_row = cached_by_path.get(resolved_p)
+        if st_row is not None:
+            matched_line_texts = [ln for _, ln in file_matches]
+            for meta_label, meta_val in _log_metadata_candidates(st_row):
+                if not rx.search(meta_val):
+                    continue
+                if any(meta_val in existing for existing in matched_line_texts):
+                    continue
+                meta_display = f"{meta_label}: {meta_val}"
+                hits += 1
+                file_matches.append((0, meta_display))
+                matched_line_texts.append(meta_display)
+                json_results.append({"path": str(p), "line": 0, "text": meta_display})
+
+        if filename_matched and not file_matches:
+            hits += 1
+            file_matches.append((0, p.name))
+            json_results.append({"path": str(p), "line": 0, "text": p.name})
+
+        if file_matches:
+            matching_files.append(str(p))
+            if not (ctx.is_agent or ctx.is_json):
+                if short_format:
+                    it = item_map.get(resolved_p) if item_map else None
+                    if it:
+                        status_word = it.native_status
+                        _res = att._resolve_item_lifecycle(it.tree, it.native_status)
+                        status_padded = (
+                            term.format_lifecycle_marker(_res, width=2)
+                            + " "
+                            + _term_mod.pad_visible(
+                                term.style_lifecycle_text(status_word, _res), 12
                             )
-                            if m_h1 is not None:
-                                line_count += text[
-                                    end_offset : end_offset + m_h1.end()
-                                ].count("\n")
-                            search_lines = list(enumerate(all_lines[:line_count], 1))
-                        else:
-                            search_lines = list(enumerate(all_lines, 1))
+                        )
+                        age = att._age_marker(it.last_history_at, it.tree)
+                        gate_glyph = "#" if it.gate else ""
+                        rb_glyph = ">" if it.blocks_release else ""
+                        blk = (age + gate_glyph + rb_glyph).strip()
+                        lead = f"{blk:<3}" if blk else "   "
+                        path_txt = att._identity_stem(it.path)
+                        type_word = att._SINGULAR_TYPE.get(it.tree, it.tree)
+                        type_prefix = (
+                            type_word + (" " * max(0, 10 - len(type_word))) + "  "
+                        )
+                        prio = ""
+                        if it.priority:
+                            pcode = {
+                                "high": 196,
+                                "medium": 214,
+                                "low": 244,
+                            }.get(it.priority, 244)
+                            prio = "  " + (
+                                term.color256(f"[{it.priority}]", pcode, bold=True)
+                                if term.color
+                                else f"[{it.priority}]"
+                            )
+                        blocking = ""
+                        if it.blocks_release:
+                            blocking = "  " + (
+                                term.color256("[blocking]", 196, bold=True)
+                                if term.color
+                                else "[blocking]"
+                            )
+                        inline_gate = ""
+                        if it.gate and it.attention_class != "blocked":
+                            g = it.gate
+                            g_kind = g.get("kind")
+                            g_ref = att.A.escape_detail(g.get("ref", ""))
+                            inline_gate = f"  [gate {g_kind}: {g_ref}]"
+                        term.line(
+                            f"- {lead}{status_padded}  {type_prefix}{path_txt}{prio}{blocking}{inline_gate}"
+                        )
                     else:
-                        m_end = _METADATA_END_RE.search(text)
-                        if m_end is not None:
-                            line_count = text[: m_end.start()].count("\n")
-                            search_lines = list(enumerate(all_lines[:line_count], 1))
-                        else:
-                            search_lines = list(enumerate(all_lines, 1))
-
-                file_matches = []
-                for i, line in search_lines:
-                    if rx.search(line):
-                        hits += 1
-                        file_matches.append((i, line))
-                        json_results.append(
-                            {"path": str(p), "line": i, "text": line.strip()}
+                        stem = att._identity_stem(rel_p)
+                        status_word = file_status or _artifact_status(p, text)
+                        status_padded, _unused_id6 = _find_status_and_id6(
+                            t, status_word, "", term
                         )
-
-                st_row = cached_by_path.get(resolved_p)
-                if st_row is not None:
-                    matched_line_texts = [ln for _, ln in file_matches]
-                    for meta_label, meta_val in _log_metadata_candidates(st_row):
-                        if not rx.search(meta_val):
-                            continue
-                        if any(meta_val in existing for existing in matched_line_texts):
-                            continue
-                        meta_display = f"{meta_label}: {meta_val}"
-                        hits += 1
-                        file_matches.append((0, meta_display))
-                        matched_line_texts.append(meta_display)
-                        json_results.append(
-                            {"path": str(p), "line": 0, "text": meta_display}
+                        type_word = att._SINGULAR_TYPE.get(t, t)
+                        type_prefix = (
+                            type_word + (" " * max(0, 10 - len(type_word))) + "  "
                         )
-
-                if filename_matched and not file_matches:
-                    hits += 1
-                    file_matches.append((0, p.name))
-                    json_results.append({"path": str(p), "line": 0, "text": p.name})
-
-                if file_matches:
-                    matching_files.append(str(p))
-                    if not (ctx.is_agent or ctx.is_json):
-                        if short_format:
-                            it = item_map.get(resolved_p) if item_map else None
-                            if it:
-                                status_word = it.native_status
-                                _res = att._resolve_item_lifecycle(
-                                    it.tree, it.native_status
-                                )
-                                status_padded = (
-                                    term.format_lifecycle_marker(_res, width=2)
-                                    + " "
-                                    + _term_mod.pad_visible(
-                                        term.style_lifecycle_text(status_word, _res), 12
-                                    )
-                                )
-                                age = att._age_marker(it.last_history_at, it.tree)
-                                gate_glyph = "#" if it.gate else ""
-                                rb_glyph = ">" if it.blocks_release else ""
-                                blk = (age + gate_glyph + rb_glyph).strip()
-                                lead = f"{blk:<3}" if blk else "   "
-                                path_txt = att._identity_stem(it.path)
-                                type_word = att._SINGULAR_TYPE.get(it.tree, it.tree)
-                                type_prefix = (
-                                    type_word
-                                    + (" " * max(0, 10 - len(type_word)))
-                                    + "  "
-                                )
-                                prio = ""
-                                if it.priority:
-                                    pcode = {
-                                        "high": 196,
-                                        "medium": 214,
-                                        "low": 244,
-                                    }.get(it.priority, 244)
-                                    prio = "  " + (
-                                        term.color256(
-                                            f"[{it.priority}]", pcode, bold=True
-                                        )
-                                        if term.color
-                                        else f"[{it.priority}]"
-                                    )
-                                blocking = ""
-                                if it.blocks_release:
-                                    blocking = "  " + (
-                                        term.color256("[blocking]", 196, bold=True)
-                                        if term.color
-                                        else "[blocking]"
-                                    )
-                                inline_gate = ""
-                                if it.gate and it.attention_class != "blocked":
-                                    g = it.gate
-                                    g_kind = g.get("kind")
-                                    g_ref = att.A.escape_detail(g.get("ref", ""))
-                                    inline_gate = f"  [gate {g_kind}: {g_ref}]"
-                                term.line(
-                                    f"- {lead}{status_padded}  {type_prefix}{path_txt}{prio}{blocking}{inline_gate}"
-                                )
-                            else:
-                                stem = att._identity_stem(rel_p)
-                                status_word = file_status or _artifact_status(p, text)
-                                status_padded, _unused_id6 = _find_status_and_id6(
-                                    t, status_word, "", term
-                                )
-                                type_word = att._SINGULAR_TYPE.get(t, t)
-                                type_prefix = (
-                                    type_word
-                                    + (" " * max(0, 10 - len(type_word)))
-                                    + "  "
-                                )
-                                term.line(f"-    {status_padded}  {type_prefix}{stem}")
-                        elif paths_only:
-                            term.line(rel_p)
-                        elif files_only:
-                            file_header = (
-                                term.color256(str(p), 39, bold=True)
-                                if term.color
-                                else str(p)
+                        term.line(f"-    {status_padded}  {type_prefix}{stem}")
+                elif paths_only:
+                    term.line(rel_p)
+                elif files_only:
+                    file_header = (
+                        term.color256(str(p), 39, bold=True) if term.color else str(p)
+                    )
+                    term.line(file_header)
+                else:
+                    file_header = (
+                        term.color256(str(p), 39, bold=True) if term.color else str(p)
+                    )
+                    term.line(file_header)
+                    for i, line in file_matches:
+                        highlighted = _highlight_matches(line.strip(), rx, term)
+                        if line_numbers:
+                            line_no = (
+                                term.color256(f"{i}:", 244) if term.color else f"{i}:"
                             )
-                            term.line(file_header)
+                            term.line(f"  {line_no} {highlighted}")
                         else:
-                            file_header = (
-                                term.color256(str(p), 39, bold=True)
-                                if term.color
-                                else str(p)
-                            )
-                            term.line(file_header)
-                            for i, line in file_matches:
-                                highlighted = _highlight_matches(line.strip(), rx, term)
-                                if line_numbers:
-                                    line_no = (
-                                        term.color256(f"{i}:", 244)
-                                        if term.color
-                                        else f"{i}:"
-                                    )
-                                    term.line(f"  {line_no} {highlighted}")
-                                else:
-                                    term.line(f"  {highlighted}")
+                            term.line(f"  {highlighted}")
 
     filters_data = {"type": norm, "pattern": pattern}
     if status_filters:

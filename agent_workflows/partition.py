@@ -8,7 +8,7 @@ import shlex
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
+from typing import Any, Collection, Dict, List, Optional, Sequence, Set, Tuple
 
 from agent_workflows import agent_schema
 from agent_workflows import attention as _att
@@ -1770,6 +1770,7 @@ def collect(
     skip_ineligible: bool = False,
     term: Optional[Term] = None,
     rereview_out: Optional[Set[str]] = None,
+    selector_spec: Optional[_selectors.SelectorSpec] = None,
 ) -> List[_att.Item]:
     """Select candidate items honoring artifact type, selectors, filters, action, and ordering.
 
@@ -1786,8 +1787,13 @@ def collect(
 
     if statuses:
         valid_statuses = _status_set.TYPE_STATUSES.get(artifact_type, set())
+        allowed_statuses = valid_statuses | set(attention_contract.ATTENTION_CLASSES)
         for s in statuses:
-            if s.lower() not in valid_statuses:
+            s_low = s.lower()
+            if (
+                s_low not in allowed_statuses
+                and s_low.replace("_", "-") not in allowed_statuses
+            ):
                 sorted_valid = ", ".join(f"'{st}'" for st in sorted(valid_statuses))
                 raise ValueError(
                     f"status {s!r} is not valid for artifact type {artifact_type!r}. Valid statuses: {sorted_valid}"
@@ -1795,18 +1801,24 @@ def collect(
 
     if statuses_not:
         valid_statuses = _status_set.TYPE_STATUSES.get(artifact_type, set())
+        allowed_statuses = valid_statuses | set(attention_contract.ATTENTION_CLASSES)
         for s in statuses_not:
-            if s.lower() not in valid_statuses:
+            s_low = s.lower()
+            if (
+                s_low not in allowed_statuses
+                and s_low.replace("_", "-") not in allowed_statuses
+            ):
                 sorted_valid = ", ".join(f"'{st}'" for st in sorted(valid_statuses))
                 raise ValueError(
                     f"status {s!r} is not valid for artifact type {artifact_type!r}. Valid statuses: {sorted_valid}"
                 )
 
-    norm_priorities = ()
+    norm_priorities: Collection[str] = ()
     if priorities:
         norm_priorities = _att.parse_priority_filters(priorities)
+        allowed_priorities = set(attention_contract.PRIORITY_ORDER) | {"-", "none"}
         for p in norm_priorities:
-            if p not in attention_contract.PRIORITY_ORDER:
+            if p not in allowed_priorities:
                 raise ValueError(
                     f"invalid priority {p!r}, expected one of: "
                     f"{', '.join(attention_contract.PRIORITY_ORDER)}"
@@ -2089,26 +2101,26 @@ def collect(
             candidates.append(it)
 
     if statuses:
-        status_set = {s.lower() for s in statuses}
+        status_set = _selectors.parse_status_filters(statuses)
         candidates = [
-            it
-            for it in candidates
-            if (getattr(it, "status", None) or it.native_status).lower() in status_set
+            it for it in candidates if _selectors.matches_status(it, status_set)
         ]
 
     if statuses_not:
-        status_not_set = {s.lower() for s in statuses_not}
+        status_not_set = _selectors.parse_status_filters(statuses_not)
         candidates = [
-            it
-            for it in candidates
-            if (getattr(it, "status", None) or it.native_status).lower()
-            not in status_not_set
+            it for it in candidates if not _selectors.matches_status(it, status_not_set)
         ]
 
     if priorities:
         candidates = [
-            it for it in candidates if (it.priority or "").lower() in norm_priorities
+            it for it in candidates if _selectors.matches_priority(it, norm_priorities)
         ]
+
+    if selector_spec is not None and not selector_spec.is_empty:
+        candidates = _selectors.filter_records(
+            candidates, selector_spec, repo_root=repo_root
+        )
 
     if not include_active:
         if run_map is None:
@@ -2350,10 +2362,44 @@ def _run_partition_impl(args: Any, term: Any, context: Any = None) -> int:
             print(f"Error reading stdin: {e}", file=sys.stderr)
             return 2
 
+    try:
+        selector_spec = _selectors.parse_selector_namespace(args, include_types=False)
+    except ValueError as e:
+        err_msg = str(e)
+        if is_agent or is_json:
+            from agent_workflows.renderers import get_renderer
+            from agent_workflows.result_types import CommandResult, select_output
+
+            out_ctx = context or select_output(args)
+            res = CommandResult(
+                command="partition",
+                status="cannot-run",
+                exit_code=2,
+                summary=err_msg,
+            )
+            return get_renderer(out_ctx).emit(res, out_ctx)
+        err_term = _make_err_term(term)
+        err_label = err_term.colorize("Error:", "red", "bold")
+        print(f"{err_label} {err_msg}", file=sys.stderr)
+        return 2
+
+    def _split_list_tokens(raw_vals: Any) -> List[str]:
+        if not raw_vals:
+            return []
+        seq = [raw_vals] if isinstance(raw_vals, str) else list(raw_vals)
+        out_t: List[str] = []
+        for item in seq:
+            if item:
+                out_t.extend(p.strip() for p in str(item).split(",") if p.strip())
+        return out_t
+
     selectors = list(getattr(args, "selectors", []) or [])
-    statuses = list(getattr(args, "status", []) or [])
-    statuses_not = list(getattr(args, "status_not", []) or [])
-    priorities = list(getattr(args, "priority", []) or [])
+    statuses = _split_list_tokens(getattr(args, "status", None))
+    raw_not_st = getattr(args, "not_status", None)
+    if raw_not_st is None:
+        raw_not_st = getattr(args, "status_not", None)
+    statuses_not = _split_list_tokens(raw_not_st)
+    priorities = _split_list_tokens(getattr(args, "priority", None))
     allow_partial_sets = bool(getattr(args, "allow_partial_sets", False))
     skip_ineligible = bool(getattr(args, "skip_ineligible", False))
     include_active = bool(getattr(args, "include_active", False))
@@ -2406,6 +2452,7 @@ def _run_partition_impl(args: Any, term: Any, context: Any = None) -> int:
                 skip_ineligible=skip_ineligible,
                 term=term,
                 rereview_out=rereview_ids,
+                selector_spec=selector_spec,
             )
         except ValueError as e:
             err_term = _make_err_term(term)
@@ -2639,6 +2686,7 @@ def _run_partition_impl(args: Any, term: Any, context: Any = None) -> int:
                 run_map=run_map,
                 skip_ineligible=skip_ineligible,
                 term=term,
+                selector_spec=selector_spec,
             )
         except ValueError as e:
             err_term = _make_err_term(term)

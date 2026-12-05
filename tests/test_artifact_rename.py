@@ -229,5 +229,68 @@ class TestArtifactRename(unittest.TestCase):
         self.assertIn("not supported for comms", out)
 
 
+@pytest.mark.core
+class TestRenameNormalizedSelectors(unittest.TestCase):
+    """Covers mnlaoa E-08 / V-08 for aw rename: --new-date and -d/--sid/-s narrowing."""
+
+    def test_rename_research_with_new_date_and_date_filter(self) -> None:
+        tmp = Path(tempfile.mkdtemp(prefix="aw_rename_sel_"))
+        self.addCleanup(lambda: shutil.rmtree(tmp, ignore_errors=True))
+        subprocess.run(["git", "init", "-q"], cwd=tmp, check=True)
+        subprocess.run(["git", "config", "user.name", "Test"], cwd=tmp, check=True)
+        subprocess.run(["git", "config", "user.email", "t@e.com"], cwd=tmp, check=True)
+        rb = RecordBuilder(tmp)
+        r_2026 = rb.research(
+            id6="rn0001",
+            when="2026-06-15",
+            set="rnset",
+            order=1,
+            slug="alpha-doc",
+            status="active",
+            research_kind="research-report",
+            summary="doc 2026",
+        )
+        r_2025 = rb.research(
+            id6="rn0002",
+            when="2025-05-10",
+            set="rnset",
+            order=2,
+            slug="beta-doc",
+            status="active",
+            research_kind="research-report",
+            summary="doc 2025",
+        )
+        assert isinstance(r_2026, Path) and isinstance(r_2025, Path)
+        subprocess.run(["git", "add", "-A"], cwd=tmp, check=True)
+        subprocess.run(["git", "commit", "-qm", "init"], cwd=tmp, check=True)
+
+        # Narrowing rnset by -d 2026 resolves uniquely to rn0001 and writes --new-date 20261201
+        buf = io.StringIO()
+        with redirect_stdout(buf), redirect_stderr(buf):
+            rc = cli.main(
+                [
+                    "rename",
+                    "research",
+                    "rnset",
+                    "-d",
+                    "2026",
+                    "--new-date",
+                    "20261201",
+                    "--slug",
+                    "updated-doc",
+                    "--apply",
+                    "--no-commit",
+                    "--dir",
+                    str(tmp),
+                ]
+            )
+        self.assertEqual(rc, 0, buf.getvalue())
+        self.assertFalse(r_2026.exists())
+        self.assertTrue(r_2025.exists())
+        res_dir = tmp / ".aw" / "records" / "research"
+        moved = list(res_dir.glob("20261201-rnset-*-rn0001-updated-doc*.md"))
+        self.assertEqual(len(moved), 1, list(res_dir.glob("*.md")))
+
+
 if __name__ == "__main__":
     unittest.main()

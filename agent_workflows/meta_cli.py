@@ -872,6 +872,7 @@ def index_alias(
     one information line names the alias: an `info` diagnostic under `--agent`/`--json`, a stderr
     line for a human. Writes no tracked file and no INDEX file.
     """
+    from agent_workflows import selectors as _idx_sel
     from agent_workflows.project_context import resolve_verb_repo_root
     from agent_workflows.renderers import get_renderer
     from agent_workflows.result_types import select_output
@@ -880,17 +881,50 @@ def index_alias(
     said = spelling or f"aw index {t}"
     notice = f"`{said}` is an alias of `aw index rebuild`; INDEX files are no longer generated"
     ctx = select_output(args)
+    try:
+        idx_spec = _idx_sel.parse_selector_namespace(args)
+    except ValueError as exc:
+        err_msg = str(exc)
+        if ctx.is_agent or ctx.is_json:
+            err_res = CommandResult(
+                command=said,
+                status="cannot-run",
+                exit_code=2,
+                summary=err_msg,
+            )
+            return get_renderer(ctx).emit(err_res, ctx)
+        from agent_workflows.term import Term
+
+        Term(stream=ctx.stderr).status("fail", f"{said}: {err_msg}")
+        return 2
+
     repo_root = resolve_verb_repo_root(getattr(args, "dir", None))
     if getattr(args, "check", False):
         result = _index_alias_check(args, repo_root, t, said)
     else:
         result = index_rebuild(repo_root, explicit_dir=bool(getattr(args, "dir", None)))
+    sel_notice = (
+        "selector flags are accepted and ignored by `aw index`; "
+        "use `aw find` to list and filter records"
+    )
     if ctx.is_human:
         with contextlib.suppress(BrokenPipeError, OSError):
             ctx.stderr.write(notice + "\n")
+            if not idx_spec.is_empty:
+                ctx.stderr.write(sel_notice + "\n")
             ctx.stderr.flush()
     else:
         result.data.pop("human_rendered", None)
+        if not idx_spec.is_empty:
+            result.diagnostics.insert(
+                0,
+                Diagnostic(
+                    location=said,
+                    rule="index-selector-ignored",
+                    detail=sel_notice,
+                    severity="info",
+                ),
+            )
         result.diagnostics.insert(
             0,
             Diagnostic(
