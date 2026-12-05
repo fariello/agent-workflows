@@ -82,3 +82,42 @@ subject_type: ipd
 | D-1 | How should `wt8vnk` document `gct15n`'s external prerequisites (`m7jcis`, `xocj8i`) without breaking `parse_child_table`? | Keep intra-Set order numbers in the `Depends on` table column and record `m7jcis` and `xocj8i` (already `executed`) in a note and diagram beneath the table | Put external id6s inside the numeric `Depends on` cell (risks breaking `parse_child_table` order parsing) | `agent_workflows/ipd_lint.py::orchestrator_row_conformance` (2965-2968); `.aw/records/meta/gct15n.jsonl:3`; `aw show m7jcis`/`xocj8i` | yes |
 | D-2 | How should `V-02`..`V-05` replace the `V-05` `TODO` placeholder and generic `V-02`..`V-04` text without violating `IPD-S408` child-only ownership? | Require on-disk `executed` confirmation (`aw show <child-id6>` / `.aw/records/plans/executed/`) plus the owning child's recorded validation and `pplqzh AC-01..AC-05` evidence | Add parent-owned test commands (violates `IPD-S408` child-only ownership) or leave `V-05` as `TODO` | `agent_workflows/ipd_lint.py::check_orchestrator_rows` (3093-3108); `agent_workflows/production_checks.py::spec_plan_trace` (1136) | yes |
 | D-3 | Should `## Cross-IPD validation` explicitly check the `rgyb50 -> j3qvfz` seam handoff? | Yes, with `Owner: j3qvfz` confirming `kiro_runipd.py` consumes `runner_shared.py`'s extracted host-turn binding | Omit the `rgyb50 -> j3qvfz` row and rely only on `rgyb50`'s completion criterion | `wt8vnk` line 43; `rgyb50` E-02/E-04; `j3qvfz` E-02 | yes |
+
+## Round 2
+
+### Proofreading
+
+#### Changes
+
+| Location | Old text summary | New text summary | Reason |
+|---|---|---|---|
+| `## Child IPDs, sequence, and dependencies`, `## Scope check`, `## Approval and execution gate` | referenced open `OQ-02` and `OQ-03` | records `state:spec:approved:pplqzh`, offline fake-CLI scope across Set `kirorunner` with live dispatch gated on operator V3 probe, and declared concrete `scope_paths` | Maintainer rulings on `OQ-02` and `OQ-03` (2026-12-05, Option 1) |
+| `## Open questions` `OQ-02`, `OQ-03` | `Status: open` | `Status: resolved`, preserving `Blocking: yes` and appending verbatim `RESOLVED 2026-12-05 by the user via /askme: ... No reason was given.` | Maintainer answers recorded per `askme.md` |
+
+#### Issues
+
+| ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
+|---|---|---|---|---|---|
+| (none) | | | | | |
+
+### Step S5
+
+- Checked: maintainer answers to `01-wt8vnk-a1-kirorunner-pplqzh-order-and-v3-scope` (Option 1) and `01-wt8vnk-a1-kirorunner-scope-paths-placeholder` (Option 1) received on 2026-12-05.
+- Recorded both resolutions in `OQ-02` and `OQ-03` (preserving `Blocking: yes`), set `item_dependencies` to `state:spec:approved:pplqzh` via `aw ipd dependencies set`, populated concrete `scope_paths` (`.aw/records/plans/pending/20261204-kirorunner-00-wt8vnk-deliver-the-kiro-cli-v3-runner.ipd.md`) via `agent_workflows.artifact_meta.append`, and closed `F-01` and `F-04` as `FIXED` in this round. No open questions remain.
+
+### Pass 2
+
+- Re-read revised `wt8vnk` in full. Refreshed orchestrator coverage with `aw ipd coverage wt8vnk --no-commit`, verified `IPD-S407` and `IPD-S408`, confirmed `aw ipd lint --phase author --agent` and `aw ipd lint --phase review-finalize --agent` exit 0 (`clean`), confirmed `IPD-M106` is cleared at `pre-execution`, and confirmed `evaluate_review_finding_escalation` reports `[]`.
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| F-01 | BLOCKER | IN-SCOPE | Executability (`IPD-M106`) | `.aw/records/meta/wt8vnk.jsonl`; `OQ-02` resolved 2026-12-05 | Metadata `scope_paths` was the scaffold placeholder (`IPD-M106`) | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Resolved per maintainer answer to `OQ-02` (2026-12-05, Option 1): recorded concrete repo-relative `scope_paths` for `wt8vnk` via `agent_workflows.artifact_meta.append`; `IPD-M106` cleared. |
+| F-04 | BLOCKER | IN-SCOPE | Cross-Plan Consistency / Feasibility (R7) | `.aw/records/meta/wt8vnk.jsonl` (`state:spec:approved:pplqzh`); `OQ-03` resolved 2026-12-05 | Set-wide `pplqzh` approval sequence and offline-vs-live V3 qualification conflict | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Resolved per maintainer answer to `OQ-03` (2026-12-05, Option 1): set `item_dependencies: state:spec:approved:pplqzh` via `aw ipd dependencies set` and locked Set `kirorunner` to offline fake-CLI qualification/testing with live Kiro dispatch gated on a separate operator-run live V3 probe. |
+
+### Decisions
+
+| ID | Question | Chosen | Alternatives considered | Basis | Reversible |
+| --- | --- | --- | --- | --- | --- |
+| (none) | | | | | |

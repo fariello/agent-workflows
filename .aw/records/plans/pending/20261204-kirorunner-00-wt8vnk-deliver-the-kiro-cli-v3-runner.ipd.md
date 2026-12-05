@@ -1,6 +1,6 @@
 ---
 id: wt8vnk
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/wt8vnk.jsonl; use `aw show wt8vnk`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Deliver the Kiro CLI V3 runner
@@ -37,7 +37,7 @@ Coordinate the Kiro CLI (command-line interface) V3 runner Set (`kirorunner`, im
 | 03 | `j3qvfz` | `20261204-kirorunner-03-j3qvfz-implement-the-kiro-cli-v3-queue-driver-and-lane-containment.ipd.md` | Adds Kiro execution, verification, and containment (`pplqzh` R-01..R-06, AC-02..AC-04). | 01, 02 |
 | 04 | `gct15n` | `20261204-kirorunner-04-gct15n-integrate-kiro-profiles-commands-analytics-and-documentation.ipd.md` | Registers public, profile, analytics, and documentation surfaces (`pplqzh` R-07, AC-05). | 03 |
 
-External prerequisites declared on child `gct15n`: `executed:m7jcis` and `executed:xocj8i` (Set `cliverbs` profile routing and host-neutral dispatch foundations; both are already `executed` on `main`). Spec prerequisite: spec `pplqzh` (currently `to-review`; Set approval sequence and offline-vs-live qualification boundary tracked in `OQ-03`).
+External prerequisites declared on child `gct15n`: `executed:m7jcis` and `executed:xocj8i` (Set `cliverbs` profile routing and host-neutral dispatch foundations; both are already `executed` on `main`). Spec prerequisite: `state:spec:approved:pplqzh` (per resolved `OQ-03`, spec `pplqzh` is approved first; all four children execute and test offline against the fake Kiro CLI fixture while live Kiro dispatch stays gated on a separate operator-run live V3 probe).
 
 ```mermaid
 flowchart LR
@@ -71,7 +71,7 @@ flowchart LR
 ## Scope check
 
 - Over-scope: this orchestrator owns no implementation work.
-- Under-scope: every delivery obligation is assigned to a child row (`ay3ya8`, `rgyb50`, `j3qvfz`, or `gct15n`); note metadata `scope_paths` still carries a scaffold placeholder tracked in `OQ-02`.
+- Under-scope: every delivery obligation is assigned to a child row (`ay3ya8`, `rgyb50`, `j3qvfz`, or `gct15n`), concrete `scope_paths` is recorded in `.aw/records/meta/wt8vnk.jsonl`, and `item_dependencies: state:spec:approved:pplqzh` gates execution on approved spec `pplqzh`.
 
 ## Required tests / validation
 
@@ -89,18 +89,18 @@ Child `gct15n` runs the whole-Set suite (`python3 -m pytest`, `make test-all`), 
 ### OQ-02: How should concrete `scope_paths` be recorded in `wt8vnk`'s (and Set `kirorunner`'s) metadata logs before approval?
 
 - Blocking: yes
-- Status: open
+- Status: resolved
 - Owner: maintainer
 - Finding: F-01
-- Resolution or deferral rationale: `.aw/records/meta/wt8vnk.jsonl` (seq 1) still carries `scope_paths: "TODO (comma-separated repo-relative paths or pathspecs)"`, which triggers blocking error `IPD-M106` at `aw ipd lint --phase pre-execution` and on `approved` status (all four child logs `ay3ya8`, `rgyb50`, `j3qvfz`, and `gct15n` carry the same placeholder). No `aw` CLI verb currently updates `scope_paths` on an existing metadata-v2 plan and reviewers must not hand-edit metadata logs. Intended repo-relative `scope_paths` for `wt8vnk`: `.aw/records/plans/pending/20261204-kirorunner-00-wt8vnk-deliver-the-kiro-cli-v3-runner.ipd.md`. Recommended answer: populate concrete `scope_paths` via a sanctioned `artifact_meta.append` update for `wt8vnk` and its children before approving Set `kirorunner` (recommendation strength: strong).
+- Resolution or deferral rationale: `.aw/records/meta/wt8vnk.jsonl` (seq 1) still carries `scope_paths: "TODO (comma-separated repo-relative paths or pathspecs)"`, which triggers blocking error `IPD-M106` at `aw ipd lint --phase pre-execution` and on `approved` status (all four child logs `ay3ya8`, `rgyb50`, `j3qvfz`, and `gct15n` carry the same placeholder). No `aw` CLI verb currently updates `scope_paths` on an existing metadata-v2 plan and reviewers must not hand-edit metadata logs. Intended repo-relative `scope_paths` for `wt8vnk`: `.aw/records/plans/pending/20261204-kirorunner-00-wt8vnk-deliver-the-kiro-cli-v3-runner.ipd.md`. Recommended answer: populate concrete `scope_paths` via a sanctioned `artifact_meta.append` update for `wt8vnk` and its children before approving Set `kirorunner` (recommendation strength: strong). RESOLVED 2026-12-05 by the user via /askme: Option 1 (Populate concrete scope_paths via a sanctioned artifact_meta update before approval). No reason was given.
 
 ### OQ-03: Does Set `kirorunner` wait for spec `pplqzh` approval first with offline qualification in `ay3ya8`, or does `ay3ya8` run attended with a live Kiro CLI V3 binary before `pplqzh` is approved?
 
 - Blocking: yes
-- Status: open
+- Status: resolved
 - Owner: maintainer
 - Finding: F-04
-- Resolution or deferral rationale: Spec `pplqzh` is currently `to-review` and `wt8vnk` has `item_dependencies: none`. Across the Set, child `ay3ya8` both gates execution on `pplqzh` being approved and instructs E-04 to complete and review `pplqzh`; meanwhile local `kiro-cli` is version `2.21.0` and `ay3ya8` E-03 forbids paid host calls, yet `ne7vef` Limitations and child `j3qvfz` OQ-01 expect `ay3ya8` to prove live V3 stream, sandbox, and `KIRO_HOME`/`KIRO_API_KEY` authentication behavior. Recommended answer: review and approve `pplqzh` first, keep `ay3ya8` offline (V3 probe harness, fake-CLI tests, observed local V2.21.0 refusal, and spec amendment with the operator live-probe recipe), allow `rgyb50`/`j3qvfz`/`gct15n` to build and test offline against the fake CLI, and keep live Kiro dispatch refused until an operator runs the live probe against a separately authorized Kiro CLI V3 installation (recommendation strength: strong).
+- Resolution or deferral rationale: Spec `pplqzh` is currently `to-review` and `wt8vnk` has `item_dependencies: none`. Across the Set, child `ay3ya8` both gates execution on `pplqzh` being approved and instructs E-04 to complete and review `pplqzh`; meanwhile local `kiro-cli` is version `2.21.0` and `ay3ya8` E-03 forbids paid host calls, yet `ne7vef` Limitations and child `j3qvfz` OQ-01 expect `ay3ya8` to prove live V3 stream, sandbox, and `KIRO_HOME`/`KIRO_API_KEY` authentication behavior. Recommended answer: review and approve `pplqzh` first, keep `ay3ya8` offline (V3 probe harness, fake-CLI tests, observed local V2.21.0 refusal, and spec amendment with the operator live-probe recipe), allow `rgyb50`/`j3qvfz`/`gct15n` to build and test offline against the fake CLI, and keep live Kiro dispatch refused until an operator runs the live probe against a separately authorized Kiro CLI V3 installation (recommendation strength: strong). RESOLVED 2026-12-05 by the user via /askme: Option 1 (Approve spec pplqzh first; keep set offline on fake CLI and gate live dispatch on operator probe). No reason was given.
 
 ## Validation and cross-check (verify before reporting the Set complete)
 - [ ] V-02 validates E-02
@@ -127,4 +127,4 @@ Child `gct15n` runs the whole-Set suite (`python3 -m pytest`, `make test-all`), 
 - Size assessment: standard
 - Cohesion rationale: orchestration only.
 
-Execute only after human approval, after blocking questions `OQ-02` (concrete `scope_paths` recorded in `.aw/records/meta/wt8vnk.jsonl` to clear `IPD-M106`) and `OQ-03` (`pplqzh` approval sequence and offline-vs-live V3 qualification boundary across Set `kirorunner`) are resolved, and after `aw ipd coverage wt8vnk` records that every parent obligation is child-covered. Scope fence (intended repo-relative path): `.aw/records/plans/pending/20261204-kirorunner-00-wt8vnk-deliver-the-kiro-cli-v3-runner.ipd.md`; do not expand scope casually, and justify any required edit outside the declared paths with `--scope-reason` at finalize. Hard-MUST honesty rule: paste the actual command output for any verification claimed in `V-02`..`V-05`; never claim child execution or test success without verifying it on disk. Commit only scoped changes with `aw commit wt8vnk -- <paths>`. Do not push. Under a managed runner, the runner retires this orchestrator automatically once every child in `## Child IPDs, sequence, and dependencies` is `executed` on disk; outside a managed runner lane, finalize only through `aw ipd finalize wt8vnk --actor <agent/model> --message <summary> --apply` after every child plan is `executed` and every validation item passes.
+Execute only after human approval, after spec `pplqzh` reaches `approved` (`item_dependencies: state:spec:approved:pplqzh`, per resolved `OQ-03`), and after `aw ipd coverage wt8vnk` records that every parent obligation is child-covered. All open questions (`OQ-01`..`OQ-03`) are resolved. Scope fence (declared in `.aw/records/meta/wt8vnk.jsonl`): `.aw/records/plans/pending/20261204-kirorunner-00-wt8vnk-deliver-the-kiro-cli-v3-runner.ipd.md`; do not expand scope casually, and justify any required edit outside the declared paths with `--scope-reason` at finalize. Hard-MUST honesty rule: paste the actual command output for any verification claimed in `V-02`..`V-05`; never claim child execution or test success without verifying it on disk. Commit only scoped changes with `aw commit wt8vnk -- <paths>`. Do not push. Under a managed runner, the runner retires this orchestrator automatically once every child in `## Child IPDs, sequence, and dependencies` is `executed` on disk; outside a managed runner lane, finalize only through `aw ipd finalize wt8vnk --actor <agent/model> --message <summary> --apply` after every child plan is `executed` and every validation item passes.
