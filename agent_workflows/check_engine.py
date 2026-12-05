@@ -12149,11 +12149,26 @@ def check_spec_test_citations_for_text(
     return drift
 
 
+def _is_spec_candidate_path(path: Path) -> bool:
+    """Return True when ``path`` lives under a ``specs/candidates/`` directory."""
+    parts = path.parts
+    for i in range(len(parts) - 1):
+        if parts[i] == "specs" and parts[i + 1] == "candidates":
+            return True
+    return False
+
+
 def check_spec_test_citations(repo_root: Path) -> List[_core.Drift]:
-    """Flag any spec citing a tests/test_*.py path that does not exist on disk (IPD h65phz)."""
+    """Flag any spec citing a tests/test_*.py path that does not exist on disk (IPD h65phz).
+
+    Skips ``specs/candidates/`` (external/exploratory candidate drafts often reference
+    other repositories' test suites or illustrative fixture paths).
+    """
     repo_root = Path(repo_root)
     drift: List[_core.Drift] = []
     for path, text in _iter_spec_records(repo_root):
+        if _is_spec_candidate_path(path):
+            continue
         drift.extend(check_spec_test_citations_for_text(repo_root, path, text))
     return drift
 

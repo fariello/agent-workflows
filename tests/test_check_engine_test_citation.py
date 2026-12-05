@@ -151,6 +151,33 @@ class TestCheckEngineTestCitation(unittest.TestCase):
             self.assertEqual(matching[0].severity, "error")
             self.assertIn("tests/test_e2e_nonexistent.py", matching[0].detail)
 
+    def test_spec_candidates_directory_is_skipped_while_approved_still_fires(
+        self,
+    ) -> None:
+        """specs/candidates/ is exempt from check.test-citation-dangling while active specs still fire."""
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = self._create_fixture_repo(pathlib.Path(tmp))
+            cand_dir = repo / ".aw" / "records" / "specs" / "candidates" / "deck-mvp"
+            cand_dir.mkdir(parents=True, exist_ok=True)
+            (cand_dir / "20261018-deckmvp-01-12bim-tox34-candidate.spec.md").write_text(
+                "---\nid: 12bim-tox34\nstatus: draft\n---\n"
+                "# Candidate Spec\n\nIllustrative fixture `tests/test_ops.py`.\n",
+                encoding="utf-8",
+            )
+            RecordBuilder(repo).spec(
+                id6="tst009",
+                title="control-approved",
+                status="approved",
+                when="2026-10-01",
+                slug="control-approved",
+                body="Guarded by `tests/test_control_missing.py`.",
+            )
+
+            drifts = check_engine.check_spec_test_citations(repo)
+            self.assertEqual(len(drifts), 1)
+            self.assertIn("tests/test_control_missing.py", drifts[0].detail)
+            self.assertNotIn("tests/test_ops.py", drifts[0].detail)
+
     def test_live_repository_is_clean(self) -> None:
         """Case 5: Over the live repository, the rule reports ZERO findings across all specs."""
         repo_root = pathlib.Path(__file__).resolve().parent.parent
