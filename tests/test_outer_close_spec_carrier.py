@@ -48,8 +48,8 @@ class TestOuterCloseSpecCarrier(unittest.TestCase):
                 blocks_release="next",
             )
 
-            plan_rel = str(plan_path.resolve().relative_to(repo.resolve()))
-            spec_rel = str(spec_path.resolve().relative_to(repo.resolve()))
+            plan_rel = plan_path.resolve().relative_to(repo.resolve()).as_posix()
+            spec_rel = spec_path.resolve().relative_to(repo.resolve()).as_posix()
 
             verdict = evaluate_backlog_close(repo, "itm001", earned_paths=[plan_rel])
             self.assertFalse(verdict.close)
@@ -77,7 +77,7 @@ class TestOuterCloseSpecCarrier(unittest.TestCase):
                 blocks_release="next",
             )
 
-            plan_rel = str(plan_path.resolve().relative_to(repo.resolve()))
+            plan_rel = plan_path.resolve().relative_to(repo.resolve()).as_posix()
 
             verdict = evaluate_backlog_close(repo, "itm001", earned_paths=[plan_rel])
             self.assertTrue(verdict.close)
@@ -97,7 +97,7 @@ class TestOuterCloseSpecCarrier(unittest.TestCase):
                 blocks_release="next",
             )
 
-            plan_rel = str(plan_path.resolve().relative_to(repo.resolve()))
+            plan_rel = plan_path.resolve().relative_to(repo.resolve()).as_posix()
 
             verdict = evaluate_backlog_close(repo, "itm001", earned_paths=[plan_rel])
             self.assertTrue(verdict.close)
@@ -120,7 +120,7 @@ class TestOuterCloseSpecCarrier(unittest.TestCase):
                 blocks_release="next",
             )
 
-            spec_rel = str(spec_path.resolve().relative_to(repo.resolve()))
+            spec_rel = spec_path.resolve().relative_to(repo.resolve()).as_posix()
 
             verdict = evaluate_backlog_close(repo, "itm001", earned_paths=[spec_rel])
             self.assertTrue(verdict.close)
@@ -150,8 +150,8 @@ class TestOuterCloseSpecCarrier(unittest.TestCase):
                 blocks_release="next",
             )
 
-            plan_rel = str(plan_path.resolve().relative_to(repo.resolve()))
-            spec_rel = str(spec_path.resolve().relative_to(repo.resolve()))
+            plan_rel = plan_path.resolve().relative_to(repo.resolve()).as_posix()
+            spec_rel = spec_path.resolve().relative_to(repo.resolve()).as_posix()
 
             verdict = evaluate_backlog_close(repo, "itm001", earned_paths=[plan_rel])
             self.assertFalse(verdict.close)

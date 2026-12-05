@@ -557,6 +557,9 @@ class TestZeroNPlusOneAndConstantResolves:
         repo_large = tmp_path / "large"
         ids_small = _populate_n_records(repo_small, 6)
         ids_large = _populate_n_records(repo_large, 50)
+        # Clear the bounded 128-entry context cache after setup so an xdist worker cannot hit the
+        # eviction cliff between populating repo_small and repo_large (causing one cold and one warm).
+        project_context._RESOLVE_CTX_CACHE.clear()
 
         # 1. _meta_records_with_fields
         _, res_s = _count_path_resolves(

@@ -394,7 +394,7 @@ None.
         )
 
     def rel(self, path: Path) -> str:
-        return str(path.resolve().relative_to(self.root.resolve()))
+        return path.resolve().relative_to(self.root.resolve()).as_posix()
 
     def item_status(self, id6: str) -> str | None:
         """The DIRECTORY status of the item (the authoritative disposition), or None."""

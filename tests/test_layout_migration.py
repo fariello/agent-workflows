@@ -1990,15 +1990,23 @@ class UntrackedLaneRelocationTests(unittest.TestCase):
             target_backend="repository", leftover_disposition="remove"
         )
 
+        def _norm_link_target(target: str) -> str:
+            # Windows os.readlink() may prepend the extended-length prefix \\?\ to absolute paths.
+            return target[4:] if target.startswith("\\\\?\\") else target
+
         dst_prompts = repo / ".aw" / "records" / "prompts" / "untracked"
         self.assertTrue((dst_prompts / "file_link").is_symlink())
-        self.assertEqual(os.readlink(dst_prompts / "file_link"), str(ext_file))
+        self.assertEqual(
+            _norm_link_target(os.readlink(dst_prompts / "file_link")), str(ext_file)
+        )
         self.assertTrue((dst_prompts / "broken_link").is_symlink())
         self.assertEqual(
             os.readlink(dst_prompts / "broken_link"), "nonexistent_target.md"
         )
         self.assertTrue((dst_prompts / "dir_link").is_symlink())
-        self.assertEqual(os.readlink(dst_prompts / "dir_link"), str(ext_dir))
+        self.assertEqual(
+            _norm_link_target(os.readlink(dst_prompts / "dir_link")), str(ext_dir)
+        )
         self.assertEqual((ext_dir / "stay.txt").read_text(encoding="utf-8"), "stay put")
         self.assertFalse((repo / ".agents" / "prompts").exists())
 
