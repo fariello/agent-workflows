@@ -1,6 +1,6 @@
 ---
 id: 468le0
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/468le0.jsonl; use `aw show 468le0`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Port agy_run capabilities across runners and remove legacy agy_run
