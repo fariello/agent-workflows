@@ -1162,3 +1162,34 @@ def test_deleted_plain_file_in_mixed_call_commits_cleanly(repo: Path, rec):
     assert git(repo, "status", "--porcelain").stdout.strip() == ""
     assert git(repo, "diff", "--cached").stdout.strip() == ""
     rec.assert_contract_clean()
+
+
+def test_staged_paths_probe_error_after_add_returns_error_and_rolls_back(
+    repo: Path, monkeypatch
+):
+    """A failing `git diff --cached` probe after `git add` must return STATUS_ERROR, not NOTHING."""
+    mine = _write(repo, "mine.txt", "changed\n")
+    real_git = H._git
+    diff_calls = 0
+
+    def _flaky_git(root, args, **kwargs):
+        nonlocal diff_calls
+        if args == ["diff", "--name-status", "--cached", "-z"]:
+            diff_calls += 1
+            if diff_calls >= 2:
+                return 128, "", "fatal: unable to read index"
+        return real_git(root, args, **kwargs)
+
+    monkeypatch.setattr(H, "_git", _flaky_git)
+    out = H.offer_commit(
+        repo,
+        [mine],
+        message="should fail closed on diff probe error",
+        assume_yes=True,
+        interactive=False,
+    )
+    assert out.status == H.STATUS_ERROR
+    assert out.commit is None
+    assert "git diff --cached failed" in out.message
+    assert "unable to read index" in out.message
+    assert git(repo, "diff", "--cached", "--name-only").stdout.strip() == ""

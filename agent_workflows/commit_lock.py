@@ -408,6 +408,11 @@ def commit_isolated(
             if src.exists():
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(src, dst)
+                # Touch mtime so dst is never backdated behind wt's fresh index stat cache.
+                try:
+                    os.utime(dst, None)
+                except OSError:
+                    pass
                 staged_any = True
             elif dst.exists():
                 dst.unlink()  # propagate a deletion

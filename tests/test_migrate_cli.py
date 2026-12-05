@@ -105,8 +105,21 @@ def _run_cli_inproc(
         os.environ["AW_HOME"] = str(aw_home)
         os.environ["HOME"] = str(aw_home)
         os.environ["USERPROFILE"] = str(aw_home)
+        os.environ.pop("HOMEDRIVE", None)
+        os.environ.pop("HOMEPATH", None)
         os.environ["XDG_CONFIG_HOME"] = str(aw_home / "xdg")
         os.environ["NO_COLOR"] = "1"
+        os.environ["GIT_CONFIG_NOSYSTEM"] = "1"
+        os.environ["GIT_CONFIG_GLOBAL"] = os.devnull
+        for _gkey in (
+            "GIT_DIR",
+            "GIT_WORK_TREE",
+            "GIT_INDEX_FILE",
+            "GIT_COMMON_DIR",
+            "GIT_OBJECT_DIRECTORY",
+            "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        ):
+            os.environ.pop(_gkey, None)
         os.environ.pop("AW_NONINTERACTIVE", None)
         os.environ.pop("CI", None)
         os.chdir(repo)

@@ -1270,6 +1270,11 @@ def test_cli_agent_json_help_and_path_scoped_commit(
         ).stdout.splitlines()
         if ln.strip()
     ]
-    assert committed_files == [".aw/config/project.json"]
     status_out = _git(repo, "status", "--porcelain").stdout
+    assert committed_files == [".aw/config/project.json"], (
+        f"Expected commit of ['.aw/config/project.json'], got {committed_files!r}\n"
+        f"status:\n{status_out}\n"
+        f"stderr:\n{err_c}\n"
+        f"log:\n{_git(repo, 'log', '--oneline', '-n', '5').stdout}"
+    )
     assert "?? UNRELATED.txt" in status_out

@@ -37,6 +37,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import (
     Any,
@@ -876,6 +877,44 @@ def _prompt(message: str, paths: Sequence[str]) -> bool:
     return answer in ("", "y", "yes")
 
 
+def _staged_paths_with_status(repo_root: Path) -> Tuple[int, List[str], str]:
+    """Run ``git diff --name-status --cached -z`` and return ``(rc, paths, stderr)``.
+
+    On Windows, retries briefly if git fails transiently (e.g. antivirus/indexer handle contention
+    on ``.git/index`` immediately after ``git add`` replaces ``index.lock`` -> ``index``).
+    """
+
+    retry_delays = (0.05, 0.15) if os.name == "nt" else ()
+    rc, out, err = _git(repo_root, ["diff", "--name-status", "--cached", "-z"])
+    for delay in retry_delays:
+        if rc == 0:
+            break
+        time.sleep(delay)
+        rc, out, err = _git(repo_root, ["diff", "--name-status", "--cached", "-z"])
+    if rc != 0:
+        return rc, [], err
+    fields = [f for f in out.split("\0") if f != ""]
+    paths: List[str] = []
+    i = 0
+    while i < len(fields):
+        status = fields[i]
+        # A rename/copy status is `R<score>`/`C<score>` and consumes TWO path fields (old, new);
+        # every other status consumes one. Guard the index arithmetic so a truncated or unexpected
+        # record cannot raise mid-commit: this runs inside the stage+commit window.
+        if status[:1] in ("R", "C"):
+            for candidate in fields[i + 1 : i + 3]:
+                if candidate and candidate not in paths:
+                    paths.append(candidate)
+            i += 3
+            continue
+        if i + 1 < len(fields):
+            candidate = fields[i + 1]
+            if candidate and candidate not in paths:
+                paths.append(candidate)
+        i += 2
+    return 0, paths, err
+
+
 def _staged_paths(repo_root: Path) -> List[str]:
     """Repo-relative paths currently in the index (staged), rename-aware: BOTH SIDES of a rename.
 
@@ -912,29 +951,8 @@ def _staged_paths(repo_root: Path) -> List[str]:
     never force-added and never staged by it: this is a READ.
     """
 
-    rc, out, _err = _git(repo_root, ["diff", "--name-status", "--cached", "-z"])
-    if rc != 0:
-        return []
-    fields = [f for f in out.split("\0") if f != ""]
-    paths: List[str] = []
-    i = 0
-    while i < len(fields):
-        status = fields[i]
-        # A rename/copy status is `R<score>`/`C<score>` and consumes TWO path fields (old, new);
-        # every other status consumes one. Guard the index arithmetic so a truncated or unexpected
-        # record cannot raise mid-commit: this runs inside the stage+commit window.
-        if status[:1] in ("R", "C"):
-            for candidate in fields[i + 1 : i + 3]:
-                if candidate and candidate not in paths:
-                    paths.append(candidate)
-            i += 3
-            continue
-        if i + 1 < len(fields):
-            candidate = fields[i + 1]
-            if candidate and candidate not in paths:
-                paths.append(candidate)
-        i += 2
-    return paths
+    rc, paths, _err = _staged_paths_with_status(repo_root)
+    return paths if rc == 0 else []
 
 
 def _contained_files(repo_root: Path, dir_paths: Sequence[str]) -> List[str]:
@@ -1354,7 +1372,18 @@ def offer_commit(
                     )
 
             # Which of our requested paths actually ended up staged (existed / had a diff)?
-            now_staged = set(_staged_paths(repo_root))
+            rc_staged, now_staged_list, err_staged = _staged_paths_with_status(
+                repo_root
+            )
+            if rc_staged != 0:
+                _git(repo_root, ["reset", "--quiet", "HEAD", "--", *rel_paths])
+                return CommitOutcome(
+                    STATUS_ERROR,
+                    None,
+                    (),
+                    f"git diff --cached failed: {err_staged.strip()}",
+                )
+            now_staged = set(now_staged_list)
             our_staged = sorted(now_staged & set(rel_paths))
             if not our_staged:
                 # Nothing of ours changed (already committed / identical); no empty commit.
