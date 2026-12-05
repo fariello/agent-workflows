@@ -1,6 +1,6 @@
 ---
 id: mj97x8
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/mj97x8.jsonl; use `aw show mj97x8`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add dual-format artifact ID support to runner core, commit identity, and completion
