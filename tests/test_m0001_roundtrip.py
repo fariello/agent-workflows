@@ -907,6 +907,15 @@ def test_legacy_narrative_headers_and_annotated_order_preserve_verbatim(
         "## Findings\nNone.\n",
         encoding="utf-8",
     )
+    (
+        rec / "reviews" / "20261027-marketing-review-01-target-audiences.review.md"
+    ).write_text(
+        "# Standalone Marketing Review\n\n"
+        "- Date: 2026-10-27\n"
+        "- Base: main\n\n"
+        "## Verdict\nGood.\n",
+        encoding="utf-8",
+    )
     _commit_all(repo, "seed legacy narrative headers and annotated orders")
 
     describer = m0001_describe.Describer(fallback="title")

@@ -1102,8 +1102,14 @@ def _extract_review_filename_parts(
     return None, None, None, None
 
 
-def _parse_review_file_raw(review_path: Path, records_root: Path) -> Dict[str, Any]:
-    """Parse one ``.review.md`` file into raw fields before K4 multi-file resolution."""
+def _parse_review_file_raw(
+    review_path: Path, records_root: Path
+) -> Optional[Dict[str, Any]]:
+    """Parse one ``.review.md`` file into raw fields before K4 multi-file resolution.
+
+    Returns ``None`` for standalone/unattached ``.review.md`` files that declare no
+    ``Subject-Id`` / mirror ``subject`` and carry no ``id6`` in their filename.
+    """
     text = review_path.read_text(encoding="utf-8")
     rel_path = review_path.relative_to(records_root).as_posix()
     fname = review_path.name
@@ -1120,13 +1126,16 @@ def _parse_review_file_raw(review_path: Path, records_root: Path) -> Dict[str, A
 
     raw_fields, ordered_pairs, _ = _parse_multiline_bullets(work_text)
 
-    subject_id = (
-        raw_fields.get("Subject-Id")
-        or raw_fields.get("Subject")
-        or mirror_data.get("subject")
-        or fn_id6
-        or ""
+    explicit_subject_id = (
+        raw_fields.get("Subject-Id") or mirror_data.get("subject") or ""
     ).strip()
+    subject_id = (
+        explicit_subject_id or raw_fields.get("Subject") or fn_id6 or ""
+    ).strip()
+    if not subject_id or (
+        not explicit_subject_id and not artifact_core.is_valid_id6(subject_id)
+    ):
+        return None
     artifact_meta.validate_id6(subject_id)
 
     subject_type = (
@@ -1210,6 +1219,8 @@ def _discover_review_files(records_root: Path) -> Dict[str, List[ReviewFileSpec]
             if fname in _EXCLUDED_FILENAMES or fname.startswith("INDEX."):
                 continue
             parsed = _parse_review_file_raw(cur_path / fname, records_root)
+            if parsed is None:
+                continue
             raw_by_subj.setdefault(parsed["subject_id"], []).append(parsed)
 
     out: Dict[str, List[ReviewFileSpec]] = {}

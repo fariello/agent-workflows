@@ -1039,6 +1039,13 @@ def verify_round_trip(
                 errors.append(f"Review round-trip mismatch for {rel_path} ({id6})")
 
     # Verify rewritten review mirrors and scan them
+    converted_id6s = {id6 for _rel, id6, _atype, _p in converted_records}
+    rewritten_review_rels = {
+        rf.rel_path
+        for sid, rfs in reviews_by_subject.items()
+        if sid in converted_id6s
+        for rf in rfs
+    }
     post_reviews_dir = post_root / "reviews"
     review_mirrors_checked = 0
     if post_reviews_dir.is_dir():
@@ -1053,6 +1060,8 @@ def verify_round_trip(
                 fpath = cur_path / fname
                 rel = fpath.relative_to(post_root).as_posix()
                 _scan_file(fpath, rel)
+                if rel not in rewritten_review_rels:
+                    continue
                 try:
                     artifact_meta.parse_review_mirror(fpath.read_text(encoding="utf-8"))
                     review_mirrors_checked += 1
