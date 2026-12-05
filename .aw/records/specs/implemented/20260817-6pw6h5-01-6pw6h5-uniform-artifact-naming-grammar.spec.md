@@ -48,11 +48,24 @@ YYYYMMDD-<setid>-NN-<id6>-<slug>.<type>.md
   So an over-length setid is a POLICY finding (`check.setid-length-warn` / `check.setid-length-error`,
   `IPD-M109` on a plan) and is NOT a `check.name-nonconformant` violation; do not "tighten" the regex to
   enforce it, which would refuse the 36 grandfathered setids the cutover exists to protect.
+  AMENDED 2026-12-05 (IPD `lgh4yc`, spec `2aqq1c` R2): for artifacts created at or after the repository's
+  `cutovers.mnemonic_setid` boundary, standalone creators (`aw specs new`, `aw backlog new`,
+  `aw prompts new`, `aw releases new`, and `aw rename --to-id6`) derive or accept a letter-first mnemonic
+  `<setid>` (`\A[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*\Z`, targeting 2 to 14 characters) rather than copying
+  the artifact's own ID into `<setid>`, and authoring commands refuse any new `<setid>` matching `id10`,
+  the artifact's own ID, or an issued repository artifact ID. Pre-cutover artifacts whose `<setid>` equals
+  an `id6` or starts with a digit remain grandfathered per artifact, along with derived reviews and
+  walkthroughs that inherit a grandfathered subject's `<setid>`.
 - `NN` - order within the Set, two digits (`00` reserved for an orchestrator, `01+` otherwise), or three digits for Order 100 to 999 (amended 2026-11-09 by maintainer ruling: a Set split by step complexity can exceed 99 plans; every two-digit name is unchanged and parses identically);
 - `<set-id>` and `<slug>` are strict kebab-case: lowercase letters and digits in runs joined by single hyphens, never starting or ending with a hyphen (amended 2026-11-09, maintainer ruling; this was always the rule the plan-name tool enforced, and the library now enforces the same one).
 - ONE PARSER (amended 2026-11-09, maintainer ruling): `agent_workflows/artifact_naming.py` is the only code that defines this grammar. Every reader (the linter's filename check, `aw check`, the attention board, the run viewer, the runners, prompts and reference rewriting, and the shipped `normalize_plan_names.py`, which therefore requires the toolkit package) calls it. `tests/test_one_filename_parser.py` checks that each consumer gives the library's answer on every tracked record name.
   `01` for a standalone singleton.
 - `<id6>` - the stable 6-char base36 id (the artifact's `- Id:`), in the filename.
+  AMENDED 2026-12-05 (IPD `lgh4yc`, spec `2aqq1c` R1, R4.4): the filename identity slot (retained under
+  the compatibility group name `id6` in `artifact_naming.parse_clustered`) accepts both legacy
+  six-character base36 IDs (`[0-9a-z]{6}`) and the opt-in current `id10` format `MNCuVCu-CuVCuMN`
+  (`[1-9][0-9][b-df-hj-kmnp-tv-z][aeiou][b-df-hj-kmnp-tv-z]-[b-df-hj-kmnp-tv-z][aeiou][b-df-hj-kmnp-tv-z][1-9][0-9]`,
+  for example `43bim-tox82`). Legacy six-character IDs remain permanent and valid without rekeying.
 - `<slug>` - lowercase kebab-case.
 - `.<type>.md` - the type suffix (below).
 

@@ -192,6 +192,14 @@ superseded document across a reversal:
   no `--set` at all (`specs.run_new` passes `set_id=id6`, so a standalone spec's setid is always its own
   6-character id6); a guard there would be unreachable code. The authoring guard deliberately consults NO
   cutover: a setid being chosen now is post-cutover whatever the boundary says.
+  AMENDED 2026-12-05 (IPD `lgh4yc`, spec `2aqq1c` R2, executed in `rk33e8` and `s2hrcv`): `aw specs new`
+  now accepts `--set <mnemonic>` and, when omitted, derives a deterministic letter-first mnemonic
+  `<setid>` from `--slug` or `--title` instead of copying the spec's own artifact ID. All standalone and
+  set creators (`aw specs new`, `aw backlog new`, `aw ipd scaffold`, `aw prompts new`, `aw releases new`,
+  `aw research new`/`new-comparison`, `aw walkthrough new`, `aw group`, and `aw rename --to-id6`/`--set`)
+  enforce both the configured length policy (`N8`) and the letter-first mnemonic and no-artifact-ID rules
+  of spec `2aqq1c` R2; `check.setid-mnemonic` checks post-cutover records against `cutovers.mnemonic_setid`
+  while grandfathering pre-cutover ID-shaped and digit-leading setids per artifact.
 
 ## 4. Accepted costs, stated plainly
 

@@ -27,7 +27,7 @@ for the same concept.
 | Set | A named group of related records, which can span record types. In a plan Set, the orchestrator has order `00`, and child plans have order `01` and higher. A Set id is a grouping key, not an artifact id6. |
 | subject | The artifact that a review record reviews. |
 | aw-owned field | A metadata field that `aw` commands write and read, as opposed to body prose. |
-| `id6` | The stable six-character identifier of an artifact (lowercase letters and digits). |
+| `id6` | The stable six-character identifier of an artifact (lowercase letters and digits). AMENDED 2026-12-05 (IPD `lgh4yc`, spec `2aqq1c` R1, R5.1): compatibility name for an artifact's stable identifier, which accepts either a legacy six-character base36 ID (`[0-9a-z]{6}`) or an opt-in `id10` identifier (`MNCuVCu-CuVCuMN`, for example `43bim-tox82`) stored at `.aw/records/meta/<id>.jsonl` without bumping `CURRENT_METADATA_SCHEMA`. |
 | plan, IPD | An Implementation Plan Document. The filename type facet is `ipd`. |
 | field | One named metadata value of an artifact, for example `status` or `blocks_release`. |
 | bullet block | The legacy metadata format: `- Field: value` lines at the top of a record. |
@@ -547,6 +547,11 @@ spec owns it.
 - Every interface call and every path calculation validates `<id6>` with a FULL match against
   `artifact_core.ID6_RE` (`\A[0-9a-z]{6}\Z`). This prevents directory traversal. A `^...$` pattern
   with `re.match` is NOT sufficient, because `$` also matches before a final newline.
+  AMENDED 2026-12-05 (IPD `lgh4yc`, spec `2aqq1c` R1, R5.1): every interface call and path calculation
+  validates the artifact identifier through `artifact_core.is_valid_artifact_id`
+  (`artifact_meta.validate_id6`), which performs exact ASCII `\A...\Z` whole-string matching against
+  both the current `id10` pattern (`MNCuVCu-CuVCuMN`) and the legacy `id6` pattern (`[0-9a-z]{6}`),
+  preserving identical path-traversal and trailing-newline protection.
 - Each line is one JSON object, in UTF-8, with sorted keys, no trailing whitespace, and a line feed
   (LF) at the end.
 - Event schema, version 1:

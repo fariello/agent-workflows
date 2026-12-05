@@ -703,7 +703,8 @@ _DESCRIPTIONS = {
     "migrate": (
         "Run pending AW migrations in order (layout first when a legacy .agents/ tree exists, "
         "then metadata). Executes by default; pass --dry-run to preview, --commit/--no-commit "
-        "for the layout step, and --force/--force-worktree for the metadata step."
+        "for the layout step, and --force/--force-worktree for the metadata step. Bare migrate "
+        "never enables opt-in id10 artifact ID issuance; use 'aw migrate artifact-ids' for that."
     ),
     "migrate metadata": (
         "Migrate legacy metadata records to the v2 event-log format. Executes by default; "
@@ -714,6 +715,12 @@ _DESCRIPTIONS = {
         "Transactional AW layout migration and records-backend cutover, with a rollback "
         "journal. Moves/copies records to the chosen backend and updates the registry "
         "policy. Recoverable on failure; --dry-run previews."
+    ),
+    "migrate artifact-ids": (
+        "Opt-in enablement and pause flow for MNCuVCu-CuVCuMN (id10) artifact ID issuance in "
+        ".aw/config/project.json. Previews by default with fail-closed prerequisite checks and "
+        "a state-bound --preview-token; pass --apply --preview-token <token> to enable id10 "
+        "issuance or --pause to revert future mints to id6 without rewriting legacy records."
     ),
     # worksequence i6015i E-01/E-04: `next` is the canonical name; the three historical spellings are
     # aliases of it. `--order-by` is what makes the name honest: without it the view is a SET sorted
@@ -6676,7 +6683,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     p_migrate_group = sub.add_parser(
         "migrate",
         parents=[common],
-        help="Run pending AW migrations in order (layout then metadata; pass --dry-run to preview), or invoke a subcommand (`metadata`, `layout`).",
+        help="Run pending AW migrations in order (layout then metadata; pass --dry-run to preview), or invoke a subcommand (`metadata`, `layout`, `artifact-ids`).",
     )
     # Use distinct dest names on the group so `layout`'s own `--dry-run`/`--apply` defaults never
     # overwrite the group-level flags when argparse merges subparser namespaces.
@@ -6783,6 +6790,40 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Transactional AW layout migration (moves legacy .agents/ to canonical .aw/).",
     )
     _configure_migrate_layout_parser(p_migrate_layout)
+
+    p_migrate_artifact_ids = migrate_sub.add_parser(
+        "artifact-ids",
+        parents=[common],
+        help="Opt-in preflight, enablement, and pause flow for MNCuVCu-CuVCuMN (id10) artifact ID issuance.",
+    )
+    p_migrate_aid_mode = p_migrate_artifact_ids.add_mutually_exclusive_group()
+    p_migrate_aid_mode.add_argument(
+        "--preview",
+        "--dry-run",
+        dest="artifact_ids_preview",
+        action="store_true",
+        help="Run read-only preflight checks and print a state-bound --preview-token (default).",
+    )
+    p_migrate_aid_mode.add_argument(
+        "--apply",
+        dest="artifact_ids_apply",
+        action="store_true",
+        help="Enable id10 artifact ID issuance in .aw/config/project.json (requires --preview-token).",
+    )
+    p_migrate_aid_mode.add_argument(
+        "--pause",
+        dest="artifact_ids_pause",
+        action="store_true",
+        help="Pause id10 issuance by setting artifact_ids.issuance_mode back to id6 (existing id10 records remain readable).",
+    )
+    p_migrate_artifact_ids.add_argument(
+        "--preview-token",
+        dest="artifact_ids_preview_token",
+        default=None,
+        metavar="TOKEN",
+        help="State-bound preview token returned by a prior preview run; required with --apply.",
+    )
+    _add_commit_flags(p_migrate_artifact_ids)
 
     # worksequence i6015i E-01: `next` is the CANONICAL name and `attention`/`att`/`todo` are its
     # aliases (the relationship is inverted from the original, where `attention` was canonical). All
@@ -23820,6 +23861,166 @@ def _run_migrate_metadata(
     return 0
 
 
+def _run_migrate_artifact_ids(
+    args: argparse.Namespace, term: Term, *, context: Optional[Any] = None
+) -> int:
+    """Execute preview, explicit ``--apply``, or ``--pause`` for ``aw migrate artifact-ids``."""
+    from agent_workflows.migrations import artifact_ids as _artifact_ids
+    from agent_workflows.renderers import emit_usage_refusal, get_renderer
+    from agent_workflows.result_types import (
+        Change,
+        CommandResult,
+        Diagnostic,
+        Evidence,
+        NextAction,
+        select_output,
+    )
+
+    repo_path = Path(os.getcwd())
+    ctx = context if context is not None else select_output(args)
+
+    # Read ONLY this subparser's own dests so group-level `aw migrate --apply artifact-ids`
+    # never enables id10 issuance.
+    apply_mode = bool(getattr(args, "artifact_ids_apply", False))
+    pause_mode = bool(getattr(args, "artifact_ids_pause", False))
+    preview_token = getattr(args, "artifact_ids_preview_token", None)
+
+    report = _artifact_ids.run(
+        repo_path,
+        apply=apply_mode,
+        pause=pause_mode,
+        preview_token=preview_token,
+    )
+
+    if report.exit_code == 2:
+        if ctx.is_agent or ctx.is_json:
+            return emit_usage_refusal(
+                "migrate artifact-ids",
+                report.summary,
+                report.next_command,
+                ctx,
+            )
+        sys.stderr.write(
+            f"aw migrate artifact-ids: {report.summary}\nNext  {report.next_command}\n"
+        )
+        return 2
+
+    diagnostics: List[Diagnostic] = []
+    for cond in report.failed_conditions():
+        diagnostics.append(
+            Diagnostic(
+                location=report.project_json_rel,
+                rule=f"migrate.artifact-ids.{cond.name.lower()}",
+                detail=cond.detail,
+                severity="error",
+                fix=cond.remedy or None,
+            )
+        )
+    for warn_msg in report.warnings:
+        diagnostics.append(
+            Diagnostic(
+                location=report.project_json_rel,
+                rule="migrate.artifact-ids.malformed-mode",
+                detail=warn_msg,
+                severity="warning",
+                fix=(
+                    "Run 'aw migrate artifact-ids --apply --preview-token <token>' to set 'id10' "
+                    "or 'aw migrate artifact-ids --pause' to set 'id6'."
+                ),
+            )
+        )
+
+    changes: List[Change] = []
+    if report.action == "preview" and report.ok and not report.idempotent_noop:
+        changes.append(
+            Change(
+                kind="modify",
+                path=report.project_json_rel,
+                detail=(
+                    f"set artifact_ids.issuance_mode to 'id10' "
+                    f"(currently effective '{report.effective_issuance_mode}')"
+                ),
+                applied=False,
+            )
+        )
+    elif report.changed:
+        changes.append(
+            Change(
+                kind="modify",
+                path=report.project_json_rel,
+                detail=f"set artifact_ids.issuance_mode to '{report.effective_issuance_mode}'",
+                applied=True,
+            )
+        )
+
+    raw_display = (
+        "<unset>"
+        if not report.raw_issuance_mode_present
+        else str(report.raw_issuance_mode)
+    )
+    evidence: List[Evidence] = [
+        Evidence(
+            key="issuance_mode",
+            value={
+                "effective": report.effective_issuance_mode,
+                "raw": raw_display,
+                "malformed": report.raw_issuance_mode_malformed,
+                "target": report.target_issuance_mode,
+                "changed": report.changed,
+            },
+            status="verified",
+        ),
+        Evidence(
+            key="preflight",
+            value={
+                "ok": report.ok,
+                "metadata_schema": (
+                    report.metadata_schema
+                    if report.metadata_schema is not None
+                    else "unset"
+                ),
+                "layout": report.layout_state,
+                "reader_ready": report.reader_ready,
+                "preview_token": report.preview_token or "",
+                "zero_rewrite": True,
+            },
+            status="verified" if report.ok else "failed",
+        ),
+    ]
+
+    res = CommandResult(
+        command="migrate artifact-ids",
+        status=report.status,
+        exit_code=report.exit_code,
+        summary=report.summary,
+        diagnostics=diagnostics,
+        changes=changes,
+        evidence=evidence,
+        next_actions=[NextAction(command=report.next_command)],
+        data=report.to_data_dict(),
+        verified=True,
+        complete=True,
+        applied=report.applied,
+        repo_root=repo_path,
+    )
+    rc = get_renderer(ctx).emit(res, ctx)
+
+    if report.ok and report.changed:
+        commit_msg = (
+            "config(artifact-ids): enable id10 artifact ID issuance"
+            if report.effective_issuance_mode == "id10"
+            else "config(artifact-ids): pause id10 artifact ID issuance (set id6)"
+        )
+        _offer_records_commit(
+            args,
+            repo_path,
+            paths=[str(report.project_json_path)],
+            message=commit_msg,
+        )
+
+    return rc
+
+
 def _records_root_git_dirty(repo_path: Path) -> str:
     """Return `git status --porcelain -- <records_root>` output (empty when clean)."""
     import subprocess as _sp
@@ -25862,6 +26063,8 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
             return _run_migrate_metadata(args, term, context=context)
         if mig_sub == "layout":
             return _run_migrate_layout(args, term)
+        if mig_sub == "artifact-ids":
+            return _run_migrate_artifact_ids(args, term, context=context)
         return _run_migrate_bare(args, term, context=context)
     if args.command == "install":
         return _run_install(args, term, context=context)

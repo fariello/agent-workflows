@@ -250,6 +250,7 @@ The migration is a discrete child IPD with its own validation (every old file ac
 - OQ3: whether `INDEX.json` is committed or generated-on-demand-and-gitignored (assumption: commit `INDEX.json` and `INDEX.md` so a fresh clone and a weak agent have them without running the tool; the `--check` gate keeps them fresh). To confirm.
 - OQ4: whether the leading `YYYYMMDD` is the set date only, or each file also keeps its own date somewhere visible (assumption: set date in the name, per-file `created:` in frontmatter).
 - OQ5: `<id6>` length/alphabet final choice (assumption: 6 chars base36 lowercase, collision-checked).
+  - AMENDED 2026-12-05 (IPD `lgh4yc`, spec `2aqq1c` R1, R6): dual-format artifact identifiers are now supported without rekeying legacy records. Existing repositories default to six-character base36 `id6` issuance and may opt in to human-scannable `id10` (`MNCuVCu-CuVCuMN`, for example `43bim-tox82`) issuance via `aw migrate artifact-ids --apply --preview-token <token>` (and revert future mints to `id6` via `--pause`), while readers permanently accept both canonical forms and post-cutover creators enforce letter-first mnemonic `<setid>` values.
 - OQ6: whether `reference` shards live under `research/reference/YYYYMM-Www/` while `intake`/`active` stay at `research/` root, or all four states use an explicit subdir (assumption: hot states at root for glanceability, `reference/` and `archive/` sharded; confirm the exact paths in the IPD).
 
 ## 11. Next step
