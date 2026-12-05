@@ -1,6 +1,6 @@
 ---
 id: 4y1cs3
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/4y1cs3.jsonl; use `aw show 4y1cs3`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Move oc_runipd and agy_runipd into agent_workflows/runners subpackage
