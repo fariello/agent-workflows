@@ -19053,7 +19053,7 @@ def lane_executed_carrier_override(
         try:
             return Path(path).resolve().relative_to(Path(root).resolve()).as_posix()
         except ValueError:
-            return Path(path).as_posix()
+            return Path(path).resolve().as_posix()
 
     main_rel = _rel(main_plan, repo)
     lane_rel = _rel(lane_plan, lane_repo)
@@ -58068,9 +58068,9 @@ def collect_earned_paths(
     last_plan = item.get("last_plan_path")
     if last_plan:
         try:
-            rel = str(Path(last_plan).resolve().relative_to(Path(repo).resolve()))
+            rel = Path(last_plan).resolve().relative_to(Path(repo).resolve()).as_posix()
         except ValueError:
-            rel = str(last_plan)
+            rel = Path(last_plan).resolve().as_posix()
         if rel not in earned:
             earned.append(rel)
     return earned
@@ -61526,7 +61526,10 @@ def _classify_backlog_carriers(
     from agent_workflows import check_engine as _ce
     from agent_workflows import selectors as _sel
 
-    overrides = dict(executed_overrides or {})
+    overrides = {
+        k.replace("\\", "/"): v.replace("\\", "/")
+        for k, v in (executed_overrides or {}).items()
+    }
 
     with _meta.scan_once(), _meta.ephemeral_if_uninitialized(), _sel.scan_once():
         try:
@@ -61565,9 +61568,9 @@ def _classify_backlog_carriers(
 
     def _rel(path: Path) -> str:
         try:
-            return str(path.resolve().relative_to(Path(repo).resolve()))
+            return path.resolve().relative_to(Path(repo).resolve()).as_posix()
         except ValueError:
-            return str(path)
+            return path.resolve().as_posix()
 
     def _cited(path: Path) -> str:
         return overrides.get(_rel(path), _rel(path))
@@ -61661,8 +61664,11 @@ def evaluate_backlog_close(
     verified override (`lane_carrier_ref` / `lane_carrier_path`, verified against the git ref via
     `git ls-tree` and never trusted), so the two are separate mechanisms.
     """
-    overrides = dict(executed_overrides or {})
-    earned = {p for p in earned_paths if p}
+    overrides = {
+        k.replace("\\", "/"): v.replace("\\", "/")
+        for k, v in (executed_overrides or {}).items()
+    }
+    earned = {p.replace("\\", "/") for p in earned_paths if p}
 
     cls = _classify_backlog_carriers(
         repo, item_id6, executed_overrides=executed_overrides
@@ -61680,9 +61686,9 @@ def evaluate_backlog_close(
 
     def _rel(path: Path) -> str:
         try:
-            return str(path.resolve().relative_to(Path(repo).resolve()))
+            return path.resolve().relative_to(Path(repo).resolve()).as_posix()
         except ValueError:
-            return str(path)
+            return path.resolve().as_posix()
 
     def _cited(path: Path) -> str:
         return overrides.get(_rel(path), _rel(path))

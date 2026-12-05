@@ -942,7 +942,7 @@ class OcAuditDelegationParityTests(unittest.TestCase):
         self.assertEqual(lc["log_suffix"], "audit")
         self.assertEqual(lc["label_suffix"], "audit")
         self.assertEqual(lc["telemetry_phase"], runner_shared.TELEMETRY_PHASE_VALIDATE)
-        self.assertEqual(lc["plan_path"], self.plan_path)
+        self.assertEqual(lc["plan_path"].resolve(), self.plan_path.resolve())
         self.assertEqual(lc["state"]["options"]["opencode"], "opencode")
         self.assertTrue(lc["state"]["options"]["auto"])
 

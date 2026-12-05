@@ -118,6 +118,4 @@ subject_type: ipd
 
 ### Decisions
 
-| ID | Question | Chosen | Alternatives considered | Basis | Reversible |
-| --- | --- | --- | --- | --- | --- |
-| (none) | | | | | |
+None (all Round 2 changes followed the maintainer's answers to `OQ-02` and `OQ-03`).
