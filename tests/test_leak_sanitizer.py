@@ -1656,5 +1656,86 @@ class CleanDeltaAllowlistTests(unittest.TestCase):
                 project_context._RESOLVE_CTX_CACHE.clear()
 
 
+class MuteLocalLeaksTests(unittest.TestCase):
+    """Explicit opt-in mute_local_leaks = true for private repositories."""
+
+    def test_mute_local_leaks_opt_in_and_fail_closed_default(self) -> None:
+        from contextlib import redirect_stderr
+
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            _init_repo(repo)
+            leaked = "/" + "home/" + "someuser/private-notes.txt"
+            _commit(repo, "notes.txt", f"path={leaked}\n", "add note")
+
+            # Fail-closed by default: absent allowlist flags the leak.
+            self.assertFalse(ls.is_local_leaks_muted(repo))
+            fails_before, _ = ls.run(repo)
+            self.assertTrue(
+                any(f.rule == "home-path" for f in fails_before),
+                f"Expected home-path leak before muting, got {fails_before}",
+            )
+
+            # Explicit false still fails closed.
+            _commit(
+                repo,
+                ".aw/config/local-leaks-allowlist.toml",
+                "mute_local_leaks = false\n",
+                "explicit false",
+            )
+            self.assertFalse(ls.is_local_leaks_muted(repo))
+            fails_false, _ = ls.run(repo)
+            self.assertTrue(any(f.rule == "home-path" for f in fails_false))
+
+            # Explicit true mutes working-tree, staged, ruleset, and CLI.
+            _commit(
+                repo,
+                ".aw/config/local-leaks-allowlist.toml",
+                "mute_local_leaks = true\n",
+                "mute private repo",
+            )
+            self.assertTrue(ls.is_local_leaks_muted(repo))
+            rs = ls.build_ruleset(repo, include_warn=True)
+            self.assertEqual(rs.fail, {})
+            self.assertEqual(rs.warn, {})
+
+            fails_after, warns_after = ls.run(repo, include_warn=True)
+            self.assertEqual(fails_after, [])
+            self.assertEqual(warns_after, [])
+
+            # Staged scan (pre-commit path) is also muted.
+            (repo / "staged.txt").write_text(f"other={leaked}\n", encoding="utf-8")
+            subprocess.run(["git", "add", "staged.txt"], cwd=repo, check=True)
+            staged_fails, staged_warns = ls.run(repo, staged=True, include_warn=True)
+            self.assertEqual(staged_fails, [])
+            self.assertEqual(staged_warns, [])
+
+            # CLI returns exit 0 and reports the muted state.
+            err_buf = io.StringIO()
+            with redirect_stderr(err_buf):
+                rc = ls.main([str(repo)])
+            self.assertEqual(rc, 0)
+            self.assertIn("muted", err_buf.getvalue().lower())
+
+            # write_repo_allowlist preserves mute_local_leaks when omitted, and clears on False.
+            ls.write_repo_allowlist(
+                repo,
+                allow_line_substrings=["KEEP_ME"],
+                fail_patterns=[],
+                ip_enabled=False,
+                hostname_fail=False,
+            )
+            self.assertTrue(ls.is_local_leaks_muted(repo))
+            ls.write_repo_allowlist(
+                repo,
+                allow_line_substrings=["KEEP_ME"],
+                fail_patterns=[],
+                ip_enabled=False,
+                hostname_fail=False,
+                mute_local_leaks=False,
+            )
+            self.assertFalse(ls.is_local_leaks_muted(repo))
+
+
 if __name__ == "__main__":
     unittest.main()

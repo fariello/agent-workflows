@@ -185,10 +185,12 @@ class SanitizerProbeResult:
     scanned_files: int = 0
     findings: List[leak_sanitizer.Finding] = field(default_factory=list)
     drift: List[core.Drift] = field(default_factory=list)
+    muted: bool = False
 
     def to_dict(self) -> Dict[str, Any]:
         return {
             "scanned_files": self.scanned_files,
+            "muted": self.muted,
             "findings": [
                 {
                     "location": f.location,
@@ -729,6 +731,9 @@ def probe_artifact_audit(
 def probe_sanitizer(repo_root: Path) -> SanitizerProbeResult:
     """Scan tracked working tree for maintainer or machine identifying leaks."""
     res = SanitizerProbeResult()
+    if leak_sanitizer.is_local_leaks_muted(repo_root):
+        res.muted = True
+        return res
     try:
         findings, count = leak_sanitizer.scan_working_tree_counted(repo_root)
         res.findings = findings
@@ -2126,7 +2131,11 @@ def render_human_report(report: DoctorReport, term: T.Term) -> str:
         term.color256(san_count_info, 196, bold=True) if san.findings else ""
     )
     lines.append(hdr_san)
-    if san.findings:
+    if san.muted:
+        lines.append(
+            "  Sanitizer:   Muted via .aw/config/local-leaks-allowlist.toml (private repo)"
+        )
+    elif san.findings:
         lines.append(
             "  Sanitizer:   "
             + term.color256(
@@ -2332,10 +2341,18 @@ def inspect_repo(
         ),
         Evidence(
             key="sanitizer",
-            value={
-                "scanned_files": report.sanitizer.scanned_files,
-                "findings": len(report.sanitizer.findings),
-            },
+            value=(
+                {
+                    "scanned_files": report.sanitizer.scanned_files,
+                    "findings": len(report.sanitizer.findings),
+                    "muted": True,
+                }
+                if report.sanitizer.muted
+                else {
+                    "scanned_files": report.sanitizer.scanned_files,
+                    "findings": len(report.sanitizer.findings),
+                }
+            ),
             status="clean" if not report.sanitizer.findings else "findings",
         ),
         Evidence(

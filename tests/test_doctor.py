@@ -266,6 +266,40 @@ class DoctorTests(unittest.TestCase):
                 any(d.rule == "doctor.probe-failed" for d in res_fail.drift)
             )
 
+    def test_probe_sanitizer_honors_mute_local_leaks(self) -> None:
+        """Private repos opting into mute_local_leaks = true report muted and exit clean."""
+        from agent_workflows import term as T
+
+        planted = "/" + "home/" + "someuser" + "/x"
+        (self.root / "leaking_file.txt").write_text(planted + "\n", encoding="utf-8")
+        cfg = self.root / ".aw" / "config" / "local-leaks-allowlist.toml"
+        cfg.parent.mkdir(parents=True, exist_ok=True)
+        cfg.write_text("mute_local_leaks = true\n", encoding="utf-8")
+        _git(
+            self.root,
+            "add",
+            "leaking_file.txt",
+            ".aw/config/local-leaks-allowlist.toml",
+        )
+        _git(self.root, "commit", "-qm", "mute local leaks for private repo")
+
+        res = doctor.probe_sanitizer(self.root)
+        self.assertTrue(res.muted)
+        self.assertEqual(res.findings, [])
+        self.assertEqual(res.drift, [])
+        self.assertTrue(res.to_dict().get("muted"))
+
+        out = io.StringIO()
+        term = T.Term(stream=out, color=False)
+        with redirect_stdout(out), redirect_stderr(io.StringIO()):
+            doctor.run(
+                types.SimpleNamespace(dir=str(self.root), as_agent=False), term=term
+            )
+        self.assertIn(
+            "Muted via .aw/config/local-leaks-allowlist.toml (private repo)",
+            out.getvalue(),
+        )
+
 
 class DoctorEnvironmentProbeReadsCanonicalPathsTests(unittest.TestCase):
     """h90ij1: doctor's environment probe must read the paths a real install actually writes.

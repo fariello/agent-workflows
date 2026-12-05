@@ -346,12 +346,17 @@ def load_repo_allowlist(repo_root: Path) -> dict[str, list[str]]:
 
 
 def load_repo_config_bools(repo_root: Path) -> dict[str, bool]:
-    """Read boolean toggles ([ip] enabled, [rules] hostname=fail-ish) from the allowlist file."""
+    """Read boolean toggles ([ip] enabled, [rules] hostname=fail-ish, mute_local_leaks) from the allowlist file."""
     p = resolve_allowlist_path(repo_root)
     try:
         return _parse_simple_toml_bools(p.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError):
         return {}
+
+
+def is_local_leaks_muted(repo_root: Path) -> bool:
+    """Return True when the repo explicitly opted into muting local-identity leak checks."""
+    return bool(load_repo_config_bools(repo_root).get("mute_local_leaks", False))
 
 
 def _config_dir() -> Path:
@@ -455,16 +460,24 @@ def write_repo_allowlist(
     fail_patterns: list[str],
     ip_enabled: bool,
     hostname_fail: bool,
+    mute_local_leaks: Optional[bool] = None,
 ) -> Path:
     """Write the tracked repo allowlist atomically (``.aw/config/local-leaks-allowlist.toml``,
     or the legacy ``.agents/local-leaks-allowlist.toml`` if that is where it already lives).
 
     Emits only shapes the minimal reader round-trips (flat string arrays + flat booleans).
     Raises ``ConfigValueError`` (before writing anything) if any list value cannot be stored.
+    When ``mute_local_leaks`` is None, preserves any existing ``mute_local_leaks = true``
+    setting on disk.
     """
     # Validate every value first so we never write a partially-representable file.
     for v in list(allow_line_substrings) + list(fail_patterns):
         _toml_quote(v)  # raises ConfigValueError on an unrepresentable value
+    effective_mute = (
+        is_local_leaks_muted(repo_root)
+        if mute_local_leaks is None
+        else bool(mute_local_leaks)
+    )
     header = (
         "# Leak-sanitizer repo allowlist (tracked, travels with the repo, CI-deterministic).\n"
         "# Managed by `aw sanitize --configure`; hand-edits are fine but keep values on one\n"
@@ -477,6 +490,8 @@ def write_repo_allowlist(
         + f"ip_enabled = {'true' if ip_enabled else 'false'}\n"
         + f"hostname_fail = {'true' if hostname_fail else 'false'}\n"
     )
+    if effective_mute:
+        body += "mute_local_leaks = true\n"
     return _atomic_write(resolve_allowlist_path(repo_root), header + body)
 
 
@@ -597,12 +612,15 @@ def build_ruleset(
     toggle promotes the derived hostname tokens from warn to fail. Defaults: home + identity
     fail-rules on; hostname warn-only; IP off.
     """
+    bools = load_repo_config_bools(repo_root)
+    if bools.get("mute_local_leaks"):
+        return Ruleset(fail={}, warn={}, allow_line_substrings=_ALLOWED_LINE_SUBSTRINGS)
+
     rs = Ruleset(
         fail=dict(_FAIL_PATTERNS), allow_line_substrings=_ALLOWED_LINE_SUBSTRINGS
     )
 
     repo_cfg = load_repo_allowlist(repo_root)
-    bools = load_repo_config_bools(repo_root)
     extra_allow = tuple(repo_cfg.get("allow_line_substrings", []))
     if extra_allow:
         rs.allow_line_substrings = rs.allow_line_substrings + extra_allow
@@ -1317,30 +1335,44 @@ def main(
             print("No auto-fixable local leaks found.", file=sys.stderr)
         return 0
 
-    try:
-        # --agent stays fail-focused by default (deterministic, low-noise); pass --warn to
-        # also include advisory auto-derived candidates.
-        fails, warns, examined, unit = run_counted(
-            repo_root,
-            history=args.history,
-            max_commits=args.max_commits,
-            wheel=wheel,
-            staged=args.staged,
-            include_warn=args.warn,
+    muted = is_local_leaks_muted(repo_root)
+    if muted:
+        fails, warns, examined = [], [], 0
+        unit = (
+            "wheel entries"
+            if wheel is not None
+            else "commits"
+            if args.history
+            else "staged files"
+            if args.staged
+            else "files"
         )
-    except subprocess.CalledProcessError:
-        return _emit_error(ctx, "not a git repository or git unavailable")
-    except (OSError, zipfile.BadZipFile) as exc:
-        return _emit_error(ctx, str(exc))
+    else:
+        try:
+            # --agent stays fail-focused by default (deterministic, low-noise); pass --warn to
+            # also include advisory auto-derived candidates.
+            fails, warns, examined, unit = run_counted(
+                repo_root,
+                history=args.history,
+                max_commits=args.max_commits,
+                wheel=wheel,
+                staged=args.staged,
+                include_warn=args.warn,
+            )
+        except subprocess.CalledProcessError:
+            return _emit_error(ctx, "not a git repository or git unavailable")
+        except (OSError, zipfile.BadZipFile) as exc:
+            return _emit_error(ctx, str(exc))
 
     # rolswj/akhwp7: ONE count expression read by the human AND machine branches.
     exit_code = 1 if fails else 0
     status = "clean" if not fails else "findings"
-    summary = (
-        f"No local leaks found. {examined} {unit} checked."
-        if not fails
-        else f"{len(fails)} local leak(s) detected across {examined} {unit}"
-    )
+    if muted:
+        summary = "Local-identity leak checks muted via .aw/config/local-leaks-allowlist.toml (private repo)."
+    elif not fails:
+        summary = f"No local leaks found. {examined} {unit} checked."
+    else:
+        summary = f"{len(fails)} local leak(s) detected across {examined} {unit}"
     if ctx.is_agent or ctx.is_json:
         findings = (*fails, *warns)
         diagnostics = [
@@ -1352,10 +1384,17 @@ def main(
             )
             for f in findings
         ]
+        scan_val: dict[str, Any] = {
+            "fails": len(fails),
+            "warns": len(warns),
+            "checked": examined,
+        }
+        if muted:
+            scan_val["muted"] = True
         evidence = [
             Evidence(
                 key="leak-scan",
-                value={"fails": len(fails), "warns": len(warns), "checked": examined},
+                value=dict(scan_val),
                 status=status,
             )
         ]
@@ -1366,7 +1405,7 @@ def main(
             summary=summary,
             diagnostics=diagnostics,
             evidence=evidence,
-            data={"fails": len(fails), "warns": len(warns), "checked": examined},
+            data=scan_val,
         )
         return get_renderer(ctx).emit(res, ctx)
 
