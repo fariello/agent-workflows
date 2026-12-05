@@ -17,7 +17,16 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from agent_workflows import agy_runipd, artifact_meta, cli, render_stream, runner_shared
+import pytest
+
+from agent_workflows import (
+    agy_runipd,
+    artifact_meta,
+    cli,
+    render_stream,
+    runner_profiles,
+    runner_shared,
+)
 from tests import support
 from tests.repo_template import copy_template_repo
 from tests.test_oc_runipd import _CONFORMING_PLAN
@@ -1876,8 +1885,11 @@ class AgyActionLegalityTests(unittest.TestCase):
             agy_runipd.enforce_requested_action("plan", [("a", "to-review", "review")])
         self.assertIn("illegal", str(ctx.exception))
 
-        # `execute` over an item whose derived action is not execute is refused as ILLEGAL,
-        # naming the item's real status (8l8dgb E-06), ahead of the not-implemented check.
+        # `execute` accepts approved plans and Set orchestrators, and refuses review/plan items as illegal.
+        agy_runipd.enforce_requested_action(
+            "execute",
+            [("a", "approved", "execute"), ("b", "approved", "orchestrate")],
+        )
         with self.assertRaises(agy_runipd.DriverError) as ctx:
             agy_runipd.enforce_requested_action(
                 "execute", [("a", "to-review", "review")]
@@ -1897,11 +1909,10 @@ class AgyActionLegalityTests(unittest.TestCase):
                     a for a in parser._actions if isinstance(a, _ap._SubParsersAction)
                 )
                 rendered = _re.sub(r"\s+", " ", sub.choices["start"].format_help())
-                self.assertIn("'review' and 'plan' are implemented.", rendered)
                 self.assertIn(
-                    "'execute' is accepted by the grammar and refused as not yet implemented.",
-                    rendered,
+                    "'review', 'plan', and 'execute' are implemented.", rendered
                 )
+                self.assertNotIn("refused as not yet implemented", rendered)
                 self.assertNotIn("Only 'review' is implemented", rendered)
                 self.assertNotIn("'plan' and 'execute' are accepted", rendered)
                 self.assertIn(
@@ -3052,6 +3063,164 @@ class AgyCostAttributionTests(unittest.TestCase):
         self.assertEqual(record["card_config_digest"], "")
         for value in record.values():
             self.assertNotIsInstance(value, float)
+
+
+@pytest.mark.core
+class AgyNativeProfileClauseTests(unittest.TestCase):
+    """Native positional `as <profile>` and `runner_profiles.resolve` in `agy_runipd`."""
+
+    def _setup_repo_and_store(
+        self, root: Path, id6: str = "agyp01"
+    ) -> tuple[Path, Path]:
+        repo = copy_template_repo(root / "repo")
+        RecordBuilder(repo).plan(
+            id6=id6,
+            set_name="demo",
+            order=1,
+            slug="agy-profile-demo",
+            status="approved",
+            approval="2026-08-24, human",
+            readiness="go-pending-approval",
+            title="IPD: Agy profile demo",
+            scope_paths="src/demo.py",
+        )
+        xdg_dir = root / "cfg"
+        store = xdg_dir / "agent-workflows" / "runner-profiles.json"
+        cfg = runner_profiles.ProfileConfig()
+        cfg = runner_profiles.add_profile(
+            cfg,
+            "agy-fast",
+            runner_profiles.LaunchProfile(
+                runner="agy",
+                model="gemini-3-flash-preview",
+                validate=False,
+            ),
+        )
+        cfg = runner_profiles.add_profile(
+            cfg,
+            "oc-only",
+            runner_profiles.LaunchProfile(
+                runner="oc",
+                model="google/gemini-3.7-flash",
+                validate=False,
+            ),
+        )
+        runner_profiles.save(cfg, store)
+        return repo, xdg_dir
+
+    def test_as_profile_freezes_model_and_no_verify_and_cli_model_overrides(self):
+        with tempfile.TemporaryDirectory() as td:
+            repo, xdg_dir = self._setup_repo_and_store(Path(td), id6="agyp01")
+            with mock.patch.dict("os.environ", {"XDG_CONFIG_HOME": str(xdg_dir)}):
+                out1, err1 = io.StringIO(), io.StringIO()
+                with redirect_stdout(out1), redirect_stderr(err1):
+                    rc1 = agy_runipd.main(
+                        [
+                            "as",
+                            "agy-fast",
+                            "agyp01",
+                            "--repo",
+                            str(repo),
+                            "--prepare-only",
+                        ]
+                    )
+                self.assertEqual(rc1, 0, out1.getvalue() + err1.getvalue())
+                runs_dir = repo / ".aw" / "records" / "runs"
+                run1 = sorted(p for p in runs_dir.iterdir() if p.is_dir())[0]
+                state1 = json.loads((run1 / "state.json").read_text(encoding="utf-8"))
+                self.assertEqual(state1["options"]["model"], "gemini-3-flash-preview")
+                self.assertIs(state1["options"]["no_verify"], True)
+                self.assertNotIn("launch_profile", state1["options"])
+                self.assertEqual(
+                    state1["options"][runner_shared.COST_ATTRIBUTION_KEY][
+                        "model_source"
+                    ],
+                    "runner-profile",
+                )
+
+                out2, err2 = io.StringIO(), io.StringIO()
+                with redirect_stdout(out2), redirect_stderr(err2):
+                    rc2 = agy_runipd.main(
+                        [
+                            "start",
+                            "as",
+                            "agy-fast",
+                            "agyp01",
+                            "--model",
+                            "claude-sonnet-4-5",
+                            "--validate",
+                            "--repo",
+                            str(repo),
+                            "--prepare-only",
+                        ]
+                    )
+                self.assertEqual(rc2, 0, out2.getvalue() + err2.getvalue())
+                run2 = [p for p in runs_dir.iterdir() if p.is_dir() and p != run1][0]
+                state2 = json.loads((run2 / "state.json").read_text(encoding="utf-8"))
+                self.assertEqual(state2["options"]["model"], "claude-sonnet-4-5")
+                self.assertIs(state2["options"]["no_verify"], False)
+                self.assertEqual(
+                    state2["options"][runner_shared.COST_ATTRIBUTION_KEY][
+                        "model_source"
+                    ],
+                    "cli-argument",
+                )
+
+    def test_unknown_wrong_runner_misplaced_and_resume_as_exit_2_without_run_dir(self):
+        with tempfile.TemporaryDirectory() as td:
+            repo, xdg_dir = self._setup_repo_and_store(Path(td), id6="agyp02")
+            runs_dir = repo / ".aw" / "records" / "runs"
+            cases = [
+                (
+                    [
+                        "as",
+                        "does-not-exist",
+                        "agyp02",
+                        "--repo",
+                        str(repo),
+                        "--prepare-only",
+                    ],
+                    "runner profile",
+                ),
+                (
+                    ["as", "oc-only", "agyp02", "--repo", str(repo), "--prepare-only"],
+                    "runner profile",
+                ),
+                (
+                    ["agyp02", "as", "agy-fast", "--repo", str(repo), "--prepare-only"],
+                    "misplaced 'as'",
+                ),
+                (
+                    ["as", "agy-fast", "as", "agy-fast", "agyp02", "--repo", str(repo)],
+                    "misplaced 'as'",
+                ),
+                (
+                    ["as"],
+                    "requires a profile name",
+                ),
+                (
+                    ["as", "agy-fast", "resume", "run-fake-123"],
+                    "cannot be named on 'resume'",
+                ),
+            ]
+            with mock.patch.dict("os.environ", {"XDG_CONFIG_HOME": str(xdg_dir)}):
+                for argv, expected_msg in cases:
+                    with self.subTest(argv=argv):
+                        out, err = io.StringIO(), io.StringIO()
+                        with redirect_stdout(out), redirect_stderr(err):
+                            rc = agy_runipd.main(argv)
+                        self.assertEqual(
+                            rc,
+                            2,
+                            f"argv={argv} out={out.getvalue()} err={err.getvalue()}",
+                        )
+                        self.assertIn(expected_msg, err.getvalue())
+                        existing = (
+                            [p for p in runs_dir.iterdir() if p.is_dir()]
+                            if runs_dir.is_dir()
+                            else []
+                        )
+                        self.assertEqual(existing, [], f"run dir created for {argv}")
 
 
 if __name__ == "__main__":

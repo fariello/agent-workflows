@@ -2202,18 +2202,16 @@ def resolve_verification_decision(
 
     A one-line binding, deliberately: the precedence chain lives in
     `runner_shared.resolve_verification_decision` so both hosts consume the same resolution, and
-    only the flag-reading and the polarity translation are per host. A second copy of the chain here
-    is how the deleted `_read_deps` pair came to be identically wrong in both drivers.
-
-    NO PROFILE NAME IS PASSED, because this host has none to pass: `start` declares no `--profile`
-    and this driver has no `as <profile>` clause (that is oc-only). The tiers reachable here are
-    therefore the explicit flag, the per-runner DEFAULT profile (`defaults.profiles["agy"]`, which
-    resolves without being named), `defaults.validate`, and the `agy` registry row. Adding a
-    `--profile` flag or an `as` clause is the deferred dispatch-adapter work, not this plan's.
+    only the flag-reading and the polarity translation are per host. Passes `args.profile`
+    (extracted from a leading `as <profile>` clause in `main()`) so explicit flags, named
+    profiles, per-runner defaults, `defaults.validate`, and the `agy` registry row resolve
+    through one precedence chain.
     """
 
     return runner_shared.resolve_verification_decision(
-        runner="agy", profile=None, validate=verification_flag_tristate(args)
+        runner="agy",
+        profile=getattr(args, "profile", None),
+        validate=verification_flag_tristate(args),
     )
 
 
@@ -2223,13 +2221,31 @@ def initialize_run(args: argparse.Namespace) -> Path:
     Freezes queue items with "from_backlog" and runs report_untracked_dirt_at_run_start.
     Evaluates __file__ in the runner module so driver identity attributes to this host.
     """
-    # hostdefault-02 (`ybkmzp`) E-04: resolve THIS run's verification decision here, at the same
-    # pre-durable seam as the refusals and BEFORE the run directory is created below.
-    verification = resolve_verification_decision(args)
+    # Resolve the Antigravity launch profile (model + verification decision) once here, at the
+    # pre-durable seam BEFORE any run directory is created, so unknown or wrong-runner profiles
+    # fail closed with exit 2 and cost nothing durable.
     cli_model = getattr(args, "model", None)
+    try:
+        cfg = runner_profiles.load()
+        resolved = runner_profiles.resolve(
+            cfg,
+            runner="agy",
+            profile=getattr(args, "profile", None),
+            model=cli_model,
+            validate=verification_flag_tristate(args),
+        )
+    except runner_profiles.RunnerProfileError as exc:
+        raise DriverError(f"runner profile: {exc}") from exc
     config_model, model_source = agy_models.resolve_agy_default_model()
-    effective_model = cli_model or config_model
-    effective_source = "cli-argument" if cli_model else model_source
+    if cli_model:
+        effective_model = cli_model
+        effective_source = "cli-argument"
+    elif resolved.model:
+        effective_model = resolved.model
+        effective_source = "runner-profile"
+    else:
+        effective_model = config_model
+        effective_source = model_source
 
     raw_review_effort = getattr(args, "review_effort", None)
     host_options = {
@@ -2248,7 +2264,7 @@ def initialize_run(args: argparse.Namespace) -> Path:
         "dangerously_skip_permissions": getattr(
             args, "dangerously_skip_permissions", True
         ),
-        "no_verify": not verification.validate,
+        "no_verify": not bool(resolved.validate),
         runner_shared.COST_ATTRIBUTION_KEY: runner_shared.cost_attribution_record(
             host="agy",
             model=effective_model,
@@ -4332,17 +4348,18 @@ RED-CI GATE:
     # widens: `--action review` refuses any selected item whose next legal action is not review,
     # BEFORE the queue is frozen, so the word "review" can never execute a plan. `plan` is also
     # implemented (for approved specs, implementing specs with uncited non-deferred TRACE IDs, or
-    # open backlog items); `execute` is registered for grammar parity and refused honestly.
+    # open backlog items) and `execute` (for approved, auto-approved, or reusable IPDs and their
+    # orchestrators).
     start.add_argument(
         "--action",
         choices=ACTION_CHOICES,
         default=None,
-        help="Require a specific action for every selected item. 'review' and 'plan' are "
-        "implemented. 'review' refuses the run if any selected item's next legal action is not "
+        help="Require a specific action for every selected item. 'review', 'plan', and 'execute' "
+        "are implemented. 'review' refuses the run if any selected item's next legal action is not "
         "review, so it can never execute a plan (this is what 'aw agy review' expands to). 'plan' "
         "refuses the run if any selected item's next legal action is not plan (approved specs, "
         "implementing specs with uncited non-deferred TRACE IDs, or open backlog items). 'execute' "
-        "is accepted by the grammar and refused as not yet implemented.",
+        "refuses the run if any selected item's next legal action is not execute or orchestrate.",
     )
     start.add_argument(
         "-y",
@@ -4699,11 +4716,36 @@ def main(argv: list[str] | None = None) -> int:
         "-h",
         "--help",
     }
+    profile_request: str | None = None
+    if argv and (argv[0] not in subcommands or argv[0] == "start"):
+        try:
+            argv, profile_request = runner_shared.extract_profile_clause(
+                argv, host_cmd="aw agy run"
+            )
+        except runner_shared.ProfileClauseError as exc:
+            print(f"runipd: {exc}", file=sys.stderr)
+            return 2
+
     if argv and argv[0] not in subcommands:
         argv = ["start"] + argv
+    elif not argv and profile_request is not None:
+        argv = ["start"]
 
     parser = build_parser()
     args = parser.parse_args(argv)
+
+    if profile_request is not None or not getattr(args, "profile", None):
+        setattr(args, "profile", profile_request)
+
+    named_profile = getattr(args, "profile", None)
+    if named_profile is not None and getattr(args, "command", None) != "start":
+        print(
+            f"runipd: a profile ('as {named_profile}') cannot be named on "
+            f"'{args.command}': the launch identity is frozen when the run is created. "
+            f"Resume uses the original profile; start a NEW run to launch with a different one.",
+            file=sys.stderr,
+        )
+        return 2
 
     if not getattr(args, "command", None):
         parser.print_help()

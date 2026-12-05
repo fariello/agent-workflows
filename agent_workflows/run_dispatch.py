@@ -101,31 +101,14 @@ def _dispatch_opencode(argv: Sequence[str]) -> int:
 def _dispatch_agy(argv: Sequence[str]) -> int:
     """Hand `argv` to the Antigravity driver's own parser and return its exit code unchanged.
 
-    When called through `aw run as <profile> ...`, resolves the profile's model via
-    ``runner_profiles`` and forwards ``--model`` (unless the caller already passed one) before
-    invoking ``agy_runipd.main`` in-process.
+    `agy_runipd.main` accepts the canonical `as <profile>` clause natively via
+    ``runner_shared.extract_profile_clause`` and resolves both ``model`` and ``validate``
+    through ``runner_profiles.resolve``, matching :func:`_dispatch_opencode`.
     """
 
     from agent_workflows import agy_runipd
 
-    tokens = list(argv)
-    if len(tokens) >= 2 and tokens[0] == AS_TOKEN:
-        profile_name = tokens[1]
-        rest = tokens[2:]
-        config = _load_config()
-        try:
-            resolved = runner_profiles.resolve(
-                config, runner="agy", profile=profile_name
-            )
-        except runner_profiles.RunnerProfileError as exc:
-            raise RunDispatchError(f"runner profiles: {exc}") from exc
-        has_explicit_model = any(
-            t == "--model" or t.startswith("--model=") for t in rest
-        )
-        if resolved.model and not has_explicit_model:
-            rest = [*rest, "--model", resolved.model]
-        return agy_runipd.main(rest)
-    return agy_runipd.main(tokens)
+    return agy_runipd.main(list(argv))
 
 
 #: Canonical runner name -> adapter. THE HOST SEAM, and deliberately DATA rather than a
@@ -390,3 +373,170 @@ def dispatch_for_state(
     except (runner_profiles.RunnerProfileError, RunDispatchError) as exc:
         print(f"aw {state}: {exc}", file=sys.stderr)
         return EXIT_CANNOT_RUN
+
+
+# ==================================================================================================
+# Verb-first top-level runner routes (`review`/`rev`, `exec`, `plan`/`grad`/`graduate`)
+# ==================================================================================================
+
+#: Top-level verb token -> ``(canonical_verb, workflow_state, driver_action)``.
+#: Kept as a closed mapping so `cli.py` and `run_dispatch.py` share one source of truth.
+VERB_ROUTES: Mapping[str, tuple[str, str, str]] = {
+    "review": ("review", "review", "review"),
+    "rev": ("review", "review", "review"),
+    "exec": ("exec", "execute", "execute"),
+    "plan": ("plan", "graduate", "plan"),
+    "grad": ("plan", "graduate", "plan"),
+    "graduate": ("plan", "graduate", "plan"),
+}
+
+
+def peel_router_flags(
+    tail: Sequence[str],
+) -> tuple[Optional[str], Optional[str], List[str]]:
+    """Peel ONLY router-owned ``--host`` and ``--as`` tokens from ``tail``.
+
+    Leaves every other token (selectors, normalized selector flags, ``--model``,
+    ``--variant``, ``--effort``, ``--full-auto``, ``--yes``, ``--prepare-only``, etc.)
+    untouched in its original order so the host driver applies them once. Stops peeling
+    at ``--`` so tokens after ``--`` pass through verbatim.
+
+    Raises :class:`RunDispatchError` when ``--host`` or ``--as`` is missing its value.
+    """
+
+    tokens = [str(t) for t in tail]
+    host: Optional[str] = None
+    profile: Optional[str] = None
+    remaining: List[str] = []
+    idx = 0
+    total = len(tokens)
+    while idx < total:
+        tok = tokens[idx]
+        idx += 1
+        if tok == "--":
+            remaining.append(tok)
+            remaining.extend(tokens[idx:])
+            break
+        if tok in ("--host", "--as"):
+            if idx >= total:
+                raise RunDispatchError(f"{tok} requires a value.")
+            val = tokens[idx]
+            idx += 1
+            if not val.strip():
+                raise RunDispatchError(f"{tok} requires a non-empty value.")
+            if tok == "--host":
+                host = val
+            else:
+                profile = val
+            continue
+        if tok.startswith("--host="):
+            val = tok.split("=", 1)[1]
+            if not val.strip():
+                raise RunDispatchError("--host requires a non-empty value.")
+            host = val
+            continue
+        if tok.startswith("--as="):
+            val = tok.split("=", 1)[1]
+            if not val.strip():
+                raise RunDispatchError("--as requires a non-empty value.")
+            profile = val
+            continue
+        remaining.append(tok)
+    return host, profile, remaining
+
+
+def verb_route_help(verb: str) -> str:
+    """Render concise route help for a top-level forwarded runner verb."""
+
+    canonical, state, action = VERB_ROUTES[verb]
+    if canonical == "review":
+        return (
+            "Review plans or specs awaiting review through the configured runner.\n\n"
+            "usage: aw review [SELECTOR ...] [--host <oc|agy>] [--as <profile>] [DRIVER_FLAGS ...]\n"
+            "       aw rev    [SELECTOR ...] [--host <oc|agy>] [--as <profile>] [DRIVER_FLAGS ...]\n\n"
+            f"State route: '{state}' (configure with `aw profile set-state {state} <profile>`).\n"
+            f"Driver action: --action {action}. With no positional selector, sweeps every plan\n"
+            "whose next legal action is review ('reviews').\n\n"
+            "Router options:\n"
+            "  --host <oc|agy>    Override the runner host for this invocation.\n"
+            "  --as <profile>     Launch with a named runner profile.\n\n"
+            "All other flags (normalized selectors, --model, --variant, --effort, --yes, --prepare-only)\n"
+            "are forwarded verbatim to the resolved host driver. Run `aw oc run --help` or\n"
+            "`aw agy run --help` for full driver and selector flags."
+        )
+    if canonical == "exec":
+        return (
+            "Execute approved plans (and their Set orchestrators) through the configured runner.\n\n"
+            "usage: aw exec <SELECTOR ...> [--host <oc|agy>] [--as <profile>] [DRIVER_FLAGS ...]\n\n"
+            f"State route: '{state}' (configure with `aw profile set-state {state} <profile>`).\n"
+            f"Driver action: --action {action}. An explicit selector (id6, setid, or path) is required.\n\n"
+            "Router options:\n"
+            "  --host <oc|agy>    Override the runner host for this invocation.\n"
+            "  --as <profile>     Launch with a named runner profile.\n\n"
+            "All other flags (normalized selectors, --model, --variant, --effort, --full-auto, --prepare-only)\n"
+            "are forwarded verbatim to the resolved host driver. Run `aw oc run --help` or\n"
+            "`aw agy run --help` for full driver and selector flags."
+        )
+    return (
+        "Plan or graduate open backlog items or approved specs through the configured runner.\n\n"
+        "usage: aw plan     <SELECTOR ...> [--host <oc|agy>] [--as <profile>] [DRIVER_FLAGS ...]\n"
+        "       aw grad     <SELECTOR ...> [--host <oc|agy>] [--as <profile>] [DRIVER_FLAGS ...]\n"
+        "       aw graduate <SELECTOR ...> [--host <oc|agy>] [--as <profile>] [DRIVER_FLAGS ...]\n\n"
+        f"State route: '{state}' (configure with `aw profile set-state {state} <profile>`).\n"
+        f"Driver action: --action {action}. An explicit backlog or spec selector is required.\n\n"
+        "Router options:\n"
+        "  --host <oc|agy>    Override the runner host for this invocation.\n"
+        "  --as <profile>     Launch with a named runner profile.\n\n"
+        "All other flags (normalized selectors, --model, --variant, --effort, --prepare-only)\n"
+        "are forwarded verbatim to the resolved host driver. Run `aw oc run --help` or\n"
+        "`aw agy run --help` for full driver and selector flags."
+    )
+
+
+def dispatch_verb(
+    verb: str,
+    tail: Sequence[str],
+    *,
+    expand_review_argv: Optional[Callable[[Sequence[str]], List[str]]] = None,
+    env: Optional[Mapping[str, str]] = None,
+    which: Optional[Callable[[str], Optional[str]]] = None,
+) -> int:
+    """Route top-level ``review``/``rev``, ``exec``, or ``plan``/``grad``/``graduate``."""
+
+    entry = VERB_ROUTES.get(verb)
+    if entry is None:  # pragma: no cover - guarded by caller
+        print(f"aw {verb}: unknown runner verb.", file=sys.stderr)
+        return EXIT_CANNOT_RUN
+    canonical, state, action = entry
+    tokens = [str(t) for t in tail]
+    if _wants_route_help(tokens):
+        print(verb_route_help(canonical))
+        return 0
+    try:
+        host, profile, remaining = peel_router_flags(tokens)
+    except RunDispatchError as exc:
+        print(f"aw {verb}: {exc}", file=sys.stderr)
+        return EXIT_CANNOT_RUN
+
+    if canonical == "review":
+        if expand_review_argv is not None:
+            forwarded = expand_review_argv(remaining)
+        elif any(tok in ("-h", "--help") for tok in remaining):
+            forwarded = list(remaining)
+        elif remaining and not remaining[0].startswith("-"):
+            forwarded = [*remaining, "--action", "review"]
+        else:
+            forwarded = ["reviews", *remaining, "--action", "review"]
+    elif any(tok in ("-h", "--help") for tok in remaining):
+        forwarded = list(remaining)
+    else:
+        forwarded = [*remaining, "--action", action]
+
+    return dispatch_for_state(
+        state,
+        forwarded,
+        host=host,
+        profile=profile,
+        env=env,
+        which=which,
+    )

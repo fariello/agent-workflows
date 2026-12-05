@@ -6078,3 +6078,174 @@ def run_dependencies_remove_command(
         if rc != 0:
             rc_final = rc
     return rc_final
+
+
+def run_approve_command(
+    args: argparse.Namespace,
+    *,
+    repo_root: Path | None = None,
+    term: Term | None = None,
+) -> int:
+    """Top-level ``aw approve`` implementation (`cliverbs` Order 03 `xocj8i` E-02; spec `ogd2nv` R-16).
+
+    Enforces TTY-vs-agent attestation BEFORE any write:
+      - On an interactive TTY (not ``--agent``/``--json``), automatically sets ``args.by_human = True``
+        while preserving every downstream guard (`plan_readiness.approval_refusals`, ``9ifwdx``
+        bulk-stale confirmation guard, and ``55tt85`` unreviewed-plan refusal).
+      - On a non-interactive caller or ``--agent``/``--json``, requires BOTH ``--by-human`` AND a
+        non-empty ``--message``, refusing with exit 2 and zero writes otherwise.
+
+    Supports both positional targets (``aw approve <id6|setid> ...``) and selector-only calls
+    (``aw approve -s reviewed --sid <set>``) across plans and specs, refusing bare calls and
+    non-plan/non-spec records with exit 2.
+    """
+    if term is None:
+        term = Term()
+
+    from agent_workflows import artifact_meta as _am
+    from agent_workflows import term as _term_mod
+    from agent_workflows.project_context import resolve_verb_repo_root
+    from agent_workflows.renderers import get_renderer
+    from agent_workflows.result_types import CommandResult, select_output
+
+    ctx = select_output(args)
+
+    def _fail_cannot_run(msg: str) -> int:
+        if ctx.is_agent or ctx.is_json:
+            res = CommandResult(
+                command="approve",
+                status="cannot-run",
+                exit_code=2,
+                summary=msg,
+                applied=False,
+                complete=False,
+            )
+            return get_renderer(ctx).emit(res, ctx)
+        print(msg, file=sys.stderr)
+        return 2
+
+    is_interactive = (
+        _term_mod.stdin_is_interactive() and not ctx.is_agent and not ctx.is_json
+    )
+    if is_interactive:
+        args.by_human = True
+    else:
+        has_by_human = bool(getattr(args, "by_human", False))
+        has_message = bool((getattr(args, "message", None) or "").strip())
+        if not (has_by_human and has_message):
+            missing: list[str] = []
+            if not has_by_human:
+                missing.append("--by-human")
+            if not has_message:
+                missing.append('--message "<human instruction>"')
+            return _fail_cannot_run(
+                "aw approve: non-interactive or machine-mode approval requires "
+                f"{' and '.join(missing)}. Pass --by-human --message \"<human instruction>\" "
+                "to attest human approval."
+            )
+
+    try:
+        selector_spec = _sel.parse_selector_namespace(args, dest_prefix="sel_")
+    except ValueError as exc:
+        return _fail_cannot_run(f"aw approve: {exc}")
+
+    raw_targets = [
+        str(t) for t in (getattr(args, "targets", None) or []) if str(t).strip()
+    ]
+    if not raw_targets and selector_spec.is_empty:
+        return _fail_cannot_run(
+            "aw approve: pass at least one target (`aw approve <id6|setid> ...`) "
+            "or a selector flag (e.g. `aw approve -s reviewed --sid <set>`)."
+        )
+
+    allowed_types = frozenset(("plans", "specs"))
+    disallowed_requested_types = sorted(selector_spec.types - allowed_types)
+    if disallowed_requested_types:
+        return _fail_cannot_run(
+            "aw approve: only plans and specs can be approved; unsupported type filter: "
+            f"{', '.join(disallowed_requested_types)}."
+        )
+
+    if repo_root is None:
+        repo_root = resolve_verb_repo_root(getattr(args, "dir", None))
+
+    if not raw_targets:
+        with contextlib.ExitStack() as _scan_stack:
+            _scan_stack.enter_context(_am.scan_once())
+            _scan_stack.enter_context(_sel.scan_once())
+            candidates = inventory_all_artifacts(
+                repo_root, scoped_type="plans"
+            ) + inventory_all_artifacts(repo_root, scoped_type="specs")
+            sel_recs = _sel.selector_records(repo_root, [r.path for r in candidates])
+            kept_recs = _sel.filter_records(
+                sel_recs, selector_spec, repo_root=repo_root
+            )
+            kept_obj_ids = {id(r) for r in kept_recs}
+            resolved_targets = [
+                str(candidates[i].path)
+                for i, r in enumerate(sel_recs)
+                if id(r) in kept_obj_ids
+            ]
+
+        if not resolved_targets:
+            msg = "no matching plans or specs after selector filters; nothing was written."
+            if ctx.is_agent or ctx.is_json:
+                res = CommandResult(
+                    command="approve",
+                    status="clean",
+                    exit_code=0,
+                    summary=msg,
+                    applied=False,
+                    complete=True,
+                )
+                return get_renderer(ctx).emit(res, ctx)
+            term.status("info", f"aw approve: {msg}")
+            return 0
+
+        return run_set_command(
+            ["approved", *resolved_targets],
+            scoped_type=None,
+            repo_root=repo_root,
+            args=args,
+            term=term,
+        )
+
+    # Positional targets: refuse any target that resolves to a non-plan/non-spec artifact
+    # (such as a backlog item, prompt, research note, or release) with exit 2 before delegating.
+    with contextlib.ExitStack() as _scan_stack:
+        _scan_stack.enter_context(_am.scan_once())
+        _scan_stack.enter_context(_sel.scan_once())
+        all_records = inventory_all_artifacts(repo_root, scoped_type=None)
+        matched_pos: list[ArtifactRecord] = []
+        seen_paths: set[str] = set()
+        for tok in raw_targets:
+            for m in match_selector(tok, all_records, repo_root, scoped_type=None):
+                rp_key = str(m.path.resolve())
+                if rp_key not in seen_paths:
+                    seen_paths.add(rp_key)
+                    matched_pos.append(m)
+        if not selector_spec.is_empty and matched_pos:
+            sel_recs = _sel.selector_records(repo_root, [r.path for r in matched_pos])
+            kept_recs = _sel.filter_records(
+                sel_recs, selector_spec, repo_root=repo_root
+            )
+            kept_obj_ids = {id(r) for r in kept_recs}
+            matched_pos = [
+                matched_pos[i] for i, r in enumerate(sel_recs) if id(r) in kept_obj_ids
+            ]
+        non_approvable = [m for m in matched_pos if m.record_type not in allowed_types]
+        if non_approvable:
+            sample = ", ".join(
+                f"{m.id6 or m.path.name} ({m.record_type})" for m in non_approvable
+            )
+            return _fail_cannot_run(
+                f"aw approve: only plans and specs can be approved; cannot approve {sample}."
+            )
+
+    return run_set_command(
+        ["approved", *raw_targets],
+        scoped_type=None,
+        repo_root=repo_root,
+        args=args,
+        term=term,
+    )

@@ -70,6 +70,9 @@ KNOWN_BROKEN: Dict[Tuple[str, str], str] = {}
 SECTION_1_3_EXEMPT_LEAVES: Dict[str, str] = {
     "run as": "Forwarded driver leaf: delegates argv to host runner parser; downstream owns flags.",
     "run ipd": "Forwarded driver leaf: delegates argv to host runner parser; downstream owns flags.",
+    "review": "Forwarded verb-first driver leaf: peels --host/--as and delegates argv to host runner parser.",
+    "exec": "Forwarded verb-first driver leaf: peels --host/--as and delegates argv to host runner parser.",
+    "plan": "Forwarded verb-first driver leaf: peels --host/--as and delegates argv to host runner parser.",
     "oc runipd": "Forwarded driver leaf: delegates argv verbatim to OpenCode runner parser.",
     "oc prompt": "Forwarded driver leaf: delegates argv verbatim to OpenCode prompt parser.",
     "oc review": "Forwarded driver leaf: canonical driver invocation forwarding to OpenCode runner.",

@@ -352,6 +352,31 @@ def _attach_delegated_subtrees(
                 if start_node is not None:
                     _merge_flag_metadata(node, start_node)
 
+    verb_router_meta: Dict[str, Any] = {
+        "flags": [
+            {
+                "flag": "--as",
+                "help": "Launch with a named runner profile.",
+            },
+            {
+                "flag": "--host",
+                "help": "Override the runner host (oc or agy).",
+            },
+        ],
+        "flag_choices": {"--host": ["agy", "oc"]},
+        "flag_takes_value": ["--as", "--host"],
+    }
+    for path in (("review",), ("exec",), ("plan",)):
+        node = _ready(path)
+        if node is not None:
+            for get_rt in (_get_oc_tree, _get_agy_tree):
+                rtree = get_rt()
+                _merge_flag_metadata(node, rtree)
+                start_node = rtree.get("subcommands", {}).get("start")
+                if start_node is not None:
+                    _merge_flag_metadata(node, start_node)
+            _merge_flag_metadata(node, verb_router_meta)
+
     simple_delegates: Tuple[
         Tuple[Tuple[str, ...], Callable[[], argparse.ArgumentParser]], ...
     ] = (
@@ -1646,7 +1671,22 @@ def _is_status_position(words: List[str], cword: int) -> Optional[str]:
                 if len(words) > 2 and words[2] in ("as", "ipd"):
                     return "all"
                 return None
-            if cmd in ("attention", "att", "next", "todo", "search", "show", "set"):
+            if cmd in (
+                "attention",
+                "att",
+                "next",
+                "todo",
+                "search",
+                "show",
+                "set",
+                "review",
+                "rev",
+                "exec",
+                "plan",
+                "grad",
+                "graduate",
+                "approve",
+            ):
                 return "all"
     # `aw ipd set <status>` positional (status is the first positional after `set`).
     if cword == 3 and len(words) > 2 and words[1] == "ipd" and words[2] == "set":

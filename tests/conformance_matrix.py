@@ -593,6 +593,26 @@ MUTATION_EXEMPTION_REGISTRY: Dict[str, Exemption] = {
         citation="positional argument required",
         reason="Requires target positional argument.",
     ),
+    "approve": Exemption(
+        reason_kind="arg_fixture_needed",
+        citation="positional argument required",
+        reason="Requires target selector or selector flags plus --by-human/--message in non-interactive mode.",
+    ),
+    "exec": Exemption(
+        reason_kind="arg_fixture_needed",
+        citation="positional argument required",
+        reason="Requires target plan selector(s); does not accept bare --agent.",
+    ),
+    "plan": Exemption(
+        reason_kind="arg_fixture_needed",
+        citation="positional argument required",
+        reason="Requires target backlog or spec selector(s); does not accept bare --agent.",
+    ),
+    "review": Exemption(
+        reason_kind="arg_fixture_needed",
+        citation="positional argument required",
+        reason="Forwarded runner verb; requires runner configuration and does not accept bare --agent.",
+    ),
     "set": Exemption(
         reason_kind="arg_fixture_needed",
         citation="positional argument required",

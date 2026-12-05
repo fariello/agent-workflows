@@ -942,5 +942,86 @@ class TestHostNeutralProfileCli(_IsolatedStoreTestCase):
         self.assertIsNone(rp.load(self.store_path).default_runner)
 
 
+class TestAgyRealAdapterDispatch(_IsolatedStoreTestCase):
+    """End-to-end routing through the real `_dispatch_agy` adapter into `agy_runipd.main`."""
+
+    def _make_plan_repo(self, root: Path, id6: str = "agyd01") -> Path:
+        from tests.record_builder import RecordBuilder
+        from tests.repo_template import copy_template_repo
+
+        repo = copy_template_repo(root / "repo")
+        RecordBuilder(repo).plan(
+            id6=id6,
+            set_name="demo",
+            order=1,
+            slug="agy-dispatch-demo",
+            status="approved",
+            approval="2026-08-24, human",
+            readiness="go-pending-approval",
+            title="IPD: Agy dispatch demo",
+            scope_paths="src/demo.py",
+        )
+        return repo
+
+    def test_dispatch_for_state_and_run_as_preserve_model_and_validate_on_agy(
+        self,
+    ) -> None:
+        cfg = rp.ProfileConfig()
+        cfg = rp.add_profile(
+            cfg,
+            "agy-fast",
+            rp.LaunchProfile(
+                runner="agy",
+                model="gemini-3-flash-preview",
+                validate=False,
+            ),
+        )
+        cfg = rp.set_state_profile(cfg, "execute", "agy-fast")
+        rp.save(cfg, self.store_path)
+
+        with tempfile.TemporaryDirectory() as td:
+            repo = self._make_plan_repo(Path(td), id6="agyd01")
+            out_buf = io.StringIO()
+            err_buf = io.StringIO()
+            with redirect_stdout(out_buf), redirect_stderr(err_buf):
+                rc_state = run_dispatch.dispatch_for_state(
+                    "execute",
+                    ["agyd01", "--repo", str(repo), "--prepare-only"],
+                    env={},
+                    which=_make_which(),
+                )
+            self.assertEqual(
+                rc_state, 0, f"stdout={out_buf.getvalue()} stderr={err_buf.getvalue()}"
+            )
+
+            runs_dir = repo / ".aw" / "records" / "runs"
+            run_dirs = sorted(p for p in runs_dir.iterdir() if p.is_dir())
+            self.assertEqual(len(run_dirs), 1)
+            state1 = json.loads(
+                (run_dirs[0] / "state.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(state1["options"]["model"], "gemini-3-flash-preview")
+            self.assertIs(state1["options"]["no_verify"], True)
+            self.assertNotIn("launch_profile", state1["options"])
+
+            out_buf2 = io.StringIO()
+            err_buf2 = io.StringIO()
+            with redirect_stdout(out_buf2), redirect_stderr(err_buf2):
+                rc_as = run_dispatch.dispatch(
+                    "as",
+                    ["agy-fast", "agyd01", "--repo", str(repo), "--prepare-only"],
+                )
+            self.assertEqual(
+                rc_as, 0, f"stdout={out_buf2.getvalue()} stderr={err_buf2.getvalue()}"
+            )
+            run_dirs2 = sorted(p for p in runs_dir.iterdir() if p.is_dir())
+            self.assertEqual(len(run_dirs2), 2)
+            newest = [p for p in run_dirs2 if p != run_dirs[0]][0]
+            state2 = json.loads((newest / "state.json").read_text(encoding="utf-8"))
+            self.assertEqual(state2["options"]["model"], "gemini-3-flash-preview")
+            self.assertIs(state2["options"]["no_verify"], True)
+            self.assertNotIn("launch_profile", state2["options"])
+
+
 if __name__ == "__main__":
     unittest.main()

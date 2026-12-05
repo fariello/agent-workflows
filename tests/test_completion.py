@@ -3731,5 +3731,101 @@ class SelectorCompletionTests(unittest.TestCase):
             self.assertNotIn("--tree", got_bash)
 
 
+@pytest.mark.core
+class VerbFirstCompletionTests(unittest.TestCase):
+    """xocj8i E-03 / E-04: completions for review/rev, exec, plan/grad/graduate, approve,
+    profile, and all seven aw show views (with reviews decisions absent and reviews record intact)."""
+
+    def test_top_level_verbs_profile_and_show_views_in_complete_query(self) -> None:
+        top = completion.complete_query(["aw", ""], 1)
+        for cmd in ("review", "exec", "plan", "approve", "profile", "show"):
+            self.assertIn(cmd, top)
+        self.assertNotIn("validate", top)
+
+        show_views = completion.complete_query(["aw", "show", ""], 2)
+        for view in (
+            "stale-reviews",
+            "review-decisions",
+            "graduation",
+            "board",
+            "history",
+            "runs",
+            "artifact",
+        ):
+            self.assertIn(view, show_views)
+
+        reviews_subs = completion.complete_query(["aw", "reviews", ""], 2)
+        self.assertIn("record", reviews_subs)
+        self.assertNotIn("decisions", reviews_subs)
+
+        profile_subs = completion.complete_query(["aw", "profile", ""], 2)
+        for sub in (
+            "list",
+            "show",
+            "add",
+            "remove",
+            "default",
+            "default-runner",
+            "set-state",
+            "clear-state",
+        ):
+            self.assertIn(sub, profile_subs)
+
+    def test_verb_first_router_selector_and_status_completions(self) -> None:
+        for verb in ("review", "rev", "exec", "plan", "grad", "graduate"):
+            with self.subTest(verb=verb):
+                flags = completion.complete_query(["aw", verb, "--"], 2)
+                self.assertIn("--host", flags)
+                self.assertIn("--as", flags)
+                self.assertIn("--priority", flags)
+                self.assertIn("--not-status", flags)
+                self.assertIn("--model", flags)
+                self.assertIn("--prepare-only", flags)
+
+                host_choices = completion.complete_query(["aw", verb, "--host", ""], 3)
+                self.assertEqual(host_choices, ["agy", "oc"])
+
+                status_vals = completion.complete_query(
+                    ["aw", verb, "--not-status", "a"], 3
+                )
+                self.assertIn("approved", status_vals)
+                self.assertIn("active", status_vals)
+
+        approve_flags = completion.complete_query(["aw", "approve", "--"], 2)
+        for expected in (
+            "--by-human",
+            "--message",
+            "--accept-stale",
+            "--allow-unreviewed",
+            "--priority",
+            "--not-status",
+            "--sid",
+        ):
+            self.assertIn(expected, approve_flags)
+
+        approve_statuses = completion.complete_query(["aw", "approve", "-s", "r"], 3)
+        self.assertIn("reviewed", approve_statuses)
+
+    def test_static_shell_scripts_include_new_verbs_and_views(self) -> None:
+        for shell, gen, flag_tokens in (
+            ("bash", completion.generate_bash_completion, ("--host", "--as")),
+            ("zsh", completion.generate_zsh_completion, ("--host", "--as")),
+            ("fish", completion.generate_fish_completion, ("-l 'host'", "-l 'as'")),
+        ):
+            with self.subTest(shell=shell):
+                script = gen()
+                for token in (
+                    "approve",
+                    "exec",
+                    "review",
+                    "plan",
+                    "profile",
+                    "review-decisions",
+                    "stale-reviews",
+                    *flag_tokens,
+                ):
+                    self.assertIn(token, script)
+
+
 if __name__ == "__main__":
     unittest.main()

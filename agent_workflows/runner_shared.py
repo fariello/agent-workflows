@@ -334,6 +334,62 @@ class CorruptRunStateError(DriverError):
     """Raised when a run's state.json cannot be parsed, decoded, or validated."""
 
 
+class ProfileClauseError(DriverError):
+    """The `as PROFILE` clause was malformed (missing, repeated, or misplaced).
+
+    A DriverError subclass so each host runner's `main` renders it on stderr and exits 2
+    before any run directory is created.
+    """
+
+
+def extract_profile_clause(
+    argv: Sequence[str],
+    *,
+    host_cmd: str,
+) -> tuple[list[str], str | None]:
+    """Split a fixed positional `as PROFILE` clause off the front of a start argv.
+
+    Returns ``(argv_without_the_clause, profile_or_None)``. Recognizes ``as <profile>``
+    only in the leading position (immediately after an implicit start or an explicit
+    ``start`` token), stops scanning at ``--`` so a literal ``as`` selector remains
+    reachable via ``<host_cmd> -- as``, and raises :class:`ProfileClauseError` naming
+    ``host_cmd`` on a missing, duplicate, or misplaced ``as`` clause.
+    """
+
+    usage = (
+        f"usage: {host_cmd} as <profile> [SELECTOR ...]   (the 'as' clause comes FIRST, "
+        f"immediately after 'run'/'start'; use '{host_cmd} -- as' for a literal 'as' selector)"
+    )
+
+    head: list[str] = []
+    rest = [str(tok) for tok in argv]
+    if rest and rest[0] == "start":
+        head.append(rest.pop(0))
+
+    profile: str | None = None
+    if rest and rest[0] == "as":
+        if len(rest) < 2:
+            raise ProfileClauseError(f"'as' requires a profile name. {usage}")
+        candidate = rest[1]
+        if candidate == "--":
+            raise ProfileClauseError(f"'as' requires a profile name. {usage}")
+        profile = candidate
+        rest = rest[2:]
+
+    for token in rest:
+        if token == "--":
+            break
+        if token == "as":
+            detail = (
+                "the 'as' clause may appear only once"
+                if profile is not None
+                else "the 'as' clause must come FIRST, before any selector"
+            )
+            raise ProfileClauseError(f"misplaced 'as': {detail}. {usage}")
+
+    return head + rest, profile
+
+
 # ---- run / misc ----------------------------------------------------------------------------------
 
 
@@ -41111,7 +41167,7 @@ NEEDS_INPUT_KEY = NEEDS_INPUT_TOKEN
 #: The `--action` values the CLI accepts, and the subset actually implemented. Read by
 #: `enforce_requested_action`, which is spec `25kzda` 2.6's enforcement point.
 ACTION_CHOICES = ("review", "plan", "execute")
-ACTION_IMPLEMENTED = frozenset(("review", "plan"))
+ACTION_IMPLEMENTED = frozenset(("review", "plan", "execute"))
 
 
 #: The REPORTING success bar for an item whose action WRITES CODE (zz5yxq E-02): `SUCCESS_STATES`
@@ -42046,8 +42102,11 @@ def enforce_requested_action(
         raise DriverError(
             f"Unknown --action {action!r}; expected one of: {', '.join(ACTION_CHOICES)}"
         )
+    allowed_derived = ("execute", "orchestrate") if action == "execute" else (action,)
     illegal = [
-        (id6, status, derived) for id6, status, derived in items if derived != action
+        (id6, status, derived)
+        for id6, status, derived in items
+        if derived not in allowed_derived
     ]
     if illegal and action == "execute":
         detail = ", ".join(

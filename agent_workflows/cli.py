@@ -319,6 +319,33 @@ _DESCRIPTIONS = {
         "git working-tree status, attention summaries, and per-repo install currency. "
         "Read-only diagnostics; --agent / --json emits machine-readable JSON."
     ),
+    "review": (
+        "Review plans or specs awaiting review through the configured host runner "
+        "(alias: rev). Resolves host and profile from the 'review' state binding, "
+        "--host, --as, default_runner, or single-host PATH detection, then forwards "
+        "normalized selector and driver flags verbatim with --action review."
+    ),
+    "exec": (
+        "Execute approved plans (and their Set orchestrators) through the configured "
+        "host runner. Resolves host and profile from the 'execute' state binding, "
+        "--host, --as, default_runner, or single-host PATH detection, requires an "
+        "explicit selector, and forwards driver and selector flags verbatim with "
+        "--action execute."
+    ),
+    "plan": (
+        "Graduate open backlog items or plan approved specs through the configured "
+        "host runner (aliases: grad, graduate). Resolves host and profile from the "
+        "'graduate' state binding, --host, --as, default_runner, or single-host PATH "
+        "detection, requires an explicit selector, and forwards driver and selector "
+        "flags verbatim with --action plan."
+    ),
+    "approve": (
+        "Approve or re-affirm plans and specs via the shared status setter. On an "
+        "interactive terminal (not --agent or --json), attests human approval "
+        "automatically while preserving readiness, bulk-stale, and unreviewed-plan "
+        "guards. Non-interactive or machine-mode callers must pass --by-human and "
+        "a non-empty --message."
+    ),
     # runnamecollapse 0soncw E-07: the run surface is split by DIRECTION. `aw run` WRITES,
     # `aw runs` READS, so these help entries follow the leaves to their owning noun.
     "run": (
@@ -6524,6 +6551,120 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     # own path-scoped metadata rewrite. The subcommand `set` parsers (ipd/spec/prompts/backlog) that
     # also route through status_set register the flags on their own parsers below.
     _add_commit_flags(p_set)
+
+    # cliverbs Order 03 (`xocj8i` E-01): thin forwarded verb-first top-level runner commands.
+    # Registered with add_help=False + argparse.REMAINDER and intercepted in `_dispatch` before
+    # `parse_args`, matching `aw run as`/`ipd` and `aw <host> review`, so driver flags
+    # (`--model`, `--variant`, `--effort`, `--agent`, normalized selectors) are never duplicated
+    # or collided with here.
+    p_review = sub.add_parser(
+        "review",
+        aliases=["rev"],
+        add_help=False,
+        help="Review plans or specs awaiting review via the configured runner (alias: rev).",
+        description=_DESCRIPTIONS["review"],
+    )
+    p_review.add_argument(
+        "verb_args",
+        nargs=argparse.REMAINDER,
+        help="Optional selector, --host/--as router overrides, and driver flags forwarded verbatim.",
+    )
+
+    p_exec = sub.add_parser(
+        "exec",
+        add_help=False,
+        help="Execute approved plans via the configured runner.",
+        description=_DESCRIPTIONS["exec"],
+    )
+    p_exec.add_argument(
+        "verb_args",
+        nargs=argparse.REMAINDER,
+        help="Target selector(s), --host/--as router overrides, and driver flags forwarded verbatim.",
+    )
+
+    p_plan = sub.add_parser(
+        "plan",
+        aliases=["grad", "graduate"],
+        add_help=False,
+        help="Graduate backlog items or plan approved specs via the configured runner (aliases: grad, graduate).",
+        description=_DESCRIPTIONS["plan"],
+    )
+    p_plan.add_argument(
+        "verb_args",
+        nargs=argparse.REMAINDER,
+        help="Target backlog/spec selector(s), --host/--as router overrides, and driver flags forwarded verbatim.",
+    )
+
+    p_approve = sub.add_parser(
+        "approve",
+        parents=[common],
+        help="Approve (or re-affirm) plans and specs by id6, setid, or selector flags.",
+        description=_DESCRIPTIONS["approve"],
+    )
+    p_approve.add_argument(
+        "targets",
+        nargs="*",
+        help="Optional target id6, setid, or filename selector(s); omit to select by selector flags.",
+    )
+    _set_selectors.add_selector_args(
+        p_approve, dest_prefix="sel_", allow_set_alias=False
+    )
+    p_approve.add_argument(
+        "--by-human",
+        dest="by_human",
+        action="store_true",
+        help="Attest human approval (automatic on an interactive TTY; required with --message otherwise).",
+    )
+    p_approve.add_argument(
+        "--message",
+        "-m",
+        default=None,
+        help="Approval history message (required with --by-human for non-interactive or --agent/--json calls).",
+    )
+    p_approve.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Preview without writing.",
+    )
+    p_approve.add_argument(
+        "--yes",
+        "-y",
+        action="store_true",
+        help="Confirm execution without prompt.",
+    )
+    p_approve.add_argument(
+        "--accept-stale",
+        dest="accept_stale",
+        action="store_true",
+        default=False,
+        help="Confirm approving a batch that contains plans whose review may be stale.",
+    )
+    p_approve.add_argument(
+        "--allow-open-questions",
+        dest="allow_open_questions",
+        action="store_true",
+        help="Approve an artifact over an unresolved blocking open question, recording the override in history.",
+    )
+    p_approve.add_argument(
+        "--allow-unreviewed",
+        "--ignore-review-error",
+        dest="allow_unreviewed",
+        action="store_true",
+        default=False,
+        help="Override the unreviewed-plan approval refusal and record the override in workflow history.",
+    )
+    p_approve.add_argument(
+        "--skip-refused",
+        dest="skip_refused",
+        action="store_true",
+        help="Apply records that pass and skip refused ones (each is listed); exit 1 if any were skipped.",
+    )
+    p_approve.add_argument(
+        "--dir",
+        default=None,
+        help="Repo root (default: current directory).",
+    )
+    _add_commit_flags(p_approve)
 
     p_migrate = sub.add_parser(
         "migrate-layout",
@@ -25423,6 +25564,16 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
         and argv_list[1] in _run_dispatch.ROUTES
     ):
         return _run_dispatch.dispatch(argv_list[1], list(argv_list[2:]))
+    # cliverbs Order 03 (`xocj8i` E-01): verb-first top-level runner commands (`review`/`rev`,
+    # `exec`, `plan`/`grad`/`graduate`). Intercepted BEFORE `parse_args` so router-owned `--host`
+    # and `--as` are peeled cleanly, leading `-h`/`--help` renders route help without requiring
+    # `default_runner`, and every remaining selector/driver token reaches the host driver verbatim.
+    if argv_list and argv_list[0] in _run_dispatch.VERB_ROUTES:
+        return _run_dispatch.dispatch_verb(
+            argv_list[0],
+            list(argv_list[1:]),
+            expand_review_argv=expand_host_review_argv,
+        )
     # revsweep 76gsmv E-02: `aw <host> review [<selector>] [<flags>...]` -> the CANONICAL driver
     # invocation, as spec 25kzda 2.1 defines it. Handled here, in the SAME pre-`parse_args` block as
     # the verbatim forwarding above, and for the same reason: the driver's own parser must own every
@@ -26137,6 +26288,16 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
             scoped_type=None,
             args=args,
             term=term,
+        )
+    if args.command == "approve":
+        from agent_workflows import status_set
+
+        return status_set.run_approve_command(args, term=term)
+    if args.command in _run_dispatch.VERB_ROUTES:
+        return _run_dispatch.dispatch_verb(
+            args.command,
+            list(getattr(args, "verb_args", []) or []),
+            expand_review_argv=expand_host_review_argv,
         )
     if args.command in ("oc", "opencode"):
         oc_cmd = getattr(args, "oc_command", None)

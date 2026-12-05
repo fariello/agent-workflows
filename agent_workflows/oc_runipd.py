@@ -5154,17 +5154,18 @@ LAUNCH IDENTITY (model / variant / agent):
     # widens: `--action review` refuses any selected item whose next legal action is not review,
     # BEFORE the queue is frozen, so the word "review" can never execute a plan. `plan` is also
     # implemented (for approved specs, implementing specs with uncited non-deferred TRACE IDs, or
-    # open backlog items); `execute` is registered for grammar parity and refused honestly.
+    # open backlog items) and `execute` (for approved, auto-approved, or reusable IPDs and their
+    # orchestrators).
     start.add_argument(
         "--action",
         choices=ACTION_CHOICES,
         default=None,
-        help="Require a specific action for every selected item. 'review' and 'plan' are "
-        "implemented. 'review' refuses the run if any selected item's next legal action is not "
+        help="Require a specific action for every selected item. 'review', 'plan', and 'execute' "
+        "are implemented. 'review' refuses the run if any selected item's next legal action is not "
         "review, so it can never execute a plan (this is what 'aw oc review' expands to). 'plan' "
         "refuses the run if any selected item's next legal action is not plan (approved specs, "
         "implementing specs with uncited non-deferred TRACE IDs, or open backlog items). 'execute' "
-        "is accepted by the grammar and refused as not yet implemented.",
+        "refuses the run if any selected item's next legal action is not execute or orchestrate.",
     )
     start.add_argument(
         "-y",

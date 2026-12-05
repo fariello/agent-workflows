@@ -124,7 +124,8 @@ scripted around. It is reached two ways, and the difference is visible only in `
    that `aw` itself handles.
 2. **By consumption.** The host-driver leaves that forward their argv VERBATIM to another program
    (`aw oc run`, `aw oc prompt`, `aw agy run`, `aw agy prompt`, the `review`/`integrate` aliases,
-   `aw run as`, `aw run ipd`, `aw agy sessions|view|exec`) deliberately declare NO flags of their own,
+   `aw run as`, `aw run ipd`, `aw review`/`rev`, `aw exec`, `aw plan`/`grad`/`graduate`,
+   `aw agy sessions|view|exec`) deliberately declare NO flags of their own,
    so that the downstream parser owns every flag and its `--help` and the two spellings cannot drift. `aw` therefore
    CONSUMES `--color`/`--no-color` and `--interactive`/`--no-interactive` from the raw argv before forwarding it.
    The flags work; they are simply absent from that leaf's own `--help`, which renders the driver's help rather
@@ -653,9 +654,10 @@ token verbatim.
 
 Commands carrying the selector flags: `aw att`/`next`, `aw find`, `aw search`, `aw partition`,
 `aw show` (bare `<selector>` plus `aw show artifact`, `aw show stale-reviews`,
-`aw show review-decisions`, `aw show graduation`, and `aw show board`), `aw set`, `aw group`,
-`aw rename`, `aw archive`, `aw index`, `aw ipd board`, `aw oc run`/`review`, and
-`aw agy run`/`review`.
+`aw show review-decisions`, `aw show graduation`, and `aw show board`), `aw set`, `aw approve`,
+`aw group`, `aw rename`, `aw archive`, `aw index`, `aw ipd board`, `aw oc run`/`review`,
+`aw agy run`/`review`, and the verb-first runner commands (`aw review`/`rev`, `aw exec`,
+`aw plan`/`grad`/`graduate`).
 
 Unified read-only `aw show` views:
 
@@ -708,3 +710,51 @@ Exempt non-artifact operational commands (keep their existing short flags):
 - `aw runs` (`-s` for `--short`, `-S` for `--summary-only`).
 - `aw runners` (`-t` for `--tree`).
 - `pwatch` (`-r`, `-R`, `-d`).
+
+---
+
+## 17. Verb-First Top-Level Commands and Host-Neutral Runner Routing
+
+Four verb-first top-level commands provide natural daily entry points over the normalized
+selector layer and per-state runner profile router:
+
+- `aw review` (alias `aw rev`): dispatches AI review (`--action review`) using the `review`
+  state binding (`aw profile set-state review <profile>`). With no positional selector, sweeps
+  every plan whose next legal action is review (`reviews`), preserving re-review confirmation
+  guards (`--yes` or interactive confirmation).
+- `aw exec`: dispatches AI execution (`--action execute`) using the `execute` state binding
+  (`aw profile set-state execute <profile>`). Accepts approved IPDs and their Set orchestrators,
+  refuses `draft`, `to-review`, and non-IPD items with exit 2, and requires an explicit selector
+  rather than synthesizing `all`.
+- `aw plan` (aliases `aw grad`, `aw graduate`): dispatches graduation and planning
+  (`--action plan`) using the `graduate` state binding (`aw profile set-state graduate <profile>`).
+  Requires an explicit open backlog or approved spec selector.
+- `aw approve`: approves or re-affirms plans and specs via `status_set.py` (accepting positional
+  targets or selector flags such as `aw approve -s reviewed --sid <set>`). On an interactive
+  terminal (not `--agent` or `--json`), human attestation (`--by-human`) is applied automatically
+  while preserving plan readiness, bulk-stale (`--accept-stale`), and unreviewed-plan
+  (`--allow-unreviewed`) guards. Non-interactive, `--agent`, and `--json` callers must supply
+  both `--by-human` and a non-empty `--message` and are refused with exit 2 otherwise. Bare
+  `aw approve` and non-plan/non-spec targets (such as backlog items) exit 2 without writing.
+
+Router and profile parity:
+
+- `aw review`, `aw exec`, and `aw plan` peel only router-owned `--host <oc|agy>` and
+  `--as <profile>` tokens before calling `run_dispatch.dispatch_for_state` (precedence:
+  `--as` > `--host` > `AW_HOST` > per-state binding > `default_runner` > single-host `PATH`
+  detection). All other tokens (selectors, `--model`, `--variant`, `--effort`, `--full-auto`,
+  `--yes`, `--prepare-only`) are forwarded verbatim to the resolved host driver, and leading
+  `-h`/`--help` prints route help at exit 0 without requiring `default_runner`.
+- `aw profile` manages named profiles, per-runner defaults, `default_runner`, and per-state
+  bindings (`graduate`/`plan`, `review`, `execute`, `validate`) host-neutrally across OpenCode
+  (`oc`) and Antigravity (`agy`).
+- Antigravity (`aw agy run as <profile> ...`, `aw run as <agy-profile> ...`, and verb-first
+  routes resolving to `agy`) supports positional `as <profile>` natively in `agy_runipd.py`,
+  resolving both `model` and `validate` through `runner_profiles.resolve` (with CLI `--model`
+  taking precedence over profile models) and delegating through `run_dispatch._dispatch_agy`
+  without duplicating flag resolution.
+- Lower-level commands (`aw run`, `aw oc`, `aw agy`, `aw set`) remain intact and unbroken.
+- Standalone post-execution validation (a future `validate` verb / `--action validate` for
+  `/verify-execution` on already-executed plans) is deferred to follow-up backlog `2hssxe`.
+  Top-level `aw reviews` remains solely for `aw reviews record` until follow-up backlog `pqqqzf`
+  relocates it.
