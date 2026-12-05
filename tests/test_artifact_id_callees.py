@@ -309,7 +309,9 @@ def test_reviews_record_review_normalizes_subject_writes_canonical_log_and_refus
     assert res_compact.data["subject"] == ID10_PRIMARY
     assert res_compact.target == ID10_PRIMARY
     assert (meta_dir / f"{ID10_PRIMARY}.jsonl").is_file()
-    assert not (meta_dir / f"{ID10_COMPACT_UPPER}.jsonl").exists()
+    meta_names = {p.name for p in meta_dir.iterdir()}
+    assert f"{ID10_PRIMARY}.jsonl" in meta_names
+    assert f"{ID10_COMPACT_UPPER}.jsonl" not in meta_names
 
     # Hyphenated uppercase lookup also targets ONLY meta/43bim-tox82.jsonl.
     res_upper = reviews.record_review(
@@ -323,7 +325,9 @@ def test_reviews_record_review_normalizes_subject_writes_canonical_log_and_refus
     )
     assert res_upper.exit_code == 0, res_upper.summary
     assert res_upper.data["subject"] == ID10_PRIMARY
-    assert not (meta_dir / f"{ID10_HYPHEN_UPPER}.jsonl").exists()
+    meta_names_after = {p.name for p in meta_dir.iterdir()}
+    assert f"{ID10_PRIMARY}.jsonl" in meta_names_after
+    assert f"{ID10_HYPHEN_UPPER}.jsonl" not in meta_names_after
 
     # Legacy id6 continues to work unchanged.
     res_legacy = reviews.record_review(

@@ -3126,7 +3126,11 @@ class AgyNativeProfileClauseTests(unittest.TestCase):
                     )
                 self.assertEqual(rc1, 0, out1.getvalue() + err1.getvalue())
                 runs_dir = repo / ".aw" / "records" / "runs"
-                run1 = sorted(p for p in runs_dir.iterdir() if p.is_dir())[0]
+                run1 = sorted(
+                    p
+                    for p in runs_dir.iterdir()
+                    if p.is_dir() and p.name.startswith("run-")
+                )[0]
                 state1 = json.loads((run1 / "state.json").read_text(encoding="utf-8"))
                 self.assertEqual(state1["options"]["model"], "gemini-3-flash-preview")
                 self.assertEqual(
@@ -3195,7 +3199,11 @@ class AgyNativeProfileClauseTests(unittest.TestCase):
                         ]
                     )
                 self.assertEqual(rc2, 0, out2.getvalue() + err2.getvalue())
-                run2 = [p for p in runs_dir.iterdir() if p.is_dir() and p != run1][0]
+                run2 = [
+                    p
+                    for p in runs_dir.iterdir()
+                    if p.is_dir() and p.name.startswith("run-") and p != run1
+                ][0]
                 state2 = json.loads((run2 / "state.json").read_text(encoding="utf-8"))
                 self.assertEqual(state2["options"]["model"], "claude-sonnet-4-5")
                 self.assertEqual(
@@ -3259,7 +3267,11 @@ class AgyNativeProfileClauseTests(unittest.TestCase):
                         )
                         self.assertIn(expected_msg, err.getvalue())
                         existing = (
-                            [p for p in runs_dir.iterdir() if p.is_dir()]
+                            [
+                                p
+                                for p in runs_dir.iterdir()
+                                if p.is_dir() and p.name.startswith("run-")
+                            ]
                             if runs_dir.is_dir()
                             else []
                         )

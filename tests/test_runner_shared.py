@@ -6569,7 +6569,7 @@ class SelectorQueueFilterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             repo = self._make_repo(pathlib.Path(tmp))
             rc, _out, err, state = self._run_prepare(
-                repo, ["all", "-p", "high"], run_id="run-p-high"
+                repo, ["all", "-p", "high"], run_id="run-inc-p-high"
             )
             self.assertEqual(rc, 0, err)
             assert state is not None
@@ -6579,7 +6579,7 @@ class SelectorQueueFilterTests(unittest.TestCase):
             )
 
             rc2, _out2, err2, state2 = self._run_prepare(
-                repo, ["all", "-P", "high"], run_id="run-P-high"
+                repo, ["all", "-P", "high"], run_id="run-exc-p-high"
             )
             self.assertEqual(rc2, 0, err2)
             assert state2 is not None

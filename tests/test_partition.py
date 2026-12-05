@@ -2249,10 +2249,30 @@ class TestPartitionNormalizedSelectors:
     -d/-D, --mtime, --ctime) and exit-2 on invalid --mtime."""
 
     def _make_repo(self, tmp_path: Path) -> Path:
-        import os
-        import time
+        from datetime import datetime, timedelta, timezone
+        import subprocess
 
         from tests.record_builder import RecordBuilder
+        from tests.support import clean_git_env
+
+        def _git(args: list[str], *, env_extra: dict[str, str] | None = None) -> None:
+            env = clean_git_env()
+            if env_extra:
+                env.update(env_extra)
+            subprocess.run(
+                ["git", *args],
+                cwd=str(tmp_path),
+                env=env,
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+            )
+
+        _git(["init"])
+        _git(["config", "user.email", "test@example.com"])
+        _git(["config", "user.name", "Test User"])
+        _git(["config", "commit.gpgsign", "false"])
+        _git(["config", "core.autocrlf", "false"])
 
         rb = RecordBuilder(tmp_path)
         p1 = rb.plan(
@@ -2265,6 +2285,18 @@ class TestPartitionNormalizedSelectors:
             readiness="go-pending-approval",
             when="2026-11-20",
         )
+        recent_iso = (datetime.now(timezone.utc) - timedelta(minutes=30)).strftime(
+            "%Y-%m-%dT%H:%M:%SZ"
+        )
+        _git(["add", p1.relative_to(tmp_path).as_posix()])
+        _git(
+            ["commit", "-m", "add recent plan"],
+            env_extra={
+                "GIT_AUTHOR_DATE": recent_iso,
+                "GIT_COMMITTER_DATE": recent_iso,
+            },
+        )
+
         p2 = rb.plan(
             id6="bbb222",
             set_name="beta",
@@ -2275,9 +2307,15 @@ class TestPartitionNormalizedSelectors:
             readiness="go",
             when="2025-10-05",
         )
-        now_ts = time.time()
-        os.utime(p1, (now_ts - 1800, now_ts - 1800))
-        os.utime(p2, (1580000000, 1580000000))
+        old_iso = "2020-01-25T00:00:00Z"
+        _git(["add", p2.relative_to(tmp_path).as_posix()])
+        _git(
+            ["commit", "-m", "add old plan"],
+            env_extra={
+                "GIT_AUTHOR_DATE": old_iso,
+                "GIT_COMMITTER_DATE": old_iso,
+            },
+        )
         return tmp_path
 
     def _run(self, repo: Path, *extra: str) -> tuple[int, str, str]:

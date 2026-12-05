@@ -496,7 +496,11 @@ class TestVerbFirstRunnerRouting(_VerbTestBase):
                 self.assertEqual(rc, 2, f"err={err}")
                 self.assertIn("illegal", err)
                 existing = (
-                    [p for p in runs_dir.iterdir() if p.is_dir()]
+                    [
+                        p
+                        for p in runs_dir.iterdir()
+                        if p.is_dir() and p.name.startswith("run-")
+                    ]
                     if runs_dir.is_dir()
                     else []
                 )
@@ -511,7 +515,11 @@ class TestVerbFirstRunnerRouting(_VerbTestBase):
                 self.assertEqual(rc, 2)
                 self.assertIn("selectors", err)
                 existing = (
-                    [p for p in runs_dir.iterdir() if p.is_dir()]
+                    [
+                        p
+                        for p in runs_dir.iterdir()
+                        if p.is_dir() and p.name.startswith("run-")
+                    ]
                     if runs_dir.is_dir()
                     else []
                 )

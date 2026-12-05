@@ -995,7 +995,11 @@ class TestAgyRealAdapterDispatch(_IsolatedStoreTestCase):
             )
 
             runs_dir = repo / ".aw" / "records" / "runs"
-            run_dirs = sorted(p for p in runs_dir.iterdir() if p.is_dir())
+            run_dirs = sorted(
+                p
+                for p in runs_dir.iterdir()
+                if p.is_dir() and p.name.startswith("run-")
+            )
             self.assertEqual(len(run_dirs), 1)
             state1 = json.loads(
                 (run_dirs[0] / "state.json").read_text(encoding="utf-8")
@@ -1014,7 +1018,11 @@ class TestAgyRealAdapterDispatch(_IsolatedStoreTestCase):
             self.assertEqual(
                 rc_as, 0, f"stdout={out_buf2.getvalue()} stderr={err_buf2.getvalue()}"
             )
-            run_dirs2 = sorted(p for p in runs_dir.iterdir() if p.is_dir())
+            run_dirs2 = sorted(
+                p
+                for p in runs_dir.iterdir()
+                if p.is_dir() and p.name.startswith("run-")
+            )
             self.assertEqual(len(run_dirs2), 2)
             newest = [p for p in run_dirs2 if p != run_dirs[0]][0]
             state2 = json.loads((newest / "state.json").read_text(encoding="utf-8"))

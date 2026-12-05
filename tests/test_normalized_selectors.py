@@ -37,11 +37,20 @@ def _build_parser(
 def _git(
     repo: Path, args: list[str], *, env_extra: dict[str, str] | None = None
 ) -> None:
-    env = os.environ.copy()
-    # Prevent inherited git hooks/config/author env from perturbing temp repo tests.
-    for key in list(env):
-        if key.startswith("GIT_"):
-            del env[key]
+    from tests.support import clean_git_env
+
+    # Strip local git repo/index overrides while preserving session-level guards such as
+    # GIT_CONFIG_NOSYSTEM so git add/commit and selectors.py's git status share identical config.
+    env = clean_git_env()
+    for key in (
+        "GIT_AUTHOR_DATE",
+        "GIT_COMMITTER_DATE",
+        "GIT_AUTHOR_NAME",
+        "GIT_AUTHOR_EMAIL",
+        "GIT_COMMITTER_NAME",
+        "GIT_COMMITTER_EMAIL",
+    ):
+        env.pop(key, None)
     if env_extra:
         env.update(env_extra)
     subprocess.run(
@@ -59,6 +68,7 @@ def _init_git_repo(repo: Path) -> None:
     _git(repo, ["config", "user.email", "test@example.com"])
     _git(repo, ["config", "user.name", "Test User"])
     _git(repo, ["config", "commit.gpgsign", "false"])
+    _git(repo, ["config", "core.autocrlf", "false"])
 
 
 def _commit_at(repo: Path, iso_utc: str, message: str) -> None:
@@ -1480,7 +1490,7 @@ class WholeSetSelectorParityTests(unittest.TestCase):
         self._assert_seven_surface_parity(
             [
                 ("p-high", ["-p", "high"], {"hi2601", "hi2504"}),
-                ("P-high", ["-P", "high"], {"lo2602", "me2503"}),
+                ("not-p-high", ["-P", "high"], {"lo2602", "me2503"}),
                 ("d-2026", ["-d", "2026"], {"hi2601", "lo2602"}),
             ]
         )

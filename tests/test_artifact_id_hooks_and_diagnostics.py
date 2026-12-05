@@ -681,17 +681,20 @@ class TestPreCommitHooks:
         _git(repo, "reset", "-q", "HEAD", "--", ".aw/records/meta")
         _git(repo, "checkout", "-q", "HEAD", "--", ".aw/records/meta")
 
-        # 3. Uppercase stem 43BIM-TOX82 -> refused with <id>.jsonl filename message
-        upper_log = meta_dir / "43BIM-TOX82.jsonl"
+        # 3. Uppercase stem 99XYZ-ABC12 -> refused with <id>.jsonl filename message
+        # Use a stem distinct from committed 43bim-tox82.jsonl so case-insensitive filesystems
+        # (macOS APFS, Windows NTFS) stage a genuinely new uppercase path instead of overwriting.
+        upper_stem = "99XYZ-ABC12"
+        upper_log = meta_dir / f"{upper_stem}.jsonl"
         _write_lf(
             upper_log, artifact_meta.encode_event(_create_log_event(ID10_PRIMARY))
         )
-        _git(repo, "add", ".aw/records/meta/43BIM-TOX82.jsonl")
+        _git(repo, "add", f".aw/records/meta/{upper_stem}.jsonl")
         msgs_upper = meta_log_append_gate.staged_log_messages(repo)
         assert len(msgs_upper) == 1
         assert "<id>.jsonl" in msgs_upper[0]
-        assert "43BIM-TOX82" in msgs_upper[0]
-        _git(repo, "rm", "-q", "-f", ".aw/records/meta/43BIM-TOX82.jsonl")
+        assert upper_stem in msgs_upper[0]
+        _git(repo, "rm", "-q", "-f", f".aw/records/meta/{upper_stem}.jsonl")
 
         # 4. Nested subdir stem sub/43bim-tox82 -> refused with <id>.jsonl filename message
         sub_log = meta_dir / "sub" / f"{ID10_PRIMARY}.jsonl"

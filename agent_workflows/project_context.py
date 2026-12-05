@@ -2060,10 +2060,13 @@ def _watched_context_paths(
             if p:
                 entries.append((p, True))
     # Deduplicate: full stat (presence_only=False) wins over presence_only=True.
+    # Normalize separators so POSIX-canonical roots joined via os.path.join deduplicate
+    # cleanly and match native Path stringification on Windows too.
     merged: Dict[str, bool] = {}
     for p, pres_only in entries:
-        if p not in merged or (merged[p] and not pres_only):
-            merged[p] = pres_only
+        norm_p = os.path.normpath(p)
+        if norm_p not in merged or (merged[norm_p] and not pres_only):
+            merged[norm_p] = pres_only
     return tuple(merged.items())
 
 

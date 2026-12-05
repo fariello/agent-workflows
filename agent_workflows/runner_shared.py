@@ -19051,9 +19051,9 @@ def lane_executed_carrier_override(
 
     def _rel(path: Path, root: Path) -> str:
         try:
-            return str(Path(path).resolve().relative_to(Path(root).resolve()))
+            return Path(path).resolve().relative_to(Path(root).resolve()).as_posix()
         except ValueError:
-            return str(path)
+            return Path(path).as_posix()
 
     main_rel = _rel(main_plan, repo)
     lane_rel = _rel(lane_plan, lane_repo)

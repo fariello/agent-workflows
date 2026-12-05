@@ -170,7 +170,10 @@ def test_agy_review_effort_parser_and_argv_override(tmp_path: Path) -> None:
         },
     }
 
-    with mock.patch("subprocess.Popen", side_effect=_fake_popen):
+    with (
+        mock.patch.object(agy_runipd, "resolve_agy", return_value="agy"),
+        mock.patch("subprocess.Popen", side_effect=_fake_popen),
+    ):
         agy_runipd.run_agy_turn(
             state,
             run_dir,

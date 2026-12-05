@@ -225,7 +225,7 @@ def test_interactive_accept_installs_executable_launchers_and_decline_writes_not
     monkeypatch.setattr("builtins.input", lambda _prompt="": next(answers_yes))
     rc, stdout, _stderr = _run_cli(["install", "more"])
     assert rc == 0
-    assert "export PATH=" in stdout
+    assert install_more.format_path_hint(bin_dir_accept) in stdout
 
     for tool_name in ("gemini-quota", "agy-quota"):
         launcher = install_more._launcher_path(bin_dir_accept, tool_name)
@@ -509,7 +509,8 @@ def test_agent_and_json_output_modes_and_home_redaction(
     rc, stdout, _stderr = _run_cli(["install", "more", "--dry-run", "--agent"])
     assert rc == 0
     rec = _assert_single_valid_agent_record(stdout, expected_exit=0)
-    assert rec["bin_dir"] == "~/.local/bin"
+    assert rec["bin_dir"].replace("\\", "/") == "~/.local/bin"
+    assert "exampleperson" not in rec["bin_dir"]
     assert all("exampleperson" not in r["path"] for r in rec["results"])
 
     # Restore resolve_bin_dir for --json checks

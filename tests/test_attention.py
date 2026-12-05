@@ -4615,10 +4615,18 @@ class AttentionOrderByGitAndStatTimestampsTests(unittest.TestCase):
     def _git(
         self, repo: Path, args: list[str], *, env_extra: dict[str, str] | None = None
     ) -> None:
-        env = os.environ.copy()
-        for key in list(env):
-            if key.startswith("GIT_"):
-                del env[key]
+        from tests.support import clean_git_env
+
+        env = clean_git_env()
+        for key in (
+            "GIT_AUTHOR_DATE",
+            "GIT_COMMITTER_DATE",
+            "GIT_AUTHOR_NAME",
+            "GIT_AUTHOR_EMAIL",
+            "GIT_COMMITTER_NAME",
+            "GIT_COMMITTER_EMAIL",
+        ):
+            env.pop(key, None)
         if env_extra:
             env.update(env_extra)
         subprocess.run(
@@ -4646,6 +4654,7 @@ class AttentionOrderByGitAndStatTimestampsTests(unittest.TestCase):
             self._git(repo, ["config", "user.email", "test@example.com"])
             self._git(repo, ["config", "user.name", "Test User"])
             self._git(repo, ["config", "commit.gpgsign", "false"])
+            self._git(repo, ["config", "core.autocrlf", "false"])
 
             pending = repo / ".aw" / "records" / "plans" / "pending"
             executed = repo / ".aw" / "records" / "plans" / "executed"

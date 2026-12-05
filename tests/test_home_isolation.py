@@ -101,9 +101,17 @@ class TestUnifiedAwHomeAndCutovers(unittest.TestCase):
         env = {
             k: v
             for k, v in os.environ.items()
-            if k not in ("AW_HOME", "AW_CONFIG_DIR", "XDG_CONFIG_HOME")
+            if k
+            not in (
+                "AW_HOME",
+                "AW_CONFIG_DIR",
+                "XDG_CONFIG_HOME",
+                "HOMEDRIVE",
+                "HOMEPATH",
+            )
         }
         env["HOME"] = str(self.fake_home)
+        env["USERPROFILE"] = str(self.fake_home)
         env["XDG_CONFIG_HOME"] = str(self.xdg_dir)
         env.update(extra)
         return env
