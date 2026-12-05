@@ -5052,7 +5052,9 @@ LAUNCH IDENTITY (model / variant / agent):
         "start",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         help="Create a run and execute its queue (default)",
-        description="Create a durable queue of IPDs and execute or review them.\n\n"
+        description="Create a durable queue of IPDs and execute or review them. "
+        "Artifact selector flags narrow the expanded selection, --type selects the "
+        "artifact type, and --with-dependencies may add prerequisites outside the filter.\n\n"
         + _stopping_note,
     )
     start.add_argument(
@@ -5189,6 +5191,9 @@ LAUNCH IDENTITY (model / variant / agent):
     # until E-07 normalized it. `--full-auto` is included in the table, so it is NO LONGER declared
     # by hand here; its help text and `BooleanOptionalAction` moved into `RUN_POLICY_FLAGS` unchanged.
     runner_shared.register_run_policy_flags(start)
+    from agent_workflows import selectors as _selectors
+
+    _selectors.add_selector_args(start, include_types=False)
     runner_shared.add_run_label_flags(start)
     start.add_argument(
         "--validate",

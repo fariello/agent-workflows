@@ -43260,6 +43260,43 @@ def initialize_run_core(
             wait_claim.release()
 
 
+def _serialize_selector_spec(spec: Any) -> dict[str, list[str]]:
+    """Convert a ``SelectorSpec`` into a JSON-serializable ``dict[str, list[str]]`` of active dimensions."""
+    out: dict[str, list[str]] = {}
+    for key in (
+        "types",
+        "not_types",
+        "statuses",
+        "not_statuses",
+        "priorities",
+        "not_priorities",
+        "readiness",
+        "not_readiness",
+        "set_ids",
+        "not_set_ids",
+    ):
+        vals = getattr(spec, key, ())
+        if vals:
+            out[key] = sorted(str(v) for v in vals)
+    for key in (
+        "dates",
+        "not_dates",
+        "mtimes",
+        "not_mtimes",
+        "ctimes",
+        "not_ctimes",
+    ):
+        exprs = getattr(spec, key, ())
+        if exprs:
+            out[key] = [str(expr.raw) for expr in exprs]
+    return out
+
+
+def _format_selector_filter_summary(serialized: Mapping[str, Sequence[str]]) -> str:
+    """Format active selector filter dimensions for operator diagnostics."""
+    return ", ".join(f"{dim}={','.join(vals)}" for dim, vals in serialized.items())
+
+
 def _initialize_run_core_once(
     args: argparse.Namespace,
     *,
@@ -43339,6 +43376,15 @@ def _initialize_run_core_once(
     run_types = resolve_run_types(getattr(args, "types", None))
     refuse_unsweepable_run_types(run_types, args.selectors)
     refuse_type_scoping_outside_the_review_sweep(run_types, args.selectors)
+    from agent_workflows import selectors as _scan_selectors
+
+    try:
+        selector_spec = _scan_selectors.parse_selector_namespace(
+            args, include_types=False
+        )
+    except ValueError as exc:
+        raise RunFlagRefusal(str(exc)) from exc
+    serialized_selector_filter = _serialize_selector_spec(selector_spec)
     if report_start_notices:
         report_untracked_dirt_at_run_start(repo)
 
@@ -43348,7 +43394,6 @@ def _initialize_run_core_once(
     # re-run `check_freshness`, re-walk the records tree, and rebuild the dependency graph. The one
     # write in this region (`set_plan_approved_fn`) calls `drop_scan()` right after it, so a later
     # lookup sees the updated record.
-    from agent_workflows import selectors as _scan_selectors
     from agent_workflows import term as _init_term
 
     _init_color_override = _init_term.color_override(args)
@@ -43360,6 +43405,51 @@ def _initialize_run_core_once(
         queue_ids = expand_selectors_fn(
             manifest, args.selectors, repo=repo, types=run_types
         )
+
+        if not selector_spec.is_empty and queue_ids:
+            filter_paths: list[str] = []
+            path_to_id: dict[str, str] = {}
+            unresolved_ids: set[str] = set()
+            for id6 in queue_ids:
+                try:
+                    _atype, item_info = lookup_manifest_artifact(manifest, repo, id6)
+                    rel_file = str(item_info.get("file") or "").strip()
+                except DriverError:
+                    rel_file = ""
+                if not rel_file:
+                    unresolved_ids.add(id6)
+                else:
+                    filter_paths.append(rel_file)
+                    path_to_id[rel_file] = id6
+            if filter_paths:
+                records = _scan_selectors.selector_records(repo, filter_paths)
+                filtered = _scan_selectors.filter_records(
+                    records, selector_spec, repo_root=repo
+                )
+                surviving_ids: set[str] = set()
+                for rec in filtered:
+                    if rec.id:
+                        surviving_ids.add(rec.id)
+                    elif rec.source_path is not None:
+                        mapped = path_to_id.get(str(rec.source_path))
+                        if mapped:
+                            surviving_ids.add(mapped)
+                queue_ids = [
+                    id6
+                    for id6 in queue_ids
+                    if id6 in surviving_ids or id6 in unresolved_ids
+                ]
+                if not queue_ids:
+                    filter_summary = _format_selector_filter_summary(
+                        serialized_selector_filter
+                    )
+                    if is_review_selector(args.selectors):
+                        raise EmptyStatusSelection(
+                            f"No items in 'to-review' state match the selector filters ({filter_summary})"
+                        )
+                    raise DriverError(
+                        f"No queued artifacts match the selector filters ({filter_summary})"
+                    )
 
         if is_status_selector(args.selectors):
             queue_ids, draft_verdict = enforce_draft_admission_gate(
@@ -44173,6 +44263,11 @@ def _initialize_run_core_once(
             # while every unit test stays green, which is what `test_the_production_call_sites_pass_a_repo_root`
             # exists to catch.
             **freeze_run_policy_flags(args, repo=repo),
+            **(
+                {"selector_filter": serialized_selector_filter}
+                if serialized_selector_filter
+                else {}
+            ),
             "fix_it_caps": _config.policy_fix_it_caps(repo),
             **host_options,
         },

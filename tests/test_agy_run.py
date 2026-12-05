@@ -13,6 +13,7 @@ still resolves its re-exported symbols and delegates through the shim.
 
 from __future__ import annotations
 
+import contextlib
 import datetime
 import io
 import json
@@ -22,6 +23,8 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
+
+import pytest
 
 # The runner is now the packaged core; import it as the canonical surface under test.
 from agent_workflows import agy_run  # noqa: E402
@@ -79,18 +82,18 @@ class AgyRunArgParseTests(unittest.TestCase):
         self.assertEqual(args_short.file_target, ".agents/prompts/local/brief.md")
 
     def test_explicit_prompt_mode(self):
-        args = agy_run.parse_args(["-p", "refactor test runner"])
-        self.assertEqual(args.prompt_target, "refactor test runner")
         args_long = agy_run.parse_args(["--prompt", "refactor test runner"])
         self.assertEqual(args_long.prompt_target, "refactor test runner")
 
     def test_session_continuity_flags(self):
         # Specific session ID
-        args_s = agy_run.parse_args(["-s", "conv-12345", "-p", "test"])
+        args_s = agy_run.parse_args(["-s", "conv-12345", "--prompt", "test"])
         self.assertEqual(args_s.session_id, "conv-12345")
-        args_c = agy_run.parse_args(["-c", "conv-67890", "-p", "test"])
+        args_c = agy_run.parse_args(["-c", "conv-67890", "--prompt", "test"])
         self.assertEqual(args_c.session_id, "conv-67890")
-        args_long = agy_run.parse_args(["--session-id", "conv-abcde", "-p", "test"])
+        args_long = agy_run.parse_args(
+            ["--session-id", "conv-abcde", "--prompt", "test"]
+        )
         self.assertEqual(args_long.session_id, "conv-abcde")
 
         # New session isolation
@@ -107,7 +110,7 @@ class AgyRunArgParseTests(unittest.TestCase):
                 "--timeout",
                 "60m",
                 "--dangerously-skip-permissions",
-                "-p",
+                "--prompt",
                 "test",
             ]
         )
@@ -117,38 +120,38 @@ class AgyRunArgParseTests(unittest.TestCase):
 
     def test_dangerous_and_add_dirs_flags(self):
         # Test --dangerous flag
-        args_d1 = agy_run.parse_args(["--dangerous", "-p", "test"])
+        args_d1 = agy_run.parse_args(["--dangerous", "--prompt", "test"])
         self.assertTrue(args_d1.dangerous)
 
         # Test --dangerously-skip-permissions (plural) flag
         args_d_plur = agy_run.parse_args(
-            ["--dangerously-skip-permissions", "-p", "test"]
+            ["--dangerously-skip-permissions", "--prompt", "test"]
         )
         self.assertTrue(args_d_plur.dangerous)
 
         # Test --dangerously-skip-permission (singular) flag
         args_d_sing = agy_run.parse_args(
-            ["--dangerously-skip-permission", "-p", "test"]
+            ["--dangerously-skip-permission", "--prompt", "test"]
         )
         self.assertTrue(args_d_sing.dangerous)
 
         # Test --add-dir repeatable
         args_dirs = agy_run.parse_args(
-            ["--add-dir", "/tmp/extra1", "--add-dir", "/opt/extra2", "-p", "test"]
+            ["--add-dir", "/tmp/extra1", "--add-dir", "/opt/extra2", "--prompt", "test"]
         )
         self.assertEqual(args_dirs.add_dirs, ["/tmp/extra1", "/opt/extra2"])
 
     def test_validation_turn_controls(self):
-        args_no_verify = agy_run.parse_args(["--no-verify", "-p", "test"])
+        args_no_verify = agy_run.parse_args(["--no-verify", "--prompt", "test"])
         self.assertTrue(args_no_verify.no_audit)
 
-        args_skip_verify = agy_run.parse_args(["--skip-verify", "-p", "test"])
+        args_skip_verify = agy_run.parse_args(["--skip-verify", "--prompt", "test"])
         self.assertTrue(args_skip_verify.no_audit)
 
-        args_no_audit = agy_run.parse_args(["--no-audit", "-p", "test"])
+        args_no_audit = agy_run.parse_args(["--no-audit", "--prompt", "test"])
         self.assertTrue(args_no_audit.no_audit)
 
-        args_skip_audit = agy_run.parse_args(["--skip-audit", "-p", "test"])
+        args_skip_audit = agy_run.parse_args(["--skip-audit", "--prompt", "test"])
         self.assertTrue(args_skip_audit.no_audit)
 
         args_verify_only = agy_run.parse_args(
@@ -389,7 +392,7 @@ class AgyRunExecutionEngineTests(unittest.TestCase):
                         agy_run, "repository_root", return_value=root
                     ):
                         with self.assertRaises(agy_run.ScriptError):
-                            agy_run.run(["-p", "bad prompt"])
+                            agy_run.run(["--prompt", "bad prompt"])
 
     def test_dangerous_and_add_dirs_passed_to_run_agy(self):
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -405,7 +408,13 @@ class AgyRunExecutionEngineTests(unittest.TestCase):
                         agy_run, "repository_root", return_value=root
                     ):
                         rc = agy_run.run(
-                            ["--dangerous", "--add-dir", "/tmp/extra", "-p", "hello"]
+                            [
+                                "--dangerous",
+                                "--add-dir",
+                                "/tmp/extra",
+                                "--prompt",
+                                "hello",
+                            ]
                         )
                         self.assertEqual(rc, 0)
                         self.assertEqual(mock_run.call_count, 2)
@@ -860,6 +869,19 @@ class AgyRunSandboxedWriteRejectionTests(unittest.TestCase):
                         skip_permissions=True,
                     )
                 self.assertIn("exit 1", str(ctx.exception))
+
+
+@pytest.mark.core
+class PromptFlagTests(unittest.TestCase):
+    """e36q6r E-03 / V-03: aw agy exec accepts --prompt and refuses -p with exit 2."""
+
+    def test_prompt_long_flag_accepted_and_short_p_rejected(self) -> None:
+        args = agy_run.parse_args(["--prompt", "x"])
+        self.assertEqual(args.prompt_target, "x")
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as cm:
+            agy_run.parse_args(["-p", "x"])
+        self.assertEqual(cm.exception.code, 2)
 
 
 if __name__ == "__main__":

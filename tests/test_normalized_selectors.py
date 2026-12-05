@@ -1260,5 +1260,267 @@ class DestPrefixAndSelectorRecordsTests(unittest.TestCase):
             self.assertEqual(rec.readiness, "go")
 
 
+class WholeSetSelectorParityTests(unittest.TestCase):
+    """e36q6r E-05 / V-05: whole-Set cross-command parity across aw att, aw find plans,
+    aw search, aw partition, aw show, aw ipd board, and oc_runipd, plus exempt runs/runners flags."""
+
+    _td: tempfile.TemporaryDirectory[str]
+    _repo: Path
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        from tests.record_builder import RecordBuilder
+        from tests.repo_template import copy_template_repo
+
+        cls._td = tempfile.TemporaryDirectory(prefix="aw_sel_parity_")
+        repo = copy_template_repo(Path(cls._td.name) / "repo")
+        (repo / ".gitignore").write_text(
+            ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
+        )
+        cfg_dir = repo / ".aw" / "config"
+        cfg_dir.mkdir(parents=True, exist_ok=True)
+        (cfg_dir / "project.json").write_text(
+            json.dumps({"metadata_schema": 2}, indent=2) + "\n", encoding="utf-8"
+        )
+        rb = RecordBuilder(repo)
+        rb.plan(
+            id6="hi2601",
+            title="PARITY_NEEDLE High Demo 2026",
+            when="2026-11-22",
+            set_name="demo",
+            order=1,
+            status="approved",
+            priority="high",
+            readiness="go-pending-approval",
+            approval="2026-11-22, recorded via aw ipd set: status set to approved",
+        )
+        rb.plan(
+            id6="lo2602",
+            title="PARITY_NEEDLE Low Other 2026",
+            when="2026-11-22",
+            set_name="other",
+            order=1,
+            status="approved",
+            priority="low",
+            readiness="go-pending-approval",
+            approval="2026-11-22, recorded via aw ipd set: status set to approved",
+        )
+        rb.plan(
+            id6="me2503",
+            title="PARITY_NEEDLE Medium Demo 2025",
+            when="2025-10-15",
+            set_name="demo",
+            order=2,
+            status="approved",
+            priority="medium",
+            readiness="go-pending-approval",
+            approval="2025-10-15, recorded via aw ipd set: status set to approved",
+        )
+        rb.plan(
+            id6="hi2504",
+            title="PARITY_NEEDLE High Other 2025",
+            when="2025-10-15",
+            set_name="other",
+            order=2,
+            status="approved",
+            priority="high",
+            readiness="go-pending-approval",
+            approval="2025-10-15, recorded via aw ipd set: status set to approved",
+        )
+        _git(repo, ["add", "-A"])
+        _git(repo, ["commit", "-m", "seed parity fixture"])
+        cls._repo = repo
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls._td.cleanup()
+
+    def _id6_from_path(self, path_str: str) -> str:
+        from agent_workflows import artifact_naming
+
+        m = artifact_naming.parse_clustered(Path(path_str).name)
+        self.assertIsNotNone(m, f"unparseable artifact path: {path_str}")
+        assert m is not None
+        return m.group("id6")
+
+    def _assert_seven_surface_parity(
+        self, cases: list[tuple[str, list[str], set[str]]]
+    ) -> None:
+        import contextlib
+
+        from agent_workflows import cli, oc_runipd
+
+        repo = self._repo
+
+        def _run_cli(argv: list[str]) -> tuple[int, str, str]:
+            out, err = io.StringIO(), io.StringIO()
+            with (
+                contextlib.redirect_stdout(out),
+                contextlib.redirect_stderr(err),
+            ):
+                rc = cli.main(argv)
+            return rc, out.getvalue(), err.getvalue()
+
+        for slug, flags, expected in cases:
+            with self.subTest(filter=slug):
+                rc, out, err = _run_cli(
+                    ["att", "--dir", str(repo), "--format", "json", *flags]
+                )
+                self.assertEqual(rc, 0, f"att {slug}: {err}")
+                att_ids = {it["id"] for it in json.loads(out)["items"]}
+
+                rc, out, err = _run_cli(
+                    [
+                        "find",
+                        "plans",
+                        "--dir",
+                        str(repo),
+                        "--agent",
+                        *flags,
+                    ]
+                )
+                self.assertEqual(rc, 0, f"find {slug}: {err}")
+                find_recs = [
+                    json.loads(line) for line in out.splitlines() if line.strip()
+                ]
+                find_ids = {
+                    rec["id6"]
+                    for rec in find_recs
+                    if rec.get("kind") == "item" and rec.get("id6")
+                }
+
+                rc, out, err = _run_cli(
+                    [
+                        "search",
+                        "PARITY_NEEDLE",
+                        "--dir",
+                        str(repo),
+                        "--json",
+                        *flags,
+                    ]
+                )
+                self.assertEqual(rc, 0, f"search {slug}: {err}")
+                search_ids = {
+                    self._id6_from_path(p) for p in json.loads(out)["data"]["files"]
+                }
+
+                rc, out, err = _run_cli(
+                    [
+                        "partition",
+                        "-t",
+                        "plans",
+                        "--allow-partial-sets",
+                        "--dir",
+                        str(repo),
+                        "--json",
+                        *flags,
+                    ]
+                )
+                self.assertEqual(rc, 0, f"partition {slug}: {err}")
+                part_ids = {id6 for shard in json.loads(out)["shards"] for id6 in shard}
+
+                rc, out, err = _run_cli(
+                    ["show", "approved", "--dir", str(repo), "--json", *flags]
+                )
+                self.assertEqual(rc, 0, f"show {slug}: {err}")
+                show_ids = {
+                    self._id6_from_path(p) for p in json.loads(out)["data"]["matches"]
+                }
+
+                rc, out, err = _run_cli(
+                    ["ipd", "board", "--dir", str(repo), "--json", *flags]
+                )
+                self.assertEqual(rc, 0, f"board {slug}: {err}")
+                board_ids = {
+                    self._id6_from_path(row["path"])
+                    for row in json.loads(out)["data"]["plans"]
+                }
+
+                run_id = f"run-parity-{slug}"
+                out_r, err_r = io.StringIO(), io.StringIO()
+                with (
+                    contextlib.redirect_stdout(out_r),
+                    contextlib.redirect_stderr(err_r),
+                ):
+                    rc_r = oc_runipd.main(
+                        [
+                            "all",
+                            *flags,
+                            "--repo",
+                            str(repo),
+                            "--run-id",
+                            run_id,
+                            "--prepare-only",
+                        ]
+                    )
+                self.assertEqual(rc_r, 0, f"oc_runipd {slug}: {err_r.getvalue()}")
+                state = json.loads(
+                    (
+                        repo / ".aw" / "records" / "runs" / run_id / "state.json"
+                    ).read_text(encoding="utf-8")
+                )
+                runner_ids = {item["id6"] for item in state["queue"]}
+
+                for cmd_name, got in (
+                    ("att", att_ids),
+                    ("find plans", find_ids),
+                    ("search", search_ids),
+                    ("partition", part_ids),
+                    ("show", show_ids),
+                    ("ipd board", board_ids),
+                    ("oc_runipd", runner_ids),
+                ):
+                    self.assertEqual(
+                        got,
+                        expected,
+                        f"{cmd_name} with {flags} returned {got}, expected {expected}",
+                    )
+
+    def test_cross_command_selector_parity_priority_and_date(self) -> None:
+        self._assert_seven_surface_parity(
+            [
+                ("p-high", ["-p", "high"], {"hi2601", "hi2504"}),
+                ("P-high", ["-P", "high"], {"lo2602", "me2503"}),
+                ("d-2026", ["-d", "2026"], {"hi2601", "lo2602"}),
+            ]
+        )
+
+    def test_cross_command_selector_parity_set_id(self) -> None:
+        self._assert_seven_surface_parity(
+            [
+                ("sid-demo", ["--sid", "demo"], {"hi2601", "me2503"}),
+                ("nsid-demo", ["--nsid", "demo"], {"lo2602", "hi2504"}),
+            ]
+        )
+
+    def test_exempt_operational_commands_runs_and_runners_unchanged(self) -> None:
+        from agent_workflows import cli
+
+        parser = cli._build_parser()
+        sub = next(
+            a.choices
+            for a in parser._actions
+            if isinstance(a, argparse._SubParsersAction)
+        )
+
+        runs_opts = {
+            opt: act.dest for act in sub["runs"]._actions for opt in act.option_strings
+        }
+        self.assertEqual(runs_opts.get("-s"), "short")
+        self.assertEqual(runs_opts.get("-S"), "summary_only")
+        runs_ns = parser.parse_args(["runs", "-s", "-S"])
+        self.assertTrue(runs_ns.short)
+        self.assertTrue(runs_ns.summary_only)
+
+        runners_opts = {
+            opt: act.dest
+            for act in sub["runners"]._actions
+            for opt in act.option_strings
+        }
+        self.assertEqual(runners_opts.get("-t"), "tree")
+        runners_ns = parser.parse_args(["runners", "-t"])
+        self.assertTrue(runners_ns.tree)
+
+
 if __name__ == "__main__":
     unittest.main()

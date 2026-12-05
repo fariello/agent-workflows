@@ -41,7 +41,7 @@ Common rules for every E-item in this plan (each item cites them as "the common 
 
 ### Task group 1: Runner queue filtering
 
-- [ ] E-01 Add the selector filter seam to `agent_workflows/runner_shared.py::_initialize_run_core_once` (around line 42354), following the common rules.
+- [x] E-01 Add the selector filter seam to `agent_workflows/runner_shared.py::_initialize_run_core_once` (around line 42354), following the common rules.
   - Placement: immediately after `queue_ids = expand_selectors_fn(manifest, args.selectors, repo=repo, types=run_types)` (around line 42451, inside the `_scan_selectors.scan_once()` block) and BEFORE the `is_status_selector` draft gate, so every later gate (draft admission, `expand_dependency_closure`, `resolve_selected_artifact_paths`, the mixed-type gate, and the queue freeze) sees only the narrowed selection.
   - Parse: call `selectors.parse_selector_namespace(args, include_types=False)` once right next to `resolve_run_types` (around line 42430), ahead of the run directory, mapping a `ValueError` to `RunFlagRefusal` per the common rules. `parse_selector_namespace` uses `getattr` defaults so a namespace built without the selector flags (`resume`, older test fixtures) parses to an empty spec (`spec.is_empty is True`), and `include_types=False` guarantees a runner `--type` (`args.types`) is ignored.
   - Records: when `not spec.is_empty`, resolve each id in `queue_ids` to its manifest entry with `lookup_manifest_artifact(manifest, repo, id6)` (around line 17707; every entry carries a repo-relative or logical `.aw/records/...` `"file"`: plans `rec.rel_path`, specs `rec.file`, backlog `rel`), catching `DriverError` or empty `"file"` so any id whose path cannot be resolved stays in `queue_ids` unfiltered for downstream error reporting. Build records with `selectors.selector_records(repo, paths)`, run `selectors.filter_records(records, spec, repo_root=repo)`, and keep the ids whose `SelectorRecord.id` survives (plus any unresolved ids), preserving the original `queue_ids` order.
@@ -51,9 +51,9 @@ Common rules for every E-item in this plan (each item cites them as "the common 
   - Tests (in `tests/test_runner_shared.py`, new `@pytest.mark.core` class `SelectorQueueFilterTests`, using a temporary repository built with `tests/record_builder.py::RecordBuilder(repo).plan(..., priority=..., set_name=..., when=...)` writing `metadata_schema: 2` logs, following the `_repo_with_statuses` pattern in `tests/test_oc_runipd.py::_repo_with_statuses`, around line 5005): `oc_runipd.main(["all", "-p", "high", "--repo", R, "--prepare-only"])` freezes a queue holding only the high-priority approved plan and records `options["selector_filter"]`; `-P high` excludes it; `--sid demo` and `--nsid demo` narrow by Set; `-d 2026` keeps plans whose filename date is in 2026 and serializes `options["selector_filter"]` cleanly to `state.json`; a filter matching nothing exits 2 with the filter summary on stderr and creates no run directory; `reviews -p high` matching nothing exits 0; `--mtime 7x` exits 2 naming `7x`; `reviews --type spec` without selector flags does NOT leak `--type` into `options["selector_filter"]`; and an unfiltered run freezes the same queue as before with no `selector_filter` option.
   - Depends on: none
   - Expected outcome: Both hosts' queue builds narrow the expanded selection by every R-02 dimension except type, ignore the runner's `--type` in `SelectorSpec`, refuse a bad expression with exit 2, report a filter-emptied queue distinctly, freeze JSON-serializable filter metadata, and leave unfiltered runs unchanged.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Register the selector flags on both drivers' `start` subparsers and refuse them on `resume`, following the common rules.
+- [x] E-02 Register the selector flags on both drivers' `start` subparsers and refuse them on `resume`, following the common rules.
   - Registration: in `agent_workflows/oc_runipd.py::build_parser` (`start` subparser around line 5007, after `runner_shared.register_run_policy_flags(start)` at line 5139) and `agent_workflows/agy_runipd.py::build_parser` (`start` around line 4177, after line 4331), call `selectors.add_selector_args(start, include_types=False)`. `include_types=False` keeps the runner's own repeatable `--type` (dest `types`, `RUN_TYPE_CHOICES` of `ipd`/`spec`/`backlog`/`prompt`/`research`/`release`/`walkthrough`, spec `25kzda` Section 2.1, `agent_workflows/runner_shared.py::RUN_TYPE_CHOICES`, line 18008, and `register_run_policy_flags`, around line 19641) as the one type selector, so the drivers offer no `-t`, `--tree`, `-T`, or `--not-type` (Decision D-1). No `dest_prefix` is needed: no driver or `runner_shared` reader uses the dests `status`, `priority`, `readiness`, `date`, `set_id`, or any `not_*` dest (verified at Round 2 review).
   - Abbreviations: the driver parsers use the default `allow_abbrev=True`, so adding `--status`, `--set-id`, `--date`, `--created-time`, and `--modified-time` makes the previously unique prefixes `--st`, `--sta`, `--se`, `--c`, `--mo`, and `--mod` ambiguous on both drivers plus `--da` on `oc_runipd` (re-measured at Round 2 review against live flags including `--prompt`/`--pre-prompt`/`--post-prompt`, where `--p`/`--pr` were already ambiguous). Accept this: no test, doc, or workflow body passes one of these prefixes, and the full spellings keep working. Do NOT set `allow_abbrev=False` on the driver parsers in this plan, because that would also break every other abbreviation an operator may type today, which is out of scope.
   - Help: add one sentence to the `start` description in both drivers stating that the selector flags narrow the expanded selection, that `--type` selects the artifact type, and that `--with-dependencies` may add prerequisites outside the filter.
@@ -62,9 +62,9 @@ Common rules for every E-item in this plan (each item cites them as "the common 
   - Tests (in `tests/test_oc_runipd.py`, new `@pytest.mark.core` class `SelectorFlagRegistrationTests`): for both `oc_runipd.build_parser()` and `agy_runipd.build_parser()`, `start` parses `all -sid x -s done -nsid y -sdraft -mtime 7d -nmtime 24h -p high --type spec` into the selector dests plus `types == ["spec"]`; `start` rejects `-t plans` and `-T plans` with exit 2; `resume RUN -p high` exits 2; `cli.main(["oc", "run", "all", "-p", "high", "--repo", R, "--prepare-only"])` and the `agy` equivalent reach the driver and freeze the filtered queue; and `aw oc review -p high --repo R --prepare-only` keeps its `reviews` default selector.
   - Depends on: E-01
   - Expected outcome: `aw oc run`/`review` and `aw agy run`/`review` accept every R-02 selector spelling except the type pair, keep `--type` as the run-type flag, and refuse selector flags on `resume`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Move `aw agy exec`'s inline prompt flag from `-p`/`--prompt` to `--prompt` only, in `agent_workflows/agy_run.py`, its tests, and `tools/README.md`.
+- [x] E-03 Move `aw agy exec`'s inline prompt flag from `-p`/`--prompt` to `--prompt` only, in `agent_workflows/agy_run.py`, its tests, and `tools/README.md`.
   - `agent_workflows/agy_run.py` is the `aw agy exec` core (a one-shot Antigravity prompt runner), not a queue runner, so it gets NO selector flags; spec `ogd2nv` R-05 only asks that it release `-p`. Remove `"-p"` from the `("--prompt", "-p")` registration (`agent_workflows/agy_run.py::build_parser`, dest `prompt_target`, lines 197-203) and from the module docstring and help epilog (lines 23, 132, 135; change the example to `--prompt`).
   - Keep the two `"-p"` tokens that build the EXTERNAL `agy` binary's own argv (`agent_workflows/agy_run.py` line 660 and `agent_workflows/agy_runipd.py` line 2522): they are the Antigravity CLI's flag, not ours.
   - No alias: `agy_run.py` was added on 2026-08-28 (`4579ba873`), after the latest tag `v1.3.0-rc.1`, so no released user depends on `-p`.
@@ -72,11 +72,11 @@ Common rules for every E-item in this plan (each item cites them as "the common 
   - Tests: in `tests/test_agy_run.py`, new `@pytest.mark.core` class `PromptFlagTests`: `agy_run.parse_args(["--prompt", "x"]).prompt_target == "x"`, and `agy_run.parse_args(["-p", "x"])` exits 2.
   - Depends on: none
   - Expected outcome: `aw agy exec --prompt "..."` works, `aw agy exec -p "..."` exits 2 with a usage error, and the external `agy -p` invocation is unchanged.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Completion, command declarations, and docs
 
-- [ ] E-04 Extend `agent_workflows/completion.py::_is_status_position` for `--not-status` and all selector-bearing leaves, and update the stale `legacy_flags` in `agent_workflows/command_surface.py`.
+- [x] E-04 Extend `agent_workflows/completion.py::_is_status_position` for `--not-status` and all selector-bearing leaves, and update the stale `legacy_flags` in `agent_workflows/command_surface.py`.
   - Automatic runner & CLI flag completion (already shipped via `d2e6a99cb`): flags registered on `cli.py` parsers (wired by `mnlaoa`) and on delegated REMAINDER drivers (`oc_runipd.build_parser()`, `agy_runipd.build_parser()`, and `agy_run.build_parser()`) are ALREADY introspected by `agent_workflows/completion.py::_attach_delegated_subtrees` (lines 266-399) into `introspect_cli_tree`, `complete_query`, and all three static shell generators (bash, zsh, fish), with hidden `argparse.SUPPRESS` aliases excluded automatically by `_flags_of`. Do NOT add a duplicate static runner candidate list or a `selectors.SELECTOR_FLAG_SPELLINGS` constant in `agent_workflows/selectors.py` (acknowledge unmodified `agent_workflows/selectors.py` with `--scope-ack` at finalize). Because E-02 registers selector flags on `oc_runipd`/`agy_runipd` `start` (`include_types=False`) and E-03 drops `-p` from `agy_run`, `DelegatedAndFlagCompletionTests` verifies all runner and `agy exec` flag completions automatically across `complete_query` and driven bash/zsh/fish.
   - Status positions (`agent_workflows/completion.py::_is_status_position`, around line 1594):
     1. Add `"--not-status"` alongside `"--status"`, `"--status-not"`, `"-s"`, and `"-S"` (line 1608).
@@ -86,9 +86,9 @@ Common rules for every E-item in this plan (each item cites them as "the common 
   - Tests (in `tests/test_completion.py`, new `@pytest.mark.core` class `SelectorCompletionTests`): `complete_query(["aw", "oc", "run", "--p"], 3)` includes `--priority` and excludes `--tree`; `complete_query(["aw", "agy", "review", "--n"], 3)` includes `--not-status` and `--nsid`; `complete_query(["aw", "agy", "exec", "-"], 3)` excludes `-p` and includes `--prompt`; `complete_query(["aw", "find", "specs", "--not-status", "i"], 4)` returns spec statuses; `complete_query(["aw", "oc", "run", "--not-status", "a"], 4)` and `complete_query(["aw", "agy", "review", "-S", "d"], 4)` return attention statuses; `complete_query(["aw", "agy", "exec", "-s", "a"], 4)` returns `[]` (never status values); `complete_query(["aw", "show", "--not-status", "a"], 3)` and `complete_query(["aw", "group", "plans", "-s", "a"], 4)` return statuses; `complete_query(["aw", "find", "--pa"], 2)` includes `--paths`; `complete_query(["aw", "att", "--de"], 2)` includes `--desc` and `--details`; `complete_query(["aw", "group", "--new"], 2)` includes `--new-date`; and `generate_bash_completion()` contains `--priority` under the `oc` `run` case. `CompleteQueryLatencyTests` and `DelegatedAndFlagCompletionTests` must still pass unchanged.
   - Depends on: E-02, E-03
   - Expected outcome: `aw __complete` and the generated bash, zsh, and fish scripts offer the selector flags on every artifact-selecting command (including the delegated runners), complete statuses for `--not-status` and all selector-bearing leaves without misclassifying `aw agy exec -s`, and every `legacy_flags` tuple names only option strings the parser accepts.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Amend spec `ogd2nv`, document the selector grammar, record the change in `CHANGELOG.md`, add the whole-Set parity tests, and run the full validation.
+- [x] E-05 Amend spec `ogd2nv`, document the selector grammar, record the change in `CHANGELOG.md`, add the whole-Set parity tests, and run the full validation.
   - Spec: in `.aw/records/specs/to-review/20261122-ogd2nv-01-ogd2nv-normalized-selectors-show-and-verb-first-cli.spec.md`, amend R-06 and AC-03 to state that `aw oc run`/`review` and `aw agy run`/`review` take every R-02 dimension except type, whose selector is the runner's own repeatable `--type` (spec `25kzda` Section 2.1), and that `agy_run --prompt` belongs to `aw agy exec`. Record the amendment via `aw specs note ogd2nv --message "..."` naming plan `e36q6r` (under `metadata_schema: 2`, this appends a `note` event to `.aw/records/meta/ogd2nv.jsonl`; supply `--scope-reason` at finalize for `.aw/records/meta/ogd2nv.jsonl`).
   - Docs: add `## 16. Artifact Selector Flags` to `docs/cli-output-contract.md` after Section 15 (line 599), containing the R-02 flag table (canonical spelling, aliases, hidden spellings), the R-03 expression grammar with one example per form (`2026`, `20261101..20261130`, `..20261101`, `>=20261101`, `7d`, `24h`, `30m` meaning minutes), the semantics (AND across dimensions, OR within one, exclusions remove), the per-command exceptions (`aw partition` and `aw ipd board` have no `-T`, `aw ipd board` has no `-t`, the runners use `--type`, `aw index` ignores selector flags with a notice), the renamed flags (`aw att --details`/`--desc`, `aw find --paths`, `aw search --paths`/`--short`, `aw specs set --history-date`, `aw set --history-date`, `aw group`/`aw rename --new-date`, `aw agy exec --prompt`), and the exempt operational commands (`aw runs -s/-S`, `aw runners -t`, `pwatch`). Write no em or en dashes. Do not cite a `tests/test_*.py` path that does not exist (`tests/test_docs_test_citations.py` fails on a dangling citation).
   - `CHANGELOG.md`: add one `- Changed:` bullet under `## 2.0.0 (pending)` (line 7) naming the uniform selector flags and every renamed flag above, in user-facing prose with no em or en dashes.
@@ -96,7 +96,7 @@ Common rules for every E-item in this plan (each item cites them as "the common 
   - Validation: run every command in `## Required tests / validation` and paste the output.
   - Depends on: E-01, E-02, E-03, E-04
   - Expected outcome: The spec states the runner type exception and `aw show ogd2nv --history` records the note, the docs and changelog describe the shipped flags, the parity tests show one grammar across commands, and every validation command exits 0.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -173,30 +173,132 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 
 Every pytest evidence block below must show test names (for example `python3 -m pytest -o addopts="" -v <file> -k <expr>`) and the `N passed` summary line.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Pasted pytest output from `tests/test_runner_shared.py -k SelectorQueueFilterTests` showing, through `oc_runipd.main([... "--prepare-only"])` (the queue build in `agent_workflows/runner_shared.py::_initialize_run_core_once` that E-01 changes), that `-p high`, `-P high`, `--sid`, `--nsid`, and `-d 2026` each freeze the expected queue and JSON-serializable `options.selector_filter`; that a filter matching nothing exits 2 with the filter summary and no run directory; that `reviews` filtered to nothing exits 0; that `--mtime 7x` exits 2 naming `7x`; that `reviews --type spec` without selector flags does not leak `--type` into `options.selector_filter`; and that an unfiltered run freezes the unchanged queue with no `selector_filter`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -v tests/test_runner_shared.py -k SelectorQueueFilterTests
+    tests/test_runner_shared.py::SelectorQueueFilterTests::test_priority_include_and_exclude PASSED [ 20%]
+    tests/test_runner_shared.py::SelectorQueueFilterTests::test_date_filter_and_json_serialization PASSED [ 40%]
+    tests/test_runner_shared.py::SelectorQueueFilterTests::test_empty_filter_results_and_bad_expression PASSED [ 60%]
+    tests/test_runner_shared.py::SelectorQueueFilterTests::test_type_flag_does_not_leak_and_unfiltered_run_has_no_selector_filter PASSED [ 80%]
+    tests/test_runner_shared.py::SelectorQueueFilterTests::test_set_id_include_and_exclude PASSED [100%]
+    ====================== 5 passed, 145 deselected in 2.54s =======================
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Pasted pytest output from `tests/test_oc_runipd.py -k SelectorFlagRegistrationTests` showing, for both `oc_runipd` and `agy_runipd`, the combined `start` parse with `--type spec`, `-t`/`-T` rejected with exit 2, `resume RUN -p high` exiting 2, and `cli.main(["oc", "run", ...])`, `cli.main(["agy", "run", ...])`, and `aw oc review -p high` reaching the driver (the forwarding in `agent_workflows/cli.py` around lines 21559-21650 and `expand_host_review_argv` at line 21234 that E-02 relies on) and freezing the filtered queue.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -v tests/test_oc_runipd.py -k SelectorFlagRegistrationTests
+    tests/test_oc_runipd.py::SelectorFlagRegistrationTests::test_both_drivers_parse_selector_flags_with_run_type_and_reject_t_and_resume PASSED [ 50%]
+    tests/test_oc_runipd.py::SelectorFlagRegistrationTests::test_cli_forwarders_oc_and_agy_run_and_oc_review_freeze_filtered_queue PASSED [100%]
+    ====================== 2 passed, 177 deselected in 1.19s =======================
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Pasted pytest output from `tests/test_agy_run.py` (including `PromptFlagTests`) and `tests/test_agy_tools_graduation.py` showing `--prompt` accepted, `-p` exiting 2, and the migrated forwarding assertions passing; plus pasted `git grep -n -E 'agy exec.*-p\b' tools/README.md` returning zero matches.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -v tests/test_agy_run.py tests/test_agy_tools_graduation.py
+    tests/test_agy_tools_graduation.py::AgyExecSurfaceTests::test_forwarding_delegates_to_packaged_core PASSED [  6%]
+    tests/test_agy_tools_graduation.py::AgyExecSurfaceTests::test_exec_does_not_route_to_runipd PASSED [ 11%]
+    tests/test_agy_run.py::PromptFlagTests::test_prompt_long_flag_accepted_and_short_p_rejected PASSED [ 55%]
+    tests/test_agy_run.py::AgyRunArgParseTests::test_explicit_prompt_mode PASSED [ 93%]
+    ============================== 59 passed in 0.71s ==============================
 
-- [ ] V-04 validates E-04
+    $ git grep -n -E 'agy exec.*-p\b' tools/README.md
+    (0 matches, exit 1)
+    ```
+  - Result: pass
+
+- [x] V-04 validates E-04
   - Required evidence: Pasted pytest output from `tests/test_completion.py -k "SelectorCompletionTests or CompleteQueryLatencyTests or CompletionSurfaceParityTests or DelegatedAndFlagCompletionTests"`, `tests/test_specs_evidence_gate_parity.py -k set_declaration_agreement`, `tests/test_group_verb_policy.py -k test_group_and_rename_command_surface_declarations`, and `tests/test_command_surface_declarations.py`, showing delegated runner selector candidates, `agy exec` excluding `-p`, `--not-status` and runner/selector leaf status completion (with `agy exec -s` returning `[]`), the `--paths`/`--desc`/`--new-date` candidates, the unchanged latency bound, and every `legacy_flags` tuple accepted by its parser.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -v tests/test_completion.py -k "SelectorCompletionTests or CompleteQueryLatencyTests or CompletionSurfaceParityTests or DelegatedAndFlagCompletionTests"
+    tests/test_completion.py::DelegatedAndFlagCompletionTests::test_zsh_and_fish_include_delegated_flags_and_choices PASSED [ 10%]
+    tests/test_completion.py::DelegatedAndFlagCompletionTests::test_delegated_parsers_complete_all_flags_in_query_and_bash PASSED [ 20%]
+    tests/test_completion.py::DelegatedAndFlagCompletionTests::test_synthetic_parser_does_not_attach_delegated_aw_trees PASSED [ 30%]
+    tests/test_completion.py::DelegatedAndFlagCompletionTests::test_every_command_path_flags_complete_in_query PASSED [ 40%]
+    tests/test_completion.py::DelegatedAndFlagCompletionTests::test_full_auto_flag_choices_and_per_command_scoping PASSED [ 50%]
+    tests/test_completion.py::CompletionSurfaceParityTests::test_both_surfaces_return_the_same_static_candidates PASSED [ 60%]
+    tests/test_completion.py::CompleteQueryLatencyTests::test_representative_query_within_budget PASSED [ 70%]
+    tests/test_completion.py::SelectorCompletionTests::test_runner_and_agy_exec_flag_completion PASSED [ 80%]
+    tests/test_completion.py::SelectorCompletionTests::test_status_value_completion_and_agy_exec_exclusion PASSED [ 90%]
+    tests/test_completion.py::SelectorCompletionTests::test_renamed_flags_and_bash_oc_run_selector_completion PASSED [100%]
+    ====================== 10 passed, 29 deselected in 2.06s =======================
 
-- [ ] V-05 validates E-05
+    $ python3 -m pytest -o addopts="" -v tests/test_specs_evidence_gate_parity.py -k set_declaration_agreement
+    tests/test_specs_evidence_gate_parity.py::SpecsEvidenceGateParityTests::test_set_declaration_agreement PASSED [100%]
+    ======================= 1 passed, 7 deselected in 0.44s ========================
+
+    $ python3 -m pytest -o addopts="" -v tests/test_group_verb_policy.py -k test_group_and_rename_command_surface_declarations
+    tests/test_group_verb_policy.py::test_group_and_rename_command_surface_declarations PASSED [100%]
+    ======================= 1 passed, 40 deselected in 0.50s =======================
+
+    $ python3 -m pytest -o addopts="" -v tests/test_command_surface_declarations.py
+    tests/test_command_surface_declarations.py::CommandSurfaceDeclarationsTests::test_zero_undeclared_parser_leaves PASSED [ 50%]
+    tests/test_command_surface_declarations.py::CommandSurfaceDeclarationsTests::test_zero_unreachable_command_declarations PASSED [100%]
+    ============================== 2 passed in 1.51s ===============================
+
+    COMMAND_INVENTORY legacy_flags sweep: Total decls: 200, mismatches: 0
+    ```
+  - Result: pass
+
+- [x] V-05 validates E-05
   - Required evidence: Pasted diff excerpts of the spec R-06/AC-03 amendment (plus `aw show ogd2nv --history` showing the `e36q6r` note), `docs/cli-output-contract.md` Section 16, and the `CHANGELOG.md` bullet; pasted `grep -nP '[\x{2013}\x{2014}]' docs/cli-output-contract.md CHANGELOG.md tools/README.md` returning 0 matches; pasted pytest output of the parity tests in `tests/test_normalized_selectors.py` with names; and pasted runner output, with summary lines and exit codes, of every command in `## Required tests / validation` (the targeted pytest run, the bare `python3 -m pytest`, `mypy`, `aw specs check`, `aw attention --check`, and `aw sanitize --agent`), all exiting 0.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/.aw/records/specs/to-review/20261122-ogd2nv-01-ogd2nv-normalized-selectors-show-and-verb-first-cli.spec.md b/.aw/records/specs/to-review/20261122-ogd2nv-01-ogd2nv-normalized-selectors-show-and-verb-first-cli.spec.md
+    @@ -65,7 +65,7 @@
+    -- **R-06 (Full CLI, runner, and completion coverage)**: ... `aw oc run`/`review`, `aw agy run`/`review`, and `agent_workflows/completion.py` must all attach and complete the normalized selector flags.
+    +- **R-06 (Full CLI, runner, and completion coverage)**: ... `aw oc run`/`review` and `aw agy run`/`review` (which take every R-02 dimension except type and keep the runner's own repeatable `--type` from spec `25kzda` Section 2.1, offering no `-t`, `--tree`, `-T`, or `--not-type`), and `agent_workflows/completion.py` must all attach and complete the normalized selector flags.
+    @@ -90,7 +90,7 @@
+    -- **AC-03**: ... `aw oc run`, and `aw agy run` all accept the normalized selector flags; ... and `agy_run --prompt` work cleanly; `aw runs -s/-S` and `aw runners -t` remain unchanged.
+    +- **AC-03**: ... `aw oc run`/`review`, and `aw agy run`/`review` all accept the normalized selector flags (with `aw oc run`/`review` and `aw agy run`/`review` accepting every R-02 dimension except type and keeping the runner's own repeatable `--type` from spec `25kzda` Section 2.1); ... and `aw agy exec --prompt` (`agent_workflows/agy_run.py`) work cleanly; `aw runs -s/-S` and `aw runners -t` remain unchanged.
+
+    diff --git a/docs/cli-output-contract.md b/docs/cli-output-contract.md
+    +## 16. Artifact Selector Flags
+    +### 16.1 Uniform Flag Matrix ... ### 16.2 Date and Timestamp Expression Grammar ... ### 16.3 Evaluation Semantics ... ### 16.4 Command Coverage, Exceptions, Renamed Flags, and Exemptions
+
+    diff --git a/CHANGELOG.md b/CHANGELOG.md
+    +- Changed: normalized artifact selector flags (`-t`/`-T`, `-s`/`-S`, `-p`/`-P`, `-r`/`-R`, `--sid`/`--nsid`, `-d`/`-D`, `--mtime`/`--not-mtime`, `--ctime`/`--not-ctime`, plus `--<field>-not` and single-dash aliases) across `aw att`/`next`, `aw find`, `aw search`, `aw partition` (no `-T`), `aw show`, `aw set`, `aw group`, `aw rename`, `aw archive`, `aw index` (accepted and ignored with a notice), `aw ipd board` (no `-t`/`-T`), `aw oc run`/`review`, and `aw agy run`/`review` (which keep their own `--type`), with matching shell completion. Conflicting flags moved to `aw att --details`/`--desc`, `aw find --paths`, `aw search --paths`/`--short`, `aw specs set`/`aw set --history-date`, `aw group`/`aw rename --new-date`, and `aw agy exec --prompt`; operational commands (`aw runs -s/-S`, `aw runners -t`, `pwatch`) remain unchanged.
+    ```
+    ```text
+    $ aw show ogd2nv --history
+       5  2026-12-05T01:13:41.671418+00:00  note        aw specs  Amended R-06 and AC-03 per plan e36q6r: aw oc run/review and aw agy run/review take every R-02 selector dimension except type, keeping the runner's own repeatable --type (spec 25kzda Section 2.1, no -t/--tree/-T/--not-type), and clarified that --prompt in agent_workflows/agy_run.py belongs to aw agy exec.
+
+    $ grep -nP '[\x{2013}\x{2014}]' docs/cli-output-contract.md CHANGELOG.md tools/README.md
+    (0 matches, exit 1)
+
+    $ python3 -m pytest -o addopts="" -v tests/test_normalized_selectors.py -k WholeSetSelectorParityTests
+    tests/test_normalized_selectors.py::WholeSetSelectorParityTests::test_cross_command_selector_parity_set_id PASSED [ 33%]
+    tests/test_normalized_selectors.py::WholeSetSelectorParityTests::test_exempt_operational_commands_runs_and_runners_unchanged PASSED [ 66%]
+    tests/test_normalized_selectors.py::WholeSetSelectorParityTests::test_cross_command_selector_parity_priority_and_date PASSED [100%]
+    ======================= 3 passed, 20 deselected in 2.43s =======================
+
+    $ python3 -m pytest -o addopts="" -q -n auto tests/test_runner_shared.py tests/test_oc_runipd.py tests/test_agy_runipd_cli.py tests/test_agy_run.py tests/test_agy_tools_graduation.py tests/test_completion.py tests/test_command_surface_declarations.py tests/test_specs_evidence_gate_parity.py tests/test_group_verb_policy.py tests/test_normalized_selectors.py tests/test_flag_surface_uniformity.py tests/test_spec_review_dispatch.py tests/test_typed_queue_entries.py tests/test_docs_test_citations.py tests/test_cli_agent_protocol_doc.py tests/test_empty_result_convention_doc.py
+    603 passed, 1 skipped in 45.02s (exit 0)
+
+    $ aw suite
+    3351 passed, 1 skipped, 11 warnings in 118.81s (0:01:58) (exit 0)
+
+    $ python3 -m mypy agent_workflows/runner_shared.py agent_workflows/oc_runipd.py agent_workflows/agy_runipd.py agent_workflows/agy_run.py agent_workflows/completion.py agent_workflows/command_surface.py agent_workflows/selectors.py
+    Success: no issues found in 7 source files (exit 0)
+
+    $ aw specs check
+    aw specs check: 53 specs checked. (exit 0)
+
+    $ aw attention --check
+    aw attention --check: the view is valid. 3733 items checked, 0 violations. (exit 0)
+
+    $ aw sanitize --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11324,"findings":0,"evidence":["leak-scan"],"next":null} (exit 0)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 

@@ -1605,14 +1605,20 @@ def _is_status_position(words: List[str], cword: int) -> Optional[str]:
     We complete a status when the PREVIOUS token is ``--status``, ``--status-not``, ``-s``, or ``-S``,
     or in the ``ipd set`` positional slot (index 3, i.e. the token right after ``set``).
     """
-    if cword >= 1 and words[cword - 1] in ("--status", "--status-not", "-s", "-S"):
+    if cword >= 1 and words[cword - 1] in (
+        "--status",
+        "--not-status",
+        "--status-not",
+        "-s",
+        "-S",
+    ):
         # Find the owning entity command earlier in the line.
         if len(words) > 1:
             cmd = words[1]
             rt = _ENTITY_RECORD_TYPE.get(cmd)
             if rt:
                 return rt
-            if cmd in ("find", "index"):
+            if cmd in ("find", "index", "group", "rename", "archive"):
                 if len(words) > 2 and words[2] in (
                     "plans",
                     "specs",
@@ -1632,7 +1638,15 @@ def _is_status_position(words: List[str], cword: int) -> Optional[str]:
                     ):
                         return words[i + 1]
                 return "plans"
-            if cmd in ("attention", "att", "next", "todo", "search"):
+            if cmd in ("oc", "opencode", "agy", "antigravity"):
+                if len(words) > 2 and words[2] in ("run", "runipd", "runagy", "review"):
+                    return "all"
+                return None
+            if cmd == "run":
+                if len(words) > 2 and words[2] in ("as", "ipd"):
+                    return "all"
+                return None
+            if cmd in ("attention", "att", "next", "todo", "search", "show", "set"):
                 return "all"
     # `aw ipd set <status>` positional (status is the first positional after `set`).
     if cword == 3 and len(words) > 2 and words[1] == "ipd" and words[2] == "set":

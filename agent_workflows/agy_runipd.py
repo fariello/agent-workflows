@@ -4206,7 +4206,9 @@ RED-CI GATE:
         "start",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         help="Create a run and execute its queue (default)",
-        description="Create a durable queue of IPDs and execute or review them.\n\n"
+        description="Create a durable queue of IPDs and execute or review them. "
+        "Artifact selector flags narrow the expanded selection, --type selects the "
+        "artifact type, and --with-dependencies may add prerequisites outside the filter.\n\n"
         + _stopping_note,
     )
     start.add_argument(
@@ -4363,6 +4365,9 @@ RED-CI GATE:
     # opting IN. Two hosts disagreeing about whether execution is opt-in or opt-out is the divergence
     # the `rununify` Set exists to remove, and this one defaulted to the LESS safe direction.
     runner_shared.register_run_policy_flags(start)
+    from agent_workflows import selectors as _selectors
+
+    _selectors.add_selector_args(start, include_types=False)
     runner_shared.add_run_label_flags(start)
     start.add_argument(
         "--agent",

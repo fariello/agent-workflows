@@ -20,7 +20,7 @@ Supported execution modes:
      repository IPD tooling, then performs a completeness and conformance audit.
   3. File Mode (--file / -f): Executes an external prompt file (e.g. under .agents/prompts/),
      then verifies task execution in the same session.
-  4. Prompt Mode (--prompt / -p): Executes an inline prompt string (matching agy -c -p ergonomics),
+  4. Prompt Mode (--prompt): Executes an inline prompt string (matching agy -c -p ergonomics),
      then verifies task execution in the same session.
 
 Session continuity and isolation:
@@ -129,10 +129,10 @@ SUPPORTED MODES:
      Example: python3 tools/agy_run.py --file .aw/records/prompts/untracked/task-brief.md
      Example: python3 tools/agy_run.py -f .aw/records/prompts/pending/my-prompt.prompt.md
 
-  4. Prompt Mode (--prompt / -p "<text>" | positional string):
+  4. Prompt Mode (--prompt "<text>" | positional string):
      Executes an inline prompt string matching `agy -c -p` ergonomics,
      then runs the Turn-2 skeptical verification audit.
-     Example: python3 tools/agy_run.py -p "refactor installer error handling in engine.py"
+     Example: python3 tools/agy_run.py --prompt "refactor installer error handling in engine.py"
      Example: python3 tools/agy_run.py "add unit tests for resolve_target_layout"
 
 AUTONOMOUS EXECUTION AND SANDBOX BOUNDARIES:
@@ -196,7 +196,6 @@ STREAMING LOGS AND MONITORING:
     )
     mode_group.add_argument(
         "--prompt",
-        "-p",
         dest="prompt_target",
         metavar="TEXT",
         help="Execute an inline prompt string.",

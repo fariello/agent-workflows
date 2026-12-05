@@ -32,18 +32,18 @@ The logic is packaged as `agent_workflows.agy_run` and the canonical surface is 
 
 4. **Raw Prompt Mode**:
    ```bash
-   aw agy exec -p "refactor installer error handling in engine.py"
+   aw agy exec --prompt "refactor installer error handling in engine.py"
    aw agy exec --prompt "add unit tests for resolve_target_layout"
    ```
    Provides convenient `agy -c -p` ergonomics with two-turn skeptical validation.
 
 ### Session Continuity and Isolation
 
-- Resume project conversation (default): `aw agy exec -p "..."`
-- Attach to specific conversation ID: `aw agy exec -s <session_id> -p "..."`
+- Resume project conversation (default): `aw agy exec --prompt "..."`
+- Attach to specific conversation ID: `aw agy exec -s <session_id> --prompt "..."`
 - Force clean slate without inheriting context: `aw agy exec --new-session 7cvh9t`
 - List sessions for this workspace: `aw agy exec --list-sessions`
-- Skip verification turn: `aw agy exec --no-audit -p "..."`
+- Skip verification turn: `aw agy exec --no-audit --prompt "..."`
 
 ## `aw agy sessions` (was `agy_sessions.py`)
 

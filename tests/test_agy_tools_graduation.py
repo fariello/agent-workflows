@@ -132,9 +132,9 @@ class AgyExecSurfaceTests(unittest.TestCase):
 
     def test_forwarding_delegates_to_packaged_core(self):
         with mock.patch.object(agy_run, "main", return_value=0) as m:
-            rc = cli.main(["agy", "exec", "-p", "do the thing"])
+            rc = cli.main(["agy", "exec", "--prompt", "do the thing"])
         self.assertEqual(rc, 0)
-        m.assert_called_once_with(["-p", "do the thing"])
+        m.assert_called_once_with(["--prompt", "do the thing"])
 
     def test_antigravity_alias_delegates_identically(self):
         with mock.patch.object(agy_run, "main", return_value=0) as m:
@@ -151,8 +151,8 @@ class AgyExecSurfaceTests(unittest.TestCase):
         # exec is a distinct surface: it must NOT reach the multi-IPD queue driver.
         with mock.patch.object(agy_run, "main", return_value=0) as m_run:
             with mock.patch.object(agy_runipd, "main", return_value=0) as m_ipd:
-                cli.main(["agy", "exec", "-p", "x"])
-        m_run.assert_called_once_with(["-p", "x"])
+                cli.main(["agy", "exec", "--prompt", "x"])
+        m_run.assert_called_once_with(["--prompt", "x"])
         m_ipd.assert_not_called()
 
 

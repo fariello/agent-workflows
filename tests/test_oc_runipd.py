@@ -23,6 +23,8 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
+import pytest
+
 from agent_workflows import agy_runipd
 from agent_workflows import artifact_core as core
 from agent_workflows import artifact_meta
@@ -8652,6 +8654,186 @@ class TestDeferredReattemptBacklogCloseCoordinatorWorktree(
             self.assertTrue(bitem.is_file())
             self.assertFalse(
                 (repo / ".aw" / "records" / "backlog" / "done" / bitem.name).is_file()
+            )
+
+
+@pytest.mark.core
+class SelectorFlagRegistrationTests(unittest.TestCase):
+    """e36q6r E-02 / V-02: both drivers register selector flags (include_types=False), reject -t/-T and resume flags, and forward through cli.main."""
+
+    def test_both_drivers_parse_selector_flags_with_run_type_and_reject_t_and_resume(
+        self,
+    ) -> None:
+        for name, build_fn in (
+            ("oc_runipd", driver.build_parser),
+            ("agy_runipd", agy_runipd.build_parser),
+        ):
+            with self.subTest(driver=name):
+                parser = build_fn()
+                ns = parser.parse_args(
+                    [
+                        "start",
+                        "all",
+                        "-sid",
+                        "x",
+                        "-s",
+                        "done",
+                        "-nsid",
+                        "y",
+                        "-sdraft",
+                        "-mtime",
+                        "7d",
+                        "-nmtime",
+                        "24h",
+                        "-p",
+                        "high",
+                        "--type",
+                        "spec",
+                    ]
+                )
+                self.assertEqual(ns.set_id, ["x"])
+                self.assertEqual(ns.status, ["done", "draft"])
+                self.assertEqual(ns.not_set_id, ["y"])
+                self.assertEqual(ns.mtime, ["7d"])
+                self.assertEqual(ns.not_mtime, ["24h"])
+                self.assertEqual(ns.priority, ["high"])
+                self.assertEqual(ns.types, ["spec"])
+
+                for bad_argv in (
+                    ["start", "all", "-t", "plans"],
+                    ["start", "all", "-T", "plans"],
+                    ["resume", "run-123", "-p", "high"],
+                ):
+                    err = io.StringIO()
+                    with (
+                        contextlib.redirect_stderr(err),
+                        self.assertRaises(SystemExit) as cm,
+                    ):
+                        parser.parse_args(bad_argv)
+                    self.assertEqual(cm.exception.code, 2, f"{name} {bad_argv}")
+
+    def test_cli_forwarders_oc_and_agy_run_and_oc_review_freeze_filtered_queue(
+        self,
+    ) -> None:
+        from agent_workflows import cli
+
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = copy_template_repo(Path(tmp) / "repo")
+            (repo / ".gitignore").write_text(
+                ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
+            )
+            cfg_dir = repo / ".aw" / "config"
+            cfg_dir.mkdir(parents=True, exist_ok=True)
+            (cfg_dir / "project.json").write_text(
+                json.dumps({"metadata_schema": 2}, indent=2) + "\n", encoding="utf-8"
+            )
+            rb = RecordBuilder(repo)
+            rb.plan(
+                id6="hi0001",
+                title="High Approved",
+                when="2026-11-22",
+                set_name="demo",
+                order=1,
+                status="approved",
+                priority="high",
+                readiness="go-pending-approval",
+                approval="2026-11-22, recorded via aw ipd set: status set to approved",
+            )
+            rb.plan(
+                id6="lo0002",
+                title="Low Approved",
+                when="2026-11-22",
+                set_name="demo",
+                order=2,
+                status="approved",
+                priority="low",
+                readiness="go-pending-approval",
+                approval="2026-11-22, recorded via aw ipd set: status set to approved",
+            )
+            rb.plan(
+                id6="hr0003",
+                title="High Review",
+                when="2026-11-22",
+                set_name="demo",
+                order=3,
+                status="to-review",
+                priority="high",
+            )
+            rb.plan(
+                id6="lr0004",
+                title="Low Review",
+                when="2026-11-22",
+                set_name="demo",
+                order=4,
+                status="to-review",
+                priority="low",
+            )
+            subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+            subprocess.run(["git", "commit", "-qm", "seed"], cwd=repo, check=True)
+
+            for host_cmd, run_id in (
+                ("oc", "run-cli-oc-high"),
+                ("agy", "run-cli-agy-high"),
+            ):
+                out, err = io.StringIO(), io.StringIO()
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    rc = cli.main(
+                        [
+                            host_cmd,
+                            "run",
+                            "all",
+                            "-p",
+                            "high",
+                            "--repo",
+                            str(repo),
+                            "--run-id",
+                            run_id,
+                            "--prepare-only",
+                        ]
+                    )
+                self.assertEqual(rc, 0, f"{host_cmd}: {err.getvalue()}")
+                state = json.loads(
+                    (
+                        repo / ".aw" / "records" / "runs" / run_id / "state.json"
+                    ).read_text(encoding="utf-8")
+                )
+                self.assertCountEqual(
+                    [item["id6"] for item in state["queue"]], ["hi0001", "hr0003"]
+                )
+                self.assertEqual(
+                    state["options"].get("selector_filter"), {"priorities": ["high"]}
+                )
+
+            out_r, err_r = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(out_r), contextlib.redirect_stderr(err_r):
+                rc_r = cli.main(
+                    [
+                        "oc",
+                        "review",
+                        "-p",
+                        "high",
+                        "--repo",
+                        str(repo),
+                        "--run-id",
+                        "run-cli-oc-rev-high",
+                        "--prepare-only",
+                    ]
+                )
+            self.assertEqual(rc_r, 0, err_r.getvalue())
+            state_r = json.loads(
+                (
+                    repo
+                    / ".aw"
+                    / "records"
+                    / "runs"
+                    / "run-cli-oc-rev-high"
+                    / "state.json"
+                ).read_text(encoding="utf-8")
+            )
+            self.assertEqual(state_r["selectors"], ["reviews"])
+            self.assertEqual([item["id6"] for item in state_r["queue"]], ["hr0003"])
+            self.assertEqual(
+                state_r["options"].get("selector_filter"), {"priorities": ["high"]}
             )
 
 

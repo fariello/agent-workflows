@@ -1338,9 +1338,10 @@ class RunIdCandidateTests(_DynamicRepoFixture):
         self.assertNotIn("run-snapshot", got)
 
         with tempfile.TemporaryDirectory() as alt_tmp:
-            alt_root = Path(alt_tmp)
+            alt_base = Path(alt_tmp)
+            alt_root = alt_base / "repo"
             (alt_root / ".aw" / "config").mkdir(parents=True)
-            companion_dir = alt_root / "custom_companion"
+            companion_dir = alt_base / "custom_companion"
             custom_runs = companion_dir / "records" / "runs"
             (custom_runs / "run-20260901T120000Z-9").mkdir(parents=True)
             (custom_runs / "analytics").mkdir(parents=True)
@@ -3658,6 +3659,76 @@ class DelegatedAndFlagCompletionTests(unittest.TestCase):
         )
         self.assertNotIn("agy", tree["subcommands"])
         self.assertNotIn("oc", tree["subcommands"])
+
+
+@pytest.mark.core
+class SelectorCompletionTests(unittest.TestCase):
+    """e36q6r E-04 / V-04: selector flags on delegated runners, agy exec without -p,
+    --not-status and runner/selector leaf status completion, renamed flags, and bash script."""
+
+    def test_runner_and_agy_exec_flag_completion(self) -> None:
+        oc_p = completion.complete_query(["aw", "oc", "run", "--p"], 3)
+        self.assertIn("--priority", oc_p)
+        self.assertNotIn("--tree", oc_p)
+        oc_t = completion.complete_query(["aw", "oc", "run", "--t"], 3)
+        self.assertNotIn("--tree", oc_t)
+
+        agy_rev_n = completion.complete_query(["aw", "agy", "review", "--n"], 3)
+        self.assertIn("--not-status", agy_rev_n)
+        self.assertIn("--nsid", agy_rev_n)
+
+        agy_exec = completion.complete_query(["aw", "agy", "exec", "-"], 3)
+        self.assertNotIn("-p", agy_exec)
+        self.assertIn("--prompt", agy_exec)
+
+    def test_status_value_completion_and_agy_exec_exclusion(self) -> None:
+        spec_not_status = completion.complete_query(
+            ["aw", "find", "specs", "--not-status", "i"], 4
+        )
+        self.assertIn("implemented", spec_not_status)
+        self.assertIn("implementing", spec_not_status)
+
+        oc_not_status = completion.complete_query(
+            ["aw", "oc", "run", "--not-status", "a"], 4
+        )
+        self.assertIn("approved", oc_not_status)
+        self.assertIn("active", oc_not_status)
+
+        agy_rev_S = completion.complete_query(["aw", "agy", "review", "-S", "d"], 4)
+        self.assertIn("done", agy_rev_S)
+        self.assertIn("draft", agy_rev_S)
+
+        # `aw agy exec -s` is --session-id, never a status position.
+        self.assertEqual(
+            completion.complete_query(["aw", "agy", "exec", "-s", "a"], 4), []
+        )
+
+        show_not_status = completion.complete_query(
+            ["aw", "show", "--not-status", "a"], 3
+        )
+        self.assertIn("approved", show_not_status)
+        self.assertIn("active", show_not_status)
+
+        group_plans_s = completion.complete_query(
+            ["aw", "group", "plans", "-s", "a"], 4
+        )
+        self.assertIn("approved", group_plans_s)
+
+    def test_renamed_flags_and_bash_oc_run_selector_completion(self) -> None:
+        self.assertIn("--paths", completion.complete_query(["aw", "find", "--pa"], 2))
+        att_de = completion.complete_query(["aw", "att", "--de"], 2)
+        self.assertIn("--desc", att_de)
+        self.assertIn("--details", att_de)
+        self.assertIn(
+            "--new-date", completion.complete_query(["aw", "group", "--new"], 2)
+        )
+
+        bash_script = completion.generate_bash_completion()
+        self.assertIn("--priority", bash_script)
+        if _BASH:
+            got_bash = _drive_bash_completion(bash_script, ["aw", "oc", "run", "--p"])
+            self.assertIn("--priority", got_bash)
+            self.assertNotIn("--tree", got_bash)
 
 
 if __name__ == "__main__":

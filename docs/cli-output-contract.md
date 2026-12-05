@@ -597,3 +597,90 @@ These two commands verify and repair artifact metadata mirrors through the metad
   - **Exit codes**: `0` on clean preview, applied repair, or no-op; `2` (`cannot-run`) on invalid
     `id6`, missing project records root, unknown artifact, corrupt log or journal, missing recovery
     source, unreconcilable diverged tail, or diverged tail without `--confirm`.
+
+## 16. Artifact Selector Flags
+
+Artifact-selecting commands share one include/exclude filter surface defined in
+`agent_workflows/selectors.py` (`add_selector_args`, `parse_selector_namespace`, and
+`filter_records`, spec `ogd2nv` Section 1). Every flag is repeatable and accepts comma-separated
+values.
+
+### 16.1 Uniform Flag Matrix
+
+| Dimension | Include (canonical) | Include aliases | Exclude (canonical) | Exclude aliases (hidden in `--help`) |
+| --- | --- | --- | --- | --- |
+| Type / tree | `-t`, `--type`, `--tree` | none | `-T`, `--not-type` | `--type-not` |
+| Status / attention class | `-s`, `--status` | none | `-S`, `--not-status` | `--status-not` |
+| Priority | `-p`, `--priority` | none | `-P`, `--not-priority` | `--priority-not` |
+| Readiness | `-r`, `--readiness` | none | `-R`, `--not-readiness` | `--readiness-not` |
+| Set ID | `--set-id`, `--sid` | `--set` (non-authoring commands), `-sid` (hidden) | `--not-set-id`, `--nsid` | `--set-id-not`, `-nsid` |
+| Filename date (`YYYYMMDD`) | `-d`, `--date` | none | `-D`, `--not-date` | `--date-not` |
+| Modified time | `--modified-time`, `--mtime` | `-mtime` (hidden) | `--not-modified-time`, `--not-mtime` | `--mtime-not`, `-nmtime` |
+| Created time | `--created-time`, `--ctime` | `-ctime` (hidden) | `--not-created-time`, `--not-ctime` | `--ctime-not`, `-nctime` |
+
+### 16.2 Date and Timestamp Expression Grammar
+
+Filename-date filters (`-d`/`--date`, `-D`/`--not-date`) match the leading `YYYYMMDD` date in an
+artifact filename. Timestamp filters (`--modified-time`/`--mtime`, `--created-time`/`--ctime`, and
+their negations) match durable git history timestamps (following renames in a single batched git
+pass) with filesystem `stat()` fallback for uncommitted, untracked, or non-git files. `aw att
+--order-by mtime` and `--order-by ctime` use the same timestamp helper.
+
+Accepted expression forms:
+
+| Form | Example | Applies to | Meaning |
+| --- | --- | --- | --- |
+| Exact date | `20261122` or `2026-11-22` | date, mtime, ctime | Single calendar day |
+| Year or month prefix | `2026` or `202611` | date, mtime, ctime | Entire calendar year or month |
+| Closed range | `20261101..20261130` | date, mtime, ctime | Inclusive calendar-day range |
+| Open range | `20261101..` or `..20261101` | date, mtime, ctime | From start date onward, or up to end date |
+| Comparator | `>=20261101`, `<=20261130`, `>20261101`, `<20261130` | date, mtime, ctime | Calendar-day bound (quote `<` and `>` in shells) |
+| Relative window | `7d`, `24h`, `30m` | mtime, ctime only | Last `N` days (`d`), hours (`h`), or minutes (`m`; `m` always means minutes) |
+
+An invalid expression or a relative window passed to `--date` exits `2` and names the offending
+token verbatim.
+
+### 16.3 Evaluation Semantics
+
+- Filters combine with logical **AND** across dimensions and logical **OR** within one dimension.
+- Any matching exclusion removes the artifact even if an include filter also matched it.
+- For filename-date, modified-time, and created-time filters, an artifact that lacks a value on
+  that dimension does not match an include filter and is not excluded by an exclude filter.
+- When no selector flag is supplied, `filter_records` performs no extra metadata reads and no git
+  timestamp pass.
+
+### 16.4 Command Coverage, Exceptions, Renamed Flags, and Exemptions
+
+Commands carrying the selector flags: `aw att`/`next`, `aw find`, `aw search`, `aw partition`,
+`aw show`, `aw set`, `aw group`, `aw rename`, `aw archive`, `aw index`, `aw ipd board`,
+`aw oc run`/`review`, and `aw agy run`/`review`.
+
+Per-command exceptions:
+
+- `aw partition`: keeps its single-tree `-t`/`--type`/`--tree` option and offers no `-T` /
+  `--not-type` because one partition run schedules one tree.
+- `aw ipd board`: spans plans only and offers no `-t`/`--type`/`--tree` or `-T`/`--not-type`.
+- `aw oc run`/`review` and `aw agy run`/`review`: accept every selector dimension except type,
+  keeping the runner's own repeatable `--type` (`ipd`, `spec`, `backlog`, `prompt`, `research`,
+  `release`, `walkthrough`, spec `25kzda` Section 2.1) and offering no `-t`, `--tree`, `-T`, or
+  `--not-type`. Selector flags narrow the expanded queue selection; `--with-dependencies` may still
+  add prerequisites outside the filter. Active filters freeze into `state.json` under
+  `options.selector_filter` and are refused on `resume`.
+- `aw index`: accepts selector flags and ignores them with an informational notice directing the
+  user to `aw find`.
+
+Renamed flags that previously collided with selector short or date flags:
+
+- `aw att` / `aw next`: `-d` moved to `--details` / `--desc` (hidden alias `-desc`).
+- `aw find`: `-p` moved to `--paths`.
+- `aw search`: `-p` moved to `--paths` and `-S` moved to `--short`.
+- `aw specs set` / `aw spec set`: write-override `--date` renamed to `--history-date` (also added
+  to top-level `aw set`; both refuse under `metadata_schema: 2`).
+- `aw group` and `aw rename`: mutation filename-date flag `--date` renamed to `--new-date`.
+- `aw agy exec`: inline prompt `-p` moved to `--prompt`.
+
+Exempt non-artifact operational commands (keep their existing short flags):
+
+- `aw runs` (`-s` for `--short`, `-S` for `--summary-only`).
+- `aw runners` (`-t` for `--tree`).
+- `pwatch` (`-r`, `-R`, `-d`).

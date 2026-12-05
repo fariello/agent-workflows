@@ -6475,3 +6475,216 @@ class ReviewSequenceIncompleteStatusRestoreTests(unittest.TestCase):
                     after.replace("status: to-review", "status: reviewed", 1),
                     before,
                 )
+
+
+@pytest.mark.core
+class SelectorQueueFilterTests(unittest.TestCase):
+    """e36q6r E-01 / V-01: runner_shared queue-filter seam narrows expanded selection and freezes selector_filter."""
+
+    def _make_repo(self, root: pathlib.Path) -> pathlib.Path:
+        import subprocess
+
+        repo = copy_template_repo(root / "repo")
+        (repo / ".gitignore").write_text(
+            ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
+        )
+        cfg_dir = repo / ".aw" / "config"
+        cfg_dir.mkdir(parents=True, exist_ok=True)
+        (cfg_dir / "project.json").write_text(
+            json.dumps({"metadata_schema": 2}, indent=2) + "\n", encoding="utf-8"
+        )
+        rb = RecordBuilder(repo)
+        rb.plan(
+            id6="hi2601",
+            title="High Demo 2026",
+            when="2026-11-22",
+            set_name="demo",
+            order=1,
+            status="approved",
+            priority="high",
+            readiness="go-pending-approval",
+            approval="2026-11-22, recorded via aw ipd set: status set to approved",
+        )
+        rb.plan(
+            id6="lo2602",
+            title="Low Other 2026",
+            when="2026-11-22",
+            set_name="other",
+            order=1,
+            status="approved",
+            priority="low",
+            readiness="go-pending-approval",
+            approval="2026-11-22, recorded via aw ipd set: status set to approved",
+        )
+        rb.plan(
+            id6="me2503",
+            title="Medium Demo 2025",
+            when="2025-10-15",
+            set_name="demo",
+            order=2,
+            status="approved",
+            priority="medium",
+            readiness="go-pending-approval",
+            approval="2025-10-15, recorded via aw ipd set: status set to approved",
+        )
+        rb.plan(
+            id6="rv2604",
+            title="Review Low Plan",
+            when="2026-11-22",
+            set_name="other",
+            order=2,
+            status="to-review",
+            priority="low",
+        )
+        rb.spec(
+            id6="sp2605",
+            title="Reviewable Spec",
+            when="2026-11-22",
+            set_name="demo",
+            order=1,
+            status="to-review",
+        )
+        subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+        subprocess.run(["git", "commit", "-qm", "seed"], cwd=repo, check=True)
+        return repo
+
+    def _run_prepare(
+        self, repo: pathlib.Path, argv: list[str], *, run_id: str
+    ) -> tuple[int, str, str, dict[str, Any] | None]:
+        out = io.StringIO()
+        err = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = oc_runipd.main(
+                [*argv, "--repo", str(repo), "--run-id", run_id, "--prepare-only"]
+            )
+        state_file = repo / ".aw" / "records" / "runs" / run_id / "state.json"
+        state = (
+            json.loads(state_file.read_text(encoding="utf-8"))
+            if state_file.is_file()
+            else None
+        )
+        return rc, out.getvalue(), err.getvalue(), state
+
+    def test_priority_include_and_exclude(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = self._make_repo(pathlib.Path(tmp))
+            rc, _out, err, state = self._run_prepare(
+                repo, ["all", "-p", "high"], run_id="run-p-high"
+            )
+            self.assertEqual(rc, 0, err)
+            assert state is not None
+            self.assertEqual([item["id6"] for item in state["queue"]], ["hi2601"])
+            self.assertEqual(
+                state["options"].get("selector_filter"), {"priorities": ["high"]}
+            )
+
+            rc2, _out2, err2, state2 = self._run_prepare(
+                repo, ["all", "-P", "high"], run_id="run-P-high"
+            )
+            self.assertEqual(rc2, 0, err2)
+            assert state2 is not None
+            q_ids = [item["id6"] for item in state2["queue"]]
+            self.assertNotIn("hi2601", q_ids)
+            self.assertCountEqual(q_ids, ["lo2602", "me2503", "rv2604"])
+            self.assertEqual(
+                state2["options"].get("selector_filter"), {"not_priorities": ["high"]}
+            )
+
+    def test_set_id_include_and_exclude(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = self._make_repo(pathlib.Path(tmp))
+            rc, _out, err, state = self._run_prepare(
+                repo, ["all", "--sid", "demo"], run_id="run-sid-demo"
+            )
+            self.assertEqual(rc, 0, err)
+            assert state is not None
+            self.assertCountEqual(
+                [item["id6"] for item in state["queue"]], ["hi2601", "me2503"]
+            )
+            self.assertEqual(
+                state["options"].get("selector_filter"), {"set_ids": ["demo"]}
+            )
+
+            rc2, _out2, err2, state2 = self._run_prepare(
+                repo, ["all", "--nsid", "demo"], run_id="run-nsid-demo"
+            )
+            self.assertEqual(rc2, 0, err2)
+            assert state2 is not None
+            self.assertCountEqual(
+                [item["id6"] for item in state2["queue"]], ["lo2602", "rv2604"]
+            )
+            self.assertEqual(
+                state2["options"].get("selector_filter"), {"not_set_ids": ["demo"]}
+            )
+
+    def test_date_filter_and_json_serialization(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = self._make_repo(pathlib.Path(tmp))
+            rc, _out, err, state = self._run_prepare(
+                repo, ["all", "-d", "2026"], run_id="run-d-2026"
+            )
+            self.assertEqual(rc, 0, err)
+            assert state is not None
+            q_ids = [item["id6"] for item in state["queue"]]
+            self.assertCountEqual(q_ids, ["hi2601", "lo2602", "rv2604"])
+            self.assertNotIn("me2503", q_ids)
+            self.assertEqual(
+                state["options"].get("selector_filter"), {"dates": ["2026"]}
+            )
+
+    def test_empty_filter_results_and_bad_expression(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = self._make_repo(pathlib.Path(tmp))
+            rc, _out, err, state = self._run_prepare(
+                repo, ["all", "-p", "high", "--sid", "other"], run_id="run-empty-all"
+            )
+            self.assertEqual(rc, 2)
+            self.assertIsNone(state)
+            self.assertFalse(
+                (repo / ".aw" / "records" / "runs" / "run-empty-all").exists()
+            )
+            self.assertIn("priorities=high", err)
+            self.assertIn("set_ids=other", err)
+
+            rc_rev, _out_rev, err_rev, state_rev = self._run_prepare(
+                repo, ["reviews", "-p", "high"], run_id="run-empty-rev"
+            )
+            self.assertEqual(rc_rev, 0, err_rev)
+            self.assertIsNone(state_rev)
+            self.assertFalse(
+                (repo / ".aw" / "records" / "runs" / "run-empty-rev").exists()
+            )
+
+            rc_bad, _out_bad, err_bad, state_bad = self._run_prepare(
+                repo, ["all", "--mtime", "7x"], run_id="run-bad-mtime"
+            )
+            self.assertEqual(rc_bad, 2)
+            self.assertIsNone(state_bad)
+            self.assertFalse(
+                (repo / ".aw" / "records" / "runs" / "run-bad-mtime").exists()
+            )
+            self.assertIn("7x", err_bad)
+
+    def test_type_flag_does_not_leak_and_unfiltered_run_has_no_selector_filter(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = self._make_repo(pathlib.Path(tmp))
+            rc_spec, _out_spec, err_spec, state_spec = self._run_prepare(
+                repo, ["reviews", "--type", "spec"], run_id="run-rev-spec"
+            )
+            self.assertEqual(rc_spec, 0, err_spec)
+            assert state_spec is not None
+            self.assertEqual([item["id6"] for item in state_spec["queue"]], ["sp2605"])
+            self.assertNotIn("selector_filter", state_spec["options"])
+
+            rc_all, _out_all, err_all, state_all = self._run_prepare(
+                repo, ["all"], run_id="run-unfiltered"
+            )
+            self.assertEqual(rc_all, 0, err_all)
+            assert state_all is not None
+            self.assertCountEqual(
+                [item["id6"] for item in state_all["queue"]],
+                ["hi2601", "lo2602", "me2503", "rv2604"],
+            )
+            self.assertNotIn("selector_filter", state_all["options"])
