@@ -859,6 +859,25 @@ def _generate_one_setid(
     )
 
 
+def replaced_id_sets_from_rename_map(
+    rename_map: Optional[Mapping[str, str]],
+) -> Dict[str, str]:
+    """Return ``{old_id6_set: new_set}`` for clustered records whose id6 SetID was replaced."""
+    out: Dict[str, str] = {}
+    if not rename_map:
+        return out
+    for old_rel, new_rel in rename_map.items():
+        m_old = artifact_naming.parse_clustered_prefix(Path(old_rel).name)
+        m_new = artifact_naming.parse_clustered_prefix(Path(new_rel).name)
+        if m_old is None or m_new is None:
+            continue
+        old_set = m_old.group("set")
+        new_set = m_new.group("set")
+        if old_set != new_set and artifact_core.is_valid_id6(old_set):
+            out[old_set] = new_set
+    return out
+
+
 def build_rename_map(
     repo: Union[str, Path],
     journal: Optional[Union[Dict[str, Any], str, Path]] = None,
@@ -891,8 +910,7 @@ def build_rename_map(
     # First pass: index all existing record id6s, existing SetIDs, and unmapped plan (set, order) pairs.
     other_ids_by_id: Dict[str, List[str]] = {}
     existing_set_ids: Set[str] = set()
-    set_usage_counts: Dict[str, int] = {}
-    self_setid_candidates: List[Tuple[Path, str, str]] = []
+    clustered_records: List[Tuple[Path, str, str, str, Optional[str]]] = []
     rename_targets: List[Tuple[Path, str]] = []
     unmapped_plan_pairs: Dict[Tuple[str, int], List[str]] = {}
 
@@ -913,16 +931,8 @@ def build_rename_map(
             rename_targets.append((path, rel_path))
             if infile_id is not None:
                 other_ids_by_id.setdefault(infile_id, []).append(rel_path)
-            decl_set = _parse_terse_set(fields.get("Set") or fields.get("set"))
-            if decl_set:
-                k = artifact_core.kebab(decl_set)
-                set_usage_counts[k] = set_usage_counts.get(k, 0) + 1
         elif infile_id is None and fname_id is None:
             rename_targets.append((path, rel_path))
-            decl_set = _parse_terse_set(fields.get("Set") or fields.get("set"))
-            if decl_set:
-                k = artifact_core.kebab(decl_set)
-                set_usage_counts[k] = set_usage_counts.get(k, 0) + 1
         else:
             rec_id = infile_id or fname_id
             if rec_id is not None:
@@ -938,17 +948,11 @@ def build_rename_map(
             if m_pfx and terse_set is None:
                 terse_set = m_pfx.group("set")
             if terse_set is not None:
-                k = artifact_core.kebab(terse_set)
-                existing_set_ids.add(k)
-                set_usage_counts[k] = set_usage_counts.get(k, 0) + 1
-            if (
-                llm_active
-                and rec_id is not None
-                and m_pfx is not None
-                and m_pfx.group("set") == rec_id
-                and (decl_set is None or decl_set == rec_id)
-            ):
-                self_setid_candidates.append((path, rel_path, rec_id))
+                existing_set_ids.add(artifact_core.kebab(terse_set))
+            if llm_active and rec_id is not None and m_pfx is not None:
+                clustered_records.append(
+                    (path, rel_path, rec_id, m_pfx.group("set"), decl_set)
+                )
             if rel_path.startswith("plans/"):
                 raw_ord = fields.get("Order") or fields.get("order")
                 order_nn: Optional[int] = None
@@ -965,17 +969,21 @@ def build_rename_map(
                         rel_path
                     )
 
-    self_setid_paths: Set[str] = set()
-    if llm_active and self_setid_candidates:
-        for cand_path, cand_rel, cand_id in self_setid_candidates:
-            norm_id = artifact_core.kebab(cand_id)
-            if set_usage_counts.get(norm_id, 0) <= 1:
+    all_known_ids: Set[str] = set(other_ids_by_id.keys()) | set(journal_minted.values())
+
+    # When LLM SetID generation is active, replace any SetID that equals a known artifact id6
+    # across the ENTIRE group (singleton specs/backlogs AND multi-file backlog+plan+review Sets).
+    id_set_path_to_old_set: Dict[str, str] = {}
+    if llm_active and clustered_records:
+        for cand_path, cand_rel, _cand_id, pfx_set, decl_set in clustered_records:
+            if pfx_set in all_known_ids and (decl_set is None or decl_set == pfx_set):
                 rename_targets.append((cand_path, cand_rel))
-                self_setid_paths.add(cand_rel)
-                existing_set_ids.discard(norm_id)
+                id_set_path_to_old_set[cand_rel] = pfx_set
+                norm_old = artifact_core.kebab(pfx_set)
+                existing_set_ids.discard(norm_old)
                 if cand_rel.startswith("plans/"):
                     for pair_key in list(unmapped_plan_pairs.keys()):
-                        if pair_key[0] == norm_id:
+                        if pair_key[0] == norm_old:
                             unmapped_plan_pairs[pair_key] = [
                                 p
                                 for p in unmapped_plan_pairs[pair_key]
@@ -989,7 +997,7 @@ def build_rename_map(
         if len(paths) > 1:
             unmapped_duplicates.append((pair, tuple(sorted(paths))))
 
-    # Second pass: stage every legacy-name and id-less record, resolve missing SetIDs
+    # Second pass: stage every legacy-name, id-less, and id6-as-SetID record, resolve missing SetIDs
     # (via OpenAI-compatible LLM up to 4 in parallel when configured), then assemble entries.
     entries: List[RenameEntry] = []
     minted_in_pass: Set[str] = set()
@@ -1006,20 +1014,21 @@ def build_rename_map(
     new_journal_set_ids: Dict[str, str] = {}
     by_old_name: Dict[str, List[str]] = {}
     mapped_id_owners: Dict[str, List[str]] = {}
-
-    all_known_ids: Set[str] = set(other_ids_by_id.keys()) | set(journal_minted.values())
     global_pool: Optional[Set[str]] = None
 
     staged: List[Dict[str, Any]] = []
     for path, rel_path in rename_targets:
         is_research = _is_research_rel(rel_path)
-        is_self_setid = rel_path in self_setid_paths
+        old_id_set = id_set_path_to_old_set.get(rel_path)
+        is_clustered_id_set = old_id_set is not None
         m_leg = artifact_naming._LEGACY_TIMESTAMP_RE.match(path.name)
         m_clu_self = (
-            artifact_naming.parse_clustered(path.name) if is_self_setid else None
+            artifact_naming.parse_clustered(path.name) if is_clustered_id_set else None
         )
         m_pfx_self = (
-            artifact_naming.parse_clustered_prefix(path.name) if is_self_setid else None
+            artifact_naming.parse_clustered_prefix(path.name)
+            if is_clustered_id_set
+            else None
         )
         if m_leg is not None:
             facet = m_leg.group("facet")
@@ -1109,10 +1118,15 @@ def build_rename_map(
 
         terse_set = (
             None
-            if is_self_setid
+            if is_clustered_id_set
             else _parse_terse_set(fields.get("Set") or fields.get("set"))
         )
-        if terse_set and terse_set == id6 and llm_active:
+        if (
+            terse_set
+            and llm_active
+            and (terse_set == id6 or terse_set in all_known_ids)
+        ):
+            old_id_set = terse_set
             terse_set = None
         if terse_set:
             existing_set_ids.add(artifact_core.kebab(terse_set))
@@ -1127,7 +1141,8 @@ def build_rename_map(
                 "path": path,
                 "rel_path": rel_path,
                 "is_research": is_research,
-                "is_self_setid": is_self_setid,
+                "is_clustered_id_set": is_clustered_id_set,
+                "old_id_set": old_id_set,
                 "m_pfx_self": m_pfx_self,
                 "date_str": date_str,
                 "slug_str": slug_str,
@@ -1142,12 +1157,40 @@ def build_rename_map(
         )
 
     # Resolve missing SetIDs via LLM (up to 4 in parallel) when configured or injected.
-    need_gen = [
-        item
-        for item in staged
-        if not item["terse_set"] and item["rel_path"] not in journal_set_ids
-    ]
-    if need_gen:
+    # Records sharing the same old_id_set share ONE generated mnemonic SetID.
+    id_set_groups: Dict[str, List[Dict[str, Any]]] = {}
+    ungrouped_need_gen: List[Dict[str, Any]] = []
+    for item in staged:
+        if item["terse_set"]:
+            continue
+        if item["old_id_set"] is not None:
+            id_set_groups.setdefault(item["old_id_set"], []).append(item)
+        elif item["rel_path"] not in journal_set_ids:
+            ungrouped_need_gen.append(item)
+
+    group_reps_to_gen: List[Tuple[str, Dict[str, Any]]] = []
+    for old_sid, members in sorted(id_set_groups.items()):
+        cached_gid = next(
+            (
+                journal_set_ids[m["rel_path"]]
+                for m in members
+                if m["rel_path"] in journal_set_ids
+            ),
+            None,
+        )
+        if cached_gid is not None:
+            for m in members:
+                if m["rel_path"] not in journal_set_ids:
+                    new_journal_set_ids[m["rel_path"]] = cached_gid
+            continue
+        rep = next((m for m in members if m["id6"] == old_sid), members[0])
+        group_reps_to_gen.append((old_sid, rep))
+
+    gen_items: List[Tuple[Optional[str], Dict[str, Any]]] = [
+        (None, item) for item in ungrouped_need_gen
+    ] + [(old_sid, rep) for old_sid, rep in group_reps_to_gen]
+
+    if gen_items:
         eff_chat_fn = setid_chat_fn
         eff_workers = (
             max(1, min(_SETID_MAX_WORKERS, setid_max_workers))
@@ -1177,7 +1220,10 @@ def build_rename_map(
             claim_lock = threading.Lock()
             artifact_id_snapshot = set(all_known_ids)
 
-            def _gen_task(item: Dict[str, Any]) -> Tuple[str, str]:
+            def _gen_task(
+                pair: Tuple[Optional[str], Dict[str, Any]],
+            ) -> Tuple[Optional[str], str, str]:
+                old_sid, item = pair
                 assert eff_chat_fn is not None
                 gen_id = _generate_one_setid(
                     rel_path=item["rel_path"],
@@ -1189,23 +1235,30 @@ def build_rename_map(
                     lock=claim_lock,
                     chat_fn=eff_chat_fn,
                 )
-                return item["rel_path"], gen_id
+                return old_sid, item["rel_path"], gen_id
 
-            if eff_workers <= 1 or len(need_gen) == 1:
-                for item in need_gen:
-                    rpath, gid = _gen_task(item)
-                    new_journal_set_ids[rpath] = gid
+            results: List[Tuple[Optional[str], str, str]] = []
+            if eff_workers <= 1 or len(gen_items) == 1:
+                for pair in gen_items:
+                    results.append(_gen_task(pair))
             else:
                 with ThreadPoolExecutor(max_workers=eff_workers) as pool:
-                    for rpath, gid in pool.map(_gen_task, need_gen):
-                        new_journal_set_ids[rpath] = gid
+                    results.extend(pool.map(_gen_task, gen_items))
 
-    renamed_self_setids: Dict[str, str] = {}
+            for old_sid, rpath, gid in results:
+                if old_sid is not None:
+                    for m in id_set_groups[old_sid]:
+                        new_journal_set_ids[m["rel_path"]] = gid
+                else:
+                    new_journal_set_ids[rpath] = gid
+
+    replaced_id_sets: Dict[str, str] = {}
     for item in staged:
         path = item["path"]
         rel_path = item["rel_path"]
         is_research = item["is_research"]
-        is_self_setid = item["is_self_setid"]
+        is_clustered_id_set = item["is_clustered_id_set"]
+        old_id_set = item["old_id_set"]
         m_pfx_self = item["m_pfx_self"]
         date_str = item["date_str"]
         slug_str = item["slug_str"]
@@ -1220,10 +1273,11 @@ def build_rename_map(
             terse_set
             or journal_set_ids.get(rel_path)
             or new_journal_set_ids.get(rel_path)
+            or old_id_set
             or id6
         )
 
-        if is_self_setid and m_pfx_self is not None:
+        if is_clustered_id_set and m_pfx_self is not None:
             tail = path.name[m_pfx_self.end() :]
             nn_str = m_pfx_self.group("nn")
             new_name = f"{date_str}-{artifact_core.kebab(set_id)}-{nn_str}-{id6}-{tail}"
@@ -1251,10 +1305,10 @@ def build_rename_map(
         new_rel = (
             new_name if parent_rel == Path(".") else (parent_rel / new_name).as_posix()
         )
-        if is_self_setid and new_rel == rel_path:
+        if is_clustered_id_set and new_rel == rel_path:
             continue
-        if is_self_setid and artifact_core.kebab(set_id) != id6:
-            renamed_self_setids[id6] = artifact_core.kebab(set_id)
+        if old_id_set is not None and artifact_core.kebab(set_id) != old_id_set:
+            replaced_id_sets[old_id_set] = artifact_core.kebab(set_id)
         record_type = _record_type_from_rel(rel_path, facet)
 
         by_old_name.setdefault(path.name, []).append(rel_path)
@@ -1275,16 +1329,17 @@ def build_rename_map(
             )
         )
 
-    # Keep paired review filenames aligned when a subject's self-setid was replaced.
-    if renamed_self_setids and (records_root / "reviews").is_dir():
+    # Keep paired review filenames aligned when any id6-as-SetID was replaced.
+    if replaced_id_sets and (records_root / "reviews").is_dir():
         for rev_path in sorted((records_root / "reviews").rglob("*.review.md")):
             m_rev = artifact_naming.parse_clustered_prefix(rev_path.name)
             if m_rev is None:
                 continue
-            rev_id = m_rev.group("id6")
-            new_set = renamed_self_setids.get(rev_id)
-            if not new_set or m_rev.group("set") != rev_id:
+            rev_set = m_rev.group("set")
+            new_set = replaced_id_sets.get(rev_set)
+            if not new_set or new_set == rev_set:
                 continue
+            rev_id = m_rev.group("id6")
             rev_rel = _rel_posix(rev_path, records_root)
             rev_tail = rev_path.name[m_rev.end() :]
             rev_new_name = f"{m_rev.group('date')}-{new_set}-{m_rev.group('nn')}-{rev_id}-{rev_tail}"

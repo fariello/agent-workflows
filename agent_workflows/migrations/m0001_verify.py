@@ -717,6 +717,7 @@ def verify_round_trip(
     reverse_rename = {
         new_rel: old_rel for old_rel, new_rel in (rename_map or {}).items()
     }
+    replaced_id_sets = m0001_renames.replaced_id_sets_from_rename_map(rename_map)
     renamed_new_rels = set(reverse_rename.keys())
 
     preexisting_dup_pairs: Set[Tuple[str, int]] = set()
@@ -925,7 +926,8 @@ def verify_round_trip(
             target_field = dest.target
             if key in ("Set", "set", "setid"):
                 terse = m0001_renames._parse_terse_set(str(val))
-                if terse and state.fields.get("set") != terse:
+                expected_set = replaced_id_sets.get(terse, terse) if terse else terse
+                if expected_set and state.fields.get("set") != expected_set:
                     m_pfx = artifact_naming.parse_clustered_prefix(Path(rel_path).name)
                     renamed_set = m_pfx.group("set") if m_pfx is not None else None
                     if not (
@@ -934,7 +936,7 @@ def verify_round_trip(
                         and state.fields.get("set") == renamed_set
                     ):
                         errors.append(
-                            f"Field 'set' mismatch for {rel_path}: {state.fields.get('set')!r} != {terse!r}"
+                            f"Field 'set' mismatch for {rel_path}: {state.fields.get('set')!r} != {expected_set!r}"
                         )
             elif key in ("Order", "order"):
                 s_val = str(val).strip()
@@ -978,7 +980,8 @@ def verify_round_trip(
                     errors.append(f"scope_paths mismatch for {rel_path}")
             elif key == "Graduated-To":
                 gt_list = artifact_meta.parse_graduated_to(val)
-                if gt_list and state.fields.get("graduated_to") != gt_list:
+                expected_gt = [replaced_id_sets.get(e, e) for e in gt_list]
+                if expected_gt and state.fields.get("graduated_to") != expected_gt:
                     errors.append(f"graduated_to mismatch for {rel_path}")
             elif key in ("topic", "consumed-by"):
                 lst = m0001_convert._coerce_list_value(val, split_commas=True)

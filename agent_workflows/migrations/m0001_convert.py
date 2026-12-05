@@ -1327,6 +1327,7 @@ def build_record_log(
     art_row: Optional[Mapping[str, Any]] = None,
     mint_pool: Optional[Set[str]] = None,
     no_leak_gate: bool = False,
+    replaced_id_sets: Optional[Mapping[str, str]] = None,
 ) -> Tuple[str, str, List[Dict[str, Any]], Dict[str, Any]]:
     """Build the migrated event log (``append`` 0) for one record.
 
@@ -1448,9 +1449,15 @@ def build_record_log(
         target_field = dest.target
         if key in ("Set", "set", "setid"):
             terse = m0001_renames._parse_terse_set(str(val))
-            if terse and not (
-                terse == id6 and art_row.get("set_id") and str(art_row["set_id"]) != id6
-            ):
+            if terse:
+                if replaced_id_sets and terse in replaced_id_sets:
+                    terse = replaced_id_sets[terse]
+                elif (
+                    terse == id6
+                    and art_row.get("set_id")
+                    and str(art_row["set_id"]) != id6
+                ):
+                    terse = str(art_row["set_id"])
                 fields["set"] = terse
             continue
         if key in ("Order", "order"):
@@ -1496,6 +1503,8 @@ def build_record_log(
         if key == "Graduated-To":
             gt_list = artifact_meta.parse_graduated_to(val)
             if gt_list:
+                if replaced_id_sets:
+                    gt_list = [replaced_id_sets.get(e, e) for e in gt_list]
                 fields["graduated_to"] = gt_list
             continue
         if key in ("topic", "consumed-by"):
@@ -2109,6 +2118,7 @@ def convert_records(
     reverse_rename = {
         new_rel: old_rel for old_rel, new_rel in (rename_map or {}).items()
     }
+    replaced_id_sets = m0001_renames.replaced_id_sets_from_rename_map(rename_map)
     at_ts = migration_at or _utc_now_rfc3339()
     resolved_repo = (
         Path(repo_root)
@@ -2176,6 +2186,7 @@ def convert_records(
             art_row=art_probe,
             mint_pool=mint_pool,
             no_leak_gate=no_leak_gate,
+            replaced_id_sets=replaced_id_sets,
         )
         if id6 in seen_id6s:
             raise layout_migration.MigrationError(

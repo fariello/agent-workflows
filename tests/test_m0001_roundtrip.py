@@ -1133,3 +1133,92 @@ def test_roundtrip_accepts_replaced_self_setid_and_nested_candidate_spec_status(
     )
     assert len(cand_files) == 1
     assert "status: draft" in cand_files[0].read_text(encoding="utf-8")
+
+
+def test_roundtrip_replaces_shared_id6_set_across_backlog_plan_review_and_graduated_to(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A backlog+plan+review group sharing the backlog id6 as SetID gets ONE shared mnemonic SetID."""
+    from agent_workflows.migrations import m0001_describe, m0001_renames
+
+    repo = _init_git_repo(tmp_path, monkeypatch, name="shared_id6_set_group")
+    rec = repo / ".aw" / "records"
+    (rec / "backlog" / "done").mkdir(parents=True)
+    (rec / "plans" / "executed").mkdir(parents=True)
+    (rec / "reviews").mkdir(parents=True)
+
+    (
+        rec / "backlog" / "done" / "20261128-xshjlg-01-xshjlg-filter-runs.backlog.md"
+    ).write_text(
+        "# Filter Runs Validation\n\n"
+        "- Id: xshjlg\n"
+        "- Status: done\n"
+        "- Graduated-To: xshjlg\n"
+        "- Set: xshjlg\n\n"
+        "## Problem\nValidate inputs.\n",
+        encoding="utf-8",
+    )
+    (
+        rec
+        / "plans"
+        / "executed"
+        / "20261128-xshjlg-01-5bzyp0-validate-filter-runs.ipd.md"
+    ).write_text(
+        "# IPD: Validate filter runs\n\n"
+        "- Id: 5bzyp0\n"
+        "- Status: executed\n"
+        "- From-Backlog: xshjlg\n"
+        "- Set: xshjlg\n"
+        "- Order: 1\n\n"
+        "## Goal\nBody.\n",
+        encoding="utf-8",
+    )
+    (
+        rec / "reviews" / "20261128-xshjlg-01-5bzyp0-validate-filter-runs.review.md"
+    ).write_text(
+        "# Review\n\n- Subject-Id: 5bzyp0\n- Subject-Type: ipd\n- Verdict: PASS\n",
+        encoding="utf-8",
+    )
+    _commit_all(repo, "seed shared id6 set group")
+
+    llm_calls: list[str] = []
+    orig_build = m0001_renames.build_rename_map
+
+    def _patched_build(r, j=None, **kw):
+        def _fake_chat(messages, _temp):
+            llm_calls.append(messages[1]["content"])
+            return "filterrunsval"
+
+        kw.setdefault("setid_chat_fn", _fake_chat)
+        kw.setdefault("setid_max_workers", 1)
+        return orig_build(r, j, **kw)
+
+    monkeypatch.setattr(m0001_renames, "build_rename_map", _patched_build)
+
+    describer = m0001_describe.Describer(fallback="title")
+    applied = m0001_metadata_v2.run(
+        repo,
+        apply=True,
+        force=True,
+        commit=False,
+        describer=describer,
+        no_leak_gate=True,
+    )
+    assert applied["status"] == "applied"
+    # Only ONE LLM call for the entire group.
+    assert len(llm_calls) == 1
+
+    bl = list((rec / "backlog" / "done").glob("*xshjlg*.backlog.md"))
+    pl = list((rec / "plans" / "executed").glob("*5bzyp0*.ipd.md"))
+    rv = list((rec / "reviews").glob("*5bzyp0*.review.md"))
+    assert len(bl) == 1 and "filterrunsval" in bl[0].name
+    assert len(pl) == 1 and "filterrunsval" in pl[0].name
+    assert len(rv) == 1 and "filterrunsval" in rv[0].name
+
+    bl_fields = _read_jsonl(rec / "meta" / "xshjlg.jsonl")[0]["fields"]
+    pl_fields = _read_jsonl(rec / "meta" / "5bzyp0.jsonl")[0]["fields"]
+    assert bl_fields["set"] == "filterrunsval"
+    assert bl_fields["graduated_to"] == ["filterrunsval"]
+    assert pl_fields["set"] == "filterrunsval"
+    # From-Backlog remains the artifact id6 (not rewritten to the SetID).
+    assert pl_fields["from_backlog"] == "xshjlg"
