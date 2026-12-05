@@ -1230,3 +1230,50 @@ def test_llm_setid_reads_untracked_config_file_and_sends_openai_payload(
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_llm_setid_replaces_singleton_self_setid_paired_review_and_enforces_14_char_cap(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Singleton clustered self-setid specs and paired reviews get <=14-char mnemonic SetIDs."""
+    repo = _init_repo(tmp_path, monkeypatch, name="self_setid_and_cap")
+    rec = repo / ".aw" / "records"
+    specs_dir = rec / "specs" / "approved"
+    reviews_dir = rec / "reviews"
+    specs_dir.mkdir(parents=True)
+    reviews_dir.mkdir(parents=True)
+
+    spec_name = "20261119-5k9274-01-5k9274-deck-dealer-split.spec.md"
+    rev_name = "20261119-5k9274-01-5k9274-deck-dealer-split.review.md"
+    (specs_dir / spec_name).write_text(
+        "# Deck Dealer Split\n\n- Id: 5k9274\n- Status: approved\n- Set: 5k9274\n",
+        encoding="utf-8",
+    )
+    (reviews_dir / rev_name).write_text(
+        "# Review\n\n- Subject-Id: 5k9274\n- Subject-Type: spec\n- Verdict: PASS\n",
+        encoding="utf-8",
+    )
+
+    # First reply is 15 chars (must be rejected under 14-char cap); second is <= 14 chars.
+    def fake_chat(messages: list[dict[str, str]], _temp: float) -> str:
+        if len(messages) == 2:
+            return "fifteencharsset"
+        return "dealersplit"
+
+    rmap = m0001_renames.build_rename_map(
+        repo, {}, setid_chat_fn=fake_chat, setid_max_workers=1
+    )
+    by_old = {e.old_name: e for e in rmap.entries}
+    assert spec_name in by_old
+    assert by_old[spec_name].set_id == "dealersplit"
+    assert by_old[spec_name].id6 == "5k9274"
+    assert by_old[spec_name].minted is False
+    assert (
+        by_old[spec_name].new_name
+        == "20261119-dealersplit-01-5k9274-deck-dealer-split.spec.md"
+    )
+    assert rev_name in by_old
+    assert (
+        by_old[rev_name].new_name
+        == "20261119-dealersplit-01-5k9274-deck-dealer-split.review.md"
+    )

@@ -1177,3 +1177,55 @@ def test_unrecognized_ipd_status_token_preserved_not_legacy_unknown(
     )
     assert events[0]["fields"]["status"] == "superseded-by-x"
     assert events[0]["fields"]["status"] != "legacy/unknown"
+
+
+def test_nested_spec_candidate_falls_back_to_draft_and_coverage_fingerprint_refreshes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Nested specs/candidates/<topic>/<model> defaults to 'draft'; valid IPD coverage stays current."""
+    from agent_workflows.runner_shared import probe_cache_digest
+
+    repo = _init_repo(tmp_path, monkeypatch, name="nested_spec_and_cov_fp")
+    rec = repo / ".aw" / "records"
+
+    cand_dir = rec / "specs" / "candidates" / "deck-arch" / "model.v1-high"
+    cand_dir.mkdir(parents=True)
+    cand_spec = cand_dir / "20261205-deckarch-01-sp0001-storage.spec.md"
+    cand_spec.write_text(
+        "# Deck Architecture Storage\n\n- **Status**: COMPLETE.\n\n## Details\n\nBody.\n",
+        encoding="utf-8",
+    )
+
+    plan_dir = rec / "plans" / "pending"
+    plan_dir.mkdir(parents=True)
+    plan_path = plan_dir / "20261205-demo-00-op0001-orch.ipd.md"
+    base_plan = (
+        "# IPD: Orchestrator\n\n"
+        "- Id: op0001\n"
+        "- Status: approved\n"
+        "- Set: demo\n"
+        "- Order: 0\n"
+        "- Kind: orchestrator\n"
+        "- Coverage: pass\n"
+        "- Coverage-Checked: 2026-12-01 by host-default\n"
+        "- Short-Description: Orchestrate demo.\n\n"
+        "## Child IPDs\n\n| Order | ID | Title |\n|---|---|---|\n| 01 | ch0001 | Child |\n"
+    )
+    pre_fp = probe_cache_digest(base_plan)
+    orig_plan = base_plan.replace(
+        "- Coverage: pass\n",
+        f"- Coverage: pass\n- Coverage-Fingerprint: {pre_fp}\n",
+    )
+    assert probe_cache_digest(orig_plan) == pre_fp
+    plan_path.write_text(orig_plan, encoding="utf-8")
+
+    m0001_convert.convert_records(repo, records_root=rec, repo_root=repo)
+
+    spec_ev = _read_jsonl(rec / "meta" / "sp0001.jsonl")
+    assert spec_ev[0]["fields"]["status"] == "draft"
+
+    plan_ev = _read_jsonl(rec / "meta" / "op0001.jsonl")
+    rewritten_plan = plan_path.read_text(encoding="utf-8")
+    assert plan_ev[0]["fields"]["coverage_fingerprint"] == probe_cache_digest(
+        rewritten_plan
+    )

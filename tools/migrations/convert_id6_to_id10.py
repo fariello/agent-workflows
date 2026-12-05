@@ -309,6 +309,93 @@ def plan_config_update(
     return cfg_path, rendered
 
 
+def _refresh_ipd_coverage_fingerprints(
+    content_edits: list[tuple[Path, str, int]],
+    ipd_text_pairs: dict[Path, tuple[str, str]],
+    records_roots: Sequence[Path],
+) -> None:
+    """Keep current orchestrator coverage fingerprints valid across mechanical id6->id10 edits."""
+    if not ipd_text_pairs:
+        return
+    try:
+        from agent_workflows.runner_shared import probe_cache_digest
+    except Exception:
+        return
+
+    fp_replacements: dict[Path, tuple[str, str]] = {}
+    for ipd_path, (orig_text, upd_text) in ipd_text_pairs.items():
+        m = CLUSTERED_ID_RE.match(ipd_path.name)
+        if not m:
+            continue
+        old_id = m.group(1)
+        old_fp = probe_cache_digest(orig_text)
+        new_fp = probe_cache_digest(upd_text)
+        if old_fp == new_fp:
+            continue
+        for root in records_roots:
+            meta_p = root / "meta" / f"{old_id}.jsonl"
+            if meta_p.is_file():
+                fp_replacements[meta_p] = (old_fp, new_fp)
+                break
+
+    if not fp_replacements:
+        return
+
+    edits_by_path = {p: idx for idx, (p, _, _) in enumerate(content_edits)}
+    for meta_p, (old_fp, new_fp) in fp_replacements.items():
+        if meta_p in edits_by_path:
+            idx = edits_by_path[meta_p]
+            _, meta_text, cnt = content_edits[idx]
+        else:
+            try:
+                meta_text = meta_p.read_text(encoding="utf-8")
+            except OSError:
+                continue
+            idx = -1
+            cnt = 0
+
+        if old_fp not in meta_text:
+            continue
+
+        new_lines: list[str] = []
+        changed = False
+        for line in meta_text.splitlines(keepends=True):
+            raw = line.strip()
+            if not raw:
+                new_lines.append(line)
+                continue
+            try:
+                ev = json.loads(raw)
+            except ValueError:
+                new_lines.append(line)
+                continue
+            ev_changed = False
+            if isinstance(ev, dict):
+                if ev.get("op") == "checkpoint" and isinstance(ev.get("fields"), dict):
+                    if ev["fields"].get("coverage_fingerprint") == old_fp:
+                        ev["fields"]["coverage_fingerprint"] = new_fp
+                        ev_changed = True
+                elif ev.get("op") == "coverage":
+                    if ev.get("coverage_fingerprint") == old_fp:
+                        ev["coverage_fingerprint"] = new_fp
+                        ev_changed = True
+            if ev_changed:
+                changed = True
+                nl = "\n" if line.endswith("\n") else ""
+                new_lines.append(
+                    json.dumps(ev, sort_keys=True, separators=(",", ":")) + nl
+                )
+            else:
+                new_lines.append(line)
+
+        if changed:
+            updated_meta = "".join(new_lines)
+            if idx >= 0:
+                content_edits[idx] = (meta_p, updated_meta, cnt + 1)
+            else:
+                content_edits.append((meta_p, updated_meta, 1))
+
+
 def run_conversion(
     repo: Path,
     *,
@@ -370,6 +457,7 @@ def run_conversion(
     )
 
     content_edits: list[tuple[Path, str, int]] = []
+    ipd_text_pairs: dict[Path, tuple[str, str]] = {}
     renames: list[tuple[Path, Path]] = []
     alpha_outside_hits: dict[str, tuple[int, Path]] = {}
     total_replacements = 0
@@ -390,12 +478,16 @@ def run_conversion(
         updated, count, matched = replace_tokens(original, mapping)
         if count > 0:
             content_edits.append((path, updated, count))
+            if path.name.endswith(".ipd.md") and is_under_any(path, records_roots):
+                ipd_text_pairs[path] = (original, updated)
             total_replacements += count
             if not is_under_any(path, records_roots):
                 for tok in matched:
                     if tok.isalpha():
                         prev_count, prev_path = alpha_outside_hits.get(tok, (0, path))
                         alpha_outside_hits[tok] = (prev_count + 1, prev_path)
+
+    _refresh_ipd_coverage_fingerprints(content_edits, ipd_text_pairs, records_roots)
 
     # Check rename destinations for collisions before touching disk.
     rename_sources = {src for src, _ in renames}

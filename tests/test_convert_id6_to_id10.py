@@ -316,6 +316,115 @@ class TestConvertId6ToId10(unittest.TestCase):
             )
             self.assertEqual(cfg["artifact_ids"]["issuance_mode"], "id10")
 
+    def test_refreshes_current_coverage_fingerprint_but_leaves_stale_fingerprint_untouched(
+        self,
+    ) -> None:
+        from agent_workflows.runner_shared import probe_cache_digest
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            repo = tmp / "covrepo"
+            repo.mkdir()
+            _run_git(repo, "init", "-b", "main")
+            _run_git(repo, "config", "user.email", "test@example.com")
+            _run_git(repo, "config", "user.name", "Test User")
+            (repo / ".aw" / "records" / "meta").mkdir(parents=True)
+            (repo / ".aw" / "records" / "plans" / "pending").mkdir(parents=True)
+
+            cur_plan_text = (
+                "---\nid: ab12cd\nstatus: approved\n---\n"
+                "# Orchestrator\n\nSee child ef34gh.\n"
+            )
+            stale_plan_text = (
+                "---\nid: xy56zw\nstatus: approved\n---\n"
+                "# Stale Orchestrator\n\nSee child ef34gh.\n"
+            )
+            cur_fp = probe_cache_digest(cur_plan_text)
+
+            (
+                repo
+                / ".aw/records/plans/pending/20261201-demo-00-ab12cd-current.ipd.md"
+            ).write_text(cur_plan_text, encoding="utf-8")
+            (repo / ".aw/records/meta/ab12cd.jsonl").write_text(
+                json.dumps(
+                    {
+                        "seq": 0,
+                        "op": "checkpoint",
+                        "fields": {
+                            "id": "ab12cd",
+                            "type": "ipd",
+                            "coverage": "pass",
+                            "coverage_fingerprint": cur_fp,
+                        },
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+
+            (
+                repo / ".aw/records/plans/pending/20261201-stale-00-xy56zw-stale.ipd.md"
+            ).write_text(stale_plan_text, encoding="utf-8")
+            (repo / ".aw/records/meta/xy56zw.jsonl").write_text(
+                json.dumps(
+                    {
+                        "seq": 0,
+                        "op": "checkpoint",
+                        "fields": {
+                            "id": "xy56zw",
+                            "type": "ipd",
+                            "coverage": "pass",
+                            "coverage_fingerprint": "0" * 64,
+                        },
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            (repo / ".aw/records/meta/ef34gh.jsonl").write_text(
+                json.dumps(
+                    {
+                        "seq": 0,
+                        "op": "checkpoint",
+                        "fields": {"id": "ef34gh", "type": "ipd"},
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            _run_git(repo, "add", ".")
+            _run_git(repo, "commit", "-m", "seed orchestrators")
+
+            map_path = tmp / "cov-map.json"
+            proc = _run_script(
+                str(repo), "--apply", "--seed", "19", "--map-out", str(map_path)
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            mapping = json.loads(map_path.read_text(encoding="utf-8"))
+
+            new_cur_id = mapping["ab12cd"]
+            new_cur_text = (
+                repo
+                / f".aw/records/plans/pending/20261201-demo-00-{new_cur_id}-current.ipd.md"
+            ).read_text(encoding="utf-8")
+            new_cur_meta = json.loads(
+                (repo / f".aw/records/meta/{new_cur_id}.jsonl").read_text(
+                    encoding="utf-8"
+                )
+            )
+            self.assertEqual(
+                new_cur_meta["fields"]["coverage_fingerprint"],
+                probe_cache_digest(new_cur_text),
+            )
+
+            new_stale_id = mapping["xy56zw"]
+            new_stale_meta = json.loads(
+                (repo / f".aw/records/meta/{new_stale_id}.jsonl").read_text(
+                    encoding="utf-8"
+                )
+            )
+            self.assertEqual(new_stale_meta["fields"]["coverage_fingerprint"], "0" * 64)
+
 
 if __name__ == "__main__":
     unittest.main()

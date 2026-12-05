@@ -1381,7 +1381,7 @@ def build_record_log(
         if status_tok is not None:
             status = canonical_legacy_status(art_type, status_tok)
         if not status and not is_research:
-            status = record_path.parent.name
+            status = _fallback_status_from_path(art_type, rel_path, record_path)
 
     fields: Dict[str, Any] = {
         "id": id6,
@@ -1448,7 +1448,9 @@ def build_record_log(
         target_field = dest.target
         if key in ("Set", "set", "setid"):
             terse = m0001_renames._parse_terse_set(str(val))
-            if terse:
+            if terse and not (
+                terse == id6 and art_row.get("set_id") and str(art_row["set_id"]) != id6
+            ):
                 fields["set"] = terse
             continue
         if key in ("Order", "order"):
@@ -1691,6 +1693,60 @@ def build_record_log(
         "old_rel": old_rel,
     }
     return id6, art_type, events, parsed_meta
+
+
+_FALLBACK_STATUS_ENUMS: Dict[str, Tuple[frozenset[str], str]] = {
+    "spec": (
+        frozenset(
+            {
+                "draft",
+                "to-review",
+                "reviewed",
+                "approved",
+                "implementing",
+                "implemented",
+                "deferred",
+                "parked",
+                "superseded",
+            }
+        ),
+        "draft",
+    ),
+}
+
+
+def _fallback_status_from_path(art_type: str, rel_path: str, record_path: Path) -> str:
+    """Derive a valid fallback status from directory segments without inventing non-enum names."""
+    spec = _FALLBACK_STATUS_ENUMS.get(art_type)
+    if spec is None:
+        return record_path.parent.name
+    valid, default_status = spec
+    parts = Path(rel_path).parts[1:-1]
+    for seg in reversed(parts):
+        cand = canonical_legacy_status(art_type, seg)
+        if cand in valid:
+            return cand
+    return default_status
+
+
+def _refresh_coverage_fingerprint_if_current(
+    events: List[Dict[str, Any]],
+    orig_text: str,
+    rewritten_text: str,
+) -> None:
+    """Keep a valid pre-migration coverage fingerprint current across mechanical rewrites."""
+    if not events or events[0].get("op") != "checkpoint":
+        return
+    fields = events[0].get("fields")
+    if not isinstance(fields, dict):
+        return
+    stored_fp = str(fields.get("coverage_fingerprint") or "").strip()
+    if not stored_fp:
+        return
+    from agent_workflows.runner_shared import probe_cache_digest
+
+    if stored_fp == probe_cache_digest(orig_text):
+        fields["coverage_fingerprint"] = probe_cache_digest(rewritten_text)
 
 
 def _insert_body_sections(body_text: str, sections: Sequence[Tuple[str, str]]) -> str:
@@ -2118,12 +2174,6 @@ def convert_records(
         if mint_pool is not None:
             mint_pool.add(id6)
 
-        log_rel = f"meta/{id6}.jsonl"
-        log_abs = resolved_records / log_rel
-        log_payload = "".join(artifact_meta.encode_event(ev) for ev in events)
-        artifact_core.atomic_write(log_abs, log_payload)
-        log_files.append(log_rel)
-
         rewritten_text = rewrite_record_file(
             orig_text,
             id6,
@@ -2131,6 +2181,15 @@ def convert_records(
             parsed_meta["status"],
             parsed_meta=parsed_meta,
         )
+        if art_type == "ipd":
+            _refresh_coverage_fingerprint_if_current(events, orig_text, rewritten_text)
+
+        log_rel = f"meta/{id6}.jsonl"
+        log_abs = resolved_records / log_rel
+        log_payload = "".join(artifact_meta.encode_event(ev) for ev in events)
+        artifact_core.atomic_write(log_abs, log_payload)
+        log_files.append(log_rel)
+
         if rewritten_text != orig_text:
             artifact_core.atomic_write(rec_path, rewritten_text)
         rewritten_files.append(rel_path)

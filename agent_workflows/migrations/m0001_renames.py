@@ -597,16 +597,16 @@ def _parse_non_legacy_name_parts(
 
 _SETID_DEFAULT_MODEL = "qwen3.5-9b-vis-auto"
 _SETID_MAX_WORKERS = 4
-_SETID_MAX_CHARS = 15
+_SETID_MAX_CHARS = 14
 _SETID_MAX_ATTEMPTS = 6
 _SETID_PROMPT_MAX_TEXT_CHARS = 16000
-_SETID_TOKEN_RE = re.compile(r"\A[a-z][a-z0-9]{2,14}\Z", re.ASCII)
+_SETID_TOKEN_RE = re.compile(r"\A[a-z][a-z0-9]{2,13}\Z", re.ASCII)
 
 _SETID_SYSTEM_PROMPT = (
     "You generate a short, mnemonic SetID for a software engineering plan, spec, prompt, "
     "research note, or walkthrough.\n"
     "Rules:\n"
-    "- Length: 4 to 14 characters (strictly <= 15 characters).\n"
+    "- Length: 4 to 14 characters (strictly <= 14 characters).\n"
     "- Format: lowercase ASCII letters and digits only, starting with a letter "
     "(e.g. updids, fixrenamebug, netmondash, authzguard). No spaces, hyphens, underscores, "
     "or punctuation.\n"
@@ -732,14 +732,14 @@ def _validate_generated_setid(
     own_id: str,
     existing_artifact_ids: Set[str],
 ) -> Optional[str]:
-    """Return an error reason if ``cand`` is not a valid <= 15 char mnemonic SetID."""
+    """Return an error reason if ``cand`` is not a valid <= 14 char mnemonic SetID."""
     if not cand:
         return "empty response"
     if len(cand) > _SETID_MAX_CHARS:
         return f"too long ({len(cand)} chars; max {_SETID_MAX_CHARS})"
     if not _SETID_TOKEN_RE.match(cand):
         return (
-            f"invalid format {cand!r} (must be 3-15 lowercase alphanumeric chars "
+            f"invalid format {cand!r} (must be 3-14 lowercase alphanumeric chars "
             "starting with a letter)"
         )
     err, _warn = artifact_naming.validate_mnemonic_set_id(
@@ -834,7 +834,7 @@ def _generate_one_setid(
                 f"Do NOT reuse any of these existing or rejected setids: "
                 f"{', '.join(taken_snapshot)}. "
                 "Generate a DIFFERENT, unused lowercase alphanumeric setid "
-                "(4 to 14 chars, strictly <= 15 chars, starting with a letter, "
+                "(4 to 14 chars, strictly <= 14 chars, starting with a letter, "
                 "like updids or fixrenamebug) that still describes what this artifact does. "
                 "Reply with ONLY the single setid token."
             )
@@ -844,7 +844,7 @@ def _generate_one_setid(
             feedback = (
                 f"Your previous reply ({raw_reply!r}) was invalid: {val_err}. "
                 "Generate a single lowercase alphanumeric setid (4 to 14 chars, "
-                "strictly <= 15 chars, starting with a letter, no hyphens or spaces, "
+                "strictly <= 14 chars, starting with a letter, no hyphens or spaces, "
                 "like updids or fixrenamebug). Reply with ONLY the single setid token."
             )
         messages.append({"role": "assistant", "content": raw_reply or ""})
@@ -883,9 +883,16 @@ def build_rename_map(
 
     candidate_files = _walk_candidate_records(records_root, repo_root=repo_path)
 
+    llm_cfg_resolved = (
+        None if setid_chat_fn is not None else _resolve_setid_llm_config()
+    )
+    llm_active = (setid_chat_fn is not None) or (llm_cfg_resolved is not None)
+
     # First pass: index all existing record id6s, existing SetIDs, and unmapped plan (set, order) pairs.
     other_ids_by_id: Dict[str, List[str]] = {}
     existing_set_ids: Set[str] = set()
+    set_usage_counts: Dict[str, int] = {}
+    self_setid_candidates: List[Tuple[Path, str, str]] = []
     rename_targets: List[Tuple[Path, str]] = []
     unmapped_plan_pairs: Dict[Tuple[str, int], List[str]] = {}
 
@@ -906,18 +913,42 @@ def build_rename_map(
             rename_targets.append((path, rel_path))
             if infile_id is not None:
                 other_ids_by_id.setdefault(infile_id, []).append(rel_path)
+            decl_set = _parse_terse_set(fields.get("Set") or fields.get("set"))
+            if decl_set:
+                k = artifact_core.kebab(decl_set)
+                set_usage_counts[k] = set_usage_counts.get(k, 0) + 1
         elif infile_id is None and fname_id is None:
             rename_targets.append((path, rel_path))
+            decl_set = _parse_terse_set(fields.get("Set") or fields.get("set"))
+            if decl_set:
+                k = artifact_core.kebab(decl_set)
+                set_usage_counts[k] = set_usage_counts.get(k, 0) + 1
         else:
             rec_id = infile_id or fname_id
             if rec_id is not None:
                 other_ids_by_id.setdefault(rec_id, []).append(rel_path)
-            terse_set = _parse_terse_set(fields.get("Set") or fields.get("set"))
+            decl_set = _parse_terse_set(fields.get("Set") or fields.get("set"))
+            terse_set = decl_set
             m_clu = artifact_naming.parse_clustered(path.name)
-            if m_clu and terse_set is None:
-                terse_set = m_clu.group("set")
+            m_pfx = (
+                m_clu
+                if m_clu is not None
+                else artifact_naming.parse_clustered_prefix(path.name)
+            )
+            if m_pfx and terse_set is None:
+                terse_set = m_pfx.group("set")
             if terse_set is not None:
-                existing_set_ids.add(artifact_core.kebab(terse_set))
+                k = artifact_core.kebab(terse_set)
+                existing_set_ids.add(k)
+                set_usage_counts[k] = set_usage_counts.get(k, 0) + 1
+            if (
+                llm_active
+                and rec_id is not None
+                and m_pfx is not None
+                and m_pfx.group("set") == rec_id
+                and (decl_set is None or decl_set == rec_id)
+            ):
+                self_setid_candidates.append((path, rel_path, rec_id))
             if rel_path.startswith("plans/"):
                 raw_ord = fields.get("Order") or fields.get("order")
                 order_nn: Optional[int] = None
@@ -933,6 +964,25 @@ def build_rename_map(
                     unmapped_plan_pairs.setdefault((norm_set, order_nn), []).append(
                         rel_path
                     )
+
+    self_setid_paths: Set[str] = set()
+    if llm_active and self_setid_candidates:
+        for cand_path, cand_rel, cand_id in self_setid_candidates:
+            norm_id = artifact_core.kebab(cand_id)
+            if set_usage_counts.get(norm_id, 0) <= 1:
+                rename_targets.append((cand_path, cand_rel))
+                self_setid_paths.add(cand_rel)
+                existing_set_ids.discard(norm_id)
+                if cand_rel.startswith("plans/"):
+                    for pair_key in list(unmapped_plan_pairs.keys()):
+                        if pair_key[0] == norm_id:
+                            unmapped_plan_pairs[pair_key] = [
+                                p
+                                for p in unmapped_plan_pairs[pair_key]
+                                if p != cand_rel
+                            ]
+                            if not unmapped_plan_pairs[pair_key]:
+                                del unmapped_plan_pairs[pair_key]
 
     unmapped_duplicates: List[Tuple[Tuple[str, int], Tuple[str, ...]]] = []
     for pair, paths in sorted(unmapped_plan_pairs.items()):
@@ -963,7 +1013,14 @@ def build_rename_map(
     staged: List[Dict[str, Any]] = []
     for path, rel_path in rename_targets:
         is_research = _is_research_rel(rel_path)
+        is_self_setid = rel_path in self_setid_paths
         m_leg = artifact_naming._LEGACY_TIMESTAMP_RE.match(path.name)
+        m_clu_self = (
+            artifact_naming.parse_clustered(path.name) if is_self_setid else None
+        )
+        m_pfx_self = (
+            artifact_naming.parse_clustered_prefix(path.name) if is_self_setid else None
+        )
         if m_leg is not None:
             facet = m_leg.group("facet")
             if (
@@ -978,6 +1035,16 @@ def build_rename_map(
             date_str = m_leg.group("date")
             slug_str = m_leg.group("slug")
             default_nn = int(m_leg.group("nn"))
+        elif m_pfx_self is not None:
+            date_str = m_pfx_self.group("date")
+            default_nn = int(m_pfx_self.group("nn"))
+            if m_clu_self is not None:
+                slug_str = m_clu_self.group("slug")
+                facet = m_clu_self.group("type")
+            else:
+                tail = path.name[m_pfx_self.end() :]
+                slug_str = tail[:-3] if tail.endswith(".md") else tail
+                facet = None
         else:
             date_str, slug_str, facet, default_nn = _parse_non_legacy_name_parts(
                 path, rel_path, repo_path
@@ -994,6 +1061,10 @@ def build_rename_map(
                     f"Refused: legacy record {rel_path} declares invalid Id {cand_id!r}"
                 )
             existing_id = cand_id
+        elif m_pfx_self is not None and artifact_core.is_valid_id6(
+            m_pfx_self.group("id6")
+        ):
+            existing_id = m_pfx_self.group("id6")
 
         if existing_id is not None:
             id6 = existing_id
@@ -1036,7 +1107,13 @@ def build_rename_map(
                 f"{', '.join(mapped_id_owners[id6])}"
             )
 
-        terse_set = _parse_terse_set(fields.get("Set") or fields.get("set"))
+        terse_set = (
+            None
+            if is_self_setid
+            else _parse_terse_set(fields.get("Set") or fields.get("set"))
+        )
+        if terse_set and terse_set == id6 and llm_active:
+            terse_set = None
         if terse_set:
             existing_set_ids.add(artifact_core.kebab(terse_set))
         elif rel_path in journal_set_ids:
@@ -1050,6 +1127,8 @@ def build_rename_map(
                 "path": path,
                 "rel_path": rel_path,
                 "is_research": is_research,
+                "is_self_setid": is_self_setid,
+                "m_pfx_self": m_pfx_self,
                 "date_str": date_str,
                 "slug_str": slug_str,
                 "facet": facet,
@@ -1076,7 +1155,7 @@ def build_rename_map(
             else _SETID_MAX_WORKERS
         )
         if eff_chat_fn is None:
-            llm_cfg = _resolve_setid_llm_config()
+            llm_cfg = llm_cfg_resolved
             if llm_cfg is not None:
                 eff_workers = (
                     max(1, min(_SETID_MAX_WORKERS, setid_max_workers))
@@ -1121,10 +1200,13 @@ def build_rename_map(
                     for rpath, gid in pool.map(_gen_task, need_gen):
                         new_journal_set_ids[rpath] = gid
 
+    renamed_self_setids: Dict[str, str] = {}
     for item in staged:
         path = item["path"]
         rel_path = item["rel_path"]
         is_research = item["is_research"]
+        is_self_setid = item["is_self_setid"]
+        m_pfx_self = item["m_pfx_self"]
         date_str = item["date_str"]
         slug_str = item["slug_str"]
         facet = item["facet"]
@@ -1141,7 +1223,11 @@ def build_rename_map(
             or id6
         )
 
-        if is_research:
+        if is_self_setid and m_pfx_self is not None:
+            tail = path.name[m_pfx_self.end() :]
+            nn_str = m_pfx_self.group("nn")
+            new_name = f"{date_str}-{artifact_core.kebab(set_id)}-{nn_str}-{id6}-{tail}"
+        elif is_research:
             new_name, facet, slug_str = _build_research_clustered_name(
                 date=date_str,
                 set_id=set_id,
@@ -1165,6 +1251,10 @@ def build_rename_map(
         new_rel = (
             new_name if parent_rel == Path(".") else (parent_rel / new_name).as_posix()
         )
+        if is_self_setid and new_rel == rel_path:
+            continue
+        if is_self_setid and artifact_core.kebab(set_id) != id6:
+            renamed_self_setids[id6] = artifact_core.kebab(set_id)
         record_type = _record_type_from_rel(rel_path, facet)
 
         by_old_name.setdefault(path.name, []).append(rel_path)
@@ -1184,6 +1274,46 @@ def build_rename_map(
                 record_type=record_type,
             )
         )
+
+    # Keep paired review filenames aligned when a subject's self-setid was replaced.
+    if renamed_self_setids and (records_root / "reviews").is_dir():
+        for rev_path in sorted((records_root / "reviews").rglob("*.review.md")):
+            m_rev = artifact_naming.parse_clustered_prefix(rev_path.name)
+            if m_rev is None:
+                continue
+            rev_id = m_rev.group("id6")
+            new_set = renamed_self_setids.get(rev_id)
+            if not new_set or m_rev.group("set") != rev_id:
+                continue
+            rev_rel = _rel_posix(rev_path, records_root)
+            rev_tail = rev_path.name[m_rev.end() :]
+            rev_new_name = f"{m_rev.group('date')}-{new_set}-{m_rev.group('nn')}-{rev_id}-{rev_tail}"
+            rev_parent = Path(rev_rel).parent
+            rev_new_rel = (
+                rev_new_name
+                if rev_parent == Path(".")
+                else (rev_parent / rev_new_name).as_posix()
+            )
+            if rev_new_rel == rev_rel:
+                continue
+            rev_slug = rev_tail[: -len(".review.md")]
+            by_old_name.setdefault(rev_path.name, []).append(rev_rel)
+            entries.append(
+                RenameEntry(
+                    old_rel=rev_rel,
+                    new_rel=rev_new_rel,
+                    old_name=rev_path.name,
+                    new_name=rev_new_name,
+                    id6=rev_id,
+                    minted=False,
+                    set_id=new_set,
+                    order=int(m_rev.group("nn")),
+                    date=m_rev.group("date"),
+                    slug=rev_slug,
+                    facet="review",
+                    record_type="review",
+                )
+            )
 
     # Refusal (b): duplicate legacy filenames across mapped records.
     for old_name, paths in sorted(by_old_name.items()):
