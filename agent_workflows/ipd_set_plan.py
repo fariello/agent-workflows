@@ -272,6 +272,8 @@ def _dep_tokens(
     this Set and IGNORED for ordering when it names a plan outside the Set - exactly how the runner
     treats an out-of-queue target (`oc_runipd.dependency_depth`).
     """
+    if "\n" in cell or "\r" in cell:
+        return None
     cleaned = _strip_trailing_commentary(cell)
     # `-`, `n/a` and `none` are all in-corpus spellings of "no dependency" (an orchestrator's own
     # Order 00 row commonly uses `-`).
@@ -310,9 +312,10 @@ def _dep_tokens(
             if lo.isdigit() and hi.isdigit() and int(lo) <= int(hi):
                 deps.extend(str(n) for n in range(int(lo), int(hi) + 1))
                 continue
-        # A BARE id6 naming a sibling child (no `executed:` prefix). Accepted only when it resolves
-        # to a child of THIS Set, so an arbitrary word can never be mistaken for a dependency.
-        if _core.is_valid_id6(tok) and tok in id_to_order:
+        # A BARE artifact ID naming a sibling child (no `executed:` prefix). Accepted only when it
+        # resolves to a child of THIS Set, so an arbitrary word can never be mistaken for a
+        # dependency.
+        if _core.is_valid_artifact_id(tok) and tok in id_to_order:
             deps.append(id_to_order[tok])
             continue
         # Typed edge: consume the SHIPPED grammar rather than re-tokenizing it. `parse_item_dependencies`

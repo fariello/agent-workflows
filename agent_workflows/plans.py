@@ -142,7 +142,7 @@ def _resolve_companion_state(md: Path, text: str) -> Optional[object]:
     from agent_workflows import artifact_meta as _meta
 
     id6 = _meta.read_mirror_id6(text)
-    if not id6 or not _core.is_valid_id6(id6):
+    if not id6 or not _core.is_valid_artifact_id(id6):
         return None
     try:
         resolved = md.resolve()

@@ -1241,7 +1241,7 @@ def _scan_db_first(
     records_root_res = records_root.resolve()
     records_rel_prefix = _compute_records_rel_prefix(repo_root_res, records_root_res)
 
-    tokens = [str(t).strip() for t in (selectors_arg or ()) if str(t).strip()]
+    tokens = [str(t).strip(" \t") for t in (selectors_arg or ()) if str(t).strip(" \t")]
     token_lowers = [t.lower() for t in tokens]
     can_pushdown = False
     if extra_id6s is not None:
@@ -1300,9 +1300,10 @@ def _scan_db_first(
                         if mid not in seen_mid:
                             seen_mid.add(mid)
                             matched_ids.append(mid)
-                if core.ID6_RE.fullmatch(tok_low) and tok_low not in seen_mid:
-                    seen_mid.add(tok_low)
-                    matched_ids.append(tok_low)
+                canonical_id = core.normalize_artifact_id_lookup(tok)
+                if canonical_id is not None and canonical_id not in seen_mid:
+                    seen_mid.add(canonical_id)
+                    matched_ids.append(canonical_id)
 
             queried_substrings: set = set()
             did_query = False
@@ -4372,7 +4373,7 @@ def _resolve_release_version(repo_root: Optional[Path], val: Optional[str]) -> s
 PRIORITY_RANK = {"": 0, "-": 0, "none": 0, "low": 1, "medium": 2, "med": 2, "high": 3}
 
 
-_ID6_IN_NAME_RE = re.compile(r"-([0-9a-z]{6})-")
+_ID6_IN_NAME_RE = re.compile(rf"-({core.ARTIFACT_ID_PATTERN})-", re.ASCII)
 
 
 def extract_id6(it: Item) -> Optional[str]:
@@ -4435,27 +4436,32 @@ def _color_dep_id(dep: str, target: Optional[Item], term: T.Term, colored: bool)
 
 
 def _extract_dependency_id6s(it: Item) -> List[str]:
-    """Extract ordered unique dependency id6 strings for an item."""
+    """Extract ordered unique dependency artifact ID strings for an item."""
     ids: List[str] = []
     seen: set = set()
 
     def _add(cand: str):
-        if core.is_valid_id6(cand) and cand not in seen:
+        if core.is_valid_artifact_id(cand) and cand not in seen:
             seen.add(cand)
             ids.append(cand)
 
     if it.item_dependencies:
         for dep in it.item_dependencies:
-            cand = dep.rsplit(":", 1)[-1].strip()
+            cand = dep.rsplit(":", 1)[-1].strip(" \t")
             _add(cand)
     if it.gate and isinstance(it.gate, dict):
-        ref = str(it.gate.get("ref", "")).strip()
-        if core.is_valid_id6(ref):
+        ref = str(it.gate.get("ref", "")).strip(" \t")
+        if core.is_valid_artifact_id(ref):
             _add(ref)
-        else:
-            m = _ID6_IN_NAME_RE.search(ref)
-            if m:
-                _add(m.group(1))
+        elif ref and "\n" not in ref and "\r" not in ref:
+            base = ref.replace("\\", "/").rsplit("/", 1)[-1]
+            parts = _naming.identity_parts(base)
+            if parts is not None:
+                _add(parts[3])
+            else:
+                m = _ID6_IN_NAME_RE.search(ref)
+                if m:
+                    _add(m.group(1))
 
     return ids
 
@@ -7585,7 +7591,7 @@ def _run_with_scan_once(
                         and it.blocks_release
                         and it.blocks_release != "-"
                         and it.id
-                        and core.ID6_RE.fullmatch(it.id)
+                        and core.is_valid_artifact_id(it.id)
                     )
                     if open_blocker_ids:
                         gate_warnings = _ce.release_gate_warnings(
@@ -7641,7 +7647,7 @@ def _run_with_scan_once(
                         if it.tree == "backlog"
                         and it.native_status == "graduated"
                         and it.id
-                        and core.ID6_RE.fullmatch(it.id)
+                        and core.is_valid_artifact_id(it.id)
                     )
                     if graduated_ids:
                         closable_warnings = _ce.graduated_closable_warnings(

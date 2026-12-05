@@ -219,17 +219,20 @@ def _resolve_selector_paths(repo_root: Path, selector: str) -> tuple:
     from agent_workflows import review_findings as _rf
     from agent_workflows import selectors as _sel
 
-    tok = (selector or "").strip()
+    raw_selector = selector or ""
+    tok = raw_selector.strip(" \t")
     if not tok:
         return [], ""
 
-    direct = Path(tok)
-    if direct.is_file():
-        return [direct], ""
+    if "\n" not in tok and "\r" not in tok:
+        direct = Path(tok)
+        if direct.is_file():
+            return [direct], ""
 
-    if _core.ID6_RE.fullmatch(tok):
+    canonical_id = _core.normalize_artifact_id_lookup(raw_selector)
+    if canonical_id is not None:
         try:
-            cached_paths, _ = _rf._cached_subject_review_files(repo_root, tok)
+            cached_paths, _ = _rf._cached_subject_review_files(repo_root, canonical_id)
         except Exception:
             cached_paths = []
         cached_paths = [p for p in cached_paths if p.name.endswith(".review.md")]
@@ -730,12 +733,13 @@ def record_review(
     dormant = log_format_refusal(repo_root, verb)
     if dormant:
         return _refuse(UNMIGRATED_RULE, dormant, "aw migrate metadata")
-    tok = (subject_id6 or "").strip()
-    if not _core.ID6_RE.fullmatch(tok):
+    raw_subject = subject_id6 or ""
+    tok = _core.normalize_artifact_id_lookup(raw_subject)
+    if tok is None:
         return _refuse(
             "reviews-record.invalid-id6",
-            "{0}: invalid subject id6 {1!r}: expected 6 lowercase base36 characters".format(
-                verb, tok
+            "{0}: invalid subject id6 {1!r}: expected a canonical artifact ID (for example 43bim-tox82) or a legacy 6-character lowercase base36 id6".format(
+                verb, raw_subject.strip(" \t")
             ),
         )
     ctx = _meta_cli.meta_context(repo_root)

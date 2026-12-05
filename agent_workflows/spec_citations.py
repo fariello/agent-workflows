@@ -64,8 +64,6 @@ class StaleSpecAnchor:
 SpecAnchorFinding = StaleSpecAnchor
 SpecAnchorCitation = StaleSpecAnchor
 
-_ID6_RE = re.compile(r"\b([a-z0-9]{6})\b")
-
 
 def _spec_headings_and_fences(
     spec_path: Path,
@@ -128,7 +126,7 @@ def _resolve_offset(
 def _extract_named_section(line: str) -> Optional[str]:
     """Extract a named section identifier like '2.1' from the citing line."""
     m = re.search(
-        r"(?:section|sec|spec|§)\s+([0-9]+(?:\.[0-9]+)*)", line, re.IGNORECASE
+        r"(?:section|sec|spec|§)\s+([0-9]+(?:\.[0-9]+)*)\b", line, re.IGNORECASE
     )
     if m:
         return m.group(1)
@@ -159,9 +157,14 @@ def _find_anchors_on_line(
     # 1. Direct id6 attribution:
     for id6 in known_specs:
         if id6 in line:
-            for m in re.finditer(r"(?:`?" + id6 + r"`?)[^:\n]{0,60}?:`?(\d+)\b", line):
+            escaped_id6 = re.escape(id6)
+            for m in re.finditer(
+                r"(?:`?" + escaped_id6 + r"`?)[^:\n]{0,60}?:`?(\d+)\b", line
+            ):
                 res.append((id6, int(m.group(1))))
-            for m in re.finditer(r":`?(\d+)\b[^:\n]{0,60}?(?:`?" + id6 + r"`?)", line):
+            for m in re.finditer(
+                r":`?(\d+)\b[^:\n]{0,60}?(?:`?" + escaped_id6 + r"`?)", line
+            ):
                 tup = (id6, int(m.group(1)))
                 if tup not in res:
                     res.append(tup)
@@ -217,7 +220,7 @@ def stale_spec_anchors(
             raw_id = _meta.read_text(
                 sp.read_text(encoding="utf-8"), record_type="spec"
             ).id6
-            if core.is_valid_id6(raw_id):
+            if raw_id and core.is_valid_artifact_id(raw_id):
                 spec_map[raw_id] = sp
         except (OSError, UnicodeDecodeError):
             continue
@@ -264,7 +267,7 @@ def stale_spec_anchors(
                     rest = line[m_q.end() :]
                     if q in rest:
                         cur_id6 = None
-                        for token in _ID6_RE.findall(line):
+                        for token in core.iter_artifact_ids_in_text(line):
                             if token in spec_cache:
                                 cur_id6 = token
                                 break
@@ -304,7 +307,9 @@ def stale_spec_anchors(
                         docstring_block_text = "\n".join(doc_lines)
                         doc_known_specs = [
                             t
-                            for t in _ID6_RE.findall(docstring_block_text)
+                            for t in core.iter_artifact_ids_in_text(
+                                docstring_block_text
+                            )
                             if t in spec_cache
                         ]
                         docstring_id6 = doc_known_specs[0] if doc_known_specs else None
@@ -316,7 +321,7 @@ def stale_spec_anchors(
             if in_docstring:
                 in_block = True
                 block_text = docstring_block_text or ""
-                for token in _ID6_RE.findall(line):
+                for token in core.iter_artifact_ids_in_text(line):
                     if token in spec_cache:
                         docstring_id6 = token
                 active_id6 = docstring_id6
@@ -335,19 +340,19 @@ def stale_spec_anchors(
                     comment_block_text = "\n".join(comm_lines)
                     comm_known_specs = [
                         t
-                        for t in _ID6_RE.findall(comment_block_text)
+                        for t in core.iter_artifact_ids_in_text(comment_block_text)
                         if t in spec_cache
                     ]
                     comment_id6 = comm_known_specs[0] if comm_known_specs else None
                 block_text = comment_block_text or ""
-                for token in _ID6_RE.findall(line):
+                for token in core.iter_artifact_ids_in_text(line):
                     if token in spec_cache:
                         comment_id6 = token
                 active_id6 = comment_id6
             else:
                 comment_id6 = None
                 comment_block_text = None
-                for token in _ID6_RE.findall(line):
+                for token in core.iter_artifact_ids_in_text(line):
                     if token in spec_cache:
                         active_id6 = token
                         break

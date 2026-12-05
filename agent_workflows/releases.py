@@ -66,10 +66,11 @@ def _read_release_fields(text: str) -> _ReleaseFields:
     from agent_workflows import artifact_meta as _meta
 
     fields = _meta.read_text(text, record_type="release").fields or {}
-    id6 = _single_token(fields.get("id"))
+    raw_id = fields.get("id")
+    id6 = str(raw_id).strip(" \t") if raw_id is not None else ""
     summary = fields.get("summary")
     return _ReleaseFields(
-        id6=id6 if id6 and _core.ID6_RE.match(id6) else None,
+        id6=id6 if _core.is_valid_artifact_id(id6) else None,
         status=_single_token(fields.get("status")),
         version=_single_token(fields.get("version")),
         summary=str(summary).strip() if summary is not None else None,
@@ -148,7 +149,8 @@ def _records_context(records_root: Path, owner: Optional[Path]) -> Any:
 def _release_fields_from_state(state: Any) -> _ReleaseFields:
     """Build ``_ReleaseFields`` from an ``artifact_meta.State``."""
     fields = getattr(state, "fields", None) or {}
-    id6_raw = _single_token(getattr(state, "id6", None) or fields.get("id"))
+    raw_id = getattr(state, "id6", None) or fields.get("id")
+    id6_raw = str(raw_id).strip(" \t") if raw_id is not None else ""
     raw_summary = fields.get("summary")
     if raw_summary is None or not str(raw_summary).strip():
         raw_summary = getattr(state, "short_description", None) or fields.get(
@@ -160,7 +162,7 @@ def _release_fields_from_state(state: Any) -> _ReleaseFields:
         else None
     )
     return _ReleaseFields(
-        id6=id6_raw if id6_raw and _core.ID6_RE.match(id6_raw) else None,
+        id6=id6_raw if _core.is_valid_artifact_id(id6_raw) else None,
         status=_single_token(getattr(state, "status", None) or fields.get("status")),
         version=_single_token(fields.get("version")),
         summary=summary_str,
@@ -221,7 +223,7 @@ def _read_release_state(
     from agent_workflows import artifact_meta as _meta
 
     id6 = _meta.read_mirror_id6(text)
-    if id6 and _core.is_valid_id6(id6):
+    if id6 and _core.is_valid_artifact_id(id6):
         records_root, owner = _resolve_release_roots(path, repo_root=repo_root)
         if records_root is not None:
             log_path = records_root / "meta" / f"{id6}.jsonl"
@@ -309,7 +311,7 @@ def _read_artifact_state_for_path(
             return cached, True
 
     id6 = _meta.read_mirror_id6(text)
-    if id6 and _core.is_valid_id6(id6):
+    if id6 and _core.is_valid_artifact_id(id6):
         rr = _companion_records_root_for_path(path, repo_root)
         log_path = rr / "meta" / f"{id6}.jsonl"
         if log_path.is_file():
@@ -589,7 +591,7 @@ def resolve_release_outcome(repo_root: Path, value: str) -> ReleaseResolution:
             if len(planned) == 0:
                 return ReleaseResolution(SENTINEL_ABSENT, [])
             return ReleaseResolution(SENTINEL_AMBIGUOUS, planned)
-        if _core.ID6_RE.match(value):
+        if _core.is_valid_artifact_id(value):
             matches = []
             for p in sorted(d.rglob("*.release.md")):
                 try:
@@ -916,7 +918,7 @@ def _declared_blocks_release(repo_root: Path, rel_path: str) -> Optional[str]:
                     continue
                 text = base.read_text(encoding="utf-8")
                 id6 = _meta.read_mirror_id6(text)
-                if id6 and _core.is_valid_id6(id6):
+                if id6 and _core.is_valid_artifact_id(id6):
                     rr = _companion_records_root_for_path(base, root)
                     log_path = rr / "meta" / f"{id6}.jsonl"
                     if log_path.is_file():

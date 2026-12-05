@@ -1057,7 +1057,11 @@ def _cached_subject_review_files(
     except Exception:
         rec_resolved = None
 
-    if rec_resolved is not None and ctx is not None and _core.ID6_RE.fullmatch(wanted):
+    if (
+        rec_resolved is not None
+        and ctx is not None
+        and _core.is_valid_artifact_id(wanted)
+    ):
         try:
             rows = _am.review_rows(wanted, project_context=ctx)
         except Exception:
@@ -1072,7 +1076,7 @@ def _cached_subject_review_files(
             row_kind = row["review_kind"] if row.get("parse_ok") else "unparsed"
             _add(abs_p, row_kind)
 
-    if not _core.ID6_RE.fullmatch(wanted):
+    if not _core.is_valid_artifact_id(wanted):
         for p in iter_review_files(root):
             if (parse_review_file(p).subject_id or "").strip() != wanted:
                 continue
@@ -1290,7 +1294,7 @@ def _cached_gate_review_in_reviews_table(
     from agent_workflows import artifact_core as _core
     from agent_workflows import artifact_meta as _am
 
-    if not _core.ID6_RE.fullmatch(subject_id6):
+    if not _core.is_valid_artifact_id(subject_id6):
         return False
     try:
         ctx = _am.legacy_context(Path(repo_root))
