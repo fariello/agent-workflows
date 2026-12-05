@@ -259,16 +259,51 @@ def _resolve_selector_paths(repo_root: Path, selector: str) -> tuple:
     )
 
 
+def _resolve_subject_artifact_path(
+    repo_root: Path, subject_id: str, subject_type: str
+) -> Optional[Path]:
+    """Resolve one review's subject artifact path for normalized selector filtering."""
+    from agent_workflows import selectors as _sel
+
+    sid = (subject_id or "").strip()
+    if not sid:
+        return None
+    st = (subject_type or "").strip().lower()
+    if st in ("ipd", "plan", "plans"):
+        candidate_types: Sequence[str] = ("plans",)
+    elif st in ("spec", "specs"):
+        candidate_types = ("specs",)
+    else:
+        candidate_types = (
+            "plans",
+            "specs",
+            "backlog",
+            "research",
+            "prompts",
+            "walkthroughs",
+            "roadmaps",
+        )
+    for rt in candidate_types:
+        try:
+            res = _sel.resolve(repo_root, rt, sid)
+        except Exception:
+            continue
+        if res.paths:
+            return res.paths[0]
+    return None
+
+
 def run_decisions(args) -> int:
-    """`aw reviews decisions [<selector>]`: print the decisions agents made without asking.
+    """`aw show review-decisions [<selector>]`: print the decisions agents made without asking.
 
     Read-only. Exit contract is ``(0, 2)``: 0 whether or not any decision was found (an empty audit
     trail is a legitimate answer, not a failure), and 2 for an unresolvable selector token (naming no
-    artifact anywhere in the repo) or a usage error such as conflicting output flags. There is
-    deliberately NO exit 1: this verb REPORTS, it does not judge, and the judging is
-    `check.review-decision-unescalated`'s job. Declaring an exit-1 contract would also oblige a
-    `domain_failure` conformance scenario this printer cannot produce.
+    artifact anywhere in the repo) or a usage error such as conflicting output flags or an invalid
+    selector expression. There is deliberately NO exit 1: this verb REPORTS, it does not judge, and
+    the judging is `check.review-decision-unescalated`'s job. Declaring an exit-1 contract would
+    also oblige a `domain_failure` conformance scenario this printer cannot produce.
     """
+    from agent_workflows import selectors as _sel
     from agent_workflows.project_context import resolve_verb_repo_root
     from agent_workflows.renderers import get_renderer
     from agent_workflows.result_types import (
@@ -283,6 +318,21 @@ def run_decisions(args) -> int:
     repo_root = resolve_verb_repo_root(getattr(args, "dir", None))
     selector = getattr(args, "selector", None)
     only_irreversible = bool(getattr(args, "irreversible", False))
+
+    try:
+        selector_spec = _sel.parse_selector_namespace(args)
+    except ValueError as exc:
+        err_msg = str(exc)
+        if ctx.is_agent or ctx.is_json:
+            res = CommandResult(
+                command="show review-decisions",
+                status="cannot-run",
+                exit_code=2,
+                summary=err_msg,
+            )
+            return get_renderer(ctx).emit(res, ctx)
+        sys.stderr.write("aw show review-decisions: {0}\n".format(err_msg))
+        return 2
 
     note = ""
     paths: Optional[List[Path]] = None
@@ -299,14 +349,43 @@ def run_decisions(args) -> int:
             if refusable:
                 return emit_zero_match_selector_refusal(
                     ctx=ctx,
-                    cmd="reviews decisions",
+                    cmd="show review-decisions",
                     tokens=refusable,
-                    next_cmd="aw reviews decisions",
+                    next_cmd="aw show review-decisions",
                     next_desc="list all decisions without selector filter",
                     searched="all artifact types",
                 )
 
     rows, diags = collect_decisions(repo_root, paths=paths)
+    if rows and not selector_spec.is_empty:
+        subject_path_by_key: Dict[tuple, Path] = {}
+        with _sel.scan_once():
+            for r in rows:
+                key = (r.subject_id, r.subject_type)
+                if key in subject_path_by_key or not r.subject_id:
+                    continue
+                sp = _resolve_subject_artifact_path(
+                    repo_root, r.subject_id, r.subject_type
+                )
+                if sp is not None:
+                    subject_path_by_key[key] = sp
+        if subject_path_by_key:
+            sel_recs = _sel.selector_records(
+                repo_root, list(subject_path_by_key.values())
+            )
+            kept_recs = _sel.filter_records(
+                sel_recs, selector_spec, repo_root=repo_root
+            )
+            kept_paths = {
+                rec.source_path for rec in kept_recs if rec.source_path is not None
+            }
+            kept_keys = {
+                key for key, sp in subject_path_by_key.items() if sp in kept_paths
+            }
+            rows = [r for r in rows if (r.subject_id, r.subject_type) in kept_keys]
+        else:
+            rows = []
+
     if only_irreversible:
         rows = [r for r in rows if r.is_irreversible]
 
@@ -345,7 +424,7 @@ def run_decisions(args) -> int:
 
     if ctx.is_agent or ctx.is_json:
         res = CommandResult(
-            command="reviews decisions",
+            command="show review-decisions",
             status="clean",
             exit_code=0,
             summary=summary,
@@ -364,7 +443,7 @@ def run_decisions(args) -> int:
             ],
             next_actions=[
                 NextAction(
-                    command="aw reviews decisions --irreversible",
+                    command="aw show review-decisions --irreversible",
                     description="show only the decisions that cannot be undone",
                 )
             ]
@@ -387,7 +466,7 @@ def run_decisions(args) -> int:
 
     out = sys.stdout
     if not rows:
-        out.write("aw reviews decisions: {0}\n".format(summary))
+        out.write("aw show review-decisions: {0}\n".format(summary))
         for d in diagnostics:
             out.write("  warning  {0}  {1}\n".format(d.location, d.detail))
         return 0

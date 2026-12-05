@@ -254,7 +254,7 @@ class CliShowCommandTests(unittest.TestCase):
 
     def test_exit_contract_and_conformance_matrix(self) -> None:
         """Case 6: Exit codes observed are in declared exit_contract (0, 2), never 1."""
-        decl = command_surface.get_declaration("show")
+        decl = command_surface.get_declaration("show artifact")
         self.assertEqual(decl.exit_contract, (0, 2))
         self.assertNotIn("domain_failure", conformance_matrix.required_scenarios(decl))
 

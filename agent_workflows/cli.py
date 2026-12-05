@@ -442,10 +442,10 @@ _DESCRIPTIONS = {
         "Dry-run by default; pass --apply to write."
     ),
     "reviews": (
-        "Tooling for the typed plan-review records under .aw/records/reviews. 'reviews decisions' "
-        "reports what a review recorded and writes nothing. 'reviews record' appends one review "
-        "round to the subject's metadata log; it is available after the metadata migration "
-        "(`aw migrate metadata`) and refuses, writing nothing, before it."
+        "Tooling for the typed plan-review records under .aw/records/reviews. 'reviews record' "
+        "appends one review round to the subject's metadata log; it is available after the "
+        "metadata migration (`aw migrate metadata`) and refuses, writing nothing, before it. "
+        "To audit self-resolved review decisions, use 'aw show review-decisions'."
     ),
     "reviews record": (
         "Append one review event (round, kind, verdict, optional readiness and review depth) to "
@@ -485,11 +485,6 @@ _DESCRIPTIONS = {
         "required capabilities are missing, and which spec-required capabilities the contract "
         "cannot yet represent. With no host argument, reports every runner host. Read-only. "
         "Exit 0 whenever it can run, 2 cannot-run/usage."
-    ),
-    "reviews decisions": (
-        "Audit the judgement calls reviewers made on their own authority instead of asking the "
-        "maintainer, read from the review record's Decisions section. Use --irreversible for the "
-        "ones that cannot be undone. Read-only; exits 0 even when nothing is recorded."
     ),
     "context": (
         "Inspect the resolved AW project context: project id, delivery mode, AW_HOME, "
@@ -597,11 +592,49 @@ _DESCRIPTIONS = {
     # all four spellings. Declaring only the canonical `next` key is therefore both the smaller change
     # and the correct one: every spelling shows the one authored description.
     "show": (
-        "Inspect a records artifact and print its full content. Resolves the given selector as a "
-        "records artifact (an id6 like pp6y76, a set id, a filename fragment, or a status, "
-        "across plans/specs/research/backlog/prompts/walkthroughs/roadmaps). A selector naming no "
-        "artifact anywhere exits 2, while a standing-status token with nothing to show exits 0. "
-        "Use --dir to point the records lookup at a specific repo."
+        "Inspect a records artifact or run a reserved read-only inspection view: "
+        "'stale-reviews', 'review-decisions', 'graduation', 'board', 'history', 'runs', or "
+        "'artifact <selector>' (collision escape hatch). Any other first token resolves as a "
+        "records artifact selector (an id6 like pp6y76, a set id, a filename fragment, or a "
+        "status, across plans/specs/research/backlog/prompts/walkthroughs/roadmaps). A selector "
+        "naming no artifact anywhere exits 2, while a standing-status token with nothing to show "
+        "exits 0. Use --dir to point the records lookup at a specific repo."
+    ),
+    "show stale-reviews": (
+        "Read-only unified view of plans with stale reviews (both self-edited and prerequisite "
+        "basis-changed plans). Pass --diff to inspect contract deltas since the review baseline, "
+        "and use normalized selector flags (-s, -p, --sid, -d, --mtime, --ctime) to narrow rows."
+    ),
+    "show review-decisions": (
+        "Audit the judgement calls reviewers made on their own authority instead of asking the "
+        "maintainer, read from each review record's Decisions section. Use --irreversible for "
+        "decisions that cannot be undone, and normalized selector flags to filter by subject "
+        "artifact. Read-only; exits 0 even when nothing is recorded."
+    ),
+    "show graduation": (
+        "Pre-graduation view: report every plan and spec citing a source spec or backlog id6 "
+        "(plus forward Graduated-To sets), with normalized selector filtering. Read-only and "
+        "advisory; exits 0 on any resolvable source id6."
+    ),
+    "show board": (
+        "Show the IPD board (pending + reusable plans by default; filter with normalized "
+        "selector flags such as -s, -p, --sid, -d). Delegates to the same board engine as "
+        "'aw ipd board'."
+    ),
+    "show history": (
+        "Print a record's durable git-tracked workflow and metadata history (one row per event "
+        "in seq order), matching 'aw show <id6> --history'. Use --format json for structured "
+        "output. (The retired machine-local sidecar stays on 'aw record-history <id6>'.)"
+    ),
+    "show runs": (
+        "Inspect driver execution runs under .aw/records/runs/ and summarize step outcomes "
+        "(read-only). Accepts the full 'aw runs' viewer flag set (-s/--short, -S/--summary-only, "
+        "--failed, --last, --status, --set, etc.)."
+    ),
+    "show artifact": (
+        "Inspect a records artifact by selector (id6, set id, filename fragment, or status), "
+        "bypassing reserved 'aw show' view names (for example 'aw show artifact board' or "
+        "'aw show artifact runs')."
     ),
     "record-history": (
         "Print workflow history by 6-char id6 from a leftover .aw/records/history.jsonl, the "
@@ -1188,6 +1221,257 @@ class _RunsArgumentParser(_AwArgumentParser):
 
     def _check_value(self, action, value):  # type: ignore[override]
         if isinstance(action, _ViewerOrLeafSubParsersAction):
+            return
+        super()._check_value(action, value)
+
+
+#: Selector namespace attributes registered by `selectors.add_selector_args`.
+_SHOW_SELECTOR_ATTRS: Tuple[str, ...] = (
+    "types",
+    "not_types",
+    "status",
+    "not_status",
+    "priority",
+    "not_priority",
+    "readiness",
+    "not_readiness",
+    "set_id",
+    "not_set_id",
+    "date",
+    "not_date",
+    "mtime",
+    "not_mtime",
+    "ctime",
+    "not_ctime",
+)
+
+#: Common presentation/output boolean flags whose parent-level True values survive subparser copies.
+_SHOW_COMMON_BOOL_ATTRS: Tuple[str, ...] = (
+    "agent",
+    "json",
+    "no_color",
+    "color",
+    "no_interactive",
+    "interactive",
+    "no_bell",
+    "bell",
+    "verbose",
+)
+
+
+class _ShowViewOrArtifactSubParsersAction(argparse._SubParsersAction):
+    """Route `aw show`'s first positional either to a reserved view subparser or bare artifact lookup.
+
+    cliverbs Order 02 (`p06t7i` E-01, spec `ogd2nv` R-09 / R-10). `aw show` carries both shapes:
+
+      * `aw show <view> [...]` - seven registered read-only views (`stale-reviews`,
+        `review-decisions`, `graduation`, `board`, `history`, `runs`, `artifact`), each a real
+        subparser discoverable by `command_surface.discover_parser_leaves` with isolated flags
+        (keeping `_runs_viewer_flags` isolated on `show runs` to avoid `-s`/`-S` collisions with
+        `selectors.add_selector_args`).
+      * `aw show <id6|setid|status> [flags]` - bare artifact selector lookup, parsed by the sibling
+        `artifact_parser` whenever the first token is not a registered view name.
+    """
+
+    #: Set by `_build_parser` to the sibling parser owning bare `<action_ref>` lookup.
+    artifact_parser: Optional[argparse.ArgumentParser] = None
+
+    def __call__(self, parser, namespace, values, option_string=None):  # type: ignore[override]
+        if values is None:
+            collected: list = []
+        elif isinstance(values, str):
+            collected = [values]
+        else:
+            collected = list(values)
+
+        if collected and collected[0] in self._name_parser_map:
+            leaf = collected[0]
+            tail = collected[1:]
+            stop = tail.index("--") if "--" in tail else len(tail)
+            tail_head = tail[:stop]
+            wants_help = any(tok in ("-h", "--help") for tok in tail_head)
+
+            # Snapshot parent-parsed flags before argparse's subparser copy overwrites defaults.
+            parent_dir = getattr(namespace, "dir", None)
+            parent_history = bool(getattr(namespace, "history", False))
+            parent_format = getattr(namespace, "format", None)
+            parent_fields = getattr(namespace, "fields", None)
+            parent_title_style = getattr(namespace, "title_style", None)
+            parent_bools = {
+                attr: bool(getattr(namespace, attr, False))
+                for attr in _SHOW_COMMON_BOOL_ATTRS
+            }
+            parent_sel: Dict[str, List[Any]] = {}
+            for attr in _SHOW_SELECTOR_ATTRS:
+                val = getattr(namespace, attr, None)
+                if val:
+                    parent_sel[attr] = list(val) if isinstance(val, list) else [val]
+
+            usage_error: Optional[Tuple[str, str, str]] = None
+            parse_tokens = list(collected)
+
+            if not wants_help:
+                if leaf == "stale-reviews":
+                    has_tail_history = "--history" in tail_head
+                    if parent_history or has_tail_history:
+                        usage_error = (
+                            "show",
+                            "--history is not valid with 'aw show stale-reviews'; "
+                            "use 'aw show <id6> --history'",
+                            "aw show <id6> --history",
+                        )
+                        if has_tail_history:
+                            parse_tokens = [leaf] + [
+                                t
+                                for i, t in enumerate(tail)
+                                if not (i < stop and t == "--history")
+                            ]
+                    elif "types" in parent_sel or "not_types" in parent_sel:
+                        usage_error = (
+                            "show stale-reviews",
+                            "-t/--type and -T/--not-type are not valid with 'aw show stale-reviews'",
+                            "aw show stale-reviews --help",
+                        )
+                else:
+                    has_tail_diff = "--diff" in tail_head
+                    if has_tail_diff:
+                        usage_error = (
+                            "show",
+                            "--diff is only valid with 'aw show stale-reviews'; "
+                            "use 'aw show stale-reviews --diff'",
+                            "aw show stale-reviews --diff",
+                        )
+                        parse_tokens = [leaf] + [
+                            t
+                            for i, t in enumerate(tail)
+                            if not (i < stop and t == "--diff")
+                        ]
+                    elif leaf == "runs":
+                        if parent_history or parent_format is not None or parent_sel:
+                            bad_parts: List[str] = []
+                            if parent_history:
+                                bad_parts.append("--history")
+                            if parent_format is not None:
+                                bad_parts.append("--format")
+                            if parent_sel:
+                                bad_parts.append("artifact selector flags")
+                            usage_error = (
+                                "show runs",
+                                f"{', '.join(bad_parts)} cannot precede 'aw show runs'; "
+                                "pass run viewer flags after 'runs'",
+                                "aw show runs --help",
+                            )
+                    elif leaf == "board":
+                        if (
+                            parent_history
+                            or parent_format is not None
+                            or "types" in parent_sel
+                            or "not_types" in parent_sel
+                        ):
+                            usage_error = (
+                                "show board",
+                                "incompatible option before 'aw show board'",
+                                "aw show board --help",
+                            )
+                    elif leaf == "history":
+                        if parent_sel:
+                            usage_error = (
+                                "show history",
+                                "artifact selector flags are not valid with 'aw show history'",
+                                "aw show history --help",
+                            )
+                    elif leaf in ("review-decisions", "graduation"):
+                        if parent_history or parent_format is not None:
+                            usage_error = (
+                                f"show {leaf}",
+                                f"--history/--format are not valid with 'aw show {leaf}'",
+                                f"aw show {leaf} --help",
+                            )
+
+            super().__call__(parser, namespace, parse_tokens, option_string)
+
+            # Restore parent-level flags that the subparser did not explicitly override.
+            for attr, was_true in parent_bools.items():
+                if was_true:
+                    setattr(namespace, attr, True)
+            if parent_fields is not None and getattr(namespace, "fields", None) is None:
+                namespace.fields = parent_fields
+            if (
+                parent_title_style is not None
+                and getattr(namespace, "title_style", None) is None
+            ):
+                namespace.title_style = parent_title_style
+            if parent_dir is not None and getattr(namespace, "dir", None) is None:
+                namespace.dir = parent_dir
+            if (
+                parent_format is not None
+                and leaf in ("stale-reviews", "history", "artifact")
+                and getattr(namespace, "format", None) is None
+            ):
+                namespace.format = parent_format
+            if parent_history and leaf == "artifact":
+                namespace.history = True
+            if leaf in (
+                "stale-reviews",
+                "review-decisions",
+                "graduation",
+                "board",
+                "artifact",
+            ):
+                for attr, pvals in parent_sel.items():
+                    if leaf in ("stale-reviews", "board") and attr in (
+                        "types",
+                        "not_types",
+                    ):
+                        continue
+                    sub_val = getattr(namespace, attr, None)
+                    merged = list(pvals) + (
+                        list(sub_val)
+                        if isinstance(sub_val, list)
+                        else ([sub_val] if sub_val else [])
+                    )
+                    setattr(namespace, attr, merged)
+            if usage_error is not None:
+                setattr(namespace, "_show_usage_error", usage_error)
+            return
+
+        # Bare artifact lookup fallback: no reserved view was named.
+        setattr(namespace, self.dest, None)
+        artifact_p = type(self).artifact_parser
+        if artifact_p is None:
+            raise RuntimeError("artifact_parser was never wired for `aw show`")
+
+        stop = collected.index("--") if "--" in collected else len(collected)
+        head = collected[:stop]
+        wants_help = any(tok in ("-h", "--help") for tok in head)
+        parse_tokens = list(collected)
+        if not wants_help and "--diff" in head:
+            setattr(
+                namespace,
+                "_show_usage_error",
+                (
+                    "show",
+                    "--diff is only valid with 'aw show stale-reviews'; "
+                    "use 'aw show stale-reviews --diff'",
+                    "aw show stale-reviews --diff",
+                ),
+            )
+            parse_tokens = [
+                t for i, t in enumerate(collected) if not (i < stop and t == "--diff")
+            ]
+        artifact_p.parse_args(parse_tokens, namespace)
+
+
+class _ShowArgumentParser(_AwArgumentParser):
+    """`aw show`'s parser: suppresses choice validation for the view-or-artifact routing action.
+
+    argparse would otherwise reject a bare artifact selector (id6, setid, status, filename fragment)
+    as an invalid choice before `_ShowViewOrArtifactSubParsersAction` routes it to the sibling
+    artifact lookup parser.
+    """
+
+    def _check_value(self, action, value):  # type: ignore[override]
+        if isinstance(action, _ShowViewOrArtifactSubParsersAction):
             return
         super()._check_value(action, value)
 
@@ -4600,53 +4884,32 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Write the updated configuration file (default is preview only).",
     )
 
-    # revgate Order 04 (c621h9 E-04): the `reviews` namespace. Read-only reporting over the typed
-    # review records; this verb brings the noun into existence.
+    # revgate Order 04 (c621h9 E-04) / metastore 724acb / cliverbs Order 02 (`p06t7i`):
+    # Read-only decision auditing moved to `aw show review-decisions`; top-level `aw reviews` stays
+    # solely for `aw reviews record` until backlog `pqqqzf`.
     p_reviews = sub.add_parser(
         "reviews",
         parents=[common],
-        help="Typed plan-review record tooling. 'reviews decisions' audits what agents decided without asking.",
+        help="Typed plan-review record tooling ('reviews record' logs a round; see 'aw show review-decisions' for decision auditing).",
         formatter_class=_AlphaHelpFormatter,
         epilog=(
             "EXAMPLES\n"
-            "  aw reviews decisions                 # every recorded self-resolved decision\n"
-            "  aw reviews decisions --irreversible  # only the ones that cannot be undone\n"
-            "  aw reviews decisions c621h9          # one reviewed plan (matched by filename)\n"
             "  aw reviews record ab12cd --round 1 --kind gate --verdict APPROVE\n"
             "                                       # record a round (after aw migrate metadata)\n"
+            "  aw show review-decisions             # audit self-resolved review decisions\n"
+            "  aw show review-decisions --irreversible\n"
+            "                                       # only decisions that cannot be undone\n"
             "\n"
             "SAFETY & DEFAULTS\n"
-            "  'reviews decisions' is read-only and writes nothing, so there is no --apply.\n"
             "  'reviews record' appends one review event to the subject's metadata log; it is\n"
             "  available only after `aw migrate metadata` and refuses, writing nothing, before.\n"
             "\n"
             "OUTPUT & EXITS\n"
-            "  'reviews decisions': exit 0 always when it can run (an empty audit trail is a valid\n"
-            "  answer), 2 cannot-run/usage error. There is no exit 1: reporting is not judging.\n"
             "  'reviews record': exit 0 recorded, 2 refused/cannot-run.\n"
             "  Agent mode: --agent emits aw.agent/v1 JSONL.\n"
         ),
     )
     reviews_sub = p_reviews.add_subparsers(dest="reviews_command")
-    p_reviews_decisions = reviews_sub.add_parser(
-        "decisions",
-        parents=[common],
-        help="Print the judgement calls reviewers made on their own authority instead of asking.",
-    )
-    p_reviews_decisions.add_argument(
-        "selector",
-        nargs="?",
-        default=None,
-        help="Optional review/plan selector (path, or a filename match embedding the plan id6/set id).",
-    )
-    p_reviews_decisions.add_argument(
-        "--irreversible",
-        action="store_true",
-        help="Show only decisions marked 'Reversible: no' (the ones that cannot be undone).",
-    )
-    p_reviews_decisions.add_argument(
-        "--dir", default=None, help="Repo root (default: current directory)."
-    )
     # metastore 724acb E-02 (spec 4sd62s 4.1a): the one writer in the namespace. Dormant until the
     # metadata cutover: it refuses while metadata_schema is below 2 and writes nothing.
     p_reviews_record = reviews_sub.add_parser(
@@ -5284,54 +5547,257 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     # setupmarker. `todo` is now a true argparse alias of the canonical `next` parser below, so it
     # shares that parser's full option set.
 
-    p_show = sub.add_parser(
-        "show",
-        parents=[common],
-        help="Inspect a record by id6, set id, filename, or status (unknown selector exits 2, standing status with no matches exits 0).",
-        formatter_class=_AlphaHelpFormatter,
-        epilog=(
-            "EXAMPLES\n"
-            "  aw show pp6y76               # print the record with id6 pp6y76 (plans/specs/research/...)\n"
-            "  aw show <set-id>             # the records in a Set\n"
-            "  aw show to-review            # records with status to-review (exits 0 even if none)\n"
-            "  aw show <id6> --history      # the record's metadata history, one row per event\n"
-            "  aw show <id6> --format json  # the record's replayed metadata state as JSON\n"
-        ),
+    _SHOW_EPILOG = (
+        "RESERVED VIEWS\n"
+        "  aw show stale-reviews [--diff]       # plans with stale reviews (self or prerequisite)\n"
+        "  aw show review-decisions [--irreversible]\n"
+        "                                       # audit self-resolved reviewer decisions\n"
+        "  aw show graduation <id6> [--kind backlog|spec]\n"
+        "                                       # existing plans/specs linked to a source\n"
+        "  aw show board [selector flags]       # IPD readiness board\n"
+        "  aw show history <id6> [--format json]# durable git-tracked metadata history\n"
+        "  aw show runs [run viewer flags]      # execution run viewer summary\n"
+        "  aw show artifact <selector>          # escape hatch when selector matches a view name\n"
+        "\n"
+        "ARTIFACT EXAMPLES\n"
+        "  aw show pp6y76                       # print the record with id6 pp6y76\n"
+        "  aw show <set-id>                     # the records in a Set\n"
+        "  aw show to-review                    # records with status to-review (exits 0 if none)\n"
+        "  aw show <id6> --history              # durable metadata history, one row per event\n"
+        "  aw show <id6> --format json          # replayed metadata state as JSON\n"
     )
-    p_show.add_argument(
-        "action_ref",
-        help="A selector: an id6 (e.g. pp6y76), a set id, a filename fragment, or a status.",
-    )
-    p_show.add_argument(
-        "--dir",
-        default=None,
-        help="Repo root to search for a records artifact (default: current directory).",
-    )
-    # metastore `1ajqaa` E-03 (spec `4sd62s` 4.8): two flags on the EXISTING `aw show`, no second
-    # `show` command. `--format` defaults to None, NOT `text`: `result_types.select_output` refuses
-    # any non-None, non-json `--format` beside `--agent`/`--json`, so a `text` default would break
-    # every existing `aw show <ref> --agent` call. None and an explicit `text` both mean the human view.
-    p_show.add_argument(
-        "--history",
-        action="store_true",
-        default=False,
-        help="Print the record's metadata history (one row per event, in seq order) instead of its text.",
-    )
-    p_show.add_argument(
-        "--format",
-        choices=("text", "json"),
-        default=None,
-        help="Output format: 'json' prints the replayed metadata state (with --history, the events too).",
-    )
-    p_show.add_argument(
-        "--diff",
-        action="store_true",
-        default=False,
-        help="With 'aw show stale-reviews': also print what changed since the review baseline",
-    )
+    _prev_show_parser_class = sub._parser_class
+    try:
+        sub._parser_class = _ShowArgumentParser
+        p_show = sub.add_parser(
+            "show",
+            parents=[common],
+            help="Inspect a record or read-only view (stale-reviews, review-decisions, graduation, board, history, runs, artifact).",
+            formatter_class=_AlphaHelpFormatter,
+            epilog=_SHOW_EPILOG,
+        )
+    finally:
+        sub._parser_class = _prev_show_parser_class
+
     from agent_workflows import selectors as _show_selectors
 
-    _show_selectors.add_selector_args(p_show)
+    if p_show is not _NOOP_PARSER:
+        p_show.add_argument(
+            "--dir",
+            default=None,
+            help="Repo root to search for a records artifact (default: current directory).",
+        )
+        # metastore `1ajqaa` E-03 (spec `4sd62s` 4.8): `--format` defaults to None, NOT `text`,
+        # so `result_types.select_output` does not refuse `--agent`/`--json`.
+        p_show.add_argument(
+            "--history",
+            action="store_true",
+            default=False,
+            help="Print the record's metadata history (one row per event, in seq order) instead of its text.",
+        )
+        p_show.add_argument(
+            "--format",
+            choices=("text", "json"),
+            default=None,
+            help="Output format: 'json' prints the replayed metadata state (with --history, the events too).",
+        )
+        _show_selectors.add_selector_args(p_show)
+
+        # Sibling fallback artifact-lookup parser invoked by `_ShowViewOrArtifactSubParsersAction`
+        # whenever the first positional is not a registered view leaf.
+        _p_show_artifact_fallback = _AwArgumentParser(
+            prog="aw show",
+            parents=[common],
+            add_help=False,
+            formatter_class=_AlphaHelpFormatter,
+            epilog=_SHOW_EPILOG,
+        )
+        _p_show_artifact_fallback.add_argument(
+            "action_ref",
+            help="A selector: an id6 (e.g. pp6y76), a set id, a filename fragment, or a status.",
+        )
+        _p_show_artifact_fallback.add_argument(
+            "--dir",
+            default=None,
+            help="Repo root to search for a records artifact (default: current directory).",
+        )
+        _p_show_artifact_fallback.add_argument(
+            "--history",
+            action="store_true",
+            default=False,
+            help="Print the record's metadata history (one row per event, in seq order) instead of its text.",
+        )
+        _p_show_artifact_fallback.add_argument(
+            "--format",
+            choices=("text", "json"),
+            default=None,
+            help="Output format: 'json' prints the replayed metadata state (with --history, the events too).",
+        )
+        _show_selectors.add_selector_args(_p_show_artifact_fallback)
+        _ShowViewOrArtifactSubParsersAction.artifact_parser = _p_show_artifact_fallback
+
+        show_sub = p_show.add_subparsers(
+            dest="show_command",
+            action=_ShowViewOrArtifactSubParsersAction,
+            metavar="<view|selector>",
+        )
+
+        # 1. show stale-reviews
+        p_show_stale = show_sub.add_parser(
+            "stale-reviews",
+            parents=[common],
+            help="List plans with stale reviews (self-edited or prerequisite basis changed).",
+            formatter_class=_AlphaHelpFormatter,
+        )
+        p_show_stale.add_argument(
+            "--diff",
+            action="store_true",
+            default=False,
+            help="Also print what changed since the review baseline.",
+        )
+        p_show_stale.add_argument(
+            "--dir",
+            default=None,
+            help="Repo root (default: current directory).",
+        )
+        p_show_stale.add_argument(
+            "--format",
+            choices=("text", "json"),
+            default=None,
+            help="Output format: 'json' prints structured JSON.",
+        )
+        _show_selectors.add_selector_args(p_show_stale, include_types=False)
+
+        # 2. show review-decisions
+        p_show_decisions = show_sub.add_parser(
+            "review-decisions",
+            parents=[common],
+            help="Print judgement calls reviewers made on their own authority instead of asking.",
+            formatter_class=_AlphaHelpFormatter,
+        )
+        p_show_decisions.add_argument(
+            "selector",
+            nargs="?",
+            default=None,
+            help="Optional review/plan selector (path, or a filename match embedding the plan id6/set id).",
+        )
+        p_show_decisions.add_argument(
+            "--irreversible",
+            action="store_true",
+            help="Show only decisions marked 'Reversible: no' (the ones that cannot be undone).",
+        )
+        p_show_decisions.add_argument(
+            "--dir",
+            default=None,
+            help="Repo root (default: current directory).",
+        )
+        _show_selectors.add_selector_args(p_show_decisions)
+
+        # 3. show graduation
+        p_show_graduation = show_sub.add_parser(
+            "graduation",
+            parents=[common],
+            help="Show the plans/specs a source (spec or backlog id6) already has.",
+            formatter_class=_AlphaHelpFormatter,
+        )
+        p_show_graduation.add_argument(
+            "source",
+            help="The source id6 to report on: a spec id6 or a backlog item id6.",
+        )
+        p_show_graduation.add_argument(
+            "--kind",
+            dest="source_kind",
+            default=None,
+            choices=("backlog", "spec"),
+            help="Narrow to one link field (default: union both).",
+        )
+        p_show_graduation.add_argument(
+            "--dir",
+            default=None,
+            help="Repo root (default: current directory).",
+        )
+        _show_selectors.add_selector_args(p_show_graduation)
+
+        # 4. show board
+        p_show_board = show_sub.add_parser(
+            "board",
+            parents=[common],
+            help="Show the IPD board (pending + reusable by default; selector flags to filter).",
+            formatter_class=_AlphaHelpFormatter,
+        )
+        p_show_board.add_argument(
+            "--dir",
+            default=None,
+            help="Repo root (default: current directory).",
+        )
+        _show_selectors.add_selector_args(p_show_board, include_types=False)
+
+        # 5. show history
+        p_show_history = show_sub.add_parser(
+            "history",
+            parents=[common],
+            help="Print a record's durable tracked metadata history (matches 'aw show <id6> --history').",
+            formatter_class=_AlphaHelpFormatter,
+        )
+        p_show_history.add_argument(
+            "id6",
+            help="Record selector (id6, set id, or filename fragment) to inspect metadata history for.",
+        )
+        p_show_history.add_argument(
+            "--dir",
+            default=None,
+            help="Repo root (default: current directory).",
+        )
+        p_show_history.add_argument(
+            "--format",
+            choices=("text", "json"),
+            default=None,
+            help="Output format: 'json' prints the replayed metadata state and events as JSON.",
+        )
+
+        # 6. show runs (isolated `_runs_viewer_flags`; no `add_selector_args`)
+        p_show_runs = show_sub.add_parser(
+            "runs",
+            parents=[common, _runs_viewer_flags],
+            help="List and summarize driver execution runs and step outcomes (read-only).",
+            formatter_class=_AlphaHelpFormatter,
+        )
+        p_show_runs.add_argument(
+            "targets",
+            nargs="*",
+            default=argparse.SUPPRESS,
+            help="Zero or more run IDs, directory paths, or set IDs to inspect (default: all runs).",
+        )
+
+        # 7. show artifact (reserved-name escape hatch)
+        p_show_artifact = show_sub.add_parser(
+            "artifact",
+            parents=[common],
+            help="Inspect a record by selector, bypassing reserved 'aw show' view names.",
+            formatter_class=_AlphaHelpFormatter,
+        )
+        p_show_artifact.add_argument(
+            "action_ref",
+            help="A selector: an id6 (e.g. pp6y76), a set id, a filename fragment, or a status.",
+        )
+        p_show_artifact.add_argument(
+            "--dir",
+            default=None,
+            help="Repo root to search for a records artifact (default: current directory).",
+        )
+        p_show_artifact.add_argument(
+            "--history",
+            action="store_true",
+            default=False,
+            help="Print the record's metadata history (one row per event, in seq order) instead of its text.",
+        )
+        p_show_artifact.add_argument(
+            "--format",
+            choices=("text", "json"),
+            default=None,
+            help="Output format: 'json' prints the replayed metadata state (with --history, the events too).",
+        )
+        _show_selectors.add_selector_args(p_show_artifact)
 
     # graduate Order 01 (`jxxec8`): the PRE-GRADUATION VIEW. Read-only and advisory: it reports the
     # plans and specs a source already has so whoever is about to graduate it sees the cluster BEFORE
@@ -15331,7 +15797,7 @@ def _run_show(
 ) -> int:
     from agent_workflows import selectors
     from agent_workflows.project_context import resolve_verb_repo_root
-    from agent_workflows.renderers import get_renderer
+    from agent_workflows.renderers import emit_usage_refusal, get_renderer
     from agent_workflows.result_types import (
         CommandResult,
         Evidence,
@@ -15340,9 +15806,66 @@ def _run_show(
     )
 
     ctx = context or select_output(args)
-    ref = args.action_ref
-    # 1. Try to resolve the token as a RECORDS artifact (id6 | setid | filename | status),
-    #    searching each record type; print every match.
+
+    # Surface usage errors captured during hybrid subparser routing (for example `--diff` on a
+    # non-`stale-reviews` view, `--history` on `stale-reviews`, or selector flags before `runs`).
+    usage_err = getattr(args, "_show_usage_error", None)
+    if usage_err is not None:
+        err_cmd, err_msg, err_next = usage_err
+        if ctx.is_agent or ctx.is_json:
+            return emit_usage_refusal(err_cmd, err_msg, err_next, ctx)
+        sys.stderr.write(f"aw show: {err_msg}\n")
+        return 2
+
+    show_cmd = getattr(args, "show_command", None)
+    if show_cmd == "stale-reviews":
+        repo_root = resolve_verb_repo_root(getattr(args, "dir", None))
+        return _run_show_stale_reviews(
+            args,
+            term,
+            ctx,
+            repo_root,
+            want_diff=bool(getattr(args, "diff", False)),
+            want_json_state=getattr(args, "format", None) == "json",
+        )
+    if show_cmd == "review-decisions":
+        from agent_workflows import reviews as _reviews
+
+        return _reviews.run_decisions(args)
+    if show_cmd == "graduation":
+        return _run_graduation(args, term, context=ctx)
+    if show_cmd == "board":
+        return _run_plans(args, term, context=ctx)
+    if show_cmd == "history":
+        repo_root = resolve_verb_repo_root(getattr(args, "dir", None))
+        return _run_show_meta(
+            args,
+            term,
+            ctx,
+            repo_root,
+            args.id6,
+            want_history=True,
+            want_json_state=(getattr(args, "format", None) == "json"),
+        )
+    if show_cmd == "runs":
+        from agent_workflows import run_viewer
+
+        return run_viewer.run_viewer_cli(args)
+
+    ref = getattr(args, "action_ref", None)
+    if show_cmd is None and not ref:
+        msg = (
+            "a view name (stale-reviews, review-decisions, graduation, board, history, runs, "
+            "artifact) or an artifact selector is required"
+        )
+        if ctx.is_agent or ctx.is_json:
+            return emit_usage_refusal("show", msg, "aw show --help", ctx)
+        sys.stderr.write(f"aw show: {msg}\nNext  aw show --help\n")
+        return 2
+
+    # Bare `aw show <selector>` or `aw show artifact <selector>`:
+    # resolve the token as a RECORDS artifact (id6 | setid | filename | status),
+    # searching each record type; print every match.
     repo_root = resolve_verb_repo_root(getattr(args, "dir", None))
 
     try:
@@ -15364,42 +15887,6 @@ def _run_show(
     # through `meta_cli`; the no-flag path below is unchanged.
     want_history = bool(getattr(args, "history", False))
     want_json_state = getattr(args, "format", None) == "json"
-    want_diff = bool(getattr(args, "diff", False))
-
-    # rereviewux `9ifwdx` E-03 (`i8dc07` OQ-02 Option A): reserved view names dispatch FIRST,
-    # before both `_run_show_meta` and artifact selector resolution.
-    if ref == "stale-reviews":
-        if want_history:
-            msg = (
-                "--history is not valid with 'aw show stale-reviews'; "
-                "use 'aw show <id6> --history'"
-            )
-            if ctx.is_agent or ctx.is_json:
-                from agent_workflows.renderers import emit_usage_refusal
-
-                return emit_usage_refusal("show", msg, "aw show <id6> --history", ctx)
-            sys.stderr.write(f"aw show: {msg}\n")
-            return 2
-        return _run_show_stale_reviews(
-            args,
-            term,
-            ctx,
-            repo_root,
-            want_diff=want_diff,
-            want_json_state=want_json_state,
-        )
-
-    if want_diff:
-        msg = (
-            "--diff is only valid with 'aw show stale-reviews'; "
-            "use 'aw show stale-reviews --diff'"
-        )
-        if ctx.is_agent or ctx.is_json:
-            from agent_workflows.renderers import emit_usage_refusal
-
-            return emit_usage_refusal("show", msg, "aw show stale-reviews --diff", ctx)
-        sys.stderr.write(f"aw show: {msg}\n")
-        return 2
 
     if want_history or want_json_state:
         return _run_show_meta(
@@ -15562,8 +16049,24 @@ def _run_show_stale_reviews(
     from agent_workflows import plan_readiness as _pr
     from agent_workflows import project_context as _proj_ctx
     from agent_workflows import review_basis as _rb
+    from agent_workflows import selectors as _sel
     from agent_workflows.renderers import JsonRenderer, get_renderer
     from agent_workflows.result_types import CommandResult, Evidence
+
+    try:
+        selector_spec = _sel.parse_selector_namespace(args, include_types=False)
+    except ValueError as exc:
+        err_msg = str(exc)
+        if ctx.is_agent or ctx.is_json:
+            res = CommandResult(
+                command="show stale-reviews",
+                status="cannot-run",
+                exit_code=2,
+                summary=err_msg,
+            )
+            return get_renderer(ctx).emit(res, ctx)
+        term.status("fail", f"aw show stale-reviews: {err_msg}")
+        return 2
 
     meta_ctx = _meta.legacy_context(repo_root)
     records_root = Path(meta_ctx.logical_roots["records"])
@@ -15651,6 +16154,23 @@ def _run_show_stale_reviews(
                 baseline_blobs = fetched
 
         all_stale_ids = sorted(set(self_by_id.keys()) | set(basis_by_id.keys()))
+        if all_stale_ids and not selector_spec.is_empty:
+            plan_paths = [
+                plan_info_by_id[pid]["abs_path"]
+                for pid in all_stale_ids
+                if pid in plan_info_by_id
+            ]
+            sel_recs = _sel.selector_records(repo_root, plan_paths)
+            kept_recs = _sel.filter_records(
+                sel_recs, selector_spec, repo_root=repo_root
+            )
+            kept_paths = {r.source_path for r in kept_recs if r.source_path is not None}
+            all_stale_ids = [
+                pid
+                for pid in all_stale_ids
+                if pid in plan_info_by_id
+                and plan_info_by_id[pid]["abs_path"] in kept_paths
+            ]
         dep_only_note = (
             "only a digest was recorded for prerequisite basis records; "
             "no prerequisite text diff is available"
@@ -15747,7 +16267,7 @@ def _run_show_stale_reviews(
         "no stale reviews" if not rows else f"{len(rows)} plan(s) with stale reviews"
     )
     res = CommandResult(
-        command="show",
+        command="show stale-reviews",
         status="clean",
         exit_code=0,
         summary=summary,
@@ -16277,6 +16797,23 @@ def _run_graduation(
     source = (getattr(args, "source", None) or "").strip()
     source_kind = getattr(args, "source_kind", None)
 
+    from agent_workflows import selectors as _grad_sel
+
+    try:
+        selector_spec = _grad_sel.parse_selector_namespace(args)
+    except ValueError as exc:
+        err_msg = str(exc)
+        if ctx.is_agent or ctx.is_json:
+            res = CommandResult(
+                command="graduation",
+                status="cannot-run",
+                exit_code=2,
+                summary=err_msg,
+            )
+            return get_renderer(ctx).emit(res, ctx)
+        term.status("fail", f"aw graduation: {err_msg}")
+        return 2
+
     cluster = ce.graduation_cluster(repo_root, source, source_kind=source_kind)
     if not cluster.has_any_link:
         refusable = selector_tokens_naming_no_artifact(repo_root, [source])
@@ -16290,6 +16827,35 @@ def _run_graduation(
                 searched="all artifact types",
                 term=term,
             )
+    if not selector_spec.is_empty:
+
+        def _filter_grad_items(items: Tuple[Any, ...]) -> Tuple[Any, ...]:
+            if not items:
+                return ()
+            sel_recs = _grad_sel.selector_records(repo_root, [a.path for a in items])
+            kept = _grad_sel.filter_records(
+                sel_recs, selector_spec, repo_root=repo_root
+            )
+            kept_keys = {str(r.source_path) for r in kept if r.source_path is not None}
+            return tuple(a for a in items if str(Path(a.path)) in kept_keys)
+
+        filtered_artifacts = _filter_grad_items(cluster.artifacts)
+        filtered_forward = _filter_grad_items(cluster.forward_artifacts)
+        filtered_setids = tuple(
+            sorted({a.setid for a in filtered_artifacts if a.setid})
+        )
+        kept_fwd_setids_set = {a.setid for a in filtered_forward if a.setid}
+        filtered_forward_setids = tuple(
+            sid for sid in cluster.forward_setids if sid in kept_fwd_setids_set
+        )
+        cluster = ce.GraduationCluster(
+            source_kind=cluster.source_kind,
+            source_id6=cluster.source_id6,
+            artifacts=filtered_artifacts,
+            setids=filtered_setids,
+            forward_setids=filtered_forward_setids,
+            forward_artifacts=filtered_forward,
+        )
     artifacts = [a._asdict() for a in cluster.artifacts]
     terminal = cluster.terminal_artifacts
     fwd_terminal = [
@@ -16328,6 +16894,7 @@ def _run_graduation(
         "setids": list(cluster.setids),
         "terminal_count": len(terminal),
         "forward_setids": list(cluster.forward_setids),
+        "forward_count": cluster.forward_count,
         "forward_artifacts": [a._asdict() for a in cluster.forward_artifacts],
         "forward_unresolved": list(cluster.forward_unresolved),
         # E-03: the honesty travels WITH the answer, in the machine surface too, so a consumer
@@ -26004,16 +26571,12 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
         return _show_family_help(parser, "research", "aw research find", term, context)
     if args.command == "reviews":
         reviews_cmd = getattr(args, "reviews_command", None)
-        if reviews_cmd == "decisions":
-            from agent_workflows import reviews as _reviews
-
-            return _reviews.run_decisions(args)
         if reviews_cmd == "record":
             from agent_workflows import reviews as _reviews
 
             return _reviews.run_record(args)
         return _show_family_help(
-            parser, "reviews", "aw reviews decisions", term, context
+            parser, "reviews", "aw reviews record --help", term, context
         )
     if args.command == "walkthrough":
         if getattr(args, "walkthrough_command", None) == "new":

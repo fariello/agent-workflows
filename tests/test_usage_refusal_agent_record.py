@@ -93,7 +93,10 @@ def test_exclusion_set_size_and_members() -> None:
     # (requires --set, --order, --target, --slug) added in metastore 724acb.
     # 76: `profile clear-state`, `profile remove`, `profile set-state`, `profile show` added in
     # cliverbs Order 01 (m7jcis).
-    assert len(REQUIRED_LEAVES) == 76
+    # 78: `show` converted to a hybrid parent (-1 bare `show`, +3 required-arg leaves
+    # `show artifact`, `show graduation`, `show history`; `reviews record` preserved) in cliverbs
+    # Order 02 (p06t7i).
+    assert len(REQUIRED_LEAVES) == 78
 
 
 @pytest.mark.parametrize("leaf", REQUIRED_LEAVES)

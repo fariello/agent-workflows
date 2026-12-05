@@ -157,7 +157,7 @@ class ReadVerbZeroMatchRefusalTests(unittest.TestCase):
     def test_unknown_token_refusal_across_all_verbs_and_surfaces(self) -> None:
         """UNKNOWN token zzzzzz exits 2 with cannot-run across all 4 verbs and 3 surfaces."""
         verbs = [
-            ("reviews decisions", ["reviews", "decisions"]),
+            ("show review-decisions", ["show", "review-decisions"]),
             ("record-history", ["record-history"]),
             ("graduation", ["graduation"]),
             ("ipd recheck-readiness", ["ipd", "recheck-readiness"]),
@@ -208,8 +208,8 @@ class ReadVerbZeroMatchRefusalTests(unittest.TestCase):
 
     def test_real_but_empty_token_across_all_verbs(self) -> None:
         """REAL-BUT-EMPTY tokens exit 0 and return clean empty answers."""
-        # reviews decisions: p20002 has no review record
-        rc, out, err = self._invoke(["reviews", "decisions", "p20002"])
+        # show review-decisions: p20002 has no review record
+        rc, out, err = self._invoke(["show", "review-decisions", "p20002"])
         self.assertEqual(rc, 0)
         self.assertIn("no review record matches `p20002`", out)
         self.assertEqual(err, "")
@@ -231,7 +231,7 @@ class ReadVerbZeroMatchRefusalTests(unittest.TestCase):
     def test_vocabulary_tokens_not_refused(self) -> None:
         """VOCABULARY token 'approved' is exempt as a standing question and not refused."""
         for cmd in [
-            ["reviews", "decisions", "approved"],
+            ["show", "review-decisions", "approved"],
             ["record-history", "approved"],
             ["graduation", "approved"],
             ["ipd", "recheck-readiness", "approved"],
@@ -242,8 +242,8 @@ class ReadVerbZeroMatchRefusalTests(unittest.TestCase):
 
     def test_matching_tokens_exit_0(self) -> None:
         """MATCHING tokens exit 0 with their normal populated outputs."""
-        # reviews decisions: p10001 has decisions
-        rc, out, err = self._invoke(["reviews", "decisions", "p10001"])
+        # show review-decisions: p10001 has decisions
+        rc, out, err = self._invoke(["show", "review-decisions", "p10001"])
         self.assertEqual(rc, 0)
         self.assertIn("Question 1?", out)
         self.assertIn("Question 2?", out)
@@ -263,10 +263,10 @@ class ReadVerbZeroMatchRefusalTests(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertIn("p10001", out)
 
-    def test_reviews_decisions_irreversible_not_refused(self) -> None:
-        """reviews decisions --irreversible with matching selector does not refuse."""
+    def test_show_review_decisions_irreversible_not_refused(self) -> None:
+        """show review-decisions --irreversible with matching selector does not refuse."""
         rc, out, err = self._invoke(
-            ["reviews", "decisions", "p10001", "--irreversible"]
+            ["show", "review-decisions", "p10001", "--irreversible"]
         )
         self.assertEqual(rc, 0)
         self.assertIn("Question 2?", out)
@@ -334,15 +334,15 @@ class ReadVerbZeroMatchRefusalTests(unittest.TestCase):
         self.assertEqual(json_data["status"], "cannot-run")
         self.assertEqual(json_data["exit_code"], 2)
 
-    def test_reviews_decisions_unknown_in_empty_reviews_repo_exits_2(
+    def test_show_review_decisions_unknown_in_empty_reviews_repo_exits_2(
         self,
     ) -> None:
-        """reviews decisions <unknown> exits 2 even in a repository with zero review records."""
+        """show review-decisions <unknown> exits 2 even in a repository with zero review records."""
         empty_dir = tempfile.mkdtemp(prefix="aw_test_empty_reviews_")
         try:
             empty_root = Path(empty_dir)
             rc, out, err = self._invoke(
-                ["reviews", "decisions", "zzzzzz"], repo=empty_root
+                ["show", "review-decisions", "zzzzzz"], repo=empty_root
             )
             self.assertEqual(rc, 2)
             self.assertEqual(out, "")
@@ -353,7 +353,7 @@ class ReadVerbZeroMatchRefusalTests(unittest.TestCase):
     def test_agent_surface_home_path_redaction(self) -> None:
         """Home-path prefixes in unknown selectors are redacted in the --agent record."""
         fake_home = "/home/" + "testuser/secretplan"  # split: leak guard
-        rc, out, err = self._invoke(["reviews", "decisions", fake_home, "--agent"])
+        rc, out, err = self._invoke(["show", "review-decisions", fake_home, "--agent"])
         self.assertEqual(rc, 2)
         self.assertNotIn("/home/" + "testuser", out)
         record = json.loads(out)

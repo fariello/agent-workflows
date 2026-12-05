@@ -44,7 +44,7 @@ into a decision, not into silence. A reviewer who resolves ten questions and rec
 taken ten unreviewable turns, and a wrong one is then discoverable only by reading the code it
 produced. Recording costs one row.
 
-Read them back with `aw reviews decisions` (add `--irreversible` for the ones that matter most).
+Read them back with `aw show review-decisions` (add `--irreversible` for the ones that matter most).
 
 #### Reversible or not, and what that obliges
 

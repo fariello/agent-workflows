@@ -101,9 +101,9 @@ columns:
 Read them back with one command:
 
 ```bash
-aw reviews decisions                  # every recorded decision
-aw reviews decisions --irreversible   # only the ones that cannot be undone
-aw reviews decisions c621h9           # one reviewed plan
+aw show review-decisions                  # every recorded decision
+aw show review-decisions --irreversible   # only the ones that cannot be undone
+aw show review-decisions c621h9           # one reviewed plan
 ```
 
 That verb is READ-ONLY and exits 0 even when nothing is recorded, because an empty audit trail is a
