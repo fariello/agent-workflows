@@ -49,7 +49,9 @@ iter_id6_in_text = _core.iter_id6_in_text
 #   2. a full research-filename reference that PARSES as a valid new-grammar research name.
 # This precision avoids treating ordinary 6-letter English words ("design", "prompt") AND old-style
 # pre-migration filenames (which do not parse under the new grammar) as citations.
-_CITE_RSCH_RE = re.compile(r"\bRSCH-([0-9a-z]{6})\b")
+_CITE_RSCH_RE = re.compile(
+    rf"(?<!\w)RSCH-({_core.ARTIFACT_ID_PATTERN})(?!\w)", re.ASCII
+)
 # A candidate research-filename token to test with parse_name (a conservative superset).
 _CITE_FILENAME_TOKEN_RE = re.compile(r"\d{8}-[a-z0-9.\-]+\.md")
 
@@ -534,9 +536,13 @@ def validate_frontmatter(
     # id
     if "id" in data:
         val = data["id"]
-        if not isinstance(val, str) or not is_valid_id6(val):
+        if not isinstance(val, str) or not _core.is_valid_artifact_id(val):
             errors.append(
-                FrontmatterError("id", "id must be a 6-char base36-lowercase token")
+                FrontmatterError(
+                    "id",
+                    "id must be a legacy 6-char base36-lowercase id or a "
+                    "MNCuVCu-CuVCuMN id such as 43bim-tox82",
+                )
             )
     # created
     if "created" in data:

@@ -275,19 +275,20 @@ def classify_source_link(value: Optional[str]) -> SourceLinkClassification:
     Returns a three-way verdict:
       - absent: None, empty string, or an absent sentinel (`-`, `none`, `unresolved`),
         delegated to the existing `source_link_is_absent`.
-      - usable: exactly one valid id6 token, judged by the existing `artifact_core.is_valid_id6`.
+      - usable: exactly one valid canonical artifact ID token, judged by the existing
+        `artifact_core.is_valid_artifact_id`.
       - malformed: anything else, including any comma-bearing or multi-token value.
 
     The field is single-valued IN FACT as of plan okp2o4 (Set fbcardinal). `Graduated-To` remains
     the one multi-valued link field in the IPD contract. Built strictly on `source_link_is_absent`
-    and `artifact_core.is_valid_id6`; introduces no new regex and no fifth id6 validator
+    and `artifact_core.is_valid_artifact_id`; introduces no new regex and no duplicate validator
     (GUIDING_PRINCIPLES P8).
     """
     if source_link_is_absent(value):
         return SourceLinkClassification(SOURCE_LINK_ABSENT, None)
     assert value is not None
     cleaned = value.strip().strip("\"'").strip()
-    if _core.is_valid_id6(cleaned):
+    if _core.is_valid_artifact_id(cleaned):
         return SourceLinkClassification(SOURCE_LINK_USABLE, cleaned)
     return SourceLinkClassification(SOURCE_LINK_MALFORMED, None)
 
@@ -556,10 +557,16 @@ def validate_metadata(
             )
         )
 
-    # Id: the stable plan citation handle (6-char base36 lowercase, from the shared core).
+    # Id: the stable plan citation handle (legacy id6 or current MNCuVCu-CuVCuMN, from the shared core).
     plan_id = fields.get("Id")
-    if plan_id is not None and not _core.is_valid_id6(plan_id.strip()):
-        errors.append(MetaError("Id", "Id must be a 6-char base36-lowercase token"))
+    if plan_id is not None and not _core.is_valid_artifact_id(plan_id.strip()):
+        errors.append(
+            MetaError(
+                "Id",
+                "Id must be a legacy 6-char base36-lowercase id or a "
+                "MNCuVCu-CuVCuMN id such as 43bim-tox82",
+            )
+        )
 
     # Date: required field whose value must be an ISO calendar date (YYYY-MM-DD),
     # exempting the literal <YYYY-MM-DD> template placeholder. Sited here beside
@@ -953,8 +960,12 @@ def _parse_item_dependency_edge(
         if len(parts) != 2:
             return None, "executed edge must be 'executed:<id6>' in {0!r}".format(tok)
         id6 = parts[1]
-        if not _core.is_valid_id6(id6):
-            return None, "executed target {0!r} is not a 6-char base36 id6".format(id6)
+        if not _core.is_valid_artifact_id(id6):
+            return (
+                None,
+                "executed target {0!r} is not a legacy 6-char base36 id or a "
+                "MNCuVCu-CuVCuMN id".format(id6),
+            )
         return ItemDependency("executed", "ipd", None, id6), None
     if kind == "exists":
         if len(parts) != 3:
@@ -966,8 +977,12 @@ def _parse_item_dependency_edge(
             return None, "exists edge type {0!r} must be one of {1} in {2!r}".format(
                 target_type, list(ITEM_DEP_TYPES), tok
             )
-        if not _core.is_valid_id6(id6):
-            return None, "exists target {0!r} is not a 6-char base36 id6".format(id6)
+        if not _core.is_valid_artifact_id(id6):
+            return (
+                None,
+                "exists target {0!r} is not a legacy 6-char base36 id or a "
+                "MNCuVCu-CuVCuMN id".format(id6),
+            )
         return ItemDependency("exists", target_type, None, id6), None
     if kind == "state":
         if len(parts) != 4:
@@ -993,8 +1008,12 @@ def _parse_item_dependency_edge(
                     status, target_type, tok
                 ),
             )
-        if not _core.is_valid_id6(id6):
-            return None, "state target {0!r} is not a 6-char base36 id6".format(id6)
+        if not _core.is_valid_artifact_id(id6):
+            return (
+                None,
+                "state target {0!r} is not a legacy 6-char base36 id or a "
+                "MNCuVCu-CuVCuMN id".format(id6),
+            )
         return ItemDependency("state", target_type, status, id6), None
     if E_ID_STRICT.match(tok):
         return (
@@ -1812,9 +1831,10 @@ DEFERRED_SUBFIELD_RE = re.compile(
     r"^\s+- (?P<field>Carrier|Carrier-Evidence|Carrier-Declined):\s?(?P<value>.*)$"
 )
 
-#: An id6 reference, as it appears in a `- Carrier:` value. Bare id6 only: a path or a title is NOT a
-#: carrier reference, because only an id6 can be resolved against the trees deterministically.
-CARRIER_ID6_RE = re.compile(r"\A[0-9a-z]{6}\Z")
+#: A canonical artifact ID reference (legacy id6 or MNCuVCu-CuVCuMN), as it appears in a
+#: `- Carrier:` value. Bare canonical ID only: a path or a title is NOT a carrier reference,
+#: because only an artifact ID can be resolved against the trees deterministically.
+CARRIER_ID6_RE = re.compile(rf"\A{_core.ARTIFACT_ID_PATTERN}\Z", re.ASCII)
 
 
 def parse_carrier_ids(

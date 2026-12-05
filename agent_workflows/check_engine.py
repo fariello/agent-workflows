@@ -2153,10 +2153,10 @@ def _declared_bullet_fields(text: str) -> Dict[str, Any]:
 
 
 def _declared_id6(text: str) -> str | None:
-    """The record's DECLARED `- Id:` value when it is a single id6 token, else None."""
+    """The record's DECLARED `- Id:` value when it is a valid canonical artifact id, else None."""
 
     val = _meta_single_token(_declared_bullet_fields(text).get("id"))
-    return val if (val and _ID6_RE.fullmatch(val)) else None
+    return val if (val and _ARTIFACT_ID_RE.fullmatch(val)) else None
 
 
 def _read_declared_id(text: str) -> str | None:
@@ -2344,7 +2344,7 @@ def check_collisions(
                 declared_id = _meta_declared_id6(st_cached)
                 if declared_id is None and _has_in_file_mirror(text):
                     mirror_id = _meta.read_mirror_id6(text)
-                    if mirror_id and _ID6_RE.fullmatch(mirror_id):
+                    if mirror_id and _ARTIFACT_ID_RE.fullmatch(mirror_id):
                         declared_id = mirror_id
 
                 st_obj = None
@@ -2352,7 +2352,7 @@ def check_collisions(
                     st_obj = _meta.read_text(text, record_type=meta_type)
                     raw_id = (
                         st_obj.id6
-                        if (st_obj.id6 and _ID6_RE.fullmatch(st_obj.id6))
+                        if (st_obj.id6 and _ARTIFACT_ID_RE.fullmatch(st_obj.id6))
                         else None
                     )
                     # Preserve bullet-vs-YAML parity for legacy non-log research YAML records:
@@ -2539,7 +2539,9 @@ def find_lifecycle_placement_conflicts(
             )
             status = st_obj.status or ""
             declared_id = (
-                st_obj.id6 if (st_obj.id6 and _ID6_RE.fullmatch(st_obj.id6)) else None
+                st_obj.id6
+                if (st_obj.id6 and _ARTIFACT_ID_RE.fullmatch(st_obj.id6))
+                else None
             )
         else:
             status = ""
@@ -2978,7 +2980,7 @@ def check_id_outside_metadata_region(
                 if not stripped.startswith("- Id:"):
                     continue
                 cand = stripped[len("- Id:") :].strip()
-                if not _ID6_RE.fullmatch(cand):
+                if not _ARTIFACT_ID_RE.fullmatch(cand):
                     continue
                 drift.append(
                     enrich_drift(
@@ -3476,7 +3478,7 @@ def check_name_identity(
     declared_ids = {
         id_decl[0]
         for _t, _p, id_decl, _s in scanned
-        if id_decl[0] and id_decl[1] and _ID6_RE.match(id_decl[0])
+        if id_decl[0] and id_decl[1] and _ARTIFACT_ID_RE.match(id_decl[0])
     }
 
     # A name that matches NO grammar at all is already reported by `check.name-nonconformant`, whose
@@ -3504,7 +3506,9 @@ def check_name_identity(
         # (and only when it was declared in the metadata region, so a quoted example never becomes a
         # suggested target), else the filename.
         own_id = (
-            id_decl[0] if (id_decl[1] and _ID6_RE.match(id_decl[0] or "")) else None
+            id_decl[0]
+            if (id_decl[1] and _ARTIFACT_ID_RE.match(id_decl[0] or ""))
+            else None
         )
         selector = own_id or p.name
         modern = _identity_name_is_modern(p.name, declared_ids, own_id)
@@ -4302,7 +4306,7 @@ def _indexed_meta_logs(repo_dir: Path, rel_records: str) -> Dict[str, str]:
         if not (rel.startswith(prefix) and rel.endswith(".jsonl")):
             continue
         stem = rel[len(prefix) : -len(".jsonl")]
-        if "/" not in stem and _core.ID6_RE.fullmatch(stem):
+        if "/" not in stem and _ARTIFACT_ID_RE.fullmatch(stem):
             logs[stem] = rel
     return logs
 
@@ -4543,7 +4547,7 @@ def check_staged_illegal_backlog_transition(repo_root: Path) -> List[_core.Drift
     def _resolve_staged_item_id(rel_path: str, rev: str, ctx: Any) -> Optional[str]:
         if _is_meta_log_path(rel_path):
             stem = Path(rel_path).stem
-            return stem if _core.ID6_RE.fullmatch(stem) else None
+            return stem if _ARTIFACT_ID_RE.fullmatch(stem) else None
         return _meta.resolve_id_at(rel_path, rev, project_context=ctx)
 
     def _prefer_path(existing_path: str, new_path: str) -> str:
@@ -6088,7 +6092,7 @@ def check_types(
 # active-blocker set via `-> done` when the gate is provably HANDOFF'd, SATISFIED, or DE-GATED.
 # ======================================================================================
 
-_ID6_RE = _re.compile(r"\A[0-9a-z]{6}\Z")
+_ARTIFACT_ID_RE = _re.compile(rf"\A{_core.ARTIFACT_ID_PATTERN}\Z", _re.ASCII)
 
 
 def _meta_single_token(val: Any) -> Optional[str]:
@@ -6111,7 +6115,7 @@ def _meta_declared_id6(st: Any) -> Optional[str]:
     if st is None or getattr(st, "id_derived", False):
         return None
     id6 = getattr(st, "id6", None)
-    return id6 if (id6 and _ID6_RE.fullmatch(str(id6))) else None
+    return id6 if (id6 and _ARTIFACT_ID_RE.fullmatch(str(id6))) else None
 
 
 def _meta_from_backlog(st: Any) -> Optional[str]:
@@ -6156,7 +6160,7 @@ def _normalize_id6_filter(
     for val in raw_iter:
         if isinstance(val, str):
             tok = val.strip()
-            if tok and _ID6_RE.fullmatch(tok):
+            if tok and _ARTIFACT_ID_RE.fullmatch(tok):
                 out.add(tok)
     return frozenset(out)
 
@@ -7009,7 +7013,7 @@ def find_from_backlog_plans(repo_root: Path, item_id6: str) -> List[Tuple[Path, 
     and validates each returned plan via :func:`_meta_from_backlog`.
     """
     out: List[Tuple[Path, str]] = []
-    if not item_id6 or not _ID6_RE.fullmatch(item_id6):
+    if not item_id6 or not _ARTIFACT_ID_RE.fullmatch(item_id6):
         return out
     for p, st in _meta_records_with_fields(
         repo_root, "ipd", suffix=".ipd.md", from_backlog_ids=(item_id6,)
@@ -7026,7 +7030,7 @@ def find_from_backlog_specs(repo_root: Path, item_id6: str) -> List[Tuple[Path, 
     and validates each returned spec via :func:`_meta_from_backlog`.
     """
     out: List[Tuple[Path, str]] = []
-    if not item_id6 or not _ID6_RE.fullmatch(item_id6):
+    if not item_id6 or not _ARTIFACT_ID_RE.fullmatch(item_id6):
         return out
     for p, st in _meta_records_with_fields(
         repo_root, "spec", suffix=".spec.md", from_backlog_ids=(item_id6,)
@@ -7244,7 +7248,7 @@ def build_graduation_reverse_index(
                 if (
                     not row.get("id_derived")
                     and raw_id
-                    and _ID6_RE.fullmatch(str(raw_id))
+                    and _ARTIFACT_ID_RE.fullmatch(str(raw_id))
                 )
                 else ""
             )
@@ -10382,7 +10386,7 @@ def check_review_dangling(repo_root: Path) -> List[_core.Drift]:
             st = _meta.read_text(text)
             raw_sid = _meta_single_token((st.fields or {}).get("subject_id"))
             raw_stype = _meta_single_token((st.fields or {}).get("subject_type"))
-        if not raw_sid or not _ID6_RE.fullmatch(raw_sid):
+        if not raw_sid or not _ARTIFACT_ID_RE.fullmatch(raw_sid):
             continue  # a missing/malformed Subject-Id is the parser's diagnostic, not this rule's
         subject_type = raw_stype.lower() if raw_stype else ""
         known = known_by_type.get(subject_type)
@@ -10571,8 +10575,8 @@ def resolve_gate_ref(
         contained within repo_root and exists. Otherwise it falls through to the id6 route.
     (b) Empty index: `build_dependency_index` swallows inventory exceptions returning an
         empty index. On an empty index, an id6 ref returns "unknown", never "unresolved".
-    (c) Id6 shape vs foreign namespace: a `todo` ref that is neither an in-repo path nor
-        id6-shaped (artifact_core.ID6_RE) returns "unknown", not "unresolved", preserving
+    (c) Artifact-ID shape vs foreign namespace: a `todo` ref that is neither an in-repo path nor
+        artifact-ID-shaped (artifact_core.ARTIFACT_ID_RE) returns "unknown", not "unresolved", preserving
         managed-repo portability. An `artifact` ref is declared a path, so an artifact ref
         that is neither an in-repo path nor an id6 returns "unresolved".
     """
@@ -10620,7 +10624,7 @@ def resolve_gate_ref(
     if index is None:
         index = build_dependency_index(repo_root)
 
-    is_id6 = bool(_core.ID6_RE.match(clean_ref))
+    is_id6 = bool(_ARTIFACT_ID_RE.match(clean_ref))
 
     hits = index.owners.get(clean_ref, [])
     if hits:
@@ -11013,7 +11017,6 @@ def check_from_spec_dangling(repo_root: Path) -> List[_core.Drift]:
 # IPD 0ykozn (backlog 1zknu7): flag a pending plan citing a known spec without carrying
 # - From-Spec: and provide the --from-spec setter.
 
-_CITED_SPEC_TOKEN_RE = _re.compile(r"\b([0-9a-z]{6})\b")
 _PLAN_SPEC_LINK_MISSING_RULE = "check.plan-spec-link-missing"
 
 # IPD jm27py E-01: explicit "no spec source" sentinels that silence check.plan-spec-link-missing.
@@ -11088,7 +11091,8 @@ def parse_cited_spec_ids(
     Consumes legacy bullets via ``artifact_meta.read_multiline_bullets``, scans ``## Concern`` and
     ``## Scope`` Markdown body sections while respecting fenced code blocks, and reads
     ``state.fields.get("scope_paths")`` (list or str) when ``state`` is provided.
-    Filters candidate 6-character [0-9a-z]{6} tokens on word boundaries against `known_spec_ids`.
+    Filters candidate canonical artifact ID tokens (via ``artifact_core.iter_artifact_ids_in_text``)
+    against ``known_spec_ids``.
     """
     known = set(known_spec_ids)
     if not known:
@@ -11109,8 +11113,7 @@ def parse_cited_spec_ids(
 
     joined = "\n".join(chunks)
     cited: List[str] = []
-    for m in _CITED_SPEC_TOKEN_RE.finditer(joined):
-        tok = m.group(1)
+    for tok in _core.iter_artifact_ids_in_text(joined):
         if tok in known and tok not in cited:
             cited.append(tok)
     return cited

@@ -640,7 +640,13 @@ class MetadataValidationTests(unittest.TestCase):
             "Id that is not a valid id6",
             _meta(Id="TOOLONGX"),
             "pending",
-            [("Id", "Id must be a 6-char base36-lowercase token")],
+            [
+                (
+                    "Id",
+                    "Id must be a legacy 6-char base36-lowercase id or a "
+                    "MNCuVCu-CuVCuMN id such as 43bim-tox82",
+                )
+            ],
             "PRESENCE IS NOT ENOUGH: the grammar is checked, because ids are matched literally "
             "across records. This value fails on BOTH counts (8 chars, uppercase), and uppercase is "
             "the likelier real mistake since a hand-copied id6 keeps its case",

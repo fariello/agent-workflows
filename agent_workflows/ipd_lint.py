@@ -291,7 +291,7 @@ ORCH_ROW_GRAMMAR: Tuple[OrchestratorRowToken, ...] = (
     OrchestratorRowToken("- [ ] ", r"- \[[ x]\] "),
     OrchestratorRowToken("E-NN", r"(E-[0-9]{2,})"),
     OrchestratorRowToken(" CONFIRM ", r" CONFIRM "),
-    OrchestratorRowToken("<child-id6>", r"([0-9a-z]{6})"),
+    OrchestratorRowToken("<child-id6>", "(" + S._core.ARTIFACT_ID_PATTERN + ")"),
     OrchestratorRowToken(" REACHED ", r" REACHED "),
     OrchestratorRowToken("<status>", r"([A-Za-z][A-Za-z-]*)"),
 )
@@ -322,7 +322,7 @@ def orch_row_canonical(
 
 _orch_row_canonical = orch_row_canonical
 
-_ORCH_ROW_RE = re.compile(orch_row_pattern())
+_ORCH_ROW_RE = re.compile(orch_row_pattern(), re.ASCII)
 
 
 def _history_line_status_token(line_text: str) -> Optional[str]:
@@ -751,7 +751,7 @@ def _overlay_state_into_meta_fields(
     st_id6 = getattr(state, "id6", None)
     if st_id6 and not getattr(state, "id_derived", False):
         if not authoritative_keys_only or allow_yaml_mirror or "Id" in out:
-            if "Id" not in out or S._core.is_valid_id6(out["Id"].strip()):
+            if "Id" not in out or S._core.is_valid_artifact_id(out["Id"].strip()):
                 out["Id"] = str(st_id6)
 
     if not authoritative_keys_only:
@@ -2928,7 +2928,7 @@ def _child_id6_index(text: str) -> Tuple[FrozenSet[str], str]:
         candidates = [t.strip() for t in _BACKTICK_TOKEN_RE.findall(cell)]
         candidates.append(cell.strip())
         for cand in candidates:
-            if _core.is_valid_id6(cand):
+            if _core.is_valid_artifact_id(cand):
                 found.add(cand)
                 break
     if not found:
