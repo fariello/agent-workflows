@@ -53,7 +53,7 @@ Common rules for every E-item in this plan:
 
 ### Task group 1: Hybrid `aw show` subparser router and reserved views
 
-- [ ] E-01 Replace the single-positional `p_show` parser in `agent_workflows/cli.py::p_show` and `agent_workflows/cli.py::_run_show` with a hybrid subparser router modeled on `agent_workflows/cli.py::_ViewerOrLeafSubParsersAction` and `agent_workflows/cli.py::_RunsArgumentParser` (introducing `_ShowViewOrArtifactSubParsersAction` and `_ShowArgumentParser`) to satisfy `ogd2nv` R-09 and `ogd2nv` R-10:
+- [x] E-01 Replace the single-positional `p_show` parser in `agent_workflows/cli.py::p_show` and `agent_workflows/cli.py::_run_show` with a hybrid subparser router modeled on `agent_workflows/cli.py::_ViewerOrLeafSubParsersAction` and `agent_workflows/cli.py::_RunsArgumentParser` (introducing `_ShowViewOrArtifactSubParsersAction` and `_ShowArgumentParser`) to satisfy `ogd2nv` R-09 and `ogd2nv` R-10:
   1. Register seven real subparsers on `p_show`:
      - `stale-reviews`: `--diff`, `--dir`, `add_selector_args(..., include_types=False)`.
      - `review-decisions`: optional `selector`, `--irreversible`, `--dir`, `add_selector_args`.
@@ -68,37 +68,37 @@ Common rules for every E-item in this plan:
   5. Keep `--diff` strictly on `show stale-reviews` so passing `--diff` to bare `aw show <id6>` or any other `show` view exits 2 (preserving `9ifwdx` E-03). Also reject parent-level `--history` on `show stale-reviews` (preserving `9ifwdx` E-03) and reject parent-level `--history`, `--format`, or artifact selector flags placed before `runs` (`aw show -s approved runs`) with exit 2.
   - Depends on: none
   - Expected outcome: Every reserved view (`aw show stale-reviews`, `aw show review-decisions`, `aw show graduation <id6>`, `aw show board`, `aw show history <id6>`, `aw show runs`) plus `aw show artifact <selector>` and bare `aw show <id6>` (with flags before or after the selector) parse cleanly with native per-view `--help`, isolated flags (no `-s`/`-S` collision on `runs`), consistent `--json`/`--agent` output, durable history parity between `aw show history <id6>` and `aw show <id6> --history`, and exit 2 on invalid selector expressions, incompatible flags, bare `aw show`, or missing required view arguments.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Wire normalized selector filtering into `show stale-reviews` and `show review-decisions` (`ogd2nv` R-09), and migrate `agent_workflows/reviews.py` and `agent_workflows/check_engine.py` from `aw reviews decisions` to `aw show review-decisions` (`ogd2nv` R-11):
+- [x] E-02 Wire normalized selector filtering into `show stale-reviews` and `show review-decisions` (`ogd2nv` R-09), and migrate `agent_workflows/reviews.py` and `agent_workflows/check_engine.py` from `aw reviews decisions` to `aw show review-decisions` (`ogd2nv` R-11):
   1. In `agent_workflows/cli.py` (the `stale-reviews` handler added by `9ifwdx` E-03), parse selector flags with `selectors.parse_selector_namespace(args, include_types=False)` and, when non-empty, narrow the merged self-stale and basis-stale plan rows with `selectors.filter_records(selectors.selector_records(repo_root, plan_paths), spec, repo_root=repo_root)` while keeping `review_basis.stale_bases(repo_root, prune=False)` strictly read-only.
   2. In `agent_workflows/reviews.py::run_decisions`, parse normalized selector flags with `selectors.parse_selector_namespace(args)` and, when non-empty, narrow review records by resolving each review's subject artifact (`r.subject_id`) and filtering via `selectors.filter_records`; update `CommandResult.command` / `cmd` from `"reviews decisions"` to `"show review-decisions"`, update `next_cmd` and `NextAction.command` (`"aw show review-decisions"`, `"aw show review-decisions --irreversible"`), and update the human empty-state prefix (`"aw show review-decisions: ..."`). Leave `agent_workflows/reviews.py::run_record` (`aw reviews record`) untouched.
   3. In `agent_workflows/check_engine.py` (`check.review-decision-unescalated` docstring at `evaluate_review_decision_escalation`), update `aw reviews decisions` references to `aw show review-decisions`.
   - Depends on: E-01
   - Expected outcome: `aw show stale-reviews` and `aw show review-decisions` honor normalized selector flags (`-p`, `-P`, `--sid`, `--nsid`, `-d`, `--mtime`, `--ctime`, etc.) and exit 2 on bad expressions; `reviews.run_decisions` emits `cmd="show review-decisions"` and `aw show review-decisions` recovery hints; zero `aw reviews decisions` references remain in `agent_workflows/reviews.py` and `agent_workflows/check_engine.py`, while `reviews.run_record` remains intact.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Retire `aw reviews decisions` (keeping `aw reviews record`) and maintain command-surface parity
 
-- [ ] E-03 Remove `aw reviews decisions` while keeping top-level `aw reviews` solely for `aw reviews record` (`OQ-01` resolved 2026-11-27, `ogd2nv` R-11), and synchronize `agent_workflows/command_surface.py`, `tests/conformance_matrix.py`, and `tests/test_usage_refusal_agent_record.py` so the core merge gate stays green in Order 02:
+- [x] E-03 Remove `aw reviews decisions` while keeping top-level `aw reviews` solely for `aw reviews record` (`OQ-01` resolved 2026-11-27, `ogd2nv` R-11), and synchronize `agent_workflows/command_surface.py`, `tests/conformance_matrix.py`, and `tests/test_usage_refusal_agent_record.py` so the core merge gate stays green in Order 02:
   1. In `agent_workflows/cli.py`, remove `p_reviews_decisions`, its dispatch branch (`reviews_cmd == "decisions"`), and the `"reviews decisions"` entry in `agent_workflows/cli.py::_DESCRIPTIONS`. Keep top-level `p_reviews` and `p_reviews_record` (`724acb` / implemented spec `4sd62s`) intact until follow-up backlog `pqqqzf`, updating `p_reviews` help, epilog, `_DESCRIPTIONS["reviews"]`, `_DESCRIPTIONS["show"]`, and fallback `_show_family_help` hint (`"aw reviews record --help"`) so zero `aw reviews decisions` strings remain and users seeking decision auditing are pointed to `aw show review-decisions`.
   2. In `agent_workflows/command_surface.py`, follow the `runs` / `runs list` hybrid-parser convention (`agent_workflows/command_surface.py::COMMAND_INVENTORY` `"runs list"` comment): remove the bare `"show"` family-root `CommandDeclaration` (since `discover_parser_leaves` skips parent parsers with `_SubParsersAction`), add `CommandDeclaration` entries for all seven `show` subcommand leaves (`show stale-reviews`, `show review-decisions`, `show graduation`, `show board`, `show history`, `show runs` with `agent_record_kind="summary"` and `exit_contract=(0, 1, 2)` mirroring `runs list`, and `show artifact` carrying bare `show`'s artifact-lookup contract and `exit_contract=(0, 2)`), remove the retired `reviews decisions` declaration (and update the comment citing `reviews decisions`), and keep the `reviews record` declaration untouched.
   3. In `tests/conformance_matrix.py::RUNNABLE_ARGV`, replace `"reviews decisions": ["f36de0"]` with `"show review-decisions": ["f36de0"]`, replace `"show": ["f36de0"]` with `"show artifact": ["f36de0"]`, and add safe read-only entries for required-positional `show` subcommands (`"show graduation": ["25kzda"]`, `"show history": ["f36de0"]`).
   4. In `tests/test_usage_refusal_agent_record.py::test_exclusion_set_size_and_members`, update the documented `REQUIRED_LEAVES` count assertion by the net `+2` delta from this plan (`-1` bare `show` becoming a parent parser, `+3` required-argument leaves `show graduation`, `show history`, and `show artifact`, preserving `reviews record`, relative to whatever count prerequisites leave in place).
   - Depends on: E-01, E-02
   - Expected outcome: `aw reviews decisions` exits 2 as unrecognized while `aw reviews record` remains intact and passes its tests; `tests/test_command_surface_declarations.py` reports zero undeclared leaves and zero unreachable declarations; `tests/test_agent_surface_conformance.py`, `tests/test_usage_refusal_agent_record.py`, `tests/test_group_verb_policy.py`, and `tests/test_reviews_record_walkthrough_new.py` pass with zero errors.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Documentation sync, behavioral tests, and validation
 
-- [ ] E-04 Synchronize documentation, workflow instructions, and `CHANGELOG.md` (`ogd2nv` R-09 through R-11):
+- [x] E-04 Synchronize documentation, workflow instructions, and `CHANGELOG.md` (`ogd2nv` R-09 through R-11):
   1. Update `docs/cli-output-contract.md` (Section 11.1 and Section 16), `docs/artifact-lifecycles.md` (Section 7), `.aw/records/reviews/README.md`, `.aw/system/workflows/plan-review/steps/s5-questions.md`, and `.aw/system/workflows/plan-review-long/03-resolve-and-finalize.md` to replace `aw reviews decisions` with `aw show review-decisions` and document all seven reserved `aw show` views (`stale-reviews`, `review-decisions`, `graduation`, `board`, `history` matching `aw show <id6> --history` durable history while `aw record-history` stays for the local sidecar, `runs`, `artifact`) plus bare `aw show <selector>`.
   2. Add user-facing `- Added:` and `- Changed:` entries under `## 2.0.0 (pending)` in `CHANGELOG.md` describing the unified `aw show` views and the retirement of `aw reviews decisions` in favor of `aw show review-decisions` (noting `aw reviews record` stays until follow-up backlog `pqqqzf`), using zero em or en dashes across `docs/` and `CHANGELOG.md`.
   - Depends on: E-03
   - Expected outcome: Zero stale `aw reviews decisions` references remain across `docs/`, `.aw/records/reviews/README.md`, and `.aw/system/workflows/`; `CHANGELOG.md` and `docs/` accurately document the consolidated `aw show` views with zero em or en dashes in user-facing prose.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Update existing review-decision and show tests, add comprehensive behavioral tests in `tests/test_show_views.py` (`ogd2nv` AC-05), and run full validation:
+- [x] E-05 Update existing review-decision and show tests, add comprehensive behavioral tests in `tests/test_show_views.py` (`ogd2nv` AC-05), and run full validation:
   1. Update `tests/test_review_decisions.py` (`payload["cmd"] == "show review-decisions"`, `"aw show review-decisions:"` empty prefix, plus a behavioral test confirming `aw reviews decisions` exits 2 while `aw reviews record` remains registered), `tests/test_read_verb_zero_match_refusal.py` (migrate all `["reviews", "decisions", ...]` invocations to `["show", "review-decisions", ...]`), and `tests/test_cli_show.py` (update `command_surface.get_declaration("show")` to `command_surface.get_declaration("show artifact")` per `E-03 (2)` while confirming all bare `aw show` behavior stays green).
   2. Create `tests/test_show_views.py` with `@pytest.mark.core` behavioral tests driving `cli.main(...)` on temporary repositories covering:
      - (a) `aw show stale-reviews` with `--diff` and normalized selector flags (`-p`, `--sid`), plus `--diff` refusal on non-`stale-reviews` selectors and `--history` refusal on `stale-reviews`;
@@ -112,7 +112,7 @@ Common rules for every E-item in this plan:
   3. Run every command in `## Required tests / validation` after the final edit and paste the actual runner output into `V-01..V-05`.
   - Depends on: E-01, E-02, E-03, E-04
   - Expected outcome: All targeted suites, bare `python3 -m pytest`, `mypy`, `aw attention --check`, and `aw sanitize --agent` pass with exit 0 and zero regressions.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -213,30 +213,30 @@ erDiagram
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result, name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Pasted pytest output from `tests/test_show_views.py` and `tests/test_cli_show.py` exercising `agent_workflows/cli.py::_ShowViewOrArtifactSubParsersAction` and `_run_show` proving `aw show stale-reviews`, `aw show review-decisions`, `aw show graduation <id6>` (including `--kind` and selector filtering over reverse and forward artifacts), `aw show board`, `aw show history <id6>` (matching `aw show <id6> --history` durable tracked history, including `--format json` and `--agent`, while `aw record-history <id6>` stays intact), `aw show runs` (with `-s`/`-S`/`--failed`/`--last`), `aw show artifact <reserved-name>`, and bare `aw show <id6>` (flags before and after the selector) all exit 0 with expected output (`ogd2nv` AC-05), while bare `aw show` / `aw show --agent`, `aw show <id6> --diff`, `aw show stale-reviews --history`, selector flags before `runs`, missing required view arguments, and bad selector expressions exit 2.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Ran `python3 -m pytest tests/test_review_decisions.py tests/test_show_views.py tests/test_cli_show.py tests/test_read_verb_zero_match_refusal.py tests/test_review_staleness_advisory.py tests/test_command_surface_declarations.py tests/test_agent_surface_conformance.py tests/test_usage_refusal_agent_record.py tests/test_group_verb_policy.py tests/test_reviews_record_walkthrough_new.py` -> `450 passed in 11.04s` (0 unlisted slow tests), including all 8 behavioral test methods in `tests/test_show_views.py` (`TestShowStaleReviewsView`, `TestShowReviewDecisionsView`, `TestShowGraduationView`, `TestShowBoardHistoryRunsArtifactAndFallbacks`) and all tests in `tests/test_cli_show.py`, plus `tests/test_show_history.py`, `tests/test_cli_dest_shadowing.py`, `tests/test_cli_dest_shadow_refusal.py`, `tests/test_completion.py`, and `tests/test_options_anywhere.py` (`58 passed in 3.03s`).
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Pasted pytest output from `tests/test_show_views.py` and `tests/test_review_decisions.py` exercising `agent_workflows/reviews.py::run_decisions` and the `stale-reviews` handler proving normalized selector flags (`-p`, `--sid`, `-d`, etc.) filter both views, `reviews.run_decisions` emits `cmd="show review-decisions"` and `aw show review-decisions` hints, `reviews.run_record` is untouched, and a fresh repo grep (`grep -rn "aw reviews decisions" agent_workflows/`) returns zero matches (`ogd2nv` R-09, `ogd2nv` R-11).
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `tests/test_show_views.py` (`TestShowStaleReviewsView::test_stale_reviews_diff_selectors_and_flag_refusals`, `TestShowReviewDecisionsView::test_review_decisions_selectors_irreversible_json_and_agent`) and `tests/test_review_decisions.py` (`cmd == "show review-decisions"`, `"aw show review-decisions:"` empty prefix) all passed inside `450 passed in 11.04s`. Fresh grep `grep -rn "aw reviews decisions" agent_workflows/` returned zero matches (`GREP_AGENT_WORKFLOWS=0`).
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Pasted pytest output proving `aw reviews decisions` exits 2 while `aw reviews record` stays intact and passes `tests/test_reviews_record_walkthrough_new.py`, plus passing runner output from `tests/test_command_surface_declarations.py`, `tests/test_agent_surface_conformance.py`, `tests/test_usage_refusal_agent_record.py`, and `tests/test_group_verb_policy.py` (`ogd2nv` AC-05).
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `tests/test_review_decisions.py::ReviewsDecisionsVerbTests::test_retired_reviews_decisions_exits_2_while_reviews_record_stays_registered`, `tests/test_reviews_record_walkthrough_new.py`, `tests/test_command_surface_declarations.py` (0 undeclared leaves, 0 unreachable declarations), `tests/test_conformance_matrix_structure.py`, `tests/test_agent_surface_conformance.py`, `tests/test_usage_refusal_agent_record.py` (`len(REQUIRED_LEAVES) == 78`), and `tests/test_group_verb_policy.py` all passed inside `450 passed in 11.04s` (and `389 passed in 13.91s` on the conformance/surface sweep).
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: Pasted git diff excerpt for `docs/cli-output-contract.md`, `docs/artifact-lifecycles.md`, `.aw/records/reviews/README.md`, `.aw/system/workflows/plan-review/steps/s5-questions.md`, `.aw/system/workflows/plan-review-long/03-resolve-and-finalize.md`, and `CHANGELOG.md` (confirming `aw show review-decisions` and `aw show history` documentation and zero em or en dashes in user-facing prose), plus a fresh repo grep (`grep -rn "aw reviews decisions" docs/ .aw/records/reviews/README.md .aw/system/workflows/`) returning zero matches.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `git diff -- docs/cli-output-contract.md docs/artifact-lifecycles.md .aw/records/reviews/README.md .aw/system/workflows/plan-review/steps/s5-questions.md .aw/system/workflows/plan-review-long/03-resolve-and-finalize.md CHANGELOG.md` confirmed all six files updated to document the 7 unified `aw show` views (`stale-reviews`, `review-decisions`, `graduation`, `board`, `history` matching durable `aw show <id6> --history`, `runs`, `artifact`), retire `aw reviews decisions` references, and preserve `aw reviews record` until `pqqqzf`. Automated dash check over `docs/cli-output-contract.md`, `docs/artifact-lifecycles.md`, and `CHANGELOG.md`: `added_lines=37 dash_violations=0`. Fresh grep `grep -rn "aw reviews decisions" docs/ .aw/records/reviews/README.md .aw/system/workflows/` returned zero matches (`GREP_DOCS_WORKFLOWS=0`).
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: Pasted runner output after the final edit from the targeted pytest command in `## Required tests / validation`, bare `python3 -m pytest`, `python3 -m mypy agent_workflows/cli.py agent_workflows/reviews.py agent_workflows/check_engine.py agent_workflows/command_surface.py`, `aw attention --check`, and `aw sanitize --agent`, all passing with exit 0 (`ogd2nv` AC-05).
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Targeted 10-file pytest suite: `450 passed in 11.04s` (exit 0). Full core tier suite (`aw suite`): `3360 passed, 1 skipped, 11 warnings in 71.22s (0:01:11)` (exit 0). `python3 -m mypy agent_workflows/cli.py agent_workflows/reviews.py agent_workflows/check_engine.py agent_workflows/command_surface.py`: `Success: no issues found in 4 source files` (exit 0). `aw attention --check`: `aw attention --check: the view is valid. 3734 items checked, 0 violations.` (exit 0). `aw sanitize --agent`: `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11326,"findings":0,"evidence":["leak-scan"],"next":null}` (exit 0).
+  - Result: pass
 
 ## Approval and execution gate
 

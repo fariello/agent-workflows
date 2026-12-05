@@ -1,6 +1,6 @@
 """Tests for the recorded-decisions audit trail (revgate Order 04, `c621h9` E-06).
 
-Covers the `aw reviews decisions` verb (E-04), the `Reversible` classification (E-03), and the
+Covers the `aw show review-decisions` verb (migrated from `aw reviews decisions` in `p06t7i`), the `Reversible` classification (E-03), and the
 advisory `check.review-decision-unescalated` rule (E-07), including the adversarial guard OBSERVED
 BOTH WAYS: firing on an unescalated irreversible decision AND staying quiet on an escalated one. A
 guard never seen to fire is not evidence, and a guard never seen to stay quiet is not evidence either.
@@ -372,7 +372,7 @@ class ReviewsDecisionsVerbTests(unittest.TestCase):
             self.assertEqual(rc, 0)
             self.assertNotRegex(out, ANSI_RE.pattern)
             payload = json.loads(out.strip().splitlines()[0])
-            self.assertEqual(payload["cmd"], "reviews decisions")
+            self.assertEqual(payload["cmd"], "show review-decisions")
             self.assertEqual(payload["exit"], 0)
 
             rc, out = self._run(repo.root, json=True)
@@ -394,6 +394,7 @@ class ReviewsDecisionsVerbTests(unittest.TestCase):
 
             rc, out = self._run(root)
             self.assertEqual(rc, 0, "an absent reviews tree must exit 0, not 1")
+            self.assertIn("aw show review-decisions:", out)
             self.assertIn("no decisions recorded", out)
 
             rc, out = self._run(root, agent=True)
@@ -472,6 +473,34 @@ class ReviewsDecisionsVerbTests(unittest.TestCase):
 
             rc, out = self._run(repo.root, selector="zzzzzz")
             self.assertEqual(rc, 2)
+
+    def test_retired_reviews_decisions_exits_2_while_reviews_record_stays_registered(
+        self,
+    ):
+        """p06t7i E-03: `aw reviews decisions` is retired (exit 2) while `aw reviews record` stays intact."""
+        from contextlib import redirect_stderr
+        from agent_workflows import cli
+
+        out_buf = io.StringIO()
+        err_buf = io.StringIO()
+        with redirect_stdout(out_buf), redirect_stderr(err_buf):
+            try:
+                rc = cli.main(["reviews", "decisions"])
+            except SystemExit as exc:
+                rc = int(exc.code) if isinstance(exc.code, int) else 2
+        self.assertEqual(rc, 2)
+        self.assertIn("invalid choice: 'decisions'", err_buf.getvalue())
+
+        out_help = io.StringIO()
+        err_help = io.StringIO()
+        with redirect_stdout(out_help), redirect_stderr(err_help):
+            try:
+                rc_help = cli.main(["reviews", "record", "--help"])
+            except SystemExit as exc:
+                rc_help = int(exc.code) if isinstance(exc.code, int) else 0
+        self.assertEqual(rc_help, 0)
+        self.assertIn("--round", out_help.getvalue())
+        self.assertIn("--verdict", out_help.getvalue())
 
 
 class ReviewDecisionCheckRuleTests(unittest.TestCase):

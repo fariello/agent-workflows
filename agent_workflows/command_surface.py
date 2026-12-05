@@ -217,17 +217,99 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         legacy_flags=("--json", "--agent", "--schema"),
         exit_contract=(0, 2),
     ),
+    # --- Show Family (cliverbs Order 02 `p06t7i`, spec `ogd2nv` R-09 / R-10) ---
+    # Hybrid subparser family following the `runs` / `runs list` convention: `discover_parser_leaves`
+    # skips parent parsers carrying `_SubParsersAction`, so the bare `show` family root is omitted
+    # and its seven subcommand leaves are declared here; `show artifact` carries bare `aw show`'s
+    # artifact-lookup contract.
     CommandDeclaration(
-        command="show",
+        command="show stale-reviews",
+        command_class="read",
+        human_recipe="list",
+        agent_record_kind="result",
+        mutation_gate="none",
+        empty_error_renderer="renderer_boundary",
+        legacy_flags=("--diff", "--dir", "--format", "--agent", "--json"),
+        exit_contract=(0, 2),
+    ),
+    CommandDeclaration(
+        command="show review-decisions",
+        command_class="read",
+        human_recipe="table",
+        agent_record_kind="result",
+        mutation_gate="none",
+        empty_error_renderer="renderer_boundary",
+        legacy_flags=("--irreversible", "--dir", "--agent", "--json"),
+        exit_contract=(0, 2),
+    ),
+    CommandDeclaration(
+        command="show graduation",
+        command_class="read",
+        human_recipe="list",
+        agent_record_kind="result",
+        mutation_gate="none",
+        empty_error_renderer="shared_empty_result",
+        legacy_flags=("--kind", "--dir", "--agent", "--json"),
+        exit_contract=(0, 2),
+    ),
+    CommandDeclaration(
+        command="show board",
+        command_class="read",
+        human_recipe="board",
+        agent_record_kind="result",
+        mutation_gate="none",
+        empty_error_renderer="shared_empty_result",
+        legacy_flags=("--status", "--dir", "--agent", "--json"),
+        exit_contract=(0, 2),
+    ),
+    CommandDeclaration(
+        command="show history",
+        command_class="read",
+        human_recipe="detail",
+        agent_record_kind="result",
+        mutation_gate="none",
+        empty_error_renderer="renderer_boundary",
+        legacy_flags=("--dir", "--format", "--agent", "--json"),
+        exit_contract=(0, 2),
+    ),
+    CommandDeclaration(
+        command="show runs",
+        command_class="read",
+        human_recipe="table",
+        agent_record_kind="summary",
+        mutation_gate="none",
+        empty_error_renderer="shared_empty_result",
+        legacy_flags=(
+            "--dir",
+            "--repo",
+            "--last",
+            "--active",
+            "--failed",
+            "--set",
+            "--ipd",
+            "--status",
+            "--since",
+            "--detail",
+            "--short",
+            "--summary-only",
+            "--latest-only",
+            "--issues",
+            "--all-classes",
+            "--agent",
+            "--json",
+        ),
+        exit_contract=(0, 1, 2),
+    ),
+    CommandDeclaration(
+        command="show artifact",
         command_class="read",
         human_recipe="detail",
         agent_record_kind="result",
         mutation_gate="none",
         empty_error_renderer="shared_empty_result",
-        # metastore `1ajqaa` (spec `4sd62s` 4.8): `--history` and `--format json` answered by artifact_meta.
-        # rereviewux `9ifwdx` E-03: `--diff` prints contract deltas with `aw show stale-reviews`.
-        legacy_flags=("--json", "--agent", "--dir", "--history", "--format", "--diff"),
-        # Pure read verb: zero-match refusal exits 2 (upryxf; docs/cli-output-contract.md Section 11.1); no reachable exit 1 path.
+        # Carries bare `aw show <selector>`'s artifact-lookup contract (metastore `1ajqaa`
+        # `--history` / `--format json` and zero-match exit 2).
+        legacy_flags=("--json", "--agent", "--dir", "--history", "--format"),
         exit_contract=(0, 2),
     ),
     CommandDeclaration(
@@ -1416,7 +1498,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
     # at start, which `reconstruct_state` replays order-aware to reconstruct `running`/`None`.
     # (b) Exit 1 is ABSENT DELIBERATELY: `_run_resume` never returns `EXIT_INCOMPLETE`, and adding it
     # would oblige a `domain_failure` conformance scenario (`tests/conformance_matrix.py`) for an
-    # outcome the verb does not produce (same reasoning as `reviews decisions`). The contract is not
+    # outcome the verb does not produce (same reasoning as `show review-decisions`). The contract is not
     # capped at (0, 1, 2) because only exit-0/1 answers and exit-1 and exit-2 refusals are records
     # while codes 3 to 7 stay bare.
     CommandDeclaration(
@@ -1673,37 +1755,6 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         mutation_gate="dry_run_default",
         empty_error_renderer="renderer_boundary",
         legacy_flags=("--normalize-from", "--apply"),
-        exit_contract=(0, 2),
-    ),
-    # --- Reviews Family (revgate Order 04, c621h9 E-04) ---
-    #
-    # Read-only audit of the decisions a reviewer made on its own authority. Three declaration
-    # choices are load-bearing and each is made deliberately rather than copied:
-    #
-    # `empty_error_renderer="renderer_boundary"`, NOT `shared_empty_result`. CONTRIBUTING.md item 8
-    # asks a query verb to use the shared empty-state path, and `test_empty_error_renderer_
-    # classification_consistency` gates on a HARDCODED literal set of query commands, requiring
-    # `renderer_boundary` for anything outside it. The two disagree for a new leaf. Resolved toward
-    # the test, because it is the mechanical gate AND because the closest in-tree precedent agrees:
-    # `run decisions`/`run questions` are read-class decision/question PRINTERS that declare
-    # `renderer_boundary`. This verb also renders a real empty state itself (a summary line plus a
-    # zero count), so the shared path would add nothing the caller can observe.
-    #
-    # `exit_contract=(0, 2)`, deliberately WITHOUT 1. A `read`/`check`/`bare` class whose contract
-    # includes 1 obliges a `domain_failure` conformance scenario (`tests/conformance_matrix.py`), and
-    # a read-only printer has no domain failure to produce: an empty audit trail is a valid answer,
-    # not a finding. Judging an unescalated irreversible decision is
-    # `check.review-decision-unescalated`'s job, which is where the nonzero exit lives.
-    #
-    # `mutation_gate="none"` because the namespace writes nothing at all; there is no `--apply`.
-    CommandDeclaration(
-        command="reviews decisions",
-        command_class="read",
-        human_recipe="table",
-        agent_record_kind="result",
-        mutation_gate="none",
-        empty_error_renderer="renderer_boundary",
-        legacy_flags=("--irreversible", "--agent", "--json"),
         exit_contract=(0, 2),
     ),
     # --- Host Family (hostcap-01 `mjx7ne` E-06) ---

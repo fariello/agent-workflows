@@ -12199,7 +12199,7 @@ def evaluate_review_decision_escalation(
     raised in the reviewed plan as a `Blocking: yes` open question, or explicitly noted as told to the
     maintainer. A row that is neither is reported.
 
-    CURRENT-ROUND ONLY, unlike `aw reviews decisions` (which audits every round on purpose). The two
+    CURRENT-ROUND ONLY, unlike `aw show review-decisions` (which audits every round on purpose). The two
     differ deliberately and the difference is not an inconsistency: an AUDIT asks "what did the agents
     decide" and a round-1 decision was still made, while a CHECK asks "is there an outstanding
     obligation today", and a decision superseded by a later round no longer carries one. This mirrors

@@ -565,7 +565,7 @@ subject's log (`.aw/records/meta/<subject>.jsonl`) via `aw reviews record` (deli
 - **Gate:** a finding at or above `review_findings_gate.block_at` (default `high`) that is not fixed
   must also appear in the plan as a `- Blocking: yes` open question, which then stops execution.
 - **Decisions table:** every question the reviewer settled from evidence instead of asking is
-  recorded. `aw reviews decisions --irreversible` lists the risky ones.
+  recorded. `aw show review-decisions --irreversible` lists the risky ones.
 
 ---
 
@@ -596,6 +596,9 @@ These use the `none` stage (`·`) wherever a lifecycle column appears.
 | Walkthrough | `aw walkthrough new ...` | (none) | `aw check meta` |
 
 To see everything that needs attention across all trees, run `aw attention`. Add `--all` to include
-parked items, or `--check` to make it fail when something is wrong. Inspect any record's logged
-metadata and history with `aw show <id6>` and `aw show <id6> --history`, and repair deterministic
-mirror drift with `aw meta repair <id6>`.
+parked items, or `--check` to make it fail when something is wrong. Inspect any record or read-only
+view under `aw show`: `aw show <id6>` (or `aw show artifact <selector>` when a selector matches a
+reserved view name), `aw show history <id6>` / `aw show <id6> --history` for durable tracked
+metadata history (while `aw record-history <id6>` reads the retired machine-local sidecar),
+`aw show stale-reviews`, `aw show review-decisions`, `aw show graduation <id6>`, `aw show board`,
+and `aw show runs`. Repair deterministic mirror drift with `aw meta repair <id6>`.

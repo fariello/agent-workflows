@@ -180,9 +180,11 @@ def live_cheap_leaves() -> List[str]:
 # (e.g. providing required positional arguments in a safe read-only manner).
 RUNNABLE_ARGV: Dict[str, List[str]] = {
     "releases show": ["next"],
-    "reviews decisions": ["f36de0"],
     "runs query": ["schema"],
-    "show": ["f36de0"],
+    "show artifact": ["f36de0"],
+    "show graduation": ["25kzda"],
+    "show history": ["f36de0"],
+    "show review-decisions": ["f36de0"],
     "workflow validate": [str(REPO_ROOT / "tests/fixtures/workflow-src/plan-review")],
     "workflow check-generated": [
         str(REPO_ROOT / "tests/fixtures/workflow-src/plan-review")
