@@ -1930,6 +1930,8 @@ def plan_already_finalized(
             )
             if rc == 0 and out.strip():
                 commit = out.strip().splitlines()[0].strip()
+        if read_receipt(repo_root, plan_id) is not None:
+            return AlreadyFinalizedVerdict(False, bucket, commit)
     return AlreadyFinalizedVerdict(True, bucket, commit)
 
 

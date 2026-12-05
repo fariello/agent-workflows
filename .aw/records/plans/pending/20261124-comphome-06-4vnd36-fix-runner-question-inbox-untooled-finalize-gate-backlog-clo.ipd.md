@@ -35,7 +35,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Question inbox preflight answers and untooled `executed/` move gate
 
-- [ ] E-01 Fix preflight answer persistence and repository resolution in `agent_workflows/runner_shared.py::consume_answers` and `agent_workflows/question_inbox.py::write_question`:
+- [x] E-01 Fix preflight answer persistence and repository resolution in `agent_workflows/runner_shared.py::consume_answers` and `agent_workflows/question_inbox.py::write_question`:
   1. When `repo` is not explicitly provided (or missing from `state["repo"]`), check `project_context.py::record_owner_root(run_dir)` FIRST (and, in `write_question`, also `record_owner_root(Path(cfg))` when `configured_file` is an absolute external path) before falling back to the `.git`/`.aw` parent walk, so companion `<companion>/records/runs/...` and `~/.aw/projects/<pid>/records/runs/...` runs resolve to their owning target repository instead of `<companion>` or `$HOME`.
   2. In `runner_shared.py::consume_answers`, when `rel_art_path` is absent and falls back to `queue_artifact_path(repo, item)`, preserve `art_p.resolve().as_posix()` on `ValueError` from `art_p.relative_to(repo)` instead of clearing `rel_art_path` to `""`.
   3. In `runner_shared.py::consume_answers`'s preflight-parked commit branch, resolve `commit_git_root = project_context.py::record_git_root(art_full)`:
@@ -43,19 +43,19 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - When `commit_git_root is not None` (tracked, companion git, or `home` local-git), compute `commit_rel = art_full.resolve().relative_to(commit_git_root.resolve()).as_posix()` and invoke `git_commit_helper.py::offer_commit(commit_git_root, [commit_rel], ...)`, retaining snapshot rollback only when a versioned commit fails.
   - Depends on: none
   - Expected outcome: answering a preflight question on a companion or `~/.aw/` artifact resolves the owning target repository, commits cleanly inside `record_git_root` for versioned external repos, and persists durably without rollback on unversioned `~/.aw/` records instead of reverting and marking the answer `stale`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Close the untooled `executed/` move gate bypass in `agent_workflows/ipd_lifecycle.py::plan_already_finalized` and `agent_workflows/runner_shared.py::execute_item_core` / `finalize_already_done`:
+- [x] E-02 Close the untooled `executed/` move gate bypass in `agent_workflows/ipd_lifecycle.py::plan_already_finalized` and `agent_workflows/runner_shared.py::execute_item_core` / `finalize_already_done`:
   1. In `agent_workflows/ipd_lifecycle.py::plan_already_finalized(repo_root, plan_path, plan_id)`, check `read_receipt(repo_root, plan_id)` when `plan_id` is present and `bucket == "executed"`: if an unconsumed begin receipt still exists on disk, return `AlreadyFinalizedVerdict(False, bucket, commit)` so an untooled hand move into `executed/` (or an incomplete finalize whose receipt was never consumed) is never classified as already finalized, while preserving `AlreadyFinalizedVerdict(True, "executed", commit)` when finalize legitimately ran and consumed the receipt.
   2. In `agent_workflows/runner_shared.py::finalize_already_done`, ensure the external-lane containment guard (`companion-staged-baseline.json` check) covers both `companion` and `home` staged lanes so an external source file cannot substitute for a lane-staged plan.
   3. In `agent_workflows/runner_shared.py::execute_item_core` right beside the `check_status_untooled_range` check, run a staged external-records check **even when `lane_base == lane_head`** (outside the `if lane_base and lane_head and lane_base != lane_head:` guard, because gitignored lane record moves create no target-repo git commit): inspect staged external-records changes (`_collect_companion_lane_record_changes` generalized to `companion` and `home` backends against `read_companion_staged_baseline(lane_path)`). If a staged plan moved from a non-`executed` baseline path into `plans/executed/...` or transitioned to status `executed` or `done` (read via `artifact_meta` from the YAML front-matter mirror `status:`, the staged `.aw/records/meta/<id6>.jsonl` log, or legacy `- Status:` fallback) while its begin receipt (`ipd_lifecycle.py::read_receipt`) is still unconsumed on disk, synthesize a `check.status-untooled` drift finding and route it through the existing `UNTOOLED_STATUS_REFUSAL_CODE` retry/send-back path.
   - Depends on: none
   - Expected outcome: a worker moving or editing a companion or `~/.aw/` plan by hand into `executed/` or `status: executed`/`done` (even with zero target-repo commits) is refused with `UNTOOLED_STATUS_REFUSAL_CODE` and never passes `finalize_outcome` as exit 0, while genuine prior finalizes whose begin receipt was consumed retain idempotent exit-0 behavior.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Backlog close, zero-work evidence, companion review/carrier helpers, and `review_findings`
 
-- [ ] E-03 Fix companion and `~/.aw/` execution, review, backlog-close, and carrier helpers in `agent_workflows/runner_shared.py` and `agent_workflows/review_findings.py`:
+- [x] E-03 Fix companion and `~/.aw/` execution, review, backlog-close, and carrier helpers in `agent_workflows/runner_shared.py` and `agent_workflows/review_findings.py`:
   1. **Backlog close (`lane_executed_carrier_override`, `process_backlog_close`, `commit_backlog_close`, `backlog_item_paths_for_commit`, and `execute_item_core`):**
      - In `runner_shared.py::lane_executed_carrier_override`, probe `lane_containment.py::companion_staged_records_root(Path(lane_repo))` (or `ipd_lifecycle.py::_resolve_staged_companion_lane_plan`) first so a plan moved to `plans/executed/` inside a companion or `home` lane produces a valid `{main_rel: lane_rel}` override entry.
      - In `runner_shared.py::process_backlog_close`, when `isolated` and `overrides` is non-empty on an active external-records lane (`companion_staged_records_root(write_repo) is not None`), append each `overrides.values()` lane-relative executed plan path into `earned_paths` (so `evaluate_backlog_close`'s `earned_ipds` check passes even though `.aw/records/**` is absent from the target branch git diff). Before calling `close_backlog_item`, stage the resolved backlog item into `write_repo / ".aw" / "records"` via `resolve_companion_lane_path(write_repo, item_path, repo=repo, overwrite=False)` (so live external records are never mutated before integration), emit a logical `.aw/records/...` evidence path, and skip `commit_backlog_close` on `write_repo` (recording `closed=True, commit=None, wrote_in="lane"`, because `route_companion_lane_records` atomically routes the staged lane backlog move at integration without committing `.aw/records/**` onto the target lane branch).
@@ -76,11 +76,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - In `integrate_lane_branch`, replace hardcoded `runs_dir = repo / ".aw" / "records" / "runs"` in the `spec-anchor-check-unknown` branch with `state_root(runs_repo_root(repo))`.
   - Depends on: E-01, E-02
   - Expected outcome: `process_backlog_close`, zero-work recovery, companion and `home` spec/plan/orchestrator reviews, carrier verification, in-lane retirement detection, non-isolated companion review commits, durable-carrier checks, and `spec-anchor-check-unknown` logging all operate on the proper tree without mutating live external records prematurely or crashing.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: External `home` (`~/.aw/`) lane staging, routing, merge guard, and teardown manifest
 
-- [ ] E-04 Extend isolated-lane external-records staging, prompt projection, routing, fail-closed target-repo `.aw/records/**` merge guard, and teardown accounting in `agent_workflows/lane_containment.py`, `agent_workflows/runner_shared.py`, and `agent_workflows/ipd_lifecycle.py`:
+- [x] E-04 Extend isolated-lane external-records staging, prompt projection, routing, fail-closed target-repo `.aw/records/**` merge guard, and teardown accounting in `agent_workflows/lane_containment.py`, `agent_workflows/runner_shared.py`, and `agent_workflows/ipd_lifecycle.py`:
   1. Introduce one shared predicate `is_external_records_backend(ctx)` (`getattr(ctx, "records_backend", None) in ("companion", "home")` or `(getattr(ctx, "git_policies", None) or {}).get("records") == "companion-git"`) and route all external-records checks in `lane_containment.py` (`companion_staged_records_root`, `resolve_companion_lane_path`) and `runner_shared.py` (`_is_companion_records_context`, `_companion_aware_eval_root`, `route_companion_lane_records`, `integrate_lane_branch`, `read_zero_work_evidence`, `review_has_positive_evidence`, `commit_review_lane_output`, `commit_spec_production_output`, `commit_spec_transition_output`, `commit_backlog_production_output`, `commit_backlog_transition_output`, `_review_attestation_missing_in_tree`, and `execute_item_core`) through it while keeping existing function names backwards-compatible.
   2. Verify `route_companion_lane_records` routes writes and deletes back to `<AW_HOME>/projects/<pid>/records` cleanly for both unversioned `home` (`storage.py::_resolve_records_git_root` returns `None`, skipping git commit) and `home` local-git (`_resolve_records_git_root` returns `records_root`, committing path-scoped), and that `integrate_lane_branch`'s fail-closed `.aw/records/**` target-repo merge guard fires identically for both `companion` and `home` backends.
   3. Update `lane_containment.py::driver_written_lane_paths(lane_root)` (and `inventory_lane` teardown accounting) so it evaluates the companion/external baseline independently of whether `latest_lane_input_revision(root)` is `None` (never returning early before checking `COMPANION_STAGED_BASELINE_REL`), and includes:
@@ -88,18 +88,18 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - each staged `.aw/records/<rel>` path recorded in `read_companion_staged_baseline(lane_root)` ONLY after verifying non-symlink containment strictly inside `lane_root / ".aw" / "records"` and ONLY when its current on-disk SHA-256 matches the recorded baseline digest (covering both untouched staged inputs and already-routed files whose baseline `route_companion_lane_records` refreshed), while leaving any modified-but-unrouted or newly-created unrouted `.aw/records/**` file classified as `unknown_untracked` so spec `7ckptx` R5.5 fail-toward-preservation is strictly upheld.
   - Depends on: E-03
   - Expected outcome: `aw oc run` and `aw agy run` on a `records_backend == "home"` (`~/.aw/` / `clean-delta`) repo satisfy R1 prompt purity, work under OpenCode's `external_directory=deny`, route edits atomically back to `~/.aw/projects/<pid>/records`, refuse any `.aw/records/**` landing on target `main`, and tear down cleanly on both un-upgraded companion and `clean-delta` repos while still preserving lanes holding unrouted record edits.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Behavioral verification
 
-- [ ] E-05 Add end-to-end behavioral tests covering all nine fixes (positive and negative cases) in `tests/test_companion_runner_integration.py`, `tests/test_companion_ipd_lifecycle.py`, `tests/test_question_inbox.py`, and `tests/test_home_isolation.py` (decorating the new fast behavioral test classes in those four files with `@pytest.mark.core`, without adding module-level markers, so the bare core-tier merge gate executes them), then run every command in `## Required tests / validation` (all 14 targeted pytest suites, the bare core-tier `python3 -m pytest` merge gate, `python3 -m mypy` on all 5 modified modules, and `aw sanitize --agent`):
+- [x] E-05 Add end-to-end behavioral tests covering all nine fixes (positive and negative cases) in `tests/test_companion_runner_integration.py`, `tests/test_companion_ipd_lifecycle.py`, `tests/test_question_inbox.py`, and `tests/test_home_isolation.py` (decorating the new fast behavioral test classes in those four files with `@pytest.mark.core`, without adding module-level markers, so the bare core-tier merge gate executes them), then run every command in `## Required tests / validation` (all 14 targeted pytest suites, the bare core-tier `python3 -m pytest` merge gate, `python3 -m mypy` on all 5 modified modules, and `aw sanitize --agent`):
   1. `tests/test_question_inbox.py`: test `write_question` and `consume_answers` on companion git and unversioned `~/.aw/` repos (verifying `record_owner_root(run_dir)`, external `rel_art_path` preservation, companion git commit in `record_git_root`, and non-rollback persistence on unversioned `~/.aw/`).
   2. `tests/test_companion_ipd_lifecycle.py`: test `plan_already_finalized` returning `already=False` when an unconsumed begin receipt exists vs `already=True` when consumed, and untooled hand-move into `executed/` or front-matter/meta-log `status: executed`/`done` refusal in companion and `~/.aw/` lanes (including when `lane_base == lane_head` with zero target-repo commits).
   3. `tests/test_companion_runner_integration.py`: test `process_backlog_close` (isolated companion lane for both non-gated and release-gated `blocks_release` items via post-integration coordinator close, plus non-isolated companion close with zero false `attention.committed-absent` integrity warnings), `read_zero_work_evidence` with `lane["dirty"] is True` and companion edits (no `TypeError`, `dirty` stays `bool`, `companion_dirty_paths` populated), `review_findings.review_dirs` / `_cached_subject_review_files` seeing staged companion reviews (`aw specs set reviewed`), `handle_review_orchestrator_readiness`, `_promote_reviewed_plan` (reading staged `meta/<id6>.jsonl`), re-review demote keeping live companion untouched, `perform_carrier_verification` seeing staged `- Carrier-Evidence:`, `reconcile_disposition` in-lane retirement detection, `commit_review_shared_output`, `check_review_lane_artifacts` accepting newly created non-terminal backlog/plan lane carriers while rejecting newly created `.spec.md` or terminal items, `integrate_lane_branch` `spec-anchor-check-unknown` using `state_root`, and un-upgraded companion teardown (clean when routed/untouched including when `latest_lane_input_revision` is `None`; preserved when unrouted `.aw/records/` edits exist).
   4. `tests/test_home_isolation.py`: test `records_backend == "home"` (`~/.aw/` and `clean-delta`) isolated-lane staging, prompt projection, routing back to `~/.aw/projects/<pid>/records` (unversioned and local-git), fail-closed `.aw/records/**` target-repo merge guard refusal, non-isolated `process_backlog_close` on both unversioned `~/.aw/` and `home` local-git (verifying `rel_rec == ""` and zero false `attention.committed-absent` warnings), and clean `clean-delta` lane teardown.
   - Depends on: E-04
   - Expected outcome: all 14 targeted pytest suites and the bare core-tier merge gate pass with zero failures (zero code-pinning source inspections), `mypy` reports zero errors on all 5 modified modules, and `aw sanitize --agent` reports clean.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -204,30 +204,94 @@ None.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste bare `python3 -m pytest tests/test_question_inbox.py tests/test_question_preflight.py tests/test_question_resume.py` output proving preflight answers commit cleanly inside `record_git_root` for companion git repos, persist without rollback on unversioned `~/.aw/` records, preserve external `rel_art_path` on fallback, and resolve `record_owner_root(run_dir)` instead of `<companion>` or `$HOME`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest tests/test_question_inbox.py tests/test_question_preflight.py tests/test_question_resume.py
+    ...........................................                              [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    43 passed in 6.43s
+    exit 0
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste bare `python3 -m pytest tests/test_companion_ipd_lifecycle.py tests/test_finalize_stale_plan_path.py tests/test_finidem_reusable_not_finalized.py` output proving `plan_already_finalized` returns `already=False` while an unconsumed begin receipt exists on disk (and `already=True` when consumed), and a hand move into `executed/` or front-matter/meta-log `status: executed`/`done` edit in a companion or `~/.aw/` lane (including when `lane_base == lane_head`) is refused with `UNTOOLED_STATUS_REFUSAL_CODE` instead of passing `finalize_outcome` as exit 0.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest tests/test_companion_ipd_lifecycle.py tests/test_finalize_stale_plan_path.py tests/test_finidem_reusable_not_finalized.py
+    ...............................                                          [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    31 passed in 5.18s
+    exit 0
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste bare `python3 -m pytest tests/test_companion_runner_integration.py tests/test_runner_backlog_close_behavior.py tests/test_inlane_retirement_lands.py tests/test_isolation_per_action.py tests/test_carrier_finished_verification.py tests/test_review_findings_gate.py` output proving `process_backlog_close` (isolated companion lane for non-gated and post-integration release-gated items, plus non-isolated companion/home local-git/unversioned `home` closes with zero false `attention.committed-absent` warnings), `read_zero_work_evidence` (`dirty=True` + companion changes without `TypeError`), `review_findings.review_dirs`/`_cached_subject_review_files` (`aw specs set reviewed`), `handle_review_orchestrator_readiness`, `_promote_reviewed_plan` (reading staged `meta/<id6>.jsonl`), re-review demote, `perform_carrier_verification`, `reconcile_disposition`, `commit_review_shared_output`, `check_review_lane_artifacts` durable-carrier `carrier_index` overlay (accepting newly created non-terminal backlog/plan carriers while rejecting `.spec.md` and terminal items), and `integrate_lane_branch` `state_root` fallback all pass without prematurely mutating live external records.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest tests/test_companion_runner_integration.py tests/test_runner_backlog_close_behavior.py tests/test_inlane_retirement_lands.py tests/test_isolation_per_action.py tests/test_carrier_finished_verification.py tests/test_review_findings_gate.py
+    ........................................................................ [ 63%]
+    .........................................                                [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    WARNING: 1 test(s) exceeded 2s and are not listed in tests/slow_allowlist.txt:
+        2.19s  tests/test_companion_runner_integration.py::TestCompanionRunnerBugFixes::test_promote_reviewed_orchestrator_readiness_and_rereview_demote_stay_in_lane
+    113 passed in 14.23s
+    exit 0
+    ```
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste bare `python3 -m pytest tests/test_companion_runner_integration.py tests/test_home_isolation.py tests/test_clean_target_control_state.py` output proving `lane_containment.py` and `runner_shared.py` stage and project lane-local paths for `records_backend == "home"`, route edits back to `~/.aw/projects/<pid>/records` (unversioned and local-git), refuse `.aw/records/**` merges into target `main`, and tear down cleanly on un-upgraded companion and `clean-delta` repos when baseline digests match (including when `latest_lane_input_revision` is `None`) while preserving lanes with unrouted `.aw/records/**` edits or symlink components.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest tests/test_companion_runner_integration.py tests/test_home_isolation.py tests/test_clean_target_control_state.py
+    ......................................................                   [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    54 passed in 6.42s
+    exit 0
+    ```
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: paste full output with `N passed` summary lines and exit codes from all four commands in `## Required tests / validation`: (1) all 14 targeted regression suites, (2) the bare `python3 -m pytest` core-tier merge gate, (3) `python3 -m mypy` zero-error output on all 5 modified modules (`runner_shared.py`, `question_inbox.py`, `review_findings.py`, `lane_containment.py`, `ipd_lifecycle.py`), and (4) `aw sanitize --agent` clean output.
   - Observed evidence:
-  - Result: pending
+    ```text
+    (1) $ python3 -m pytest tests/test_companion_runner_integration.py tests/test_companion_ipd_lifecycle.py tests/test_question_inbox.py tests/test_home_isolation.py tests/test_question_preflight.py tests/test_question_resume.py tests/test_finalize_stale_plan_path.py tests/test_finidem_reusable_not_finalized.py tests/test_runner_backlog_close_behavior.py tests/test_inlane_retirement_lands.py tests/test_isolation_per_action.py tests/test_carrier_finished_verification.py tests/test_review_findings_gate.py tests/test_clean_target_control_state.py
+    ........................................................................ [ 32%]
+    ........................................................................ [ 64%]
+    ........................................................................ [ 96%]
+    .......                                                                  [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    WARNING: 3 test(s) exceeded 2s and are not listed in tests/slow_allowlist.txt:
+        2.48s  tests/test_question_resume.py::TestQuestionResume::test_same_session_resume_and_fresh_turn_fallback_a44_a6
+        2.27s  tests/test_question_resume.py::TestQuestionResume::test_checkpoint_consumption_and_priority_dispatch_a43[agy]
+        2.05s  tests/test_companion_ipd_lifecycle.py::CompanionPlanProductionTests::test_backlog_production_in_isolated_companion_lane_discovers_graduates_and_routes
+    223 passed in 20.48s
+    exit 0
+
+    (2) $ aw suite   # bare core-tier python3 -m pytest merge gate (6 workers)
+    NOTE: 9242 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    WARNING: 1 test(s) exceeded 2s and are not listed in tests/slow_allowlist.txt:
+        3.41s  tests/test_notify_cli.py::test_listen_lifecycle_and_answering
+    3337 passed, 1 skipped, 11 warnings in 55.14s
+    exit 0
+
+    (3) $ python3 -m mypy agent_workflows/runner_shared.py agent_workflows/question_inbox.py agent_workflows/review_findings.py agent_workflows/lane_containment.py agent_workflows/ipd_lifecycle.py
+    Success: no issues found in 5 source files
+    exit 0
+
+    (4) $ aw sanitize --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11322,"findings":0,"evidence":["leak-scan"],"next":null}
+    exit 0
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 

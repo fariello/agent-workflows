@@ -354,6 +354,14 @@ def review_dirs(repo_root) -> List[Path]:
             out.append(p)
 
     try:
+        from agent_workflows import lane_containment as _lc
+
+        staged_root = _lc.companion_staged_records_root(Path(repo_root))
+        if staged_root is not None:
+            _add(staged_root / REVIEW_RECORD_CLASS)
+    except Exception:
+        pass
+    try:
         from agent_workflows import record_producers as _rp
 
         for p in _rp.resolve_record_read_paths(

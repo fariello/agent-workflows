@@ -17,6 +17,8 @@ import unittest
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from agent_workflows import (
     agy_runipd,
     lane_containment,
@@ -1690,6 +1692,1203 @@ class CompanionRecordRoutingAndMergeGuardTests(unittest.TestCase):
                         / "pending"
                         / "20261121-cmpset-01-prv001-private.ipd.md"
                     ).is_file()
+                )
+
+
+@pytest.mark.core
+class TestCompanionRunnerBugFixes(unittest.TestCase):
+    """Behavioral tests for IPD 4vnd36 E-03 & E-04 companion fixes."""
+
+    def test_backlog_close_isolated_non_gated_and_non_isolated_companion(self) -> None:
+        from agent_workflows import artifact_meta
+
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td).resolve()
+            target, companion, env = _provision_companion_repos(td_path)
+            records_root = companion / "records"
+
+            with _patched_env(env):
+                # 1. Isolated companion lane non-gated backlog close
+                bkl_id = "bkl101"
+                pln_id = "pln101"
+                bkl_path = Path(
+                    RecordBuilder(target).backlog(
+                        title="Companion non-gated backlog",
+                        id6=bkl_id,
+                        slug="non-gated",
+                        status="graduated",
+                        disposition="graduated",
+                        when="2026-11-24",
+                    )
+                )
+                pln_path = Path(
+                    RecordBuilder(target).plan(
+                        title="Carry non-gated companion backlog",
+                        id6=pln_id,
+                        set="cmpset",
+                        order=1,
+                        slug="carry-non-gated",
+                        status="approved",
+                        disposition="pending",
+                        from_backlog=bkl_id,
+                        when="2026-11-24",
+                    )
+                )
+                subprocess.run(
+                    [
+                        "git",
+                        "-C",
+                        str(companion),
+                        "add",
+                        "--",
+                        bkl_path.relative_to(companion).as_posix(),
+                        f"records/meta/{bkl_id}.jsonl",
+                        pln_path.relative_to(companion).as_posix(),
+                        f"records/meta/{pln_id}.jsonl",
+                    ],
+                    env=env,
+                    check=True,
+                    capture_output=True,
+                )
+                subprocess.run(
+                    ["git", "-C", str(companion), "commit", "-m", "seed non-gated"],
+                    env=env,
+                    check=True,
+                    capture_output=True,
+                )
+
+                wt, handle = _add_lane_worktree(target, pln_id, env)
+                staged_pln = lane_containment.stage_companion_lane_artifact(
+                    wt, pln_path, records_root
+                )
+                # Simulate finalize moving the staged plan to executed/ inside lane
+                exec_dir = wt / ".aw" / "records" / "plans" / "executed"
+                exec_dir.mkdir(parents=True, exist_ok=True)
+                staged_exec = exec_dir / staged_pln.name
+                staged_pln.rename(staged_exec)
+
+                overrides = runner_shared.lane_executed_carrier_override(
+                    target,
+                    wt,
+                    {
+                        "id6": pln_id,
+                        "configured_file": f".aw/records/plans/pending/{pln_path.name}",
+                    },
+                )
+                self.assertEqual(len(overrides), 1, overrides)
+                self.assertIn("plans/executed/", next(iter(overrides.values())))
+
+                run_dir = records_root / "runs" / "run-bkl-iso"
+                run_dir.mkdir(parents=True, exist_ok=True)
+                item: dict[str, Any] = {
+                    "position": 1,
+                    "id6": pln_id,
+                    "setid": "cmpset",
+                    "from_backlog": bkl_id,
+                    "configured_file": f".aw/records/plans/pending/{pln_path.name}",
+                    "attempts": [],
+                }
+                state: dict[str, Any] = {
+                    "run_id": run_dir.name,
+                    "repo": str(target),
+                    "queue": [item],
+                }
+                oc_runipd.process_backlog_close(
+                    run_dir, state, item, lane_repo=wt, lane_handle=handle
+                )
+                bc = item.get("backlog_close") or {}
+                self.assertTrue(bc.get("closed"), bc)
+                self.assertIsNone(bc.get("commit"))
+                self.assertEqual(bc.get("wrote_in"), "lane")
+                self.assertTrue(
+                    str(bc.get("evidence") or "").startswith(".aw/records/")
+                )
+                # Live companion must NOT be mutated before integration
+                self.assertTrue(bkl_path.is_file())
+                self.assertFalse(
+                    (records_root / "backlog" / "done" / bkl_path.name).exists()
+                )
+                # Target lane branch must NOT contain .aw/records commits
+                wt_head_diff = subprocess.run(
+                    [
+                        "git",
+                        "-C",
+                        str(wt),
+                        "diff",
+                        "--name-only",
+                        handle.base_commit,
+                        "HEAD",
+                    ],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                ).stdout.strip()
+                self.assertEqual(wt_head_diff, "")
+
+                # Routing at integration atomically moves backlog item to done/ in companion
+                ok_r, reason_r, _kind_r, sha_r, _routed = (
+                    runner_shared.route_companion_lane_records(
+                        target,
+                        handle,
+                        pln_id,
+                        host_label="aw oc run",
+                        run_id=run_dir.name,
+                        action_kind=runner_shared.INTEGRATION_ACTION_EXECUTE,
+                        validate_review=False,
+                    )
+                )
+                self.assertTrue(ok_r, reason_r)
+                self.assertIsNotNone(sha_r)
+                self.assertTrue(
+                    (records_root / "backlog" / "done" / bkl_path.name).is_file()
+                )
+                self.assertFalse(bkl_path.exists())
+
+                # 2. Non-isolated companion close commits in companion git with zero false integrity warnings
+                bkl2 = "bkl102"
+                pln2 = "pln102"
+                bkl2_path = Path(
+                    RecordBuilder(target).backlog(
+                        title="Companion non-isolated backlog",
+                        id6=bkl2,
+                        slug="non-isolated",
+                        status="graduated",
+                        disposition="graduated",
+                        when="2026-11-24",
+                    )
+                )
+                pln2_path = Path(
+                    RecordBuilder(target).plan(
+                        title="Carry non-isolated companion backlog",
+                        id6=pln2,
+                        set="cmpset",
+                        order=2,
+                        slug="carry-non-iso",
+                        status="executed",
+                        disposition="executed",
+                        from_backlog=bkl2,
+                        when="2026-11-24",
+                    )
+                )
+                subprocess.run(
+                    [
+                        "git",
+                        "-C",
+                        str(companion),
+                        "add",
+                        "--",
+                        bkl2_path.relative_to(companion).as_posix(),
+                        f"records/meta/{bkl2}.jsonl",
+                        pln2_path.relative_to(companion).as_posix(),
+                        f"records/meta/{pln2}.jsonl",
+                    ],
+                    env=env,
+                    check=True,
+                    capture_output=True,
+                )
+                subprocess.run(
+                    ["git", "-C", str(companion), "commit", "-m", "seed non-isolated"],
+                    env=env,
+                    check=True,
+                    capture_output=True,
+                )
+                item2: dict[str, Any] = {
+                    "position": 2,
+                    "id6": pln2,
+                    "setid": "cmpset",
+                    "from_backlog": bkl2,
+                    "last_plan_path": str(pln2_path),
+                    "configured_file": f".aw/records/plans/executed/{pln2_path.name}",
+                    "attempts": [],
+                }
+                state["queue"].append(item2)
+                oc_runipd.process_backlog_close(
+                    run_dir, state, item2, lane_repo=None, lane_handle=None
+                )
+                bc2 = item2.get("backlog_close") or {}
+                self.assertTrue(bc2.get("closed"), bc2)
+                self.assertIsNotNone(bc2.get("commit"))
+                self.assertNotIn("integrity", bc2, bc2)
+                self.assertTrue(
+                    (records_root / "backlog" / "done" / bkl2_path.name).is_file()
+                )
+                _ = artifact_meta  # keep import checked
+
+    def test_backlog_close_release_gated_companion_closes_post_integration_via_coordinator(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td).resolve()
+            target, companion, env = _provision_companion_repos(td_path)
+            records_root = companion / "records"
+
+            with _patched_env(env):
+                bkl_id = "bkl201"
+                pln_id = "pln201"
+                rel_path = Path(
+                    RecordBuilder(target).release(
+                        title="Next release",
+                        id6="rel201",
+                        slug="v1-0",
+                        status="planned",
+                        when="2026-11-24",
+                    )
+                )
+                bkl_path = Path(
+                    RecordBuilder(target).backlog(
+                        title="Release gated companion backlog",
+                        id6=bkl_id,
+                        slug="rel-gated",
+                        status="graduated",
+                        disposition="graduated",
+                        blocks_release="next",
+                        when="2026-11-24",
+                    )
+                )
+                pln_path = Path(
+                    RecordBuilder(target).plan(
+                        title="Carry release-gated companion backlog",
+                        id6=pln_id,
+                        set="cmpset",
+                        order=1,
+                        slug="carry-rel-gated",
+                        status="approved",
+                        disposition="pending",
+                        from_backlog=bkl_id,
+                        blocks_release="next",
+                        when="2026-11-24",
+                    )
+                )
+                subprocess.run(
+                    [
+                        "git",
+                        "-C",
+                        str(companion),
+                        "add",
+                        "--",
+                        rel_path.relative_to(companion).as_posix(),
+                        "records/meta/rel201.jsonl",
+                        bkl_path.relative_to(companion).as_posix(),
+                        f"records/meta/{bkl_id}.jsonl",
+                        pln_path.relative_to(companion).as_posix(),
+                        f"records/meta/{pln_id}.jsonl",
+                    ],
+                    env=env,
+                    check=True,
+                    capture_output=True,
+                )
+                subprocess.run(
+                    ["git", "-C", str(companion), "commit", "-m", "seed release-gated"],
+                    env=env,
+                    check=True,
+                    capture_output=True,
+                )
+
+                wt, handle = _add_lane_worktree(target, pln_id, env)
+                staged_pln = lane_containment.stage_companion_lane_artifact(
+                    wt, pln_path, records_root
+                )
+                exec_dir = wt / ".aw" / "records" / "plans" / "executed"
+                exec_dir.mkdir(parents=True, exist_ok=True)
+                staged_exec = exec_dir / staged_pln.name
+                staged_pln.rename(staged_exec)
+                staged_exec.write_text(
+                    staged_exec.read_text(encoding="utf-8").replace(
+                        "status: approved", "status: executed", 1
+                    ),
+                    encoding="utf-8",
+                )
+                from agent_workflows import artifact_meta as _meta
+                from agent_workflows import status_set as _ss
+
+                lane_ctx = _ss._meta_context_for_record_path(wt, staged_exec)
+                _meta.append(
+                    pln_id,
+                    [
+                        {
+                            "op": "transition",
+                            "from": "approved",
+                            "to": "executed",
+                            "message": "finalized in lane",
+                        },
+                        {
+                            "op": "unset",
+                            "fields": ["approval"],
+                        },
+                        {
+                            "op": "rename",
+                            "path": f"plans/executed/{staged_pln.name}",
+                            "verb": "rename",
+                        },
+                    ],
+                    project_context=lane_ctx,
+                    actor={"tool": "test"},
+                )
+
+                run_dir = records_root / "runs" / "run-bkl-relgate"
+                run_dir.mkdir(parents=True, exist_ok=True)
+                item: dict[str, Any] = {
+                    "position": 1,
+                    "id6": pln_id,
+                    "setid": "cmpset",
+                    "from_backlog": bkl_id,
+                    "configured_file": f".aw/records/plans/pending/{pln_path.name}",
+                    "attempts": [],
+                }
+                state: dict[str, Any] = {
+                    "run_id": run_dir.name,
+                    "repo": str(target),
+                    "queue": [item],
+                }
+                target_head_before = subprocess.run(
+                    ["git", "-C", str(target), "rev-parse", "HEAD"],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                ).stdout.strip()
+
+                # Pre-integration close refuses release-gated item because uncommitted staged
+                # carrier is not on target branch; live companion stays untouched.
+                oc_runipd.process_backlog_close(
+                    run_dir, state, item, lane_repo=wt, lane_handle=handle
+                )
+                self.assertFalse((item.get("backlog_close") or {}).get("closed"))
+                self.assertTrue(bkl_path.is_file())
+
+                # Integration routes the executed plan to companion/records/plans/executed/
+                ok_r, reason_r, _kind_r, _sha_r, _routed = (
+                    runner_shared.route_companion_lane_records(
+                        target,
+                        handle,
+                        pln_id,
+                        host_label="aw oc run",
+                        run_id=run_dir.name,
+                        action_kind=runner_shared.INTEGRATION_ACTION_EXECUTE,
+                        validate_review=False,
+                    )
+                )
+                self.assertTrue(ok_r, reason_r)
+                item["last_plan_path"] = str(
+                    records_root / "plans" / "executed" / pln_path.name
+                )
+
+                # Post-integration coordinator close succeeds without touching target main
+                runner_shared.perform_coordinator_backlog_close(
+                    run_dir,
+                    state,
+                    item,
+                    process_backlog_close=oc_runipd.process_backlog_close,
+                )
+                bc = item.get("backlog_close") or {}
+                self.assertTrue(bc.get("closed"), bc)
+                self.assertIsNotNone(bc.get("commit"))
+                self.assertNotIn("integrity", bc, bc)
+                self.assertTrue(
+                    (records_root / "backlog" / "done" / bkl_path.name).is_file()
+                )
+                target_head_after = subprocess.run(
+                    ["git", "-C", str(target), "rev-parse", "HEAD"],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                ).stdout.strip()
+                self.assertEqual(target_head_after, target_head_before)
+
+    def test_read_zero_work_evidence_preserves_bool_dirty_without_type_error(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td).resolve()
+            target, companion, env = _provision_companion_repos(td_path)
+            records_root = companion / "records"
+
+            with _patched_env(env):
+                plan_src = _write_sample_plan(target, id6="zw0001", slug="zero-work")
+                wt, handle = _add_lane_worktree(target, "zw0001", env)
+                staged = lane_containment.stage_companion_lane_artifact(
+                    wt, plan_src, records_root
+                )
+                # Dirty BOTH a tracked target file (making describe_lane["dirty"] == True)
+                # AND the staged companion record
+                (wt / "app.py").write_text("VALUE = 99\n", encoding="utf-8")
+                staged.write_text(
+                    staged.read_text(encoding="utf-8") + "\n<!-- edited -->\n",
+                    encoding="utf-8",
+                )
+
+                run_dir = records_root / "runs" / "run-zw-test"
+                run_dir.mkdir(parents=True, exist_ok=True)
+                item: dict[str, Any] = {"position": 1, "id6": "zw0001"}
+                attempt: dict[str, Any] = {
+                    "worktree_lane_id": handle.lane_id,
+                    "worktree_base": handle.base_commit,
+                    "worktree": str(wt),
+                }
+                _outcome_written, lane_info = runner_shared.read_zero_work_evidence(
+                    target, run_dir, item, attempt
+                )
+                self.assertIsNotNone(lane_info)
+                assert lane_info is not None
+                self.assertIs(lane_info["dirty"], True)
+                self.assertIsInstance(lane_info["dirty"], bool)
+                self.assertIn(
+                    f".aw/records/plans/pending/{plan_src.name}",
+                    lane_info.get("companion_dirty_paths") or [],
+                )
+                self.assertGreaterEqual(int(lane_info.get("dirty_count") or 0), 1)
+
+    def test_review_findings_discovers_staged_companion_reviews_and_unblocks_spec_set_reviewed(
+        self,
+    ) -> None:
+        from agent_workflows import cli, review_findings
+
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td).resolve()
+            target, companion, env = _provision_companion_repos(td_path)
+            records_root = companion / "records"
+
+            with _patched_env(env):
+                spec_id = "spc501"
+                spec_path = Path(
+                    RecordBuilder(target).spec(
+                        title="Staged spec review test",
+                        id6=spec_id,
+                        set=spec_id,
+                        slug="staged-spec-rev",
+                        status="to-review",
+                        disposition="to-review",
+                        when="2026-11-24",
+                    )
+                )
+                wt, _handle = _add_lane_worktree(target, spec_id, env)
+                staged_spec = lane_containment.stage_companion_lane_artifact(
+                    wt, spec_path, records_root
+                )
+                staged_rev_name = review_findings.build_review_name(
+                    date="20261124",
+                    set_id=spec_id,
+                    order=1,
+                    subject_id6=spec_id,
+                    slug="staged-spec-rev",
+                )
+                staged_rev = wt / ".aw" / "records" / "reviews" / staged_rev_name
+                review_findings.write_review(
+                    staged_rev,
+                    subject_id=spec_id,
+                    subject_type="spec",
+                    reviewed_at="2026-11-24",
+                    reviewer="tester",
+                    verdict="APPROVE",
+                    rounds=(
+                        review_findings.Round(
+                            number=1,
+                            findings=(
+                                review_findings.Finding(
+                                    id="SR-001",
+                                    severity="low",
+                                    scope="spec",
+                                    area="clarity",
+                                    evidence="spec:1",
+                                    finding="Minor typo",
+                                    remediation_risk="low",
+                                    decision="fixed",
+                                    resolution="Fixed",
+                                ),
+                            ),
+                            decisions=(),
+                        ),
+                    ),
+                )
+
+                rdirs = review_findings.review_dirs(wt)
+                self.assertEqual(
+                    rdirs[0].resolve(),
+                    (wt / ".aw" / "records" / "reviews").resolve(),
+                )
+                found_paths, _kinds = review_findings._cached_subject_review_files(
+                    wt, spec_id
+                )
+                self.assertIn(staged_rev.resolve(), [p.resolve() for p in found_paths])
+
+                # `aw specs set reviewed` succeeds against staged lane copy without touching live companion
+                rc = cli.main(
+                    [
+                        "specs",
+                        "set",
+                        "reviewed",
+                        str(staged_spec),
+                        "--message",
+                        "spec review passed",
+                        "--no-commit",
+                        "--dir",
+                        str(wt),
+                    ]
+                )
+                self.assertEqual(rc, 0)
+                self.assertTrue(
+                    (
+                        wt / ".aw" / "records" / "specs" / "reviewed" / spec_path.name
+                    ).is_file()
+                )
+                # Live companion spec remains untouched in to-review/
+                self.assertTrue(spec_path.is_file())
+                assert_field(spec_path, "status", "to-review")
+
+    def test_promote_reviewed_orchestrator_readiness_and_rereview_demote_stay_in_lane(
+        self,
+    ) -> None:
+        from unittest import mock
+        from agent_workflows import artifact_meta, orchestrator_readiness
+
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td).resolve()
+            target, companion, env = _provision_companion_repos(td_path)
+            records_root = companion / "records"
+
+            with _patched_env(env):
+                # 1. _promote_reviewed_plan reads staged meta/<id6>.jsonl and leaves live companion untouched
+                pid = "prm601"
+                plan_src = _write_sample_plan(
+                    target, id6=pid, slug="promote-staged", status="to-review"
+                )
+                wt, _handle = _add_lane_worktree(target, pid, env)
+                staged_plan = lane_containment.stage_companion_lane_artifact(
+                    wt, plan_src, records_root
+                )
+                # Record review + readiness ONLY in staged lane meta log (NOT live companion)
+                from agent_workflows import status_set as _ss
+
+                lane_ctx = _ss._meta_context_for_record_path(wt, staged_plan)
+                artifact_meta.append(
+                    pid,
+                    [
+                        {
+                            "op": "review",
+                            "review_kind": "gate",
+                            "reviewer": "tester",
+                            "round": 1,
+                            "verdict": "APPROVE",
+                            "readiness": "go-pending-approval",
+                            "message": "APPROVED",
+                        }
+                    ],
+                    project_context=lane_ctx,
+                    actor={"tool": "test"},
+                )
+                promoted = runner_shared._promote_reviewed_plan(
+                    wt,
+                    {
+                        "id6": pid,
+                        "configured_file": f".aw/records/plans/pending/{plan_src.name}",
+                    },
+                    staged_plan.read_text(encoding="utf-8"),
+                )
+                self.assertEqual(promoted, "reviewed")
+                assert_field(staged_plan, "status", "reviewed")
+                assert_field(plan_src, "status", "to-review")
+
+                # 2. handle_review_orchestrator_readiness demotes staged plan without git add/commit on target lane
+                oid = "orc602"
+                orch_src = Path(
+                    RecordBuilder(target).plan(
+                        title="Orchestrator readiness test",
+                        id6=oid,
+                        set="cmpset",
+                        order=0,
+                        slug="orch-ready",
+                        status="to-review",
+                        disposition="pending",
+                        plan_role="orchestrator",
+                        when="2026-11-24",
+                    )
+                )
+                wt_o, handle_o = _add_lane_worktree(target, oid, env)
+                staged_orch = lane_containment.stage_companion_lane_artifact(
+                    wt_o, orch_src, records_root
+                )
+                _transition_staged_record(
+                    wt_o,
+                    staged_orch,
+                    oid,
+                    from_status="to-review",
+                    to_status="reviewed",
+                )
+                run_dir = records_root / "runs" / "run-orch-readiness"
+                run_dir.mkdir(parents=True, exist_ok=True)
+                fake_finding = type(
+                    "_F", (), {"subject": oid, "detail": "child coverage missing"}
+                )()
+                fake_readiness = type(
+                    "_R", (), {"ready": False, "findings": [fake_finding]}
+                )()
+                o_item: dict[str, Any] = {
+                    "position": 1,
+                    "id6": oid,
+                    "setid": "cmpset",
+                    "action": "review",
+                    "configured_file": f".aw/records/plans/pending/{orch_src.name}",
+                }
+                o_state: dict[str, Any] = {
+                    "run_id": run_dir.name,
+                    "repo": str(target),
+                    "queue": [o_item],
+                    "options": {"retry_budget": 0},
+                }
+                with mock.patch.object(
+                    orchestrator_readiness,
+                    "review_readiness",
+                    return_value=fake_readiness,
+                ):
+                    res_o = runner_shared.handle_review_orchestrator_readiness(
+                        tree=wt_o,
+                        item=o_item,
+                        attempt={},
+                        state=o_state,
+                        run_dir=run_dir,
+                        attempt_no=1,
+                        raw_launcher=lambda *_a, **_kw: None,
+                        host_labels=runner_shared.OC_HOST_LABELS,
+                        tracker=None,
+                        work_dir=str(wt_o),
+                        wt_handle=handle_o,
+                        plan_path=orch_src,
+                        disposition="reviewed",
+                        exit_code=0,
+                        save_state=lambda *_a: None,
+                        append_jsonl=lambda *_a: None,
+                    )
+                self.assertTrue(res_o.refused)
+                assert_field(staged_orch, "status", "to-review")
+                # Live companion untouched and target lane had no git commit
+                assert_field(orch_src, "status", "to-review")
+                self.assertEqual(
+                    subprocess.run(
+                        ["git", "-C", str(wt_o), "rev-parse", "HEAD"],
+                        env=env,
+                        capture_output=True,
+                        text=True,
+                        check=True,
+                    ).stdout.strip(),
+                    handle_o.base_commit,
+                )
+
+                # 3. execute_item_core re-review demote stages first, mutates only lane copy, keeps overwrite=False
+                rr_id = "rrv603"
+                rr_src = _write_sample_plan(
+                    target, id6=rr_id, slug="rereview-demote", status="reviewed"
+                )
+                rr_run = records_root / "runs" / "run-rereview-demote"
+                rr_run.mkdir(parents=True, exist_ok=True)
+                rr_item: dict[str, Any] = {
+                    "position": 1,
+                    "id6": rr_id,
+                    "setid": "cmpset",
+                    "action": "review",
+                    "rereview": True,
+                    "configured_file": f".aw/records/plans/pending/{rr_src.name}",
+                    "status": "queued",
+                    "attempts": [],
+                }
+                rr_state: dict[str, Any] = {
+                    "run_id": rr_run.name,
+                    "repo": str(target),
+                    "queue": [rr_item],
+                    "options": {"isolate_review": True},
+                }
+                observed: dict[str, Any] = {}
+
+                def _fake_reviewer(
+                    _prompt_path: Path,
+                    work_dir: Path | None,
+                    _tracker: object,
+                    _plan_path: Path,
+                    _attempt_no: int,
+                    _session_id: str | None,
+                    _use_continue: bool,
+                ) -> tuple[int, str | None, Path, list[str]]:
+                    assert work_dir is not None
+                    staged_p = (
+                        Path(work_dir)
+                        / ".aw"
+                        / "records"
+                        / "plans"
+                        / "pending"
+                        / rr_src.name
+                    )
+                    observed["staged_status"] = runner_shared._read_plan_status(
+                        Path(work_dir), staged_p, id6=rr_id
+                    )
+                    observed["live_status"] = runner_shared._read_plan_status(
+                        target, rr_src, id6=rr_id
+                    )
+                    log_p = rr_run / "rr.log"
+                    log_p.write_text("reviewed\n", encoding="utf-8")
+                    return 1, "sess-rr", log_p, ["fake"]
+
+                runner_shared.execute_item_core(
+                    rr_run,
+                    rr_state,
+                    rr_item,
+                    recovery=False,
+                    host_labels=runner_shared.OC_HOST_LABELS,
+                    spawn_executor=_fake_reviewer,
+                    spawn_verifier=_fake_reviewer,
+                    raw_launcher=lambda *_a, **_kw: (0, None, rr_run / "raw.log", []),
+                    run_suite_check=lambda _p, _l: None,
+                    process_backlog_close=lambda *_a, **_kw: None,
+                    driver_module=oc_runipd,
+                )
+                self.assertEqual(observed.get("staged_status"), "to-review")
+                self.assertEqual(observed.get("live_status"), "reviewed")
+
+    def test_carrier_verification_retirement_shared_commit_durable_carrier_and_spec_anchor_runs(
+        self,
+    ) -> None:
+        from unittest import mock
+        from agent_workflows import review_findings, spec_citations
+
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td).resolve()
+            target, companion, env = _provision_companion_repos(td_path)
+            records_root = companion / "records"
+
+            with _patched_env(env):
+                # 1. perform_carrier_verification overlays staged pending plan edits (- Carrier-Evidence:)
+                finished_id = "fin701"
+                pending_id = "pnd702"
+                _write_sample_plan(
+                    target,
+                    id6=finished_id,
+                    slug="finished",
+                    status="executed",
+                    disposition="executed",
+                )
+                pending_src = _write_sample_plan(
+                    target,
+                    id6=pending_id,
+                    slug="points-at-fin",
+                    status="approved",
+                    deferred_block=f"- Follow-up work.\n  - Carrier: {finished_id}",
+                )
+                wt_cv, _h_cv = _add_lane_worktree(target, finished_id, env)
+                staged_pnd = lane_containment.stage_companion_lane_artifact(
+                    wt_cv, pending_src, records_root
+                )
+                # Agent edits ONLY the staged lane copy to add Carrier-Evidence
+                staged_pnd.write_text(
+                    staged_pnd.read_text(encoding="utf-8").replace(
+                        f"- Carrier: {finished_id}",
+                        f"- Carrier: {finished_id}\n  - Carrier-Evidence: .aw/records/plans/executed/20261121-cmpset-01-{finished_id}-finished.ipd.md",
+                    ),
+                    encoding="utf-8",
+                )
+                cv_run = records_root / "runs" / "run-cv"
+                cv_run.mkdir(parents=True, exist_ok=True)
+                cv_item: dict[str, Any] = {"position": 1, "id6": finished_id}
+                cv_att: dict[str, Any] = {}
+                remaining = runner_shared.perform_carrier_verification(
+                    target_repo=wt_cv,
+                    b_id6=finished_id,
+                    item=cv_item,
+                    attempt=cv_att,
+                    state={
+                        "repo": str(target),
+                        "run_id": cv_run.name,
+                        "queue": [cv_item],
+                    },
+                    run_dir=cv_run,
+                    plan_path=staged_pnd,
+                    attempt_no=1,
+                    raw_launcher=lambda *_a, **_kw: None,
+                    host_labels=runner_shared.OC_HOST_LABELS,
+                    tracker=None,
+                    work_dir=wt_cv,
+                )
+                self.assertEqual(remaining, [])
+                self.assertNotIn("refusal", cv_item)
+
+                # 2. reconcile_disposition detects in-lane companion retirement
+                ret_id = "ret703"
+                ret_src = _write_sample_plan(
+                    target, id6=ret_id, slug="retire-me", status="approved"
+                )
+                wt_ret, _h_ret = _add_lane_worktree(target, ret_id, env)
+                staged_ret = lane_containment.stage_companion_lane_artifact(
+                    wt_ret, ret_src, records_root
+                )
+                sup_dir = wt_ret / ".aw" / "records" / "plans" / "superseded"
+                sup_dir.mkdir(parents=True, exist_ok=True)
+                staged_ret.rename(sup_dir / staged_ret.name)
+                ret_disp, _ = runner_shared.reconcile_disposition(
+                    target,
+                    {
+                        "position": 1,
+                        "id6": ret_id,
+                        "action": "execute",
+                        "configured_file": f".aw/records/plans/pending/{ret_src.name}",
+                    },
+                    cv_run,
+                    0,
+                    plan_repo=wt_ret,
+                )
+                self.assertEqual(ret_disp, runner_shared.RETIRED_STATUS)
+
+                # 3. commit_review_shared_output commits in companion git repo
+                rev_id = "shr704"
+                rev_plan = _write_sample_plan(
+                    target, id6=rev_id, slug="shared-rev", status="reviewed"
+                )
+                rev_file = (
+                    records_root
+                    / "reviews"
+                    / review_findings.build_review_name(
+                        date="20261124",
+                        set_id="cmpset",
+                        order=1,
+                        subject_id6=rev_id,
+                        slug="shared-rev",
+                    )
+                )
+                review_findings.write_review(
+                    rev_file,
+                    subject_id=rev_id,
+                    subject_type="ipd",
+                    reviewed_at="2026-11-24",
+                    reviewer="tester",
+                    verdict="APPROVE",
+                    rounds=(
+                        review_findings.Round(number=1, findings=(), decisions=()),
+                    ),
+                )
+                sha_sh, paths_sh = runner_shared.commit_review_shared_output(
+                    target,
+                    rev_id,
+                    host_label="aw oc run",
+                    allowed_paths=[rev_plan, rev_file],
+                    run_id=cv_run.name,
+                )
+                self.assertIsNotNone(sha_sh)
+                self.assertTrue(any(rev_id in p for p in paths_sh), paths_sh)
+
+                # 4. check_review_lane_artifacts durable-carrier overlay:
+                # accepts newly created non-terminal backlog & plan carriers, rejects spec & terminal items
+                wt_dc, handle_dc = _add_lane_worktree(target, "dc705", env)
+                # Newly created non-terminal staged backlog & plan carriers in lane ONLY
+                staged_bkl = (
+                    wt_dc
+                    / ".aw"
+                    / "records"
+                    / "backlog"
+                    / "open"
+                    / "20261124-bko705-open-carrier.backlog.md"
+                )
+                staged_bkl.parent.mkdir(parents=True, exist_ok=True)
+                staged_bkl.write_text(
+                    "---\nid: bko705\nstatus: open\n---\n# Open carrier\n",
+                    encoding="utf-8",
+                )
+                staged_abandoned_bkl = (
+                    wt_dc
+                    / ".aw"
+                    / "records"
+                    / "backlog"
+                    / "parked"
+                    / "20261124-bkw705-parked-carrier.backlog.md"
+                )
+                staged_abandoned_bkl.parent.mkdir(parents=True, exist_ok=True)
+                staged_abandoned_bkl.write_text(
+                    "---\nid: bkw705\nstatus: parked\n---\n# Parked terminal carrier\n",
+                    encoding="utf-8",
+                )
+                staged_done_bkl = (
+                    wt_dc
+                    / ".aw"
+                    / "records"
+                    / "backlog"
+                    / "done"
+                    / "20261124-bkd705-done-carrier.backlog.md"
+                )
+                staged_done_bkl.parent.mkdir(parents=True, exist_ok=True)
+                staged_done_bkl.write_text(
+                    "---\nid: bkd705\nstatus: done\n---\n# Done carrier\n",
+                    encoding="utf-8",
+                )
+                staged_spec_c = (
+                    wt_dc
+                    / ".aw"
+                    / "records"
+                    / "specs"
+                    / "to-review"
+                    / "20261124-spc705-01-spc705-spec-not-carrier.spec.md"
+                )
+                staged_spec_c.parent.mkdir(parents=True, exist_ok=True)
+                staged_spec_c.write_text(
+                    "---\nid: spc705\nstatus: to-review\n---\n# Spec\n",
+                    encoding="utf-8",
+                )
+                staged_pln_c = (
+                    wt_dc
+                    / ".aw"
+                    / "records"
+                    / "plans"
+                    / "pending"
+                    / "20261124-cmpset-02-plo705-pending-carrier.ipd.md"
+                )
+                staged_pln_c.parent.mkdir(parents=True, exist_ok=True)
+                staged_pln_c.write_text(
+                    "---\nid: plo705\nstatus: to-review\n---\n# Pending carrier\n",
+                    encoding="utf-8",
+                )
+
+                good_plan = _write_sample_plan(
+                    target,
+                    id6="dc705a",
+                    slug="good-lane-carriers",
+                    deferred_block=(
+                        "- Open backlog follow-up.\n  - Carrier: bko705\n"
+                        "- Pending plan follow-up.\n  - Carrier: plo705"
+                    ),
+                )
+                staged_good = lane_containment.stage_companion_lane_artifact(
+                    wt_dc, good_plan, records_root
+                )
+                ok_g, reason_g = runner_shared.check_review_lane_artifacts(
+                    target, handle_dc, [staged_good.relative_to(wt_dc).as_posix()]
+                )
+                self.assertTrue(ok_g, reason_g)
+
+                # Terminal abandoned (wont-do) backlog item must still be refused as error
+                bad_abandoned_plan = _write_sample_plan(
+                    target,
+                    id6="dc705b",
+                    slug="terminal-carrier",
+                    deferred_block="- Abandoned item.\n  - Carrier: bkw705",
+                )
+                staged_bad_abandoned = lane_containment.stage_companion_lane_artifact(
+                    wt_dc, bad_abandoned_plan, records_root
+                )
+                ok_bd, reason_bd = runner_shared.check_review_lane_artifacts(
+                    target,
+                    handle_dc,
+                    [staged_bad_abandoned.relative_to(wt_dc).as_posix()],
+                )
+                self.assertFalse(ok_bd, reason_bd)
+
+                # Terminal finished (done) backlog item keeps its real `done` status in carrier_index
+                # so evaluate_durable_carrier flags check.ipd-carrier-finished-unverified
+                from agent_workflows import check_engine as _ce
+
+                lane_cidx = runner_shared._build_lane_carrier_index(target, wt_dc)
+                self.assertEqual(
+                    lane_cidx.get("bkd705", [("", None, "")])[0][1], "done"
+                )
+                fin_drifts = _ce.evaluate_durable_carrier(
+                    target,
+                    plan_path=Path(
+                        ".aw/records/plans/pending/20261124-cmpset-01-dc705d-fin.ipd.md"
+                    ),
+                    plan_text=(
+                        "---\nid: dc705d\nstatus: to-review\n---\n"
+                        "# IPD: Finished carrier\n\n## Deferred / out of scope (with reason)\n\n"
+                        "- Done item.\n  - Carrier: bkd705\n"
+                    ),
+                    carrier_index=lane_cidx,
+                )
+                self.assertTrue(
+                    any(
+                        d.rule == "check.ipd-carrier-finished-unverified"
+                        for d in fin_drifts
+                    ),
+                    fin_drifts,
+                )
+
+                # Newly created .spec.md must NOT be accepted as a carrier
+                bad_spec_plan = _write_sample_plan(
+                    target,
+                    id6="dc705c",
+                    slug="spec-carrier",
+                    deferred_block="- Spec item.\n  - Carrier: spc705",
+                )
+                staged_bad_spec = lane_containment.stage_companion_lane_artifact(
+                    wt_dc, bad_spec_plan, records_root
+                )
+                ok_bs, reason_bs = runner_shared.check_review_lane_artifacts(
+                    target, handle_dc, [staged_bad_spec.relative_to(wt_dc).as_posix()]
+                )
+                self.assertFalse(ok_bs, reason_bs)
+
+                # 5. integrate_lane_branch spec-anchor-check-unknown writes under state_root(runs_repo_root(repo))
+                # Ensure exactly 1 run dir under companion records/runs/
+                runs_root = records_root / "runs"
+                for existing_run in list(runs_root.iterdir()):
+                    shutil.rmtree(existing_run)
+                solo_run = runs_root / "run-solo-anchor"
+                solo_run.mkdir(parents=True, exist_ok=True)
+                wt_anc, handle_anc = _add_lane_worktree(target, "anc706", env)
+                (wt_anc / "app.py").write_text("VALUE = 706\n", encoding="utf-8")
+                subprocess.run(
+                    ["git", "-C", str(wt_anc), "add", "app.py"], env=env, check=True
+                )
+                subprocess.run(
+                    ["git", "-C", str(wt_anc), "commit", "-m", "anc706 edit"],
+                    env=env,
+                    check=True,
+                )
+                unknown_res = type(
+                    "_AnchorUnknown",
+                    (),
+                    {"status": "unknown", "reason": "probe skipped"},
+                )()
+                with mock.patch.object(
+                    spec_citations, "new_stale_anchors", return_value=unknown_res
+                ):
+                    ok_a, reason_a, _kind_a = oc_runipd.integrate_lane_branch(
+                        target,
+                        handle_anc,
+                        "anc706",
+                        lambda _diff, _files: True,
+                    )
+                self.assertTrue(ok_a, reason_a)
+                self.assertTrue((solo_run / "events.jsonl").is_file())
+                evs = [
+                    json.loads(ln)
+                    for ln in (solo_run / "events.jsonl")
+                    .read_text(encoding="utf-8")
+                    .splitlines()
+                    if ln.strip()
+                ]
+                self.assertTrue(
+                    any(
+                        e.get("event") == "spec-anchor-check-unknown"
+                        and e.get("id6") == "anc706"
+                        for e in evs
+                    ),
+                    evs,
+                )
+
+    def test_unupgraded_companion_teardown_clean_when_digests_match_and_preserved_when_unrouted(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td).resolve()
+            target, companion, env = _provision_companion_repos(td_path)
+            records_root = companion / "records"
+            # Simulate an un-upgraded companion repo lacking `/records/` and `/state/` in .aw/.gitignore
+            (target / ".aw" / ".gitignore").write_text(
+                "/config/local.json\n", encoding="utf-8"
+            )
+            subprocess.run(
+                ["git", "-C", str(target), "add", ".aw/.gitignore"], env=env, check=True
+            )
+            subprocess.run(
+                ["git", "-C", str(target), "commit", "-m", "un-upgraded gitignore"],
+                env=env,
+                check=True,
+            )
+
+            with _patched_env(env):
+                plan_src = _write_sample_plan(
+                    target, id6="td801a", slug="teardown-test"
+                )
+                wt, handle = _add_lane_worktree(target, "td801a", env)
+                staged = lane_containment.stage_companion_lane_artifact(
+                    wt, plan_src, records_root
+                )
+                # Confirm no lane-input manifest revision exists
+                self.assertIsNone(lane_containment.latest_lane_input_revision(wt))
+
+                run_dir = records_root / "runs" / "run-td-unup"
+                run_dir.mkdir(parents=True, exist_ok=True)
+                item: dict[str, Any] = {"position": 1, "id6": "td801a"}
+
+                # 1. Digest matches baseline -> classified True (clean teardown authorized)
+                inv_clean = lane_containment.inventory_lane(
+                    lane_root=wt,
+                    run_dir=run_dir,
+                    item=item,
+                    branch=handle.branch,
+                )
+                self.assertTrue(inv_clean.classified, inv_clean.as_dict())
+                self.assertEqual(inv_clean.unknown_untracked, ())
+
+                # 2. Unrouted edit changes digest -> classified False (preserved per R5.5)
+                staged.write_text(
+                    staged.read_text(encoding="utf-8") + "\nunrouted edit\n",
+                    encoding="utf-8",
+                )
+                inv_dirty = lane_containment.inventory_lane(
+                    lane_root=wt,
+                    run_dir=run_dir,
+                    item=item,
+                    branch=handle.branch,
+                )
+                self.assertFalse(inv_dirty.classified, inv_dirty.as_dict())
+                self.assertIn(
+                    f".aw/records/plans/pending/{plan_src.name}",
+                    inv_dirty.unknown_untracked,
+                )
+
+                # 3. After routing refreshes baseline -> classified True again
+                ok_r, reason_r, _k, _sha, _routed = (
+                    runner_shared.route_companion_lane_records(
+                        target,
+                        handle,
+                        "td801a",
+                        host_label="aw oc run",
+                        run_id=run_dir.name,
+                        action_kind=runner_shared.INTEGRATION_ACTION_EXECUTE,
+                        validate_review=False,
+                    )
+                )
+                self.assertTrue(ok_r, reason_r)
+                inv_routed = lane_containment.inventory_lane(
+                    lane_root=wt,
+                    run_dir=run_dir,
+                    item=item,
+                    branch=handle.branch,
+                )
+                self.assertTrue(inv_routed.classified, inv_routed.as_dict())
+
+                # 4. Newly created unrouted file under .aw/records/ -> preserved
+                extra = wt / ".aw" / "records" / "notes" / "unrouted.md"
+                extra.parent.mkdir(parents=True, exist_ok=True)
+                extra.write_text("unrouted note\n", encoding="utf-8")
+                inv_extra = lane_containment.inventory_lane(
+                    lane_root=wt,
+                    run_dir=run_dir,
+                    item=item,
+                    branch=handle.branch,
+                )
+                self.assertFalse(inv_extra.classified, inv_extra.as_dict())
+                self.assertIn(
+                    ".aw/records/notes/unrouted.md", inv_extra.unknown_untracked
+                )
+
+                # 5. Symlink component under .aw/records/ is never treated as driver-written -> preserved
+                extra.unlink()
+                sym_target = td_path / "outside_secret.md"
+                sym_target.write_text("outside\n", encoding="utf-8")
+                sym_path = (
+                    wt / ".aw" / "records" / "plans" / "pending" / "linked.ipd.md"
+                )
+                sym_path.symlink_to(sym_target)
+                baseline_with_sym = lane_containment.read_companion_staged_baseline(wt)
+                baseline_with_sym["plans/pending/linked.ipd.md"] = (
+                    lane_containment._sha256_file(sym_target)
+                )
+                lane_containment.write_companion_staged_baseline(wt, baseline_with_sym)
+                inv_sym = lane_containment.inventory_lane(
+                    lane_root=wt,
+                    run_dir=run_dir,
+                    item=item,
+                    branch=handle.branch,
+                )
+                self.assertFalse(inv_sym.classified, inv_sym.as_dict())
+                self.assertIn(
+                    ".aw/records/plans/pending/linked.ipd.md", inv_sym.unknown_untracked
                 )
 
 

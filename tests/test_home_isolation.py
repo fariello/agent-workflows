@@ -1864,5 +1864,522 @@ class TestHomeSelfCommitSelectorsAndGitTargetRoot(unittest.TestCase):
             )
 
 
+@pytest.mark.core
+class TestHomeBackendIsolatedLanesAndBacklogClose(unittest.TestCase):
+    """Behavioral tests for IPD 4vnd36 E-04 & E-03: AW_HOME / clean-delta lanes and backlog close."""
+
+    def _provision_home_repo(
+        self,
+        td_path: Path,
+        *,
+        clean_delta: bool = False,
+        init_records_git: bool = False,
+    ) -> tuple[Path, Path, dict[str, str]]:
+        from tests.test_companion_runner_integration import _make_env, _patched_env
+
+        env = _make_env(td_path)
+        repo = td_path / ("clean_delta_repo" if clean_delta else "home_repo")
+        repo.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["git", "-C", str(repo), "init", "-q"], env=env, check=True)
+        subprocess.run(
+            ["git", "-C", str(repo), "config", "user.email", "dev@example.com"],
+            env=env,
+            check=True,
+        )
+        subprocess.run(
+            ["git", "-C", str(repo), "config", "user.name", "Home Dev"],
+            env=env,
+            check=True,
+        )
+        (repo / "app.py").write_text("VALUE = 1\n", encoding="utf-8")
+        stage_files = ["app.py"]
+        if not clean_delta:
+            (repo / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+            (repo / ".aw" / ".gitignore").write_text(
+                "/config/local.json\n/state/\n/records/\n", encoding="utf-8"
+            )
+            (repo / ".aw" / "config" / "project.json").write_text(
+                json.dumps(
+                    {
+                        "schema_version": 2,
+                        "metadata_schema": 2,
+                        "delivery_mode": "tracked",
+                        "records_backend": "home",
+                    },
+                    indent=2,
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            stage_files.extend([".aw/.gitignore", ".aw/config/project.json"])
+        subprocess.run(
+            ["git", "-C", str(repo), "add", "-f", *stage_files], env=env, check=True
+        )
+        subprocess.run(
+            ["git", "-C", str(repo), "commit", "-q", "-m", "initial target commit"],
+            env=env,
+            check=True,
+        )
+
+        with _patched_env(env):
+            aw_home = Path(env["AW_HOME"])
+            entry = project_registry.register_or_update_project(
+                str(repo),
+                str(aw_home),
+                delivery_mode="clean-delta" if clean_delta else "tracked",
+                records_backend="home",
+            )
+            if clean_delta:
+                # Persist home-side project.json & local.json for clean-delta delivery mode
+                home_cfg = aw_home / "projects" / entry.project_id / "config"
+                home_cfg.mkdir(parents=True, exist_ok=True)
+                (home_cfg / "project.json").write_text(
+                    json.dumps(
+                        {
+                            "schema_version": 2,
+                            "metadata_schema": 2,
+                            "delivery_mode": "clean-delta",
+                            "records_backend": "home",
+                        },
+                        indent=2,
+                    )
+                    + "\n",
+                    encoding="utf-8",
+                )
+            project_context._RESOLVE_CTX_CACHE.clear()
+            project_context._resolve_stored_physical_classes_cached.cache_clear()
+            records_root = project_context.project_records_dir(repo)
+            (records_root / "plans" / "pending").mkdir(parents=True, exist_ok=True)
+            (records_root / "plans" / "executed").mkdir(parents=True, exist_ok=True)
+            (records_root / "backlog" / "open").mkdir(parents=True, exist_ok=True)
+            (records_root / "meta").mkdir(parents=True, exist_ok=True)
+
+            if init_records_git:
+                subprocess.run(
+                    ["git", "-C", str(records_root), "init", "-q"], env=env, check=True
+                )
+                (records_root / "README.md").write_text(
+                    "# Home records\n", encoding="utf-8"
+                )
+                subprocess.run(
+                    ["git", "-C", str(records_root), "add", "README.md"],
+                    env=env,
+                    check=True,
+                )
+                subprocess.run(
+                    [
+                        "git",
+                        "-C",
+                        str(records_root),
+                        "commit",
+                        "-q",
+                        "-m",
+                        "init home git",
+                    ],
+                    env=env,
+                    check=True,
+                )
+
+        return repo, records_root, env
+
+    def test_home_unversioned_and_local_git_staging_prompt_purity_routing_and_merge_guard(
+        self,
+    ) -> None:
+        from agent_workflows import (
+            agy_runipd,
+            lane_containment,
+            oc_runipd,
+            runner_shared,
+        )
+        from tests.test_companion_runner_integration import (
+            _add_lane_worktree,
+            _patched_env,
+            _write_sample_plan,
+        )
+
+        for init_git in (False, True):
+            with self.subTest(home_local_git=init_git):
+                with tempfile.TemporaryDirectory() as td:
+                    td_path = Path(td).resolve()
+                    repo, records_root, env = self._provision_home_repo(
+                        td_path, clean_delta=False, init_records_git=init_git
+                    )
+                    with _patched_env(env):
+                        plan_src = _write_sample_plan(
+                            repo, id6="hml901", slug="awhm-lane"
+                        )
+                        if init_git:
+                            subprocess.run(
+                                [
+                                    "git",
+                                    "-C",
+                                    str(records_root),
+                                    "add",
+                                    f"plans/pending/{plan_src.name}",
+                                    "meta/hml901.jsonl",
+                                ],
+                                env=env,
+                                check=True,
+                            )
+                            subprocess.run(
+                                [
+                                    "git",
+                                    "-C",
+                                    str(records_root),
+                                    "commit",
+                                    "-q",
+                                    "-m",
+                                    "seed hml901",
+                                ],
+                                env=env,
+                                check=True,
+                            )
+
+                        wt, handle = _add_lane_worktree(repo, "hml901", env)
+                        run_dir = records_root / "runs" / "run-home-lane"
+                        run_dir.mkdir(parents=True, exist_ok=True)
+                        item = {
+                            "position": 1,
+                            "id6": "hml901",
+                            "setid": "cmpset",
+                            "action": "execute",
+                            "configured_file": f".aw/records/plans/pending/{plan_src.name}",
+                            "attempts": [{"number": 1}],
+                        }
+
+                        # 1. Staging + R1 prompt purity on both oc and agy prompts
+                        wp = lane_containment.project_worker_paths(
+                            item=item,
+                            run_id=run_dir.name,
+                            run_dir=run_dir,
+                            plan_path=plan_src,
+                            lane_root=wt,
+                            repo=repo,
+                        )
+                        self.assertEqual(
+                            wp.prompt_plan,
+                            f".aw/records/plans/pending/{plan_src.name}",
+                        )
+                        self.assertIsNotNone(
+                            lane_containment.companion_staged_records_root(wt)
+                        )
+                        state = {
+                            "run_id": run_dir.name,
+                            "repo": str(repo),
+                            "queue": [item],
+                            "options": {},
+                        }
+                        for builder in (
+                            oc_runipd.build_prompt,
+                            agy_runipd.build_prompt,
+                        ):
+                            prompt_text = builder(
+                                item,
+                                state,
+                                run_dir,
+                                wt / wp.prompt_plan,
+                                False,
+                                lane_root=wt,
+                            )
+                            leaks = lane_containment.absolute_paths_outside_lane(
+                                prompt_text, wt
+                            )
+                            self.assertEqual(leaks, [], leaks)
+
+                        # 2. Routing writes and deletes back to ~/.aw/projects/<pid>/records
+                        staged_p = wt / wp.prompt_plan
+                        exec_p = (
+                            wt
+                            / ".aw"
+                            / "records"
+                            / "plans"
+                            / "executed"
+                            / plan_src.name
+                        )
+                        exec_p.parent.mkdir(parents=True, exist_ok=True)
+                        staged_p.rename(exec_p)
+                        exec_p.write_text(
+                            exec_p.read_text(encoding="utf-8") + "\n<!-- routed -->\n",
+                            encoding="utf-8",
+                        )
+
+                        ok_r, reason_r, _kind_r, sha_r, routed = (
+                            runner_shared.route_companion_lane_records(
+                                repo,
+                                handle,
+                                "hml901",
+                                host_label="aw oc run",
+                                run_id=run_dir.name,
+                                action_kind=runner_shared.INTEGRATION_ACTION_EXECUTE,
+                                validate_review=False,
+                            )
+                        )
+                        self.assertTrue(ok_r, reason_r)
+                        self.assertTrue(
+                            (
+                                records_root / "plans" / "executed" / plan_src.name
+                            ).is_file()
+                        )
+                        self.assertFalse(plan_src.exists())
+                        if init_git:
+                            self.assertIsNotNone(sha_r)
+                            self.assertEqual(
+                                subprocess.run(
+                                    [
+                                        "git",
+                                        "-C",
+                                        str(records_root),
+                                        "status",
+                                        "--porcelain",
+                                    ],
+                                    env=env,
+                                    capture_output=True,
+                                    text=True,
+                                    check=True,
+                                ).stdout.strip(),
+                                "",
+                            )
+                        else:
+                            self.assertIsNone(sha_r)
+                        self.assertTrue(routed)
+
+                        # 3. Fail-closed target-repo .aw/records/** merge guard refuses on BOTH hosts
+                        wt_bad, handle_bad = _add_lane_worktree(repo, "hml902", env)
+                        bad_rec = wt_bad / ".aw" / "records" / "leaked.md"
+                        bad_rec.parent.mkdir(parents=True, exist_ok=True)
+                        bad_rec.write_text(
+                            "should not land on target main\n", encoding="utf-8"
+                        )
+                        subprocess.run(
+                            [
+                                "git",
+                                "-C",
+                                str(wt_bad),
+                                "add",
+                                "-f",
+                                ".aw/records/leaked.md",
+                            ],
+                            env=env,
+                            check=True,
+                        )
+                        subprocess.run(
+                            [
+                                "git",
+                                "-C",
+                                str(wt_bad),
+                                "commit",
+                                "-q",
+                                "-m",
+                                "leak records",
+                            ],
+                            env=env,
+                            check=True,
+                        )
+                        for host_fn in (
+                            oc_runipd.integrate_lane_branch,
+                            agy_runipd.integrate_lane_branch,
+                        ):
+                            ok_m, reason_m, kind_m = host_fn(
+                                repo,
+                                handle_bad,
+                                "hml902",
+                                lambda _tree: (True, "ok"),
+                            )
+                            self.assertFalse(ok_m)
+                            self.assertEqual(
+                                kind_m, runner_shared.INTEGRATION_REFUSAL_CONFLICT
+                            )
+                            self.assertIn(".aw/records/leaked.md", reason_m)
+                        self.assertFalse(
+                            (repo / ".aw" / "records" / "leaked.md").exists()
+                        )
+
+    def test_home_non_isolated_backlog_close_unversioned_and_local_git(self) -> None:
+        from agent_workflows import oc_runipd
+        from tests.record_builder import RecordBuilder
+        from tests.test_companion_runner_integration import (
+            _patched_env,
+        )
+
+        for init_git in (False, True):
+            with self.subTest(home_local_git=init_git):
+                with tempfile.TemporaryDirectory() as td:
+                    td_path = Path(td).resolve()
+                    repo, records_root, env = self._provision_home_repo(
+                        td_path, clean_delta=False, init_records_git=init_git
+                    )
+                    with _patched_env(env):
+                        bkl_id = "hmb903"
+                        pln_id = "hmp903"
+                        bkl_path = Path(
+                            RecordBuilder(repo).backlog(
+                                title="AW_HOME backlog close",
+                                id6=bkl_id,
+                                slug="awhm-bkl",
+                                status="graduated",
+                                disposition="graduated",
+                                when="2026-11-24",
+                            )
+                        )
+                        pln_path = Path(
+                            RecordBuilder(repo).plan(
+                                title="AW_HOME carrier plan",
+                                id6=pln_id,
+                                set="cmpset",
+                                order=1,
+                                slug="awhm-carrier",
+                                status="executed",
+                                disposition="executed",
+                                from_backlog=bkl_id,
+                                when="2026-11-24",
+                            )
+                        )
+                        if init_git:
+                            subprocess.run(
+                                [
+                                    "git",
+                                    "-C",
+                                    str(records_root),
+                                    "add",
+                                    bkl_path.relative_to(records_root).as_posix(),
+                                    f"meta/{bkl_id}.jsonl",
+                                    pln_path.relative_to(records_root).as_posix(),
+                                    f"meta/{pln_id}.jsonl",
+                                ],
+                                env=env,
+                                check=True,
+                            )
+                            subprocess.run(
+                                [
+                                    "git",
+                                    "-C",
+                                    str(records_root),
+                                    "commit",
+                                    "-q",
+                                    "-m",
+                                    "seed home backlog",
+                                ],
+                                env=env,
+                                check=True,
+                            )
+
+                        run_dir = records_root / "runs" / "run-home-bkl"
+                        run_dir.mkdir(parents=True, exist_ok=True)
+                        item = {
+                            "position": 1,
+                            "id6": pln_id,
+                            "setid": "cmpset",
+                            "from_backlog": bkl_id,
+                            "last_plan_path": str(pln_path),
+                            "configured_file": f".aw/records/plans/executed/{pln_path.name}",
+                            "attempts": [],
+                        }
+                        state = {
+                            "run_id": run_dir.name,
+                            "repo": str(repo),
+                            "queue": [item],
+                        }
+                        oc_runipd.process_backlog_close(
+                            run_dir, state, item, lane_repo=None, lane_handle=None
+                        )
+                        bc = item.get("backlog_close") or {}
+                        self.assertTrue(bc.get("closed"), bc)
+                        self.assertNotIn("integrity", bc, bc)
+                        self.assertTrue(
+                            (
+                                records_root / "backlog" / "done" / bkl_path.name
+                            ).is_file()
+                        )
+                        self.assertFalse(bkl_path.exists())
+                        if init_git:
+                            self.assertIsNotNone(bc.get("commit"))
+                            remaining_status = [
+                                ln
+                                for ln in subprocess.run(
+                                    [
+                                        "git",
+                                        "-C",
+                                        str(records_root),
+                                        "status",
+                                        "--porcelain",
+                                    ],
+                                    env=env,
+                                    capture_output=True,
+                                    text=True,
+                                    check=True,
+                                ).stdout.splitlines()
+                                if ln.strip() and not ln.strip().endswith("runs/")
+                            ]
+                            self.assertEqual(remaining_status, [], remaining_status)
+                        else:
+                            self.assertIsNone(bc.get("commit"))
+
+    def test_clean_delta_lane_teardown_clean_when_routed_and_preserved_when_unrouted(
+        self,
+    ) -> None:
+        from agent_workflows import lane_containment, runner_shared
+        from tests.test_companion_runner_integration import (
+            _add_lane_worktree,
+            _patched_env,
+            _write_sample_plan,
+        )
+
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td).resolve()
+            repo, records_root, env = self._provision_home_repo(
+                td_path, clean_delta=True, init_records_git=False
+            )
+            with _patched_env(env):
+                # Clean-delta target repo has NO .aw/.gitignore at all
+                self.assertFalse((repo / ".aw").exists())
+                plan_src = _write_sample_plan(repo, id6="cd904a", slug="clean-delta-td")
+                wt, handle = _add_lane_worktree(repo, "cd904a", env)
+                staged = lane_containment.stage_companion_lane_artifact(
+                    wt, plan_src, records_root
+                )
+                self.assertIsNone(lane_containment.latest_lane_input_revision(wt))
+                run_dir = records_root / "runs" / "run-cd-td"
+                run_dir.mkdir(parents=True, exist_ok=True)
+                item = {"position": 1, "id6": "cd904a"}
+
+                # Clean when staged files match baseline digests
+                inv1 = lane_containment.inventory_lane(
+                    lane_root=wt, run_dir=run_dir, item=item, branch=handle.branch
+                )
+                self.assertTrue(inv1.classified, inv1.as_dict())
+
+                # Modified unrouted staged file -> preserved (R5.5)
+                staged.write_text(
+                    staged.read_text(encoding="utf-8") + "\n<!-- unrouted -->\n",
+                    encoding="utf-8",
+                )
+                inv2 = lane_containment.inventory_lane(
+                    lane_root=wt, run_dir=run_dir, item=item, branch=handle.branch
+                )
+                self.assertFalse(inv2.classified, inv2.as_dict())
+                self.assertIn(
+                    f".aw/records/plans/pending/{plan_src.name}",
+                    inv2.unknown_untracked,
+                )
+
+                # Routed back to ~/.aw/ -> baseline refreshed -> clean teardown
+                ok_r, reason_r, _k, _sha, _routed = (
+                    runner_shared.route_companion_lane_records(
+                        repo,
+                        handle,
+                        "cd904a",
+                        host_label="aw agy run",
+                        run_id=run_dir.name,
+                        action_kind=runner_shared.INTEGRATION_ACTION_EXECUTE,
+                        validate_review=False,
+                    )
+                )
+                self.assertTrue(ok_r, reason_r)
+                inv3 = lane_containment.inventory_lane(
+                    lane_root=wt, run_dir=run_dir, item=item, branch=handle.branch
+                )
+                self.assertTrue(inv3.classified, inv3.as_dict())
+
+
 if __name__ == "__main__":
     unittest.main()

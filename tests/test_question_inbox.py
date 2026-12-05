@@ -987,3 +987,288 @@ def test_review_park_wiring(tmp_path: Path) -> None:
     proj_file = run_dir / set_records.OPEN_QUESTIONS_FILE
     assert proj_file.is_file()
     assert f"## {qid}" in proj_file.read_text(encoding="utf-8")
+
+
+@pytest.mark.core
+class TestExternalRecordsQuestionInbox:
+    """Behavioral tests for E-01: write_question and consume_answers on companion and AW_HOME repos."""
+
+    def test_companion_git_preflight_answer_resolves_owner_and_commits_in_companion_root(
+        self, tmp_path: Path
+    ) -> None:
+        from tests.test_companion_runner_integration import (
+            _patched_env,
+            _provision_companion_repos,
+        )
+
+        target, companion, env = _provision_companion_repos(tmp_path)
+        records_root = companion / "records"
+        plan_name = "20261124-cmpq-01-qcm001-companion-preflight.ipd.md"
+        plan_file = records_root / "plans" / "pending" / plan_name
+        plan_file.parent.mkdir(parents=True, exist_ok=True)
+        plan_file.write_text(
+            "---\nid: qcm001\nstatus: approved\n---\n"
+            "# IPD: Companion preflight question test\n\n"
+            "## Open questions\n\n"
+            "### OQ-01: Which storage option should we pick?\n\n"
+            "- Blocking: yes\n"
+            "- Status: open\n"
+            "- Owner: maintainer\n"
+            "- Resolution or deferral rationale: awaiting decision.\n",
+            encoding="utf-8",
+        )
+        subprocess.run(
+            [
+                "git",
+                "-C",
+                str(companion),
+                "add",
+                "--",
+                f"records/plans/pending/{plan_name}",
+            ],
+            env=env,
+            check=True,
+            capture_output=True,
+        )
+        subprocess.run(
+            ["git", "-C", str(companion), "commit", "-m", "add companion plan qcm001"],
+            env=env,
+            check=True,
+            capture_output=True,
+        )
+        target_head_before = subprocess.run(
+            ["git", "-C", str(target), "rev-parse", "HEAD"],
+            env=env,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        comp_head_before = subprocess.run(
+            ["git", "-C", str(companion), "rev-parse", "HEAD"],
+            env=env,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+
+        run_dir = records_root / "runs" / "run-20261124T120000Z-1111"
+        run_dir.mkdir(parents=True, exist_ok=True)
+
+        with _patched_env(env):
+            from agent_workflows import project_context, project_registry
+
+            project_registry.register_or_update_project(str(target), env["AW_HOME"])
+            project_context._RESOLVE_CTX_CACHE.clear()
+            project_context._resolve_stored_physical_classes_cached.cache_clear()
+            item: dict[str, Any] = {
+                "position": 1,
+                "id6": "qcm001",
+                "setid": "cmpq",
+                "action": "execute",
+                "status": runner_shared.AWAITING_HUMAN_STATUS,
+                "preflight_parked": True,
+                "configured_file": f".aw/records/plans/pending/{plan_name}",
+                "current_attempt": 1,
+            }
+            # Omit explicit `repo` to verify record_owner_root(run_dir) resolves `target`
+            q_file = question_inbox.write_question(
+                run_dir,
+                item,
+                {
+                    "question_id": "OQ-01",
+                    "oq_id": "OQ-01",
+                    "text": "Which storage option should we pick?",
+                    "options": ["Option A", "Option B"],
+                    "gates_verdict": True,
+                },
+            )
+            q_data = json.loads(q_file.read_text(encoding="utf-8"))
+            qid = q_data["question_id"]
+            assert Path(q_data["artifact_path"]).resolve() == plan_file.resolve()
+
+            ans_res = question_inbox.write_answer(
+                run_dir,
+                qid,
+                answer="Option A",
+                channel="cli",
+                sender="tester",
+                actor="human",
+            )
+            assert ans_res.recorded
+
+            # Clear stored artifact_path so consume_answers exercises its external fallback
+            q_data["artifact_path"] = ""
+            q_file.write_text(json.dumps(q_data, indent=2) + "\n", encoding="utf-8")
+            item["question_ids"] = [qid]
+
+            # Omit state["repo"] to verify consume_answers uses record_owner_root(run_dir)
+            state: dict[str, Any] = {
+                "run_id": run_dir.name,
+                "queue": [item],
+                "driver": {"id": "oc"},
+            }
+            requeued = runner_shared.consume_answers(run_dir, state)
+
+        assert requeued == ["qcm001"]
+        assert item["status"] == "queued"
+        assert item["preflight_parked"] is False
+        assert question_inbox.read_question(run_dir, qid)["status"] == "answered"
+        updated_text = plan_file.read_text(encoding="utf-8")
+        assert "- Status: resolved" in updated_text
+        assert "Option A" in updated_text
+
+        target_head_after = subprocess.run(
+            ["git", "-C", str(target), "rev-parse", "HEAD"],
+            env=env,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        comp_head_after = subprocess.run(
+            ["git", "-C", str(companion), "rev-parse", "HEAD"],
+            env=env,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        assert target_head_after == target_head_before
+        assert comp_head_after != comp_head_before
+
+    def test_unversioned_aw_home_preflight_answer_persists_without_rollback(
+        self, tmp_path: Path
+    ) -> None:
+        from agent_workflows import project_context, project_registry
+        from tests.test_companion_runner_integration import _make_env, _patched_env
+
+        env = _make_env(tmp_path)
+        target = tmp_path / "home_target"
+        target.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["git", "-C", str(target), "init", "-q"], env=env, check=True)
+        subprocess.run(
+            ["git", "-C", str(target), "config", "user.email", "t@e.com"],
+            env=env,
+            check=True,
+        )
+        subprocess.run(
+            ["git", "-C", str(target), "config", "user.name", "Tester"],
+            env=env,
+            check=True,
+        )
+        (target / "README.md").write_text("# home repo\n", encoding="utf-8")
+        (target / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+        (target / ".aw" / "config" / "project.json").write_text(
+            json.dumps(
+                {
+                    "schema_version": 2,
+                    "metadata_schema": 2,
+                    "delivery_mode": "tracked",
+                    "records_backend": "home",
+                },
+                indent=2,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        subprocess.run(
+            ["git", "-C", str(target), "add", "README.md", ".aw/config/project.json"],
+            env=env,
+            check=True,
+        )
+        subprocess.run(
+            ["git", "-C", str(target), "commit", "-q", "-m", "init home target"],
+            env=env,
+            check=True,
+        )
+
+        with _patched_env(env):
+            aw_home = Path(env["AW_HOME"])
+            project_registry.register_or_update_project(str(target), str(aw_home))
+            project_context._RESOLVE_CTX_CACHE.clear()
+            project_context._resolve_stored_physical_classes_cached.cache_clear()
+            records_root = project_context.project_records_dir(target)
+            assert not (records_root / ".git").exists()
+
+            plan_name = "20261124-hmq-01-qhm001-home-preflight.ipd.md"
+            plan_file = records_root / "plans" / "pending" / plan_name
+            plan_file.parent.mkdir(parents=True, exist_ok=True)
+            plan_file.write_text(
+                "---\nid: qhm001\nstatus: approved\n---\n"
+                "# IPD: Home preflight question test\n\n"
+                "## Open questions\n\n"
+                "### OQ-01: Keep unversioned persistence?\n\n"
+                "- Blocking: yes\n"
+                "- Status: open\n"
+                "- Owner: maintainer\n"
+                "- Resolution or deferral rationale: awaiting decision.\n",
+                encoding="utf-8",
+            )
+
+            run_dir = records_root / "runs" / "run-20261124T121000Z-2222"
+            run_dir.mkdir(parents=True, exist_ok=True)
+
+            item: dict[str, Any] = {
+                "position": 1,
+                "id6": "qhm001",
+                "setid": "hmq",
+                "action": "execute",
+                "status": runner_shared.AWAITING_HUMAN_STATUS,
+                "preflight_parked": True,
+                "configured_file": f".aw/records/plans/pending/{plan_name}",
+                "current_attempt": 1,
+            }
+            q_file = question_inbox.write_question(
+                run_dir,
+                item,
+                {
+                    "question_id": "OQ-01",
+                    "oq_id": "OQ-01",
+                    "text": "Keep unversioned persistence?",
+                    "options": ["Yes", "No"],
+                    "gates_verdict": True,
+                },
+            )
+            q_data = json.loads(q_file.read_text(encoding="utf-8"))
+            qid = q_data["question_id"]
+            assert Path(q_data["artifact_path"]).resolve() == plan_file.resolve()
+
+            ans_res = question_inbox.write_answer(
+                run_dir,
+                qid,
+                answer="Yes",
+                channel="cli",
+                sender="tester",
+                actor="human",
+            )
+            assert ans_res.recorded
+
+            item["question_ids"] = [qid]
+            state: dict[str, Any] = {
+                "run_id": run_dir.name,
+                "queue": [item],
+                "driver": {"id": "oc"},
+            }
+            requeued = runner_shared.consume_answers(run_dir, state)
+
+        assert requeued == ["qhm001"]
+        assert item["status"] == "queued"
+        assert item["preflight_parked"] is False
+        assert question_inbox.read_question(run_dir, qid)["status"] == "answered"
+        updated_text = plan_file.read_text(encoding="utf-8")
+        assert "- Status: resolved" in updated_text
+        assert "Yes" in updated_text
+
+        events = [
+            json.loads(line)
+            for line in (run_dir / "events.jsonl")
+            .read_text(encoding="utf-8")
+            .splitlines()
+            if line.strip()
+        ]
+        consumed_evs = [
+            e
+            for e in events
+            if e.get("event") == "answer-consumed" and e.get("question_id") == qid
+        ]
+        assert len(consumed_evs) == 1
+        assert consumed_evs[0]["commit"] is None
+        assert consumed_evs[0]["unversioned"] is True

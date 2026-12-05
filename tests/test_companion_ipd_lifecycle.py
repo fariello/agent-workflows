@@ -21,6 +21,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -2164,6 +2165,328 @@ class TestCompanionMetadataSelectorsAndLocking(unittest.TestCase):
                         )
                 finally:
                     os.chdir(prev_cwd)
+
+
+@pytest.mark.core
+class TestUntooledExecutedMoveGate(unittest.TestCase):
+    """Behavioral tests for E-02: plan_already_finalized receipt check and untooled staged moves."""
+
+    def test_plan_already_finalized_checks_unconsumed_receipt_and_external_lane_containment(
+        self,
+    ) -> None:
+        import json
+        from agent_workflows import ipd_lifecycle
+
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td).resolve()
+            target, companion, env = _provision_companion_repos(td_path)
+            records_root = companion / "records"
+            plan_name = "20261124-unt-01-unt001-receipt-gate.ipd.md"
+            exec_plan = records_root / "plans" / "executed" / plan_name
+            exec_plan.parent.mkdir(parents=True, exist_ok=True)
+            exec_plan.write_text(
+                _conforming_plan_text(
+                    id6="unt001", setid="unt", status="executed", performed=True
+                ),
+                encoding="utf-8",
+            )
+            _commit_in_repo(
+                companion,
+                [f"records/plans/executed/{plan_name}"],
+                "hand move unt001 into executed",
+                env,
+            )
+
+            with _patched_env(env):
+                # Unconsumed begin receipt on disk -> NOT already finalized
+                r_path = ipd_lifecycle.receipt_path_for(target, "unt001")
+                r_path.parent.mkdir(parents=True, exist_ok=True)
+                r_path.write_text(
+                    json.dumps(
+                        {
+                            "plan_id": "unt001",
+                            "plan_path": str(exec_plan),
+                            "frozen_region_digest": "abc123",
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                verdict_unconsumed = ipd_lifecycle.plan_already_finalized(
+                    target, exec_plan, "unt001"
+                )
+                self.assertFalse(verdict_unconsumed.already)
+                self.assertEqual(verdict_unconsumed.bucket, "executed")
+                self.assertFalse(
+                    runner_shared.finalize_already_done(target, exec_plan, "unt001")
+                )
+                rc_refused, _msg = runner_shared.finalize_outcome(
+                    target, exec_plan, "unt001", 1, "refused"
+                )
+                self.assertEqual(rc_refused, 1)
+
+                # Once finalize consumes the receipt -> already finalized returns True
+                ipd_lifecycle.receipt_path_for(target, "unt001").unlink()
+                verdict_consumed = ipd_lifecycle.plan_already_finalized(
+                    target, exec_plan, "unt001"
+                )
+                self.assertTrue(verdict_consumed.already)
+                self.assertTrue(
+                    runner_shared.finalize_already_done(target, exec_plan, "unt001")
+                )
+                rc_ok, _msg_ok = runner_shared.finalize_outcome(
+                    target, exec_plan, "unt001", 1, "refused"
+                )
+                self.assertEqual(rc_ok, 0)
+
+                # External-lane containment guard: live companion executed/ file must NOT satisfy
+                # finalize_already_done when `wt` is a staged lane with companion-staged-baseline.json.
+                wt, _handle = _add_lane_worktree(target, "unt001", env)
+                lane_containment.write_companion_staged_baseline(wt, {})
+                self.assertFalse(
+                    runner_shared.finalize_already_done(wt, exec_plan, "unt001")
+                )
+
+    def _run_untooled_lane_case(self, backend: str, mode: str) -> None:
+        import json
+        from agent_workflows import (
+            artifact_meta,
+            ipd_lifecycle,
+            project_context,
+            project_registry,
+            status_set,
+        )
+        from tests.test_companion_runner_integration import _make_env
+
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td).resolve()
+            if backend == "companion":
+                target, companion, env = _provision_companion_repos(td_path)
+                records_root = companion / "records"
+            else:
+                env = _make_env(td_path)
+                target = td_path / "home_target"
+                target.mkdir(parents=True, exist_ok=True)
+                subprocess.run(
+                    ["git", "-C", str(target), "init", "-q"], env=env, check=True
+                )
+                subprocess.run(
+                    ["git", "-C", str(target), "config", "user.email", "t@e.com"],
+                    env=env,
+                    check=True,
+                )
+                subprocess.run(
+                    ["git", "-C", str(target), "config", "user.name", "Tester"],
+                    env=env,
+                    check=True,
+                )
+                (target / "app.py").write_text("VALUE = 1\n", encoding="utf-8")
+                (target / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+                (target / ".aw" / ".gitignore").write_text(
+                    "/config/local.json\n/state/\n/records/\n", encoding="utf-8"
+                )
+                (target / ".aw" / "config" / "project.json").write_text(
+                    json.dumps(
+                        {
+                            "schema_version": 2,
+                            "metadata_schema": 2,
+                            "delivery_mode": "tracked",
+                            "records_backend": "home",
+                        },
+                        indent=2,
+                    )
+                    + "\n",
+                    encoding="utf-8",
+                )
+                _commit_in_repo(
+                    target,
+                    ["app.py", ".aw/.gitignore", ".aw/config/project.json"],
+                    "init home target",
+                    env,
+                )
+                with _patched_env(env):
+                    project_registry.register_or_update_project(
+                        str(target), env["AW_HOME"]
+                    )
+                    project_context._RESOLVE_CTX_CACHE.clear()
+                    project_context._resolve_stored_physical_classes_cached.cache_clear()
+                    records_root = project_context.project_records_dir(target)
+
+            with _patched_env(env):
+                id6 = "unt002"
+                plan_name = f"20261124-unt-01-{id6}-hand-edit.ipd.md"
+                plan_rel = f"plans/pending/{plan_name}"
+                plan_src = records_root / plan_rel
+                plan_src.parent.mkdir(parents=True, exist_ok=True)
+                raw_body = _conforming_plan_text(
+                    id6=id6, setid="unt", status="approved", performed=True
+                )
+                body = raw_body[raw_body.find("# IPD:") :]
+                meta_ctx = artifact_meta.legacy_context(target)
+                artifact_meta.create(
+                    id6,
+                    "ipd",
+                    {
+                        "status": "approved",
+                        "title": "Hand edit test",
+                        "plan_role": "child",
+                        "set": "unt",
+                        "order": 1,
+                        "work_kind": "chore",
+                        "priority": "medium",
+                        "scope_paths": "app.py",
+                        "item_dependencies": "none",
+                        "author": "tester",
+                        "highest_e_allocated": "01",
+                        "approval": "2026-11-24, recorded via aw ipd set: approved",
+                        "readiness": "go-pending-approval",
+                    },
+                    body,
+                    destination=plan_rel,
+                    project_context=meta_ctx,
+                    actor={"tool": "test"},
+                    message="created.",
+                )
+                artifact_meta.append(
+                    id6,
+                    [
+                        {
+                            "op": "review",
+                            "review_kind": "gate",
+                            "reviewer": "test",
+                            "round": 1,
+                            "verdict": "APPROVE",
+                            "readiness": "go-pending-approval",
+                            "message": "APPROVED",
+                        }
+                    ],
+                    project_context=meta_ctx,
+                    actor={"tool": "test"},
+                )
+                if backend == "companion":
+                    _commit_in_repo(
+                        companion,
+                        [f"records/{plan_rel}", f"records/meta/{id6}.jsonl"],
+                        "add approved plan unt002",
+                        env,
+                    )
+
+                run_dir = records_root / "runs" / f"run-unt-{backend}-{mode}"
+                run_dir.mkdir(parents=True, exist_ok=True)
+                item: dict[str, Any] = {
+                    "position": 1,
+                    "id6": id6,
+                    "setid": "unt",
+                    "action": "execute",
+                    "configured_file": f".aw/records/{plan_rel}",
+                    "status": "queued",
+                    "attempts": [],
+                }
+                state: dict[str, Any] = {
+                    "run_id": run_dir.name,
+                    "repo": str(target),
+                    "queue": [item],
+                    "options": {
+                        "isolate_worktree": True,
+                        "self_finalize": True,
+                        "retry_budget": 1,
+                    },
+                }
+
+                def _fake_worker(
+                    _prompt_path: Path,
+                    work_dir: Path | None,
+                    _tracker: object,
+                    _plan_path: Path,
+                    _attempt_no: int,
+                    _session_id: str | None,
+                    _use_continue: bool,
+                ) -> tuple[int, str | None, Path, list[str]]:
+                    assert work_dir is not None
+                    wt = Path(work_dir)
+                    # Leave target-repo git HEAD untouched (lane_base == lane_head)
+                    staged = wt / ".aw" / "records" / plan_rel
+                    assert staged.is_file()
+                    assert ipd_lifecycle.receipt_path_for(target, id6).is_file()
+                    if mode == "move-to-executed":
+                        dest = wt / ".aw" / "records" / "plans" / "executed" / plan_name
+                        dest.parent.mkdir(parents=True, exist_ok=True)
+                        staged.rename(dest)
+                    elif mode == "frontmatter-done":
+                        txt = staged.read_text(encoding="utf-8")
+                        staged.write_text(
+                            txt.replace("status: approved", "status: done", 1),
+                            encoding="utf-8",
+                        )
+                    elif mode == "meta-log-executed":
+                        lane_ctx = status_set._meta_context_for_record_path(wt, staged)
+                        artifact_meta.append(
+                            id6,
+                            [
+                                {
+                                    "op": "transition",
+                                    "from": "approved",
+                                    "to": "executed",
+                                    "message": "hand edit",
+                                },
+                                {
+                                    "op": "unset",
+                                    "fields": ["approval"],
+                                },
+                            ],
+                            project_context=lane_ctx,
+                            actor={"tool": "test"},
+                        )
+                    log_p = run_dir / f"{id6}.log"
+                    log_p.write_text("worker ran\n", encoding="utf-8")
+                    return 0, "sess-unt", log_p, ["fake-host"]
+
+                runner_shared.execute_item_core(
+                    run_dir,
+                    state,
+                    item,
+                    recovery=False,
+                    host_labels=runner_shared.OC_HOST_LABELS,
+                    spawn_executor=_fake_worker,
+                    spawn_verifier=_fake_worker,
+                    raw_launcher=lambda *_a, **_kw: (
+                        0,
+                        None,
+                        run_dir / "raw.log",
+                        [],
+                    ),
+                    run_suite_check=lambda _p, _l: None,
+                    process_backlog_close=lambda *_a, **_kw: None,
+                    driver_module=oc_runipd,
+                )
+
+                refusal = item.get("refusal") or {}
+                self.assertEqual(
+                    refusal.get("code"),
+                    runner_shared.UNTOOLED_STATUS_REFUSAL_CODE,
+                    item,
+                )
+                self.assertEqual(item.get("status"), "queued")
+                self.assertTrue(item.get("recovery_next"))
+                self.assertFalse(
+                    (records_root / "plans" / "executed" / plan_name).exists()
+                )
+
+    def test_untooled_companion_hand_move_to_executed_zero_commits_refused(
+        self,
+    ) -> None:
+        self._run_untooled_lane_case("companion", "move-to-executed")
+
+    def test_untooled_companion_frontmatter_done_zero_commits_refused(self) -> None:
+        self._run_untooled_lane_case("companion", "frontmatter-done")
+
+    def test_untooled_companion_meta_log_executed_zero_commits_refused(self) -> None:
+        self._run_untooled_lane_case("companion", "meta-log-executed")
+
+    def test_untooled_home_hand_move_to_executed_zero_commits_refused(self) -> None:
+        self._run_untooled_lane_case("home", "move-to-executed")
+
+    def test_untooled_home_meta_log_executed_zero_commits_refused(self) -> None:
+        self._run_untooled_lane_case("home", "meta-log-executed")
 
 
 if __name__ == "__main__":

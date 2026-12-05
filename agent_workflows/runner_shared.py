@@ -1064,14 +1064,19 @@ def backlog_item_paths_for_commit(
     if rc != 0:
         return []
 
+    backlog_roots = (
+        *tuple(_backlog.BACKLOG_ROOTS),
+        "records/backlog",
+        "backlog",
+    )
     valid_prefixes = tuple(
         f"{root_rel.removeprefix('./').removeprefix('/')}/{status}/"
-        for root_rel in _backlog.BACKLOG_ROOTS
+        for root_rel in backlog_roots
         for status in _backlog.STATUS_DIRS
     )
 
     hits: list[str] = []
-    ctx_cache: dict[bool, Any] = {}
+    ctx_cache: dict[str, Any] = {}
     with _meta.ephemeral_if_uninitialized(), _meta.scan_once():
         for line in out.splitlines():
             path_str = line.strip()
@@ -1085,11 +1090,18 @@ def backlog_item_paths_for_commit(
             if not any(path_str.startswith(pfx) for pfx in valid_prefixes):
                 continue
             try:
-                is_legacy_dir = path_str.startswith(".agents/")
-                ctx = ctx_cache.get(is_legacy_dir)
+                if path_str.startswith(".agents/"):
+                    cache_bucket = "agents"
+                elif path_str.startswith("records/"):
+                    cache_bucket = "records"
+                elif path_str.startswith("backlog/"):
+                    cache_bucket = "backlog"
+                else:
+                    cache_bucket = "aw"
+                ctx = ctx_cache.get(cache_bucket)
                 if ctx is None:
                     ctx = _ce._git_read_at_context(repo_path, rel_path=path_str)
-                    ctx_cache[is_legacy_dir] = ctx
+                    ctx_cache[cache_bucket] = ctx
                 declared_id = _meta.resolve_id_at(
                     path_str, str(commit_sha), project_context=ctx
                 )
@@ -4758,14 +4770,47 @@ def commit_review_shared_output(
     discipline (never git add -A, hooks run normally with no --no-verify, a hook rejection reported
     as nothing-committed rather than a silent loss).
     """
-    rc, out, _err = _run_git(repo, ["status", "--porcelain", "-uall"])
+    from agent_workflows import project_context as _pc
+
+    comp_ctx = _resolve_companion_context(repo)
+    is_external = _is_companion_records_context(comp_ctx)
+    commit_root = Path(repo)
+    rec_dir_res: Path | None = None
+    if is_external:
+        rec_dir_res = _pc.project_records_dir(repo).resolve()
+        rec_git_root = _pc.record_git_root(rec_dir_res)
+        if rec_git_root is None:
+            return None, ()
+        commit_root = rec_git_root.resolve()
+
+    rc, out, _err = _run_git(commit_root, ["status", "--porcelain", "-uall"])
     if rc != 0 or not out.strip():
         return None, ()
-    norm_allowed = {
-        str(p).replace("\\", "/").strip().lstrip("./")
-        for p in allowed_paths
-        if str(p).strip()
-    }
+    norm_allowed: set[str] = set()
+    for p in allowed_paths:
+        raw_s = str(p).replace("\\", "/").strip()
+        if not raw_s:
+            continue
+        norm_s = raw_s.lstrip("./")
+        norm_allowed.add(norm_s)
+        if is_external and rec_dir_res is not None:
+            try:
+                p_obj = Path(p)
+                if p_obj.is_absolute():
+                    norm_allowed.add(
+                        p_obj.resolve().relative_to(commit_root).as_posix()
+                    )
+                elif norm_s.startswith(".aw/records/"):
+                    sub = norm_s[len(".aw/records/") :]
+                    norm_allowed.add(
+                        (rec_dir_res / sub)
+                        .resolve()
+                        .relative_to(commit_root)
+                        .as_posix()
+                    )
+            except (OSError, ValueError):
+                pass
+
     paths: list[str] = []
     for line in out.splitlines():
         if not line.strip():
@@ -4779,11 +4824,11 @@ def commit_review_shared_output(
         for cand in candidates:
             if not cand:
                 continue
-            cand_path = repo / cand
+            cand_path = commit_root / cand
             if cand_path.is_dir():
                 for sub in cand_path.rglob("*"):
                     if sub.is_file() and str(id6) in sub.name:
-                        paths.append(str(sub.relative_to(repo)))
+                        paths.append(str(sub.relative_to(commit_root)))
             else:
                 norm_c = cand.replace("\\", "/").strip().lstrip("./")
                 if str(id6) in cand or norm_c in norm_allowed:
@@ -4791,7 +4836,7 @@ def commit_review_shared_output(
     paths = sorted({p for p in paths if p})
     if not paths:
         return None, ()
-    rc, _out, _err = _run_git(repo, ["add", "--", *paths])
+    rc, _out, _err = _run_git(commit_root, ["add", "--", *paths])
     if rc != 0:
         return None, ()
     from agent_workflows import git_commit_helper as _gch
@@ -4805,15 +4850,21 @@ def commit_review_shared_output(
         "uncommitted in the shared checkout. Path-scoped to the artifact under review and its "
         "review record; hooks ran normally."
     )
+    base_env = (
+        _companion_git_base_env(repo, commit_root)
+        if commit_root.resolve() != Path(repo).resolve()
+        else None
+    )
     ident = _gch.agent_commit_identity(
-        repo,
+        commit_root,
         runner=host_label,
         run_id=run_id,
         item_id6=id6,
         message=body,
+        base_env=base_env,
     )
     rc, _out, _err = _run_git(
-        repo,
+        commit_root,
         [
             "commit",
             "-m",
@@ -4826,9 +4877,9 @@ def commit_review_shared_output(
         env=ident.env,
     )
     if rc != 0:
-        _run_git(repo, ["restore", "--staged", "--", *paths])
+        _run_git(commit_root, ["restore", "--staged", "--", *paths])
         return None, tuple(paths)
-    rc, sha, _err = _run_git(repo, ["rev-parse", "HEAD"])
+    rc, sha, _err = _run_git(commit_root, ["rev-parse", "HEAD"])
     return (sha.strip() if rc == 0 else None), tuple(paths)
 
 
@@ -9108,10 +9159,10 @@ def _review_incoming_changed_files(
 
 
 def _companion_aware_eval_root(repo: Path, wt_path: Path | None) -> Path:
-    """Return a companion-aware repository root for carrier and handoff checks (v8tqje E-02).
+    """Return an external-records-aware repository root for carrier and handoff checks (v8tqje E-02).
 
-    Relies on linked-worktree companion inheritance (`pbdtss`) when `wt_path` resolves as companion,
-    and falls back to `repo` when `wt_path` is absent or lacks companion context configuration.
+    Relies on linked-worktree companion/home inheritance when `wt_path` resolves as an external
+    records backend, and falls back to `repo` when `wt_path` is absent or lacks external context.
     """
     if wt_path is None:
         return repo
@@ -9119,14 +9170,114 @@ def _companion_aware_eval_root(repo: Path, wt_path: Path | None) -> Path:
         from agent_workflows import project_context
 
         repo_ctx = project_context.resolve_project_context(target_repo=str(repo))
-        if getattr(repo_ctx, "records_backend", None) == "companion":
+        if _is_companion_records_context(repo_ctx):
             wt_ctx = project_context.resolve_project_context(target_repo=str(wt_path))
-            if getattr(wt_ctx, "records_backend", None) == "companion":
+            if _is_companion_records_context(wt_ctx):
                 return wt_path
             return repo
     except Exception:
         pass
     return wt_path
+
+
+def _build_lane_carrier_index(
+    eval_root: Path, wt_path: Path
+) -> dict[str, list[tuple[str, str | None, str]]]:
+    """Merge staged lane backlog and plan records into ``check_engine._carrier_index(eval_root)``.
+
+    Includes only ``check_engine._CARRIER_TARGET_TYPES`` (``backlog``, ``plans``), never ``.spec.md``
+    files, and preserves each staged record's real status from ``artifact_meta`` so terminal items
+    and specs remain refused while newly created non-terminal lane carriers pass.
+    """
+    from agent_workflows import artifact_core as _core
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import artifact_naming as _naming
+    from agent_workflows import backlog as _backlog
+    from agent_workflows import check_engine as _ce
+    from agent_workflows import status_set as _ss
+
+    carrier_index: dict[str, list[tuple[str, str | None, str]]] = {
+        k: list(v) for k, v in _ce._carrier_index(eval_root).items()
+    }
+    staged_records = wt_path / ".aw" / "records"
+    if not staged_records.is_dir() or staged_records.is_symlink():
+        return carrier_index
+
+    with _meta.ephemeral_if_uninitialized(), _meta.scan_once():
+        for rec_type in _ce._CARRIER_TARGET_TYPES:
+            type_dir = staged_records / rec_type
+            if not type_dir.is_dir() or type_dir.is_symlink():
+                continue
+            meta_type = "backlog" if rec_type == "backlog" else "ipd"
+            for p in sorted(type_dir.rglob("*.md")):
+                if (
+                    p.name == "README.md"
+                    or p.name.endswith(".spec.md")
+                    or p.is_symlink()
+                    or not p.is_file()
+                ):
+                    continue
+                try:
+                    text = p.read_text(encoding="utf-8")
+                except OSError:
+                    continue
+                mirror_id = _meta.read_mirror_id6(text)
+                st: Any = None
+                if mirror_id:
+                    try:
+                        staged_ctx = _ss._meta_context_for_record_path(wt_path, p)
+                        st = _meta.read(mirror_id, project_context=staged_ctx)
+                    except Exception:
+                        st = None
+                if st is None:
+                    try:
+                        st = _meta.read_text(text, record_type=meta_type)
+                    except Exception:
+                        st = None
+                rec_id6 = ""
+                if (
+                    st is not None
+                    and getattr(st, "id6", None)
+                    and not getattr(st, "id_derived", False)
+                ):
+                    rec_id6 = str(st.id6).strip().lower()
+                if not rec_id6 and mirror_id:
+                    rec_id6 = mirror_id.strip().lower()
+                if not rec_id6:
+                    parts = _naming.identity_parts(p.name)
+                    if parts:
+                        rec_id6 = parts[3].strip().lower()
+                if not rec_id6 or not _core.is_valid_id6(rec_id6):
+                    continue
+
+                raw_status = ""
+                if st is not None:
+                    raw_status = (
+                        str(
+                            getattr(st, "status", None)
+                            or getattr(st, "legacy_raw_status", None)
+                            or ""
+                        )
+                        .strip()
+                        .lower()
+                    )
+                if rec_type == "plans":
+                    bucket = plan_bucket(p)
+                    if bucket in ("executed", "not-executed", "superseded"):
+                        raw_status = raw_status or bucket
+                        if bucket == "executed":
+                            raw_status = "executed"
+                elif rec_type == "backlog" and not raw_status:
+                    if p.parent.name in _backlog.STATUS_DIRS:
+                        raw_status = p.parent.name
+
+                existing = [
+                    o for o in carrier_index.get(rec_id6, []) if o[0] != rec_type
+                ]
+                existing.append((rec_type, raw_status or None, str(p)))
+                carrier_index[rec_id6] = existing
+
+    return carrier_index
 
 
 def check_review_lane_artifacts(
@@ -9381,11 +9532,15 @@ def check_review_lane_artifacts(
                     pass
 
                 try:
+                    carrier_index = None
+                    if wt_path is not None and (wt_path / ".aw" / "records").is_dir():
+                        carrier_index = _build_lane_carrier_index(eval_root, wt_path)
                     drifts = check_engine.evaluate_durable_carrier(
                         eval_root,
                         plan_path=Path(norm_p),
                         plan_text=content,
                         open_questions=doc.open_questions if doc else None,
+                        carrier_index=carrier_index,
                     )
                     for drift in drifts:
                         if drift.severity == "error":
@@ -9551,13 +9706,10 @@ def _resolve_companion_context(repo: Path) -> Any | None:
 
 
 def _is_companion_records_context(ctx: Any | None) -> bool:
-    """Return True when `ctx` configures companion-managed records (v8tqje E-03/E-04)."""
-    if ctx is None:
-        return False
-    if getattr(ctx, "records_backend", None) == "companion":
-        return True
-    git_policies = getattr(ctx, "git_policies", None) or {}
-    return git_policies.get("records") == "companion-git"
+    """Return True when `ctx` configures external records (`companion` or `home`)."""
+    from agent_workflows import lane_containment
+
+    return lane_containment.is_external_records_backend(ctx)
 
 
 def _is_target_records_path(path: str) -> bool:
@@ -9850,6 +10002,195 @@ def _companion_git_base_env(repo: Path, git_root: Path) -> dict[str, str]:
     return env
 
 
+@contextlib.contextmanager
+def _with_companion_git_env(repo: Path, git_root: Path):
+    """Temporarily inherit target-repo author identity into ``os.environ`` for external git commits."""
+    try:
+        same_repo = Path(repo).resolve() == Path(git_root).resolve()
+    except OSError:
+        same_repo = False
+    if same_repo:
+        yield
+        return
+    base_env = _companion_git_base_env(repo, git_root)
+    keys = ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL")
+    saved = {k: os.environ.get(k) for k in keys}
+    try:
+        for k in keys:
+            if not os.environ.get(k) and base_env.get(k):
+                os.environ[k] = base_env[k]
+        yield
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
+def _check_staged_external_untooled_moves(repo: Path, lane_path: Path) -> list[Any]:
+    """Detect untooled moves into ``plans/executed/`` or ``executed``/``done`` status edits in staged external-records lanes.
+
+    Covers both ``companion`` and ``home`` backends even when ``lane_base == lane_head`` (zero target-repo commits).
+    Returns a list of ``artifact_core.Drift`` entries with rule ``check.status-untooled``.
+    """
+    from agent_workflows import artifact_core as _core
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import artifact_naming as _naming
+    from agent_workflows import ipd_lifecycle as _ipd_lc
+    from agent_workflows import lane_containment as _lc
+
+    ctx = _resolve_companion_context(repo)
+    if not _is_companion_records_context(ctx) or ctx is None:
+        return []
+    staged_root = _lc.companion_staged_records_root(lane_path)
+    if staged_root is None:
+        return []
+    records_raw = (ctx.logical_roots or {}).get("records")
+    if not records_raw:
+        return []
+
+    class _StagedLaneStub:
+        def __init__(self, p: Path) -> None:
+            self.path = p
+            self.branch = ""
+            self.base_commit = ""
+
+    writes, _deletes, _changed_norm, collect_err = (
+        _collect_companion_lane_record_changes(
+            repo,
+            _StagedLaneStub(lane_path),
+            Path(records_raw).resolve(),
+            include_branch_records=False,
+        )
+    )
+    if collect_err or not writes:
+        return []
+
+    baseline = _lc.read_companion_staged_baseline(lane_path)
+    staged_ctx = type(
+        "_StagedExternalMetaCtx",
+        (),
+        {
+            "logical_roots": {
+                **(getattr(ctx, "logical_roots", None) or {}),
+                "records": str(staged_root.resolve()),
+            },
+            "physical_classes": getattr(ctx, "physical_classes", {}),
+            "repo_root": lane_path.resolve(),
+            "target_repo": str(lane_path.resolve()),
+        },
+    )()
+
+    def _has_unconsumed_receipt(plan_id: str) -> bool:
+        if not plan_id:
+            return False
+        return (
+            _ipd_lc.read_receipt(lane_path, plan_id) is not None
+            or _ipd_lc.read_receipt(repo, plan_id) is not None
+        )
+
+    def _meta_log_status(plan_id: str) -> str:
+        if not plan_id:
+            return ""
+        try:
+            with _meta.ephemeral_if_uninitialized(), _meta.scan_once():
+                st_log = _meta.read(plan_id, project_context=staged_ctx)
+            if st_log is not None:
+                raw_st = getattr(st_log, "status", None) or getattr(
+                    st_log, "legacy_raw_status", None
+                )
+                return str(raw_st or "").strip().lower()
+        except Exception:
+            return ""
+        return ""
+
+    drifts: list[Any] = []
+    seen_keys: set[tuple[str, str]] = set()
+
+    for rel_posix, payload in sorted(writes.items()):
+        norm_rel = rel_posix.replace("\\", "/").lstrip("/")
+        if norm_rel.startswith("plans/") and norm_rel.endswith(".ipd.md"):
+            text = payload.decode("utf-8", errors="replace")
+            st_txt = None
+            try:
+                st_txt = _meta.read_text(text, record_type="ipd")
+            except Exception:
+                st_txt = None
+            plan_id = _meta.read_mirror_id6(text) or ""
+            if not plan_id and st_txt is not None and getattr(st_txt, "id6", None):
+                plan_id = str(st_txt.id6).strip().lower()
+            if not plan_id:
+                parts = _naming.identity_parts(Path(norm_rel).name)
+                if parts:
+                    plan_id = parts[3].lower()
+
+            if not _has_unconsumed_receipt(plan_id):
+                continue
+
+            moved_to_executed = (
+                norm_rel.startswith("plans/executed/") and norm_rel not in baseline
+            )
+            text_status = ""
+            if st_txt is not None:
+                raw_st = getattr(st_txt, "status", None) or getattr(
+                    st_txt, "legacy_raw_status", None
+                )
+                text_status = str(raw_st or "").strip().lower()
+            if not text_status:
+                m_leg = re.search(r"(?mi)^-[ \t]+Status:[ \t]*([^\n\r]+)$", text)
+                if m_leg:
+                    text_status = m_leg.group(1).strip().lower()
+            log_status = _meta_log_status(plan_id)
+            effective_status = text_status or log_status
+            if moved_to_executed or effective_status in ("executed", "done"):
+                loc = f".aw/records/{norm_rel}"
+                key = (plan_id, loc)
+                if key not in seen_keys:
+                    seen_keys.add(key)
+                    reasons: list[str] = []
+                    if moved_to_executed:
+                        reasons.append("moved into plans/executed/")
+                    if effective_status in ("executed", "done"):
+                        reasons.append(f"status set to {effective_status!r}")
+                    drifts.append(
+                        _core.Drift(
+                            location=loc,
+                            rule="check.status-untooled",
+                            detail=(
+                                f"plan {plan_id} {' and '.join(reasons)} in staged lane "
+                                "while begin receipt is still unconsumed (untooled transition)"
+                            ),
+                        )
+                    )
+
+    for rel_posix in sorted(writes.keys()):
+        norm_rel = rel_posix.replace("\\", "/").lstrip("/")
+        meta_id = _meta.meta_log_id6_from_path(f".aw/records/{norm_rel}")
+        if not meta_id:
+            continue
+        if any(pid == meta_id for pid, _loc in seen_keys):
+            continue
+        if not _has_unconsumed_receipt(meta_id):
+            continue
+        log_status = _meta_log_status(meta_id)
+        if log_status in ("executed", "done"):
+            loc = f".aw/records/{norm_rel}"
+            seen_keys.add((meta_id, loc))
+            drifts.append(
+                _core.Drift(
+                    location=loc,
+                    rule="check.status-untooled",
+                    detail=(
+                        f"plan {meta_id} staged metadata log transitioned to {log_status!r} "
+                        "while begin receipt is still unconsumed (untooled transition)"
+                    ),
+                )
+            )
+
+    return drifts
+
+
 def route_companion_lane_records(
     repo: Path,
     handle: Any,
@@ -9874,8 +10215,14 @@ def route_companion_lane_records(
     from agent_workflows import lane_containment, storage
 
     ctx = _resolve_companion_context(repo)
-    if ctx is None or getattr(ctx, "records_backend", None) != "companion":
-        return True, "not a companion-backend repository", "integrated", None, ()
+    if ctx is None or not _is_companion_records_context(ctx):
+        return (
+            True,
+            "not an external-records backend repository",
+            "integrated",
+            None,
+            (),
+        )
 
     records_raw = (ctx.logical_roots or {}).get("records")
     if not records_raw:
@@ -10233,10 +10580,7 @@ def integrate_lane_branch(
 
     companion_ctx = _resolve_companion_context(repo)
     is_companion_guarded = _is_companion_records_context(companion_ctx)
-    is_companion_backend = (
-        companion_ctx is not None
-        and getattr(companion_ctx, "records_backend", None) == "companion"
-    )
+    is_companion_backend = is_companion_guarded
     _integ_run_id = (
         run_dir.name if (run_dir and run_dir.name.startswith("run-")) else None
     )
@@ -10427,7 +10771,7 @@ def integrate_lane_branch(
         elif anchor_res.status == "unknown":
             events_file = run_dir / "events.jsonl" if run_dir else None
             if events_file is None:
-                runs_dir = repo / ".aw" / "records" / "runs"
+                runs_dir = state_root(runs_repo_root(repo))
                 if runs_dir.is_dir():
                     candidates = [d for d in runs_dir.iterdir() if d.is_dir()]
                     if len(candidates) == 1:
@@ -13432,16 +13776,13 @@ def read_zero_work_evidence(
         # A lane that cannot be inspected is NOT evidence of emptiness. Returning None routes the
         # predicate to "cannot prove", which is the fail-closed direction.
         return outcome_written, None
-    # companion-bugs Order 03 (`v8tqje`): in companion mode target `.aw/.gitignore` ignores
-    # `/records/`, so gitignored edits under `wt_path/.aw/records/` are invisible to `git status`.
-    # Surface real lane record edits into `lane["dirty"]` so `turn_attempted_nothing` never
-    # falsely refuses a companion turn that edited staged plans or wrote review records.
+    # companion-bugs Order 03 (`v8tqje`): in companion and home modes target `.aw/.gitignore`
+    # ignores `/records/` (or records live outside target git), so edits under `wt_path/.aw/records/`
+    # are invisible to `git status`. Keep `lane["dirty"]` as a bool (never `list(True)`) and record
+    # external changed paths in `lane["companion_dirty_paths"]`.
     if isinstance(lane, Mapping):
         comp_ctx = _resolve_companion_context(repo)
-        if (
-            comp_ctx is not None
-            and getattr(comp_ctx, "records_backend", None) == "companion"
-        ):
+        if comp_ctx is not None and _is_companion_records_context(comp_ctx):
             rec_raw = (comp_ctx.logical_roots or {}).get("records")
             wt_raw = attempt.get("worktree") or lane.get("worktree")
             if rec_raw and wt_raw and Path(str(wt_raw)).is_dir():
@@ -13460,12 +13801,17 @@ def read_zero_work_evidence(
                 )
                 if not err_c and (w_c or d_c):
                     lane = dict(lane)
-                    existing_dirty = list(lane.get("dirty") or [])
-                    for cp in changed_c:
-                        if cp not in existing_dirty:
-                            existing_dirty.append(cp)
-                    lane["dirty"] = existing_dirty
-                    lane["dirty_count"] = len(existing_dirty)
+                    sorted_paths = sorted(set(changed_c))
+                    existing_count = lane.get("dirty_count")
+                    base_count = (
+                        existing_count
+                        if isinstance(existing_count, int)
+                        and not isinstance(existing_count, bool)
+                        else 0
+                    )
+                    lane["dirty"] = True
+                    lane["companion_dirty_paths"] = sorted_paths
+                    lane["dirty_count"] = base_count + len(sorted_paths)
     return outcome_written, lane
 
 
@@ -18601,10 +18947,35 @@ def lane_executed_carrier_override(
     id6 = item.get("id6") or ""
     if not id6:
         return {}
-    try:
-        lane_plan = resolve_plan_path(Path(lane_repo), configured, id6)
-    except (DriverError, OSError):
-        return {}
+    from agent_workflows import ipd_lifecycle as _ipd_lc
+    from agent_workflows import lane_containment as _lc
+
+    lane_root = Path(lane_repo)
+    lane_plan: Path | None = None
+    staged_root = _lc.companion_staged_records_root(lane_root)
+    if staged_root is not None:
+        try:
+            main_cand = resolve_plan_path(Path(repo), configured, id6)
+            mapped = _ipd_lc._resolve_staged_companion_lane_plan(lane_root, main_cand)
+            if mapped != main_cand and mapped.is_file():
+                lane_plan = mapped
+        except (DriverError, OSError):
+            lane_plan = None
+        if lane_plan is None:
+            exec_dir = staged_root / "plans" / "executed"
+            if exec_dir.is_dir():
+                for cand in sorted(exec_dir.rglob("*.ipd.md")):
+                    if id6 in cand.name:
+                        lane_plan = cand
+                        break
+    if lane_plan is None:
+        try:
+            lane_plan = resolve_plan_path(lane_root, configured, id6)
+            lane_plan = _ipd_lc._resolve_staged_companion_lane_plan(
+                lane_root, lane_plan
+            )
+        except (DriverError, OSError):
+            return {}
     if plan_bucket(lane_plan) != "executed":
         # Nothing to assert: the lane does not show it executed either, so the ordinary read is right.
         return {}
@@ -29941,6 +30312,12 @@ def consume_answers(
     if state.get("repo"):
         repo = Path(state["repo"]).resolve()
     if repo is None or not repo.is_dir():
+        from agent_workflows import project_context as _pc
+
+        owner = _pc.record_owner_root(run_dir)
+        if owner is not None and owner.is_dir():
+            repo = owner.resolve()
+    if repo is None or not repo.is_dir():
         cur = run_dir
         while cur.parent != cur:
             if (cur / ".git").exists() or (cur / ".aw").is_dir():
@@ -30017,12 +30394,23 @@ def consume_answers(
             if not rel_art_path:
                 try:
                     art_p = queue_artifact_path(repo, item)
-                    rel_art_path = art_p.relative_to(repo).as_posix()
+                    try:
+                        rel_art_path = art_p.relative_to(repo).as_posix()
+                    except ValueError:
+                        rel_art_path = art_p.resolve().as_posix()
                 except Exception:
                     rel_art_path = ""
 
             expected_hash = ans.get("artifact_hash")
-            art_full = (repo / rel_art_path).resolve() if rel_art_path else None
+            if rel_art_path:
+                art_cand = Path(rel_art_path)
+                art_full = (
+                    art_cand.resolve()
+                    if art_cand.is_absolute()
+                    else (repo / art_cand).resolve()
+                )
+            else:
+                art_full = None
             actual_hash = None
             if art_full and art_full.is_file():
                 try:
@@ -30068,11 +30456,22 @@ def consume_answers(
                 if not rel_art_path:
                     try:
                         art_p = queue_artifact_path(repo, item)
-                        rel_art_path = art_p.relative_to(repo).as_posix()
+                        try:
+                            rel_art_path = art_p.relative_to(repo).as_posix()
+                        except ValueError:
+                            rel_art_path = art_p.resolve().as_posix()
                     except Exception:
                         rel_art_path = ""
 
-                art_full = (repo / rel_art_path).resolve() if rel_art_path else None
+                if rel_art_path:
+                    art_cand = Path(rel_art_path)
+                    art_full = (
+                        art_cand.resolve()
+                        if art_cand.is_absolute()
+                        else (repo / art_cand).resolve()
+                    )
+                else:
+                    art_full = None
                 expected_hash = ans.get("artifact_hash")
                 oq_id = q_data.get("oq_id") or q_data.get("question_id") or ""
                 if not oq_id.startswith("OQ-") and "OQ-" in str(qid):
@@ -30119,20 +30518,50 @@ def consume_answers(
                     )
                     break
 
+                from agent_workflows import project_context as _pc
+
+                commit_git_root = (
+                    _pc.record_git_root(art_full) if art_full is not None else None
+                )
+                if commit_git_root is None:
+                    append_jsonl(
+                        run_dir / "events.jsonl",
+                        {
+                            "at": utc_now(),
+                            "event": "answer-consumed",
+                            "id6": item.get("id6"),
+                            "question_id": qid,
+                            "channel": ans.get("channel"),
+                            "commit": None,
+                            "unversioned": True,
+                        },
+                    )
+                    question_inbox.set_question_status(
+                        run_dir,
+                        qid,
+                        question_inbox.QUESTION_STATUS_ANSWERED,
+                        reason="preflight answer consumed and persisted (unversioned records)",
+                    )
+                    continue
+
+                commit_root_res = commit_git_root.resolve()
+                assert art_full is not None
+                commit_rel = art_full.resolve().relative_to(commit_root_res).as_posix()
                 commit_msg = (
                     f"{item.get('id6', rel_art_path)} {oq_id}: pre-flight sweep answer"
                 )
                 commit_sha = None
                 try:
-                    commit_outcome = _gch.offer_commit(
-                        repo,
-                        [rel_art_path],
-                        message=commit_msg,
-                        assume_yes=True,
-                        on_unrelated_staged="scope",
-                        runner=state.get("driver", {}).get("id") or "oc",
-                        run_id=None,
-                    )
+                    with _with_companion_git_env(repo, commit_root_res):
+                        commit_outcome = _gch.offer_commit(
+                            commit_root_res,
+                            [commit_rel],
+                            message=commit_msg,
+                            assume_yes=True,
+                            on_unrelated_staged="scope",
+                            runner=state.get("driver", {}).get("id") or "oc",
+                            run_id=None,
+                        )
                     commit_sha = getattr(commit_outcome, "commit", None)
                     if commit_sha:
                         print(
@@ -34869,6 +35298,18 @@ def handle_review_orchestrator_readiness(
         pass
     if plan_file is None and tree.resolve() != repo.resolve():
         try:
+            from agent_workflows import lane_containment as _lc
+
+            if _lc.companion_staged_records_root(tree) is not None:
+                staged = _lc.resolve_companion_lane_path(
+                    tree, plan_path, repo=repo, overwrite=False
+                )
+                if staged is not None and staged.is_file():
+                    plan_file = staged
+        except Exception:
+            pass
+    if plan_file is None and tree.resolve() != repo.resolve():
+        try:
             from agent_workflows import ipd_lifecycle as _ipd_lc
 
             mapped = _ipd_lc._resolve_staged_companion_lane_plan(tree, plan_path)
@@ -34961,12 +35402,24 @@ def handle_review_orchestrator_readiness(
 
             # If plan reads reviewed, return it to to-review
             if p_status == "reviewed":
+                from agent_workflows import lane_containment as _lc
+
+                is_ext_lane = (
+                    tree.resolve() != repo.resolve()
+                    and _lc.companion_staged_records_root(tree) is not None
+                )
+                is_ext_repo = _is_companion_records_context(
+                    _resolve_companion_context(repo)
+                )
+                demote_target = (
+                    str(plan_file) if (is_ext_lane or is_ext_repo) else item["id6"]
+                )
                 cmd = pinned_module_argv(
                     [
                         "ipd",
                         "set",
                         "to-review",
-                        item["id6"],
+                        demote_target,
                         "--message",
                         findings_summary,
                         "--yes",
@@ -34979,31 +35432,34 @@ def handle_review_orchestrator_readiness(
                     from agent_workflows import git_commit_helper as _gch
 
                     run_checked(cmd, cwd=tree, env_builder=pinned_child_env)
-                    subprocess.run(["git", "add", str(plan_file)], cwd=tree, check=True)
-                    _demote_msg = (
-                        f"demote {item['id6']} to to-review: {findings_summary}"
-                    )
-                    _demote_ident = _gch.agent_commit_identity(
-                        tree,
-                        runner=host_labels.command,
-                        model=(state.get("options") or {}).get("model"),
-                        run_id=str(state.get("run_id") or "") or None,
-                        item_id6=str(item.get("id6") or "") or None,
-                        message=_demote_msg,
-                    )
-                    _demote_env = os.environ.copy()
-                    _demote_env.update(_demote_ident.env)
-                    subprocess.run(
-                        [
-                            "git",
-                            "commit",
-                            "-m",
-                            _demote_ident.message,
-                        ],
-                        cwd=tree,
-                        check=True,
-                        env=_demote_env,
-                    )
+                    if not is_ext_lane and not is_ext_repo:
+                        subprocess.run(
+                            ["git", "add", str(plan_file)], cwd=tree, check=True
+                        )
+                        _demote_msg = (
+                            f"demote {item['id6']} to to-review: {findings_summary}"
+                        )
+                        _demote_ident = _gch.agent_commit_identity(
+                            tree,
+                            runner=host_labels.command,
+                            model=(state.get("options") or {}).get("model"),
+                            run_id=str(state.get("run_id") or "") or None,
+                            item_id6=str(item.get("id6") or "") or None,
+                            message=_demote_msg,
+                        )
+                        _demote_env = os.environ.copy()
+                        _demote_env.update(_demote_ident.env)
+                        subprocess.run(
+                            [
+                                "git",
+                                "commit",
+                                "-m",
+                                _demote_ident.message,
+                            ],
+                            cwd=tree,
+                            check=True,
+                            env=_demote_env,
+                        )
                 except Exception as exc:
                     print(
                         pal(f"  ! Demotion commit failed: {exc}", "yellow"),
@@ -40309,6 +40765,144 @@ def build_carrier_verification_prompt(
     )
 
 
+def _find_obligations_carried_by_with_lane_overlay(
+    target_repo: Path, work_dir: Path | str | None, b_id6: str
+) -> list[Any]:
+    """Find outstanding obligations carried by ``b_id6``, overlaying staged lane pending plans.
+
+    In companion and ``home`` isolated lanes, agent edits to staged pending plans (such as adding
+    ``- Carrier-Evidence:``) live under ``work_dir / ".aw" / "records" / "plans" / "pending"`` and
+    shadow untouched live external copies by plan ``id6`` or records-relative path.
+    """
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import check_engine as _ce
+    from agent_workflows import ipd_lint as _lint
+    from agent_workflows import lane_containment as _lc
+    from agent_workflows import project_context as _pc
+
+    base_rows = list(_ce.find_obligations_carried_by(target_repo, b_id6))
+    staged_root: Path | None = None
+    lane_root: Path | None = None
+    if work_dir:
+        wd_p = Path(work_dir)
+        if wd_p.is_dir():
+            staged_root = _lc.companion_staged_records_root(wd_p)
+            if staged_root is not None:
+                lane_root = wd_p
+    if staged_root is None:
+        staged_root = _lc.companion_staged_records_root(Path(target_repo))
+        if staged_root is not None:
+            lane_root = Path(target_repo)
+    if staged_root is None or lane_root is None:
+        return base_rows
+
+    staged_root_res = staged_root.resolve()
+    try:
+        live_records_res: Path | None = _pc.project_records_dir(target_repo).resolve()
+    except Exception:
+        live_records_res = None
+
+    shadowed_ids: set[str] = set()
+    shadowed_rels: set[str] = set()
+    staged_rows: list[Any] = []
+
+    baseline = _lc.read_companion_staged_baseline(lane_root)
+    for rel_key in baseline:
+        norm_rel = rel_key.replace("\\", "/").lstrip("/")
+        if (
+            norm_rel.startswith("plans/pending/")
+            and not (staged_root / norm_rel).is_file()
+        ):
+            shadowed_rels.add(norm_rel)
+
+    staged_plans_dir = staged_root / "plans"
+    if staged_plans_dir.is_dir():
+        for p in sorted(staged_plans_dir.rglob("*.md")):
+            if p.name == "README.md" or p.is_symlink() or not p.is_file():
+                continue
+            try:
+                rel_p = p.resolve().relative_to(staged_root_res).as_posix()
+            except (OSError, ValueError):
+                continue
+            shadowed_rels.add(rel_p)
+            try:
+                text = p.read_text(encoding="utf-8")
+            except OSError:
+                continue
+            try:
+                doc = _lint.parse(text)
+                open_questions = doc.open_questions
+                plan_id6 = (doc.meta_fields.get("Id") or "").strip()
+            except Exception:
+                open_questions = []
+                plan_id6 = ""
+            if not plan_id6:
+                plan_id6 = (
+                    _meta.read_mirror_id6(text)
+                    or _ce._meta_declared_id6(_meta.read_text(text, record_type="ipd"))
+                    or p.name[:6]
+                )
+            if plan_id6:
+                shadowed_ids.add(plan_id6.strip().lower())
+            if "pending" not in p.parts:
+                continue
+            if b_id6 not in text:
+                continue
+            lines = text.splitlines()
+            obligations = _ce._deferred_section_obligations(
+                text
+            ) + _ce._question_obligations(open_questions, plan_text=text)
+            for ob in obligations:
+                fields = ob.fields or {}
+                if (fields.get(_ce._S.CARRIER_DECLINED_FIELD) or "").strip():
+                    continue
+                if (fields.get(_ce._S.CARRIER_EVIDENCE_FIELD) or "").strip():
+                    continue
+                raw_carrier = (fields.get(_ce._S.CARRIER_FIELD) or "").strip()
+                if not raw_carrier:
+                    continue
+                good, _bad = _ce._S.parse_carrier_ids(raw_carrier)
+                if b_id6 in good:
+                    line_no = ob.line
+                    row_text = ""
+                    if 0 < line_no <= len(lines):
+                        row_text = lines[line_no - 1].strip()
+                    if not row_text and ob.kind == "question":
+                        row_text = (fields.get("heading") or ob.locator).strip()
+                    staged_rows.append(
+                        _ce.CarriedObligation(
+                            plan_path=p,
+                            plan_id6=plan_id6,
+                            locator=ob.locator,
+                            line_no=line_no,
+                            row_text=row_text,
+                        )
+                    )
+
+    filtered_base: list[Any] = []
+    for row in base_rows:
+        row_id = str(getattr(row, "plan_id6", "") or "").strip().lower()
+        if row_id and row_id in shadowed_ids:
+            continue
+        row_path = Path(getattr(row, "plan_path", ""))
+        try:
+            row_res = row_path.resolve()
+        except OSError:
+            row_res = row_path
+        if row_res.is_relative_to(staged_root_res):
+            continue
+        if live_records_res is not None:
+            try:
+                live_rel = row_res.relative_to(live_records_res).as_posix()
+                if live_rel in shadowed_rels:
+                    continue
+            except ValueError:
+                pass
+        filtered_base.append(row)
+
+    return filtered_base + staged_rows
+
+
 def perform_carrier_verification(
     *,
     target_repo: Path,
@@ -40329,9 +40923,7 @@ def perform_carrier_verification(
 
     carrierwarn Order 01 (`cnzrxb`) E-03.
     """
-    from agent_workflows import check_engine as _ce
-
-    rows = _ce.find_obligations_carried_by(target_repo, b_id6)
+    rows = _find_obligations_carried_by_with_lane_overlay(target_repo, work_dir, b_id6)
     if not rows:
         return []
 
@@ -40392,8 +40984,10 @@ def perform_carrier_verification(
     elif not session_id:
         attempt["carrier_verification_asked"] = False
 
-    # Re-run find_obligations_carried_by on the lane or repo
-    remaining = _ce.find_obligations_carried_by(target_repo, b_id6)
+    # Re-run find_obligations_carried_by on the lane or repo (with staged lane overlay)
+    remaining = _find_obligations_carried_by_with_lane_overlay(
+        target_repo, work_dir, b_id6
+    )
     attempt["carrier_verification_remaining"] = len(remaining)
     if remaining:
         row_desc = ", ".join(f"{r.plan_id6} ({r.locator})" for r in remaining)
@@ -41112,13 +41706,14 @@ def finalize_already_done(repo: Path, plan_path: Path, id6: str) -> bool:
             plan_path.resolve().relative_to(repo.resolve())
             contained = True
         except ValueError:
+            from agent_workflows import lane_containment as _lc
+
             storage_ctx = ipd_lifecycle._plan_storage_context(repo, plan_path)
             if (
                 storage_ctx.owned
                 and storage_ctx.mode != "companion-lane-staged"
-                and not (
-                    repo / ".aw" / "state" / "companion-staged-baseline.json"
-                ).is_file()
+                and _lc.companion_staged_records_root(repo) is None
+                and not (repo / _lc.COMPANION_STAGED_BASELINE_REL).is_file()
             ):
                 contained = True
         if not contained:
@@ -46939,13 +47534,10 @@ def review_has_positive_evidence(
         except OSError:
             pass
 
-    # In companion mode, gitignored edits to staged files under `source/.aw/records/` count as
-    # positive turn evidence even while target `git status --porcelain` is clean.
+    # In companion and home modes, gitignored/external edits to staged files under
+    # `source/.aw/records/` count as positive turn evidence even while target `git status` is clean.
     comp_ctx = _resolve_companion_context(source)
-    if (
-        comp_ctx is not None
-        and getattr(comp_ctx, "records_backend", None) == "companion"
-    ):
+    if comp_ctx is not None and _is_companion_records_context(comp_ctx):
         rec_raw = (comp_ctx.logical_roots or {}).get("records")
         if rec_raw and (source / ".aw" / "records").is_dir():
 
@@ -47019,17 +47611,56 @@ def _promote_reviewed_plan(
     rides in the review's lane commit. Returns `"reviewed"` on success; None on any refusal, leaving
     the file as it was.
     """
+    from agent_workflows import lane_containment as _lc
     from agent_workflows import plan_readiness as _pr
 
     id6 = str(item.get("id6") or "").strip()
     if not id6:
         return None
+    staged_root = _lc.companion_staged_records_root(tree)
+    staged_plan: Path | None = None
+    if staged_root is not None:
+        try:
+            resolved_plan = resolve_plan_path(
+                tree, item.get("configured_file", ""), id6
+            )
+            staged_plan = _lc.resolve_companion_lane_path(
+                tree, resolved_plan, overwrite=False
+            )
+            if staged_plan is not None and not staged_plan.is_file():
+                staged_plan = None
+        except Exception:
+            staged_plan = None
+        if staged_plan is None:
+            staged_plans_dir = staged_root / "plans"
+            if staged_plans_dir.is_dir():
+                for cand in sorted(staged_plans_dir.rglob("*.ipd.md")):
+                    if id6 in cand.name:
+                        staged_plan = cand
+                        break
+
     has_log_readiness = False
     has_log_review = False
     try:
         from agent_workflows import artifact_meta as _am
 
-        ctx = _am.legacy_context(tree)
+        if staged_root is not None:
+            base_ctx = _am.legacy_context(tree)
+            ctx: Any = type(
+                "_StagedPromoteMetaCtx",
+                (),
+                {
+                    "logical_roots": {
+                        **base_ctx.logical_roots,
+                        "records": str(staged_root.resolve()),
+                    },
+                    "physical_classes": getattr(base_ctx, "physical_classes", {}),
+                    "repo_root": getattr(base_ctx, "repo_root", Path(tree).resolve()),
+                    "target_repo": getattr(base_ctx, "target_repo", None),
+                },
+            )()
+        else:
+            ctx = _am.legacy_context(tree)
         st = _am.read(id6, project_context=ctx)
         if _readiness_from_state(st) is not None:
             has_log_readiness = True
@@ -47048,12 +47679,19 @@ def _promote_reviewed_plan(
             return None
         if not _pr.history_has_review_record(text):
             return None
+    if staged_root is not None and staged_plan is None:
+        return None
+    set_target = (
+        str(staged_plan)
+        if (staged_root is not None and staged_plan is not None)
+        else id6
+    )
     cmd = pinned_module_argv(
         [
             "ipd",
             "set",
             "reviewed",
-            id6,
+            set_target,
             "--message",
             "status advanced by the runner: the review turn recorded its verdict and Readiness "
             "but left Status unchanged",
@@ -47068,7 +47706,11 @@ def _promote_reviewed_plan(
     except Exception:
         return None
     try:
-        after = resolve_plan_path(tree, item.get("configured_file", ""), id6)
+        after = (
+            staged_plan
+            if (staged_root is not None and staged_plan is not None)
+            else resolve_plan_path(tree, item.get("configured_file", ""), id6)
+        )
         if _read_plan_status(tree, after, id6=id6) == "reviewed":
             return "reviewed"
     except Exception:
@@ -47392,6 +48034,34 @@ def reconcile_disposition(
             )
             if lane_bucket in RETIRED_PLAN_BUCKETS:
                 bucket = lane_bucket
+        if bucket not in RETIRED_PLAN_BUCKETS:
+            from agent_workflows import artifact_meta as _meta
+            from agent_workflows import lane_containment as _lc
+
+            staged_root = _lc.companion_staged_records_root(plan_repo)
+            if staged_root is not None:
+                id6_want = str(item.get("id6") or "").strip().lower()
+                for retired_bucket in RETIRED_PLAN_BUCKETS:
+                    retired_dir = staged_root / "plans" / retired_bucket
+                    if not retired_dir.is_dir():
+                        continue
+                    for cand in sorted(retired_dir.rglob("*.ipd.md")):
+                        if not id6_want:
+                            continue
+                        matched = id6_want in cand.name.lower()
+                        if not matched:
+                            with contextlib.suppress(OSError):
+                                matched = (
+                                    _meta.read_mirror_id6(
+                                        cand.read_text(encoding="utf-8")
+                                    )
+                                    or ""
+                                ).strip().lower() == id6_want
+                        if matched:
+                            bucket = retired_bucket
+                            break
+                    if bucket in RETIRED_PLAN_BUCKETS:
+                        break
     established = outcome_precedence_disposition(bucket, outcome)
     if established is not None:
         return established, outcome
@@ -50368,6 +51038,14 @@ def execute_item_core(
             except Exception:
                 target_plan_path = plan_path
 
+            staged_demote_path: Path | None = None
+            if work_dir and isolate:
+                staged_demote_path = lane_containment.resolve_companion_lane_path(
+                    target_tree, target_plan_path, repo=repo, overwrite=False
+                )
+                if staged_demote_path is not None and staged_demote_path.is_file():
+                    target_plan_path = staged_demote_path
+
             plan_rec = None
             try:
                 plan_rec = parse_plan_file(target_plan_path, target_tree)
@@ -50379,12 +51057,17 @@ def execute_item_core(
                 host_tok = (
                     host_labels.argv_tokens[0] if host_labels.argv_tokens else "oc"
                 )
+                demote_selector = (
+                    str(staged_demote_path)
+                    if (staged_demote_path is not None and staged_demote_path.is_file())
+                    else item["id6"]
+                )
                 cmd = pinned_module_argv(
                     [
                         "ipd",
                         "set",
                         "to-review",
-                        item["id6"],
+                        demote_selector,
                         "--message",
                         f"re-review requested via {host_tok} review",
                         "--yes",
@@ -50453,7 +51136,7 @@ def execute_item_core(
                 lane_root,
                 lane_plan_path,
                 repo=repo,
-                overwrite=bool(attempt.get("rereview_demoted_from")),
+                overwrite=False,
             )
             if staged_review_plan is not None:
                 lane_plan_path = staged_review_plan
@@ -51021,97 +51704,102 @@ def execute_item_core(
                     lane_head = git_head(lane_path)
                 except Exception:
                     lane_head = None
+            untooled_drift: list[Any] = []
             if lane_base and lane_head and lane_base != lane_head:
                 from agent_workflows import check_engine
 
-                untooled_drift = check_engine.check_status_untooled_range(
-                    lane_path, lane_base, lane_head
+                untooled_drift.extend(
+                    check_engine.check_status_untooled_range(
+                        lane_path, lane_base, lane_head
+                    )
                 )
-                if untooled_drift:
-                    used = int(item.get(UNTOOLED_STATUS_RETRY_COUNT_KEY) or 0)
-                    budget = frozen_retry_budget(state)
-                    findings_lines = [
-                        f"- {d.location}: {d.detail}" for d in untooled_drift
-                    ]
-                    refused_msg = "\n".join(findings_lines)
-                    attempt["untooled_status_refused"] = refused_msg
-                    item["untooled_status_refusal"] = refused_msg
+            staged_untooled = _check_staged_external_untooled_moves(repo, lane_path)
+            if staged_untooled:
+                untooled_drift.extend(staged_untooled)
+            if untooled_drift:
+                used = int(item.get(UNTOOLED_STATUS_RETRY_COUNT_KEY) or 0)
+                budget = frozen_retry_budget(state)
+                findings_lines = [f"- {d.location}: {d.detail}" for d in untooled_drift]
+                refused_msg = "\n".join(findings_lines)
+                attempt["untooled_status_refused"] = refused_msg
+                item["untooled_status_refusal"] = refused_msg
 
-                    if used < budget:
-                        item[UNTOOLED_STATUS_RETRY_COUNT_KEY] = used + 1
-                        item["status"] = "queued"
-                        item["recovery_next"] = True
-                        attempt["disposition"] = "queued"
-                        disposition = "queued"
-                        remedy = (
-                            "revert the hand edit or move in your lane and use `aw ipd set <status> <id6>` "
-                            "for an intermediate status or a retirement; for `executed`, leave the plan "
-                            "in `pending/` and let the runner finalize it"
-                        )
-                        record_refusal(
-                            item,
-                            code=UNTOOLED_STATUS_REFUSAL_CODE,
-                            reason=f"untooled plan status change or move detected in lane:\n{refused_msg}",
-                            remedy=remedy,
-                        )
-                        save_state(run_dir, state)
-                        append_jsonl(
-                            run_dir / "events.jsonl",
-                            {
-                                "at": utc_now(),
-                                "event": "ipd-untooled-status-sent-back",
-                                "id6": item["id6"],
-                                "attempt": attempt_no,
-                                "used": used + 1,
-                                "budget": budget,
-                                "findings": [d.location for d in untooled_drift],
-                            },
-                        )
-                        print(
-                            pal(
-                                f"  \u2192 IPD {item['id6']} untooled status change in lane; "
-                                f"sending back for correction (attempt {used + 1} of {budget})",
-                                "cyan",
-                            ),
-                            file=sys.stderr,
-                        )
-                        return
-                    else:
-                        item["status"] = FINALIZE_RETRY_EXHAUSTED_STATUS
-                        item.pop("recovery_next", None)
-                        attempt["disposition"] = FINALIZE_RETRY_EXHAUSTED_STATUS
-                        disposition = FINALIZE_RETRY_EXHAUSTED_STATUS
-                        record_refusal(
-                            item,
-                            code=UNTOOLED_STATUS_REFUSAL_CODE,
-                            reason=(
-                                f"untooled plan status change detected in lane and correction budget is exhausted "
-                                f"({used} of {budget} spent):\n{refused_msg}"
-                            ),
-                            remedy="inspect the lane history and correct untooled status transitions",
-                        )
-                        save_state(run_dir, state)
-                        append_jsonl(
-                            run_dir / "events.jsonl",
-                            {
-                                "at": utc_now(),
-                                "event": "ipd-untooled-status-exhausted",
-                                "id6": item["id6"],
-                                "attempt": attempt_no,
-                                "used": used,
-                                "budget": budget,
-                            },
-                        )
-                        print(
-                            pal(
-                                f"  ! IPD {item['id6']} FAILED: untooled status correction budget exhausted "
-                                f"({used} of {budget} spent)",
-                                "red",
-                            ),
-                            file=sys.stderr,
-                        )
-                        return
+                if used < budget:
+                    item[UNTOOLED_STATUS_RETRY_COUNT_KEY] = used + 1
+                    item["status"] = "queued"
+                    item["recovery_next"] = True
+                    attempt["disposition"] = "queued"
+                    disposition = "queued"
+                    remedy = (
+                        "revert the hand edit or move in your lane and use `aw ipd set <status> <id6>` "
+                        "for an intermediate status or a retirement; for `executed`, leave the plan "
+                        "in `pending/` and let the runner finalize it"
+                    )
+                    record_refusal(
+                        item,
+                        code=UNTOOLED_STATUS_REFUSAL_CODE,
+                        reason=f"untooled plan status change or move detected in lane:\n{refused_msg}",
+                        remedy=remedy,
+                    )
+                    save_state(run_dir, state)
+                    append_jsonl(
+                        run_dir / "events.jsonl",
+                        {
+                            "at": utc_now(),
+                            "event": "ipd-untooled-status-sent-back",
+                            "id6": item["id6"],
+                            "attempt": attempt_no,
+                            "used": used + 1,
+                            "budget": budget,
+                            "findings": [d.location for d in untooled_drift],
+                        },
+                    )
+                    print(
+                        pal(
+                            f"  \u2192 IPD {item['id6']} untooled status change in lane; "
+                            f"sending back for correction (attempt {used + 1} of {budget})",
+                            "cyan",
+                        ),
+                        file=sys.stderr,
+                    )
+                    return
+                else:
+                    item["status"] = FINALIZE_RETRY_EXHAUSTED_STATUS
+                    item.pop("recovery_next", None)
+                    attempt["disposition"] = FINALIZE_RETRY_EXHAUSTED_STATUS
+                    disposition = FINALIZE_RETRY_EXHAUSTED_STATUS
+                    record_refusal(
+                        item,
+                        code=UNTOOLED_STATUS_REFUSAL_CODE,
+                        reason=(
+                            f"untooled plan status change detected in lane and correction budget is exhausted "
+                            f"({used} of {budget} spent):\n{refused_msg}"
+                        ),
+                        remedy="inspect the lane history and correct untooled status transitions",
+                    )
+                    save_state(run_dir, state)
+                    append_jsonl(
+                        run_dir / "events.jsonl",
+                        {
+                            "at": utc_now(),
+                            "event": "ipd-untooled-status-exhausted",
+                            "id6": item["id6"],
+                            "attempt": attempt_no,
+                            "used": used,
+                            "budget": budget,
+                        },
+                    )
+                    print(
+                        pal(
+                            f"  ! IPD {item['id6']} FAILED: untooled status correction budget exhausted "
+                            f"({used} of {budget} spent)",
+                            "red",
+                        ),
+                        file=sys.stderr,
+                    )
+                    return
 
+            if lane_base and lane_head and lane_base != lane_head:
                 hook_passed, hook_msg = check_lane_hook_bypass(
                     lane_path, lane_base, lane_head
                 )
@@ -56748,6 +57436,19 @@ def execute_item_core(
                                 )
                             except DriverError:
                                 pass
+                            if (
+                                _is_companion_records_context(
+                                    _resolve_companion_context(repo)
+                                )
+                                and item.get("from_backlog")
+                                and not (item.get("backlog_close") or {}).get("closed")
+                            ):
+                                perform_coordinator_backlog_close(
+                                    run_dir,
+                                    state,
+                                    item,
+                                    process_backlog_close=process_backlog_close,
+                                )
                             save_state(run_dir, state)
                             append_jsonl(
                                 run_dir / "events.jsonl",
@@ -57338,23 +58039,39 @@ def commit_backlog_close(
     concurrent edit to a DIFFERENT backlog item can never be swept into the runner's commit.
     """
     from agent_workflows import git_commit_helper as _gch
-    from agent_workflows.project_context import project_records_dir
+    from agent_workflows.project_context import project_records_dir, record_git_root
 
     # Only EXISTING backlog roots may be named. A pathspec that matches nothing makes `git status`
     # exit nonzero ("did not match any files"), which `run_checked` turns into a DriverError, which
     # this function suppresses -- so naming both layouts unconditionally made the commit silently
     # never happen in any repo with only one of them (i.e. every real repo). Measured live.
-    possible_roots = []
     try:
         rec_dir = project_records_dir(repo)
-        rel_rec = rec_dir.resolve().relative_to(Path(repo).resolve()).as_posix()
-        possible_roots.append(f"{rel_rec}/backlog")
-        possible_roots.append(f"{rel_rec}/meta")
+    except Exception:
+        rec_dir = Path(repo) / ".aw" / "records"
+    git_root = record_git_root(rec_dir)
+    if git_root is None:
+        return None
+    git_root_res = git_root.resolve()
+    rec_dir_res = rec_dir.resolve()
+    repo_res = Path(repo).resolve()
+
+    possible_roots: list[str] = []
+    try:
+        rel_rec = rec_dir_res.relative_to(git_root_res).as_posix()
+        rel_rec = "" if rel_rec == "." else rel_rec
+        if rel_rec:
+            possible_roots.append(f"{rel_rec}/backlog")
+            possible_roots.append(f"{rel_rec}/meta")
+        else:
+            possible_roots.append("backlog")
+            possible_roots.append("meta")
     except Exception:
         pass
-    possible_roots.append(".agents/backlog")
+    if git_root_res == repo_res:
+        possible_roots.append(".agents/backlog")
 
-    roots = [rel for rel in possible_roots if (Path(repo) / rel).exists()]
+    roots = [rel for rel in possible_roots if (git_root_res / rel).exists()]
     if not roots:
         return None
     try:
@@ -57373,7 +58090,7 @@ def commit_backlog_close(
                 "--",
                 *roots,
             ],
-            cwd=repo,
+            cwd=git_root_res,
         )
     except (DriverError, OSError):
         return None
@@ -57408,23 +58125,44 @@ def commit_backlog_close(
     if len(paths) < 2:
         return None
     try:
-        outcome = _gch.offer_commit(
-            repo,
-            paths,
-            message=message,
-            assume_yes=True,
-            interactive=False,
-            # RUN OWNERSHIP, MACHINE-READABLE AND IMMUTABLE (E-02/E-03). The canonical formatter, not
-            # a hand-built string, so the key spelling lives in ONE place. Values come from the LIVE
-            # run threaded in by the caller; when a caller has no run id (a hand-driven or test
-            # invocation) this returns `[]` and the message composes BYTE-IDENTICALLY to today's.
-            # NOTHING IS SYNTHESIZED to fill the gap: an absent trailer means UNKNOWN ownership, while
-            # a fabricated one would be a false ownership claim in permanent history.
-            trailers=_gch.run_item_trailers(run_id, plan_id6),
-        )
+        with _with_companion_git_env(repo, git_root_res):
+            outcome = _gch.offer_commit(
+                git_root_res,
+                paths,
+                message=message,
+                assume_yes=True,
+                interactive=False,
+                # RUN OWNERSHIP, MACHINE-READABLE AND IMMUTABLE (E-02/E-03). The canonical formatter, not
+                # a hand-built string, so the key spelling lives in ONE place. Values come from the LIVE
+                # run threaded in by the caller; when a caller has no run id (a hand-driven or test
+                # invocation) this returns `[]` and the message composes BYTE-IDENTICALLY to today's.
+                # NOTHING IS SYNTHESIZED to fill the gap: an absent trailer means UNKNOWN ownership, while
+                # a fabricated one would be a false ownership claim in permanent history.
+                trailers=_gch.run_item_trailers(run_id, plan_id6),
+            )
     except Exception:
         return None
     return getattr(outcome, "commit", None)
+
+
+def _to_logical_record_evidence(repo: Path, evidence: str | None) -> str:
+    """Convert an external absolute evidence path under ``project_records_dir(repo)`` into logical ``.aw/records/...``."""
+    if not evidence:
+        return ""
+    ev_str = str(evidence).strip()
+    if ev_str.startswith(".aw/records/") or ev_str.startswith(".agents/"):
+        return ev_str
+    try:
+        from agent_workflows import project_context as _pc
+
+        rec_root = _pc.project_records_dir(repo).resolve()
+        ev_p = Path(ev_str)
+        if ev_p.is_absolute():
+            rel = ev_p.resolve().relative_to(rec_root).as_posix()
+            return f".aw/records/{rel}"
+    except Exception:
+        pass
+    return ev_str
 
 
 def process_backlog_close(
@@ -57484,6 +58222,14 @@ def process_backlog_close(
     # handle-based range remains for older records. It is read with `cwd=repo`
     # deliberately: a linked worktree shares the object database and refs with its parent, so the range
     # resolves identically from either cwd (measured; the cwd was never the issue, the RANGE was).
+    from agent_workflows import lane_containment as _lc
+    from agent_workflows import project_context as _pc
+
+    staged_ext_lane = (
+        isolated and _lc.companion_staged_records_root(write_repo) is not None
+    )
+    is_ext_records = _is_companion_records_context(_resolve_companion_context(repo))
+
     earned_paths = collect_earned_paths(repo, item, run_checked=run_checked)
     if isolated and lane_handle is not None:
         for path in collect_lane_earned_paths(
@@ -57491,11 +58237,15 @@ def process_backlog_close(
         ):
             if path not in earned_paths:
                 earned_paths.append(path)
-    item["earned_paths"] = earned_paths
     overrides: dict[str, str] = {}
     if isolated:
         with contextlib.suppress(Exception):  # fail closed: no override = fewer closes
             overrides = lane_executed_carrier_override(repo, write_repo, item)
+    if staged_ext_lane and overrides:
+        for ov_path in overrides.values():
+            if ov_path and ov_path not in earned_paths:
+                earned_paths.append(ov_path)
+    item["earned_paths"] = earned_paths
     try:
         # ELIGIBILITY AGAINST MAIN. `repo`, never `write_repo`.
         verdict = evaluate_backlog_close(
@@ -57511,12 +58261,19 @@ def process_backlog_close(
             "reason": f"close evaluation failed: {exc}",
         }
         return
+    evidence_str = (
+        _to_logical_record_evidence(repo, verdict.evidence)
+        if (staged_ext_lane or is_ext_records)
+        else (verdict.evidence or "")
+    )
     record: dict[str, Any] = {
         "item": item_id6,
         "closed": False,
         "reason": verdict.reason,
         "rule": verdict.rule,
-        "evidence": verdict.evidence,
+        "evidence": evidence_str
+        if (staged_ext_lane or is_ext_records)
+        else verdict.evidence,
         # Recorded so an operator (and V-01) can tell from the run's own state WHICH tree performed
         # the write, rather than inferring it from the absence of a commit.
         "wrote_in": (
@@ -57545,9 +58302,47 @@ def process_backlog_close(
         record["reason"] = f"backlog item {item_id6} disappeared before the close"
         item["backlog_close"] = record
         return
+    if staged_ext_lane:
+        # Check whether the backlog item carries a release gate (`blocks_release`) in live external
+        # metadata BEFORE staging: pre-integration `evaluate_blocking_close` cannot verify an
+        # uncommitted staged carrier via `git ls-tree <target-branch>`, and passing a staged v2
+        # mirror path against `--gate-dir repo` misses `meta/<id6>.jsonl`. Defer release-gated
+        # external-records closes to post-integration `perform_coordinator_backlog_close` once
+        # `route_companion_lane_records` has written the executed plan into external records.
+        _bkl_st, _ = _read_state_for_path(
+            repo, item_path, record_type="backlog", id6=item_id6
+        )
+        _bkl_gate = (
+            ((getattr(_bkl_st, "fields", None) or {}).get("blocks_release"))
+            if _bkl_st is not None
+            else None
+        )
+        if isinstance(_bkl_gate, str) and _bkl_gate.strip():
+            record["reason"] = (
+                f"release-gated backlog item {item_id6} (Blocks-Release: {_bkl_gate.strip()}) "
+                "defers close until post-integration external-records routing"
+            )
+            item["backlog_close"] = record
+            append_jsonl(
+                run_dir / "events.jsonl",
+                {
+                    "at": utc_now(),
+                    "event": "backlog-close-deferred-post-integration",
+                    "id6": item["id6"],
+                    "backlog_item": item_id6,
+                    "blocks_release": _bkl_gate.strip(),
+                    "detail": record["reason"],
+                },
+            )
+            return
+        staged_item = _lc.resolve_companion_lane_path(
+            write_repo, item_path, repo=repo, overwrite=False
+        )
+        if staged_item is not None and staged_item.is_file():
+            item_path = staged_item
     message = (
         f"closed by {host_label}: IPD {item['id6']} executed "
-        f"({verdict.reason}); evidence {verdict.evidence}"
+        f"({verdict.reason}); evidence {evidence_str or verdict.evidence}"
     )
     lane_carrier_ref: str | None = None
     lane_carrier_path: str | None = None
@@ -57576,7 +58371,7 @@ def process_backlog_close(
         write_repo,
         item_path,
         item_id6,
-        verdict.evidence or "",
+        evidence_str,
         message,
         **close_kw,
     )
@@ -57595,54 +58390,53 @@ def process_backlog_close(
             },
         )
         return
-    # E-02: COMMIT IN THE TREE THE MOVE HAPPENED IN, WHICH IS THE WHOLE OF THE FIX.
-    #
-    # For an ISOLATED turn that is the LANE, so this commit lands on the lane BRANCH and reaches main
-    # through the same merge as the code: no commit is made on main, which is what E-02 asked for. It
-    # is a SEPARATE lane commit rather than part of the finalize commit, necessarily so -- the close
-    # can only be evaluated once the plan IS `executed`, which is what finalize makes true, so it
-    # cannot precede it. That costs nothing: both commits are on the lane branch, and a merge takes the
-    # branch or nothing, so the maintainer's stated property holds exactly ("the move lands if and only
-    # if the merge lands").
-    #
-    # AND THE COMMIT IS NOT OPTIONAL HERE. Leaving the move uncommitted in the lane would be worse than
-    # the bug being fixed: `integrate_lane_branch` merges the BRANCH (`git diff base..branch`), so an
-    # uncommitted change is not in the merge at all, and `teardown_lane_if_classified` then refuses to
-    # tear down a lane holding a dirty tracked file -- so the close would be silently dropped AND the
-    # lane stranded. For a NON-ISOLATED turn this is the pre-existing behavior, unchanged.
-    #
-    # AND IT CARRIES RUN OWNERSHIP (runtrailwire-01 `wao266` E-02). The ids come from the LIVE run's
-    # own state and the queue item in hand -- `state["run_id"]` and `item["id6"]` -- never from a
-    # global and never from a read of `.aw/records/runs/`, which is gitignored and absent from a lane
-    # worktree. `state.get` rather than `state[...]` because a hand-built or legacy state may carry no
-    # run id, and the correct answer there is an omitted trailer, not a KeyError mid-close.
-    committed_sha = commit_backlog_close(
-        write_repo,
-        item_id6,
-        message,
-        run_id=state.get("run_id"),
-        plan_id6=item.get("id6"),
-    )
-    record["commit"] = committed_sha
-    if committed_sha is not None:
+    if staged_ext_lane:
+        # In an isolated external-records lane, the backlog item was moved inside
+        # `write_repo / ".aw" / "records"` without mutating live external records; do not commit
+        # `.aw/records/**` onto the target lane branch because `route_companion_lane_records`
+        # atomically routes the move at integration.
+        record["commit"] = None
         record["closed"] = True
+        if wrote_in is None:
+            record["wrote_in"] = "lane"
     else:
-        record["closed"] = False
-        record["reason"] = (
-            "close commit was refused or rejected (hooks ran or commit failed)"
-        )
-        item["backlog_close"] = record
-        append_jsonl(
-            run_dir / "events.jsonl",
-            {
-                "at": utc_now(),
-                "event": "backlog-close-refused",
-                "id6": item["id6"],
-                "backlog_item": item_id6,
-                "detail": record["reason"],
-            },
-        )
-        return
+        rec_git_root: Path | None = None
+        if is_ext_records:
+            with contextlib.suppress(Exception):
+                rec_git_root = _pc.record_git_root(_pc.project_records_dir(write_repo))
+        if is_ext_records and rec_git_root is None:
+            # Unversioned external records (`home` unversioned or unversioned companion):
+            # the on-disk move from `close_backlog_item` is the durable close.
+            record["commit"] = None
+            record["closed"] = True
+        else:
+            committed_sha = commit_backlog_close(
+                write_repo,
+                item_id6,
+                message,
+                run_id=state.get("run_id"),
+                plan_id6=item.get("id6"),
+            )
+            record["commit"] = committed_sha
+            if committed_sha is not None:
+                record["closed"] = True
+            else:
+                record["closed"] = False
+                record["reason"] = (
+                    "close commit was refused or rejected (hooks ran or commit failed)"
+                )
+                item["backlog_close"] = record
+                append_jsonl(
+                    run_dir / "events.jsonl",
+                    {
+                        "at": utc_now(),
+                        "event": "backlog-close-refused",
+                        "id6": item["id6"],
+                        "backlog_item": item_id6,
+                        "detail": record["reason"],
+                    },
+                )
+                return
     # SCOPED INTEGRITY SELF-CHECK, IMMEDIATELY AFTER OUR OWN WRITE (2026-09-22, extended 2026-09-24).
     #
     # WHY HERE AND NOT ONLY IN CI. A `_staged_paths` bug committed this very relocation as a bare
@@ -57698,8 +58492,13 @@ def process_backlog_close(
 
         commit_sha = record.get("commit")
         if commit_sha:
+            commit_check_repo = write_repo
+            with contextlib.suppress(Exception):
+                _rec_git = _pc.record_git_root(_pc.project_records_dir(write_repo))
+                if _rec_git is not None:
+                    commit_check_repo = _rec_git
             committed_claimants = backlog_item_paths_for_commit(
-                write_repo, commit_sha, item_id6
+                commit_check_repo, commit_sha, item_id6
             )
             if len(committed_claimants) == 0:
                 rule = "attention.committed-absent"
@@ -57824,6 +58623,24 @@ def perform_coordinator_backlog_close(
         return
 
     repo = Path(state["repo"])
+    if _is_companion_records_context(_resolve_companion_context(repo)):
+        # External records (`companion` or `home`) live outside target `repo` main; close directly
+        # in the external records store (committing in `record_git_root` if versioned, or persisting
+        # on disk if unversioned) without touching target `repo` main or attempting a target-repo
+        # `land_worktree_commit`.
+        item["_wrote_in"] = "coordinator"
+        try:
+            process_backlog_close(
+                run_dir,
+                state,
+                item,
+                lane_repo=None,
+                lane_handle=None,
+            )
+        finally:
+            item.pop("_wrote_in", None)
+        return
+
     from agent_workflows import commit_lock, contention_wait, ipd_lifecycle
 
     plan_id6 = str(item.get("id6") or "close")
@@ -60710,6 +61527,9 @@ def evaluate_backlog_close(
     def _cited(path: Path) -> str:
         return overrides.get(_rel(path), _rel(path))
 
+    def _display_cited(path: Path) -> str:
+        return _to_logical_record_evidence(repo, _cited(path))
+
     if cls.ipds:
         if cls.unexecuted_ipds or cls.unimplemented_specs:
             clauses: list[str] = []
@@ -60742,8 +61562,8 @@ def evaluate_backlog_close(
         return BacklogCloseVerdict(
             True,
             "every IPD carrier is executed and this run executed "
-            + ", ".join(sorted(_cited(p) for p in earned_ipds)),
-            _cited(earned_ipds[0]),
+            + ", ".join(sorted(_display_cited(p) for p in earned_ipds)),
+            _display_cited(earned_ipds[0]),
             CARRIER_KIND_IPD,
         )
 

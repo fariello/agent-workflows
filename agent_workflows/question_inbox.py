@@ -380,12 +380,24 @@ def write_question(
         if "repo" in item and item["repo"]:
             repo = Path(item["repo"]).resolve()
         else:
-            cur = run_dir
-            while cur.parent != cur:
-                if (cur / ".git").exists() or (cur / ".aw").is_dir():
-                    repo = cur
-                    break
-                cur = cur.parent
+            from agent_workflows import project_context as _pc
+
+            owner = _pc.record_owner_root(run_dir)
+            if owner is not None and owner.is_dir():
+                repo = owner.resolve()
+            if repo is None:
+                cfg = item.get("configured_file")
+                if cfg and Path(cfg).is_absolute():
+                    owner_cfg = _pc.record_owner_root(Path(cfg))
+                    if owner_cfg is not None and owner_cfg.is_dir():
+                        repo = owner_cfg.resolve()
+            if repo is None:
+                cur = run_dir
+                while cur.parent != cur:
+                    if (cur / ".git").exists() or (cur / ".aw").is_dir():
+                        repo = cur
+                        break
+                    cur = cur.parent
             if repo is None:
                 cfg = item.get("configured_file")
                 if cfg and Path(cfg).is_absolute():

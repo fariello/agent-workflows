@@ -610,15 +610,51 @@ def write_companion_staged_baseline(
     return path
 
 
+def is_external_records_backend(ctx: Any | None) -> bool:
+    """Return True when ``ctx`` uses external records storage (``companion`` or stored ``home``).
+
+    Distinguishes a genuinely configured ``home`` / ``clean-delta`` project (matching
+    ``project_context.has_stored_records_placement``) from an unconfigured bare repository whose
+    ``resolve_project_context`` merely fell through to the built-in ``home`` default while storing
+    tracked records in-tree under ``.aw/records/``.
+    """
+    if ctx is None:
+        return False
+    backend = getattr(ctx, "records_backend", None)
+    if backend == "companion":
+        return True
+    git_policies = getattr(ctx, "git_policies", None) or {}
+    if git_policies.get("records") == "companion-git":
+        return True
+    if backend == "home":
+        if getattr(ctx, "delivery_mode", None) == "clean-delta":
+            return True
+        provenance = getattr(ctx, "provenance", None)
+        if isinstance(provenance, Mapping) and "records_backend" in provenance:
+            rec_prov = provenance["records_backend"]
+            src = (
+                rec_prov.get("source")
+                if isinstance(rec_prov, Mapping)
+                else getattr(rec_prov, "source", None)
+            )
+            return src in (
+                "explicit_flags",
+                "machine_local_binding",
+                "project_durable_config",
+            )
+        return True
+    return False
+
+
 def companion_staged_records_root(lane_root: Path) -> Path | None:
-    """Return ``lane_root / ".aw" / "records"`` when ``lane_root`` is an active companion-staged lane.
+    """Return ``lane_root / ".aw" / "records"`` when ``lane_root`` is an active external-records staged lane.
 
     Requires all of:
     1. ``.aw/state/companion-staged-baseline.json`` exists in ``lane_root`` (distinguishing an
-       active isolated companion lane from a primary checkout with stale leftover `.aw/records/`),
+       active isolated external-records lane from a primary checkout with stale leftover `.aw/records/`),
     2. ``lane_root / ".aw" / "records"`` is a real directory (not a symlink), and
-    3. ``lane_root`` resolves to a ``companion`` records backend whose canonical records root is
-       distinct from ``lane_root / ".aw" / "records"``.
+    3. ``lane_root`` resolves to an external records backend (``companion`` or ``home``) whose
+       canonical records root is distinct from ``lane_root / ".aw" / "records"``.
     """
     try:
         root = Path(lane_root)
@@ -630,7 +666,7 @@ def companion_staged_records_root(lane_root: Path) -> Path | None:
         from agent_workflows import project_context
 
         ctx = project_context.resolve_project_context(target_repo=str(root))
-        if getattr(ctx, "records_backend", None) != "companion":
+        if not is_external_records_backend(ctx):
             return None
         records_raw = (ctx.logical_roots or {}).get("records")
         if not records_raw:
@@ -798,7 +834,7 @@ def resolve_companion_lane_path(
             ctx = project_context.resolve_project_context(target_repo=str(cand))
         except Exception:
             continue
-        if getattr(ctx, "records_backend", None) != "companion":
+        if not is_external_records_backend(ctx):
             continue
         records_raw = (ctx.logical_roots or {}).get("records")
         if not records_raw:
@@ -3793,22 +3829,76 @@ def driver_written_lane_paths(lane_root: Path | str) -> set[str]:
     root = Path(lane_root)
     paths: set[str] = set()
     latest = latest_lane_input_revision(root)
-    if latest is None:
-        return paths
-    for revision in range(1, latest + 1):
-        document = read_lane_input_manifest(root, revision)
-        if document is None:
-            continue
-        # The manifest FILE, derived from the owning module's own layout function so this holds no
-        # second copy of the path grammar.
-        with contextlib.suppress(ValueError):
-            paths.add(
-                lane_input_manifest_path(root, revision).relative_to(root).as_posix()
-            )
-        for entry in document.get("inputs") or []:
-            declared = entry.get("path")
-            if isinstance(declared, str) and declared:
-                paths.add(declared)
+    if latest is not None:
+        for revision in range(1, latest + 1):
+            document = read_lane_input_manifest(root, revision)
+            if document is None:
+                continue
+            # The manifest FILE, derived from the owning module's own layout function so this holds no
+            # second copy of the path grammar.
+            with contextlib.suppress(ValueError):
+                paths.add(
+                    lane_input_manifest_path(root, revision)
+                    .relative_to(root)
+                    .as_posix()
+                )
+            for entry in document.get("inputs") or []:
+                declared = entry.get("path")
+                if isinstance(declared, str) and declared:
+                    paths.add(declared)
+
+    # Account for external-records (companion and home) baseline manifest and digest-verified
+    # staged copies independently of whether a lane-input manifest revision exists. Only regular
+    # non-symlink files strictly inside `lane_root / ".aw" / "records"` whose current SHA-256
+    # matches the recorded baseline digest are added; any modified-but-unrouted or newly-created
+    # unrouted file remains unknown so spec 7ckptx R5.5 fail-toward-preservation holds.
+    baseline_file = root / COMPANION_STAGED_BASELINE_REL
+    if baseline_file.is_file() and not baseline_file.is_symlink():
+        try:
+            root_res = root.resolve()
+            _assert_no_symlink_components(root_res, Path(COMPANION_STAGED_BASELINE_REL))
+            baseline_file.resolve().relative_to(root_res)
+            paths.add(COMPANION_STAGED_BASELINE_REL)
+        except (OSError, ValueError):
+            root_res = None
+
+        if root_res is not None:
+            baseline_entries = read_companion_staged_baseline(root)
+            records_root = root / ".aw" / "records"
+            if (
+                baseline_entries
+                and records_root.is_dir()
+                and not records_root.is_symlink()
+            ):
+                try:
+                    records_root_res = records_root.resolve()
+                    records_root_res.relative_to(root_res)
+                except (OSError, ValueError):
+                    records_root_res = None
+                if records_root_res is not None:
+                    for rel_posix, expected_sha in baseline_entries.items():
+                        norm_rel = rel_posix.replace("\\", "/").lstrip("/")
+                        rel_path = Path(norm_rel)
+                        if (
+                            not norm_rel
+                            or rel_path.is_absolute()
+                            or ".." in rel_path.parts
+                            or not rel_path.parts
+                        ):
+                            continue
+                        try:
+                            _assert_no_symlink_components(
+                                root_res, Path(".aw") / "records" / rel_path
+                            )
+                            candidate = records_root / rel_path
+                            if not candidate.is_file() or candidate.is_symlink():
+                                continue
+                            candidate_res = candidate.resolve()
+                            candidate_res.relative_to(records_root_res)
+                            if _sha256_file(candidate_res) == expected_sha:
+                                paths.add(f".aw/records/{norm_rel}")
+                        except (OSError, ValueError):
+                            continue
     return paths
 
 
