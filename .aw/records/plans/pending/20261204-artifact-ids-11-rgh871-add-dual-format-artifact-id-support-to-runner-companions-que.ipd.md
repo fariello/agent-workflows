@@ -90,6 +90,7 @@ flowchart TD
 
 - Runner core, `git_commit_helper`, and shell completion: owned by Order 06 (`mj97x8`).
   - Carrier: mj97x8
+  - Carrier-Evidence: .aw/records/plans/executed/20261204-artifact-ids-06-mj97x8-add-dual-format-artifact-id-support-to-runner-core-commit-id.ipd.md
 - Run dashboard, viewer, telemetry, and profiler readers: owned by Order 12 (`2rijnq`).
   - Carrier: 2rijnq
 - Per-repository issuance config, cross-worktree allocator, mnemonic set IDs, and remaining minters: owned by Orders 13-15 (`ffuujj`, `rk33e8`, `s2hrcv`).
