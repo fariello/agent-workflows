@@ -323,8 +323,10 @@ def test_roundtrip_leak_sanitizer_fail_refuses_apply(
     with pytest.raises(layout_migration.PreflightGateError, match="leak_sanitizer"):
         m0001_metadata_v2.run(repo, apply=True)
 
-    # Explicit opt-in --no-leak-gate allows apply on a private repo while preserving diagnostics.
-    applied = m0001_metadata_v2.run(repo, apply=True, no_leak_gate=True)
+    # Explicit opt-in --no-leak-gate allows apply via chain.MIGRATIONS while preserving diagnostics.
+    from agent_workflows.migrations import chain as _chain
+
+    applied = _chain.MIGRATIONS[0].run(repo, apply=True, no_leak_gate=True)
     assert applied["applied"] is True
     assert applied["round_trip"]["leak_fail_count"] >= 1
     assert (repo / ".aw" / "records" / "meta" / "pl4001.jsonl").is_file()

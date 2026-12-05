@@ -364,6 +364,7 @@ def _m0001_run(
     describer: Optional[Any] = None,
     fault_injection: Optional[str] = None,
     include_paths: Optional[Sequence[str]] = None,
+    no_leak_gate: bool = False,
 ) -> Any:
     from agent_workflows.migrations import m0001_metadata_v2
 
@@ -375,6 +376,7 @@ def _m0001_run(
         describer=describer,
         fault_injection=fault_injection,
         include_paths=include_paths,
+        no_leak_gate=no_leak_gate,
     )
 
 
