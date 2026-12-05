@@ -29,7 +29,9 @@ from pathlib import Path
 CONVERTER_SCRIPT = Path(__file__).resolve().parent / "convert_id6_to_id10.py"
 
 UNTRACKED_COPY_RELS: tuple[str, ...] = (
+    ".aw/config/project.json",
     ".aw/config/local.json",
+    ".aw/records/history.jsonl",
     ".aw/records/prompts/untracked",
     ".aw/records/comms/untracked",
     ".aw/inbox",
@@ -234,28 +236,27 @@ def _prepare_scratch_clone(
         log_lines.append("copied gitignored: .aw/records")
 
     # Isolate any external companion repository so the live companion is never mutated.
+    # Copy the full directory tree so untracked companion records/config are faithfully rehearsed.
     live_comp = _detect_companion_path(live_repo)
     clone_comp: Path | None = None
     if live_comp is not None:
         clone_comp = scratch_dir / f"{live_repo.name}-companion"
         if clone_comp.exists():
             shutil.rmtree(clone_comp)
-        if (live_comp / ".git").exists():
-            _run(
-                ["git", "clone", "--no-hardlinks", str(live_comp), str(clone_comp)],
-                cwd=scratch_dir,
-                log_lines=log_lines,
-                label="Phase 1: clone companion repo",
-            )
+        shutil.copytree(live_comp, clone_comp, symlinks=True)
+        log_lines.append(f"copied external companion dir to {clone_comp}")
+        if (clone_comp / ".git").exists():
             _run(
                 ["git", "remote", "remove", "origin"],
                 cwd=clone_comp,
                 log_lines=log_lines,
                 label="Phase 1: remove companion origin",
             )
-        else:
-            shutil.copytree(live_comp, clone_comp, symlinks=True)
-            log_lines.append(f"copied external companion dir to {clone_comp}")
+            _commit_if_dirty(
+                clone_comp,
+                "chore(aw): snapshot uncommitted companion state for scratch rehearsal",
+                log_lines,
+            )
 
         # Repoint scratch clone config references from live_comp -> clone_comp.
         old_str = str(live_comp.resolve())
@@ -269,6 +270,13 @@ def _prepare_scratch_clone(
                     log_lines.append(
                         f"repointed {cfg_rel} companion path to scratch copy"
                     )
+
+    # Commit any untracked config/record files copied into the scratch clone so m0001 sees a clean tree.
+    _commit_if_dirty(
+        clone,
+        "chore(aw): snapshot untracked config/records for scratch rehearsal",
+        log_lines,
+    )
 
     return clone, clone_comp
 
@@ -315,12 +323,22 @@ def migrate_one_repo(
 
     work_repo: Path | None = None
     work_comp: Path | None = None
+    live_comp = _detect_companion_path(live_repo)
 
     try:
         if live:
             if not allow_dirty and _git_is_dirty(live_repo):
                 res.status = "FAIL"
                 res.notes.append("live working tree is dirty")
+                return res
+            if (
+                not allow_dirty
+                and live_comp is not None
+                and (live_comp / ".git").exists()
+                and _git_is_dirty(live_comp)
+            ):
+                res.status = "FAIL"
+                res.notes.append("live companion working tree is dirty")
                 return res
             tag = f"pre-aw-migration-{datetime.datetime.now(tz=datetime.timezone.utc).strftime('%Y%m%d')}"
             _run(
@@ -329,8 +347,15 @@ def migrate_one_repo(
                 log_lines=log_lines,
                 label="Phase 4: safety tag",
             )
+            if live_comp is not None and (live_comp / ".git").exists():
+                _run(
+                    ["git", "tag", "-f", tag],
+                    cwd=live_comp,
+                    log_lines=log_lines,
+                    label="Phase 4: companion safety tag",
+                )
             work_repo = live_repo
-            work_comp = _detect_companion_path(live_repo)
+            work_comp = live_comp
         else:
             work_repo, work_comp = _prepare_scratch_clone(
                 live_repo, scratch_dir, log_lines
@@ -374,8 +399,22 @@ def migrate_one_repo(
             res.stage1 = "skip"
 
         # Stage 2: framework install / refresh.
+        install_cmd = ["aw", "install", "--no-interactive", "--no-backup", "-y"]
+        if work_comp is not None:
+            proj_before = _read_json_dict(work_repo / ".aw/config/project.json")
+            preset = str(proj_before.get("preset") or "public-target-private-companion")
+            install_cmd.extend(
+                [
+                    "--preset",
+                    preset,
+                    "--records-backend",
+                    "companion",
+                    "--companion-dir",
+                    str(work_comp),
+                ]
+            )
         p2 = _run(
-            ["aw", "install", "--no-interactive", "--no-backup", "-y"],
+            install_cmd,
             cwd=work_repo,
             log_lines=log_lines,
             label="Stage 2: aw install",
@@ -386,6 +425,10 @@ def migrate_one_repo(
             res.notes.append(f"install exit={p2.returncode}")
             return res
         _commit_if_dirty(work_repo, "chore(aw): refresh framework install", log_lines)
+        if work_comp is not None and (work_comp / ".git").exists():
+            _commit_if_dirty(
+                work_comp, "chore(aw): refresh companion install", log_lines
+            )
         res.stage2 = "OK"
 
         # Stage 3: metadata-v2 migration (when metadata_schema < 2 or unstamped).
@@ -403,6 +446,24 @@ def migrate_one_repo(
                 log_lines=log_lines,
                 label="Stage 3: aw migrate metadata",
             )
+            combined_p3 = (p3.stdout or "") + "\n" + (p3.stderr or "")
+            live_has_sidecar = (live_repo / ".aw/records/history.jsonl").is_file() or (
+                live_comp is not None
+                and (live_comp / "records/history.jsonl").is_file()
+            )
+            if (
+                p3.returncode != 0
+                and "SIDECAR: expected history sidecar missing" in combined_p3
+                and not live_has_sidecar
+            ):
+                p3 = _run(
+                    [*m_cmd, "--force"],
+                    cwd=work_repo,
+                    log_lines=log_lines,
+                    label="Stage 3: aw migrate metadata (--force for genuinely absent sidecar)",
+                )
+                if p3.returncode == 0:
+                    res.notes.append("sidecar-forced")
             if p3.returncode != 0:
                 res.stage3 = "FAIL"
                 res.status = "FAIL"
@@ -417,40 +478,17 @@ def migrate_one_repo(
             out_dir = map_dir if map_dir is not None else scratch_dir
             out_dir.mkdir(parents=True, exist_ok=True)
             map_path = out_dir / f"{live_repo.name}-id-map.json"
-            c_cmd = [
-                sys.executable,
-                str(CONVERTER_SCRIPT),
-                str(work_repo),
-                "--apply",
-                "--map-out",
-                str(map_path),
-            ]
-            if not live:
-                c_cmd.append("--allow-dirty")
-            p5 = _run(
-                c_cmd,
-                cwd=work_repo,
-                log_lines=log_lines,
-                label="Stage 5: convert_id6_to_id10",
-            )
-            if p5.returncode != 0:
-                res.stage5 = "FAIL"
-                res.status = "FAIL"
-                res.notes.append(f"id10 exit={p5.returncode}")
-                return res
-
             if work_comp is not None:
                 comp_cmd = [
                     sys.executable,
                     str(CONVERTER_SCRIPT),
                     str(work_comp),
                     "--apply",
-                    "--map-in",
-                    str(map_path),
                     "--map-out",
                     str(map_path),
-                    "--allow-dirty",
                 ]
+                if not live:
+                    comp_cmd.append("--allow-dirty")
                 p5c = _run(
                     comp_cmd,
                     cwd=work_comp,
@@ -463,25 +501,95 @@ def migrate_one_repo(
                     res.notes.append(f"companion id10 exit={p5c.returncode}")
                     return res
 
-            p5_idem = _run(
-                [
+                c_cmd = [
                     sys.executable,
                     str(CONVERTER_SCRIPT),
                     str(work_repo),
-                    "--allow-dirty",
-                ],
-                cwd=work_repo,
-                log_lines=log_lines,
-                label="Stage 5: idempotency check",
-            )
-            if (
-                p5_idem.returncode != 0
-                or "0 legacy id6 values found" not in p5_idem.stdout
-            ):
-                res.stage5 = "FAIL"
-                res.status = "FAIL"
-                res.notes.append("id10 idempotency check failed")
-                return res
+                    "--apply",
+                    "--map-in",
+                    str(map_path),
+                ]
+                if not live:
+                    c_cmd.append("--allow-dirty")
+                p5 = _run(
+                    c_cmd,
+                    cwd=work_repo,
+                    log_lines=log_lines,
+                    label="Stage 5: convert target refs id6_to_id10",
+                )
+                if p5.returncode != 0:
+                    res.stage5 = "FAIL"
+                    res.status = "FAIL"
+                    res.notes.append(f"id10 exit={p5.returncode}")
+                    return res
+
+                p5_idem = _run(
+                    [
+                        sys.executable,
+                        str(CONVERTER_SCRIPT),
+                        str(work_comp),
+                        "--allow-dirty",
+                    ],
+                    cwd=work_comp,
+                    log_lines=log_lines,
+                    label="Stage 5: companion idempotency check",
+                )
+                if (
+                    p5_idem.returncode != 0
+                    or "0 legacy id6 values found" not in p5_idem.stdout
+                ):
+                    res.stage5 = "FAIL"
+                    res.status = "FAIL"
+                    res.notes.append("companion id10 idempotency check failed")
+                    return res
+                if not live and (work_comp / ".git").exists():
+                    _commit_if_dirty(
+                        work_comp,
+                        "chore(aw): convert companion artifact IDs from id6 to id10",
+                        log_lines,
+                    )
+            else:
+                c_cmd = [
+                    sys.executable,
+                    str(CONVERTER_SCRIPT),
+                    str(work_repo),
+                    "--apply",
+                    "--map-out",
+                    str(map_path),
+                ]
+                if not live:
+                    c_cmd.append("--allow-dirty")
+                p5 = _run(
+                    c_cmd,
+                    cwd=work_repo,
+                    log_lines=log_lines,
+                    label="Stage 5: convert_id6_to_id10",
+                )
+                if p5.returncode != 0:
+                    res.stage5 = "FAIL"
+                    res.status = "FAIL"
+                    res.notes.append(f"id10 exit={p5.returncode}")
+                    return res
+
+                p5_idem = _run(
+                    [
+                        sys.executable,
+                        str(CONVERTER_SCRIPT),
+                        str(work_repo),
+                        "--allow-dirty",
+                    ],
+                    cwd=work_repo,
+                    log_lines=log_lines,
+                    label="Stage 5: idempotency check",
+                )
+                if (
+                    p5_idem.returncode != 0
+                    or "0 legacy id6 values found" not in p5_idem.stdout
+                ):
+                    res.stage5 = "FAIL"
+                    res.status = "FAIL"
+                    res.notes.append("id10 idempotency check failed")
+                    return res
             if not live:
                 _commit_if_dirty(
                     work_repo,

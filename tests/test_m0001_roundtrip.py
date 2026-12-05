@@ -768,3 +768,73 @@ def test_apply_and_rollback_preserve_executable_file_mode(
     assert stat.S_IMODE(res_path.stat().st_mode) == 0o755
     assert res_path.read_text(encoding="utf-8") == orig_text
     assert _git(repo, "status", "--porcelain").stdout.strip() == ""
+
+
+def test_no_leak_gate_allows_legacy_history_handle_during_apply(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Explicit no_leak_gate=True bypasses event-writer leak refusal on legacy history lines."""
+    from agent_workflows.migrations import m0001_describe
+
+    repo = _init_git_repo(tmp_path, monkeypatch, name="leak_legacy_hist")
+    rec = repo / ".aw" / "records"
+    (rec / "plans" / "executed").mkdir(parents=True)
+    plan = rec / "plans" / "executed" / "20260715-demo-01-lh1001-demo.ipd.md"
+    planted_path = "/" + "Users" + "/alice/private-dir"
+    plan.write_text(
+        "# IPD: Legacy History Handle Test\n\n"
+        "- Id: lh1001\n"
+        "- Status: executed\n"
+        "- Set: demo\n"
+        "- Order: 1\n\n"
+        "## Goal\nBody.\n\n"
+        "## Workflow history\n"
+        f"- 2026-07-15: executed by {planted_path} on host.\n",
+        encoding="utf-8",
+    )
+    _commit_all(repo, "seed plan with legacy history path leak")
+
+    describer = m0001_describe.Describer(fallback="title")
+
+    with pytest.raises(layout_migration.MigrationError, match="leak sanitizer refusal"):
+        m0001_metadata_v2.run(
+            repo, apply=True, commit=False, describer=describer, no_leak_gate=False
+        )
+
+    applied = m0001_metadata_v2.run(
+        repo, apply=True, commit=False, describer=describer, no_leak_gate=True
+    )
+    assert applied["status"] == "applied"
+    assert (rec / "meta" / "lh1001.jsonl").is_file()
+
+
+def test_mismatched_filename_and_body_id_resolves_offline_description(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """When filename id6 and body - Id: differ, offline fallback descriptions still resolve."""
+    from agent_workflows.migrations import m0001_describe
+
+    repo = _init_git_repo(tmp_path, monkeypatch, name="mismatch_id_desc")
+    rec = repo / ".aw" / "records"
+    (rec / "plans" / "executed").mkdir(parents=True)
+    plan = rec / "plans" / "executed" / "20260813-eval360-01-ipd360-eval-system.ipd.md"
+    plan.write_text(
+        "# Anonymous Evaluation System\n\n"
+        "- Id: rj9tmn\n"
+        "- Status: executed\n"
+        "- Set: eval360\n"
+        "- Order: 1\n\n"
+        "## Goal\nBody.\n",
+        encoding="utf-8",
+    )
+    _commit_all(repo, "seed plan with mismatched filename and body id6")
+
+    describer = m0001_describe.Describer(fallback="title")
+    applied = m0001_metadata_v2.run(
+        repo, apply=True, commit=False, describer=describer, no_leak_gate=True
+    )
+    assert applied["status"] == "applied"
+    meta_files = list((rec / "meta").glob("*.jsonl"))
+    assert len(meta_files) == 1
+    cp_fields = _read_jsonl(meta_files[0])[0]["fields"]
+    assert cp_fields["short_description"] == "Anonymous Evaluation System"

@@ -943,13 +943,15 @@ def _validate_path_value(
     root_label: str,
     ruleset: "_leak.Ruleset",
     migration_import: bool,
+    skip_leak_check: bool = False,
 ) -> None:
     """Validate one path string against single-line safety, root containment, and leak rules."""
     if not isinstance(p_str, str):
         raise ValueError(f"{label} must be a string")
     _check_string_safety(label, p_str, prose=False, migration_import=migration_import)
     _check_path_safety(p_str, root, label, root_label=root_label)
-    _check_leak_sanitizer(p_str, label, ruleset)
+    if not skip_leak_check:
+        _check_leak_sanitizer(p_str, label, ruleset)
 
 
 #: Field values that are prose or carry a list, so they take the prose length class rather than the
@@ -1088,6 +1090,7 @@ def validate_new_events(
     repo_root: Optional[Union[str, Path]] = None,
     migration_import: bool = False,
     ruleset: Optional["_leak.Ruleset"] = None,
+    skip_leak_check: bool = False,
 ) -> None:
     """Run writer-side refusals on events to be committed."""
     records_root = Path(records_root)
@@ -1108,7 +1111,8 @@ def validate_new_events(
                     f"actor.{ak}", av, prose=False, migration_import=migration_import
                 )
                 _check_no_absolute_paths_in_text(f"actor.{ak}", av)
-                _check_leak_sanitizer(av, f"actor.{ak}", ruleset)
+                if not skip_leak_check:
+                    _check_leak_sanitizer(av, f"actor.{ak}", ruleset)
 
         # Message checks
         msg = ev.get("message")
@@ -1117,7 +1121,8 @@ def validate_new_events(
                 "message", msg, prose=True, migration_import=migration_import
             )
             _check_no_absolute_paths_in_text("message", msg)
-            _check_leak_sanitizer(msg, "message", ruleset)
+            if not skip_leak_check:
+                _check_leak_sanitizer(msg, "message", ruleset)
 
         # Path checks on event envelope (records-root-relative)
         if "path" in ev and ev["path"] is not None:
@@ -1128,6 +1133,7 @@ def validate_new_events(
                 root_label="records root",
                 ruleset=ruleset,
                 migration_import=migration_import,
+                skip_leak_check=skip_leak_check,
             )
 
         # Payload checks
@@ -1135,12 +1141,13 @@ def validate_new_events(
             line_val = ev.get("line")
             if isinstance(line_val, str):
                 # leak scan still runs on imported legacy lines (warn rules do not refuse import)
-                _check_leak_sanitizer(
-                    line_val,
-                    "legacy.line",
-                    ruleset,
-                    include_warn=not migration_import,
-                )
+                if not skip_leak_check:
+                    _check_leak_sanitizer(
+                        line_val,
+                        "legacy.line",
+                        ruleset,
+                        include_warn=not migration_import,
+                    )
                 if not migration_import:
                     _check_string_safety(
                         "legacy.line", line_val, prose=True, migration_import=False
@@ -1153,12 +1160,13 @@ def validate_new_events(
                 )
             leg_verdict = ev.get("legacy_verdict")
             if leg_verdict and isinstance(leg_verdict, str):
-                _check_leak_sanitizer(
-                    leg_verdict,
-                    "legacy_verdict",
-                    ruleset,
-                    include_warn=not migration_import,
-                )
+                if not skip_leak_check:
+                    _check_leak_sanitizer(
+                        leg_verdict,
+                        "legacy_verdict",
+                        ruleset,
+                        include_warn=not migration_import,
+                    )
                 if not migration_import:
                     _check_string_safety(
                         "legacy_verdict",
@@ -1191,9 +1199,10 @@ def validate_new_events(
                                     raise ValueError(
                                         f"fields.{fk} item 'reason' must be a string"
                                     )
-                                _check_leak_sanitizer(
-                                    r_val, f"fields.{fk}.reason", ruleset
-                                )
+                                if not skip_leak_check:
+                                    _check_leak_sanitizer(
+                                        r_val, f"fields.{fk}.reason", ruleset
+                                    )
                         elif isinstance(item, str):
                             p_val = item
                         else:
@@ -1207,6 +1216,7 @@ def validate_new_events(
                             root_label="repository root",
                             ruleset=ruleset,
                             migration_import=migration_import,
+                            skip_leak_check=skip_leak_check,
                         )
                 elif fk == "path":
                     _validate_path_value(
@@ -1216,20 +1226,22 @@ def validate_new_events(
                         root_label="records root",
                         ruleset=ruleset,
                         migration_import=migration_import,
+                        skip_leak_check=skip_leak_check,
                     )
                 elif isinstance(fv, str):
                     is_prose = fk in _PROSE_FIELDS
                     _check_string_safety(
                         fk, fv, prose=is_prose, migration_import=migration_import
                     )
-                    _check_leak_sanitizer(
-                        fv,
-                        f"fields.{fk}",
-                        ruleset,
-                        include_warn=(
-                            not migration_import or fk == "short_description"
-                        ),
-                    )
+                    if not skip_leak_check:
+                        _check_leak_sanitizer(
+                            fv,
+                            f"fields.{fk}",
+                            ruleset,
+                            include_warn=(
+                                not migration_import or fk == "short_description"
+                            ),
+                        )
                 elif isinstance(fv, list):
                     is_prose = fk in _PROSE_FIELDS
                     for elem in fv:
@@ -1240,14 +1252,16 @@ def validate_new_events(
                                 prose=is_prose,
                                 migration_import=migration_import,
                             )
-                            _check_leak_sanitizer(
-                                elem,
-                                f"fields.{fk}",
-                                ruleset,
-                                include_warn=(
-                                    not migration_import or fk == "short_description"
-                                ),
-                            )
+                            if not skip_leak_check:
+                                _check_leak_sanitizer(
+                                    elem,
+                                    f"fields.{fk}",
+                                    ruleset,
+                                    include_warn=(
+                                        not migration_import
+                                        or fk == "short_description"
+                                    ),
+                                )
                         elif isinstance(elem, dict) and fk == "item_dependencies":
                             raw_val = elem.get("raw")
                             if isinstance(raw_val, str):
@@ -1257,12 +1271,13 @@ def validate_new_events(
                                     prose=is_prose,
                                     migration_import=migration_import,
                                 )
-                                _check_leak_sanitizer(
-                                    raw_val,
-                                    f"fields.{fk}",
-                                    ruleset,
-                                    include_warn=not migration_import,
-                                )
+                                if not skip_leak_check:
+                                    _check_leak_sanitizer(
+                                        raw_val,
+                                        f"fields.{fk}",
+                                        ruleset,
+                                        include_warn=not migration_import,
+                                    )
                         else:
                             raise ValueError(
                                 f"fields.{fk} entries must be strings, got {type(elem).__name__}"

@@ -80,12 +80,15 @@ def generate_id10(chooser: Callable[[str], str]) -> str:
 
 
 def find_records_roots(repo: Path) -> list[Path]:
-    """Locate .aw/records or legacy .agents record directories in the repository."""
+    """Locate .aw/records, companion records/, or legacy .agents record directories."""
     candidates = [
         repo / ".aw" / "records",
         repo / ".agents" / "records",
         repo / ".agents",
     ]
+    companion_records = repo / "records"
+    if (companion_records / "meta").is_dir() or (companion_records / "plans").is_dir():
+        candidates.append(companion_records)
     roots: list[Path] = []
     for candidate in candidates:
         if candidate.is_dir():
@@ -164,15 +167,13 @@ def build_mapping(
     used: set[str] = set(existing_id10s)
 
     if preset:
-        for k in id6s:
-            if k in preset:
-                target = preset[k]
-                if target in used:
-                    raise ValueError(
-                        f"preset target {target!r} for {k!r} collides with an existing id10"
-                    )
-                mapping[k] = target
-                used.add(target)
+        for k, target in preset.items():
+            if target in used:
+                raise ValueError(
+                    f"preset target {target!r} for {k!r} collides with an existing id10"
+                )
+            mapping[k] = target
+            used.add(target)
 
     for old_id in id6s:
         if old_id in mapping:
@@ -333,14 +334,14 @@ def run_conversion(
         return 2
 
     records_roots = find_records_roots(repo)
-    if not records_roots:
+    if not records_roots and map_in is None:
         print(
-            f"error: no .aw/records or .agents directory found under {repo}",
+            f"error: no .aw/records, companion records/, or .agents directory found under {repo}",
             file=sys.stderr,
         )
         return 2
 
-    id6s, existing_id10s = discover_ids(records_roots)
+    id6s, existing_id10s = discover_ids(records_roots) if records_roots else ([], set())
     preset = load_mapping(map_in) if map_in else None
     mapping = build_mapping(id6s, existing_id10s, preset=preset, seed=seed)
 

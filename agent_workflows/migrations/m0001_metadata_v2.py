@@ -2178,7 +2178,13 @@ def _plan_and_apply_stage2_locked(
         tx_data["descriptions"] = merged_descs
         tx_data["steps"]["descriptions"] = desc_res.to_dict()
         tx_data["steps"]["descriptions"]["inline_kept"] = inline_kept
+        lookup_descs: Dict[str, Any] = dict(merged_descs)
         for tgt in describe_targets:
+            if tgt.key in merged_descs:
+                entry = merged_descs[tgt.key]
+                for alias in (tgt.rel_path, tgt.id6, tgt.new_rel):
+                    if alias and alias not in lookup_descs:
+                        lookup_descs[alias] = entry
             if tgt.key in desc_res.deliberate_absences:
                 reason = desc_res.deliberate_absences[tgt.key]
                 deliberate_absences[tgt.key] = reason
@@ -2188,7 +2194,7 @@ def _plan_and_apply_stage2_locked(
                 if tgt.new_rel:
                     deliberate_absences[tgt.new_rel] = reason
         convert_describer: Optional[Any] = None
-        convert_descriptions: Optional[Mapping[str, Any]] = merged_descs
+        convert_descriptions: Optional[Mapping[str, Any]] = lookup_descs
     else:
         convert_describer = eff_describer
         convert_descriptions = tx_data.get("descriptions")
@@ -2205,6 +2211,7 @@ def _plan_and_apply_stage2_locked(
         descriptions=convert_descriptions,
         record_types=m0001_convert.ALL_RECORD_TYPES,
         include_reviews=True,
+        no_leak_gate=no_leak_gate,
     )
     tx_data["steps"]["conversion"] = convert_summary
 

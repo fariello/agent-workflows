@@ -246,6 +246,76 @@ class TestConvertId6ToId10(unittest.TestCase):
             )
             self.assertNotIn("artifact_ids", cfg)
 
+    def test_companion_records_layout_and_target_map_in(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            comp = tmp / "demo.aw"
+            comp.mkdir()
+            _run_git(comp, "init", "-b", "main")
+            _run_git(comp, "config", "user.email", "test@example.com")
+            _run_git(comp, "config", "user.name", "Test User")
+            (comp / "records" / "meta").mkdir(parents=True)
+            (comp / "records" / "plans" / "pending").mkdir(parents=True)
+            (comp / "records" / "meta" / "ab12cd.jsonl").write_text(
+                json.dumps(
+                    {"seq": 0, "op": "checkpoint", "id": "ab12cd", "type": "ipd"}
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            (
+                comp
+                / "records"
+                / "plans"
+                / "pending"
+                / "20261201-demo-01-ab12cd-plan.ipd.md"
+            ).write_text(
+                "---\nid: ab12cd\nstatus: pending\n---\nPlan.\n", encoding="utf-8"
+            )
+            _run_git(comp, "add", ".")
+            _run_git(comp, "commit", "-m", "companion seed")
+
+            target = tmp / "demo"
+            target.mkdir()
+            _run_git(target, "init", "-b", "main")
+            _run_git(target, "config", "user.email", "test@example.com")
+            _run_git(target, "config", "user.name", "Test User")
+            (target / ".aw" / "config").mkdir(parents=True)
+            (target / ".aw" / "config" / "project.json").write_text(
+                json.dumps(
+                    {
+                        "schema_version": 2,
+                        "metadata_schema": 2,
+                        "records_backend": "companion",
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            (target / "README.md").write_text(
+                "Implemented under plan ab12cd.\n", encoding="utf-8"
+            )
+            _run_git(target, "add", ".")
+            _run_git(target, "commit", "-m", "target seed")
+
+            map_path = tmp / "demo-map.json"
+            p_comp = _run_script(
+                str(comp), "--apply", "--seed", "11", "--map-out", str(map_path)
+            )
+            self.assertEqual(p_comp.returncode, 0, p_comp.stderr)
+            mapping = json.loads(map_path.read_text(encoding="utf-8"))
+            self.assertEqual(set(mapping.keys()), {"ab12cd"})
+            new_id = mapping["ab12cd"]
+            self.assertTrue((comp / f"records/meta/{new_id}.jsonl").is_file())
+
+            p_tgt = _run_script(str(target), "--apply", "--map-in", str(map_path))
+            self.assertEqual(p_tgt.returncode, 0, p_tgt.stderr)
+            self.assertIn(new_id, (target / "README.md").read_text(encoding="utf-8"))
+            cfg = json.loads(
+                (target / ".aw/config/project.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(cfg["artifact_ids"]["issuance_mode"], "id10")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1252,6 +1252,7 @@ def build_record_log(
     text: Optional[str] = None,
     art_row: Optional[Mapping[str, Any]] = None,
     mint_pool: Optional[Set[str]] = None,
+    no_leak_gate: bool = False,
 ) -> Tuple[str, str, List[Dict[str, Any]], Dict[str, Any]]:
     """Build the migrated event log (``append`` 0) for one record.
 
@@ -1592,6 +1593,7 @@ def build_record_log(
             repo_root=repo_root,
             migration_import=True,
             ruleset=ruleset,
+            skip_leak_check=no_leak_gate,
         )
         artifact_meta.replay(
             id6,
@@ -1932,6 +1934,7 @@ def convert_records(
     migration_at: Optional[str] = None,
     record_types: Sequence[str] = FIVE_RECORD_TYPES,
     include_reviews: Optional[bool] = None,
+    no_leak_gate: bool = False,
 ) -> Dict[str, Any]:
     """Convert records of ``record_types`` (and reviews when enabled) to logs and 4.1 mirrors."""
     repo_path = Path(repo)
@@ -2009,6 +2012,7 @@ def convert_records(
             text=orig_text,
             art_row=art_probe,
             mint_pool=mint_pool,
+            no_leak_gate=no_leak_gate,
         )
         if id6 in seen_id6s:
             raise layout_migration.MigrationError(
