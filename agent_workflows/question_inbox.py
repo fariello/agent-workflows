@@ -19,12 +19,12 @@ from typing import Any, Mapping, NamedTuple, Optional, Sequence
 
 from filelock import FileLock
 
-from agent_workflows import set_records
+from agent_workflows import artifact_core, set_records
 
 # Run-scoped question id grammar:
-# e.g. '01-mtmqlm-a1-q1', '04-epsti7-a2-cache_size'
-QID_PATTERN = r"^[0-9]{2,}-[a-z0-9]{6}-a[0-9]+-[A-Za-z0-9._-]{1,40}$"
-QID_RE = re.compile(QID_PATTERN)
+# e.g. '01-mtmqlm-a1-q1', '04-epsti7-a2-cache_size', '01-43bim-tox82-a1-topic'
+QID_PATTERN = rf"\A[0-9]{{2,}}-(?:{artifact_core.ARTIFACT_ID_PATTERN})-a[0-9]+-[A-Za-z0-9._-]{{1,40}}\Z"
+QID_RE = re.compile(QID_PATTERN, re.ASCII)
 
 QUESTION_SCHEMA = "aw.question/v1"
 ANSWER_SCHEMA = "aw.answer/v1"

@@ -25,7 +25,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Dual-format runner companions, question inbox, and partition
 
-- [ ] E-01 Update `agent_workflows/work_cmd.py`, `agent_workflows/agy_run.py`, and `agent_workflows/partition.py` to use `artifact_core` dual-format helpers (spec `2aqq1c` R1, R4.1, R5.1-R5.3, AC-1, AC-2):
+- [x] E-01 Update `agent_workflows/work_cmd.py`, `agent_workflows/agy_run.py`, and `agent_workflows/partition.py` to use `artifact_core` dual-format helpers (spec `2aqq1c` R1, R4.1, R5.1-R5.3, AC-1, AC-2):
   - `agent_workflows/work_cmd.py`: switch `_core.is_valid_id6` / `_core.ID6_RE.match` in `work_cmd.py::_plan_id6_from_state:219,223`, `work_cmd.py::_read_plan_state:262`, `work_cmd.py::_trailers_from_args:896` (keep exact unstripped `AW_ITEM_ID6` validation with no lookup normalization so canonical `43bim-tox82` and `99mu2h` emit `AW-Item` trailers while uppercase, compact, non-ASCII, and newline-bearing values warn on stderr and omit the trailer), and `work_cmd.py::_default_commit_message:953,961` to `_core.is_valid_artifact_id`.
   - `agent_workflows/agy_run.py` (keeping function-local `from agent_workflows import artifact_core as _core` imports per the module convention at lines 340, 422, 443):
     - Replace `len(value) == 6 and value.isalnum() and value.lower() == value` in `agy_run.py::_is_id6:374` with `_core.is_valid_artifact_id(value)`.
@@ -35,24 +35,24 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - `agent_workflows/partition.py`: switch `_core.is_valid_id6` in `partition.py::_read_plan_state:132,142` to `_core.is_valid_artifact_id`.
   - Depends on: none
   - Expected outcome: `aw work` (including `AW_ITEM_ID6` trailers and default commit messages), `agy_run` (`_is_id6`, `resolve_ipd`, `resolve_spec`, `stable_id_from_filename`), and `aw partition` (`_read_plan_state`) resolve `43bim-tox82` (plus compact/uppercase `43BIMTOX82` and ASCII-space-padded lookups in `agy_run.resolve_ipd` and `resolve_spec`) and legacy `id6` plans cleanly while rejecting malformed or newline-bearing IDs.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Update `agent_workflows/review_sequence.py` and `agent_workflows/question_inbox.py` to support both canonical artifact ID forms in plan-filename extraction and question IDs (spec `2aqq1c` R1, R4.3, R5.1-R5.3, AC-1, AC-2):
+- [x] E-02 Update `agent_workflows/review_sequence.py` and `agent_workflows/question_inbox.py` to support both canonical artifact ID forms in plan-filename extraction and question IDs (spec `2aqq1c` R1, R4.3, R5.1-R5.3, AC-1, AC-2):
   - `agent_workflows/review_sequence.py`: import `artifact_core` and `artifact_naming` in the `from agent_workflows import (...)` block (lines 24-32); in `review_sequence.py::check_S5:538-541`, replace `re.search(r"-([a-z0-9]{6})-", plan_path.name)` by trying `artifact_naming.identity_parts(plan_path.name)` first (using `parts[3]`) and falling back for non-clustered filenames to `re.search(rf"-({artifact_core.ID10_PATTERN})-", plan_path.name, re.ASCII) or re.search(rf"-({artifact_core.ID6_PATTERN})-", plan_path.name, re.ASCII)` so `43bim-tox82` is extracted whole instead of truncated at its internal hyphen or shadowed by an earlier 6-letter segment.
   - `agent_workflows/question_inbox.py`: import `artifact_core` at module level beside `set_records` (line 22); update `question_inbox.py::QID_PATTERN:26` from `r"^[0-9]{2,}-[a-z0-9]{6}-a[0-9]+-[A-Za-z0-9._-]{1,40}$"` to `rf"\A[0-9]{{2,}}-(?:{artifact_core.ARTIFACT_ID_PATTERN})-a[0-9]+-[A-Za-z0-9._-]{{1,40}}\Z"` (with doubled braces `{{2,}}` and `{{1,40}}` so Python formats literal regex quantifiers) and compile `question_inbox.py::QID_RE:27` as `re.compile(QID_PATTERN, re.ASCII)`, closing the `$` trailing-newline gap and enforcing ASCII matching while accepting both `01-99mu2h-a1-slug` and `01-43bim-tox82-a1-slug` and rejecting malformed IDs (`01-03bim-tox82-a1-slug`, `01-43lim-tox82-a1-slug`, `01-43BIM-TOX82-a1-slug`, `01-43bimtox82-a1-slug`, trailing newlines, and non-ASCII digits).
   - Depends on: none
   - Expected outcome: Plan-ID extraction in `review_sequence.check_S5` and question-ID validation in `question_inbox` (`QID_PATTERN`, `QID_RE`, `is_valid_qid`, `write_question`, `write_answer`) handle both `43bim-tox82` and `99mu2h` cleanly while rejecting malformed, non-ASCII, or newline-bearing QIDs.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Add behavioral core tests in `tests/test_artifact_id_runner_companions.py` (`pytestmark = pytest.mark.core`, fast in-process, zero `inspect`/`ast` checks per `GUIDING_PRINCIPLES.md` P16) covering `43bim-tox82` and legacy `id6` across `work_cmd` (`_plan_id6_from_state`, `_read_plan_state`, `_trailers_from_args` accepting canonical forms and rejecting uppercase/compact/newline-bearing `AW_ITEM_ID6`, and `_default_commit_message`), `agy_run` (`_is_id6` canonical accept/reject, `resolve_ipd` and `resolve_spec` canonical and compact/uppercase `43BIMTOX82` / ` 43bim-tox82\t` lookups plus malformed/newline rejection and preserved non-ID substring matching, and `stable_id_from_filename` on `43bim-tox82`), `partition._read_plan_state`, `review_sequence.check_S5` on both a clustered `43bim-tox82` plan filename and a non-clustered filename with a preceding 6-letter segment (`draft-custom-43bim-tox82-notes.ipd.md`), and `question_inbox` (`is_valid_qid`, `resolve_question_path`, `write_question`, and `write_answer` for valid `01-43bim-tox82-a1-topic` and `01-99mu2h-a1-topic`; rejected `01-03bim-tox82-a1-topic`, `01-43lim-tox82-a1-topic`, `01-43BIM-TOX82-a1-topic`, `01-43bimtox82-a1-topic`, trailing newlines, path traversal, and non-ASCII digits) (spec `2aqq1c` R1, R4.1, R4.3, R5.1-R5.3, AC-1, AC-2).
+- [x] E-03 Add behavioral core tests in `tests/test_artifact_id_runner_companions.py` (`pytestmark = pytest.mark.core`, fast in-process, zero `inspect`/`ast` checks per `GUIDING_PRINCIPLES.md` P16) covering `43bim-tox82` and legacy `id6` across `work_cmd` (`_plan_id6_from_state`, `_read_plan_state`, `_trailers_from_args` accepting canonical forms and rejecting uppercase/compact/newline-bearing `AW_ITEM_ID6`, and `_default_commit_message`), `agy_run` (`_is_id6` canonical accept/reject, `resolve_ipd` and `resolve_spec` canonical and compact/uppercase `43BIMTOX82` / ` 43bim-tox82\t` lookups plus malformed/newline rejection and preserved non-ID substring matching, and `stable_id_from_filename` on `43bim-tox82`), `partition._read_plan_state`, `review_sequence.check_S5` on both a clustered `43bim-tox82` plan filename and a non-clustered filename with a preceding 6-letter segment (`draft-custom-43bim-tox82-notes.ipd.md`), and `question_inbox` (`is_valid_qid`, `resolve_question_path`, `write_question`, and `write_answer` for valid `01-43bim-tox82-a1-topic` and `01-99mu2h-a1-topic`; rejected `01-03bim-tox82-a1-topic`, `01-43lim-tox82-a1-topic`, `01-43BIM-TOX82-a1-topic`, `01-43bimtox82-a1-topic`, trailing newlines, path traversal, and non-ASCII digits) (spec `2aqq1c` R1, R4.1, R4.3, R5.1-R5.3, AC-1, AC-2).
   - Depends on: E-01, E-02
   - Expected outcome: All tests in `tests/test_artifact_id_runner_companions.py` pass deterministically under the `core` tier.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Run static, leak, targeted pytest, and full core-suite verification across the declared work `scope_paths`: `ruff check` and `ruff format --check` on the 6 work files, `python3 -m mypy agent_workflows`, `aw check-local-leaks`, the targeted pytest suite in `## Required tests / validation`, and bare `python3 -m pytest` (spec `2aqq1c` AC-1, AC-2).
+- [x] E-04 Run static, leak, targeted pytest, and full core-suite verification across the declared work `scope_paths`: `ruff check` and `ruff format --check` on the 6 work files, `python3 -m mypy agent_workflows`, `aw check-local-leaks`, the targeted pytest suite in `## Required tests / validation`, and bare `python3 -m pytest` (spec `2aqq1c` AC-1, AC-2).
   - Depends on: E-03
   - Expected outcome: Static checks, leak checks, targeted companion/inbox/partition tests, and the core pytest suite pass cleanly.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -125,25 +125,48 @@ None blocking.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result (which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste passing output from `python3 -m pytest -v tests/test_partition.py tests/test_commit_default_message.py tests/test_commit_run_trailers_env.py tests/test_agy_run.py tests/test_agy_run_resolve_ipd_recursive.py tests/test_agy_run_resolve_spec_recursive.py` plus the `E-01` test nodes in `tests/test_artifact_id_runner_companions.py`, proving `work_cmd` (`_plan_id6_from_state`, `_read_plan_state`, `_trailers_from_args` emitting `AW-Item: 43bim-tox82` and `AW-Item: 99mu2h` while warning and omitting on `43BIM-TOX82`, `43bimtox82`, and `43bim-tox82\n`, and `_default_commit_message` emitting `work(43bim-tox82): ...`), `agy_run` (`_is_id6` canonical accept/reject, `resolve_ipd` and `resolve_spec` resolving `43bim-tox82`, `43BIMTOX82`, ` 43bim-tox82\t`, and `99mu2h` while rejecting `03bim-tox82`, `43lim-tox82`, and `43bim-tox82\n` and preserving non-ID substring lookups, and `stable_id_from_filename` returning `43bim-tox82`), and `partition._read_plan_state` accept `43bim-tox82` and legacy `id6` while rejecting malformed or newline-bearing tokens (spec `2aqq1c` R1, R4.1, R5.1-R5.3, AC-1, AC-2).
   - Observed evidence:
-  - Result: pending
+    ```text
+    python3 -m pytest -v tests/test_partition.py tests/test_commit_default_message.py tests/test_commit_run_trailers_env.py tests/test_agy_run.py tests/test_agy_run_resolve_ipd_recursive.py tests/test_agy_run_resolve_spec_recursive.py tests/test_artifact_id_runner_companions.py -k "not TestE02"
+    6 workers [154 items] -> 154 passed in 4.76s (0 unlisted slow tests)
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste passing output from `python3 -m pytest -v tests/test_question_inbox.py tests/test_review_sequence.py` plus the `E-02` test nodes in `tests/test_artifact_id_runner_companions.py`, proving `review_sequence.check_S5` extracts `43bim-tox82` from both `20261204-artifact-ids-11-43bim-tox82-sample.ipd.md` and `draft-custom-43bim-tox82-notes.ipd.md` (and legacy `99mu2h`) without truncation or shadowing, and `question_inbox` (`is_valid_qid`, `resolve_question_path`, `write_question`, `write_answer`) accepts `01-43bim-tox82-a1-topic` and `01-99mu2h-a1-topic` while rejecting `01-03bim-tox82-a1-topic`, `01-43lim-tox82-a1-topic`, `01-43BIM-TOX82-a1-topic`, `01-43bimtox82-a1-topic`, `01-43bim-tox82-a1-topic\n`, path traversal, and non-ASCII digits (spec `2aqq1c` R1, R4.3, R5.1-R5.3, AC-1, AC-2).
   - Observed evidence:
-  - Result: pending
+    ```text
+    python3 -m pytest -v tests/test_question_inbox.py tests/test_review_sequence.py tests/test_artifact_id_runner_companions.py -k "not TestE01"
+    6 workers [40 items] -> 40 passed in 2.91s (0 unlisted slow tests)
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste `python3 -m pytest -v tests/test_artifact_id_runner_companions.py` showing every test node PASSED (0 failed) under `@pytest.mark.core` (spec `2aqq1c` AC-1, AC-2), and `rg -n "^(import|from) (inspect|ast)\b" tests/test_artifact_id_runner_companions.py` returning exit 1.
   - Observed evidence:
-  - Result: pending
+    ```text
+    python3 -m pytest -vv tests/test_artifact_id_runner_companions.py
+    6 workers [56 items] -> 56 passed in 1.82s (all 56 nodes PASSED under pytestmark = pytest.mark.core; 0 failed)
+    rg -n "^(import|from) (inspect|ast)\b" tests/test_artifact_id_runner_companions.py -> rg_exit=1 (no matches)
+    ```
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste passing output of `ruff check` and `ruff format --check` on all 6 work files, `python3 -m mypy agent_workflows`, `aw check-local-leaks`, the targeted pytest pass, and the summary line of bare `python3 -m pytest` (spec `2aqq1c` AC-1, AC-2).
   - Observed evidence:
-  - Result: pending
+    ```text
+    pre-commit run ruff --files agent_workflows/work_cmd.py agent_workflows/agy_run.py agent_workflows/review_sequence.py agent_workflows/question_inbox.py agent_workflows/partition.py tests/test_artifact_id_runner_companions.py -> ruff: Passed
+    pre-commit run ruff-format --files agent_workflows/work_cmd.py agent_workflows/agy_run.py agent_workflows/review_sequence.py agent_workflows/question_inbox.py agent_workflows/partition.py tests/test_artifact_id_runner_companions.py -> ruff-format: Passed
+    ruff check --isolated --select E4,E7,E9,F agent_workflows/work_cmd.py agent_workflows/agy_run.py agent_workflows/review_sequence.py agent_workflows/question_inbox.py agent_workflows/partition.py tests/test_artifact_id_runner_companions.py -> All checks passed!
+    ruff format --check agent_workflows/work_cmd.py agent_workflows/agy_run.py agent_workflows/review_sequence.py agent_workflows/question_inbox.py agent_workflows/partition.py tests/test_artifact_id_runner_companions.py -> 6 files already formatted
+    python3 -m mypy agent_workflows -> Success: no issues found in 236 source files
+    aw check-local-leaks -> No local leaks found. 11333 files checked.
+    python3 -m pytest -v tests/test_artifact_id_runner_companions.py tests/test_question_inbox.py tests/test_partition.py tests/test_commit_default_message.py tests/test_commit_run_trailers_env.py tests/test_agy_run.py tests/test_agy_run_resolve_ipd_recursive.py tests/test_agy_run_resolve_spec_recursive.py tests/test_review_sequence.py -> 194 passed in 5.23s
+    aw suite (bare core pytest) -> 3695 passed, 1 skipped, 11 warnings in 74.77s (0:01:14)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 

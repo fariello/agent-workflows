@@ -216,11 +216,11 @@ def _plan_id6_from_state(st) -> Optional[str]:
     if (
         not getattr(st, "id_derived", False)
         and getattr(st, "id6", None)
-        and _core.is_valid_id6(st.id6)
+        and _core.is_valid_artifact_id(st.id6)
     ):
         return str(st.id6)
     loose_id = getattr(st, "loose_id", None)
-    if loose_id and _core.is_valid_id6(str(loose_id)):
+    if loose_id and _core.is_valid_artifact_id(str(loose_id)):
         return str(loose_id)
     return None
 
@@ -259,7 +259,7 @@ def _read_plan_state(repo_root: Path, plan_path: Path, text: Optional[str] = Non
                 if canonical_stored:
                     parts = _an.identity_parts(resolved.name)
                     cand_id6 = parts[3] if (parts and parts[3]) else None
-                    if cand_id6 and _core.is_valid_id6(cand_id6):
+                    if cand_id6 and _core.is_valid_artifact_id(cand_id6):
                         try:
                             if (
                                 _am.resolve(cand_id6, project_context=ctx)
@@ -893,7 +893,7 @@ def _trailers_from_args(args: argparse.Namespace) -> List[str]:
     valid_item_id6: Optional[str] = None
     raw_item_id6 = os.environ.get(_gch.ITEM_ID6_ENV)
     if raw_item_id6 is not None and raw_item_id6.strip():
-        if _core.ID6_RE.match(raw_item_id6):
+        if _core.is_valid_artifact_id(raw_item_id6):
             valid_item_id6 = raw_item_id6
         else:
             sys.stderr.write(
@@ -950,7 +950,7 @@ def _default_commit_message(plan_text: str, plan_rel: str, *, state=None) -> str
             st = None
 
     id6 = _plan_id6_from_state(st)
-    if not (id6 and _core.is_valid_id6(id6)):
+    if not (id6 and _core.is_valid_artifact_id(id6)):
         id6 = None
         try:
             from agent_workflows import artifact_naming as _an
@@ -958,7 +958,7 @@ def _default_commit_message(plan_text: str, plan_rel: str, *, state=None) -> str
             m_prefix = _an.parse_clustered_prefix(Path(plan_rel).name)
             if m_prefix:
                 cand = m_prefix.group("id6")
-                if cand and _core.is_valid_id6(cand):
+                if cand and _core.is_valid_artifact_id(cand):
                     id6 = cand
         except Exception:
             id6 = None

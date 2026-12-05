@@ -129,7 +129,7 @@ def _read_plan_state(
     from agent_workflows import artifact_meta as _meta
     from agent_workflows import project_context as _pc
 
-    id6 = item_id if (item_id and _core.is_valid_id6(item_id)) else None
+    id6 = item_id if (item_id and _core.is_valid_artifact_id(item_id)) else None
     if id6 is None:
         text = head_text
         if text is None and plan_path.is_file():
@@ -139,7 +139,7 @@ def _read_plan_state(
                 text = ""
         if text:
             cand_id = _meta.read_mirror_id6(text)
-            if cand_id and _core.is_valid_id6(cand_id):
+            if cand_id and _core.is_valid_artifact_id(cand_id):
                 id6 = cand_id
     if not id6:
         return None

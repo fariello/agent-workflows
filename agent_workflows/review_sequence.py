@@ -22,7 +22,9 @@ from pathlib import Path
 from typing import Any, Mapping, NamedTuple, Sequence
 
 from agent_workflows import (
+    artifact_core,
     artifact_meta,
+    artifact_naming,
     check_engine,
     ipd_lint,
     ipd_schema,
@@ -536,9 +538,17 @@ def check_S5(
         ):
             plan_id6 = str(state_after.id6).strip() or None
         if not plan_id6 and plan_path is not None:
-            m = re.search(r"-([a-z0-9]{6})-", plan_path.name)
-            if m:
-                plan_id6 = m.group(1)
+            parts = artifact_naming.identity_parts(plan_path.name)
+            if parts is not None:
+                plan_id6 = parts[3]
+            else:
+                m = re.search(
+                    rf"-({artifact_core.ID10_PATTERN})-", plan_path.name, re.ASCII
+                ) or re.search(
+                    rf"-({artifact_core.ID6_PATTERN})-", plan_path.name, re.ASCII
+                )
+                if m:
+                    plan_id6 = m.group(1)
         if not plan_id6:
             plan_id6 = artifact_meta.read_mirror_id6(plan_text_after or "")
         if not plan_id6:

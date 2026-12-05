@@ -370,7 +370,9 @@ def _candidate_plans(root: Path, states: Iterable[str]) -> list[Path]:
 
 
 def _is_id6(value: str) -> bool:
-    return len(value) == 6 and value.isalnum() and value.lower() == value
+    from agent_workflows import artifact_core as _core
+
+    return _core.is_valid_artifact_id(value)
 
 
 def resolve_ipd(root: Path, value: str, states: Iterable[str]) -> Path:
@@ -404,13 +406,17 @@ def resolve_ipd(root: Path, value: str, states: Iterable[str]) -> Path:
 
     # Backlog mlcbk9: Matching branches, error messages, and direct.is_file()
     # are preserved unchanged. Ambiguity rendering uses root.resolve().
+    from agent_workflows import artifact_core as _core
+
     candidates = _candidate_plans(root, states)
     if value.endswith(".md") or "/" in value or "\\" in value:
         matches = [p for p in candidates if p.name == supplied.name]
-    elif _is_id6(value):
-        matches = [p for p in candidates if f"-{value}-" in p.name]
     else:
-        matches = [p for p in candidates if p.name == value]
+        norm_id = _core.normalize_artifact_id_lookup(value)
+        if norm_id is not None:
+            matches = [p for p in candidates if f"-{norm_id}-" in p.name]
+        else:
+            matches = [p for p in candidates if p.name == value]
 
     if not matches:
         state_text = ", ".join(states)
@@ -418,8 +424,6 @@ def resolve_ipd(root: Path, value: str, states: Iterable[str]) -> Path:
             f"No IPD matching {value!r} found in plan states: {state_text}."
         )
     if len(matches) > 1:
-        from agent_workflows import artifact_core as _core
-
         rendered = "\n".join(
             f"  - {_core.repo_relative_posix(p, root)}" for p in matches
         )
@@ -454,7 +458,17 @@ def resolve_spec(root: Path, value: str) -> Path:
         }
     )
 
-    matches = [p for p in candidates if p.name == supplied.name or value in p.name]
+    from agent_workflows import artifact_core as _core
+
+    norm_id = _core.normalize_artifact_id_lookup(value)
+    if norm_id is not None:
+        matches = [
+            p
+            for p in candidates
+            if p.name == supplied.name or f"-{norm_id}-" in p.name or value in p.name
+        ]
+    else:
+        matches = [p for p in candidates if p.name == supplied.name or value in p.name]
     if not matches:
         raise ScriptError(f"No specification matching {value!r} found.")
     if len(matches) > 1:
@@ -479,7 +493,7 @@ def stable_id_from_filename(path: Path) -> str:
 
     parts = _naming.identity_parts(path.name)
     if parts is None:
-        raise ScriptError(f"Cannot determine six-character plan ID from {path.name}.")
+        raise ScriptError(f"Cannot determine artifact ID from {path.name}.")
     return parts[3]
 
 
