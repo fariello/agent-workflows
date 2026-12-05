@@ -128,16 +128,22 @@ TYPE_FACET = {
 # trailing-hyphen slug were valid here and invalid to `aw ipd lint`. They were renamed in the same
 # change, and `artifact_core.kebab_slug` now prevents a cut from producing one.
 _CLUSTERED_RE = re.compile(
-    r"\A(?P<date>\d{8})-(?P<set>[a-z0-9]+(?:-[a-z0-9]+)*?)-(?P<nn>\d{2,3})-(?P<id6>[0-9a-z]{6})-(?P<slug>[a-z0-9]+(?:-[a-z0-9]+)*)"
-    r"(?:\.(?P<type>" + _FACET_ALT + r"))?\.md\Z"
+    r"\A(?P<date>\d{8})-(?P<set>[a-z0-9]+(?:-[a-z0-9]+)*?)-(?P<nn>\d{2,3})-(?P<id6>"
+    + _core.ARTIFACT_ID_PATTERN
+    + r")-(?P<slug>[a-z0-9]+(?:-[a-z0-9]+)*)"
+    r"(?:\.(?P<type>" + _FACET_ALT + r"))?\.md\Z",
+    re.ASCII,
 )
 
 # The PERMISSIVE uniform form used ONLY by the rename builder: an OPEN facet `[a-z0-9.-]+`. This
 # preserves the pre-refactor `artifact_rename._UNIFORM_RE` acceptance (a name with an arbitrary
 # facet still renames). The canonical clustered grammar above stays CLOSED.
 _UNIFORM_RE = re.compile(
-    r"\A(?P<date>\d{8})-(?P<set>[a-z0-9-]+?)-(?P<nn>\d{2,3})-(?P<id6>[0-9a-z]{6})-(?P<slug>[a-z0-9-]+)"
-    r"(?:\.(?P<facet>[a-z0-9.-]+))?\.md\Z"
+    r"\A(?P<date>\d{8})-(?P<set>[a-z0-9-]+?)-(?P<nn>\d{2,3})-(?P<id6>"
+    + _core.ARTIFACT_ID_PATTERN
+    + r")-(?P<slug>[a-z0-9-]+)"
+    r"(?:\.(?P<facet>[a-z0-9.-]+))?\.md\Z",
+    re.ASCII,
 )
 
 # The legacy timestamp form: YYYYMMDD-HHMM-NN-<slug>[.<facet>].md (open facet, as artifact_rename).
@@ -168,7 +174,10 @@ _DATED_SLUG_FACET_RE = re.compile(
 # grammar is this core followed by its own `.<model>.<kind>.md` facets; research re-exports THIS so
 # the core is defined once here and the `.<model>.<kind>` assembly stays in research_contract.
 _CORE_RE = re.compile(
-    r"\A(?P<date>\d{8})-(?P<set>[a-z0-9-]+?)-(?P<nn>\d{2,3})-(?P<id6>[0-9a-z]{6})-(?P<slug>[a-z0-9-]+)\Z"
+    r"\A(?P<date>\d{8})-(?P<set>[a-z0-9-]+?)-(?P<nn>\d{2,3})-(?P<id6>"
+    + _core.ARTIFACT_ID_PATTERN
+    + r")-(?P<slug>[a-z0-9-]+)\Z",
+    re.ASCII,
 )
 
 # The clustered IDENTITY PREFIX: `YYYYMMDD-<set-id>-<NN>-<id6>-`, anchored at the START only, with no
@@ -186,7 +195,10 @@ _CORE_RE = re.compile(
 # `20260101-foo-12-abc123-bar-01-def456-slug` as set `foo-12-abc123-bar` / order `01`, disagreeing
 # with this module's own canonical reading of set `foo` / order `12`.
 _CLUSTERED_PREFIX_RE = re.compile(
-    r"\A(?P<date>\d{8})-(?P<set>[a-z0-9-]+?)-(?P<nn>\d{2,3})-(?P<id6>[0-9a-z]{6})-"
+    r"\A(?P<date>\d{8})-(?P<set>[a-z0-9-]+?)-(?P<nn>\d{2,3})-(?P<id6>"
+    + _core.ARTIFACT_ID_PATTERN
+    + r")-",
+    re.ASCII,
 )
 
 
@@ -317,7 +329,10 @@ def identity_parts(name: str) -> Optional[Tuple[str, str, str, str]]:
 #: The identity with NO slug: `YYYYMMDD-<set>-<NN>-<id6>` followed by a facet or the end (a display
 #: surface is handed such stems, and a short record name may omit the slug).
 _IDENTITY_NO_SLUG_RE = re.compile(
-    r"\A(?P<date>\d{8})-(?P<set>[a-z0-9-]+?)-(?P<nn>\d{2,3})-(?P<id6>[0-9a-z]{6})(?=\.|\Z)"
+    r"\A(?P<date>\d{8})-(?P<set>[a-z0-9-]+?)-(?P<nn>\d{2,3})-(?P<id6>"
+    + _core.ARTIFACT_ID_PATTERN
+    + r")(?=\.|\Z)",
+    re.ASCII,
 )
 
 

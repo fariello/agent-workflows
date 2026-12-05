@@ -521,7 +521,7 @@ def _read_id(text: str) -> str | None:
     # bullet strict reader requires exact 6-char id6 matching the whole value.
     if _is_yaml_front_matter(region) and st.loose_id is None and "id" in st.fields:
         return st.id6
-    if _core.ID6_RE.fullmatch(st.id6) and st.fields.get("id") == st.id6:
+    if _core.is_valid_artifact_id(st.id6) and st.fields.get("id") == st.id6:
         return st.id6
     return None
 
@@ -1288,7 +1288,7 @@ def resolve(
     the kind-aware ambiguity policy (E-07).
     """
 
-    tok = (selector or "").strip()
+    tok = (selector or "").strip(" \t")
     if not tok:
         return Resolution([], None, None, selector)
 
@@ -1352,7 +1352,8 @@ def resolve(
             resolved_path = resolve_path_selector(repo_root, tok)
             return [resolved_path] if resolved_path is not None else []
         if kind == MATCH_ID6:
-            if not _core.ID6_RE.match(tok):
+            norm_id = _core.normalize_artifact_id_lookup(selector)
+            if norm_id is None:
                 return []
             if _SCAN_CACHE is not None:
                 key = _scan_key(repo_root, record_type)
@@ -1364,8 +1365,8 @@ def resolve(
                         if rid:
                             index.setdefault(rid, []).append(p)
                     _SCAN_ID_INDEX[key] = index
-                return list(index.get(tok, []))
-            return [p for p, st in _states() if _state_id_for_resolve(st) == tok]
+                return list(index.get(norm_id, []))
+            return [p for p, st in _states() if _state_id_for_resolve(st) == norm_id]
         if kind == MATCH_SETID:
             return [p for p, st in _states() if _state_set_for_resolve(st) == tok]
         if kind == MATCH_STATUS:
@@ -1431,7 +1432,7 @@ def declares_id6(path: Path, id6: str) -> bool:
     Returns False (never raises) for an unreadable file.
     """
 
-    if not id6 or not _core.ID6_RE.match(id6):
+    if not id6 or not _core.is_valid_artifact_id(id6):
         return False
     try:
         text = path.read_text(encoding="utf-8", errors="replace")
@@ -1481,7 +1482,7 @@ def filename_slot_id6(path: Path) -> Optional[str]:
     if m is None:
         return None
     slot = m.groupdict().get("id6")
-    if not slot or not _core.ID6_RE.match(slot):
+    if not slot or not _core.is_valid_artifact_id(slot):
         return None
     if not _HAS_DIGIT_RE.search(slot):
         return None
@@ -1603,7 +1604,7 @@ def _fields_reference_id6(fields: Any, id6: str) -> bool:
 def _declares_typed_subject(path: Path, id6: str) -> bool:
     """True iff the file (or its companion metadata log) names ``id6`` through a TYPED reference field."""
 
-    if not id6 or not _core.ID6_RE.fullmatch(id6):
+    if not id6 or not _core.is_valid_artifact_id(id6):
         return False
     try:
         text = path.read_text(encoding="utf-8", errors="replace")
@@ -1986,16 +1987,17 @@ def _resolve_token_sqlite(
                 next_rem.append(rt)
         remaining_rts = next_rem
 
-    # 1. id6 (only when token matches ID6_RE)
-    if remaining_rts and _core.ID6_RE.match(tok):
+    # 1. id6 (accepts canonical id10/id6 and explicit compact/uppercase lookups)
+    norm_id = _core.normalize_artifact_id_lookup(tok) if remaining_rts else None
+    if remaining_rts and norm_id is not None:
         rem_meta_types = [_META_TYPE_FOR_RECORD[rt] for rt in remaining_rts]
         rem_meta_set = set(rem_meta_types)
-        qres = _meta.query(project_context=ctx, id6=tok, types=rem_meta_types)
+        qres = _meta.query(project_context=ctx, id6=norm_id, types=rem_meta_types)
         hits_by_rt: Dict[str, List[Tuple[str, Optional[str]]]] = {}
         for st in qres.rows:
             if st.type not in rem_meta_set or not getattr(st, "valid", 1):
                 continue
-            if _state_id_for_resolve(st) != tok:
+            if _state_id_for_resolve(st) != norm_id:
                 continue
             rel_p = _stored_path_to_rel_posix(st.path, records_rel_prefix)
             if rel_p is None:
@@ -2149,7 +2151,7 @@ def resolve_tokens_across_types(
     clean_tokens: List[str] = []
     seen_toks: set[str] = set()
     for raw_t in tokens:
-        tok = str(raw_t).strip()
+        tok = str(raw_t).strip(" \t")
         if tok and tok not in seen_toks:
             seen_toks.add(tok)
             clean_tokens.append(tok)

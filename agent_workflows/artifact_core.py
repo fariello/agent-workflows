@@ -45,29 +45,97 @@ if TYPE_CHECKING:
     from agent_workflows.result_types import CommandResult
 
 # --------------------------------------------------------------------------------------
-# Identity: the stable, greppable ``<id6>``
+# Identity: the stable, greppable artifact IDs (`id10` and legacy `id6`; spec 2aqq1c R1)
 # --------------------------------------------------------------------------------------
 
 ID6_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz"  # base36 lowercase
 ID6_LENGTH = 6
 
-# An id token in isolation (a whole string is exactly the id).
-ID6_RE = re.compile(r"\A[0-9a-z]{6}\Z")
+# Unanchored single-source pattern bodies so downstream modules import them instead of
+# duplicating regex literals. ID10_PATTERN matches MNCuVCu-CuVCuMN (M in 1-9, N in 0-9,
+# Cu = lowercase ASCII consonant excluding l, V = lowercase ASCII vowel aeiou).
+ID10_PATTERN = (
+    r"[1-9][0-9][b-df-hj-kmnp-tv-z][aeiou][b-df-hj-kmnp-tv-z]"
+    r"-[b-df-hj-kmnp-tv-z][aeiou][b-df-hj-kmnp-tv-z][1-9][0-9]"
+)
+ID6_PATTERN = r"[0-9a-z]{6}"
+# ID10_PATTERN precedes ID6_PATTERN so dual-format consumers always match the 11-char
+# hyphenated form before the 6-char legacy form.
+ARTIFACT_ID_PATTERN = rf"(?:{ID10_PATTERN}|{ID6_PATTERN})"
+
+# An id token in isolation (exact ASCII whole-string match; \A...\Z rejects trailing newlines).
+ID6_RE = re.compile(rf"\A{ID6_PATTERN}\Z", re.ASCII)
+ID10_RE = re.compile(rf"\A{ID10_PATTERN}\Z", re.ASCII)
+ARTIFACT_ID_RE = re.compile(rf"\A{ARTIFACT_ID_PATTERN}\Z", re.ASCII)
+
 # An id token as a word inside a filename or prose. ``\b`` treats ``-`` as a boundary, so a
 # ``-`` delimited id in ``...-k7m2xq-...`` and a bare ``k7m2xq`` in prose both match.
-ID6_WORD_RE = re.compile(r"\b[0-9a-z]{6}\b")
+ID6_WORD_RE = re.compile(rf"\b{ID6_PATTERN}\b")
+
+# Free-text dual-format extractor: requires the literal hyphen for id10 (so unbroken 10-char
+# hex strings like `43badcab82` never false-match) and uses non-consuming Unicode word-character
+# lookarounds so shared delimiters (`43bim-tox82, 10pev-diw99`), hyphen-delimited filenames, and
+# `PLAN-43bim-tox82` handles match while adjacent ASCII/Unicode word chars (`43bim-tox820`,
+# `43bim-tox82é`) are rejected. Explicit ASCII ranges in ARTIFACT_ID_PATTERN ensure only ASCII
+# characters match inside the ID itself.
+ARTIFACT_ID_WORD_RE = re.compile(rf"(?<!\w){ARTIFACT_ID_PATTERN}(?!\w)")
 
 
 def is_valid_id6(token: str) -> bool:
     """True iff ``token`` is exactly a 6-char base36-lowercase id."""
 
-    return bool(ID6_RE.match(token))
+    return isinstance(token, str) and bool(ID6_RE.match(token))
+
+
+def is_valid_id10(token: str) -> bool:
+    """True iff ``token`` is exactly a canonical ``MNCuVCu-CuVCuMN`` artifact id."""
+
+    return isinstance(token, str) and bool(ID10_RE.match(token))
+
+
+def is_valid_artifact_id(token: str) -> bool:
+    """True iff ``token`` is a canonical ``id10`` or legacy ``id6`` artifact id."""
+
+    return isinstance(token, str) and bool(ARTIFACT_ID_RE.match(token))
+
+
+def normalize_artifact_id_lookup(raw: str) -> Optional[str]:
+    """Normalize an explicit artifact ID lookup to its canonical lowercase form, or ``None``.
+
+    Trims only ASCII space and horizontal tab (never newlines, carriage returns, or non-ASCII
+    whitespace), requires pure ASCII, folds uppercase ASCII to lowercase, inserts ``-`` after
+    index 5 only for 10-character compact spellings without hyphens (e.g. ``43BIMTOX82`` ->
+    ``43bim-tox82``), and validates against :func:`is_valid_artifact_id`.
+    """
+
+    if not isinstance(raw, str):
+        return None
+    cleaned = raw.strip(" \t")
+    if not cleaned or not cleaned.isascii():
+        return None
+    lowered = cleaned.lower()
+    if len(lowered) == 10 and "-" not in lowered:
+        candidate = f"{lowered[:5]}-{lowered[5:]}"
+    else:
+        candidate = lowered
+    return candidate if is_valid_artifact_id(candidate) else None
 
 
 def iter_id6_in_text(text: str) -> List[str]:
     """Return every ``\\b<id6>\\b`` word-boundary match in ``text`` (low-level; matches any 6-token)."""
 
     return ID6_WORD_RE.findall(text)
+
+
+def iter_artifact_ids_in_text(text: str) -> List[str]:
+    """Return every canonical ``id10`` (literal hyphen required) or ``id6`` match in ``text``.
+
+    Matches ``ID10_PATTERN`` before ``ID6_PATTERN`` using non-consuming ``(?<!\\w)`` / ``(?!\\w)``
+    lookarounds so shared delimiters are never consumed and adjacent ASCII or Unicode word
+    characters prevent partial matches.
+    """
+
+    return ARTIFACT_ID_WORD_RE.findall(text)
 
 
 def generate_id6(existing: set, _rng: Optional[Callable[[str], str]] = None) -> str:
@@ -141,6 +209,16 @@ def global_id6s(repo_root) -> set:
         return set(_adopt.repository_id6s(Path(repo_root)))
     except Exception:
         return set()
+
+
+def global_artifact_ids(repo_root) -> set:
+    """Repository-wide conservative superset of all canonical artifact IDs (``id10`` and ``id6``).
+
+    Delegates to :func:`global_id6s` (backed by ``artifact_adopt.repository_id6s``), covering
+    live, terminal, and archived records.
+    """
+
+    return global_id6s(repo_root)
 
 
 def repo_root_of(path) -> Path:

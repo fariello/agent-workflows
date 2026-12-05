@@ -589,7 +589,13 @@ def make_cite_matcher(handle_prefix: str):
     a pure, resolver-free id-handle extractor usable by ``artifact_core.find_dangling_citations``.
     """
 
-    pat = re.compile(r"\b" + re.escape(handle_prefix) + r"-([0-9a-z]{6})\b")
+    pat = re.compile(
+        r"(?<!\w)"
+        + re.escape(handle_prefix)
+        + r"-("
+        + _core.ARTIFACT_ID_PATTERN
+        + r")(?!\w)"
+    )
 
     def _matcher(line: str) -> List[str]:
         return pat.findall(line)

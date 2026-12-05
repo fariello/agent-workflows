@@ -547,10 +547,10 @@ _RFC3339_RE = re.compile(
 
 
 def validate_id6(id6: str) -> None:
-    """Validate id6 strictly with re.fullmatch."""
-    if not isinstance(id6, str) or not _core.ID6_RE.fullmatch(id6):
+    """Validate a canonical artifact ID (id10 or legacy id6) strictly."""
+    if not _core.is_valid_artifact_id(id6):
         raise ValueError(
-            f"invalid id6: {id6!r} (must match ID6_RE with no trailing newline)"
+            f"invalid id6: {id6!r} (must match canonical id10 or id6 with no trailing newline)"
         )
 
 
@@ -1874,7 +1874,7 @@ def replay(
                 raw_s = str(item).strip()
                 if not raw_s:
                     continue
-                id6s = _core.ID6_RE.findall(raw_s)
+                id6s = _core.ARTIFACT_ID_RE.findall(raw_s)
                 if len(id6s) > 1:
                     for p_id6 in id6s:
                         if p_id6 not in seen_raws:
@@ -2385,7 +2385,11 @@ def read_mirror_id6(text: str) -> Optional[str]:
             return str(parsed["id"])
         except ValueError:
             pass
-        m = re.match(r"\A---\r?\nid:\s*([0-9a-z]{6})\s*(?:\r?\n|\Z)", stripped)
+        m = re.match(
+            rf"\A---\r?\nid:[ \t]*({_core.ARTIFACT_ID_PATTERN})[ \t]*(?:\r?\n|\Z)",
+            stripped,
+            re.ASCII,
+        )
         if m:
             return m.group(1)
         return None
@@ -2398,7 +2402,7 @@ def read_mirror_id6(text: str) -> Optional[str]:
         first_line = stripped.splitlines()[0] if stripped.splitlines() else ""
         if _MANAGED_PROMPT_COMMENT_RE.match(first_line):
             cand = _first_token(_parse_metadata_comment(first_line).get("id"))
-            if cand and _core.ID6_RE.fullmatch(cand):
+            if cand and _core.is_valid_artifact_id(cand):
                 return cand
         return None
     return None
@@ -3104,7 +3108,7 @@ def inject_prompt_metadata_id6(
     first = lines[0]
     parsed_fields = _parse_metadata_comment(first)
     existing_id = _first_token(parsed_fields.get("Id"))
-    if existing_id and _core.ID6_RE.fullmatch(existing_id):
+    if existing_id and _core.is_valid_artifact_id(existing_id):
         return text
 
     additions = [f"Id: {id6}"]
@@ -5654,7 +5658,7 @@ def read_text(text: str, *, record_type: Optional[str] = None) -> State:
     legacy_raw_set = _first_set_token(bullets.get("Set"))
 
     raw_l_id = (loose_bullets.get("Id") or "").strip()
-    loose_id = raw_l_id if _core.ID6_RE.fullmatch(raw_l_id) else None
+    loose_id = raw_l_id if _core.is_valid_artifact_id(raw_l_id) else None
     raw_l_st = (loose_bullets.get("Status") or "").strip()
     loose_status = raw_l_st if (raw_l_st and len(raw_l_st.split()) == 1) else None
     raw_l_br = (loose_bullets.get("Blocks-Release") or "").strip()
@@ -5846,7 +5850,7 @@ def read_multiline_bullets(text: str, keys: Sequence[str]) -> List[str]:
 
 
 def read_review_subject_id(text: str) -> Optional[str]:
-    """Return the 6-character subject id declared in a review record's front matter, or None."""
+    """Return the canonical subject artifact ID declared in a review record's front matter, or None."""
     if not text:
         return None
     first_lines = text.lstrip("\ufeff").splitlines()
@@ -5854,11 +5858,11 @@ def read_review_subject_id(text: str) -> Optional[str]:
         try:
             mirror = parse_review_mirror(text)
             subj = str(mirror.get("subject") or "").strip()
-            return subj if _core.ID6_RE.fullmatch(subj) else None
+            return subj if _core.is_valid_artifact_id(subj) else None
         except ValueError:
             return None
     raw = str(read_text(metadata_region(text)).fields.get("subject_id") or "").strip()
-    return raw if _core.ID6_RE.fullmatch(raw) else None
+    return raw if _core.is_valid_artifact_id(raw) else None
 
 
 def neutralize_front_matter_bullets(text: str) -> str:
@@ -6108,7 +6112,7 @@ def last_history_batch(
     if history is not _ORIGINAL_HISTORY or read is not _ORIGINAL_READ:
         out_patched: Dict[str, Tuple[Optional[str], Optional[str]]] = {}
         for id6 in unique_ids:
-            if not isinstance(id6, str) or not _core.ID6_RE.fullmatch(id6):
+            if not _core.is_valid_artifact_id(id6):
                 out_patched[id6] = (None, None)
                 continue
             st_arg = states.get(id6) if states is not None else None
@@ -6137,9 +6141,7 @@ def last_history_batch(
         )
 
         result: Dict[str, Tuple[Optional[str], Optional[str]]] = {}
-        valid_ids = [
-            i for i in unique_ids if isinstance(i, str) and _core.ID6_RE.fullmatch(i)
-        ]
+        valid_ids = [i for i in unique_ids if _core.is_valid_artifact_id(i)]
         for idx in range(0, len(valid_ids), _SQLITE_IN_CHUNK_SIZE):
             chunk = valid_ids[idx : idx + _SQLITE_IN_CHUNK_SIZE]
             placeholders = ", ".join("?" for _ in chunk)
@@ -6214,15 +6216,16 @@ def resolve(
             cache_key=cache_key,
         )
 
-        val = str(path_or_id6).strip()
-        if _core.ID6_RE.fullmatch(val):
+        raw_val = str(path_or_id6)
+        norm_id = _core.normalize_artifact_id_lookup(raw_val)
+        if norm_id is not None:
             row = conn.execute(
-                "SELECT path FROM artifacts WHERE id6 = ?", (val,)
+                "SELECT path FROM artifacts WHERE id6 = ?", (norm_id,)
             ).fetchone()
             return row[0] if row else None
 
         # Path lookup
-        clean = val.replace("\\", "/")
+        clean = raw_val.strip(" \t").replace("\\", "/")
         # Exact path in artifacts
         row = conn.execute(
             "SELECT path FROM artifacts WHERE path = ?", (clean,)
@@ -7414,7 +7417,9 @@ def resolve_mirror_at(
         ).fetchone()
         if cached is not None:
             cid = (
-                cached[0] if (cached[0] and _core.ID6_RE.fullmatch(cached[0])) else None
+                cached[0]
+                if (cached[0] and _core.is_valid_artifact_id(cached[0]))
+                else None
             )
             return cid, cached[1], True
 
@@ -7429,7 +7434,9 @@ def resolve_mirror_at(
         art_type = inferred_type or "ipd"
 
         rt = read_text(text, record_type=art_type)
-        fallback_id = rt.id6 if (rt.id6 and _core.ID6_RE.fullmatch(rt.id6)) else None
+        fallback_id = (
+            rt.id6 if (rt.id6 and _core.is_valid_artifact_id(rt.id6)) else None
+        )
         cand_id = fallback_id or read_mirror_id6(text)
 
         if cand_id is not None:
@@ -7452,7 +7459,9 @@ def resolve_mirror_at(
                         else read_text(text, record_type=eff_type)
                     )
                     fb_id = (
-                        fb.id6 if (fb.id6 and _core.ID6_RE.fullmatch(fb.id6)) else None
+                        fb.id6
+                        if (fb.id6 and _core.is_valid_artifact_id(fb.id6))
+                        else None
                     )
                     return fb_id, fb.status, True
                 _cache_rev_write(
@@ -8447,7 +8456,7 @@ def file_id6(path: Union[str, Path], declared: Optional[str] = None) -> str:
     """The id6 that keys the log of the record at ``path``: ``declared`` when given, else the id its
     in-file mirror declares. Raises ``ValueError`` for a file with neither, which after the cutover
     is an unmigrated or orphan record (spec 4.6)."""
-    if declared and _core.ID6_RE.fullmatch(str(declared)):
+    if declared and _core.is_valid_artifact_id(str(declared)):
         return str(declared)
     try:
         text = Path(path).read_text(encoding="utf-8")

@@ -103,9 +103,15 @@ def resolve_inbox_dir(repo_root: Path) -> Tuple[Path, str]:
 # `20260730-oho30q-01-oho30q-agents-artifact-organization` section 5.8 and emitted by
 # `research_cmd.build_frontmatter`. This is the dialect the likeliest destination actually uses, so
 # a guard written against the bullet form alone would miss the case it meets first.
-_YAML_ID_RE = re.compile(r"(?m)^[ \t]*id:[ \t]*([0-9a-z]{6})[ \t]*$")
-_PROMPT_COMMENT_ID_RE = re.compile(r"(?i)\bId:[ \t]*([0-9a-z]{6})\b")
-_FILENAME_CLUSTERED_ID_RE = re.compile(r"^\d{8}-[a-z0-9-]+-\d{2}-([0-9a-z]{6})-")
+_YAML_ID_RE = re.compile(
+    rf"(?m)^[ \t]*id:[ \t]*({_core.ARTIFACT_ID_PATTERN})[ \t]*$", re.ASCII
+)
+_PROMPT_COMMENT_ID_RE = re.compile(
+    rf"\b(?i:Id):[ \t]*({_core.ARTIFACT_ID_PATTERN})(?!\w)"
+)
+_FILENAME_CLUSTERED_ID_RE = re.compile(
+    rf"\A\d{{8}}-[a-z0-9-]+?-\d{{2,3}}-({_core.ARTIFACT_ID_PATTERN})-", re.ASCII
+)
 _UNINDEXED_SKIP_DIRS = frozenset({"runs", "comms", "reviews", ".data", "meta"})
 
 
@@ -125,7 +131,7 @@ def _iter_body_bullet_id6s(text: str) -> List[str]:
                 if end > pos + 3 and text[end - 1] == "\r":
                     end -= 1
                 val = text[pos + 3 : end].strip(" \t")
-                if _core.ID6_RE.fullmatch(val):
+                if _core.is_valid_artifact_id(val):
                     found.append(val)
         pos = text.find("Id:", pos + 3)
     return found
@@ -213,7 +219,7 @@ def scan_body_identities(text: str) -> BodyIdentities:
     declared = set(bullet) | set(yaml_ids)
     prose = tuple(
         dict.fromkeys(
-            tok for tok in _core.iter_id6_in_text(text) if tok not in declared
+            tok for tok in _core.iter_artifact_ids_in_text(text) if tok not in declared
         )
     )
     return BodyIdentities(
@@ -291,7 +297,7 @@ def repository_id6s(repo_root: Path) -> Set[str]:
             found.add(parsed.id6)
             return
         m_pre = _FILENAME_CLUSTERED_ID_RE.match(name)
-        if m_pre and _core.is_valid_id6(m_pre.group(1)):
+        if m_pre and _core.is_valid_artifact_id(m_pre.group(1)):
             found.add(m_pre.group(1))
 
     # 1. Cached record metadata inventory via artifact_meta.query (D-3), or a lightweight
@@ -310,7 +316,7 @@ def repository_id6s(repo_root: Path) -> Set[str]:
                 if (
                     not getattr(st, "id_derived", False)
                     and st.id6
-                    and _core.is_valid_id6(st.id6)
+                    and _core.is_valid_artifact_id(st.id6)
                 ):
                     found.add(st.id6)
                 if not st.path:
@@ -336,7 +342,7 @@ def repository_id6s(repo_root: Path) -> Set[str]:
                     for entry in os.scandir(meta_dir):
                         if entry.is_file() and entry.name.endswith(".jsonl"):
                             stem = entry.name[:-6]
-                            if _core.is_valid_id6(stem):
+                            if _core.is_valid_artifact_id(stem):
                                 found.add(stem)
                 except OSError:
                     pass
@@ -384,8 +390,8 @@ def repository_id6s(repo_root: Path) -> Set[str]:
                         end_c = head.find("-->")
                         if end_c != -1:
                             m_p = _PROMPT_COMMENT_ID_RE.search(head[:end_c])
-                            if m_p:
-                                found.add(m_p.group(1).lower())
+                            if m_p and _core.is_valid_artifact_id(m_p.group(1)):
+                                found.add(m_p.group(1))
                     for line in head.splitlines():
                         if line.startswith("##"):
                             break
@@ -394,7 +400,7 @@ def repository_id6s(repo_root: Path) -> Set[str]:
                         rest = line[1:].lstrip(" \t")
                         if rest.startswith("Id:") or rest.startswith("id:"):
                             val = rest[3:].strip(" \t`*")
-                            if _core.ID6_RE.fullmatch(val):
+                            if _core.is_valid_artifact_id(val):
                                 found.add(val)
                             break
     except Exception:
