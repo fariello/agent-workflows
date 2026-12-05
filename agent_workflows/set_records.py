@@ -671,12 +671,16 @@ def new_walkthrough(
             "walkthrough-new.bad-order",
             f"{verb}: --order must be a positive integer, got {order!r}",
         )
-    target = (target_id6 or "").strip()
-    if not _core.ID6_RE.fullmatch(target):
+    raw_target = target_id6 or ""
+    norm = _core.normalize_artifact_id_lookup(raw_target)
+    if norm is None:
         return _refuse(
             "walkthrough-new.invalid-target",
-            f"{verb}: invalid --target {target!r}: expected 6 lowercase base36 characters",
+            f"{verb}: invalid --target {raw_target.strip(' \t')!r}: "
+            "expected a canonical artifact ID (for example 43bim-tox82) "
+            "or a legacy 6-character lowercase base36 id6",
         )
+    target = norm
     from agent_workflows import meta_cli as _meta_cli
 
     records_root = _meta_cli.meta_context(repo_root).records_root

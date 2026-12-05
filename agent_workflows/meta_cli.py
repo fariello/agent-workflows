@@ -99,11 +99,13 @@ def resolve_selector(ctx: MetaContext, ref: str) -> List[str]:
     """
     from agent_workflows import artifact_core as _core
 
-    tok = str(ref).strip()
-    if not tok:
+    raw_ref = str(ref)
+    tok = raw_ref.strip(" \t")
+    if not tok or "\n" in tok or "\r" in tok:
         return []
-    if _core.ID6_RE.fullmatch(tok):
-        return [tok] if _meta.resolve(tok, project_context=ctx) else []
+    norm = _core.normalize_artifact_id_lookup(raw_ref)
+    if norm is not None and _meta.resolve(norm, project_context=ctx):
+        return [norm]
 
     # Path forms: normalize to a records-root-relative path (or `@repo/...` for extra roots),
     # then ask `resolve`.
@@ -1808,18 +1810,23 @@ def meta_repair(
     from agent_workflows.migrations.chain import MetadataSchemaError
 
     ctx = meta_context(repo_root)
-    tok = str(id6 or "").strip()
-    if not _core.ID6_RE.fullmatch(tok):
+    raw = str(id6 or "")
+    norm = _core.normalize_artifact_id_lookup(raw)
+    if norm is None:
+        disp = raw.strip(" \t")
         return CommandResult(
             command="meta repair",
             status="cannot-run",
             exit_code=2,
-            summary=f"invalid id6 {tok!r}: expected 6 lowercase base36 characters",
+            summary=(
+                f"invalid id6 {disp!r}: expected a canonical artifact ID "
+                "(for example 43bim-tox82) or a legacy 6-character lowercase base36 id6"
+            ),
             diagnostics=[
                 Diagnostic(
-                    location=tok or "<id6>",
+                    location=_safe(disp) or "<id6>",
                     rule="invalid-id6",
-                    detail=f"invalid id6 {tok!r}",
+                    detail=f"invalid id6 {disp!r}",
                     severity="error",
                 )
             ],
@@ -1829,6 +1836,7 @@ def meta_repair(
             applied=False,
             repo_root=ctx.repo_root,
         )
+    tok = norm
 
     if not _has_any_record_root(ctx):
         return CommandResult(

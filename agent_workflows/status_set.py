@@ -655,6 +655,15 @@ def inventory_all_artifacts(
     return records
 
 
+def _normalize_id_flag(
+    value: str | None, *, sentinels: Sequence[str] = ("-",)
+) -> str | None:
+    """Normalize an explicit non-sentinel ID flag to canonical lowercase form when valid."""
+    if value is None or value in sentinels:
+        return value
+    return _core.normalize_artifact_id_lookup(value) or value
+
+
 def match_selector(
     selector: str,
     all_records: list[ArtifactRecord],
@@ -693,8 +702,8 @@ def match_selector(
     their own post-resolution type check; ``run_set_command``'s ``Type mismatch`` refusal is that
     check, and it is the only guard on this case.
     """
-    tok = selector.strip()
-    if not tok:
+    tok = selector.strip(" \t")
+    if not tok or "\n" in tok or "\r" in tok:
         return []
 
     from agent_workflows import selectors as _sel
@@ -720,8 +729,9 @@ def match_selector(
         cands = [
             r for r in all_records if not target_type or r.record_type == target_type
         ]
-        if _core.ID6_RE.match(tok):
-            id6_matches = [r for r in cands if r.id6 == tok]
+        norm_id = _core.normalize_artifact_id_lookup(selector)
+        if norm_id is not None:
+            id6_matches = [r for r in cands if r.id6 == norm_id]
             if id6_matches:
                 return id6_matches
         set_matches = [r for r in cands if r.set_id == tok]
@@ -1921,7 +1931,7 @@ def _prepare_status_change(
                     ctx = _ce._git_read_at_context(git_root_res, rel_path=rel)
                     head_state = None
                     with _meta.ephemeral_if_uninitialized():
-                        if rec.id6 and _core.ID6_RE.fullmatch(rec.id6):
+                        if rec.id6 and _core.is_valid_artifact_id(rec.id6):
                             res = _meta.read_at(
                                 rec.id6, "HEAD", project_context=ctx, path_hint=rel
                             )
@@ -2160,7 +2170,9 @@ def _prepare_status_change(
                     events.append({"op": "unset", "fields": ["gate_summary"]})
                 events.append({"op": "set", "fields": gate_fields})
 
-    br = getattr(args, "blocks_release", None)
+    br = _normalize_id_flag(
+        getattr(args, "blocks_release", None), sentinels=("-", "next")
+    )
     if br is not None:
         _set("blocks_release", br)
 
@@ -2175,7 +2187,7 @@ def _prepare_status_change(
         if rel_exempt_kind is not None:
             _set("release_exempt_kind", rel_exempt_kind)
 
-    fb = getattr(args, "from_backlog", None)
+    fb = _normalize_id_flag(getattr(args, "from_backlog", None))
     if fb is not None:
         if fb != "-":
             from agent_workflows import backlog as _backlog
@@ -2190,14 +2202,14 @@ def _prepare_status_change(
             current_state.get("blocks_release"),
             repo_root,
             fb,
-            getattr(args, "blocks_release", None),
+            br,
             verb_label=getattr(args, "_verb_label", None) or "aw set",
             quiet=quiet,
         )
         if inherited is not None:
             _set("blocks_release", inherited)
 
-    fs = getattr(args, "from_spec", None)
+    fs = _normalize_id_flag(getattr(args, "from_spec", None))
     if fs is not None:
         if fs != "-":
             from agent_workflows import check_engine as _ce
@@ -3736,7 +3748,9 @@ def run_set_command(
     # FAIL-SAFETY, AND THIS ONE IS THE LESS SAFE ... Do NOT 'harmonize' that guard away to match this
     # function; the difference is a known gap here, not a standard to spread"). The setter takes the
     # safe posture rather than copying the checker's less-safe posture.
-    fb_val = getattr(args, "from_backlog", None)
+    fb_val = _normalize_id_flag(getattr(args, "from_backlog", None))
+    if fb_val is not None:
+        args.from_backlog = fb_val
     if fb_val is not None and fb_val != "-":
         from agent_workflows import backlog as _backlog
 
@@ -3760,7 +3774,9 @@ def run_set_command(
     # union E-04 uses, reached through the shared `check_engine.known_spec_ids` helper rather
     # than a second construction (P8). An EMPTY union skips the refusal so an invisible spec
     # corpus cannot make every write fail.
-    fs_val = getattr(args, "from_spec", None)
+    fs_val = _normalize_id_flag(getattr(args, "from_spec", None))
+    if fs_val is not None:
+        args.from_spec = fs_val
     if fs_val is not None and fs_val != "-":
         from agent_workflows import check_engine as _ce
 
@@ -3771,6 +3787,12 @@ def run_set_command(
                 f"aw set: unresolvable spec id '{fs_val}' (does not resolve to an existing spec)",
             )
             return 2
+
+    br_val = _normalize_id_flag(
+        getattr(args, "blocks_release", None), sentinels=("-", "next")
+    )
+    if br_val is not None:
+        args.blocks_release = br_val
 
     # relexempt ghna7l E-05: validate release exemption flags BEFORE resolving or writing anything
     _rel_exempt_kind = getattr(args, "release_exempt_kind", None)

@@ -166,7 +166,7 @@ def _scan_prompts_with_states(
         st = states.get(p.resolve())
         if st is None:
             st = _am.read_text(p.read_text(encoding="utf-8"), record_type="prompt")
-            id6 = st.id6 if (st.id6 and _core.is_valid_id6(st.id6)) else None
+            id6 = st.id6 if (st.id6 and _core.is_valid_artifact_id(st.id6)) else None
             set_id = st.set_id or None
             order = _state_order(st)
             date = str(

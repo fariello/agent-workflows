@@ -168,7 +168,7 @@ def _existing_id6s(root: Path) -> set:
             continue
         if _meta.has_prompt_metadata_comment(first):
             declared = _meta.read_text(first, record_type="prompt").id6
-            if declared and core.ID6_RE.fullmatch(declared):
+            if declared and core.is_valid_artifact_id(declared):
                 ids.add(declared)
     return ids
 

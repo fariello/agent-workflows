@@ -25,7 +25,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Dual-format prompt, research, set-record, status, and meta CLI readers
 
-- [ ] E-01 Update read, index, and ID-flag lookup sites in `agent_workflows/prompts.py`, `agent_workflows/prompts_index.py`, `agent_workflows/research_cmd.py`, `agent_workflows/research_index.py`, and `agent_workflows/set_records.py` (spec `2aqq1c` R1, R4.1, R4.2, R5.1-R5.3, AC-1, AC-2, AC-8):
+- [x] E-01 Update read, index, and ID-flag lookup sites in `agent_workflows/prompts.py`, `agent_workflows/prompts_index.py`, `agent_workflows/research_cmd.py`, `agent_workflows/research_index.py`, and `agent_workflows/set_records.py` (spec `2aqq1c` R1, R4.1, R4.2, R5.1-R5.3, AC-1, AC-2, AC-8):
   - File-read sites (use strict whole-string `is_valid_artifact_id`, NEVER `normalize_artifact_id_lookup`, so non-canonical in-file IDs such as `43BIM-TOX82`, `43bimtox82`, and `43bim-tox82\n` are rejected):
     - `agent_workflows/prompts.py::_existing_id6s`: switch `core.ID6_RE.fullmatch(declared)` to `core.is_valid_artifact_id(declared)` (leave `run_new` minting for `s2hrcv`).
     - `agent_workflows/prompts_index.py::_scan_prompts_with_states`: switch `_core.is_valid_id6(st.id6)` in the `st is None` fallback branch to `_core.is_valid_artifact_id(st.id6)`.
@@ -37,9 +37,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     - `agent_workflows/set_records.py::new_walkthrough`: replace `target = (target_id6 or "").strip()` + `_core.ID6_RE.fullmatch(target)` with `norm = _core.normalize_artifact_id_lookup(target_id6 or "")` (never bare `.strip()`, so trailing newlines like `"43bim-tox82\n"` are refused), reject `norm is None` with rule `walkthrough-new.invalid-target` and a message naming both accepted canonical artifact ID forms (replacing `"expected 6 lowercase base36 characters"`), and bind `target = norm` before checking `meta/{target}.jsonl` and passing `target_id6=target` to `write_walkthrough` so `target_id` is serialized canonically (leave `write_walkthrough`/`promote_question_to_backlog` minting for `s2hrcv`).
   - Depends on: none
   - Expected outcome: Prompt scanning, research indexing/resolution/`--id` find, research `--consumed-by` canonicalization, and walkthrough `--target` lookup accept canonical `43bim-tox82` (plus compact `43BIMTOX82` at explicit ID-flag boundaries) and legacy `id6` records while rejecting malformed, non-canonical in-file, path-traversal, and newline-bearing IDs.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Update selector, ID-flag, and metadata-repair ID matching in `agent_workflows/status_set.py` and `agent_workflows/meta_cli.py` (spec `2aqq1c` R1, R4.1, R4.2, R5.1-R5.3, AC-1, AC-2, AC-8):
+- [x] E-02 Update selector, ID-flag, and metadata-repair ID matching in `agent_workflows/status_set.py` and `agent_workflows/meta_cli.py` (spec `2aqq1c` R1, R4.1, R4.2, R5.1-R5.3, AC-1, AC-2, AC-8):
   - `agent_workflows/status_set.py::match_selector`: trim only ASCII horizontal whitespace (`tok = selector.strip(" \t")`) and return `[]` if `"\n" in tok or "\r" in tok` (preventing newline-bearing inputs like `"43bim-tox82\n"` from matching either the fast path or `_sel.resolve`); on the fast path, compute `norm_id = _core.normalize_artifact_id_lookup(selector)` and, when `norm_id is not None`, match `[r for r in cands if r.id6 == norm_id]` while preserving BOTH independent `scoped_type` type-narrowing guards (`cands` fast-path filter and `record_types` resolver filter) and passing the unmutated `tok` unchanged to `set_matches` and `_sel.resolve` when `norm_id is None` or `id6_matches` is empty.
   - `agent_workflows/status_set.py::_prepare_status_change`: switch `_core.ID6_RE.fullmatch(rec.id6)` to strict `_core.is_valid_artifact_id(rec.id6)` (never `normalize_artifact_id_lookup`, since `rec.id6` comes from a loaded record).
   - `agent_workflows/status_set.py::run_set_command` and status-change event construction: normalize explicit non-sentinel ID flags (`--from-backlog` when not `"-"`, `--from-spec` when not `"-"`, and `--blocks-release` when not in `("-", "next")`) via `_core.normalize_artifact_id_lookup(val) or val` before pre-write resolution (`backlog.existing_backlog_ids`, `check_engine.known_spec_ids`) and event serialization so compact/uppercase `43BIMTOX82` resolves and serializes canonically as `43bim-tox82` while malformed values still fail existing refusals.
@@ -47,9 +47,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - `agent_workflows/meta_cli.py::meta_repair`: pass `raw = str(id6 or "")` directly to `norm = _core.normalize_artifact_id_lookup(raw)` (never bare `.strip()`, so `"43bim-tox82\n"` is refused); when `norm is None`, return exit 2 with rule `invalid-id6` and summary prefix `"invalid id6 ..."` reworded to name both accepted artifact ID forms (replacing `"expected 6 lowercase base36 characters"`) before touching the filesystem; when `norm` is valid, rebind `tok = norm` before constructing `meta/{tok}.jsonl`, journal paths, `_meta.resolve(tok, ...)`, `_meta.repair(tok, ...)`, and `data["id6"]`.
   - Depends on: E-01
   - Expected outcome: `aw set` (selectors and `--from-backlog`/`--from-spec`/`--blocks-release`), `aw show` (`resolve_selector`), and `aw check meta` / `aw meta repair` accept canonical `43bim-tox82`, compact `43BIMTOX82`, horizontal-space-padded ` 43bim-tox82\t`, and legacy `id6` selectors while rejecting newline-bearing, misplaced-hyphen, and path-traversal inputs and preserving type-narrowing and non-ID fallthrough.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Add behavioral core tests in `tests/test_artifact_id_tree_readers.py` (`pytestmark = pytest.mark.core`, fast in-process, zero `inspect`/`ast` checks per `GUIDING_PRINCIPLES.md` P16) exercising `43bim-tox82`, compact `43BIMTOX82`, legacy `id6`, and malformed-ID rejections across the seven updated modules (spec `2aqq1c` R1, R4.1, R4.2, R5.1-R5.3, AC-1, AC-2, AC-8). Build fixtures in `tmp_path` record trees (and a `tmp_path` git repository where needed); cover at minimum:
+- [x] E-03 Add behavioral core tests in `tests/test_artifact_id_tree_readers.py` (`pytestmark = pytest.mark.core`, fast in-process, zero `inspect`/`ast` checks per `GUIDING_PRINCIPLES.md` P16) exercising `43bim-tox82`, compact `43BIMTOX82`, legacy `id6`, and malformed-ID rejections across the seven updated modules (spec `2aqq1c` R1, R4.1, R4.2, R5.1-R5.3, AC-1, AC-2, AC-8). Build fixtures in `tmp_path` record trees (and a `tmp_path` git repository where needed); cover at minimum:
   - `prompts._existing_id6s`: collects `43bim-tox82` from both clustered filename and leading `<!-- aw-prompt: ... Id: 43bim-tox82 ... -->` comment, and ignores non-canonical `43BIM-TOX82`, `43bimtox82`, and `03bim-tox82` in a prompt comment.
   - `prompts_index._scan_prompts_with_states` and `scan_prompts`: returns `id6 == "43bim-tox82"` on both normal indexed prompts and the `st is None` text-fallback branch (reached via an unindexed prompt or empty cached-state map), and yields `id6 is None` for non-canonical `43BIM-TOX82` in the fallback branch.
   - `research_cmd._resolved_research_id6`, `plan_set_outcome`, and `run_set_outcome`: returns `"43bim-tox82"` from both a parsed research filename and the fallback `requested_id` argument, returns `None` for fallback `43BIM-TOX82` / `43bimtox82` / `"43bim-tox82\n"`, and canonicalizes compact `--consumed-by 43BIMTOX82` to `["43bim-tox82"]` on both preview and `--apply`.
@@ -60,12 +60,12 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Each module also keeps one passing legacy-`id6` case, proving the change is additive (spec `2aqq1c` R5.2).
   - Depends on: E-02
   - Expected outcome: All tests in `tests/test_artifact_id_tree_readers.py` pass deterministically under the `core` tier.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Run static, leak, targeted pytest, and full core-suite verification across the declared work `scope_paths`: `ruff check` and `ruff format --check` on the 8 work files, `python3 -m mypy agent_workflows`, `aw check-local-leaks`, the targeted pytest suite in `## Required tests / validation`, and bare `python3 -m pytest` (spec `2aqq1c` AC-1, AC-2, AC-8).
+- [x] E-04 Run static, leak, targeted pytest, and full core-suite verification across the declared work `scope_paths`: `ruff check` and `ruff format --check` on the 8 work files, `python3 -m mypy agent_workflows`, `aw check-local-leaks`, the targeted pytest suite in `## Required tests / validation`, and bare `python3 -m pytest` (spec `2aqq1c` AC-1, AC-2, AC-8).
   - Depends on: E-03
   - Expected outcome: Static checks, leak checks, targeted prompt/research/walkthrough/status/meta tests, and the core pytest suite pass cleanly.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -126,25 +126,77 @@ None blocking.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result (which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste passing output from `python3 -m pytest -v tests/test_prompts_new.py tests/test_prompts_index.py tests/test_research_cmd_create.py tests/test_research_index.py tests/test_research_index_name_fm_mismatch.py tests/test_reviews_record_walkthrough_new.py tests/test_walkthrough_id6.py` plus test nodes in `tests/test_artifact_id_tree_readers.py` proving `prompts._existing_id6s`, `prompts_index._scan_prompts_with_states` (including the `st is None` fallback branch), `research_cmd._resolved_research_id6` / `_outcome_update_fields` / `run_set_outcome`, `research_index._state_to_frontmatter` / `query` / `run_find --id`, and `set_records.new_walkthrough --target` accept `43bim-tox82` (and compact `43BIMTOX82` at explicit ID-flag boundaries, serialized canonically) and legacy `id6` while rejecting malformed, non-canonical in-file, path-traversal, and newline-bearing IDs (spec `2aqq1c` R1, R4.1, R4.2, R5.1-R5.3, AC-1, AC-2, AC-8).
   - Observed evidence:
-  - Result: pending
+    ```text
+    python3 -m pytest -v tests/test_prompts_new.py tests/test_prompts_index.py tests/test_research_cmd_create.py tests/test_research_index.py tests/test_research_index_name_fm_mismatch.py tests/test_reviews_record_walkthrough_new.py tests/test_walkthrough_id6.py:
+    128 passed in 7.66s (0 unlisted slow tests)
 
-- [ ] V-02 validates E-02
+    python3 -m pytest -vv tests/test_artifact_id_tree_readers.py (E-01 nodes):
+    PASSED tests/test_artifact_id_tree_readers.py::test_prompts_existing_id6s_accepts_canonical_id10_and_legacy_id6_rejects_malformed
+    PASSED tests/test_artifact_id_tree_readers.py::test_prompts_index_scan_normal_and_fallback_branches
+    PASSED tests/test_artifact_id_tree_readers.py::test_research_cmd_resolved_id6_dual_format_and_strict_fallback
+    PASSED tests/test_artifact_id_tree_readers.py::test_research_cmd_set_outcome_canonicalizes_consumed_by_preview_and_apply
+    PASSED tests/test_artifact_id_tree_readers.py::test_research_index_state_to_frontmatter_strict_validation
+    PASSED tests/test_artifact_id_tree_readers.py::test_research_index_query_and_run_find_compact_lookup_and_newline_rejection
+    PASSED tests/test_artifact_id_tree_readers.py::test_set_records_new_walkthrough_dual_format_and_refusals
+    ```
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste passing output from `python3 -m pytest -v tests/test_status_set.py tests/test_cli_show.py tests/test_check_meta.py tests/test_meta_repair_cli.py` plus test nodes in `tests/test_artifact_id_tree_readers.py` proving `status_set` (`match_selector` with both `scoped_type` guards intact, `_prepare_status_change`, and `--from-backlog`/`--from-spec`/`--blocks-release` canonicalization) and `meta_cli` (`resolve_selector` with uppercase status/set fallthrough, `check_meta`, and `meta_repair` rebinding canonical `tok`) accept canonical `43bim-tox82`, compact `43BIMTOX82`, horizontal-space-padded ` 43bim-tox82\t`, and legacy `id6` while rejecting `"43bim-tox82\n"`, misplaced/extra hyphens, and path-traversal selectors (spec `2aqq1c` R1, R4.1, R4.2, R5.1-R5.3, AC-1, AC-2, AC-8).
   - Observed evidence:
-  - Result: pending
+    ```text
+    python3 -m pytest -v tests/test_status_set.py tests/test_cli_show.py tests/test_check_meta.py tests/test_meta_repair_cli.py:
+    150 passed in 6.33s (0 unlisted slow tests)
 
-- [ ] V-03 validates E-03
+    python3 -m pytest -vv tests/test_artifact_id_tree_readers.py (E-02 nodes):
+    PASSED tests/test_artifact_id_tree_readers.py::test_status_set_match_selector_dual_format_type_guards_and_fallthrough
+    PASSED tests/test_artifact_id_tree_readers.py::test_status_set_prepare_status_change_loads_head_state_for_canonical_only
+    PASSED tests/test_artifact_id_tree_readers.py::test_status_set_run_set_command_canonicalizes_id_flags
+    PASSED tests/test_artifact_id_tree_readers.py::test_meta_cli_resolve_selector_check_meta_and_meta_repair
+    ```
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: paste `python3 -m pytest -v tests/test_artifact_id_tree_readers.py` showing every test node PASSED (0 failed) under `@pytest.mark.core` (spec `2aqq1c` AC-1, AC-2, AC-8), and `rg -n "^(import|from) (inspect|ast)\b" tests/test_artifact_id_tree_readers.py` returning exit 1.
   - Observed evidence:
-  - Result: pending
+    ```text
+    python3 -m pytest -vv tests/test_artifact_id_tree_readers.py:
+    [gw3] [  9%] PASSED tests/test_artifact_id_tree_readers.py::test_research_cmd_resolved_id6_dual_format_and_strict_fallback
+    [gw3] [ 18%] PASSED tests/test_artifact_id_tree_readers.py::test_research_index_state_to_frontmatter_strict_validation
+    [gw4] [ 27%] PASSED tests/test_artifact_id_tree_readers.py::test_prompts_index_scan_normal_and_fallback_branches
+    [gw0] [ 36%] PASSED tests/test_artifact_id_tree_readers.py::test_research_index_query_and_run_find_compact_lookup_and_newline_rejection
+    [gw5] [ 45%] PASSED tests/test_artifact_id_tree_readers.py::test_status_set_match_selector_dual_format_type_guards_and_fallthrough
+    [gw2] [ 54%] PASSED tests/test_artifact_id_tree_readers.py::test_status_set_prepare_status_change_loads_head_state_for_canonical_only
+    [gw1] [ 63%] PASSED tests/test_artifact_id_tree_readers.py::test_meta_cli_resolve_selector_check_meta_and_meta_repair
+    [gw1] [ 72%] PASSED tests/test_artifact_id_tree_readers.py::test_prompts_existing_id6s_accepts_canonical_id10_and_legacy_id6_rejects_malformed
+    [gw4] [ 81%] PASSED tests/test_artifact_id_tree_readers.py::test_status_set_run_set_command_canonicalizes_id_flags
+    [gw5] [ 90%] PASSED tests/test_artifact_id_tree_readers.py::test_set_records_new_walkthrough_dual_format_and_refusals
+    [gw2] [100%] PASSED tests/test_artifact_id_tree_readers.py::test_research_cmd_set_outcome_canonicalizes_consumed_by_preview_and_apply
+    11 passed in 1.78s (0 failed, 0 unlisted slow tests; pytestmark = pytest.mark.core)
 
-- [ ] V-04 validates E-04
+    rg -n "^(import|from) (inspect|ast)\b" tests/test_artifact_id_tree_readers.py -> exit=1 (0 matches)
+    ```
+  - Result: pass
+
+- [x] V-04 validates E-04
   - Required evidence: paste passing output of `ruff check` and `ruff format --check` on all 8 work files, `python3 -m mypy agent_workflows`, `aw check-local-leaks`, the targeted pytest pass, and the summary line of bare `python3 -m pytest` (spec `2aqq1c` AC-1, AC-2, AC-8).
   - Observed evidence:
-  - Result: pending
+    ```text
+    rg -n "is_valid_id6|ID6_RE|\[0-9a-z\]\{6\}" agent_workflows/prompts.py agent_workflows/prompts_index.py agent_workflows/research_cmd.py agent_workflows/research_index.py agent_workflows/set_records.py agent_workflows/status_set.py agent_workflows/meta_cli.py -> 0 matches
+    pre-commit run ruff --files <8 work files> -> ruff: Passed
+    pre-commit run ruff-format --files <8 work files> -> ruff-format: Passed
+    ruff check --isolated --select E4,E7,E9,F <8 work files> -> All checks passed!
+    ruff check tests/test_artifact_id_tree_readers.py -> All checks passed!
+    ruff format --check tests/test_artifact_id_tree_readers.py -> 1 file already formatted
+    python3 -m mypy agent_workflows -> Success: no issues found in 236 source files
+    aw check-local-leaks -> No local leaks found. 11335 files checked.
+    python3 -m pytest -v tests/test_artifact_id_tree_readers.py tests/test_prompts_new.py tests/test_prompts_index.py tests/test_research_cmd_create.py tests/test_research_index.py tests/test_research_index_name_fm_mismatch.py tests/test_reviews_record_walkthrough_new.py tests/test_walkthrough_id6.py tests/test_status_set.py tests/test_cli_show.py tests/test_check_meta.py tests/test_meta_repair_cli.py -> 289 passed in 12.45s
+    aw suite (core tier, bare pytest equivalent) -> 3771 passed, 1 skipped, 11 warnings in 73.97s (0:01:13)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 

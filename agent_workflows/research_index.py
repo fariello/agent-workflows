@@ -275,7 +275,7 @@ def _state_to_frontmatter(
     fm: Dict[str, object] = {}
     if "id" in rt.fields:
         raw_id = str(rt.fields["id"])
-        if not R.is_valid_id6(raw_id):
+        if not _core.is_valid_artifact_id(raw_id):
             fm["id"] = raw_id
         elif st is not None and not st.id_derived and st.id6:
             fm["id"] = st.id6
@@ -545,7 +545,8 @@ def query(
 
     out = list(entries)
     if id6:
-        out = [e for e in out if e.id6 == id6]
+        norm_id = _core.normalize_artifact_id_lookup(id6) or id6
+        out = [e for e in out if e.id6 == norm_id]
     if set_id:
         out = [e for e in out if e.set_id == set_id]
     if topic:
@@ -1365,6 +1366,8 @@ def _query_research_db_first(
     if not (records_root / "meta").is_dir():
         return None
 
+    norm_id = (_core.normalize_artifact_id_lookup(id6) or id6) if id6 else None
+
     if position:
         by_id, _positions, _run_sets = scoped_pipeline_state(
             repo_root,
@@ -1373,7 +1376,7 @@ def _query_research_db_first(
         )
         return query(
             list(by_id.values()),
-            id6=id6,
+            id6=norm_id,
             set_id=set_id,
             topic=topic,
             status=status,
@@ -1386,8 +1389,8 @@ def _query_research_db_first(
         "project_context": ctx,
         "include_fields": True,
     }
-    if id6:
-        qkw["id6"] = id6
+    if norm_id:
+        qkw["id6"] = norm_id
     if set_id:
         qkw["set_id"] = set_id
     if status:
@@ -1488,7 +1491,7 @@ def _query_research_db_first(
         )
     return query(
         entries_out,
-        id6=id6,
+        id6=norm_id,
         set_id=set_id,
         topic=topic,
         status=status,
@@ -1499,7 +1502,8 @@ def _query_research_db_first(
 
 def run_find(args: argparse.Namespace) -> int:
     repo_root, research_root = _roots(args)
-    id6 = getattr(args, "id", None)
+    raw_id = getattr(args, "id", None)
+    id6 = (_core.normalize_artifact_id_lookup(raw_id) or raw_id) if raw_id else None
     set_id = getattr(args, "set", None)
     topic = getattr(args, "topic", None)
     status = getattr(args, "status", None)

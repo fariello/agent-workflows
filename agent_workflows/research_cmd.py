@@ -867,7 +867,7 @@ def _resolved_research_id6(target: Path, requested_id: str) -> Optional[str]:
     parsed, _ = R.parse_name(target.name)
     if parsed is not None:
         return parsed.id6
-    if R.is_valid_id6(requested_id):
+    if _core.is_valid_artifact_id(requested_id):
         return requested_id
     return None
 
@@ -914,7 +914,9 @@ def _outcome_update_fields(
     if clear_consumed:
         fields["consumed_by"] = []
     elif consumed_by is not None:
-        fields["consumed_by"] = list(consumed_by)
+        fields["consumed_by"] = [
+            _core.normalize_artifact_id_lookup(c) or c for c in consumed_by
+        ]
     return fields
 
 
@@ -1003,6 +1005,7 @@ def run_set_outcome(args: argparse.Namespace) -> int:
         print(f"error: {err or 'could not plan update'}")
         return 2
     rel = _rel_posix(target, root)
+    fields = _outcome_update_fields(outcome_val, consumed_list, clear)
     if not getattr(args, "apply", False):
         bits = []
         if outcome_val is not None:
@@ -1010,10 +1013,9 @@ def run_set_outcome(args: argparse.Namespace) -> int:
         if clear:
             bits.append("consumed-by=[] (cleared)")
         elif consumed_list is not None:
-            bits.append(f"consumed-by={_render_list(consumed_list)}")
+            bits.append(f"consumed-by={_render_list(fields['consumed_by'])}")
         print(f"--- would update {rel}: {', '.join(bits)} ---")
         return 0
-    fields = _outcome_update_fields(outcome_val, consumed_list, clear)
     try:
         _apply_research_meta_events(
             research_root=root,
