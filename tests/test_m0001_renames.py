@@ -1093,3 +1093,140 @@ def test_build_rename_map_handles_research_contract_and_legacy_research_facets(
     with pytest.raises(m0001_renames.RenameRefusalError) as exc:
         m0001_renames.build_rename_map(repo_non_res)
     assert "20260722-1547-01-not-research.reference.md" in str(exc.value)
+
+
+def test_llm_setid_generation_collision_retry_parallel_and_journal_reuse(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Set-less legacy records use LLM mnemonic SetIDs, retry on collisions/invalid replies, and cache in journal."""
+    import threading
+
+    repo = _init_repo(tmp_path, monkeypatch, name="llm_setid_retry")
+    plans_dir = repo / ".aw" / "records" / "plans" / "executed"
+    plans_dir.mkdir(parents=True)
+
+    # Pre-existing clustered plan already claims SetID 'updids'.
+    (plans_dir / "20261101-updids-01-ex1001-existing.ipd.md").write_text(
+        "# Existing\n\n- Id: ex1001\n- Set: updids\n- Order: 1\n- Status: executed\n",
+        encoding="utf-8",
+    )
+    # Two Set-less legacy plans.
+    (plans_dir / "20260715-1000-01-fix-rename-bug.ipd.md").write_text(
+        "# Fix Rename Bug\n\n- Status: executed\n", encoding="utf-8"
+    )
+    (plans_dir / "20260715-1005-01-dashboard-spa.ipd.md").write_text(
+        "# Dashboard SPA\n\n- Status: executed\n", encoding="utf-8"
+    )
+
+    calls: list[tuple[list[dict[str, str]], float]] = []
+    calls_lock = threading.Lock()
+
+    def fake_chat(messages, temp):
+        with calls_lock:
+            calls.append(([dict(m) for m in messages], temp))
+        user_first = messages[1]["content"]
+        if "fix-rename-bug" in user_first:
+            # First reply collides with pre-existing 'updids'; second reply is too long; third succeeds.
+            if len(messages) == 2:
+                return "updids"
+            if len(messages) == 4:
+                return "thissetidistoolongforpolicy"
+            return "fixrenamebug"
+        # Second record tries 'fixrenamebug' first (may collide if first already claimed it), then 'dashspa'.
+        if len(messages) == 2:
+            return "updids"
+        return "dashspa"
+
+    journal: dict[str, object] = {}
+    rmap = m0001_renames.build_rename_map(
+        repo, journal, setid_chat_fn=fake_chat, setid_max_workers=4
+    )
+    by_old = {e.old_name: e for e in rmap.entries}
+    assert by_old["20260715-1000-01-fix-rename-bug.ipd.md"].set_id == "fixrenamebug"
+    assert by_old["20260715-1005-01-dashboard-spa.ipd.md"].set_id == "dashspa"
+    # Verify collision feedback was sent back to the model naming 'updids'.
+    assert any(len(msgs) >= 4 and "updids" in msgs[3]["content"] for msgs, _t in calls)
+    assert journal["generated_set_ids"] == {
+        "plans/executed/20260715-1000-01-fix-rename-bug.ipd.md": "fixrenamebug",
+        "plans/executed/20260715-1005-01-dashboard-spa.ipd.md": "dashspa",
+    }
+
+    # Re-running with the populated journal must reuse cached SetIDs with zero new LLM calls.
+    calls_before = len(calls)
+    rmap2 = m0001_renames.build_rename_map(
+        repo, journal, setid_chat_fn=fake_chat, setid_max_workers=4
+    )
+    assert len(calls) == calls_before
+    assert {e.old_name: e.set_id for e in rmap2.entries} == {
+        "20260715-1000-01-fix-rename-bug.ipd.md": "fixrenamebug",
+        "20260715-1005-01-dashboard-spa.ipd.md": "dashspa",
+    }
+
+
+def test_llm_setid_reads_untracked_config_file_and_sends_openai_payload(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """build_rename_map reads <AW_CONFIG_DIR>/setid_llm.json and sends the expected OpenAI chat payload."""
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    import threading
+
+    received: list[tuple[str, dict[str, object]]] = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self) -> None:
+            length = int(self.headers.get("Content-Length", "0"))
+            body = json.loads(self.rfile.read(length).decode("utf-8"))
+            received.append((self.headers.get("Authorization", ""), body))
+            resp = json.dumps(
+                {"choices": [{"message": {"content": "netmondash"}}]}
+            ).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(resp)))
+            self.end_headers()
+            self.wfile.write(resp)
+
+        def log_message(self, format: str, *args: object) -> None:
+            return
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        cfg_dir = tmp_path / "aw_cfg"
+        cfg_dir.mkdir()
+        (cfg_dir / "setid_llm.json").write_text(
+            json.dumps(
+                {
+                    "base_url": f"http://127.0.0.1:{port}/v1",
+                    "api_key": "test-placeholder-token",
+                    "model": "qwen3.5-9b-vis-auto",
+                    "max_workers": 4,
+                }
+            ),
+            encoding="utf-8",
+        )
+        monkeypatch.setenv("AW_CONFIG_DIR", str(cfg_dir))
+        monkeypatch.delenv("AW_SETID_BASE_URL", raising=False)
+        monkeypatch.delenv("AW_SETID_DISABLE", raising=False)
+
+        repo = _init_repo(tmp_path, monkeypatch, name="llm_setid_cfg_http")
+        plans_dir = repo / ".aw" / "records" / "plans" / "executed"
+        plans_dir.mkdir(parents=True)
+        (plans_dir / "20260715-1000-01-netmon-dash.ipd.md").write_text(
+            "# Netmon Dashboard\n\n- Status: executed\n", encoding="utf-8"
+        )
+
+        rmap = m0001_renames.build_rename_map(repo)
+        assert len(rmap.entries) == 1
+        assert rmap.entries[0].set_id == "netmondash"
+        assert len(received) == 1
+        auth, payload = received[0]
+        assert auth == "Bearer test-placeholder-token"
+        assert payload["model"] == "qwen3.5-9b-vis-auto"
+        assert payload["temperature"] == 0.2
+        assert payload["chat_template_kwargs"] == {"enable_thinking": False}
+    finally:
+        server.shutdown()
+        server.server_close()

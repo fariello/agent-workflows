@@ -21,11 +21,15 @@ Implements spec 4sd62s Section 5.2 step 3, OQ-26, OQ-27, and OQ-28:
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
 import re
+import threading
+import urllib.error
+import urllib.request
 from typing import (
     Any,
     Callable,
@@ -44,6 +48,7 @@ from agent_workflows import (
     artifact_meta,
     artifact_naming,
     artifact_refs,
+    config as _aw_config,
     layout_migration,
     project_context,
     record_history,
@@ -586,9 +591,280 @@ def _parse_non_legacy_name_parts(
     return date, slug, facet, 1
 
 
+# --------------------------------------------------------------------------------------
+# Optional OpenAI-compatible LLM mnemonic SetID generation for Set-less legacy records
+# --------------------------------------------------------------------------------------
+
+_SETID_DEFAULT_MODEL = "qwen3.5-9b-vis-auto"
+_SETID_MAX_WORKERS = 4
+_SETID_MAX_CHARS = 15
+_SETID_MAX_ATTEMPTS = 6
+_SETID_PROMPT_MAX_TEXT_CHARS = 16000
+_SETID_TOKEN_RE = re.compile(r"\A[a-z][a-z0-9]{2,14}\Z", re.ASCII)
+
+_SETID_SYSTEM_PROMPT = (
+    "You generate a short, mnemonic SetID for a software engineering plan, spec, prompt, "
+    "research note, or walkthrough.\n"
+    "Rules:\n"
+    "- Length: 4 to 14 characters (strictly <= 15 characters).\n"
+    "- Format: lowercase ASCII letters and digits only, starting with a letter "
+    "(e.g. updids, fixrenamebug, netmondash, authzguard). No spaces, hyphens, underscores, "
+    "or punctuation.\n"
+    "- Meaning: concisely indicate what the IPD/set/artifact is doing or did.\n"
+    "- Output ONLY the single SetID token and nothing else."
+)
+
+
+@dataclass(frozen=True)
+class SetidLlmConfig:
+    """Connection settings for OpenAI-compatible mnemonic SetID generation."""
+
+    base_url: str
+    api_key: str
+    model: str = _SETID_DEFAULT_MODEL
+    max_workers: int = _SETID_MAX_WORKERS
+    timeout_s: float = 60.0
+
+
+def _resolve_setid_llm_config() -> Optional[SetidLlmConfig]:
+    """Resolve optional LLM SetID config from env vars or untracked user config.
+
+    Returns ``None`` when ``AW_SETID_DISABLE=1`` or when neither ``AW_SETID_BASE_URL``
+    nor ``<config_dir>/setid_llm.json`` is configured. Never stores credentials in git.
+    """
+    if os.environ.get("AW_SETID_DISABLE", "").strip() in ("1", "true", "yes"):
+        return None
+
+    base_url = os.environ.get("AW_SETID_BASE_URL", "").strip()
+    api_key = os.environ.get("AW_SETID_API_KEY", "").strip()
+    model = os.environ.get("AW_SETID_MODEL", "").strip()
+    workers_raw = os.environ.get("AW_SETID_MAX_WORKERS", "").strip()
+
+    if not base_url:
+        if (
+            os.environ.get("PYTEST_CURRENT_TEST")
+            and not os.environ.get("AW_CONFIG_DIR")
+            and not os.environ.get("XDG_CONFIG_HOME")
+        ):
+            return None
+        cfg_file = _aw_config.config_dir() / "setid_llm.json"
+        if cfg_file.is_file():
+            try:
+                raw = json.loads(cfg_file.read_text(encoding="utf-8"))
+                if isinstance(raw, dict):
+                    base_url = str(raw.get("base_url") or "").strip()
+                    if not api_key:
+                        api_key = str(raw.get("api_key") or "").strip()
+                    if not model:
+                        model = str(raw.get("model") or "").strip()
+                    if not workers_raw and raw.get("max_workers") is not None:
+                        workers_raw = str(raw.get("max_workers"))
+            except (OSError, json.JSONDecodeError):
+                return None
+
+    if not base_url:
+        return None
+
+    max_workers = _SETID_MAX_WORKERS
+    if workers_raw:
+        try:
+            max_workers = max(1, min(_SETID_MAX_WORKERS, int(workers_raw)))
+        except ValueError:
+            max_workers = _SETID_MAX_WORKERS
+
+    return SetidLlmConfig(
+        base_url=base_url.rstrip("/"),
+        api_key=api_key,
+        model=model or _SETID_DEFAULT_MODEL,
+        max_workers=max_workers,
+    )
+
+
+def _call_setid_llm(
+    cfg: SetidLlmConfig,
+    messages: Sequence[Mapping[str, str]],
+    *,
+    temperature: float,
+) -> str:
+    """Call an OpenAI-compatible ``/chat/completions`` endpoint using stdlib ``urllib``."""
+    url = f"{cfg.base_url}/chat/completions"
+    payload = {
+        "model": cfg.model,
+        "temperature": temperature,
+        "chat_template_kwargs": {"enable_thinking": False},
+        "messages": list(messages),
+    }
+    headers = {"Content-Type": "application/json"}
+    if cfg.api_key:
+        headers["Authorization"] = f"Bearer {cfg.api_key}"
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers=headers,
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=cfg.timeout_s) as resp:
+        body = json.loads(resp.read().decode("utf-8"))
+    choices = body.get("choices") or []
+    if not choices:
+        return ""
+    msg = choices[0].get("message") or {}
+    return str(msg.get("content") or "").strip()
+
+
+def _normalize_setid_candidate(raw: str) -> str:
+    """Extract and normalize a single candidate SetID token from raw model output."""
+    cleaned = raw.strip()
+    if not cleaned:
+        return ""
+    # Strip fenced code blocks or surrounding quotes/backticks and take the first token.
+    cleaned = cleaned.replace("`", " ").replace('"', " ").replace("'", " ")
+    tokens = [t for t in re.split(r"\s+", cleaned) if t]
+    if not tokens:
+        return ""
+    cand = re.sub(r"[^a-z0-9]", "", tokens[0].lower())
+    return cand
+
+
+def _validate_generated_setid(
+    cand: str,
+    *,
+    own_id: str,
+    existing_artifact_ids: Set[str],
+) -> Optional[str]:
+    """Return an error reason if ``cand`` is not a valid <= 15 char mnemonic SetID."""
+    if not cand:
+        return "empty response"
+    if len(cand) > _SETID_MAX_CHARS:
+        return f"too long ({len(cand)} chars; max {_SETID_MAX_CHARS})"
+    if not _SETID_TOKEN_RE.match(cand):
+        return (
+            f"invalid format {cand!r} (must be 3-15 lowercase alphanumeric chars "
+            "starting with a letter)"
+        )
+    err, _warn = artifact_naming.validate_mnemonic_set_id(
+        cand,
+        own_id=own_id,
+        existing_artifact_ids=existing_artifact_ids,
+        warn_len=14,
+        max_len=_SETID_MAX_CHARS,
+        verb="aw migrate metadata",
+    )
+    return err
+
+
+def _deterministic_unique_setid(
+    slug: str,
+    *,
+    own_id: str,
+    existing_artifact_ids: Set[str],
+    claimed_set_ids: Set[str],
+    lock: threading.Lock,
+) -> str:
+    """Guaranteed-unique letter-first fallback SetID if the LLM exhausts retries."""
+    base = re.sub(r"[^a-z0-9]", "", slug.lower())
+    if not base or not base[0].isalpha():
+        base = "set" + base
+    base = base[:11] if len(base) > 11 else (base if len(base) >= 3 else base + "set")
+    with lock:
+        if (
+            base not in claimed_set_ids
+            and _validate_generated_setid(
+                base, own_id=own_id, existing_artifact_ids=existing_artifact_ids
+            )
+            is None
+        ):
+            claimed_set_ids.add(base)
+            return base
+        for n in range(2, 10000):
+            suf = str(n)
+            cand = base[: _SETID_MAX_CHARS - len(suf)] + suf
+            if (
+                cand not in claimed_set_ids
+                and _validate_generated_setid(
+                    cand, own_id=own_id, existing_artifact_ids=existing_artifact_ids
+                )
+                is None
+            ):
+                claimed_set_ids.add(cand)
+                return cand
+    raise RenameRefusalError(f"Unable to allocate unique SetID for slug {slug!r}")
+
+
+def _generate_one_setid(
+    *,
+    rel_path: str,
+    slug: str,
+    text: str,
+    own_id: str,
+    existing_artifact_ids: Set[str],
+    claimed_set_ids: Set[str],
+    lock: threading.Lock,
+    chat_fn: Callable[[Sequence[Mapping[str, str]], float], str],
+) -> str:
+    """Ask ``chat_fn`` for a unique <= 15-char mnemonic SetID, retrying on collisions."""
+    excerpt = text[:_SETID_PROMPT_MAX_TEXT_CHARS]
+    messages: List[Dict[str, str]] = [
+        {"role": "system", "content": _SETID_SYSTEM_PROMPT},
+        {
+            "role": "user",
+            "content": f"Path: {rel_path}\n\n{excerpt}",
+        },
+    ]
+    rejected: List[str] = []
+    for attempt in range(_SETID_MAX_ATTEMPTS):
+        temp = min(0.8, 0.2 + attempt * 0.15)
+        try:
+            raw_reply = chat_fn(messages, temp)
+        except (OSError, ValueError, urllib.error.URLError):
+            break
+        cand = _normalize_setid_candidate(raw_reply)
+        val_err = _validate_generated_setid(
+            cand, own_id=own_id, existing_artifact_ids=existing_artifact_ids
+        )
+        if val_err is None:
+            with lock:
+                if cand not in claimed_set_ids:
+                    claimed_set_ids.add(cand)
+                    return cand
+                taken_snapshot = sorted(claimed_set_ids)[:50]
+            rejected.append(cand)
+            feedback = (
+                f"The setid {cand!r} already exists in this repository. "
+                f"Do NOT reuse any of these existing or rejected setids: "
+                f"{', '.join(taken_snapshot)}. "
+                "Generate a DIFFERENT, unused lowercase alphanumeric setid "
+                "(4 to 14 chars, strictly <= 15 chars, starting with a letter, "
+                "like updids or fixrenamebug) that still describes what this artifact does. "
+                "Reply with ONLY the single setid token."
+            )
+        else:
+            if cand:
+                rejected.append(cand)
+            feedback = (
+                f"Your previous reply ({raw_reply!r}) was invalid: {val_err}. "
+                "Generate a single lowercase alphanumeric setid (4 to 14 chars, "
+                "strictly <= 15 chars, starting with a letter, no hyphens or spaces, "
+                "like updids or fixrenamebug). Reply with ONLY the single setid token."
+            )
+        messages.append({"role": "assistant", "content": raw_reply or ""})
+        messages.append({"role": "user", "content": feedback})
+
+    return _deterministic_unique_setid(
+        slug,
+        own_id=own_id,
+        existing_artifact_ids=existing_artifact_ids,
+        claimed_set_ids=claimed_set_ids,
+        lock=lock,
+    )
+
+
 def build_rename_map(
     repo: Union[str, Path],
     journal: Optional[Union[Dict[str, Any], str, Path]] = None,
+    *,
+    setid_chat_fn: Optional[Callable[[Sequence[Mapping[str, str]], float], str]] = None,
+    setid_max_workers: Optional[int] = None,
 ) -> RenameMap:
     """Build the deterministic legacy-name and id-less rename map for ``repo``.
 
@@ -607,8 +883,9 @@ def build_rename_map(
 
     candidate_files = _walk_candidate_records(records_root, repo_root=repo_path)
 
-    # First pass: index all existing record id6s and unmapped plan (set, order) pairs.
+    # First pass: index all existing record id6s, existing SetIDs, and unmapped plan (set, order) pairs.
     other_ids_by_id: Dict[str, List[str]] = {}
+    existing_set_ids: Set[str] = set()
     rename_targets: List[Tuple[Path, str]] = []
     unmapped_plan_pairs: Dict[Tuple[str, int], List[str]] = {}
 
@@ -635,8 +912,13 @@ def build_rename_map(
             rec_id = infile_id or fname_id
             if rec_id is not None:
                 other_ids_by_id.setdefault(rec_id, []).append(rel_path)
+            terse_set = _parse_terse_set(fields.get("Set") or fields.get("set"))
+            m_clu = artifact_naming.parse_clustered(path.name)
+            if m_clu and terse_set is None:
+                terse_set = m_clu.group("set")
+            if terse_set is not None:
+                existing_set_ids.add(artifact_core.kebab(terse_set))
             if rel_path.startswith("plans/"):
-                terse_set = _parse_terse_set(fields.get("Set") or fields.get("set"))
                 raw_ord = fields.get("Order") or fields.get("order")
                 order_nn: Optional[int] = None
                 if raw_ord is not None and str(raw_ord).strip():
@@ -644,12 +926,8 @@ def build_rename_map(
                         order_nn = int(str(raw_ord).strip())
                     except ValueError:
                         order_nn = None
-                m_clu = artifact_naming.parse_clustered(path.name)
-                if m_clu:
-                    if terse_set is None:
-                        terse_set = m_clu.group("set")
-                    if order_nn is None:
-                        order_nn = int(m_clu.group("nn"))
+                if m_clu and order_nn is None:
+                    order_nn = int(m_clu.group("nn"))
                 if terse_set is not None and order_nn is not None:
                     norm_set = artifact_core.kebab(terse_set)
                     unmapped_plan_pairs.setdefault((norm_set, order_nn), []).append(
@@ -661,16 +939,28 @@ def build_rename_map(
         if len(paths) > 1:
             unmapped_duplicates.append((pair, tuple(sorted(paths))))
 
-    # Second pass: build rename entries for every legacy-name and id-less record.
+    # Second pass: stage every legacy-name and id-less record, resolve missing SetIDs
+    # (via OpenAI-compatible LLM up to 4 in parallel when configured), then assemble entries.
     entries: List[RenameEntry] = []
     minted_in_pass: Set[str] = set()
     new_journal_entries: Dict[str, str] = {}
+    journal_set_ids: Dict[str, str] = (
+        {
+            str(k): str(v)
+            for k, v in (jdata.get("generated_set_ids") or {}).items()
+            if isinstance(k, str) and isinstance(v, str) and v.strip()
+        }
+        if isinstance(jdata, dict)
+        else {}
+    )
+    new_journal_set_ids: Dict[str, str] = {}
     by_old_name: Dict[str, List[str]] = {}
     mapped_id_owners: Dict[str, List[str]] = {}
 
     all_known_ids: Set[str] = set(other_ids_by_id.keys()) | set(journal_minted.values())
     global_pool: Optional[Set[str]] = None
 
+    staged: List[Dict[str, Any]] = []
     for path, rel_path in rename_targets:
         is_research = _is_research_rel(rel_path)
         m_leg = artifact_naming._LEGACY_TIMESTAMP_RE.match(path.name)
@@ -747,11 +1037,109 @@ def build_rename_map(
             )
 
         terse_set = _parse_terse_set(fields.get("Set") or fields.get("set"))
-        set_id = terse_set if terse_set else id6
+        if terse_set:
+            existing_set_ids.add(artifact_core.kebab(terse_set))
+        elif rel_path in journal_set_ids:
+            existing_set_ids.add(artifact_core.kebab(journal_set_ids[rel_path]))
         logged_order = _parse_order_int(
             fields.get("Order") or fields.get("order"), rel_path
         )
         order_nn = logged_order if logged_order is not None else default_nn
+        staged.append(
+            {
+                "path": path,
+                "rel_path": rel_path,
+                "is_research": is_research,
+                "date_str": date_str,
+                "slug_str": slug_str,
+                "facet": facet,
+                "text": text,
+                "fields": fields,
+                "id6": id6,
+                "minted": minted,
+                "terse_set": terse_set,
+                "order_nn": order_nn,
+            }
+        )
+
+    # Resolve missing SetIDs via LLM (up to 4 in parallel) when configured or injected.
+    need_gen = [
+        item
+        for item in staged
+        if not item["terse_set"] and item["rel_path"] not in journal_set_ids
+    ]
+    if need_gen:
+        eff_chat_fn = setid_chat_fn
+        eff_workers = (
+            max(1, min(_SETID_MAX_WORKERS, setid_max_workers))
+            if setid_max_workers is not None
+            else _SETID_MAX_WORKERS
+        )
+        if eff_chat_fn is None:
+            llm_cfg = _resolve_setid_llm_config()
+            if llm_cfg is not None:
+                eff_workers = (
+                    max(1, min(_SETID_MAX_WORKERS, setid_max_workers))
+                    if setid_max_workers is not None
+                    else llm_cfg.max_workers
+                )
+
+                def _bound_chat(
+                    msgs: Sequence[Mapping[str, str]],
+                    temp: float,
+                    _cfg: SetidLlmConfig = llm_cfg,
+                ) -> str:
+                    return _call_setid_llm(_cfg, msgs, temperature=temp)
+
+                eff_chat_fn = _bound_chat
+
+        if eff_chat_fn is not None:
+            claimed_set_ids: Set[str] = set(existing_set_ids)
+            claim_lock = threading.Lock()
+            artifact_id_snapshot = set(all_known_ids)
+
+            def _gen_task(item: Dict[str, Any]) -> Tuple[str, str]:
+                assert eff_chat_fn is not None
+                gen_id = _generate_one_setid(
+                    rel_path=item["rel_path"],
+                    slug=item["slug_str"],
+                    text=item["text"],
+                    own_id=item["id6"],
+                    existing_artifact_ids=artifact_id_snapshot,
+                    claimed_set_ids=claimed_set_ids,
+                    lock=claim_lock,
+                    chat_fn=eff_chat_fn,
+                )
+                return item["rel_path"], gen_id
+
+            if eff_workers <= 1 or len(need_gen) == 1:
+                for item in need_gen:
+                    rpath, gid = _gen_task(item)
+                    new_journal_set_ids[rpath] = gid
+            else:
+                with ThreadPoolExecutor(max_workers=eff_workers) as pool:
+                    for rpath, gid in pool.map(_gen_task, need_gen):
+                        new_journal_set_ids[rpath] = gid
+
+    for item in staged:
+        path = item["path"]
+        rel_path = item["rel_path"]
+        is_research = item["is_research"]
+        date_str = item["date_str"]
+        slug_str = item["slug_str"]
+        facet = item["facet"]
+        fields = item["fields"]
+        id6 = item["id6"]
+        minted = item["minted"]
+        terse_set = item["terse_set"]
+        order_nn = item["order_nn"]
+
+        set_id = (
+            terse_set
+            or journal_set_ids.get(rel_path)
+            or new_journal_set_ids.get(rel_path)
+            or id6
+        )
 
         if is_research:
             new_name, facet, slug_str = _build_research_clustered_name(
@@ -823,11 +1211,16 @@ def build_rename_map(
                     f"Order={entry.order}): {', '.join(mapped_plan_pairs[pair])}"
                 )
 
-    # All checks passed: persist newly minted ids into the journal before returning.
-    if jdata is not None and new_journal_entries:
-        merged_minted = dict(jdata.get("minted_ids") or {})
-        merged_minted.update(new_journal_entries)
-        jdata["minted_ids"] = merged_minted
+    # All checks passed: persist newly minted ids and generated setids into the journal.
+    if jdata is not None and (new_journal_entries or new_journal_set_ids):
+        if new_journal_entries:
+            merged_minted = dict(jdata.get("minted_ids") or {})
+            merged_minted.update(new_journal_entries)
+            jdata["minted_ids"] = merged_minted
+        if new_journal_set_ids:
+            merged_sets = dict(jdata.get("generated_set_ids") or {})
+            merged_sets.update(new_journal_set_ids)
+            jdata["generated_set_ids"] = merged_sets
         _save_journal_data(jpath, jdata)
     elif jdata is not None and "minted_ids" not in jdata:
         jdata["minted_ids"] = {}
