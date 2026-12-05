@@ -351,7 +351,21 @@ class TestFabricatedDatesAndNonRegressions(_ContainmentRepoTestCase):
 
     def test_non_regression_conforming_bytes(self):
         """(a) Conforming --date 2026-09-29 generates matching structure and bytes."""
-        with patch("agent_workflows.specs.core.mint_id6", return_value="8rt43x"):
+        orig_allocate_and_create = specs.core.allocate_and_create
+        seq = iter("8rt43x")
+
+        def _deterministic_allocate_and_create(repo_root, create_fn, **kwargs):
+            return orig_allocate_and_create(
+                repo_root,
+                create_fn,
+                _rng=lambda _alphabet: next(seq),
+                **kwargs,
+            )
+
+        with patch(
+            "agent_workflows.specs.core.allocate_and_create",
+            side_effect=_deterministic_allocate_and_create,
+        ):
             rc, out, err = self._run(
                 [
                     "specs",
@@ -368,7 +382,9 @@ class TestFabricatedDatesAndNonRegressions(_ContainmentRepoTestCase):
                 ]
             )
         self.assertEqual(rc, 0, err)
-        created = self.draft_dir / "20260929-8rt43x-01-8rt43x-conforming-spec.spec.md"
+        created = (
+            self.draft_dir / "20260929-conforming-01-8rt43x-conforming-spec.spec.md"
+        )
         self.assertTrue(created.exists())
         from agent_workflows import artifact_meta as _meta
         from tests.record_builder import assert_field
@@ -387,6 +403,7 @@ class TestFabricatedDatesAndNonRegressions(_ContainmentRepoTestCase):
         )
         self.assertEqual(created.read_text(encoding="utf-8"), expected)
         assert_field(created, "status", "draft")
+        assert_field(created, "set", "conforming")
         assert_field(created, "author", "aw specs new")
         assert_field(created, "short_description", "Conforming summary text.")
         events = _meta.history(

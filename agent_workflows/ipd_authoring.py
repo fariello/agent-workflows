@@ -407,12 +407,32 @@ def _refuse_scaffold(msg: str, ctx=None) -> int:
     return 2
 
 
-def _setid_length_guard(setid, *, verb: str, repo_root=None, ctx=None) -> int:
-    """Apply the shared setid-length guard, printing its error/warning. 0 to proceed, 2 to refuse.
+class _ScaffoldOverwriteRefusal(Exception):
+    """Internal control-flow exception for overwrite refusals during scaffold."""
 
-    setidlen `x75obw` E-06. The comparison itself lives in
-    :func:`config.validate_setid_length_for_authoring` and is NEVER re-spelled here; this wrapper only
-    decides how `aw ipd scaffold` reports it (stdout `error:`/`note:`, matching the messages around it).
+    def __init__(self, target: str) -> None:
+        super().__init__(target)
+        self.target = target
+
+
+class _ScaffoldContainmentRefusal(Exception):
+    """Internal control-flow exception for records-root containment refusals during scaffold."""
+
+
+def _setid_length_guard(
+    setid,
+    *,
+    verb: str,
+    repo_root=None,
+    ctx=None,
+    own_id: Optional[str] = None,
+    forbidden_ids: Optional[Any] = None,
+) -> int:
+    """Apply the shared setid mnemonic and length guard, printing its error/warning. 0 to proceed, 2 to refuse.
+
+    Delegates to :func:`config.validate_setid_for_authoring` (spec 2aqq1c R2) and never re-spells
+    mnemonic or length comparisons locally; this wrapper only decides how `aw ipd scaffold` reports
+    it (stderr under `--agent`/`--json`, stdout otherwise).
     """
     from pathlib import Path as _Path
 
@@ -425,7 +445,13 @@ def _setid_length_guard(setid, *, verb: str, repo_root=None, ctx=None) -> int:
             repo_root = _ctx.find_project_root(_Path.cwd()) or _Path.cwd()
         except Exception:
             repo_root = _Path.cwd()
-    err, warn = _config.validate_setid_length_for_authoring(repo_root, setid, verb=verb)
+    err, warn = _config.validate_setid_for_authoring(
+        repo_root,
+        setid,
+        verb=verb,
+        own_id=own_id,
+        forbidden_ids=forbidden_ids,
+    )
     if err:
         return _refuse_scaffold(err, ctx)
     if warn:
@@ -437,8 +463,16 @@ def _setid_length_guard(setid, *, verb: str, repo_root=None, ctx=None) -> int:
 
 
 def run_scaffold(args: argparse.Namespace) -> int:
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import lane_containment as _lc
+    from agent_workflows import plans_refs as _refs
     from agent_workflows import project_context as _ctx
-    from agent_workflows.result_types import select_output
+    from agent_workflows.renderers import get_renderer
+    from agent_workflows.result_types import (
+        Change,
+        CommandResult,
+        select_output,
+    )
 
     ctx = select_output(args)
     repo_root = _ctx.resolve_verb_repo_root(getattr(args, "dir", None))
@@ -453,14 +487,27 @@ def run_scaffold(args: argparse.Namespace) -> int:
         return _refuse_scaffold("--title is required", ctx)
     set_name = getattr(args, "set", None)
     order = getattr(args, "order", None)
-    if set_name is None:
+    if set_name is None or set_name == "":
         return _refuse_scaffold("--set is required", ctx)
     if order is None:
         return _refuse_scaffold("--order is required", ctx)
-    # setidlen x75obw E-06 (catalog I-17): the ONE shared setid-length guard, not a local comparison.
-    # Refuses over `max_length`; WARNS and proceeds over `warn_length`.
+
+    explicit_plan_id: Optional[str] = None
+    if target:
+        _pre_match = _refs._CLUSTERED_RE.match(Path(target).name)
+        if _pre_match and _pre_match.group("type") == "ipd":
+            explicit_plan_id = _pre_match.group("id6")
+    from_backlog = getattr(args, "from_backlog", None)
+
+    # Validate raw unstripped --set against mnemonic syntax, length thresholds, existing repo IDs,
+    # explicit clustered plan_id, and --from-backlog id BEFORE any allocation or write (spec 2aqq1c R2).
     rc = _setid_length_guard(
-        set_name, repo_root=repo_root, verb="aw ipd scaffold", ctx=ctx
+        set_name,
+        repo_root=repo_root,
+        verb="aw ipd scaffold",
+        ctx=ctx,
+        own_id=explicit_plan_id,
+        forbidden_ids={from_backlog} if from_backlog else None,
     )
     if rc != 0:
         return rc
@@ -494,7 +541,6 @@ def run_scaffold(args: argparse.Namespace) -> int:
     # backstop that should never fire.
     priority = getattr(args, "priority", None)
     work_kind = getattr(args, "work_kind", None)
-    from_backlog = getattr(args, "from_backlog", None)
     blocks_release = None
     if from_backlog:
         from agent_workflows import backlog as _backlog
@@ -529,7 +575,7 @@ def run_scaffold(args: argparse.Namespace) -> int:
         return _refuse_scaffold(
             f"work kind must be one of {sorted(_bk_vocab.KINDS)}: {work_kind!r}", ctx
         )
-    # Validate raw --summary before stripping and before mint_id6 so trailing newlines,
+    # Validate raw --summary before stripping and before allocation so trailing newlines,
     # control characters, or overlong values exit 2 with nothing minted or written (D-3).
     raw_summary = getattr(args, "summary", None)
     short_description: Optional[str] = None
@@ -545,108 +591,16 @@ def run_scaffold(args: argparse.Namespace) -> int:
         stripped_summary = raw_summary_str.strip()
         if stripped_summary:
             short_description = stripped_summary
+
     when = date.today().strftime("%Y-%m-%d")
     # History records record UTC per spec 4sd62s Section 4.2b (reusing artifact_core.utc_history_date,
     # added by 5ivkdh E-01); human-facing names (- Date: and filename prefixes) remain machine-local
     # per DECISIONS.md D55.
     history_date = _core.utc_history_date()
-    # An explicit --path is validated against the clustering grammar unless --legacy-name is passed.
-    # When --path is omitted, we DERIVE the canonical clustered `.ipd.md` name into `.aw/records/plans/pending/`.
-    if target:
-        path = Path(target)
-        legacy_name = getattr(args, "legacy_name", False)
-        from agent_workflows import plans_refs as _refs
-
-        m = _refs._CLUSTERED_RE.match(path.name)
-        if not legacy_name:
-            if not m or m.group("type") != "ipd":
-                return _refuse_scaffold(
-                    "--path must follow clustering grammar "
-                    "YYYYMMDD-<setid>-NN-<id6>-<slug>.ipd.md (pass --legacy-name to override)",
-                    ctx,
-                )
-            plan_id = m.group("id6")
-        else:
-            if m and m.group("type") == "ipd":
-                plan_id = m.group("id6")
-            else:
-                # IPD sk7ggr E-01: repository-wide mint, unioned with the plans tree's own ids.
-                plan_id = _core.mint_id6(
-                    _core.repo_root_of(path), _existing_plan_ids(path)
-                )
-    else:
-        from agent_workflows import plans_refs as _refs
-
-        explicit_dir = getattr(args, "dir", None)
-        if explicit_dir is None and _ctx.find_project_root() is None:
-            msg = _ctx.no_project_message("ipd scaffold", repo_root, explicit=False)
-            return _refuse_scaffold(msg, ctx)
-        from agent_workflows import lane_containment as _lc
-
-        staged_records = _lc.companion_staged_records_root(repo_root)
-        records_base = (
-            staged_records
-            if staged_records is not None
-            else _ctx.project_records_dir(repo_root)
-        )
-        pending = (
-            records_base
-            / "plans"
-            / (_rp.target_subdir("plans", "to-review") or "pending")
-        )
-        # IPD sk7ggr E-01: repository-wide mint. NOTE the previous per-tree set was `pending` ONLY, so
-        # it did not even cover `executed/`; a fresh plan id6 could equal an executed plan's, which is
-        # the exact shape of the measured `uyeko5` case.
-        plan_id = _core.mint_id6(repo_root, _existing_plan_ids(pending))
-        slug = _refs._core.kebab_slug(title, 60, "ipd")
-        name = _refs.clustered_name(
-            date=date.today().strftime("%Y%m%d"),
-            set_id=set_name,
-            order=order,
-            id6=plan_id,
-            slug=slug,
-            artifact_type="ipd",
-        )
-        path = pending / name
-        target = str(path)
-    skeleton_body = build_skeleton(
-        kind=kind,
-        title=title,
-        author=author,
-        when=when,
-        set_name=set_name,
-        order=order,
-        plan_id=plan_id,
-        priority=priority,
-        work_kind=work_kind,
-        from_backlog=from_backlog,
-        blocks_release=blocks_release,
-        history_date=history_date,
-        history_record=False,
-    )
-    from agent_workflows import artifact_meta as _meta
-    from agent_workflows.renderers import get_renderer
-    from agent_workflows.result_types import (
-        Change,
-        CommandResult,
-    )
-
-    if path.exists() and not getattr(args, "overwrite", False):
-        if ctx.is_agent or ctx.is_json:
-            res = CommandResult(
-                command="ipd scaffold",
-                status="findings",
-                exit_code=1,
-                summary=f"refusing to overwrite existing path (pass --overwrite): {target}",
-            )
-            return get_renderer(ctx).emit(res, ctx)
-        print(
-            f"error: refusing to overwrite existing path (pass --overwrite): {target}"
-        )
-        return 1
-
     apply = bool(getattr(args, "apply", False))
-    fields = {
+    overwrite = bool(getattr(args, "overwrite", False))
+
+    fields: Dict[str, object] = {
         "status": "draft",
         "title": title,
         "plan_role": kind,
@@ -666,38 +620,19 @@ def run_scaffold(args: argparse.Namespace) -> int:
     if short_description:
         fields["short_description"] = short_description
 
-    meta_ctx = _meta.legacy_context(repo_root)
-    from agent_workflows import lane_containment as _lc_scaf
-
-    _staged_rec = _lc_scaf.companion_staged_records_root(repo_root)
-    resolved_path = path.resolve()
-    if _staged_rec is not None:
-        _staged_res = _staged_rec.resolve()
-        try:
-            resolved_path.relative_to(_staged_res)
-            meta_ctx = type(
-                "_StagedScaffoldCtx",
-                (),
-                {
-                    "logical_roots": {
-                        **meta_ctx.logical_roots,
-                        "records": str(_staged_res),
-                    },
-                    "physical_classes": getattr(meta_ctx, "physical_classes", {}),
-                    "repo_root": getattr(meta_ctx, "repo_root", repo_root.resolve()),
-                    "target_repo": getattr(meta_ctx, "target_repo", None),
-                },
-            )()
-        except ValueError:
-            pass
-    records_root = Path(meta_ctx.logical_roots["records"]).resolve()
-    rel_dest: Optional[str] = None
-    try:
-        rel_candidate = resolved_path.relative_to(records_root)
-        if resolved_path != records_root:
-            rel_dest = rel_candidate.as_posix()
-    except ValueError:
-        rel_dest = None
+    def _emit_overwrite_refusal(target_str: str) -> int:
+        if ctx.is_agent or ctx.is_json:
+            res = CommandResult(
+                command="ipd scaffold",
+                status="findings",
+                exit_code=1,
+                summary=f"refusing to overwrite existing path (pass --overwrite): {target_str}",
+            )
+            return get_renderer(ctx).emit(res, ctx)
+        print(
+            f"error: refusing to overwrite existing path (pass --overwrite): {target_str}"
+        )
+        return 1
 
     def _emit_write_failed(exc: Exception) -> int:
         if ctx.is_agent or ctx.is_json:
@@ -711,30 +646,253 @@ def run_scaffold(args: argparse.Namespace) -> int:
         print(f"error: scaffold write failed: {exc}")
         return 2
 
-    if rel_dest is None:
-        # Post-cutover (spec 4.3) a plan is its `meta/<id6>.jsonl` log, which lives under the
-        # records root; a file outside it would have no log.
-        return _refuse_scaffold(
-            f"--path must be under the records root ({records_root}); got {path}", ctx
+    def _resolve_meta_ctx_and_rel(
+        cand_path: Path,
+    ) -> tuple[Any, Path, Optional[str]]:
+        meta_ctx = _meta.legacy_context(repo_root)
+        _staged_rec = _lc.companion_staged_records_root(repo_root)
+        resolved_path = cand_path.resolve()
+        if _staged_rec is not None:
+            _staged_res = _staged_rec.resolve()
+            try:
+                resolved_path.relative_to(_staged_res)
+                meta_ctx = type(
+                    "_StagedScaffoldCtx",
+                    (),
+                    {
+                        "logical_roots": {
+                            **meta_ctx.logical_roots,
+                            "records": str(_staged_res),
+                        },
+                        "physical_classes": getattr(meta_ctx, "physical_classes", {}),
+                        "repo_root": getattr(
+                            meta_ctx, "repo_root", repo_root.resolve()
+                        ),
+                        "target_repo": getattr(meta_ctx, "target_repo", None),
+                    },
+                )()
+            except ValueError:
+                pass
+        records_root = Path(meta_ctx.logical_roots["records"]).resolve()
+        rel_dest: Optional[str] = None
+        try:
+            rel_candidate = resolved_path.relative_to(records_root)
+            if resolved_path != records_root:
+                rel_dest = rel_candidate.as_posix()
+        except ValueError:
+            rel_dest = None
+        return meta_ctx, records_root, rel_dest
+
+    # Three explicit path/mint branches (spec 2aqq1c R3):
+    # (1) Explicit clustered --path carrying plan_id: no allocation; calls artifact_meta.create directly.
+    # (2) Explicit non-clustered --path --legacy-name: checks overwrite and containment before allocating,
+    #     then routes mint + artifact_meta.create through allocate_and_create.
+    # (3) Omitted --path (default clustered path): routes mint + filename assembly + overwrite check +
+    #     artifact_meta.create through allocate_and_create.
+    if target:
+        path = Path(target)
+        legacy_name = getattr(args, "legacy_name", False)
+        if explicit_plan_id is not None:
+            # Branch (1): explicit clustered --path carrying plan_id; never call allocate_and_create.
+            if path.exists() and not overwrite:
+                return _emit_overwrite_refusal(target)
+            meta_ctx, records_root, rel_dest = _resolve_meta_ctx_and_rel(path)
+            if rel_dest is None:
+                # Post-cutover (spec 4.3) a plan is its `meta/<id6>.jsonl` log, which lives under the
+                # records root; a file outside it would have no log.
+                return _refuse_scaffold(
+                    f"--path must be under the records root ({records_root}); got {path}",
+                    ctx,
+                )
+            plan_id = explicit_plan_id
+            skeleton_body = build_skeleton(
+                kind=kind,
+                title=title,
+                author=author,
+                when=when,
+                set_name=set_name,
+                order=order,
+                plan_id=plan_id,
+                priority=priority,
+                work_kind=work_kind,
+                from_backlog=from_backlog,
+                blocks_release=blocks_release,
+                history_date=history_date,
+                history_record=False,
+            )
+            try:
+                preview = _meta.create(
+                    plan_id,
+                    "ipd",
+                    fields,
+                    skeleton_body,
+                    destination=rel_dest,
+                    dry_run=not apply,
+                    project_context=meta_ctx,
+                    actor={"tool": "aw ipd scaffold"},
+                    message="created.",
+                    overwrite=overwrite,
+                )
+                text = str(preview["text"])
+            except ValueError as exc:
+                return _refuse_scaffold(str(exc), ctx)
+            except Exception as exc:
+                return _emit_write_failed(exc)
+        else:
+            if not legacy_name:
+                return _refuse_scaffold(
+                    "--path must follow clustering grammar "
+                    "YYYYMMDD-<setid>-NN-<id6>-<slug>.ipd.md (pass --legacy-name to override)",
+                    ctx,
+                )
+            # Branch (2): explicit non-clustered --path --legacy-name.
+            if path.exists() and not overwrite:
+                return _emit_overwrite_refusal(target)
+            meta_ctx, records_root, rel_dest = _resolve_meta_ctx_and_rel(path)
+            if rel_dest is None:
+                return _refuse_scaffold(
+                    f"--path must be under the records root ({records_root}); got {path}",
+                    ctx,
+                )
+            alloc_root = (
+                repo_root if getattr(args, "dir", None) else _core.repo_root_of(path)
+            )
+            legacy_rel_dest = rel_dest
+
+            def _create_legacy(allocated_id: str) -> str:
+                skeleton_body = build_skeleton(
+                    kind=kind,
+                    title=title,
+                    author=author,
+                    when=when,
+                    set_name=set_name,
+                    order=order,
+                    plan_id=allocated_id,
+                    priority=priority,
+                    work_kind=work_kind,
+                    from_backlog=from_backlog,
+                    blocks_release=blocks_release,
+                    history_date=history_date,
+                    history_record=False,
+                )
+                preview = _meta.create(
+                    allocated_id,
+                    "ipd",
+                    fields,
+                    skeleton_body,
+                    destination=legacy_rel_dest,
+                    dry_run=not apply,
+                    project_context=meta_ctx,
+                    actor={"tool": "aw ipd scaffold"},
+                    message="created.",
+                    overwrite=overwrite,
+                )
+                return str(preview["text"])
+
+            try:
+                plan_id, text_result = _core.allocate_and_create(
+                    alloc_root,
+                    _create_legacy,
+                    existing=_existing_plan_ids(path) | {set_name},
+                    dry_run=not apply,
+                )
+                text = _create_legacy(plan_id) if not apply else str(text_result)
+            except _core.ArtifactIdAllocationError as exc:
+                return _emit_write_failed(exc)
+            except ValueError as exc:
+                return _refuse_scaffold(str(exc), ctx)
+            except Exception as exc:
+                return _emit_write_failed(exc)
+    else:
+        # Branch (3): omitted --path (default clustered path into pending/).
+        explicit_dir = getattr(args, "dir", None)
+        if explicit_dir is None and _ctx.find_project_root() is None:
+            msg = _ctx.no_project_message("ipd scaffold", repo_root, explicit=False)
+            return _refuse_scaffold(msg, ctx)
+        staged_records = _lc.companion_staged_records_root(repo_root)
+        records_base = (
+            staged_records
+            if staged_records is not None
+            else _ctx.project_records_dir(repo_root)
         )
-    try:
-        preview = _meta.create(
-            plan_id,
-            "ipd",
-            fields,
-            skeleton_body,
-            destination=rel_dest,
-            dry_run=not apply,
-            project_context=meta_ctx,
-            actor={"tool": "aw ipd scaffold"},
-            message="created.",
-            overwrite=bool(getattr(args, "overwrite", False)),
+        pending = (
+            records_base
+            / "plans"
+            / (_rp.target_subdir("plans", "to-review") or "pending")
         )
-        text = preview["text"]
-    except ValueError as exc:
-        return _refuse_scaffold(str(exc), ctx)
-    except Exception as exc:
-        return _emit_write_failed(exc)
+        slug = _refs._core.kebab_slug(title, 60, "ipd")
+        today_compact = date.today().strftime("%Y%m%d")
+
+        def _create_clustered(allocated_id: str) -> tuple[Path, str]:
+            name = _refs.clustered_name(
+                date=today_compact,
+                set_id=set_name,
+                order=order,
+                id6=allocated_id,
+                slug=slug,
+                artifact_type="ipd",
+            )
+            cand_path = pending / name
+            if cand_path.exists() and not overwrite:
+                if apply:
+                    raise FileExistsError(f"destination already exists: {cand_path}")
+                raise _ScaffoldOverwriteRefusal(str(cand_path))
+            meta_ctx, records_root, rel_dest = _resolve_meta_ctx_and_rel(cand_path)
+            if rel_dest is None:
+                raise _ScaffoldContainmentRefusal(
+                    f"--path must be under the records root ({records_root}); got {cand_path}"
+                )
+            skeleton_body = build_skeleton(
+                kind=kind,
+                title=title,
+                author=author,
+                when=when,
+                set_name=set_name,
+                order=order,
+                plan_id=allocated_id,
+                priority=priority,
+                work_kind=work_kind,
+                from_backlog=from_backlog,
+                blocks_release=blocks_release,
+                history_date=history_date,
+                history_record=False,
+            )
+            preview = _meta.create(
+                allocated_id,
+                "ipd",
+                fields,
+                skeleton_body,
+                destination=rel_dest,
+                dry_run=not apply,
+                project_context=meta_ctx,
+                actor={"tool": "aw ipd scaffold"},
+                message="created.",
+                overwrite=overwrite,
+            )
+            return cand_path, str(preview["text"])
+
+        try:
+            plan_id, created = _core.allocate_and_create(
+                repo_root,
+                _create_clustered,
+                existing=_existing_plan_ids(pending) | {set_name},
+                dry_run=not apply,
+            )
+            if not apply:
+                created = _create_clustered(plan_id)
+        except _ScaffoldOverwriteRefusal as exc:
+            return _emit_overwrite_refusal(exc.target)
+        except _ScaffoldContainmentRefusal as exc:
+            return _refuse_scaffold(str(exc), ctx)
+        except _core.ArtifactIdAllocationError as exc:
+            return _emit_write_failed(exc)
+        except ValueError as exc:
+            return _refuse_scaffold(str(exc), ctx)
+        except Exception as exc:
+            return _emit_write_failed(exc)
+
+        path, text = created
+        target = str(path)
 
     if not apply:
         if ctx.is_agent or ctx.is_json:

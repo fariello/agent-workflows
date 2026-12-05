@@ -8165,7 +8165,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "--set",
         dest="set",
         default=None,
-        help="Set id (default: a singleton from the item id).",
+        help="Mnemonic set id (default: derived from --slug or --summary).",
     )
     # bkgradcli: DERIVE THE STATUS VOCABULARY, never retype it. `graduated` shipped as a real status
     # in `backlog.STATUS_DIRS` (a directory, a valid `- Status:`, and an `aw attention` class of
@@ -8678,17 +8678,23 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         aliases=["scaffold"],
         parents=[common],
         description=(
-            "Create a forward-conforming, id6-clustered spec (dry-run by default; --apply to write). "
-            "Mints a fresh id6 and writes it into both the filename "
-            "(YYYYMMDD-<id6>-01-<id6>-<slug>.spec.md) and the `- Id:` metadata."
+            "Create a forward-conforming clustered specification (dry-run by default; pass --apply to write). "
+            "Allocates a fresh artifact id and writes it into the filename "
+            "(YYYYMMDD-<mnemonic>-01-<id>-<slug>.spec.md), the YAML front-matter mirror, and the companion metadata log."
         ),
-        help="Create an id6-clustered spec (dry-run by default; --apply to write).",
+        help="Create a clustered specification (dry-run by default; --apply to write).",
     )
     p_specs_new.add_argument(
         "--dir", default=None, help="Repo root (default: current directory)."
     )
     p_specs_new.add_argument(
         "--title", default=None, help="Spec title (required; used in the H1 heading)."
+    )
+    p_specs_new.add_argument(
+        "--set",
+        dest="set",
+        default=None,
+        help="Mnemonic set id (default: derived from --slug or --title).",
     )
     p_specs_new.add_argument(
         "--slug",

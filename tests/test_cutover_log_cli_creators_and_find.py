@@ -98,7 +98,7 @@ def test_cli_creators_populate_log_fields(
     assert ipd_st.set_id == "demo"
     assert ipd_st.order_nn == 3
 
-    # 2. aw specs new --apply populates title, set_id=id6, and order_nn=1
+    # 2. aw specs new --apply populates title, derived mnemonic set_id, and order_nn=1
     r_spec = _bare_records_repo(tmp_path / "spec_repo")
     rc, _out, err = _run_cli_in_repo(
         r_spec,
@@ -120,7 +120,8 @@ def test_cli_creators_populate_log_fields(
     assert rc == 0, err
     spec_st = _single_state(r_spec, "spec")
     assert spec_st.title == "New Spec Title"
-    assert spec_st.set_id == spec_st.id6
+    assert spec_st.set_id == "new-spec"
+    assert spec_st.set_id != spec_st.id6
     assert spec_st.order_nn == 1
 
     # 3. aw releases new --apply populates title, set_id=id6, and order_nn=1

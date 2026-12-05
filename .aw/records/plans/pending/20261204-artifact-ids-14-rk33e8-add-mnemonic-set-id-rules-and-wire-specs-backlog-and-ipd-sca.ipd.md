@@ -25,7 +25,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Wire specs, backlog, and IPD scaffold creators to allocator and mnemonic set IDs
 
-- [ ] E-01 Update `agent_workflows/specs.py` and `agent_workflows/cli.py` (`aw specs new`) to support `--set <mnemonic>`, derive mnemonic `<setid>` values by default, and allocate/create under `agent_workflows/artifact_core.py::allocate_and_create` (spec `2aqq1c` R2.1-R2.5, R3.1-R3.5, R4.2, AC-4, AC-5):
+- [x] E-01 Update `agent_workflows/specs.py` and `agent_workflows/cli.py` (`aw specs new`) to support `--set <mnemonic>`, derive mnemonic `<setid>` values by default, and allocate/create under `agent_workflows/artifact_core.py::allocate_and_create` (spec `2aqq1c` R2.1-R2.5, R3.1-R3.5, R4.2, AC-4, AC-5):
   - `agent_workflows/cli.py`: add `--set <mnemonic>` to `p_specs_new` and update `p_specs_new`'s `description` and `help` text (zero em/en dashes) to describe `YYYYMMDD-<mnemonic>-01-<id>-<slug>.spec.md` and the YAML front-matter mirror / metadata log rather than `id6`-as-`<setid>` and legacy `- Id:` bullets.
   - `agent_workflows/specs.py::run_new`:
     - Validate all inputs BEFORE locking or allocating, passing the RAW unstripped `getattr(args, "set", None)` (when provided, never calling `.strip()` before validation so trailing newlines and spaces are refused) to `agent_workflows/config.py::validate_setid_for_authoring(repo_root, raw_set, verb="aw specs new")`. Emit any 15-24 char warning note to `sys.stderr` (`note: ...`) so `--agent`/`--json` stdout stays valid JSON, and refuse invalid or ID-shaped `--set` via `_refuse(...)` (exit 2).
@@ -36,9 +36,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     - Catch `agent_workflows/artifact_core.py::ArtifactIdAllocationError` around `allocate_and_create` and fail explicitly with exit 2 (stderr message plus structured `cannot-run` envelope under `--agent`/`--json`) without modifying or creating any files.
   - Depends on: none
   - Expected outcome: `aw specs new` (with and without `--set`, including digit-leading titles) writes `YYYYMMDD-<mnemonic>-01-<id>-<slug>.spec.md` under both `id6` and `id10` issuance modes, preserves destination containment on dry-run and apply, handles `ArtifactIdAllocationError` cleanly at exit 2, and refuses invalid or ID-shaped `--set` values.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Update `agent_workflows/backlog.py`, `agent_workflows/ipd_authoring.py`, and `agent_workflows/cli.py` (`aw backlog new --set` help) to allocate/create under `agent_workflows/artifact_core.py::allocate_and_create` and enforce mnemonic `<setid>` rules (spec `2aqq1c` R2.1-R2.5, R3.1-R3.5, R4.2, AC-4, AC-5):
+- [x] E-02 Update `agent_workflows/backlog.py`, `agent_workflows/ipd_authoring.py`, and `agent_workflows/cli.py` (`aw backlog new --set` help) to allocate/create under `agent_workflows/artifact_core.py::allocate_and_create` and enforce mnemonic `<setid>` rules (spec `2aqq1c` R2.1-R2.5, R3.1-R3.5, R4.2, AC-4, AC-5):
   - `agent_workflows/cli.py`: update `p_backlog_new`'s `--set` help string (currently `"Set id (default: a singleton from the item id)."`) to describe default mnemonic `<setid>` derivation (zero em/en dashes).
   - `agent_workflows/backlog.py::run_new`:
     - Validate ALL inputs (including raw unstripped `getattr(args, "set", None)` via `agent_workflows/config.py::validate_setid_for_authoring(repo_root, raw_set, verb="aw backlog new")`, emitting 15-24 char warnings to `sys.stderr` and refusing invalid/ID-shaped `--set` via `_refuse(...)` with exit 2) BEFORE scanning/locking/allocating.
@@ -51,21 +51,21 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     - Catch `agent_workflows/artifact_core.py::ArtifactIdAllocationError` via `_emit_write_failed` (exit 2, structured `cannot-run` under `--agent`/`--json`) without creating or modifying any files.
   - Depends on: E-01
   - Expected outcome: `aw backlog new` and `aw ipd scaffold` (including `--from-backlog` and all three `--path` branches) mint IDs through the lock-guarded issuance gate, handle `ArtifactIdAllocationError` cleanly at exit 2, emit accurate `--set` help text, and always write valid letter-first mnemonic `<setid>` values.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Align the three existing `aw specs new` tests that pin `set_id == id6` or patch `mint_id6` and add behavioral core tests in `tests/test_mnemonic_setids.py` (spec `2aqq1c` R2.1-R2.5, R3.1-R3.5, R4.2, AC-4, AC-5):
+- [x] E-03 Align the three existing `aw specs new` tests that pin `set_id == id6` or patch `mint_id6` and add behavioral core tests in `tests/test_mnemonic_setids.py` (spec `2aqq1c` R2.1-R2.5, R3.1-R3.5, R4.2, AC-4, AC-5):
   - `tests/test_spec_id6_filenames.py::TestSpecProducer.test_new_preview_then_apply_conformant`: update the filename assertion from `YYYYMMDD-<id6>-01-<id6>-my-spec.spec.md` to `YYYYMMDD-my-spec-01-<id6>-my-spec.spec.md` and assert `st.set_id == "my-spec"` and `st.set_id != id6`.
   - `tests/test_specs_date_containment.py::TestFabricatedDatesAndNonRegressions.test_non_regression_conforming_bytes`: replace `patch("agent_workflows.specs.core.mint_id6", ...)` with deterministic allocation (for example patching `agent_workflows.specs.core.allocate_and_create` or injecting deterministic RNG on the allocator) and update the expected filename/set assertion to the derived 14-char-clamped mnemonic `"conforming"` (`20260929-conforming-01-8rt43x-conforming-spec.spec.md`, `set == "conforming"`).
   - `tests/test_cutover_log_cli_creators_and_find.py::test_cli_creators_populate_log_fields`: update the `aw specs new` assertion (`spec_st.set_id == spec_st.id6`) to assert `spec_st.set_id == "new-spec"` and `spec_st.set_id != spec_st.id6` (leaving the `aw releases new` assertion at line 146 untouched for Order 15 `s2hrcv`).
   - `tests/test_mnemonic_setids.py` (`pytestmark = pytest.mark.core`, fast in-process, zero `inspect`/`ast` checks per `GUIDING_PRINCIPLES.md` P16): cover `aw specs new` (with/without `--set`, digit-leading titles), `aw backlog new` (with/without `--set`, digit-leading summaries), and `aw ipd scaffold` (omitted `--path`, `--legacy-name`, explicit clustered `--path` with `--set == plan_id` refused, and `--from-backlog <id>`) under both `id6` default and `id10` opt-in modes; verify refusal (exit 2) for ID-shaped (`43bim-tox82`), own-ID, existing-repo-ID, backlog-ID, uppercase, digit-leading, `> 24`-char, and raw trailing-newline `--set` values; verify 15-24 char warning note (proceeding at exit 0 without corrupting `--agent`/`--json` stdout); verify `id6`-mode derived/explicit `<setid>` never collides with `allocated_id`; verify `ArtifactIdAllocationError` exits 2 cleanly with zero files written across all three creators; and confirm dry-run writes zero files and claims zero IDs.
   - Depends on: E-02
   - Expected outcome: Aligned existing spec tests and all tests in `tests/test_mnemonic_setids.py` pass deterministically under the `core` tier.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Run static, leak, targeted pytest, and full core-suite verification across the declared work `scope_paths`: `ruff check` and `ruff format --check` on the 8 work files, `python3 -m mypy agent_workflows`, `aw check-local-leaks`, the targeted pytest suite in `## Required tests / validation`, and bare `python3 -m pytest` (spec `2aqq1c` AC-4, AC-5).
+- [x] E-04 Run static, leak, targeted pytest, and full core-suite verification across the declared work `scope_paths`: `ruff check` and `ruff format --check` on the 8 work files, `python3 -m mypy agent_workflows`, `aw check-local-leaks`, the targeted pytest suite in `## Required tests / validation`, and bare `python3 -m pytest` (spec `2aqq1c` AC-4, AC-5).
   - Depends on: E-03
   - Expected outcome: Static checks, leak checks, targeted spec/backlog/ipd-authoring/cutover-log/usage-refusal tests, and the core pytest suite pass cleanly.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -136,25 +136,102 @@ None blocking.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result (which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `aw specs new --help` showing `--set` and updated filename/metadata wording (zero em/en dashes) plus passing test output from `tests/test_mnemonic_setids.py`, `tests/test_spec_id6_filenames.py`, `tests/test_specs_date_containment.py`, `tests/test_cutover_log_cli_creators_and_find.py`, `tests/test_usage_refusal_agent_record.py`, `tests/test_specs_verbs.py`, and `tests/test_specs_from_backlog.py` proving `aw specs new` (with and without `--set`) writes `YYYYMMDD-<mnemonic>-01-<id>-<slug>.spec.md` under `id6` and `id10` modes, preserves destination containment, and handles `ArtifactIdAllocationError` cleanly at exit 2 (spec `2aqq1c` R2.1-R2.5, R3.1-R3.5, R4.2, AC-4, AC-5).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ AW_NO_REEXEC=1 python3 -m agent_workflows specs new --help (excerpt)
+    Create a forward-conforming clustered specification (dry-run by default; pass
+    --apply to write). Allocates a fresh artifact id and writes it into the
+    filename (YYYYMMDD-<mnemonic>-01-<id>-<slug>.spec.md), the YAML front-matter
+    mirror, and the companion metadata log.
+    ...
+      --title TITLE         Spec title (required; used in the H1 heading).
+      --set SET             Mnemonic set id (default: derived from --slug or
+                            --title).
+      --slug SLUG           Short descriptive kebab slug (default: derived from
+                            --title).
 
-- [ ] V-02 validates E-02
+    $ python3 -m pytest -v tests/test_mnemonic_setids.py tests/test_spec_id6_filenames.py tests/test_specs_date_containment.py tests/test_cutover_log_cli_creators_and_find.py tests/test_usage_refusal_agent_record.py tests/test_specs_verbs.py tests/test_specs_from_backlog.py
+    6 workers [299 items]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================= 299 passed in 7.00s ==============================
+    ```
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste `aw backlog new --help` showing the updated `--set` default wording (zero em/en dashes) plus passing output from `python3 -m pytest -v tests/test_backlog.py tests/test_ipd_authoring.py tests/test_usage_refusal_agent_record.py` and test nodes in `tests/test_mnemonic_setids.py` proving `aw backlog new` and `aw ipd scaffold` (including `--from-backlog`, explicit clustered `--path` non-minting, and `--legacy-name`) allocate via `allocate_and_create`, emit mnemonic `<setid>` values, handle `ArtifactIdAllocationError` cleanly at exit 2, and refuse invalid, ID-shaped, own-ID, or backlog-ID `--set` arguments (spec `2aqq1c` R2.1-R2.5, R3.1-R3.5, R4.2, AC-4, AC-5).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ AW_NO_REEXEC=1 python3 -m agent_workflows backlog new --help (excerpt)
+      --summary SUMMARY     One-line summary (required).
+      --set SET             Mnemonic set id (default: derived from --slug or
+                            --summary).
 
-- [ ] V-03 validates E-03
+    $ python3 -m pytest -v tests/test_backlog.py tests/test_ipd_authoring.py tests/test_usage_refusal_agent_record.py
+    6 workers [269 items]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================= 269 passed in 4.21s ==============================
+
+    $ python3 -m pytest -m core -v tests/test_mnemonic_setids.py
+    6 workers [33 items]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 33 passed in 2.42s ==============================
+    ```
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: paste `python3 -m pytest -v tests/test_mnemonic_setids.py tests/test_spec_id6_filenames.py tests/test_specs_date_containment.py tests/test_cutover_log_cli_creators_and_find.py` showing every test node PASSED (0 failed) with `tests/test_mnemonic_setids.py` under `@pytest.mark.core` (spec `2aqq1c` AC-4, AC-5), and `rg -n "^(import|from) (inspect|ast)\b" tests/test_mnemonic_setids.py` returning exit 1.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -v tests/test_mnemonic_setids.py tests/test_spec_id6_filenames.py tests/test_specs_date_containment.py tests/test_cutover_log_cli_creators_and_find.py
+    6 workers [78 items]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 78 passed in 3.67s ==============================
 
-- [ ] V-04 validates E-04
+    $ python3 -m pytest -m core -v tests/test_mnemonic_setids.py
+    6 workers [33 items]
+    ============================== 33 passed in 2.42s ==============================
+
+    $ rg -n "^(import|from) (inspect|ast)\b" tests/test_mnemonic_setids.py; echo "exit=$?"
+    exit=1
+    ```
+  - Result: pass
+
+- [x] V-04 validates E-04
   - Required evidence: paste passing output of `ruff check` and `ruff format --check` on all 8 work files, `python3 -m mypy agent_workflows`, `aw check-local-leaks`, the targeted pytest pass, and the summary line of bare `python3 -m pytest` (spec `2aqq1c` AC-4, AC-5).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ pre-commit run ruff --files agent_workflows/specs.py agent_workflows/backlog.py agent_workflows/ipd_authoring.py agent_workflows/cli.py tests/test_spec_id6_filenames.py tests/test_specs_date_containment.py tests/test_cutover_log_cli_creators_and_find.py tests/test_mnemonic_setids.py
+    ruff.....................................................................Passed
+
+    $ pre-commit run ruff-format --files agent_workflows/specs.py agent_workflows/backlog.py agent_workflows/ipd_authoring.py agent_workflows/cli.py tests/test_spec_id6_filenames.py tests/test_specs_date_containment.py tests/test_cutover_log_cli_creators_and_find.py tests/test_mnemonic_setids.py
+    ruff-format..............................................................Passed
+
+    $ ruff check --isolated --select E4,E7,E9,F agent_workflows/specs.py agent_workflows/backlog.py agent_workflows/ipd_authoring.py agent_workflows/cli.py tests/test_spec_id6_filenames.py tests/test_specs_date_containment.py tests/test_cutover_log_cli_creators_and_find.py tests/test_mnemonic_setids.py
+    All checks passed!
+
+    $ ruff check tests/test_mnemonic_setids.py
+    All checks passed!
+
+    $ ruff format --check agent_workflows/specs.py agent_workflows/backlog.py agent_workflows/ipd_authoring.py agent_workflows/cli.py tests/test_spec_id6_filenames.py tests/test_specs_date_containment.py tests/test_cutover_log_cli_creators_and_find.py tests/test_mnemonic_setids.py
+    8 files already formatted
+
+    $ python3 -m mypy agent_workflows
+    Success: no issues found in 236 source files
+
+    $ aw check-local-leaks
+    No local leaks found. 11338 files checked.
+
+    $ python3 -m pytest -v tests/test_mnemonic_setids.py tests/test_spec_id6_filenames.py tests/test_specs_date_containment.py tests/test_cutover_log_cli_creators_and_find.py tests/test_usage_refusal_agent_record.py tests/test_specs_verbs.py tests/test_specs_from_backlog.py tests/test_backlog.py tests/test_ipd_authoring.py
+    6 workers [375 items]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================= 375 passed in 5.83s ==============================
+
+    $ aw suite (core tier pytest)
+    3867 passed, 1 skipped, 11 warnings in 83.65s (0:01:23)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 

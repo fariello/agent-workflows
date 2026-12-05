@@ -1318,16 +1318,29 @@ def _specs_root(repo_root: Path) -> Path:
     return new
 
 
-def run_new(args) -> int:
-    """Create a forward-conforming, id6-clustered spec (IPD ha55fi E-01).
+class _SpecContainmentRefusal(Exception):
+    """Internal control-flow exception for destination-containment refusals inside allocate_and_create."""
 
-    Mints a fresh id6 (collision-checked against the existing spec id6 set), writes a conformant
-    skeleton carrying that id6 in both the `- Id:` metadata and the filename, and derives the
-    filename via ``artifact_naming.build_clustered_name(..., artifact_type="spec")`` (a standalone
-    spec uses its own id6 as the setid, NN=01). Dry-run/preview by default; ``--apply`` writes.
+    def __init__(self, err_msg: str, *, machine_msg: str) -> None:
+        super().__init__(err_msg)
+        self.err_msg = err_msg
+        self.machine_msg = machine_msg
+
+
+def run_new(args) -> int:
+    """Create a forward-conforming clustered specification (spec 2aqq1c R2/R3/R4.2).
+
+    Validates all inputs (including optional raw ``--set``) before locking or allocating, allocates
+    an artifact id through ``artifact_core.allocate_and_create``, derives a letter-first mnemonic
+    ``<setid>`` when ``--set`` is omitted, writes ``YYYYMMDD-<mnemonic>-01-<id>-<slug>.spec.md``
+    with its YAML front-matter mirror and companion metadata log, and preserves destination
+    containment checks on both dry-run and ``--apply``.
     """
-    from agent_workflows.project_context import resolve_verb_repo_root
+    from agent_workflows import artifact_meta as _meta
     from agent_workflows import artifact_naming as _naming
+    from agent_workflows import config as _config
+    from agent_workflows import record_placement as _placement
+    from agent_workflows.project_context import resolve_verb_repo_root
     from agent_workflows.renderers import emit_usage_refusal, get_renderer
     from agent_workflows.result_types import (
         Change,
@@ -1359,7 +1372,7 @@ def run_new(args) -> int:
     if not title:
         return _refuse("aw specs new: --title is required")
 
-    # E-02 (IPD uz05bl): Refuse unsafe descriptive values for --title and --summary before minting an id6.
+    # E-02 (IPD uz05bl): Refuse unsafe descriptive values for --title and --summary before allocating.
     _raw_title = getattr(args, "title", None)
     _title_err = _refuse_unsafe_descriptive("aw specs new", "--title", _raw_title)
     if _title_err:
@@ -1372,9 +1385,19 @@ def run_new(args) -> int:
         )
         if _summary_err:
             return _refuse(_summary_err)
+
+    # Validate raw unstripped --set before locking or allocating (spec 2aqq1c R2).
+    raw_set = getattr(args, "set", None)
+    _set_err, _set_warn = _config.validate_setid_for_authoring(
+        repo_root, raw_set, verb="aw specs new"
+    )
+    if _set_err:
+        return _refuse(_set_err)
+    explicit_set: Optional[str] = raw_set if raw_set else None
+
     slug = core.kebab_slug(slug_arg or title, 60, "spec")
 
-    # E-01 (IPD ribg85): Validate --date format and calendar validity before minting an id6.
+    # E-01 (IPD ribg85): Validate --date format and calendar validity before allocating.
     # Ported from prompts.run_new: the regex check validates the YYYY-MM-DD lexical format.
     # The regex is a format check, not a calendar check (it accepts e.g. 9999-99-99).
     # Per OQ-01, validate format first, then calendar validity via datetime.date.fromisoformat,
@@ -1394,91 +1417,129 @@ def run_new(args) -> int:
     except ValueError:
         return _refuse(f"aw specs new: --date must be YYYY-MM-DD (got {date_iso!r})")
 
-    # IPD sk7ggr E-01: repository-wide mint (see artifact_core.mint_id6), unioned with the spec
-    # tree's own ids rather than replacing them.
-    id6 = core.mint_id6(repo_root, _existing_spec_ids(repo_root))
+    if _set_warn:
+        sys.stderr.write(f"note: {_set_warn}\n")
+
     date_compact = date_iso.replace("-", "")
-
-    filename = _naming.build_clustered_name(
-        date=date_compact,
-        set_id=id6,  # standalone spec: its own id6 is the setid
-        order=1,
-        id6=id6,
-        slug=slug,
-        artifact_type="spec",
-    )
-    from agent_workflows import record_placement as _placement
-
-    dest = _placement.resolve_creation_path(
-        "specs", "draft", filename, repo_root=repo_root
-    )
-
-    # E-02 (IPD ribg85): Destination-containment assertion (defense-in-depth).
-    # Derive boundary from record_placement.resolve_type_dir to support both modern and legacy layouts.
-    # Uses Path.relative_to with ValueError as the escape signal (same idiom as
-    # check_engine.resolve_evidence_artifact). Placed before the dry-run branch so both
-    # preview and --apply refuse.
-    specs_dir = _placement.resolve_type_dir("specs", repo_root=repo_root)
-    try:
-        resolved_dest = dest.resolve()
-        resolved_specs_dir = specs_dir.resolve()
-        resolved_dest.relative_to(resolved_specs_dir)
-        if resolved_dest == resolved_specs_dir:
-            raise ValueError(
-                "destination matches records root rather than a record inside it"
-            )
-    except ValueError:
-        from agent_workflows.agent_schema import normalize_repo_path
-
-        norm_dest = normalize_repo_path(dest, repo_root)
-        norm_specs_dir = normalize_repo_path(specs_dir, repo_root)
-        return _refuse(
-            f"aw specs new: destination {dest} escapes records tree {specs_dir}",
-            machine_msg=f"destination {norm_dest} escapes records tree {norm_specs_dir}",
-        )
-
-    from agent_workflows import artifact_meta as _meta
-
     apply = bool(getattr(args, "apply", False))
     body = _new_spec_body(title, summary)
     base_ctx = _meta.legacy_context(repo_root)
-    records_root = resolved_specs_dir.parent
-    create_ctx = type(
-        "LegacyContext",
-        (),
-        {
-            "logical_roots": {
-                "records": str(records_root),
-                "state": base_ctx.logical_roots["state"],
-            },
-            "repo_root": Path(repo_root).resolve(),
-        },
-    )()
-    rel_dest = resolved_dest.relative_to(records_root).as_posix()
-    spec_fields: Dict[str, object] = {
-        "status": "draft",
-        "title": title,
-        "set": id6,
-        "order": 1,
-        "author": "aw specs new",
-    }
+    short_desc: Optional[str] = None
     if (
         summary
         and _refuse_unsafe_descriptive("aw specs new", "--summary", summary) is None
     ):
-        spec_fields["short_description"] = summary
-    preview = _meta.create(
-        id6,
-        "spec",
-        spec_fields,
-        body,
-        destination=rel_dest,
-        dry_run=not apply,
-        project_context=create_ctx,
-        actor={"tool": "aw specs"},
-        message=summary or title,
-    )
-    rendered = preview["text"]
+        short_desc = summary
+
+    existing_ids = _existing_spec_ids(repo_root)
+    if explicit_set:
+        existing_ids = existing_ids | {explicit_set}
+
+    def _create(allocated_id: str) -> tuple[Path, str, str]:
+        if explicit_set:
+            set_id = explicit_set
+        else:
+            set_id = _naming.derive_mnemonic_set_id(
+                slug_arg or title,
+                default="spec",
+                forbidden_ids=core.global_artifact_ids(repo_root)
+                | existing_ids
+                | {allocated_id},
+            )
+        filename = _naming.build_clustered_name(
+            date=date_compact,
+            set_id=set_id,
+            order=1,
+            id6=allocated_id,
+            slug=slug,
+            artifact_type="spec",
+        )
+        dest = _placement.resolve_creation_path(
+            "specs", "draft", filename, repo_root=repo_root
+        )
+
+        # E-02 (IPD ribg85): Destination-containment assertion (defense-in-depth).
+        # Derive boundary from record_placement.resolve_type_dir to support both modern and legacy layouts.
+        # Uses Path.relative_to with ValueError as the escape signal (same idiom as
+        # check_engine.resolve_evidence_artifact). Checked on both dry-run and --apply before write.
+        specs_dir = _placement.resolve_type_dir("specs", repo_root=repo_root)
+        try:
+            resolved_dest = dest.resolve()
+            resolved_specs_dir = specs_dir.resolve()
+            resolved_dest.relative_to(resolved_specs_dir)
+            if resolved_dest == resolved_specs_dir:
+                raise ValueError(
+                    "destination matches records root rather than a record inside it"
+                )
+        except ValueError:
+            from agent_workflows.agent_schema import normalize_repo_path
+
+            norm_dest = normalize_repo_path(dest, repo_root)
+            norm_specs_dir = normalize_repo_path(specs_dir, repo_root)
+            raise _SpecContainmentRefusal(
+                f"aw specs new: destination {dest} escapes records tree {specs_dir}",
+                machine_msg=f"destination {norm_dest} escapes records tree {norm_specs_dir}",
+            )
+
+        records_root = resolved_specs_dir.parent
+        create_ctx = type(
+            "LegacyContext",
+            (),
+            {
+                "logical_roots": {
+                    "records": str(records_root),
+                    "state": base_ctx.logical_roots["state"],
+                },
+                "repo_root": Path(repo_root).resolve(),
+            },
+        )()
+        rel_dest = resolved_dest.relative_to(records_root).as_posix()
+        spec_fields: Dict[str, object] = {
+            "status": "draft",
+            "title": title,
+            "set": set_id,
+            "order": 1,
+            "author": "aw specs new",
+        }
+        if short_desc is not None:
+            spec_fields["short_description"] = short_desc
+        preview = _meta.create(
+            allocated_id,
+            "spec",
+            spec_fields,
+            body,
+            destination=rel_dest,
+            dry_run=not apply,
+            project_context=create_ctx,
+            actor={"tool": "aw specs"},
+            message=summary or title,
+        )
+        return dest, set_id, str(preview["text"])
+
+    try:
+        id6, created = core.allocate_and_create(
+            repo_root,
+            _create,
+            existing=existing_ids,
+            dry_run=not apply,
+        )
+        if not apply:
+            created = _create(id6)
+    except _SpecContainmentRefusal as exc:
+        return _refuse(exc.err_msg, machine_msg=exc.machine_msg)
+    except core.ArtifactIdAllocationError as exc:
+        sys.stderr.write(f"aw specs new: {exc}\n")
+        if ctx.is_agent or ctx.is_json:
+            res = CommandResult(
+                command="specs new",
+                status="cannot-run",
+                exit_code=2,
+                summary=str(exc),
+            )
+            return get_renderer(ctx).emit(res, ctx)
+        return 2
+
+    dest, _set_id, rendered = created
 
     if not apply:
         if ctx.is_agent or ctx.is_json:

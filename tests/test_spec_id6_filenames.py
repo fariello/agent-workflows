@@ -124,8 +124,10 @@ class TestSpecProducer(_RepoTestCase):
         )
         self.assertEqual(st.id6, id6)
         self.assertEqual(st.type, "spec")
-        # filename shape: YYYYMMDD-<id6>-01-<id6>-<slug>.spec.md (setid == its own id6)
-        self.assertRegex(f.name, rf"^\d{{8}}-{id6}-01-{id6}-my-spec\.spec\.md$")
+        self.assertEqual(st.set_id, "my-spec")
+        self.assertNotEqual(st.set_id, id6)
+        # filename shape: YYYYMMDD-<mnemonic>-01-<id6>-<slug>.spec.md
+        self.assertRegex(f.name, rf"^\d{{8}}-my-spec-01-{id6}-my-spec\.spec\.md$")
         # name-check + content-check clean
         npn = _load_npn()
         self.assertTrue(npn.is_conformant(f.name, "spec", require_id6=True))
@@ -349,7 +351,7 @@ class TestToId6DatedLegacyNames(_RepoTestCase):
     ):
         src = self.wt / "20260821-probe-rescope-walkthrough.walkthrough.md"
         src.write_text(
-            "# Probe\n\n" "- Date: 2026-08-21\n" "- Author: a\n\n" "## Why\n\nx\n",
+            "# Probe\n\n- Date: 2026-08-21\n- Author: a\n\n## Why\n\nx\n",
             encoding="utf-8",
         )
         self._commit()

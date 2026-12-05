@@ -1132,9 +1132,17 @@ def validate_release_exempt_flags(
 
 
 def run_new(args) -> int:
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import artifact_naming as _naming
+    from agent_workflows import config as _config
     from agent_workflows.project_context import resolve_verb_repo_root
-    from agent_workflows.renderers import emit_usage_refusal
-    from agent_workflows.result_types import select_output
+    from agent_workflows.renderers import emit_usage_refusal, get_renderer
+    from agent_workflows.result_types import (
+        Change,
+        CommandResult,
+        Evidence,
+        select_output,
+    )
 
     ctx = select_output(args)
 
@@ -1152,38 +1160,18 @@ def run_new(args) -> int:
     status = getattr(args, "status", None) or "open"
     if status not in STATUSES:
         return _refuse(f"aw backlog new: --status must be one of {sorted(STATUSES)}")
-    from agent_workflows import artifact_meta as _meta
 
-    item = BacklogItem()
-    existing_ids = set()
-    existing_items_data: List[Tuple[Path, BacklogItem, str]] = []
-    with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
-        for f in _iter_items(repo_root):
-            try:
-                text = f.read_text(encoding="utf-8")
-            except OSError:
-                continue
-            parsed = _read_backlog_item(f, text, repo_root=repo_root)
-            if parsed.id:
-                existing_ids.add(parsed.id)
-            existing_items_data.append((f, parsed, text))
-    # IPD sk7ggr E-01: mint against the REPOSITORY-WIDE id6 set (terminal artifacts included), not
-    # just this tree's ids. The backlog set is unioned in, so this is strictly stronger than before.
-    item.id = core.mint_id6(repo_root, existing_ids)
-    item.status = status
-    # setidlen x75obw E-06 (catalog I-17): the ONE shared setid-length guard, called BEFORE the
-    # default is applied, so a supplied `--set` is judged and the id6 default (always 6 chars) is not.
-    from agent_workflows import config as _config
-
-    _setid_arg = getattr(args, "set", None)
-    _setid_err, _setid_warn = _config.validate_setid_length_for_authoring(
-        repo_root, _setid_arg, verb="aw backlog new"
+    # Validate ALL inputs (including raw unstripped --set) before scanning, locking, or allocating.
+    raw_set = getattr(args, "set", None)
+    _setid_err, _setid_warn = _config.validate_setid_for_authoring(
+        repo_root, raw_set, verb="aw backlog new"
     )
     if _setid_err:
         return _refuse(_setid_err)
-    if _setid_warn:
-        sys.stderr.write(f"note: {_setid_warn}\n")
-    item.set = _setid_arg or item.id  # singleton set defaults to the id
+    explicit_set: Optional[str] = raw_set if raw_set else None
+
+    item = BacklogItem()
+    item.status = status
     # E-02 / OQ-01: `--work-kind` is the preferred CLI spelling and `--kind` is KEPT as an accepted
     # alias, so no existing script, habit, or agent instruction breaks. The preferred spelling wins
     # when both are supplied. Both parse into distinct dests so "was it passed?" stays answerable.
@@ -1295,16 +1283,33 @@ def run_new(args) -> int:
         if _msg_err:
             return _refuse(_msg_err)
 
+    if _setid_warn:
+        sys.stderr.write(f"note: {_setid_warn}\n")
+
+    existing_ids: set = set()
+    existing_items_data: List[Tuple[Path, BacklogItem, str]] = []
+    with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+        for f in _iter_items(repo_root):
+            try:
+                text = f.read_text(encoding="utf-8")
+            except OSError:
+                continue
+            parsed = _read_backlog_item(f, text, repo_root=repo_root)
+            if parsed.id:
+                existing_ids.add(parsed.id)
+            existing_items_data.append((f, parsed, text))
+
+    existing_ids_plus_explicit_set = set(existing_ids)
+    if explicit_set:
+        existing_ids_plus_explicit_set.add(explicit_set)
+
     today = datetime.date.today().strftime("%Y%m%d")
     slug = core.kebab_slug(
         getattr(args, "slug", None) or item.summary or "item", 50, "item"
     )
-    filename = f"{today}-{item.set}-01-{item.id}-{slug}.backlog.md"
     backlog_root = _resolve_backlog_root(repo_root)
     records_root = backlog_root.parent
     subdir = _rp.target_subdir("backlog", status) or status
-    dest = backlog_root / subdir / filename
-    rel_dest = f"{backlog_root.name}/{subdir}/{filename}"
     body = getattr(args, "body", None) or ""
     pointer = core.writing_standard_pointer("backlog item")
     if pointer in body:
@@ -1314,44 +1319,88 @@ def run_new(args) -> int:
     else:
         create_body = f"\n{pointer}\n"
 
-    create_fields: Dict[str, object] = {
-        "status": item.status,
-        "set": item.set,
-        "priority": item.priority,
-        "work_kind": item.kind,
-        "summary": item.summary,
-        "short_description": item.summary,
-    }
-    if item.status == "blocked":
-        create_fields["gate_kind"] = item.gate_kind
-        create_fields["gate_ref"] = item.gate_ref
-    if br is not None and br != "-":
-        create_fields["blocks_release"] = br
-    if (
-        rel_exempt_kind
-        and rel_exempt_kind != "-"
-        and rel_exempt_ref
-        and rel_exempt_ref != "-"
-    ):
-        create_fields["release_exempt_kind"] = rel_exempt_kind
-        create_fields["release_exempt_ref"] = rel_exempt_ref
-
     hist_message = ((message or "").strip() or item.summary).strip()
     apply = bool(getattr(args, "apply", False))
-
     create_ctx = _records_context(records_root, repo_root)
-    preview = _meta.create(
-        item.id,
-        "backlog",
-        create_fields,
-        create_body,
-        destination=rel_dest,
-        dry_run=not apply,
-        project_context=create_ctx,
-        actor={"tool": "aw backlog"},
-        message=hist_message,
-    )
-    rendered = preview["text"]
+
+    def _create(allocated_id: str) -> Tuple[str, Path, str]:
+        if explicit_set:
+            set_id = explicit_set
+        else:
+            set_id = _naming.derive_mnemonic_set_id(
+                slug or item.summary or "item",
+                default="item",
+                forbidden_ids=core.global_artifact_ids(repo_root)
+                | existing_ids
+                | {allocated_id},
+            )
+        filename = _naming.build_clustered_name(
+            date=today,
+            set_id=set_id,
+            order=1,
+            id6=allocated_id,
+            slug=slug,
+            artifact_type="backlog",
+        )
+        cand_dest = backlog_root / subdir / filename
+        cand_rel_dest = f"{backlog_root.name}/{subdir}/{filename}"
+        create_fields: Dict[str, object] = {
+            "status": item.status,
+            "set": set_id,
+            "priority": item.priority,
+            "work_kind": item.kind,
+            "summary": item.summary,
+            "short_description": item.summary,
+        }
+        if item.status == "blocked":
+            create_fields["gate_kind"] = item.gate_kind
+            create_fields["gate_ref"] = item.gate_ref
+        if br is not None and br != "-":
+            create_fields["blocks_release"] = br
+        if (
+            rel_exempt_kind
+            and rel_exempt_kind != "-"
+            and rel_exempt_ref
+            and rel_exempt_ref != "-"
+        ):
+            create_fields["release_exempt_kind"] = rel_exempt_kind
+            create_fields["release_exempt_ref"] = rel_exempt_ref
+        preview = _meta.create(
+            allocated_id,
+            "backlog",
+            create_fields,
+            create_body,
+            destination=cand_rel_dest,
+            dry_run=not apply,
+            project_context=create_ctx,
+            actor={"tool": "aw backlog"},
+            message=hist_message,
+        )
+        return set_id, cand_dest, str(preview["text"])
+
+    try:
+        allocated_id, created = core.allocate_and_create(
+            repo_root,
+            _create,
+            existing=existing_ids_plus_explicit_set,
+            dry_run=not apply,
+        )
+        if not apply:
+            created = _create(allocated_id)
+    except core.ArtifactIdAllocationError as exc:
+        sys.stderr.write(f"aw backlog new: {exc}\n")
+        if ctx.is_agent or ctx.is_json:
+            res = CommandResult(
+                command="backlog new",
+                status="cannot-run",
+                exit_code=2,
+                summary=str(exc),
+            )
+            return get_renderer(ctx).emit(res, ctx)
+        return 2
+
+    item.id = allocated_id
+    item.set, dest, rendered = created
 
     # IPD fwgq2u E-02 / OQ-01: near-duplicate advisory guard. Reuses the existing_items_data walk
     # performed above rather than doing a second corpus pass (which would be 59t9x5 double-read in
@@ -1360,14 +1409,6 @@ def run_new(args) -> int:
         existing_items_data,
         summary=item.summary,
         body=body,
-    )
-
-    from agent_workflows.renderers import get_renderer
-    from agent_workflows.result_types import (
-        Change,
-        CommandResult,
-        Evidence,
-        select_output,
     )
 
     # nobugship di08i9 E-01 / OQ-01: ANNOUNCE THE DEFAULT ON BOTH OUTPUT SURFACES. A field the tool
