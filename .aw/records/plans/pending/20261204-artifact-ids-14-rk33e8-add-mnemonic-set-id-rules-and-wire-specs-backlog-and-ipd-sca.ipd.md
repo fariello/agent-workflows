@@ -105,6 +105,7 @@ flowchart TD
 
 - Config policy, cross-worktree allocator, and pure `artifact_naming` mnemonic helpers: owned by Order 13 (`ffuujj`).
   - Carrier: ffuujj
+  - Carrier-Evidence: .aw/records/plans/executed/20261204-artifact-ids-13-ffuujj-add-per-repository-artifact-id-issuance-mode-config-mnemonic.ipd.md
 - Remaining five minting modules (`releases`, `prompts`, `research_cmd`, `set_records`, `artifact_rename`), `tests/test_cutover_log_cli_creators_and_find.py` line 146 (`aw releases new` `rel_st.set_id == rel_st.id6`), and `check_engine.py` `check.setid-mnemonic`: owned by Order 15 (`s2hrcv`).
   - Carrier: s2hrcv
 - Opt-in enablement preflight, mixed-format rehearsal, and docs/spec sync: owned by Order 16 (`lgh4yc`).
