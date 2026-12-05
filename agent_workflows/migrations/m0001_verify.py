@@ -19,6 +19,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple, Uni
 
 from agent_workflows import (
     artifact_meta,
+    artifact_naming,
     layout_migration,
     leak_sanitizer,
     project_context,
@@ -672,7 +673,10 @@ def _legacy_field_pairs_for_record(
         if status_tok is not None:
             status = m0001_convert.canonical_legacy_status(art_type, status_tok)
         if not status and art_type != "research":
-            status = rec_path.parent.name
+            rel_for_status = rec_path.relative_to(records_root).as_posix()
+            status = m0001_convert._fallback_status_from_path(
+                art_type, rel_for_status, rec_path
+            )
 
     hist_span = m0001_convert._find_history_section_span(text.splitlines(keepends=True))
     hist_entries = hist_span[2] if hist_span is not None else []
@@ -922,9 +926,16 @@ def verify_round_trip(
             if key in ("Set", "set", "setid"):
                 terse = m0001_renames._parse_terse_set(str(val))
                 if terse and state.fields.get("set") != terse:
-                    errors.append(
-                        f"Field 'set' mismatch for {rel_path}: {state.fields.get('set')!r} != {terse!r}"
-                    )
+                    m_pfx = artifact_naming.parse_clustered_prefix(Path(rel_path).name)
+                    renamed_set = m_pfx.group("set") if m_pfx is not None else None
+                    if not (
+                        terse == id6
+                        and renamed_set
+                        and state.fields.get("set") == renamed_set
+                    ):
+                        errors.append(
+                            f"Field 'set' mismatch for {rel_path}: {state.fields.get('set')!r} != {terse!r}"
+                        )
             elif key in ("Order", "order"):
                 s_val = str(val).strip()
                 if s_val:

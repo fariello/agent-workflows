@@ -1066,3 +1066,70 @@ def test_legacy_prompt_yaml_frontmatter_and_research_custom_yaml_migrate_cleanly
         rec / "research" / "20261116-vpath1-01-e2p13a-pathway.research.md"
     ).read_text(encoding="utf-8")
     assert "DemoProj" in res_text
+
+
+def test_roundtrip_accepts_replaced_self_setid_and_nested_candidate_spec_status(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Step-6 round-trip verification accepts LLM-replaced self-setids and nested specs/candidates draft fallback."""
+    from agent_workflows.migrations import m0001_describe, m0001_renames
+
+    repo = _init_git_repo(tmp_path, monkeypatch, name="verify_self_setid_nested_spec")
+    rec = repo / ".aw" / "records"
+    (rec / "backlog" / "open").mkdir(parents=True)
+    (rec / "specs" / "candidates" / "deck-arch" / "model.v1-high").mkdir(parents=True)
+
+    (
+        rec / "backlog" / "open" / "20261103-fip6mp-01-fip6mp-guided-design.backlog.md"
+    ).write_text(
+        "# Guided System Design\n\n"
+        "- Id: fip6mp\n"
+        "- Status: open\n"
+        "- Set: fip6mp\n\n"
+        "## Problem\nBody.\n",
+        encoding="utf-8",
+    )
+    (
+        rec
+        / "specs"
+        / "candidates"
+        / "deck-arch"
+        / "model.v1-high"
+        / "01-deck-storage.model.v1-high.md"
+    ).write_text(
+        "# Deck Storage Candidate\n\n- **Status**: COMPLETE.\n\n## Details\nBody.\n",
+        encoding="utf-8",
+    )
+    _commit_all(repo, "seed self-setid backlog and nested candidate spec")
+
+    orig_build = m0001_renames.build_rename_map
+
+    def _patched_build(r, j=None, **kw):
+        def _fake_chat(messages, _temp):
+            user_text = messages[1]["content"]
+            return "guideddes" if "guided-design" in user_text else "deckstorage"
+
+        kw.setdefault("setid_chat_fn", _fake_chat)
+        kw.setdefault("setid_max_workers", 1)
+        return orig_build(r, j, **kw)
+
+    monkeypatch.setattr(m0001_renames, "build_rename_map", _patched_build)
+
+    describer = m0001_describe.Describer(fallback="title")
+    applied = m0001_metadata_v2.run(
+        repo,
+        apply=True,
+        force=True,
+        commit=False,
+        describer=describer,
+        no_leak_gate=True,
+    )
+    assert applied["status"] == "applied"
+    bl_files = list((rec / "backlog" / "open").glob("*fip6mp*.backlog.md"))
+    assert len(bl_files) == 1
+    assert "guideddes" in bl_files[0].name
+    cand_files = list(
+        (rec / "specs" / "candidates" / "deck-arch" / "model.v1-high").glob("*.spec.md")
+    )
+    assert len(cand_files) == 1
+    assert "status: draft" in cand_files[0].read_text(encoding="utf-8")
