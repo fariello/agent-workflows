@@ -4685,6 +4685,7 @@ def _render_table_row(
     gate_in_header: bool = False,
     set_w: int = 5,
     num_w: int = 2,
+    id6_w: int = 6,
     oq_w: int = 3,
     exec_w: int = 4,
     valid_w: int = 5,
@@ -4893,14 +4894,14 @@ def _render_table_row(
     num_pad = " " * max(0, num_w - len(num_raw))
     num_col = f"{num_styled}{num_pad}"
 
-    id6_raw = id6[:6]
+    id6_raw = id6
     if colored and id6_raw == "-":
         id6_styled = term.color256("-", 244)
     elif colored:
         id6_styled = term.style_lifecycle_text(id6_raw, resolved)
     else:
         id6_styled = id6_raw
-    id6_pad = " " * (6 - len(id6_raw))
+    id6_pad = " " * max(0, id6_w - len(id6_raw))
     id6_col = f"{id6_styled}{id6_pad}"
 
     dep_ids = _extract_dependency_id6s(it)
@@ -5462,6 +5463,9 @@ def render_table(
     visible_num_lens = [len(_extract_identity_parts(it)[2]) for it in visible]
     num_w = max(len("N"), max(visible_num_lens, default=2), 2)
 
+    visible_id_lens = [len(_extract_identity_parts(it)[3]) for it in visible]
+    id6_w = max(6, max(visible_id_lens, default=6))
+
     visible_oq_lens = []
     visible_exec_lens = []
     visible_valid_lens = []
@@ -5497,7 +5501,7 @@ def render_table(
     date_hdr = "Date".ljust(8)
     set_hdr = col_title.ljust(set_w)
     num_hdr = "N".ljust(num_w)
-    id6_hdr = "ID6".ljust(6)
+    id6_hdr = "ID6".ljust(id6_w)
 
     if runs_mode:
         run_hdr = "  " + "Run".ljust(14)
@@ -5525,6 +5529,7 @@ def render_table(
                 gate_in_header=bool(shared_gate),
                 set_w=set_w,
                 num_w=num_w,
+                id6_w=id6_w,
                 oq_w=oq_w,
                 exec_w=exec_w,
                 valid_w=valid_w,

@@ -466,10 +466,11 @@ def render_runner_table(
     else:
         cpu_hdr = f"{'%CPU':>7}"
 
+    id6_w = max(8, max((len(rn.id6) for rn in runners), default=8))
     lines: list[str] = []
     header = (
         f"{'PID':<8} {'RUN ID':<28} {'STEP':<7} {'SETID':<12} "
-        f"{'ID6':<8} {'ACTION':<9} {cpu_hdr} {'TIME':>8} {'RAM':>7}  {'CURRENT ACTIVITY'}"
+        f"{'ID6':<{id6_w}} {'ACTION':<9} {cpu_hdr} {'TIME':>8} {'RAM':>7}  {'CURRENT ACTIVITY'}"
     )
     lines.append(f"{bold}{header}{r}")
     raw_sep_len = len(pwatch.strip_ansi(header)) + 20
@@ -506,7 +507,7 @@ def render_runner_table(
         ram_formatted = f"{format_bytes(runner.rss_bytes):>7}"
         step_formatted = f"{c_step}{runner.step_str:<7}{r}"
         set_formatted = f"{c_set}{runner.setid:<12}{r}"
-        id6_formatted = f"{c_id6}{runner.id6:<8}{r}"
+        id6_formatted = f"{c_id6}{runner.id6:<{id6_w}}{r}"
         act_formatted = f"{c_act}{runner.action:<9}{r}"
         pid_formatted = f"{c_pid}{runner.pid:<8}{r}"
         run_formatted = f"{runner.run_id:<28}"

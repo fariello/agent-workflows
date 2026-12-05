@@ -348,6 +348,35 @@ def test_render_runner_table_with_data(tmp_path: Path) -> None:
     )
 
 
+def test_render_runner_table_widens_id_column_for_id10(tmp_path: Path) -> None:
+    runner = runners_monitor.RunnerInfo(
+        pid=9999,
+        run_id="run-20261205T000000Z-1234",
+        run_dir=tmp_path / "run",
+        host="agy",
+        step_str="1/3",
+        setid="myset",
+        id6="71cus-hom80",
+        action="execute",
+        attempt=1,
+        status="running",
+        activity="pytest",
+        cpu_pct=50.0,
+        cum_cpu_sec=30.0,
+        rss_bytes=512 * 1024 * 1024,
+        num_procs=1,
+        descendant_pids={10001},
+    )
+    table = runners_monitor.render_runner_table(
+        [runner], color_enabled=False, total_cpus=4
+    )
+    lines = [line for line in table.splitlines() if line.strip()]
+    header = lines[0]
+    row = lines[2]
+    assert "71cus-hom80" in row
+    assert header.index("ACTION") == row.index("execute")
+
+
 def test_main_once_json(tmp_path: Path) -> None:
     runs_dir = tmp_path / ".aw" / "records" / "runs"
     runs_dir.mkdir(parents=True)

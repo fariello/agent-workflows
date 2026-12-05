@@ -4950,3 +4950,36 @@ class AttentionNormalizedSelectorsTests(unittest.TestCase):
             self.assertEqual(payload["status"], "cannot-run")
             self.assertEqual(payload["exit_code"], 2)
             self.assertIn("2026-13-40", payload["summary"])
+
+
+class TestRenderTableId10Width(unittest.TestCase):
+    def test_render_table_widens_id_column_for_id10_without_truncation(self) -> None:
+        items = [
+            att.Item(
+                "71cus-hom80",
+                ".aw/records/backlog/open/20261205-denypush-01-71cus-hom80-demo.backlog.md",
+                "backlog",
+                "open",
+                A.READY,
+                None,
+                None,
+                priority="low",
+            ),
+            att.Item(
+                "abc123",
+                ".aw/records/backlog/open/20261205-denypush-02-abc123-legacy.backlog.md",
+                "backlog",
+                "open",
+                A.READY,
+                None,
+                None,
+                priority="low",
+            ),
+        ]
+        out = att.render_table(items, [], show_all=True, term=att.T.Term(color=False))
+        lines = [line for line in out.splitlines() if line.strip()]
+        self.assertIn("71cus-hom80", lines[1])
+        self.assertIn("abc123     ", lines[2])
+        # Header and rows keep the Deps column aligned at the exact same column index.
+        self.assertEqual(lines[0].index("Deps"), lines[1].rindex("-"))
+        self.assertEqual(lines[0].index("Deps"), lines[2].rindex("-"))
