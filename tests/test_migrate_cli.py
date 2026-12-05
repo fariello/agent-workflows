@@ -26,10 +26,18 @@ pytestmark = pytest.mark.core
 
 
 def _clean_git_env() -> Dict[str, str]:
-    env = dict(os.environ)
-    for k in list(env):
-        if k.startswith("GIT_"):
-            del env[k]
+    from tests.support import clean_git_env
+
+    env = clean_git_env()
+    for key in (
+        "GIT_AUTHOR_DATE",
+        "GIT_COMMITTER_DATE",
+        "GIT_AUTHOR_NAME",
+        "GIT_AUTHOR_EMAIL",
+        "GIT_COMMITTER_NAME",
+        "GIT_COMMITTER_EMAIL",
+    ):
+        env.pop(key, None)
     return env
 
 
@@ -55,6 +63,9 @@ def _init_git_repo(repo: Path) -> None:
     _git(repo, "config", "user.name", "Test User")
     _git(repo, "config", "user.email", "test@example.com")
     _git(repo, "config", "core.autocrlf", "false")
+    _git(repo, "config", "gc.auto", "0")
+    _git(repo, "config", "gc.autoDetach", "false")
+    _git(repo, "config", "maintenance.auto", "false")
 
 
 def _commit_all(repo: Path, message: str) -> None:
@@ -93,6 +104,7 @@ def _run_cli_inproc(
     try:
         os.environ["AW_HOME"] = str(aw_home)
         os.environ["HOME"] = str(aw_home)
+        os.environ["USERPROFILE"] = str(aw_home)
         os.environ["XDG_CONFIG_HOME"] = str(aw_home / "xdg")
         os.environ["NO_COLOR"] = "1"
         os.environ.pop("AW_NONINTERACTIVE", None)

@@ -1256,6 +1256,7 @@ def test_cli_agent_json_help_and_path_scoped_commit(
         aw_home=aw_home,
     )
     assert rc_c == 0, f"apply --commit failed: {out_c}\n{err_c}"
+    assert "warning: self-commit skipped" not in err_c, f"self-commit skipped:\n{err_c}"
     rec_c = _parse_agent_terminal(out_c)
     assert rec_c["kind"] == "result"
     assert rec_c["exit"] == 0
