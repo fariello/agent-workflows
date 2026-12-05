@@ -161,6 +161,14 @@ from typing import (
     TextIO,
 )
 
+# artifact-ids Order 06 (`mj97x8`): module-level import of `artifact_core` is safe because
+# `artifact_core` is already loaded transitively when `runner_shared` is imported (through
+# `render_stream` -> `run_selection_policy` -> `selectors` -> `artifact_core`, measured with
+# `python3 -X importtime -c "import agent_workflows.runner_shared"`), so it adds no new module to
+# any host driver's import graph and closes no cycle (`artifact_core` imports only `layout` at
+# module level). A module-level binding is required because `ID6_RE` is compiled at import time;
+# function-local `_core` imports cannot serve it.
+from agent_workflows import artifact_core as _core
 from agent_workflows import runner_profiles
 
 # hostdedup Order 01 (`li44r9`): `runner_shutdown` and `platform_lock` are reached through
@@ -239,7 +247,7 @@ from agent_workflows.render_stream import (
 
 SCHEMA_VERSION = 1
 
-ID6_RE = re.compile(r"^[a-z0-9]{6}$")
+ID6_RE = re.compile(rf"\A{_core.ARTIFACT_ID_PATTERN}\Z", re.ASCII)
 
 # rununify 06 (`sy7uwh`) E-03: `_PLAN_FILENAME_RE`, which `parse_plan_file` closes over, was
 # BYTE-IDENTICAL in both runners, so it moved here rather than being injected. Leaving a duplicate
@@ -9303,7 +9311,7 @@ def _build_lane_carrier_index(
                     parts = _naming.identity_parts(p.name)
                     if parts:
                         rec_id6 = parts[3].strip().lower()
-                if not rec_id6 or not _core.is_valid_id6(rec_id6):
+                if not rec_id6 or not _core.is_valid_artifact_id(rec_id6):
                     continue
 
                 raw_status = ""
@@ -9392,6 +9400,9 @@ def check_review_lane_artifacts(
                 from agent_workflows import check_engine
 
                 try:
+                    from agent_workflows import artifact_naming as _an_bk
+
+                    _bk_parts = _an_bk.identity_parts(Path(norm_p).name)
                     item_id6 = (
                         b_state.id6
                         if (
@@ -9400,7 +9411,7 @@ def check_review_lane_artifacts(
                             and not getattr(b_state, "id_derived", False)
                         )
                         else None
-                    ) or Path(norm_p).stem[:6]
+                    ) or (_bk_parts[3] if _bk_parts else Path(norm_p).stem[:6])
                     res = check_engine.evaluate_handoff_ready(
                         eval_root, "backlog", item_id6
                     )
@@ -9648,7 +9659,7 @@ def check_review_lane_artifacts(
                             _meta.read_at(
                                 spec_id, branch, project_context=ctx, path_hint=norm_p
                             )
-                            if (spec_id and _core.is_valid_id6(spec_id))
+                            if (spec_id and _core.is_valid_artifact_id(spec_id))
                             else None
                         )
                     if (
@@ -17847,10 +17858,9 @@ def _read_state_for_path(
                         if _fn_parts and ID6_RE.fullmatch(_fn_parts[3]):
                             cand_ids.append(_fn_parts[3])
                         else:
-                            for _tok in resolved.name.split("-"):
-                                if ID6_RE.fullmatch(_tok):
-                                    cand_ids.append(_tok)
-                                    break
+                            _extracted = _core.iter_artifact_ids_in_text(resolved.name)
+                            if _extracted:
+                                cand_ids.append(_extracted[0])
                     for _cand_id in cand_ids:
                         with contextlib.suppress(Exception):
                             st = _meta.read(_cand_id, project_context=ctx)
@@ -18022,10 +18032,9 @@ def _plan_record_from_state(
         if not id6:
             id6 = _fn_parts[3]
     if not id6:
-        for part in resolved.name.split("-"):
-            if ID6_RE.fullmatch(part):
-                id6 = part
-                break
+        _extracted = _core.iter_artifact_ids_in_text(resolved.name)
+        if _extracted:
+            id6 = _extracted[0]
     try:
         rel = resolved.relative_to(repo.resolve()).as_posix()
     except ValueError:
@@ -19159,9 +19168,9 @@ def match_spec_selector(
     through to exactly the behavior it has today.
     """
 
-    token = (sel_str or "").strip()
+    token = _core.normalize_artifact_id_lookup(sel_str or "")
     if not token or not ID6_RE.fullmatch(token):
-        # Only an id6-shaped token can name a spec HERE. A spec's stem or slug is resolvable through
+        # Only an artifact-ID-shaped token can name a spec HERE. A spec's stem or slug is resolvable through
         # the shared `selectors` layer, but `discover_specs` keys on `- Id:` alone, so widening this
         # test would promise a resolution this enumeration cannot deliver.
         return None
@@ -19340,6 +19349,7 @@ def expand_selectors(
 
     for selector in selectors:
         sel_str = str(selector).strip()
+        norm_id = _core.normalize_artifact_id_lookup(sel_str)
         matched_set: str | None = None
         candidates: list[str] = []
 
@@ -19374,26 +19384,24 @@ def expand_selectors(
 
         if matched_file_id:
             candidates = [matched_file_id]
-        elif sel_str in plans:
-            candidates = [sel_str]
+        elif norm_id is not None and norm_id in plans:
+            candidates = [norm_id]
         elif (
-            len(sel_str) == 6
-            and sel_str.isalnum()
+            norm_id is not None
             and _sel.resolve(
-                effective_repo, "specs", sel_str, allow=frozenset({_sel.MATCH_ID6})
+                effective_repo, "specs", norm_id, allow=frozenset({_sel.MATCH_ID6})
             ).paths
         ):
             populate_manifest_specs(manifest, effective_repo)
-            candidates = [sel_str]
+            candidates = [norm_id]
         elif (
-            len(sel_str) == 6
-            and sel_str.isalnum()
+            norm_id is not None
             and _sel.resolve(
-                effective_repo, "backlog", sel_str, allow=frozenset({_sel.MATCH_ID6})
+                effective_repo, "backlog", norm_id, allow=frozenset({_sel.MATCH_ID6})
             ).paths
         ):
             populate_manifest_backlog(manifest, effective_repo)
-            candidates = [sel_str]
+            candidates = [norm_id]
         elif sel_str in sets:
             matched_set = sel_str
             candidates = sets[sel_str]["order"]
@@ -19739,8 +19747,9 @@ def _describe_unresolved_plan_selector_impl(repo: Path | None, sel_str: str) -> 
     if "/" in sel_str or "\\" in sel_str or sel_str.endswith(".md"):
         return f"Plan file not found: '{sel_str}'"
 
-    if ID6_RE.fullmatch(sel_str):
-        base = f"No IPD plan found with id6 '{sel_str}' under .aw/records/plans/."
+    norm_id = _core.normalize_artifact_id_lookup(sel_str)
+    if norm_id is not None and ID6_RE.fullmatch(norm_id):
+        base = f"No IPD plan found with id6 '{norm_id}' under .aw/records/plans/."
     else:
         base = f"No IPD plan, Set, or file matching '{sel_str}' found under .aw/records/plans/."
     if near:
@@ -22084,7 +22093,8 @@ def report_untracked_dirt_at_run_start(
 
 _BOARD_ID6_CTX_RE = re.compile(
     r"(?P<prefix>\b(?:aw/lane/|plan\s+|spec\s+|backlog\s+|ipd\s+|integrate\s+|run\s+|check\s+(?:all|plans|specs|backlog)\s+))"
-    r"(?P<id6>[a-z0-9]{6})\b"
+    rf"(?P<id6>{_core.ARTIFACT_ID_PATTERN})(?!\w)",
+    re.ASCII,
 )
 
 
@@ -32609,10 +32619,10 @@ def validate_questions(outcome: Any, *, item_id6: str) -> QuestionsVerdict:
             entry_violations.append(
                 f"question entry at index {idx} missing required string 'artifact_id6'"
             )
-        elif not _core.is_valid_id6(art_id6):
+        elif not _core.is_valid_artifact_id(art_id6):
             entry_violations.append(
                 f"question entry at index {idx} 'artifact_id6' {art_id6!r} invalid; "
-                "must be a valid 6-char id6"
+                "must be a valid artifact ID (canonical id10 or 6-char id6)"
             )
         elif art_id6 != item_id6:
             entry_violations.append(
@@ -41594,12 +41604,6 @@ def compute_scope_reconciliation(
     return ScopeReconciliation(reasons, acks, tuple(unjustified_out_of_scope))
 
 
-_BACKLOG_ID6_FROM_NAME_RE = re.compile(
-    r"^\d{8}-[a-z0-9_-]+-\d{2}-([a-z0-9]{6})-[^/]+\.backlog\.md$",
-    re.IGNORECASE,
-)
-
-
 def _defect_report_findings_text(defect_record: Mapping[str, Any] | None) -> str:
     """Concatenate finding text from a validated defect_report record for carrier id6 matching."""
     if not isinstance(defect_record, Mapping):
@@ -41624,15 +41628,17 @@ def _defect_report_findings_text(defect_record: Mapping[str, Any] | None) -> str
 
 
 def _open_backlog_id6_from_path(repo: Path, rel_path: str) -> str | None:
-    """Return the 6-char id6 when ``rel_path`` is an open backlog item file, else None."""
+    """Return the canonical artifact ID when ``rel_path`` is an open backlog item file, else None."""
+    from agent_workflows import artifact_naming as _an_bk
+
     norm = rel_path.replace("\\", "/").lstrip("./")
     if not norm.endswith(".backlog.md"):
         return None
     if "/backlog/open/" not in f"/{norm}":
         return None
-    m = _BACKLOG_ID6_FROM_NAME_RE.match(Path(norm).name)
-    if m:
-        return m.group(1).lower()
+    parts = _an_bk.identity_parts(Path(norm).name)
+    if parts and _core.is_valid_artifact_id(parts[3]):
+        return parts[3]
     full = repo / norm
     if full.is_file():
         try:
@@ -59551,7 +59557,7 @@ def perform_coordinator_proposal_file(
             target_log_path: Path | None = None
             log_rel_in_lane: str | None = None
 
-            if mirror_id and _core.is_valid_id6(mirror_id):
+            if mirror_id and _core.is_valid_artifact_id(mirror_id):
                 log_rel_in_lane = f"{records_rel}/meta/{mirror_id}.jsonl"
                 log_status, log_payload = _read_lane_companion_log(
                     repo, effective_lane_branch, log_rel_in_lane
@@ -61870,7 +61876,7 @@ def _extract_carrier_id6s(reason: str) -> list[str]:
                 if val:
                     out.append(val)
                     continue
-        m2 = re.search(r"-\d+-([a-z0-9]{6})-", name)
+        m2 = re.search(rf"-\d+-({_core.ARTIFACT_ID_PATTERN})-", name, re.ASCII)
         if m2:
             out.append(m2.group(1))
             continue
@@ -62736,8 +62742,9 @@ def run_order_rationale(
             )
         causes[id6] = reason
 
-    literal = bool(sel_list) and all(ID6_RE.fullmatch(s.lower()) for s in sel_list)
-    typed = literal and [s.lower() for s in sel_list] == requested
+    norm = [_core.normalize_artifact_id_lookup(s) for s in sel_list]
+    literal = bool(sel_list) and all(n is not None for n in norm)
+    typed = literal and norm == requested
     return {
         "requested": requested,
         "executed": executed,

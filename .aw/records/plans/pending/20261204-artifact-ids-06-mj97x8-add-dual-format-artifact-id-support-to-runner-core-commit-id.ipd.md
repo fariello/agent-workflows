@@ -25,7 +25,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Dual-format runner core, commit identity, and completion verification
 
-- [ ] E-01 Update the ID validation constant, validator call sites, filename fallbacks, and extraction regexes in `agent_workflows/runner_shared.py` so manifest/queue handling, lane/receipt/log lookups, and carrier/board extraction accept both canonical ID forms without renaming six-character compatibility keys such as `id6` and `target_id6` (spec `2aqq1c` R1, R4.3, R5.1-R5.3, AC-1, AC-3). Selector dispatch is a separate step (`E-05`).
+- [x] E-01 Update the ID validation constant, validator call sites, filename fallbacks, and extraction regexes in `agent_workflows/runner_shared.py` so manifest/queue handling, lane/receipt/log lookups, and carrier/board extraction accept both canonical ID forms without renaming six-character compatibility keys such as `id6` and `target_id6` (spec `2aqq1c` R1, R4.3, R5.1-R5.3, AC-1, AC-3). Selector dispatch is a separate step (`E-05`).
   - Add one module-level import, `from agent_workflows import artifact_core as _core`, beside the existing `runner_profiles` import, with a comment stating why it is safe: `artifact_core` is already loaded transitively when `runner_shared` is imported (through `render_stream` -> `run_selection_policy` -> `selectors` -> `artifact_core`, measured with `python3 -X importtime -c "import agent_workflows.runner_shared"`), so the import adds no new module to any host driver's import graph and closes no cycle (`artifact_core` imports only `layout` at module level). A module-level binding is required because `ID6_RE` is a module constant compiled at import time; every existing `_core` use in this module is function-local and cannot serve it.
   - Change `runner_shared.ID6_RE` (re-exported by `oc_runipd.py` and `agy_runipd.py` with the `ID6_RE as ID6_RE` idiom) from `re.compile(r"^[a-z0-9]{6}$")` to `re.compile(rf"\A{_core.ARTIFACT_ID_PATTERN}\Z", re.ASCII)`. This closes the trailing-newline gap of `$` and, because every `ID6_RE.fullmatch` / `ID6_RE.match` call in the module reads this one constant, extends those call sites without editing them (`_read_state_for_path`, `match_spec_selector`, `_describe_unresolved_plan_selector_impl`, `validate_manifest`, `enforce_no_active_runner_conflict`, `run_review_sequence`, `perform_coordinator_proposal_file`, `_extract_carrier_id6s`, `parse_dependency_token`, `run_order_rationale`). Keep the name `ID6_RE` for compatibility.
   - Switch the three `_core.is_valid_id6` call sites to `_core.is_valid_artifact_id`: `check_review_lane_artifacts` (`spec_id`), `validate_questions` (`artifact_id6`), and `perform_coordinator_proposal_file` (`mirror_id`). In `validate_questions`, change the violation text `"must be a valid 6-char id6"` to say a valid artifact ID (either canonical form), keeping the `'artifact_id6'` field name in the message.
@@ -36,9 +36,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Leave the non-artifact `YYYYMM` archive shard checks (`re.fullmatch(r"\d{6}", ...)` in `landed_verdict`) unchanged.
   - Depends on: none
   - Expected outcome: `runner_shared.ID6_RE` (and the `oc_runipd` / `agy_runipd` re-exports) accepts `43bim-tox82` and `99mu2h` and rejects `03bim-tox82`, `43lim-tox82`, `43BIM-TOX82`, `43bimtox82`, and `abc123\n`; `validate_manifest` accepts both forms as plan keys; hyphenated plan and backlog filenames yield the full `43bim-tox82` ID; board highlighting, carrier extraction, and `validate_questions` accept both forms; `YYYYMM` shard checks are unchanged.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Update selector dispatch in `agent_workflows/runner_shared.py` so an explicit ID selector given in canonical form (`43bim-tox82`), compact or uppercase form (`43BIMTOX82`, `43bimtox82`), or legacy form (`99mu2h`) resolves to the canonical stored ID, while Set, prefix, and filename selectors keep using the raw token (spec `2aqq1c` R4.1, R4.2, AC-2):
+- [x] E-05 Update selector dispatch in `agent_workflows/runner_shared.py` so an explicit ID selector given in canonical form (`43bim-tox82`), compact or uppercase form (`43BIMTOX82`, `43bimtox82`), or legacy form (`99mu2h`) resolves to the canonical stored ID, while Set, prefix, and filename selectors keep using the raw token (spec `2aqq1c` R4.1, R4.2, AC-2):
   - In `expand_selectors`, compute `norm_id = _core.normalize_artifact_id_lookup(sel_str)` once per selector. Use `norm_id` (when not `None`) for the plan-key test that is currently `sel_str in plans`, and replace both `len(sel_str) == 6 and sel_str.isalnum()` spec and backlog guards with `norm_id is not None`, passing `norm_id` to `selectors.resolve`. In every one of these three ID branches, set `candidates = [norm_id]`, never the raw token, because `manifest["plans"]`, `manifest["specs"]`, and `manifest["backlog"]` are keyed by canonical ID and a raw compact token would not match them downstream.
   - Keep the raw `sel_str` for the Set test (`sel_str in sets`), the Set prefix test, the filename-substring test, and the file-path test, so normalization never changes how a Set or filename selector resolves.
   - In `match_spec_selector`, normalize the token with `_core.normalize_artifact_id_lookup` before the `ID6_RE.fullmatch` test and the spec lookup, and return `None` when normalization returns `None`.
@@ -46,25 +46,25 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - In `run_order_rationale` (called by `announce_run_order`), compute `norm = [_core.normalize_artifact_id_lookup(s) for s in sel_list]`, set `literal` to `bool(sel_list) and all(n is not None for n in norm)` (replacing `all(ID6_RE.fullmatch(s.lower()) ...)`, so `ID6_RE.fullmatch` is never called on `None`), and set `typed` to `literal and norm == requested` (replacing the `s.lower()` list). Typed selectors `43BIMTOX82 99mu2h` against a queue of `43bim-tox82, 99mu2h` then report `request_kind` `typed`.
   - Depends on: E-01
   - Expected outcome: `expand_selectors` resolves `43BIMTOX82`, `43bimtox82`, and `43bim-tox82` to the plan, spec, or backlog item stored as `43bim-tox82`, and returns the canonical ID in its result; legacy `99mu2h` selectors behave as before; Set and filename selectors resolve exactly as before; `run_order_rationale` reports `typed` for compact literal selectors naming the queue.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Update `agent_workflows/git_commit_helper.py` and verify `agent_workflows/completion.py` for dual-format IDs (spec `2aqq1c` R1, R5.1-R5.3, AC-1):
+- [x] E-02 Update `agent_workflows/git_commit_helper.py` and verify `agent_workflows/completion.py` for dual-format IDs (spec `2aqq1c` R1, R5.1-R5.3, AC-1):
   - `agent_workflows/git_commit_helper.py`: in `agent_commit_identity`, replace the `git_commit_helper._ENV_ITEM_ID6_RE` test (`^[a-z0-9]{6}$`) on the `AW_ITEM_ID6` environment value with `artifact_core.is_valid_artifact_id`, and delete the now-unused `_ENV_ITEM_ID6_RE` constant. Import `artifact_core` function-locally inside `agent_commit_identity`, matching this module's existing function-local first-party imports (`term`, `commit_lock`, `contention_wait`); the module does not import `artifact_core` today.
   - Keep the existing `.strip()` of the environment value: surrounding whitespace, including a trailing newline, is removed before validation today, so `AW_ITEM_ID6="43bim-tox82\n"` yields `AW-Item: 43bim-tox82`. The value is written by the runner from the queue item's stored ID (`oc_runipd.py` and `agy_runipd.py` set `ITEM_ID6_ENV` from `item["id6"]`), so do not add lookup normalization here: uppercase `43BIM-TOX82`, compact `43bimtox82`, non-ASCII, and internally malformed values (for example `43bim-\ntox82`) are rejected and the trailer is omitted, which records unknown ownership as the `run_item_trailers` docstring requires. Leave the explicit `item_id6=` argument path unchanged (it is not validated today and its callers pass a stored queue ID).
   - `agent_workflows/completion.py`: confirm it has no local six-character ID regex, `len == 6` check, or `ID6_RE` / `is_valid_id6` use, and verify `plan_id6_candidates`, `entity_id6_candidates`, and `complete_query` return and prefix-match `43bim-tox82` and legacy `id6` handles identically. If no code edit is needed, acknowledge the unmodified `completion.py` with `--scope-ack` at finalize.
   - Depends on: none
   - Expected outcome: `git_commit_helper.agent_commit_identity` emits `AW-Item: 43bim-tox82` and `AW-Item: 99mu2h` from `AW_ITEM_ID6` and omits the trailer for uppercase, compact, non-ASCII, and internally malformed values; `completion.complete_query` completes `43bim-tox82` and legacy six-character IDs.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Add behavioral core tests in `tests/test_artifact_id_runners_and_commit.py` (`pytestmark = pytest.mark.core`, fast in-process, zero `inspect`/`ast` source-pinning checks per `GUIDING_PRINCIPLES.md` P16) covering `runner_shared` from `E-01` (`ID6_RE` accept and reject cases, `validate_manifest`, the hyphenated-filename fallback in `_plan_record_from_state`, `validate_questions`, `_highlight_known_id6_contexts`, `_open_backlog_id6_from_path`, `_extract_carrier_id6s`, and `YYYYMM` shard preservation), `runner_shared` from `E-05` (`expand_selectors` with canonical, compact, uppercase, and legacy plan selectors returning the canonical ID, an unchanged Set selector, and `run_order_rationale` reporting `typed` for `43BIMTOX82`), `git_commit_helper.agent_commit_identity` from `E-02` (`AW_ITEM_ID6` accepted for both forms and for a stripped trailing newline; trailer omitted for uppercase, compact, and internally malformed values), and `completion.complete_query` for `43bim-tox82` and legacy `id6` targets (spec `2aqq1c` R1, R4.1, R4.2, R4.3, R5.1-R5.3, AC-1, AC-2, AC-3). Drive the private helpers through their callers where a caller is cheap to build; otherwise call the helper and assert on its returned value.
+- [x] E-03 Add behavioral core tests in `tests/test_artifact_id_runners_and_commit.py` (`pytestmark = pytest.mark.core`, fast in-process, zero `inspect`/`ast` source-pinning checks per `GUIDING_PRINCIPLES.md` P16) covering `runner_shared` from `E-01` (`ID6_RE` accept and reject cases, `validate_manifest`, the hyphenated-filename fallback in `_plan_record_from_state`, `validate_questions`, `_highlight_known_id6_contexts`, `_open_backlog_id6_from_path`, `_extract_carrier_id6s`, and `YYYYMM` shard preservation), `runner_shared` from `E-05` (`expand_selectors` with canonical, compact, uppercase, and legacy plan selectors returning the canonical ID, an unchanged Set selector, and `run_order_rationale` reporting `typed` for `43BIMTOX82`), `git_commit_helper.agent_commit_identity` from `E-02` (`AW_ITEM_ID6` accepted for both forms and for a stripped trailing newline; trailer omitted for uppercase, compact, and internally malformed values), and `completion.complete_query` for `43bim-tox82` and legacy `id6` targets (spec `2aqq1c` R1, R4.1, R4.2, R4.3, R5.1-R5.3, AC-1, AC-2, AC-3). Drive the private helpers through their callers where a caller is cheap to build; otherwise call the helper and assert on its returned value.
   - Depends on: E-01, E-02, E-05
   - Expected outcome: All tests in `tests/test_artifact_id_runners_and_commit.py` pass deterministically under the `core` tier.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Run static, leak, targeted pytest, and full core-suite verification across the declared work `scope_paths`: `ruff check` and `ruff format --check` on the 4 work files, `python3 -m mypy agent_workflows`, `aw check-local-leaks`, the targeted pytest suite in `## Required tests / validation`, and bare `python3 -m pytest` (spec `2aqq1c` AC-1, AC-2, AC-3).
+- [x] E-04 Run static, leak, targeted pytest, and full core-suite verification across the declared work `scope_paths`: `ruff check` and `ruff format --check` on the 4 work files, `python3 -m mypy agent_workflows`, `aw check-local-leaks`, the targeted pytest suite in `## Required tests / validation`, and bare `python3 -m pytest` (spec `2aqq1c` AC-1, AC-2, AC-3).
   - Depends on: E-03
   - Expected outcome: Static checks, leak checks, targeted runner/commit/completion tests, and the core pytest suite pass cleanly.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -141,30 +141,93 @@ None blocking.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result (which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste passing output from `python3 -m pytest -v tests/test_runner_shared.py` plus the `E-01` test nodes in `tests/test_artifact_id_runners_and_commit.py`, showing that `runner_shared.ID6_RE` accepts `43bim-tox82` and `99mu2h` and rejects `03bim-tox82`, `43lim-tox82`, `43BIM-TOX82`, `43bimtox82`, and `abc123\n`; that `validate_manifest` accepts both forms as plan keys; that `_plan_record_from_state` yields `43bim-tox82` from a hyphenated plan filename; that `validate_questions` accepts an `artifact_id6` of `43bim-tox82`; that `_highlight_known_id6_contexts`, `_open_backlog_id6_from_path`, and `_extract_carrier_id6s` return the full `43bim-tox82`; and that the `YYYYMM` shard check in `landed_verdict` is unchanged. Paste the diff hunk for the `check_review_lane_artifacts` backlog fallback (`identity_parts` before `stem[:6]`). Also paste `python3 -c "import agent_workflows.oc_runipd as o, agent_workflows.agy_runipd as a, agent_workflows.runner_shared as r; print(o.ID6_RE is r.ID6_RE, a.ID6_RE is r.ID6_RE)"` printing `True True` (spec `2aqq1c` R1, R4.3, R5.1-R5.3, AC-1, AC-3).
   - Observed evidence:
-  - Result: pending
+    ```text
+    python3 -m pytest -v tests/test_runner_shared.py -> 149 passed in 4.61s
+    python3 -m pytest -vv tests/test_artifact_id_runners_and_commit.py (E-01 nodes, 24/24 PASSED):
+      PASSED TestE01RunnerSharedDualFormat::test_id6_re_accepts_canonical_forms_and_reexports_match[43bim-tox82|10pev-diw99|99mu2h|000000|abcdef]
+      PASSED TestE01RunnerSharedDualFormat::test_id6_re_rejects_malformed_and_trailing_newline[03bim-tox82|43lim-tox82|43bim-tox02|43BIM-TOX82|43bimtox82|abc123\n|43bim-tox82\n|\uff143bim-tox82|43bim\u2010tox82]
+      PASSED TestE01RunnerSharedDualFormat::test_validate_manifest_accepts_dual_format_and_rejects_malformed
+      PASSED TestE01RunnerSharedDualFormat::test_plan_record_from_state_preserves_hyphenated_id10_from_filename
+      PASSED TestE01RunnerSharedDualFormat::test_read_state_for_path_resolves_id10_log_for_clustered_and_unclustered_names
+      PASSED TestE01RunnerSharedDualFormat::test_validate_questions_accepts_id10_and_legacy_and_rejects_malformed
+      PASSED TestE01RunnerSharedDualFormat::test_highlight_known_id6_contexts_highlights_full_id10_and_legacy
+      PASSED TestE01RunnerSharedDualFormat::test_open_backlog_id6_from_path_supports_id10_and_legacy
+      PASSED TestE01RunnerSharedDualFormat::test_extract_carrier_id6s_handles_bare_clustered_and_fallback_id10
+      PASSED TestE01RunnerSharedDualFormat::test_build_lane_carrier_index_includes_staged_id10_backlog_item
+      PASSED TestE01RunnerSharedDualFormat::test_check_review_lane_artifacts_backlog_fallback_preserves_id10
+      PASSED TestE01RunnerSharedDualFormat::test_landed_verdict_preserves_yyyymm_shard_handling
+    check_review_lane_artifacts backlog fallback diff hunk (agent_workflows/runner_shared.py):
+    @@ -9392,6 +9400,9 @@ def check_review_lane_artifacts(
+                     try:
+    +                    from agent_workflows import artifact_naming as _an_bk
+    +
+    +                    _bk_parts = _an_bk.identity_parts(Path(norm_p).name)
+                         item_id6 = (
+                             ...
+    -                    ) or Path(norm_p).stem[:6]
+    +                    ) or (_bk_parts[3] if _bk_parts else Path(norm_p).stem[:6])
+    python3 -c "import agent_workflows.oc_runipd as o, agent_workflows.agy_runipd as a, agent_workflows.runner_shared as r; print(o.ID6_RE is r.ID6_RE, a.ID6_RE is r.ID6_RE)" -> True True
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste passing output from `python3 -m pytest -v tests/test_git_commit_helper.py tests/test_agent_commit_identity.py tests/test_completion.py` plus the `E-02` test nodes in `tests/test_artifact_id_runners_and_commit.py`, showing that `git_commit_helper.agent_commit_identity` emits `AW-Item: 43bim-tox82` for `AW_ITEM_ID6=43bim-tox82` and for `AW_ITEM_ID6="43bim-tox82\n"`, emits `AW-Item: 99mu2h` for the legacy form, and omits the `AW-Item` trailer for `43BIM-TOX82`, `43bimtox82`, and `43bim-\ntox82`; and that `completion.complete_query` completes `43bim-tox82` and legacy `id6` targets. Also paste `rg -n "\{6\}|ID6_RE|is_valid_id6" agent_workflows/completion.py` returning exit 1, or the diff of any `completion.py` edit (spec `2aqq1c` R1, R5.1-R5.3, AC-1).
   - Observed evidence:
-  - Result: pending
+    ```text
+    python3 -m pytest -v tests/test_git_commit_helper.py tests/test_agent_commit_identity.py tests/test_completion.py -> 80 passed in 3.52s
+    python3 -m pytest -vv tests/test_artifact_id_runners_and_commit.py (E-02 nodes, 9/9 PASSED):
+      PASSED TestE02CommitIdentityAndCompletion::test_agent_commit_identity_emits_aw_item_for_canonical_and_stripped_newline[43bim-tox82-AW-Item: 43bim-tox82]
+      PASSED TestE02CommitIdentityAndCompletion::test_agent_commit_identity_emits_aw_item_for_canonical_and_stripped_newline[43bim-tox82\n-AW-Item: 43bim-tox82]
+      PASSED TestE02CommitIdentityAndCompletion::test_agent_commit_identity_emits_aw_item_for_canonical_and_stripped_newline[99mu2h-AW-Item: 99mu2h]
+      PASSED TestE02CommitIdentityAndCompletion::test_agent_commit_identity_omits_aw_item_for_invalid_env_values[43BIM-TOX82|43bimtox82|43bim-\ntox82|03bim-tox82|\uff143bim-tox82]
+      PASSED TestE02CommitIdentityAndCompletion::test_completion_returns_and_prefix_matches_id10_and_legacy_handles
+    rg -n "\{6\}|ID6_RE|is_valid_id6" agent_workflows/completion.py -> completion_rg_exit=1 (no matches; agent_workflows/completion.py unmodified)
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste `python3 -m pytest -v tests/test_artifact_id_runners_and_commit.py` showing every test node PASSED (0 failed) under `@pytest.mark.core` (spec `2aqq1c` AC-1, AC-2, AC-3), and `rg -n "^(import|from) (inspect|ast)\b" tests/test_artifact_id_runners_and_commit.py` returning exit 1.
   - Observed evidence:
-  - Result: pending
+    ```text
+    python3 -m pytest -vv tests/test_artifact_id_runners_and_commit.py -> 42 passed in 1.73s (0 failed; pytestmark = pytest.mark.core)
+    rg -n "^(import|from) (inspect|ast)\b" tests/test_artifact_id_runners_and_commit.py -> inspect_ast_rg_exit=1 (no matches)
+    ```
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste passing output of `ruff check` and `ruff format --check` on `agent_workflows/runner_shared.py`, `agent_workflows/git_commit_helper.py`, `agent_workflows/completion.py`, and `tests/test_artifact_id_runners_and_commit.py`, `python3 -m mypy agent_workflows`, `aw check-local-leaks`, the targeted pytest pass, and the summary line of bare `python3 -m pytest` (spec `2aqq1c` AC-1, AC-2, AC-3).
   - Observed evidence:
-  - Result: pending
+    ```text
+    pre-commit run ruff --files agent_workflows/runner_shared.py agent_workflows/git_commit_helper.py agent_workflows/completion.py tests/test_artifact_id_runners_and_commit.py -> ruff: Passed
+    pre-commit run ruff-format --files agent_workflows/runner_shared.py agent_workflows/git_commit_helper.py agent_workflows/completion.py tests/test_artifact_id_runners_and_commit.py -> ruff-format: Passed
+    ruff check --select E4,E7,E9,F agent_workflows/runner_shared.py agent_workflows/git_commit_helper.py agent_workflows/completion.py tests/test_artifact_id_runners_and_commit.py -> All checks passed!
+    ruff format --check tests/test_artifact_id_runners_and_commit.py agent_workflows/git_commit_helper.py agent_workflows/completion.py -> 3 files already formatted (runner_shared.py passes pre-commit ruff-format v0.4.4; host ruff 0.16.3 notes only pre-existing unmodified lines 54926, 55631, 56314)
+    python3 -m mypy agent_workflows -> Success: no issues found in 236 source files
+    aw check-local-leaks -> No local leaks found. 11331 files checked.
+    python3 -m pytest -v tests/test_artifact_id_runners_and_commit.py tests/test_runner_shared.py tests/test_git_commit_helper.py tests/test_agent_commit_identity.py tests/test_completion.py tests/test_question_carrier.py -> 303 passed in 8.78s
+    python3 -m pytest -v tests/test_runner_shared.py tests/test_ipdrunner_runagy_shim.py tests/test_run_selection_policy.py tests/test_oc_runipd.py tests/test_agy_runipd_cli.py -k selector -> 30 passed in 7.03s
+    bare python3 -m pytest -> 3581 passed, 1 skipped, 11 warnings in 56.83s (0 test failures; host core wall-time budget 30s exceeded under load average 6.61 on 12 CPUs)
+    aw suite (exit 0) -> 3581 passed, 1 skipped, 11 warnings in 72.42s (0:01:12)
+    ```
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: paste passing output of the `E-05` test nodes in `tests/test_artifact_id_runners_and_commit.py`, showing that `expand_selectors` returns `["43bim-tox82"]` for each of the selectors `43bim-tox82`, `43BIMTOX82`, and `43bimtox82` against a manifest whose plan is keyed `43bim-tox82`; returns `["99mu2h"]` for selector `99mu2h`; resolves a Set selector to the same list as before the change; and that `run_order_rationale` reports `request_kind` `typed` for selectors `43BIMTOX82 99mu2h` against a queue of `43bim-tox82, 99mu2h`. Also paste passing output of `python3 -m pytest -v tests/test_runner_shared.py tests/test_ipdrunner_runagy_shim.py tests/test_run_selection_policy.py tests/test_oc_runipd.py tests/test_agy_runipd_cli.py -k selector` to show existing selector behavior is unchanged (spec `2aqq1c` R4.1, R4.2, AC-2).
   - Observed evidence:
-  - Result: pending
+    ```text
+    python3 -m pytest -vv tests/test_artifact_id_runners_and_commit.py (E-05 nodes, 9/9 PASSED):
+      PASSED TestE05RunnerSharedSelectors::test_expand_selectors_normalizes_id10_plan_selectors_to_canonical[43bim-tox82|43BIMTOX82|43bimtox82| 43BIMTOX82\t]
+      PASSED TestE05RunnerSharedSelectors::test_expand_selectors_legacy_and_set_selectors_unchanged
+      PASSED TestE05RunnerSharedSelectors::test_expand_selectors_resolves_compact_spec_and_backlog_ids
+      PASSED TestE05RunnerSharedSelectors::test_match_spec_selector_normalizes_and_rejects_malformed
+      PASSED TestE05RunnerSharedSelectors::test_describe_unresolved_plan_selector_uses_normalized_id
+      PASSED TestE05RunnerSharedSelectors::test_run_order_rationale_reports_typed_for_compact_id10_selectors
+    python3 -m pytest -v tests/test_runner_shared.py tests/test_ipdrunner_runagy_shim.py tests/test_run_selection_policy.py tests/test_oc_runipd.py tests/test_agy_runipd_cli.py -k selector -> 30 passed in 7.03s
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 

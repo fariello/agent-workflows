@@ -537,7 +537,6 @@ def _compose_identity_message(message: str, ident_trailers: Sequence[str]) -> st
 
 
 _ENV_RUN_ID_RE = re.compile(r"^run-[A-Za-z0-9_-]+$")
-_ENV_ITEM_ID6_RE = re.compile(r"^[a-z0-9]{6}$")
 
 
 def agent_commit_identity(
@@ -591,8 +590,10 @@ def agent_commit_identity(
     if item_id6 is not None and str(item_id6).strip():
         resolved_item_id6: Optional[str] = str(item_id6).strip()
     else:
+        from agent_workflows import artifact_core as _core
+
         env_item = (env_in.get(ITEM_ID6_ENV) or "").strip()
-        resolved_item_id6 = env_item if _ENV_ITEM_ID6_RE.match(env_item) else None
+        resolved_item_id6 = env_item if _core.is_valid_artifact_id(env_item) else None
 
     t_list: List[str] = []
     if resolved_runner:
