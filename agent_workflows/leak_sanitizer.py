@@ -660,6 +660,23 @@ _REQUIRED_RULE_SUBSTRINGS: dict[str, tuple[str, ...]] = {
 
 
 # --- Text scanning core ----------------------------------------------------------------------
+_CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0a-\x1f\x7f-\x9f]+")
+
+
+def _format_snippet(line: str, match_col: int, match_len: int) -> str:
+    """Return a <= 120 char printable snippet showing the match without terminal control bytes."""
+    if len(line) > 120 and match_col >= 100:
+        win_start = max(0, match_col - 40)
+        win_end = min(len(line), max(win_start + 120, match_col + match_len + 40))
+        raw = line[win_start:win_end]
+    else:
+        raw = line
+    if _CONTROL_CHARS_RE.search(raw):
+        cleaned = _CONTROL_CHARS_RE.sub(" ", raw).strip()
+        return cleaned[:120]
+    return raw.strip()[:120]
+
+
 def scan_text(
     text: str,
     location_prefix: str,
@@ -701,8 +718,9 @@ def scan_text(
             if lineno in seen_lines:
                 continue
             seen_lines.add(lineno)
+            snippet = _format_snippet(line, m.start() - line_start, m.end() - m.start())
             findings.append(
-                Finding(f"{location_prefix}:{lineno}", rule, "fail", line.strip()[:120])
+                Finding(f"{location_prefix}:{lineno}", rule, "fail", snippet)
             )
 
     if include_warn:
@@ -732,10 +750,11 @@ def scan_text(
                 if lineno in seen_lines:
                     continue
                 seen_lines.add(lineno)
+                snippet = _format_snippet(
+                    line, m.start() - line_start, m.end() - m.start()
+                )
                 findings.append(
-                    Finding(
-                        f"{location_prefix}:{lineno}", rule, "warn", line.strip()[:120]
-                    )
+                    Finding(f"{location_prefix}:{lineno}", rule, "warn", snippet)
                 )
 
     if len(findings) > 1:

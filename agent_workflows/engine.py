@@ -4714,6 +4714,130 @@ RETIRED_COMMS_README_HASHES: frozenset[str] = frozenset(
     }
 )
 
+# Closed census of retired framework-shipped record-tree README template hashes (plans, prompts,
+# prompt-library, walkthroughs) hashed via manifest.hash_content. Any unrecognized content is
+# still treated as user-owned and preserved verbatim.
+RETIRED_SCAFFOLD_README_HASHES: dict[str, frozenset[str]] = {
+    "plans": frozenset(
+        {
+            "0747516536c22cf5b780f22090333c03c8d9ded7db1b2d21039bbe7018d9b206",
+            "14a40ce6c30400811b6b7e4cecb457c9ccfda4965594107af480116c6086ece9",
+            "14b22307eff7df2ce9e54ef6c0f564019c6a44de960c13fad0d4f2a3f91d8871",
+            "1edd2104d037bed8ba2960d05fb7d01976ef8565278f61b45504861f6c9ff12b",
+            "27b48114a9162ca773f65e39786ae0838d7ace3d4d41425576081f7b1c71c9fc",
+            "2cebc28719b5b4d0277246e94dc4626f4f89080c89a549d0e2ac32f569cf1a86",
+            "2e1d79ca4ac7063f72855e0e435cce9c9a7fa41479d951e7d6556c7f42047644",
+            "30e82c6216cb81820551daad08d30dcee8609680fbb4109406ab050db090bf4c",
+            "33a2da74a4312465c70507d443ad480d60eba7dffdf334feb781018e60d2a5b9",
+            "389368717db52832f8769a4c1760acf781f18d3eea08fd195c0ca4da6283fe38",
+            "51daeda12cd68a85e36d4e59cd2057e0d44b4616e73982675ec887e10268ef5b",
+            "619f2d34ca657f99815bbfc592b93a529b086704f7952758788d2b7f68f38453",
+            "621f6178c59b0860a2d6d884a3ce3a03873a14faeb82c872256606eae5f60861",
+            "65eea7bc651861f5d450c8b764215ddd3a098a4a98b380b3fbc831a5effe86f6",
+            "699c5ba564f6e9a8edb5d429ffc8fffc953864a5e0545fa1c3cbaf4aaddc7434",
+            "699c8011b74b3e926628de0d6254b7f04cd79df9c24e26a7106f7a10d146be66",
+            "6e0dbe75bbd967b6941e278c561ae74d4954999f5c4fdf81811ac4e0270e1755",
+            "76ec1586d3bc6b51d69390e1e1ccdb7d834150ee3ebf62c8cc70a5cfa4fd24c6",
+            "81151889b86b1d22f8075a3a3f66e7b9e5fbcaca188f66b691f8260eef73db8b",
+            "814e4073c904da9924696736723e8792c84cab0bf57da37f2385dc9ccf5db673",
+            "81ffdf58b9590cbbfcc73ee9d670a8307441d7263defde10434c848226c5fee7",
+            "833ea6feb1ac1c350ff48733e1eb0cb4574b6c49d95633d023e187f18bde223b",
+            "8b863515d95542ba3f0f3948a247bb5ddac10620e8e7010559e924898bb9000c",
+            "8c1754d01f932b6e72b54fc070c2e2a30198bf776997b3f8f8503634eb978a06",
+            "8e1d2559bfdbe2d87ec4a3207cdeb9e935ae866c77af8785ce81e7a6d948a6ab",
+            "94087c3b131e8d8cf557520ee99a3a45a2f5833b6d40cefe53f6a017cf7938a8",
+            "98b7d9be71f997cbe605664038dd264bc689bbbff56061de208d4474265d5b7d",
+            "991fc5ce0788af10dfb3e7de45e93f3a55a511da2ba2452557b509670b67e101",
+            "9a4d97db8dd765f59553efc812818efe5cc16c07a77dc9c1c1cd534c5c497bf4",
+            "9a7a5b35ecee6737ee575a1ff294bbbc95b8cf17f083558b890cc9a5f03907ac",
+            "a51a115c1796ad3687ff9883a5609366b7957a32aede69d8dd79161c5acc70b0",
+            "a8d39df51e6c35d2c1f6932bfac0366853f8230970e0512c88b8ca87e9437a2f",
+            "beb98872c923007bfc91de34775acb8b1751ec9f2acc457a51459693082f470c",
+            "c2be26b23b15f0958994190cb53b30cdea7b01a6bdf946d04d1f5e22aeec06d4",
+            "ccb9d71d451f9cc3732c7362ae85191d0a3f72b849ddc6c335dbdb64fa7ffced",
+            "dee3e0fc02898b4793b13652a59830737563734087caf3dc10853fcd4af1aebb",
+            "df25c76e701af6211b9d141f46f81ceb9de78e392fb65fd7e9caa3a7f163230f",
+            "f9133a5acca6db348904db38f315ff8522a90307da58cfab0514c5f4e8002af7",
+        }
+    ),
+    "plans_pending": frozenset(
+        {
+            "cfb522997535c18dd2b58f6d9545e7e708f573711f1ed4e399e61717ce1a3530",
+        }
+    ),
+    "plans_not_executed": frozenset(
+        {
+            "14b7f4d54275c493a6aa128e432d6e13992fd340a118a63fae29cfd48b30139c",
+        }
+    ),
+    "plans_reusable": frozenset(
+        {
+            "0c08d2455e0153576e50b2ca5316da79a92ed119be5206a9fff23581070c8072",
+        }
+    ),
+    "plans_superseded": frozenset(
+        {
+            "e9f1bf9985522e67c1e0d0b6f9a904374367bf9d3360ab1b19c3250725075624",
+        }
+    ),
+    "prompt_library": frozenset(
+        {
+            "43f6ad035d1f4f66b275abb5c739bc3972839297a767d72978fd7b8a087d5a3b",
+            "fd42398aa72538674ae93f9561c9843e44a21996b8a85391cc8269f85ce015c7",
+        }
+    ),
+    "walkthroughs": frozenset(
+        {
+            "0083bd3037d4e67933f823cd5d050df5d556e73c5a14c784eb7386c448f21337",
+            "6d8974735c40caddd740d07aae198f7e87bb48968009e785f4d8af6c0cfe066c",
+            "89f46473b8d10ac2c61ab918e5c37393ca9df59dbb18e18fb0cec74c0985c591",
+            "a8c3965ba2807acf9f2e2ceccc476fbd73931e76a2c6c3f0f7c93b9289e74d49",
+            "bdb3dab0bf77113ce4bfa7870bd2f3fd7a235c4fca5b002d85cc21ce12ab04f6",
+        }
+    ),
+    "prompts": frozenset(
+        {
+            "0e3268214f352c78c52f3458773e769931b293860eba21a2b422ebed12297c3c",
+            "2aed56e8602ecff3c667ac1ffae5e55bf891775ba991547c3955ed33452c68bc",
+            "34e298fe8784c09d76cfa37a9c7586c74682048c69f91fc7210b491602e5ac03",
+            "355a1113d05b355a8dd196f639996c21add6aac67d2a62647def4c6d799d437d",
+            "3dd0d766f8fcda72fffec9eb9a49afdefd5c369f6eb849bb10030c7ccfaa82fa",
+            "84eff6046c4a1e5947ac57de0479bc9e8e56a7b26f6ed6e84494c8e081d11bf2",
+            "888125ad359ec437b6344070ecd87a8f6328e353520e870acdacfeb54c76b3bb",
+            "f138648f1973fa216da0385d12238bbc3700cfa148544aa3a00a3559ed4b32b5",
+        }
+    ),
+    "prompts_pending": frozenset(
+        {
+            "83ea821a33f451e4cc25c48da074f7502f19354fada02b2f28674ace2a209de3",
+            "9ed29fb9fba14ae3c47b220fdb835a6a3049059a13fae4aaf569967ac4dcbc96",
+            "f92f1ac99c3120e79a35ac84fa4ff6ead24d578e7e38bf1958e27fb6d1b94545",
+        }
+    ),
+    "prompts_executed": frozenset(
+        {
+            "1912574247587ccd751f59c5c9bc3a6284e5276227112287379a61d6c0f17599",
+            "3c443e1d21d4f18aabdf6e899e7f179c4a4846412898f1a808bfab4efe135401",
+        }
+    ),
+    "prompts_reusable": frozenset(
+        {
+            "615774e9e96d8ec5a703ebfc5b5407c4f20d4f10e06a58927b68e422b328a0af",
+            "669b542c9b8c9901bf26156bb553f8c9bbd830ed5f9cc207b681a55607a7ddd3",
+        }
+    ),
+    "prompts_not_executed": frozenset(
+        {
+            "2bcf328f7a2d83fd56ebb9d5f96b6652c2064b97f50588915f152f096e105db4",
+        }
+    ),
+    "prompts_superseded": frozenset(
+        {
+            "d6e57601b5ba18a7e8e67f8cfe24338e1e4526b1ec8932ff3a8417a79368e9e0",
+        }
+    ),
+}
+
 
 def classify_records_root_readme(
     content: str,
@@ -7885,6 +8009,54 @@ def ensure_workflow_artifacts_readme(
 # `.agents/` root and `.agents/plans/` overview use fixed template names; each lifecycle
 # bucket uses `plans-<bucket>-README.md`. Buckets are driven by PLAN_LIFECYCLE_SUBDIRS so
 # they cannot drift from the dirs create_setup_artifacts scaffolds.
+def _repair_or_skip_existing_readme(
+    plan: InstallPlan,
+    rel_path: str,
+    readme_path: Path,
+    content_bytes: bytes,
+    retired_hashes: Optional[frozenset[str]],
+    *,
+    use_git: bool,
+    installed: list[str],
+    skipped: list[str],
+    deferred_add: list[str],
+) -> None:
+    """Repair an existing README iff it matches a retired shipped hash; preserve user-owned files."""
+    if not retired_hashes:
+        skipped.append(f"{rel_path} [already current]")
+        return
+    try:
+        current_text = readme_path.read_text(encoding="utf-8")
+    except OSError:
+        skipped.append(f"{rel_path} [already current]")
+        return
+    expected_text = content_bytes.decode("utf-8", errors="replace").replace(
+        "\r\n", "\n"
+    )
+    verdict = classify_records_root_readme(current_text, expected_text, retired_hashes)
+    if verdict == "current":
+        skipped.append(f"{rel_path} [already current]")
+        return
+    if verdict == "user-owned":
+        skipped.append(f"{rel_path} [preserved]")
+        return
+    if verdict == "known-stale":
+        if plan.dry_run:
+            installed.append(f"{rel_path} [overwrite, dry-run]")
+            return
+        if plan.backup:
+            timestamp = _plan_backup_timestamp(plan)
+            backup = create_backup_path(plan.repo_root, Path(rel_path), timestamp)
+            backup.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(readme_path, backup)
+        readme_path.write_bytes(content_bytes)
+        if use_git and _is_dest_in_repo(readme_path, plan.repo_root):
+            deferred_add.append(rel_path)
+        installed.append(f"{rel_path} [overwrite]")
+        return
+    skipped.append(f"{rel_path} [already current]")
+
+
 def ensure_plans_readmes(
     plan: InstallPlan,
     use_git: bool,
@@ -7894,8 +8066,8 @@ def ensure_plans_readmes(
     """Create a records-root README.md, plans README.md, and each lifecycle bucket README.
 
     No-clobber (a user's own README is never overwritten), staged, dry-run aware. Modeled
-    on `ensure_workflow_artifacts_readme`. A records-root README still carrying a retired
-    framework-shipped text is repaired (backed up first unless --no-backup), while a
+    on `ensure_workflow_artifacts_readme`. A records-root or plans-bucket README still carrying
+    a retired framework-shipped text is repaired (backed up first unless --no-backup), while a
     user-owned file is preserved. Templates live under the source workflows templates
     directory; the records-root template is selected by layout (`agents-README.md` for aw,
     `agents-legacy-README.md` for legacy). A bucket with no template is skipped defensively.
@@ -7904,51 +8076,42 @@ def ensure_plans_readmes(
         plan.repo_root, plan.source_root, category="plans"
     )
     layout = resolve_target_layout(plan.repo_root)
+    dirs = _record_scaffold_dirs(layout)
     record_root_readme = (
         ".aw/records/README.md" if layout == "aw" else ".agents/README.md"
     )
+    plans_retired: dict[str, frozenset[str]] = {
+        record_root_readme: RETIRED_RECORDS_ROOT_README_HASHES,
+        f"{dirs['plans']}/README.md": RETIRED_SCAFFOLD_README_HASHES["plans"],
+        f"{dirs['plans']}/pending/README.md": RETIRED_SCAFFOLD_README_HASHES[
+            "plans_pending"
+        ],
+        f"{dirs['plans']}/not-executed/README.md": RETIRED_SCAFFOLD_README_HASHES[
+            "plans_not_executed"
+        ],
+        f"{dirs['plans']}/reusable/README.md": RETIRED_SCAFFOLD_README_HASHES[
+            "plans_reusable"
+        ],
+        f"{dirs['plans']}/superseded/README.md": RETIRED_SCAFFOLD_README_HASHES[
+            "plans_superseded"
+        ],
+    }
 
     deferred_add: list[str] = []
     for rel_path, content_bytes in targets.items():
         readme_path = _records_member_destination(plan.repo_root, rel_path)
         if readme_path.is_file():
-            if rel_path == record_root_readme:
-                try:
-                    current_text = readme_path.read_text(encoding="utf-8")
-                except OSError:
-                    skipped.append(f"{rel_path} [already current]")
-                    continue
-                expected_text = content_bytes.decode("utf-8", errors="replace").replace(
-                    "\r\n", "\n"
-                )
-                verdict = classify_records_root_readme(current_text, expected_text)
-                if verdict == "current":
-                    skipped.append(f"{rel_path} [already current]")
-                    continue
-                if verdict == "user-owned":
-                    # Deliberately preserved customized file (D85 F6, E-02(c)).
-                    skipped.append(f"{rel_path} [preserved]")
-                    continue
-                if verdict == "known-stale":
-                    # Repair the known-stale records-root README (E-02).
-                    # Do not prompt (E-02(d)): the classification has already proven the file
-                    # is the framework's own retired output and not the user's.
-                    if plan.dry_run:
-                        installed.append(f"{rel_path} [overwrite, dry-run]")
-                        continue
-                    if plan.backup:
-                        timestamp = _plan_backup_timestamp(plan)
-                        backup = create_backup_path(
-                            plan.repo_root, Path(rel_path), timestamp
-                        )
-                        backup.parent.mkdir(parents=True, exist_ok=True)
-                        shutil.copy2(readme_path, backup)
-                    readme_path.write_bytes(content_bytes)
-                    if use_git and _is_dest_in_repo(readme_path, plan.repo_root):
-                        deferred_add.append(rel_path)
-                    installed.append(f"{rel_path} [overwrite]")
-                    continue
-            skipped.append(f"{rel_path} [already current]")
+            _repair_or_skip_existing_readme(
+                plan,
+                rel_path,
+                readme_path,
+                content_bytes,
+                plans_retired.get(rel_path),
+                use_git=use_git,
+                installed=installed,
+                skipped=skipped,
+                deferred_add=deferred_add,
+            )
             continue
         if plan.dry_run:
             installed.append(f"{rel_path} [install, dry-run]")
@@ -7980,54 +8143,32 @@ def ensure_docs_readmes(
     )
     layout = resolve_target_layout(plan.repo_root)
     dirs = _record_scaffold_dirs(layout)
-    research_readme = f"{dirs['research']}/README.md"
-    specs_readme = f"{dirs['specs']}/README.md"
+    docs_retired: dict[str, frozenset[str]] = {
+        f"{dirs['research']}/README.md": RETIRED_RESEARCH_README_HASHES,
+        f"{dirs['specs']}/README.md": RETIRED_SPECS_README_HASHES,
+        f"{dirs['prompt_library']}/README.md": RETIRED_SCAFFOLD_README_HASHES[
+            "prompt_library"
+        ],
+        f"{dirs['walkthroughs']}/README.md": RETIRED_SCAFFOLD_README_HASHES[
+            "walkthroughs"
+        ],
+    }
 
     deferred_add: list[str] = []
     for rel_path, content_bytes in targets.items():
         readme_path = _records_member_destination(plan.repo_root, rel_path)
         if readme_path.is_file():
-            retired_hashes: frozenset[str] | None = None
-            if rel_path == research_readme:
-                retired_hashes = RETIRED_RESEARCH_README_HASHES
-            elif rel_path == specs_readme:
-                retired_hashes = RETIRED_SPECS_README_HASHES
-
-            if retired_hashes is not None:
-                try:
-                    current_text = readme_path.read_text(encoding="utf-8")
-                except OSError:
-                    skipped.append(f"{rel_path} [already current]")
-                    continue
-                expected_text = content_bytes.decode("utf-8", errors="replace").replace(
-                    "\r\n", "\n"
-                )
-                verdict = classify_records_root_readme(
-                    current_text, expected_text, retired_hashes
-                )
-                if verdict == "current":
-                    skipped.append(f"{rel_path} [already current]")
-                    continue
-                if verdict == "user-owned":
-                    skipped.append(f"{rel_path} [preserved]")
-                    continue
-                if verdict == "known-stale":
-                    if plan.dry_run:
-                        installed.append(f"{rel_path} [overwrite, dry-run]")
-                        continue
-                    if plan.backup:
-                        timestamp = _plan_backup_timestamp(plan)
-                        backup = create_backup_path(
-                            plan.repo_root, Path(rel_path), timestamp
-                        )
-                        backup.parent.mkdir(parents=True, exist_ok=True)
-                        shutil.copy2(readme_path, backup)
-                    readme_path.write_bytes(content_bytes)
-                    if use_git and _is_dest_in_repo(readme_path, plan.repo_root):
-                        deferred_add.append(rel_path)
-                    installed.append(f"{rel_path} [overwrite]")
-                    continue
-            skipped.append(f"{rel_path} [already current]")
+            _repair_or_skip_existing_readme(
+                plan,
+                rel_path,
+                readme_path,
+                content_bytes,
+                docs_retired.get(rel_path),
+                use_git=use_git,
+                installed=installed,
+                skipped=skipped,
+                deferred_add=deferred_add,
+            )
             continue
         if plan.dry_run:
             installed.append(f"{rel_path} [install, dry-run]")
@@ -8052,18 +8193,49 @@ def ensure_prompts_readmes(
     Loops EVERY bucket in PROMPT_LIFECYCLE_SUBDIRS (not a hardcoded subset), using the
     `prompts-<bucket>-README.md` template; a bucket with no shipped template is skipped
     defensively rather than inventing content. No-clobber (a user's own README is never
-    overwritten), staged, dry-run aware. Modeled on `ensure_plans_readmes`. Templates live
-    under the source `.agents/workflows/templates/`.
+    overwritten), staged, dry-run aware. Repairs known-stale shipped templates on upgrade
+    with backup. Modeled on `ensure_plans_readmes`. Templates live under the source
+    `.agents/workflows/templates/`.
     """
     targets = collect_scaffold_members(
         plan.repo_root, plan.source_root, category="prompts"
     )
+    layout = resolve_target_layout(plan.repo_root)
+    dirs = _record_scaffold_dirs(layout)
+    prompts_retired: dict[str, frozenset[str]] = {
+        f"{dirs['prompts']}/README.md": RETIRED_SCAFFOLD_README_HASHES["prompts"],
+        f"{dirs['prompts']}/pending/README.md": RETIRED_SCAFFOLD_README_HASHES[
+            "prompts_pending"
+        ],
+        f"{dirs['prompts']}/executed/README.md": RETIRED_SCAFFOLD_README_HASHES[
+            "prompts_executed"
+        ],
+        f"{dirs['prompts']}/reusable/README.md": RETIRED_SCAFFOLD_README_HASHES[
+            "prompts_reusable"
+        ],
+        f"{dirs['prompts']}/not-executed/README.md": RETIRED_SCAFFOLD_README_HASHES[
+            "prompts_not_executed"
+        ],
+        f"{dirs['prompts']}/superseded/README.md": RETIRED_SCAFFOLD_README_HASHES[
+            "prompts_superseded"
+        ],
+    }
 
     deferred_add: list[str] = []
     for rel_path, content_bytes in targets.items():
         readme_path = _records_member_destination(plan.repo_root, rel_path)
         if readme_path.is_file():
-            skipped.append(f"{rel_path} [already current]")
+            _repair_or_skip_existing_readme(
+                plan,
+                rel_path,
+                readme_path,
+                content_bytes,
+                prompts_retired.get(rel_path),
+                use_git=use_git,
+                installed=installed,
+                skipped=skipped,
+                deferred_add=deferred_add,
+            )
             continue
         if plan.dry_run:
             installed.append(f"{rel_path} [install, dry-run]")

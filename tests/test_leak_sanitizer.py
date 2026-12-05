@@ -851,6 +851,24 @@ class BinaryAndStagedScanTests(unittest.TestCase):
             f"expected home-path leak at leaky_new.txt, got findings: {fails}",
         )
 
+    def test_binary_snippet_strips_control_chars_and_centers_around_match(self):
+        """Snippets from long binary lines strip terminal control bytes and show the actual match."""
+        prefix = "\x00\x0b\x0c\x1b[31m" + ("A" * 200) + "\x0b\x0c"
+        planted = "/" + "home" + "/binuser/secret-file"
+        text = prefix + planted + "\x00\x0btrailing\n"
+        ruleset = ls.build_ruleset(REPO_ROOT)
+        findings = ls.scan_text(text, "bin/tool", ruleset)
+        hits = [f for f in findings if f.rule == "home-path"]
+        self.assertEqual(len(hits), 1)
+        snip = hits[0].snippet
+        self.assertIn(planted, snip)
+        self.assertLessEqual(len(snip), 120)
+        for ch in snip:
+            self.assertGreaterEqual(
+                ord(ch), 0x20, f"control byte {ch!r} leaked into snippet"
+            )
+            self.assertNotEqual(ord(ch), 0x7F)
+
 
 class TomlParserTests(unittest.TestCase):
     """Characterization + C4 regression for the minimal TOML list parser (IPD 20260721-1851-01).

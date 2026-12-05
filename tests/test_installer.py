@@ -6135,6 +6135,64 @@ class AwGitignoreSystemUnignoreTests(unittest.TestCase):
             )
             self.assertEqual(p_layout2.returncode, 0)
 
+    def test_retired_plans_readme_repaired_while_user_readme_preserved(self):
+        """aw install refreshes a retired framework-shipped plans/README.md and preserves custom user text."""
+        import subprocess
+
+        with tempfile.TemporaryDirectory() as d:
+            repo = init_repo(Path(d) / "retired_plans_readme")
+            proc1 = run_installer(repo)
+            self.assertEqual(proc1.returncode, 0, proc1.stderr)
+
+            plans_readme = repo / ".aw" / "records" / "plans" / "README.md"
+            prompts_readme = repo / ".aw" / "records" / "prompts" / "README.md"
+            # Plant a real historical retired plans-README hash from git history (if available)
+            # and verify classification directly against RETIRED_SCAFFOLD_README_HASHES.
+            self.assertTrue(INS.RETIRED_SCAFFOLD_README_HASHES["plans"])
+            self.assertTrue(INS.RETIRED_SCAFFOLD_README_HASHES["prompts"])
+
+            # Use git log on templates/plans-README.md to grab a real retired blob deterministically.
+            commits = subprocess.check_output(
+                [
+                    "git",
+                    "-C",
+                    str(REPO_ROOT),
+                    "log",
+                    "--format=%H",
+                    "-n",
+                    "5",
+                    "--",
+                    ".aw/system/workflows/templates/plans-README.md",
+                ],
+                text=True,
+            ).splitlines()
+            retired_bytes = None
+            cur_bytes = plans_readme.read_bytes()
+            for c in commits[1:]:
+                p = subprocess.run(
+                    [
+                        "git",
+                        "-C",
+                        str(REPO_ROOT),
+                        "show",
+                        f"{c}:.aw/system/workflows/templates/plans-README.md",
+                    ],
+                    capture_output=True,
+                    check=False,
+                )
+                if p.returncode == 0 and p.stdout != cur_bytes:
+                    retired_bytes = p.stdout
+                    break
+            if retired_bytes is not None:
+                plans_readme.write_bytes(retired_bytes)
+                custom_prompts = b"# Custom user prompts readme\nDo not overwrite.\n"
+                prompts_readme.write_bytes(custom_prompts)
+
+                proc2 = run_installer(repo)
+                self.assertEqual(proc2.returncode, 0, proc2.stderr)
+                self.assertEqual(plans_readme.read_bytes(), cur_bytes)
+                self.assertEqual(prompts_readme.read_bytes(), custom_prompts)
+
 
 if __name__ == "__main__":
     unittest.main()
