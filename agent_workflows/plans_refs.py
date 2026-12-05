@@ -54,11 +54,11 @@ _SIGNED_INT_RE = re.compile(r"-?\d+")
 
 def _read_id(text: str) -> Optional[str]:
     st = _meta.read_text(text, record_type="ipd")
-    return st.id6 if (st.id6 and _core.is_valid_id6(st.id6)) else None
+    return st.id6 if (st.id6 and _core.is_valid_artifact_id(st.id6)) else None
 
 
 def _find_plan_by_id(plans_dir: Path, id6: str) -> Optional[Path]:
-    if not plans_dir.is_dir() or not _core.is_valid_id6(id6):
+    if not plans_dir.is_dir() or not _core.is_valid_artifact_id(id6):
         return None
     pdir_res = plans_dir.resolve()
     ignored_dirs = _core.get_ignored_dirs(plans_dir)

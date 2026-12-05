@@ -254,7 +254,7 @@ def _resolve_plan_state(
     from agent_workflows import artifact_meta as _meta
 
     id6 = _meta.read_mirror_id6(text)
-    if not id6 or not _core.is_valid_id6(id6):
+    if not id6 or not _core.is_valid_artifact_id(id6):
         return None
     candidates, owner = _resolve_plan_records_roots(plan_path, repo_root=repo_root)
     for rr in candidates:
@@ -2431,12 +2431,12 @@ def begin(
     plan_state = _resolve_plan_state(plan_path, plan_text, repo_root=repo_root)
     doc = _lint.parse(plan_text, state=plan_state, path=plan_path)
     plan_id = (doc.meta_fields.get("Id") or "").strip()
-    if not plan_id or not _schema._core.is_valid_id6(plan_id):
+    if not plan_id or not _schema._core.is_valid_artifact_id(plan_id):
         return BeginResult(
             EXIT_CANNOT_RUN,
             None,
             None,
-            f"plan {plan_path} has no valid 6-char '- Id:' handle; cannot bind a receipt."
+            f"plan {plan_path} has no valid artifact Id ('- Id:' handle); cannot bind a receipt."
             f" Add one with `aw ipd sync {plan_path} --apply` (it mints a repository-unique id6 and changes nothing else).",
         )
 
@@ -3583,7 +3583,7 @@ def is_own_meta_log_path(
         parts = _naming.identity_parts(Path(plan_rel).name)
         if parts:
             own_id = parts[3]
-    if not own_id or not _schema._core.is_valid_id6(own_id):
+    if not own_id or not _schema._core.is_valid_artifact_id(own_id):
         return False
     expected_name = f"{own_id}.jsonl"
     if p == f".aw/records/meta/{expected_name}":

@@ -370,7 +370,7 @@ def companion_log_path(
     from agent_workflows import artifact_meta as _meta
 
     id6 = _meta.read_mirror_id6(text)
-    if not id6 or not core.is_valid_id6(id6):
+    if not id6 or not core.is_valid_artifact_id(id6):
         return None
     candidates, _owner = _resolve_spec_roots(path, repo_root=repo_root)
     if not candidates:
@@ -402,7 +402,7 @@ def read_spec_state(
     from agent_workflows import artifact_meta as _meta
 
     id6 = _meta.read_mirror_id6(text)
-    if id6 and core.is_valid_id6(id6):
+    if id6 and core.is_valid_artifact_id(id6):
         candidates, owner = _resolve_spec_roots(path, repo_root=repo_root)
         for rr in candidates:
             log_path = rr / "meta" / f"{id6}.jsonl"
@@ -1092,7 +1092,7 @@ def run_migrate(args) -> int:
     from agent_workflows import artifact_meta as _meta
 
     raw_id = _meta.read_text(text, record_type="spec").id6
-    id6 = raw_id if core.is_valid_id6(raw_id) else None
+    id6 = raw_id if (raw_id and core.is_valid_artifact_id(raw_id)) else None
     repo_root = _repo_root_of(path)
     meta_ctx = _meta.legacy_context(repo_root)
     target_id6 = _meta.file_id6(path, id6)
@@ -1241,7 +1241,7 @@ def run_note(args) -> int:
     from agent_workflows.status_set import same_status_message_is_duplicate
 
     raw_id = _meta.read_text(text, record_type="spec").id6
-    id6 = raw_id if core.is_valid_id6(raw_id) else None
+    id6 = raw_id if (raw_id and core.is_valid_artifact_id(raw_id)) else None
     meta_ctx = _meta.legacy_context(_repo_root_of(path))
     target_id6 = _meta.file_id6(path, id6)
     _log_history: Optional[List[Dict[str, object]]] = None
@@ -1290,7 +1290,7 @@ def _existing_spec_ids(repo_root: Path) -> set:
             )
         except (OSError, UnicodeDecodeError):
             continue
-        if core.is_valid_id6(raw_id):
+        if raw_id and core.is_valid_artifact_id(raw_id):
             ids.add(raw_id)
     return ids
 

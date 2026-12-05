@@ -360,7 +360,7 @@ def _declared_plan_id(text: str) -> Optional[str]:
 
     state = _meta.read_text(_meta.metadata_region(text), record_type="ipd")
     value = (state.id6 or "").strip()
-    return value if _core.ID6_RE.fullmatch(value) else None
+    return value if _core.is_valid_artifact_id(value) else None
 
 
 def _plans_root_for(path: Path) -> Optional[Path]:

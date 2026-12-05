@@ -238,7 +238,9 @@ def plan_entry(
                 hdr_lines.append(line)
         st_text = _am.read_text("".join(hdr_lines), record_type="ipd")
         plan_id = (
-            st_text.id6 if (st_text.id6 and _core.is_valid_id6(st_text.id6)) else None
+            st_text.id6
+            if (st_text.id6 and _core.is_valid_artifact_id(st_text.id6))
+            else None
         )
         set_id = set_terse_id(st_text.legacy_raw_set)
         order_raw = st_text.fields.get("order")
@@ -267,10 +269,12 @@ def plan_entry(
     if disposition not in _plans.TERMINAL:
         if plan_id is None:
             drift.append(_core.Drift(rel, "id-missing", "no `- Id:` metadata line"))
-        elif not _core.is_valid_id6(plan_id):
+        elif not _core.is_valid_artifact_id(plan_id):
             drift.append(
                 _core.Drift(
-                    rel, "id-invalid", f"Id '{plan_id}' is not a 6-char base36 token"
+                    rel,
+                    "id-invalid",
+                    f"Id '{plan_id}' is not a canonical MNCuVCu-CuVCuMN or 6-char base36 artifact id",
                 )
             )
     return entry, drift
@@ -380,7 +384,7 @@ def query(
 # A plan CITATION: the clustered/full plan filename OR a bare stem that resolves to a PLAN via the
 # manifest. To avoid the specs-namespace collision, the dangling detector resolves ids from the
 # plan manifest only; a bare stem is matched by the caller-supplied resolver, not blindly.
-_PLAN_ID_CITE_RE = re.compile(r"\bPLAN-([0-9a-z]{6})\b")
+_PLAN_ID_CITE_RE = re.compile(rf"\bPLAN-({_core.ARTIFACT_ID_PATTERN})(?!\w)", re.ASCII)
 
 
 def _plan_cite_matcher(line: str) -> List[str]:

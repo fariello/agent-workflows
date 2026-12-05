@@ -158,7 +158,9 @@ def plan_shard_move(
         text = plan_path.read_text(encoding="utf-8")
         st_text = _am.read_text(text, record_type="ipd")
         plan_id = (
-            st_text.id6 if (st_text.id6 and _core.is_valid_id6(st_text.id6)) else None
+            st_text.id6
+            if (st_text.id6 and _core.is_valid_artifact_id(st_text.id6))
+            else None
         )
     dst = _shard_target(
         plans_dir,

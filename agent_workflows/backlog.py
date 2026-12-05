@@ -437,7 +437,7 @@ def companion_log_path(
     from agent_workflows import artifact_meta as _meta
 
     id6 = _meta.read_mirror_id6(text)
-    if not id6 or not core.is_valid_id6(id6):
+    if not id6 or not core.is_valid_artifact_id(id6):
         return None
     records_root, _owner = _resolve_item_roots(path, repo_root=repo_root)
     if records_root is None:
@@ -466,7 +466,7 @@ def read_item_state(
     from agent_workflows import artifact_meta as _meta
 
     id6 = _meta.read_mirror_id6(text)
-    if id6 and core.is_valid_id6(id6):
+    if id6 and core.is_valid_artifact_id(id6):
         records_root, owner = _resolve_item_roots(path, repo_root=repo_root)
         if records_root is not None:
             log_path = records_root / "meta" / f"{id6}.jsonl"
@@ -566,9 +566,11 @@ def _validate_backlog_fields(
     """Validate all backlog field invariants shared by log-backed and legacy items."""
     drift: List[core.Drift] = []
 
-    if not item.id or not core.is_valid_id6(item.id):
+    if not item.id or not core.is_valid_artifact_id(item.id):
         drift.append(
-            core.Drift(rel, "backlog.id-invalid", f"missing/invalid id6: {item.id!r}")
+            core.Drift(
+                rel, "backlog.id-invalid", f"missing/invalid artifact id: {item.id!r}"
+            )
         )
     if item.status not in STATUSES:
         drift.append(
@@ -1789,7 +1791,7 @@ def run_check(args) -> int:
                 pid = item_from_text(text).id
             drift.extend(item_drift)
             drift.extend(prose_dash_advisories(f, text))
-            if pid and core.is_valid_id6(pid):
+            if pid and core.is_valid_artifact_id(pid):
                 loc = drift_location(f)
                 if pid in seen_ids:
                     drift.append(
