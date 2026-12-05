@@ -25,7 +25,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Dual-format rename/CLI readers, hooks, and diagnostics
 
-- [ ] E-01 Update read/lookup sites in `agent_workflows/artifact_rename.py` and `agent_workflows/cli.py` (spec `2aqq1c` R1, R4.1, R5.1-R5.3, AC-1, AC-2):
+- [x] E-01 Update read/lookup sites in `agent_workflows/artifact_rename.py` and `agent_workflows/cli.py` (spec `2aqq1c` R1, R4.1, R5.1-R5.3, AC-1, AC-2):
   - `agent_workflows/artifact_rename.py`: switch `_core.ID6_RE.fullmatch` / `_core.is_valid_id6` in `_bullet_id6` (line 64), `_read_existing_id6` (line 450), and `_existing_type_id6s` (line 619) to `_core.is_valid_artifact_id` (leave `compute_target_name` / `run_rename_generic` minting and standalone mnemonic default for `s2hrcv`).
   - `agent_workflows/cli.py`, file-read sites (strict `_core.is_valid_artifact_id`, no normalization, because the value comes from a record, not from the user): `_run_describe` (line 14826), `_find_prompt_id6` (line 16005), and the prompt mirror check in `_find_type_records` (line 17618).
   - `agent_workflows/cli.py`, `aw find` positional selector rung `MATCH_ID6` in `_resolve_find_selectors_db_first` (line 16301): compute `norm = _core.normalize_artifact_id_lookup(raw_tok or "")` (from the raw token, so the existing `.strip()` at line 16229 cannot let a trailing newline through, spec `2aqq1c` R4.1); when `norm` is not `None`, pass `id6=norm` to `_query_types` and compare `_state_id_for_resolve(st)` against `norm`. Leave `tok` unchanged for the path rung and every later rung (`setid`, `status`, `stem`, `substring`), so a token that fails normalization passes through unmutated (spec `2aqq1c` R4.1).
@@ -33,9 +33,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - `agent_workflows/cli.py`, collision surface: switch `_artifact_core_id6` (line 17758) to `_core.is_valid_artifact_id`, and in `_detect_id6_collisions` (line 17725) group rows by `_core.normalize_artifact_id_lookup(m.token)` (skip rows where it returns `None`) and pass that canonical id to `selectors.id6_ownership`, because `_FindMatch.token` carries the user's spelling (`43BIMTOX82`) and a compact lookup would otherwise never be checked for collisions.
   - Depends on: none
   - Expected outcome: `aw find`, `aw describe`, and rename ID readers accept `43bim-tox82` (and compact `43BIMTOX82` lookups, both positional and via `--id`) alongside legacy `id6`; ids read from files stay strictly validated.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Update the three pre-commit hooks, `agent_workflows/doctor.py`, and `agent_workflows/production_checks.py` (spec `2aqq1c` R1, R4.3, R5.1-R5.3, AC-1, AC-2):
+- [x] E-02 Update the three pre-commit hooks, `agent_workflows/doctor.py`, and `agent_workflows/production_checks.py` (spec `2aqq1c` R1, R4.3, R5.1-R5.3, AC-1, AC-2):
   - `agent_workflows/hooks/executed_transition_gate.py`: switch `_core.ID6_RE.fullmatch` in `_plan_id_of` (line 127) to `_core.is_valid_artifact_id`.
   - `agent_workflows/hooks/meta_log_append_gate.py`: switch `_core.ID6_RE.fullmatch(stem)` in `staged_log_messages` (line 231) to `_core.is_valid_artifact_id(stem)` (strict; never `normalize_artifact_id_lookup`, since the stem names a file) while keeping the `"/" in stem` path-traversal guard intact so `meta/43bim-tox82.jsonl` is validated and non-append edits are refused; reword the refusal "must be `<id6>.jsonl`" to name `<id>.jsonl` with either accepted form.
   - `agent_workflows/hooks/ipd_dependency_statement_gate.py`: switch `_core.is_valid_id6` in `_staged_ipd_overlay` (line 155) to `_core.is_valid_artifact_id`.
@@ -45,9 +45,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - `agent_workflows/production_checks.py`, free-text searches in `backlog_graduate_legitimacy` (lines 1701, 1726, 1727): these are `re.search` calls over history messages, not whole-string validators, so do NOT use `is_valid_artifact_id` there (it would never match free text and would turn every legitimate graduation into a `BACKLOG-GRADUATE-LEGITIMACY` finding). Replace the literal `[a-z0-9]{6}` alternative with `_core.ARTIFACT_ID_PATTERN` inside the same `re.search` (one module-level compiled regex, `re.compile(rf"{_core.ARTIFACT_ID_PATTERN}|run-[0-9a-zA-Z]+")`). Because the unanchored `ID6_PATTERN` alternative is the same `[0-9a-z]{6}` body, every message that matches today still matches, and a message naming only `43bim-tox82` now matches too.
   - Depends on: E-01
   - Expected outcome: Pre-commit hooks guard `43bim-tox82` plans and `meta/43bim-tox82.jsonl` logs identically to legacy `id6`, and `doctor` / `production_checks` handle hyphenated `43bim-tox82` filenames without `split("-")` truncation.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Add behavioral core tests in `tests/test_artifact_id_hooks_and_diagnostics.py` (`pytestmark = pytest.mark.core`, fast in-process, zero `inspect`/`ast` checks per `GUIDING_PRINCIPLES.md` P16) covering `43bim-tox82` and legacy `id6` across `artifact_rename` read helpers, `cli` find/describe lookups (including compact `43BIMTOX82`), all three hooks (`executed_transition_gate`, `meta_log_append_gate` including path-traversal refusal, `ipd_dependency_statement_gate`), `doctor` (`_extract_record_id6`, `build_remediation`), and `production_checks` (`_plan_id_from_state` on hyphenated filenames, `_find_spec_state_and_path`, `backlog_graduate_legitimacy`) (spec `2aqq1c` R1, R4.1, R4.3, R5.1-R5.3, AC-1, AC-2). Build fixtures in `tmp_path` record trees (and a `tmp_path` git repository for the hooks); cover at minimum:
+- [x] E-03 Add behavioral core tests in `tests/test_artifact_id_hooks_and_diagnostics.py` (`pytestmark = pytest.mark.core`, fast in-process, zero `inspect`/`ast` checks per `GUIDING_PRINCIPLES.md` P16) covering `43bim-tox82` and legacy `id6` across `artifact_rename` read helpers, `cli` find/describe lookups (including compact `43BIMTOX82`), all three hooks (`executed_transition_gate`, `meta_log_append_gate` including path-traversal refusal, `ipd_dependency_statement_gate`), `doctor` (`_extract_record_id6`, `build_remediation`), and `production_checks` (`_plan_id_from_state` on hyphenated filenames, `_find_spec_state_and_path`, `backlog_graduate_legitimacy`) (spec `2aqq1c` R1, R4.1, R4.3, R5.1-R5.3, AC-1, AC-2). Build fixtures in `tmp_path` record trees (and a `tmp_path` git repository for the hooks); cover at minimum:
   - `artifact_rename._bullet_id6` and `artifact_rename._read_existing_id6` return `43bim-tox82` for a record declaring it and `None` for `43BIM-TOX82` and `43bim-tox82\n`.
   - `aw find` (driven through `cli.main` or the `find` subprocess) resolves one plan by `43bim-tox82`, `43BIMTOX82`, and `--id 43BIMTOX82`; a token such as `43bim-tox8` that fails normalization still reaches the stem/substring rungs; two records both declaring `43bim-tox82` produce the `find.id6-collision` finding when looked up as `43BIMTOX82`.
   - `meta_log_append_gate.staged_log_messages` accepts an append to a staged `meta/43bim-tox82.jsonl`, refuses a non-append rewrite of it, and refuses the stems `43BIM-TOX82`, `../43bim-tox82`, and `sub/43bim-tox82` with the filename message.
@@ -57,12 +57,12 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Each module also keeps one legacy-`id6` case passing, so the change is proven additive (spec `2aqq1c` R5.2).
   - Depends on: E-02
   - Expected outcome: All tests in `tests/test_artifact_id_hooks_and_diagnostics.py` pass deterministically under the `core` tier.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Run static, leak, targeted pytest, and full core-suite verification across the declared work `scope_paths`: `ruff check` and `ruff format --check` on the 8 work files, `python3 -m mypy agent_workflows`, `aw check-local-leaks`, the targeted pytest suite in `## Required tests / validation`, and bare `python3 -m pytest` (spec `2aqq1c` AC-1, AC-2).
+- [x] E-04 Run static, leak, targeted pytest, and full core-suite verification across the declared work `scope_paths`: `ruff check` and `ruff format --check` on the 8 work files, `python3 -m mypy agent_workflows`, `aw check-local-leaks`, the targeted pytest suite in `## Required tests / validation`, and bare `python3 -m pytest` (spec `2aqq1c` AC-1, AC-2).
   - Depends on: E-03
   - Expected outcome: Static checks, leak checks, targeted hook/rename/doctor/production tests, and the core pytest suite pass cleanly.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -126,25 +126,95 @@ None blocking.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result (which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste passing output from `python3 -m pytest -v tests/test_artifact_rename.py tests/test_find_filters.py tests/test_find_agent_stream.py tests/test_m0001_describe.py` plus test nodes in `tests/test_artifact_id_hooks_and_diagnostics.py` proving `artifact_rename` read helpers and `cli` find/describe lookups accept `43bim-tox82`, compact `43BIMTOX82` (positional and `--id`), and legacy `id6`, pass a non-normalizable token through to later rungs, report a collision for a compact lookup, and reject malformed IDs read from files (spec `2aqq1c` R1, R4.1, R5.1-R5.3, AC-1, AC-2).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -v tests/test_artifact_rename.py tests/test_find_filters.py tests/test_find_agent_stream.py tests/test_m0001_describe.py
+    Using --randomly-seed=1014597839
+    6 workers [89 items]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 89 passed in 5.26s ==============================
 
-- [ ] V-02 validates E-02
+    PASSED tests/test_artifact_id_hooks_and_diagnostics.py::TestArtifactRenameReaders::test_bullet_id6_accepts_id10_and_id6_rejects_malformed
+    PASSED tests/test_artifact_id_hooks_and_diagnostics.py::TestArtifactRenameReaders::test_bullet_id6_rejects_embedded_newline_value
+    PASSED tests/test_artifact_id_hooks_and_diagnostics.py::TestArtifactRenameReaders::test_read_existing_id6_yaml_bullet_and_prompt_comment
+    PASSED tests/test_artifact_id_hooks_and_diagnostics.py::TestArtifactRenameReaders::test_existing_type_id6s_collects_id10_and_id6
+    PASSED tests/test_artifact_id_hooks_and_diagnostics.py::TestCliFindAndDescribe::test_find_resolves_canonical_compact_flag_and_legacy
+    PASSED tests/test_artifact_id_hooks_and_diagnostics.py::TestCliFindAndDescribe::test_find_db_first_raw_token_newline_does_not_hit_match_id6
+    PASSED tests/test_artifact_id_hooks_and_diagnostics.py::TestCliFindAndDescribe::test_find_compact_lookup_detects_id_collision
+    PASSED tests/test_artifact_id_hooks_and_diagnostics.py::TestCliFindAndDescribe::test_describe_and_prompt_readers_and_artifact_core_id6
+    ```
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste passing output from `python3 -m pytest -v tests/test_doctor.py tests/test_production_checks_trace.py tests/test_backlog_production.py tests/test_cutover_log_gradcover_gates.py tests/test_cutover_log_lifecycle_and_hooks.py tests/test_meta_log_append_gate.py tests/test_executed_transition_gate.py tests/test_ipd_dependency_statement_gate.py` plus test nodes in `tests/test_artifact_id_hooks_and_diagnostics.py` proving all three pre-commit hooks, `doctor`, and `production_checks` handle `43bim-tox82` and legacy `id6` cleanly, refuse path-traversal, uppercase, and non-append log edits, and that `backlog_graduate_legitimacy` accepts a message naming only `43bim-tox82` (spec `2aqq1c` R1, R4.3, R5.1-R5.3, AC-1, AC-2).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -v tests/test_doctor.py tests/test_production_checks_trace.py tests/test_backlog_production.py tests/test_cutover_log_gradcover_gates.py tests/test_cutover_log_lifecycle_and_hooks.py tests/test_meta_log_append_gate.py tests/test_executed_transition_gate.py tests/test_ipd_dependency_statement_gate.py
+    Using --randomly-seed=2156775206
+    6 workers [142 items]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================= 142 passed in 9.97s ==============================
 
-- [ ] V-03 validates E-03
+    PASSED tests/test_artifact_id_hooks_and_diagnostics.py::TestPreCommitHooks::test_meta_log_append_gate_id10_and_id6_and_refusals
+    PASSED tests/test_artifact_id_hooks_and_diagnostics.py::TestPreCommitHooks::test_executed_transition_gate_id10_and_id6
+    PASSED tests/test_artifact_id_hooks_and_diagnostics.py::TestPreCommitHooks::test_ipd_dependency_statement_gate_id10_and_id6
+    PASSED tests/test_artifact_id_hooks_and_diagnostics.py::TestDoctorDiagnostics::test_extract_record_id6_declared_filename_and_rejects_suffix
+    PASSED tests/test_artifact_id_hooks_and_diagnostics.py::TestDoctorDiagnostics::test_build_remediation_backlog_transition_id10_and_id6
+    PASSED tests/test_artifact_id_hooks_and_diagnostics.py::TestProductionChecks::test_plan_id_from_state_hyphenated_id10_and_legacy_id6
+    PASSED tests/test_artifact_id_hooks_and_diagnostics.py::TestProductionChecks::test_find_spec_and_backlog_state_and_read_plan_state_id10_and_id6
+    PASSED tests/test_artifact_id_hooks_and_diagnostics.py::TestProductionChecks::test_backlog_graduate_legitimacy_accepts_id10_legacy_and_run_id_shapes
+    ```
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: paste `python3 -m pytest -v tests/test_artifact_id_hooks_and_diagnostics.py` showing every test node PASSED (0 failed) under `@pytest.mark.core` (spec `2aqq1c` AC-1, AC-2), and `rg -n "^(import|from) (inspect|ast)\b" tests/test_artifact_id_hooks_and_diagnostics.py` returning exit 1.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -v -rA tests/test_artifact_id_hooks_and_diagnostics.py
+    Using --randomly-seed=1622741666
+    6 workers [16 items]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    PASSED tests/test_artifact_id_hooks_and_diagnostics.py::TestProductionChecks::test_plan_id_from_state_hyphenated_id10_and_legacy_id6
+    PASSED tests/test_artifact_id_hooks_and_diagnostics.py::TestDoctorDiagnostics::test_build_remediation_backlog_transition_id10_and_id6
+    PASSED tests/test_artifact_id_hooks_and_diagnostics.py::TestDoctorDiagnostics::test_extract_record_id6_declared_filename_and_rejects_suffix
+    PASSED tests/test_artifact_id_hooks_and_diagnostics.py::TestArtifactRenameReaders::test_bullet_id6_accepts_id10_and_id6_rejects_malformed
+    PASSED tests/test_artifact_id_hooks_and_diagnostics.py::TestArtifactRenameReaders::test_existing_type_id6s_collects_id10_and_id6
+    PASSED tests/test_artifact_id_hooks_and_diagnostics.py::TestArtifactRenameReaders::test_bullet_id6_rejects_embedded_newline_value
+    PASSED tests/test_artifact_id_hooks_and_diagnostics.py::TestCliFindAndDescribe::test_find_db_first_raw_token_newline_does_not_hit_match_id6
+    PASSED tests/test_artifact_id_hooks_and_diagnostics.py::TestProductionChecks::test_find_spec_and_backlog_state_and_read_plan_state_id10_and_id6
+    PASSED tests/test_artifact_id_hooks_and_diagnostics.py::TestCliFindAndDescribe::test_find_resolves_canonical_compact_flag_and_legacy
+    PASSED tests/test_artifact_id_hooks_and_diagnostics.py::TestCliFindAndDescribe::test_describe_and_prompt_readers_and_artifact_core_id6
+    PASSED tests/test_artifact_id_hooks_and_diagnostics.py::TestCliFindAndDescribe::test_find_compact_lookup_detects_id_collision
+    PASSED tests/test_artifact_id_hooks_and_diagnostics.py::TestPreCommitHooks::test_meta_log_append_gate_id10_and_id6_and_refusals
+    PASSED tests/test_artifact_id_hooks_and_diagnostics.py::TestPreCommitHooks::test_ipd_dependency_statement_gate_id10_and_id6
+    PASSED tests/test_artifact_id_hooks_and_diagnostics.py::TestArtifactRenameReaders::test_read_existing_id6_yaml_bullet_and_prompt_comment
+    PASSED tests/test_artifact_id_hooks_and_diagnostics.py::TestPreCommitHooks::test_executed_transition_gate_id10_and_id6
+    PASSED tests/test_artifact_id_hooks_and_diagnostics.py::TestProductionChecks::test_backlog_graduate_legitimacy_accepts_id10_legacy_and_run_id_shapes
+    ============================== 16 passed in 2.08s ==============================
 
-- [ ] V-04 validates E-04
+    $ rg -n "^(import|from) (inspect|ast)\b" tests/test_artifact_id_hooks_and_diagnostics.py
+    exit 1 (no matches)
+    ```
+  - Result: pass
+
+- [x] V-04 validates E-04
   - Required evidence: paste passing output of `ruff check` and `ruff format --check` on all 8 work files, `python3 -m mypy agent_workflows`, `aw check-local-leaks`, the targeted pytest pass, and the summary line of bare `python3 -m pytest` (spec `2aqq1c` AC-1, AC-2).
   - Observed evidence:
-  - Result: pending
+    ```text
+    pre-commit run ruff --files <8 work files> -> ruff.....................................................................Passed
+    pre-commit run ruff-format --files <8 work files> -> ruff-format..............................................................Passed
+    ruff check --isolated --select E4,E7,E9,F <8 work files> -> All checks passed!
+    ruff check tests/test_artifact_id_hooks_and_diagnostics.py -> All checks passed!
+    ruff format --check <8 work files> -> 8 files already formatted
+    python3 -m mypy agent_workflows -> Success: no issues found in 236 source files
+    aw check-local-leaks -> No local leaks found. 11336 files checked.
+    rg -n "is_valid_id6|ID6_RE|\[0-9a-z\]\{6\}|\[a-z0-9\]\{6\}|== 6" <7 modules> -> exit 1 (no matches)
+    python3 -m pytest -v <targeted 13 test files> -> 247 passed in 12.14s (0 unlisted slow tests)
+    aw suite (core tier) -> 3787 passed, 1 skipped, 11 warnings in 76.91s (0:01:16)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 

@@ -218,9 +218,10 @@ def staged_log_messages(root: Path, ctx: Any = None) -> List[str]:
             if not (rel_path.startswith(meta_prefix) and rel_path.endswith(".jsonl")):
                 continue
             stem = rel_path[len(meta_prefix) : -len(".jsonl")]
-            if "/" in stem or not _core.ID6_RE.fullmatch(stem):
+            if "/" in stem or not _core.is_valid_artifact_id(stem):
                 messages.append(
-                    f"{rel_path}: staged metadata log filename must be `<id6>.jsonl` directly "
+                    f"{rel_path}: staged metadata log filename must be `<id>.jsonl` "
+                    f"(canonical `MNCuVCu-CuVCuMN` or legacy 6-char base36 id) directly "
                     f"under `{meta_prefix}` (got {stem!r})."
                 )
                 continue

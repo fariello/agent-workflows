@@ -41,6 +41,9 @@ SPEC_REQUIREMENT_IDS_CUTOVER_DATE = (
 )
 
 _SPEC_DATE_RE = re.compile(r"\A(\d{8})-")
+_GRADUATE_REF_RE = re.compile(
+    rf"{_core.ARTIFACT_ID_PATTERN}|run-[0-9a-zA-Z]+", re.ASCII
+)
 
 
 def spec_requires_requirement_ids(filename: str, repo_root: Path | None = None) -> bool:
@@ -89,19 +92,19 @@ def _meta_context(repo: Path) -> tuple[Any, Path, Path]:
 
 
 def _plan_id_from_state(st: Any, path: Path) -> str:
-    """Extract 6-char plan id from an ``artifact_meta.State``, falling back to filename."""
+    """Extract canonical artifact id from an ``artifact_meta.State``, falling back to filename."""
     if st is not None:
         if (
             not getattr(st, "id_derived", False)
             and getattr(st, "id6", None)
-            and _core.is_valid_id6(st.id6)
+            and _core.is_valid_artifact_id(st.id6)
         ):
             return str(st.id6)
         loose_id = getattr(st, "loose_id", None)
-        if loose_id and _core.is_valid_id6(str(loose_id)):
+        if loose_id and _core.is_valid_artifact_id(str(loose_id)):
             return str(loose_id)
-    parts = path.stem.split("-")
-    if len(parts) >= 4 and len(parts[3]) == 6:
+    parts = _an.identity_parts(path.name)
+    if parts and parts[3] and _core.is_valid_artifact_id(parts[3]):
         return parts[3]
     return path.stem
 
@@ -171,7 +174,7 @@ def _read_staged_state(
     if not cand_id6:
         parts = _an.identity_parts(path.name)
         cand_id6 = parts[3] if (parts and parts[3]) else None
-    if cand_id6 and _core.is_valid_id6(cand_id6):
+    if cand_id6 and _core.is_valid_artifact_id(cand_id6):
         staged_res = staged_root.resolve()
         if (staged_res / "meta" / f"{cand_id6}.jsonl").is_file():
             base_ctx = _am.legacy_context(repo)
@@ -225,7 +228,7 @@ def _read_plan_state(repo: Path, path: Path, text: str | None = None) -> Any:
             if canonical_stored:
                 parts = _an.identity_parts(resolved.name)
                 cand_id6 = parts[3] if (parts and parts[3]) else None
-                if cand_id6 and _core.is_valid_id6(cand_id6):
+                if cand_id6 and _core.is_valid_artifact_id(cand_id6):
                     try:
                         if (
                             _am.resolve(cand_id6, project_context=ctx)
@@ -434,7 +437,7 @@ def _find_spec_state_and_path(
                     return st, sp
     ctx, records_root, scan_repo = _meta_context(repo)
     with _am.scan_once(), _am.ephemeral_if_uninitialized():
-        if _core.is_valid_id6(target_id6):
+        if _core.is_valid_artifact_id(target_id6):
             try:
                 st = _am.read(target_id6, project_context=ctx)
                 if st.type == "spec" and st.path:
@@ -1243,7 +1246,7 @@ def _find_backlog_state_and_path(
                     return st, sp
     ctx, records_root, scan_repo = _meta_context(repo)
     with _am.scan_once(), _am.ephemeral_if_uninitialized():
-        if _core.is_valid_id6(target_id6):
+        if _core.is_valid_artifact_id(target_id6):
             try:
                 st = _am.read(target_id6, project_context=ctx)
                 if st.type == "backlog" and st.path:
@@ -1698,7 +1701,7 @@ def backlog_graduate_legitimacy(
         newest = str(history_rows[0]["line"])
         if "graduated" not in newest:
             return [("BACKLOG-GRADUATE-LEGITIMACY", item_id6, msg)]
-        if not re.search(r"[a-z0-9]{6}|run-[0-9a-zA-Z]+", newest):
+        if not _GRADUATE_REF_RE.search(newest):
             return [("BACKLOG-GRADUATE-LEGITIMACY", item_id6, msg)]
     else:
         latest_append = history_rows[-1].get("append")
@@ -1723,8 +1726,8 @@ def backlog_graduate_legitimacy(
             for row in latest_tx
             if isinstance(row.get("fields"), dict)
         ]
-        if not re.search(r"[a-z0-9]{6}|run-[0-9a-zA-Z]+", ev_msg) and not any(
-            re.search(r"[a-z0-9]{6}|run-[0-9a-zA-Z]+", tgt) for tgt in tx_grad_targets
+        if not _GRADUATE_REF_RE.search(ev_msg) and not any(
+            _GRADUATE_REF_RE.search(tgt) for tgt in tx_grad_targets
         ):
             return [("BACKLOG-GRADUATE-LEGITIMACY", item_id6, msg)]
 

@@ -59,9 +59,9 @@ def _has_order_bullet(text: str) -> bool:
 
 
 def _bullet_id6(text: str) -> Optional[str]:
-    """The `- Id:` id6 the metadata region declares, or None when absent or not an id6."""
+    """The `- Id:` artifact id the metadata region declares, or None when absent or invalid."""
     declared = _metadata_bullets(text).get("Id") or ""
-    return declared if _core.ID6_RE.fullmatch(declared) else None
+    return declared if _core.is_valid_artifact_id(declared) else None
 
 
 # RefEdit is defined ONCE in the unified reference library (IPD 3cmnfc); re-export it so this
@@ -469,7 +469,7 @@ def _read_existing_id6(
             return None
         # Only line 1 holds the comment; a body `- Id:` bullet is not a declaration.
         declared = _meta.read_text(text.split("\n", 1)[0], record_type="prompt").id6
-        return declared if _core.ID6_RE.fullmatch(declared or "") else None
+        return declared if _core.is_valid_artifact_id(declared or "") else None
     return _bullet_id6(text)
 
 
@@ -632,7 +632,7 @@ def _existing_type_id6s(repo_root: Path, artifact_type: str) -> set:
                     declared = _meta.read_text(
                         text.split("\n", 1)[0], record_type="prompt"
                     ).id6
-                    if declared and _core.ID6_RE.fullmatch(declared):
+                    if declared and _core.is_valid_artifact_id(declared):
                         ids.add(declared)
             else:
                 declared = _bullet_id6(text)

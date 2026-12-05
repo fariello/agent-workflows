@@ -152,14 +152,14 @@ def _has_executed_status(text: Optional[str]) -> bool:
 
 
 def _plan_id_of(text: Optional[str]) -> Optional[str]:
-    """Read the `- Id:` id6 from plan text."""
+    """Read the `- Id:` artifact id from plan text."""
     if not text:
         return None
     from agent_workflows import artifact_core as _core
     from agent_workflows import artifact_meta as _meta
 
     st = _meta.read_text(text, record_type="ipd")
-    return st.id6 if (st.id6 and _core.ID6_RE.fullmatch(st.id6)) else None
+    return st.id6 if (st.id6 and _core.is_valid_artifact_id(st.id6)) else None
 
 
 def _state_is_executed(

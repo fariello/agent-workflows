@@ -1369,7 +1369,7 @@ def _extract_record_id6(loc: str, repo_root: Path) -> Optional[str]:
             from agent_workflows import selectors as _sel
 
             decl = _sel._read_id(text)
-            if decl and core.ID6_RE.match(decl):
+            if decl and core.is_valid_artifact_id(decl):
                 return decl
     except Exception:
         pass
@@ -1382,7 +1382,7 @@ def _extract_record_id6(loc: str, repo_root: Path) -> Optional[str]:
         set_segment = m.group("set")
         if not (len(set_segment) == 4 and set_segment.isdigit()):
             slot = m.group("id6")
-            if core.ID6_RE.match(slot):
+            if core.is_valid_artifact_id(slot):
                 return slot
     return None
 
@@ -1440,7 +1440,9 @@ def build_remediation(d: core.Drift, repo_root: Path) -> Remediation:
         status_word = m_status.group(1) if m_status else "<status>"
         id6 = _extract_record_id6(loc, repo_root)
         if not id6:
-            m_id = _re.search(r"item '([a-z0-9]{6})'", detail)
+            m_id = _re.search(
+                rf"item '({core.ARTIFACT_ID_PATTERN})'", detail, _re.ASCII
+            )
             id6 = m_id.group(1) if m_id else "<id6>"
         cmd_shape = f"aw backlog set {status_word} {id6}"
         return Remediation(

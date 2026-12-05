@@ -147,7 +147,7 @@ def _staged_ipd_overlay(
         meta_id = _meta.meta_log_id6_from_path(
             norm_new, extra_meta_dirs=extra_meta_dirs
         )
-        if meta_id and _core.is_valid_id6(meta_id):
+        if meta_id and _core.is_valid_artifact_id(meta_id):
             staged_meta_paths.append((new_path, meta_id))
 
     if not staged_ipd_paths and not staged_meta_paths:

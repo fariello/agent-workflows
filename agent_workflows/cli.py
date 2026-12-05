@@ -16673,7 +16673,7 @@ def _run_describe(
     id6: Optional[str] = None
     if record_type == "prompts" and _meta.has_prompt_metadata_comment(text):
         id6 = _meta.read_text(text.split("\n", 1)[0], record_type="prompt").id6 or None
-        if id6 and not _core.ID6_RE.fullmatch(id6):
+        if id6 and not _core.is_valid_artifact_id(id6):
             id6 = None
     if not id6:
         id6 = selectors.declared_id6(target_path)
@@ -18094,7 +18094,7 @@ def _find_prompt_id6(p: Path, text: str, artifact_type: str) -> Optional[str]:
     from agent_workflows import selectors
 
     st = _meta.read_text(text, record_type="prompt")
-    if st.id6 and _core.ID6_RE.fullmatch(st.id6):
+    if st.id6 and _core.is_valid_artifact_id(st.id6):
         return st.id6
     return selectors.filename_slot_id6(p)
 
@@ -18405,10 +18405,11 @@ def _resolve_find_selectors_db_first(
             _commit_rung(sel_mod.MATCH_PATH, path_hits)
 
         # Rung 2: MATCH_ID6
-        if remaining_rts and _core.ID6_RE.match(tok):
+        norm_id = _core.normalize_artifact_id_lookup(raw_tok or "")
+        if remaining_rts and norm_id is not None:
             rem_metas = [sel_mod._META_TYPE_FOR_RECORD[rt] for rt in remaining_rts]
             rem_set = set(remaining_rts)
-            qres = _query_types(rem_metas, id6=tok, include_fields=False)
+            qres = _query_types(rem_metas, id6=norm_id, include_fields=False)
             id_hits: Dict[str, List[Tuple[str, Optional[Any]]]] = {}
             for st in qres.rows:
                 if not getattr(st, "valid", 1):
@@ -18416,7 +18417,7 @@ def _resolve_find_selectors_db_first(
                 rt = meta_to_rt.get(getattr(st, "type", None))
                 if rt not in rem_set:
                     continue
-                if sel_mod._state_id_for_resolve(st) != tok:
+                if sel_mod._state_id_for_resolve(st) != norm_id:
                     continue
                 abs_s = _find_state_to_allowed_path_str(
                     st,
@@ -19130,7 +19131,7 @@ def _find_type_records(
                 if (
                     artifact_type == "prompts"
                     and st_id
-                    and not _core.ID6_RE.fullmatch(st_id)
+                    and not _core.is_valid_artifact_id(st_id)
                 ):
                     st_id = None
                 cand_id: Optional[str] = None
@@ -19185,7 +19186,12 @@ def _find_type_records(
                 else _pdir_raw_str + os.sep
             )
             _pdir_raw_prefix_len = len(_pdir_raw_prefix)
-            explicit_id = getattr(args, "id", None)
+            raw_explicit_id = getattr(args, "id", None)
+            explicit_id = (
+                (_core.normalize_artifact_id_lookup(raw_explicit_id) or raw_explicit_id)
+                if raw_explicit_id is not None
+                else None
+            )
             explicit_set = getattr(args, "set", None)
             explicit_status = getattr(args, "status", None)
             explicit_disp = getattr(args, "disposition", None)
@@ -19244,7 +19250,7 @@ def _find_type_records(
                 )
             elif db_first_v2:
                 qkw_plans: Dict[str, Any] = {"include_fields": False}
-                if explicit_id and _core.is_valid_id6(explicit_id):
+                if explicit_id and _core.is_valid_artifact_id(explicit_id):
                     qkw_plans["id6"] = explicit_id
                 if explicit_set:
                     qkw_plans["set_id"] = explicit_set
@@ -19429,7 +19435,12 @@ def _find_type_records(
                 if _rroot_res_str.endswith(os.sep)
                 else _rroot_res_str + os.sep
             )
-            explicit_id = getattr(args, "id", None)
+            raw_explicit_id = getattr(args, "id", None)
+            explicit_id = (
+                (_core.normalize_artifact_id_lookup(raw_explicit_id) or raw_explicit_id)
+                if raw_explicit_id is not None
+                else None
+            )
             explicit_set = getattr(args, "set", None)
             explicit_topic = getattr(args, "topic", None)
             explicit_status = getattr(args, "status", None)
@@ -19500,7 +19511,7 @@ def _find_type_records(
                 )
             elif db_first_v2:
                 qkw_res: Dict[str, Any] = {"include_fields": True}
-                if explicit_id and _core.is_valid_id6(explicit_id):
+                if explicit_id and _core.is_valid_artifact_id(explicit_id):
                     qkw_res["id6"] = explicit_id
                 if explicit_set:
                     qkw_res["set_id"] = explicit_set
@@ -19663,7 +19674,12 @@ def _find_type_records(
             )
 
         # All other types: specs, prompts, backlog, walkthroughs, roadmaps, comms, releases, reviews, other
-        explicit_id = getattr(args, "id", None)
+        raw_explicit_id = getattr(args, "id", None)
+        explicit_id = (
+            (_core.normalize_artifact_id_lookup(raw_explicit_id) or raw_explicit_id)
+            if raw_explicit_id is not None
+            else None
+        )
         explicit_set = getattr(args, "set", None)
         explicit_status = getattr(args, "status", None)
         explicit_status_not = getattr(args, "status_not", None)
@@ -19712,7 +19728,7 @@ def _find_type_records(
                 if (
                     explicit_id
                     and artifact_type != "prompts"
-                    and _core.is_valid_id6(explicit_id)
+                    and _core.is_valid_artifact_id(explicit_id)
                 ):
                     qkw_other["id6"] = explicit_id
                 if explicit_set:
@@ -19859,7 +19875,7 @@ def _find_type_records(
             rel = _fast_rel_str(p_str)
             raw_id: Optional[str] = None if st.id_derived else (st.id6 or None)
             if artifact_type == "prompts":
-                if raw_id is not None and not _core.ID6_RE.fullmatch(raw_id):
+                if raw_id is not None and not _core.is_valid_artifact_id(raw_id):
                     raw_id = None
                 if raw_id is None:
                     raw_id = sel_mod.filename_slot_id6(Path(p_str))
@@ -19968,15 +19984,17 @@ def _detect_id6_collisions(
     Kept deliberately small and side-effect-free so a later plan (paw8so OQ-02) can lift it out to
     serve other read surfaces rather than re-deriving it.
     """
+    from agent_workflows import artifact_core as _core
     from agent_workflows import selectors as sel_mod
 
-    # Only an id6-SHAPED selector can collide. A `setid` multi-match is DELIBERATELY multi-target
+    # Only an id6/id10-SHAPED selector can collide. A `setid` multi-match is DELIBERATELY multi-target
     # (`selectors.MATCH_SETID` is excluded from `UNIQUE_KINDS`) and must never be reported.
     by_token: Dict[str, List[_FindMatch]] = {}
     for m in matches:
-        if not _artifact_core_id6(m.token):
+        canon_id = _core.normalize_artifact_id_lookup(m.token)
+        if canon_id is None:
             continue
-        by_token.setdefault(m.token, []).append(m)
+        by_token.setdefault(canon_id, []).append(m)
 
     out: List[_Id6Collision] = []
     for token, rows in sorted(by_token.items()):
@@ -20007,7 +20025,7 @@ def _detect_id6_collisions(
 def _artifact_core_id6(token: str) -> bool:
     from agent_workflows import artifact_core as _ac
 
-    return bool(_ac.is_valid_id6(token))
+    return bool(_ac.is_valid_artifact_id(token))
 
 
 def _id6_collision_message(coll: _Id6Collision) -> str:
@@ -20755,12 +20773,20 @@ def _run_find_impl(
     else:
         matched_log_only: set[str] = set()
         for tok in selectors:
-            inc_hit = remaining_incomplete_by_lower.get(tok.strip().lower())
+            norm_tok = _find_core.normalize_artifact_id_lookup(tok)
+            inc_hit = remaining_incomplete_by_lower.get(
+                norm_tok if norm_tok is not None else tok.strip().lower()
+            )
             if inc_hit is not None:
                 matched_log_only.add(inc_hit)
         if explicit_flags.id:
+            norm_flag_id = _find_core.normalize_artifact_id_lookup(
+                str(explicit_flags.id)
+            )
             inc_hit = remaining_incomplete_by_lower.get(
-                str(explicit_flags.id).strip().lower()
+                norm_flag_id
+                if norm_flag_id is not None
+                else str(explicit_flags.id).strip().lower()
             )
             if inc_hit is not None:
                 matched_log_only.add(inc_hit)
