@@ -75,7 +75,7 @@ _YYYY_MM_DD_RE = re.compile(r"\A(\d{4})-(\d{2})-(\d{2})\Z")
 _LEGACY_DAY_RE = re.compile(
     r"\A(?P<y>\d{4})-(?P<m>\d{2})-(?P<d>\d{2})"
     r"(?:[ T](?P<hh>\d{2}):(?P<mm>\d{2})(?::(?P<ss>\d{2}))?(?:Z|[+-]\d{2}:?\d{2}| UTC)?)?"
-    r"(?:\s+\((?P<note>[^)]+)\))?\Z"
+    r"(?:\s+\((?P<note>[^)]+)\)(?P<tail>.*))?\Z"
 )
 _DATED_PREFIX_RE = re.compile(r"^-\s*(\d{4}-\d{2}-\d{2})(?:[:/\s]|$)")
 
@@ -640,7 +640,14 @@ def _parse_legacy_day(raw: Optional[str]) -> Tuple[Optional[str], Optional[str]]
             if not (0 <= hh <= 23 and 0 <= mm <= 59 and 0 <= ss <= 59):
                 return None, None
         note_raw = m_ext.group("note")
-        note = note_raw.strip() if note_raw and note_raw.strip() else None
+        tail_raw = m_ext.group("tail")
+        if note_raw and note_raw.strip():
+            if tail_raw and tail_raw.strip():
+                note: Optional[str] = f"({note_raw.strip()}){tail_raw}".strip()
+            else:
+                note = note_raw.strip()
+        else:
+            note = None
         return day, note
     return None, None
 

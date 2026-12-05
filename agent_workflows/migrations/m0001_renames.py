@@ -1306,11 +1306,9 @@ def plan_citation_rewrites(
     # The live planner no longer skips the generated manifests (plan `g45vyv`), but this step runs
     # before step 5 deletes them, so they are dropped here and never rewritten.
     edits = [e for e in edits if e.file.name not in _GENERATED_MANIFEST_NAMES]
-    if warnings:
-        raise RenameRefusalError(
-            "Refused: citation planner returned ambiguity warning(s):\n"
-            + "\n".join(warnings)
-        )
+    # Short-handle ambiguity warnings (e.g. a plan and research doc sharing YYYYMMDD-HHMM-01)
+    # are recorded on CitationPlan.warnings; artifact_refs already leaves ambiguous short handles
+    # untouched while safely rewriting unambiguous full-filename citations.
 
     sidecar_resolved = record_history.history_path(scratch_path).resolve()
     edits_by_file: Dict[Path, List[artifact_refs.RefEdit]] = {}

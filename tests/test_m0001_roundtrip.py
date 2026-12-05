@@ -936,3 +936,63 @@ def test_legacy_narrative_headers_and_annotated_order_preserve_verbatim(
     assert "(assessment companion to Phase 4)" in comp_files[0].read_text(
         encoding="utf-8"
     )
+
+
+def test_annotated_date_tail_shared_prefix_warning_and_digit_slug_verify(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """m0001 accepts trailing text after parenthetical Date notes, shared legacy prefix warnings, and digit-bearing 6-char slugs."""
+    from agent_workflows.migrations import m0001_describe
+
+    repo = _init_git_repo(tmp_path, monkeypatch, name="date_tail_prefix_round2")
+    rec = repo / ".aw" / "records"
+    (rec / "plans" / "executed").mkdir(parents=True)
+    (rec / "research").mkdir(parents=True)
+
+    # 1. Trailing text after parenthetical Date annotation
+    (rec / "plans" / "executed" / "20260714-2103-01-setup-keys-plan.ipd.md").write_text(
+        "# Setup Keys\n\n"
+        "- Date: 2026-07-10 (spec); implementation shipped 2026-07-11\n"
+        "- Status: executed\n"
+        "- Set: setup-keys\n"
+        "- Order: 1\n\n"
+        "## Goal\nBody.\n",
+        encoding="utf-8",
+    )
+    # 2. Shared YYYYMMDD-HHMM-01 prefix across plan + research (emits ambiguity warning)
+    (rec / "plans" / "executed" / "20261112-1800-01-speaking-gov.ipd.md").write_text(
+        "# Speaking Governance\n\n"
+        "- Status: executed\n"
+        "- Set: speaking\n"
+        "- Order: 1\n\n"
+        "## Goal\nBody.\n",
+        encoding="utf-8",
+    )
+    (rec / "research" / "20261112-1800-01-speaking-notes.md").write_text(
+        "---\nstatus: complete\ncreated: 2026-11-12\nkind: findings\n---\n\n"
+        "# Speaking Notes\n\nBody.\n",
+        encoding="utf-8",
+    )
+    # 3. 4-digit HHMM + 6-char digit-bearing slug word ('round2') classified as clustered
+    (rec / "plans" / "executed" / "20260619-1519-01-round2-sources.ipd.md").write_text(
+        "# Round-2 Sources\n\n" "- Status: executed\n\n" "## Goal\nBody.\n",
+        encoding="utf-8",
+    )
+    _commit_all(repo, "seed date tail, shared prefix, and round2 slug fixtures")
+
+    describer = m0001_describe.Describer(fallback="title")
+    applied = m0001_metadata_v2.run(
+        repo,
+        apply=True,
+        force=True,
+        commit=False,
+        describer=describer,
+        no_leak_gate=True,
+    )
+    assert applied["status"] == "applied"
+    assert applied["citations"]["warning_count"] >= 1
+    setup_files = list((rec / "plans" / "executed").glob("*setup-keys-plan.ipd.md"))
+    assert len(setup_files) == 1
+    assert "implementation shipped 2026-07-11" in setup_files[0].read_text(
+        encoding="utf-8"
+    )

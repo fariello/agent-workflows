@@ -19,7 +19,6 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple, Uni
 
 from agent_workflows import (
     artifact_meta,
-    artifact_naming,
     layout_migration,
     leak_sanitizer,
     project_context,
@@ -730,7 +729,7 @@ def verify_round_trip(
     for rec_path in m0001_convert._walk_target_records(
         post_root, record_types=m0001_convert.ALL_RECORD_TYPES
     ):
-        if not artifact_naming._LEGACY_TIMESTAMP_RE.match(rec_path.name):
+        if m0001_discover.classify_name(rec_path.name) != "legacy":
             continue
         rel = rec_path.relative_to(post_root).as_posix()
         if _is_oq02_excluded_template(
