@@ -1,6 +1,6 @@
 ---
 id: rk33e8
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/rk33e8.jsonl; use `aw show rk33e8`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add mnemonic set ID rules and wire specs, backlog, and IPD scaffold creators
