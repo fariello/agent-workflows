@@ -13895,13 +13895,13 @@ def _run_plans(
     )
     att_classes_low = {c.lower() for c in _board_ac.ATTENTION_CLASSES}
     want_statuses_norm: set[str] = set()
-    has_att_class_status = False
+    want_att_classes: set[str] = set()
     for raw_st in raw_status_list:
         norm_st = plans_mod.normalize_status(raw_st)
         if norm_st in plans_mod.RECOGNIZED:
             want_statuses_norm.add(norm_st)
         elif raw_st.lower() in att_classes_low:
-            has_att_class_status = True
+            want_att_classes.add(raw_st.lower())
         else:
             err_msg = f"Unrecognized --status '{raw_st}'. Valid readiness statuses: {valid_list}."
             if ctx.is_agent or ctx.is_json:
@@ -13916,12 +13916,13 @@ def _run_plans(
             return 2
 
     status_not_set: set[str] = set()
+    not_att_classes: set[str] = set()
     for raw_not in raw_not_list:
         norm_not = plans_mod.normalize_status(raw_not)
         if norm_not in plans_mod.RECOGNIZED:
             status_not_set.add(norm_not)
         elif raw_not.lower() in att_classes_low:
-            continue
+            not_att_classes.add(raw_not.lower())
         else:
             err_msg = f"Unrecognized --status-not '{raw_not}'. Valid readiness statuses: {valid_list}."
             if ctx.is_agent or ctx.is_json:
@@ -13974,7 +13975,7 @@ def _run_plans(
     pending_only = bool(getattr(args, "pending", False))
     single_want_status = (
         next(iter(want_statuses_norm))
-        if (len(want_statuses_norm) == 1 and not has_att_class_status)
+        if (len(want_statuses_norm) == 1 and not want_att_classes)
         else None
     )
     records = plans_mod.scan(
@@ -13996,12 +13997,55 @@ def _run_plans(
         ]
     if not selector_spec.is_empty and records:
         board_sel_recs = _board_sel.selector_records(root, [r.path for r in records])
+        norm_board_recs = []
+        for plan_rec, sr in zip(records, board_sel_recs):
+            if (
+                plan_rec.status
+                and plan_rec.status in plans_mod.RECOGNIZED
+                and sr.native_status != plan_rec.status
+            ):
+                try:
+                    norm_ac: Optional[str] = _board_ac.class_of(
+                        sr.tree or "plans", plan_rec.status
+                    )
+                except _board_ac.UnknownNativeStatus:
+                    norm_ac = sr.attention_class
+                sr = _board_sel.SelectorRecord(
+                    id=sr.id,
+                    path=sr.path,
+                    tree=sr.tree,
+                    native_status=plan_rec.status,
+                    attention_class=norm_ac,
+                    priority=sr.priority,
+                    readiness=sr.readiness,
+                    set_id=sr.set_id,
+                    source_path=sr.source_path,
+                )
+            norm_board_recs.append(sr)
+        board_spec = _board_sel.SelectorSpec(
+            types=selector_spec.types,
+            not_types=selector_spec.not_types,
+            statuses=frozenset(want_statuses_norm | want_att_classes),
+            not_statuses=frozenset(status_not_set | not_att_classes),
+            priorities=selector_spec.priorities,
+            not_priorities=selector_spec.not_priorities,
+            readiness=selector_spec.readiness,
+            not_readiness=selector_spec.not_readiness,
+            set_ids=selector_spec.set_ids,
+            not_set_ids=selector_spec.not_set_ids,
+            dates=selector_spec.dates,
+            not_dates=selector_spec.not_dates,
+            mtimes=selector_spec.mtimes,
+            not_mtimes=selector_spec.not_mtimes,
+            ctimes=selector_spec.ctimes,
+            not_ctimes=selector_spec.not_ctimes,
+        )
         kept_recs = _board_sel.filter_records(
-            board_sel_recs, selector_spec, repo_root=root
+            norm_board_recs, board_spec, repo_root=root
         )
         kept_obj_ids = {id(r) for r in kept_recs}
         records = [
-            records[i] for i, r in enumerate(board_sel_recs) if id(r) in kept_obj_ids
+            records[i] for i, r in enumerate(norm_board_recs) if id(r) in kept_obj_ids
         ]
 
     if ctx.is_agent or ctx.is_json:

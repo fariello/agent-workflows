@@ -344,6 +344,41 @@ class BoardNormalizedSelectorsTests(unittest.TestCase):
             self.assertEqual(rc_bad, 2)
             self.assertIn("Unrecognized --status", json.loads(out_bad)["summary"])
 
+    def test_ipd_board_legacy_status_aliases_preserved(self) -> None:
+        with TemporaryDirectory() as td:
+            root = Path(td)
+            plans = root / ".agents" / "plans"
+            _write(plans / "pending" / "20260101-0000-01-a.md", "to-review")
+            _write(plans / "executed" / "20260101-0003-01-d.md", "DONE")
+
+            def _board(*extra: str) -> tuple[int, list[str]]:
+                buf = io.StringIO()
+                with unittest.mock.patch("sys.stdout", buf):
+                    rc = cli.main(
+                        ["ipd", "board", "--dir", str(root), "--json", *extra]
+                    )
+                return rc, [
+                    p["path"] for p in json.loads(buf.getvalue())["data"]["plans"]
+                ]
+
+            # Legacy alias 'pending' normalizes to 'to-review' and matches the to-review plan
+            rc_pend, paths_pend = _board("-s", "pending")
+            self.assertEqual(rc_pend, 0)
+            self.assertEqual(len(paths_pend), 1)
+            self.assertIn("20260101-0000-01-a.md", paths_pend[0])
+
+            # Legacy inline 'Status: DONE' normalizes to 'executed' and matches -s executed
+            rc_exec, paths_exec = _board("-s", "executed")
+            self.assertEqual(rc_exec, 0)
+            self.assertEqual(len(paths_exec), 1)
+            self.assertIn("20260101-0003-01-d.md", paths_exec[0])
+
+            # Attention class -s ready still matches the to-review plan
+            rc_ready, paths_ready = _board("-s", "ready")
+            self.assertEqual(rc_ready, 0)
+            self.assertEqual(len(paths_ready), 1)
+            self.assertIn("20260101-0000-01-a.md", paths_ready[0])
+
 
 if __name__ == "__main__":
     unittest.main()
