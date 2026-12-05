@@ -19,7 +19,8 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from agent_workflows import agy_runipd, lane_containment, oc_runipd, runner_shared
+from agent_workflows import lane_containment, runner_shared
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from agent_workflows.render_stream import refusal_of_item
 from tests import support
 from tests.test_oc_runipd import _init_repo_with_conforming_plan

@@ -8,7 +8,8 @@ import tempfile
 import unittest
 from unittest import mock
 
-from agent_workflows import lane_containment, oc_runipd
+from agent_workflows import lane_containment
+from agent_workflows.runners import oc as oc_runipd
 
 
 class LaneInputRevisionScopeTests(unittest.TestCase):

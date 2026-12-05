@@ -3615,7 +3615,7 @@ def lane_remedy_hint(id6: Optional[str] = None) -> str:
         return "Recover it by hand: inspect the branch, then merge it."
     integrate_exists = False
     try:
-        from agent_workflows import oc_runipd as _oc
+        from agent_workflows.runners import oc as _oc
 
         integrate_exists = hasattr(_oc, LANE_INTEGRATE_PROBE_SYMBOL)
     except Exception:

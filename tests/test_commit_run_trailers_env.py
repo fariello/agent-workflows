@@ -22,9 +22,9 @@ from pathlib import Path
 from unittest import mock
 
 
-from agent_workflows import agy_runipd
+from agent_workflows.runners import agy as agy_runipd
 from agent_workflows import git_commit_helper as _gch
-from agent_workflows import oc_runipd
+from agent_workflows.runners import oc as oc_runipd
 from agent_workflows import runner_shared
 from agent_workflows import work_cmd
 
@@ -300,7 +300,8 @@ def test_oc_stub_agent_env_dump():
 
         # Assertion 5a: state has run_id and item has id6 -> both exported to child env
         with mock.patch(
-            "agent_workflows.oc_runipd.observe_opencode_policy", return_value="observed"
+            "agent_workflows.runners.oc.observe_opencode_policy",
+            return_value="observed",
         ):
             with mock.patch("agent_workflows.lane_containment.record_host_posture"):
                 with mock.patch("subprocess.Popen") as mock_popen:
@@ -339,7 +340,7 @@ def test_oc_stub_agent_env_dump():
         }
         with mock.patch.dict(os.environ, {_gch.RUN_ID_ENV: "run-19990101T000000Z-1"}):
             with mock.patch(
-                "agent_workflows.oc_runipd.observe_opencode_policy",
+                "agent_workflows.runners.oc.observe_opencode_policy",
                 return_value="observed",
             ):
                 with mock.patch("agent_workflows.lane_containment.record_host_posture"):
@@ -481,7 +482,8 @@ def test_round_trip_writer_export_to_reader_trailers():
         }
 
         with mock.patch(
-            "agent_workflows.oc_runipd.observe_opencode_policy", return_value="observed"
+            "agent_workflows.runners.oc.observe_opencode_policy",
+            return_value="observed",
         ):
             with mock.patch("agent_workflows.lane_containment.record_host_posture"):
                 with mock.patch("subprocess.Popen") as mock_popen:
@@ -527,7 +529,8 @@ def test_round_trip_writer_export_to_reader_trailers():
         }
 
         with mock.patch(
-            "agent_workflows.oc_runipd.observe_opencode_policy", return_value="observed"
+            "agent_workflows.runners.oc.observe_opencode_policy",
+            return_value="observed",
         ):
             with mock.patch("agent_workflows.lane_containment.record_host_posture"):
                 with mock.patch("subprocess.Popen") as mock_popen:

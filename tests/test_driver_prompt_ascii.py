@@ -12,7 +12,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from agent_workflows import agy_runipd, ipd_lifecycle, oc_runipd
+from agent_workflows import ipd_lifecycle
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 
 
 class DriverPromptAsciiTests(unittest.TestCase):

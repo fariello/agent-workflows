@@ -20,13 +20,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from agent_workflows import (
-    loaded_code,
-    oc_runipd,
-    agy_runipd,
-    render_stream,
-    runner_shared,
-)
+from agent_workflows import loaded_code, render_stream, runner_shared
+from agent_workflows.runners import oc as oc_runipd, agy as agy_runipd
 from tests.support import REPO_ROOT
 
 

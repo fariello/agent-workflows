@@ -18,11 +18,8 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
-from agent_workflows import (
-    agy_runipd,
-    oc_runipd,
-    runner_shared,
-)
+from agent_workflows import runner_shared
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from agent_workflows.runner_shared import DriverError, RunFlagRefusal
 from agent_workflows.runner_stop import deliberate_stop_exit_code
 from tests.record_builder import RecordBuilder
@@ -778,9 +775,9 @@ class TestQueueShapeSeams(unittest.TestCase):
                         mod.save_state(rd, st)
 
                     spawn_target = (
-                        "agent_workflows.oc_runipd.execute_item"
+                        "agent_workflows.runners.oc.execute_item"
                         if mod is oc_runipd
-                        else "agent_workflows.agy_runipd.execute_item"
+                        else "agent_workflows.runners.agy.execute_item"
                     )
 
                     with patch(spawn_target, side_effect=mock_spawn):

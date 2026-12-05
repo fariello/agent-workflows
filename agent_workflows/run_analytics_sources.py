@@ -138,6 +138,8 @@ KNOWN_STATE_KEYS: frozenset[str] = (
 #: Driver basename -> generation label. The basename is the ONLY discriminator that works; see the
 #: module docstring for the ``schema_version`` measurement that rules out the obvious alternative.
 DRIVER_GENERATIONS: dict[str, str] = {
+    "oc.py": "oc_runipd",
+    "agy.py": "agy_runipd",
     "oc_runipd.py": "oc_runipd",
     "agy_runipd.py": "agy_runipd",
     "runipd.py": "runipd",

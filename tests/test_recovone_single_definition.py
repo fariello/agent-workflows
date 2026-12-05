@@ -14,7 +14,8 @@ import unittest
 from pathlib import Path
 from typing import Any
 
-from agent_workflows import agy_runipd, oc_runipd, runner_shared, worktree_lease
+from agent_workflows import runner_shared, worktree_lease
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 
 
 class _TempGitRepoTestCase(unittest.TestCase):

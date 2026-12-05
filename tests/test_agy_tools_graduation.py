@@ -34,7 +34,14 @@ from unittest import mock
 
 import pytest
 
-from agent_workflows import agy_run, agy_runipd, agy_sessions, agy_view, cli, pwatch
+from agent_workflows import (
+    agy_run,
+    agy_sessions,
+    agy_view,
+    cli,
+    pwatch,
+)
+from agent_workflows.runners import agy as agy_runipd
 
 
 def _run_cli(argv):

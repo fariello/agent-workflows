@@ -29,13 +29,12 @@ from unittest import mock
 
 from agent_workflows import (
     agy_models,
-    agy_runipd,
     cli,
     ipd_lifecycle,
-    oc_runipd,
     runner_profiles,
     runner_shared,
 )
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests.record_builder import RecordBuilder
 from tests.support import init_repo
 

@@ -27,12 +27,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from agent_workflows import (
-    artifact_meta,
-    oc_runipd,
-    production_checks,
-    runner_shared,
-)
+from agent_workflows import artifact_meta, production_checks, runner_shared
+from agent_workflows.runners import oc as oc_runipd
 from tests.record_builder import RecordBuilder, assert_field
 from tests.test_backlog_production import (
     _HOSTS,

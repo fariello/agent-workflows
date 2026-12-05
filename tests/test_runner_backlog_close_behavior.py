@@ -87,13 +87,8 @@ from unittest import mock
 
 import pytest
 
-from agent_workflows import (
-    agy_runipd,
-    check_engine,
-    oc_runipd,
-    runner_shared,
-    runner_shutdown,
-)
+from agent_workflows import check_engine, runner_shared, runner_shutdown
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests.record_builder import RecordBuilder, assert_field
 from tests.support import REPO_ROOT
 
@@ -1192,10 +1187,10 @@ class TestUnclosedReport(unittest.TestCase):
 
 
 _SIGNAL_SCRIPT = """
-import json, os, signal, sys, time
+import importlib, json, os, signal, sys, time
 from pathlib import Path
 sys.path.insert(0, {repo!r})
-from agent_workflows import {driver} as d
+d = importlib.import_module({driver_mod!r})
 from agent_workflows.render_stream import install_exit_signal_handler
 
 run_dir = Path({run_dir!r})
@@ -1238,14 +1233,14 @@ class TestShutdownReportOnInterrupt(unittest.TestCase):
         self.addCleanup(runner_shared._SIGNAL_REPORT_DONE.clear)
         self.addCleanup(runner_shared._SIGNAL_REPORT_STATE.clear)
 
-    def _run_and_signal(self, driver: str, sig: int) -> tuple[int, str]:
+    def _run_and_signal(self, driver_mod: str, sig: int) -> tuple[int, str]:
         with tempfile.TemporaryDirectory() as tmp:
             script = Path(tmp) / "child.py"
             run_dir = Path(tmp) / "run"
             run_dir.mkdir()
             script.write_text(
                 _SIGNAL_SCRIPT.format(
-                    repo=str(REPO_ROOT), driver=driver, run_dir=str(run_dir)
+                    repo=str(REPO_ROOT), driver_mod=driver_mod, run_dir=str(run_dir)
                 ),
                 encoding="utf-8",
             )
@@ -1282,9 +1277,9 @@ class TestShutdownReportOnInterrupt(unittest.TestCase):
     )
     def test_sigint_produces_the_report_and_exits_130(self):
         """Real SIGINT to child process exits 130 and produces report to stderr and ledger."""
-        for name, _mod in _DRIVERS:
+        for name, mod in _DRIVERS:
             with self.subTest(driver=name):
-                rc, output = self._run_and_signal(name, signal.SIGINT)
+                rc, output = self._run_and_signal(mod.__name__, signal.SIGINT)
                 self._assert_reported(rc, 130, output)
 
     @pytest.mark.skipif(
@@ -1292,9 +1287,9 @@ class TestShutdownReportOnInterrupt(unittest.TestCase):
     )
     def test_sigterm_produces_the_report_and_exits_143(self):
         """Real SIGTERM to child process exits 143 and produces report to stderr and ledger."""
-        for name, _mod in _DRIVERS:
+        for name, mod in _DRIVERS:
             with self.subTest(driver=name):
-                rc, output = self._run_and_signal(name, signal.SIGTERM)
+                rc, output = self._run_and_signal(mod.__name__, signal.SIGTERM)
                 self._assert_reported(rc, 143, output)
 
     def test_the_sigterm_funnel_is_wired_in_both_drivers_main(self):

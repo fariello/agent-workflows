@@ -16,8 +16,8 @@ from __future__ import annotations
 
 import unittest
 
-from agent_workflows import agy_runipd
-from agent_workflows import oc_runipd
+from agent_workflows.runners import agy as agy_runipd
+from agent_workflows.runners import oc as oc_runipd
 from agent_workflows import runner_shared
 
 

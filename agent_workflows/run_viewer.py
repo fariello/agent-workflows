@@ -1158,12 +1158,23 @@ def load_run_summary(run_dir: Path, repo_root: Path = Path(".")) -> RunSummary |
                 labels = host_labels_for_driver_id(driver_id)
                 driver_name = labels.product if labels is not None else driver_id
             elif driver_path:
-                if "oc_runipd" in driver_path:
+                norm_driver_path = driver_path.replace("\\", "/")
+                driver_parts = tuple(p for p in norm_driver_path.split("/") if p)
+                lower_driver_path = norm_driver_path.lower()
+                lower_driver_parts = tuple(p.lower() for p in driver_parts)
+                if "oc_runipd" in lower_driver_path or lower_driver_parts[-2:] == (
+                    "runners",
+                    "oc.py",
+                ):
                     driver_name = "OpenCode"
-                elif "agy_runipd" in driver_path or "runagy" in driver_path:
+                elif (
+                    "agy_runipd" in lower_driver_path
+                    or "runagy" in lower_driver_path
+                    or lower_driver_parts[-2:] == ("runners", "agy.py")
+                ):
                     driver_name = "Antigravity"
                 else:
-                    driver_name = Path(driver_path).stem
+                    driver_name = Path(norm_driver_path).stem
 
             queue = state.get("queue") or []
             set_set = set()
@@ -3925,18 +3936,19 @@ def repair_run(run_dir: Path, repo_root: Path = Path(".")) -> tuple[int, str]:
     # It was `oc_runipd.reconcile_interrupted`, which meant this verb ran the OpenCode host's copy for
     # every run whatever wrote it, and could therefore disagree with the Antigravity crash path. The
     # oc wrapper still exists and still delegates here, so this is a re-point and not a second route.
-    from agent_workflows import oc_runipd, runner_shared
+    from agent_workflows import runner_shared
+    from agent_workflows.runners import oc
 
-    state = oc_runipd.load_state(run_dir)
+    state = oc.load_state(run_dir)
     stale = [
         i.get("id6", "") for i in state.get("queue", []) if i.get("status") == "running"
     ]
     if not stale:
         return 0, f"{run_dir.name}: nothing to repair (no running steps)"
 
-    runner_shared.reconcile_interrupted(run_dir, state, save_state=oc_runipd.save_state)
+    runner_shared.reconcile_interrupted(run_dir, state, save_state=oc.save_state)
 
-    after = oc_runipd.load_state(run_dir)
+    after = oc.load_state(run_dir)
     by_id = {i.get("id6", ""): i for i in after.get("queue", [])}
     parts = []
     for i in stale:

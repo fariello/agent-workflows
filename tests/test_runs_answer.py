@@ -42,12 +42,12 @@ from unittest import mock
 
 from agent_workflows import (
     agent_schema,
-    oc_runipd,
     question_inbox,
     run_viewer,
     runner_shared,
     set_records,
 )
+from agent_workflows.runners import oc as oc_runipd
 from tests.support import coordinator_role
 from tests.record_builder import RecordBuilder
 

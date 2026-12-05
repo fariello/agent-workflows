@@ -11,13 +11,8 @@ import tempfile
 from typing import Any, Tuple
 import unittest
 
-from agent_workflows import (
-    agy_runipd,
-    lane_containment,
-    oc_runipd,
-    runner_shared,
-    worktree_lease,
-)
+from agent_workflows import lane_containment, runner_shared, worktree_lease
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 
 HOST_DRIVERS = (
     ("oc", oc_runipd),

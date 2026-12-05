@@ -18,13 +18,8 @@ from typing import Any
 import pytest
 
 import agent_workflows.verifier_corroboration as vc
-from agent_workflows import (
-    agy_runipd,
-    oc_runipd,
-    render_stream,
-    run_viewer,
-    runner_shared,
-)
+from agent_workflows import render_stream, run_viewer, runner_shared
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from agent_workflows.runner_shared import (
     extract_verifier_test_commands,
     has_verifier_test_evidence,

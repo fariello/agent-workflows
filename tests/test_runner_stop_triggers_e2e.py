@@ -22,7 +22,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 
-from agent_workflows import oc_runipd as oc
+from agent_workflows.runners import oc
 from agent_workflows import runner_shutdown, runner_stop
 from tests.record_builder import RecordBuilder
 from tests.support import REPO_ROOT
@@ -199,7 +199,9 @@ def _write_fake_child(root: Path) -> Path:
 
 def _driver_module(driver: str) -> str:
     return (
-        "agent_workflows.oc_runipd" if driver == "oc" else "agent_workflows.agy_runipd"
+        "agent_workflows.runners.oc"
+        if driver == "oc"
+        else "agent_workflows.runners.agy"
     )
 
 

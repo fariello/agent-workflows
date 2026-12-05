@@ -30,7 +30,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from agent_workflows import oc_runipd, runner_shared
+from agent_workflows import runner_shared
+from agent_workflows.runners import oc as oc_runipd
 from tests import support
 from tests.record_builder import RecordBuilder
 

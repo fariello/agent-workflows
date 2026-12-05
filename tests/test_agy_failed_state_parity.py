@@ -16,7 +16,7 @@ import tempfile
 from pathlib import Path
 
 
-from agent_workflows.agy_runipd import render_agy_event
+from agent_workflows.runners.agy import render_agy_event
 from agent_workflows.render_stream import Palette
 from agent_workflows.run_dashboard import session_stats
 from agent_workflows.verifier_corroboration import tool_call_from_event

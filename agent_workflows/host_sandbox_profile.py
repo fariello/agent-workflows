@@ -1295,8 +1295,8 @@ def _capture_turn_argv(host: str, force: bool = False) -> List[str]:
         return []
     _CAPTURING_TURN_ARGV = True
     try:
-        # Mandatory function-local imports: oc_runipd imports host_sandbox_profile at module level (F-04).
-        from agent_workflows import agy_runipd as _agy, oc_runipd as _oc
+        # Mandatory function-local imports: runners.oc imports host_sandbox_profile at module level (F-04).
+        from agent_workflows.runners import agy as _agy, oc as _oc
 
         invokers: Dict[
             str,
@@ -1468,7 +1468,8 @@ def _probe_host_event_renderer(host: str) -> Tuple[bool, str]:
     """
     try:
         import json
-        from agent_workflows import agy_runipd as _agy, render_stream as _rs
+        from agent_workflows import render_stream as _rs
+        from agent_workflows.runners import agy as _agy
 
         pal = _rs.Palette(False)
         specs: Dict[

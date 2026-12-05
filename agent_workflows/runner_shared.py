@@ -21620,7 +21620,7 @@ def closure_target_admission(
     if already_met:
         return "skip", (
             f"{tok}: already satisfied against current repository state "
-            f"(oc_runipd.edge_satisfied), so enqueuing {edge.id6} cannot help"
+            f"(edge_satisfied), so enqueuing {edge.id6} cannot help"
         )
 
     if edge.target_type != "ipd":

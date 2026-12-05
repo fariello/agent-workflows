@@ -13,7 +13,7 @@ import tempfile
 import unittest
 from typing import Any
 
-from agent_workflows import oc_runipd
+from agent_workflows.runners import oc as oc_runipd
 from agent_workflows import runner_shared
 
 DEFAULT_FAILING_ID = (

@@ -23,13 +23,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from agent_workflows import (
-    agy_runipd,
-    artifact_meta,
-    cli,
-    oc_runipd,
-    run_selection_policy,
-)
+from agent_workflows import artifact_meta, cli, run_selection_policy
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests.record_builder import RecordBuilder, assert_field
 
 _HOSTS = (("oc", oc_runipd), ("agy", agy_runipd))

@@ -34,7 +34,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from agent_workflows import oc_runipd, runner_shared
+from agent_workflows import runner_shared
+from agent_workflows.runners import oc as oc_runipd
 from tests.record_builder import RecordBuilder
 
 
@@ -239,7 +240,7 @@ class CrossTreeSessionRefusalTests(unittest.TestCase):
         """agy_runipd.run_agy_turn must never emit --continue when work_dir is set (xd9sll parity)."""
         import subprocess as _subprocess
 
-        from agent_workflows import agy_runipd
+        from agent_workflows.runners import agy as agy_runipd
 
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

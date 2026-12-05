@@ -56,13 +56,12 @@ from pathlib import Path
 from unittest import mock
 
 from agent_workflows import (
-    agy_runipd,
     cli,
-    oc_runipd,
     platform_lock,
     run_viewer,
     runner_shared,
 )
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests import support
 from tests.support import init_repo
 

@@ -1993,12 +1993,8 @@ class TestHomeBackendIsolatedLanesAndBacklogClose(unittest.TestCase):
     def test_home_unversioned_and_local_git_staging_prompt_purity_routing_and_merge_guard(
         self,
     ) -> None:
-        from agent_workflows import (
-            agy_runipd,
-            lane_containment,
-            oc_runipd,
-            runner_shared,
-        )
+        from agent_workflows import lane_containment, runner_shared
+        from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
         from tests.test_companion_runner_integration import (
             _add_lane_worktree,
             _patched_env,
@@ -2203,7 +2199,7 @@ class TestHomeBackendIsolatedLanesAndBacklogClose(unittest.TestCase):
                         )
 
     def test_home_non_isolated_backlog_close_unversioned_and_local_git(self) -> None:
-        from agent_workflows import oc_runipd
+        from agent_workflows.runners import oc as oc_runipd
         from tests.record_builder import RecordBuilder
         from tests.test_companion_runner_integration import (
             _patched_env,

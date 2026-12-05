@@ -15,7 +15,8 @@ from pathlib import Path
 from typing import Any
 
 from agent_workflows import host_sandbox_profile as hsp
-from agent_workflows import oc_runipd, runner_shared, runner_stop
+from agent_workflows import runner_shared, runner_stop
+from agent_workflows.runners import oc as oc_runipd
 from tests.test_host_capability_extension import synthetic_gated_action
 from tests.record_builder import RecordBuilder
 

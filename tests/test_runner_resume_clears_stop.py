@@ -14,13 +14,8 @@ from contextlib import redirect_stderr
 from pathlib import Path
 from unittest import mock
 
-from agent_workflows import (
-    agy_runipd,
-    attended_session,
-    oc_runipd,
-    runner_shared,
-    runner_stop,
-)
+from agent_workflows import attended_session, runner_shared, runner_stop
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 _SCRUB_PROBE_MARKER_ENV = "AW_TEST_DRIVER_RESTART_SCRUB_PROBE"
@@ -1009,7 +1004,7 @@ class DriverRestartBoundaryScrubTests(unittest.TestCase):
         with (
             mock.patch.dict(os.environ, leaked),
             mock.patch(
-                "agent_workflows.oc_runipd.observe_opencode_policy",
+                "agent_workflows.runners.oc.observe_opencode_policy",
                 return_value="observed",
             ),
             mock.patch("agent_workflows.lane_containment.record_host_posture"),

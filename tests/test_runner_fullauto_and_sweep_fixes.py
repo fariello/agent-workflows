@@ -15,13 +15,12 @@ from unittest import mock
 import pytest
 
 from agent_workflows import (
-    agy_runipd,
     artifact_meta,
     coverage_record,
-    oc_runipd,
     run_viewer,
     runner_shared,
 )
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from agent_workflows.render_stream import (
     Palette,
     _strip_ansi,

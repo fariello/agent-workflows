@@ -42,14 +42,13 @@ from typing import Callable, Dict, List, Set, Tuple
 from unittest.mock import patch
 
 from agent_workflows import (
-    agy_runipd,
     cli,
     layout_inventory,
     oc_models,
-    oc_runipd,
     pwatch,
     upgrade_rehearsal,
 )
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from agent_workflows.command_surface import discover_parser_leaves
 
 BUILDERS: Dict[str, Callable[[], argparse.ArgumentParser]] = {

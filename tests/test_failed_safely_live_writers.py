@@ -15,13 +15,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from agent_workflows import (
-    agy_runipd,
-    lane_containment,
-    oc_runipd,
-    runner_shared,
-    runner_shutdown,
-)
+from agent_workflows import lane_containment, runner_shared, runner_shutdown
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests.test_typed_queue_entries import (
     _build_queue_for_selector,
     _make_test_repo,
@@ -39,9 +34,9 @@ def _drive_case_a(mod, repo: Path) -> tuple[int, dict, Path]:
     state_file = run_dir / "state.json"
 
     spawn_target = (
-        "agent_workflows.oc_runipd.execute_item"
+        "agent_workflows.runners.oc.execute_item"
         if mod is oc_runipd
-        else "agent_workflows.agy_runipd.execute_item"
+        else "agent_workflows.runners.agy.execute_item"
     )
 
     buf = io.StringIO()
@@ -174,9 +169,9 @@ class TestFailedSafelyLiveWriters(unittest.TestCase):
                         mod.save_state(rd, st)
 
                     spawn_target = (
-                        "agent_workflows.oc_runipd.execute_item"
+                        "agent_workflows.runners.oc.execute_item"
                         if mod is oc_runipd
-                        else "agent_workflows.agy_runipd.execute_item"
+                        else "agent_workflows.runners.agy.execute_item"
                     )
 
                     buf = io.StringIO()

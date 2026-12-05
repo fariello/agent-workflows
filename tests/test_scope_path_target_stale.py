@@ -11,13 +11,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from agent_workflows import (
-    agy_runipd,
-    artifact_core,
-    artifact_meta,
-    check_engine,
-    oc_runipd,
-)
+from agent_workflows import artifact_core, artifact_meta, check_engine
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests import support
 from tests.record_builder import RecordBuilder
 from tests.test_oc_runipd import _init_repo_with_conforming_plan, _write_conforming_plan

@@ -7,7 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from agent_workflows import agy_runipd, cli, runner_shared
+from agent_workflows import cli, runner_shared
+from agent_workflows.runners import agy as agy_runipd
 from tests.test_freeze_time_refusal import _init_repo, _write_plan
 
 

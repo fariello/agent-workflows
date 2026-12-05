@@ -22,13 +22,12 @@ from typing import Any
 import pytest
 
 from agent_workflows import (
-    agy_runipd,
     artifact_meta,
     completion,
     git_commit_helper,
-    oc_runipd,
     runner_shared,
 )
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from agent_workflows.render_stream import Palette
 
 pytestmark = pytest.mark.core

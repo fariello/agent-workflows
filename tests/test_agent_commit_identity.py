@@ -15,14 +15,14 @@ from unittest import mock
 
 import pytest
 
-from agent_workflows import agy_runipd
+from agent_workflows.runners import agy as agy_runipd
 from agent_workflows import cli
 from agent_workflows import commit_lock
 from agent_workflows import coverage_record
 from agent_workflows import engine
 from agent_workflows import git_commit_helper as _gch
 from agent_workflows import ipd_lifecycle
-from agent_workflows import oc_runipd
+from agent_workflows.runners import oc as oc_runipd
 from agent_workflows import runner_shared
 from agent_workflows import worktree_lease
 
@@ -446,7 +446,7 @@ def test_e_runner_agent_child_envs_and_scripted_lane_commit(tmp_path: Path) -> N
     }
 
     with mock.patch(
-        "agent_workflows.oc_runipd.observe_opencode_policy", return_value="observed"
+        "agent_workflows.runners.oc.observe_opencode_policy", return_value="observed"
     ), mock.patch("agent_workflows.lane_containment.record_host_posture"), mock.patch(
         "subprocess.Popen"
     ) as mock_popen_oc:

@@ -15,7 +15,8 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
-from agent_workflows import agy_runipd, runner_shared
+from agent_workflows import runner_shared
+from agent_workflows.runners import agy as agy_runipd
 from agent_workflows.run_analytics_schema import resolve_attempt_model
 from tests.support import coordinator_role
 from tests.test_attempt_model_identity import _setup_test_repo

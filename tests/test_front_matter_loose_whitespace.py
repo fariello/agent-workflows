@@ -12,13 +12,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from agent_workflows import (
-    agy_runipd,
-    artifact_meta,
-    oc_runipd,
-    runner_shared,
-    selectors,
-)
+from agent_workflows import artifact_meta, runner_shared, selectors
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 
 
 class FrontMatterLooseWhitespaceTests(unittest.TestCase):

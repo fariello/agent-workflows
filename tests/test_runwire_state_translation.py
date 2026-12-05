@@ -14,13 +14,8 @@ from typing import Any
 
 import pytest
 
-from agent_workflows import (
-    agy_runipd,
-    oc_runipd,
-    run_state,
-    runner_shared,
-    runner_shutdown,
-)
+from agent_workflows import run_state, runner_shared, runner_shutdown
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 
 
 def _make_queue_item(

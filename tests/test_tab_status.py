@@ -12,14 +12,13 @@ from typing import Any, Sequence
 import pytest
 
 from agent_workflows import (
-    agy_runipd,
     cli,
     config,
-    oc_runipd,
     runner_shared,
     runner_stop,
     tab_status,
 )
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 
 pytestmark = pytest.mark.core
 

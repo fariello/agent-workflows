@@ -47,12 +47,12 @@ from unittest import mock
 import pytest
 
 from agent_workflows import (
-    oc_runipd,
     question_inbox,
     run_ledger_schema,
     runner_shared,
     set_records,
 )
+from agent_workflows.runners import oc as oc_runipd
 from tests import support
 from tests.record_builder import RecordBuilder
 

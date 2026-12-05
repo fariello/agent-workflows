@@ -8,13 +8,12 @@ from pathlib import Path
 from unittest import mock
 
 from agent_workflows import (
-    agy_runipd,
-    oc_runipd,
     partition,
     run_dispatch,
     runner_profiles,
     worktree_lease,
 )
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -266,7 +265,7 @@ def test_run_dispatch_defaults_to_agy_and_routes_agy_adapter() -> None:
     with (
         mock.patch.object(run_dispatch, "_load_config", return_value=empty_cfg),
         mock.patch(
-            "agent_workflows.agy_runipd.main",
+            "agent_workflows.runners.agy.main",
             side_effect=lambda argv: (captured.append(list(argv)), 0)[1],
         ),
     ):

@@ -41,7 +41,8 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from agent_workflows import agy_runipd, oc_runipd, runner_shared, runner_stop
+from agent_workflows import runner_shared, runner_stop
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from agent_workflows.runner_shared import (
     VERIFICATION_REFUSED_KEY,
     HostSpawnError,

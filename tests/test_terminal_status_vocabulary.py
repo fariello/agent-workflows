@@ -20,15 +20,14 @@ import unittest
 from pathlib import Path
 
 from agent_workflows import (
-    agy_runipd,
     artifact_audit,
     attention,
     lifecycle_style,
-    oc_runipd,
     render_stream,
     run_viewer,
     runner_shared,
 )
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 
 EXPECTED_CANONICAL_STATES = frozenset(
     {

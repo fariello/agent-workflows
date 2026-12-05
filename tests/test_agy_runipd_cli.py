@@ -1,6 +1,6 @@
 """Tests for the `aw agy` / `aw antigravity` subcommand group.
 
-The group forwards the raw argv tail verbatim to `agent_workflows.agy_runipd.main`, so `aw agy runipd`
+The group forwards the raw argv tail verbatim to `agent_workflows.runners.agy.main`, so `aw agy runipd`
 (and its `antigravity` alias and `run`/`runagy` subcommands) has exact CLI parity with the standalone
 runner - including the runner's own `--help` and its implicit-`start` shim.
 """
@@ -20,13 +20,13 @@ from unittest import mock
 import pytest
 
 from agent_workflows import (
-    agy_runipd,
     artifact_meta,
     cli,
     render_stream,
     runner_profiles,
     runner_shared,
 )
+from agent_workflows.runners import agy as agy_runipd
 from tests import support
 from tests.repo_template import copy_template_repo
 from tests.test_oc_runipd import _CONFORMING_PLAN
@@ -1856,7 +1856,7 @@ class AgyResumeIntegratesInsteadOfDispatchingTests(unittest.TestCase):
 class AgyActionLegalityTests(unittest.TestCase):
     def test_action_vocabulary_and_parser(self):
         import argparse as _ap
-        from agent_workflows import oc_runipd
+        from agent_workflows.runners import oc as oc_runipd
 
         self.assertEqual(agy_runipd.ACTION_CHOICES, oc_runipd.ACTION_CHOICES)
         self.assertEqual(agy_runipd.ACTION_IMPLEMENTED, oc_runipd.ACTION_IMPLEMENTED)
@@ -1900,7 +1900,7 @@ class AgyActionLegalityTests(unittest.TestCase):
     def test_action_and_type_help_reflect_implemented_capabilities(self):
         import argparse as _ap
         import re as _re
-        from agent_workflows import oc_runipd
+        from agent_workflows.runners import oc as oc_runipd
 
         for host_name, mod in (("agy", agy_runipd), ("oc", oc_runipd)):
             with self.subTest(host=host_name):
@@ -1999,7 +1999,7 @@ class AgyVerbosityFlagTests(unittest.TestCase):
         return agy_runipd.build_parser().parse_args(argv)
 
     def test_verbosity_parsing_and_parity(self):
-        from agent_workflows import oc_runipd
+        from agent_workflows.runners import oc as oc_runipd
 
         for argv, expected in (
             (["start", "sel"], 0),

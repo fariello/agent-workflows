@@ -202,9 +202,9 @@ class ContentionWaitCallSiteTests(unittest.TestCase):
         self,
     ):
         """(a) a held finalize lock released after 5 simulated minutes lets finalize proceed, driven through finalize_with_contention_retry on BOTH hosts."""
-        from agent_workflows import agy_runipd as agy_driver
+        from agent_workflows.runners import agy as agy_driver
         from agent_workflows import ipd_lifecycle
-        from agent_workflows import oc_runipd as oc_driver
+        from agent_workflows.runners import oc as oc_driver
         from agent_workflows import runner_shared
 
         for driver in (oc_driver, agy_driver):

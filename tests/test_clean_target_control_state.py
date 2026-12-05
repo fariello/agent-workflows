@@ -47,7 +47,7 @@ from agent_workflows import (
 from agent_workflows.host_sandbox_profile import (
     SandboxProfileError,
 )
-from agent_workflows.oc_runipd import _apply_execution_profile
+from agent_workflows.runners.oc import _apply_execution_profile
 from agent_workflows.project_context import (
     resolve_project_context,
 )

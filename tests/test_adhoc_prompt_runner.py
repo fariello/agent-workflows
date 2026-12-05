@@ -12,16 +12,15 @@ import pytest
 
 from agent_workflows import (
     agy_models,
-    agy_runipd,
     cli,
     lane_containment,
-    oc_runipd,
     render_stream,
     run_viewer,
     runner_profiles,
     runner_shared,
     runner_stop,
 )
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 
 
 def _init_git_repo(tmp_path: Path) -> Path:

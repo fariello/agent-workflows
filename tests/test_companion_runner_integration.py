@@ -20,14 +20,13 @@ from typing import Any
 import pytest
 
 from agent_workflows import (
-    agy_runipd,
     lane_containment,
-    oc_runipd,
     project_context,
     runner_shared,
     storage,
     worktree_lease,
 )
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests import support
 from tests.support import init_repo
 from tests.record_builder import RecordBuilder, assert_field

@@ -13,7 +13,8 @@ from pathlib import Path
 from unittest import mock
 
 from agent_workflows import check_engine as ce
-from agent_workflows import oc_runipd, runner_shared
+from agent_workflows import runner_shared
+from agent_workflows.runners import oc as oc_runipd
 from agent_workflows.render_stream import refusal_of_item
 from tests import support
 from tests.record_builder import RecordBuilder

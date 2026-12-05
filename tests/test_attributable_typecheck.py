@@ -371,7 +371,7 @@ class FlagSurfaceTests(unittest.TestCase):
     def test_flag_is_registered_on_both_hosts_and_refuses_an_empty_reason(self) -> None:
         import contextlib
 
-        from agent_workflows import agy_runipd, oc_runipd
+        from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 
         for host in (oc_runipd, agy_runipd):
             with self.subTest(host=host.__name__):

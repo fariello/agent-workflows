@@ -26,13 +26,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from agent_workflows import (
-    agy_runipd,
-    oc_runipd,
-    production_checks,
-    run_selection_policy,
-    runner_shared,
-)
+from agent_workflows import production_checks, run_selection_policy, runner_shared
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests.record_builder import RecordBuilder, assert_field
 
 _HOSTS = (("oc", oc_runipd), ("agy", agy_runipd))

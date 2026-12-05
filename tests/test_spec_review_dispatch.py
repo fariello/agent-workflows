@@ -23,12 +23,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from agent_workflows import (
-    agy_runipd,
-    cli,
-    oc_runipd,
-    runner_shared,
-)
+from agent_workflows import cli, runner_shared
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from agent_workflows.runner_shared import queue_artifact_path
 from tests.record_builder import RecordBuilder
 

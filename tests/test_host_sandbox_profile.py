@@ -563,7 +563,7 @@ class EnterSandboxTests(unittest.TestCase):
 
             # DEFAULT PATH: `select_execution_profile` returns "default" and the driver's
             # seam returns argv unchanged - byte for byte, same list.
-            from agent_workflows.oc_runipd import _apply_execution_profile
+            from agent_workflows.runners.oc import _apply_execution_profile
 
             state = {"options": {}, "repo": str(root), "run_id": "r1"}
             unchanged = _apply_execution_profile(
@@ -588,7 +588,7 @@ class ProfileDispatchTests(unittest.TestCase):
 
         # And the driver seam must not fall through to a launch: patch Popen so any spawn
         # would be recorded, then prove the raise happened with nothing spawned.
-        import agent_workflows.oc_runipd as oc
+        import agent_workflows.runners.oc as oc
 
         spawned: list = []
 
@@ -1099,7 +1099,8 @@ class StructuredToolEventsProbeTests(unittest.TestCase):
         self.assertIn("no event renderer is known for host 'scripted'", note_scr)
 
     def test_renderer_half_canonical_tool_and_negative_control(self):
-        from agent_workflows import agy_runipd, render_stream
+        from agent_workflows import render_stream
+        from agent_workflows.runners import agy as agy_runipd
 
         pal = render_stream.Palette(False)
 
@@ -1159,7 +1160,8 @@ class StructuredToolEventsProbeTests(unittest.TestCase):
         )
 
     def test_f05_schema_trap_still_live(self):
-        from agent_workflows import agy_runipd, render_stream
+        from agent_workflows import render_stream
+        from agent_workflows.runners import agy as agy_runipd
 
         pal = render_stream.Palette(False)
         trap_event = json.dumps(

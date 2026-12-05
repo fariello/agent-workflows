@@ -26,7 +26,8 @@ import tempfile
 import unittest
 import unittest.mock
 
-from agent_workflows import agy_runipd, coverage_record, oc_runipd, runner_shared
+from agent_workflows import coverage_record, runner_shared
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests.record_builder import RecordBuilder
 
 HOSTS = (("oc_runipd", oc_runipd), ("agy_runipd", agy_runipd))

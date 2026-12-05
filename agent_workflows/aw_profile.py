@@ -665,10 +665,16 @@ def _infer_host(state: Mapping[str, Any], formats: Sequence[str]) -> str:
     drv = state.get("driver")
     if isinstance(drv, Mapping):
         did = str(drv.get("id") or "").lower()
-        dpath = str(drv.get("path") or "").lower()
-        if "agy" in did or "agy_runipd" in dpath:
+        dpath = str(drv.get("path") or "").replace("\\", "/").lower()
+        dparts = tuple(p for p in dpath.split("/") if p)
+        if (
+            "agy" in did
+            or "agy_runipd" in dpath
+            or "runagy" in dpath
+            or dparts[-2:] == ("runners", "agy.py")
+        ):
             return "agy"
-        if "oc" in did or "oc_runipd" in dpath:
+        if "oc" in did or "oc_runipd" in dpath or dparts[-2:] == ("runners", "oc.py"):
             return "oc"
     for fmt in formats:
         if fmt in ("agy", "oc"):

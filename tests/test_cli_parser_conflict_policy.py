@@ -25,14 +25,13 @@ from typing import Callable, Dict
 import pytest
 
 from agent_workflows import (
-    agy_runipd,
     cli,
     layout_inventory,
     oc_models,
-    oc_runipd,
     pwatch,
     upgrade_rehearsal,
 )
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 
 BUILDERS: dict[str, Callable[[], argparse.ArgumentParser]] = {
     "cli": cli._build_parser,

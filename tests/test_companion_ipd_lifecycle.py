@@ -25,12 +25,8 @@ from typing import Any
 
 import pytest
 
-from agent_workflows import (
-    ipd_lifecycle,
-    lane_containment,
-    oc_runipd,
-    runner_shared,
-)
+from agent_workflows import ipd_lifecycle, lane_containment, runner_shared
+from agent_workflows.runners import oc as oc_runipd
 from tests import support
 from tests.record_builder import RecordBuilder, assert_field
 from tests.test_companion_runner_integration import (

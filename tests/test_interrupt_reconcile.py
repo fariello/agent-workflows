@@ -10,13 +10,12 @@ from unittest import mock
 import pytest
 
 from agent_workflows import (
-    agy_runipd,
     ipd_lifecycle,
-    oc_runipd,
     render_stream,
     runner_shared,
     runner_stop,
 )
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests import support
 from tests.test_oc_runipd import _init_repo_with_conforming_plan
 

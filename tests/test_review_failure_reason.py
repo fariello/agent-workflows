@@ -28,11 +28,11 @@ from unittest import mock
 
 from agent_workflows import (
     lane_containment,
-    oc_runipd,
     orchestrator_readiness,
     render_stream,
     runner_shared,
 )
+from agent_workflows.runners import oc as oc_runipd
 from agent_workflows.render_stream import Palette
 from tests.record_builder import RecordBuilder
 

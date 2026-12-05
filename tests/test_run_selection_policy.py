@@ -815,7 +815,7 @@ def _complete_plan(
 
 
 def _host_module(host: str):
-    from agent_workflows import agy_runipd, oc_runipd
+    from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 
     return {"oc": oc_runipd, "agy": agy_runipd}[host]
 

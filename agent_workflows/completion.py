@@ -289,17 +289,17 @@ def _attach_delegated_subtrees(
     def _get_oc_tree() -> Dict[str, Any]:
         nonlocal oc_tree
         if oc_tree is None:
-            from agent_workflows import oc_runipd
+            from agent_workflows.runners import oc
 
-            oc_tree = walk(oc_runipd.build_parser())
+            oc_tree = walk(oc.build_parser())
         return oc_tree
 
     def _get_agy_tree() -> Dict[str, Any]:
         nonlocal agy_tree
         if agy_tree is None:
-            from agent_workflows import agy_runipd
+            from agent_workflows.runners import agy
 
-            agy_tree = walk(agy_runipd.build_parser())
+            agy_tree = walk(agy.build_parser())
         return agy_tree
 
     def _attach_runner(

@@ -16,7 +16,8 @@ from typing import Any
 
 import pytest
 
-from agent_workflows import oc_runipd, runner_shared
+from agent_workflows import runner_shared
+from agent_workflows.runners import oc as oc_runipd
 from tests.support import coordinator_role
 from tests.test_attempt_model_identity import _setup_test_repo
 

@@ -12,7 +12,8 @@ import tempfile
 import unittest
 from unittest import mock
 
-from agent_workflows import agy_runipd, commit_lock, oc_runipd, runner_shared
+from agent_workflows import commit_lock, runner_shared
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests import support
 from tests.test_oc_runipd import _write_conforming_plan
 

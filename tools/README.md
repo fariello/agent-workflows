@@ -251,7 +251,7 @@ In all cases, the alternate screen is exited and the terminal state is restored 
 
 The OpenCode IPD runner is a restartable, non-interactive driver for reviewing and executing queues of IPDs, Sets, and plan files. It automatically routes `to-review` plans to OpenCode `/plan-review` (sharing session context across turns) and `approved` plans to full execution. It persists durable run state, session IDs, event streams, decisions, and outcomes under `.aw/records/runs/<run-id>/`.
 
-The runner is packaged in the toolkit as `agent_workflows.oc_runipd` and is invoked as `aw oc runipd` (alias `aw opencode runipd`), so it works in any environment where `aw` is installed. The old path `python3 tools/ipdrunner/runipd.py ...` still works: it is now a thin compatibility shim that delegates to the packaged runner.
+The runner is packaged in the toolkit as `agent_workflows.runners.oc` (with the companion Antigravity runner packaged as `agent_workflows.runners.agy` under `aw agy runipd` / `tools/ipdrunner/runagy.py`) and is invoked as `aw oc runipd` (alias `aw opencode runipd`), so it works in any environment where `aw` is installed. The old path `python3 tools/ipdrunner/runipd.py ...` still works: it is now a thin compatibility shim that delegates to the packaged runner.
 
 ### Usage
 

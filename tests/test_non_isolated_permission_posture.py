@@ -10,7 +10,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from agent_workflows import lane_containment, oc_runipd
+from agent_workflows import lane_containment
+from agent_workflows.runners import oc as oc_runipd
 
 
 class SentinelLaunchError(Exception):
@@ -84,7 +85,7 @@ def _run_turn_harness(
                 os.environ.pop("OPENCODE_CONFIG_CONTENT", None)
 
             with mock.patch(
-                "agent_workflows.oc_runipd.observe_opencode_policy",
+                "agent_workflows.runners.oc.observe_opencode_policy",
                 return_value=fixed_observation,
             ):
                 with mock.patch("subprocess.Popen", side_effect=_fake_popen):

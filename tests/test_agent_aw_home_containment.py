@@ -23,13 +23,8 @@ from unittest import mock
 
 import pytest
 
-from agent_workflows import (
-    agy_runipd,
-    oc_runipd,
-    project_context,
-    project_registry,
-    runner_shared,
-)
+from agent_workflows import project_context, project_registry, runner_shared
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests import support
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent

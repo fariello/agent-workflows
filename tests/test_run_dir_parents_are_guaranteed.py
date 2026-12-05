@@ -18,8 +18,8 @@ import tempfile
 import unittest
 from typing import Any
 
-from agent_workflows import agy_runipd as _agy
-from agent_workflows import oc_runipd as _oc
+from agent_workflows.runners import agy as _agy
+from agent_workflows.runners import oc as _oc
 from agent_workflows import runner_shared
 from tests.record_builder import RecordBuilder
 

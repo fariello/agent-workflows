@@ -1897,7 +1897,7 @@ class ThisChildDecidesOnly(unittest.TestCase):
         )
 
         # Constants and symbols
-        from agent_workflows import oc_runipd
+        from agent_workflows.runners import oc as oc_runipd
 
         self.assertEqual({"executed"}, oc_runipd.EXECUTION_SUCCESS_STATES)
         self.assertTrue(callable(oc_runipd._set_children_all_executed))
@@ -3389,7 +3389,7 @@ class TheRejectedShapeWasNotTaken(unittest.TestCase):
 def _dispatch_hosts():
     """(label, module) for every host that must behave identically. Both, always."""
 
-    from agent_workflows import agy_runipd, oc_runipd
+    from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 
     return (("oc_runipd", oc_runipd), ("agy_runipd", agy_runipd))
 
@@ -3445,7 +3445,7 @@ class TheActionDecisionIsSHAREDCode(unittest.TestCase):
                 self.assertEqual(mod.action_for(None, "approved"), "execute")
 
         # 3. Agy queue entry carries kind
-        from agent_workflows import agy_runipd
+        from agent_workflows.runners import agy as agy_runipd
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -3902,7 +3902,7 @@ class AnOrchestratorIsRetiredMidRun(DispatchRunCase):
         orchestrator's child-set relationship is not one - asserted here rather than trusted.
         """
 
-        from agent_workflows import oc_runipd
+        from agent_workflows.runners import oc as oc_runipd
 
         state = {
             "repo": str(self.root),
@@ -3951,7 +3951,7 @@ class TheSelectionGateUsesTheSameDecision(DispatchRunCase):
         )
 
     def test_selection_gate_admits_complete_sets_and_blocks_live_children(self):
-        from agent_workflows import oc_runipd
+        from agent_workflows.runners import oc as oc_runipd
 
         # 1. Complete set is admitted
         self._set("crossrun", "executed", "executed")
@@ -3999,7 +3999,7 @@ class TheSelectionGateUsesTheSameDecision(DispatchRunCase):
         fixed nothing, because the dispatch branch was never reached.
         """
 
-        from agent_workflows import oc_runipd
+        from agent_workflows.runners import oc as oc_runipd
 
         #: (case, the child's bucket and plan status, the child's QUEUE status or None to leave the
         #:  child out of the queue entirely, why this shape is worth asking twice)

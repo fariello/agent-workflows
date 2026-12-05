@@ -55,7 +55,8 @@ import pytest
 from pathlib import Path
 from typing import Any
 
-from agent_workflows import agy_runipd, oc_runipd, render_stream
+from agent_workflows import render_stream
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from agent_workflows import runner_shared as R
 from tests.record_builder import RecordBuilder
 

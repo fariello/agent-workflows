@@ -15,7 +15,8 @@ import unittest
 from pathlib import Path
 from typing import Any, Mapping
 
-from agent_workflows import agy_runipd, oc_runipd, runner_shared
+from agent_workflows import runner_shared
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests.test_typed_queue_entries import (
     _build_queue_for_selector,
     _make_test_repo,
