@@ -354,6 +354,8 @@ def _refresh_ipd_coverage_fingerprints(
             idx = -1
             cnt = 0
 
+        old_prefix = old_fp[:12]
+        new_prefix = new_fp[:12]
         if old_fp not in meta_text:
             continue
 
@@ -379,6 +381,18 @@ def _refresh_ipd_coverage_fingerprints(
                     if ev.get("coverage_fingerprint") == old_fp:
                         ev["coverage_fingerprint"] = new_fp
                         ev_changed = True
+                elif (
+                    ev.get("op") == "legacy"
+                    and isinstance(ev.get("line"), str)
+                    and "coverage" in ev["line"]
+                    and old_prefix in ev["line"]
+                ):
+                    ev["line"] = (
+                        ev["line"]
+                        .replace(old_fp, new_fp)
+                        .replace(old_prefix, new_prefix)
+                    )
+                    ev_changed = True
             if ev_changed:
                 changed = True
                 nl = "\n" if line.endswith("\n") else ""

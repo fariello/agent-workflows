@@ -1212,9 +1212,12 @@ def test_nested_spec_candidate_falls_back_to_draft_and_coverage_fingerprint_refr
         "## Child IPDs\n\n| Order | ID | Title |\n|---|---|---|\n| 01 | ch0001 | Child |\n"
     )
     pre_fp = probe_cache_digest(base_plan)
-    orig_plan = base_plan.replace(
-        "- Coverage: pass\n",
-        f"- Coverage: pass\n- Coverage-Fingerprint: {pre_fp}\n",
+    orig_plan = (
+        base_plan.replace(
+            "- Coverage: pass\n",
+            f"- Coverage: pass\n- Coverage-Fingerprint: {pre_fp}\n",
+        )
+        + f"\n## Workflow history\n\n- 2026-12-01 coverage pass (aw oc run): fingerprint {pre_fp[:12]}, model by host-default\n"
     )
     assert probe_cache_digest(orig_plan) == pre_fp
     plan_path.write_text(orig_plan, encoding="utf-8")
@@ -1226,6 +1229,9 @@ def test_nested_spec_candidate_falls_back_to_draft_and_coverage_fingerprint_refr
 
     plan_ev = _read_jsonl(rec / "meta" / "op0001.jsonl")
     rewritten_plan = plan_path.read_text(encoding="utf-8")
-    assert plan_ev[0]["fields"]["coverage_fingerprint"] == probe_cache_digest(
-        rewritten_plan
+    new_fp = probe_cache_digest(rewritten_plan)
+    assert plan_ev[0]["fields"]["coverage_fingerprint"] == new_fp
+    assert any(
+        ev.get("op") == "legacy" and new_fp[:12] in str(ev.get("line") or "")
+        for ev in plan_ev[1:]
     )

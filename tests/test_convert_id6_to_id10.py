@@ -358,6 +358,14 @@ class TestConvertId6ToId10(unittest.TestCase):
                         },
                     }
                 )
+                + "\n"
+                + json.dumps(
+                    {
+                        "seq": 1,
+                        "op": "legacy",
+                        "line": f"- 2026-12-01 coverage pass (aw oc run): fingerprint {cur_fp[:12]}, model by host-default",
+                    }
+                )
                 + "\n",
                 encoding="utf-8",
             )
@@ -407,15 +415,19 @@ class TestConvertId6ToId10(unittest.TestCase):
                 repo
                 / f".aw/records/plans/pending/20261201-demo-00-{new_cur_id}-current.ipd.md"
             ).read_text(encoding="utf-8")
-            new_cur_meta = json.loads(
-                (repo / f".aw/records/meta/{new_cur_id}.jsonl").read_text(
-                    encoding="utf-8"
-                )
-            )
+            new_cur_lines = [
+                json.loads(ln)
+                for ln in (repo / f".aw/records/meta/{new_cur_id}.jsonl")
+                .read_text(encoding="utf-8")
+                .splitlines()
+                if ln.strip()
+            ]
+            new_cur_fp = probe_cache_digest(new_cur_text)
             self.assertEqual(
-                new_cur_meta["fields"]["coverage_fingerprint"],
-                probe_cache_digest(new_cur_text),
+                new_cur_lines[0]["fields"]["coverage_fingerprint"],
+                new_cur_fp,
             )
+            self.assertIn(new_cur_fp[:12], new_cur_lines[1]["line"])
 
             new_stale_id = mapping["xy56zw"]
             new_stale_meta = json.loads(

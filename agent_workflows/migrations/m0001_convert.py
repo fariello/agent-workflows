@@ -1746,7 +1746,18 @@ def _refresh_coverage_fingerprint_if_current(
     from agent_workflows.runner_shared import probe_cache_digest
 
     if stored_fp == probe_cache_digest(orig_text):
-        fields["coverage_fingerprint"] = probe_cache_digest(rewritten_text)
+        new_fp = probe_cache_digest(rewritten_text)
+        fields["coverage_fingerprint"] = new_fp
+        old_prefix = stored_fp[:12]
+        new_prefix = new_fp[:12]
+        if old_prefix and old_prefix != new_prefix:
+            for ev in events[1:]:
+                if ev.get("op") == "legacy" and isinstance(ev.get("line"), str):
+                    line = ev["line"]
+                    if "coverage" in line and old_prefix in line:
+                        ev["line"] = line.replace(stored_fp, new_fp).replace(
+                            old_prefix, new_prefix
+                        )
 
 
 def _insert_body_sections(body_text: str, sections: Sequence[Tuple[str, str]]) -> str:
