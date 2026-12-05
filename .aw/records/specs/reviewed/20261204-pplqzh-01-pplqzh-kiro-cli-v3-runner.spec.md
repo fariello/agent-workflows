@@ -1,0 +1,212 @@
+---
+id: pplqzh
+status: reviewed
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/pplqzh.jsonl; use `aw show pplqzh`; agents read .aw/AGENT_QUICKSTART.md -->
+# Spec: Kiro CLI V3 runner host
+
+> Write and proofread this spec per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
+
+## Scope
+
+This specification defines `aw kiro run`, a Kiro command-line interface (CLI) version 3 (V3)-only queue runner for `agent-workflows`. It extends the existing runner lifecycle with a capability-gated Kiro host, a shared host-neutral queue-driver seam, isolated git worktree lanes, structured JSON Lines event handling, explicit permission and sandbox containment, and consistent operator and observability integration.
+
+Neighboring specifications retain ownership of their contracts: spec `25kzda` (`aw <host> run - deterministic run-and-verify with enforced cross-item dependencies`) owns the shared queue, lifecycle, dependency, verification, and integration-lock rules; spec `7ckptx` (`Worker lane containment: one authoritative signal per instruction`) owns the accident-prevention threat model, prompt signal purity, missing-input repair, and lane-retention rules. This specification does not amend `25kzda` or `7ckptx`.
+
+## 1. Problem and motivation
+
+The repository currently declares Kiro only as an unverified adapter row and cannot execute or accurately gate Kiro queue runs:
+
+- `agent_workflows/host_adapters.py` (`ALL_ADAPTER_HOSTS`, `HOST_SKILL_DIR`, `HOST_NONINTERACTIVE_RUNTIME`, `HOST_FEATURE_ROLE_MAP`) lists `kiro` outside `V1_HOSTS` with an unverified fallback (`kiro-cli chat --no-interactive`), and `.aw/system/workflows/conformance/tools/host_matrix.json` (`hosts.kiro.command_template`) passes an undocumented `--dir {target_repo}` flag that the observed local `kiro-cli 2.21.0` help does not support (research `ne7vef` R-03, R-04).
+- `agent_workflows/host_capability_registry.py` (`detect_host_version`, `load_host_matrix`) omits `"kiro"`, `scaffold_probe_fixture` isolates `HOME` and XDG directories but not `KIRO_HOME`, `run_isolated_probe` invokes a shell string without a bounded timeout, and `evaluate_negative_probe` falls back to synthetic pass strings when no runner executes.
+- `agent_workflows/host_sandbox_profile.py` (`ACTION_CAPABILITY_REQUIREMENTS[ACTION_EXECUTE]`) checks only `supports_fresh_verifier_session`, causing `aw host capabilities kiro` on Linux to report `ALLOWED execute` even when `supports_session_resume` and `emits_structured_tool_events` are `NO` and the local binary is Kiro CLI `2.21.0`.
+- `agent_workflows/runner_shared.py`, `agent_workflows/oc_runipd.py`, and `agent_workflows/agy_runipd.py` duplicate queue orchestration (`run_queue`) and hardcode two-host binary branches (`oc` vs `agy`). As verified by `tests/test_hostdedup_third_host.py`, a descriptor alone cannot run queue work.
+- `agent_workflows/runner_profiles.py` (`RUNNER_REGISTRY`, `ALLOWED_PROFILE_KEYS`), `agent_workflows/run_dispatch.py` (`RUNNER_ADAPTERS`), `agent_workflows/cli.py`, `agent_workflows/completion.py`, `agent_workflows/run_analytics_sources.py`, `agent_workflows/run_viewer.py`, `agent_workflows/run_dashboard.py`, `agent_workflows/runners_monitor.py`, `agent_workflows/git_commit_helper.py` (`KNOWN_RUNNERS`), and `agent_workflows/host_cmd.py` (`DEFAULT_HOSTS`) recognize only OpenCode (`oc`) and Antigravity (`agy`).
+
+Without a capability-gated V3 contract, a shared queue seam, and fail-closed containment, adding Kiro would either authorize unqualified V2 installations, fork queue orchestration a third time, or misattribute Kiro runs across observability and commit trails.
+
+## 2. Terms
+
+- **Kiro host**: the external `kiro-cli` V3 subprocess launched by `aw`.
+- **Kiro runner**: the `aw kiro` queue driver (`agent_workflows/kiro_runipd.py`, exposed via `aw kiro run`, `aw kiro review`, `aw kiro runipd`, `aw kiro integrate`, and `aw kiro profile`).
+- **Lane**: the isolated git worktree allocated for one execution or review item.
+- **Qualification**: an executed, disposable V3 probe that records the probe command, observed CLI version, JSON Lines stream facts, session-resume facts, permission/sandbox facts, and resulting capability status.
+- **Capability evidence**: a versioned, time-to-live (TTL)-bounded `EvidenceRecord` stored and evaluated by `agent_workflows/host_capability_registry.py` (`HostCapabilityRegistry`, default TTL `DEFAULT_EVIDENCE_TTL_DAYS = 90` days unless an explicit `expiry` is recorded).
+- **Argument vector (argv)**: the list of discrete command and argument strings passed directly to a subprocess with `shell=False`.
+- **JSON Lines (JSONL)**: newline-delimited JSON objects emitted by `kiro-cli` under `--output-format stream-json`.
+
+## 3. Goals and non-goals
+
+### Goals
+
+- Reuse the existing queue, lifecycle, dependency, worktree, integration-lock, retry, stop, review, audit, and evidence rules from spec `25kzda` and spec `7ckptx` through a host-neutral queue-driver binding rather than creating a parallel orchestration or run-state model.
+- Gate every Kiro queue run and host capability report fail-closed on current, executed Kiro CLI V3 qualification evidence.
+- Enforce per-lane session isolation, mandatory fresh-session verification, least-privilege Kiro permissions, environment-only credential handling with redaction, and fail-closed `KIRO_HOME` and sandbox containment.
+- Register Kiro consistently across runner profiles, host-neutral dispatch, CLI routes, completion, host capability reporting, run observability, commit attribution, and honest user documentation.
+
+### Non-goals
+
+- **Kiro CLI 2.x support**: the first release supports only Kiro CLI V3 headless operation and refuses CLI 2.x installations.
+- **Cloud sessions or interactive/IDE modes**: cloud-hosted Kiro sessions, interactive terminal sessions, and Kiro IDE extensions are out of scope.
+- **Kiro-owned merge or subagent lane replacement**: Kiro must not own repository merges to `main`, and Kiro subagents must not replace git worktree lane isolation.
+- **Unprobed `PATH` Tier-5 auto-detection**: `agent_workflows/runner_profiles.py` (`HOST_BINARIES`) must not auto-detect `kiro-cli` from `PATH` while the profile module remains pure standard library with no version probing, because doing so would collide with Kiro CLI 2.x installations on single-host machines.
+- **Paid or live Kiro application programming interface (API) calls in offline suites**: automated repository test suites must run offline against a fake Kiro CLI fixture; live Kiro dispatch remains gated on a separate operator-run live V3 qualification probe (maintainer ruling on plan `wt8vnk` `OQ-03`, 2026-12-05).
+- **Adversarial operating-system (OS) confinement beyond existing profiles**: per spec `7ckptx` Section 0.2 and `GUIDING_PRINCIPLES.md` P15, prompt instructions and Kiro permission rules are accident-prevention guards, not defenses against a deliberately hostile same-user process.
+- **Amending `25kzda` or `7ckptx`**: this specification introduces no new run-state schema, terminal-transition model, or second process reaper.
+
+## 4. Required behavior
+
+Use **must** / **must not** for mandatory requirements, **should** for recommendations, and **may** for explicitly permitted behavior.
+
+### R-01: Admission and launch
+
+- The Kiro runner must refuse fail-closed before creating a run directory or mutating run state whenever the Kiro host lacks a current, qualified V3 contract. Refusal conditions include: missing `kiro-cli` binary, observed CLI version below V3 (including local `2.21.0`), missing required V3 headless flags, absent/unverified/expired positive or fail-closed negative capability evidence in `HostCapabilityRegistry`, or a `preflight_host_capabilities` refusal (`RUN-HOST-CAPABILITY`).
+- `aw host capabilities kiro` and `agent_workflows/host_sandbox_profile.py` (`preflight_host_capabilities`) must report unqualified or V2 Kiro as unsupported or unverified and must refuse the `execute` action class with `RUN-HOST-CAPABILITY`, without altering existing verdicts for `opencode`, `antigravity`, or `scripted`.
+- Every worker and probe launch must construct an explicit list argv beginning with `["kiro-cli", "chat", "--v3", "--no-interactive", "--output-format", "stream-json"]`, pass the prompt as a single argv element, execute with `shell=False`, apply bounded turn/probe timeouts terminated through the single shared process reaper (`agent_workflows/runner_shutdown.py`, per spec `7ckptx` Section 0.3), and select the lane worktree solely through the subprocess working directory (`cwd`).
+- The Kiro runner and qualification probes must not pass undocumented `--dir` or `--workdir` flags (replacing the unproven `--dir {target_repo}` template in `.aw/system/workflows/conformance/tools/host_matrix.json`).
+- Negative capability probes must execute against a real or fake runner and must not fabricate synthetic pass results when no runner executes.
+
+### R-02: Structured completion
+
+- The Kiro runner must parse Kiro JSON Lines output incrementally to record the captured session identifier, agent text, tool progress (feeding stall detection and `agent_workflows/lane_containment.py` observers), and terminal completion record.
+- The Kiro runner must classify non-success outcomes distinctly and must never mark an item successful or finalize it as `executed` upon any of the following:
+  - a terminal `runError` JSON Lines record (even when the subprocess exits with code `0`);
+  - exit code `3` (required Model Context Protocol (MCP) server startup failure, per research `ne7vef` R-08);
+  - exit code `4` (unavailable requested agent or mode, per research `ne7vef` R-08);
+  - any other nonzero process exit code;
+  - timeout, stall termination, or operator/signal interruption;
+  - malformed terminal JSON Lines or a missing terminal completion record.
+- On any non-success outcome, the Kiro runner must preserve a recoverable lane and record the failure classification in run state per spec `25kzda` and spec `7ckptx`.
+
+### R-03: Session and lane isolation
+
+- The initial execution turn in an isolated lane must start a fresh Kiro session (no `--resume-id`).
+- Because Kiro sessions are directory-scoped and locked to one active process (research `ne7vef` R-08), the Kiro runner may pass `--resume-id` on a follow-up or retry turn only when the captured session identifier is bound to the exact same lane worktree path and host (`kiro`).
+- The Kiro runner must reject cross-worktree `--resume-id` reuse fail-closed before subprocess launch and must clear inherited session identifiers from other hosts (`oc`, `agy`) when allocating or switching lanes.
+- Every verification turn must start a fresh Kiro session (never forwarding the executor's session identifier or any continue/resume flag) with explicit `cwd` set to the lane worktree.
+
+### R-04: Permissions and secrets
+
+- Because Kiro headless mode denies actions requiring interactive approval (research `ne7vef` R-06), the Kiro runner must supply explicit least-privilege lane-local custom-agent and tool permission policies for execution and verification turns, with verifier permissions excluding mutating repository edits.
+- The Kiro runner and qualification probes must not add `--trust-all-tools` by default and must never automatically widen trust on permission refusal.
+- The Kiro runner may allow Kiro subagents only as optional in-turn tools constrained by the parent agent's permission policy; subagents must never replace git worktree lane isolation.
+- The Kiro runner must read credentials (including `KIRO_API_KEY`) only from process environment variables. It must not write credentials to argv, prompts, lane-local Kiro custom-agent configuration files, stream logs, run state, or durable evidence.
+- All captured worker output, error snippets, probe outputs, and durable run evidence must pass through the existing redaction boundary (`agent_workflows/run_ledger_store.py::RedactionPolicy` and `agent_workflows/host_runner.py::redact_worker_output`).
+
+### R-05: KIRO_HOME and sandboxing
+
+- Qualification probes and isolated Kiro runs must contain `KIRO_HOME` alongside `HOME` inside the disposable probe or lane boundary so the operator's real `HOME` and global Kiro configuration are never mutated.
+- Before selecting a per-lane `KIRO_HOME`, qualification evidence must establish that Kiro CLI V3 authenticates in that isolated environment. Any mode requiring isolated Kiro state must verify both current isolated-`KIRO_HOME` authentication evidence and required authentication environment state (`KIRO_API_KEY` or qualified isolated credentials), and must refuse fail-closed before dispatch when either is absent; it must never silently fall back to shared global Kiro session state.
+- When a Kiro run requests either Kiro's `--sandbox` mode or the repository's existing hardened OS execution profile (`agent_workflows/host_sandbox_profile.py::select_execution_profile`, `build_sandbox_plan`, `enter_sandbox`) and that containment mechanism cannot activate, the Kiro runner must refuse before launch rather than silently weakening containment.
+- Operators should enable the hardened OS execution profile or verified Kiro `--sandbox` whenever host OS support is available; neither is silently simulated when unavailable.
+
+### R-06: Host parity
+
+- The Kiro runner must reuse the shared dependency resolution, lifecycle transitions, worktree allocation, integration-lock publishing, retry, stop-level, review-sweep, audit, and reporting engine in `agent_workflows/runner_shared.py` through a host-neutral queue-driver binding rather than duplicating `run_queue` or run-state logic.
+- `agent_workflows/runner_shared.py` must eliminate binary two-host (`oc`/`agy`) branches in shared dispatch and session-clearing paths and must remain driver-independent (never importing `agent_workflows/kiro_runipd.py`).
+- Kiro-specific driver code (`agent_workflows/kiro_runipd.py`) must be limited to Kiro CLI argument parsing, Kiro launch/argv/environment/permission/sandbox setup, JSON Lines stream interpretation, session handling, queue-binding construction, and Kiro capability probe hookups.
+- Extracting the host-neutral seam must preserve existing OpenCode (`oc`) and Antigravity (`agy`) behavior, defaults, and test contracts without regression.
+
+### R-07: Operator integration
+
+- The CLI must expose `aw kiro run`, `aw kiro review`, `aw kiro runipd`, `aw kiro integrate`, and `aw kiro profile` using pre-parse list-argv forwarding matching `aw oc` and `aw agy`, plus host-neutral dispatch via `aw run as <profile>` and `aw review` / `aw exec` / `aw plan --host kiro` (through `agent_workflows/run_dispatch.py::RUNNER_ADAPTERS`).
+- `agent_workflows/runner_profiles.py` must register `"kiro"` in `RUNNER_REGISTRY` with explicit per-host capabilities and verification posture:
+  - `validate_default=True` (fail-safe verification on by default, matching `agy`, overridable by explicit CLI flags or profile settings);
+  - `supports_agent=True`, `supports_variant=False`, and `supports_effort=True`, adding `"effort"` as a distinct shell-safe (`FIELD_RE`) profile key rather than overloading OpenCode's `variant`;
+  - profiles carrying `effort` must be refused on hosts where `supports_effort=False` (`oc`, `agy`), and Kiro's `--effort` spelling must survive frozen profile replay verbatim;
+  - flat native Kiro model identifiers must be accepted (`FLAT_MODEL_RE`) without relaxing `MODEL_RE` on `oc`, while `FORBIDDEN_PROFILE_KEYS` and pure-stdlib validation remain intact;
+  - `"kiro"` must not be added to `HOST_BINARIES` for unprobed Tier-5 `PATH` single-host detection.
+- Kiro must be registered consistently across shell completion (`agent_workflows/completion.py` walking `kiro_runipd.build_parser()`), default host capability reporting (`agent_workflows/host_cmd.py::DEFAULT_HOSTS`), canonical host labels (`agent_workflows/runner_shared.py::KIRO_HOST_LABELS`), analytics (`agent_workflows/run_analytics_sources.py`), run viewer (`agent_workflows/run_viewer.py`), dashboard (`agent_workflows/run_dashboard.py`), live process monitor (`agent_workflows/runners_monitor.py`), and commit attribution (`agent_workflows/git_commit_helper.py::KNOWN_RUNNERS` accepting `AW-Runner: aw kiro run`).
+- User-facing documentation (`docs/runner-profiles.md`, `README.md`, `CHANGELOG.md`) must describe Kiro accurately as capability-gated (requiring an operator-run live V3 probe before live dispatch) and must not alter `docs/host-adapters.md` to advertise unproven live support (`GUIDING_PRINCIPLES.md` P2).
+
+## 5. Architecture and qualification flow
+
+### Component relationships
+
+```mermaid
+flowchart LR
+    CLI["CLI and Profiles<br/>(cli.py, runner_profiles.py, run_dispatch.py)"] --> KIRO["Kiro Runner<br/>(kiro_runipd.py)"]
+    REG["Capability Registry<br/>(host_capability_registry.py)"] --> GATE["Host Capability Gate<br/>(host_sandbox_profile.py)"]
+    GATE --> KIRO
+    KIRO --> SHARED["Shared Queue Engine<br/>(runner_shared.py + KIRO_HOST_LABELS)"]
+    SHARED --> LANE["Isolated Lane Worktree<br/>(cwd + lane-local KIRO_HOME + policy)"]
+    LANE --> HOST["Kiro Host Subprocess<br/>(kiro-cli chat --v3 stream-json)"]
+    HOST --> REDACT["Redaction and Observability<br/>(RedactionPolicy, analytics, viewer, git_commit_helper)"]
+```
+
+### Qualification and admission flow
+
+```mermaid
+flowchart TD
+    A["Detect kiro-cli version and V3 flags"] --> B{"V3 binary and headless stream-json contract present?"}
+    B -->|No| C["Record unsupported or unverified and refuse Kiro run"]
+    B -->|Yes| D["Run isolated disposable-repo positive and negative probes<br/>(isolated HOME and KIRO_HOME, shell=False, bounded timeout)"]
+    D --> E{"Stream, resume, permissions, redaction, KIRO_HOME auth, and sandbox probes pass?"}
+    E -->|No| C
+    E -->|Yes| F["Record versioned TTL-bounded Capability Evidence"]
+    F --> G{"Evidence unexpired and preflight_host_capabilities passes?"}
+    G -->|No| C
+    G -->|Yes| H["Permit Kiro runner dispatch"]
+```
+
+Qualification probes must run in a disposable repository with isolated `HOME` and `KIRO_HOME`, using a reusable fake Kiro CLI fixture in offline tests and a separately authorized Kiro CLI V3 installation for live operator qualification. Capability evidence expires under `HostCapabilityRegistry`'s TTL policy (`DEFAULT_EVIDENCE_TTL_DAYS = 90` or explicit `expiry`), at which point Kiro reverts to `unverified` and refuses dispatch until re-qualified.
+
+## 6. Acceptance criteria
+
+| ID | Covers | Criterion | Falsifiable evidence |
+| --- | --- | --- | --- |
+| AC-01 | R-01, R-05 | An unsupported, V2, unverified, expired, or incomplete-contract Kiro installation cannot pass `aw host capabilities kiro` for `execute` or start a Kiro queue; qualification probes isolate `HOME`/`KIRO_HOME`, use `shell=False` without `--dir` or `--trust-all-tools`, redact secrets, and refuse synthetic negative passes. | Behavioral tests with a fake V2/missing-contract/expired CLI plus observed local `kiro-cli 2.21.0` refusal showing nonzero exit, `RUN-HOST-CAPABILITY` refusal, zero created run directories, intact `opencode`/`antigravity`/`scripted` verdicts, and `host_matrix.json` omitting `--dir`. |
+| AC-02 | R-01, R-02, R-03, R-06 | A qualified Kiro runner executes a two-lane queue through the shared host-neutral binding without duplicating queue orchestration, launching each lane in its assigned worktree (`cwd`, `shell=False`, `--v3`) with a fresh session, JSON Lines log, fresh-session verification, and clean integration while preserving `oc`/`agy` parity. | Offline end-to-end fake-CLI queue test with two isolated lanes plus shared-binding and `oc`/`agy` parity tests confirming distinct sessions, valid JSON Lines logs, lane integration, and driver-independent `runner_shared.py`. |
+| AC-03 | R-02 | A terminal `runError` (including exit `0` with `runError`), exit `3` (MCP startup failure), exit `4` (unavailable agent/mode), nonzero exit, timeout/interruption, malformed JSON Lines, or missing terminal record never finalizes an item as `executed` and preserves a recoverable lane. | Behavioral tests asserting distinct saved failure classifications, non-finalized item state, and preserved recoverable lane state for every enumerated failure mode. |
+| AC-04 | R-03, R-04, R-05 | Executor and verifier never share a session; cross-worktree `--resume-id` reuse and cross-host sessions are rejected before launch; lane-local policies exclude `--trust-all-tools` by default; `KIRO_API_KEY` stays env-only and is redacted across logs/state/evidence; missing `KIRO_HOME` auth or unavailable `--sandbox`/hardened profile refuses fail-closed. | Captured argv, environment, and lane-file assertions plus negative behavioral tests proving pre-launch cross-worktree refusal, redaction via `RedactionPolicy`/`redact_worker_output`, zero fallback to shared `KIRO_HOME`, and fail-closed sandbox refusal. |
+| AC-05 | R-07 | `aw kiro` (`run`, `review`, `runipd`, `integrate`, `profile`), `aw run as`, `aw review`/`exec`/`plan --host kiro`, runner profiles (`effort`, `FLAT_MODEL_RE`, `validate_default=True`, cross-host `effort` refusal, `HOST_BINARIES` non-interference), completion, `aw host capabilities`, analytics, run viewer, dashboard, monitor, `AW-Runner: aw kiro run` attribution, and honest docs identify Kiro consistently. | CLI, profile, completion, capability, analytics/viewer/dashboard/monitor, commit-trailer, `tests/test_hostdedup_third_host.py`, and documentation checks passing offline without advertising unproven live support in `docs/host-adapters.md`. |
+
+## 7. Decisions
+
+| ID | Decision | Chosen | Alternatives rejected | Basis | Irreversible once published? |
+| --- | --- | --- | --- | --- | --- |
+| D-1 | Supported CLI floor | Capability floor for Kiro CLI V3 (must pass V3 flag, stream, session, permission, and sandbox probes; observed version recorded) | Fixed numeric version check alone or Kiro CLI 2.x compatibility | Research `ne7vef` R-04, R-05; plan `ay3ya8` `OQ-01` | No |
+| D-2 | Approval sequence and offline vs live qualification | Approve `pplqzh` first; build and test Set `kirorunner` offline against a fake Kiro CLI fixture; keep live Kiro dispatch refused until an operator runs the live V3 probe on an authorized V3 install | Block implementation on live paid V3 turns or run unapproved implementation before spec approval | Maintainer ruling on `wt8vnk` `OQ-03` and `ay3ya8` `OQ-03` (2026-12-05, Option 1) | No |
+| D-3 | Shared queue-driver seam | Turn-level `HostQueueBinding` and shared `run_queue_core` in `runner_shared.py` while each host driver retains argv, stream, and session logic | Copy `run_queue` into `kiro_runipd.py` (third fork) or pull host stream parsers into `runner_shared.py` | Research `ne7vef` R-01, R-02; `GUIDING_PRINCIPLES.md` P6, P8 | No |
+| D-4 | `KIRO_HOME` isolation policy | Require both `KIRO_API_KEY` (or qualified isolated auth) and current isolated-`KIRO_HOME` qualification evidence; refuse fail-closed without fallback to shared state | Silently inherit global `HOME`/`KIRO_HOME` session state on auth failure | Research `ne7vef` R-07; plan `j3qvfz` `OQ-01` | No |
+| D-5 | Verification default and `--effort` profile field | Register `"kiro"` with `validate_default=True`, `supports_agent=True`, `supports_variant=False`, and distinct shell-safe `effort` field (`supports_effort=True`, refused on `oc`/`agy`) | Default verification off (`oc` posture) or overload `variant` for Kiro `--effort` | `agent_workflows/runner_profiles.py::RunnerSpec` (required per-host decision); plan `gct15n` `OQ-01` | **Yes** (published `runner-profiles.json` schema key `effort` and `aw kiro` CLI/trailer names once released) |
+| D-6 | Tier-5 `PATH` auto-detection | Exclude `"kiro"` from `runner_profiles.py::HOST_BINARIES` while `runner_profiles.py` stays pure stdlib | Auto-detect `kiro-cli` on `PATH` (triggers multi-host refusal or V2 dispatch on V2 machines) | `agent_workflows/runner_profiles.py::resolve_for_state` pure-stdlib boundary; observed local `kiro-cli 2.21.0` | No |
+
+## 8. Compatibility and migration
+
+- **Existing runner profiles (`runner-profiles.json`)**: adding the optional `"effort"` key to `ALLOWED_PROFILE_KEYS` and `"kiro"` to `RUNNER_REGISTRY` is backward-compatible for all existing `oc` and `agy` profiles. No profile migration is required. Existing `oc` and `agy` profiles continue to reject `"effort"` at load time.
+- **Machines with Kiro CLI 2.x installed**: Kiro runs are refused fail-closed before run creation, and excluding `"kiro"` from `HOST_BINARIES` ensures Tier-5 single-host `PATH` auto-detection for `oc` or `agy` is unaffected.
+- **Existing host capability and matrix contracts**: `.aw/system/workflows/conformance/tools/host_matrix.json` preserves all existing row keys required by `tests/test_host_runner.py::KiroMatrixRowV03` while removing the unsupported `--dir` flag; any boolean field added to `HostSandboxCapabilities` must stay synchronized with `tests/test_host_sandbox_profile.py::CONTRACT_FIELDS`; `opencode`, `antigravity`, and `scripted` capability verdicts remain unchanged.
+- **Existing run logs and analytics**: adding `KIRO_HOST_LABELS` and `kiro_runipd` generation entries is additive and does not alter existing `oc_runipd` or `agy_runipd` records or `AW-Runner` trailers.
+
+## 9. Honest limits
+
+1. **Live Kiro CLI V3 behavior is not yet empirically verified locally.** The locally installed binary at authoring and review time is `kiro-cli 2.21.0`, and no live paid or authenticated V3 turn has executed (research `ne7vef` Limitations). Exact V3 JSON Lines field names, `--sandbox` activation behavior, custom-agent configuration loading, and isolated `KIRO_HOME` authentication remain unverified until an operator runs the live V3 qualification probe against a separately authorized Kiro CLI V3 installation.
+2. **Offline fake-CLI tests do not prove upstream Kiro CLI V3 conformance.** Fake-CLI tests prove that `aw`'s argv construction, JSON Lines parser, session guards, redaction boundary, and fail-closed refusals behave as specified against the recorded V3 fixture; they do not prove that an upstream `kiro-cli` release implements that schema until live qualification passes.
+3. **Permission policies and prompts are accident guards, not adversarial boundaries.** Per spec `7ckptx` Section 0.2 and `GUIDING_PRINCIPLES.md` P15, lane prompts and Kiro tool/agent policies prevent accidental reflex actions by a cooperative worker, not deliberate evasion by a hostile same-user process. Hard confinement requires an OS boundary (hardened execution profile or verified Kiro `--sandbox`).
+4. **Point-in-time qualification can drift between probes.** Capability evidence is bound to an observed version and TTL (`DEFAULT_EVIDENCE_TTL_DAYS = 90` or explicit `expiry`); an unannounced upstream behavior change under the same version string is not detected until re-probed or surfaced as a runtime stream/exit failure.
+
+## 10. Open questions
+
+No blocking open questions remain for specification approval.
+
+- **Post-approval empirical qualification checkpoint (non-blocking for spec approval; blocks live Kiro dispatch):** Before live Kiro queue runs are enabled on any machine, an operator must run the live V3 qualification probe against an authorized Kiro CLI V3 installation to confirm actual V3 JSON Lines event fields, `--sandbox` activation, custom-agent loading, and isolated `KIRO_HOME` authentication, amending this specification if observed V3 behavior differs (per maintainer ruling on `wt8vnk` `OQ-03` and `ay3ya8` `OQ-03`, 2026-12-05).
+
+## 11. Dependencies and implementation
+
+- **Governing specifications (inherited by `pplqzh`, not amended):**
+  - Spec `25kzda` (`aw <host> run - deterministic run-and-verify with enforced cross-item dependencies`, status `approved`): supplies the shared queue, dependency, verification, integration-lock, and evidence contract that `pplqzh` reuses.
+  - Spec `7ckptx` (`Worker lane containment: one authoritative signal per instruction`, status `implementing`): supplies the accident-prevention threat model, single process reaper (`runner_shutdown`), prompt signal purity, and lane-retention contract that `pplqzh` reuses.
+- **Completed prerequisite plans (already `executed` on `main`, consumed by `pplqzh`):**
+  - Plan `m7jcis` (`Add per-state runner profile routing, PATH host fallback, and aw profile alias`, `executed`): supplies per-state profile routing (`resolve_for_state`) and `aw profile`.
+  - Plan `xocj8i` (`Add verb-first top-level CLI commands`, `executed`): supplies verb-first host-neutral dispatch (`run_dispatch.py::dispatch_for_state`).
+- **Supporting research (informs `pplqzh`):**
+  - Research `ne7vef` (`Kiro CLI V3 runner design evidence`): records repository observations, local `kiro-cli 2.21.0` contrast, official Kiro V3 documentation references, and empirical limitations.
+- **Graduating implementation Set (depends on approved `pplqzh` via `state:spec:approved:pplqzh`):**
+  - Set `kirorunner`: orchestrator `wt8vnk` coordinating children `ay3ya8` (Order 01: V3 qualification probes and fake CLI), `rgyb50` (Order 02: shared queue-driver seam), `j3qvfz` (Order 03: Kiro V3 queue driver and lane containment), and `gct15n` (Order 04: profiles, CLI, completion, observability, attribution, and docs).
+- **Release gate:** None recorded (`blocks_release` is unset in `.aw/records/meta/pplqzh.jsonl`).
+
+## 12. Evidence
+
+- Research `ne7vef` (`.aw/records/research/20261204-kirorunner-01-ne7vef-runner-design-evidence.findings.md`): repository observations, local `kiro-cli 2.21.0` contrast, official Kiro V3 headless/permissions/configuration/session/exit-code documentation, and empirical limitations.
+- Repository state verified on 2026-12-05: `agent_workflows/host_adapters.py`, `agent_workflows/host_capability_registry.py`, `agent_workflows/host_sandbox_profile.py`, `.aw/system/workflows/conformance/tools/host_matrix.json`, `agent_workflows/runner_shared.py`, `agent_workflows/runner_profiles.py`, `agent_workflows/run_dispatch.py`, `agent_workflows/cli.py`, `agent_workflows/git_commit_helper.py`, `agent_workflows/host_cmd.py`, `tests/test_hostdedup_third_host.py`, `aw host capabilities kiro` output (`ALLOWED execute` for unqualified Kiro), executed plans `m7jcis` and `xocj8i`, and maintainer rulings on `wt8vnk` `OQ-02`/`OQ-03` and `ay3ya8` `OQ-03`.
