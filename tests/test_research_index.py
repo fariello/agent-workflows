@@ -1216,6 +1216,59 @@ class StatusTierMismatchTests(unittest.TestCase):
         drift = I.check_drift(self.root, self.rroot)
         self.assertTrue(any(d.rule == I.STATUS_TIER_MISMATCH_RULE for d in drift))
 
+    def test_checkpoint_migrated_two_key_mirror_has_zero_frontmatter_drift(self):
+        """A schema-v2 checkpoint-migrated research doc (created_at=None, updated_at!=None) with a 2-key mirror has 0 drift."""
+        import json as _json
+
+        shard = self.rroot / "reference" / "202607"
+        shard.mkdir(parents=True, exist_ok=True)
+        doc = (
+            shard
+            / "20260717-iplifecorrect-01-51fef-kuv13-honesty.reference-research.md"
+        )
+        doc.write_text(
+            "---\nid: 51fef-kuv13\nstatus: reference\n---\n# Honesty\n\nBody.\n",
+            encoding="utf-8",
+        )
+        meta_dir = self.root / ".aw" / "records" / "meta"
+        meta_dir.mkdir(parents=True, exist_ok=True)
+        events = [
+            {
+                "v": 1,
+                "seq": 0,
+                "append": 0,
+                "at": "2026-12-05T18:42:45Z",
+                "actor": {"tool": "aw migrate metadata"},
+                "op": "checkpoint",
+                "path": "research/reference/202607/20260717-iplifecorrect-01-51fef-kuv13-honesty.reference-research.md",
+                "fields": {
+                    "id": "51fef-kuv13",
+                    "type": "research",
+                    "set": "iplifecorrect",
+                    "order": 1,
+                    "filename_date": "2026-07-17",
+                    "short_description": "Honesty note",
+                    "title": "Honesty",
+                },
+            },
+            {
+                "v": 1,
+                "seq": 1,
+                "append": 1,
+                "at": "2026-12-05T19:08:17Z",
+                "actor": {"tool": "aw research"},
+                "op": "transition",
+                "to": "reference",
+                "path": "research/reference/202607/20260717-iplifecorrect-01-51fef-kuv13-honesty.reference-research.md",
+            },
+        ]
+        (meta_dir / "51fef-kuv13.jsonl").write_text(
+            "".join(_json.dumps(ev) + "\n" for ev in events),
+            encoding="utf-8",
+        )
+        drift = I.check_drift(self.root, self.rroot)
+        self.assertEqual(drift, [])
+
 
 if __name__ == "__main__":
     unittest.main()

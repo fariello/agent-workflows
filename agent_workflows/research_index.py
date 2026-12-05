@@ -196,7 +196,10 @@ def _is_log_backed_research_state(st: Any, rt: Any) -> bool:
     """True when ``st`` is backed by an ``artifact_meta`` event log rather than legacy YAML only."""
     if st is None:
         return False
-    if getattr(st, "created_at", None) is not None:
+    if (
+        getattr(st, "created_at", None) is not None
+        or getattr(st, "updated_at", None) is not None
+    ):
         return True
     st_fields = getattr(st, "fields", None) or {}
     rt_fields = getattr(rt, "fields", None) or {}
@@ -247,7 +250,7 @@ def _log_state_to_frontmatter(
         fm["kind"] = str(kind_raw)
     if st.status is not None:
         fm["status"] = str(st.status)
-    fm["outcome"] = str(f.get("outcome") or "")
+    fm["outcome"] = str(f.get("outcome") or "none-yet")
     fm["summary"] = str(f.get("summary") or st.short_description or "")
     raw_cb = f.get("consumed_by")
     fm["consumed-by"] = _parse_cached_list(raw_cb) if raw_cb is not None else []
