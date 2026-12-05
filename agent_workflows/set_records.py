@@ -301,50 +301,58 @@ def write_walkthrough(
 
             wdir = project_records_dir(repo_root) / "walkthroughs"
 
-    minted_id6 = _core.mint_id6(repo_root, _existing_walkthrough_ids(wdir))
-
+    existing_ids = _existing_walkthrough_ids(wdir)
     date = datetime.date.today().strftime("%Y%m%d")
-    name = _naming.build_clustered_name(
-        date=date,
-        set_id=set_id,
-        order=order,
-        id6=minted_id6,
-        slug=slug,
-        artifact_type="walkthrough",
-    )
     wdir.mkdir(parents=True, exist_ok=True)
-    dest = wdir / name
 
     from agent_workflows import artifact_meta as _meta
 
-    if log_ctx is not None:
-        fields = {"set": set_id, "order": int(order), "target_id": target_id6}
-        if short_description:
+    ctx = (
+        log_ctx
+        if log_ctx is not None
+        else _records_legacy_context(repo_root, wdir.resolve().parent)
+    )
+    actor = (
+        {"tool": "aw walkthrough new"}
+        if log_ctx is not None
+        else {"tool": "aw walkthrough"}
+    )
+
+    def _create(allocated_id: str) -> Path:
+        name = _naming.build_clustered_name(
+            date=date,
+            set_id=set_id,
+            order=order,
+            id6=allocated_id,
+            slug=slug,
+            artifact_type="walkthrough",
+        )
+        dest = wdir / name
+        fields: dict = {"set": set_id, "order": int(order), "target_id": target_id6}
+        if log_ctx is not None and short_description:
             fields["short_description"] = short_description
         res = _meta.create(
-            minted_id6,
+            allocated_id,
             "walkthrough",
             fields,
             body,
             destination=dest,
             dry_run=False,
-            project_context=log_ctx,
-            actor={"tool": "aw walkthrough new"},
+            project_context=ctx,
+            actor=actor,
         )
-        if not isinstance(res, dict) or not res.get("committed"):
+        if log_ctx is not None and (
+            not isinstance(res, dict) or not res.get("committed")
+        ):
             err = res.get("error") if isinstance(res, dict) else res
             raise RuntimeError(f"walkthrough was not created: {err}")
         return dest
-    ctx = _records_legacy_context(repo_root, wdir.resolve().parent)
-    _meta.create(
-        minted_id6,
-        "walkthrough",
-        {"set": set_id, "order": int(order), "target_id": target_id6},
-        body,
-        destination=dest,
+
+    _allocated_id, dest = _core.allocate_and_create(
+        repo_root,
+        _create,
+        existing=existing_ids,
         dry_run=False,
-        project_context=ctx,
-        actor={"tool": "aw walkthrough"},
     )
     return dest
 
@@ -376,18 +384,29 @@ def promote_question_to_backlog(
     ``Gate-Ref`` would fail ``attention_contract.validate_gate_ref``. Fails closed if the derived
     ``Gate-Ref`` is somehow invalid.
     """
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import artifact_naming as _naming
     from agent_workflows import backlog as _backlog
+    from agent_workflows import config as _config
 
     gate_ref = "D{0}".format(int(decision_number))
     if not _ac.validate_gate_ref("decision", gate_ref):
         raise ValueError("derived decision Gate-Ref {0!r} is invalid".format(gate_ref))
 
-    existing_ids = _backlog.existing_backlog_ids(repo_root)
-    # IPD sk7ggr E-01: repository-wide mint (see artifact_core.mint_id6). This site was absent from
-    # the plan's original call-site list and mints a BACKLOG id6, so it needs the global set exactly
-    # as `backlog.run_new` does.
-    minted_id = _core.mint_id6(repo_root, existing_ids)
-    set_val = set_id or minted_id
+    explicit_set: Optional[str] = None
+    if set_id is not None and set_id != "":
+        set_err, _set_warn = _config.validate_setid_for_authoring(
+            repo_root, set_id, verb="aw backlog new"
+        )
+        if set_err:
+            raise ValueError(set_err)
+        explicit_set = set_id
+
+    existing_ids = set(_backlog.existing_backlog_ids(repo_root))
+    forbidden_ids = set(existing_ids) | _core.global_artifact_ids(repo_root)
+    alloc_existing = set(existing_ids)
+    if explicit_set is not None:
+        alloc_existing.add(explicit_set)
 
     body_lines = [
         "## Question context",
@@ -401,53 +420,78 @@ def promote_question_to_backlog(
     ]
     body = "\n".join(body_lines)
 
-    # Validate BEFORE writing (fail-closed): the promoted item must pass backlog validation.
     root = _backlog._resolve_backlog_root(repo_root)
     today = datetime.date.today().strftime("%Y%m%d")
     slug = _core.kebab_slug(summary or "question", 50, "question")
-    filename = "{0}-{1}-01-{2}-{3}.backlog.md".format(today, set_val, minted_id, slug)
-    dest = root / "blocked" / filename
-
-    from agent_workflows import artifact_meta as _meta
-
     ctx = _records_legacy_context(repo_root, root.resolve().parent)
-    fields = {
-        "status": "blocked",
-        "set": set_val,
-        "priority": "high",
-        "work_kind": "followup",
-        "summary": summary.strip(),
-        "gate_kind": "decision",
-        "gate_ref": gate_ref,
-    }
     hist_message = f"promoted blocking question ({gate_ref})"
-    # The dry run validates the create event against the backlog field registry (spec 4.3) before
-    # anything is written.
-    _meta.create(
-        minted_id,
-        "backlog",
-        fields,
-        body,
-        destination=dest,
-        dry_run=True,
-        project_context=ctx,
-        actor={"tool": "aw backlog"},
-        message=hist_message,
-    )
-    res = _meta.create(
-        minted_id,
-        "backlog",
-        fields,
-        body,
-        destination=dest,
+
+    def _create(allocated_id: str) -> PromotionResult:
+        if explicit_set is not None:
+            set_val = explicit_set
+        else:
+            set_val = _naming.derive_mnemonic_set_id(
+                summary or "question",
+                default="question",
+                forbidden_ids=forbidden_ids | {allocated_id},
+            )
+        filename = _naming.build_clustered_name(
+            date=today,
+            set_id=set_val,
+            order=1,
+            id6=allocated_id,
+            slug=slug,
+            artifact_type="backlog",
+        )
+        dest = root / "blocked" / filename
+        fields = {
+            "status": "blocked",
+            "set": set_val,
+            "priority": "high",
+            "work_kind": "followup",
+            "summary": summary.strip(),
+            "gate_kind": "decision",
+            "gate_ref": gate_ref,
+        }
+        # The dry run validates the create event against the backlog field registry (spec 4.3)
+        # before anything is written.
+        _meta.create(
+            allocated_id,
+            "backlog",
+            fields,
+            body,
+            destination=dest,
+            dry_run=True,
+            project_context=ctx,
+            actor={"tool": "aw backlog"},
+            message=hist_message,
+        )
+        res = _meta.create(
+            allocated_id,
+            "backlog",
+            fields,
+            body,
+            destination=dest,
+            dry_run=False,
+            project_context=ctx,
+            actor={"tool": "aw backlog"},
+            message=hist_message,
+        )
+        if not res.get("committed"):
+            raise RuntimeError(
+                f"promoted backlog item was not created: {res.get('error')}"
+            )
+        return PromotionResult(
+            path=dest, backlog_id=allocated_id, decision_ref=gate_ref
+        )
+
+    _allocated_id, promotion = _core.allocate_and_create(
+        repo_root,
+        _create,
+        existing=alloc_existing,
         dry_run=False,
-        project_context=ctx,
-        actor={"tool": "aw backlog"},
-        message=hist_message,
     )
-    if not res.get("committed"):
-        raise RuntimeError(f"promoted backlog item was not created: {res.get('error')}")
-    return PromotionResult(path=dest, backlog_id=minted_id, decision_ref=gate_ref)
+    return promotion
 
 
 def close_on_answer(repo_root: Path, backlog_path: Path) -> Path:
@@ -599,6 +643,87 @@ def promote_local_checkpoints(
 # --------------------------------------------------------------------------------------------------
 
 
+def _is_grandfathered_target_setid(
+    repo_root: Path,
+    target_id: str,
+    candidate_set: str,
+) -> bool:
+    """True iff ``candidate_set`` equals a grandfathered pre-cutover target's own ``<setid>``.
+
+    Implements spec ``2aqq1c`` R2.6 inherited companion join-key grandfathering for walkthroughs
+    documenting a pre-cutover artifact whose own ``<setid>`` is a legacy six-character ID or
+    digit-leading kebab token. Replays ``meta/<target>.jsonl`` directly without opening or
+    mutating ``index.db`` so dry-runs and refusals leave the filesystem untouched.
+    """
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import artifact_naming as _naming
+    from agent_workflows import config as _config
+    from agent_workflows import meta_cli as _meta_cli
+
+    if not candidate_set or not target_id:
+        return False
+    try:
+        records_root = _meta_cli.meta_context(repo_root).records_root
+        log_path = records_root / "meta" / f"{target_id}.jsonl"
+        if not log_path.is_file():
+            return False
+        raw_lines = [
+            ln
+            for ln in log_path.read_text(encoding="utf-8").splitlines(keepends=True)
+            if ln.strip()
+        ]
+        if not raw_lines:
+            return False
+        first_ev = _meta.decode_line(raw_lines[0])
+        first_fields = first_ev.get("fields") or {}
+        art_type = (
+            str(first_fields.get("type") or "")
+            if isinstance(first_fields, dict)
+            else ""
+        )
+        if not art_type:
+            return False
+        st, _fc, _ap, _pd = _meta.replay(
+            target_id, art_type, raw_lines, records_root=records_root
+        )
+    except Exception:
+        return False
+
+    target_set = getattr(st, "set_id", None) or getattr(st, "legacy_raw_set", None)
+    target_path = getattr(st, "path", None) or ""
+    target_name = Path(target_path).name if target_path else ""
+    if not target_set and target_name:
+        m = _naming.parse_clustered(target_name) or _naming.parse_clustered_prefix(
+            target_name
+        )
+        if m:
+            target_set = m.group("set")
+    if not target_set or target_set != candidate_set:
+        return False
+
+    target_date: Optional[str] = None
+    if (
+        target_name
+        and len(target_name) >= 9
+        and target_name[:8].isdigit()
+        and target_name[8] == "-"
+    ):
+        target_date = target_name[:8]
+    if target_date is None:
+        target_date = getattr(st, "created_day", None)
+    if target_date is None:
+        created_at = getattr(st, "created_at", None)
+        if isinstance(created_at, str) and len(created_at) >= 10:
+            target_date = created_at[:10]
+
+    cutover_date = _config.resolve_cutover_date(
+        repo_root, "mnemonic_setid", compact=True
+    )
+    return _naming.is_grandfathered_legacy_setid(
+        candidate_set, target_date, cutover_date
+    )
+
+
 def new_walkthrough(
     repo_root: Path,
     *,
@@ -615,10 +740,12 @@ def new_walkthrough(
     cutover: while `metadata_schema` is below 2 it refuses with exit 2 and writes nothing, because the
     legacy branch would write a bullet-format walkthrough instead (C10a: one format on `main`).
 
-    Refuses with exit 2, writing nothing, on: an unmigrated repository; an empty or over-long set
-    id; a non-positive order; a malformed target id6 or a target with no metadata log; an empty slug;
-    or a ``summary`` that `attention_contract.refuse_unsafe_descriptive` refuses (one line, at most
-    300 characters). The summary is the walkthrough's logged ``short_description``.
+    Refuses with exit 2, writing nothing, on: an unmigrated repository; an empty or invalid set
+    id (except when inheriting a grandfathered pre-cutover target artifact's own `<setid>` per
+    spec `2aqq1c` R2.6); a non-positive order; a malformed target id or a target with no metadata
+    log; an empty slug; or a ``summary`` that `attention_contract.refuse_unsafe_descriptive`
+    refuses (one line, at most 300 characters). The summary is the walkthrough's logged
+    ``short_description``.
     """
     from agent_workflows import config as _config
     from agent_workflows import reviews as _reviews
@@ -658,14 +785,9 @@ def new_walkthrough(
     dormant = _reviews.log_format_refusal(repo_root, verb)
     if dormant:
         return _refuse(_reviews.UNMIGRATED_RULE, dormant, "aw migrate metadata")
-    set_tok = _core.kebab(set_id or "")
-    if not set_tok:
+    if not isinstance(set_id, str) or not set_id:
         return _refuse("walkthrough-new.bad-set", f"{verb}: --set must name a Set id")
-    set_err, _set_warn = _config.validate_setid_length_for_authoring(
-        repo_root, set_tok, verb=verb
-    )
-    if set_err:
-        return _refuse("walkthrough-new.bad-set", set_err)
+    set_tok = set_id
     if not isinstance(order, int) or order < 1:
         return _refuse(
             "walkthrough-new.bad-order",
@@ -674,9 +796,10 @@ def new_walkthrough(
     raw_target = target_id6 or ""
     norm = _core.normalize_artifact_id_lookup(raw_target)
     if norm is None:
+        display_target = raw_target.strip(" \t")
         return _refuse(
             "walkthrough-new.invalid-target",
-            f"{verb}: invalid --target {raw_target.strip(' \t')!r}: "
+            f"{verb}: invalid --target {display_target!r}: "
             "expected a canonical artifact ID (for example 43bim-tox82) "
             "or a legacy 6-character lowercase base36 id6",
         )
@@ -710,6 +833,12 @@ def new_walkthrough(
                 "walkthrough-new.unsafe-summary",
                 f"{verb}: --summary must not be empty or whitespace-only",
             )
+    if not _is_grandfathered_target_setid(repo_root, target, set_tok):
+        set_err, _set_warn = _config.validate_setid_for_authoring(
+            repo_root, set_tok, verb=verb
+        )
+        if set_err:
+            return _refuse("walkthrough-new.bad-set", set_err)
 
     title = slug_tok.replace("-", " ")
     body = f"# Walkthrough: {title}\n\n"

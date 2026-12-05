@@ -25,7 +25,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Wire remaining minters, rename mnemonics, and check_engine mnemonic check
 
-- [ ] E-01 Wire `agent_workflows/releases.py`, `agent_workflows/prompts.py`, `agent_workflows/research_cmd.py`, `agent_workflows/set_records.py`, and `agent_workflows/ipd_authoring.py` (backfill only) to lock-guarded allocation (`artifact_core.allocate_and_create` / `allocate_artifact_id` under `artifact_allocation_lock`) and mnemonic `<setid>` validation/derivation (spec `2aqq1c` R2.1-R2.6, R3.1-R3.5, R4.2, AC-4, AC-5):
+- [x] E-01 Wire `agent_workflows/releases.py`, `agent_workflows/prompts.py`, `agent_workflows/research_cmd.py`, `agent_workflows/set_records.py`, and `agent_workflows/ipd_authoring.py` (backfill only) to lock-guarded allocation (`artifact_core.allocate_and_create` / `allocate_artifact_id` under `artifact_allocation_lock`) and mnemonic `<setid>` validation/derivation (spec `2aqq1c` R2.1-R2.6, R3.1-R3.5, R4.2, AC-4, AC-5):
   - `agent_workflows/releases.py::_create_release_preview`: validate status/inputs before locking; derive a deterministic letter-first mnemonic via `artifact_naming.derive_mnemonic_set_id(version, default="release", forbidden_ids=...)` (or validate an optional explicit `set_id` via `config.validate_setid_for_authoring`), build the filename through `artifact_naming.build_clustered_name(..., artifact_type="release")` instead of `f"{today}-{id6}-01-{id6}-{slug}.release.md"`, write that mnemonic to `release_fields["set"]`, and run ID allocation + `_meta.create` inside `_core.allocate_and_create(..., dry_run=dry_run)` (preserving `plan_release`/`create_release` preview-vs-apply byte identity).
   - `agent_workflows/prompts.py::_resolve_set_id` and `run_new`: validate explicit `--set` via `config.validate_setid_for_authoring` (instead of `validate_setid_length_for_authoring`) BEFORE locking/allocating; when `--set` is omitted, derive a deterministic letter-first mnemonic via `artifact_naming.derive_mnemonic_set_id(slug, default="prompt", forbidden_ids=...)` instead of falling back to `id6` on long/invalid slugs; route ID allocation and `_meta.create` in `run_new` through `core.allocate_and_create(..., dry_run=not apply)` so dry-run writes no files and claims no ID.
   - `agent_workflows/research_cmd.py::plan_new`, `plan_new_comparison`, `run_new`, `run_new_comparison`, `_setid_length_guard`, and `_emit_and_write`: validate explicit `--set` via `config.validate_setid_for_authoring` in BOTH `run_new`/`plan_new` and `run_new_comparison`/`plan_new_comparison` before locking; when `--set` is omitted in `plan_new`, derive `derived_set` via `artifact_naming.derive_mnemonic_set_id(slug_k, default="research", forbidden_ids=...)` instead of raw `slug_k`; in `plan_new_comparison::_mk`, allocate each ID via `_core.allocate_artifact_id` (or repository `issuance_mode`) against the shared `existing` pool instead of hardcoded `generate_id6`; on `--apply`, hold `_core.artifact_allocation_lock(repo_root)` across BOTH ID allocation and `_write_planned_research_file` (closing the TOCTOU window between planning and writing), while preview (`not apply`) writes no files and claims no ID.
@@ -33,9 +33,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - `agent_workflows/ipd_authoring.py::backfill_plan_ids`, `_backfill_id`, and `run_sync` (absorbing `lqmca6` carrier note): in `backfill_plan_ids`, route each plan needing a missing `- Id:` through `_core.allocate_and_create(repo_root, create_fn, existing=existing, dry_run=False)` so `insert_id_line` + `_atomic_write` executes under `artifact_allocation_lock` in the repo's configured `issuance_mode`; add an optional `repo_root: Optional[Path] = None` keyword parameter to `_backfill_id` (preserving existing 2-argument callers) and pass `repo_root` from `run_sync` so single-file `aw ipd sync` honors `issuance_mode` and holds `artifact_allocation_lock` across write on `--apply` without claiming an ID on dry-run.
   - Depends on: none
   - Expected outcome: Releases, staged prompts, research docs (single and comparison sets, including `aw adopt` via `plan_new`), walkthroughs, promoted backlog items, and `aw ipd sync` `- Id:` backfills mint `id6` (default) or `id10` (opt-in) under the cross-worktree lock spanning writes, emit letter-first mnemonic `<setid>` values (while allowing walkthroughs to inherit a grandfathered pre-cutover target's `<setid>`), and leave zero files or claimed IDs on dry-run.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Update `agent_workflows/artifact_rename.py` and `agent_workflows/check_engine.py` for standalone rename/group mnemonics, lock-spanning `--to-id6` allocation, and post-cutover `check.setid-mnemonic` enforcement (spec `2aqq1c` R2.1-R2.6, R3.1-R3.5, R4.2, AC-4, AC-5):
+- [x] E-02 Update `agent_workflows/artifact_rename.py` and `agent_workflows/check_engine.py` for standalone rename/group mnemonics, lock-spanning `--to-id6` allocation, and post-cutover `check.setid-mnemonic` enforcement (spec `2aqq1c` R2.1-R2.6, R3.1-R3.5, R4.2, AC-4, AC-5):
   - `agent_workflows/artifact_rename.py::compute_target_name`, `_fields_for_to_id6_create`, `run_rename_generic`, and `run_group_generic`:
     - Validate any explicit `--set` in BOTH `run_rename_generic` (for `--to-id6` and non-`--to-id6` renames alike) and `run_group_generic` (replacing `validate_setid_length_for_authoring`) through `config.validate_setid_for_authoring` BEFORE locking/mutating, while preserving grandfathered pre-cutover `<setid>` values unchanged on non-`--set` renames (`--slug` or `--order`, spec `2aqq1c` R2.6).
     - In BOTH `--to-id6` branches of `compute_target_name` (legacy timestamp AND dated non-clustered), honor explicit validated `new_set` (and `new_order`) first, else derive a letter-first mnemonic via `artifact_naming.derive_mnemonic_set_id(slug, default="item", forbidden_ids=...)` instead of `set_id=mint_id6`.
@@ -47,9 +47,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     - Key enforcement on `config.resolve_cutover_date(repo_root, "mnemonic_setid", compact=True)`: fail open (zero findings) when unstamped; grandfather pre-cutover artifacts (date `< cutover_date`) carrying legacy six-character or digit-leading `<setid>` values; exempt post-cutover derived companion records (`.review.md` records and walkthroughs whose `subject` / `target_id` resolves to a grandfathered pre-cutover artifact carrying that same `<setid>`, spec `2aqq1c` R2.6); read both log-backed `st_obj.set_id` / `st_obj.legacy_raw_set` and `_filename_setid(p.name)`; and flag post-cutover non-mnemonic `<setid>` values (non-letter-first, invalid syntax, `id10`-shaped, equal to `own_id`, or matching any issued repository artifact ID) without double-reporting pure length findings already owned by `check.setid-length-warn`/`error`.
   - Depends on: E-01
   - Expected outcome: Standalone `--to-id6` renames emit matching mnemonic `<setid>` values in both filename and metadata log under lock in the configured issuance mode, `aw rename --set` and `aw group --set` enforce mnemonic `<setid>` rules while non-`--set` renames preserve grandfathered `<setid>` values, and `aw check` enforces `check.setid-mnemonic` post-cutover while failing open when unstamped and grandfathering pre-cutover and inherited companion `<setid>` values.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Align the three existing test files pinning legacy `set == id6` and add behavioral core tests in `tests/test_artifact_id_remaining_minters.py` (`pytestmark = pytest.mark.core`, fast in-process, zero `inspect`/`ast` checks per `GUIDING_PRINCIPLES.md` P16) covering spec `2aqq1c` R2.1-R2.6, R3.1-R3.5, R4.2, AC-4, and AC-5:
+- [x] E-03 Align the three existing test files pinning legacy `set == id6` and add behavioral core tests in `tests/test_artifact_id_remaining_minters.py` (`pytestmark = pytest.mark.core`, fast in-process, zero `inspect`/`ast` checks per `GUIDING_PRINCIPLES.md` P16) covering spec `2aqq1c` R2.1-R2.6, R3.1-R3.5, R4.2, AC-4, and AC-5:
   - Align existing `set == id6` assertions without weakening other checks:
     - `tests/test_prompts_new.py::PromptsNewTests.test_an_over_long_derived_set_id_falls_back_to_the_id6_instead_of_refusing`: assert an over-long `--slug` without `--set` derives a valid `<= 14`-character letter-first mnemonic `<setid>` (not equal to `id6`) while preserving the full `long_slug` in the slug slot and keeping explicit over-long `--set` refusal green.
     - `tests/test_spec_id6_filenames.py` (`TestToId6Rename.test_to_id6_preview_then_apply_injects_and_rewrites`, `TestToId6DatedLegacyNames.test_dated_walkthrough_with_bullets_gets_a_clustered_name_and_an_id_bullet`, `test_bulletless_file_is_renamed_but_gets_no_id_in_its_body`, `test_a_spec_still_gets_its_bullet`): update filename expectations from `YYYYMMDD-{id6}-01-{id6}-<slug>` to the derived letter-first mnemonic `<setid>` (keeping `test_to_id6_idempotent_on_clustered_spec` unchanged).
@@ -60,12 +60,12 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     - `check_engine.check_setid_mnemonic` (and `RULE_SPECS["check.setid-mnemonic"]`): fails open (0 findings) when `cutovers.mnemonic_setid` is absent; when stamped, flags post-cutover ID-shaped, digit-leading, own-ID, and existing-ID `<setid>` values (without double-reporting a 16-char valid mnemonic), grandfathers pre-cutover legacy six-character and digit-leading records, and exempts post-cutover `.review.md` and walkthrough companions inheriting a grandfathered pre-cutover subject's `<setid>`.
   - Depends on: E-02
   - Expected outcome: Aligned existing test files and all tests in `tests/test_artifact_id_remaining_minters.py` pass deterministically under the `core` tier.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Run static, leak, targeted pytest, and full core-suite verification across the declared work `scope_paths`: `ruff check` and `ruff format --check` on all 11 work files, `python3 -m mypy agent_workflows`, `aw check-local-leaks`, the targeted pytest suite in `## Required tests / validation`, and bare `python3 -m pytest` (spec `2aqq1c` AC-4, AC-5).
+- [x] E-04 Run static, leak, targeted pytest, and full core-suite verification across the declared work `scope_paths`: `ruff check` and `ruff format --check` on all 11 work files, `python3 -m mypy agent_workflows`, `aw check-local-leaks`, the targeted pytest suite in `## Required tests / validation`, and bare `python3 -m pytest` (spec `2aqq1c` AC-4, AC-5).
   - Depends on: E-03
   - Expected outcome: Static checks, leak checks, targeted minter/rename/backfill/check tests, and the core pytest suite pass cleanly.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -130,25 +130,68 @@ None blocking.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result (which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste passing output from `python3 -m pytest -v tests/test_releases.py tests/test_prompts_new.py tests/test_research_cmd_create.py tests/test_walkthrough_id6.py tests/test_reviews_record_walkthrough_new.py tests/test_backlog_log_format.py tests/test_slug_slice_trailing_hyphen.py tests/test_ipd_authoring.py` plus test nodes in `tests/test_artifact_id_remaining_minters.py` proving `releases`, `prompts`, `research_cmd` (single and comparison sets), `set_records` (including R2.6 grandfathered target `<setid>` inheritance), and `ipd_authoring` (`backfill_plan_ids` / `run_sync` backfill) allocate `id6` (default) and `id10` (opt-in) under lock spanning writes, emit mnemonic `<setid>` values, and leave zero files/claims on dry-run (spec `2aqq1c` R2.1-R2.6, R3.1-R3.5, R4.2, AC-4, AC-5).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -v tests/test_releases.py tests/test_prompts_new.py tests/test_research_cmd_create.py tests/test_walkthrough_id6.py tests/test_reviews_record_walkthrough_new.py tests/test_backlog_log_format.py tests/test_slug_slice_trailing_hyphen.py tests/test_ipd_authoring.py tests/test_artifact_id_remaining_minters.py
+    Using --randomly-seed=2034609318
+    6 workers [157 items]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================= 157 passed in 5.92s ==============================
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste passing output from `python3 -m pytest -v tests/test_artifact_rename.py tests/test_prompts_set_surface.py tests/test_spec_id6_filenames.py tests/test_cutover_log_selectors_and_rename.py tests/test_artifact_refs_rewrite.py tests/test_check_engine.py` plus test nodes in `tests/test_artifact_id_remaining_minters.py` proving `artifact_rename` (`--to-id6` filename + metadata log `<setid>` agreement under lock, `aw rename --set` / `aw group --set` mnemonic enforcement, and non-`--set` grandfathered preservation) and `check_engine` (`RULE_SPECS["check.setid-mnemonic"]`, fail-open when unstamped, post-cutover non-mnemonic flagging without double-reporting length, pre-cutover grandfathering, and `.review.md`/walkthrough inherited companion exemption) work as specified (spec `2aqq1c` R2.1-R2.6, R3.1-R3.5, R4.2, AC-4, AC-5).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -v tests/test_artifact_rename.py tests/test_prompts_set_surface.py tests/test_spec_id6_filenames.py tests/test_cutover_log_selectors_and_rename.py tests/test_artifact_refs_rewrite.py tests/test_check_engine.py tests/test_artifact_id_remaining_minters.py
+    Using --randomly-seed=911951902
+    6 workers [150 items]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================= 150 passed in 5.53s ==============================
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste `python3 -m pytest -v tests/test_prompts_new.py tests/test_spec_id6_filenames.py tests/test_cutover_log_selectors_and_rename.py tests/test_artifact_id_remaining_minters.py` showing every test node PASSED (0 failed) under `@pytest.mark.core` (spec `2aqq1c` AC-4, AC-5), and `rg -n "^(import|from) (inspect|ast)\b" tests/test_artifact_id_remaining_minters.py` returning exit 1.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -v tests/test_prompts_new.py tests/test_spec_id6_filenames.py tests/test_cutover_log_selectors_and_rename.py tests/test_artifact_id_remaining_minters.py
+    Using --randomly-seed=449946648
+    6 workers [69 items]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 69 passed in 3.35s ==============================
 
-- [ ] V-04 validates E-04
+    $ rg -n "^(import|from) (inspect|ast)\b" tests/test_artifact_id_remaining_minters.py; echo "rg_exit=$?"
+    rg_exit=1
+    ```
+  - Result: pass
+
+- [x] V-04 validates E-04
   - Required evidence: paste passing output of `ruff check` and `ruff format --check` on all 11 work files, `python3 -m mypy agent_workflows`, `aw check-local-leaks`, the targeted pytest pass, and the summary line of bare `python3 -m pytest` (spec `2aqq1c` AC-4, AC-5).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ ruff check --select E4,E7,E9,F agent_workflows/releases.py agent_workflows/prompts.py agent_workflows/research_cmd.py agent_workflows/set_records.py agent_workflows/ipd_authoring.py agent_workflows/artifact_rename.py agent_workflows/check_engine.py agent_workflows/artifact_adopt.py tests/test_prompts_new.py tests/test_spec_id6_filenames.py tests/test_cutover_log_selectors_and_rename.py tests/test_artifact_id_remaining_minters.py tests/test_cutover_log_cli_creators_and_find.py tests/test_cutover_log_research_writers.py
+    All checks passed!
+
+    $ ruff format --check agent_workflows/releases.py agent_workflows/prompts.py agent_workflows/research_cmd.py agent_workflows/set_records.py agent_workflows/ipd_authoring.py agent_workflows/artifact_rename.py agent_workflows/check_engine.py agent_workflows/artifact_adopt.py tests/test_prompts_new.py tests/test_spec_id6_filenames.py tests/test_cutover_log_selectors_and_rename.py tests/test_artifact_id_remaining_minters.py tests/test_cutover_log_cli_creators_and_find.py tests/test_cutover_log_research_writers.py
+    14 files already formatted
+
+    $ python3 -m mypy agent_workflows
+    Success: no issues found in 236 source files
+
+    $ aw check-local-leaks
+    No local leaks found. 11339 files checked.
+
+    $ python3 -m pytest -v tests/test_artifact_id_remaining_minters.py tests/test_releases.py tests/test_prompts_new.py tests/test_prompts_set_surface.py tests/test_research_cmd_create.py tests/test_walkthrough_id6.py tests/test_reviews_record_walkthrough_new.py tests/test_backlog_log_format.py tests/test_slug_slice_trailing_hyphen.py tests/test_ipd_authoring.py tests/test_artifact_rename.py tests/test_spec_id6_filenames.py tests/test_cutover_log_selectors_and_rename.py tests/test_artifact_refs_rewrite.py tests/test_check_engine.py
+    ============================= 287 passed in 8.02s ==============================
+
+    $ aw suite
+    3887 passed, 1 skipped, 11 warnings in 62.05s (0:01:02)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 

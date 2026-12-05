@@ -9,7 +9,7 @@ from __future__ import annotations
 import argparse
 import re
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Iterable, List, Optional, Tuple
 
 from agent_workflows import artifact_core as _core
 from agent_workflows import artifact_meta as _meta
@@ -129,6 +129,24 @@ def find_target_record(
     return None
 
 
+def _to_id6_set_id(
+    slug: str,
+    *,
+    new_set: Optional[str],
+    mint_id6: str,
+    forbidden_set_ids: Optional[Iterable[str]] = None,
+) -> str:
+    """Resolve the target ``<setid>`` for a ``--to-id6`` conversion (spec ``2aqq1c`` R2.4)."""
+    if new_set:
+        return _core.kebab(new_set)
+    forbidden: set = {mint_id6}
+    if forbidden_set_ids is not None:
+        for item in forbidden_set_ids:
+            if isinstance(item, str) and item:
+                forbidden.add(item)
+    return _naming.derive_mnemonic_set_id(slug, default="item", forbidden_ids=forbidden)
+
+
 def compute_target_name(
     src_name: str,
     artifact_type: str,
@@ -137,18 +155,21 @@ def compute_target_name(
     new_order: Optional[int] = None,
     to_id6: bool = False,
     mint_id6: Optional[str] = None,
+    forbidden_set_ids: Optional[Iterable[str]] = None,
 ) -> Tuple[Optional[str], Optional[str]]:
     """Compute the new filename given the existing name and mutation arguments.
 
     Returns (new_name, error_message).
 
-    ``to_id6`` (IPD ha55fi E-04): the id6-minting conversion mode. When set and ``src_name`` is a
-    legacy ``YYYYMMDD-HHMM-NN-<slug>[.<facet>].md`` timestamp name, the returned name is the uniform
-    id6-clustered form ``YYYYMMDD-<mint_id6>-NN-<mint_id6>-<slug>[.<facet>].md`` (a standalone
-    artifact uses its own id6 as the setid). ``mint_id6`` MUST be supplied by the caller
-    (``run_rename_generic`` mints it, or reuses an existing ``- Id:``); this pure function does not
-    read the filesystem. An already-clustered name in ``--to-id6`` mode is a no-op rename target
-    (it already carries an id6), so it flows through the uniform branch unchanged.
+    ``to_id6`` (IPD ha55fi E-04, updated by spec ``2aqq1c`` R2.4): the artifact-ID conversion mode.
+    When set and ``src_name`` is a legacy ``YYYYMMDD-HHMM-NN-<slug>[.<facet>].md`` timestamp name
+    or a dated non-clustered name, honors explicit ``new_set`` / ``new_order`` first and otherwise
+    derives a deterministic letter-first mnemonic ``<setid>`` via
+    ``artifact_naming.derive_mnemonic_set_id(slug, default="item", forbidden_ids=...)``.
+    ``mint_id6`` MUST be supplied by the caller (``run_rename_generic`` allocates it or reuses an
+    existing ID); this pure function does not read the filesystem. An already-clustered name in
+    ``--to-id6`` mode flows through the uniform branch unchanged unless ``--set``/``--slug``/``--order``
+    is also supplied.
     """
     if not to_id6 and not new_slug and new_set is None and new_order is None:
         return None, "at least one of --slug, --set, or --order is required to rename"
@@ -165,13 +186,20 @@ def compute_target_name(
                 return None, "internal: --to-id6 conversion requires a minted id6"
             date_str = m_ts_first.group("date")
             slug = _core.kebab(new_slug) if new_slug else m_ts_first.group("slug")
+            resolved_set = _to_id6_set_id(
+                slug,
+                new_set=new_set,
+                mint_id6=mint_id6,
+                forbidden_set_ids=forbidden_set_ids,
+            )
+            order_num = new_order if new_order is not None else 1
             artifact_type_facet = _naming.TYPE_FACET.get(artifact_type)
             try:
                 return (
                     _naming.build_clustered_name(
                         date=date_str,
-                        set_id=mint_id6,
-                        order=1,
+                        set_id=resolved_set,
+                        order=order_num,
                         id6=mint_id6,
                         slug=slug,
                         artifact_type=artifact_type_facet,
@@ -207,9 +235,9 @@ def compute_target_name(
     # dl86am D1/D2: the two DATED non-clustered shapes below cannot hold a set, an order or an id6, so a
     # caller asking for any of those previously got the input name back with err None, i.e. a
     # SUCCESS that changed nothing. With `--to-id6` the target IS constructible (the same clustered
-    # form the legacy-timestamp branch builds: the file's own id6 as setid, Order 01); with only
-    # `--set`/`--order` and no id6 it is NOT, so that now REFUSES and says why. A slug-only rename of
-    # these shapes is unchanged.
+    # form the legacy-timestamp branch builds, using explicit --set or a derived letter-first
+    # mnemonic); with only `--set`/`--order` and no id6 it is NOT, so that now REFUSES and says why.
+    # A slug-only rename of these shapes is unchanged.
     m_dated_any = _WALKTHROUGH_DATED_RE.match(src_name) or _DATED_SLUG_FACET_RE.match(
         src_name
     )
@@ -218,11 +246,17 @@ def compute_target_name(
             if not mint_id6:
                 return None, "internal: --to-id6 conversion requires a minted id6"
             slug = _core.kebab(new_slug) if new_slug else m_dated_any.group("slug")
+            resolved_set = _to_id6_set_id(
+                slug,
+                new_set=new_set,
+                mint_id6=mint_id6,
+                forbidden_set_ids=forbidden_set_ids,
+            )
             try:
                 return (
                     _naming.build_clustered_name(
                         date=m_dated_any.group("date"),
-                        set_id=_core.kebab(new_set) if new_set else mint_id6,
+                        set_id=resolved_set,
                         order=new_order if new_order is not None else 1,
                         id6=mint_id6,
                         slug=slug,
@@ -658,6 +692,7 @@ def _fields_for_to_id6_create(
     inject_id6: str,
     new_set: Optional[str],
     new_order: Optional[int],
+    resolved_set: Optional[str] = None,
 ) -> dict:
     """Map parsed legacy metadata into registry-valid ``artifact_meta.create`` fields."""
     reg = _meta.REGISTRY.get(registry_type, {})
@@ -729,10 +764,14 @@ def _fields_for_to_id6_create(
     if "set" in reg:
         if new_set:
             fields["set"] = _core.kebab(new_set)
+        elif resolved_set:
+            fields["set"] = resolved_set
         elif parsed.set_id:
             fields["set"] = parsed.set_id
         else:
-            fields["set"] = inject_id6
+            fields["set"] = _naming.derive_mnemonic_set_id(
+                parsed.title or "item", default="item", forbidden_ids={inject_id6}
+            )
 
     if "order" in reg:
         if new_order is not None:
@@ -996,99 +1035,227 @@ def run_rename_generic(
     new_set = getattr(args, "set", None)
     new_order = getattr(args, "order", None)
     to_id6 = bool(getattr(args, "to_id6", False))
+    apply = bool(getattr(args, "apply", False))
+    update_refs = not bool(getattr(args, "no_refs", False))
     # IPD v45j1n E-02: a record with a `meta/<id6>.jsonl` log records the rename as a `rename` event
     # (dormant: None for every record before the cutover, which keeps the legacy path below).
     log_id6 = log_format_id6(src, repo_root, artifact_type)
 
-    # IPD ha55fi E-04: id6-minting conversion mode. Reuse an existing `- Id:` (idempotent, never
-    # re-mint) else mint a fresh id6 collision-checked against the existing spec id6 set.
-    minted_id6: Optional[str] = None
-    inject_id6: Optional[str] = None
-    if to_id6:
-        existing = log_id6 or _read_existing_id6(src, artifact_type)
-        if existing:
-            minted_id6 = existing  # reuse; no metadata write needed (already present)
-        else:
-            # IPD sk7ggr E-01: repository-wide mint, unioned with this type's own ids. A conversion
-            # mint is the same hazard as a creation mint: the id6 it writes becomes permanent identity.
-            minted_id6 = _core.mint_id6(
-                repo_root, _existing_type_id6s(repo_root, artifact_type)
-            )
-            inject_id6 = (
-                minted_id6  # must be written into the file during the transaction
-            )
+    # Validate explicit --set via config.validate_setid_for_authoring BEFORE locking or mutating
+    # (spec 2aqq1c R2.1-R2.6). Non-`--set` renames preserve grandfathered pre-cutover set IDs.
+    setid_notes: List[str] = []
+    if new_set is not None:
+        from agent_workflows import config as _config
 
-    new_name, err = compute_target_name(
-        src.name,
-        artifact_type,
-        new_slug=new_slug,
-        new_set=new_set,
-        new_order=new_order,
-        to_id6=to_id6,
-        mint_id6=minted_id6,
+        if new_set == "":
+            msg = f"error: aw rename {artifact_type}: --set must not be empty"
+            if emit_human:
+                print(msg)
+            return MutationResult(
+                2,
+                diagnostics=(
+                    MutationDiagnostic(
+                        location="set",
+                        rule="setid-mnemonic-error",
+                        detail=msg,
+                        severity="error",
+                    ),
+                ),
+            )
+        own_id_for_set = log_id6 or _read_existing_id6(src, artifact_type)
+        if not own_id_for_set:
+            m_src_uni = _UNIFORM_RE.match(src.name)
+            if m_src_uni:
+                own_id_for_set = m_src_uni.group("id6")
+        set_err, set_warn = _config.validate_setid_for_authoring(
+            repo_root,
+            new_set,
+            verb=f"aw rename {artifact_type}",
+            own_id=own_id_for_set,
+        )
+        if set_err:
+            msg = f"error: {set_err}"
+            if emit_human:
+                print(msg)
+            rule_name = (
+                "setid-length-error"
+                if "character maximum" in set_err
+                else "setid-mnemonic-error"
+            )
+            return MutationResult(
+                2,
+                diagnostics=(
+                    MutationDiagnostic(
+                        location="set",
+                        rule=rule_name,
+                        detail=msg,
+                        severity="error",
+                    ),
+                ),
+            )
+        if set_warn:
+            warn_msg = f"note: {set_warn}"
+            if emit_human:
+                print(warn_msg)
+            setid_notes.append(warn_msg)
+
+    # IPD ha55fi E-04 / spec 2aqq1c R3.3: reuse an existing ID (idempotent, never re-mint);
+    # otherwise allocate in the repo's configured issuance_mode (lock-free on preview; holding
+    # artifact_allocation_lock across occupancy scan, mint, git_mv, and _meta.create on --apply).
+    existing_for_to_id6 = (
+        (log_id6 or _read_existing_id6(src, artifact_type)) if to_id6 else None
     )
-    if err:
-        msg = f"error: {err}"
-        if emit_human:
-            print(msg)
-        return MutationResult(
-            2,
-            diagnostics=(
+    needs_to_id6_mint = to_id6 and not existing_for_to_id6
+
+    def _plan_rename_step(
+        *,
+        minted_id6: Optional[str],
+        inject_id6: Optional[str],
+        forbidden_set_ids: Optional[Iterable[str]] = None,
+    ) -> Tuple[
+        Optional[str],
+        Optional[Path],
+        List[RefEdit],
+        List[str],
+        List[Tuple[str, str]],
+        Optional[MutationResult],
+    ]:
+        target_name, err = compute_target_name(
+            src.name,
+            artifact_type,
+            new_slug=new_slug,
+            new_set=new_set,
+            new_order=new_order,
+            to_id6=to_id6,
+            mint_id6=minted_id6,
+            forbidden_set_ids=forbidden_set_ids,
+        )
+        if err:
+            msg = f"error: {err}"
+            if emit_human:
+                print(msg)
+            return (
+                None,
+                None,
+                [],
+                [],
+                [],
+                MutationResult(
+                    2,
+                    diagnostics=(
+                        MutationDiagnostic(
+                            location=src.name,
+                            rule="target-name-error",
+                            detail=msg,
+                            severity="error",
+                        ),
+                    ),
+                ),
+            )
+        assert target_name is not None
+        target_dst = src.parent / target_name
+        if target_dst.resolve() != src.resolve() and target_dst.exists():
+            msg = f"error: destination file already exists: {target_dst.name}"
+            if emit_human:
+                print(msg)
+            return (
+                None,
+                None,
+                [],
+                [],
+                [],
+                MutationResult(
+                    2,
+                    diagnostics=(
+                        MutationDiagnostic(
+                            location=target_dst.name,
+                            rule="destination-exists",
+                            detail=msg,
+                            severity="error",
+                        ),
+                    ),
+                ),
+            )
+        edits, warns = (
+            plan_reference_rewrites_with_warnings(repo_root, src.name, target_name)
+            if update_refs
+            else ([], [])
+        )
+        edits, in_flight_notes = _refs.filter_in_flight_plan_edits(repo_root, edits)
+        all_warns = list(warns) + in_flight_notes
+        unrewr: List[Tuple[str, str]] = []
+        if to_id6 and update_refs and src.name != target_name:
+            unrewr = find_unrewritable_path_citations(repo_root, src.name, src.parent)
+        return target_name, target_dst, edits, all_warns, unrewr, None
+
+    def _finish_unrewritable_refusal(
+        unrewr: List[Tuple[str, str]],
+    ) -> MutationResult:
+        diags: List[MutationDiagnostic] = []
+        for rel_f, cited in unrewr:
+            msg = (
+                f"error: full-path citation '{cited}' in {rel_f} names a different directory "
+                f"than the file; cannot auto-rewrite. Fix it by hand, then retry."
+            )
+            if emit_human:
+                print(msg)
+            diags.append(
                 MutationDiagnostic(
-                    location=src.name,
-                    rule="target-name-error",
+                    location=rel_f,
+                    rule="unrewritable-citation",
                     detail=msg,
                     severity="error",
-                ),
-            ),
-        )
-
-    assert new_name is not None
-    dst = src.parent / new_name
-
-    apply = bool(getattr(args, "apply", False))
-    update_refs = not bool(getattr(args, "no_refs", False))
-
-    if dst.resolve() != src.resolve() and dst.exists():
-        msg = f"error: destination file already exists: {dst.name}"
-        if emit_human:
-            print(msg)
-        return MutationResult(
-            2,
-            diagnostics=(
-                MutationDiagnostic(
-                    location=dst.name,
-                    rule="destination-exists",
-                    detail=msg,
-                    severity="error",
-                ),
-            ),
-        )
-
-    ref_edits, warnings = (
-        plan_reference_rewrites_with_warnings(repo_root, src.name, new_name)
-        if update_refs
-        else ([], [])
-    )
-    # IPD 69pxm5 E-03: never rewrite citations inside an in-flight plan (live begin receipt).
-    ref_edits, _in_flight_notes = _refs.filter_in_flight_plan_edits(
-        repo_root, ref_edits
-    )
-    warnings = list(warnings) + _in_flight_notes
-
-    # IPD ha55fi E-05: surface full-path citations that a filename-only rewrite cannot safely fix.
-    unrewritable: List[Tuple[str, str]] = []
-    if to_id6 and update_refs and src.name != new_name:
-        unrewritable = find_unrewritable_path_citations(repo_root, src.name, src.parent)
+                )
+            )
+        return MutationResult(2, diagnostics=tuple(diags))
 
     if not apply:
+        minted_id6: Optional[str] = existing_for_to_id6 if to_id6 else None
+        inject_id6: Optional[str] = None
+        forbidden_sets: Optional[set] = None
+        if needs_to_id6_mint:
+            alloc_existing = _existing_type_id6s(repo_root, artifact_type)
+            if new_set:
+                alloc_existing.add(new_set)
+            try:
+                minted_id6 = _core.allocate_artifact_id(
+                    repo_root, existing=alloc_existing, hold_lock=False
+                )
+            except _core.ArtifactIdAllocationError as exc:
+                msg = f"error: {exc}"
+                if emit_human:
+                    print(msg)
+                return MutationResult(
+                    2,
+                    diagnostics=(
+                        MutationDiagnostic(
+                            location=src.name,
+                            rule="id-allocation-error",
+                            detail=msg,
+                            severity="error",
+                        ),
+                    ),
+                )
+            inject_id6 = minted_id6
+            forbidden_sets = (
+                _core.global_artifact_ids(repo_root) | alloc_existing | {minted_id6}
+            )
+        elif to_id6 and minted_id6:
+            forbidden_sets = _core.global_artifact_ids(repo_root) | {minted_id6}
+
+        new_name, dst, ref_edits, warnings, unrewritable, plan_err = _plan_rename_step(
+            minted_id6=minted_id6,
+            inject_id6=inject_id6,
+            forbidden_set_ids=forbidden_sets,
+        )
+        if plan_err is not None:
+            return plan_err
+        assert new_name is not None and dst is not None
+
         if emit_human:
             print(f"--- would rename {_rel_to_repo(src, repo_root)} -> {new_name} ---")
-        preview_notes: List[str] = []
+        preview_notes: List[str] = list(setid_notes)
         if to_id6 and inject_id6:
-            # The MESSAGE names the real destination per type (IPD ubac5n E-04): a prompt's id6 goes
-            # into its one metadata comment, not into a `- Id:` bullet, and a preview that said
-            # otherwise would describe a purity violation as the intended behavior.
             msg = (
                 "--- "
                 + _id6_write_message(
@@ -1100,9 +1267,6 @@ def run_rename_generic(
                 print(msg)
             preview_notes.append(msg)
         elif to_id6 and minted_id6:
-            # Same per-type phrasing rule as the write message above: a prompt's existing id6 was
-            # read out of its metadata comment, so calling it a `- Id:` bullet would be false. The
-            # non-prompt text is byte-identical to what shipped (the spec tests assert "no re-mint").
             existing_label = (
                 f"'Id: {minted_id6}' in the aw-prompt metadata comment"
                 if artifact_type == "prompts"
@@ -1163,162 +1327,233 @@ def run_rename_generic(
             notes=tuple(preview_notes),
         )
 
-    if unrewritable:
-        # Fail loud on --apply so the operator fixes the un-auto-rewritable citation first.
-        diags: List[MutationDiagnostic] = []
-        for rel_f, cited in unrewritable:
-            msg = (
-                f"error: full-path citation '{cited}' in {rel_f} names a different directory "
-                f"than the file; cannot auto-rewrite. Fix it by hand, then retry."
-            )
-            if emit_human:
-                print(msg)
-            diags.append(
-                MutationDiagnostic(
-                    location=rel_f,
-                    rule="unrewritable-citation",
-                    detail=msg,
-                    severity="error",
+    def _apply_unlogged_move_and_create(
+        *,
+        minted_id6: Optional[str],
+        inject_id6: Optional[str],
+        dst: Path,
+        new_name: str,
+    ) -> Tuple[List[str], List[str], Optional[MutationResult]]:
+        touched_local: List[str] = []
+        moved = src.resolve() != dst.resolve()
+        src_rel = _rel_to_repo(src, repo_root)
+        dst_rel = _rel_to_repo(dst, repo_root)
+        mv_src = ""
+        mv_dst = ""
+        if moved:
+            mv_src, mv_dst = git_mv_args(repo_root, src, dst)
+            _core.git_mv(repo_root, mv_src, mv_dst)
+            touched_local.append(src_rel)
+            touched_local.append(dst_rel)
+        else:
+            touched_local.append(dst_rel)
+
+        notes_local: List[str] = list(setid_notes)
+        if new_set is not None or new_order is not None or inject_id6 is not None:
+            try:
+                dst_text: Optional[str] = dst.read_text(encoding="utf-8")
+            except OSError:
+                dst_text = None
+            if dst_text is not None:
+                m_rroot, m_ctx, m_type, m_target, m_rel = _meta_target_for_file(
+                    dst, artifact_type, repo_root=repo_root, fallback_id6=inject_id6
                 )
-            )
-        return MutationResult(2, diagnostics=tuple(diags))
-
-    if log_id6 is not None:
-        return _apply_log_rename(
-            repo_root,
-            log_id6,
-            src,
-            dst,
-            new_set=_core.kebab(new_set) if new_set else None,
-            new_order=new_order,
-            ref_edits=ref_edits if update_refs else [],
-            warnings=warnings,
-            emit_human=emit_human,
-            yes=bool(getattr(args, "yes", False)),
-        )
-
-    # Apply changes
-    touched: List[str] = []
-    moved = src.resolve() != dst.resolve()
-    src_rel = _rel_to_repo(src, repo_root)
-    dst_rel = _rel_to_repo(dst, repo_root)
-    mv_src = ""
-    mv_dst = ""
-    if moved:
-        mv_src, mv_dst = git_mv_args(repo_root, src, dst)
-        _core.git_mv(repo_root, mv_src, mv_dst)
-        touched.append(src_rel)
-        touched.append(dst_rel)
-    else:
-        touched.append(dst_rel)
-
-    applied_notes: List[str] = []
-    if new_set is not None or new_order is not None or inject_id6 is not None:
-        # IPD ha55fi E-04 / j1f454 E-03: initialize log + mirror via artifact_meta.create when
-        # minting an id6 for a metadata-bearing unlogged record; keep bulletless/commentless files
-        # filename-only without mutating body bytes or creating a log.
-        try:
-            dst_text: Optional[str] = dst.read_text(encoding="utf-8")
-        except OSError:
-            dst_text = None
-        if dst_text is not None:
-            m_rroot, m_ctx, m_type, m_target, m_rel = _meta_target_for_file(
-                dst, artifact_type, repo_root=repo_root, fallback_id6=inject_id6
-            )
-            if inject_id6 is not None:
-                records_root = Path(m_ctx.logical_roots["records"])
-                registry_type, plural = _meta._normalize_legacy_types(
-                    artifact_type, dst, records_root
-                )
-                if registry_type == "roadmaps":
-                    registry_type = "roadmap"
-                if _has_to_id6_metadata(dst_text, artifact_type, plural):
-                    if not registry_type or registry_type not in _meta.REGISTRY:
-                        if moved:
-                            _core.git_mv(repo_root, mv_dst, mv_src)
-                        return _log_refusal(
-                            src.name,
-                            ValueError(
-                                f"unknown artifact registry type {registry_type!r} for {artifact_type!r}"
-                            ),
-                            emit_human,
+                if inject_id6 is not None:
+                    records_root = Path(m_ctx.logical_roots["records"])
+                    registry_type, plural = _meta._normalize_legacy_types(
+                        artifact_type, dst, records_root
+                    )
+                    if registry_type == "roadmaps":
+                        registry_type = "roadmap"
+                    if _has_to_id6_metadata(dst_text, artifact_type, plural):
+                        if not registry_type or registry_type not in _meta.REGISTRY:
+                            if moved:
+                                _core.git_mv(repo_root, mv_dst, mv_src)
+                            return (
+                                [],
+                                [],
+                                _log_refusal(
+                                    src.name,
+                                    ValueError(
+                                        f"unknown artifact registry type {registry_type!r} for {artifact_type!r}"
+                                    ),
+                                    emit_human,
+                                ),
+                            )
+                        m_dst_uni = _UNIFORM_RE.match(new_name)
+                        resolved_target_set = (
+                            m_dst_uni.group("set") if m_dst_uni else None
                         )
-                    create_fields = _fields_for_to_id6_create(
-                        dst_text,
-                        registry_type,
-                        inject_id6=inject_id6,
-                        new_set=new_set,
-                        new_order=new_order,
-                    )
-                    clean_body = _meta.strip_legacy_metadata_for_create(
-                        dst_text, registry_type
-                    )
-                    try:
-                        create_res = _meta.create(
-                            inject_id6,
+                        create_fields = _fields_for_to_id6_create(
+                            dst_text,
                             registry_type,
-                            create_fields,
-                            clean_body,
-                            destination=m_rel,
-                            dry_run=False,
-                            overwrite=True,
+                            inject_id6=inject_id6,
+                            new_set=new_set,
+                            new_order=new_order,
+                            resolved_set=resolved_target_set,
+                        )
+                        clean_body = _meta.strip_legacy_metadata_for_create(
+                            dst_text, registry_type
+                        )
+                        try:
+                            create_res = _meta.create(
+                                inject_id6,
+                                registry_type,
+                                create_fields,
+                                clean_body,
+                                destination=m_rel,
+                                dry_run=False,
+                                overwrite=True,
+                                project_context=m_ctx,
+                                actor={"tool": "aw rename"},
+                            )
+                        except Exception as exc:
+                            if moved:
+                                _core.git_mv(repo_root, mv_dst, mv_src)
+                            return [], [], _log_refusal(src.name, exc, emit_human)
+                        if not (
+                            isinstance(create_res, dict) and create_res.get("committed")
+                        ):
+                            if moved:
+                                _core.git_mv(repo_root, mv_dst, mv_src)
+                            err_msg = (
+                                create_res.get("error")
+                                if isinstance(create_res, dict)
+                                else None
+                            ) or f"log creation for {inject_id6} did not commit"
+                            return (
+                                [],
+                                [],
+                                _log_refusal(
+                                    src.name, RuntimeError(str(err_msg)), emit_human
+                                ),
+                            )
+                        touched_local.append(
+                            _rel_to_repo(
+                                records_root / "meta" / f"{inject_id6}.jsonl", repo_root
+                            )
+                        )
+                else:
+                    m_events = _rename_metadata_events(
+                        dst_text,
+                        m_type,
+                        m_rel,
+                        existing_id6=_read_existing_id6(dst, m_type),
+                        set_id=_core.kebab(new_set) if new_set else None,
+                        order=new_order,
+                        id6=inject_id6,
+                    )
+                    if m_events:
+                        _meta.append(
+                            _meta.file_id6(dst, m_target),
+                            m_events,
                             project_context=m_ctx,
                             actor={"tool": "aw rename"},
                         )
-                    except Exception as exc:
-                        if moved:
-                            _core.git_mv(repo_root, mv_dst, mv_src)
-                        return _log_refusal(src.name, exc, emit_human)
-                    if not (
-                        isinstance(create_res, dict) and create_res.get("committed")
-                    ):
-                        if moved:
-                            _core.git_mv(repo_root, mv_dst, mv_src)
-                        err_msg = (
-                            create_res.get("error")
-                            if isinstance(create_res, dict)
-                            else None
-                        ) or f"log creation for {inject_id6} did not commit"
-                        return _log_refusal(
-                            src.name, RuntimeError(str(err_msg)), emit_human
-                        )
-                    touched.append(
-                        _rel_to_repo(
-                            records_root / "meta" / f"{inject_id6}.jsonl", repo_root
-                        )
-                    )
-            else:
-                m_events = _rename_metadata_events(
-                    dst_text,
-                    m_type,
-                    m_rel,
-                    existing_id6=_read_existing_id6(dst, m_type),
-                    set_id=_core.kebab(new_set) if new_set else None,
-                    order=new_order,
-                    id6=inject_id6,
+            if moved and emit_human:
+                print(f"renamed {src_rel} -> {dst_rel}")
+            if inject_id6 is not None:
+                msg = _id6_write_message(
+                    artifact_type, inject_id6, dst.name, preview=False, src=dst
                 )
-                if m_events:
-                    _meta.append(
-                        _meta.file_id6(dst, m_target),
-                        m_events,
-                        project_context=m_ctx,
-                        actor={"tool": "aw rename"},
-                    )
-        if moved and emit_human:
+                if emit_human:
+                    print(msg)
+                notes_local.append(msg)
+            touched_local.append(_rel_to_repo(dst, repo_root))
+        elif moved and emit_human:
             print(f"renamed {src_rel} -> {dst_rel}")
-        if inject_id6 is not None:
-            # Read `dst` (post-write) rather than `src` (already moved away): for a prompt WITH a
-            # comment or a metadata-bearing record the mirror is now on disk, and for a
-            # bulletless/commentless file the body is untouched, so the message matches disk state.
-            msg = _id6_write_message(
-                artifact_type, inject_id6, dst.name, preview=False, src=dst
-            )
+        return touched_local, notes_local, None
+
+    if needs_to_id6_mint:
+        try:
+            with _core.artifact_allocation_lock(repo_root):
+                alloc_existing = _existing_type_id6s(repo_root, artifact_type)
+                if new_set:
+                    alloc_existing.add(new_set)
+                minted_id6 = _core.allocate_artifact_id(
+                    repo_root, existing=alloc_existing, hold_lock=False
+                )
+                inject_id6 = minted_id6
+                forbidden_sets = (
+                    _core.global_artifact_ids(repo_root) | alloc_existing | {minted_id6}
+                )
+                new_name, dst, ref_edits, warnings, unrewritable, plan_err = (
+                    _plan_rename_step(
+                        minted_id6=minted_id6,
+                        inject_id6=inject_id6,
+                        forbidden_set_ids=forbidden_sets,
+                    )
+                )
+                if plan_err is not None:
+                    return plan_err
+                assert new_name is not None and dst is not None
+                if unrewritable:
+                    return _finish_unrewritable_refusal(unrewritable)
+                touched, applied_notes, apply_err = _apply_unlogged_move_and_create(
+                    minted_id6=minted_id6,
+                    inject_id6=inject_id6,
+                    dst=dst,
+                    new_name=new_name,
+                )
+                if apply_err is not None:
+                    return apply_err
+        except _core.ArtifactIdAllocationError as exc:
+            msg = f"error: {exc}"
             if emit_human:
                 print(msg)
-            applied_notes.append(msg)
-        touched.append(_rel_to_repo(dst, repo_root))
-    elif moved and emit_human:
-        print(f"renamed {src_rel} -> {dst_rel}")
+            return MutationResult(
+                2,
+                diagnostics=(
+                    MutationDiagnostic(
+                        location=src.name,
+                        rule="id-allocation-error",
+                        detail=msg,
+                        severity="error",
+                    ),
+                ),
+            )
+    else:
+        minted_id6 = existing_for_to_id6 if to_id6 else None
+        inject_id6 = None
+        forbidden_sets = (
+            (_core.global_artifact_ids(repo_root) | {minted_id6})
+            if (to_id6 and minted_id6)
+            else None
+        )
+        new_name, dst, ref_edits, warnings, unrewritable, plan_err = _plan_rename_step(
+            minted_id6=minted_id6,
+            inject_id6=inject_id6,
+            forbidden_set_ids=forbidden_sets,
+        )
+        if plan_err is not None:
+            return plan_err
+        assert new_name is not None and dst is not None
+        if unrewritable:
+            return _finish_unrewritable_refusal(unrewritable)
+        if log_id6 is not None:
+            return _apply_log_rename(
+                repo_root,
+                log_id6,
+                src,
+                dst,
+                new_set=_core.kebab(new_set) if new_set else None,
+                new_order=new_order,
+                ref_edits=ref_edits if update_refs else [],
+                warnings=setid_notes + warnings,
+                emit_human=emit_human,
+                yes=bool(getattr(args, "yes", False)),
+            )
+        touched, applied_notes, apply_err = _apply_unlogged_move_and_create(
+            minted_id6=minted_id6,
+            inject_id6=inject_id6,
+            dst=dst,
+            new_name=new_name,
+        )
+        if apply_err is not None:
+            return apply_err
+
+    src_rel = _rel_to_repo(src, repo_root)
+    dst_rel = _rel_to_repo(dst, repo_root)
 
     for w in warnings:
         if emit_human:
@@ -1424,31 +1659,32 @@ def run_group_generic(
             ),
         )
 
-    set_k = _core.kebab(new_set)
-    # setidlen x75obw E-06 (catalog I-17): the ONE shared setid-length guard. Judged on the KEBABED
-    # token, deliberately, because that is what actually lands in the filename and in `- Set:`; judging
-    # the raw argument would let `Research Prompt Pipeline Extras` pass and then write a longer setid
-    # than the policy allows. Refuses over `max_length`; warns and proceeds over `warn_length`.
     from agent_workflows import config as _config
 
-    _setid_err, _setid_warn = _config.validate_setid_length_for_authoring(
-        repo_root, set_k, verb=f"aw group {artifact_type}"
+    _setid_err, _setid_warn = _config.validate_setid_for_authoring(
+        repo_root, new_set, verb=f"aw group {artifact_type}"
     )
     if _setid_err:
         msg = f"error: {_setid_err}"
         if emit_human:
             print(msg)
+        rule_name = (
+            "setid-length-error"
+            if "character maximum" in _setid_err
+            else "setid-mnemonic-error"
+        )
         return MutationResult(
             2,
             diagnostics=(
                 MutationDiagnostic(
                     location="set",
-                    rule="setid-length-error",
+                    rule=rule_name,
                     detail=msg,
                     severity="error",
                 ),
             ),
         )
+    set_k = new_set
     group_notes: List[str] = []
     if _setid_warn:
         msg = f"note: {_setid_warn}"

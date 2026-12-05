@@ -227,6 +227,13 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.setid-length-error": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-17"
     ),
+    # artifact-ids s2hrcv E-02 (spec 2aqq1c R2.1-R2.6, AC-4): post-cutover mnemonic setid rule
+    # keyed on `cutovers.mnemonic_setid` (fails open when unstamped). Checks letter-first mnemonic
+    # syntax and forbids artifact IDs in `<setid>` without double-reporting pure length violations
+    # owned by `check.setid-length-warn`/`check.setid-length-error`.
+    "check.setid-mnemonic": RuleSpec(
+        "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-16"
+    ),
     # Filename identity-slot / id6 uniqueness (catalog I-09 family).
     "check.id6-collision": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-09"
@@ -1115,6 +1122,9 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
         "warning", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
     ),
 }
+
+# Compatibility alias so callers inspecting `check_engine.RULE_SPECS` see `RULE_REGISTRY`.
+RULE_SPECS = RULE_REGISTRY
 
 # Conservative default for an unregistered rule id: treat it as an error-severity, repository-class,
 # deterministic finding so a new rule is never SILENTLY unclassified (fail toward visible).
@@ -2728,6 +2738,7 @@ def check_lifecycle_placement(
 
 _SETID_LENGTH_WARN_RULE = "check.setid-length-warn"
 _SETID_LENGTH_ERROR_RULE = "check.setid-length-error"
+_SETID_MNEMONIC_RULE = "check.setid-mnemonic"
 
 #: An artifact's own compact `YYYYMMDD` date, taken from the leading date segment of its FILENAME.
 _ARTIFACT_DATE_RE = _re.compile(r"\A(\d{8})-")
@@ -2890,6 +2901,383 @@ def check_setid_length(
                     required=required,
                     recovery=(
                         f"aw group {record_type} {setid} --set <shorter-setid> --rename --apply"
+                    ),
+                )
+            )
+    return drift
+
+
+def _filename_setid_any(name: str) -> Optional[str]:
+    """Return the filename `<setid>` for closed-facet or research clustered names, skipping HHMM."""
+    setid = _filename_setid(name)
+    if setid:
+        return setid
+    m = _naming.parse_clustered_prefix(name)
+    if not m or _HHMM_RE.match(m.group("set")):
+        return None
+    return m.group("set")
+
+
+def _filename_id_any(name: str) -> Optional[str]:
+    """Return the filename `<id>` slot for closed-facet or research clustered names."""
+    m = _naming.parse_clustered(name)
+    if m and not _HHMM_RE.match(m.group("set")):
+        return m.group("id6")
+    m = _naming.parse_clustered_prefix(name)
+    if m and not _HHMM_RE.match(m.group("set")):
+        return m.group("id6")
+    return None
+
+
+def _extract_target_artifact_id(raw: Any) -> Optional[str]:
+    """Extract a canonical artifact ID from a walkthrough ``target_id`` field (bare or markdown link)."""
+    if not isinstance(raw, str):
+        return None
+    val = raw.strip()
+    if not val:
+        return None
+    direct = _core.normalize_artifact_id_lookup(val)
+    if direct is not None:
+        return direct
+    extracted = _core.iter_artifact_ids_in_text(val)
+    if extracted:
+        return extracted[0]
+    return None
+
+
+def _mnemonic_setid_violation(
+    setid: str,
+    *,
+    own_id: Optional[str],
+    issued_ids: set,
+) -> Optional[str]:
+    """Return a non-mnemonic violation reason for ``setid``, or None if valid (ignoring length)."""
+    if _core.is_valid_id10(setid):
+        return f"setid {setid!r} matches the id10 artifact id format"
+    if not _naming.MNEMONIC_SETID_RE.match(setid):
+        return (
+            f"setid {setid!r} must start with a lowercase ASCII letter and contain only "
+            "lowercase ASCII letters, digits, and single internal hyphens"
+        )
+    if own_id and setid == own_id:
+        return f"setid {setid!r} equals the artifact's own id"
+    if setid in issued_ids:
+        return f"setid {setid!r} matches an issued repository artifact id"
+    return None
+
+
+def check_setid_mnemonic(
+    repo_root: Path,
+    include_untracked: bool = False,
+    include_retired: bool = False,
+) -> List[_core.Drift]:
+    """Enforce post-cutover mnemonic ``<setid>`` rules across all types and reviews (spec ``2aqq1c`` R2).
+
+    Keyed on ``cutovers.mnemonic_setid`` via ``config.resolve_cutover_date(..., compact=True)``:
+    - Fails open (zero findings) when ``cutovers.mnemonic_setid`` is unstamped.
+    - Grandfathers pre-cutover artifacts (artifact date ``< cutover_date``) carrying legacy
+      six-character ID-shaped or digit-leading kebab ``<setid>`` values.
+    - Exempts post-cutover derived companion records (``.review.md`` records and walkthroughs whose
+      ``subject`` / ``target_id`` resolves to a grandfathered pre-cutover artifact carrying that
+      same ``<setid>``, spec ``2aqq1c`` R2.6).
+    - Reads both log-backed ``st_obj.set_id`` / ``st_obj.legacy_raw_set`` and filename ``<setid>``.
+    - Flags post-cutover non-letter-first, invalid-syntax, ``id10``-shaped, own-ID, and
+      issued-artifact-ID ``<setid>`` values without double-reporting pure length findings already
+      owned by ``check.setid-length-warn`` / ``check.setid-length-error``.
+    """
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import config as _config
+    from agent_workflows import review_findings as _rf
+
+    repo_root = Path(repo_root)
+    cutover_date = _config.resolve_cutover_date(
+        repo_root, "mnemonic_setid", compact=True
+    )
+    if cutover_date is None:
+        return []
+
+    ctx = _meta.legacy_context(repo_root)
+    records_root = Path(ctx.logical_roots["records"])
+
+    # Collect repository-wide issued artifact IDs and subject (set_id, compact_date) metadata
+    # including retired/terminal records so post-cutover companion records targeting pre-cutover
+    # executed/implemented artifacts inherit grandfathering accurately.
+    issued_ids: set = set()
+    subject_info: Dict[str, Tuple[Optional[str], Optional[str]]] = {}
+    walkthrough_targets: Dict[str, Optional[str]] = {}
+    _core._scan_meta_dir_ids(records_root / "meta", issued_ids)
+
+    with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+        try:
+            all_rows = _meta.query(project_context=ctx, include_fields=True).rows
+        except Exception:
+            all_rows = []
+        for row in all_rows:
+            rid = getattr(row, "id6", None)
+            if not (isinstance(rid, str) and _core.is_valid_artifact_id(rid)):
+                continue
+            if getattr(row, "id_derived", False):
+                continue
+            issued_ids.add(rid)
+            r_fields = getattr(row, "fields", None) or {}
+            if getattr(row, "type", None) == "walkthrough":
+                walkthrough_targets[rid] = _extract_target_artifact_id(
+                    r_fields.get("target_id")
+                )
+            r_path = getattr(row, "path", None) or ""
+            r_name = Path(r_path).name if r_path else ""
+            r_set = (
+                getattr(row, "set_id", None)
+                or getattr(row, "legacy_raw_set", None)
+                or (_filename_setid_any(r_name) if r_name else None)
+            )
+            r_date: Optional[str] = None
+            if r_name:
+                m_d = _ARTIFACT_DATE_RE.match(r_name)
+                if m_d is not None:
+                    r_date = m_d.group(1)
+            if r_date is None:
+                r_date = getattr(row, "created_day", None)
+            if r_date is None:
+                c_at = getattr(row, "created_at", None)
+                if isinstance(c_at, str) and len(c_at) >= 10:
+                    r_date = c_at[:10]
+            subject_info[rid] = (r_set, _naming._normalize_compact_date(r_date))
+
+        type_state_maps: Dict[str, Dict[Path, Any]] = {}
+        for record_type in SUPPORTED:
+            meta_type = _meta._LEGACY_PLURAL_TO_TYPE.get(record_type)
+            state_map = _meta_state_map(repo_root, meta_type) if meta_type else {}
+            type_state_maps[record_type] = state_map
+            for p in _iter_type_files(
+                repo_root,
+                record_type,
+                include_untracked=include_untracked,
+                include_retired=True,
+            ):
+                st_obj, text = _meta_state_for_cached_path(
+                    p, state_map, record_type=meta_type or "ipd"
+                )
+                own_id: Optional[str] = None
+                if (
+                    st_obj is not None
+                    and st_obj.id6
+                    and not getattr(st_obj, "id_derived", False)
+                    and _core.is_valid_artifact_id(st_obj.id6)
+                ):
+                    own_id = st_obj.id6
+                if own_id is None:
+                    fn_id = _filename_id_any(p.name)
+                    if fn_id and _core.is_valid_artifact_id(fn_id):
+                        own_id = fn_id
+                if own_id:
+                    issued_ids.add(own_id)
+                    if own_id not in subject_info:
+                        art_set = (
+                            (getattr(st_obj, "set_id", None) if st_obj else None)
+                            or (
+                                getattr(st_obj, "legacy_raw_set", None)
+                                if st_obj
+                                else None
+                            )
+                            or _filename_setid_any(p.name)
+                        )
+                        art_date = _artifact_compact_date(p)
+                        if art_date is None:
+                            if st_obj is not None and getattr(
+                                st_obj, "created_day", None
+                            ):
+                                art_date = _naming._normalize_compact_date(
+                                    st_obj.created_day
+                                )
+                            else:
+                                if text is None:
+                                    try:
+                                        text = p.read_text(encoding="utf-8")
+                                    except OSError:
+                                        text = ""
+                                art_date = _artifact_compact_date(p, text)
+                        subject_info[own_id] = (
+                            art_set,
+                            _naming._normalize_compact_date(art_date),
+                        )
+
+        def _is_grandfathered_companion(
+            subject_id: Optional[str], cand_set: str
+        ) -> bool:
+            if not subject_id or not cand_set:
+                return False
+            info = subject_info.get(subject_id)
+            if info is None:
+                return False
+            subj_set, subj_date = info
+            if not subj_set or subj_set != cand_set:
+                return False
+            return _naming.is_grandfathered_legacy_setid(
+                subj_set, subj_date, cutover_date
+            )
+
+        drift: List[_core.Drift] = []
+        seen: set = set()
+
+        for record_type in SUPPORTED:
+            meta_type = _meta._LEGACY_PLURAL_TO_TYPE.get(record_type)
+            state_map = type_state_maps.get(record_type, {})
+            for p in _iter_type_files(
+                repo_root,
+                record_type,
+                include_untracked=include_untracked,
+                include_retired=include_retired,
+            ):
+                try:
+                    key = str(p.resolve())
+                except OSError:
+                    continue
+                if key in seen:
+                    continue
+                seen.add(key)
+                st_obj, text = _meta_state_for_cached_path(
+                    p, state_map, record_type=meta_type or "ipd"
+                )
+                if st_obj is None:
+                    continue
+
+                declared = getattr(st_obj, "set_id", None) or getattr(
+                    st_obj, "legacy_raw_set", None
+                )
+                fname_set = _filename_setid_any(p.name)
+                candidates: List[Tuple[str, str]] = []
+                if declared:
+                    candidates.append((str(declared), "declared set metadata"))
+                if fname_set and fname_set != declared:
+                    candidates.append((fname_set, "filename setid segment"))
+                if not candidates:
+                    continue
+
+                own_id = (
+                    st_obj.id6
+                    if st_obj.id6
+                    and not getattr(st_obj, "id_derived", False)
+                    and _core.is_valid_artifact_id(st_obj.id6)
+                    else _filename_id_any(p.name)
+                )
+
+                compact_date = _artifact_compact_date(p)
+                if compact_date is None and getattr(st_obj, "created_day", None):
+                    compact_date = _naming._normalize_compact_date(st_obj.created_day)
+                if compact_date is None:
+                    c_at = getattr(st_obj, "created_at", None)
+                    if isinstance(c_at, str) and len(c_at) >= 10:
+                        compact_date = _naming._normalize_compact_date(c_at[:10])
+                if compact_date is None:
+                    if text is None:
+                        try:
+                            text = p.read_text(encoding="utf-8")
+                        except OSError:
+                            text = ""
+                    compact_date = _artifact_compact_date(p, text)
+
+                wt_target_id: Optional[str] = None
+                if record_type == "walkthroughs":
+                    if own_id and own_id in walkthrough_targets:
+                        wt_target_id = walkthrough_targets[own_id]
+                    if wt_target_id is None:
+                        raw_target = (getattr(st_obj, "fields", None) or {}).get(
+                            "target_id"
+                        )
+                        wt_target_id = _extract_target_artifact_id(raw_target)
+                    if wt_target_id is None:
+                        if text is None:
+                            try:
+                                text = p.read_text(encoding="utf-8")
+                            except OSError:
+                                text = ""
+                        wt_parsed = _meta.read_text(text, record_type="walkthrough")
+                        wt_target_id = _extract_target_artifact_id(
+                            (wt_parsed.fields or {}).get("target_id")
+                        )
+
+                for cand_set, where in candidates:
+                    reason = _mnemonic_setid_violation(
+                        cand_set, own_id=own_id, issued_ids=issued_ids
+                    )
+                    if reason is None:
+                        continue
+                    if _naming.is_grandfathered_legacy_setid(
+                        cand_set, compact_date, cutover_date
+                    ):
+                        continue
+                    if record_type == "walkthroughs" and _is_grandfathered_companion(
+                        wt_target_id, cand_set
+                    ):
+                        continue
+                    drift.append(
+                        enrich_drift(
+                            _core.Drift(
+                                str(p),
+                                _SETID_MNEMONIC_RULE,
+                                f"{reason} ({where})",
+                            ),
+                            observed=f"setid {cand_set!r}",
+                            required=(
+                                "a letter-first lowercase mnemonic setid not matching "
+                                "any artifact id"
+                            ),
+                            recovery=(
+                                f"aw group {record_type} {own_id or cand_set} "
+                                "--set <mnemonic-setid> --rename --apply"
+                            ),
+                        )
+                    )
+                    break
+
+        ignored_dirs = _core.get_ignored_dirs(repo_root)
+        for p in _rf.iter_review_files(repo_root):
+            if _core.is_ignored_path(p, repo_root, ignored_dirs):
+                continue
+            try:
+                key = str(p.resolve())
+            except OSError:
+                continue
+            if key in seen:
+                continue
+            seen.add(key)
+            fname_set = _filename_setid(p.name)
+            if not fname_set:
+                continue
+            reason = _mnemonic_setid_violation(
+                fname_set, own_id=None, issued_ids=issued_ids
+            )
+            if reason is None:
+                continue
+            compact_date = _artifact_compact_date(p)
+            if _naming.is_grandfathered_legacy_setid(
+                fname_set, compact_date, cutover_date
+            ):
+                continue
+            try:
+                rev_text = p.read_text(encoding="utf-8")
+            except OSError:
+                rev_text = ""
+            subject_id = _meta.read_review_subject_id(rev_text) or _filename_id_any(
+                p.name
+            )
+            if _is_grandfathered_companion(subject_id, fname_set):
+                continue
+            drift.append(
+                enrich_drift(
+                    _core.Drift(
+                        str(p),
+                        _SETID_MNEMONIC_RULE,
+                        f"{reason} (filename setid segment)",
+                    ),
+                    observed=f"setid {fname_set!r}",
+                    required=(
+                        "a letter-first lowercase mnemonic setid (or the grandfathered "
+                        "pre-cutover subject's setid)"
+                    ),
+                    recovery=(
+                        "rename the review record to match a valid mnemonic setid"
                     ),
                 )
             )
@@ -5917,6 +6305,20 @@ def check_types(
                     include_untracked=include_untracked,
                     include_retired=include_retired,
                     strict=strict_setid_length,
+                )
+            )
+        except Exception:
+            pass
+        # artifact-ids s2hrcv E-02 (spec 2aqq1c R2.1-R2.6, AC-4): post-cutover mnemonic setid
+        # enforcement across all record types and reviews, keyed on `cutovers.mnemonic_setid`
+        # (fails open when unstamped). Rides this once-per-full-sweep seam beside
+        # `check_setid_length` in its own try/except so a failure cannot suppress other scans.
+        try:
+            drift.extend(
+                check_setid_mnemonic(
+                    repo_root,
+                    include_untracked=include_untracked,
+                    include_retired=include_retired,
                 )
             )
         except Exception:

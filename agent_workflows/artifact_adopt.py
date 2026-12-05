@@ -619,8 +619,11 @@ def suggest_metadata(
 
     s_set = set_id
     if s_set is None:
-        # A singleton whose set-id is the slug, matching `aw research new`'s omitted-set behavior.
-        s_set = s_slug
+        # A singleton whose set-id is a letter-first mnemonic derived from the slug, matching
+        # `aw research new`'s omitted-set behavior (spec `2aqq1c` R2.4).
+        from agent_workflows import artifact_naming as _naming
+
+        s_set = _naming.derive_mnemonic_set_id(s_slug, default="research")
         suggested.append("set")
 
     return Suggestion(
@@ -962,6 +965,14 @@ def plan_adoption(
     from agent_workflows import research_contract as _R
 
     existing = repository_id6s(repo_root)
+    if "set" in suggestion.suggested_fields and suggestion.set_id in existing:
+        from agent_workflows import artifact_naming as _naming
+
+        suggestion = suggestion._replace(
+            set_id=_naming.derive_mnemonic_set_id(
+                suggestion.slug, default="research", forbidden_ids=existing
+            )
+        )
     research_root = _R.resolve_research_root(repo_root)
     heading_text = _first_heading(text)
     files, err = _rc.plan_new(

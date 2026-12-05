@@ -42,6 +42,7 @@ def _init_log_repo(tmp_path: Path, *, name: str = "repo", git: bool = True) -> P
         + "\n",
         encoding="utf-8",
     )
+    (repo / ".gitignore").write_text(".aw/state/runtime/\n", encoding="utf-8")
     if git:
         subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
         subprocess.run(

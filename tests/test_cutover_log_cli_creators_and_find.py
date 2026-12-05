@@ -124,7 +124,7 @@ def test_cli_creators_populate_log_fields(
     assert spec_st.set_id != spec_st.id6
     assert spec_st.order_nn == 1
 
-    # 3. aw releases new --apply populates title, set_id=id6, and order_nn=1
+    # 3. aw releases new --apply populates title, derived mnemonic set_id, and order_nn=1
     r_rel = _bare_records_repo(tmp_path / "rel_repo")
     rc, _out, err = _run_cli_in_repo(
         r_rel,
@@ -144,7 +144,8 @@ def test_cli_creators_populate_log_fields(
     assert rc == 0, err
     rel_st = _single_state(r_rel, "release")
     assert rel_st.title == "Release: 2.4.0"
-    assert rel_st.set_id == rel_st.id6
+    assert rel_st.set_id == "release"
+    assert rel_st.set_id != rel_st.id6
     assert rel_st.order_nn == 1
 
     # 4. aw prompts new --apply populates order_nn matching next_order_for_set

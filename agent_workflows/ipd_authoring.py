@@ -1111,11 +1111,12 @@ def backfill_plan_ids(paths: List[Path], repo_root: Path) -> List[tuple]:
 
     Returns ``[(path, id6), ...]`` for the files actually written. A file that already declares an
     Id, has no metadata anchor, or cannot be read is skipped (never raised on), so one odd file
-    cannot stop a bulk migration. Each minted id6 is added to the collision set before the next
-    mint, so a batch never reuses an id within itself.
+    cannot stop a bulk migration. Routes each backfill through ``artifact_core.allocate_and_create``
+    so ID allocation (honoring ``artifact_ids.issuance_mode``) and ``_atomic_write`` execute
+    together under ``artifact_allocation_lock``.
     """
 
-    existing = set(_core.global_id6s(repo_root))
+    existing = set(_core.global_artifact_ids(repo_root))
     written: List[tuple] = []
     for p in paths:
         try:
@@ -1124,28 +1125,65 @@ def backfill_plan_ids(paths: List[Path], repo_root: Path) -> List[tuple]:
             continue
         if _declared_plan_id(text):
             continue
-        new_id = _core.generate_id6(existing)
-        new_text = insert_id_line(text, new_id)
-        if new_text is None:
+        if insert_id_line(text, "000000") is None:
             continue
-        _atomic_write(p, new_text)
-        existing.add(new_id)
-        written.append((p, new_id))
+
+        def _write_backfill(
+            allocated_id: str,
+            *,
+            plan_path: Path = p,
+        ) -> Optional[str]:
+            current_text = plan_path.read_text(encoding="utf-8")
+            if _declared_plan_id(current_text):
+                return None
+            new_text = insert_id_line(current_text, allocated_id)
+            if new_text is None:
+                return None
+            _atomic_write(plan_path, new_text)
+            return allocated_id
+
+        _allocated_id, wrote_id = _core.allocate_and_create(
+            repo_root,
+            _write_backfill,
+            existing=existing,
+            dry_run=False,
+        )
+        if wrote_id is not None:
+            existing.add(wrote_id)
+            written.append((p, wrote_id))
     return written
 
 
-def _backfill_id(text: str, existing: set) -> tuple[str, Optional[str]]:
-    """Insert a `- Id:` line into the metadata block if it lacks one. Returns (new_text, id|None)."""
+def _backfill_id(
+    text: str,
+    existing: set,
+    *,
+    repo_root: Optional[Path] = None,
+    hold_lock: bool = False,
+) -> tuple[str, Optional[str]]:
+    """Insert a `- Id:` line into the metadata block if it lacks one. Returns (new_text, id|None).
+
+    When ``repo_root`` is supplied, allocates the ID via ``artifact_core.allocate_artifact_id`` so
+    ``.aw/config/project.json`` ``artifact_ids.issuance_mode`` is honored; otherwise preserves
+    pure 2-argument callers via ``artifact_core.generate_id6``.
+    """
 
     if _declared_plan_id(text):
         return text, None
-    new_id = _core.generate_id6(existing)
-    new_text = insert_id_line(text, new_id)
-    if new_text is None:
+    if insert_id_line(text, "000000") is None:
         return (
             text,
             None,
         )  # no anchor bullet; leave untouched (lint will flag the missing Id)
+    if repo_root is not None:
+        new_id = _core.allocate_artifact_id(
+            repo_root, existing=existing, hold_lock=hold_lock
+        )
+    else:
+        new_id = _core.generate_id6(existing)
+    new_text = insert_id_line(text, new_id)
+    if new_text is None:
+        return text, None
     return new_text, new_id
 
 
@@ -1305,62 +1343,70 @@ def run_sync(args: argparse.Namespace) -> int:
     if not path.is_file():
         print(f"error: not a file: {target}")
         return 2
+    apply = bool(getattr(args, "apply", False))
+    sync_repo_root = _core.repo_root_of(path)
     id_only_notes: List[str] = []
     watermark_ev: List[Dict[str, Any]] = []
     watermark_ctx: Any = None
     watermark_id6 = ""
-    try:
-        text = path.read_text(encoding="utf-8")
-        # Backfill a missing stable `Id` first (plans-adopter Order 02), then sync E/V leaves.
-        # IPD sk7ggr E-01: a BACKFILLED id6 is a mint like any other, so it is collision-checked
-        # against the repository-wide set (unioned with the plans tree's ids), not the plans tree alone.
-        text_after_id, backfilled_id = _backfill_id(
-            text,
-            _existing_plan_ids(path) | _core.global_id6s(_core.repo_root_of(path)),
+    backfilled_id: Optional[str] = None
+    res = SyncResult()
+
+    def _prepare_sync(
+        src_text: str,
+    ) -> tuple[SyncResult, Optional[str], List[str], List[Dict[str, Any]], Any, str]:
+        local_id_only_notes: List[str] = []
+        local_watermark_ev: List[Dict[str, Any]] = []
+        local_watermark_ctx: Any = None
+        local_watermark_id6 = ""
+        text_after_id, local_backfilled_id = _backfill_id(
+            src_text,
+            _existing_plan_ids(path) | _core.global_artifact_ids(sync_repo_root),
+            repo_root=sync_repo_root,
+            hold_lock=False,
         )
         tracked_state, tracked_ctx = LINT._lookup_tracked_state(path)
-        res = compute_sync(
+        local_res = compute_sync(
             text_after_id, directory=LINT._dir_of(path), state=tracked_state
         )
-        # AN ID BACKFILL IS NOT A STRUCTURAL CHANGE. compute_sync refuses on an approved or
-        # in-flight plan because assigning E/V ids would rewrite the reviewed contract. A missing
-        # `- Id:` is different: it is the plan's identity handle, which every lifecycle verb
-        # (begin, finalize, set executed) needs, and a legacy plan brought in by
-        # `aw migrate-layout` never had one. Refusing it here left such a plan with NO tooled
-        # route to an Id at all. So when the only thing to do is the backfill, do the backfill
-        # and nothing else: no E/V assignment, no watermark change.
-        # The skipped E/V refusal is reported as a note, never swallowed.
-        if res.errors and backfilled_id is not None:
-            id_only_notes = [f"E/V sync skipped ({e})" for e in res.errors]
-            res = SyncResult()
-            res.new_text = text_after_id
-            res.changed = True
-        elif not res.errors and res.new_watermark is not None:
+        if local_res.errors and local_backfilled_id is not None:
+            local_id_only_notes = [f"E/V sync skipped ({e})" for e in local_res.errors]
+            local_res = SyncResult()
+            local_res.new_text = text_after_id
+            local_res.changed = True
+        elif not local_res.errors and local_res.new_watermark is not None:
             from agent_workflows import artifact_meta as _meta
 
-            sync_repo_root = _core.repo_root_of(path.parent)
-            # The watermark is a log field (spec 4.2); the sync's body edits are written below.
-            # A dry run validates the `set` now so a refusal precedes any write.
-            watermark_ev = [
-                {"op": "set", "fields": {"highest_e_allocated": res.new_watermark}}
+            wm_repo_root = _core.repo_root_of(path.parent)
+            local_watermark_ev = [
+                {
+                    "op": "set",
+                    "fields": {"highest_e_allocated": local_res.new_watermark},
+                }
             ]
-            watermark_ctx = tracked_ctx or _meta.legacy_context(sync_repo_root)
-            watermark_id6 = (
+            local_watermark_ctx = tracked_ctx or _meta.legacy_context(wm_repo_root)
+            local_watermark_id6 = (
                 getattr(tracked_state, "id6", None)
                 if tracked_state is not None
                 and not getattr(tracked_state, "id_derived", False)
                 else None
             ) or _meta.file_id6(path)
             _meta.append(
-                watermark_id6,
-                watermark_ev,
+                local_watermark_id6,
+                local_watermark_ev,
                 dry_run=True,
-                project_context=watermark_ctx,
+                project_context=local_watermark_ctx,
                 actor={"tool": "aw ipd sync"},
             )
-    except Exception as exc:
-        print(f"error: sync failed to run: {exc}")
-        return 2
+        return (
+            local_res,
+            local_backfilled_id,
+            local_id_only_notes,
+            local_watermark_ev,
+            local_watermark_ctx,
+            local_watermark_id6,
+        )
+
     from agent_workflows.renderers import get_renderer
     from agent_workflows.result_types import (
         Change,
@@ -1370,6 +1416,63 @@ def run_sync(args: argparse.Namespace) -> int:
     )
 
     ctx = select_output(args)
+    try:
+        initial_text = path.read_text(encoding="utf-8")
+        needs_id_backfill = (
+            not _declared_plan_id(initial_text)
+            and insert_id_line(initial_text, "000000") is not None
+        )
+        if apply and needs_id_backfill:
+            with _core.artifact_allocation_lock(sync_repo_root):
+                current_text = path.read_text(encoding="utf-8")
+                (
+                    res,
+                    backfilled_id,
+                    id_only_notes,
+                    watermark_ev,
+                    watermark_ctx,
+                    watermark_id6,
+                ) = _prepare_sync(current_text)
+                if not res.errors and (res.changed or backfilled_id is not None):
+                    _atomic_write(path, res.new_text)
+                    if watermark_ev:
+                        from agent_workflows import artifact_meta as _meta
+
+                        wm_res = _meta.append(
+                            watermark_id6,
+                            watermark_ev,
+                            project_context=watermark_ctx,
+                            actor={"tool": "aw ipd sync"},
+                        )
+                        if not wm_res.get("committed"):
+                            raise RuntimeError(
+                                str(wm_res.get("error") or "the watermark write failed")
+                            )
+            wrote_under_lock = not res.errors and (
+                res.changed or backfilled_id is not None
+            )
+        else:
+            (
+                res,
+                backfilled_id,
+                id_only_notes,
+                watermark_ev,
+                watermark_ctx,
+                watermark_id6,
+            ) = _prepare_sync(initial_text)
+            wrote_under_lock = False
+    except Exception as exc:
+        if ctx.is_agent or ctx.is_json:
+            res_cmd = CommandResult(
+                command="ipd sync",
+                status="cannot-run",
+                exit_code=2,
+                summary=f"sync failed to run: {exc}",
+            )
+            return get_renderer(ctx).emit(res_cmd, ctx)
+        print(f"error: sync failed to run: {exc}")
+        return 2
+
     if res.errors:
         if ctx.is_agent or ctx.is_json:
             diagnostics = [
@@ -1408,7 +1511,7 @@ def run_sync(args: argparse.Namespace) -> int:
         print("no unassigned leaves and Id present; nothing to sync")
         return 0
 
-    if not getattr(args, "apply", False):
+    if not apply:
         parts = []
         if backfilled_id is not None:
             parts.append(f"Id {backfilled_id}")
@@ -1438,30 +1541,33 @@ def run_sync(args: argparse.Namespace) -> int:
         )
         return 0
 
-    try:
-        _atomic_write(path, res.new_text)
-        if watermark_ev:
-            wm_res = _meta.append(
-                watermark_id6,
-                watermark_ev,
-                project_context=watermark_ctx,
-                actor={"tool": "aw ipd sync"},
-            )
-            if not wm_res.get("committed"):
-                raise RuntimeError(
-                    str(wm_res.get("error") or "the watermark write failed")
+    if not wrote_under_lock:
+        try:
+            _atomic_write(path, res.new_text)
+            if watermark_ev:
+                from agent_workflows import artifact_meta as _meta
+
+                wm_res = _meta.append(
+                    watermark_id6,
+                    watermark_ev,
+                    project_context=watermark_ctx,
+                    actor={"tool": "aw ipd sync"},
                 )
-    except Exception as exc:
-        if ctx.is_agent or ctx.is_json:
-            res_cmd = CommandResult(
-                command="ipd sync",
-                status="cannot-run",
-                exit_code=2,
-                summary=f"sync write failed: {exc}",
-            )
-            return get_renderer(ctx).emit(res_cmd, ctx)
-        print(f"error: sync write failed: {exc}")
-        return 2
+                if not wm_res.get("committed"):
+                    raise RuntimeError(
+                        str(wm_res.get("error") or "the watermark write failed")
+                    )
+        except Exception as exc:
+            if ctx.is_agent or ctx.is_json:
+                res_cmd = CommandResult(
+                    command="ipd sync",
+                    status="cannot-run",
+                    exit_code=2,
+                    summary=f"sync write failed: {exc}",
+                )
+                return get_renderer(ctx).emit(res_cmd, ctx)
+            print(f"error: sync write failed: {exc}")
+            return 2
 
     done = []
     if backfilled_id is not None:

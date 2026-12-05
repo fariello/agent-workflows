@@ -353,44 +353,90 @@ def _create_release_preview(
     summary: str,
     *,
     status: str = "planned",
+    set_id: Optional[str] = None,
     dry_run: bool = True,
 ) -> Dict[str, Any]:
     """Render (and write when ``dry_run=False``) a new release record via ``artifact_meta.create``."""
     from agent_workflows import artifact_meta as _meta
+    from agent_workflows import artifact_naming as _naming
+    from agent_workflows import config as _config
 
     repo_root = Path(repo_root)
     if status not in RELEASE_STATUSES:
         raise ValueError(
             f"release status must be one of {RELEASE_STATUSES}, got {status!r}"
         )
-    # IPD sk7ggr E-01: repository-wide mint (see artifact_core.mint_id6), unioned with the release
-    # tree's own ids rather than replacing them.
-    id6 = _core.mint_id6(repo_root, _existing_ids(repo_root))
+
+    explicit_set: Optional[str] = None
+    if set_id is not None and set_id != "":
+        set_err, set_warn = _config.validate_setid_for_authoring(
+            repo_root, set_id, verb="aw releases new"
+        )
+        if set_err:
+            raise ValueError(set_err)
+        if set_warn:
+            sys.stderr.write(f"note: {set_warn}\n")
+        explicit_set = set_id
+
+    existing_ids = _existing_ids(repo_root)
+    forbidden_ids = set(existing_ids) | _core.global_artifact_ids(repo_root)
+    alloc_existing = set(existing_ids)
+    if explicit_set is not None:
+        alloc_existing.add(explicit_set)
+
     slug = _core.kebab(version) or "release"
     today = date.today().strftime("%Y%m%d")
-    name = f"{today}-{id6}-01-{id6}-{slug}.release.md"
     body = f"# Release: {version}\n\n## Summary\n\n{summary}\n"
     ctx = _meta.legacy_context(repo_root)
-    release_fields: Dict[str, Any] = {
-        "status": status,
-        "title": f"Release: {version}",
-        "set": id6,
-        "order": 1,
-        "version": version,
-    }
-    if summary and summary.strip():
-        release_fields["short_description"] = summary
-    return _meta.create(
-        id6,
-        "release",
-        release_fields,
-        body,
-        destination=f"releases/{name}",
+
+    def _create(allocated_id: str) -> Dict[str, Any]:
+        if explicit_set is not None:
+            resolved_set = explicit_set
+        else:
+            resolved_set = _naming.derive_mnemonic_set_id(
+                version,
+                default="release",
+                forbidden_ids=forbidden_ids | {allocated_id},
+            )
+        name = _naming.build_clustered_name(
+            date=today,
+            set_id=resolved_set,
+            order=1,
+            id6=allocated_id,
+            slug=slug,
+            artifact_type="release",
+        )
+        release_fields: Dict[str, Any] = {
+            "status": status,
+            "title": f"Release: {version}",
+            "set": resolved_set,
+            "order": 1,
+            "version": version,
+        }
+        if summary and summary.strip():
+            release_fields["short_description"] = summary
+        return _meta.create(
+            allocated_id,
+            "release",
+            release_fields,
+            body,
+            destination=f"releases/{name}",
+            dry_run=dry_run,
+            project_context=ctx,
+            actor={"tool": "aw releases"},
+            message=summary,
+        )
+
+    allocated_id, preview = _core.allocate_and_create(
+        repo_root,
+        _create,
+        existing=alloc_existing,
         dry_run=dry_run,
-        project_context=ctx,
-        actor={"tool": "aw releases"},
-        message=summary,
     )
+    if dry_run:
+        preview = _create(allocated_id)
+    assert isinstance(preview, dict)
+    return preview
 
 
 def _create_release_via_meta(
@@ -399,17 +445,23 @@ def _create_release_via_meta(
     summary: str,
     *,
     status: str = "planned",
+    set_id: Optional[str] = None,
     dry_run: bool = True,
 ) -> Tuple[Path, str]:
     """Render (and write when ``dry_run=False``) a new release record via ``artifact_meta.create``."""
     preview = _create_release_preview(
-        repo_root, version, summary, status=status, dry_run=dry_run
+        repo_root, version, summary, status=status, set_id=set_id, dry_run=dry_run
     )
     return Path(preview["destination"]), preview["text"]
 
 
 def plan_release(
-    repo_root: Path, version: str, summary: str, status: str = "planned"
+    repo_root: Path,
+    version: str,
+    summary: str,
+    status: str = "planned",
+    *,
+    set_id: Optional[str] = None,
 ) -> Tuple[Path, str]:
     """Compute (path, text) for a NEW conformant release record WITHOUT touching the filesystem.
 
@@ -417,17 +469,22 @@ def plan_release(
     bytes it would write without a second renderer that could drift from the real one. `create_release`
     is this function plus the write, so the previewed text is by construction the written text."""
     return _create_release_via_meta(
-        repo_root, version, summary, status=status, dry_run=True
+        repo_root, version, summary, status=status, set_id=set_id, dry_run=True
     )
 
 
 def create_release(
-    repo_root: Path, version: str, summary: str, status: str = "planned"
+    repo_root: Path,
+    version: str,
+    summary: str,
+    status: str = "planned",
+    *,
+    set_id: Optional[str] = None,
 ) -> Path:
-    """Create a conformant `<YYYYMMDD>-<id6>-01-<id6>-<slug>.release.md` (setid = id6 for a standalone)
-    and return its path. Status defaults to 'planned'."""
+    """Create a conformant `<YYYYMMDD>-<setid>-01-<id>-<slug>.release.md` with a letter-first
+    mnemonic `<setid>` and return its path. Status defaults to 'planned'."""
     dest, _ = _create_release_via_meta(
-        repo_root, version, summary, status=status, dry_run=False
+        repo_root, version, summary, status=status, set_id=set_id, dry_run=False
     )
     return dest
 
@@ -1806,9 +1863,17 @@ def run_new(args) -> int:
         )
 
     applied = bool(getattr(args, "apply", False))
-    preview = _create_release_preview(
-        repo_root, version, summary, status=status, dry_run=not applied
-    )
+    try:
+        preview = _create_release_preview(
+            repo_root,
+            version,
+            summary,
+            status=status,
+            set_id=getattr(args, "set", None),
+            dry_run=not applied,
+        )
+    except (ValueError, _core.ArtifactIdAllocationError) as exc:
+        return _usage(str(exc))
     dest = Path(preview["destination"])
     body = preview["text"]
 

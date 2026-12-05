@@ -56,15 +56,17 @@ def generate_id6(existing: set, _rng=None) -> str:
 
 
 def _mint_research_id6(research_root: Path, existing: set) -> str:
-    """Mint a research id6 against the REPOSITORY-WIDE set, unioned with ``existing``.
+    """Allocate a research artifact ID in the repository's configured issuance mode.
 
-    IPD sk7ggr E-01. Research was the tree most implicated in the motivating collision yet its mint
-    path was per-tree (``_existing_id6s`` scans research filenames only), so a fresh research id6
-    could equal an existing plan's. ``research_root`` is a TREE root, so the repo root is derived
-    from it via ``artifact_core.repo_root_of``.
+    ``research_root`` is a TREE root, so the repo root is derived from it via
+    ``artifact_core.repo_root_of``. Callers writing on ``--apply`` hold
+    ``artifact_core.artifact_allocation_lock`` across planning and writing, so this helper passes
+    ``hold_lock=False`` (dry-run previews likewise acquire no lock and write no lock file).
     """
 
-    return _core.mint_id6(_core.repo_root_of(research_root), existing)
+    return _core.allocate_artifact_id(
+        _core.repo_root_of(research_root), existing=existing, hold_lock=False
+    )
 
 
 # --------------------------------------------------------------------------------------
@@ -260,13 +262,31 @@ def plan_new(
     if not slug_k:
         return None, "a --slug or --summary is required to derive the name"
 
-    # E-02 (IPD iumgvk): Validate --date format and calendar validity before minting an id6.
+    # E-02 (IPD iumgvk): Validate --date format and calendar validity before minting an artifact ID.
     date_err = _refuse_unsafe_date("aw research new", date_str)
     if date_err:
         return None, date_err
 
-    # Omitted set -> singleton whose set-id is the kebab slug (or summary fallback).
-    derived_set = R.kebab(set_id) if set_id else slug_k
+    from agent_workflows import artifact_naming as _naming
+    from agent_workflows import config as _config
+
+    repo_root = _core.repo_root_of(research_root)
+    ids = (
+        set(existing_ids) if existing_ids is not None else _existing_id6s(research_root)
+    )
+    if set_id is not None and set_id != "":
+        set_err, _set_warn = _config.validate_setid_for_authoring(
+            repo_root, set_id, verb="aw research new"
+        )
+        if set_err:
+            return None, set_err
+        derived_set = set_id
+    else:
+        forbidden = set(ids) | _core.global_artifact_ids(repo_root)
+        derived_set = _naming.derive_mnemonic_set_id(
+            slug_k, default="research", forbidden_ids=forbidden
+        )
+
     today = date_str or date.today().strftime("%Y%m%d")
     set_date = _set_date_for_set(research_root, derived_set, today)
     if order is not None:
@@ -291,8 +311,12 @@ def plan_new(
     else:
         order_n = _next_order_for_set(research_root, derived_set, kind)
 
-    ids = existing_ids if existing_ids is not None else _existing_id6s(research_root)
-    id6 = _mint_research_id6(research_root, ids)
+    try:
+        id6 = _core.allocate_artifact_id(
+            repo_root, existing=ids | {derived_set}, hold_lock=False
+        )
+    except _core.ArtifactIdAllocationError as exc:
+        return None, str(exc)
 
     name = R.ResearchName(
         date=set_date,
@@ -365,10 +389,20 @@ def plan_new_comparison(
 ) -> Tuple[Optional[List[PlannedFile]], Optional[str]]:
     """Plan the multi-model comparison scaffold: 00 prompt, 01..N model reports, N+1 reconciliation."""
 
-    derived_set = R.kebab(set_id)
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import config as _config
+
     slug_k = R.kebab(slug)
-    if not derived_set or not slug_k:
+    if not set_id or not slug_k:
         return None, "--set and --slug are required"
+
+    repo_root = _core.repo_root_of(research_root)
+    set_err, _set_warn = _config.validate_setid_for_authoring(
+        repo_root, set_id, verb="aw research new-comparison"
+    )
+    if set_err:
+        return None, set_err
+    derived_set = set_id
 
     norm_models: List[str] = []
     for m in models:
@@ -392,23 +426,21 @@ def plan_new_comparison(
             if t_err:
                 return None, t_err
 
-    # E-02 (IPD iumgvk): Validate --date format and calendar validity before minting an id6.
+    # E-02 (IPD iumgvk): Validate --date format and calendar validity before minting an artifact ID.
     date_err = _refuse_unsafe_date("aw research new-comparison", date_str)
     if date_err:
         return None, date_err
 
     today = date_str or date.today().strftime("%Y%m%d")
-    # IPD sk7ggr E-01: seed the collision pool with the REPOSITORY-WIDE id6 set, then keep adding each
-    # minted id6 as the comparison Set is planned. Unioned ONCE here rather than per document: `_mk`
-    # runs once per planned file and a repo-wide rescan inside it would repeat the whole scan N times
-    # for one command.
-    existing = _existing_id6s(research_root) | _core.global_id6s(
-        _core.repo_root_of(research_root)
-    )
+    issuance_mode = _config.get_artifact_id_issuance_mode(repo_root)
+    existing = _existing_id6s(research_root) | _core.global_artifact_ids(repo_root)
+    existing.add(derived_set)
     files: List[PlannedFile] = []
 
     def _mk(order_n: int, kind: str, model: Optional[str], sm: str) -> PlannedFile:
-        id6 = generate_id6(existing)
+        id6 = _core.allocate_artifact_id(
+            repo_root, mode=issuance_mode, existing=existing, hold_lock=False
+        )
         existing.add(id6)
         name = R.ResearchName(
             date=today,
@@ -445,37 +477,40 @@ def plan_new_comparison(
         return PlannedFile(dest_path, content, fields=dict(fields), id6=id6)
 
     try:
-        # 00 = originating prompt
-        files.append(
-            _mk(
-                0,
-                "research-prompt",
-                None,
-                _compose_comparison_summary(
-                    summary, "Originating prompt for the comparison set."
-                ),
-            )
-        )
-        # 01..N = one report per model
-        for i, m in enumerate(norm_models, start=1):
+        with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+            # 00 = originating prompt
             files.append(
                 _mk(
-                    i,
-                    "research-report",
-                    m,
-                    _compose_comparison_summary(summary, f"{m} report."),
+                    0,
+                    "research-prompt",
+                    None,
+                    _compose_comparison_summary(
+                        summary, "Originating prompt for the comparison set."
+                    ),
                 )
             )
-        # N+1 = reconciliation
-        files.append(
-            _mk(
-                len(norm_models) + 1,
-                "reconciliation-report",
-                "reconciliation",
-                _compose_comparison_summary(summary, "Synthesis of the model reports."),
+            # 01..N = one report per model
+            for i, m in enumerate(norm_models, start=1):
+                files.append(
+                    _mk(
+                        i,
+                        "research-report",
+                        m,
+                        _compose_comparison_summary(summary, f"{m} report."),
+                    )
+                )
+            # N+1 = reconciliation
+            files.append(
+                _mk(
+                    len(norm_models) + 1,
+                    "reconciliation-report",
+                    "reconciliation",
+                    _compose_comparison_summary(
+                        summary, "Synthesis of the model reports."
+                    ),
+                )
             )
-        )
-    except ValueError as exc:
+    except (ValueError, _core.ArtifactIdAllocationError) as exc:
         return None, str(exc)
     return files, None
 
@@ -1119,30 +1154,32 @@ def run_set_priority(args: argparse.Namespace) -> int:
     return 0
 
 
-def _setid_length_guard(args: argparse.Namespace, setid):
-    """Return ``(error, warning)`` from the ONE shared setid-length validator (setidlen `x75obw` E-06).
+def _setid_length_guard(
+    args: argparse.Namespace, setid, *, verb: str = "aw research new"
+):
+    """Return ``(error, warning)`` from the ONE shared authoring setid validator (spec ``2aqq1c`` R2).
 
-    The comparison lives in :func:`config.validate_setid_length_for_authoring` and is never re-spelled
-    here; this only resolves the repo root the way this module's other verbs do.
+    Delegates to :func:`config.validate_setid_for_authoring` (enforcing mnemonic syntax, no
+    artifact ID collision, and length policy) without duplicating rules here.
     """
     from agent_workflows import config as _config
     from agent_workflows.project_context import resolve_verb_repo_root
 
     repo_root = resolve_verb_repo_root(getattr(args, "dir", None))
-    return _config.validate_setid_length_for_authoring(
-        repo_root, setid, verb="aw research new"
-    )
+    return _config.validate_setid_for_authoring(repo_root, setid, verb=verb)
 
 
-def _emit_new_error(args: argparse.Namespace, message: str) -> int:
-    """Report a `research new` refusal through this verb's EXISTING error shape (human + agent/JSON)."""
+def _emit_new_error(
+    args: argparse.Namespace, message: str, *, command_name: str = "research new"
+) -> int:
+    """Report a `research new` / `research new-comparison` refusal through this verb's error shape."""
     from agent_workflows.renderers import get_renderer
     from agent_workflows.result_types import CommandResult, select_output
 
     ctx = select_output(args)
     if ctx.is_agent or ctx.is_json:
         res = CommandResult(
-            command="research new",
+            command=command_name,
             status="cannot-run",
             exit_code=2,
             summary=message,
@@ -1157,12 +1194,11 @@ def run_new(args: argparse.Namespace) -> int:
     topic = [
         t.strip() for t in (getattr(args, "topic", None) or "").split(",") if t.strip()
     ]
-    # setidlen x75obw E-06 (catalog I-17): the ONE shared setid-length guard. Reported through this
-    # verb's OWN error channel (the `err` string below, which already renders in both the human and
-    # the agent/JSON shapes) rather than a bare print, so a refusal is machine-readable here too.
-    _setid_err, _setid_warn = _setid_length_guard(args, getattr(args, "set", None))
+    _setid_err, _setid_warn = _setid_length_guard(
+        args, getattr(args, "set", None), verb="aw research new"
+    )
     if _setid_err:
-        return _emit_new_error(args, _setid_err)
+        return _emit_new_error(args, _setid_err, command_name="research new")
     if _setid_warn:
         print(f"note: {_setid_warn}")
     kind_arg = getattr(args, "research_kind", None)
@@ -1182,41 +1218,42 @@ def run_new(args: argparse.Namespace) -> int:
             ctx,
         )
     summary_val = getattr(args, "summary", "") or ""
-    files, err = plan_new(
-        research_root=root,
-        kind=kind_arg,
-        slug=getattr(args, "slug", "") or "",
-        summary=summary_val,
-        short_description=summary_val,
-        set_id=getattr(args, "set", None),
-        model=getattr(args, "model", None),
-        topic=topic,
-        date_str=getattr(args, "date", None),
-        priority=getattr(args, "priority", None),
-        order=getattr(args, "order", None),
-    )
-    if err:
-        from agent_workflows.renderers import get_renderer
-        from agent_workflows.result_types import CommandResult, select_output
+    apply = bool(getattr(args, "apply", False))
+    overwrite = bool(getattr(args, "overwrite", False))
 
-        ctx = select_output(args)
-        if ctx.is_agent or ctx.is_json:
-            res = CommandResult(
-                command="research new",
-                status="cannot-run",
-                exit_code=2,
-                summary=err,
-            )
-            return get_renderer(ctx).emit(res, ctx)
-        print(f"error: {err}")
-        return 2
-    return _emit_and_write(
-        files or [],
-        getattr(args, "apply", False),
-        getattr(args, "overwrite", False),
-        command_name="research new",
-        args=args,
-    )
+    def _plan_and_emit() -> int:
+        files, err = plan_new(
+            research_root=root,
+            kind=kind_arg,
+            slug=getattr(args, "slug", "") or "",
+            summary=summary_val,
+            short_description=summary_val,
+            set_id=getattr(args, "set", None),
+            model=getattr(args, "model", None),
+            topic=topic,
+            date_str=getattr(args, "date", None),
+            priority=getattr(args, "priority", None),
+            order=getattr(args, "order", None),
+        )
+        if err:
+            return _emit_new_error(args, err, command_name="research new")
+        return _emit_and_write(
+            files or [],
+            apply,
+            overwrite,
+            command_name="research new",
+            args=args,
+        )
+
+    if not apply:
+        return _plan_and_emit()
+
+    repo_root = _core.repo_root_of(root)
+    try:
+        with _core.artifact_allocation_lock(repo_root):
+            return _plan_and_emit()
+    except _core.ArtifactIdAllocationError as exc:
+        return _emit_new_error(args, str(exc), command_name="research new")
 
 
 def run_new_comparison(args: argparse.Namespace) -> int:
@@ -1225,51 +1262,54 @@ def run_new_comparison(args: argparse.Namespace) -> int:
         m.strip() for m in (getattr(args, "models", None) or "").split(",") if m.strip()
     ]
     if not models:
-        from agent_workflows.renderers import get_renderer
-        from agent_workflows.result_types import CommandResult, select_output
-
-        ctx = select_output(args)
-        if ctx.is_agent or ctx.is_json:
-            res = CommandResult(
-                command="research new-comparison",
-                status="cannot-run",
-                exit_code=2,
-                summary="--models is required (comma-separated)",
+        return _emit_new_error(
+            args,
+            "--models is required (comma-separated)",
+            command_name="research new-comparison",
+        )
+    raw_set = getattr(args, "set", None)
+    if raw_set is not None and raw_set != "":
+        _setid_err, _setid_warn = _setid_length_guard(
+            args, raw_set, verb="aw research new-comparison"
+        )
+        if _setid_err:
+            return _emit_new_error(
+                args, _setid_err, command_name="research new-comparison"
             )
-            return get_renderer(ctx).emit(res, ctx)
-        print("error: --models is required (comma-separated)")
-        return 2
+        if _setid_warn:
+            print(f"note: {_setid_warn}")
     topic = [
         t.strip() for t in (getattr(args, "topic", None) or "").split(",") if t.strip()
     ]
-    files, err = plan_new_comparison(
-        research_root=root,
-        set_id=getattr(args, "set", "") or "",
-        slug=getattr(args, "slug", "") or "",
-        models=models,
-        summary=getattr(args, "summary", "") or "",
-        topic=topic,
-        date_str=getattr(args, "date", None),
-    )
-    if err:
-        from agent_workflows.renderers import get_renderer
-        from agent_workflows.result_types import CommandResult, select_output
+    apply = bool(getattr(args, "apply", False))
+    overwrite = bool(getattr(args, "overwrite", False))
 
-        ctx = select_output(args)
-        if ctx.is_agent or ctx.is_json:
-            res = CommandResult(
-                command="research new-comparison",
-                status="cannot-run",
-                exit_code=2,
-                summary=err,
-            )
-            return get_renderer(ctx).emit(res, ctx)
-        print(f"error: {err}")
-        return 2
-    return _emit_and_write(
-        files or [],
-        getattr(args, "apply", False),
-        getattr(args, "overwrite", False),
-        command_name="research new-comparison",
-        args=args,
-    )
+    def _plan_and_emit() -> int:
+        files, err = plan_new_comparison(
+            research_root=root,
+            set_id=getattr(args, "set", "") or "",
+            slug=getattr(args, "slug", "") or "",
+            models=models,
+            summary=getattr(args, "summary", "") or "",
+            topic=topic,
+            date_str=getattr(args, "date", None),
+        )
+        if err:
+            return _emit_new_error(args, err, command_name="research new-comparison")
+        return _emit_and_write(
+            files or [],
+            apply,
+            overwrite,
+            command_name="research new-comparison",
+            args=args,
+        )
+
+    if not apply:
+        return _plan_and_emit()
+
+    repo_root = _core.repo_root_of(root)
+    try:
+        with _core.artifact_allocation_lock(repo_root):
+            return _plan_and_emit()
+    except _core.ArtifactIdAllocationError as exc:
+        return _emit_new_error(args, str(exc), command_name="research new-comparison")

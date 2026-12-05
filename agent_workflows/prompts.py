@@ -47,7 +47,7 @@ import datetime as _dt
 import re
 import sys
 from pathlib import Path
-from typing import List, Optional
+from typing import Iterable, List, Optional, Tuple
 
 from agent_workflows import artifact_core as core
 from agent_workflows import artifact_meta as _meta
@@ -174,58 +174,52 @@ def _existing_id6s(root: Path) -> set:
 
 
 def _resolve_set_id(
-    repo_root: Path, *, explicit: Optional[str], slug: str, id6: str
-) -> "tuple":
+    repo_root: Path,
+    *,
+    explicit: Optional[str],
+    slug: str,
+    id6: Optional[str] = None,
+    forbidden_ids: Optional[Iterable[str]] = None,
+) -> Tuple[Optional[str], Optional[str]]:
     """Resolve the clustered name's SET slot. Returns ``(set_id, error)``; either may be None.
 
-    THREE RULES, IN ORDER, and the third exists because of a defect measured during execution:
-
-    1. an EXPLICIT ``--set`` wins, kebab-normalized, and is judged by the ONE shared setid-length
-       guard (``config.validate_setid_length_for_authoring``); over the maximum it is REFUSED, which
-       is the same answer every other `--set`-taking verb gives;
-    2. otherwise the SLUG is used, a singleton set of one, which is the rule
-       ``research_cmd.plan_new`` applies to a lone doc;
-    3. BUT A DERIVED SET ID IS NEVER A REFUSAL. Measured 2026-09-23: 15 of the 16 legacy prompt
-       slugs are LONGER than the 24-character setid maximum (the longest is 50), so rule 2 alone
-       would make `aw prompts new --slug <a-typical-prompt-slug>` exit 2 with a message about a flag
-       the caller never passed, and the plan requires the verb to stay usable with no new flag. So an
-       over-long derived set id falls back to the artifact's OWN id6, which is exactly what
-       ``specs.run_new`` does for a standalone spec (`set_id=id6`), is 6 characters by construction,
-       and therefore can never trip the guard. A long slug still lands in the SLUG slot, where no
-       length policy applies; only the SET slot is bounded.
-
-    The length WARNING (15-24) is returned to the caller for printing rather than swallowed, for
-    either an explicit or a derived token.
+    Enforces spec ``2aqq1c`` R2.1-R2.4:
+    1. When an explicit ``--set`` is supplied, validate the raw token through
+       ``config.validate_setid_for_authoring`` (letter-first mnemonic syntax, not an ``id10``, not
+       equal to ``id6`` or any issued repository artifact ID, length within policy).
+    2. When ``--set`` is omitted, derive a deterministic letter-first mnemonic (2 to 14 characters)
+       from ``slug`` via ``artifact_naming.derive_mnemonic_set_id(..., default="prompt")`` instead
+       of falling back to an artifact ID.
     """
 
     from agent_workflows import config as _config
 
-    explicit_token = (explicit or "").strip()
-    if explicit_token:
-        set_id = core.kebab(explicit_token)
-        if not set_id:
-            return (
-                None,
-                "--set must contain at least one alphanumeric character",
-            )
-        err, warn = _config.validate_setid_length_for_authoring(
-            repo_root, set_id, verb="aw prompts new"
+    if explicit is not None and explicit != "":
+        err, warn = _config.validate_setid_for_authoring(
+            repo_root,
+            explicit,
+            verb="aw prompts new",
+            own_id=id6,
+            forbidden_ids=forbidden_ids,
         )
         if err:
             return None, err
         if warn:
             sys.stderr.write(f"note: {warn}\n")
-        return set_id, None
+        return explicit, None
 
-    derived = core.kebab(slug)
-    err, warn = _config.validate_setid_length_for_authoring(
-        repo_root, derived, verb="aw prompts new"
+    pool: set = set(core.global_artifact_ids(repo_root))
+    if forbidden_ids is not None:
+        for item in forbidden_ids:
+            if isinstance(item, str) and item:
+                pool.add(item)
+    if id6:
+        pool.add(id6)
+    derived = _naming.derive_mnemonic_set_id(
+        slug,
+        default="prompt",
+        forbidden_ids=pool,
     )
-    if err:
-        # Rule 3: fall back to the id6 rather than refusing a call that passed no `--set`.
-        return id6, None
-    if warn:
-        sys.stderr.write(f"note: {warn}\n")
     return derived, None
 
 
@@ -347,36 +341,27 @@ def run_new(args) -> int:
         if stripped_summary:
             short_description = stripped_summary
 
+    # Validate explicit --set before scanning, locking, or allocating an artifact ID.
+    raw_set = getattr(args, "set", None)
+    explicit_set: Optional[str] = None
+    if raw_set is not None and raw_set != "":
+        resolved_explicit, set_err = _resolve_set_id(
+            repo_root, explicit=raw_set, slug=slug
+        )
+        if set_err:
+            prefix = "" if set_err.startswith("aw prompts new:") else "aw prompts new: "
+            return _refuse(f"{prefix}{set_err}")
+        explicit_set = resolved_explicit
+
     root = prompts_root(repo_root)
-    # IPD sk7ggr E-01: repository-wide mint, unioned with the prompts tree's own ids. Minted BEFORE
-    # the set id is resolved, because a derived set id may legitimately FALL BACK to this id6.
-    id6 = core.mint_id6(repo_root, _existing_id6s(root))
-
-    set_id, set_err = _resolve_set_id(
-        repo_root, explicit=getattr(args, "set", None), slug=slug, id6=id6
-    )
-    if set_err:
-        # The shared setid guard already prefixes the verb name; only an error raised HERE needs one,
-        # or the message reads `aw prompts new: aw prompts new: ...`.
-        prefix = "" if set_err.startswith("aw prompts new:") else "aw prompts new: "
-        return _refuse(f"{prefix}{set_err}")
-    assert set_id is not None
-
-    order = next_order_for_set(root, set_id)
-    filename = build_prompt_name(
-        date_compact=date_compact,
-        set_id=set_id,
-        order=order,
-        id6=id6,
-        slug=slug,
-    )
-    dest = root / PENDING_BUCKET / filename
+    existing_ids = _existing_id6s(root)
+    alloc_existing = set(existing_ids)
+    if explicit_set is not None:
+        alloc_existing.add(explicit_set)
 
     apply = bool(getattr(args, "apply", False))
-    fields = {
+    base_fields: dict = {
         "prompt_kind": kind,
-        "set": set_id,
-        "order": order,
         "status": status,
         "created_day": date_iso,
     }
@@ -389,9 +374,9 @@ def run_new(args) -> int:
         if raw_val is not None:
             text_val = str(raw_val).strip()
             if text_val:
-                fields[key] = text_val
+                base_fields[key] = text_val
     if short_description:
-        fields["short_description"] = short_description
+        base_fields["short_description"] = short_description
 
     base_ctx = _meta.legacy_context(repo_root)
     records_root = root.resolve().parent
@@ -406,10 +391,35 @@ def run_new(args) -> int:
             "repo_root": Path(repo_root).resolve(),
         },
     )()
-    rel_dest = dest.resolve().relative_to(records_root).as_posix()
-    try:
+
+    def _create(allocated_id: str) -> Tuple[Path, str, int, str]:
+        if explicit_set is not None:
+            resolved_set = explicit_set
+        else:
+            resolved_set, err_msg = _resolve_set_id(
+                repo_root,
+                explicit=None,
+                slug=slug,
+                id6=allocated_id,
+                forbidden_ids=existing_ids,
+            )
+            if err_msg or resolved_set is None:
+                raise ValueError(err_msg or "failed to derive mnemonic set id")
+        resolved_order = next_order_for_set(root, resolved_set)
+        filename = build_prompt_name(
+            date_compact=date_compact,
+            set_id=resolved_set,
+            order=resolved_order,
+            id6=allocated_id,
+            slug=slug,
+        )
+        dest_path = root / PENDING_BUCKET / filename
+        rel_dest = dest_path.resolve().relative_to(records_root).as_posix()
+        fields = dict(base_fields)
+        fields["set"] = resolved_set
+        fields["order"] = resolved_order
         preview = _meta.create(
-            id6,
+            allocated_id,
             "prompt",
             fields,
             "",
@@ -418,11 +428,34 @@ def run_new(args) -> int:
             project_context=create_ctx,
             actor={"tool": "aw prompts new"},
         )
+        return dest_path, resolved_set, resolved_order, str(preview["text"])
+
+    try:
+        id6, created = core.allocate_and_create(
+            repo_root,
+            _create,
+            existing=alloc_existing,
+            dry_run=not apply,
+        )
+        if not apply:
+            created = _create(id6)
     except ValueError as exc:
         msg = str(exc)
         prefix = "" if msg.startswith("aw prompts new:") else "aw prompts new: "
         return _refuse(f"{prefix}{msg}")
-    rendered = preview["text"]
+    except core.ArtifactIdAllocationError as exc:
+        sys.stderr.write(f"aw prompts new: {exc}\n")
+        if ctx.is_agent or ctx.is_json:
+            res = CommandResult(
+                command="prompts new",
+                status="cannot-run",
+                exit_code=2,
+                summary=str(exc),
+            )
+            return get_renderer(ctx).emit(res, ctx)
+        return 2
+
+    dest, set_id, order, rendered = created
 
     data = {
         "path": str(dest),

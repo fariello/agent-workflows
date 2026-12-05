@@ -474,7 +474,7 @@ def test_artifact_rename_to_id6_spec_walkthrough_prompt_and_idempotence(
     assert not legacy_spec.exists()
     spec_id6 = spec_res.targets[0].id6
     assert spec_id6
-    new_spec = specs_dir / f"20260701-{spec_id6}-01-{spec_id6}-legacy-spec.spec.md"
+    new_spec = specs_dir / f"20260701-legacy-spec-01-{spec_id6}-legacy-spec.spec.md"
     assert new_spec.is_file()
     new_spec_text = new_spec.read_text(encoding="utf-8")
     assert meta.read_mirror_id6(new_spec_text) == spec_id6
@@ -489,6 +489,7 @@ def test_artifact_rename_to_id6_spec_walkthrough_prompt_and_idempotence(
     spec_state = meta.read(spec_id6, project_context=meta.legacy_context(repo))
     assert spec_state.type == "spec"
     assert spec_state.status == "reviewed"
+    assert spec_state.set_id == "legacy-spec"
     assert spec_state.fields.get("author") == "reviewer"
 
     # Apply on dated bulleted walkthrough: creates type == "walkthrough" with NO status field
@@ -510,7 +511,7 @@ def test_artifact_rename_to_id6_spec_walkthrough_prompt_and_idempotence(
     assert wt_res.rc == 0, (wt_res, wt_out)
     assert "FILENAME ONLY" not in wt_out
     wt_id6 = wt_res.targets[0].id6
-    new_wt = wt_dir / f"20260821-{wt_id6}-01-{wt_id6}-probe-rescope.walkthrough.md"
+    new_wt = wt_dir / f"20260821-probe-rescope-01-{wt_id6}-probe-rescope.walkthrough.md"
     assert new_wt.is_file()
     new_wt_text = new_wt.read_text(encoding="utf-8")
     assert meta.read_mirror_id6(new_wt_text) == wt_id6
@@ -523,6 +524,7 @@ def test_artifact_rename_to_id6_spec_walkthrough_prompt_and_idempotence(
     wt_state = meta.read(wt_id6, project_context=meta.legacy_context(repo))
     assert wt_state.type == "walkthrough"
     assert wt_state.status is None
+    assert wt_state.set_id == "probe-rescope"
     assert "status" not in wt_state.fields
 
     # Bulletless walkthrough: prints FILENAME ONLY, renames filename-only, no body edit, no log
@@ -551,7 +553,7 @@ def test_artifact_rename_to_id6_spec_walkthrough_prompt_and_idempotence(
     assert bl_res.rc == 0, (bl_res, bl_out)
     assert "FILENAME ONLY" in bl_out
     bl_id6 = bl_res.targets[0].id6
-    new_bl = wt_dir / f"20260823-{bl_id6}-01-{bl_id6}-bulletless-notes.walkthrough.md"
+    new_bl = wt_dir / f"20260823-bulletless-01-{bl_id6}-bulletless-notes.walkthrough.md"
     assert new_bl.is_file()
     assert new_bl.read_text(encoding="utf-8") == bulletless_body
     assert not (repo / ".aw" / "records" / "meta" / f"{bl_id6}.jsonl").exists()
@@ -573,7 +575,7 @@ def test_artifact_rename_to_id6_spec_walkthrough_prompt_and_idempotence(
         )
     assert pr_res.rc == 0, (pr_res, buf.getvalue())
     pr_id6 = pr_res.targets[0].id6
-    new_pr = prompts_dir / f"20260701-{pr_id6}-01-{pr_id6}-legacy-ask.prompt.md"
+    new_pr = prompts_dir / f"20260701-legacy-ask-01-{pr_id6}-legacy-ask.prompt.md"
     assert new_pr.is_file()
     new_pr_text = new_pr.read_text(encoding="utf-8")
     assert meta.read_mirror_id6(new_pr_text) == pr_id6
@@ -583,6 +585,7 @@ def test_artifact_rename_to_id6_spec_walkthrough_prompt_and_idempotence(
     pr_state = meta.read(pr_id6, project_context=meta.legacy_context(repo))
     assert pr_state.type == "prompt"
     assert pr_state.status == "pending"
+    assert pr_state.set_id == "legacy-ask"
 
     # Commentless prompt: filename-only, body untouched, no log created
     buf = io.StringIO()
@@ -602,7 +605,7 @@ def test_artifact_rename_to_id6_spec_walkthrough_prompt_and_idempotence(
     assert cp_res.rc == 0, (cp_res, buf.getvalue())
     assert "FILENAME ONLY" in buf.getvalue()
     cp_id6 = cp_res.targets[0].id6
-    new_cp = prompts_dir / f"20260701-{cp_id6}-01-{cp_id6}-bare-ask.prompt.md"
+    new_cp = prompts_dir / f"20260701-bare-ask-01-{cp_id6}-bare-ask.prompt.md"
     assert new_cp.read_text(encoding="utf-8") == commentless_body
     assert not (repo / ".aw" / "records" / "meta" / f"{cp_id6}.jsonl").exists()
 

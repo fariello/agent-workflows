@@ -279,7 +279,8 @@ class TestToId6Rename(_RepoTestCase):
         )
         self.assertEqual(st.id6, id6)
         self.assertEqual(st.type, "spec")
-        self.assertRegex(new.name, rf"^20260701-{id6}-01-{id6}-legacy\.spec\.md$")
+        self.assertEqual(st.set_id, "legacy")
+        self.assertRegex(new.name, rf"^20260701-legacy-01-{id6}-legacy\.spec\.md$")
         # both the bare-filename citation and the full-path citation were rewritten
         cite_text = citer.read_text(encoding="utf-8")
         self.assertNotIn("20260701-1200-01-legacy.spec.md", cite_text)
@@ -366,13 +367,14 @@ class TestToId6DatedLegacyNames(_RepoTestCase):
         assert id6 is not None
         self.assertEqual(
             new.name,
-            f"20260821-{id6}-01-{id6}-probe-rescope-walkthrough.walkthrough.md",
+            f"20260821-probe-rescope-01-{id6}-probe-rescope-walkthrough.walkthrough.md",
         )
         st = artifact_meta.read(
             id6, project_context=artifact_meta.legacy_context(self.tmp)
         )
         self.assertEqual(st.id6, id6)
         self.assertEqual(st.type, "walkthrough")
+        self.assertEqual(st.set_id, "probe-rescope")
 
     def test_bulletless_file_is_renamed_but_gets_no_id_in_its_body(self):
         body = "# Decision log\n\nAuthor: a\nDate: 2026-08-23\n\n## Decisions\n\nx\n"
@@ -389,7 +391,8 @@ class TestToId6DatedLegacyNames(_RepoTestCase):
         self.assertEqual(rc, 0, out)
         (new,) = list(self.wt.glob("*.md"))
         self.assertRegex(
-            new.name, r"^20260823-([0-9a-z]{6})-01-\1-probe-decisions\.walkthrough\.md$"
+            new.name,
+            r"^20260823-probe-01-([0-9a-z]{6})-probe-decisions\.walkthrough\.md$",
         )
         self.assertEqual(new.read_text(encoding="utf-8"), body)
 
@@ -440,13 +443,14 @@ class TestToId6DatedLegacyNames(_RepoTestCase):
         id6 = artifact_meta.read_mirror_id6(text)
         self.assertIsNotNone(id6, text)
         assert id6 is not None
-        self.assertEqual(new.name, f"20260701-{id6}-01-{id6}-bullet.spec.md")
+        self.assertEqual(new.name, f"20260701-bullet-01-{id6}-bullet.spec.md")
         self.assertIn(f"id: {id6}\nstatus: draft\n", text)
         state = artifact_meta.read(
             id6, project_context=artifact_meta.legacy_context(self.tmp)
         )
         self.assertEqual(state.id6, id6)
         self.assertEqual(state.status, "draft")
+        self.assertEqual(state.set_id, "bullet")
 
 
 class TestPinnedPermalinksAreNeverRewritten(unittest.TestCase):

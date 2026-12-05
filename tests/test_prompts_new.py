@@ -107,7 +107,7 @@ class TestDryRunDefault(_PromptsRepoTestCase):
         # by pattern rather than pinned literally, because the id6 is minted and so is not predictable.
         self.assertRegex(
             out,
-            r"20260830-token-compression-01-[0-9a-z]{6}-token-compression\.prompt\.md",
+            r"20260830-token-01-[0-9a-z]{6}-token-compression\.prompt\.md",
             out,
         )
         self.assertNotIn("20260830-0930-01-token-compression.prompt.md", out)
@@ -141,8 +141,8 @@ class TestApplyWritesConformingFile(_PromptsRepoTestCase):
         self.assertEqual(rc, 0, out)
         path, m = self._one_pending()
         self.assertEqual(m.group("date"), "20260830")
-        # No `--set`: the slug becomes a singleton set id.
-        self.assertEqual(m.group("set"), "token-compression")
+        # No `--set`: a letter-first mnemonic <= 14 chars is derived from the slug (spec 2aqq1c R2.4).
+        self.assertEqual(m.group("set"), "token")
         self.assertEqual(m.group("nn"), "01")
         self.assertEqual(m.group("slug"), "token-compression")
         self.assertRegex(m.group("id6"), r"\A[0-9a-z]{6}\Z")
@@ -178,12 +178,13 @@ class TestApplyWritesConformingFile(_PromptsRepoTestCase):
     def test_an_over_long_derived_set_id_falls_back_to_the_id6_instead_of_refusing(
         self,
     ):
-        """ubac5n E-01: a long SLUG must not make a `--set`-less call exit 2.
+        """spec 2aqq1c R2.4: a long SLUG without `--set` derives a <= 14-char letter-first mnemonic.
 
         Measured at execution: 15 of the 16 legacy prompt slugs exceed the 24-character setid maximum,
         so deriving the set id from the slug UNCONDITIONALLY would refuse the typical invocation with a
-        message about a flag the caller never passed. The fallback is the artifact's own id6, which is
-        what `specs.run_new` does for a standalone spec and is 6 characters by construction.
+        message about a flag the caller never passed. Spec 2aqq1c R2.4 replaces the old `set == id6`
+        fallback with deterministic letter-first mnemonic derivation (`<= 14` chars, never `id6`),
+        while keeping the full long slug in the SLUG slot.
         """
 
         long_slug = "plain-language-reporting-instructions"  # 37 chars
@@ -193,7 +194,9 @@ class TestApplyWritesConformingFile(_PromptsRepoTestCase):
         )
         self.assertEqual(rc, 0, out)
         _path, m = self._one_pending()
-        self.assertEqual(m.group("set"), m.group("id6"))
+        self.assertEqual(m.group("set"), "plain-language")
+        self.assertLessEqual(len(m.group("set")), 14)
+        self.assertNotEqual(m.group("set"), m.group("id6"))
         # The long slug still lands in the SLUG slot, where no length policy applies.
         self.assertEqual(m.group("slug"), long_slug)
 
@@ -286,7 +289,7 @@ class TestApplyWritesConformingFile(_PromptsRepoTestCase):
         assert_field(path, "id", m.group("id6"))
         assert_field(path, "status", "pending")
         assert_field(path, "prompt_kind", "research")
-        assert_field(path, "set", "token-compression")
+        assert_field(path, "set", "token")
         assert_field(path, "author", "opencode (provider/model)")
         assert_field(path, "targets", "GPT-5.6")
         assert_field(path, "concerns", "prompt staging is untooled")
