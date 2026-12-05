@@ -86,6 +86,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
+from agent_workflows import artifact_core as _core
 from agent_workflows.run_analytics_config import (
     MAX_ACCELERATOR_OUTPUT_BYTES,
     MAX_PROBE_SECONDS,
@@ -276,10 +277,10 @@ _SHAPED_ID_KEYS: dict[str, re.Pattern[str]] = {
     #: optional trailing numeric ``-N`` collision suffix that :func:`runner_shared.mint_run_dir`
     #: appends on collision.
     "run_id": re.compile(r"^run-\d{8}T\d{6}Z-\d+(?:-\d+)?$"),
-    #: This package's stable 6-character artifact handle.
-    "ipd_id6": re.compile(r"^[a-z0-9]{6}$"),
-    #: A Set id: lowercase alphanumeric, no separator, as `aw ipd scaffold` derives it.
-    "set_id": re.compile(r"^[a-z0-9]{2,32}$"),
+    #: This package's stable artifact handle: canonical ``MNCuVCu-CuVCuMN`` or legacy 6-character id6.
+    "ipd_id6": re.compile(rf"\A{_core.ARTIFACT_ID_PATTERN}\Z", re.ASCII),
+    #: A Set id: lowercase ASCII alphanumeric, with optional single internal hyphens.
+    "set_id": re.compile(r"\A[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9])){1,31}\Z", re.ASCII),
     #: One execution's correlation id. Minted by the caller, so it is the loosest of these, but
     #: still refuses a dot (hence a hostname or an IPv4 address), a slash, and a colon.
     "execution_id": re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"),

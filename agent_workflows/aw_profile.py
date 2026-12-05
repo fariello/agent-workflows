@@ -45,6 +45,7 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from agent_workflows import artifact_core as _core
 from agent_workflows import platform_lock
 from agent_workflows import term as _term_mod
 from agent_workflows.run_analytics import (
@@ -159,7 +160,8 @@ _CMD_FAMILY_RE = re.compile(r"^[A-Za-z0-9_.+-]+(?: [a-z][a-z0-9-]*){0,2}$")
 _BATCH_LABEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 _STAMP_RE = re.compile(r"(\d{8})T(\d{6})")
 _ATTEMPT_FILE_RE = re.compile(
-    r"^(?:\d+-)?([a-z0-9]{6})-attempt-(\d+)(?:-(.+))?\.jsonl$", re.I
+    rf"\A(?:\d+-)?({_core.ARTIFACT_ID_PATTERN})-attempt-(\d+)(?:-(.+))?\.jsonl\Z",
+    re.I | re.ASCII,
 )
 _DRIVE_PATH_RE = re.compile(r"^[A-Za-z]:[/\\]")
 

@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from agent_workflows import agent_schema as _agent_schema
+from agent_workflows import artifact_core as _core
 from agent_workflows._cli_vocab import RUNS_VIEWER_LEAF_NAMES as RUNS_VIEWER_LEAF_NAMES
 from agent_workflows import artifact_naming as _naming
 from agent_workflows import platform_lock
@@ -2062,7 +2063,10 @@ def format_step_line(
     return f"- {lead}{status_padded}  {type_prefix}{stem_padded}{badge_txt}{disp_txt}"
 
 
-_SHORT_STEM_RE = re.compile(r"^([a-z0-9-]+?)-([0-9a-z]{6})$")
+_SHORT_STEM_RE = re.compile(
+    rf"\A([a-z0-9-]+?)-({_core.ARTIFACT_ID_PATTERN})\Z",
+    re.ASCII,
+)
 _FACET_STRIP_RE = re.compile(r"(\.[a-z0-9-]+)*\.md$")
 
 

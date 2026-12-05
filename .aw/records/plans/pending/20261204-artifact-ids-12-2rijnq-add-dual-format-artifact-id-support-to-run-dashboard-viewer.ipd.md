@@ -25,35 +25,35 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Dual-format observability readers
 
-- [ ] E-01 Update artifact-ID filename and retry-key regexes in `agent_workflows/run_dashboard.py` and `agent_workflows/run_viewer.py` (spec `2aqq1c` R1, R4.3, R5.1-R5.3, AC-1):
+- [x] E-01 Update artifact-ID filename and retry-key regexes in `agent_workflows/run_dashboard.py` and `agent_workflows/run_viewer.py` (spec `2aqq1c` R1, R4.3, R5.1-R5.3, AC-1):
   - None of the four production modules imports `artifact_core` directly today (`run_analytics_telemetry.py` does not load it at all), so add `from agent_workflows import artifact_core as _core` to each module touched in E-01 and E-02 before using `_core.ARTIFACT_ID_PATTERN`. Spec `2aqq1c` R1 requires importing the one definition rather than copying the pattern literal. Keep every existing named capture group (`id6`, `pos`, `vpre`, `att`, `role`, `n`), because callers read them by name and spec `2aqq1c` R1 keeps `id6` as the compatibility name.
   - `agent_workflows/run_dashboard.py`: update `_SESSION_NAME_RE` (the session attempt-filename regex, pattern on line 732, read by `collect_rows`) and `_RETRY_KEY_RE` (line 1109, read by `_attach_redo_counts`) to embed `_core.ARTIFACT_ID_PATTERN` anchored with `\A...\Z` and `re.ASCII` so `01-43bim-tox82-attempt-1.jsonl` and `43bim-tox82:attempt-2` parse identically to `01-99mu2h-attempt-1.jsonl` and `99mu2h:attempt-2`. Keys of other shapes, such as `99mu2h:verify-attempt-2` (minted by `runner_shared.verification_retry_idempotency_key`), must stay unmatched, as they are today.
   - `agent_workflows/run_viewer.py`: update `_SHORT_STEM_RE` (line 2033) to embed `artifact_core.ARTIFACT_ID_PATTERN` (`rf"\A([a-z0-9-]+?)-({_core.ARTIFACT_ID_PATTERN})\Z"`, `re.ASCII`) so `<set>-43bim-tox82` and `<set>-99mu2h` both extract their exact `(set, id)` pair without splitting `43bim-tox82` across its internal hyphen.
   - Depends on: none
   - Expected outcome: `run_dashboard` and `run_viewer` parse `43bim-tox82` and legacy `id6` attempt artifacts, retry keys, and short stems cleanly.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Update telemetry validation and profiler log matching in `agent_workflows/run_analytics_telemetry.py` and `agent_workflows/aw_profile.py` (spec `2aqq1c` R1, R2.1, R5.1-R5.3, AC-1, AC-2):
+- [x] E-02 Update telemetry validation and profiler log matching in `agent_workflows/run_analytics_telemetry.py` and `agent_workflows/aw_profile.py` (spec `2aqq1c` R1, R2.1, R5.1-R5.3, AC-1, AC-2):
   - `agent_workflows/run_analytics_telemetry.py`: in `_SHAPED_ID_KEYS`, update the `"ipd_id6"` shape (line 280) from `re.compile(r"^[a-z0-9]{6}$")` to `re.compile(rf"\A{_core.ARTIFACT_ID_PATTERN}\Z", re.ASCII)`, closing the trailing-newline `$` gap while keeping the compatibility field name `ipd_id6`, and update its `#:` comment ("stable 6-character artifact handle") to name both forms. This matters at runtime: `runner_shared.telemetry_safe_context` drops any field the schema refuses, so without this change every `43bim-tox82` item would silently lose its `ipd_id6` correlation once such IDs are issued.
   - `agent_workflows/run_analytics_telemetry.py`: in the same table, update the `"set_id"` shape (line 282) from `re.compile(r"^[a-z0-9]{2,32}$")` to `re.compile(r"\A[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9])){1,31}\Z", re.ASCII)`, and update its `#:` comment to say single internal hyphens are allowed. Reason: the current shape refuses every hyphenated Set id, including this Set's own `artifact-ids` and every mnemonic Set id that spec `2aqq1c` R2.1 makes the norm, so `telemetry_safe_context` drops `set_id` for those runs. The new shape still refuses a dot (hostname, IPv4 address), slash (path), colon (network address), underscore (`ses_` session id), whitespace, uppercase, and a trailing newline, which keeps the privacy property the table's own comment states.
   - `agent_workflows/aw_profile.py`: update `_ATTEMPT_FILE_RE` (pattern on line 162, read by `_infer_role_from_filename`) to `re.compile(rf"\A(?:\d+-)?({_core.ARTIFACT_ID_PATTERN})-attempt-(\d+)(?:-(.+))?\.jsonl\Z", re.I | re.ASCII)`. Keep `re.I` and the existing `.lower()` on the captured ID, so the profiler keeps its current tolerant reading of attempt filenames and always yields a lowercase canonical ID; adding `re.ASCII` stops `re.I` from matching non-ASCII lookalikes such as the Kelvin sign `U+212A` for `k`.
   - Depends on: E-01
   - Expected outcome: Telemetry validation accepts `ipd_id6 = "43bim-tox82"` and legacy `id6` while rejecting invalid/newline-bearing IDs, accepts `set_id = "artifact-ids"` while still refusing path, address, hostname, and session-id shapes, and `aw_profile` parses `01-43bim-tox82-attempt-1.jsonl` cleanly.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Add behavioral core tests in `tests/test_artifact_id_observability_readers.py` (`pytestmark = pytest.mark.core`, fast in-process, zero `inspect`/`ast` checks per `GUIDING_PRINCIPLES.md` P16) covering `43bim-tox82` and legacy `id6` (spec `2aqq1c` R1, R2.1, R4.3, R5.1-R5.3, AC-1, AC-2). Drive each module through the function that reads the regex, not the regex object alone, so the test proves the observable result:
+- [x] E-03 Add behavioral core tests in `tests/test_artifact_id_observability_readers.py` (`pytestmark = pytest.mark.core`, fast in-process, zero `inspect`/`ast` checks per `GUIDING_PRINCIPLES.md` P16) covering `43bim-tox82` and legacy `id6` (spec `2aqq1c` R1, R2.1, R4.3, R5.1-R5.3, AC-1, AC-2). Drive each module through the function that reads the regex, not the regex object alone, so the test proves the observable result:
   - `run_dashboard`: `collect_rows` (or the smallest public reader over a temporary run directory) yields `id6 == "43bim-tox82"` for session file `01-43bim-tox82-attempt-1.jsonl` and `99mu2h` for `01-99mu2h-attempt-1.jsonl`; `_attach_redo_counts` counts a `43bim-tox82:attempt-2` retry key and ignores `43bim-tox82:verify-attempt-2`.
   - `run_viewer.extract_identity_parts`: the short stems `artifact-ids-43bim-tox82` and `artifact-ids-99mu2h` yield set `artifact-ids` with IDs `43bim-tox82` and `99mu2h`; `artifact-ids-43bimtox82` is not read as an ID.
   - `run_analytics_telemetry.validate_event`: accepts `ipd_id6` values `43bim-tox82` and `99mu2h`; refuses `43BIM-TOX82`, `03bim-tox82`, `43lim-tox82`, `43bimtox82`, and `99mu2h\n`; accepts `set_id` values `artifact-ids` and `runanalytics`; refuses `set_id` values `a--b`, `-ab`, `10.0.0.5`, `ses_9f3a`, `a/b`, `a:b`, `Artifact`, and `artifact-ids\n`.
   - `aw_profile._infer_role_from_filename`: `01-43bim-tox82-attempt-1.jsonl` yields `("43bim-tox82", 1, "main")`, `01-43BIM-TOX82-attempt-2-verify.jsonl` yields `("43bim-tox82", 2, "verify")`, and a name carrying a trailing newline or the Kelvin sign `U+212A` yields `(None, None, "other")`.
   - Depends on: E-02
   - Expected outcome: All tests in `tests/test_artifact_id_observability_readers.py` pass deterministically under the `core` tier.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Run static, leak, targeted pytest, and full core-suite verification across the declared work `scope_paths`: `ruff check` and `ruff format --check` on the 5 work files, `python3 -m mypy agent_workflows`, `aw check-local-leaks`, the targeted pytest suite in `## Required tests / validation`, and bare `python3 -m pytest` (spec `2aqq1c` AC-1, AC-2).
+- [x] E-04 Run static, leak, targeted pytest, and full core-suite verification across the declared work `scope_paths`: `ruff check` and `ruff format --check` on the 5 work files, `python3 -m mypy agent_workflows`, `aw check-local-leaks`, the targeted pytest suite in `## Required tests / validation`, and bare `python3 -m pytest` (spec `2aqq1c` AC-1, AC-2).
   - Depends on: E-03
   - Expected outcome: Static checks, leak checks, targeted observability tests, and the core pytest suite pass cleanly.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -113,25 +113,62 @@ None blocking.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result (which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste passing output from `python3 -m pytest -v tests/test_run_dashboard.py tests/test_run_viewer.py` plus test nodes in `tests/test_artifact_id_observability_readers.py` proving `run_dashboard` session-file and retry-key parsing (including `verify-attempt` keys staying unmatched) and `run_viewer.extract_identity_parts` short stems accept `43bim-tox82` and legacy `id6`, plus the passing summary line of `python3 -m pytest -v tests/test_one_filename_parser.py` (spec `2aqq1c` R1, R4.3, R5.1-R5.3, AC-1).
   - Observed evidence:
-  - Result: pending
+    ```text
+    python3 -m pytest -v tests/test_run_dashboard.py tests/test_run_viewer.py -> 88 passed in 3.19s
+    python3 -m pytest -v tests/test_one_filename_parser.py -> 9 passed in 2.68s
+    tests/test_artifact_id_observability_readers.py::TestRunDashboardDualFormat::test_collect_rows_parses_id10_and_legacy_id6_session_filenames PASSED
+    tests/test_artifact_id_observability_readers.py::TestRunDashboardDualFormat::test_collect_rows_rejects_malformed_session_filenames (4 cases) PASSED
+    tests/test_artifact_id_observability_readers.py::TestRunDashboardDualFormat::test_session_name_regex_rejects_trailing_newline PASSED
+    tests/test_artifact_id_observability_readers.py::TestRunDashboardDualFormat::test_attach_redo_counts_routes_attempt_retry_key_for_both_id_formats (43bim-tox82, 99mu2h) PASSED
+    tests/test_artifact_id_observability_readers.py::TestRunDashboardDualFormat::test_attach_redo_counts_leaves_verify_and_malformed_retry_keys_unmatched (4 cases including verify-attempt-2) PASSED
+    tests/test_artifact_id_observability_readers.py::TestRunViewerShortStems::test_extract_identity_parts_parses_dual_format_short_stems (4 cases including artifact-ids-43bim-tox82, artifact-ids-99mu2h) PASSED
+    tests/test_artifact_id_observability_readers.py::TestRunViewerShortStems::test_extract_identity_parts_does_not_parse_malformed_short_stems_as_ids (7 cases including artifact-ids-43bimtox82) PASSED
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste passing output from `python3 -m pytest -v tests/test_run_analytics_telemetry.py tests/test_aw_profile.py` plus test nodes in `tests/test_artifact_id_observability_readers.py` proving `run_analytics_telemetry.validate_event` (`ipd_id6` dual-format; `set_id` accepting `artifact-ids` and refusing path, address, hostname, session-id, uppercase, and newline shapes) and `aw_profile._infer_role_from_filename` (lowercase canonical ID from an uppercase filename, Kelvin sign and newline refused) behave as stated in E-03, plus the passing summary line of `python3 -m pytest -v tests/test_run_id_collision.py` (spec `2aqq1c` R1, R2.1, R5.1-R5.3, AC-1, AC-2).
   - Observed evidence:
-  - Result: pending
+    ```text
+    python3 -m pytest -v tests/test_run_analytics_telemetry.py tests/test_aw_profile.py -> 76 passed in 2.31s
+    python3 -m pytest -v tests/test_run_id_collision.py -> 7 passed in 1.96s
+    tests/test_artifact_id_observability_readers.py::TestRunAnalyticsTelemetryValidation::test_validate_event_accepts_dual_format_ipd_id6 (3 cases) PASSED
+    tests/test_artifact_id_observability_readers.py::TestRunAnalyticsTelemetryValidation::test_validate_event_refuses_invalid_ipd_id6 (8 cases) PASSED
+    tests/test_artifact_id_observability_readers.py::TestRunAnalyticsTelemetryValidation::test_validate_event_accepts_alphanumeric_and_hyphenated_set_id (6 cases including artifact-ids, runanalytics) PASSED
+    tests/test_artifact_id_observability_readers.py::TestRunAnalyticsTelemetryValidation::test_validate_event_refuses_unsafe_or_malformed_set_id (12 cases including a--b, -ab, 10.0.0.5, ses_9f3a, a/b, a:b, Artifact, artifact-ids\n) PASSED
+    tests/test_artifact_id_observability_readers.py::TestRunAnalyticsTelemetryValidation::test_telemetry_safe_context_preserves_id10_and_hyphenated_set_id PASSED
+    tests/test_artifact_id_observability_readers.py::TestAwProfileAttemptFilenameMatching::test_infer_role_from_filename_accepts_dual_format_ids (5 cases including 01-43bim-tox82-attempt-1.jsonl, 01-43BIM-TOX82-attempt-2-verify.jsonl) PASSED
+    tests/test_artifact_id_observability_readers.py::TestAwProfileAttemptFilenameMatching::test_infer_role_from_filename_rejects_newline_kelvin_and_invalid_ids (7 cases including trailing newline and Kelvin sign U+212A) PASSED
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste `python3 -m pytest -v tests/test_artifact_id_observability_readers.py` showing every test node PASSED (0 failed) under `@pytest.mark.core` (spec `2aqq1c` AC-1, AC-2), and `rg -n "^(import|from) (inspect|ast)\b" tests/test_artifact_id_observability_readers.py` returning exit 1.
   - Observed evidence:
-  - Result: pending
+    ```text
+    python3 -m pytest -vv tests/test_artifact_id_observability_readers.py -> 6 workers [65 items] -> 65 passed in 1.68s (all 65 nodes PASSED under pytestmark = pytest.mark.core; 0 failed; 0 unlisted slow tests)
+    rg -n "^(import|from) (inspect|ast)\b" tests/test_artifact_id_observability_readers.py -> rg_exit=1 (no matches)
+    ```
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste passing output of `ruff check` and `ruff format --check` on all 5 work files, `python3 -m mypy agent_workflows`, `aw check-local-leaks`, the targeted pytest pass, and the summary line of bare `python3 -m pytest` (spec `2aqq1c` AC-1, AC-2).
   - Observed evidence:
-  - Result: pending
+    ```text
+    pre-commit run ruff --files agent_workflows/run_dashboard.py agent_workflows/run_viewer.py agent_workflows/run_analytics_telemetry.py agent_workflows/aw_profile.py tests/test_artifact_id_observability_readers.py -> ruff: Passed
+    pre-commit run ruff-format --files agent_workflows/run_dashboard.py agent_workflows/run_viewer.py agent_workflows/run_analytics_telemetry.py agent_workflows/aw_profile.py tests/test_artifact_id_observability_readers.py -> ruff-format: Passed
+    ruff check --isolated --select E4,E7,E9,F agent_workflows/run_dashboard.py agent_workflows/run_viewer.py agent_workflows/run_analytics_telemetry.py agent_workflows/aw_profile.py tests/test_artifact_id_observability_readers.py -> All checks passed!
+    ruff check tests/test_artifact_id_observability_readers.py -> All checks passed!
+    ruff format --check tests/test_artifact_id_observability_readers.py -> 1 file already formatted
+    python3 -m mypy agent_workflows -> Success: no issues found in 236 source files
+    aw check-local-leaks -> No local leaks found. 11334 files checked.
+    python3 -m pytest -v tests/test_artifact_id_observability_readers.py tests/test_run_dashboard.py tests/test_run_viewer.py tests/test_run_analytics_telemetry.py tests/test_aw_profile.py tests/test_one_filename_parser.py tests/test_run_id_collision.py -> 245 passed in 4.60s
+    aw suite (bare core pytest) -> 3760 passed, 1 skipped, 11 warnings in 73.61s (0:01:13)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 

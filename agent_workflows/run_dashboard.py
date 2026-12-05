@@ -36,6 +36,7 @@ import re
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Sequence
 
+from agent_workflows import artifact_core as _core
 from agent_workflows import model_names
 from agent_workflows.run_analytics_schema import resolve_attempt_model
 from agent_workflows.runner_shared import canonical_terminal_status
@@ -729,7 +730,8 @@ def _default_cache_path(repo: Path | str | None) -> Path | None:
 # --- rows ------------------------------------------------------------------------------------------
 
 _SESSION_NAME_RE = re.compile(
-    r"^(?P<pos>\d+)-(?P<id6>[a-z0-9]{6})-(?:(?P<vpre>verify)-)?attempt-(?P<att>\d+)(?:-(?P<role>[a-z][a-z0-9-]*))?\.jsonl$"
+    rf"\A(?P<pos>\d+)-(?P<id6>{_core.ARTIFACT_ID_PATTERN})-(?:(?P<vpre>verify)-)?attempt-(?P<att>\d+)(?:-(?P<role>[a-z][a-z0-9-]*))?\.jsonl\Z",
+    re.ASCII,
 )
 
 _SUCCESS = {"executed", "reviewed", "approved", "substantially-complete"}
@@ -1106,7 +1108,10 @@ def normalize_read_path(path: str, repo: Path | str | None) -> str:
     return "(outside)/" + "/".join(tail)
 
 
-_RETRY_KEY_RE = re.compile(r"^(?P<id6>[a-z0-9]{6}):attempt-(?P<n>\d+)$")
+_RETRY_KEY_RE = re.compile(
+    rf"\A(?P<id6>{_core.ARTIFACT_ID_PATTERN}):attempt-(?P<n>\d+)\Z",
+    re.ASCII,
+)
 _REFUSAL_EVENTS = (
     "ipd-finalize-refused",
     "ipd-begin-refused",
