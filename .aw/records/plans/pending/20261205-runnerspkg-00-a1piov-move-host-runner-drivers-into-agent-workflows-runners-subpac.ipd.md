@@ -1,6 +1,6 @@
 ---
 id: a1piov
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/a1piov.jsonl; use `aw show a1piov`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Move host runner drivers into agent_workflows/runners subpackage with runner parity
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Coordinate backlog item `h8nr6q` (`Move host runner drivers into agent_workflows/runners/<host>.py subpackage`) across two sequential child plans so that: (1) `agent_workflows/oc_runipd.py` and `agent_workflows/agy_runipd.py` move into `agent_workflows/runners/{oc,agy}.py` with immediate removal of the legacy root modules, and (2) the remaining unique capabilities of `agent_workflows/agy_run.py` (`--add-dir`, same-session Turn-2 prompt audit, and Antigravity's benign `write_to_file` rejection downgrade) are ported for runner parity before removing `agent_workflows/agy_run.py` and its legacy wrappers. This Set lands before Set `kirorunner` (`wt8vnk`..`gct15n`) so Kiro lands directly at `agent_workflows/runners/kiro.py`.
+Coordinate backlog item `h8nr6q` (`Move host runner drivers into agent_workflows/runners/<host>.py subpackage`) across two sequential child Implementation Plan Documents (IPDs) so that: (1) `agent_workflows/oc_runipd.py` and `agent_workflows/agy_runipd.py` move into `agent_workflows/runners/{oc,agy}.py` with immediate removal of the legacy root modules, and (2) the remaining unique capabilities of `agent_workflows/agy_run.py` (`--add-dir`, same-session Turn-2 prompt audit, and Antigravity's benign `write_to_file` rejection downgrade) are ported for runner parity before removing `agent_workflows/agy_run.py` and its legacy wrappers. This Set lands before downstream Set `kirorunner` (`wt8vnk`, `rgyb50`, `j3qvfz`, `gct15n`) so Kiro lands directly at `agent_workflows/runners/kiro.py`.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -19,19 +19,19 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - [ ] E-01 CONFIRM 4y1cs3 REACHED executed
   - Depends on: none
-  - Expected outcome: Child `4y1cs3` moves `agent_workflows/oc_runipd.py` and `agent_workflows/agy_runipd.py` into `agent_workflows/runners/oc.py` and `agent_workflows/runners/agy.py`, deletes both legacy root modules without compatibility shims, updates all internal imports, analytics/viewer/profile/reachability registrations, and tests, and proves the built wheel imports both modules cleanly.
+  - Expected outcome: Child `4y1cs3` creates a lightweight, import-free `agent_workflows/runners/__init__.py`, moves `agent_workflows/oc_runipd.py` and `agent_workflows/agy_runipd.py` into `agent_workflows/runners/oc.py` and `agent_workflows/runners/agy.py`, deletes both legacy root modules without compatibility shims, updates all internal imports, analytics/viewer/profile/reachability registrations, tool scanners, active docs, and tests, and proves a freshly built wheel imports both modules cleanly outside the repository checkout.
   - Execution state: pending
 - [ ] E-02 CONFIRM 468le0 REACHED executed
   - Depends on: E-01
-  - Expected outcome: Child `468le0` packages the prompt-audit templates in `agent_workflows/data/`, ports repeatable `--add-dir` and Turn-2 prompt audit (`--audit` and `--verify-only`) across `agent_workflows/runner_shared.py`, `agent_workflows/runners/agy.py`, and `agent_workflows/runners/oc.py`, ports Antigravity's `_is_sandboxed_repo_write_rejection` downgrade into `agent_workflows/runners/agy.py`, removes `agent_workflows/agy_run.py`, `aw agy exec`, `tools/agy_run.py`, `tools/antigravity_execute_ipd.py`, and `tools/awphysical/agy-*.md`, updates `agent_workflows/compat_migration.py`, and validates the whole Set.
+  - Expected outcome: Child `468le0` packages the host-neutral, project-agnostic prompt-audit template (`agent_workflows/data/prompt-audit.md`), ports repeatable `--add-dir` and shared Turn-2 prompt audit (`--audit` and `--verify-only`) across `agent_workflows/runner_shared.py`, `agent_workflows/runners/agy.py`, `agent_workflows/runners/oc.py`, and `agent_workflows/lane_containment.py`, ports Antigravity's `agent_workflows/agy_run.py::_is_sandboxed_repo_write_rejection` downgrade (with fail-closed exit-0 terminal result classification) into `agent_workflows/runners/agy.py::run_agy_turn`, removes `agent_workflows/agy_run.py`, the `aw agy exec` command-line interface (CLI) subcommand, `tools/agy_run.py`, `tools/antigravity_execute_ipd.py`, and `tools/awphysical/agy-*.md`, updates `agent_workflows/command_surface.py` and `agent_workflows/compat_migration.py`, and validates the whole Set.
   - Execution state: pending
 
 ## Child IPDs, sequence, and dependencies
 
 | Order | Id | File | What it does | Depends on |
 |---|---|---|---|---|
-| 01 | `4y1cs3` | `20261205-runnerspkg-01-4y1cs3-move-oc-runipd-and-agy-runipd-into-agent-workflows-runners-s.ipd.md` | Moves `oc_runipd.py` and `agy_runipd.py` to `agent_workflows/runners/{oc,agy}.py`, deletes legacy root files, updates all imports and observability/reachability wiring, and verifies wheel packaging. | none |
-| 02 | `468le0` | `20261205-runnerspkg-02-468le0-port-agy-run-capabilities-across-runners-and-remove-legacy-a.ipd.md` | Ports `--add-dir`, shared Turn-2 prompt audit, and Antigravity `write_to_file` downgrade for runner parity, removes `agent_workflows/agy_run.py` and legacy wrappers, and runs whole-Set validation. | 01 |
+| 01 | `4y1cs3` | `20261205-runnerspkg-01-4y1cs3-move-oc-runipd-and-agy-runipd-into-agent-workflows-runners-s.ipd.md` | Moves `oc_runipd.py` and `agy_runipd.py` to `agent_workflows/runners/{oc,agy}.py`, deletes legacy root files, updates all imports, observability/reachability wiring, tools, and tests, and verifies out-of-checkout wheel packaging. | none |
+| 02 | `468le0` | `20261205-runnerspkg-02-468le0-port-agy-run-capabilities-across-runners-and-remove-legacy-a.ipd.md` | Ports `--add-dir`, shared Turn-2 prompt audit, and Antigravity `write_to_file` downgrade for runner parity, removes `agent_workflows/agy_run.py` and legacy wrappers, updates `command_surface.py`/`compat_migration.py`, and runs whole-Set validation. | 01 |
 
 ```mermaid
 flowchart LR
@@ -42,21 +42,21 @@ flowchart LR
 
 ## Completion criteria (the whole Set is done only when)
 
-- `agent_workflows/runners/__init__.py`, `agent_workflows/runners/oc.py`, and `agent_workflows/runners/agy.py` exist, `agent_workflows/oc_runipd.py` and `agent_workflows/agy_runipd.py` are deleted with zero remaining imports, and a built wheel imports both modules cleanly. Owner: `4y1cs3`.
+- `agent_workflows/runners/__init__.py` (import-free), `agent_workflows/runners/oc.py`, and `agent_workflows/runners/agy.py` exist, `agent_workflows/oc_runipd.py` and `agent_workflows/agy_runipd.py` are deleted with zero remaining live imports or patch targets, and a built wheel imports both modules cleanly outside the repository checkout. Owner: `4y1cs3`.
 - Historical run records (`driver.id = "oc_runipd"` / `"agy_runipd"`, `driver.path = ".../oc_runipd.py"` / `".../agy_runipd.py"`) and new run records (`driver.path = ".../runners/oc.py"` / `".../runners/agy.py"`) both attribute cleanly across analytics, run viewer, `aw-profile`, and reachability checks. Owner: `4y1cs3`.
-- Repeatable `--add-dir <DIR>` and shared same-session Turn-2 prompt audit (`--audit`, `--verify-only`) work across both `agent_workflows/runners/agy.py` and `agent_workflows/runners/oc.py`, and Antigravity's benign `write_to_file` rejection downgrade works in `agent_workflows/runners/agy.py`. Owner: `468le0`.
-- `agent_workflows/agy_run.py`, `aw agy exec`, `tools/agy_run.py`, `tools/antigravity_execute_ipd.py`, and the six `tools/awphysical/agy-*.md` prompt files are removed with `agent_workflows/compat_migration.py` updated to `STATUS_REMOVED`, and the full repository test, type-check, and hygiene gates pass. Owner: `468le0`.
+- Repeatable `--add-dir <DIR>` and shared same-session Turn-2 prompt audit (`--audit`, `--verify-only`, loading `agent_workflows/data/prompt-audit.md`) work across both `agent_workflows/runners/agy.py` and `agent_workflows/runners/oc.py`, and Antigravity's exit-0 terminal result classification with benign `write_to_file` rejection downgrade works in `agent_workflows/runners/agy.py::run_agy_turn`. Owner: `468le0`.
+- `agent_workflows/agy_run.py`, `aw agy exec`, `tools/agy_run.py`, `tools/antigravity_execute_ipd.py`, and the six `tools/awphysical/agy-*.md` prompt files are removed with `agent_workflows/command_surface.py` cleaned (keeping top-level `aw exec` intact) and `agent_workflows/compat_migration.py` updated to `STATUS_REMOVED`, and the full repository test, type-check, and hygiene gates pass. Owner: `468le0`.
 
 ## Cross-IPD validation
 
-- Child `468le0` modifies `agent_workflows/runners/agy.py` and `agent_workflows/runners/oc.py` created by child `4y1cs3` and proves that zero references to `agent_workflows/oc_runipd.py`, `agent_workflows/agy_runipd.py`, or `agent_workflows/agy_run.py` remain in runtime code or active tests. Owner: `468le0`.
-- Child `468le0` runs the whole-Set test suite (`python3 -m pytest`, `make test-all`), static type gate (`make typecheck`), wheel import smoke test, `aw check all --agent`, and `aw sanitize --agent` after both children land. Owner: `468le0`.
+- Child `4y1cs3` proves zero live module imports, `mock.patch` targets, or CLI invocations of `agent_workflows.oc_runipd` or `agent_workflows.agy_runipd` remain across `agent_workflows/`, `tools/`, and `tests/` (preserving only historical `driver.path` attribution keys, pre-rename git-history lookups in `tools/lift_drift_scan.py`, and historical dual-era fixture strings). Owner: `4y1cs3`.
+- Child `468le0` builds on `agent_workflows/runners/agy.py` and `agent_workflows/runners/oc.py` created by child `4y1cs3`, proves zero live references to `agent_workflows.agy_run`, `aw agy exec`, `tools/agy_run.py`, `tools/antigravity_execute_ipd.py`, or `tools/awphysical/agy-*.md` remain outside the explicit `STATUS_REMOVED` compatibility-contract row and its test, and runs the whole-Set test suite (`python3 -m pytest`, `make test-all`), static type gate (`make typecheck`), out-of-checkout wheel import smoke test, `aw check all --agent`, and `aw sanitize --agent` after both children land. Owner: `468le0`.
 
 ## Deferred / out of scope (with reason)
 
-- Migrating shared runner support modules (`runner_shared.py`, `runner_profiles.py`, `runner_stop.py`, `runner_shutdown.py`, `runners_monitor.py`) into `agent_workflows/runners/` is excluded from this Set so the host-driver relocation and `agy_run.py` retirement stay bounded (per `h8nr6q` Requirement 5).
+- Migrating shared runner support modules (`runner_shared.py`, `runner_profiles.py`, `runner_stop.py`, `runner_shutdown.py`, `runners_monitor.py`) into `agent_workflows/runners/` is excluded from this Set so the host-driver relocation and `agy_run.py` retirement stay bounded (per backlog item `h8nr6q` Requirement 5).
   - Carrier-Declined: keep shared runner modules at their current package paths in this Set; relocate them only in a separate follow-up if needed.
-- Implementing the Kiro driver at `agent_workflows/runners/kiro.py` (with `--add-dir` and `aw kiro prompt` Turn-2 audit parity) is owned by Set `kirorunner` (`wt8vnk`, `rgyb50`, `j3qvfz`, `gct15n`), which depends on `executed:4y1cs3` and `executed:468le0`.
+- Implementing the Kiro driver at `agent_workflows/runners/kiro.py` (with `--add-dir` and `aw kiro prompt` Turn-2 audit parity) is owned by downstream Set `kirorunner` (`wt8vnk`, `rgyb50`, `j3qvfz`, `gct15n`), which depends on `executed:4y1cs3` and `executed:468le0`.
   - Carrier: wt8vnk
 
 ## Scope check
@@ -66,7 +66,7 @@ flowchart LR
 
 ## Required tests / validation
 
-This orchestrator runs no tests directly. Child `468le0` performs whole-Set validation (`python3 -m pytest`, `make test-all`, `make typecheck`, built-wheel import check, `aw check all --agent`, and `aw sanitize --agent`) after both children land.
+This orchestrator runs no tests directly. Child `468le0` performs whole-Set validation (`python3 -m pytest`, `make test-all`, `make typecheck`, out-of-checkout built-wheel import check, `aw check all --agent`, and `aw sanitize --agent`) after both children land.
 
 ## Open questions
 
@@ -75,25 +75,25 @@ This orchestrator runs no tests directly. Child `468le0` performs whole-Set vali
 - Blocking: no
 - Status: resolved
 - Owner: maintainer
-- Resolution or deferral rationale: RESOLVED 2026-12-05 by maintainer ruling: remove `agent_workflows/oc_runipd.py` and `agent_workflows/agy_runipd.py` immediately without compatibility shims, and update all internal imports across `agent_workflows/`, `tools/ipdrunner/`, and `tests/` to `agent_workflows.runners.oc` and `agent_workflows.runners.agy`. Historical run records stay readable via `driver.id` and `DRIVER_GENERATIONS`.
+- Resolution or deferral rationale: RESOLVED 2026-12-05 by maintainer ruling: remove `agent_workflows/oc_runipd.py` and `agent_workflows/agy_runipd.py` immediately without compatibility shims, and update all internal imports across `agent_workflows/`, `tools/`, and `tests/` to `agent_workflows.runners.oc` and `agent_workflows.runners.agy`. Historical run records stay readable via `driver.id` and `agent_workflows/run_analytics_sources.py::DRIVER_GENERATIONS`.
 
 ### OQ-02: How should `agent_workflows/agy_run.py` be dispositioned (`h8nr6q` Requirement 3)?
 
 - Blocking: no
 - Status: resolved
 - Owner: maintainer
-- Resolution or deferral rationale: RESOLVED 2026-12-05 by maintainer ruling: remove `agent_workflows/agy_run.py` completely (no shim, no alias, remove `aw agy exec`, `tools/agy_run.py`, `tools/antigravity_execute_ipd.py`, and the six `tools/awphysical/agy-*.md` files) after porting its three unique capabilities (`--add-dir`, Turn-2 same-session prompt audit `--audit`/`--verify-only`, and Antigravity's `_is_sandboxed_repo_write_rejection` downgrade) across `runners/agy.py`, `runners/oc.py`, and (in Set `kirorunner`) `runners/kiro.py` for runner parity.
+- Resolution or deferral rationale: RESOLVED 2026-12-05 by maintainer ruling: remove `agent_workflows/agy_run.py` completely (no shim, no alias, remove `aw agy exec`, `tools/agy_run.py`, `tools/antigravity_execute_ipd.py`, and the six `tools/awphysical/agy-*.md` files) after porting its three unique capabilities (`--add-dir`, Turn-2 same-session prompt audit `--audit`/`--verify-only`, and Antigravity's `agent_workflows/agy_run.py::_is_sandboxed_repo_write_rejection` downgrade) across `agent_workflows/runners/agy.py`, `agent_workflows/runners/oc.py`, and (in Set `kirorunner`) `agent_workflows/runners/kiro.py` for runner parity.
 
 ## Validation and cross-check (verify before reporting the Set complete)
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'.
 
 - [ ] V-01 validates E-01
-  - Required evidence: Paste `aw show 4y1cs3` (or `aw ipd board --set runnerspkg`) confirming child `4y1cs3` reached `executed` under `.aw/records/plans/executed/` with V-01..V-04 evidence recorded (subpackage move, legacy removal, observability/reachability updates, and wheel import check).
+  - Required evidence: Paste `aw show 4y1cs3` (or `aw ipd board --set runnerspkg`) confirming child `4y1cs3` reached `executed` under `.aw/records/plans/executed/` with V-01..V-04 evidence recorded (subpackage move, import-free `__init__.py`, legacy removal, observability/reachability/scanner updates, and out-of-checkout wheel import check).
   - Observed evidence:
   - Result: pending
 - [ ] V-02 validates E-02
-  - Required evidence: Paste `aw show 468le0` (or `aw ipd board --set runnerspkg`) confirming child `468le0` reached `executed` under `.aw/records/plans/executed/` with V-01..V-05 evidence recorded (`--add-dir`, Turn-2 prompt audit, `write_to_file` downgrade, `agy_run.py` removal, `compat_migration.py` update, and full-Set validation).
+  - Required evidence: Paste `aw show 468le0` (or `aw ipd board --set runnerspkg`) confirming child `468le0` reached `executed` under `.aw/records/plans/executed/` with V-01..V-05 evidence recorded (`--add-dir`, Turn-2 prompt audit, exit-0 result / `write_to_file` downgrade, `agy_run.py` removal, `command_surface.py`/`compat_migration.py` updates, and full-Set validation).
   - Observed evidence:
   - Result: pending
 
