@@ -1,6 +1,6 @@
 ---
 id: 4vnd36
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/4vnd36.jsonl; use `aw show 4vnd36`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix runner question inbox untooled finalize gate backlog close companion review and AW_HOME lanes
