@@ -904,15 +904,16 @@ def test_spec_citations_stale_spec_anchors_dual_format_and_ignores_hex(
             encoding="utf-8",
         )
 
+    tq = '"' * 3
     src_file = tmp_path / "sample.py"
     src_file.write_text(
         (
-            f'"""Module citing spec `{ID10_PRIMARY}` section 2 (`:999`) and hex 43badcab82."""\n'
+            f"{tq}Module citing spec `{ID10_PRIMARY}` section 2 (`:999`) and hex 43badcab82.{tq}\n"
             "\n"
             "def f():\n"
-            f'    """Multi-line docstring citing spec {ID10_PRIMARY}.\n'
+            f"    {tq}Multi-line docstring citing spec {ID10_PRIMARY}.\n"
             "    See section 2 `:995` and hex 43badcab82.\n"
-            '    """\n'
+            f"    {tq}\n"
             f'    return "spec {ID10_PRIMARY} section 2 :994"\n'
             "\n"
             f"# Comment citing spec {ID10_PRIMARY} section 2 :998\n"
