@@ -178,6 +178,15 @@ class TestCheckEngineTestCitation(unittest.TestCase):
             self.assertIn("tests/test_control_missing.py", drifts[0].detail)
             self.assertNotIn("tests/test_ops.py", drifts[0].detail)
 
+            e2e = [
+                d
+                for d in check_engine.check_types(repo, ["specs"])
+                if d.rule == "check.test-citation-dangling"
+            ]
+            self.assertEqual(len(e2e), 1)
+            self.assertIn("tests/test_control_missing.py", e2e[0].detail)
+            self.assertNotIn("tests/test_ops.py", e2e[0].detail)
+
     def test_live_repository_is_clean(self) -> None:
         """Case 5: Over the live repository, the rule reports ZERO findings across all specs."""
         repo_root = pathlib.Path(__file__).resolve().parent.parent

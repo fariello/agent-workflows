@@ -12107,14 +12107,25 @@ _TEST_CITATION_DANGLING_RULE = "check.test-citation-dangling"
 _TEST_PATH_RE = _re.compile(r"tests/test_[a-zA-Z0-9_]+\.py")
 
 
+def _is_spec_candidate_path(path: Path) -> bool:
+    """Return True when ``path`` lives under a ``specs/candidates/`` directory."""
+    parts = path.parts
+    for i in range(len(parts) - 1):
+        if parts[i] == "specs" and parts[i + 1] == "candidates":
+            return True
+    return False
+
+
 def check_spec_test_citations_for_text(
     repo_root: Path, path: Path, text: str
 ) -> List[_core.Drift]:
     """Flag missing tests/test_*.py citations in a spec's normative body (IPD h65phz).
 
-    Exempts ## Workflow history: dated history notes record past measurements and
-    are historical records rather than live contract claims.
+    Exempts ## Workflow history (dated history notes record past measurements rather than
+    live contract claims) and ``specs/candidates/`` (exploratory/external candidate drafts).
     """
+    if _is_spec_candidate_path(path):
+        return []
     from agent_workflows import artifact_meta as _meta
 
     repo_root = Path(repo_root)
@@ -12147,15 +12158,6 @@ def check_spec_test_citations_for_text(
                 )
             )
     return drift
-
-
-def _is_spec_candidate_path(path: Path) -> bool:
-    """Return True when ``path`` lives under a ``specs/candidates/`` directory."""
-    parts = path.parts
-    for i in range(len(parts) - 1):
-        if parts[i] == "specs" and parts[i + 1] == "candidates":
-            return True
-    return False
 
 
 def check_spec_test_citations(repo_root: Path) -> List[_core.Drift]:
