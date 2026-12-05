@@ -99,6 +99,7 @@ flowchart TD
 
 - Spec, backlog, and IPD scaffold creator wiring (`specs.run_new`, `backlog.run_new`, `ipd_authoring.run_scaffold`): owned by Order 14 (`rk33e8`).
   - Carrier: rk33e8
+  - Carrier-Evidence: .aw/records/plans/executed/20261204-artifact-ids-14-rk33e8-add-mnemonic-set-id-rules-and-wire-specs-backlog-and-ipd-sca.ipd.md
 - One-time pre-v2 metadata migration minters (`agent_workflows/migrations/m0001_renames.py`, `m0001_convert.py`): only execute on pre-v2 repositories before `id10` enablement is permitted by `lgh4yc` preflight (`metadata_schema >= 2`).
   - Carrier-Declined: pre-v2 one-time migration only; cannot run on an `id10`-enabled repository
 - Opt-in enablement preflight, mixed-format rehearsal, and docs/spec sync: owned by Order 16 (`lgh4yc`).
