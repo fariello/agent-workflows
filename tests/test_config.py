@@ -1371,6 +1371,22 @@ class PolicyFixItCapsTests(unittest.TestCase):
             self.assertIn("not a mapping", warnings[0])
             self.assertIn(str(proj), warnings[0])
 
+    def test_discover_excludes_repo_through_symlinked_parent(self) -> None:
+        from agent_workflows import discovery
+
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            real_root = base / "real_vc"
+            repo = real_root / "excluded-repo"
+            (repo / ".git").mkdir(parents=True)
+            link_root = base / "vc_link"
+            link_root.symlink_to(real_root)
+
+            exclude_entry = str(link_root / "excluded-repo")
+            found = discovery.discover([link_root], exclude=[exclude_entry])
+            self.assertEqual(found.targets, [])
+            self.assertEqual(found.excluded, [repo.resolve()])
+
 
 if __name__ == "__main__":
     unittest.main()

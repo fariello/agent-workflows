@@ -95,13 +95,15 @@ def _is_excluded(path: Path, exclude: List[str]) -> bool:
     """
 
     p = str(path)
+    p_real = os.path.realpath(p)
     for entry in exclude:
         try:
-            if os.path.abspath(os.path.expanduser(entry)) == p:
+            expanded = os.path.expanduser(entry)
+            if os.path.abspath(expanded) == p or os.path.realpath(expanded) == p_real:
                 return True
         except (OSError, ValueError):
             pass
-        if fnmatch.fnmatch(p, entry):
+        if fnmatch.fnmatch(p, entry) or fnmatch.fnmatch(p_real, entry):
             return True
     return False
 
