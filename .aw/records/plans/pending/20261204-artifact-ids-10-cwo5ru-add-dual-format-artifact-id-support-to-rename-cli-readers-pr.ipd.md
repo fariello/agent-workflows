@@ -92,8 +92,11 @@ flowchart TD
 
 ## Deferred / out of scope (with reason)
 
-- Runner companion and observability readers: owned by Orders 11-12 (`rgh871`, `2rijnq`).
+- Runner companion readers: owned by Order 11 (`rgh871`).
   - Carrier: rgh871
+  - Carrier-Evidence: .aw/records/plans/executed/20261204-artifact-ids-11-rgh871-add-dual-format-artifact-id-support-to-runner-companions-que.ipd.md
+- Observability readers: owned by Order 12 (`2rijnq`).
+  - Carrier: 2rijnq
 - `artifact_rename.py` minting and standalone mnemonic `<setid>` default: owned by Order 15 (`s2hrcv`).
   - Carrier: s2hrcv
 
