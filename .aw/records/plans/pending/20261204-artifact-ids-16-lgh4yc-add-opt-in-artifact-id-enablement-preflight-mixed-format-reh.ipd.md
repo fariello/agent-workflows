@@ -117,6 +117,7 @@ flowchart TD
   - Carrier-Evidence: .aw/records/plans/executed/20261127-artifact-ids-01-k4c3jb-add-dual-format-artifact-id-grammar-normalizer-and-core-read.ipd.md
 - Dual-format checks, lint, runners, consumer modules, allocator, mnemonic set-ID enforcement, and remaining minters: owned by Orders 05-15 (`a7amz0`..`s2hrcv`).
   - Carrier: s2hrcv
+  - Carrier-Evidence: .aw/records/plans/executed/20261204-artifact-ids-15-s2hrcv-wire-remaining-artifact-minters-standalone-rename-mnemonics.ipd.md
 - Enabling `id10` issuance on this repository itself: an explicit operator decision after Order 16 lands, not performed automatically during execution.
   - Carrier-Declined: intentional operator opt-in decision per spec `2aqq1c` R6
 
