@@ -996,3 +996,69 @@ def test_annotated_date_tail_shared_prefix_warning_and_digit_slug_verify(
     assert "implementation shipped 2026-07-11" in setup_files[0].read_text(
         encoding="utf-8"
     )
+
+
+def test_legacy_prompt_yaml_frontmatter_and_research_custom_yaml_migrate_cleanly(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Legacy prompts with YAML frontmatter and research files with custom/quoted YAML fields migrate cleanly."""
+    from agent_workflows.migrations import m0001_describe
+
+    repo = _init_git_repo(tmp_path, monkeypatch, name="prompt_yaml_research_custom")
+    rec = repo / ".aw" / "records"
+    (rec / "prompts" / "pending").mkdir(parents=True)
+    (rec / "research").mkdir(parents=True)
+
+    (rec / "prompts" / "pending" / "20260710-1800-04-gen-prompt.prompt.md").write_text(
+        "---\n"
+        "title: Generator Prompt 04\n"
+        "execution_order: 04\n"
+        "---\n\n"
+        "# Generator Prompt 04\n\n"
+        "Do the thing.\n",
+        encoding="utf-8",
+    )
+    (
+        rec / "prompts" / "pending" / "20261115-demo-01-pr1001-slug-test.prompt.md"
+    ).write_text(
+        "<!-- aw-prompt: Id: pr1001 | Status: pending | Slug: slug-test -->\n\n"
+        "# Prompt With Slug\n\nBody.\n",
+        encoding="utf-8",
+    )
+    (rec / "research" / "20261116-vpath1-01-e2p13a-pathway.research.md").write_text(
+        "---\n"
+        'title: "E-2 pathway"\n'
+        "kind: research\n"
+        "project: DemoProj\n"
+        "setid: vpath1\n"
+        "id6: e2p13a\n"
+        "status: review-required\n"
+        'created: "2026-11-16"\n'
+        "legal_review_status: pending\n"
+        "remaining_follow_up_documents: 0\n"
+        "---\n\n"
+        "# E-2 Pathway\n\nBody.\n",
+        encoding="utf-8",
+    )
+    _commit_all(repo, "seed prompt YAML and custom research YAML")
+
+    describer = m0001_describe.Describer(fallback="title")
+    applied = m0001_metadata_v2.run(
+        repo,
+        apply=True,
+        force=True,
+        commit=False,
+        describer=describer,
+        no_leak_gate=True,
+    )
+    assert applied["status"] == "applied"
+    gen_files = list((rec / "prompts" / "pending").glob("*gen-prompt.prompt.md"))
+    assert len(gen_files) == 1
+    gen_text = gen_files[0].read_text(encoding="utf-8")
+    assert gen_text.startswith("<!-- aw-managed-prompt:")
+    assert "execution_order: 04" in gen_text
+    assert "## Legacy frontmatter" in gen_text
+    res_text = (
+        rec / "research" / "20261116-vpath1-01-e2p13a-pathway.research.md"
+    ).read_text(encoding="utf-8")
+    assert "DemoProj" in res_text

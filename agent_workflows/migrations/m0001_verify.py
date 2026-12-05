@@ -919,7 +919,7 @@ def verify_round_trip(
 
             # dest.kind == "log_field"
             target_field = dest.target
-            if key in ("Set", "set"):
+            if key in ("Set", "set", "setid"):
                 terse = m0001_renames._parse_terse_set(str(val))
                 if terse and state.fields.get("set") != terse:
                     errors.append(

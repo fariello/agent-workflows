@@ -385,10 +385,14 @@ def _build_field_destinations() -> Dict[str, Dict[str, FieldDestination]]:
         "Date": FieldDestination(
             "prompt_body", "body", "bullet in retired prompt body, kept unchanged"
         ),
+        "Slug": FieldDestination(
+            "prompt_body", "body", "legacy prompt Slug comment key"
+        ),
     }
 
     research_map: Dict[str, FieldDestination] = {
         "id": FieldDestination("identity", "id", "research YAML id"),
+        "id6": FieldDestination("identity", "id", "legacy research YAML id6"),
         "status": FieldDestination("status", "status", "research YAML status"),
         "created": FieldDestination(
             "log_field", "created_day", "research YAML creation day on local clock"
@@ -400,6 +404,7 @@ def _build_field_destinations() -> Dict[str, Dict[str, FieldDestination]]:
             "body_section", "Summary", "research YAML summary moved to body"
         ),
         "set": FieldDestination("log_field", "set", "terse set id"),
+        "setid": FieldDestination("log_field", "set", "legacy research YAML setid"),
         "order": FieldDestination("log_field", "order", "integer order"),
         "topic": FieldDestination("log_field", "topic", "string list"),
         "model": FieldDestination("log_field", "model", "registry field"),
@@ -612,6 +617,8 @@ def _parse_legacy_day(raw: Optional[str]) -> Tuple[Optional[str], Optional[str]]
     if not raw:
         return None, None
     s = raw.strip()
+    if len(s) >= 2 and s[0] == s[-1] and s[0] in ("'", '"'):
+        s = s[1:-1].strip()
     m_plain = _YYYY_MM_DD_RE.match(s)
     if m_plain:
         day = _valid_calendar_day(
@@ -711,7 +718,7 @@ def classify_field(
             field_name,
             "historical IPD bullet preserved in body",
         )
-    if art_type in ("review", "walkthrough", "roadmap"):
+    if art_type in ("review", "walkthrough", "roadmap", "research"):
         return FieldDestination(
             "body_section",
             field_name,
@@ -1425,7 +1432,7 @@ def build_record_log(
 
         # dest.kind == "log_field"
         target_field = dest.target
-        if key in ("Set", "set"):
+        if key in ("Set", "set", "setid"):
             terse = m0001_renames._parse_terse_set(str(val))
             if terse:
                 fields["set"] = terse
@@ -1840,6 +1847,24 @@ def rewrite_record_file(
         stripped_body = artifact_meta._LEADING_PROMPT_COMMENT_LINE_RE.sub(
             "", text.lstrip("\ufeff"), count=1
         )
+        lead_check = stripped_body.lstrip("\n")
+        if lead_check.startswith("---\n") or lead_check.startswith("---\r\n"):
+            fm_lines = lead_check.splitlines()
+            close_idx: Optional[int] = None
+            for i in range(1, len(fm_lines)):
+                if fm_lines[i].strip() == "---":
+                    close_idx = i
+                    break
+            if close_idx is not None:
+                fm_content = "\n".join(fm_lines[1:close_idx]).strip()
+                rest_after_fm = "\n".join(fm_lines[close_idx + 1 :])
+                if fm_content:
+                    stripped_body = _insert_body_sections(
+                        rest_after_fm,
+                        [("Legacy frontmatter", f"```yaml\n{fm_content}\n```")],
+                    )
+                else:
+                    stripped_body = rest_after_fm
         lines = stripped_body.splitlines(keepends=True)
         hist_span = _find_history_section_span(lines)
         if hist_span is not None:
