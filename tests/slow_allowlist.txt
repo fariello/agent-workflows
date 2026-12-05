@@ -20,10 +20,10 @@ tests/test_agy_skill_install.py::AgySkillInstallTests::test_install_emits_aw_rou
 tests/test_agy_skill_install.py::AgySkillInstallTests::test_install_idempotence	Full repo install/uninstall filesystem fixture tree lifecycle
 tests/test_agy_skill_install.py::AgySkillInstallTests::test_router_lists_every_non_catalog_verb	Full repo install/uninstall filesystem fixture tree lifecycle
 tests/test_askme_command_delivery.py::AskmeCommandDeliveryTests::test_installer_delivers_and_preserves_askme_shims	Full repo install/uninstall filesystem fixture tree lifecycle
-tests/test_askme_command_delivery.py::AskmeCommandDeliveryTests::test_installer_delivers_askme_write_before_ask_rule	Full repo install/uninstall filesystem fixture tree lifecycle
 tests/test_askme_command_delivery.py::AskmeCommandDeliveryTests::test_installer_delivers_askme_no_scan_rule	Full repo install/uninstall filesystem fixture tree lifecycle
 tests/test_askme_command_delivery.py::AskmeCommandDeliveryTests::test_installer_delivers_askme_recorded_answers_and_premise_rules	Full repo install/uninstall filesystem fixture tree lifecycle
 tests/test_askme_command_delivery.py::AskmeCommandDeliveryTests::test_installer_delivers_askme_refuses_code_comments_as_decision_rules	Full repo install/uninstall filesystem fixture tree lifecycle
+tests/test_askme_command_delivery.py::AskmeCommandDeliveryTests::test_installer_delivers_askme_write_before_ask_rule	Full repo install/uninstall filesystem fixture tree lifecycle
 tests/test_attempt_lane_facts.py::AttemptLaneFactsTests::test_case_1_oc_host_integrated_isolated_turn	Subprocess CLI execution and isolated worktree integration boundary
 tests/test_attempt_lane_facts.py::AttemptLaneFactsTests::test_case_2_oc_host_refused_isolated_turn	Subprocess CLI execution and isolated worktree integration boundary
 tests/test_attention.py::NameGrammarAgreesWithTheNamingAuthorityTests::test_name_grammar_agrees_with_naming_authority	Repository diagnostics and check engine evaluation across fixture
@@ -144,6 +144,11 @@ tests/test_fixfirst_end_to_end.py::TestFixFirstEndToEnd::test_non_abort_hook_byp
 tests/test_fixfirst_end_to_end.py::TestFixFirstEndToEnd::test_non_abort_hook_bypass_oc	Integration boundary validation under multi-process environment
 tests/test_fixfirst_end_to_end.py::TestFixFirstEndToEnd::test_proposal_continuation_agy	Integration boundary validation under multi-process environment
 tests/test_fixfirst_end_to_end.py::TestFixFirstEndToEnd::test_proposal_continuation_oc	Integration boundary validation under multi-process environment
+tests/test_fixture_codemod_slow.py::FixtureCodemodEquivalenceTests::test_backlog_and_prompt_h1_title_apply_equivalence_and_rewritten_tests_pass	Subprocess codemod apply equivalence and nested pytest verification for backlog and prompt H1 heading titles
+tests/test_fixture_codemod_slow.py::FixtureCodemodEquivalenceTests::test_body_kwarg_full_record_apply_equivalence_and_rewritten_tests_pass	Subprocess codemod apply equivalence and nested pytest verification for full record literals passed via body=
+tests/test_fixture_codemod_slow.py::FixtureCodemodEquivalenceTests::test_case_g_not_equivalent_site_is_isolated_and_reverted_while_others_stay	Subprocess codemod equivalence bisection running nested pytest invocations
+tests/test_fixture_codemod_slow.py::FixtureCodemodEquivalenceTests::test_case_h_rewritten_fixture_module_tests_pass	Subprocess codemod apply and nested pytest verification of rewritten fixture module
+tests/test_fixture_codemod_slow.py::FixtureCodemodEquivalenceTests::test_ipd_concern_and_scope_apply_equivalence_and_rewritten_tests_pass	Subprocess codemod apply equivalence and nested pytest verification for IPD Concern and Scope bullets
 tests/test_freeze_time_refusal.py::TestPredicateBoundaryCases::test_boundary_b_in_batch_execute_target_promoted_under_full_auto_admits	Integration boundary validation under multi-process environment
 tests/test_freeze_time_refusal.py::TestPreservedBehaviorCases::test_5_3a_in_run_failure_cascades_fail_depend_and_independent_item_completes	Integration boundary validation under multi-process environment
 tests/test_generic_color_depth.py::GenericColorDepthTests::test_cell_g_subprocess_end_to_end	Combinatorial terminal UI renderer and ANSI sequence sweep
@@ -292,6 +297,12 @@ tests/test_layout_migration.py::test_install_to_aw_workflow_artifacts_and_docs_r
 tests/test_leak_sanitizer.py::SelfCleanTests::test_this_repo_tree_clean	Integration boundary validation under multi-process environment
 tests/test_live_conformance_sweep.py::test_live_ledger_mutation_leaves_conformance	Integration boundary validation under multi-process environment
 tests/test_local_leaks.py::ThisRepoTests::test_this_repo_working_tree_is_clean	Integration boundary validation under multi-process environment
+tests/test_m0001_any_repo.py::test_ac42_corpus_shapes_end_to_end_migration[companion_backend]	Full repository migration dry-run, apply, and log replay on git-init corpus fixture
+tests/test_m0001_any_repo.py::test_ac42_corpus_shapes_end_to_end_migration[idless_prose]	Full repository migration dry-run, apply, and log replay on git-init corpus fixture
+tests/test_m0001_any_repo.py::test_ac42_corpus_shapes_end_to_end_migration[legacy_agents_layout]	Full repository migration dry-run, apply, and log replay on git-init corpus fixture
+tests/test_m0001_any_repo.py::test_ac42_corpus_shapes_end_to_end_migration[mixed_layout]	Full repository migration dry-run, apply, and log replay on git-init corpus fixture
+tests/test_m0001_any_repo.py::test_ac42_corpus_shapes_end_to_end_migration[no_sidecar]	Full repository migration dry-run, apply, and log replay on git-init corpus fixture
+tests/test_m0001_any_repo.py::test_ac42_this_repository_clone_migration	Full repository migration dry-run, apply, log replay, aw find parity, and aw attention check on disposable git clone of this repository
 tests/test_merge_conflict_sendback.py::DriverConflictSendbackTests::test_case_a_fake_resolves_properly_integrates_both_lines	Integration boundary validation under multi-process environment
 tests/test_merge_conflict_sendback.py::DriverConflictSendbackTests::test_case_b_fake_does_nothing_fails_merge_and_cleans_lane	Integration boundary validation under multi-process environment
 tests/test_merge_conflict_sendback.py::DriverConflictSendbackTests::test_case_c_retry_budget_zero_no_ask_fails_merge_immediately	Integration boundary validation under multi-process environment
@@ -303,6 +314,7 @@ tests/test_merge_gate_spec_anchors.py::MergeGateSpecAnchorsTests::test_case_d_st
 tests/test_merge_gate_spec_anchors.py::MergeGateSpecAnchorsTests::test_case_e_lane_only_moves_lines_in_non_spec_file_merged	Integration boundary validation under multi-process environment
 tests/test_merge_gate_spec_anchors.py::MergeGateSpecAnchorsTests::test_case_f_detector_raises_merged_with_unknown_event	Integration boundary validation under multi-process environment
 tests/test_merge_gate_spec_anchors.py::MergeGateSpecAnchorsTests::test_case_g_budget_exhausted_fail_merge	Integration boundary validation under multi-process environment
+tests/test_migrate_repo.py::TestMigrateRepoDriver::test_scratch_mode_migrates_without_modifying_live_repo	End-to-end scratch clone migration subprocesses (install, m0001, id10, check)
 tests/test_mutation_result_facts.py::test_human_stdout_byte_identical	Integration boundary validation under multi-process environment
 tests/test_nv_backend_args_climb.py::NvBackendArgsClimbTests::test_assertion_a_bare_index_check_climb	Subprocess CLI execution and isolated worktree integration boundary
 tests/test_nv_backend_args_climb.py::NvBackendArgsClimbTests::test_assertion_b_preview_write_verbs_propose_and_write_nothing	Subprocess CLI execution and isolated worktree integration boundary
@@ -441,6 +453,8 @@ tests/test_question_parking.py::test_ten_item_queue_continuation_a4_a7_v03[agy]	
 tests/test_question_parking.py::test_ten_item_queue_continuation_a4_a7_v03[oc]	Subprocess CLI execution and isolated worktree integration boundary
 tests/test_receipt_lane_record.py::TestReceiptLaneRecord::test_case_e_one_site_both_hosts	Integration boundary validation under multi-process environment
 tests/test_receipt_lane_record.py::TestReceiptLaneRecord::test_case_f_non_fatal_when_no_receipt	Integration boundary validation under multi-process environment
+tests/test_record_builder.py::RecordBuilderGoldenTests::test_golden_ready_plan_text	64-set golden byte parity sweep via artifact_meta.render_legacy_text
+tests/test_record_builder_slow.py::RecordBuilderVisibilityTests::test_visibility_find_attention_check	Subprocess CLI execution and isolated worktree integration boundary
 tests/test_record_owner_root.py::test_install_writes_back_pointer_without_target_delta	Full repo install/uninstall filesystem fixture tree lifecycle
 tests/test_record_owner_root.py::test_ipd_coverage_from_clean_target_root	Integration boundary validation under multi-process environment
 tests/test_record_owner_root.py::test_ipd_lint_resolves_home_sibling_dependency	Repository diagnostics and check engine evaluation across fixture
@@ -512,6 +526,8 @@ tests/test_resolver_bypass_sites_climb.py::ResolverBypassSitesClimbTests::test_c
 tests/test_resolver_bypass_sites_climb.py::ResolverBypassSitesClimbTests::test_explicit_dir_refusal_agent	Subprocess CLI execution and isolated worktree integration boundary
 tests/test_resolver_bypass_sites_climb.py::ResolverBypassSitesClimbTests::test_explicit_dir_refusal_human	Subprocess CLI execution and isolated worktree integration boundary
 tests/test_review_record_classifier.py::TestLivePendingCorpus::test_no_pending_plan_has_verdict_class_refusal	Live corpus sweep across repository records
+tests/test_review_sweep_lane_refusal_isolation.py::test_refused_review_is_parked_and_next_review_integrates[agy]	Subprocess CLI execution and isolated worktree integration boundary
+tests/test_review_sweep_lane_refusal_isolation.py::test_refused_review_is_parked_and_next_review_integrates[oc]	Subprocess CLI execution and isolated worktree integration boundary
 tests/test_root_run_scratch_migration.py::RootRunScratchMigrationTests::test_a_repo_with_no_retired_directory_is_a_silent_no_op	Integration boundary validation under multi-process environment
 tests/test_root_run_scratch_migration.py::RootRunScratchMigrationTests::test_an_already_populated_destination_is_MERGED_not_replaced	Integration boundary validation under multi-process environment
 tests/test_root_run_scratch_migration.py::RootRunScratchMigrationTests::test_an_ordinary_wip_file_in_a_quarantine_lane_is_silent	Integration boundary validation under multi-process environment
@@ -629,18 +645,3 @@ tests/test_verification_sendback.py::VerificationSendbackEndToEndTests::test_zer
 tests/test_work_begin_plan_path_outside_root.py::TestWorkBeginPlanPathOutsideRoot::test_plan_path_in_root_tracked_records	Integration boundary validation under multi-process environment
 tests/test_work_begin_plan_path_outside_root.py::TestWorkBeginPlanPathOutsideRoot::test_plan_path_outside_root_completely_clean_target	Integration boundary validation under multi-process environment
 tests/test_work_begin_plan_path_outside_root.py::TestWorkBeginPlanPathOutsideRoot::test_plan_path_outside_root_local_only	Integration boundary validation under multi-process environment
-tests/test_review_sweep_lane_refusal_isolation.py::test_refused_review_is_parked_and_next_review_integrates[agy]	Subprocess CLI execution and isolated worktree integration boundary
-tests/test_review_sweep_lane_refusal_isolation.py::test_refused_review_is_parked_and_next_review_integrates[oc]	Subprocess CLI execution and isolated worktree integration boundary
-tests/test_m0001_any_repo.py::test_ac42_corpus_shapes_end_to_end_migration[companion_backend]	Full repository migration dry-run, apply, and log replay on git-init corpus fixture
-tests/test_m0001_any_repo.py::test_ac42_corpus_shapes_end_to_end_migration[idless_prose]	Full repository migration dry-run, apply, and log replay on git-init corpus fixture
-tests/test_m0001_any_repo.py::test_ac42_corpus_shapes_end_to_end_migration[legacy_agents_layout]	Full repository migration dry-run, apply, and log replay on git-init corpus fixture
-tests/test_m0001_any_repo.py::test_ac42_corpus_shapes_end_to_end_migration[mixed_layout]	Full repository migration dry-run, apply, and log replay on git-init corpus fixture
-tests/test_m0001_any_repo.py::test_ac42_corpus_shapes_end_to_end_migration[no_sidecar]	Full repository migration dry-run, apply, and log replay on git-init corpus fixture
-tests/test_m0001_any_repo.py::test_ac42_this_repository_clone_migration	Full repository migration dry-run, apply, log replay, aw find parity, and aw attention check on disposable git clone of this repository
-tests/test_record_builder.py::RecordBuilderGoldenTests::test_golden_ready_plan_text	64-set golden byte parity sweep via artifact_meta.render_legacy_text
-tests/test_record_builder_slow.py::RecordBuilderVisibilityTests::test_visibility_find_attention_check	Subprocess CLI execution and isolated worktree integration boundary
-tests/test_fixture_codemod_slow.py::FixtureCodemodEquivalenceTests::test_case_g_not_equivalent_site_is_isolated_and_reverted_while_others_stay	Subprocess codemod equivalence bisection running nested pytest invocations
-tests/test_fixture_codemod_slow.py::FixtureCodemodEquivalenceTests::test_case_h_rewritten_fixture_module_tests_pass	Subprocess codemod apply and nested pytest verification of rewritten fixture module
-tests/test_fixture_codemod_slow.py::FixtureCodemodEquivalenceTests::test_ipd_concern_and_scope_apply_equivalence_and_rewritten_tests_pass	Subprocess codemod apply equivalence and nested pytest verification for IPD Concern and Scope bullets
-tests/test_fixture_codemod_slow.py::FixtureCodemodEquivalenceTests::test_backlog_and_prompt_h1_title_apply_equivalence_and_rewritten_tests_pass	Subprocess codemod apply equivalence and nested pytest verification for backlog and prompt H1 heading titles
-tests/test_fixture_codemod_slow.py::FixtureCodemodEquivalenceTests::test_body_kwarg_full_record_apply_equivalence_and_rewritten_tests_pass	Subprocess codemod apply equivalence and nested pytest verification for full record literals passed via body=

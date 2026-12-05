@@ -1,0 +1,122 @@
+"""Behavioral tests for standalone tools/migrations/migrate_repo.py."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+DRIVER = REPO_ROOT / "tools" / "migrations" / "migrate_repo.py"
+
+
+def _git(repo: Path, *args: str) -> None:
+    subprocess.run(
+        ["git", "-C", str(repo), *args],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+
+def _make_schema1_repo(base: Path) -> Path:
+    repo = base / "sample-target"
+    repo.mkdir()
+    _git(repo, "init", "-b", "main")
+    _git(repo, "config", "user.email", "test@example.com")
+    _git(repo, "config", "user.name", "Test User")
+
+    (repo / ".aw" / "config").mkdir(parents=True)
+    (repo / ".aw" / "records" / "plans" / "executed").mkdir(parents=True)
+    (repo / ".aw" / "config" / "project.json").write_text(
+        json.dumps(
+            {
+                "schema_version": 2,
+                "preset": "private-target",
+                "role": "target",
+                "records_backend": "repository",
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    (
+        repo
+        / ".aw"
+        / "records"
+        / "plans"
+        / "executed"
+        / "20260715-demo-01-ab12cd-demo.ipd.md"
+    ).write_text(
+        "# IPD: Demo Plan\n\n- Id: ab12cd\n- Status: executed\n- Set: demo\n- Order: 1\n\n## Goal\nBody.\n",
+        encoding="utf-8",
+    )
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-m", "initial schema-1 target")
+    return repo
+
+
+class TestMigrateRepoDriver(unittest.TestCase):
+    def test_scratch_mode_migrates_without_modifying_live_repo(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            live = _make_schema1_repo(tmp)
+            before_head = subprocess.run(
+                ["git", "-C", str(live), "rev-parse", "HEAD"],
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout.strip()
+            scratch = tmp / "scratch"
+
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    str(DRIVER),
+                    str(live),
+                    "--scratch-dir",
+                    str(scratch),
+                    "--keep-scratch",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + "\n" + proc.stderr)
+            self.assertIn("sample-target", proc.stdout)
+            self.assertIn("PASS", proc.stdout)
+
+            # Live repo must remain byte-for-byte untouched.
+            after_head = subprocess.run(
+                ["git", "-C", str(live), "rev-parse", "HEAD"],
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout.strip()
+            self.assertEqual(before_head, after_head)
+            self.assertTrue(
+                (
+                    live
+                    / ".aw/records/plans/executed/20260715-demo-01-ab12cd-demo.ipd.md"
+                ).is_file()
+            )
+
+            # Scratch clone must be on metadata_schema=2 with id10 issuance and converted ID.
+            clone = scratch / "sample-target"
+            cfg = json.loads(
+                (clone / ".aw/config/project.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(cfg["metadata_schema"], 2)
+            self.assertEqual(cfg["artifact_ids"]["issuance_mode"], "id10")
+            self.assertFalse((clone / ".aw/records/meta/ab12cd.jsonl").exists())
+            meta_files = list((clone / ".aw/records/meta").glob("*.jsonl"))
+            self.assertEqual(len(meta_files), 1)
+            self.assertIn("-", meta_files[0].stem)
+
+
+if __name__ == "__main__":
+    unittest.main()
