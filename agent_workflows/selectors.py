@@ -2384,6 +2384,14 @@ def matches_status(it: Any, status_filters: Collection[str]) -> bool:
     if any(c in status_filters for c in candidates):
         return True
     tree = (getattr(it, "tree", None) or "").lower()
+    if tree == "plans" and "pending" in status_filters:
+        disp = (getattr(it, "disposition", None) or "").lower()
+        if not disp:
+            rec_path = str(getattr(it, "path", "") or "").replace("\\", "/")
+            if "/plans/pending/" in f"/{rec_path}":
+                disp = "pending"
+        if disp == "pending":
+            return True
     if tree == "research" and ns:
         from agent_workflows import research_contract as _rc
 

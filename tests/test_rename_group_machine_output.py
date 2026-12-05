@@ -992,6 +992,7 @@ def test_commit_path_set_unchanged_plans(temp_repo: Path):
     committed_files = sorted(show_res.stdout.splitlines())
     expected_files = sorted(
         [
+            ".aw/records/meta/abc123.jsonl",
             ".aw/records/plans/20261001-eeiytw-01-abc123-demo.ipd.md",
             ".aw/records/plans/20261001-eeiytw-01-abc123-renamed-demo.ipd.md",
         ]

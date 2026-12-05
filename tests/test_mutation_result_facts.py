@@ -538,7 +538,8 @@ def test_self_commit_path_set_unchanged(temp_repo: Path):
         str(temp_repo),
     ]
     res = subprocess.run(cmd, capture_output=True, text=True, check=True)
-    assert "Committed 2 path(s)" in res.stdout
+    assert "Committed 3 path(s)" in res.stdout
+    assert ".aw/records/meta/abc123.jsonl" in res.stdout
     assert (
         ".aw/records/plans/pending/20261001-eeiytw-01-abc123-demo.ipd.md" in res.stdout
     )

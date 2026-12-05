@@ -48,6 +48,8 @@ class TestPrecommitVerbatimExclusions(unittest.TestCase):
     LEGACY_ALLOWLIST = {
         ".agents/docs/research/",
         ".agents/docs/research",
+        "records/research/",
+        "records/research",
     }
 
     # Spec 20260817-3nao8m-01 G4 flattened .aw/records/docs/research to .aw/records/research
@@ -59,6 +61,7 @@ class TestPrecommitVerbatimExclusions(unittest.TestCase):
     # deleted this dead path, so it must not be in the hook probe set.
     EXCLUDED_WRITER_SEGMENTS = {
         (".aw", "records", "docs", "research"),
+        ("records", "docs", "research"),
     }
 
     def setUp(self) -> None:

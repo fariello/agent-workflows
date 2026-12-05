@@ -136,7 +136,7 @@ class SpecsSetAdapterTests(unittest.TestCase):
         args1 = argparse.Namespace(
             path=str(p1),
             status="to-review",
-            date="2020-01-15",
+            history_date="2020-01-15",
             message="dated transition",
             yes=True,
             no_commit=True,
@@ -146,7 +146,7 @@ class SpecsSetAdapterTests(unittest.TestCase):
             rc1 = specs.run_set(args1)
         self.assertEqual(rc1, 1)
         self.assertIn(
-            "--date is refused once metadata_schema is 2",
+            "--history-date is refused once metadata_schema is 2",
             out1.getvalue() + err1.getvalue(),
         )
         self.assertTrue(p1.exists())

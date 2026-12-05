@@ -3973,10 +3973,10 @@ def _meta_state_root(ctx: Any) -> Path:
     if not target_repo:
         return state
     try:
-        default_in_target_state = (
-            Path(target_repo).resolve() / ".aw" / "state"
-        ).resolve()
-        is_default_in_target = state.resolve() == default_in_target_state
+        default_in_target_state = _resolve_root_path(
+            _resolve_root_path(Path(target_repo)) / ".aw" / "state"
+        )
+        is_default_in_target = _resolve_root_path(state) == default_in_target_state
     except OSError:
         return state
     if not is_default_in_target:

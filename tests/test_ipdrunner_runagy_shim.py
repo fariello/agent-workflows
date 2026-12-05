@@ -527,6 +527,8 @@ class AgyExecutionLifecycleTests(unittest.TestCase):
             ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
         )
 
+        from tests.test_ipd_lint import _CONFORMING_CHILD_BODY
+
         RecordBuilder(repo).plan(
             id6="a1b2c3",
             title="Demo self-finalize",
@@ -536,10 +538,15 @@ class AgyExecutionLifecycleTests(unittest.TestCase):
             order=1,
             slug="demo",
             status="approved",
-            scope_paths="src/",
+            highest_e_allocated="01",
+            scope_paths=(
+                "src/feature.py, "
+                ".aw/records/plans/pending/20260828-demo-01-a1b2c3-demo.ipd.md"
+            ),
             approval="2026-08-28, recorded via aw ipd set: status set to approved",
             readiness="go-pending-approval",
             disposition="pending",
+            body=_CONFORMING_CHILD_BODY,
         )
 
         test_ok = repo / "test_ok.py"
@@ -615,11 +622,39 @@ class AgyExecutionLifecycleTests(unittest.TestCase):
                     if m_plan:
                         plan_p = pathlib.Path(m_plan.group(1).strip())
                         if plan_p.is_file():
-                            exec_p = pathlib.Path(
-                                plan_p.as_posix().replace("/pending/", "/executed/")
+                            import subprocess as _sp
+
+                            lane_root = plan_p.parents[4]
+                            feat = lane_root / "src" / "feature.py"
+                            feat.parent.mkdir(parents=True, exist_ok=True)
+                            feat.write_text("VALUE = 1\\n", encoding="utf-8")
+                            txt = plan_p.read_text(encoding="utf-8")
+                            txt = txt.replace("- [ ] E-01 ", "- [x] E-01 ")
+                            txt = txt.replace(
+                                "- Execution state: pending",
+                                "- Execution state: performed",
                             )
-                            exec_p.parent.mkdir(parents=True, exist_ok=True)
-                            plan_p.rename(exec_p)
+                            txt = txt.replace("- [ ] V-01 ", "- [x] V-01 ")
+                            txt = txt.replace(
+                                "- Observed evidence:",
+                                "- Observed evidence: verified at src/feature.py",
+                            )
+                            txt = txt.replace("- Result: pending", "- Result: pass")
+                            plan_p.write_text(txt, encoding="utf-8")
+                            _sp.run(
+                                ["git", "add", "src/feature.py", str(plan_p)],
+                                cwd=lane_root,
+                                check=False,
+                                stdout=_sp.DEVNULL,
+                                stderr=_sp.DEVNULL,
+                            )
+                            _sp.run(
+                                ["git", "commit", "-m", "work(a1b2c3): implement demo"],
+                                cwd=lane_root,
+                                check=False,
+                                stdout=_sp.DEVNULL,
+                                stderr=_sp.DEVNULL,
+                            )
                     print(json.dumps({{"event":"result","result":{{"status":"SUCCESS","conversation_id":session,"response":"Execution complete"}}}}))
                     sys.exit(0)
                 """

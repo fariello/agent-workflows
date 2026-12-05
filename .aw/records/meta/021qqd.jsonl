@@ -17,3 +17,4 @@
 {"actor":{"tool":"aw set"},"append":16,"at":"2026-12-04T17:09:26.577932+00:00","from":"to-review","message":"APPROVE WITH REVISIONS APPLIED (Round 3, orchestrator); F-04 closed, PR-001..PR-004 all FIXED","op":"transition","seq":16,"to":"reviewed","v":1}
 {"actor":{"tool":"aw set"},"append":17,"at":"2026-12-04T17:21:30.126162+00:00","from":"reviewed","message":"status set to approved","op":"transition","seq":17,"to":"approved","v":1}
 {"actor":{"tool":"aw set"},"append":17,"at":"2026-12-04T17:21:30.126162+00:00","fields":{"approval":"2026-12-04, recorded via aw ipd set: status set to approved"},"op":"set","seq":18,"v":1}
+{"actor":{"tool":"aw reviews record"},"append":19,"at":"2026-12-05T01:30:50.166200+00:00","findings_summary":"Round 1 paused at awaiting-human OQ-01 before Round 2 gate","op":"review","review_depth":"orchestrator","review_kind":"refinement","reviewer":"antigravity","round":1,"seq":19,"v":1,"verdict":"REVIEWED - MATERIAL CHANGES APPLIED"}

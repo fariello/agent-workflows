@@ -29,9 +29,9 @@ repos:
     rev: v4.6.0
     hooks:
       - id: trailing-whitespace
-        exclude: '^(\.agents/docs/research/|\.aw/records/research/|\.aw/system/)'
+        exclude: '^(\.agents/docs/research/|\.aw/records/research/|records/research/|\.aw/system/)'
       - id: end-of-file-fixer
-        exclude: '^(\.agents/docs/research/|\.aw/records/research/|\.aw/system/)'
+        exclude: '^(\.agents/docs/research/|\.aw/records/research/|records/research/|\.aw/system/)'
       - id: check-yaml
       - id: check-added-large-files
         args: ['--maxkb=500']
@@ -46,9 +46,9 @@ repos:
     hooks:
       - id: ruff
         args: [--fix]
-        exclude: '^(\.agents/docs/research/|\.aw/records/research/|\.aw/system/)'
+        exclude: '^(\.agents/docs/research/|\.aw/records/research/|records/research/|\.aw/system/)'
       - id: ruff-format
-        exclude: '^(\.agents/docs/research/|\.aw/records/research/|\.aw/system/)'
+        exclude: '^(\.agents/docs/research/|\.aw/records/research/|records/research/|\.aw/system/)'
 
   # Local guard (D92/D93): no local leaks (identifying info) in TRACKED files. Scans the whole
   # tracked tree (not just staged files) via the packaged agent_workflows.local_leaks engine,

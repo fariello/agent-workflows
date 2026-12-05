@@ -5277,10 +5277,13 @@ def directly_named_item_paths(
                 if cand_lex:
                     token_canonical_paths.add(cand_lex)
             try:
+                tok_is_abs = Path(tok).is_absolute()
                 resolved = resolve_logical_record_path(
-                    repo_root, tok, records_root=_load_records_root()
+                    repo_root,
+                    tok,
+                    records_root=None if tok_is_abs else _load_records_root(),
                 )
-                if repo_root_res is not None:
+                if repo_root_res is not None and str(resolved) != tok:
                     cand_res = _canonical_rel_posix_for_path(
                         resolved,
                         repo_root,

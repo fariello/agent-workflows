@@ -19340,7 +19340,7 @@ def _id6_collision_message(coll: _Id6Collision) -> str:
 
 def _find_invalid_record_message(rec: _FindInvalidRecord) -> str:
     """Format one unreadable or incomplete-cache record warning for human and --paths stderr output."""
-    return f"!  {rec.rule}: {rec.location} - {rec.detail}\n" f"   Remedy: {rec.fix}"
+    return f"!  {rec.rule}: {rec.location} - {rec.detail}\n   Remedy: {rec.fix}"
 
 
 def _find_valid_statuses(artifact_type: str) -> Optional[FrozenSet[str]]:
@@ -19865,17 +19865,61 @@ def _run_find_impl(
         except (ValueError, TypeError):
             pass
 
+    from agent_workflows import attention_contract as _find_ac_push
+
+    _att_class_lowers = {c.lower() for c in _find_ac_push.ATTENTION_CLASSES}
+    _push_set = (
+        next(iter(selector_spec.set_ids))
+        if (len(selector_spec.set_ids) == 1 and not selector_spec.not_set_ids)
+        else None
+    )
+    _push_status = (
+        next(iter(selector_spec.statuses))
+        if (
+            len(selector_spec.statuses) == 1
+            and not selector_spec.not_statuses
+            and next(iter(selector_spec.statuses)).lower() not in _att_class_lowers
+        )
+        else None
+    )
+    _push_status_not = (
+        sorted(selector_spec.not_statuses)
+        if (
+            selector_spec.not_statuses
+            and not any(
+                s.lower() in _att_class_lowers for s in selector_spec.not_statuses
+            )
+        )
+        else None
+    )
+    _needs_selector_postfilter = bool(
+        (selector_spec.set_ids and _push_set is None)
+        or selector_spec.not_set_ids
+        or (selector_spec.statuses and _push_status is None)
+        or (selector_spec.not_statuses and _push_status_not is None)
+        or selector_spec.priorities
+        or selector_spec.not_priorities
+        or selector_spec.readiness
+        or selector_spec.not_readiness
+        or selector_spec.dates
+        or selector_spec.not_dates
+        or selector_spec.mtimes
+        or selector_spec.not_mtimes
+        or selector_spec.ctimes
+        or selector_spec.not_ctimes
+    )
+
     all_lines = []
     all_paths = []
     explicit_flags = argparse.Namespace(
         id=getattr(args, "id", None),
-        set=None,
-        status=None,
-        status_not=None,
+        set=_push_set,
+        status=_push_status,
+        status_not=_push_status_not,
         topic=getattr(args, "topic", None),
         disposition=getattr(args, "disposition", None),
         dir=getattr(args, "dir", None),
-        has_selector_filter=not selector_spec.is_empty,
+        has_selector_filter=_needs_selector_postfilter,
     )
     all_matches: List[_FindMatch] = []
     all_items: List[Dict[str, Any]] = []
@@ -19970,7 +20014,7 @@ def _run_find_impl(
                 getattr(res, "handled_incomplete_ids", [])
             )
 
-        if not selector_spec.is_empty and all_paths:
+        if _needs_selector_postfilter and all_paths:
             sel_recs = _batch_sel.selector_records(repo_root_res, all_paths)
             kept_recs = _batch_sel.filter_records(
                 sel_recs, selector_spec, repo_root=repo_root_res
