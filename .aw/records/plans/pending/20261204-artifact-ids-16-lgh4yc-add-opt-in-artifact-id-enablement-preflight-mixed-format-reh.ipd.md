@@ -114,6 +114,7 @@ flowchart TD
 
 - Core dual-format grammar and readers: owned by Order 01 (`k4c3jb`).
   - Carrier: k4c3jb
+  - Carrier-Evidence: .aw/records/plans/executed/20261127-artifact-ids-01-k4c3jb-add-dual-format-artifact-id-grammar-normalizer-and-core-read.ipd.md
 - Dual-format checks, lint, runners, consumer modules, allocator, mnemonic set-ID enforcement, and remaining minters: owned by Orders 05-15 (`a7amz0`..`s2hrcv`).
   - Carrier: s2hrcv
 - Enabling `id10` issuance on this repository itself: an explicit operator decision after Order 16 lands, not performed automatically during execution.

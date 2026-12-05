@@ -112,6 +112,7 @@ flowchart TD
 
 - Core grammar, normalizer, filename parsing, and metadata/selector readers: owned by Order 01 (`k4c3jb`).
   - Carrier: k4c3jb
+  - Carrier-Evidence: .aw/records/plans/executed/20261127-artifact-ids-01-k4c3jb-add-dual-format-artifact-id-grammar-normalizer-and-core-read.ipd.md
 - Runner core, commit identity trailers, and completion verification: owned by Order 06 (`mj97x8`).
   - Carrier: mj97x8
 - Direct callees (`review_findings`, `reviews`, `releases`, `attention`, `plans`, `spec_citations`) and remaining consumer modules: owned by Orders 07-12 (`ijwsb7`, `lqmca6`, `99gqto`, `cwo5ru`, `rgh871`, `2rijnq`).
