@@ -2239,12 +2239,15 @@ def initialize_run(args: argparse.Namespace) -> Path:
     config_model, model_source = agy_models.resolve_agy_default_model()
     if cli_model:
         effective_model = cli_model
+        explicit_model: str | None = cli_model
         effective_source = "cli-argument"
     elif resolved.model:
         effective_model = resolved.model
+        explicit_model = resolved.model
         effective_source = "runner-profile"
     else:
         effective_model = config_model
+        explicit_model = None
         effective_source = model_source
 
     raw_review_effort = getattr(args, "review_effort", None)
@@ -2252,7 +2255,7 @@ def initialize_run(args: argparse.Namespace) -> Path:
         "agy_executable": getattr(args, "agy_executable", None)
         or getattr(args, "agy", None),
         "model": effective_model,
-        "explicit_model": cli_model,
+        "explicit_model": explicit_model,
         "effort": getattr(args, "effort", None),
         **(
             {"review_effort": raw_review_effort}

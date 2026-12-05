@@ -3129,6 +3129,9 @@ class AgyNativeProfileClauseTests(unittest.TestCase):
                 run1 = sorted(p for p in runs_dir.iterdir() if p.is_dir())[0]
                 state1 = json.loads((run1 / "state.json").read_text(encoding="utf-8"))
                 self.assertEqual(state1["options"]["model"], "gemini-3-flash-preview")
+                self.assertEqual(
+                    state1["options"]["explicit_model"], "gemini-3-flash-preview"
+                )
                 self.assertIs(state1["options"]["no_verify"], True)
                 self.assertNotIn("launch_profile", state1["options"])
                 self.assertEqual(
@@ -3136,6 +3139,43 @@ class AgyNativeProfileClauseTests(unittest.TestCase):
                         "model_source"
                     ],
                     "runner-profile",
+                )
+
+                # Verify run_agy_turn actually forwards `--model <profile_model>` to the agy subprocess.
+                prompt_path = run1 / "probe.prompt.md"
+                prompt_path.write_text("probe prompt", encoding="utf-8")
+                captured_cmd: list[str] = []
+
+                class _FakeProc:
+                    stdout = io.StringIO("")
+                    returncode = 0
+
+                    def wait(self, timeout=None):
+                        return 0
+
+                def _fake_popen(cmd, **kwargs):
+                    captured_cmd.extend(cmd)
+                    return _FakeProc()
+
+                with (
+                    mock.patch.object(agy_runipd, "resolve_agy", return_value="agy"),
+                    mock.patch.object(
+                        agy_runipd.subprocess, "Popen", side_effect=_fake_popen
+                    ),
+                ):
+                    agy_runipd.run_agy_turn(
+                        state1,
+                        run1,
+                        state1["queue"][0],
+                        prompt_path,
+                        1,
+                        None,
+                        False,
+                    )
+                self.assertIn("--model", captured_cmd)
+                self.assertEqual(
+                    captured_cmd[captured_cmd.index("--model") + 1],
+                    "gemini-3-flash-preview",
                 )
 
                 out2, err2 = io.StringIO(), io.StringIO()
@@ -3158,6 +3198,9 @@ class AgyNativeProfileClauseTests(unittest.TestCase):
                 run2 = [p for p in runs_dir.iterdir() if p.is_dir() and p != run1][0]
                 state2 = json.loads((run2 / "state.json").read_text(encoding="utf-8"))
                 self.assertEqual(state2["options"]["model"], "claude-sonnet-4-5")
+                self.assertEqual(
+                    state2["options"]["explicit_model"], "claude-sonnet-4-5"
+                )
                 self.assertIs(state2["options"]["no_verify"], False)
                 self.assertEqual(
                     state2["options"][runner_shared.COST_ATTRIBUTION_KEY][
