@@ -1,6 +1,6 @@
 ---
 id: a1piov
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/a1piov.jsonl; use `aw show a1piov`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Move host runner drivers into agent_workflows/runners subpackage with runner parity
@@ -12,6 +12,9 @@ status: approved
 Coordinate backlog item `h8nr6q` (`Move host runner drivers into agent_workflows/runners/<host>.py subpackage`) across two sequential child Implementation Plan Documents (IPDs) so that: (1) `agent_workflows/oc_runipd.py` and `agent_workflows/agy_runipd.py` move into `agent_workflows/runners/{oc,agy}.py` with immediate removal of the legacy root modules, and (2) the remaining unique capabilities of `agent_workflows/agy_run.py` (`--add-dir`, same-session Turn-2 prompt audit, and Antigravity's benign `write_to_file` rejection downgrade) are ported for runner parity before removing `agent_workflows/agy_run.py` and its legacy wrappers. This Set lands before downstream Set `kirorunner` (`wt8vnk`, `rgyb50`, `j3qvfz`, `gct15n`) so Kiro lands directly at `agent_workflows/runners/kiro.py`.
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
