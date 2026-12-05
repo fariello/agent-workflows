@@ -1,6 +1,6 @@
 ---
 id: k4c3jb
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/k4c3jb.jsonl; use `aw show k4c3jb`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add dual-format artifact ID grammar, normalizer, and core readers
