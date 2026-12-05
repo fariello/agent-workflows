@@ -97,6 +97,7 @@ flowchart TD
   - Carrier-Evidence: .aw/records/plans/executed/20261204-artifact-ids-11-rgh871-add-dual-format-artifact-id-support-to-runner-companions-que.ipd.md
 - Observability readers: owned by Order 12 (`2rijnq`).
   - Carrier: 2rijnq
+  - Carrier-Evidence: .aw/records/plans/executed/20261204-artifact-ids-12-2rijnq-add-dual-format-artifact-id-support-to-run-dashboard-viewer.ipd.md
 - `artifact_rename.py` minting and standalone mnemonic `<setid>` default: owned by Order 15 (`s2hrcv`).
   - Carrier: s2hrcv
 

@@ -98,10 +98,14 @@ flowchart TD
 
 ## Deferred / out of scope (with reason)
 
-- Dual-format artifact ID grammar, filename parsers, and all consumer/runner/observability readers: owned by prerequisite Orders 01-12 (`k4c3jb`, `cwo5ru`, `2rijnq`).
+- Dual-format artifact ID grammar, filename parsers, and core readers: owned by Order 01 (`k4c3jb`).
   - Carrier: k4c3jb
+  - Carrier-Evidence: .aw/records/plans/executed/20261127-artifact-ids-01-k4c3jb-add-dual-format-artifact-id-grammar-normalizer-and-core-read.ipd.md
+- Remaining dual-format consumer, hook, and diagnostic readers: owned by prerequisite Orders 09-10 (`99gqto`, `cwo5ru`).
   - Carrier: cwo5ru
+- Dual-format observability readers: owned by Order 12 (`2rijnq`).
   - Carrier: 2rijnq
+  - Carrier-Evidence: .aw/records/plans/executed/20261204-artifact-ids-12-2rijnq-add-dual-format-artifact-id-support-to-run-dashboard-viewer.ipd.md
 - Wiring `specs.py`, `backlog.py`, `ipd_authoring.py`, and `cli.py` (plus aligned spec tests): owned by Order 14 (`rk33e8`).
   - Carrier: rk33e8
 - Remaining five minting modules (`releases`, `prompts`, `research_cmd`, `set_records`, `artifact_rename`) and `check.setid-mnemonic`: owned by Order 15 (`s2hrcv`).
