@@ -1,6 +1,6 @@
 ---
 id: a7amz0
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/a7amz0.jsonl; use `aw show a7amz0`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add dual-format artifact ID support to check engine, research contract, and IPD schema/lint
