@@ -1,6 +1,6 @@
 ---
 id: 2rijnq
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/2rijnq.jsonl; use `aw show 2rijnq`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add dual-format artifact ID support to run dashboard, viewer, telemetry, and profiler readers
