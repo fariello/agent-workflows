@@ -1,6 +1,6 @@
 ---
 id: 92ujfc
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/92ujfc.jsonl; use `aw show 92ujfc`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate companion repo and AW_HOME bug fixes
@@ -20,6 +20,9 @@ Coordinate six right-sized child IPDs (`ywl7uc`, `7gverp`, `mmuv3v`, `7eivm2`, `
 Remediate all 55 confirmed companion-repository and `~/.aw/` (`AW_HOME`) bugs found by `/assess-bugs` through six focused, parallelizable child IPDs with full behavioral test coverage.
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
