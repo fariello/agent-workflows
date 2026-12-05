@@ -21,12 +21,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from agent_workflows import (
-    agy_runipd,
-    oc_runipd,
-    render_stream,
-    runner_shared,
-)
+from agent_workflows import render_stream, runner_shared
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from agent_workflows import (
     host_sandbox_profile as hsp,
 )

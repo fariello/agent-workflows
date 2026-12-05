@@ -93,9 +93,9 @@ def _dispatch_opencode(argv: Sequence[str]) -> int:
     host must not pay to import it.
     """
 
-    from agent_workflows import oc_runipd
+    from agent_workflows.runners import oc
 
-    return oc_runipd.main(list(argv))
+    return oc.main(list(argv))
 
 
 def _dispatch_agy(argv: Sequence[str]) -> int:
@@ -106,9 +106,9 @@ def _dispatch_agy(argv: Sequence[str]) -> int:
     through ``runner_profiles.resolve``, matching :func:`_dispatch_opencode`.
     """
 
-    from agent_workflows import agy_runipd
+    from agent_workflows.runners import agy
 
-    return agy_runipd.main(list(argv))
+    return agy.main(list(argv))
 
 
 #: Canonical runner name -> adapter. THE HOST SEAM, and deliberately DATA rather than a

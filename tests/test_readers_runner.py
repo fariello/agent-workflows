@@ -14,13 +14,12 @@ from pathlib import Path
 import pytest
 
 from agent_workflows import (
-    agy_runipd,
     artifact_meta,
     ipd_schema,
-    oc_runipd,
     plan_readiness,
     runner_shared,
 )
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests.record_builder import RecordBuilder
 
 pytestmark = pytest.mark.core

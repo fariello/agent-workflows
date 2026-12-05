@@ -19,7 +19,8 @@ import tempfile
 import unittest
 from unittest import mock
 
-from agent_workflows import agy_runipd, oc_runipd, runner_shared
+from agent_workflows import runner_shared
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests.record_builder import RecordBuilder
 
 

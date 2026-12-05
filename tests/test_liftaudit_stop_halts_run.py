@@ -8,13 +8,8 @@ import tempfile
 import unittest
 from unittest import mock
 
-from agent_workflows import (
-    agy_runipd,
-    oc_runipd,
-    runner_shared,
-    runner_shutdown,
-    runner_stop,
-)
+from agent_workflows import runner_shared, runner_shutdown, runner_stop
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests import support
 from tests.test_oc_runipd import _CONFORMING_PLAN
 

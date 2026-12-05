@@ -1800,8 +1800,8 @@ PREDICATE_REACHABILITY_VERDICTS: Tuple[str, ...] = (
 )
 
 DEFAULT_ENTRYPOINT_MODULES: Tuple[str, ...] = (
-    "oc_runipd",
-    "agy_runipd",
+    "runners.oc",
+    "runners.agy",
     "runner_shared",
 )
 
@@ -1824,7 +1824,11 @@ def _build_reachability_graph(
     entrypoints: Tuple[str, ...],
 ) -> Tuple[Set[str], Dict[str, Set[str]], Dict[str, Set[str]]]:
     """Parse modules under package_dir and build name-keyed transitive reachability closure."""
-    py_files = sorted(p for p in package_dir.glob("*.py") if not p.name.startswith("."))
+    py_files = sorted(
+        p
+        for p in package_dir.rglob("*.py")
+        if not any(part.startswith(".") for part in p.relative_to(package_dir).parts)
+    )
     defined_func_names: Set[str] = set()
     defs_by_mod: Dict[str, Set[str]] = defaultdict(set)
     module_classes: Dict[str, Set[str]] = defaultdict(set)
@@ -1832,7 +1836,11 @@ def _build_reachability_graph(
     top_nodes: Dict[str, List[ast.AST]] = defaultdict(list)
 
     for p in py_files:
-        mod = p.stem
+        rel = p.relative_to(package_dir)
+        if rel.name == "__init__.py":
+            mod = ".".join(rel.parts[:-1]) if len(rel.parts) > 1 else "__init__"
+        else:
+            mod = ".".join(rel.with_suffix("").parts)
         try:
             tree = ast.parse(p.read_text(encoding="utf-8"), filename=str(p))
         except (SyntaxError, UnicodeDecodeError, OSError):
@@ -1887,12 +1895,15 @@ def _build_reachability_graph(
                         if isinstance(x, _AST):
                             append(x)
 
-    ep_names = {ep.split(".")[-1] for ep in entrypoints}
+    ep_names = {
+        ep[len("agent_workflows.") :] if ep.startswith("agent_workflows.") else ep
+        for ep in entrypoints
+    }
     frontier: Set[str] = set()
     for ep in ep_names:
-        for fn in defs_by_mod[ep]:
+        for fn in defs_by_mod.get(ep, ()):
             frontier.add(fn.split(".")[-1])
-        for top_node in top_nodes[ep]:
+        for top_node in top_nodes.get(ep, ()):
             _collect_refs(top_node, frontier)
 
     reachable: Set[str] = set(frontier)
@@ -1928,7 +1939,7 @@ def prove_predicate_reachability(
       * ``'unresolved'``: no definition of the symbol exists as a function or method in the named module
         (this covers rotted symbol mappings as well as non-function symbols like exception classes).
 
-    Entrypoints default to the three runner modules (:mod:`oc_runipd`, :mod:`agy_runipd`, :mod:`runner_shared`).
+    Entrypoints default to the three runner modules (:mod:`runners.oc`, :mod:`runners.agy`, :mod:`runner_shared`).
     Any trailing ``[...]`` qualification (e.g. ``validate_evidence[EV-HASH-MISMATCH]``) is stripped before
     resolution.
 
@@ -1966,14 +1977,24 @@ def prove_predicate_reachability(
     clean = re.sub(r"\[.*\]$", "", predicate.strip())
     if clean.startswith("agent_workflows."):
         clean = clean[len("agent_workflows.") :]
-    mod, _, sym = clean.partition(".")
+    mod = ""
+    sym = ""
+    parts = clean.split(".")
+    for split_idx in range(len(parts) - 1, 0, -1):
+        candidate_mod = ".".join(parts[:split_idx])
+        if candidate_mod in defs_by_mod or candidate_mod in module_classes:
+            mod = candidate_mod
+            sym = ".".join(parts[split_idx:])
+            break
     if not mod or not sym:
         return UNRESOLVED
 
     target_name = sym.split(".")[-1]
-    if sym in defs_by_mod[mod] or (
-        target_name in defs_by_mod[mod]
-        and any(sym.startswith(f"{cls}.") for cls in module_classes[mod])
+    mod_defs = defs_by_mod.get(mod, set())
+    mod_classes = module_classes.get(mod, set())
+    if sym in mod_defs or (
+        target_name in mod_defs
+        and any(sym.startswith(f"{cls}.") for cls in mod_classes)
     ):
         if target_name in reachable:
             return REACHABLE

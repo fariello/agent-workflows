@@ -43,7 +43,8 @@ from unittest import mock
 
 import pytest
 
-from agent_workflows import agy_runipd, oc_runipd, render_stream, runner_shared
+from agent_workflows import render_stream, runner_shared
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests.support import coordinator_role
 from tests.record_builder import RecordBuilder, assert_field
 
@@ -2385,7 +2386,7 @@ def test_runner_main_captures_unexpected_failure_to_crash_log_without_raw_traceb
     tmp_path: Path, capsys: pytest.CaptureFixture[str], driver_name: str
 ) -> None:
     """Unexpected exceptions in agy_runipd.main / oc_runipd.main save crash.log, emit clean UX, and return 2."""
-    from agent_workflows import agy_runipd, oc_runipd
+    from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 
     driver = agy_runipd if driver_name == "agy" else oc_runipd
     repo = _create_test_repo(tmp_path)

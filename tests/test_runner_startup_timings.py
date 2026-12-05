@@ -21,15 +21,14 @@ from typing import Any
 from unittest import mock
 
 from agent_workflows import (
-    agy_runipd,
     cli,
-    oc_runipd,
     run_analytics,
     run_analytics_privacy,
     run_analytics_query,
     run_dashboard,
     runner_shared,
 )
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests.record_builder import RecordBuilder
 
 

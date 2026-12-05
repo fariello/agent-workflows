@@ -15,7 +15,8 @@ import json
 from pathlib import Path
 from typing import Any
 
-from agent_workflows import agy_runipd, oc_runipd, runner_shared
+from agent_workflows import runner_shared
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from agent_workflows import lane_containment
 
 

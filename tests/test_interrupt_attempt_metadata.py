@@ -8,13 +8,8 @@ from unittest import mock
 
 import pytest
 
-from agent_workflows import (
-    agy_runipd,
-    oc_runipd,
-    render_stream,
-    runner_shared,
-    runner_stop,
-)
+from agent_workflows import render_stream, runner_shared, runner_stop
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from agent_workflows.run_viewer import extract_step_usage
 from tests import support
 from tests.test_agy_runipd_cli import (

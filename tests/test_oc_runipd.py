@@ -25,11 +25,11 @@ from unittest import mock
 
 import pytest
 
-from agent_workflows import agy_runipd
+from agent_workflows.runners import agy as agy_runipd
 from agent_workflows import artifact_core as core
 from agent_workflows import artifact_meta
 from agent_workflows import oc_models
-from agent_workflows import oc_runipd as driver
+from agent_workflows.runners import oc as driver
 from agent_workflows import runner_shared
 from agent_workflows import runner_stop
 from agent_workflows import orchestrate_isolation
@@ -41,11 +41,11 @@ from tests.record_builder import RecordBuilder, assert_field
 # Scrub AW_CONFIG_DIR so unittest without conftest does not leak ambient agent config
 os.environ.pop("AW_CONFIG_DIR", None)
 
-# Launch the packaged driver as a module (`-m agent_workflows.oc_runipd`) with PYTHONPATH pinned to
+# Launch the packaged driver as a module (`-m agent_workflows.runners.oc`) with PYTHONPATH pinned to
 # the checkout root, so the package resolves regardless of the tmp-repo cwd AND the stdlib is not
 # shadowed by `agent_workflows/selectors.py` (which running the module file directly would trigger).
 # See DECISION 11-ckxgx4-D1.
-_DRIVER_CMD = [sys.executable, "-m", "agent_workflows.oc_runipd"]
+_DRIVER_CMD = [sys.executable, "-m", "agent_workflows.runners.oc"]
 _DRIVER_ENV = {**os.environ, "PYTHONPATH": str(REPO_ROOT)}
 
 
@@ -993,7 +993,7 @@ class AtomicWriteAndReconcileTests(unittest.TestCase):
         again, and asserting it for one would have passed before the change too.
         """
 
-        from agent_workflows import agy_runipd
+        from agent_workflows.runners import agy as agy_runipd
 
         for module in (driver, agy_runipd):
             with (
@@ -1145,7 +1145,7 @@ class CrashedStepOutcomeRecoveryTests(unittest.TestCase):
     HOSTS = ("oc_runipd", "agy_runipd")
 
     def _modules(self):
-        from agent_workflows import agy_runipd
+        from agent_workflows.runners import agy as agy_runipd
 
         return (("oc_runipd", driver), ("agy_runipd", agy_runipd))
 
@@ -4910,7 +4910,7 @@ class TestIsolatedTurnPromptPointsAtTheLane(unittest.TestCase):
 
     def test_both_drivers_emit_the_same_isolation_notice(self):
         """A one-driver-only fix is the known failure mode here (see `lanesess xd9sll`), so pin it."""
-        from agent_workflows import agy_runipd
+        from agent_workflows.runners import agy as agy_runipd
 
         lane = Path("/tmp/repo/.aw/worktrees/aaaaaa")
         self.assertEqual(
@@ -7802,7 +7802,8 @@ class VerdictLanePreservationTests(unittest.TestCase):
     """
 
     def test_every_non_verified_verdict_refuses_integration_on_both_hosts(self):
-        from agent_workflows import agy_runipd, oc_runipd as oc, runner_shared as rs
+        from agent_workflows import runner_shared as rs
+        from agent_workflows.runners import agy as agy_runipd, oc
 
         for raw in ("CORRECTION_REQUIRED", "BLOCKED", "NOT BLOCKED", "", "garbage"):
             mapped = rs.map_verdict(raw)
@@ -7828,7 +7829,8 @@ class VerdictLanePreservationTests(unittest.TestCase):
     def test_a_green_suite_does_not_override_an_explicit_rejection(self):
         """The property that makes the fix meaningful rather than cosmetic."""
 
-        from agent_workflows import oc_runipd as oc, runner_shared as rs
+        from agent_workflows import runner_shared as rs
+        from agent_workflows.runners import oc
 
         class _Suite:
             passing = True
@@ -7843,7 +7845,8 @@ class VerdictLanePreservationTests(unittest.TestCase):
 
     def test_a_verified_verdict_still_earns_integration(self):
         """The other direction: the fix must not have broken the passing path."""
-        from agent_workflows import oc_runipd as oc, runner_shared as rs
+        from agent_workflows import runner_shared as rs
+        from agent_workflows.runners import oc
 
         verdict = oc.integration_is_earned(
             validate=True,

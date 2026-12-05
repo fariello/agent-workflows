@@ -489,7 +489,7 @@ class OperatorMessageTests(unittest.TestCase):
     EXPECTED = "Run is already controlled by another process"
 
     def test_oc_run_lock_refuses_a_second_holder_with_the_documented_message(self):
-        from agent_workflows import oc_runipd
+        from agent_workflows.runners import oc as oc_runipd
 
         with TemporaryDirectory() as temp:
             run_dir = Path(temp) / "run-x"
@@ -503,7 +503,7 @@ class OperatorMessageTests(unittest.TestCase):
             print(f"oc_runipd.run_lock refusal: {message!r}")
 
     def test_agy_run_lock_refuses_a_second_holder_with_the_documented_message(self):
-        from agent_workflows import agy_runipd
+        from agent_workflows.runners import agy as agy_runipd
 
         with TemporaryDirectory() as temp:
             run_dir = Path(temp) / "run-y"
@@ -518,7 +518,7 @@ class OperatorMessageTests(unittest.TestCase):
     def test_the_run_lock_still_records_the_pid_inside_the_lock_file(self):
         """The `pid=` record `run_viewer` parses must survive the migration."""
 
-        from agent_workflows import oc_runipd
+        from agent_workflows.runners import oc as oc_runipd
 
         with TemporaryDirectory() as temp:
             run_dir = Path(temp) / "run-z"
@@ -608,7 +608,7 @@ class LockHandleDescriptorTests(unittest.TestCase):
     def test_the_run_lock_inode_check_still_detects_a_replaced_file(self):
         """End to end: `holds_current_path` must be FALSE when the path names another inode."""
 
-        from agent_workflows import oc_runipd
+        from agent_workflows.runners import oc as oc_runipd
 
         with TemporaryDirectory() as temp:
             run_dir = Path(temp) / "run-i"
@@ -637,8 +637,8 @@ class ImportsWithoutFcntlTests(unittest.TestCase):
 
     # The six modules that carried a top-level `import fcntl`, plus the two probe consumers.
     AFFECTED = (
-        "agent_workflows.oc_runipd",
-        "agent_workflows.agy_runipd",
+        "agent_workflows.runners.oc",
+        "agent_workflows.runners.agy",
         "agent_workflows.agy_sessions",
         "agent_workflows.project_registry",
         "agent_workflows.run_ledger_store",

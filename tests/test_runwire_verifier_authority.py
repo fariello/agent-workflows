@@ -18,10 +18,8 @@ from typing import Any
 import pytest
 
 from agent_workflows import (
-    agy_runipd,
     agy_verifier,
     host_sandbox_profile,
-    oc_runipd,
     render_stream,
     run_selection_policy,
     run_state,
@@ -29,6 +27,7 @@ from agent_workflows import (
     runner_shared,
     verify_roles,
 )
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests.record_builder import RecordBuilder
 
 

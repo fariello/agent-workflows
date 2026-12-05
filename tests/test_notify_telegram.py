@@ -29,12 +29,8 @@ from unittest import mock
 
 import pytest
 
-from agent_workflows import (
-    agy_runipd,
-    oc_runipd,
-    question_inbox,
-    runner_shared,
-)
+from agent_workflows import question_inbox, runner_shared
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from agent_workflows.notify import config, core as notify_core, registry
 from agent_workflows.notify.core import OutboundBatch, OutboundQuestion
 from agent_workflows.notify.telegram import (

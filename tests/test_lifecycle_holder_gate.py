@@ -17,7 +17,8 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-from agent_workflows import cli, ipd_lifecycle as LC, oc_runipd, runner_shared as RS
+from agent_workflows import cli, ipd_lifecycle as LC, runner_shared as RS
+from agent_workflows.runners import oc as oc_runipd
 from tests.record_builder import RecordBuilder
 
 

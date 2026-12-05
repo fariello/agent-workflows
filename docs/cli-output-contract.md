@@ -749,7 +749,8 @@ Router and profile parity:
   bindings (`graduate`/`plan`, `review`, `execute`, `validate`) host-neutrally across OpenCode
   (`oc`) and Antigravity (`agy`).
 - Antigravity (`aw agy run as <profile> ...`, `aw run as <agy-profile> ...`, and verb-first
-  routes resolving to `agy`) supports positional `as <profile>` natively in `agy_runipd.py`,
+  routes resolving to `agy`) supports positional `as <profile>` natively in
+  `agent_workflows/runners/agy.py`,
   resolving both `model` and `validate` through `runner_profiles.resolve` (with CLI `--model`
   taking precedence over profile models) and delegating through `run_dispatch._dispatch_agy`
   without duplicating flag resolution.

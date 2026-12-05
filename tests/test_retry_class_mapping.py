@@ -7,7 +7,7 @@ Per spec 25kzda Section 5.5 and IPD 4gx141 (backlog rb4wgj):
 - turn_failure_is_retryable must agree with the table's retryable flags.
 """
 
-from agent_workflows import agy_runipd, oc_runipd
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from agent_workflows.runner_shared import (
     TURN_RETRY_CLASSIFICATION,
     TURN_RETRYABLE_DISPOSITIONS,

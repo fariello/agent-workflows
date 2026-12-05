@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_workflows import oc_runipd as OC
+from agent_workflows.runners import oc as OC
 from agent_workflows import runner_shared
 from agent_workflows import worktree_lease as WL
 from tests.record_builder import RecordBuilder

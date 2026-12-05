@@ -18,7 +18,8 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from agent_workflows import agy_runipd, runner_shared
+from agent_workflows import runner_shared
+from agent_workflows.runners import agy as agy_runipd
 from tests.record_builder import RecordBuilder
 
 

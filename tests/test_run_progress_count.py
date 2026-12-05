@@ -11,7 +11,8 @@ from __future__ import annotations
 
 import unittest
 
-from agent_workflows import oc_runipd, render_stream
+from agent_workflows import render_stream
+from agent_workflows.runners import oc as oc_runipd
 
 
 def _queue(n_total: int, n_pre_executed: int) -> list[dict]:

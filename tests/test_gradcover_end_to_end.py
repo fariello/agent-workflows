@@ -29,16 +29,15 @@ from unittest import mock
 import pytest
 
 from agent_workflows import (
-    agy_runipd,
     artifact_meta,
     cli,
     coverage_record,
     ipd_lint,
     lane_containment,
-    oc_runipd,
     run_viewer,
     runner_shared as rs,
 )
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests.record_builder import RecordBuilder, assert_field
 
 _HOSTS = (("oc", oc_runipd), ("agy", agy_runipd))

@@ -32,7 +32,8 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from agent_workflows import oc_runipd, runner_shared, runner_stop
+from agent_workflows import runner_shared, runner_stop
+from agent_workflows.runners import oc as oc_runipd
 from tests.record_builder import RecordBuilder
 
 

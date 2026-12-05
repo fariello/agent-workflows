@@ -21,13 +21,12 @@ from unittest import mock
 import pytest
 
 from agent_workflows import (
-    agy_runipd,
     attended_session,
     cli,
-    oc_runipd,
     runner_shared,
     term,
 )
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests import support
 from tests.record_builder import RecordBuilder
 from tests.support import coordinator_role

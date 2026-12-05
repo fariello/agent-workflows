@@ -25,7 +25,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from agent_workflows import oc_runipd, runner_shared
+from agent_workflows import runner_shared
+from agent_workflows.runners import oc as oc_runipd
 from tests import support
 from tests.test_oc_runipd import _init_repo_with_conforming_plan
 

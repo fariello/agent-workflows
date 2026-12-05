@@ -45,14 +45,13 @@ from unittest import mock
 import pytest
 
 from agent_workflows import (
-    agy_runipd,
     lane_containment,
     lifecycle_style,
-    oc_runipd,
     run_state,
     runner_shared,
     runner_shutdown,
 )
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from agent_workflows.migrations import chain as _chain
 from tests import support
 from tests.record_builder import RecordBuilder, assert_no_field

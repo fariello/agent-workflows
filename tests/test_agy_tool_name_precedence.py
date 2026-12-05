@@ -19,7 +19,7 @@ from typing import Any
 import pytest
 
 from agent_workflows.agy_run import _progress_messages
-from agent_workflows.agy_runipd import render_agy_event
+from agent_workflows.runners.agy import render_agy_event
 from agent_workflows.agy_view import format_record
 from agent_workflows.render_stream import Palette
 from agent_workflows.runner_stop import event_label

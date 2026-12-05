@@ -45,8 +45,10 @@ def is_pure_delegation(node: ast.stmt) -> bool:
 
 
 def _erase_qualifiers(text: str) -> str:
-    """Erase oc_runipd, agy_runipd, and runner_shared module qualifiers."""
-    return re.sub(r"\b(oc_runipd|agy_runipd|runner_shared)\.", "", text)
+    """Erase runners.oc, runners.agy, oc_runipd, agy_runipd, and runner_shared module qualifiers."""
+    return re.sub(
+        r"\b(runners\.oc|runners\.agy|oc_runipd|agy_runipd|runner_shared)\.", "", text
+    )
 
 
 def get_git_file_content(commit: str, rel_path: str) -> str | None:
@@ -300,10 +302,12 @@ def main(argv: list[str] | None = None) -> int:
     diff_count = 0
     print("BODY DIFFS (normalized pre-lift host vs HEAD runner_shared)")
     for commit in args.commits:
-        oc_content = get_git_file_content(f"{commit}^", "agent_workflows/oc_runipd.py")
+        oc_content = get_git_file_content(
+            f"{commit}^", "agent_workflows/runners/oc.py"
+        ) or get_git_file_content(f"{commit}^", "agent_workflows/oc_runipd.py")
         agy_content = get_git_file_content(
-            f"{commit}^", "agent_workflows/agy_runipd.py"
-        )
+            f"{commit}^", "agent_workflows/runners/agy.py"
+        ) or get_git_file_content(f"{commit}^", "agent_workflows/agy_runipd.py")
         oc_defs = top_level_defs(ast.parse(oc_content)) if oc_content else {}
         agy_defs = top_level_defs(ast.parse(agy_content)) if agy_content else {}
 

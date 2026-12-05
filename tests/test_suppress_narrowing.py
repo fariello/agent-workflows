@@ -26,7 +26,8 @@ from unittest import mock
 
 import pytest
 
-from agent_workflows import lane_containment, oc_runipd, runner_shared
+from agent_workflows import lane_containment, runner_shared
+from agent_workflows.runners import oc as oc_runipd
 from agent_workflows.runner_shared import (
     INTEGRATION_REFUSED_SUITE_FAILED,
     DriverError,

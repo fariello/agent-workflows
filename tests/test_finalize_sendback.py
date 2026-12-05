@@ -21,11 +21,11 @@ import unittest
 from unittest import mock
 from pathlib import Path
 
-from agent_workflows import agy_runipd as agy_driver
+from agent_workflows.runners import agy as agy_driver
 from agent_workflows import artifact_naming
 from agent_workflows import ipd_lifecycle
 from agent_workflows import ipd_lint
-from agent_workflows import oc_runipd as oc_driver
+from agent_workflows.runners import oc as oc_driver
 from agent_workflows import render_stream
 from agent_workflows import runner_shared
 from tests.record_builder import RecordBuilder

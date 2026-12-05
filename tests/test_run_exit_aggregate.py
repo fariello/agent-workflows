@@ -10,13 +10,12 @@ from pathlib import Path
 from unittest.mock import patch
 
 from agent_workflows import (
-    agy_runipd,
-    oc_runipd,
     run_evidence,
     runner_shared,
     runner_shutdown,
     runner_stop,
 )
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 
 
 class TestRunExitAggregate(unittest.TestCase):

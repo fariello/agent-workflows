@@ -57,7 +57,8 @@ from unittest import mock
 
 import pytest
 
-from agent_workflows import agy_runipd, oc_runipd, runner_shared
+from agent_workflows import runner_shared
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 
 BACKLOG_CLOSE_WRAPPERS = [
     "collect_earned_paths",
@@ -67,17 +68,17 @@ BACKLOG_CLOSE_WRAPPERS = [
 ]
 
 HOST_TABLE = {
-    "oc_runipd": {
+    "runners.oc": {
         "module": oc_runipd,
         "peer_module": agy_runipd,
-        "peer_name": "agy_runipd",
+        "peer_name": "runners.agy",
         "expected_host_label": runner_shared.OC_HOST_LABELS.command,
         "peer_host_label": runner_shared.AGY_HOST_LABELS.command,
     },
-    "agy_runipd": {
+    "runners.agy": {
         "module": agy_runipd,
         "peer_module": oc_runipd,
-        "peer_name": "oc_runipd",
+        "peer_name": "runners.oc",
         "expected_host_label": runner_shared.AGY_HOST_LABELS.command,
         "peer_host_label": runner_shared.OC_HOST_LABELS.command,
     },
@@ -123,7 +124,7 @@ class TestRunnerBacklogCloseDelegation:
 
     @pytest.mark.parametrize(
         "host_name",
-        ["oc_runipd", "agy_runipd"],
+        ["runners.oc", "runners.agy"],
     )
     @pytest.mark.parametrize(
         "wrapper_name",
@@ -198,7 +199,7 @@ class TestRunnerBacklogCloseDelegation:
                     injected_hl != cfg["peer_host_label"]
                 ), f"{host_name}.process_backlog_close host_label matches peer host_label!"
 
-    @pytest.mark.parametrize("host_name", ["oc_runipd", "agy_runipd"])
+    @pytest.mark.parametrize("host_name", ["runners.oc", "runners.agy"])
     def test_delegation_process_backlog_close_late_bound_closers(self, host_name: str):
         """Assert process_backlog_close resolves close_backlog_item and commit_backlog_close at call time.
 
@@ -242,7 +243,7 @@ class TestRunnerHostIndependence:
 
     @pytest.mark.parametrize(
         "host_name,peer_name",
-        [("oc_runipd", "agy_runipd"), ("agy_runipd", "oc_runipd")],
+        [("runners.oc", "runners.agy"), ("runners.agy", "runners.oc")],
     )
     def test_host_independence_with_peer_blocked(self, host_name: str, peer_name: str):
         """Prove in a fresh subprocess that host_name works with peer_name blocked.

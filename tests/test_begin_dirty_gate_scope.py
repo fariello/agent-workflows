@@ -36,7 +36,7 @@ from pathlib import Path
 import pytest
 
 from agent_workflows import ipd_lifecycle as LC
-from agent_workflows import oc_runipd as OC
+from agent_workflows.runners import oc as OC
 
 from tests.test_ipd_lifecycle_cli import (
     _commit_all,

@@ -1358,7 +1358,8 @@ class WholeSetSelectorParityTests(unittest.TestCase):
     ) -> None:
         import contextlib
 
-        from agent_workflows import cli, oc_runipd
+        from agent_workflows import cli
+        from agent_workflows.runners import oc as oc_runipd
 
         repo = self._repo
 

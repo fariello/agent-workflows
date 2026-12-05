@@ -22,7 +22,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from agent_workflows import agy_runipd, lane_containment, oc_runipd, runner_shared
+from agent_workflows import lane_containment, runner_shared
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests import support
 from tests.test_agy_runipd_cli import _init_repo_with_conforming_plan as _init_agy_plan
 from tests.test_agy_runipd_cli import _init_repo_with_conforming_plan as _init_oc_plan

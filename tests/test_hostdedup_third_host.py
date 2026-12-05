@@ -26,15 +26,15 @@ import unittest
 from pathlib import Path
 
 from agent_workflows import (
-    agy_runipd,
+    aw_profile,
     host_cmd,
     host_sandbox_profile as hsp,
-    oc_runipd,
     run_analytics_sources,
     run_dashboard,
     run_viewer,
     runner_shared,
 )
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 
 SCRIPTED_HOST_LABELS = runner_shared.HostLabels(
     id="scripted",
@@ -175,6 +175,75 @@ class ThirdHostAttributionTests(unittest.TestCase):
                 self.assertIsNotNone(summary)
                 assert summary is not None
                 self.assertEqual(summary.driver, expected_label)
+
+    def test_dual_era_driver_path_attribution_analytics_viewer_and_profile(
+        self,
+    ) -> None:
+        """Both legacy (*_runipd.py) and subpackage (runners/{oc,agy}.py) driver paths attribute cleanly.
+
+        Covers POSIX and Windows backslash separators plus negative controls for unrelated paths.
+        """
+        analytics_cases = [
+            ("/repo/agent_workflows/oc_runipd.py", "oc_runipd", "opencode"),
+            ("/repo/agent_workflows/agy_runipd.py", "agy_runipd", "agy"),
+            ("/repo/agent_workflows/runners/oc.py", "oc_runipd", "opencode"),
+            ("/repo/agent_workflows/runners/agy.py", "agy_runipd", "agy"),
+            (r"C:\repo\agent_workflows\oc_runipd.py", "oc_runipd", "opencode"),
+            (r"C:\repo\agent_workflows\agy_runipd.py", "agy_runipd", "agy"),
+            (r"C:\repo\agent_workflows\runners\oc.py", "oc_runipd", "opencode"),
+            (r"C:\repo\agent_workflows\runners\agy.py", "agy_runipd", "agy"),
+            (
+                "/tmp/doc.py",
+                run_analytics_sources.GENERATION_UNKNOWN,
+                run_analytics_sources.GENERATION_UNKNOWN,
+            ),
+        ]
+        for path_val, expected_gen, expected_host in analytics_cases:
+            with self.subTest(consumer="analytics", path=path_val):
+                state = {"driver": {"path": path_val}}
+                gen = run_analytics_sources.driver_generation(state)
+                self.assertEqual(gen, expected_gen)
+                self.assertEqual(
+                    run_analytics_sources.generation_host(gen), expected_host
+                )
+
+        viewer_and_profile_cases = [
+            ("/repo/agent_workflows/oc_runipd.py", "OpenCode", "oc"),
+            ("/repo/agent_workflows/agy_runipd.py", "Antigravity", "agy"),
+            ("/repo/tools/ipdrunner/runagy.py", "Antigravity", "agy"),
+            ("/repo/agent_workflows/runners/oc.py", "OpenCode", "oc"),
+            ("/repo/agent_workflows/runners/agy.py", "Antigravity", "agy"),
+            ("runners/oc.py", "OpenCode", "oc"),
+            ("runners/agy.py", "Antigravity", "agy"),
+            (r"C:\repo\agent_workflows\runners\oc.py", "OpenCode", "oc"),
+            (r"C:\repo\agent_workflows\runners\agy.py", "Antigravity", "agy"),
+            (r"C:\repo\agent_workflows\oc_runipd.py", "OpenCode", "oc"),
+            (r"C:\repo\agent_workflows\agy_runipd.py", "Antigravity", "agy"),
+            # Negative controls: unrelated paths must NOT misattribute to OpenCode/Antigravity.
+            ("/tmp/doc.py", "doc", "unknown"),
+            ("/tmp/other/oc.py", "oc", "unknown"),
+            ("/tmp/other/agy.py", "agy", "unknown"),
+            (r"C:\tmp\other\oc.py", "oc", "unknown"),
+            (r"C:\tmp\doc.py", "doc", "unknown"),
+        ]
+        for idx, (path_val, expected_viewer, expected_host) in enumerate(
+            viewer_and_profile_cases
+        ):
+            with self.subTest(consumer="viewer+profile", path=path_val):
+                state = {
+                    "run_id": f"run-dual-era-{idx}",
+                    "driver": {"path": path_val, "sha256": "deadbeef"},
+                    "queue": [],
+                    "selectors": [],
+                }
+                run_dir = self.root / f"run-dual-era-{idx}"
+                run_dir.mkdir(parents=True)
+                (run_dir / "state.json").write_text(json.dumps(state), encoding="utf-8")
+                summary = run_viewer.load_run_summary(run_dir, repo_root=self.root)
+                self.assertIsNotNone(summary)
+                assert summary is not None
+                self.assertEqual(summary.driver, expected_viewer)
+                self.assertEqual(aw_profile._infer_host(state, ()), expected_host)
 
 
 class ThirdHostCapabilitiesTests(unittest.TestCase):

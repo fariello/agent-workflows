@@ -7,7 +7,8 @@ import json
 import unittest
 from unittest import mock
 
-from agent_workflows import agy_runipd, render_stream, runner_stop
+from agent_workflows import render_stream, runner_stop
+from agent_workflows.runners import agy as agy_runipd
 from agent_workflows.render_stream import Palette
 from agent_workflows.term import strip_ansi, visible_width
 
@@ -229,7 +230,7 @@ class StreamTruncationAndThinkingTests(unittest.TestCase):
         )
 
         with mock.patch(
-            "agent_workflows.agy_runipd._read_agy_step_transcript",
+            "agent_workflows.runners.agy._read_agy_step_transcript",
             return_value=step_rec,
         ):
             rendered = agy_runipd.render_agy_event(evt, pal)

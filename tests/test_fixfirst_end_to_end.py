@@ -47,15 +47,14 @@ from typing import Any
 from unittest import mock
 
 from agent_workflows import (
-    agy_runipd,
     artifact_core,
     artifact_meta,
-    oc_runipd,
     render_stream,
     run_evidence,
     runner_shared,
     selectors,
 )
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests import support
 from tests.record_builder import RecordBuilder
 from tests.support import coordinator_role

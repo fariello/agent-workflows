@@ -15,7 +15,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from agent_workflows import oc_runipd, render_stream, runner_shared
+from agent_workflows import render_stream, runner_shared
+from agent_workflows.runners import oc as oc_runipd
 from tests.record_builder import RecordBuilder
 
 

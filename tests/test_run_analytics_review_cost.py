@@ -21,7 +21,8 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from agent_workflows import agy_runipd, artifact_meta, oc_runipd, runner_shared
+from agent_workflows import artifact_meta, runner_shared
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from agent_workflows import run_analytics_cli as analytics_cli
 from agent_workflows import run_analytics_query as query
 from agent_workflows import run_dashboard as dash

@@ -463,7 +463,7 @@ def preview_lines(name: str, profile: rp.LaunchProfile) -> List[str]:
         lines += [
             "",
             "Antigravity effect (applies only as defaults.profiles.agy; only validate changes a run):",
-            "  The driver launches agy_runipd.DEFAULT_MODEL; execution_profile is ignored on this host.",
+            "  The driver launches runners.agy.DEFAULT_MODEL; execution_profile is ignored on this host.",
         ]
     else:
         lines += [

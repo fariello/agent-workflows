@@ -21,12 +21,8 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from agent_workflows import (
-    agy_runipd,
-    artifact_meta as _meta,
-    oc_runipd,
-    runner_shared as rs,
-)
+from agent_workflows import artifact_meta as _meta, runner_shared as rs
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from agent_workflows.migrations import chain as _chain
 from tests.record_builder import RecordBuilder, assert_field, assert_no_field
 

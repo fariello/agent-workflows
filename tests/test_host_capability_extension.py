@@ -878,7 +878,7 @@ class SessionResumeArgvTrackingTests(unittest.TestCase):
         cls.addClassCleanup(cm.__exit__, None, None, None)
 
     def test_verdict_tracks_argv_and_not_a_table(self):
-        from agent_workflows import oc_runipd, agy_runipd
+        from agent_workflows.runners import oc as oc_runipd, agy as agy_runipd
 
         # 1. Opencode: when the argv builder omits the resume flag, verdict flips to False
         orig_oc = oc_runipd.run_opencode
@@ -926,7 +926,8 @@ class StructuredToolEventsRendererTrackingTests(unittest.TestCase):
         cls.addClassCleanup(cm.__exit__, None, None, None)
 
     def test_verdict_tracks_renderer_and_not_a_name(self):
-        from agent_workflows import agy_runipd, render_stream
+        from agent_workflows import render_stream
+        from agent_workflows.runners import agy as agy_runipd
 
         # 1. Opencode: when the event renderer returns None, verdict flips to False
         orig_render = render_stream.render_event

@@ -19,11 +19,11 @@ import pytest
 from agent_workflows import (
     artifact_meta,
     ipd_lint,
-    oc_runipd,
     plan_readiness,
     review_findings,
     review_rereview,
 )
+from agent_workflows.runners import oc as oc_runipd
 from tests.record_builder import assert_field, assert_no_field
 from tests.test_review_sequence_runner import (
     _DEFAULT_PLAN_HISTORY,

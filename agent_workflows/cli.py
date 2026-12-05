@@ -25777,33 +25777,33 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
         and argv_list[0] in ("oc", "opencode")
         and argv_list[1] in ("runipd", "run")
     ):
-        from agent_workflows import oc_runipd
+        from agent_workflows.runners import oc
 
-        return oc_runipd.main(list(argv_list[2:]))
+        return oc.main(list(argv_list[2:]))
     if (
         len(argv_list) >= 2
         and argv_list[0] in ("oc", "opencode")
         and argv_list[1] == "prompt"
     ):
-        from agent_workflows import oc_runipd
+        from agent_workflows.runners import oc
 
-        return oc_runipd.main_prompt(list(argv_list[2:]))
+        return oc.main_prompt(list(argv_list[2:]))
     if (
         len(argv_list) >= 2
         and argv_list[0] in ("agy", "antigravity")
         and argv_list[1] in ("runipd", "run", "runagy")
     ):
-        from agent_workflows import agy_runipd
+        from agent_workflows.runners import agy
 
-        return agy_runipd.main(list(argv_list[2:]))
+        return agy.main(list(argv_list[2:]))
     if (
         len(argv_list) >= 2
         and argv_list[0] in ("agy", "antigravity")
         and argv_list[1] == "prompt"
     ):
-        from agent_workflows import agy_runipd
+        from agent_workflows.runners import agy
 
-        return agy_runipd.main_prompt(list(argv_list[2:]))
+        return agy.main_prompt(list(argv_list[2:]))
     # runprofile Order 04 (ygzq71) E-01/E-02: `aw run as <profile> ...` / `aw run ipd ...` forward
     # their tail VERBATIM to the resolved host runner's own parser, exactly as the two host blocks
     # above do, and for the same two reasons. FIRST, the driver's parser must own every flag and its
@@ -25854,12 +25854,12 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
     ):
         forwarded = expand_host_review_argv(list(argv_list[2:]))
         if argv_list[0] in ("oc", "opencode"):
-            from agent_workflows import oc_runipd
+            from agent_workflows.runners import oc
 
-            return oc_runipd.main(forwarded)
-        from agent_workflows import agy_runipd
+            return oc.main(forwarded)
+        from agent_workflows.runners import agy
 
-        return agy_runipd.main(forwarded)
+        return agy.main(forwarded)
     # integpath-04 (`rl67b0`) E-02, OQ-04 option (c): `aw <host> integrate <id6> [<flags>...]` -> the
     # driver's own `integrate` subcommand. Handled in the SAME pre-`parse_args` block as the forwarding
     # above and for the same reason: the driver's parser must own every flag and its `--help`, so
@@ -25873,12 +25873,12 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
     ):
         forwarded = expand_host_integrate_argv(list(argv_list[2:]))
         if argv_list[0] in ("oc", "opencode"):
-            from agent_workflows import oc_runipd
+            from agent_workflows.runners import oc
 
-            return oc_runipd.main(forwarded)
-        from agent_workflows import agy_runipd
+            return oc.main(forwarded)
+        from agent_workflows.runners import agy
 
-        return agy_runipd.main(forwarded)
+        return agy.main(forwarded)
     # runnamecollapse 0soncw E-03: the `--` ESCAPE HATCH for a viewer target that collides with a leaf
     # name (`aw runs -- status` means "view the run/Set called `status`", not "run the `status` leaf").
     # It must be handled here, before `parse_args`, because argparse STRIPS `--` while splitting argv,
@@ -26562,26 +26562,26 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
     if args.command in ("oc", "opencode"):
         oc_cmd = getattr(args, "oc_command", None)
         if oc_cmd in ("runipd", "run"):
-            from agent_workflows import oc_runipd
+            from agent_workflows.runners import oc
 
             # Forward the captured REMAINDER verbatim so the runner's own parser (incl. its
             # implicit-`start` shim and `--help`) drives behavior with exact parity.
             forwarded = list(getattr(args, "runipd_args", []) or [])
             if getattr(args, "agent", False) and "--as-agent" not in forwarded:
                 forwarded.append("--as-agent")
-            return oc_runipd.main(forwarded)
+            return oc.main(forwarded)
         if oc_cmd == "prompt":
-            from agent_workflows import oc_runipd
+            from agent_workflows.runners import oc
 
-            return oc_runipd.main_prompt(list(getattr(args, "prompt_args", []) or []))
+            return oc.main_prompt(list(getattr(args, "prompt_args", []) or []))
         # revsweep 76gsmv E-02: the alias's parsed-namespace path. `_dispatch` intercepts `oc review`
         # before `parse_args`, so this is not the live route today; it exists so the leaf cannot
         # silently fall through to family help if that interception is ever reordered, and it calls
         # the SAME expansion function, so the two routes cannot diverge.
         if oc_cmd == "review":
-            from agent_workflows import oc_runipd
+            from agent_workflows.runners import oc
 
-            return oc_runipd.main(
+            return oc.main(
                 expand_host_review_argv(list(getattr(args, "review_args", []) or []))
             )
         # integpath-04 (`rl67b0`) E-02: the integrate alias's parsed-namespace path, the twin of the
@@ -26589,9 +26589,9 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
         # the live route today; it exists so the leaf cannot silently fall through to family help if
         # that interception is ever reordered, and it calls the SAME expansion function.
         if oc_cmd == "integrate":
-            from agent_workflows import oc_runipd
+            from agent_workflows.runners import oc
 
-            return oc_runipd.main(
+            return oc.main(
                 expand_host_integrate_argv(
                     list(getattr(args, "integrate_args", []) or [])
                 )
@@ -26654,32 +26654,32 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
     if args.command in ("agy", "antigravity"):
         agy_cmd = getattr(args, "agy_command", None)
         if agy_cmd in ("runipd", "run", "runagy"):
-            from agent_workflows import agy_runipd
+            from agent_workflows.runners import agy
 
             # Forward the captured REMAINDER verbatim so the runner's own parser (incl. its
             # implicit-`start` shim and `--help`) drives behavior with exact parity.
             forwarded = list(getattr(args, "runipd_args", []) or [])
             if getattr(args, "agent", False) and "--as-agent" not in forwarded:
                 forwarded.append("--as-agent")
-            return agy_runipd.main(forwarded)
+            return agy.main(forwarded)
         if agy_cmd == "prompt":
-            from agent_workflows import agy_runipd
+            from agent_workflows.runners import agy
 
-            return agy_runipd.main_prompt(list(getattr(args, "prompt_args", []) or []))
+            return agy.main_prompt(list(getattr(args, "prompt_args", []) or []))
         # revsweep 76gsmv E-02: the alias's parsed-namespace path, the twin of the `oc` one above and
         # calling the SAME expansion function, so neither host's spelling can drift from the other's.
         if agy_cmd == "review":
-            from agent_workflows import agy_runipd
+            from agent_workflows.runners import agy
 
-            return agy_runipd.main(
+            return agy.main(
                 expand_host_review_argv(list(getattr(args, "review_args", []) or []))
             )
         # integpath-04 (`rl67b0`) E-02: the integrate alias's parsed-namespace path, the twin of the oc
         # one above and calling the SAME expansion function, so neither host's spelling can drift.
         if agy_cmd == "integrate":
-            from agent_workflows import agy_runipd
+            from agent_workflows.runners import agy
 
-            return agy_runipd.main(
+            return agy.main(
                 expand_host_integrate_argv(
                     list(getattr(args, "integrate_args", []) or [])
                 )

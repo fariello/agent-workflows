@@ -12,14 +12,13 @@ from pathlib import Path
 from unittest import mock
 
 from agent_workflows import (
-    agy_runipd,
     artifact_meta,
     check_engine,
     ipd_lifecycle,
-    oc_runipd,
     runner_shared,
     worktree_lease,
 )
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests import support
 from tests.record_builder import RecordBuilder
 

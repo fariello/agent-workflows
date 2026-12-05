@@ -10,7 +10,8 @@ import subprocess
 import tempfile
 import unittest
 
-from agent_workflows import coverage_record, oc_runipd, runner_shared
+from agent_workflows import coverage_record, runner_shared
+from agent_workflows.runners import oc as oc_runipd
 from tests import support
 from tests.test_orchestrator_retirement import (
     _init_git_repo,

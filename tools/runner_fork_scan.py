@@ -83,8 +83,8 @@ import sys
 from typing import Any, Iterable
 
 #: The two host runners this scanner compares, and the shared library they should be collapsing into.
-OC = "oc_runipd"
-AGY = "agy_runipd"
+OC = "runners.oc"
+AGY = "runners.agy"
 SHARED = "runner_shared"
 
 #: The five large functions deliberately EXCLUDED from the `hostdedup` Set's target population. They
@@ -167,8 +167,13 @@ def normalize(node: ast.stmt) -> str:
     return ast.unparse(_strip_docstrings(ast.parse(ast.unparse(node))))
 
 
+def _module_path(name: str) -> pathlib.Path:
+    """Resolve a dotted module name under `package_dir()` to its `.py` source path."""
+    return package_dir().joinpath(*name.split(".")).with_suffix(".py")
+
+
 def module_tree(name: str) -> ast.Module:
-    return ast.parse((package_dir() / f"{name}.py").read_text(encoding="utf-8"))
+    return ast.parse(_module_path(name).read_text(encoding="utf-8"))
 
 
 def top_level_defs(tree: ast.Module) -> dict[str, ast.stmt]:
@@ -609,10 +614,19 @@ def repo_wide_sweep() -> dict[str, Any]:
     Set's original error in a new place. A symbol defined in BOTH runners and nowhere else has NO
     third copy, and it is still forked; only `single_definition_repo_wide` means one body exists.
     """
+    pkg_root = package_dir()
     modules: dict[str, dict[str, ast.stmt]] = {}
-    for path in sorted(package_dir().glob("*.py")):
+    for path in sorted(pkg_root.rglob("*.py")):
+        rel = path.relative_to(pkg_root)
+        if any(part.startswith(".") for part in rel.parts):
+            continue
+        mod_key = (
+            ".".join(rel.parts[:-1])
+            if rel.name == "__init__.py" and len(rel.parts) > 1
+            else ".".join(rel.with_suffix("").parts)
+        )
         try:
-            modules[path.stem] = top_level_defs(
+            modules[mod_key] = top_level_defs(
                 ast.parse(path.read_text(encoding="utf-8"))
             )
         except (
@@ -756,7 +770,7 @@ def census(symbols: Iterable[str] | None = None) -> dict[str, Any]:
     defs = {name: top_level_defs(tree) for name, tree in trees.items()}
     index = {name: module_index(tree) for name, tree in trees.items()}
     sources = {
-        name: (package_dir() / f"{name}.py").read_text(encoding="utf-8")
+        name: _module_path(name).read_text(encoding="utf-8")
         for name in (OC, AGY, SHARED)
     }
 

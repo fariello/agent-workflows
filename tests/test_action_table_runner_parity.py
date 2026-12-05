@@ -18,13 +18,12 @@ from unittest import mock
 
 
 from agent_workflows import (
-    agy_runipd,
     coverage_record,
-    oc_runipd,
     run_selection_policy,
     runner_shared,
     runner_stop,
 )
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests.record_builder import RecordBuilder
 
 _HOSTS = (("oc", oc_runipd), ("agy", agy_runipd))

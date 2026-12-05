@@ -45,7 +45,8 @@ from typing import Any
 from unittest import mock
 import pytest
 
-from agent_workflows import agy_runipd, oc_runipd, runner_shared
+from agent_workflows import runner_shared
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests.record_builder import RecordBuilder
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))

@@ -23,8 +23,11 @@ def _setup_fixture_tree(
     agy_code: str,
     shared_code: str,
 ) -> None:
-    (tmp_path / "oc_runipd.py").write_text(oc_code, encoding="utf-8")
-    (tmp_path / "agy_runipd.py").write_text(agy_code, encoding="utf-8")
+    runners_dir = tmp_path / "runners"
+    runners_dir.mkdir(parents=True, exist_ok=True)
+    (runners_dir / "__init__.py").write_text("", encoding="utf-8")
+    (runners_dir / "oc.py").write_text(oc_code, encoding="utf-8")
+    (runners_dir / "agy.py").write_text(agy_code, encoding="utf-8")
     (tmp_path / "runner_shared.py").write_text(shared_code, encoding="utf-8")
 
 

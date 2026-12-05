@@ -14,7 +14,7 @@ from typing import Any
 from unittest import mock
 
 
-from agent_workflows import agy_runipd, oc_runipd
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests.record_builder import RecordBuilder
 
 

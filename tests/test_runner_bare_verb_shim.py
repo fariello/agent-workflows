@@ -21,7 +21,8 @@ try:
 except ImportError:  # pragma: no cover
     fcntl = None
 
-from agent_workflows import agy_runipd, oc_runipd, runner_stop
+from agent_workflows import runner_stop
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests.record_builder import RecordBuilder
 from tests.support import init_repo
 
@@ -60,7 +61,7 @@ class BareStopNotRewrittenTests(unittest.TestCase):
 
             with (
                 unittest.mock.patch(
-                    "agent_workflows.oc_runipd.run_queue",
+                    "agent_workflows.runners.oc.run_queue",
                     side_effect=AssertionError(
                         "stop was rewritten into start and dispatched run_queue"
                     ),
@@ -88,7 +89,7 @@ class BareStopNotRewrittenTests(unittest.TestCase):
 
             with (
                 unittest.mock.patch(
-                    "agent_workflows.agy_runipd.run_queue",
+                    "agent_workflows.runners.agy.run_queue",
                     side_effect=AssertionError(
                         "stop was rewritten into start and dispatched run_queue"
                     ),
@@ -195,7 +196,7 @@ class BareAuditNotRewrittenTests(unittest.TestCase):
     ):
         with (
             unittest.mock.patch(
-                "agent_workflows.oc_runipd.run_queue",
+                "agent_workflows.runners.oc.run_queue",
                 side_effect=AssertionError(
                     "audit was rewritten into start and dispatched run_queue"
                 ),
@@ -212,7 +213,7 @@ class BareAuditNotRewrittenTests(unittest.TestCase):
 
         with (
             unittest.mock.patch(
-                "agent_workflows.agy_runipd.run_queue",
+                "agent_workflows.runners.agy.run_queue",
                 side_effect=AssertionError(
                     "audit was rewritten into start and dispatched run_queue"
                 ),
@@ -242,7 +243,7 @@ class BareAuditNotRewrittenTests(unittest.TestCase):
 
         with (
             unittest.mock.patch(
-                "agent_workflows.agy_runipd.run_queue",
+                "agent_workflows.runners.agy.run_queue",
                 side_effect=AssertionError(
                     "audit was rewritten into start and dispatched run_queue"
                 ),

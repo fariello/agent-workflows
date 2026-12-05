@@ -22,7 +22,8 @@ from pathlib import Path
 from unittest import mock
 
 from agent_workflows import host_sandbox_profile as hsp
-from agent_workflows import oc_runipd, runner_shared
+from agent_workflows import runner_shared
+from agent_workflows.runners import oc as oc_runipd
 
 
 class HostCapGateDescriptorFreezeTests(unittest.TestCase):

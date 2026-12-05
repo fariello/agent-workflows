@@ -14,7 +14,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from agent_workflows import oc_runipd
+from agent_workflows.runners import oc as oc_runipd
 
 
 class OcRunipdMainInterruptTests(unittest.TestCase):

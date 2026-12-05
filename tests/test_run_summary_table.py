@@ -9,7 +9,8 @@ from unittest.mock import patch
 
 import pytest
 
-from agent_workflows import agy_runipd, oc_runipd, run_viewer, runner_shared
+from agent_workflows import run_viewer, runner_shared
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from agent_workflows.artifact_audit import ArtifactAudit
 from agent_workflows.render_stream import (
     Palette,
@@ -404,7 +405,7 @@ class TestLaneWorktreePathsAndFailVerifyRefusal(TestCase):
         self,
     ):
         import json
-        from agent_workflows.agy_runipd import render_agy_event
+        from agent_workflows.runners.agy import render_agy_event
         from agent_workflows.render_stream import Palette, StreamTracker, render_event
 
         repo_root = Path("/repo/project")

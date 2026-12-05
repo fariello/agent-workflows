@@ -3515,13 +3515,12 @@ class DelegatedAndFlagCompletionTests(unittest.TestCase):
     def test_delegated_parsers_complete_all_flags_in_query_and_bash(self) -> None:
         from agent_workflows import (
             agy_run,
-            agy_runipd,
             agy_sessions,
             agy_view,
-            oc_runipd,
             pwatch,
             runners_monitor,
         )
+        from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 
         agy_p = agy_runipd.build_parser()
         oc_p = oc_runipd.build_parser()
@@ -3587,7 +3586,7 @@ class DelegatedAndFlagCompletionTests(unittest.TestCase):
 
     @unittest.skipUnless(_BASH, "no usable bash installed")
     def test_full_auto_flag_choices_and_per_command_scoping(self) -> None:
-        from agent_workflows import agy_runipd
+        from agent_workflows.runners import agy as agy_runipd
 
         action_opt = next(
             a

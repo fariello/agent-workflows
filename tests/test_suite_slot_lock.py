@@ -28,13 +28,8 @@ from unittest import mock
 
 import pytest
 
-from agent_workflows import (
-    agy_runipd,
-    oc_runipd,
-    runner_shared,
-    stall_progress,
-    suite_cache,
-)
+from agent_workflows import runner_shared, stall_progress, suite_cache
+from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests import support
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -590,7 +585,7 @@ def test_stall_watchdog_heartbeat_e2e_oc(tmp_path: Path):
         }
         with (
             mock.patch(
-                "agent_workflows.oc_runipd.observe_opencode_policy",
+                "agent_workflows.runners.oc.observe_opencode_policy",
                 return_value="observed",
             ),
             mock.patch("agent_workflows.lane_containment.record_host_posture"),
@@ -621,7 +616,7 @@ def test_stall_watchdog_heartbeat_e2e_oc(tmp_path: Path):
         }
         with (
             mock.patch(
-                "agent_workflows.oc_runipd.observe_opencode_policy",
+                "agent_workflows.runners.oc.observe_opencode_policy",
                 return_value="observed",
             ),
             mock.patch("agent_workflows.lane_containment.record_host_posture"),

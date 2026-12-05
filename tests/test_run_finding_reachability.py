@@ -146,6 +146,95 @@ class TestRunFindingReachability(unittest.TestCase):
             )
             self.assertEqual(v_unresolved_mod, UNRESOLVED)
 
+    def test_prover_resolves_subpackage_entrypoints_and_predicates(self) -> None:
+        """Prover resolves flat targets reached from subpackage entrypoints and direct subpackage predicates."""
+        with tempfile.TemporaryDirectory() as td:
+            pkg = Path(td)
+            runners_dir = pkg / "runners"
+            runners_dir.mkdir()
+            (runners_dir / "__init__.py").write_text("", encoding="utf-8")
+            (runners_dir / "oc.py").write_text(
+                "import target\n\n"
+                "def drive_lane():\n"
+                "    return target.fn()\n\n"
+                "class OcHelper:\n"
+                "    def check(self):\n"
+                "        return drive_lane()\n",
+                encoding="utf-8",
+            )
+            (runners_dir / "agy.py").write_text(
+                "def agy_only_fn():\n" "    return True\n",
+                encoding="utf-8",
+            )
+            (pkg / "target.py").write_text(
+                "def fn():\n" "    return 1\n\n" "def dead_fn():\n" "    return 0\n",
+                encoding="utf-8",
+            )
+
+            # (a) Flat-module target called from subpackage entrypoint (bare and prefixed forms)
+            for eps in (("runners.oc",), ("agent_workflows.runners.oc",)):
+                with self.subTest(entrypoints=eps):
+                    self.assertEqual(
+                        prove_predicate_reachability(
+                            "target.fn",
+                            entrypoints=eps,
+                            package_dir=pkg,
+                        ),
+                        REACHABLE,
+                    )
+                    self.assertEqual(
+                        prove_predicate_reachability(
+                            "target.dead_fn",
+                            entrypoints=eps,
+                            package_dir=pkg,
+                        ),
+                        UNREACHABLE,
+                    )
+
+            # (b) Direct predicate inside a subpackage (short and agent_workflows.-prefixed)
+            self.assertEqual(
+                prove_predicate_reachability(
+                    "runners.oc.drive_lane",
+                    entrypoints=("runners.oc",),
+                    package_dir=pkg,
+                ),
+                REACHABLE,
+            )
+            self.assertEqual(
+                prove_predicate_reachability(
+                    "agent_workflows.runners.oc.drive_lane",
+                    entrypoints=("runners.oc",),
+                    package_dir=pkg,
+                ),
+                REACHABLE,
+            )
+            self.assertEqual(
+                prove_predicate_reachability(
+                    "runners.oc.OcHelper.check",
+                    entrypoints=("runners.oc",),
+                    package_dir=pkg,
+                ),
+                REACHABLE,
+            )
+            # Subpackage symbol in a non-entrypoint sibling module is UNREACHABLE (not UNRESOLVED)
+            self.assertEqual(
+                prove_predicate_reachability(
+                    "runners.agy.agy_only_fn",
+                    entrypoints=("runners.oc",),
+                    package_dir=pkg,
+                ),
+                UNREACHABLE,
+            )
+            # Missing symbol in subpackage is UNRESOLVED
+            self.assertEqual(
+                prove_predicate_reachability(
+                    "runners.oc.missing_fn",
+                    entrypoints=("runners.oc",),
+                    package_dir=pkg,
+                ),
+                UNRESOLVED,
+            )
+
     def test_every_bound_code_has_resolving_predicate_anti_rot(self) -> None:
         """Case (b): Every BOUND row has at least one predicate that resolves (anti-rot property)."""
         bound_codes_found = 0
