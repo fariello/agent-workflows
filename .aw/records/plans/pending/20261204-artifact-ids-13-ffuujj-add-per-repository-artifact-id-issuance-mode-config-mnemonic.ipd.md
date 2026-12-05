@@ -103,6 +103,7 @@ flowchart TD
   - Carrier-Evidence: .aw/records/plans/executed/20261127-artifact-ids-01-k4c3jb-add-dual-format-artifact-id-grammar-normalizer-and-core-read.ipd.md
 - Remaining dual-format consumer, hook, and diagnostic readers: owned by prerequisite Orders 09-10 (`99gqto`, `cwo5ru`).
   - Carrier: cwo5ru
+  - Carrier-Evidence: .aw/records/plans/executed/20261204-artifact-ids-10-cwo5ru-add-dual-format-artifact-id-support-to-rename-cli-readers-pr.ipd.md
 - Dual-format observability readers: owned by Order 12 (`2rijnq`).
   - Carrier: 2rijnq
   - Carrier-Evidence: .aw/records/plans/executed/20261204-artifact-ids-12-2rijnq-add-dual-format-artifact-id-support-to-run-dashboard-viewer.ipd.md
