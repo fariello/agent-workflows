@@ -6791,6 +6791,11 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         action="store_true",
         help="Skip short-description generation (no record text is sent to any model) and list undescribed records as still lacking a description.",
     )
+    p_migrate_metadata.add_argument(
+        "--no-leak-gate",
+        action="store_true",
+        help="Allow --apply on private repositories that have pre-existing leak_sanitizer findings (diagnostics are still reported).",
+    )
 
     p_migrate_layout = migrate_sub.add_parser(
         "layout",
@@ -23652,6 +23657,7 @@ def _run_migrate_metadata(
     describe_model = getattr(args, "describe_model", None)
     describe_limit = getattr(args, "describe_limit", None)
     no_describe = bool(getattr(args, "no_describe", False))
+    no_leak_gate = bool(getattr(args, "no_leak_gate", False))
     include_paths = getattr(args, "include_paths", None)
 
     m0001 = next((m for m in _chain.MIGRATIONS if m.number == 1), None)
@@ -23695,6 +23701,7 @@ def _run_migrate_metadata(
             describer=describer,
             fault_injection=fault_inj,
             include_paths=include_paths,
+            no_leak_gate=no_leak_gate,
         )
     except (
         _lm.PreflightGateError,

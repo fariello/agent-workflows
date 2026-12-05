@@ -1245,6 +1245,28 @@ def _verify_policy_for_run(
         _restore_and_remove_scratch(policy_scratch)
 
 
+_FATAL_PROVIDER_DETAIL_MARKERS: tuple[str, ...] = (
+    "free usage limit",
+    "model unavailable",
+    "model not found",
+    "provider not found",
+    "unauthorized",
+    "authentication",
+    "invalid api key",
+    "api key",
+    "insufficient_quota",
+    "quota exceeded",
+)
+
+
+def _is_fatal_provider_detail(detail: str | None) -> bool:
+    """Return True when a could-not-ask detail indicates a run-wide model/provider error."""
+    if not detail:
+        return False
+    low = detail.lower()
+    return any(marker in low for marker in _FATAL_PROVIDER_DETAIL_MARKERS)
+
+
 def describe_all(
     records: Sequence[Any],
     *,
@@ -1347,6 +1369,8 @@ def describe_all(
     policy_checked = False
     policy_ok = True
     policy_detail = ""
+    fatal_provider_detail: str | None = None
+    first_cna_detail: str | None = None
     active_ruleset: leak_sanitizer.Ruleset | None = None
 
     total_count = len(targets)
@@ -1447,6 +1471,8 @@ def describe_all(
 
             if not policy_ok:
                 could_not_ask += 1
+                if first_cna_detail is None and policy_detail:
+                    first_cna_detail = policy_detail
                 lacking_list.append(target.rel_path)
                 record_rows.append(
                     {
@@ -1459,6 +1485,23 @@ def describe_all(
                         "status": COULD_NOT_ASK,
                         "failure": None,
                         "detail": policy_detail,
+                        "calls": 0,
+                    }
+                )
+            elif fatal_provider_detail is not None:
+                could_not_ask += 1
+                lacking_list.append(target.rel_path)
+                record_rows.append(
+                    {
+                        "key": target.key,
+                        "rel_path": target.rel_path,
+                        "bytes": len(target.record_bytes),
+                        "tokens": 0,
+                        "cost": 0.0,
+                        "seconds": 0.0,
+                        "status": COULD_NOT_ASK,
+                        "failure": None,
+                        "detail": fatal_provider_detail,
                         "calls": 0,
                     }
                 )
@@ -1511,6 +1554,12 @@ def describe_all(
                 else:
                     could_not_ask += 1
                     lacking_list.append(target.rel_path)
+                    if first_cna_detail is None and rec_res.detail:
+                        first_cna_detail = rec_res.detail
+                    if fatal_provider_detail is None and _is_fatal_provider_detail(
+                        rec_res.detail
+                    ):
+                        fatal_provider_detail = rec_res.detail
 
                 record_rows.append(
                     {
@@ -1542,6 +1591,8 @@ def describe_all(
     )
     if limit_skipped:
         summary_line += f", limit-skipped={limit_skipped}"
+    if could_not_ask > 0 and first_cna_detail:
+        summary_line += f"; error: {first_cna_detail}"
     if emit_progress is not None:
         emit_progress(summary_line)
 

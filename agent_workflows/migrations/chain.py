@@ -51,11 +51,14 @@ class Migration:
         describer: Optional[Any] = None,
         fault_injection: Optional[str] = None,
         include_paths: Optional[Sequence[str]] = None,
+        no_leak_gate: bool = False,
     ) -> Any:
         """Execute (or dry-run when ``apply=False``) this migration against ``repo``."""
         kwargs: Dict[str, Any] = {}
         if include_paths is not None:
             kwargs["include_paths"] = include_paths
+        if no_leak_gate:
+            kwargs["no_leak_gate"] = True
         return self._run(
             repo,
             apply=apply,

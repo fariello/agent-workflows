@@ -2002,3 +2002,50 @@ def test_describe_limit_negative_and_bool_refused(tmp_path: Path) -> None:
     combined = out_neg + err_neg
     assert "--describe-limit" in combined
     assert "non-negative integer" in combined
+
+
+def test_describe_all_fails_fast_and_surfaces_fatal_provider_error(
+    tmp_path: Path,
+) -> None:
+    """A run-wide model/quota error stops retrying remaining targets and surfaces the error."""
+    repo = tmp_path / "repo_failfast"
+    repo.mkdir()
+    j_dir = tmp_path / "journal"
+    j_dir.mkdir()
+
+    base_runner, _, _ = _make_fake_host_harness(tmp_path, mode="v2", policy_mode="ok")
+    calls: list[list[str]] = []
+
+    def _fake_runner(
+        argv: list[str], cwd: str, stdin_text: str, env: dict[str, str], timeout: float
+    ) -> tuple[int, str, str]:
+        if "debug" in argv:
+            return base_runner(argv, cwd, stdin_text, env, timeout)
+        calls.append(list(argv))
+        return (
+            1,
+            "",
+            "Free usage limit reached. Connect a provider or switch models.",
+        )
+
+    targets = [
+        m0001_describe.DescribeTarget(
+            key=f"rec00{i}",
+            rel_path=f"plans/executed/20260715-rec00{i}-01-rec00{i}-sample-{i}.ipd.md",
+            record_bytes=f"# Sample {i}\nBody {i}.\n".encode(),
+        )
+        for i in range(4)
+    ]
+    describer = m0001_describe.Describer(
+        host="oc",
+        model="uri/its_direct/pt2-claude-haiku-5.5-1m-us",
+        runner=_fake_runner,
+        major=2,
+    )
+    res = m0001_describe.describe_all(
+        targets, repo=repo, journal_dir=j_dir, describer=describer
+    )
+    assert res.could_not_ask == 4
+    # Only the first target invokes the provider; the other 3 short-circuit immediately.
+    assert len(calls) == 1
+    assert "Free usage limit reached" in res.summary_line

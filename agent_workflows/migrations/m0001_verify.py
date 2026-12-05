@@ -1200,6 +1200,8 @@ def format_census(census: Mapping[str, Any]) -> str:
 def ensure_apply_gates_pass(
     census: Mapping[str, Any],
     round_trip: Mapping[str, Any],
+    *,
+    allow_leaks: bool = False,
 ) -> None:
     """Raise ``layout_migration.PreflightGateError`` if step 6 refuses ``--apply``."""
     reasons: List[str] = []
@@ -1224,7 +1226,7 @@ def ensure_apply_gates_pass(
         )
 
     leak_fail_count = int(round_trip.get("leak_fail_count") or 0)
-    if leak_fail_count > 0:
+    if leak_fail_count > 0 and not allow_leaks:
         fails = round_trip.get("leak_fails") or []
         sample_leaks = "; ".join(f"{f['location']} [{f['rule']}]" for f in fails[:5])
         reasons.append(

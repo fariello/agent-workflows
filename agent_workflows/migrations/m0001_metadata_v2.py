@@ -1972,6 +1972,7 @@ def _plan_and_apply_stage2_locked(
     stage1_mgr: Optional[layout_migration.MigrationManager] = None,
     stage1_plan: Optional[Dict[str, Any]] = None,
     clear_stale_progress: bool = False,
+    no_leak_gate: bool = False,
 ) -> Dict[str, Any]:
     """Plan stage 2 in scratch and, when ``apply=True``, execute and commit stage 2."""
     tracked_id6s = _collect_tracked_record_id6s(records_root)
@@ -2118,7 +2119,9 @@ def _plan_and_apply_stage2_locked(
             (journal_dir / _OPS_PROGRESS_FILENAME).unlink(missing_ok=True)
         if not apply:
             return _format_run_report(tx_data, journal_dir, applied=False)
-        m0001_verify.ensure_apply_gates_pass(census, round_trip_skipped)
+        m0001_verify.ensure_apply_gates_pass(
+            census, round_trip_skipped, allow_leaks=no_leak_gate
+        )
 
     # Description generation / lookup (4sd62s 5.2 step 0, 4.2, 5.2a) over ONLY
     # m0001_discover-classified convertible records, keyed by id6 or pre-rename
@@ -2367,7 +2370,7 @@ def _plan_and_apply_stage2_locked(
     if not apply:
         return _format_run_report(tx_data, journal_dir, applied=False)
 
-    m0001_verify.ensure_apply_gates_pass(census, round_trip)
+    m0001_verify.ensure_apply_gates_pass(census, round_trip, allow_leaks=no_leak_gate)
     tx_data["status"] = "applying"
     mgr._save_transaction(tx_data)
 
@@ -2401,6 +2404,7 @@ def _resume_applying_journal(
     fault_injection: Optional[str] = None,
     commit: bool = True,
     include_paths: Optional[Sequence[str]] = None,
+    no_leak_gate: bool = False,
 ) -> Dict[str, Any]:
     """Resume an interrupted ``status == 'applying'`` run from stage one or ``journal_dir / 'scratch'``.
 
@@ -2488,6 +2492,7 @@ def _resume_applying_journal(
                         sidecar_records=sidecar_records,
                         sidecar_summary=sidecar_summary,
                         layout_stage_report=stage1_report,
+                        no_leak_gate=no_leak_gate,
                     )
                     report["resumed"] = True
                     return report
@@ -2546,6 +2551,7 @@ def run(
     fault_injection: Optional[str] = None,
     commit: bool = True,
     include_paths: Optional[Sequence[Union[str, Path]]] = None,
+    no_leak_gate: bool = False,
 ) -> Dict[str, Any]:
     """Execute (or dry-run when ``apply=False``) migration m0001 against ``repo``.
 
@@ -2595,6 +2601,7 @@ def run(
             fault_injection=fault_injection,
             commit=commit,
             include_paths=included if include_paths is not None else None,
+            no_leak_gate=no_leak_gate,
         )
 
     # Step 1: preflight (writes nothing on refusal).
@@ -2758,6 +2765,7 @@ def run(
                     stage1_mgr=stage1_mgr,
                     stage1_plan=stage1_plan,
                     clear_stale_progress=can_clear_stale_progress,
+                    no_leak_gate=no_leak_gate,
                 )
             except Exception as exc:
                 if not apply:
@@ -2797,6 +2805,7 @@ def resume(
     fault_injection: Optional[str] = None,
     commit: bool = True,
     include_paths: Optional[Sequence[Union[str, Path]]] = None,
+    no_leak_gate: bool = False,
 ) -> Dict[str, Any]:
     """Resume an interrupted m0001 migration apply from its journal and scratch dir."""
     repo_path = Path(repo)
@@ -2813,6 +2822,7 @@ def resume(
             if include_paths is not None
             else None
         ),
+        no_leak_gate=no_leak_gate,
     )
 
 

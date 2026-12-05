@@ -85,21 +85,21 @@ Skip this stage if the repository already uses `.aw/` and has no legacy `.agents
 
 1. Preview: `aw migrate layout --dry-run`
 2. Inspect planned moves and leftover handling.
-3. Apply: `aw migrate layout --commit` (or apply, review `git status`, and commit cleanly). Layout changes must be committed before Stage 3 can run.
+3. Apply: `aw migrate layout --no-interactive --target-backend repository --rename-to-grammar --leftovers remove -y --commit` (or use `--target-backend companion` / `home` for non-repository backends). Using `--leftovers remove` clears legacy `.agents/README.md` and `.agents/docs/README.md` so Stage 3 does not re-trigger an embedded layout pass. Layout changes must be committed before Stage 3 can run.
 
 ### Stage 2: Framework install and refresh
 
-1. Preview: `aw install --dry-run`
+1. Preview: `aw install --no-interactive --dry-run`
 2. Inspect the resolved preset, `AGENTS.md` managed sections, host shims (`.claude/`, `.opencode/`, `.agents/skills/`), `.gitignore`, and hooks.
-3. Apply `aw install` (passing explicit placement flags if needed), review `git diff`, and commit.
+3. Apply `aw install --no-interactive --no-backup -y` (passing explicit placement flags if needed). Pass `--no-backup` because Git already tracks the pre-install commit and writing `.agent-workflows-installer-backups/` at the repository root would leave stale backup directories behind. Review `git diff` and commit if not auto-committed.
 
 ### Stage 3: Metadata-v2 migration
 
 Skip this stage if `.aw/config/project.json` already records `"metadata_schema": 2`.
 
-1. Preview: `aw migrate metadata --dry-run`
-2. Inspect discovered records, legacy renames, citation rewrites, and preflight checks.
-3. Apply: `aw migrate metadata --apply` (with `--commit`, or review `git diff` and commit).
+1. Preview: `aw migrate metadata --dry-run --describe-model <provider/model>` (specify an explicit provider/model rather than relying on an unconfigured free host default).
+2. Inspect discovered records, legacy renames, citation rewrites, generated descriptions, and preflight checks.
+3. Apply: `aw migrate metadata --apply --describe-model <provider/model>` (add `--no-leak-gate` only for private repositories whose pre-existing historical files legitimately contain local paths or handles; diagnostics remain visible in the output). Review `git diff` and verify the migration commit.
 
 ### Stage 4: Pre-conversion verification (still on `id6`)
 
