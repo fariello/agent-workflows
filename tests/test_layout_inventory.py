@@ -921,3 +921,24 @@ def test_legacy_docs_readme_stage_one_scratch_projection(tmp_path: Path) -> None
 
     assert not (scratch_root / ".aw/records/docs").exists()
     assert (scratch_root / ".aw/records/specs/README.md").read_bytes() == specs_bytes
+
+
+def test_partial_aw_quickstarts_classified_as_skip_not_unknown_owner(
+    tmp_path: Path,
+) -> None:
+    """Framework quickstarts under .aw/ must not fail layout planning with unknown-owner."""
+    repo = _make_git_repo(
+        tmp_path / "repo_partial_aw_quickstarts",
+        {
+            ".agents/README.md": b"# Legacy agents README\n",
+            ".aw/AGENT_QUICKSTART.md": b"# Agent quickstart\n",
+            ".aw/QUICKSTART.md": b"# Quickstart\n",
+        },
+    )
+    mgr = layout_migration.MigrationManager(str(repo))
+    plan_doc = mgr.plan_embedded_stage_one(target_backend="repository")
+    assert plan_doc["valid"] is True, plan_doc
+    unknown_errs = [
+        err for err in plan_doc.get("errors", []) if err.get("rule") == "unknown-owner"
+    ]
+    assert unknown_errs == []

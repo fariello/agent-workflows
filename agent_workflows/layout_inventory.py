@@ -470,13 +470,15 @@ def classify_item(
             }
         from agent_workflows import engine as _engine
 
-        marker_rel = (
-            _engine.SETUP_MARKER_PATH.replace("\\", "/")
-            .strip("/")
-            .removeprefix(".aw")
-            .strip("/")
-        )
-        if posix == marker_rel:
+        framework_aw_files = {
+            raw.replace("\\", "/").strip("/").removeprefix(".aw").strip("/")
+            for raw in (
+                _engine.SETUP_MARKER_PATH,
+                _engine.AGENT_QUICKSTART_PATH,
+                _engine.QUICKSTART_PATH,
+            )
+        }
+        if posix in framework_aw_files:
             return {
                 "ownership": "system",
                 "lifecycle_class": "system",
