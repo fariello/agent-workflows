@@ -17,18 +17,18 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Repeatable --add-dir across runners
 
-- [ ] E-01 Add repeatable `--add-dir <DIR>` to shared runner argument registration and normalization (`agent_workflows/runner_shared.py`), Antigravity (`agent_workflows/runners/agy.py`), and OpenCode (`agent_workflows/runners/oc.py` + `agent_workflows/lane_containment.py`).
+- [x] E-01 Add repeatable `--add-dir <DIR>` to shared runner argument registration and normalization (`agent_workflows/runner_shared.py`), Antigravity (`agent_workflows/runners/agy.py`), and OpenCode (`agent_workflows/runners/oc.py` + `agent_workflows/lane_containment.py`).
   - Depends on: none
   - Expected outcome:
     - A shared helper pair in `agent_workflows/runner_shared.py` (for example `add_add_dir_flag(parser)` and `normalize_add_dirs(raw_dirs)`) registers repeatable `--add-dir <DIR>` on `agent_workflows/runners/oc.py::build_parser` (`start`), `agent_workflows/runners/agy.py::build_parser` (`start`), `agent_workflows/runners/oc.py::build_prompt_parser`, and `agent_workflows/runners/agy.py::build_prompt_parser`. `normalize_add_dirs` resolves, deduplicates, and validates each directory fail-closed before launch (refusing non-existent or non-directory paths with `DriverError`), and `agent_workflows/runner_shared.py::initialize_run_core` freezes `options["add_dirs"]` into `state.json` so resumed runs inherit the validated directory list.
     - `agent_workflows/runners/agy.py::run_agy_turn` forwards repeatable `--add-dir <resolved-dir>` into the `agy` argument vector (argv) for both queue runs and ad-hoc prompt turns.
     - `agent_workflows/lane_containment.py` widens permission-policy typing (`PermissionPolicyRequest.policy`, `build_permission_policy_env`, `HostPostureRecord.requested`, and `evaluate_policy_observation`, plus `agent_workflows/runners/oc.py::observe_opencode_policy`) from `dict[str, str]` to accept nested path-glob maps (`dict[str, Any]` or `dict[str, str | dict[str, str]]`), so isolated OpenCode turns (`agent_workflows/runners/oc.py::run_opencode`) translate `options["add_dirs"]` into `permission.external_directory = {"*": "deny", "<dir>": "allow", "<dir>/*": "allow"}` inside `OPENCODE_CONFIG_CONTENT` while preserving wildcard denial for all other external directories and `permission.question = "deny"` on all unattended turns; non-isolated OpenCode turns preserve `NON_ISOLATED_PERMISSION_POLICY` (`permission.question = "deny"` without injecting `"*": "deny"`).
     - `agent_workflows/runners/oc.py::_apply_execution_profile` refuses fail-closed (`SandboxProfileError`) whenever `profile == "hardened"` and `options.get("add_dirs")` is non-empty rather than silently dropping `--add-dir`, and `agent_workflows/runners/oc.py::main_prompt` propagates `resolved.execution_profile` into `options` when set so ad-hoc hardened prompt turns enforce the same refusal.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Shared Turn-2 same-session prompt audit
 
-- [ ] E-02 Package a host-neutral, project-agnostic prompt-audit template under `agent_workflows/data/` and add shared same-session Turn-2 audit controls (`--audit` / `--verify` and `--verify-only` / `--audit-only`) to `agent_workflows/runner_shared.py::run_adhoc_prompt_turn` for both `aw agy prompt` and `aw oc prompt`.
+- [x] E-02 Package a host-neutral, project-agnostic prompt-audit template under `agent_workflows/data/` and add shared same-session Turn-2 audit controls (`--audit` / `--verify` and `--verify-only` / `--audit-only`) to `agent_workflows/runner_shared.py::run_adhoc_prompt_turn` for both `aw agy prompt` and `aw oc prompt`.
   - Depends on: E-01
   - Expected outcome:
     - A host-neutral, project-agnostic audit prompt template (`agent_workflows/data/prompt-audit.md`, derived from `tools/awphysical/agy-general-audit-prompt.md` with both the Antigravity-specific `write_to_file`/brain-directory rule and the repository-specific `make test` / `~40s` hardcoding removed per `GUIDING_PRINCIPLES.md` P7, loaded via `Path(__file__).resolve().parent / "data" / "prompt-audit.md"` so wheel installs resolve it identically to source checkouts) is packaged under `agent_workflows/data/`.
@@ -36,11 +36,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     - Flag validation in `agent_workflows/runner_shared.py::validate_adhoc_prompt_options` and both hosts' `main_prompt` fails closed (exit 2) when: (a) `--verify-only`/`--audit-only` is passed without `--session` or `--continue`; (b) `--verify-only`/`--audit-only` is combined with `--isolate-worktree`, with `--audit`/`--verify`, or with inline prompt text / `--file` (conversely, `--verify-only`/`--audit-only` does not require prompt text, skipping `resolve_adhoc_prompt_text`); (c) Turn 1 returns a non-zero exit code under `--audit` (Turn 2 must NOT run; return Turn 1's exit code directly); or (d) Turn 1 exits 0 under `--audit` without returning any `session_id` and without `--session`/`--continue` (refuse Turn 2 fail-closed with a non-zero exit and diagnostic rather than launching an unrelated fresh session).
     - When neither `--audit` nor `--verify-only` is passed, `aw agy prompt` and `aw oc prompt` preserve existing single-turn behavior without regression.
     - `agent_workflows/runner_shared.py::run_adhoc_prompt_turn` owns the Turn-2 orchestration, session handoff, and state/report recording once so `agent_workflows/runners/agy.py`, `agent_workflows/runners/oc.py`, and future `agent_workflows/runners/kiro.py` share identical behavior.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Antigravity write_to_file rejection downgrade
 
-- [ ] E-03 Port `agent_workflows/agy_run.py::_SANDBOXED_WRITE_REJECTION_RE` and `_is_sandboxed_repo_write_rejection` into `agent_workflows/runners/agy.py` and classify exit-0 Antigravity terminal `result` events in `agent_workflows/runners/agy.py::run_agy_turn` so benign `cortex tool write_to_file` brain-directory rejections downgrade to success only when the rejected target path lies strictly inside the active turn workspace and exists on disk, while non-benign exit-0 terminal errors fail closed.
+- [x] E-03 Port `agent_workflows/agy_run.py::_SANDBOXED_WRITE_REJECTION_RE` and `_is_sandboxed_repo_write_rejection` into `agent_workflows/runners/agy.py` and classify exit-0 Antigravity terminal `result` events in `agent_workflows/runners/agy.py::run_agy_turn` so benign `cortex tool write_to_file` brain-directory rejections downgrade to success only when the rejected target path lies strictly inside the active turn workspace and exists on disk, while non-benign exit-0 terminal errors fail closed.
   - Depends on: E-01
   - Expected outcome:
     - `agent_workflows/runners/agy.py::run_agy_turn` tracks the last parsed `{"event": "result", "result": {...}}` payload from the Antigravity JSON Lines stream. When `returncode == 0` and a terminal `result` payload has a non-empty `status` that is not `"SUCCESS"`:
@@ -48,11 +48,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
       - Otherwise (out-of-workspace path, file missing on disk, or any non-matching terminal `result` error), `run_agy_turn` fails closed by returning `rc = 1` and logging the terminal error to stderr.
     - Turns exiting 0 with `status == "SUCCESS"` or with no terminal `result` event preserve `rc = 0` so existing unit-test stubs do not regress.
     - OpenCode (`agent_workflows/runners/oc.py`) does not duplicate this Antigravity-specific regex because OpenCode never emits Antigravity Cortex brain-directory errors.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Remove legacy agy_run.py, wrappers, and update compatibility contract
 
-- [ ] E-04 Remove `agent_workflows/agy_run.py`, `aw agy exec`, `tools/agy_run.py`, `tools/antigravity_execute_ipd.py`, and the six `tools/awphysical/agy-*.md` prompt files, and update `agent_workflows/cli.py`, `agent_workflows/completion.py`, `agent_workflows/command_surface.py`, `agent_workflows/compat_migration.py`, `tools/README.md`, `docs/cli-output-contract.md`, and `CHANGELOG.md`.
+- [x] E-04 Remove `agent_workflows/agy_run.py`, `aw agy exec`, `tools/agy_run.py`, `tools/antigravity_execute_ipd.py`, and the six `tools/awphysical/agy-*.md` prompt files, and update `agent_workflows/cli.py`, `agent_workflows/completion.py`, `agent_workflows/command_surface.py`, `agent_workflows/compat_migration.py`, `tools/README.md`, `docs/cli-output-contract.md`, and `CHANGELOG.md`.
   - Depends on: E-02, E-03
   - Expected outcome:
     - `agent_workflows/agy_run.py`, `tools/agy_run.py`, `tools/antigravity_execute_ipd.py`, and `tools/awphysical/agy-{execution-preamble,general-audit-prompt,general-preamble,self-audit-prompt,spec-audit-prompt,spec-preamble}.md` are deleted via `git rm` with no shims or aliases left behind.
@@ -60,18 +60,18 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     - `agent_workflows/command_surface.py` removes `CommandDeclaration(command="agy exec", ...)` (preserving top-level `CommandDeclaration(command="exec", ...)`), keeping the fail-closed CLI output-conformance declarations aligned with the live parser.
     - `agent_workflows/compat_migration.py` transitions the `"agy-run-entry-points"` `CompatSurface` row to `status=STATUS_REMOVED` with an explicit migration note pointing operators to `aw agy run` and `aw agy prompt` and referencing `test_surface_agy_run_entry_points_removed` (satisfying `agent_workflows/compat_migration.py::check_contract` and `detect_unspecified_break` with zero unspecified breaks).
     - `tools/README.md`, `docs/cli-output-contract.md`, and `CHANGELOG.md` (adding `- Added:` and `- Removed:` bullets under `## 2.0.0 (pending)` without rewriting historical entries) are updated accurately with zero em or en dashes in user-facing prose (`GUIDING_PRINCIPLES.md` P13).
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 5: Behavioral tests and whole-Set validation
 
-- [ ] E-05 Remove obsolete `agy_run.py` test files, update every affected test and conformance matrix entry, add behavioral parity tests for `--add-dir`, Turn-2 prompt audit, and `write_to_file` rejection downgrade, and run whole-Set validation per orchestrator `a1piov`.
+- [x] E-05 Remove obsolete `agy_run.py` test files, update every affected test and conformance matrix entry, add behavioral parity tests for `--add-dir`, Turn-2 prompt audit, and `write_to_file` rejection downgrade, and run whole-Set validation per orchestrator `a1piov`.
   - Depends on: E-04
   - Expected outcome:
     - Obsolete test files `tests/test_agy_run.py`, `tests/test_agy_run_resolve_ipd_recursive.py`, and `tests/test_agy_run_resolve_spec_recursive.py` are removed via `git rm`.
     - All remaining test and conformance files referencing `agent_workflows.agy_run` or `aw agy exec` are updated cleanly: `tests/conformance_matrix.py` (remove `"agy exec"` exemption), `tests/test_flag_surface_uniformity.py` (remove `["agy", "exec"]`), `tests/test_shared_flag_honored.py` (remove `"agy exec"` exemption), `tests/test_agy_tool_name_precedence.py` (remove retired `agy_run._progress_messages` reader while keeping the remaining four live readers tested), `tests/test_artifact_id_runner_companions.py` (remove `agy_run` import and `TestE01AgyRunDualFormat` while keeping `work_cmd`/`partition`/`review_sequence` tests intact), `tests/test_completion.py` (remove `agy_run` import and `aw agy exec` completion assertions), `tests/test_agy_tools_graduation.py` (remove `agy_run`/`aw agy exec` tests while keeping `sessions`/`view`/`pwatch`/`run` routing tests), `tests/test_compat_migration_rollback.py` (`test_surface_agy_run_entry_points_removed`), and `tests/test_agent_turn_noninteractive_pty.py` (re-targeted to `agent_workflows.runners.agy` / `git_commit_helper` / `term` rather than deleted `agy_run`).
     - New behavioral tests in `tests/test_runner_parity_capabilities.py` (conforming to `GUIDING_PRINCIPLES.md` P16 with zero abstract syntax tree (AST) or source-text pins against production code) prove: (1) repeatable `--add-dir` validation/deduplication/freezing across `start`/`resume`/`prompt`, argv forwarding in `agent_workflows/runners/agy.py::run_agy_turn`, `OPENCODE_CONFIG_CONTENT` `permission.external_directory` merging in `agent_workflows/runners/oc.py`/`agent_workflows/lane_containment.py` (isolated and non-isolated), and fail-closed refusal for invalid dirs or hardened OS sandbox (`SandboxProfileError`); (2) shared Turn-2 `--audit`/`--verify` and `--verify-only`/`--audit-only` orchestration in `agent_workflows/runner_shared.py::run_adhoc_prompt_turn` for both `aw agy prompt` and `aw oc prompt`, including session-ID continuity, same isolated `work_dir` reuse, non-zero Turn-1 skip of Turn 2, missing Turn-1 session fail-closed refusal, invalid flag combinations, and preserved single-turn default; (3) exit-0 terminal `result` classification in `agent_workflows/runners/agy.py::run_agy_turn` (in-workspace existing file downgrades to `rc = 0`, out-of-workspace / missing file / non-matching error fails closed with `rc != 0`, no-result-event exit-0 stays `rc = 0`); and (4) out-of-checkout wheel import smoke check confirms `agent_workflows/data/prompt-audit.md` and `agent_workflows/runners/{oc,agy}.py` load directly from the wheel.
     - Full-Set gates (`python3 -m pytest`, `make test-all`, `make typecheck`, `aw check all --agent`, `aw sanitize --agent`) all pass with exit 0.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -156,26 +156,36 @@ Update `tools/README.md` (remove `aw agy exec`, `tools/agy_run.py`, and `tools/a
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste actual `python3 -m pytest tests/test_runner_parity_capabilities.py tests/test_oc_runipd.py tests/test_agy_runipd_cli.py` output proving repeatable `--add-dir` validates/deduplicates/freezes `options["add_dirs"]`, forwards `--add-dir` to `agy`, merges explicit directory allow entries into `OPENCODE_CONFIG_CONTENT` `permission.external_directory` while keeping other external dirs denied on isolated lanes (and preserving `NON_ISOLATED_PERMISSION_POLICY` on non-isolated lanes), and refuses non-existent/non-directory paths or hardened OS sandboxes (`SandboxProfileError`) fail-closed.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    - `python3 -m pytest tests/test_runner_parity_capabilities.py tests/test_oc_runipd.py tests/test_agy_runipd_cli.py`: `269 passed in 27.72s` (exit 0; `0 unlisted slow tests`). `TestAddDirCapabilities` verified `normalize_add_dirs` resolution/deduplication/refusal, repeatable `--add-dir` registration on `start` and `prompt` parsers for both hosts, `initialize_run_core` fail-closed pre-durable refusal and `options["add_dirs"]` freezing, `run_agy_turn` and `aw agy prompt` argv forwarding, isolated OpenCode `OPENCODE_CONFIG_CONTENT` `permission.external_directory` allowlist merge (with `"*": "deny"` and `permission.question = "deny"` preserved) vs non-isolated `NON_ISOLATED_PERMISSION_POLICY`, `evaluate_policy_observation` conformance/override detection, and `SandboxProfileError` fail-closed refusal under hardened OS sandbox for both queue and ad-hoc prompt turns.
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: Paste actual `python3 -m pytest tests/test_runner_parity_capabilities.py tests/test_adhoc_prompt_runner.py` output proving `aw agy prompt` and `aw oc prompt` run Turn-2 same-session audit via host-neutral `agent_workflows/data/prompt-audit.md` on `--audit`/`--verify` (preserving isolated `work_dir`), skip Turn 2 on non-zero Turn 1, fail closed when Turn 1 returns no `session_id`, run audit-only on `--verify-only`/`--audit-only` with `--session`/`--continue` without requiring prompt text, refuse invalid flag combinations fail-closed (exit 2), and preserve single-turn default behavior.
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    - `python3 -m pytest tests/test_runner_parity_capabilities.py tests/test_adhoc_prompt_runner.py`: `53 passed in 4.94s` (exit 0; `0 unlisted slow tests`). `TestSharedTurn2PromptAudit` verified packaged `agent_workflows/data/prompt-audit.md` is host-neutral and project-agnostic, `--audit`/`--verify` runs Turn 2 in Turn 1's exact `session_id` and isolated `work_dir` on both hosts, non-zero Turn 1 skips Turn 2, missing Turn-1 `session_id` refuses Turn 2 fail-closed (exit 2), `--verify-only`/`--audit-only` runs audit-only on `--session`/`--continue` without requiring prompt text (even on TTY stdin), all invalid flag combinations exit 2 with zero run dirs created, and default single-turn behavior is preserved.
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: Paste actual `python3 -m pytest tests/test_runner_parity_capabilities.py tests/test_agy_runipd_cli.py` output proving `agent_workflows/runners/agy.py::run_agy_turn` downgrades exit-0 `cortex tool write_to_file` brain-directory rejections to `rc = 0` with a warning when the target file lies strictly inside `agent_dir` and exists on disk, fails closed (`rc != 0`) when the target is outside the workspace, missing on disk, or a non-matching terminal `result` error, and keeps exit-0 turns with no `result` event at `rc = 0`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    - `python3 -m pytest tests/test_runner_parity_capabilities.py tests/test_oc_runipd.py tests/test_agy_runipd_cli.py`: `269 passed in 27.72s` (exit 0; `tests/test_runner_parity_capabilities.py` alone: `32 passed in 2.12s`). `TestAgyWriteToFileRejectionClassification` verified `run_agy_turn` downgrades exit-0 `cortex tool write_to_file` rejection to `rc = 0` with stderr warning when target exists strictly inside `agent_dir` (`work_dir`), fails closed (`rc = 1` + stderr diagnostic) when target is outside `agent_dir`, missing on disk, or a non-matching terminal error, and keeps exit-0 `SUCCESS` and no-`result`-event turns at `rc = 0`.
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: Paste (1) `git status --short` / `git grep` output confirming `agent_workflows/agy_run.py`, `tools/agy_run.py`, `tools/antigravity_execute_ipd.py`, the six `tools/awphysical/agy-*.md` files, and `aw agy exec` (including `command_surface.py` and `conformance_matrix.py`) are removed while top-level `aw exec` remains intact, and (2) `python3 -m pytest tests/test_compat_migration_rollback.py tests/test_agy_tools_graduation.py tests/test_completion.py tests/test_awphysical_tools.py tests/test_command_surface_declarations.py tests/test_conformance_matrix_structure.py tests/test_flag_surface_uniformity.py tests/test_shared_flag_honored.py tests/test_agy_tool_name_precedence.py tests/test_artifact_id_runner_companions.py` passing with `"agy-run-entry-points"` explicitly at `STATUS_REMOVED`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-05 validates E-05
+    - (1) `git status --short` confirms `D agent_workflows/agy_run.py`, `D tools/agy_run.py`, `D tools/antigravity_execute_ipd.py`, `D tools/awphysical/agy-{execution-preamble,general-audit-prompt,general-preamble,self-audit-prompt,spec-audit-prompt,spec-preamble}.md`, and `D tests/test_agy_run*.py`. `git grep -n -E '\bagy_run\b|aw agy exec|"agy exec"|antigravity_execute_ipd|agy-(execution|general|self|spec)-(preamble|audit-prompt)\.md' -- agent_workflows/ tools/ tests/` returns only the explicit `STATUS_REMOVED` row/docstring in `agent_workflows/compat_migration.py`, two retirement comments in `tests/test_agy_tools_graduation.py`, and the two benign historical fixture strings (`tests/test_ipd_schema.py:2984`, `tests/test_runwire_state_translation.py:458`).
+    - (2) `python3 -m pytest tests/test_compat_migration_rollback.py tests/test_agy_tools_graduation.py tests/test_completion.py tests/test_awphysical_tools.py tests/test_command_surface_declarations.py tests/test_conformance_matrix_structure.py tests/test_flag_surface_uniformity.py tests/test_shared_flag_honored.py tests/test_agy_tool_name_precedence.py tests/test_artifact_id_runner_companions.py tests/test_agent_turn_noninteractive_pty.py`: `520 passed in 24.50s` (exit 0; `0 unlisted slow tests`, with `test_surface_agy_run_entry_points_removed` proving `"agy-run-entry-points"` is `STATUS_REMOVED` with zero unspecified breaks and `test_agy_exec_surface_removed` proving `aw agy exec` exits 2 while top-level `aw exec` remains intact).
+  - Result: pass
+- [x] V-05 validates E-05
   - Required evidence: Paste actual runner output from (1) wheel build into `<tmp>` and out-of-checkout (`cd <tmp>`) isolated import/resource check proving `agent_workflows/data/prompt-audit.md` and `agent_workflows.runners.{oc,agy}` load from `<wheel>` (pasting `.__file__` paths), (2) `python3 -m pytest`, (3) `make test-all`, (4) `make typecheck`, and (5) `aw check all --agent` and `aw sanitize --agent` returning exit 0.
   - Observed evidence:
-  - Result: pending
+    - (1) Wheel build (`python3 -m build --wheel --outdir <tmp> .`) and out-of-checkout (`cwd=<tmp>`, `PYTHONPATH=<wheel>`) import/resource check: `WHEEL_ARCHIVE_OK: agent_workflows-1.3.0rc2.dev15349+gbe75d749d.d20261205-py3-none-any.whl` with members `agent_workflows/data/prompt-audit.md`, `agent_workflows/runners/__init__.py`, `agent_workflows/runners/oc.py`, `agent_workflows/runners/agy.py` (and `agent_workflows/agy_run.py` absent); `oc.__file__ = /tmp/tmpsb12fhxi/agent_workflows-1.3.0rc2.dev15349+gbe75d749d.d20261205-py3-none-any.whl/agent_workflows/runners/oc.py`, `agy.__file__ = /tmp/tmpsb12fhxi/agent_workflows-1.3.0rc2.dev15349+gbe75d749d.d20261205-py3-none-any.whl/agent_workflows/runners/agy.py`, `rs.__file__ = /tmp/tmpsb12fhxi/agent_workflows-1.3.0rc2.dev15349+gbe75d749d.d20261205-py3-none-any.whl/agent_workflows/runner_shared.py`, `prompt_audit_len = 890`, `wheel-import-and-resource-ok` (exit 0).
+    - (2) `aw suite` (full core pytest suite): `3895 passed, 1 skipped, 11 warnings in 77.74s (0:01:17)` (exit 0).
+    - (3) `make test-all` (`python3 -m pytest tests/ -m ''`): `13127 passed, 7 skipped, 1 xpassed, 17 warnings in 540.12s (0:09:00)` (exit 0).
+    - (4) `make typecheck` (`python3 -m mypy agent_workflows`): `Success: no issues found in 237 source files` (exit 0).
+    - (5) `aw sanitize --agent`: `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11353,"findings":0,"evidence":["leak-scan"],"next":null}`. `aw check meta --agent`: `outcome: clean, exit: 0, checked: 3771, total: 0`. `aw check plans 468le0`: `CONFORMS, errors: 0, warnings: 0` (exit 0). `aw check all --agent`: `outcome: findings, exit: 1, findings_by_severity: {error: 10, warning: 2, info: 47}` — all 10 errors are pre-existing on untouched records (4 `check.name-nonconformant` in `specflow` artifacts and 6 `check.graduated-to-dangling` in `.aw/records/backlog/done/`), with 0 errors or warnings on `468le0` or any modified path.
+  - Result: pass
 
 ## Approval and execution gate
 

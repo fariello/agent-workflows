@@ -16,6 +16,7 @@ import argparse
 import contextlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -2531,6 +2532,52 @@ def _record_checkpoint_stop(
     )
 
 
+_SANDBOXED_WRITE_REJECTION_RE = re.compile(
+    r"(?:declaring permissions:\s*)?cortex tool write_to_file:.*?"
+    r"(\S+)\s+is not a valid artifact path;\s*artifacts must be in\s+(\S+)"
+)
+
+
+def _is_sandboxed_repo_write_rejection(error: str, root: Path) -> Path | None:
+    """Return the rejected workspace path if ``error`` is a benign sandboxed write_to_file rejection.
+
+    Antigravity sandboxes ``write_to_file`` to its internal brain directory and rejects paths
+    targeting the active workspace. When the agent writes the file inside the workspace (for
+    example via ``run_command``) and also calls ``write_to_file``, Antigravity can emit a
+    terminal non-SUCCESS ``result`` payload even though the intended file exists on disk.
+
+    To be classified as benign:
+    1. ``error`` must match :data:`_SANDBOXED_WRITE_REJECTION_RE`.
+    2. The resolved target path must lie strictly inside ``root`` (active workspace).
+    3. The target path must exist on disk.
+    """
+    if not error:
+        return None
+    match = _SANDBOXED_WRITE_REJECTION_RE.search(error)
+    if not match:
+        return None
+    raw_path_str = match.group(1).strip()
+    raw_path = Path(raw_path_str)
+    root_resolved = root.resolve()
+    target_path = raw_path if raw_path.is_absolute() else (root / raw_path)
+    try:
+        target_resolved = target_path.resolve()
+    except (OSError, RuntimeError):
+        return None
+
+    try:
+        rel = target_resolved.relative_to(root_resolved)
+    except ValueError:
+        return None
+    if not rel.parts:
+        return None
+
+    if not target_resolved.exists():
+        return None
+
+    return target_resolved
+
+
 def run_agy_turn(
     state: dict[str, Any],
     run_dir: Path,
@@ -2569,6 +2616,8 @@ def run_agy_turn(
 
     if options.get("dangerously_skip_permissions", True):
         argv.append("--dangerously-skip-permissions")
+    for add_dir in options.get("add_dirs") or ():
+        argv.extend(["--add-dir", str(add_dir)])
 
     model_flag = options.get("explicit_model")
     if model_flag is None and "explicit_model" not in options:
@@ -2902,6 +2951,7 @@ def run_agy_turn(
             # `lane_containment.classify_host_turn_line`); only this construction and the feed are per-host.
             # See `ty7w6o` OQ-02/OQ-05, which record that judgement so a reviewer can challenge it.
             host_truncation = lane_containment.HostTruncationObserver()
+            last_result_payload: dict[str, Any] | None = None
 
             try:
                 # `escalation_watch` (runstop 71vjbn) joins the turn's scope for the same reason
@@ -2958,6 +3008,16 @@ def run_agy_turn(
                         # fixed (see the `y5od1h` note above and the `foi1b3` note below). Observing
                         # only: `note_line` never raises, blocks, or terminates.
                         host_truncation.note_line(raw_line)
+                        try:
+                            parsed_event = json.loads(raw_line)
+                        except (ValueError, TypeError):
+                            parsed_event = None
+                        if (
+                            isinstance(parsed_event, dict)
+                            and parsed_event.get("event") == "result"
+                            and isinstance(parsed_event.get("result"), dict)
+                        ):
+                            last_result_payload = parsed_event["result"]
                         # runstop m0z0ti (level 4, spec R7/A2): checked FIRST and BEFORE the line is
                         # classified, because level 4 must NOT wait for a checkpoint. The counterpart of
                         # the `oc_runipd` site (orchestrator CID-3: identical semantics on both hosts).
@@ -3130,6 +3190,45 @@ def run_agy_turn(
             log.flush()
             with contextlib.suppress(OSError):
                 os.fsync(log.fileno())
+            if rc == 0 and last_result_payload is not None:
+                result_status = str(last_result_payload.get("status", "") or "").strip()
+                if result_status and result_status != "SUCCESS":
+                    result_error = str(
+                        last_result_payload.get("error", "") or ""
+                    ).strip()
+                    workspace_root = Path(agent_dir)
+                    rejected_file = _is_sandboxed_repo_write_rejection(
+                        result_error, workspace_root
+                    )
+                    if rejected_file is not None:
+                        try:
+                            rel = rejected_file.relative_to(
+                                workspace_root.resolve()
+                            ).as_posix()
+                        except ValueError:
+                            rel = rejected_file.as_posix()
+                        print(
+                            pal(
+                                f"  ! IPD {item.get('id6', '')} warning: downgraded benign "
+                                f"sandboxed write_to_file rejection on workspace path '{rel}' "
+                                "to SUCCESS (file exists on disk).",
+                                "yellow",
+                            ),
+                            file=sys.stderr,
+                            flush=True,
+                        )
+                    else:
+                        detail = result_error or f"inspect {log_path}"
+                        print(
+                            pal(
+                                f"  ! IPD {item.get('id6', '')} Antigravity terminal result "
+                                f"failed (status={result_status}, exit=0): {detail}",
+                                "red",
+                            ),
+                            file=sys.stderr,
+                            flush=True,
+                        )
+                        rc = 1
     finally:
         with contextlib.suppress(Exception):
             suite_cache.remove_heartbeat_file(state.get("run_id"), item.get("id6"))
@@ -4385,6 +4484,7 @@ RED-CI GATE:
     # opting IN. Two hosts disagreeing about whether execution is opt-in or opt-out is the divergence
     # the `rununify` Set exists to remove, and this one defaulted to the LESS safe direction.
     runner_shared.register_run_policy_flags(start)
+    runner_shared.add_add_dir_flag(start)
     from agent_workflows import selectors as _selectors
 
     _selectors.add_selector_args(start, include_types=False)
@@ -5228,6 +5328,8 @@ def build_prompt_parser() -> argparse.ArgumentParser:
         metavar="SECONDS",
         help=f"Seconds without stream output before stalling (default: {DEFAULT_STALL_TIMEOUT}).",
     )
+    runner_shared.add_add_dir_flag(parser)
+    runner_shared.add_adhoc_prompt_audit_flags(parser)
     _add_output_mode_flags(parser)
     return parser
 
@@ -5242,10 +5344,14 @@ def main_prompt(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
+        has_prompt_input = args.prompt is not None or args.file is not None
         runner_shared.validate_adhoc_prompt_options(
             session_id=args.session,
             use_continue=bool(args.use_continue),
             isolate_worktree=bool(args.isolate_worktree),
+            audit=bool(args.audit),
+            audit_only=bool(args.audit_only),
+            has_prompt_input=has_prompt_input,
         )
         if (
             args.timeout is not None
@@ -5254,7 +5360,13 @@ def main_prompt(argv: list[str] | None = None) -> int:
             raise DriverError(
                 f"Invalid --timeout duration: {args.timeout!r} (expected e.g. 480m, 120s, 300)."
             )
-        prompt_text = runner_shared.resolve_adhoc_prompt_text(args.prompt, args.file)
+        add_dirs = runner_shared.normalize_add_dirs(args.add_dirs)
+        if args.audit_only:
+            prompt_text = ""
+        else:
+            prompt_text = runner_shared.resolve_adhoc_prompt_text(
+                args.prompt, args.file
+            )
         try:
             cfg = runner_profiles.load()
             resolved = runner_profiles.resolve(
@@ -5292,6 +5404,7 @@ def main_prompt(argv: list[str] | None = None) -> int:
         "output_mode": args.output_mode,
         "verbosity": args.verbosity or 0,
         "title_style": args.title_style or _tab_status.get_title_style_override(),
+        "add_dirs": add_dirs,
         "self_finalize": False,
     }
 
@@ -5332,6 +5445,8 @@ def main_prompt(argv: list[str] | None = None) -> int:
         session_id=args.session,
         use_continue=bool(args.use_continue),
         isolate_worktree=bool(args.isolate_worktree),
+        audit=bool(args.audit),
+        audit_only=bool(args.audit_only),
         write_report_fn=write_report,
     )
 

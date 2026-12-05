@@ -703,7 +703,6 @@ Renamed flags that previously collided with selector short or date flags:
 - `aw specs set` / `aw spec set`: write-override `--date` renamed to `--history-date` (also added
   to top-level `aw set`; both refuse under `metadata_schema: 2`).
 - `aw group` and `aw rename`: mutation filename-date flag `--date` renamed to `--new-date`.
-- `aw agy exec`: inline prompt `-p` moved to `--prompt`.
 
 Exempt non-artifact operational commands (keep their existing short flags):
 

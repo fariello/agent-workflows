@@ -72,7 +72,6 @@ class ForwardedCommandFlagConsumptionTests(unittest.TestCase):
         ["run", "ipd"],
         ["agy", "sessions"],
         ["agy", "view"],
-        ["agy", "exec"],
     )
 
     def test_presentation_flags_are_stripped_from_every_forwarded_argv(self) -> None:

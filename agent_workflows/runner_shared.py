@@ -1275,6 +1275,57 @@ def add_run_label_flags(sub_parser: argparse.ArgumentParser) -> None:
     )
 
 
+def add_add_dir_flag(sub_parser: argparse.ArgumentParser) -> None:
+    """Register repeatable ``--add-dir <DIR>`` on a runner parser (``start`` or ``prompt``)."""
+    sub_parser.add_argument(
+        "--add-dir",
+        dest="add_dirs",
+        action="append",
+        default=[],
+        metavar="DIR",
+        help=(
+            "Authorize an additional external directory outside the repository root "
+            "(repeatable for multiple directories). Resolved and validated before launch."
+        ),
+    )
+
+
+def normalize_add_dirs(raw_dirs: Sequence[str | Path] | None) -> list[str]:
+    """Resolve, deduplicate, and validate ``--add-dir`` paths fail-closed before launch.
+
+    Refuses empty values, non-existent paths, and non-directory paths with
+    :class:`DriverError` before any durable run state or worktree is created.
+    """
+    if not raw_dirs:
+        return []
+    if isinstance(raw_dirs, (str, Path)):
+        items: Sequence[str | Path] = [raw_dirs]
+    else:
+        items = raw_dirs
+    normalized: list[str] = []
+    seen: set[str] = set()
+    for entry in items:
+        raw_str = str(entry).strip()
+        if not raw_str:
+            raise DriverError("Invalid --add-dir path: value must not be empty.")
+        candidate = Path(raw_str).expanduser()
+        try:
+            resolved = candidate.resolve(strict=True)
+        except (OSError, RuntimeError) as exc:
+            raise DriverError(
+                f"Invalid --add-dir path {raw_str!r}: directory does not exist."
+            ) from exc
+        if not resolved.is_dir():
+            raise DriverError(
+                f"Invalid --add-dir path {raw_str!r}: path is not a directory."
+            )
+        resolved_str = str(resolved)
+        if resolved_str not in seen:
+            seen.add(resolved_str)
+            normalized.append(resolved_str)
+    return normalized
+
+
 def run_start_git_record(repo: Path) -> dict[str, Any]:
     """The repository's git commit and dirtiness at run start, plus the toolkit's own version.
 
@@ -33338,11 +33389,10 @@ VERDICT_VERIFIED: str = "VERIFIED"
 VERDICT_CORRECTION_REQUIRED: str = "CORRECTION_REQUIRED"
 VERDICT_BLOCKED: str = "BLOCKED"
 
-#: `NOT CONFORMING`, the one LINTER-vocabulary token that is mapped. Two tracked prompts
-#: (`tools/awphysical/agy-self-audit-prompt.md` and `tools/awphysical/agy-spec-audit-prompt.md`)
-#: instruct a model to report exactly this token; they drive `agy_run`'s prose-report path
-#: (`agy_run.build_turn2_prompt`, whose result is printed by `agy_run.main` and parsed by nothing),
-#: so no verdict from them reaches this table TODAY, and that is why the entry is kept as cheap
+#: `NOT CONFORMING`, the one LINTER-vocabulary token that is mapped. Two retired single-target
+#: audit prompts (removed in IPD `468le0`) previously instructed a model to report this token
+#: on a prose-report path that was never parsed by the queue runners, so no verdict from them
+#: reaches this table TODAY, and that is why the entry is kept as cheap
 #: insurance rather than as a live wiring. It is mapped because the cost of an entry is nil, because
 #: the pre-existing gate DID honor it (so mapping it preserves behavior rather than changing it),
 #: and because a rejection is the safe reading of a token containing the word "NOT".
@@ -33368,8 +33418,7 @@ VERDICT_NOT_CONFORMING: str = "NOT CONFORMING"
 #:
 #: IF A REAL VERIFIER IS EVER OBSERVED WRITING IT, the fix is a PROMPT/schema change (advertise the
 #: accepted tokens) plus an entry here, not a silent widening now on the strength of a plausible story
-#: about a model echoing the two audit prompts' vocabulary (`tools/awphysical/agy-self-audit-prompt.md`
-#: and `tools/awphysical/agy-spec-audit-prompt.md`). Nothing in the corpus has ever written it to
+#: about a model echoing retired single-target audit prompt vocabulary. Nothing in the corpus has ever written it to
 #: an outcome file parsed by this runner.
 VERDICT_CONFORMING: str = "CONFORMING"
 
@@ -43422,6 +43471,7 @@ def _initialize_run_core_once(
 
     refuse_unimplemented_run_flags(args)
     evaluate_unverifiable_admission(args)
+    add_dirs = normalize_add_dirs(getattr(args, "add_dirs", None))
     # Refuse an unhonorable flag BEFORE resolution, and note what this call is NOT: its return value
     # is DISCARDED, so it decides nothing. It exists only for the `RunFlagRefusal` side effect, which
     # fires here so a bad CLI value is refused before any run directory exists.
@@ -44322,6 +44372,7 @@ def _initialize_run_core_once(
             "label": getattr(args, "label", None),
             "review_variant": getattr(args, "review_variant", None),
             "review_mode": getattr(args, "review_mode", "single") or "single",
+            "add_dirs": add_dirs,
             # `repo=repo` is load-bearing: this is the ONLY `resolve_retry_budget` call whose RESULT
             # is kept, so it is the only one that can put spec 5.5's repository-policy tier into
             # durable run state. Drop it and a repository's `run.retry_budget` is silently ignored
@@ -64105,6 +64156,82 @@ _ADHOC_PROMPT_META_HEADER_RE = re.compile(
     re.DOTALL,
 )
 
+_ADHOC_PROMPT_AUDIT_HEADER_RE = re.compile(
+    r"\A<!--.*?-->[ \t]*(?:\r?\n)*",
+    re.DOTALL,
+)
+
+_PROMPT_AUDIT_TEMPLATE_PATH = (
+    Path(__file__).resolve().parent / "data" / "prompt-audit.md"
+)
+
+
+def load_adhoc_prompt_audit_text() -> str:
+    """Load the packaged host-neutral Turn-2 skeptical audit prompt template.
+
+    Reads ``agent_workflows/data/prompt-audit.md`` relative to this module (with
+    an ``importlib.resources`` fallback for zipimported wheels) and strips the
+    leading HTML comment header.
+    """
+    raw: str | None = None
+    if _PROMPT_AUDIT_TEMPLATE_PATH.is_file():
+        try:
+            raw = _PROMPT_AUDIT_TEMPLATE_PATH.read_text(encoding="utf-8")
+        except OSError as exc:
+            raise DriverError(
+                f"Unable to read packaged audit prompt template "
+                f"({_PROMPT_AUDIT_TEMPLATE_PATH.name}): {exc}"
+            ) from exc
+    else:
+        try:
+            from importlib.resources import files as _resource_files
+
+            raw = (
+                _resource_files("agent_workflows")
+                .joinpath("data")
+                .joinpath("prompt-audit.md")
+                .read_text(encoding="utf-8")
+            )
+        except Exception as exc:
+            raise DriverError(
+                f"Unable to load packaged audit prompt template "
+                f"(agent_workflows/data/prompt-audit.md): {exc}"
+            ) from exc
+    if raw.startswith("\ufeff"):
+        raw = raw[1:]
+    text = _ADHOC_PROMPT_AUDIT_HEADER_RE.sub("", raw, count=1).strip()
+    if not text:
+        raise DriverError(
+            "Packaged audit prompt template (agent_workflows/data/prompt-audit.md) is empty."
+        )
+    return text
+
+
+def add_adhoc_prompt_audit_flags(parser: argparse.ArgumentParser) -> None:
+    """Register shared same-session Turn-2 audit flags on ad-hoc prompt parsers."""
+    parser.add_argument(
+        "--audit",
+        "--verify",
+        dest="audit",
+        action="store_true",
+        default=False,
+        help=(
+            "Run a Turn-2 skeptical verification audit in the exact same session "
+            "after Turn 1 succeeds."
+        ),
+    )
+    parser.add_argument(
+        "--verify-only",
+        "--audit-only",
+        dest="audit_only",
+        action="store_true",
+        default=False,
+        help=(
+            "Skip Turn 1 and run only the Turn-2 skeptical verification audit on an "
+            "existing session (requires --session or -c/--continue)."
+        ),
+    )
+
 
 def resolve_adhoc_prompt_text(
     prompt_arg: str | None,
@@ -64163,6 +64290,9 @@ def validate_adhoc_prompt_options(
     session_id: str | None,
     use_continue: bool,
     isolate_worktree: bool,
+    audit: bool = False,
+    audit_only: bool = False,
+    has_prompt_input: bool = False,
 ) -> None:
     """Validate mutually exclusive ad-hoc prompt flags before creating any run state or worktree."""
     if session_id and use_continue:
@@ -64174,6 +64304,27 @@ def validate_adhoc_prompt_options(
             "Conflicting isolation flags: --isolate-worktree cannot be combined with --session or "
             "-c/--continue (cross-tree session reuse is refused)."
         )
+    if audit and audit_only:
+        raise DriverError(
+            "Conflicting audit flags: --audit/--verify and --verify-only/--audit-only "
+            "cannot be used together."
+        )
+    if audit_only:
+        if not (session_id or use_continue):
+            raise DriverError(
+                "--verify-only/--audit-only requires --session SESSION_ID or "
+                "-c/--continue to target an existing session."
+            )
+        if isolate_worktree:
+            raise DriverError(
+                "Conflicting isolation flags: --verify-only/--audit-only cannot be "
+                "combined with --isolate-worktree."
+            )
+        if has_prompt_input:
+            raise DriverError(
+                "Conflicting prompt input: --verify-only/--audit-only uses the packaged "
+                "audit prompt and cannot be combined with inline prompt text or --file."
+            )
 
 
 def _format_adhoc_display_path(target: Path, repo: Path) -> str:
@@ -64397,16 +64548,18 @@ def run_adhoc_prompt_turn(
     repo: Path,
     host_labels: HostLabels,
     options: dict[str, Any],
-    prompt_text: str,
+    prompt_text: str = "",
     spawn_turn_fn: Callable[..., tuple[int, str | None, Path, list[str]]],
     session_id: str | None = None,
     use_continue: bool = False,
     isolate_worktree: bool = False,
+    audit: bool = False,
+    audit_only: bool = False,
     write_report_fn: Callable[[Path, dict[str, Any]], None] | None = None,
     stdout: TextIO | None = None,
     stderr: TextIO | None = None,
 ) -> int:
-    """Execute one ad-hoc prompt turn with streaming output, optional worktree isolation, and `aw runs` state."""
+    """Execute one ad-hoc prompt turn (plus optional same-session Turn-2 audit) with streaming output, optional worktree isolation, and `aw runs` state."""
     from agent_workflows import runner_stop, worktree_lease
 
     out = sys.stdout if stdout is None else stdout
@@ -64417,6 +64570,12 @@ def run_adhoc_prompt_turn(
             session_id=session_id,
             use_continue=use_continue,
             isolate_worktree=isolate_worktree,
+            audit=audit,
+            audit_only=audit_only,
+            has_prompt_input=bool(audit_only and prompt_text and prompt_text.strip()),
+        )
+        audit_prompt_text: str | None = (
+            load_adhoc_prompt_audit_text() if (audit or audit_only) else None
         )
     except DriverError as exc:
         print(f"{host_labels.id}: {exc}", file=err)
@@ -64435,12 +64594,18 @@ def run_adhoc_prompt_turn(
     worktree_handle: Any = None
     observed_session_id: str | None = session_id
 
+    initial_prompt_text = (
+        audit_prompt_text
+        if (audit_only and audit_prompt_text is not None)
+        else prompt_text
+    )
+
     try:
         run_dir, state, item, _prompt_path = initialize_adhoc_prompt_run(
             repo_resolved,
             host_labels=host_labels,
             options=options,
-            prompt_text=prompt_text,
+            prompt_text=initial_prompt_text,
         )
 
         def _on_terminal_stop(level: int, requester: str) -> None:
@@ -64496,6 +64661,28 @@ def run_adhoc_prompt_turn(
                 suffix=suffix,
             )
 
+        if audit_only:
+            assert audit_prompt_text is not None
+            returncode, turn_session_id, _log_path, _argv = continue_session_turn(
+                run_dir=run_dir,
+                state=state,
+                item=item,
+                prompt_text=audit_prompt_text,
+                session_id=session_id,
+                use_continue=use_continue,
+                work_dir=None,
+                tracker=tracker,
+                spawn_turn_fn=_bound_spawn,
+                suffix="audit",
+                event_prefix="prompt-audit-turn",
+                write_report_fn=effective_write_report,
+            )
+            if turn_session_id:
+                observed_session_id = turn_session_id
+            item["status"] = "completed" if returncode == 0 else "failed"
+            save_state(run_dir, state, write_report=effective_write_report)
+            return int(returncode)
+
         returncode, turn_session_id, _log_path, _argv = continue_session_turn(
             run_dir=run_dir,
             state=state,
@@ -64510,9 +64697,56 @@ def run_adhoc_prompt_turn(
         )
         if turn_session_id:
             observed_session_id = turn_session_id
-        item["status"] = "completed" if returncode == 0 else "failed"
+
+        if not audit:
+            item["status"] = "completed" if returncode == 0 else "failed"
+            save_state(run_dir, state, write_report=effective_write_report)
+            return int(returncode)
+
+        if returncode != 0:
+            item["status"] = "failed"
+            save_state(run_dir, state, write_report=effective_write_report)
+            return int(returncode)
+
+        audit_session_id = turn_session_id or session_id
+        audit_use_continue = bool(use_continue and not audit_session_id)
+        if not audit_session_id and not audit_use_continue:
+            append_jsonl(
+                run_dir / "events.jsonl",
+                {
+                    "at": utc_now(),
+                    "event": "prompt-audit-refused",
+                    "id6": item.get("id6"),
+                    "reason": "missing-turn1-session-id",
+                },
+            )
+            raise DriverError(
+                "Turn 1 exited 0 without returning a session_id; refusing to launch "
+                "Turn-2 --audit in an unrelated fresh session."
+            )
+
+        assert audit_prompt_text is not None
+        audit_rc, audit_session_observed, _audit_log, _audit_argv = (
+            continue_session_turn(
+                run_dir=run_dir,
+                state=state,
+                item=item,
+                prompt_text=audit_prompt_text,
+                session_id=audit_session_id,
+                use_continue=audit_use_continue,
+                work_dir=work_dir,
+                tracker=tracker,
+                spawn_turn_fn=_bound_spawn,
+                suffix="audit",
+                event_prefix="prompt-audit-turn",
+                write_report_fn=effective_write_report,
+            )
+        )
+        if audit_session_observed:
+            observed_session_id = audit_session_observed
+        item["status"] = "completed" if audit_rc == 0 else "failed"
         save_state(run_dir, state, write_report=effective_write_report)
-        return int(returncode)
+        return int(audit_rc)
     except (
         KeyboardInterrupt,
         runner_stop.StopNowForce,

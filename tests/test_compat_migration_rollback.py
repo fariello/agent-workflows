@@ -251,10 +251,19 @@ class SurfaceGoldenTests(unittest.TestCase):
         self.assertEqual(row.status, cm.STATUS_CHANGED)
         self.assertFalse(row.breaking)
 
-    def test_surface_agy_run_entry_points_preserved(self):
+    def test_surface_agy_run_entry_points_removed(self):
         row = self._row("agy-run-entry-points")
-        self.assertFalse(row.breaking)
+        self.assertEqual(row.status, cm.STATUS_REMOVED)
+        self.assertTrue(row.breaking)
         self.assertEqual(row.owner, "installer")
+        self.assertIn("aw agy run", row.migration)
+        self.assertIn("aw agy prompt", row.migration)
+        # Explicit STATUS_REMOVED means breaking existing invocations is specified, not unspecified.
+        self.assertIsNone(
+            cm.detect_unspecified_break(
+                "agy-run-entry-points", breaks_existing_invocation=True
+            )
+        )
 
     def test_surface_exit_codes_preserved(self):
         row = self._row("exit-codes")
