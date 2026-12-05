@@ -1,6 +1,6 @@
 ---
 id: h8nr6q
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/h8nr6q.jsonl; use `aw show h8nr6q`; agents read .aw/AGENT_QUICKSTART.md -->
 

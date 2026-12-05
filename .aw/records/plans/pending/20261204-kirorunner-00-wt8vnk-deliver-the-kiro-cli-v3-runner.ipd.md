@@ -21,7 +21,7 @@ Coordinate the Kiro CLI (command-line interface) V3 runner Set (`kirorunner`, im
   - Execution state: pending
 - [ ] E-04 CONFIRM j3qvfz REACHED executed
   - Depends on: E-03
-  - Expected outcome: Child `j3qvfz` implements `agent_workflows/kiro_runipd.py` with `KIRO_HOST_LABELS`, structured JSON Lines completion, fresh verifier sessions, and fail-closed lane containment (`pplqzh` R-01, `pplqzh` R-02, `pplqzh` R-03, `pplqzh` R-04, `pplqzh` R-05, `pplqzh` R-06), so public Kiro dispatch is not available before execution and safety behavior is tested.
+  - Expected outcome: Child `j3qvfz` implements `agent_workflows/runners/kiro.py` with `KIRO_HOST_LABELS`, structured JSON Lines completion, fresh verifier sessions, fail-closed lane containment, repeatable `--add-dir` lane allowlisting, and `aw kiro prompt` Turn-2 audit parity (`pplqzh` R-01, `pplqzh` R-02, `pplqzh` R-03, `pplqzh` R-04, `pplqzh` R-05, `pplqzh` R-06), so public Kiro dispatch is not available before execution and safety behavior is tested.
   - Execution state: pending
 - [ ] E-05 CONFIRM gct15n REACHED executed
   - Depends on: E-04
@@ -37,13 +37,14 @@ Coordinate the Kiro CLI (command-line interface) V3 runner Set (`kirorunner`, im
 | 03 | `j3qvfz` | `20261204-kirorunner-03-j3qvfz-implement-the-kiro-cli-v3-queue-driver-and-lane-containment.ipd.md` | Adds Kiro execution, verification, and containment (`pplqzh` R-01..R-06, AC-02..AC-04). | 01, 02 |
 | 04 | `gct15n` | `20261204-kirorunner-04-gct15n-integrate-kiro-profiles-commands-analytics-and-documentation.ipd.md` | Registers public, profile, analytics, and documentation surfaces (`pplqzh` R-07, AC-05). | 03 |
 
-External prerequisites declared on child `gct15n`: `executed:m7jcis` and `executed:xocj8i` (Set `cliverbs` profile routing and host-neutral dispatch foundations; both are already `executed` on `main`). Spec prerequisite: `state:spec:approved:pplqzh` (per resolved `OQ-03`, spec `pplqzh` is approved first; all four children execute and test offline against the fake Kiro CLI fixture while live Kiro dispatch stays gated on a separate operator-run live V3 probe).
+External prerequisites declared on children: `executed:4y1cs3` and `executed:468le0` on child `rgyb50` (Set `runnerspkg`: creates `agent_workflows/runners/{oc,agy}.py` and shared `--add-dir`/Turn-2 prompt audit helpers so Kiro lands directly at `agent_workflows/runners/kiro.py` with runner parity), and `executed:m7jcis` and `executed:xocj8i` on child `gct15n` (Set `cliverbs` profile routing and host-neutral dispatch foundations; both are already `executed` on `main`). Spec prerequisite: `state:spec:approved:pplqzh` (per resolved `OQ-03`, spec `pplqzh` is approved first; all four children execute and test offline against the fake Kiro CLI fixture while live Kiro dispatch stays gated on a separate operator-run live V3 probe).
 
 ```mermaid
 flowchart LR
     S["Spec pplqzh"] --> C1["01 ay3ya8 (V3 qualification)"]
-    C1 --> C2["02 rgyb50 (shared queue seam)"]
-    C1 --> C3["03 j3qvfz (Kiro driver & containment)"]
+    RP["Set runnerspkg (4y1cs3, 468le0)"] --> C2["02 rgyb50 (shared queue seam)"]
+    C1 --> C2
+    C1 --> C3["03 j3qvfz (runners/kiro.py & containment)"]
     C2 --> C3
     C3 --> C4["04 gct15n (profiles, CLI, observability, docs)"]
     E1["m7jcis & xocj8i (executed)"] --> C4
@@ -54,12 +55,12 @@ flowchart LR
 - The Kiro V3 capability contract is supported only by current probe evidence (`pplqzh` R-01, R-05, AC-01). Owner: `ay3ya8`.
 - Existing host behavior remains covered by the shared queue seam (`pplqzh` R-06). Owner: `rgyb50`.
 - Kiro execution and verification use isolated lanes and fail closed on terminal, session, sandbox, or permission failures (`pplqzh` R-01..R-06, AC-02..AC-04). Owner: `j3qvfz`.
-- Every operator and observability surface identifies `agent_workflows/kiro_runipd.py` (`kiro_runipd`) consistently (`pplqzh` R-07, AC-05). Owner: `gct15n`.
+- Every operator and observability surface identifies `agent_workflows/runners/kiro.py` (`kiro_runipd`) consistently (`pplqzh` R-07, AC-05). Owner: `gct15n`.
 
 ## Cross-IPD validation
 
 - The fake Kiro CLI qualification fixture created by `ay3ya8` must drive the Kiro queue tests in `j3qvfz`. Owner: `j3qvfz`.
-- The Kiro driver `agent_workflows/kiro_runipd.py` added by `j3qvfz` must consume the shared host-turn binding extracted in `agent_workflows/runner_shared.py` by `rgyb50` without duplicating queue orchestration. Owner: `j3qvfz`.
+- The Kiro driver `agent_workflows/runners/kiro.py` added by `j3qvfz` must consume the shared host-turn binding extracted in `agent_workflows/runner_shared.py` by `rgyb50` without duplicating queue orchestration. Owner: `j3qvfz`.
 - The Kiro profile argument-vector (argv) contract accepted by `gct15n` must match the launch parser implemented by `j3qvfz`. Owner: `gct15n`.
 - The analytics identity added by `gct15n` must resolve `KIRO_HOST_LABELS` added by `j3qvfz`. Owner: `gct15n`.
 

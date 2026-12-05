@@ -33,7 +33,7 @@ Establish the Kiro CLI (command-line interface) V3 host contract that the queue 
 
 ## Findings
 
-Research `ne7vef` (and local verification) records that the available local `kiro-cli` is version `2.21.0`, while the requested contract requires Kiro CLI V3. Official Kiro documentation cited in `ne7vef` R-05..R-08 describes `kiro-cli chat --v3 --no-interactive --output-format stream-json`, `--resume-id`, terminal `runError` JSON Lines records, exits 3 and 4, `KIRO_HOME` state scoping, and optional `--sandbox`. Because `agent_workflows/kiro_runipd.py` is not created until child `j3qvfz` (Order 03), this plan qualifies the Kiro CLI V3 binary/contract via a canonical probe argv builder and JSON Lines classifier reusable by `j3qvfz`, and keeps driver-level argv/renderer probes in `host_sandbox_profile.py` fail-closed until `j3qvfz` wires them.
+Research `ne7vef` (and local verification) records that the available local `kiro-cli` is version `2.21.0`, while the requested contract requires Kiro CLI V3. Official Kiro documentation cited in `ne7vef` R-05..R-08 describes `kiro-cli chat --v3 --no-interactive --output-format stream-json`, `--resume-id`, terminal `runError` JSON Lines records, exits 3 and 4, `KIRO_HOME` state scoping, and optional `--sandbox`. Because `agent_workflows/runners/kiro.py` is not created until child `j3qvfz` (Order 03), this plan qualifies the Kiro CLI V3 binary/contract via a canonical probe argv builder and JSON Lines classifier reusable by `j3qvfz`, and keeps driver-level argv/renderer probes in `host_sandbox_profile.py` fail-closed until `j3qvfz` wires them.
 
 ## Proposed changes (ordered, validatable)
 
@@ -56,7 +56,7 @@ flowchart TD
 
 ## Deferred / out of scope (with reason)
 
-- Implementing `agent_workflows/kiro_runipd.py` (`aw kiro run`) and wiring `kiro_runipd` into `host_sandbox_profile.py::_capture_turn_argv` and `_probe_host_event_renderer` is owned by child `j3qvfz`.
+- Implementing `agent_workflows/runners/kiro.py` (`aw kiro run`) and wiring `agent_workflows.runners.kiro` into `host_sandbox_profile.py::_capture_turn_argv` and `_probe_host_event_renderer` is owned by child `j3qvfz`.
   - Carrier: j3qvfz
 - Adding `"kiro"` to `agent_workflows/host_cmd.py::DEFAULT_HOSTS` and registering public Kiro commands/profiles/analytics is owned by child `gct15n`.
   - Carrier: gct15n
@@ -65,7 +65,7 @@ flowchart TD
 
 ## Scope check
 
-- Over-scope: no production queue-driver (`kiro_runipd.py`), no runner-profile registration, no `host_cmd.DEFAULT_HOSTS` change.
+- Over-scope: no production queue-driver (`agent_workflows/runners/kiro.py`), no runner-profile registration, no `host_cmd.DEFAULT_HOSTS` change.
 - Under-scope: none after adding `KIRO_HOME`/redaction/`shell=False` guardrails, reusable `tests/fake_kiro_cli.py`, `CONTRACT_FIELDS` sync, unqualified-Kiro `execute` refusal, concrete `scope_paths`, and `state:spec:approved:pplqzh`.
 
 ## Required tests / validation
