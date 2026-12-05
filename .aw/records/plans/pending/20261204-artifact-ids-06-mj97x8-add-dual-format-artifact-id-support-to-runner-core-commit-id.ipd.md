@@ -105,6 +105,7 @@ flowchart TD
 
 - Check engine, research contract, and IPD schema/lint: owned by Order 05 (`a7amz0`).
   - Carrier: a7amz0
+  - Carrier-Evidence: .aw/records/plans/executed/20261204-artifact-ids-05-a7amz0-add-dual-format-artifact-id-support-to-check-engine-research.ipd.md
 - Runner companion modules (`work_cmd`, `agy_run`, `review_sequence`, `question_inbox`, `partition`) and observability readers (`run_dashboard`, `run_viewer`, `run_analytics_telemetry`, `aw_profile`): owned by Orders 11-12 (`rgh871`, `2rijnq`).
   - Carrier: rgh871
   - Carrier: 2rijnq
