@@ -4,8 +4,6 @@ Covers spec ``2aqq1c`` R1, R4.1, R4.3, R5.1-R5.3, AC-1, and AC-2 across:
 - ``agent_workflows.work_cmd`` (E-01: ``_plan_id6_from_state``, ``_read_plan_state``,
   ``_trailers_from_args`` strict canonical ``AW_ITEM_ID6`` handling, and
   ``_default_commit_message``),
-- ``agent_workflows.agy_run`` (E-01: ``_is_id6``, ``resolve_ipd``, ``resolve_spec``,
-  and ``stable_id_from_filename``),
 - ``agent_workflows.partition`` (E-01: ``_read_plan_state``),
 - ``agent_workflows.review_sequence`` (E-02: ``check_S5`` clustered and non-clustered
   plan-ID extraction), and
@@ -26,7 +24,6 @@ from typing import Any
 import pytest
 
 from agent_workflows import (
-    agy_run,
     artifact_meta,
     check_engine,
     git_commit_helper,
@@ -111,7 +108,7 @@ def _write_v2_record(
 
 
 # --------------------------------------------------------------------------------------
-# E-01: work_cmd, agy_run, and partition dual-format support
+# E-01: work_cmd and partition dual-format support
 # --------------------------------------------------------------------------------------
 
 
@@ -257,126 +254,6 @@ class TestE01WorkCmdDualFormat:
             )
             == "work: draft-unclustered.ipd.md"
         )
-
-
-class TestE01AgyRunDualFormat:
-    """E-01: agy_run _is_id6, resolve_ipd, resolve_spec, and stable_id_from_filename."""
-
-    @pytest.mark.parametrize("valid_id", [ID10_PRIMARY, ID10_ALT, ID6_LEGACY])
-    def test_is_id6_accepts_canonical_forms(self, valid_id: str) -> None:
-        assert agy_run._is_id6(valid_id) is True
-
-    @pytest.mark.parametrize(
-        "invalid_id",
-        [
-            "03bim-tox82",
-            "43lim-tox82",
-            "43BIM-TOX82",
-            "43bimtox82",
-            ID10_PADDED,
-            f"{ID10_PRIMARY}\n",
-            "43bim-tox\u0668\u0662",
-            "ab123",
-            "ab12345",
-        ],
-    )
-    def test_is_id6_rejects_noncanonical_forms(self, invalid_id: str) -> None:
-        assert agy_run._is_id6(invalid_id) is False
-
-    def test_resolve_ipd_supports_canonical_compact_padded_and_legacy_lookups(
-        self, tmp_path: Path
-    ) -> None:
-        ctx = _make_v2_repo(tmp_path)
-        p_id10 = _write_v2_record(
-            ctx,
-            artifact_id=ID10_PRIMARY,
-            record_type="ipd",
-            rel_under_records=(
-                f"plans/pending/20261204-artifact-ids-11-{ID10_PRIMARY}-sample.ipd.md"
-            ),
-            status="approved",
-        ).resolve()
-        p_id6 = _write_v2_record(
-            ctx,
-            artifact_id=ID6_LEGACY,
-            record_type="ipd",
-            rel_under_records=(
-                f"plans/pending/20261204-artifact-ids-11-{ID6_LEGACY}-legacy.ipd.md"
-            ),
-            status="approved",
-        ).resolve()
-
-        assert agy_run.resolve_ipd(tmp_path, ID10_PRIMARY, ("pending",)) == p_id10
-        assert agy_run.resolve_ipd(tmp_path, ID10_COMPACT_UPPER, ("pending",)) == p_id10
-        assert agy_run.resolve_ipd(tmp_path, ID10_PADDED, ("pending",)) == p_id10
-        assert agy_run.resolve_ipd(tmp_path, p_id10.name, ("pending",)) == p_id10
-        assert agy_run.resolve_ipd(tmp_path, ID6_LEGACY, ("pending",)) == p_id6
-
-        for bad_selector in (
-            "03bim-tox82",
-            "43lim-tox82",
-            f"{ID10_PRIMARY}\n",
-            f"../{ID10_PRIMARY}",
-        ):
-            with pytest.raises(agy_run.ScriptError):
-                agy_run.resolve_ipd(tmp_path, bad_selector, ("pending",))
-
-    def test_resolve_spec_supports_canonical_compact_padded_legacy_and_substrings(
-        self, tmp_path: Path
-    ) -> None:
-        ctx = _make_v2_repo(tmp_path)
-        s_id10 = _write_v2_record(
-            ctx,
-            artifact_id=ID10_PRIMARY,
-            record_type="spec",
-            rel_under_records=(
-                f"specs/approved/20261204-artifact-ids-01-{ID10_PRIMARY}-runner-companions.spec.md"
-            ),
-            status="approved",
-            body="\n# Spec: Runner companions\n",
-        ).resolve()
-        s_id6 = _write_v2_record(
-            ctx,
-            artifact_id=ID6_LEGACY,
-            record_type="spec",
-            rel_under_records=(
-                f"specs/approved/20261204-legacy-01-{ID6_LEGACY}-classic-spec.spec.md"
-            ),
-            status="approved",
-            body="\n# Spec: Classic spec\n",
-        ).resolve()
-
-        assert agy_run.resolve_spec(tmp_path, ID10_PRIMARY) == s_id10
-        assert agy_run.resolve_spec(tmp_path, ID10_COMPACT_UPPER) == s_id10
-        assert agy_run.resolve_spec(tmp_path, ID10_PADDED) == s_id10
-        assert agy_run.resolve_spec(tmp_path, ID6_LEGACY) == s_id6
-        # Non-ID substring and exact filename lookups remain preserved.
-        assert agy_run.resolve_spec(tmp_path, "runner-companions") == s_id10
-        assert agy_run.resolve_spec(tmp_path, s_id10.name) == s_id10
-        assert agy_run.resolve_spec(tmp_path, "classic-spec") == s_id6
-
-        for bad_selector in ("03bim-tox82", "43lim-tox82", f"{ID10_PRIMARY}\n"):
-            with pytest.raises(agy_run.ScriptError):
-                agy_run.resolve_spec(tmp_path, bad_selector)
-
-    def test_stable_id_from_filename_handles_id10_id6_and_error_text(self) -> None:
-        assert (
-            agy_run.stable_id_from_filename(
-                Path(f"20261204-artifact-ids-11-{ID10_PRIMARY}-sample.ipd.md")
-            )
-            == ID10_PRIMARY
-        )
-        assert (
-            agy_run.stable_id_from_filename(
-                Path(f"20261204-artifact-ids-11-{ID6_LEGACY}-legacy.ipd.md")
-            )
-            == ID6_LEGACY
-        )
-        with pytest.raises(
-            agy_run.ScriptError,
-            match=r"Cannot determine artifact ID from unclustered\.ipd\.md\.",
-        ):
-            agy_run.stable_id_from_filename(Path("unclustered.ipd.md"))
 
 
 class TestE01PartitionDualFormat:

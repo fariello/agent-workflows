@@ -11,7 +11,7 @@ remain synchronized and cannot drift apart.
 
 Exemptions are governed by docs/cli-output-contract.md Section 1.3: verbatim-forwarding
 host-driver leaves (`aw oc run`, `aw agy run`, review/integrate aliases, `aw run as`,
-`aw run ipd`, `aw agy sessions|view|exec`) declare no `--json` or `--agent` flags because
+`aw run ipd`, `aw agy sessions|view`) declare no `--json` or `--agent` flags because
 downstream parsers own those flags. That exemption is derived from parser declaration
 and pinned against the Section 1.3 contract list.
 
@@ -83,7 +83,6 @@ SECTION_1_3_EXEMPT_LEAVES: Dict[str, str] = {
     "agy integrate": "Forwarded driver leaf: canonical driver invocation forwarding to Antigravity runner.",
     "agy sessions": "Forwarded driver leaf: delegates argv verbatim to agy_sessions parser.",
     "agy view": "Forwarded driver leaf: delegates argv verbatim to agy_view parser.",
-    "agy exec": "Forwarded driver leaf: delegates argv verbatim to agy_run parser.",
     "__complete": "Internal shell completion hook: machine-only suppressed leaf.",
 }
 

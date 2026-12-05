@@ -3514,7 +3514,6 @@ class DelegatedAndFlagCompletionTests(unittest.TestCase):
 
     def test_delegated_parsers_complete_all_flags_in_query_and_bash(self) -> None:
         from agent_workflows import (
-            agy_run,
             agy_sessions,
             agy_view,
             pwatch,
@@ -3560,7 +3559,6 @@ class DelegatedAndFlagCompletionTests(unittest.TestCase):
                 self._visible_opts(agy_sessions.build_parser()),
             ),
             (["aw", "agy", "view", "-"], self._visible_opts(agy_view.build_parser())),
-            (["aw", "agy", "exec", "-"], self._visible_opts(agy_run.build_parser())),
             (["aw", "pwatch", "-"], self._visible_opts(pwatch.build_parser())),
             (
                 ["aw", "runners", "-"],
@@ -3662,10 +3660,10 @@ class DelegatedAndFlagCompletionTests(unittest.TestCase):
 
 @pytest.mark.core
 class SelectorCompletionTests(unittest.TestCase):
-    """e36q6r E-04 / V-04: selector flags on delegated runners, agy exec without -p,
-    --not-status and runner/selector leaf status completion, renamed flags, and bash script."""
+    """e36q6r E-04 / V-04: selector flags on delegated runners, --not-status and
+    runner/selector leaf status completion, renamed flags, and bash script."""
 
-    def test_runner_and_agy_exec_flag_completion(self) -> None:
+    def test_runner_flag_completion(self) -> None:
         oc_p = completion.complete_query(["aw", "oc", "run", "--p"], 3)
         self.assertIn("--priority", oc_p)
         self.assertNotIn("--tree", oc_p)
@@ -3676,11 +3674,7 @@ class SelectorCompletionTests(unittest.TestCase):
         self.assertIn("--not-status", agy_rev_n)
         self.assertIn("--nsid", agy_rev_n)
 
-        agy_exec = completion.complete_query(["aw", "agy", "exec", "-"], 3)
-        self.assertNotIn("-p", agy_exec)
-        self.assertIn("--prompt", agy_exec)
-
-    def test_status_value_completion_and_agy_exec_exclusion(self) -> None:
+    def test_status_value_completion(self) -> None:
         spec_not_status = completion.complete_query(
             ["aw", "find", "specs", "--not-status", "i"], 4
         )
@@ -3696,11 +3690,6 @@ class SelectorCompletionTests(unittest.TestCase):
         agy_rev_S = completion.complete_query(["aw", "agy", "review", "-S", "d"], 4)
         self.assertIn("done", agy_rev_S)
         self.assertIn("draft", agy_rev_S)
-
-        # `aw agy exec -s` is --session-id, never a status position.
-        self.assertEqual(
-            completion.complete_query(["aw", "agy", "exec", "-s", "a"], 4), []
-        )
 
         show_not_status = completion.complete_query(
             ["aw", "show", "--not-status", "a"], 3

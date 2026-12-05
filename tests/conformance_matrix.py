@@ -366,11 +366,6 @@ MUTATION_EXEMPTION_REGISTRY: Dict[str, Exemption] = {
         citation="positional argument required",
         reason="Requires locked_command argument after '--'.",
     ),
-    "agy exec": Exemption(
-        reason_kind="arg_fixture_needed",
-        citation="positional argument required",
-        reason="Requires subshell command or script arguments; does not accept bare --agent.",
-    ),
     "agy prompt": Exemption(
         reason_kind="arg_fixture_needed",
         citation="positional argument required",

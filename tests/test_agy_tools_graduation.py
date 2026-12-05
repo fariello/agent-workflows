@@ -1,4 +1,4 @@
-"""Tests for runnernorm Order 02 (puot79) + follow-up (puot79e04): graduate the agy tools.
+"""Tests for runnernorm Order 02 (puot79): graduated Antigravity tools and pwatch.
 
 The unambiguous source-checkout tools were graduated under the awocrunner
 packaged-core + host-subcommand + compat-shim pattern:
@@ -6,23 +6,11 @@ packaged-core + host-subcommand + compat-shim pattern:
   - tools/view-antigravity-jsonl.py -> agent_workflows.agy_view    -> `aw agy view`
   - tools/pwatch.py               -> agent_workflows.pwatch        -> `aw pwatch`
 
-The follow-up (puot79e04) graduated the remaining tool under a NON-colliding surface:
-  - tools/agy_run.py              -> agent_workflows.agy_run        -> `aw agy exec`
-
 These tests assert:
 1. Each `aw` surface forwards the raw argv tail verbatim to the packaged core's main().
 2. `aw agy run`/`aw agy runagy`/`runipd` STILL resolve to the runipd driver (no collision
-   from the `sessions`/`view`/`exec` subcommands) - the OQ-02 invariant.
-3. Each `tools/*.py` compat shim forwards to its packaged core and re-exports its symbols.
-
-agy_run.py was dispositioned per OQ-02 as genuinely distinct from the multi-IPD queue
-driver, so it is graduated as `aw agy exec` (NOT `aw agy run`, which stays aliased to
-runipd), tools/agy_run.py is a compat shim, and agent_workflows/agy_run.py is the core.
-
-Restored under backlog q86fxm, findings b1mx2w, from revision 19313eed^.
-Deliberately not restored: code-pinning tests CompatShimForwardingTests and
-AgyRunGraduatedTests, which asserted source substrings and object identity
-rather than observable behavior.
+   from the `sessions`/`view` subcommands).
+3. Legacy `aw agy exec` was retired in IPD 468le0 (Set runnerspkg) and is refused by the CLI.
 """
 
 from __future__ import annotations
@@ -35,7 +23,6 @@ from unittest import mock
 import pytest
 
 from agent_workflows import (
-    agy_run,
     agy_sessions,
     agy_view,
     cli,
@@ -124,43 +111,12 @@ class NoAgyRunCollisionTests(unittest.TestCase):
             m_view.assert_not_called()
 
     @pytest.mark.core
-    def test_agy_exec_surface_exists(self):
-        # puot79e04 graduated agy_run.py under the non-colliding `aw agy exec` surface;
-        # its `--help` must now succeed and show the runner usage (NOT an invalid-choice error).
+    def test_agy_exec_surface_removed(self):
+        # Set runnerspkg (468le0) retired `aw agy exec`; invoking it must fail with usage error (exit 2).
         rc, out, err = _run_cli(["agy", "exec", "--help"])
         combined = out + err
-        self.assertEqual(rc, 0, combined)
-        self.assertIn("agy_run.py", combined)
-        self.assertNotIn("invalid choice", combined.lower())
-
-
-class AgyExecSurfaceTests(unittest.TestCase):
-    """puot79e04: `aw agy exec` forwards to the packaged agy_run core (both invocation forms)."""
-
-    def test_forwarding_delegates_to_packaged_core(self):
-        with mock.patch.object(agy_run, "main", return_value=0) as m:
-            rc = cli.main(["agy", "exec", "--prompt", "do the thing"])
-        self.assertEqual(rc, 0)
-        m.assert_called_once_with(["--prompt", "do the thing"])
-
-    def test_antigravity_alias_delegates_identically(self):
-        with mock.patch.object(agy_run, "main", return_value=0) as m:
-            cli.main(["antigravity", "exec", "7cvh9t"])
-        m.assert_called_once_with(["7cvh9t"])
-
-    def test_help_forwards_to_core(self):
-        rc, out, err = _run_cli(["agy", "exec", "--help"])
-        combined = out + err
-        self.assertEqual(rc, 0, combined)
-        self.assertIn("agy_run.py", combined)
-
-    def test_exec_does_not_route_to_runipd(self):
-        # exec is a distinct surface: it must NOT reach the multi-IPD queue driver.
-        with mock.patch.object(agy_run, "main", return_value=0) as m_run:
-            with mock.patch.object(agy_runipd, "main", return_value=0) as m_ipd:
-                cli.main(["agy", "exec", "--prompt", "x"])
-        m_run.assert_called_once_with(["--prompt", "x"])
-        m_ipd.assert_not_called()
+        self.assertEqual(rc, 2, combined)
+        self.assertIn("invalid choice", combined.lower())
 
 
 if __name__ == "__main__":

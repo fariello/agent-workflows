@@ -2434,6 +2434,14 @@ def _apply_execution_profile(
     if profile != "hardened":
         return argv
 
+    if options.get("add_dirs"):
+        raise SandboxProfileError(
+            "the hardened execution profile cannot be combined with --add-dir: "
+            "the OS sandbox isolates filesystem access to the lane worktree and "
+            "cannot safely grant arbitrary external directories; refusing rather "
+            "than silently dropping --add-dir."
+        )
+
     if not work_dir:
         raise SandboxProfileError(
             "the hardened execution profile requires an isolated lane worktree, but this "
@@ -2596,7 +2604,7 @@ _POLICY_PROBE_TIMEOUT_SECONDS = 30.0
 def observe_opencode_policy(
     opencode: str,
     child_env: dict[str, str],
-    requested: dict[str, str],
+    requested: Mapping[str, Any],
     cwd: str | Path | None = None,
 ) -> lane_containment.PolicyObservation:
     """Ask the host what its EFFECTIVE permission policy is, under the SAME env the child will get.
@@ -3092,7 +3100,9 @@ def run_opencode(
     # rather than hypothetical: `pinned_child_env` copies the process environment, so a blind
     # assignment here would discard whatever an operator had exported, with no warning.
     if work_dir:
-        requested_policy = lane_containment.LANE_PERMISSION_POLICY
+        requested_policy = lane_containment.lane_permission_policy(
+            options.get("add_dirs")
+        )
         posture_factory = lane_containment.opencode_posture_record
     else:
         requested_policy = lane_containment.NON_ISOLATED_PERMISSION_POLICY
@@ -5192,6 +5202,7 @@ LAUNCH IDENTITY (model / variant / agent):
     # until E-07 normalized it. `--full-auto` is included in the table, so it is NO LONGER declared
     # by hand here; its help text and `BooleanOptionalAction` moved into `RUN_POLICY_FLAGS` unchanged.
     runner_shared.register_run_policy_flags(start)
+    runner_shared.add_add_dir_flag(start)
     from agent_workflows import selectors as _selectors
 
     _selectors.add_selector_args(start, include_types=False)
@@ -6250,6 +6261,8 @@ def build_prompt_parser() -> argparse.ArgumentParser:
         metavar="SECONDS",
         help=f"Seconds without stream output before stalling (default: {DEFAULT_STALL_TIMEOUT}).",
     )
+    runner_shared.add_add_dir_flag(parser)
+    runner_shared.add_adhoc_prompt_audit_flags(parser)
     _add_output_mode_flags(parser)
     return parser
 
@@ -6264,10 +6277,14 @@ def main_prompt(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
+        has_prompt_input = args.prompt is not None or args.file is not None
         runner_shared.validate_adhoc_prompt_options(
             session_id=args.session,
             use_continue=bool(args.use_continue),
             isolate_worktree=bool(args.isolate_worktree),
+            audit=bool(args.audit),
+            audit_only=bool(args.audit_only),
+            has_prompt_input=has_prompt_input,
         )
         if (
             args.timeout is not None
@@ -6276,7 +6293,13 @@ def main_prompt(argv: list[str] | None = None) -> int:
             raise DriverError(
                 f"Invalid --timeout duration: {args.timeout!r} (expected e.g. 480m, 120s, 300)."
             )
-        prompt_text = runner_shared.resolve_adhoc_prompt_text(args.prompt, args.file)
+        add_dirs = runner_shared.normalize_add_dirs(args.add_dirs)
+        if args.audit_only:
+            prompt_text = ""
+        else:
+            prompt_text = runner_shared.resolve_adhoc_prompt_text(
+                args.prompt, args.file
+            )
         resolved = resolve_launch_profile(args)
     except DriverError as exc:
         print(f"oc prompt: {exc}", file=sys.stderr)
@@ -6297,6 +6320,12 @@ def main_prompt(argv: list[str] | None = None) -> int:
         "output_mode": args.output_mode,
         "verbosity": args.verbosity or 0,
         "title_style": args.title_style or _tab_status.get_title_style_override(),
+        "add_dirs": add_dirs,
+        **(
+            {"execution_profile": resolved.execution_profile}
+            if resolved.execution_profile is not None
+            else {}
+        ),
         "auto": True,
         "self_finalize": False,
     }
@@ -6340,6 +6369,8 @@ def main_prompt(argv: list[str] | None = None) -> int:
         session_id=args.session,
         use_continue=bool(args.use_continue),
         isolate_worktree=bool(args.isolate_worktree),
+        audit=bool(args.audit),
+        audit_only=bool(args.audit_only),
         write_report_fn=write_report,
     )
 

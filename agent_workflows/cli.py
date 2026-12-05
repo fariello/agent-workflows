@@ -7393,9 +7393,9 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         description=(
             "Everything specific to the Antigravity host, grouped under one noun. `aw agy runipd` "
             "(aliases `run`, `runagy`) is the restartable multi-IPD queue driver; `aw agy prompt` runs "
-            "a single ad-hoc prompt turn with live streaming output and optional session continuation; "
-            "`aw agy exec` runs a SINGLE target with the two-turn skeptical audit and is deliberately "
-            "a separate verb; `aw agy sessions` and `aw agy view` inspect sessions and event logs. "
+            "an ad-hoc prompt turn with live streaming output, optional session continuation, and "
+            "optional Turn-2 skeptical audit (`--audit`, `--verify-only`); `aw agy sessions` and "
+            "`aw agy view` inspect sessions and event logs. "
             "Spelled `aw antigravity` if you prefer the long form."
         ),
     )
@@ -7425,9 +7425,10 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         description=(
             "Run an inline, file-backed, or stdin prompt through Antigravity with live streaming output, "
             "launch-profile resolution, optional session continuation (--session or -c/--continue), "
-            "optional isolated worktree execution, and lightweight aw runs logging. Distinct from "
-            "`aw agy exec`, which runs the two-turn skeptical audit protocol. ALL arguments after "
-            "`prompt` are forwarded verbatim to the Antigravity prompt driver; see `aw agy prompt --help`."
+            "optional isolated worktree execution, optional same-session Turn-2 skeptical audit "
+            "(--audit/--verify or --verify-only/--audit-only), and lightweight aw runs logging. ALL "
+            "arguments after `prompt` are forwarded verbatim to the Antigravity prompt driver; see "
+            "`aw agy prompt --help`."
         ),
     )
     p_agy_prompt.add_argument(
@@ -7484,8 +7485,8 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     # runnernorm Order 02 (puot79): graduate the remaining Antigravity source-checkout tools
     # under the same packaged-core + host-subcommand pattern. Each captures REMAINDER verbatim and
     # forwards to its packaged core's main(), so the tool's own parser (incl. --help) drives behavior
-    # with exact parity. NOTE: `run`/`runagy` above already alias `runipd`; `sessions`/`view` are new
-    # non-colliding surfaces (agy_run.py's disposition is tracked separately under OQ-02).
+    # with exact parity. NOTE: `run`/`runagy` above already alias `runipd`; `sessions`/`view` are
+    # non-colliding surfaces.
     p_agy_sessions = agy_sub.add_parser(
         "sessions",
         help="List and inspect Antigravity sessions for a workspace/directory.",
@@ -7516,29 +7517,6 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "view_args",
         nargs=argparse.REMAINDER,
         help="Arguments forwarded verbatim to the agy view tool.",
-    )
-    # runnernorm follow-up (puot79e04): graduate tools/agy_run.py (single-target multi-mode
-    # runner + two-turn skeptical protocol) under the NON-colliding `aw agy exec` surface. It is
-    # genuinely distinct from the multi-IPD queue driver that `run`/`runagy`/`runipd` alias, so it
-    # must NOT reuse `aw agy run`. Captures REMAINDER verbatim and forwards to the packaged core's
-    # main(), so the runner's own parser (incl. --help) drives behavior with exact parity.
-    p_agy_exec = agy_sub.add_parser(
-        "exec",
-        help="Execute an IPD/spec/prompt-file/prompt with Antigravity + two-turn skeptical audit.",
-        add_help=False,
-        description=(
-            "Execute ONE target (an IPD, a spec, a prompt file, or an inline prompt) with Antigravity, "
-            "using the two-turn protocol where a second clean session skeptically audits the first "
-            "session's work. This is deliberately NOT `aw agy run`: that name belongs to the multi-IPD "
-            "queue driver, and conflating a single-target run with a queue run is exactly the "
-            "collision this separate verb avoids. ALL arguments are forwarded verbatim; see its own "
-            "`--help`."
-        ),
-    )
-    p_agy_exec.add_argument(
-        "exec_args",
-        nargs=argparse.REMAINDER,
-        help="Arguments forwarded verbatim to the agy exec runner.",
     )
 
     # agyprofile 6o8q4k E-03: `aw agy profile` and fixed subverbs for Antigravity
@@ -25937,16 +25915,6 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
             from agent_workflows import agy_view
 
             return agy_view.main(list(argv_list[2:]))
-        # runnernorm follow-up (puot79e04): forward `aw agy exec ...` VERBATIM to the packaged
-        # agy_run core's own parser (incl. its `--help`), matching the sessions/view forwarding above.
-        if (
-            len(argv_list) >= 2
-            and argv_list[0] in ("agy", "antigravity")
-            and argv_list[1] == "exec"
-        ):
-            from agent_workflows import agy_run
-
-            return agy_run.main(list(argv_list[2:]))
         if len(argv_list) >= 1 and argv_list[0] == "pwatch":
             from agent_workflows import pwatch
 
@@ -26693,11 +26661,6 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
             from agent_workflows import agy_view
 
             return agy_view.main(list(getattr(args, "view_args", []) or []))
-        # runnernorm follow-up (puot79e04): graduated single-target multi-mode runner.
-        if agy_cmd == "exec":
-            from agent_workflows import agy_run
-
-            return agy_run.main(list(getattr(args, "exec_args", []) or []))
         # agyprofile 6o8q4k E-03: Antigravity profile verbs
         if agy_cmd in ("profile", "profiles"):
             profile_cmd = getattr(args, "agy_profile_command", None)

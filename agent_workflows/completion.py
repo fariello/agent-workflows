@@ -272,7 +272,7 @@ def _attach_delegated_subtrees(
 
     Subcommands in ``cli._build_parser()`` that forward ``argparse.REMAINDER`` tails to standalone
     parsers (``oc runipd``, ``agy runipd``, ``oc/agy review``, ``oc/agy integrate``,
-    ``agy sessions/view/exec``, ``run as/ipd``, ``pwatch``, ``runners``) declare no flags on their
+    ``agy sessions/view``, ``run as/ipd``, ``pwatch``, ``runners``) declare no flags on their
     thin wrapper parser. Walking their real target parsers here keeps one single source of truth
     across ``introspect_cli_tree``, ``complete_query``, and all three static shell generators.
     """
@@ -390,12 +390,6 @@ def _attach_delegated_subtrees(
             ("agy", "view"),
             lambda: __import__(
                 "agent_workflows.agy_view", fromlist=["build_parser"]
-            ).build_parser(),
-        ),
-        (
-            ("agy", "exec"),
-            lambda: __import__(
-                "agent_workflows.agy_run", fromlist=["build_parser"]
             ).build_parser(),
         ),
         (

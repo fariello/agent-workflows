@@ -10,7 +10,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from agent_workflows import agy_run, git_commit_helper, term
+from agent_workflows import git_commit_helper, term
+from agent_workflows.runners import agy as agy_runner
 
 
 def _init_git_repo(repo: Path) -> None:
@@ -131,46 +132,70 @@ class AgentChildEnvNonInteractiveTests(unittest.TestCase):
             self.assertIn("OUTCOME=skipped", output)
             self.assertNotIn("Commit these path-scoped changes?", output)
 
-    def test_agy_exec_run_turn_passes_aw_noninteractive_and_devnull_stdin(self) -> None:
+    def test_agy_runner_turn_passes_aw_noninteractive_in_child_env(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp).resolve()
+            run_dir = repo / ".aw" / "records" / "runs" / "run-test"
+            run_dir.mkdir(parents=True, exist_ok=True)
+            prompt_path = run_dir / "prompt.md"
+            prompt_path.write_text("test prompt", encoding="utf-8")
+            fake_bin = repo / "fake_agy"
+            fake_bin.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+            fake_bin.chmod(0o755)
             captured: dict[str, object] = {}
 
             class _FakeProc:
                 def __init__(self, *args: object, **kwargs: object) -> None:
                     captured["env"] = kwargs.get("env")
-                    captured["stdin"] = kwargs.get("stdin")
+                    self.pid = 999999
                     self.stdout = iter(
                         [
                             '{"event":"result","result":{"status":"SUCCESS","response":"ok","conversation_id":"c1"}}\n'
                         ]
                     )
 
+                def poll(self) -> int:
+                    return 0
+
                 def wait(self) -> int:
                     return 0
 
+            state = {
+                "run_id": "run-test",
+                "repo": str(repo),
+                "queue": [],
+                "options": {
+                    "agy_executable": str(fake_bin),
+                    "output_mode": "quiet",
+                    "stall_timeout": 0,
+                },
+            }
+            item = {"position": 1, "id6": "abc123", "setid": "testset", "attempts": []}
+
             with (
                 mock.patch.dict(os.environ, {}, clear=False),
-                mock.patch.object(agy_run.subprocess, "Popen", side_effect=_FakeProc),
+                mock.patch.object(
+                    agy_runner.subprocess, "Popen", side_effect=_FakeProc
+                ),
             ):
                 os.environ.pop("AW_NONINTERACTIVE", None)
-                agy_run.run_agy(
-                    executable="agy",
-                    root=repo,
-                    prompt="test",
-                    phase="exec",
-                    model=None,
-                    timeout="5m",
+                rc, _sid, _log, _argv = agy_runner.run_agy_turn(
+                    state,
+                    run_dir,
+                    item,
+                    prompt_path=prompt_path,
+                    attempt_no=1,
                     session_id=None,
                     use_continue=False,
-                    skip_permissions=True,
                 )
 
+            self.assertEqual(rc, 0)
             env = captured.get("env")
             self.assertIsInstance(env, dict)
             assert isinstance(env, dict)
             self.assertEqual(env.get("AW_NONINTERACTIVE"), "1")
-            self.assertEqual(captured.get("stdin"), subprocess.DEVNULL)
+            self.assertTrue(term.is_forced_noninteractive(env))
+            self.assertFalse(term.is_interactive(environ=env))
 
 
 if __name__ == "__main__":

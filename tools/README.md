@@ -2,48 +2,27 @@
 
 This directory contains standalone utility scripts for repository maintenance, workflow execution, and migration.
 
-## `aw agy exec` (was `agy_run.py`)
+## `aw oc prompt` and `aw agy prompt` (ad-hoc prompt turns with optional Turn-2 audit)
 
-`aw agy exec` is a unified multi-mode runner and skeptical validator for Antigravity (Gemini 3.7 Flash High). It runs a primary task turn with calibrated diligence framing, followed automatically by an evidence-backed skeptical validation turn in the exact same conversation session.
+Both host drivers provide an ad-hoc prompt command (`aw oc prompt` and `aw agy prompt`) for inline prompts, prompt files (`-f`/`--file`), and stdin prompts with live streaming output, launch-profile resolution, optional session continuation (`--session` or `-c`/`--continue`), optional isolated worktree execution (`--isolate-worktree`), and lightweight `aw runs` logging.
 
-The logic is packaged as `agent_workflows.agy_run` and the canonical surface is `aw agy exec`. `tools/agy_run.py` is a thin compat shim that forwards to the packaged core, so existing `python3 tools/agy_run.py ...` invocations keep working. Note the surface is `aw agy exec`, NOT `aw agy run`: `aw agy run` (and `runagy`) remain aliases of the separate multi-IPD queue driver `aw agy runipd`, which is a genuinely distinct tool.
+### Additional Directories (`--add-dir`)
 
-### Execution Modes
+Both queue runs (`aw oc run`, `aw agy run`) and ad-hoc prompt turns (`aw oc prompt`, `aw agy prompt`) accept repeatable `--add-dir <DIR>` to authorize external directories outside the repository root. Paths are resolved, deduplicated, and validated before launch (non-existent or non-directory paths fail closed). On Antigravity, each resolved directory is forwarded to `agy --add-dir`. On isolated OpenCode turns, each resolved directory is added as an explicit allowlist entry under `permission.external_directory` while keeping wildcard denial for all other external paths (hardened OS sandboxes refuse `--add-dir` fail-closed).
 
-1. **IPD Mode**:
-   ```bash
-   aw agy exec 7cvh9t            # or: python3 tools/agy_run.py 7cvh9t
-   aw agy exec --ipd .agents/plans/pending/20260816-test.md
-   ```
-   Executes the pending Implementation Plan Document, then runs a skeptical self-audit verifying falsifiable tests, code path wiring, and actual command outputs.
+### Same-Session Turn-2 Skeptical Audit (`--audit`, `--verify-only`)
 
-2. **Spec-to-IPD Mode**:
-   ```bash
-   aw agy exec --spec .agents/docs/specs/example.spec.md
-   ```
-   Authors a conformant IPD from a specification document using `aw ipd scaffold`, assigns IDs with `aw ipd sync`, verifies with `aw ipd lint`, and audits complete requirement coverage.
+Ad-hoc prompt turns run a single turn by default. To add a host-neutral Turn-2 skeptical verification audit (loaded from the packaged `agent_workflows/data/prompt-audit.md` template) in the exact session returned by Turn 1:
 
-3. **Prompt File Mode**:
-   ```bash
-   aw agy exec --file .aw/records/prompts/untracked/brief.md
-   aw agy exec -f .aw/records/prompts/untracked/brief.md
-   ```
-   Executes an external prompt brief with post-run verification.
+```bash
+# Run Turn 1, then run the Turn-2 skeptical audit in the same session:
+aw agy prompt --audit "refactor installer error handling in engine.py"
+aw oc prompt --verify -f .aw/records/prompts/untracked/brief.md
 
-4. **Raw Prompt Mode**:
-   ```bash
-   aw agy exec --prompt "refactor installer error handling in engine.py"
-   aw agy exec --prompt "add unit tests for resolve_target_layout"
-   ```
-   Provides convenient `agy -c -p` ergonomics with two-turn skeptical validation.
-
-### Session Continuity and Isolation
-
-- Resume project conversation (default): `aw agy exec --prompt "..."`
-- Attach to specific conversation ID: `aw agy exec -s <session_id> --prompt "..."`
-- Force clean slate without inheriting context: `aw agy exec --new-session 7cvh9t`
-- List sessions for this workspace: `aw agy exec --list-sessions`
-- Skip verification turn: `aw agy exec --no-audit --prompt "..."`
+# Run only the Turn-2 skeptical audit against an existing session:
+aw agy prompt --verify-only --session <session_id>
+aw oc prompt --audit-only --continue
+```
 
 ## `aw agy sessions` (was `agy_sessions.py`)
 
@@ -82,10 +61,6 @@ aw agy view path/to/log.jsonl      # or: python3 tools/view-antigravity-jsonl.py
 # Only emit records containing some text, and also dump the raw objects:
 aw agy view --match tool --raw path/to/log.jsonl
 ```
-
-## `antigravity_execute_ipd.py`
-
-`tools/antigravity_execute_ipd.py` is a backwards-compatible wrapper that delegates directly to `tools/agy_run.py` (now the compat shim, which re-exports the packaged `agent_workflows.agy_run` core) in IPD mode. Existing invocations continue to work without modification.
 
 ## `untrack-workflow-artifacts.py`
 

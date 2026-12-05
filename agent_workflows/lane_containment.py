@@ -1145,6 +1145,35 @@ NON_ISOLATED_PERMISSION_POLICY: dict[str, str] = {
     "question": "deny",
 }
 
+
+def lane_permission_policy(
+    add_dirs: Sequence[str] | None = None,
+) -> dict[str, Any]:
+    """Return the OpenCode permission policy for an isolated lane, honoring optional ``add_dirs``.
+
+    Without ``add_dirs``, returns a copy of :data:`LANE_PERMISSION_POLICY`
+    (``{"external_directory": "deny", "question": "deny"}``).
+    With non-empty ``add_dirs``, constructs a nested path-glob map for
+    ``external_directory`` that keeps wildcard denial (``"*": "deny"``) while
+    explicitly allowing each resolved directory and its descendants
+    (``"<dir>": "allow"``, ``"<dir>/*": "allow"``), preserving ``"question": "deny"``.
+    """
+    dirs = [str(d).rstrip("/") or "/" for d in (add_dirs or ()) if str(d).strip()]
+    if not dirs:
+        return dict(LANE_PERMISSION_POLICY)
+    ext_map: dict[str, str] = {"*": "deny"}
+    for d in dirs:
+        ext_map[d] = "allow"
+        if d == "/":
+            ext_map["/*"] = "allow"
+        else:
+            ext_map[f"{d}/*"] = "allow"
+    return {
+        "external_directory": ext_map,
+        "question": "deny",
+    }
+
+
 #: How an operator-supplied value for `OPENCODE_CONFIG_CONTENT` was handled (R4.3). Recorded on the
 #: attempt so the choice is never silent.
 POLICY_SOURCE_RUNNER = "runner"  # no operator value was present
@@ -1164,14 +1193,14 @@ class PermissionPolicyRequest(NamedTuple):
 
     env_value: str
     source: str
-    policy: dict[str, str]
+    policy: dict[str, Any]
     operator_value: str | None = None
     note: str = ""
 
 
 def build_permission_policy_env(
     operator_value: str | None,
-    policy: dict[str, str] | None = None,
+    policy: Mapping[str, Any] | None = None,
 ) -> PermissionPolicyRequest:
     """The runtime-config value requesting `policy`, PRESERVING any operator-supplied value (R4.3).
 
@@ -1195,7 +1224,12 @@ def build_permission_policy_env(
     as the R4.2 probe: the bounds below hold regardless of what the host decided).
     """
 
-    requested = dict(policy if policy is not None else LANE_PERMISSION_POLICY)
+    requested: dict[str, Any] = {
+        k: (dict(v) if isinstance(v, Mapping) else v)
+        for k, v in (
+            policy.items() if policy is not None else LANE_PERMISSION_POLICY.items()
+        )
+    }
     if not operator_value or not operator_value.strip():
         return PermissionPolicyRequest(
             env_value=json.dumps({"permission": requested}, sort_keys=True),
@@ -1288,7 +1322,7 @@ class HostPostureRecord(NamedTuple):
     posture: str
     reason: str
     layers: tuple[str, ...]
-    requested: dict[str, str] | None = None
+    requested: dict[str, Any] | None = None
     policy_source: str | None = None
     policy_note: str = ""
 
@@ -1300,7 +1334,10 @@ class HostPostureRecord(NamedTuple):
             "containment_layers": list(self.layers),
         }
         if self.requested is not None:
-            record["requested_policy"] = dict(self.requested)
+            record["requested_policy"] = {
+                k: (dict(v) if isinstance(v, Mapping) else v)
+                for k, v in self.requested.items()
+            }
         if self.policy_source is not None:
             record["policy_source"] = self.policy_source
         if self.policy_note:
@@ -1323,7 +1360,10 @@ def opencode_posture_record(request: PermissionPolicyRequest) -> HostPostureReco
             "R4.1 host denial: external-directory and interactive-question asks are denied",
         )
         + CONTAINMENT_LAYERS_WITHOUT_HOST_DENIAL,
-        requested=dict(request.policy),
+        requested={
+            k: (dict(v) if isinstance(v, Mapping) else v)
+            for k, v in request.policy.items()
+        },
         policy_source=request.source,
         policy_note=request.note,
     )
@@ -1410,7 +1450,7 @@ class PolicyObservation(NamedTuple):
 
 def evaluate_policy_observation(
     raw_config: str | None,
-    requested: dict[str, str],
+    requested: Mapping[str, Any],
     host_version: str | None = None,
     failure_reason: str = "",
 ) -> PolicyObservation:

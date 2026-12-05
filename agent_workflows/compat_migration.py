@@ -271,11 +271,18 @@ _CONTRACT_ROWS: Tuple[CompatSurface, ...] = (
     CompatSurface(
         surface="agy-run-entry-points",
         owner="installer",
-        status=STATUS_PRESERVED,
-        version_boundary="ongoing",
-        migration="agy_run.py entry points keep resolving; the module import surface is unchanged",
-        test="test_surface_agy_run_entry_points_preserved",
-        behavior="agy_run.py entry points remain callable at their documented locations",
+        status=STATUS_REMOVED,
+        version_boundary="2.0.0",
+        migration=(
+            "removed in Set runnerspkg (a1piov OQ-02, IPD 468le0); use `aw agy run` for IPD "
+            "queues and `aw agy prompt` (with `--add-dir`, `--audit`, and `--verify-only`) "
+            "for ad-hoc prompt turns"
+        ),
+        test="test_surface_agy_run_entry_points_removed",
+        behavior=(
+            "legacy agy_run.py, aw agy exec, tools/agy_run.py, tools/antigravity_execute_ipd.py, "
+            "and tools/awphysical/agy-*.md were removed after porting capabilities to runners"
+        ),
     ),
     CompatSurface(
         surface="exit-codes",
