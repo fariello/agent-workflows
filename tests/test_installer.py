@@ -6060,5 +6060,81 @@ class RecordsRootReadmeRepairBehavioralTests(unittest.TestCase):
         self.assertEqual(readme.read_bytes(), custom_bytes)
 
 
+class AwGitignoreSystemUnignoreTests(unittest.TestCase):
+    def test_root_underscore_ignore_does_not_block_system_files(self):
+        import subprocess
+
+        with tempfile.TemporaryDirectory() as d:
+            repo = init_repo(Path(d) / "underscore_ignore")
+            (repo / ".gitignore").write_text("_*\n", encoding="utf-8")
+            INS._ensure_aw_gitignore(repo)
+            step = (
+                repo
+                / ".aw"
+                / "system"
+                / "workflows"
+                / "plan-review"
+                / "steps"
+                / "_findings.md"
+            )
+            step.parent.mkdir(parents=True, exist_ok=True)
+            step.write_text("# Findings\n", encoding="utf-8")
+            layout_json = repo / ".aw" / "system" / "layout.json"
+            layout_json.write_text("{}\n", encoding="utf-8")
+
+            p_step = subprocess.run(
+                [
+                    "git",
+                    "-C",
+                    str(repo),
+                    "check-ignore",
+                    ".aw/system/workflows/plan-review/steps/_findings.md",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertNotEqual(
+                p_step.returncode, 0, "system/_findings.md must not be ignored"
+            )
+            p_layout = subprocess.run(
+                ["git", "-C", str(repo), "check-ignore", ".aw/system/layout.json"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(
+                p_layout.returncode, 0, "system/layout.json must remain ignored"
+            )
+
+            # Also verify backfill into an older .aw/.gitignore that already had system/layout.json.
+            gi = repo / ".aw" / ".gitignore"
+            gi.write_text(
+                "records/*/untracked/\nsystem/layout.json\nsystem/layout.schema.json\n",
+                encoding="utf-8",
+            )
+            self.assertTrue(INS._ensure_aw_gitignore(repo))
+            p_step2 = subprocess.run(
+                [
+                    "git",
+                    "-C",
+                    str(repo),
+                    "check-ignore",
+                    ".aw/system/workflows/plan-review/steps/_findings.md",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertNotEqual(p_step2.returncode, 0)
+            p_layout2 = subprocess.run(
+                ["git", "-C", str(repo), "check-ignore", ".aw/system/layout.json"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(p_layout2.returncode, 0)
+
+
 if __name__ == "__main__":
     unittest.main()

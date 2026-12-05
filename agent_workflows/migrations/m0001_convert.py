@@ -267,6 +267,17 @@ def _build_field_destinations() -> Dict[str, Dict[str, FieldDestination]]:
         "Short-Description": FieldDestination(
             "log_field", "short_description", "registry field"
         ),
+        "Audience": FieldDestination(
+            "body_section", "Audience", "legacy spec bullet preserved in body"
+        ),
+        "Authoring agent": FieldDestination(
+            "body_section",
+            "Authoring agent",
+            "legacy spec bullet preserved in body",
+        ),
+        "Companion": FieldDestination(
+            "body_section", "Companion", "legacy spec bullet preserved in body"
+        ),
         "Constrained-by": FieldDestination(
             "body_section",
             "Constrained-by",
@@ -283,6 +294,9 @@ def _build_field_destinations() -> Dict[str, Dict[str, FieldDestination]]:
         ),
         "From-Plan": FieldDestination(
             "body_section", "From-Plan", "legacy spec bullet preserved in body"
+        ),
+        "From-Prompt": FieldDestination(
+            "body_section", "From-Prompt", "legacy spec bullet preserved in body"
         ),
         "Graduated-To": FieldDestination(
             "body_section", "Graduated-To", "legacy spec bullet preserved in body"

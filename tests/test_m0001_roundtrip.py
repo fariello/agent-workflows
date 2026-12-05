@@ -876,6 +876,10 @@ def test_legacy_narrative_headers_and_annotated_order_preserve_verbatim(
         "# Pipeline Spec\n\n"
         "- Id: sp1001\n"
         "- Status: approved\n"
+        "- Audience: engineers\n"
+        "- Authoring agent: claude\n"
+        "- Companion: sibling-spec\n"
+        "- From-Prompt: pr1001\n"
         "- Roadmap: rm1001\n"
         "- Depends on: prior-work\n\n"
         "## Scope\nBody.\n",
