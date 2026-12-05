@@ -68,23 +68,24 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 # --------------------------------------------------------------------------------------------------
 
 
-def _run_cli(*argv: str) -> subprocess.CompletedProcess:
-    """Run `python -m agent_workflows <argv>` as a subprocess from the source checkout.
+def _run_cli(*argv: str, subprocess_mode: bool = False) -> subprocess.CompletedProcess:
+    """Run `agent_workflows` with captured non-TTY streams from the source checkout.
 
-    A SUBPROCESS rather than an in-process call for the output-contract assertions, because the
-    audience decision (`select_output`) keys off whether stdout is a TTY: captured pipes are the
-    non-TTY path, which is exactly the path a script or CI job takes. stdin is DEVNULL so no prompt
-    can ever block.
+    Uses `run_cli_inproc` by default (whose StringIO stdout/stderr also have `isatty() == False`),
+    with `subprocess_mode=True` available for real process-boundary verification.
     """
+    if subprocess_mode:
+        return subprocess.run(
+            [sys.executable, "-m", "agent_workflows", *argv],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            stdin=subprocess.DEVNULL,
+            check=False,
+        )
+    from tests.conformance_matrix import run_cli_inproc
 
-    return subprocess.run(
-        [sys.executable, "-m", "agent_workflows", *argv],
-        cwd=str(REPO_ROOT),
-        capture_output=True,
-        text=True,
-        stdin=subprocess.DEVNULL,
-        check=False,
-    )
+    return run_cli_inproc(list(argv), cwd=REPO_ROOT)
 
 
 def _install(repo: Path) -> dict:

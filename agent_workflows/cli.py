@@ -2803,9 +2803,10 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     p_ipd_board.add_argument(
         "--dir", default=None, help="Repo root (default: current directory)."
     )
-    from agent_workflows import selectors as _board_selectors
+    if p_ipd_board is not _NOOP_PARSER:
+        from agent_workflows import selectors as _board_selectors
 
-    _board_selectors.add_selector_args(p_ipd_board, include_types=False)
+        _board_selectors.add_selector_args(p_ipd_board, include_types=False)
 
     p_ipd_set = ipd_sub.add_parser(
         "set",
@@ -5613,9 +5614,9 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     finally:
         sub._parser_class = _prev_show_parser_class
 
-    from agent_workflows import selectors as _show_selectors
-
     if p_show is not _NOOP_PARSER:
+        from agent_workflows import selectors as _show_selectors
+
         p_show.add_argument(
             "--dir",
             default=None,
@@ -5931,9 +5932,10 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         default=3,
         help="Number of balanced shards to produce (default: 3).",
     )
-    from agent_workflows import selectors as _part_selectors
+    if p_partition is not _NOOP_PARSER:
+        from agent_workflows import selectors as _part_selectors
 
-    _part_selectors.add_selector_args(p_partition, include_types=False)
+        _part_selectors.add_selector_args(p_partition, include_types=False)
     p_partition.add_argument(
         "--review-unreviewed-deps",
         dest="review_unreviewed_deps",
@@ -6550,9 +6552,12 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         default=None,
         help="Override the history date for spec targets (YYYY-MM-DD; refused once metadata_schema is 2).",
     )
-    from agent_workflows import selectors as _set_selectors
+    if p_set is not _NOOP_PARSER:
+        from agent_workflows import selectors as _set_selectors
 
-    _set_selectors.add_selector_args(p_set, dest_prefix="sel_", allow_set_alias=False)
+        _set_selectors.add_selector_args(
+            p_set, dest_prefix="sel_", allow_set_alias=False
+        )
     _add_without_receipt_flags(p_set)
     # selfcommit jgcm68 E-01: `aw set` (and every family routing through it) offers to commit its
     # own path-scoped metadata rewrite. The subcommand `set` parsers (ipd/spec/prompts/backlog) that
@@ -6613,9 +6618,12 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         nargs="*",
         help="Optional target id6, setid, or filename selector(s); omit to select by selector flags.",
     )
-    _set_selectors.add_selector_args(
-        p_approve, dest_prefix="sel_", allow_set_alias=False
-    )
+    if p_approve is not _NOOP_PARSER:
+        from agent_workflows import selectors as _approve_selectors
+
+        _approve_selectors.add_selector_args(
+            p_approve, dest_prefix="sel_", allow_set_alias=False
+        )
     p_approve.add_argument(
         "--by-human",
         dest="by_human",
@@ -6934,9 +6942,10 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         default=argparse.SUPPRESS,
         help=argparse.SUPPRESS,
     )
-    from agent_workflows import selectors as _att_selectors
+    if p_attention is not _NOOP_PARSER:
+        from agent_workflows import selectors as _att_selectors
 
-    _att_selectors.add_selector_args(p_attention)
+        _att_selectors.add_selector_args(p_attention)
     p_attention.add_argument(
         "--blocking",
         "-b",
@@ -9462,11 +9471,12 @@ EXAMPLES
         default=5,
         help="Number of newest runs to keep per workflow in workflow-artifacts sweep (default: 5).",
     )
-    from agent_workflows import selectors as _arch_selectors
+    if p_archive is not _NOOP_PARSER:
+        from agent_workflows import selectors as _arch_selectors
 
-    _arch_selectors.add_selector_args(
-        p_archive, dest_prefix="sel_", allow_set_alias=False
-    )
+        _arch_selectors.add_selector_args(
+            p_archive, dest_prefix="sel_", allow_set_alias=False
+        )
     p_archive.add_argument(
         "--apply",
         action="store_true",
@@ -26528,7 +26538,7 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
         from agent_workflows import status_set
 
         return status_set.run_approve_command(args, term=term)
-    if args.command in _run_dispatch.VERB_ROUTES:
+    if isinstance(args.command, str) and args.command in _run_dispatch.VERB_ROUTES:
         return _run_dispatch.dispatch_verb(
             args.command,
             list(getattr(args, "verb_args", []) or []),

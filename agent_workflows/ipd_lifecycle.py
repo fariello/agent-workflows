@@ -3913,6 +3913,24 @@ def finalize_precheck(
     the forward transition may proceed; 1 means a refusal (findings explain it); 2 means cannot-run.
     Leaves the plan unmoved in every case.
     """
+    from agent_workflows import selectors as _selectors
+
+    with _selectors.scan_once():
+        return _finalize_precheck_impl(
+            repo_root,
+            plan_path,
+            without_receipt=without_receipt,
+            base=base,
+        )
+
+
+def _finalize_precheck_impl(
+    repo_root: Path,
+    plan_path: Path,
+    *,
+    without_receipt: Optional[str] = None,
+    base: Optional[str] = None,
+) -> Tuple[int, str, Dict[str, Any], Tuple[str, ...]]:
     from agent_workflows import ipd_lint as _lint
 
     evidence: Dict[str, Any] = {}
@@ -6610,6 +6628,9 @@ def _finalize_transaction(
             dest_path, _norm = _ss.apply_status_change(
                 rec, "executed", repo_root, ns, extra_events=extra_events
             )
+            from agent_workflows import selectors as _fin_sel
+
+            _fin_sel.drop_scan()
             if evidence.get("transition") == "orchestrator-rollup":
                 moved_text = dest_path.read_text(encoding="utf-8")
                 updated_text = _insert_rollup_checklist_statement(moved_text)
@@ -6834,6 +6855,9 @@ def _finalize_transaction(
                 extra_events=extra_events,
                 project_context=wt_meta_ctx,
             )
+            from agent_workflows import selectors as _fin_sel_wt
+
+            _fin_sel_wt.drop_scan()
             if evidence.get("transition") == "orchestrator-rollup":
                 moved_text = wt_dest.read_text(encoding="utf-8")
                 updated_text = _insert_rollup_checklist_statement(moved_text)
@@ -7171,6 +7195,13 @@ def _plans_dir_of(repo_root: Path, plan_path: Path) -> Path:
 def run_begin(args) -> int:
     """Entry point for `aw ipd begin <plan> --actor <agent/model>`. Returns 0/1/2."""
     from agent_workflows import selectors
+
+    with selectors.scan_once():
+        return _run_begin_impl(args)
+
+
+def _run_begin_impl(args) -> int:
+    from agent_workflows import selectors
     from agent_workflows.renderers import get_renderer
     from agent_workflows.result_types import (
         CommandResult,
@@ -7367,6 +7398,13 @@ def _tty_scope_prompt(
 
 def run_finalize(args) -> int:
     """Entry point for `aw ipd finalize <plan> --actor --message [--apply]`. Returns 0/1/2."""
+    from agent_workflows import selectors
+
+    with selectors.scan_once():
+        return _run_finalize_impl(args)
+
+
+def _run_finalize_impl(args) -> int:
     from agent_workflows import selectors
     from agent_workflows.renderers import get_renderer
     from agent_workflows.result_types import (

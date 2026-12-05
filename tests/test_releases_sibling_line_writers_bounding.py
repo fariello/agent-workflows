@@ -297,7 +297,7 @@ class TestReleasesSiblingLineWritersBounding(unittest.TestCase):
                 )
             )
             subprocess.run(
-                ["git", "add", "-A"], cwd=root, check=True, capture_output=True
+                ["git", "add", ".aw/records"], cwd=root, check=True, capture_output=True
             )
             subprocess.run(
                 ["git", "commit", "-m", "init repo"],

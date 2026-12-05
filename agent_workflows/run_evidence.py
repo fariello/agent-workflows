@@ -1828,7 +1828,7 @@ def _build_reachability_graph(
     defined_func_names: Set[str] = set()
     defs_by_mod: Dict[str, Set[str]] = defaultdict(set)
     module_classes: Dict[str, Set[str]] = defaultdict(set)
-    func_nodes: List[Tuple[str, str, ast.AST]] = []
+    by_fn: Dict[str, List[ast.AST]] = defaultdict(list)
     top_nodes: Dict[str, List[ast.AST]] = defaultdict(list)
 
     for p in py_files:
@@ -1841,7 +1841,7 @@ def _build_reachability_graph(
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 defined_func_names.add(node.name)
                 defs_by_mod[mod].add(node.name)
-                func_nodes.append((mod, node.name, node))
+                by_fn[node.name].append(node)
             elif isinstance(node, ast.ClassDef):
                 module_classes[mod].add(node.name)
                 for item in node.body:
@@ -1849,17 +1849,43 @@ def _build_reachability_graph(
                         defined_func_names.add(item.name)
                         defs_by_mod[mod].add(item.name)
                         defs_by_mod[mod].add(f"{node.name}.{item.name}")
-                        func_nodes.append((mod, item.name, item))
+                        by_fn[item.name].append(item)
             else:
                 top_nodes[mod].append(node)
 
-    graph: Dict[str, Set[str]] = defaultdict(set)
-    for mod, fn_name, node in func_nodes:
-        for child in ast.walk(node):
-            if isinstance(child, ast.Name) and child.id in defined_func_names:
-                graph[fn_name].add(child.id)
-            elif isinstance(child, ast.Attribute) and child.attr in defined_func_names:
-                graph[fn_name].add(child.attr)
+    _Name = ast.Name
+    _Attribute = ast.Attribute
+    _AST = ast.AST
+    _list = list
+
+    def _collect_refs(root: ast.AST, out: Set[str]) -> None:
+        stack: List[ast.AST] = [root]
+        pop = stack.pop
+        append = stack.append
+        while stack:
+            n = pop()
+            t = type(n)
+            if t is _Name:
+                nid = n.id  # type: ignore[attr-defined]
+                if nid in defined_func_names:
+                    out.add(nid)
+                continue
+            if t is _Attribute:
+                attr = n.attr  # type: ignore[attr-defined]
+                if attr in defined_func_names:
+                    out.add(attr)
+                v = n.value  # type: ignore[attr-defined]
+                if isinstance(v, _AST):
+                    append(v)
+                continue
+            for field in n._fields:
+                v = getattr(n, field, None)
+                if isinstance(v, _AST):
+                    append(v)
+                elif type(v) is _list:
+                    for x in v:
+                        if isinstance(x, _AST):
+                            append(x)
 
     ep_names = {ep.split(".")[-1] for ep in entrypoints}
     frontier: Set[str] = set()
@@ -1867,20 +1893,19 @@ def _build_reachability_graph(
         for fn in defs_by_mod[ep]:
             frontier.add(fn.split(".")[-1])
         for top_node in top_nodes[ep]:
-            for child in ast.walk(top_node):
-                if isinstance(child, ast.Name) and child.id in defined_func_names:
-                    frontier.add(child.id)
-                elif (
-                    isinstance(child, ast.Attribute)
-                    and child.attr in defined_func_names
-                ):
-                    frontier.add(child.attr)
+            _collect_refs(top_node, frontier)
 
     reachable: Set[str] = set(frontier)
     queue: List[str] = list(frontier)
     while queue:
         curr = queue.pop()
-        for neighbor in graph[curr]:
+        nodes = by_fn.get(curr)
+        if not nodes:
+            continue
+        neighbors: Set[str] = set()
+        for node in nodes:
+            _collect_refs(node, neighbors)
+        for neighbor in neighbors:
             if neighbor not in reachable:
                 reachable.add(neighbor)
                 queue.append(neighbor)

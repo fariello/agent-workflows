@@ -483,11 +483,20 @@ def _pad_pair(
 ) -> tuple[str, str]:
     """Pad or truncate (colored, plain) in lockstep to exact visible width."""
     ell = "…" if use_unicode else "."
-    pw = _T.visible_width(plain)
+    pw = (
+        len(plain)
+        if plain.isascii() and "\033" not in plain
+        else _T.visible_width(plain)
+    )
     if pw > width:
+        same = colored == plain
         plain = _T.truncate_visible(plain, width, ellipsis=ell)
-        colored = _T.truncate_visible(colored, width, ellipsis=ell)
-        pw = _T.visible_width(plain)
+        colored = plain if same else _T.truncate_visible(colored, width, ellipsis=ell)
+        pw = (
+            len(plain)
+            if plain.isascii() and "\033" not in plain
+            else _T.visible_width(plain)
+        )
     rem = max(0, width - pw)
     if align == "right":
         pad = " " * rem

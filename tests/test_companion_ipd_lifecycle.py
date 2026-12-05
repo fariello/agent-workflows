@@ -784,7 +784,7 @@ class CompanionPlanProductionTests(unittest.TestCase):
                             "--author",
                             "tester",
                             "--set",
-                            "mux2cz",
+                            "compprod",
                             "--order",
                             "1",
                             "--from-backlog",
@@ -823,7 +823,7 @@ class CompanionPlanProductionTests(unittest.TestCase):
                     from agent_workflows import status_set as _ss
 
                     plan_text = _conforming_plan_text(
-                        id6=plan_id, setid="mux2cz", status="to-review"
+                        id6=plan_id, setid="compprod", status="to-review"
                     )
                     plan_file.write_text(plan_text, encoding="utf-8")
                     lane_meta_ctx = _ss._meta_context_for_record_path(wt, plan_file)
@@ -898,7 +898,7 @@ class CompanionPlanProductionTests(unittest.TestCase):
                 grad_bkl = records_root / "backlog" / "graduated" / bkl_name
                 self.assertTrue(grad_bkl.is_file())
                 assert_field(grad_bkl, "status", "graduated")
-                assert_field(grad_bkl, "graduated_to", "mux2cz")
+                assert_field(grad_bkl, "graduated_to", "compprod")
                 produced_id6 = str(observed["produced_id6"])
                 self.assertIn(
                     produced_id6,

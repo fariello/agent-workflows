@@ -602,7 +602,7 @@ class TheRetryTriggerIsAPositiveAllowlist(unittest.TestCase):
                 disposition="pending",
             )
             assert isinstance(plan_file, Path)
-            subprocess.run(["git", "add", ".aw"], cwd=repo_dir, check=True)
+            subprocess.run(["git", "add", ".aw/records"], cwd=repo_dir, check=True)
             subprocess.run(
                 ["git", "commit", "-m", "approve plan"], cwd=repo_dir, check=True
             )

@@ -1928,7 +1928,7 @@ def format_cwd_path(cwd: str | Path | None = None, max_chars: int = 30) -> str:
         cwd_str = str(cwd)
     if not cwd_str:
         return ""
-    home = str(Path.home())
+    home = (os.environ.get("HOME") if os.name != "nt" else None) or str(Path.home())
     user = os.environ.get("USER", "")
     for h in (home, f"/home/{user}", f"/mnt/md1/{user}", f"/mnt/md1/home/{user}"):
         if h and cwd_str.startswith(h):

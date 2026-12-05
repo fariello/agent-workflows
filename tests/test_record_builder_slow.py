@@ -204,6 +204,7 @@ class RecordBuilderParityTests(unittest.TestCase):
             cli_st = self._single_state(r_cli, "spec")
             RecordBuilder(r_rb).spec(
                 id6=cli_st.id6,
+                set="parity-spec",
                 title="Parity Spec",
                 slug="parity-spec",
                 short_description="Spec summary",
@@ -311,6 +312,7 @@ class RecordBuilderParityTests(unittest.TestCase):
             cli_st = self._single_state(r_cli, "release")
             RecordBuilder(r_rb).release(
                 id6=cli_st.id6,
+                set="release",
                 version="1.2.3",
                 summary="Parity release",
                 status="planned",

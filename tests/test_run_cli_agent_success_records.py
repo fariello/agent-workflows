@@ -18,6 +18,7 @@ from tests.conformance_matrix import (
     LEDGER_FIXTURE_RUN_ID,
     live_leaf_argv,
     run_cli,
+    run_cli_inproc,
     seed_ledger_fixture,
 )
 
@@ -45,7 +46,8 @@ def test_read_leaves_agent_success_records(
 ) -> None:
     """Read leaves under --agent emit valid aw.agent/v1 result records and keep legacy keys."""
     argv = [*live_leaf_argv(leaf, seeded_fixture), "--agent"]
-    res = run_cli(argv, cwd=seeded_fixture)
+    runner = run_cli if leaf == "runs show" else run_cli_inproc
+    res = runner(argv, cwd=seeded_fixture)
 
     lines = [ln.strip() for ln in res.stdout.splitlines() if ln.strip()]
     assert len(lines) == 1, f"Expected 1 line, got {len(lines)}: {res.stdout}"
@@ -66,7 +68,7 @@ def test_read_leaves_agent_success_records(
 def test_read_leaves_agent_fields_filtering(leaf: str, seeded_fixture: Path) -> None:
     """Read leaves under --agent --fields cmd project strictly to preserved fields + cmd."""
     argv = [*live_leaf_argv(leaf, seeded_fixture), "--agent", "--fields", "cmd"]
-    res = run_cli(argv, cwd=seeded_fixture)
+    res = run_cli_inproc(argv, cwd=seeded_fixture)
 
     lines = [ln.strip() for ln in res.stdout.splitlines() if ln.strip()]
     assert len(lines) == 1, f"Expected 1 line, got {len(lines)}: {res.stdout}"
@@ -88,7 +90,7 @@ def test_writer_leaves_agent_success_sequence(tmp_path: Path) -> None:
     seed_ledger_fixture(fixture1)
 
     # 1. run start
-    res_start = run_cli(
+    res_start = run_cli_inproc(
         [
             "run",
             "start",
@@ -113,7 +115,7 @@ def test_writer_leaves_agent_success_sequence(tmp_path: Path) -> None:
     assert rec_start["run_id"] == LEDGER_FIXTURE_RUN_ID
 
     # 2. run record
-    res_record = run_cli(
+    res_record = run_cli_inproc(
         [
             "run",
             "record",
@@ -140,7 +142,7 @@ def test_writer_leaves_agent_success_sequence(tmp_path: Path) -> None:
     assert rec_record["run_id"] == LEDGER_FIXTURE_RUN_ID
 
     # 3. run verify
-    res_verify = run_cli(
+    res_verify = run_cli_inproc(
         [
             "run",
             "verify",
@@ -165,7 +167,7 @@ def test_writer_leaves_agent_success_sequence(tmp_path: Path) -> None:
     assert rec_verify["run_id"] == LEDGER_FIXTURE_RUN_ID
 
     # 4. run finalize
-    res_finalize = run_cli(
+    res_finalize = run_cli_inproc(
         [
             "run",
             "finalize",
@@ -194,7 +196,7 @@ def test_writer_leaves_agent_success_sequence(tmp_path: Path) -> None:
     fixture2.mkdir(parents=True, exist_ok=True)
     seed_ledger_fixture(fixture2)
 
-    res_cancel = run_cli(
+    res_cancel = run_cli_inproc(
         [
             "run",
             "cancel",
@@ -222,7 +224,7 @@ def test_unchanged_shapes_and_exit_three(tmp_path: Path) -> None:
     fixture = seed_ledger_fixture(tmp_path)
 
     # 1. --json on runs status parses to dict with no "schema" key
-    res_status_json = run_cli(
+    res_status_json = run_cli_inproc(
         [
             "runs",
             "status",
@@ -240,7 +242,7 @@ def test_unchanged_shapes_and_exit_three(tmp_path: Path) -> None:
     assert "schema" not in data_json
 
     # 2. Start step S-01
-    res_start = run_cli(
+    res_start = run_cli_inproc(
         [
             "run",
             "start",
@@ -258,7 +260,7 @@ def test_unchanged_shapes_and_exit_three(tmp_path: Path) -> None:
     assert res_start.returncode == 0
 
     # runs next has no more runnable steps, so it exits 3 and emits bare dict
-    res_next = run_cli(
+    res_next = run_cli_inproc(
         [
             "runs",
             "next",
@@ -277,7 +279,7 @@ def test_unchanged_shapes_and_exit_three(tmp_path: Path) -> None:
     assert "schema" not in data_next
 
     # 3. run record --state failed --agent exits 3 and emits bare dict
-    res_rec_failed = run_cli(
+    res_rec_failed = run_cli_inproc(
         [
             "run",
             "record",
@@ -325,7 +327,7 @@ def test_redaction_in_agent_success_record(tmp_path: Path) -> None:
     }
     ledger_store.append(tool_rec)
 
-    res = run_cli(
+    res = run_cli_inproc(
         ["runs", "evidence", LEDGER_FIXTURE_RUN_ID, "--dir", str(fixture), "--agent"],
         cwd=fixture,
     )

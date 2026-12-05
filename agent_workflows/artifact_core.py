@@ -385,13 +385,13 @@ def artifact_allocation_lock(
     from agent_workflows import ipd_lifecycle as _ipd_lifecycle
     from agent_workflows import platform_lock as _platform_lock
 
-    lock_path = (
-        _ipd_lifecycle.checkout_control_root(Path(repo_root))
-        / "state"
-        / "runtime"
-        / "locks"
-        / "artifact_id_alloc.lock"
+    home_root = _ipd_lifecycle.home_state_project_root(Path(repo_root))
+    control_root = (
+        home_root
+        if home_root is not None
+        else _ipd_lifecycle.checkout_control_root(Path(repo_root))
     )
+    lock_path = control_root / "state" / "runtime" / "locks" / "artifact_id_alloc.lock"
     lock_path.parent.mkdir(parents=True, exist_ok=True)
 
     deadline = time.monotonic() + float(timeout)

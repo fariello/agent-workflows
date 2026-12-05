@@ -79,17 +79,37 @@ class TestCleanTargetConfigHome(unittest.TestCase):
         self.test_dir.cleanup()
 
     def _run_aw(
-        self, *args: str, check: bool = True, cwd: Path | None = None
+        self,
+        *args: str,
+        check: bool = True,
+        cwd: Path | None = None,
+        subprocess_mode: bool = False,
     ) -> subprocess.CompletedProcess[str]:
-        cmd = [sys.executable, "-m", "agent_workflows.cli", *args]
-        return subprocess.run(
-            cmd,
-            cwd=str(cwd or self.repo),
-            env=self.env,
-            capture_output=True,
-            text=True,
-            check=check,
+        if subprocess_mode:
+            cmd = [sys.executable, "-m", "agent_workflows.cli", *args]
+            return subprocess.run(
+                cmd,
+                cwd=str(cwd or self.repo),
+                env=self.env,
+                capture_output=True,
+                text=True,
+                check=check,
+            )
+        from tests.conformance_matrix import run_cli_inproc
+
+        res = run_cli_inproc(
+            list(args),
+            cwd=cwd or self.repo,
+            env_overrides=self.env,
         )
+        if check and res.returncode != 0:
+            raise subprocess.CalledProcessError(
+                res.returncode,
+                ["agent-workflows", *args],
+                output=res.stdout,
+                stderr=res.stderr,
+            )
+        return res
 
     def test_case_a_clean_target_no_target_config_or_state(self) -> None:
         """Case (a): clean-target install leaves no <target>/.aw/config and no <target>/.aw/state."""
@@ -100,6 +120,7 @@ class TestCleanTargetConfigHome(unittest.TestCase):
             "completely-clean-target",
             "-y",
             "--no-interactive",
+            subprocess_mode=True,
         )
 
         # Assert no .aw/config and no .aw/state in the target
@@ -975,8 +996,10 @@ class TestCleanTargetConfigHome(unittest.TestCase):
         h_live = worktree_lease.allocate_worktree(self.repo, "live01")
         worktree_lease.write_lane_owner(self.repo, "live01")
 
-        # Plain --yes refuses with exit 1
-        res1 = self._run_aw("uninstall", ".", "--yes", check=False)
+        # Plain --yes refuses with exit 1 (run as subprocess so lane owner PID is a live peer)
+        res1 = self._run_aw(
+            "uninstall", ".", "--yes", check=False, subprocess_mode=True
+        )
         self.assertEqual(res1.returncode, 1)
         self.assertIn("live01", res1.stderr + res1.stdout)
         self.assertTrue((proj_dir / "system").exists())
@@ -985,7 +1008,9 @@ class TestCleanTargetConfigHome(unittest.TestCase):
         self.assertTrue((proj_dir / "worktrees").exists())
 
         # --yes --force ALSO refuses when live
-        res_force = self._run_aw("uninstall", ".", "--yes", "--force", check=False)
+        res_force = self._run_aw(
+            "uninstall", ".", "--yes", "--force", check=False, subprocess_mode=True
+        )
         self.assertEqual(res_force.returncode, 1)
         self.assertIn("live01", res_force.stderr + res_force.stdout)
         self.assertTrue((proj_dir / "system").exists())

@@ -15,6 +15,7 @@ from typing import Optional
 
 _TEMPLATE_DIR: Optional[Path] = None
 _INSTALLED_TEMPLATES: dict[str, tuple[Path, str]] = {}
+_INSTALLED_WORLDS: dict[str, tuple[Path, Path, Optional[Path], str]] = {}
 
 
 def get_template_repo() -> Path:
@@ -161,6 +162,178 @@ def copy_installed_template_repo(dest: Path, *, preset: str = "private-target") 
                 if tpl_pid in txt:
                     p.write_text(txt.replace(tpl_pid, new_pid), encoding="utf-8")
     return Path(dest)
+
+
+def _rebind_text_file(path: Path, replacements: list[tuple[str, str]]) -> None:
+    """Replace literal and JSON-escaped occurrences of (old, new) pairs in a UTF-8 file."""
+    if not path.is_file():
+        return
+    import json
+
+    txt = path.read_text(encoding="utf-8")
+    updated = txt
+    for old, new in replacements:
+        if not old or old == new:
+            continue
+        old_json = json.dumps(old)[1:-1]
+        new_json = json.dumps(new)[1:-1]
+        if old_json != old and old_json in updated:
+            updated = updated.replace(old_json, new_json)
+        if old in updated:
+            updated = updated.replace(old, new)
+    if updated != txt:
+        path.write_text(updated, encoding="utf-8")
+
+
+def _get_installed_world_template(
+    preset: str,
+) -> tuple[Path, Path, Optional[Path], str]:
+    """Return ``(repo_dir, aw_home_dir, companion_dir_or_None, tpl_pid)`` for a cached preset install."""
+    existing = _INSTALLED_WORLDS.get(preset)
+    if existing is not None and existing[0].is_dir() and existing[1].is_dir():
+        return existing
+
+    import os
+    from agent_workflows.placement_switch import _canonical_path, _derive_project_id
+    from tests.conformance_matrix import run_cli_inproc
+
+    tmp_root = Path(tempfile.mkdtemp(prefix=f"aw_world_tpl_{preset}_"))
+    atexit.register(shutil.rmtree, str(tmp_root), ignore_errors=True)
+    aw_home = tmp_root / "aw_home"
+    aw_home.mkdir(parents=True, exist_ok=True)
+    xdg_home = tmp_root / "xdg"
+    xdg_home.mkdir(parents=True, exist_ok=True)
+    repo_dir = tmp_root / "repo"
+    copy_template_repo(repo_dir)
+    (repo_dir / "README.md").write_text("hello\n", encoding="utf-8")
+    subprocess.run(
+        ["git", "add", "."], cwd=str(repo_dir), check=True, capture_output=True
+    )
+    subprocess.run(
+        ["git", "commit", "--allow-empty", "-m", "init"],
+        cwd=str(repo_dir),
+        check=True,
+        capture_output=True,
+    )
+    env = dict(
+        os.environ,
+        AW_NO_REEXEC="1",
+        HOME=str(tmp_root),
+        AW_HOME=str(aw_home),
+        XDG_CONFIG_HOME=str(xdg_home),
+        GIT_AUTHOR_NAME="Test User",
+        GIT_AUTHOR_EMAIL="test@example.com",
+        GIT_COMMITTER_NAME="Test User",
+        GIT_COMMITTER_EMAIL="test@example.com",
+    )
+    argv = [
+        "install",
+        str(repo_dir),
+        "--preset",
+        preset,
+        "-y",
+        "--no-interactive",
+    ]
+    comp_dir: Optional[Path] = None
+    if preset == "public-target-private-companion":
+        comp_dir = tmp_root / "comp"
+        argv += ["--companion-dir", str(comp_dir)]
+    res = run_cli_inproc(argv, env_overrides=env)
+    if res.returncode != 0:
+        raise RuntimeError(
+            f"template aw install failed (preset={preset}): {res.stdout}\n{res.stderr}"
+        )
+    tpl_pid = _derive_project_id(_canonical_path(repo_dir))
+    entry = (repo_dir, aw_home, comp_dir, tpl_pid)
+    _INSTALLED_WORLDS[preset] = entry
+    return entry
+
+
+def copy_installed_local_only_world(
+    repo_dest: Path,
+    aw_home_dest: Path,
+    *,
+    preset: str = "local-only",
+) -> Path:
+    """Clone a cached ``local-only`` (or clean-target) install into ``repo_dest`` + ``aw_home_dest``."""
+    from agent_workflows.placement_switch import _canonical_path, _derive_project_id
+
+    tpl_repo, tpl_aw_home, _tpl_comp, tpl_pid = _get_installed_world_template(preset)
+    repo_path = Path(repo_dest).resolve()
+    aw_home_path = Path(aw_home_dest).resolve()
+
+    if repo_path.exists():
+        shutil.copytree(tpl_repo, repo_path, symlinks=True, dirs_exist_ok=True)
+    else:
+        repo_path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(tpl_repo, repo_path, symlinks=True)
+
+    new_pid = _derive_project_id(_canonical_path(repo_path))
+    tpl_proj_dir = tpl_aw_home / "projects" / tpl_pid
+    new_proj_dir = aw_home_path / "projects" / new_pid
+    if tpl_proj_dir.is_dir():
+        new_proj_dir.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(tpl_proj_dir, new_proj_dir, symlinks=True, dirs_exist_ok=True)
+
+    repls = [
+        (str(tpl_repo.resolve()), str(repo_path)),
+        (_canonical_path(tpl_repo), _canonical_path(repo_path)),
+        (str(tpl_aw_home.resolve()), str(aw_home_path)),
+        (_canonical_path(tpl_aw_home), _canonical_path(aw_home_path)),
+        (tpl_pid, new_pid),
+    ]
+    for rel in (
+        Path("config/local.json"),
+        Path("state/durable/install.json"),
+        Path("state/durable/history/installs.jsonl"),
+    ):
+        _rebind_text_file(new_proj_dir / rel, repls)
+    return Path(repo_dest)
+
+
+def copy_installed_companion_world(
+    repo_dest: Path,
+    companion_dest: Path,
+    *,
+    preset: str = "public-target-private-companion",
+) -> tuple[Path, Path]:
+    """Clone a cached companion install into ``repo_dest`` + ``companion_dest`` and rebind paths/id."""
+    from agent_workflows.placement_switch import _canonical_path, _derive_project_id
+
+    tpl_repo, _tpl_aw_home, tpl_comp, tpl_pid = _get_installed_world_template(preset)
+    assert tpl_comp is not None
+    repo_path = Path(repo_dest).resolve()
+    comp_path = Path(companion_dest).resolve()
+
+    if repo_path.exists():
+        shutil.copytree(tpl_repo, repo_path, symlinks=True, dirs_exist_ok=True)
+    else:
+        repo_path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(tpl_repo, repo_path, symlinks=True)
+
+    if comp_path.exists():
+        shutil.copytree(tpl_comp, comp_path, symlinks=True, dirs_exist_ok=True)
+    else:
+        comp_path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(tpl_comp, comp_path, symlinks=True)
+
+    new_pid = _derive_project_id(_canonical_path(repo_path))
+    repls = [
+        (str(tpl_comp.resolve()), str(comp_path)),
+        (_canonical_path(tpl_comp), _canonical_path(comp_path)),
+        (str(tpl_repo.resolve()), str(repo_path)),
+        (_canonical_path(tpl_repo), _canonical_path(repo_path)),
+        (tpl_pid, new_pid),
+    ]
+    for rel in (
+        Path(".aw/config/local.json"),
+        Path(".aw/state/durable/companion_attachment.json"),
+        Path(".aw/state/durable/install.json"),
+        Path(".aw/state/durable/history/installs.jsonl"),
+    ):
+        _rebind_text_file(repo_path / rel, repls)
+    _rebind_text_file(comp_path / ".aw" / "companion_identity.json", repls)
+    return Path(repo_dest), Path(companion_dest)
 
 
 def directory_content_digest(root: Path) -> str:

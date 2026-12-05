@@ -312,9 +312,7 @@ def plan_new(
         order_n = _next_order_for_set(research_root, derived_set, kind)
 
     try:
-        id6 = _core.allocate_artifact_id(
-            repo_root, existing=ids | {derived_set}, hold_lock=False
-        )
+        id6 = _mint_research_id6(research_root, ids | {derived_set})
     except _core.ArtifactIdAllocationError as exc:
         return None, str(exc)
 

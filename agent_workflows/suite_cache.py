@@ -1422,6 +1422,35 @@ def _confirm_failing_node_ids(
     return bool(re_failures)
 
 
+def _warm_metadata_index_cache(checkout_path: Path) -> None:
+    """Ensure ``.aw/state/index.db`` is fresh once before spawning parallel pytest workers.
+
+    Without a single upfront refresh on a fresh worktree or post-commit checkout, all
+    xdist workers and their live-repo CLI subprocesses contend on the SQLite refresh lock
+    and fall back to repeated full-corpus in-memory scans. Fails open so index issues
+    never block suite execution.
+    """
+    meta_dir = checkout_path / ".aw" / "records" / "meta"
+    if not meta_dir.is_dir():
+        return
+    try:
+        from agent_workflows import artifact_meta as _meta
+        from agent_workflows import project_context as _proj_ctx
+
+        ctx = _proj_ctx.resolve_project_context(target_repo=str(checkout_path))
+        rec_root = Path(ctx.logical_roots["records"])
+        state_root = _meta._meta_state_root(ctx)
+        conn = _meta.open_cache(rec_root, state_root)
+        try:
+            _meta.check_freshness(
+                conn, rec_root, project_context=ctx, repo_root=checkout_path
+            )
+        finally:
+            conn.close()
+    except Exception:  # noqa: BLE001
+        return
+
+
 def format_cached_notice(record: Mapping[str, Any]) -> str:
     """Format the human cache-hit notice line (E-04)."""
     comp = record.get("components")
@@ -1516,6 +1545,8 @@ def run_full_suite(
 
     with suite_slot(checkout=checkout_path, env=env) as slot_outcome:
         slot_info = slot_outcome.to_dict()
+        if not non_pytest_in_repo_root and "pytest" in " ".join(str(x) for x in argv):
+            _warm_metadata_index_cache(checkout_path)
         child_env, workers = build_suite_child_env(env)
         started = time.monotonic()
 

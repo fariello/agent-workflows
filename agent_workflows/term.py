@@ -92,6 +92,8 @@ def is_zero_width(ch: str) -> bool:
     Section 9.4 declines to guarantee.
     """
 
+    if ch < "\x80":
+        return False
     return unicodedata.category(ch) in _ZERO_WIDTH_CATEGORIES
 
 
@@ -102,6 +104,8 @@ def _char_width(ch: str) -> int:
     characters (W/F, including double-width pictographs such as U+1F52C) occupy 2 columns,
     and all other characters (including Ambiguous-width characters) occupy 1 column.
     """
+    if ch < "\x80":
+        return 1
     if unicodedata.category(ch) in _ZERO_WIDTH_CATEGORIES:
         return 0
     if unicodedata.east_asian_width(ch) in _WIDE_EAW:
@@ -204,9 +208,20 @@ def truncate_visible(text: str, limit: int, *, ellipsis: str = "") -> str:
 
     if limit <= 0:
         return ""
-    budget = limit - visible_width(ellipsis)
+    budget = limit - (
+        len(ellipsis)
+        if ellipsis.isascii() and "\033" not in ellipsis
+        else visible_width(ellipsis)
+    )
     if budget < 0:
         return ""
+
+    has_ansi = "\033" in text
+    is_ascii = text.isascii()
+    if not has_ansi and is_ascii:
+        if len(text) <= budget:
+            return text
+        return text[:budget] + ellipsis
 
     kept: List[str] = []
     pending: List[str] = []
@@ -216,31 +231,87 @@ def truncate_visible(text: str, limit: int, *, ellipsis: str = "") -> str:
 
     def _flush() -> None:
         nonlocal style_open
-        for escape in pending:
-            kept.append(escape)
-            style_open = escape != _RESET
-        pending.clear()
+        if pending:
+            for escape in pending:
+                kept.append(escape)
+                style_open = escape != _RESET
+            pending.clear()
 
-    for is_escape, token in _tokenize_ansi(text):
-        if is_escape:
-            # HELD BACK until a visible or zero-width code point actually follows it. An escape
-            # flushed eagerly and then cut off by the budget would leave an empty `...m...m` pair
-            # styling nothing, which is valid but is noise in a snapshot and in a `repr` diff.
-            pending.append(token)
-            continue
-        if is_zero_width(token):
-            # Costs no column. A zero-width mark rides along with the base already kept, which is
-            # precisely what keeps a variation selector attached.
-            _flush()
-            kept.append(token)
-            continue
-        ch_w = _char_width(token)
-        if used + ch_w > budget:
-            truncated = True
-            break
-        _flush()
-        kept.append(token)
-        used += ch_w
+    if is_ascii:
+        # Pure ASCII with ANSI escapes: every visible character has width 1 and none is zero-width.
+        pos = 0
+        for match in _ANSI_RE.finditer(text):
+            seg = text[pos : match.start()]
+            if seg:
+                rem = budget - used
+                if len(seg) > rem:
+                    if rem > 0:
+                        _flush()
+                        kept.append(seg[:rem])
+                    truncated = True
+                    break
+                _flush()
+                kept.append(seg)
+                used += len(seg)
+            pending.append(match.group(0))
+            pos = match.end()
+        if not truncated:
+            seg = text[pos:]
+            if seg:
+                rem = budget - used
+                if len(seg) > rem:
+                    if rem > 0:
+                        _flush()
+                        kept.append(seg[:rem])
+                    truncated = True
+                else:
+                    _flush()
+                    kept.append(seg)
+    else:
+        cat = unicodedata.category
+        eaw = unicodedata.east_asian_width
+        zw = _ZERO_WIDTH_CATEGORIES
+        wide = _WIDE_EAW
+        pos = 0
+        matches = list(_ANSI_RE.finditer(text)) if has_ansi else ()
+        n_matches = len(matches)
+        m_idx = 0
+        while True:
+            if m_idx < n_matches:
+                m = matches[m_idx]
+                seg = text[pos : m.start()]
+                esc: Optional[str] = m.group(0)
+                pos = m.end()
+                m_idx += 1
+            else:
+                seg = text[pos:]
+                esc = None
+            for ch in seg:
+                if ch < "\x80":
+                    if used + 1 > budget:
+                        truncated = True
+                        break
+                    if pending:
+                        _flush()
+                    kept.append(ch)
+                    used += 1
+                else:
+                    if cat(ch) in zw:
+                        if pending:
+                            _flush()
+                        kept.append(ch)
+                    else:
+                        ch_w = 2 if eaw(ch) in wide else 1
+                        if used + ch_w > budget:
+                            truncated = True
+                            break
+                        if pending:
+                            _flush()
+                        kept.append(ch)
+                        used += ch_w
+            if truncated or esc is None:
+                break
+            pending.append(esc)
 
     if not truncated:
         return text

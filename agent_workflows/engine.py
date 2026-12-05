@@ -71,6 +71,7 @@ Dry run / no-prune / specific repo / custom source:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import re
 import shutil
 import subprocess
@@ -2416,7 +2417,64 @@ def git_is_tracked(repo_root: Path, relative_posix: str) -> bool:
     return result.returncode == 0
 
 
+_DEFERRED_GIT_ADDS: dict[str, list[str]] | None = None
+
+
+def _flush_deferred_git_adds(repo_root: Path | None = None) -> None:
+    """Flush queued `git add --` paths for `repo_root` (or all repos if None)."""
+    if not _DEFERRED_GIT_ADDS:
+        return
+    if repo_root is None:
+        keys = list(_DEFERRED_GIT_ADDS.keys())
+    else:
+        key = str(repo_root.resolve())
+        keys = [key] if key in _DEFERRED_GIT_ADDS else []
+    for key in keys:
+        paths = _DEFERRED_GIT_ADDS.pop(key, None)
+        if not paths:
+            continue
+        deduped = list(dict.fromkeys(paths))
+        chunk_size = 500
+        for i in range(0, len(deduped), chunk_size):
+            chunk = deduped[i : i + chunk_size]
+            result = subprocess.run(
+                ["git", "-C", key, "add", "--", *chunk],
+                capture_output=True,
+                text=True,
+            )
+            if result.returncode != 0:
+                raise SystemExit(
+                    f"git add -- {' '.join(chunk)} failed:\n{result.stderr.strip()}"
+                )
+
+
+@contextlib.contextmanager
+def _batch_git_adds(repo_root: Path):
+    """Coalesce consecutive required `git_run(..., ['add', '--', ...])` calls into batched runs."""
+    global _DEFERRED_GIT_ADDS
+    if _DEFERRED_GIT_ADDS is not None:
+        yield
+        return
+    _DEFERRED_GIT_ADDS = {}
+    try:
+        yield
+        _flush_deferred_git_adds(repo_root)
+    finally:
+        _DEFERRED_GIT_ADDS = None
+
+
 def git_run(repo_root: Path, args: list[str]) -> None:
+    if (
+        _DEFERRED_GIT_ADDS is not None
+        and len(args) >= 3
+        and args[0] == "add"
+        and args[1] == "--"
+    ):
+        key = str(repo_root.resolve())
+        _DEFERRED_GIT_ADDS.setdefault(key, []).extend(args[2:])
+        return
+    if _DEFERRED_GIT_ADDS:
+        _flush_deferred_git_adds(repo_root)
     result = subprocess.run(
         ["git", "-C", str(repo_root), *args], capture_output=True, text=True
     )
@@ -2879,7 +2937,7 @@ def _stage_installed_files_batch(repo_root: Path, relative_paths: list[str]) -> 
         else:
             optional.append(rel)
 
-    chunk_size = 200
+    chunk_size = 500
     for i in range(0, len(required), chunk_size):
         git_run(repo_root, ["add", "--", *required[i : i + chunk_size]])
 
@@ -8805,51 +8863,57 @@ def _install_into_repo_impl(
             migrate_root_workflow_artifacts(repo_root, use_git=use_git, dry_run=dry_run)
         )
     migrated.extend(migrate_root_state_records(repo_root, dry_run=dry_run))
-    installed, skipped, _ = install_all(plan, body_members, generated_members, use_git)
-    pruned = prune_stale(
-        plan, body_members, generated_members, use_git, target_layout=target_layout
-    )
-    timestamp = plan.backup_timestamp or allocate_backup_timestamp(plan.repo_root)
-    if clean:
-        agents_status = {resolve_agents_file(plan.repo_root): "skipped (clean-delta)"}
-        backups_ignore_status = "skipped (clean-delta)"
-        untracked_ignore_status = "skipped (clean-delta)"
-    else:
-        agents_status = update_agents_pointer(
-            plan, use_git, timestamp, target_layout=target_layout
+    with _batch_git_adds(plan.repo_root):
+        installed, skipped, _ = install_all(
+            plan, body_members, generated_members, use_git
         )
-        backups_ignore_status = ensure_backups_gitignored(plan, use_git)
-        untracked_ignore_status = ensure_untracked_gitignore(plan, use_git)
-    # Canonical step order (D83): README-ensurers BEFORE create_setup_artifacts. This matches the
-    # single-repo run() path; both operate on disjoint no-clobber paths so the filesystem outcome is
-    # order-independent, but a single canonical order removes the last orchestration divergence.
-    if not clean:
-        ensure_workflow_artifacts_readme(plan, use_git, installed, skipped)
-    ensure_plans_readmes(plan, use_git, installed, skipped)
-    ensure_docs_readmes(plan, use_git, installed, skipped)
-    ensure_prompts_readmes(plan, use_git, installed, skipped)
-    if not clean and not dry_run and (repo_root / AW_GITIGNORE_PATH).is_file():
-        if _ensure_aw_gitignore(repo_root) and use_git:
-            git_add_optional(repo_root, AW_GITIGNORE_PATH)
-    if not clean:
-        ensure_inbox_readme(plan, use_git, installed, skipped)
-        ensure_quickstarts(plan, use_git, installed, skipped)
-    artifacts = create_setup_artifacts(
-        repo_root,
-        use_git,
-        dry_run=dry_run,
-        plan=plan,
-        installed=installed,
-        skipped=skipped,
-    )
-    if (
-        not clean
-        and not dry_run
-        and target_layout == "aw"
-        and _resolve_records_backend(repo_root) == "companion"
-    ):
-        if ensure_companion_records_ignore(repo_root) and use_git:
-            git_add_optional(repo_root, AW_GITIGNORE_PATH)
+        pruned = prune_stale(
+            plan, body_members, generated_members, use_git, target_layout=target_layout
+        )
+        timestamp = plan.backup_timestamp or allocate_backup_timestamp(plan.repo_root)
+        if clean:
+            agents_status = {
+                resolve_agents_file(plan.repo_root): "skipped (clean-delta)"
+            }
+            backups_ignore_status = "skipped (clean-delta)"
+            untracked_ignore_status = "skipped (clean-delta)"
+        else:
+            agents_status = update_agents_pointer(
+                plan, use_git, timestamp, target_layout=target_layout
+            )
+            backups_ignore_status = ensure_backups_gitignored(plan, use_git)
+            untracked_ignore_status = ensure_untracked_gitignore(plan, use_git)
+        # Canonical step order (D83): README-ensurers BEFORE create_setup_artifacts. This matches the
+        # single-repo run() path; both operate on disjoint no-clobber paths so the filesystem outcome is
+        # order-independent, but a single canonical order removes the last orchestration divergence.
+        if not clean:
+            ensure_workflow_artifacts_readme(plan, use_git, installed, skipped)
+        ensure_plans_readmes(plan, use_git, installed, skipped)
+        ensure_docs_readmes(plan, use_git, installed, skipped)
+        ensure_prompts_readmes(plan, use_git, installed, skipped)
+        if not clean and not dry_run and (repo_root / AW_GITIGNORE_PATH).is_file():
+            if _ensure_aw_gitignore(repo_root) and use_git:
+                git_add_optional(repo_root, AW_GITIGNORE_PATH)
+        if not clean:
+            ensure_inbox_readme(plan, use_git, installed, skipped)
+            ensure_quickstarts(plan, use_git, installed, skipped)
+        artifacts = create_setup_artifacts(
+            repo_root,
+            use_git,
+            dry_run=dry_run,
+            plan=plan,
+            installed=installed,
+            skipped=skipped,
+        )
+        if (
+            not clean
+            and not dry_run
+            and target_layout == "aw"
+            and _resolve_records_backend(repo_root) == "companion"
+        ):
+            if ensure_companion_records_ignore(repo_root) and use_git:
+                git_add_optional(repo_root, AW_GITIGNORE_PATH)
+        _flush_deferred_git_adds(plan.repo_root)
     # wslayout Order 04 (hauwqh), spec kw5y2s Section 6.1: emit the machine-readable layout document
     # + its schema for non-Python consumers. Deliberately INSIDE this shared core rather than in a
     # caller, so `aw install`, `aw setup`, and library callers all get it by construction. Runs AFTER

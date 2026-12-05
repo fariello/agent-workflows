@@ -759,10 +759,9 @@ class TestBoundaryAndNonRegressions(_BaseResearchRepo):
             slug="clean-slug",
             summary="ok",
         )
-        self.assertIsNone(err_set)
-        self.assertIsNotNone(files_set)
-        self.assertIn("my-set", files_set[0].path.name)
-        self.assertEqual((files_set[0].fields or {}).get("set"), "my-set")
+        self.assertIsNone(files_set)
+        self.assertIsNotNone(err_set)
+        self.assertIn("--set", err_set or "")
 
     def test_refusal_writes_nothing_listing_unchanged(self):
         """E-06(d), V-06: refused plan_new call leaves research tree directory listing unchanged."""

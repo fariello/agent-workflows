@@ -161,10 +161,21 @@ class _Scratch:
 
     def install(self, preset: str, companion: Optional[Path] = None) -> None:
         from tests.conformance_matrix import run_cli_inproc
-        from tests.repo_template import copy_installed_template_repo
+        from tests.repo_template import (
+            copy_installed_companion_world,
+            copy_installed_local_only_world,
+            copy_installed_template_repo,
+        )
 
         if preset == PRIV:
             copy_installed_template_repo(self.repo, preset=PRIV)
+            return
+        if preset == LOCAL:
+            copy_installed_local_only_world(self.repo, self.aw_home, preset=LOCAL)
+            return
+        if preset == COMP:
+            self.companion = companion or (self.root / "comp")
+            copy_installed_companion_world(self.repo, self.companion, preset=COMP)
             return
 
         self.init_repo(self.repo)

@@ -41,6 +41,10 @@ def _fixture_env(extra: dict[str, str] | None = None) -> dict[str, str]:
     env = dict(os.environ)
     env["AW_NO_REEXEC"] = "1"
     env["PYTHONPATH"] = str(REPO_ROOT)
+    # Bound dummy 1-test fixture runs to 2 xdist workers instead of 6 on 12-CPU hosts while
+    # still exercising real parallel xdist execution; tests that assert slot/worker math pass
+    # explicit env dicts without calling _fixture_env.
+    env.setdefault("AW_SUITE_SLOTS", "12")
     env.pop("PYTEST_ADDOPTS", None)
     env.pop("PYTEST_CURRENT_TEST", None)
     if extra:

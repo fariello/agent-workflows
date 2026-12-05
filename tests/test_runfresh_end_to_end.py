@@ -258,6 +258,48 @@ else:
 """
 
 
+_RUNFRESH_BASE_TEMPLATE: Path | None = None
+
+
+def _get_runfresh_base_template() -> Path:
+    """Build one per-worker git repo containing ``agent_workflows/`` committed at HEAD.
+
+    Copying this template avoids re-copying and re-hashing ~237 Python files into git
+    for every test method while keeping every fixture a 100% isolated real git repo.
+    """
+    global _RUNFRESH_BASE_TEMPLATE
+    if _RUNFRESH_BASE_TEMPLATE is not None and _RUNFRESH_BASE_TEMPLATE.is_dir():
+        return _RUNFRESH_BASE_TEMPLATE
+
+    import atexit
+
+    tmp_root = Path(tempfile.mkdtemp(prefix="aw_runfresh_tpl_"))
+    atexit.register(shutil.rmtree, str(tmp_root), ignore_errors=True)
+    tpl = tmp_root / "repo"
+    tpl.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=tpl, check=True)
+    subprocess.run(
+        ["git", "config", "user.email", "tester@example.com"], cwd=tpl, check=True
+    )
+    subprocess.run(["git", "config", "user.name", "Tester"], cwd=tpl, check=True)
+    subprocess.run(["git", "config", "commit.gpgsign", "false"], cwd=tpl, check=True)
+    (tpl / ".gitignore").write_text(
+        ".aw/records/runs/\n.aw/state/\n.aw/worktrees/\n__pycache__/\n*.pyc\n",
+        encoding="utf-8",
+    )
+    shutil.copytree(
+        REPO_ROOT / "agent_workflows",
+        tpl / "agent_workflows",
+        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
+    )
+    subprocess.run(["git", "add", "-A"], cwd=tpl, check=True)
+    subprocess.run(
+        ["git", "commit", "-qm", "base toolkit snapshot"], cwd=tpl, check=True
+    )
+    _RUNFRESH_BASE_TEMPLATE = tpl
+    return tpl
+
+
 def make_runfresh_fixture(
     root: Path,
     *,
@@ -268,25 +310,8 @@ def make_runfresh_fixture(
 ) -> tuple[Path, Path, Path, Path]:
     """Create a temporary git repository toolkit checkout holding a runfresh Set."""
     fixture = root.resolve()
-    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=fixture, check=True)
-    subprocess.run(
-        ["git", "config", "user.email", "tester@example.com"], cwd=fixture, check=True
-    )
-    subprocess.run(["git", "config", "user.name", "Tester"], cwd=fixture, check=True)
-    subprocess.run(
-        ["git", "config", "commit.gpgsign", "false"], cwd=fixture, check=True
-    )
-
-    (fixture / ".gitignore").write_text(
-        ".aw/records/runs/\n.aw/state/\n.aw/worktrees/\n__pycache__/\n*.pyc\n",
-        encoding="utf-8",
-    )
-
-    shutil.copytree(
-        REPO_ROOT / "agent_workflows",
-        fixture / "agent_workflows",
-        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
-    )
+    tpl = _get_runfresh_base_template()
+    shutil.copytree(tpl, fixture, symlinks=True, dirs_exist_ok=True)
 
     if (
         mutate_restart_decision
@@ -390,19 +415,10 @@ def make_runfresh_fixture(
         readiness="go",
     )
 
-    env = dict(os.environ)
-    env["PYTHONPATH"] = str(fixture)
-    subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            "import sys; from agent_workflows import coverage_record; "
-            "coverage_record.write(sys.argv[1], verdict=coverage_record.COVERAGE_PASS, commit=False)",
-            str(orch_path),
-        ],
-        cwd=fixture,
-        env=env,
-        check=True,
+    from agent_workflows import coverage_record
+
+    coverage_record.write(
+        str(orch_path), verdict=coverage_record.COVERAGE_PASS, commit=False
     )
 
     fake_host = make_fake_executable(fixture / "fake_agent", _FAKE_HOST_SCRIPT)

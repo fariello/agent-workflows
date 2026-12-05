@@ -162,9 +162,12 @@ def pytest_collection_modifyitems(
             items[:] = core_items
 
     if len(items) > 1:
+        rootpath = getattr(config, "rootpath", Path(config.rootdir))
+        slow_allowlist = _load_slow_allowlist(rootpath)
         long_pole_both: list[pytest.Item] = []
         long_pole_slow: list[pytest.Item] = []
         long_pole_live: list[pytest.Item] = []
+        long_pole_listed: list[pytest.Item] = []
         rest: list[pytest.Item] = []
         for item in items:
             is_slow = item.get_closest_marker("slow") is not None
@@ -175,10 +178,18 @@ def pytest_collection_modifyitems(
                 long_pole_slow.append(item)
             elif is_live:
                 long_pole_live.append(item)
+            elif item.nodeid in slow_allowlist:
+                long_pole_listed.append(item)
             else:
                 rest.append(item)
-        if long_pole_both or long_pole_slow or long_pole_live:
-            items[:] = long_pole_both + long_pole_slow + long_pole_live + rest
+        if long_pole_both or long_pole_slow or long_pole_live or long_pole_listed:
+            items[:] = (
+                long_pole_both
+                + long_pole_slow
+                + long_pole_live
+                + long_pole_listed
+                + rest
+            )
 
 
 _CORE_TEST_DURATIONS: list[tuple[float, str]] = []
