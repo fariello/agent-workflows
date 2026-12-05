@@ -272,6 +272,9 @@ def _build_field_destinations() -> Dict[str, Dict[str, FieldDestination]]:
             "Constrained-by",
             "legacy spec bullet preserved in body",
         ),
+        "Depends on": FieldDestination(
+            "body_section", "Depends on", "legacy spec bullet preserved in body"
+        ),
         "Evidence": FieldDestination(
             "body_section", "Evidence", "legacy spec bullet preserved in body"
         ),
@@ -300,6 +303,9 @@ def _build_field_destinations() -> Dict[str, Dict[str, FieldDestination]]:
         ),
         "Related": FieldDestination(
             "body_section", "Related", "legacy spec bullet preserved in body"
+        ),
+        "Roadmap": FieldDestination(
+            "body_section", "Roadmap", "legacy spec bullet preserved in body"
         ),
         "Sources": FieldDestination(
             "body_section", "Sources", "legacy spec bullet preserved in body"
@@ -657,6 +663,29 @@ def is_historical_ipd(rel_path: str, status: Optional[str] = None) -> bool:
     return False
 
 
+def _parse_legacy_order(raw: Optional[str]) -> Tuple[Optional[int], Optional[str]]:
+    """Parse a legacy Order value such as ``4``, ``4 (hot-path slice)``, or ``(companion)``.
+
+    Returns ``(order_int, annotation_note)``. Raises ``ValueError`` when a non-empty
+    leading token before any parenthetical note is not an integer.
+    """
+    if raw is None:
+        return None, None
+    s = str(raw).strip()
+    if not s:
+        return None, None
+    note: Optional[str] = None
+    head = s
+    if "(" in s:
+        head_part, tail_part = s.split("(", 1)
+        head = head_part.strip()
+        note_str = "(" + tail_part.strip()
+        note = note_str if note_str else None
+    if not head:
+        return None, note
+    return int(head), note
+
+
 def classify_field(
     art_type: str, field_name: str, *, historical_ipd: bool = False
 ) -> Optional[FieldDestination]:
@@ -674,6 +703,12 @@ def classify_field(
             "body_section",
             field_name,
             "historical IPD bullet preserved in body",
+        )
+    if art_type in ("review", "walkthrough", "roadmap"):
+        return FieldDestination(
+            "body_section",
+            field_name,
+            f"legacy {art_type} bullet preserved in body",
         )
     return None
 
@@ -1381,11 +1416,15 @@ def build_record_log(
             s_val = str(val).strip()
             if s_val:
                 try:
-                    fields["order"] = int(s_val)
+                    ord_int, ord_note = _parse_legacy_order(s_val)
                 except ValueError as exc:
                     raise layout_migration.MigrationError(
                         f"Malformed integer Order {val!r} in {rel_path}"
                     ) from exc
+                if ord_int is not None:
+                    fields["order"] = ord_int
+                if ord_note:
+                    body_sections.append(("Order-Note", ord_note))
             continue
         if key in ("Date", "Created", "created"):
             cday, date_note = _parse_legacy_day(str(val))

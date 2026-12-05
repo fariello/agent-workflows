@@ -427,7 +427,7 @@ def build_field_census(
                     )
             elif k == "Order" and v.strip():
                 try:
-                    int(v.strip())
+                    m0001_convert._parse_legacy_order(v)
                 except ValueError:
                     refusals.append(
                         {
@@ -928,10 +928,16 @@ def verify_round_trip(
                     )
             elif key in ("Order", "order"):
                 s_val = str(val).strip()
-                if s_val and state.fields.get("order") != int(s_val):
-                    errors.append(
-                        f"Field 'order' mismatch for {rel_path}: {state.fields.get('order')!r} != {int(s_val)!r}"
-                    )
+                if s_val:
+                    ord_int, ord_note = m0001_convert._parse_legacy_order(s_val)
+                    if ord_int is not None and state.fields.get("order") != ord_int:
+                        errors.append(
+                            f"Field 'order' mismatch for {rel_path}: {state.fields.get('order')!r} != {ord_int!r}"
+                        )
+                    if ord_note and ord_note not in rewritten_text:
+                        errors.append(
+                            f"Order annotation note missing verbatim value in {rel_path}"
+                        )
             elif key in ("Date", "Created", "created"):
                 cday, date_note = m0001_convert._parse_legacy_day(str(val))
                 if cday and state.fields.get("created_day") != cday:

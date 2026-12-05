@@ -326,14 +326,17 @@ def _parse_terse_set(raw_set: Optional[str]) -> Optional[str]:
 
 
 def _parse_order_int(raw_order: Optional[str], rel_path: str) -> Optional[int]:
-    """Parse an integer ``Order`` field value, raising RenameRefusalError if malformed."""
+    """Parse an integer ``Order`` field value (stripping optional parenthetical notes)."""
     if raw_order is None:
         return None
     cleaned = raw_order.strip()
     if not cleaned:
         return None
+    head = cleaned.split("(", 1)[0].strip() if "(" in cleaned else cleaned
+    if not head:
+        return None
     try:
-        return int(cleaned)
+        return int(head)
     except ValueError as exc:
         raise RenameRefusalError(
             f"Refused: {rel_path} declares non-integer Order {raw_order!r}"

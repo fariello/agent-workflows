@@ -838,3 +838,92 @@ def test_mismatched_filename_and_body_id_resolves_offline_description(
     assert len(meta_files) == 1
     cp_fields = _read_jsonl(meta_files[0])[0]["fields"]
     assert cp_fields["short_description"] == "Anonymous Evaluation System"
+
+
+def test_legacy_narrative_headers_and_annotated_order_preserve_verbatim(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Narrative review/walkthrough/roadmap bullets, spec Roadmap/Depends on, and annotated Order migrate cleanly."""
+    from agent_workflows.migrations import m0001_describe
+
+    repo = _init_git_repo(tmp_path, monkeypatch, name="legacy_narrative_order")
+    rec = repo / ".aw" / "records"
+    (rec / "plans" / "executed").mkdir(parents=True)
+    (rec / "specs" / "approved").mkdir(parents=True)
+    (rec / "roadmaps").mkdir(parents=True)
+    (rec / "walkthroughs").mkdir(parents=True)
+    (rec / "reviews").mkdir(parents=True)
+
+    (rec / "plans" / "executed" / "20260725-0048-01-companion-plan.ipd.md").write_text(
+        "# Companion Plan\n\n"
+        "- Status: executed\n"
+        "- Set: demo\n"
+        "- Order: (assessment companion to Phase 4)\n\n"
+        "## Goal\nBody.\n",
+        encoding="utf-8",
+    )
+    (rec / "plans" / "executed" / "20260805-2056-04-slice-plan.ipd.md").write_text(
+        "# Slice Plan\n\n"
+        "- Status: executed\n"
+        "- Set: demo\n"
+        "- Order: 4 (hot-path domain slice)\n\n"
+        "## Goal\nBody.\n",
+        encoding="utf-8",
+    )
+    (
+        rec / "specs" / "approved" / "20261103-sp1001-01-sp1001-pipeline.spec.md"
+    ).write_text(
+        "# Pipeline Spec\n\n"
+        "- Id: sp1001\n"
+        "- Status: approved\n"
+        "- Roadmap: rm1001\n"
+        "- Depends on: prior-work\n\n"
+        "## Scope\nBody.\n",
+        encoding="utf-8",
+    )
+    (rec / "roadmaps" / "20261103-rm1001-01-rm1001-program.roadmap.md").write_text(
+        "# Program Roadmap\n\n"
+        "- Id: rm1001\n"
+        "- Owner: Maintainer\n"
+        "- Authorization: Approved\n\n"
+        "## Milestones\nBody.\n",
+        encoding="utf-8",
+    )
+    (rec / "walkthroughs" / "20261106-demo-01-wt1001-walkthrough.md").write_text(
+        "# Walkthrough\n\n"
+        "- Id: wt1001\n"
+        "- Prompt: handoff prompt\n"
+        "- Reconciliation record: rec-01\n\n"
+        "## Notes\nBody.\n",
+        encoding="utf-8",
+    )
+    (rec / "reviews" / "20261103-sp1001-01-sp1001-pipeline.review.md").write_text(
+        "# Review\n\n"
+        "- Subject-Id: sp1001\n"
+        "- Subject-Type: spec\n"
+        "- Verdict: PASS\n"
+        "- Base: main\n"
+        "- Mode: thorough\n\n"
+        "## Findings\nNone.\n",
+        encoding="utf-8",
+    )
+    _commit_all(repo, "seed legacy narrative headers and annotated orders")
+
+    describer = m0001_describe.Describer(fallback="title")
+    applied = m0001_metadata_v2.run(
+        repo,
+        apply=True,
+        force=True,
+        commit=False,
+        describer=describer,
+        no_leak_gate=True,
+    )
+    assert applied["status"] == "applied"
+    slice_files = list((rec / "plans" / "executed").glob("*slice-plan.ipd.md"))
+    assert len(slice_files) == 1
+    assert "(hot-path domain slice)" in slice_files[0].read_text(encoding="utf-8")
+    comp_files = list((rec / "plans" / "executed").glob("*companion-plan.ipd.md"))
+    assert len(comp_files) == 1
+    assert "(assessment companion to Phase 4)" in comp_files[0].read_text(
+        encoding="utf-8"
+    )
