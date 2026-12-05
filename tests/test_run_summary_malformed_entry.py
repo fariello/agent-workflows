@@ -84,7 +84,7 @@ def _extract_body_rows(rendered: str) -> list[list[str]]:
             parts = parts[1:-1]
         if not parts:
             continue
-        if parts[0] == "Run" and "Pos" in parts and "ID6" in parts:
+        if parts[0] == "Run" and "Pos" in parts and "ID" in parts:
             in_table = True
             continue
         if in_table:

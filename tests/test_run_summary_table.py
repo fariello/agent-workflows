@@ -285,7 +285,7 @@ class RunSummaryTableRenderingTests(TestCase):
         self.assertIn("Date", table_full)
         self.assertIn("SetID", table_full)
         self.assertIn("N", table_full)
-        self.assertIn("ID6", table_full)
+        self.assertIn("ID", table_full)
         self.assertIn("Action", table_full)
         self.assertIn("Attempts", table_full)
         self.assertIn("Elapsed", table_full)
@@ -303,7 +303,7 @@ class RunSummaryTableRenderingTests(TestCase):
         self.assertIn("Date", table_short)
         self.assertIn("SetID", table_short)
         self.assertIn("N", table_short)
-        self.assertIn("ID6", table_short)
+        self.assertIn("ID", table_short)
         self.assertIn("Action", table_short)
         self.assertIn("Verified", table_short)
         self.assertIn("Issue", table_short)
@@ -1357,7 +1357,7 @@ def test_the_item_table_gains_NO_column() -> None:
     expected = [
         "Run",
         "Pos",
-        "ID6",
+        "ID",
         "Set",
         "Action",
         "Status",

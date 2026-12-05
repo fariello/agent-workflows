@@ -83,7 +83,7 @@ class AttentionPriorityBlockerTests(unittest.TestCase):
     def test_table_header_present_colored(self):
         out = self._colored([_item(".aw/records/backlog/open/a.backlog.md")])
         self.assertIn(
-            "Status   Type     Blocks Priority Readiness OQs Exec Valid Date     SetID N  ID6    Deps",
+            "Status   Type     Blocks Priority Readiness OQs Exec Valid Date     SetID N  ID     Deps",
             out,
         )
         self.assertIn("Deps", out)

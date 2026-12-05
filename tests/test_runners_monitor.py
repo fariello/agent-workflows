@@ -311,7 +311,8 @@ def test_render_runner_table_with_data(tmp_path: Path) -> None:
     assert "RUN ID" in table
     assert "STEP" in table
     assert "SETID" in table
-    assert "ID6" in table
+    assert "ID" in table
+    assert "ID6" not in table
     assert "ACTION" in table
     assert "%CPU" in table
     assert "TIME" in table

@@ -389,7 +389,7 @@ class RunViewerTests(TestCase):
         self.assertIn("Date", formatted_short)
         self.assertIn("SetID", formatted_short)
         self.assertIn("N", formatted_short)
-        self.assertIn("ID6", formatted_short)
+        self.assertIn("ID", formatted_short)
         self.assertIn("Action", formatted_short)
         self.assertIn("Verified", formatted_short)
         self.assertNotIn("Attempts", formatted_short)

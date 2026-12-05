@@ -789,7 +789,7 @@ class AttentionTableFormattingAndSortingTests(unittest.TestCase):
         lines = [line for line in stripped.splitlines() if line.strip()]
         self.assertEqual(
             lines[0],
-            "  Status   Type     Blocks Priority Readiness OQs Exec Valid Date     SetID       N  ID6    Deps",
+            "  Status   Type     Blocks Priority Readiness OQs Exec Valid Date     SetID       N  ID     Deps",
         )
         self.assertEqual(
             lines[1],
@@ -852,7 +852,7 @@ class AttentionTableFormattingAndSortingTests(unittest.TestCase):
         lines_oq = [line for line in out_oq.splitlines() if line.strip()]
         self.assertEqual(
             lines_oq[0],
-            "  Status   Type     Blocks Priority Readiness OQs Exec Valid Date     SetID N  ID6    Deps",
+            "  Status   Type     Blocks Priority Readiness OQs Exec Valid Date     SetID N  ID     Deps",
         )
         self.assertIn(
             "◔ to-revie plan          - -        -         2/3    -     - -        p     -  1      -",

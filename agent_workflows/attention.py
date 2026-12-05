@@ -5501,7 +5501,7 @@ def render_table(
     date_hdr = "Date".ljust(8)
     set_hdr = col_title.ljust(set_w)
     num_hdr = "N".ljust(num_w)
-    id6_hdr = "ID6".ljust(id6_w)
+    id6_hdr = "ID".ljust(id6_w)
 
     if runs_mode:
         run_hdr = "  " + "Run".ljust(14)

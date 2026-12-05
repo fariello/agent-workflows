@@ -470,7 +470,7 @@ def render_runner_table(
     lines: list[str] = []
     header = (
         f"{'PID':<8} {'RUN ID':<28} {'STEP':<7} {'SETID':<12} "
-        f"{'ID6':<{id6_w}} {'ACTION':<9} {cpu_hdr} {'TIME':>8} {'RAM':>7}  {'CURRENT ACTIVITY'}"
+        f"{'ID':<{id6_w}} {'ACTION':<9} {cpu_hdr} {'TIME':>8} {'RAM':>7}  {'CURRENT ACTIVITY'}"
     )
     lines.append(f"{bold}{header}{r}")
     raw_sep_len = len(pwatch.strip_ansi(header)) + 20

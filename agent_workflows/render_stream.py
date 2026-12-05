@@ -5347,7 +5347,7 @@ def render_run_summary_table(
     headers = [
         "Run",
         "Pos",
-        "ID6",
+        "ID",
         "Set",
         "Action",
         "Status",
