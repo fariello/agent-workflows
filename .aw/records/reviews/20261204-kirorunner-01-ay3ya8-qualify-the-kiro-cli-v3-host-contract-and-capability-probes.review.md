@@ -111,3 +111,43 @@ subject_type: ipd
 | D-2 | Should `ay3ya8` add `"kiro"` to `agent_workflows/host_cmd.py::DEFAULT_HOSTS`? | No; keep `DEFAULT_HOSTS` unchanged until `gct15n` E-04 registers `kiro_runipd`, while ensuring explicit `aw host capabilities kiro` and `aw host probe kiro` report Kiro truthfully | Add `"kiro"` to `DEFAULT_HOSTS` in `ay3ya8` (contradicts `host_cmd.py` invariant and overlaps `gct15n`) | `agent_workflows/host_cmd.py::DEFAULT_HOSTS` (34-37); `gct15n` E-04; `tests/test_host_capability_extension.py` (726-730) | yes |
 | D-3 | Where should the shared fake Kiro CLI fixture for `ay3ya8` and `j3qvfz` live? | `tests/fake_kiro_cli.py`, exposing configurable V3/V2/stream/resume/error/sandbox modes | Keep a private inline fixture inside one test file (hinders `j3qvfz` reuse) | `wt8vnk` `## Cross-IPD validation`; `j3qvfz` E-05; `GUIDING_PRINCIPLES.md` P8 | yes |
 | D-4 | How should `ay3ya8` prevent `aw host capabilities kiro` from reporting `ALLOWED execute` for unqualified Kiro without breaking existing runner hosts? | Add a fail-closed Kiro V3 qualification check in `host_sandbox_profile.py` (syncing `CONTRACT_FIELDS` for any added field) that refuses `execute` for unqualified `kiro` with `RUN-HOST-CAPABILITY` while leaving `opencode`, `antigravity`, and `scripted` unchanged | Require a Kiro-only capability globally on `ACTION_EXECUTE` (breaks existing host tests) or leave `ALLOWED execute` on unqualified `kiro` (violates `pplqzh` AC-01) | `agent_workflows/host_sandbox_profile.py::ACTION_CAPABILITY_REQUIREMENTS` (2173-2207); `tests/test_hostcapgate_execute_requirement.py`; `tests/test_host_sandbox_profile.py::CONTRACT_FIELDS` (46-62); spec `pplqzh` R-01 and AC-01 | yes |
+
+## Round 2
+
+### Proofreading
+
+#### Changes
+
+| Location | Old text summary | New text summary | Reason |
+|---|---|---|---|
+| `E-04`, `V-04`, `## Proposed changes`, `## Spec / documentation sync` | left `pplqzh` update timing and offline-vs-live V3 scope conditioned on `OQ-03` | locks in Option 1 (execute after `pplqzh` is approved; amend `pplqzh` offline with probe contract, local V2.21.0 refusal, and operator live-probe recipe; keep live dispatch gated on operator V3 probe) | Maintainer ruling on `OQ-03` (2026-12-05, Option 1) |
+| `## Open questions` `OQ-02`, `OQ-03` | `Status: open` | `Status: resolved`, preserving `Blocking: yes` and appending verbatim `RESOLVED 2026-12-05 by the user via /askme: ... No reason was given.` | Maintainer answers recorded per `askme.md` |
+| `## Scope check`, `## Approval and execution gate` | noted placeholder `scope_paths` and open `OQ-02`/`OQ-03` | lists declared concrete `scope_paths` (10 paths recorded in `.aw/records/meta/ay3ya8.jsonl`) and `item_dependencies: state:spec:approved:pplqzh` | Maintainer rulings on `OQ-02` and `OQ-03` |
+
+#### Issues
+
+| ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
+|---|---|---|---|---|---|
+| (none) | | | | | |
+
+### Step S5
+
+- Checked: maintainer answers to `02-ay3ya8-a1-pplqzh-order-and-live-v3-scope` (Option 1) and `02-ay3ya8-a1-scope-paths-placeholder-in-meta` (Option 1) received on 2026-12-05.
+- Recorded both resolutions in `OQ-02` and `OQ-03` (preserving `Blocking: yes`), set `item_dependencies` to `state:spec:approved:pplqzh` via `aw ipd dependencies set`, populated concrete `scope_paths` (10 paths) via `agent_workflows.artifact_meta.append`, and closed `F-01` and `F-02` as `FIXED` in this round. No open questions remain.
+
+### Pass 2
+
+- Re-read revised `ay3ya8` in full. Verified `aw ipd lint --phase author --agent` and `aw ipd lint --phase review-finalize --agent` exit 0 (`clean`, 0 findings), `aw ipd lint --phase pre-execution` clears `IPD-M106` (reporting only `IPD-S404` for pre-approval status), `check_engine.stale_record_scope_paths` reports `[]`, `check_engine.evaluate_review_finding_escalation` reports `[]`, and `aw check meta` is clean.
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| F-01 | BLOCKER | IN-SCOPE | Executability (`IPD-M106`) | `.aw/records/meta/ay3ya8.jsonl`; `OQ-02` resolved 2026-12-05 | Metadata `scope_paths` was the scaffold placeholder (`IPD-M106`) | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Resolved per maintainer answer to `OQ-02` (2026-12-05, Option 1): recorded 10 concrete repo-relative `scope_paths` via `artifact_meta.append`; `IPD-M106` cleared. |
+| F-02 | BLOCKER | IN-SCOPE | Lifecycle & Feasibility | `ay3ya8` E-04, V-04, Gate; `OQ-03` resolved 2026-12-05; `.aw/records/meta/ay3ya8.jsonl` (`state:spec:approved:pplqzh`) | Circular `pplqzh` approval gate and offline-vs-live V3 qualification conflict | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Resolved per maintainer answer to `OQ-03` (2026-12-05, Option 1): set `item_dependencies: state:spec:approved:pplqzh` via `aw ipd dependencies set`, scoped E-04/V-04 to offline probe harness + local V2.21.0 refusal + amending approved `pplqzh` with the operator live-probe recipe, keeping live dispatch gated on an operator-run V3 probe. |
+
+### Decisions
+
+| ID | Question | Chosen | Alternatives considered | Basis | Reversible |
+| --- | --- | --- | --- | --- | --- |
+| D-5 | Which path pattern should `ay3ya8`'s `scope_paths` use for spec `pplqzh` while `pplqzh` is still in `to-review/` and will move to `approved/` before execution? | `.aw/records/specs/*/20261204-pplqzh-01-pplqzh-kiro-cli-v3-runner.spec.md` | `.aw/records/specs/approved/...` (flagged immediately as `StaleScopePath(classification='moved')` by `check_engine.stale_record_scope_paths` while `pplqzh` is in `to-review/`) | `agent_workflows/ipd_schema.py::parse_scope_paths`; `agent_workflows/check_engine.py::stale_record_scope_paths` | yes |

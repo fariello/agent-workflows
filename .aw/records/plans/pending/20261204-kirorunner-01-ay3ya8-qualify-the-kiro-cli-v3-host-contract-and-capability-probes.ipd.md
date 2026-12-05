@@ -1,6 +1,6 @@
 ---
 id: ay3ya8
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/ay3ya8.jsonl; use `aw show ay3ya8`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Qualify the Kiro CLI V3 host contract and capability probes
@@ -19,9 +19,9 @@ Establish the Kiro CLI (command-line interface) V3 host contract that the queue 
   - Depends on: E-02
   - Expected outcome: Behavioral tests (conforming to `GUIDING_PRINCIPLES.md` P16, with no source-text or AST pins) prove the Kiro qualification probe observes canonical probe argv, records versioned TTL-bounded evidence, redacts secrets, and refuses V2, missing, or incomplete contracts offline.
   - Execution state: pending
-- [ ] E-04 Synchronize spec `pplqzh` (`Spec: Kiro CLI V3 runner host`, `.aw/records/specs/to-review/20261204-pplqzh-01-pplqzh-kiro-cli-v3-runner.spec.md`) with the qualification probe contract, supported-version capability-floor decision, authentication and `KIRO_HOME` policy, capability definitions, and observed qualification evidence according to the maintainer's resolution of `OQ-03` (`pplqzh` R-01, `pplqzh` R-04, `pplqzh` R-05).
+- [ ] E-04 Amend approved spec `pplqzh` (`Spec: Kiro CLI V3 runner host`, `.aw/records/specs/*/20261204-pplqzh-01-pplqzh-kiro-cli-v3-runner.spec.md`) with the implemented qualification probe contract, supported-version capability-floor decision, authentication and `KIRO_HOME` fail-closed policy, capability vocabulary, observed local `kiro-cli 2.21.0` refusal evidence, and exact operator live-probe recipe (`pplqzh` R-01, `pplqzh` R-04, `pplqzh` R-05). Keep live Kiro dispatch gated as `unverified`/refused until a separately authorized operator runs the live probe against a real Kiro CLI V3 installation.
   - Depends on: E-03
-  - Expected outcome: Spec `pplqzh` accurately records the V3-only boundary, capability vocabulary, authentication/sandbox fail-closed rules, and the exact qualification evidence established by this plan (without overclaiming unexecuted live V3 results) before Kiro execution code (`j3qvfz`) is approved.
+  - Expected outcome: Approved spec `pplqzh` accurately records the V3-only boundary, capability vocabulary, authentication/sandbox fail-closed rules, observed local V2.21.0 refusal, and operator live-probe recipe (without overclaiming unexecuted live V3 results) before Kiro execution code (`j3qvfz`) is approved.
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
@@ -52,7 +52,7 @@ flowchart TD
 2. In `.aw/system/workflows/conformance/tools/host_matrix.json` and `agent_workflows/host_adapters.py`, replace Kiro's unproven `--dir {target_repo}` template with the V3 subprocess-`cwd` command while preserving required matrix keys and keeping Kiro `unverified` in `build_host_adapter` until promoted by current evidence.
 3. In `agent_workflows/host_sandbox_profile.py` and `agent_workflows/host_cmd.py`, surface Kiro's V3 qualification status fail-closed so `aw host capabilities kiro` reports unqualified/V2 Kiro as unsupported/unverified and refuses `execute` for unqualified `kiro` with `RUN-HOST-CAPABILITY` while preserving `DEFAULT_HOSTS` and all existing `opencode`/`antigravity`/`scripted` verdicts.
 4. Add reusable fake-CLI fixture `tests/fake_kiro_cli.py` and behavioral tests `tests/test_kiro_capability_probes.py` (plus `tests/test_host_sandbox_profile.py::CONTRACT_FIELDS` sync if needed) covering positive V3 qualification, V2 refusal, incomplete contract refusal, terminal error classification, `KIRO_HOME` isolation, and secret redaction offline.
-5. Update spec `pplqzh` in accordance with the resolution of `OQ-03` so the spec matches the implemented capability vocabulary, fail-closed policy, and observed qualification evidence.
+5. Amend approved spec `pplqzh` with the implemented capability vocabulary, fail-closed authentication and sandbox policy, observed local `kiro-cli 2.21.0` refusal evidence, and the exact operator live-probe recipe, keeping live Kiro dispatch refused until a separately authorized operator runs the live V3 probe.
 
 ## Deferred / out of scope (with reason)
 
@@ -66,7 +66,7 @@ flowchart TD
 ## Scope check
 
 - Over-scope: no production queue-driver (`kiro_runipd.py`), no runner-profile registration, no `host_cmd.DEFAULT_HOSTS` change.
-- Under-scope: none after adding `KIRO_HOME`/redaction/`shell=False` guardrails, reusable `tests/fake_kiro_cli.py`, `CONTRACT_FIELDS` sync, and unqualified-Kiro `execute` refusal; note metadata `scope_paths` still carries a scaffold placeholder tracked in `OQ-02`.
+- Under-scope: none after adding `KIRO_HOME`/redaction/`shell=False` guardrails, reusable `tests/fake_kiro_cli.py`, `CONTRACT_FIELDS` sync, unqualified-Kiro `execute` refusal, concrete `scope_paths`, and `state:spec:approved:pplqzh`.
 
 ## Required tests / validation
 
@@ -76,7 +76,7 @@ flowchart TD
 
 ## Spec / documentation sync
 
-Update spec `pplqzh` (`Spec: Kiro CLI V3 runner host`) in the same change per `OQ-03` because this child defines the qualification contract and capability vocabulary. Do NOT update `docs/host-adapters.md` to advertise Kiro support until a current, separately authorized live V3 probe promotes Kiro in the registry (`docs/host-adapters.md` renders support dynamically from `HostCapabilityRegistry`).
+Amend approved spec `pplqzh` (`Spec: Kiro CLI V3 runner host`) in the same change because this child defines the qualification probe contract, capability vocabulary, observed local `kiro-cli 2.21.0` refusal, and operator live-probe recipe. Do NOT update `docs/host-adapters.md` to advertise Kiro support until a current, separately authorized live V3 probe promotes Kiro in the registry (`docs/host-adapters.md` renders support dynamically from `HostCapabilityRegistry`).
 
 ## Open questions
 
@@ -90,18 +90,18 @@ Update spec `pplqzh` (`Spec: Kiro CLI V3 runner host`) in the same change per `O
 ### OQ-02: How should concrete `scope_paths` be recorded in `ay3ya8`'s metadata log before approval?
 
 - Blocking: yes
-- Status: open
+- Status: resolved
 - Owner: maintainer
 - Finding: F-01
-- Resolution or deferral rationale: `.aw/records/meta/ay3ya8.jsonl` (seq 1) still carries `scope_paths: "TODO (comma-separated repo-relative paths or pathspecs)"`, which triggers blocking error `IPD-M106` at `aw ipd lint --phase pre-execution` and on `approved` status (all five plans in Set `kirorunner` carry this placeholder). No `aw` CLI verb currently updates `scope_paths` on an existing metadata-v2 plan and reviewers must not hand-edit metadata logs. Intended repo-relative paths for `ay3ya8`: `agent_workflows/host_capability_registry.py`, `agent_workflows/host_sandbox_profile.py`, `agent_workflows/host_adapters.py`, `agent_workflows/host_cmd.py`, `.aw/system/workflows/conformance/tools/host_matrix.json`, `tests/fake_kiro_cli.py`, `tests/test_kiro_capability_probes.py`, `tests/test_host_sandbox_profile.py`, `.aw/records/specs/to-review/20261204-pplqzh-01-pplqzh-kiro-cli-v3-runner.spec.md` (or its current status path once transitioned). Recommended answer: populate concrete `scope_paths` via a sanctioned `artifact_meta.append` migration or add a CLI setter before approving `kirorunner` (recommendation strength: strong).
+- Resolution or deferral rationale: `.aw/records/meta/ay3ya8.jsonl` (seq 1) still carries `scope_paths: "TODO (comma-separated repo-relative paths or pathspecs)"`, which triggers blocking error `IPD-M106` at `aw ipd lint --phase pre-execution` and on `approved` status (all five plans in Set `kirorunner` carry this placeholder). No `aw` CLI verb currently updates `scope_paths` on an existing metadata-v2 plan and reviewers must not hand-edit metadata logs. Intended repo-relative paths for `ay3ya8`: `agent_workflows/host_capability_registry.py`, `agent_workflows/host_sandbox_profile.py`, `agent_workflows/host_adapters.py`, `agent_workflows/host_cmd.py`, `.aw/system/workflows/conformance/tools/host_matrix.json`, `tests/fake_kiro_cli.py`, `tests/test_kiro_capability_probes.py`, `tests/test_host_sandbox_profile.py`, `.aw/records/specs/to-review/20261204-pplqzh-01-pplqzh-kiro-cli-v3-runner.spec.md` (or its current status path once transitioned). Recommended answer: populate concrete `scope_paths` via a sanctioned `artifact_meta.append` migration or add a CLI setter before approving `kirorunner` (recommendation strength: strong). RESOLVED 2026-12-05 by the user via /askme: Option 1 (Populate concrete scope_paths via a sanctioned artifact_meta update before approval). No reason was given.
 
 ### OQ-03: Does `ay3ya8` execute before or after spec `pplqzh` is approved, and does it require a live Kiro CLI V3 binary or offline fake-CLI qualification only?
 
 - Blocking: yes
-- Status: open
+- Status: resolved
 - Owner: maintainer
 - Finding: F-02
-- Resolution or deferral rationale: E-04 instructs the executor to "Complete and review spec `pplqzh` with the qualification evidence, supported-version decision, authentication policy, and capability definitions", while the Approval and execution gate requires "Execute only after `pplqzh` is approved" (and `item_dependencies` is currently `none`, while `pplqzh` is `to-review`). Additionally, local `kiro-cli` is version `2.21.0` and E-03 forbids paid host calls, whereas `ne7vef` Limitations and `j3qvfz` OQ-01 expect `ay3ya8` to prove live V3 stream, sandbox, and `KIRO_HOME`/`KIRO_API_KEY` authentication behavior. Recommended answer: review and approve `pplqzh` first (adding `state:spec:approved:pplqzh` to `ay3ya8` `item_dependencies`), scope `ay3ya8` to offline probe-harness implementation, fake-CLI qualification tests, observed local V2.21.0 refusal, and amending `pplqzh` with the probe contract and operator live-probe recipe, keeping live Kiro dispatch gated on a separate operator-run V3 probe (recommendation strength: strong).
+- Resolution or deferral rationale: E-04 instructs the executor to "Complete and review spec `pplqzh` with the qualification evidence, supported-version decision, authentication policy, and capability definitions", while the Approval and execution gate requires "Execute only after `pplqzh` is approved" (and `item_dependencies` is currently `none`, while `pplqzh` is `to-review`). Additionally, local `kiro-cli` is version `2.21.0` and E-03 forbids paid host calls, whereas `ne7vef` Limitations and `j3qvfz` OQ-01 expect `ay3ya8` to prove live V3 stream, sandbox, and `KIRO_HOME`/`KIRO_API_KEY` authentication behavior. Recommended answer: review and approve `pplqzh` first (adding `state:spec:approved:pplqzh` to `ay3ya8` `item_dependencies`), scope `ay3ya8` to offline probe-harness implementation, fake-CLI qualification tests, observed local V2.21.0 refusal, and amending `pplqzh` with the probe contract and operator live-probe recipe, keeping live Kiro dispatch gated on a separate operator-run V3 probe (recommendation strength: strong). RESOLVED 2026-12-05 by the user via /askme: Option 1 (Approve spec pplqzh first; keep plan ay3ya8 offline and gate live V3 on an operator probe). No reason was given.
 
 ## Validation and cross-check (verify before reporting done)
 - [ ] V-02 validates E-02
@@ -113,7 +113,7 @@ Update spec `pplqzh` (`Spec: Kiro CLI V3 runner host`) in the same change per `O
   - Observed evidence:
   - Result: pending
 - [ ] V-04 validates E-04
-  - Required evidence: Paste the actual `git diff` summary for spec `pplqzh`, `aw show pplqzh`, `aw specs check` output, and `aw check all --agent` output confirming spec `pplqzh` records the V3-only boundary, capability definitions, authentication/`KIRO_HOME` policy, and observed qualification evidence (per the resolved `OQ-03` scope) with zero check errors.
+  - Required evidence: Paste the actual `git diff` summary for approved spec `pplqzh`, `aw show pplqzh`, `aw specs check` output, and `aw check all --agent` output confirming spec `pplqzh` records the V3-only boundary, capability vocabulary, authentication/`KIRO_HOME` fail-closed policy, observed local `kiro-cli 2.21.0` refusal evidence, and exact operator live-probe recipe (with live Kiro dispatch gated on a separate operator-run V3 probe) with zero check errors.
   - Observed evidence:
   - Result: pending
 
@@ -123,4 +123,4 @@ Update spec `pplqzh` (`Spec: Kiro CLI V3 runner host`) in the same change per `O
 - Size assessment: standard
 - Cohesion rationale: This child owns Kiro V3 qualification probes, reusable fake-CLI fixture tests, and spec synchronization only.
 
-Execute only after human approval and after blocking questions `OQ-02` (concrete `scope_paths` recorded in `.aw/records/meta/ay3ya8.jsonl` to clear `IPD-M106`) and `OQ-03` (`pplqzh` approval sequence and offline-vs-live V3 qualification boundary) are resolved. Scope fence (intended repo-relative paths): `agent_workflows/host_capability_registry.py`, `agent_workflows/host_sandbox_profile.py`, `agent_workflows/host_adapters.py`, `agent_workflows/host_cmd.py`, `.aw/system/workflows/conformance/tools/host_matrix.json`, `tests/fake_kiro_cli.py`, `tests/test_kiro_capability_probes.py`, `tests/test_host_sandbox_profile.py`, and spec `pplqzh`; do not expand scope casually, and justify any required edit outside the declared paths with `--scope-reason` at finalize. Hard-MUST honesty rule: paste the actual runner output for every test and validation command in `V-02`..`V-04`; never claim test or check success you did not run. Commit only this plan's scoped changes with `aw commit ay3ya8 -- <paths>`. Do not push. Outside a managed runner lane, finalize only through `aw ipd finalize ay3ya8 --actor <agent/model> --message <summary> --apply` after every validation item passes.
+Execute only after human approval and after spec `pplqzh` reaches `approved` (`item_dependencies: state:spec:approved:pplqzh`, per resolved `OQ-03`). All open questions (`OQ-01`..`OQ-03`) are resolved. Scope fence (declared in `.aw/records/meta/ay3ya8.jsonl`): `agent_workflows/host_capability_registry.py`, `agent_workflows/host_sandbox_profile.py`, `agent_workflows/host_adapters.py`, `agent_workflows/host_cmd.py`, `.aw/system/workflows/conformance/tools/host_matrix.json`, `tests/fake_kiro_cli.py`, `tests/test_kiro_capability_probes.py`, `tests/test_host_sandbox_profile.py`, `.aw/records/specs/*/20261204-pplqzh-01-pplqzh-kiro-cli-v3-runner.spec.md`, and `.aw/records/plans/pending/20261204-kirorunner-01-ay3ya8-qualify-the-kiro-cli-v3-host-contract-and-capability-probes.ipd.md`; do not expand scope casually, and justify any required edit outside the declared paths with `--scope-reason` at finalize. Hard-MUST honesty rule: paste the actual runner output for every test and validation command in `V-02`..`V-04`; never claim test or check success you did not run. Commit only this plan's scoped changes with `aw commit ay3ya8 -- <paths>`. Do not push. Outside a managed runner lane, finalize only through `aw ipd finalize ay3ya8 --actor <agent/model> --message <summary> --apply` after every validation item passes.
