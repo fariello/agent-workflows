@@ -36,28 +36,38 @@ from agent_workflows import (
 )
 from agent_workflows.runners import agy as agy_runner
 from agent_workflows.runners import oc as oc_runner
+from tests.support import clean_git_env, make_fake_executable
 
 
 def _init_git_repo(tmp_path: Path, name: str = "repo") -> Path:
     repo = tmp_path / name
     repo.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+    env = clean_git_env()
+    subprocess.run(["git", "init", "-q"], cwd=repo, env=env, check=True)
     subprocess.run(
-        ["git", "config", "user.email", "test@example.com"], cwd=repo, check=True
+        ["git", "config", "user.email", "test@example.com"],
+        cwd=repo,
+        env=env,
+        check=True,
     )
-    subprocess.run(["git", "config", "user.name", "Test User"], cwd=repo, check=True)
+    subprocess.run(
+        ["git", "config", "user.name", "Test User"], cwd=repo, env=env, check=True
+    )
+    subprocess.run(
+        ["git", "config", "core.autocrlf", "false"], cwd=repo, env=env, check=True
+    )
     (repo / ".aw" / "records" / "runs").mkdir(parents=True, exist_ok=True)
     (repo / ".aw" / "records" / "plans" / "pending").mkdir(parents=True, exist_ok=True)
     (repo / "README.md").write_text("# test repo\n", encoding="utf-8")
-    subprocess.run(["git", "add", "README.md"], cwd=repo, check=True)
-    subprocess.run(["git", "commit", "-q", "-m", "initial"], cwd=repo, check=True)
+    subprocess.run(["git", "add", "README.md"], cwd=repo, env=env, check=True)
+    subprocess.run(
+        ["git", "commit", "-q", "-m", "initial"], cwd=repo, env=env, check=True
+    )
     return repo
 
 
 def _write_executable(path: Path, body: str) -> Path:
-    path.write_text(body, encoding="utf-8")
-    path.chmod(0o755)
-    return path
+    return make_fake_executable(path, body)
 
 
 def _make_fake_agy_script(
@@ -131,7 +141,7 @@ class TestAddDirCapabilities:
         dir_a.mkdir()
         dir_b.mkdir()
         symlink_a = tmp_path / "link_a"
-        symlink_a.symlink_to(dir_a)
+        symlink_a.symlink_to(dir_a, target_is_directory=True)
 
         assert runner_shared.normalize_add_dirs(None) == []
         assert runner_shared.normalize_add_dirs([]) == []
