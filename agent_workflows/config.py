@@ -1435,6 +1435,12 @@ KNOWN_FEATURE_CUTOVERS: Dict[str, str] = {
     # `IPD-M113` made `Readiness` required (the newest of the required fields and headings). A pending
     # plan dated before this repo's boundary gets the reduced legacy check in `ipd_lint.lint_file`.
     "ipd_plan_format": "2026-10-08",
+    # artifact-ids `ffuujj` E-02 / spec `2aqq1c` R2.6. Registered per the block comment above:
+    # the value here is the FEATURE INTRODUCTION date, never the enforcement boundary;
+    # `sync_cutovers_on_install` stamps the per-repo boundary into `.aw/config/project.json`
+    # under `cutovers.mnemonic_setid`, and `resolve_cutover_date(repo_root, "mnemonic_setid", ...)`
+    # fails open when unstamped so no second cutover stamper is introduced.
+    "mnemonic_setid": "2026-12-04",
 }
 
 
@@ -2577,9 +2583,10 @@ def validate_setid_length_for_authoring(
     MUST still proceed. An empty/None setid returns `(None, None)`: whether `--set` is required is each
     verb's own business, and several legitimately default it.
 
-    NOTE `aw specs new` is EXCLUDED and has no call site, which is correct rather than an omission: it
-    takes no `--set` flag at all (`specs.run_new` passes `set_id=id6`, so a standalone spec's setid is
-    ALWAYS its own 6-character id6) and a guard there would be unreachable code.
+    NOTE: This length-only guard predates spec ``2aqq1c`` R2 (mnemonic set IDs). Authoring verbs
+    migrated to mnemonic enforcement (including ``aw specs new``, which now supports ``--set`` and
+    derives a mnemonic set ID by default) call :func:`validate_setid_for_authoring`, which enforces
+    both mnemonic syntax/no-artifact-ID rules and these ``SetidPolicy`` length thresholds.
     """
     token = (setid or "").strip()
     if not token:
@@ -2601,6 +2608,118 @@ def validate_setid_length_for_authoring(
             f"(over {policy.max_length} is refused)",
         )
     return None, None
+
+
+def validate_setid_for_authoring(
+    repo_root: "os.PathLike[str] | str",
+    setid: Optional[str],
+    *,
+    verb: str,
+    own_id: Optional[str] = None,
+    forbidden_ids: Optional[Iterable[str]] = None,
+) -> Tuple[Optional[str], Optional[str]]:
+    """Shared authoring-time mnemonic and length validator for ``--set`` (spec ``2aqq1c`` R2).
+
+    Returns ``(None, None)`` only when ``setid`` is ``None`` or the empty string ``""``. Never
+    strips ``setid`` before validation, so whitespace-only strings and trailing newlines are
+    refused. Unions ``artifact_core.global_artifact_ids(repo_root)`` with ``forbidden_ids`` and
+    delegates to ``artifact_naming.validate_mnemonic_set_id`` using ``get_setid_policy(repo_root)``.
+    """
+    if setid is None or setid == "":
+        return None, None
+
+    from agent_workflows import artifact_core as _core
+    from agent_workflows import artifact_naming as _naming
+
+    existing = set(_core.global_artifact_ids(repo_root))
+    if forbidden_ids is not None:
+        for item in forbidden_ids:
+            if isinstance(item, str) and item:
+                existing.add(item)
+
+    policy = get_setid_policy(repo_root)
+    return _naming.validate_mnemonic_set_id(
+        setid,
+        own_id=own_id,
+        existing_artifact_ids=existing,
+        warn_len=policy.warn_length,
+        max_len=policy.max_length,
+        verb=verb,
+    )
+
+
+# --------------------------------------------------------------------------------------
+# artifact-ids Order 13 (ffuujj) E-02: Per-repository artifact ID issuance mode policy
+# --------------------------------------------------------------------------------------
+
+#: Portable project policy key in `.aw/config/project.json` for artifact ID issuance (spec 2aqq1c R6.2).
+#: Deliberately omitted from XDG user `CONFIG_SCHEMA` because issuance mode is a committed
+#: repository policy, not a per-user preference.
+ARTIFACT_IDS_POLICY_KEY = "artifact_ids"
+ARTIFACT_ID_ISSUANCE_MODES: Tuple[str, ...] = ("id6", "id10")
+ARTIFACT_ID_ISSUANCE_MODE_DEFAULT = "id6"
+
+
+def get_artifact_id_issuance_mode(
+    repo_root: "os.PathLike[str] | str",
+    *,
+    warn: Any = None,
+) -> str:
+    """Return the configured artifact ID issuance mode from `.aw/config/project.json`.
+
+    Reads ``artifact_ids.issuance_mode`` (defaulting silently to ``"id6"`` when ``project.json``
+    is missing/unreadable or when ``artifact_ids`` or ``artifact_ids.issuance_mode`` is absent or
+    ``None``). When ``artifact_ids`` is not a JSON object or ``artifact_ids.issuance_mode`` is not
+    an exact member of :data:`ARTIFACT_ID_ISSUANCE_MODES`, emits a warning naming the key,
+    offending value, and project file via ``warn`` (defaulting to ``sys.stderr``) and falls back
+    safely to ``"id6"``.
+    """
+    import sys as _sys
+    from agent_workflows.project_context import project_config_dir
+
+    def _emit(message: str) -> None:
+        if warn is None:
+            print(message, file=_sys.stderr)
+        else:
+            warn(message)
+
+    project_file = project_config_dir(repo_root) / "project.json"
+    try:
+        data = json.loads(project_file.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ARTIFACT_ID_ISSUANCE_MODE_DEFAULT
+    if not isinstance(data, dict):
+        return ARTIFACT_ID_ISSUANCE_MODE_DEFAULT
+
+    if ARTIFACT_IDS_POLICY_KEY not in data:
+        return ARTIFACT_ID_ISSUANCE_MODE_DEFAULT
+
+    section = data.get(ARTIFACT_IDS_POLICY_KEY)
+    if section is None:
+        return ARTIFACT_ID_ISSUANCE_MODE_DEFAULT
+    if not isinstance(section, dict):
+        _emit(
+            f"WARNING: {ARTIFACT_IDS_POLICY_KEY} in {project_file} is {section!r}, "
+            "which is not an object. "
+            f"Using default {ARTIFACT_ID_ISSUANCE_MODE_DEFAULT!r} instead."
+        )
+        return ARTIFACT_ID_ISSUANCE_MODE_DEFAULT
+
+    if "issuance_mode" not in section:
+        return ARTIFACT_ID_ISSUANCE_MODE_DEFAULT
+
+    raw_mode = section.get("issuance_mode")
+    if raw_mode is None:
+        return ARTIFACT_ID_ISSUANCE_MODE_DEFAULT
+    if isinstance(raw_mode, str) and raw_mode in ARTIFACT_ID_ISSUANCE_MODES:
+        return raw_mode
+
+    _emit(
+        f"WARNING: {ARTIFACT_IDS_POLICY_KEY}.issuance_mode in {project_file} is {raw_mode!r}, "
+        f"which is not one of {ARTIFACT_ID_ISSUANCE_MODES!r}. "
+        f"Using default {ARTIFACT_ID_ISSUANCE_MODE_DEFAULT!r} instead."
+    )
+    return ARTIFACT_ID_ISSUANCE_MODE_DEFAULT
 
 
 # --------------------------------------------------------------------------------------

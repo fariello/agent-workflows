@@ -68,7 +68,7 @@ available and not an oversight.
 from __future__ import annotations
 
 import re
-from typing import Any, NamedTuple, Optional, Tuple
+from typing import Any, Iterable, NamedTuple, Optional, Tuple
 
 from agent_workflows import artifact_core as _core
 
@@ -449,3 +449,246 @@ def parse_attributed(name: str) -> Optional[AttributedName]:
         )
     else:
         return None
+
+
+# --------------------------------------------------------------------------------------
+# Mnemonic <setid> validation, deterministic derivation, and grandfathering (spec 2aqq1c R2)
+# --------------------------------------------------------------------------------------
+
+#: Letter-first mnemonic set ID grammar (spec `2aqq1c` R2.1): starts with a lowercase ASCII
+#: letter and contains only lowercase ASCII letters, ASCII digits, and single internal hyphens.
+#: Single-character letter-first set IDs (such as `"s"`) remain valid.
+MNEMONIC_SETID_RE = re.compile(r"\A[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*\Z", re.ASCII)
+
+#: Strict ASCII kebab-case set ID grammar (digits or letters allowed at position 0), used to
+#: reject unsafe or non-kebab strings before checking legacy pre-cutover grandfathering.
+_LEGACY_KEBAB_SETID_RE = re.compile(r"\A[a-z0-9]+(?:-[a-z0-9]+)*\Z", re.ASCII)
+
+#: Compact (`YYYYMMDD`) or ISO (`YYYY-MM-DD`) date parser for pure cutover comparison.
+_COMPACT_OR_ISO_DATE_RE = re.compile(
+    r"\A(?:(\d{4})(\d{2})(\d{2})|(\d{4})-(\d{2})-(\d{2}))\Z",
+    re.ASCII,
+)
+
+_LEADING_NON_LETTER_RE = re.compile(r"\A[^a-z]+", re.ASCII)
+
+
+def _normalize_compact_date(value: Optional[str]) -> Optional[str]:
+    """Normalize an ISO ``YYYY-MM-DD`` or compact ``YYYYMMDD`` date string to ``YYYYMMDD``."""
+
+    if not isinstance(value, str):
+        return None
+    m = _COMPACT_OR_ISO_DATE_RE.match(value.strip())
+    if m is None:
+        return None
+    if m.group(1) is not None:
+        return f"{m.group(1)}{m.group(2)}{m.group(3)}"
+    return f"{m.group(4)}{m.group(5)}{m.group(6)}"
+
+
+def is_valid_mnemonic_set_id(set_id: str) -> bool:
+    """Return True iff ``set_id`` satisfies letter-first mnemonic syntax and is not an ``id10``."""
+
+    return (
+        isinstance(set_id, str)
+        and bool(MNEMONIC_SETID_RE.match(set_id))
+        and not _core.is_valid_id10(set_id)
+    )
+
+
+def validate_mnemonic_set_id(
+    set_id: str,
+    *,
+    own_id: Optional[str] = None,
+    existing_artifact_ids: Optional[Iterable[str]] = None,
+    warn_len: int = 14,
+    max_len: int = 24,
+    verb: str = "",
+) -> Tuple[Optional[str], Optional[str]]:
+    """Validate a candidate mnemonic ``<setid>`` without stripping whitespace.
+
+    Returns ``(error, warning)``. Any invalid syntax (including leading or trailing whitespace,
+    newlines, uppercase, digit-leading, leading/trailing/doubled hyphens, non-ASCII, or control
+    characters), ``id10`` shape, equality with ``own_id``, membership in ``existing_artifact_ids``,
+    or length over ``max_len`` returns ``(error, None)``. A valid mnemonic whose length satisfies
+    ``warn_len < len(set_id) <= max_len`` returns ``(None, warning)``. Otherwise returns
+    ``(None, None)``.
+    """
+
+    prefix = f"{verb}: " if verb else ""
+
+    if not isinstance(set_id, str):
+        return (
+            f"{prefix}--set must be a lowercase letter-first mnemonic string",
+            None,
+        )
+
+    if _core.is_valid_id10(set_id):
+        return (
+            f"{prefix}--set {set_id!r} matches the id10 artifact id format; "
+            "choose a letter-first mnemonic set id",
+            None,
+        )
+
+    if not MNEMONIC_SETID_RE.match(set_id):
+        return (
+            f"{prefix}--set {set_id!r} must start with a lowercase ASCII letter "
+            "and contain only lowercase ASCII letters, digits, and single internal hyphens",
+            None,
+        )
+
+    if own_id is not None and isinstance(own_id, str) and own_id:
+        own_norm = _core.normalize_artifact_id_lookup(own_id) or own_id.lower()
+        if set_id == own_norm:
+            return (
+                f"{prefix}--set {set_id!r} cannot equal the artifact's own id; "
+                "choose a letter-first mnemonic set id",
+                None,
+            )
+
+    if existing_artifact_ids is not None:
+        existing_norm = set()
+        for item in existing_artifact_ids:
+            if isinstance(item, str) and item:
+                existing_norm.add(item.lower())
+                norm_item = _core.normalize_artifact_id_lookup(item)
+                if norm_item:
+                    existing_norm.add(norm_item)
+        if set_id in existing_norm:
+            return (
+                f"{prefix}--set {set_id!r} collides with an existing repository artifact id; "
+                "choose a letter-first mnemonic set id",
+                None,
+            )
+
+    length = len(set_id)
+    if length > max_len:
+        return (
+            f"{prefix}--set {set_id!r} is {length} characters, over the "
+            f"{max_len}-character maximum for a setid "
+            f"(<= {warn_len} is strongly preferred); choose a shorter Set id",
+            None,
+        )
+    if length > warn_len:
+        return (
+            None,
+            f"{prefix}--set {set_id!r} is {length} characters; a setid of "
+            f"<= {warn_len} characters is strongly preferred "
+            f"(over {max_len} is refused)",
+        )
+    return None, None
+
+
+def derive_mnemonic_set_id(
+    slug_or_title: str,
+    *,
+    max_len: int = 14,
+    default: str = "set",
+    forbidden_ids: Optional[Iterable[str]] = None,
+) -> str:
+    """Deterministically derive a letter-first mnemonic ``<setid>`` (2 to ``max_len`` chars).
+
+    Normalizes ``slug_or_title`` with ``artifact_core.kebab``, strips leading non-``[a-z]``
+    characters, fits within ``max_len`` preferring whole hyphen-separated words when the leading
+    word fits, falls back to ``default`` whenever fewer than 2 characters remain, and disambiguates
+    collisions against ``forbidden_ids`` or ``is_valid_id10`` with ``-1``, ``-2``, ... while
+    keeping the final result ``<= max_len`` and compliant with ``MNEMONIC_SETID_RE``.
+    """
+
+    if isinstance(max_len, bool) or max_len < 1:
+        raise ValueError(f"max_len must be >= 1, got {max_len!r}")
+
+    fallback = _LEADING_NON_LETTER_RE.sub("", _core.kebab(default or ""))
+    fallback = fallback[:max_len].rstrip("-")
+    if len(fallback) < min(2, max_len) or not MNEMONIC_SETID_RE.match(fallback):
+        fallback = "set"[:max_len]
+
+    kebab_val = _core.kebab(slug_or_title or "")
+    cleaned = _LEADING_NON_LETTER_RE.sub("", kebab_val)
+    if len(cleaned) > max_len:
+        parts = [p for p in cleaned.split("-") if p]
+        if parts and len(parts[0]) <= max_len:
+            acc = parts[0]
+            for part in parts[1:]:
+                next_acc = f"{acc}-{part}"
+                if len(next_acc) <= max_len:
+                    acc = next_acc
+                else:
+                    break
+            if len(acc) >= min(2, max_len):
+                cleaned = acc
+            else:
+                cleaned = cleaned[:max_len].rstrip("-")
+        else:
+            cleaned = cleaned[:max_len].rstrip("-")
+    else:
+        cleaned = cleaned.rstrip("-")
+
+    if len(cleaned) < 2 or not MNEMONIC_SETID_RE.match(cleaned):
+        base = fallback
+    else:
+        base = cleaned
+
+    forbidden = set()
+    if forbidden_ids is not None:
+        for item in forbidden_ids:
+            if isinstance(item, str) and item:
+                forbidden.add(item.lower())
+                norm_item = _core.normalize_artifact_id_lookup(item)
+                if norm_item:
+                    forbidden.add(norm_item)
+
+    def _acceptable(tok: str) -> bool:
+        return (
+            bool(tok)
+            and len(tok) <= max_len
+            and bool(MNEMONIC_SETID_RE.match(tok))
+            and not _core.is_valid_id10(tok)
+            and tok not in forbidden
+        )
+
+    if _acceptable(base):
+        return base
+
+    n = 1
+    while True:
+        suffix = f"-{n}"
+        keep = max_len - len(suffix)
+        if keep < 1:
+            raise ValueError(
+                f"cannot derive non-colliding mnemonic set id within max_len={max_len}"
+            )
+        head = base[:keep].rstrip("-")
+        if not head or not head[0].isascii() or not head[0].isalpha():
+            head = fallback[:keep].rstrip("-") or "s"
+        candidate = f"{head}{suffix}"
+        if _acceptable(candidate):
+            return candidate
+        n += 1
+
+
+def is_grandfathered_legacy_setid(
+    set_id: str,
+    artifact_date: Optional[str],
+    cutover_date: Optional[str],
+) -> bool:
+    """Return True iff ``set_id`` is a pre-cutover grandfathered legacy or digit-leading set ID.
+
+    Rejects non-kebab or unsafe strings as False regardless of dates. Normalizes ISO
+    (``YYYY-MM-DD``) and compact (``YYYYMMDD``) dates to 8-digit ``YYYYMMDD``, fails open (True)
+    when ``cutover_date`` is None/unparseable or ``artifact_date`` is None/unparseable, and returns
+    True when ``artifact_date < cutover_date`` for legacy six-character ID-shaped
+    (``is_valid_id6``) or digit-leading kebab ``<setid>`` values (spec ``2aqq1c`` R2.6).
+    """
+
+    if not isinstance(set_id, str) or not _LEGACY_KEBAB_SETID_RE.match(set_id):
+        return False
+    if not (_core.is_valid_id6(set_id) or set_id[0].isdigit()):
+        return False
+    cutover_norm = _normalize_compact_date(cutover_date)
+    if cutover_norm is None:
+        return True
+    artifact_norm = _normalize_compact_date(artifact_date)
+    if artifact_norm is None:
+        return True
+    return artifact_norm < cutover_norm

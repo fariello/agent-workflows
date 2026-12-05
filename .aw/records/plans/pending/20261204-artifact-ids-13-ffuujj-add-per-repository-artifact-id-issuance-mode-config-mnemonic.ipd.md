@@ -25,7 +25,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Issuance gate config, lock-guarded allocator, and pure mnemonic set-ID helpers
 
-- [ ] E-01 Add pure mnemonic `<setid>` syntax validation, conflict checking, deterministic derivation, and pre-cutover grandfathering helpers in `agent_workflows/artifact_naming.py` (spec `2aqq1c` R2.1-R2.6, AC-4):
+- [x] E-01 Add pure mnemonic `<setid>` syntax validation, conflict checking, deterministic derivation, and pre-cutover grandfathering helpers in `agent_workflows/artifact_naming.py` (spec `2aqq1c` R2.1-R2.6, AC-4):
   - Keep `agent_workflows/artifact_naming.py` pure (importing only `artifact_core`, never `config` or filesystem loaders).
   - Define `MNEMONIC_SETID_RE = re.compile(r"\A[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*\Z", re.ASCII)` and `is_valid_mnemonic_set_id(set_id: str) -> bool` (requiring `isinstance(set_id, str)`, `MNEMONIC_SETID_RE.match(set_id)`, and `not _core.is_valid_id10(set_id)`). Preserve acceptance of valid short letter-first set IDs (including single-character legacy test tokens like `"s"`), while enforcing length thresholds (`<= warn_len` preferred, `warn_len+1..max_len` warn, `> max_len` refuse with zero-margin `> 24` matching `SetidPolicy`).
   - Implement `validate_mnemonic_set_id(set_id: str, *, own_id: Optional[str] = None, existing_artifact_ids: Optional[Iterable[str]] = None, warn_len: int = 14, max_len: int = 24, verb: str = "") -> Tuple[Optional[str], Optional[str]]`: do NOT `.strip()` `set_id` before validation so leading/trailing whitespace and newlines are refused; return `(error, None)` when `set_id` fails `MNEMONIC_SETID_RE` (for example digit-leading, uppercase, leading/trailing/doubled hyphens, control characters, non-ASCII, trailing newline), exceeds `max_len`, matches `_core.is_valid_id10`, equals `own_id` (compared against normalized lowercase `own_id`), or appears in `existing_artifact_ids`; return `(None, warning)` when `warn_len < len(set_id) <= max_len`; otherwise return `(None, None)`. Prefix non-empty messages with `f"{verb}: "` when `verb` is provided.
@@ -33,17 +33,17 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Provide pure `is_grandfathered_legacy_setid(set_id: str, artifact_date: Optional[str], cutover_date: Optional[str]) -> bool`: reject non-kebab/unsafe strings (`\A[a-z0-9]+(?:-[a-z0-9]+)*\Z`, `re.ASCII`) as `False`; normalize ISO (`YYYY-MM-DD`) and compact (`YYYYMMDD`) dates to compact 8-digit `YYYYMMDD`; fail open (`True`) when `cutover_date` is `None` or `artifact_date` is `None`/unparseable (matching `config.SetidPolicy.applies_to_artifact_date`); and return `True` when `artifact_date < cutover_date` for pre-cutover legacy six-character ID-shaped (`_core.is_valid_id6`) or digit-leading (`set_id[0].isdigit()`) kebab `<setid>` values (spec `2aqq1c` R2.6).
   - Depends on: none
   - Expected outcome: `artifact_naming.py` enforces letter-first mnemonic syntax syntactically disjoint from `MNCuVCu-CuVCuMN` IDs, deterministically derives 2-to-14-char mnemonics even from digit-leading or colliding titles, and grandfathers pre-cutover legacy six-character and digit-leading kebab set IDs without exempting unsafe strings.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Add per-repository issuance mode policy, `mnemonic_setid` cutover registration, and shared authoring validator in `agent_workflows/config.py` (spec `2aqq1c` R2.1-R2.6, R4.2, R6.2):
+- [x] E-02 Add per-repository issuance mode policy, `mnemonic_setid` cutover registration, and shared authoring validator in `agent_workflows/config.py` (spec `2aqq1c` R2.1-R2.6, R4.2, R6.2):
   - Add committed portable project policy helpers for `.aw/config/project.json` under `ARTIFACT_IDS_POLICY_KEY = "artifact_ids"` (`ARTIFACT_ID_ISSUANCE_MODES = ("id6", "id10")`, `ARTIFACT_ID_ISSUANCE_MODE_DEFAULT = "id6"`), exposing `get_artifact_id_issuance_mode(repo_root, *, warn: Any = None) -> str` (matching `config.py::ci_checkup_interval_commits:2601`'s `warn` callback convention, defaulting to `sys.stderr`): read `project_config_dir(repo_root) / "project.json"`; return silent `"id6"` when the file is missing/unreadable or `artifact_ids` / `artifact_ids.issuance_mode` is absent or `None`; emit a warning naming the key, offending value, and project file and fall back to `"id6"` when `artifact_ids` is non-dict or `artifact_ids.issuance_mode` is not in `ARTIFACT_ID_ISSUANCE_MODES` (including uppercase `"ID10"`, booleans, integers, or `"id10\n"`); deliberately do NOT register `artifact_ids` in XDG user `CONFIG_SCHEMA` (it round-trips cleanly through `project_schema.parse_portable_policy`'s `unknown_fields`).
   - Register `"mnemonic_setid"` in `config.py::KNOWN_FEATURE_CUTOVERS:1396` with its ISO `YYYY-MM-DD` feature introduction date (e.g. `"2026-12-04"`) and a block comment matching lines 1400-1450 noting it is the introduction date rather than a hardcoded boundary, so `resolve_cutover_date(repo_root, "mnemonic_setid", compact=True)` and `sync_cutovers_on_install` own the per-repository boundary without adding a second cutover stamper.
   - Add `validate_setid_for_authoring(repo_root, setid: Optional[str], *, verb: str, own_id: Optional[str] = None, forbidden_ids: Optional[Iterable[str]] = None) -> Tuple[Optional[str], Optional[str]]`: return `(None, None)` ONLY when `setid is None or setid == ""` (do NOT `.strip()` `setid`, so `"   "` and `"artifact-ids\n"` are refused); import `artifact_core` and `artifact_naming` function-locally (preserving `config.py`'s stdlib-only module-level imports at lines 46-54); union `artifact_core.global_artifact_ids(repo_root)` with `forbidden_ids`; and delegate to `artifact_naming.validate_mnemonic_set_id(..., warn_len=policy.warn_length, max_len=policy.max_length, verb=verb)` using `get_setid_policy(repo_root)`. Update the stale `config.py::validate_setid_length_for_authoring:2561-2563` docstring note claiming `aw specs new` takes no `--set` flag.
   - Depends on: E-01
   - Expected outcome: `config.get_artifact_id_issuance_mode`, `KNOWN_FEATURE_CUTOVERS["mnemonic_setid"]`, and `config.validate_setid_for_authoring` provide one shared policy seam for all creators and checks while preserving stdlib-only top-level imports in `config.py`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Implement `generate_id10`, `artifact_allocation_lock`, `allocate_artifact_id`, and lock-spanning `allocate_and_create` in `agent_workflows/artifact_core.py` (spec `2aqq1c` R3.1-R3.5, R4.2, AC-5):
+- [x] E-03 Implement `generate_id10`, `artifact_allocation_lock`, `allocate_artifact_id`, and lock-spanning `allocate_and_create` in `agent_workflows/artifact_core.py` (spec `2aqq1c` R3.1-R3.5, R4.2, AC-5):
   - Implement `ArtifactIdAllocationError(RuntimeError)`, alphabet constants (`ID10_LEADING_DIGITS = "123456789"`, `ID10_DIGITS = "0123456789"`, `ID10_CONSONANTS = "bcdfghjkmnpqrstvwxyz"`, `ID10_VOWELS = "aeiou"`), and pure `generate_id10(existing, _rng=None, *, max_attempts=10000) -> str` drawing uniformly using `_rng or secrets.choice` to emit lowercase canonical `MNCuVCu-CuVCuMN` with the literal hyphen; raise `ValueError` if `max_attempts < 1` and `ArtifactIdAllocationError` if `max_attempts` is exhausted.
   - Implement `@contextlib.contextmanager def artifact_allocation_lock(repo_root, *, timeout: float = 5.0)` resolving `lock_path = ipd_lifecycle.checkout_control_root(Path(repo_root)) / "state" / "runtime" / "locks" / "artifact_id_alloc.lock"` (lazy-imported to preserve `artifact_core` import layering), rejecting `timeout < 0` with `ValueError`, calling `lock_path.parent.mkdir(parents=True, exist_ok=True)` before acquiring (POSIX `filelock` does not create parent dirs), and polling non-blocking `platform_lock.acquire(lock_path)` (never `blocking=True`, catching `platform_lock.LockBusy` with a short bounded sleep) up to `timeout`, raising `ArtifactIdAllocationError` on expiry and releasing the `LockHandle` in `finally`. Document that `platform_lock` is non-re-entrant.
   - Implement an internal `_occupied_artifact_ids(repo_root, existing=None) -> set[str]` helper that unions: (a) `global_artifact_ids(wt)` for `repo_root` and every existing linked worktree returned by `git -C <repo_root> worktree list --porcelain` (run with `GIT_OPTIONAL_LOCKS=0`, falling back gracefully to `[repo_root]` outside git), (b) direct `os.scandir` of `meta/*.jsonl` under each worktree's `project_records_dir(wt) / "meta"` (and `wt / ".aw" / "records" / "meta"` if distinct) collecting stems where `is_valid_artifact_id(stem)` is True so a stale `index.db` in `artifact_adopt.repository_id6s:275` can never hide an uncommitted sibling-worktree creation, and (c) caller-supplied `existing`.
@@ -51,17 +51,17 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Implement `allocate_and_create(repo_root, create_fn, *, mode=None, existing=None, _rng=None, max_attempts=10000, timeout=5.0, dry_run=False) -> Tuple[str, Any]`: reject invalid explicit `mode` or `max_attempts < 1` with `ValueError`; when `dry_run=True`, do NOT acquire `artifact_allocation_lock` (writing zero lock files on disk) and do NOT invoke `create_fn`, returning `(allocate_artifact_id(..., hold_lock=False), None)`; when `dry_run=False`, hold `artifact_allocation_lock(repo_root, timeout=timeout)` across BOTH `_occupied_artifact_ids` scanning and `create_fn(candidate_id)`, retrying with a fresh candidate within the remaining `max_attempts` budget ONLY on genuine ID-collision errors (`FileExistsError` or `ValueError` containing `"optimistic concurrency failure"` from `artifact_meta.create(..., expect_seq=0)`), propagating non-collision exceptions immediately, raising `ArtifactIdAllocationError` without mutating existing records if retries are exhausted, and returning `(candidate_id, result)` with zero separate reservation ledger.
   - Depends on: E-02
   - Expected outcome: Concurrent threads and linked git worktrees sharing one checkout control-root lock cannot both publish the same candidate ID (even when `index.db` already exists and is stale), retry collisions against archived/terminal IDs cleanly, never self-deadlock on non-re-entrant `platform_lock`, and leave zero files or orphaned reservations on interruption or dry-run.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Add behavioral core tests in `tests/test_artifact_id_allocator.py` (`pytestmark = pytest.mark.core`, fast in-process, zero `inspect`/`ast` checks per `GUIDING_PRINCIPLES.md` P16) covering spec `2aqq1c` R2.1-R2.6, R3.1-R3.5, R4.2, AC-4, and AC-5 across `artifact_naming` (`validate_mnemonic_set_id` including unstripped trailing-newline and whitespace rejection, `derive_mnemonic_set_id` on normal, `"2026-migration"`, `"2026migration"`, `< 2`-char fallback, and both derived and default `forbidden_ids` collisions staying `<= max_len`, `is_grandfathered_legacy_setid` for pre-cutover 6-char IDs, digit-leading kebab set IDs, ISO/compact date forms, fail-open `None` cutover/date, and refusal of unsafe strings, plus `"s"` preservation), `config` (`get_artifact_id_issuance_mode` default/opt-in/malformed non-dict and bad-value warning fallback, `project_schema.parse_portable_policy` round-trip of `artifact_ids` via `unknown_fields`, `artifact_ids` absent from XDG `CONFIG_SCHEMA`, `KNOWN_FEATURE_CUTOVERS["mnemonic_setid"]`, `validate_setid_for_authoring` rejecting `"artifact-ids\n"` and `"   "`), and `artifact_core` (`generate_id10`, forced collision against a terminal/archived ID, exhaustion raising `ArtifactIdAllocationError`, `artifact_allocation_lock` timeout expiry and `allocate_artifact_id(..., hold_lock=False)` inside the lock, two concurrent threads and two linked git worktrees with an existing stale `index.db` sharing `artifact_allocation_lock`, `allocate_and_create` retrying `FileExistsError` / optimistic-concurrency `ValueError` while propagating non-collision exceptions immediately, and interrupted pre-commit creation / `dry_run=True` leaving zero files, zero lock files, and zero orphaned reservations).
+- [x] E-04 Add behavioral core tests in `tests/test_artifact_id_allocator.py` (`pytestmark = pytest.mark.core`, fast in-process, zero `inspect`/`ast` checks per `GUIDING_PRINCIPLES.md` P16) covering spec `2aqq1c` R2.1-R2.6, R3.1-R3.5, R4.2, AC-4, and AC-5 across `artifact_naming` (`validate_mnemonic_set_id` including unstripped trailing-newline and whitespace rejection, `derive_mnemonic_set_id` on normal, `"2026-migration"`, `"2026migration"`, `< 2`-char fallback, and both derived and default `forbidden_ids` collisions staying `<= max_len`, `is_grandfathered_legacy_setid` for pre-cutover 6-char IDs, digit-leading kebab set IDs, ISO/compact date forms, fail-open `None` cutover/date, and refusal of unsafe strings, plus `"s"` preservation), `config` (`get_artifact_id_issuance_mode` default/opt-in/malformed non-dict and bad-value warning fallback, `project_schema.parse_portable_policy` round-trip of `artifact_ids` via `unknown_fields`, `artifact_ids` absent from XDG `CONFIG_SCHEMA`, `KNOWN_FEATURE_CUTOVERS["mnemonic_setid"]`, `validate_setid_for_authoring` rejecting `"artifact-ids\n"` and `"   "`), and `artifact_core` (`generate_id10`, forced collision against a terminal/archived ID, exhaustion raising `ArtifactIdAllocationError`, `artifact_allocation_lock` timeout expiry and `allocate_artifact_id(..., hold_lock=False)` inside the lock, two concurrent threads and two linked git worktrees with an existing stale `index.db` sharing `artifact_allocation_lock`, `allocate_and_create` retrying `FileExistsError` / optimistic-concurrency `ValueError` while propagating non-collision exceptions immediately, and interrupted pre-commit creation / `dry_run=True` leaving zero files, zero lock files, and zero orphaned reservations).
   - Depends on: E-03
   - Expected outcome: All tests in `tests/test_artifact_id_allocator.py` pass deterministically under the `core` tier.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Run static, leak, targeted pytest, and full core-suite verification across the declared work `scope_paths`: `ruff check` and `ruff format --check` on the 4 work files, `python3 -m mypy agent_workflows`, `aw check-local-leaks`, the targeted pytest suite in `## Required tests / validation`, and bare `python3 -m pytest` (spec `2aqq1c` AC-4, AC-5).
+- [x] E-05 Run static, leak, targeted pytest, and full core-suite verification across the declared work `scope_paths`: `ruff check` and `ruff format --check` on the 4 work files, `python3 -m mypy agent_workflows`, `aw check-local-leaks`, the targeted pytest suite in `## Required tests / validation`, and bare `python3 -m pytest` (spec `2aqq1c` AC-4, AC-5).
   - Depends on: E-04
   - Expected outcome: Static checks, leak checks, targeted allocator/config/naming/lock/global-mint tests, and the core pytest suite pass cleanly.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -139,30 +139,121 @@ None blocking.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result (which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste passing output from `python3 -m pytest -v tests/test_artifact_naming_round_trip.py` plus the `E-01` test nodes in `tests/test_artifact_id_allocator.py` proving `artifact_naming.validate_mnemonic_set_id` accepts valid letter-first mnemonics (`artifact-ids`, `metastore`, `"s"`), warns on 15-24 chars, refuses `> 24` chars and invalid/ID-shaped/colliding values (`43bim-tox82`, own ID, existing repo ID, uppercase, digit-leading, leading/trailing spaces, trailing newline); `derive_mnemonic_set_id` deterministically produces 2-to-14-char mnemonics for normal, `"2026-migration"`, `"2026migration"`, `< 2`-char fallback, and both derived and default `forbidden_ids` collisions (staying `<= max_len`); and `is_grandfathered_legacy_setid` grandfathers pre-cutover six-character IDs and digit-leading kebab set IDs across ISO/compact dates and `None` cutover/date while rejecting unsafe strings (spec `2aqq1c` R2.1-R2.6, AC-4).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -v tests/test_artifact_naming_round_trip.py
+    6 workers [6 items]
+    ......                                                                   [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 6 passed in 1.63s ===============================
 
-- [ ] V-02 validates E-02
+    $ python3 -m pytest -vv tests/test_artifact_id_allocator.py (E-01 TestE01ArtifactNamingMnemonicHelpers nodes, 23/23 PASSED):
+    PASSED tests/test_artifact_id_allocator.py::TestE01ArtifactNamingMnemonicHelpers::test_validate_mnemonic_set_id_accepts_valid_and_single_char_s
+    PASSED tests/test_artifact_id_allocator.py::TestE01ArtifactNamingMnemonicHelpers::test_validate_mnemonic_set_id_warns_15_to_24_and_refuses_over_24
+    PASSED tests/test_artifact_id_allocator.py::TestE01ArtifactNamingMnemonicHelpers::test_validate_mnemonic_set_id_refuses_invalid_and_unstripped_values (17 parametrized cases including 43bim-tox82, 2026-migration, 1abc, Artifact-ids, leading/trailing spaces, trailing newline, control char, non-ASCII)
+    PASSED tests/test_artifact_id_allocator.py::TestE01ArtifactNamingMnemonicHelpers::test_validate_mnemonic_set_id_refuses_own_id_and_existing_ids
+    PASSED tests/test_artifact_id_allocator.py::TestE01ArtifactNamingMnemonicHelpers::test_derive_mnemonic_set_id_deterministic_and_handles_edge_cases
+    PASSED tests/test_artifact_id_allocator.py::TestE01ArtifactNamingMnemonicHelpers::test_derive_mnemonic_set_id_disambiguates_derived_and_default_collisions
+    PASSED tests/test_artifact_id_allocator.py::TestE01ArtifactNamingMnemonicHelpers::test_is_grandfathered_legacy_setid_dates_and_unsafe_rejection
+    ```
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste passing output from `python3 -m pytest -v tests/test_config.py tests/test_install_config_trailing_newline.py` plus the `E-02` test nodes in `tests/test_artifact_id_allocator.py` proving `get_artifact_id_issuance_mode` (`id6` default, `id10` opt-in, malformed non-dict and invalid-value warning fallback), `project_schema.parse_portable_policy` round-tripping `artifact_ids` via `unknown_fields`, `artifact_ids` absent from XDG `CONFIG_SCHEMA`, `KNOWN_FEATURE_CUTOVERS["mnemonic_setid"]` resolution and `sync_cutovers_on_install` stamping, and `config.validate_setid_for_authoring` refusing `"artifact-ids\n"`, `"   "`, ID-shaped, and repo-colliding set IDs (spec `2aqq1c` R2.1-R2.6, R4.2, R6.2).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -v tests/test_config.py tests/test_install_config_trailing_newline.py
+    6 workers [40 items]
+    ........................................                                 [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 40 passed in 1.76s ==============================
 
-- [ ] V-03 validates E-03
+    $ python3 -m pytest -vv tests/test_artifact_id_allocator.py (E-02 TestE02ConfigIssuanceModeAndCutover nodes, 17/17 PASSED):
+    PASSED tests/test_artifact_id_allocator.py::TestE02ConfigIssuanceModeAndCutover::test_get_artifact_id_issuance_mode_defaults_and_opt_in
+    PASSED tests/test_artifact_id_allocator.py::TestE02ConfigIssuanceModeAndCutover::test_get_artifact_id_issuance_mode_warns_on_non_dict_section (4 parametrized cases)
+    PASSED tests/test_artifact_id_allocator.py::TestE02ConfigIssuanceModeAndCutover::test_get_artifact_id_issuance_mode_warns_on_invalid_mode_and_falls_back (8 parametrized cases)
+    PASSED tests/test_artifact_id_allocator.py::TestE02ConfigIssuanceModeAndCutover::test_get_artifact_id_issuance_mode_default_warn_prints_to_stderr
+    PASSED tests/test_artifact_id_allocator.py::TestE02ConfigIssuanceModeAndCutover::test_project_schema_round_trips_artifact_ids_and_absent_from_xdg_schema
+    PASSED tests/test_artifact_id_allocator.py::TestE02ConfigIssuanceModeAndCutover::test_mnemonic_setid_cutover_registration_resolution_and_install_stamping
+    PASSED tests/test_artifact_id_allocator.py::TestE02ConfigIssuanceModeAndCutover::test_validate_setid_for_authoring_rejects_unstripped_id_shaped_and_repo_collisions
+    ```
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: paste passing output from `python3 -m pytest -v tests/test_id6_global_mint.py tests/test_platform_lock.py` plus the `E-03` test nodes in `tests/test_artifact_id_allocator.py` proving `generate_id10` uniformity, forced collision retry against a terminal/archived ID, exhaustion and lock-wait expiry raising `ArtifactIdAllocationError`, `allocate_artifact_id(..., hold_lock=False)` succeeding inside `artifact_allocation_lock` without self-deadlock, two concurrent threads and two linked git worktrees (with an existing stale `index.db`) sharing `artifact_allocation_lock` unable to both publish the same candidate, `allocate_and_create` retrying `FileExistsError` / optimistic-concurrency `ValueError` while propagating non-collision errors immediately, and interrupted creation / `dry_run=True` leaving at most one artifact, zero lock files on dry-run, and zero orphaned reservations (spec `2aqq1c` R3.1-R3.5, R4.2, AC-5).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -v tests/test_id6_global_mint.py tests/test_platform_lock.py
+    6 workers [26 items]
+    ..........................                                               [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 26 passed in 2.53s ==============================
 
-- [ ] V-04 validates E-04
+    $ python3 -m pytest -vv tests/test_artifact_id_allocator.py (E-03 TestE03ArtifactIdAllocator nodes, 7/7 PASSED):
+    PASSED tests/test_artifact_id_allocator.py::TestE03ArtifactIdAllocator::test_generate_id10_format_uniformity_and_injectable_rng
+    PASSED tests/test_artifact_id_allocator.py::TestE03ArtifactIdAllocator::test_forced_collision_against_terminal_and_archived_ids_and_exhaustion
+    PASSED tests/test_artifact_id_allocator.py::TestE03ArtifactIdAllocator::test_allocation_lock_timeout_and_hold_lock_false_no_self_deadlock
+    PASSED tests/test_artifact_id_allocator.py::TestE03ArtifactIdAllocator::test_concurrent_threads_sharing_lock_cannot_publish_same_id
+    PASSED tests/test_artifact_id_allocator.py::TestE03ArtifactIdAllocator::test_linked_git_worktrees_with_stale_index_db_share_lock_and_avoid_duplicate
+    PASSED tests/test_artifact_id_allocator.py::TestE03ArtifactIdAllocator::test_allocate_and_create_retries_collisions_and_propagates_non_collisions
+    PASSED tests/test_artifact_id_allocator.py::TestE03ArtifactIdAllocator::test_dry_run_and_interrupted_creation_leave_no_files_or_reservations
+    ```
+  - Result: pass
+
+- [x] V-04 validates E-04
   - Required evidence: paste `python3 -m pytest -v tests/test_artifact_id_allocator.py` showing every test node PASSED (0 failed) under `@pytest.mark.core` (spec `2aqq1c` AC-4, AC-5), and `rg -n "^(import|from) (inspect|ast)\b" tests/test_artifact_id_allocator.py` returning exit 1.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -v tests/test_artifact_id_allocator.py
+    6 workers [47 items]
+    ...............................................                          [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 47 passed in 3.19s ==============================
 
-- [ ] V-05 validates E-05
+    $ python3 -m pytest -m core -vv tests/test_artifact_id_allocator.py
+    6 workers [47 items] -> 47 passed (0 failed, all 47 nodes under @pytest.mark.core) in 1.91s
+
+    $ rg -n "^(import|from) (inspect|ast)\b" tests/test_artifact_id_allocator.py; echo "exit=$?"
+    exit=1
+    ```
+  - Result: pass
+
+- [x] V-05 validates E-05
   - Required evidence: paste passing output of `ruff check` and `ruff format --check` on all 4 work files, `python3 -m mypy agent_workflows`, `aw check-local-leaks`, the targeted pytest pass, and the summary line of bare `python3 -m pytest` (spec `2aqq1c` AC-4, AC-5).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ pre-commit run ruff --files agent_workflows/config.py agent_workflows/artifact_core.py agent_workflows/artifact_naming.py tests/test_artifact_id_allocator.py
+    ruff.....................................................................Passed
+
+    $ pre-commit run ruff-format --files agent_workflows/config.py agent_workflows/artifact_core.py agent_workflows/artifact_naming.py tests/test_artifact_id_allocator.py
+    ruff-format..............................................................Passed
+
+    $ ruff check --isolated --select E4,E7,E9,F agent_workflows/config.py agent_workflows/artifact_core.py agent_workflows/artifact_naming.py tests/test_artifact_id_allocator.py
+    All checks passed!
+
+    $ ruff check tests/test_artifact_id_allocator.py
+    All checks passed!
+
+    $ ruff format --check agent_workflows/config.py agent_workflows/artifact_core.py agent_workflows/artifact_naming.py tests/test_artifact_id_allocator.py
+    4 files already formatted
+
+    $ python3 -m mypy agent_workflows
+    Success: no issues found in 236 source files
+
+    $ aw check-local-leaks
+    No local leaks found. 11337 files checked.
+
+    $ python3 -m pytest -v tests/test_artifact_id_allocator.py tests/test_config.py tests/test_id6_global_mint.py tests/test_artifact_naming_round_trip.py tests/test_platform_lock.py tests/test_install_config_trailing_newline.py
+    6 workers [119 items]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================= 119 passed in 3.29s ==============================
+
+    $ aw suite (core tier pytest)
+    3834 passed, 1 skipped, 11 warnings in 63.84s (0:01:03) (exit 0)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 

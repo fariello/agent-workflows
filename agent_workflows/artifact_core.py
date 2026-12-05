@@ -20,6 +20,7 @@ here (research-org DECISIONS D123; plans-adopter spec 20260808-w5hwa2-01 Section
 
 from __future__ import annotations
 
+import contextlib
 import datetime
 import functools
 import os
@@ -28,14 +29,19 @@ import secrets
 import stat
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 from typing import (
     TYPE_CHECKING,
+    Any,
     Callable,
+    Iterable,
+    Iterator,
     List,
     NamedTuple,
     Optional,
     Sequence,
+    Set,
     Tuple,
 )
 
@@ -50,6 +56,17 @@ if TYPE_CHECKING:
 
 ID6_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz"  # base36 lowercase
 ID6_LENGTH = 6
+
+# Alphabets for uniform MNCuVCu-CuVCuMN (`id10`) generation (spec 2aqq1c R1, R3.1).
+ID10_LEADING_DIGITS = "123456789"
+ID10_DIGITS = "0123456789"
+ID10_CONSONANTS = "bcdfghjkmnpqrstvwxyz"
+ID10_VOWELS = "aeiou"
+
+
+class ArtifactIdAllocationError(RuntimeError):
+    """Raised when artifact ID allocation fails due to retry exhaustion or lock timeout."""
+
 
 # Unanchored single-source pattern bodies so downstream modules import them instead of
 # duplicating regex literals. ID10_PATTERN matches MNCuVCu-CuVCuMN (M in 1-9, N in 0-9,
@@ -138,7 +155,32 @@ def iter_artifact_ids_in_text(text: str) -> List[str]:
     return ARTIFACT_ID_WORD_RE.findall(text)
 
 
-def generate_id6(existing: set, _rng: Optional[Callable[[str], str]] = None) -> str:
+def _draw_id6_candidate(rng: Callable[[str], str]) -> str:
+    return "".join(rng(ID6_ALPHABET) for _ in range(ID6_LENGTH))
+
+
+def _draw_id10_candidate(rng: Callable[[str], str]) -> str:
+    return (
+        rng(ID10_LEADING_DIGITS)
+        + rng(ID10_DIGITS)
+        + rng(ID10_CONSONANTS)
+        + rng(ID10_VOWELS)
+        + rng(ID10_CONSONANTS)
+        + "-"
+        + rng(ID10_CONSONANTS)
+        + rng(ID10_VOWELS)
+        + rng(ID10_CONSONANTS)
+        + rng(ID10_LEADING_DIGITS)
+        + rng(ID10_DIGITS)
+    )
+
+
+def generate_id6(
+    existing: Iterable[str],
+    _rng: Optional[Callable[[str], str]] = None,
+    *,
+    max_attempts: int = 10000,
+) -> str:
     """Generate a fresh 6-char base36-lowercase id not in ``existing`` (collision-checked).
 
     DELIBERATELY PURE. It takes the collision set as an ARGUMENT and never fetches one itself, and
@@ -148,12 +190,56 @@ def generate_id6(existing: set, _rng: Optional[Callable[[str], str]] = None) -> 
     want the repository-wide set ask :func:`global_id6s` for it and pass the result in.
     """
 
+    if isinstance(max_attempts, bool) or max_attempts < 1:
+        raise ValueError(f"max_attempts must be >= 1, got {max_attempts!r}")
+    occupied = (
+        existing
+        if isinstance(existing, (set, frozenset))
+        else set(existing)
+        if existing
+        else set()
+    )
     rng = _rng or secrets.choice
-    for _ in range(10000):
-        candidate = "".join(rng(ID6_ALPHABET) for _ in range(ID6_LENGTH))
-        if candidate not in existing:
+    for _ in range(max_attempts):
+        candidate = _draw_id6_candidate(rng)
+        if candidate not in occupied:
             return candidate
-    raise RuntimeError("could not generate a unique id6 after many attempts")
+    raise ArtifactIdAllocationError(
+        f"could not generate a unique id6 after {max_attempts} attempts"
+    )
+
+
+def generate_id10(
+    existing: Iterable[str],
+    _rng: Optional[Callable[[str], str]] = None,
+    *,
+    max_attempts: int = 10000,
+) -> str:
+    """Generate a fresh lowercase canonical ``MNCuVCu-CuVCuMN`` id not in ``existing``.
+
+    DELIBERATELY PURE. Draws uniformly from ``ID10_LEADING_DIGITS``, ``ID10_DIGITS``,
+    ``ID10_CONSONANTS``, and ``ID10_VOWELS`` via ``_rng`` (defaulting to ``secrets.choice``),
+    raising ``ValueError`` when ``max_attempts < 1`` and :class:`ArtifactIdAllocationError` when
+    ``max_attempts`` is exhausted (spec ``2aqq1c`` R3.1, R3.4).
+    """
+
+    if isinstance(max_attempts, bool) or max_attempts < 1:
+        raise ValueError(f"max_attempts must be >= 1, got {max_attempts!r}")
+    occupied = (
+        existing
+        if isinstance(existing, (set, frozenset))
+        else set(existing)
+        if existing
+        else set()
+    )
+    rng = _rng or secrets.choice
+    for _ in range(max_attempts):
+        candidate = _draw_id10_candidate(rng)
+        if candidate not in occupied:
+            return candidate
+    raise ArtifactIdAllocationError(
+        f"could not generate a unique id10 after {max_attempts} attempts"
+    )
 
 
 def global_id6s(repo_root) -> set:
@@ -267,6 +353,291 @@ def mint_id6(
     if existing:
         pool |= set(existing)
     return generate_id6(pool, _rng)
+
+
+# --------------------------------------------------------------------------------------
+# Cross-worktree lock-guarded artifact ID allocation (spec 2aqq1c R3, R4.2; IPD ffuujj)
+# --------------------------------------------------------------------------------------
+
+
+@contextlib.contextmanager
+def artifact_allocation_lock(
+    repo_root: os.PathLike[str] | str,
+    *,
+    timeout: float = 5.0,
+) -> Iterator[Any]:
+    """Acquire the repository-scoped cross-worktree artifact ID allocation lock.
+
+    Resolves the lock under the shared checkout control root
+    (``<control_root>/state/runtime/locks/artifact_id_alloc.lock``) so linked Git worktrees of the
+    same checkout coordinate on one lock file. Polls non-blocking ``platform_lock.acquire`` (never
+    ``blocking=True``) with a bounded sleep up to ``timeout`` seconds, raising
+    :class:`ArtifactIdAllocationError` on timeout and releasing the handle in ``finally``.
+
+    NOTE: ``platform_lock`` is deliberately NON-RE-ENTRANT. Callers that already hold
+    :func:`artifact_allocation_lock` MUST NOT re-enter it on the same thread/process; pass
+    ``hold_lock=False`` to :func:`allocate_artifact_id` instead.
+    """
+
+    if isinstance(timeout, bool) or timeout < 0:
+        raise ValueError(f"timeout must be >= 0, got {timeout!r}")
+
+    from agent_workflows import ipd_lifecycle as _ipd_lifecycle
+    from agent_workflows import platform_lock as _platform_lock
+
+    lock_path = (
+        _ipd_lifecycle.checkout_control_root(Path(repo_root))
+        / "state"
+        / "runtime"
+        / "locks"
+        / "artifact_id_alloc.lock"
+    )
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+
+    deadline = time.monotonic() + float(timeout)
+    poll_interval = 0.01
+    while True:
+        try:
+            handle = _platform_lock.acquire(lock_path)
+            break
+        except _platform_lock.LockBusy as exc:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise ArtifactIdAllocationError(
+                    f"timed out after {timeout:.2f}s waiting for artifact allocation lock "
+                    f"{lock_path}"
+                ) from exc
+            time.sleep(min(poll_interval, remaining))
+            poll_interval = min(poll_interval * 1.5, 0.05)
+
+    try:
+        yield handle
+    finally:
+        handle.release()
+
+
+def _linked_worktree_roots(repo_root: Path) -> List[Path]:
+    """Return ``repo_root`` plus every existing linked Git worktree root."""
+
+    root = Path(repo_root)
+    roots: List[Path] = []
+    seen: Set[str] = set()
+
+    def _add(p: Path) -> None:
+        try:
+            key = str(p.resolve())
+        except OSError:
+            key = str(p)
+        if key not in seen:
+            seen.add(key)
+            roots.append(p)
+
+    _add(root)
+    try:
+        env = dict(os.environ)
+        env["GIT_OPTIONAL_LOCKS"] = "0"
+        proc = subprocess.run(
+            ["git", "-C", str(root), "worktree", "list", "--porcelain"],
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=10,
+        )
+        if proc.returncode == 0:
+            for line in proc.stdout.splitlines():
+                if line.startswith("worktree "):
+                    wt_str = line[len("worktree ") :].strip()
+                    if wt_str:
+                        wt_path = Path(wt_str)
+                        if wt_path.is_dir():
+                            _add(wt_path)
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return roots
+
+
+def _scan_meta_dir_ids(meta_dir: Path, out: Set[str]) -> None:
+    """Collect valid canonical artifact IDs from ``meta/*.jsonl`` stems directly on disk."""
+
+    try:
+        with os.scandir(meta_dir) as entries:
+            for entry in entries:
+                name = entry.name
+                if name.endswith(".jsonl") and entry.is_file():
+                    stem = name[:-6]
+                    if is_valid_artifact_id(stem):
+                        out.add(stem)
+    except OSError:
+        pass
+
+
+def _occupied_artifact_ids(
+    repo_root: os.PathLike[str] | str,
+    existing: Optional[Iterable[str]] = None,
+) -> Set[str]:
+    """Union occupied artifact IDs across linked worktrees, direct ``meta/*.jsonl`` scans, and ``existing``.
+
+    Scanning ``meta/*.jsonl`` directly via ``os.scandir`` ensures a stale ``index.db`` read by
+    ``artifact_adopt.repository_id6s`` cannot hide an uncommitted creation from a sibling worktree.
+    """
+
+    from agent_workflows.project_context import project_records_dir
+
+    root = Path(repo_root)
+    occupied: Set[str] = set()
+    scanned_meta_dirs: Set[str] = set()
+
+    for wt in _linked_worktree_roots(root):
+        occupied |= global_artifact_ids(wt)
+        meta_candidates: List[Path] = []
+        try:
+            meta_candidates.append(Path(project_records_dir(wt)) / "meta")
+        except Exception:
+            pass
+        meta_candidates.append(wt / ".aw" / "records" / "meta")
+        for meta_dir in meta_candidates:
+            try:
+                mkey = str(meta_dir.resolve())
+            except OSError:
+                mkey = str(meta_dir)
+            if mkey in scanned_meta_dirs:
+                continue
+            scanned_meta_dirs.add(mkey)
+            _scan_meta_dir_ids(meta_dir, occupied)
+
+    if existing is not None:
+        for item in existing:
+            if isinstance(item, str) and item:
+                occupied.add(item)
+    return occupied
+
+
+def _resolve_issuance_mode(
+    repo_root: os.PathLike[str] | str, mode: Optional[str]
+) -> str:
+    from agent_workflows import config as _config
+
+    if mode is None:
+        return _config.get_artifact_id_issuance_mode(repo_root)
+    if not isinstance(mode, str) or mode not in _config.ARTIFACT_ID_ISSUANCE_MODES:
+        raise ValueError(
+            f"invalid artifact ID issuance mode {mode!r}; "
+            f"expected one of {_config.ARTIFACT_ID_ISSUANCE_MODES!r}"
+        )
+    return mode
+
+
+def allocate_artifact_id(
+    repo_root: os.PathLike[str] | str,
+    *,
+    mode: Optional[str] = None,
+    existing: Optional[Iterable[str]] = None,
+    _rng: Optional[Callable[[str], str]] = None,
+    max_attempts: int = 10000,
+    timeout: float = 5.0,
+    hold_lock: bool = True,
+) -> str:
+    """Allocate a fresh canonical artifact ID for ``repo_root`` in ``mode`` (or configured policy).
+
+    Resolves ``mode`` from ``config.get_artifact_id_issuance_mode(repo_root)`` when ``None`` and
+    rejects invalid explicit ``mode`` values with ``ValueError``. When ``hold_lock=True``, holds
+    :func:`artifact_allocation_lock` around occupancy scanning and candidate generation; pass
+    ``hold_lock=False`` when the caller already holds :func:`artifact_allocation_lock` (because
+    ``platform_lock`` is non-re-entrant) or during lock-free dry-run previews.
+    """
+
+    if isinstance(max_attempts, bool) or max_attempts < 1:
+        raise ValueError(f"max_attempts must be >= 1, got {max_attempts!r}")
+    if isinstance(timeout, bool) or timeout < 0:
+        raise ValueError(f"timeout must be >= 0, got {timeout!r}")
+    effective_mode = _resolve_issuance_mode(repo_root, mode)
+
+    def _draw() -> str:
+        pool = _occupied_artifact_ids(repo_root, existing=existing)
+        if effective_mode == "id10":
+            return generate_id10(pool, _rng=_rng, max_attempts=max_attempts)
+        return generate_id6(pool, _rng=_rng, max_attempts=max_attempts)
+
+    if hold_lock:
+        with artifact_allocation_lock(repo_root, timeout=timeout):
+            return _draw()
+    return _draw()
+
+
+def allocate_and_create(
+    repo_root: os.PathLike[str] | str,
+    create_fn: Callable[[str], Any],
+    *,
+    mode: Optional[str] = None,
+    existing: Optional[Iterable[str]] = None,
+    _rng: Optional[Callable[[str], str]] = None,
+    max_attempts: int = 10000,
+    timeout: float = 5.0,
+    dry_run: bool = False,
+) -> Tuple[str, Any]:
+    """Allocate an artifact ID and run ``create_fn(candidate_id)`` under one cross-worktree lock.
+
+    When ``dry_run=True``, does NOT acquire :func:`artifact_allocation_lock` (writing zero lock
+    files on disk) and does NOT invoke ``create_fn``, returning
+    ``(allocate_artifact_id(..., hold_lock=False), None)``.
+
+    When ``dry_run=False``, holds :func:`artifact_allocation_lock` across both
+    :func:`_occupied_artifact_ids` scanning and ``create_fn(candidate_id)``, retrying within the
+    remaining ``max_attempts`` budget only on genuine ID-collision errors (``FileExistsError`` or
+    ``ValueError`` containing ``"optimistic concurrency failure"`` from
+    ``artifact_meta.create(..., expect_seq=0)``). Non-collision exceptions propagate immediately.
+    Raises :class:`ArtifactIdAllocationError` without mutating existing records if retries are
+    exhausted.
+    """
+
+    if isinstance(max_attempts, bool) or max_attempts < 1:
+        raise ValueError(f"max_attempts must be >= 1, got {max_attempts!r}")
+    if isinstance(timeout, bool) or timeout < 0:
+        raise ValueError(f"timeout must be >= 0, got {timeout!r}")
+    effective_mode = _resolve_issuance_mode(repo_root, mode)
+
+    if dry_run:
+        candidate = allocate_artifact_id(
+            repo_root,
+            mode=effective_mode,
+            existing=existing,
+            _rng=_rng,
+            max_attempts=max_attempts,
+            timeout=timeout,
+            hold_lock=False,
+        )
+        return candidate, None
+
+    rng = _rng or secrets.choice
+    draw = _draw_id10_candidate if effective_mode == "id10" else _draw_id6_candidate
+
+    with artifact_allocation_lock(repo_root, timeout=timeout):
+        occupied = _occupied_artifact_ids(repo_root, existing=existing)
+        last_collision: Optional[Exception] = None
+        for _ in range(max_attempts):
+            candidate = draw(rng)
+            if candidate in occupied:
+                continue
+            occupied.add(candidate)
+            try:
+                result = create_fn(candidate)
+            except FileExistsError as exc:
+                last_collision = exc
+                continue
+            except ValueError as exc:
+                if "optimistic concurrency failure" in str(exc).lower():
+                    last_collision = exc
+                    continue
+                raise
+            return candidate, result
+
+        detail = (
+            f" (last collision: {last_collision})" if last_collision is not None else ""
+        )
+        raise ArtifactIdAllocationError(
+            f"could not allocate and create a unique {effective_mode} artifact "
+            f"after {max_attempts} attempts{detail}"
+        )
 
 
 # --------------------------------------------------------------------------------------
