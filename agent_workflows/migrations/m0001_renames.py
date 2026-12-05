@@ -610,7 +610,10 @@ _SETID_SYSTEM_PROMPT = (
     "- Format: lowercase ASCII letters and digits only, starting with a letter "
     "(e.g. updids, fixrenamebug, netmondash, authzguard). No spaces, hyphens, underscores, "
     "or punctuation.\n"
-    "- Meaning: concisely indicate what the IPD/set/artifact is doing or did.\n"
+    "- Meaning: concisely indicate what the IPD/set/artifact is doing or did using plain "
+    "English words or abbreviations.\n"
+    "- NEVER include any artifact ID, 6-character code, or random alphanumeric identifier "
+    "from the filename or metadata inside the SetID.\n"
     "- Output ONLY the single SetID token and nothing else."
 )
 
@@ -726,6 +729,23 @@ def _normalize_setid_candidate(raw: str) -> str:
     return cand
 
 
+def _embedded_artifact_id(
+    set_id: str,
+    known_ids: Set[str],
+    *,
+    own_id: Optional[str] = None,
+) -> Optional[str]:
+    """Return an artifact id6 embedded inside ``set_id`` (exact or digit-bearing substring), or None."""
+    if own_id and own_id in set_id:
+        return own_id
+    if set_id in known_ids:
+        return set_id
+    for aid in known_ids:
+        if len(aid) == 6 and any(c.isdigit() for c in aid) and aid in set_id:
+            return aid
+    return None
+
+
 def _validate_generated_setid(
     cand: str,
     *,
@@ -741,6 +761,12 @@ def _validate_generated_setid(
         return (
             f"invalid format {cand!r} (must be 3-14 lowercase alphanumeric chars "
             "starting with a letter)"
+        )
+    embedded = _embedded_artifact_id(cand, existing_artifact_ids, own_id=own_id)
+    if embedded is not None:
+        return (
+            f"contains artifact id {embedded!r} "
+            "(never embed an artifact ID or random code inside the SetID)"
         )
     err, _warn = artifact_naming.validate_mnemonic_set_id(
         cand,
@@ -862,7 +888,7 @@ def _generate_one_setid(
 def replaced_id_sets_from_rename_map(
     rename_map: Optional[Mapping[str, str]],
 ) -> Dict[str, str]:
-    """Return ``{old_id6_set: new_set}`` for clustered records whose id6 SetID was replaced."""
+    """Return ``{old_set: new_set}`` for clustered records whose SetID was replaced."""
     out: Dict[str, str] = {}
     if not rename_map:
         return out
@@ -873,7 +899,7 @@ def replaced_id_sets_from_rename_map(
             continue
         old_set = m_old.group("set")
         new_set = m_new.group("set")
-        if old_set != new_set and artifact_core.is_valid_id6(old_set):
+        if old_set != new_set:
             out[old_set] = new_set
     return out
 
@@ -971,12 +997,14 @@ def build_rename_map(
 
     all_known_ids: Set[str] = set(other_ids_by_id.keys()) | set(journal_minted.values())
 
-    # When LLM SetID generation is active, replace any SetID that equals a known artifact id6
-    # across the ENTIRE group (singleton specs/backlogs AND multi-file backlog+plan+review Sets).
+    # When LLM SetID generation is active, replace any SetID that equals or embeds a known
+    # artifact id6 across the ENTIRE group (singleton specs/backlogs AND multi-file Sets).
     id_set_path_to_old_set: Dict[str, str] = {}
     if llm_active and clustered_records:
-        for cand_path, cand_rel, _cand_id, pfx_set, decl_set in clustered_records:
-            if pfx_set in all_known_ids and (decl_set is None or decl_set == pfx_set):
+        for cand_path, cand_rel, cand_id, pfx_set, decl_set in clustered_records:
+            if _embedded_artifact_id(
+                pfx_set, all_known_ids, own_id=cand_id
+            ) is not None and (decl_set is None or decl_set == pfx_set):
                 rename_targets.append((cand_path, cand_rel))
                 id_set_path_to_old_set[cand_rel] = pfx_set
                 norm_old = artifact_core.kebab(pfx_set)
@@ -1124,7 +1152,7 @@ def build_rename_map(
         if (
             terse_set
             and llm_active
-            and (terse_set == id6 or terse_set in all_known_ids)
+            and _embedded_artifact_id(terse_set, all_known_ids, own_id=id6) is not None
         ):
             old_id_set = terse_set
             terse_set = None

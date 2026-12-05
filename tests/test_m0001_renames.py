@@ -1277,3 +1277,36 @@ def test_llm_setid_replaces_singleton_self_setid_paired_review_and_enforces_14_c
         by_old[rev_name].new_name
         == "20261119-dealersplit-01-5k9274-deck-dealer-split.review.md"
     )
+
+
+def test_llm_setid_rejects_embedded_id6_and_replaces_prefixed_id6_sets(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Embedded id6 substrings in SetIDs (both existing like oef89troots and LLM replies) are rejected and replaced."""
+    repo = _init_repo(tmp_path, monkeypatch, name="forbid_embedded_id6")
+    rec = repo / ".aw" / "records"
+    specs_dir = rec / "specs" / "implemented"
+    specs_dir.mkdir(parents=True)
+
+    old_name = "20261128-oef89troots-01-oef89t-run-root-registry.spec.md"
+    (specs_dir / old_name).write_text(
+        "# Run Root Registry\n\n- Id: oef89t\n- Status: implemented\n- Set: oef89troots\n",
+        encoding="utf-8",
+    )
+
+    def fake_chat(messages: list[dict[str, str]], _temp: float) -> str:
+        # First reply embeds the artifact id6; validator must reject it and ask again.
+        if len(messages) == 2:
+            return "oef89treg"
+        return "runrootreg"
+
+    rmap = m0001_renames.build_rename_map(
+        repo, {}, setid_chat_fn=fake_chat, setid_max_workers=1
+    )
+    by_old = {e.old_name: e for e in rmap.entries}
+    assert old_name in by_old
+    assert by_old[old_name].set_id == "runrootreg"
+    assert (
+        by_old[old_name].new_name
+        == "20261128-runrootreg-01-oef89t-run-root-registry.spec.md"
+    )
