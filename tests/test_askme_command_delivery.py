@@ -399,6 +399,35 @@ class AskmeCommandDeliveryTests(unittest.TestCase):
                 installed_text,
             )
 
+    @pytest.mark.slow
+    def test_installer_delivers_askme_ste100_and_runner_format_separation(self):
+        """Assert installer delivers askme.md with ASD-STE100, naive-user restatement, and live-vs-runner rules."""
+        with tempfile.TemporaryDirectory() as td:
+            repo = init_repo(Path(td) / "target")
+
+            with redirect_stdout(io.StringIO()):
+                engine.install_into_repo(
+                    repo, SOURCE_WORKFLOWS, yes=True, no_color=True
+                )
+
+            installed_askme = (
+                repo / ".aw" / "system" / "workflows" / "askme" / "askme.md"
+            )
+            self.assertTrue(installed_askme.is_file())
+            installed_words = " ".join(
+                installed_askme.read_text(encoding="utf-8").split()
+            )
+            self.assertIn("ASD-STE100", installed_words)
+            self.assertIn(
+                "increases clarity without introducing jargon", installed_words
+            )
+            self.assertIn("Restate briefly what the artifact is", installed_words)
+            self.assertIn("aw.question/v2", installed_words)
+            self.assertIn(
+                "Live interactive agents must not emit the runner's box-drawing prompt format",
+                installed_words,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

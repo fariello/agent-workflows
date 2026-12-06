@@ -1,9 +1,23 @@
 # Workflow: askme
 
-Ask the user one question at a time in CLEAR, CONCISE, PLAIN, PRECISE,
-ACCURATE, STRAIGHTFORWARD, JARGON-FREE LANGUAGE. Include the context needed
-to understand and answer it. Wait for an answer, then record a project
-decision where future readers can find it.
+Ask the user one question at a time in clear, concise, plain, precise,
+accurate, straightforward, and jargon-free language. Adhere strictly to the
+ASD-STE100 Simplified Technical English standard, with the sole exception of
+vocabulary where deviating increases clarity without introducing jargon.
+Include all context needed to understand and answer the question. Wait for an
+answer, then record a project decision where future readers can find it.
+
+All agents formulating a question for a human must adhere to the language,
+fact-checking, and content rules in this workflow:
+
+- **Live interactive agents** ask in natural conversational prose or through
+  the host's interactive question tool. Live interactive agents must not emit
+  the runner's box-drawing prompt format.
+- **Artifact and runner-emitted questions** (questions written into tracked
+  artifacts or emitted by autonomous workers for a runner to display) must
+  follow both the content and language rules here and the parsable
+  `aw.question/v2` structure (spec `95cah-bic45`) so runners can parse and
+  render them in the standard box format.
 
 ## Recognize the request
 
@@ -104,26 +118,41 @@ work without authority.
 
 ## Compose a question the user can answer
 
-Assume the user has not opened the repository, does not remember the
-previous discussion, and does not know an internal identifier's meaning.
+You may assume the user knows and understands what the project is generally
+about, but do not assume the user knows what the specific artifact is about,
+remembers earlier discussion, has opened the repository, knows the exact
+current state of the project, or knows an internal identifier's meaning.
+Restate briefly what the artifact is and provide sufficient information for a
+naive user with no prior knowledge of the artifact to answer.
 
-Include these facts inside the question interface:
+Adhere strictly to the ASD-STE100 standard (short complete sentences, active
+voice naming actor and action, one main idea per sentence, consistent terms,
+and explicit conditions), with the sole exception of vocabulary where
+deviating increases clarity without introducing jargon.
 
-1. **Subject and purpose:** Name the feature, behavior, or record and
-   explain what it does. If a path or identifier is useful, include it
-   after the explanation; never use it as the explanation.
-2. **Current situation:** State what exists or happens now. For a defect,
-   state the observed failure and its effect. For a new design or preference,
-   explain the need without inventing a malfunction.
+Include these facts inside the question interface (and in the matching
+parsable `aw.question/v2` fields for artifact and runner questions):
+
+1. **Subject and purpose:** Briefly restate what the artifact, feature, or
+   behavior is and what it does. If a path or identifier is useful, include
+   it after the explanation; never use it as the explanation.
+2. **Current situation and evidence:** State what exists or happens now and
+   cite the verified repository facts, measurements, or prior decisions
+   checked. For a defect, state the observed failure and its effect. For a
+   new design or preference, explain the need without inventing a malfunction.
 3. **Decision:** State exactly what the user must choose or clarify and
    why that answer is needed.
-4. **Options and consequences:** Describe each available choice and what
-   it would change. Include relevant costs, limitations, dependencies, and
-   effects on existing behavior. Do not invent numbers or strawman options.
+4. **Options and consequences:** Describe each available choice with a short
+   one-sentence label and a clear description of what it would change.
+   Include relevant costs, limitations, dependencies, and effects on existing
+   behavior. Do not invent numbers or strawman options.
 5. **Recommendation:** Identify the option you favor and give the factual
    reason. State the strength as one of `very weak`, `weak`, `medium`, `strong`,
-   `very strong`, on that option. If evidence does not support a recommendation, say so.
-6. **Uncertainty:** Identify unknowns that could change the answer.
+   `very strong`, on that option. If evidence does not support a recommendation,
+   say so (`none`) and explain why.
+6. **Uncertainty (optional):** Identify material unknowns that could change
+   the answer. Omit this section when no material uncertainty exists; do not
+   invent or force uncertainty.
 
 A gate or question must not assert the verdict it precedes. State what was
 found and ask what to do; do not imply the approval, readiness, or consent
@@ -155,13 +184,16 @@ the wording, not the information required for an informed answer.
 
 Read the complete question, including option descriptions. Verify:
 
-- The subject and its purpose are explained.
-- The current situation and reason for asking are explicit.
+- The subject and its purpose are explained, and the artifact is briefly restated for a reader with no prior knowledge of it.
+- The current situation, verified evidence, and reason for asking are explicit.
+- Every factual claim, count, or premise from a record was checked against the repository.
+- The wording follows ASD-STE100 (short complete sentences, active voice, consistent terms), deviating on vocabulary only when that increases clarity without introducing jargon.
 - Every reference and necessary technical term is understandable.
 - Each answer's practical consequence is clear.
-- The recommendation has a stated reason, or its absence is explained.
+- The recommendation has a stated reason, or its absence is explained; uncertainty is omitted when no material uncertainty exists.
 - The user need not scroll, open a file, or remember earlier messages.
 - There is one decision and no unnecessary wording.
+- Artifact and runner questions use the parsable `aw.question/v2` structure; live interactive agents use prose or the host question tool and never emit the runner box.
 
 Rewrite any part that fails. This check is an agent self-assessment, not
 proof that the user will understand the question.
@@ -209,6 +241,12 @@ For a question raised in a record's `## Open questions` section:
   When the field is empty, write the `RESOLVED ...` text alone.
 - Preserve the original `- Blocking:` value.
 - Record the answer before asking the next question.
+
+For a structured `aw.question/v2` question stored in a record's metadata log
+(spec `95cah-bic45`), record the resolution with `aw oq resolve` using the
+same rules: record the chosen option and only reasons the user typed (or
+`"No reason was given."`), never overwrite the original question event, and
+persist each answer before asking the next question.
 
 For a repository-wide decision, also update `DECISIONS.md` when appropriate.
 For a project decision without an existing record, use the repository's
