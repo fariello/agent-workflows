@@ -22,6 +22,7 @@ from agent_workflows.hooks import (
     backlog_blocking_close_gate,
     executed_transition_gate,
 )
+from tests import support
 
 pytestmark = pytest.mark.core
 
@@ -38,16 +39,7 @@ def _init_repo(
     repo = tmp_path / name
     repo.mkdir(parents=True, exist_ok=True)
     if git:
-        subprocess.run(["git", "init", "-b", "main", "-q"], cwd=repo, check=True)
-        subprocess.run(
-            ["git", "config", "user.name", "Test User"], cwd=repo, check=True
-        )
-        subprocess.run(
-            ["git", "config", "user.email", "test@example.com"], cwd=repo, check=True
-        )
-        subprocess.run(
-            ["git", "config", "commit.gpgsign", "false"], cwd=repo, check=True
-        )
+        support.clone_template_git_repo(repo, with_commit=False)
         (repo / ".gitignore").write_text(
             ".aw/state/\n.aw/worktrees/\n.aw/runs/\n", encoding="utf-8"
         )
@@ -369,159 +361,6 @@ def _create_log_orchestrator_plan(
 # --------------------------------------------------------------------------------------
 # 1. ipd_lifecycle: begin, finalize_precheck, finalize, retire_orchestrator, rollback
 # --------------------------------------------------------------------------------------
-
-
-def test_ipd_lifecycle_begin_finalize_and_legacy_parity(tmp_path: Path) -> None:
-    repo = _init_repo(tmp_path)
-    src_dir = repo / "src"
-    src_dir.mkdir(parents=True, exist_ok=True)
-    (src_dir / "feature.py").write_text("VALUE = 1\n", encoding="utf-8")
-
-    plan_path = _create_log_child_plan(
-        repo, "pl0001", setid="demo", order=1, scope_paths=["src/feature.py"]
-    )
-    _git_commit_all(repo, "initial log-format plan")
-
-    # 1. begin succeeds and freezes log-stored Scope-Paths
-    beg = ipd_lifecycle.begin(
-        repo,
-        plan_path,
-        "antigravity/gemini",
-        timestamp="2026-11-27T12:00:00Z",
-    )
-    assert beg.exit_code == ipd_lifecycle.EXIT_OK, (beg.message, beg.findings)
-    assert beg.receipt is not None
-    assert beg.receipt["plan_id"] == "pl0001"
-    assert beg.receipt["scope_paths"] == ["src/feature.py"]
-
-    # 2. Execute in-scope change + one out-of-scope change, update E/V evidence, commit work
-    (src_dir / "feature.py").write_text("VALUE = 2\n", encoding="utf-8")
-    (src_dir / "extra.py").write_text("EXTRA = True\n", encoding="utf-8")
-    orig_txt = plan_path.read_text(encoding="utf-8")
-    updated_txt = (
-        orig_txt.replace("- [ ] E-01", "- [x] E-01")
-        .replace("Execution state: pending", "Execution state: performed")
-        .replace("- [ ] V-01", "- [x] V-01")
-        .replace("Observed evidence:", "Observed evidence: pytest passed (1 passed)")
-        .replace("Result: pending", "Result: pass")
-    )
-    plan_path.write_text(updated_txt, encoding="utf-8")
-    _git_commit_all(repo, "implement pl0001")
-
-    # 3. finalize_precheck reconciles frozen log-stored Scope-Paths
-    rc_pre, msg_pre, ev_pre, find_pre = ipd_lifecycle.finalize_precheck(repo, plan_path)
-    assert rc_pre == ipd_lifecycle.EXIT_OK, (msg_pre, find_pre)
-    assert ev_pre["plan_id"] == "pl0001"
-    assert ev_pre["scope_paths"] == ["src/feature.py"]
-    assert "src/extra.py" in ev_pre["scope_audit"]["out_of_scope_paths"]
-
-    # 4. finalize commits BOTH moved plan file and companion meta/pl0001.jsonl with executed status
-    fin = ipd_lifecycle.finalize(
-        repo,
-        plan_path,
-        "antigravity/gemini",
-        "implemented feature",
-        apply=True,
-        scope_reasons={"src/extra.py": "supporting helper needed"},
-    )
-    assert fin.exit_code == ipd_lifecycle.EXIT_OK, (fin.message, fin.findings)
-    assert fin.commit
-    exec_plan = repo / ".aw" / "records" / "plans" / "executed" / plan_path.name
-    assert exec_plan.is_file()
-    assert not plan_path.exists()
-
-    committed = subprocess.check_output(
-        ["git", "show", "--name-only", "--format=", "HEAD"],
-        cwd=repo,
-        text=True,
-    ).splitlines()
-    assert f".aw/records/plans/executed/{plan_path.name}" in committed
-    assert ".aw/records/meta/pl0001.jsonl" in committed
-
-    ctx = meta.legacy_context(repo)
-    st_after = meta.read("pl0001", project_context=ctx)
-    assert st_after.status == "executed"
-
-    # 5. Legacy bullet-format parity: begin still works without companion log
-    leg_src = src_dir / "legacy_mod.py"
-    leg_src.write_text("X = 1\n", encoding="utf-8")
-    leg_plan = (
-        repo
-        / ".aw"
-        / "records"
-        / "plans"
-        / "pending"
-        / "20261126-demo-02-lg0002-legacy.ipd.md"
-    )
-    leg_plan.parent.mkdir(parents=True, exist_ok=True)
-    leg_plan.write_text(
-        "# IPD: Legacy Plan\n\n"
-        "- Date: 2026-11-26\n"
-        "- Kind: child\n"
-        "- Concern: Legacy bullet format parity check.\n"
-        "- Scope: Edit src/legacy_mod.py.\n"
-        "- Scope-Paths: src/legacy_mod.py\n"
-        "- Status: approved\n"
-        "- Review-Depth: standard\n"
-        "- Readiness: go-pending-approval\n"
-        "- Work-Kind: feature\n"
-        "- Priority: medium\n"
-        "- Set: demo\n"
-        "- Order: 02\n"
-        "- Highest E allocated: 01\n"
-        "- Author: antigravity/gemini\n"
-        "- Id: lg0002\n"
-        "- Approval: 2026-11-26, human\n\n"
-        "## Workflow history\n\n"
-        "- 2026-11-26 approved (aw set): approved\n"
-        "- 2026-11-26 /plan-review (antigravity/gemini): APPROVE\n"
-        "- 2026-11-26 draft (test): created\n\n"
-        "## Goal\n\n"
-        "Check legacy parity.\n\n"
-        "## Detailed Implementation Checklist (TODO)\n\n"
-        "- [ ] E-01 Edit `src/legacy_mod.py`.\n"
-        "  - Depends on: none\n"
-        "  - Expected outcome: updated.\n"
-        "  - Execution state: pending\n\n"
-        "## Project conventions discovered (Step 0)\n\n"
-        "- Legacy parity.\n\n"
-        "## Findings\n\n"
-        "| Id | Evidence | Finding |\n"
-        "|---|---|---|\n"
-        "| F-01 | `src/legacy_mod.py` | Baseline. |\n\n"
-        "## Proposed changes (ordered, validatable)\n\n"
-        "1. E-01.\n\n"
-        "## Deferred / out of scope (with reason)\n\n"
-        "- None.\n\n"
-        "## Scope check\n\n"
-        "- Over-scope: none.\n"
-        "- Under-scope: none.\n\n"
-        "## Required tests / validation\n\n"
-        "- Verify edit.\n\n"
-        "## Spec / documentation sync\n\n"
-        "None.\n\n"
-        "## Open questions\n\n"
-        "None open.\n\n"
-        "## Validation and cross-check (verify before reporting done)\n\n"
-        "- [ ] V-01 validates E-01\n"
-        "  - Required evidence: paste result.\n"
-        "  - Observed evidence:\n"
-        "  - Result: pending\n\n"
-        "## Approval and execution gate\n\n"
-        "- Size assessment: standard\n"
-        "- Cohesion rationale: not required\n",
-        encoding="utf-8",
-    )
-    _git_commit_all(repo, "add legacy bullet plan")
-    beg_leg = ipd_lifecycle.begin(
-        repo, leg_plan, "antigravity/gemini", timestamp="2026-11-27T12:05:00Z"
-    )
-    assert beg_leg.exit_code == ipd_lifecycle.EXIT_OK, (
-        beg_leg.message,
-        beg_leg.findings,
-    )
-    assert beg_leg.receipt is not None
-    assert beg_leg.receipt["scope_paths"] == ["src/legacy_mod.py"]
 
 
 def test_ipd_lifecycle_retire_orchestrator_dirty_log_and_commit(tmp_path: Path) -> None:

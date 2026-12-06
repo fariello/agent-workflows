@@ -22,6 +22,7 @@ from agent_workflows import (
     research_index as ri,
     review_findings as rf,
 )
+from tests import support
 from tests.record_builder import RecordBuilder
 
 pytestmark = pytest.mark.core
@@ -73,9 +74,7 @@ def _init_log_repo(
         encoding="utf-8",
     )
     if with_git:
-        _git(repo, "init", "-q", "-b", "main")
-        _git(repo, "config", "user.name", "Test User")
-        _git(repo, "config", "user.email", "test@example.com")
+        support.clone_template_git_repo(repo, with_commit=False)
         _git(repo, "add", "-A")
         _git(repo, "commit", "-q", "-m", "init")
     return repo

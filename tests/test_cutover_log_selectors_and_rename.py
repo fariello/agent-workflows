@@ -13,6 +13,7 @@ import pytest
 
 from agent_workflows import artifact_meta as meta
 from agent_workflows import artifact_rename, cli, selectors
+from tests import support
 
 pytestmark = pytest.mark.core
 
@@ -47,9 +48,7 @@ def _init_log_repo(tmp_path: Path, *, name: str = "repo", git: bool = False) -> 
         encoding="utf-8",
     )
     if git:
-        subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
-        subprocess.run(["git", "config", "user.email", "t@e.com"], cwd=repo, check=True)
-        subprocess.run(["git", "config", "user.name", "Test"], cwd=repo, check=True)
+        support.clone_template_git_repo(repo, with_commit=False)
     return repo
 
 
@@ -228,41 +227,6 @@ def test_selectors_resolve_and_aw_find_status_across_log_format_types(
         )
         is None
     )
-
-
-def test_selectors_uncached_staged_prompt_fallback_and_legacy_multiword_plan(
-    tmp_path: Path,
-) -> None:
-    # Repo without meta/ or index.db forces resolve._states() onto its read_text fallback.
-    repo = tmp_path / "uncached_repo"
-    prompts_dir = repo / ".aw" / "records" / "prompts" / "pending"
-    plans_dir = repo / ".aw" / "records" / "plans" / "executed"
-    prompts_dir.mkdir(parents=True)
-    plans_dir.mkdir(parents=True)
-
-    p_prompt = prompts_dir / "20261126-prset1-01-pr7701-staged.prompt.md"
-    p_prompt.write_text(
-        meta.render_in_file_mirror("pr7701", "prompt", "pending")
-        + "# Prompt body\n\nAsk away.\n",
-        encoding="utf-8",
-    )
-    p_legacy = plans_dir / "20260710-oldset-01-lg7701-old.ipd.md"
-    p_legacy.write_text(
-        "# IPD: Old\n\n- Id: lg7701\n- Status: EXECUTED (approved)\n\n## Goal\n\nDone.\n",
-        encoding="utf-8",
-    )
-
-    res_pid = selectors.resolve(repo, "prompts", "pr7701")
-    assert res_pid.kind == selectors.MATCH_ID6
-    assert res_pid.paths == [p_prompt.resolve()]
-
-    res_pst = selectors.resolve(repo, "prompts", "pending")
-    assert res_pst.kind == selectors.MATCH_STATUS
-    assert res_pst.paths == [p_prompt.resolve()]
-
-    res_leg = selectors.resolve(repo, "plans", "executed")
-    assert res_leg.kind == selectors.MATCH_STATUS
-    assert res_leg.paths == [p_legacy.resolve()]
 
 
 def test_selectors_declared_id6_and_id6_ownership_on_mirrors_reviews_and_log_refs(

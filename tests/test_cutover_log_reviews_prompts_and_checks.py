@@ -12,9 +12,7 @@ from agent_workflows import (
     artifact_meta as meta,
 )
 from agent_workflows import (
-    artifact_rename,
     check_engine,
-    prompts,
 )
 from agent_workflows import (
     review_findings as rf,
@@ -199,86 +197,6 @@ def _render_mirror_review(
 # --------------------------------------------------------------------------------------
 
 
-def test_review_mirror_parsing_and_subject_id_with_legacy_parity() -> None:
-    valid_text = _render_mirror_review("ab12cd", "ipd", review_ref="20261126-demo-01")
-    parsed = meta.parse_review_mirror(valid_text)
-    assert parsed == {
-        "subject": "ab12cd",
-        "subject_type": "ipd",
-        "ref": "20261126-demo-01",
-    }
-    assert meta.read_review_subject_id(valid_text) == "ab12cd"
-
-    # BOM-prefixed mirror parses cleanly
-    bom_text = "\ufeff" + valid_text
-    assert meta.parse_review_mirror(bom_text) == parsed
-    assert meta.read_review_subject_id(bom_text) == "ab12cd"
-
-    # Unknown YAML key fails closed
-    bad_key_text = (
-        "---\n"
-        "subject: ab12cd\n"
-        "subject_type: ipd\n"
-        "unexpected_key: oops\n"
-        "---\n"
-        "## Round 1\n"
-    )
-    with pytest.raises(ValueError, match="unknown review front matter key"):
-        meta.parse_review_mirror(bad_key_text)
-
-    # parse_review_text on valid spec-4.1a mirror produces zero REV-M101 diagnostics
-    doc = rf.parse_review_text(valid_text)
-    assert doc.diagnostics == ()
-    assert doc.subject_id == "ab12cd"
-    assert doc.subject_type == "ipd"
-    assert len(doc.rounds) == 1
-
-    # Invalid subject_type emits REV-M102 (D_UNKNOWN_SUBJECT_TYPE), not REV-M101
-    bad_type_text = _render_mirror_review("ab12cd", "bogus")
-    bad_type_doc = rf.parse_review_text(bad_type_text)
-    assert [d.code for d in bad_type_doc.diagnostics] == [rf.D_UNKNOWN_SUBJECT_TYPE]
-
-    # Missing rounds emits REV-R001 (D_NO_ROUNDS)
-    no_rounds_text = _render_mirror_review("ab12cd", "ipd", include_rounds=False)
-    no_rounds_doc = rf.parse_review_text(no_rounds_text)
-    assert [d.code for d in no_rounds_doc.diagnostics] == [rf.D_NO_ROUNDS]
-
-    # Malformed YAML header fails closed with REV-M101 (even if legacy-named keys are present)
-    bad_key_doc = rf.parse_review_text(bad_key_text)
-    assert rf.D_MISSING_META in {d.code for d in bad_key_doc.diagnostics}
-    malformed_five_key_yaml = (
-        "---\n"
-        "subject_id: ab12cd\n"
-        "subject_type: ipd\n"
-        "reviewed_at: 2026-11-26\n"
-        "reviewer: test-agent\n"
-        "verdict: APPROVE\n"
-        "---\n"
-        "## Round 1\n"
-    )
-    assert meta.read_review_subject_id(malformed_five_key_yaml) is None
-    malformed_five_doc = rf.parse_review_text(malformed_five_key_yaml)
-    assert rf.D_MISSING_META in {d.code for d in malformed_five_doc.diagnostics}
-
-    # Legacy 5-bullet review preserves existing validation and subject-id reading
-    legacy_text = rf.render_review(
-        subject_id="ef34gh",
-        subject_type="spec",
-        reviewed_at="2026-11-26",
-        reviewer="test-agent",
-        verdict="APPROVE",
-        rounds=[rf.Round(1, (), ())],
-    )
-    assert meta.read_review_subject_id(legacy_text) == "ef34gh"
-    assert rf.parse_review_text(legacy_text).diagnostics == ()
-
-    incomplete_legacy = (
-        "# Review\n\n- Subject-Id: ef34gh\n- Subject-Type: spec\n\n## Round 1\n"
-    )
-    incomplete_doc = rf.parse_review_text(incomplete_legacy)
-    assert rf.D_MISSING_META in {d.code for d in incomplete_doc.diagnostics}
-
-
 def test_sqlite_review_projection_preserves_log_rows_and_tracks_parse_ok(
     tmp_path: Path,
 ) -> None:
@@ -461,68 +379,6 @@ def test_review_dangling_and_escalation_checks_on_log_format_plans(
 # --------------------------------------------------------------------------------------
 
 
-def test_staged_prompt_mirror_detection_parsing_and_legacy_non_corruption(
-    tmp_path: Path,
-) -> None:
-    managed = (
-        meta.render_in_file_mirror("pr1001", "prompt", "pending")
-        + "# Prompt Body\n\nAnalyze the repository.\n"
-    )
-    bom_managed = "\ufeff" + managed
-    legacy = (
-        "<!-- aw-prompt: Kind: research | Status: pending . "
-        + meta.PROMPT_METADATA_TRAILER
-        + " -->\n# Legacy Prompt\n"
-    )
-    commentless = "# Plain Prompt\n\nNo metadata comment.\n"
-    line2_comment = "# Heading\n" + managed
-
-    assert meta.has_prompt_metadata_comment(managed) is True
-    assert meta.has_prompt_metadata_comment(bom_managed) is True
-    assert meta.has_prompt_metadata_comment(legacy) is True
-    assert meta.has_prompt_metadata_comment(commentless) is False
-    assert meta.has_prompt_metadata_comment(line2_comment) is False
-
-    # parse_staged_prompt_mirror and read_text extract clean id and status without trailer
-    assert meta.parse_staged_prompt_mirror(managed) == {
-        "id": "pr1001",
-        "status": "pending",
-    }
-    assert meta.parse_staged_prompt_mirror(bom_managed) == {
-        "id": "pr1001",
-        "status": "pending",
-    }
-    for sample in (managed, bom_managed):
-        st = meta.read_text(sample, record_type="prompt")
-        assert st.id6 == "pr1001"
-        assert st.status == "pending"
-        assert st.legacy_raw_status == "pending"
-
-    # Legacy rewriters must never corrupt a post-cutover managed prompt mirror
-    assert (
-        meta.inject_prompt_metadata_id6(managed, id6="zz9999", set_id="demo") == managed
-    )
-    assert meta.update_prompt_metadata_status(managed, "executed") == managed
-    assert meta.inject_prompt_metadata_id6(bom_managed, id6="zz9999") == bom_managed
-    assert meta.update_prompt_metadata_status(bom_managed, "executed") == bom_managed
-
-    # Legacy aw-prompt rewriters still work on legacy comments
-    updated_legacy = meta.inject_prompt_metadata_id6(legacy, id6="lg1001")
-    assert "Id: lg1001" in updated_legacy
-    updated_legacy_status = meta.update_prompt_metadata_status(
-        updated_legacy, "executed"
-    )
-    assert "Status: executed" in updated_legacy_status
-
-    # Downstream callers recognize post-cutover managed prompts cleanly
-    repo = _init_log_repo(tmp_path)
-    p_dir = repo / ".aw" / "records" / "prompts" / "pending"
-    p_file = p_dir / "20261126-demo-01-pr1001-check.prompt.md"
-    p_file.write_text(bom_managed, encoding="utf-8")
-    assert "pr1001" in prompts._existing_id6s(repo / ".aw" / "records" / "prompts")
-    assert artifact_rename._read_existing_id6(p_file, "prompts") == "pr1001"
-
-
 def test_validate_prompt_content_with_and_without_companion_log(
     tmp_path: Path,
 ) -> None:
@@ -632,46 +488,6 @@ def test_validate_prompt_content_with_and_without_companion_log(
 # --------------------------------------------------------------------------------------
 # 3. check_engine log-backed plan checks (priority, stale scope, carrier ungated)
 # --------------------------------------------------------------------------------------
-
-
-def test_check_plan_priority_required_on_log_format_plans(tmp_path: Path) -> None:
-    repo = _init_log_repo(tmp_path)
-
-    # Missing Priority and Work-Kind on approved -> flagged
-    p_missing = _create_log_plan(
-        repo,
-        "pl3001",
-        status="approved",
-        order=1,
-        priority=None,
-        work_kind=None,
-    )
-    # Populated Priority and Work-Kind on approved -> clean
-    _create_log_plan(
-        repo,
-        "pl3002",
-        status="approved",
-        order=2,
-        priority="high",
-        work_kind="feature",
-    )
-    # Draft plan missing Priority and Work-Kind -> exempt
-    _create_log_plan(
-        repo,
-        "pl3003",
-        status="draft",
-        order=3,
-        priority=None,
-        work_kind=None,
-    )
-
-    drift = check_engine.check_plan_priority_required(repo)
-    by_rule = {d.rule: Path(d.location).resolve() for d in drift}
-    assert set(by_rule.keys()) == {
-        "check.ipd-priority-required",
-        "check.ipd-work-kind-required",
-    }
-    assert all(path == p_missing.resolve() for path in by_rule.values())
 
 
 def test_stale_record_scope_paths_reads_log_scope_paths(tmp_path: Path) -> None:

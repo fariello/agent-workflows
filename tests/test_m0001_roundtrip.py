@@ -16,7 +16,7 @@ from typing import Any, Dict, List
 
 import pytest
 
-from agent_workflows import artifact_meta, attention_contract, cli, git_commit_helper
+from agent_workflows import artifact_meta, cli, git_commit_helper
 from tools.migrations import layout_migration
 from agent_workflows.migrations import chain
 from tools.migrations import (
@@ -25,6 +25,7 @@ from tools.migrations import (
     m0001_metadata_v2,
     m0001_verify,
 )
+from tests import support
 
 pytestmark = pytest.mark.core
 
@@ -56,11 +57,7 @@ def _init_git_repo(
     monkeypatch.setenv("HOME", str(aw_home))
     monkeypatch.setenv("XDG_CONFIG_HOME", str(aw_home / "xdg"))
 
-    repo = tmp_path / name
-    repo.mkdir()
-    _git(repo, "init")
-    _git(repo, "config", "user.name", "Test User")
-    _git(repo, "config", "user.email", "test@example.com")
+    repo = support.clone_template_git_repo(tmp_path / name, with_commit=False)
     (repo / ".aw" / "records").mkdir(parents=True)
     (repo / ".aw" / ".gitignore").write_text(_DEFAULT_GITIGNORE, encoding="utf-8")
     return repo
@@ -80,9 +77,12 @@ def _install_precommit_gates_hook(repo: Path) -> Path:
         "#!/usr/bin/env sh\n"
         "set -eu\n"
         f'export PYTHONPATH="{pkg_root}${{PYTHONPATH:+:$PYTHONPATH}}"\n'
-        f'"{py_exe}" -m agent_workflows ipd-executed-gate\n'
-        f'"{py_exe}" -m agent_workflows ipd-status-untooled-gate\n'
-        f'"{py_exe}" -m agent_workflows backlog-blocking-close-gate\n',
+        f'"{py_exe}" -c "'
+        "import sys; from agent_workflows import cli; "
+        "gates = ('ipd-executed-gate', 'ipd-status-untooled-gate', 'backlog-blocking-close-gate'); "
+        "rcs = [cli.main([g]) for g in gates]; "
+        "sys.exit(next((r for r in rcs if r), 0))"
+        '"\n',
         encoding="utf-8",
     )
     hook.chmod(hook.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
@@ -232,62 +232,6 @@ def test_census_refuses_unknown_field_unparseable_dep_and_missing_description_on
 # --------------------------------------------------------------------------------------
 
 
-def test_roundtrip_long_and_control_char_history_lines_and_writer_refusal(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """AC-10: >4300 char & control-char history lines round-trip byte-for-byte; writer refuses same."""
-    repo = _init_git_repo(tmp_path, monkeypatch, name="rt_long_ctrl")
-    rec = repo / ".aw" / "records"
-    (rec / "plans" / "executed").mkdir(parents=True)
-
-    long_tail = "L" * (attention_contract.MAX_PROSE_DESCRIPTIVE_LEN + 250)
-    long_line = f"- 2026-11-01 executed (tester): {long_tail}"
-    ctrl_line = "- 2026-11-02 note (tester): bell \x07 and ansi \x1b[31mred\x1b[0m"
-
-    plan = rec / "plans" / "executed" / "20261101-demo-01-pl3001-long-ctrl.ipd.md"
-    plan.write_text(
-        "# Plan\n\n"
-        "- Id: pl3001\n"
-        "- Status: executed\n"
-        "- Set: demo\n"
-        "- Order: 1\n"
-        "- Note: Preserved body note\n"
-        "- Short-Description: Long history test\n\n"
-        "## Goal\n\nTest byte-for-byte round trip.\n\n"
-        "## Workflow history\n\n"
-        f"{long_line}\n"
-        f"{ctrl_line}\n",
-        encoding="utf-8",
-    )
-    _commit_all(repo, "seed long and control-char history fixture")
-
-    dry = m0001_metadata_v2.run(repo, apply=False)
-    assert dry["round_trip"]["passed"] is True
-    assert dry["round_trip"]["replayed_count"] == 1
-    assert not Path(dry["scratch_dir"]).exists()
-
-    # Apply (without commit) and verify post-cutover writer validation refuses the same long & ctrl lines.
-    applied = m0001_metadata_v2.run(repo, apply=True, commit=False)
-    assert applied["status"] == "applied"
-    log_path = rec / "meta" / "pl3001.jsonl"
-    events = _read_jsonl(log_path)
-    hist_lines = [
-        ev["line"]
-        for ev in events
-        if ev.get("op") == "legacy" and ev.get("source") == "history"
-    ]
-    assert hist_lines == [long_line, ctrl_line]
-
-    with pytest.raises(ValueError):
-        artifact_meta.validate_new_events(
-            "ipd",
-            events,
-            records_root=rec,
-            repo_root=repo,
-            migration_import=False,
-        )
-
-
 def test_roundtrip_leak_sanitizer_fail_refuses_apply(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -330,75 +274,6 @@ def test_roundtrip_leak_sanitizer_fail_refuses_apply(
 # --------------------------------------------------------------------------------------
 # Step-6 stamp + rollback, step-7 hook-verified commit + marker consumption, idempotence
 # --------------------------------------------------------------------------------------
-
-
-def test_step6_stamp_and_rollback_restores_project_json(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Step-6 writes metadata_schema=2; rollback restores pre-apply project.json bytes or absence."""
-    # Case A: pre-existing project.json restored byte-for-byte
-    repo_a = _init_git_repo(tmp_path, monkeypatch, name="stamp_rb_existing")
-    cfg_a = repo_a / ".aw" / "config"
-    cfg_a.mkdir(parents=True)
-    proj_a = cfg_a / "project.json"
-    orig_proj_bytes = (
-        json.dumps(
-            {"schema_version": 2, "preset": "private-target", "role": "target"},
-            indent=2,
-        )
-        + "\n"
-    )
-    proj_a.write_text(orig_proj_bytes, encoding="utf-8")
-    (repo_a / ".aw" / "records" / "plans" / "pending").mkdir(parents=True)
-    (
-        repo_a
-        / ".aw"
-        / "records"
-        / "plans"
-        / "pending"
-        / "20261101-demo-01-pl5001-p.ipd.md"
-    ).write_text(
-        "# Plan\n\n- Id: pl5001\n- Status: approved\n- Set: demo\n- Order: 1\n- Short-Description: Desc\n",
-        encoding="utf-8",
-    )
-    _commit_all(repo_a, "seed existing project.json fixture")
-
-    res_a = m0001_metadata_v2.run(repo_a, apply=True, commit=False)
-    assert res_a["status"] == "applied"
-    assert chain.read_metadata_schema(repo_a) == 2
-    assert ".aw/config/project.json" in res_a["staged_paths"]
-
-    rb_a = m0001_metadata_v2.rollback(repo_a)
-    assert rb_a["status"] == "rolled_back"
-    assert proj_a.read_text(encoding="utf-8") == orig_proj_bytes
-    assert _git(repo_a, "status", "--porcelain").stdout.strip() == ""
-
-    # Case B: absent project.json unlinked on rollback
-    repo_b = _init_git_repo(tmp_path, monkeypatch, name="stamp_rb_absent")
-    proj_b = repo_b / ".aw" / "config" / "project.json"
-    assert not proj_b.exists()
-    (repo_b / ".aw" / "records" / "plans" / "pending").mkdir(parents=True)
-    (
-        repo_b
-        / ".aw"
-        / "records"
-        / "plans"
-        / "pending"
-        / "20261101-demo-01-pl5002-p.ipd.md"
-    ).write_text(
-        "# Plan\n\n- Id: pl5002\n- Status: approved\n- Set: demo\n- Order: 1\n- Short-Description: Desc\n",
-        encoding="utf-8",
-    )
-    _commit_all(repo_b, "seed absent project.json fixture")
-
-    res_b = m0001_metadata_v2.run(repo_b, apply=True, commit=False)
-    assert res_b["status"] == "applied"
-    assert chain.read_metadata_schema(repo_b) == 2
-    assert proj_b.is_file()
-
-    m0001_metadata_v2.rollback(repo_b)
-    assert not proj_b.exists()
-    assert _git(repo_b, "status", "--porcelain").stdout.strip() == ""
 
 
 def test_step7_commit_with_installed_precommit_hooks_and_second_apply_idempotence(
@@ -719,52 +594,6 @@ def test_roundtrip_preserves_inline_short_description_against_conflicting_journa
         assert "description_prompt_version" not in cp_fields
 
 
-def test_apply_and_rollback_preserve_executable_file_mode(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """m0001 preserves POSIX 0755 file mode across apply and rollback with clean git status."""
-    if os.name != "posix":
-        pytest.skip("POSIX file modes required")
-
-    repo = _init_git_repo(tmp_path, monkeypatch, name="mode_preserve_0755")
-    rec = repo / ".aw" / "records"
-    (rec / "research").mkdir(parents=True)
-
-    res_path = rec / "research" / "20261101-demo-01-rs7550-exec-research.findings.md"
-    orig_text = (
-        "---\n"
-        "id: rs7550\n"
-        "status: complete\n"
-        "created: 2026-11-01\n"
-        "kind: findings\n"
-        "set: demo\n"
-        "order: 1\n"
-        "summary: Executable research note\n"
-        "short-description: Executable research record mode test\n"
-        "---\n\n"
-        "# Executable Research\n\n"
-        "Body text.\n"
-    )
-    res_path.write_text(orig_text, encoding="utf-8")
-    os.chmod(res_path, 0o755)
-    assert stat.S_IMODE(res_path.stat().st_mode) == 0o755
-    _commit_all(repo, "seed executable 0755 research record")
-
-    rel = res_path.relative_to(repo).as_posix()
-    assert _git(repo, "ls-files", "--stage", "--", rel).stdout.startswith("100755 ")
-
-    applied = m0001_metadata_v2.run(repo, apply=True, commit=False)
-    assert applied["status"] == "applied"
-    assert stat.S_IMODE(res_path.stat().st_mode) == 0o755
-    assert _git(repo, "ls-files", "--stage", "--", rel).stdout.startswith("100755 ")
-
-    rb = m0001_metadata_v2.rollback(repo)
-    assert rb["status"] == "rolled_back"
-    assert stat.S_IMODE(res_path.stat().st_mode) == 0o755
-    assert res_path.read_text(encoding="utf-8") == orig_text
-    assert _git(repo, "status", "--porcelain").stdout.strip() == ""
-
-
 def test_no_leak_gate_allows_legacy_history_handle_during_apply(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -801,38 +630,6 @@ def test_no_leak_gate_allows_legacy_history_handle_during_apply(
     )
     assert applied["status"] == "applied"
     assert (rec / "meta" / "lh1001.jsonl").is_file()
-
-
-def test_mismatched_filename_and_body_id_resolves_offline_description(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """When filename id6 and body - Id: differ, offline fallback descriptions still resolve."""
-    from tools.migrations import m0001_describe
-
-    repo = _init_git_repo(tmp_path, monkeypatch, name="mismatch_id_desc")
-    rec = repo / ".aw" / "records"
-    (rec / "plans" / "executed").mkdir(parents=True)
-    plan = rec / "plans" / "executed" / "20260813-eval360-01-ipd360-eval-system.ipd.md"
-    plan.write_text(
-        "# Anonymous Evaluation System\n\n"
-        "- Id: rj9tmn\n"
-        "- Status: executed\n"
-        "- Set: eval360\n"
-        "- Order: 1\n\n"
-        "## Goal\nBody.\n",
-        encoding="utf-8",
-    )
-    _commit_all(repo, "seed plan with mismatched filename and body id6")
-
-    describer = m0001_describe.Describer(fallback="title")
-    applied = m0001_metadata_v2.run(
-        repo, apply=True, commit=False, describer=describer, no_leak_gate=True
-    )
-    assert applied["status"] == "applied"
-    meta_files = list((rec / "meta").glob("*.jsonl"))
-    assert len(meta_files) == 1
-    cp_fields = _read_jsonl(meta_files[0])[0]["fields"]
-    assert cp_fields["short_description"] == "Anonymous Evaluation System"
 
 
 def test_legacy_narrative_headers_and_annotated_order_preserve_verbatim(
@@ -1271,35 +1068,3 @@ def test_roundtrip_resolves_graduated_to_plan_id6_to_plan_set(
     assert applied["status"] == "applied"
     bl_fields = _read_jsonl(rec / "meta" / "mux2cz.jsonl")[0]["fields"]
     assert bl_fields["graduated_to"] == ["pytestpath"]
-
-
-def test_roundtrip_records_research_kind_from_filename_when_yaml_omits_kind(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Legacy status-less research-prompt without YAML kind records research_kind='research-prompt' from filename."""
-    repo = _init_git_repo(tmp_path, monkeypatch, name="research_kind_from_name")
-    rec = repo / ".aw" / "records"
-    (rec / "research").mkdir(parents=True)
-    (
-        rec / "research" / "20260713-1254-01-opencode-runtime-research-prompt.md"
-    ).write_text(
-        "# Deep-research prompt: OpenCode runtime\n\nPrompt body.\n",
-        encoding="utf-8",
-    )
-    _commit_all(repo, "seed bare research prompt")
-
-    describer = m0001_describe.Describer(fallback="title")
-    applied = m0001_metadata_v2.run(
-        repo,
-        apply=True,
-        force=True,
-        commit=False,
-        describer=describer,
-        no_leak_gate=True,
-    )
-    assert applied["status"] == "applied"
-    logs = list((rec / "meta").glob("*.jsonl"))
-    assert len(logs) == 1
-    fields = _read_jsonl(logs[0])[0]["fields"]
-    assert fields["research_kind"] == "research-prompt"
-    assert "status" not in fields

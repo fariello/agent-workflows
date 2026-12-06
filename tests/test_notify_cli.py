@@ -138,8 +138,13 @@ def _run_scripted_pty(
     if not child_exited:
         try:
             os.kill(pid, signal.SIGTERM)
-            time.sleep(0.1)
-            wpid, ws = os.waitpid(pid, os.WNOHANG)
+            term_deadline = time.monotonic() + 0.5
+            wpid, ws = 0, 0
+            while time.monotonic() < term_deadline:
+                wpid, ws = os.waitpid(pid, os.WNOHANG)
+                if wpid == pid:
+                    break
+                time.sleep(0.005)
             if wpid == 0:
                 os.kill(pid, signal.SIGKILL)
                 _, ws = os.waitpid(pid, 0)
@@ -919,7 +924,7 @@ def test_listen_lifecycle_and_answering(
                 time.time() - t_lock_start < 2.0
                 and not (aw_home / "notify" / f"telegram-{bot_id}.lock.pid").exists()
             ):
-                time.sleep(0.02)
+                time.sleep(0.005)
 
             # 2. Second listen process attempts to start and is rejected
             res_second = _run_cli_subprocess(["listen"], env=env)
@@ -940,7 +945,7 @@ def test_listen_lifecycle_and_answering(
             answer_file = run_dir / "answers" / f"{qid}.json"
             deadline = time.time() + 5.0
             while time.time() < deadline and not answer_file.exists():
-                time.sleep(0.05)
+                time.sleep(0.005)
 
             assert (
                 answer_file.is_file()
@@ -949,10 +954,24 @@ def test_listen_lifecycle_and_answering(
             assert ans_data["channel"] == "telegram"
             assert ans_data["choice"] == 1
 
-            # 4. Terminate proc1 with SIGTERM
-            time.sleep(0.1)
+            # 4. Wait deterministically for the recorded-answer line before SIGTERM
+            pre_stdout = ""
+            if sys.platform != "win32" and proc1.stdout is not None:
+                fd = proc1.stdout.fileno()
+                read_deadline = time.monotonic() + 2.0
+                while "Answer recorded" not in pre_stdout:
+                    rem = read_deadline - time.monotonic()
+                    if rem <= 0:
+                        break
+                    r, _, _ = select.select([fd], [], [], min(0.05, rem))
+                    if r:
+                        chunk = os.read(fd, 4096)
+                        if not chunk:
+                            break
+                        pre_stdout += chunk.decode("utf-8", errors="replace")
             proc1.send_signal(signal.SIGTERM)
             stdout1, stderr1 = proc1.communicate(timeout=5.0)
+            stdout1 = pre_stdout + stdout1
             assert (
                 proc1.returncode in (0, 1)
                 if sys.platform == "win32"

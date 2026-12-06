@@ -18,6 +18,8 @@ from agent_workflows import (
     artifact_meta as meta,
     check_engine,
     cli,
+    ipd_lint,
+    ipd_schema,
     releases,
     runner_shared,
     specs,
@@ -25,6 +27,7 @@ from agent_workflows import (
 from agent_workflows.hooks import ipd_dependency_statement_gate as dep_gate
 from agent_workflows.migrations.chain import MetadataSchemaError
 from agent_workflows.term import Term
+from tests import support
 
 pytestmark = pytest.mark.core
 
@@ -33,16 +36,7 @@ def _init_repo(tmp_path: Path, *, name: str = "repo", git: bool = True) -> Path:
     repo = tmp_path / name
     repo.mkdir(parents=True, exist_ok=True)
     if git:
-        subprocess.run(["git", "init", "-b", "main", "-q"], cwd=repo, check=True)
-        subprocess.run(
-            ["git", "config", "user.name", "Test User"], cwd=repo, check=True
-        )
-        subprocess.run(
-            ["git", "config", "user.email", "test@example.com"], cwd=repo, check=True
-        )
-        subprocess.run(
-            ["git", "config", "commit.gpgsign", "false"], cwd=repo, check=True
-        )
+        support.clone_template_git_repo(repo, with_commit=False)
         (repo / ".gitignore").write_text(
             ".aw/state/\n.aw/worktrees/\n.aw/runs/\n", encoding="utf-8"
         )
@@ -838,141 +832,332 @@ def test_aw_search_banner_h1_and_log_metadata_superset(tmp_path: Path) -> None:
 
 
 # --------------------------------------------------------------------------------------
-# 5. ipd_dependency_statement_gate: staged meta/<id6>.jsonl log-only edits
+# 5. Consolidated check_engine log-dep & dep-gate hook tests (from test_cutover_log_check_engine_and_dep_hook)
 # --------------------------------------------------------------------------------------
 
 
-def test_ipd_dependency_statement_gate_staged_meta_logs(tmp_path: Path) -> None:
-    repo = _init_repo(tmp_path)
+def _dep_git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    proc = subprocess.run(
+        ["git", *args],
+        cwd=str(repo),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    assert proc.returncode == 0, f"git {' '.join(args)} failed: {proc.stderr}"
+    return proc
+
+
+def _minimal_plan_body(title: str = "Sample Plan") -> str:
+    return (
+        f"# IPD: {title}\n\n"
+        "## Goal\n\n"
+        "Deliver the sample change cleanly.\n\n"
+        "## Detailed Implementation Checklist (TODO)\n\n"
+        "- [ ] E-01 Perform sample change.\n"
+        "  - Depends on: none\n"
+        "  - Expected outcome: sample change complete.\n"
+        "  - Execution state: pending\n\n"
+        "## Validation and cross-check (verify before reporting done)\n\n"
+        "- [ ] V-01 validates E-01\n"
+        "  - Required evidence: paste sample check output.\n"
+        "  - Observed evidence:\n"
+        "  - Result: pending\n"
+    )
+
+
+def _create_log_plan(
+    repo: Path,
+    *,
+    id6: str,
+    rel_dest: str,
+    status: str = "draft",
+    set_val: str = "demo",
+    order: int = 1,
+    item_dependencies: str | None = "none",
+    ctx=None,
+) -> Path:
+    use_ctx = ctx or meta.legacy_context(repo)
+    fields: dict = {
+        "title": f"Plan {id6}",
+        "plan_role": "child",
+        "status": status,
+        "set": set_val,
+        "order": order,
+        "scope_paths": ["x.py"],
+        "priority": "medium",
+        "work_kind": "bug",
+    }
+    if item_dependencies is not None:
+        fields["item_dependencies"] = item_dependencies
+    meta.create(
+        id6,
+        "ipd",
+        fields,
+        _minimal_plan_body(f"Plan {id6}"),
+        destination=rel_dest,
+        project_context=use_ctx,
+    )
+    return Path(use_ctx.logical_roots["records"]) / rel_dest
+
+
+def _write_corrupt_ipd_log(
+    repo: Path, id6: str, rel_md: str, dep_value: str
+) -> tuple[Path, Path]:
+    md_path = repo / ".aw" / "records" / rel_md
+    md_path.parent.mkdir(parents=True, exist_ok=True)
+    md_path.write_text(
+        meta.render_in_file_mirror(id6, "ipd", "draft")
+        + _minimal_plan_body(f"Corrupt {id6}"),
+        encoding="utf-8",
+    )
+    log_path = repo / ".aw" / "records" / "meta" / f"{id6}.jsonl"
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    ev = {
+        "v": 1,
+        "seq": 1,
+        "append": 1,
+        "at": "2026-11-27T12:00:00Z",
+        "actor": {"tool": "aw test"},
+        "op": "create",
+        "path": rel_md,
+        "fields": {
+            "id": id6,
+            "type": "ipd",
+            "plan_role": "child",
+            "status": "draft",
+            "set": "demo",
+            "order": 1,
+            "item_dependencies": dep_value,
+        },
+    }
+    log_path.write_text(meta.encode_event(ev), encoding="utf-8")
+    return md_path, log_path
+
+
+def test_ipd_lint_and_evaluate_ipd_dependencies_read_log_deps_when_plans_passed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("AW_HOME", str(tmp_path / "aw_home"))
+    repo = _init_repo(tmp_path, name="dep_eval_repo", git=False)
+    cfg_dir = repo / ".aw" / "config"
+    cfg_dir.mkdir(parents=True, exist_ok=True)
+    (cfg_dir / "project.json").write_text(
+        json.dumps(
+            {"metadata_schema": 2, "cutovers": {"dependency_schema": "2026-08-25"}},
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
     ctx = meta.legacy_context(repo)
 
-    meta.create(
-        "dp1001",
-        "ipd",
-        {"status": "draft", "set": "depset", "item_dependencies": "none"},
-        "# IPD: Plan 1\n",
-        destination="plans/pending/20261125-depset-01-dp1001-p1.ipd.md",
-        project_context=ctx,
+    _create_log_plan(
+        repo,
+        id6="sib111",
+        rel_dest="plans/pending/20261127-demo-01-sib111-sibling.ipd.md",
+        status="approved",
+        set_val="demo",
+        order=1,
+        item_dependencies="none",
+        ctx=ctx,
     )
-    meta.create(
-        "dp1002",
-        "ipd",
-        {
-            "status": "draft",
-            "set": "depset",
-            "item_dependencies": "executed:dp1001",
-        },
-        "# IPD: Plan 2\n",
-        destination="plans/pending/20261125-depset-02-dp1002-p2.ipd.md",
-        project_context=ctx,
+    valid_plan = _create_log_plan(
+        repo,
+        id6="val222",
+        rel_dest="plans/pending/20261127-demo-02-val222-valid-dep.ipd.md",
+        status="to-review",
+        set_val="demo",
+        order=2,
+        item_dependencies="executed:sib111",
+        ctx=ctx,
     )
-    _git_commit_all(repo, "initial clean plans")
+    dangling_plan = _create_log_plan(
+        repo,
+        id6="dng333",
+        rel_dest="plans/pending/20261127-demo-03-dng333-dangling-dep.ipd.md",
+        status="to-review",
+        set_val="demo",
+        order=3,
+        item_dependencies="executed:zzzzzz",
+        ctx=ctx,
+    )
+    self_edge_plan = _create_log_plan(
+        repo,
+        id6="slf444",
+        rel_dest="plans/pending/20261127-demo-04-slf444-self-dep.ipd.md",
+        status="to-review",
+        set_val="demo",
+        order=4,
+        item_dependencies="executed:slf444",
+        ctx=ctx,
+    )
+    missing_dep_plan = _create_log_plan(
+        repo,
+        id6="mis555",
+        rel_dest="plans/pending/20261127-demo-05-mis555-missing-dep.ipd.md",
+        status="to-review",
+        set_val="demo",
+        order=5,
+        item_dependencies=None,
+        ctx=ctx,
+    )
 
-    # No-op when nothing staged
-    rc, msgs = dep_gate.check(repo)
-    assert rc == 0 and msgs == []
+    valid_res = ipd_lint.lint_file(valid_plan, checkpoint="review-finalize")
+    assert all(
+        d.code != ipd_schema.RULE_IPD_DEP_DANGLING for d in valid_res.diagnostics
+    ), valid_res.diagnostics
 
-    # 1. Log-only staged dangling dependency -> exit 1
-    meta.append(
-        "dp1001",
-        [{"op": "set", "fields": {"item_dependencies": "executed:zzzz99"}}],
-        project_context=ctx,
-    )
-    subprocess.run(
-        ["git", "add", ".aw/records/meta/dp1001.jsonl"], cwd=repo, check=True
-    )
-    rc, msgs = dep_gate.check(repo)
-    assert rc == 1
-    assert any("check.ipd-dependency-dangling" in m for m in msgs)
+    dangling_res = ipd_lint.lint_file(dangling_plan, checkpoint="review-finalize")
+    assert any(
+        d.code == ipd_schema.RULE_IPD_DEP_DANGLING for d in dangling_res.diagnostics
+    ), dangling_res.diagnostics
 
-    # 2. Log-only staged cycle (dp1001 -> dp1002 while dp1002 -> dp1001) -> exit 1
-    subprocess.run(["git", "reset", "-q", "HEAD"], cwd=repo, check=True)
-    subprocess.run(
-        ["git", "checkout", "-q", "--", ".aw/records/meta/dp1001.jsonl"],
-        cwd=repo,
-        check=True,
+    direct_dangling = check_engine.evaluate_ipd_dependencies(
+        repo,
+        phase="pre-execution",
+        plans=[(dangling_plan, dangling_plan.read_text(encoding="utf-8"))],
     )
-    meta.append(
-        "dp1001",
-        [{"op": "set", "fields": {"item_dependencies": "executed:dp1002"}}],
-        project_context=ctx,
-    )
-    subprocess.run(
-        ["git", "add", ".aw/records/meta/dp1001.jsonl"], cwd=repo, check=True
-    )
-    rc, msgs = dep_gate.check(repo)
-    assert rc == 1
-    assert any("check.ipd-dependency-cycle" in m for m in msgs)
+    assert [d.rule for d in direct_dangling] == [ipd_schema.RULE_IPD_DEP_DANGLING]
+    assert "zzzzzz" in direct_dangling[0].detail
 
-    # 3. Log-only staged malformed dependency (self-dependency on own id6) -> exit 1
-    subprocess.run(["git", "reset", "-q", "HEAD"], cwd=repo, check=True)
-    subprocess.run(
-        ["git", "checkout", "-q", "--", ".aw/records/meta/dp1001.jsonl"],
-        cwd=repo,
-        check=True,
+    direct_self_malformed = check_engine.evaluate_ipd_dependencies(
+        repo,
+        phase="pre-execution",
+        plans=[(self_edge_plan, self_edge_plan.read_text(encoding="utf-8"))],
     )
-    meta.append(
-        "dp1001",
-        [{"op": "set", "fields": {"item_dependencies": "executed:dp1001"}}],
-        project_context=ctx,
-    )
-    subprocess.run(
-        ["git", "add", ".aw/records/meta/dp1001.jsonl"], cwd=repo, check=True
-    )
-    rc, msgs = dep_gate.check(repo)
-    assert rc == 1
-    assert any("check.ipd-dependency-malformed" in m for m in msgs)
+    malformed_hits = [
+        d for d in direct_self_malformed if d.rule == ipd_schema.RULE_IPD_DEP_MALFORMED
+    ]
+    assert len(malformed_hits) == 1, direct_self_malformed
+    assert "slf444" in malformed_hits[0].detail
 
-    # 4. Draft with unresolved is allowed (exit 0), advancing to to-review with unresolved refuses (exit 1)
-    subprocess.run(["git", "reset", "-q", "HEAD"], cwd=repo, check=True)
-    subprocess.run(
-        ["git", "checkout", "-q", "--", ".aw/records/meta/dp1001.jsonl"],
-        cwd=repo,
-        check=True,
+    inline_malformed_text = (
+        "# IPD: Inline Malformed\n\n"
+        "- Date: 2026-11-27\n"
+        "- Status: to-review\n"
+        "- Set: demo\n"
+        "- Order: 6\n"
+        "- Id: inl666\n"
+        "- Item-Dependencies: not-a-valid-edge\n"
     )
-    meta.append(
-        "dp1001",
-        [{"op": "set", "fields": {"item_dependencies": "unresolved"}}],
-        project_context=ctx,
+    direct_inline_malformed = check_engine.evaluate_ipd_dependencies(
+        repo,
+        phase="pre-execution",
+        plans=[(valid_plan, inline_malformed_text)],
     )
-    subprocess.run(
-        ["git", "add", ".aw/records/meta/dp1001.jsonl"], cwd=repo, check=True
-    )
-    rc_draft, msgs_draft = dep_gate.check(repo)
-    assert rc_draft == 0 and msgs_draft == []
+    assert [d.rule for d in direct_inline_malformed] == [
+        ipd_schema.RULE_IPD_DEP_MALFORMED
+    ]
 
-    # Advance to to-review (staging both .ipd.md and meta/<id6>.jsonl) -> exit 1
-    meta.append(
-        "dp1001",
-        [
+    direct_missing = check_engine.evaluate_ipd_dependencies(
+        repo,
+        phase="pre-execution",
+        plans=[(missing_dep_plan, missing_dep_plan.read_text(encoding="utf-8"))],
+    )
+    assert [d.rule for d in direct_missing] == [ipd_schema.RULE_IPD_DEP_MISSING]
+
+
+def test_dep_gate_refuses_corrupt_staged_meta_log_deduplicated_and_allows_valid_commits(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("AW_HOME", str(tmp_path / "aw_home"))
+    repo = _init_repo(tmp_path, name="dep_gate_repo", git=True)
+    cfg_dir = repo / ".aw" / "config"
+    cfg_dir.mkdir(parents=True, exist_ok=True)
+    (cfg_dir / "project.json").write_text(
+        json.dumps({"metadata_schema": 2}, indent=2) + "\n", encoding="utf-8"
+    )
+    (repo / "README.md").write_text("fixture\n", encoding="utf-8")
+    _git_commit_all(repo, "init")
+    ctx = meta.legacy_context(repo)
+
+    rel_md = "plans/pending/20261127-demo-01-cor111-corrupt.ipd.md"
+    md_path, log_path = _write_corrupt_ipd_log(
+        repo, "cor111", rel_md, "executed:cor111, executed:cor111"
+    )
+    _dep_git(
+        repo,
+        "add",
+        "--",
+        str(md_path.relative_to(repo)),
+        str(log_path.relative_to(repo)),
+    )
+    rc_both, msgs_both = dep_gate.check(repo)
+    assert rc_both == 1
+    assert len(msgs_both) == 1, msgs_both
+    assert ipd_schema.RULE_IPD_DEP_MALFORMED in msgs_both[0]
+    assert "cor111" in msgs_both[0]
+
+    _dep_git(repo, "reset", "-q", "HEAD", "--", str(md_path.relative_to(repo)))
+    rc_log_only, msgs_log_only = dep_gate.check(repo)
+    assert rc_log_only == 1
+    assert len(msgs_log_only) == 1, msgs_log_only
+    assert ipd_schema.RULE_IPD_DEP_MALFORMED in msgs_log_only[0]
+    assert "cor111" in msgs_log_only[0]
+
+    _dep_git(repo, "reset", "-q")
+    unparseable_log = repo / ".aw" / "records" / "meta" / "bad222.jsonl"
+    unparseable_log.write_text("{not valid json\n", encoding="utf-8")
+    _dep_git(repo, "add", "--", str(unparseable_log.relative_to(repo)))
+    rc_unp, msgs_unp = dep_gate.check(repo)
+    assert rc_unp == 1
+    assert len(msgs_unp) == 1, msgs_unp
+    assert ipd_schema.RULE_IPD_DEP_MALFORMED in msgs_unp[0]
+    assert "bad222.jsonl" in msgs_unp[0]
+
+    _dep_git(repo, "reset", "-q")
+    spec_log = repo / ".aw" / "records" / "meta" / "spc333.jsonl"
+    spec_log.write_text(
+        meta.encode_event(
             {
-                "op": "transition",
-                "from": "draft",
-                "to": "to-review",
-                "message": "advance",
+                "v": 1,
+                "seq": 1,
+                "append": 1,
+                "at": "2026-11-27T12:00:00Z",
+                "actor": {"tool": "aw test"},
+                "op": "create",
+                "path": "specs/draft/20261127-demo-01-spc333-spec.spec.md",
+                "fields": {"id": "spc333", "type": "spec", "status": "draft"},
             }
-        ],
-        project_context=ctx,
+        )
+        + "{broken second line\n",
+        encoding="utf-8",
     )
-    subprocess.run(
-        [
-            "git",
-            "add",
-            ".aw/records/meta/dp1001.jsonl",
-            ".aw/records/plans/pending/20261125-depset-01-dp1001-p1.ipd.md",
-        ],
-        cwd=repo,
-        check=True,
+    unrelated = repo / "notes.txt"
+    unrelated.write_text("hello\n", encoding="utf-8")
+    _dep_git(
+        repo,
+        "add",
+        "--",
+        str(spec_log.relative_to(repo)),
+        str(unrelated.relative_to(repo)),
     )
-    rc_adv, msgs_adv = dep_gate.check(repo)
-    assert rc_adv == 1
-    assert any("check.ipd-dependency-unresolved" in m for m in msgs_adv)
+    rc_non_ipd, msgs_non_ipd = dep_gate.check(repo)
+    assert rc_non_ipd == 0
+    assert msgs_non_ipd == []
 
-    # Stage only meta/<id6>.jsonl for advancing-unresolved -> still exit 1
-    subprocess.run(["git", "reset", "-q", "HEAD"], cwd=repo, check=True)
-    subprocess.run(
-        ["git", "add", ".aw/records/meta/dp1001.jsonl"], cwd=repo, check=True
+    _dep_git(repo, "reset", "-q")
+    valid_md = _create_log_plan(
+        repo,
+        id6="ok0111",
+        rel_dest="plans/pending/20261127-demo-02-ok0111-valid.ipd.md",
+        status="draft",
+        set_val="demo",
+        order=2,
+        item_dependencies="none",
+        ctx=ctx,
     )
-    rc_adv_meta, msgs_adv_meta = dep_gate.check(repo)
-    assert rc_adv_meta == 1
-    assert any("check.ipd-dependency-unresolved" in m for m in msgs_adv_meta)
+    valid_log = repo / ".aw" / "records" / "meta" / "ok0111.jsonl"
+    _dep_git(
+        repo,
+        "add",
+        "--",
+        str(valid_md.relative_to(repo)),
+        str(valid_log.relative_to(repo)),
+    )
+    rc_ok, msgs_ok = dep_gate.check(repo)
+    assert rc_ok == 0
+    assert msgs_ok == []

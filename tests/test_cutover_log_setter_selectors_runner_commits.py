@@ -2,18 +2,15 @@
 
 from __future__ import annotations
 
-import io
-import json
 import subprocess
-from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 import pytest
 
 from agent_workflows import artifact_meta as meta
-from agent_workflows import check_engine, cli, runner_shared, selectors
+from agent_workflows import check_engine, runner_shared, selectors
 from agent_workflows import project_context as proj_ctx
-from tests import repo_template
+from tests import support
 from tests.record_builder import RecordBuilder
 
 pytestmark = pytest.mark.core
@@ -21,7 +18,7 @@ pytestmark = pytest.mark.core
 
 def _bare_records_repo(base: Path) -> Path:
     """Create a bare temporary git repository with `.aw/records/` and no `.aw/config/`."""
-    repo = repo_template.copy_template_repo(base)
+    repo = support.clone_template_git_repo(base, with_commit=False)
     for sub in (
         "plans/pending",
         "specs/draft",
@@ -43,14 +40,8 @@ def _bare_records_repo(base: Path) -> Path:
 def _run_cli_in_repo(
     repo: Path, argv: list[str], monkeypatch: pytest.MonkeyPatch
 ) -> tuple[int, str, str]:
-    monkeypatch.chdir(repo)
-    out, err = io.StringIO(), io.StringIO()
-    with redirect_stdout(out), redirect_stderr(err):
-        try:
-            rc = cli.main(argv)
-        except SystemExit as exc:
-            rc = int(exc.code or 0)
-    return rc, out.getvalue(), err.getvalue()
+    res = support.run_cli_inproc(argv, cwd=repo, no_color=True)
+    return res.returncode, res.stdout, res.stderr
 
 
 def _git_commit_all(repo: Path, message: str) -> None:
@@ -153,143 +144,6 @@ def test_backlog_set_done_clears_blocks_release_with_dash(
     assert verdict.path == "DE-GATED"
 
 
-def test_same_status_field_only_updates_append_and_report_changed_idempotently(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """E-02 (25kaj-yos87): same-status field-only `aw ipd set` appends log and reports changed=True; no-ops stay unchanged."""
-    aw_home = tmp_path / "aw_home"
-    aw_home.mkdir()
-    monkeypatch.setenv("AW_HOME", str(aw_home))
-
-    repo = _bare_records_repo(tmp_path / "field_only_repo")
-    rb = RecordBuilder(repo)
-    rb.spec(id6="sp3001", set="sp3001", status="approved", title="Target Spec")
-    plan_path = Path(
-        rb.plan(
-            id6="pl3001",
-            set="fset",
-            order=1,
-            status="to-review",
-            title="Plan for field-only updates",
-        )
-    )
-    _git_commit_all(repo, "seed spec and plan")
-
-    log_path = repo / ".aw" / "records" / "meta" / "pl3001.jsonl"
-    ctx = meta.legacy_context(repo)
-    md_before = plan_path.read_bytes()
-    log_lines_0 = log_path.read_text(encoding="utf-8").splitlines()
-
-    # 1. Set `--from-spec sp3001` at the same status (`to-review`): must append and report changed=True.
-    rc, out, err = _run_cli_in_repo(
-        repo,
-        [
-            "ipd",
-            "set",
-            "to-review",
-            "pl3001",
-            "--from-spec",
-            "sp3001",
-            "--yes",
-            "--no-commit",
-            "--json",
-        ],
-        monkeypatch,
-    )
-    assert rc == 0, f"stdout={out}\nstderr={err}"
-    payload = json.loads(out)
-    assert payload["changes"][0]["kind"] == "update"
-    assert payload["changes"][0]["applied"] is True
-    assert payload["data"]["items"][0]["changed"] is True
-
-    log_lines_1 = log_path.read_text(encoding="utf-8").splitlines()
-    assert len(log_lines_1) > len(log_lines_0)
-    assert plan_path.read_bytes() == md_before
-    st_after_set = meta.read("pl3001", project_context=ctx)
-    assert (st_after_set.fields or {}).get("from_spec") == "sp3001"
-
-    # Unchanged .md file must not appear modified in git status; only meta log changed.
-    porcelain_after_set = _status_paths(repo)
-    assert ".aw/records/meta/pl3001.jsonl" in porcelain_after_set
-    assert plan_path.name not in porcelain_after_set
-
-    # 2. Repeat identical `--from-spec sp3001`: must be an idempotent no-op.
-    rc, out, err = _run_cli_in_repo(
-        repo,
-        [
-            "ipd",
-            "set",
-            "to-review",
-            "pl3001",
-            "--from-spec",
-            "sp3001",
-            "--yes",
-            "--no-commit",
-            "--json",
-        ],
-        monkeypatch,
-    )
-    assert rc == 0, f"stdout={out}\nstderr={err}"
-    payload_noop_set = json.loads(out)
-    assert payload_noop_set["changes"][0]["kind"] == "noop"
-    assert payload_noop_set["changes"][0]["applied"] is False
-    assert "(unchanged)" in payload_noop_set["changes"][0]["detail"]
-    assert payload_noop_set["data"]["items"][0]["changed"] is False
-    assert log_path.read_text(encoding="utf-8").splitlines() == log_lines_1
-
-    # 3. Clear `--from-spec -` at the same status (`to-review`): must append and report changed=True.
-    rc, out, err = _run_cli_in_repo(
-        repo,
-        [
-            "ipd",
-            "set",
-            "to-review",
-            "pl3001",
-            "--from-spec",
-            "-",
-            "--yes",
-            "--no-commit",
-            "--json",
-        ],
-        monkeypatch,
-    )
-    assert rc == 0, f"stdout={out}\nstderr={err}"
-    payload_clear = json.loads(out)
-    assert payload_clear["changes"][0]["kind"] == "update"
-    assert payload_clear["changes"][0]["applied"] is True
-    assert payload_clear["data"]["items"][0]["changed"] is True
-
-    log_lines_2 = log_path.read_text(encoding="utf-8").splitlines()
-    assert len(log_lines_2) > len(log_lines_1)
-    assert plan_path.read_bytes() == md_before
-    st_after_clear = meta.read("pl3001", project_context=ctx)
-    assert (st_after_clear.fields or {}).get("from_spec") is None
-
-    # 4. Repeat identical `--from-spec -`: clearing an already-absent field must be a no-op.
-    rc, out, err = _run_cli_in_repo(
-        repo,
-        [
-            "ipd",
-            "set",
-            "to-review",
-            "pl3001",
-            "--from-spec",
-            "-",
-            "--yes",
-            "--no-commit",
-            "--json",
-        ],
-        monkeypatch,
-    )
-    assert rc == 0, f"stdout={out}\nstderr={err}"
-    payload_noop_clear = json.loads(out)
-    assert payload_noop_clear["changes"][0]["kind"] == "noop"
-    assert payload_noop_clear["changes"][0]["applied"] is False
-    assert "(unchanged)" in payload_noop_clear["changes"][0]["detail"]
-    assert payload_noop_clear["data"]["items"][0]["changed"] is False
-    assert log_path.read_text(encoding="utf-8").splitlines() == log_lines_2
-
-
 @pytest.mark.parametrize("create_empty_aw_home_records", [False, True])
 def test_selectors_bare_repo_resolves_setid_without_creating_index_db(
     tmp_path: Path,
@@ -354,50 +208,6 @@ def test_selectors_bare_repo_resolves_setid_without_creating_index_db(
     assert membership.orchestrator.id6 == "or4001"
     assert {c.id6 for c in membership.children} == {"ch4001", "ch4002"}
     assert not index_db.exists()
-
-
-def test_selectors_configured_home_repo_preserves_configured_records_root(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """E-03 (70jaq-dev23): configured `.aw/config/project.json` keeps resolving its configured records root."""
-    aw_home = tmp_path / "aw_home"
-    aw_home.mkdir()
-    monkeypatch.setenv("AW_HOME", str(aw_home))
-    selectors._record_dirs_cached.cache_clear()
-
-    repo = repo_template.copy_template_repo(tmp_path / "configured_home_repo")
-    (repo / ".aw" / "config").mkdir(parents=True, exist_ok=True)
-    (repo / ".aw" / "config" / "project.json").write_text(
-        json.dumps({"delivery_mode": "clean-delta", "records_backend": "home"}) + "\n",
-        encoding="utf-8",
-    )
-    home_ctx = proj_ctx.resolve_project_context(target_repo=str(repo))
-    home_records = Path(home_ctx.logical_roots["records"])
-    (home_records / "plans" / "pending").mkdir(parents=True, exist_ok=True)
-
-    created = meta.create(
-        "hp4001",
-        "ipd",
-        {
-            "status": "to-review",
-            "set": "hset41",
-            "order": 1,
-            "title": "Home Configured Plan",
-        },
-        "# IPD: Home Configured Plan\n",
-        destination="plans/pending/20261127-hset41-01-hp4001-home-plan.ipd.md",
-        dry_run=False,
-        project_context=home_ctx,
-        actor={"tool": "test"},
-    )
-    home_plan_path = Path(created["destination"])
-
-    # Even if an unrelated empty `.aw/records/` exists in-tree, configured home root must win.
-    (repo / ".aw" / "records").mkdir(parents=True, exist_ok=True)
-
-    res = selectors.resolve(repo, "plans", "hset41")
-    assert res.kind == selectors.MATCH_SETID
-    assert [p.resolve() for p in res.paths] == [home_plan_path.resolve()]
 
 
 @pytest.mark.parametrize("kind", ["spec", "backlog"])

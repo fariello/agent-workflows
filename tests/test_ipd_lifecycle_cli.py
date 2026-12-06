@@ -1472,7 +1472,6 @@ class RollbackFailureSemanticsTests(unittest.TestCase):
         import os as _os
         import subprocess as _subprocess
         import sys as _sys
-        import time as _time
 
         lock = LC.finalize_lock_path(self.root)
         lock.parent.mkdir(parents=True, exist_ok=True)
@@ -1495,7 +1494,6 @@ class RollbackFailureSemanticsTests(unittest.TestCase):
             if len(sleep_calls) >= 2 and lock.exists():
                 lock.unlink()  # the peer's `commit_lock.release`
                 release_index = len(sleep_calls)
-            _time.sleep(sec)
 
         LC.acquire_finalize_lock(
             self.root, "abc123", timeout=10, sleep=_handshake_sleep
@@ -1639,7 +1637,7 @@ class RollbackFailureSemanticsTests(unittest.TestCase):
             "os.replace(tmp, p)\n"
             "deadline = time.monotonic() + 30.0\n"
             "while not os.path.exists(sentinel) and time.monotonic() < deadline:\n"
-            "    time.sleep(0.01)\n"
+            "    time.sleep(0.005)\n"
             "try: os.unlink(p)\n"
             "except OSError: pass\n"
         )
@@ -1649,7 +1647,7 @@ class RollbackFailureSemanticsTests(unittest.TestCase):
 
         deadline = _time.monotonic() + 10.0
         while not lock.exists() and _time.monotonic() < deadline:
-            _time.sleep(0.02)
+            _time.sleep(0.005)
         self.assertTrue(lock.exists(), "child should have written the lock")
 
         sleep_calls = []
@@ -1661,7 +1659,7 @@ class RollbackFailureSemanticsTests(unittest.TestCase):
             sleep_calls.append(sec)
             if len(sleep_calls) >= 2 and not sentinel.exists():
                 sentinel.touch()
-            _time.sleep(sec)
+            _time.sleep(min(sec, 0.01))
 
         LC.acquire_finalize_lock(
             self.root, "abc123", timeout=5.0, sleep=_handshake_sleep

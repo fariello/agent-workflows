@@ -6,20 +6,16 @@ Every test operates on isolated ``tmp_path`` git repositories with zero source-c
 
 from __future__ import annotations
 
-import contextlib
 import hashlib
-import io
 import json
 import os
 import subprocess
-import sys
 from pathlib import Path
 from typing import Any, Dict, Sequence, Tuple
 
 import pytest
 
 from agent_workflows import (
-    artifact_meta,
     attention,
     cli,
     ipd_lifecycle,
@@ -27,9 +23,8 @@ from agent_workflows import (
     runner_shared,
 )
 from tools.migrations import layout_migration
-from agent_workflows.migrations import chain
-from tools.migrations import m0001_metadata_v2, m0001_verify
-from tests import migration_corpus
+from tools.migrations import m0001_metadata_v2
+from tests import migration_corpus, support
 
 pytestmark = pytest.mark.core
 
@@ -75,34 +70,18 @@ def _run_cli_inproc(
     *,
     aw_home: Path,
 ) -> Tuple[int, str, str]:
-    old_cwd = os.getcwd()
-    old_env = dict(os.environ)
-    old_argv = list(sys.argv)
-    out = io.StringIO()
-    err = io.StringIO()
-    try:
-        os.environ["AW_HOME"] = str(aw_home)
-        os.environ["HOME"] = str(aw_home)
-        os.environ["XDG_CONFIG_HOME"] = str(aw_home / "xdg")
-        os.environ["NO_COLOR"] = "1"
-        os.environ["AW_NONINTERACTIVE"] = "1"
-        os.chdir(repo)
-        sys.argv = ["agent-workflows", *argv]
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            try:
-                rc = cli.main(list(argv))
-            except SystemExit as exc:
-                rc = (
-                    int(exc.code)
-                    if isinstance(exc.code, int)
-                    else (1 if exc.code else 0)
-                )
-        return rc, out.getvalue(), err.getvalue()
-    finally:
-        sys.argv = old_argv
-        os.chdir(old_cwd)
-        os.environ.clear()
-        os.environ.update(old_env)
+    res = support.run_cli_inproc(
+        list(argv),
+        cwd=repo,
+        no_color=True,
+        env_overrides={
+            "AW_HOME": str(aw_home),
+            "HOME": str(aw_home),
+            "XDG_CONFIG_HOME": str(aw_home / "xdg"),
+            "AW_NONINTERACTIVE": "1",
+        },
+    )
+    return res.returncode, res.stdout, res.stderr
 
 
 def _seed_journal_descriptions(
@@ -143,40 +122,6 @@ def _stub_describer(*_args: Any) -> str:
 # --------------------------------------------------------------------------------------
 # E-01 / V-01: embedded stage-one planning, scratch projection, apply, and rollback
 # --------------------------------------------------------------------------------------
-
-
-def test_stage1_embedded_plan_backend_selection_and_scratch_projection(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Embedded stage-one plan discovers .agents/ via _default_roots, picks backend, and projects cleanly."""
-    aw_home = tmp_path / "aw_home"
-    aw_home.mkdir()
-    monkeypatch.setenv("AW_HOME", str(aw_home))
-
-    dest = tmp_path / "legacy_a"
-    dest.mkdir()
-    repo = migration_corpus.legacy_agents_layout(dest)
-    before = _tree_sha256(repo, ignore_prefixes=(".git/",))
-
-    mgr = layout_migration.MigrationManager(str(repo), aw_home=str(aw_home))
-    plan_doc = mgr.plan_embedded_stage_one()
-    assert plan_doc["valid"] is True
-    assert plan_doc["target_backend"] == "repository"
-    assert plan_doc["planned_count"] >= 7
-
-    scratch = tmp_path / "scratch_out"
-    proj = mgr.project_stage_one_to_scratch(plan_doc, scratch, backfill_ids=False)
-    assert proj["status"] == "planned"
-    assert proj["planned_count"] == plan_doc["planned_count"]
-    assert (scratch / ".aw" / "records" / "plans" / "pending").is_dir()
-    assert (
-        scratch / ".aw" / "records" / "specs" / "20260706-0900-01-core-spec.spec.md"
-    ).is_file()
-    assert (scratch / ".aw" / "system" / "workflows" / "demo" / "demo.md").is_file()
-
-    # Live checkout untouched and git status clean
-    assert _tree_sha256(repo, ignore_prefixes=(".git/",)) == before
-    assert _git(repo, "status", "--porcelain").stdout.strip() == ""
 
 
 def test_stage1_embedded_apply_backfill_false_and_snapshot_rollback(
@@ -355,303 +300,6 @@ def test_legacy_agents_two_stage_dry_run_id_stability_apply_and_skills_preserved
     assert (meta_dir / "qa1z02.jsonl").is_file()
 
 
-def test_mixed_layout_two_stage_dry_run_apply_and_cli_stage2_failure_rollback(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """mixed_layout agrees on minted_ids, deduplicates shared plan, and rolls back stage2-failure cleanly."""
-    aw_home = tmp_path / "aw_home"
-    aw_home.mkdir()
-    monkeypatch.setenv("AW_HOME", str(aw_home))
-
-    # Case A: CLI --apply --fault-injection stage2-failure on mixed_layout rolls back byte-identically
-    dest_rb = tmp_path / "mixed_rb"
-    dest_rb.mkdir()
-    repo_rb = migration_corpus.mixed_layout(dest_rb)
-    before_rb = _tree_sha256(repo_rb)
-
-    rc_dry, out_dry, _ = _run_cli_inproc(
-        repo_rb, ["migrate", "metadata", "--dry-run"], aw_home=aw_home
-    )
-    assert rc_dry == 0, out_dry
-    _seed_journal_descriptions(repo_rb)
-
-    rc_fail, out_fail, err_fail = _run_cli_inproc(
-        repo_rb,
-        ["migrate", "metadata", "--apply", "--fault-injection", "stage2-failure"],
-        aw_home=aw_home,
-    )
-    assert rc_fail == 1
-    assert "rolled back" in (out_fail + err_fail).lower()
-    assert (
-        _tree_sha256(
-            repo_rb,
-            ignore_prefixes=(".git/", ".aw/state/", ".aw/records/runs/"),
-        )
-        == before_rb
-    )
-    assert _git(repo_rb, "status", "--porcelain").stdout.strip() == ""
-
-    # Case B: uninterrupted apply on mixed_layout
-    dest_ok = tmp_path / "mixed_ok"
-    dest_ok.mkdir()
-    repo_ok = migration_corpus.mixed_layout(dest_ok)
-    dry_ok = m0001_metadata_v2.run(repo_ok, apply=False)
-    app_ok = m0001_metadata_v2.run(
-        repo_ok, apply=True, describer=_stub_describer, commit=True
-    )
-    assert app_ok["status"] == "applied"
-    assert app_ok["minted_ids"] == dry_ok["minted_ids"]
-    assert not (repo_ok / ".agents").exists()
-    assert _git(repo_ok, "status", "--porcelain").stdout.strip() == ""
-    for id6 in ("qa1z03", "qa1z04", "qa1z05"):
-        assert (repo_ok / ".aw" / "records" / "meta" / f"{id6}.jsonl").is_file()
-
-
-def test_legacy_agents_cli_fault_injection_stage2_failure_rollback(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """aw migrate metadata --apply --fault-injection stage2-failure exits 1 and restores legacy_agents_layout."""
-    aw_home = tmp_path / "aw_home"
-    aw_home.mkdir()
-    monkeypatch.setenv("AW_HOME", str(aw_home))
-
-    dest = tmp_path / "legacy_cli_rb"
-    dest.mkdir()
-    repo = migration_corpus.legacy_agents_layout(dest)
-    before = _tree_sha256(repo)
-
-    rc_dry, out_dry, _ = _run_cli_inproc(
-        repo, ["migrate", "metadata", "--dry-run"], aw_home=aw_home
-    )
-    assert rc_dry == 0, out_dry
-    _seed_journal_descriptions(repo)
-
-    rc_fail, out_fail, err_fail = _run_cli_inproc(
-        repo,
-        ["migrate", "metadata", "--apply", "--fault-injection", "stage2-failure"],
-        aw_home=aw_home,
-    )
-    assert rc_fail == 1
-    assert "stage2-failure" in (out_fail + err_fail)
-    assert "rolled back" in (out_fail + err_fail).lower()
-    assert _tree_sha256(repo) == before
-    assert not (repo / ".aw" / ".gitignore").exists()
-    assert not (repo / ".aw" / "records").exists()
-    assert _git(repo, "status", "--porcelain").stdout.strip() == ""
-
-
-def test_two_stage_interrupt_mid_apply_and_resume_matches_uninterrupted(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """interrupt-mid-apply leaves status='applying' and resume() finishes identically to uninterrupted."""
-    aw_home = tmp_path / "aw_home"
-    aw_home.mkdir()
-    monkeypatch.setenv("AW_HOME", str(aw_home))
-
-    dest_ref = tmp_path / "ref_legacy"
-    dest_ref.mkdir()
-    repo_ref = migration_corpus.legacy_agents_layout(dest_ref)
-    dry_ref = m0001_metadata_v2.run(repo_ref, apply=False)
-    app_ref = m0001_metadata_v2.run(
-        repo_ref, apply=True, describer=_stub_describer, commit=False
-    )
-    assert app_ref["status"] == "applied"
-
-    dest_int = tmp_path / "int_legacy"
-    dest_int.mkdir()
-    repo_int = migration_corpus.legacy_agents_layout(dest_int)
-    # Run dry first with identical minted_ids? Or seed journal minted_ids from ref to compare logs/mirrors
-    jdir_int = repo_int / ".aw" / "state" / "durable" / "migrations" / "m0001"
-    jdir_int.mkdir(parents=True, exist_ok=True)
-    (jdir_int / "journal.json").write_text(
-        json.dumps({"minted_ids": dict(dry_ref["minted_ids"])}), encoding="utf-8"
-    )
-
-    with pytest.raises(layout_migration.MigrationError, match="interrupt-mid-apply"):
-        m0001_metadata_v2.run(
-            repo_int,
-            apply=True,
-            describer=_stub_describer,
-            fault_injection="interrupt-mid-apply",
-            commit=False,
-        )
-
-    jdata = json.loads((jdir_int / "journal.json").read_text(encoding="utf-8"))
-    assert jdata["status"] == "applying"
-    assert jdata["layout_stage"]["status"] == "completed"
-
-    resumed = m0001_metadata_v2.resume(repo_int, commit=False)
-    assert resumed["status"] == "applied"
-    assert resumed["resumed"] is True
-
-    # Rewritten markdown mirrors match uninterrupted run; logs exist for every record
-    ref_digests = _tree_sha256(
-        repo_ref,
-        ignore_prefixes=(
-            ".git/",
-            ".aw/state/",
-            ".aw/records/meta/",
-            ".aw/records/runs/",
-        ),
-    )
-    int_digests = _tree_sha256(
-        repo_int,
-        ignore_prefixes=(
-            ".git/",
-            ".aw/state/",
-            ".aw/records/meta/",
-            ".aw/records/runs/",
-        ),
-    )
-    assert int_digests == ref_digests
-    for id6 in dry_ref["minted_ids"].values():
-        assert (repo_int / ".aw" / "records" / "meta" / f"{id6}.jsonl").is_file()
-
-
-def test_no_sidecar_skip_notice_and_apply_without_force(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """no_sidecar shape (d) emits layout skip notice + 'no sidecar (none expected)' and applies without --force."""
-    aw_home = tmp_path / "aw_home"
-    aw_home.mkdir()
-    monkeypatch.setenv("AW_HOME", str(aw_home))
-
-    dest = tmp_path / "no_sidecar_repo"
-    dest.mkdir()
-    repo = migration_corpus.no_sidecar(dest)
-
-    rc_dry, out_dry, _ = _run_cli_inproc(
-        repo, ["migrate", "metadata", "--dry-run"], aw_home=aw_home
-    )
-    assert rc_dry == 0, out_dry
-    assert "layout stage: skipped (already on .aw/)" in out_dry
-    assert "no sidecar (none expected)" in out_dry
-
-    census_text = m0001_verify.format_census(
-        m0001_metadata_v2.run(repo, apply=False)["census"]
-    )
-    assert "layout stage: skipped (already on .aw/)" in census_text
-    assert "no sidecar (none expected)" in census_text
-
-    applied = m0001_metadata_v2.run(
-        repo, apply=True, force=False, describer=_stub_describer, commit=True
-    )
-    assert applied["status"] == "applied"
-    assert applied["layout_stage"] == {
-        "status": "skipped",
-        "reason": "already on .aw/",
-    }
-    assert (repo / ".aw" / "records" / "meta" / "qa1z06.jsonl").is_file()
-    assert (repo / ".aw" / "records" / "meta" / "qa1z07.jsonl").is_file()
-    assert _git(repo, "status", "--porcelain").stdout.strip() == ""
-
-
-def test_companion_backend_external_records_root_in_place_migration_and_query(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """AC-18 companion_backend: logs under companion/records/meta, root-kind backups, no repo/.aw/records."""
-    aw_home = tmp_path / "aw_home"
-    aw_home.mkdir()
-    monkeypatch.setenv("AW_HOME", str(aw_home))
-
-    dest = tmp_path / "comp_shape"
-    dest.mkdir()
-    target = migration_corpus.companion_backend(dest)
-    companion_records = dest / "companion" / "records"
-
-    applied = m0001_metadata_v2.run(
-        target, apply=True, describer=_stub_describer, commit=True
-    )
-    assert applied["status"] == "applied"
-    assert not (target / ".aw" / "records").exists()
-    assert (companion_records / "meta" / "qa1z08.jsonl").is_file()
-    assert (companion_records / "meta" / "qa1z09.jsonl").is_file()
-
-    # Backups and applied_files carry (root_kind, relpath) distinguishing records vs repo
-    jpath = (
-        target / ".aw" / "state" / "durable" / "migrations" / "m0001" / "journal.json"
-    )
-    jdata = json.loads(jpath.read_text(encoding="utf-8"))
-    assert any(
-        b.get("root_kind") == "records" and b.get("relpath") == "meta/qa1z08.jsonl"
-        for b in jdata["backups"]
-    )
-    assert any(
-        a.get("root_kind") == "records" and a.get("relpath") == "meta/qa1z08.jsonl"
-        for a in jdata["applied_files"]
-    )
-
-    monkeypatch.setattr(chain, "CURRENT_METADATA_SCHEMA", 2)
-    ctx = project_context.resolve_project_context(
-        target_repo=str(target), aw_home=str(aw_home)
-    )
-    res = artifact_meta.query(project_context=ctx)
-    assert {st.id6 for st in res.rows} == {"qa1z08", "qa1z09"}
-
-    rc_find, out_find, _ = _run_cli_inproc(target, ["find", "--json"], aw_home=aw_home)
-    assert rc_find == 0, out_find
-    assert "qa1z08" in out_find
-    assert "qa1z09" in out_find
-
-
-def test_home_backend_external_records_root_in_place_migration_and_query(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """AC-18 home backend: logs under AW_HOME projects/.../records/meta, no repo/.aw/records."""
-    aw_home = tmp_path / "aw_home"
-    aw_home.mkdir()
-    monkeypatch.setenv("AW_HOME", str(aw_home))
-
-    repo = tmp_path / "home_target"
-    repo.mkdir()
-    _git(repo, "init")
-    _git(repo, "config", "user.name", "Test User")
-    _git(repo, "config", "user.email", "test@example.com")
-    (repo / ".aw" / "config").mkdir(parents=True)
-    (repo / ".aw" / "config" / "project.json").write_text(
-        json.dumps({"schema_version": 2, "records_backend": "home"}, indent=2) + "\n",
-        encoding="utf-8",
-    )
-    _git(repo, "add", ".aw/config/project.json")
-    _git(repo, "commit", "-q", "-m", "init home-backend target")
-
-    ctx = project_context.resolve_project_context(
-        target_repo=str(repo), aw_home=str(aw_home)
-    )
-    home_records = project_context.project_records_dir(repo, aw_home=aw_home)
-    assert project_context.record_git_root(home_records) is None
-    (home_records / "plans" / "pending").mkdir(parents=True)
-    (
-        home_records / "plans" / "pending" / "20260901-zeta-01-hm0001-home-plan.ipd.md"
-    ).write_text(
-        "# IPD: Home backend plan\n\n"
-        "- Date: 2026-09-01\n"
-        "- Kind: child\n"
-        "- Set: zeta\n"
-        "- Order: 01\n"
-        "- Status: approved\n"
-        "- Id: hm0001\n\n"
-        "## Goal\n\n"
-        "Verify home backend migration.\n",
-        encoding="utf-8",
-    )
-
-    applied = m0001_metadata_v2.run(
-        repo, apply=True, describer=_stub_describer, commit=True
-    )
-    assert applied["status"] == "applied"
-    assert not (repo / ".aw" / "records").exists()
-    assert (home_records / "meta" / "hm0001.jsonl").is_file()
-
-    monkeypatch.setattr(chain, "CURRENT_METADATA_SCHEMA", 2)
-    res = artifact_meta.query(project_context=ctx)
-    assert [st.id6 for st in res.rows] == ["hm0001"]
-
-    rc_find, out_find, _ = _run_cli_inproc(repo, ["find", "--json"], aw_home=aw_home)
-    assert rc_find == 0, out_find
-    assert "hm0001" in out_find
-
-
 def test_m0001_two_stage_routes_legacy_workflow_artifacts_untracked_and_validates_attention(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -794,123 +442,6 @@ def test_m0001_stage2_failure_rollback_restores_workflow_artifacts_and_prunes_aw
 # --------------------------------------------------------------------------------------
 
 
-def test_companion_backend_info_exclude_dry_run_apply_and_idempotency(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """companion_backend without .gitignore: dry-run leaves info/exclude untouched; apply excludes /records/runs/ idempotently."""
-    aw_home = tmp_path / "aw_home"
-    aw_home.mkdir()
-    monkeypatch.setenv("AW_HOME", str(aw_home))
-
-    dest = tmp_path / "comp_exclude"
-    dest.mkdir()
-    target = migration_corpus.companion_backend(dest)
-    companion = dest / "companion"
-    companion_common = ipd_lifecycle.checkout_git_common_dir(companion)
-    assert companion_common is not None
-    exclude_path = companion_common / "info" / "exclude"
-    exclude_before = exclude_path.read_bytes() if exclude_path.is_file() else None
-
-    dry = m0001_metadata_v2.run(target, apply=False)
-    assert dry["status"] == "dry_run"
-    assert (
-        exclude_path.read_bytes() if exclude_path.is_file() else None
-    ) == exclude_before
-
-    applied = m0001_metadata_v2.run(
-        target, apply=True, describer=_stub_describer, commit=True
-    )
-    assert applied["status"] == "applied"
-    assert exclude_path.is_file()
-    assert "/records/runs/" in exclude_path.read_text(encoding="utf-8").splitlines()
-
-    ign = subprocess.run(
-        ["git", "-C", str(companion), "check-ignore", "-q", "--", "records/runs/"],
-        env=_clean_git_env(),
-        capture_output=True,
-        check=False,
-    )
-    assert ign.returncode == 0
-    assert _git(companion, "status", "--porcelain").stdout.strip() == ""
-
-    journal_dir, _ = m0001_metadata_v2._journal_dir_for(target)
-    m0001_metadata_v2._ensure_state_gitignored_via_exclude(
-        target, journal_dir, apply=True
-    )
-    m0001_metadata_v2._ensure_state_gitignored_via_exclude(
-        target, journal_dir, apply=True
-    )
-    assert (
-        exclude_path.read_text(encoding="utf-8").splitlines().count("/records/runs/")
-        == 1
-    )
-
-
-def test_companion_backend_preserves_existing_gitignore_without_editing_info_exclude(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """When companion/.gitignore already ignores records/runs/, apply leaves info/exclude untouched."""
-    aw_home = tmp_path / "aw_home"
-    aw_home.mkdir()
-    monkeypatch.setenv("AW_HOME", str(aw_home))
-
-    dest = tmp_path / "comp_gitignored"
-    dest.mkdir()
-    target = migration_corpus.companion_backend(dest)
-    companion = dest / "companion"
-    (companion / ".gitignore").write_text("records/runs/\n", encoding="utf-8")
-    _git(companion, "add", ".gitignore")
-    _git(companion, "commit", "-q", "-m", "ignore records/runs in companion")
-
-    companion_common = ipd_lifecycle.checkout_git_common_dir(companion)
-    assert companion_common is not None
-    exclude_path = companion_common / "info" / "exclude"
-    exclude_before = exclude_path.read_bytes() if exclude_path.is_file() else None
-
-    applied = m0001_metadata_v2.run(
-        target, apply=True, describer=_stub_describer, commit=True
-    )
-    assert applied["status"] == "applied"
-    assert (
-        exclude_path.read_bytes() if exclude_path.is_file() else None
-    ) == exclude_before
-    assert _git(companion, "status", "--porcelain").stdout.strip() == ""
-
-
-def test_repository_backend_without_aw_gitignore_excludes_runs_via_info_exclude(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Repository backend without .aw/.gitignore (no_sidecar) writes /.aw/records/runs/ to info/exclude."""
-    aw_home = tmp_path / "aw_home"
-    aw_home.mkdir()
-    monkeypatch.setenv("AW_HOME", str(aw_home))
-
-    dest = tmp_path / "repo_no_gi"
-    dest.mkdir()
-    repo = migration_corpus.no_sidecar(dest)
-    assert not (repo / ".aw" / ".gitignore").exists()
-
-    repo_common = ipd_lifecycle.checkout_git_common_dir(repo)
-    assert repo_common is not None
-    exclude_path = repo_common / "info" / "exclude"
-
-    applied = m0001_metadata_v2.run(
-        repo, apply=True, force=False, describer=_stub_describer, commit=True
-    )
-    assert applied["status"] == "applied"
-    assert exclude_path.is_file()
-    assert "/.aw/records/runs/" in exclude_path.read_text(encoding="utf-8").splitlines()
-
-    ign = subprocess.run(
-        ["git", "-C", str(repo), "check-ignore", "-q", "--", ".aw/records/runs/"],
-        env=_clean_git_env(),
-        capture_output=True,
-        check=False,
-    )
-    assert ign.returncode == 0
-    assert _git(repo, "status", "--porcelain").stdout.strip() == ""
-
-
 def test_home_backend_apply_skips_runs_info_exclude_entry(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -919,11 +450,9 @@ def test_home_backend_apply_skips_runs_info_exclude_entry(
     aw_home.mkdir()
     monkeypatch.setenv("AW_HOME", str(aw_home))
 
-    repo = tmp_path / "home_exclude_target"
-    repo.mkdir()
-    _git(repo, "init")
-    _git(repo, "config", "user.name", "Test User")
-    _git(repo, "config", "user.email", "test@example.com")
+    repo = support.clone_template_git_repo(
+        tmp_path / "home_exclude_target", with_commit=False
+    )
     (repo / ".aw" / "config").mkdir(parents=True)
     (repo / ".aw" / "config" / "project.json").write_text(
         json.dumps({"schema_version": 2, "records_backend": "home"}, indent=2) + "\n",

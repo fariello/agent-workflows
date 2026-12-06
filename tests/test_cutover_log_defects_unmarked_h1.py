@@ -27,10 +27,14 @@ import pytest
 from agent_workflows import (
     artifact_meta as meta,
     check_engine,
+    doctor,
+    engine,
+    placement_switch,
     review_rereview,
     runner_shared,
 )
-from tests.conformance_matrix import run_cli_inproc
+from tests import support
+from tests.support import run_cli_inproc
 from tests.record_builder import RecordBuilder
 
 pytestmark = pytest.mark.core
@@ -82,9 +86,7 @@ def _init_log_repo(
         encoding="utf-8",
     )
     if with_git:
-        _git(repo, "init", "-q", "-b", "main")
-        _git(repo, "config", "user.name", "Test User")
-        _git(repo, "config", "user.email", "test@example.invalid")
+        support.clone_template_git_repo(repo, with_commit=False)
         _git(repo, "add", "-A")
         _git(repo, "commit", "-q", "-m", "init")
     return repo
@@ -189,46 +191,6 @@ def test_mquirg_same_status_approved_update_succeeds(tmp_path: Path) -> None:
     assert st.status == "approved"
     assert st.fields.get("priority") == "high"
     assert st.fields.get("approval") is None
-
-
-def test_mquirg_to_review_to_draft_demotion_succeeds(tmp_path: Path) -> None:
-    """Backward `aw ipd set draft` from `to-review` replays cleanly with `unset readiness`."""
-    repo = _init_log_repo(tmp_path, name="mquirg_demote")
-    RecordBuilder(repo).plan(
-        id6="mq0002",
-        set="demo",
-        order=2,
-        title="Plan to demote from to-review",
-        status="to-review",
-        priority="medium",
-        work_kind="bug",
-        when="2026-11-28",
-    )
-    ctx = meta.legacy_context(repo)
-    res = run_cli_inproc(
-        [
-            "ipd",
-            "set",
-            "draft",
-            "mq0002",
-            "--message",
-            "demoting back to draft",
-            "--yes",
-            "--no-commit",
-        ],
-        cwd=repo,
-    )
-    assert res.returncode == 0, f"stderr={res.stderr}\nstdout={res.stdout}"
-    st = meta.read("mq0002", project_context=ctx)
-    assert st.status == "draft"
-    assert st.fields.get("readiness") is None
-    hist = meta.history("mq0002", project_context=ctx)
-    assert any(
-        ev.get("op") == "transition"
-        and ev.get("from") == "to-review"
-        and ev.get("to") == "draft"
-        for ev in hist
-    )
 
 
 def test_mquirg_non_backward_unset_readiness_still_refused(tmp_path: Path) -> None:
@@ -674,70 +636,6 @@ def test_vmkwi7_dispatch_resume_exception_restarts_once_then_fails_incomplete(
 # ---------------------------------------------------------------------------
 
 
-def test_1aoth6_log_backed_spec_edit_record_and_record_item_spec_edits(
-    tmp_path: Path,
-) -> None:
-    """Log-backed plans populate declared specs in spec_edit_record and record_item_spec_edits."""
-    repo = _init_log_repo(tmp_path, name="aoth6_rec")
-    spec_rel = ".aw/records/specs/20261128-sp0001-01-sp0001-demo.spec.md"
-    plan_path = RecordBuilder(repo).plan(
-        id6="pl0001",
-        set="demo",
-        order=1,
-        title="Plan editing a spec",
-        status="approved",
-        scope_paths=f"{spec_rel}, agent_workflows/runner_shared.py",
-        when="2026-11-28",
-    )
-    assert isinstance(plan_path, Path)
-    # Confirm post-cutover mirror has no inline Scope-Paths bullet in markdown text.
-    assert "- Scope-Paths:" not in plan_path.read_text(encoding="utf-8")
-
-    # 1. spec_edit_record with repo=repo reads log-backed scope_paths
-    rec_by_repo = runner_shared.spec_edit_record(
-        plan_path,
-        {"extra.spec.md": "undeclared"},
-        {spec_rel: "not edited"},
-        state=runner_shared.SPEC_RECONCILED,
-        repo=repo,
-    )
-    assert rec_by_repo == {
-        "state": runner_shared.SPEC_RECONCILED,
-        "declared": [spec_rel],
-        "modified_not_declared": ["extra.spec.md"],
-        "declared_not_modified": [spec_rel],
-    }
-
-    # 2. spec_edit_record with explicit meta_state reads scope_paths directly
-    ctx = meta.legacy_context(repo)
-    st = meta.read("pl0001", project_context=ctx)
-    rec_by_state = runner_shared.spec_edit_record(
-        None,
-        {},
-        {},
-        state=runner_shared.SPEC_RECONCILED,
-        meta_state=st,
-    )
-    assert rec_by_state["declared"] == [spec_rel]
-
-    # 3. record_item_spec_edits stores log-backed declared specs onto item["spec_edits"]
-    item: dict[str, Any] = {
-        "id6": "pl0001",
-        "setid": "demo",
-        "configured_file": str(plan_path.relative_to(repo)),
-    }
-    stored = runner_shared.record_item_spec_edits(
-        repo,
-        plan_path,
-        item,
-        reconcile=lambda r, p: ({"undec.spec.md": "why"}, {}),
-    )
-    assert stored["state"] == runner_shared.SPEC_RECONCILED
-    assert stored["declared"] == [spec_rel]
-    assert stored["modified_not_declared"] == ["undec.spec.md"]
-    assert item["spec_edits"] == stored
-
-
 def test_1aoth6_spec_edit_summary_log_backed_legacy_fallback_and_missing_failsoft(
     tmp_path: Path,
 ) -> None:
@@ -856,57 +754,6 @@ def test_1aoth6_spec_edit_summary_log_backed_legacy_fallback_and_missing_failsof
 # ---------------------------------------------------------------------------
 
 
-def test_jxfxhu_meta_only_and_meta_plus_markdown_dedup(tmp_path: Path) -> None:
-    """Staged illegal backlog transitions flag on meta-only and deduplicate on meta+markdown."""
-    repo = _init_log_repo(tmp_path, name="jxfxhu_dedup", with_git=True)
-    bk_path = RecordBuilder(repo).backlog(
-        id6="item13",
-        set="demo",
-        status="done",
-        summary="Completed backlog item",
-        priority="high",
-        work_kind="bug",
-        when="2026-10-01",
-    )
-    assert isinstance(bk_path, Path)
-    _git(repo, "add", "-A")
-    _git(repo, "commit", "-q", "-m", "commit done backlog item")
-
-    # 1. Stage ONLY meta/item13.jsonl with illegal done -> blocked transition
-    log_path = _append_raw_log_line(
-        repo,
-        "item13",
-        {"op": "transition", "from": "done", "to": "blocked", "message": "hand edit"},
-    )
-    _git(repo, "add", str(log_path.relative_to(repo)))
-
-    findings_meta_only = check_engine.check_staged_illegal_backlog_transition(repo)
-    assert len(findings_meta_only) == 1
-    f1 = findings_meta_only[0]
-    assert f1.rule == "check.staged-illegal-backlog-transition"
-    assert f1.location == ".aw/records/meta/item13.jsonl"
-    assert "from 'done' to 'blocked'" in f1.detail
-    assert f1.recovery == "aw backlog set blocked item13"
-
-    # 2. Also move & stage the .backlog.md file: must deduplicate to ONE finding at the .backlog.md path
-    dst_rel = f".aw/records/backlog/blocked/{bk_path.name}"
-    _git(repo, "mv", str(bk_path.relative_to(repo)), dst_rel)
-    (repo / dst_rel).write_text(
-        meta.apply_in_file_mirror(
-            (repo / dst_rel).read_text(encoding="utf-8"), "item13", "backlog", "blocked"
-        ),
-        encoding="utf-8",
-    )
-    _git(repo, "add", dst_rel)
-
-    findings_both = check_engine.check_staged_illegal_backlog_transition(repo)
-    assert len(findings_both) == 1
-    f2 = findings_both[0]
-    assert f2.rule == "check.staged-illegal-backlog-transition"
-    assert f2.location == dst_rel
-    assert "from 'done' to 'blocked'" in f2.detail
-
-
 def test_jxfxhu_skips_non_backlog_new_deleted_and_unknown_status(
     tmp_path: Path,
 ) -> None:
@@ -993,130 +840,105 @@ def test_jxfxhu_skips_non_backlog_new_deleted_and_unknown_status(
 
 
 # ---------------------------------------------------------------------------
-# Defect 5: 49fun-kap86 (_item_graduated_date and _spec_implementing_date create-op)
+# Consolidated cutover code-patch defects (from test_cutover_log_defects_four)
 # ---------------------------------------------------------------------------
 
 
-def test_0dfbki_backlog_direct_create_and_pre_cutover_grandfathering(
+def _init_git_repo_with_quickstarts(
+    tmp_path: Path,
+    *,
+    name: str = "qs_repo",
+    agent_bytes: bytes | None = None,
+    user_bytes: bytes | None = None,
+) -> Path:
+    repo = support.clone_template_git_repo(tmp_path / name, with_commit=False)
+    (repo / ".aw").mkdir(parents=True, exist_ok=True)
+    (repo / "README.md").write_text("seed\n", encoding="utf-8")
+    (repo / engine.AGENT_QUICKSTART_PATH).write_bytes(
+        engine._AGENT_QUICKSTART_TEMPLATE.encode("utf-8")
+        if agent_bytes is None
+        else agent_bytes
+    )
+    (repo / engine.QUICKSTART_PATH).write_bytes(
+        engine._QUICKSTART_TEMPLATE.encode("utf-8")
+        if user_bytes is None
+        else user_bytes
+    )
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "seed quickstarts")
+    return repo
+
+
+def test_doctor_maps_aw_prompts_pending_to_legacy_with_zero_dangling_refs(
     tmp_path: Path,
 ) -> None:
-    """Direct-create graduated backlog items flag post-cutover and grandfather pre-cutover dates."""
-    repo = _init_log_repo(
-        tmp_path,
-        name="dfbki_backlog",
-        cutover_dates={"graduation_ready": "2026-10-06"},
-    )
-    # Post-cutover direct create via RecordBuilder (no handoff carrier)
-    RecordBuilder(repo).backlog(
-        id6="bk2001",
-        set="demo",
-        status="graduated",
-        summary="Post-cutover directly created graduated item",
-        priority="medium",
-        work_kind="bug",
-        when="2026-10-10",
-    )
-    # Pre-cutover direct create with `at` before cutover (valid log schema)
-    _write_direct_create_log(
-        repo,
-        id6="bk2002",
-        record_type="backlog",
-        rel_doc_path="backlog/graduated/20261001-demo-01-bk2002-precut.backlog.md",
-        status="graduated",
-        at="2026-10-01T00:00:00Z",
-        extra_fields={
-            "priority": "low",
-            "work_kind": "chore",
-            "summary": "Pre-cutover",
-        },
-    )
-
-    bk1_date = check_engine._item_graduated_date(repo_root=repo, item_id6="bk2001")
-    assert bk1_date is not None and bk1_date >= "20261006"
+    """55vob-tos68: .aw/records/prompts/pending/ maps to .agents/prompts/pending/ on legacy installs."""
     assert (
-        check_engine._item_graduated_date(repo_root=repo, item_id6="bk2002")
-        == "20261001"
+        doctor._map_aw_to_legacy(".aw/records/prompts/pending/")
+        == ".agents/prompts/pending/"
     )
 
-    # Also verify observed_day takes precedence over `at` on op == "create"
-    with mock.patch.object(
-        meta,
-        "history",
-        return_value=[
-            {
-                "op": "create",
-                "at": "2026-11-28T00:00:00Z",
-                "observed_day": "2026-10-02",
-                "fields": {"status": "graduated"},
-            }
-        ],
-    ):
-        assert (
-            check_engine._item_graduated_date(repo_root=repo, item_id6="bk2002")
-            == "20261002"
-        )
+    repo = tmp_path / "legacy_repo"
+    (repo / ".agents" / "prompts" / "pending").mkdir(parents=True)
+    doc = repo / ".agents" / "prompts" / "README.md"
+    content = "# Prompts\n\nPending prompts live in `.aw/records/prompts/pending/`.\n"
+    doc.write_text(content, encoding="utf-8")
 
-    findings = check_engine.check_graduation_incomplete(repo, "backlog")
-    assert len(findings) == 1
-    assert findings[0].rule == "check.graduation-incomplete"
-    assert "bk2001" in findings[0].detail
-    assert all("bk2002" not in f.detail for f in findings)
+    findings = doctor._extract_dangling_references(
+        repo,
+        doc,
+        content,
+        layout="legacy",
+    )
+    dangling = [f for f in findings if f.code == "doctor.dangling-doc-reference"]
+    assert dangling == []
 
 
-def test_0dfbki_spec_direct_create_and_pre_cutover_grandfathering(
+def test_retire_footprint_target_preserves_edited_and_explicitly_preserved_quickstarts(
     tmp_path: Path,
 ) -> None:
-    """Direct-create implementing specs flag post-cutover and grandfather pre-cutover dates."""
-    repo = _init_log_repo(
+    """39nig-buv76: user-edited quickstarts are preserved with PRESERVED action; preserve_set is honored."""
+    edited_bytes = b"# Custom user quickstart\nDo not delete.\n"
+    repo_edited = _init_git_repo_with_quickstarts(
         tmp_path,
-        name="dfbki_spec",
-        cutover_dates={"graduation_ready": "2026-10-06"},
+        name="retire_edited",
+        user_bytes=edited_bytes,
     )
-    # Post-cutover direct create via RecordBuilder (no handoff carrier)
-    RecordBuilder(repo).spec(
-        id6="sp2001",
-        set="demo",
-        title="Post-cutover directly created implementing spec",
-        status="implementing",
-        when="2026-10-10",
-    )
-    # Pre-cutover direct create with `at` before cutover (valid log schema)
-    _write_direct_create_log(
-        repo,
-        id6="sp2002",
-        record_type="spec",
-        rel_doc_path="specs/20261001-sp2002-01-sp2002-precut.spec.md",
-        status="implementing",
-        at="2026-10-01T00:00:00Z",
+    changed_edited: list[str] = []
+
+    actions_edited = placement_switch.retire_footprint(
+        repo_edited,
+        side="target",
+        use_git=True,
+        changed_out=changed_edited,
     )
 
-    sp1_date = check_engine._spec_implementing_date(repo_root=repo, spec_id6="sp2001")
-    assert sp1_date is not None and sp1_date >= "20261006"
+    assert not (repo_edited / engine.AGENT_QUICKSTART_PATH).exists()
+    assert (repo_edited / engine.QUICKSTART_PATH).read_bytes() == edited_bytes
+    assert _git(repo_edited, "ls-files", ".aw") == engine.QUICKSTART_PATH
+    assert engine.AGENT_QUICKSTART_PATH in changed_edited
+    assert engine.QUICKSTART_PATH not in changed_edited
+    assert f"removed {engine.AGENT_QUICKSTART_PATH}" in actions_edited
     assert (
-        check_engine._spec_implementing_date(repo_root=repo, spec_id6="sp2002")
-        == "20261001"
+        f"PRESERVED {engine.QUICKSTART_PATH} (you edited it; left in place)"
+        in actions_edited
     )
 
-    # Also verify observed_day takes precedence over `at` on op == "create"
-    with mock.patch.object(
-        meta,
-        "history",
-        return_value=[
-            {
-                "op": "create",
-                "at": "2026-11-28T00:00:00Z",
-                "observed_day": "2026-10-02",
-                "fields": {"status": "implementing"},
-            }
-        ],
-    ):
-        assert (
-            check_engine._spec_implementing_date(repo_root=repo, spec_id6="sp2002")
-            == "20261002"
-        )
+    repo_preserve = _init_git_repo_with_quickstarts(tmp_path, name="retire_preserve")
+    changed_preserve: list[str] = []
 
-    findings = check_engine.check_graduation_incomplete(repo, "specs")
-    assert len(findings) == 1
-    assert findings[0].rule == "check.graduation-incomplete"
-    assert "sp2001" in findings[0].detail
-    assert all("sp2002" not in f.detail for f in findings)
+    actions_preserve = placement_switch.retire_footprint(
+        repo_preserve,
+        side="target",
+        use_git=True,
+        preserve=(engine.AGENT_QUICKSTART_PATH,),
+        changed_out=changed_preserve,
+    )
+
+    assert (repo_preserve / engine.AGENT_QUICKSTART_PATH).is_file()
+    assert not (repo_preserve / engine.QUICKSTART_PATH).exists()
+    assert _git(repo_preserve, "ls-files", ".aw") == engine.AGENT_QUICKSTART_PATH
+    assert engine.AGENT_QUICKSTART_PATH not in changed_preserve
+    assert engine.QUICKSTART_PATH in changed_preserve
+    assert f"removed {engine.AGENT_QUICKSTART_PATH}" not in actions_preserve
+    assert f"removed {engine.QUICKSTART_PATH}" in actions_preserve

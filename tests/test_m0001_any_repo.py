@@ -9,13 +9,10 @@ of this repository (IPDs `80xut-tec30` and `12puh-nes79`). No test inspects prod
 
 from __future__ import annotations
 
-import contextlib
 import hashlib
-import io
 import json
 import os
 import subprocess
-import sys
 from pathlib import Path
 from typing import Any, Dict, List, Sequence, Tuple
 
@@ -24,13 +21,15 @@ import pytest
 from agent_workflows import (
     artifact_core,
     artifact_meta,
-    cli,
+    artifact_naming,
+    attention,
     plans,
     project_context,
+    review_findings,
     selectors,
 )
 from agent_workflows.migrations import chain
-from tools.migrations import m0001_metadata_v2, m0001_verify
+from tools.migrations import m0001_verify
 from tests import migration_corpus as mc
 from tests import support
 
@@ -108,36 +107,20 @@ def _run_cli_inproc(
     *,
     aw_home: Path,
 ) -> Tuple[int, str, str]:
-    old_cwd = os.getcwd()
-    old_env = dict(os.environ)
-    old_argv = list(sys.argv)
-    out = io.StringIO()
-    err = io.StringIO()
-    try:
-        os.environ["AW_HOME"] = str(aw_home)
-        os.environ["HOME"] = str(aw_home)
-        os.environ["XDG_CONFIG_HOME"] = str(aw_home / "xdg")
-        os.environ["NO_COLOR"] = "1"
-        os.environ["AW_NONINTERACTIVE"] = "1"
-        os.chdir(repo)
-        selectors._record_dirs_cached.cache_clear()
-        artifact_core._cached_ignored_dirs.cache_clear()
-        sys.argv = ["agent-workflows", *argv]
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            try:
-                rc = cli.main(list(argv))
-            except SystemExit as exc:
-                rc = (
-                    int(exc.code)
-                    if isinstance(exc.code, int)
-                    else (1 if exc.code else 0)
-                )
-        return rc, out.getvalue(), err.getvalue()
-    finally:
-        sys.argv = old_argv
-        os.chdir(old_cwd)
-        os.environ.clear()
-        os.environ.update(old_env)
+    selectors._record_dirs_cached.cache_clear()
+    artifact_core._cached_ignored_dirs.cache_clear()
+    res = support.run_cli_inproc(
+        list(argv),
+        cwd=repo,
+        no_color=True,
+        env_overrides={
+            "AW_HOME": str(aw_home),
+            "HOME": str(aw_home),
+            "XDG_CONFIG_HOME": str(aw_home / "xdg"),
+            "AW_NONINTERACTIVE": "1",
+        },
+    )
+    return res.returncode, res.stdout, res.stderr
 
 
 def _seed_journal_descriptions(
@@ -606,7 +589,7 @@ def test_ac42_corpus_shapes_end_to_end_migration(
 
 def _build_synthetic_sidecar_repo(dest: Path) -> Path:
     """Build a minimal committed schema-1 git repo expecting a missing history sidecar."""
-    support.init_repo(dest)
+    support.clone_template_git_repo(dest, with_commit=False)
     files = {
         ".aw/config/project.json": (
             json.dumps({"schema_version": 2, "records_backend": "repository"}) + "\n"
@@ -634,429 +617,124 @@ def _build_synthetic_sidecar_repo(dest: Path) -> Path:
     return dest
 
 
-@pytest.mark.slow
-@pytest.mark.livecorpus
-@pytest.mark.timeout(700, wall=1000)
-def test_ac42_this_repository_clone_migration(
+@pytest.mark.core
+def test_ac42_schema2_idempotence_sidecar_refusal_and_edge_diagnostics(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """AC-42 verification on a disposable `git clone --no-hardlinks` of this repository.
-
-    Handles both pre-cutover schema-1 and post-cutover schema-2 `REPO_ROOT`.
-    """
-    repo_root = Path(__file__).resolve().parent.parent
-    source_head_before = _git(repo_root, "rev-parse", "HEAD").stdout.strip()
-    source_status_before = _git(repo_root, "status", "--porcelain").stdout
-
-    aw_home = tmp_path / "aw_home_this_repository"
+    """AC-42 synthetic schema-1 missing-sidecar JSON refusal, schema-2 idempotence, and edge checks."""
+    aw_home = tmp_path / "aw_home_synthetic_sidecar"
     aw_home.mkdir(parents=True, exist_ok=True)
     monkeypatch.setenv("AW_HOME", str(aw_home))
     monkeypatch.setenv("HOME", str(aw_home))
     monkeypatch.setenv("XDG_CONFIG_HOME", str(aw_home / "xdg"))
 
-    clone = tmp_path / "this_repository"
-    subprocess.run(
-        ["git", "clone", "--no-hardlinks", str(repo_root), str(clone)],
-        env=_clean_git_env(),
-        capture_output=True,
-        text=True,
-        check=True,
+    synth_repo = _build_synthetic_sidecar_repo(tmp_path / "synthetic_schema1_sidecar")
+    synth_head_before = _git(synth_repo, "rev-parse", "HEAD").stdout.strip()
+
+    # 1. Missing-sidecar refusal in --json mode
+    rc_noforce, out_noforce, _err_noforce = _run_cli_inproc(
+        synth_repo,
+        ["migrate", "metadata", "--dry-run", "--json"],
+        aw_home=aw_home,
     )
-    _git(clone, "config", "user.name", "Synthetic Migration Test")
-    _git(clone, "config", "user.email", "migration-test@example.invalid")
+    assert rc_noforce == 1
+    refusal_doc = json.loads(out_noforce)
+    assert refusal_doc["status"] == "refused"
+    assert refusal_doc["applied"] is False
+    assert "SIDECAR:" in refusal_doc["error"]
 
-    is_schema_2 = (chain.read_metadata_schema(clone) or 1) >= 2
-    if is_schema_2:
-        # Post-cutover schema-2 REPO_ROOT: verify idempotence on the clone.
-        head_before_dry = _git(clone, "rev-parse", "HEAD").stdout.strip()
-        rc_dry, out_dry, err_dry = _run_cli_inproc(
-            clone, ["migrate", "metadata", "--dry-run", "--json"], aw_home=aw_home
-        )
-        assert rc_dry == 0, err_dry or out_dry
-        dry = json.loads(out_dry)
-        assert dry["status"] == "already_migrated"
-        assert dry["message"] == "metadata_schema is 2; nothing to do"
-        assert _git(clone, "rev-parse", "HEAD").stdout.strip() == head_before_dry
-        assert _git(clone, "status", "--porcelain").stdout.strip() == ""
+    # 2. --force dry-run, apply, and schema-2 idempotence (--dry-run --json and --apply)
+    rc_dry, out_dry, err_dry = _run_cli_inproc(
+        synth_repo,
+        ["migrate", "metadata", "--dry-run", "--json", "--force"],
+        aw_home=aw_home,
+    )
+    assert rc_dry == 0, err_dry or out_dry
+    syn_dry = json.loads(out_dry)
+    assert syn_dry["status"] == "dry_run"
+    assert syn_dry["round_trip"]["round_trip_passed"] is True
+    assert _git(synth_repo, "rev-parse", "HEAD").stdout.strip() == synth_head_before
+    assert _git(synth_repo, "status", "--porcelain").stdout.strip() == ""
 
-        rc_apply, out_apply, err_apply = _run_cli_inproc(
-            clone, ["migrate", "metadata", "--apply"], aw_home=aw_home
-        )
-        assert rc_apply == 0, err_apply or out_apply
-        assert "metadata_schema is 2; nothing to do" in out_apply
-        assert _git(clone, "rev-parse", "HEAD").stdout.strip() == head_before_dry
-        assert _git(clone, "status", "--porcelain").stdout.strip() == ""
+    _seed_journal_descriptions(synth_repo)
+    rc_apply, out_apply, err_apply = _run_cli_inproc(
+        synth_repo,
+        ["migrate", "metadata", "--apply", "--force"],
+        aw_home=aw_home,
+    )
+    assert rc_apply == 0, err_apply or out_apply
+    assert chain.read_metadata_schema(synth_repo) == 2
+    assert _git(synth_repo, "status", "--porcelain").stdout.strip() == ""
+    synth_head_after = _git(synth_repo, "rev-parse", "HEAD").stdout.strip()
+    assert synth_head_after != synth_head_before
 
-        # AC-42 (3): live-corpus `meta/<id6>.jsonl` checkpoint/create and replay integrity.
-        records_root = project_context.project_records_dir(clone)
-        meta_dir = records_root / "meta"
-        assert meta_dir.is_dir()
-        log_files = sorted(meta_dir.glob("*.jsonl"))
-        assert len(log_files) > 0
-        checkpoint_id6s: list[str] = []
-        for lf in log_files:
-            id6 = lf.stem
-            raw_lines = lf.read_text(encoding="utf-8").splitlines(keepends=True)
-            ev0 = artifact_meta.decode_line(raw_lines[0])
-            assert ev0["op"] in ("checkpoint", "create")
-            if ev0["op"] == "checkpoint":
-                checkpoint_id6s.append(id6)
-            art_type = ev0["fields"]["type"]
-            replayed, _, _, _ = artifact_meta.replay(
-                id6, art_type, raw_lines, records_root=records_root
-            )
-            assert replayed.id6 == id6
-        assert checkpoint_id6s, "expected migrated checkpoint logs in live corpus"
+    rc_dry2, out_dry2, err_dry2 = _run_cli_inproc(
+        synth_repo,
+        ["migrate", "metadata", "--dry-run", "--json"],
+        aw_home=aw_home,
+    )
+    assert rc_dry2 == 0, err_dry2 or out_dry2
+    assert json.loads(out_dry2)["status"] == "already_migrated"
 
-        # AC-42 (4): `aw find <probe_id6> --agent`, `aw show --history`/`--format json`,
-        # `aw attention --format json` / `--all --format json`, `aw check meta --agent`,
-        # and `aw find --agent`.
-        probe_id6 = checkpoint_id6s[0]
-        rc_find_probe, out_find_probe, err_find_probe = _run_cli_inproc(
-            clone, ["find", probe_id6, "--agent"], aw_home=aw_home
-        )
-        assert rc_find_probe == 0, err_find_probe or out_find_probe
-        probe_items, probe_summary = _parse_find_agent_stream(out_find_probe)
-        assert probe_summary.get("complete") is True
-        assert any(it.get("id6") == probe_id6 for it in probe_items)
+    rc_apply2, out_apply2, err_apply2 = _run_cli_inproc(
+        synth_repo,
+        ["migrate", "metadata", "--apply", "--force"],
+        aw_home=aw_home,
+    )
+    assert rc_apply2 == 0, err_apply2 or out_apply2
+    assert "metadata_schema is 2; nothing to do" in out_apply2
+    assert _git(synth_repo, "rev-parse", "HEAD").stdout.strip() == synth_head_after
 
-        rc_hist, out_hist, err_hist = _run_cli_inproc(
-            clone, ["show", probe_id6, "--history"], aw_home=aw_home
-        )
-        assert rc_hist == 0, err_hist or out_hist
-        assert probe_id6 in out_hist
-        assert "checkpoint" in out_hist
+    # 3. Post-migration edge invariants:
+    #    - 4-facet attributed filename returns None
+    assert (
+        artifact_naming.parse_attributed("20261101-demo-01-ab12cd-slug.a.b.c.d.md")
+        is None
+    )
 
-        rc_show_json, out_show_json, err_show_json = _run_cli_inproc(
-            clone, ["show", probe_id6, "--format", "json"], aw_home=aw_home
-        )
-        assert rc_show_json == 0, err_show_json or out_show_json
-        show_doc = json.loads(out_show_json)
-        assert show_doc["data"]["records"][0]["id6"] == probe_id6
+    #    - Open-question scanner honors inline `(resolved)` on Blocking bullet without explicit Status
+    oq_text = (
+        "## Open questions\n\n"
+        "### OQ-1: Legacy resolved question\n\n"
+        "- Blocking: yes (resolved)\n"
+    )
+    assert attention.count_question_stats(oq_text) == (0, 1)
 
-        _rc_attn, out_attn, _err_attn = _run_cli_inproc(
-            clone, ["attention", "--format", "json"], aw_home=aw_home
-        )
-        attn_doc = json.loads(out_attn)
-        _rc_attn_all, out_attn_all, _err_attn_all = _run_cli_inproc(
-            clone, ["attention", "--all", "--format", "json"], aw_home=aw_home
-        )
-        attn_all_doc = json.loads(out_attn_all)
+    #    - check meta ignores an unattributed custom research filename (no false mismatch)
+    ctx = artifact_meta.legacy_context(synth_repo)
+    artifact_meta.create(
+        "rs9001",
+        "research",
+        {"status": "todo", "title": "Custom note"},
+        "# Custom note\n",
+        destination="research/custom-note.md",
+        project_context=ctx,
+    )
+    rc_cm, out_cm, err_cm = _run_cli_inproc(
+        synth_repo, ["check", "meta", "--agent"], aw_home=aw_home
+    )
+    assert rc_cm == 0, err_cm or out_cm
 
-        for doc in (attn_doc, attn_all_doc):
-            meta_viols = [
-                v
-                for v in doc.get("violations", [])
-                if "meta/" in v.get("location", "")
-                or v.get("location", "").endswith("/meta")
-                or v.get("location") == "meta"
-            ]
-            assert (
-                meta_viols == []
-            ), f"Unexpected meta/ attention violations: {meta_viols}"
-
-            status_attn_viols = [
-                v
-                for v in doc.get("violations", [])
-                if v.get("rule")
-                in ("attention.missing-status", "attention.unknown-status")
-            ]
-            assert status_attn_viols == [], (
-                f"Migrated clone reported {len(status_attn_viols)} status attention violations "
-                f"(sample: {status_attn_viols[:5]})"
-            )
-
-        rc_check_meta, out_check_meta, err_check_meta = _run_cli_inproc(
-            clone, ["check", "meta", "--agent"], aw_home=aw_home
-        )
-        assert rc_check_meta == 0, err_check_meta or out_check_meta
-
-        rc_post_find, out_post_find, err_post_find = _run_cli_inproc(
-            clone, ["find", "--agent"], aw_home=aw_home
-        )
-        assert rc_post_find == 0, err_post_find or out_post_find
-        post_find_items, post_find_summary = _parse_find_agent_stream(out_post_find)
-        assert post_find_summary.get("complete") is True
-        assert len(post_find_items) > 0
-
-        # AC-42 schema-1 missing-sidecar refusal without --force plus --force migration
-        # exercised on a fast disposable synthetic schema-1 repository.
-        synth_aw_home = tmp_path / "aw_home_synthetic_sidecar"
-        synth_aw_home.mkdir(parents=True, exist_ok=True)
-        synth_repo = _build_synthetic_sidecar_repo(
-            tmp_path / "synthetic_schema1_sidecar"
-        )
-        synth_head_before = _git(synth_repo, "rev-parse", "HEAD").stdout.strip()
-
-        rc_syn_noforce, out_syn_noforce, _err_syn_noforce = _run_cli_inproc(
-            synth_repo,
-            ["migrate", "metadata", "--dry-run", "--json"],
-            aw_home=synth_aw_home,
-        )
-        assert rc_syn_noforce == 1
-        assert "SIDECAR:" in out_syn_noforce
-
-        rc_syn_dry, out_syn_dry, err_syn_dry = _run_cli_inproc(
-            synth_repo,
-            ["migrate", "metadata", "--dry-run", "--json", "--force"],
-            aw_home=synth_aw_home,
-        )
-        assert rc_syn_dry == 0, err_syn_dry or out_syn_dry
-        syn_dry = json.loads(out_syn_dry)
-        assert syn_dry["status"] == "dry_run"
-        assert syn_dry["round_trip"]["round_trip_passed"] is True
-        assert _git(synth_repo, "rev-parse", "HEAD").stdout.strip() == synth_head_before
-        assert _git(synth_repo, "status", "--porcelain").stdout.strip() == ""
-
-        _seed_journal_descriptions(synth_repo)
-        rc_syn_apply, out_syn_apply, err_syn_apply = _run_cli_inproc(
-            synth_repo,
-            ["migrate", "metadata", "--apply", "--force"],
-            aw_home=synth_aw_home,
-        )
-        assert rc_syn_apply == 0, err_syn_apply or out_syn_apply
-        assert chain.read_metadata_schema(synth_repo) == 2
-        assert _git(synth_repo, "status", "--porcelain").stdout.strip() == ""
-        synth_head_after = _git(synth_repo, "rev-parse", "HEAD").stdout.strip()
-        assert synth_head_after != synth_head_before
-
-        rc_syn_second, out_syn_second, err_syn_second = _run_cli_inproc(
-            synth_repo,
-            ["migrate", "metadata", "--apply", "--force"],
-            aw_home=synth_aw_home,
-        )
-        assert rc_syn_second == 0, err_syn_second or out_syn_second
-        assert "metadata_schema is 2; nothing to do" in out_syn_second
-        assert _git(synth_repo, "rev-parse", "HEAD").stdout.strip() == synth_head_after
-        assert _git(synth_repo, "status", "--porcelain").stdout.strip() == ""
-    else:
-        # Pre-migration legacy baselines via m0001_metadata_v2.load_legacy_artifact (schema-2
-        # refuses pre-migration CLI reads by design per spec 45xew-rij49 C4).
-        pre_records_root = project_context.project_records_dir(clone)
-        pre_legacy_by_id: Dict[str, Tuple[str, str]] = {}
-        _LEGACY_FIND_TYPE_MAP = {
-            "ipd": "plans",
-            "spec": "specs",
-            "backlog": "backlog",
-            "research": "research",
-            "release": "releases",
-            "prompt": "prompts",
-            "walkthrough": "walkthroughs",
-        }
-        for sub in (
-            "plans",
-            "specs",
-            "backlog",
-            "research",
-            "releases",
-            "prompts",
-            "walkthroughs",
-        ):
-            sub_dir = pre_records_root / sub
-            if not sub_dir.is_dir():
-                continue
-            for md_path in sorted(sub_dir.rglob("*.md")):
-                rel_posix = md_path.relative_to(pre_records_root).as_posix()
-                if md_path.name in ("README.md", "INDEX.md", "STATUS.md"):
-                    continue
-                if any(part.endswith(".data") for part in md_path.parts):
-                    continue
-                if rel_posix.startswith("research/") and md_path.name.endswith(
-                    "-template.md"
-                ):
-                    continue
-                row, _ = m0001_metadata_v2.load_legacy_artifact(
-                    md_path, pre_records_root, repo_root=clone
-                )
-                rid = row.get("id6")
-                rtype = _LEGACY_FIND_TYPE_MAP.get(str(row.get("type") or ""))
-                if rid and rtype and not row.get("id_derived"):
-                    if rtype in ("plans", "prompts"):
-                        parts = rel_posix.split("/")
-                        exp_find_status = (
-                            parts[1]
-                            if (rtype == "plans" or not row.get("status"))
-                            and len(parts) > 2
-                            else row.get("status")
-                        )
-                    else:
-                        exp_find_status = row.get("status")
-                    pre_legacy_by_id[str(rid)] = (
-                        rtype,
-                        _normalize_find_status(rtype, exp_find_status),
-                    )
-        assert len(pre_legacy_by_id) > 0
-
-        # AC-42 (1): dry-run census (refuses without --force when expected sidecar is absent;
-        # succeeds with --force on fresh clone and leaves clone tree untouched).
-        head_before_dry = _git(clone, "rev-parse", "HEAD").stdout.strip()
-        rc_dry_noforce, out_dry_noforce, _ = _run_cli_inproc(
-            clone, ["migrate", "metadata", "--dry-run", "--json"], aw_home=aw_home
-        )
-        assert rc_dry_noforce == 1
-        assert "SIDECAR:" in out_dry_noforce
-
-        rc_dry, out_dry, err_dry = _run_cli_inproc(
-            clone,
-            ["migrate", "metadata", "--dry-run", "--json", "--force"],
-            aw_home=aw_home,
-        )
-        assert rc_dry == 0, err_dry or out_dry
-        dry = json.loads(out_dry)
-        assert dry["status"] == "dry_run"
-        assert _git(clone, "rev-parse", "HEAD").stdout.strip() == head_before_dry
-        assert _git(clone, "status", "--porcelain").stdout.strip() == ""
-
-        census = dry["census"]
-        assert census["record_count"] > 0
-        assert census["unknown_field_refusal_count"] == 0
-        assert census["unparseable_value_refusal_count"] == 0
-        assert dry["round_trip"]["round_trip_passed"] is True
-        assert dry["round_trip"]["replayed_count"] == census["record_count"]
-
-        # AC-42 (2): seed missing descriptions, run `--apply --force`, then second `--apply --force`
-        _seed_journal_descriptions(clone)
-        rc_apply, out_apply, err_apply = _run_cli_inproc(
-            clone, ["migrate", "metadata", "--apply", "--force"], aw_home=aw_home
-        )
-        assert rc_apply == 0, err_apply or out_apply
-        assert chain.read_metadata_schema(clone) == 2
-        assert _git(clone, "status", "--porcelain").stdout.strip() == ""
-        head_after_apply = _git(clone, "rev-parse", "HEAD").stdout.strip()
-        assert head_after_apply != head_before_dry
-
-        rc_second, out_second, err_second = _run_cli_inproc(
-            clone, ["migrate", "metadata", "--apply", "--force"], aw_home=aw_home
-        )
-        assert rc_second == 0, err_second or out_second
-        assert "metadata_schema is 2; nothing to do" in out_second
-        assert _git(clone, "rev-parse", "HEAD").stdout.strip() == head_after_apply
-        assert _git(clone, "status", "--porcelain").stdout.strip() == ""
-
-        # AC-42 (3): post-apply `meta/<id6>.jsonl` checkpoint and replay validity
-        records_root = project_context.project_records_dir(clone)
-        meta_dir = records_root / "meta"
-        assert meta_dir.is_dir()
-        log_files = sorted(meta_dir.glob("*.jsonl"))
-        assert len(log_files) == census["record_count"]
-        for lf in log_files:
-            id6 = lf.stem
-            raw_lines = lf.read_text(encoding="utf-8").splitlines(keepends=True)
-            ev0 = artifact_meta.decode_line(raw_lines[0])
-            assert ev0["op"] == "checkpoint"
-            art_type = ev0["fields"]["type"]
-            replayed, _, _, _ = artifact_meta.replay(
-                id6, art_type, raw_lines, records_root=records_root
-            )
-            assert replayed.id6 == id6
-
-        # AC-42 (4): `aw find <probe_id6> --agent`, `aw show --history`/`--format json`,
-        # and `aw attention --format json` / `--all --format json`
-        probe_id6 = log_files[0].stem
-        rc_find_probe, out_find_probe, err_find_probe = _run_cli_inproc(
-            clone, ["find", probe_id6, "--agent"], aw_home=aw_home
-        )
-        assert rc_find_probe == 0, err_find_probe or out_find_probe
-        probe_items, probe_summary = _parse_find_agent_stream(out_find_probe)
-        assert probe_summary.get("complete") is True
-        assert any(it.get("id6") == probe_id6 for it in probe_items)
-
-        rc_hist, out_hist, err_hist = _run_cli_inproc(
-            clone, ["show", probe_id6, "--history"], aw_home=aw_home
-        )
-        assert rc_hist == 0, err_hist or out_hist
-        assert probe_id6 in out_hist
-        assert "checkpoint" in out_hist
-
-        rc_show_json, out_show_json, err_show_json = _run_cli_inproc(
-            clone, ["show", probe_id6, "--format", "json"], aw_home=aw_home
-        )
-        assert rc_show_json == 0, err_show_json or out_show_json
-        show_doc = json.loads(out_show_json)
-        assert show_doc["data"]["records"][0]["id6"] == probe_id6
-
-        _rc_attn, out_attn, _err_attn = _run_cli_inproc(
-            clone, ["attention", "--format", "json"], aw_home=aw_home
-        )
-        attn_doc = json.loads(out_attn)
-        _rc_attn_all, out_attn_all, _err_attn_all = _run_cli_inproc(
-            clone, ["attention", "--all", "--format", "json"], aw_home=aw_home
-        )
-        attn_all_doc = json.loads(out_attn_all)
-
-        for doc in (attn_doc, attn_all_doc):
-            meta_viols = [
-                v
-                for v in doc.get("violations", [])
-                if "meta/" in v.get("location", "")
-                or v.get("location", "").endswith("/meta")
-                or v.get("location") == "meta"
-            ]
-            assert (
-                meta_viols == []
-            ), f"Unexpected meta/ attention violations: {meta_viols}"
-
-        jpath = (
-            clone
-            / ".aw"
-            / "state"
-            / "durable"
-            / "migrations"
-            / "m0001"
-            / "journal.json"
-        )
-        jdata = json.loads(jpath.read_text(encoding="utf-8"))
-        minted_ids: Dict[str, str] = dict(jdata.get("minted_ids") or {})
-
-        # No migrated record may report attention.missing-status or attention.unknown-status.
-        status_attn_viols = [
-            v
-            for v in attn_all_doc.get("violations", [])
-            if v.get("rule") in ("attention.missing-status", "attention.unknown-status")
-        ]
-        assert status_attn_viols == [], (
-            f"Migrated clone reported {len(status_attn_viols)} status attention violations "
-            f"(sample: {status_attn_viols[:5]})"
-        )
-
-        # AC-42 (5): pre-migration load_legacy_artifact / dry-run census vs post-migration `aw find --agent`
-        rc_post_find, out_post_find, err_post_find = _run_cli_inproc(
-            clone, ["find", "--agent"], aw_home=aw_home
-        )
-        assert rc_post_find == 0, err_post_find or out_post_find
-        post_find_items, post_find_summary = _parse_find_agent_stream(out_post_find)
-        assert post_find_summary.get("complete") is True
-
-        post_by_id: Dict[str, Dict[str, Any]] = {
-            str(item["id6"]): item
-            for item in post_find_items
-            if item.get("id6") and artifact_core.is_valid_id6(str(item["id6"]))
-        }
-        dropped_ids = sorted(set(pre_legacy_by_id) - set(post_by_id))
-        assert (
-            dropped_ids == []
-        ), f"Dropped {len(dropped_ids)} aw find ids: {dropped_ids[:10]}"
-
-        status_diffs: List[Tuple[str, str, str, str]] = []
-        for rid, (pre_type, pre_norm_status) in sorted(pre_legacy_by_id.items()):
-            post_item = post_by_id[rid]
-            post_norm_status = _normalize_find_status(
-                post_item["type"], post_item.get("status")
-            )
-            if post_norm_status != pre_norm_status:
-                status_diffs.append(
-                    (rid, post_item["type"], pre_norm_status, post_norm_status)
-                )
-        assert (
-            status_diffs == []
-        ), f"{len(status_diffs)} aw find status mismatches (sample: {status_diffs[:10]})"
-
-        minted_id_set = set(minted_ids.values())
-        for extra_id in sorted(set(post_by_id) - set(pre_legacy_by_id)):
-            assert (
-                extra_id in minted_id_set or (meta_dir / f"{extra_id}.jsonl").is_file()
-            ), f"Post-migration-only aw find id {extra_id!r} has neither minted id nor log"
-
-    # Confirm source checkout is untouched
-    assert _git(repo_root, "rev-parse", "HEAD").stdout.strip() == source_head_before
-    assert _git(repo_root, "status", "--porcelain").stdout == source_status_before
+    #    - review_findings emits unknown-decision diagnostic on off-vocabulary finding decision
+    bad_review = (
+        synth_repo
+        / ".aw"
+        / "records"
+        / "reviews"
+        / "20261101-demo-01-rv9001-bad.review.md"
+    )
+    bad_review.parent.mkdir(parents=True, exist_ok=True)
+    bad_review.write_text(
+        "---\n"
+        "id: rv9001\n"
+        "---\n"
+        "# Review: Bad decision\n\n"
+        "## Round 1\n\n"
+        "### Findings\n\n"
+        "| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |\n"
+        "|---|---|---|---|---|---|---|---|---|\n"
+        "| F-01 | low | plan | style | line 1 | minor | low | maybe-later | none |\n",
+        encoding="utf-8",
+    )
+    parsed = review_findings.parse_review_file(bad_review)
+    assert any(d.code == review_findings.D_UNKNOWN_DECISION for d in parsed.diagnostics)

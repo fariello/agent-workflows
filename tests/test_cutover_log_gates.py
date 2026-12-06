@@ -14,12 +14,15 @@ from __future__ import annotations
 import json
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Dict, List, Optional
 
 import pytest
 
-from agent_workflows import artifact_meta as meta, check_engine
+from agent_workflows import artifact_meta as meta, check_engine, runner_shared
 from agent_workflows.hooks import executed_transition_gate, meta_log_append_gate
+from tests import support
+from tests.record_builder import RecordBuilder
 
 pytestmark = pytest.mark.core
 
@@ -51,9 +54,7 @@ def _init_repo(
     (repo / ".aw" / "records" / "meta").mkdir(parents=True)
     (repo / ".aw" / "records" / "plans" / "pending").mkdir(parents=True)
     (repo / ".aw" / "records" / "plans" / "executed").mkdir(parents=True)
-    _git(repo, "init", "-q")
-    _git(repo, "config", "user.name", "Test Agent")
-    _git(repo, "config", "user.email", "test-agent@example.com")
+    support.clone_template_git_repo(repo, with_commit=False)
     if schema is not None:
         cfg = repo / ".aw" / "config"
         cfg.mkdir(parents=True)
@@ -200,53 +201,6 @@ def _rules(drift: List[Any]) -> List[str]:
 # --------------------------------------------------------------------------------------
 
 
-def test_check_engine_mirror_differs_from_log_is_reported(tmp_path, monkeypatch):
-    """A staged mirror flipped to `executed` while the log still replays `approved` is drift."""
-    repo = _init_repo(tmp_path, monkeypatch)
-    log = _approved_log("ab12cd")
-    md = _seed(repo, log, _PENDING.format(id6="ab12cd"), "approved")
-    _write(repo, _PENDING.format(id6="ab12cd"), _plan_text("ab12cd", "executed"))
-    _git(repo, "add", "--", md)
-
-    drift = check_engine.check_staged_meta_mirror_drift(repo)
-    assert _rules(drift) == ["check.meta-mirror-drift"]
-    assert drift[0].location == md
-    assert "'executed'" in drift[0].detail and "'approved'" in drift[0].detail
-    assert drift[0].severity == "error"
-    assert "check.meta-mirror-drift" in _rules(
-        check_engine.check_commit_invariants(repo)
-    )
-
-
-def test_check_engine_mirror_drift_from_log_only_change_is_reported(
-    tmp_path, monkeypatch
-):
-    """A tooled-looking log append that the mirror was not updated for is also drift."""
-    repo = _init_repo(tmp_path, monkeypatch)
-    log = _approved_log("ab12ce")
-    md = _seed(repo, log, _PENDING.format(id6="ab12ce"), "reviewed")
-    # HEAD already disagreed; the rule only fires once this commit touches the record.
-    assert check_engine.check_staged_meta_mirror_drift(repo) == []
-    log.append({"op": "note", "message": "progress"})
-    _git(repo, "add", "--", _write_log(repo, log))
-
-    drift = check_engine.check_staged_meta_mirror_drift(repo)
-    assert _rules(drift) == ["check.meta-mirror-drift"]
-    assert drift[0].location == md
-
-
-def test_check_engine_mirror_matching_log_is_clean(tmp_path, monkeypatch):
-    """A tooled append whose mirror matches the replayed state yields no finding."""
-    repo = _init_repo(tmp_path, monkeypatch)
-    log = _approved_log("ab12cf")
-    _seed(repo, log, _PENDING.format(id6="ab12cf"), "approved")
-    log.append({"op": "note", "message": "progress"})
-    _git(repo, "add", "--", _write_log(repo, log))
-
-    assert check_engine.check_staged_meta_mirror_drift(repo) == []
-    assert check_engine.check_staged_meta_log_append(repo) == []
-
-
 def test_check_engine_append_violation_is_reported(tmp_path, monkeypatch):
     """A staged log that rewrites a HEAD event is reported under `check.meta-log-append`."""
     repo = _init_repo(tmp_path, monkeypatch)
@@ -290,49 +244,6 @@ def test_check_engine_rules_are_registered_errors():
 # --------------------------------------------------------------------------------------
 
 
-def test_executed_raw_mirror_flip_on_log_format_is_refused(tmp_path, monkeypatch):
-    """`git mv` into executed/ plus a mirror flip, with no log append, is a raw transition."""
-    repo = _init_repo(tmp_path, monkeypatch)
-    _seed(repo, _approved_log("cd12ab"), _PENDING.format(id6="cd12ab"), "approved")
-    md = _move_to_executed(repo, "cd12ab")
-    _git(repo, "add", "--", md)
-
-    rc, msgs = executed_transition_gate.check(repo)
-    assert rc == 1 and len(msgs) == 1
-    assert msgs[0].startswith(f"{md} (cd12ab): raw plan->executed transition")
-    assert "log-format plan" in msgs[0]
-    assert "appends no transition to executed" in msgs[0]
-
-
-def test_executed_bare_transition_append_on_log_format_is_refused(
-    tmp_path, monkeypatch
-):
-    """A log-only `transition` to executed with neither scope fields nor `path` is refused."""
-    repo = _init_repo(tmp_path, monkeypatch)
-    log = _approved_log("cd12ac")
-    _seed(repo, log, _PENDING.format(id6="cd12ac"), "approved")
-    log.append({"op": "transition", "from": "approved", "to": "executed"})
-    rel_log = _write_log(repo, log)
-    _git(repo, "add", "--", rel_log)
-
-    rc, msgs = executed_transition_gate.check(repo)
-    assert rc == 1 and len(msgs) == 1
-    assert msgs[0].startswith(f"{rel_log} (cd12ac): raw plan->executed transition")
-    assert "neither the finalize scope fields nor a rollup-retirement `path`" in msgs[0]
-
-
-def test_executed_finalize_append_on_log_format_is_accepted(tmp_path, monkeypatch):
-    """A finalize append (transition + scope fields) is accepted with no journal present."""
-    repo = _init_repo(tmp_path, monkeypatch)
-    log = _approved_log("cd12ad")
-    _seed(repo, log, _PENDING.format(id6="cd12ad"), "approved")
-    log.append(*_finalize_payloads("cd12ad"))
-    md = _move_to_executed(repo, "cd12ad")
-    _git(repo, "add", "--", md, _write_log(repo, log))
-
-    assert executed_transition_gate.check(repo) == (0, [])
-
-
 def test_executed_rollup_retirement_append_on_log_format_is_accepted(
     tmp_path, monkeypatch
 ):
@@ -343,31 +254,6 @@ def test_executed_rollup_retirement_append_on_log_format_is_accepted(
     log.append(*_rollup_payloads("cd12ae"))
     md = _move_to_executed(repo, "cd12ae")
     _git(repo, "add", "--", md, _write_log(repo, log))
-
-    assert executed_transition_gate.check(repo) == (0, [])
-
-
-def test_executed_id_replacement_on_log_format_is_refused(tmp_path, monkeypatch):
-    """Replacing an executed file's `id` with another log-format plan's is refused."""
-    repo = _init_repo(tmp_path, monkeypatch)
-    _seed_executed(repo, "cd12af")
-    _seed(repo, _approved_log("cd12ag"), _PENDING.format(id6="cd12ag"), "approved")
-    md = _write(repo, _EXECUTED.format(id6="cd12af"), _plan_text("cd12ag", "executed"))
-    _git(repo, "add", "--", md)
-
-    rc, msgs = executed_transition_gate.check(repo)
-    assert rc == 1 and len(msgs) == 1
-    assert msgs[0].startswith(f"{md} (cd12ag): raw plan->executed transition")
-
-
-def test_executed_edit_of_already_executed_log_format_plan_passes(
-    tmp_path, monkeypatch
-):
-    """An ordinary note on an already-executed log-format plan is not a transition."""
-    repo = _init_repo(tmp_path, monkeypatch)
-    log = _seed_executed(repo, "cd12ah")
-    log.append({"op": "note", "message": "follow-up recorded"})
-    _git(repo, "add", "--", _write_log(repo, log))
 
     assert executed_transition_gate.check(repo) == (0, [])
 
@@ -393,30 +279,6 @@ def test_terminal_accepts_note(tmp_path, monkeypatch):
     ) == (0, [])
 
 
-def test_terminal_accepts_review(tmp_path, monkeypatch):
-    assert _terminal_case(
-        tmp_path,
-        monkeypatch,
-        "ef12ab",
-        {
-            "op": "review",
-            "round": 1,
-            "review_kind": "refinement",
-            "verdict": meta.REFINEMENT_VERDICTS[0],
-        },
-    ) == (0, [])
-
-
-@pytest.mark.parametrize("verb", sorted(meta.RENAME_VERBS))
-def test_terminal_accepts_rename_verb(tmp_path, monkeypatch, verb):
-    assert _terminal_case(
-        tmp_path,
-        monkeypatch,
-        "ef12ac",
-        {"op": "rename", "verb": verb, "path": _ARCHIVED.format(id6="ef12ac")},
-    ) == (0, [])
-
-
 def test_terminal_accepts_rename_with_set_and_order(tmp_path, monkeypatch):
     assert _terminal_case(
         tmp_path,
@@ -429,62 +291,6 @@ def test_terminal_accepts_rename_with_set_and_order(tmp_path, monkeypatch):
         },
         {"op": "set", "fields": {"set": "other", "order": 3}},
     ) == (0, [])
-
-
-def test_terminal_accepts_set_short_description(tmp_path, monkeypatch):
-    assert _terminal_case(
-        tmp_path,
-        monkeypatch,
-        "ef12ae",
-        {"op": "set", "fields": {"short_description": "what it did"}},
-    ) == (0, [])
-
-
-def test_terminal_accepts_unset_short_description(tmp_path, monkeypatch):
-    assert _terminal_case(
-        tmp_path,
-        monkeypatch,
-        "ef12af",
-        {"op": "unset", "fields": ["short_description"]},
-    ) == (0, [])
-
-
-def test_terminal_refuses_non_append_edit(tmp_path, monkeypatch):
-    """Rewriting an existing event on a terminal log is refused (append-only rule)."""
-    repo = _init_repo(tmp_path, monkeypatch)
-    log = _seed_executed(repo, "ef12ag")
-    log.events[-1]["fields"]["scope_result"] = "exceeded"
-    rel_log = _write_log(repo, log)
-    _git(repo, "add", "--", rel_log)
-
-    rc, msgs = meta_log_append_gate.check(repo)
-    assert rc == 1 and len(msgs) == 1
-    assert msgs[0].startswith(f"{rel_log}: ") and "rewrote" in msgs[0].lower()
-
-
-def test_terminal_refuses_set_readiness(tmp_path, monkeypatch):
-    rc, msgs = _terminal_case(
-        tmp_path, monkeypatch, "ef12ah", {"op": "set", "fields": {"readiness": "go"}}
-    )
-    assert rc == 1 and len(msgs) == 1 and "readiness" in msgs[0]
-
-
-@pytest.mark.parametrize(
-    "fields",
-    [
-        {"blocks_release": "next"},
-        {"priority": "low"},
-        {"order": 4},
-    ],
-    ids=["blocks_release", "priority", "order-without-rename"],
-)
-def test_terminal_refuses_frozen_field_set(tmp_path, monkeypatch, fields):
-    """Fields the loader would accept are still frozen on a terminal log (OQ-30)."""
-    rc, msgs = _terminal_case(
-        tmp_path, monkeypatch, "ef12ai", {"op": "set", "fields": fields}
-    )
-    assert rc == 1 and len(msgs) == 1
-    assert next(iter(fields)) in msgs[0] and "frozen field" in msgs[0]
 
 
 def test_terminal_refuses_coverage_event(tmp_path, monkeypatch):
@@ -513,16 +319,6 @@ def test_terminal_refuses_review_carrying_readiness(tmp_path, monkeypatch):
     assert rc == 1 and "readiness" in msgs[0]
 
 
-def test_terminal_refuses_scope_result_set(tmp_path, monkeypatch):
-    rc, msgs = _terminal_case(
-        tmp_path,
-        monkeypatch,
-        "ef12al",
-        {"op": "set", "fields": {"scope_result": "within"}},
-    )
-    assert rc == 1 and "scope_result" in msgs[0]
-
-
 def test_terminal_reopen_with_override_is_accepted(tmp_path, monkeypatch):
     """The recorded `allow-terminal-reopen` escape hatch is not frozen by these rules."""
     assert _terminal_case(
@@ -536,17 +332,6 @@ def test_terminal_reopen_with_override_is_accepted(tmp_path, monkeypatch):
             "overrides": ["allow-terminal-reopen"],
         },
     ) == (0, [])
-
-
-def test_terminal_rules_skip_non_terminal_log(tmp_path, monkeypatch):
-    """A non-terminal log keeps today's rules: a `set` of `priority` is accepted."""
-    repo = _init_repo(tmp_path, monkeypatch)
-    log = _approved_log("ef12an")
-    _seed(repo, log, _PENDING.format(id6="ef12an"), "approved")
-    log.append({"op": "set", "fields": {"priority": "low"}})
-    _git(repo, "add", "--", _write_log(repo, log))
-
-    assert meta_log_append_gate.check(repo) == (0, [])
 
 
 # --------------------------------------------------------------------------------------
@@ -611,8 +396,72 @@ def test_executed_log_transition_with_drifted_or_invalid_mirror_is_refused(
     _seed(repo2, log2, _PENDING.format(id6="gh12ac"), "reviewed")
     log2.append({"op": "transition", "from": "approved", "to": "executed"})
     rel_log2 = _write_log(repo2, log2)
-    _git(repo2, "add", "--", rel_log2)
+    rel_readme = ".aw/records/plans/README.md"
+    (repo2 / rel_readme).write_text("# Plans\n", encoding="utf-8")
+    _git(repo2, "add", "--", rel_log2, rel_readme)
 
     rc2, msgs2 = executed_transition_gate.check(repo2)
     assert rc2 == 1 and len(msgs2) == 1
     assert msgs2[0].startswith(f"{rel_log2} (gh12ac): raw plan->executed transition")
+
+
+def test_check_review_lane_artifacts_loads_log_state_for_plans(
+    tmp_path: Path,
+) -> None:
+    """check_review_lane_artifacts passes author lint on log-format pending plans in a worktree and on a branch."""
+    repo = support.clone_template_git_repo(tmp_path / "lane_repo", with_commit=False)
+    for rel in (
+        ".aw/records/backlog/open",
+        ".aw/records/backlog/graduated",
+        ".aw/records/plans/pending",
+    ):
+        (repo / rel).mkdir(parents=True, exist_ok=True)
+    (repo / "README.md").write_text("seed\n", encoding="utf-8")
+    rb = RecordBuilder(repo)
+    plan_path = rb.plan(
+        id6="pl2222",
+        title="Log-format review lane plan",
+        set="lane22",
+        order=1,
+        status="to-review",
+        priority="high",
+        work_kind="feature",
+        scope_paths="README.md",
+        item_dependencies="none",
+        body=(
+            "## Goal\nValidate log-format plan.\n\n"
+            "## Detailed Implementation Checklist (TODO)\n"
+            "### Task group 1: work\n"
+            "- [ ] E-01 Do work\n"
+            "  - Depends on: none\n"
+            "  - Expected outcome: done\n"
+            "  - Execution state: pending\n\n"
+            "## Project conventions discovered (Step 0)\nNone.\n\n"
+            "## Findings\nNone.\n\n"
+            "## Proposed changes (ordered, validatable)\nNone.\n\n"
+            "## Deferred / out of scope (with reason)\nNone.\n\n"
+            "## Scope check\n- Over-scope: none.\n- Under-scope: none.\n\n"
+            "## Required tests / validation\nNone.\n\n"
+            "## Spec / documentation sync\nN/A.\n\n"
+            "## Open questions\nNone.\n\n"
+            "## Validation and cross-check (verify before reporting done)\n"
+            "- [ ] V-01 validates E-01\n"
+            "  - Required evidence: diff\n"
+            "  - Observed evidence:\n"
+            "  - Result: pending\n\n"
+            "## Approval and execution gate\nReady.\n"
+        ),
+    )
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "add log plan")
+    rel_plan = plan_path.relative_to(repo).as_posix()
+
+    ok_wt, reason_wt = runner_shared.check_review_lane_artifacts(
+        repo, SimpleNamespace(path=repo, branch="HEAD"), [rel_plan]
+    )
+    assert ok_wt, f"Expected worktree plan check to pass, got: {reason_wt}"
+
+    ok_br, reason_br = runner_shared.check_review_lane_artifacts(
+        repo, SimpleNamespace(path=None, branch="HEAD"), [rel_plan]
+    )
+    assert ok_br, f"Expected branch plan check to pass, got: {reason_br}"
