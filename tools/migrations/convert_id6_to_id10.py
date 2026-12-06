@@ -286,6 +286,25 @@ def is_under_any(path: Path, roots: Iterable[Path]) -> bool:
     return any(path == r or r in path.parents for r in roots)
 
 
+def iter_companion_data_dirs(records_roots: Sequence[Path]) -> list[Path]:
+    """Return companion `.data` directories under ``records_roots`` (deepest-first)."""
+    found: list[Path] = []
+    seen: set[Path] = set()
+    for root in records_roots:
+        if not root.is_dir():
+            continue
+        for dirpath, dirnames, _ in os.walk(root):
+            dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+            for dname in dirnames:
+                if dname.endswith(".data"):
+                    full = Path(dirpath) / dname
+                    if full not in seen and full.is_dir() and not full.is_symlink():
+                        seen.add(full)
+                        found.append(full)
+    found.sort(key=lambda p: (-len(p.parts), str(p)))
+    return found
+
+
 def plan_config_update(
     repo: Path, update_config: bool
 ) -> tuple[Path | None, str | None]:
@@ -503,10 +522,16 @@ def run_conversion(
 
     _refresh_ipd_coverage_fingerprints(content_edits, ipd_text_pairs, records_roots)
 
+    dir_renames: list[tuple[Path, Path]] = []
+    for dpath in iter_companion_data_dirs(records_roots):
+        new_dname, d_hits, _ = replace_tokens(dpath.name, mapping)
+        if d_hits > 0:
+            dir_renames.append((dpath, dpath.with_name(new_dname)))
+
     # Check rename destinations for collisions before touching disk.
-    rename_sources = {src for src, _ in renames}
+    rename_sources = {src for src, _ in renames} | {src for src, _ in dir_renames}
     seen_dests: dict[Path, Path] = {}
-    for src, dst in renames:
+    for src, dst in [*renames, *dir_renames]:
         if dst in seen_dests:
             print(
                 f"error: rename collision: {seen_dests[dst].relative_to(repo)} and "
@@ -529,6 +554,8 @@ def run_conversion(
                 fh.write(updated)
         for src, dst in renames:
             src.rename(dst)
+        for src, dst in dir_renames:
+            src.rename(dst)
         if cfg_path is not None and cfg_rendered is not None:
             cfg_path.write_text(cfg_rendered, encoding="utf-8")
 
@@ -541,6 +568,8 @@ def run_conversion(
         f"  files edited:       {len(content_edits)} ({total_replacements} token replacements)"
     )
     print(f"  files renamed:      {len(renames)}")
+    if dir_renames:
+        print(f"  dirs renamed:       {len(dir_renames)}")
     if cfg_path is not None:
         verb = "updated" if apply else "would update"
         print(

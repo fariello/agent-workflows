@@ -437,6 +437,67 @@ class TestConvertId6ToId10(unittest.TestCase):
             )
             self.assertEqual(new_stale_meta["fields"]["coverage_fingerprint"], "0" * 64)
 
+    def test_renames_research_companion_data_directories_and_updates_contents(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            repo = _init_sample_repo(tmp)
+            research_dir = repo / ".aw" / "records" / "research"
+            research_dir.mkdir(parents=True, exist_ok=True)
+            doc_stem = "20261203-nlp-langid-01-qdu8fz-classical-nlp-equiv.findings"
+            doc_path = research_dir / f"{doc_stem}.md"
+            data_dir = research_dir / f"{doc_stem}.data"
+            data_dir.mkdir(parents=True)
+            (repo / ".aw" / "records" / "meta" / "qdu8fz.jsonl").write_text(
+                json.dumps(
+                    {
+                        "seq": 0,
+                        "op": "checkpoint",
+                        "id": "qdu8fz",
+                        "type": "research",
+                        "fields": {"status": "active", "set": "nlp-langid"},
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            doc_path.write_text(
+                "---\nid: qdu8fz\nstatus: active\n---\n"
+                f"See {doc_stem}.data/results.json.\n",
+                encoding="utf-8",
+            )
+            (data_dir / "results.json").write_text(
+                json.dumps({"owner": "qdu8fz", "ok": True}) + "\n",
+                encoding="utf-8",
+            )
+            _run_git(repo, "add", ".")
+            _run_git(repo, "commit", "-m", "seed research with companion data dir")
+
+            map_path = tmp / "res-map.json"
+            proc = _run_script(
+                str(repo), "--apply", "--seed", "23", "--map-out", str(map_path)
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertIn("dirs renamed:       1", proc.stdout)
+
+            mapping = json.loads(map_path.read_text(encoding="utf-8"))
+            new_id = mapping["qdu8fz"]
+            new_stem = f"20261203-nlp-langid-01-{new_id}-classical-nlp-equiv.findings"
+            new_doc = research_dir / f"{new_stem}.md"
+            new_data_dir = research_dir / f"{new_stem}.data"
+
+            self.assertFalse(data_dir.exists())
+            self.assertTrue(new_doc.is_file())
+            self.assertTrue(new_data_dir.is_dir())
+            self.assertIn(
+                f"{new_stem}.data/results.json", new_doc.read_text(encoding="utf-8")
+            )
+            payload = json.loads(
+                (new_data_dir / "results.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(payload["owner"], new_id)
+
 
 if __name__ == "__main__":
     unittest.main()
