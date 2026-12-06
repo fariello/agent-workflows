@@ -1,6 +1,6 @@
 ---
 id: 67zox-yed93
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/67zox-yed93.jsonl; use `aw show 67zox-yed93`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate test-suite efficiency, pruning, consolidation, and detection-first speedup
@@ -9,12 +9,12 @@ status: to-review
 
 ## Goal
 
-Coordinate Set `testeff`, generated from an `/assess testing` audit of `agent-workflows`, to cut routine core-tier runtime from `119.36s` to under `20s` and thorough-tier runtime from `438.78s` to under `120s` on 6 workers without reducing regression or defect detection. This orchestrator holds no implementation work: four child plans deliver all changes, coverage-diff and mutation verification, and whole-Set timing measurements.
+Coordinate plan Set `testeff`, generated from an `/assess testing` audit of `agent-workflows`, to cut routine core-tier runtime from `119.36s` to under `20s` and thorough-tier runtime from `438.78s` to under `120s` on 6 `pytest-xdist` workers without reducing regression or defect detection. This orchestrator implementation plan document (IPD) holds no implementation work: four child plans (`37vah-sat71`, `49sem-geh94`, `23qaj-keg13`, and `80jiy-yox90`) deliver all changes, dual-tree coverage-differential and mutation verification, and whole-Set timing measurements.
 
 ```mermaid
 flowchart LR
     O1["01 37vah-sat71: Core live-repo leaks & 20s bottleneck"] --> O4["04 80jiy-yox90: Gaps, slow_allowlist & whole-Set verify"]
-    O2["02 49sem-geh94: Shared in-proc CLI & template git helpers"] --> O3["03 23qaj-keg13: Retire/consolidate cutover & sleep tests"]
+    O2["02 49sem-geh94: Shared in-process CLI & template git helpers"] --> O3["03 23qaj-keg13: Retire/consolidate cutover & sleep tests"]
     O2 --> O4
     O3 --> O4
 ```
@@ -49,36 +49,38 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 | Order | Id | File | What it does | Depends on |
 |---|---|---|---|---|
-| 01 | `37vah-sat71` | `20261206-testeff-01-37vah-sat71-eliminate-core-tier-live-repo-leaks-and-20s-bottlenecks.ipd.md` | Fixes core-tier live-repo scans (`attention.render_table` fallback, `test_json_and_exitcodes.py`, `test_ipd_lint.py`, `test_ipd_schema.py`, `test_local_leaks.py`) and the 20.25s `test_runner_shared.py` core test. | none |
-| 02 | `49sem-geh94` | `20261206-testeff-02-49sem-geh94-add-shared-in-process-cli-and-template-git-repo-helpers-and.ipd.md` | Adds shared `run_cli_inproc` and `clone_template_git_repo` helpers to `tests/support.py` and migrates top subprocess-heavy CLI and git-init test files with mutation-probe checks. | none |
-| 03 | `23qaj-keg13` | `20261206-testeff-03-23qaj-keg13-retire-and-consolidate-redundant-cutover-migration-tests-and.ipd.md` | Runs coverage-diff and mutation verification across the 30-file `test_cutover_*`/`test_m0001_*`/`test_legacy_finalize.py` cluster, retires zero-exclusive-reach duplicates, consolidates overlapping scenarios, and replaces non-contract `time.sleep()` delays. | 02 |
-| 04 | `80jiy-yox90` | `20261206-testeff-04-80jiy-yox90-close-unreferenced-module-detection-gaps-prune-slow-allowlis.ipd.md` | Verifies detection coverage for `_cli_vocab.py`, `_lazy.py`, and `run_analytics_attempts.py`, prunes resolved entries from `tests/slow_allowlist.txt`, and measures whole-Set routine and thorough runtimes. | 01, 02, 03 |
+| 01 | `37vah-sat71` | `20261206-testeff-01-37vah-sat71-eliminate-core-tier-live-repo-leaks-and-20s-bottlenecks.ipd.md` | Tightens the `repo_root=None` fallback in `agent_workflows/attention.py::render_table`, eliminates core-tier live-repository scans across six test files (`tests/test_attention_priority_blocker.py`, `tests/test_json_and_exitcodes.py`, `tests/test_ipd_lint.py`, `tests/test_ipd_schema.py`, `tests/test_local_leaks.py`, and `tests/test_runner_shared.py`), and removes the 20.25s `tests/test_runner_shared.py` core bottleneck. | none |
+| 02 | `49sem-geh94` | `20261206-testeff-02-49sem-geh94-add-shared-in-process-cli-and-template-git-repo-helpers-and.ipd.md` | Exports shared `tests/support.py::run_cli_inproc` and `tests/support.py::clone_template_git_repo` helpers (re-exporting `run_cli_inproc` from `tests/conformance_matrix.py`) and migrates six subprocess-heavy command-line interface (CLI) and git-init test files with `tools/mutation_probe.py` checks. | none |
+| 03 | `23qaj-keg13` | `20261206-testeff-03-23qaj-keg13-retire-and-consolidate-redundant-cutover-migration-tests-and.ipd.md` | Runs dual-tree (`agent_workflows/` and `tools/migrations/`) coverage-differential and `tools/mutation_probe.py` verification across the 30-file `tests/test_cutover_*.py`, `tests/test_m0001_*.py`, and `tests/test_legacy_finalize.py` cluster, retires zero-exclusive-reach duplicates, consolidates overlapping scenarios onto Order 02's helpers, and replaces non-contract `time.sleep()` delays across five sleep-heavy test files. | 02 |
+| 04 | `80jiy-yox90` | `20261206-testeff-04-80jiy-yox90-close-unreferenced-module-detection-gaps-prune-slow-allowlis.ipd.md` | Adds direct behavioral detection coverage for `agent_workflows/_cli_vocab.py`, `agent_workflows/_lazy.py`, and `agent_workflows/run_analytics_attempts.py`, prunes stale and sub-2s entries from `tests/slow_allowlist.txt`, and measures whole-Set routine, thorough, typecheck, and conformance results. | 01, 02, 03 |
 
 ## Completion criteria (the whole Set is done only when)
 
-- Routine core-tier suite (`python3 -m pytest`) passes with 0 failures in under 20s wall time on 6 workers (down from 119.36s). Owner: `80jiy-yox90`.
-- Thorough suite (`make test-all`) passes with 0 failures in under 120s wall time on 6 workers (down from 438.78s) or documents exact remaining structural floor if a specific subprocess boundary keeps it slightly above 120s. Owner: `80jiy-yox90`.
-- Every test retirement, consolidation, and subprocess-to-inproc conversion is backed by `tools/replay_coverage_diff.py` or `tools/mutation_probe.py` evidence showing zero lost defect detection. Owner: `49sem-geh94`, `23qaj-keg13`.
-- Previously unreferenced modules (`agent_workflows/_cli_vocab.py`, `agent_workflows/_lazy.py`, `agent_workflows/run_analytics_attempts.py`) have verified behavioral detection coverage, and `tests/slow_allowlist.txt` is pruned to current >2s tests only. Owner: `80jiy-yox90`.
+- Routine core-tier suite (`python3 -m pytest`) passes with 0 failures in under 20s wall time on an unloaded host with 12 or more CPUs / 6 workers (down from 119.36s; noting the host CPU/load line if `conftest.py::pytest_sessionfinish` suppresses budget enforcement). Owner: `80jiy-yox90`.
+- Thorough suite (`make test-all`) passes with 0 failures in under 120s wall time on 6 workers (down from 438.78s), or records the measured timing and opens a tracked Wave 2 backlog item via `aw backlog new` naming the remaining top slow files if thorough wall time remains above 120s. Owner: `80jiy-yox90`.
+- Every subprocess-to-in-process migration in Order 02 (`49sem-geh94`) is backed by `tools/mutation_probe.py` `"verdict": "killed"` evidence, and every test retirement or consolidation in Order 03 (`23qaj-keg13`) is backed by dual-tree (`agent_workflows` and `tools/migrations`, whole-suite and `core`-tier) coverage-differential evidence plus dual-tree `tools/mutation_probe.py` `"verdict": "killed"` evidence showing zero lost defect detection. Owner: `49sem-geh94`, `23qaj-keg13`.
+- Previously unreferenced modules (`agent_workflows/_cli_vocab.py`, `agent_workflows/_lazy.py`, `agent_workflows/run_analytics_attempts.py`) have verified behavioral detection coverage (`pytestmark = pytest.mark.core`), and `tests/slow_allowlist.txt` contains zero non-existent or consistently sub-2s node IDs with `0 unlisted slow tests` in `make test-all`'s `SLOW TESTS REPORT`. Owner: `80jiy-yox90`.
 
 ## Cross-IPD validation
 
-- Whole-Set routine (`python3 -m pytest`) and thorough (`make test-all`) validation runs on the combined post-merge HEAD, plus `python3 -m mypy agent_workflows` and `aw check` conformance checks, are performed by `80jiy-yox90` (Order 04).
-- Core-tier timing regression check after Order 01 and Order 02 merge is performed by `80jiy-yox90` (Order 04).
+- Whole-Set routine (`python3 -m pytest`), thorough (`make test-all`), typecheck (`python3 -m mypy agent_workflows`), and conformance (`aw check`) validation runs on the combined post-merge HEAD after Orders 01, 02, and 03 (`37vah-sat71`, `49sem-geh94`, and `23qaj-keg13`) execute are performed by `80jiy-yox90` (Order 04).
+- Per-plan routine core-tier (`python3 -m pytest`) and `python3 -m mypy agent_workflows` regression checks are performed individually by `37vah-sat71` (Order 01 `V-04`), `49sem-geh94` (Order 02 `V-05`), and `23qaj-keg13` (Order 03 `V-02`) before `80jiy-yox90` runs whole-Set verification.
 
 ## Deferred / out of scope (with reason)
 
-- Broad conversion of all remaining 300+ `git`-using and 65 `sys.executable`-using test files outside the top offenders named in Orders 02 and 03: Remediation Risk Medium-High (Complexity / Scope) for a single Set; once `tests/support.py` exposes `run_cli_inproc` and `clone_template_git_repo` (Order 02), a follow-up sweep can migrate remaining files if thorough wall time remains above 120s.
-- Changing the `conftest.py::pytest_xdist_auto_num_workers` `cpus // 2` worker cap: Remediation Risk Medium-High (Reliability on shared multi-agent hosts); speeding up individual tests fixes CPU and wall time simultaneously without overloading concurrent runners.
+- Broad conversion of remaining git-subprocess and Python CLI subprocess test files outside the top offenders named in Orders 02 and 03 (`49sem-geh94` and `23qaj-keg13`): Remediation Risk Medium-High (Complexity / Scope) for a single Set; once `tests/support.py` exposes `run_cli_inproc` and `clone_template_git_repo` (Order 02), Order 04 (`80jiy-yox90` `E-04`) evaluates post-Set thorough wall time and files a tracked Wave 2 backlog item via `aw backlog new` if `make test-all` remains above 120s.
+  - Carrier: 80jiy-yox90
+- Changing the `conftest.py::pytest_xdist_auto_num_workers` worker cap (`max(4, cpus // 2)` when `cpus > 4`, `max(1, cpus)` when `cpus <= 4`): Remediation Risk Medium-High (Reliability on shared multi-agent hosts); speeding up individual tests fixes CPU and wall time simultaneously without overloading concurrent runners.
+  - Carrier-Declined: intentionally declined to protect shared multi-agent hosts from CPU contention; speeding up individual tests reduces CPU and wall time without raising worker concurrency
 
 ## Scope check
 
-- Over-scope: none. Every finding maps directly to measured `/assess testing` evidence recorded in `.aw/workflow-artifacts/assess-testing/20261206-130400/`.
-- Under-scope: none for this first efficiency wave; secondary test-file sweeps are explicitly deferred above.
+- Over-scope: none. Every finding maps directly to the `/assess testing` audit findings and measured baseline timings recorded in the four tracked child plans (`37vah-sat71`, `49sem-geh94`, `23qaj-keg13`, and `80jiy-yox90`; raw profiler output was captured in the untracked local run directory `.aw/workflow-artifacts/assess-testing/20261206-130400/`, which is gitignored under `.aw/workflow-artifacts/`).
+- Under-scope: none for this first efficiency wave; secondary test-file sweeps are explicitly deferred above and carried by `80jiy-yox90`.
 
 ## Required tests / validation
 
-This orchestrator plan runs no tests itself. Child plan `80jiy-yox90` (Order 04) performs the whole-Set routine (`python3 -m pytest`), thorough (`make test-all`), and typecheck (`python3 -m mypy agent_workflows`) measurements after `37vah-sat71`, `49sem-geh94`, and `23qaj-keg13` have executed.
+This orchestrator plan runs no tests itself. Child plan `80jiy-yox90` (Order 04) performs the whole-Set routine (`python3 -m pytest`), thorough (`make test-all`), typecheck (`python3 -m mypy agent_workflows`), and conformance (`aw check`) measurements after `37vah-sat71`, `49sem-geh94`, and `23qaj-keg13` have executed.
 
 ## Open questions
 
@@ -87,7 +89,7 @@ This orchestrator plan runs no tests itself. Child plan `80jiy-yox90` (Order 04)
 - Blocking: no
 - Status: resolved
 - Owner: `80jiy-yox90`
-- Resolution or deferral rationale: Target under 120s wall time on 6 workers (a >3.6x speedup from 438.78s) and under 20s for the routine core tier (a ~6x speedup from 119.36s). If Order 04 measures between 120s and 180s after Orders 01-03 complete cleanly, Order 04 records the measured timing and opens a follow-up backlog item for a second migration wave rather than weakening any detection check.
+- Resolution or deferral rationale: Target under 120s wall time on 6 workers (a >3.6x speedup from 438.78s) and under 20s for the routine core tier (a ~6x speedup from 119.36s). If Order 04 (`80jiy-yox90`) measures above 120s after Orders 01-03 complete cleanly, Order 04 records the measured timing and opens a tracked Wave 2 backlog item via `aw backlog new` naming the remaining top slow files rather than weakening any detection check.
 
 ## Validation and cross-check (verify before reporting the Set complete)
 
@@ -118,4 +120,11 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-Human review and explicit approval (`aw ipd set approved 67zox-yed93 --by-human --message ...`) are required before execution. This plan is an assessment proposal and is not auto-run. When every child in Set `testeff` reaches `executed`, the runner retires this orchestrator automatically after verifying coverage.
+Human review and explicit approval (`aw ipd set approved 67zox-yed93 --by-human --message ...`) are required before execution. This plan is an assessment proposal and is not auto-run.
+
+Execution contract:
+- Open questions: all resolved (`OQ-01`).
+- Scope fence: declared `scope_paths` is `none`. This orchestrator edits no code or test files; all implementation and verification edits are owned by children `37vah-sat71`, `49sem-geh94`, `23qaj-keg13`, and `80jiy-yox90`.
+- Honesty rule: in standalone manual retirement, you MUST paste actual `aw show <id6>` output for `V-01`..`V-04`; never mark a child confirmed without inspecting its metadata and `.aw/records/plans/executed/` path.
+- Commit and push: orchestrator retirement commits only the orchestrator plan and its metadata log through `aw ipd finalize` (or runner auto-retirement) and never pushes without explicit human instruction.
+- Lifecycle transition: retirement to `executed` is required once all four children (`37vah-sat71`, `49sem-geh94`, `23qaj-keg13`, and `80jiy-yox90`) reach `executed` on disk. When running under a runner (`aw oc run` / `aw agy run`, `AW_EXECUTION_ROLE=worker`), the runner automatically retires this orchestrator after verifying `aw ipd coverage 67zox-yed93` (spending no agent turn) and workers MUST NOT call `aw ipd finalize`; in a standalone manual session after all four children reach `executed`, finalize via `aw ipd finalize 67zox-yed93 --actor <agent/model> --summary "<summary>"` (never hand-run `git mv` to `executed/`).
