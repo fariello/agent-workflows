@@ -1,6 +1,6 @@
 """Short-description normalization, validation, journal, and tool-less generation for m0001.
 
-Implements spec 4sd62s Section 4.2 (SHORT DESCRIPTION, DESCRIPTION JOURNAL, SAFEGUARDS),
+Implements spec 45xew-rij49 Section 4.2 (SHORT DESCRIPTION, DESCRIPTION JOURNAL, SAFEGUARDS),
 OQ-22, OQ-31, and C12 so the m0001 describe runner can validate generated ``short_description``
 candidates, persist results in a locked crash-safe JSONL journal, and invoke OpenCode v1/v2
 with all tools and permissions denied.

@@ -1,10 +1,10 @@
-"""Core behavioral regression tests for the four cutover code-patch defects (0lt393).
+"""Core behavioral regression tests for the four cutover code-patch defects (70fod-bef11).
 
 Covers backlog items:
-- ysg51c: artifact_meta.append dry_run preview and live write paths
-- xozued: runner_shared.declared_spec_paths and spec_impacts_for_queue log-backed reads
-- tceuo7: doctor._map_aw_to_legacy and _extract_dangling_references for prompts/pending/
-- do9t8w: placement_switch.retire_footprint(side="target") quickstart retirement
+- 22puz-gub26: artifact_meta.append dry_run preview and live write paths
+- 15yix-rat90: runner_shared.declared_spec_paths and spec_impacts_for_queue log-backed reads
+- 55vob-tos68: doctor._map_aw_to_legacy and _extract_dangling_references for prompts/pending/
+- 39nig-buv76: placement_switch.retire_footprint(side="target") quickstart retirement
 """
 
 from __future__ import annotations
@@ -100,7 +100,7 @@ def _init_git_repo_with_quickstarts(
 
 
 def test_artifact_meta_append_dry_run_preview_and_live_write(tmp_path: Path) -> None:
-    """ysg51c: dry_run previews updated mirror without mutating disk; live append persists both."""
+    """22puz-gub26: dry_run previews updated mirror without mutating disk; live append persists both."""
     repo = _init_log_repo(tmp_path, name="append_repo")
     plan_path = RecordBuilder(repo).plan(
         id6="ys1001",
@@ -168,7 +168,7 @@ def test_artifact_meta_append_dry_run_preview_and_live_write(tmp_path: Path) -> 
 def test_spec_impacts_for_queue_reads_log_backed_scope_paths_and_skips_bad_items(
     tmp_path: Path,
 ) -> None:
-    """xozued: log-backed plans yield declared .spec.md impacts across relative/absolute paths."""
+    """15yix-rat90: log-backed plans yield declared .spec.md impacts across relative/absolute paths."""
     repo = _init_log_repo(tmp_path, name="impacts_repo")
     builder = RecordBuilder(repo)
 
@@ -241,7 +241,7 @@ def test_spec_impacts_for_queue_reads_log_backed_scope_paths_and_skips_bad_items
 def test_spec_impacts_for_queue_uninitialized_repo_does_not_create_index_db(
     tmp_path: Path,
 ) -> None:
-    """xozued: uninitialized repos fall back to legacy text without creating .aw/state/index.db."""
+    """15yix-rat90: uninitialized repos fall back to legacy text without creating .aw/state/index.db."""
     repo = tmp_path / "uninit_repo"
     repo.mkdir(parents=True)
     legacy_plan = repo / "20260824-demo-01-xo2001-legacy.ipd.md"
@@ -269,7 +269,7 @@ def test_spec_impacts_for_queue_uninitialized_repo_does_not_create_index_db(
 def test_doctor_maps_aw_prompts_pending_to_legacy_with_zero_dangling_refs(
     tmp_path: Path,
 ) -> None:
-    """tceuo7: .aw/records/prompts/pending/ maps to .agents/prompts/pending/ on legacy installs."""
+    """55vob-tos68: .aw/records/prompts/pending/ maps to .agents/prompts/pending/ on legacy installs."""
     assert (
         doctor._map_aw_to_legacy(".aw/records/prompts/pending/")
         == ".agents/prompts/pending/"
@@ -296,7 +296,7 @@ def test_doctor_maps_aw_prompts_pending_to_legacy_with_zero_dangling_refs(
 def test_retire_footprint_target_removes_unedited_tracked_quickstarts(
     tmp_path: Path,
 ) -> None:
-    """do9t8w: unmodified tracked quickstarts are removed from disk and git index."""
+    """39nig-buv76: unmodified tracked quickstarts are removed from disk and git index."""
     repo = _init_git_repo_with_quickstarts(tmp_path, name="retire_unedited")
     changed: list[str] = []
 
@@ -319,7 +319,7 @@ def test_retire_footprint_target_removes_unedited_tracked_quickstarts(
 def test_retire_footprint_target_preserves_edited_and_explicitly_preserved_quickstarts(
     tmp_path: Path,
 ) -> None:
-    """do9t8w: user-edited quickstarts are preserved with PRESERVED action; preserve_set is honored."""
+    """39nig-buv76: user-edited quickstarts are preserved with PRESERVED action; preserve_set is honored."""
     edited_bytes = b"# Custom user quickstart\nDo not delete.\n"
     repo_edited = _init_git_repo_with_quickstarts(
         tmp_path,

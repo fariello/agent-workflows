@@ -2,7 +2,7 @@
 
 Pins the single-connection, single-freshness-scan contract on
 ``agent_workflows.check_engine.check_types`` and ``check_type``
-(Implementation Plan Document 28k5h5, backlog item 2i04so). Every test runs
+(Implementation Plan Document 75yiv-tuq43, backlog item 83hif-zac57). Every test runs
 real functions or the command-line interface (``cli.main``) against
 repository-backed ``tmp_path`` fixtures without inspecting source code.
 """

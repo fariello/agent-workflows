@@ -40,7 +40,7 @@ spelling; see `.aw/records/plans/README.md` for the full contract. Note that tra
 front matter names `subject: <spec-id6>` and `subject_type: spec`). That validation gate exits 1
 before confirmation, so passing `--yes` will not bypass it.
 
-SETID LENGTH IS BOUNDED (catalog invariant I-17, spec `2lcqno` N8). A setid of 14 characters or
+SETID LENGTH IS BOUNDED (catalog invariant I-17, spec `53kus-woy60` N8). A setid of 14 characters or
 fewer is strongly preferred, a setid over 14 characters is a WARNING, and a setid over 24 characters
 is REFUSED: the `--set`-taking verbs (`aw ipd scaffold`, `aw backlog new`, `aw research new`,
 `aw group`) reject an over-length value, and `aw check` reports `check.setid-length-warn` /
@@ -53,7 +53,7 @@ shorter setid instead.
 ## Status and history (owned by `aw specs` and `.aw/records/meta/`)
 
 A spec's authoritative metadata and sequence-ordered event history live in its tracked log at
-`.aw/records/meta/<id6>.jsonl` (spec `4sd62s` 4.1-4.2). The `.spec.md` file carries only the two-key
+`.aw/records/meta/<id6>.jsonl` (spec `45xew-rij49` 4.1-4.2). The `.spec.md` file carries only the two-key
 YAML front-matter mirror (`id` and `status`) and the `<!-- aw-managed: ... -->` banner; it carries
 no metadata bullet block and no `## Workflow history` section. Inspect current metadata and full
 history with `aw show <id6>` and `aw show <id6> --history`, and update the one-line description with

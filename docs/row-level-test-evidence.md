@@ -4,7 +4,7 @@ This document defines how an executing agent obtains truthful row-level test ver
 
 ## Purpose
 
-When individual test methods are consolidated into a parameterized table over `self.subTest(...)`, a V-item citing an older test name cannot run a single dedicated test method. Under the substitution rule established in plan `vtup6x` (`nos070-01`), the executor runs the containing table test and provides evidence for the specific table row corresponding to the requirement.
+When individual test methods are consolidated into a parameterized table over `self.subTest(...)`, a V-item citing an older test name cannot run a single dedicated test method. Under the substitution rule established in plan `53cex-hoh78` (`54zaq-mov82-01`), the executor runs the containing table test and provides evidence for the specific table row corresponding to the requirement.
 
 ## Repeatable Command
 

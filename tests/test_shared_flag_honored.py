@@ -1,6 +1,6 @@
 """Behavioral gate asserting that every leaf declaring a shared common-parent machine flag honors it.
 
-Motivated by xym8g8, where `aw sanitize --json` exited 0 with zero stdout bytes because
+Motivated by 80new-joh42, where `aw sanitize --json` exited 0 with zero stdout bytes because
 subcommand handlers can accept `--json` or `--fields` declared on the shared `common`
 argparse parent yet silently fail to honor them in their handlers.
 
@@ -373,7 +373,7 @@ def test_known_broken_no_dead_entries() -> None:
 
 
 # --------------------------------------------------------------------------------------------------
-# Tests: Branch-level behavioral regression coverage for --fields projection (aws1tg E-07)
+# Tests: Branch-level behavioral regression coverage for --fields projection (46hon-pey74 E-07)
 # --------------------------------------------------------------------------------------------------
 
 
@@ -749,7 +749,7 @@ def test_upgrade_rehearsal_standalone_fields_behavior() -> None:
 
 
 # --------------------------------------------------------------------------------------------------
-# Tests: Parser usage-refusal --fields projection under --agent (4y614a ksmdcd E-04)
+# Tests: Parser usage-refusal --fields projection under --agent (58kuw-zan95 55jum-tog55 E-04)
 # --------------------------------------------------------------------------------------------------
 
 
@@ -784,7 +784,7 @@ FOUR_4Y614A_LEAVES = [
 
 @pytest.mark.parametrize("leaf", FOUR_4Y614A_LEAVES)
 def test_parser_usage_refusal_fields_absence_four_leaves(leaf: str) -> None:
-    """(b.1) The four 4y614a leaves omit unrequested findings under --agent --fields cmd."""
+    """(b.1) The four 58kuw-zan95 leaves omit unrequested findings under --agent --fields cmd."""
     rc, out, err = _capture_cli(leaf.split() + ["--agent", "--fields", "cmd"])
     assert rc == 2
     rec = _parse_last_agent_record(out)
@@ -902,7 +902,7 @@ def test_parser_usage_refusal_fields_presence_edge_cases() -> None:
 
 
 # --------------------------------------------------------------------------------------------------
-# Tests: Branch-level behavioral regression coverage for --json flag honoring (jfdk7p E-04)
+# Tests: Branch-level behavioral regression coverage for --json flag honoring (67caw-jot11 E-04)
 # --------------------------------------------------------------------------------------------------
 
 

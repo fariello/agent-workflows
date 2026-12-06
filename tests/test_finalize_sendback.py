@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""finalback (`zzcrlo`, refined by `787hb4`): a refused finalize is reported honestly and handed back.
+"""finalback (`77tin-nad45`, refined by `65rux-zus45`): a refused finalize is reported honestly and handed back.
 
-statusvocab Order 02 (`787hb4`) refines the retryable trigger to per-class arms by answerability:
+statusvocab Order 02 (`65rux-zus45`) refines the retryable trigger to per-class arms by answerability:
   - pre-transition gate refusal (incomplete E/V bookkeeping) -> retryable
   - stale begin receipt refusal (digest mismatch or contract reduction) -> retryable
   - scope contract rewrite / fence widening -> NOT retryable (terminal)
@@ -49,44 +49,44 @@ MEASURED_REFUSAL = "\n".join(
     ]
 )
 
-# spec 25kzda 5.5's never-retry classes that share the IDENTICAL `(1, message)` shape, so the
+# spec 76hik-sih74 5.5's never-retry classes that share the IDENTICAL `(1, message)` shape, so the
 # classifier cannot tell them apart by exit code and must refuse them by text.
 MISSING_RECEIPT_REFUSAL = (
-    "refused: no begin receipt for zzcrlo: run `aw ipd begin` first (fail-closed: no receipt = "
-    "no execution authority).\n  missing begin receipt at .aw/state/ipd-receipts/zzcrlo.json"
+    "refused: no begin receipt for 77tin-nad45: run `aw ipd begin` first (fail-closed: no receipt = "
+    "no execution authority).\n  missing begin receipt at .aw/state/ipd-receipts/77tin-nad45.json"
 )
 STALE_RECEIPT_REFUSAL = (
-    "refused: the begin receipt for zzcrlo is STALE: the plan content changed since begin; "
+    "refused: the begin receipt for 77tin-nad45 is STALE: the plan content changed since begin; "
     "re-run `aw ipd begin`.\n  plan content digest no longer matches the receipt"
 )
 # The runner-rendered shape (`driver_finalize`: `refused: <summary>` then one `  IPD-FINALIZE <finding>`
 # line per diagnostic), including the attribution and suggested-command lines the real refusal
-# carries (h3fnoc: a fixture without them hid the misclassification).
+# carries (92vaw-tuj60: a fixture without them hid the misclassification).
 SCOPE_REFUSAL = (
     "refused: finalize needs scope reconciliation answers (plan left unmoved).\n"
     "  attribution: run-record-exact (this execution's own recorded commit SHAs; every path below "
     "is genuinely this plan's)\n"
     "Supply them with:\n"
-    "  aw ipd finalize zzcrlo --actor a --message m --apply "
+    "  aw ipd finalize 77tin-nad45 --actor a --message m --apply "
     "--scope-reason agent_workflows/cli.py=<why-this-out-of-scope-edit-was-needed>\n"
     "  IPD-FINALIZE out-of-scope path needs a --scope-reason: agent_workflows/cli.py"
 )
 REDUCTION_REFUSAL_SINGULAR = (
-    "refused: the begin receipt for 787hb4 is STALE: the plan content changed since begin; "
+    "refused: the begin receipt for 65rux-zus45 is STALE: the plan content changed since begin; "
     "re-run `aw ipd begin`.\n"
     "  plan content digest no longer matches the receipt\n"
     "  Scope-Paths entry REMOVED since begin (a contract reduction, never accepted as a widening): "
     "tests/test_rununify_initialize_run_characterization.py"
 )
 REDUCTION_REFUSAL_PLURAL = (
-    "refused: the begin receipt for 787hb4 is STALE: the plan content changed since begin; "
+    "refused: the begin receipt for 65rux-zus45 is STALE: the plan content changed since begin; "
     "re-run `aw ipd begin`.\n"
     "  plan content digest no longer matches the receipt\n"
     "  Scope-Paths entries REMOVED since begin (a contract reduction, never accepted as a widening): "
     "tests/test_1.py, tests/test_2.py"
 )
 REWRITE_REFUSAL = (
-    "refused: the begin receipt for 787hb4 is STALE: the plan content changed since begin; "
+    "refused: the begin receipt for 65rux-zus45 is STALE: the plan content changed since begin; "
     "re-run `aw ipd begin`.\n"
     "  plan content digest no longer matches the receipt\n"
     "  Scope-Paths gained agent_workflows/cli.py but a frozen REQUIREMENT also changed, "
@@ -98,7 +98,7 @@ def _item(**overrides):
     """One queue entry in the shape a real run persists."""
     item = {
         "position": 1,
-        "id6": "xbwq8n",
+        "id6": "83xuk-zow83",
         "setid": "lanetruth",
         "action": "execute",
         "status": "substantially-complete",
@@ -167,7 +167,7 @@ class TheRunOutcomeReflectsARefusedFinalize(unittest.TestCase):
         )
         plain = render_stream._strip_ansi(rendered)
         self.assertIn("Diagnostics", plain)
-        self.assertIn("xbwq8n", plain)
+        self.assertIn("83xuk-zow83", plain)
         self.assertIn("remedy:", plain, "a refusal must say what to do next")
 
     def test_a_legacy_multiline_refusal_does_not_break_the_diagnostics_layout(self):
@@ -226,13 +226,13 @@ class TheRetryTriggerIsAPositiveAllowlist(unittest.TestCase):
         )
 
     def test_a_STALE_begin_receipt_is_retryable(self):
-        """Answerable in one bounded turn (statusvocab 02 `787hb4`): re-run `aw ipd begin`."""
+        """Answerable in one bounded turn (statusvocab 02 `65rux-zus45`): re-run `aw ipd begin`."""
         self.assertTrue(
             runner_shared.finalize_refusal_is_retryable(STALE_RECEIPT_REFUSAL)
         )
 
     def test_a_scope_reduction_refusal_is_retryable(self):
-        """Answerable in one bounded turn (statusvocab 02 `787hb4`): justify or revert reduction."""
+        """Answerable in one bounded turn (statusvocab 02 `65rux-zus45`): justify or revert reduction."""
         self.assertTrue(
             runner_shared.finalize_refusal_is_retryable(REDUCTION_REFUSAL_SINGULAR)
         )
@@ -243,12 +243,12 @@ class TheRetryTriggerIsAPositiveAllowlist(unittest.TestCase):
     def test_a_contract_rewrite_IS_retryable_so_the_agent_can_justify_or_undo(self):
         """Maintainer ruling 2026-09-27: a changed frozen requirement is handed back, not terminal.
 
-        Measured: `olkeju` was refused for appending the id6 its own E-05 told it to record. The agent
+        Measured: `33jam-xug87` was refused for appending the id6 its own E-05 told it to record. The agent
         is asked to restore the text or justify it; the driver re-freezes before re-finalizing.
         """
         self.assertTrue(runner_shared.finalize_refusal_is_retryable(REWRITE_REFUSAL))
         no_scope_delta = (
-            "refused: the begin receipt for 787hb4 is STALE: the plan content changed since begin; "
+            "refused: the begin receipt for 65rux-zus45 is STALE: the plan content changed since begin; "
             "re-run `aw ipd begin`.\n"
             "  plan content digest no longer matches the receipt\n"
             "  Scope-Paths unchanged but a frozen REQUIREMENT changed, so this is a contract rewrite "
@@ -257,7 +257,7 @@ class TheRetryTriggerIsAPositiveAllowlist(unittest.TestCase):
         self.assertTrue(runner_shared.finalize_refusal_is_retryable(no_scope_delta))
 
     def test_a_scope_reconciliation_refusal_is_retryable(self):
-        """IPD psgyzw: out-of-scope mutation is sent back as retryable."""
+        """IPD 61jex-fod77: out-of-scope mutation is sent back as retryable."""
         self.assertTrue(runner_shared.finalize_refusal_is_retryable(SCOPE_REFUSAL))
 
     def test_a_MIXED_message_is_NOT_retryable(self):
@@ -286,7 +286,7 @@ class TheRetryTriggerIsAPositiveAllowlist(unittest.TestCase):
         )
         self.assertFalse(
             runner_shared.finalize_refusal_is_retryable(
-                "refused: the begin receipt for zzcrlo is STALE: the plan content changed since begin; re-run `aw ipd begin`."
+                "refused: the begin receipt for 77tin-nad45 is STALE: the plan content changed since begin; re-run `aw ipd begin`."
             ),
             "the summary alone does not say WHICH class refused, so it must not be retried",
         )
@@ -298,7 +298,7 @@ class TheRetryTriggerIsAPositiveAllowlist(unittest.TestCase):
             plan.write_text(
                 RecordBuilder().plan(
                     title="x",
-                    id6="xbwq8n",
+                    id6="83xuk-zow83",
                     status="approved",
                     set="lanetruth",
                     order=1,
@@ -945,7 +945,7 @@ class TheRefusalArmPerformsTheSendBack(unittest.TestCase):
             run_dir.mkdir(parents=True)
             plan = repo / "plan.ipd.md"
             plan.write_text(
-                RecordBuilder().plan(title="x", id6="xbwq8n", text_only=True),
+                RecordBuilder().plan(title="x", id6="83xuk-zow83", text_only=True),
                 encoding="utf-8",
             )
             state = _state([item], retry_budget=2)
@@ -985,7 +985,7 @@ class TheRefusalArmPerformsTheSendBack(unittest.TestCase):
             run_dir.mkdir(parents=True)
             plan = repo / "plan.ipd.md"
             plan.write_text(
-                RecordBuilder().plan(title="x", id6="xbwq8n", text_only=True),
+                RecordBuilder().plan(title="x", id6="83xuk-zow83", text_only=True),
                 encoding="utf-8",
             )
             state = _state([item], retry_budget=2)
@@ -1013,7 +1013,7 @@ class TheRefusalArmPerformsTheSendBack(unittest.TestCase):
             run_dir.mkdir(parents=True)
             plan = repo / "plan.ipd.md"
             plan.write_text(
-                RecordBuilder().plan(title="x", id6="xbwq8n", text_only=True),
+                RecordBuilder().plan(title="x", id6="83xuk-zow83", text_only=True),
                 encoding="utf-8",
             )
             state = _state([item], retry_budget=2)
@@ -1213,9 +1213,11 @@ class ARefusedItemDoesNotSatisfyADependentEdge(unittest.TestCase):
     """A refused finalize does not satisfy a dependent edge."""
 
     def _edge_state(self, dep_status, repo):
-        dep = _item(id6="yaxr4i", status=dep_status, finalize_refusal=MEASURED_REFUSAL)
-        dependent = _item(id6="n4xq3l", position=2, status="queued", attempts=[])
-        dependent["dependencies"] = ["executed:yaxr4i"]
+        dep = _item(
+            id6="61qak-miw18", status=dep_status, finalize_refusal=MEASURED_REFUSAL
+        )
+        dependent = _item(id6="92viv-kuy19", position=2, status="queued", attempts=[])
+        dependent["dependencies"] = ["executed:61qak-miw18"]
         return {
             "run_id": "r",
             "repo": str(repo),
@@ -1228,9 +1230,9 @@ class ARefusedItemDoesNotSatisfyADependentEdge(unittest.TestCase):
             repo = Path(temp)
             pending = repo / ".aw" / "records" / "plans" / "pending"
             pending.mkdir(parents=True)
-            (pending / "20260919-s-01-yaxr4i-dep.ipd.md").write_text(
+            (pending / "20260919-s-01-61qak-miw18-dep.ipd.md").write_text(
                 RecordBuilder().plan(
-                    title="dep", id6="yaxr4i", status="approved", text_only=True
+                    title="dep", id6="61qak-miw18", status="approved", text_only=True
                 ),
                 encoding="utf-8",
             )
@@ -1242,7 +1244,7 @@ class ARefusedItemDoesNotSatisfyADependentEdge(unittest.TestCase):
                 "a dependency whose finalize was REFUSED must not release its dependent: its work "
                 f"was never integrated (unsatisfied={unsatisfied})",
             )
-            self.assertEqual(["executed:yaxr4i"], unsatisfied)
+            self.assertEqual(["executed:61qak-miw18"], unsatisfied)
 
     def test_the_cascade_and_edge_gate_remain_ONE_shared_object_per_host(self):
         self.assertIs(oc_driver.edge_satisfied, agy_driver.edge_satisfied)
@@ -1260,7 +1262,7 @@ class RefreezeBeforeCorrectionFinalizeTests(unittest.TestCase):
 
     def _item(self, previous_refusal):
         return {
-            "id6": "xbwq8n",
+            "id6": "83xuk-zow83",
             "attempts": [
                 {"number": 1, "finalize_refused": previous_refusal},
                 {"number": 2},
@@ -1305,7 +1307,7 @@ class RefreezeBeforeCorrectionFinalizeTests(unittest.TestCase):
             self.assertIn("ipd-receipt-refrozen", events)
 
     def test_a_first_attempt_never_refreezes(self):
-        item = {"id6": "xbwq8n", "attempts": [{"number": 1}]}
+        item = {"id6": "83xuk-zow83", "attempts": [{"number": 1}]}
         with tempfile.TemporaryDirectory() as temp:
             self.assertFalse(
                 runner_shared.refreeze_stale_receipt_for_correction(
@@ -1320,7 +1322,7 @@ class RefreezeBeforeCorrectionFinalizeTests(unittest.TestCase):
 
 
 class FinalizeLockContentionTests(unittest.TestCase):
-    """finlockwait-01 (`y2vzit`): lock contention retry and classification."""
+    """finlockwait-01 (`13geq-tus77`): lock contention retry and classification."""
 
     LOCK_BUSY_REFUSAL = (
         "ipd finalize writer lock held by active PID 402458 "
@@ -1527,26 +1529,26 @@ class ScopeAckFallbackAndRemedyAccuracyTests(unittest.TestCase):
             "refused: finalize needs scope reconciliation answers (plan left unmoved).\n"
             "  attribution: run-record-exact (this execution's own recorded commit SHAs)\n"
             "Supply them with:\n"
-            "  aw ipd finalize 810kpy --actor a --message m --apply "
+            "  aw ipd finalize 68rib-xan61 --actor a --message m --apply "
             "--scope-ack tests/test_runner_shared.py[=not-needed]\n"
             "  IPD-FINALIZE declared-but-unmodified path needs a --scope-ack: "
             "tests/test_runner_shared.py"
         )
         remedy = runner_shared.finalize_retry_remedy(
             runner_shared.OC_HOST_LABELS,
-            "810kpy",
+            "68rib-xan61",
             False,
             fin_msg=unmod_refusal,
         )
         self.assertIn("--scope-ack", remedy)
         self.assertIn("--scope-reason", remedy)
-        self.assertIn("aw ipd finalize 810kpy", remedy)
+        self.assertIn("aw ipd finalize 68rib-xan61", remedy)
         self.assertIn("aw oc run resume <run-id>", remedy)
         self.assertNotIn("E-*", remedy)
         self.assertNotIn("V-*", remedy)
 
         # Verify handle_finalize_refusal propagates fin_msg into the recorded Refusal.remedy.
-        item = _item(id6="810kpy")
+        item = _item(id6="68rib-xan61")
         attempt = item["attempts"][0]
         state = _state([item], retry_budget=2)
         with tempfile.TemporaryDirectory() as tmp:
@@ -1569,11 +1571,11 @@ class ScopeAckFallbackAndRemedyAccuracyTests(unittest.TestCase):
         # Stale receipt and hook refusals also emit tailored remedies.
         stale_remedy = runner_shared.finalize_retry_remedy(
             runner_shared.AGY_HOST_LABELS,
-            "zzcrlo",
+            "77tin-nad45",
             False,
             fin_msg=STALE_RECEIPT_REFUSAL,
         )
-        self.assertIn("aw ipd begin zzcrlo", stale_remedy)
+        self.assertIn("aw ipd begin 77tin-nad45", stale_remedy)
         self.assertIn("aw agy run resume <run-id>", stale_remedy)
         self.assertNotIn("E-*", stale_remedy)
 
@@ -1583,7 +1585,7 @@ class ScopeAckFallbackAndRemedyAccuracyTests(unittest.TestCase):
         )
         hook_remedy = runner_shared.finalize_retry_remedy(
             runner_shared.OC_HOST_LABELS,
-            "zzcrlo",
+            "77tin-nad45",
             False,
             fin_msg=hook_msg,
         )
@@ -1716,8 +1718,8 @@ class ScopeAckFallbackAndRemedyAccuracyTests(unittest.TestCase):
 
             (repo / "src" / "demo.txt").write_text("after\n", encoding="utf-8")
             backlog_path = RecordBuilder(repo).backlog(
-                id6="jycxw8",
-                set="jycxw8",
+                id6="20tij-xaq19",
+                set="20tij-xaq19",
                 order=1,
                 when="2026-11-25",
                 slug="postcut-ipd-lint-bullets",
@@ -1739,8 +1741,8 @@ class ScopeAckFallbackAndRemedyAccuracyTests(unittest.TestCase):
                 "state": "found",
                 "findings": [
                     {
-                        "what": "Lint mismatch on post-cutover tree; filed as backlog jycxw8.",
-                        "where": "agent_workflows/ipd_lint.py; backlog jycxw8",
+                        "what": "Lint mismatch on post-cutover tree; filed as backlog 20tij-xaq19.",
+                        "where": "agent_workflows/ipd_lint.py; backlog 20tij-xaq19",
                     }
                 ],
             }
@@ -1752,7 +1754,7 @@ class ScopeAckFallbackAndRemedyAccuracyTests(unittest.TestCase):
                 labels=runner_shared.OC_HOST_LABELS,
             )
             self.assertIn(backlog_rel, recorded)
-            self.assertIn("jycxw8", recorded[backlog_rel])
+            self.assertIn("20tij-xaq19", recorded[backlog_rel])
 
             fin_rc, fin_msg = oc_driver.driver_finalize(
                 repo, plan, "def001", actor, "self-finalize verified"
@@ -1763,7 +1765,7 @@ class ScopeAckFallbackAndRemedyAccuracyTests(unittest.TestCase):
                 executed.is_file(), f"expected finalized plan at {executed}"
             )
             self.assertIn(
-                "defect-report backlog carrier jycxw8",
+                "defect-report backlog carrier 20tij-xaq19",
                 (repo / ".aw" / "records" / "meta" / "def001.jsonl").read_text(
                     encoding="utf-8"
                 ),

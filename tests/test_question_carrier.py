@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Tests for emergent question carrier in worker outcome file (qchan-01 0jooqz E-01..E-06).
+"""Tests for emergent question carrier in worker outcome file (qchan-01 68qag-qum61 E-01..E-06).
 
 Guards that:
 1. Pure validator validate_questions never raises and returns QuestionsVerdict (valid, absent, malformed).
@@ -182,13 +182,13 @@ class TestQuestionValidator(unittest.TestCase):
     """E-01: Pure validator unit tests for validate_questions."""
 
     def setUp(self) -> None:
-        self.item_id6 = "0jooqz"
+        self.item_id6 = "68qag-qum61"
         self.valid_q = {
             "question_id": "q-design",
             "text": "Which architecture pattern should be adopted?",
             "artifact_id6": self.item_id6,
             "gates_verdict": True,
-            "evidence": ["spec 6kwd2e R2.1", "plan 0jooqz E-01"],
+            "evidence": ["spec 21bis-mex58 R2.1", "plan 68qag-qum61 E-01"],
             "options": ["Pattern A", "Pattern B"],
             "allow_free_text": True,
         }
@@ -217,7 +217,9 @@ class TestQuestionValidator(unittest.TestCase):
         self.assertEqual(q["question_id"], "q-design")
         self.assertEqual(q["artifact_id6"], self.item_id6)
         self.assertTrue(q["gates_verdict"])
-        self.assertEqual(q["evidence"], ["spec 6kwd2e R2.1", "plan 0jooqz E-01"])
+        self.assertEqual(
+            q["evidence"], ["spec 21bis-mex58 R2.1", "plan 68qag-qum61 E-01"]
+        )
         self.assertEqual(q["options"], ["Pattern A", "Pattern B"])
         self.assertTrue(q["allow_free_text"])
         self.assertTrue(len(q["fingerprint"]) == 16)
@@ -468,7 +470,7 @@ class TestPromptContents(unittest.TestCase):
 
     def setUp(self) -> None:
         self.item = {
-            "id6": "0jooqz",
+            "id6": "68qag-qum61",
             "position": 1,
             "setid": "qchan",
             "action": "execute",
@@ -532,10 +534,10 @@ class TestPromptContents(unittest.TestCase):
             self.assertIn("Required JSON outcome:", prompt)
             self.assertIn("When a material question is the HUMAN'S to decide", prompt)
             self.assertIn(".aw/system/workflows/askme/askme.md", prompt)
-            # t1uuxl: the review turn is told to wait in the foreground, not poll.
+            # 49nop-gez63: the review turn is told to wait in the foreground, not poll.
             self.assertIn("FOREGROUND", prompt)
             self.assertIn("do not check on a background task repeatedly", prompt)
-            # 8nf0jn: review prompt prefers static reading and does not invite full-suite test runs.
+            # 23yik-coh91: review prompt prefers static reading and does not invite full-suite test runs.
             self.assertNotIn("(`aw check plans`, test runs)", prompt)
             self.assertIn("Prefer static reading", prompt)
             self.assertIn("Avoid full-suite test runs", prompt)
@@ -546,7 +548,7 @@ class TestPromptContents(unittest.TestCase):
             outcome_path = lane_root / m.group(1)
             self.assertTrue(outcome_path.parent.is_dir())
 
-            # pi8ga2: isolated review prompt on both hosts embeds a questions[] schema
+            # 77yag-kix62: isolated review prompt on both hosts embeds a questions[] schema
             # example that parses as JSON, passes validate_questions for the item's id6,
             # and states the QUESTION_OPTION_MAX_LENGTH limit.
             for host_mod in (oc_runipd, agy_runipd):
@@ -593,7 +595,7 @@ class TestA10Contract(unittest.TestCase):
             "defect_report": {"state": "none-found", "findings": []},
             "pushed": False,
         }
-        v = runner_shared.validate_questions(outcome_with_d_row, item_id6="0jooqz")
+        v = runner_shared.validate_questions(outcome_with_d_row, item_id6="68qag-qum61")
         self.assertTrue(v.is_absent)
         self.assertEqual(len(v.questions), 0)
 
@@ -605,7 +607,7 @@ class TestA10Contract(unittest.TestCase):
                 {
                     "question_id": "q-blocking",
                     "text": "Human decision required for release scope",
-                    "artifact_id6": "0jooqz",
+                    "artifact_id6": "68qag-qum61",
                     "gates_verdict": True,
                     "evidence": ["ambiguous requirement in spec"],
                 }
@@ -613,14 +615,21 @@ class TestA10Contract(unittest.TestCase):
             "defect_report": {"state": "none-found", "findings": []},
             "pushed": False,
         }
-        v = runner_shared.validate_questions(outcome_with_question, item_id6="0jooqz")
+        v = runner_shared.validate_questions(
+            outcome_with_question, item_id6="68qag-qum61"
+        )
         self.assertTrue(v.is_valid)
         self.assertEqual(len(v.questions), 1)
         self.assertTrue(v.questions[0]["gates_verdict"])
 
     def test_a31_prompt_cites_askme_three_way_sort(self) -> None:
         """Prompt explicitly names the askme sort that governs decision vs ask."""
-        item = {"id6": "0jooqz", "position": 1, "setid": "qchan", "action": "execute"}
+        item = {
+            "id6": "68qag-qum61",
+            "position": 1,
+            "setid": "qchan",
+            "action": "execute",
+        }
         state = {"run_id": "run-test-a31", "repo": "."}
         run_dir = Path("/tmp/test_a31")
         plan_path = Path(".aw/records/plans/pending/test.ipd.md")

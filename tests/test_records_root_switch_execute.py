@@ -1,4 +1,4 @@
-"""Tests for records-only root switch planner and executor (IPD fxbm7j / Set rbswitch)."""
+"""Tests for records-only root switch planner and executor (IPD 52fan-cit98 / Set rbswitch)."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Regression tests for install report truth and tracked policy staging (IPD gzsfqn).
+"""Regression tests for install report truth and tracked policy staging (IPD 32kod-hes46).
 
 Validates:
 (a) Tracked wizard writes (.aw/config/project.json) are staged and committed by -y;
@@ -147,7 +147,7 @@ class TestInstallReportTruth(unittest.TestCase):
 
     @pytest.mark.xfail(
         strict=False,
-        reason="bug: denczr - second install reports changes committed",
+        reason="bug: 12wiy-mib84 - second install reports changes committed",
     )
     def test_second_install_nochange_leaves_clean_status_and_no_false_lines(
         self,

@@ -1,4 +1,4 @@
-"""Behavioral tests for implementing spec re-planning (plan 2hgxi1 / backlog 2wkzf7).
+"""Behavioral tests for implementing spec re-planning (plan 34fef-kix83 / backlog 21vay-hoj81).
 
 Validates E-06:
 (1) spec_uncited_trace_ids predicate coverage across post-cutover, deferred, executed,

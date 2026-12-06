@@ -1,6 +1,6 @@
 """Host capability evidence registry and isolated positive/negative probe harness.
 
-awoptimize Order 10 (4fttzq) E-01..E-04:
+awoptimize Order 10 (76nub-zeg59) E-01..E-04:
 - E-01: Capability-evidence registry with unverified default, TTL-based expiry,
         and fail-closed migration from static matrices.
 - E-02: Isolated positive probe harness with host version detection, real-HOME

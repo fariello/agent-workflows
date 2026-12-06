@@ -40,7 +40,7 @@ Design (see the repo's DECISIONS.md D12, D15, D16, D17):
 - Git-aware but never commits: tracked changes are staged (`git add`/`git rm`),
   untracked changes are written/removed on disk; the user reviews and commits.
 - Does NOT silently edit the user's ROOT gitignore. Run scratch lives at
-  `.aw/workflow-artifacts/` (Order 07, spec `20260817-3nao8m-01`) and MUST stay untracked,
+  `.aw/workflow-artifacts/` (Order 07, spec `20260817-35goj-giy58-01`) and MUST stay untracked,
   because a run record carries local context, absolute home paths and session detail (D92).
   That rule ships in the framework-owned `.aw/.gitignore`, which the installer DOES own; the
   summary reports the path's real `git check-ignore` state rather than guessing.
@@ -98,7 +98,7 @@ INDEX_FILE = f"{WORKFLOWS_DIR}/index.md"
 AW_SYSTEM_DIR = ".aw/system"
 AW_SYSTEM_WORKFLOWS_DIR = ".aw/system/workflows"
 
-# wslayout Order 04 (hauwqh), spec kw5y2s Section 6.1: the machine-readable layout document and its
+# wslayout Order 04 (40dub-tam60), spec 69pev-qin86 Section 6.1: the machine-readable layout document and its
 # JSON Schema, emitted into a target workspace at install time so a NON-PYTHON tool can resolve the
 # workspace hierarchy without reimplementing it. Both are GENERATED and GITIGNORED (see
 # `_AW_GITIGNORE_TEMPLATE` / `_ensure_aw_gitignore`): committing generated output is exactly the git
@@ -238,26 +238,26 @@ AGENTS_END = "<!-- AGENT-WORKFLOWS:END -->"
 AW_BLOCK_OPEN_BODY = "aw:block"
 AW_BLOCK_CLOSE_BODY = "/aw:block"
 AW_POINTER_SLUG = "pointer"
-# The SIBLING managed section carrying the concise-reporting contract (terseout `ntf6sx` E-02).
+# The SIBLING managed section carrying the concise-reporting contract (terseout `81tiz-kob61` E-02).
 # Its prose is owned by `agent_workflows/reporting_contract.py`, not written here, so the same
 # semantics reach the shims and the driver prompts. It is separately owned: a user may decline
 # `AGENTS.md#aw:reporting` (tombstone) or hand-edit its body without affecting `aw:pointer`.
 AW_REPORTING_SLUG = reporting_contract.REPORTING_SLUG
 
-# The run-scratch home. Order 07 (spec `20260817-3nao8m-01`, `u7xtni`, `implemented`) relocated it OFF
+# The run-scratch home. Order 07 (spec `20260817-35goj-giy58-01`, `36pus-tec43`, `implemented`) relocated it OFF
 # the repo root to `.aw/workflow-artifacts/`, a sibling of the durable tracked `.aw/records/` tree.
 # The reason is LEAK CONTAINMENT, not tidiness (D92): a run record carries local context, absolute
 # home paths and session detail, so committing one publishes machine identity into permanent git
 # history. It is therefore ignored unconditionally by the framework-owned `.aw/.gitignore`
 # (`/workflow-artifacts/`), which is what a reader can verify with `git check-ignore -v`.
-# wfartifacts Order 01 (gzhd7t): this constant was `"workflow-artifacts/"` (a REPO-ROOT path) until
+# wfartifacts Order 01 (64wov-kiz41): this constant was `"workflow-artifacts/"` (a REPO-ROOT path) until
 # 2026-09-18, and the installer materialized that directory on every fresh install. Do NOT point it
 # back at the repo root; the repo-root path is retired, and `tools/untrack-workflow-artifacts.py`
 # remains available for a user who wants only to untrack an existing one.
 ARTIFACTS_DIR = ".aw/workflow-artifacts/"
 LEGACY_ARTIFACTS_DIR = "repository-review/"  # pre-D19 name; migrated on install
 
-# wfartifacts Order 04 (l1c1iz) E-02: the ONE fallback used when the shipped
+# wfartifacts Order 04 (63naz-quj77) E-02: the ONE fallback used when the shipped
 # `templates/workflow-artifacts-README.md` cannot be read (an OSError path only). It is deliberately
 # SHORT AND POINTER-SHAPED rather than a second copy of that README, so the template stays the single
 # source of the prose and the two cannot drift.
@@ -322,7 +322,7 @@ VERSION_FILE = "VERSION"  # under the source .agents/workflows/; stamped into ta
 def _nested_bundle_version_path(source_root: Path) -> Path:
     """Return the on-disk VERSION path for a resolved (descended) source root.
 
-    Under the canonical nested `.aw/system/` layout (spec S4.1, IPD xzuxet OQ-02 = SIBLING),
+    Under the canonical nested `.aw/system/` layout (spec S4.1, IPD 34xaq-ber92 OQ-02 = SIBLING),
     `resolve_source_root` descends into `.aw/system/workflows/` (the invokable bundle root),
     but VERSION is a system-root SIBLING at `.aw/system/VERSION` - one level UP, outside the
     bundle. The legacy `.agents/workflows/` layout co-locates VERSION inside the bundle.
@@ -399,7 +399,7 @@ def _member_source_bytes(
     repos as STALE across the whole fleet.
 
     So the CONTENT comes from `read_version(source_root)`, the same resolver `aw --version` and
-    the install banner already use. Per IPD i8u6hh E-01/OQ-01 the resolved value is written
+    the install banner already use. Per IPD 96gen-gem19 E-01/OQ-01 the resolved value is written
     UNCONDITIONALLY, including the `.devN+g<sha>` string a dirty or ahead checkout produces:
     `read_version`'s own contract is that such a string "cannot be mistaken for a release", and
     `versioning.status()` has a dedicated `dev` class for it, so a dev stamp is a state the
@@ -409,7 +409,7 @@ def _member_source_bytes(
     The source file's trailing-newline shape is mirrored so a re-install of an already-current
     target is not reported as a spurious modification.
 
-    `index.md` is the SECOND derived member (IPD e9l2e0). It carries two stamps of the same
+    `index.md` is the SECOND derived member (IPD 59san-nuq45). It carries two stamps of the same
     value as VERSION, `<!-- WORKFLOWS-VERSION: ... -->` and the `Version: \\`...\\`` line, which
     `make version-file` rewrites in lockstep with VERSION. Copying it verbatim left the installed
     stamps at the last baked value while VERSION held the resolved one, so
@@ -500,13 +500,13 @@ class InstallPlan:
     # the start of an install run (install_into_repo) via allocate_backup_timestamp so every
     # backup site in the run shares one directory AND two runs within the same wall-clock
     # second never collide into one directory (which corrupted --undo rollback fidelity;
-    # IPD 20260815-4o5lt9-01 / backlog qver7w). None means "not run-scoped" (a standalone caller
+    # IPD 20260815-34mof-puf93-01 / backlog 96gij-hoh49). None means "not run-scoped" (a standalone caller
     # of a backup site); such sites fall back to a fresh allocation. Excluded from equality.
     backup_timestamp: Optional[str] = field(default=None, compare=False)
 
 
 def _is_clean_delta_install(repo_root: Path) -> bool:
-    """True if ``repo_root`` is configured for clean-delta delivery in home storage (IPD 3m8aix).
+    """True if ``repo_root`` is configured for clean-delta delivery in home storage (IPD 63dij-pay47).
 
     Thin, total wrapper over ``project_context.home_configured_root(repo_root)``.
     Returns False on any exception or unconfigured state.
@@ -520,7 +520,7 @@ def _is_clean_delta_install(repo_root: Path) -> bool:
 
 
 def _backups_root(repo_root: Path) -> Path:
-    """Return the backups directory root for ``repo_root`` (IPD 3m8aix).
+    """Return the backups directory root for ``repo_root`` (IPD 63dij-pay47).
 
     Routes under <AW_HOME>/projects/<id>/state/runtime/backups when clean-delta;
     falls back to repo_root / BACKUPS_DIR otherwise. Total: fallback on ProjectContextError
@@ -536,7 +536,7 @@ def _backups_root(repo_root: Path) -> Path:
 
 
 def _clean_delta_home_trees(repo_root: Path) -> Optional[dict[str, Any]]:
-    """Return the home paths for a clean-delta project, or None (IPD xoy5yg E-02).
+    """Return the home paths for a clean-delta project, or None (IPD 84qad-cuw46 E-02).
 
     Returns a dict with keys:
       {"project_dir", "system", "config", "state", "worktrees", "records"}
@@ -629,7 +629,7 @@ def _home_lane_preflight(
     list[dict[str, Any]],
     list[dict[str, Any]],
 ]:
-    """Enumerate and classify git worktrees under project_dir and unregistered worktree dirs (IPD xoy5yg E-03).
+    """Enumerate and classify git worktrees under project_dir and unregistered worktree dirs (IPD 84qad-cuw46 E-03).
 
     Returns:
       (live, holds_work, detached, removable)
@@ -772,7 +772,7 @@ def allocate_backup_timestamp(repo_root: Path) -> str:
     smallest 2-digit ``-NN`` suffix that is not yet taken is appended, so each install run
     owns a distinct backup directory. This closes the same-second cross-run collision that let
     two runs merge into one directory and made ``--undo`` restore the wrong content
-    (IPD 20260815-4o5lt9-01 / backlog qver7w).
+    (IPD 20260815-34mof-puf93-01 / backlog 96gij-hoh49).
     """
 
     base = datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -1262,7 +1262,7 @@ def shim_body(
         f"{lens_note}\n"
         f"{arguments_line}"
         "Treat the referenced file as the controlling instruction and follow it fully.\n"
-        # terseout `ntf6sx` E-03: a POINTER, never a copy. Duplicating the ~1.7KB contract into
+        # terseout `81tiz-kob61` E-03: a POINTER, never a copy. Duplicating the ~1.7KB contract into
         # all 48 generated shims would add ~+80% to the shim corpus, re-read on EVERY
         # invocation, defeating the token-cost goal the contract serves. Full prose lives once
         # per instruction surface (`AGENTS.md#aw:reporting`).
@@ -1310,7 +1310,7 @@ def aw_dispatcher_shim(
         "If the user provided arguments, treat the first argument as the workflow verb and "
         "remaining arguments as its parameters: $ARGUMENTS\n\n"
         "Treat the referenced file as the controlling instruction and follow it fully.\n"
-        # terseout `ntf6sx` E-03: pointer, not a copy (see shim_body).
+        # terseout `81tiz-kob61` E-03: pointer, not a copy (see shim_body).
         f"{reporting_contract.shim_pointer_line()}"
     )
 
@@ -1467,7 +1467,7 @@ def agents_pointer_prose(
         workflows_dir = AW_SYSTEM_WORKFLOWS_DIR
         index_file = f"{AW_SYSTEM_WORKFLOWS_DIR}/index.md"
         # Doc-family records are FLATTENED directly under .aw/records/ (IPD awretrofit Order 07,
-        # spec 20260817-3nao8m-01): .aw/records/{research,walkthroughs,specs}, no docs/ level.
+        # spec 20260817-35goj-giy58-01): .aw/records/{research,walkthroughs,specs}, no docs/ level.
         research_dir = ".aw/records/research"
         walkthroughs_dir = ".aw/records/walkthroughs"
         plans_dir = ".aw/records/plans"
@@ -1693,14 +1693,14 @@ def agents_pointer_prose(
         "check also gates `aw ipd set to-review|reviewed|approved` on an orchestrator and a "
         "graduation's handoff, so fix the quoted passage before setting the status, not after the run "
         "refuses. The coverage result is RECORDED IN THE ORCHESTRATOR'S METADATA LOG by "
-        "`aw ipd coverage <id6>` (spec `25kzda` "
+        "`aw ipd coverage <id6>` (spec `76hik-sih74` "
         "2.5e, Order 02; inspect with `aw show <id6>`) and is re-checked only when the text a "
         "coverage question turns on changes, "
         "so a ticked checkbox does not re-probe. If the model host cannot be reached the run "
         "PROCEEDS with a loud warning and records the KNOWN HOLE rather than halting, so an outage "
         "costs a warning and not a night's work. A maintainer who accepts the risk passes "
         "`--allow-uncovered-orchestrator-work '<why>'`, which REQUIRES a justification and records it. "
-        "Specified in `25kzda` 2.5b and `77tr3o` R-12.\n"
+        "Specified in `76hik-sih74` 2.5b and `95mon-hep29` R-12.\n"
         'SO: to answer "what can I run unattended?", report the plans whose status in `aw attention` '
         "or `aw find plans --status approved` is `approved` "
         "and say `aw oc run all` (or a setid). Legitimate things to raise instead: a plan whose SCOPE "
@@ -1786,7 +1786,7 @@ def agents_pointer_prose(
         "their workflow contract). Never change what a plan already in "
         f"`{plans_dir}/executed/` RECORDS (its steps, evidence, results, or status): close a "
         "post-execution gap with a new corrective IPD, not an in-place edit. Named one-time "
-        "exception (spec `4sd62s` 5.2 step 4a): the `aw migrate metadata` (migration 0001 "
+        "exception (spec `45xew-rij49` 5.2 step 4a): the `aw migrate metadata` (migration 0001 "
         "`metadata-v2`) cutover commit rewrote terminal artifacts' metadata mirrors, logs, "
         "legacy-timestamp filenames, and body citations without changing their meaning. On a "
         "terminal plan's metadata log, you MAY append a dated note pointing at later work (for "
@@ -1891,7 +1891,7 @@ def agents_pointer_prose(
         "\n\nA PLAN MAY AMEND A SPEC, AND MUST DECLARE IT. Specs are living contracts, not immutable "
         "history: a plan that changes behavior a spec describes SHOULD carry the spec amendment in the "
         "same change, so the two never drift apart. The alternative was measured and is a dead end "
-        "(plan `51vw4y` had to extend a spec-governed flag table with no spec-edit authority, leaving no "
+        "(plan `23cok-mih99` had to extend a spec-governed flag table with no spec-edit authority, leaving no "
         "route that did not either edit an approved spec or weaken a shipped contract test). Two "
         "obligations follow. FIRST, list every `.spec.md` file you will touch in `- Scope-Paths:`, "
         "because that is what makes the amendment visible: `aw oc run` / `aw agy run` announce declared "
@@ -2092,7 +2092,7 @@ def agents_managed_sections(
     Siblings currently emitted:
     - `aw:pointer`   the workflow pointer + repository conventions (`agents_pointer_prose`).
     - `aw:reporting` the concise-reporting contract, owned by `reporting_contract.py` so the
-      SAME prose reaches the shims (by pointer) and both driver prompts (terseout `ntf6sx`).
+      SAME prose reaches the shims (by pointer) and both driver prompts (terseout `81tiz-kob61`).
       Separately owned: declining or hand-editing one section does not affect the other.
     """
 
@@ -2726,7 +2726,7 @@ def _system_member_destination(
 
 
 def _records_member_destination(repo_root: Path, rel: str | Path) -> Path:
-    """Map a records member path onto its physical destination (IPD 3m8aix)."""
+    """Map a records member path onto its physical destination (IPD 63dij-pay47)."""
     from agent_workflows.project_context import project_records_dir
 
     rel_posix = str(rel).replace("\\", "/")
@@ -3001,7 +3001,7 @@ def _warn_ignored_shim(relative_posix: str) -> None:
 def stage_tracked_policy_files(
     repo_root: Path, use_git: bool, installed: list[str]
 ) -> None:
-    """Stage wizard-written policy files whose class git policy is target-git (gzsfqn E-02).
+    """Stage wizard-written policy files whose class git policy is target-git (32kod-hes46 E-02).
 
     Called inside install_into_repo after sync_cutovers_on_install, so aw install,
     aw install all, and aw setup all get it from the one shared core: for each wizard-written
@@ -3141,7 +3141,7 @@ def install_all(
         # member is e.g. ".aw/system/workflows/release-review/README.md" or ".agents/workflows/..."; map to source.
         source_relative = _member_to_source_relative(member)
         source_path = _member_source_path(plan.source_root, source_relative)
-        # VERSION's content is RESOLVED, not byte-copied (i8u6hh E-02); every other member is
+        # VERSION's content is RESOLVED, not byte-copied (96gen-gem19 E-02); every other member is
         # a verbatim copy.
         data = _member_source_bytes(plan.source_root, source_relative, source_path)
         # Sync the source's executable bit (tool scripts stay executable); write_file
@@ -3249,7 +3249,7 @@ def collect_target_framework_files(
     # package is `<skills_dir>/<name>/SKILL.md` plus `<name>/reference/...`. The scan must
     # stay SHAPE-AGNOSTIC and keep recursing the whole package dir: an upgraded repo still
     # carries no-longer-generated members (e.g. a legacy `<name>/scripts/verify_digest.py`,
-    # dropped by IPD 8fhjjc) and prune is what removes them.
+    # dropped by IPD 64pew-gep81) and prune is what removes them.
     skills_dir = repo_root / resolve_skills_dir(target_layout)
     if skills_dir.is_dir():
         for path in skills_dir.rglob("*"):
@@ -3582,7 +3582,7 @@ def migrate_legacy_layout(plan: InstallPlan, use_git: bool) -> list[str]:
     )
 
     # 1) Pre-D19: migrate run records repository-review/ -> .aw/workflow-artifacts/release-review/
-    # wfartifacts Order 01 (gzhd7t): the DESTINATION is retargeted (it follows ARTIFACTS_DIR, now the
+    # wfartifacts Order 01 (64wov-kiz41): the DESTINATION is retargeted (it follows ARTIFACTS_DIR, now the
     # `.aw/` path) but the migration itself is deliberately KEPT: it is a different, older migration
     # that moves a user's COMMITTED run records rather than creating anything, and deleting it would
     # strand them at the pre-D19 name.
@@ -3644,8 +3644,8 @@ def migrate_legacy_layout(plan: InstallPlan, use_git: bool) -> list[str]:
     return actions
 
 
-# wfartifacts Order 05 (y4pptx): the RETIRED repo-root run-scratch directory. Order 07 (spec
-# `20260817-3nao8m-01`) moved run scratch to `.aw/workflow-artifacts/` (`ARTIFACTS_DIR`); Order 01
+# wfartifacts Order 05 (72muy-qag88): the RETIRED repo-root run-scratch directory. Order 07 (spec
+# `20260817-35goj-giy58-01`) moved run scratch to `.aw/workflow-artifacts/` (`ARTIFACTS_DIR`); Order 01
 # stopped the installer CREATING this one; this constant names what an ALREADY-INSTALLED repo is
 # still carrying, so the migration below can find it. Measured 2026-09-12: 29 repos on one machine
 # have it, and two of them TRACK real run records under it (11 files and 3 files respectively).
@@ -3692,7 +3692,7 @@ def migrate_root_workflow_artifacts(
     """Relocate an EXISTING install's run records from the retired repo-root
     `workflow-artifacts/` into `.aw/workflow-artifacts/` (`ARTIFACTS_DIR`).
 
-    wfartifacts Order 05 (y4pptx). Orders 01-04 fix what a FRESH install produces and change
+    wfartifacts Order 05 (72muy-qag88). Orders 01-04 fix what a FRESH install produces and change
     nothing for the 29 repos already carrying the retired layout, two of which TRACK real run
     records there. This is the ONLY child that touches a user's committed history, which is why its
     invariants are stated here rather than left to the call site.
@@ -3888,7 +3888,7 @@ def migrate_root_workflow_artifacts(
 def _commit_paths(repo_root: Path, rel_paths: list[str], message: str) -> bool:
     """Commit ONLY `rel_paths`, tolerating "nothing to commit". Returns True if a commit was made.
 
-    wfartifacts Order 05 (y4pptx). The migration needs its own commits because a staged-only
+    wfartifacts Order 05 (72muy-qag88). The migration needs its own commits because a staged-only
     relocation never records the rename, and `git log --follow` can then not reach the pre-migration
     history (measured 2026-09-18) - which is the single property this plan exists to preserve. The
     plan's Scope check authorizes exactly this: "it does not rewrite git history (no filter-branch);
@@ -3937,7 +3937,7 @@ def _commit_relocation(
 ) -> None:
     """Commit a batch of staged run-scratch renames, then untrack the destinations.
 
-    wfartifacts Order 05 (y4pptx). TWO COMMITS, and the split is load-bearing rather than fussy.
+    wfartifacts Order 05 (72muy-qag88). TWO COMMITS, and the split is load-bearing rather than fussy.
     Measured 2026-09-18: a `git mv` and a `git rm --cached` applied to the same index state leave the
     rename recorded in NO commit, so `git log --follow -- <dest>` returns NOTHING and the committed
     history this plan exists to preserve is unreachable. So:
@@ -4042,7 +4042,7 @@ def _remove_retired_dir_if_empty(retired: Path, actions: list[str]) -> None:
 def _report_misplaced_run_records(repo_root: Path) -> list[str]:
     """REPORT (never move) run records an agent previously mis-relocated under a records lane.
 
-    wfartifacts Order 05 (y4pptx) E-04, decision D-02. THE OBSERVED CASE: told about the retired
+    wfartifacts Order 05 (72muy-qag88) E-04, decision D-02. THE OBSERVED CASE: told about the retired
     repo-root directory, a repo agent moved run records into `.aw/records/reviews/untracked/`. That
     is a TRACKED typed tree's path with an `untracked/` lane bolted on, not the run-scratch home,
     and `records/reviews/` holds typed `.review.md` artifacts written by `/plan-review`.
@@ -4097,7 +4097,7 @@ def migrate_root_state_records(
     """Relocate legacy root-level state records (.aw/state/install.json and
     .aw/state/history/installs.jsonl) into the durable state class (.aw/state/durable/).
 
-    instbugs Order 03 (pfub72). Pre-cutover installs wrote snapshot and history at both
+    instbugs Order 03 (15qut-jub13). Pre-cutover installs wrote snapshot and history at both
     the state root and durable paths. This migration moves or cleans up the root copies:
     moves root install.json to durable if none exists, else deletes it; appends distinct
     root history lines to durable history; and removes root history file/dir.
@@ -4187,7 +4187,7 @@ def migrate_root_state_records(
 def check_gitignore(plan: InstallPlan) -> str:
     """Report whether the run-scratch tree (`ARTIFACTS_DIR`) is actually ignored in this repo.
 
-    wfartifacts Order 01 (gzhd7t), resolving OQ-01: RETARGETED rather than removed, and rewritten to
+    wfartifacts Order 01 (64wov-kiz41), resolving OQ-01: RETARGETED rather than removed, and rewritten to
     ASK GIT instead of hand-parsing the root `.gitignore`. Both are deliberate, and the reason is that
     the old implementation could not be made true by retargeting alone:
 
@@ -4665,11 +4665,11 @@ RETIRED_RECORDS_ROOT_README_HASHES: frozenset[str] = frozenset(
     }
 )
 
-# Pinned historical research README template hashes (closed census of 9 commits, 8 distinct hashes; jbnkkh E-06, mtdxiu E-07, kkftwj).
+# Pinned historical research README template hashes (closed census of 9 commits, 8 distinct hashes; 76bor-sid24 E-06, 33juw-zon88 E-07, 41zox-yub52).
 # Hashed via manifest.normalize_for_hash (manifest.hash_content) under the M13 invariant.
 RETIRED_RESEARCH_README_HASHES: frozenset[str] = frozenset(
     {
-        # 416f4e2d (2026-10-13): companion directories; still described generated INDEX files (kkftwj)
+        # 416f4e2d (2026-10-13): companion directories; still described generated INDEX files (41zox-yub52)
         "76a49e6008ac0c4e93facbb9c0b63cc25a825195073f5f6cb0555e11598479e3",
         # 1039ce1e (2026-10-12): removed retired paths, statuses and naming rules; pre-rescomp
         "50767164fd3ace059d138c34f4f30cae14056ad9e3bfd72e9558f21688b70385",
@@ -4688,7 +4688,7 @@ RETIRED_RESEARCH_README_HASHES: frozenset[str] = frozenset(
     }
 )
 
-# Pinned historical specs README template hashes (closed census of 4 commits, 3 distinct hashes; jbnkkh E-06).
+# Pinned historical specs README template hashes (closed census of 4 commits, 3 distinct hashes; 76bor-sid24 E-06).
 # Hashed via manifest.normalize_for_hash (manifest.hash_content) under the M13 invariant.
 RETIRED_SPECS_README_HASHES: frozenset[str] = frozenset(
     {
@@ -4701,11 +4701,11 @@ RETIRED_SPECS_README_HASHES: frozenset[str] = frozenset(
     }
 )
 
-# Pinned historical comms README template hashes (closed census of 3 commits, 3 distinct hashes; jbnkkh E-06).
+# Pinned historical comms README template hashes (closed census of 3 commits, 3 distinct hashes; 76bor-sid24 E-06).
 # Hashed via manifest.normalize_for_hash (manifest.hash_content) under the M13 invariant.
 RETIRED_COMMS_README_HASHES: frozenset[str] = frozenset(
     {
-        # 3fb5dd3b (2026-09-25): agent-side ack writing and per-message status aggregation (ozcfjr)
+        # 3fb5dd3b (2026-09-25): agent-side ack writing and per-message status aggregation (51tuh-fin96)
         "73aa23045e247db4210cab5759b7a4993c4776179b7f6d71ed0a6421cb9ba235",
         # 9bb36273 (2026-08-19): rename prompts/comms local/ quarantine lanes to untracked/
         "60abf532757860d74e0296fbd41ab290dc8fd0eaba80b986264f299d5fbf4725",
@@ -4851,7 +4851,7 @@ def classify_records_root_readme(
       * 'known-stale': normalized content hash matches one of the retired shipped templates.
       * 'user-owned': content does not match any shipped template version.
 
-    The retired set is CLOSED BY CENSUS (F-02, jbnkkh E-06). Any text outside the retired set
+    The retired set is CLOSED BY CENSUS (F-02, 76bor-sid24 E-06). Any text outside the retired set
     and differing from expected is treated as user-owned by construction. The direction
     of this fallback is deliberate: an unrecognized text is 'user-owned', so a missed
     hash costs a stale file surviving (the status quo) and never a destroyed user file.
@@ -4910,7 +4910,7 @@ def is_stale_shim_customized(content: str) -> bool:
         # generic sentence (a workflow with an arg-hint is still a generated, non-customized shim).
         "If the user provided arguments,",
         "Treat the referenced file as the controlling instruction and follow it fully.",
-        # The generated concise-reporting POINTER line (terseout `ntf6sx` E-03). Recognized as
+        # The generated concise-reporting POINTER line (terseout `81tiz-kob61` E-03). Recognized as
         # installer-owned so a regenerated shim is not misflagged as user-customized.
         "Reporting: follow `AGENTS.md#aw:reporting`",
         # Parameterized / lens helper prefixes:
@@ -5025,7 +5025,7 @@ def save_created_files_record(
     directory is the authoritative latest run for ``run_rollback``'s "latest directory carrying
     a record" selection; skipping it let an older run's directory win and made ``--undo`` remove
     files the older run had recorded as created but the current run's backups had superseded
-    (IPD 20260815-4o5lt9-01 / backlog qver7w).
+    (IPD 20260815-34mof-puf93-01 / backlog 96gij-hoh49).
 
     A pure no-op run (created nothing and backed up nothing, so the directory does not exist)
     writes NOTHING, preserving install idempotency (a repeated identical install must not
@@ -5165,7 +5165,7 @@ def show_install_diffs(
         source_path = _member_source_path(plan.source_root, source_relative)
         try:
             # The SAME byte producer the install path uses, so the preview cannot advertise a
-            # VERSION the install would not actually write (i8u6hh E-02).
+            # VERSION the install would not actually write (96gen-gem19 E-02).
             proposed[member] = _member_source_bytes(
                 plan.source_root, source_relative, source_path
             )
@@ -5641,7 +5641,7 @@ def print_summary(
     print()
     for path, status in agents_status.items():
         print(f"{path}: {status}")
-    # wfartifacts Order 01 (gzhd7t): the LABEL is neutral ("run scratch") because the STATUS string
+    # wfartifacts Order 01 (64wov-kiz41): the LABEL is neutral ("run scratch") because the STATUS string
     # from check_gitignore already names the exact path; the old label hard-coded the retired
     # repo-root spelling, so the summary named it even when the status did not.
     print(f"Gitignore (run scratch): {gitignore_status}")
@@ -5832,11 +5832,11 @@ _DEEP_CLEANUP_ROOTS = (
     ".aw/records/walkthroughs",
     ".aw/records/roadmaps",
     ".aw/records/releases",
-    # revgate Order 01 (15zvu6) E-09: typed plan-review findings. Listed here or `aw uninstall --deep`
+    # revgate Order 01 (57mir-sis78) E-09: typed plan-review findings. Listed here or `aw uninstall --deep`
     # would silently ORPHAN the tree while claiming to remove every records root. No `.agents/reviews`
     # counterpart below: reviews are net-new, so no legacy tree can exist to clean up.
     ".aw/records/reviews",
-    # wfartifacts Order 01 (gzhd7t): the run-scratch tree. Order 07 moved it INSIDE `.aw/`, so
+    # wfartifacts Order 01 (64wov-kiz41): the run-scratch tree. Order 07 moved it INSIDE `.aw/`, so
     # `aw uninstall --deep` must reach it or it ORPHANS a `.aw/` subtree while promising to leave no
     # `.aw/` behind (caught by test_deep_cleanup_records_remove_leaves_no_aw_directory). Deliberately
     # NOT classified as records: it is untracked local scratch, not a durable typed artifact, so it is
@@ -5846,9 +5846,9 @@ _DEEP_CLEANUP_ROOTS = (
     # framework's own scaffolding, and a user's pre-Order-07 run records at the old path are theirs to
     # keep (Order 05 relocates them; nothing here deletes them).
     ".aw/workflow-artifacts",
-    # The raw-drop inbox lane (instbugs xzlu9b): must be pruned by deep cleanup so no .aw/ remains.
+    # The raw-drop inbox lane (instbugs 68bap-fep58): must be pruned by deep cleanup so no .aw/ remains.
     ".aw/inbox",
-    # Metadata quickstarts (spec 4sd62s 4.1): no-clobber scaffolding files created by
+    # Metadata quickstarts (spec 45xew-rij49 4.1): no-clobber scaffolding files created by
     # ensure_quickstarts; must be pruned by deep cleanup so no .aw/ remains.
     ".aw/AGENT_QUICKSTART.md",
     ".aw/QUICKSTART.md",
@@ -5865,7 +5865,7 @@ _DEEP_CLEANUP_ROOTS = (
 )
 
 # Scaffolding files that deep cleanup removes but plan_deep_cleanup exempts from the at-risk
-# classification (backlog 3ypquf). A path belongs here only if all three criteria hold:
+# classification (backlog 57yib-wib31). A path belongs here only if all three criteria hold:
 # 1. Framework-written: the file is authored and emitted entirely by the framework, not the user.
 # 2. Never committed by design (D92): the tree is ignored run scratch and must not enter git history.
 # 3. Regenerable: re-created by `ensure_workflow_artifacts_readme` from the shipped template or
@@ -6698,7 +6698,7 @@ PROMPT_LIFECYCLE_SUBDIRS = _LD.LIFECYCLE_SUBDIRS["prompts"]
 # copy up into a tracked lifecycle bucket. The installer materializes the dir so it is discoverable,
 # but git does not track it empty.
 PROMPTS_UNTRACKED_SUBDIR = "untracked"
-# Deprecated alias retained for external callers (IPD lanename-01 j4v6ga renamed the constant, whose
+# Deprecated alias retained for external callers (IPD lanename-01 41qum-pew47 renamed the constant, whose
 # old name contradicted its own value). `engine` declares no `__all__`, so a third-party import of the
 # old name cannot be ruled out from inside this repo. Prefer PROMPTS_UNTRACKED_SUBDIR.
 PROMPTS_LOCAL_SUBDIR = PROMPTS_UNTRACKED_SUBDIR
@@ -6710,7 +6710,7 @@ _PROMPTS_GITIGNORE_TEMPLATE = """\
 untracked/
 """
 
-# Spec 4sd62s section 4.1: installer-emitted quickstarts for agents and people.
+# Spec 45xew-rij49 section 4.1: installer-emitted quickstarts for agents and people.
 AGENT_QUICKSTART_PATH = ".aw/AGENT_QUICKSTART.md"
 QUICKSTART_PATH = ".aw/QUICKSTART.md"
 
@@ -6915,7 +6915,7 @@ records/runs/
 # exclusions below so `system/layout.json` and `system/layout.schema.json` remain ignored.
 !/system/**
 # The install-time-emitted machine-readable layout document and its JSON Schema (wslayout Order 04,
-# spec kw5y2s Section 6.1): GENERATED from the installed framework version by
+# spec 69pev-qin86 Section 6.1): GENERATED from the installed framework version by
 # `engine.emit_layout_artifacts`, regenerated by every install, and therefore never committed -
 # tracking generated output is exactly the git drift install-time emission exists to avoid.
 system/layout.json
@@ -6927,13 +6927,13 @@ system/layout.schema.json
 # username into permanent git history (D92). Verified 2026-09-12: the shipped sanitizer flags a real
 # `install.json` as `home-path` + `handle` findings, exit 1.
 # This mirrors what THIS repository already does in its own root `.gitignore` (`.aw/state/` and
-# `.aw/config/local.json`), which is the authority for the intent: spec `kw5y2s` Section 4.2/10 calls
+# `.aw/config/local.json`), which is the authority for the intent: spec `69pev-qin86` Section 4.2/10 calls
 # `config/project.json` PORTABLE (tracked) and `config/local.json` machine-local and UNTRACKED.
 # `project.json` is deliberately NOT listed here: it is portable policy and SHOULD be committed.
 # ANCHORED for the `/inbox/` reason, and `state/` covers `durable/` and `runtime/` both.
 /state/
 /config/local.json
-# The run-scratch home for workflow runs (wfartifacts Order 02; Order 07, spec `20260817-3nao8m-01`,
+# The run-scratch home for workflow runs (wfartifacts Order 02; Order 07, spec `20260817-35goj-giy58-01`,
 # gave run scratch this ONE untracked home under `.aw/`, off the repo root). NEVER committed, and
 # like the `/state/` rule above this is LEAK CONTAINMENT rather than tidiness (D92): a run record
 # carries local context, ABSOLUTE HOME PATHS and session detail, so committing one publishes machine
@@ -6994,7 +6994,7 @@ committed and never travels with the repo. It is safe to delete at any time.
 COMMS_DIR = ".agents/comms"
 COMMS_UNTRACKED_SUBDIRS = ("inbox", "sent", "archive", "scheduled", "acks")
 # Deprecated alias retained for external callers; see PROMPTS_LOCAL_SUBDIR above (IPD lanename-01
-# j4v6ga). Prefer COMMS_UNTRACKED_SUBDIRS.
+# 41qum-pew47). Prefer COMMS_UNTRACKED_SUBDIRS.
 COMMS_LOCAL_SUBDIRS = COMMS_UNTRACKED_SUBDIRS
 COMMS_SHARED_SUBDIRS = ("inbox", "sent", "archive")
 
@@ -7027,7 +7027,7 @@ def _record_scaffold_dirs(target_layout: str) -> dict[str, str]:
             "walkthroughs": f"{base}/walkthroughs",
             "roadmaps": f"{base}/roadmaps",
             "releases": f"{base}/releases",
-            # revgate Order 01 (15zvu6) E-09: typed plan-review findings (`*.review.md`). Only in the
+            # revgate Order 01 (57mir-sis78) E-09: typed plan-review findings (`*.review.md`). Only in the
             # `aw` layout; the legacy `.agents/` map below is deliberately NOT extended, because
             # reviews are net-new and mapping them into a legacy tree would invent history.
             "reviews": f"{base}/reviews",
@@ -7243,7 +7243,7 @@ repos:
         pass_filenames: false
         always_run: true
 
-      # Local prevention (spec 4sd62s 4.8): refuse a staged non-append or invalid change to
+      # Local prevention (spec 45xew-rij49 4.8): refuse a staged non-append or invalid change to
       # `.aw/records/meta/*.jsonl`. Delegates to `artifact_meta.check_staged_log_append`.
       # Best-effort/local only (--no-verify bypasses it); the portable authority is `aw check meta`.
       - id: meta-log-append-gate
@@ -7344,7 +7344,7 @@ def create_local_leaks_backstop(
     return {"created": created, "skipped": skipped, "notes": notes}
 
 
-# bklggrad f1dhht: the OPT-IN backlog-blocking-close pre-commit hook block. NOT installed by the
+# bklggrad 98jiv-doc30: the OPT-IN backlog-blocking-close pre-commit hook block. NOT installed by the
 # default setup path; wired only on an explicit opt-in via create_backlog_close_gate_hook. It refuses
 # committing a release-blocking backlog item closed to `done` without a preserved-or-satisfied gate,
 # delegating to the shared check_engine.evaluate_blocking_close predicate (same authority as the setter
@@ -7354,7 +7354,7 @@ _BACKLOG_CLOSE_GATE_PRECOMMIT_TEMPLATE = """\
 # Pre-commit hooks (created by agent-workflows). If you already use pre-commit, MERGE the
 # hook below into your existing .pre-commit-config.yaml instead of this file.
 repos:
-  # OPT-IN local guard (bklggrad f1dhht): refuse committing a release-blocking backlog item closed to
+  # OPT-IN local guard (bklggrad 98jiv-doc30): refuse committing a release-blocking backlog item closed to
   # status `done` without a preserved-or-satisfied gate (HANDOFF: a same-gate From-Backlog carrier exists and EVERY From-Backlog carrier (plan or spec), gated or not,
   # must be executed or implemented, DE-GATED, or a persisted evidence citation). Delegates to the shared close-legitimacy
   # predicate. LOCAL best-effort only (--no-verify bypasses it); the portable authority is the `aw check` rule + CI.
@@ -7370,7 +7370,7 @@ repos:
 
 # The hook block to hand a user (or append) when a .pre-commit-config.yaml already exists.
 _BACKLOG_CLOSE_GATE_PRECOMMIT_BLOCK = """\
-  # OPT-IN local guard (bklggrad f1dhht): refuse committing a release-blocking backlog item closed to
+  # OPT-IN local guard (bklggrad 98jiv-doc30): refuse committing a release-blocking backlog item closed to
   # status `done` without a preserved-or-satisfied gate (HANDOFF: a same-gate From-Backlog carrier exists and EVERY From-Backlog carrier (plan or spec), gated or not,
   # must be executed or implemented, DE-GATED, or a persisted evidence citation). Delegates to the shared close-legitimacy
   # predicate. LOCAL best-effort only (--no-verify bypasses it); the portable authority is the `aw check` rule + CI.
@@ -7393,7 +7393,7 @@ def create_backlog_close_gate_hook(
     dry_run: bool = False,
 ) -> dict[str, list[str]]:
     """OPTIONALLY (opt-in) wire the backlog-blocking-close pre-commit hook into a TARGET repo
-    (bklggrad f1dhht E-03).
+    (bklggrad 98jiv-doc30 E-03).
 
     NOT called by the default setup path: the hook is installed ONLY on an explicit ``install=True``
     request (an operator opt-in / flag), mirroring ``create_local_leaks_backstop``. Idempotent
@@ -7447,7 +7447,7 @@ def create_backlog_close_gate_hook(
     return {"created": created, "skipped": skipped, "notes": notes}
 
 
-# ipddeps mp88bl: the OPT-IN ipd-dependency-statement pre-commit hook block. NOT installed by the
+# ipddeps 50neb-bam59: the OPT-IN ipd-dependency-statement pre-commit hook block. NOT installed by the
 # default setup path; wired only on an explicit opt-in via create_dependency_gate_hook. It refuses
 # committing a staged IPD whose `- Item-Dependencies` is malformed/dangling/ambiguous/cyclic,
 # delegating to the shared check_engine.evaluate_ipd_dependencies evaluator (same authority as `aw
@@ -7457,7 +7457,7 @@ _DEPENDENCY_GATE_PRECOMMIT_TEMPLATE = """\
 # Pre-commit hooks (created by agent-workflows). If you already use pre-commit, MERGE the
 # hook below into your existing .pre-commit-config.yaml instead of this file.
 repos:
-  # OPT-IN local guard (ipddeps mp88bl): refuse committing a staged IPD whose `- Item-Dependencies`
+  # OPT-IN local guard (ipddeps 50neb-bam59): refuse committing a staged IPD whose `- Item-Dependencies`
   # statement is malformed/dangling/ambiguous/cyclic. Delegates to the shared cross-IPD dependency
   # evaluator. LOCAL best-effort only (--no-verify bypasses it); the portable authority is the
   # `aw check` rule + CI.
@@ -7492,7 +7492,7 @@ def create_dependency_gate_hook(
     dry_run: bool = False,
 ) -> dict[str, list[str]]:
     """OPTIONALLY (opt-in) wire the ipd-dependency-statement pre-commit hook into a TARGET repo
-    (ipddeps mp88bl E-02).
+    (ipddeps 50neb-bam59 E-02).
 
     NOT called by the default setup path: the hook is installed ONLY on an explicit ``install=True``
     request, mirroring ``create_backlog_close_gate_hook``. Idempotent (re-running does not duplicate
@@ -7546,7 +7546,7 @@ def create_dependency_gate_hook(
     return {"created": created, "skipped": skipped, "notes": notes}
 
 
-# agentadhere diundn: the OPT-IN Phase-4 pre-commit + pre-push hooks. Each wires an idempotent,
+# agentadhere 26xoc-nix32: the OPT-IN Phase-4 pre-commit + pre-push hooks. Each wires an idempotent,
 # no-clobber block mirroring create_backlog_close_gate_hook. NOT installed by the default setup path
 # (opt-in only). Each hook's `entry` delegates to a shared check_engine surface, so the hook and
 # `aw check` never diverge; HONEST: local, not cloned by default, bypassable with --no-verify.
@@ -7565,7 +7565,7 @@ _PRECOMMIT_SCOPE_GATE_TEMPLATE = (
     "# Pre-commit hooks (created by agent-workflows). If you already use pre-commit, MERGE the\n"
     "# hook below into your existing .pre-commit-config.yaml instead of this file.\n"
     "repos:\n"
-    "  # OPT-IN local guard (agentadhere diundn): run the shared commit-invariant checker over the\n"
+    "  # OPT-IN local guard (agentadhere 26xoc-nix32): run the shared commit-invariant checker over the\n"
     "  # staged commit (status-untooled + release-gate + scope-drift) and TEACH the fix. LOCAL\n"
     "  # best-effort only (--no-verify bypasses it); the authoritative gate is `aw check` in CI.\n"
     + _PRECOMMIT_SCOPE_GATE_BLOCK
@@ -7587,7 +7587,7 @@ _PREPUSH_GATE_TEMPLATE = (
     "# Pre-commit hooks (created by agent-workflows). If you already use pre-commit, MERGE the\n"
     "# hook below into your existing .pre-commit-config.yaml instead of this file.\n"
     "repos:\n"
-    "  # OPT-IN local guard (agentadhere diundn): a pre-PUSH accidental-push guard. FEEDBACK ONLY -\n"
+    "  # OPT-IN local guard (agentadhere 26xoc-nix32): a pre-PUSH accidental-push guard. FEEDBACK ONLY -\n"
     "  # NOT an authority boundary (local, bypassable, an env ack is agent-settable); real push\n"
     "  # authorization is a protected branch / required CI / brokered credential.\n"
     + _PREPUSH_GATE_BLOCK
@@ -7605,7 +7605,7 @@ def _wire_optin_precommit_hook(
     block: str,
 ) -> dict[str, list[str]]:
     """Shared idempotent, no-clobber wiring for an OPT-IN pre-commit/pre-push hook (agentadhere
-    diundn). Mirrors ``create_backlog_close_gate_hook``: writes a standalone config when none exists,
+    26xoc-nix32). Mirrors ``create_backlog_close_gate_hook``: writes a standalone config when none exists,
     else appends the block if not already wired; ``install=False`` writes nothing; dry-run aware."""
     created: list[str] = []
     skipped: list[str] = []
@@ -7636,7 +7636,7 @@ def _wire_optin_precommit_hook(
 def create_precommit_scope_gate_hook(
     repo_root: Path, use_git: bool, *, install: bool, dry_run: bool = False
 ) -> dict[str, list[str]]:
-    """OPT-IN wire the Phase-4 pre-commit scope/invariant gate (agentadhere diundn E-01). Idempotent,
+    """OPT-IN wire the Phase-4 pre-commit scope/invariant gate (agentadhere 26xoc-nix32 E-01). Idempotent,
     no-clobber, opt-in-only (never default-installed)."""
     return _wire_optin_precommit_hook(
         repo_root,
@@ -7652,7 +7652,7 @@ def create_precommit_scope_gate_hook(
 def create_prepush_authorization_gate_hook(
     repo_root: Path, use_git: bool, *, install: bool, dry_run: bool = False
 ) -> dict[str, list[str]]:
-    """OPT-IN wire the Phase-4 pre-push authorization FEEDBACK gate (agentadhere diundn E-02).
+    """OPT-IN wire the Phase-4 pre-push authorization FEEDBACK gate (agentadhere 26xoc-nix32 E-02).
     Idempotent, no-clobber, opt-in-only. HONEST: feedback only, not an authority boundary."""
     return _wire_optin_precommit_hook(
         repo_root,
@@ -7665,7 +7665,7 @@ def create_prepush_authorization_gate_hook(
     )
 
 
-# metastore jq82as (spec 4sd62s 4.8): the OPT-IN staged meta/*.jsonl append-only pre-commit hook.
+# metastore 49mop-nok44 (spec 45xew-rij49 4.8): the OPT-IN staged meta/*.jsonl append-only pre-commit hook.
 # NOT installed by the default setup path; wired only on explicit opt-in via
 # create_meta_log_append_gate_hook (or included in create_local_leaks_backstop(install_hook=True)).
 _META_LOG_APPEND_GATE_HOOK_ID = "meta-log-append-gate"
@@ -7683,7 +7683,7 @@ _META_LOG_APPEND_GATE_TEMPLATE = (
     "# Pre-commit hooks (created by agent-workflows). If you already use pre-commit, MERGE the\n"
     "# hook below into your existing .pre-commit-config.yaml instead of this file.\n"
     "repos:\n"
-    "  # OPT-IN local guard (metastore jq82as; spec 4sd62s 4.8): refuse a staged non-append or\n"
+    "  # OPT-IN local guard (metastore 49mop-nok44; spec 45xew-rij49 4.8): refuse a staged non-append or\n"
     "  # invalid change to `.aw/records/meta/*.jsonl`. Delegates to\n"
     "  # `artifact_meta.check_staged_log_append`. LOCAL best-effort only (--no-verify bypasses it);\n"
     "  # the portable authority is `aw check meta` + CI.\n"
@@ -7694,7 +7694,7 @@ _META_LOG_APPEND_GATE_TEMPLATE = (
 def create_meta_log_append_gate_hook(
     repo_root: Path, use_git: bool, *, install: bool, dry_run: bool = False
 ) -> dict[str, list[str]]:
-    """OPT-IN wire the staged meta/*.jsonl append-only pre-commit hook (metastore jq82as E-02).
+    """OPT-IN wire the staged meta/*.jsonl append-only pre-commit hook (metastore 49mop-nok44 E-02).
 
     Idempotent, no-clobber, opt-in-only (never installed by the default setup path).
     """
@@ -7777,7 +7777,7 @@ def collect_scaffold_members(
     *,
     category: str | None = None,
 ) -> dict[str, bytes]:
-    """Produce the declarative only-when-absent scaffolding member map (IPD 3pwpq1).
+    """Produce the declarative only-when-absent scaffolding member map (IPD 20hic-juq80).
 
     Side-effect-free: writes no files and creates no directories.
     Resolves layout ('aw' or 'legacy') and reads templates from source_root.
@@ -7918,7 +7918,7 @@ def collect_scaffold_members(
         for rel_path, content_bytes in files:
             members[rel_path] = content_bytes
 
-    # 6. Inbox README (instbugs xzlu9b E-03)
+    # 6. Inbox README (instbugs 68bap-fep58 E-03)
     if category is None or category == "inbox":
         if layout == "aw":
             rel_path = ".aw/inbox/README.md"
@@ -7927,7 +7927,7 @@ def collect_scaffold_members(
             except OSError:
                 pass
 
-    # 7. Metadata quickstarts (spec 4sd62s 4.1)
+    # 7. Metadata quickstarts (spec 45xew-rij49 4.1)
     if category is None or category == "quickstarts":
         if layout == "aw":
             members[AGENT_QUICKSTART_PATH] = _AGENT_QUICKSTART_TEMPLATE.encode("utf-8")
@@ -7944,7 +7944,7 @@ def ensure_workflow_artifacts_readme(
 ) -> None:
     """Create a default README.md in the run-scratch tree if it doesn't already exist.
 
-    wfartifacts Order 01 (gzhd7t): this is THE function that materialized the retired REPO-ROOT
+    wfartifacts Order 01 (64wov-kiz41): this is THE function that materialized the retired REPO-ROOT
     `workflow-artifacts/` directory on every fresh install (the 2026-09-12 maintainer report), because
     its `mkdir` ran unconditionally at the repo root. It now writes under `ARTIFACTS_DIR`
     (`.aw/workflow-artifacts/`), so no repo-root directory is created by any install path. The README's
@@ -7992,7 +7992,7 @@ def ensure_workflow_artifacts_readme(
 
     artifacts_dir.mkdir(parents=True, exist_ok=True)
     readme_path.write_bytes(readme_bytes)
-    # DELIBERATELY NOT STAGED (wfartifacts Order 01 / gzhd7t, decision D-01). This README is the front
+    # DELIBERATELY NOT STAGED (wfartifacts Order 01 / 64wov-kiz41, decision D-01). This README is the front
     # door of an UNTRACKED tree, so staging it would commit a file into the one tree Order 07 and D92
     # say must never be committed, and `git`'s ignore rules do NOT untrack an already-tracked path:
     # a repo that installed before Order 02's ignore rule landed would keep the file tracked forever.
@@ -8257,7 +8257,7 @@ def ensure_inbox_readme(
 ) -> None:
     """Create a default README.md in `.aw/inbox/` if it doesn't already exist.
 
-    instbugs xzlu9b E-03: no-clobber (a user's own README is never overwritten), staged,
+    instbugs 68bap-fep58 E-03: no-clobber (a user's own README is never overwritten), staged,
     dry-run aware. Modeled on `ensure_docs_readmes`. Template `aw-inbox-README.md` lives
     under workflows templates directory. Targets aw layout only. If git_add_optional returns
     False (e.g. ignored by an unmodified .gitignore), records under skipped rather than installed.
@@ -8289,7 +8289,7 @@ def ensure_quickstarts(
     installed: list[str],
     skipped: list[str],
 ) -> None:
-    """Create `.aw/AGENT_QUICKSTART.md` and `.aw/QUICKSTART.md` if absent (spec 4sd62s 4.1).
+    """Create `.aw/AGENT_QUICKSTART.md` and `.aw/QUICKSTART.md` if absent (spec 45xew-rij49 4.1).
 
     No-clobber (existing user edits are preserved), staged, dry-run aware. Targets the
     canonical `.aw/` layout only.
@@ -8530,10 +8530,10 @@ def _ensure_aw_gitignore(
         additions.append("records/*/untracked/")
     if "setup-repo-needed.md" not in text:
         additions.append("setup-repo-needed.md")
-    # awrunsignore (s2ufeo): back-fill the ipdrunner per-run state lane on an already-installed repo.
+    # awrunsignore (13biq-kus49): back-fill the ipdrunner per-run state lane on an already-installed repo.
     if "records/runs/" not in text:
         additions.append("records/runs/")
-    # awinbox (xzlu9b E-04): back-fill the `.aw/inbox/` raw-drop lane on an already-installed repo.
+    # awinbox (68bap-fep58 E-04): back-fill the `.aw/inbox/` raw-drop lane on an already-installed repo.
     # The pattern MUST be `/inbox/*` followed by `!/inbox/README.md`: a directory pattern like
     # `/inbox/` cannot be negated to re-include a file. An existing `/inbox/` or bare `inbox/` line
     # is rewritten into the pair, and the pair is added when neither form is present. The presence
@@ -8565,7 +8565,7 @@ def _ensure_aw_gitignore(
             wrote = True
         else:
             additions.append("!/system/**")
-    # wslayout Order 04 (hauwqh): back-fill the install-time-emitted layout artifacts on a repo
+    # wslayout Order 04 (40dub-tam60): back-fill the install-time-emitted layout artifacts on a repo
     # installed BEFORE emission existed. The template above covers a FRESH install only, so without
     # this the generated `.aw/system/layout.json` would show up as an untracked file in every
     # already-installed repo.
@@ -8585,8 +8585,8 @@ def _ensure_aw_gitignore(
     for _local_pattern in ("/state/", "/config/local.json"):
         if not re.search(r"(?m)^{0}[ \t]*$".format(re.escape(_local_pattern)), text):
             additions.append(_local_pattern)
-    # wfartifacts Order 02 (vh14ku): back-fill the run-scratch home `.aw/workflow-artifacts/`, the
-    # ONE untracked home Order 07 (spec `20260817-3nao8m-01`) gave run scratch. This is the ONLY path
+    # wfartifacts Order 02 (48nom-wiq43): back-fill the run-scratch home `.aw/workflow-artifacts/`, the
+    # ONE untracked home Order 07 (spec `20260817-35goj-giy58-01`) gave run scratch. This is the ONLY path
     # that reaches an ALREADY-INSTALLED repo, the same reason the layout and state back-fills
     # above exist: such a repo already HAS a `.aw/.gitignore` and never re-reads the template, so a
     # template-only edit would leave every managed repo writing run scratch to an UNIGNORED path.
@@ -8598,7 +8598,7 @@ def _ensure_aw_gitignore(
     for _scratch_pattern in ("/workflow-artifacts/",):
         if not re.search(r"(?m)^{0}[ \t]*$".format(re.escape(_scratch_pattern)), text):
             additions.append(_scratch_pattern)
-    # awworktrees (wmuu4k): back-fill the lane worktrees root `.aw/worktrees/` (worktree_lease.WORKTREES_SUBDIR
+    # awworktrees (94vik-pay24): back-fill the lane worktrees root `.aw/worktrees/` (worktree_lease.WORKTREES_SUBDIR
     # and OWNERS_SUBDIR). ANCHORED (`/worktrees/`) for the `/inbox/` reason.
     for _worktrees_pattern in ("/worktrees/",):
         if not re.search(
@@ -8664,7 +8664,7 @@ def remove_companion_records_ignore(repo_root: Path) -> bool:
 
 
 def emit_layout_artifacts(repo_root: Path, *, dry_run: bool = False) -> list[str]:
-    """wslayout Order 04 (hauwqh), spec kw5y2s Section 6.1: write `.aw/system/layout.json` and
+    """wslayout Order 04 (40dub-tam60), spec 69pev-qin86 Section 6.1: write `.aw/system/layout.json` and
     `.aw/system/layout.schema.json` into a target workspace. Returns the repo-relative paths written.
 
     Called from `install_into_repo` ITSELF, not from a caller, because that function is the SHARED
@@ -8726,7 +8726,7 @@ def emit_layout_artifacts(repo_root: Path, *, dry_run: bool = False) -> list[str
 
 
 def setup_marker_path(repo_root: Path) -> Path:
-    """Return the physical path to the setup marker (IPD 3m8aix)."""
+    """Return the physical path to the setup marker (IPD 63dij-pay47)."""
     root = Path(repo_root)
     if _is_clean_delta_install(root):
         from agent_workflows.project_context import resolve_project_context
@@ -9006,7 +9006,7 @@ def _install_into_repo_impl(
 
     # Allocate ONE backup-directory token for this whole run, unique against existing backup
     # directories, so every backup site shares one directory and two runs in the same second
-    # do not collide (IPD 20260815-4o5lt9-01 / backlog qver7w).
+    # do not collide (IPD 20260815-34mof-puf93-01 / backlog 96gij-hoh49).
     object.__setattr__(
         plan, "backup_timestamp", allocate_backup_timestamp(plan.repo_root)
     )
@@ -9019,7 +9019,7 @@ def _install_into_repo_impl(
         workflows, plan.source_root, target_layout=target_layout
     )
 
-    # Emit the generated skill PACKAGES alongside body + shim members (backlog bplplj /
+    # Emit the generated skill PACKAGES alongside body + shim members (backlog 25hin-sus95 /
     # installerskill Set). `AdapterBundle.skill_files()` is the ONLY writable-file output of
     # the adapter bundle (the `host_adapters` field is `to_dict`-only metadata with no file
     # renderer, so no adapter-metadata files are written here - OQ-02 Option A). The bundle
@@ -9034,7 +9034,7 @@ def _install_into_repo_impl(
     generated_members = {} if clean else {**shim_members, **skill_members}
 
     migrated = migrate_legacy_layout(plan, use_git)
-    # wfartifacts Order 05 (y4pptx): relocate an EXISTING install's run records off the retired
+    # wfartifacts Order 05 (72muy-qag88): relocate an EXISTING install's run records off the retired
     # repo-root `workflow-artifacts/` into `.aw/workflow-artifacts/`. Wired HERE, in the shared
     # chokepoint, and NOT in `run()`: `install_into_repo` is what `aw install` (via `engine.run()`),
     # `aw setup` (via `cli._run_setup` -> `cli._install_one`) and library callers all reach, so
@@ -9104,7 +9104,7 @@ def _install_into_repo_impl(
             if ensure_companion_records_ignore(repo_root) and use_git:
                 git_add_optional(repo_root, AW_GITIGNORE_PATH)
         _flush_deferred_git_adds(plan.repo_root)
-    # wslayout Order 04 (hauwqh), spec kw5y2s Section 6.1: emit the machine-readable layout document
+    # wslayout Order 04 (40dub-tam60), spec 69pev-qin86 Section 6.1: emit the machine-readable layout document
     # + its schema for non-Python consumers. Deliberately INSIDE this shared core rather than in a
     # caller, so `aw install`, `aw setup`, and library callers all get it by construction. Runs AFTER
     # create_setup_artifacts so `.aw/.gitignore` (which ignores both emitted paths) already exists on
@@ -9116,7 +9116,7 @@ def _install_into_repo_impl(
         for rel in (AW_LAYOUT_JSON_PATH, AW_LAYOUT_SCHEMA_PATH)
     }
     layout_artifacts = emit_layout_artifacts(repo_root, dry_run=dry_run)
-    # gzsfqn E-03: compute gitignore advisory after all ignore files are written by create_setup_artifacts
+    # 32kod-hes46 E-03: compute gitignore advisory after all ignore files are written by create_setup_artifacts
     gitignore_status = "skipped (clean-delta)" if clean else check_gitignore(plan)
 
     newly_created = [
@@ -9128,7 +9128,7 @@ def _install_into_repo_impl(
     # ONLY the create_setup_artifacts set here (no double-record). The suffix-strip is a no-op on the
     # real-branch bare paths and defensive against any ` [dry-run]` entry.
     newly_created.extend(item.rsplit(" [", 1)[0] for item in artifacts)
-    # wslayout Order 04 (hauwqh): record a FRESHLY emitted layout artifact for `--undo` too, on the
+    # wslayout Order 04 (40dub-tam60): record a FRESHLY emitted layout artifact for `--undo` too, on the
     # same "remove what this run created" rule the setup artifacts follow. A path that already existed
     # is NOT recorded, so rollback never deletes a previous install's copy.
     newly_created.extend(
@@ -9180,9 +9180,9 @@ def _install_into_repo_impl(
         from agent_workflows import config as _config
         from agent_workflows.migrations import chain as _mig_chain
 
-        # Stamp empty/v2-clean repositories with CURRENT_METADATA_SCHEMA (spec 4sd62s 5.3 / 1vfqdu E-03).
+        # Stamp empty/v2-clean repositories with CURRENT_METADATA_SCHEMA (spec 45xew-rij49 5.3 / 85quk-mut12 E-03).
         # Run before sync_cutovers_on_install so a fresh install writes both metadata_schema and
-        # cutovers in one pass (ippuby E-01). Never stamp a repository that has legacy records or
+        # cutovers in one pass (57kiy-mew14 E-01). Never stamp a repository that has legacy records or
         # already carries a stamp.
         if _mig_chain.read_metadata_schema(
             plan.repo_root
@@ -9191,7 +9191,7 @@ def _install_into_repo_impl(
                 plan.repo_root, _mig_chain.CURRENT_METADATA_SCHEMA
             )
         _config.sync_cutovers_on_install(plan.repo_root)
-        # gzsfqn E-02: stage wizard-written tracked policy files so commit captures them
+        # 32kod-hes46 E-02: stage wizard-written tracked policy files so commit captures them
         if not clean:
             stage_tracked_policy_files(plan.repo_root, use_git, installed)
             warn_tracking_and_scan(plan, use_git)
@@ -9203,7 +9203,7 @@ def _install_into_repo_impl(
         "pruned": pruned,
         "migrated": migrated,
         "artifacts": artifacts,
-        # wslayout Order 04 (hauwqh): the layout paths this run actually WROTE (empty on a no-op
+        # wslayout Order 04 (40dub-tam60): the layout paths this run actually WROTE (empty on a no-op
         # re-install at the same version, and on a `legacy`-layout target, which has no .aw/system).
         "layout_artifacts": layout_artifacts,
         "use_git": use_git,
@@ -9351,7 +9351,7 @@ def run(args: argparse.Namespace) -> int:
                     workflows, plan.source_root, target_layout=target_layout
                 )
                 # The PREVIEW must compose the same generated map the APPLY composes, or the dry
-                # run under-reports the files an apply would write (backlog bplplj, plan at61gc).
+                # run under-reports the files an apply would write (backlog 25hin-sus95, plan 42bin-bok55).
                 # MEASURED before this call existed: `--diff` printed 213 proposed-file headers
                 # with ZERO under `.agents/skills/`, while an apply wrote 92 files there. The apply
                 # composition is `install_into_repo` (`skill_members = _build_skill_members(...)`
@@ -9364,7 +9364,7 @@ def run(args: argparse.Namespace) -> int:
                     workflows, plan.source_root, target_layout
                 )
                 generated_members = {**shim_members, **skill_members}
-            # The PREVIEW must also include only-when-absent scaffolding (IPD 3pwpq1),
+            # The PREVIEW must also include only-when-absent scaffolding (IPD 20hic-juq80),
             # mirroring `_install_into_repo_impl`'s clean-delta exclusions and filtering on
             # resolved physical destination existence at this composition boundary (E-07).
             # The scaffolding members are written only when absent (no-clobber), so

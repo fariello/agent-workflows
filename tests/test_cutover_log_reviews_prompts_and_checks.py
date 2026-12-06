@@ -1,4 +1,4 @@
-"""Core behavioral tests for log-aware review mirrors, prompt metadata, and check_engine plan checks (p109wy)."""
+"""Core behavioral tests for log-aware review mirrors, prompt metadata, and check_engine plan checks (83pot-zov48)."""
 
 from __future__ import annotations
 
@@ -195,7 +195,7 @@ def _render_mirror_review(
 
 
 # --------------------------------------------------------------------------------------
-# 1. Spec 4sd62s Section 4.1a .review.md mirrors, SQLite projection, and review checks
+# 1. Spec 45xew-rij49 Section 4.1a .review.md mirrors, SQLite projection, and review checks
 # --------------------------------------------------------------------------------------
 
 

@@ -1,6 +1,6 @@
 """Tests for `aw install` / `aw setup` pending-migration prompt, `--migrate`, and schema stamp.
 
-Covers IPD 1vfqdu E-03 / E-04 (V-03): spec 4sd62s AC-28 cases 1-4, AC-11 cases 2-3,
+Covers IPD 85quk-mut12 E-03 / E-04 (V-03): spec 45xew-rij49 AC-28 cases 1-4, AC-11 cases 2-3,
 and the phase-A constant-at-1 `--migrate` case.
 """
 
@@ -21,7 +21,7 @@ from agent_workflows import cli
 from agent_workflows.migrations import chain
 
 
-# Marked slow per IPD 1vfqdu E-04 duration rule (real `aw install` takes ~3s per test).
+# Marked slow per IPD 85quk-mut12 E-04 duration rule (real `aw install` takes ~3s per test).
 pytestmark = pytest.mark.slow
 
 REPO_SOURCE_WORKFLOWS = (
@@ -164,7 +164,7 @@ def _seed_installed_legacy_repo(repo: Path, *, aw_home: Path) -> None:
     status = _git(repo, "status", "--porcelain").stdout.strip()
     if status:
         _commit_all(repo, "commit install leftovers")
-    # A pre-cutover install wrote this ignore line; the installer no longer does (plan `g45vyv`), so
+    # A pre-cutover install wrote this ignore line; the installer no longer does (plan `37fac-dib97`), so
     # the legacy fixture carries it itself and the migration's step 5 still has a line to clean.
     gi = repo / ".aw" / ".gitignore"
     gi_text = gi.read_text(encoding="utf-8") if gi.is_file() else ""

@@ -1,5 +1,5 @@
 """Behavioral tests for normalized artifact selectors, date/time expressions,
-batched git/stat timestamps, and filter_records (spec ogd2nv R-01..R-04, IPD bzsoai)."""
+batched git/stat timestamps, and filter_records (spec 12com-duv52 R-01..R-04, IPD 97dup-pot89)."""
 
 from __future__ import annotations
 
@@ -80,7 +80,7 @@ def _commit_at(repo: Path, iso_utc: str, message: str) -> None:
 
 
 class SelectorArgBuilderAndNamespaceTests(unittest.TestCase):
-    """Covers E-01 / V-01: full ogd2nv R-02 spelling matrix, help hiding, allow_set_alias,
+    """Covers E-01 / V-01: full 12com-duv52 R-02 spelling matrix, help hiding, allow_set_alias,
     include_types, comma/repeat splitting, is_empty, and attention delegate parity."""
 
     def test_every_r02_spelling_and_equivalence(self) -> None:
@@ -1036,7 +1036,7 @@ class FilterRecordsParityAndSemanticsTests(unittest.TestCase):
 
 @pytest.mark.core
 class DestPrefixAndSelectorRecordsTests(unittest.TestCase):
-    """Covers mnlaoa E-05 / V-05: dest_prefix isolation, legacy status_not fallback,
+    """Covers 13nor-yaz62 E-05 / V-05: dest_prefix isolation, legacy status_not fallback,
     include_types=False, and metadata_schema: 2 + legacy selector_records adapter."""
 
     def test_dest_prefix_isolates_selector_dests(self) -> None:
@@ -1271,7 +1271,7 @@ class DestPrefixAndSelectorRecordsTests(unittest.TestCase):
 
 
 class WholeSetSelectorParityTests(unittest.TestCase):
-    """e36q6r E-05 / V-05: whole-Set cross-command parity across aw att, aw find plans,
+    """45qob-cuk24 E-05 / V-05: whole-Set cross-command parity across aw att, aw find plans,
     aw search, aw partition, aw show, aw ipd board, and oc_runipd, plus exempt runs/runners flags."""
 
     _td: tempfile.TemporaryDirectory[str]

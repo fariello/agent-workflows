@@ -50,7 +50,7 @@ same structure as ``oc_runipd.StallWatchdog`` and ``lane_containment.TurnBoundWa
 ``_stop.wait(interval)`` loop rather than ``sleep`` (so a stop is observed immediately instead of
 after the interval elapses), and ``__exit__`` setting the event then joining with a timeout. It
 registers NO signal handler, adds NO cleanup path, and does NOT call
-``runner_shutdown.clean_shutdown``. That is not stylistic reticence: spec ``c4gd2h`` R5 requires ONE
+``runner_shutdown.clean_shutdown``. That is not stylistic reticence: spec ``62zek-fof27`` R5 requires ONE
 cleanup implementation shared by all levels and prohibits divergent per-level cleanup, with A9
 demanding a structural check that exactly one exists, and ``oc_runipd`` records a prior plan being
 refused permission to register ``signal.signal`` handlers because the ``runstop`` phase owns
@@ -1223,7 +1223,7 @@ class TelemetryCollector:
     records a warning code and continues, because runner reliability must not depend on telemetry.
 
     OWNS NO PROCESS POLICY. This object registers no signal handler and calls no shutdown routine;
-    it exposes ``close()`` (and the context-manager protocol) and nothing more. Spec ``c4gd2h`` R5
+    it exposes ``close()`` (and the context-manager protocol) and nothing more. Spec ``62zek-fof27`` R5
     makes ``runner_shutdown.clean_shutdown`` the ONE cleanup implementation and prohibits divergent
     per-level cleanup, so the wiring belongs to the runner-integration plan, not here.
     """
@@ -1439,7 +1439,7 @@ class ResourceSampler:
     vendor tool), the next tick is SKIPPED and COUNTED. Accumulating would make a degraded machine
     progressively more degraded, which is the opposite of what an observability feature may do.
 
-    NO SIGNAL HANDLER, NO SECOND CLEANUP PATH. Stopping is a plain method call. Spec ``c4gd2h`` R5
+    NO SIGNAL HANDLER, NO SECOND CLEANUP PATH. Stopping is a plain method call. Spec ``62zek-fof27`` R5
     requires one cleanup implementation and A9 a structural check that exactly one exists, and the
     runner already records a prior plan being refused permission to register ``signal.signal``
     handlers; so the runner integration calls ``stop()``, and this class knows nothing about

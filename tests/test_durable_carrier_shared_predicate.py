@@ -1,6 +1,6 @@
 """Behavioral tests asserting lint_file and check_durable_carrier share evaluate_durable_carrier.
 
-Plan 55kl2u (backlog 8owahv): restore behavioral coverage lost when tests/test_durable_capture.py
+Plan 64kun-xom10 (backlog 63cud-zaz29): restore behavioral coverage lost when tests/test_durable_capture.py
 was deleted in 19313eed.
 
 Assures:
@@ -214,7 +214,7 @@ class DurableCarrierSharedPredicateTests(unittest.TestCase):
             )
 
     def test_review_finalize_reports_what_the_review_merge_gate_refuses(self):
-        """pay4hs: the reviewer's check and the review-lane merge gate must agree.
+        """39xuq-xoh99: the reviewer's check and the review-lane merge gate must agree.
 
         Before the fix `aw ipd lint --phase review-finalize` reported this plan clean while
         `runner_shared.check_review_lane_artifacts` refused it, so the review was wasted.

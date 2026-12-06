@@ -1,8 +1,8 @@
 """Standalone core behavioral tests for log-aware IPD schema, lint, scaffold, and sync.
 
-IPD hdwqex (backlog jycxw8, spec 4sd62s Section 4.1, patched ipd-structure-and-linting spec
+IPD 29dus-fuz20 (backlog 20tij-xaq19, spec 45xew-rij49 Section 4.1, patched ipd-structure-and-linting spec
 Sections 4.3-4.4). Uses stdlib, pytest, and ``agent_workflows.*`` only (no ``tests.record_builder``
-or ``tests.support`` imports) so it runs cleanly on the cutover scratch tree ahead of ``89mtbl``.
+or ``tests.support`` imports) so it runs cleanly on the cutover scratch tree ahead of ``85zam-nus69``.
 """
 
 from __future__ import annotations
@@ -582,8 +582,8 @@ def test_ready_to_execute_gates_and_watermark_read_overlaid_state() -> None:
                     "condition": "executed",
                     "target_type": "ipd",
                     "required_status": None,
-                    "target_id6": "2k5t16",
-                    "raw": "executed:2k5t16",
+                    "target_id6": "97mac-xac31",
+                    "raw": "executed:97mac-xac31",
                 }
             ],
             "dependency_declaration": "listed",

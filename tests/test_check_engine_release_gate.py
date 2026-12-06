@@ -1,4 +1,4 @@
-"""Tests for gateci 2vw35i: release-gate rule family reachability and CLI check target.
+"""Tests for gateci 18xov-wep65: release-gate rule family reachability and CLI check target.
 
 Verifies:
 1. Every member of the release-gate rule family is reachable from `check_release_gates` and
@@ -557,7 +557,7 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
             self.assertIn("check.blocking-item-closed-without-gate", rules)
 
     def test_rule_blocking_item_closed_pending_plan_yields_finding(self) -> None:
-        """closescope 2a6phj E-06: a staged done gated item whose only carrier is a PENDING plan yields check.blocking-item-closed-without-gate."""
+        """closescope 75vuy-bib72 E-06: a staged done gated item whose only carrier is a PENDING plan yields check.blocking-item-closed-without-gate."""
         with TemporaryDirectory() as tmp:
             repo = _create_minimal_repo(Path(tmp))
             subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
@@ -612,7 +612,7 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
             self.assertIn("check.blocking-item-closed-without-gate", rules)
 
     def test_rule_blocking_item_closed_executed_plan_clean(self) -> None:
-        """closescope 2a6phj E-06: a staged done gated item whose carrier is an EXECUTED plan yields NO finding."""
+        """closescope 75vuy-bib72 E-06: a staged done gated item whose carrier is an EXECUTED plan yields NO finding."""
         with TemporaryDirectory() as tmp:
             repo = _create_minimal_repo(Path(tmp))
             subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
@@ -1177,7 +1177,7 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
             self.assertIsNone(verdict.path)
 
     def test_post_merge_call_sites_inert_empty_override_and_no_evidence(self) -> None:
-        """4nbvfr E-07: post-merge main shows carrier executed, override is empty, HANDOFF passes unaided."""
+        """10jus-xuc85 E-07: post-merge main shows carrier executed, override is empty, HANDOFF passes unaided."""
         with TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             main_repo = _create_minimal_repo(tmp_path / "main")
@@ -1246,7 +1246,7 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
             self.assertEqual(verdict.severity, "ok")
 
     def test_non_isolated_turn_inert_empty_override_and_no_evidence(self) -> None:
-        """4nbvfr E-07: non-isolated turn (write_repo == repo) override is empty, HANDOFF passes unaided."""
+        """10jus-xuc85 E-07: non-isolated turn (write_repo == repo) override is empty, HANDOFF passes unaided."""
         with TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             repo = _create_minimal_repo(tmp_path / "repo")
@@ -1301,7 +1301,7 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
             self.assertEqual(verdict.severity, "ok")
 
     def test_non_isolated_turn_emits_no_new_flags(self) -> None:
-        """4nbvfr E-07: non-isolated turn emits no --gate-dir, --lane-carrier-ref, or --lane-carrier-path."""
+        """10jus-xuc85 E-07: non-isolated turn emits no --gate-dir, --lane-carrier-ref, or --lane-carrier-path."""
         with TemporaryDirectory() as tmp:
             repo = _create_minimal_repo(Path(tmp))
             item_path = (
@@ -1333,7 +1333,7 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
             self.assertNotIn("--lane-carrier-path", captured_cmd)
 
     def test_release_gate_warnings_orphaned_live_blocker_remedy(self) -> None:
-        """closescope 2a6phj E-05: orphaned-live-blocker warning names graduated for pending plan and --status done for executed plan."""
+        """closescope 75vuy-bib72 E-05: orphaned-live-blocker warning names graduated for pending plan and --status done for executed plan."""
         with TemporaryDirectory() as tmp:
             repo = _create_minimal_repo(Path(tmp))
             bug_file = (
@@ -1410,7 +1410,7 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
             self.assertNotIn("set done bug001", warns2[0].detail)
 
     def test_release_gate_warnings_multi_carrier_all_executed_remedy(self) -> None:
-        """anycarrier 2o5wka E-05: orphaned-live-blocker warning requires ALL same-gate carriers executed for done remedy."""
+        """anycarrier 88tuc-bid27 E-05: orphaned-live-blocker warning requires ALL same-gate carriers executed for done remedy."""
         with TemporaryDirectory() as tmp:
             repo = _create_minimal_repo(Path(tmp))
             bug_file = (
@@ -1509,7 +1509,7 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
     def test_release_gate_warnings_executed_same_gate_pending_ungated_advises_graduated(
         self,
     ) -> None:
-        """kntbbc E-03(a): open item gated next with executed same-gate plan and pending ungated plan advises graduated."""
+        """98bor-qod93 E-03(a): open item gated next with executed same-gate plan and pending ungated plan advises graduated."""
         with TemporaryDirectory() as tmp:
             repo = _create_minimal_repo(Path(tmp))
             bug_file = (
@@ -1947,7 +1947,7 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
             self.assertIn("check.blocks-release-dangling", rules)
 
     def test_rule_blocking_item_closed_at_rest_committed_unstaged(self) -> None:
-        """gateatrest b24o3q E-06 case (a): a committed, unstaged gated done item with no carrier, dated after the stamped cutover, yields check.blocking-item-closed-without-gate."""
+        """gateatrest 69cey-kep21 E-06 case (a): a committed, unstaged gated done item with no carrier, dated after the stamped cutover, yields check.blocking-item-closed-without-gate."""
         with TemporaryDirectory() as tmp:
             repo = _create_minimal_repo(Path(tmp))
             subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
@@ -1994,7 +1994,7 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
             self.assertIn("check.blocking-item-closed-without-gate", rules)
 
     def test_rule_blocking_item_closed_at_rest_dated_before_cutover(self) -> None:
-        """gateatrest b24o3q E-06 case (b): the same committed item dated BEFORE the cutover yields nothing."""
+        """gateatrest 69cey-kep21 E-06 case (b): the same committed item dated BEFORE the cutover yields nothing."""
         with TemporaryDirectory() as tmp:
             repo = _create_minimal_repo(Path(tmp))
             subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
@@ -2041,7 +2041,7 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
             self.assertNotIn("check.blocking-item-closed-without-gate", rules)
 
     def test_rule_blocking_item_closed_at_rest_no_cutover_fail_open(self) -> None:
-        """gateatrest b24o3q E-06 case (c): the same item in a repo with NO stamped cutover yields nothing (fail-open)."""
+        """gateatrest 69cey-kep21 E-06 case (c): the same item in a repo with NO stamped cutover yields nothing (fail-open)."""
         with TemporaryDirectory() as tmp:
             repo = _create_minimal_repo(Path(tmp))
             subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
@@ -2082,7 +2082,7 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
             self.assertNotIn("check.blocking-item-closed-without-gate", rules)
 
     def test_rule_blocking_item_closed_at_rest_executed_carrier_clean(self) -> None:
-        """gateatrest b24o3q E-06 case (d): the same item whose gate is handed off to an EXECUTED same-gate carrier yields nothing."""
+        """gateatrest 69cey-kep21 E-06 case (d): the same item whose gate is handed off to an EXECUTED same-gate carrier yields nothing."""
         with TemporaryDirectory() as tmp:
             repo = _create_minimal_repo(Path(tmp))
             subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
@@ -2156,7 +2156,7 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
     def test_rule_blocking_item_closed_at_rest_boundary_check_commit_invariants_silent(
         self,
     ) -> None:
-        """gateatrest b24o3q E-06 case (e): committed item yields nothing from check_commit_invariants or hook while yielding finding from check_release_gates."""
+        """gateatrest 69cey-kep21 E-06 case (e): committed item yields nothing from check_commit_invariants or hook while yielding finding from check_release_gates."""
         from agent_workflows.hooks import backlog_blocking_close_gate
 
         with TemporaryDirectory() as tmp:
@@ -2239,7 +2239,7 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
     def test_rule_blocking_item_closed_at_rest_deduplication_staged_and_on_disk(
         self,
     ) -> None:
-        """gateatrest b24o3q E-06 case (f): an item both STAGED and on disk yields exactly ONE finding, not two."""
+        """gateatrest 69cey-kep21 E-06 case (f): an item both STAGED and on disk yields exactly ONE finding, not two."""
         with TemporaryDirectory() as tmp:
             repo = _create_minimal_repo(Path(tmp))
             subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
@@ -2295,7 +2295,7 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
                     )
 
     def test_rule_blocking_close_grandfathered_pre_cutover_reported(self) -> None:
-        """heh05a E-05 case 1: pre-cutover illegitimate close reported under check.blocking-close-grandfathered."""
+        """90baz-kat76 E-05 case 1: pre-cutover illegitimate close reported under check.blocking-close-grandfathered."""
         with TemporaryDirectory() as tmp:
             repo = _create_minimal_repo(Path(tmp))
             subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
@@ -2347,7 +2347,7 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
             self.assertEqual(_core.drift_exit_code(findings), 0)
 
     def test_rule_blocking_close_grandfathered_default_call_silent(self) -> None:
-        """heh05a E-05 case 2: default calls produce zero findings on pre-cutover fixture (regression guard)."""
+        """90baz-kat76 E-05 case 2: default calls produce zero findings on pre-cutover fixture (regression guard)."""
         with TemporaryDirectory() as tmp:
             repo = _create_minimal_repo(Path(tmp))
             subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
@@ -2401,7 +2401,7 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
             self.assertEqual(consistency_default, [])
 
     def test_rule_blocking_close_partition_post_cutover_illegitimate(self) -> None:
-        """heh05a E-05 case 3: post-cutover illegitimate close remains in check.blocking-item-closed-without-gate."""
+        """90baz-kat76 E-05 case 3: post-cutover illegitimate close remains in check.blocking-item-closed-without-gate."""
         with TemporaryDirectory() as tmp:
             repo = _create_minimal_repo(Path(tmp))
             subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
@@ -2449,7 +2449,7 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
             self.assertNotIn("check.blocking-close-grandfathered", rules)
 
     def test_rule_blocking_close_grandfathered_undatable_close(self) -> None:
-        """heh05a E-05 case 4: item with undatable close history lands in check.blocking-close-grandfathered."""
+        """90baz-kat76 E-05 case 4: item with undatable close history lands in check.blocking-close-grandfathered."""
         with TemporaryDirectory() as tmp:
             repo = _create_minimal_repo(Path(tmp))
             subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
@@ -2505,7 +2505,7 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
             self.assertEqual(_core.drift_exit_code(findings), 0)
 
     def test_rule_blocking_close_grandfathered_ungated_done_item_silent(self) -> None:
-        """heh05a E-05 case 5: ungated done item produces zero findings under grandfathered check."""
+        """90baz-kat76 E-05 case 5: ungated done item produces zero findings under grandfathered check."""
         with TemporaryDirectory() as tmp:
             repo = _create_minimal_repo(Path(tmp))
             subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
@@ -2550,7 +2550,7 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
             self.assertEqual(findings, [])
 
     def test_rule_blocking_close_grandfathered_executed_carrier_silent(self) -> None:
-        """heh05a E-05 case 6: pre-cutover item with executed same-gate carrier is clean."""
+        """90baz-kat76 E-05 case 6: pre-cutover item with executed same-gate carrier is clean."""
         with TemporaryDirectory() as tmp:
             repo = _create_minimal_repo(Path(tmp))
             subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
@@ -2622,7 +2622,7 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
             self.assertEqual(findings, [])
 
     def test_rule_blocking_close_grandfathered_dedup_staged_and_on_disk(self) -> None:
-        """heh05a E-05 case 7: staged pre-cutover item reported once under blocking-item-closed-without-gate."""
+        """90baz-kat76 E-05 case 7: staged pre-cutover item reported once under blocking-item-closed-without-gate."""
         with TemporaryDirectory() as tmp:
             repo = _create_minimal_repo(Path(tmp))
             subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
@@ -2668,7 +2668,7 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
             self.assertEqual(rules.count("check.blocking-close-grandfathered"), 0)
 
     def test_rule_blocking_close_grandfathered_cohort_details(self) -> None:
-        """heh05a E-05 case 8: detail distinguishes no-carrier vs unexecuted-carrier cohorts."""
+        """90baz-kat76 E-05 case 8: detail distinguishes no-carrier vs unexecuted-carrier cohorts."""
         with TemporaryDirectory() as tmp:
             repo = _create_minimal_repo(Path(tmp))
             subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
@@ -2780,7 +2780,7 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
     def test_rule_blocking_close_grandfathered_cohort_sibling_not_executed(
         self,
     ) -> None:
-        """kntbbc E-03(b): grandfathered cohort distinguishes same-gate executed but sibling not executed."""
+        """98bor-qod93 E-03(b): grandfathered cohort distinguishes same-gate executed but sibling not executed."""
         with TemporaryDirectory() as tmp:
             repo = _create_minimal_repo(Path(tmp))
             subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
@@ -2874,7 +2874,7 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
             )
 
     def test_rule_blocking_close_grandfathered_no_cutover_configured(self) -> None:
-        """heh05a E-05 case 9: without cutover configured, illegitimate close reports under grandfathered."""
+        """90baz-kat76 E-05 case 9: without cutover configured, illegitimate close reports under grandfathered."""
         with TemporaryDirectory() as tmp:
             repo = _create_minimal_repo(Path(tmp))
             subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
@@ -2918,7 +2918,7 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
             self.assertEqual(_core.drift_exit_code(findings), 0)
 
     def test_rule_blocking_close_grandfathered_sweep_parity(self) -> None:
-        """heh05a E-05 case 10: check_types sweep parity with check_release_gates for grandfathered findings."""
+        """90baz-kat76 E-05 case 10: check_types sweep parity with check_release_gates for grandfathered findings."""
         with TemporaryDirectory() as tmp:
             repo = _create_minimal_repo(Path(tmp))
             subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)

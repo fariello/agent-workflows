@@ -1,6 +1,6 @@
 """Migration 0001 (metadata-v2): journaled execution, sidecar import, and rollback.
 
-Implements spec 4sd62s Sections 5.1 (MigrationManager journal reuse), 5.2 step 0
+Implements spec 45xew-rij49 Sections 5.1 (MigrationManager journal reuse), 5.2 step 0
 (dry-run default and resume), 5.2 step 2 (sidecar expectedness, op:legacy queueing,
 orphan export, sidecar move, and .aw/.gitignore cleanup), 5.2 step 4a (terminal-commit
 marker lifecycle), 5.2 step 5 (STATUS.md and INDEX cleanup), and 5.2a item 5.
@@ -1209,7 +1209,7 @@ def normalize_include_paths(
 ) -> List[str]:
     """Validate ``--include-paths`` and return them as sorted repo-relative POSIX paths.
 
-    Spec 4sd62s 5.2 step 7: the one migration commit may also carry explicitly named extra
+    Spec 45xew-rij49 5.2 step 7: the one migration commit may also carry explicitly named extra
     paths (the cutover's code, test, and documentation changes, including explicitly named
     files under the records root outside ``meta/``). Each must be a file (or a tracked
     file's deletion) inside the repository, not git-ignored, and not at or under the
@@ -2123,7 +2123,7 @@ def _plan_and_apply_stage2_locked(
             census, round_trip_skipped, allow_leaks=no_leak_gate
         )
 
-    # Description generation / lookup (4sd62s 5.2 step 0, 4.2, 5.2a) over ONLY
+    # Description generation / lookup (45xew-rij49 5.2 step 0, 4.2, 5.2a) over ONLY
     # m0001_discover-classified convertible records, keyed by id6 or pre-rename
     # resolved-records-root-relative path when m0001 mints id6.
     eff_describer = m0001_describe.Describer() if describer is None else describer
@@ -2562,7 +2562,7 @@ def run(
 ) -> Dict[str, Any]:
     """Execute (or dry-run when ``apply=False``) migration m0001 against ``repo``.
 
-    ``include_paths`` (spec 4sd62s 5.2 step 7) names extra repository files that the one
+    ``include_paths`` (spec 45xew-rij49 5.2 step 7) names extra repository files that the one
     migration commit also carries. They are validated in both modes but staged only under
     ``apply=True``, before the step-4a marker captures ``git write-tree``.
     """
@@ -2878,7 +2878,7 @@ def rollback(repo: Union[str, Path]) -> Dict[str, Any]:
 
 # --------------------------------------------------------------------------------------
 # The legacy (bullet-block) loader, moved here unchanged from `artifact_meta` at the cutover
-# (spec `4sd62s` 4.4 and 5.2 step 9, plan `2k5t16` E-03). After the cutover the live loader reads
+# (spec `45xew-rij49` 4.4 and 5.2 step 9, plan `97mac-xac31` E-03). After the cutover the live loader reads
 # only `meta/<id6>.jsonl` logs; this reader exists only so the migration can read a repository at
 # metadata schema 1. A later change deletes it when no supported version migrates from 1.x (C9).
 # --------------------------------------------------------------------------------------
@@ -2914,21 +2914,21 @@ from agent_workflows.artifact_meta import (  # noqa: E402
 
 
 #: The legacy loader's own version, folded into the schema hash so that a change to WHAT THE LOADER
-#: READS rebuilds every existing cache (backlog `suth7l`). Without it the hash covers only the field
+#: READS rebuilds every existing cache (backlog `57fas-naj46`). Without it the hash covers only the field
 #: registry, so a loader fix leaves each cache built by the old loader in place: rows are reloaded
 #: only when their source FILE changes, and a loader change touches no source file. Bump it whenever
 #: `load_legacy_artifact` or its parsers change what they produce for an unchanged file.
-#: "legacy_v3" (2026-11-07, suth7l): bullet blocks without a `# ` title are read; YAML front matter
+#: "legacy_v3" (2026-11-07, 57fas-naj46): bullet blocks without a `# ` title are read; YAML front matter
 #: is read for every record that opens with `---`; per-type fields are written to their tables.
-#: "legacy_v4" (2026-11-17, 1dvb08): parse `- Scope-Exceeded:` in metadata_region into `scope_result`
+#: "legacy_v4" (2026-11-17, 66das-ser29): parse `- Scope-Exceeded:` in metadata_region into `scope_result`
 #: / `out_of_scope_paths` / `scope_exceeded_raw` and project unlogged `scope_exceptions`.
-#: "legacy_v5" (2026-11-17, 6oi2nu): scan extra roots from `selectors.record_dirs` as `@repo/...`,
+#: "legacy_v5" (2026-11-17, 26jom-vux12): scan extra roots from `selectors.record_dirs` as `@repo/...`,
 #: derive deterministic `id6` values for id-less records (`id_derived`), and add `artifacts.id_derived`.
-#: "legacy_v6" (2026-11-18, cdglt1): add `artifacts.legacy_raw_status` and `artifacts.legacy_raw_set`,
+#: "legacy_v6" (2026-11-18, 83buh-hej55): add `artifacts.legacy_raw_status` and `artifacts.legacy_raw_set`,
 #: enforce strict `^- <Key>:` bullet matching and lowercase scalar normalization for YAML front matter.
-#: "legacy_v7" (2026-11-18, r81uvz): map legacy backlog `- Kind:` bullets to `work_kind` when `- Work-Kind:` is absent.
-#: "legacy_v8" (2026-11-19, xxdzcq): map prompt `Kind`/`kind` to `prompt_kind` and `Created`/`created` to `created_day`, and set `artifact_row["created_day"]` for prompts.
-#: "legacy_v9" (2026-11-21, dqutt8): extract workflow history via the shared history-block reader (now `history_records`) for both bullet and YAML records (fixing indented-line leaks and YAML research history), and register `blocks_release` on `research`.
+#: "legacy_v7" (2026-11-18, 73pow-yes18): map legacy backlog `- Kind:` bullets to `work_kind` when `- Work-Kind:` is absent.
+#: "legacy_v8" (2026-11-19, 78kax-wek72): map prompt `Kind`/`kind` to `prompt_kind` and `Created`/`created` to `created_day`, and set `artifact_row["created_day"]` for prompts.
+#: "legacy_v9" (2026-11-21, 44ham-gex85): extract workflow history via the shared history-block reader (now `history_records`) for both bullet and YAML records (fixing indented-line leaks and YAML research history), and register `blocks_release` on `research`.
 #: "legacy_v10" (2026-11-21): register `item_dependencies` and `dependency_declaration` on `backlog`, `spec`, and `research` so non-IPD dependency edges reach the cache and `attention.scan()`.
 LEGACY_LOADER_VERSION = "legacy_v10"
 
@@ -3146,7 +3146,7 @@ def load_legacy_artifact(
                 if ftype:
                     art_type = ftype
 
-    # A FILENAME FACET IS NOT ALWAYS A REGISTRY TYPE (backlog `suth7l`). Research records are named
+    # A FILENAME FACET IS NOT ALWAYS A REGISTRY TYPE (backlog `57fas-naj46`). Research records are named
     # by their KIND (`findings`, `research-report`, `roadmap`, `assessment`, ...), which
     # `parse_clustered`/`parse_attributed` return in the `type` slot, so `art_type` used to become
     # that kind: 21 distinct "types" were cached on this repository, none of them `research`, and
@@ -3168,7 +3168,7 @@ def load_legacy_artifact(
     title: Optional[str] = None
     history_lines: List[str] = []
 
-    # ANY record that opens with a YAML fence is read as YAML front matter (backlog `suth7l`), not
+    # ANY record that opens with a YAML fence is read as YAML front matter (backlog `57fas-naj46`), not
     # only one whose type resolved to the literal "research". Research records carry a type FACET
     # (`findings`, `research-report`, `roadmap`, ...) that `parse_clustered` returns as the type,
     # so the old `art_type == "research"` test never matched them: their YAML `status:` reached
@@ -3422,7 +3422,7 @@ def load_legacy_artifact(
         "id_derived": id_derived,
         "legacy_raw_status": raw_status_legacy,
         "legacy_raw_set": legacy_raw_set,
-        # The registry-typed field values, for the per-type table (backlog `suth7l`: the loader
+        # The registry-typed field values, for the per-type table (backlog `57fas-naj46`: the loader
         # computed these and then dropped them, so every per-type table held 0 rows). Only fields
         # the REGISTRY declares for this type are carried; unregistered legacy bullets (OQ-02) stay
         # out of the typed table, exactly as the log branch's replay keeps them out.

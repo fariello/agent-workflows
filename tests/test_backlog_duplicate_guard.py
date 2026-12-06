@@ -1,9 +1,9 @@
-"""Tests for the aw backlog new near-duplicate guard (IPD fwgq2u / OQ-01 / E-01..E-03).
+"""Tests for the aw backlog new near-duplicate guard (IPD 41gih-mug81 / OQ-01 / E-01..E-03).
 
 Asserts:
 1. Candidate duplicate detection across all lifecycle statuses (open, graduated, done, blocked, parked).
 2. Family members derived from the real 25-item turn_bounds corpus are flagged as candidates.
-3. Negative control items (e.g. q6bbdb, 4bhxni, 1z58zm) naming test_turn_bounds for unrelated concerns
+3. Negative control items (e.g. 92zat-nen87, 11gus-hor31, 96how-tac48) naming test_turn_bounds for unrelated concerns
    are NOT falsely flagged as duplicate candidates.
 4. Precision threshold: regression to naive bare substring matching would fail negative-control assertions.
 5. Demonstration of non-vacuousness: test fails when run against a naive/broken discriminator.
@@ -41,9 +41,9 @@ def _make_args(**kw):
 # Real-derived fixtures from the turn_bounds ambient-env defect family
 _FIXTURE_SPECS: list[tuple[str, dict[str, object]]] = [
     (
-        "4vn040",
+        "83net-waz52",
         dict(
-            id6="4vn040",
+            id6="83net-waz52",
             status="graduated",
             set="envhermet",
             priority="medium",
@@ -57,9 +57,9 @@ _FIXTURE_SPECS: list[tuple[str, dict[str, object]]] = [
         ),
     ),
     (
-        "06ngnx",
+        "24sus-sad50",
         dict(
-            id6="06ngnx",
+            id6="24sus-sad50",
             status="graduated",
             set="envhermet",
             priority="medium",
@@ -73,11 +73,11 @@ _FIXTURE_SPECS: list[tuple[str, dict[str, object]]] = [
         ),
     ),
     (
-        "mepbmp",
+        "93nam-yec71",
         dict(
-            id6="mepbmp",
+            id6="93nam-yec71",
             status="done",
-            set="mepbmp",
+            set="93nam-yec71",
             priority="medium",
             work_kind="bug",
             slug="turn-bounds",
@@ -88,11 +88,11 @@ _FIXTURE_SPECS: list[tuple[str, dict[str, object]]] = [
         ),
     ),
     (
-        "wnabns",
+        "94zoh-raj19",
         dict(
-            id6="wnabns",
+            id6="94zoh-raj19",
             status="open",
-            set="wnabns",
+            set="94zoh-raj19",
             priority="medium",
             work_kind="bug",
             slug="turn-bounds",
@@ -105,11 +105,11 @@ _FIXTURE_SPECS: list[tuple[str, dict[str, object]]] = [
     ),
     # Unrelated fixtures (F-6) quoting test_turn_bounds for different concerns
     (
-        "q6bbdb",
+        "92zat-nen87",
         dict(
-            id6="q6bbdb",
+            id6="92zat-nen87",
             status="open",
-            set="q6bbdb",
+            set="92zat-nen87",
             priority="medium",
             work_kind="bug",
             slug="slow-failures",
@@ -124,34 +124,34 @@ _FIXTURE_SPECS: list[tuple[str, dict[str, object]]] = [
         ),
     ),
     (
-        "4bhxni",
+        "11gus-hor31",
         dict(
-            id6="4bhxni",
+            id6="11gus-hor31",
             status="open",
-            set="4bhxni",
+            set="11gus-hor31",
             priority="low",
             work_kind="followup",
             slug="turn-budget",
-            summary="Tell the agent its remaining turn budget in the execute prompt (x7wfyx item A, never implemented)",
+            summary="Tell the agent its remaining turn budget in the execute prompt (16sar-ref44 item A, never implemented)",
             when="2026-09-23",
             history=["- 2026-09-23 created (aw backlog): filed."],
             body="It is a change to the shared execute prompt with its own regression surface (tests/test_turn_bounds.py asserts three FOREGROUND properties).",
         ),
     ),
     (
-        "1z58zm",
+        "96how-tac48",
         dict(
-            id6="1z58zm",
+            id6="96how-tac48",
             status="open",
-            set="1z58zm",
+            set="96how-tac48",
             priority="high",
             work_kind="bug",
             slug="unmerged-lane",
-            summary="Two release-blocking backlog items (34q6ha, mepbmp) exist only on the unmerged lane aw/lane/udgilu_attempt2, so they are invisible to attention, find and every release-gate check",
+            summary="Two release-blocking backlog items (85woh-cer59, 93nam-yec71) exist only on the unmerged lane aw/lane/udgilu_attempt2, so they are invisible to attention, find and every release-gate check",
             blocks_release="next",
             when="2026-09-23",
             history=["- 2026-09-23 created (aw backlog): filed."],
-            body="mepbmp does not reproduce at HEAD: python3 -m pytest tests/test_turn_bounds.py -> 43 passed.",
+            body="93nam-yec71 does not reproduce at HEAD: python3 -m pytest tests/test_turn_bounds.py -> 43 passed.",
         ),
     ),
 ]
@@ -195,18 +195,18 @@ class BacklogDuplicateGuardUnitTests(unittest.TestCase):
         cand_ids = {c.id for c in candidates}
 
         # Motivating family members across multiple statuses MUST be flagged
-        self.assertIn("4vn040", cand_ids)  # graduated
-        self.assertIn("06ngnx", cand_ids)  # graduated
-        self.assertIn("mepbmp", cand_ids)  # done
+        self.assertIn("83net-waz52", cand_ids)  # graduated
+        self.assertIn("24sus-sad50", cand_ids)  # graduated
+        self.assertIn("93nam-yec71", cand_ids)  # done
 
         # Verify candidate objects contain status, summary, and match reasons
-        c_4vn = next(c for c in candidates if c.id == "4vn040")
+        c_4vn = next(c for c in candidates if c.id == "83net-waz52")
         self.assertEqual(c_4vn.status, "graduated")
         self.assertIn("OPENCODE_CONFIG_CONTENT", c_4vn.summary)
         self.assertTrue(bool(c_4vn.shared_tokens))
 
     def test_negative_control_not_flagged(self):
-        """Unrelated items mentioning test_turn_bounds (q6bbdb, 4bhxni, 1z58zm) are NOT flagged."""
+        """Unrelated items mentioning test_turn_bounds (92zat-nen87, 11gus-hor31, 96how-tac48) are NOT flagged."""
         proposed_summary = "test_turn_bounds permission-policy test fails when OPENCODE_CONFIG_CONTENT is ambient"
         proposed_body = "tests/test_turn_bounds.py fails inside an opencode turn"
 
@@ -218,22 +218,22 @@ class BacklogDuplicateGuardUnitTests(unittest.TestCase):
         cand_ids = {c.id for c in candidates}
 
         # Negative controls: must NOT be flagged
-        self.assertNotIn("q6bbdb", cand_ids)
-        self.assertNotIn("4bhxni", cand_ids)
-        self.assertNotIn("1z58zm", cand_ids)
+        self.assertNotIn("92zat-nen87", cand_ids)
+        self.assertNotIn("11gus-hor31", cand_ids)
+        self.assertNotIn("96how-tac48", cand_ids)
 
     def test_wnabns_is_true_duplicate_and_is_flagged(self):
-        """wnabns is a true duplicate (considered and rejected as a negative control) and is correctly flagged."""
+        """94zoh-raj19 is a true duplicate (considered and rejected as a negative control) and is correctly flagged."""
         proposed_summary = "test_the_permission_policy_by_contrast_IS_isolation_scoped fails from ambient OPENCODE_CONFIG_CONTENT"
         candidates = B.find_duplicate_candidates_in_items(
             self.corpus_fixtures,
             summary=proposed_summary,
         )
         cand_ids = {c.id for c in candidates}
-        self.assertIn("wnabns", cand_ids)
+        self.assertIn("94zoh-raj19", cand_ids)
 
     def test_negative_control_filing_does_not_flag_defect_family(self):
-        """Filing a triage item like q6bbdb does not flag the ambient-env defect family."""
+        """Filing a triage item like 92zat-nen87 does not flag the ambient-env defect family."""
         proposed_summary = "14 slow-marked test failures remain unrelated to the runner-stop path and need triage"
         proposed_body = (
             "Triage list including installer, role guard, and tests/test_turn_bounds.py"
@@ -245,9 +245,9 @@ class BacklogDuplicateGuardUnitTests(unittest.TestCase):
             body=proposed_body,
         )
         cand_ids = {c.id for c in candidates}
-        self.assertNotIn("4vn040", cand_ids)
-        self.assertNotIn("06ngnx", cand_ids)
-        self.assertNotIn("mepbmp", cand_ids)
+        self.assertNotIn("83net-waz52", cand_ids)
+        self.assertNotIn("24sus-sad50", cand_ids)
+        self.assertNotIn("93nam-yec71", cand_ids)
 
     def test_clean_filing_yields_empty_candidates(self):
         """A completely unrelated item yields zero candidates."""
@@ -261,8 +261,8 @@ class BacklogDuplicateGuardUnitTests(unittest.TestCase):
     def test_non_vacuousness_fails_under_naive_substring_matcher(self):
         """Demonstrate that naive substring matching (bare 'test_turn_bounds' in text) fails the negative control.
 
-        This test proves the test assertions are non-vacuous per caf5ed: a naive matcher would falsely
-        include q6bbdb, 4bhxni, and 1z58zm, dropping precision.
+        This test proves the test assertions are non-vacuous per 51wix-ter30: a naive matcher would falsely
+        include 92zat-nen87, 11gus-hor31, and 96how-tac48, dropping precision.
         """
         proposed_token = "test_turn_bounds"
 
@@ -272,9 +272,9 @@ class BacklogDuplicateGuardUnitTests(unittest.TestCase):
         ]
 
         # Under naive matching, negative controls ARE falsely matched
-        self.assertIn("q6bbdb", naive_matches)
-        self.assertIn("4bhxni", naive_matches)
-        self.assertIn("1z58zm", naive_matches)
+        self.assertIn("92zat-nen87", naive_matches)
+        self.assertIn("11gus-hor31", naive_matches)
+        self.assertIn("96how-tac48", naive_matches)
 
         # But under our discriminator, they are excluded
         real_matches = [
@@ -284,9 +284,9 @@ class BacklogDuplicateGuardUnitTests(unittest.TestCase):
                 summary="test_turn_bounds permission-policy test fails when OPENCODE_CONFIG_CONTENT is ambient",
             )
         ]
-        self.assertNotIn("q6bbdb", real_matches)
-        self.assertNotIn("4bhxni", real_matches)
-        self.assertNotIn("1z58zm", real_matches)
+        self.assertNotIn("92zat-nen87", real_matches)
+        self.assertNotIn("11gus-hor31", real_matches)
+        self.assertNotIn("96how-tac48", real_matches)
 
 
 class BacklogDuplicateGuardCliIntegrationTests(unittest.TestCase):
@@ -301,7 +301,7 @@ class BacklogDuplicateGuardCliIntegrationTests(unittest.TestCase):
 
         # Populate with fixtures
         rb = RecordBuilder(self.repo)
-        for fid in ("4vn040", "mepbmp", "q6bbdb"):
+        for fid in ("83net-waz52", "93nam-yec71", "92zat-nen87"):
             rb.backlog(**_FIXTURE_SPEC_BY_ID[fid])
 
     def tearDown(self):
@@ -326,11 +326,11 @@ class BacklogDuplicateGuardCliIntegrationTests(unittest.TestCase):
 
         # Candidates reported with id and status
         self.assertIn("candidate duplicate(s) detected", stdout)
-        self.assertIn("4vn040 [graduated]", stdout)
-        self.assertIn("mepbmp [done]", stdout)
+        self.assertIn("83net-waz52 [graduated]", stdout)
+        self.assertIn("93nam-yec71 [done]", stdout)
 
         # Negative control not reported
-        self.assertNotIn("q6bbdb", stdout)
+        self.assertNotIn("92zat-nen87", stdout)
 
         # Stated limits and coverage quoted in output
         self.assertIn(
@@ -348,7 +348,7 @@ class BacklogDuplicateGuardCliIntegrationTests(unittest.TestCase):
 
         # File was created
         created = list((self.repo / ".aw/records/backlog/open").glob("*.backlog.md"))
-        # 1 existing open (q6bbdb) + 1 newly created = 2
+        # 1 existing open (92zat-nen87) + 1 newly created = 2
         self.assertEqual(len(created), 2)
 
     def test_run_new_no_candidates_states_silence_limits(self):

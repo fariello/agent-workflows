@@ -1,4 +1,4 @@
-"""Behavioral guard asserting agent_workflows.worktree_lease stays stdlib-only (IPD d8sc5n, backlog rdl9lh).
+"""Behavioral guard asserting agent_workflows.worktree_lease stays stdlib-only (IPD 67soc-mik48, backlog 89jaq-tus81).
 
 WHY THIS GUARD EXISTS.
 `worktree_lease` provides core worktree and leasing primitives. To keep import overhead low

@@ -22,7 +22,7 @@ This workflow shares these sibling policies:
 
 ## What is SHARED and must not be re-stated here
 
-The findings/verdict/record machinery is single-sourced ON PURPOSE (spec `6m4kow` Section 5). Read it
+The findings/verdict/record machinery is single-sourced ON PURPOSE (spec `52put-kuc22` Section 5). Read it
 from the shared authority rather than from a copy in this file, because a copy is the thing that
 drifts:
 
@@ -61,7 +61,7 @@ reviewer at a spec, which is why this workflow exists as its own body.
 
 ### (a) Do NOT record readiness on a spec
 
-`../plan-review/steps/s7-finalize.md`, "Record the review round" REQUIRES passing `--readiness` to `aw reviews record` for a plan, and its own text warns that downstream automation fails closed without a gate review event. A spec has no `readiness` field in its schema, `aw reviews record` refuses `--readiness` on a spec subject, and spec `25kzda` Section 3.3 stops a `reviewed` spec at an unconditional human approval gate EVEN UNDER `--full-auto`. So there is no automated readiness signal for a spec to record, and inventing one would create a machine signal that no consumer is permitted to act on.
+`../plan-review/steps/s7-finalize.md`, "Record the review round" REQUIRES passing `--readiness` to `aw reviews record` for a plan, and its own text warns that downstream automation fails closed without a gate review event. A spec has no `readiness` field in its schema, `aw reviews record` refuses `--readiness` on a spec subject, and spec `76hik-sih74` Section 3.3 stops a `reviewed` spec at an unconditional human approval gate EVEN UNDER `--full-auto`. So there is no automated readiness signal for a spec to record, and inventing one would create a machine signal that no consumer is permitted to act on.
 
 Your readiness judgement still belongs in the review: state it in the FINAL REPORT and in the review record's verdict. Never pass `--readiness` for a spec and never hand-write a legacy `- Readiness:` bullet.
 
@@ -73,7 +73,7 @@ Metadata and history for every spec live in `.aw/records/meta/<id6>.jsonl` (mirr
     aw specs set reviewed <id6> --message "<verdict>; <finding ids>"
     aw specs note <id6> --message "<annotation>"          # metadata-log note only, no status change
 
-The review-round recorder (`aw reviews record`, delivered by Order 13 / `cxxmyv`; available after `aw migrate metadata`) appends the `gate` review event per spec `4sd62s` 4.1a. The setter validates the transition, enforces the gate-review attestation (below), appends the transition event and updates the `status` front-matter mirror, and refuses byte-identically if the result would not conform. A text edit does none of that.
+The review-round recorder (`aw reviews record`, delivered by Order 13 / `45mih-hop53`; available after `aw migrate metadata`) appends the `gate` review event per spec `45xew-rij49` 4.1a. The setter validates the transition, enforces the gate-review attestation (below), appends the transition event and updates the `status` front-matter mirror, and refuses byte-identically if the result would not conform. A text edit does none of that.
 
 Note for agent callers: in `--agent` or `--json` mode, status setters refuse at exit 2 with
 `confirmation required` unless `--yes` is passed. Passing `--yes` confirms the mutation but creates
@@ -89,7 +89,7 @@ IPD-only. The subtle hazard is not that it would error: the preflight is GUARDED
 plan that is an agent-executable IPD", so handed a spec it would SKIP, and the gate would PASS BY NOT
 RUNNING. A skipped gate that looks like a passed one is worse than an absent gate.
 
-The spec equivalent, which `25kzda`'s own `SPEC-REVIEW-STRUCTURE` recovery command already names:
+The spec equivalent, which `76hik-sih74`'s own `SPEC-REVIEW-STRUCTURE` recovery command already names:
 
     aw specs check <spec-file>
 
@@ -107,12 +107,12 @@ Classify each candidate as:
 - `ELIGIBLE` - review it.
 - `NOT REVIEWED` - a candidate skipped, with the exact reason (missing, unreadable, malformed beyond
   review, not a specification, or a status for which review is not the next legal action per spec
-  `25kzda` Section 3.3). NOT REVIEWED never lists a spec that was never a candidate.
+  `76hik-sih74` Section 3.3). NOT REVIEWED never lists a spec that was never a candidate.
 
 REVIEW IS THE NEXT LEGAL ACTION at `to-review`, and at `draft` only when the draft is COMPLETE and was
-admitted (spec `25kzda` Sections 3.3 and 2.5a). A spec at `approved`, `implementing`, `implemented`,
+admitted (spec `76hik-sih74` Sections 3.3 and 2.5a). A spec at `approved`, `implementing`, `implemented`,
 `deferred`, `parked`, or `superseded` is NOT REVIEWED with that status as the reason. Re-reviewing a
-spec already at `reviewed` is legitimate ONLY when explicitly requested (`25kzda` 3.3's
+spec already at `reviewed` is legitimate ONLY when explicitly requested (`76hik-sih74` 3.3's
 `--action review` row); it appends a new round and KEEPS the status `reviewed`.
 
 ### 0.2 Discover controlling instructions
@@ -140,7 +140,7 @@ For each eligible spec:
      - Anchor resolves and only the line moved: no finding, or at most one LOW batched finding per spec noting the drift.
      - Anchor does not resolve anywhere, or resolves to something that contradicts the claim: a real evidence finding at the severity of the claim it supports.
      - Bare `path:line` with no anchor that no longer matches: search for the described construct before judging, and record which case applied.
-   - Costlier error: rejecting a citation the reviewer merely failed to re-locate is WORSE than under-reporting drift, because a review finding is durable and tracked while drift is not. Measured in this repository: backlog `88manw` recorded that plan `si24ia`'s review finding PR-305 rejected a correct spec section citation and substituted a wrong one, which subsequent readers propagated. The rule covers section or heading anchors in specs and docs, not only code symbols.
+   - Costlier error: rejecting a citation the reviewer merely failed to re-locate is WORSE than under-reporting drift, because a review finding is durable and tracked while drift is not. Measured in this repository: backlog `81qek-niz27` recorded that plan `61rem-zor80`'s review finding PR-305 rejected a correct spec section citation and substituted a wrong one, which subsequent readers propagated. The rule covers section or heading anchors in specs and docs, not only code symbols.
 5. Record missing, stale, contradictory, or inaccessible evidence.
 
 ### Structural preflight (before semantic review)
@@ -180,7 +180,7 @@ Write the findings to BOTH places:
 1. The findings table in the final report (below).
 2. A typed review record, `.aw/records/reviews/<...>.review.md`, using the same columns, with YAML
    front matter `subject: <spec-id6>` and `subject_type: spec` (plus optional `ref: <ref>` when the
-   subject has more than one review file) and the `<!-- aw-managed: review metadata lives in .aw/records/meta/<spec-id6>.jsonl; use aw show <spec-id6>; agents read .aw/AGENT_QUICKSTART.md -->` banner (spec `4sd62s` 4.1a).
+   subject has more than one review file) and the `<!-- aw-managed: review metadata lives in .aw/records/meta/<spec-id6>.jsonl; use aw show <spec-id6>; agents read .aw/AGENT_QUICKSTART.md -->` banner (spec `45xew-rij49` 4.1a).
 
 The record is what makes a severity readable by tooling, and for a spec it is now also the ATTESTATION
 that the review happened (see Step 4). Append a new `## Round <n>` for a re-review rather than editing
@@ -268,9 +268,9 @@ For each reviewed spec confirm:
 - No readiness value was recorded, no `status` mirror or metadata log was hand-edited, and `aw ipd lint` was never
   invoked against the spec.
 
-### Record the review round (delivered by Order 13 / `cxxmyv`)
+### Record the review round (delivered by Order 13 / `45mih-hop53`)
 
-Record the gate review round in the spec's metadata log (`.aw/records/meta/<spec-id6>.jsonl`, per spec `4sd62s` 4.1a) using `aw reviews record` (delivered by Order 13 / `cxxmyv`; available after `aw migrate metadata`) BEFORE calling `aw specs set reviewed`:
+Record the gate review round in the spec's metadata log (`.aw/records/meta/<spec-id6>.jsonl`, per spec `45xew-rij49` 4.1a) using `aw reviews record` (delivered by Order 13 / `45mih-hop53`; available after `aw migrate metadata`) BEFORE calling `aw specs set reviewed`:
 
     aw reviews record <spec-id6> --round <n> --kind gate --verdict "<verdict>" \
         [--reviewer "<agent/model>"] [--review-ref <ref>] [--findings-summary "<summary>"]
@@ -295,7 +295,7 @@ interactively so that Step 4's "Hardened-result commit" can commit the reviewed 
 
 WHAT THAT ATTESTATION DOES AND DOES NOT PROVE, stated plainly because overselling it is the failure
 mode: it proves a review OCCURRED and was RECORDED. It does not prove the reviewer noticed every flaw.
-Spec `25kzda` Section 6.1 already states this limit for plans and it holds identically here.
+Spec `76hik-sih74` Section 6.1 already states this limit for plans and it holds identically here.
 
 `reviewed` means the review occurred. It does NOT mean approved. Only a human may approve a spec, with
 `aw specs set approved <id6> --by-human`, and that gate is unconditional even under `--full-auto`.

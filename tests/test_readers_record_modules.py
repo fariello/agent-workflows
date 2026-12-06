@@ -1,4 +1,4 @@
-"""Behavioral pinning tests for record-module readers (IPDs kyl3m4 E-02, cb5eda E-01..E-03).
+"""Behavioral pinning tests for record-module readers (IPDs 77rat-mas57 E-02, 46vuy-hot73 E-01..E-03).
 
 Pins observable behavior of the plans, research, and prompts record modules before and after
 moving their metadata reads onto ``artifact_meta.query`` / ``artifact_meta.read_text``:
@@ -632,7 +632,7 @@ def test_plans_index_bare_tempdir_stays_scoped(tmp_path: Path) -> None:
 
 
 # --------------------------------------------------------------------------------------
-# Research and prompts record-module pinning tests (IPD cb5eda E-01, E-02, E-03)
+# Research and prompts record-module pinning tests (IPD 46vuy-hot73 E-01, E-02, E-03)
 # --------------------------------------------------------------------------------------
 
 

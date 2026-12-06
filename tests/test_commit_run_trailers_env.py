@@ -1,4 +1,4 @@
-"""Tests for AW_RUN_ID and AW_ITEM_ID6 environment variables in aw commit (IPD a6xbso).
+"""Tests for AW_RUN_ID and AW_ITEM_ID6 environment variables in aw commit (IPD 15goj-neb82).
 
 Covers:
 (1) Scratch-repo end to end with valid AW_RUN_ID and AW_ITEM_ID6.

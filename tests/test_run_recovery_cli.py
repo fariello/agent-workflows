@@ -1,5 +1,5 @@
 """Model-free deterministic tests for bounded retry/correction, resume/cancel/crash recovery, and
-the mutating `aw run` subcommands (awoptimize Order 07 `7yqm1v` E-01..E-04).
+the mutating `aw run` subcommands (awoptimize Order 07 `85dir-qop38` E-01..E-04).
 
 These tests are falsifiable: they assert DETECTION/REJECTION (raised typed exceptions, distinct
 nonzero exit codes, error output) and concrete durable effects on the append-only ledger, never that
@@ -31,7 +31,7 @@ asserted, because rewording a message is not a regression.
 A DOCUMENTED ASYMMETRY IS WIDENED HERE TRANSITIONALLY PENDING FUUW94: `runs show` historically reported
 ledger corruption with exit 2 while its siblings use `EXIT_CORRUPTED_LEDGER` (5). The two tampered rows
 in `TestLedgerResolutionAndWrongFormatVerdict.VERDICTS` accept either exit code transitionally pending
-`fuuw94`'s exit-code unification across run readers, and the payload assertions (`corrupted: true` and the
+`90ceh-zer47`'s exit-code unification across run readers, and the payload assertions (`corrupted: true` and the
 word `corruption` in prose) are what must not weaken.
 
 WHAT IS DELIBERATELY NOT TABULATED, so the next reader does not redo the analysis. `assertRaises`
@@ -442,7 +442,7 @@ class TestBoundedRetry(unittest.TestCase):
 
 
 # ==================================================================================================
-# runcodes Order 3 (`sq61qd`): spec 25kzda 2.1's 0..10 inclusive retry-budget range
+# runcodes Order 3 (`40wot-beh99`): spec 76hik-sih74 2.1's 0..10 inclusive retry-budget range
 # ==================================================================================================
 
 
@@ -475,7 +475,7 @@ class TestRetryBudgetRangeValidation(unittest.TestCase):
 
     #: (case, a probe taking the budget value and returning the accepted answer, why this row exists)
     #:
-    #: The THREE ENTRY POINTS ARE THE COLUMN, which is the whole point: spec 25kzda 2.1's range must
+    #: The THREE ENTRY POINTS ARE THE COLUMN, which is the whole point: spec 76hik-sih74 2.1's range must
     #: be enforced by ONE validator that all three route through, so the interesting property is that
     #: the same value gets the same answer everywhere. A per-function test cannot state that, and a
     #: per-function test is exactly how `plan_retry` came to be the only path with a bound.
@@ -487,7 +487,7 @@ class TestRetryBudgetRangeValidation(unittest.TestCase):
             "validate_retry_budget, the shared validator called with the VALUE ALONE",
             lambda eng, value: run_recovery.validate_retry_budget(value),
             "the bound lives in ONE validator taking just the value (no engine, no step id), which "
-            "is what makes it reachable from the `--retry-budget` flag layer (`uyeko5` E-04) where "
+            "is what makes it reachable from the `--retry-budget` flag layer (`59reh-rip26` E-04) where "
             "an operator value is validated at parse time and no engine or step exists yet",
         ),
         (
@@ -586,7 +586,7 @@ class TestRetryBudgetRangeValidation(unittest.TestCase):
             wrong,
             [],
             f"{len(wrong)} of {cells} (legal budget x entry point) cells answered wrongly. Spec "
-            "`25kzda` 2.1's range is enforced by ONE validator all three entry points route "
+            "`76hik-sih74` 2.1's range is enforced by ONE validator all three entry points route "
             "through, so read the grouping: an entire ENTRY POINT column failing means that path "
             "stopped delegating and grew a bound of its own (which is the state this table exists to "
             "prevent - `plan_retry` was once the only path with any bound at all); an entire VALUE "
@@ -1985,7 +1985,7 @@ class TestRunCliSubcommands(unittest.TestCase):
         )
 
     def test_reconstructed_workflow_from_ledger_sees_step_started(self) -> None:
-        """Ledger leaves run without --workflow recover step_started steps (3a3hh9 E-08)."""
+        """Ledger leaves run without --workflow recover step_started steps (64rak-ziv35 E-08)."""
         store = self._store()
         store.append(_run_record())
         store.append(
@@ -2091,7 +2091,7 @@ class TestRunCliSubcommands(unittest.TestCase):
     #: (read verb, expected exit code on a COMPLETE ledger, why this row exists)
     #:
     #: `status`, `next` and `resume` are READ verbs, so they live under `aw runs` after the
-    #: runnamecollapse `0soncw` split (`next`/`resume` only reconstruct state and report). The OUTPUT
+    #: runnamecollapse `74koy-sar61` split (`next`/`resume` only reconstruct state and report). The OUTPUT
     #: MODE is a column supplied by the loop (`--agent` one compact line, `--json` pretty
     #: multi-line), because the whole claim is that BOTH machine modes are consumable and carry the
     #: same verdict; a per-mode test would let one of them rot.
@@ -2331,7 +2331,7 @@ class TestRebuildableIndex(unittest.TestCase):
 
 
 class TestLedgerResolutionAndWrongFormatVerdict(unittest.TestCase):
-    """`e6b9kt`: the ledger must not claim `events.jsonl`, and wrong-format is not corruption.
+    """`60wix-gik63`: the ledger must not claim `events.jsonl`, and wrong-format is not corruption.
 
     Before this fix, `aw run show <any-real-run-id>` resolved to the driver's own `events.jsonl` and
     printed `ledger corruption detected` with eight RL-E010 findings about a perfectly healthy file.
@@ -2351,7 +2351,7 @@ class TestLedgerResolutionAndWrongFormatVerdict(unittest.TestCase):
             + "\n",
             encoding="utf-8",
         )
-        # THE `state.json` IS REQUIRED FOR THIS TO BE A DRIVER RUN AT ALL (`d91i3e` E-06), and this
+        # THE `state.json` IS REQUIRED FOR THIS TO BE A DRIVER RUN AT ALL (`72jeg-zot19` E-06), and this
         # fixture went without one until the driver-run signpost was added. The reason is not
         # cosmetic: `run_viewer.repair_run` refuses a directory that has no `state.json` with
         # `not a run directory` at exit 2, so the refusal's detector deliberately declines to suggest
@@ -2417,7 +2417,7 @@ class TestLedgerResolutionAndWrongFormatVerdict(unittest.TestCase):
             "run-id",
             "nothing",
             ("none",),
-            "e6b9kt, THE ORIGINAL BUG: a bare run id resolved to `events.jsonl`, a file the ledger "
+            "60wix-gik63, THE ORIGINAL BUG: a bare run id resolved to `events.jsonl`, a file the ledger "
             "does not own, and the caller then reported eight findings of corruption about a "
             "perfectly healthy log. Resolving to NOTHING is the correct answer, because there is "
             "no ledger here",
@@ -2449,7 +2449,7 @@ class TestLedgerResolutionAndWrongFormatVerdict(unittest.TestCase):
         Each of the three seeded a run directory, called `resolve_ledger_path` once, and asserted
         one thing about the result. The table beats the three because resolution is ONE lookup with
         a precedence order (an explicit path wins; otherwise a run id finds `ledger.jsonl` and
-        nothing else), and the bug it exists to prevent (e6b9kt) was that order picking up a file it
+        nothing else), and the bug it exists to prevent (60wix-gik63) was that order picking up a file it
         does not own. Seeing all three answers together is what shows whether the precedence moved
         or a single case broke.
         """
@@ -2494,7 +2494,7 @@ class TestLedgerResolutionAndWrongFormatVerdict(unittest.TestCase):
             "wrongly. One lookup with one precedence order produces all three answers, so several "
             "rows failing together means that order changed rather than three independent bugs. "
             "FIX: if the FIRST row now resolves to something, check WHAT it resolved to. Resolving "
-            "to `events.jsonl` is e6b9kt returning, and the caller will then report a healthy "
+            "to `events.jsonl` is 60wix-gik63 returning, and the caller will then report a healthy "
             "driver log as a corrupted ledger, which is the exact user-visible symptom this whole "
             "class was written for. If the POSITIVE row is the one failing, `aw runs show <run-id>` "
             f"can no longer find a real ledger at all.\n" + "\n".join(wrong),
@@ -2521,7 +2521,7 @@ class TestLedgerResolutionAndWrongFormatVerdict(unittest.TestCase):
                 ("itext-in", "not a run ledger"),
                 ("itext-not-in", "corrupt"),
             ),
-            "e6b9kt: a healthy `events.jsonl` is the WRONG FORMAT (7), not corruption (5). It must "
+            "60wix-gik63: a healthy `events.jsonl` is the WRONG FORMAT (7), not corruption (5). It must "
             "say `not a run ledger` and must NOT use the word corrupt at all, because telling a "
             "user their log is corrupted sends them hunting for tampering that never happened",
         ),
@@ -2579,7 +2579,7 @@ class TestLedgerResolutionAndWrongFormatVerdict(unittest.TestCase):
             (("itext-not-in", "corruption"),),
             "A THIRD DISTINCT VERDICT: nothing was found, so this is an invocation error (2), not "
             "wrong-format (7) and not corruption (5). Reporting corruption for a file that was "
-            "never even opened is the original e6b9kt symptom",
+            "never even opened is the original 60wix-gik63 symptom",
         ),
         # ---- ADVERSARIAL: real corruption must still be reported as corruption -----------------
         (
@@ -2594,8 +2594,8 @@ class TestLedgerResolutionAndWrongFormatVerdict(unittest.TestCase):
             "misdiagnosis would have silenced the one verdict that matters. MEASURED, NOT ASSUMED: "
             "`runs show` historically reported corruption with exit 2 (in `run_cli._run_show`) while "
             "`run finalize` uses EXIT_CORRUPTED_LEDGER (5) for the same condition. That asymmetry "
-            "is widened transitionally pending fuuw94 to accept either exit code; THIS row is the one to "
-            "update once fuuw94 unifies them, and the prose claim below it is what must not weaken",
+            "is widened transitionally pending 90ceh-zer47 to accept either exit code; THIS row is the one to "
+            "update once 90ceh-zer47 unifies them, and the prose claim below it is what must not weaken",
         ),
         (
             "show --agent on a tampered ledger",
@@ -2611,7 +2611,7 @@ class TestLedgerResolutionAndWrongFormatVerdict(unittest.TestCase):
             "asymmetry noted above: whatever the code, the payload must say `corrupted: true`. This "
             "is the exact mirror of the event-log row's `corrupted: false`, so the two rows "
             "together prove the flag is a real signal rather than a constant in either direction. "
-            "Accepting either exit code is transitional pending fuuw94",
+            "Accepting either exit code is transitional pending 90ceh-zer47",
         ),
         # ---- POSITIVE: a real, healthy ledger must pass all the same verbs ----------------------
         (
@@ -2730,11 +2730,11 @@ class TestLedgerResolutionAndWrongFormatVerdict(unittest.TestCase):
                 store.append(rec)
         return [str(ledger)]
 
-    # ---- the SIGNPOST on the not-found refusal (`d91i3e`) --------------------------------------
+    # ---- the SIGNPOST on the not-found refusal (`72jeg-zot19`) --------------------------------------
     #
     # These extend the class rather than starting a module because they assert about the SAME
     # refusal, on the SAME fixture, as the rows above: the not-found verdict (exit 2) that the
-    # `e6b9kt` rows already distinguish from the wrong-format verdict (exit 7). Keeping them here is
+    # `60wix-gik63` rows already distinguish from the wrong-format verdict (exit 7). Keeping them here is
     # what makes that fence visible, since the new text must NOT leak into the exit-7 class.
 
     #: Every leaf that emits the absent-ledger refusal, with the NOUN it lives under and whether it
@@ -2767,7 +2767,7 @@ class TestLedgerResolutionAndWrongFormatVerdict(unittest.TestCase):
             "a driver run the viewer's resolver can see, holding state.json and events.jsonl",
             "run_id",
             True,
-            "THE CASE THE WORK EXISTS FOR (backlog `sv8z1e`): an operator whose driver run crashed "
+            "THE CASE THE WORK EXISTS FOR (backlog `84xon-kev93`): an operator whose driver run crashed "
             "reaches for `aw runs resume <id>`, whose own --help promises exactly that situation, "
             "and was told only that a file was absent while the run sat plainly on disk. This row "
             "is what proves the dead end became a signpost",
@@ -2831,11 +2831,11 @@ class TestLedgerResolutionAndWrongFormatVerdict(unittest.TestCase):
                     f"{'offered' if expect_suggestion else 'absent'}"
                 )
             # The three honest clauses survive in EVERY row: the signpost is an addition, and a
-            # rewrite that dropped them would re-open `i1hlgx`.
+            # rewrite that dropped them would re-open `95ney-jux46`.
             for needle in ("ledger.jsonl", "no driver run writes one", "events.jsonl"):
                 if needle not in out:
                     problems.append(
-                        f"lost the {needle!r} clause from the `i1hlgx` wording"
+                        f"lost the {needle!r} clause from the `95ney-jux46` wording"
                     )
             if problems:
                 wrong.append(
@@ -2852,7 +2852,7 @@ class TestLedgerResolutionAndWrongFormatVerdict(unittest.TestCase):
             "targets repair itself refuses, which is the fail-open direction and the worse one. If "
             "only the POSITIVE row failed, the signpost is gone and an operator pointing a ledger "
             "reader at a crashed driver run is back to a message that names no action at all, which "
-            "is the defect backlog `sv8z1e` was filed for.\n" + "\n".join(wrong),
+            "is the defect backlog `84xon-kev93` was filed for.\n" + "\n".join(wrong),
         )
 
     def test_the_signpost_agrees_with_what_repair_actually_does(self) -> None:
@@ -3096,7 +3096,7 @@ class TestLedgerResolutionAndWrongFormatVerdict(unittest.TestCase):
     def test_classifying_a_target_never_hands_the_event_log_to_a_ledger_parser(
         self,
     ) -> None:
-        """The `e6b9kt` guarantee survives the detector: it may CLASSIFY, never parse (`d91i3e` E-05).
+        """The `60wix-gik63` guarantee survives the detector: it may CLASSIFY, never parse (`72jeg-zot19` E-05).
 
         Apart from the resolution table because the claim is about what the NEW code may not do. The
         detector reads a driver run directory on purpose, which is one short step from handing its
@@ -3107,7 +3107,7 @@ class TestLedgerResolutionAndWrongFormatVerdict(unittest.TestCase):
         self.assertIsNone(
             run_cli.resolve_ledger_path(self.run_id, self.tmp),
             "a bare run id must STILL resolve to no ledger even though a driver run is there; "
-            "resolving to `events.jsonl` is e6b9kt returning",
+            "resolving to `events.jsonl` is 60wix-gik63 returning",
         )
         rc, out = self._cli("runs", "show", self.run_id, "--dir", str(self.tmp))
         self.assertEqual(run_cli.EXIT_INVALID_INVOCATION, rc)
@@ -3118,7 +3118,7 @@ class TestLedgerResolutionAndWrongFormatVerdict(unittest.TestCase):
     ) -> None:
         """Driving a legal step sequence without an initial 'run' record refuses with RL-E041.
 
-        Decision record utb2qr: driver runs do not write a ledger.jsonl, and no code
+        Decision record 13sex-rej27: driver runs do not write a ledger.jsonl, and no code
         in the package creates a ledger without a 'kind': 'run' root record.
         Constructing a RunLedgerStore over a fresh path and driving RunEngine's legal
         release_step -> start_step -> record_step_attempt sequence raises SchemaInvalidRecordError

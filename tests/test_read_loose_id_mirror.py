@@ -1,4 +1,4 @@
-"""Behavioral tests for artifact_meta.read_loose_id on post-cutover mirrors (backlog 91eazx)."""
+"""Behavioral tests for artifact_meta.read_loose_id on post-cutover mirrors (backlog 15faf-maj47)."""
 
 from __future__ import annotations
 

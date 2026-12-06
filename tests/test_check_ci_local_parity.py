@@ -1,4 +1,4 @@
-"""Behavioral tests for CI vs local aw check invocation parity (IPD 96qxfz, backlog crk6wb).
+"""Behavioral tests for CI vs local aw check invocation parity (IPD 97feg-cih38, backlog 72fet-nuw82).
 
 CHARTER AND PURPOSE:
 Guards that a CI-shaped `aw check` invocation (cwd is the repository root, CI and GITHUB_ACTIONS

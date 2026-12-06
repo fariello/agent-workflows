@@ -1,6 +1,6 @@
-"""Tests for universal artifact group CLI support (IPD grouptypes-01, o2ygf3).
+"""Tests for universal artifact group CLI support (IPD grouptypes-01, 10wuh-beg11).
 
-Restored for backlog q86fxm (findings b1mx2w) from 19313eed^. All tests restored; retained in explicit-path tier.
+Restored for backlog 22xem-raq70 (findings 73zom-mat56) from 19313eed^. All tests restored; retained in explicit-path tier.
 """
 
 from __future__ import annotations
@@ -330,7 +330,7 @@ class TestArtifactGroup(unittest.TestCase):
 
 @pytest.mark.core
 class TestGroupNormalizedSelectors(unittest.TestCase):
-    """Covers mnlaoa E-08 / V-08 for aw group: -s/--sid/-d narrowing, --new-date, and --help."""
+    """Covers 13nor-yaz62 E-08 / V-08 for aw group: -s/--sid/-d narrowing, --new-date, and --help."""
 
     def test_group_help_lists_new_date_and_selector_date_distinctly(self) -> None:
         import argparse

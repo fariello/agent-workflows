@@ -1,10 +1,10 @@
-"""Tests for orchestrator review readiness with retired children (spec 25kzda 2.5d, IPD 2pv5xd).
+"""Tests for orchestrator review readiness with retired children (spec 76hik-sih74 2.5d, IPD 78deb-zef19).
 
 Validates:
 E-01: review_readiness() routes retired child in child table to CODE_CHILD_TERMINAL.
 E-02: CODE_CHILD_TERMINAL finding code, REMEDY_CHILD_TERMINAL remedy, human and agent renderings.
 E-03: Child retirement via aw set appends history to orchestrator, commits both, handles skip cases.
-E-04: Spec 25kzda Section 2.5d condition 2 amended and conforms.
+E-04: Spec 76hik-sih74 Section 2.5d condition 2 amended and conforms.
 E-05: Parity and behavioral test suite across modules.
 """
 

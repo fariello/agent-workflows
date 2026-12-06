@@ -234,16 +234,16 @@ Primary (packaged command):
 
 ```bash
 # Review a to-review plan:
-aw oc runipd 20260824-ipdrunner-01-pr2nd0-harden.ipd.md
+aw oc runipd 20260824-ipdrunner-01-20kok-nis49-harden.ipd.md
 
 # Review all to-review plans in a set using an existing session:
 aw oc runipd ipdrunner --session <session_id>
 
 # Execute an approved plan:
-aw oc runipd 5ahblp
+aw oc runipd 76fow-gej87
 
 # Execute multiple sets and plans in sequence:
-aw oc runipd v6zie5 unifyfileio ipdgates execset
+aw oc runipd 84qof-noy34 unifyfileio ipdgates execset
 
 # Inspect run status:
 aw oc runipd status --repo /path/to/repo <run-id>
@@ -486,7 +486,7 @@ python3 -m tools.regen_agents_block --dir /path/to/repo --check
 
 ### Purpose
 
-During Phase B of the metadata-store migration (spec `4sd62s`, section 6), test fixtures must be produced by one shared record builder so that switching the on-disk record format later requires changing only the builder. Manually editing hundreds of test modules is slow and error-prone. `tools/fixture_codemod.py` parses Python test modules with `ast`, locates string-literal sites matching the F-01 legacy metadata pattern (bullet fields such as `- Id:` and `- Status:`, `## Workflow history`, `aw-prompt` comments, and YAML research headers), classifies every site as either a planned rewrite or a refusal with a disposition (`hand` or `legacy-kept`), and rewrites planned sites in place without altering surrounding source bytes.
+During Phase B of the metadata-store migration (spec `45xew-rij49`, section 6), test fixtures must be produced by one shared record builder so that switching the on-disk record format later requires changing only the builder. Manually editing hundreds of test modules is slow and error-prone. `tools/fixture_codemod.py` parses Python test modules with `ast`, locates string-literal sites matching the F-01 legacy metadata pattern (bullet fields such as `- Id:` and `- Status:`, `## Workflow history`, `aw-prompt` comments, and YAML research headers), classifies every site as either a planned rewrite or a refusal with a disposition (`hand` or `legacy-kept`), and rewrites planned sites in place without altering surrounding source bytes.
 
 Deliberately invalid metadata values (for example `- Status: EXECUTED` or `- Priority: bogus`) are not refused. The tool routes them through `RecordBuilder`'s `raw_fields=` argument and classifies those rewrites as `invalid-input`.
 

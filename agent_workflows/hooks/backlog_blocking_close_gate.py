@@ -1,10 +1,10 @@
 """Local pre-commit gate: refuse committing a release-blocking backlog item closed to `done`
-without a preserved-or-satisfied gate (bklggrad f1dhht; child 03 of the close-legitimacy Set).
+without a preserved-or-satisfied gate (bklggrad 98jiv-doc30; child 03 of the close-legitimacy Set).
 
 The child-02 setter gate (`aw backlog set done`, backlog.run_set -> check_engine.evaluate_blocking_close)
 refuses an illegitimate blocking close. But that gate can be BYPASSED by hand-editing a backlog file
 (flip `- Status: done`, move it into `done/`) and committing directly, which silently drops a release
-gate - exactly the hand-edit bypass the findings doc (bu9yij, section 7.7) says a local pre-commit hook
+gate - exactly the hand-edit bypass the findings doc (12res-cap84, section 7.7) says a local pre-commit hook
 should catch. This hook is that bypass-catcher.
 
 It inspects the STAGED change and, for each backlog item newly showing `- Status: done` (or moved into
@@ -20,7 +20,7 @@ Commit-time legitimacy is reconstructed from PERSISTED state only (the predicate
 same `Blocks-Release` must exist and every `From-Backlog` carrier, gated or not, must be executed or implemented) and DE-GATED (`Blocks-Release` absent from the
 staged item) are decidable from the staged tree. A transient `--evidence` CLI arg is NOT visible to the
 hook, but the setter now durably persists the citation as the `close_evidence` field (gateatrest
-f7igdu, via the `artifact_meta.append` log writer), so the SATISFIED path IS
+18goy-qaq98, via the `artifact_meta.append` log writer), so the SATISFIED path IS
 honored from persisted state.
 
 Honest limits (never oversold): git hooks are LOCAL, not cloned by default, and skippable with

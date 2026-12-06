@@ -1,0 +1,18 @@
+---
+id: 31hak-woc41
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/31hak-woc41.jsonl; use `aw show 31hak-woc41`; agents read .aw/AGENT_QUICKSTART.md -->
+> Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
+
+Found during IPD 55div-hav77 execution (run run-20261129T001843Z-282884) while verifying aw check release-gates --json against an unmigrated schema-1 repository in the metastore cutover code patch.
+
+Observed: All four sub-checks called by agent_workflows/check_engine.py::check_release_gates (releases.check_blocks_release, releases.check_from_backlog, check_release_gate_consistency, and check_live_bug_gate) raise MetadataSchemaError on an unmigrated schema-1 repository, yet check_release_gates returns an empty list and aw check release-gates exits 0 with status conforms.
+
+Cause: agent_workflows/check_engine.py::check_release_gates wraps each of its four sub-check calls in a bare except Exception: pass block, catching and discarding MetadataSchemaError instead of letting it propagate per spec 45xew-rij49 AC-11.
+
+Fix: Re-raise agent_workflows.migrations.chain.MetadataSchemaError before except Exception: pass in all four try blocks inside agent_workflows/check_engine.py::check_release_gates (in .aw/system/cutover/metastore-code.cutover.patch), and add an unmocked behavioral test verifying that aw check release-gates --json on an unmigrated schema-1 repository exits 2 with status cannot-run and next action aw migrate metadata.
+
+## Summary
+
+Propagate MetadataSchemaError from agent_workflows/check_engine.py::check_release_gates instead of swallowing it

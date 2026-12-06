@@ -6,7 +6,7 @@ Named with the uniform artifact grammar `YYYYMMDD-<setid>-NN-<id6>-<slug>.walkth
 
 ## Creating a walkthrough
 
-Create a walkthrough with the tooled command rather than hand-authoring the file or its metadata log (delivered by Order 13 / `cxxmyv`; available after `aw migrate metadata`):
+Create a walkthrough with the tooled command rather than hand-authoring the file or its metadata log (delivered by Order 13 / `45mih-hop53`; available after `aw migrate metadata`):
 
 ```sh
 aw walkthrough new --set <set> --order <nn> --target <id6> --slug <slug> [--summary "<one-line summary>"]
@@ -18,9 +18,9 @@ aw walkthrough new --set <set> --order <nn> --target <id6> --slug <slug> [--summ
 - `--slug <slug>`: lowercase kebab-case filename slug.
 - `--summary "<text>"`: optional one-line short description (at most 300 characters).
 
-The command writes the walkthrough file with a one-key `id` front-matter mirror (walkthroughs carry no lifecycle status, per spec `4sd62s` 4.1) and initializes `.aw/records/meta/<id6>.jsonl`. Inspect walkthrough metadata and history with `aw show <id6>` and `aw show <id6> --history`, update its short description with `aw describe <id6> --summary "<text>" --apply`, and check or repair mirror alignment with `aw check meta` and `aw meta repair <id6>`; never hand-edit `.aw/records/meta/<id6>.jsonl` or the front-matter mirror.
+The command writes the walkthrough file with a one-key `id` front-matter mirror (walkthroughs carry no lifecycle status, per spec `45xew-rij49` 4.1) and initializes `.aw/records/meta/<id6>.jsonl`. Inspect walkthrough metadata and history with `aw show <id6>` and `aw show <id6> --history`, update its short description with `aw describe <id6> --summary "<text>" --apply`, and check or repair mirror alignment with `aw check meta` and `aw meta repair <id6>`; never hand-edit `.aw/records/meta/<id6>.jsonl` or the front-matter mirror.
 
-SETID LENGTH IS BOUNDED (catalog invariant I-17, spec `2lcqno` N8). A setid of 14 characters or
+SETID LENGTH IS BOUNDED (catalog invariant I-17, spec `53kus-woy60` N8). A setid of 14 characters or
 fewer is strongly preferred, a setid over 14 characters is a WARNING, and a setid over 24 characters
 is REFUSED: the `--set`-taking verbs (`aw ipd scaffold`, `aw backlog new`, `aw research new`,
 `aw group`) reject an over-length value, and `aw check` reports `check.setid-length-warn` /
@@ -30,7 +30,7 @@ boundary keeps its long setid while a NEW artifact is judged. The intended conse
 artifact may NOT join an existing long-setid topic after the cutover; regroup the topic under a
 shorter setid instead.
 
-A walkthrough clusters under a Set via `--set` on `aw walkthrough new` (or `aw group`). Sharing a setid is not a collision because a setid is a shared cross-type topic label (DECISIONS D153 / spec `2lcqno` N1), so a walkthrough and a plan on the same topic legitimately share the token.
+A walkthrough clusters under a Set via `--set` on `aw walkthrough new` (or `aw group`). Sharing a setid is not a collision because a setid is a shared cross-type topic label (DECISIONS D153 / spec `53kus-woy60` N1), so a walkthrough and a plan on the same topic legitimately share the token.
 
 
 Walkthroughs are OPTIONAL and are not expected per executed plan. Most executed plans do not have one, and that is fine: the authoritative evidence that a plan was implemented and validated lives in the plan's own verification items (with pasted runner output), the run ledger, and the commit history, not here. Write a walkthrough only when a narrative of what actually happened during an execution adds material value beyond those records (for example, notable deviations from the plan, surprises, or a sequence worth preserving for handoff). Do not create one by default.
@@ -47,7 +47,7 @@ Consequently, `Carrier-Evidence` explicitly refuses paths under the walkthroughs
 
 Walkthroughs remain excluded from `aw attention` (`tracked=False`).
 
-The implemented attention spec (`20260808-9143a1-01`) Phase 3 requires four criteria for admission into the tracked attention view:
+The implemented attention spec (`20260808-73wub-pof77-01`) Phase 3 requires four criteria for admission into the tracked attention view:
 1. A real owner verb
 2. A closed native status contract
 3. A history contract
@@ -55,7 +55,7 @@ The implemented attention spec (`20260808-9143a1-01`) Phase 3 requires four crit
 
 The walkthroughs tree failed three measured criteria in that historical pre-cutover evaluation (and deliberately remains status-less after the metadata cutover, even though `aw walkthrough new` now owns creation and `.aw/records/meta/<id6>.jsonl` stores walkthrough metadata):
 - Historical pre-cutover measurement (no owner verb): at the time of the Phase 3 check, no `aw walkthroughs` command existed to own writes or lifecycle transitions (`aw walkthrough new` now owns creation, with no lifecycle transition verbs).
-- No closed native status contract: in the pre-cutover measurement, 22 of 25 files carried no quoted legacy `- Status:` line at all, while 3 files carried unparseable prose or quoted transcripts (`IN PROGRESS - Stage 1...`, `PROPOSAL for maintainer review...`, and a quoted `approved <- unchanged`). Under spec `4sd62s` 4.1, walkthroughs carry no `status` field in front matter or in their event log.
+- No closed native status contract: in the pre-cutover measurement, 22 of 25 files carried no quoted legacy `- Status:` line at all, while 3 files carried unparseable prose or quoted transcripts (`IN PROGRESS - Stage 1...`, `PROPOSAL for maintainer review...`, and a quoted `approved <- unchanged`). Under spec `45xew-rij49` 4.1, walkthroughs carry no `status` field in front matter or in their event log.
 - No lifecycle history contract: in the pre-cutover measurement, 1 of 25 files carried a quoted legacy `## Workflow history` heading. Post-cutover walkthrough logs record creation, `set`/`unset`, `note`, and `rename` events, never `transition` events.
 
 The fourth criterion (an exhaustive mapping) fails as a direct consequence of having no closed native status contract to map over.

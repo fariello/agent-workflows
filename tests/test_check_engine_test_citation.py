@@ -1,4 +1,4 @@
-"""Tests for check.test-citation-dangling rule in check_engine (IPD h65phz).
+"""Tests for check.test-citation-dangling rule in check_engine (IPD 96ves-yur18).
 
 Verifies:
 1. A spec whose normative body cites a nonexistent `tests/test_*.py` FIRES

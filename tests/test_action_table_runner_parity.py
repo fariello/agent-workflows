@@ -1,6 +1,6 @@
 """Tests for runner action derivation parity with run_selection_policy action table.
 
-Covers artdispatch 7icz68 E-09 and E-10 (spec z7nbn1 1.2, 2.2, 5.6).
+Covers artdispatch 66cad-wek13 E-09 and E-10 (spec 52zoy-zeg35 1.2, 2.2, 5.6).
 BEHAVIORAL ONLY: no inspect.getsource, no read_text of files under agent_workflows/, no AST.
 Reading the run's own state.json is the required mechanism.
 """
@@ -242,7 +242,7 @@ class TestActionTableRunnerParity(unittest.TestCase):
     """Behavioral equality tests proving runner action derivation equals the action table."""
 
     def test_executed_maps_to_skip_on_both_hosts(self):
-        """Spec z7nbn1 5.6: A queue built over an executed plan carries action: skip on both hosts."""
+        """Spec 52zoy-zeg35 5.6: A queue built over an executed plan carries action: skip on both hosts."""
         for label, mod in _HOSTS:
             with self.subTest(host=label):
                 with tempfile.TemporaryDirectory() as td:
@@ -464,7 +464,7 @@ class TestActionTableRunnerParity(unittest.TestCase):
 
 
 class TestConsumerCases(unittest.TestCase):
-    """Four consumer cases identified during review (artdispatch 7icz68 E-10)."""
+    """Four consumer cases identified during review (artdispatch 66cad-wek13 E-10)."""
 
     def test_consumer_exit_code(self):
         """(a) EXIT CODE: A run whose only non-success entry is a skip exits 0;

@@ -1,4 +1,4 @@
-"""Core behavioral tests for post-cutover graduation gates and chain exclusions (xa8mfp)."""
+"""Core behavioral tests for post-cutover graduation gates and chain exclusions (44paw-num98)."""
 
 from __future__ import annotations
 

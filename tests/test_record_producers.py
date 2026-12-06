@@ -1,6 +1,6 @@
 """Unit tests for the record/state class consolidation onto the layout model.
 
-Spec `kw5y2s` Section 5.1 items 2 and 4; Set `wslayout` Order 03 (`rodj06`).
+Spec `69pev-qin86` Section 5.1 items 2 and 4; Set `wslayout` Order 03 (`83doy-ziw59`).
 
 WHAT THIS FILE FENCES, and why each fence is here rather than assumed. Order 03 replaced three
 hand-written enums and four hand-written subpath maps in `agent_workflows/record_producers.py` with
@@ -671,7 +671,7 @@ class RoutingResolutionTests(unittest.TestCase):
         self._prev_aw_home = os.environ.get("AW_HOME")
         os.environ["AW_HOME"] = self.aw_home
         register_or_update_project(
-            self.target_repo, self.aw_home, project_id="myrepo-rodj06"
+            self.target_repo, self.aw_home, project_id="myrepo-83doy-ziw59"
         )
 
         config_dir = Path(self.target_repo) / ".aw" / "config"
@@ -974,7 +974,7 @@ class WriteGuardTests(unittest.TestCase):
         self._prev_aw_home = os.environ.get("AW_HOME")
         os.environ["AW_HOME"] = self.aw_home
         register_or_update_project(
-            self.target_repo, self.aw_home, project_id="myrepo-rodj06-guard"
+            self.target_repo, self.aw_home, project_id="myrepo-83doy-ziw59-guard"
         )
         config_dir = Path(self.target_repo) / ".aw" / "config"
         config_dir.mkdir(parents=True, exist_ok=True)

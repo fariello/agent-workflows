@@ -1,6 +1,6 @@
 """Tests for the static typecheck gate configuration and F-06 defect fix.
 
-Plan m7fllj E-04 / E-05.
+Plan 44xas-how77 E-04 / E-05.
 """
 
 from __future__ import annotations

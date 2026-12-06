@@ -1,4 +1,4 @@
-"""Cross-reader parity tests for Antigravity FAILED step state (u3enlv).
+"""Cross-reader parity tests for Antigravity FAILED step state (64vuq-vid36).
 
 Drives the real readers (no mocks):
 1. agy_runipd.render_agy_event

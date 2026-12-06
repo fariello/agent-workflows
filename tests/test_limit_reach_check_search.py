@@ -1,6 +1,6 @@
 """Behavioral tests for --limit token-control and search hit payload on aw check and aw search.
 
-IPD 2zvxhx (limitreach-01).
+IPD 77vef-xuk23 (limitreach-01).
 
 Drives a fixture repository through `cli.main` with `--dir <fixture>`, asserting:
 - Agent assertion (1): check with no --limit carries every fixture finding, while --limit bounds diagnostics.

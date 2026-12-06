@@ -1,4 +1,4 @@
-"""Behavioral tests for shared temp git repository template helper (IPD 83nnyn E-09).
+"""Behavioral tests for shared temp git repository template helper (IPD 73mux-bor41 E-09).
 
 Tests:
 1. Two copies are independent (file written/committed in one is absent from other and template).

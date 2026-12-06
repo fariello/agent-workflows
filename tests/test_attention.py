@@ -227,7 +227,7 @@ class ScanTests(unittest.TestCase):
 
 
 class StaleResearchReclassifyTests(unittest.TestCase):
-    """IPD h40usm E-02: attention no longer files finished/cited intake research under `ready`."""
+    """IPD 80tig-rad41 E-02: attention no longer files finished/cited intake research under `ready`."""
 
     def test_stale_research_reclassification_and_class_of(self):
         with tempfile.TemporaryDirectory() as d:
@@ -369,7 +369,7 @@ class StaleResearchReclassifyTests(unittest.TestCase):
             self.assertEqual(A.class_of("research", "archive"), "parked")
 
     def test_prompt_pipeline_position_reclassification_and_shelf_precedence(self):
-        """IPD 5e3nj2 E-08: unrun statusless -> READY, partial statusless -> ACTIVE, archive in partial set -> PARKED."""
+        """IPD 62pin-xan53 E-08: unrun statusless -> READY, partial statusless -> ACTIVE, archive in partial set -> PARKED."""
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             builder = RecordBuilder(root)
@@ -696,8 +696,8 @@ class AttentionTableFormattingAndSortingTests(unittest.TestCase):
     def test_table_formatting_and_sorting(self):
         items = [
             att.Item(
-                "c4gd2h",
-                ".aw/records/specs/20260829-c4gd2h-01-c4gd2h.spec.md",
+                "62zek-fof27",
+                ".aw/records/specs/20260829-62zek-fof27-01-62zek-fof27.spec.md",
                 "specs",
                 "implementing",
                 A.ACTIVE,
@@ -706,8 +706,8 @@ class AttentionTableFormattingAndSortingTests(unittest.TestCase):
                 blocks_release="2.0.0",
             ),
             att.Item(
-                "p0l1to",
-                ".aw/records/plans/pending/20260829-runprofile-02-p0l1to.ipd.md",
+                "83goj-huj21",
+                ".aw/records/plans/pending/20260829-runprofile-02-83goj-huj21.ipd.md",
                 "plans",
                 "reviewed",
                 A.READY,
@@ -715,8 +715,8 @@ class AttentionTableFormattingAndSortingTests(unittest.TestCase):
                 None,
             ),
             att.Item(
-                "cnwy8g",
-                ".aw/records/backlog/open/20260903-runnerlayer-01-cnwy8g.backlog.md",
+                "34saw-rug18",
+                ".aw/records/backlog/open/20260903-runnerlayer-01-34saw-rug18.backlog.md",
                 "backlog",
                 "open",
                 A.READY,
@@ -726,8 +726,8 @@ class AttentionTableFormattingAndSortingTests(unittest.TestCase):
                 blocks_release="2.0.0",
             ),
             att.Item(
-                "d07nz2",
-                ".aw/records/backlog/open/20260904-rununbound-01-d07nz2.backlog.md",
+                "17jif-paj90",
+                ".aw/records/backlog/open/20260904-rununbound-01-17jif-paj90.backlog.md",
                 "backlog",
                 "open",
                 A.READY,
@@ -737,8 +737,8 @@ class AttentionTableFormattingAndSortingTests(unittest.TestCase):
                 blocks_release="2.0.0",
             ),
             att.Item(
-                "5e4sb6",
-                ".aw/records/plans/pending/20260829-rununify-00-5e4sb6.ipd.md",
+                "25fuk-xir76",
+                ".aw/records/plans/pending/20260829-rununify-00-25fuk-xir76.ipd.md",
                 "plans",
                 "approved",
                 A.READY,
@@ -747,8 +747,8 @@ class AttentionTableFormattingAndSortingTests(unittest.TestCase):
                 blocks_release="2.0.0",
             ),
             att.Item(
-                "wlxkoz",
-                ".aw/records/plans/pending/20260830-runcodes-01-wlxkoz.ipd.md",
+                "68nec-ber27",
+                ".aw/records/plans/pending/20260830-runcodes-01-68nec-ber27.ipd.md",
                 "plans",
                 "reviewed",
                 A.READY,
@@ -758,8 +758,8 @@ class AttentionTableFormattingAndSortingTests(unittest.TestCase):
                 readiness="go-pending-approval",
             ),
             att.Item(
-                "76gsmv",
-                ".aw/records/plans/pending/20260904-revsweep-01-76gsmv.ipd.md",
+                "91kat-jer88",
+                ".aw/records/plans/pending/20260904-revsweep-01-91kat-jer88.ipd.md",
                 "plans",
                 "to-review",
                 A.READY,
@@ -793,31 +793,31 @@ class AttentionTableFormattingAndSortingTests(unittest.TestCase):
         )
         self.assertEqual(
             lines[1],
-            "◕ open     backlog   2.0.0 medium   -           -    -     - 20260903 runnerlayer 01 cnwy8g -",
+            "◕ open     backlog   2.0.0 medium   -           -    -     - 20260903 runnerlayer 01 34saw-rug18 -",
         )
         self.assertEqual(
             lines[2],
-            "◕ open     backlog   2.0.0 medium   -           -    -     - 20260904 rununbound  01 d07nz2 -",
+            "◕ open     backlog   2.0.0 medium   -           -    -     - 20260904 rununbound  01 17jif-paj90 -",
         )
         self.assertEqual(
             lines[3],
-            "◑ reviewed plan          - -        -           -    -     - 20260829 runprofile  02 p0l1to -",
+            "◑ reviewed plan          - -        -           -    -     - 20260829 runprofile  02 83goj-huj21 -",
         )
         self.assertEqual(
             lines[4],
-            "◕ approved plan      2.0.0 -        -           -    -     - 20260829 rununify    00 5e4sb6 -",
+            "◕ approved plan      2.0.0 -        -           -    -     - 20260829 rununify    00 25fuk-xir76 -",
         )
         self.assertEqual(
             lines[5],
-            "◑ reviewed plan      2.0.0 -        go-pend?    -    -     - 20260830 runcodes    01 wlxkoz -",
+            "◑ reviewed plan      2.0.0 -        go-pend?    -    -     - 20260830 runcodes    01 68nec-ber27 -",
         )
         self.assertEqual(
             lines[6],
-            "◔ to-revie plan      2.0.0 -        -           -    -     - 20260904 revsweep    01 76gsmv -",
+            "◔ to-revie plan      2.0.0 -        -           -    -     - 20260904 revsweep    01 91kat-jer88 -",
         )
         self.assertEqual(
             lines[7],
-            "▶ implmntg spec      2.0.0 -        -           -    -     - 20260829 c4gd2h      01 c4gd2h -",
+            "▶ implmntg spec      2.0.0 -        -           -    -     - 20260829 62zek-fof27      01 62zek-fof27 -",
         )
         self.assertEqual(
             lines[8],
@@ -952,8 +952,8 @@ class AttentionTableFormattingAndSortingTests(unittest.TestCase):
         # Numbered items sort by N before ID6
         items_num = [
             att.Item(
-                "u23gbn",
-                ".aw/records/plans/pending/20260913-dirtygates-04-u23gbn.ipd.md",
+                "64yor-yes38",
+                ".aw/records/plans/pending/20260913-dirtygates-04-64yor-yes38.ipd.md",
                 "plans",
                 "reviewed",
                 A.READY,
@@ -962,8 +962,8 @@ class AttentionTableFormattingAndSortingTests(unittest.TestCase):
                 priority="medium",
             ),
             att.Item(
-                "8lfoum",
-                ".aw/records/plans/pending/20260913-dirtygates-00-8lfoum.ipd.md",
+                "22quq-giw62",
+                ".aw/records/plans/pending/20260913-dirtygates-00-22quq-giw62.ipd.md",
                 "plans",
                 "reviewed",
                 A.READY,
@@ -972,8 +972,8 @@ class AttentionTableFormattingAndSortingTests(unittest.TestCase):
                 priority="high",
             ),
             att.Item(
-                "4xt6u4",
-                ".aw/records/plans/pending/20260913-dirtygates-06-4xt6u4.ipd.md",
+                "34roz-bib41",
+                ".aw/records/plans/pending/20260913-dirtygates-06-34roz-bib41.ipd.md",
                 "plans",
                 "to-review",
                 A.READY,
@@ -982,8 +982,8 @@ class AttentionTableFormattingAndSortingTests(unittest.TestCase):
                 priority="medium",
             ),
             att.Item(
-                "d7qoxv",
-                ".aw/records/plans/pending/20260913-dirtygates-01-d7qoxv.ipd.md",
+                "37god-baq45",
+                ".aw/records/plans/pending/20260913-dirtygates-01-37god-baq45.ipd.md",
                 "plans",
                 "reviewed",
                 A.READY,
@@ -1000,10 +1000,10 @@ class AttentionTableFormattingAndSortingTests(unittest.TestCase):
         self.assertEqual(lines_num[1].split()[-3], "01")
         self.assertEqual(lines_num[2].split()[-3], "04")
         self.assertEqual(lines_num[3].split()[-3], "06")
-        self.assertEqual(lines_num[0].split()[-2], "8lfoum")
-        self.assertEqual(lines_num[1].split()[-2], "d7qoxv")
-        self.assertEqual(lines_num[2].split()[-2], "u23gbn")
-        self.assertEqual(lines_num[3].split()[-2], "4xt6u4")
+        self.assertEqual(lines_num[0].split()[-2], "22quq-giw62")
+        self.assertEqual(lines_num[1].split()[-2], "37god-baq45")
+        self.assertEqual(lines_num[2].split()[-2], "64yor-yes38")
+        self.assertEqual(lines_num[3].split()[-2], "34roz-bib41")
 
 
 class AttentionFilteringTests(unittest.TestCase):
@@ -1401,13 +1401,14 @@ class ExecValidAndDepsColumnsTests(unittest.TestCase):
             None,
             None,
             item_dependencies=(
-                "executed:29wvmj",
-                "exists:spec:6sb3yu",
-                "state:ipd:reviewed:rl67b0",
+                "executed:78yow-woc65",
+                "exists:spec:56pah-vup83",
+                "state:ipd:reviewed:44wux-qiz50",
             ),
         )
         self.assertEqual(
-            att._extract_dependency_id6s(it1), ["29wvmj", "6sb3yu", "rl67b0"]
+            att._extract_dependency_id6s(it1),
+            ["78yow-woc65", "56pah-vup83", "44wux-qiz50"],
         )
 
         it2 = att.Item(
@@ -1416,10 +1417,10 @@ class ExecValidAndDepsColumnsTests(unittest.TestCase):
             "backlog",
             "blocked",
             A.BLOCKED,
-            {"kind": "artifact", "ref": "rnl3b7"},
+            {"kind": "artifact", "ref": "86fok-het89"},
             None,
         )
-        self.assertEqual(att._extract_dependency_id6s(it2), ["rnl3b7"])
+        self.assertEqual(att._extract_dependency_id6s(it2), ["86fok-het89"])
 
         it3 = att.Item(
             "b2",
@@ -1429,11 +1430,11 @@ class ExecValidAndDepsColumnsTests(unittest.TestCase):
             A.BLOCKED,
             {
                 "kind": "artifact",
-                "ref": ".aw/records/research/20260905-awmetastore-00-27rjro-where.md",
+                "ref": ".aw/records/research/20260905-awmetastore-00-81guv-kiq29-where.md",
             },
             None,
         )
-        self.assertEqual(att._extract_dependency_id6s(it3), ["27rjro"])
+        self.assertEqual(att._extract_dependency_id6s(it3), ["81guv-kiq29"])
 
         it4 = att.Item(
             "s1",
@@ -1480,7 +1481,7 @@ class ExecValidAndDepsColumnsTests(unittest.TestCase):
             None,
             exec_progress=(1, 2),
             valid_progress=(0, 2),
-            item_dependencies=("executed:29wvmj", "executed:51vw4y"),
+            item_dependencies=("executed:78yow-woc65", "executed:23cok-mih99"),
         )
         it_full = att.Item(
             "p3",
@@ -1492,11 +1493,11 @@ class ExecValidAndDepsColumnsTests(unittest.TestCase):
             None,
             exec_progress=(2, 2),
             valid_progress=(2, 2),
-            item_dependencies=("executed:6sb3yu",),
+            item_dependencies=("executed:56pah-vup83",),
         )
         dep_exec = att.Item(
-            "29wvmj",
-            ".aw/records/plans/executed/20260906-integpath-01-29wvmj.ipd.md",
+            "78yow-woc65",
+            ".aw/records/plans/executed/20260906-integpath-01-78yow-woc65.ipd.md",
             "plans",
             "executed",
             A.DONE,
@@ -1504,8 +1505,8 @@ class ExecValidAndDepsColumnsTests(unittest.TestCase):
             None,
         )
         dep_appr = att.Item(
-            "51vw4y",
-            ".aw/records/plans/pending/20260906-integpath-02-51vw4y.ipd.md",
+            "23cok-mih99",
+            ".aw/records/plans/pending/20260906-integpath-02-23cok-mih99.ipd.md",
             "plans",
             "approved",
             A.READY,
@@ -1513,8 +1514,8 @@ class ExecValidAndDepsColumnsTests(unittest.TestCase):
             None,
         )
         dep_draft = att.Item(
-            "6sb3yu",
-            ".aw/records/plans/pending/20260906-integpath-03-6sb3yu.ipd.md",
+            "56pah-vup83",
+            ".aw/records/plans/pending/20260906-integpath-03-56pah-vup83.ipd.md",
             "plans",
             "to-review",
             A.READY,
@@ -1552,9 +1553,9 @@ class ExecValidAndDepsColumnsTests(unittest.TestCase):
         self.assertIn(" 0/2   0/2 -        p1", lines[1])
         self.assertTrue(lines[1].endswith("-"))
         self.assertIn(" 1/2   0/2 -        p2", lines[2])
-        self.assertTrue(lines[2].endswith("29wvmj, 51vw4y"))
+        self.assertTrue(lines[2].endswith("78yow-woc65, 23cok-mih99"))
         self.assertIn(" 2/2   2/2 -        p3", lines[3])
-        self.assertTrue(lines[3].endswith("6sb3yu"))
+        self.assertTrue(lines[3].endswith("56pah-vup83"))
 
         colored = att.render_table(
             items, [], show_all=True, term=att.T.Term(color=True), id_map=id_map
@@ -2052,7 +2053,7 @@ class ExecValidAndDepsColumnsTests(unittest.TestCase):
 
 
 # --------------------------------------------------------------------------------------------------
-# lanestrand-01 (`pr5b0t`) E-07: the view reports stranded lanes and `--check` fails closed on them
+# lanestrand-01 (`28har-haj56`) E-07: the view reports stranded lanes and `--check` fails closed on them
 # --------------------------------------------------------------------------------------------------
 
 
@@ -2581,7 +2582,7 @@ class SharedLifecycleResolverTests(unittest.TestCase):
 
 
 # ======================================================================================
-# attcor `rkn8ya`: the attention-view correctness and drift-audit fixes.
+# attcor `83tuz-din21`: the attention-view correctness and drift-audit fixes.
 #
 # One class per execution item, so a failure names the fix it belongs to. Each class states the
 # DEFECT it pins, because several of these conditions are invisible on the live repository tree and a
@@ -3010,7 +3011,7 @@ class NameGrammarAgreesWithTheNamingAuthorityTests(unittest.TestCase):
 
         self.assertEqual(
             att._name_grammar_fields(
-                ".aw/records/plans/pending/20260917-gate-contract-01-dcri4s-some-slug.ipd.md"
+                ".aw/records/plans/pending/20260917-gate-contract-01-66kib-qek79-some-slug.ipd.md"
             ),
             ("gate-contract", 1),
         )
@@ -3029,7 +3030,7 @@ class NameGrammarAgreesWithTheNamingAuthorityTests(unittest.TestCase):
         )
         self.assertEqual(
             att._name_grammar_fields(
-                ".aw/records/research/20260826-awclia-03-3uh9j3-aw-cli-naming-ia.gemini31pro.research-report.md"
+                ".aw/records/research/20260826-awclia-03-55has-nik40-aw-cli-naming-ia.gemini31pro.research-report.md"
             ),
             ("awclia", 3),
         )
@@ -3222,7 +3223,7 @@ class NoProjectAgentEnvelopeTests(unittest.TestCase):
         self.assertNotIn("/home/", out_j)
 
         rc_h, out_h, err_h, _ = self._run_from_nowhere()
-        # Human exit 3 was retired to 2 by backlog c6vs7y (IPD rwvzqm); full matrix owned by
+        # Human exit 3 was retired to 2 by backlog 79cen-yus24 (IPD 68nix-tir73); full matrix owned by
         # tests/test_no_project_exit_is_cannot_run.py.
         self.assertEqual(rc_h, 2)
         self.assertEqual(out_h, "")
@@ -3458,7 +3459,7 @@ class SelectorNoMatchIsReportedTests(unittest.TestCase):
 
 class SelectorVocabularyExemptionTests(unittest.TestCase):
     """Pin the derived vocabulary exemption over all six derivation sources, type aliases,
-    drift-free exit 0, refusable predicate, and case-insensitivity (IPD o6ksmw E-03)."""
+    drift-free exit 0, refusable predicate, and case-insensitivity (IPD 82qoq-zim38 E-03)."""
 
     def test_vocabulary_derives_from_all_six_sources(self):
         # Snapshot the contract sources before deriving vocabulary so that an in-memory patch bites
@@ -3655,8 +3656,8 @@ class AttentionMatchingArtifactsCountTests(unittest.TestCase):
 class PlansIdWindowTests(unittest.TestCase):
     """`_plans_id` must not truncate an id whose `- Id:` line straddles the fast-path window.
 
-    Measured 2026-09-25: with a 2048-char window, plan `je74a0` (its `- Id:` line at offset 2039)
-    rendered on the attention board as `je7`, and executed plan `udgilu` (offset 2040) as `ud`.
+    Measured 2026-09-25: with a 2048-char window, plan `28qaq-fex42` (its `- Id:` line at offset 2039)
+    rendered on the attention board as `je7`, and executed plan `60dub-wiq60` (offset 2040) as `ud`.
     """
 
     def _text_with_id_at(self, offset: int, id6: str) -> str:
@@ -3672,22 +3673,24 @@ class PlansIdWindowTests(unittest.TestCase):
         for offset in (2039, 2040, 2044, 2047):
             with self.subTest(offset=offset):
                 self.assertEqual(
-                    att._plans_id(self._text_with_id_at(offset, "je74a0")), "je74a0"
+                    att._plans_id(self._text_with_id_at(offset, "28qaq-fex42")),
+                    "28qaq-fex42",
                 )
 
     def test_id_straddling_4096_is_read_whole(self):
         # The window edge moved, it did not vanish: a line CUT by the 4096 slice must fall through to
         # the full scan rather than return a fragment. 4086..4089 are the offsets that truncate
-        # (the line `- Id: je74a0` is 12 chars, so it straddles 4096 when it starts at 4085..4095).
+        # (the line `- Id: 28qaq-fex42` is 12 chars, so it straddles 4096 when it starts at 4085..4095).
         for offset in range(4084, 4097):
             with self.subTest(offset=offset):
                 self.assertEqual(
-                    att._plans_id(self._text_with_id_at(offset, "je74a0")), "je74a0"
+                    att._plans_id(self._text_with_id_at(offset, "28qaq-fex42")),
+                    "28qaq-fex42",
                 )
 
 
 class InboxWaitingCountTests(unittest.TestCase):
-    """awinbox Order 03 (`olmvgw`, recovering `9iiqmm`): the waiting-`.aw/inbox/`-drops count.
+    """awinbox Order 03 (`34zac-dux11`, recovering `13not-xay60`): the waiting-`.aw/inbox/`-drops count.
 
     Every case is built in a TEMPORARY repo. No test here may read the real `.aw/inbox/`: it is
     gitignored, per-checkout, absent in some worktrees, and empties as drops are adopted, so a test
@@ -3773,7 +3776,7 @@ class InboxWaitingCountTests(unittest.TestCase):
 
 
 class InboxFooterNudgeTests(unittest.TestCase):
-    """awinbox Order 03 (`olmvgw`, recovering `9iiqmm`): the footer line, driven through the HUMAN path deliberately."""
+    """awinbox Order 03 (`34zac-dux11`, recovering `13not-xay60`): the footer line, driven through the HUMAN path deliberately."""
 
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
@@ -3922,7 +3925,7 @@ class InboxFooterNudgeTests(unittest.TestCase):
 
 
 class AttentionRunColumnLifecycleTests(unittest.TestCase):
-    """Tests for IPD r61br4: attention Run column shared lifecycle resolver and canonical vocabulary."""
+    """Tests for IPD 45fez-mer31: attention Run column shared lifecycle resolver and canonical vocabulary."""
 
     def test_active_runs_map_totality_over_known_and_legacy_statuses(self):
         from agent_workflows import (
@@ -4215,7 +4218,7 @@ class AttentionRunColumnLifecycleTests(unittest.TestCase):
 
 
 class InboxAgentEvidenceTests(unittest.TestCase):
-    """awinbox Order 04 (`qp8fn1`): explicit `--agent` consumers receive the inbox waiting-drops count.
+    """awinbox Order 04 (`50fes-jad28`): explicit `--agent` consumers receive the inbox waiting-drops count.
 
     Every case is built in a TEMPORARY repo via `_mk_repo`. No test reads the real `.aw/inbox/`:
     it is gitignored, per-checkout, and empties as drops are adopted.
@@ -4608,7 +4611,7 @@ class SelectorDirectIdentityVisibilityTests(unittest.TestCase):
 
 @pytest.mark.core
 class AttentionOrderByGitAndStatTimestampsTests(unittest.TestCase):
-    """Covers bzsoai E-03/E-04: attention.sort_items(..., order_by='mtime'|'ctime') uses
+    """Covers 97dup-pot89 E-03/E-04: attention.sort_items(..., order_by='mtime'|'ctime') uses
     selectors.batched_artifact_timestamps, sorts missing paths last, handles non-git stat
     fallback, and resolves cleanly when repo_root=None."""
 
@@ -4767,7 +4770,7 @@ class AttentionOrderByGitAndStatTimestampsTests(unittest.TestCase):
 
 @pytest.mark.core
 class AttentionNormalizedSelectorsTests(unittest.TestCase):
-    """Covers mnlaoa E-01 / V-01: normalized selectors on aw att/next, --desc/-desc,
+    """Covers 13nor-yaz62 E-01 / V-01: normalized selectors on aw att/next, --desc/-desc,
     hidden --arcive-state, and exit-2 invalid date/time expressions."""
 
     def _run_att_json(self, root: Path, extra_args: list[str]) -> tuple[int, str, str]:

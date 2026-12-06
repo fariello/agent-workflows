@@ -56,13 +56,13 @@ TYPE_STATUSES: dict[str, set[str]] = {
         "done",  # alias for executed
         "pending",  # alias for to-review
     },
-    # prompts Order 01 (7z3ovv) E-01: DERIVED from `lifecycle_dirs.LIFECYCLE_SUBDIRS["prompts"]`, never
+    # prompts Order 01 (99qoq-nah38) E-01: DERIVED from `lifecycle_dirs.LIFECYCLE_SUBDIRS["prompts"]`, never
     # re-listed, plus the retained `done` alias (normalize_target_status). A stale copy previously
-    # accepted six non-bucket statuses that write no valid bucket (bug um8ikz).
+    # accepted six non-bucket statuses that write no valid bucket (bug 41teb-mib79).
     "prompts": set(_LD.LIFECYCLE_SUBDIRS["prompts"]) | {"done"},
-    # Set placelib (d1lo52) E-05: DERIVED from `lifecycle_dirs.LIFECYCLE_SUBDIRS["specs"]`, never re-listed.
+    # Set placelib (74jeb-zah88) E-05: DERIVED from `lifecycle_dirs.LIFECYCLE_SUBDIRS["specs"]`, never re-listed.
     "specs": set(_LD.LIFECYCLE_SUBDIRS["specs"]),
-    # bklgrad Order 01 (v58bvy) E-01: DERIVED from `backlog.STATUSES`, never re-listed. This copy is
+    # bklgrad Order 01 (34fux-siv85) E-01: DERIVED from `backlog.STATUSES`, never re-listed. This copy is
     # what refused `aw backlog set graduated` after the vocabulary grew, so it is now identical by
     # construction (GUIDING_PRINCIPLES P8) and a future status cannot desync the setter.
     "backlog": set(_backlog_mod.STATUSES),
@@ -71,7 +71,7 @@ TYPE_STATUSES: dict[str, set[str]] = {
         "blocked",
         "shipped",
     },
-    # resstatus Order 01 (5e3nj2) E-09: DERIVED from `research_contract.HOT_STATUSES`, never re-listed.
+    # resstatus Order 01 (62pin-xan53) E-09: DERIVED from `research_contract.HOT_STATUSES`, never re-listed.
     "research": set(_research_contract.HOT_STATUSES),
     "other": {
         "draft",
@@ -115,7 +115,7 @@ TYPE_ALIASES: dict[str, str] = {
 
 # The ONE status per record type in which a typed `Gate-Kind`/`Gate-Ref` pair is valid. A gate is
 # valid IFF the record sits in that status, so ANY transition to a different status must clear it,
-# for every gate-carrying tree and not just specs (bug `43p53n`). Plans and prompts carry no gate
+# for every gate-carrying tree and not just specs (bug `41hek-xeh77`). Plans and prompts carry no gate
 # fields, so they are absent here and no clearing applies to them.
 _GATE_FIELDS: tuple[str, ...] = ("gate_kind", "gate_ref", "gate_summary")
 
@@ -147,7 +147,7 @@ def detect_artifact_type(path: Path, repo_root: Path) -> str | None:
     """Detect the record type of an artifact file based on path facets and location.
 
     The facet->type mapping is derived from the single naming authority's ``TYPE_FACET`` (IPD
-    o6b8l3), so there is one facet-enum definition; only the ``comms`` facet is intentionally not
+    48foh-kop83), so there is one facet-enum definition; only the ``comms`` facet is intentionally not
     resolved to a status-settable type here (no comms status flow)."""
     name = path.name
     for _type, _facet in _naming.TYPE_FACET.items():
@@ -670,7 +670,7 @@ def match_selector(
     repo_root: Path,
     scoped_type: str | None = None,
 ) -> list[ArtifactRecord]:
-    """Match a single selector token against the inventory (IPD laykok E-03: thin shim over the ONE
+    """Match a single selector token against the inventory (IPD 88voj-juv93 E-03: thin shim over the ONE
     unified resolver ``selectors.resolve``).
 
     Resolution covers the full vocabulary with one documented precedence: direct path -> exact id6
@@ -680,7 +680,7 @@ def match_selector(
     (from ``all_records`` when known, else read on demand) so the caller's record-based flow is
     unchanged.
 
-    TYPE SAFETY IS DELIVERED BY TWO INDEPENDENT, NON-REDUNDANT NARROWING SITES (IPD `jw6cm3`).
+    TYPE SAFETY IS DELIVERED BY TWO INDEPENDENT, NON-REDUNDANT NARROWING SITES (IPD `81kin-puf33`).
     Neither site is redundant and removing either is a cross-type defect. They cover disjoint
     selector kinds:
 
@@ -714,7 +714,7 @@ def match_selector(
         target_type = (
             canonical_type(scoped_type) or scoped_type if scoped_type else None
         )
-        # FAST-PATH TYPE GUARD (IPD `jw6cm3` E-05): guards the `id6` and `setid` kinds.
+        # FAST-PATH TYPE GUARD (IPD `81kin-puf33` E-05): guards the `id6` and `setid` kinds.
         # These return early and never reach the resolver below, making this filter their ONLY
         # type guard. Removing it leaks foreign types: a plans-scoped backlog id6 returns a
         # backlog record (measured: degrading refusal diagnostics from "No plans artifact matched"
@@ -738,7 +738,7 @@ def match_selector(
         if set_matches:
             return set_matches
 
-    # RESOLVER TYPE GUARD (IPD `jw6cm3` E-05): guards the `status`, `stem`, and `substring` kinds.
+    # RESOLVER TYPE GUARD (IPD `81kin-puf33` E-05): guards the `status`, `stem`, and `substring` kinds.
     # The fast path above only inspects `id6` and `set_id`, so it cannot guard these three kinds;
     # restricting `record_types` to `(canonical,)` here is their ONLY type guard. Removing it
     # leaks foreign types when resolving status tokens, filename stems, or substring matches.
@@ -786,7 +786,7 @@ def match_selector(
     return out
 
 
-#: The `lifecycle_style` FAMILY for each record type this setter writes (spec `uonrjg` Sections 6.1
+#: The `lifecycle_style` FAMILY for each record type this setter writes (spec `40guz-bip54` Sections 6.1
 #: to 6.6, R10.3). Named as an explicit map rather than passed through, because the two vocabularies
 #: are NOT everywhere identical and a bare pass-through would raise `UnknownFamily` from a read-only
 #: echo line: `other` is this module's catch-all bucket and is not a lifecycle family at all, and
@@ -835,7 +835,7 @@ def _resolve_record_lifecycle(record_type: str, native_status: str) -> _LS.Resol
 
 
 def _spec_date_refusal(repo_root: Path) -> None:
-    """Refuse `--history-date` once `metadata_schema` is 2 (spec `4sd62s` 4.2 `overrides`)."""
+    """Refuse `--history-date` once `metadata_schema` is 2 (spec `45xew-rij49` 4.2 `overrides`)."""
     from agent_workflows.migrations import chain as _chain
 
     if (_chain.read_metadata_schema(repo_root) or 0) >= 2:
@@ -961,7 +961,7 @@ def _format_status_transition_line(
 
     if not changed or old_status == norm_stat_clean:
         # `unchanged` IS NOT A LIFECYCLE STATUS AND MUST NOT BE ROUTED THROUGH THE RESOLVER
-        # (plan `9zvl2w` E-02, spec `uonrjg` R10.3). It is a no-op OUTCOME word: it appears in no
+        # (plan `98doy-rax27` E-02, spec `40guz-bip54` R10.3). It is a no-op OUTCOME word: it appears in no
         # Section 6 or 7 table, it greps to zero in the spec, and it is not a value any artifact's
         # `- Status:` can hold. Sent through `resolve_lifecycle` it would land on criterion A20's
         # unknown path and print `?` for a SUCCESSFUL no-op. Convert by VALUE, not by call site: the
@@ -1026,7 +1026,7 @@ def _format_status_transition_line(
     lead = ">  " if blocks_release else "   "
     # THE ARTIFACT TYPE CARRIES NO COLOR (criterion A10; Section 9.1: "The artifact type and title do
     # not inherit lifecycle color"; Section 11 item 5 limits color to glyph, id6 and status). It was
-    # painted `attention._TREE_COLOR_256` bold, the SAME violation plan `f9t5hz` removed from
+    # painted `attention._TREE_COLOR_256` bold, the SAME violation plan `16viz-qob77` removed from
     # `attention.py`'s rows, replicated here. Section 11 item 5's "existing independent convention"
     # exemption does NOT stretch to cover it: that convention is for the tree SEGMENT OF A PATH
     # (`attention._colorize_tree_segment`), where one colored directory component identifies the tree
@@ -1062,7 +1062,7 @@ def _repo_root_of(artifact_path: Path) -> Path:
     The FALLBACK ONLY, for a direct caller of `validate_transition_allowed` that does not pass the
     already-resolved root. Same marker set and same shape as `specs._repo_root_of`, kept local rather
     than imported so this module gains no dependency on the specs verb for one path walk.
-    Routes through project_context.record_owner_root first to map records under AW_HOME to their owning repository (backlog 4uw2a6).
+    Routes through project_context.record_owner_root first to map records under AW_HOME to their owning repository (backlog 84xug-zov18).
     """
     p = (Path.cwd() / artifact_path).resolve()
     from agent_workflows import project_context
@@ -1086,7 +1086,7 @@ def plan_priority_work_kind_problems(
 ) -> list[str]:
     """Why a plan's Priority / Work-Kind do not clear the ready-to-execute tier. Empty means clear.
 
-    planprio lkexaw E-11. ``priority``/``work_kind`` are values about to be written in the same call;
+    planprio 17mox-xoc89 E-11. ``priority``/``work_kind`` are values about to be written in the same call;
     they take precedence over the cached state's. Judged by the SAME
     ``ipd_schema.parse_plan_priority`` / ``parse_plan_work_kind`` the lint gate uses, so the setter
     and the gate cannot disagree about what is decided. ``grandfathered`` passes here exactly as it
@@ -1128,7 +1128,7 @@ def validate_transition_allowed(
     """Validate that the target status is valid and permitted for the record.
 
     ``repo_root`` is OPTIONAL and defaults to walking up from ``rec.path``, so every existing caller
-    keeps working unchanged. It exists for the apprvguard d7bnhc approval gate below, which must
+    keeps working unchanged. It exists for the apprvguard 90cig-mux28 approval gate below, which must
     locate the typed review artifacts under ``.aw/records/reviews/``; the caller in
     ``run_set_command`` already holds the resolved root and passes it, and the walk-up is only the
     fallback for a direct caller that does not.
@@ -1136,7 +1136,7 @@ def validate_transition_allowed(
     norm_status = normalize_target_status(target_status, rec.record_type)
     valid_statuses = TYPE_STATUSES.get(rec.record_type, set())
 
-    # relexempt ghna7l E-05: validate release exemption flags
+    # relexempt 76war-xos50 E-05: validate release exemption flags
     _rel_exempt_kind = getattr(args, "release_exempt_kind", None)
     _rel_exempt_ref = getattr(args, "release_exempt_ref", None)
     if _rel_exempt_kind is not None or _rel_exempt_ref is not None:
@@ -1147,7 +1147,7 @@ def validate_transition_allowed(
         )
         if _exempt_err:
             return False, _exempt_err
-    # resstatus Order 01 (5e3nj2) E-09: research-specific validation
+    # resstatus Order 01 (62pin-xan53) E-09: research-specific validation
     if rec.record_type == "research":
         if (
             norm_status in _research_contract.SHARDED_STATUSES
@@ -1158,7 +1158,7 @@ def validate_transition_allowed(
                 False,
                 f"Setting research status to '{target_status}' is not supported via aw set; use 'aw research promote {target_id} --to {target_status}' instead.",
             )
-        # resvocab Order 01 (4a8yws) E-02: refuse hot status when record sits in cold shard
+        # resvocab Order 01 (99yew-tuj98) E-02: refuse hot status when record sits in cold shard
         if norm_status in _research_contract.HOT_STATUSES:
             eff_root = repo_root if repo_root is not None else _repo_root_of(rec.path)
             rec_path = rec.path if rec.path.is_absolute() else (eff_root / rec.path)
@@ -1268,7 +1268,7 @@ def validate_transition_allowed(
                         False,
                         f"{old_status} -> {norm_status} is a human-only transition; pass --by-human to attest (and record) that a human approved it. Use --message to say who/how.",
                     )
-            # revsweep 5slbpi E-04: the `->reviewed` ATTESTATION, on THIS surface too. The positional
+            # revsweep 27xuw-yag50 E-04: the `->reviewed` ATTESTATION, on THIS surface too. The positional
             # `aw specs set reviewed <selector>` spelling routes HERE while the `--status` spelling
             # routes to the forked `specs.run_set`, exactly as the approval gate below documents, so a
             # gate installed in only one of them is bypassed by choosing the other. Both call the SAME
@@ -1281,7 +1281,7 @@ def validate_transition_allowed(
                 reason = _specs._review_attestation_refusal(rec.path, rec.raw_text)
                 if reason is not None:
                     return False, reason
-            # gateparity wdyz5n E-01: the `->implemented` EVIDENCE GATE, on THIS surface too. The
+            # gateparity 75nej-yat30 E-01: the `->implemented` EVIDENCE GATE, on THIS surface too. The
             # positional `aw specs set implemented <selector>` spelling and the untyped `aw set`
             # surfaces route HERE while the `--status` spelling routes to `specs.run_set`. Both call
             # the SAME `specs._evidence_resolvable` predicate: one rule, one gate, consumed across
@@ -1307,13 +1307,13 @@ def validate_transition_allowed(
     if rec.record_type == "plans":
         from agent_workflows import ipd_lifecycle as _life
 
-        # ipdsetback nvsz19 E-03/E-04: THE PLAN TRANSITION GATE.
+        # ipdsetback 23sus-kod91 E-03/E-04: THE PLAN TRANSITION GATE.
         # THE SITE IS LOAD-BEARING: this function is reached by BOTH real spellings (`aw set` and
         # `aw ipd set` both dispatch into `status_set.run_set_command`, which calls it in its pre-flight
         # loop), so one delegation here cannot be dodged by choosing another spelling. It lands inside
         # the established "Refusing before making changes" all-or-nothing batch contract (default
         # behavior; partial batch application is available via --skip-refused or interactive confirmation
-        # per IPD f42oxd), before the dry-run branch and before any write.
+        # per IPD 19taq-qev72), before the dry-run branch and before any write.
         #
         # FIVE REFUSALS-TO-REFUSE ARE MANDATORY:
         # (1) Treat `unknown target status` as NOT-A-REFUSAL and fall through: `superseded`,
@@ -1350,7 +1350,7 @@ def validate_transition_allowed(
                     if not (reason and reason.startswith("unknown target status")):
                         return False, f"Illegal plan transition: {reason}"
 
-    # apprvguard Order 01 (d7bnhc): THE APPROVAL GATE. Until this existed, reaching `approved` - the
+    # apprvguard Order 01 (90cig-mux28): THE APPROVAL GATE. Until this existed, reaching `approved` - the
     # state that LICENSES EXECUTION - required only that the status token be spelled correctly. On
     # 2026-08-30 a blanket "I APPROVE all the reviewed IPDs" therefore swept FIVE plans whose own
     # newest review said `REJECT - NEEDS REPLAN` into `approved`, and only an unrelated pre-execution
@@ -1358,7 +1358,7 @@ def validate_transition_allowed(
     #
     # Keyed on `ipd_schema.READY_TO_EXECUTE`, DERIVED and never re-listed: both `approved` and
     # `auto-approved` license execution, so a gate keyed on the literal `approved` would leave the
-    # automated tier ungated AT THE SETTER (d7bnhc D3). `--full-auto` does check a predicate before
+    # automated tier ungated AT THE SETTER (90cig-mux28 D3). `--full-auto` does check a predicate before
     # calling `aw set auto-approved`, but that guard lives in the CALLER, and a caller-side check is
     # exactly what a DIFFERENT caller skips - which is this gate's whole thesis.
     #
@@ -1392,7 +1392,7 @@ def validate_transition_allowed(
                 lines.append(f"  - {r}")
             return False, "\n".join(lines)
 
-    # planprio lkexaw E-11: THE PRIORITY / WORK-KIND BACKSTOP. Both are decided where the work is first
+    # planprio 17mox-xoc89 E-11: THE PRIORITY / WORK-KIND BACKSTOP. Both are decided where the work is first
     # recorded (the backlog item, or `aw ipd scaffold`, which refuses without them) and the lint gate
     # blocks an undecided value from `review-finalize` on, so on a healthy path this NEVER FIRES
     # (maintainer ruling 2026-09-24). It exists because approval is the state that licenses
@@ -1441,7 +1441,7 @@ def validate_transition_allowed(
                     f"illegal transition {old_status} -> {norm_status}. Illegal backlog transition {old_status} -> {norm_status}",
                 )
 
-    # setdispgate ju3rhs E-02: validate typed gate pair for gate-carrying record types
+    # setdispgate 26xic-yoy47 E-02: validate typed gate pair for gate-carrying record types
     # (specs -> deferred, backlog -> blocked). Replaces the former presence-only backlog arm.
     gate_status = _GATE_STATUS_BY_TYPE.get(rec.record_type)
     if gate_status is not None and norm_status == gate_status:
@@ -1460,7 +1460,7 @@ def validate_transition_allowed(
             if gate_err:
                 return False, gate_err
 
-    # THE ACTOR SHAPE GATE (plan fn2l1u E-07). Refused HERE, in the shared pre-flight, so the CLI
+    # THE ACTOR SHAPE GATE (plan 58vog-kom81 E-07). Refused HERE, in the shared pre-flight, so the CLI
     # reports a one-line refusal BEFORE any record in the batch is written; `apply_status_change`
     # raises on the same condition as the fail-closed backstop for a direct caller that skips this
     # pre-flight. Both delegate to the ONE validator (`attention_contract.actor_refusal`).
@@ -1473,7 +1473,7 @@ def validate_transition_allowed(
     # then `aw set approved --by-human`, EXITED 0 and wrote `- Status: approved`, while the identical
     # sequence with a slash-form actor EXITED 1 with "This refusal has NO override." A formatting
     # accident therefore silently converted the one un-overridable approval refusal into a no-op -
-    # precisely the failure this gate was built after. Plan fn2l1u E-08 also widened that reader, so
+    # precisely the failure this gate was built after. Plan 58vog-kom81 E-08 also widened that reader, so
     # the hole is closed from both ends: old lines now parse, and new ones cannot take this shape.
     #
     # An actor is only refused when one was PASSED. An absent `--actor` falls back to the default
@@ -1503,14 +1503,14 @@ def same_status_message_is_duplicate(
     True when the artifact's NEWEST existing history record already carries the same status token
     (or ``same-status`` tag), the same date, and a byte-identical message. Pure; ``text`` is whole artifact text.
 
-    THE NEWEST RECORD READS THROUGH :func:`artifact_meta.history_records` (plan ``kgv213``, Set
+    THE NEWEST RECORD READS THROUGH :func:`artifact_meta.history_records` (plan ``84wan-gut72``, Set
     ``histdedup``), or through ``history_events`` from ``meta/<id6>.jsonl`` when supplied on a
     post-cutover log-format record. The predicate must judge against exactly the records the writer
     will preserve; reading through the shared reader prevents judging an indented-only line as a
     duplicate when the writer cannot preserve it.
 
-    WHY THIS PREDICATE EXISTS (plan ``vhbvwz`` E-01, finding F-10; plan ``1i300e`` E-03, finding F-9).
-    Making a same-status write record its history - the ``x6tk1u`` fix - cannot key on message
+    WHY THIS PREDICATE EXISTS (plan ``36hub-bih34`` E-01, finding F-10; plan ``37pes-bow14`` E-03, finding F-9).
+    Making a same-status write record its history - the ``35pum-duq59`` fix - cannot key on message
     PRESENCE alone or bypass defaulted messages, because that grows duplicate history on idempotent
     re-assertions or repeated metadata writes. Both explicit ``--message`` and defaulted same-status
     records are deduplicated here against the newest existing entry.
@@ -1518,7 +1518,7 @@ def same_status_message_is_duplicate(
     DELIBERATELY COMPARED AGAINST THE NEWEST RECORD ONLY, not against every record in the file. The
     rule must distinguish "I am re-asserting the state I just asserted" (silent) from "I am adding a
     new note" (recorded), and a genuinely new note that happens to reuse an older wording is the
-    SECOND case. Scanning the whole file would refuse it, which is the ``x6tk1u`` defect wearing a
+    SECOND case. Scanning the whole file would refuse it, which is the ``35pum-duq59`` defect wearing a
     different hat. The ACTOR is deliberately NOT compared either: the same note re-asserted under a
     different actor string is still the same note.
     """
@@ -1603,7 +1603,7 @@ def inherited_backlog_release_gate(
     quiet: bool = False,
 ) -> str | None:
     """The release gate a graduation INHERITS from its backlog item, or None (which replaced the
-    text-in/text-out `inherit_from_backlog_release_gate`, plan 2xwb9b E-07). Same three semantics: never a
+    text-in/text-out `inherit_from_backlog_release_gate`, plan 24nef-poc55 E-07). Same three semantics: never a
     refusal, an explicit ``blocks_release`` wins, and an existing gate on the carrier is kept."""
     if not from_backlog or from_backlog == "-":
         return None
@@ -1683,7 +1683,7 @@ def _build_event_actor(
     default_tool: str = "aw set",
     run_id: str | None = None,
 ) -> dict[str, Any]:
-    """Parse a CLI or runner actor string into a ``4sd62s`` Section 4.2 ``actor`` mapping."""
+    """Parse a CLI or runner actor string into a ``45xew-rij49`` Section 4.2 ``actor`` mapping."""
     tokens = str(raw_actor or "").split()
     tool_tokens: list[str] = []
     kv_started = False
@@ -1875,7 +1875,7 @@ def _prepare_status_change(
         .lower()
     )
     is_same_status = old_status == norm_status.strip().lower()
-    # E-02 / mnlaoa E-09: Carry --history-date override into shared engine, type-scoped to specs, preserving UTC default
+    # E-02 / 13nor-yaz62 E-09: Carry --history-date override into shared engine, type-scoped to specs, preserving UTC default
     if rec.record_type == "specs" and getattr(args, "history_date", None):
         _spec_date_refusal(repo_root)
         today = str(args.history_date)
@@ -2126,7 +2126,7 @@ def _prepare_status_change(
     )
     from agent_workflows import artifact_meta as _am
 
-    # plan 2xwb9b E-07: the change is now a LIST OF EVENTS for ONE `artifact_meta.append`, not a list
+    # plan 24nef-poc55 E-07: the change is now a LIST OF EVENTS for ONE `artifact_meta.append`, not a list
     # of line edits. The append's legacy branch renders them into today's bullet bytes; a dry-run
     # append gives the rendered text that every in-memory judge below reads.
     before_fields = {
@@ -2669,7 +2669,7 @@ def apply_status_change(
 
 
 # Flags declared on any `set` family spelling that are safe to echo.
-# This is an explicit ALLOW-LIST of non-path flags (IPD 5poaqh E-02, F-19).
+# This is an explicit ALLOW-LIST of non-path flags (IPD 45vam-gum67 E-02, F-19).
 # Path-valued flags (--dir, --evidence, --gate-dir, --scope-reason, --scope-ack)
 # are deliberately EXCLUDED because:
 # (1) CommandResult.to_agent_record calls assert_valid_agent_record, whose
@@ -2716,7 +2716,7 @@ def _retry_command(
 ) -> str:
     """Reconstruct an echo-safe retry command reproducing the caller's request.
 
-    Adheres to three governing rules (IPD 5poaqh E-01):
+    Adheres to three governing rules (IPD 45vam-gum67 E-01):
     RULE 1: RECONSTRUCT THE VERB FROM THE ROUTING DEST, NOT FROM A GUESS.
       `cli._dispatch` sets `args.command` to the family name and a per-family dest to `set`.
       When a family dest equals 'set', emit `aw {args.command} set`. When `args.command == 'set'`,
@@ -2729,7 +2729,7 @@ def _retry_command(
       so echoing `raw_args` verbatim reproduces `aw set plans reviewed <sel>`. Do NOT
       additionally synthesize a type token from `scoped_type` for a typed verb.
 
-    Echo-safe flag allow-list (IPD 5poaqh E-02):
+    Echo-safe flag allow-list (IPD 45vam-gum67 E-02):
       Appends caller's declared flags from `args` using an explicit ALLOW-LIST of non-path
       flags. All path-valued flags (--dir, --evidence, --gate-dir, --scope-reason, --scope-ack)
       are deliberately excluded because echoing operator-local home paths causes
@@ -2798,7 +2798,7 @@ def _delegate_plan_executed_to_finalize(
     term,
     scoped_type: str | None = "plans",
 ) -> int:
-    """Route a plan -> `executed` `aw set`/`ipd set` request into the gated `aw ipd finalize` (Order wezhxg).
+    """Route a plan -> `executed` `aw set`/`ipd set` request into the gated `aw ipd finalize` (Order 63mic-roq75).
 
     The raw ungated plan-terminal move is removed: `executed` is unreachable without the begin
     receipt, scope reconciliation, three lint gates, attributed history, and lifecycle commit. This
@@ -2845,7 +2845,7 @@ def _delegate_plan_executed_to_finalize(
     for rec in plan_recs:
         selector = rec.id6 or rec.path.name
         if not (ctx.is_agent or ctx.is_json) and not nudge_emitted:
-            # lifegate m47znv E-03 / PR-201: emit D1 advisory nudge from human-mode delegation.
+            # lifegate 60ton-hiy38 E-03 / PR-201: emit D1 advisory nudge from human-mode delegation.
             # Advisory ONLY; never alters exit code or blocks transition. Emit at most once.
             if _life.maybe_emit_lane_nudge(repo_root, rec.id6):
                 nudge_emitted = True
@@ -2954,14 +2954,14 @@ def _offer_self_commit(
     target_status: str,
     scoped_type_canonical: str | None,
 ) -> None:
-    """selfcommit jgcm68 E-05: offer to path-scoped-commit exactly the artifact file(s) this `set`
+    """selfcommit 48puy-fir16 E-05: offer to path-scoped-commit exactly the artifact file(s) this `set`
     rewrote. ONE integration in the shared engine covers every `set` variant
     (`aw set`/`ipd set`/`spec set`/`prompts set`/`backlog set`). Interactive-gated via child-01
     ``offer_commit``: TTY prompts, non-interactive-without-``--commit`` is a NO-OP; path-scoped, no
     push, no ``add -A``, unrelated dirty files never folded in.
 
     No static index manifest is in this path-set: a `set` no longer regenerates index files, since
-    the SQLite cache replaces them (spec `4sd62s` 4.5, metastore `mv0j4k` E-02)."""
+    the SQLite cache replaces them (spec `45xew-rij49` 4.5, metastore `59qot-zuh18` E-02)."""
     if not touched_paths:
         return
     from agent_workflows import git_commit_helper as _gch
@@ -3071,7 +3071,7 @@ def _offer_self_commit(
     # The touched paths are passed to git_commit_helper.offer_commit already staged by
     # artifact_meta.append's staged move; offer_commit drops a staged rename's source from its git add set
     # via _in_index and stages the rest itself, so no pre-reset is needed, and a pre-reset would
-    # unstage the rename whenever the commit is skipped (backlog r73v9i).
+    # unstage the rename whenever the commit is skipped (backlog 85piv-xow98).
     for bucket_root, bucket_paths in buckets.items():
         outcome = _gch.offer_commit(
             bucket_root,
@@ -3102,7 +3102,7 @@ def _refuse_unsafe_descriptive(
 ) -> str | None:
     """Judge one descriptive value against Section 8.8 output-safety.
 
-    Delegates to attention_contract.refuse_unsafe_descriptive (IPD 685iq8).
+    Delegates to attention_contract.refuse_unsafe_descriptive (IPD 16san-yuc91).
     Preserves module-private name for existing call sites and shipped tests.
     """
     from agent_workflows import attention_contract as _ac
@@ -3722,7 +3722,7 @@ def run_set_command(
 
     scoped_type_canonical = canonical_type(scoped_type)
 
-    # setidhard bwgyum E-04: validate + canonicalize `--graduated-to` ONCE, here, BEFORE any artifact
+    # setidhard 39rez-moq17 E-04: validate + canonicalize `--graduated-to` ONCE, here, BEFORE any artifact
     # is resolved or written, so a malformed setid refuses with exit 2 instead of being persisted and
     # then reported by `aw check`. Canonicalizing at the entry (rather than per record inside
     # `apply_status_change`) means every target of a multi-selector call gets the same bytes, and the
@@ -3739,7 +3739,7 @@ def run_set_command(
             return 2
         args.graduated_to = _gt_canonical
 
-    # IPD izh17y E-03: validate `--from-backlog` value BEFORE any artifact is resolved or written,
+    # IPD 82ren-buh20 E-03: validate `--from-backlog` value BEFORE any artifact is resolved or written,
     # so an unresolvable backlog id refuses with exit 2 instead of creating a dangling link.
     # Resolves via existing authority `backlog.existing_backlog_ids` (P8: no second scanner).
     # An empty id set skips the refusal so an invisible backlog corpus cannot make every write fail.
@@ -3762,7 +3762,7 @@ def run_set_command(
             )
             return 2
 
-    # IPD 0ykozn E-02 (review finding PR-504): validate `--from-spec` value BEFORE any artifact
+    # IPD 40qad-ked18 E-02 (review finding PR-504): validate `--from-spec` value BEFORE any artifact
     # is resolved or written, so an unresolvable spec id6 refuses with a nonzero exit instead of
     # creating a dangling link.
     # THE ASYMMETRY WITH `--from-backlog` IS DELIBERATE AND MUST BE STATED IN THE CODE:
@@ -3794,7 +3794,7 @@ def run_set_command(
     if br_val is not None:
         args.blocks_release = br_val
 
-    # relexempt ghna7l E-05: validate release exemption flags BEFORE resolving or writing anything
+    # relexempt 76war-xos50 E-05: validate release exemption flags BEFORE resolving or writing anything
     _rel_exempt_kind = getattr(args, "release_exempt_kind", None)
     _rel_exempt_ref = getattr(args, "release_exempt_ref", None)
     if _rel_exempt_kind is not None or _rel_exempt_ref is not None:
@@ -3807,7 +3807,7 @@ def run_set_command(
             term.status("fail", _exempt_err)
             return 2
 
-    # IPD 4gwgo3 E-02, E-03: validate descriptive and identity fields BEFORE resolving or writing
+    # IPD 69tay-pod97 E-02, E-03: validate descriptive and identity fields BEFORE resolving or writing
     # anything, so an unsafe value carrying newlines, control characters, or exceeding length bounds
     # refuses with exit 2 without mutating artifacts or forging workflow history / front matter
     # across any tree. Mode is line-integrity only for --message (no length bound); bounded for
@@ -3841,7 +3841,7 @@ def run_set_command(
             sys.stderr.write(f"aw set: {exc}\n")
             return 2
 
-    # IPD vhiqo6 E-02: validate --work-kind and --priority enum values before resolving or writing anything
+    # IPD 92viv-cov53 E-02: validate --work-kind and --priority enum values before resolving or writing anything
     from agent_workflows import backlog as _backlog_mod
 
     _wk_val = getattr(args, "work_kind", None)
@@ -3868,7 +3868,7 @@ def run_set_command(
         else "aw set"
     )
 
-    # IPD vhiqo6 E-03: validate --gate-dir and paired lane-carrier flags before resolving or writing anything
+    # IPD 92viv-cov53 E-03: validate --gate-dir and paired lane-carrier flags before resolving or writing anything
     gate_dir_arg = getattr(args, "gate_dir", None) if args is not None else None
     if gate_root is None and args is not None:
         if gate_dir_arg is not None:
@@ -3970,7 +3970,7 @@ def run_set_command(
                     )
                     return 2
 
-            # IPD laykok E-07: kind-aware ambiguity for the MUTATING `set` verb. A setid legitimately
+            # IPD 88voj-juv93 E-07: kind-aware ambiguity for the MUTATING `set` verb. A setid legitimately
             # transitions a whole Set (act on all, no --force); a UNIQUE-id collision (id6/path/stem)
             # ALWAYS refuses; a filename SUBSTRING multi-match refuses unless --force. Determine the
             # winning kind via the unified resolver (scoped to the matched type when known).
@@ -4000,7 +4000,7 @@ def run_set_command(
                     )
                     return 2
 
-            # setidfix `w2y5ac` E-02: THIS REFUSAL IS LIVE AND LOAD-BEARING. DO NOT DELETE IT AS DEAD
+            # setidfix `60kix-cag14` E-02: THIS REFUSAL IS LIVE AND LOAD-BEARING. DO NOT DELETE IT AS DEAD
             # CODE. `match_selector` does narrow `record_types` to `scoped_type` (its `if scoped_type:`
             # branch setting `record_types = (canonical,)`), so it is
             # tempting to conclude a scoped call can never surface a foreign type and that this branch is
@@ -4028,7 +4028,7 @@ def run_set_command(
                     )
                     return 2
 
-            # setidfix `w2y5ac` E-03 + E-04, implementing spec `2lcqno` N1/N4: a setid is a SHARED
+            # setidfix `60kix-cag14` E-03 + E-04, implementing spec `53kus-woy60` N1/N4: a setid is a SHARED
             # cross-type TOPIC label, so ONE token routinely names artifacts of several types. On the
             # UNTYPED verb (`aw set`, the only surface reached with `scoped_type=None`) that makes the
             # operator's intent genuinely unknown, and BOTH previous behaviors were wrong:
@@ -4050,10 +4050,10 @@ def run_set_command(
             # NOT OVERRIDABLE BY `--force`, on the id6-collision precedent above: `--force` means "yes,
             # act on all the files this ONE type matched", and cross-type fan-out is a different
             # question (which tree did you mean?) whose answer is a type scope. A confirmation flag was
-            # the considered alternative and was REJECTED here because plan `4bc1nd` (Set `setterguard`,
-            # carrying backlog `f5pttg`) OWNS the confirmation-before-write question for every setter;
+            # the considered alternative and was REJECTED here because plan `59maw-rop82` (Set `setterguard`,
+            # carrying backlog `11juh-pew18`) OWNS the confirmation-before-write question for every setter;
             # implementing confirmation here too would be a second implementation of that fix.
-            # WITHIN-TYPE setid fan-out is untouched and stays deliberate (IPD `laykok` E-07): this
+            # WITHIN-TYPE setid fan-out is untouched and stays deliberate (IPD `88voj-juv93` E-07): this
             # refusal fires only when the matched records span MORE THAN ONE type.
             if scoped_type_canonical is None and (
                 selector_spec.types or selector_spec.not_types
@@ -4198,14 +4198,14 @@ def run_set_command(
                 )
                 refused_paths.add(rec.path)
 
-        # (b) gatebypass 47ttnv E-01/E-02/E-03: release-gate close-legitimacy check for backlog records.
+        # (b) gatebypass 17qar-gop87 E-01/E-02/E-03: release-gate close-legitimacy check for backlog records.
         # Calls the single shared predicate `check_engine.evaluate_blocking_close` on the positional
         # dispatch path so both spellings of `aw backlog set` enforce the close-legitimacy rule.
         # Placed in the pre-flight loop region:
         #   (a) BEFORE `is_dry_run`, so a dry run on an illegitimate close refuses rather than previewing;
         #   (b) BEFORE `apply_status_change`, so a refusal writes nothing and moves nothing;
         #   (c) preserving the all-or-nothing batch contract (default behavior; partial batch
-        #       application is available via --skip-refused or interactive confirmation per IPD f42oxd).
+        #       application is available via --skip-refused or interactive confirmation per IPD 19taq-qev72).
         # The predicate is evaluated against `repo_root`: the positional path has no `--gate-dir` concept
         # (honored only by `backlog.run_set` for runner split-tree lane closes).
         from agent_workflows import artifact_meta as _am
@@ -4315,7 +4315,7 @@ def run_set_command(
 
             backlog_close_verdicts[rec.path] = verdict
 
-        # (c) gradcover sbiv1j E-02 / E-03: refuse aw backlog set graduated and aw specs set implementing
+        # (c) gradcover 61faj-cof29 E-02 / E-03: refuse aw backlog set graduated and aw specs set implementing
         # when handoff is not ready. Evaluated in the pre-flight loop before any file write or move.
         for rec in matched_records:
             if rec.path in refused_paths:
@@ -4371,7 +4371,7 @@ def run_set_command(
                     refused_paths.add(rec.path)
                     continue
 
-        # ipdgates Order wezhxg: a request to move a PLAN to `executed` (or its `done` alias) MUST NOT
+        # ipdgates Order 63mic-roq75: a request to move a PLAN to `executed` (or its `done` alias) MUST NOT
         # use the raw ungated move - it transparently DELEGATES into the gated `aw ipd finalize`
         # transaction (begin receipt + scope reconciliation + three gates + attributed history +
         # rollback). Keyed on record_type == "plans" AND normalized target `executed` (NOT the status
@@ -4396,7 +4396,7 @@ def run_set_command(
                 scoped_type=scoped_type,
             )
 
-        # (d) setterguard `4bc1nd` E-02: REFUSE WALKING A PLAN BACKWARDS OUT OF A TERMINAL DISPOSITION.
+        # (d) setterguard `59maw-rop82` E-02: REFUSE WALKING A PLAN BACKWARDS OUT OF A TERMINAL DISPOSITION.
         _norm_for_plans = normalize_target_status(target_status, "plans")
         _terminal = {s.strip().lower() for s in _plans_mod.TERMINAL}
         if _norm_for_plans not in _terminal and not getattr(
@@ -4455,7 +4455,7 @@ def run_set_command(
                         )
                         refused_paths.add(rec.path)
 
-        # (e2) reviewgateux 55tt85 E-01: Refuse approving unreviewed plans (draft/to-review or missing
+        # (e2) reviewgateux 45tiw-wus51 E-01: Refuse approving unreviewed plans (draft/to-review or missing
         # '- Readiness:') unless --allow-unreviewed (alias --ignore-review-error) is explicitly passed.
         # Runs after step (a) so negative review verdicts and unresolved blocking open questions remain
         # un-overridable by --allow-unreviewed, and before step (f) so an unreviewed Set fails in one
@@ -4708,7 +4708,7 @@ def run_set_command(
         is_dry_run = getattr(args, "dry_run", False)
         yes = getattr(args, "yes", False) or getattr(args, "assume_yes", False)
 
-        # rereviewux 9ifwdx E-06: Bulk-approval staleness guard. Runs after pre-flight refusals
+        # rereviewux 34pis-dup46 E-06: Bulk-approval staleness guard. Runs after pre-flight refusals
         # (so matched_records holds only records that would actually be approved) and before the
         # --yes confirmation gate and dry-run preview (skipped under --dry-run). Single-plan
         # approval is never guarded because the human named that plan explicitly; --yes does NOT
@@ -4871,7 +4871,7 @@ def run_set_command(
                         sys.stderr.write(f"  Retry with: {retry_cmd}\n")
                         return 1
 
-        # setterguard `4bc1nd` E-01: THE CONFIRMATION REFUSAL APPLIES TO EVERY CALLER, not only one
+        # setterguard `59maw-rop82` E-01: THE CONFIRMATION REFUSAL APPLIES TO EVERY CALLER, not only one
         # renderer's. This predicate used to read `(ctx.is_agent or ctx.is_json) and not is_dry_run and
         # not yes`, so the speed bump before a destructive bulk write existed ONLY for a caller that
         # passed `--agent` or `--json`.
@@ -4879,7 +4879,7 @@ def run_set_command(
         # WHAT THAT CONDITION ACTUALLY TESTED, stated precisely because the obvious reading is wrong: it
         # tested THE `--agent`/`--json` FLAGS AND NOTHING ELSE. `select_output` consults no `isatty` for
         # mode selection at all (`result_types.select_output`, whose docstring now says so explicitly
-        # after ttyflags `yaxr4i` retracted the never-implemented non-TTY rule), so the unguarded set was
+        # after ttyflags `61qak-miw18` retracted the never-implemented non-TTY rule), so the unguarded set was
         # "every caller that passed NEITHER flag", TTY or pipe, human or script -- NOT "the human path".
         # Do not re-describe this as protecting a machine rather than a human; that framing is the
         # misreading this plan's review corrected (F-7), and it would have mislabelled the fix.
@@ -5437,7 +5437,7 @@ def run_set_command(
                     orch_before_bytes = (
                         orch.path.read_bytes() if orch.path.exists() else None
                     )
-                    # plan 2xwb9b E-09: one `note` event on the orchestrator's log.
+                    # plan 24nef-poc55 E-09: one `note` event on the orchestrator's log.
                     orch_res = _am.append(
                         orch_id6_for_log,
                         [
@@ -5724,15 +5724,15 @@ def resolve_dependency_edge_targets(
     Returns ``(dangling, ambiguous)``, each a list of ``(canonical_edge, detail)`` pairs in the
     input order. An ``ok`` edge appears in neither list.
 
-    ONE EDGE RESOLVER, DELIBERATELY THE CHECKER'S (depverb f6idxs E-01, finding F-11). This
+    ONE EDGE RESOLVER, DELIBERATELY THE CHECKER'S (depverb 89duq-jac70 E-01, finding F-11). This
     delegates ENTIRELY to ``check_engine.build_dependency_index`` + ``check_engine._resolve_edge``,
     the SAME pair ``check_engine.evaluate_ipd_dependencies`` calls, so the setter and ``aw check``
     cannot disagree about an edge. It deliberately does NOT use ``match_selector``: that resolver
     has no edge TYPE enforcement (``ipd_schema.ITEM_DEP_TYPE_TO_RECORD_TYPE``) and no ``ambiguous``
-    verdict, and the divergence is REAL rather than theoretical - id6 ``uyeko5`` is owned by one
+    verdict, and the divergence is REAL rather than theoretical - id6 ``59reh-rip26`` is owned by one
     ``plans`` record and two ``research`` records in this repository, so a selector-based existence
     check and the shared evaluator can reach different conclusions about the same id6. Building on
-    ``match_selector`` would create the second authority spec 25kzda section 2.10 forbids ("All
+    ``match_selector`` would create the second authority spec 76hik-sih74 section 2.10 forbids ("All
     surfaces call this evaluator; none reimplements it").
 
     Pure with respect to the repository: reads only, writes nothing.
@@ -5756,7 +5756,7 @@ def run_dependencies_set_command(
     repo_root: Path | None = None,
     term: Term | None = None,
 ) -> int:
-    """`aw ipd dependencies set <selector> <edge...>` (ipddeps Order g69y23 E-03).
+    """`aw ipd dependencies set <selector> <edge...>` (ipddeps Order 90sut-kay64 E-03).
 
     Sets a plan's machine-readable, id6-grounded cross-IPD ``Item-Dependencies`` field. Reuses the
     SAME hoisted, status-branch-independent write as ``aw ipd set --from-backlog`` by driving a
@@ -5767,7 +5767,7 @@ def run_dependencies_set_command(
     is appended by ``apply_status_change`` (like every other setter). This is a DIFFERENT field
     from the intra-plan ``Depends on:`` E-item ordering; the two namespaces never collide.
 
-    EXISTENCE IS CHECKED PRE-WRITE TOO, NOT ONLY GRAMMAR (depverb f6idxs E-01/E-02). Every target is
+    EXISTENCE IS CHECKED PRE-WRITE TOO, NOT ONLY GRAMMAR (depverb 89duq-jac70 E-01/E-02). Every target is
     resolved through ``resolve_dependency_edge_targets`` (the checker's own resolver) at the SAME
     point the grammar is validated, so a typo is refused before anything is written rather than
     surfacing later from ``aw check``. ``--allow-dangling`` admits a DELIBERATE forward reference
@@ -5807,7 +5807,7 @@ def run_dependencies_set_command(
             return 2
         canonical_value = canonical_value_opt
 
-        # EXISTENCE, at the same pre-write seam as the grammar (depverb f6idxs E-01). The grammar
+        # EXISTENCE, at the same pre-write seam as the grammar (depverb 89duq-jac70 E-01). The grammar
         # check above proves the token is WELL FORMED; this proves the target is REAL. Both refuse
         # with the same established "Refusing before making changes." contract, so a typo can never
         # be persisted and then reported later by a different surface.
@@ -5901,7 +5901,7 @@ def _write_item_dependencies(
 ) -> int:
     """Persist one plan's canonical ``Item-Dependencies`` value through the EXISTING write path.
 
-    THE ONE WRITER for this field's CLI surface (depverb f6idxs E-03). Both ``set`` and ``remove``
+    THE ONE WRITER for this field's CLI surface (depverb 89duq-jac70 E-03). Both ``set`` and ``remove``
     call this, so ``remove`` inherits persistence-on-a-no-op rather than introducing a second
     writer: it drives a SAME-STATUS (no-op) transition through ``run_set_command`` carrying the value
     in ``args.item_dependencies``, exactly as ``aw ipd set --from-backlog`` does, and the actual line
@@ -5952,7 +5952,7 @@ def run_dependencies_remove_command(
     repo_root: Path | None = None,
     term: Term | None = None,
 ) -> int:
-    """`aw ipd dependencies remove <selector> <edge...>` (depverb f6idxs E-03/E-04).
+    """`aw ipd dependencies remove <selector> <edge...>` (depverb 89duq-jac70 E-03/E-04).
 
     Drops the named edges from a plan's ``Item-Dependencies`` statement and rewrites the REMAINDER,
     so dropping one edge from a many-edge statement is a verb rather than a hand-rewrite of the whole
@@ -6108,12 +6108,12 @@ def run_approve_command(
     repo_root: Path | None = None,
     term: Term | None = None,
 ) -> int:
-    """Top-level ``aw approve`` implementation (`cliverbs` Order 03 `xocj8i` E-02; spec `ogd2nv` R-16).
+    """Top-level ``aw approve`` implementation (`cliverbs` Order 03 `28fod-toq58` E-02; spec `12com-duv52` R-16).
 
     Enforces TTY-vs-agent attestation BEFORE any write:
       - On an interactive TTY (not ``--agent``/``--json``), automatically sets ``args.by_human = True``
-        while preserving every downstream guard (`plan_readiness.approval_refusals`, ``9ifwdx``
-        bulk-stale confirmation guard, and ``55tt85`` unreviewed-plan refusal).
+        while preserving every downstream guard (`plan_readiness.approval_refusals`, ``34pis-dup46``
+        bulk-stale confirmation guard, and ``45tiw-wus51`` unreviewed-plan refusal).
       - On a non-interactive caller or ``--agent``/``--json``, requires BOTH ``--by-human`` AND a
         non-empty ``--message``, refusing with exit 2 and zero writes otherwise.
 

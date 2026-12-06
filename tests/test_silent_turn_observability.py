@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Tests for silent turn observability (r0iob3 E-01, E-02, E-04).
+"""Tests for silent turn observability (55cav-ren87 E-01, E-02, E-04).
 
 Guards that:
 1. `attempt_log_status` classifies log files into {absent, empty, unparseable, non-dict, events}.
@@ -108,14 +108,14 @@ class TurnAttemptedNothingTests(unittest.TestCase):
         self.assertIn("wrote no outcome file", verdict.reason)
 
     def test_silent_review_turn_answers_with_reasoned_verdict(self) -> None:
-        """r0iob3 E-01: review action is no longer refused as 'a different question'."""
+        """55cav-ren87 E-01: review action is no longer refused as 'a different question'."""
         item = self._review_item()
         attempt = {
             "lane_commit": "abc1234",
             "worktree": "/tmp/fake_lane",
         }
         lane = {"commits_ahead": 0, "dirty": False, "state": "clean", "branch": "test"}
-        # Pre-r0iob3 disposition for a silent review turn was "reviewed"
+        # Pre-55cav-ren87 disposition for a silent review turn was "reviewed"
         verdict_reviewed = runner_shared.turn_attempted_nothing(
             item, attempt, disposition="reviewed", outcome_written=False, lane=lane
         )

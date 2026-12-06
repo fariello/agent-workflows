@@ -1,9 +1,9 @@
 """Closed TYPE-noun vocabulary + verb->backend routing for the noun-verb command surface
-(spec 20260818-syhlhc-01, awcmdsurf Set). This module imports NONE of the backend modules at load
+(spec 20260818-20yub-kis57-01, awcmdsurf Set). This module imports NONE of the backend modules at load
 time: TYPE_BACKENDS stores DOTTED-NAME STRINGS resolved lazily at dispatch, so it never reintroduces
 the import cycles the map exists to avoid.
 
-THE VOCABULARY IS NO LONGER DEFINED HERE (spec `kw5y2s`, Set `wslayout` Order 02). `ARTIFACT_TYPES`,
+THE VOCABULARY IS NO LONGER DEFINED HERE (spec `69pev-qin86`, Set `wslayout` Order 02). `ARTIFACT_TYPES`,
 `_ALIASES`, `is_type_token()` and `normalize_type()` are DERIVED from the canonical layout model in
 `agent_workflows/layout.py`, which is the single source of truth for what record classes an AW
 workspace has. The names, signatures and exception types here are unchanged, so every existing
@@ -19,7 +19,7 @@ carries. It was previously rejected (`aw check reviews` exited 2 with "unknown a
 deliberately NOT a `TYPE_BACKENDS` key and has no status lifecycle, so it stays out of
 `selectors.KNOWN_PRIMARY_TYPES` (guarded for both `TYPE_BACKENDS` and `KNOWN_PRIMARY_TYPES` by
 `tests/test_reviews_type_noun_surface.py`), and `aw set` refuses a review path at exit 2
-(`status_set.run_set_command`, backlog `9pu7sf`, guarded by `tests/test_set_refuses_review_record.py`).
+(`status_set.run_set_command`, backlog `86jab-fok33`, guarded by `tests/test_set_refuses_review_record.py`).
 """
 
 from __future__ import annotations

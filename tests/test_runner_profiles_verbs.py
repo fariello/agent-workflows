@@ -1,6 +1,6 @@
 """Behavioral tests for per-state runner profiles, PATH host fallback, and `aw profile`.
 
-Validates `cliverbs` Order 01 (`m7jcis`, spec `ogd2nv` R-07, R-08, AC-04):
+Validates `cliverbs` Order 01 (`38xan-quv61`, spec `12com-duv52` R-07, R-08, AC-04):
 (a) Per-state profile schema, mutators, aliases (`plan` -> `graduate`), schema v3 bump,
     v1/v2 digest stability, and `remove_profile` explicit-decision enforcement for state bindings.
 (b) `runner_profiles.resolve_for_state` precedence tiers (`--as` > `--host` > `AW_HOST` >
@@ -580,36 +580,40 @@ class TestDispatchForState(_IsolatedStoreTestCase):
         ):
             # 1. State profile -> oc: forwards ["as", "oc-rev", *tail] without injecting --model/--variant
             rc = run_dispatch.dispatch_for_state(
-                "review", ["m7jcis", "--action", "review"], env={}, which=_make_which()
+                "review",
+                ["38xan-quv61", "--action", "review"],
+                env={},
+                which=_make_which(),
             )
             self.assertEqual(rc, 0)
             self.assertEqual(
-                calls[-1], ("oc", ["as", "oc-rev", "m7jcis", "--action", "review"])
+                calls[-1], ("oc", ["as", "oc-rev", "38xan-quv61", "--action", "review"])
             )
             self.assertNotIn("--model", calls[-1][1])
             self.assertNotIn("--variant", calls[-1][1])
 
             # 2. State profile ('plan' alias) -> agy: forwards ["as", "agy-main", *tail]
             rc = run_dispatch.dispatch_for_state(
-                "plan", ["i8dc07", "--action", "plan"], env={}, which=_make_which()
+                "plan", ["73zeb-gar31", "--action", "plan"], env={}, which=_make_which()
             )
             self.assertEqual(rc, 0)
             self.assertEqual(
-                calls[-1], ("agy", ["as", "agy-main", "i8dc07", "--action", "plan"])
+                calls[-1],
+                ("agy", ["as", "agy-main", "73zeb-gar31", "--action", "plan"]),
             )
             self.assertNotIn("--model", calls[-1][1])
 
             # 3. Explicit --as -> forwards ["as", <profile>, *tail] verbatim
             rc = run_dispatch.dispatch_for_state(
                 "execute",
-                ["m7jcis", "--variant", "max"],
+                ["38xan-quv61", "--variant", "max"],
                 profile="oc-fast",
                 env={},
                 which=_make_which(),
             )
             self.assertEqual(rc, 0)
             self.assertEqual(
-                calls[-1], ("oc", ["as", "oc-fast", "m7jcis", "--variant", "max"])
+                calls[-1], ("oc", ["as", "oc-fast", "38xan-quv61", "--variant", "max"])
             )
             self.assertEqual(calls[-1][1].count("--variant"), 1)
             self.assertNotIn("--model", calls[-1][1])
@@ -617,25 +621,25 @@ class TestDispatchForState(_IsolatedStoreTestCase):
             # 4. Per-runner default only (no state profile for execute, PATH detects agy) -> tail unchanged
             rc = run_dispatch.dispatch_for_state(
                 "execute",
-                ["m7jcis"],
+                ["38xan-quv61"],
                 env={},
                 which=_make_which("agy"),
             )
             self.assertEqual(rc, 0)
-            self.assertEqual(calls[-1], ("agy", ["m7jcis"]))
+            self.assertEqual(calls[-1], ("agy", ["38xan-quv61"]))
             self.assertNotIn("as", calls[-1][1])
             self.assertNotIn("--model", calls[-1][1])
 
             # 5. --host overrides state profile on another host -> tail unchanged (per-runner default)
             rc = run_dispatch.dispatch_for_state(
                 "review",
-                ["m7jcis"],
+                ["38xan-quv61"],
                 host="agy",
                 env={},
                 which=_make_which(),
             )
             self.assertEqual(rc, 0)
-            self.assertEqual(calls[-1], ("agy", ["m7jcis"]))
+            self.assertEqual(calls[-1], ("agy", ["38xan-quv61"]))
 
     def test_missing_adapter_and_path_ambiguity_return_exit_2(self) -> None:
         cfg = self._seed_two_host_profiles()
@@ -651,7 +655,7 @@ class TestDispatchForState(_IsolatedStoreTestCase):
             with redirect_stderr(stderr_buf):
                 rc = run_dispatch.dispatch_for_state(
                     "execute",
-                    ["m7jcis"],
+                    ["38xan-quv61"],
                     host="agy",
                     env={},
                     which=_make_which(),
@@ -664,7 +668,7 @@ class TestDispatchForState(_IsolatedStoreTestCase):
         with redirect_stderr(stderr_both):
             rc_both = run_dispatch.dispatch_for_state(
                 "execute",
-                ["m7jcis"],
+                ["38xan-quv61"],
                 env={},
                 which=_make_which("opencode", "agy"),
             )
@@ -677,7 +681,7 @@ class TestDispatchForState(_IsolatedStoreTestCase):
         with redirect_stderr(stderr_none):
             rc_none = run_dispatch.dispatch_for_state(
                 "execute",
-                ["m7jcis"],
+                ["38xan-quv61"],
                 env={},
                 which=_make_which(),
             )

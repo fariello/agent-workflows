@@ -1,4 +1,4 @@
-"""Behavioral tests pinning both suppressors of terminal-plan scope-drift silence (IPD s2e2um, backlog f9nf0e).
+"""Behavioral tests pinning both suppressors of terminal-plan scope-drift silence (IPD 64fik-gev13, backlog 13qon-saq65).
 
 CHARTER AND PURPOSE:
 Pin both mechanisms that suppress scope-drift advisories on terminal plans:

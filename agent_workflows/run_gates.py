@@ -1,6 +1,6 @@
 """Human decision gates, headless needs_input stop, and consent enforcement.
 
-awoptimize Order 06 (`ptsfjn`) E-03.
+awoptimize Order 06 (`73yut-sik64`) E-03.
 
 Implements human decision gates with explicit options, declared defaults, timeout policies,
 non-interactive refusal, and recorded authorization. Guarantees that consent is NEVER synthesized:

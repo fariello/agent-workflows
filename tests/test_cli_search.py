@@ -379,7 +379,7 @@ class SearchOptionsTests(unittest.TestCase):
         self.assertEqual(data["data"]["filters"]["status_not"], ["executed"])
 
     def test_normalized_selector_flags_on_search(self):
-        """Covers mnlaoa E-07 / V-07: -p high, -S done, -T backlog, --sid, --short, --paths."""
+        """Covers 13nor-yaz62 E-07 / V-07: -p high, -S done, -T backlog, --sid, --short, --paths."""
         # Give pln001 high priority and pln002 low priority via a fresh repo so we test -p high cleanly.
         tmp2 = tempfile.TemporaryDirectory()
         try:

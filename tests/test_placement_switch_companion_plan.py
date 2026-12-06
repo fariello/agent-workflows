@@ -1,4 +1,4 @@
-"""Companion-pair census and blockers for the placement-switch planner (IPD xc8nae / Set cmpreloc).
+"""Companion-pair census and blockers for the placement-switch planner (IPD 15wok-fut56 / Set cmpreloc).
 
 Every test installs a FRESH scratch target through the real installer
 subprocess, then calls ``placement_switch.plan_placement_switch`` and asserts

@@ -3,7 +3,7 @@
 This module implements the pure wizard state machine, four approved presets,
 custom placement validation, exact pre-write plan preview, update checkpoints,
 and atomic policy persistence specified by
-``.aw/records/specs/implemented/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md``.
+``.aw/records/specs/implemented/20260810-awphysmig-01-22moq-row81-physical-aw-hierarchy-placement-and-migration.spec.md``.
 
 Invariants:
 - SEPARATION: Choice logic and policy validation are separate from terminal rendering.
@@ -830,7 +830,7 @@ def raise_if_records_root_switch(
         )
         message = (
             f"{lead} behind and involves a companion repository, "
-            "which is not supported yet (backlog n9vd2h)."
+            "which is not supported yet (backlog 70woz-cij24)."
         )
     else:
         message = (
@@ -1490,7 +1490,7 @@ def persist_project_policy(
     ):
         companion_dir_to_write = existing_companion
 
-    # Determine common_dir back-pointer for home-stored config (IPD ki6t17, backlog 4uw2a6)
+    # Determine common_dir back-pointer for home-stored config (IPD 35mab-bop49, backlog 84xug-zov18)
     from agent_workflows.project_context import _canonical_path, checkout_main_root
 
     common_dir_to_write = (

@@ -1,6 +1,6 @@
 {
   "description": "Committed regression fence corpus covering all 9 dict key-sets and bare string shapes measured across historical verification outcomes",
-  "provenance": "Derived from .aw/records/runs/*/outcomes/*-verification.json corpus analyzed during plan bxx9af authoring and review",
+  "provenance": "Derived from .aw/records/runs/*/outcomes/*-verification.json corpus analyzed during plan 14sos-qoq82 authoring and review",
   "shapes": [
     {
       "name": "dict_command_exit_code_name_result",
@@ -123,7 +123,7 @@
       "name": "missing_tests_run",
       "outcome": {
         "schema_version": 1,
-        "id6": "bxx9af",
+        "id6": "14sos-qoq82",
         "verdict": "VERIFIED"
       }
     },

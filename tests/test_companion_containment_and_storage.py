@@ -1,6 +1,6 @@
 """End-to-end behavioral tests for companion storage layout, Git detection, target containment, and guidance.
 
-Covers IPD mnsbzt (Set companion-bugs, Order 01; backlog rvxmzz items 1, 2, 4, 5, 9).
+Covers IPD 50fag-vax19 (Set companion-bugs, Order 01; backlog 80zeh-bub49 items 1, 2, 4, 5, 9).
 """
 
 from __future__ import annotations
@@ -1160,7 +1160,7 @@ class TestCompanionCoreStorageAndContextFixes(unittest.TestCase):
 
 @pytest.mark.core
 class TestCompanionPolicyInitMigrationAndDiff(unittest.TestCase):
-    """Behavioral tests for 7gverp E-01..E-03 on companion installs, policy tracking, noninteractive init, migration, and --diff."""
+    """Behavioral tests for 79yok-goh99 E-01..E-03 on companion installs, policy tracking, noninteractive init, migration, and --diff."""
 
     def setUp(self) -> None:
         self._td = tempfile.TemporaryDirectory()

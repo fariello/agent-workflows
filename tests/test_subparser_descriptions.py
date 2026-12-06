@@ -1,6 +1,6 @@
 """Default-visible regression guard for authored subparser descriptions.
 
-Guards the help contract (plan 3e70cv) for subparsers fixed by plan ypnk56:
+Guards the help contract (plan 65yeq-fup73) for subparsers fixed by plan 92wax-koc48:
 1. The seven authored subparsers have non-empty descriptions strictly longer than their help.
 2. The 'conf unset' alias renders the canonical authored prose (content-anchored, not identity).
 3. Critical safety caveats survive in rendered help output for mutating/probing commands.

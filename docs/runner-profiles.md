@@ -16,7 +16,7 @@ run-trace profiling tool).
 
 ```bash
 aw oc profile add                 # interactive: pick a model, name it, confirm
-aw run as gem 3cm15q              # run an IPD with that profile
+aw run as gem 10kok-jaw79              # run an IPD with that profile
 aw profile list                   # see profiles across all hosts, defaults, and state bindings
 aw profile set-state review gem   # bind a workflow state to a profile
 ```
@@ -90,17 +90,17 @@ your model. Use `aw oc profile add` whenever you want it.
 Four canonical forms, all equivalent in how they resolve a launch:
 
 ```bash
-aw run as gem 3cm15q          # host-neutral, named profile: the PROFILE picks the host
-aw run ipd 3cm15q             # host-neutral, unqualified: default_runner picks the host
-aw oc run as gem 3cm15q       # OpenCode explicitly, named profile
-aw oc run 3cm15q              # OpenCode explicitly, its default profile if you set one
+aw run as gem 10kok-jaw79          # host-neutral, named profile: the PROFILE picks the host
+aw run ipd 10kok-jaw79             # host-neutral, unqualified: default_runner picks the host
+aw oc run as gem 10kok-jaw79       # OpenCode explicitly, named profile
+aw oc run 10kok-jaw79              # OpenCode explicitly, its default profile if you set one
 ```
 
 Direct flags keep working, with or without a profile:
 
 ```bash
-aw oc run 3cm15q --model openai/gpt-5.6-sol --variant medium
-aw run as gem 3cm15q --variant max     # profile fields, with the variant overridden
+aw oc run 10kok-jaw79 --model openai/gpt-5.6-sol --variant medium
+aw run as gem 10kok-jaw79 --variant max     # profile fields, with the variant overridden
 ```
 
 `as` and `ipd` are FIXED grammar. The profile name is read only from the position immediately
@@ -484,7 +484,7 @@ thing a resume must never do. Start a new run to verify with a different profile
 You can see the identity before committing to anything:
 
 ```bash
-aw oc run as gem 3cm15q --prepare-only    # prints the resolved Launch line, runs nothing
+aw oc run as gem 10kok-jaw79 --prepare-only    # prints the resolved Launch line, runs nothing
 ```
 
 ## When something is wrong

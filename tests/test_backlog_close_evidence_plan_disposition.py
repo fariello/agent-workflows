@@ -1,4 +1,4 @@
-"""Tests for IPD ncmugb: Require an executed plan when a backlog close cites a plan as SATISFIED evidence.
+"""Tests for IPD 71huh-key51: Require an executed plan when a backlog close cites a plan as SATISFIED evidence.
 
 Pins:
 - E-01 / V-01:
@@ -169,7 +169,7 @@ def _find_item(repo: Path, item_id: str) -> Path:
 
 
 class TestBacklogCloseEvidencePlanDisposition(unittest.TestCase):
-    """Pin SATISFIED evidence plan disposition requirements (IPD ncmugb)."""
+    """Pin SATISFIED evidence plan disposition requirements (IPD 71huh-key51)."""
 
     # =========================================================================
     # Case (a): pending plan with to-review status refused on both spellings
@@ -732,7 +732,7 @@ class TestBacklogCloseEvidencePlanDisposition(unittest.TestCase):
             self.assertIn("has not shipped", verdict.reason)
 
     # =========================================================================
-    # Spec citation tests (IPD 3392n9 / E-01)
+    # Spec citation tests (IPD 21cow-zar75 / E-01)
     # =========================================================================
 
     def test_spec_approved_refused_status_spelling(self) -> None:

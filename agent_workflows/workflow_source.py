@@ -1,6 +1,6 @@
 """Canonical workflow SOURCE layout + package contract (build-time only).
 
-awoptimize Order 01 (`nmwy3m`) E-02. This module defines the on-disk LAYOUT of a canonical workflow
+awoptimize Order 01 (`25sus-nun38`) E-02. This module defines the on-disk LAYOUT of a canonical workflow
 package and the progressive-disclosure resource convention, and it computes the package SEMANTIC
 DIGEST over the authoritative source bytes. It is the layout half of the schema (E-01 owns the typed
 semantic contract); the strict loader (E-03) uses this module to know what is authoritative, what is

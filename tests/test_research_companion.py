@@ -1,4 +1,4 @@
-"""Tests for research document companion directories (IPD mtdxiu, Set rescomp).
+"""Tests for research document companion directories (IPD 33juw-zon88, Set rescomp).
 
 Covers:
 (a) index lists the companion and a .md inside it is not indexed and does not fail index;
@@ -130,7 +130,7 @@ class TestResearchCompanion(unittest.TestCase):
             encoding="utf-8",
         )
 
-        # `aw research index` is an alias of `aw index rebuild` (IPD `tqknnc`): it writes no
+        # `aw research index` is an alias of `aw index rebuild` (IPD `37koj-qic33`): it writes no
         # INDEX file, and the cache it rebuilds lists the report but not the companion's .md.
         rc, out, err = self._run_cli(["research", "index"])
         self.assertEqual(rc, 0, f"index failed: {err}")
@@ -421,7 +421,7 @@ class TestResearchCompanion(unittest.TestCase):
 
 class TestResearchExternalBackends(unittest.TestCase):
     """Behavioral regression tests for research mv/set-assign/archive/self-commit and
-    attention.scan .data/ handling in companion and AW_HOME (home) backends (IPD 7eivm2 E-05)."""
+    attention.scan .data/ handling in companion and AW_HOME (home) backends (IPD 80cix-juv94 E-05)."""
 
     def _provision_repo(self, backend: str) -> Tuple[Path, Path, Path | None]:
         """Provision a lightweight target repo + companion git repo or unversioned AW_HOME records."""

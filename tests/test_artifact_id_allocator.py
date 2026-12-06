@@ -1,6 +1,6 @@
 """Behavioral tests for artifact ID issuance mode config, mnemonic set IDs, and lock-guarded allocator.
 
-Covers spec 2aqq1c R2.1-R2.6, R3.1-R3.5, R4.2, R6.2, AC-4, and AC-5 (IPD ffuujj).
+Covers spec 76yeh-wib20 R2.1-R2.6, R3.1-R3.5, R4.2, R6.2, AC-4, and AC-5 (IPD 77wuy-hek50).
 """
 
 from __future__ import annotations

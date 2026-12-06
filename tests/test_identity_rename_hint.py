@@ -1,4 +1,4 @@
-"""Tests for IPD 3qxuw1: derive rename hint type from where the record lives."""
+"""Tests for IPD 25qeb-nur82: derive rename hint type from where the record lives."""
 
 from __future__ import annotations
 

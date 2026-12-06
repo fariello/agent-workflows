@@ -1,6 +1,6 @@
 """Behavioral tests for companion-mode stale Scope-Paths detection and portable paths.
 
-Covers IPD p0hq1k (Set dogfood-bugs, Order 04; backlog dv9ses).
+Covers IPD 20hes-yep53 (Set dogfood-bugs, Order 04; backlog 42fod-maf68).
 """
 
 from __future__ import annotations

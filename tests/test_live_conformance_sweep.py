@@ -1,4 +1,4 @@
-"""Live per-leaf conformance scenario sweep and fact parity gates (IPD 34iwyp).
+"""Live per-leaf conformance scenario sweep and fact parity gates (IPD 61ded-ras65).
 
 Default-collected CLI conformance gates covering:
 1. Color contrast gate: proving run_cli_tty observes ANSI escapes on color-emitting leaves (E-07).
@@ -48,7 +48,7 @@ def live_ledger_dir() -> Path:
 
 # Cheap leaves measured to emit ANSI escape sequences over a pty when NO_COLOR is NOT set,
 # and zero ANSI sequences when NO_COLOR is set.
-# Re-measured at execution (IPD 34iwyp E-07):
+# Re-measured at execution (IPD 61ded-ras65 E-07):
 # - backlog check: True / False
 # - context: True / False
 # - ipd lint: True / False
@@ -128,7 +128,7 @@ def test_no_color_scenario_is_plain_cheap_leaves(
 def test_no_color_scenario_is_plain_heavy_leaves(
     leaf: str, live_ledger_dir: Path
 ) -> None:
-    """NO_COLOR over LIVE_HEAVY_LEAVES via pty must produce plain output without ANSI (c8bfp9 E-02 / E-03)."""
+    """NO_COLOR over LIVE_HEAVY_LEAVES via pty must produce plain output without ANSI (66dom-few65 E-02 / E-03)."""
     argv = live_leaf_argv(leaf, live_ledger_dir)
     res = run_cli_tty(argv, no_color=True, cwd=live_ledger_dir)
     assert not ANSI_RE.search(
@@ -149,9 +149,9 @@ def test_fact_parity_non_vacuous(leaf: str, tmp_path: Path) -> None:
     if leaf == "record-history":
         p_dir = tmp_path / ".aw" / "records" / "plans" / "pending"
         p_dir.mkdir(parents=True, exist_ok=True)
-        (p_dir / "20261012-test-01-f36de0-plan.ipd.md").write_text(
+        (p_dir / "20261012-test-01-35fub-nar59-plan.ipd.md").write_text(
             RecordBuilder().plan(
-                title="Test", id6="f36de0", status="to-review", text_only=True
+                title="Test", id6="35fub-nar59", status="to-review", text_only=True
             ),
             encoding="utf-8",
         )
@@ -234,7 +234,7 @@ def test_semantic_facts_from_human_synthesized_shapes() -> None:
 
 
 # --------------------------------------------------------------------------------------------------
-# Task group 4: Live ledger non-vacuous conformance gates (g5s94t E-09)
+# Task group 4: Live ledger non-vacuous conformance gates (91nuv-mos59 E-09)
 # --------------------------------------------------------------------------------------------------
 
 EXPECTED_READ_EXIT_CODES = {
@@ -294,7 +294,7 @@ def test_live_ledger_read_leaves_non_vacuous(leaf: str, live_ledger_dir: Path) -
         assert (
             marker in res_human.stdout
         ), f"Marker {marker!r} missing from human stdout"
-        # Machine modes emit ONE JSON object carrying the projection text (hbok5d).
+        # Machine modes emit ONE JSON object carrying the projection text (30wuf-caz81).
         assert (
             len(agent_lines) == 1
         ), f"leaf={leaf!r} --agent must emit one line: {res_agent.stdout!r}"
@@ -420,7 +420,7 @@ def test_live_ledger_mutation_leaves_conformance(tmp_path: Path) -> None:
                         agent_schema.validate_agent_record(obj) == []
                     ), f"{cmd_leaf} invalid agent record: {agent_schema.validate_agent_record(obj)}"
                     assert obj["exit"] == res.returncode
-                # run finalize exits 1 via incomplete-run refusal (bare payload; owned by u1ujw9 / p7bvku)
+                # run finalize exits 1 via incomplete-run refusal (bare payload; owned by 22jab-gap48 / 65dav-faf53)
             elif mode_name == "json":
                 obj = json.loads(res.stdout.strip())
                 assert isinstance(

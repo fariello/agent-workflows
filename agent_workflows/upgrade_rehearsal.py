@@ -8,7 +8,7 @@ tree. No test has ever installed OVER a previous version's real on-disk state, w
 only path an actual user takes: nobody gets a fresh install, they get an upgrade over a tree
 that a prior version wrote, plus whatever drift accumulated since (hand-edited managed
 blocks, half-finished migrations, stale backups, untracked working material). Review
-``8fhjjc`` recorded that gap as HIGH ("THE UPGRADE PATH WAS NEVER VALIDATED, ONLY THE FRESH
+``64pew-gep81`` recorded that gap as HIGH ("THE UPGRADE PATH WAS NEVER VALIDATED, ONLY THE FRESH
 PATH") and it is still open. This harness closes it EMPIRICALLY: it copies a real repo, runs
 the real installer against the copy, and leaves the result on disk to explore.
 

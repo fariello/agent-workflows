@@ -2,7 +2,7 @@
 
 """Behavioral uniformity tests for CLI presentation and interactivity flags across subcommands.
 
-Recovered and redesigned per OQ-02 maintainer ruling and PR-305 / bmf32u E-04 / V-04.
+Recovered and redesigned per OQ-02 maintainer ruling and PR-305 / 16mek-kub44 E-04 / V-04.
 Tests real user-observable command execution and behavioral dispatch across the CLI surface,
 rather than code signatures, syntax, AST, or private parser data structure walks:
 1. Parsed commands accept both flag pairs without error.

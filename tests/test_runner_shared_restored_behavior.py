@@ -1,7 +1,7 @@
 """Behavioral tests for runner_shared recovery routing and spec-impact keys.
 
-Restores test coverage for unguarded runner_shared keys recorded in backlog item l2zsa9
-and plan wfm5iv (spec_impacts_for_queue and route_recovery_turn), whose behavioral tests
+Restores test coverage for unguarded runner_shared keys recorded in backlog item 35yac-yaz42
+and plan 31tiy-moc15 (spec_impacts_for_queue and route_recovery_turn), whose behavioral tests
 were deleted at 19313eed^ (specifically from tests/test_spec_visibility.py and
 tests/test_resumedupe.py).
 """
@@ -71,7 +71,7 @@ def commit_in_lane(path: Path, filename: str, subject: str, body: str = "") -> s
     return out(path, "rev-parse", "HEAD")
 
 
-# The subject of the real `zhr6mc` duplicate pair, used verbatim so the fixture is recognizably the
+# The subject of the real `12mer-tig48` duplicate pair, used verbatim so the fixture is recognizably the
 # measured shape rather than a generic one.
 ZHR6MC_SUBJECT = (
     "feat(runner): close a backlog item when the run executes its last carrier"
@@ -90,7 +90,7 @@ class ResumeRoutingBase(unittest.TestCase):
     def item_for(self, lane_handle, **extra) -> dict:
         """A durable item record shaped exactly as the drivers write one at allocation."""
         item = {
-            "id6": "zhr6mc",
+            "id6": "12mer-tig48",
             "position": 1,
             "setid": "resumedupe",
             "status": "running",
@@ -107,7 +107,7 @@ class ResumeRoutingBase(unittest.TestCase):
         item.update(extra)
         return item
 
-    def resumed_shape(self, repo: Path, lane_id: str = "zhr6mc"):
+    def resumed_shape(self, repo: Path, lane_id: str = "12mer-tig48"):
         """THE REAL SHAPE, built with the REAL allocator rather than a hand-made state dict.
 
         Returns (prior_handle, current_handle, item). The second `allocate_worktree` is what makes

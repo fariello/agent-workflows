@@ -1,4 +1,4 @@
-"""Tests for research index name-vs-frontmatter mismatch detection (IPD okw4ke).
+"""Tests for research index name-vs-frontmatter mismatch detection (IPD 79baq-hic27).
 
 Verifies that `aw research index --check` catches mismatches between filename facets
 and front matter for:

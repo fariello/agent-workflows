@@ -1,6 +1,6 @@
 """Behavioral core tests for dual-format artifact ID support in runner companions, question inbox, and partition.
 
-Covers spec ``2aqq1c`` R1, R4.1, R4.3, R5.1-R5.3, AC-1, and AC-2 across:
+Covers spec ``76yeh-wib20`` R1, R4.1, R4.3, R5.1-R5.3, AC-1, and AC-2 across:
 - ``agent_workflows.work_cmd`` (E-01: ``_plan_id6_from_state``, ``_read_plan_state``,
   ``_trailers_from_args`` strict canonical ``AW_ITEM_ID6`` handling, and
   ``_default_commit_message``),

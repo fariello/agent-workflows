@@ -2,7 +2,7 @@
 
 Verifies that attention_contract.validate_gate_flags uses the shared Section 8.8
 refusal vocabulary for --gate-summary, matching refuse_unsafe_descriptive.
-Governed by IPD vql6j0 (backlog 303k5n).
+Governed by IPD 82xek-quz91 (backlog 69tiw-paf53).
 """
 
 import pytest

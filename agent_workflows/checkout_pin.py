@@ -1,4 +1,4 @@
-"""Checkout-mismatch detection and automatic re-execution (IPD `wj5b53`, bug `lcmz33`).
+"""Checkout-mismatch detection and automatic re-execution (IPD `37rob-yoz44`, bug `13mob-qun77`).
 
 When the `aw` console script (or `python -m agent_workflows`) is invoked inside a
 checkout of this toolkit whose package differs from the one being imported (e.g.
@@ -52,15 +52,15 @@ def _launched_by_pin_bootstrap() -> bool:
     marker lives in the DRIVER's in-memory `_AW_PIN_BOOTSTRAP` string. A driver process that STARTED
     BEFORE the marker existed keeps launching the old bootstrap for its whole lifetime, while every
     child it spawns imports THIS module fresh from disk. Measured on run-20260925T174509Z-636951: the
-    driver started at 17:45Z, `wj5b53` landed at 19:21Z, and from then on every pinned finalize
+    driver started at 17:45Z, `37rob-yoz44` landed at 19:21Z, and from then on every pinned finalize
     re-executed into the LANE's package, silently inverting the driver-authoritative contract
-    (spec `7ckptx` A8) until `u27oh3`'s lane code refused its own finalize.
+    (spec `50wuq-buw14` A8) until `42fuj-suf84`'s lane code refused its own finalize.
 
     The signature is the bootstrap's own shape, which no console-script `aw` has: the interpreter was
     run with `-c`, the code string runs `agent_workflows` via `runpy.run_module`, and the env carries
     `AW_PIN_KEEP_ROOT` (set only by `runner_shared.pinned_child_env`). All three are required, so an
     agent turn (which also inherits `AW_PIN_KEEP_ROOT` but runs a console script) is NOT exempted,
-    preserving the reason plan `wj5b53` F-4 rejected `AW_PIN_KEEP_ROOT` alone. `sys.orig_argv` is
+    preserving the reason plan `37rob-yoz44` F-4 rejected `AW_PIN_KEEP_ROOT` alone. `sys.orig_argv` is
     Python 3.10+; on older interpreters this returns False and only the marker applies.
     """
 

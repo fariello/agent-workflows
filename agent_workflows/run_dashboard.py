@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""runsdash (`97i0ao`): per-session facts and the drill-down run dashboard.
+"""runsdash (`15mod-gof35`): per-session facts and the drill-down run dashboard.
 
 WHY THIS MODULE EXISTS. The analytics cache (Order 05) keeps RUN totals only: no model, no tool
 activity, no per-attempt grain. The questions a maintainer actually asks of the corpus are
@@ -21,7 +21,7 @@ verification verdict, Set and model. Where ``state.json`` reports tokens and the
 
 MODEL IDENTITY IS REPORTED, NEVER GUESSED. A run records its model in ``options.model`` or
 ``options.cost_attribution.model``; many older runs record neither and OpenCode session logs carry
-no model id, so such rows read ``(unrecorded)``. Backlog ``7yz545`` carries the driver-side fix.
+no model id, so such rows read ``(unrecorded)``. Backlog ``21vid-jos27`` carries the driver-side fix.
 
 A DISPOSABLE STATS CACHE. Parsing ~770 MB of logs takes tens of seconds, so per-file stats are cached
 under the reserved analytics namespace keyed by ``(size, mtime_ns)``. Deleting it costs one re-parse.
@@ -791,7 +791,7 @@ def _outcome(disposition: str | None, role: str, verification: str | None) -> st
     d = (disposition or "").strip()
     if d in ("executed", "reviewed", "approved"):
         return "success"
-    # aw: dead-status-token-exempt qvfd4l Raw token must be checked before canonicalization:
+    # aw: dead-status-token-exempt 46fan-dar37 Raw token must be checked before canonicalization:
     # canonical_terminal_status("partial") is "fail-verify" and
     # canonical_terminal_status("substantially-complete") is "fail-gate", which would fold
     # both into "failed" (OQ-03, E-04).

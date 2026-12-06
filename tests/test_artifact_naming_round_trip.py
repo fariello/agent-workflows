@@ -1,4 +1,4 @@
-"""Behavioral round-trip tests for build_clustered_name and parse_clustered (IPD 90yi49).
+"""Behavioral round-trip tests for build_clustered_name and parse_clustered (IPD 25fop-ciw50).
 
 Restores behavioral coverage asserting that build_clustered_name and parse_clustered are
 mutual inverses on conformant clustered names, with no source-reading or code-pinning
@@ -120,16 +120,16 @@ def test_three_digit_order_round_trips_and_two_digit_names_are_unchanged() -> No
         date="20261109",
         set_id="metastore",
         order=100,
-        id6="o19353",
+        id6="19bix-maw70",
         slug="x",
         artifact_type="ipd",
     )
-    assert name == "20261109-metastore-100-o19353-x.ipd.md"
+    assert name == "20261109-metastore-100-19bix-maw70-x.ipd.md"
     m = n.parse_clustered(name)
     assert m and (m.group("set"), m.group("nn"), m.group("id6")) == (
         "metastore",
         "100",
-        "o19353",
+        "19bix-maw70",
     )
 
     assert (
@@ -160,9 +160,9 @@ def test_board_and_run_viewer_read_three_digit_order_names() -> None:
     the whole filename and Order showed `-` for every Order-100+ plan)."""
     from agent_workflows import attention, run_viewer
 
-    path = ".aw/records/plans/pending/20261109-metastore-100-o19353-build-the-marker.ipd.md"
+    path = ".aw/records/plans/pending/20261109-metastore-100-19bix-maw70-build-the-marker.ipd.md"
     item = attention.Item(
-        id="o19353",
+        id="19bix-maw70",
         path=path,
         tree="plans",
         native_status="to-review",
@@ -174,13 +174,13 @@ def test_board_and_run_viewer_read_three_digit_order_names() -> None:
         "20261109",
         "metastore",
         "100",
-        "o19353",
+        "19bix-maw70",
     )
-    assert attention._identity_stem(path) == "20261109-metastore-100-o19353"
+    assert attention._identity_stem(path) == "20261109-metastore-100-19bix-maw70"
     assert run_viewer.extract_identity_parts(path=path)[1:] == (
         "metastore",
         "100",
-        "o19353",
+        "19bix-maw70",
     )
     two = path.replace("-100-", "-07-")
-    assert attention._identity_stem(two) == "20261109-metastore-07-o19353"
+    assert attention._identity_stem(two) == "20261109-metastore-07-19bix-maw70"

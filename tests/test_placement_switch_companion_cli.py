@@ -1,4 +1,4 @@
-"""End-to-end CLI tests for companion placement switches (IPD y1e2m9 / Set cmpreloc)."""
+"""End-to-end CLI tests for companion placement switches (IPD 35tuq-bez99 / Set cmpreloc)."""
 
 from __future__ import annotations
 

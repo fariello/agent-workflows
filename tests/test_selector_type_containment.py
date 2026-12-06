@@ -1,4 +1,4 @@
-"""Tests for selector type containment on mutating verbs (IPD eby93o).
+"""Tests for selector type containment on mutating verbs (IPD 20beh-zes43).
 
 Pins that a type-scoped mutating verb (e.g. `aw rename <type>`) refuses a path belonging
 to a foreign artifact type rather than silently renaming that foreign artifact and rewriting
@@ -305,7 +305,7 @@ def test_must_not_refuse_matrix(temp_git_repo: Path):
       (a) repo-relative path reaches rename preview (rc=0)
       (b) absolute path reaches rename preview (rc=0)
       (c) id6 reaches rename preview (rc=0)
-      (now that Order 02 (87m438) routes plans through the shared selector resolver)
+      (now that Order 02 (53fuh-wus22) routes plans through the shared selector resolver)
     """
     repo = temp_git_repo
 
@@ -417,7 +417,7 @@ def test_must_not_refuse_matrix(temp_git_repo: Path):
 
 
 def test_effzzi_research_roadmap_facet_resolves_by_id6(temp_git_repo: Path):
-    """E-04 / V-04: The effzzi near-miss.
+    """E-04 / V-04: The 19hiw-paz13 near-miss.
     Seed a research doc whose name carries the .roadmap.md facet.
     Assert status_set.detect_artifact_type returns 'roadmaps' (proving why type equality would fail!).
     Assert aw rename research <id6> resolves and reaches preview.
@@ -425,10 +425,10 @@ def test_effzzi_research_roadmap_facet_resolves_by_id6(temp_git_repo: Path):
     repo = temp_git_repo
     rdir = repo / ".aw" / "records" / "research" / "reference" / "202608"
     rdir.mkdir(parents=True, exist_ok=True)
-    doc = rdir / "20260821-awoptimize-03-effzzi-optimal-arch.roadmap.md"
+    doc = rdir / "20260821-awoptimize-03-19hiw-paz13-optimal-arch.roadmap.md"
     doc.write_text(
         RecordBuilder().research(
-            id6="effzzi",
+            id6="19hiw-paz13",
             status="reference",
             body="# Research doc with roadmap facet\n",
             text_only=True,
@@ -445,12 +445,12 @@ def test_effzzi_research_roadmap_facet_resolves_by_id6(temp_git_repo: Path):
     ), f"Expected 'roadmaps' from detect_artifact_type, got {detected}"
 
     # 2. selectors.resolve_for_mutation resolves it under 'research'
-    paths, err = selectors.resolve_for_mutation(repo, "research", "effzzi")
+    paths, err = selectors.resolve_for_mutation(repo, "research", "19hiw-paz13")
     assert err is None, f"resolve_for_mutation failed: {err}"
     assert len(paths) == 1
     assert paths[0].resolve() == doc.resolve()
 
-    # 3. CLI aw rename research effzzi reaches preview
+    # 3. CLI aw rename research 19hiw-paz13 reaches preview
     buf = io.StringIO()
     with redirect_stdout(buf), redirect_stderr(buf):
         rc = cli.main(
@@ -458,7 +458,7 @@ def test_effzzi_research_roadmap_facet_resolves_by_id6(temp_git_repo: Path):
                 "--no-interactive",
                 "rename",
                 "research",
-                "effzzi",
+                "19hiw-paz13",
                 "--slug",
                 "newslog",
                 "--dir",

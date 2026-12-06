@@ -1,4 +1,4 @@
-"""Tests for V-item evidence durability and verbatim-copy parity rules (IPD vtup6x, set nos070; IPD 5q9a6a, set ezv744; IPD xl1iko, set vbz06g).
+"""Tests for V-item evidence durability and verbatim-copy parity rules (IPD 53cex-hoh78, set 54zaq-mov82; IPD 36rig-sif22, set 23yir-nuw94; IPD 37jet-wir99, set 49yos-yep87).
 
 The long-form review-rubric.md carries a byte-identical verbatim copy of the
 re-derivation convention bullet from plan-review.md.
@@ -12,7 +12,7 @@ the artifact under test") and outside its "No production source inspection" proh
 tests/test_plan_review_feasibility_rule.py.
 
 This module owns the Section 5.4 surface in the spec ipd-structure-and-linting (established
-by vtup6x alongside the durability amendment). Sibling module
+by 53cex-hoh78 alongside the durability amendment). Sibling module
 tests/test_v_item_demonstration_reachability.py owns the rule's presence across the two
 workflow review bodies. Pinning by surface keeps one test module per file-under-contract.
 """
@@ -34,12 +34,12 @@ SPEC_FILE = (
     / "records"
     / "specs"
     / "implemented"
-    / "20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md"
+    / "20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md"
 )
 
 R2_EXECUTABILITY_REL = ".aw/system/workflows/plan-review/steps/r2-executability.md"
 REVIEW_RUBRIC_REL = ".aw/system/workflows/plan-review-long/review-rubric.md"
-SPEC_REL = ".aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md"
+SPEC_REL = ".aw/records/specs/implemented/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md"
 
 # Semantic anchors for spec Section 5.4 reachability rule:
 SPEC_SECTION_5_4_REACHABILITY_ANCHORS = [
@@ -141,7 +141,7 @@ class TestVItemEvidenceDurability(unittest.TestCase):
 
         This test lives in this module rather than tests/test_v_item_demonstration_reachability.py
         because that module owns the rule's presence across the two workflow review bodies,
-        while this module owns the Section 5.4 spec surface (established by vtup6x).
+        while this module owns the Section 5.4 spec surface (established by 53cex-hoh78).
         Pinning by surface keeps one test module per file-under-contract.
         """
         content = SPEC_FILE.read_text(encoding="utf-8")

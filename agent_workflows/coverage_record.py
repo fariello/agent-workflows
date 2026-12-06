@@ -1,4 +1,4 @@
-"""Read and write orchestrator coverage records in plan files (spec 25kzda Section 2.5e).
+"""Read and write orchestrator coverage records in plan files (spec 76hik-sih74 Section 2.5e).
 
 The coverage record is stored IN THE PLAN ITSELF (not in a machine-local cache):
 - Metadata fields:
@@ -273,7 +273,7 @@ def is_current(
 def _update_coverage_findings_section(
     text: str, verdict: str, quotes: Sequence[str]
 ) -> str:
-    """Update or remove the `## Coverage findings` H2 body section (`4sd62s` N3)."""
+    """Update or remove the `## Coverage findings` H2 body section (`45xew-rij49` N3)."""
     updated = text
     f_match = _FINDINGS_HDR_RE.search(updated)
     if f_match:
@@ -334,7 +334,7 @@ def write(
 
     Sets `- Coverage:`, `- Coverage-Fingerprint:`, `- Coverage-Checked:` metadata fields
     and prepends the workflow history line via one `op: "coverage"` event, while updating or
-    removing the `## Coverage findings` body section (`4sd62s` N3). All first-party imports
+    removing the `## Coverage findings` body section (`45xew-rij49` N3). All first-party imports
     are function-local.
 
     When `commit=True`, checks if `git status --porcelain -- <plan>` shows uncommitted changes

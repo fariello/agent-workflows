@@ -1,4 +1,4 @@
-"""Core behavioral tests for log-aware specs, releases, spec-link, search, and dep-gate (szykgd)."""
+"""Core behavioral tests for log-aware specs, releases, spec-link, search, and dep-gate (53fon-jax57)."""
 
 from __future__ import annotations
 

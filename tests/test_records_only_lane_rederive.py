@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""laneraceplan-01 (`kl18sz`): a records-only front-matter backfill survives its own run.
+"""laneraceplan-01 (`26yav-rus35`): a records-only front-matter backfill survives its own run.
 
 THE DEFECT, MEASURED RATHER THAN ARGUED. A plan whose job is to edit front matter across the whole
 `pending/` population contends by construction with every execute item in its own run, so the more
 successful the run the more conflicts it causes and the more likely it is to be stranded. Item
-`8u6770` in run `run-20260922T024054Z-2245533` ended `merge-refused` with a real git conflict in 13
+`53xok-kof21` in run `run-20260922T024054Z-2245533` ended `merge-refused` with a real git conflict in 13
 files, every one a `.aw/records/plans/*.ipd.md` and none of them code.
 
-RE-MEASURED AT EXECUTION (2026-09-23) AND THE MEASUREMENT GREW. The plan records `aw/lane/8u6770` as
+RE-MEASURED AT EXECUTION (2026-09-23) AND THE MEASUREMENT GREW. The plan records `aw/lane/53xok-kof21` as
 absent from all lane branches, which is true of the BRANCH REFS; the lane's commits survive as
 DANGLING OBJECTS here and its finalize tip `0abc01d9` is still resolvable, so the real replay was
 reconstructed from it rather than from the 4-path substitute the plan sanctioned. `git merge-tree
@@ -476,7 +476,7 @@ def test_the_E02_refusal_CHANGES_NO_CONTRACT_only_the_message() -> None:
 
     Stated as a property of the shipped constants rather than of one fixture: a conflict that is not
     re-derived still returns `merge-refused`, and that kind is still terminal on its first attempt, so
-    spec `25kzda` 2.1's prohibition is untouched by the better message.
+    spec `76hik-sih74` 2.1's prohibition is untouched by the better message.
     """
     assert (
         runner_shared.INTEGRATION_REFUSAL_CONFLICT
@@ -505,7 +505,7 @@ def test_the_E02_refusal_CHANGES_NO_CONTRACT_only_the_message() -> None:
 def test_rederivation_keeps_the_target_status_and_adds_both_keys(
     race_repo: tuple[Path, str],
 ) -> None:
-    """Post-cutover (spec 4sd62s Sections 4.1 and 4.2), inline front-matter re-derivation refuses."""
+    """Post-cutover (spec 45xew-rij49 Sections 4.1 and 4.2), inline front-matter re-derivation refuses."""
     repo, base = race_repo
     verdicts = _classify_live(repo, base)
     applied, why = runner_shared.apply_records_only_rederivation(repo, verdicts)
@@ -516,7 +516,7 @@ def test_rederivation_keeps_the_target_status_and_adds_both_keys(
 def test_the_integration_reports_a_DISTINCT_recomputed_outcome(
     race_repo: tuple[Path, str],
 ) -> None:
-    """Post-cutover (spec 4sd62s Sections 4.1 and 4.2), inline re-derivation refuses cleanly."""
+    """Post-cutover (spec 45xew-rij49 Sections 4.1 and 4.2), inline re-derivation refuses cleanly."""
     repo, base = race_repo
     before_head = _git(repo, "rev-parse", "HEAD").stdout.strip()
     handle = worktree_lease.WorktreeHandle(
@@ -657,7 +657,7 @@ def test_the_anti_revert_control_holds_on_the_shipped_allow_list(
 ) -> None:
     """THE CONTROL: no plan in a terminal directory on the target may acquire a non-terminal status.
 
-    Post-cutover (spec 4sd62s Sections 4.1 and 4.2), apply_records_only_rederivation refuses
+    Post-cutover (spec 45xew-rij49 Sections 4.1 and 4.2), apply_records_only_rederivation refuses
     inline front-matter re-derivation rather than rewriting the file, leaving the target's
     terminal status intact.
     """

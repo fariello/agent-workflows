@@ -1,6 +1,6 @@
 """Behavioral sweep and edge-case verification for usage refusal records under --agent and --json.
 
-awcliux 0z7ds3 E-05.
+awcliux 12xoj-nar57 E-05.
 Asserts that usage refusals arising during argument parsing or early required-flag checks
 emit an aw.agent/v1 cannot-run error record on stdout under --agent and a structured JSON
 object under --json, without altering human stderr text or exit codes.
@@ -86,16 +86,16 @@ def test_exclusion_set_size_and_members() -> None:
     assert len(EXCLUDED_LEAVES) == 0
     # 69: `ipd sync` takes zero-or-more paths since legacyfin bulk mode (`--all`), so it is no
     # longer a required-positional leaf; its bare invocation still refuses (exit 2, a FILE is required).
-    # 70: `describe` added in metastore h06gs7 (requires <selector> and --summary|--clear).
+    # 70: `describe` added in metastore 20jez-pep11 (requires <selector> and --summary|--clear).
     # 69: `partition` made `-t/--type` optional in 3734d54a7 (infers artifact type from selectors).
-    # 70: `meta repair` added in metastore a5ijjx (requires <id6>).
+    # 70: `meta repair` added in metastore 77zot-vet48 (requires <id6>).
     # 72: `reviews record` (requires <subject>, --round, --kind, --verdict) and `walkthrough new`
-    # (requires --set, --order, --target, --slug) added in metastore 724acb.
+    # (requires --set, --order, --target, --slug) added in metastore 76wad-sax64.
     # 76: `profile clear-state`, `profile remove`, `profile set-state`, `profile show` added in
-    # cliverbs Order 01 (m7jcis).
+    # cliverbs Order 01 (38xan-quv61).
     # 78: `show` converted to a hybrid parent (-1 bare `show`, +3 required-arg leaves
     # `show artifact`, `show graduation`, `show history`; `reviews record` preserved) in cliverbs
-    # Order 02 (p06t7i).
+    # Order 02 (15vom-fum68).
     assert len(REQUIRED_LEAVES) == 78
 
 
@@ -297,7 +297,7 @@ def test_representative_subprocess() -> None:
 
 
 # ---------------------------------------------------------------------------
-# IPD xvv7n4: Comprehensive coverage of remaining early usage refusal arms
+# IPD 89rij-jed84: Comprehensive coverage of remaining early usage refusal arms
 # across backlog.run_new (11 arms), specs.run_new (5 arms), prompts.run_new
 # (5 arms), and ipd_authoring.run_scaffold (13 arms), under --agent, --json,
 # and human mode.

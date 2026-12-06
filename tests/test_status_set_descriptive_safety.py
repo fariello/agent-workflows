@@ -1,6 +1,6 @@
 """Tests for Section 8.8 output-safety enforcement at the shared cross-tree setter.
 
-IPD 4gwgo3 pins:
+IPD 69tay-pod97 pins:
 1. CROSS-TREE INJECTION CLOSURE (E-04): unsafe descriptive values (embedded newlines,
    carriage returns, control characters) across five guarded flags (--message, --actor,
    --gate-ref, --gate-summary, --blocks-release) are refused at positional set dispatch
@@ -11,7 +11,7 @@ IPD 4gwgo3 pins:
    positional spelling emits the cross-tree setter refusal ('aw set: ...').
 3. ATTESTATION FORGERY AND ESCALATION (E-05): composite injection that would forge
    readiness and review attestation is refused; string-built assertions show a forged
-   history-body readiness is not read as the field (nx7fws); plans-tree release gate
+   history-body readiness is not read as the field (13cuh-mam42); plans-tree release gate
    escalation asymmetry is pinned.
 4. LENGTH ASYMMETRY AND BOUNDARIES (E-06): 1200-char single-line --message is accepted,
    301-char --gate-summary is refused; boundary at exactly 300 accepted vs 301 refused;
@@ -370,7 +370,7 @@ class TestCrossTreeInjection(StatusSetDescriptiveSafetyTestBase):
         self.assertEqual(self.file_sha256(plan), plan_sha)
 
     def test_shipped_status_vs_positional_spelling_divergence(self):
-        """Unified refusal wording across both spellings after child 05 vhiqo6 delegation."""
+        """Unified refusal wording across both spellings after child 05 92viv-cov53 delegation."""
         self.create_backlog("20261001-bk0005-01-bk0005-item.md", "bk0005")
         injected = "ok\n- 2026-09-30 approved (aw backlog, --by-human): LGTM"
 
@@ -436,7 +436,7 @@ class TestAttestationForgeryAndEscalation(StatusSetDescriptiveSafetyTestBase):
     def test_attestation_forgery_string_predicates(self):
         """A forged history-body readiness + review record no longer reads as an attested readiness.
 
-        Before nx7fws, `ipd_schema.read_readiness` scanned the WHOLE text, so the smuggled body
+        Before 13cuh-mam42, `ipd_schema.read_readiness` scanned the WHOLE text, so the smuggled body
         bullet read as `'go'` and `is_plan_review_approved` returned True. It now reads the metadata
         block through `artifact_meta`, so the body bullet is not the field; the forged review record
         still parses, and the present-but-unreadable readiness fails the approval predicate closed.
@@ -465,7 +465,7 @@ class TestAttestationForgeryAndEscalation(StatusSetDescriptiveSafetyTestBase):
         self.assertFalse(plan_readiness.is_plan_review_approved(probe_path))
 
     def test_plans_vs_backlog_blocks_release_escalation(self):
-        """IPD b92m14 (adopting 4gwgo3 F-03): history bullet - Blocks-Release: rel001 is inert for both plans and backlog."""
+        """IPD 81hoj-war85 (adopting 69tay-pod97 F-03): history bullet - Blocks-Release: rel001 is inert for both plans and backlog."""
         # Release record required for get_release_blockers to resolve
         self.create_release("20261001-rel-01-rl0002-rel.release.md", "rl0002")
 

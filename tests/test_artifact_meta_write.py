@@ -1,6 +1,6 @@
 """Tests for artifact_meta write path, operation journal, failure injection, and repair.
 
-IPD tve77h / E-15, E-16.
+IPD 96jav-hug94 / E-15, E-16.
 Validates V-15 (-k "append or create or inject") and V-16 (-k "repair or diverge or merge").
 """
 
@@ -580,8 +580,8 @@ def test_repair_git_merge_two_branch_divergence(tmp_path: Path):
 
 
 # --------------------------------------------------------------------------------------
-# Event-owned fields (spec 4sd62s AC-15), review_kind / refinement (AC-14a), and leak refusal
-# (Migrated from retired tests/test_artifact_meta_legacy_write.py under IPD nv3upa E-03)
+# Event-owned fields (spec 45xew-rij49 AC-15), review_kind / refinement (AC-14a), and leak refusal
+# (Migrated from retired tests/test_artifact_meta_legacy_write.py under IPD 52kox-dux51 E-03)
 # --------------------------------------------------------------------------------------
 
 

@@ -1,4 +1,4 @@
-"""Tests for installer managed section consent and drift decisions (IPD b4bvas).
+"""Tests for installer managed section consent and drift decisions (IPD 52duw-vub69).
 
 Verifies the four-case consent rules in `engine._apply_section_consent` and `engine.merge_aw_block`:
 1. disk == desired, stale record -> adopt and re-record hash, no warning.

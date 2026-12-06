@@ -1,4 +1,4 @@
-"""Behavior tests pinning the check engine severity tier contract (IPD wm40yl).
+"""Behavior tests pinning the check engine severity tier contract (IPD 64vuv-ciq76).
 
 This module enforces the contract published in `docs/cli-output-contract.md` section 3:
 1. Exit mapping: `artifact_core.drift_exit_code` returns 0 for a lone `info` finding and

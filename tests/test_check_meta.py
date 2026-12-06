@@ -1,4 +1,4 @@
-"""Behavioral tests for `aw check meta` (spec `4sd62s` 4.6; IPD `a5ijjx` E-01 / V-01).
+"""Behavioral tests for `aw check meta` (spec `45xew-rij49` 4.6; IPD `77zot-vet48` E-01 / V-01).
 
 Every test builds an isolated `tmp_path` fixture repository, runs the real `aw` CLI via
 `cli.main`, and asserts on exit codes, parsed `aw.agent/v1` JSONL records, and rule ids.

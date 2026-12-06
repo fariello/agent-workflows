@@ -3,7 +3,7 @@
 
 Validates that `lane_work_has_landed`, `lane_work_landed_by_content`, `inspect_lane`,
 and `classify_lane_integration` answer identically regardless of whether they are invoked
-with the main repository root or an isolated lane worktree root as `repo` (backlog `cjrjtu`).
+with the main repository root or an isolated lane worktree root as `repo` (backlog `99qor-tur53`).
 
 Tests outcomes and returned values against real `git worktree` instances, never production
 source text (GUIDING_PRINCIPLES P16).

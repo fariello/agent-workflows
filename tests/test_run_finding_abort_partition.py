@@ -1,6 +1,6 @@
 """Tests for the RUN-* abort tri-state partition and spec action-text anchoring.
 
-IPD `xjmjq4` (backlog `dorm45`) E-04, E-05; V-04, V-05.
+IPD `92hev-sec52` (backlog `54ged-suv17`) E-04, E-05; V-04, V-05.
 
 INVARIANT TESTING BY OBSERVABLE OUTCOME (GUIDING_PRINCIPLES P16):
 Every test in this module exercises runtime behavior and asserts on returned values or
@@ -8,8 +8,8 @@ findings. No test reads production source code (`agent_workflows/*.py`) using `i
 `ast`, regex, or substring search, and no test asserts on comment banners, docstrings,
 or symbol censuses.
 
-NARROW EXCEPTION FOR SPEC FILE PARSING (P16 / spec 25kzda Section 4.2):
-Spec 25kzda Section 4.2's table defines the public RUN-* finding code vocabulary and its
+NARROW EXCEPTION FOR SPEC FILE PARSING (P16 / spec 76hik-sih74 Section 4.2):
+Spec 76hik-sih74 Section 4.2's table defines the public RUN-* finding code vocabulary and its
 Action cells. Section 4.2's transcription note explicitly calls editing a cell in that table
 "a code change". Comparing the code against the spec's verbatim bytes is a test of the
 contract artifact itself (P16 exception: "where the text or file itself is the artifact
@@ -28,13 +28,13 @@ import agent_workflows.run_evidence as evidence
 
 _SPEC_PATH = next(
     (Path(__file__).resolve().parents[1] / ".aw" / "records" / "specs").rglob(
-        "*25kzda*.spec.md"
+        "*76hik-sih74*.spec.md"
     )
 )
 
 
 def _parse_spec_run_code_table() -> Dict[str, Dict[str, str]]:
-    """Parse spec `25kzda` 4.2's table straight out of the SPEC FILE.
+    """Parse spec `76hik-sih74` 4.2's table straight out of the SPEC FILE.
 
     THE POINT OF PARSING RATHER THAN HARDCODING: the only defect this vocabulary can realistically
     ship is a transcription error, and an expectation copied from the implementation cannot detect
@@ -65,7 +65,7 @@ class TestRunFindingAbortPartition(unittest.TestCase):
 
     def setUp(self) -> None:
         if not _SPEC_PATH.exists():
-            self.skipTest(f"spec 25kzda not present at {_SPEC_PATH}")
+            self.skipTest(f"spec 76hik-sih74 not present at {_SPEC_PATH}")
         self.spec_rows = _parse_spec_run_code_table()
 
     # ---- Task group 1: derivation helper unit behavior -------------------------------------------
@@ -178,7 +178,7 @@ class TestRunFindingAbortPartition(unittest.TestCase):
     # ---- Task group 2: spec-anchored coverage (E-05) ---------------------------------------------
 
     def test_spec_defines_exactly_twelve_run_codes(self) -> None:
-        """Spec 25kzda 4.2 defines exactly 12 RUN-* codes, matching the module exactly (E-05)."""
+        """Spec 76hik-sih74 4.2 defines exactly 12 RUN-* codes, matching the module exactly (E-05)."""
         self.assertEqual(len(self.spec_rows), 12)
         self.assertNotIn("RUN-NO-PUSH", self.spec_rows)
         self.assertEqual(

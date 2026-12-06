@@ -1,4 +1,4 @@
-"""Tests for plan wef7yo: check CLI recovery fidelity.
+"""Tests for plan 69nuh-yoz59: check CLI recovery fidelity.
 
 Pins the property that `aw check --json` machine findings preserve the rule-authored
 `Drift.recovery` verbatim, without being overwritten or fabricated by human remediation

@@ -1,4 +1,4 @@
-"""Behavioral pinning tests for check_engine release-gate, close, and From-Backlog readers (IPD i3b5zu E-01).
+"""Behavioral pinning tests for check_engine release-gate, close, and From-Backlog readers (IPD 17gud-saw96 E-01).
 
 Pins observable behavior of `evaluate_blocking_close`, `check_live_bug_gate`,
 `check_decision_ref_dangling` (with `_iter_live_gate_carriers`),
@@ -790,7 +790,7 @@ def _o30_write_review(
 
 
 class TestCheckEngineReadersOrder30:
-    """Pins check_engine plan-rule and review readers before artifact_meta migration (na188y E-01)."""
+    """Pins check_engine plan-rule and review readers before artifact_meta migration (43fen-fuf97 E-01)."""
 
     def test_build_dependency_index_and_evaluate_ipd_dependencies(
         self, tmp_path: Path
@@ -1312,7 +1312,7 @@ class TestCheckEngineReadersOrder30:
 
 
 class TestCheckEngineReadersOrder29:
-    """Pins the identity, Set, date, and From-Spec readers in check_engine (IPD w1cs3p E-01)."""
+    """Pins the identity, Set, date, and From-Spec readers in check_engine (IPD 53jar-sak21 E-01)."""
 
     def test_check_collisions_identity_and_setid(self, tmp_path: Path) -> None:
         repo = _setup_repo(tmp_path)
@@ -1850,7 +1850,7 @@ class TestCheckEngineReadersOrder29:
 
 
 class TestCheckEngineReadersOrder32:
-    """Pins check_engine graduation and handoff readers before artifact_meta migration (IPD dbq57g E-01)."""
+    """Pins check_engine graduation and handoff readers before artifact_meta migration (IPD 46bim-yof35 E-01)."""
 
     def test_build_graduation_reverse_index(self, tmp_path: Path) -> None:
         repo = _setup_repo(tmp_path)
@@ -2129,7 +2129,7 @@ class TestCheckEngineReadersOrder32:
 
 
 class TestRecordSkipListAndMetaDirExclusion:
-    """Behavioral fixture tests for shared record skip names and meta/ exclusion (IPD i16on1 E-02)."""
+    """Behavioral fixture tests for shared record skip names and meta/ exclusion (IPD 14vav-xod50 E-02)."""
 
     def test_meta_dir_and_skip_names_yield_no_find_check_or_attention_row(
         self, tmp_path: Path

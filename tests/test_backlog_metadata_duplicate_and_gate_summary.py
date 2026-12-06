@@ -1,4 +1,4 @@
-"""Tests for IPD 7ohskw: Flag duplicated metadata bullet and non-blocked/unsafe Gate-Summary.
+"""Tests for IPD 58puw-diq85: Flag duplicated metadata bullet and non-blocked/unsafe Gate-Summary.
 
 Outcome tests covering:
 - backlog.metadata-bullet-repeated over six duplicate shapes, legacy Kind canonicalization,
@@ -46,7 +46,7 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
                 "- Id: abc123",
                 "- Status: open",
                 "- Status: done",
-                "- Set: 9rl7cm",
+                "- Set: 53paq-cez71",
                 "- Priority: low",
                 "- Work-Kind: chore",
                 "- Summary: Valid summary",
@@ -63,7 +63,7 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
             [
                 "- Id: abc123",
                 "- Status: open",
-                "- Set: 9rl7cm",
+                "- Set: 53paq-cez71",
                 "- Priority: low",
                 "- Work-Kind: chore",
                 "- Work-Kind: bug",
@@ -81,7 +81,7 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
             [
                 "- Id: abc123",
                 "- Status: open",
-                "- Set: 9rl7cm",
+                "- Set: 53paq-cez71",
                 "- Priority: low",
                 "- Kind: chore",
                 "- Work-Kind: bug",
@@ -99,7 +99,7 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
             [
                 "- Id: abc123",
                 "- Status: open",
-                "- Set: 9rl7cm",
+                "- Set: 53paq-cez71",
                 "- Priority: low",
                 "- Work-Kind: chore",
                 "- Summary: A valid summary line",
@@ -117,7 +117,7 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
             [
                 "- Id: abc123",
                 "- Status: open",
-                "- Set: 9rl7cm",
+                "- Set: 53paq-cez71",
                 "- Priority: low",
                 "- Work-Kind: chore",
                 "- Summary: A valid summary line",
@@ -137,7 +137,7 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
                 "- Id: abc123",
                 "- Id: def456",
                 "- Status: open",
-                "- Set: 9rl7cm",
+                "- Set: 53paq-cez71",
                 "- Priority: low",
                 "- Work-Kind: chore",
                 "- Summary: Valid summary",
@@ -154,7 +154,7 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
             [
                 "- Id: abc123",
                 "- Status: open",
-                "- Set: 9rl7cm",
+                "- Set: 53paq-cez71",
                 "- Priority: low",
                 "- Work-Kind: chore",
                 "- Summary: A valid summary line",
@@ -171,7 +171,7 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
             [
                 "- Id: abc123",
                 "- Status: open",
-                "- Set: 9rl7cm",
+                "- Set: 53paq-cez71",
                 "- Priority: low",
                 "- Kind: chore",
                 "- Work-Kind: bug",
@@ -188,7 +188,7 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
             [
                 "- Id: abc123",
                 "- Status: open",
-                "- Set: 9rl7cm",
+                "- Set: 53paq-cez71",
                 "- Priority: low",
                 "- Work-Kind: bug",
                 "- Kind: chore",
@@ -207,7 +207,7 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
             [
                 "- Id: abc123",
                 "- Status: open",
-                "- Set: 9rl7cm",
+                "- Set: 53paq-cez71",
                 "- Priority: low",
                 "- Work-Kind: chore",
                 "- Summary: A summary line",
@@ -232,7 +232,7 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
             p_done = rb.backlog(
                 id6="gs0001",
                 status="done",
-                set="9rl7cm",
+                set="53paq-cez71",
                 priority="low",
                 work_kind="chore",
                 summary="A valid summary line",
@@ -252,7 +252,7 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
             p_open = rb.backlog(
                 id6="gs0002",
                 status="open",
-                set="9rl7cm",
+                set="53paq-cez71",
                 priority="low",
                 work_kind="chore",
                 summary="A valid summary line",
@@ -272,7 +272,7 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
             p_blocked = rb.backlog(
                 id6="gs0003",
                 status="blocked",
-                set="9rl7cm",
+                set="53paq-cez71",
                 priority="low",
                 work_kind="chore",
                 summary="A valid summary line",
@@ -295,7 +295,7 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
             p_ansi = rb.backlog(
                 id6="gs0004",
                 status="blocked",
-                set="9rl7cm",
+                set="53paq-cez71",
                 priority="low",
                 work_kind="chore",
                 summary="A valid summary line",
@@ -317,7 +317,7 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
             p_300 = rb.backlog(
                 id6="gs0005",
                 status="blocked",
-                set="9rl7cm",
+                set="53paq-cez71",
                 priority="low",
                 work_kind="chore",
                 summary="A valid summary line",
@@ -338,7 +338,7 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
             p_301 = rb.backlog(
                 id6="gs0006",
                 status="blocked",
-                set="9rl7cm",
+                set="53paq-cez71",
                 priority="low",
                 work_kind="chore",
                 summary="A valid summary line",
@@ -358,7 +358,7 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
             p_ctrl = rb.backlog(
                 id6="gs0007",
                 status="blocked",
-                set="9rl7cm",
+                set="53paq-cez71",
                 priority="low",
                 work_kind="chore",
                 summary="A valid summary line",
@@ -378,7 +378,7 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
             p_done_unsafe = rb.backlog(
                 id6="gs0008",
                 status="done",
-                set="9rl7cm",
+                set="53paq-cez71",
                 priority="low",
                 work_kind="chore",
                 summary="A valid summary line",
@@ -445,7 +445,7 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
             p = RecordBuilder(repo).backlog(
                 id6="abc123",
                 status="open",
-                set="9rl7cm",
+                set="53paq-cez71",
                 priority="low",
                 work_kind="chore",
                 summary="A valid summary line",
@@ -469,14 +469,14 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
             )
             item_dir = root / ".aw" / "records" / "backlog" / "open"
             item_dir.mkdir(parents=True)
-            item_path = item_dir / "20261001-9rl7cm-01-prod01-test-item.backlog.md"
+            item_path = item_dir / "20261001-53paq-cez71-01-prod01-test-item.backlog.md"
 
             # 1. Direct two-line check (legacy bullet-format duplicate detection)
             seed_two = _legacy_bullets(
                 [
                     "- Id: prod01",
                     "- Status: open",
-                    "- Set: 9rl7cm",
+                    "- Set: 53paq-cez71",
                     "- Priority: low",
                     "- Work-Kind: chore",
                     "- Summary: Test summary",
@@ -499,7 +499,7 @@ class BacklogMetadataDuplicateAndGateSummaryTests(unittest.TestCase):
             log_item_path = RecordBuilder(root).backlog(
                 id6="prod01",
                 status="open",
-                set="9rl7cm",
+                set="53paq-cez71",
                 priority="low",
                 work_kind="chore",
                 summary="Test summary",

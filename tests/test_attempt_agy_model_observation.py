@@ -1,4 +1,4 @@
-"""Tests for Antigravity attempt model observation (IPD rejqff).
+"""Tests for Antigravity attempt model observation (IPD 97tov-sop49).
 
 Pins the producer behaviorally by driving execute_item_core and observe_host_model
 over real execution shapes and asserting on observable attempt records and outcomes.
@@ -130,7 +130,7 @@ def _drive_execute_turn_agy(
 
 
 class TestAttemptAgyModelObservation(unittest.TestCase):
-    """Behavioral tests for Antigravity host model observation (IPD rejqff)."""
+    """Behavioral tests for Antigravity host model observation (IPD 97tov-sop49)."""
 
     def test_case_a_successful_read_records_all_three_keys(self) -> None:
         """Case (a): Attempt with model in init records host_model, host_model_provider, host_model_source."""

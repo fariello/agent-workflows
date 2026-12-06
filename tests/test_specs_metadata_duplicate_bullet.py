@@ -1,4 +1,4 @@
-"""Tests for duplicated single-valued metadata bullet detection on specs (IPD 1znlxy).
+"""Tests for duplicated single-valued metadata bullet detection on specs (IPD 56riz-wih91).
 
 Exercises specs.validate_spec on constructed spec texts (behavior testing, no code-pinning):
 (a) duplicated - Blocks-Release: is reported once with the expected detail;

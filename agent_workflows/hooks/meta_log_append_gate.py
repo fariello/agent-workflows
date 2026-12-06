@@ -1,18 +1,18 @@
 """OPT-IN local pre-commit gate: refuse a staged non-append or invalid change to `meta/*.jsonl`.
 
-Spec `4sd62s` 4.8 requires a pre-commit hook that refuses a staged change to
+Spec `45xew-rij49` 4.8 requires a pre-commit hook that refuses a staged change to
 `.aw/records/meta/*.jsonl` unless the staged bytes are the HEAD bytes plus whole new lines
-that the `artifact_meta` loader accepts. Spec `4sd62s` 4.3 requires that no code outside
+that the `artifact_meta` loader accepts. Spec `45xew-rij49` 4.3 requires that no code outside
 `artifact_meta` opens or parses a log file.
 
 This module therefore inspects only staged paths under the repository's `meta/` directory
 and delegates every byte and event check to `artifact_meta.check_staged_log_append(id6)`.
 In phase B no log files exist in this repository, so the hook is a fast no-op here.
 
-TERMINAL-LOG RULES (IPD `6jd6mh` E-04, spec `4sd62s` 5.2 step 4a, OQ-30, AC-16 case 2). Once a
+TERMINAL-LOG RULES (IPD `28wum-fon85` E-04, spec `45xew-rij49` 5.2 step 4a, OQ-30, AC-16 case 2). Once a
 plan's log has reached a terminal status (`plans.TERMINAL`) at HEAD, an append that passes the loader
 is still refused unless every event in it is one a terminal log accepts: `note`, `review`, `turn`
-(once spec `37am1y` registers it), `rename` with a verb in `artifact_meta.RENAME_VERBS` (with a `set`
+(once spec `34yef-mak44` registers it), `rename` with a verb in `artifact_meta.RENAME_VERBS` (with a `set`
 of `set`/`order` in the same append), and a `set`/`unset` of `short_description`. Status, the
 attestations (`readiness`, `approval`, `coverage`), `scope_result`, `blocks_release` and every other
 field stay frozen. The one exception is an append whose `transition` carries the recorded
@@ -35,7 +35,7 @@ _RULE = "check.meta-log-append"
 
 # Ops a terminal log accepts with no further condition (OQ-30). `turn` is reserved today
 # (`artifact_meta.RESERVED_OPS`), so the loader refuses it before this rule runs; it is listed so the
-# rule needs no edit once spec `37am1y` registers it.
+# rule needs no edit once spec `34yef-mak44` registers it.
 _TERMINAL_FREE_OPS = frozenset(("note", "review", "turn"))
 _TERMINAL_SHORT_DESCRIPTION = frozenset(("short_description",))
 _TERMINAL_RENAME_SET_FIELDS = frozenset(("set", "order"))
@@ -63,7 +63,7 @@ def _repo_root(start: Path) -> Path:
 
 
 def _terminal_statuses(record_type: Optional[str]) -> frozenset:
-    """The statuses whose log is frozen to the OQ-30 appends (plans only; see DECISION 6jd6mh-D3)."""
+    """The statuses whose log is frozen to the OQ-30 appends (plans only; see DECISION 28wum-fon85-D3)."""
     if record_type != "ipd":
         return frozenset()
     from agent_workflows import plans as _plans
@@ -84,7 +84,7 @@ def _terminal_append_refusal(
         return (
             f"{rel_log}: append {events[0].get('append')} transitions a terminal "
             f"{status!r} log to {trans.get('to')!r}; a terminal log's status is frozen "
-            "(spec 4sd62s OQ-30). Reopen only through `aw ipd set <status> <id6> "
+            "(spec 45xew-rij49 OQ-30). Reopen only through `aw ipd set <status> <id6> "
             "--allow-terminal-reopen`, which records the override."
         )
     has_rename = any(
@@ -93,11 +93,11 @@ def _terminal_append_refusal(
     for ev in events:
         op = ev.get("op")
         if op == "review" and ev.get("readiness"):
-            # A gate review's `readiness` is replayed into the field OQ-30 freezes (DECISION 6jd6mh-D4).
+            # A gate review's `readiness` is replayed into the field OQ-30 freezes (DECISION 28wum-fon85-D4).
             return (
                 f"{rel_log}: append {ev.get('append')} records a review carrying `readiness` on a "
                 f"terminal {status!r} log; a terminal log accepts a `review` but its `readiness` "
-                "attestation stays frozen (spec 4sd62s OQ-30)."
+                "attestation stays frozen (spec 45xew-rij49 OQ-30)."
             )
         if op in _TERMINAL_FREE_OPS:
             continue
@@ -117,12 +117,12 @@ def _terminal_append_refusal(
                 f"{', '.join(frozen)} on a terminal {status!r} log; a terminal log accepts only "
                 "`note`, `review`, `turn`, `rename` (verb archive, rename or group, with a `set` of "
                 "`set`/`order` in the same append) and a `set`/`unset` of `short_description` "
-                "(spec 4sd62s OQ-30)."
+                "(spec 45xew-rij49 OQ-30)."
             )
         return (
             f"{rel_log}: append {ev.get('append')} adds a `{op}` event to a terminal {status!r} "
             "log; a terminal log accepts only `note`, `review`, `turn`, `rename` (verb archive, "
-            "rename or group) and a `set`/`unset` of `short_description` (spec 4sd62s OQ-30)."
+            "rename or group) and a `set`/`unset` of `short_description` (spec 45xew-rij49 OQ-30)."
         )
     return None
 

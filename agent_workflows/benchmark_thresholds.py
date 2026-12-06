@@ -1,6 +1,6 @@
 """Risk-class release thresholds, profile gates, and signed human-revision policy.
 
-awoptimize Order 13 (`9ihhzr`) E-04.
+awoptimize Order 13 (`94xef-joc65`) E-04.
 
 This module implements:
   1. The release thresholds categorized by workflow risk class:

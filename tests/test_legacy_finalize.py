@@ -1,4 +1,4 @@
-"""Behavioral tests for finishing legacy plans (legacyfin `18kg7o`).
+"""Behavioral tests for finishing legacy plans (legacyfin `60vux-heg35`).
 
 Each test builds a real temporary git repository, stamps the repo's cutovers in
 `.aw/config/project.json`, and drives the real entry points (`ipd_lifecycle.finalize`,
@@ -529,7 +529,7 @@ class MigrationSkipsTerminalPlansTests(_Repo):
         self.assertEqual(code, 0, out + err)
         text = gi.read_text(encoding="utf-8")
         self.assertIn("records/*/untracked/", text)
-        # No INDEX manifest exists after the cutover, so no ignore line is added (plan `g45vyv`).
+        # No INDEX manifest exists after the cutover, so no ignore line is added (plan `37fac-dib97`).
         self.assertNotIn("INDEX.json", text)
         self.assertNotIn("INDEX.md", text)
 
@@ -544,7 +544,7 @@ class BareSyncRefusalTests(_Repo):
 
 
 # --------------------------------------------------------------------------------------------------
-# legacyfin `9en4fy`: finishing a legacy plan end to end (annotated header values, migration renames,
+# legacyfin `75wun-hin58`: finishing a legacy plan end to end (annotated header values, migration renames,
 # index findings on other plans, bold Id anchors, the migration commit subject, the cutover hint).
 # --------------------------------------------------------------------------------------------------
 
@@ -586,7 +586,7 @@ class AnnotatedLegacyHeaderTests(_Repo):
             any("incompatible with checkpoint" in d.message for d in res.diagnostics)
         )
 
-    # Retired per spec `4sd62s` Sections 4.1, 4.2, 4.4, and 5.2 step 2: post-cutover, a
+    # Retired per spec `45xew-rij49` Sections 4.1, 4.2, 4.4, and 5.2 step 2: post-cutover, a
     # record's status lives in `.aw/records/meta/<id6>.jsonl` as a strict enum rather than an
     # inline annotated `- Status:` bullet, so `derive_baseline` (`read_at`) no longer parses raw
     # bullet headers without a metadata log and `finalize`/`status_set` no longer rewrites inline
@@ -687,7 +687,7 @@ class IndexFindingOnAnotherPlanTests(_Repo):
         )
         self.assertEqual(code, 0, out + err)
         self.assertNotIn("COMMITTED-INCOMPLETE", out + err)
-        # Plan `lywgzs` (spec `4sd62s` AC-26): finalize no longer scans the plans index, so the
+        # Plan `85bek-qan38` (spec `45xew-rij49` AC-26): finalize no longer scans the plans index, so the
         # neighbour's `id-missing` is neither a failure nor a finalize warning; `aw check` reports it.
         self.assertNotIn("id-missing", out + err)
         self.assertIsNone(LC.read_finalize_journal(self.root, "lg0001"))
@@ -810,7 +810,7 @@ class ReviewTurnLeavesStatusBehindTests(_Repo):
     """A review turn that recorded its verdict and Readiness but left Status to-review.
 
     Measured in runs run-20261106T033613Z-1047571 and run-20261106T170833Z-1417128: the run scored
-    sfez3e/uog8nc `reviewed`, the files still read `to-review`, and the dependent 381ml6 was blocked.
+    98juc-mec69/24kum-quv38 `reviewed`, the files still read `to-review`, and the dependent 77fus-woz20 was blocked.
     """
 
     def _reconcile(self, *, readiness: str | None, with_review_record: bool = True):

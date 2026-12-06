@@ -1,4 +1,4 @@
-"""Tests for host capability preflight wiring into shared dispatch (IPD iot7hc)."""
+"""Tests for host capability preflight wiring into shared dispatch (IPD 97yen-vuy70)."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Behavioral proof that `artifact_meta` is the sole metadata reader and writer (spec `4sd62s` AC-1; IPD `9o83cr` E-13 / V-13).
+"""Behavioral proof that `artifact_meta` is the sole metadata reader and writer (spec `45xew-rij49` AC-1; IPD `99vep-riv91` E-13 / V-13).
 
 Tests observable CLI behavior through `cli.main` without reading production source code:
   (a) Monkeypatching `artifact_meta.read`, `query`, `history`, `resolve`, and `read_at` to return

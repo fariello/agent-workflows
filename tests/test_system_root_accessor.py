@@ -1,6 +1,6 @@
 """Subprocess and unit tests for system root accessor and clean-delta system bundle.
 
-Validates IPD 4gn1ka (Set cleantgt).
+Validates IPD 20tav-pej34 (Set cleantgt).
 """
 
 from __future__ import annotations

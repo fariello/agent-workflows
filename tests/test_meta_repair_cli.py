@@ -1,4 +1,4 @@
-"""Behavioral tests for `aw meta repair` (spec `4sd62s` 4.3, 4.7, 4.8; IPD `a5ijjx` E-02 / V-02).
+"""Behavioral tests for `aw meta repair` (spec `45xew-rij49` 4.3, 4.7, 4.8; IPD `77zot-vet48` E-02 / V-02).
 
 Every synthetic log fixture is built inside its own `git init` repository using
 `artifact_meta.encode_event` lines and a two-key `---` front-matter mirror directly (never

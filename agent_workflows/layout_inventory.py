@@ -211,7 +211,7 @@ def classify_item(
                 "ownership": "host-adapter-candidate",
                 "lifecycle_class": "host-adapter-candidate",
                 # Host-required discovery files (.claude/, .opencode/, AGENTS.md, ...) stay at
-                # their exact repo-root paths per spec 20260810-hc47zz-01 S3.1/S9 ("not forced
+                # their exact repo-root paths per spec 20260810-22moq-row81-01 S3.1/S9 ("not forced
                 # beneath .aw/; thin generated adapters only"). They are regenerable shims, not
                 # records, so they are PRESERVED IN PLACE, not relocated (Order 11 rehearsal
                 # finding: relocating them to a shared adapters/ dir collided across hosts and
@@ -223,7 +223,7 @@ def classify_item(
     if label == "agents":
         first = posix.split("/", 1)[0] if posix else ""
         if first == "workflows":
-            # Canonical .aw/system/ layout is NESTED (spec S4.1, IPD 20260816 xzuxet): the
+            # Canonical .aw/system/ layout is NESTED (spec S4.1, IPD 20260816 34xaq-ber92): the
             # invokable workflow bundle (index.md + bodies) nests under system/workflows/, while
             # VERSION and the manifest are system-root SIBLINGS (OQ-02 = SIBLING). So:
             #   .agents/workflows/VERSION       -> .aw/system/VERSION        (sibling)
@@ -244,7 +244,7 @@ def classify_item(
                 "expected_destination_class": "system",
                 "disposition": "migrate",
             }
-        # Doc-family subtrees flatten directly under `.aw/records/` (spec 20260817-3nao8m-01
+        # Doc-family subtrees flatten directly under `.aw/records/` (spec 20260817-35goj-giy58-01
         # Order 07), and `.aw/records/README.md` replaces this legacy overview
         # (`engine.collect_scaffold_members` emits no `docs/README.md` in canonical `.aw/` layout).
         # Marking it `regenerate` prevents migration from creating an uninventoried
@@ -361,7 +361,7 @@ def classify_item(
                 "disposition": "regenerate",
                 "destination_relpath_override": "README.md",
             }
-        # 4) The shared skills directory (.agents/skills) -> preserved in place (backlog 72qlya).
+        # 4) The shared skills directory (.agents/skills) -> preserved in place (backlog 47gec-xut91).
         # Skills are discovered by host tools scanning a fixed directory (engine.SKILLS_DIR)
         # and are the same for both layouts; preserved in place as host-adapter-in-place.
         from agent_workflows import engine as _engine
@@ -427,7 +427,7 @@ def classify_item(
             # `.aw/state/X` onto `.aw/state/durable/X` is a no-op relocation whose only effect
             # is to record a source digest and then mutate that very file mid-run, tripping the
             # "Source file changed since inventory" preflight gate on any second/resumed apply
-            # (backlog j6llj1). It is PRESERVED IN PLACE and excluded from the map (disposition
+            # (backlog 45yux-dif57). It is PRESERVED IN PLACE and excluded from the map (disposition
             # `skip`), so a re-apply after a dry-run or rollback proceeds cleanly.
             return {
                 "ownership": "state-runtime",
@@ -561,7 +561,7 @@ def _legacy_class(label: str, relpath: str) -> str:
 def _repo_relative(path: Path, repo: Path) -> Optional[str]:
     """Return a repo-relative POSIX path without resolving symlinks, or ``None``.
 
-    Does NOT delegate to :func:`artifact_core.repo_relative_posix` (IPD ``61lsze``, backlog ``rd6ei9``):
+    Does NOT delegate to :func:`artifact_core.repo_relative_posix` (IPD ``90bov-cak69``, backlog ``14nan-jav52``):
     (1) ``None`` is a load-bearing signal consumed by :func:`layout_inventory.inventory`
     (``"within_repo": _repo_relative(root, repo) is not None`` and ``"repo_relpath": repo_rel``)
     and :func:`layout_inventory._git_state` (``if rel is None: return "external"``),
@@ -856,7 +856,7 @@ def inventory(
     return result
 
 
-# Order 07 (spec 20260817-3nao8m-01): FINAL .aw/records/ layout flattens the doc-family types out of
+# Order 07 (spec 20260817-35goj-giy58-01): FINAL .aw/records/ layout flattens the doc-family types out of
 # docs/ and renames the prompt LIBRARY (docs/prompts -> prompt-library). Legacy `.agents/docs/<type>/`
 # maps DIRECTLY to these final destinations (no intermediate .aw/records/docs/ hop). Order matters:
 # the specific docs/prompts rule precedes the generic docs/<type> flatten.
@@ -906,7 +906,7 @@ def build_migration_map(
         # `skip` items (e.g. an existing `.aw/state/` tree: live runtime scratch + the
         # migration's own journal/receipts) are self-referential input that must never enter
         # the transaction. Excluding them here keeps them out of the copy + preflight-hash set,
-        # so a re-apply after a dry-run or rollback does not trip the stale-input gate (j6llj1).
+        # so a re-apply after a dry-run or rollback does not trip the stale-input gate (45yux-dif57).
         if item.get("disposition") == "skip":
             continue
 
@@ -945,7 +945,7 @@ def build_migration_map(
         elif dest_class == "system":
             dest_relpath = f"system/{source_relpath}"
         elif dest_class == "records":
-            # Order 07 (spec 20260817-3nao8m-01): the FINAL .aw/records/ layout flattens the doc-family
+            # Order 07 (spec 20260817-35goj-giy58-01): the FINAL .aw/records/ layout flattens the doc-family
             # types out of docs/ and renames the prompt LIBRARY. Map legacy .agents/docs/<type>/...
             # DIRECTLY to the final flat destination (no intermediate .aw/records/docs/ hop; the .aw/
             # layout has not shipped, so only legacy->final is needed). Non-doc records unchanged.

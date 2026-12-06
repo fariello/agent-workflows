@@ -1,9 +1,9 @@
-"""Tests for IPD qgpanb (Set sevreg Order 01).
+"""Tests for IPD 95xec-tik61 (Set sevreg Order 01).
 
 Pin the registration of the five live drift rules, their recorded severities,
 emitter agreement for lane drift, the emitter stamp reaching the gate on a
 fixture repository, the absence of the deleted `check.stale-index-*` rules
-(plan 6qh68x), and preservation of the fail-closed fallback.
+(plan 33wof-bop69), and preservation of the fail-closed fallback.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from tests.record_builder import RecordBuilder
 
 
 class DriftRuleRegistrationTests(unittest.TestCase):
-    """Pin the properties established by IPD qgpanb."""
+    """Pin the properties established by IPD 95xec-tik61."""
 
     FIVE_RULES = (
         "attention.lane-stranded",
@@ -101,7 +101,7 @@ class DriftRuleRegistrationTests(unittest.TestCase):
                 "cite 20260601-old-00-dangle-gone.notes.md\n", encoding="utf-8"
             )
 
-            # No INDEX file is generated: plan 6qh68x (spec 4sd62s 4.5) deleted the INDEX-file drift
+            # No INDEX file is generated: plan 33wof-bop69 (spec 45xew-rij49 4.5) deleted the INDEX-file drift
             # rules, so an absent manifest produces no finding and cannot fail the gate.
             drift = research_index.check_drift(root, rroot)
             rules = {d.rule: d.severity for d in drift}
@@ -118,7 +118,7 @@ class DriftRuleRegistrationTests(unittest.TestCase):
             self.assertEqual(exit_code, 0)
 
     def test_deleted_stale_index_rules_are_not_registered(self):
-        """Plan 6qh68x (spec 4sd62s 4.5): the INDEX-file drift rules left the registry.
+        """Plan 33wof-bop69 (spec 45xew-rij49 4.5): the INDEX-file drift rules left the registry.
 
         Each now resolves to the fail-closed fallback, which is safe only because no emitter
         produces either id any more (`research_index.check_drift` was the last one).

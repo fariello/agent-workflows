@@ -119,7 +119,7 @@ def test_duplicate_option_raises_argument_error_on_aw_parser() -> None:
 def test_duplicate_option_raises_on_inherited_parent_action() -> None:
     """Registering an option colliding with a shared parent raises ArgumentError.
 
-    This reproduces the scenario of plan p0l1to, verifying that a subparser
+    This reproduces the scenario of plan 83goj-huj21, verifying that a subparser
     inheriting a parent cannot silently overwrite or empty the parent's option_strings.
     """
     common = argparse.ArgumentParser(add_help=False)

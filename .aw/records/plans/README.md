@@ -30,7 +30,7 @@ disposable. (Also stated in the always-loaded `AGENTS.md` managed block.)
 ## Metadata log, front-matter mirror, and status
 
 All `aw`-owned metadata and event history for a plan live in its tracked, append-only JSONL event
-log at `.aw/records/meta/<id6>.jsonl` (spec `4sd62s` 4.1-4.2). Inspect a plan's current metadata and
+log at `.aw/records/meta/<id6>.jsonl` (spec `45xew-rij49` 4.1-4.2). Inspect a plan's current metadata and
 full sequence-ordered history with:
 
 ```sh
@@ -66,7 +66,7 @@ A plan's structured `readiness` (`go`, `go-pending-approval`, or `no-go`) and `r
 `.aw/records/meta/<id6>.jsonl`. They are written ONLY by a gate `review` event via
 `aw reviews record` (during `/plan-review` or `aw ipd recheck-readiness`), replacing the legacy
 hand-written `- Readiness:` and `- Review-Depth:` bullets and `## Workflow history` review lines. A
-generic `set` of `readiness` or `review_depth` is refused by the writer and loader (spec `4sd62s`
+generic `set` of `readiness` or `review_depth` is refused by the writer and loader (spec `45xew-rij49`
 4.2, 4.4).
 
 - `readiness` states what the review concluded; `status` states where the plan is in the lifecycle.
@@ -86,7 +86,7 @@ ruling of 2026-09-24 that `backlog.run_new` and `ipd_authoring` enforce). Pass `
 `--work-kind` (or inherit them with `--from-backlog <id6>`) to `aw ipd scaffold`, or update them
 with `aw ipd set`. Once a plan is terminal its fields are not backfilled, because
 `attention.release_blockers` excludes terminal artifacts before reading `blocks_release` and because
-`AGENTS.md` states the release-gate rule governs live items only (decided in backlog `iguvci`).
+`AGENTS.md` states the release-gate rule governs live items only (decided in backlog `76bem-vay58`).
 
 ### Transitioning status and updating fields
 
@@ -119,7 +119,7 @@ or `--dry-run`. An earlier validation gate preempts confirmation, exiting 1 nami
 Every outstanding obligation in an IPD (an item in `## Deferred / out of scope (with reason)` or an
 open or deferred question under `## Open questions`) must name a durable carrier before the plan
 reaches terminal execution. These indented subfields live in the Markdown body prose (retained in
-Markdown per spec `4sd62s` N3). Once a plan reaches `executed`, it classes `done` in `aw attention`,
+Markdown per spec `45xew-rij49` N3). Once a plan reaches `executed`, it classes `done` in `aw attention`,
 so uncarried items would vanish from operational attention with no record.
 
 The carrier gate recognizes three escapes:

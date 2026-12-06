@@ -14,7 +14,7 @@
 
 """Tests for mid-run question deduplication, ordering, drain ask, rounds, and runaway bound.
 
-Guards spec 6kwd2e criteria:
+Guards spec 21bis-mex58 criteria:
 - A9, A17: Cross-queue and preflight deduplication by driver fingerprint (74 artifacts -> 1 group, 1 prompt).
 - A10: Ordering by unblock count descending over transitive queued/awaiting-human dependents.
 - A14: Drained parked run under unattended / non-interactive writes answers.md and exits 3.

@@ -1,6 +1,6 @@
 """Portable isolation hierarchy, concurrency eligibility analyzer, and merge-revalidate gates.
 
-awoptimize Order 09 (`1m5ob8`) E-01..E-04.
+awoptimize Order 09 (`12qay-yap23`) E-01..E-04.
 
 This module provides:
   * E-01: Portable isolation hierarchy (fresh session/subagent preferred for verifier;
@@ -46,7 +46,7 @@ from agent_workflows import verify_roles as vr
 # over the ENTIRE lane diff - which includes every ADDED LINE of content, not just merge residue. So
 # any lane whose diff merely CONTAINED those characters was refused integration.
 #
-# MEASURED FAILURE (2026-09-04, lane `aw/lane/prpipy`): pytest's own summary separator,
+# MEASURED FAILURE (2026-09-04, lane `aw/lane/88ruy-joy12`): pytest's own summary separator,
 # `========================= 3 failed, 3 passed in 0.20s ==========================`, contains
 # `=======`, so a verified, finalized lane was rejected with "unresolved git conflict markers" when
 # its diff held ZERO markers. That lane had pasted real runner output as V-item evidence, which the

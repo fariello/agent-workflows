@@ -7,7 +7,7 @@ Iterates the backend registry dynamically so newly registered types are covered
 automatically without editing test lists.
 
 Also covers date preservation for `aw group plans` and `aw rename plans` when front-matter `- Date:`
-is absent or malformed, restoring date regression coverage deleted in `19313eed` (IPD 949enf).
+is absent or malformed, restoring date regression coverage deleted in `19313eed` (IPD 26kec-mix28).
 """
 
 from __future__ import annotations
@@ -583,12 +583,12 @@ def test_rename_plans_legacy_name_preserves_date(temp_git_repo: Path):
     _seed_plan_record(
         temp_git_repo,
         "20260723-1100-07-clean-delta-design-spec.ipd.md",
-        "qrokie",
+        "26zov-tad66",
         order=7,
         date_line="2026-07-23 (fleshed 2026-07-26 from research)",
     )
     rc, out, err = _run_rename_plans(
-        "qrokie", temp_git_repo, setid="newset", apply=True
+        "26zov-tad66", temp_git_repo, setid="newset", apply=True
     )
     assert rc == 0, f"Command failed: {out}\n{err}"
     pdir = temp_git_repo / ".aw" / "records" / "plans" / "pending"
@@ -604,13 +604,13 @@ def test_rename_plans_clustered_name_control(temp_git_repo: Path):
     """E-02/V-02 control: aw rename plans already preserves date for modern clustered filename."""
     _seed_plan_record(
         temp_git_repo,
-        "20260723-oldset-07-qrokie-clean-delta-design-spec.ipd.md",
-        "qrokie",
+        "20260723-oldset-07-26zov-tad66-clean-delta-design-spec.ipd.md",
+        "26zov-tad66",
         order=7,
         date_line=None,
     )
     rc, out, err = _run_rename_plans(
-        "qrokie", temp_git_repo, setid="newset", apply=True
+        "26zov-tad66", temp_git_repo, setid="newset", apply=True
     )
     assert rc == 0, f"Command failed: {out}\n{err}"
     pdir = temp_git_repo / ".aw" / "records" / "plans" / "pending"

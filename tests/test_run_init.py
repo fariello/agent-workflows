@@ -1,4 +1,4 @@
-"""Tests for aw run init (IPD v47z9u, Set runledger).
+"""Tests for aw run init (IPD 52buf-teg82, Set runledger).
 
 Asserts run ledger initialization: creating a new ledger under the runs root,
 writing exactly one kind: "run" header record, refusing duplicates and invalid
@@ -330,7 +330,7 @@ def test_case_f_machine_modes_agent_and_json(tmp_path: Path) -> None:
 
 
 def test_case_f2_agent_honors_fields_projection(tmp_path: Path) -> None:
-    """Case (f2, gm9saf/tgfxin): --agent --fields projects the result record to the
+    """Case (f2, 22nac-bux76/44hah-her20): --agent --fields projects the result record to the
     requested keys plus the preserved envelope, without changing the ledger side effect.
     """
     repo = _create_scratch_repo(tmp_path / "repo")
@@ -427,7 +427,7 @@ DAG_WORKFLOW = {
 
 
 def test_case_h_init_creates_workflow_json_beside_ledger(tmp_path: Path) -> None:
-    """Case (a) (o34rb3): aw run init creates workflow.json beside ledger.jsonl whose
+    """Case (a) (38dog-moc70): aw run init creates workflow.json beside ledger.jsonl whose
     compute_record_hash(json.loads(...)) equals records[0]["workflow_digest"].
     """
     repo = _create_scratch_repo(tmp_path / "repo")
@@ -452,7 +452,7 @@ def test_case_h_init_creates_workflow_json_beside_ledger(tmp_path: Path) -> None
 
 
 def test_case_i_dag_execution_without_workflow_flag(tmp_path: Path) -> None:
-    """Case (b) (o34rb3): on a two-step DAG (S-02 depends on S-01), WITHOUT --workflow:
+    """Case (b) (38dog-moc70): on a two-step DAG (S-02 depends on S-01), WITHOUT --workflow:
     aw runs next lists only S-01 (exit 0), aw run start --step S-01 exit 0,
     aw run record --step S-01 --state performed exit 0,
     aw runs next then lists S-02 (proving depends_on came from persisted file),
@@ -505,7 +505,7 @@ def test_case_i_dag_execution_without_workflow_flag(tmp_path: Path) -> None:
 
 
 def test_case_j_mismatched_workflow_flag_refused(tmp_path: Path) -> None:
-    """Case (c) (o34rb3): mismatched --workflow exits 2 with workflow digest mismatch
+    """Case (c) (38dog-moc70): mismatched --workflow exits 2 with workflow digest mismatch
     and leaves the ledger byte-identical.
     """
     repo = _create_scratch_repo(tmp_path / "repo")
@@ -538,7 +538,7 @@ def test_case_j_mismatched_workflow_flag_refused(tmp_path: Path) -> None:
 
 
 def test_case_k_edited_workflow_json_refused(tmp_path: Path) -> None:
-    """Case (d) (o34rb3): edited workflow.json exits 2 with workflow digest mismatch."""
+    """Case (d) (38dog-moc70): edited workflow.json exits 2 with workflow digest mismatch."""
     repo = _create_scratch_repo(tmp_path / "repo")
     wf_file = repo / "workflow.json"
     wf_file.write_text(json.dumps(SAMPLE_WORKFLOW), encoding="utf-8")
@@ -567,7 +567,7 @@ def test_case_k_edited_workflow_json_refused(tmp_path: Path) -> None:
 
 
 def test_case_l_workflow_json_array_refused(tmp_path: Path) -> None:
-    """Case (e) (o34rb3): workflow.json containing a JSON array exits 2 failed to load workflow."""
+    """Case (e) (38dog-moc70): workflow.json containing a JSON array exits 2 failed to load workflow."""
     repo = _create_scratch_repo(tmp_path / "repo")
     wf_file = repo / "workflow.json"
     wf_file.write_text(json.dumps(SAMPLE_WORKFLOW), encoding="utf-8")
@@ -590,7 +590,7 @@ def test_case_l_workflow_json_array_refused(tmp_path: Path) -> None:
 
 
 def test_case_m_deleted_workflow_json_falls_back(tmp_path: Path) -> None:
-    """Case (f) (o34rb3): deleted workflow.json falls back to reconstructed skeleton."""
+    """Case (f) (38dog-moc70): deleted workflow.json falls back to reconstructed skeleton."""
     repo = _create_scratch_repo(tmp_path / "repo")
     wf_file = repo / "workflow.json"
     wf_file.write_text(json.dumps(SAMPLE_WORKFLOW), encoding="utf-8")

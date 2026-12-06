@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """End-to-end stop trigger behaviors: real SIGTERM and terminal-rung SIGINTs.
 
-Spec `c4gd2h` R13/A3 and terminal-rung interrupt contracts, restored as signal-driven
+Spec `62zek-fof27` R13/A3 and terminal-rung interrupt contracts, restored as signal-driven
 behavioral tests against a real spawned driver.
 """
 

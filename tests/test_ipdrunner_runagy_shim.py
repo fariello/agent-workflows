@@ -28,7 +28,7 @@ class AgyEventRenderTests(unittest.TestCase):
 
     def setUp(self):
         self.pal = driver.Palette(True)
-        # streamfmt (mm6wuz) E-06/E-11: the payload column, DERIVED from the shared prefix table
+        # streamfmt (78jim-foc28) E-06/E-11: the payload column, DERIVED from the shared prefix table
         # rather than a hand-counted literal, so a pad change does not require editing this file.
         self.pad = render_stream.event_prefix_pad(True)
 
@@ -321,7 +321,7 @@ class AgyParserAndDiscoveryTests(unittest.TestCase):
         self.assertEqual(driver._read_id(text), "a1b2c3")
         self.assertEqual(driver._read_set(text), "authset")
         self.assertEqual(driver._read_order(text), 2)
-        # s4jctz / h0zk2g E-04: _read_status was dropped because neither runner host exposes it;
+        # 51fif-tog19 / 38suy-hoj73 E-04: _read_status was dropped because neither runner host exposes it;
         # status reading is owned by selectors.read_front_matter_status and tested in tests/.
         # Legacy Dependencies: parsing was retired by 72bb113e7; Item-Dependencies parsing is covered in tests/.
 

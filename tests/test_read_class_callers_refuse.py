@@ -1,6 +1,6 @@
 """Regression tests pinning that read-class repo-scoped verbs refuse a non-surveyable root
 
-(Order 04 of dirsilent, IPD rlhmt9).
+(Order 04 of dirsilent, IPD 63fig-tik40).
 
 Pins:
 1. Converted read-class verbs refuse exit 2 for non-surveyable --dir (subdirectory of real project)

@@ -1,6 +1,6 @@
 """
-Restored for backlog q86fxm (findings b1mx2w) from 19313eed^. All tests restored.
-Characterization matrix for the three selector resolvers BEFORE unification (IPD laykok E-01/V-01).
+Restored for backlog 22xem-raq70 (findings 73zom-mat56) from 19313eed^. All tests restored.
+Characterization matrix for the three selector resolvers BEFORE unification (IPD 88voj-juv93 E-01/V-01).
 
 Pins the CURRENT behavior of every selector-to-file resolver across the full selector vocabulary
 {direct path, id6, setid, status, exact stem, filename substring}, INCLUDING the exact-vs-substring

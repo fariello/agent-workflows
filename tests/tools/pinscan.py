@@ -1,4 +1,4 @@
-"""Structure-pin candidate scanner (IPD qqrgv3).
+"""Structure-pin candidate scanner (IPD 21viz-yam91).
 
 Scans test modules for static structure-pin patterns:
 - inspect.getsource*

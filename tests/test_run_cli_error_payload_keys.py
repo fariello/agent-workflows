@@ -4,7 +4,7 @@ Restores behavioral coverage (P16) that every machine-mode error emitted through
 `run_cli._emit_error` without `extra` splits by renderer:
 --json emits a bare {"ok", "error", "exit_code"} dict, while --agent emits a
 schema-valid aw.agent/v1 error record that retains the three legacy keys and
-honors --fields (IPD 2t033b / backlog jndec6).
+honors --fields (IPD 35zef-fag73 / backlog 37sec-cej85).
 """
 
 from __future__ import annotations

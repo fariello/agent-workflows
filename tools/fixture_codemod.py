@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Detect, classify, rewrite, and prove equivalence for legacy test fixtures.
 
-Implements IPD ``y3uowx`` (part 1 of ``653ndz``, spec ``4sd62s`` section 6).
+Implements IPD ``42wej-qug30`` (part 1 of ``71jup-kup65``, spec ``45xew-rij49`` section 6).
 
 This standalone maintenance tool parses Python test modules with ``ast``, locates
 legacy fixture string-literal sites matching the F-01 pattern, classifies each
@@ -147,7 +147,7 @@ _LEGACY_SUBJECT_MODULE_GLOBS: tuple[str, ...] = (
     "test_writers_*.py",
     "test_m0001_*.py",
     "test_migrations_chain.py",
-    # y3uowx reason-code table patterns
+    # 42wej-qug30 reason-code table patterns
     "*legacy*",
     "*m0001*",
     "*migrat*",

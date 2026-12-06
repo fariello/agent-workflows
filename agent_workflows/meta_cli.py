@@ -1,4 +1,4 @@
-"""Read, drift-check, and repair commands served through `artifact_meta` (spec `4sd62s` 4.3, 4.5-4.8).
+"""Read, drift-check, and repair commands served through `artifact_meta` (spec `45xew-rij49` 4.3, 4.5-4.8).
 
 Five operator surfaces live here, each answered through the public `artifact_meta` interface:
 
@@ -362,14 +362,14 @@ def _result(
 
 # The display-only rename map travels on the result under this attribute name, NOT in
 # `CommandResult.data`, so `--json` / `--format json` / `--agent` output stays byte-for-byte
-# unchanged (spec `4sd62s` AC-10, AC-41 case 4).
+# unchanged (spec `45xew-rij49` AC-10, AC-41 case 4).
 _RENAME_MAP_ATTR = "_historical_rename_map"
 
 
 def _historical_filename_map(ctx: MetaContext) -> Dict[str, str]:
     """Map each historical filename that a migration (or later rename) retired to its current name.
 
-    Spec `4sd62s` AC-41 case 4 (OQ-27, OQ-28): an imported history line that cites an old
+    Spec `45xew-rij49` AC-41 case 4 (OQ-27, OQ-28): an imported history line that cites an old
     legacy-timestamp filename is stored byte for byte, but `aw show --history` displays the
     artifact's current clustered filename. This builds that display map from the cache's
     `artifact_paths` (every path an artifact has carried) joined with `artifacts.path` (its
@@ -485,7 +485,7 @@ def show_history(repo_root: Path, ref: str) -> CommandResult:
     """The event history of every artifact ``ref`` names, in `seq` order (4.8).
 
     The returned result also carries, outside its serialized `data`, the display-only map of
-    renamed historical filenames that `render_history_human` uses (spec `4sd62s` AC-41 case 4).
+    renamed historical filenames that `render_history_human` uses (spec `45xew-rij49` AC-41 case 4).
     """
     with _meta.scan_once():
         records, defects = _collect(repo_root, ref, with_history=True, with_state=False)
@@ -552,7 +552,7 @@ def render_history_human(
     """Render a `show_history` result as one table per artifact, one row per event.
 
     A history message citing a renamed historical filename is displayed with the artifact's
-    current filename (spec `4sd62s` AC-41 case 4). ``rename_map`` defaults to the map
+    current filename (spec `45xew-rij49` AC-41 case 4). ``rename_map`` defaults to the map
     `show_history` attached to ``result``.
     """
     if rename_map is None:
@@ -632,7 +632,7 @@ def index_rebuild(repo_root: Path, *, explicit_dir: bool = False) -> CommandResu
 
     With no records directory it refuses. The recovery advice comes from
     `project_context.nonsurveyable_root_refusal`, so an explicit `--dir` inside a project is never
-    told to run `aw install .`, which would nest a new project there (plan fbdxmh).
+    told to run `aw install .`, which would nest a new project there (plan 16dod-nop82).
     """
     ctx = meta_context(repo_root)
     if not _has_any_record_root(ctx):
@@ -760,7 +760,7 @@ def index_rebuild(repo_root: Path, *, explicit_dir: bool = False) -> CommandResu
 
 
 # --------------------------------------------------------------------------------------------------
-# aw index plans|research|prompts|all and aw research index (spec 4sd62s 4.5, IPD tqknnc)
+# aw index plans|research|prompts|all and aw research index (spec 45xew-rij49 4.5, IPD 37koj-qic33)
 # --------------------------------------------------------------------------------------------------
 
 # The clean lines the per-type `run_index --check` printed, kept byte-identical for scripts.
@@ -773,7 +773,7 @@ _INDEX_ALIAS_CLEAN: Dict[str, str] = {
 
 
 def _index_alias_drift(args: Any, artifact_type: str) -> List[Any]:
-    """The surviving (non-INDEX) drift classes the typed `--check` gated before (`q6epwc` OQ-01).
+    """The surviving (non-INDEX) drift classes the typed `--check` gated before (`64bot-hey12` OQ-01).
 
     Each type's directory is resolved by the same resolver its `run_index` used, so `--check` reads
     the tree it always read and reports what `aw check <type> --all` reports from `check_drift`.
@@ -870,7 +870,7 @@ def index_alias(
 
     Without `--check` this runs `aw index rebuild` and exits as it does. `--limit` is accepted and
     ignored. With `--check` it runs the surviving content drift rules of the type and exits as
-    `aw check <type> --all` would on them (`q6epwc` OQ-01); it does not touch the cache. Either way
+    `aw check <type> --all` would on them (`64bot-hey12` OQ-01); it does not touch the cache. Either way
     one information line names the alias: an `info` diagnostic under `--agent`/`--json`, a stderr
     line for a human. Writes no tracked file and no INDEX file.
     """
@@ -940,7 +940,7 @@ def index_alias(
 
 
 # --------------------------------------------------------------------------------------------------
-# aw check meta (spec 4sd62s 4.6)
+# aw check meta (spec 45xew-rij49 4.6)
 # --------------------------------------------------------------------------------------------------
 
 _ISO_DAY_RE = re.compile(r"\A(\d{4})-(\d{2})-(\d{2})\Z")
@@ -1147,7 +1147,7 @@ def _check_research_facets(st: Any, fname: str, repo_root: Path) -> Optional[str
 
 
 def check_meta(repo_root: Path) -> CommandResult:
-    """Run all spec `4sd62s` 4.6 metadata mirror and drift checks over `artifact_meta.query`.
+    """Run all spec `45xew-rij49` 4.6 metadata mirror and drift checks over `artifact_meta.query`.
 
     In phase B (legacy format), rows that require event logs (`logged-path` and `orphan-record`)
     are reported explicitly as `not-applicable (legacy format)` instead of being skipped silently.
@@ -1666,7 +1666,7 @@ def render_check_meta_agent(result: CommandResult, ctx: Any) -> str:
 
 
 # --------------------------------------------------------------------------------------------------
-# aw meta repair (spec 4sd62s 4.3, 4.7, 4.8)
+# aw meta repair (spec 45xew-rij49 4.3, 4.7, 4.8)
 # --------------------------------------------------------------------------------------------------
 
 

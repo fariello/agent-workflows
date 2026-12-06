@@ -1,4 +1,4 @@
-"""Regression test suite for noun-verb backend args climb (IPD dirsilent-05 pua92o).
+"""Regression test suite for noun-verb backend args climb (IPD dirsilent-05 97vuf-guk39).
 
 Pins:
 - Subprocess execution with isolated HOME and lane PYTHONPATH.
@@ -87,7 +87,7 @@ class NvBackendArgsClimbTests(unittest.TestCase):
         self.env["AW_NO_REEXEC"] = "1"
         self.env["HOME"] = str(self.fakehome)
 
-        # Seed research records with a nonzero observable. Plan w819as deleted the stale-INDEX
+        # Seed research records with a nonzero observable. Plan 40bic-mav34 deleted the stale-INDEX
         # rules, so the observable is a non-INDEX drift class: the second doc's frontmatter `set`
         # disagrees with its filename (`name-frontmatter-mismatch`).
         subprocess.run(
@@ -145,7 +145,7 @@ class NvBackendArgsClimbTests(unittest.TestCase):
             message="introduce set drift",
         )
 
-        # Seed plan records with a nonzero observable. Plan w819as deleted the stale-INDEX rules,
+        # Seed plan records with a nonzero observable. Plan 40bic-mav34 deleted the stale-INDEX rules,
         # so the observable is a non-INDEX drift class: the second plan's filename set disagrees
         # with its metadata Set (`name-metadata-mismatch`).
         RecordBuilder(self.proj_root).plan(
@@ -444,7 +444,7 @@ class NvBackendArgsClimbTests(unittest.TestCase):
         rec_outside = self._parse_and_validate_agent_record(proc_outside.stdout)
         self.assertEqual(proc_outside.returncode, 0)
         self.assertEqual(rec_outside["outcome"], "conforms")
-        # Plan w819as: no stale-INDEX finding survives; only the alias notice is reported.
+        # Plan 40bic-mav34: no stale-INDEX finding survives; only the alias notice is reported.
         self.assertEqual(rec_outside["findings"], 1)
         diag_rules = [d.get("rule") for d in rec_outside.get("diagnostics", [])]
         self.assertEqual(diag_rules, ["index-alias"])

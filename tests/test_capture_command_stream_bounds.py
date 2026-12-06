@@ -1,4 +1,4 @@
-"""Tests for capture_command stream bounds enforcement (lijmwy / 75gxkj).
+"""Tests for capture_command stream bounds enforcement (87jez-caf39 / 71ruf-div45).
 
 Pins that max_output_bytes applies per-stream to both stdout and stderr, preserves
 diagnostics on timeout (exit 124) and spawn failures (exit 127), matches the raw-byte

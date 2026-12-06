@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for runsdash (`97i0ao`): session facts and the drill-down run dashboard.
+"""Tests for runsdash (`15mod-gof35`): session facts and the drill-down run dashboard.
 
 Stdlib unittest only.
 """
@@ -596,11 +596,11 @@ class TestUnifiedToolExtractionRouting(unittest.TestCase):
             self.assertEqual(dash.tool_category(name), "subagent")
 
     def test_dashboard_schema_version_is_9(self) -> None:
-        """E-03 (0yvidi), bumped to 9 for per-step cost splitting and the agy thinking correction."""
+        """E-03 (39sis-yad33), bumped to 9 for per-step cost splitting and the agy thinking correction."""
         self.assertEqual(dash.DASHBOARD_SCHEMA_VERSION, 9)
 
     def test_dashboard_conflict_and_info_only_shapes_e10(self) -> None:
-        """E-10 (n8we3u): session_stats counts tools/categories/commands correctly for CONFLICT and INFO-ONLY."""
+        """E-10 (87hop-bur10): session_stats counts tools/categories/commands correctly for CONFLICT and INFO-ONLY."""
         conflict_ev = {
             "event": "step_update",
             "step_update": {
@@ -642,7 +642,7 @@ class TestUnifiedToolExtractionRouting(unittest.TestCase):
             self.assertEqual(stats_info["commands"], {"test": 1})
 
     def test_dashboard_failed_tool_step_e07(self) -> None:
-        """E-07 (u3enlv): session_stats on a FAILED tool log counts tool_calls=1, tool_errors=1, tool_err={'run_command': 1}, commands={'test': 1} and equals ERROR twin."""
+        """E-07 (64vuq-vid36): session_stats on a FAILED tool log counts tool_calls=1, tool_errors=1, tool_err={'run_command': 1}, commands={'test': 1} and equals ERROR twin."""
         with tempfile.TemporaryDirectory() as td:
             by_state = {}
             for state in ("ERROR", "FAILED"):
@@ -671,7 +671,7 @@ class TestUnifiedToolExtractionRouting(unittest.TestCase):
             self.assertEqual(st_failed, by_state["ERROR"])
 
     def test_dashboard_failed_agent_response_step_e07(self) -> None:
-        """E-07 (u3enlv): session_stats on a FAILED agent_response with usage counts steps=1 and tokens, equal to ERROR twin."""
+        """E-07 (64vuq-vid36): session_stats on a FAILED agent_response with usage counts steps=1 and tokens, equal to ERROR twin."""
         with tempfile.TemporaryDirectory() as td:
             by_state = {}
             for state in ("ERROR", "FAILED"):
@@ -704,7 +704,7 @@ class TestUnifiedToolExtractionRouting(unittest.TestCase):
             self.assertEqual(st_failed, by_state["ERROR"])
 
     def test_dashboard_failed_error_message_step_e07(self) -> None:
-        """E-07 (u3enlv): session_stats on a FAILED error_message counts error_messages=1 and equals ERROR twin."""
+        """E-07 (64vuq-vid36): session_stats on a FAILED error_message counts error_messages=1 and equals ERROR twin."""
         with tempfile.TemporaryDirectory() as td:
             by_state = {}
             for state in ("ERROR", "FAILED"):
@@ -725,7 +725,7 @@ class TestUnifiedToolExtractionRouting(unittest.TestCase):
             self.assertEqual(st_failed, by_state["ERROR"])
 
     def test_dashboard_subagent_step_fixture_counts(self) -> None:
-        """E-05 (0yvidi): session_stats on E-04 fixture counts subagent tool, category, and non-test command."""
+        """E-05 (39sis-yad33): session_stats on E-04 fixture counts subagent tool, category, and non-test command."""
         fixture_path = (
             Path(__file__).parent
             / "fixtures"
@@ -739,7 +739,7 @@ class TestUnifiedToolExtractionRouting(unittest.TestCase):
         self.assertEqual(st["commands"], {"git": 1})
 
     def test_dashboard_stale_cache_invalidated_by_schema_version_bump(self) -> None:
-        """E-05 (0yvidi): StatsCache with schema DASHBOARD_SCHEMA_VERSION - 1 is invalidated, re-parsing session."""
+        """E-05 (39sis-yad33): StatsCache with schema DASHBOARD_SCHEMA_VERSION - 1 is invalidated, re-parsing session."""
         fixture_path = (
             Path(__file__).parent
             / "fixtures"

@@ -1,4 +1,4 @@
-"""Behavioral parity tests for cross-host runner capabilities (IPD 468le0).
+"""Behavioral parity tests for cross-host runner capabilities (IPD 15ceh-vom86).
 
 Covers:
 1. Repeatable ``--add-dir <DIR>`` across shared runner helpers, Antigravity
@@ -937,7 +937,12 @@ class TestAgyWriteToFileRejectionClassification:
                 "stall_timeout": 0,
             },
         }
-        item = {"position": 1, "id6": "468le0", "setid": "runnerspkg", "attempts": []}
+        item = {
+            "position": 1,
+            "id6": "15ceh-vom86",
+            "setid": "runnerspkg",
+            "attempts": [],
+        }
         err_buf = io.StringIO()
         with redirect_stderr(err_buf):
             rc, _sid, _log, _argv = agy_runner.run_agy_turn(

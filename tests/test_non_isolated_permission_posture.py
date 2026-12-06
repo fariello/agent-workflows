@@ -1,4 +1,4 @@
-"""Tests for non-isolated unattended opencode turn permission posture (spec 7ckptx R4.1d)."""
+"""Tests for non-isolated unattended opencode turn permission posture (spec 50wuq-buw14 R4.1d)."""
 
 from __future__ import annotations
 

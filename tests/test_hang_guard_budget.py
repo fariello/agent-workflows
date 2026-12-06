@@ -1,4 +1,4 @@
-"""Behavioral outcome tests for the dual-budget per-test hang guard (IPD 6ye76g).
+"""Behavioral outcome tests for the dual-budget per-test hang guard (IPD 97meb-tur65).
 
 Tests observable behavior and outcomes (P16): drives the hang guard through real
 pytest subprocesses and asserts on exit codes and stdout/stderr output. Never reads
@@ -138,7 +138,7 @@ def test_deadlock():
 
 
 def test_subprocess_bound_runaway_loop_caught_by_wall_ceiling(tmp_path: Path) -> None:
-    """A subprocess-bound loop (8l8dgb shape) with minimal parent CPU is caught by the wall ceiling."""
+    """A subprocess-bound loop (45fob-suf16 shape) with minimal parent CPU is caught by the wall ceiling."""
     code = """
 import subprocess, sys
 def test_subproc_loop():

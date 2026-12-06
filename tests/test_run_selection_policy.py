@@ -1,6 +1,6 @@
 """Tests for the mixed-type confirmation gate and the runner-facing selection policy.
 
-IPD 6lu3rq E-05, covering spec `25kzda` 2.5. The gate is demonstrated in BOTH directions (a
+IPD 32dap-xoq69 E-05, covering spec `76hik-sih74` 2.5. The gate is demonstrated in BOTH directions (a
 one-sided test does not demonstrate a gate), the verbatim refusal is asserted against the spec's own
 text rather than a paraphrase, and the classification is proven to DEFER to the shipped resolver
 rather than duplicating it.
@@ -131,7 +131,7 @@ def test_type_mapping_is_one_data_table_covering_the_resolver_vocabulary():
     # explicit None), so a new type cannot be silently mistyped.
     assert set(pol.SPEC_TYPE_BY_RESOLVER_TYPE) == set(sel.KNOWN_PRIMARY_TYPES)
     # Spec 2.2's seven runnable types are exactly the non-None values.
-    # Spec 25kzda Section 2.2 enumerates the seven runnable record types in precedence order.
+    # Spec 76hik-sih74 Section 2.2 enumerates the seven runnable record types in precedence order.
     assert pol.SPEC_TYPE_ORDER == (
         "ipd",
         "spec",
@@ -632,7 +632,7 @@ def test_queue_digest_changes_with_the_queue():
 #: two tests (`finding_code_string_is_exactly_run_mixed_types`,
 #: `confirm_phrase_constant_is_the_spec_phrase`) and pinning the two phrases beside them.
 #:
-#: WHY THE TABLE BEATS THE TWO. These four strings are a PUBLIC VOCABULARY fixed by spec `25kzda`:
+#: WHY THE TABLE BEATS THE TWO. These four strings are a PUBLIC VOCABULARY fixed by spec `76hik-sih74`:
 #: the finding codes appear in refusal output that operators grep and agents match on, and the
 #: confirmation phrases are what a human must type EXACTLY. Nothing in the code will break if one is
 #: reworded - the gate still gates, the refusal still refuses - so a drifted constant is silent, and
@@ -735,12 +735,12 @@ def test_gate_is_pure_and_leaves_no_module_state():
 
 
 # --------------------------------------------------------------------------------------------------
-# revsweep-02 (`6ypimw`) E-01: THE DIVERGENCE PROPERTY - sweep membership == dispatch-table routing
+# revsweep-02 (`51hac-gij23`) E-01: THE DIVERGENCE PROPERTY - sweep membership == dispatch-table routing
 # --------------------------------------------------------------------------------------------------
 #
 # THIS IS THE LOAD-BEARING TEST OF THAT PLAN, and it is worth more than the refactor it guards. Spec
-# `25kzda` 2.4a property 2 makes the rule normative: an item is in `reviews` IF AND ONLY IF the Section
-# 3 dispatch table gives it a review action at its current status, implemented ONCE. Before `6ypimw`
+# `76hik-sih74` 2.4a property 2 makes the rule normative: an item is in `reviews` IF AND ONLY IF the Section
+# 3 dispatch table gives it a review action at its current status, implemented ONCE. Before `51hac-gij23`
 # the two disagreed and the disagreement was INVISIBLE: each runner's `expand_selectors` carried its
 # own closure testing `status == "to-review"` while `determine_action` routed `to-review` AND `draft`
 # to `review`, so a complete draft named EXPLICITLY was reviewed while the SAME draft was silently
@@ -879,7 +879,7 @@ def test_sweep_membership_equals_dispatch_routing_for_every_status(
     # decode it, while one that says `draft` names the defect.
     status_of = {id6: info["status"] for id6, info in plans_by_id.items()}
     assert swept == routed_to_review, (
-        "spec 25kzda 2.4a property 2 violated on host {0!r}: the `reviews` sweep and the dispatch "
+        "spec 76hik-sih74 2.4a property 2 violated on host {0!r}: the `reviews` sweep and the dispatch "
         "table disagree. swept-but-not-routed={1}, ROUTED-BUT-NOT-SWEPT={2}".format(
             host,
             sorted(status_of[i] for i in swept - routed_to_review),
@@ -943,7 +943,7 @@ def test_a_complete_draft_is_swept_and_an_incomplete_one_is_not(
 
 
 # --------------------------------------------------------------------------------------------------
-# revsweep-02 (`6ypimw`) E-02: the ONE predicate, and what it deliberately does NOT decide
+# revsweep-02 (`51hac-gij23`) E-02: the ONE predicate, and what it deliberately does NOT decide
 # --------------------------------------------------------------------------------------------------
 
 
@@ -970,7 +970,7 @@ def test_membership_derives_from_the_action_table_not_a_status_comparison():
 #: `needs_review` with a different combination of the same four inputs and asserted a bool.
 #:
 #: WHY THE TABLE BEATS THE FOUR. `needs_review` is the ONE predicate `reviews`-sweep membership is
-#: derived from (spec 2.4a property 2), and the divergence `6ypimw` fixed was invisible precisely
+#: derived from (spec 2.4a property 2), and the divergence `51hac-gij23` fixed was invisible precisely
 #: because its inputs were tested in separate places: each host's `expand_selectors` carried its own
 #: `status == "to-review"` closure while `determine_action` routed `to-review` AND `draft` to review,
 #: so a complete draft named explicitly was reviewed while the same draft was silently absent from
@@ -1003,7 +1003,7 @@ _NEEDS_REVIEW_CELLS = (
         True,
         None,
         True,
-        "THE ROW THE `6ypimw` DIVERGENCE WAS ABOUT: `determine_action` routes a complete draft to "
+        "THE ROW THE `51hac-gij23` DIVERGENCE WAS ABOUT: `determine_action` routes a complete draft to "
         'review, so sweep membership must include it. The deleted `status == "to-review"` closures '
         "excluded exactly this, which is why a draft named EXPLICITLY got reviewed while the same "
         "draft was missing from the sweep",
@@ -1215,7 +1215,7 @@ def test_needs_review_answers_every_input_combination_correctly():
         )
     assert not wrong, (
         "needs_review answered wrongly for {0} of {1} input combinations.{2} THIS PREDICATE IS THE "
-        "SINGLE SOURCE OF `reviews` SWEEP MEMBERSHIP (spec 25kzda 2.4a property 2), so read the "
+        "SINGLE SOURCE OF `reviews` SWEEP MEMBERSHIP (spec 76hik-sih74 2.4a property 2), so read the "
         "grouping: every DRAFT row failing means the completeness split moved; every TERMINAL "
         "DIRECTORY row failing means that exclusion was dropped, which silently re-reviews finished "
         "work; every SPEC row failing while the IPD rows pass means the predicate went back to being "
@@ -1277,12 +1277,12 @@ def test_the_terminal_directory_predicate_itself_classifies_every_bucket():
 
 
 # --------------------------------------------------------------------------------------------------
-# revsweep-02 (`6ypimw`) E-05: TYPE-AWARE SIGNATURE, IPD-ONLY REACH
+# revsweep-02 (`51hac-gij23`) E-05: TYPE-AWARE SIGNATURE, IPD-ONLY REACH
 # --------------------------------------------------------------------------------------------------
 
 
 # --------------------------------------------------------------------------------------------------
-# revsweep-02 (`6ypimw`) E-03: THE DRAFT ADMISSION GATE (spec 25kzda 2.5a)
+# revsweep-02 (`51hac-gij23`) E-03: THE DRAFT ADMISSION GATE (spec 76hik-sih74 2.5a)
 # --------------------------------------------------------------------------------------------------
 
 
@@ -1488,7 +1488,7 @@ def test_enforce_draft_admission_gate_passes_timeout_none(tmp_path: Path):
 
 
 # --------------------------------------------------------------------------------------------------
-# runnoop Order 02 (`m85gxh`): the per-artifact disposition line and its closed reason set
+# runnoop Order 02 (`16kep-yed59`): the per-artifact disposition line and its closed reason set
 # --------------------------------------------------------------------------------------------------
 #
 # WHY THESE LIVE HERE AND NEED NO RUN. The renderer is PURE, so every branch is a function of its
@@ -1554,7 +1554,7 @@ def test_an_acted_on_artifact_never_renders_a_blank_reason():
 
 
 def test_the_skip_reason_set_is_closed_and_uses_the_spec_names():
-    """Spec `25kzda` supplies EVERY name; this plan mints none (E-02).
+    """Spec `76hik-sih74` supplies EVERY name; this plan mints none (E-02).
 
     The four dependency/approval/capability names come from 5.4's "Stable dependency reason codes"
     and 5.7's failure-class table; `ipd_already_executed` from Section 6's worked example item 8; and
@@ -1596,7 +1596,7 @@ def test_every_named_reason_renders_a_line_carrying_its_code_and_gloss():
 #: `a_dependency_token_that_already_carries_its_reason_is_not_double_explained`). Every one of them
 #: built ONE queue entry, rendered it, and asserted substrings of the single resulting line.
 #:
-#: WHY THE TABLE BEATS THE FOUR. The reason set is CLOSED (spec `25kzda` supplies every name; this
+#: WHY THE TABLE BEATS THE FOUR. The reason set is CLOSED (spec `76hik-sih74` supplies every name; this
 #: module mints none), and one derivation maps an entry's shape onto one of those codes plus a gloss.
 #: The realistic failure is that derivation picking the WRONG CODE for a shape - which is what the
 #: two dependency-producer rows exist for, since the two producers write genuinely different shapes
@@ -1615,7 +1615,7 @@ _DISPOSITION_LINES = (
         {"needs_input": True},
         ("needs_human_approval", "approval"),
         (),
-        "THE MEASURED DEFECT (backlog `em0z50`): `reviewed` was displayed with no explanation. The "
+        "THE MEASURED DEFECT (backlog `89mot-mep53`): `reviewed` was displayed with no explanation. The "
         "summary already showed the status; what was missing is the REASON. Both the machine CODE "
         "and the word `approval` in prose are required, because a reader who does not already know "
         "what `reviewed` implies learns nothing from the code alone",
@@ -1624,15 +1624,15 @@ _DISPOSITION_LINES = (
         "a dependency unmet by an IN-RUN target, reason supplied in the MAP",
         {
             "status": "dependency-blocked",
-            "unsatisfied_dependencies": ["executed:zz5yxq"],
+            "unsatisfied_dependencies": ["executed:49bah-vox50"],
             "unsatisfied_dependency_reasons": {
-                "executed:zz5yxq": "in-run target zz5yxq is 'reviewed'"
+                "executed:49bah-vox50": "in-run target 49bah-vox50 is 'reviewed'"
             },
         },
         (
             "dependency_not_met",
-            "executed:zz5yxq",
-            "in-run target zz5yxq is 'reviewed'",
+            "executed:49bah-vox50",
+            "in-run target 49bah-vox50 is 'reviewed'",
         ),
         ("dependency_not_met_external",),
         "THE BACKLOG ITEM REQUIRES THE UNMET DEPENDENCY TO BE NAMED, so it is asserted specifically: "
@@ -1726,7 +1726,7 @@ def test_every_entry_shape_renders_its_own_reason_code_and_gloss():
             )
     assert not wrong, (
         "the per-artifact disposition line is wrong for {0} of {1} entry shapes. The reason set is "
-        "CLOSED and spec `25kzda` supplies every name, so read the grouping: every DEPENDENCY row "
+        "CLOSED and spec `76hik-sih74` supplies every name, so read the grouping: every DEPENDENCY row "
         "failing together means the dependency derivation changed, while the in-run and external "
         "rows disagreeing means the two codes are being confused - and that distinction is "
         "ACTIONABLE, since an in-run dependency may yet be satisfied by this run and an external one "
@@ -1763,7 +1763,7 @@ def test_one_line_per_matched_artifact_regardless_of_attempt_count():
 
 
 def test_a_recorded_refusal_supplies_the_reason_through_the_owning_plans_reader():
-    """E-05's seam: `orchprobe` `r2i1b1`'s record WINS, and this plan defines no record type.
+    """E-05's seam: `orchprobe` `47sav-zer94`'s record WINS, and this plan defines no record type.
 
     The reader is INJECTED (that plan's shipped `refusal_of_item`), so this module never imports
     `render_stream` and never reads the refusal key itself.
@@ -1889,12 +1889,12 @@ def test_every_renderer_is_pure_and_renders_nothing_for_an_empty_selection():
 
 
 # --------------------------------------------------------------------------------------------------
-# The END-OF-RUN DISPOSITION SUMMARY (`runnoop` Order 03, `bsc457`)
+# The END-OF-RUN DISPOSITION SUMMARY (`runnoop` Order 03, `16nix-red33`)
 # --------------------------------------------------------------------------------------------------
 
 
 def test_a_run_that_acted_on_nothing_still_gets_a_summary_naming_every_artifact():
-    """THE MEASURED INCIDENT (backlog `em0z50`), at the pure-renderer level.
+    """THE MEASURED INCIDENT (backlog `89mot-mep53`), at the pure-renderer level.
 
     `aw oc run wtiso` matched 8 plans, acted on NONE, and no surface said so. The counts must SUM to
     the number matched, which is the property worth asserting rather than any individual number.
@@ -1972,7 +1972,7 @@ def test_disposition_remedies_and_rendering_invariants():
 
 
 def test_a_recorded_refusals_own_remedy_is_sourced_not_duplicated():
-    """E-06's executed branch: `orchprobe` `r2i1b1` shipped the record, so its remedy is the authority."""
+    """E-06's executed branch: `orchprobe` `47sav-zer94` shipped the record, so its remedy is the authority."""
     from agent_workflows import render_stream
 
     entry = _queue_entry(status="merge-needs-human", attempts=[{"n": 1}])
@@ -2023,7 +2023,7 @@ def test_acted_on_bucket_and_ordering():
 
 
 # --------------------------------------------------------------------------------------------------
-# cup9r7 (3z91mq): guard disposition renderers against a malformed queue entry
+# 39hac-qeh93 (51qaw-cek25): guard disposition renderers against a malformed queue entry
 # --------------------------------------------------------------------------------------------------
 
 
@@ -2099,7 +2099,7 @@ def test_malformed_entry_closed_vocabulary_and_consumer_invariants():
 
 
 # --------------------------------------------------------------------------------------------------
-# Regression tests for E-05 and E-06 (`8mohre` `zhqt51`)
+# Regression tests for E-05 and E-06 (`31ned-waq94` `70feg-zeg88`)
 # --------------------------------------------------------------------------------------------------
 
 
@@ -2109,19 +2109,20 @@ def test_dependency_disposition_in_queue_target_overrides_prose():
     """
     entry = _queue_entry(
         status="dependency-blocked",
-        unsatisfied_dependencies=["executed:5o1jye"],
+        unsatisfied_dependencies=["executed:77deg-mog59"],
         unsatisfied_dependency_reasons={
-            "executed:5o1jye": (
-                "executed:5o1jye: target 5o1jye is 'to-review' (directory 'pending'), "
+            "executed:77deg-mog59": (
+                "executed:77deg-mog59: target 77deg-mog59 is 'to-review' (directory 'pending'), "
                 "needs one of ['executed'] (it is not in this run, so it cannot become satisfied here)"
             )
         },
     )
     # The recorded reason explicitly carries the misleading substring:
     assert (
-        "not in this run" in entry["unsatisfied_dependency_reasons"]["executed:5o1jye"]
+        "not in this run"
+        in entry["unsatisfied_dependency_reasons"]["executed:77deg-mog59"]
     )
-    disp = pol.derive_item_disposition(entry, in_queue_id6s=["5o1jye"])
+    disp = pol.derive_item_disposition(entry, in_queue_id6s=["77deg-mog59"])
     assert disp.code == pol.SKIP_DEPENDENCY_NOT_MET
     assert disp.code != pol.SKIP_DEPENDENCY_NOT_MET_EXTERNAL
 
@@ -2135,7 +2136,7 @@ def test_dependency_disposition_genuinely_external_target_with_nonempty_membersh
             "executed:aaa111": "executed:aaa111: target aaa111 is 'to-review' (directory 'pending'), needs one of ['executed']"
         },
     )
-    disp = pol.derive_item_disposition(entry, in_queue_id6s=["5o1jye"])
+    disp = pol.derive_item_disposition(entry, in_queue_id6s=["77deg-mog59"])
     assert disp.code == pol.SKIP_DEPENDENCY_NOT_MET_EXTERNAL
     assert disp.code != pol.SKIP_DEPENDENCY_NOT_MET
 
@@ -2146,7 +2147,7 @@ def test_dependency_disposition_unparseable_token_treated_as_membership_unknown(
         status="dependency-blocked",
         unsatisfied_dependencies=["executed:aaa111 (target reviewed)"],
     )
-    disp = pol.derive_item_disposition(entry, in_queue_id6s=["5o1jye"])
+    disp = pol.derive_item_disposition(entry, in_queue_id6s=["77deg-mog59"])
     assert disp.code == pol.SKIP_DEPENDENCY_NOT_MET
     assert disp.code != pol.SKIP_DEPENDENCY_NOT_MET_EXTERNAL
 
@@ -2155,9 +2156,9 @@ def test_dependency_disposition_mixed_in_queue_and_external_tokens_fails_soft_in
     """E-05 case (iv): Mixed token list (one in-queue, one external) fails soft toward in-run code."""
     entry = _queue_entry(
         status="dependency-blocked",
-        unsatisfied_dependencies=["executed:5o1jye", "executed:zzzzzz"],
+        unsatisfied_dependencies=["executed:77deg-mog59", "executed:zzzzzz"],
     )
-    disp = pol.derive_item_disposition(entry, in_queue_id6s=["5o1jye"])
+    disp = pol.derive_item_disposition(entry, in_queue_id6s=["77deg-mog59"])
     assert disp.code == pol.SKIP_DEPENDENCY_NOT_MET
     assert disp.code != pol.SKIP_DEPENDENCY_NOT_MET_EXTERNAL
 
@@ -2167,8 +2168,8 @@ def test_edge_satisfied_refusal_does_not_assert_queue_absence(tmp_path: Path):
     from agent_workflows import runner_shared
 
     RecordBuilder(tmp_path).plan(
-        id6="5o1jye",
-        set="8mohre",
+        id6="77deg-mog59",
+        set="31ned-waq94",
         order=1,
         when="2026-09-29",
         slug="target",
@@ -2176,11 +2177,15 @@ def test_edge_satisfied_refusal_does_not_assert_queue_absence(tmp_path: Path):
         title="Target",
     )
 
-    edge = runner_shared.parse_dependency_token("executed:5o1jye")
+    edge = runner_shared.parse_dependency_token("executed:77deg-mog59")
     assert edge is not None
-    item = {"action": "execute", "id6": "dep001", "dependencies": ["executed:5o1jye"]}
-    state = {"repo": str(tmp_path), "queue": [item, {"id6": "5o1jye"}]}
-    by_id = {"dep001": item, "5o1jye": {"id6": "5o1jye"}}
+    item = {
+        "action": "execute",
+        "id6": "dep001",
+        "dependencies": ["executed:77deg-mog59"],
+    }
+    state = {"repo": str(tmp_path), "queue": [item, {"id6": "77deg-mog59"}]}
+    by_id = {"dep001": item, "77deg-mog59": {"id6": "77deg-mog59"}}
 
     ok, reason = runner_shared.edge_satisfied(edge, item, state, by_id)
     assert ok is False
@@ -2189,7 +2194,7 @@ def test_edge_satisfied_refusal_does_not_assert_queue_absence(tmp_path: Path):
     assert "'to-review'" in reason
     assert "'pending'" in reason
     assert (
-        "executed:5o1jye: target 5o1jye is 'to-review' (directory 'pending'), needs one of ['executed']"
+        "executed:77deg-mog59: target 77deg-mog59 is 'to-review' (directory 'pending'), needs one of ['executed']"
         == reason
     )
 
@@ -2203,27 +2208,27 @@ def test_edge_satisfied_allows_reviewed_or_approved_target_for_review_action(
     """
     from agent_workflows import runner_shared
 
-    edge = runner_shared.parse_dependency_token("executed:5o1jye")
-    state_edge = runner_shared.parse_dependency_token("state:ipd:approved:5o1jye")
+    edge = runner_shared.parse_dependency_token("executed:77deg-mog59")
+    state_edge = runner_shared.parse_dependency_token("state:ipd:approved:77deg-mog59")
     assert edge is not None
     assert state_edge is not None
     review_item = {
         "action": "review",
         "id6": "dep001",
-        "dependencies": ["executed:5o1jye"],
+        "dependencies": ["executed:77deg-mog59"],
     }
     exec_item = {
         "action": "execute",
         "id6": "dep002",
-        "dependencies": ["executed:5o1jye"],
+        "dependencies": ["executed:77deg-mog59"],
     }
     by_id = {"dep001": review_item}
 
     for status in ("reviewed", "approved", "auto-approved"):
         sub_repo = tmp_path / status
         RecordBuilder(sub_repo).plan(
-            id6="5o1jye",
-            set="8mohre",
+            id6="77deg-mog59",
+            set="31ned-waq94",
             order=1,
             when="2026-09-29",
             slug="target",
@@ -2246,7 +2251,7 @@ def test_edge_satisfied_allows_reviewed_or_approved_target_for_review_action(
         )
         assert exec_ok is False
         assert (
-            f"target 5o1jye is '{status}' (directory 'pending'), needs one of ['executed']"
+            f"target 77deg-mog59 is '{status}' (directory 'pending'), needs one of ['executed']"
             in exec_reason
         )
 

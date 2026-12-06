@@ -1,6 +1,6 @@
-"""Behavioral tests for event `overrides` and the `aw specs set --date` refusal (IPD `wilgfy` E-03).
+"""Behavioral tests for event `overrides` and the `aw specs set --date` refusal (IPD `63wuw-yup46` E-03).
 
-Spec `4sd62s` 4.2: every event a setter writes with `--allow-open-questions`,
+Spec `45xew-rij49` 4.2: every event a setter writes with `--allow-open-questions`,
 `--allow-terminal-reopen` or `--allow-unresolvable-release-sentinel` carries an `overrides` list
 naming each flag given, and no `overrides` key when none was given. `aw specs set --date` is refused
 once `metadata_schema` is 2, because an event's `at` is always its write time.

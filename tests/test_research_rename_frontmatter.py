@@ -1,6 +1,6 @@
 """Tests for research rename frontmatter updates and consistency.
 
-Covers IPD ax8eg1 (backlog f7a2kc):
+Covers IPD 95pav-voz56 (backlog 75kib-xuk96):
 - Frontmatter set, order, kind, and model (conditional on name facet) updated in same transaction as rename.
 - `aw find research` resolves a regrouped record to its new path.
 - Preserves document body byte-for-byte even when body contains literal frontmatter keys.
@@ -484,7 +484,7 @@ def test_gate_agreement_on_all_four_fields(temp_git_repo: Path):
     )
     assert rc_chk == 0, f"index --check failed: {out_chk}\n{err_chk}"
 
-    # Validate the replayed metadata state (spec 4sd62s 4.5: the cache replaces INDEX.json)
+    # Validate the replayed metadata state (spec 45xew-rij49 4.5: the cache replaces INDEX.json)
     rc_show, out_show, err_show = _run_cli(
         ["show", "k7m2xq", "--format", "json", "--dir", str(temp_git_repo)]
     )

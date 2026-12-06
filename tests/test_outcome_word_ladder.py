@@ -1,4 +1,4 @@
-"""Unit tests for the outcome-word ladder status classification (plan 064awu).
+"""Unit tests for the outcome-word ladder status classification (plan 18sab-pam85).
 
 Validates:
 (a) WORD TABLE: every token in runner_shared.TERMINAL_STATES renders the exact
@@ -29,7 +29,7 @@ def _item(**overrides: Any) -> dict[str, Any]:
     item: dict[str, Any] = {
         "position": 1,
         "id6": "test01",
-        "setid": "3l0dmi",
+        "setid": "96sot-wus20",
         "action": "execute",
         "status": "reviewed",
         "verification_status": "verified",
@@ -42,7 +42,7 @@ def _item(**overrides: Any) -> dict[str, Any]:
 def _state(queue: list[dict[str, Any]], **options: Any) -> dict[str, Any]:
     """Build minimal state dictionary for render_run_summary_table."""
     return {
-        "run_id": "run-test-064awu",
+        "run_id": "run-test-18sab-pam85",
         "repo": "/repo",
         "queue": queue,
         "options": dict(options),

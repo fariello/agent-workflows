@@ -1,6 +1,6 @@
 """Payload-blind opt-in OpenCode comms broker that nudges a target on new mail.
 
-This module provides a standalone, stdlib-only broker (IPD nomhl1, backlog ifeyjv) that:
+This module provides a standalone, stdlib-only broker (IPD 51ciy-duk31, backlog 47gey-xog48) that:
 1. Scans untracked/inbox/ and shared/inbox/ for messages addressed to an opted-in target agent.
 2. Reads ONLY the envelope header block (up to the first '---' line or 4096 bytes) using
    :func:`read_header_only`; message payloads are never read into memory (the payload-blind invariant).

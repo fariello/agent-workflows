@@ -1,4 +1,4 @@
-"""Core behavioral tests for log-aware ipd_lifecycle, partition, plans, untooled checks, hooks, and meta_repair (otin36)."""
+"""Core behavioral tests for log-aware ipd_lifecycle, partition, plans, untooled checks, hooks, and meta_repair (82nox-huv40)."""
 
 from __future__ import annotations
 

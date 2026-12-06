@@ -1,4 +1,4 @@
-"""Typed, machine-readable plan-review findings (IPD revgate Order 01 / 15zvu6).
+"""Typed, machine-readable plan-review findings (IPD revgate Order 01 / 57mir-sis78).
 
 THE PROBLEM THIS SOLVES. A `/plan-review` classifies every finding with a Severity
 (`BLOCKER|HIGH|MEDIUM|LOW`) and a Decision (`FIXED|DEFERRED|OPEN|REPLAN`), but those classifications
@@ -10,8 +10,8 @@ every gate, check, and report in the repo.
 
 This module is the DATA LAYER that fixes that, and NOTHING MORE. It defines the on-disk format, and
 it parses and writes it. It deliberately gates nothing and blocks nothing: enforcement is the Order
-02 sibling (`plqjt7`), the dependency cascade is Order 03 (`7nkcgp`), and making reviewers actually
-EMIT the `## Decisions` section is Order 04 (`c621h9`). Landing the format on its own keeps it
+02 sibling (`12qof-dog93`), the dependency cascade is Order 03 (`98det-qay16`), and making reviewers actually
+EMIT the `## Decisions` section is Order 04 (`68sif-zek41`). Landing the format on its own keeps it
 verifiable in isolation.
 
 LAYOUT. One file per reviewed artifact, FLAT under ``.aw/records/reviews/``::
@@ -24,7 +24,7 @@ the stable cross-tree join key the repo already uses for ``From-Backlog``, ``Fro
 review does NOT move when its plan moves ``pending/`` -> ``executed/``, so ``aw ipd finalize`` stays
 a single-file transaction rather than acquiring a second path to keep in sync.
 
-THE SUBJECT IS ARTIFACT-NEUTRAL (revsweep ``eyh1fu``, spec ``6m4kow`` R-01..R-05). A record names what
+THE SUBJECT IS ARTIFACT-NEUTRAL (revsweep ``63dan-juy45``, spec ``52put-kuc22`` R-01..R-05). A record names what
 it reviewed with the pair ``- Subject-Id: <id6>`` plus ``- Subject-Type: <ipd|spec>``, both REQUIRED.
 The former plan-bound ``- Plan-Id:`` is REPLACED, not carried alongside: this repository is pre-release
 and two fields meaning one thing is the duplicate mechanism that produces divergence. The filename
@@ -64,7 +64,7 @@ SEVERITIES: Tuple[str, ...] = ("low", "medium", "high", "blocker")
 #: What the reviewer decided to DO about a finding.
 DECISIONS: Tuple[str, ...] = ("fixed", "deferred", "open", "replan")
 
-#: The artifact types a review record may name as its SUBJECT (revsweep `eyh1fu`, spec `6m4kow`
+#: The artifact types a review record may name as its SUBJECT (revsweep `63dan-juy45`, spec `52put-kuc22`
 #: R-01/R-02). A CLOSED vocabulary, declared exactly once here in the same shape as
 #: :data:`SEVERITIES` and :data:`DECISIONS`, so a new reviewable type is added by amending this
 #: tuple AND the checker's per-type resolution together, never by writing a novel value into a
@@ -99,7 +99,7 @@ FINDING_COLUMNS: Tuple[str, ...] = (
 )
 
 # The `## Decisions` columns (E-08): a reviewer's SELF-RESOLVED judgement calls, recorded beside the
-# findings they came from. Order 04 (`c621h9`) owns making reviewers populate this.
+# findings they came from. Order 04 (`68sif-zek41`) owns making reviewers populate this.
 DECISION_COLUMNS: Tuple[str, ...] = (
     "ID",
     "Question",
@@ -628,7 +628,7 @@ def _is_header(cells: Sequence[str], columns: Sequence[str]) -> bool:
 def parse_review_text(text: str, path: Optional[Path] = None) -> ReviewDocument:
     """Parse a `.review.md` body into a :class:`ReviewDocument`.
 
-    Front-matter fields are read through ``artifact_meta.read_text`` (spec 4sd62s C5a); the review
+    Front-matter fields are read through ``artifact_meta.read_text`` (spec 45xew-rij49 C5a); the review
     body grammar of rounds, findings, and decisions stays here (N3).
 
     NEVER raises on malformed content. A row with the wrong cell count, an unrecognized severity, or
@@ -943,14 +943,14 @@ def is_gating(severity: str, threshold: str) -> bool:
 
 
 # --------------------------------------------------------------------------------------
-# The shared "does this artifact's review block its dependents?" predicate (Order 03 / 7nkcgp).
+# The shared "does this artifact's review block its dependents?" predicate (Order 03 / 98det-qay16).
 #
 # WHY IT LIVES HERE AND NOT IN A RUNNER. Order 03 must apply one identical rule on FOUR
 # authority surfaces: `oc_runipd.dependency_status`, `agy_runipd.dependency_status`,
 # `check_engine.evaluate_ipd_dependencies`, and `ipd_set_plan`'s Set compiler. Verified at
 # execution time: NEITHER runner imports the other and neither imports any shared runner
 # library, which is the exact duplication the in-flight `rununify` Set (orchestrator
-# `5e4sb6`) exists to fix. Importing one runner from the other would create the first such
+# `25fuk-xir76`) exists to fix. Importing one runner from the other would create the first such
 # coupling and collide with that extraction, so the predicate lands in THIS module, which
 # already owns findings parsing and is already imported by `check_engine`.
 #
@@ -969,7 +969,7 @@ class GatingBlock(NamedTuple):
     that exists but cannot be parsed, so its findings cannot be checked). ``finding_id`` and
     ``severity`` are the empty string for the malformed case, where no row could be read.
 
-    ``plan_id6`` KEEPS ITS PLAN-FLAVOURED NAME DELIBERATELY, decided in revsweep ``wpomxa`` when that
+    ``plan_id6`` KEEPS ITS PLAN-FLAVOURED NAME DELIBERATELY, decided in revsweep ``22mut-gek28`` when that
     plan renamed :func:`subject_gating_blocks`. It holds the SUBJECT's id6 whatever the subject's type,
     so the word is imprecise; it is left alone because renaming a public attribute of a returned record
     is a wider change than the predicate rename the maintainer ruled in, reaching every construction
@@ -1109,8 +1109,8 @@ def subject_gating_blocks(
 ) -> Tuple[GatingBlock, ...]:
     """Every recorded reason ``subject_id6``'s review blocks its dependents, in deterministic order.
 
-    THE PREDICATE IS ARTIFACT-NEUTRAL AND SO IS ITS NAME, since revsweep ``wpomxa`` (`revsweep-05`)
-    renamed it from ``plan_gating_blocks``. Since revsweep ``eyh1fu`` the record names its subject
+    THE PREDICATE IS ARTIFACT-NEUTRAL AND SO IS ITS NAME, since revsweep ``22mut-gek28`` (`revsweep-05`)
+    renamed it from ``plan_gating_blocks``. Since revsweep ``63dan-juy45`` the record names its subject
     with ``- Subject-Id:``/``- Subject-Type:``, so this function answers the question for ANY
     reviewable artifact: it matches the id6 against whatever the record declares as its subject and
     never consults the type. ``subject`` is deliberately the SAME word the record's own field uses, so
@@ -1219,7 +1219,7 @@ def subject_gating_blocks(
 
 
 # NO BOOLEAN CONVENIENCE WRAPPER LIVES HERE, deliberately. `plan_blocks_dependents` used to, a one
-# line `return bool(subject_gating_blocks(...))`; revsweep `wpomxa` DELETED it on the maintainer's
+# line `return bool(subject_gating_blocks(...))`; revsweep `22mut-gek28` DELETED it on the maintainer's
 # 2026-09-04 ruling after re-verifying it had ZERO callers, no direct test, and no `__all__` entry.
 # A caller that needs only a verdict should write `bool(subject_gating_blocks(...))` at the call site,
 # because a caller that must TELL THE OPERATOR WHY needs the tuple anyway, and a block whose message
@@ -1227,7 +1227,7 @@ def subject_gating_blocks(
 
 
 # --------------------------------------------------------------------------------------
-# The shared "did a review actually happen?" ATTESTATION predicate (revsweep `5slbpi` E-04).
+# The shared "did a review actually happen?" ATTESTATION predicate (revsweep `27xuw-yag50` E-04).
 #
 # WHY IT LIVES HERE. It answers a question about REVIEW RECORDS, and this module is the single
 # writer, parser, and discoverer of those records. Both callers that must enforce it - the FORKED
@@ -1235,22 +1235,22 @@ def subject_gating_blocks(
 # spellings of the same operation - already import from here for the GATING predicate, so putting
 # the attestation beside it means one import and, critically, ONE COPY. Installing this in only one
 # of the two setters would be bypassed by choosing the other spelling, which is the exact defect
-# `apprvguard` d7bnhc documented in `status_set.validate_transition_allowed`.
+# `apprvguard` 90cig-mux28 documented in `status_set.validate_transition_allowed`.
 #
 # WHAT IT IS AND IS NOT, stated plainly because overselling it is the failure mode. It is the
 # `evidence` KIND of authority that `attention_contract.APPROVAL_FLOOR` already describes: presence,
 # format, and resolvability of a citation are enforced; SEMANTIC verification that a competent review
-# happened is NOT and cannot be. Spec `25kzda` Section 6.1 states the same limit for plans. So the
+# happened is NOT and cannot be. Spec `76hik-sih74` Section 6.1 states the same limit for plans. So the
 # honest claim is "a review occurred and was recorded", never "the spec was reviewed well".
 #
-# WHY A RECORD AND NOT A HISTORY RECEIPT (spec `6m4kow` R-11, plan OQ-02). A history line is written
+# WHY A RECORD AND NOT A HISTORY RECEIPT (spec `52put-kuc22` R-11, plan OQ-02). A history line is written
 # by the same agent making the transition, in the same file, in the same breath, so it attests only
 # that the agent CLAIMED a review. The repository already learned this distinction on the plan side:
 # `steps/s7-finalize.md`, "Write the structured Readiness field" says the history prose "IS NOT THE MACHINE SIGNAL" and a consumer finding
 # no structured field FAILS CLOSED. A separate record with a verdict and findings is at least an
 # artifact whose absence is DETECTABLE.
 #
-# GRANDFATHERING IS STRUCTURAL, NOT A DATE (`5slbpi` DECISION D2). `TRANSITION_AUTHORITY` is consulted
+# GRANDFATHERING IS STRUCTURAL, NOT A DATE (`27xuw-yag50` DECISION D2). `TRANSITION_AUTHORITY` is consulted
 # only when a transition is ATTEMPTED (`specs.py` and `status_set.py` both look up `->{new}` at set
 # time), so the 20 specs already at `approved`/`implemented` are never re-tested: they are not
 # transitioning. No cutover constant is needed, and adding one would be dead configuration implying a
@@ -1369,7 +1369,7 @@ def review_attestation_missing(
         conforming.append(path)
 
     if conforming:
-        # Spec 4sd62s 4.4 SR-601 (plan 2xwb9b E-12): a conforming record attests the review ONLY
+        # Spec 45xew-rij49 4.4 SR-601 (plan 24nef-poc55 E-12): a conforming record attests the review ONLY
         # when it is a GATE review. A refinement record (the `specflow` spec-refinement rounds)
         # improves a spec but never clears it for `reviewed`. The kind comes from the
         # `artifact_meta` cache, built for THIS `repo_root` so a lane worktree's uncommitted review
@@ -1443,7 +1443,7 @@ def _attestation_review_kinds(
 
 
 # --------------------------------------------------------------------------------------
-# The ESCALATION RETURN PATH (Set rdyrecheck, Order 01 / plan qhy3i3, E-07).
+# The ESCALATION RETURN PATH (Set rdyrecheck, Order 01 / plan 39vic-bis53, E-07).
 #
 # THE DEFECT, WHICH IS THE SAME ONE AS THE READINESS RE-CHECK'S, ONE LAYER UP. The escalation is
 # defined in ONE DIRECTION ONLY: `plan-review.md` requires an unfixed finding at or above the gate
@@ -1452,8 +1452,8 @@ def _attestation_review_kinds(
 # the question goes `- Status: resolved` while the FINDING stays `OPEN` in the typed review record
 # forever, and `subject_gating_blocks` reads that column and keeps blocking.
 #
-# MEASURED at HEAD `ce33d3c1` when plan qhy3i3 was authored: `4h7tt0` PR-002 (HIGH), `kbqpkn` PR-801
-# (BLOCKER), `5lxvl3` PR-002 (HIGH), `y9vpvv` PR-904 (HIGH) and `daexj1` PR-401 (BLOCKER) were ALL
+# MEASURED at HEAD `ce33d3c1` when plan 39vic-bis53 was authored: `60baj-rag88` PR-002 (HIGH), `99gid-nim11` PR-801
+# (BLOCKER), `97kar-sop54` PR-002 (HIGH), `52qoz-biz65` PR-904 (HIGH) and `20bon-pen51` PR-401 (BLOCKER) were ALL
 # still `OPEN` while every one of their escalated questions was `- Status: resolved` with the
 # maintainer's 2026-09-10 answer recorded.
 #

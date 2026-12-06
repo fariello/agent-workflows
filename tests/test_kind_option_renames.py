@@ -1,6 +1,6 @@
 """Behavioral tests for the legacy Kind CLI option renames and --kind aliases.
 
-IPD 0zylig / E-02, V-02 (spec 4sd62s section 5.4):
+IPD 95jip-sef30 / E-02, V-02 (spec 45xew-rij49 section 5.4):
   - `aw ipd scaffold`: `--plan-role` (alias `--kind`)
   - `aw research new`: `--research-kind` (alias `--kind`)
   - `aw research mv`: `--research-kind` (alias `--kind`)

@@ -1,5 +1,5 @@
 """Tests pinning the two attention records-tree blind spots (Hole 1 and Hole 2),
-the exemption decision, and non-regressions (IPD 1qt1u3, Set attnblind).
+the exemption decision, and non-regressions (IPD 86tef-qic15, Set attnblind).
 
 Hole 1 (per-file): An unclassified file under .aw/records/ with no TreePolicy was silently
 dropped because the unclassified branch checked `rel.startswith(".agents/")`.

@@ -1,4 +1,4 @@
-"""Set lifecycle + recovery driving for the coordinator (execset Order 03, `m2wwns` E-03).
+"""Set lifecycle + recovery driving for the coordinator (execset Order 03, `45veg-qep52` E-03).
 
 Drives the truthful lifecycle over the run ledger + `run_recovery`, WITHOUT forking either:
 

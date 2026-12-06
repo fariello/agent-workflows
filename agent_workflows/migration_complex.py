@@ -1,6 +1,6 @@
 """Complex, stateful workflow migration onto the runtime/ledger/verifier architecture.
 
-awoptimize Order 15 (`kh91or`). This module is the SECOND migration stage of the workflow-family
+awoptimize Order 15 (`87pap-gub53`). This module is the SECOND migration stage of the workflow-family
 migration (Order 14 was the inventory + shared assess/advise families + plan-review collapse). It
 migrates the complex, STATEFUL, orchestrated workflows onto deterministic coordinators that OWN
 sequencing, gates, and terminal authority in code, while the judgment prose stays in the workflow
@@ -122,7 +122,7 @@ class ReleaseAuthorityError(ComplexMigrationError):
     """Raised when a release is attempted without explicit human release authority."""
 
 
-# Release readiness gate classifications (E-02 / kmmoca).
+# Release readiness gate classifications (E-02 / 24beq-bir51).
 # Attestation gate requires explicit human release sign-off.
 READINESS_ATTESTATION_GATES: FrozenSet[str] = frozenset(("residual_risk",))
 # Standing corpus / seed-data gates that may be triaged in Section 8 (capping at CONDITIONAL GO)

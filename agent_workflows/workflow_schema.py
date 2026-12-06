@@ -1,9 +1,9 @@
 """Canonical workflow schema: the single typed source of truth for workflow semantics.
 
 This module OWNS the machine-checkable contract for a canonical workflow package, per the
-`awoptimize` architecture Set (research `y1eb0q`; orchestrator `p070c8`) and the approved ADR
+`awoptimize` architecture Set (research `30pav-hej62`; orchestrator `24qix-sux52`) and the approved ADR
 DECISIONS D139 (canonical workflow source is a typed YAML package compiled at build time to
-generated projections). It is awoptimize Order 01 (`nmwy3m`) E-01: the versioned type system plus
+generated projections). It is awoptimize Order 01 (`25sus-nun38`) E-01: the versioned type system plus
 pure validation of a parsed-and-normalized workflow mapping.
 
 Scope (E-01): definitions + pure validation ONLY. This module has NO side effects: it does not read

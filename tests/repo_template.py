@@ -1,4 +1,4 @@
-"""Shared temp git repository template helper (IPD 83nnyn E-09).
+"""Shared temp git repository template helper (IPD 73mux-bor41 E-09).
 
 Provides a per-process lazily built cached empty git repository template
 and a copy_template_repo function that clones it via shutil.copytree.

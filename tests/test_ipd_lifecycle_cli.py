@@ -1,4 +1,4 @@
-"""Tests for `aw ipd begin` fail-closed execution-start receipt (ipdgates Order 03, xjbvu2).
+"""Tests for `aw ipd begin` fail-closed execution-start receipt (ipdgates Order 03, 44xay-vis40).
 
 Stdlib unittest, git-backed throwaway repos (the receipt binds a real base HEAD and refuses a dirty
 tree). Verifies: the happy path writes exactly one atomic receipt binding plan Id / content digest /
@@ -125,7 +125,7 @@ def _ready_plan_text(
     """A conforming child IPD that lints CONFORMING at the pre-execution checkpoint.
 
     DELEGATES to the ONE shared fixture builder (`tests/support.ready_plan_text`). This file used to
-    carry its own copy, and twenty-one such copies is why `planprio` (`lkexaw`) making `Priority` and
+    carry its own copy, and twenty-one such copies is why `planprio` (`17mox-xoc89`) making `Priority` and
     `Work-Kind` required at the ready-to-execute gate broke 175 tests across 21 files at once. See that
     function's note for why it resolves real vocabulary values rather than the `grandfathered` sentinel.
     """
@@ -336,7 +336,7 @@ class BeginHappyPathTests(unittest.TestCase):
         )
 
     def test_receipt_invalidation_on_e_item_continuation_rewrite(self):
-        """Rewriting an E-item's continuation line invalidates begin receipt (qurgra 168p5j pin a)."""
+        """Rewriting an E-item's continuation line invalidates begin receipt (67vev-yaj13 57mod-vak74 pin a)."""
         text = self.plan.read_text(encoding="utf-8").replace(
             "- [ ] E-01 TODO one observable action.\n",
             "- [ ] E-01 TODO one observable action.\n  with original execution continuation prose.\n",
@@ -363,7 +363,7 @@ class BeginHappyPathTests(unittest.TestCase):
         self.assertFalse(LC.receipt_is_current(stored, rewritten, state=cur_state))
 
     def test_receipt_invalidation_on_v_item_continuation_rewrite(self):
-        """Rewriting a V-item's continuation line invalidates begin receipt (qurgra 168p5j pin b)."""
+        """Rewriting a V-item's continuation line invalidates begin receipt (67vev-yaj13 57mod-vak74 pin b)."""
         text = self.plan.read_text(encoding="utf-8").replace(
             "- [ ] V-01 validates E-01\n",
             "- [ ] V-01 validates E-01\n  with original validation continuation prose.\n",
@@ -390,7 +390,7 @@ class BeginHappyPathTests(unittest.TestCase):
         self.assertFalse(LC.receipt_is_current(stored, rewritten, state=cur_state))
 
     def test_receipt_persistence_on_conforming_self_execution(self):
-        """Full conforming self-execution preserves receipt currency (xmqv5l invariant, qurgra 168p5j pin c)."""
+        """Full conforming self-execution preserves receipt currency (91dud-zak19 invariant, 67vev-yaj13 57mod-vak74 pin c)."""
         text = (
             self.plan.read_text(encoding="utf-8")
             .replace(
@@ -444,7 +444,7 @@ class BeginHappyPathTests(unittest.TestCase):
         self.assertTrue(LC.receipt_is_current(stored, executed, state=after_note_state))
 
     def test_receipt_persistence_on_trailing_prose_edit(self):
-        """Trailing prose edit outside any item preserves receipt currency (qurgra 168p5j pin d)."""
+        """Trailing prose edit outside any item preserves receipt currency (67vev-yaj13 57mod-vak74 pin d)."""
         text = (
             self.plan.read_text(encoding="utf-8")
             .replace(
@@ -636,7 +636,7 @@ class BeginCliTests(unittest.TestCase):
 
 
 class FinalizeTests(unittest.TestCase):
-    """ipdgates Order v7e88a: the atomic terminal transaction with scope comparison + evidence."""
+    """ipdgates Order 93quh-zoq35: the atomic terminal transaction with scope comparison + evidence."""
 
     def setUp(self) -> None:
         support.declare_execution_role(self)
@@ -856,7 +856,7 @@ class FinalizeTests(unittest.TestCase):
         )
 
     def test_finalize_writes_no_plans_index_files(self):
-        """Finalize completes without creating or rewriting INDEX.json/INDEX.md (spec 4sd62s AC-26)."""
+        """Finalize completes without creating or rewriting INDEX.json/INDEX.md (spec 45xew-rij49 AC-26)."""
         plans = self.root / ".aw" / "records" / "plans"
         self._begin()
         self._do_inscope_work_and_commit()
@@ -873,7 +873,7 @@ class FinalizeTests(unittest.TestCase):
 
 
 class ReconciliationTests(unittest.TestCase):
-    """ipdgates Order qmt3yk: the finalize two-way scope reconciliation (surface + attribute)."""
+    """ipdgates Order 62hom-hab21: the finalize two-way scope reconciliation (surface + attribute)."""
 
     def setUp(self) -> None:
         support.declare_execution_role(self)
@@ -1038,14 +1038,14 @@ class ReconciliationTests(unittest.TestCase):
 
 
 class AdditiveScopeWideningTests(unittest.TestCase):
-    """rcptwiden `63425h` E-04: an ADDITIVE `Scope-Paths` widening finalizes with a recorded reason.
+    """rcptwiden `89tiv-pec73` E-04: an ADDITIVE `Scope-Paths` widening finalizes with a recorded reason.
 
     THE DEFECT THIS CLOSES IS AN INCENTIVE INVERSION, not an inconvenience. An agent that discovered
     mid-execution that it must touch an undeclared file had two options and the system punished the
     honest one: DECLARING the path changed the plan's frozen region, so `receipt_is_current` returned
     False and finalize refused as STALE, while editing the file WITHOUT declaring it finalized (and, if
     the edit was merely uncommitted, was DISREGARDED and demanded no reason at all). Measured three
-    times in run `run-20260917T023628Z-4108757` on `i3d6ml`, `tx6q0h` and `sy7uwh`: $95.71 and 3h10m of
+    times in run `run-20260917T023628Z-4108757` on `83seh-wew76`, `10mey-yew84` and `27map-vos14`: $95.71 and 3h10m of
     a $212.60 run, three lanes stranded, one orchestrator left `dependency-blocked`.
 
     BOTH VARIANTS ARE ASSERTED THROUGHOUT, and that is the point rather than thoroughness for its own
@@ -1163,7 +1163,7 @@ class AdditiveScopeWideningTests(unittest.TestCase):
                 self.tearDown()
 
     def test_a_widening_WITH_a_changed_requirement_finalizes_after_a_refreeze(self):
-        """Maintainer ruling 2026-09-27: justify-or-undo, not a hard stop (measured `olkeju`).
+        """Maintainer ruling 2026-09-27: justify-or-undo, not a hard stop (measured `33jam-xug87`).
 
         The agent widened Scope-Paths AND appended to an E-item's text as its instructions said to.
         Finalize still refuses that as STALE (so the change is surfaced, never silent), the runner
@@ -1178,7 +1178,7 @@ class AdditiveScopeWideningTests(unittest.TestCase):
             line for line in text.splitlines() if line.startswith("- [x] E-01 ")
         )
         self.plan.write_text(
-            text.replace(marker, marker + " (`oye21y`)", 1), encoding="utf-8"
+            text.replace(marker, marker + " (`92gec-jaj71`)", 1), encoding="utf-8"
         )
         _commit_all(self.root, "record the id the item told me to record")
         receipt_path = LC.receipt_path_for(self.root, "abc123")
@@ -1355,7 +1355,7 @@ class AdditiveScopeWideningTests(unittest.TestCase):
 
 
 class RollbackFailureSemanticsTests(unittest.TestCase):
-    """ipdgates Order 3xh53a: crash-safe two-phase failure semantics for aw ipd finalize."""
+    """ipdgates Order 72vir-voh28: crash-safe two-phase failure semantics for aw ipd finalize."""
 
     def setUp(self) -> None:
         support.declare_execution_role(self)
@@ -2143,7 +2143,7 @@ class RollbackFailureSemanticsTests(unittest.TestCase):
         self.assertIn("unknown-outcome", res_reinv.message)
 
     def test_finalize_precheck_agrees_with_finalize_on_unknown_outcome_journal(self):
-        """Precheck and finalize both refuse with EXIT_CANNOT_RUN on unknown-outcome journal (bn58ha/hlv737)."""
+        """Precheck and finalize both refuse with EXIT_CANNOT_RUN on unknown-outcome journal (69zed-hin55/26bav-yej17)."""
         self._begin_and_work()
         with mock.patch.object(
             LC,
@@ -2185,7 +2185,7 @@ class RollbackFailureSemanticsTests(unittest.TestCase):
         self.assertEqual(pre_findings, (LC.FINDING_FINALIZE_JOURNAL_UNKNOWN_OUTCOME,))
 
     def test_finalize_precheck_non_refusing_journal_phases_control(self):
-        """Precheck does not refuse on pre-commit phases, complete phase, or absent journal (bn58ha/hlv737)."""
+        """Precheck does not refuse on pre-commit phases, complete phase, or absent journal (69zed-hin55/26bav-yej17)."""
         self._begin_and_work()
 
         # 1. No journal at all (ordinary path)
@@ -2222,7 +2222,7 @@ class RollbackFailureSemanticsTests(unittest.TestCase):
         self.assertNotIn(LC.FINDING_FINALIZE_JOURNAL_UNKNOWN_OUTCOME, findings)
 
     def test_finalize_precheck_precedence_over_receipt_refusals(self):
-        """Precheck journal gate preempts receipt refusals when wedged, and preserves them when journal-free (bn58ha/hlv737)."""
+        """Precheck journal gate preempts receipt refusals when wedged, and preserves them when journal-free (69zed-hin55/26bav-yej17)."""
         # Case A: Never-issued receipt
         # Fresh plan fixture without calling LC.begin
         raw_plan = _write_plan(
@@ -2367,7 +2367,7 @@ class RollbackFailureSemanticsTests(unittest.TestCase):
 
 
 class TheORDINARYFinalizeAlsoMutatesOffTheSharedCheckout(unittest.TestCase):
-    """plan `u23gbn`: the relocation is in the SHARED transaction body, so EVERY plan gets it.
+    """plan `64yor-yes38`: the relocation is in the SHARED transaction body, so EVERY plan gets it.
 
     WHY THIS CLASS EXISTS RATHER THAN LEAVING IT TO THE ROLLUP SUITE. `_finalize_transaction` has
     exactly two callers, `finalize` (every ordinary plan, and `aw set executed`) and
@@ -2612,7 +2612,7 @@ class TheORDINARYFinalizeAlsoMutatesOffTheSharedCheckout(unittest.TestCase):
 
 
 class TheContendedFastForwardRefusalRollsBackCleanly(unittest.TestCase):
-    """E-02: pin the contended fast-forward refusal behavior before fixing it (plan `4er1ev`).
+    """E-02: pin the contended fast-forward refusal behavior before fixing it (plan `11mok-mar87`).
 
     Five cases:
     (1) after a contended refusal, the journal is cleared (None), not wedged in unknown-outcome.
@@ -2872,7 +2872,7 @@ class TheContendedFastForwardRefusalRollsBackCleanly(unittest.TestCase):
 
 
 class DelegationAndBypassRemovalTests(unittest.TestCase):
-    """ipdgates Order wezhxg: `aw set executed <plan>` delegates into aw ipd finalize (no raw bypass)."""
+    """ipdgates Order 63mic-roq75: `aw set executed <plan>` delegates into aw ipd finalize (no raw bypass)."""
 
     def setUp(self) -> None:
         support.declare_execution_role(self)
@@ -3047,7 +3047,7 @@ class DelegationAndBypassRemovalTests(unittest.TestCase):
 
 
 class ParenthesizedActorIsRefusedBeforeAnyWrite(unittest.TestCase):
-    """Plan fn2l1u E-01/E-02/E-07: refuse the unparseable actor at the SETTER, not after the commit.
+    """Plan 58vog-kom81 E-01/E-02/E-07: refuse the unparseable actor at the SETTER, not after the commit.
 
     The defect this closes: a parenthesized actor made the history line unparseable to the readers,
     IPD-S406 fired as POST-transition validation (i.e. AFTER the lifecycle commit), and finalize landed
@@ -3191,7 +3191,7 @@ class ParenthesizedActorIsRefusedBeforeAnyWrite(unittest.TestCase):
 
 
 class ScaffoldStopsWritingTheShapeItsOwnSetterRefuses(unittest.TestCase):
-    """Plan fn2l1u E-05 / V-05: NORMALIZE the author, AND SAY SO."""
+    """Plan 58vog-kom81 E-05 / V-05: NORMALIZE the author, AND SAY SO."""
 
     BAD = "opencode (its_direct/some-model)"
     WANT = "opencode model=its_direct/some-model"
@@ -3612,7 +3612,7 @@ class AnAbandonedCoordinatorCommitStaysReachableUnderARetainedRef(unittest.TestC
 
 
 class MachineOutputPurityAndFailLoudDetailTests(unittest.TestCase):
-    """IPD wgp0g3: stdout purity on success path and fail-loud drift detail surfacing."""
+    """IPD 21not-wox78: stdout purity on success path and fail-loud drift detail surfacing."""
 
     def setUp(self) -> None:
         support.declare_execution_role(self)
@@ -3790,10 +3790,10 @@ class MachineOutputPurityAndFailLoudDetailTests(unittest.TestCase):
         self.assertTrue(any(r.get("schema") == "aw.agent/v1" for r in parsed_refuse))
 
     def test_name_metadata_mismatch_finalizes_and_is_left_to_aw_check(self) -> None:
-        """(c) A filename id6 that disagrees with `- Id:` no longer fails finalize (plan `lywgzs`).
+        """(c) A filename id6 that disagrees with `- Id:` no longer fails finalize (plan `85bek-qan38`).
 
         Finalize used to catch this through its plans-index refresh (`name-metadata-mismatch`) and
-        report COMMITTED-INCOMPLETE. That refresh is gone (spec `4sd62s` 4.5 and AC-26), so the
+        report COMMITTED-INCOMPLETE. That refresh is gone (spec `45xew-rij49` 4.5 and AC-26), so the
         finalize completes, writes no INDEX file, and the mismatch is still reported by `aw check all`.
         """
         self._setup_plan(

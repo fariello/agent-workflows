@@ -1,6 +1,6 @@
 """Behavioral tests for the pre-work suite baseline direction rule.
 
-Authored under plan `kcc71f`. This module pins the BEHAVIORAL DIRECTION of the pre-work
+Authored under plan `13kor-nog67`. This module pins the BEHAVIORAL DIRECTION of the pre-work
 suite baseline rule rather than asserting on comment or docstring text. In accordance with
 maintainer ruling and GUIDING_PRINCIPLES P16, this file asserts only on returned runtime
 verdicts from `_relative_revalidation_verdict` and reads no module source or comment text.
@@ -20,7 +20,7 @@ from agent_workflows import runner_shared
 
 
 def _make_item(baseline_record: Mapping[str, Any] | None) -> dict[str, Any]:
-    item: dict[str, Any] = {"id6": "kcc71f"}
+    item: dict[str, Any] = {"id6": "13kor-nog67"}
     if baseline_record is not None:
         item["attempts"] = [{"suite_baseline": baseline_record}]
     else:

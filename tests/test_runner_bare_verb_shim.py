@@ -2,7 +2,7 @@
 
 Verifies that bare 'stop' and 'audit' first tokens are routed to their respective
 command handlers and are not rewritten into 'start' in oc_runipd.main and
-agy_runipd.main (backlog 2ohbkj, plan aka0li).
+agy_runipd.main (backlog 65poq-tut90, plan 34but-bad28).
 """
 
 from __future__ import annotations

@@ -82,16 +82,16 @@ C_CROSS_STATE = "IPD-S403"
 C_CHECKPOINT = "IPD-S404"
 C_EXEC_HISTORY = "IPD-S405"
 C_EXEC_ATTRIBUTION = (
-    "IPD-S406"  # terminal history actor/summary attribution (Order wezhxg)
+    "IPD-S406"  # terminal history actor/summary attribution (Order 63mic-roq75)
 )
 C_READINESS_UNATTESTED = (
     "IPD-M107"  # `- Readiness:` present with no review verdict behind it (rdattest)
 )
-C_READINESS_REQUIRED = "IPD-M113"  # `- Readiness:` required at reviewed / ready-to-execute status (rdyreq fhinri)
+C_READINESS_REQUIRED = "IPD-M113"  # `- Readiness:` required at reviewed / ready-to-execute status (rdyreq 75zux-dap64)
 C_GATE_HAND_ROLLED_MOVE = (
-    "IPD-M108"  # gate prescribes hand-rolled terminal lifecycle move (dcri4s)
+    "IPD-M108"  # gate prescribes hand-rolled terminal lifecycle move (66kib-qek79)
 )
-# setidlen `x75obw` E-05 (catalog I-17): the setid LENGTH refusal. `IPD-M109` is the NEXT FREE code in
+# setidlen `90noc-joc23` E-05 (catalog I-17): the setid LENGTH refusal. `IPD-M109` is the NEXT FREE code in
 # the metadata family, confirmed by comparing the IMPORTED values of every `C_*` constant rather than
 # by grepping (three constants are multi-line assignments a single-line grep misses). Do NOT skip to
 # `IPD-M110`, which the authoring plan named and which would leave a permanent hole at M109.
@@ -103,31 +103,31 @@ C_GATE_HAND_ROLLED_MOVE = (
 # something in the front matter is wrong. A setid-length refusal has a specific, mechanical remedy
 # (pick a shorter Set, or regroup with `aw group`), and a rule with its own code is one a consumer can
 # route on and a test can assert without matching prose.
-C_SETID_LENGTH = "IPD-M109"  # setid over `max_length` (setidlen x75obw)
+C_SETID_LENGTH = "IPD-M109"  # setid over `max_length` (setidlen 90noc-joc23)
 C_OQ = "IPD-Q501"
 C_SIZE = "IPD-Z601"
 C_SIZE_DENSITY = "IPD-Z602"
-C_SCOPE_PATHS = "IPD-M106"  # Scope-Paths declared-scope allowlist (Order oorry1)
-C_PRIORITY = "IPD-M110"  # Priority missing / unresolved / invalid at ready-to-execute gate (planprio lkexaw)
-C_WORK_KIND = "IPD-M111"  # Work-Kind missing / unresolved / invalid at ready-to-execute gate (planprio lkexaw)
-# gradcover Order 03 (qs00nc): coverage record complete and attested in ## Workflow history (spec 25kzda 2.5e)
+C_SCOPE_PATHS = "IPD-M106"  # Scope-Paths declared-scope allowlist (Order 74set-jog30)
+C_PRIORITY = "IPD-M110"  # Priority missing / unresolved / invalid at ready-to-execute gate (planprio 17mox-xoc89)
+C_WORK_KIND = "IPD-M111"  # Work-Kind missing / unresolved / invalid at ready-to-execute gate (planprio 17mox-xoc89)
+# gradcover Order 03 (24fod-sut42): coverage record complete and attested in ## Workflow history (spec 76hik-sih74 2.5e)
 C_COVERAGE_RECORD = "IPD-M112"
 C_NAME = "IPD-N001"  # filename does not match the plan grammar (awcheck Order 03)
-# orchtyped `dpdyed` (spec `r07vma` R1a/R3/R7): an Order-0 orchestrator's checklist row is not a
+# orchtyped `42fap-nob10` (spec `94van-duw76` R1a/R3/R7): an Order-0 orchestrator's checklist row is not a
 # well-formed TYPED CHILD-TRACKING ROW. Sited in the `IPD-S4xx` state/SHAPE family because that is
 # what it judges; `IPD-S407` was the next free number in that family, confirmed by comparing the
 # IMPORTED values of every `C_*` constant rather than by grepping the source (three constants are
 # multi-line assignments a single-line grep misses: `IPD-S406`, `IPD-M107`, `IPD-M108`).
 C_ORCH_ROW = "IPD-S407"
-# gradcover Order 03 (qs00nc): orchestrator review readiness (spec 25kzda Section 2.5d)
+# gradcover Order 03 (24fod-sut42): orchestrator review readiness (spec 76hik-sih74 Section 2.5d)
 C_ORCH_NOT_READY = "IPD-S408"
-# IPD-C8xx is the CITATION-ANCHOR area, opened fresh by citeanchor `mzc019` rather than extending
+# IPD-C8xx is the CITATION-ANCHOR area, opened fresh by citeanchor `99sok-xoj73` rather than extending
 # IPD-I3xx (the id-family group, which concerns E-*/V-* identifiers and has nothing to do with
 # citations). Codes are stable and are NEVER recycled; IPD-D701 is RETIRED and must not be revived.
 C_CITATION_ANCHOR = (
     "IPD-C801"  # a code citation carrying no durable anchor (spec Section 10.2)
 )
-# writestd Order 03 (k2x0yl): em and en dashes in authored prose (spec ecmw83 R-07).
+# writestd Order 03 (12ruw-yiv58): em and en dashes in authored prose (spec 26suj-qic41 R-07).
 C_PROSE_DASH = "IPD-C802"
 
 
@@ -229,7 +229,7 @@ _H2_RE = re.compile(r"^## (.+?)\s*$")
 _H3_RE = re.compile(r"^### (.+?)\s*$")
 _LEAF_RE = re.compile(r"^- \[([ x])\]\s+(.*)$")
 _SUBFIELD_RE = re.compile(r"^\s+- ([A-Za-z][A-Za-z /-]*?):\s?(.*)$")
-# obsevcont 0nxa8o (pz34kx): the named leaf sub-fields whose values MAY continue onto following
+# obsevcont 47rap-wit47 (20qos-siv33): the named leaf sub-fields whose values MAY continue onto following
 # lines beneath the field bullet.
 #
 # KEPT TO A NAMED SET ON PURPOSE (F-3). Blanket continuation absorb over every sub-field corrupts
@@ -262,7 +262,7 @@ def _body_field(raw: str) -> Optional[Tuple[str, str]]:
     return field.strip(), value.strip()
 
 
-# orchtyped `dpdyed` (spec `r07vma` R1a): the TYPED CHILD-TRACKING ROW grammar, and the ONLY
+# orchtyped `42fap-nob10` (spec `94van-duw76` R1a): the TYPED CHILD-TRACKING ROW grammar, and the ONLY
 # definition of it in the tree (R3). A conforming orchestrator checklist row is exactly:
 #
 #     - [ ] E-NN CONFIRM <child-id6> REACHED <status>
@@ -275,7 +275,7 @@ def _body_field(raw: str) -> Optional[Tuple[str, str]]:
 # carries ticked rows, and shape conformance is not a statement about progress.
 # CONTINUATION LINES ARE DELIBERATELY NOT MATCHED HERE. R1a leaves them unparsed as human-readable
 # context and spec Section 3a limit 1 records that as an honest limit: the prose residue remains the
-# semantic probe's business (`77tr3o` R-12), and an implementer who extends this pattern into the
+# semantic probe's business (`95mon-hep29` R-12), and an implementer who extends this pattern into the
 # continuation lines has changed the contract and broken that division of labour.
 class OrchestratorRowToken(NamedTuple):
     """One token of the orchestrator child-tracking row grammar.
@@ -347,8 +347,8 @@ def _history_line_status_token(line_text: str) -> Optional[str]:
 
 class _LegacyHistoryLineMatcher:
     """Phase-B shim preserving ``ipd_lint._HISTORY_LINE_RE.match(s).group(1)`` for
-    ``check_engine._has_matching_history_line`` (Order 09 ``t4gl15``) and ``tests/test_status_set.py``
-    without keeping a ``^-`` metadata regex literal in ``ipd_lint.py`` (Order 246 ``nx7fws`` retires it).
+    ``check_engine._has_matching_history_line`` (Order 09 ``30foh-yen29``) and ``tests/test_status_set.py``
+    without keeping a ``^-`` metadata regex literal in ``ipd_lint.py`` (Order 246 ``13cuh-mam42`` retires it).
     """
 
     class _Match:
@@ -432,10 +432,10 @@ def _read_state_status(
     return doc.meta_fields.get("Status")
 
 
-# ipdgates Order wezhxg: parse the full terminal history line `- <date> <status> (<actor>): <msg>`
+# ipdgates Order 63mic-roq75: parse the full terminal history line `- <date> <status> (<actor>): <msg>`
 # so the post-transition attribution lint can reject a generic/empty actor + empty summary.
 #
-# THE ACTOR CAPTURE IS LAZY (`.*?`), NOT `[^)]*` AND NOT GREEDY (plan fn2l1u E-03), and the choice is
+# THE ACTOR CAPTURE IS LAZY (`.*?`), NOT `[^)]*` AND NOT GREEDY (plan 58vog-kom81 E-03), and the choice is
 # settled by measurement. `[^)]*` stopped at the FIRST `)`, so an actor CONTAINING parentheses (e.g.
 # `opencode (its_direct/some-model)`, the shape 274 of 638 tracked plans carry in `- Author:` and that
 # agents copy into `--actor`) never matched at all; `_newest_executed_history` then fell through to its
@@ -1333,7 +1333,7 @@ def check_metadata(doc: ParsedDoc, directory: Optional[str]) -> List[Diagnostic]
             else (
                 C_META_PATH
                 if me.field == "Status" and "directory" in me.message
-                # setidlen x75obw E-05: route the schema's setid-length refusal to its OWN code
+                # setidlen 90noc-joc23 E-05: route the schema's setid-length refusal to its OWN code
                 # rather than letting it fall into the `IPD-M104` catch-all (see `C_SETID_LENGTH`).
                 else (
                     C_SETID_LENGTH
@@ -1525,7 +1525,7 @@ def check_states(doc: ParsedDoc) -> List[Diagnostic]:
 
 
 def check_gate_contract(doc: ParsedDoc) -> List[Diagnostic]:
-    """Refuse a plan whose gate prescribes a hand-rolled terminal move (Order dcri4s E-05)."""
+    """Refuse a plan whose gate prescribes a hand-rolled terminal move (Order 66kib-qek79 E-05)."""
     if not doc.gate_lines:
         return []
     gate_text = "\n".join(raw for _, raw in doc.gate_lines)
@@ -1581,7 +1581,7 @@ def check_open_questions(doc: ParsedDoc) -> List[Diagnostic]:
                 )
             )
         # askme: an UNRESOLVED BLOCKING question is refused at EVERY checkpoint, not only at
-        # `pre-execution`. The narrow version was measured insufficient on 2026-09-08: plan `xipfy1`
+        # `pre-execution`. The narrow version was measured insufficient on 2026-09-08: plan `71kiv-tin73`
         # carried `Blocking: yes` / `Status: open` and a default `aw ipd lint` reported CONFORMING, so
         # an agent could author, hand over, and report a plan whose load-bearing question was never
         # put to the human. The question is the author's to ASK (`/askme`), not to carry silently.
@@ -1636,7 +1636,7 @@ def check_size(doc: ParsedDoc) -> List[Diagnostic]:
 
 C_FOLLOWABLE = "IPD-Z603"
 
-#: Plans dated before this get no followability advisory (research `nj8zdp`, 2026-11-08), so the
+#: Plans dated before this get no followability advisory (research `22weq-nix66`, 2026-11-08), so the
 #: existing corpus is not suddenly covered in guidance it was never written against.
 FOLLOWABLE_CUTOVER_DATE = "20261108"
 
@@ -1733,7 +1733,7 @@ def check_density(doc: ParsedDoc) -> List[Diagnostic]:
 
 
 # --------------------------------------------------------------------------------------
-# Citation anchors (citeanchor `mzc019`; spec Section 10.2) - ADVISORY, date-gated
+# Citation anchors (citeanchor `99sok-xoj73`; spec Section 10.2) - ADVISORY, date-gated
 # --------------------------------------------------------------------------------------
 #
 # WHAT THIS RULE IS FOR. A citation of the form `somefile.py:897-905` is true only at the instant it
@@ -1744,33 +1744,33 @@ def check_density(doc: ParsedDoc) -> List[Diagnostic]:
 # THE FAILURE IS SILENT MISDIRECTION, NOT A DANGLING POINTER, and that is why this rule keys on the
 # anchor's FORM and never on whether the target resolves. A drifted offset almost never points at
 # nothing; it points at OTHER, VALID, PLAUSIBLE-LOOKING code, so the executor reads the wrong
-# construct and believes the plan described it. Measured on plan `216rgg` before it executed: its
+# construct and believes the plan described it. Measured on plan `42zuv-wuv57` before it executed: its
 # cross-type citation landed on a `seen_ids` dictionary initialization instead of the branch it
 # described, and its `doctor.py` citation landed on a BLANK LINE. Scanning the same corpus for
 # PROVABLY dead citations found almost none, which is the symptom restated rather than reassurance.
 #
-# REVIEW CANNOT FIX THIS, which is why the check exists at all: `216rgg` was reviewed twice and its
+# REVIEW CANNOT FIX THIS, which is why the check exists at all: `42zuv-wuv57` was reviewed twice and its
 # own history records that every line number in it was measured at HEAD. That was TRUE when written.
 #
 # THE NAIVE FORM OF THIS TEST IS PROVABLY USELESS, and avoiding it is the substance of the
 # implementation below. "Is there a backticked token on the same line?" was MEASURED over the whole
 # pending corpus at HEAD 55324de2: only 3 of 2304 structural citations (0%) would flag, because a
 # citation is nearly always written in backticks itself and a file path is itself a dotted token. That
-# form cannot even flag the `216rgg` cell this rule was written from. So the candidate-anchor set
+# form cannot even flag the `42zuv-wuv57` cell this rule was written from. So the candidate-anchor set
 # EXCLUDES (a) the matched citation text, (b) a backticked bare file path, and (c) a backticked bare
 # line range (the filename-less continuation form, e.g. `:906-915`). What remains and counts as
 # durable is a QUALIFIED IDENTIFIER (`module.function`, `Class.method`) or a QUOTED CONTENT STRING.
-# Measured with that correction on the same corpus: 1078 of 2304 (47%) flag, the `216rgg` Findings-row
+# Measured with that correction on the same corpus: 1078 of 2304 (47%) flag, the `42zuv-wuv57` Findings-row
 # cell and its prose sentence BOTH flag, and its E-01 bullet correctly does NOT (it names
 # `check_engine.check_collisions` beside the offset, the compliant (a)+(c) form).
 #
 # A MARKDOWN TABLE ROW IS JUDGED PER CELL, not per line, so one column's symbol cannot vouch for a
 # bare offset several columns away. That is the same "symbol nearby" fallacy measured at 0% above,
-# just at row scale; the `216rgg` Findings row is the concrete case (its Evidence cell carries
+# just at row scale; the `42zuv-wuv57` Findings row is the concrete case (its Evidence cell carries
 # `check_collisions` while its Location cell carries only the bare offset).
 #
 # ADVISORY ONLY, NEVER GATING, for a reason this repository has already paid for: `check.setid-collision`
-# shipped at `error` for behavior later ruled CORRECT, and backlog `gjadwm` records that a gate which
+# shipped at `error` for behavior later ruled CORRECT, and backlog `68yig-zar56` records that a gate which
 # false-positives trains agents to bypass it. A citation-form heuristic over prose WILL have false
 # positives. Note `ipd_lint` does not call `artifact_core.drift_exit_code`; it reaches the same outcome
 # by carrying a finding in `LintResult.advisories`, which never flips the disposition. Emit there.
@@ -1791,7 +1791,7 @@ _BARE_PATH_RE = re.compile(r"^[\w./-]*[\w-]\." + _CITATION_SRC_EXT + r"$")
 #: A QUALIFIED identifier (`module.function`, `Class.method`, `pkg.mod.CONST`). IS an anchor.
 _QUALIFIED_IDENT_RE = re.compile(r"^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+$")
 
-#: citeanchor `mzc019` E-04. The authoring-date cutover: a plan dated BEFORE this is SUPPRESSED.
+#: citeanchor `99sok-xoj73` E-04. The authoring-date cutover: a plan dated BEFORE this is SUPPRESSED.
 #:
 #: The DATE MECHANISM is borrowed from `check_engine`'s durable-carrier rule (a module-level compact
 #: `YYYYMMDD` constant plus a per-plan helper). Its SEVERITY LADDER is deliberately NOT borrowed.
@@ -1809,14 +1809,14 @@ _QUALIFIED_IDENT_RE = re.compile(r"^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+$")
 #: same way rather than assuming this value still holds.
 #:
 #: RE-MEASURED 2026-09-22 AND MOVED FORWARD, exactly as the paragraph above instructs. Five plans were
-#: authored on 2026-09-21 (the orchestrator-coverage children `k311gw`, `04vf1h`, `p9j6c0`, `40it5e`
+#: authored on 2026-09-21 (the orchestrator-coverage children `73car-tad86`, `75dus-puc97`, `62pih-vor50`, `89zez-zig66`
 #: plus that day's other work), so the newest pending `- Date:` became `20260921` - EQUAL to this
 #: constant, and the rule applies at `>=`, so the advisory was one day from firing on plans authored
 #: before it existed. `tests/test_ipd_lint.py` asserts the constant is STRICTLY GREATER than the
 #: newest plan date for that reason and caught it. Moved to `20260923` rather than `20260922` so a
 #: plan authored later today does not immediately re-trip the same guard.
 CITATION_ANCHOR_CUTOVER_DATE = "20260923"  # compact YYYYMMDD
-#: citeanchor `tx0q0e` E-02. Proximity window (characters) for durable anchor association.
+#: citeanchor `56boy-yiv11` E-02. Proximity window (characters) for durable anchor association.
 CITATION_ANCHOR_PROXIMITY_WINDOW = 80
 CITATION_ANCHOR_WINDOW = CITATION_ANCHOR_PROXIMITY_WINDOW
 
@@ -1864,7 +1864,7 @@ def _is_logical_unit_start(line: str) -> bool:
 def _group_logical_units(
     struct_lines: Iterable[Tuple[int, str]],
 ) -> List[Tuple[int, str]]:
-    """Group structural lines into logical units (Set hesb87 tx0q0e E-01).
+    """Group structural lines into logical units (Set 60cux-muf15 56boy-yiv11 E-01).
 
     A new unit starts at a list-item marker, a table row (a line whose stripped form begins with a
     pipe), a heading, or a blank line; any other line continues the current unit.
@@ -1998,7 +1998,7 @@ def check_citation_anchors(
 
 
 def check_prose_dashes(text: str) -> List[Diagnostic]:
-    """Emit one IPD-C802 advisory per em or en dash in authored prose (spec ecmw83 R-07)."""
+    """Emit one IPD-C802 advisory per em or en dash in authored prose (spec 26suj-qic41 R-07)."""
     from agent_workflows import prose_dash
 
     dashes = prose_dash.find_prose_dashes(text)
@@ -2010,7 +2010,7 @@ def check_prose_dashes(text: str) -> List[Diagnostic]:
                 line,
                 col,
                 C_PROSE_DASH,
-                f"prose contains {ch_name}; em and en dashes in authored prose are non-blocking advisories ({C_PROSE_DASH}, spec ecmw83 R-07)",
+                f"prose contains {ch_name}; em and en dashes in authored prose are non-blocking advisories ({C_PROSE_DASH}, spec 26suj-qic41 R-07)",
             )
         )
     return out
@@ -2095,7 +2095,7 @@ def check_readiness_required(
     state: Optional[Any] = None,
     _fence_guard: bool = False,
 ) -> List[Diagnostic]:
-    """IPD-M113: Refuse a reviewed or approved plan lacking `- Readiness:` (rdyreq fhinri).
+    """IPD-M113: Refuse a reviewed or approved plan lacking `- Readiness:` (rdyreq 75zux-dap64).
 
     Keyed on STATUS, not on checkpoint, so the R6 exhaustion path (which leaves
     `to-review`) is excluded structurally and needs no exemption clause, whereas a
@@ -2358,7 +2358,7 @@ def check_checkpoint(
                         "plan with 'Status: executed' must carry an 'executed' ## Workflow history entry at post-transition",
                     )
                 )
-            # ipdgates Order wezhxg: the NEWEST terminal `executed` entry (the one this transition
+            # ipdgates Order 63mic-roq75: the NEWEST terminal `executed` entry (the one this transition
             # wrote) MUST carry a non-generic actor AND a nonempty summary. Applied FORWARD-ONLY:
             # grandfather the existing executed tree by keying on Order 02's cutoff marker - a plan
             # WITHOUT a real `Scope-Paths` allowlist (absent, or `Scope-Paths: grandfathered`) is
@@ -2368,9 +2368,9 @@ def check_checkpoint(
 
 
 def _is_grandfathered_for_attribution(doc: ParsedDoc) -> bool:
-    """True when the plan is PRE-CUTOFF for the Order-wezhxg attribution lint (grandfathered).
+    """True when the plan is PRE-CUTOFF for the Order-63mic-roq75 attribution lint (grandfathered).
 
-    Consumes Order oorry1's cutoff marker: a plan with NO real `Scope-Paths` allowlist (the field is
+    Consumes Order 74set-jog30's cutoff marker: a plan with NO real `Scope-Paths` allowlist (the field is
     absent, or its value is the reserved `grandfathered` sentinel) predates the machinery and is not
     subject to the strict actor/summary rule. A plan declaring a REAL allowlist is post-cutoff.
     """
@@ -2447,7 +2447,7 @@ def _check_terminal_attribution(
     *,
     history_events: Optional[List[Dict[str, Any]]] = None,
 ) -> List[Diagnostic]:
-    """Reject a generic/empty actor or empty summary on the newest `executed` entry (Order wezhxg)."""
+    """Reject a generic/empty actor or empty summary on the newest `executed` entry (Order 63mic-roq75)."""
     if _is_grandfathered_for_attribution(doc):
         return []  # pre-cutoff: do not retroactively fail the grandfathered executed tree
     newest = _newest_executed_history(doc, history_events=history_events)
@@ -2479,7 +2479,7 @@ def _check_terminal_attribution(
 
 
 def _scope_paths_gate_applies(checkpoint: str, status: str) -> bool:
-    """True when the conditional Scope-Paths requirement is in force (Order oorry1).
+    """True when the conditional Scope-Paths requirement is in force (Order 74set-jog30).
 
     It fires at the `pre-execution` checkpoint AND for any plan whose persisted `Status` is at the
     ready-to-execute tier (`approved`/`auto-approved`), so an approved plan cannot slip past the
@@ -2520,7 +2520,7 @@ def check_scope_paths(
     state: Optional[Any] = None,
     _fence_guard: bool = False,
 ) -> Tuple[List[Diagnostic], List[Diagnostic]]:
-    """Conditional Scope-Paths enforcement (Order oorry1). Returns (blocking, advisory).
+    """Conditional Scope-Paths enforcement (Order 74set-jog30). Returns (blocking, advisory).
 
     At the ready-to-execute gate (Section 9.2): a plan with NO `Scope-Paths` field is a BLOCKING
     error; a plan carrying `Scope-Paths: grandfathered` yields only an ADVISORY diagnostic
@@ -2572,7 +2572,7 @@ def check_plan_priority(
     state: Optional[Any] = None,
     _fence_guard: bool = False,
 ) -> Tuple[List[Diagnostic], List[Diagnostic]]:
-    """Conditional Priority enforcement at ready-to-execute gate (planprio lkexaw E-03).
+    """Conditional Priority enforcement at ready-to-execute gate (planprio 17mox-xoc89 E-03).
 
     Returns (blocking, advisory). At the ready-to-execute gate (Section 9.2):
     - missing Priority is a BLOCKING error (IPD-M110);
@@ -2624,7 +2624,7 @@ def check_plan_work_kind(
     state: Optional[Any] = None,
     _fence_guard: bool = False,
 ) -> Tuple[List[Diagnostic], List[Diagnostic]]:
-    """Conditional Work-Kind enforcement at ready-to-execute gate (planprio lkexaw E-03).
+    """Conditional Work-Kind enforcement at ready-to-execute gate (planprio 17mox-xoc89 E-03).
 
     Returns (blocking, advisory). At the ready-to-execute gate (Section 9.2):
     - missing Work-Kind is a BLOCKING error (IPD-M111);
@@ -2668,7 +2668,7 @@ def check_plan_work_kind(
     return blocking, advisory
 
 
-# ipddeps Order ovbnyq (spec 25kzda 2.9-2.11): phased cross-IPD Item-Dependencies enforcement.
+# ipddeps Order 75zec-yag10 (spec 76hik-sih74 2.9-2.11): phased cross-IPD Item-Dependencies enforcement.
 # lint_text is PURE, so it only performs the SYNTAX-level checks (missing / unresolved / malformed)
 # here; the RESOLUTION-level checks (dangling / ambiguous / cycle) need the repo and are added in
 # lint_file via the ONE shared check_engine evaluator. The rule IDs are the shared
@@ -2732,11 +2732,11 @@ def check_item_dependencies(
 
 
 # --------------------------------------------------------------------------------------
-# The typed child-tracking row (spec `r07vma` R1a/R3/R7/R8), orchtyped `dpdyed`
+# The typed child-tracking row (spec `94van-duw76` R1a/R3/R7/R8), orchtyped `42fap-nob10`
 # --------------------------------------------------------------------------------------
 #
-# THIS IS THE ONE IMPLEMENTATION OF THE RULE (R3). `/plan-review` (child `r3xk1f`) and both runners
-# (child `0xmk4e`) call :func:`orchestrator_row_conformance`; neither may carry a second regex or a
+# THIS IS THE ONE IMPLEMENTATION OF THE RULE (R3). `/plan-review` (child `11cak-roh25`) and both runners
+# (child `79gac-huz48`) call :func:`orchestrator_row_conformance`; neither may carry a second regex or a
 # "cheap version", which is the drift R3 exists to prevent.
 #
 # WHY IT LIVES HERE rather than in a new shared module (this plan's OQ-01, resolved from repository
@@ -2762,7 +2762,7 @@ ORCH_ROW_TABLE_UNUSABLE = "child-table-cannot-resolve-a-child-id6"
 
 #: The THREE CONTENT REQUIREMENTS of R7, held as data so the message cannot drift from the rule and
 #: so a test can assert the CONTENTS rather than an exact string (which would make every wording
-#: improvement a test failure). Spec `r07vma` R7: the refusal states what is wrong and why, forbids
+#: improvement a test failure). Spec `94van-duw76` R7: the refusal states what is wrong and why, forbids
 #: satisfying it by deletion, and names BOTH remedies WITHOUT PRESCRIBING either.
 ORCH_ROW_INVARIANT = (
     "an Order-0 orchestrator is retired PROGRAMMATICALLY, with the pre-transition E-*/V-* checkpoint "
@@ -2781,7 +2781,7 @@ ORCH_ROW_REMEDIES = (
 #: The canonical form, derived from the single grammar datum that compiles _ORCH_ROW_RE,
 #: so the instruction an author reads, the regex that refuses them, and the scaffold
 #: skeleton have ONE source (spec OQ-01's proposed direction applied to code; the two
-#: prose copies in plan-review-long and spec r07vma R1a, plus the absent documentation
+#: prose copies in plan-review-long and spec 94van-duw76 R1a, plus the absent documentation
 #: surface, survive outside this plan's reach).
 ORCH_ROW_CANONICAL = orch_row_canonical()
 
@@ -2820,7 +2820,7 @@ class OrchestratorRow(NamedTuple):
     """One orchestrator checklist row, with its three typed fields or its refusal.
 
     PER-ROW DETAIL RATHER THAN A BARE BOOL is required by R8 (a consumer reports EVERY finding, not
-    the first) and by R3: children `r3xk1f` and `0xmk4e` render their own output from these fields, so
+    the first) and by R3: children `11cak-roh25` and `79gac-huz48` render their own output from these fields, so
     a bool would force each to re-derive the rule.
     """
 
@@ -2880,15 +2880,15 @@ def _child_id6_index(text: str) -> Tuple[FrozenSet[str], str]:
     is consumed by the caller for the ORDER GRAPH and its refusal ``reason`` only.
 
     SIX OF TWELVE LIVE ORCHESTRATORS DECLARE NO ``Id`` COLUMN AT ALL (measured 2026-09-22:
-    ``5e4sb6``, ``ao1rb7``, ``a5wdne``, ``tb63qv``, ``2xz59a``, ``s0gnha`` use
+    ``25fuk-xir76``, ``23rec-dem11``, ``78cor-rem47``, ``64nen-kop13``, ``16giv-jav88``, ``52yut-pap24`` use
     ``| Order | File | ... |``). Such a table cannot resolve a child id6, which is an explicit
     REFUSAL naming the missing column, never a silent pass and never a crash.
 
     ONLY TWO CELL SHAPES RESOLVE, AND THE NARROWNESS IS A MEASURED CORRECTION rather than caution.
     A cell resolves when a BACKTICKED token is a valid id6, or when the WHOLE cell is one; both shapes
-    are live (measured 2026-09-22: ``yeh7gc`` writes bare ``r2i1b1`` while every other table writes
-    ``` `dpdyed` ``` , sometimes followed by prose as in
-    ``` `1bdxcp` (authored as Order 02 before the placement row existed; runs THIRD) ```).
+    are live (measured 2026-09-22: ``40von-vez38`` writes bare ``47sav-zer94`` while every other table writes
+    ``` `42fap-nob10` ``` , sometimes followed by prose as in
+    ``` `13qud-bej32` (authored as Order 02 before the placement row existed; runs THIRD) ```).
     SCANNING THE CELL FOR ANY ``\\b[0-9a-z]{6}\\b`` WAS TRIED FIRST AND IS WRONG: an id6 is
     indistinguishable from an ordinary six-letter English word, and the live prose cell
     ``UNAUTHORED, must be written before this Set runs`` resolves to ``before`` under that rule. That
@@ -2967,7 +2967,7 @@ def orchestrator_row_conformance(
     table = _isp.parse_child_table(text)
     declared_orders = tuple(sorted((table.rows or {}).keys(), key=lambda s: int(s)))
     id6s, id_reason = _child_id6_index(text)
-    # PRECEDENCE, stated because two live orchestrators hit both causes at once (`5e4sb6`): BOTH are
+    # PRECEDENCE, stated because two live orchestrators hit both causes at once (`25fuk-xir76`): BOTH are
     # reported when both apply, because each names a different edit an author must make.
     causes = [c for c in (id_reason, table.reason or "") if c]
     table_reason = "; ".join(causes)
@@ -3073,14 +3073,14 @@ def orchestrator_row_conformance(
 # (`check_engine._IPD_LINT_SWEEP_CHECKPOINT`), and that sweep is pending-lane only
 # (`check_engine.check_ipd_lint_reach` skips non-pending paths), so the terminal corpus is outside its
 # reach by construction. Widening `author` is a separate decision that requires its own measurement of
-# the sweep's blast radius across live drafting workflows; spec `25kzda` 2.5b records that mass
+# the sweep's blast radius across live drafting workflows; spec `76hik-sih74` 2.5b records that mass
 # false-refusal at authoring "would teach agents to DELETE the child checklist", the exact failure
 # R2/R7 prevent.
 #
 # `post-transition` IS EXCLUDED MECHANICALLY: it runs on the ALREADY-COMMITTED plan, so a finding there
 # cannot refuse anything and would only leave a completed transition `committed-incomplete`.
 #
-# `pre-execution` IS INCLUDED (plan zojfn6): it is the ready-to-execute gate for `aw ipd begin`, and it
+# `pre-execution` IS INCLUDED (plan 21naj-qug99): it is the ready-to-execute gate for `aw ipd begin`, and it
 # also arms the runners' pre-queue pre-flight for `approved`/`auto-approved` plans. It was originally
 # excluded because the scaffold itself emitted untyped rows; now that `ipd_authoring.build_skeleton`
 # emits a conforming skeleton with a typed row and child table, `pre-execution` blocks untyped
@@ -3124,12 +3124,12 @@ class LintResult(NamedTuple):
         return self.disposition in S.PASSING_DISPOSITIONS
 
 
-#: IPD-M105 TERMINAL-TREE DATE CUTOVER (plan lz0o6j E-02).
+#: IPD-M105 TERMINAL-TREE DATE CUTOVER (plan 76cap-nuy42 E-02).
 #:
 #: Evaluates path/status compatibility for plans sitting in terminal directories
 #: (executed/superseded/not-executed).
 #:
-#: CORRECTED MEASUREMENT (plan lz0o6j F-5, F-6):
+#: CORRECTED MEASUREMENT (plan 76cap-nuy42 F-5, F-6):
 #: Evaluating raw `doc.meta_fields['Status']` across the terminal tree yields 25 errors on
 #: legacy plans dated 2026-06-30..2026-07-11 carrying prose or upper-case status lines
 #: (e.g. `EXECUTED`). Those plans cannot be modified because AGENTS.md and the
@@ -3191,7 +3191,7 @@ def lint_text(
 
     ``doc`` lets a caller that has ALREADY parsed ``text`` hand the parse in, so the document is
     parsed exactly ONCE per lint. ``lint_file`` uses it to share one parse between the pure checks
-    here and its own repo-aware checks (plqjt7 E-02 requires consuming the already-parsed
+    here and its own repo-aware checks (12qof-dog93 E-02 requires consuming the already-parsed
     ``doc.open_questions`` rather than re-parsing the plan). ``state`` carries an
     ``artifact_meta.State`` from ``artifact_meta.read``, ``artifact_meta.read_at``, or
     ``artifact_meta.read_text``; when omitted, ``artifact_meta.read_text(text, record_type="ipd")``
@@ -3283,14 +3283,14 @@ def lint_text(
     advisories = (
         check_density(doc) + scope_advisory + prio_advisory + wk_advisory + dep_advisory
     )
-    # research `nj8zdp` / spec 8.2: followability guidance, ADVISORY-ONLY (maintainer 2026-11-08).
+    # research `22weq-nix66` / spec 8.2: followability guidance, ADVISORY-ONLY (maintainer 2026-11-08).
     advisories += check_followability(doc)
     advisories += _draft_ready_advisory(doc, text, checkpoint, state=state)
     advisories += _review_stale_advisory(doc, path, checkpoint)
-    # citeanchor `mzc019` E-03/E-04: ADVISORY-ONLY by construction. It is appended to `advisories`
+    # citeanchor `99sok-xoj73` E-03/E-04: ADVISORY-ONLY by construction. It is appended to `advisories`
     # and NEVER to `diags`, so `disposition` (computed above) cannot see it and the exit status cannot
     # move. Date-gated inside the check itself, so a pre-cutover plan contributes nothing unless
-    # requested on demand via `citation_anchors` (plan `cscv0c` E-03).
+    # requested on demand via `citation_anchors` (plan `98net-hur15` E-03).
     advisories += check_citation_anchors(
         doc, text, include_pre_cutover=citation_anchors, state=state, path=path
     )
@@ -3298,7 +3298,7 @@ def lint_text(
     return LintResult(disposition, diags, advisories)
 
 
-# agentadhere Phase 1 (IPD uisjns E-03; catalog invariant I-12): the same draft-ready nudge the
+# agentadhere Phase 1 (IPD 80raw-xed61 E-03; catalog invariant I-12): the same draft-ready nudge the
 # check engine emits, surfaced as a PASSING advisory from `aw ipd lint --phase author` on a
 # placeholder-free draft. Detect-and-nudge only (never flips status).
 C_DRAFT_READY = "check.ipd-draft-ready-to-review"
@@ -3333,7 +3333,7 @@ def _draft_ready_advisory(
 
 
 def _plan_repo_root(path: Path) -> Path:
-    """Find the owning repo root for a plan file, routing through record_owner_root (IPD ki6t17, 4uw2a6)."""
+    """Find the owning repo root for a plan file, routing through record_owner_root (IPD 35mab-bop49, 84xug-zov18)."""
     scan_cache = _sel.current_scan_cache()
     parent_key = None
     if scan_cache is not None and not path.is_symlink():
@@ -3422,7 +3422,7 @@ def _prewarm_review_staleness(paths: Sequence[Path]) -> None:
 def _review_stale_advisory(
     doc: ParsedDoc, path: Optional[Path], checkpoint: str
 ) -> List[Diagnostic]:
-    """Passing advisory when a reviewed/approved plan's review may be stale (rereview ygngc2)."""
+    """Passing advisory when a reviewed/approved plan's review may be stale (rereview 45hes-hab67)."""
     if checkpoint not in ("author", "review-finalize"):
         return []
     if path is None:
@@ -3549,7 +3549,7 @@ def _lint_file_impl(
         state=tracked_state,
         _history_loader=_load_tracked_history if tracked_state is not None else None,
     )
-    # ipddeps ovbnyq (spec 2.9-2.11): RESOLUTION-level Item-Dependencies checks (dangling / ambiguous
+    # ipddeps 75zec-yag10 (spec 2.9-2.11): RESOLUTION-level Item-Dependencies checks (dangling / ambiguous
     # / cycle) need the repo, so they run HERE (lint_file has the path -> repo_root) via the ONE
     # shared check_engine evaluator, only at the blocking phases (author stays pure/advisory). They
     # are merged into the LintResult so a dangling/cyclic statement blocks at review-readiness+.
@@ -3615,7 +3615,7 @@ def _lint_file_impl(
     return result
 
 
-#: legacyfin `18kg7o` E-07: the advisory a legacy-format pending plan carries, so the downgrade from
+#: legacyfin `60vux-heg35` E-07: the advisory a legacy-format pending plan carries, so the downgrade from
 #: the full check is always visible rather than silent.
 C_LEGACY_FORMAT = "IPD-L001"
 
@@ -3673,7 +3673,7 @@ def _is_legacy_format_diag(d: Diagnostic) -> bool:
 
 
 #: The old format annotated header values in place: `- Status: approved (2026-09-25; executing)` and
-#: `- Date: 2026-09-14 20:10` (legacyfin `9en4fy` E-01). The leading token / leading date is what the
+#: `- Date: 2026-09-14 20:10` (legacyfin `75wun-hin58` E-01). The leading token / leading date is what the
 #: field MEANT, so the reduced check judges that and leaves the annotation as written.
 _LEGACY_DATE_PREFIX_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})(?:[ T]\S.*)?$")
 
@@ -3698,7 +3698,7 @@ def _legacy_leading_status(raw: Optional[str]) -> Optional[str]:
 def _is_legacy_annotation_diag(
     d: Diagnostic, doc: ParsedDoc, leading_status: Optional[str]
 ) -> bool:
-    """True for an `IPD-M104` that only objects to an in-place annotation (legacyfin `9en4fy` E-01).
+    """True for an `IPD-M104` that only objects to an in-place annotation (legacyfin `75wun-hin58` E-01).
 
     Three cases, each judged on what the annotation leaves intact:
     * `Status` unrecognized, when the value LEADS with a recognized status;
@@ -3735,7 +3735,7 @@ def _is_legacy_annotation_diag(
     return False
 
 
-#: legacyfin `9en4fy` E-03: the advisory naming a MISSING plan-format cutover.
+#: legacyfin `75wun-hin58` E-03: the advisory naming a MISSING plan-format cutover.
 C_LEGACY_NO_CUTOVER = "IPD-L002"
 
 
@@ -3774,7 +3774,7 @@ def _with_no_cutover_advisory(repo_root: Path, result: LintResult) -> LintResult
 def _apply_legacy_format(
     path: Path, result: LintResult, checkpoint: str, doc: ParsedDoc
 ) -> LintResult:
-    """Judge a legacy pending plan by the format it was written in (legacyfin `18kg7o` E-07).
+    """Judge a legacy pending plan by the format it was written in (legacyfin `60vux-heg35` E-07).
 
     Applies when the plan sits in a NON-terminal directory, the checkpoint is a lifecycle gate
     (`pre-execution`/`pre-transition`), and its `- Date:` predates this repository's stamped
@@ -3852,7 +3852,7 @@ def _merge_orchestrator_readiness(
     membership: Optional[Any] = None,
     membership_cache: Optional[Dict[str, Any]] = None,
 ) -> LintResult:
-    """IPD-S408: orchestrator review readiness (spec 25kzda 2.5d)."""
+    """IPD-S408: orchestrator review readiness (spec 76hik-sih74 2.5d)."""
     if suppress_s408:
         return result
     if checkpoint not in ("review-finalize", "pre-execution", "author"):
@@ -3909,7 +3909,7 @@ def _merge_orchestrator_readiness(
 def _merge_setid_length_advisory(
     path: Path, result: LintResult, doc: ParsedDoc
 ) -> LintResult:
-    """Merge the 15-24 setid-length ADVISORY into a LintResult (setidlen `x75obw` E-05, catalog I-17).
+    """Merge the 15-24 setid-length ADVISORY into a LintResult (setidlen `90noc-joc23` E-05, catalog I-17).
 
     THIS LIVES IN ``lint_file`` FOR THE SAME CORRECTNESS REASON its two siblings above do, not as a
     style choice: the pre-cutover boundary is per-repository, read from
@@ -3948,7 +3948,7 @@ def _merge_setid_length_advisory(
         if policy.tier_for(setid) != "warning":
             # None -> conformant; "error" -> already reported as IPD-M109 by the schema.
             return result
-        # The plan's OWN date decides grandfathering (plan `x75obw` OQ-04): a setid is a SHARED label
+        # The plan's OWN date decides grandfathering (plan `90noc-joc23` OQ-04): a setid is a SHARED label
         # spanning artifacts with different dates, so only the artifact carries a well-defined one.
         # Mirrors `_citation_anchor_applies`: an unparseable date is treated as PRE-cutover, because
         # `IPD-M101` already owns the missing-`Date` complaint and this rule must not invent a second
@@ -3979,7 +3979,7 @@ def _merge_setid_length_advisory(
         return result
 
 
-# revgate Order 02 (plqjt7 E-02): the review-escalation rule at the two checkpoints where it matters.
+# revgate Order 02 (12qof-dog93 E-02): the review-escalation rule at the two checkpoints where it matters.
 #
 # `review-finalize` is where the reviewer is finishing (the moment to demand the escalation) and
 # `pre-execution` is the last gate before work starts. `pre-transition` is deliberately EXCLUDED: by
@@ -3991,7 +3991,7 @@ _REVIEW_ESCALATION_CHECKPOINTS = frozenset(("review-finalize", "pre-execution"))
 def _merge_review_escalation(
     path: Path, result: LintResult, text: str, checkpoint: str, doc: ParsedDoc
 ) -> LintResult:
-    """Merge `check.review-finding-unescalated` diagnostics into a LintResult (plqjt7 E-02).
+    """Merge `check.review-finding-unescalated` diagnostics into a LintResult (12qof-dog93 E-02).
 
     THIS LIVES IN ``lint_file``, NOT ``lint_text``, and that placement is load-bearing. ``lint_text``
     is PURE by documented contract ("Pure: no I/O", :func:`lint_text`), and a plan's findings live in
@@ -4039,7 +4039,7 @@ def _merge_review_escalation(
     return result
 
 
-# durablecapture Order 01 (`rnkqrc`) E-03: the durable-carrier rule at the ONE checkpoint that matters.
+# durablecapture Order 01 (`77fuj-dij49`) E-03: the durable-carrier rule at the ONE checkpoint that matters.
 #
 # `pre-transition` ONLY, and the asymmetry with `_REVIEW_ESCALATION_CHECKPOINTS` directly above is
 # DELIBERATE rather than an inconsistency to be "fixed" later. That set EXCLUDES `pre-transition`
@@ -4049,11 +4049,11 @@ def _merge_review_escalation(
 # maps `executed` -> `done`), so the claim of doneness is the only place the question can be asked. One
 # set excludes the phase the other requires, and both are right about their own concern.
 #
-# `review-finalize` IS INCLUDED (backlog `pay4hs`, 2026-11-14) because the review-lane integration gate
+# `review-finalize` IS INCLUDED (backlog `39xuq-xoh99`, 2026-11-14) because the review-lane integration gate
 # (`runner_shared.check_review_lane_artifacts`) already demands a carrier at the moment a review
 # merges, and that refusal is terminal. With the rule absent here, the reviewer's own
 # `aw ipd lint --phase review-finalize` reported clean on a plan the gate then refused, so the whole
-# review was wasted (run-20261114T011656Z-594596: 1vfqdu OQ-08, ya4ee4 OQ-05). The checker and the
+# review was wasted (run-20261114T011656Z-594596: 85quk-mut12 OQ-08, 69wib-tex39 OQ-05). The checker and the
 # gate must ask the same question. Measured before widening: 0 of 209 pending plans fail at
 # review-finalize, because the 664 rows of 2026-09-18 are grandfathered (pre-cutover `info`).
 #
@@ -4070,7 +4070,7 @@ _CARRIER_CHECKPOINTS = frozenset(("review-finalize", "pre-transition"))
 def _merge_durable_carrier(
     path: Path, result: LintResult, text: str, checkpoint: str, doc: ParsedDoc
 ) -> LintResult:
-    """Merge `check.ipd-uncarried-obligation` diagnostics into a LintResult (durablecapture `rnkqrc`).
+    """Merge `check.ipd-uncarried-obligation` diagnostics into a LintResult (durablecapture `77fuj-dij49`).
 
     THIS LIVES IN ``lint_file``, NOT ``check_checkpoint``/``lint_text``, and that placement is a
     CORRECTNESS CONSTRAINT rather than a preference. ``lint_text`` is PURE by documented contract
@@ -4140,12 +4140,12 @@ BOUNDARY_TEXT = (
 )
 
 
-# citeanchor `mzc019` E-05: the advisory codes whose text is printed in DEFAULT human output.
+# citeanchor `99sok-xoj73` E-05: the advisory codes whose text is printed in DEFAULT human output.
 #
 # WHY THIS EXISTS. Without it, E-03 would ship a nudge that nudges nobody. The per-advisory render
 # lines below are gated `if has_adv and detail`, where `detail` comes from `--detail`/`--long`; with no
 # flag the entire finding collapses into the single word `advisory` in the status line, carrying NO
-# code and NO message. Measured on the one pending plan then carrying advisories (`5e4sb6`, two
+# code and NO message. Measured on the one pending plan then carrying advisories (`25fuk-xir76`, two
 # `IPD-Z602` findings): the default invocation printed one line ending `advisory` and zero finding
 # lines. An author who does not know to pass a flag they have no reason to suspect learns nothing, and
 # the whole premise of the scaffold line is that the author MEETS the rule.
@@ -4165,14 +4165,14 @@ _ALWAYS_VISIBLE_ADVISORY_CODES = frozenset(
 
 def _visible_advisories(advisories: List[Diagnostic], detail: bool) -> List[Diagnostic]:
     """The advisories to print in human mode: all of them with ``--detail``, else only the
-    always-visible codes (citeanchor `mzc019` E-05)."""
+    always-visible codes (citeanchor `99sok-xoj73` E-05)."""
     if detail:
         return list(advisories)
     return [a for a in advisories if a.code in _ALWAYS_VISIBLE_ADVISORY_CODES]
 
 
 def _iter_plan_files(root: Path) -> Tuple[Optional[Path], List[Path]]:
-    # Layout-aware (IPD awretrofit Order 01, gonzhl Order 01): resolve .aw/records/plans
+    # Layout-aware (IPD awretrofit Order 01, 65nuc-huf32 Order 01): resolve .aw/records/plans
     # with an in-tree fallback rung and a legacy .agents/plans read-fallback.
     # Why the in-tree fallback rung exists: for an unconfigured target repo lacking
     # .aw/config/project.json, resolve_record_path defaults records_backend to 'home'
@@ -4272,8 +4272,8 @@ def run_lint(args: argparse.Namespace) -> int:
                 pass
             st = _meta.read_text(raw_text, record_type="ipd")
 
-        # THE `- Status:` COLUMN IS LIFECYCLE and routes through the SHARED resolver (plan `9zvl2w`
-        # E-03, spec `uonrjg` R10.3). This is the only lifecycle `status_256` call in this module; the
+        # THE `- Status:` COLUMN IS LIFECYCLE and routes through the SHARED resolver (plan `98doy-rax27`
+        # E-03, spec `40guz-bip54` R10.3). This is the only lifecycle `status_256` call in this module; the
         # DISPOSITION column below is a different vocabulary and is handled separately.
         raw_stat = (
             getattr(st, "legacy_raw_status", None)
@@ -4347,7 +4347,7 @@ def run_lint(args: argparse.Namespace) -> int:
             else disp
         )
         # THE DISPOSITION COLUMN IS A MIXED VOCABULARY AND IS CONVERTED BY VALUE, NOT WHOLESALE
-        # (plan `9zvl2w` E-03, recorded decision; spec `uonrjg` Section 7.2 and D15).
+        # (plan `98doy-rax27` E-03, recorded decision; spec `40guz-bip54` Section 7.2 and D15).
         #
         # THE DECISION: route ONLY `quarantined` through the shared resolver and leave `conforming`,
         # `advisory`, `legacy/not evaluated` and `error` on the generic `status_256` palette they use

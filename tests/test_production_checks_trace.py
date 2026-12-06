@@ -1,8 +1,8 @@
 """Unit tests for the requirement-ID parser and SPEC-PLAN-TRACE verifier.
 
 Covers:
-- IPD rtvdak E-03, E-04, E-05, E-06, E-08
-- Spec 89xjll AC-1, AC-2, AC-3, AC-5, AC-6, AC-7, AC-9
+- IPD 49cod-cab33 E-03, E-04, E-05, E-06, E-08
+- Spec 72wad-nit19 AC-1, AC-2, AC-3, AC-5, AC-6, AC-7, AC-9
 """
 
 from __future__ import annotations
@@ -21,8 +21,8 @@ class TestSpecRequirementIdParser(unittest.TestCase):
     """Unit tests for the pure spec-side requirement-ID parser (E-03 / E-04 / AC-1 / AC-2)."""
 
     def test_shape_7ckptx(self):
-        """Cover 7ckptx shape: R<n>.<n> requirements with bare unpadded A<n>. acceptance IDs."""
-        text = """# Spec: 7ckptx fixture
+        """Cover 50wuq-buw14 shape: R<n>.<n> requirements with bare unpadded A<n>. acceptance IDs."""
+        text = """# Spec: 50wuq-buw14 fixture
 ## 1. Requirements
 R1.1 For an isolated turn, cwd is workspace.
 R1.2 The prompt MUST NOT contain absolute paths.
@@ -49,8 +49,8 @@ R2.1 Collection MUST be a copy.
         self.assertTrue(req_ids.isdisjoint(ac_ids))
 
     def test_shape_6m4kow(self):
-        """Cover 6m4kow shape: hyphenated, zero-padded acceptance IDs (- **A-01**)."""
-        text = """# Spec: 6m4kow fixture
+        """Cover 52put-kuc22 shape: hyphenated, zero-padded acceptance IDs (- **A-01**)."""
+        text = """# Spec: 52put-kuc22 fixture
 - R-01 Review findings subject types.
 - R-02 Conforming review.
 
@@ -65,8 +65,8 @@ R2.1 Collection MUST be a copy.
         self.assertTrue(req_ids.isdisjoint(ac_ids))
 
     def test_shape_w15vzb(self):
-        """Cover w15vzb shape: hyphenated, unpadded acceptance IDs (- **A-1**)."""
-        text = """# Spec: w15vzb fixture
+        """Cover 43hub-hab25 shape: hyphenated, unpadded acceptance IDs (- **A-1**)."""
+        text = """# Spec: 43hub-hab25 fixture
 - R-1 Role name outside vocabulary is refused.
 - R-2 Inline model string.
 
@@ -81,8 +81,8 @@ R2.1 Collection MUST be a copy.
         self.assertTrue(req_ids.isdisjoint(ac_ids))
 
     def test_shape_z7nbn1(self):
-        """Cover z7nbn1 shape: bare dotted paragraph numbers (FORM B) -> empty req set (OQ-04)."""
-        text = """# Spec: z7nbn1 fixture
+        """Cover 52zoy-zeg35 shape: bare dotted paragraph numbers (FORM B) -> empty req set (OQ-04)."""
+        text = """# Spec: 52zoy-zeg35 fixture
 ## 1. The architecture
 1.1 There is ONE universal artifact selector.
 1.2 There is ONE action table.
@@ -94,8 +94,8 @@ R2.1 Collection MUST be a copy.
         self.assertEqual(ac_ids, set())
 
     def test_shape_25kzda(self):
-        """Cover 25kzda shape: section-addressed handles (FORM C) -> empty req set (OQ-04)."""
-        text = """# Spec: 25kzda fixture
+        """Cover 76hik-sih74 shape: section-addressed handles (FORM C) -> empty req set (OQ-04)."""
+        text = """# Spec: 76hik-sih74 fixture
 ## 1. Introduction
 ### 1.1 Scope
 ### 1.2 Verification
@@ -106,8 +106,8 @@ R2.1 Collection MUST be a copy.
         self.assertEqual(ac_ids, set())
 
     def test_shape_77tr3o(self):
-        """Cover 77tr3o shape: requirements declared, but NO acceptance section."""
-        text = """# Spec: 77tr3o fixture
+        """Cover 95mon-hep29 shape: requirements declared, but NO acceptance section."""
+        text = """# Spec: 95mon-hep29 fixture
 - R-1 Set completeness is evaluated on disk.
 - R-2 Retirement is gated on children executed.
 - R-13 Orchestrator readiness check.
@@ -147,14 +147,14 @@ R2.1 Collection MUST be a copy.
         self.assertTrue(req_ids.isdisjoint(ac_ids))
 
     def test_declaration_site_negatives(self):
-        """Negative tests for mentions vs declarations (spec 89xjll Section 4.1 / AC-2)."""
+        """Negative tests for mentions vs declarations (spec 72wad-nit19 Section 4.1 / AC-2)."""
         text = """# Spec: Mentions test
 - R-1 Declared requirement.
 
 This paragraph mentions R-2 mid-sentence, which must not be extracted.
 Also mentions (see R-3 in parens) and (AC-1 in parens).
-Referencing `77tr3o` R-5 is an external citation.
-Another external citation: spec 25kzda A1 resolution.
+Referencing `95mon-hep29` R-5 is an external citation.
+Another external citation: spec 76hik-sih74 A1 resolution.
 
 Paragraph line 1 is introductory.
 R-4 is at the start of paragraph line 2, so it is a continuation mention!
@@ -176,7 +176,7 @@ And table cell references:
             self.assertNotIn(mention, ac_ids)
 
     def test_marker_parsing(self):
-        """Test parsing of [Should], [Optional], and [Deferred] markers (spec 89xjll Section 3.3 / AC-9)."""
+        """Test parsing of [Should], [Optional], and [Deferred] markers (spec 72wad-nit19 Section 3.3 / AC-9)."""
         text = """# Spec: Markers test
 - R-1 `[Optional]` Optional requirement.
 - R-2 [Should] Should requirement.
@@ -628,7 +628,7 @@ class TestSpecPlanTraceVerifier(unittest.TestCase):
                 "pln001",
                 "spc001",
                 e_items=[
-                    "Implements `spc001` R-1. Mentions `77tr3o` R-5 and plan finding F-03 and P16.",
+                    "Implements `spc001` R-1. Mentions `95mon-hep29` R-5 and plan finding F-03 and P16.",
                 ],
                 v_items=[
                     "Validates `spc001` AC-1. Mentions AC-99 unqualified.",
@@ -858,7 +858,7 @@ class TestSpecPlanTraceVerifier(unittest.TestCase):
 
 
 class TestSpecDeferredImplementedGate(unittest.TestCase):
-    """Behavioral tests for the Deferred-ID implemented transition gate (89xjll R-9 / AC-10)."""
+    """Behavioral tests for the Deferred-ID implemented transition gate (72wad-nit19 R-9 / AC-10)."""
 
     def setUp(self):
         import subprocess
@@ -880,7 +880,7 @@ class TestSpecDeferredImplementedGate(unittest.TestCase):
 
         # Create an executed IPD to cite as evidence
         self.evidence_path = RecordBuilder(self.repo).plan(
-            id6="rtvdak",
+            id6="49cod-cab33",
             set="reqids",
             order=2,
             when="2026-10-01",

@@ -44,7 +44,7 @@ os.environ.pop("AW_CONFIG_DIR", None)
 # Launch the packaged driver as a module (`-m agent_workflows.runners.oc`) with PYTHONPATH pinned to
 # the checkout root, so the package resolves regardless of the tmp-repo cwd AND the stdlib is not
 # shadowed by `agent_workflows/selectors.py` (which running the module file directly would trigger).
-# See DECISION 11-ckxgx4-D1.
+# See DECISION 11-43suy-vin96-D1.
 _DRIVER_CMD = [sys.executable, "-m", "agent_workflows.runners.oc"]
 _DRIVER_ENV = {**os.environ, "PYTHONPATH": str(REPO_ROOT)}
 
@@ -98,7 +98,7 @@ class DriverTests(unittest.TestCase):
                     {
                         "disposition": "executed",
                         "pushed": False,
-                        # defreport (`b7xarm`): a CONFORMING agent now states its defect
+                        # defreport (`33har-xoy25`): a CONFORMING agent now states its defect
                         # report affirmatively. Without it the driver correctly spends its
                         # one same-session re-ask, and this fake would then re-run its own
                         # `git commit` and fail on an already-clean tree.
@@ -125,16 +125,16 @@ class DriverTests(unittest.TestCase):
         )
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         queue = driver.expand_selectors(
-            manifest, ["v6zie5", "unifyfileio", "ipdgates", "proclint", "execset"]
+            manifest, ["84qof-noy34", "unifyfileio", "ipdgates", "proclint", "execset"]
         )
         self.assertEqual(len(queue), 22)
-        self.assertEqual(queue[0], "v6zie5")
-        self.assertEqual(queue[1], "o6b8l3")
-        self.assertEqual(queue[7], "oorry1")
-        self.assertEqual(queue[-1], "5ahblp")
+        self.assertEqual(queue[0], "84qof-noy34")
+        self.assertEqual(queue[1], "48foh-kop83")
+        self.assertEqual(queue[7], "74set-jog30")
+        self.assertEqual(queue[-1], "76fow-gej87")
 
         queue_prefix = driver.expand_selectors(
-            manifest, ["v6zie5", "unifyfileio", "ipdgates", "proclint", "execse"]
+            manifest, ["84qof-noy34", "unifyfileio", "ipdgates", "proclint", "execse"]
         )
         self.assertEqual(queue, queue_prefix)
 
@@ -246,7 +246,7 @@ class DriverTests(unittest.TestCase):
             self.assertEqual(len(state["set_sessions"]), 1)
             sessions = [item["attempts"][0]["session_id"] for item in state["queue"]]
             self.assertEqual(sessions[0], sessions[1])
-            # Continuation hint (rxkf1e) is emitted on run_queue exit: the completed run's
+            # Continuation hint (70pid-zoc42) is emitted on run_queue exit: the completed run's
             # stdout names the captured session id and the copy-ready reuse command.
             self.assertIn("Session Continuity", result.stdout)
             self.assertIn(sessions[0], result.stdout)
@@ -311,7 +311,7 @@ class ReviewPlanRoutingTests(unittest.TestCase):
 
                     # Verify review slash command format
                     if prompt.startswith("/plan-review"):
-                        # dirtygates-05 (`ajxr5d`): read the COMMAND LINE, not the last token of the
+                        # dirtygates-05 (`51dec-bug42`): read the COMMAND LINE, not the last token of the
                         # whole prompt. An isolated review's prompt is the `/plan-review <path>` line
                         # FOLLOWED BY the in-lane statement on its own lines, so `split()[-1]` would
                         # pick a word out of that prose. A real slash command parses its own line, so
@@ -385,7 +385,7 @@ class ReviewPlanRoutingTests(unittest.TestCase):
             self.assertEqual(state["queue"][0]["status"], "reviewed")
             self.assertEqual(state["queue"][1]["status"], "reviewed")
 
-            # Check both attempts used the same session (r0iob3 E-03: operator --session
+            # Check both attempts used the same session (55cav-ren87 E-03: operator --session
             # into the isolated sweep lane is refused to prevent cross-tree reuse;
             # the sweep begins with a fresh session, which subsequent reviews in the sweep share)
             s0 = state["queue"][0]["attempts"][0]["session_id"]
@@ -505,13 +505,13 @@ class ResumeRequeueTests(unittest.TestCase):
             self.assertTrue(state["queue"][0].get("recovery_next"))
 
     def test_bare_resume_refuses_to_requeue_an_indeterminate_item(self):
-        # CONSCIOUSLY ADDED beside the test above by runstop Phase 4 (`m0z0ti`, E-04), which changed
+        # CONSCIOUSLY ADDED beside the test above by runstop Phase 4 (`77jas-ceg78`, E-04), which changed
         # `requeue_interrupted` from unconditional to gated (orchestrator CID-4). The test above still
         # pins the ORDINARY behavior and is deliberately unchanged: an ordinary interrupted item is
         # still auto-requeued in recovery mode, so the gate cannot be mistaken for a blanket disabling
         # of recovery.
         #
-        # THE NEW BEHAVIOR (spec c4gd2h R19): an item whose turn was FORCE-interrupted (level 4) has an
+        # THE NEW BEHAVIOR (spec 62zek-fof27 R19): an item whose turn was FORCE-interrupted (level 4) has an
         # INDETERMINATE outcome, so re-running it blindly could repeat work the driver never
         # established the result of. It must be SKIPPED and REPORTED instead.
         with tempfile.TemporaryDirectory() as temp:
@@ -978,7 +978,7 @@ class AtomicWriteAndReconcileTests(unittest.TestCase):
             self.assertIn("ended_at", item["attempts"][-1])
 
     def test_reconcile_interrupted_tolerates_an_item_with_no_configured_file(self):
-        """runrecon-02 (`fduoj4`) E-01: the DIVERGENCE the extraction had to resolve, pinned.
+        """runrecon-02 (`45gaj-raq34`) E-01: the DIVERGENCE the extraction had to resolve, pinned.
 
         The two host copies differed in exactly one code line: oc indexed
         `item["configured_file"]` while agy used `item.get("configured_file", "")`. On an item
@@ -1056,11 +1056,11 @@ def _crashed_run_fixture(
     indeterminate: bool = False,
     plan_in_executed: bool = False,
 ) -> tuple[Path, Path, dict]:
-    """The MEASURED SHAPE of the incident backlog `ydbhfd` recorded, as a fixture.
+    """The MEASURED SHAPE of the incident backlog `75sov-zuf66` recorded, as a fixture.
 
-    runrecon-02 (`fduoj4`) E-05. Built from the real incident rather than a simplification: a queue
+    runrecon-02 (`45gaj-raq34`) E-05. Built from the real incident rather than a simplification: a queue
     item stuck at `running` with `last_outcome: None`, and an `outcomes/<NN>-<id6>.json` recording a
-    terminal disposition plus a `commits` list. That is what `aw oc run e32j35 97df1z` left behind
+    terminal disposition plus a `commits` list. That is what `aw oc run 13bit-nig43 62haf-ser76` left behind
     when a server reboot killed it, and a fixture that simplified any of those three away would stop
     testing the defect.
 
@@ -1078,24 +1078,24 @@ def _crashed_run_fixture(
     plans = repo / ".aw" / "records" / "plans"
     bucket = "executed" if plan_in_executed else "pending"
     (plans / bucket).mkdir(parents=True, exist_ok=True)
-    plan_name = "20260902-e32j35-02-97df1z-recorded.ipd.md"
+    plan_name = "20260902-13bit-nig43-02-62haf-ser76-recorded.ipd.md"
     (plans / bucket / plan_name).write_text("# plan\n", encoding="utf-8")
 
     run_dir = repo / ".aw" / "records" / "runs" / "run-20260902T013603Z-1758564"
     (run_dir / "outcomes").mkdir(parents=True)
     if outcome == "unparseable":
-        (run_dir / "outcomes" / "02-97df1z.json").write_text(
+        (run_dir / "outcomes" / "02-62haf-ser76.json").write_text(
             "{not json at all", encoding="utf-8"
         )
     elif outcome != "absent":
-        (run_dir / "outcomes" / "02-97df1z.json").write_text(
+        (run_dir / "outcomes" / "02-62haf-ser76.json").write_text(
             json.dumps(outcome), encoding="utf-8"
         )
 
     item: dict[str, Any] = {
         "position": 2,
-        "id6": "97df1z",
-        "setid": "e32j35",
+        "id6": "62haf-ser76",
+        "setid": "13bit-nig43",
         "action": action,
         # The path names `pending/`, exactly as a real record does, so resolution is by id6 and the
         # `plan_in_executed` case exercises the promotion the way the driver really reaches it.
@@ -1119,7 +1119,7 @@ def _crashed_run_fixture(
 
 
 #: The measured incident's own outcome payload: `substantially-complete` with one commit sha and
-#: `pushed: false`. The sha is the real one from `outcomes/02-97df1z.json`.
+#: `pushed: false`. The sha is the real one from `outcomes/02-62haf-ser76.json`.
 _MEASURED_OUTCOME = {
     "disposition": "substantially-complete",
     "summary": "aw ipd lint --phase pre-transition reports conforming",
@@ -1129,10 +1129,10 @@ _MEASURED_OUTCOME = {
 
 
 class CrashedStepOutcomeRecoveryTests(unittest.TestCase):
-    """runrecon-02 (`fduoj4`) E-02/E-03/E-05: the crash reconciler must read the step's own evidence.
+    """runrecon-02 (`45gaj-raq34`) E-02/E-03/E-05: the crash reconciler must read the step's own evidence.
 
-    THE DEFECT, measured (backlog `ydbhfd`, 2026-09-02): `aw oc run e32j35 97df1z` was killed by a
-    server and network reboot. `outcomes/02-97df1z.json` had ALREADY been written and recorded
+    THE DEFECT, measured (backlog `75sov-zuf66`, 2026-09-02): `aw oc run 13bit-nig43 62haf-ser76` was killed by a
+    server and network reboot. `outcomes/02-62haf-ser76.json` had ALREADY been written and recorded
     `"disposition": "substantially-complete"` with a real commit sha and a substantive summary, and
     `state.json` recorded that step `interrupted` with `last_outcome: None`. The authoritative answer
     was on disk in the same run directory and was never consulted, because the reconciler decided
@@ -1197,7 +1197,7 @@ class CrashedStepOutcomeRecoveryTests(unittest.TestCase):
                 ]
                 self.assertEqual(len(recovered), 1, events)
                 self.assertEqual(recovered[0]["disposition"], "fail-gate")
-                self.assertEqual(recovered[0]["id6"], "97df1z")
+                self.assertEqual(recovered[0]["id6"], "62haf-ser76")
                 self.assertEqual(
                     [e for e in events if e.get("event") == "interrupted-detected"], []
                 )
@@ -1223,7 +1223,7 @@ class CrashedStepOutcomeRecoveryTests(unittest.TestCase):
                 capture_output=True,
                 text=True,
             ).stdout.strip()
-            (run_dir / "outcomes" / "02-97df1z.json").write_text(
+            (run_dir / "outcomes" / "02-62haf-ser76.json").write_text(
                 json.dumps(
                     {
                         "disposition": "substantially-complete",
@@ -1304,7 +1304,7 @@ class CrashedStepOutcomeRecoveryTests(unittest.TestCase):
     def test_control_an_indeterminate_item_is_refused_even_with_a_claiming_outcome(
         self,
     ):
-        """spec `c4gd2h` R22. A force-cut turn's own self-report is exactly the evidence R22 says
+        """spec `62zek-fof27` R22. A force-cut turn's own self-report is exactly the evidence R22 says
         the driver never established, so the outcome file must NOT override the refusal.
 
         The plan sits in `executed/` AND the outcome file claims success, i.e. both promotion routes
@@ -1327,7 +1327,7 @@ class CrashedStepOutcomeRecoveryTests(unittest.TestCase):
                 self.assertEqual(item["status"], "interrupted")
                 self.assertNotIn(runner_shared.RECOVERY_PROVENANCE_KEY, item)
                 self.assertIn("reconciliation_conflict", item)
-                self.assertIn("c4gd2h R22", item["reconciliation_conflict"])
+                self.assertIn("62zek-fof27 R22", item["reconciliation_conflict"])
                 events = [
                     json.loads(line)
                     for line in (run_dir / "events.jsonl")
@@ -1427,7 +1427,7 @@ class CrashedStepOutcomeRecoveryTests(unittest.TestCase):
                 )
                 module.reconcile_interrupted(run_dir2, state2)
                 self.assertEqual(
-                    module.requeue_interrupted(run_dir2, state2), ["97df1z"]
+                    module.requeue_interrupted(run_dir2, state2), ["62haf-ser76"]
                 )
                 self.assertEqual(state2["queue"][0]["status"], "queued")
                 self.assertTrue(state2["queue"][0]["recovery_next"])
@@ -1446,7 +1446,7 @@ class CrashedStepOutcomeRecoveryTests(unittest.TestCase):
         is still in `pending/` and its lane was never merged - and the shortcut had dispatched a
         dependent into a tree with none of the work. `edge_satisfied`'s `executed:` branch now reads the
         plan's DIRECTORY ON DISK and nothing else, so the edge stays UNSATISFIED either way. Measured:
-        `dependency_status` returns `(False, ['97df1z'])` both before and after recovery.
+        `dependency_status` returns `(False, ['62haf-ser76'])` both before and after recovery.
 
         WHAT RECOVERY ACTUALLY CHANGES IS THE DRAIN CLASSIFICATION, and it is a real consequence rather
         than a nil result. `classify_drain_block` asks whether waiting can still pay off:
@@ -1483,10 +1483,10 @@ class CrashedStepOutcomeRecoveryTests(unittest.TestCase):
                         {
                             "position": 3,
                             "id6": "depend",
-                            "setid": "e32j35",
+                            "setid": "13bit-nig43",
                             "action": "execute",
-                            "configured_file": ".aw/records/plans/pending/20260902-e32j35-03-depend-x.ipd.md",
-                            "dependencies": ["97df1z"],
+                            "configured_file": ".aw/records/plans/pending/20260902-13bit-nig43-03-depend-x.ipd.md",
+                            "dependencies": ["62haf-ser76"],
                             "status": "queued",
                             "attempts": [],
                         }
@@ -1504,7 +1504,7 @@ class CrashedStepOutcomeRecoveryTests(unittest.TestCase):
                         "stay unsatisfied; a True here would mean the deleted in-run shortcut "
                         "has been reintroduced",
                     )
-                    self.assertEqual(missing, ["97df1z"])
+                    self.assertEqual(missing, ["62haf-ser76"])
 
                     _, miss, why = module.dependency_status_detailed(dependent, state)
                     verdicts[label] = module.classify_drain_block(
@@ -1556,7 +1556,7 @@ class HeartbeatFormattingTests(unittest.TestCase):
                 "1m15s",
                 "no progress 1m15s",
                 "2m30s elapsed",
-                "stallfp kaga7s: idle formatting over 60s reports lack of progress",
+                "stallfp 18wuv-bus80: idle formatting over 60s reports lack of progress",
             ),
             (
                 "under_60s",
@@ -1786,7 +1786,7 @@ class StallWatchdogTests(unittest.TestCase):
             self.assertIn("interrupted_at", attempt)
             self.assertIn("ended_at", attempt)
 
-            # Still auto-requeued, and deliberately so after runstop Phase 4 (`m0z0ti`, E-04) made
+            # Still auto-requeued, and deliberately so after runstop Phase 4 (`77jas-ceg78`, E-04) made
             # `requeue_interrupted` gated: a STALL is an ordinary interruption with no indeterminate
             # flag, so recovery must keep working exactly as before. This assertion is therefore now
             # ALSO the control proving the R19 gate did not disable ordinary recovery. Left unchanged
@@ -1855,7 +1855,7 @@ class StallWatchdogTests(unittest.TestCase):
                     "--repo",
                     os.fspath(repo),
                     # The watchdog window includes child interpreter startup, which is slow
-                    # under parallel suite load (backlog ncpc8z); 3.0s provides roughly 6x margin.
+                    # under parallel suite load (backlog 66gug-rod26); 3.0s provides roughly 6x margin.
                     "--stall-timeout",
                     "3.0",
                     "--opencode",
@@ -2006,7 +2006,7 @@ class AllSelectorAndFullAutoTests(unittest.TestCase):
             driver.expand_selectors(manifest, ["all"])
 
     def test_set_plan_approved_uses_auto_approved_and_never_by_human(self):
-        """fullauto 97df1z OQ-02: `--full-auto` must not machine-assert human approval.
+        """fullauto 62haf-ser76 OQ-02: `--full-auto` must not machine-assert human approval.
 
         The attestation exists to stop an agent auto-advancing a transition the human owns, so the
         driver clears to the shipped `auto-approved` automated tier and names its automated actor.
@@ -2029,7 +2029,7 @@ class AllSelectorAndFullAutoTests(unittest.TestCase):
         self.assertIn(driver.FULL_AUTO_ACTOR, argv)
 
     def test_structured_readiness_field_decides_auto_approval(self):
-        """fullauto 97df1z: `- Readiness:` is the machine signal; prose is not."""
+        """fullauto 62haf-ser76: `- Readiness:` is the machine signal; prose is not."""
         with tempfile.TemporaryDirectory() as t:
             root = Path(t)
             p_field = RecordBuilder(root).plan(
@@ -2107,7 +2107,7 @@ class AllSelectorAndFullAutoTests(unittest.TestCase):
             subprocess.run(["git", "commit", "-qm", "plan"], cwd=repo, check=True)
 
             fake = root / "fake_opencode"
-            # fullauto 97df1z E-04: a reviewer following the updated workflow writes the STRUCTURED
+            # fullauto 62haf-ser76 E-04: a reviewer following the updated workflow writes the STRUCTURED
             # readiness and review event to the companion metadata log and creates the review record.
             fake_lines = [
                 f"#!{sys.executable}",
@@ -2174,7 +2174,7 @@ class AllSelectorAndFullAutoTests(unittest.TestCase):
             self.assertEqual(item["attempts"][0]["action"], "review")
             self.assertEqual(item["attempts"][1]["action"], "execute")
 
-            # fullauto 97df1z: the auto-approval must be RECORDED as an event, and the transition
+            # fullauto 62haf-ser76: the auto-approval must be RECORDED as an event, and the transition
             # must be the HONEST `auto-approved` one - never human `approved` with a machine-asserted
             # `--by-human` attestation (OQ-02).
             events = [
@@ -2378,19 +2378,19 @@ class RunipdBugsFixesTests(unittest.TestCase):
         self.assertEqual(missing, [])
 
     def test_read_deps_and_set_parsing(self):
-        # lanetruth-03 (8guhs0) E-01 / OQ-01: the LEGACY `Dependencies:`/`Depends-on:` field is
+        # lanetruth-03 (65buj-xek44) E-01 / OQ-01: the LEGACY `Dependencies:`/`Depends-on:` field is
         # REMOVED, along with the private `_read_deps` parser that read it.
         # Canonical typed statement: read through the SHARED grammar, qualifiers preserved.
         canonical = (
             "# IPD: aaaaaa\n\n"
             '- Set: "my-set" (descriptive)\n'
-            "- Item-Dependencies: executed:5ahblp, exists:spec:pr2nd0\n"
+            "- Item-Dependencies: executed:76fow-gej87, exists:spec:20kok-nis49\n"
             "- Id: aaaaaa\n\n"
             "## Goal\n"
         )
         self.assertEqual(
             driver._read_item_dependencies(canonical),
-            (["executed:5ahblp", "exists:spec:pr2nd0"], None),
+            (["executed:76fow-gej87", "exists:spec:20kok-nis49"], None),
         )
         self.assertEqual(driver._read_set(canonical), "my-set")
 
@@ -2401,14 +2401,14 @@ class RunipdBugsFixesTests(unittest.TestCase):
                 title="aaaaaa",
                 id6="aaaaaa",
                 set="my-set",
-                item_dependencies="executed:5ahblp, exists:spec:pr2nd0",
+                item_dependencies="executed:76fow-gej87, exists:spec:20kok-nis49",
                 body="## Goal\n",
             )
             assert isinstance(p, Path)
             rec = driver.parse_plan_file(p, repo)
             assert rec is not None
             self.assertEqual(
-                rec.dependencies, ["executed:5ahblp", "exists:spec:pr2nd0"]
+                rec.dependencies, ["executed:76fow-gej87", "exists:spec:20kok-nis49"]
             )
             self.assertEqual(rec.setid, "my-set")
 
@@ -2416,7 +2416,7 @@ class RunipdBugsFixesTests(unittest.TestCase):
         legacy1 = (
             "# IPD: aaaaaa\n\n"
             '- Set: "my-set" (descriptive)\n'
-            "- Dependencies: [5ahblp, pr2nd0]\n"
+            "- Dependencies: [76fow-gej87, 20kok-nis49]\n"
             "- Id: aaaaaa\n\n"
             "## Goal\n"
         )
@@ -2427,7 +2427,7 @@ class RunipdBugsFixesTests(unittest.TestCase):
             title="aaaaaa",
             id6="aaaaaa",
             raw_fields={
-                "Depends-on": "['5ahblp', 'pr2nd0']",
+                "Depends-on": "['76fow-gej87', '20kok-nis49']",
                 "Set": "'custom-set'",
                 "Item-Dependencies": None,
             },
@@ -2437,7 +2437,7 @@ class RunipdBugsFixesTests(unittest.TestCase):
         self.assertEqual(driver._read_set(legacy2), "custom-set")
 
         # `none` / `unresolved` / absent all mean "no edges" (the MISSING-vs-`none` judgement
-        # belongs to the shared evaluator, not the runner; see 8guhs0 OQ-02).
+        # belongs to the shared evaluator, not the runner; see 65buj-xek44 OQ-02).
         for value in ("none", "unresolved", ""):
             text = RecordBuilder().plan(
                 title="aaaaaa",
@@ -2898,7 +2898,7 @@ class OrchestratorNotAgentExecutedTests(unittest.TestCase):
         # A draft/to-review orchestrator MUST still get its /plan-review (it advances
         # like any reviewable IPD); it is NOT skipped as 'orchestrate'. Otherwise it
         # would stay stuck at draft/to-review whether run via aw oc run or manually.
-        # Under the unified action derivation (7icz68), a draft without completeness
+        # Under the unified action derivation (66cad-wek13), a draft without completeness
         # input is undetermined, and a complete draft is review; neither is orchestrate.
         self.assertEqual(driver.action_for("orchestrator", "draft"), "undetermined")
         self.assertEqual(
@@ -2920,7 +2920,7 @@ class OrchestratorNotAgentExecutedTests(unittest.TestCase):
         self.assertEqual(driver.action_for(None, "approved"), "execute")
 
 
-# --- driverfin-01 (p7peqf): driver self-finalize (aw ipd begin before + aw ipd finalize after) ---
+# --- driverfin-01 (66daj-moq38): driver self-finalize (aw ipd begin before + aw ipd finalize after) ---
 
 
 def _conforming_plan_kwargs(
@@ -3117,7 +3117,7 @@ class SelfFinalizeHelperTests(unittest.TestCase):
         # DECLARE the coordinator role rather than inheriting it: this test drives the
         # lifecycle verbs, which read the ambient environment, so a runner-launched suite
         # would otherwise hand it `AW_EXECUTION_ROLE=worker` and it would measure the
-        # `AW-LIFECYCLE-ROLE-001` refusal instead of the behavior it asserts (plan `e4lkv5`).
+        # `AW-LIFECYCLE-ROLE-001` refusal instead of the behavior it asserts (plan `65ken-jov71`).
         support.declare_execution_role(self)
 
     def test_driver_actor_is_parenthesis_free(self):
@@ -3260,7 +3260,7 @@ class SelfFinalizeWiringTests(unittest.TestCase):
                 "model": "opus",
                 "self_finalize": self_finalize,
                 "no_audit": True,  # skip turn-2 verify unless a test overrides
-                # These p7peqf wiring tests exercise the begin/finalize wiring in the MAIN tree;
+                # These 66daj-moq38 wiring tests exercise the begin/finalize wiring in the MAIN tree;
                 # the driverfin-02 worktree isolation is covered by WorktreeIsolationTests below.
                 "isolate_worktree": False,
             },
@@ -3333,7 +3333,7 @@ class SelfFinalizeWiringTests(unittest.TestCase):
                         {
                             "disposition": "executed",
                             "pushed": False,
-                            # defreport (`b7xarm`): a CONFORMING agent now states its defect
+                            # defreport (`33har-xoy25`): a CONFORMING agent now states its defect
                             # report affirmatively. Without it the driver correctly spends its
                             # one same-session re-ask, and this fake would then re-run its own
                             # `git commit` and fail on an already-clean tree.
@@ -3409,7 +3409,7 @@ class SelfFinalizeWiringTests(unittest.TestCase):
                     {
                         "disposition": "executed",
                         "pushed": False,
-                        # defreport (`b7xarm`): a CONFORMING agent now states its defect
+                        # defreport (`33har-xoy25`): a CONFORMING agent now states its defect
                         # report affirmatively. Without it the driver correctly spends its
                         # one same-session re-ask, and this fake would then re-run its own
                         # `git commit` and fail on an already-clean tree.
@@ -3486,7 +3486,7 @@ class SelfFinalizeWiringTests(unittest.TestCase):
                     {
                         "disposition": "executed",
                         "pushed": False,
-                        # defreport (`b7xarm`): a CONFORMING agent now states its defect
+                        # defreport (`33har-xoy25`): a CONFORMING agent now states its defect
                         # report affirmatively. Without it the driver correctly spends its
                         # one same-session re-ask, and this fake would then re-run its own
                         # `git commit` and fail on an already-clean tree.
@@ -3533,7 +3533,7 @@ class SelfFinalizeWiringTests(unittest.TestCase):
                     {
                         "disposition": "executed",
                         "pushed": False,
-                        # defreport (`b7xarm`): a CONFORMING agent now states its defect
+                        # defreport (`33har-xoy25`): a CONFORMING agent now states its defect
                         # report affirmatively. Without it the driver correctly spends its
                         # one same-session re-ask, and this fake would then re-run its own
                         # `git commit` and fail on an already-clean tree.
@@ -3607,7 +3607,7 @@ class SelfFinalizeWiringTests(unittest.TestCase):
                     {
                         "disposition": "executed",
                         "pushed": False,
-                        # defreport (`b7xarm`): a CONFORMING agent now states its defect
+                        # defreport (`33har-xoy25`): a CONFORMING agent now states its defect
                         # report affirmatively. Without it the driver correctly spends its
                         # one same-session re-ask, and this fake would then re-run its own
                         # `git commit` and fail on an already-clean tree.
@@ -3645,7 +3645,7 @@ class SelfFinalizeWiringTests(unittest.TestCase):
 
 
 class SpecEditReportBehavioralTests(unittest.TestCase):
-    """specrpt (9npssm): end-of-run declared-spec-edit report reflects what execute_item writes.
+    """specrpt (56juk-sub85): end-of-run declared-spec-edit report reflects what execute_item writes.
 
     Drives driver.execute_item on the real finalize path with real driver_begin and real
     _compute_scope_reconciliation, proving declared, undeclared-modified, and silence cases.
@@ -3817,7 +3817,7 @@ class SpecEditReportBehavioralTests(unittest.TestCase):
 
 
 class WorktreeIsolationTests(unittest.TestCase):
-    """driverfin-02 (emus4n): each execute-action child runs in its OWN git worktree; the main tree
+    """driverfin-02 (66saz-vam85): each execute-action child runs in its OWN git worktree; the main tree
     stays clean during the turn; a verified child's commits integrate back to main via the REUSED
     integration gate; a non-passing gate leaves the child NOT integrated (deferred, not faked)."""
 
@@ -3825,7 +3825,7 @@ class WorktreeIsolationTests(unittest.TestCase):
         # DECLARE the coordinator role rather than inheriting it: this test drives the
         # lifecycle verbs, which read the ambient environment, so a runner-launched suite
         # would otherwise hand it `AW_EXECUTION_ROLE=worker` and it would measure the
-        # `AW-LIFECYCLE-ROLE-001` refusal instead of the behavior it asserts (plan `e4lkv5`).
+        # `AW-LIFECYCLE-ROLE-001` refusal instead of the behavior it asserts (plan `65ken-jov71`).
         support.declare_execution_role(self)
 
     def _state_and_item(self, repo: Path, plan: Path) -> tuple[dict, dict]:
@@ -3905,7 +3905,7 @@ class WorktreeIsolationTests(unittest.TestCase):
                     {
                         "disposition": "executed",
                         "pushed": False,
-                        # defreport (`b7xarm`): a CONFORMING agent now states its defect
+                        # defreport (`33har-xoy25`): a CONFORMING agent now states its defect
                         # report affirmatively. Without it the driver correctly spends its
                         # one same-session re-ask, and this fake would then re-run its own
                         # `git commit` and fail on an already-clean tree.
@@ -3971,7 +3971,7 @@ class WorktreeIsolationTests(unittest.TestCase):
                             {
                                 "disposition": "executed",
                                 "pushed": False,
-                                # defreport (`b7xarm`): a CONFORMING agent now states its defect
+                                # defreport (`33har-xoy25`): a CONFORMING agent now states its defect
                                 # report affirmatively. Without it the driver correctly spends its
                                 # one same-session re-ask, and this fake would then re-run its own
                                 # `git commit` and fail on an already-clean tree.
@@ -4031,7 +4031,7 @@ class WorktreeIsolationTests(unittest.TestCase):
             # and carries no git identity to collapse onto the checkout. That invariant is proved
             # against a LIVE worktree in tests/test_statefork_dh0uno.py instead.
             #
-            # AMENDED with the dh0uno fix. This used to assert the receipt FILE still existed here
+            # AMENDED with the 25gej-zok13 fix. This used to assert the receipt FILE still existed here
             # after the turn, which passed for the WRONG reason: `finalize_repo` is the LANE, so the
             # pre-fix code consumed the LANE's forked receipt on success and left the main-tree copy
             # behind as an ORPHAN. The assertion was therefore observing the fork, not isolation.
@@ -4104,7 +4104,7 @@ class WorktreeIsolationTests(unittest.TestCase):
     def test_non_passing_gate_defers_not_faked_executed(self):
         # V-02 (non-passing case): if the integration gate does NOT pass (e.g. combined-red via an
         # injected failing validation runner), the child is left NOT integrated with a recorded
-        # reason, is NOT faked executed, and the worktree is preserved. driverfin-03 (7kbtkw) E-02
+        # reason, is NOT faked executed, and the worktree is preserved. driverfin-03 (82nuk-gez99) E-02
         # refines the recorded state from the interim `substantially-complete` to the dedicated
         # fail-closed terminal state `merge-conflict`.
         with tempfile.TemporaryDirectory() as temp:
@@ -4142,13 +4142,13 @@ class WorktreeIsolationTests(unittest.TestCase):
             self.assertEqual(item["preserved_branch"], "aw/lane/wir001")
 
     def test_integration_gate_suite_check_runs_in_primary_checkout(self):
-        """Re-justify and pin run_suite_check's primary-checkout contract (cvs2b7).
+        """Re-justify and pin run_suite_check's primary-checkout contract (71xis-nex88).
 
         WHAT THIS DEFENDS: a green PRIMARY tree is what integration endangers, so the primary
         checkout is the venue whose greenness the gate is about. Callers must pass the primary repo,
         never work_dir.
 
-        WHAT THIS DOES NOT DEFEND: it does NOT re-assert the retracted dh0uno divergence (the historical
+        WHAT THIS DOES NOT DEFEND: it does NOT re-assert the retracted 25gej-zok13 divergence (the historical
         claim that a lane-run suite was permanently red due to .aw/state resolution, retracted after
         the 6771e590 fix).
 
@@ -4234,7 +4234,7 @@ class WorktreeIsolationTests(unittest.TestCase):
 
 
 class FailClosedIntegrationGuardTests(unittest.TestCase):
-    """driverfin-03 (7kbtkw): fail-closed dirty-tree guard (E-01) + merge-back conflict handling
+    """driverfin-03 (82nuk-gez99): fail-closed dirty-tree guard (E-01) + merge-back conflict handling
     (E-02). Integration into a contaminated base is refused (`integration-blocked`); a non-passing
     integration gate leaves main pristine and records `merge-conflict`; both preserve the verified
     lane branch/worktree and never fake the child executed (its set is therefore not finished)."""
@@ -4243,7 +4243,7 @@ class FailClosedIntegrationGuardTests(unittest.TestCase):
         # DECLARE the coordinator role rather than inheriting it: this test drives the
         # lifecycle verbs, which read the ambient environment, so a runner-launched suite
         # would otherwise hand it `AW_EXECUTION_ROLE=worker` and it would measure the
-        # `AW-LIFECYCLE-ROLE-001` refusal instead of the behavior it asserts (plan `e4lkv5`).
+        # `AW-LIFECYCLE-ROLE-001` refusal instead of the behavior it asserts (plan `65ken-jov71`).
         support.declare_execution_role(self)
 
     def _state_and_item(self, repo: Path, plan: Path) -> tuple[dict, dict]:
@@ -4316,7 +4316,7 @@ class FailClosedIntegrationGuardTests(unittest.TestCase):
                     {
                         "disposition": "executed",
                         "pushed": False,
-                        # defreport (`b7xarm`): a CONFORMING agent now states its defect
+                        # defreport (`33har-xoy25`): a CONFORMING agent now states its defect
                         # report affirmatively. Without it the driver correctly spends its
                         # one same-session re-ask, and this fake would then re-run its own
                         # `git commit` and fail on an already-clean tree.
@@ -4373,7 +4373,7 @@ class FailClosedIntegrationGuardTests(unittest.TestCase):
                     {
                         "disposition": "executed",
                         "pushed": False,
-                        # defreport (`b7xarm`): a CONFORMING agent now states its defect
+                        # defreport (`33har-xoy25`): a CONFORMING agent now states its defect
                         # report affirmatively. Without it the driver correctly spends its
                         # one same-session re-ask, and this fake would then re-run its own
                         # `git commit` and fail on an already-clean tree.
@@ -4387,11 +4387,11 @@ class FailClosedIntegrationGuardTests(unittest.TestCase):
         return fake_run
 
     def test_dirty_overlapping_base_refuses_integration(self):
-        # V-01 (driverfin-03 `7kbtkw`): if MAIN has an un-owned dirty path overlapping the incoming
+        # V-01 (driverfin-03 `82nuk-gez99`): if MAIN has an un-owned dirty path overlapping the incoming
         # lane's changed_files, the integration gate is NOT invoked, MAIN stays unmodified apart from
         # the un-owned dirty edit, and the verified branch/worktree are preserved.
         #
-        # THE REFUSAL IS UNCHANGED; ONLY THE DISPOSITION AFTER IT MOVED (integpath-03 `51vw4y`). This
+        # THE REFUSAL IS UNCHANGED; ONLY THE DISPOSITION AFTER IT MOVED (integpath-03 `23cok-mih99`). This
         # test asserted `integration-blocked` on the FIRST refusal, which was the defect that Set
         # exists to fix: `integration-blocked` is in `TERMINAL_STATES`, so a refusal caused by another
         # writer's transient uncommitted file permanently stranded verified work (measured: seven of 34
@@ -4467,7 +4467,7 @@ class FailClosedIntegrationGuardTests(unittest.TestCase):
     def _fake_agent_renames_in_worktree(self, run_dir: Path, *, orig: str, dest: str):
         """An agent whose lane RENAMES a tracked file, the shape that reaches git's own refusal.
 
-        dirtygates-02 (`metc8b`): `changed_files` comes from `git diff --name-only`, which applies
+        dirtygates-02 (`27pag-siq85`): `changed_files` comes from `git diff --name-only`, which applies
         rename detection and reports only ``dest``. So un-owned dirt on ``orig`` passes the pre-merge
         `dirty_tree_overlap` guard (it is not in the incoming set) while the merge must still DELETE
         ``orig`` in main, and git refuses to start. This is the shape of every plan moving
@@ -4524,9 +4524,9 @@ class FailClosedIntegrationGuardTests(unittest.TestCase):
     def test_a_real_git_local_changes_refusal_is_DEFERRED_not_recorded_merge_conflict(
         self,
     ):
-        """dirtygates-02 (`metc8b`) E-02, end-to-end on this host.
+        """dirtygates-02 (`27pag-siq85`) E-02, end-to-end on this host.
 
-        THE MEASURED DEFECT: lanes `bzz5e6` and `f6idxs` (2026-09-13) each finalized verified work,
+        THE MEASURED DEFECT: lanes `50muk-wav49` and `89duq-jac70` (2026-09-13) each finalized verified work,
         then `git merge` REFUSED because main held an uncommitted edit to a file the merge would
         overwrite. Both were recorded `merge-conflict`, which is TERMINAL on its first attempt, so the
         work was lost for the rest of the run. It is not a conflict: git never started the merge and
@@ -4564,7 +4564,7 @@ class FailClosedIntegrationGuardTests(unittest.TestCase):
                     (repo / "moved.txt").write_text(dirty, encoding="utf-8")
                 return rc
 
-            # mergedirty-01 (`fujm0y`): the write set is forced UNKNOWN, which is the shipped
+            # mergedirty-01 (`41yob-jav30`): the write set is forced UNKNOWN, which is the shipped
             # older-git fallback, so this case still reaches GIT's OWN refusal and therefore still
             # tests the structural discriminator this test exists for. Without it the widened
             # pre-merge guard refuses first and the assertions below would pass for a different
@@ -4714,7 +4714,7 @@ class FailClosedIntegrationGuardTests(unittest.TestCase):
             self.assertNotIn("aw agy run", subject)
 
     def test_the_MEASURED_INCIDENT_is_now_SURVIVED_defer_then_integrate(self):
-        """integpath-03 (`51vw4y`) E-07: the incident's shape, reconstructed and survived (oc host).
+        """integpath-03 (`23cok-mih99`) E-07: the incident's shape, reconstructed and survived (oc host).
 
         THE INCIDENT, run `run-20260905T050043Z-639569`: four items finished their work, passed their
         gates, finalized on their lane branches, and were then refused integration on dirty-path
@@ -4814,8 +4814,8 @@ class FailClosedIntegrationGuardTests(unittest.TestCase):
 class TestIsolatedTurnPromptPointsAtTheLane(unittest.TestCase):
     """laneprompt: an isolated turn's prompt must name the LANE's paths, not main's.
 
-    OBSERVED in a real run (run-20260831T153226Z-3424176, plan y6mfgo): the driver allocated
-    `.aw/worktrees/y6mfgo` and launched with `--dir <lane>`, yet every commit landed in MAIN and the
+    OBSERVED in a real run (run-20260831T153226Z-3424176, plan 22pik-raj19): the driver allocated
+    `.aw/worktrees/22pik-raj19` and launched with `--dir <lane>`, yet every commit landed in MAIN and the
     lane branch stayed at zero commits. Root cause: `execute_item` builds the prompt from
     `resolve_plan_path(repo, ...)` BEFORE the worktree is allocated, so every absolute path handed to
     the agent is main's. Isolation was enforced only by cwd, while the instructions pointed out of it.
@@ -4909,7 +4909,7 @@ class TestIsolatedTurnPromptPointsAtTheLane(unittest.TestCase):
             self.assertNotIn("leave the main execution checkout safe", low)
 
     def test_both_drivers_emit_the_same_isolation_notice(self):
-        """A one-driver-only fix is the known failure mode here (see `lanesess xd9sll`), so pin it."""
+        """A one-driver-only fix is the known failure mode here (see `lanesess 87yak-hif96`), so pin it."""
         from agent_workflows.runners import agy as agy_runipd
 
         lane = Path("/tmp/repo/.aw/worktrees/aaaaaa")
@@ -4999,7 +4999,7 @@ class TestIsolatedTurnPromptPointsAtTheLane(unittest.TestCase):
 
 
 # --------------------------------------------------------------------------------------------------
-# revsweep 76gsmv: the `reviews` selector's documentation, the `aw <host> review` alias, `--action`
+# revsweep 91kat-jer88: the `reviews` selector's documentation, the `aw <host> review` alias, `--action`
 # legality, and the empty sweep's exit code.
 # --------------------------------------------------------------------------------------------------
 
@@ -5024,7 +5024,7 @@ def _repo_with_statuses(root: Path, statuses: dict) -> Path:
         elif status == "reviewed":
             # The `--full-auto` danger path needs an APPROVING readiness attested by a review record
             # in the plan's own history so `is_plan_review_approved` WOULD clear this fixture if the
-            # action gate did not refuse first (rdattest 8v5pwa).
+            # action gate did not refuse first (rdattest 92muw-hih25).
             approval = None
             readiness = "go"
             history = [
@@ -5055,10 +5055,10 @@ def _repo_with_statuses(root: Path, statuses: dict) -> Path:
 
 
 class TurnBudgetPromptTests(unittest.TestCase):
-    """tb6wh7: state the stall timeout and per-turn ceiling in the shared execute prompt."""
+    """51yat-nah20: state the stall timeout and per-turn ceiling in the shared execute prompt."""
 
     def test_turn_budget_prompt_renders_configured_and_legacy_bounds(self):
-        """tb6wh7 E-04: prompt states distinctive bounds, pure ASCII, no 'remaining', and handles legacy state."""
+        """51yat-nah20 E-04: prompt states distinctive bounds, pure ASCII, no 'remaining', and handles legacy state."""
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp) / "repo"
             run_dir = repo / ".aw" / "records" / "runs" / "run-x"
@@ -5134,7 +5134,7 @@ class TurnBudgetPromptTests(unittest.TestCase):
                 self.assertNotIn(".0 seconds", prompt)
 
     def test_resolved_ceiling_reaches_run_state_on_both_hosts(self):
-        """tb6wh7 E-05: --prepare-only resolves and freezes options.turn_ceiling (28800.0 oc, 28500.0 agy)."""
+        """51yat-nah20 E-05: --prepare-only resolves and freezes options.turn_ceiling (28800.0 oc, 28500.0 agy)."""
         # Test OC host
         with tempfile.TemporaryDirectory() as temp:
             repo = _repo_with_statuses(Path(temp), {"appr01": "approved"})
@@ -5161,7 +5161,7 @@ class TurnBudgetPromptTests(unittest.TestCase):
 
 
 class ReviewsSelectorDocumentedTests(unittest.TestCase):
-    """revsweep 76gsmv E-01/V-01: the sweep worked and was invisible. Help must name it.
+    """revsweep 91kat-jer88 E-01/V-01: the sweep worked and was invisible. Help must name it.
 
     The measured consequence of the omission was a maintainer asking for a command that already
     existed, so these assert the help TEXT, which is the deliverable, not just that the selector
@@ -5197,14 +5197,15 @@ class ReviewsSelectorDocumentedTests(unittest.TestCase):
 
 
 class HostReviewAliasExpansionTests(unittest.TestCase):
-    """revsweep 76gsmv E-02/V-02: the alias is an argv REWRITE, with no behavior of its own."""
+    """revsweep 91kat-jer88 E-02/V-02: the alias is an argv REWRITE, with no behavior of its own."""
 
     def test_host_review_alias_expansion(self):
         from agent_workflows.cli import expand_host_review_argv
 
         self.assertEqual(expand_host_review_argv([]), ["reviews", "--action", "review"])
         self.assertEqual(
-            expand_host_review_argv(["5ahblp"]), ["5ahblp", "--action", "review"]
+            expand_host_review_argv(["76fow-gej87"]),
+            ["76fow-gej87", "--action", "review"],
         )
         self.assertEqual(
             expand_host_review_argv(["--repo", "/tmp/x", "--session", "s1"]),
@@ -5226,9 +5227,9 @@ class HostReviewAliasExpansionTests(unittest.TestCase):
         }
         for tail in (
             [],
-            ["5ahblp"],
+            ["76fow-gej87"],
             ["--repo", "/tmp/x"],
-            ["5ahblp", "--session", "s"],
+            ["76fow-gej87", "--session", "s"],
         ):
             with self.subTest(tail=tail):
                 argv = expand_host_review_argv(tail)
@@ -5258,7 +5259,7 @@ class HostReviewAliasExpansionTests(unittest.TestCase):
         """V-02's LOAD-BEARING half: indistinguishability, not merely "it runs".
 
         A test that only proved the alias runs would also pass if the alias had forked, which spec
-        25kzda 2.1 names as the one defect an alias can have. So this compares the FROZEN run state
+        76hik-sih74 2.1 names as the one defect an alias can have. So this compares the FROZEN run state
         of both spellings field by field.
         """
         with tempfile.TemporaryDirectory() as td:
@@ -5321,7 +5322,7 @@ class HostReviewAliasExpansionTests(unittest.TestCase):
 
 
 class HostIntegrateVerbTests(unittest.TestCase):
-    """integpath-04 (`rl67b0`) E-02/E-05: this host's `integrate` verb, at BOTH spellings.
+    """integpath-04 (`44wux-qiz50`) E-02/E-05: this host's `integrate` verb, at BOTH spellings.
 
     The DECISION cases live in `tests/test_runner_shared.py::ReintegrationVerbTests`, because
     `runner_shared.reintegrate_lane` is the one implementation both spellings and the resume pass call.
@@ -5348,13 +5349,13 @@ class HostIntegrateVerbTests(unittest.TestCase):
         from agent_workflows.cli import expand_host_integrate_argv
 
         self.assertEqual(
-            expand_host_integrate_argv(["mm6wuz"]), ["integrate", "mm6wuz"]
+            expand_host_integrate_argv(["78jim-foc28"]), ["integrate", "78jim-foc28"]
         )
         self.assertEqual(
             expand_host_integrate_argv(
-                ["mm6wuz", "--repo", "/tmp/x", "--run-id", "r1"]
+                ["78jim-foc28", "--repo", "/tmp/x", "--run-id", "r1"]
             ),
-            ["integrate", "mm6wuz", "--repo", "/tmp/x", "--run-id", "r1"],
+            ["integrate", "78jim-foc28", "--repo", "/tmp/x", "--run-id", "r1"],
         )
         # `--help` still reaches THIS verb's subparser rather than the driver's top-level help.
         self.assertEqual(
@@ -5369,11 +5370,11 @@ class HostIntegrateVerbTests(unittest.TestCase):
         """
         from agent_workflows.cli import expand_host_integrate_argv
 
-        argv = expand_host_integrate_argv(["mm6wuz"])
+        argv = expand_host_integrate_argv(["78jim-foc28"])
         self.assertEqual(argv[0], "integrate")
 
         with mock.patch.object(driver, "handle_integrate_command", return_value=42):
-            rc = driver.main(["integrate", "mm6wuz"])
+            rc = driver.main(["integrate", "78jim-foc28"])
             self.assertEqual(rc, 42)
 
     def test_integrate_is_a_parser_choice_on_both_host_groups(self):
@@ -5484,7 +5485,7 @@ class HostIntegrateVerbTests(unittest.TestCase):
             self.assertNotIn("aw agy run", subject)
 
     def test_integrate_exit_contract_and_stream_routing_on_refusal_and_success(self):
-        """PIN THE EXIT CONTRACT AND STREAM ROUTING (baskrx `9oj6t2` E-04).
+        """PIN THE EXIT CONTRACT AND STREAM ROUTING (58hop-deg64 `11cow-wac11` E-04).
 
         Asserted through the real `driver.main(["integrate", ...])` on both refusal and success:
           * refusal: rc != 0 (specifically 1), stdout empty, stderr carries the refusal sentence.
@@ -5532,10 +5533,10 @@ class HostIntegrateVerbTests(unittest.TestCase):
 
 
 class HostResumeIntegratesInsteadOfDispatchingTests(unittest.TestCase):
-    """integpath-04 (`rl67b0`) E-03/E-06: THE TWO ABSENCES, on this host's real `run_queue`.
+    """integpath-04 (`44wux-qiz50`) E-03/E-06: THE TWO ABSENCES, on this host's real `run_queue`.
 
     A test asserting only that the item ended integrated would pass identically had the resume paid for
-    a full turn to get there, which IS the measured bug ($39.42 on `mm6wuz`). So the no-turn absence is
+    a full turn to get there, which IS the measured bug ($39.42 on `78jim-foc28`). So the no-turn absence is
     proven POSITIVELY, by a launcher that FAILS THE TEST if called, and the no-second-lane absence by
     inspecting the branches afterwards.
     """
@@ -5672,7 +5673,7 @@ class HostResumeIntegratesInsteadOfDispatchingTests(unittest.TestCase):
 
 
 class ActionLegalityTests(unittest.TestCase):
-    """revsweep 76gsmv E-03/V-03: `--action review` must REFUSE a non-reviewable item.
+    """revsweep 91kat-jer88 E-03/V-03: `--action review` must REFUSE a non-reviewable item.
 
     This is the plan's F-9 and the one way a thin alias becomes dangerous: `action_for` returns
     `execute` for BOTH `approved` and `reviewed`, so a merely-accepted flag would let
@@ -5780,7 +5781,7 @@ class ActionLegalityTests(unittest.TestCase):
 
 
 class EmptyReviewSweepExitsZeroTests(unittest.TestCase):
-    """revsweep 76gsmv E-04/V-04: spec 25kzda 2.4a property 3.
+    """revsweep 91kat-jer88 E-04/V-04: spec 76hik-sih74 2.4a property 3.
 
     "An empty result is a success, not an error ... it reports that plainly and exits 0 ... the one
     deliberate exception to the Section 2.3 rule that zero matches exit 2. A misspelled id6 still
@@ -5870,7 +5871,7 @@ class EmptyReviewSweepExitsZeroTests(unittest.TestCase):
 
 
 # ==================================================================================================
-# runprofile Order 03 (`3cm15q`): launch-profile grammar, resolution, provenance, and freezing.
+# runprofile Order 03 (`10kok-jaw79`): launch-profile grammar, resolution, provenance, and freezing.
 #
 # These tests exist because the plan's findings table names six failure modes a SHALLOW integration
 # would pass anyway: a parsed-but-unused `--variant`, a profile that reaches only the first turn, an
@@ -5938,26 +5939,29 @@ class LaunchProfileGrammarTests(unittest.TestCase):
     """E-01: the fixed `as PROFILE` clause, and everything it must NOT break."""
 
     def test_launch_profile_grammar_valid(self):
-        for argv in (["as", "gem", "3cm15q"], ["start", "as", "gem", "3cm15q"]):
+        for argv in (
+            ["as", "gem", "10kok-jaw79"],
+            ["start", "as", "gem", "10kok-jaw79"],
+        ):
             rc, args, _ = _parse_argv(argv)
             self.assertEqual(rc, 2, argv)
             self.assertEqual(args.command, "start", argv)
             self.assertEqual(args.profile, "gem", argv)
-            self.assertEqual(args.selectors, ["3cm15q"], argv)
+            self.assertEqual(args.selectors, ["10kok-jaw79"], argv)
 
         rc, args, _ = _parse_argv(
-            ["3cm15q", "--model", "google/gemini-3.7-flash", "--variant", "high"]
+            ["10kok-jaw79", "--model", "google/gemini-3.7-flash", "--variant", "high"]
         )
         self.assertEqual(args.model, "google/gemini-3.7-flash")
         self.assertEqual(args.variant, "high")
         self.assertIsNone(args.profile)
-        self.assertEqual(args.selectors, ["3cm15q"])
+        self.assertEqual(args.selectors, ["10kok-jaw79"])
 
         for name in ("status", "resume", "report", "stop", "start", "all", "reviews"):
-            rc, args, _ = _parse_argv(["as", name, "3cm15q"])
+            rc, args, _ = _parse_argv(["as", name, "10kok-jaw79"])
             self.assertEqual(args.command, "start", name)
             self.assertEqual(args.profile, name, name)
-            self.assertEqual(args.selectors, ["3cm15q"], name)
+            self.assertEqual(args.selectors, ["10kok-jaw79"], name)
 
         rc, args, _ = _parse_argv(["gem"])
         self.assertIsNone(args.profile)
@@ -5990,7 +5994,7 @@ class LaunchProfileGrammarTests(unittest.TestCase):
             ("as",): "requires a profile name",
             ("as", "--"): "requires a profile name",
             ("as", "gem", "as", "gem"): "only once",
-            ("3cm15q", "as", "gem"): "must come FIRST",
+            ("10kok-jaw79", "as", "gem"): "must come FIRST",
         }
         for argv, needle in cases.items():
             rc, args, text = _parse_argv(list(argv))
@@ -6486,7 +6490,7 @@ class LaunchProfileFrozenTurnArgvTests(unittest.TestCase):
 
 
 # ==================================================================================================
-# runprofile Order 06 (`kgpptv`): the VERIFIER turn resolves its OWN launch.
+# runprofile Order 06 (`82zeg-mic81`): the VERIFIER turn resolves its OWN launch.
 #
 # THE THREE LOAD-BEARING CASES, and only one of them is the new feature:
 #   (a) a profile WITH `verify_with` produces DIFFERENT models in the execute and verifier argv;
@@ -6631,7 +6635,7 @@ class VerifierLaunchFreezeTests(unittest.TestCase):
             self.assertNotIn("verify_launch_profile", opts)
 
     def test_a_dangling_verify_with_refuses_before_any_durable_side_effect(self):
-        """`3cm15q` F-13's guarantee, extended: no run dir, no events, no state.json."""
+        """`10kok-jaw79` F-13's guarantee, extended: no run dir, no events, no state.json."""
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             repo = root / "repo"
@@ -6952,7 +6956,7 @@ class OcStreamTrackerOutputModeTests(unittest.TestCase):
 
 
 # ==================================================================================================
-# runanalytics Order 04 (`5f2h8i`): THIS HOST'S telemetry wiring.
+# runanalytics Order 04 (`94zat-fuk31`): THIS HOST'S telemetry wiring.
 #
 # WHY ONLY THE HOST-SPECIFIC HALF IS HERE. The CROSS-HOST properties (one shared seam object, the
 # field-by-field parity, the invocation identity, non-interference, sampler teardown) live in
@@ -7027,7 +7031,7 @@ class OcTelemetryWiringTests(unittest.TestCase):
 
 
 class VerifierGateAndRunnerBugTests(unittest.TestCase):
-    """Regression tests for runner correctness bug fixes (hp9rot E-01, E-09, E-11)."""
+    """Regression tests for runner correctness bug fixes (53yaj-bem32 E-01, E-09, E-11)."""
 
     def test_verifier_gate(self):
         """E-01: Verifier output with CORRECTION_REQUIRED results in unverified, partial disposition, and no finalize."""
@@ -7119,8 +7123,8 @@ class VerifierGateAndRunnerBugTests(unittest.TestCase):
             self.assertEqual(
                 item["status"], "fail-verify", "item disposition must be fail-verify"
             )
-            # runverdict (`1bfppy`) E-05: the refusal must be DURABLE and ACTIONABLE, not merely
-            # correct. Read through `r2i1b1`'s ONE reader, so this asserts the real surface the run
+            # runverdict (`88qit-gec28`) E-05: the refusal must be DURABLE and ACTIONABLE, not merely
+            # correct. Read through `47sav-zer94`'s ONE reader, so this asserts the real surface the run
             # summary and `aw runs` consume rather than a key this test happened to pick.
             refusal = driver.refusal_of_item(item)
             self.assertIsNotNone(
@@ -7133,7 +7137,7 @@ class VerifierGateAndRunnerBugTests(unittest.TestCase):
             self.assertEqual(item["verification_status"], "unverified")
 
     def test_an_unreadable_verdict_file_fails_closed_end_to_end(self):
-        """runverdict (`1bfppy`) E-02: malformed verification JSON must NOT be recorded verified.
+        """runverdict (`88qit-gec28`) E-02: malformed verification JSON must NOT be recorded verified.
 
         THE HOLE THIS CLOSES was `except Exception: verify_disp = "verified" if v_rc == 0 else
         "unverified"`, which read an unparseable outcome file written by a zero-exit verifier as a
@@ -7357,12 +7361,12 @@ class VerifierGateAndRunnerBugTests(unittest.TestCase):
 
 
 class PerArtifactDispositionLineTests(unittest.TestCase):
-    """runnoop Order 02 (`m85gxh`) E-03: every MATCHED artifact gets one line carrying its REASON.
+    """runnoop Order 02 (`16kep-yed59`) E-03: every MATCHED artifact gets one line carrying its REASON.
 
     THE DEFECT IS AN UNEXPLAINED DISPOSITION, NOT A MISSING LINE, and that distinction decides what
     these tests must assert. The end-of-run summary table ALREADY renders one row per matched artifact
     with its disposition, including an item with ZERO attempts, and the order announcement already
-    names every matched id6. Measured (backlog `em0z50`, 2026-08-29): a run over 8 `reviewed` plans
+    names every matched id6. Measured (backlog `89mot-mep53`, 2026-08-29): a run over 8 `reviewed` plans
     showed `8 steps: 8 reviewed`, `Attempts: 0` on every row, and NO explanation anywhere of what
     `reviewed` meant. So a test that asserted only "a line naming the artifact appears" would have
     PASSED on the shipped defect. Each test below therefore asserts the REASON.
@@ -7496,7 +7500,7 @@ class PerArtifactDispositionLineTests(unittest.TestCase):
 
 
 class EndOfRunDispositionSummaryTests(unittest.TestCase):
-    """runnoop Order 03 (`bsc457`) E-05: the CLOSING SUMMARY, asserted on ACTUAL rendered stdout."""
+    """runnoop Order 03 (`16nix-red33`) E-05: the CLOSING SUMMARY, asserted on ACTUAL rendered stdout."""
 
     def _run_and_capture(self, queue: list) -> str:
         def _must_not_launch(*_a, **_k):
@@ -7570,7 +7574,7 @@ class EndOfRunDispositionSummaryTests(unittest.TestCase):
 
 
 # ==================================================================================================
-# THE VERIFIER VERDICT MAPPING (runverdict `1bfppy`)
+# THE VERIFIER VERDICT MAPPING (runverdict `88qit-gec28`)
 # ==================================================================================================
 
 #: THE HISTORICAL CORPUS, AS A FIXTURE RATHER THAN A LIVE READ (E-03).
@@ -7858,7 +7862,7 @@ class VerdictLanePreservationTests(unittest.TestCase):
 
 
 class VerificationAbsenceTests(unittest.TestCase):
-    """runverdict-06 (`fzxfph`) E-04: the THREE reasons a verdict is absent must be distinguishable.
+    """runverdict-06 (`70woj-kaz56`) E-04: the THREE reasons a verdict is absent must be distinguishable.
 
     THE DEFECT, precisely. `verify_disp` was assigned a bare `"unverified"` at three sites in
     `execute_item_core`'s verifier block, for three materially different facts with three different
@@ -7919,7 +7923,7 @@ class VerificationAbsenceTests(unittest.TestCase):
 
 
 # ==================================================================================================
-# runverdict Order 07 (`w33lrl`) E-02/E-03/E-04/E-06: the cost-attribution snapshot
+# runverdict Order 07 (`10huh-kam89`) E-02/E-03/E-04/E-06: the cost-attribution snapshot
 # ==================================================================================================
 
 
@@ -8095,9 +8099,9 @@ class StartupAttentionIntegrityReportTests(unittest.TestCase):
                 "agent_workflows.attention.stranded_lane_drift",
                 return_value=[
                     core.Drift(
-                        "aw/lane/9o83cr",
+                        "aw/lane/99vep-riv91",
                         "attention.lane-stranded",
-                        "STRANDED lane; plan 9o83cr; 1 commit(s) beyond base. Recover it with `aw oc integrate 9o83cr`.",
+                        "STRANDED lane; plan 99vep-riv91; 1 commit(s) beyond base. Recover it with `aw oc integrate 99vep-riv91`.",
                     )
                 ],
             ):
@@ -8256,7 +8260,7 @@ class StartupAttentionIntegrityReportTests(unittest.TestCase):
 class TestDeferredReattemptBacklogCloseCoordinatorWorktree(
     FailClosedIntegrationGuardTests
 ):
-    """reattclose-01 (`pjuoyj`): deferred re-attempt backlog close in coordinator worktree.
+    """reattclose-01 (`61beh-xoj48`): deferred re-attempt backlog close in coordinator worktree.
 
     Pins:
     (1) The success arm: reaches done, main working tree porcelain has no backlog paths, wrote_in is coordinator_worktree.
@@ -8670,7 +8674,7 @@ class TestDeferredReattemptBacklogCloseCoordinatorWorktree(
 
 @pytest.mark.core
 class SelectorFlagRegistrationTests(unittest.TestCase):
-    """e36q6r E-02 / V-02: both drivers register selector flags (include_types=False), reject -t/-T and resume flags, and forward through cli.main."""
+    """45qob-cuk24 E-02 / V-02: both drivers register selector flags (include_types=False), reject -t/-T and resume flags, and forward through cli.main."""
 
     def test_both_drivers_parse_selector_flags_with_run_type_and_reject_t_and_resume(
         self,

@@ -1,4 +1,4 @@
-"""Tests for trailing newline consistency in project.json and local.json (IPD kb64ea)."""
+"""Tests for trailing newline consistency in project.json and local.json (IPD 63fem-bud37)."""
 
 from __future__ import annotations
 

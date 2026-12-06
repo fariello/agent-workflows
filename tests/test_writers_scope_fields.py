@@ -1,6 +1,6 @@
 """Tests for OQ-03 and D-6 repository-root path validation on scope fields.
 
-Covers spec 4sd62s AC-15, AC-24, and AC-34 (IPD 9qhtrc / E-03, V-03):
+Covers spec 45xew-rij49 AC-15, AC-24, and AC-34 (IPD 89nej-rud58 / E-03, V-03):
 1. End-to-end append/read storage of repository-relative code paths in
    out_of_scope_paths and widened_paths, plus scope_exceptions projection.
 2. Symlink root separation between records_root and repo_root.
@@ -392,7 +392,7 @@ def test_nongit_layout_resolves_repo_root_without_collapse_or_climb(
 
 
 # --------------------------------------------------------------------------------------
-# IPD 1dvb08 (E-03 / V-03): Finalize scope fields in phase B and log replay
+# IPD 66das-ser29 (E-03 / V-03): Finalize scope fields in phase B and log replay
 # --------------------------------------------------------------------------------------
 
 

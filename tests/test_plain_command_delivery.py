@@ -1,6 +1,6 @@
 """The `/plain` repair command is delivered to both hosts and points at its workflow body.
 
-Plain-language research (`ng0ga4`; reports 8tcq84, o7v25q, ky28a9, ne3jy6) found the user's
+Plain-language research (`39nam-roq91`; reports 35kob-bed16, 52ces-nad66, 11qat-kug50, 16gap-wid56) found the user's
 "plain version" correction is the one remedy observed to work. `/plain` makes that correction a
 command, so these tests check it is actually installed and reachable, not how it is worded.
 """

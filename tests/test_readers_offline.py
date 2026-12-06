@@ -1,4 +1,4 @@
-"""Offline execution proof for moved readers (spec `4sd62s` AC-12 reader half; IPD `ffceq0` E-13 / V-13).
+"""Offline execution proof for moved readers (spec `45xew-rij49` AC-12 reader half; IPD `33reh-nuq85` E-13 / V-13).
 
 Spawns the real `aw` CLI in a subprocess whose `PATH` contains no host model binaries
 (`opencode`, `agy`, `claude`) and whose `PYTHONPATH` injects a `sitecustomize` that disables

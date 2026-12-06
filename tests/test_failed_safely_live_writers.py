@@ -1,4 +1,4 @@
-"""Tests for live failed-safely writers and downstream contract behavior (o58r3r / 79d4ix).
+"""Tests for live failed-safely writers and downstream contract behavior (77gub-giz17 / 17xim-dac32).
 
 Pins the observable behavior of all live producers writing 'failed-safely'
 and verifies that retryability, ledger observation, and --retry-incomplete

@@ -1,4 +1,4 @@
-"""Conformance tests for the /exec-set workflow packaging (execset Order 05, `2h7777`).
+"""Conformance tests for the /exec-set workflow packaging (execset Order 05, `71dud-pis80`).
 
 V-01: manifest discovery, workflow files exist, skill package + semantic-digest parity, generated
       shims present, no drift on regeneration, and explicit-runtime fallback (aw ipd execute-set).
@@ -8,7 +8,7 @@ V-02: the CLI surfaces the help advertises actually dispatch - `aw run decisions
 V-03: generated-drift + packaging + security are clean (the shim regenerates byte-identically; the
       workflow body carries no leak; the manifest row points at a real body).
 
-Restored under backlog q86fxm and findings b1mx2w from revision 19313eed^, omitting five tests that asserted on prose and help text rather than behavior (ExecSetWorkflowV01.test_workflow_files_exist, test_explicit_runtime_fallback_documented, ExecSetCliSurfaceV02.test_help_advertises_only_real_commands, test_lifecycle_wording_inherited_not_reauthored, ExecSetPackagingV03.test_body_has_no_obvious_leak_markers).
+Restored under backlog 22xem-raq70 and findings 73zom-mat56 from revision 19313eed^, omitting five tests that asserted on prose and help text rather than behavior (ExecSetWorkflowV01.test_workflow_files_exist, test_explicit_runtime_fallback_documented, ExecSetCliSurfaceV02.test_help_advertises_only_real_commands, test_lifecycle_wording_inherited_not_reauthored, ExecSetPackagingV03.test_body_has_no_obvious_leak_markers).
 """
 
 from __future__ import annotations

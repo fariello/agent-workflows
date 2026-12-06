@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Tests for turn fix-it turns on crash, stall, or spawn failure (IPD ytas91, E-06).
+"""Tests for turn fix-it turns on crash, stall, or spawn failure (IPD 70sez-qaf21, E-06).
 
 Validates that:
 1. Nonzero exit with no outcome and no work reaches a fix-it turn (item executed, turn_retry_attempts == 1).
@@ -682,7 +682,7 @@ class TestTurnFixIt(unittest.TestCase):
         """Scenario 9: Fix-it recovery resumes lane and (opted-in) session, and falls back if lane missing or no session."""
         for host_label, mod in _HOSTS:
             with self.subTest(host=host_label):
-                # Part A: Resume case (session resume is the w93his opt-in)
+                # Part A: Resume case (session resume is the 17cux-jeg56 opt-in)
                 run_dir, state, item = self._setup_run(
                     mod, id6=f"res{host_label}", budget=2, isolate=True
                 )
@@ -736,7 +736,7 @@ class TestTurnFixIt(unittest.TestCase):
                 att2 = final_item["attempts"][1]
                 self.assertEqual(att2.get("fix_it_lane"), "resumed")
                 # Both attempts ran in the SAME worktree directory. The SESSION is resumed only
-                # because this case opts in with `resume_correction_session` (w93his: the default
+                # because this case opts in with `resume_correction_session` (17cux-jeg56: the default
                 # is a fresh session; see test_10).
                 self.assertEqual(recorded_work_dirs[0], recorded_work_dirs[1])
                 self.assertEqual(att2.get("fix_it_session"), "resumed")
@@ -790,7 +790,7 @@ class TestTurnFixIt(unittest.TestCase):
     def test_10_correction_turn_reuses_lane_but_starts_a_fresh_session_by_default(
         self,
     ) -> None:
-        """w93his: a correction turn re-adopts the failed lane and does NOT resume its session."""
+        """17cux-jeg56: a correction turn re-adopts the failed lane and does NOT resume its session."""
         for host_label, mod in _HOSTS:
             with self.subTest(host=host_label):
                 # Default: no opt-in
@@ -844,7 +844,7 @@ class TestTurnFixIt(unittest.TestCase):
                 self.assertEqual(len(final_item["attempts"]), 2)
                 att2 = final_item["attempts"][1]
                 self.assertEqual(att2.get("fix_it_lane"), "resumed")
-                # w93his DEFAULT: same lane, FRESH session (the failed conversation is not resumed).
+                # 17cux-jeg56 DEFAULT: same lane, FRESH session (the failed conversation is not resumed).
                 self.assertEqual(recorded_work_dirs[0], recorded_work_dirs[1])
                 self.assertEqual(att2.get("fix_it_session"), "fresh")
                 self.assertIsNone(recorded_sessions[1])

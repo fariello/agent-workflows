@@ -1,11 +1,11 @@
 """Tests for verifier session independence and verifier state authority.
 
-IPD eow7p4:
+IPD 66vum-veq61:
   - E-01: Capture and persist verifier session ID at the shared verify site.
   - E-02: Refuse session identity collision consuming assert_distinct_sessions.
   - E-03: Check verifier state authority report-only using run_state and verify_roles.
   - E-04: Behavioral properties on both hosts, with mutation-checked collision guard.
-  - E-05: Set-level cross-IPD checks assigned by orchestrator i18yaz.
+  - E-05: Set-level cross-IPD checks assigned by orchestrator 78nug-xiw26.
 """
 
 from __future__ import annotations
@@ -101,7 +101,7 @@ def _drive_execute_turn(
         "_test_spawns": spawns,
     }
     if freeze_host_capabilities:
-        # Backlogs qkzet8 and 4dktme: frozen descriptor keeps the preflight
+        # Backlogs 54jiz-poy25 and 99bap-nib69: frozen descriptor keeps the preflight
         # from re-probing on demand under a mutated guard.
         state["host_capabilities"] = {
             "descriptor": {
@@ -469,7 +469,7 @@ def test_collision_guard_bites_by_mutation(
     forced = {
         host_sandbox_profile.CAP_FRESH_VERIFIER_SESSION: (
             True,
-            "4dktme: isolate verify-site guard from probe",
+            "99bap-nib69: isolate verify-site guard from probe",
         )
     }
     with host_sandbox_profile.forced_runner_safety_verdicts(forced):
@@ -501,12 +501,12 @@ def test_collision_guard_bites_by_mutation(
         for attempt in item_mutated.get("attempts", []):
             assert (
                 "host_capability_unavailable" not in attempt
-            ), "4dktme: mutated item unexpectedly refused by host capability preflight"
+            ), "99bap-nib69: mutated item unexpectedly refused by host capability preflight"
         refusal = render_stream.refusal_of_item(item_mutated)
         assert (
             refusal is None
             or refusal.code != run_selection_policy.SKIP_HOST_CAPABILITY_UNAVAILABLE
-        ), f"4dktme: mutated item refused by preflight: {refusal}"
+        ), f"99bap-nib69: mutated item refused by preflight: {refusal}"
 
         # Under mutation, the guard does NOT bite and the item incorrectly passes as verified!
         assert (
@@ -523,14 +523,14 @@ def test_host_verifier_gating_defaults_measured():
 
 
 # ==============================================================================
-# IPD a8yn86 (backlog qkzet8): Disabled distinct-session guard refuses preflight
+# IPD 79muk-sip79 (backlog 54jiz-poy25): Disabled distinct-session guard refuses preflight
 # ==============================================================================
 
 
 def test_disabled_distinct_session_guard_refuses_execute_preflight(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
-    """Backlog qkzet8: Disabled distinct-session guard makes execute preflight refuse."""
+    """Backlog 54jiz-poy25: Disabled distinct-session guard makes execute preflight refuse."""
     repo = _setup_test_repo(tmp_path)
     monkeypatch.setattr(agy_verifier, "assert_distinct_sessions", lambda e, v: None)
 
@@ -558,7 +558,7 @@ def test_disabled_distinct_session_guard_refuses_execute_preflight(
 
 
 def test_disabled_distinct_session_guard_unmutated_control(tmp_path: Path):
-    """Backlog qkzet8: Unmutated control with unfrozen capabilities is not refused by preflight."""
+    """Backlog 54jiz-poy25: Unmutated control with unfrozen capabilities is not refused by preflight."""
     repo = _setup_test_repo(tmp_path)
 
     state, item, _ = _drive_execute_turn(
@@ -582,14 +582,14 @@ def test_disabled_distinct_session_guard_unmutated_control(tmp_path: Path):
 
 
 # ==============================================================================
-# IPD jo55oo (backlog 4dktme): Probe detects disabled distinct session guard
+# IPD 36ter-yam32 (backlog 99bap-nib69): Probe detects disabled distinct session guard
 # ==============================================================================
 
 
 def test_fresh_verifier_probe_detects_disabled_distinct_session_guard(
     monkeypatch: pytest.MonkeyPatch,
 ):
-    """Backlog 4dktme: Probe fails closed when distinct-session guard is disabled."""
+    """Backlog 99bap-nib69: Probe fails closed when distinct-session guard is disabled."""
     # 1. Unmutated control: unforced probe reports fresh-verifier capability True
     verdicts, _ = host_sandbox_profile.probe_runner_safety_capabilities()
     assert verdicts[host_sandbox_profile.CAP_FRESH_VERIFIER_SESSION] is True

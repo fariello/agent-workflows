@@ -1,4 +1,4 @@
-"""Tests for plan findings severity gating in `aw commit` and `aw work begin` (IPD s7cu7n).
+"""Tests for plan findings severity gating in `aw commit` and `aw work begin` (IPD 73qiz-wuy53).
 
 Covers:
   E-03 / V-03: `aw commit` passes with non-blocking advisory on `warning` findings, refuses on
@@ -268,7 +268,7 @@ class WorkGateSeverityTest(unittest.TestCase):
         self.assertEqual(head_before, head_after)
 
     def test_commit_scope_drift_commits_with_advisory(self):
-        """IPD ygb3nk E-03: check.scope-drift finding prints advisory notice and permits commit."""
+        """IPD 43dug-beg77 E-03: check.scope-drift finding prints advisory notice and permits commit."""
         (self.root / "src" / "f.py").write_text(
             "print('modified scope')\n", encoding="utf-8"
         )
@@ -300,7 +300,7 @@ class WorkGateSeverityTest(unittest.TestCase):
         self.assertIn("src/f.py", show)
 
     def test_scope_drift_registered_severity_is_error(self):
-        """IPD ygb3nk E-05: check.scope-drift registered severity must be error.
+        """IPD 43dug-beg77 E-05: check.scope-drift registered severity must be error.
 
         Honest blast radius: lowering error -> warning moves the aw commit / aw work begin
         lifecycle partition ONLY. aw check, CI, aw doctor, and the opt-in pre-commit hook
@@ -319,7 +319,7 @@ class WorkGateSeverityTest(unittest.TestCase):
     # ----------------------------------------------------------------------------------
 
     def test_work_begin_scope_drift_allocates_with_advisory(self):
-        """IPD ygb3nk E-06: check.scope-drift finding prints advisory notice and allocates worktree."""
+        """IPD 43dug-beg77 E-06: check.scope-drift finding prints advisory notice and allocates worktree."""
         drift = artifact_core.Drift(
             str(self.plan_path),
             "check.scope-drift",
@@ -428,13 +428,13 @@ class WorkGateSeverityTest(unittest.TestCase):
         self.assertFalse(lease_file.exists(), "Lease file must not exist on refusal")
 
     # ----------------------------------------------------------------------------------
-    # Advisory heading and per-finding severity reporting (IPD majlt4)
+    # Advisory heading and per-finding severity reporting (IPD 85seq-vez94)
     # ----------------------------------------------------------------------------------
 
     def test_commit_scope_drift_reports_error_severity_per_line_and_no_warning_literal(
         self,
     ):
-        """IPD majlt4 E-03: aw commit on error-registered advisory finding reports error per-line.
+        """IPD 85seq-vez94 E-03: aw commit on error-registered advisory finding reports error per-line.
 
         Probe detail deliberately avoids tier words (error, warning, info) so assertions
         cannot pass vacuously (PR-103). Assertions verify the tier appears on the finding's
@@ -488,7 +488,7 @@ class WorkGateSeverityTest(unittest.TestCase):
     def test_work_begin_scope_drift_reports_error_severity_per_line_and_no_warning_literal(
         self,
     ):
-        """IPD majlt4 E-03: aw work begin on error-registered advisory finding reports error per-line.
+        """IPD 85seq-vez94 E-03: aw work begin on error-registered advisory finding reports error per-line.
 
         Probe detail deliberately avoids tier words (error, warning, info) so assertions
         cannot pass vacuously (PR-103). Assertions verify the tier appears on the finding's
@@ -524,7 +524,7 @@ class WorkGateSeverityTest(unittest.TestCase):
         self.assertTrue(lease_file.is_file(), "Lease file must exist after allocation")
 
     def test_commit_mixed_advisory_reports_distinct_per_line_severities(self):
-        """IPD majlt4 E-03: mixed advisory batch reports distinct per-line severities.
+        """IPD 85seq-vez94 E-03: mixed advisory batch reports distinct per-line severities.
 
         Two advisory findings of different registered severities (check.scope-drift: error,
         check.review-decision-unescalated: warning) must each render their own tier on their

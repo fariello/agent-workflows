@@ -22,7 +22,7 @@ from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import Callable
 
-# Spec 2aqq1c R1: MNCuVCu-CuVCuMN (M in 1-9, N in 0-9, Cu = consonant excluding l, V = aeiou).
+# Spec 76yeh-wib20 R1: MNCuVCu-CuVCuMN (M in 1-9, N in 0-9, Cu = consonant excluding l, V = aeiou).
 ID10_LEADING_DIGITS = "123456789"
 ID10_DIGITS = "0123456789"
 ID10_CONSONANTS = "bcdfghjkmnpqrstvwxyz"

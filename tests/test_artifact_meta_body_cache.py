@@ -1,7 +1,7 @@
 """Behavioral and invalidation tests for SQLite body metrics, batch history, research citations,
 additive query filters, and persistent review-staleness cache helpers in ``artifact_meta``.
 
-IPD 0da2wl (Set attdbperf Order 01).
+IPD 68guy-yox20 (Set attdbperf Order 01).
 """
 
 from __future__ import annotations

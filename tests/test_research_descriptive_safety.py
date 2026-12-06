@@ -1,4 +1,4 @@
-"""Tests for Section 8.8 output-safety enforcement at research write paths (IPD deftzy).
+"""Tests for Section 8.8 output-safety enforcement at research write paths (IPD 70muw-kiw26).
 
 Pins:
 1. HELPER CONTRACT (E-01 / V-01): research_cmd._refuse_unsafe_descriptive matches helper shape,
@@ -276,7 +276,7 @@ class TestResearchNewComparisonInjection(_BaseResearchRepo):
     """E-03, E-05 / V-03(c), V-03(d): plan_new_comparison injection refusals."""
 
     def test_plan_new_comparison_summary_injection_refused(self):
-        """E-03, E-05, V-03(d): plan_new_comparison refuses summary newline (flag currently not written per ol1m2q)."""
+        """E-03, E-05, V-03(d): plan_new_comparison refuses summary newline (flag currently not written per 86pod-big34)."""
         injected = "legit\nstatus: reference"
         files, err = C.plan_new_comparison(
             research_root=self.research,

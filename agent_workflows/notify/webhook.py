@@ -1,4 +1,4 @@
-"""Notify-only webhook and command channels (spec 6kwd2e R10.8b).
+"""Notify-only webhook and command channels (spec 21bis-mex58 R10.8b).
 
 Webhook channel supports aw (aw.notify/v1 JSON), text (plain chat webhook JSON),
 and ntfy (plain-text body with Title/Tags headers).
@@ -42,7 +42,7 @@ def notify_payload(batch: OutboundBatch) -> dict[str, Any]:
     distinct entries (one per question group). Only full mode carries question
     content, including the additive group keys ``group_id``, ``member_qids``,
     ``raisers`` and ``unblock_count`` (an ungrouped entry has ``group_id: null``
-    and empty lists). Terse payloads carry no question content (spec 6kwd2e R10.4).
+    and empty lists). Terse payloads carry no question content (spec 21bis-mex58 R10.4).
     """
     q_list: list[dict[str, Any]] = []
     if batch.mode == "full":

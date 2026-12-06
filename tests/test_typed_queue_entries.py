@@ -1,4 +1,4 @@
-"""Tests for typed queue entries, selector resolution, and dispatch seams (artdispatch 8l8dgb).
+"""Tests for typed queue entries, selector resolution, and dispatch seams (artdispatch 45fob-suf16).
 
 Covers:
 - E-10: Selection and entry shape cases (1-6) on both hosts (oc and agy).
@@ -134,8 +134,8 @@ class TestSelectionAndEntryShape(unittest.TestCase):
         """Case (1): spec and backlog id6s resolve to themselves, not plans, on both hosts.
 
         Tests both F-4 shadowing classes:
-        - Exact setid: backlog faov03 vs plan in Set faov03.
-        - Unique Set prefix: backlog 8t5ghs vs plan in Set 8t5ghsgi.
+        - Exact setid: backlog 47pen-moc94 vs plan in Set 47pen-moc94.
+        - Unique Set prefix: backlog 81xaj-det22 vs plan in Set 8t5ghsgi.
         - Plan filename substring: spec spc001 vs plan whose filename contains 'spc001'.
         """
         for host_label, mod in _HOSTS:
@@ -143,12 +143,12 @@ class TestSelectionAndEntryShape(unittest.TestCase):
                 with tempfile.TemporaryDirectory() as td:
                     repo = _make_test_repo(Path(td))
 
-                    # Exact setid shadowing: backlog item faov03 and plan wja06w with Set faov03
+                    # Exact setid shadowing: backlog item 47pen-moc94 and plan 65neb-hiq83 with Set 47pen-moc94
                     RecordBuilder(repo).backlog(
-                        id6="faov03",
+                        id6="47pen-moc94",
                         status="open",
                         set="test",
-                        summary="Backlog faov03",
+                        summary="Backlog 47pen-moc94",
                         work_kind="feature",
                         priority="medium",
                         when="2026-09-27",
@@ -156,18 +156,18 @@ class TestSelectionAndEntryShape(unittest.TestCase):
                     )
                     _write_plan(
                         repo,
-                        id6="wja06w",
-                        setid="faov03",
+                        id6="65neb-hiq83",
+                        setid="47pen-moc94",
                         order=1,
-                        slug="plan-in-faov03",
+                        slug="plan-in-47pen-moc94",
                     )
 
-                    # Prefix shadowing: backlog item 8t5ghs and plan s2ufeo in Set 8t5ghsgi
+                    # Prefix shadowing: backlog item 81xaj-det22 and plan 13biq-kus49 in Set 8t5ghsgi
                     RecordBuilder(repo).backlog(
-                        id6="8t5ghs",
+                        id6="81xaj-det22",
                         status="open",
                         set="test",
-                        summary="Backlog 8t5ghs",
+                        summary="Backlog 81xaj-det22",
                         work_kind="feature",
                         priority="medium",
                         when="2026-09-27",
@@ -175,7 +175,7 @@ class TestSelectionAndEntryShape(unittest.TestCase):
                     )
                     _write_plan(
                         repo,
-                        id6="s2ufeo",
+                        id6="13biq-kus49",
                         setid="8t5ghsgi",
                         order=1,
                         slug="plan-in-prefix-set",
@@ -197,23 +197,23 @@ class TestSelectionAndEntryShape(unittest.TestCase):
                         slug="plan-for-spc001",
                     )
 
-                    # 1. Exact setid class: faov03 selects backlog item faov03
-                    data_faov = _build_queue_for_selector(mod, repo, "faov03")
+                    # 1. Exact setid class: 47pen-moc94 selects backlog item 47pen-moc94
+                    data_faov = _build_queue_for_selector(mod, repo, "47pen-moc94")
                     q_faov = data_faov["queue"]
                     self.assertEqual(len(q_faov), 1)
-                    self.assertEqual(q_faov[0]["id6"], "faov03")
+                    self.assertEqual(q_faov[0]["id6"], "47pen-moc94")
                     self.assertEqual(q_faov[0]["artifact_type"], "backlog")
                     self.assertIn("records/backlog", q_faov[0]["configured_file"])
-                    self.assertNotEqual(q_faov[0]["id6"], "wja06w")
+                    self.assertNotEqual(q_faov[0]["id6"], "65neb-hiq83")
 
-                    # 2. Prefix class: 8t5ghs selects backlog item 8t5ghs
-                    data_8t5 = _build_queue_for_selector(mod, repo, "8t5ghs")
+                    # 2. Prefix class: 81xaj-det22 selects backlog item 81xaj-det22
+                    data_8t5 = _build_queue_for_selector(mod, repo, "81xaj-det22")
                     q_8t5 = data_8t5["queue"]
                     self.assertEqual(len(q_8t5), 1)
-                    self.assertEqual(q_8t5[0]["id6"], "8t5ghs")
+                    self.assertEqual(q_8t5[0]["id6"], "81xaj-det22")
                     self.assertEqual(q_8t5[0]["artifact_type"], "backlog")
                     self.assertIn("records/backlog", q_8t5[0]["configured_file"])
-                    self.assertNotEqual(q_8t5[0]["id6"], "s2ufeo")
+                    self.assertNotEqual(q_8t5[0]["id6"], "13biq-kus49")
 
                     # 3. Filename substring: spc001 selects spec spc001
                     data_spc = _build_queue_for_selector(mod, repo, "spc001")

@@ -35,7 +35,7 @@ class DoctorTests(unittest.TestCase):
         _git(self.root, "config", "user.name", "T")
         (self.root / ".aw" / "records").mkdir(parents=True)
         # Seed an installed VERSION matching the packaged/source version so version-drift is clean.
-        # h90ij1: the marker goes at `.aw/system/VERSION`, the location `engine.read_installed_version`
+        # 21fur-xuc18: the marker goes at `.aw/system/VERSION`, the location `engine.read_installed_version`
         # actually probes and every install writes. This fixture previously wrote `.aw/VERSION`, a path
         # NO layout creates; it only read back as "installed" because doctor's probe was reading the
         # same fictional path. With both sides corrected the fixture is genuinely installed, so the
@@ -140,7 +140,7 @@ class DoctorTests(unittest.TestCase):
     def test_split_brain_layout_detected(self) -> None:
         """A GENUINE split-brain is reported: LIVE `.agents/workflows` content beside `.aw/system`.
 
-        z1yefm E-06 updated this fixture. It previously created two BARE EMPTY directories
+        26fit-coj80 E-06 updated this fixture. It previously created two BARE EMPTY directories
         (`.agents/` and `.aw/`) and asserted split-brain, which encoded the very false positive
         that defect fixed: `.agents/skills` is the intended skills location for BOTH layouts, so
         `.agents/` exists PERMANENTLY on a correctly migrated repo, and an existence test called
@@ -302,7 +302,7 @@ class DoctorTests(unittest.TestCase):
 
 
 class DoctorEnvironmentProbeReadsCanonicalPathsTests(unittest.TestCase):
-    """h90ij1: doctor's environment probe must read the paths a real install actually writes.
+    """21fur-xuc18: doctor's environment probe must read the paths a real install actually writes.
 
     Before the fix, `probe_environment` resolved the installed VERSION from `.aw/VERSION` and
     `.agents/VERSION`, and the preset/backend from `.aw/config.json` / `.agents/config.json`.
@@ -407,7 +407,7 @@ class DoctorEnvironmentProbeReadsCanonicalPathsTests(unittest.TestCase):
 
 
 class DoctorLayoutClassificationIsContentAwareTests(unittest.TestCase):
-    """migleftover Order 01 (z1yefm) E-06: doctor's layout verdict must match the shared detector.
+    """migleftover Order 01 (26fit-coj80) E-06: doctor's layout verdict must match the shared detector.
 
     Before the fix, `probe_environment` computed the layout from bare `.is_dir()` existence
     tests, while `engine.detect_split_brain_layout` (the detector `cli._split_brain_guard`
@@ -580,7 +580,7 @@ class DoctorLayoutClassificationIsContentAwareTests(unittest.TestCase):
 
 
 class DoctorRemediationTests(unittest.TestCase):
-    """Regression tests for IPD 6k7xot: honest and runnable aw doctor remediations."""
+    """Regression tests for IPD 34fih-nuw12: honest and runnable aw doctor remediations."""
 
     # Rule table representing every branch build_remediation handles (E-06 / V-06)
     REPRESENTATIVE_DRIFTS = [
@@ -590,7 +590,7 @@ class DoctorRemediationTests(unittest.TestCase):
             "nonconformant name",
         ),
         core.Drift(
-            ".aw/records/plans/pending/20260925-doctorhint-01-6k7xot-test.ipd.md",
+            ".aw/records/plans/pending/20260925-doctorhint-01-34fih-nuw12-test.ipd.md",
             "check.setid-collision",
             "setid collision with other",
         ),
@@ -600,7 +600,7 @@ class DoctorRemediationTests(unittest.TestCase):
             "dangling release gate",
         ),
         core.Drift(
-            ".aw/records/plans/pending/20260925-doctorhint-01-6k7xot-test.ipd.md",
+            ".aw/records/plans/pending/20260925-doctorhint-01-34fih-nuw12-test.ipd.md",
             "check.status-untooled",
             "status changed to 'approved'",
         ),
@@ -666,7 +666,7 @@ class DoctorRemediationTests(unittest.TestCase):
                 "bad name",
             ),
             core.Drift(
-                ".aw/records/plans/pending/20260925-doctorhint-01-6k7xot-test.ipd.md",
+                ".aw/records/plans/pending/20260925-doctorhint-01-34fih-nuw12-test.ipd.md",
                 "check.setid-collision",
                 "collision",
             ),
@@ -676,7 +676,7 @@ class DoctorRemediationTests(unittest.TestCase):
                 "dangling",
             ),
             core.Drift(
-                ".aw/records/plans/pending/20260925-doctorhint-01-6k7xot-test.ipd.md",
+                ".aw/records/plans/pending/20260925-doctorhint-01-34fih-nuw12-test.ipd.md",
                 "check.status-untooled",
                 "changed to 'approved'",
             ),
@@ -706,13 +706,13 @@ class DoctorRemediationTests(unittest.TestCase):
 
         # Clustered plans location: must select by id6, never by path
         d_clustered_plans = core.Drift(
-            ".aw/records/plans/pending/20260925-doctorhint-01-6k7xot-test.ipd.md",
+            ".aw/records/plans/pending/20260925-doctorhint-01-34fih-nuw12-test.ipd.md",
             "check.name-nonconformant",
             "bad name",
         )
         rem_cp = doctor.build_remediation(d_clustered_plans, root)
         self.assertIsNone(rem_cp.command)
-        self.assertIn("6k7xot", rem_cp.detailed_fix)
+        self.assertIn("34fih-nuw12", rem_cp.detailed_fix)
         self.assertIn("--slug <corrected-slug>", rem_cp.detailed_fix)
         self.assertIn("--apply", rem_cp.detailed_fix)
         self.assertNotIn(
@@ -743,13 +743,13 @@ class DoctorRemediationTests(unittest.TestCase):
         self.assertIn("--apply", rem_b.detailed_fix)
 
         d_plans = core.Drift(
-            ".aw/records/plans/pending/20260925-doctorhint-01-6k7xot-test.ipd.md",
+            ".aw/records/plans/pending/20260925-doctorhint-01-34fih-nuw12-test.ipd.md",
             "check.setid-collision",
             "collision",
         )
         rem_p = doctor.build_remediation(d_plans, root)
         self.assertIsNone(rem_p.command)
-        self.assertIn("aw group plans 6k7xot", rem_p.detailed_fix)
+        self.assertIn("aw group plans 34fih-nuw12", rem_p.detailed_fix)
         self.assertIn("--set <new-set-id>", rem_p.detailed_fix)
         self.assertIn("--rename", rem_p.detailed_fix)
         self.assertIn("--apply", rem_p.detailed_fix)
@@ -782,7 +782,7 @@ class DoctorRemediationTests(unittest.TestCase):
 
         # plans: must name aw ipd set, never aw plans set
         d_p = core.Drift(
-            ".aw/records/plans/pending/20260925-doctorhint-01-6k7xot-test.ipd.md",
+            ".aw/records/plans/pending/20260925-doctorhint-01-34fih-nuw12-test.ipd.md",
             "check.blocks-release-dangling",
             "dangling",
         )
@@ -807,7 +807,7 @@ class DoctorRemediationTests(unittest.TestCase):
         """E-03/V-03: status-untooled is advisory; detailed_fix names aw ipd set directly without requiring revert."""
         root = Path(".")
         d = core.Drift(
-            ".aw/records/plans/pending/20260925-doctorhint-01-6k7xot-test.ipd.md",
+            ".aw/records/plans/pending/20260925-doctorhint-01-34fih-nuw12-test.ipd.md",
             "check.status-untooled",
             "status changed to 'approved' without history",
         )

@@ -18,14 +18,14 @@ from agent_workflows.plans_refs import (
     MutationRefEdit,
     MutationResult,
     MutationTarget,
-)  # shared self-commit result type (jgcm68)
+)  # shared self-commit result type (48puy-fir16)
 from agent_workflows import artifact_naming as _naming
 from agent_workflows import artifact_refs as _refs
 from agent_workflows import project_context as _proj_ctx
 from agent_workflows import selectors
 from agent_workflows.project_context import resolve_verb_repo_root
 
-# Filename-grammar regexes are defined ONCE in the naming authority (IPD o6b8l3); re-exported here.
+# Filename-grammar regexes are defined ONCE in the naming authority (IPD 48foh-kop83); re-exported here.
 # The rename builder uses the PERMISSIVE uniform form (open facet) so a pre-existing name with an
 # arbitrary facet still renames (byte-for-byte behavior preservation, pinned by the golden suite).
 _UNIFORM_RE = _naming._UNIFORM_RE
@@ -41,7 +41,7 @@ def _metadata_bullets(text: str) -> dict:
     """The strict `- Key: value` bullets of ``text``'s metadata region, read through `artifact_meta`.
 
     Strict bullets only, so a `---` YAML front-matter record reads as having none, as the deleted
-    per-field `- Set:`/`- Order:`/`- Id:`/`- Status:`/`- Date:` patterns did (metastore `qttoyc`).
+    per-field `- Set:`/`- Order:`/`- Id:`/`- Status:`/`- Date:` patterns did (metastore `25xad-vij97`).
     Bounded to `metadata_region`, so a quoted bullet in the body is not read.
     """
     fields, _errors = _meta.parse_metadata_block(
@@ -64,7 +64,7 @@ def _bullet_id6(text: str) -> Optional[str]:
     return declared if _core.is_valid_artifact_id(declared) else None
 
 
-# RefEdit is defined ONCE in the unified reference library (IPD 3cmnfc); re-export it so this
+# RefEdit is defined ONCE in the unified reference library (IPD 68fuf-sop72); re-export it so this
 # module's API (`RefEdit(file, kind, old, new, hits)`) is unchanged.
 RefEdit = _refs.RefEdit
 
@@ -119,7 +119,7 @@ def find_target_record(
     if candidate_rel.is_file():
         return candidate_rel.resolve()
 
-    # 2. Unified resolver (IPD laykok E-03): the full vocabulary (path/id6/setid/status/stem/
+    # 2. Unified resolver (IPD 88voj-juv93 E-03): the full vocabulary (path/id6/setid/status/stem/
     # substring). find_target_record returns a SINGLE path (first, deterministic), preserving its
     # historical single-target contract; the kind-aware ambiguity policy for the MUTATING verbs is
     # applied by their run_* engines via resolve() directly (E-07).
@@ -136,7 +136,7 @@ def _to_id6_set_id(
     mint_id6: str,
     forbidden_set_ids: Optional[Iterable[str]] = None,
 ) -> str:
-    """Resolve the target ``<setid>`` for a ``--to-id6`` conversion (spec ``2aqq1c`` R2.4)."""
+    """Resolve the target ``<setid>`` for a ``--to-id6`` conversion (spec ``76yeh-wib20`` R2.4)."""
     if new_set:
         return _core.kebab(new_set)
     forbidden: set = {mint_id6}
@@ -161,7 +161,7 @@ def compute_target_name(
 
     Returns (new_name, error_message).
 
-    ``to_id6`` (IPD ha55fi E-04, updated by spec ``2aqq1c`` R2.4): the artifact-ID conversion mode.
+    ``to_id6`` (IPD 88div-fin86 E-04, updated by spec ``76yeh-wib20`` R2.4): the artifact-ID conversion mode.
     When set and ``src_name`` is a legacy ``YYYYMMDD-HHMM-NN-<slug>[.<facet>].md`` timestamp name
     or a dated non-clustered name, honors explicit ``new_set`` / ``new_order`` first and otherwise
     derives a deterministic letter-first mnemonic ``<setid>`` via
@@ -174,7 +174,7 @@ def compute_target_name(
     if not to_id6 and not new_slug and new_set is None and new_order is None:
         return None, "at least one of --slug, --set, or --order is required to rename"
 
-    # IPD ha55fi E-04: in id6-minting mode a legacy timestamp name (YYYYMMDD-HHMM-NN-...) is the
+    # IPD 88div-fin86 E-04: in id6-minting mode a legacy timestamp name (YYYYMMDD-HHMM-NN-...) is the
     # WHOLE POINT of the conversion, and its HHMM (4 digits) unambiguously distinguishes it from the
     # uniform form (whose set segment can otherwise capture a 4-digit token). So try the legacy
     # timestamp shape FIRST when --to-id6 is set, then fall through to the uniform (already-clustered)
@@ -232,7 +232,7 @@ def compute_target_name(
         # (its HHMM disambiguates it from the uniform form); here to_id6 is necessarily False.
         return f"{date_str}-{hhmm}-{order_num:02d}-{slug}{ext}", None
 
-    # dl86am D1/D2: the two DATED non-clustered shapes below cannot hold a set, an order or an id6, so a
+    # 73vim-jey31 D1/D2: the two DATED non-clustered shapes below cannot hold a set, an order or an id6, so a
     # caller asking for any of those previously got the input name back with err None, i.e. a
     # SUCCESS that changed nothing. With `--to-id6` the target IS constructible (the same clustered
     # form the legacy-timestamp branch builds, using explicit --set or a derived letter-first
@@ -304,7 +304,7 @@ def compute_target_name(
 def plan_reference_rewrites(
     repo_root: Path, old_name: str, new_name: str
 ) -> List[RefEdit]:
-    """Find all inbound references to rewrite (IPD 3cmnfc E-04: delegates to the ONE unified matcher).
+    """Find all inbound references to rewrite (IPD 68fuf-sop72 E-04: delegates to the ONE unified matcher).
 
     Full name + whole stem (covers range shorthand) + legacy prefix, map-driven and hyphen-
     boundaried; a bare id6/setid is never touched. Signature kept (single old->new) by wrapping it
@@ -380,7 +380,7 @@ def _rename_metadata_events(
 
     Pure: builds events and writes nothing. Emits `op: "set"` only for fields already present in
     ``text`` (a `- Set:` / `- Order:` metadata bullet, or `Set:` in the `aw-prompt` comment), and
-    `op: "checkpoint"` for ``id6`` when the file declares no id6 yet (IPD ha55fi E-04).
+    `op: "checkpoint"` for ``id6`` when the file declares no id6 yet (IPD 88div-fin86 E-04).
     """
     events: List[dict] = []
     set_fields: dict = {}
@@ -423,7 +423,7 @@ def _id6_write_message(
     preview: bool,
     src: Optional[Path] = None,
 ) -> str:
-    """The preview/apply line describing WHERE the id6 is recorded in-file (IPD `ubac5n` E-04).
+    """The preview/apply line describing WHERE the id6 is recorded in-file (IPD `76pux-ber13` E-04).
 
     Exists so the message cannot describe a destination the writer does not use: a prompt's id6 goes
     into the single `<!-- aw-prompt: ... -->` comment, every other type gets a `- Id:` bullet. The
@@ -470,7 +470,7 @@ def _id6_write_message(
             )
         _src_bullets = _metadata_bullets(_src_text)
         if not (_src_bullets.get("Status") or _src_bullets.get("Date")):
-            # a88210: mirrors `run_rename_generic`'s metadata write, which writes no bullet into a
+            # 74kef-yox53: mirrors `run_rename_generic`'s metadata write, which writes no bullet into a
             # file that has no bullet block. The message must not claim a write that will not happen.
             verb = "would record" if preview else "recorded"
             return (
@@ -485,7 +485,7 @@ def _id6_write_message(
 def _read_existing_id6(
     file_path: Path, artifact_type: Optional[str] = None
 ) -> Optional[str]:
-    """Return the id6 a file already declares, or None (IPD ha55fi E-04 idempotence read).
+    """Return the id6 a file already declares, or None (IPD 88div-fin86 E-04 idempotence read).
 
     Checks post-cutover in-file mirrors (YAML and ``<!-- aw-managed-prompt: ... -->`` via
     ``artifact_meta.read_mirror_id6``) first, then falls back to legacy ``<!-- aw-prompt: ... -->``
@@ -512,7 +512,7 @@ def log_format_id6(
 ) -> Optional[str]:
     """The id6 of the record at ``file_path`` when it has a `meta/<id6>.jsonl` log, else None.
 
-    Dormancy gate of `v45j1n` (spec `4sd62s` C10a): before the cutover no record has a log, so this
+    Dormancy gate of `50hof-pes59` (spec `45xew-rij49` C10a): before the cutover no record has a log, so this
     returns None and every caller keeps its legacy behavior. The id6 is read from the post-cutover
     in-file mirror (`id:` front matter or the staged-prompt comment), a legacy `- Id:` bullet, or a
     uniform filename, and counts only if `artifact_meta._storage_format` reports `log` for it.
@@ -552,7 +552,7 @@ def append_log_rename(
 ) -> Tuple[str, Optional[str]]:
     """Append ONE append to a log-format record: a `rename` event, then a `set` of changed Set/Order.
 
-    Spec `4sd62s` 4.2 PATH HISTORY: the `rename` event carries ``verb`` (`rename`, `group` or
+    Spec `45xew-rij49` 4.2 PATH HISTORY: the `rename` event carries ``verb`` (`rename`, `group` or
     `archive`) and the NEW records-root-relative ``path`` only; the previous path is the prior
     path-bearing event in `seq` order. ``new_path=None`` writes no `rename` event (the file did not
     move), only the `set`. Raises ``ValueError``/``RuntimeError`` when the log refuses the append, so a
@@ -605,7 +605,7 @@ def find_unrewritable_path_citations(
 ) -> List[Tuple[str, str]]:
     """Find full-PATH citations of ``old_name`` whose directory differs from the file's real dir.
 
-    IPD ha55fi E-05: a ``--to-id6`` rename keeps the file in ``src_dir`` and only changes the
+    IPD 88div-fin86 E-05: a ``--to-id6`` rename keeps the file in ``src_dir`` and only changes the
     FILENAME, so the standard full-name substitution correctly rewrites a full-path citation whose
     directory equals ``src_dir``. But a citation that names a DIFFERENT directory (e.g. a stale or
     hand-typed path) cannot be safely auto-rewritten by a filename-only substitution: replacing the
@@ -885,7 +885,7 @@ def _apply_log_rename(
     emit_human: bool,
     yes: bool,
 ) -> "MutationResult":
-    """`aw rename` on a log-format record (IPD `v45j1n` E-02, spec `4sd62s` 4.2, AC-31).
+    """`aw rename` on a log-format record (IPD `50hof-pes59` E-02, spec `45xew-rij49` 4.2, AC-31).
 
     One append: a `rename` event (verb `rename`, the new records-root-relative path) and, when Set or
     Order changed, a `set` of them. No rename-ledger line is written: the event replaces it.
@@ -948,7 +948,7 @@ def run_rename_generic(
 ) -> "MutationResult":
     """Universal rename execution engine for an artifact type.
 
-    selfcommit jgcm68 E-03: RETURNS a ``MutationResult`` (rc + touched/index paths); performs NO
+    selfcommit 48puy-fir16 E-03: RETURNS a ``MutationResult`` (rc + touched/index paths); performs NO
     commit itself. The caller (``_run_noun_verb`` dispatch) places the self-commit offer ONCE."""
     if emit_human is None:
         emit_human = getattr(args, "emit_human", True)
@@ -973,7 +973,7 @@ def run_rename_generic(
             ),
         )
 
-    # IPD laykok E-07: apply the kind-aware ambiguity policy through the unified resolver. `rename`
+    # IPD 88voj-juv93 E-07: apply the kind-aware ambiguity policy through the unified resolver. `rename`
     # mutates ONE file, so a UNIQUE-id collision or an unforced substring multi-match REFUSES with
     # the candidate list; a setid selecting several is unusual for rename and, absent --force, also
     # refuses rather than silently renaming an arbitrary member.
@@ -1037,12 +1037,12 @@ def run_rename_generic(
     to_id6 = bool(getattr(args, "to_id6", False))
     apply = bool(getattr(args, "apply", False))
     update_refs = not bool(getattr(args, "no_refs", False))
-    # IPD v45j1n E-02: a record with a `meta/<id6>.jsonl` log records the rename as a `rename` event
+    # IPD 50hof-pes59 E-02: a record with a `meta/<id6>.jsonl` log records the rename as a `rename` event
     # (dormant: None for every record before the cutover, which keeps the legacy path below).
     log_id6 = log_format_id6(src, repo_root, artifact_type)
 
     # Validate explicit --set via config.validate_setid_for_authoring BEFORE locking or mutating
-    # (spec 2aqq1c R2.1-R2.6). Non-`--set` renames preserve grandfathered pre-cutover set IDs.
+    # (spec 76yeh-wib20 R2.1-R2.6). Non-`--set` renames preserve grandfathered pre-cutover set IDs.
     setid_notes: List[str] = []
     if new_set is not None:
         from agent_workflows import config as _config
@@ -1099,7 +1099,7 @@ def run_rename_generic(
                 print(warn_msg)
             setid_notes.append(warn_msg)
 
-    # IPD ha55fi E-04 / spec 2aqq1c R3.3: reuse an existing ID (idempotent, never re-mint);
+    # IPD 88div-fin86 E-04 / spec 76yeh-wib20 R3.3: reuse an existing ID (idempotent, never re-mint);
     # otherwise allocate in the repo's configured issuance_mode (lock-free on preview; holding
     # artifact_allocation_lock across occupancy scan, mint, git_mv, and _meta.create on --apply).
     existing_for_to_id6 = (
@@ -1726,7 +1726,7 @@ def run_group_generic(
                 new_order=order_val,
             )
             if err:
-                # dl86am D2: a name the verb cannot re-cluster is REFUSED, not silently kept. The old
+                # 73vim-jey31 D2: a name the verb cannot re-cluster is REFUSED, not silently kept. The old
                 # `new_name = src.name` reported a successful group whose `--rename` half did nothing.
                 msg = f"error: cannot --rename {src.name}: {err}"
                 if emit_human:
@@ -1772,7 +1772,7 @@ def run_group_generic(
             for w in warns:
                 if w not in all_warnings:
                     all_warnings.append(w)
-    # IPD 69pxm5 E-03: never rewrite citations inside an in-flight plan (live begin receipt).
+    # IPD 18nit-muh29 E-03: never rewrite citations inside an in-flight plan (live begin receipt).
     all_edits, _in_flight_notes = _refs.filter_in_flight_plan_edits(
         repo_root, all_edits
     )
@@ -1873,9 +1873,9 @@ def run_group_generic(
             m_id = _UNIFORM_RE.match(src.name)
             if m_id:
                 t_id6 = m_id.group("id6")
-        # IPD v45j1n E-03: a record with a `meta/<id6>.jsonl` log records the regroup in its log, one
+        # IPD 50hof-pes59 E-03: a record with a `meta/<id6>.jsonl` log records the regroup in its log, one
         # append of a `rename` event (verb `group`, the new path) and a `set` of the changed Set/Order
-        # (spec 4sd62s 4.2). Dormant before the cutover: no record has a log.
+        # (spec 45xew-rij49 4.2). Dormant before the cutover: no record has a log.
         log_id6 = log_format_id6(src, repo_root, artifact_type)
         if log_id6 is not None:
             moved = src.resolve() != dst.resolve()

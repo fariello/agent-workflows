@@ -1,12 +1,12 @@
 """Native, zero-runtime-dependency shell completion generators for the ``aw`` CLI.
 
-tabcomp Order 01 (bja8og): STATIC completion. ``introspect_cli_tree`` walks the argparse action
+tabcomp Order 01 (24yir-dig71): STATIC completion. ``introspect_cli_tree`` walks the argparse action
 tree of the real CLI parser into a plain dict (subcommands + flags + positional ``choices``), applying
 one explicit command-visibility policy so only genuine user commands are surfaced.
 ``generate_{bash,zsh,fish}_completion`` turn that tree into self-contained completion scripts binding
 all three console-script aliases (``aw``, ``agentwf``, ``agent-workflows``). A command offers its OWN
 arguments in the slot after its name, and a command that declares none offers NOTHING (compargs
-4y95tp): the bash generator used to end its `case` with an unconditional top-level fallback, so every
+13pug-yov93): the bash generator used to end its `case` with an unconditional top-level fallback, so every
 command without a `case` arm (31 of 48 when the fix landed) suggested the whole command list, and
 ``aw completion in<TAB>`` offered ``index`` - a token the verb then rejected. Treat that count as a
 census taken once, not a property: it moves with the command population, and the FIX does not depend on
@@ -15,7 +15,7 @@ it. Every token that originates from the parser
 shell before interpolation, because this CLI's help text contains shell-special characters
 (backticks and ``$``); no emitted script can be broken or injected by help text.
 
-tabcomp Order 02 (4f1j25): DYNAMIC contextual completion. ``complete_query`` answers a live
+tabcomp Order 02 (80nox-tuj41): DYNAMIC contextual completion. ``complete_query`` answers a live
 "complete this token stream" query from the CURRENT repository state - subcommands/flags in command
 position, then contextual artifact tokens (plan/spec/backlog ``id6`` handles, Set ids, run ids) and
 the per-type status vocabularies - and is exposed to the shells via the hidden ``aw __complete``
@@ -27,14 +27,14 @@ returns ``pathlib.Path`` objects (NOT bare id6 tokens, so this module extracts t
 path via the naming grammar), and the CLI status arguments are free-form ``nargs="+"`` (NOT argparse
 ``choices``, so the status vocabularies come from ``ipd_schema``/``attention_contract``/``backlog``).
 THAT STATUS FACT IS STILL TRUE, and is narrower than it reads now that this module DOES read positional
-``choices`` (compargs 4y95tp): exactly three positionals carry them - ``migrate-layout action``,
-``path root``, and ``completion target`` (given real ``choices`` by 4y95tp E-08 so the reported
+``choices`` (compargs 13pug-yov93): exactly three positionals carry them - ``migrate-layout action``,
+``path root``, and ``completion target`` (given real ``choices`` by 13pug-yov93 E-08 so the reported
 ``aw completion <TAB>`` case became completable at all). Statuses are not among them.
 A hard latency budget (<50ms) forbids the unscoped resolver sweep (measured ~500ms over the full
 ``executed/`` history); dynamic scans are therefore scoped to ACTIVE dispositions (``pending``/
 ``reusable`` plans, live specs/backlog) and capped.
 
-tabcomp Order 03 (jolfpj): DROP-IN installation. ``resolve_completion_dir`` /
+tabcomp Order 03 (70cof-bud50): DROP-IN installation. ``resolve_completion_dir`` /
 ``install_shell_completion`` / ``uninstall_shell_completion`` write the generated script into the
 shell's own auto-discovery directory (XDG-first, matching ``config.config_dir``'s precedence), bind
 the console-script aliases per SHELL-SPECIFIC rules (bash command-name files, one ``#compdef``-bound
@@ -44,7 +44,7 @@ compinert Order 01 below, applied only on explicit TTY consent, never under ``--
 non-interactively. Every written file carries ``INSTALL_SENTINEL`` so install refuses to clobber a
 foreign completion and uninstall removes only what this tool created.
 
-compinert Order 01 (92u0v9): CAN THE INSTALL ACTUALLY TAKE EFFECT? A drop-in file is only completed
+compinert Order 01 (26cij-zaw10): CAN THE INSTALL ACTUALLY TAKE EFFECT? A drop-in file is only completed
 if the shell's completion FRAMEWORK is loaded, and on many systems bash-completion is sourced only
 by ``/etc/profile.d/bash_completion.sh`` (LOGIN shells), so a new terminal tab gets no completion at
 all and the drop-in is inert. ``completion_framework_status`` reports that precondition as three
@@ -53,7 +53,7 @@ already sources it) so the caller can distinguish "install a package" from "add 
 ``remediation_snippet``/``install_rc_stanza``/``remove_rc_stanza`` print and (ONLY on explicit TTY
 consent) apply the one-line fix inside PAIRED FENCE MARKERS so it can be removed and upgraded.
 
-THE NO-SILENT-WRITE PROMISE, STATED PRECISELY (compinert 92u0v9, maintainer ruling 2026-09-12). The
+THE NO-SILENT-WRITE PROMISE, STATED PRECISELY (compinert 26cij-zaw10, maintainer ruling 2026-09-12). The
 drop-in installer itself still writes NO user rc/dotfile at all. The ONLY code here that can touch
 ``~/.bashrc`` is ``install_rc_stanza``/``remove_rc_stanza``, which write nothing unless their caller
 passes explicit human consent obtained on a TTY; ``--yes`` is deliberately NOT consent, and a
@@ -122,7 +122,7 @@ def _visible_subcommands(
 ) -> List[str]:
     """Return the user-facing primary subcommand names of one ``_SubParsersAction``.
 
-    The single command-visibility policy (bja8og E-01):
+    The single command-visibility policy (24yir-dig71 E-01):
       * only names that have a ``_choices_actions`` help entry are primary commands - this EXCLUDES
         argparse aliases (``att``, ``spec``, ``sanitize``, ``antigravity``, ``opencode``), which share
         their parent's parser object and carry no separate help entry;
@@ -419,7 +419,7 @@ def _attach_delegated_subtrees(
 def _positional_choices(parser: argparse.ArgumentParser) -> List[str]:
     """Return the argparse ``choices`` of this parser's FIRST user-facing positional, else ``[]``.
 
-    compargs 4y95tp E-02. A command's arguments are not always subparsers: ``aw migrate-layout`` and
+    compargs 13pug-yov93 E-02. A command's arguments are not always subparsers: ``aw migrate-layout`` and
     ``aw path`` express theirs as a positional with a fixed ``choices`` vocabulary, which
     ``introspect_cli_tree``'s subparser-only walk could not see, so the generated script had nothing
     true to offer for them. Only the FIRST positional is read, because the completion scripts
@@ -444,14 +444,14 @@ def _positional_choices(parser: argparse.ArgumentParser) -> List[str]:
 
 
 def introspect_cli_tree(parser: argparse.ArgumentParser) -> Dict[str, Any]:
-    """Recursively extract the user-facing command tree from an argparse parser (bja8og E-01).
+    """Recursively extract the user-facing command tree from an argparse parser (24yir-dig71 E-01).
 
     Returns ``{"flags": [...], "flag_choices": {...}, "flag_takes_value": [...], "subcommands": {name: <same shape>}, "choices": [...], "subcommand_aliases": {alias: primary}}``
     without mutating the parser. Models the recursion on ``cli._apply_descriptions`` (it walks
     ``_SubParsersAction.choices``), but applies the ``_visible_subcommands`` policy so internal gate
     commands and hidden aliases are absent from the tree.
 
-    ``choices`` (compargs 4y95tp E-02) carries the fixed vocabulary of the node's FIRST user-facing
+    ``choices`` (compargs 13pug-yov93 E-02) carries the fixed vocabulary of the node's FIRST user-facing
     positional, captured under its OWN key rather than merged into ``subcommands``: choice tokens are
     not subcommands (they do not nest and carry no flags of their own), so conflating them would make
     a generator emit a third level for something that cannot have one. An unconstrained positional
@@ -491,7 +491,7 @@ def introspect_cli_tree(parser: argparse.ArgumentParser) -> Dict[str, Any]:
 def _node_candidates(node: Dict[str, Any]) -> List[str]:
     """The tokens valid in the slot right after ``node``'s command name: subcommands + choices + subcommand_aliases.
 
-    compargs 4y95tp E-03. MERGED, not either/or, so a command that ever gains multiple kinds completes
+    compargs 13pug-yov93 E-03. MERGED, not either/or, so a command that ever gains multiple kinds completes
     all of them.
     """
     return sorted(
@@ -611,7 +611,7 @@ def _node_has_bash_or_zsh_content(node: Dict[str, Any]) -> bool:
 
 
 def generate_bash_completion(tree: Dict[str, Any] | None = None) -> str:
-    """Emit a self-contained Bash completion script binding all three entrypoints (bja8og E-02).
+    """Emit a self-contained Bash completion script binding all three entrypoints (24yir-dig71 E-02).
 
     Emits a single ``_aw_completion`` function that offers the top-level commands in the command
     slot, then, in the slot after a command, THAT COMMAND'S OWN arguments: its nested subcommands,
@@ -622,7 +622,7 @@ def generate_bash_completion(tree: Dict[str, Any] | None = None) -> str:
     the previous word is a choices-bearing flag. Every command, choice and flag token is
     ``shlex.quote``d before being placed in the completion word list.
 
-    THE FALL-THROUGH IS GONE ON PURPOSE (compargs 4y95tp E-01). This function used to end its `case`
+    THE FALL-THROUGH IS GONE ON PURPOSE (compargs 13pug-yov93 E-01). This function used to end its `case`
     with an unconditional top-level ``COMPREPLY=``, so any command without a `case` arm (31 of 48 when
     the fix landed) suggested the whole command list: ``aw completion in<TAB>`` offered ``index``, which
     the verb then rejected. Do not reintroduce a default arm; an empty ``COMPREPLY`` is the correct
@@ -775,7 +775,7 @@ def generate_bash_completion(tree: Dict[str, Any] | None = None) -> str:
         "        return 0",
         "    fi",
         *cases,
-        # compargs 4y95tp E-01: NO default arm and NO post-`esac` fallback. A command with no arm
+        # compargs 13pug-yov93 E-01: NO default arm and NO post-`esac` fallback. A command with no arm
         # leaves COMPREPLY empty, which is bash's signal to use its own default completion.
         "    return 0",
         "}",
@@ -786,7 +786,7 @@ def generate_bash_completion(tree: Dict[str, Any] | None = None) -> str:
 
 
 def generate_zsh_completion(tree: Dict[str, Any] | None = None) -> str:
-    """Emit a native Zsh ``#compdef`` completion script binding all three entrypoints (bja8og E-02).
+    """Emit a native Zsh ``#compdef`` completion script binding all three entrypoints (24yir-dig71 E-02).
 
     Completes top-level commands, nested subcommands, positional ``choices``, per-command flags
     (with ``_zsh_desc``-escaped descriptions via ``_describe``), and option ``choices`` at every
@@ -1319,7 +1319,7 @@ def generate(shell: str) -> str:
 
 
 # ======================================================================================
-# tabcomp Order 02 (4f1j25): dynamic, repository-state contextual completion.
+# tabcomp Order 02 (80nox-tuj41): dynamic, repository-state contextual completion.
 #
 # `complete_query(words, cword, repo_root)` is the single query engine the shells reach through
 # `aw __complete` (cli._run_dunder_complete). It returns BARE prefix-matching candidate tokens for
@@ -1472,7 +1472,7 @@ def run_id_candidates(repo_root: Optional[Path] = None) -> List[str]:
 
 def release_selector_candidates(repo_root: Optional[Path] = None) -> List[str]:
     """Selectors accepted by ``aw releases show``: every release ``id6``, every ``Version`` string,
-    and the ``next`` sentinel (IPD w0ln4q E-04).
+    and the ``next`` sentinel (IPD 31sem-gud71 E-04).
 
     Sourced from ``releases.list_releases`` (the SAME reader the verb itself uses), not a second
     filesystem walk, so completion can never offer a token the verb would reject. The releases tree is
@@ -1757,7 +1757,7 @@ def _subcommand_candidates(words: List[str], cword: int) -> List[str]:
     This mirrors the generated static scripts so ``__complete`` and the offline scripts agree on the
     static layer.
 
-    THE CHOICES HALF IS WHY THAT PARITY SENTENCE IS STILL TRUE (compargs 4y95tp E-05). When the static
+    THE CHOICES HALF IS WHY THAT PARITY SENTENCE IS STILL TRUE (compargs 13pug-yov93 E-05). When the static
     generators learned to emit positional ``choices``, this function had to learn it in the same
     change: otherwise ``aw migrate-layout <TAB>`` would offer eight actions through an offline script
     and nothing through ``aw __complete``, and the two surfaces would disagree in the file that
@@ -1836,7 +1836,7 @@ def complete_query(
             return []
 
     # 2b. `aw releases show <selector>` / `aw release show <selector>` -> release id6s + versions +
-    #     `next` (IPD w0ln4q E-04). A pure dynamic answer for the same reason as steps 1-2: no
+    #     `next` (IPD 31sem-gud71 E-04). A pure dynamic answer for the same reason as steps 1-2: no
     #     subcommand name is valid in the selector slot.
     if (
         cword >= 3
@@ -1863,7 +1863,7 @@ def complete_query(
 
     # 3. Run-family TARGET positions -> Set ids + run ids (pure dynamic answer).
     #
-    # runnamecollapse 0soncw E-08: `run` and `runs` used to be ONE completion surface, which is now
+    # runnamecollapse 74koy-sar61 E-08: `run` and `runs` used to be ONE completion surface, which is now
     # wrong in both directions, because the two nouns no longer take the same thing in the same slot:
     #
     #   * `aw runs <TAB>`        -> a TARGET (bare viewer), so offer set ids + run ids.
@@ -1906,9 +1906,9 @@ def complete_query(
 
 
 # ======================================================================================
-# tabcomp Order 03 (jolfpj) E-01: DROP-IN auto-discovery installation.
+# tabcomp Order 03 (70cof-bud50) E-01: DROP-IN auto-discovery installation.
 #
-# The core promise, stated precisely since compinert 92u0v9: we NEVER SILENTLY edit `~/.bashrc`,
+# The core promise, stated precisely since compinert 26cij-zaw10: we NEVER SILENTLY edit `~/.bashrc`,
 # `~/.zshrc`, or `config.fish`. The drop-in install below writes NO rc/dotfile at all; the ONLY rc
 # write in this module is the fenced remediation stanza (`install_rc_stanza`), which requires
 # explicit consent from a human on a TTY, refuses under `--yes`, and never fires non-interactively.
@@ -1979,7 +1979,7 @@ def _write_text_exact(path: Path, text: str) -> None:
 
 
 def resolve_completion_dir(shell: str, custom_dir: Optional[Path] = None) -> Path:
-    """Return the drop-in auto-discovery directory for ``shell`` (jolfpj E-01).
+    """Return the drop-in auto-discovery directory for ``shell`` (70cof-bud50 E-01).
 
     ``custom_dir`` overrides everything (``--dir``). Otherwise the shell's XDG base env var wins
     (``XDG_DATA_HOME`` for bash/zsh, ``XDG_CONFIG_HOME`` for fish) and falls back to
@@ -2081,14 +2081,14 @@ def install_shell_completion(
     target_dir: Optional[Path] = None,
     dry_run: bool = False,
 ) -> Dict[str, Any]:
-    """Write the drop-in completion file (+ per-shell alias binding) for ``shell`` (jolfpj E-01).
+    """Write the drop-in completion file (+ per-shell alias binding) for ``shell`` (70cof-bud50 E-01).
 
     Creates the auto-discovery directory if needed, writes the generated script prefixed with
     ``INSTALL_SENTINEL``, and adds the bash command-name alias symlinks (zsh/fish bind their aliases
     from inside the single generated file). Idempotent: re-running rewrites OUR file and leaves the
     result identical.
 
-    THIS FUNCTION READS AND WRITES NO USER RC/DOTFILE AT ALL. That is unchanged by compinert 92u0v9,
+    THIS FUNCTION READS AND WRITES NO USER RC/DOTFILE AT ALL. That is unchanged by compinert 26cij-zaw10,
     which added rc handling as SEPARATE functions (``completion_framework_status`` may READ an rc
     file to report a fact; ``install_rc_stanza`` writes one only on explicit TTY consent). Neither is
     called from here, so this remains a pure drop-in write.
@@ -2164,7 +2164,7 @@ def uninstall_shell_completion(
     target_dir: Optional[Path] = None,
     dry_run: bool = False,
 ) -> Dict[str, Any]:
-    """Remove ONLY the drop-in files this tool created for ``shell`` (jolfpj E-01).
+    """Remove ONLY the drop-in files this tool created for ``shell`` (70cof-bud50 E-01).
 
     Sentinel-gated: a file or symlink we did not create is left untouched and reported under
     ``skipped``, never deleted. Returns ``{"shell", "dir", "removed", "skipped", "dry_run"}``.
@@ -2219,7 +2219,7 @@ def is_completion_installed(shell: str, target_dir: Optional[Path] = None) -> bo
 def installed_completion_state(shell: str, target_dir: Optional[Path] = None) -> str:
     """Classify the installed drop-in file for ``shell`` as ``absent``/``current``/``stale``.
 
-    compargs 4y95tp E-06. ``is_completion_installed`` is a PRESENCE check, so an installed script that
+    compargs 13pug-yov93 E-06. ``is_completion_installed`` is a PRESENCE check, so an installed script that
     no longer matches what this CLI would generate is indistinguishable from a fresh one: the
     generated file is written once by ``aw completion install`` and NOTHING in the install/upgrade
     path regenerates it, so an upgrade that adds or renames a command leaves the user completing a
@@ -2282,7 +2282,7 @@ def installed_completion_state(shell: str, target_dir: Optional[Path] = None) ->
 
 
 # --------------------------------------------------------------------------------------
-# Notice throttle stamp and version key (s2yf26 E-01, E-02)
+# Notice throttle stamp and version key (71bif-dov31 E-01, E-02)
 # --------------------------------------------------------------------------------------
 
 NOTICE_STAMP_FILENAME = "completion-notice.json"
@@ -2403,7 +2403,7 @@ def notice_version_key(version: Optional[str] = None) -> str:
 
 
 # ======================================================================================
-# compinert Order 01 (92u0v9) E-01..E-03: CAN THE INSTALLED COMPLETION ACTUALLY TAKE EFFECT?
+# compinert Order 01 (26cij-zaw10) E-01..E-03: CAN THE INSTALLED COMPLETION ACTUALLY TAKE EFFECT?
 #
 # THE DEFECT THIS SECTION EXISTS TO FIX. `aw completion install` writes into a directory whose
 # whole purpose is AUTO-DISCOVERY BY THE SHELL'S COMPLETION FRAMEWORK, so that framework being

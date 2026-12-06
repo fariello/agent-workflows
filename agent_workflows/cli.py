@@ -13,7 +13,7 @@ All output goes through `term.Term` for accessible, degrade-when-piped styling (
 """
 
 # PYTHON_ARGCOMPLETE_OK
-# tabcomp Order 02 (4f1j25) E-03: the argcomplete global-completion marker. It MUST be a real `#`
+# tabcomp Order 02 (80nox-tuj41) E-03: the argcomplete global-completion marker. It MUST be a real `#`
 # comment within the first 1024 bytes of the INVOKED script and cannot live inside the docstring
 # above (argcomplete scans for a bare comment token). HONEST SCOPE: the `aw`/`agentwf`/
 # `agent-workflows` entrypoints are pip/hatchling-generated console-script wrappers (pyproject.toml
@@ -107,7 +107,7 @@ else:
 _TITLE_STYLE_VALUES: Tuple[str, ...] = ("short", "medium", "long", "none")
 
 # --------------------------------------------------------------------------------------
-# Process-wide presentation & command publication (s2yf26 E-03, E-04)
+# Process-wide presentation & command publication (71bif-dov31 E-03, E-04)
 # --------------------------------------------------------------------------------------
 
 _LAST_OUTPUT_MODE: Optional[OutputMode] = None
@@ -241,7 +241,7 @@ _DESCRIPTIONS = {
         "`source <(aw completion bash)`. Static generation only; dynamic id/enum completion and "
         "drop-in install arrive in later tabcomp children."
     ),
-    # runconcur-01 (`vddpml`) E-07, OQ-04 option (ii). The verb exists because a driver-side lock does
+    # runconcur-01 (`10yan-tas65`) E-07, OQ-04 option (ii). The verb exists because a driver-side lock does
     # not touch the hand path, and the incident that motivated it WAS a hand integration racing a
     # driver. Its honest limit is stated in the text rather than left for a reader to discover: it binds
     # whoever uses it, and a raw `git merge` typed by someone who does not is unaffected.
@@ -346,7 +346,7 @@ _DESCRIPTIONS = {
         "guards. Non-interactive or machine-mode callers must pass --by-human and "
         "a non-empty --message."
     ),
-    # runnamecollapse 0soncw E-07: the run surface is split by DIRECTION. `aw run` WRITES,
+    # runnamecollapse 74koy-sar61 E-07: the run surface is split by DIRECTION. `aw run` WRITES,
     # `aw runs` READS, so these help entries follow the leaves to their owning noun.
     "run": (
         "The WRITING half of the run surface, in two groups. HOST-NEUTRAL DISPATCH launches an IPD "
@@ -356,7 +356,7 @@ _DESCRIPTIONS = {
         "attempt outcome), 'cancel' (record a terminal cancellation), and 'finalize' (evaluate the "
         "completion predicate and record terminal completion). To INSPECT a run, use 'aw runs'."
     ),
-    # runanalytics Order 08 (`mm5p3v`) E-02 then Order 09 (`ixis0c`) E-01: the mutating verbs on this
+    # runanalytics Order 08 (`34mub-hud84`) E-02 then Order 09 (`75yig-dek22`) E-01: the mutating verbs on this
     # noun are now ENUMERATED BY NAME rather than counted. This is the SEPARATE description the
     # `--help` page actually renders; `_RUNS_DESCRIPTION` further down is the parser's own, and both
     # must agree or the help text asserts a read-only surface that writes.
@@ -489,7 +489,7 @@ _DESCRIPTIONS = {
         "with its metadata log. Available after `aw migrate metadata`; before it, refuses and "
         "writes nothing."
     ),
-    # hostcap-01 (mjx7ne) E-06: read-only inspection over the probed host capability contract.
+    # hostcap-01 (39bij-ram60) E-06: read-only inspection over the probed host capability contract.
     "host": (
         "Inspect what an agent host can actually GUARANTEE, as decided by executed probes "
         "rather than by configuration or version strings. 'host probe <host>' runs the "
@@ -523,7 +523,7 @@ _DESCRIPTIONS = {
         "(system|config|state|records) for the target repo. --agent prints only the "
         "absolute path (no prose), suitable for scripting."
     ),
-    # wslayout Order 05 (30jug9), spec kw5y2s Section 6.2. STRICTLY READ-ONLY, and the help text
+    # wslayout Order 05 (97hag-wup16), spec 69pev-qin86 Section 6.2. STRICTLY READ-ONLY, and the help text
     # says so first, because the adjacent `aw migrate-layout` verb is TRANSACTIONAL and moves a
     # legacy tree: tab completion puts the two side by side, so a user who cannot tell them apart
     # from one line of help is one keystroke from a migration they did not ask for.
@@ -612,7 +612,7 @@ _DESCRIPTIONS = {
         "Remove the entry matching the given repo path or entry (exact or glob) from the "
         "never-install exclude list. Returns nonzero if nothing matched."
     ),
-    # worksequence i6015i E-01: the `todo` entry here was DELETED. It described the action ledger that
+    # worksequence 80bup-tip78 E-01: the `todo` entry here was DELETED. It described the action ledger that
     # setupmarker removed, and `todo` is now an argparse ALIAS of the canonical `next`. An alias shares
     # the SAME parser object as its canonical name, so `_apply_descriptions` (which walks every
     # `choices` key) would let whichever alias it visited LAST overwrite the canonical description for
@@ -622,7 +622,7 @@ _DESCRIPTIONS = {
         "Inspect a records artifact or run a reserved read-only inspection view: "
         "'stale-reviews', 'review-decisions', 'graduation', 'board', 'history', 'runs', or "
         "'artifact <selector>' (collision escape hatch). Any other first token resolves as a "
-        "records artifact selector (an id6 like pp6y76, a set id, a filename fragment, or a "
+        "records artifact selector (an id6 like 66pay-bez54, a set id, a filename fragment, or a "
         "status, across plans/specs/research/backlog/prompts/walkthroughs/roadmaps). A selector "
         "naming no artifact anywhere exits 2, while a standing-status token with nothing to show "
         "exits 0. Use --dir to point the records lookup at a specific repo."
@@ -722,7 +722,7 @@ _DESCRIPTIONS = {
         "a state-bound --preview-token; pass --apply --preview-token <token> to enable id10 "
         "issuance or --pause to revert future mints to id6 without rewriting legacy records."
     ),
-    # worksequence i6015i E-01/E-04: `next` is the canonical name; the three historical spellings are
+    # worksequence 80bup-tip78 E-01/E-04: `next` is the canonical name; the three historical spellings are
     # aliases of it. `--order-by` is what makes the name honest: without it the view is a SET sorted
     # by (class, path, id), which is not an answer to "in what order".
     "next": (
@@ -878,7 +878,7 @@ _DESCRIPTIONS = {
         "a fail."
     ),
     "ipd-executed-gate": (
-        "Local pre-commit gate (ipdgates Order dulzpy): refuse a raw (non-finalize) plan-to-"
+        "Local pre-commit gate (ipdgates Order 58nug-wut16): refuse a raw (non-finalize) plan-to-"
         "executed commit. Inspects the staged diff and, for each plan gaining '- Status: executed'/"
         "'done' or moved into an executed/ directory, requires matching finalize evidence in "
         ".aw/state/ (the transaction journal proving 'aw ipd finalize' performed the transition); "
@@ -887,8 +887,8 @@ _DESCRIPTIONS = {
         "= ok/no-op, 1 = refused. Invoked by the repo:local pre-commit hook, not typically by hand."
     ),
     "ipd-status-untooled-gate": (
-        "Local pre-commit gate (proclint 79li67): flag a raw (untooled) INTERMEDIATE plan status "
-        "change - the sibling of the dulzpy terminal gate. Inspects the staged diff and, for each "
+        "Local pre-commit gate (proclint 14mem-zos95): flag a raw (untooled) INTERMEDIATE plan status "
+        "change - the sibling of the 58nug-wut16 terminal gate. Inspects the staged diff and, for each "
         "plan whose '- Status:' changed in this commit with NO matching tool-authored "
         "'## Workflow history' transition line for the new status (the fingerprint of a hand-edit), "
         "refuses the commit naming 'aw set <status> <id6>'. Commit-scoped (only changed plan files; "
@@ -898,7 +898,7 @@ _DESCRIPTIONS = {
         "Invoked by the repo:local pre-commit hook, not typically by hand."
     ),
     "backlog-blocking-close-gate": (
-        "Local pre-commit gate (bklggrad f1dhht): refuse committing a release-blocking backlog item "
+        "Local pre-commit gate (bklggrad 98jiv-doc30): refuse committing a release-blocking backlog item "
         "closed to '- Status: done' (or moved into done/) without a preserved-or-satisfied gate - the "
         "bypass-catcher for a hand-edit that skips 'aw backlog set done'. Inspects the staged diff and "
         "delegates to the shared 'check_engine.evaluate_blocking_close' predicate (via the commit-scoped "
@@ -910,7 +910,7 @@ _DESCRIPTIONS = {
         "grandfathered). Exit 0 = ok/no-op, 1 = refused. Invoked by the repo:local pre-commit hook."
     ),
     "ipd-dependency-statement-gate": (
-        "Local pre-commit gate (ipddeps mp88bl): refuse committing a staged IPD whose "
+        "Local pre-commit gate (ipddeps 50neb-bam59): refuse committing a staged IPD whose "
         "'- Item-Dependencies' statement is malformed, dangling, ambiguous, or cyclic - the "
         "bypass-catcher for a hand-edit that skips 'aw ipd dependencies set'. Inspects the staged "
         "diff over a staged-overlay snapshot and delegates to the shared "
@@ -922,7 +922,7 @@ _DESCRIPTIONS = {
         "refused. Invoked by the repo:local pre-commit hook."
     ),
     "meta-log-append-gate": (
-        "Local pre-commit gate (metastore jq82as; spec 4sd62s 4.8): refuse a staged change to "
+        "Local pre-commit gate (metastore 49mop-nok44; spec 45xew-rij49 4.8): refuse a staged change to "
         "'.aw/records/meta/*.jsonl' unless the staged bytes are the HEAD bytes plus whole new "
         "lines accepted by the artifact_meta loader. Delegates every byte and event judgement to "
         "'artifact_meta.check_staged_log_append', so no code outside artifact_meta opens a log. "
@@ -930,7 +930,7 @@ _DESCRIPTIONS = {
         "portable authority). Exit 0 = ok/no-op, 1 = refused. Invoked by the repo:local pre-commit hook."
     ),
     "notify": (
-        "Configure, test, inspect, and run notification channels (spec 6kwd2e R10): "
+        "Configure, test, inspect, and run notification channels (spec 21bis-mex58 R10): "
         "'status' reports channel health and receiver lock status, 'setup' configures "
         "Telegram (pairing and button verification), webhooks (ntfy, Teams, Google Chat) "
         "or command hooks, 'test' sends test notifications, 'disable' turns off a channel, "
@@ -1051,13 +1051,13 @@ class _AwArgumentParser(argparse.ArgumentParser):
         # Silently resolving conflicts already shipped a real defect in the past: declaring
         # `--agent` on a subparser with parents=[common] emptied the shared parent action's
         # option_strings in place, making `aw attention` parse with `agent=True` permanently on
-        # and breaking CLI invocations (see `p0l1to` and the `--oc-agent` registration site).
+        # and breaking CLI invocations (see `83goj-huj21` and the `--oc-agent` registration site).
         #
         # Note: the blanket `kwargs.setdefault("conflict_handler", "resolve")` line removed here
         # was never argued for; it arrived unremarked in commit ef55eadb (a 984-line CLI migration)
         # with no comment and no explanation. Do not re-add "resolve" here.
         #
-        # Prefix abbreviation is deliberately disabled (allow_abbrev=False per IPD 75ic2f):
+        # Prefix abbreviation is deliberately disabled (allow_abbrev=False per IPD 86nop-cug35):
         # a flag added to a shared parent (such as --fields) must never silently change the
         # meaning, resolution, or availability of an existing invocation on any leaf.
         # Allowing prefix abbreviation introduces order- and coexistence-dependent behavior
@@ -1072,7 +1072,7 @@ class _AwArgumentParser(argparse.ArgumentParser):
         if "__{LIFECYCLE_LEGEND}__" in text:
             legend = Term(color=False).format_lifecycle_legend(both_forms=True)
             indented = "\n".join(f"  {line}" for line in legend.splitlines())
-            block = f"LIFECYCLE LEGEND (spec uonrjg Section 9.2)\n{indented}\n"
+            block = f"LIFECYCLE LEGEND (spec 40guz-bip54 Section 9.2)\n{indented}\n"
             text = text.replace("__{LIFECYCLE_LEGEND}__", block)
         return text
 
@@ -1115,7 +1115,7 @@ class _AwArgumentParser(argparse.ArgumentParser):
     def parse_known_args(self, args=None, namespace=None):
         """Parse arguments allowing options anywhere among positionals on safe leaves.
 
-        optanywhere z593o5 E-03. Delegates to argparse's parse_known_intermixed_args
+        optanywhere 63joy-jug80 E-03. Delegates to argparse's parse_known_intermixed_args
         when, and only when, the leaf parser is SAFE for intermixed parsing (has a
         greedy positional, and carries no REMAINDER or PARSER positional action).
         Three guards are load-bearing:
@@ -1169,7 +1169,7 @@ class _AwArgumentParser(argparse.ArgumentParser):
 class _ViewerOrLeafSubParsersAction(argparse._SubParsersAction):
     """Route `aw runs`' first positional either to a LEAF subparser or to the bare VIEWER.
 
-    runnamecollapse 0soncw E-03. `aw runs` must carry BOTH shapes at once:
+    runnamecollapse 74koy-sar61 E-03. `aw runs` must carry BOTH shapes at once:
 
       * `aw runs <leaf> <target> [leaf flags]` - nine read-only leaves, each with a REQUIRED single
         positional and its own flags (`--workflow`, `--actor`, ...).
@@ -1296,7 +1296,7 @@ _SHOW_COMMON_BOOL_ATTRS: Tuple[str, ...] = (
 class _ShowViewOrArtifactSubParsersAction(argparse._SubParsersAction):
     """Route `aw show`'s first positional either to a reserved view subparser or bare artifact lookup.
 
-    cliverbs Order 02 (`p06t7i` E-01, spec `ogd2nv` R-09 / R-10). `aw show` carries both shapes:
+    cliverbs Order 02 (`15vom-fum68` E-01, spec `12com-duv52` R-09 / R-10). `aw show` carries both shapes:
 
       * `aw show <view> [...]` - seven registered read-only views (`stale-reviews`,
         `review-decisions`, `graduation`, `board`, `history`, `runs`, `artifact`), each a real
@@ -1533,7 +1533,7 @@ def _non_negative_int(value: str) -> int:
 
 
 def _add_commit_flags(parser: argparse.ArgumentParser) -> None:
-    """selfcommit jgcm68 E-01: register the SHARED ``--commit``/``--no-commit`` arg group on a
+    """selfcommit 48puy-fir16 E-01: register the SHARED ``--commit``/``--no-commit`` arg group on a
     records-mutating parser. ``--commit`` commits the verb's own path-scoped changes without
     prompting (the only way to commit non-interactively); ``--no-commit`` skips the offer entirely.
     With neither, on a TTY the verb prompts, and non-interactively it is a NO-OP (never commits
@@ -1641,7 +1641,7 @@ def _configure_migrate_layout_parser(p_migrate: argparse.ArgumentParser) -> None
 
 
 def _add_without_receipt_flags(parser: argparse.ArgumentParser) -> None:
-    """legacyfin `18kg7o` E-05: the reasoned no-receipt bypass, shared by every finalize route.
+    """legacyfin `60vux-heg35` E-05: the reasoned no-receipt bypass, shared by every finalize route.
 
     Only needed for a plan approved AFTER this repo's `ipd_begin_receipt` cutover (a skipped
     `aw ipd begin`); a legacy plan finalizes on a git-derived baseline with a NOTICE and no flag.
@@ -1665,7 +1665,7 @@ def _add_without_receipt_flags(parser: argparse.ArgumentParser) -> None:
     )
 
 
-# worksequence i6015i E-03/E-04: the `aw next --order-by` choices come from the ONE contract tuple.
+# worksequence 80bup-tip78 E-03/E-04: the `aw next --order-by` choices come from the ONE contract tuple.
 # Imported lazily inside the helper (not at module import) to keep the CLI module's import graph
 # unchanged, and falling back to the bare default keeps `--help` buildable even if the contract module
 # cannot be imported (a broken install must not make the whole parser unbuildable).
@@ -1719,7 +1719,7 @@ class _RunStatusAction(argparse.Action):
 
 
 class _VersionAction(argparse.Action):
-    """Print the version and exit, conditionally appending a stale-build note (IPD whz0oi / E-06)."""
+    """Print the version and exit, conditionally appending a stale-build note (IPD 43pit-joc57 / E-06)."""
 
     def __init__(
         self,
@@ -1766,7 +1766,7 @@ class _VersionAction(argparse.Action):
 
 
 # --------------------------------------------------------------------------------------
-# Dest shadowing refusal & validation pass (z05z73 E-02, E-03)
+# Dest shadowing refusal & validation pass (76fos-zuv82 E-02, E-03)
 # --------------------------------------------------------------------------------------
 
 
@@ -1946,7 +1946,7 @@ def _build_parser(_only_cmd: Optional[str] = None) -> argparse.ArgumentParser:
 
 
 def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentParser:
-    # ttyflags `yaxr4i` E-01/E-02: TWO nested parents, because the two flag pairs have different
+    # ttyflags `61qak-miw18` E-01/E-02: TWO nested parents, because the two flag pairs have different
     # reach and collapsing them into one was measurably wrong.
     #
     # `presentation` holds the STYLING pair (`--color`/`--no-color`) and the INTERACTIVITY pair
@@ -2154,7 +2154,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         action="store_true",
         help="Keep updating a detected legacy .agents/ layout in place with deprecation notice without migrating.",
     )
-    # migleftover Order 01 (z1yefm) E-01 / setprompt Order 03 (o7k6lt) E-04: make a CLEANUP
+    # migleftover Order 01 (26fit-coj80) E-01 / setprompt Order 03 (13cec-div54) E-04: make a CLEANUP
     # disposition reachable from an install-driven migration. An unattended install migration
     # defaults to remove when nothing is saved (maintainer ruling 2026-09-26), restricted to
     # leftovers recoverable unchanged from HEAD.
@@ -2168,7 +2168,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "restore unchanged), or defer (record for a later cleanup). Opt out with --leftovers defer "
         "or 'aw config set defaults.leftovers defer'.",
     )
-    # tabcomp Order 03 (jolfpj) E-04: opt-in shell-completion setup during install. Default `none`
+    # tabcomp Order 03 (70cof-bud50) E-04: opt-in shell-completion setup during install. Default `none`
     # keeps a non-interactive/batch install non-destructive toward the user's completion dirs.
     p_install.add_argument(
         "--completion",
@@ -2255,7 +2255,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         action="store_true",
         help="Keep updating a detected legacy .agents/ layout in place with deprecation notice without migrating.",
     )
-    # tabcomp Order 03 (jolfpj) E-04: same opt-in completion flag on the setup verb.
+    # tabcomp Order 03 (70cof-bud50) E-04: same opt-in completion flag on the setup verb.
     p_setup.add_argument(
         "--completion",
         choices=["auto", "bash", "zsh", "fish", "none"],
@@ -2312,7 +2312,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "status", parents=[common], help="Show environment + currency summary."
     )
 
-    # runconcur-01 (`vddpml`) E-07, OQ-04 option (ii): the repository integration lock, made reachable
+    # runconcur-01 (`10yan-tas65`) E-07, OQ-04 option (ii): the repository integration lock, made reachable
     # by a HUMAN or a non-runner agent publishing to `main` by hand. Declared at the `aw` layer rather
     # than under a host noun deliberately: the lock is a REPOSITORY fact and the actor it exists for has
     # no host at all, so putting it under `aw oc`/`aw agy` would make a host-neutral protocol look like
@@ -2366,7 +2366,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Explicitly set this Zellij tab name or terminal window title instead of stripping glyphs.",
     )
 
-    # suiteeff Order 02 (0o0wt2): tree-keyed full-suite entry point (`aw suite`).
+    # suiteeff Order 02 (31pef-puk64): tree-keyed full-suite entry point (`aw suite`).
     p_suite = sub.add_parser(
         "suite",
         parents=[common],
@@ -2472,7 +2472,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Also check PyPI for a newer published release (network; off by default).",
     )
 
-    # cihealth Order 02 (n7xlhm) E-03: Periodic health checkup
+    # cihealth Order 02 (24coq-bop80) E-03: Periodic health checkup
     p_checkup = sub.add_parser(
         "checkup",
         parents=[common],
@@ -2638,7 +2638,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     p_ipd_scaffold.add_argument(
         "--author", default=None, help="Author (or set AW_IPD_AUTHOR)."
     )
-    # planprio lkexaw E-10: Priority and Work-Kind are decided at first recording. Either pass both,
+    # planprio 17mox-xoc89 E-10: Priority and Work-Kind are decided at first recording. Either pass both,
     # or pass --from-backlog to inherit them (and Blocks-Release) from the item; scaffold refuses
     # otherwise. No argparse choices on purpose: the refusal names the vocabulary and the inherited
     # value is validated on the same path.
@@ -2709,7 +2709,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Write the change (default is preview only).",
     )
 
-    # rdyrecheck Order 01 (qhy3i3): RE-EVALUATE a stale `- Readiness: no-go` rather than strand it.
+    # rdyrecheck Order 01 (39vic-bis53): RE-EVALUATE a stale `- Readiness: no-go` rather than strand it.
     p_ipd_recheck = ipd_sub.add_parser(
         "recheck-readiness",
         parents=[common],
@@ -2759,7 +2759,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "--dir", default=None, help="Repo root (default: current directory)."
     )
 
-    # execset Order 01 (iy1a2g): compile an approved Set into a plan-only execution manifest.
+    # execset Order 01 (23rak-dif40): compile an approved Set into a plan-only execution manifest.
     p_ipd_execset = ipd_sub.add_parser(
         "execute-set",
         parents=[common],
@@ -2843,7 +2843,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         default=None,
         help="Record the spec id6 this plan graduated from; '-' clears it.",
     )
-    # setidhard bwgyum E-04: declared on this surface too because `status_set` (which performs the
+    # setidhard 39rez-moq17 E-04: declared on this surface too because `status_set` (which performs the
     # write) is record-type-agnostic, and `releases.check_graduated_to` tolerates the field on a plan
     # for the same symmetry reason its `From-Backlog` twin does. The field's PRIMARY home is the SOURCE
     # (a backlog item or spec); a plan carrying it is legal, not idiomatic.
@@ -2861,7 +2861,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         choices=["low", "medium", "high"],
         help="Set the plan's Priority (low|medium|high). Persists on a no-op transition.",
     )
-    # wkindname ng2blv: the recognized-but-optional `- Work-Kind:` field (the NATURE of the work),
+    # wkindname 78dur-sej19: the recognized-but-optional `- Work-Kind:` field (the NATURE of the work),
     # mirroring `--priority` above. Named `--work-kind`, not `--kind`, because `Kind` is already the
     # plan's REQUIRED structural field (child|orchestrator). Shared vocab is backlog.KINDS.
     p_ipd_set.add_argument(
@@ -2881,7 +2881,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         default=False,
         help="Confirm approving a batch that contains plans whose review may be stale",
     )
-    # apprvguard d7bnhc E-06: the ONE named override on the approval gate. It is deliberately NOT
+    # apprvguard 90cig-mux28 E-06: the ONE named override on the approval gate. It is deliberately NOT
     # implied by --by-human (a human attesting they approved is not a human saying which question
     # they decided to approve over), and it overrides ONLY the blocking-open-question refusal - a
     # negative review verdict has no override at all, by design.
@@ -2892,7 +2892,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Approve a plan over an unresolved BLOCKING open question, recording the override in "
         "its history. Does NOT override a negative review verdict (that has no override).",
     )
-    # setterguard 4bc1nd E-02: the named override on the terminal-reopen refusal, declared on EVERY
+    # setterguard 59maw-rop82 E-02: the named override on the terminal-reopen refusal, declared on EVERY
     # surface that reaches `run_set_command` so the gate cannot be dodged by choosing a different
     # spelling (the `--allow-open-questions` precedent directly above). Deliberately NOT `--force`,
     # which already means "act on all of an ambiguous multi-match" on this same path.
@@ -2904,7 +2904,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "not-executed), recording the override in its history. Prefer a corrective IPD; use this "
         "only when a plan reached a terminal state in error.",
     )
-    # reviewgateux 55tt85 E-02: named override on the unreviewed-plan approval gate, declared
+    # reviewgateux 45tiw-wus51 E-02: named override on the unreviewed-plan approval gate, declared
     # uniformly across all four `set` parsers (`p_ipd_set`, `p_set`, `p_backlog_set`, `p_specs_set`)
     # matching `--allow-terminal-reopen`. Deliberately NOT `--force`, which already means "act on
     # all of an ambiguous multi-match" on the `set` path.
@@ -2977,9 +2977,9 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Override a live holder on this plan with a required non-empty reason, recorded in workflow history. This is an explicit recorded speed bump, not authorization.",
     )
     _add_without_receipt_flags(p_ipd_set)
-    _add_commit_flags(p_ipd_set)  # selfcommit jgcm68 E-01/E-05
+    _add_commit_flags(p_ipd_set)  # selfcommit 48puy-fir16 E-01/E-05
 
-    # ipddeps Order g69y23: `aw ipd dependencies set` writes the machine-readable, id6-grounded
+    # ipddeps Order 90sut-kay64: `aw ipd dependencies set` writes the machine-readable, id6-grounded
     # cross-IPD `Item-Dependencies` field (a DIFFERENT layer from the intra-plan `Depends on:`
     # E-item field). It routes through the SAME hoisted no-op-safe write as `aw ipd set
     # --from-backlog`, so the value persists on a same-status transition.
@@ -3033,7 +3033,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     p_ipd_deps_set.add_argument(
         "--yes", "-y", action="store_true", help="Confirm mutation without prompting."
     )
-    # depverb f6idxs E-02: the explicit escape hatch for a DELIBERATE forward reference. Scoped to
+    # depverb 89duq-jac70 E-02: the explicit escape hatch for a DELIBERATE forward reference. Scoped to
     # the `dangling` verdict only; the help text must state that boundary, because an operator
     # reading only `--help` would otherwise assume it covers every resolution failure.
     p_ipd_deps_set.add_argument(
@@ -3046,7 +3046,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "by waiting.",
     )
 
-    # depverb f6idxs E-03/E-04: `aw ipd dependencies remove` drops ONE edge from a many-edge
+    # depverb 89duq-jac70 E-03/E-04: `aw ipd dependencies remove` drops ONE edge from a many-edge
     # statement, so a repair is a verb rather than a hand-rewrite of the whole list.
     p_ipd_deps_remove = p_ipd_deps_sub.add_parser(
         "remove",
@@ -3092,7 +3092,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "fail).",
     )
 
-    # ipdgates Order 03 (xjbvu2): `aw ipd begin` fail-closed execution-start receipt.
+    # ipdgates Order 03 (44xay-vis40): `aw ipd begin` fail-closed execution-start receipt.
     p_ipd_begin = ipd_sub.add_parser(
         "begin",
         parents=[common],
@@ -3133,7 +3133,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Override a live holder on this plan with a required non-empty reason, recorded in workflow history. This is an explicit recorded speed bump, not authorization.",
     )
 
-    # ipdgates Order 04 (v7e88a): `aw ipd finalize` atomic terminal transaction.
+    # ipdgates Order 04 (93quh-zoq35): `aw ipd finalize` atomic terminal transaction.
     p_ipd_finalize = ipd_sub.add_parser(
         "finalize",
         parents=[common],
@@ -3202,13 +3202,13 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     )
     _add_without_receipt_flags(p_ipd_finalize)
 
-    # gradcover Order 03 (qs00nc E-03, spec 25kzda 2.5d): `aw ipd coverage` orchestrator review readiness.
+    # gradcover Order 03 (24fod-sut42 E-03, spec 76hik-sih74 2.5d): `aw ipd coverage` orchestrator review readiness.
     p_ipd_coverage = ipd_sub.add_parser(
         "coverage",
         parents=[common],
         help="Check orchestrator review readiness and record probe coverage verdict.",
         description=(
-            "Check orchestrator review readiness (spec 25kzda 2.5d). For each selected orchestrator, "
+            "Check orchestrator review readiness (spec 76hik-sih74 2.5d). For each selected orchestrator, "
             "evaluates child table completeness, child review-readiness, row alignment, and probes "
             "semantic coverage against a model host when needed. Writes the coverage record into "
             "the plan and creates a path-scoped commit unless --no-commit is passed."
@@ -3240,7 +3240,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "--dir", default=None, help="Repo root (default: current directory)."
     )
 
-    # agentadhere Phase 2 (IPD 8dto0g): atomic workflow primitives that validate-then-act via the
+    # agentadhere Phase 2 (IPD 36kuv-gah99): atomic workflow primitives that validate-then-act via the
     # phase-1 engine and produce evidence at the action boundary. `aw work begin`, `aw test`,
     # `aw commit`, `aw finish`. Delegates to work_cmd (reusing worktree_lease/git_commit_helper/
     # status_set); no forked worktree/commit/finalize path.
@@ -3484,7 +3484,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     # awoptimize Order 04 E-04: the run ledger CLI. Thin layer over run_evidence/run_ledger_store.
     # OWNERSHIP: Order 04 owns the registration; Order 07 extended it.
     #
-    # runnamecollapse 0soncw E-03/E-05: the surface is SPLIT BY DIRECTION across two nouns, per the
+    # runnamecollapse 74koy-sar61 E-03/E-05: the surface is SPLIT BY DIRECTION across two nouns, per the
     # maintainer's 2026-08-31 ruling. `aw run` WRITES; `aw runs` READS. Both groups are registered
     # from the ONE leaf table below so a leaf cannot drift between its two nouns:
     #
@@ -3524,10 +3524,10 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         ),
     )
     run_sub = p_run.add_subparsers(dest="run_command")
-    #: The nine READ-ONLY leaves that live under `aw runs` (0soncw E-03). Everything else in the leaf
+    #: The nine READ-ONLY leaves that live under `aw runs` (74koy-sar61 E-03). Everything else in the leaf
     #: table below stays under `aw run`.
     #:
-    #: READ FROM ONE PLACE (runsverify 7wei1o E-02): the unresolvable-target refusal names these
+    #: READ FROM ONE PLACE (runsverify 73zub-veb62 E-02): the unresolvable-target refusal names these
     #: leaves as the suggestion set, so a second hardcoded copy would let the message and the
     #: registration drift into disagreeing about what is actually registered.
     from agent_workflows._cli_vocab import RUNS_VIEWER_LEAF_NAMES as _RUNS_LEAF_NAMES
@@ -3604,7 +3604,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
             "ledger. Exit 0 on satisfied, 3 on non-satisfied (partial/failed/not_verifiable), "
             "2 bad invocation, 5 corrupted, 6 operational.",
         ),
-        # execset Order 05 (2h7777): read-only inspection of a Set run's durable projections.
+        # execset Order 05 (71dud-pis80): read-only inspection of a Set run's durable projections.
         (
             "decisions",
             "Show a Set run's recorded autonomous decisions (read-only).",
@@ -3632,8 +3632,8 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
                 "a ledger.jsonl; the drivers' own events.jsonl is a different format."
             ),
         )
-        # tqaxjw: accept --repo as an additive alias of --dir matching aw oc run.
-        # destshadow zwv1sa E-02: default to argparse.SUPPRESS when registering on runs_sub so an absent
+        # 13zoh-fid17: accept --repo as an additive alias of --dir matching aw oc run.
+        # destshadow 52dav-mon25 E-02: default to argparse.SUPPRESS when registering on runs_sub so an absent
         # leaf flag does not clobber a family-level --dir / --repo (F-01/F-02). Leaves under the `run`
         # writing noun keep default=None as aw run has no family-level --dir.
         _pr.add_argument(
@@ -3704,24 +3704,24 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
                 help="Cancellation reason (recorded in the ledger).",
             )
 
-    # runnamecollapse 0soncw E-04: the duplicate `aw run list` registration is DELETED. It rendered
+    # runnamecollapse 74koy-sar61 E-04: the duplicate `aw run list` registration is DELETED. It rendered
     # the same viewer table as bare `aw runs` through the same renderer, so one job had two names.
     # The viewer's flags now live on the shared `_runs_viewer_flags` parent below, so the bare viewer
     # and the `aw runs list` leaf cannot drift apart the way `run list` and `runs` silently did.
 
-    # runnamecollapse 0soncw E-03: `aw runs` is the READING noun. It carries BOTH the bare viewer
+    # runnamecollapse 74koy-sar61 E-03: `aw runs` is the READING noun. It carries BOTH the bare viewer
     # (`aw runs [<target> ...]` + filter/format flags) and the nine read-only leaves moved off
     # `aw run`. The viewer's flags live on this shared parent so the bare form and the `aw runs list`
     # leaf are registered from ONE definition and cannot drift apart.
     #
-    # destshadow zwv1sa E-02: `_p_runs_list` shares `_runs_viewer_flags` with family parser `p_runs`
+    # destshadow 52dav-mon25 E-02: `_p_runs_list` shares `_runs_viewer_flags` with family parser `p_runs`
     # (identical action objects by id). Subparsers copy child namespaces over the parent, so an
     # absent leaf flag's default would overwrite a family flag provided before the leaf name
     # (e.g. `aw runs --dir <path> list` silently clobbering --dir to None; F-01/F-02).
     # These declarations therefore default to argparse.SUPPRESS: absent means "leave the parent's
     # value alone", so `aw runs <flag> list` and `aw runs list <flag>` resolve identically.
     _runs_viewer_flags = _AwArgumentParser(add_help=False)
-    # tqaxjw: accept --repo as an additive alias of --dir matching aw oc run.
+    # 13zoh-fid17: accept --repo as an additive alias of --dir matching aw oc run.
     _runs_viewer_flags.add_argument(
         "--dir",
         "--repo",
@@ -3885,7 +3885,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "  ordinary report having verified nothing. A bare `aw runs` in a repository with no runs is\n"
         "  still exit 0: asking for everything and finding nothing is not a failed request.\n"
     )
-    # runanalytics Order 08 (`mm5p3v`) E-02, then Order 09 (`ixis0c`) E-01, then Order 05 (`8u071n`)
+    # runanalytics Order 08 (`34mub-hud84`) E-02, then Order 09 (`75yig-dek22`) E-01, then Order 05 (`69nak-wat53`)
     # E-01. This text has already said "ONE exception" (when only `repair` mutated), "TWO" (when
     # `analyze` landed), and "FOUR" (Order 09), each true only until the next mutating verb arrived.
     # So the five are NAMED, and the count is stated with them rather than instead of them: a help
@@ -3970,7 +3970,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         else:
             _register_run_leaf(run_sub, _leaf_name, _leaf_help, _leaf_desc)
 
-    # runledger Order 03 (v47z9u) E-02: `aw run init` creates a run ledger and writes its header.
+    # runledger Order 03 (52buf-teg82) E-02: `aw run init` creates a run ledger and writes its header.
     # It does not take a `target` positional argument (the target is created by init), so it is
     # registered directly on `run_sub` rather than via `_register_run_leaf`.
     _p_run_init = run_sub.add_parser(
@@ -4002,8 +4002,8 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Repo root directory (default: current directory).",
     )
 
-    # runprofile Order 04 (ygzq71) E-01: the two HOST-NEUTRAL DISPATCH routes, registered as FIXED
-    # grammar on the WRITING noun (`aw run` is the dispatch noun; 0soncw E-03 deliberately kept it
+    # runprofile Order 04 (95fox-tew89) E-01: the two HOST-NEUTRAL DISPATCH routes, registered as FIXED
+    # grammar on the WRITING noun (`aw run` is the dispatch noun; 74koy-sar61 E-03 deliberately kept it
     # alive for exactly this).
     #
     #   aw run as <profile> [SELECTOR ...]   the profile decides the host
@@ -4069,7 +4069,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
             "of each step. Identical to bare `aw runs`."
         ),
     )
-    # destshadow zwv1sa E-02: default to argparse.SUPPRESS so absence on the leaf does not clobber
+    # destshadow 52dav-mon25 E-02: default to argparse.SUPPRESS so absence on the leaf does not clobber
     # family targets (F-01/F-16).
     _p_runs_list.add_argument(
         "targets",
@@ -4078,7 +4078,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Zero or more run IDs, directory paths, or set IDs to inspect (default: all runs).",
     )
 
-    # ---- runanalytics Order 08 (`mm5p3v`) E-02: the two ANALYTICS leaves --------------------------
+    # ---- runanalytics Order 08 (`34mub-hud84`) E-02: the two ANALYTICS leaves --------------------------
     #
     # REGISTERED AS REAL SUBPARSERS ON `runs_sub`, which is the routing action's own table, so both
     # leaves are discoverable by `command_surface.discover_parser_leaves` and get native argparse
@@ -4129,7 +4129,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
             "  Agent mode: --agent emits aw.agent/v1 JSONL.\n"
         ),
     )
-    # destshadow zwv1sa E-02: default to argparse.SUPPRESS so absence on the leaf does not clobber
+    # destshadow 52dav-mon25 E-02: default to argparse.SUPPRESS so absence on the leaf does not clobber
     # family targets / --dir (F-01/F-02/F-16).
     _p_runs_analyze.add_argument(
         "targets",
@@ -4140,7 +4140,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
             "(default: every canonical run plus any --runs-dir directories)."
         ),
     )
-    # tqaxjw: accept --repo as an additive alias of --dir matching aw oc run.
+    # 13zoh-fid17: accept --repo as an additive alias of --dir matching aw oc run.
     _p_runs_analyze.add_argument(
         "--dir",
         "--repo",
@@ -4254,8 +4254,8 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         default=None,
         help="The view to return. `aw runs query schema` lists every view.",
     )
-    # tqaxjw: accept --repo as an additive alias of --dir matching aw oc run.
-    # destshadow zwv1sa E-02: default to argparse.SUPPRESS so absence on the leaf does not clobber
+    # 13zoh-fid17: accept --repo as an additive alias of --dir matching aw oc run.
+    # destshadow 52dav-mon25 E-02: default to argparse.SUPPRESS so absence on the leaf does not clobber
     # family --dir (F-01/F-02).
     _p_runs_query.add_argument(
         "--dir",
@@ -4310,7 +4310,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Rows per page (default 20, max 500) so each record stays inside its budget.",
     )
 
-    # ---- runanalytics Order 09 (`ixis0c`) E-01: the two DATA-SHARING leaves ------------------------
+    # ---- runanalytics Order 09 (`75yig-dek22`) E-01: the two DATA-SHARING leaves ------------------------
     #
     # REGISTERED THE SAME WAY ORDER 08'S PAIR IS, on `runs_sub` (the routing action's own table), so
     # both are discoverable by `command_surface.discover_parser_leaves` and get native argparse help
@@ -4324,7 +4324,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     #
     # THE CONSENT FLAGS ARE `--by-human` / `--actor`, NOT A PROMPT, and that is a decided question in
     # this repository rather than a style choice. Implemented spec
-    # `20260815-52ajew-01-52ajew-honest-human-approval-attestation` replaced a `sys.stdin.isatty()` requirement
+    # `20260815-51guk-gox88-01-51guk-gox88-honest-human-approval-attestation` replaced a `sys.stdin.isatty()` requirement
     # plus a typed confirmation with exactly this attestation, on the reasoning that "an executing
     # agent has no TTY, so it can NEVER record an approval, even one the human explicitly gave in
     # chat". `--yes` is deliberately NOT accepted as consent by either leaf: it is a broad
@@ -4358,7 +4358,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
             "  aw runs export --tier raw --include prompt --by-human --actor 'me' --apply\n"
             "\n"
             "WHY --by-human AND NOT A PROMPT\n"
-            "  Spec 20260815-52ajew-01 retired TTY-gated consent: an agent shell has no TTY, so a\n"
+            "  Spec 20260815-51guk-gox88-01 retired TTY-gated consent: an agent shell has no TTY, so a\n"
             "  prompt cannot record an approval a human really gave. --yes NEVER authorizes `raw`.\n"
             "\n"
             "OUTPUT & EXITS\n"
@@ -4366,7 +4366,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
             "  Agent mode: --agent emits aw.agent/v1 JSONL.\n"
         ),
     )
-    # destshadow zwv1sa E-02: default to argparse.SUPPRESS so absence on the leaf does not clobber
+    # destshadow 52dav-mon25 E-02: default to argparse.SUPPRESS so absence on the leaf does not clobber
     # family targets / --dir (F-01/F-02/F-16).
     _p_runs_export.add_argument(
         "targets",
@@ -4374,7 +4374,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         default=argparse.SUPPRESS,
         help="Zero or more run IDs, directory paths, or set IDs (default: every cached run).",
     )
-    # tqaxjw: accept --repo as an additive alias of --dir matching aw oc run.
+    # 13zoh-fid17: accept --repo as an additive alias of --dir matching aw oc run.
     _p_runs_export.add_argument(
         "--dir",
         "--repo",
@@ -4459,8 +4459,8 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         default=None,
         help="The exported bundle DIRECTORY (the one holding manifest.json).",
     )
-    # tqaxjw: accept --repo as an additive alias of --dir matching aw oc run.
-    # destshadow zwv1sa E-02: default to argparse.SUPPRESS so absence on the leaf does not clobber
+    # 13zoh-fid17: accept --repo as an additive alias of --dir matching aw oc run.
+    # destshadow 52dav-mon25 E-02: default to argparse.SUPPRESS so absence on the leaf does not clobber
     # family --dir (F-01/F-02).
     _p_runs_submit.add_argument(
         "--dir",
@@ -4486,7 +4486,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Who attested, recorded as provenance in the local receipt.",
     )
 
-    # ---- spec 6kwd2e Order 05 (`8u071n`) E-01: the ANSWER leaf under `aw runs` ------------------
+    # ---- spec 21bis-mex58 Order 05 (`69nak-wat53`) E-01: the ANSWER leaf under `aw runs` ------------------
     # Registered directly on `runs_sub` (not via `_register_run_leaf`, which adds a required
     # single `target` positional and would make both positionals mandatory).
     _p_runs_answer = runs_sub.add_parser(
@@ -4702,7 +4702,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         action="store_true",
         help="Perform the renames (default is preview only).",
     )
-    _add_commit_flags(p_research_setassign)  # selfcommit jgcm68 E-01/E-04
+    _add_commit_flags(p_research_setassign)  # selfcommit 48puy-fir16 E-01/E-04
 
     p_research_mv = research_sub.add_parser(
         "mv",
@@ -4727,7 +4727,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         action="store_true",
         help="Perform the rename (default is preview only).",
     )
-    _add_commit_flags(p_research_mv)  # selfcommit jgcm68 E-01/E-04
+    _add_commit_flags(p_research_mv)  # selfcommit 48puy-fir16 E-01/E-04
 
     p_research_checkrefs = research_sub.add_parser(
         "check-refs",
@@ -4919,9 +4919,9 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Write the updated configuration file (default is preview only).",
     )
 
-    # revgate Order 04 (c621h9 E-04) / metastore 724acb / cliverbs Order 02 (`p06t7i`):
+    # revgate Order 04 (68sif-zek41 E-04) / metastore 76wad-sax64 / cliverbs Order 02 (`15vom-fum68`):
     # Read-only decision auditing moved to `aw show review-decisions`; top-level `aw reviews` stays
-    # solely for `aw reviews record` until backlog `pqqqzf`.
+    # solely for `aw reviews record` until backlog `28jiz-mif11`.
     p_reviews = sub.add_parser(
         "reviews",
         parents=[common],
@@ -4945,7 +4945,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         ),
     )
     reviews_sub = p_reviews.add_subparsers(dest="reviews_command")
-    # metastore 724acb E-02 (spec 4sd62s 4.1a): the one writer in the namespace. Dormant until the
+    # metastore 76wad-sax64 E-02 (spec 45xew-rij49 4.1a): the one writer in the namespace. Dormant until the
     # metadata cutover: it refuses while metadata_schema is below 2 and writes nothing.
     p_reviews_record = reviews_sub.add_parser(
         "record",
@@ -5023,7 +5023,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "--dir", default=None, help="Repo root (default: current directory)."
     )
 
-    # metastore 724acb E-03 (spec 4sd62s 4.2 SHORT DESCRIPTION, 4.6): the tooled way to create a
+    # metastore 76wad-sax64 E-03 (spec 45xew-rij49 4.2 SHORT DESCRIPTION, 4.6): the tooled way to create a
     # walkthrough together with its metadata log. Dormant until the metadata cutover.
     p_walkthrough = sub.add_parser(
         "walkthrough",
@@ -5081,7 +5081,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "--dir", default=None, help="Repo root (default: current directory)."
     )
 
-    # hostcap-01 (mjx7ne) E-06: the `host` namespace. Read-only inspection over the PROBED
+    # hostcap-01 (39bij-ram60) E-06: the `host` namespace. Read-only inspection over the PROBED
     # capability contract in `host_sandbox_profile`; this verb brings the noun into existence.
     p_host = sub.add_parser(
         "host",
@@ -5166,7 +5166,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Target repository directory (default: current directory).",
     )
 
-    # wslayout Order 05 (30jug9), spec kw5y2s Section 6.2: the READ-ONLY layout inspection verb.
+    # wslayout Order 05 (97hag-wup16), spec 69pev-qin86 Section 6.2: the READ-ONLY layout inspection verb.
     # `--json` and `--schema` are MUTUALLY EXCLUSIVE: they name two different documents (the layout
     # instance vs the schema that validates it), so combining them is a usage error (exit 2) rather
     # than a silent precedence rule the user has to memorize. Note `--json` already exists on the
@@ -5576,7 +5576,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "path", help="Repo path or entry to remove from the exclude list."
     )
 
-    # worksequence i6015i E-01: the standalone `todo` parser was DELETED here. It accepted only
+    # worksequence 80bup-tip78 E-01: the standalone `todo` parser was DELETED here. It accepted only
     # `--all`, so `aw todo --format json` / `--check` / `--long` / `--details` failed with
     # "unrecognized arguments", and its help still advertised the action ledger deleted by
     # setupmarker. `todo` is now a true argparse alias of the canonical `next` parser below, so it
@@ -5595,7 +5595,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "  aw show artifact <selector>          # escape hatch when selector matches a view name\n"
         "\n"
         "ARTIFACT EXAMPLES\n"
-        "  aw show pp6y76                       # print the record with id6 pp6y76\n"
+        "  aw show 66pay-bez54                       # print the record with id6 66pay-bez54\n"
         "  aw show <set-id>                     # the records in a Set\n"
         "  aw show to-review                    # records with status to-review (exits 0 if none)\n"
         "  aw show <id6> --history              # durable metadata history, one row per event\n"
@@ -5622,7 +5622,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
             default=None,
             help="Repo root to search for a records artifact (default: current directory).",
         )
-        # metastore `1ajqaa` E-03 (spec `4sd62s` 4.8): `--format` defaults to None, NOT `text`,
+        # metastore `90pak-fox29` E-03 (spec `45xew-rij49` 4.8): `--format` defaults to None, NOT `text`,
         # so `result_types.select_output` does not refuse `--agent`/`--json`.
         p_show.add_argument(
             "--history",
@@ -5649,7 +5649,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         )
         _p_show_artifact_fallback.add_argument(
             "action_ref",
-            help="A selector: an id6 (e.g. pp6y76), a set id, a filename fragment, or a status.",
+            help="A selector: an id6 (e.g. 66pay-bez54), a set id, a filename fragment, or a status.",
         )
         _p_show_artifact_fallback.add_argument(
             "--dir",
@@ -5813,7 +5813,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         )
         p_show_artifact.add_argument(
             "action_ref",
-            help="A selector: an id6 (e.g. pp6y76), a set id, a filename fragment, or a status.",
+            help="A selector: an id6 (e.g. 66pay-bez54), a set id, a filename fragment, or a status.",
         )
         p_show_artifact.add_argument(
             "--dir",
@@ -5834,7 +5834,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         )
         _show_selectors.add_selector_args(p_show_artifact)
 
-    # graduate Order 01 (`jxxec8`): the PRE-GRADUATION VIEW. Read-only and advisory: it reports the
+    # graduate Order 01 (`99sur-pad41`): the PRE-GRADUATION VIEW. Read-only and advisory: it reports the
     # plans and specs a source already has so whoever is about to graduate it sees the cluster BEFORE
     # authoring. It is a READ SURFACE and NOT a `check` rule (OQ-01): a rule would fire on every
     # `aw check` over the 33 measured multi-artifact clusters, most of which are legitimate
@@ -5848,9 +5848,9 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         formatter_class=_AlphaHelpFormatter,
         epilog=(
             "EXAMPLES\n"
-            "  aw graduation 25kzda         # every plan/spec already citing spec 25kzda\n"
-            "  aw graduation 6h7y2y        # same for a backlog item\n"
-            "  aw graduation 25kzda --agent # machine-readable cluster + stated limits\n"
+            "  aw graduation 76hik-sih74         # every plan/spec already citing spec 76hik-sih74\n"
+            "  aw graduation 14dit-zik18        # same for a backlog item\n"
+            "  aw graduation 76hik-sih74 --agent # machine-readable cluster + stated limits\n"
         ),
     )
     p_graduation.add_argument(
@@ -6072,7 +6072,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "--dir", default=None, help="Repo root (default: current directory)."
     )
 
-    # awcmdsurf Order 01: the six noun-verb top-level verbs (spec 20260818-syhlhc-01). Each takes a
+    # awcmdsurf Order 01: the six noun-verb top-level verbs (spec 20260818-20yub-kis57-01). Each takes a
     # positional TYPE (plans/specs/... or `all`, validated at dispatch) + a minimal selector + the
     # shared --json/--agent. Backends are wired lazily via artifact_types.TYPE_BACKENDS; verbs/types
     # without a backend report "not supported for <type>" (exit 2). The existing top-level `archive`
@@ -6271,7 +6271,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
             "(YYYYMMDD-<id6>-01-<id6>-<slug>.<type>.md), minting an id6 and injecting it as "
             "'- Id:' (reuses an existing '- Id:', never re-mints).",
         )
-        # IPD laykok E-07: --force overrides a filename-substring multi-match on mutating verbs
+        # IPD 88voj-juv93 E-07: --force overrides a filename-substring multi-match on mutating verbs
         # (rename/group). It does NOT override a unique-id (id6/path/stem) collision; a setid
         # multi-target needs no force.
         _p.add_argument(
@@ -6281,7 +6281,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
             "(does not override a unique-id collision).",
         )
         if _verb in ("rename", "group"):
-            # selfcommit jgcm68 E-01: offer to commit the rename/group's own path-scoped changes.
+            # selfcommit 48puy-fir16 E-01: offer to commit the rename/group's own path-scoped changes.
             _add_commit_flags(_p)
             _p.add_argument(
                 "--allow-invalid-order",
@@ -6300,7 +6300,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
                 action="store_true",
                 help="Include retired, archived, and terminal artifacts (executed/superseded/parked/done/shipped).",
             )
-            # setidlen x75obw E-04 / OQ-01: the CLI half of the setid-length strict switch. The
+            # setidlen 90noc-joc23 E-04 / OQ-01: the CLI half of the setid-length strict switch. The
             # repository-policy half is `setids.strict` in `.aw/config/project.json`; this flag is the
             # per-invocation form for a local or CI sweep that wants history judged too. Without
             # either, grandfathering is per artifact against `cutovers.setid_length`.
@@ -6310,7 +6310,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
                 action="store_true",
                 help="Apply the setid length rules to PRE-cutover artifacts too (no grandfathering).",
             )
-            # grandfathered heh05a E-04 / OQ-02: opt-in advisory reporting of historical release-gate
+            # grandfathered 90baz-kat76 E-04 / OQ-02: opt-in advisory reporting of historical release-gate
             # close findings that closed before the stamped cutover date. Advisory info only; never
             # sets a nonzero exit code and cannot fail CI.
             _p.add_argument(
@@ -6399,7 +6399,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         default=False,
         help="Confirm approving a batch that contains plans whose review may be stale",
     )
-    # apprvguard d7bnhc E-06: same named override as `aw ipd set`, declared on every surface that
+    # apprvguard 90cig-mux28 E-06: same named override as `aw ipd set`, declared on every surface that
     # reaches the approval path so the gate is not bypassable by choosing a different spelling.
     p_set.add_argument(
         "--allow-open-questions",
@@ -6408,7 +6408,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Approve an artifact over an unresolved BLOCKING open question, recording the override "
         "in its history. Does NOT override a negative review verdict (that has no override).",
     )
-    # setterguard 4bc1nd E-02: same named override as `aw ipd set`, on this untyped surface too.
+    # setterguard 59maw-rop82 E-02: same named override as `aw ipd set`, on this untyped surface too.
     p_set.add_argument(
         "--allow-terminal-reopen",
         dest="allow_terminal_reopen",
@@ -6417,7 +6417,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "not-executed), recording the override in its history. Prefer a corrective IPD; use this "
         "only when a plan reached a terminal state in error.",
     )
-    # reviewgateux 55tt85 E-02: same named override as `aw ipd set`, on the untyped surface too
+    # reviewgateux 45tiw-wus51 E-02: same named override as `aw ipd set`, on the untyped surface too
     # (never overloading `--force`, which disambiguates ambiguous multi-matches).
     p_set.add_argument(
         "--allow-unreviewed",
@@ -6481,7 +6481,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         default=None,
         help="Blocks-Release flag.",
     )
-    # relexempt ghna7l E-05: register release exemption flags on untyped setter
+    # relexempt 76war-xos50 E-05: register release exemption flags on untyped setter
     p_set.add_argument(
         "--release-exempt-kind",
         dest="release_exempt_kind",
@@ -6494,7 +6494,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         default=None,
         help="Release-Exempt-Ref (typed reference for the release exemption; '-' to clear).",
     )
-    # setidhard bwgyum E-04: the untyped surface reaches the same shared write in `status_set`, so the
+    # setidhard 39rez-moq17 E-04: the untyped surface reaches the same shared write in `status_set`, so the
     # flag is declared here too rather than being reachable only through a typed spelling.
     p_set.add_argument(
         "--graduated-to",
@@ -6503,7 +6503,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Record the plan Set(s) this artifact graduated into (comma-separated setids); "
         "'-' clears.",
     )
-    # gateparity wdyz5n E-02: register --evidence on untyped setter so the implementing gate
+    # gateparity 75nej-yat30 E-02: register --evidence on untyped setter so the implementing gate
     # is satisfiable rather than unreachable, and backlog done can close with cited evidence.
     p_set.add_argument(
         "--evidence",
@@ -6559,12 +6559,12 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
             p_set, dest_prefix="sel_", allow_set_alias=False
         )
     _add_without_receipt_flags(p_set)
-    # selfcommit jgcm68 E-01: `aw set` (and every family routing through it) offers to commit its
+    # selfcommit 48puy-fir16 E-01: `aw set` (and every family routing through it) offers to commit its
     # own path-scoped metadata rewrite. The subcommand `set` parsers (ipd/spec/prompts/backlog) that
     # also route through status_set register the flags on their own parsers below.
     _add_commit_flags(p_set)
 
-    # cliverbs Order 03 (`xocj8i` E-01): thin forwarded verb-first top-level runner commands.
+    # cliverbs Order 03 (`28fod-toq58` E-01): thin forwarded verb-first top-level runner commands.
     # Registered with add_help=False + argparse.REMAINDER and intercepted in `_dispatch` before
     # `parse_args`, matching `aw run as`/`ipd` and `aw <host> review`, so driver flags
     # (`--model`, `--variant`, `--effort`, `--agent`, normalized selectors) are never duplicated
@@ -6844,7 +6844,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     )
     _add_commit_flags(p_migrate_artifact_ids)
 
-    # worksequence i6015i E-01: `next` is the CANONICAL name and `attention`/`att`/`todo` are its
+    # worksequence 80bup-tip78 E-01: `next` is the CANONICAL name and `attention`/`att`/`todo` are its
     # aliases (the relationship is inverted from the original, where `attention` was canonical). All
     # four names share ONE parser and therefore ONE option set, which is what makes them byte-
     # equivalent for the same arguments. `todo` used to be a SEPARATE parser accepting only `--all`,
@@ -6887,7 +6887,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         default=False,
         help="Show only plans whose review may be stale",
     )
-    # worksequence i6015i E-04: the `choices` are GENERATED from the single contract tuple
+    # worksequence 80bup-tip78 E-04: the `choices` are GENERATED from the single contract tuple
     # (attention_contract.ORDER_KEYS) rather than re-typed here, so the CLI, the completion list and
     # the tests cannot drift. The default is `class`, the historical (class, path, id) order, which is
     # what keeps the default output byte-identical to the pre-rename `aw attention` (the `xprio`
@@ -7025,7 +7025,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         default=False,
         help="Show only artifacts that have only empty state in the 'Run' column.",
     )
-    # attsel `fqnj8k` E-06: the exit contract is DOCUMENTED here, not only implemented. A verb whose
+    # attsel `63pem-zir15` E-06: the exit contract is DOCUMENTED here, not only implemented. A verb whose
     # help still promises the old contract is worse than one with no documented contract. The wording
     # follows the pattern `aw runs` uses for the identical rule (see `_RUNS_DESCRIPTION`'s sibling at
     # the unresolvable-target refusal): state the refusal, the reason, and the deliberate exemption.
@@ -7046,7 +7046,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         ),
     )
 
-    # awocrunner Order 02 (nfo184): the `oc` (alias `opencode`) host group surfaces the packaged
+    # awocrunner Order 02 (48vog-nut32): the `oc` (alias `opencode`) host group surfaces the packaged
     # OpenCode IPD runner as `aw oc runipd`. `runipd` captures ALL remaining tokens verbatim
     # (argparse.REMAINDER) and forwards the raw argv to `agent_workflows.oc_runipd.main(...)`
     # unchanged, so the runner's own parser (including its implicit-`start` shim and `--help`) drives
@@ -7101,8 +7101,8 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         nargs=argparse.REMAINDER,
         help="Arguments forwarded verbatim to the OpenCode ad-hoc prompt driver.",
     )
-    # revsweep 76gsmv E-02: `aw oc review [<selector>]` is a THIN ALIAS of `runipd <selector>
-    # --action review`, per spec 25kzda 2.1. It is declared HERE, at the host-subcommand seam, because
+    # revsweep 91kat-jer88 E-02: `aw oc review [<selector>]` is a THIN ALIAS of `runipd <selector>
+    # --action review`, per spec 76hik-sih74 2.1. It is declared HERE, at the host-subcommand seam, because
     # `cli` resolves the host subcommand before any argv reaches the driver: without this choice,
     # `aw oc review` fails with `invalid choice: 'review'` and the spelled surface the spec declares
     # is unreachable no matter what the driver's own parser accepts.
@@ -7131,7 +7131,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         nargs=argparse.REMAINDER,
         help="Optional selector, then any driver flag, forwarded verbatim.",
     )
-    # integpath-04 (`rl67b0`) E-02, OQ-04 option (c): `aw oc integrate <id6>` is a THIN ALIAS of
+    # integpath-04 (`44wux-qiz50`) E-02, OQ-04 option (c): `aw oc integrate <id6>` is a THIN ALIAS of
     # `aw oc runipd integrate <id6>`. Both spellings exist deliberately. The DRIVER subcommand is the
     # implementation (and is what the implicit-start shim must register, or a bare `integrate` token
     # would launch a run); this leaf is what makes the verb DISCOVERABLE to an operator recovering
@@ -7159,7 +7159,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         nargs=argparse.REMAINDER,
         help="The id6, then any driver flag, forwarded verbatim.",
     )
-    # ocsync Order 01 (g7hljt): `aw oc update-models` refreshes each OpenAI-compatible provider's
+    # ocsync Order 01 (59tey-sor38): `aw oc update-models` refreshes each OpenAI-compatible provider's
     # models/pricing from the gateway declared in the user's OWN OpenCode config (no hardcoded host).
     # Unlike `runipd` this verb has STRUCTURED flags, so it is declared here and dispatched from the
     # parsed namespace rather than forwarded as argparse.REMAINDER.
@@ -7211,7 +7211,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Set the top-level small_model in opencode.json.",
     )
 
-    # runprofile Order 02 (p0l1to) E-03: `aw oc profile <verb>`, a FIXED namespace of five verbs
+    # runprofile Order 02 (83goj-huj21) E-03: `aw oc profile <verb>`, a FIXED namespace of five verbs
     # for named launch profiles (`gem`, `sonnet`, `sol`). Declared here with STRUCTURED flags and
     # dispatched from the parsed namespace, like `update-models` and UNLIKE `aw oc run`, whose
     # argparse.REMAINDER forwarding exists so the driver's own parser owns its flag set. A profile
@@ -7221,7 +7221,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     # THE VERBS ARE FIXED, WHICH IS THE POINT. A profile name never becomes a command: it is only
     # ever an argument (`profile show gem`, and later `run as gem`), so `status`/`report`/`run`
     # remain legal profile names and cannot shadow anything. Dynamic per-profile subcommands would
-    # make every new alias a namespace change, which the orchestrator (3m0urk) excludes by name.
+    # make every new alias a namespace change, which the orchestrator (17yar-jow69) excludes by name.
     p_oc_profile = oc_sub.add_parser(
         "profile",
         aliases=["profiles"],
@@ -7272,7 +7272,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     # it on one verb would make one spelling mean two things. Worse, in argparse `parents=` SHARES the
     # action OBJECT. Historically, when this file used argparse's `resolve` conflict handler, declaring
     # a duplicate `--agent` here silently mutated that shared action object's `option_strings` in place.
-    # Measured history (plan `p0l1to`): declaring `--agent` on a `parents=[common]` subparser emptied
+    # Measured history (plan `83goj-huj21`): declaring `--agent` on a `parents=[common]` subparser emptied
     # `common`'s `--agent` option strings, after which `aw attention` parsed with `agent=True` always on
     # and `aw oc profile add --agent` reported "unrecognized arguments" prior to the fix.
     # Today, `_AwArgumentParser` uses argparse's default "error" conflict handler (see
@@ -7436,7 +7436,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         nargs=argparse.REMAINDER,
         help="Arguments forwarded verbatim to the Antigravity ad-hoc prompt driver.",
     )
-    # revsweep 76gsmv E-02: `aw agy review [<selector>]`, the same thin alias as `aw oc review`
+    # revsweep 91kat-jer88 E-02: `aw agy review [<selector>]`, the same thin alias as `aw oc review`
     # (which carries the full rationale). Declared at the host-subcommand seam because `cli` resolves
     # the host subcommand before any argv reaches the driver; expanded by a pure argv rewrite in
     # `_dispatch`, so it declares none of the driver's flags and can acquire no behavior of its own.
@@ -7460,7 +7460,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         nargs=argparse.REMAINDER,
         help="Optional selector, then any driver flag, forwarded verbatim.",
     )
-    # integpath-04 (`rl67b0`) E-02, OQ-04 option (c): `aw agy integrate <id6>`, the same thin alias as
+    # integpath-04 (`44wux-qiz50`) E-02, OQ-04 option (c): `aw agy integrate <id6>`, the same thin alias as
     # `aw oc integrate` (which carries the full rationale). Declared at the host-subcommand seam, and
     # expanded by the SAME pure argv rewrite in `_dispatch`, so it declares none of the driver's flags
     # and neither host's spelling can drift from the other's.
@@ -7482,7 +7482,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         nargs=argparse.REMAINDER,
         help="The id6, then any driver flag, forwarded verbatim.",
     )
-    # runnernorm Order 02 (puot79): graduate the remaining Antigravity source-checkout tools
+    # runnernorm Order 02 (22kiq-nok90): graduate the remaining Antigravity source-checkout tools
     # under the same packaged-core + host-subcommand pattern. Each captures REMAINDER verbatim and
     # forwards to its packaged core's main(), so the tool's own parser (incl. --help) drives behavior
     # with exact parity. NOTE: `run`/`runagy` above already alias `runipd`; `sessions`/`view` are
@@ -7519,7 +7519,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Arguments forwarded verbatim to the agy view tool.",
     )
 
-    # agyprofile 6o8q4k E-03: `aw agy profile` and fixed subverbs for Antigravity
+    # agyprofile 15jof-pag25 E-03: `aw agy profile` and fixed subverbs for Antigravity
     p_agy_profile = agy_sub.add_parser(
         "profile",
         aliases=["profiles"],
@@ -7665,8 +7665,8 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Verification posture: 'on', 'off', or 'unset' (reverts to shipped host default).",
     )
 
-    # cliverbs Order 01 (m7jcis) E-03: host-neutral top-level `aw profile` management
-    # (spec `ogd2nv` R-08). Reuses the shared profile handlers with `profile_runner=None` and
+    # cliverbs Order 01 (38xan-quv61) E-03: host-neutral top-level `aw profile` management
+    # (spec `12com-duv52` R-08). Reuses the shared profile handlers with `profile_runner=None` and
     # owns cross-host settings (`default-runner`, `set-state`, `clear-state`) that do not belong
     # to a single runner prefix.
     p_profile = sub.add_parser(
@@ -7870,7 +7870,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Workflow state (graduate/plan, review, execute, validate).",
     )
 
-    # runnernorm Order 02 (puot79): top-level `aw pwatch` graduates tools/pwatch.py.
+    # runnernorm Order 02 (22kiq-nok90): top-level `aw pwatch` graduates tools/pwatch.py.
     p_pwatch = sub.add_parser(
         "pwatch",
         parents=[common],
@@ -7971,7 +7971,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Arguments forwarded verbatim to the packaged runners_monitor core.",
     )
 
-    # upgrehearse Order 01 (8ud1is): top-level `aw upgrade-test` graduates tools/aw_upgrade_test.py.
+    # upgrehearse Order 01 (22suz-xoz33): top-level `aw upgrade-test` graduates tools/aw_upgrade_test.py.
     # We use a dedicated common parser for upgrade-test subparsers with action="store_const",
     # default=argparse.SUPPRESS for --json, so that a --json supplied BEFORE the subcommand is
     # not clobbered by the subparser's own default (F-5 / CliTests regression).
@@ -8228,11 +8228,11 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         default=None,
         help="high | medium | low (required: decide it when you file the item).",
     )
-    # wkindname Order 01 (9trlc3) E-02 / OQ-01: `--work-kind` is the PREFERRED spelling, matching the
+    # wkindname Order 01 (76ben-hen46) E-02 / OQ-01: `--work-kind` is the PREFERRED spelling, matching the
     # on-disk `- Work-Kind:` field; `--kind` is KEPT as an accepted alias so no existing caller breaks.
     # Neither carries an argparse default, because a default here would make `--kind` indistinguishable
     # from "not passed" and mask `--work-kind`. `backlog.run_new` REFUSES when neither is given
-    # (planprio lkexaw): the value is decided when the item is filed, never defaulted.
+    # (planprio 17mox-xoc89): the value is decided when the item is filed, never defaulted.
     p_backlog_new.add_argument(
         "--work-kind",
         dest="work_kind",
@@ -8268,7 +8268,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         default=None,
         help="Declare this item gates a release: a release id6, 'next', or '-' to omit.",
     )
-    # relexempt ghna7l E-05: register release exemption flags on backlog creation
+    # relexempt 76war-xos50 E-05: register release exemption flags on backlog creation
     p_backlog_new.add_argument(
         "--release-exempt-kind",
         dest="release_exempt_kind",
@@ -8331,7 +8331,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "not been executed; 'done' claims the code is written and validated.",
     )
     p_backlog_set.add_argument("--message", default="", help="History record message.")
-    # setterguard 4bc1nd E-02: declared here for UNIFORMITY across every surface reaching
+    # setterguard 59maw-rop82 E-02: declared here for UNIFORMITY across every surface reaching
     # `run_set_command`, so the gate cannot be dodged by choosing a different spelling. The refusal
     # it overrides keys on `record_type == "plans"`, so it is inert for a backlog item; declaring it
     # anyway matches the `--allow-open-questions` precedent and costs nothing.
@@ -8342,7 +8342,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Move a PLAN backwards out of a terminal disposition (executed/superseded/"
         "not-executed), recording the override in its history. Inert for backlog items.",
     )
-    # reviewgateux 55tt85 E-02: declared uniformly across all four `set` parsers matching
+    # reviewgateux 45tiw-wus51 E-02: declared uniformly across all four `set` parsers matching
     # `--allow-terminal-reopen`. The gate keys on `record_type == "plans"`, so this flag is inert
     # for backlog items; generic `--force` is never overloaded for review overrides.
     p_backlog_set.add_argument(
@@ -8373,7 +8373,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         default=None,
         help="Declare this item gates a release: a release id6, 'next', or '-' to clear.",
     )
-    # relexempt ghna7l E-05: register release exemption flags on backlog setter
+    # relexempt 76war-xos50 E-05: register release exemption flags on backlog setter
     p_backlog_set.add_argument(
         "--release-exempt-kind",
         dest="release_exempt_kind",
@@ -8396,10 +8396,10 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
             "clear it with '--blocks-release -'."
         ),
     )
-    # setidhard bwgyum E-04: the FORWARD graduation link, beside `--blocks-release` above (that
+    # setidhard 39rez-moq17 E-04: the FORWARD graduation link, beside `--blocks-release` above (that
     # registration is the precedent this follows). OPTIONAL by design (plan OQ-02): a required flag
     # would fail every concurrent `aw backlog set graduated` the moment it landed, for a field nothing
-    # yet consumes. Multi-valued because a source may graduate more than once (spec 4w7d6s G3).
+    # yet consumes. Multi-valued because a source may graduate more than once (spec 77sin-div76 G3).
     p_backlog_set.add_argument(
         "--graduated-to",
         dest="graduated_to",
@@ -8407,7 +8407,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Record the plan Set(s) this item graduated into: one setid, or several separated by "
         "commas; '-' clears the field. A malformed setid is refused.",
     )
-    # bklgkind b5sfwm E-01/E-02: the two CLASSIFICATION setters, so a mislabeled item is correctable
+    # bklgkind 90var-rek28 E-01/E-02: the two CLASSIFICATION setters, so a mislabeled item is correctable
     # with the verb that OWNS its frontmatter instead of by hand. Both mirror `aw ipd set`'s pair with
     # ONE deliberate difference, ruled by the maintainer on 2026-09-10 (OQ-02): NO `-` CLEARING
     # SENTINEL HERE. `Priority` and `Work-Kind` are REQUIRED on a backlog item (backlog.validate_item
@@ -8462,9 +8462,9 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         action="store_true",
         help="Rewrite citing Scope-Paths in pending plans when relocating (default: off).",
     )
-    _add_commit_flags(p_backlog_set)  # selfcommit jgcm68 E-01/E-05
+    _add_commit_flags(p_backlog_set)  # selfcommit 48puy-fir16 E-01/E-05
 
-    # plan `vhbvwz` E-05: the ANNOTATION verb, mirroring the shipped `aw specs note`. Without it the
+    # plan `36hub-bih34` E-05: the ANNOTATION verb, mirroring the shipped `aw specs note`. Without it the
     # only way to record a note on a backlog item was a status-setting call, which is how both of the
     # provenance-loss defects that plan fixes were actually triggered.
     p_backlog_note = backlog_sub.add_parser(
@@ -8500,7 +8500,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "--dir", default=None, help="Repo root (default: current directory)."
     )
 
-    # IPD w0ln4q / wa64wz: the releases owner verb, bringing `.aw/records/releases/` to parity with
+    # IPD 31sem-gud71 / 24bad-zec78: the releases owner verb, bringing `.aw/records/releases/` to parity with
     # the other record classes. Subcommands are DELIBERATELY list/show/new/readiness only - there is
     # no `releases check`, because `aw check releases` is the canonical validator for release RECORDS
     # (check_engine -> validate_release) and a second entry point could drift from it (`readiness` is
@@ -8769,7 +8769,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "--status", default=None, help="Target spec status (the closed enum)."
     )
     p_specs_set.add_argument("--message", default="", help="History record message.")
-    # setterguard 4bc1nd E-02: declared here for UNIFORMITY across every surface reaching
+    # setterguard 59maw-rop82 E-02: declared here for UNIFORMITY across every surface reaching
     # `run_set_command`. The refusal it overrides is keyed on `record_type == "plans"` BY
     # CONSTRUCTION, precisely because specs have their OWN transition table that legitimately permits
     # moves a plan-vocabulary guard would call backwards (`implemented -> deferred`, `superseded ->
@@ -8783,7 +8783,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "not-executed), recording the override in its history. Inert for specs (they have their own "
         "transition table).",
     )
-    # reviewgateux 55tt85 E-02: declared uniformly across all four `set` parsers matching
+    # reviewgateux 45tiw-wus51 E-02: declared uniformly across all four `set` parsers matching
     # `--allow-terminal-reopen`. The gate keys on `record_type == "plans"`, so this flag is inert
     # for specs; generic `--force` is never overloaded for review overrides.
     p_specs_set.add_argument(
@@ -8828,7 +8828,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Set the spec's Priority (low|medium|high); '-' clears it (xprio). Written as a "
         "side-effect of the status transition; an out-of-vocab value is refused.",
     )
-    # wkindname ng2blv: the same recognized-but-optional Work-Kind field on a spec, mirroring
+    # wkindname 78dur-sej19: the same recognized-but-optional Work-Kind field on a spec, mirroring
     # `--priority` above. A spec will mostly use `feature` or `chore`; the vocabulary is shared with
     # backlog and plans by design (OQ-01) rather than forked per type.
     p_specs_set.add_argument(
@@ -8845,7 +8845,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         default=None,
         help="Resolvable implementation-evidence citation (for implemented).",
     )
-    # setidhard bwgyum E-04: the same FORWARD graduation link on the SPEC side, because spec 4w7d6s G3
+    # setidhard 39rez-moq17 E-04: the same FORWARD graduation link on the SPEC side, because spec 77sin-div76 G3
     # puts the field on specs as well as backlog items and a spec is an equally valid graduation source.
     # Both spellings of this verb write it: the bare form through `status_set`, the `--status` form
     # through `specs.run_set`.
@@ -8868,7 +8868,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         action="store_true",
         help="Attest that a HUMAN approved this transition (records attributed approval; no TTY). For human-only transitions like reviewed -> approved.",
     )
-    # apprvguard d7bnhc E-07: `aw specs set --status approved <path>` routes to the FORKED
+    # apprvguard 90cig-mux28 E-07: `aw specs set --status approved <path>` routes to the FORKED
     # `specs.run_set`, not through status_set, so the override must exist on this surface too or the
     # spelling itself would be the bypass.
     p_specs_set.add_argument(
@@ -8901,7 +8901,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         action="store_true",
         help="Rewrite citing Scope-Paths in pending plans when relocating (default: off).",
     )
-    _add_commit_flags(p_specs_set)  # selfcommit jgcm68 E-01/E-05/E-06 (dual path)
+    _add_commit_flags(p_specs_set)  # selfcommit 48puy-fir16 E-01/E-05/E-06 (dual path)
 
     p_specs_note = specs_sub.add_parser(
         "note",
@@ -9203,7 +9203,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     )
     _add_commit_flags(p_prompts_set)
 
-    # awinbox Order 01 (lznpv6): the ONE tooled crossing from the gitignored `.aw/inbox/` raw-drop
+    # awinbox Order 01 (61soy-seh38): the ONE tooled crossing from the gitignored `.aw/inbox/` raw-drop
     # lane into a typed records tree. Registered as a TOP-LEVEL verb rather than under a family
     # because the inbox is not a records type and the act spans two trees (inbox -> records/<type>).
     p_adopt = sub.add_parser(
@@ -9477,7 +9477,7 @@ EXAMPLES
         help="Act on ALL matches when a status or filename-substring selector is ambiguous; "
         "does not override a unique-id collision; a setid needs no force. (Ignored by plans archive.)",
     )
-    _add_commit_flags(p_archive)  # selfcommit jgcm68 E-01/E-02
+    _add_commit_flags(p_archive)  # selfcommit 48puy-fir16 E-01/E-02
 
     # awcmdsurf Order 05 (hard cutover): the old `plan-names` verb was REMOVED; name conformance is
     # now `aw check plans names` (and `aw check <type> names`).
@@ -9539,7 +9539,7 @@ EXAMPLES
         "(allowlist, IP/hostname toggles, personal hints) instead of scanning.",
     )
 
-    # ipdgates Order dulzpy: local pre-commit gate on raw plan->executed commits. Backs the
+    # ipdgates Order 58nug-wut16: local pre-commit gate on raw plan->executed commits. Backs the
     # `repo: local` hook; refuses a staged plan gaining executed status / moved into executed/ that
     # has no matching finalize evidence. LOCAL best-effort only (no CI).
     sub.add_parser(
@@ -9549,7 +9549,7 @@ EXAMPLES
         "(verifies aw ipd finalize evidence; LOCAL prevention, no CI).",
     )
 
-    # proclint 79li67: local pre-commit gate on raw (untooled) INTERMEDIATE plan status changes. The
+    # proclint 14mem-zos95: local pre-commit gate on raw (untooled) INTERMEDIATE plan status changes. The
     # sibling of ipd-executed-gate; refuses a staged plan whose `- Status:` changed with no matching
     # tool-authored `## Workflow history` line. Commit-scoped, LOCAL best-effort only (no CI).
     sub.add_parser(
@@ -9559,7 +9559,7 @@ EXAMPLES
         "(no attributed history line; use aw set <status> <id6>; LOCAL prevention, no CI).",
     )
 
-    # bklggrad f1dhht: OPT-IN local pre-commit gate refusing a release-blocking backlog item closed
+    # bklggrad 98jiv-doc30: OPT-IN local pre-commit gate refusing a release-blocking backlog item closed
     # to done without a preserved-or-satisfied gate. Delegates to the child-02 shared predicate.
     sub.add_parser(
         "backlog-blocking-close-gate",
@@ -9568,7 +9568,7 @@ EXAMPLES
         "handoff/evidence/de-gate (OPT-IN, LOCAL prevention, no CI; the aw check rule is the backstop).",
     )
 
-    # ipddeps mp88bl: OPT-IN local pre-commit gate refusing a staged IPD with an invalid/cyclic
+    # ipddeps 50neb-bam59: OPT-IN local pre-commit gate refusing a staged IPD with an invalid/cyclic
     # cross-IPD Item-Dependencies statement. Delegates to the child-02 shared evaluator.
     sub.add_parser(
         "ipd-dependency-statement-gate",
@@ -9577,7 +9577,7 @@ EXAMPLES
         "Item-Dependencies statement (OPT-IN, LOCAL prevention, no CI; the aw check rule is the backstop).",
     )
 
-    # metastore jq82as (spec 4sd62s 4.8): OPT-IN local pre-commit gate refusing a staged non-append
+    # metastore 49mop-nok44 (spec 45xew-rij49 4.8): OPT-IN local pre-commit gate refusing a staged non-append
     # or invalid change to `.aw/records/meta/*.jsonl`. Delegates to artifact_meta.check_staged_log_append.
     sub.add_parser(
         "meta-log-append-gate",
@@ -9586,7 +9586,7 @@ EXAMPLES
         "(OPT-IN, LOCAL prevention, no CI; aw check meta is the portable authority).",
     )
 
-    # agentadhere diundn: OPT-IN local pre-commit gate running the shared commit-invariant checker
+    # agentadhere 26xoc-nix32: OPT-IN local pre-commit gate running the shared commit-invariant checker
     # (status-untooled + release-gate + scope-drift) over the staged commit with teaching errors.
     sub.add_parser(
         "precommit-scope-gate",
@@ -9602,7 +9602,7 @@ EXAMPLES
             "the mistake early, not to be the boundary."
         ),
     )
-    # agentadhere diundn: OPT-IN local pre-push gate that prevents an accidental push and explains
+    # agentadhere 26xoc-nix32: OPT-IN local pre-push gate that prevents an accidental push and explains
     # real authorization. FEEDBACK ONLY, honestly NOT an authority boundary.
     sub.add_parser(
         "prepush-authorization-gate",
@@ -9618,10 +9618,10 @@ EXAMPLES
         ),
     )
 
-    # tabcomp Order 01 (bja8og): `aw completion <shell>` streams a native completion script to
+    # tabcomp Order 01 (24yir-dig71): `aw completion <shell>` streams a native completion script to
     # stdout.
     #
-    # PARSER SHAPE, NARROWED ON PURPOSE (compargs 4y95tp E-08, maintainer ruling 2026-09-12). `target`
+    # PARSER SHAPE, NARROWED ON PURPOSE (compargs 13pug-yov93 E-08, maintainer ruling 2026-09-12). `target`
     # WAS a free-form positional with `choices=None`, whose vocabulary existed only as the `metavar`
     # DISPLAY string and was enforced by a runtime `if` in `_run_completion`. That shape was chosen so
     # tabcomp-03's `install`/`uninstall` verbs could be ADDITIVE on a shell-name slot, but it made the
@@ -9652,7 +9652,7 @@ EXAMPLES
         help="Shell to generate for (default: detect from $SHELL, else bash), or the verb "
         "'install'/'uninstall' to manage the drop-in auto-discovery file.",
     )
-    # tabcomp Order 03 (jolfpj) E-02: the install/uninstall verbs share child 01's `target` positional
+    # tabcomp Order 03 (70cof-bud50) E-02: the install/uninstall verbs share child 01's `target` positional
     # (see the shape note above) - `aw completion <shell>` output is unchanged. These flags only apply
     # when `target` is install|uninstall.
     p_completion.add_argument(
@@ -9673,7 +9673,7 @@ EXAMPLES
         help="Show the drop-in paths that would be written/removed without touching the filesystem.",
     )
 
-    # tabcomp Order 02 (4f1j25) E-02: the HIDDEN `__complete` shell callback. help=SUPPRESS keeps it
+    # tabcomp Order 02 (80nox-tuj41) E-02: the HIDDEN `__complete` shell callback. help=SUPPRESS keeps it
     # out of `--help` AND out of child 01's static completion output (introspect_cli_tree's
     # `_visible_subcommands` drops any subparser whose help is argparse.SUPPRESS). WIRE PROTOCOL (the
     # exact shape child 01's generated bash/zsh/fish scripts invoke): the current command tokens are
@@ -9748,7 +9748,7 @@ def _offer_records_commit(
     message: str,
     on_unrelated_staged: str = "scope",
 ) -> None:
-    """selfcommit jgcm68: offer to path-scoped-commit exactly ``paths`` after a records mutation.
+    """selfcommit 48puy-fir16: offer to path-scoped-commit exactly ``paths`` after a records mutation.
 
     Threads the SHARED ``--commit``/``--no-commit`` flags (E-01) onto the child-01
     ``git_commit_helper.offer_commit`` call. Interactive-gated: on a TTY it prompts; non-interactive
@@ -9849,7 +9849,7 @@ def _offer_records_commit(
         return
 
     for git_root_res, bucket_rels in buckets.items():
-        # jgcm68 D2: the backends git-mv their renames (pre-staging them), which makes offer_commit's
+        # 48puy-fir16 D2: the backends git-mv their renames (pre-staging them), which makes offer_commit's
         # `git add -- <old-path>` fail. Unstage exactly these touched paths first so the helper cleanly
         # re-stages (and re-detects) them; scoped to the verb's own paths, never global.
         _gch._git(git_root_res, ["reset", "--quiet", "HEAD", "--", *bucket_rels])
@@ -10097,7 +10097,7 @@ def _exclude_remove(cfg, repo_root: Path) -> None:
 
 
 class _LeftoverPromptCallback:
-    """Callable wrapper for attended leftover disposition prompt (IPD o7k6lt E-12).
+    """Callable wrapper for attended leftover disposition prompt (IPD 13cec-div54 E-12).
 
     Compares equal to 'remove' so mock assertions expecting the default 'remove' pass,
     while real executions invoke __call__(count) to ask the operator.
@@ -10117,7 +10117,7 @@ class _LeftoverPromptCallback:
 
 
 def _ask_leftover_policy(term: Optional[Term], count: int) -> str:
-    """Interactive prompt for leftover disposition with remember-in-config offer (IPD o7k6lt E-12)."""
+    """Interactive prompt for leftover disposition with remember-in-config offer (IPD 13cec-div54 E-12)."""
     if count == 0:
         return "remove"
     noun = "file" if count == 1 else "files"
@@ -10140,7 +10140,7 @@ def _ask_leftover_policy(term: Optional[Term], count: int) -> str:
 
 
 def _report_leftover_removal(term: Term, mgr: Any) -> None:
-    """Report removed leftovers and recovery instructions if remove deleted files (IPD o7k6lt E-08)."""
+    """Report removed leftovers and recovery instructions if remove deleted files (IPD 13cec-div54 E-08)."""
     tx = getattr(mgr, "_load_transaction", lambda: None)() or {}
     lo = tx.get("leftover_disposition", {})
     removed = lo.get("removed", [])
@@ -10165,7 +10165,7 @@ def _report_leftover_removal(term: Term, mgr: Any) -> None:
 def _install_leftover_disposition(args, term: Optional[Term] = None) -> Any:
     """Resolve the leftover disposition an install-driven layout migration must use.
 
-    migleftover Order 01 (z1yefm) E-01 / setprompt Order 03 (o7k6lt) E-04 / E-12.
+    migleftover Order 01 (26fit-coj80) E-01 / setprompt Order 03 (13cec-div54) E-04 / E-12.
     Precedence:
       1. Explicit --leftovers flag in ("keep", "remove", "defer") wins.
       2. Explicitly present but unrecognized value safely falls back to "defer" (OQ-03).
@@ -11072,7 +11072,7 @@ def _run_install(
         if _exclude_guard(term, repo_root, args) == "skip":
             continue
 
-        # Split-brain layout guard (backlog u298fd / 0qj4on): refuse/warn on mixed layout
+        # Split-brain layout guard (backlog 53diw-suk25 / 39tam-mey14): refuse/warn on mixed layout
         # (.aw/system + live .agents/workflows) BEFORE any policy/interview work.
         if _split_brain_guard(term, repo_root, args) == "skip":
             continue
@@ -11439,7 +11439,7 @@ def _run_install(
                     dry_run=False,
                 )
 
-            # Check for state_durable policy upgrade normalization (D92 leak containment; IPD gi1w75 E-04)
+            # Check for state_durable policy upgrade normalization (D92 leak containment; IPD 88keh-qit91 E-04)
             from agent_workflows.project_context import project_config_dir
 
             existing_proj = project_config_dir(repo_root) / "project.json"
@@ -11501,7 +11501,7 @@ def _run_install(
                     f"The placement switch completed; rerun aw install {repo_root} to finish installing the new layout."
                 )
 
-    # tabcomp Order 03 (jolfpj) E-04: host-level completion setup + discovery tip, ONCE per
+    # tabcomp Order 03 (70cof-bud50) E-04: host-level completion setup + discovery tip, ONCE per
     # invocation (not per repo) because completion is a per-user/per-machine concern.
     _configure_completion(args, term)
     _completion_tip(term)
@@ -11578,7 +11578,7 @@ def _install_all(
     term.kv("Summary", summary)
     if ok:
         _teach(term)
-    # jolfpj E-04: once per invocation for the `install all` batch path too (parity with the
+    # 70cof-bud50 E-04: once per invocation for the `install all` batch path too (parity with the
     # single-repo path); still a per-user concern, so it is NOT inside the per-repo loop.
     _configure_completion(args, term)
     _completion_tip(term)
@@ -11588,7 +11588,7 @@ def _install_all(
 
 
 def _completion_state() -> str:
-    """The detected shell's completion state: ``absent``/``current``/``stale`` (compargs 4y95tp E-06).
+    """The detected shell's completion state: ``absent``/``current``/``stale`` (compargs 13pug-yov93 E-06).
 
     Widens `completion.is_completion_installed`'s PRESENCE question into the three states that actually exist, so
     an installed-but-outdated script stops taking the silent branch. Fails soft to ``current`` on any
@@ -11608,7 +11608,7 @@ def _completion_tip(term: Term) -> None:
     A per-user/per-machine hint, so it is printed ONCE per command invocation (not once per repo in
     a batch install), and scoped to the DETECTED shell (never warn about zsh to a bash user).
 
-    THREE STATES, NOT TWO (compargs 4y95tp E-06, maintainer ruling 2026-09-12 on OQ-01). ABSENT keeps
+    THREE STATES, NOT TWO (compargs 13pug-yov93 E-06, maintainer ruling 2026-09-12 on OQ-01). ABSENT keeps
     the original enable-tip. CURRENT stays silent. STALE - an installed file that no longer matches
     what this CLI would generate, which happens on every upgrade that adds or renames a command - now
     says so and names `aw completion install`, because staleness was previously UNREPORTABLE and a
@@ -11989,7 +11989,7 @@ def _offer_rc_stanza_removal(
 
 
 def _configure_completion(args: argparse.Namespace, term: Term) -> None:
-    """Install shell completion per `--completion`, else offer it interactively (jolfpj E-03/E-04).
+    """Install shell completion per `--completion`, else offer it interactively (70cof-bud50 E-03/E-04).
 
     HOST-LEVEL, once-per-user concern: this lives on the `aw setup`/`aw install` host flow, NOT in
     `install_wizard.py` (the per-target-repo project-policy wizard), so it does not re-prompt on
@@ -11997,7 +11997,7 @@ def _configure_completion(args: argparse.Namespace, term: Term) -> None:
     a single confirm is offered ONLY on an interactive TTY without `--yes`; non-interactive and
     `--yes` runs install nothing (safe, non-destructive default).
 
-    EDITS NO RC/DOTFILE, EVER, FROM THIS FLOW. compinert 92u0v9 gave the `aw completion install`
+    EDITS NO RC/DOTFILE, EVER, FROM THIS FLOW. compinert 26cij-zaw10 gave the `aw completion install`
     VERB the ability to OFFER a fenced `~/.bashrc` stanza on explicit TTY consent; this setup step
     deliberately does not make that offer (`offer_rc_write=False`), because it can be running under
     `--yes` or in a pipe. It only REPORTS whether completion will take effect and PRINTS the fix.
@@ -12066,7 +12066,7 @@ def _configure_completion(args: argparse.Namespace, term: Term) -> None:
 
 
 def _configure_runner_profiles(args: argparse.Namespace, term: Term) -> None:
-    """Offer the runner-profile interview ONCE per `aw setup`, default NO (`p7xhhm` E-01).
+    """Offer the runner-profile interview ONCE per `aw setup`, default NO (`63fit-mey99` E-01).
 
     WHAT THIS GATE PROTECTS, AND WHAT IT NO LONGER CLAIMS. A runner profile binds a MODEL to a
     short alias, and a model is a cost and a behavior decision that belongs to the user, not to an
@@ -12090,7 +12090,7 @@ def _configure_runner_profiles(args: argparse.Namespace, term: Term) -> None:
 
     THE INTERVIEW IS NOT REIMPLEMENTED HERE. `runner_profile_wizard.run_session` owns the
     questions, the model discovery, the preview, the save confirmation, the two independent
-    default questions, and the "configure another?" loop (`p0l1to` E-02/E-04). This function only
+    default questions, and the "configure another?" loop (`83goj-huj21` E-02/E-04). This function only
     decides WHETHER to call it and wires stdin/stdout/the store to it, which is the seam that
     module's docstring reserved for Order 05. Any failure is reported and swallowed: a setup that
     already installed repositories must not report failure because an optional extra went wrong.
@@ -12137,7 +12137,7 @@ def _configure_runner_profiles(args: argparse.Namespace, term: Term) -> None:
         term.kv("Existing profiles", ", ".join(sorted(cfg.profiles)))
     try:
         # DEFAULT YES (maintainer request 2026-09-12). NOTE this REVERSES the polarity this
-        # function's own docstring argued for (`p7xhhm` E-01), and the docstring above is updated
+        # function's own docstring argued for (`63fit-mey99` E-01), and the docstring above is updated
         # rather than left contradicting the code. What has NOT changed is the part that actually
         # protects the user: `--yes`, a non-TTY, EOF, and a declined save each still leave
         # `runner-profiles.json` byte-identical, and the wizard writes only after its own
@@ -12854,7 +12854,7 @@ def _collect_repo_status_details(repo: Path, packaged: str) -> dict:
     has_home_clean = project_context.home_configured_root(repo)
     has_aw = (repo / ".aw").is_dir() or has_home_clean
     has_agents = (repo / ".agents").is_dir()
-    # ovjx46 / 4eecvh E-02: mirror doctor.probe_environment (z1yefm E-06). A bare
+    # 17nam-bor63 / 92vum-sec64 E-02: mirror doctor.probe_environment (26fit-coj80 E-06). A bare
     # existence check on `.agents/` reports split-brain forever on every migrated repo
     # because `.agents/skills` is permanent. Ask the content-aware engine detector.
     if has_aw and engine.detect_split_brain_layout(repo):
@@ -12876,7 +12876,7 @@ def _collect_repo_status_details(repo: Path, packaged: str) -> dict:
     preset = None
     backend = None
     if layout != "none":
-        # h90ij1 E-05: read through the ONE shared reader `aw doctor` also uses, so the two
+        # 21fur-xuc18 E-05: read through the ONE shared reader `aw doctor` also uses, so the two
         # commands cannot diverge. This formerly read `.aw/config.json` / `.agents/config.json`,
         # a file no layout creates, and so reported preset=None/backend=None for every
         # correctly installed repo.
@@ -13636,11 +13636,11 @@ def _run_setup(args: argparse.Namespace, term: Term) -> int:
             if _install_one(repo, source_root, args, term) == "failed":
                 install_failed = True
 
-    # tabcomp Order 03 (jolfpj) E-03/E-04: the HOST-LEVEL, once-per-user completion step. It runs
+    # tabcomp Order 03 (70cof-bud50) E-03/E-04: the HOST-LEVEL, once-per-user completion step. It runs
     # here (after the per-repo installs, before orientation) rather than inside install_wizard.py,
     # which is the per-target-repo project-policy wizard and would re-prompt on every repo.
     _configure_completion(args, term)
-    # runprofile Order 05 (p7xhhm) E-01: the OPTIONAL, default-NO runner-profile step, in the same
+    # runprofile Order 05 (63fit-mey99) E-01: the OPTIONAL, default-NO runner-profile step, in the same
     # host-level position and for the same reason (per-user concern, asked once, after the repos
     # are installed so it can never gate an install). `aw install` deliberately does NOT get this
     # step: installing into one more repo is not a moment to reconsider your model.
@@ -14499,7 +14499,7 @@ def _run_plans(
                 next_actions=next_actions,
             )
             return get_renderer(ctx).emit(res, ctx)
-        # THE VERB STRING IS `ipd board`, NOT `plans` (`quqyc4` E-03, F-18). This message's whole job
+        # THE VERB STRING IS `ipd board`, NOT `plans` (`88jas-biy10` E-03, F-18). This message's whole job
         # is to tell the operator what to run, and `aw plans` is NOT a registered command: it exits 2
         # from argparse as an invalid choice (measured). So the pre-change message misdirected the
         # operator from inside the help text.
@@ -14848,7 +14848,7 @@ def _run_check_local_leaks(
     from . import leak_sanitizer
 
     # Context is threaded directly into leak_sanitizer.main rather than reserialized into argv
-    # (IPD wyy09f). Reserializing via a hand-maintained list dropped --json and --fields, and
+    # (IPD 34yib-tej76). Reserializing via a hand-maintained list dropped --json and --fields, and
     # adding them to the list would crash against leak_sanitizer's inner parser which does not
     # declare --json. The resolved OutputContext takes precedence while preserving argv fallback.
     passthrough = [getattr(args, "dir", None) or "."]
@@ -15002,8 +15002,8 @@ def _run_path(args: argparse.Namespace, term: Term) -> int:
 def _run_layout(
     args: argparse.Namespace, term: Term, context: Optional[Any] = None
 ) -> int:
-    """Print the canonical workspace LAYOUT MODEL. READ-ONLY (wslayout Order 05 `30jug9`,
-    spec kw5y2s Section 6.2).
+    """Print the canonical workspace LAYOUT MODEL. READ-ONLY (wslayout Order 05 `97hag-wup16`,
+    spec 69pev-qin86 Section 6.2).
 
     STRICTLY READ-ONLY, and that is the load-bearing distinction from the adjacent
     `aw migrate-layout`, which is TRANSACTIONAL and moves a legacy `.agents/` tree. This
@@ -16079,7 +16079,7 @@ def _run_show(
         term.status("fail", f"aw show: {err_msg}")
         return 2
 
-    # metastore `1ajqaa` E-03: `--history` and `--format json` are answered by `artifact_meta`
+    # metastore `90pak-fox29` E-03: `--history` and `--format json` are answered by `artifact_meta`
     # through `meta_cli`; the no-flag path below is unchanged.
     want_history = bool(getattr(args, "history", False))
     want_json_state = getattr(args, "format", None) == "json"
@@ -16546,7 +16546,7 @@ def _run_show_meta(
     want_history: bool,
     want_json_state: bool,
 ) -> int:
-    """`aw show <ref> --history` / `--format json` (metastore `1ajqaa` E-03, spec `4sd62s` 4.8).
+    """`aw show <ref> --history` / `--format json` (metastore `90pak-fox29` E-03, spec `45xew-rij49` 4.8).
 
     Both are answered by `meta_cli` over `artifact_meta`. A selector naming no artifact keeps the
     existing zero-match refusal (exit 2); an invalid record is reported with its defect at exit 2.
@@ -16939,7 +16939,7 @@ def _run_record_history(
 def _run_graduation(
     args: argparse.Namespace, term: Term, context: Optional[Any] = None
 ) -> int:
-    """`aw graduation <source-id6>`: the READ-ONLY pre-graduation view (graduate `jxxec8`).
+    """`aw graduation <source-id6>`: the READ-ONLY pre-graduation view (graduate `99sur-pad41`).
 
     Reports every plan and spec already citing the source, with its type, status and Set, and states
     its own limits IN THE OUTPUT. It DECIDES NOTHING: there is no `count > 1` comparison anywhere on
@@ -17298,7 +17298,7 @@ def _nv_backend_args(args, artifact_type):
     sub = argparse.Namespace(**vars(args))
     sub.dir = getattr(args, "dir", None)
     # THE `--agent` FLAG IS NAMED `agent`, and reading it as `as_agent` SILENTLY DROPPED IT
-    # (plan `9zvl2w` E-01). `cli._build_parser` registers the flag as `dest="agent"` and NO parser
+    # (plan `98doy-rax27` E-01). `cli._build_parser` registers the flag as `dest="agent"` and NO parser
     # anywhere in the package defines `as_agent`, so `getattr(args, "as_agent", False)` was always
     # the default `False` and this line OVERWROTE a true `args.agent` with it. Measured 2026-09-20:
     # `aw index plans --agent` reached `plans_index.run_index` with `agent=False`, which is why that
@@ -17618,7 +17618,7 @@ def _run_noun_verb(
     ctx = context or select_output(args)
     emit_human = ctx.is_human
 
-    # metastore `1ajqaa` E-05 (spec `4sd62s` 4.5): `aw index rebuild` rebuilds the metadata cache
+    # metastore `90pak-fox29` E-05 (spec `45xew-rij49` 4.5): `aw index rebuild` rebuilds the metadata cache
     # through `artifact_meta`. Routed BEFORE type normalization because the `aw index` parser takes
     # the type as its first positional and no record type is named `rebuild`.
     if verb == "index" and str(getattr(args, "type", "") or "").strip() == "rebuild":
@@ -17697,7 +17697,7 @@ def _run_noun_verb(
         MutationResult,
     )
 
-    # metastore `tqknnc` (spec `4sd62s` 4.5): every typed `aw index` spelling is ONE alias of
+    # metastore `37koj-qic33` (spec `45xew-rij49` 4.5): every typed `aw index` spelling is ONE alias of
     # `aw index rebuild`, so `aw index all` runs one rebuild and prints one notice instead of
     # looping the per-type backends. The backends all name `meta_cli.index_alias`.
     if verb == "index":
@@ -17925,7 +17925,7 @@ def _run_noun_verb(
 
 
 # ======================================================================================
-# The `aw find` lifecycle column (spec `uonrjg` R10.3, Sections 9.1 / 9.2, criterion A10)
+# The `aw find` lifecycle column (spec `40guz-bip54` R10.3, Sections 9.1 / 9.2, criterion A10)
 # ======================================================================================
 #
 #: The `lifecycle_style` FAMILY for each artifact type `aw find` can list. A type ABSENT here has no
@@ -18036,7 +18036,7 @@ def _find_status_and_id6(
 class _FindMatch(NamedTuple):
     """One (selector token, matched row) pair, carrying BOTH facts the collision surface needs.
 
-    IPD paw8so E-02. `kind` is the CHEAP indicator from `selectors.resolve` (a bounded front-matter
+    IPD 87muw-vax54 E-02. `kind` is the CHEAP indicator from `selectors.resolve` (a bounded front-matter
     read); `path` is what the RELIABLE ownership verdict (`selectors.id6_ownership`, a whole-file
     read of that one row) is computed from. Both are threaded because `kind` alone is not a sound
     discriminator - see the long note above `selectors.declares_id6`.
@@ -18048,7 +18048,7 @@ class _FindMatch(NamedTuple):
     kind: Optional[str]
 
 
-# Stable diagnostic rules for unreadable and incomplete records in `aw find` (IPD zeopzs).
+# Stable diagnostic rules for unreadable and incomplete records in `aw find` (IPD 27has-bay80).
 _FIND_INCOMPLETE_RECORD_RULE = "find.incomplete-record"
 _FIND_UNREADABLE_RECORD_RULE = "find.unreadable-record"
 
@@ -18067,7 +18067,7 @@ class _FindInvalidRecord(NamedTuple):
 class _FindTypeResult(tuple):
     """Container for _find_type_records returning (lines, paths, matches) with structured metadata.
 
-    IPD okiso1 E-03 / IPD zeopzs E-02. Unpacks as a 3-tuple (lines, paths, matches) so existing
+    IPD 44juc-vuk51 E-03 / IPD 27has-bay80 E-02. Unpacks as a 3-tuple (lines, paths, matches) so existing
     callers in tests/test_find_single_read.py and tests/test_find_prompts_lane_status.py continue
     unpacking 3 elements unchanged, while .items carries structured item dicts and
     .invalid_records / .incomplete_ids / .handled_incomplete_ids carry withheld-record diagnostics.
@@ -18107,7 +18107,7 @@ class _FindTypeResult(tuple):
 def _resolve_selectors_with_kinds(
     repo_root: Path, artifact_type: str, tokens: List[str]
 ) -> tuple[List[Path], List[_FindMatch]]:
-    """`selectors.resolve_selectors`, but ALSO returning the per-token match KIND (IPD paw8so E-02).
+    """`selectors.resolve_selectors`, but ALSO returning the per-token match KIND (IPD 87muw-vax54 E-02).
 
     WHY THIS REPLACES `resolve_selectors` AT THE THREE CALL SITES RATHER THAN SITTING BESIDE IT:
     `resolve_selectors` fans out over `resolve_one`, which is a back-compat shim returning `.paths`
@@ -19003,9 +19003,9 @@ def _find_type_records(
 ) -> tuple[List[str], List[str], List[_FindMatch]]:
     """Find and format matching records for a given artifact type.
 
-    Returns ``(lines, paths, matches)``. ``matches`` is the IPD paw8so E-02 metadata thread: one
+    Returns ``(lines, paths, matches)``. ``matches`` is the IPD 87muw-vax54 E-02 metadata thread: one
     `_FindMatch` per (token, matched row), carrying the match kind. It ADDS information and removes
-    no result - ``lines``/``paths`` are byte-identical to the pre-paw8so behavior.
+    no result - ``lines``/``paths`` are byte-identical to the pre-87muw-vax54 behavior.
     """
     # Fast short-circuit when batched DB-first resolution already proved zero hits for this type.
     if (
@@ -20016,7 +20016,7 @@ _FIND_ID6_COLLISION_RULE = "find.id6-collision"
 def _detect_id6_collisions(
     repo_root: Path, matches: List[_FindMatch]
 ) -> List[_Id6Collision]:
-    """Find genuine id6 collisions among ALREADY-MATCHED rows (IPD paw8so E-03/E-04).
+    """Find genuine id6 collisions among ALREADY-MATCHED rows (IPD 87muw-vax54 E-03/E-04).
 
     WHAT IS SHARED AND WHAT IS NEW, stated honestly because the reuse claim is easy to overstate.
     SHARED: the NOTION of a collision is the repository's existing one, not a fresh heuristic -
@@ -20036,7 +20036,7 @@ def _detect_id6_collisions(
     about here. This function reads only the handful of rows already matched, so the cross-type
     coverage comes for free from `find`'s own fan-out.
 
-    Kept deliberately small and side-effect-free so a later plan (paw8so OQ-02) can lift it out to
+    Kept deliberately small and side-effect-free so a later plan (87muw-vax54 OQ-02) can lift it out to
     serve other read surfaces rather than re-deriving it.
     """
     from agent_workflows import artifact_core as _core
@@ -20084,7 +20084,7 @@ def _artifact_core_id6(token: str) -> bool:
 
 
 def _id6_collision_message(coll: _Id6Collision) -> str:
-    """The warning text for one collision, naming the remedy for the SHAPE FOUND (IPD paw8so E-03).
+    """The warning text for one collision, naming the remedy for the SHAPE FOUND (IPD 87muw-vax54 E-03).
 
     THE TWO SHAPES HAVE DIFFERENT FIXES and one message for both would send half of readers down
     the wrong path. A cross-type duplicate is an IDENTITY problem (D140): the non-owning artifact
@@ -20155,7 +20155,7 @@ def _find_valid_statuses(artifact_type: str) -> Optional[FrozenSet[str]]:
 def find_selector_vocabulary() -> FrozenSet[str]:
     """The set of selector tokens that are a standing question about repository state for `aw find`.
 
-    IPD zyj8io E-02. Unions `attention.selector_vocabulary()` with `find`'s own accepted tokens
+    IPD 35xon-haf92 E-02. Unions `attention.selector_vocabulary()` with `find`'s own accepted tokens
     derived from `artifact_types.ARTIFACT_TYPES` (and alias map) and every per-type status enum
     from `_find_valid_statuses`.
     """
@@ -20177,7 +20177,7 @@ def find_selector_vocabulary() -> FrozenSet[str]:
 
 
 class FindSelectorMatchFacts(NamedTuple):
-    """Per-token answers to 'did this selector match anything in aw find?' (IPD zyj8io E-03)."""
+    """Per-token answers to 'did this selector match anything in aw find?' (IPD 35xon-haf92 E-03)."""
 
     matched: Tuple[str, ...]
     unmatched: Tuple[str, ...]
@@ -20197,7 +20197,7 @@ def find_selector_match_facts(
     matches: Optional[Sequence[_FindMatch]] = None,
     vocabulary: Optional[Iterable[str]] = None,
 ) -> FindSelectorMatchFacts:
-    """Compute per-token match facts for `aw find` (IPD zyj8io E-03).
+    """Compute per-token match facts for `aw find` (IPD 35xon-haf92 E-03).
 
     Keyed on MATCHED (using `_resolve_selectors_with_kinds`), not resolved identifier alone.
     A token is matched if it matches under ANY of the searched `types` (preserving multi-type queries).
@@ -20236,7 +20236,7 @@ def find_selector_match_facts(
 def selector_tokens_naming_no_artifact(
     repo_root: Path, tokens: Sequence[str]
 ) -> Tuple[str, ...]:
-    """Compute which selector tokens name NO artifact in any tracked record tree (IPD yxsfjc E-02).
+    """Compute which selector tokens name NO artifact in any tracked record tree (IPD 69fov-xuz24 E-02).
 
     Returns a tuple of refusable tokens (empty tuple if all tokens name an artifact, are an
     existing file path, or are in the standing vocabulary).
@@ -20286,7 +20286,7 @@ def emit_zero_match_selector_refusal(
     searched: str = "all artifact types",
     term: Optional[Any] = None,
 ) -> int:
-    """Render a zero-match selector refusal at exit 2 across all surfaces (IPD yxsfjc E-02).
+    """Render a zero-match selector refusal at exit 2 across all surfaces (IPD 69fov-xuz24 E-02).
 
     Follows the refusal contract established in `_run_find`:
       - `--agent`: hand-builds valid `aw.agent/v1` error record (outcome cannot-run, exit 2).
@@ -20377,7 +20377,7 @@ def _build_find_continuation_parts(
     *,
     escape_braces: bool = False,
 ) -> List[str]:
-    """Build shared query-preserving argument list for aw find continuations (IPD i00j2o E-02)."""
+    """Build shared query-preserving argument list for aw find continuations (IPD 43woc-xak29 E-02)."""
     import shlex
     from agent_workflows import agent_schema as _schema
 
@@ -20531,7 +20531,7 @@ def _run_find_impl(
         else getattr(args, "status_not", None)
     )
     if types and (raw_status_tokens or raw_not_tokens):
-        # Status validation (IPD wja06w E-04 / F-7 / OQ-01):
+        # Status validation (IPD 65neb-hiq83 E-04 / F-7 / OQ-01):
         # Collect the enums of the resolved types. If ANY resolved type has NO enum
         # (e.g. prompts, walkthroughs, roadmaps, comms, reviews, other, or 'all' which
         # always spans all eleven types), DO NOT VALIDATE AT ALL (accept and let the filter answer).
@@ -20613,7 +20613,7 @@ def _run_find_impl(
                     term.status("fail", err_msg)
                     return 2
 
-    # IPD okiso1 E-03 / OQ-02: Validate --limit upfront.
+    # IPD 44juc-vuk51 E-03 / OQ-02: Validate --limit upfront.
     # Non-positive limit (<= 0) is refused at exit 2 with cannot-run record, matching
     # run_analytics_query._parse_limit precedent.
     raw_limit = getattr(args, "limit", None)
@@ -20871,7 +20871,7 @@ def _run_find_impl(
 
     has_withheld = bool(all_invalid_records)
 
-    # IPD paw8so E-03: a GENUINE id6 collision among the rows we are about to print. Computed over
+    # IPD 87muw-vax54 E-03: a GENUINE id6 collision among the rows we are about to print. Computed over
     # already-matched rows only (no corpus scan), and SILENT for every legitimate shape: a review
     # record carrying its subject's id6 by documented convention, a setid multi-match (deliberately
     # multi-target), and a sole owner whose declaration lies outside the resolver's bounded read.
@@ -20996,7 +20996,7 @@ def _run_find_impl(
         return 2
 
     if getattr(args, "paths", False):
-        # IPD zyj8io E-06 / IPD i00j2o E-04: --paths bounds output when ctx.limit is set.
+        # IPD 35xon-haf92 E-06 / IPD 43woc-xak29 E-04: --paths bounds output when ctx.limit is set.
         # Zero matches for refusable selectors exit 2 above with message on stderr and stdout empty.
         # Standing vocabulary queries matching zero paths or empty trees exit 0 with stdout empty.
         # Matching queries print paths and exit 0.
@@ -21026,7 +21026,7 @@ def _run_find_impl(
         return 0
 
     if ctx.is_agent:
-        # IPD okiso1 E-03 / E-04 / D-3 / IPD i00j2o E-02: --agent ALWAYS emits the stream (one item per match, followed
+        # IPD 44juc-vuk51 E-03 / E-04 / D-3 / IPD 43woc-xak29 E-02: --agent ALWAYS emits the stream (one item per match, followed
         # by a summary record; or a lone summary record on zero matches).
         # Build query-preserving next_template sanitized against home paths (F-08) and braces (E-04).
         import shlex
@@ -21179,12 +21179,12 @@ def _run_find_impl(
             summary=summary_text,
             complete=not has_withheld,
             repo_root=repo_root,
-            # IPD paw8so E-03: `diagnostics` is the ONE machine surface that can carry the finding
+            # IPD 87muw-vax54 E-03: `diagnostics` is the ONE machine surface that can carry the finding
             # (`result_types.py` `CommandResult.diagnostics`), and `find` emitted it empty until
             # now. EXIT STAYS 0 and every row still prints: `find` is read-only and is often run
             # WHILE diagnosing a mess, so refusing to answer would make it useless when most
             # needed. `find`'s parser already accepts `--check` and this deliberately leaves that
-            # flag INERT rather than quietly giving it meaning (paw8so F-14).
+            # flag INERT rather than quietly giving it meaning (87muw-vax54 F-14).
             diagnostics=json_diagnostics,
             evidence=[
                 Evidence(
@@ -21225,7 +21225,7 @@ def _run_find_impl(
     bounded = limit is not None and limit < total
     lines_to_print = all_lines[:limit] if bounded else all_lines
 
-    # IPD i00j2o E-03: --agent and human bound the same first N rows in matching order.
+    # IPD 43woc-xak29 E-03: --agent and human bound the same first N rows in matching order.
     for line in lines_to_print:
         term.line(line)
 
@@ -21242,9 +21242,9 @@ def _run_find_impl(
         next_parts.append(f"--limit {total}")
         term.next_action(" ".join(next_parts), "list every match")
 
-    # EVERY MATCHING ROW IS PRINTED FIRST AND THE WARNING FOLLOWS (IPD paw8so E-03). The warning
+    # EVERY MATCHING ROW IS PRINTED FIRST AND THE WARNING FOLLOWS (IPD 87muw-vax54 E-03). The warning
     # ADDS a line; it never removes, reorders or suppresses a result, and the exit code stays 0.
-    # IPD i00j2o E-03 / OQ-02: Collisions are not bounded with rows because a collision among
+    # IPD 43woc-xak29 E-03 / OQ-02: Collisions are not bounded with rows because a collision among
     # omitted rows is still a fact about the query, matching --agent summary diagnostics.
     for coll in collisions:
         term.line("")
@@ -22059,7 +22059,7 @@ def _run_walkthrough_new(
     term: Term,
     context: Optional[Any] = None,
 ) -> int:
-    """metastore `724acb` E-03: `aw walkthrough new --set --order --target --slug [--summary]`."""
+    """metastore `76wad-sax64` E-03: `aw walkthrough new --set --order --target --slug [--summary]`."""
     from agent_workflows import set_records
     from agent_workflows.project_context import resolve_verb_repo_root
     from agent_workflows.renderers import get_renderer
@@ -22093,7 +22093,7 @@ def _run_meta_repair(
     term: Term,
     context: Optional[Any] = None,
 ) -> int:
-    """metastore `a5ijjx` E-02: preview or apply `aw meta repair <id6> [--apply] [--confirm]`."""
+    """metastore `77zot-vet48` E-02: preview or apply `aw meta repair <id6> [--apply] [--confirm]`."""
     from agent_workflows import meta_cli
     from agent_workflows.project_context import resolve_verb_repo_root
     from agent_workflows.renderers import get_renderer
@@ -22595,7 +22595,7 @@ def _run_check(
     diagnostics = []
     from agent_workflows import doctor as _doctor
 
-    # agentadhere Phase 1 (IPD uisjns): build the versioned, JSON-safe finding shape alongside the
+    # agentadhere Phase 1 (IPD 80raw-xed61): build the versioned, JSON-safe finding shape alongside the
     # compact Diagnostic. Each finding carries the stable rule id, severity, assurance class (from
     # the Phase-0 catalog via the rule registry), observed-vs-required, the exact recovery command,
     # and the determinism tag under a policy schema_version. This rides in `data["findings"]` so the
@@ -22615,11 +22615,11 @@ def _run_check(
         # is human prose travelling to `Diagnostic.fix` and `next_actions`; the two must not be
         # crossed. `fix` is computed here because Diagnostic and seen_fixes need it.
         # Note this does NOT make `next_actions` fully runnable: next_actions is still built
-        # from seen_fixes (human prose), carried separately by 2cnvh1.
+        # from seen_fixes (human prose), carried separately by 93dey-gan24.
         # Prefer any determinism/assurance/severity already stamped on the Drift, else registry.
         enriched = ce.enrich_drift(d)
         sev = enriched.severity or "error"
-        # Tally findings by enriched severity (IPD tzjtg4). Unknown or out-of-enum
+        # Tally findings by enriched severity (IPD 76sax-xum72). Unknown or out-of-enum
         # severities fall back to "errors" to remain conservative, matching
         # _DEFAULT_RULESPEC and drift_exit_code.
         if sev == "warning":
@@ -22738,7 +22738,7 @@ def _run_check(
             # str(), not the raw PosixPath: `data` is serialized verbatim by CommandResult.to_dict
             # (the `--json` renderer), and a PosixPath is not JSON-serializable. Passing a str keeps
             # to_agent_record's path-normalization working AND fixes the pre-existing
-            # `aw check --json` crash. (agentadhere Phase 1, IPD uisjns.)
+            # `aw check --json` crash. (agentadhere Phase 1, IPD 80raw-xed61.)
             "repo_root": str(repo_root),
             # agentadhere Phase 1: the versioned, JSON-safe finding shape and the policy schema
             # version. Replaces the raw (non-JSON-serializable) Drift list in the serialized output.
@@ -22768,7 +22768,7 @@ def _run_check(
 def _migration_commit_message(
     repo_root: Path, paths: List[str], summary: Dict[str, Any]
 ) -> str:
-    """The migration commit subject, counting what THIS COMMIT changes (legacyfin `9en4fy` E-08).
+    """The migration commit subject, counting what THIS COMMIT changes (legacyfin `75wun-hin58` E-08).
 
     The transaction journal counts every move the migration has EVER made, so a re-run whose moves
     were already committed produced `(145 moved, 0 plan Ids backfilled)` on a commit that changed one
@@ -23073,7 +23073,7 @@ def _run_migrate_layout(args: argparse.Namespace, term: Term) -> int:
     )
     resolved_confirm = bool(cli_confirm or (config_confirm is True))
 
-    # Rename-on-migrate (backlog u9cicx / awnaming OQ-02, ask-then-offer): the CLI flag (True when
+    # Rename-on-migrate (backlog 20vuh-vod92 / awnaming OQ-02, ask-then-offer): the CLI flag (True when
     # present) OVERRIDES the config key OVERRIDES "unresolved" (None). When unresolved, ASK in an
     # interactive run (a TTY), else default OFF (never rename silently). Resolved to a concrete bool
     # HERE, at the CLI layer that owns the terminal, then passed to execute_migration.
@@ -24456,13 +24456,13 @@ def _rewrite_help_token(argv):
 
 
 # ==================================================================================================
-# runprofile Order 02 (p0l1to) E-03 / E-04: the `aw oc profile` verb runners.
+# runprofile Order 02 (83goj-huj21) E-03 / E-04: the `aw oc profile` verb runners.
 #
 # EVERY read, mutation, and write goes through `agent_workflows.runner_profiles` (Order 01,
-# `f2mrsw`), and the interview goes through `agent_workflows.runner_profile_wizard` (E-02). These
+# `55mur-nob14`), and the interview goes through `agent_workflows.runner_profile_wizard` (E-02). These
 # functions are argv-to-API adapters and nothing more: they hold no schema knowledge, no second
 # name grammar, no second precedence rule, and no store path of their own. That is deliberate, and
-# it is why `f2mrsw`'s docstring says later children "CONSUME this module; none of them may
+# it is why `55mur-nob14`'s docstring says later children "CONSUME this module; none of them may
 # re-parse or re-store profiles" - two copies of a validator diverge, and the copy that drifts is
 # whichever one is not covered by the other's tests.
 #
@@ -25213,14 +25213,14 @@ def _detect_shell() -> str:
 
 
 def _run_completion(args: argparse.Namespace, term: Optional[Term] = None) -> int:
-    """`aw completion [bash|zsh|fish|install|uninstall]` (bja8og E-03 + jolfpj E-02).
+    """`aw completion [bash|zsh|fish|install|uninstall]` (24yir-dig71 E-03 + 70cof-bud50 E-02).
 
     A shell-name (or omitted) `target` streams the native completion script to stdout - clean stdout
     only (the raw script), so `source <(aw completion bash)` works; bare invocation detects the shell
-    from $SHELL (bash fallback, OQ-01). The `install`/`uninstall` verbs are routed here (jolfpj E-02)
+    from $SHELL (bash fallback, OQ-01). The `install`/`uninstall` verbs are routed here (70cof-bud50 E-02)
     on the same `target` positional; the script-output path is unchanged.
 
-    TARGET VALIDATION LIVES IN ARGPARSE NOW (compargs 4y95tp E-08). This handler used to re-check
+    TARGET VALIDATION LIVES IN ARGPARSE NOW (compargs 13pug-yov93 E-08). This handler used to re-check
     `shell not in ("bash","zsh","fish")` and print its own error, because `target` was free-form. The
     positional now carries real `choices`, so an unknown token is rejected at PARSE time and that
     branch became unreachable; it is removed rather than kept, because two validators for one
@@ -25283,14 +25283,14 @@ def _run_completion_status(
 def _run_completion_install(
     args: argparse.Namespace, *, verb: str, term: Optional[Term] = None
 ) -> int:
-    """`aw completion install|uninstall` -> manage the drop-in auto-discovery file (jolfpj E-02).
+    """`aw completion install|uninstall` -> manage the drop-in auto-discovery file (70cof-bud50 E-02).
 
     Writes/removes the completion FILES only inside the shell's own auto-discovery directory
     (XDG-first). Refuses to clobber or delete a completion file this tool did not create
     (sentinel-gated), reporting that as exit 1 rather than silently overwriting someone else's file.
     Exit 0 ok, 1 refusal, 2 usage error.
 
-    NEVER EDITS A USER RC/DOTFILE WITHOUT EXPLICIT CONSENT (compinert 92u0v9). A drop-in file is
+    NEVER EDITS A USER RC/DOTFILE WITHOUT EXPLICIT CONSENT (compinert 26cij-zaw10). A drop-in file is
     inert unless the shell's completion framework is loaded, so this verb now REPORTS that
     precondition and, when it fails, prints the one-line fix and OFFERS to append it to `~/.bashrc`
     inside paired fence markers. The offer defaults to NO, `--yes` does not consent, and a
@@ -25447,9 +25447,9 @@ def _attach_argcomplete_completers(parser: argparse.ArgumentParser) -> None:
 
 
 def expand_host_review_argv(tail: Sequence[str]) -> list[str]:
-    """Expand `aw <host> review`'s tail into the CANONICAL driver argv (revsweep 76gsmv E-02).
+    """Expand `aw <host> review`'s tail into the CANONICAL driver argv (revsweep 91kat-jer88 E-02).
 
-    Spec `25kzda` 2.1: `aw <host> review [<selector>]` "is exactly `aw <host> run <selector>
+    Spec `76hik-sih74` 2.1: `aw <host> review [<selector>]` "is exactly `aw <host> run <selector>
     --action review`, and with the selector omitted it is exactly `aw <host> run
     <needs-review-selector> --action review`". This function IS that definition, and it is the single
     implementation of it, shared by the pre-`parse_args` fast path and the parsed-namespace dispatch,
@@ -25479,7 +25479,7 @@ def expand_host_review_argv(tail: Sequence[str]) -> list[str]:
 def expand_host_integrate_argv(tail: Sequence[str]) -> list[str]:
     """`aw <host> integrate <tail>` -> the driver argv `integrate <tail>`. THE WHOLE alias.
 
-    integpath-04 (`rl67b0`) E-02, OQ-04 option (c). The host-noun leaf exists for DISCOVERABILITY (a
+    integpath-04 (`44wux-qiz50`) E-02, OQ-04 option (c). The host-noun leaf exists for DISCOVERABILITY (a
     driver subcommand has no `cli.py` leaf, so `aw oc integrate` would otherwise exit 2, exactly as
     `aw oc stop` does today) and it must therefore add NOTHING: it prepends the driver's own subcommand
     name and passes the operator's tail through VERBATIM, so every flag, refusal, exit code and record
@@ -25540,7 +25540,7 @@ def _consume_early_flags(
 ) -> Tuple[List[str], _EarlyFlags]:
     """Strip `--color`/`--no-color`, `--interactive`/`--no-interactive`, `--bell`/`--no-bell`, and `--title-style` from raw argv.
 
-    ttyflags `yaxr4i` E-01 / svqhmp `bmf32u` E-02. Tokens after `--` are left alone,
+    ttyflags `61qak-miw18` E-01 / 13kes-mac88 `16mek-kub44` E-02. Tokens after `--` are left alone,
     `--flag=1` spellings are not recognized for booleans, and both-flags-seen is signalled
     separately so `_dispatch` can refuse with exit 2.
     """
@@ -25722,7 +25722,7 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
     # removed with the plan-family verbs; the grammar is now `aw <verb> plans` (index/find/...).
     # awhelparg Order 01: a bare `help` token becomes `--help` (natural `aw ipd help` UX).
     argv_list = list(sys.argv[1:] if argv is None else argv)
-    # ttyflags `yaxr4i` E-01 / svqhmp `bmf32u` E-02: CONSUME presentation and interactivity flags
+    # ttyflags `61qak-miw18` E-01 / 13kes-mac88 `16mek-kub44` E-02: CONSUME presentation and interactivity flags
     # HERE, before every verbatim-forwarding interception below, and publish the decisions process-wide.
     argv_list, _early_flags = _consume_early_flags(argv_list)
     # Passing both flags in either pair is a USAGE ERROR with exit 2, never a silent winner,
@@ -25762,7 +25762,7 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
         from agent_workflows import tab_status as _tab_status_mod
 
         _tab_status_mod.set_title_style_override(_early_flags.title_style_override)
-    # awocrunner Order 02 (nfo184): `aw oc runipd ...` / `aw opencode runipd ...` forward the tail
+    # awocrunner Order 02 (48vog-nut32): `aw oc runipd ...` / `aw opencode runipd ...` forward the tail
     # VERBATIM to the packaged runner's own parser (incl. its `--help` and implicit-`start` shim), so
     # the top-level parser never intercepts the runner's flags (e.g. a leading `--help`). This is the
     # single mechanism that guarantees exact CLI parity with the standalone script.
@@ -25798,7 +25798,7 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
         from agent_workflows.runners import agy
 
         return agy.main_prompt(list(argv_list[2:]))
-    # runprofile Order 04 (ygzq71) E-01/E-02: `aw run as <profile> ...` / `aw run ipd ...` forward
+    # runprofile Order 04 (95fox-tew89) E-01/E-02: `aw run as <profile> ...` / `aw run ipd ...` forward
     # their tail VERBATIM to the resolved host runner's own parser, exactly as the two host blocks
     # above do, and for the same two reasons. FIRST, the driver's parser must own every flag and its
     # `--help` so the host-neutral spelling cannot drift from `aw oc run as gem X`. SECOND, and
@@ -25816,7 +25816,7 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
         and argv_list[1] in _run_dispatch.ROUTES
     ):
         return _run_dispatch.dispatch(argv_list[1], list(argv_list[2:]))
-    # cliverbs Order 03 (`xocj8i` E-01): verb-first top-level runner commands (`review`/`rev`,
+    # cliverbs Order 03 (`28fod-toq58` E-01): verb-first top-level runner commands (`review`/`rev`,
     # `exec`, `plan`/`grad`/`graduate`). Intercepted BEFORE `parse_args` so router-owned `--host`
     # and `--as` are peeled cleanly, leading `-h`/`--help` renders route help without requiring
     # `default_runner`, and every remaining selector/driver token reaches the host driver verbatim.
@@ -25826,8 +25826,8 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
             list(argv_list[1:]),
             expand_review_argv=expand_host_review_argv,
         )
-    # revsweep 76gsmv E-02: `aw <host> review [<selector>] [<flags>...]` -> the CANONICAL driver
-    # invocation, as spec 25kzda 2.1 defines it. Handled here, in the SAME pre-`parse_args` block as
+    # revsweep 91kat-jer88 E-02: `aw <host> review [<selector>] [<flags>...]` -> the CANONICAL driver
+    # invocation, as spec 76hik-sih74 2.1 defines it. Handled here, in the SAME pre-`parse_args` block as
     # the verbatim forwarding above, and for the same reason: the driver's own parser must own every
     # flag and its `--help`, so re-declaring them in `cli.py` "would drift and drop the implicit-start
     # shim" (see the rationale on the `oc` host group).
@@ -25837,7 +25837,7 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
     # parser and no alias-only code path, so `aw oc review X` cannot behave differently from
     # `aw oc runipd X --action review`; spec 2.1 calls such a difference a defect in the alias.
     #
-    # ORDER OF THE TWO REWRITES (76gsmv E-02): the driver's own implicit-`start` shim prepends `start`
+    # ORDER OF THE TWO REWRITES (91kat-jer88 E-02): the driver's own implicit-`start` shim prepends `start`
     # to any argv whose first token is not a subcommand. This rewrite therefore emits a SELECTOR first
     # and never `start` itself; emitting `start` here would produce `start start` once the driver's
     # shim ran. Composition tested, not assumed.
@@ -25854,7 +25854,7 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
         from agent_workflows.runners import agy
 
         return agy.main(forwarded)
-    # integpath-04 (`rl67b0`) E-02, OQ-04 option (c): `aw <host> integrate <id6> [<flags>...]` -> the
+    # integpath-04 (`44wux-qiz50`) E-02, OQ-04 option (c): `aw <host> integrate <id6> [<flags>...]` -> the
     # driver's own `integrate` subcommand. Handled in the SAME pre-`parse_args` block as the forwarding
     # above and for the same reason: the driver's parser must own every flag and its `--help`, so
     # re-declaring them here would drift. The rewrite IS the whole implementation
@@ -25873,7 +25873,7 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
         from agent_workflows.runners import agy
 
         return agy.main(forwarded)
-    # runnamecollapse 0soncw E-03: the `--` ESCAPE HATCH for a viewer target that collides with a leaf
+    # runnamecollapse 74koy-sar61 E-03: the `--` ESCAPE HATCH for a viewer target that collides with a leaf
     # name (`aw runs -- status` means "view the run/Set called `status`", not "run the `status` leaf").
     # It must be handled here, before `parse_args`, because argparse STRIPS `--` while splitting argv,
     # so by the time the routing action runs the token is indistinguishable from a leaf name (measured:
@@ -25898,7 +25898,7 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
 
             return run_viewer.run_viewer_cli(args_ns)
         # `aw runs repair --help` must describe the REPAIR verb, not the read-only inspector. `repair` is
-        # routed from `aw runs`' first POSITIONAL token (run_viewer, ssk6nf E-04) so that every read path
+        # routed from `aw runs`' first POSITIONAL token (run_viewer, 91may-fit23 E-04) so that every read path
         # stays side-effect free, which means argparse never learns it is a verb: it consumed `--help` and
         # printed the generic `runs` help, documenting a read-only command while the user was asking about
         # the one MUTATING verb. Intercept it here, before the parser sees the tail, exactly as the runner
@@ -25913,7 +25913,7 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
 
             print(run_viewer.REPAIR_HELP)
             return 0
-        # runnernorm Order 02 (puot79): forward `aw agy sessions|view ...` and `aw pwatch ...` VERBATIM
+        # runnernorm Order 02 (22kiq-nok90): forward `aw agy sessions|view ...` and `aw pwatch ...` VERBATIM
         # to the packaged core's own parser (incl. its `--help`), matching the runipd forwarding above.
         if (
             len(argv_list) >= 2
@@ -26051,7 +26051,7 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
         if subcmd == "exclude":
             return _run_config_exclude(args, term, parser, context)
         return _show_family_help(parser, "config", "aw config show", term, context)
-    # worksequence i6015i E-01: the `args.command == "todo"` special-case was DELETED. `todo` is now
+    # worksequence 80bup-tip78 E-01: the `args.command == "todo"` special-case was DELETED. `todo` is now
     # a real argparse alias of `next`, so argparse sets `args.command` to the spelling the user typed
     # and the single `next`/`attention`/`att`/`todo` dispatch below handles all four names.
     if args.command == "show":
@@ -26088,7 +26088,7 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
     if args.command == "status":
         return _run_status(args, term, context=context)
 
-    # runconcur-01 (`vddpml`) E-07: the hand-integration side of policy B.
+    # runconcur-01 (`10yan-tas65`) E-07: the hand-integration side of policy B.
     #
     # THE SIGNAL HANDLING LIVES HERE AND NOT IN `runner_shared`, and that placement is a shipped
     # constraint rather than a preference: four executed plans' guards assert `runner_shared` imports no
@@ -26484,7 +26484,7 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
             return _show_family_help(
                 parser, "run", "aw run show <target>", term, context=context
             )
-        # runprofile Order 04 (ygzq71) E-01/E-02: the two host-neutral DISPATCH routes, checked
+        # runprofile Order 04 (95fox-tew89) E-01/E-02: the two host-neutral DISPATCH routes, checked
         # BEFORE the ledger dispatcher so `as`/`ipd` never reach `run_cli` (which would report an
         # unknown leaf). The parsed-namespace path; `_dispatch` also intercepts these two routes
         # pre-`parse_args` because REMAINDER cannot capture a LEADING option. BOTH paths call the
@@ -26497,14 +26497,14 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
 
         return run_cli.run_cli(args)
     if args.command == "runs":
-        # runnamecollapse 0soncw E-03: `aw runs` carries two shapes. When the routing action matched a
+        # runnamecollapse 74koy-sar61 E-03: `aw runs` carries two shapes. When the routing action matched a
         # LEAF, `runs_command` names it and the ledger handlers own the turn; otherwise it is None and
         # this is the bare viewer. `list` is the viewer under its own name.
         runs_cmd = getattr(args, "runs_command", None)
-        # runanalytics Order 08 (`mm5p3v`) E-02: the two ANALYTICS leaves are dispatched BEFORE the
+        # runanalytics Order 08 (`34mub-hud84`) E-02: the two ANALYTICS leaves are dispatched BEFORE the
         # ledger dispatcher, because `run_cli` resolves its argument as a run LEDGER and neither of
         # these takes one (`analyze` takes zero or more targets, `query` takes a view name).
-        # runanalytics Order 09 (`ixis0c`) E-01: the two DATA-SHARING leaves join that interception,
+        # runanalytics Order 09 (`75yig-dek22`) E-01: the two DATA-SHARING leaves join that interception,
         # for the same reason. `export` takes zero or more run selectors and `submit` takes a BUNDLE
         # DIRECTORY, so neither argument is a run ledger and `run_cli` would refuse both.
         if runs_cmd in ("analyze", "query", "export", "submit"):
@@ -26558,7 +26558,7 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
             from agent_workflows.runners import oc
 
             return oc.main_prompt(list(getattr(args, "prompt_args", []) or []))
-        # revsweep 76gsmv E-02: the alias's parsed-namespace path. `_dispatch` intercepts `oc review`
+        # revsweep 91kat-jer88 E-02: the alias's parsed-namespace path. `_dispatch` intercepts `oc review`
         # before `parse_args`, so this is not the live route today; it exists so the leaf cannot
         # silently fall through to family help if that interception is ever reordered, and it calls
         # the SAME expansion function, so the two routes cannot diverge.
@@ -26568,7 +26568,7 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
             return oc.main(
                 expand_host_review_argv(list(getattr(args, "review_args", []) or []))
             )
-        # integpath-04 (`rl67b0`) E-02: the integrate alias's parsed-namespace path, the twin of the
+        # integpath-04 (`44wux-qiz50`) E-02: the integrate alias's parsed-namespace path, the twin of the
         # review one above. `_dispatch` intercepts `oc integrate` before `parse_args`, so this is not
         # the live route today; it exists so the leaf cannot silently fall through to family help if
         # that interception is ever reordered, and it calls the SAME expansion function.
@@ -26580,7 +26580,7 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
                     list(getattr(args, "integrate_args", []) or [])
                 )
             )
-        # ocsync Order 01 (g7hljt): structured verb, so rebuild argv from the parsed namespace.
+        # ocsync Order 01 (59tey-sor38): structured verb, so rebuild argv from the parsed namespace.
         if oc_cmd in ("update-models", "sync-models"):
             from agent_workflows import oc_models
 
@@ -26615,7 +26615,7 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
             if getattr(args, "fields", None):
                 forwarded += ["--fields", str(args.fields)]
             return oc_models.run(forwarded, context=context)
-        # runprofile Order 02 (p0l1to) E-03: the profile verbs. Structured flags, so dispatched from
+        # runprofile Order 02 (83goj-huj21) E-03: the profile verbs. Structured flags, so dispatched from
         # the parsed namespace (like `update-models`) rather than forwarded as REMAINDER.
         if oc_cmd in ("profile", "profiles"):
             profile_cmd = getattr(args, "oc_profile_command", None)
@@ -26650,7 +26650,7 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
             from agent_workflows.runners import agy
 
             return agy.main_prompt(list(getattr(args, "prompt_args", []) or []))
-        # revsweep 76gsmv E-02: the alias's parsed-namespace path, the twin of the `oc` one above and
+        # revsweep 91kat-jer88 E-02: the alias's parsed-namespace path, the twin of the `oc` one above and
         # calling the SAME expansion function, so neither host's spelling can drift from the other's.
         if agy_cmd == "review":
             from agent_workflows.runners import agy
@@ -26658,7 +26658,7 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
             return agy.main(
                 expand_host_review_argv(list(getattr(args, "review_args", []) or []))
             )
-        # integpath-04 (`rl67b0`) E-02: the integrate alias's parsed-namespace path, the twin of the oc
+        # integpath-04 (`44wux-qiz50`) E-02: the integrate alias's parsed-namespace path, the twin of the oc
         # one above and calling the SAME expansion function, so neither host's spelling can drift.
         if agy_cmd == "integrate":
             from agent_workflows.runners import agy
@@ -26668,7 +26668,7 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
                     list(getattr(args, "integrate_args", []) or [])
                 )
             )
-        # runnernorm Order 02 (puot79): graduated agy sessions/view tools.
+        # runnernorm Order 02 (22kiq-nok90): graduated agy sessions/view tools.
         if agy_cmd == "sessions":
             from agent_workflows import agy_sessions
 
@@ -26677,7 +26677,7 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
             from agent_workflows import agy_view
 
             return agy_view.main(list(getattr(args, "view_args", []) or []))
-        # agyprofile 6o8q4k E-03: Antigravity profile verbs
+        # agyprofile 15jof-pag25 E-03: Antigravity profile verbs
         if agy_cmd in ("profile", "profiles"):
             profile_cmd = getattr(args, "agy_profile_command", None)
             if profile_cmd is None:
@@ -26692,7 +26692,7 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
         return _show_family_help(
             parser, "agy", "aw agy runipd status <run-id>", term, context
         )
-    # cliverbs Order 01 (m7jcis) E-03: host-neutral top-level `aw profile`
+    # cliverbs Order 01 (38xan-quv61) E-03: host-neutral top-level `aw profile`
     if args.command in ("profile", "profiles"):
         profile_cmd = getattr(args, "profile_command", None)
         if profile_cmd is None:
@@ -26704,7 +26704,7 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
                 context,
             )
         return _run_oc_profile(args, profile_cmd)
-    # runnernorm Order 02 (puot79): top-level `aw pwatch` graduated from tools/pwatch.py.
+    # runnernorm Order 02 (22kiq-nok90): top-level `aw pwatch` graduated from tools/pwatch.py.
     if args.command == "pwatch":
         from agent_workflows import pwatch
 
@@ -26713,7 +26713,7 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
         from agent_workflows import runners_monitor
 
         return runners_monitor.main(list(getattr(args, "runners_args", []) or []))
-    # upgrehearse Order 01 (8ud1is): top-level `aw upgrade-test` graduated from tools/aw_upgrade_test.py.
+    # upgrehearse Order 01 (22suz-xoz33): top-level `aw upgrade-test` graduated from tools/aw_upgrade_test.py.
     if args.command == "upgrade-test":
         from agent_workflows import upgrade_rehearsal
 
@@ -26834,7 +26834,7 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
         if ipd_cmd == "board" or ipd_cmd is None:
             return _run_plans(args, term, context=context)
         return _show_family_help(parser, "ipd", "aw ipd board", term, context)
-    # agentadhere Phase 2 (IPD 8dto0g): atomic workflow primitives.
+    # agentadhere Phase 2 (IPD 36kuv-gah99): atomic workflow primitives.
     if args.command == "work":
         from agent_workflows import work_cmd
 
@@ -26887,7 +26887,7 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
             from agent_workflows import research_refs as rr
             from agent_workflows.project_context import resolve_verb_repo_root
 
-            # selfcommit jgcm68 E-04: the offer lives HERE at the command-branch call site (NOT
+            # selfcommit 48puy-fir16 E-04: the offer lives HERE at the command-branch call site (NOT
             # inside the shared research_refs backend), so `aw research set-assign`/`mv` fires
             # exactly once and does NOT double-fire with the `aw group/rename research` path (E-07),
             # which reaches the SAME backend from the noun-verb dispatch (PR-012).
@@ -26997,13 +26997,13 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
         return _run_context(args, term, context=context)
     if args.command == "path":
         return _run_path(args, term)
-    # wslayout Order 05 (30jug9): the read-only layout model inspector. Deliberately routed
+    # wslayout Order 05 (97hag-wup16): the read-only layout model inspector. Deliberately routed
     # NEXT TO `context`/`path` (the other read-only inspectors) and NOT near `migrate-layout`,
     # which is a transactional mutation with an entirely different authorization posture.
     if args.command == "layout":
         return _run_layout(args, term, context=context)
 
-    # worksequence i6015i E-01: `next` is canonical; `attention`/`att`/`todo` are its aliases. All
+    # worksequence 80bup-tip78 E-01: `next` is canonical; `attention`/`att`/`todo` are its aliases. All
     # four spellings route to the one implementation, so they are byte-equivalent for equal arguments.
     if args.command in ("next", "attention", "att", "todo"):
         from agent_workflows import attention as att
@@ -27287,7 +27287,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     _entry_start = (time.monotonic(), time.time())
 
-    # wj5b53: when invoked as a console script / __main__ (argv is None) in a checkout
+    # 37rob-yoz44: when invoked as a console script / __main__ (argv is None) in a checkout
     # whose package differs from the installed one, re-exec with that checkout's package.
     # In-process callers pass an explicit argv and must never be replaced by execve.
     # Shell-completion requests (aw __complete) must stay completely silent and fast.

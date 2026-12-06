@@ -1,4 +1,4 @@
-"""Shared record placement library (Set specdirs, Order 03, IPD r9uvwc).
+"""Shared record placement library (Set specdirs, Order 03, IPD 12jut-voy45).
 
 This module is the SINGLE AUTHORITY answering "where does a record of type T with status S live"
 for both CREATION and TRANSITION.
@@ -119,7 +119,7 @@ def resolve_creation_path(
 
 def _find_repo_root(path: Path) -> Path:
     """Walk parents of `path` to find the enclosing repo root.
-    Routes through project_context.record_owner_root first to map records under AW_HOME to their owning repository (backlog 4uw2a6)."""
+    Routes through project_context.record_owner_root first to map records under AW_HOME to their owning repository (backlog 84xug-zov18)."""
     try:
         resolved = path.resolve()
     except OSError:

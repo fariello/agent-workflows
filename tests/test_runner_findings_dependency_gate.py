@@ -2,7 +2,7 @@
 
 Pins that execute-action dependencies consult the dependency target's review record via
 `edge.id6`, blocking execution when unresolved gating findings exist on the prerequisite.
-Specified by revgate Order 03 (7nkcgp) and plan k81fqx.
+Specified by revgate Order 03 (98det-qay16) and plan 77jeb-tid40.
 """
 
 from pathlib import Path

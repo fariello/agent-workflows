@@ -81,9 +81,9 @@ dependencies = ["filelock>=3"]
 # So it belongs in `test` (and `dev`), NOT in `dependencies`: shipping it as a runtime requirement
 # would contradict D139 and force a YAML parser on every consumer of the CLI, while leaving it
 # undeclared makes a clean checkout unable to run its own suite.
-# mypy IS IN THE TEST EXTRA AND DEV GROUP (plan m7fllj E-01 / E-07), NOT in runtime dependencies.
+# mypy IS IN THE TEST EXTRA AND DEV GROUP (plan 44xas-how77 E-01 / E-07), NOT in runtime dependencies.
 # The gate buys static type checking over agent_workflows/ that catches an entire class of annotation
-# defects (e.g. g321ny Callable parameter keyword calls, F-03) and provably caught a live shipped defect
+# defects (e.g. 11mut-goh66 Callable parameter keyword calls, F-03) and provably caught a live shipped defect
 # in runner_shared.build_verify_and_continue_notice (F-06) that the entire 3400+ test suite missed.
 # Per DECISIONS D138, dependency minimization is a principle, not a prohibition, and mypy earns its place here.
 #
@@ -227,7 +227,7 @@ markers = [
 addopts = "-q -n auto --dist=worksteal -m 'not slow and not livecorpus'"
 tmp_path_retention_policy = "failed"
 
-# STATIC TYPE GATE CONFIGURATION (plan m7fllj E-02 / E-07)
+# STATIC TYPE GATE CONFIGURATION (plan 44xas-how77 E-02 / E-07)
 # Run via `make typecheck` or `python3 -m mypy agent_workflows`.
 #
 # This gate's clean baseline is reproducible only in the pinned environment (mypy 2.3.1, filelock >=4),
@@ -243,7 +243,7 @@ tmp_path_retention_policy = "failed"
 # someone should do casually.
 #
 # PROOF THE NARROWING PRESERVES THE GATE'S VALUE (F-03):
-# The g321ny defect shape (Callable positional-only parameter called with keyword argument) is still caught
+# The 11mut-goh66 defect shape (Callable positional-only parameter called with keyword argument) is still caught
 # under this narrowed configuration as error: Unexpected keyword argument [call-arg].
 #
 # TARGET VERSION:

@@ -1,4 +1,4 @@
-"""Tests for m1jlwm: Parity of specs set gates across both setter spellings.
+"""Tests for 56xoz-kij74: Parity of specs set gates across both setter spellings.
 
 Pins:
 1. Evidence gate parity on implementing -> implemented:
@@ -10,7 +10,7 @@ Pins:
    - Surface 2: aw specs set implemented <id6>
 
 2. Deferred gate parity on -> deferred:
-   Per m1jlwm E-03 audit of tests/test_gate_pair_validation_parity.py (from ju3rhs):
+   Per 56xoz-kij74 E-03 audit of tests/test_gate_pair_validation_parity.py (from 26xic-yoy47):
    - (d) out-of-vocabulary --gate-kind: covered in test_gate_pair_validation_parity.py by
          test_surface_1_specs_set_flag_deferred (lines 220-243) and
          test_surface_2_specs_set_positional_deferred (lines 342-364).

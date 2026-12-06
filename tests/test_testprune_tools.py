@@ -1,4 +1,4 @@
-"""Behavioral tests for test prune and per-test coverage tooling (IPD qqrgv3).
+"""Behavioral tests for test prune and per-test coverage tooling (IPD 21viz-yam91).
 
 Exercises percov_run, percov_analyze, pinscan, and classify on synthetic
 fixture data and subprocess execution, conforming to P16.

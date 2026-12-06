@@ -1,4 +1,4 @@
-"""Analytics setup choices, retention, and precise deletion (runanalytics Order 09, ixis0c: E-09).
+"""Analytics setup choices, retention, and precise deletion (runanalytics Order 09, 75yig-dek22: E-09).
 
 THE OBVIOUS CONFIG LOCATION SILENTLY DISCARDS THE SETTING, WHICH IS WHY THIS MODULE DOES NOT USE IT.
 Measured 2026-09-14: ``config.normalize()`` rebuilds its output from ``default_config()`` against

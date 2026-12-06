@@ -1,6 +1,6 @@
 """Behavior tests for target-neutral managed AGENTS.md block and dangling reference probe.
 
-Covers IPD ka0g86 requirements E-05 (a)-(e).
+Covers IPD 25buy-sen69 requirements E-05 (a)-(e).
 """
 
 from __future__ import annotations

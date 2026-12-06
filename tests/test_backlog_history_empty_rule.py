@@ -1,4 +1,4 @@
-"""Behavioral tests for backlog.history-empty drift rule (IPD v5m5y8).
+"""Behavioral tests for backlog.history-empty drift rule (IPD 59gaw-wup61).
 
 Fences:
 (a) a conformant item yields no backlog.history-empty;

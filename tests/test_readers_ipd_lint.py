@@ -1,4 +1,4 @@
-"""Behavioral pinning tests for ipd_lint metadata and history readers (IPD 1suzlp E-01).
+"""Behavioral pinning tests for ipd_lint metadata and history readers (IPD 29yeh-naf93 E-01).
 
 Pins observable verdicts of `agent_workflows.ipd_lint` on a `tmp_path` fixture repository
 before moving `ipd_lint` metadata and history reads onto `artifact_meta`: one conforming
@@ -100,7 +100,7 @@ def _write_tracked_plan(
         )
     eff_raw: dict[str, Any] = {
         "Concern": "pin ipd_lint metadata and history readers.",
-        "Scope": "pin fixture verdicts for 1suzlp.",
+        "Scope": "pin fixture verdicts for 29yeh-naf93.",
         "Scope-Paths": None,
         "Item-Dependencies": None,
     }

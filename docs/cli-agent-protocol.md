@@ -14,7 +14,7 @@ earlier proposal for an automatic non-TTY hard cutover was RETRACTED on 2026-09-
 the [migration guide](cli-migration.md).
 
 - `--agent`: compact `aw.agent/v1` JSONL (one record per line).
-- `--json`: pretty-printed full `CommandResult` JSON (more verbose; envelope fields are home-path redacted while `data` remains an unredacted passthrough per spec `kw5y2s` Section 2.4).
+- `--json`: pretty-printed full `CommandResult` JSON (more verbose; envelope fields are home-path redacted while `data` remains an unredacted passthrough per spec `69pev-qin86` Section 2.4).
 - `--agent` and `--json` (or `--format`) together is a usage error and exits `2`.
 
 ## The record envelope
@@ -83,7 +83,7 @@ Three escape hatches tune the token cost:
   `emitted`, `omitted`, and a `next` continuation command (see `## Stream truncation is honest`
   above); for single-record commands (`check`, `search`), it bounds the in-record payload
   (`diagnostics`, `matches`) with the same counts and continuation. Reach is not yet uniform across
-  every command accepting the flag (see backlog `4uw9gy`): `find` stream bounding is not yet honored,
+  every command accepting the flag (see backlog `56zuv-gan11`): `find` stream bounding is not yet honored,
   and mutating verbs (`group`, `rename`) ignore it. On the index verbs (`index`, `research index`),
   it is ignored: INDEX files are no longer generated, `aw index rebuild` rebuilds the local cache,
   and `aw index <type>` is an alias.

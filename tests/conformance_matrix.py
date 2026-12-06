@@ -1,4 +1,4 @@
-"""Generated CLI output-conformance matrix (awcliux Order 05 `e8hu4s` E-01 / E-02).
+"""Generated CLI output-conformance matrix (awcliux Order 05 `34peb-gej78` E-01 / E-02).
 
 Stdlib only (Python 3.9+). This module is the shared harness consumed by:
 
@@ -7,13 +7,13 @@ Stdlib only (Python 3.9+). This module is the shared harness consumed by:
   validity and exit code parity against the real subprocess outcome.
 - ``test_exit_contract_conformance.py``: executes safe read/check leaves in
   ``LIVE_SAFE_LEAVES`` via ``run_cli`` to verify observed exit-code membership
-  against declared ``exit_contract`` (IPD 1mnit8).
+  against declared ``exit_contract`` (IPD 24wuq-kok31).
 - ``test_conformance_matrix_structure.py``: structural and alias gate asserting
   zero undeclared leaves, complete required scenario coverage, pinned declared-absent
-  declarations, live-safe leaf rows, and alias byte-equivalence (IPD dq9bj9).
+  declarations, live-safe leaf rows, and alias byte-equivalence (IPD 73vix-kah22).
 - ``test_live_conformance_sweep.py``: drives the per-leaf --help, usage-error,
   and --no-color scenario sweeps over safe leaves, color contrast verification,
-  and non-vacuous human-agent fact parity (IPD 34iwyp).
+  and non-vacuous human-agent fact parity (IPD 61ded-ras65).
 
 Design notes
 ------------
@@ -128,7 +128,7 @@ LEDGER_SAFE_LEAVES = frozenset(
 LIVE_SAFE_LEAVES: Dict[str, List[str]] = {
     "status": [],
     "context": [],
-    # wslayout Order 05 (30jug9): `aw layout` is read-only by construction (it opens nothing for
+    # wslayout Order 05 (97hag-wup16): `aw layout` is read-only by construction (it opens nothing for
     # writing and shells out to no git command), so it satisfies this dict's safety precondition
     # and is live-executed across every audience scenario rather than covered by declaration only.
     "layout": [],
@@ -156,12 +156,12 @@ LIVE_SAFE_LEAVES: Dict[str, List[str]] = {
     "runs verify-ledger": [LEDGER_FIXTURE_RUN_ID],
 }
 
-# Leaves historically partitioned due to live repository records traversal (IPD 34iwyp).
-# Re-measured in IPD c8bfp9 E-03 against seeded fixture project with sandboxed config:
+# Leaves historically partitioned due to live repository records traversal (IPD 61ded-ras65).
+# Re-measured in IPD 66dom-few65 E-03 against seeded fixture project with sandboxed config:
 # - doctor: human 0.986s, agent 0.942s
 # - attention: human 0.384s, agent 0.365s
 # - status: human 0.416s, agent 0.419s
-# All under 1.0s on the seeded project; slow mark and timeout(500) dropped in c8bfp9.
+# All under 1.0s on the seeded project; slow mark and timeout(500) dropped in 66dom-few65.
 LIVE_HEAVY_LEAVES: frozenset[str] = frozenset(
     {
         "doctor",
@@ -181,10 +181,10 @@ def live_cheap_leaves() -> List[str]:
 RUNNABLE_ARGV: Dict[str, List[str]] = {
     "releases show": ["next"],
     "runs query": ["schema"],
-    "show artifact": ["f36de0"],
-    "show graduation": ["25kzda"],
-    "show history": ["f36de0"],
-    "show review-decisions": ["f36de0"],
+    "show artifact": ["35fub-nar59"],
+    "show graduation": ["76hik-sih74"],
+    "show history": ["35fub-nar59"],
+    "show review-decisions": ["35fub-nar59"],
     "workflow validate": [str(REPO_ROOT / "tests/fixtures/workflow-src/plan-review")],
     "workflow check-generated": [
         str(REPO_ROOT / "tests/fixtures/workflow-src/plan-review")
@@ -195,8 +195,8 @@ RUNNABLE_ARGV: Dict[str, List[str]] = {
     "upgrade-test env": ["dummy"],
     "upgrade-test probe": ["dummy"],
     "partition": ["-t", "plans", "-s", "approved"],
-    "graduation": ["25kzda"],
-    "record-history": ["f36de0"],
+    "graduation": ["76hik-sih74"],
+    "record-history": ["35fub-nar59"],
     "config get": ["interactive"],
     "config is": ["interactive"],
     "index": ["plans", "--check"],
@@ -307,7 +307,7 @@ EXEMPTION_REGISTRY: Dict[str, Exemption] = {
 }
 
 # --------------------------------------------------------------------------------------------------
-# Justified mutation exemption registry (vfv2db E-02)
+# Justified mutation exemption registry (99zab-zog87 E-02)
 # --------------------------------------------------------------------------------------------------
 # THE MUTATION REGISTRY IS A CEILING, NOT A CONVENIENCE. Every exempted mutation
 # leaf must be individually enumerated with a valid typed reason and resolvable citation.
@@ -347,13 +347,13 @@ MUTATION_EXEMPTION_REGISTRY: Dict[str, Exemption] = {
     # owned_elsewhere (2):
     "rename": Exemption(
         reason_kind="owned_elsewhere",
-        citation="eeiytw",
-        reason="Missing aw.agent/v1 machine payload; owned by open backlog eeiytw.",
+        citation="45rag-fuf93",
+        reason="Missing aw.agent/v1 machine payload; owned by open backlog 45rag-fuf93.",
     ),
     "group": Exemption(
         reason_kind="owned_elsewhere",
-        citation="eeiytw",
-        reason="Missing aw.agent/v1 machine payload; owned by open backlog eeiytw.",
+        citation="45rag-fuf93",
+        reason="Missing aw.agent/v1 machine payload; owned by open backlog 45rag-fuf93.",
     ),
     # arg_fixture_needed (43):
     "commit": Exemption(
@@ -671,7 +671,7 @@ MUTATION_EXEMPTION_REGISTRY: Dict[str, Exemption] = {
 }
 
 # --------------------------------------------------------------------------------------------------
-# Family-root exemption registry (0qdl9e E-03)
+# Family-root exemption registry (48kan-wus93 E-03)
 # --------------------------------------------------------------------------------------------------
 # THE REGISTRY IS A CEILING, NOT A CONVENIENCE. Adding an entry to silence a red
 # sweep is the prohibited failure mode that this harness exists to prevent, and a
@@ -683,7 +683,7 @@ MUTATION_EXEMPTION_REGISTRY: Dict[str, Exemption] = {
 FAMILY_ROOT_EXEMPTION_REGISTRY: Dict[str, Exemption] = {}
 
 # --------------------------------------------------------------------------------------------------
-# Declared unreachable command allow-set (declabsent Order 01 gm9baj E-02)
+# Declared unreachable command allow-set (declabsent Order 01 43wun-hoj56 E-02)
 # --------------------------------------------------------------------------------------------------
 # THE ALLOW-SET IS A CEILING, NOT A CONVENIENCE. Every entry requires an open
 # item id and an active plan carrier. An entry that becomes reachable fails the
@@ -692,9 +692,9 @@ FAMILY_ROOT_EXEMPTION_REGISTRY: Dict[str, Exemption] = {}
 # and resolvable citation.
 #
 # History:
-# - 'prompts set' (backlog 68sur3, plan 7z3ovv) was the sole initial seed; plan 7z3ovv
+# - 'prompts set' (backlog 86qin-koy93, plan 99qoq-nah38) was the sole initial seed; plan 99qoq-nah38
 #   registered its parser leaf, making it reachable, so the entry was deleted
-#   per gm9baj Scope check ("whichever plan runs second must delete it").
+#   per 43wun-hoj56 Scope check ("whichever plan runs second must delete it").
 
 UNREACHABLE_COMMAND_ALLOW_SET: Dict[str, Exemption] = {}
 
@@ -879,13 +879,13 @@ def run_cli_tty(
     """Run ``python -m agent_workflows <argv>`` attached to a POSIX pseudo-terminal (pty).
 
     stdout and stderr are attached to the pty slave, enabling TTY color emission detection.
-    On Windows (sys.platform == "win32"), callers must skip since pty is unavailable (IPD 34iwyp E-07).
+    On Windows (sys.platform == "win32"), callers must skip since pty is unavailable (IPD 61ded-ras65 E-07).
     """
     if sys.platform == "win32":
         import pytest
 
         pytest.skip(
-            "run_cli_tty requires pty support (unavailable on Windows; IPD 34iwyp E-07)"
+            "run_cli_tty requires pty support (unavailable on Windows; IPD 61ded-ras65 E-07)"
         )
 
     import pty
@@ -929,7 +929,7 @@ def run_cli_tty(
 
 
 # --------------------------------------------------------------------------------------------------
-# Ledger fixture helpers (g5s94t E-02)
+# Ledger fixture helpers (91nuv-mos59 E-02)
 # --------------------------------------------------------------------------------------------------
 
 
@@ -1000,7 +1000,7 @@ def live_leaf_argv(leaf: str, ledger_fixture_dir: Optional[Path] = None) -> List
 
 
 # --------------------------------------------------------------------------------------------------
-# Isolated project fixture and clone helpers (vfv2db E-01)
+# Isolated project fixture and clone helpers (99zab-zog87 E-01)
 # --------------------------------------------------------------------------------------------------
 
 
@@ -1137,22 +1137,22 @@ _SEEDED_TEMPLATE: Optional[InstalledProjectTemplate] = None
 
 
 def build_seeded_project_template(base_dir: Path) -> InstalledProjectTemplate:
-    """Build a session-scoped seeded installed-project template (c8bfp9 E-02).
+    """Build a session-scoped seeded installed-project template (66dom-few65 E-02).
 
     Extends build_installed_project_template with a small committed records set:
-    - one pending plan with id f36de0, status approved, order 1, set seeded
-    - one review record with id f36de0 and Decisions table
-    - one spec with id 25kzda, status approved
+    - one pending plan with id 35fub-nar59, status approved, order 1, set seeded
+    - one review record with id 35fub-nar59 and Decisions table
+    - one spec with id 76hik-sih74, status approved
     - one backlog item with id bklg01, status open
     - one research record with id rsch01
-    - one release record with id f33nrj, status planned
+    - one release record with id 60zop-sep21, status planned
     - ledger fixture initialized via seed_ledger_fixture
     Committed with git add and git commit.
     """
     installed = build_installed_project_template(base_dir)
     proj = installed.template_dir
 
-    # Seed plan f36de0 (approved pending plan)
+    # Seed plan 35fub-nar59 (approved pending plan)
     plan_dir = proj / ".aw" / "records" / "plans" / "pending"
     plan_dir.mkdir(parents=True, exist_ok=True)
     plan_content = RecordBuilder().plan(
@@ -1169,7 +1169,7 @@ def build_seeded_project_template(base_dir: Path) -> InstalledProjectTemplate:
         order=1,
         highest_e_allocated="01",
         author="test",
-        id6="f36de0",
+        id6="35fub-nar59",
         history=[
             "- 2026-10-16 approved: status set to approved",
             "- 2026-10-16 to-review: drafted",
@@ -1177,21 +1177,21 @@ def build_seeded_project_template(base_dir: Path) -> InstalledProjectTemplate:
         body="## Goal\nSeeded fixture goal.\n\n## Detailed Implementation Checklist (TODO)\n- [ ] E-01 Seeded task\n  - Depends on: none\n  - Expected outcome: done\n  - Execution state: pending\n\n## Validation and cross-check (verify before reporting done)\n- [ ] V-01 validates E-01\n  - Required evidence: done\n  - Observed evidence:\n  - Result: pending",
         text_only=True,
     )
-    (plan_dir / "20261016-seeded-01-f36de0-seeded-plan.ipd.md").write_text(
+    (plan_dir / "20261016-seeded-01-35fub-nar59-seeded-plan.ipd.md").write_text(
         plan_content, encoding="utf-8"
     )
 
-    # Seed spec 25kzda
+    # Seed spec 76hik-sih74
     spec_dir = proj / ".aw" / "records" / "specs" / "approved"
     spec_dir.mkdir(parents=True, exist_ok=True)
     spec_content = str(
         RecordBuilder().spec(
-            id6="25kzda",
+            id6="76hik-sih74",
             title="Seeded Spec for Conformance",
             status="approved",
             author="test",
             when="2026-08-26",
-            set="25kzda",
+            set="76hik-sih74",
             order=1,
             history=["- 2026-08-26 approved: status set to approved"],
             body=(
@@ -1204,16 +1204,16 @@ def build_seeded_project_template(base_dir: Path) -> InstalledProjectTemplate:
             text_only=True,
         )
     )
-    (spec_dir / "20260826-25kzda-01-25kzda-seeded-spec.spec.md").write_text(
+    (spec_dir / "20260826-76hik-sih74-01-76hik-sih74-seeded-spec.spec.md").write_text(
         spec_content, encoding="utf-8"
     )
 
-    # Seed review f36de0
+    # Seed review 35fub-nar59
     rev_dir = proj / ".aw" / "records" / "reviews"
     rev_dir.mkdir(parents=True, exist_ok=True)
     rev_content = str(
         RecordBuilder().review(
-            "f36de0",
+            "35fub-nar59",
             subject_type="ipd",
             reviewed_at="2026-10-16",
             reviewer="test-reviewer",
@@ -1236,7 +1236,7 @@ def build_seeded_project_template(base_dir: Path) -> InstalledProjectTemplate:
             text_only=True,
         )
     )
-    (rev_dir / "20261016-seeded-01-f36de0-seeded-plan.review.md").write_text(
+    (rev_dir / "20261016-seeded-01-35fub-nar59-seeded-plan.review.md").write_text(
         rev_content, encoding="utf-8"
     )
 
@@ -1287,7 +1287,7 @@ def build_seeded_project_template(base_dir: Path) -> InstalledProjectTemplate:
         / ".aw"
         / "records"
         / "releases"
-        / "20260820-f33nrj-01-f33nrj-2-0-0.release.md",
+        / "20260820-aw200-01-60zop-sep21-2-0-0.release.md",
         rel_dir,
     )
 
@@ -1422,7 +1422,7 @@ def outcome_family(agent_outcome: object) -> Optional[str]:
 def semantic_facts_from_human(stdout: str) -> Dict[str, object]:
     """Extract the outcome family from the standard HumanRenderer outcome banner.
 
-    Recognizes two measured banner forms (IPD 34iwyp E-04):
+    Recognizes two measured banner forms (IPD 61ded-ras65 E-04):
     (a) An 'AW <command>' title line followed by a '<glyph> <STATUS>' banner line.
     (b) A first line that is itself '<glyph> <STATUS> ...'.
 
@@ -1465,7 +1465,7 @@ def semantic_facts_from_human(stdout: str) -> Dict[str, object]:
 FACT_PARITY_LEAVES: Dict[str, List[str]] = {
     "runs query": ["schema"],
     "list-repos": [],
-    "record-history": ["f36de0"],
+    "record-history": ["35fub-nar59"],
 }
 
 

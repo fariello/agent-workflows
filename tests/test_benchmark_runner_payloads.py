@@ -1,7 +1,7 @@
 """Behavioral tests for RunnerAdapter.adapter_digest and TrialResult.to_dict.
 
 Restores behavioral coverage for benchmark runner payload keys recorded in backlog
-item l9ssp6 (Set trimgap), plan rempo8, and research findings wo21z5.
+item 38jop-fen19 (Set trimgap), plan 82vur-veg11, and research findings 30kar-dus97.
 """
 
 from __future__ import annotations

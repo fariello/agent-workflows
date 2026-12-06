@@ -1,8 +1,8 @@
 """Tests for Term components, 256-color palette extension, ASCII fallback, and single-palette invariant.
 
-awcliux Order 02 (`czw99i`) E-01 / V-01.
+awcliux Order 02 (`65hid-huz45`) E-01 / V-01.
 
-Restored under backlog q86fxm, findings b1mx2w, from revision 19313eed^.
+Restored under backlog 22xem-raq70, findings 73zom-mat56, from revision 19313eed^.
 Deliberately not restored: symbol census test asserting dict names in term module namespace.
 """
 
@@ -24,7 +24,7 @@ pytestmark = pytest.mark.core
 class PaletteSingleSourceTests(unittest.TestCase):
     """ONE LIFECYCLE SOURCE plus ONE generic role table, each serving a different vocabulary.
 
-    REWRITTEN, NOT DELETED (plan `qdd5jq` E-05, spec `uonrjg` R10.3, criterion A17). Its docstring
+    REWRITTEN, NOT DELETED (plan `34yut-qek52` E-05, spec `40guz-bip54` R10.3, criterion A17). Its docstring
     used to read "Exactly one palette exists (extended STATUS_COLOR_256)", and that premise is
     exactly what this Set replaces: that single table mixed 32 LIFECYCLE statuses with 24 generic
     command-outcome and formatting roles, and the lifecycle half is now owned by `lifecycle_style`.
@@ -97,7 +97,7 @@ class PaletteSingleSourceTests(unittest.TestCase):
             leaked,
             [],
             f"lifecycle status(es) {leaked} resolve a color from the GENERIC role table. Spec "
-            "`uonrjg` criterion A17 requires lifecycle color to come only from `lifecycle_style`; "
+            "`40guz-bip54` criterion A17 requires lifecycle color to come only from `lifecycle_style`; "
             "a key here is a second lifecycle table by another name.",
         )
 
@@ -158,15 +158,15 @@ class TermComponentsTests(unittest.TestCase):
         term = T.Term(color=False)
         headers = ["ID", "Status", "Path"]
         rows = [
-            ["czw99i", "approved", "plans/czw99i.ipd.md"],
-            ["hd3kln", "executed", "plans/hd3kln.ipd.md"],
+            ["65hid-huz45", "approved", "plans/65hid-huz45.ipd.md"],
+            ["47sun-bap46", "executed", "plans/47sun-bap46.ipd.md"],
         ]
         tbl = term.format_table(headers, rows)
         lines = tbl.splitlines()
         self.assertEqual(len(lines), 3)
         self.assertIn("ID", lines[0])
-        self.assertIn("czw99i", lines[1])
-        self.assertIn("hd3kln", lines[2])
+        self.assertIn("65hid-huz45", lines[1])
+        self.assertIn("47sun-bap46", lines[2])
 
     def test_badge_component(self):
         term = T.Term(color=True)

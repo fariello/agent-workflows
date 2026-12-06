@@ -53,14 +53,14 @@ from agent_workflows import specs as specs_mod
 from agent_workflows import term as T
 
 # 3: items gained readiness + oqs + rqs (2 was priority + blocks_release).
-# 4 (lanestrand-01 `pr5b0t` E-05): the payload gained the top-level `stranded_lanes` key. BUMPED
+# 4 (lanestrand-01 `28har-haj56` E-05): the payload gained the top-level `stranded_lanes` key. BUMPED
 # rather than added silently, on this payload's OWN precedent: both earlier bumps were purely ADDITIVE
 # too (items gained fields; nothing was removed or renamed), so "additive" has never been this
 # repository's reason to skip a bump. The decisive argument is that a consumer must be able to tell
 # whether `stranded_lanes` is ABSENT because this repository has no stranded lane or because the
 # producer predates the key, and only the version distinguishes those. Every pre-existing key keeps its
 # name, its position and its value.
-# 5 (rereview `ygngc2` E-04): items gained the `review_stale` field (list of reasons). BUMPED on the
+# 5 (rereview `45hes-hab67` E-04): items gained the `review_stale` field (list of reasons). BUMPED on the
 # same additive precedent so consumers can distinguish absence from pre-dating the field.
 SCHEMA_VERSION = 5
 # MAPPING_VERSION is deliberately UNCHANGED at 1. It versions the native-status -> attention-class
@@ -70,7 +70,7 @@ SCHEMA_VERSION = 5
 # byte-identical for every artifact they can see.
 MAPPING_VERSION = 1
 
-# attsel `fqnj8k` E-06: THE EXIT CODE FOR A SELECTOR THAT MATCHED NO ARTIFACT.
+# attsel `63pem-zir15` E-06: THE EXIT CODE FOR A SELECTOR THAT MATCHED NO ARTIFACT.
 #
 # THE DECISION, WITH THE REJECTED ALTERNATIVES NAMED, so a later reader sees this was decided rather
 # than defaulted. `aw attention <selector>` used to print an empty view and exit 0 for a token that
@@ -78,7 +78,7 @@ MAPPING_VERSION = 1
 # operator could not tell a typo from a quiet repository and a machine consumer recorded a typo as a
 # clean audit.
 #
-# CHOSEN: 2, with outcome `cannot-run` on the machine surfaces. FOLLOWING THE PRECEDENT spec `25kzda`
+# CHOSEN: 2, with outcome `cannot-run` on the machine surfaces. FOLLOWING THE PRECEDENT spec `76hik-sih74`
 # (`Status: approved`) Section 2.3 sets: "Zero matches return exit 2", with the single Section 2.4a
 # exemption for STATUS selectors because such a token is "a standing question about repository state
 # rather than an assertion that a named item exists", closing "A misspelled id6 still exits 2; only
@@ -121,7 +121,7 @@ class Item(NamedTuple):
     readiness: Optional[str] = None
     oqs: int = 0
     rqs: int = 0
-    # worksequence i6015i E-07: the artifact's DECLARED `Item-Dependencies` edges, in canonical token
+    # worksequence 80bup-tip78 E-07: the artifact's DECLARED `Item-Dependencies` edges, in canonical token
     # form, so `aw next -o depth` can sequence prerequisites before dependents.
     #
     # WHY THE FIELD LIVES HERE rather than being looked up when sorting: `scan()` already holds each
@@ -142,7 +142,7 @@ class Item(NamedTuple):
     exec_progress: Optional[Tuple[int, int]] = None
     valid_progress: Optional[Tuple[int, int]] = None
     review_stale: Tuple[str, ...] = ()
-    # metastore wilgfy E-02 (spec 4sd62s 4.4): `time` when `last_history_at` is a post-cutover event
+    # metastore 63wuw-yup46 E-02 (spec 45xew-rij49 4.4): `time` when `last_history_at` is a post-cutover event
     # `at`, `day` when it is the checkpoint `last_history_day`. Set only on log-format records at
     # metadata_schema 2, and emitted only when set, so legacy output keeps its bytes.
     last_history_precision: Optional[str] = None
@@ -486,7 +486,7 @@ def _safe_detail(text: str) -> str:
 def _rel_posix(repo_root: Path, p: Path) -> str:
     """Return ``p`` relative to ``repo_root`` (POSIX).
 
-    Delegates to :func:`artifact_core.repo_relative_posix` (IPD ``61lsze``) so out-of-root
+    Delegates to :func:`artifact_core.repo_relative_posix` (IPD ``90bov-cak69``) so out-of-root
     inputs, relative inputs when ``os.getcwd() != repo_root``, and in-root symlinked files
     under a symlinked root return a leak-free string instead of raising ``ValueError``,
     allowing ``attention.item_for_path`` to return ``None`` via ``_classify_tree`` on
@@ -1906,7 +1906,7 @@ def scan(
             if A.is_nonartifact_name(Path(rel).name):
                 continue
 
-            # IPD mtdxiu E-06 (Set rescomp): companion files belonging to a research document
+            # IPD 33juw-zon88 E-06 (Set rescomp): companion files belonging to a research document
             # companion directory (<doc-stem>.data/) are not artifacts and are not tracked by
             # attention (an orphaned companion is policed by check.research-companion-orphaned).
             if pol.name == "research" and ".data" in rel:
@@ -2115,7 +2115,7 @@ def scan(
             items.append(rec)
 
         # Report any remaining invalid/incomplete records from artifact_meta.query() so an
-        # invalid record is never silently dropped (dqutt8 E-02).
+        # invalid record is never silently dropped (44ham-gex85 E-02).
         for inc_id in incomplete_ids:
             if inc_id in handled_incomplete:
                 continue
@@ -2129,7 +2129,7 @@ def scan(
                 )
             )
 
-    # E-04 (IPD 1qt1u3): shallow discovery of uninventoried records trees.
+    # E-04 (IPD 86tef-qic15): shallow discovery of uninventoried records trees.
     # When a tree exists on disk but has no entry in SCAN_ROOTS, iter_scan_files never opens it,
     # so no per-file check can see it. A shallow listing of the records root surfaces such trees.
     if not type_filters:
@@ -2168,7 +2168,7 @@ def scan(
     # read). "Setup pending" is now DERIVED read-only from the `.aw/setup-repo-needed.md` marker
     # (see `setup_needed`), not scanned as an action tree here.
 
-    # IPD h40usm E-02: reclassify STALE research so finished-but-unpromoted `todo` no longer
+    # IPD 80tig-rad41 E-02: reclassify STALE research so finished-but-unpromoted `todo` no longer
     # masquerades as `ready`. The RUN/cited-by-executed signal is manifest-level + cross-tree, so it
     # cannot live in the status-only, pure/total `class_of`; instead we apply it here as a post-scan
     # pass keyed by research id6 (the lower-drift option per the IPD WIRING note + OQ-01). A RUN or
@@ -2176,11 +2176,11 @@ def scan(
     # board; child 01's `aw check`/`aw research index --check` owns the fail-closed stale-state drift,
     # so attention does NOT re-emit it). `active` is a genuine live state and is NOT touched; a
     # genuinely-unrun `todo` prompt stays READY (actionable). No new attention class is introduced.
-    # (rstodo p3o9je: the hot state was renamed `intake` -> `todo`; native_status is normalized to the
+    # (rstodo 28fuq-tuh32: the hot state was renamed `intake` -> `todo`; native_status is normalized to the
     # canonical `todo` at the scanner, so a legacy `intake` doc is handled identically here.)
     items = _reclassify_stale_research(repo_root, items)
 
-    # rereview ygngc2 E-04: bulk-resolve review staleness for candidate reviewed/approved plans in one call.
+    # rereview 45hes-hab67 E-04: bulk-resolve review staleness for candidate reviewed/approved plans in one call.
     # Only plans in reviewed/approved/auto-approved can ever be review-stale; skipping terminal and
     # draft/to-review plans avoids reading and parsing ~1,900 executed plans on every attention scan.
     plan_items = [
@@ -2214,7 +2214,7 @@ def scan(
         except Exception:
             pass
 
-    # worksequence i6015i E-04: the default order is unchanged. `sort_items` with the default key
+    # worksequence 80bup-tip78 E-04: the default order is unchanged. `sort_items` with the default key
     # reproduces exactly the `(class order, path, id)` tuple this line always used, which is what makes
     # `aw next` byte-identical to the pre-rename `aw attention`.
     if post_cutover:
@@ -2241,7 +2241,7 @@ _ORIGINAL_SCAN = scan
 
 
 # --------------------------------------------------------------------------------------
-# Ordering (worksequence i6015i, E-04 .. E-08)
+# Ordering (worksequence 80bup-tip78, E-04 .. E-08)
 # --------------------------------------------------------------------------------------
 
 # The filename grammar `YYYYMMDD-<setid>-NN-<id6>-<slug>`, from which `-o set` and `-o order` read.
@@ -2251,7 +2251,7 @@ _ORIGINAL_SCAN = scan
 # clustered CORE followed by its own `.<model>.<kind>.md` facets (see `research_contract.parse_name`),
 # plus genuinely grandfathered pre-cutover names.
 #
-# THE COMMENT THAT USED TO SIT HERE WAS WRONG ABOUT WHY, and attcor `rkn8ya` E-08 corrects it rather
+# THE COMMENT THAT USED TO SIT HERE WAS WRONG ABOUT WHY, and attcor `83tuz-din21` E-08 corrects it rather
 # than preserving a misleading attribution. It blamed all 156 non-matching names on "grandfathered
 # pre-cutover names"; re-measured on this tree, 103 of them were FULLY CONFORMANT modern names that
 # this module's own regex rejected because it spelled the set id `[A-Za-z0-9]+`, excluding the HYPHEN
@@ -2327,7 +2327,7 @@ def _name_grammar_fields(path: str) -> Tuple[Optional[str], Optional[int]]:
 
     DELEGATES to the single naming authority first (`artifact_naming.parse_clustered`), so `-o set`
     and `-o order` can never again disagree with the grammar that BUILDS these names (attcor
-    `rkn8ya` E-08). Falls back to the authority's clustered PREFIX only for a name whose tail the
+    `83tuz-din21` E-08). Falls back to the authority's clustered PREFIX only for a name whose tail the
     authority's closed facet enum rejects but whose prefix is well-formed, which is the research
     corpus's `.<model>.<kind>.md` shape.
     """
@@ -2353,7 +2353,7 @@ def dependency_depths(items: Sequence[Item]) -> Tuple[Dict[str, int], List[List[
 
     Returns ``(depth_by_id6, cycles)``. Depth 0 means the item declares no prerequisite that is
     itself present in the view, so roots sort first and a dependent always follows what it depends
-    on: the ordering the work must actually be done in (spec 25kzda 5.4 rule 4, and the same
+    on: the ordering the work must actually be done in (spec 76hik-sih74 5.4 rule 4, and the same
     direction `oc_runipd.queue_sort_key` puts `dependency_depth` first in).
 
     Type-agnostic BY CONSTRUCTION: the edges carry their own target type, and this view holds plans,
@@ -2458,7 +2458,7 @@ def _order_key(
     if order_by == "blocking":
         # Release blockers first, then everything else. `blocks_release` is the DECLARED gate field.
         #
-        # attcor `rkn8ya` E-09: `"-"` means ABSENT, not "gated on a release named '-'". A bare
+        # attcor `83tuz-din21` E-09: `"-"` means ABSENT, not "gated on a release named '-'". A bare
         # truthiness test sorted the literal string as PRESENT, and `-` (0x2D) collates below every
         # alphanumeric, so an item DECLARING ITSELF A NON-BLOCKER sorted ABOVE every real blocker.
         # This aligns the one reader of four that omitted the guard: `matches_blocking`,
@@ -2932,7 +2932,7 @@ def _prompts_record(
     state: Any = None,
     project_context: Any = None,
 ) -> Tuple[Optional[Item], List[core.Drift]]:
-    """Attention record for a staged prompt (plan dx0u4s). Reads id and history from `artifact_meta`."""
+    """Attention record for a staged prompt (plan 68cub-siw37). Reads id and history from `artifact_meta`."""
     drift: List[core.Drift] = []
     disp = _prompt_disposition_from_rel(rel)
     if not disp:
@@ -3119,7 +3119,7 @@ _PLANS_DIR_PREFIXES = (".aw/records/plans/", ".agents/plans/")
 def _plan_disposition_from_rel(rel: str) -> str:
     """The plan's lifecycle DISPOSITION (``executed``/``superseded``/...) from its repo-relative path.
 
-    attcor `rkn8ya` E-05. Recognizes BOTH layouts: the modern `.aw/records/plans/<disp>/...` and the
+    attcor `83tuz-din21` E-05. Recognizes BOTH layouts: the modern `.aw/records/plans/<disp>/...` and the
     legacy `.agents/plans/<disp>/...`. Returns ``""`` when the path names no disposition directory
     (a plan sitting directly in the plans dir, or a path under neither prefix).
 
@@ -3378,16 +3378,16 @@ def _backlog_record(
 
 
 # --------------------------------------------------------------------------------------
-# Stranded lanes (lanestrand-01 `pr5b0t` E-04/E-05/E-06)
+# Stranded lanes (lanestrand-01 `28har-haj56` E-04/E-05/E-06)
 # --------------------------------------------------------------------------------------
 #
 # THE ONE CROSS-TREE VIEW COULD NOT SEE UNINTEGRATED WORK. Measured before this landed: `aw attention
 # --check` exited 0 while dozens of `aw/lane/*` branches held commits that had never reached main, and
-# plan `03ie04` was paid for TWICE ($16.59 then $32.83) because the first lane stranded silently.
+# plan `79boq-raf31` was paid for TWICE ($16.59 then $32.83) because the first lane stranded silently.
 #
 # THE VERDICT COMES FROM THE RUN RECORD, NEVER FROM A FILESYSTEM WALK, and `SCAN_ROOTS` is deliberately
 # UNCHANGED. `.aw/worktrees` and `.aw/records/runs` stay outside the scan set: a verdict derived from
-# today's filesystem reports a RECOVERED run clean and rewrites history, which is what `xtklpd`'s
+# today's filesystem reports a RECOVERED run clean and rewrites history, which is what `21xig-cog77`'s
 # review measured. So lanes join at RENDER time from the run records, not as scanned files.
 #
 # THE PREDICATE IS NOT DEFINED HERE. `runner_shared.classify_lane_integration` owns it (one reader; see
@@ -3414,7 +3414,7 @@ LANE_SUPERSEDED_RULE = "attention.lane-superseded"
 def lane_drift_severity(lane_state: str) -> str:
     """The `Drift` severity for a lane state. STRANDED and UNKNOWN FAIL the gate; SUPERSEDED does not.
 
-    FAIL CLOSED, on `nuanaw` ask 3 and on the spec's G3. `artifact_core.drift_exit_code` exempts
+    FAIL CLOSED, on `13woc-sub95` ask 3 and on the spec's G3. `artifact_core.drift_exit_code` exempts
     exactly `info`, so an `info` severity would report the lane and still exit 0, which is the
     self-contradiction (`valid: true` beside lost work) this whole surface exists to remove. UNKNOWN
     fails too rather than warning: a landing question we cannot answer is not evidence the work landed.
@@ -3471,7 +3471,7 @@ def stranded_lane_drift(repo_root: Path) -> List[core.Drift]:
     `valid: true` and `--check` at 0 beside a stranded lane.
 
     NO ABSOLUTE PATH REACHES EITHER SURFACE. `location` is the lane BRANCH (a git ref such as
-    `aw/lane/03ie04`, safe by construction) and the worktree is rendered repository-relative through
+    `aw/lane/79boq-raf31`, safe by construction) and the worktree is rendered repository-relative through
     `runner_shared.lane_worktree_display`, which returns None rather than an absolute path. The
     recorded `preserved_worktree` is an absolute home path in most run items, and `integration_detail`
     embeds an absolute repository path, so NEITHER is printed. A worktree omitted from display has
@@ -3587,9 +3587,9 @@ def stranded_lane_drift(repo_root: Path) -> List[core.Drift]:
 #: The symbol whose presence PROVES `aw <host> integrate` is really wired, probed by
 #: :func:`lane_remedy_hint`. NAMED AS A CONSTANT so the probe is observable: the previous probe was a
 #: bare `hasattr` against `cmd_integrate`, a name NOTHING ELSE IN THE REPOSITORY REFERENCES, so when the
-#: verb shipped under a different name the conditional froze in its pre-`rl67b0` state and kept printing
+#: verb shipped under a different name the conditional froze in its pre-`44wux-qiz50` state and kept printing
 #: "no `aw integrate` verb exists yet" for a verb that existed. That UNOBSERVABILITY was the defect, not
-#: the wrong string, which is why a test pins this name (plan `0ta5vg` E-06).
+#: the wrong string, which is why a test pins this name (plan `27riw-gat65` E-06).
 LANE_INTEGRATE_PROBE_SYMBOL = "handle_integrate_command"
 
 
@@ -3597,7 +3597,7 @@ def lane_remedy_hint(id6: Optional[str] = None) -> str:
     """The remedy to print beside a stranded lane. An alarm with no route trains its own dismissal.
 
     NAMES ONLY A VERB THAT EXISTS AT RUNTIME, which is the rule that survived unchanged; what changed is
-    that the probe now names a symbol that is really there. `rl67b0` shipped the verb as
+    that the probe now names a symbol that is really there. `44wux-qiz50` shipped the verb as
     `handle_integrate_command` (the CLI forwards `aw oc integrate` as REMAINDER args rather than binding
     a `cmd_*` function), so the old `cmd_integrate` probe could never be True. Do not print a verb that
     does not exist, and do not probe a name nothing else references.
@@ -3714,7 +3714,7 @@ def render_json(
         "violations": [
             {"location": d.location, "rule": d.rule, "detail": d.detail} for d in drift
         ],
-        # lanestrand-01 (`pr5b0t`) E-05: the machine-readable stranded-lane set. APPENDED, never a
+        # lanestrand-01 (`28har-haj56`) E-05: the machine-readable stranded-lane set. APPENDED, never a
         # repurposed key, so an existing consumer parsing this payload is byte-unchanged in every
         # pre-existing field and every pre-existing key keeps its position.
         #
@@ -3730,7 +3730,7 @@ def render_json(
             for d in drift
             if d.rule in (LANE_STRANDED_RULE, LANE_UNKNOWN_RULE, LANE_SUPERSEDED_RULE)
         ],
-        # qchan-06 (`y1vjzp`) E-05: live runs holding parked questions. APPENDED, never a
+        # qchan-06 (`90gug-dit65`) E-05: live runs holding parked questions. APPENDED, never a
         # repurposed key, [] when none.
         "parked_questions": parked_questions if parked_questions is not None else [],
     }
@@ -3739,8 +3739,8 @@ def render_json(
 
 
 # xterm-256 palette indices for the five ATTENTION CLASSES. This is NOT a lifecycle status table
-# and it is deliberately RETAINED (plan `f9t5hz` E-02): its keys are the `A.*` cross-tree attention
-# class constants, and spec `uonrjg` Section 3 lists "attention classes" as an explicit NON-GOAL,
+# and it is deliberately RETAINED (plan `16viz-qob77` E-02): its keys are the `A.*` cross-tree attention
+# class constants, and spec `40guz-bip54` Section 3 lists "attention classes" as an explicit NON-GOAL,
 # so R10.3's "local `_STATUS_COLOR_256` lifecycle tables MUST be removed" does not reach it. It
 # colors the section HEADERS (`## ready (12)`) by class and nothing else.
 #
@@ -3766,7 +3766,7 @@ _CLASS_COLOR_256 = {
 }
 
 #: Bold blue for the tree-name SEGMENT OF A PATH. This is the "existing independent convention"
-#: spec `uonrjg` Section 11 item 5 exempts, and the exemption is scoped to a PATH: coloring one
+#: spec `40guz-bip54` Section 11 item 5 exempts, and the exemption is scoped to a PATH: coloring one
 #: directory segment inside `.aw/records/backlog/open/x.md` adds no width and identifies the tree
 #: within a longer string. It is NOT a licence to color a bare artifact TYPE word in a row, which
 #: Section 9.1 says does not inherit lifecycle color and criterion A10 tests for directly; see
@@ -3890,7 +3890,7 @@ _RUN_STATUS_ALIASES = {
     "fail-merge": "fail-merge",
     "not-run": "not-run",
     "retired": "retired",
-    # Legacy terminal status aliases (spec uonrjg Section 7.2)
+    # Legacy terminal status aliases (spec 40guz-bip54 Section 7.2)
     "substantially-complete": "fail-gate",
     "partial": "fail-verify",
     "failed-safely": "fail-gate",
@@ -3978,7 +3978,7 @@ def matches_blocking(
             plan_clean = planned_ver.lstrip("v")
 
             if tok == "next":
-                # attcor `rkn8ya` E-04: `next` RESOLVES against the PLANNED release; it used to
+                # attcor `83tuz-din21` E-04: `next` RESOLVES against the PLANNED release; it used to
                 # `return True` unconditionally, so `--blocking next` matched every gated item no
                 # matter which release it named (a shipped or a past one included).
                 #
@@ -4073,7 +4073,7 @@ _INBOX_BOOKKEEPING_NAMES = frozenset({"README.md", ".gitkeep"})
 
 
 def inbox_waiting(repo_root: Path) -> int:
-    """awinbox Order 03 (`olmvgw`, recovering `9iiqmm`): how many RAW drops are waiting in `<repo>/.aw/inbox/`.
+    """awinbox Order 03 (`34zac-dux11`, recovering `13not-xay60`): how many RAW drops are waiting in `<repo>/.aw/inbox/`.
 
     Structural twin of `setup_needed` above: DERIVED on demand, read-only, swallows its own
     exceptions, NEVER creates anything (in particular it must not create `.aw/inbox/` by looking
@@ -4229,7 +4229,7 @@ def _age_marker(
 ) -> str:
     """awdoctor Order 01 + awdoctorfix Order 03: a compact staleness marker from last_history_at.
     '!' when older than ~30 days, '?' when unknown (None) EXCEPT on a history-less tree (returns ''),
-    else '' (recent). Reads the UTC clock per spec 4sd62s Section 4.2b so verdicts are invariant under reader timezone."""
+    else '' (recent). Reads the UTC clock per spec 45xew-rij49 Section 4.2b so verdicts are invariant under reader timezone."""
     if last_history_at is None:
         return "" if tree in _HISTORYLESS_TREES else "?"
     try:
@@ -4264,7 +4264,7 @@ def _render_item_row(
     """
     status_word = it.native_status
     if colored:
-        # THE SHARED RESOLVER, not a local table (spec `uonrjg` R10.3). The lifecycle marker, the
+        # THE SHARED RESOLVER, not a local table (spec `40guz-bip54` R10.3). The lifecycle marker, the
         # status word and (below) the identity columns all take their color and weight from this ONE
         # `Resolved`, which is what makes Section 9.1's "same lifecycle color and weight" structural.
         resolved = _resolve_item_lifecycle(it.tree, it.native_status)
@@ -4599,7 +4599,7 @@ def get_active_runs_map(
 def get_parked_question_counts(repo_root: Path) -> Dict[str, int]:
     """Scan active runner sessions and return a mapping of run id to parked question count.
 
-    Only live runs (whose driver process currently holds driver.lock) are inspected (spec 6kwd2e R4a.6, qchan-06 y1vjzp E-05).
+    Only live runs (whose driver process currently holds driver.lock) are inspected (spec 21bis-mex58 R4a.6, qchan-06 90gug-dit65 E-05).
     Runs with zero parked questions are omitted.
     """
     from agent_workflows import run_viewer
@@ -4635,7 +4635,7 @@ def get_parked_question_counts(repo_root: Path) -> Dict[str, int]:
 
 
 # Status words whose 8-character TRUNCATION collides with another real status, mapped to a distinct
-# 8-character abbreviation (attcor `rkn8ya` E-11a).
+# 8-character abbreviation (attcor `83tuz-din21` E-11a).
 #
 # THE COLLISION: `implementing` and `implemented` both slice to `implemen`, so the table could not
 # distinguish ACTIVE work from FINISHED work. Color does distinguish them (`_resolve_item_lifecycle`
@@ -4662,7 +4662,7 @@ def _abbrev_status(native_status: str) -> str:
     return _STATUS_ABBREV.get(st.lower(), st[:8])
 
 
-# The readiness word that collides at the column's 9-character width (attcor `rkn8ya` E-11b).
+# The readiness word that collides at the column's 9-character width (attcor `83tuz-din21` E-11b).
 # `go-pending-approval` sliced to `go-pendin`, indistinguishable from a cleared `go` to a reader and
 # (before this fix) identically colored. The `?` marks the approval as still OUTSTANDING.
 _READINESS_ABBREV = {"go-pending-approval": "go-pend?"}
@@ -4764,7 +4764,7 @@ def _render_table_row(
         prio_styled = prio_raw
     prio_col = prio_styled + (" " * (8 - len(prio_raw)))
 
-    # attcor `rkn8ya` E-11b: the readiness cell, fixed in BOTH its text and its color.
+    # attcor `83tuz-din21` E-11b: the readiness cell, fixed in BOTH its text and its color.
     #
     # TEXT: `go-pending-approval` used to slice to `go-pendin`, which reads as a truncated `go`. It now
     # renders the distinct abbreviation `go-pend?`, whose trailing `?` says an approval is still
@@ -5735,7 +5735,7 @@ def prune_drift_to_selection(
 ) -> List[core.Drift]:
     """Narrow ``drift`` alongside a narrowed ``items`` set WITHOUT dropping a contract violation.
 
-    THE ONE PRUNE, called from every filter site (attcor `rkn8ya` E-01). Three byte-identical copies
+    THE ONE PRUNE, called from every filter site (attcor `83tuz-din21` E-01). Three byte-identical copies
     of this five-line prune existed inline (the `--types` site, the selector site, and the combined
     status/priority/blocking/readiness/open-questions/run-status site); fixing one left two live, so
     the logic is defined once here.
@@ -5967,12 +5967,12 @@ def filter_items_by_selectors(
 def selector_vocabulary() -> frozenset:
     """The set of selector tokens that are a STANDING QUESTION about repository state.
 
-    attsel `fqnj8k` E-08. A token in this set legitimately matches nothing (a repository may simply
+    attsel `63pem-zir15` E-08. A token in this set legitimately matches nothing (a repository may simply
     contain no `reusable` plan and no `releases` record), so a zero-match on it is a SUCCESSFUL answer
     and is exempt from the `EXIT_UNRESOLVED_SELECTOR` refusal. A token OUTSIDE it that matches nothing
     is an assertion that a named artifact exists, which is a refusal.
 
-    THE DISTINCTION IS NOT INVENTED HERE. Spec `25kzda` Section 2.4a already draws it, for exactly this
+    THE DISTINCTION IS NOT INVENTED HERE. Spec `76hik-sih74` Section 2.4a already draws it, for exactly this
     reason: an empty status-selector result "is a success, not an error ... because `reviews` is a
     standing question about repository state rather than an assertion that a named item exists. A
     misspelled id6 still exits 2; only the status selectors are exempt."
@@ -5991,7 +5991,7 @@ def selector_vocabulary() -> frozenset:
       can never answer with an item, and refusing it would call the operator wrong for using a name
       the verb's own `-t` flag documents. (The deeper gap - that `releases` records and every
       `roadmaps`/`walkthroughs` file are invisible to the view at all - is owned by approved plan
-      `m867ox`, which declares `attention_contract.py`; this function deliberately does NOT edit that
+      `23nez-zab52`, which declares `attention_contract.py`; this function deliberately does NOT edit that
       file and only stops those tokens being reported as typos.)
     * RUN-STATUS WORDS. `abandoned` reaches this verb through `--active-state`/`-as`, whose alias
       table is `_RUN_STATUS_ALIASES` and whose canonical values `matches_run_status` consumes. Asking
@@ -6030,7 +6030,7 @@ def selector_vocabulary() -> frozenset:
 
 
 class ExcludedTreeMatch(NamedTuple):
-    """An artifact in a deliberately excluded records tree matched by a selector token (uxb0tz E-02)."""
+    """An artifact in a deliberately excluded records tree matched by a selector token (65nud-kon22 E-02)."""
 
     token: str
     path: str  # repo-relative POSIX path
@@ -6053,7 +6053,7 @@ def resolve_excluded_tree_matches(
 ) -> List[ExcludedTreeMatch]:
     """Pure helper answering does this token resolve to an artifact under an EXCLUDED TreePolicy.
 
-    treegap `uxb0tz` E-02.
+    treegap `65nud-kon22` E-02.
 
     DERIVES TYPES FROM TREE_POLICY, NOT A HARD-CODED TUPLE (F-15, PR-04).
     Reuses ``resolved`` from :func:`selectors.resolve_tokens_across_types` for covered trees and
@@ -6122,7 +6122,7 @@ def resolve_excluded_tree_matches(
 def resolve_excluded_tree_policy(token: str, repo_root: Path) -> List[A.TreePolicy]:
     """Pure helper answering does this token resolve to an artifact under an EXCLUDED TreePolicy.
 
-    treegap `uxb0tz` E-02. Returns the matching TreePolicy objects (name + reason) or empty.
+    treegap `65nud-kon22` E-02. Returns the matching TreePolicy objects (name + reason) or empty.
     """
     return [m.policy for m in resolve_excluded_tree_matches(token, repo_root)]
 
@@ -6130,7 +6130,7 @@ def resolve_excluded_tree_policy(token: str, repo_root: Path) -> List[A.TreePoli
 class SelectorMatchFacts(NamedTuple):
     """Per-token answers to "did this selector match anything, and is it even a valid selector?".
 
-    attsel `fqnj8k` E-03 / treegap `uxb0tz` E-03. Three facts are kept SEPARATE because they are
+    attsel `63pem-zir15` E-03 / treegap `65nud-kon22` E-03. Three facts are kept SEPARATE because they are
     different messages and conflating them would trade one ambiguity for another (F3):
 
     * ``unmatched`` - the token is a well-formed selector that matched NO artifact in the unfiltered
@@ -6170,13 +6170,13 @@ def selector_match_facts(
 ) -> SelectorMatchFacts:
     """Answer, PER TOKEN, whether it matched at least one artifact in the ``items`` given.
 
-    attsel `fqnj8k` E-03.
+    attsel `63pem-zir15` E-03.
 
     THE CALLER MUST PASS THE UNFILTERED SCAN, and this is the single most important property of this
     function. `run()` applies `--type` BEFORE the selector filter, so a token matching a backlog
     artifact under `-t plans` reaches the selector filter with its artifact already gone: a match fact
     computed from what the filter RECEIVED would report that token as a typo (measured at review: the
-    same filter matches `sv0sf3` over the full 1063-item scan and 0 items over the `-t plans` 661-item
+    same filter matches `13kew-diq64` over the full 1063-item scan and 0 items over the `-t plans` 661-item
     scan). Reporting a FALSE no-match is a worse defect than the silence this fix removes, so the fact
     is pinned to the scan before any filter narrowed it.
 
@@ -6287,7 +6287,7 @@ def selector_match_facts(
             matched.append(tok)
         else:
             unmatched.append(tok)
-            # treegap `uxb0tz` E-03: check if unmatched token resolves into an excluded records tree
+            # treegap `65nud-kon22` E-03: check if unmatched token resolves into an excluded records tree
             ex_matches = resolve_excluded_tree_matches(tok, repo_root, resolved=batch)
             if ex_matches:
                 excluded_matches.extend(ex_matches)
@@ -6310,7 +6310,7 @@ def format_unresolved_selector_message(
 ) -> str:
     """The human report for selector tokens that matched no artifact.
 
-    attsel `fqnj8k` E-04. REUSES `term.Term.format_empty_result`, the house empty-state primitive
+    attsel `63pem-zir15` E-04. REUSES `term.Term.format_empty_result`, the house empty-state primitive
     (`aw find` renders its own empty result with it), rather than inventing a second message shape the
     operator would have to learn. It renders the outcome line, an `Active filters:` block echoing the
     offending token(s), and a `Next` action.
@@ -6364,7 +6364,7 @@ def format_unresolved_selector_message(
 def unresolved_selector_agent_record(facts: SelectorMatchFacts) -> Dict[str, Any]:
     """The `aw.agent/v1` error record for selector tokens that matched no artifact.
 
-    attsel `fqnj8k` E-05/E-09.
+    attsel `63pem-zir15` E-05/E-09.
 
     SHAPED ON THE SHIPPED PRECEDENT, not invented. `aw runs <bogus>` already refuses an unresolvable
     read-only target with `kind:error, outcome:cannot-run, exit:2, verified:false, complete:false,
@@ -6436,7 +6436,7 @@ def _emit_unresolved_selector_refusal(
 ) -> int:
     """Emit the no-match refusal on whichever surface is active, and return its exit code.
 
-    attsel `fqnj8k` E-04/E-05/E-09/E-10. ONE function for all eight surfaces, because the defect it
+    attsel `63pem-zir15` E-04/E-05/E-09/E-10. ONE function for all eight surfaces, because the defect it
     fixes was five surfaces having no report at all while two were thought to be the whole problem.
 
     THE CHANNEL IS PER SURFACE (decision D5), and the split is not cosmetic:
@@ -6468,7 +6468,7 @@ def format_excluded_tree_message(
 ) -> str:
     """The human report for selector tokens that resolved into an excluded records tree.
 
-    treegap `uxb0tz` E-04. Reuses `term.Term.format_empty_result`.
+    treegap `65nud-kon22` E-04. Reuses `term.Term.format_empty_result`.
     """
     if term is None:
         term = T.Term(stream=sys.stderr, color=False)
@@ -6512,7 +6512,7 @@ def excluded_tree_agent_record(
 ) -> Dict[str, Any]:
     """The `aw.agent/v1` result record for selector tokens that resolved into an excluded tree.
 
-    treegap `uxb0tz` E-04 (F-13, PR-02). Emits kind: "result" with outcome: "clean",
+    treegap `65nud-kon22` E-04 (F-13, PR-02). Emits kind: "result" with outcome: "clean",
     verified: true, complete: true, exit: 0. Names excluded tokens in a dedicated field.
     """
     from agent_workflows import agent_schema as _agent_schema
@@ -6563,7 +6563,7 @@ def _emit_excluded_tree_explanation(
 ) -> None:
     """Emit the excluded-tree explanation on whichever surface is active.
 
-    treegap `uxb0tz` E-04. Channel split:
+    treegap `65nud-kon22` E-04. Channel split:
     - stdout for --agent, --json/--format json, and --check
     - stderr for human board and list modes
     """
@@ -6608,11 +6608,11 @@ def run(args) -> int:
         "attention", repo_root, explicit_dir=bool(explicit_dir)
     )
     if not refusal.may_proceed:
-        # ci9kx2-01 (`bjgqez`) E-03: --check is valid only for a climb that found no project (nothing
+        # 65mih-bep41-01 (`29mos-rap94`) E-03: --check is valid only for a climb that found no project (nothing
         # to violate); an explicitly named non-project directory fails closed with cannot-run
         # (spec Section 8.1: could-not-run is exit 2 / fail closed; human 3).
         if check and not explicit_dir:
-            # rolswj/akhwp7: one local carries the examined count to both surfaces.
+            # 70poz-fay53/80cuy-qiv10: one local carries the examined count to both surfaces.
             no_project_items = 0
             if ctx.is_agent or ctx.is_json:
                 res = CommandResult(
@@ -6926,7 +6926,7 @@ def _run_with_scan_once(
 
     if not use_db_first and type_filters:
         items = [it for it in items if it.tree in type_filters]
-        # attcor `rkn8ya` E-01: prune through the ONE shared helper, which retains a violation from a
+        # attcor `83tuz-din21` E-01: prune through the ONE shared helper, which retains a violation from a
         # SELECTED TREE even when the offending file produced no item. `selected_trees` is the
         # REQUESTED filter, not the surviving items' trees: a tree whose every file fails to parse has
         # no surviving item, and keying on the items would delete exactly the violations that matter.
@@ -7050,7 +7050,7 @@ def _run_with_scan_once(
             drift, items, repo_root, selected_trees=type_filters or None
         )
 
-    # treegap `uxb0tz` E-04: THE EXCLUDED-TREE EXPLANATION, EVALUATED BEFORE THE REFUSAL GUARD.
+    # treegap `65nud-kon22` E-04: THE EXCLUDED-TREE EXPLANATION, EVALUATED BEFORE THE REFUSAL GUARD.
     if selector_facts is not None and selector_facts.excluded_tree:
         _emit_excluded_tree_explanation(
             selector_facts, args=args, ctx=ctx, repo_root=repo_root
@@ -7250,8 +7250,8 @@ def _run_with_scan_once(
             else f"{len(drift)} finding(s) detected across {len(items)} items"
         )
         if ctx.is_agent or ctx.is_json:
-            # nwcf8j E-03: Read each drift's real severity via check_engine.enrich_drift(d).severity or "error".
-            # Note: all eleven attention.* rules are currently unregistered in RULE_REGISTRY (deferred to 1urnej),
+            # 78tem-cud62 E-03: Read each drift's real severity via check_engine.enrich_drift(d).severity or "error".
+            # Note: all eleven attention.* rules are currently unregistered in RULE_REGISTRY (deferred to 70qam-wit85),
             # so artifact drift enriches to "error". The enriched read queries the central authority, preserving
             # stamped non-error severities (such as attention.lane-superseded -> "info") and making future rule
             # registrations a registry edit rather than a code change here.
@@ -7320,7 +7320,7 @@ def _run_with_scan_once(
         exit_code = core.drift_exit_code(drift)
         status = "clean" if exit_code == 0 else "findings"
         summary = f"{len(items)} attention item(s)"
-        # worksequence i6015i E-08: an ordering notice must reach an AGENT too, not only the human
+        # worksequence 80bup-tip78 E-08: an ordering notice must reach an AGENT too, not only the human
         # board, or `--agent -o depth` would silently absorb a cycle. Emitted as a WARNING diagnostic
         # so it is visible without affecting the exit code (which `core.drift_exit_code(drift)` above
         # has already decided from the drift set alone).
@@ -7333,7 +7333,7 @@ def _run_with_scan_once(
             )
             for notice in order_notices
         ]
-        # nwcf8j E-03: Read each drift's real severity via check_engine.enrich_drift(d).severity or "error".
+        # 78tem-cud62 E-03: Read each drift's real severity via check_engine.enrich_drift(d).severity or "error".
         diagnostics = notice_diagnostics + [
             Diagnostic(
                 location=d.location,
@@ -7352,7 +7352,7 @@ def _run_with_scan_once(
         ]
         waiting = inbox_waiting(repo_root)
         if waiting:
-            # awinbox Order 04 (`qp8fn1`): emit the waiting-drops count as a scalar Evidence key
+            # awinbox Order 04 (`50fes-jad28`): emit the waiting-drops count as a scalar Evidence key
             # so it survives compact agent sanitization (f"{key}:{val}") with zero finding inflation.
             # Default status="verified" indicates an observation, not a finding/verdict.
             evidence.append(
@@ -7406,7 +7406,7 @@ def _run_with_scan_once(
     else:
         # Color only for a real TTY (should_color honors NO_COLOR/FORCE_COLOR/TERM/isatty);
         # --no-color forces plain, which also yields the machine-readable [tree] form.
-        # --format markdown is a color-free surface per spec Section 8.1 / 8.8 (plan qpw45x).
+        # --format markdown is a color-free surface per spec Section 8.1 / 8.8 (plan 72nay-vig93).
         color = (
             False if (getattr(args, "no_color", False) or fmt == "markdown") else None
         )
@@ -7539,7 +7539,7 @@ def _run_with_scan_once(
         else:
             board = count_line + "\n"
 
-        # bklggrad orb9zb E-06: advisory release-gate warnings (human view only; NEVER affect the
+        # bklggrad 67tam-vom76 E-06: advisory release-gate warnings (human view only; NEVER affect the
         # exit code). Surfaces orphaned-live-blocker (an open blocking item already handed off to a
         # plan) with a de-gate/close hint.
         warning_repo_root_res: Optional[Path] = None
@@ -7639,7 +7639,7 @@ def _run_with_scan_once(
                 if fix.strip():
                     board += f"    Fix: {fix.strip()}\n"
 
-        # isnqja E-04: advisory graduated-closable warnings (human view only; NEVER affect the exit
+        # 72tew-sox53 E-04: advisory graduated-closable warnings (human view only; NEVER affect the exit
         # code). Surfaces graduated items whose carriers have all reached a terminal state.
         run_closable_warnings = not type_filters or "backlog" in type_filters
         closable_warnings = []
@@ -7693,7 +7693,7 @@ def _run_with_scan_once(
                 if fix.strip():
                     board += f"    Fix: {fix.strip()}\n"
 
-        # lanestrand-01 (`pr5b0t`) E-04: the LOUD stranded-lane section. It is deliberately DUPLICATED
+        # lanestrand-01 (`28har-haj56`) E-04: the LOUD stranded-lane section. It is deliberately DUPLICATED
         # information: the same lanes already appear in the board's `VIEW INVALID` violation block
         # (because they are `Drift` records, which is what makes `--check` fail), and this section
         # restates them under a heading naming the condition, with the remedy, so an operator reading a
@@ -7715,7 +7715,7 @@ def _run_with_scan_once(
             else:
                 board += lane_section
 
-        # worksequence i6015i E-08: surface an ordering notice (currently a dependency cycle under
+        # worksequence 80bup-tip78 E-08: surface an ordering notice (currently a dependency cycle under
         # `-o depth`) VISIBLY rather than absorbing it. Advisory only: it never affects the exit code,
         # which stays owned by the drift set, because the fail-closed finding for a cyclic edge set
         # belongs to `aw check`, not to a display option.
@@ -7752,7 +7752,7 @@ def _run_with_scan_once(
         except Exception:
             pass
 
-        # awinbox Order 03 (`olmvgw`, recovering `9iiqmm`): the waiting-inbox-drops nudge.
+        # awinbox Order 03 (`34zac-dux11`, recovering `13not-xay60`): the waiting-inbox-drops nudge.
         waiting = inbox_waiting(repo_root)
         if waiting:
             from agent_workflows.artifact_adopt import resolve_inbox_dir

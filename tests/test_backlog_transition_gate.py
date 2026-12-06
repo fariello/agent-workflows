@@ -1,4 +1,4 @@
-"""Tests for backlog transition table and enforcement gate (cc2m29).
+"""Tests for backlog transition table and enforcement gate (35fev-jow40).
 
 Pins:
 - (a) every edge E-03's table REFUSES exits nonzero AND leaves the file byte-identical and in its original directory;
@@ -230,7 +230,7 @@ class TestBacklogTransitionGate(unittest.TestCase):
             ("done", "open", []),
             # E-02 (c) runner containment rollback (runner_shared.py:35563) and operator remedy
             ("graduated", "open", []),
-            # E-02 (a) live corpus item x7wfyx, corrective reopen when partial deliverables land
+            # E-02 (a) live corpus item 16sar-ref44, corrective reopen when partial deliverables land
             ("done", "graduated", []),
             # E-02 (a) live corpus, direct handoff when gate clears
             ("blocked", "graduated", []),
@@ -305,7 +305,7 @@ class TestBacklogTransitionGate(unittest.TestCase):
             ("done", "open", []),
             # E-02 (c) runner containment rollback and operator remedy
             ("graduated", "open", []),
-            # E-02 (a) live corpus item x7wfyx
+            # E-02 (a) live corpus item 16sar-ref44
             ("done", "graduated", []),
             # E-02 (a) live corpus, direct handoff when gate clears
             ("blocked", "graduated", []),

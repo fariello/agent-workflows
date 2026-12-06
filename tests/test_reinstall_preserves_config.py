@@ -1,4 +1,4 @@
-"""Tests for config and cutover preservation across reinstall (IPD on0keo, backlog qyevpr)."""
+"""Tests for config and cutover preservation across reinstall (IPD 28vip-xis57, backlog 33men-riq99)."""
 
 from __future__ import annotations
 

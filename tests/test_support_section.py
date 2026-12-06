@@ -1,4 +1,4 @@
-"""Tests for bounded section extractor helpers in tests/support.py (IPD 78rxzc)."""
+"""Tests for bounded section extractor helpers in tests/support.py (IPD 25xun-son70)."""
 
 from __future__ import annotations
 
@@ -208,7 +208,7 @@ class SectionExtractorTests(unittest.TestCase):
             support.section_lines(text, "## Workflow history", "## Missing End")
 
     def test_backlog_writer_driven_reproduction(self):
-        """Load-bearing 1pgrii reproduction driven through real backlog writers plus bounded section check."""
+        """Load-bearing 56xam-wes42 reproduction driven through real backlog writers plus bounded section check."""
         from agent_workflows import artifact_meta
 
         with tempfile.TemporaryDirectory() as td:

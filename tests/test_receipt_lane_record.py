@@ -1,4 +1,4 @@
-"""Behavioral regression tests for recording allocated lane in begin receipt (42ertq / m94le9).
+"""Behavioral regression tests for recording allocated lane in begin receipt (69sar-dic27 / 65cew-woy62).
 
 Tests outcomes, not code structure (no inspect, ast, regex, or line number pinning).
 Consumes tests.support.scope_drift_repo for real git fixtures.
@@ -24,7 +24,7 @@ from tests.record_builder import RecordBuilder
 
 
 class TestReceiptLaneRecord(unittest.TestCase):
-    """Behavioral tests covering all requirements of IPD 42ertq."""
+    """Behavioral tests covering all requirements of IPD 69sar-dic27."""
 
     # -------------------------------------------------------------------------
     # Case (a): The Defect (F-13 heuristic misattribution and contrast)

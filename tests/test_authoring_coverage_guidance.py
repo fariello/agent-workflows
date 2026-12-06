@@ -1,4 +1,4 @@
-"""Tests for authoring coverage guidance (IPD dalmk4 E-05).
+"""Tests for authoring coverage guidance (IPD 81qib-foj41 E-05).
 
 Asserts outcomes of generated guidance and templates:
 1. Rendered backlog and spec production prompts contain the orchestrator rule items and aw ipd coverage.

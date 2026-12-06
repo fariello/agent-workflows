@@ -31,9 +31,9 @@ from tests.record_builder import RecordBuilder
 # Live-runs isolation: no test in this module may read the checkout's live runs tree.
 # --------------------------------------------------------------------------------------------------
 #
-# WHAT IT CATCHES, AND WHY (`rcmbnb`, `xbwq8n`). `.aw/records/runs/` is gitignored, box-local driver
+# WHAT IT CATCHES, AND WHY (`30cen-gat66`, `83xuk-zow83`). `.aw/records/runs/` is gitignored, box-local driver
 # output. A test that reads it passes on a machine that has run the driver and fails in a fresh clone,
-# in CI, and in a lane worktree. Fourteen cases did that until plan `xbwq8n` moved them onto
+# in CI, and in a lane worktree. Fourteen cases did that until plan `83xuk-zow83` moved them onto
 # `_build_viewer_fixture`. This guard catches regression reads under `.aw/records/runs/` (and legacy
 # run roots) during test execution.
 #
@@ -107,7 +107,7 @@ def _forbid_live_runs_reads():
 
 
 # --------------------------------------------------------------------------------------------------
-# Fixture helpers for the unresolvable-target refusal (runsverify 7wei1o E-05)
+# Fixture helpers for the unresolvable-target refusal (runsverify 73zub-veb62 E-05)
 # --------------------------------------------------------------------------------------------------
 
 #: A resolvable run id in the fixture below. Its trailing digits double as the substring-match case.
@@ -205,7 +205,7 @@ class RunViewerTests(TestCase):
                 [
                     {
                         "position": 1,
-                        "id6": "ryvoi5",
+                        "id6": "55kaz-niv97",
                         "setid": "runnernorm",
                         "action": "execute",
                         "status": "partial",
@@ -217,7 +217,7 @@ class RunViewerTests(TestCase):
                     },
                     {
                         "position": 2,
-                        "id6": "dg28i9",
+                        "id6": "39how-yos11",
                         "setid": "runnernorm",
                         "action": "execute",
                         "status": "substantially-complete",
@@ -225,7 +225,7 @@ class RunViewerTests(TestCase):
                     },
                     {
                         "position": 3,
-                        "id6": "puot79",
+                        "id6": "22kiq-nok90",
                         "setid": "runnernorm",
                         "action": "execute",
                         "status": "executed",
@@ -309,12 +309,12 @@ class RunViewerTests(TestCase):
         self.assertIn("runnernorm", summary.setids)
         self.assertEqual(len(summary.steps), 3)
         s1 = summary.steps[0]
-        self.assertEqual(s1.id6, "ryvoi5")
+        self.assertEqual(s1.id6, "55kaz-niv97")
         self.assertEqual(s1.status, "partial")
         self.assertEqual(s1.disposition, "dependency-blocked")
         self.assertTrue(len(s1.incomplete_requirements) > 0)
         s2 = summary.steps[1]
-        self.assertEqual(s2.id6, "dg28i9")
+        self.assertEqual(s2.id6, "39how-yos11")
         self.assertEqual(s2.status, "substantially-complete")
         self.assertEqual(s2.verification_status, "verified")
 
@@ -344,12 +344,12 @@ class RunViewerTests(TestCase):
         term = Term(color=False)
         step = run_viewer.StepSummary(
             position=1,
-            id6="ryvoi5",
+            id6="55kaz-niv97",
             setid="runnernorm",
             action="execute",
             status="partial",
-            configured_file=".aw/records/plans/pending/20260825-runnernorm-00-ryvoi5-test.ipd.md",
-            stem="20260825-runnernorm-00-ryvoi5",
+            configured_file=".aw/records/plans/pending/20260825-runnernorm-00-55kaz-niv97-test.ipd.md",
+            stem="20260825-runnernorm-00-55kaz-niv97",
             attempts_count=1,
             disposition="dependency-blocked",
             cost=12.3456,
@@ -358,7 +358,7 @@ class RunViewerTests(TestCase):
         line = run_viewer.format_step_line(step, term)
         self.assertIn("fail-verify", line)
         self.assertIn("plan", line)
-        self.assertIn("20260825-runnernorm-00-ryvoi5", line)
+        self.assertIn("20260825-runnernorm-00-55kaz-niv97", line)
         self.assertIn("[attempts: 1]", line)
         self.assertIn("dependency-blocked", line)
         self.assertIn("[$12.35]", line)
@@ -371,9 +371,9 @@ class RunViewerTests(TestCase):
         )
         self.assertIn("run-20260827T212958Z-2367239", formatted)
         self.assertIn("[runnernorm]", formatted)
-        self.assertIn("ryvoi5", formatted)
-        self.assertIn("dg28i9", formatted)
-        self.assertIn("puot79", formatted)
+        self.assertIn("55kaz-niv97", formatted)
+        self.assertIn("39how-yos11", formatted)
+        self.assertIn("22kiq-nok90", formatted)
 
         formatted_detail = run_viewer.format_run_human(
             summary, term, detail=True, repo_root=self.root
@@ -2190,7 +2190,7 @@ class SharedLifecycleRenderingTests(TestCase):
 
 
 # ==================================================================================================
-# runrecon-02 (`fduoj4`) E-04: read surface reports projected status without mutating
+# runrecon-02 (`45gaj-raq34`) E-04: read surface reports projected status without mutating
 # ==================================================================================================
 
 
@@ -2201,7 +2201,7 @@ def _abandoned_run_fixture(
     d = root / ".aw" / "records" / "runs" / run_id
     (d / "outcomes").mkdir(parents=True, exist_ok=True)
     if outcome is not None:
-        (d / "outcomes" / "02-97df1z.json").write_text(
+        (d / "outcomes" / "02-62haf-ser76.json").write_text(
             json.dumps(outcome), encoding="utf-8"
         )
     (d / "state.json").write_text(
@@ -2214,11 +2214,11 @@ def _abandoned_run_fixture(
                 "queue": [
                     {
                         "position": 2,
-                        "id6": "97df1z",
-                        "setid": "e32j35",
+                        "id6": "62haf-ser76",
+                        "setid": "13bit-nig43",
                         "action": action,
                         "status": "running",
-                        "configured_file": ".aw/records/plans/pending/20260902-e32j35-02-97df1z-x.ipd.md",
+                        "configured_file": ".aw/records/plans/pending/20260902-13bit-nig43-02-62haf-ser76-x.ipd.md",
                         "last_outcome": None,
                         "attempts": [{"number": 1, "log": None}],
                     }
@@ -2290,10 +2290,10 @@ class ProjectedStatusReadsTheRecordedOutcomeTests(TestCase):
             root = Path(td)
             pending = root / ".aw" / "records" / "plans" / "pending"
             pending.mkdir(parents=True)
-            (pending / "20260902-e32j35-01-item01-a.ipd.md").write_text(
+            (pending / "20260902-13bit-nig43-01-item01-a.ipd.md").write_text(
                 RecordBuilder().plan(id6="item01", status="approved", text_only=True)
             )
-            (pending / "20260902-e32j35-02-item02-b.ipd.md").write_text(
+            (pending / "20260902-13bit-nig43-02-item02-b.ipd.md").write_text(
                 RecordBuilder().plan(id6="item02", status="approved", text_only=True)
             )
 
@@ -2305,18 +2305,18 @@ class ProjectedStatusReadsTheRecordedOutcomeTests(TestCase):
                     {
                         "position": 1,
                         "id6": "item01",
-                        "setid": "e32j35",
+                        "setid": "13bit-nig43",
                         "action": "execute",
                         "status": "running",
-                        "configured_file": ".aw/records/plans/pending/20260902-e32j35-01-item01-a.ipd.md",
+                        "configured_file": ".aw/records/plans/pending/20260902-13bit-nig43-01-item01-a.ipd.md",
                     },
                     {
                         "position": 2,
                         "id6": "item02",
-                        "setid": "e32j35",
+                        "setid": "13bit-nig43",
                         "action": "execute",
                         "status": "queued",
-                        "configured_file": ".aw/records/plans/pending/20260902-e32j35-02-item02-b.ipd.md",
+                        "configured_file": ".aw/records/plans/pending/20260902-13bit-nig43-02-item02-b.ipd.md",
                     },
                 ],
             }
@@ -2377,10 +2377,10 @@ class ProjectedStatusReadsTheRecordedOutcomeTests(TestCase):
             root = Path(td)
             pending = root / ".aw" / "records" / "plans" / "pending"
             pending.mkdir(parents=True)
-            (pending / "20260902-e32j35-01-item01-a.ipd.md").write_text(
+            (pending / "20260902-13bit-nig43-01-item01-a.ipd.md").write_text(
                 RecordBuilder().plan(id6="item01", status="approved", text_only=True)
             )
-            (pending / "20260902-e32j35-02-item02-b.ipd.md").write_text(
+            (pending / "20260902-13bit-nig43-02-item02-b.ipd.md").write_text(
                 RecordBuilder().plan(id6="item02", status="approved", text_only=True)
             )
 
@@ -2394,18 +2394,18 @@ class ProjectedStatusReadsTheRecordedOutcomeTests(TestCase):
                         {
                             "position": 1,
                             "id6": "item01",
-                            "setid": "e32j35",
+                            "setid": "13bit-nig43",
                             "action": "execute",
                             "status": "running",
-                            "configured_file": ".aw/records/plans/pending/20260902-e32j35-01-item01-a.ipd.md",
+                            "configured_file": ".aw/records/plans/pending/20260902-13bit-nig43-01-item01-a.ipd.md",
                         },
                         {
                             "position": 2,
                             "id6": "item02",
-                            "setid": "e32j35",
+                            "setid": "13bit-nig43",
                             "action": "execute",
                             "status": "queued",
-                            "configured_file": ".aw/records/plans/pending/20260902-e32j35-02-item02-b.ipd.md",
+                            "configured_file": ".aw/records/plans/pending/20260902-13bit-nig43-02-item02-b.ipd.md",
                         },
                     ],
                 }
@@ -2451,7 +2451,7 @@ class RepairReportsRecoveredProvenanceTests(TestCase):
             d = _abandoned_run_fixture(root, outcome=_RECORDED)
             code, message = run_viewer.repair_run(d, root)
             self.assertEqual(code, 0)
-            self.assertIn("97df1z running -> fail-gate", message)
+            self.assertIn("62haf-ser76 running -> fail-gate", message)
             self.assertIn(runner_shared.RECOVERED_FROM_OUTCOME, message)
             self.assertIn("209227d54f1fd7e34115ee9a198c74513a99567d", message)
             self.assertIn("unresolved here", message)
@@ -2470,13 +2470,13 @@ class RepairReportsRecoveredProvenanceTests(TestCase):
             d = _abandoned_run_fixture(root, outcome=None)
             code, message = run_viewer.repair_run(d, root)
             self.assertEqual(code, 0)
-            self.assertIn("97df1z running -> interrupted", message)
+            self.assertIn("62haf-ser76 running -> interrupted", message)
             self.assertNotIn("recovered-from-outcome", message)
 
         # Repair help text checks
         help_text = run_viewer.REPAIR_HELP
         self.assertNotIn("not the step's own", help_text)
-        self.assertNotIn("ydbhfd", help_text)
+        self.assertNotIn("75sov-zuf66", help_text)
         self.assertIn("outcomes/<NN>-<id6>.json", help_text)
         self.assertIn("recovered-from-outcome", help_text)
         self.assertIn("downgraded to `substantially-complete`", help_text)
@@ -2485,7 +2485,7 @@ class RepairReportsRecoveredProvenanceTests(TestCase):
 
 
 # --------------------------------------------------------------------------------------------------
-# Self-tests for the live-runs read guard (swps4w E-02, E-03)
+# Self-tests for the live-runs read guard (15zom-des60 E-02, E-03)
 # --------------------------------------------------------------------------------------------------
 
 
@@ -2599,7 +2599,7 @@ def test_violator():
 
 
 class TestTypedQueueAuditViewer(TestCase):
-    """Test StepSummary preservation of typed queue metadata and forwarding to audit (mlhryi V-01)."""
+    """Test StepSummary preservation of typed queue metadata and forwarding to audit (51hum-haw53 V-01)."""
 
     def test_step_summary_captures_and_forwards_typed_fields(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -2691,7 +2691,7 @@ class TestTypedQueueAuditViewer(TestCase):
 
 
 class TestReportTableFallbackNormalization(TestCase):
-    """Test fallback report-table normalization and cross-reader equivalence (2c0enr)."""
+    """Test fallback report-table normalization and cross-reader equivalence (10guz-zen27)."""
 
     def test_fallback_report_parses_backticked_cells_identically_to_bare(self) -> None:
         """Parity test: report table with backticked cells parses field-identically to bare cells (E-02, V-02).
@@ -2798,7 +2798,7 @@ class TestReportTableFallbackNormalization(TestCase):
           verification_status state=''   report=None  EQ=False
           session_id          state=None report=''    EQ=False
         This divergence is pre-existing, orthogonal to backtick markup, and deliberately out of
-        scope for plan 2c0enr (see plan Deferred / out of scope section and OQ-03). This test
+        scope for plan 10guz-zen27 (see plan Deferred / out of scope section and OQ-03). This test
         deliberately does not assert equality over that empty-cell shape.
         """
         state = {
@@ -2877,7 +2877,7 @@ class TestReportTableFallbackNormalization(TestCase):
 
 
 class FilterExclusionReportingTests(TestCase):
-    """Tests for aw runs reporting of filter-excluded runs (9jkek2 E-04)."""
+    """Tests for aw runs reporting of filter-excluded runs (78kiv-rap17 E-04)."""
 
     @staticmethod
     def _build_multi_filter_fixture(root: Path) -> Path:
@@ -3131,7 +3131,7 @@ class FilterExclusionReportingTests(TestCase):
                 )
 
     def test_unresolvable_target_refusal_still_exits_2(self) -> None:
-        """Regression fence: unresolvable target refuses at exit 2 unchanged (E-04, 7wei1o)."""
+        """Regression fence: unresolvable target refuses at exit 2 unchanged (E-04, 73zub-veb62)."""
         with tempfile.TemporaryDirectory() as td:
             root = self._build_multi_filter_fixture(Path(td))
             out, err, code = _run_viewer(root, ["nosuchrun123"])
@@ -3200,7 +3200,7 @@ class FilterExclusionReportingTests(TestCase):
 
 
 class RunsAgentStreamAndRefusalTests(TestCase):
-    """Tests for aw runs non-empty --agent streams, refusals, and E-06 path normalization (3jg79f)."""
+    """Tests for aw runs non-empty --agent streams, refusals, and E-06 path normalization (61hog-zur74)."""
 
     @staticmethod
     def _run_cmd(
@@ -3572,7 +3572,7 @@ class RunsAgentStreamAndRefusalTests(TestCase):
 
 
 class DiscardedUserConfigRunViewerTests(TestCase):
-    """Behavioral tests for discarded agent user-config changes in aw runs (IPD swpf3q)."""
+    """Behavioral tests for discarded agent user-config changes in aw runs (IPD 92xam-vuc38)."""
 
     def setUp(self):
         self.maxDiff = None
@@ -3596,11 +3596,11 @@ class DiscardedUserConfigRunViewerTests(TestCase):
                     "queue": [
                         {
                             "position": 1,
-                            "id6": "9y27t2",
-                            "setid": "c4q9e8",
+                            "id6": "33doc-muj44",
+                            "setid": "25mor-tuc84",
                             "action": "execute",
                             "status": "executed",
-                            "stem": "20261014-c4q9e8-01-9y27t2-test",
+                            "stem": "20261014-25mor-tuc84-01-33doc-muj44-test",
                         }
                     ],
                 }
@@ -3610,7 +3610,7 @@ class DiscardedUserConfigRunViewerTests(TestCase):
         events = [
             {
                 "event": "agent-user-config-discarded",
-                "id6": "9y27t2",
+                "id6": "33doc-muj44",
                 "file": "config.json",
                 "keys": ["color_depth"],
             },
@@ -3639,10 +3639,10 @@ class DiscardedUserConfigRunViewerTests(TestCase):
                         {
                             "position": 1,
                             "id6": "clean1",
-                            "setid": "c4q9e8",
+                            "setid": "25mor-tuc84",
                             "action": "execute",
                             "status": "executed",
-                            "stem": "20261014-c4q9e8-02-clean1-test",
+                            "stem": "20261014-25mor-tuc84-02-clean1-test",
                         }
                     ],
                 }
@@ -3670,7 +3670,7 @@ class DiscardedUserConfigRunViewerTests(TestCase):
 
         h_default = run_viewer.format_run_human(s1, term_plain, repo_root=self.root)
         self.assertIn(
-            "Agent user-config changes discarded: 2 (9y27t2: config.json ['color_depth']; orphan: extra.txt)",
+            "Agent user-config changes discarded: 2 (33doc-muj44: config.json ['color_depth']; orphan: extra.txt)",
             h_default,
         )
         self.assertNotIn("! user-config discarded:", h_default)
@@ -3768,17 +3768,17 @@ class DiscardedUserConfigRunViewerTests(TestCase):
             "# Run execution report: run-20261014T120000Z-3333333\n\n"
             "- Created: 2026-10-14 12:00:00\n"
             "- Updated: 2026-10-14 12:05:00\n"
-            "- Selectors: `c4q9e8`\n\n"
+            "- Selectors: `25mor-tuc84`\n\n"
             "| # | ID6 | Set | Action | Status | Verify | Attempts | Session |\n"
             "|---|---|---|---|---|---|---|---|\n"
-            "| 1 | 9y27t2 | c4q9e8 | execute | executed | - | 1 | - |\n"
+            "| 1 | 33doc-muj44 | 25mor-tuc84 | execute | executed | - | 1 | - |\n"
         )
         (r_dir / "execution-report.md").write_text(report_md, encoding="utf-8")
         (r_dir / "events.jsonl").write_text(
             json.dumps(
                 {
                     "event": "agent-user-config-discarded",
-                    "id6": "9y27t2",
+                    "id6": "33doc-muj44",
                     "file": "config.json",
                     "keys": ["color_depth"],
                 }
@@ -3837,9 +3837,9 @@ class DiscardedUserConfigRunViewerTests(TestCase):
         self.assertEqual(rc_l, 0, err_l)
         data_l = json.loads(out_l)
         steps_l = {st["id6"]: st for st in data_l.get("steps", [])}
-        self.assertEqual(steps_l["9y27t2"]["discarded_user_config_count"], 1)
+        self.assertEqual(steps_l["33doc-muj44"]["discarded_user_config_count"], 1)
         self.assertEqual(
-            steps_l["9y27t2"]["discarded_user_config_keys"], ["color_depth"]
+            steps_l["33doc-muj44"]["discarded_user_config_keys"], ["color_depth"]
         )
         self.assertEqual(steps_l["clean1"]["discarded_user_config_count"], 0)
         self.assertEqual(steps_l["clean1"]["discarded_user_config_keys"], [])
@@ -3870,7 +3870,7 @@ class DiscardedUserConfigRunViewerTests(TestCase):
 
 
 class LedgerRunViewerTests(TestCase):
-    """Tests for classifying and rendering ledger-only run directories in aw runs (3a3hh9 E-05)."""
+    """Tests for classifying and rendering ledger-only run directories in aw runs (64rak-ziv35 E-05)."""
 
     def setUp(self) -> None:
         self.maxDiff = None

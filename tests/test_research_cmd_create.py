@@ -53,7 +53,7 @@ class NewPlanTests(unittest.TestCase):
         assert f.fields is not None
         self.assertEqual(
             f.fields["status"], "todo"
-        )  # rstodo p3o9je: created docs are born `todo`
+        )  # rstodo 28fuq-tuh32: created docs are born `todo`
         self.assertEqual(f.fields["outcome"], "none-yet")
         self.assertEqual(f.fields["set"], "aw-delivery")
         self.assertEqual(f.fields["model"], "gpt56")
@@ -393,7 +393,7 @@ def _fields(text: str) -> dict:
 
 
 class SetOutcomeTests(unittest.TestCase):
-    """IPD xjrdjp E-01: aw research set-outcome + the in-place frontmatter field updater."""
+    """IPD 14saq-zuf57 E-01: aw research set-outcome + the in-place frontmatter field updater."""
 
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())

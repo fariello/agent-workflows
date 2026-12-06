@@ -1,4 +1,4 @@
-"""Metadata schema migration chain and stamp helpers (spec 4sd62s Section 5.1, 5.3)."""
+"""Metadata schema migration chain and stamp helpers (spec 45xew-rij49 Section 5.1, 5.3)."""
 
 from agent_workflows.migrations.chain import (
     CURRENT_METADATA_SCHEMA,

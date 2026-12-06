@@ -28,13 +28,13 @@ opencode agent list
 The reconciled queue is produced with this selector sequence:
 
 ```text
-v6zie5 unifyfileio ipdgates proclint execset
+84qof-noy34 unifyfileio ipdgates proclint execset
 ```
 
-The initial `v6zie5` is deduplicated when `ipdgates` is expanded later. This creates the intended order:
+The initial `84qof-noy34` is deduplicated when `ipdgates` is expanded later. This creates the intended order:
 
 ```text
-v6zie5
+84qof-noy34
 unifyfileio children and closeout
 remaining ipdgates children and closeout
 proclint
@@ -50,7 +50,7 @@ aw oc runipd start \
   --runbook tools/ipdrunner/20260823-pending-ipds-overnight-execution-runbook.md \
   --model '<provider/model-for-opus-4.8>' \
   --agent '<coding-primary-agent>' \
-  v6zie5 unifyfileio ipdgates proclint execset
+  84qof-noy34 unifyfileio ipdgates proclint execset
 
 # equivalent legacy/compat invocation:
 python3 tools/ipdrunner/runipd.py start \
@@ -59,7 +59,7 @@ python3 tools/ipdrunner/runipd.py start \
   --runbook tools/ipdrunner/20260823-pending-ipds-overnight-execution-runbook.md \
   --model '<provider/model-for-opus-4.8>' \
   --agent '<coding-primary-agent>' \
-  v6zie5 unifyfileio ipdgates proclint execset
+  84qof-noy34 unifyfileio ipdgates proclint execset
 ```
 
 If OpenCode's configured default is already Opus 4.8 and its normal primary agent is correct, `--model` and `--agent` may be omitted.
@@ -128,9 +128,9 @@ The driver creates and persists one session per Set:
 
 | Set | Session use |
 |---|---|
-| `ipdgates` | Starts with `v6zie5`, becomes idle while `unifyfileio` runs, then resumes by exact ID for the remaining lifecycle plans and closeout |
+| `ipdgates` | Starts with `84qof-noy34`, becomes idle while `unifyfileio` runs, then resumes by exact ID for the remaining lifecycle plans and closeout |
 | `unifyfileio` | Naming, identity, resolver, reference, history, and orchestrator closeout |
-| `proclint` | Singleton `79li67` plan |
+| `proclint` | Singleton `14mem-zos95` plan |
 | `execset` | Graph, decision/skip rules, scheduler, adapters, shims, and orchestrator closeout |
 
 The first turn in a Set omits `--session`, causing `opencode run` to create a new session. Every JSON event contains its `sessionID`; the driver extracts and stores it. Later turns use `--session <exact-id>`. Each foreground process blocks until OpenCode reports that the session is idle.
@@ -207,32 +207,32 @@ Stop the entire run only when no safe runnable work remains or continued executi
 
 ### 7.1 Independent remediation
 
-1. `v6zie5`, p7dqwz isolation residue.
+1. `84qof-noy34`, 65seb-xud22 isolation residue.
 
 This is independent. If it cannot execute, record the issue and continue to `unifyfileio`.
 
 ### 7.2 `unifyfileio`
 
-2. `o6b8l3`, canonical naming/grammar.
-3. `9a655p`, filename identity/id6 uniqueness.
-4. `laykok`, selector-to-file resolver.
-5. `3cmnfc`, reference matcher/rewriter/dangling policy.
-6. `52zgqr`, rename/regroup history ledger.
-7. `g6mbht`, Set validation and closeout.
+2. `48foh-kop83`, canonical naming/grammar.
+3. `14fiv-cej30`, filename identity/id6 uniqueness.
+4. `88voj-juv93`, selector-to-file resolver.
+5. `68fuf-sop72`, reference matcher/rewriter/dangling policy.
+6. `66her-rov12`, rename/regroup history ledger.
+7. `51fim-rev61`, Set validation and closeout.
 
-Do not close `g6mbht` unless all required children are genuinely executed and Set-wide checks pass.
+Do not close `51fim-rev61` unless all required children are genuinely executed and Set-wide checks pass.
 
 ### 7.3 Remaining `ipdgates`
 
-8. `oorry1`, Scope-Paths schema, using the existing lifecycle.
-9. `xjbvu2`, begin receipt, using the existing terminal lifecycle.
-10. `v7e88a`, atomic finalize. This is the first plan that may self-finalize after its implementation is present and tested.
-11. `qmt3yk`, two-way scope reconciliation, dogfooding begin/finalize.
-12. `3xh53a`, rollback/failure semantics, dogfooding begin/finalize.
+8. `74set-jog30`, Scope-Paths schema, using the existing lifecycle.
+9. `44xay-vis40`, begin receipt, using the existing terminal lifecycle.
+10. `93quh-zoq35`, atomic finalize. This is the first plan that may self-finalize after its implementation is present and tested.
+11. `62hom-hab21`, two-way scope reconciliation, dogfooding begin/finalize.
+12. `72vir-voh28`, rollback/failure semantics, dogfooding begin/finalize.
 
-Before `wezhxg`, verify all of the following:
+Before `63mic-roq75`, verify all of the following:
 
-- `v7e88a`, `qmt3yk`, and `3xh53a` are executed;
+- `93quh-zoq35`, `62hom-hab21`, and `72vir-voh28` are executed;
 - a representative begin/finalize completed end-to-end;
 - forward finalization made the correct path-scoped commit;
 - injected failures rolled back or left the specified recoverable state;
@@ -240,26 +240,26 @@ Before `wezhxg`, verify all of the following:
 - checker, doctor, index, lifecycle, failure-injection, and regression tests pass; and
 - every valid plan retains a proven terminal path.
 
-If any condition fails, do not execute `wezhxg`. Record the failed lockout checkpoint and continue only dependency-valid work.
+If any condition fails, do not execute `63mic-roq75`. Record the failed lockout checkpoint and continue only dependency-valid work.
 
-13. `wezhxg`, remove raw terminal bypasses.
-14. `dulzpy`, local executed-transition pre-commit gate. OQ-01 is reported resolved; verify rather than reopening it without evidence.
-15. `do64fh`, Set validation and closeout through the new lifecycle.
+13. `63mic-roq75`, remove raw terminal bypasses.
+14. `58nug-wut16`, local executed-transition pre-commit gate. OQ-01 is reported resolved; verify rather than reopening it without evidence.
+15. `67paw-gur83`, Set validation and closeout through the new lifecycle.
 
 ### 7.4 `proclint`
 
-16. `79li67`, intermediate untooled-transition detection.
+16. `14mem-zos95`, intermediate untooled-transition detection.
 
-Revalidate its checker, doctor, installer, and hook integration against completed `unifyfileio` and `dulzpy` before implementation. It must compose with the terminal gate rather than replace or duplicate it.
+Revalidate its checker, doctor, installer, and hook integration against completed `unifyfileio` and `58nug-wut16` before implementation. It must compose with the terminal gate rather than replace or duplicate it.
 
 ### 7.5 `execset`
 
-17. `iy1a2g`, Set graph compiler/manifest.
-18. `3m4e54`, deferred questions, autonomous decisions, and skips.
-19. `m2wwns`, scheduler, worktrees, routing, and resume.
-20. `31744f`, host adapters and capability-gated launchers.
-21. `2h7777`, `/exec-set` workflow, skills, shims, and conformance.
-22. `5ahblp`, adversarial/recovery validation and closeout.
+17. `23rak-dif40`, Set graph compiler/manifest.
+18. `76gub-rov81`, deferred questions, autonomous decisions, and skips.
+19. `45veg-qep52`, scheduler, worktrees, routing, and resume.
+20. `46nuk-jop18`, host adapters and capability-gated launchers.
+21. `71dud-pis80`, `/exec-set` workflow, skills, shims, and conformance.
+22. `76fow-gej87`, adversarial/recovery validation and closeout.
 
 The implementation turns remain serial even where eventual concurrency is supported. This run is bootstrapping the scheduler itself.
 

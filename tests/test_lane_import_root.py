@@ -1,4 +1,4 @@
-"""Tests for lane import root resolution (IPD `lhjsu0`, bugs `uin96r`, `0vbdll`, `ccbe60`).
+"""Tests for lane import root resolution (IPD `99fut-mij16`, bugs `19kot-niz35`, `87sij-yav44`, `40fev-yan31`).
 
 THE DEFECT UNDER TEST. An editable install pins an absolute path to the main checkout in
 site-packages (`_editable_impl_agent_workflows.pth`). When an evidence command or subprocess test is
@@ -9,7 +9,7 @@ code instead of the lane worktree's.
 WHAT THESE TESTS GUARD (BOTH DIRECTIONS):
 1. EVIDENCE CALLER (lane-authoritative): An evidence command or subprocess test invoked from inside
    a worktree (including from a non-root subdirectory) MUST resolve that worktree's package.
-2. CONTROL-PLANE CALLER (driver-authoritative, plan `af7i6p`, spec `7ckptx` A8): A driver-spawned
+2. CONTROL-PLANE CALLER (driver-authoritative, plan `22dup-cut82`, spec `50wuq-buw14` A8): A driver-spawned
    nested `aw` lifecycle invocation MUST resolve the driver's tooling, even when invoked with cwd
    set to a lane subdirectory.
 
@@ -116,7 +116,7 @@ class LaneImportRootGuardTests(unittest.TestCase):
     def test_unpinned_launch_from_lane_subdir_reproduces_defect(self) -> None:
         """From a lane subdirectory, an unpinned subprocess without lane on PYTHONPATH falls back.
 
-        This demonstrates the root cause of `uin96r`/`0vbdll`/`ccbe60`: with no cwd entry in
+        This demonstrates the root cause of `19kot-niz35`/`87sij-yav44`/`40fev-yan31`: with no cwd entry in
         sys.path matching the package, Python falls back to site-packages (here simulated by
         fallback_root on PYTHONPATH), silently exercising the wrong tree.
         """
@@ -165,7 +165,7 @@ class LaneImportRootGuardTests(unittest.TestCase):
     ) -> None:
         """A control-plane invocation from a lane subdirectory MUST resolve the driver's package.
 
-        Guards af7i6p / spec 7ckptx A8: the control-plane pin uses AW_PIN_KEEP_ROOT and the
+        Guards 22dup-cut82 / spec 50wuq-buw14 A8: the control-plane pin uses AW_PIN_KEEP_ROOT and the
         _AW_PIN_BOOTSTRAP / _AW_PIN_STRIP shim so driver tooling executes driver code.
         """
         env = os.environ.copy()

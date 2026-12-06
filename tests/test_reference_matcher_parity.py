@@ -1,7 +1,7 @@
 """
-Restored for backlog q86fxm (findings b1mx2w) from 19313eed^. All tests restored.
+Restored for backlog 22xem-raq70 (findings 73zom-mat56) from 19313eed^. All tests restored.
 Reference-matcher parity, the research fix, id6/setid stability, and the dangling policy
-(IPD 3cmnfc E-05/V-05 + V-03).
+(IPD 68fuf-sop72 E-05/V-05 + V-03).
 
 Proves, on the unified library:
   (a) a research rename now rewrites full-name AND bare-stem citations (the fixed orphan gap);

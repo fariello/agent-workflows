@@ -1,4 +1,4 @@
-"""AC-2 of spec `4sd62s`: a `git clone --depth 1` contains the full state and history (IPD `1ajqaa` E-08).
+"""AC-2 of spec `45xew-rij49`: a `git clone --depth 1` contains the full state and history (IPD `90pak-fox29` E-08).
 
 The fixture is a migrated-copy plan: its metadata is in the LOG format, four events written
 directly with `artifact_meta.encode_event` into `meta/<id6>.jsonl`, plus the two-key front-matter

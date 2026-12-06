@@ -1,4 +1,4 @@
-"""runanalytics Order 10 (`9xycbh`) E-09 / Set spvm3v (bmxgt7) E-01, E-02:
+"""runanalytics Order 10 (`65yax-tep37`) E-09 / Set 91dux-jam57 (88gux-tif47) E-01, E-02:
 Coupling guards between docs/run-analytics.md and agent_workflows.run_analytics_export.
 
 Asserts:
@@ -63,7 +63,7 @@ def _harvest_bullet_classes_after_anchor(text: str, anchor: str) -> set[str]:
 
 
 class RunAnalyticsPrivacyDocTests(unittest.TestCase):
-    """runanalytics Order 10 (`9xycbh`) E-09 / Set spvm3v (bmxgt7) E-01, E-02:
+    """runanalytics Order 10 (`65yax-tep37`) E-09 / Set 91dux-jam57 (88gux-tif47) E-01, E-02:
     The privacy prose stays COUPLED to the code.
 
     Documentation about a detector's coverage rots the moment the ruleset changes, and a stale

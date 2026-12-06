@@ -1,10 +1,10 @@
 """Owner verbs for the operational prompt STAGING tree (`.aw/records/prompts/`).
 
-IPD `jxqdcw`: `aw prompts new` mints a CONFORMING staged prompt so a prompt is a tooled artifact
+IPD `99xuj-yas97`: `aw prompts new` mints a CONFORMING staged prompt so a prompt is a tooled artifact
 like every other record in this repo, instead of a hand-named file with hand-written metadata.
 
-IPD `ubac5n`: a staged prompt now carries an ``<id6>`` in BOTH its filename and its one metadata
-comment, so it is a CITABLE artifact like every other record type. This REVERSES `jxqdcw` OQ-02 on
+IPD `76pux-ber13`: a staged prompt now carries an ``<id6>`` in BOTH its filename and its one metadata
+comment, so it is a CITABLE artifact like every other record type. This REVERSES `99xuj-yas97` OQ-02 on
 the maintainer's explicit instruction (2026-09-20), which is recorded here rather than presented as
 a bug nobody noticed: the legacy form was a resolved choice made on the evidence available then.
 
@@ -20,7 +20,7 @@ What this module owns, and why each property is load-bearing:
   with ``aw rename prompts <legacy> --to-id6``;
 * the ``<setid>``, taken from ``--set`` or DEFAULTED to the kebab slug (a singleton set of one, the
   same rule ``research_cmd.plan_new`` applies to a lone doc), so the verb needs no new required flag;
-* the ``NN`` ORDER WITHIN THE SET (`ubac5n` OQ-01), which is what ``NN`` means in the clustered
+* the ``NN`` ORDER WITHIN THE SET (`76pux-ber13` OQ-01), which is what ``NN`` means in the clustered
   grammar. It REPLACES the former per-minute sequence, whose only reader was this module's own
   minting path, and whose collision purpose is dissolved outright by a repository-unique id6 in the
   name. A second prompt in the SAME set gets ``NN=02``; a singleton gets ``01``;
@@ -56,7 +56,7 @@ from agent_workflows import artifact_naming as _naming
 # The recognized prompt kinds. DERIVED from the measured corpus (`run-once`, `research`, and
 # `session-handoff` are the kinds actually in use across `.aw/records/prompts/`) plus the approved
 # purity spec, NOT from the staging README, which historically documented a YAML `front-matter Kind:`
-# the spec explicitly forbids (IPD jxqdcw F9). A closed set: an unknown kind is refused rather than
+# the spec explicitly forbids (IPD 99xuj-yas97 F9). A closed set: an unknown kind is refused rather than
 # silently written into a tracked artifact.
 PROMPT_KINDS = ("run-once", "research", "session-handoff")
 
@@ -71,7 +71,7 @@ _METADATA_TRAILER = _meta.PROMPT_METADATA_TRAILER
 # The legacy faceted staging name: YYYYMMDD-HHMM-NN-<slug>.prompt.md. KEPT as a READER only: the
 # grandfathered corpus still uses it (17 files at the 20260920 measurement) and `_existing_id6s`
 # below must recognize such a name to skip it rather than mis-parse it. Nothing BUILDS one any more;
-# `artifact_naming.build_clustered_name` is the only assembler (IPD ubac5n E-01).
+# `artifact_naming.build_clustered_name` is the only assembler (IPD 76pux-ber13 E-01).
 # The legacy staged name YYYYMMDD-HHMM-NN-<slug>.prompt.md is read by THE ONE file-name library.
 _STAGED_NAME_RE = _naming._LEGACY_TIMESTAMP_RE
 
@@ -119,7 +119,7 @@ def _existing_names(root: Path) -> List[str]:
 def next_order_for_set(root: Path, set_id: str) -> int:
     """The next free two-digit `NN` (ORDER WITHIN THE SET) for `set_id` across the whole tree.
 
-    `ubac5n` OQ-01 resolved `NN` to ORDER WITHIN A SET, which is what it means in the clustered
+    `76pux-ber13` OQ-01 resolved `NN` to ORDER WITHIN A SET, which is what it means in the clustered
     grammar; the former per-minute sequence is gone. Whole-tree (not just `pending/`) for the same
     reason the per-minute reader was: a set member that already moved to `executed/` still occupies
     its order, so reusing it would give two members of one set the same position.
@@ -145,7 +145,7 @@ def _existing_id6s(root: Path) -> set:
     """Every id6 already used by a prompt, from its filename slot AND its metadata comment.
 
     The per-tree half of the mint collision set. `artifact_core.mint_id6` UNIONS this with the
-    repository-wide set rather than replacing it (IPD `sk7ggr` E-01), so this never has to be
+    repository-wide set rather than replacing it (IPD `33tem-rom28` E-01), so this never has to be
     complete on its own; it exists so a prompt id6 that is somehow absent from the global scan still
     cannot be re-minted.
     """
@@ -183,7 +183,7 @@ def _resolve_set_id(
 ) -> Tuple[Optional[str], Optional[str]]:
     """Resolve the clustered name's SET slot. Returns ``(set_id, error)``; either may be None.
 
-    Enforces spec ``2aqq1c`` R2.1-R2.4:
+    Enforces spec ``76yeh-wib20`` R2.1-R2.4:
     1. When an explicit ``--set`` is supplied, validate the raw token through
        ``config.validate_setid_for_authoring`` (letter-first mnemonic syntax, not an ``id10``, not
        equal to ``id6`` or any issued repository artifact ID, length within policy).
@@ -258,7 +258,7 @@ def run_new(args) -> int:
     ``artifact_core.atomic_write``, and emit through the ``CommandResult``/``select_output``/
     ``get_renderer`` pipeline so ``--agent`` and ``--json`` behave like every other verb.
 
-    IPD `ubac5n` E-01/E-02: mints an id6 through the ONE mint seam (``artifact_core.mint_id6``),
+    IPD `76pux-ber13` E-01/E-02: mints an id6 through the ONE mint seam (``artifact_core.mint_id6``),
     resolves the set id from ``--set`` or the slug, and assembles the clustered name through the ONE
     naming authority. The minted id6 goes in the filename AND in the single metadata comment.
 
@@ -313,7 +313,7 @@ def run_new(args) -> int:
         return _refuse(f"aw prompts new: --date must be YYYY-MM-DD (got {date_iso!r})")
     date_compact = date_iso.replace("-", "")
 
-    # `--time` is ACCEPTED AND IGNORED FOR THE NAME (IPD ubac5n OQ-01): the clustered grammar has no
+    # `--time` is ACCEPTED AND IGNORED FOR THE NAME (IPD 76pux-ber13 OQ-01): the clustered grammar has no
     # HHMM slot, so there is nothing for it to fill. It is still VALIDATED rather than silently
     # swallowed, because a caller passing `--time 99` deserves the same refusal it always got, and it
     # is kept rather than removed because the shipped `research-prompt` workflow and existing agent

@@ -13,7 +13,7 @@ background or index-time side effect, spec 4.10):
 * a miscategorization flag: a doc in ``archive/`` that IS cited (via ``consumed-by`` or Order 04's
   detector) is reported ("should be reference?").
 * no INDEX file is written after an archival move: the SQLite metadata cache replaced the generated
-  ``INDEX.{json,md}`` views (spec 4sd62s 4.5).
+  ``INDEX.{json,md}`` views (spec 45xew-rij49 4.5).
 
 Consumes Order 01 (contract), Order 03 (doc scan) and Order 04 (reference-updater + detector).
 """
@@ -93,7 +93,7 @@ def _resolve_research_for_mutation(
     *,
     force: bool = False,
 ) -> Tuple[List[Path], Optional[str]]:
-    """One confined research resolver denying MATCH_PATH and confining to research_root (IPD me227c E-04)."""
+    """One confined research resolver denying MATCH_PATH and confining to research_root (IPD 27ger-tiy64 E-04)."""
     from agent_workflows import selectors
 
     paths, err = selectors.resolve_for_mutation(
@@ -134,7 +134,7 @@ def _resolve_one_research(
     *,
     verb: str = "rename/group",
 ) -> Tuple[Optional[Path], Optional[str]]:
-    """Resolve exactly one research document for a mutating verb, or return an error (IPD me227c E-04)."""
+    """Resolve exactly one research document for a mutating verb, or return an error (IPD 27ger-tiy64 E-04)."""
     paths, err = _resolve_research_for_mutation(
         repo_root, research_root, selector, force=False
     )
@@ -321,11 +321,11 @@ def sweep_candidates(
 
 def apply_moves(repo_root: Path, research_root: Path, moves: List[Move]) -> List[str]:
     """Apply archival moves; RETURN the repo-relative touched paths (the moved files) for the
-    self-commit offer (selfcommit jgcm68 E-02). The caller drives the offer."""
+    self-commit offer (selfcommit 48puy-fir16 E-02). The caller drives the offer."""
     """Apply status transitions: rewrite status, git mv into the shard, update references."""
 
     # Pre-validate every planned move BEFORE the first artifact_meta.append write so a
-    # validation failure never leaves mutated status on disk (7eivm2 E-01).
+    # validation failure never leaves mutated status on disk (80cix-juv94 E-01).
     rroot_res = research_root.resolve()
 
     def _check_contained(p: Path, label: str) -> Path:
@@ -435,7 +435,7 @@ def apply_moves(repo_root: Path, research_root: Path, moves: List[Move]) -> List
         renames[m.old_path.name] = m.new_path.name
         touched.append(src_rel)
         touched.append(dst_rel)
-    # No INDEX file is written after the moves (spec 4sd62s 4.5); the caller commits this list
+    # No INDEX file is written after the moves (spec 45xew-rij49 4.5); the caller commits this list
     # verbatim.
     seen: dict = {}
     for t in touched:
@@ -466,7 +466,7 @@ def _write_roots(args: argparse.Namespace) -> Tuple[Path, Path]:
 
     Deliberately does not refuse a non-project `--dir`: honors verbatim so the write
     operation fails loudly and locally at a readable path without touching the real
-    records tree (see `resolve_verb_repo_root` docstring and IPD lmyeas OQ-01).
+    records tree (see `resolve_verb_repo_root` docstring and IPD 85vey-miw13 OQ-01).
     """
     from agent_workflows.project_context import resolve_verb_repo_root
 
@@ -845,8 +845,8 @@ def run_archive(args: argparse.Namespace) -> int:
 def _offer_archive_commit(
     args: argparse.Namespace, repo_root: Path, touched: List[str]
 ) -> None:
-    """selfcommit jgcm68 E-02: offer to path-scoped-commit exactly the archived moves (no INDEX
-    file is written or committed; spec 4sd62s 4.5). Delegates to ``cli._offer_records_commit``
+    """selfcommit 48puy-fir16 E-02: offer to path-scoped-commit exactly the archived moves (no INDEX
+    file is written or committed; spec 45xew-rij49 4.5). Delegates to ``cli._offer_records_commit``
     so archive and rename/group self-commits share one partitioned git-root implementation."""
     if not touched:
         return
@@ -871,7 +871,7 @@ def suggest_triage(repo_root: Path, research_root: Path) -> List[Move]:
     """
 
     entries, _drift = RI._scan_docs(research_root)
-    # rstodo p3o9je: normalize the raw status so a legacy `intake` doc is treated as hot `todo`.
+    # rstodo 28fuq-tuh32: normalize the raw status so a legacy `intake` doc is treated as hot `todo`.
     hot = [e for e in entries if R.normalize_status(e.status).value in R.HOT_STATUSES]
     if not hot:
         return []

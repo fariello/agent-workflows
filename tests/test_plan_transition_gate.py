@@ -1,4 +1,4 @@
-"""Tests pinning plan status transition gate by outcome (IPD nvsz19).
+"""Tests pinning plan status transition gate by outcome (IPD 23sus-kod91).
 
 Verifies that illegal plan lifecycle backwards transitions fail closed at the setter
 while preserving legal backwards recovery edges, forward transitions, retirements,
@@ -29,7 +29,7 @@ class TestPlanTransitionGate(StatusSetTestBase):
         )
 
     def test_case_a_illegal_nonterminal_backwards_edges_refuse_and_preserve_file(self):
-        # Spec ipd-spec E.1 as amended by hm1h3l (26m1nb): every non-terminal backward move
+        # Spec ipd-spec E.1 as amended by 10sob-wiq40 (38tuz-foh82): every non-terminal backward move
         # requires an explicit --message. Without --message, the setter refuses with exit 2
         # and preserves the file; with --message, the transition succeeds (exit 0).
         edges = [
@@ -133,7 +133,7 @@ class TestPlanTransitionGate(StatusSetTestBase):
         self.assertEqual(rc1, 0)
         assert_field(plan1, "status", "reviewed")
 
-        # 2. auto-approved -> reviewed (prescribed by spec 25kzda IPD-AUTO-APPROVAL)
+        # 2. auto-approved -> reviewed (prescribed by spec 76hik-sih74 IPD-AUTO-APPROVAL)
         plan2 = self.create_plan(
             "20260901-testset-01-lg0002-plan.ipd.md",
             "lg0002",
@@ -492,7 +492,7 @@ class TestPlanTransitionGate(StatusSetTestBase):
 
 
 class TestUnreviewedPlanApprovalGate(StatusSetTestBase):
-    """Behavioral tests for the unreviewed-plan approval gate (IPD 55tt85 E-01, E-02, E-04)."""
+    """Behavioral tests for the unreviewed-plan approval gate (IPD 45tiw-wus51 E-01, E-02, E-04)."""
 
     def test_refuses_unreviewed_transitions_across_both_spellings_and_preserves_bytes(
         self,

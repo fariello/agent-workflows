@@ -1,0 +1,10 @@
+---
+id: 11yuk-pic90
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/11yuk-pic90.jsonl; use `aw show 11yuk-pic90`; agents read .aw/AGENT_QUICKSTART.md -->
+> Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
+
+## Summary
+
+Support explicitly replacing or updating unconsumed answers in aw runs answer and question_inbox

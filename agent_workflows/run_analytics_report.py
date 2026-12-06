@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""runanalytics Order 07 (`6eq3oq`): transactional publication of the analytics report bundle.
+"""runanalytics Order 07 (`96suf-foz50`): transactional publication of the analytics report bundle.
 
 THE ATOMICITY PROBLEM THIS MODULE EXISTS TO SOLVE, stated first because it dictates the design.
 This package performs roughly 60 atomic writes and every one of them is SINGLE-FILE
@@ -27,7 +27,7 @@ size and digest. A reader that finds no manifest must treat the directory as inc
 best-effort dict: a manifest that disagrees with the directory is not a weaker signal, it is a wrong
 one.
 
-WHERE THE BUNDLE GOES IS ORDER 01'S ANSWER, NEVER A COMPOSED LITERAL. Order 01 (`xbwq8n`) exists to
+WHERE THE BUNDLE GOES IS ORDER 01'S ANSWER, NEVER A COMPOSED LITERAL. Order 01 (`83xuk-zow83`) exists to
 remove the ``.aw/records/runs`` literal from its six live sites and exposes
 :func:`~agent_workflows.runner_shared.analytics_root`,
 :func:`~agent_workflows.runner_shared.analytics_snapshots_dir` and the

@@ -1,4 +1,4 @@
-"""Tests for generic color depth handling (IPD lv0dvv / backlog cvtg9u).
+"""Tests for generic color depth handling (IPD 44wig-pif26 / backlog 16cop-xaq37).
 
 Verifies that the color_depth configuration pin and terminal capability detection
 govern the generic color axis (Term.colorize, Term.color256, status_256, badge,
@@ -330,7 +330,7 @@ class GenericColorDepthTests(_DepthTestBase):
 
 
 class RawLiteralColorDepthTests(_DepthTestBase):
-    """Behavioral tests verifying raw-literal modules honor color_depth (IPD 32fso3).
+    """Behavioral tests verifying raw-literal modules honor color_depth (IPD 62beq-tof99).
 
     Covers pwatch.py, runners_monitor.py, and render_stream.py (Palette.__call__,
     headers, badges, statusline, and run summary table).
@@ -657,12 +657,12 @@ class RawLiteralColorDepthTests(_DepthTestBase):
     ) -> None:
         """render_stream badges, statusline, palette, and summary table color depth ladder."""
         summary_state = {
-            "queue": ["32fso3"],
-            "plan_actions": {"32fso3": "execute"},
+            "queue": ["62beq-tof99"],
+            "plan_actions": {"62beq-tof99": "execute"},
             "items": {
-                "32fso3": {
+                "62beq-tof99": {
                     "title": "Raw SGR escapes in pwatch",
-                    "setid": "y11p5u",
+                    "setid": "79gab-xuk30",
                     "lifecycle_state": "COMPLETED",
                     "duration": 42.0,
                     "cost": 0.12,
@@ -745,8 +745,8 @@ class RawLiteralColorDepthTests(_DepthTestBase):
                     last_act_ts=995.0,
                     current_idx=1,
                     total_items=3,
-                    setid="y11p5u",
-                    id6="32fso3",
+                    setid="79gab-xuk30",
+                    id6="62beq-tof99",
                     pal=pal,
                     stall_remaining=120.0,
                     action="execute",
@@ -768,8 +768,8 @@ class RawLiteralColorDepthTests(_DepthTestBase):
                     last_act_ts=995.0,
                     current_idx=1,
                     total_items=3,
-                    setid="y11p5u",
-                    id6="32fso3",
+                    setid="79gab-xuk30",
+                    id6="62beq-tof99",
                     pal=render_stream.Palette(False),
                     stall_remaining=120.0,
                     action="execute",

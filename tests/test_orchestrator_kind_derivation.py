@@ -2,7 +2,7 @@
 """Behavioral tests for approved-orchestrator derivation and legacy manifest kind fallback.
 
 Restores the behavioral coverage lost when tests/test_rununify_record.py was deleted in 19313eed
-(backlog 8ww1zo / IPD 33wan5), asserting:
+(backlog 58bex-sid50 / IPD 40mac-zuk20), asserting:
 1. Approved orchestrator derives 'orchestrate' end-to-end on both hosts through
    discover_plans -> build_dynamic_manifest -> action_for.
 2. Legacy hand-written manifest omitting 'kind' falls back to the plan file on both hosts via

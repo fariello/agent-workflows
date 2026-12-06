@@ -1,14 +1,14 @@
 """Restored and widened run-scratch path guard.
 
 This is the regression guard deleted by `19313eed` ("test: trim test suite from 9,136 to under 2,000 tests"),
-restored under plan `fzueyy` (Set `wfartgrowth`).
+restored under plan `16kag-dop91` (Set `wfartgrowth`).
 
-Order 07 (spec `20260817-3nao8m-01`) moved run scratch from a repo-root `workflow-artifacts/` to
-`.aw/workflow-artifacts/`. Order 03 (`9x1rps`) added the original regression guard in `tests/test_docs.py`
+Order 07 (spec `20260817-35goj-giy58-01`) moved run scratch from a repo-root `workflow-artifacts/` to
+`.aw/workflow-artifacts/`. Order 03 (`87xeg-gaq29`) added the original regression guard in `tests/test_docs.py`
 to prevent recurrence of the D92 leak (where unignored run records carrying sensitive home paths and
 session detail could be created).
 
-Under plan `fzueyy`, this guard is restored and widened from the shipped workflow tree alone to three
+Under plan `16kag-dop91`, this guard is restored and widened from the shipped workflow tree alone to three
 surfaces:
 1. Shipped workflow bodies: `.aw/system/workflows/**/*.{md,py}` excluding `__pycache__`.
 2. Documentation pages: `docs/**/*.md`.
@@ -107,9 +107,9 @@ def sweep_surfaces(root=REPO_ROOT) -> dict[str, dict]:
 class ShippedRunScratchPathTests(unittest.TestCase):
     """wfartifacts Order 03: no shipped workflow body or doc may name the RETIRED run-scratch path.
 
-    Order 07 (spec `20260817-3nao8m-01`) moved run scratch from a repo-root `workflow-artifacts/`
+    Order 07 (spec `20260817-35goj-giy58-01`) moved run scratch from a repo-root `workflow-artifacts/`
     to `.aw/workflow-artifacts/`, but references decayed across documentation surfaces.
-    Plan `fzueyy` restored and widened this guard to protect shipped workflows, `docs/`, and
+    Plan `16kag-dop91` restored and widened this guard to protect shipped workflows, `docs/`, and
     user-facing root docs.
     """
 

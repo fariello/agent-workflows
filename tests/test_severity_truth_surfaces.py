@@ -1,6 +1,6 @@
 """Behavior tests pinning severity truth and count conservation across doctor and attention surfaces.
 
-IPD: nwcf8j (Set sevtruth, Order 1).
+IPD: 78tem-cud62 (Set sevtruth, Order 1).
 Governs:
 - aw doctor summary line bucket exhaustiveness (count conservation: git + names + version + other == total).
 - aw attention diagnostic severity preservation (a drift's real severity is preserved into JSON/agent payloads rather than flattened to error, without altering exit codes).
@@ -104,7 +104,7 @@ def test_attention_diagnostic_preserves_drift_severity_and_exit_code(
         order=1,
         slug="slug",
         title="probe",
-        id6="3brgb6",
+        id6="26maf-vet84",
         status="executed",
         disposition="executed",
     )
@@ -119,8 +119,8 @@ def test_attention_diagnostic_preserves_drift_severity_and_exit_code(
     base = subprocess.check_output(
         ["git", "rev-parse", "HEAD"], cwd=repo, text=True
     ).strip()
-    lane_dir = repo / ".aw" / "worktrees" / "3brgb6"
-    branch = "aw/lane/3brgb6"
+    lane_dir = repo / ".aw" / "worktrees" / "26maf-vet84"
+    branch = "aw/lane/26maf-vet84"
     subprocess.run(
         ["git", "worktree", "add", "-q", "-b", branch, str(lane_dir), base],
         cwd=repo,
@@ -144,12 +144,12 @@ def test_attention_diagnostic_preserves_drift_severity_and_exit_code(
         "repo": str(repo),
         "queue": [
             {
-                "id6": "3brgb6",
+                "id6": "26maf-vet84",
                 "position": 1,
                 "status": "substantially-complete",
                 "preserved_worktree": str(lane_dir),
                 "preserved_branch": branch,
-                "preserved_lane_id": "3brgb6",
+                "preserved_lane_id": "26maf-vet84",
                 "preserved_base": base,
                 "preserved_disposition": "created",
                 "preserved_reason": "ended without integrating",
@@ -158,7 +158,7 @@ def test_attention_diagnostic_preserves_drift_severity_and_exit_code(
                     {
                         "worktree": str(lane_dir),
                         "worktree_branch": branch,
-                        "worktree_lane_id": "3brgb6",
+                        "worktree_lane_id": "26maf-vet84",
                         "worktree_base": base,
                         "integration_detail": f"gate refused in {repo}",
                     }

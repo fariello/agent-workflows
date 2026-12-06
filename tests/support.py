@@ -83,7 +83,7 @@ SOURCE_PLANS = _source_plans_root()
 
 def _source_docs_root() -> Path:
     """The framework's OWN source doc-types base, layout-aware. Consumers use ``SOURCE_DOCS/<type>``
-    (e.g. ``/specs``). Order 07 (spec 20260817-3nao8m-01) FLATTENED the doc types out of ``docs/``:
+    (e.g. ``/specs``). Order 07 (spec 20260817-35goj-giy58-01) FLATTENED the doc types out of ``docs/``:
     they now sit directly under ``.aw/records/`` (so the base is the records root). Falls back to the
     intermediate ``.aw/records/docs/`` and then legacy ``.agents/docs/`` for older/pre-migration trees."""
 
@@ -107,7 +107,7 @@ CONFORMANCE_HARNESS = (
 
 
 # --------------------------------------------------------------------------------------
-# Declare the execution ROLE a test exercises, instead of inheriting it (plan `e4lkv5`).
+# Declare the execution ROLE a test exercises, instead of inheriting it (plan `65ken-jov71`).
 # --------------------------------------------------------------------------------------
 
 EXECUTION_ROLE_ENV = "AW_EXECUTION_ROLE"
@@ -464,7 +464,7 @@ def run_cli(
 
     Ensures that subprocess CLI invocations resolve ``agent_workflows`` from the repository
     containing this test suite (``REPO_ROOT``) rather than an editable install pin in
-    site-packages or the parent checkout (IPD `lhjsu0`, bug `ccbe60`).
+    site-packages or the parent checkout (IPD `99fut-mij16`, bug `40fev-yan31`).
     """
 
     merged_env = pinned_env(env)
@@ -497,7 +497,7 @@ def run_cli(
 # WHY THIS EXISTS, measured rather than asserted. Twenty-one test files each carried their OWN private
 # copy of "write a throwaway plan", and they were near-identical: most called
 # `ipd_authoring.build_skeleton` and then line-patched `- Status:`, `- Scope-Paths:` and
-# `- Item-Dependencies:` in the same way. When `planprio` (`lkexaw`) made `Priority` and `Work-Kind`
+# `- Item-Dependencies:` in the same way. When `planprio` (`17mox-xoc89`) made `Priority` and `Work-Kind`
 # REQUIRED at the ready-to-execute gate, all twenty-one broke at once: 175 failed, 8686 passed. One
 # rule change, twenty-one files to repair, because the shape was duplicated twenty-one times.
 #
@@ -615,7 +615,7 @@ def scope_drift_repo(
     assertion built in the main tree passes vacuously for a reason unrelated to its subject.
 
     Authority recorded in the rule itself: ``check_scope_drift``'s docstring section
-    "WHICH TREE IS MEASURED IS PART OF THE RULE" (rcptstale `wmnmei`, backlog `v880xk`,
+    "WHICH TREE IS MEASURED IS PART OF THE RULE" (rcptstale `45feg-toh77`, backlog `83ken-kor75`,
     maintainer ruling 2026-09-10), and the accepted cost it names: hand work in a shared
     main checkout gets no advisory at all. Callers must place modifications in the returned
     lane path rather than the main repo root, unless explicitly testing main-tree non-advisory
@@ -764,7 +764,7 @@ def _write_windows_launcher(path: Path, body: str) -> Path:
 
 
 # --------------------------------------------------------------------------------------
-# Bounded section extractors for the test suite (IPD `78rxzc`).
+# Bounded section extractors for the test suite (IPD `25xun-son70`).
 # --------------------------------------------------------------------------------------
 
 

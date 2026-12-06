@@ -2,7 +2,7 @@
 type. Pure (returns Drift, never prints). Consumed by the `aw check <type>` verb (awcmdsurf).
 
 THE PLANS SWEEP RUNS THE WHOLE `IPD-*` LINT FAMILY, at the `author` CHECKPOINT ONLY (lintreach
-`k9awrq`). `check_content`'s plans branch calls :func:`check_ipd_lint_reach`, which calls the REAL
+`54vor-paz95`). `check_content`'s plans branch calls :func:`check_ipd_lint_reach`, which calls the REAL
 `ipd_lint.lint_file`, so `aw check` reports what `aw ipd lint` would refuse and the two surfaces cannot
 drift apart in what they consider conformant. It is reported under ONE umbrella code,
 `check.ipd-lint-diagnostic`, carrying the underlying `IPD-*` code and message in its detail, and it is
@@ -50,7 +50,7 @@ else:
     _engine = _lazy_module("agent_workflows.engine")
 from agent_workflows import (
     ipd_schema as _S,
-)  # low-level; safe (no cycle) - ipddeps ovbnyq
+)  # low-level; safe (no cycle) - ipddeps 75zec-yag10
 from agent_workflows import layout
 from agent_workflows import lifecycle_dirs as _LD
 from agent_workflows import record_producers as _rp
@@ -88,19 +88,19 @@ SUPPORTED: Dict[str, tuple] = {
     "releases": ("names", "content"),
 }
 
-# Spec id6-in-filename cutover (IPD ha55fi E-03 / OQ-01): specs are the last faceted type to adopt
+# Spec id6-in-filename cutover (IPD 88div-fin86 E-03 / OQ-01): specs are the last faceted type to adopt
 # the id6-clustered grammar. To grandfather the existing legacy `YYYYMMDD-HHMM-NN-<slug>.spec.md`
 # corpus while forcing id6 GOING FORWARD, a spec whose FILENAME date is at/after this cutover MUST
 # be id6-clustered (`require_id6=True`); a pre-cutover spec stays conformant in either shape. There
 # is NO pre-existing name-conformance cutover mechanism in this module to reuse (verified); this is
-# the single configured boundary. Value chosen (run-20260828T035444Z-36740 DECISION 11-ha55fi-D1):
+# the single configured boundary. Value chosen (run-20260828T035444Z-36740 DECISION 11-88div-fin86-D1):
 # strictly AFTER the newest existing legacy-named spec date (20260827), so ALL existing specs remain
 # grandfathered. A future migration run that mass-renames the legacy specs may lower it.
 SPEC_ID6_CUTOVER_DATE = (
     "20260828"  # compact YYYYMMDD; require_id6 iff filename date >= this
 )
 
-# Prompt id6-in-filename cutover (IPD ubac5n E-03 / OQ-02): prompts adopt the id6-clustered grammar
+# Prompt id6-in-filename cutover (IPD 76pux-ber13 E-03 / OQ-02): prompts adopt the id6-clustered grammar
 # GOING FORWARD, so a prompt whose FILENAME date is at/after the cutover MUST be id6-clustered while
 # a pre-cutover prompt stays conformant in either shape (all 17 measured 2026-09-20 are pre-cutover
 # and remain valid). THIS CONSTANT IS THE FALLBACK, NOT THE BOUNDARY: `_prompt_requires_id6` resolves
@@ -111,14 +111,14 @@ SPEC_ID6_CUTOVER_DATE = (
 # mode `CARRIER_CUTOVER_DATE`'s comment records, and the reason it chose a bare constant), while a
 # constant-only rule ships an immovable date in a repo that already moved that capability into
 # config. Value `20260921`: strictly AFTER the only conforming prompt already in the tree
-# (`20260920-plainlang-01-ng0ga4-...`, hand-named ahead of this plan), so that file's conformance
+# (`20260920-plainlang-01-39nam-roq91-...`, hand-named ahead of this plan), so that file's conformance
 # stays incidental rather than load-bearing, and every legacy name is grandfathered under either
 # shape. A future migration that mass-renames the legacy corpus may lower it.
 PROMPT_ID6_CUTOVER_DATE = (
     "20260921"  # compact YYYYMMDD; require_id6 iff filename date >= this
 )
 
-# Walkthrough id6-in-filename cutover (IPD nrqo90 E-03 / D140): walkthroughs adopt the id6-clustered
+# Walkthrough id6-in-filename cutover (IPD 68bub-ret15 E-03 / D140): walkthroughs adopt the id6-clustered
 # grammar GOING FORWARD, so a walkthrough whose FILENAME date is at/after the cutover MUST be
 # id6-clustered while a pre-cutover walkthrough stays conformant in either shape (all 24 measured
 # 2026-09-27 are pre-cutover and remain valid). THIS CONSTANT IS THE FALLBACK, NOT THE BOUNDARY:
@@ -131,12 +131,12 @@ WALKTHROUGH_ID6_CUTOVER_DATE = (
 )
 
 # --------------------------------------------------------------------------------------
-# Versioned policy schema (agentadhere Phase 1, IPD uisjns).
+# Versioned policy schema (agentadhere Phase 1, IPD 80raw-xed61).
 #
 # The shared policy engine is the host-independent deterministic core every later layer (atomic
 # commands, git hooks, CI) calls, so the finding shape and the rule -> {severity, assurance,
 # determinism} mapping must be STABLE and VERSIONED. This registry is that contract. Each rule id
-# maps to its Phase-0 assurance class (spec pqsx96: I-01..I-15) and its determinism tag; the
+# maps to its Phase-0 assurance class (spec 32fex-teh78: I-01..I-15) and its determinism tag; the
 # `enrich_drift` helper stamps those onto a `Drift` so the machine-readable `aw check` output carries
 # the full documented shape. The DATA output carries `policy_schema_version` so a hook/CI can assert
 # compatibility independently; it is reconciled with (not a replacement for) the agent envelope
@@ -144,7 +144,7 @@ WALKTHROUGH_ID6_CUTOVER_DATE = (
 # deterministic) so a new rule is never SILENTLY unclassified.
 POLICY_SCHEMA_VERSION = "aw.policy/v1"
 
-# Assurance classes (Phase-0 catalog spec pqsx96 Section 2): the bare tokens used in the finding
+# Assurance classes (Phase-0 catalog spec 32fex-teh78 Section 2): the bare tokens used in the finding
 # shape. `guidance` = cooperative agents should follow; `repository` = a noncompliant artifact must
 # fail checks/merge (deterministic over the artifact; authoritative only when the same check gates
 # merge in CI); `authority` = must survive a fully privileged local agent (needs external authority).
@@ -170,7 +170,7 @@ class RuleSpec(NamedTuple):
 
 
 # The versioned rule registry: stable rule id -> RuleSpec. Assurance classes trace to the Phase-0
-# invariant catalog (spec pqsx96). Rules not listed here fall back to a conservative default.
+# invariant catalog (spec 32fex-teh78). Rules not listed here fall back to a conservative default.
 # See docs/cli-output-contract.md section 3 for the published contract governing what each severity tier does to an exit code.
 RULE_REGISTRY: Dict[str, RuleSpec] = {
     # Naming grammar (catalog I-09).
@@ -181,11 +181,11 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.status-untooled": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-03"
     ),
-    # Staged illegal backlog status transition (catalog I-03, IPD miimjb).
+    # Staged illegal backlog status transition (catalog I-03, IPD 51xom-fev30).
     "check.staged-illegal-backlog-transition": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-03"
     ),
-    # Post-cutover log-format gates (catalog I-03, IPD 6jd6mh E-02, spec 4sd62s 4.3 "Gate rules change
+    # Post-cutover log-format gates (catalog I-03, IPD 28wum-fon85 E-02, spec 45xew-rij49 4.3 "Gate rules change
     # as follows"). Both are commit-scoped and DORMANT until a `meta/<id6>.jsonl` log is in the index:
     # a staged record whose mirrored `status` differs from its replayed log state (drift), and a
     # staged log change that violates the append rules, including the OQ-30 terminal-log rules
@@ -197,23 +197,23 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.meta-log-append": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-03"
     ),
-    # Setid SEMANTICS (catalog I-16, spec `2lcqno` N5): a setid used within ONE type with two
+    # Setid SEMANTICS (catalog I-16, spec `53kus-woy60` N5): a setid used within ONE type with two
     # different descriptives. NOT I-09, which is filename-grammar conformance: I-09 governs a name's
     # SHAPE, while this rule governs whether one token may be REUSED, which the grammar is silent on.
-    # Repointed here (spec `pqsx96` Section 4 held the code at I-09 deliberately until the rule was
+    # Repointed here (spec `32fex-teh78` Section 4 held the code at I-09 deliberately until the rule was
     # re-scoped). Its two id6 neighbours below stay on I-09 on purpose: the identity-slot rule
     # genuinely does concern the filename slot.
     "check.setid-collision": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-16"
     ),
-    # Setid SHAPE / LENGTH (catalog I-17, spec `2lcqno` N8), setidlen `x75obw` E-03. A NEW invariant
+    # Setid SHAPE / LENGTH (catalog I-17, spec `53kus-woy60` N8), setidlen `90noc-joc23` E-03. A NEW invariant
     # rather than a widened I-16, and the distinction is the reason this pair is not registered under
     # its neighbour above: I-16 asserts setid SEMANTICS ("a shared cross-type topic label, not a
     # unique identity"), and a 30-character setid violates nothing that sentence says. Nor is this
     # I-09: that governs whether a FILENAME matches its type's grammar, and both naming regexes leave
     # the setid group unbounded (`artifact_naming.py` `parse_clustered`, `_UNIFORM_RE`) precisely so
     # length can be a POLICY with tiers and a cutover instead of a binary grammar refusal. The catalog
-    # spec `pqsx96` was amended with I-17 in the same change, which is the precedent `216rgg` set when
+    # spec `32fex-teh78` was amended with I-17 in the same change, which is the precedent `42zuv-wuv57` set when
     # it repointed `check.setid-collision` in the commit that re-scoped it.
     #
     # TWO TIERS, NOT ONE, because the thresholds mean different things: over `warn_length` (14) is a
@@ -227,7 +227,7 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.setid-length-error": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-17"
     ),
-    # artifact-ids s2hrcv E-02 (spec 2aqq1c R2.1-R2.6, AC-4): post-cutover mnemonic setid rule
+    # artifact-ids 70xom-bav38 E-02 (spec 76yeh-wib20 R2.1-R2.6, AC-4): post-cutover mnemonic setid rule
     # keyed on `cutovers.mnemonic_setid` (fails open when unstamped). Checks letter-first mnemonic
     # syntax and forbids artifact IDs in `<setid>` without double-reporting pure length violations
     # owned by `check.setid-length-warn`/`check.setid-length-error`.
@@ -241,14 +241,14 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.id6-identity-slot": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-09"
     ),
-    # lifecycledup tl2b2r (backlog wlyg3g): one artifact identity present at more than one
+    # lifecycledup 28kuz-vuy67 (backlog 67xev-kus36): one artifact identity present at more than one
     # lifecycle location across plans, specs, backlog, or prompts. Pure reader keys on both
     # the declared `- Id:` and the filename stem (the latter seeing the no-declared-Id population
     # covering 19 of 38 specs and 17 of 17 prompts).
     # Registered `error` because a multi-lifecycle placement is a real lifecycle contradiction
     # that fails the gate; `warning` fails the gate identically (artifact_core.drift_exit_code
     # exempts only `info`) while additionally entangling tests/test_work_gate_severity.py.
-    # Invariant is `""`: the invariant catalog in spec pqsx96 has no invariant covering artifact
+    # Invariant is `""`: the invariant catalog in spec 32fex-teh78 has no invariant covering artifact
     # placement (I-09 is filename grammar and I-16 is setid semantics), and inventing one is out
     # of scope. The rule id avoids the substrings `graduation` and `duplicate`.
     "check.lifecycle-placement-conflict": RuleSpec(
@@ -258,7 +258,7 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.blocking-item-closed-without-gate": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-07"
     ),
-    # Release-gate preservation advisory (catalog I-07; IPD heh05a E-02).
+    # Release-gate preservation advisory (catalog I-07; IPD 90baz-kat76 E-02).
     # Reports historical done+gated backlog items closed before the cutover date whose gates
     # were not preserved or satisfied (the grandfathered residue the at-rest arm skips).
     #
@@ -290,13 +290,13 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.from-backlog-dangling": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-07"
     ),
-    # fbcardinal Order 01 (okp2o4): From-Backlog value is not a usable single id6 nor an absent sentinel.
+    # fbcardinal Order 01 (88raj-fiy50): From-Backlog value is not a usable single id6 nor an absent sentinel.
     # Same severity (`error`), same assurance class, and the SAME invariant I-07 as its dangling sibling,
     # because a malformed value the gate cannot read breaks the same gate-preservation invariant.
     "check.from-backlog-malformed": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-07"
     ),
-    # detrun Order bmh754 (spec 25kzda): the SPEC-side twin of `check.from-backlog-dangling` above - a
+    # detrun Order 22qur-peh16 (spec 76hik-sih74): the SPEC-side twin of `check.from-backlog-dangling` above - a
     # plan/spec whose `From-Spec:` id6 resolves to no spec. Same severity (`error`), same assurance
     # class, and the SAME invariant I-07 as its backlog twin, because a spec is an equally valid
     # release-gate handoff carrier (AGENTS.md), so a broken `From-Spec` breaks the same gate-preservation
@@ -305,7 +305,7 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.from-spec-dangling": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-07"
     ),
-    # IPD 3dexf1 (backlog 7pntcb): cross-check a spec's acceptance criteria against the coverage of the
+    # IPD 29sik-ruh52 (backlog 13fem-tun57): cross-check a spec's acceptance criteria against the coverage of the
     # plan Set implementing it. Advisory by design (info severity), because a token presence check is
     # necessary-not-sufficient: it proves a criterion is NAMED, not that it is genuinely validated.
     # Severity is load-bearing: artifact_core.drift_exit_code exempts ONLY `info`, so `warning` would
@@ -316,7 +316,7 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.spec-criteria-uncovered": RuleSpec(
         "info", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
     ),
-    # IPD mt54wr (backlog sbh1o1): advisory detection of spec line-anchor citations whose cited offset
+    # IPD 47giw-gos49 (backlog 40jig-vit57): advisory detection of spec line-anchor citations whose cited offset
     # resolves to a different heading than the citing prose implies or lands in an invalid position.
     # Advisory by design (`info` severity), for two independent reasons:
     # 1. `artifact_core.drift_exit_code` exempts ONLY `info`, so `warning` would exit nonzero exactly
@@ -326,11 +326,11 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     #    heading than the citing prose implies is strong evidence of rot and not proof of it (a
     #    citation may legitimately name a section while pointing at a line inside a neighbouring one).
     # Claims invariant `""` rather than borrowing an existing `I-*` row: no catalog invariant in spec
-    # `pqsx96` governs citation freshness, and inventing one is out of scope.
+    # `32fex-teh78` governs citation freshness, and inventing one is out of scope.
     "check.spec-anchor-stale": RuleSpec(
         "info", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
     ),
-    # IPD pyuw4v (backlog 7jl2bf): advisory opt-in report of Python comment and docstring citations
+    # IPD 69mur-cin48 (backlog 42xuv-tuy32): advisory opt-in report of Python comment and docstring citations
     # pointing past end of file, at a blank line, or at a punctuation-only line.
     # Advisory by design (`info` severity) because it is a heuristic over prose, and spec
     # `ipd-structure-and-linting` Section 10.2 records that "a gate that false-positives trains
@@ -340,7 +340,7 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.source-offset-stale": RuleSpec(
         "info", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
     ),
-    # IPD 0ykozn (backlog 1zknu7), amended by IPD jm27py: advisory pending-scoped nudge flagging a
+    # IPD 40qad-ked18 (backlog 11kiv-koz61), amended by IPD 42tuz-wuf50: advisory pending-scoped nudge flagging a
     # pending plan whose front-matter bullets cite a resolvable spec id6 while carrying neither a valid
     # `- From-Spec:` link, an explicit "no spec source" sentinel (`none` or `-`), nor an edit of that
     # spec in its `- Scope-Paths:`.
@@ -351,7 +351,7 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.plan-spec-link-missing": RuleSpec(
         "info", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
     ),
-    # IPD wyk11f (backlog mt6j1p): advisory check comparing each clustered plan's filename date
+    # IPD 97wuv-qoh60 (backlog 12hor-boh54): advisory check comparing each clustered plan's filename date
     # against its own `- Date:` metadata.
     #
     # WHY `info` AND NOT `warning`: `docs/cli-output-contract.md` Section 3.2 (Severity Tier
@@ -361,20 +361,20 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     # future change before any true positive was evaluated. `info` ships the rule as an advisory
     # tripwire without changing any exit code today.
     #
-    # Invariant is `""`: no catalog invariant in spec `pqsx96` covers agreement between a filename
+    # Invariant is `""`: no catalog invariant in spec `32fex-teh78` covers agreement between a filename
     # date and its own front-matter `- Date:` (I-09 is filename grammar shape; I-16/I-17 are setid
     # semantics and length), and inventing one is out of scope (precedent: `check.lifecycle-placement-conflict`).
     "check.plan-date-filename-mismatch": RuleSpec(
         "info", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
     ),
-    # planstale 6h8j1r (backlog mlc6mj): a pending plan whose literal Scope-Paths entry under
+    # planstale 24pey-dox93 (backlog 64dug-gaz91): a pending plan whose literal Scope-Paths entry under
     # .aw/records/ no longer exists at its declared path. Pure predicate reports three classifications:
     # moved-terminal (artifact moved to a retired status/path), moved (artifact moved to a non-retired
     # path), and vanished (artifact cannot be found). Registered `error` because a stale target makes
     # the plan unexecutable as written for moved-terminal and vanished, and because the registered
     # tier is the fail-closed default if an unclassified finding ever escapes the evaluator.
-    # Evaluator check_scope_path_target_stale stamps `info` for plain `moved` (IPD guti33, backlog
-    # 9xap30), so the severity split matches the runner's action split (moved-terminal and vanished
+    # Evaluator check_scope_path_target_stale stamps `info` for plain `moved` (IPD 86qoc-red37, backlog
+    # 78rex-pav21), so the severity split matches the runner's action split (moved-terminal and vanished
     # stop the work and stay `error`, while plain `moved` does not stop the work and is `info`),
     # while the reporting split deliberately does not.
     #
@@ -384,7 +384,7 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     # advisory nudge in this registry `info` (for example `check.ipd-draft-ready-to-review`): `info`
     # is the ONLY non-failing severity, so any other tier would exit 1 on a tree that is not broken.
     #
-    # Invariant is `""`: no catalog invariant in spec pqsx96 covers scope-target freshness, and
+    # Invariant is `""`: no catalog invariant in spec 32fex-teh78 covers scope-target freshness, and
     # inventing one is out of scope.
     #
     # THE RULE REPORTS ALL THREE CLASSIFICATIONS, including plain `moved`, and its detail must name
@@ -395,7 +395,7 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.scope-path-target-stale": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
     ),
-    # IPD h65phz (backlog 089bq4): a spec citing a `tests/test_*.py` path that does not exist on disk.
+    # IPD 96ves-yur18 (backlog 87sas-tij30): a spec citing a `tests/test_*.py` path that does not exist on disk.
     # Scoped to SPECS (contract claims a reader relies on) and specifically to the normative body: the
     # plans tree and the `## Workflow history` section of a spec are deliberately excluded because
     # executed plans and dated history notes are historical records whose citations were true when
@@ -404,7 +404,7 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.test-citation-dangling": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
     ),
-    # IPD ml7b9e (backlog j7daih): a shipped non-test source file citing a `tests/test_*.py` path that
+    # IPD 29gud-xik14 (backlog 53guh-cic86): a shipped non-test source file citing a `tests/test_*.py` path that
     # does not exist on disk. Scoped to shipped non-test source (`agent_workflows/`, `tools/`).
     # Severity is `info` (advisory) because the measured live baseline would start the rule red, which
     # the backlog item explicitly sequences after cleanup; `artifact_core.drift_exit_code` ignores `info`
@@ -413,7 +413,7 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.source-test-citation-dangling": RuleSpec(
         "info", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
     ),
-    # setidhard Order bwgyum (spec 4w7d6s G3/G5): the FORWARD half of the graduation link - a source
+    # setidhard Order 39rez-moq17 (spec 77sin-div76 G3/G5): the FORWARD half of the graduation link - a source
     # (backlog item or spec) whose `- Graduated-To:` names a plan Set that does not exist. Same severity
     # (`error`), same assurance class, and the SAME invariant I-07 as its `From-Backlog` back-link twin
     # above, for the reason the `From-Spec` twin claims it too: a graduation link is the carrier of a
@@ -451,25 +451,25 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.orphaned-live-blocker": RuleSpec(
         "warning", ASSURANCE_REPOSITORY, DET_HEURISTIC, "I-07"
     ),
-    # isnqja E-03: advisory for graduated backlog items whose carriers are all terminal.
+    # 72tew-sox53 E-03: advisory for graduated backlog items whose carriers are all terminal.
     "check.graduated-item-closable": RuleSpec(
         "info", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-07"
     ),
-    # nobugship rgaasb E-02 / gatekinds kxawm4: a LIVE item in the repository's gating set (default
+    # nobugship 11cij-qiv81 E-02 / gatekinds 43sig-guc84: a LIVE item in the repository's gating set (default
     # `bug`) carrying NO `- Blocks-Release:`. The enforcement half of the maintainer's standing rule
-    # "we don't ship known bugs", written down by sibling plan `zqs0px` in AGENTS.md ("Every live bug
-    # gates the next release") and defaulted at creation by sibling `di08i9`. This rule is what makes
+    # "we don't ship known bugs", written down by sibling plan `18qov-pac72` in AGENTS.md ("Every live bug
+    # gates the next release") and defaulted at creation by sibling `46qeb-guw92`. This rule is what makes
     # the policy self-maintaining: documentation and a creation default both leave the HAND-AUTHORED
     # route open, which is measurably how the violations accumulated unnoticed.
     #
     # `error`, matching its four I-07 siblings above, NOT a staged `warning` with a promise to tighten
     # later: a rule left permanently at `warning` is a recorded failure mode in this repository
-    # (`rnkqrc` E-05). Behaviorally `warning` would fail an exit code anyway
+    # (`77fuj-dij49` E-05). Behaviorally `warning` would fail an exit code anyway
     # (`artifact_core.drift_exit_code` exempts only `info`), so the distinction would buy nothing but
     # a weaker stated contract.
     #
     # I-07 IS THE RIGHT HOME AND THE FIT WAS VERIFIED, NOT ASSUMED: read at
-    # `.aw/records/specs/to-review/20260828-pqsx96-01-pqsx96-agent-adherence-invariant-catalog.spec.md` Section 3 ("Invariant catalog"),
+    # `.aw/records/specs/to-review/20260828-agentadhere0-01-32fex-teh78-agent-adherence-invariant-catalog.spec.md` Section 3 ("Invariant catalog"),
     # I-07 is "Release-gate preservation", assurance class "Repository invariant", and its control
     # column already names `evaluate_blocking_close` plus `check.blocking-item-closed-without-gate`,
     # `check.from-backlog-gate-mismatch` and `check.orphaned-live-blocker`.
@@ -488,8 +488,8 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.live-bug-ungated": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-07"
     ),
-    # revgate Order 01 (15zvu6) E-06: a `.review.md` whose `Subject-Id:` resolves to no artifact of
-    # its declared `Subject-Type:` (revsweep `eyh1fu` made that resolution type-directed; it was
+    # revgate Order 01 (57mir-sis78) E-06: a `.review.md` whose `Subject-Id:` resolves to no artifact of
+    # its declared `Subject-Type:` (revsweep `63dan-juy45` made that resolution type-directed; it was
     # plans-only before). Same
     # SHAPE as the `*-dangling` rules above (an unresolvable cross-tree reference), but deliberately
     # `warning`, NOT `error` like its neighbours: a review left behind by a superseded or deleted
@@ -500,7 +500,7 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.review-dangling": RuleSpec(
         "warning", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-07"
     ),
-    # rulingcarrier jge900 E-03: a Gate-Kind: decision ref that names no heading in DECISIONS.md.
+    # rulingcarrier 35xes-xeh76 E-03: a Gate-Kind: decision ref that names no heading in DECISIONS.md.
     # Structural twin of `check.review-dangling` (an unresolvable cross-tree reference, swept whole-tree,
     # registered `warning`), and follows its precedent: warning severity buys that NO LIFECYCLE GATE
     # consumes the finding; info was rejected because artifact_core.drift_exit_code exempts only info
@@ -509,7 +509,7 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.decision-ref-dangling": RuleSpec(
         "warning", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-07"
     ),
-    # gateresolve jdaozp E-02: a Gate-Kind: artifact or todo ref that resolves to neither an in-repo path
+    # gateresolve 43qoz-poy43 E-02: a Gate-Kind: artifact or todo ref that resolves to neither an in-repo path
     # nor an id6 in the artifact inventory. Registered `error` with invariant I-07, matching the shipped
     # `check.from-backlog-dangling` and `check.from-spec-dangling` dangling-family tier (an unresolvable
     # identity reference).
@@ -523,7 +523,7 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.gate-ref-dangling": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-07"
     ),
-    # gateresolve jdaozp E-03: a Gate-Ref whose target resolves in the artifact inventory but whose
+    # gateresolve 43qoz-poy43 E-03: a Gate-Ref whose target resolves in the artifact inventory but whose
     # attention_contract.class_of is `done` or `parked`. Registered `warning` with invariant I-07.
     # Severity rationale: a discharged gate indicates a record needing human disposition (unblock, repoint,
     # or close) rather than a malformed record; warning still drives a nonzero check exit because
@@ -533,7 +533,7 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.gate-ref-discharged": RuleSpec(
         "warning", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-07"
     ),
-    # revsweep 5slbpi E-04: a spec CURRENTLY at `- Status: reviewed` with no conforming review record
+    # revsweep 27xuw-yag50 E-04: a spec CURRENTLY at `- Status: reviewed` with no conforming review record
     # naming it. `error`, NOT the advisory severity its `check.review-dangling` neighbour directly
     # above carries, and the difference is deliberate rather than inherited: a stale review is untidy
     # leftover data nothing downstream reads, whereas a spec claiming `reviewed` with no review is a
@@ -546,7 +546,7 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.spec-review-unattested": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-03"
     ),
-    # revgate Order 02 (plqjt7) E-01: an unfixed finding at or above the configured severity
+    # revgate Order 02 (12qof-dog93) E-01: an unfixed finding at or above the configured severity
     # threshold that was never escalated into a `Blocking: yes` open question. UNLIKE
     # `check.review-dangling` above (advisory, an untidy leftover), this one is an `error`: an unfixed
     # High/Blocker that gates nothing is the exact hole this Set exists to close, so it must set an
@@ -555,16 +555,16 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     # plan's parsed open questions. No inference, hence DET_DETERMINISTIC.
     #
     # Invariant: `""`. Deliberate, with a reason rather than an omission. The Phase-0 catalog (spec
-    # pqsx96) invariants used above cover naming (I-09), lifecycle-status authority (I-03), release
+    # 32fex-teh78) invariants used above cover naming (I-09), lifecycle-status authority (I-03), release
     # gates (I-07), declared scope (I-01), dependency statements (I-08), and authoring nudges (I-12).
     # None of them is about REVIEW findings: the review tier did not exist as machine-readable data
-    # until 15zvu6, so the catalog has no invariant for it yet. Claiming a neighbouring id would be a
+    # until 57mir-sis78, so the catalog has no invariant for it yet. Claiming a neighbouring id would be a
     # false trace. `check.priority-invalid` above sets the precedent for a legitimately uncatalogued
     # rule id.
     "check.review-finding-unescalated": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
     ),
-    # revgate Order 04 (c621h9) E-07: a self-resolved review decision marked IRREVERSIBLE that was
+    # revgate Order 04 (68sif-zek41) E-07: a self-resolved review decision marked IRREVERSIBLE that was
     # never surfaced (no `Blocking: yes` open question, no note that the maintainer was told), or a
     # decision row with no `Reversible` judgement at all.
     #
@@ -592,7 +592,7 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     # plan's parsed open questions. No inference, hence DET_DETERMINISTIC.
     #
     # Invariant `""`, deliberate and for the same reason the Order 02 rule states: the Phase-0 catalog
-    # (spec pqsx96) covers naming (I-09), lifecycle-status authority (I-03), release gates (I-07),
+    # (spec 32fex-teh78) covers naming (I-09), lifecycle-status authority (I-03), release gates (I-07),
     # declared scope (I-01), dependency statements (I-08), and authoring nudges (I-12). None is about
     # REVIEW-TIME DECISIONS, which did not exist as machine-readable data until this Set. Claiming a
     # neighbouring id would be a false trace.
@@ -615,7 +615,7 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.ipd-dependency-unresolved": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-08"
     ),
-    # revgate Order 03 (7nkcgp) E-03: an `executed:<id6>` edge whose target RESOLVES FINE but carries
+    # revgate Order 03 (98det-qay16) E-03: an `executed:<id6>` edge whose target RESOLVES FINE but carries
     # recorded unresolved gating findings, so it must not satisfy the edge.
     #
     # WHY A NEW ID RATHER THAN REUSING ONE. Reuse was evaluated and REJECTED on evidence. `_resolve_edge`
@@ -635,20 +635,20 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.ipd-missing-dependency-statement": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-08"
     ),
-    # Recognized-but-optional Priority enum on a plan's own metadata (xprio 1b45el). An out-of-vocab
+    # Recognized-but-optional Priority enum on a plan's own metadata (xprio 11het-haw85). An out-of-vocab
     # `- Priority:` value is an error; an absent Priority is silent (optional). The shared vocab is
     # backlog.PRIORITIES (not forked). This is a plain metadata-enum check (precedent: backlog's own
     # priority-invalid guard), NOT a cross-tree dangling/reference check.
     "check.priority-invalid": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
     ),
-    # planprio lkexaw E-04: Priority required at the ready-to-execute gate.
+    # planprio 17mox-xoc89 E-04: Priority required at the ready-to-execute gate.
     # Staged severity is warning (which drives a nonzero exit per drift_exit_code), end state error.
     # Invariant is "" because no catalog invariant (I-01..I-16) covers triage metadata.
     "check.ipd-priority-required": RuleSpec(
         "warning", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
     ),
-    # Recognized-but-optional Work-Kind enum on a plan's own metadata (wkindname ng2blv). Same class
+    # Recognized-but-optional Work-Kind enum on a plan's own metadata (wkindname 78dur-sej19). Same class
     # as its Priority sibling above: an out-of-vocab `- Work-Kind:` value is an error; an ABSENT
     # Work-Kind is silent (optional), which is what keeps the existing corpus from being mass-failed.
     # The shared vocab is backlog.KINDS (not forked). NOTE this rule covers PLANS (and specs report
@@ -658,7 +658,7 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.work-kind-invalid": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
     ),
-    # planprio lkexaw E-04: Work-Kind required at the ready-to-execute gate.
+    # planprio 17mox-xoc89 E-04: Work-Kind required at the ready-to-execute gate.
     # Staged severity is warning (which drives a nonzero exit per drift_exit_code), end state error.
     # Invariant is "" because no catalog invariant (I-01..I-16) covers triage metadata.
     "check.ipd-work-kind-required": RuleSpec(
@@ -672,7 +672,7 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.ipd-review-may-be-stale": RuleSpec(
         "info", ASSURANCE_GUIDANCE, DET_DETERMINISTIC, ""
     ),
-    # lintreach Order 01 (`k9awrq`) E-02: the UMBRELLA code under which the whole `IPD-*` lint family
+    # lintreach Order 01 (`54vor-paz95`) E-02: the UMBRELLA code under which the whole `IPD-*` lint family
     # becomes reachable from the repo-wide sweep. Before this, `check_engine` called `ipd_lint.parse`
     # in three places but NEVER `lint_file`, so every `IPD-*` diagnostic was invisible to `aw check`
     # and to CI: a defect `aw ipd lint` REFUSES could be committed and would sit in the tree until
@@ -686,7 +686,7 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     # underlying `IPD-*` code and message travel in the finding's DETAIL, and the `recovery` command is
     # the per-file verb that prints all of them, so nothing an operator needs is lost.
     #
-    # `info`, AND THAT IS A MEASUREMENT, NOT THE PLAN'S LITERAL WORD (DECISION 02-k9awrq-D1). The plan
+    # `info`, AND THAT IS A MEASUREMENT, NOT THE PLAN'S LITERAL WORD (DECISION 02-54vor-paz95-D1). The plan
     # says "advisory" and spells it `warning`, while its own F-14 records that `warning` DOES drive a
     # nonzero findings exit, and its V-02 requires the severity be proven by MEASURING the exit code
     # rather than by choosing a word. Driving `artifact_core.drift_exit_code` directly: `error` -> 1,
@@ -715,7 +715,7 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.ipd-lint-diagnostic": RuleSpec(
         "info", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-05"
     ),
-    # IPD sk7ggr E-06: a per-type `aw check <type>` does NOT run the cross-tree collision scan, so a
+    # IPD 33tem-rom28 E-06: a per-type `aw check <type>` does NOT run the cross-tree collision scan, so a
     # clean per-type report must not be read as "collision-clean". This rule SAYS so on exactly those
     # runs. `info` is the whole point: it removes the silence without inventing a failure (a per-type
     # run examining no collisions is correct behavior, not drift), so `drift_exit_code` keeps the run
@@ -723,14 +723,14 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.collisions-not-checked": RuleSpec(
         "info", ASSURANCE_GUIDANCE, DET_DETERMINISTIC, "I-09"
     ),
-    # Event-derived lifecycle transition validity (agentadhere Phase 3, IPD wqj1ne E-01; catalog
+    # Event-derived lifecycle transition validity (agentadhere Phase 3, IPD 15joj-tuk98 E-01; catalog
     # I-03). A plan whose inline history event stream contains an invalid/out-of-order/unauthorized
     # transition is flagged. Repository-class + deterministic over the (locally forgeable) events.
     "check.lifecycle-transition-invalid": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-03"
     ),
-    # Event-derived lifecycle transition coverage companion (IPD 5xq2ng E-01, spec 4sd62s Section 4.2b).
-    # The lifecycle gate's inputs are DATE-DERIVED, and the UTC history-date ruling (spec 4sd62s 4.2b)
+    # Event-derived lifecycle transition coverage companion (IPD 62joq-pay64 E-01, spec 45xew-rij49 Section 4.2b).
+    # The lifecycle gate's inputs are DATE-DERIVED, and the UTC history-date ruling (spec 45xew-rij49 4.2b)
     # removes the date variation it depends on, causing groups to be treated as unordered and skipping
     # transitions. A gate that validates nothing is otherwise indistinguishable in output from a gate
     # that found nothing wrong. Advisory only (`info`), so `artifact_core.drift_exit_code` exempts it
@@ -738,27 +738,27 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.lifecycle-transition-unvalidated": RuleSpec(
         "info", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-03"
     ),
-    # Declared-file-scope drift (agentadhere Phase 3, IPD wqj1ne E-02; catalog I-01). A plan with a
+    # Declared-file-scope drift (agentadhere Phase 3, IPD 15joj-tuk98 E-02; catalog I-01). A plan with a
     # LIVE begin receipt whose changed paths since the frozen base fall outside its Scope-Paths. LIVE
     # excludes a receipt whose plan is in a terminal lifecycle dir or whose base is unreachable from
-    # HEAD (IPD rygds7; see `_receipt_is_live`).
+    # HEAD (IPD 85rer-biz97; see `_receipt_is_live`).
     "check.scope-drift": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-01"
     ),
-    # Declared-file-scope unauditable advisory (fkmjoy, IPD iqtt8d E-04). An in-flight execution
+    # Declared-file-scope unauditable advisory (92nox-tiz73, IPD 75vic-kot72 E-04). An in-flight execution
     # whose isolated lane holds work but does not descend from the receipt base. Advisory only (`info`),
     # so `artifact_core.drift_exit_code` exempts it and cannot fail a gate.
     "check.scope-not-audited": RuleSpec(
         "info", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-01"
     ),
-    # Pre-push authorization feedback (agentadhere Phase 4, IPD diundn E-02; catalog I-02). This is
+    # Pre-push authorization feedback (agentadhere Phase 4, IPD 26xoc-nix32 E-02; catalog I-02). This is
     # an AUTHORITY invariant: a LOCAL pre-push hook can only give feedback, NEVER enforce it (the
     # authoritative boundary is a protected branch / required CI / brokered credential). The
     # assurance class is `authority` precisely to make that honest limit explicit in the finding.
     "check.push-unauthorized": RuleSpec(
         "error", ASSURANCE_AUTHORITY, DET_HEURISTIC, "I-02"
     ),
-    # wslayout Order 05 (30jug9), spec kw5y2s Section 6.2: the emitted machine-readable layout
+    # wslayout Order 05 (97hag-wup16), spec 69pev-qin86 Section 6.2: the emitted machine-readable layout
     # document is ABSENT from, or STALE relative to, an INSTALLED workspace.
     #
     # WHY THIS RULE EXISTS AT ALL, since the reason decides its severity. Spec Section 2.3 rules the
@@ -776,14 +776,14 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     # NEITHER RULE FIRES WITHOUT THE INSTALL MARKER (`.aw/system/VERSION`). A repo that has simply
     # never been installed has nothing to be missing or stale, and because the emitted files are
     # gitignored, EVERY fresh clone is in that state; keying on the marker is what keeps `aw check`
-    # from failing on a fresh clone by design (30jug9 E-02, DECISION 05-30jug9-D1).
+    # from failing on a fresh clone by design (97hag-wup16 E-02, DECISION 05-97hag-wup16-D1).
     "check.system-layout-missing": RuleSpec(
         "warning", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
     ),
     "check.system-layout-drift": RuleSpec(
         "warning", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
     ),
-    # modelvocab Order 01 (t38a4o) E-07: an unrecognized research model facet/key.
+    # modelvocab Order 01 (59gar-sov59) E-07: an unrecognized research model facet/key.
     # Registered at `info` severity so `aw research index --check` and `aw check research`
     # report the token as advisory drift without failing the gate (F-6, F-21).
     "unrecognized-model": RuleSpec("info", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""),
@@ -793,7 +793,7 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.research-unrecognized-model": RuleSpec(
         "info", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
     ),
-    # durablecapture Order 01 (`rnkqrc`) E-04: an IPD records an outstanding obligation (a
+    # durablecapture Order 01 (`77fuj-dij49`) E-04: an IPD records an outstanding obligation (a
     # `## Deferred / out of scope` row, or an `open`/`deferred` question) that names NO durable
     # carrier, so reaching `executed` would delete it from every attention view.
     #
@@ -819,20 +819,20 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.ipd-uncarried-obligation": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-07"
     ),
-    # carrierwarn Order 01 (`cnzrxb`) E-01: an IPD records an outstanding obligation that names
+    # carrierwarn Order 01 (`21xoz-nij91`) E-01: an IPD records an outstanding obligation that names
     # a carrier that is FINISHED (executed or done) but not yet verified with Carrier-Evidence.
     #
-    # `info`, THE ONLY NON-FAILING SEVERITY (OQ-01, F-5, DECISION 07-rnkqrc-D2). `drift_exit_code`
+    # `info`, THE ONLY NON-FAILING SEVERITY (OQ-01, F-5, DECISION 07-77fuj-dij49-D2). `drift_exit_code`
     # exempts ONLY `info`, so `info` is required so `aw check plans` and CI do not go red on a finished
     # owner. The compensating control is the agent verification turn in a run, not CI failure.
     "check.ipd-carrier-finished-unverified": RuleSpec(
         "info", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-07"
     ),
-    # carriergate Order 01 (`rpw4sb`) E-01: a carried open question whose plan declares no dependency
+    # carriergate Order 01 (`25tox-bit72`) E-01: a carried open question whose plan declares no dependency
     # edge on that carrier. The population is visible and re-derivable from the shipped tooling rather
     # than by hand-written script, without pre-empting the maintainer's enforcement decision (OQ-01).
     #
-    # `info`, AND THIS IS SELECTED BY THE BACKLOG ITEM'S OWN STATED GOAL, NOT AGAINST IT. Backlog hc6n7r
+    # `info`, AND THIS IS SELECTED BY THE BACKLOG ITEM'S OWN STATED GOAL, NOT AGAINST IT. Backlog 47jut-vin96
     # asks for a tier that will not "turn `aw check` red for authors who did nothing wrong" and concludes
     # `warning`. That conclusion is falsified on evidence: `artifact_core.drift_exit_code` returns 1 for
     # every severity except `info` (error -> 1, warning -> 1, info -> 0; docs/cli-output-contract.md
@@ -852,7 +852,7 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.ipd-carrier-ungated": RuleSpec(
         "info", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
     ),
-    # findtier Order 02 (`3i6rso`) E-04: a record whose declared `- Id:` or `- Set:` is ABSENT from
+    # findtier Order 02 (`35gic-teh45`) E-04: a record whose declared `- Id:` or `- Set:` is ABSENT from
     # its own filename. This is the EXCEPTION SET that forces `aw find`'s content fallback, and the
     # rule exists so the set is COUNTABLE (and provably not growing) rather than invisible.
     #
@@ -881,7 +881,7 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.identity-absent-from-name": RuleSpec(
         "warning", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-09"
     ),
-    # idcapture Order 01 (`76w6mq`) E-05: a metadata-shaped `- Id: <id6>` line found OUTSIDE a
+    # idcapture Order 01 (`66vip-yit47`) E-05: a metadata-shaped `- Id: <id6>` line found OUTSIDE a
     # record's METADATA REGION. The companion to bounding the identity readers to that region
     # (`artifact_meta.metadata_region`): bounding STOPS the false claim, and this rule SURFACES the
     # ambiguity instead of swallowing it silently (maintainer ruling 2026-09-05, "fix AND warn").
@@ -892,7 +892,7 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     # the gate exactly as `error` does. Verified by driving `artifact_core.drift_exit_code` with each
     # value: `error` -> 1, `warning` -> 1, `info` -> 0, empty -> 1 (`artifact_core.py`, whose
     # docstring states only `info` is advisory). So registering `warning` would make `aw check` exit
-    # nonzero on documents whose content is CORRECT, which is the failure mode backlog `gjadwm`
+    # nonzero on documents whose content is CORRECT, which is the failure mode backlog `68yig-zar56`
     # records as training agents to bypass a gate. The two shipped precedents for this exact
     # detect-and-nudge purpose are `check.ipd-draft-ready-to-review` and
     # `check.ipd-carrier-finished-unverified`, both `info`. Registration is NOT optional bookkeeping
@@ -912,7 +912,7 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.id6-outside-metadata-region": RuleSpec(
         "info", ASSURANCE_GUIDANCE, DET_DETERMINISTIC, "I-09"
     ),
-    # Prompts content rules (plan dx0u4s; catalog I-09 / I-03).
+    # Prompts content rules (plan 68cub-siw37; catalog I-09 / I-03).
     "check.prompt-metadata-missing": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-09"
     ),
@@ -922,7 +922,7 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.prompt-status-mismatch": RuleSpec(
         "warning", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-03"
     ),
-    # sevreg Order 01 (qgpanb) E-02: lane integration drift rules (attention.lane-stranded and
+    # sevreg Order 01 (95xec-tik61) E-02: lane integration drift rules (attention.lane-stranded and
     # attention.lane-superseded).
     #
     # These values MIRROR what attention.lane_drift_severity already stamps, so registration changes
@@ -942,7 +942,7 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     # authority for a lane and the registry entry is a DECLARATION that matches it rather than a
     # second source of truth.
     #
-    # Invariant `""` for both: the invariant catalog in spec pqsx96 has no invariant covering lane
+    # Invariant `""` for both: the invariant catalog in spec 32fex-teh78 has no invariant covering lane
     # integration (I-14 is authorship attribution in a shared worktree, not lane landing), and
     # inventing a catalog row is out of scope.
     "attention.lane-stranded": RuleSpec(
@@ -951,7 +951,7 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "attention.lane-superseded": RuleSpec(
         "info", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
     ),
-    # IPD ynhst5 E-04: bounded, single-line, control-char-free descriptive fields across specs,
+    # IPD 71duq-cev18 E-04: bounded, single-line, control-char-free descriptive fields across specs,
     # releases, and gates (spec attention-registry-and-cross-tree-status Section 8.8, F10).
     #
     # Severity `error` is chosen because violations of Section 8.8 are stable named `--check` failures
@@ -969,7 +969,7 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     # rule. An unregistered rule falls through to the default SILENTLY: nothing reports that its
     # severity was inherited rather than chosen, which is why the choice is written down here.
     #
-    # Invariant is `""`: the Phase-0 catalog in spec pqsx96 has no invariant covering output-safety or
+    # Invariant is `""`: the Phase-0 catalog in spec 32fex-teh78 has no invariant covering output-safety or
     # descriptive field integrity, and inventing one would be a false trace. Precedent: the
     # `check.system-layout-*` entries with their own empty invariants.
     #
@@ -978,7 +978,7 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "attention.unsafe-field": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
     ),
-    # sevreg Order 01 (qgpanb) E-03: dangling citation rule in research and plans indices.
+    # sevreg Order 01 (95xec-tik61) E-03: dangling citation rule in research and plans indices.
     #
     # Registered `info`, because the corpus analysis (F-04) measured that 19 of its 23 distinct
     # dangling ids are documentation placeholders (`aaaaaa`, `bbbbbb`, `ccc333`, `def456`, `a1b2c3`)
@@ -994,10 +994,10 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     # would leave the gate red while stating a weaker contract, which the registry already records
     # as a failure mode for `warning` on an advisory rule.
     #
-    # Invariant is `""`: no catalog invariant in spec pqsx96 covers citation integrity (I-09 is
+    # Invariant is `""`: no catalog invariant in spec 32fex-teh78 covers citation integrity (I-09 is
     # filename grammar).
     "dangling-citation": RuleSpec("info", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""),
-    # sevreg Order 01 (qgpanb) E-03: adopted research doc with no declared consumer.
+    # sevreg Order 01 (95xec-tik61) E-03: adopted research doc with no declared consumer.
     #
     # Registered `info`, because 17 of the 35 live findings are in `archive/202607/`, representing
     # deep-shelved historical records that predate the metadata convention and will not be retrofitted
@@ -1011,12 +1011,12 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     # would leave the gate red while stating a weaker contract, which the registry already records
     # as a failure mode for `warning` on an advisory rule.
     #
-    # Invariant is `""`: no catalog invariant in spec pqsx96 covers adopted document consumer
+    # Invariant is `""`: no catalog invariant in spec 32fex-teh78 covers adopted document consumer
     # declarations.
     "adopted-without-consumer": RuleSpec(
         "info", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
     ),
-    # sevreg Order 01 (qgpanb) E-03: active/todo research doc whose set is synthesized or cited by executed.
+    # sevreg Order 01 (95xec-tik61) E-03: active/todo research doc whose set is synthesized or cited by executed.
     #
     # Registered `info`, because it names a HOUSEKEEPING state ("promote this doc"), which is an
     # authoring nudge and workflow suggestion across 18 live findings, rather than a contract violation.
@@ -1029,19 +1029,19 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     # would leave the gate red while stating a weaker contract, which the registry already records
     # as a failure mode for `warning` on an advisory rule.
     #
-    # Invariant is `""`: no catalog invariant in spec pqsx96 covers research promotion hot-state
+    # Invariant is `""`: no catalog invariant in spec 32fex-teh78 covers research promotion hot-state
     # (I-07 is release-gate preservation).
     "stale-state-to-promote": RuleSpec(
         "info", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
     ),
-    # zdsf35 Order 02 (ucwlwt) E-03: status-versus-tier mismatch in research docs.
+    # 68muj-xix73 Order 02 (16yad-pih35) E-03: status-versus-tier mismatch in research docs.
     # Registered at `warning` severity because artifact_core.drift_exit_code exempts ONLY `info`,
     # so `warning` fails the gate as required for a drift rule, while `error` would overstate a
     # defect that is a chore (readers key on frontmatter status and no answer is wrong).
     # The nearest precedent is check.system-layout-drift, also `warning`, also a real-but-non-answer-corrupting
     # inconsistency. An unregistered id falls through to `_DEFAULT_RULESPEC` at `error`, so
     # registration here is a deliberate downgrade and not bookkeeping.
-    # Invariant is `""`: no catalog invariant in spec pqsx96 covers research layout tiering.
+    # Invariant is `""`: no catalog invariant in spec 32fex-teh78 covers research layout tiering.
     "status-tier-mismatch": RuleSpec(
         "warning", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
     ),
@@ -1054,17 +1054,17 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "status-versus-tier": RuleSpec(
         "warning", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
     ),
-    # IPD 7ohskw (backlog 9rl7cm) E-04: three backlog item validation rules.
+    # IPD 58puw-diq85 (backlog 53paq-cez71) E-04: three backlog item validation rules.
     # Registered `error` because each is a contract violation of the backlog item format published in
     # .aw/records/backlog/README.md. `error` is not a free choice dressed as one:
     # artifact_core.drift_exit_code exempts ONLY `info`, so `warning` would fail the exit code identically
-    # while stating a weaker contract (rnkqrc E-05). All four are deterministic line-shape checks over
+    # while stating a weaker contract (77fuj-dij49 E-05). All four are deterministic line-shape checks over
     # the file's own bytes with no inference (ASSURANCE_REPOSITORY, DET_DETERMINISTIC).
-    # Invariant is `""`: the catalog in spec pqsx96 has no invariant for record-metadata well-formedness
+    # Invariant is `""`: the catalog in spec 32fex-teh78 has no invariant for record-metadata well-formedness
     # (I-09 is filename grammar, I-03 is lifecycle-status authority, I-07 is release-gate preservation),
     # and inventing one is out of scope.
     # Rule ids avoid the substrings `graduation` and `duplicate` (tests/test_check_engine_spec_criteria.py).
-    # Repeated metadata bullet rules cover both backlog items and specs (IPD 7ohskw and 1znlxy).
+    # Repeated metadata bullet rules cover both backlog items and specs (IPD 58puw-diq85 and 56riz-wih91).
     "backlog.metadata-bullet-repeated": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
     ),
@@ -1077,46 +1077,46 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "backlog.gate-descriptive-unsafe": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
     ),
-    # writestd Order 03 (k2x0yl): em and en dashes in authored prose (spec ecmw83 R-07).
+    # writestd Order 03 (12ruw-yiv58): em and en dashes in authored prose (spec 26suj-qic41 R-07).
     "spec.prose-dash": RuleSpec("info", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""),
     "backlog.prose-dash": RuleSpec("info", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""),
-    # Repeated frontmatter key rule covers research docs in YAML dialect (Set jnpl08 / IPD 7d4bgs).
+    # Repeated frontmatter key rule covers research docs in YAML dialect (Set 10buq-qoz45 / IPD 73wat-zaz36).
     # Registered `error` to match sibling bullet rules (backlog.metadata-bullet-repeated and
     # spec.metadata-bullet-repeated); `error` is not a free choice dressed as one:
     # artifact_core.drift_exit_code exempts ONLY `info`, so `warning` would fail the gate
     # identically while stating a weaker contract. The sibling bullet-dialect rule is registered `error`,
     # so any other tier here would make one defect class gate differently in two trees.
     # Deterministic line-shape check over the file's own bytes with no inference (ASSURANCE_REPOSITORY,
-    # DET_DETERMINISTIC). Invariant is `""`: the catalog in spec pqsx96 has no invariant for
+    # DET_DETERMINISTIC). Invariant is `""`: the catalog in spec 32fex-teh78 has no invariant for
     # record-metadata well-formedness (I-09 is filename grammar, I-03 is lifecycle-status authority,
     # I-07 is release-gate preservation), and inventing one is out of scope.
     # Rule id uses `-repeated` and avoids `duplicate`, `graduation`, and `summary-unsafe`.
     "research.frontmatter-key-repeated": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
     ),
-    # rescomp Order 01 (mtdxiu E-03): orphaned companion directory under research root.
+    # rescomp Order 01 (33juw-zon88 E-03): orphaned companion directory under research root.
     # Registered `warning` severity (so --check fails on it), repository assurance, deterministic.
     "check.research-companion-orphaned": RuleSpec(
         "warning", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
     ),
-    # gradcover Order 03 (qs00nc E-06, spec 25kzda 2.5d): review-readiness check over
+    # gradcover Order 03 (24fod-sut42 E-06, spec 76hik-sih74 2.5d): review-readiness check over
     # pending orchestrators heading for review/approval (`to-review`, `reviewed`, `approved`,
     # `auto-approved`). Registered `error` severity, repository assurance, deterministic.
     "check.orchestrator-not-review-ready": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
     ),
-    # gradcover Order 10 (sbiv1j E-04, spec 77tr3o R-13): graduation completeness check over
+    # gradcover Order 10 (61faj-cof29 E-04, spec 95mon-hep29 R-13): graduation completeness check over
     # graduated backlog items and implementing specs. Registered error severity, repository
     # assurance, deterministic.
     "check.graduation-incomplete": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
     ),
-    # instbugs Order 07 (ka0g86 E-04): doctor diagnostic for backticked path references in
+    # instbugs Order 07 (25buy-sen69 E-04): doctor diagnostic for backticked path references in
     # installed agent docs pointing to nonexistent files. Advisory info severity.
     "doctor.dangling-doc-reference": RuleSpec(
         "info", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
     ),
-    # companion-bugs Order 02 (pbdtss E-02): warning when a companion-mode target repository
+    # companion-bugs Order 02 (55gam-fin80 E-02): warning when a companion-mode target repository
     # contains a stray target-local .aw/records directory, file, or symlink.
     "doctor.companion-stray-target-records": RuleSpec(
         "warning", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
@@ -1197,7 +1197,7 @@ def finding_dict(
 def _finding_rel_path(repo_root: Path, path: Path | str) -> str:
     """Render ONE path as repo-relative POSIX text for interpolation into finding prose.
 
-    Delegates to :func:`agent_workflows.artifact_core.repo_relative_posix` (IPD amt9fs).
+    Delegates to :func:`agent_workflows.artifact_core.repo_relative_posix` (IPD 44sub-qek13).
 
     This helper exists for the finding fields that :func:`finding_dict` does not relativize
     (``detail``, ``observed``, ``required``, ``recovery``) and for a composite ``location`` that
@@ -1242,7 +1242,7 @@ def _is_record_excluded_dir(path: Path, *bases: Optional[Path]) -> bool:
     return False
 
 
-# The type->facet map is defined ONCE in the naming authority (IPD o6b8l3). check_names only checks
+# The type->facet map is defined ONCE in the naming authority (IPD 48foh-kop83). check_names only checks
 # clustered-facet types, so `comms` (no clustered check today) is intentionally omitted here.
 _TYPE_FACET = {
     t: _naming.TYPE_FACET[t]
@@ -1508,10 +1508,10 @@ def check_names(
         include_untracked=include_untracked,
         include_retired=include_retired,
     ):
-        # Spec id6 cutover (IPD ha55fi E-03): a spec dated at/after the spec_id6 cutover must be
+        # Spec id6 cutover (IPD 88div-fin86 E-03): a spec dated at/after the spec_id6 cutover must be
         # id6-clustered; a pre-cutover spec is grandfathered (legacy HHMM-NN name still conforms).
-        # Prompt id6 cutover (IPD ubac5n E-03): the exact structural twin for prompts.
-        # Walkthrough id6 cutover (IPD nrqo90 E-03): the exact structural twin for walkthroughs.
+        # Prompt id6 cutover (IPD 76pux-ber13 E-03): the exact structural twin for prompts.
+        # Walkthrough id6 cutover (IPD 68bub-ret15 E-03): the exact structural twin for walkthroughs.
         if record_type == "specs":
             require_id6 = _spec_requires_id6(p.name, repo_root=repo_root)
         elif record_type == "prompts":
@@ -1594,7 +1594,7 @@ def _spec_requires_id6(filename: str, repo_root: Optional[Path] = None) -> bool:
 def _prompt_requires_id6(filename: str, repo_root: Optional[Path] = None) -> bool:
     """True iff a prompt filename's leading YYYYMMDD date is at/after the prompt_id6 cutover date.
 
-    IPD `ubac5n` E-03. The EXACT STRUCTURAL TWIN of :func:`_spec_requires_id6`, deliberately, rather
+    IPD `76pux-ber13` E-03. The EXACT STRUCTURAL TWIN of :func:`_spec_requires_id6`, deliberately, rather
     than a second mechanism: resolve `cutovers.prompt_id6` from the repository's own
     `.aw/config/project.json` FIRST, fall back to the module constant, and treat an unparseable
     leading date as PRE-cutover so an unusual legacy shape is not force-failed by the boundary (the
@@ -1623,7 +1623,7 @@ def _prompt_requires_id6(filename: str, repo_root: Optional[Path] = None) -> boo
 def _walkthrough_requires_id6(filename: str, repo_root: Optional[Path] = None) -> bool:
     """True iff a walkthrough filename's leading YYYYMMDD date is at/after the walkthrough_id6 cutover date.
 
-    IPD `nrqo90` E-03. The EXACT STRUCTURAL TWIN of :func:`_prompt_requires_id6` and
+    IPD `68bub-ret15` E-03. The EXACT STRUCTURAL TWIN of :func:`_prompt_requires_id6` and
     :func:`_spec_requires_id6`, deliberately, rather than a second mechanism: resolve
     `cutovers.walkthrough_id6` from the repository's own `.aw/config/project.json` FIRST, fall back
     to the module constant, and treat an unparseable leading date as PRE-cutover so an unusual legacy
@@ -1729,7 +1729,7 @@ def check_content(
         dirs = _type_dirs(repo_root, "plans")
         if dirs and include_retired:
             drift.extend(_pidx.check_drift(repo_root, dirs[0]))
-        # ipddeps ovbnyq (spec 25kzda 2.10): the cross-IPD dependency check is a PLANS-scoped concern
+        # ipddeps 75zec-yag10 (spec 76hik-sih74 2.10): the cross-IPD dependency check is a PLANS-scoped concern
         # (every dependency source is an IPD), so it runs in the plans-type content path - reached by
         # BOTH `aw check plans` and the `aw check all` fan-out, exactly once, never double-reported
         # (deliberately NOT also added to the collisions-only cross-tree sweep).
@@ -1739,7 +1739,7 @@ def check_content(
             )
         except Exception:
             pass
-        # xprio 1b45el E-02: validate the recognized-but-optional `- Priority:` enum on each plan
+        # xprio 11het-haw85 E-02: validate the recognized-but-optional `- Priority:` enum on each plan
         # against the shared backlog.PRIORITIES (out-of-vocab -> error; absent -> silent). Runs in the
         # plans-type content path so BOTH `aw check plans` and `aw check all` surface it exactly once.
         try:
@@ -1752,7 +1752,7 @@ def check_content(
             )
         except Exception:
             pass
-        # wkindname ng2blv E-05: validate the recognized-but-optional `- Work-Kind:` enum on each plan
+        # wkindname 78dur-sej19 E-05: validate the recognized-but-optional `- Work-Kind:` enum on each plan
         # against the shared backlog.KINDS (out-of-vocab -> error; absent -> silent). Same placement
         # and shape as the Priority sibling above, so both surface exactly once per check run.
         try:
@@ -1765,7 +1765,7 @@ def check_content(
             )
         except Exception:
             pass
-        # datefname wyk11f E-02: validate that each clustered plan's filename date matches its own
+        # datefname 97wuv-qoh60 E-02: validate that each clustered plan's filename date matches its own
         # `- Date:` metadata. Advisory (info), reached by BOTH `aw check plans` and `aw check all`.
         try:
             drift.extend(
@@ -1777,7 +1777,7 @@ def check_content(
             )
         except Exception:
             pass
-        # planprio lkexaw E-04: enforce Priority and Work-Kind at the ready-to-execute gate.
+        # planprio 17mox-xoc89 E-04: enforce Priority and Work-Kind at the ready-to-execute gate.
         try:
             drift.extend(
                 check_plan_priority_required(
@@ -1788,7 +1788,7 @@ def check_content(
             )
         except Exception:
             pass
-        # agentadhere Phase 1 (IPD uisjns E-03; catalog invariant I-12): nudge a finished draft to
+        # agentadhere Phase 1 (IPD 80raw-xed61 E-03; catalog invariant I-12): nudge a finished draft to
         # advance to `to-review`. Detect-and-nudge only (never auto-flips status).
         try:
             drift.extend(
@@ -1796,7 +1796,7 @@ def check_content(
             )
         except Exception:
             pass
-        # rereview Order 02 (ygngc2 E-02): flag a reviewed or approved plan whose review may be stale.
+        # rereview Order 02 (45hes-hab67 E-02): flag a reviewed or approved plan whose review may be stale.
         # Advisory only (info severity).
         try:
             drift.extend(
@@ -1804,7 +1804,7 @@ def check_content(
             )
         except Exception:
             pass
-        # revgate Order 02 (plqjt7 E-01): an unfixed review finding at or above the configured
+        # revgate Order 02 (12qof-dog93 E-01): an unfixed review finding at or above the configured
         # severity threshold that was never escalated into a `Blocking: yes` open question. Runs in
         # the PLANS-TYPE content path for the same documented reason `check_ipd_dependencies` above
         # does - the concern is plans-scoped (every finding names a plan) - so it is reached by BOTH
@@ -1818,7 +1818,7 @@ def check_content(
             )
         except Exception:
             pass
-        # revgate Order 04 (c621h9 E-07): a self-resolved review decision marked IRREVERSIBLE that
+        # revgate Order 04 (68sif-zek41 E-07): a self-resolved review decision marked IRREVERSIBLE that
         # was never surfaced to the maintainer. Same PLACEMENT as the Order 02 rule directly above,
         # and for the same documented reason (`check_ipd_dependencies`' "every dependency source is
         # an IPD" precedent): the concern is keyed off the PLAN, so it belongs in the plans-type
@@ -1836,7 +1836,7 @@ def check_content(
             )
         except Exception:
             pass
-        # agentadhere Phase 3 (IPD wqj1ne): event-derived transition validity (E-01) + declared
+        # agentadhere Phase 3 (IPD 15joj-tuk98): event-derived transition validity (E-01) + declared
         # file-scope drift for a plan with an active begin receipt (E-02). Both fail-isolated.
         try:
             drift.extend(
@@ -1860,7 +1860,7 @@ def check_content(
             )
         except Exception:
             pass
-        # durablecapture Order 01 (`rnkqrc`) E-04: an outstanding obligation an IPD records with no
+        # durablecapture Order 01 (`77fuj-dij49`) E-04: an outstanding obligation an IPD records with no
         # durable carrier. SAME PLACEMENT as its `check_review_finding_unescalated` neighbour above and
         # for the same documented reason (`check_ipd_dependencies`' "every dependency source is an IPD"
         # precedent): the concern is keyed off the PLAN, so it belongs in the plans-type content path,
@@ -1874,7 +1874,7 @@ def check_content(
             )
         except Exception:
             pass
-        # carriergate Order 01 (`rpw4sb`) E-03: a carried open question whose plan declares no
+        # carriergate Order 01 (`25tox-bit72`) E-03: a carried open question whose plan declares no
         # dependency edge on that carrier. SAME PLACEMENT as its `check_durable_carrier` neighbour
         # above: the concern is keyed off the PLAN, so it belongs in the plans-type content path,
         # reached by BOTH `aw check plans` and the `aw check all` fan-out exactly once, and deliberately
@@ -1886,7 +1886,7 @@ def check_content(
             )
         except Exception:
             pass
-        # lintreach Order 01 (`k9awrq`) E-02: run the REAL `ipd_lint.lint_file` at the `author`
+        # lintreach Order 01 (`54vor-paz95`) E-02: run the REAL `ipd_lint.lint_file` at the `author`
         # checkpoint so the whole `IPD-*` family is reachable from the tree-wide verdict. SAME
         # PLACEMENT as every plans-scoped neighbour above and for the same documented reason
         # (`check_ipd_dependencies`' "every dependency source is an IPD" precedent): the concern is
@@ -1901,7 +1901,7 @@ def check_content(
             )
         except Exception:
             pass
-        # IPD 3dexf1 (backlog 7pntcb): cross-check a spec's acceptance criteria against the coverage of
+        # IPD 29sik-ruh52 (backlog 13fem-tun57): cross-check a spec's acceptance criteria against the coverage of
         # the plan Set implementing it. Advisory (`info`), so it cannot move any exit code. Reached by
         # BOTH `aw check plans` and the `aw check all` fan-out exactly once. Fail-isolated in its own
         # try/except matching every neighbour here.
@@ -1915,7 +1915,7 @@ def check_content(
             )
         except Exception:
             pass
-        # IPD 0ykozn (backlog 1zknu7): flag a pending plan citing a known spec without carrying From-Spec.
+        # IPD 40qad-ked18 (backlog 11kiv-koz61): flag a pending plan citing a known spec without carrying From-Spec.
         # Advisory (`info`), so it cannot move any exit code. Reached by BOTH `aw check plans` and the
         # `aw check all` fan-out exactly once. Scoped to `pending/` so a terminal record is never
         # examined. Fail-isolated in its own try/except matching every neighbour here.
@@ -1928,7 +1928,7 @@ def check_content(
             )
         except Exception:
             pass
-        # gradcover Order 03 (qs00nc E-06, spec 25kzda 2.5d): review-readiness check over
+        # gradcover Order 03 (24fod-sut42 E-06, spec 76hik-sih74 2.5d): review-readiness check over
         # pending orchestrators heading for review/approval (`to-review`, `reviewed`, `approved`,
         # `auto-approved`). Reached by BOTH `aw check plans` and the `aw check all` fan-out.
         # Error severity, fail-isolated in the same shape as its neighbours.
@@ -1976,7 +1976,7 @@ def check_content(
                 drift.extend(validate_prompt_content(p, repo_root=repo_root))
             except OSError:
                 continue
-        # metastore `tqknnc` E-04: the prompts `name-metadata-mismatch` rule was reached only through
+        # metastore `37koj-qic33` E-04: the prompts `name-metadata-mismatch` rule was reached only through
         # `aw index prompts --check`; it now also runs on the `--all` path, like plans and research.
         from agent_workflows import prompts_index as _pridx
 
@@ -1990,7 +1990,7 @@ def check_content(
 def validate_prompt_content(
     path: Path, repo_root: Optional[Path] = None
 ) -> List[_core.Drift]:
-    """Validate a prompt's metadata comment, id6-in-name agreement, and status-vs-bucket agreement (plan dx0u4s)."""
+    """Validate a prompt's metadata comment, id6-in-name agreement, and status-vs-bucket agreement (plan 68cub-siw37)."""
     drift: List[_core.Drift] = []
     try:
         text = path.read_text(encoding="utf-8")
@@ -2107,7 +2107,7 @@ def validate_prompt_content(
 
 @_with_scan_once
 def check_refs(repo_root: Path, record_type: str) -> List[_core.Drift]:
-    """Reference integrity. DELEGATES to per-type ``check_drift`` (IPD 3cmnfc E-04): the dangling-
+    """Reference integrity. DELEGATES to per-type ``check_drift`` (IPD 68fuf-sop72 E-04): the dangling-
     citation detection for plans and research is delivered by ``plans_index.check_drift`` /
     ``research_index.check_drift`` (invoked via ``check_content``), both of which now consume the
     ONE unified dangling policy in ``artifact_refs`` (id6 handles + dead bare-filename via the
@@ -2120,14 +2120,14 @@ def check_refs(repo_root: Path, record_type: str) -> List[_core.Drift]:
 _HHMM_RE = _re.compile(r"\A\d{4}\Z")
 _HAS_DIGIT_RE = _re.compile(r"\d")
 
-# idcapture Order 01 (`76w6mq`): the CHECKER's identity readers are bounded to the same METADATA
+# idcapture Order 01 (`66vip-yit47`): the CHECKER's identity readers are bounded to the same METADATA
 # REGION the selector's are, via the ONE shared helper `artifact_meta.metadata_region`, so a quoted
 # example block cannot be read as a declaration on EITHER surface.
 #
 # THIS MODULE HAD ITS OWN COPY OF THE DEFECT, and that is why bounding only the selector would have
 # been a half-fix. This module's former `- Id:` / `- Set:` patterns were byte-identical twins of
 # `selectors._ID_RE` / `selectors._SET_RE`, and `check_collisions` applied them to a WHOLE FILE
-# BODY, so the two research documents quoting one `- Id: uyeko5` block were reported as a genuine
+# BODY, so the two research documents quoting one `- Id: 59reh-rip26` block were reported as a genuine
 # `check.id6-collision` with each other. Measured before this change: 17 id6-collision findings, of
 # which those 2 were manufactured by the quotation. Fixing only `selectors` would have left `aw
 # check` asserting a collision that no verb could any longer see - two surfaces disagreeing about
@@ -2136,7 +2136,7 @@ _HAS_DIGIT_RE = _re.compile(r"\d")
 # ONE helper, imported rather than re-derived: a second local region parser is how the reader drift
 # between the former `selectors` loose readers and their callers happened before.
 #
-# metastore Order 240 (`js35bz`, spec `4sd62s` 4.3): the readers below take each value from
+# metastore Order 240 (`13bek-qod24`, spec `45xew-rij49` 4.3): the readers below take each value from
 # `artifact_meta.read_text` over that region instead of a module-level `^- <Key>:` pattern.
 
 
@@ -2196,7 +2196,7 @@ def _read_plan_status(text: str) -> str | None:
 def _identity_slot_token(filename: str) -> str | None:
     """Return the raw ``<id6>`` token in a filename's identity slot, or None.
 
-    Uses the naming authority's clustered parse (single source, IPD o6b8l3). Excludes the legacy
+    Uses the naming authority's clustered parse (single source, IPD 48foh-kop83). Excludes the legacy
     ``YYYYMMDD-HHMM-NN-<slug>`` shape, whose 4-digit HHMM coincidentally matches the ``<setid>``
     segment (mirrors ``plans_index.check_drift``): a real clustered set-id is kebab, never exactly
     4 digits. The returned token may still be a slug word (e.g. ``assess``); the caller applies the
@@ -2220,7 +2220,7 @@ def _parse_setid(text: str):
     """Return (setid, descriptive-or-None) from a `- Set: <terse> (<descriptive>)` line, or
     (None, None). The setid is the first whitespace token before any '('.
 
-    Bounded to the record's METADATA REGION (IPD `76w6mq`), like its `- Id:` sibling above, so a
+    Bounded to the record's METADATA REGION (IPD `66vip-yit47`), like its `- Id:` sibling above, so a
     `- Set:` line inside quoted example prose is not read as this record's own Set declaration."""
     raw = str(_declared_bullet_fields(text).get("set") or "").strip()
     if not raw:
@@ -2246,11 +2246,11 @@ def check_collisions(
       (``check.id6-collision``);
     * setid: the same setid used WITHIN ONE type with two different non-None descriptives
       (``check.setid-collision``). A setid appearing under two DIFFERENT types is CORRECT and is
-      NOT reported: DECISIONS D153 / spec ``2lcqno`` N1 rule that a setid is a SHARED cross-type
+      NOT reported: DECISIONS D153 / spec ``53kus-woy60`` N1 rule that a setid is a SHARED cross-type
       TOPIC label, not an identity (identity is the id6, see ``check.id6-collision`` below), so
       research + specs + backlog + plans on one topic are MEANT to share the token. Do NOT re-add
       a cross-type branch as a "missing" check, and do not add an ``info`` variant of it either:
-      spec ``2lcqno`` OQ-01 rejected that from measurement (it narrated the normal state on tens of
+      spec ``53kus-woy60`` OQ-01 rejected that from measurement (it narrated the normal state on tens of
       setids per run, which trains a reader to treat correct behavior as remarkable). The
       comparison slot is keyed per ``(type, setid)`` for the same reason: a foreign-type file must
       not occupy the slot a within-type comparison needs;
@@ -2264,8 +2264,8 @@ def check_collisions(
       file that actually owns that id6. Legacy ``YYYYMMDD-HHMM-NN-<slug>`` names (no id6 slot) are
       exempt - only a filename whose slot parses as a real id6 via the naming authority is checked.
 
-    BOTH IDENTITY PASSES IGNORE THE LIVENESS FILTER; THE SETID PASS DOES NOT (IPD ``sk7ggr`` E-05,
-    collpop ``t0jyb2``). Every other rule in this engine skips a RETIRED artifact by default, and for
+    BOTH IDENTITY PASSES IGNORE THE LIVENESS FILTER; THE SETID PASS DOES NOT (IPD ``33tem-rom28`` E-05,
+    collpop ``79zef-men57``). Every other rule in this engine skips a RETIRED artifact by default, and for
     most rules that is right: a finished plan's own conformance is nobody's action item. IT IS WRONG
     FOR IDENTITY. An executed plan's id6 is permanently cited across the repository
     (``Item-Dependencies``, ``From-Backlog``, ``From-Spec``, review filenames, prose), so an id6 shared
@@ -2274,18 +2274,18 @@ def check_collisions(
     permanently cited handle and breaks single-handle lookup (e.g. ``aw find <id6>``). Both identity
     rules therefore consume the terminal-inclusive corpus.
 
-    THE SETID PASS CONSUMES THE CALLER'S CORPUS (collpop ``t0jyb2``). The file set is enumerated ONCE,
+    THE SETID PASS CONSUMES THE CALLER'S CORPUS (collpop ``79zef-men57``). The file set is enumerated ONCE,
     terminal artifacts included, and each file is tagged live-or-retired. Both identity passes (frontmatter
     ``- Id:`` and filename identity-slot) consume EVERY file, while the setid pass consumes only the
     files the caller's ``include_retired`` would have shown them (omitting historical within-type
     descriptive drift on retired records by default). Note on historical documentation: an earlier
-    version of this docstring labeled the slot findings on walkthroughs ``zpbx7o``, ``y5od1h``, and
-    ``4fodkt`` as 'FALSE POSITIVES' citing a parenthetical in DECISIONS.md D140's 2026-09-20 note that
+    version of this docstring labeled the slot findings on walkthroughs ``97gob-hif73``, ``63tes-sec10``, and
+    ``21ren-wif52`` as 'FALSE POSITIVES' citing a parenthetical in DECISIONS.md D140's 2026-09-20 note that
     called the walkthrough slot shape a 'legitimate convention'. However, ``.aw/records/walkthroughs/README.md``
     explicitly mandates that a walkthrough 'MUST NOT reuse the id6 of the plan it documents', and
-    backlog ``mw0s1y`` (open, ``Blocks-Release: next``) tracks all three as true defects. The README and
-    ``mw0s1y`` are controlling, and the D140 parenthetical was the origin of the false-positive claim
-    removed by collpop ``t0jyb2``. Additionally, the earlier docstring warned against widening with a
+    backlog ``26caz-tus36`` (open, ``Blocks-Release: next``) tracks all three as true defects. The README and
+    ``26caz-tus36`` are controlling, and the D140 parenthetical was the origin of the false-positive claim
+    removed by collpop ``79zef-men57``. Additionally, the earlier docstring warned against widening with a
     stale '+47-finding regression' (39 -> 86 ``check.setid-collision`` split); that warning described
     the pre-D153 cross-type emission since removed, and at current HEAD the setid pass returns zero
     findings even across the widened corpus.
@@ -2294,7 +2294,7 @@ def check_collisions(
     drift: List[_core.Drift] = []
     seen_ids: Dict[str, str] = {}
     # (type, setid) -> (descriptive-or-None, first-path). KEYED PER TYPE, deliberately, and this is
-    # load-bearing rather than tidiness (spec `2lcqno` N5): when the key was the setid ALONE the slot
+    # load-bearing rather than tidiness (spec `53kus-woy60` N5): when the key was the setid ALONE the slot
     # held whichever file was seen FIRST, and `SUPPORTED` iterates `plans` first, so a foreign-type
     # predecessor occupied the slot the within-type descriptive comparison needs and a genuine
     # same-type conflict went unreported. Measured with one plan plus two conflicting specs: the
@@ -2305,7 +2305,7 @@ def check_collisions(
     # so the identity-slot rule (below) can be evaluated with global knowledge of who OWNS each id6.
     # A file "record": (path-str, declared_id-or-None, slot_id6-or-None).
     #
-    # IPD sk7ggr E-05, collpop t0jyb2: the enumeration is ALWAYS terminal-inclusive. Both identity
+    # IPD 33tem-rom28 E-05, collpop 79zef-men57: the enumeration is ALWAYS terminal-inclusive. Both identity
     # passes take every file; the setid pass takes only what the caller asked for.
     from agent_workflows import artifact_meta as _meta
 
@@ -2384,7 +2384,7 @@ def check_collisions(
                 records.append((str(p), declared_id, slot_id6))
 
                 # The id6 pass: EVERY file, retired or not. A terminal id6 is permanently cited, so a
-                # collision with one is real (docstring, and IPD sk7ggr F-3).
+                # collision with one is real (docstring, and IPD 33tem-rom28 F-3).
                 if declared_id:
                     id6 = declared_id
                     if id6 in seen_ids:
@@ -2397,7 +2397,7 @@ def check_collisions(
                         )
                     else:
                         seen_ids[id6] = str(p)
-                # The setid pass keeps the caller's corpus (collpop t0jyb2): widening it would surface
+                # The setid pass keeps the caller's corpus (collpop 79zef-men57): widening it would surface
                 # within-type descriptive conflicts on retired records that are not active work.
                 caller_visible = include_retired or not is_retired(p, record_type)
                 if not caller_visible:
@@ -2428,7 +2428,7 @@ def check_collisions(
                         # WITHIN-TYPE descriptive conflict ONLY. One setid carrying two different
                         # descriptives inside ONE type is a genuine inconsistency in that Set's own
                         # name. The cross-type comparison that used to live here was REMOVED per D153 /
-                        # spec `2lcqno` N1 (see this function's docstring); it reported the endorsed
+                        # spec `53kus-woy60` N1 (see this function's docstring); it reported the endorsed
                         # normal state as an error.
                         if (
                             desc is not None
@@ -2450,7 +2450,7 @@ def check_collisions(
 
 
 # --------------------------------------------------------------------------------------
-# Artifact lifecycle placement (IPD tl2b2r, backlog wlyg3g)
+# Artifact lifecycle placement (IPD 28kuz-vuy67, backlog 67xev-kus36)
 # --------------------------------------------------------------------------------------
 
 _LIFECYCLE_PLACEMENT_RULE = "check.lifecycle-placement-conflict"
@@ -2648,7 +2648,7 @@ def check_lifecycle_placement(
     include_untracked: bool = False,
     include_retired: bool = True,
 ) -> List[_core.Drift]:
-    """Report an artifact identity present at more than one lifecycle location (IPD tl2b2r).
+    """Report an artifact identity present at more than one lifecycle location (IPD 28kuz-vuy67).
 
     Consumes `scan_lifecycle_placement_conflicts` facts and formats a `Drift` finding
     for each conflict. Names both paths, both buckets, and both statuses, identifying
@@ -2733,7 +2733,7 @@ def check_lifecycle_placement(
 
 
 # --------------------------------------------------------------------------------------
-# Setid LENGTH (catalog I-17, spec `2lcqno` N8), setidlen `x75obw` E-04
+# Setid LENGTH (catalog I-17, spec `53kus-woy60` N8), setidlen `90noc-joc23` E-04
 # --------------------------------------------------------------------------------------
 
 _SETID_LENGTH_WARN_RULE = "check.setid-length-warn"
@@ -2752,7 +2752,7 @@ def _artifact_compact_date(path: Path, text: str = "") -> Optional[str]:
     (`_spec_requires_id6` reads the filename's leading date; `carrier_severity_for_plan` reads the
     plan's own `- Date:`). The `- Date:` fallback exists for a legitimately unusual name.
 
-    WHY PER-ARTIFACT AT ALL (plan `x75obw` OQ-04): "the setid's date" is NOT a quantity that exists.
+    WHY PER-ARTIFACT AT ALL (plan `90noc-joc23` OQ-04): "the setid's date" is NOT a quantity that exists.
     A setid is a SHARED label and spans artifacts with different dates (measured:
     `backlog-medhigh-260819` spans 8 artifacts, `assess-documentation` 6, `agent-comms-broker` 3). A
     finding is always LOCATED AT A FILE, so the file's own date is the only well-defined boundary
@@ -2971,7 +2971,7 @@ def check_setid_mnemonic(
     include_untracked: bool = False,
     include_retired: bool = False,
 ) -> List[_core.Drift]:
-    """Enforce post-cutover mnemonic ``<setid>`` rules across all types and reviews (spec ``2aqq1c`` R2).
+    """Enforce post-cutover mnemonic ``<setid>`` rules across all types and reviews (spec ``76yeh-wib20`` R2).
 
     Keyed on ``cutovers.mnemonic_setid`` via ``config.resolve_cutover_date(..., compact=True)``:
     - Fails open (zero findings) when ``cutovers.mnemonic_setid`` is unstamped.
@@ -2979,7 +2979,7 @@ def check_setid_mnemonic(
       six-character ID-shaped or digit-leading kebab ``<setid>`` values.
     - Exempts post-cutover derived companion records (``.review.md`` records and walkthroughs whose
       ``subject`` / ``target_id`` resolves to a grandfathered pre-cutover artifact carrying that
-      same ``<setid>``, spec ``2aqq1c`` R2.6).
+      same ``<setid>``, spec ``76yeh-wib20`` R2.6).
     - Reads both log-backed ``st_obj.set_id`` / ``st_obj.legacy_raw_set`` and filename ``<setid>``.
     - Flags post-cutover non-letter-first, invalid-syntax, ``id10``-shaped, own-ID, and
       issued-artifact-ID ``<setid>`` values without double-reporting pure length findings already
@@ -3315,7 +3315,7 @@ def check_id_outside_metadata_region(
 ) -> List[_core.Drift]:
     """Report a metadata-shaped ``- Id: <id6>`` line found OUTSIDE a record's METADATA REGION.
 
-    THE COMPANION TO BOUNDING THE READERS, AND THE REASON BOTH SHIP TOGETHER (IPD ``76w6mq`` E-05,
+    THE COMPANION TO BOUNDING THE READERS, AND THE REASON BOTH SHIP TOGETHER (IPD ``66vip-yit47`` E-05,
     maintainer ruling 2026-09-05 "fix AND warn"). Bounding identity extraction to the metadata region
     stops a quoted example block from CLAIMING an id6; on its own, though, it also makes such a line
     invisible. That silence is only correct for one of the two things an out-of-region ``- Id:`` can
@@ -3403,7 +3403,7 @@ def _check_identity_slots(records: List[tuple]) -> List[_core.Drift]:
     ``check.id6-identity-slot`` Drift for each file whose filename identity slot holds an id6 that
     is not that file's own unique identity. See ``check_collisions`` for the precise (a)/(b) rule.
 
-    THE INPUT CORPUS IS TERMINAL-INCLUSIVE BY CONTRACT (backlog e2j5w4, collpop t0jyb2).
+    THE INPUT CORPUS IS TERMINAL-INCLUSIVE BY CONTRACT (backlog 27jaf-mik88, collpop 79zef-men57).
     ``records`` must never be given a liveness-filtered list. An executed artifact's id6 is
     permanently cited across the repository (in Item-Dependencies, From-Backlog, From-Spec,
     review names, and commit history), so an identity slot reusing an executed artifact's id6
@@ -3419,7 +3419,7 @@ def _check_identity_slots(records: List[tuple]) -> List[_core.Drift]:
     rows are the primary defence).
 
     THIS RULE IS DELIBERATELY BLIND TO THE DECLARED-DUPLICATE SHAPE, AND THAT IS NOT A GAP TO CLOSE
-    HERE (IPD ``sk7ggr`` E-03, OQ-01). Two files of DIFFERENT types that both DECLARE and both SLOT
+    HERE (IPD ``33tem-rom28`` E-03, OQ-01). Two files of DIFFERENT types that both DECLARE and both SLOT
     the same id6 produce ZERO findings from this function, by construction: rule (a) compares each
     file's slot against its OWN declared Id and both agree, and rule (b) is skipped for any file that
     declares an Id. Verified by direct call on exactly that synthetic pair.
@@ -3428,7 +3428,7 @@ def _check_identity_slots(records: List[tuple]) -> List[_core.Drift]:
     reports that same pair as ONE ``check.id6-collision``, which is the correct and sufficient
     finding. The reason the live instance went unseen was never a missing rule: it was the retired
     filter (fixed by E-05, so the id6 pass now enumerates terminal artifacts) and an unbounded
-    identity parser reading a ``- Id:`` out of quoted PROSE (owned by IPD ``76w6mq``).
+    identity parser reading a ``- Id:`` out of quoted PROSE (owned by IPD ``66vip-yit47``).
 
     SO DO NOT "FIX" THIS BY ADDING A DECLARED-DUPLICATE CASE HERE. Doing so would emit
     ``check.id6-collision`` AND ``check.id6-identity-slot`` for one fact, handing an operator two
@@ -3475,7 +3475,7 @@ def _check_identity_slots(records: List[tuple]) -> List[_core.Drift]:
                 )
         else:
             # Rule (b): no declared Id -> the slot id6 must be owned by NO ONE else (neither another
-            # file's declared Id nor another file's slot). This is the p7dqwz reuse case. Guard with
+            # file's declared Id nor another file's slot). This is the 65seb-xud22 reuse case. Guard with
             # the real-id6 discriminator so a legacy name whose slug's first word happens to match
             # [0-9a-z]{6} (e.g. "assess"/"agents") is NOT mass-flagged.
             if not _is_real_id6(slot_id6, declared_ids):
@@ -3504,7 +3504,7 @@ def _check_identity_slots(records: List[tuple]) -> List[_core.Drift]:
 
 
 # ======================================================================================
-# findtier Order 02 (`3i6rso`): the declared-identity-absent-from-filename ADVISORY.
+# findtier Order 02 (`35gic-teh45`): the declared-identity-absent-from-filename ADVISORY.
 #
 # WHY THIS EXISTS. `aw find` cannot trust a filename to carry a record's identity, so it keeps a
 # mandatory CONTENT fallback that opens every record. That fallback can only ever be retired on
@@ -3534,7 +3534,7 @@ def _check_identity_slots(records: List[tuple]) -> List[_core.Drift]:
 #   * LEGACY      - a pre-id6-grammar or grandfathered name. Rename is OPTIONAL, a maintainer call.
 #   * ARTIFACT    - the declaration is a QUOTED EXAMPLE in the body, not this file's own metadata.
 #                   The FILENAME IS CORRECT and no rename is ever suggested; the fix is in the
-#                   reader (`cqytxf`/`76w6mq`). Detected BY POSITION, never by record type or field:
+#                   reader (`71hig-qib87`/`66vip-yit47`). Detected BY POSITION, never by record type or field:
 #                   measured members span research prompts, a research report, AND a spec, and reach
 #                   both the `Id` and `Set` fields, so a type- or field-keyed test would miss them
 #                   and send a maintainer to rename an `implemented` spec.
@@ -3600,7 +3600,7 @@ def _identity_metadata_region(text: str) -> str:
     the declaration of 1171 of 1173 `Id`-declaring records and 1141 of 1146 `Set`-declaring ones,
     and the handful it drops are EXACTLY the quoted-example members - which is the point.
 
-    NOTE the duplication this deliberately accepts: `76w6mq` (pending at authoring) owns a bounded
+    NOTE the duplication this deliberately accepts: `66vip-yit47` (pending at authoring) owns a bounded
     identity reader for the RESOLVER. When it lands, this helper should DELEGATE to it rather than
     keep its own bound; until then a report that read whole files would carry a known-false finding
     on five records, which is worse than a bound that will be consolidated.
@@ -3958,8 +3958,8 @@ def _identity_finding(
             f"CORRECT and must not be renamed"
         )
         recovery = (
-            "no rename: fix the READER that harvests identity from a quoted block (see `cqytxf` / "
-            "`76w6mq`), not this document"
+            "no rename: fix the READER that harvests identity from a quoted block (see `71hig-qib87` / "
+            "`66vip-yit47`), not this document"
         )
     elif modern:
         bucket = "drift"
@@ -4388,7 +4388,7 @@ def _check_untooled_plan_transition(
 
 
 def check_status_untooled(repo_root: Path) -> List[_core.Drift]:
-    """COMMIT-SCOPED detector for the careless UNTOOLED intermediate status change (proclint 79li67).
+    """COMMIT-SCOPED detector for the careless UNTOOLED intermediate status change (proclint 14mem-zos95).
 
     Compares the STAGED index (``:0:``) against HEAD via ``artifact_meta.read_at`` and flags each
     PLAN whose ``- Status:`` changed in THIS commit with NO matching tool-authored
@@ -4637,7 +4637,7 @@ def check_status_untooled_range(
 
 _META_MIRROR_DRIFT_RULE = "check.meta-mirror-drift"
 _META_LOG_APPEND_RULE = "check.meta-log-append"
-# Types whose in-file mirror carries no status (spec 4sd62s 4.1), so a status comparison is undefined.
+# Types whose in-file mirror carries no status (spec 45xew-rij49 4.1), so a status comparison is undefined.
 _STATUSLESS_MIRROR_TYPES = frozenset(("walkthrough", "roadmap"))
 
 
@@ -4702,13 +4702,13 @@ def _indexed_meta_logs(repo_dir: Path, rel_records: str) -> Dict[str, str]:
 def check_staged_meta_mirror_drift(repo_root: Path) -> List[_core.Drift]:
     """COMMIT-SCOPED post-cutover rule: a staged record's mirrored status differs from its log.
 
-    Spec ``4sd62s`` 4.3 rewords "the status changed with no matching history line" for a log-format
+    Spec ``45xew-rij49`` 4.3 rewords "the status changed with no matching history line" for a log-format
     record as "the mirrored ``status`` differs from the replayed state". This examines only records
     this commit touches - a staged ``meta/<id6>.jsonl`` change, or a staged ``.md`` whose declared id6
     has a log in the index - and compares the staged in-file mirror (``artifact_meta.resolve_mirror_at``)
     with the staged replayed state (``artifact_meta.read_at``).
 
-    DORMANT on a legacy-format repository (IPD ``6jd6mh`` DORMANCY RULE): when the index holds no
+    DORMANT on a legacy-format repository (IPD ``28wum-fon85`` DORMANCY RULE): when the index holds no
     ``meta/*.jsonl`` log it returns ``[]`` before reading any record, so no pre-cutover verdict moves.
     A corrupt staged log is NOT reported here; ``check_staged_meta_log_append`` owns that finding.
     """
@@ -4788,7 +4788,7 @@ def check_staged_meta_mirror_drift(repo_root: Path) -> List[_core.Drift]:
                         (
                             f"staged in-file mirror (id {mirror_id!r}, status {got!r}) differs "
                             f"from the replayed `meta/{id6}.jsonl` state (id {id6!r}, status "
-                            f"{want!r}); the log is the source of truth (spec 4sd62s 4.3)"
+                            f"{want!r}); the log is the source of truth (spec 45xew-rij49 4.3)"
                         ),
                     ),
                     observed=f"mirror status: {got}",
@@ -4806,7 +4806,7 @@ def check_staged_meta_mirror_drift(repo_root: Path) -> List[_core.Drift]:
 def check_staged_meta_log_append(repo_root: Path) -> List[_core.Drift]:
     """COMMIT-SCOPED post-cutover rule: a staged `meta/*.jsonl` change violates the append rules.
 
-    Spec ``4sd62s`` 4.3 rewords the untooled-transition rule for a log-format record as "the staged
+    Spec ``45xew-rij49`` 4.3 rewords the untooled-transition rule for a log-format record as "the staged
     log violates the allowed event-append rules". The predicate is the one the opt-in
     ``meta-log-append-gate`` hook runs (``hooks.meta_log_append_gate.staged_log_messages``: the
     append-only byte rules, the loader, and the OQ-30 terminal-log rules), so the hook and ``aw check``
@@ -4836,7 +4836,7 @@ def check_staged_meta_log_append(repo_root: Path) -> List[_core.Drift]:
 
 
 def check_staged_illegal_backlog_transition(repo_root: Path) -> List[_core.Drift]:
-    """COMMIT-SCOPED detector for staged hand-edited illegal backlog status transitions (IPD miimjb, backlog qbn1dx).
+    """COMMIT-SCOPED detector for staged hand-edited illegal backlog status transitions (IPD 51xom-fev30, backlog 72hos-gec99).
 
     Compares the STAGED index (``:0:``) against HEAD by item ID6 via ``artifact_meta.read_at``
     and flags each backlog item whose status transition is not permitted by
@@ -5076,7 +5076,7 @@ def check_staged_illegal_backlog_transition(repo_root: Path) -> List[_core.Drift
         if staged_status not in _backlog.STATUSES:
             continue
 
-        # Consult the authoritative transition table; cc2m29 owns the table definition.
+        # Consult the authoritative transition table; 35fev-jow40 owns the table definition.
         if not _ac.backlog_transition_allowed(head_status, staged_status):
             recovery_cmd = f"aw backlog set {staged_status} {item_id}"
             drift.append(
@@ -5158,7 +5158,7 @@ _REVIEW_STALE_RULE = "check.ipd-review-may-be-stale"
 def check_ipd_review_stale(
     repo_root: Path, include_untracked: bool = False
 ) -> List[_core.Drift]:
-    """Flag a reviewed, approved, or auto-approved plan whose review may be stale (rereview ygngc2).
+    """Flag a reviewed, approved, or auto-approved plan whose review may be stale (rereview 45hes-hab67).
 
     Advisory only (info severity). Iterates pending-dir plans, bulk-resolves review staleness via
     ``plan_readiness.review_staleness_index``, and emits one enriched drift diagnostic per stale plan
@@ -5225,7 +5225,7 @@ class _PlanLifecycleWalk(NamedTuple):
 
 
 def _walk_plan_lifecycle_history(plan_path: Path, text: str) -> _PlanLifecycleWalk:
-    """Walk a single plan's inline history event groups (IPD wqj1ne, IPD 5xq2ng).
+    """Walk a single plan's inline history event groups (IPD 15joj-tuk98, IPD 62joq-pay64).
 
     Computes both transition-validity drifts (for `check.lifecycle-transition-invalid`)
     and transition-coverage metadata (for `check.lifecycle-transition-unvalidated`).
@@ -5337,11 +5337,11 @@ def check_lifecycle_transitions(
 def check_lifecycle_transition_coverage(
     repo_root: Path, include_untracked: bool = False
 ) -> List[_core.Drift]:
-    """Lifecycle transition coverage companion (IPD 5xq2ng E-02; catalog I-03).
+    """Lifecycle transition coverage companion (IPD 62joq-pay64 E-02; catalog I-03).
 
     Report when the lifecycle-transition gate examined a pending plan carrying two or more distinct
     forward lifecycle statuses, yet validated zero transitions. This makes the gate's blindness
-    observable when date variation is collapsed by UTC history-date unification (spec 4sd62s 4.2b).
+    observable when date variation is collapsed by UTC history-date unification (spec 45xew-rij49 4.2b).
     Advisory only (`info`), so `artifact_core.drift_exit_code` exempts it and cannot fail a gate.
     """
     drift: List[_core.Drift] = []
@@ -5378,7 +5378,7 @@ def check_lifecycle_transition_coverage(
                     required="a verifiable lifecycle transition order across distinct statuses",
                     recovery=(
                         "order history entries across distinct dates or wait for "
-                        "spec 4sd62s 4.2 per-artifact seq"
+                        "spec 45xew-rij49 4.2 per-artifact seq"
                     ),
                 )
             )
@@ -5408,7 +5408,7 @@ def _plan_disposition(repo_root: Path, plan_path: Path) -> Optional[str]:
 
 
 def _receipt_is_live(repo_root: Path, plan_path: Path, receipt: Dict) -> bool:
-    """True when ``receipt`` can still describe an IN-FLIGHT execution (IPD rygds7 E-01/E-02).
+    """True when ``receipt`` can still describe an IN-FLIGHT execution (IPD 85rer-biz97 E-01/E-02).
 
     A begin receipt is execution AUTHORITY for one in-flight plan. Once that authority is spent the
     receipt must no longer drive a SCOPE ADVISORY about the current working tree, because the frozen
@@ -5448,7 +5448,7 @@ def _receipt_is_live(repo_root: Path, plan_path: Path, receipt: Dict) -> bool:
     ``aw check`` fail-closed) and NOT this local rule.
 
     WHAT THESE TWO TESTS DO **NOT** COVER, stated because their absence was mistaken for exhaustive
-    and cost a graduation to discover (rcptstale ``wmnmei``, backlog ``v880xk``). LIVENESS IS NOT
+    and cost a graduation to discover (rcptstale ``45feg-toh77``, backlog ``83ken-kor75``). LIVENESS IS NOT
     DISTANCE, and distance is not staleness. A plan sitting in ``pending/`` whose ``base_head`` IS an
     ancestor of HEAD passes BOTH tests here while being arbitrarily far behind: measured 2026-09-22
     across six live receipts, 4 to 344 non-merge commits, five of the six holding a lane worktree that
@@ -5489,7 +5489,7 @@ def _receipt_is_live(repo_root: Path, plan_path: Path, receipt: Dict) -> bool:
 #: How many offending paths a collapsed `check.scope-drift` finding NAMES before it tails off into
 #: "and N more". Bounded rather than unlimited so one finding stays readable in a pre-commit hook's
 #: stderr, and never zero: a finding that reports only a number is unactionable, which is half the
-#: defect the collapse exists to fix (rcptstale `wmnmei` E-05).
+#: defect the collapse exists to fix (rcptstale `45feg-toh77` E-05).
 _SCOPE_DRIFT_PATHS_NAMED = 10
 
 
@@ -5522,7 +5522,7 @@ def _plan_execution_tree(
     and :func:`check_scope_drift` then reports NOTHING for the plan (or emits an advisory via
     ``check.scope-not-audited`` if an irreconcilable work-holding lane exists).
 
-    WHY A TREE AND NOT A BASELINE (rcptstale ``wmnmei`` OQ-01, maintainer ruling 2026-09-10). The
+    WHY A TREE AND NOT A BASELINE (rcptstale ``45feg-toh77`` OQ-01, maintainer ruling 2026-09-10). The
     advisory's subject is a lane-isolated execution's OWN tree. Asked which of five candidate
     BASELINES the rule should compare against (the frozen base as-is, the merge-base, the plan's own
     commits, an age-gated skip, or commit-cohesion attribution), the maintainer rejected the axis:
@@ -5544,7 +5544,7 @@ def _plan_execution_tree(
     THE ANCESTRY CHECK IS NOT REDUNDANT with :func:`_receipt_is_live`, which asks about THIS tree's
     HEAD. The first question is WHICH lane: an execution may have been attempt-scoped into
     ``aw/lane/<id6>_attemptN`` by ``allocate_worktree``, leaving the canonical lane behind. When the
-    plan's begin receipt records a ``lane`` block (m94le9 `42ertq` E-04), that recorded identity
+    plan's begin receipt records a ``lane`` block (65cew-woy62 `69sar-dic27` E-04), that recorded identity
     answers the question directly: the function resolves the recorded branch with
     :func:`worktree_lease.lane_id_from_branch`, inspects it via :func:`worktree_lease.inspect_lane`,
     requires its worktree directory to exist, and applies the ancestry check
@@ -5554,7 +5554,7 @@ def _plan_execution_tree(
     reintroduce the F-13 heuristic misattribution in the exact case the record exists to settle;
     silence is the safe, expected answer). For receipts that record no lane (receipts predating schema
     v3 or lanes allocated without a begin receipt), the candidate-enumerating resolver
-    (:func:`worktree_lease.enumerate_lane_candidates`, fkmjoy `iqtt8d` E-02) remains the fallback:
+    (:func:`worktree_lease.enumerate_lane_candidates`, 92nox-tiz73 `75vic-kot72` E-02) remains the fallback:
     it enumerates all lane branches for ``plan_id`` and selects by receipt base descent. Among
     candidates whose HEAD descends from ``base_head``, preference is given to a candidate holding
     work over an empty one, then to the highest attempt number (because attempt-scoping means a
@@ -5622,7 +5622,7 @@ def check_scope_drift(
     flagged. A ``grandfathered``/absent Scope-Paths carries no allowlist (empty frozen list), so it
     is advisory-satisfied (never hard-flagged), honoring the sentinel.
 
-    LIVE is checked by ``_receipt_is_live`` and is narrower than "a receipt exists" (IPD rygds7): a
+    LIVE is checked by ``_receipt_is_live`` and is narrower than "a receipt exists" (IPD 85rer-biz97): a
     receipt is IGNORED when (1) its plan sits in a TERMINAL lifecycle directory
     (executed/superseded/not-executed, read from the plan's path so a ``<disposition>/YYYYMM/`` shard
     still counts), or (2) its frozen ``base_head`` is NOT an ancestor of HEAD, so the baseline no
@@ -5633,11 +5633,11 @@ def check_scope_drift(
     is NOT a claim that the receipt is dead - it may still be required by an unfinished finalize
     transaction, and nothing here deletes one.
 
-    WHICH TREE IS MEASURED IS PART OF THE RULE (rcptstale ``wmnmei``, backlog ``v880xk``, maintainer
+    WHICH TREE IS MEASURED IS PART OF THE RULE (rcptstale ``45feg-toh77``, backlog ``83ken-kor75``, maintainer
     ruling 2026-09-10). The comparison runs against the plan's ISOLATED LANE WORKTREE, resolved by
     :func:`_plan_execution_tree`, and a plan with no usable lane is reported on NOT AT ALL (or receives
     a ``check.scope-not-audited`` advisory if it holds work in an irreconcilable lane). When the begin
-    receipt records a ``lane`` block (m94le9 `42ertq` E-04), that recorded identity is preferred directly;
+    receipt records a ``lane`` block (65cew-woy62 `69sar-dic27` E-04), that recorded identity is preferred directly;
     for receipts without one, candidate enumeration is the fallback. Before this, the rule diffed the
     frozen base against whichever tree the command happened to run in, which in a shared checkout is
     every co-worker's commits: measured 2026-09-22 at HEAD ``132e8333``, 350 findings across six plans
@@ -5651,7 +5651,7 @@ def check_scope_drift(
     its detail (bounded, with an explicit "and N more" tail) rather than multiplying into one Drift per
     file. A single frozen base used to emit one finding per intervening file, which is how 350 findings
     came from six causes and how a real signal became volume readers learn to skip. The collapse is
-    UNCONDITIONAL (no threshold): a threshold is exactly the kind of unprincipled cutoff ``v880xk``
+    UNCONDITIONAL (no threshold): a threshold is exactly the kind of unprincipled cutoff ``83ken-kor75``
     rejected for receipt expiry, and the measured distribution shows no long tail of small honest
     drifts a threshold would preserve. The paths are NEVER dropped, because a plan genuinely touching
     three undeclared files must still say WHICH three; only their repetition as separate findings is.
@@ -5708,7 +5708,7 @@ def check_scope_drift(
         else:
             exec_tree = _plan_execution_tree(repo_root, plan_id, base_head)
         if exec_tree is None:
-            # Declared-file-scope unauditable advisory (fkmjoy, IPD iqtt8d E-04; m94le9 42ertq E-04).
+            # Declared-file-scope unauditable advisory (92nox-tiz73, IPD 75vic-kot72 E-04; 65cew-woy62 69sar-dic27 E-04).
             # Fires ONLY when:
             # (1) receipt is live (checked above)
             # (2) Scope-Paths is non-empty (checked above)
@@ -5843,7 +5843,7 @@ def check_scope_drift(
 
 
 # ======================================================================================
-# wslayout Order 05 (30jug9), spec kw5y2s Section 6.2: workspace layout health.
+# wslayout Order 05 (97hag-wup16), spec 69pev-qin86 Section 6.2: workspace layout health.
 #
 # ONE loader and ONE rule, shared by `aw layout` (which needs to KNOW which document it is
 # showing) and by `aw check` / `aw doctor` (which need to REPORT that the document is absent or
@@ -5887,7 +5887,7 @@ def load_emitted_layout(repo_root: Path) -> Tuple[Optional[Dict], str]:
 
 
 def check_system_layout(repo_root: Path) -> List[_core.Drift]:
-    """The workspace layout presence/drift rule (spec kw5y2s Section 6.2).
+    """The workspace layout presence/drift rule (spec 69pev-qin86 Section 6.2).
 
     Emits at most ONE finding, in one of two flavors:
 
@@ -5900,7 +5900,7 @@ def check_system_layout(repo_root: Path) -> List[_core.Drift]:
 
     SILENT WHEN THE WORKSPACE IS NOT INSTALLED. The gate is `.aw/system/VERSION`, the same install
     marker `engine.read_installed_version` consults. Three states are distinguished exactly as
-    30jug9 E-02 requires: (a) no marker -> NO finding (never installed, or a deliberately-legacy
+    97hag-wup16 E-02 requires: (a) no marker -> NO finding (never installed, or a deliberately-legacy
     `.agents/` layout, which `engine.emit_layout_artifacts` also skips); (b) marker present and the
     document absent -> ``missing``; (c) marker present and the document present but stale or
     invalid -> ``drift``. Without gate (a) every fresh clone would fail `aw check` by design, since
@@ -6029,7 +6029,7 @@ def check_system_layout(repo_root: Path) -> List[_core.Drift]:
 
 def check_commit_invariants(repo_root: Path) -> List[_core.Drift]:
     """Aggregate the SHARED commit-scoped invariant rules for a pre-commit gate (agentadhere Phase 4,
-    IPD diundn E-01; DECISION 17-diundn-D1).
+    IPD 26xoc-nix32 E-01; DECISION 17-26xoc-nix32-D1).
 
     This COMPOSES the already-shared, commit/receipt-scoped rules - it introduces NO new policy
     logic, so the pre-commit hook that delegates here and ``aw check`` can never diverge (each
@@ -6040,18 +6040,18 @@ def check_commit_invariants(repo_root: Path) -> List[_core.Drift]:
     * ``check.staged-illegal-backlog-transition`` (``check_staged_illegal_backlog_transition``) - a
       staged hand-edited illegal backlog status transition;
     * ``check.meta-mirror-drift`` (``check_staged_meta_mirror_drift``) and ``check.meta-log-append``
-      (``check_staged_meta_log_append``) - the post-cutover log-format rules (IPD 6jd6mh), dormant
+      (``check_staged_meta_log_append``) - the post-cutover log-format rules (IPD 28wum-fon85), dormant
       until a ``meta/*.jsonl`` log is in the index;
     * ``check.blocking-item-closed-without-gate`` (``check_release_gate_consistency``) - a staged
       release-blocking backlog item closed without a preserved gate;
     * ``check.scope-drift`` (``check_scope_drift``) - for a plan with a LIVE begin receipt, a
       changed path outside its declared ``Scope-Paths`` (findings 5.3: enforce the staged-paths-
       within-declared-scope INVARIANT, not the command syntax). LIVE is verified, not assumed (IPD
-      rygds7): a receipt is IGNORED when its plan is in a TERMINAL lifecycle directory or when its
+      85rer-biz97): a receipt is IGNORED when its plan is in a TERMINAL lifecycle directory or when its
       frozen ``base_head`` is not an ancestor of HEAD, since neither can describe an in-flight
       execution. That liveness test fails SAFE (undeterminable -> skip), consistent with this being
       best-effort local feedback; see ``_receipt_is_live``. The comparison measures the plan's
-      ISOLATED LANE WORKTREE and is SILENT for a plan that has none (rcptstale ``wmnmei``), so hand
+      ISOLATED LANE WORKTREE and is SILENT for a plan that has none (rcptstale ``45feg-toh77``), so hand
       work in a shared main checkout is NOT gated here; and it emits ONE finding per plan carrying
       the count and the offending paths, not one per path.
 
@@ -6093,7 +6093,7 @@ PUSH_ACK_ENV = "AW_PUSH_AUTHORIZED"
 
 
 def check_push_authorization(repo_root: Path, ack: bool = False) -> List[_core.Drift]:
-    """Pre-push authorization FEEDBACK (agentadhere Phase 4, IPD diundn E-02; catalog I-02).
+    """Pre-push authorization FEEDBACK (agentadhere Phase 4, IPD 26xoc-nix32 E-02; catalog I-02).
 
     Returns a single ``check.push-unauthorized`` drift when ``ack`` is falsey (no local
     acknowledgement of an intended push), so the pre-push hook can PREVENT an accidental push and
@@ -6198,10 +6198,10 @@ def check_types(
     concatenating Drift; unsupported types are skipped. The ['all'] sentinel implies
     collisions=True; the cross-tree collision scan is appended exactly ONCE (never per type).
 
-    WHEN THE COLLISION SCAN IS SKIPPED, THE REPORT SAYS SO (IPD ``sk7ggr`` E-06). A per-type run does
+    WHEN THE COLLISION SCAN IS SKIPPED, THE REPORT SAYS SO (IPD ``33tem-rom28`` E-06). A per-type run does
     not perform the cross-tree scan, and before this change it rendered an UNQUALIFIED
     ``CONFORMS / errors 0 warnings 0`` and exited 0 over a tree that genuinely held an id6 collision:
-    measured, ``aw check research`` told an author their tree was fine while ``uyeko5`` was duplicated
+    measured, ``aw check research`` told an author their tree was fine while ``59reh-rip26`` was duplicated
     inside it. A silent clean bill of health is the defect, so a skipped scan now emits ONE
     ``info``-severity ``check.collisions-not-checked`` finding naming the command that does check.
 
@@ -6232,7 +6232,7 @@ def check_types(
             )
         )
     if not collisions:
-        # IPD sk7ggr E-06: name the limit rather than rendering an unqualified clean. See this
+        # IPD 33tem-rom28 E-06: name the limit rather than rendering an unqualified clean. See this
         # function's docstring for why this is `info` and not an error.
         #
         # GATED ON HAVING ACTUALLY CHECKED SOMETHING. A target list containing no SUPPORTED type
@@ -6279,7 +6279,7 @@ def check_types(
             )
         )
 
-        # lifecycledup tl2b2r E-02: report an artifact identity present at more than one
+        # lifecycledup 28kuz-vuy67 E-02: report an artifact identity present at more than one
         # lifecycle location. Rides the full-sweep seam beside check_collisions. Its own
         # try/except matching its neighbours so a failure here cannot suppress another rule.
         try:
@@ -6293,7 +6293,7 @@ def check_types(
         except Exception:
             pass
 
-        # setidlen x75obw E-04 (catalog I-17): setid LENGTH is a repository-wide policy over every
+        # setidlen 90noc-joc23 E-04 (catalog I-17): setid LENGTH is a repository-wide policy over every
         # type, so it rides this once-per-full-sweep seam beside its `check.setid-collision` sibling
         # rather than running per type, which would report one artifact once per type it is enumerated
         # under. Its own try/except, matching the scans around it, so a failure here cannot suppress
@@ -6309,7 +6309,7 @@ def check_types(
             )
         except Exception:
             pass
-        # artifact-ids s2hrcv E-02 (spec 2aqq1c R2.1-R2.6, AC-4): post-cutover mnemonic setid
+        # artifact-ids 70xom-bav38 E-02 (spec 76yeh-wib20 R2.1-R2.6, AC-4): post-cutover mnemonic setid
         # enforcement across all record types and reviews, keyed on `cutovers.mnemonic_setid`
         # (fails open when unstamped). Rides this once-per-full-sweep seam beside
         # `check_setid_length` in its own try/except so a failure cannot suppress other scans.
@@ -6323,20 +6323,20 @@ def check_types(
             )
         except Exception:
             pass
-        # detrun bmh754: a dangling From-Spec link is the SPEC-side twin of the From-Backlog scan
+        # detrun 22qur-peh16: a dangling From-Spec link is the SPEC-side twin of the From-Backlog scan
         # directly above, so it rides the same once-per-full-sweep seam. Its own try/except (rather
         # than sharing the one above) so a failure in either scan cannot suppress the other.
         try:
             drift.extend(check_from_spec_dangling(repo_root))
         except Exception:
             pass
-        # planstale 6h8j1r E-03: scope target freshness for pending plans. Rides this full-sweep seam
+        # planstale 24pey-dox93 E-03: scope target freshness for pending plans. Rides this full-sweep seam
         # beside check.from-spec-dangling. Its own try/except matching its neighbours.
         try:
             drift.extend(check_scope_path_target_stale(repo_root))
         except Exception:
             pass
-        # IPD ml7b9e (backlog j7daih) E-04: shipped-source comments citing nonexistent test files.
+        # IPD 29gud-xik14 (backlog 53guh-cic86) E-04: shipped-source comments citing nonexistent test files.
         # Rides this full-sweep seam beside check_scope_path_target_stale. Its OWN try/except matching
         # its neighbours (a failure must not suppress another scan). NOTE the seam runs only in this
         # `collisions` branch (`types == ["all"]`), so this rule fires on `aw check all` and NOT on a
@@ -6345,7 +6345,7 @@ def check_types(
             drift.extend(check_source_test_citations(repo_root))
         except Exception:
             pass
-        # setidhard bwgyum E-03: the FORWARD graduation link (`- Graduated-To:` on a source naming the
+        # setidhard 39rez-moq17 E-03: the FORWARD graduation link (`- Graduated-To:` on a source naming the
         # plan Set it became) is the same class of cross-tree ref check as the two back-link scans
         # above, so it rides the same once-per-full-sweep seam. Its OWN try/except, for the same stated
         # reason as its neighbours: a failure in one scan must not suppress another. NOTE the seam runs
@@ -6357,21 +6357,21 @@ def check_types(
             drift.extend(_releases_fwd.check_graduated_to(repo_root))
         except Exception:
             pass
-        # revgate Order 01 (15zvu6): a review file pointing at a nonexistent plan is the same class
+        # revgate Order 01 (57mir-sis78): a review file pointing at a nonexistent plan is the same class
         # of cross-tree ref check, run once in the full sweep. ADVISORY (`warning`), so it reports
         # without setting an exit code.
         try:
             drift.extend(check_review_dangling(repo_root))
         except Exception:
             pass
-        # rulingcarrier jge900 E-03: a Gate-Kind: decision ref that names no heading in DECISIONS.md.
+        # rulingcarrier 35xes-xeh76 E-03: a Gate-Kind: decision ref that names no heading in DECISIONS.md.
         # ADVISORY (`warning`), matching check_review_dangling's tier and rationale. Suppressed when
         # DECISIONS.md is absent so it never false-positives in managed target repos.
         try:
             drift.extend(check_decision_ref_dangling(repo_root))
         except Exception:
             pass
-        # gateresolve jdaozp E-04: resolve typed artifact and todo gate refs. Both sweeps ride
+        # gateresolve 43qoz-poy43 E-04: resolve typed artifact and todo gate refs. Both sweeps ride
         # the full sweep seam, sharing one dependency index to avoid per-sweep inventory rebuilding.
         gate_dep_index: Optional[_DepIndex] = None
         try:
@@ -6386,27 +6386,27 @@ def check_types(
             drift.extend(check_gate_ref_discharged(repo_root, index=gate_dep_index))
         except Exception:
             pass
-        # revsweep 5slbpi E-04: the OTHER half of the `->reviewed` attestation. The setter refuses the
+        # revsweep 27xuw-yag50 E-04: the OTHER half of the `->reviewed` attestation. The setter refuses the
         # transition; this rule catches a spec that reached `reviewed` some other way (a hand edit, a
         # pre-existing file). Same shared predicate, so the refusal and the finding cannot disagree.
         try:
             drift.extend(check_spec_review_attestation(repo_root))
         except Exception:
             pass
-        # proclint 79li67: the COMMIT-SCOPED untooled-status detector rides `aw check`/`aw check all`
+        # proclint 14mem-zos95: the COMMIT-SCOPED untooled-status detector rides `aw check`/`aw check all`
         # (a fast no-op when no plan status change is staged), the intermediate-transition sibling of
-        # the dulzpy pre-commit gate. It examines only commit-changed plan files (no whole-tree scan).
+        # the 58nug-wut16 pre-commit gate. It examines only commit-changed plan files (no whole-tree scan).
         try:
             drift.extend(check_status_untooled(repo_root))
         except Exception:
             pass
-        # IPD miimjb: the COMMIT-SCOPED illegal backlog transition detector rides `aw check`/`aw check all`
+        # IPD 51xom-fev30: the COMMIT-SCOPED illegal backlog transition detector rides `aw check`/`aw check all`
         # (a fast no-op when no backlog change is staged). It joins staged items by ID6.
         try:
             drift.extend(check_staged_illegal_backlog_transition(repo_root))
         except Exception:
             pass
-        # IPD 6jd6mh E-02: the post-cutover log-format rules (spec 4sd62s 4.3), commit-scoped and
+        # IPD 28wum-fon85 E-02: the post-cutover log-format rules (spec 45xew-rij49 4.3), commit-scoped and
         # dormant until a `meta/*.jsonl` log is in the index. Own try/except each, per this block.
         try:
             drift.extend(check_staged_meta_mirror_drift(repo_root))
@@ -6416,7 +6416,7 @@ def check_types(
             drift.extend(check_staged_meta_log_append(repo_root))
         except Exception:
             pass
-        # gateci 2vw35i: the complete release-gate rule family runs here via the shared
+        # gateci 18xov-wep65: the complete release-gate rule family runs here via the shared
         # `check_release_gates` aggregator, ensuring the full sweep and the distinct
         # `aw check release-gates` target cannot diverge in their composed rule sets.
         #
@@ -6436,7 +6436,7 @@ def check_types(
             drift.extend(check_release_gates(repo_root, grandfathered=grandfathered))
         except Exception:
             pass
-        # wslayout Order 05 (30jug9), spec kw5y2s Section 6.2: the emitted layout document is absent
+        # wslayout Order 05 (97hag-wup16), spec 69pev-qin86 Section 6.2: the emitted layout document is absent
         # or stale. A WORKSPACE-level rule, not a per-type one, so it rides this once-per-full-sweep
         # seam exactly like its neighbors above: fanning it out over `check_type` would emit the same
         # finding once per record type and would also fire it on `aw check plans`, where the state of
@@ -6446,7 +6446,7 @@ def check_types(
             drift.extend(check_system_layout(repo_root))
         except Exception:
             pass
-        # findtier Order 02 (`3i6rso`) E-04: the declared-identity-absent-from-filename advisory.
+        # findtier Order 02 (`35gic-teh45`) E-04: the declared-identity-absent-from-filename advisory.
         # Rides THIS once-per-full-sweep seam, beside its naming-family neighbours, and the placement
         # is the plan's OQ-01 decision on a measured count rather than a default: 18 findings against
         # a tree already reporting 323, so a sweep rule is not a flood, and the sweep is the surface
@@ -6464,7 +6464,7 @@ def check_types(
             )
         except Exception:
             pass
-        # idcapture Order 01 (`76w6mq`) E-05: a metadata-shaped `- Id:` outside the metadata region.
+        # idcapture Order 01 (`66vip-yit47`) E-05: a metadata-shaped `- Id:` outside the metadata region.
         # Rides THIS once-per-full-sweep seam beside its identity-family neighbours above, for the
         # same two reasons they do: it is CROSS-TREE (every record type at once), so fanning it out
         # over `check_type` would emit each finding once per type; and the full sweep is the surface
@@ -6485,7 +6485,7 @@ def check_types(
 
 
 # ======================================================================================
-# bklggrad orb9zb: shared close-legitimacy predicate for release-gated backlog items.
+# bklggrad 67tam-vom76: shared close-legitimacy predicate for release-gated backlog items.
 #
 # ONE predicate consumed by three surfaces so they cannot diverge (the status_untooled_gate
 # hook->check_engine pattern): the `aw backlog set done` setter gate (backlog.run_set), the
@@ -7097,7 +7097,7 @@ def _resolve_plan_state_from_text(repo_root: Path, plan_text: str) -> Optional[A
 
 
 def _from_backlog_value(text: str) -> Optional[str]:
-    """Return the captured `- From-Backlog:` value, or None if absent, sentinel, or malformed (plan okp2o4)."""
+    """Return the captured `- From-Backlog:` value, or None if absent, sentinel, or malformed (plan 88raj-fiy50)."""
     from agent_workflows import artifact_meta as _meta
 
     st = _meta.read_text(text)
@@ -7176,7 +7176,7 @@ def _resolve_evidence_candidate(
 
 
 def resolve_evidence_artifact(repo_root: Path, evidence: str) -> bool:
-    """Shared evidence resolver (bklggrad orb9zb E-03): checks safety, containment,
+    """Shared evidence resolver (bklggrad 67tam-vom76 E-03): checks safety, containment,
     existence, and records-tree location only for an evidence citation.
     `evaluate_blocking_close` and `evaluate_carrier_obligation` enforce the executed-plan
     and implemented-spec rules (and the carrier predicate defers to `- Carrier:` when
@@ -7349,7 +7349,7 @@ def _iter_plan_ipds(repo_root: Path):
 def _iter_spec_records(repo_root: Path):
     """Yield (path, text) for every spec under either layout's specs tree, skipping ignored dirs.
 
-    bklgrad Order 01 (v58bvy) E-06: mirrors ``_iter_plan_ipds`` so a spec can participate in the
+    bklgrad Order 01 (34fux-siv85) E-06: mirrors ``_iter_plan_ipds`` so a spec can participate in the
     ``From-Backlog`` handoff scan. Kept as its own iterator (rather than widening the plan one) so the
     plan-only callers keep their exact current behavior.
     """
@@ -7447,7 +7447,7 @@ def find_from_backlog_artifacts(
 ) -> List[Tuple[Path, str]]:
     """Every PLAN or SPEC whose `- From-Backlog:` names ``item_id6``.
 
-    SINGLE-ITEM ONLY (IPD jpn6hy): This call costs one full walk of the plans tree PLUS the specs
+    SINGLE-ITEM ONLY (IPD 18kun-wov51): This call costs one full walk of the plans tree PLUS the specs
     tree per call, so it is correct for a SINGLE known item and quadratic in a per-item loop.
     Callers needing many items must use `_from_backlog_carrier_index` instead, which builds the
     complete mapping in one shared pass.
@@ -7457,7 +7457,7 @@ def find_from_backlog_artifacts(
     both trees, looping over items costs O(items x corpus), which is two to three orders of magnitude
     worse than one shared index walk at this repository's scale. For example, 673 per-item calls
     took 155 s against 259 ms for one shared walk on a corpus of 878 plans and 38 specs (2026-09-28).
-    The ratio scales with the item count and corpus size and is not a constant: backlog item 8cpbia
+    The ratio scales with the item count and corpus size and is not a constant: backlog item 13tax-yik66
     observed 54x at 671 plans and 65 items, and a review re-run on 883 plans and 673 items measured
     roughly 449x (with the shared walk at 1.023 s rather than 259 ms because filesystem page-cache
     state dominates a disk walk). Assert the shape, not a fixed ratio.
@@ -7468,7 +7468,7 @@ def find_from_backlog_artifacts(
     path lookups and falsely refuses valid closes (F-05); see `_from_backlog_carrier_index`'s docstring
     for details.
 
-    bklgrad Order 01 (v58bvy) E-06: the HANDOFF route previously scanned plan IPDs ONLY, so a
+    bklgrad Order 01 (34fux-siv85) E-06: the HANDOFF route previously scanned plan IPDs ONLY, so a
     spec-first graduation (a spec carrying `From-Backlog` plus the SAME `Blocks-Release`) was invisible
     and its backlog item could never legitimately close. A spec preserves the gate exactly as well as a
     plan does, so both are accepted here. Plans are yielded first so an existing plan-based handoff
@@ -7482,7 +7482,7 @@ def find_from_backlog_artifacts(
 def find_from_spec_plans(repo_root: Path, spec_id6: str) -> List[Tuple[Path, str]]:
     """Every plan whose `- From-Spec:` names `spec_id6`. Returns [(path, blocks_release_or_'')].
 
-    SINGLE-ITEM ONLY (IPD jpn6hy): mirrors `find_from_backlog_plans`.
+    SINGLE-ITEM ONLY (IPD 18kun-wov51): mirrors `find_from_backlog_plans`.
     """
     out: List[Tuple[Path, str]] = []
     if not spec_id6:
@@ -7496,25 +7496,25 @@ def find_from_spec_plans(repo_root: Path, spec_id6: str) -> List[Tuple[Path, str
 
 
 # --------------------------------------------------------------------------------------
-# graduate Order 01 (`jxxec8`): the REVERSE direction of the source link.
+# graduate Order 01 (`99sur-pad41`): the REVERSE direction of the source link.
 #
 # `check.from-backlog-dangling` and `check.from-spec-dangling` ask the FORWARD question ("does THIS
 # artifact's source link resolve?"). Nothing asked the reverse ("what already exists for this
 # source?"), so whoever graduates a spec or backlog item had no way to see that the source already
 # has plans. Measured at authoring: 33 sources carry MORE THAN ONE artifact, the largest being spec
-# `25kzda` with ten, and spec `6m4kow` (the motivating case of backlog `6h7y2y`) already had three
+# `76hik-sih74` with ten, and spec `52put-kuc22` (the motivating case of backlog `14dit-zik18`) already had three
 # executed plans when that item was filed, two of whose premises had therefore already shipped.
 #
 # PLANS **AND** SPECS, NOT PLANS ONLY. A spec is an "equally valid gate carrier" (AGENTS.md), which
 # is exactly why `find_from_backlog_artifacts` above exists: the handoff route once scanned plan
 # IPDs only, so a spec-first graduation was invisible. Measured, SIX spec records carry a source
-# link and they sit on the biggest clusters (`6m4kow`->`25kzda`, `77tr3o`->`kxkc04`,
-# `c4gd2h`->`kjzlgw`, `7ckptx`->`vqv9im`, ...), so a plans-only index would answer "what exists for
-# 25kzda" with nine plans and stay silent about the spec that already addresses it.
+# link and they sit on the biggest clusters (`52put-kuc22`->`76hik-sih74`, `95mon-hep29`->`44kix-taj65`,
+# `62zek-fof27`->`85pis-guz98`, `50wuq-buw14`->`65zab-cim26`, ...), so a plans-only index would answer "what exists for
+# 76hik-sih74" with nine plans and stay silent about the spec that already addresses it.
 #
 # EVERY SOURCE BULLET, NOT THE FIRST MATCH, and this is a MEASURED requirement. Six plans carry BOTH
-# a `From-Backlog:` and a `From-Spec:` bullet (the four `orchretire` plans plus `h0zljh` and
-# `4fodkt`), so the single-match `.search` the forward readers use - correct for THEIR question -
+# a `From-Backlog:` and a `From-Spec:` bullet (the four `orchretire` plans plus `10rub-kiy41` and
+# `21ren-wif52`), so the single-match `.search` the forward readers use - correct for THEIR question -
 # would drop one edge per dual-link plan and under-report two real clusters. Hence `finditer`.
 #
 # ONE PASS OVER THE CORPUS, NOT ONE PASS PER SOURCE. `find_from_backlog_artifacts` is the right
@@ -7899,12 +7899,12 @@ def graduation_cluster(
 
 
 #: THE VIEW'S OWN HONESTY, AS DATA, so it can be rendered into the OUTPUT rather than living only in
-#: a plan file. Backlog `6h7y2y` names three cases and requires the work to "say honestly which of
+#: a plan file. Backlog `14dit-zik18` names three cases and requires the work to "say honestly which of
 #: the three cases above it can and cannot detect"; a limit recorded only in a plan is invisible to
 #: the person reading the view, which is exactly who needs it.
 #:
 #: Each row is (case, verdict, why). The verdicts are deliberately NOT all positive: over-claiming
-#: here would be the same false confidence backlog `6h7y2y` exists to prevent.
+#: here would be the same false confidence backlog `14dit-zik18` exists to prevent.
 GRADUATION_VIEW_LIMITS: Tuple[Tuple[str, str, str], ...] = (
     (
         "legitimate decomposition",
@@ -7924,7 +7924,7 @@ GRADUATION_VIEW_LIMITS: Tuple[Tuple[str, str, str], ...] = (
         "there is no per-requirement tracking: a spec carries ONE whole-artifact status with no "
         "partial-implementation state, and `implemented` requires only a resolvable citation rather "
         "than semantic verification, so 'is requirement G5 built?' cannot be answered mechanically. "
-        "Tracked by backlog `f1sw71`",
+        "Tracked by backlog `12cat-yud56`",
     ),
 )
 
@@ -7999,7 +7999,7 @@ def _same_release(
 def _carrier_is_executed(path: Path) -> bool:
     """True iff the carrier artifact is in a finished terminal state.
 
-    Maintainer ruling 2026-09-26 (OQ-01, backlog rwhbci, closescope 2a6phj):
+    Maintainer ruling 2026-09-26 (OQ-01, backlog 91teg-mix53, closescope 75vuy-bib72):
     a release-blocking backlog item may close done on the HANDOFF route only
     when the carrier has actually executed/implemented.
 
@@ -8199,7 +8199,7 @@ def evaluate_blocking_close(
     lane_carrier_override: Optional[tuple[str, str]] = None,
     carrier_index: Optional[Dict[str, List[Tuple[Path, Optional[str]]]]] = None,
 ) -> CloseVerdict:
-    """The shared close-legitimacy predicate for a release-gated backlog item (bklggrad orb9zb).
+    """The shared close-legitimacy predicate for a release-gated backlog item (bklggrad 67tam-vom76).
 
     Reads the item's POST-mutation state (pass `item_text` to evaluate an in-memory item, e.g. after
     a same-call `--blocks-release -`/`--evidence`; else the file is read). Only items that carry a
@@ -8207,7 +8207,7 @@ def evaluate_blocking_close(
 
     Transitions:
       -> done   : LEGITIMATE iff one of
-                    HANDOFF  - at least one same-gate carrier exists AND every From-Backlog carrier, gated or not, is executed/implemented, matching runner_shared.evaluate_backlog_close (backlog kntbbc)
+                    HANDOFF  - at least one same-gate carrier exists AND every From-Backlog carrier, gated or not, is executed/implemented, matching runner_shared.evaluate_backlog_close (backlog 98bor-qod93)
                     SATISFIED- a resolvable `evidence` artifact citation
                     DE-GATED - the (post-mutation) item no longer carries Blocks-Release
                   else ILLEGITIMATE (severity error, fail-closed).
@@ -8277,9 +8277,9 @@ def evaluate_blocking_close(
                 True, "ok", "no release gate to preserve", (), "DE-GATED"
             )
         # HANDOFF: at least one same-gate carrier exists AND every From-Backlog carrier, gated or not,
-        # is executed/implemented, matching runner_shared.evaluate_backlog_close (backlog kntbbc).
-        # Maintainer ruling 2026-09-26 (OQ-01, backlog rwhbci, closescope 2a6phj), tightened by
-        # anycarrier Order 1 (2o5wka, backlog lsbd32) and kntbbc Order 1 (jykyqb).
+        # is executed/implemented, matching runner_shared.evaluate_backlog_close (backlog 98bor-qod93).
+        # Maintainer ruling 2026-09-26 (OQ-01, backlog 91teg-mix53, closescope 75vuy-bib72), tightened by
+        # anycarrier Order 1 (88tuc-bid27, backlog 51now-buq37) and 98bor-qod93 Order 1 (13soc-per61).
         same_gate_carriers: List[Path] = []
         all_carriers: List[Path] = []
         if item_id6:
@@ -8393,7 +8393,7 @@ def evaluate_blocking_close(
             None,
         )
 
-    # bklgrad Order 01 (v58bvy) E-03: `graduated` is EXPLICITLY legitimate for a release-gated item and
+    # bklgrad Order 01 (34fux-siv85) E-03: `graduated` is EXPLICITLY legitimate for a release-gated item and
     # drops nothing: the item keeps its `Blocks-Release` field, and `aw attention` maps `graduated` to
     # `active` (not `done`), so it stays in the outstanding release-blocker set. This is stated as its
     # own branch rather than left to the trailing "unchecked" fall-through so it cannot be mistaken for
@@ -8547,7 +8547,7 @@ def _from_backlog_carrier_index(
     """Query plans and specs indexed by `- From-Backlog:` item id6:
     ``{item_id6: [(carrier_path, carrier_blocks_release_or_None), ...]}``.
 
-    nobugship rgaasb E-01. THE SINGLE OWNER of "which artifacts carry a handoff for this item",
+    nobugship 11cij-qiv81 E-01. THE SINGLE OWNER of "which artifacts carry a handoff for this item",
     consumed by BOTH `check_release_gate_consistency` (Rule 2) and `check_live_bug_gate`, so the two
     rules cannot disagree about what a carrier is and neither needs its own copy of the
     `Blocks-Release` / `From-Backlog` regexes.
@@ -8579,7 +8579,7 @@ def _item_close_date(
     repo_root: Optional[Path] = None,
     item_id6: Optional[str] = None,
 ) -> Optional[str]:
-    """Derive the close date (compact YYYYMMDD) for a backlog item from its workflow history (b24o3q E-02).
+    """Derive the close date (compact YYYYMMDD) for a backlog item from its workflow history (69cey-kep21 E-02).
 
     Reads events via `artifact_meta.history(item_id6)` when repository context is provided,
     extracting the newest record date and formatting compact YYYYMMDD (D-6). Falls back to
@@ -8627,7 +8627,7 @@ def _item_close_date(
 
 
 class HandoffReadyFinding(NamedTuple):
-    """One reason a source's handoff is not ready (sbiv1j E-01)."""
+    """One reason a source's handoff is not ready (61faj-cof29 E-01)."""
 
     code: str
     plan_id6: str
@@ -8655,7 +8655,7 @@ def evaluate_handoff_ready(
     carrier_index: Optional[Dict[str, List[Tuple[Path, Optional[str]]]]] = None,
     plan_setid_index: Optional[Dict[str, List[GraduationArtifact]]] = None,
 ) -> HandoffReadyResult:
-    """Evaluate whether all handed-off plans for a source are ready (gradcover sbiv1j E-01).
+    """Evaluate whether all handed-off plans for a source are ready (gradcover 61faj-cof29 E-01).
 
     source_type: 'backlog' | 'spec'
     source_id6: the source artifact's 6-character identifier.
@@ -9060,7 +9060,7 @@ def check_graduation_incomplete(
     include_untracked: bool = False,
     include_retired: bool = False,
 ) -> List[_core.Drift]:
-    """Flag graduated backlog items or implementing specs whose handoff is not ready (sbiv1j E-04).
+    """Flag graduated backlog items or implementing specs whose handoff is not ready (61faj-cof29 E-04).
 
     Grandfathered by cutover 'graduation_ready': only artifacts whose transition date is on
     or after the cutover are evaluated. Older transitions are grandfathered.
@@ -9221,7 +9221,7 @@ def check_release_gate_consistency(
     grandfathered: bool = False,
     staged_only: bool = False,
 ) -> List[_core.Drift]:
-    """bklggrad orb9zb E-05: cross-tree consistency rules reusing `evaluate_blocking_close`.
+    """bklggrad 67tam-vom76 E-05: cross-tree consistency rules reusing `evaluate_blocking_close`.
 
     ERROR-severity (fold into the exit-blocking sweep):
       check.blocking-item-closed-without-gate - an already-`done` blocking item whose gate was not
@@ -9229,11 +9229,11 @@ def check_release_gate_consistency(
       check.from-backlog-gate-mismatch - a LIVE `From-Backlog` plan or spec whose `Blocks-Release`
         differs from the backlog item's Blocks-Release (a broken handoff).
 
-    INFO-severity advisory (opt-in grandfathered sweep, heh05a E-03):
+    INFO-severity advisory (opt-in grandfathered sweep, 90baz-kat76 E-03):
       check.blocking-close-grandfathered - an already-`done` blocking item closed before the cutover date
         (or undatable) whose gate was not preserved/satisfied (the grandfathered historical residue).
 
-    RULE 2 IS NARROWED TO A LIVE CARRIER (nobugship rgaasb; maintainer ruling on parent `qmgn12`
+    RULE 2 IS NARROWED TO A LIVE CARRIER (nobugship 11cij-qiv81; maintainer ruling on parent `27zav-diy29`
     OQ-03, 2026-09-12). A carrier in a TERMINAL directory (`executed/`, `superseded/`,
     `not-executed/`) is SKIPPED. This is a restatement of the one-way obligation the rule already
     implements, not a new exemption, and the reasoning is the maintainer's: what this rule protects
@@ -9331,7 +9331,7 @@ def check_release_gate_consistency(
     if staged_only:
         return drift
 
-    # Rule 1 at-rest arm (gateatrest b24o3q E-03) and grandfathered advisory arm (heh05a E-03):
+    # Rule 1 at-rest arm (gateatrest 69cey-kep21 E-03) and grandfathered advisory arm (90baz-kat76 E-03):
     # judges committed done backlog items on disk against the stamped cutover date, deduplicating
     # against the staged arm and each other by location.
     from agent_workflows import artifact_meta as _meta
@@ -9485,19 +9485,19 @@ def check_release_gate_consistency(
             gate = _meta_single_token((st.fields or {}).get("blocks_release"))
             if item_id and gate:
                 item_gate[item_id] = (gate, str(f))
-        # bklgrad Order 01 (v58bvy) E-07: scan PLANS AND SPECS. A spec is now an accepted HANDOFF gate
+        # bklgrad Order 01 (34fux-siv85) E-07: scan PLANS AND SPECS. A spec is now an accepted HANDOFF gate
         # carrier (E-06), so the consistency rule must cover it too or the checker and the setter diverge:
         # a spec could carry a mismatched gate, be accepted as a carrier by nothing, and never be flagged.
         #
-        # nobugship rgaasb E-01: the walk itself now comes from the shared `_from_backlog_carrier_index`
+        # nobugship 11cij-qiv81 E-01: the walk itself now comes from the shared `_from_backlog_carrier_index`
         # so this rule and `check_live_bug_gate` have ONE definition of a carrier between them.
         release_cache: Dict[str, Optional[Path]] = {}
         for target_id6, carriers in _from_backlog_carrier_index(owner_root).items():
             if target_id6 not in item_gate:
-                continue  # dangling From-Backlog is check.from-backlog-dangling's job (ku93tn)
+                continue  # dangling From-Backlog is check.from-backlog-dangling's job (70jiq-dep36)
             item_br, _item_path = item_gate[target_id6]
             for p, carrier_br in carriers:
-                # nobugship rgaasb: SKIP A TERMINAL CARRIER (parent qmgn12 OQ-03 ruling). See the
+                # nobugship 11cij-qiv81: SKIP A TERMINAL CARRIER (parent 27zav-diy29 OQ-03 ruling). See the
                 # docstring: a finished plan's gate is history, not a live claim, and it cannot drop a
                 # future obligation.
                 if is_retired(p):
@@ -9528,7 +9528,7 @@ def check_live_bug_gate(repo_root: Path) -> List[_core.Drift]:
 
     THE RULE THIS ENFORCES IS WRITTEN DOWN, and this docstring deliberately POINTS AT that text
     rather than restating the policy, so the two cannot drift: `AGENTS.md`, section "Every live bug
-    gates the next release" (written by sibling plan `zqs0px`). In short: we do not ship known bugs,
+    gates the next release" (written by sibling plan `18qov-pac72`). In short: we do not ship known bugs,
     so a `bug` MUST carry a release gate while it is LIVE.
 
     LIVE means `open`, `blocked` or `graduated`, which is the same live set `aw attention` uses. The
@@ -9571,7 +9571,7 @@ def check_live_bug_gate(repo_root: Path) -> List[_core.Drift]:
 
     HONEST LIMIT: the rule keys on `- Work-Kind:`, which is an AUTHOR'S CLASSIFICATION. A genuine
     defect filed as `chore` or `followup` is invisible to it, and that leak is real and measured
-    (backlog `59t9x5` was filed `chore` and reclassified `bug` by the maintainer). This is a strict
+    (backlog `91vav-nak67` was filed `chore` and reclassified `bug` by the maintainer). This is a strict
     improvement over nothing; it is NOT a completeness claim.
     """
     from agent_workflows import artifact_meta as _meta
@@ -9663,7 +9663,7 @@ def check_release_gates(
     *,
     grandfathered: bool = False,
 ) -> List[_core.Drift]:
-    """Validate the release-gate rule family across the repository (IPD 2vw35i).
+    """Validate the release-gate rule family across the repository (IPD 18xov-wep65).
 
     This exposes the complete release-gate rule family as a distinct named target outside the full
     sweep, calling the shared predicates rather than diverging.
@@ -9720,7 +9720,7 @@ def release_gate_warnings(
     *,
     item_ids: Optional[Collection[str]] = None,
 ) -> List[_core.Drift]:
-    """bklggrad orb9zb E-06: WARN-severity release-gate findings for the attention human view. These
+    """bklggrad 67tam-vom76 E-06: WARN-severity release-gate findings for the attention human view. These
     NEVER set an exit code (returned separately from the exit-blocking `check_release_gate_consistency`).
 
       check.orphaned-live-blocker - a still-`open` blocking backlog item that has ALREADY been
@@ -9818,7 +9818,7 @@ def graduated_closable_warnings(
     *,
     item_ids: Optional[Collection[str]] = None,
 ) -> List[_core.Drift]:
-    """isnqja E-03: advisory findings for the attention human view.
+    """72tew-sox53 E-03: advisory findings for the attention human view.
 
     Surfaces graduated backlog items whose From-Backlog carriers are ALL terminal
     (plans executed, specs implemented), advising to close the item done with an
@@ -9928,7 +9928,7 @@ def graduated_closable_warnings(
 
 
 # ======================================================================================
-# ipddeps Order ovbnyq (spec 25kzda 2.9-2.11): the ONE shared cross-IPD dependency evaluator.
+# ipddeps Order 75zec-yag10 (spec 76hik-sih74 2.9-2.11): the ONE shared cross-IPD dependency evaluator.
 #
 # Parses each `Item-Dependencies` statement once (child 01's `parse_item_dependencies`), resolves
 # every typed id6 edge once against a repo identity index, builds ONE directed IPD->IPD graph,
@@ -9953,7 +9953,7 @@ class _DepIndex(NamedTuple):
     owners: Dict[str, List[Tuple[str, Optional[str], str]]]
 
 
-# revgate Order 03 (7nkcgp) E-03. An `executed:` edge whose target resolves but carries recorded
+# revgate Order 03 (98det-qay16) E-03. An `executed:` edge whose target resolves but carries recorded
 # unresolved gating findings. See the RULE_REGISTRY entry for why reuse of `dangling`/`ambiguous` was
 # evaluated and rejected (they are identity verdicts; this is a target-quality verdict).
 _REVIEW_DEP_BLOCKED_RULE = "check.ipd-dependency-findings-blocked"
@@ -10056,14 +10056,14 @@ def evaluate_ipd_dependencies(
     are evaluated for per-statement findings, but the cycle graph is still built from the whole repo
     so an inter-plan cycle involving the target is caught.
 
-    `overlay` (path_str -> text) is the STAGED-OVERLAY entry point (ipddeps mp88bl): the commit-scoped
+    `overlay` (path_str -> text) is the STAGED-OVERLAY entry point (ipddeps 50neb-bam59): the commit-scoped
     pre-commit hook passes the staged blob content of each staged `.ipd.md`, which OVERRIDES the
     on-disk text for BOTH the whole-repo cycle graph and the per-statement checks, so a staged edge
     that introduces/participates in a cycle is caught. Paths in `overlay` not already on disk are
     added to the graph (a newly-staged plan). Pure w.r.t. the overlay; no disk writes.
 
     `actions` (path_str -> ``"review"``/``"execute"``/``"orchestrate"``) is the CONSUMING ACTION for
-    each evaluated plan, and it exists because spec 25kzda 2.9 makes `executed:` satisfaction
+    each evaluated plan, and it exists because spec 76hik-sih74 2.9 makes `executed:` satisfaction
     ACTION-DEPENDENT. Its review row states that a review turn is satisfied by a target in
     `executed`, `reviewed`, or `approved` and that "terminal execution evidence is NOT required,
     because a review turn writes no code and therefore cannot be invalidated by an unexecuted
@@ -10071,7 +10071,7 @@ def evaluate_ipd_dependencies(
     execution-readiness) does NOT apply to a review turn, and applying it there contradicts the spec.
 
     MEASURED DEFECT THIS CLOSES (2026-09-08): `aw oc run runanalytics orchprobe hostdefault ...` was
-    refused at preflight because `m7gvuz` declares `executed:r2i1b1, executed:8tgg6g` and those two
+    refused at preflight because `53heq-pic48` declares `executed:47sav-zer94, executed:69qiw-huk95` and those two
     targets carry unresolved gating findings. But every one of those plans was `to-review`, i.e. the
     consuming action was `review`, and the run reviewed nothing at all: 8 selectors and 21 items were
     refused over an edge whose own spec row exempts them. Worse, it was CIRCULAR, because the
@@ -10125,7 +10125,7 @@ def _evaluate_ipd_dependencies_impl(
     from agent_workflows import selectors as _selectors
 
     cutover_date = _config.dependency_cutover_date(repo_root)
-    # revgate Order 03 (7nkcgp) E-03: resolve the findings threshold ONCE per evaluation rather than
+    # revgate Order 03 (98det-qay16) E-03: resolve the findings threshold ONCE per evaluation rather than
     # per edge. `off` short-circuits the new check entirely inside the shared predicate.
     try:
         _findings_thr: Optional[str] = _config.findings_gate_threshold(repo_root)
@@ -10175,7 +10175,7 @@ def _evaluate_ipd_dependencies_impl(
         plan_path_set = set(merged.keys())
         for p, text in all_plans:
             ps = str(p)
-            # IPD `76w6mq`: the owner id6 is read from the plan's METADATA REGION, the same bound every
+            # IPD `66vip-yit47`: the owner id6 is read from the plan's METADATA REGION, the same bound every
             # other identity reader uses, so a plan that QUOTES another plan's metadata block cannot be
             # entered into the dependency graph under the quoted id6. Measured at the time of the change:
             # no plan in the corpus changes its graph identity, so this is a fail-safe alignment rather
@@ -10342,8 +10342,8 @@ def _evaluate_ipd_dependencies_impl(
             elif verdict == "ambiguous":
                 drift.append(_core.Drift(ps, _S.RULE_IPD_DEP_AMBIGUOUS, detail or ""))
             elif verdict == "ok":
-                # (7) revgate Order 03 (7nkcgp) E-03: the edge's identity is fine, but an `executed:`
-                # edge additionally requires the target to be sound. Spec 25kzda Section 2.9 is
+                # (7) revgate Order 03 (98det-qay16) E-03: the edge's identity is fine, but an `executed:`
+                # edge additionally requires the target to be sound. Spec 76hik-sih74 Section 2.9 is
                 # explicit that an `executed:` edge is satisfied only by "verified terminal execution,
                 # not merely a file whose status text says `executed`", so an unresolved gating finding
                 # on the target is a legitimate non-satisfaction rather than a novel restriction.
@@ -10441,12 +10441,12 @@ def check_plan_priority(
     include_untracked: bool = False,
     include_retired: bool = False,
 ) -> List[_core.Drift]:
-    """Validate the recognized-but-optional `- Priority:` enum on each plan (xprio 1b45el E-02).
+    """Validate the recognized-but-optional `- Priority:` enum on each plan (xprio 11het-haw85 E-02).
 
     Priority is OPTIONAL on an IPD (schema RECOGNIZES it; the enum value check lives HERE, in
     `aw check`, per the documented convention). A plan carrying an out-of-vocab `- Priority:` value
     is flagged `check.priority-invalid`; a plan with a valid value (or NO Priority at all, or the
-    `grandfathered` sentinel admitted by planprio lkexaw E-09) is silent.
+    `grandfathered` sentinel admitted by planprio 17mox-xoc89 E-09) is silent.
     The vocabulary is the SHARED `backlog.PRIORITIES` (imported, never forked). This is a plain
     metadata-enum check on the plan's OWN field (precedent: backlog.validate_item's priority guard),
     NOT a cross-tree dangling/reference check, so it runs in the plans-type content path (reached by
@@ -10500,12 +10500,12 @@ def check_plan_work_kind(
     include_untracked: bool = False,
     include_retired: bool = False,
 ) -> List[_core.Drift]:
-    """Validate the recognized-but-optional `- Work-Kind:` enum on each plan (wkindname ng2blv E-05).
+    """Validate the recognized-but-optional `- Work-Kind:` enum on each plan (wkindname 78dur-sej19 E-05).
 
     Work-Kind is OPTIONAL on an IPD (schema RECOGNIZES it; the enum value check lives HERE, in
     `aw check`, per the documented convention). A plan carrying an out-of-vocab `- Work-Kind:` value
     is flagged `check.work-kind-invalid`; a plan with a valid value (or NO Work-Kind at all, or the
-    `grandfathered` sentinel admitted by planprio lkexaw E-09) is silent.
+    `grandfathered` sentinel admitted by planprio 17mox-xoc89 E-09) is silent.
     The vocabulary is the SHARED `backlog.KINDS` (imported, never forked). This is a plain
     metadata-enum check on the plan's OWN field, NOT a cross-tree dangling/reference check, so it runs
     in the plans-type content path (reached by both `aw check plans` and the `aw check all` fan-out,
@@ -10561,7 +10561,7 @@ def check_plan_date_filename_mismatch(
 ) -> List[_core.Drift]:
     """Validate that each clustered plan's filename date matches its own `- Date:` metadata.
 
-    IPD wyk11f (from backlog mt6j1p).
+    IPD 97wuv-qoh60 (from backlog 12hor-boh54).
     Fires only when:
     (1) the filename parses via artifact_naming.parse_clustered (clustered plan name);
     (2) AND the body carries an anchored ISO `- Date:` line, read via _plan_date_compact;
@@ -10619,7 +10619,7 @@ def check_plan_priority_required(
     include_untracked: bool = False,
     include_retired: bool = False,
 ) -> List[_core.Drift]:
-    """Validate that plans at the ready-to-execute gate have Priority and Work-Kind (planprio lkexaw E-04).
+    """Validate that plans at the ready-to-execute gate have Priority and Work-Kind (planprio 17mox-xoc89 E-04).
 
     Reads the SAME predicates as the lint gate (ipd_lint.check_plan_priority / check_plan_work_kind),
     so the checkpoint gate and the repo-wide sweep cannot drift apart.
@@ -10697,7 +10697,7 @@ _REVIEW_DANGLING_RULE = "check.review-dangling"
 def _review_subject_id_sets(repo_root: Path) -> Dict[str, set]:
     """The known-id6 set for each `Subject-Type`, keyed by the CLOSED vocabulary's own values.
 
-    ONE place decides which tree a subject type resolves against (revsweep `eyh1fu` E-03). Both
+    ONE place decides which tree a subject type resolves against (revsweep `63dan-juy45` E-03). Both
     entries query `artifact_meta` over `.ipd.md` / `.spec.md` records, so this helper adds no
     second "which ids exist" mechanism and, in particular, no `.aw/records/reviews` or specs-tree
     path literal of its own.
@@ -10740,7 +10740,7 @@ def check_review_dangling(repo_root: Path) -> List[_core.Drift]:
     the severity buys is that NO LIFECYCLE GATE consumes it (no `aw ipd lint` checkpoint, no
     begin/finalize refusal, no dependency block).
 
-    RESOLUTION IS TYPE-DIRECTED (revsweep `eyh1fu` E-03, spec `6m4kow` R-03): the id6 is resolved
+    RESOLUTION IS TYPE-DIRECTED (revsweep `63dan-juy45` E-03, spec `52put-kuc22` R-03): the id6 is resolved
     against the tree named by `- Subject-Type:`, not against the plans tree unconditionally, which is
     what makes a spec review filable at all. The per-type id sets come from
     :func:`_review_subject_id_sets`.
@@ -10966,7 +10966,7 @@ def resolve_gate_ref(
 ) -> GateRefResolution:
     """Resolve a typed gate reference against its in-tree target.
 
-    Resolution order (gateresolve jdaozp E-01):
+    Resolution order (gateresolve 43qoz-poy43 E-01):
     1. FIRST probe the ref as a repo-relative path (with any `#anchor` stripped),
        contained strictly within repo_root.
     2. SECOND resolve the ref as an artifact id6 through the dependency index.
@@ -11233,14 +11233,14 @@ _SPEC_REVIEW_ATTESTATION_RULE = "check.spec-review-unattested"
 def check_spec_review_attestation(repo_root: Path) -> List[_core.Drift]:
     """Flag a spec CURRENTLY at `- Status: reviewed` with no conforming review record.
 
-    revsweep `5slbpi` E-04, spec `6m4kow` R-11/R-12. The setter half refuses the TRANSITION; this half
+    revsweep `27xuw-yag50` E-04, spec `52put-kuc22` R-11/R-12. The setter half refuses the TRANSITION; this half
     catches a spec that reached `reviewed` some OTHER way - a hand edit, an import, a pre-toolkit
     file - because a gate that only guards the front door leaves the window open. Both halves consult
     the SAME predicate (`review_findings.review_attestation_missing`), which is what R-12 requires and
     what keeps the refusal a user meets and the finding a check reports from disagreeing about one spec.
 
     SCOPED TO `reviewed` AND NOTHING ELSE, which is also what makes grandfathering FREE rather than
-    configured (`5slbpi` DECISION D2). `reviewed` is a TRANSIENT state on the way to `approved`, and
+    configured (`27xuw-yag50` DECISION D2). `reviewed` is a TRANSIENT state on the way to `approved`, and
     measured at implementation NO spec in this repository sat there: the census was 15 `implemented`,
     5 `approved`, 2 `draft`, 2 `deferred`, 1 `to-review`, 1 `superseded`, 1 `implementing`. So the 20
     pre-existing `approved`/`implemented` specs - none of which has a review record and none of which
@@ -11348,7 +11348,7 @@ def known_spec_ids(repo_root: Path) -> Set[str]:
 def check_from_spec_dangling(repo_root: Path) -> List[_core.Drift]:
     """Flag a plan (or spec) whose `- From-Spec:` does not resolve to an existing spec id6.
 
-    detrun Order bmh754 (spec 25kzda): the SPEC-side sibling of `releases.check_from_backlog`, and the
+    detrun Order 22qur-peh16 (spec 76hik-sih74): the SPEC-side sibling of `releases.check_from_backlog`, and the
     value-validation half of the `META_FROM_SPEC` schema recognition. The schema layer deliberately
     only stops the IPD-M103 "unknown field" error; whether the id6 actually resolves is a CROSS-TREE
     reference question, so it lives here on the same full-sweep seam as `check.from-backlog-dangling`,
@@ -11416,12 +11416,12 @@ def check_from_spec_dangling(repo_root: Path) -> List[_core.Drift]:
 
 
 # --------------------------------------------------------------------------------------
-# IPD 0ykozn (backlog 1zknu7): flag a pending plan citing a known spec without carrying
+# IPD 40qad-ked18 (backlog 11kiv-koz61): flag a pending plan citing a known spec without carrying
 # - From-Spec: and provide the --from-spec setter.
 
 _PLAN_SPEC_LINK_MISSING_RULE = "check.plan-spec-link-missing"
 
-# IPD jm27py E-01: explicit "no spec source" sentinels that silence check.plan-spec-link-missing.
+# IPD 42tuz-wuf50 E-01: explicit "no spec source" sentinels that silence check.plan-spec-link-missing.
 # `unresolved` is deliberately excluded because it is the scaffold's placeholder for "not decided
 # yet" (ipd_authoring._AUTHORING_PLACEHOLDERS), so treating it as an answer would turn the nudge's
 # main target into a false negative.
@@ -11489,7 +11489,7 @@ def parse_cited_spec_ids(
     """Return ordered, deduplicated spec id6s cited in Concern/Scope/Scope-Paths bullets,
     ``## Concern``/``## Scope`` body sections, and log-stored ``scope_paths``.
 
-    Pure function (IPD 0ykozn E-03 / PR-502; extended in IPD szykgd for metadata-v2 plans).
+    Pure function (IPD 40qad-ked18 E-03 / PR-502; extended in IPD 53fon-jax57 for metadata-v2 plans).
     Consumes legacy bullets via ``artifact_meta.read_multiline_bullets``, scans ``## Concern`` and
     ``## Scope`` Markdown body sections while respecting fenced code blocks, and reads
     ``state.fields.get("scope_paths")`` (list or str) when ``state`` is provided.
@@ -11527,7 +11527,7 @@ def check_plan_spec_link_missing(
 ) -> List[_core.Drift]:
     """Pending-scoped advisory rule flagging a pending plan citing a known spec without From-Spec.
 
-    IPD 0ykozn E-04 / PR-501; amended by IPD jm27py and IPD szykgd.
+    IPD 40qad-ked18 E-04 / PR-501; amended by IPD 42tuz-wuf50 and IPD 53fon-jax57.
     Flags a plan in a `pending/` lane whose `- Concern:`, `- Scope:`, `- Scope-Paths:`,
     `## Concern`, `## Scope`, or log-stored `scope_paths` cites a resolvable spec id6 while
     carrying neither a valid `- From-Spec:` link, an explicit "no spec source" sentinel (`none`
@@ -11644,7 +11644,7 @@ def check_plan_spec_link_missing(
 
 
 # --------------------------------------------------------------------------------------
-# IPD 3dexf1 (backlog 7pntcb): cross-check a spec's acceptance criteria against the
+# IPD 29sik-ruh52 (backlog 13fem-tun57): cross-check a spec's acceptance criteria against the
 # coverage of the plan Set implementing it.
 
 _SPEC_CRITERIA_UNCOVERED_RULE = "check.spec-criteria-uncovered"
@@ -11761,7 +11761,7 @@ def check_spec_criteria_uncovered(
 ) -> List[_core.Drift]:
     """Cross-check spec acceptance criteria against the validation coverage of the plan Set implementing it.
 
-    IPD 3dexf1 (backlog 7pntcb). Emits AT MOST ONE Drift per spec, at severity `info`.
+    IPD 29sik-ruh52 (backlog 13fem-tun57). Emits AT MOST ONE Drift per spec, at severity `info`.
     Applies the namespace-in-use gate (E-03): if 0 criteria are matched, emits nothing.
     """
     repo_root = Path(repo_root)
@@ -11814,16 +11814,16 @@ def check_spec_criteria_uncovered(
             else:
                 uncovered.append(cid)
 
-        # NAMESPACE-IN-USE GATE (IPD 3dexf1 E-03, finding F-04):
+        # NAMESPACE-IN-USE GATE (IPD 29sik-ruh52 E-03, finding F-04):
         # When ZERO criteria of the spec are matched anywhere in the linked plans' search space,
         # emit NOTHING for this spec. A plan Set citing a foreign or alternate id namespace (e.g.
         # citing requirement ids `R-*` instead of criterion ids `A-*`, or constraint ids `C<n>`
         # instead of `AC-*`) is reporting-silent rather than reported as wholly uncovered.
         #
         # ACCEPTED FALSE NEGATIVE: The cost of this gate is that a Set that legitimately names NO
-        # criterion at all (e.g. 7p3tt8 from the motivating review) is also silent. This is accepted
+        # criterion at all (e.g. 98pix-dor86 from the motivating review) is also silent. This is accepted
         # permanently because the alternative is a rule whose every live finding is a false positive
-        # (spec 6m4kow and the artifact-metadata-storage spec since superseded by 4sd62s are the ONLY reported specs at HEAD without this gate, both namespace
+        # (spec 52put-kuc22 and the artifact-metadata-storage spec since superseded by 45xew-rij49 are the ONLY reported specs at HEAD without this gate, both namespace
         # mismatches).
         if not matched:
             continue
@@ -11870,9 +11870,9 @@ def check_spec_criteria_uncovered(
 
 
 # --------------------------------------------------------------------------------------
-# planstale 6h8j1r (backlog mlc6mj): scope target freshness for pending plans.
+# planstale 24pey-dox93 (backlog 64dug-gaz91): scope target freshness for pending plans.
 #
-# Motivating case tgop8e: plan declared a pending path for an artifact that moved to executed/,
+# Motivating case 55zaz-noc66: plan declared a pending path for an artifact that moved to executed/,
 # leaving the plan targeting a nonexistent file. Pure predicate stale_record_scope_paths reports
 # three classifications (moved-terminal, moved, vanished). check_scope_path_target_stale reports
 # all three, while the runner dispatch gate refuses only moved-terminal and vanished (F-8).
@@ -11963,10 +11963,10 @@ def stale_record_scope_paths(
     if is_grandfathered or errors or not paths:
         return []
 
-    # dparot: a DECLARED MOVE is not stale. A plan that renames or relocates a record declares both
+    # 57had-quk33: a DECLARED MOVE is not stale. A plan that renames or relocates a record declares both
     # its old and its new path, and before execution one of the two does not exist yet (or no
     # longer exists). Judging that missing side alone refused every such plan at dispatch (measured:
-    # j7dsci, ytas91). So a missing entry whose resolved location is ALSO a declared Scope-Paths
+    # 91jax-pad38, 70sez-qaf21). So a missing entry whose resolved location is ALSO a declared Scope-Paths
     # entry is the other half of a declared pair and is skipped. A missing entry with no declared
     # counterpart is still reported exactly as before.
     declared_rel = {Path(p).as_posix() for p in paths}
@@ -12017,7 +12017,7 @@ def stale_record_scope_paths(
 
         hit_rels = {_core.repo_relative_posix(h, repo_root) for h in hits}
         if hit_rels & declared_rel:
-            continue  # dparot: the other half of a declared move pair.
+            continue  # 57had-quk33: the other half of a declared move pair.
 
         if not hits:
             stale.append(StaleScopePath(entry, SCOPE_STALE_VANISHED, ()))
@@ -12040,7 +12040,7 @@ def stale_record_scope_paths(
 def check_scope_path_target_stale(repo_root: Path) -> List[_core.Drift]:
     """Flag pending plans whose literal Scope-Paths target under .aw/records/ has moved or vanished.
 
-    Motivating case tgop8e (backlog mlc6mj): plan declared a pending path for an artifact that
+    Motivating case 55zaz-noc66 (backlog 64dug-gaz91): plan declared a pending path for an artifact that
     subsequently moved to executed/, leaving the plan targeting a nonexistent file.
 
     Restricted to plans whose parent directory is `pending` (terminal plans are history). Emits
@@ -12095,7 +12095,7 @@ def check_scope_path_target_stale(repo_root: Path) -> List[_core.Drift]:
 
 
 # --------------------------------------------------------------------------------------
-# IPD h65phz (backlog 089bq4): spec test-citation freshness.
+# IPD 96ves-yur18 (backlog 87sas-tij30): spec test-citation freshness.
 #
 # Flag any spec citing a `tests/test_*.py` path that does not exist on disk.
 # Scoped to SPECS (contract claims a reader relies on) and specifically to the normative
@@ -12119,7 +12119,7 @@ def _is_spec_candidate_path(path: Path) -> bool:
 def check_spec_test_citations_for_text(
     repo_root: Path, path: Path, text: str
 ) -> List[_core.Drift]:
-    """Flag missing tests/test_*.py citations in a spec's normative body (IPD h65phz).
+    """Flag missing tests/test_*.py citations in a spec's normative body (IPD 96ves-yur18).
 
     Exempts ## Workflow history (dated history notes record past measurements rather than
     live contract claims) and ``specs/candidates/`` (exploratory/external candidate drafts).
@@ -12161,7 +12161,7 @@ def check_spec_test_citations_for_text(
 
 
 def check_spec_test_citations(repo_root: Path) -> List[_core.Drift]:
-    """Flag any spec citing a tests/test_*.py path that does not exist on disk (IPD h65phz).
+    """Flag any spec citing a tests/test_*.py path that does not exist on disk (IPD 96ves-yur18).
 
     Skips ``specs/candidates/`` (external/exploratory candidate drafts often reference
     other repositories' test suites or illustrative fixture paths).
@@ -12194,7 +12194,7 @@ def check_source_test_citations(
     repo_root: Path,
     scan_roots: Tuple[str, ...] = ("agent_workflows", "tools"),
 ) -> List[_core.Drift]:
-    """Flag comments/docstrings in shipped source citing nonexistent test files (IPD ml7b9e).
+    """Flag comments/docstrings in shipped source citing nonexistent test files (IPD 29gud-xik14).
 
     Walks non-test *.py under scan_roots, skipping ignored directories, and reports
     dangling tests/test_*.py citations. Exempts illustrative placeholders and
@@ -12270,7 +12270,7 @@ def check_source_test_citations(
 
 
 # --------------------------------------------------------------------------------------
-# revgate Order 02 (plqjt7): unfixed findings at or above the threshold must be escalated.
+# revgate Order 02 (12qof-dog93): unfixed findings at or above the threshold must be escalated.
 #
 # WHY THERE IS NO SECOND, DIRECT SEVERITY GATE HERE (E-03; maintainer decision 2026-08-29).
 #
@@ -12349,7 +12349,7 @@ def _review_index(repo_root: Path) -> Dict[str, List[Path]]:
     Discovery is `review_findings.iter_review_files` (the record-path authority plus its documented
     bare-repo fallback), so this function holds NO `.aw/records/reviews` path literal of its own.
 
-    KEYED ON THE NEUTRAL `- Subject-Id:` (revsweep `eyh1fu` E-05), and this is the load-bearing half of
+    KEYED ON THE NEUTRAL `- Subject-Id:` (revsweep `63dan-juy45` E-05), and this is the load-bearing half of
     that change rather than bookkeeping. Four call sites read this index (the two escalation
     evaluators and their two sweeps), and `check.review-finding-unescalated` is an **`error`** wired
     into two `aw ipd lint` checkpoints. Had the field been renamed without repointing here, the index
@@ -12436,7 +12436,7 @@ def evaluate_review_finding_escalation(
         cannot be trusted is an ERROR, not an absence, and treating it as an absence is the evasion
         path. Any parser diagnostic counts, INCLUDING an unrecognized severity: a `HGIH` typo would
         otherwise slip past ``is_gating`` silently, which is exactly the hole being closed.
-    (c) Threshold ``off`` -> the rule is DISABLED entirely (15zvu6 E-05).
+    (c) Threshold ``off`` -> the rule is DISABLED entirely (57mir-sis78 E-05).
     """
     drift: List[_core.Drift] = []
     try:
@@ -12539,7 +12539,7 @@ def evaluate_review_finding_escalation(
 def check_review_finding_unescalated(
     repo_root: Path, include_untracked: bool = False
 ) -> List[_core.Drift]:
-    """Sweep every PENDING-lane plan for unescalated gating review findings (plqjt7 E-01).
+    """Sweep every PENDING-lane plan for unescalated gating review findings (12qof-dog93 E-01).
 
     Scoped to pending-lane plans, following the identical grandfathering precedent as
     ``check_ipd_draft_ready`` (:func:`check_ipd_draft_ready`) and ``check_lifecycle_transitions``:
@@ -12582,7 +12582,7 @@ def check_review_finding_unescalated(
 
 
 # --------------------------------------------------------------------------------------
-# revgate Order 04 (c621h9 E-07): an IRREVERSIBLE self-resolved review decision that was never
+# revgate Order 04 (68sif-zek41 E-07): an IRREVERSIBLE self-resolved review decision that was never
 # surfaced to the maintainer.
 #
 # WHY THIS IS ADVISORY AND NOT A GATE. The workflow already carries the PREVENTIVE control: E-03
@@ -12808,7 +12808,7 @@ def _decision_notes_maintainer_told(dec) -> bool:
 def check_review_decision_unescalated(
     repo_root: Path, include_untracked: bool = False
 ) -> List[_core.Drift]:
-    """Sweep every PENDING-lane plan for an unescalated irreversible recorded decision (c621h9 E-07).
+    """Sweep every PENDING-lane plan for an unescalated irreversible recorded decision (68sif-zek41 E-07).
 
     Scoped to pending-lane plans, following the same grandfathering precedents as
     ``check_ipd_draft_ready`` and ``check_lifecycle_transitions``: a terminal plan's review predates
@@ -12841,7 +12841,7 @@ def check_review_decision_unescalated(
 
 
 # ======================================================================================
-# durablecapture Order 01 (`rnkqrc`): the ONE durable-carrier predicate.
+# durablecapture Order 01 (`77fuj-dij49`): the ONE durable-carrier predicate.
 #
 # WHAT IT REFUSES, in the maintainer's words (2026-09-05): "A note in an executed IPD is 100%
 # guaranteed to be the same as not writing it anywhere." `attention_contract._PLANS_MAP` maps a plan's
@@ -12890,7 +12890,7 @@ _CARRIER_ABANDONED_STATUSES = frozenset(("superseded", "not-executed", "parked")
 #: Combined terminal statuses.
 _CARRIER_TERMINAL_STATUSES = _CARRIER_FINISHED_STATUSES | _CARRIER_ABANDONED_STATUSES
 
-#: The cutover boundary for the `error` tier (E-05 option (c), DECISION 07-rnkqrc-D3). Compared against
+#: The cutover boundary for the `error` tier (E-05 option (c), DECISION 07-77fuj-dij49-D3). Compared against
 #: the PLAN'S OWN `- Date:`, so no configuration is required and the boundary cannot silently be
 #: absent. The precedent is `SPEC_ID6_CUTOVER_DATE` at the top of this module, a module constant
 #: compared against the artifact's own date, whose value was chosen "strictly AFTER the newest existing
@@ -12905,7 +12905,7 @@ _CARRIER_TERMINAL_STATUSES = _CARRIER_FINISHED_STATUSES | _CARRIER_ABANDONED_STA
 CARRIER_CUTOVER_DATE = "20260919"  # compact YYYYMMDD
 
 #: The severity a PRE-cutover (grandfathered) finding carries. `info`, and the choice is measured
-#: rather than stylistic (DECISION 07-rnkqrc-D2). `artifact_core.drift_exit_code` exempts ONLY `info`,
+#: rather than stylistic (DECISION 07-77fuj-dij49-D2). `artifact_core.drift_exit_code` exempts ONLY `info`,
 #: so a `warning` here would exit 1 on a clean tree with 106 findings and fail CI (which enforces
 #: `aw check plans` fail-closed), which is precisely the "turns the working tree red and trains every
 #: agent to bypass `aw check`" outcome the plan's approval gate forbids. `info` is the ONLY
@@ -12941,7 +12941,7 @@ class CarrierObligation(NamedTuple):
 class CarriedObligation(NamedTuple):
     """An outstanding obligation in another pending plan that names a given carrier id6.
 
-    carrierwarn Order 01 (`cnzrxb`) E-02.
+    carrierwarn Order 01 (`21xoz-nij91`) E-02.
     """
 
     plan_path: Path
@@ -13103,7 +13103,7 @@ def _question_obligations(
 
     A question whose heading is still the scaffold's untouched placeholder (`### OQ-01: TODO a question`),
     matched through `ipd_authoring._AUTHORING_PLACEHOLDERS`, is skipped so a fresh scaffold does not fail
-    the gate on its own example question (plan vtkfq8 E-01, OQ-03).
+    the gate on its own example question (plan 55nuj-zit85 E-01, OQ-03).
     """
     out: List[CarrierObligation] = []
     lines: Optional[List[str]] = None
@@ -13348,7 +13348,7 @@ def evaluate_carrier_obligation(
         # Check whether evidence points to a walkthrough (both path generations via attention._classify_tree).
         # Walkthroughs are git-tracked, but carry tracked=False in TREE_POLICY, meaning they carry NO
         # LIFECYCLE STATUS and are filename-only checked; an obligation parked there is never revisited
-        # in aw attention (plan vtkfq8 E-03, backlog 3yr30q).
+        # in aw attention (plan 55nuj-zit85 E-03, backlog 31pof-wem18).
         from agent_workflows import attention as _attention
 
         ev_norm = evidence.replace("\\", "/")
@@ -13549,7 +13549,7 @@ def evaluate_durable_carrier(
 
     Returns AT MOST ONE Drift per plan per rule (at most two: finished unverified at `info`, and
     uncarried/abandoned at `error`), enumerating grouped offending locators selected by descriptive
-    budget plus the total count (DECISION 07-rnkqrc-D4, plan cnzrxb E-01).
+    budget plus the total count (DECISION 07-77fuj-dij49-D4, plan 21xoz-nij91 E-01).
 
     Severity is per plan via :func:`carrier_severity_for_plan` for `check.ipd-uncarried-obligation`
     (post-cutover `error`, else the grandfathered advisory tier). `check.ipd-carrier-finished-unverified`
@@ -13751,7 +13751,7 @@ def evaluate_carrier_ungated(
     open_questions=None,
     state: Optional[Any] = None,
 ) -> List[_core.Drift]:
-    """The pure per-plan evaluator for `check.ipd-carrier-ungated` (carriergate rpw4sb E-02).
+    """The pure per-plan evaluator for `check.ipd-carrier-ungated` (carriergate 25tox-bit72 E-02).
 
     Reports at most ONE `info` Drift per plan enumerating its carried-but-unedged open questions.
     A row is "edged" when ANY declared edge targets the carrier (by edge.id6 alone, accepting any
@@ -13885,7 +13885,7 @@ def check_carrier_ungated(
 
 
 # ======================================================================================
-# lintreach Order 01 (`k9awrq`): make the `IPD-*` lint family REACHABLE from the repo-wide sweep.
+# lintreach Order 01 (`54vor-paz95`): make the `IPD-*` lint family REACHABLE from the repo-wide sweep.
 #
 # THE DEFECT THIS CLOSES, measured rather than assumed. Before this, `check_engine` called
 # `ipd_lint.parse` in three places but NEVER `ipd_lint.lint_file`, so the entire `IPD-*` diagnostic
@@ -13927,7 +13927,7 @@ _IPD_LINT_RULE = "check.ipd-lint-diagnostic"
 _IPD_LINT_SWEEP_CHECKPOINT = "author"
 
 #: How many underlying diagnostics one plan's finding enumerates before it summarizes the rest.
-#: Mirrors `evaluate_durable_carrier`'s original fixed-five form of DECISION 07-rnkqrc-D4 (five, then "(and N more)"), for the same
+#: Mirrors `evaluate_durable_carrier`'s original fixed-five form of DECISION 07-77fuj-dij49-D4 (five, then "(and N more)"), for the same
 #: reason: a per-diagnostic Drift would let one badly-formed plan add dozens of lines to every
 #: `aw check plans`. The full list always remains one command away via the `recovery` field.
 _IPD_LINT_SHOWN = 5
@@ -13999,7 +13999,7 @@ def check_ipd_lint_reach(
     """Sweep every PENDING-lane plan through the real `ipd_lint.lint_file` at the `author` checkpoint.
 
     PENDING-LANE SCOPE, AND IT IS WHAT MAKES `aw check` AND `aw doctor` AGREE (plan OQ-02/E-03,
-    DECISION 02-k9awrq-D3). The hazard OQ-02 names is measured and specific: `_iter_type_files` skips
+    DECISION 02-54vor-paz95-D3). The hazard OQ-02 names is measured and specific: `_iter_type_files` skips
     retired paths unless `include_retired=True`, `executed/` counts as retired, and `doctor.py` passes
     `include_retired=True` UNCONDITIONALLY while `check_engine.check_types` defaults it to False -
     which already produced a real zero-versus-one disagreement between the two surfaces on the
@@ -14036,7 +14036,7 @@ def check_ipd_lint_reach(
 
     state_map = _meta_state_map(repo_root, "ipd", load_fields=True)
 
-    # Widening include_retired=True is deliberate (plan lz0o6j E-04): include_retired is the exact
+    # Widening include_retired=True is deliberate (plan 76cap-nuy42 E-04): include_retired is the exact
     # flag that produced a measured zero-versus-one check.id6-collision disagreement between
     # aw check and doctor.py. Widening it here allows check_ipd_lint_reach to reach the terminal
     # tree for the cheap path/status predicate only, keeping the full lint scoped to pending/ so the
@@ -14140,7 +14140,7 @@ _ORCH_NOT_REVIEW_READY_RULE = "check.orchestrator-not-review-ready"
 def check_orchestrator_not_review_ready(
     repo_root: Path, include_untracked: bool = False
 ) -> List[_core.Drift]:
-    """Flag pending orchestrators heading for review/approval that are not review-ready (spec 25kzda 2.5d).
+    """Flag pending orchestrators heading for review/approval that are not review-ready (spec 76hik-sih74 2.5d).
 
     Scoped to pending orchestrators whose status is `to-review`, `reviewed`, `approved` or `auto-approved`.
     Draft orchestrators and terminal plans are skipped.

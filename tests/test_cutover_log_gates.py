@@ -1,6 +1,6 @@
-"""Behavioral tests for the dormant post-cutover gates on log-format records (IPD `6jd6mh`).
+"""Behavioral tests for the dormant post-cutover gates on log-format records (IPD `28wum-fon85`).
 
-Spec `4sd62s` 4.3 ("Gate rules change as follows"), 5.2 step 4a, AC-16 case 2 and OQ-30. Each
+Spec `45xew-rij49` 4.3 ("Gate rules change as follows"), 5.2 step 4a, AC-16 case 2 and OQ-30. Each
 log-format fixture is a real `git init` repository under `tmp_path` whose plan has a
 `.aw/records/meta/<id6>.jsonl` log and whose `project.json` carries `metadata_schema: 2`; each
 legacy-format fixture has no log, which is the state of every repository before the cutover. The
@@ -550,7 +550,7 @@ def test_terminal_rules_skip_non_terminal_log(tmp_path, monkeypatch):
 
 
 # --------------------------------------------------------------------------------------
-# IPD bebahq / E-06: log-judging callers use _read_log_state_at despite mirror faults
+# IPD 96wev-not32 / E-06: log-judging callers use _read_log_state_at despite mirror faults
 # --------------------------------------------------------------------------------------
 
 

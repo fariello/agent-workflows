@@ -1,6 +1,6 @@
 """Behavioral regression tests for `aw doctor` companion-mode record paths and remedies.
 
-Covers IPD c74ey2 (Set dogfood-bugs, Order 05; backlog gqpgvm):
+Covers IPD 98xev-jot55 (Set dogfood-bugs, Order 05; backlog 85baj-jac23):
 - Companion record findings resolve to logical `.aw/records/<type>/...` paths and
   group under their logical parent directory, never under `- .` or absolute companion paths.
 - Neither human nor `--agent` `aw doctor` output emits `check.stale-index-*` diagnostics

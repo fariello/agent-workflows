@@ -88,30 +88,30 @@ class LandedVerdictPredicateTests(TestCase):
     def test_artifact_audit_input_and_status_independence(self):
         # F-01 counterexamples: status is non-executed, but plan is in executed/
         audit_yeh7gc = ArtifactAudit(
-            id6="yeh7gc",
-            stem="20260920-set-01-yeh7gc",
+            id6="40von-vez38",
+            stem="20260920-set-01-40von-vez38",
             run_status="dependency-blocked",
-            actual_path=Path(".aw/records/plans/executed/20260920-yeh7gc.ipd.md"),
+            actual_path=Path(".aw/records/plans/executed/20260920-40von-vez38.ipd.md"),
             actual_dir="executed",
             expected_dir="pending",
         )
         self.assertEqual(landed_verdict(audit_yeh7gc), LANDED_YES)
 
         audit_m7gvuz = ArtifactAudit(
-            id6="m7gvuz",
-            stem="20260920-set-02-m7gvuz",
+            id6="53heq-pic48",
+            stem="20260920-set-02-53heq-pic48",
             run_status="failed-safely",
-            actual_path=Path(".aw/records/plans/executed/20260920-m7gvuz.ipd.md"),
+            actual_path=Path(".aw/records/plans/executed/20260920-53heq-pic48.ipd.md"),
             actual_dir="executed",
             expected_dir="pending",
         )
         self.assertEqual(landed_verdict(audit_m7gvuz), LANDED_YES)
 
         audit_xdvglg = ArtifactAudit(
-            id6="xdvglg",
-            stem="20260920-set-03-xdvglg",
+            id6="52juv-has64",
+            stem="20260920-set-03-52juv-has64",
             run_status="substantially-complete",
-            actual_path=Path(".aw/records/plans/executed/20260920-xdvglg.ipd.md"),
+            actual_path=Path(".aw/records/plans/executed/20260920-52juv-has64.ipd.md"),
             actual_dir="executed",
             expected_dir="pending",
         )
@@ -141,12 +141,14 @@ class LandedVerdictPredicateTests(TestCase):
         )
         self.assertEqual(landed_verdict(audit_stranded), LANDED_NO)
 
-        # Superseded plan: nmlx47
+        # Superseded plan: 22xur-dow57
         audit_superseded = ArtifactAudit(
-            id6="nmlx47",
-            stem="20260901-set-05-nmlx47",
+            id6="22xur-dow57",
+            stem="20260901-set-05-22xur-dow57",
             run_status="superseded",
-            actual_path=Path(".aw/records/plans/superseded/20260901-nmlx47.ipd.md"),
+            actual_path=Path(
+                ".aw/records/plans/superseded/20260901-22xur-dow57.ipd.md"
+            ),
             actual_dir="superseded",
             expected_dir="superseded",
         )
@@ -177,9 +179,9 @@ class RunSummaryTableRenderingTests(TestCase):
 
         # Create physical plan files
         (
-            self.plans_dir / "executed" / "20260920-test-01-yeh7gc-item.ipd.md"
+            self.plans_dir / "executed" / "20260920-test-01-40von-vez38-item.ipd.md"
         ).write_text(
-            RecordBuilder().plan(id6="yeh7gc", status="executed", text_only=True),
+            RecordBuilder().plan(id6="40von-vez38", status="executed", text_only=True),
             encoding="utf-8",
         )
         (
@@ -196,9 +198,11 @@ class RunSummaryTableRenderingTests(TestCase):
             encoding="utf-8",
         )
         (
-            self.plans_dir / "superseded" / "20260901-test-04-nmlx47-item.ipd.md"
+            self.plans_dir / "superseded" / "20260901-test-04-22xur-dow57-item.ipd.md"
         ).write_text(
-            RecordBuilder().plan(id6="nmlx47", status="superseded", text_only=True),
+            RecordBuilder().plan(
+                id6="22xur-dow57", status="superseded", text_only=True
+            ),
             encoding="utf-8",
         )
 
@@ -209,12 +213,12 @@ class RunSummaryTableRenderingTests(TestCase):
         return [
             run_viewer.StepSummary(
                 position=1,
-                id6="yeh7gc",
+                id6="40von-vez38",
                 setid="test",
                 action="execute",
                 status="dependency-blocked",
                 configured_file="",
-                stem="20260920-test-01-yeh7gc",
+                stem="20260920-test-01-40von-vez38",
                 verification_status="verified",
                 attempts_count=1,
                 elapsed_str="01:23",
@@ -251,12 +255,12 @@ class RunSummaryTableRenderingTests(TestCase):
             ),
             run_viewer.StepSummary(
                 position=4,
-                id6="nmlx47",
+                id6="22xur-dow57",
                 setid="test",
                 action="execute",
                 status="superseded",
                 configured_file="",
-                stem="20260901-test-04-nmlx47",
+                stem="20260901-test-04-22xur-dow57",
                 verification_status=None,
                 attempts_count=0,
             ),
@@ -329,8 +333,8 @@ class RunSummaryTableRenderingTests(TestCase):
         ]
         self.assertEqual(len(row_lines), 5)
 
-        # Row 1 (yeh7gc): status fail-depend (canonical), Landed yes
-        self.assertIn("yeh7gc", row_lines[0])
+        # Row 1 (40von-vez38): status fail-depend (canonical), Landed yes
+        self.assertIn("40von-vez38", row_lines[0])
         self.assertIn("yes", row_lines[0])
 
         # Row 2 (arch01): status executed, Landed yes (climbed monthly shard)
@@ -341,8 +345,8 @@ class RunSummaryTableRenderingTests(TestCase):
         self.assertIn("strnd1", row_lines[2])
         self.assertIn("no", row_lines[2])
 
-        # Row 4 (nmlx47): status superseded, Landed n/a
-        self.assertIn("nmlx47", row_lines[3])
+        # Row 4 (22xur-dow57): status superseded, Landed n/a
+        self.assertIn("22xur-dow57", row_lines[3])
         self.assertIn("n/a", row_lines[3])
 
         # Row 5 (miss01): missing plan, Landed unknown
@@ -409,10 +413,10 @@ class TestLaneWorktreePathsAndFailVerifyRefusal(TestCase):
         from agent_workflows.render_stream import Palette, StreamTracker, render_event
 
         repo_root = Path("/repo/project")
-        lane_dir = repo_root / ".aw" / "worktrees" / "s4z5n8"
-        rel_sub = ".aw/state/lane-submissions/run-20261014T004917Z-3785780/01-s4z5n8/attempt-1/outcomes/01-s4z5n8.json"
+        lane_dir = repo_root / ".aw" / "worktrees" / "36guv-mow72"
+        rel_sub = ".aw/state/lane-submissions/run-20261014T004917Z-3785780/01-36guv-mow72/attempt-1/outcomes/01-36guv-mow72.json"
         abs_in_lane = str(lane_dir / rel_sub)
-        expected_display = f".aw/worktrees/s4z5n8/{rel_sub}"
+        expected_display = f".aw/worktrees/36guv-mow72/{rel_sub}"
 
         pal = Palette(False)
         tracker = StreamTracker()
@@ -509,12 +513,12 @@ class TestLaneWorktreePathsAndFailVerifyRefusal(TestCase):
         run_id = "run-20261014T004917Z-3785780"
         item = {
             "position": 1,
-            "id6": "s4z5n8",
+            "id6": "36guv-mow72",
             "setid": "cihealth",
             "action": "execute",
             "status": "fail-verify",
-            "preserved_branch": "aw/lane/s4z5n8",
-            "last_outcome": {"id6": "s4z5n8", "status": "executed"},
+            "preserved_branch": "aw/lane/36guv-mow72",
+            "last_outcome": {"id6": "36guv-mow72", "status": "executed"},
             "attempts": [
                 {
                     "attempt": 1,
@@ -522,20 +526,20 @@ class TestLaneWorktreePathsAndFailVerifyRefusal(TestCase):
                     "ended_at": "2026-10-14T02:19:09Z",
                     "exit_code": 0,
                     "disposition": "fail-verify",
-                    "worktree_branch": "aw/lane/s4z5n8",
-                    "log": f"/tmp/repo/.aw/records/runs/{run_id}/sessions/01-s4z5n8-attempt1.jsonl",
+                    "worktree_branch": "aw/lane/36guv-mow72",
+                    "log": f"/tmp/repo/.aw/records/runs/{run_id}/sessions/01-36guv-mow72-attempt1.jsonl",
                 }
             ],
         }
         code, reason, remedy = explain_fail_verify_outcome(item, run_id=run_id)
         self.assertEqual(code, "outcome-missing-disposition")
         self.assertIn(
-            f".aw/records/runs/{run_id}/outcomes/01-s4z5n8.json",
+            f".aw/records/runs/{run_id}/outcomes/01-36guv-mow72.json",
             reason,
         )
         self.assertIn("omitted required field 'disposition'", reason)
         self.assertIn("wrote 'status': 'executed' instead", reason)
-        self.assertIn("aw/lane/s4z5n8", reason)
+        self.assertIn("aw/lane/36guv-mow72", reason)
         self.assertIn("set a valid 'disposition'", remedy)
 
         # Even without an explicit item["refusal"], refusal_of_item synthesizes one for frozen runs
@@ -556,7 +560,7 @@ class TestLaneWorktreePathsAndFailVerifyRefusal(TestCase):
         )
         self.assertIn("Diagnostics / Blocked Items:", table)
         self.assertIn(
-            "s4z5n8: fail-verify (outcome file .aw/records/runs/run-20261014T004917Z-3785780/outcomes/01-s4z5n8.json omitted required field 'disposition' (wrote 'status': 'executed' instead)",
+            "36guv-mow72: fail-verify (outcome file .aw/records/runs/run-20261014T004917Z-3785780/outcomes/01-36guv-mow72.json omitted required field 'disposition' (wrote 'status': 'executed' instead)",
             table,
         )
         self.assertIn("→ remedy: set a valid 'disposition'", table)
@@ -613,7 +617,7 @@ class TestLaneWorktreePathsAndFailVerifyRefusal(TestCase):
 
 
 # ======================================================================================
-# Restored tests from backlog q86fxm (findings b1mx2w, source revision 19313eed^).
+# Restored tests from backlog 22xem-raq70 (findings 73zom-mat56, source revision 19313eed^).
 # Excludes test_both_hosts_and_the_summary_share_ONE_definition (structure pin per AGENTS.md).
 # ======================================================================================
 
@@ -641,7 +645,7 @@ def test_render_run_summary_table_borders_and_alignment() -> None:
         "queue": [
             {
                 "position": 1,
-                "id6": "jb6vys",
+                "id6": "37dej-rem31",
                 "setid": "sessrot",
                 "action": "execute",
                 "status": "executed",
@@ -664,7 +668,7 @@ def test_render_run_summary_table_borders_and_alignment() -> None:
             },
             {
                 "position": 2,
-                "id6": "bmh754",
+                "id6": "22qur-peh16",
                 "setid": "detrun",
                 "action": "review",
                 "status": "reviewed",
@@ -687,7 +691,7 @@ def test_render_run_summary_table_borders_and_alignment() -> None:
             },
             {
                 "position": 3,
-                "id6": "a54m79",
+                "id6": "21dix-vur49",
                 "setid": "detrun",
                 "action": "execute",
                 "status": "interrupted",
@@ -710,7 +714,7 @@ def test_render_run_summary_table_borders_and_alignment() -> None:
             },
             {
                 "position": 4,
-                "id6": "kaygwo",
+                "id6": "36gaz-nig45",
                 "setid": "detrun",
                 "action": "execute",
                 "status": "queued",
@@ -741,10 +745,10 @@ def test_render_run_summary_table_borders_and_alignment() -> None:
         ), f"Line {idx} width {len(clean_line)} != {table_width}"
 
     assert "AW RUN SUMMARY: run-20260830T185011Z-2301181" in output
-    assert "jb6vys" in output
-    assert "bmh754" in output
-    assert "a54m79" in output
-    assert "kaygwo" in output
+    assert "37dej-rem31" in output
+    assert "22qur-peh16" in output
+    assert "21dix-vur49" in output
+    assert "36gaz-nig45" in output
     assert ".12" in output
     assert ".50" in output
     assert ".47" in output
@@ -1067,7 +1071,7 @@ def test_resume_statusbar_starts_from_resume_time(tmp_path: Path) -> None:
 
 
 # ======================================================================================
-# ys1dor: A RUN WHOSE WORK NEVER LANDED IS REPORTED AS `STRANDED`, IN RED, FROM THE RUN'S
+# 98xit-miy78: A RUN WHOSE WORK NEVER LANDED IS REPORTED AS `STRANDED`, IN RED, FROM THE RUN'S
 # OWN RECORD.
 #
 # THE MEASURED DEFECT, from `run-20260908T140845Z-2489897`: a single-item run whose entire
@@ -1075,15 +1079,15 @@ def test_resume_statusbar_starts_from_resume_time(tmp_path: Path) -> None:
 # `Progress: 1/1 [##########] 100% (1 substantially-complete)` while NOTHING had been
 # integrated; the work sat on `aw/lane/03ie04_attempt2` and the maintainer found it only by
 # auditing `git worktree list` by hand. Eleven lanes were stranded that way on one unrelated
-# red test, and plan `03ie04` was paid for twice ($16.59, then $32.83).
+# red test, and plan `79boq-raf31` was paid for twice ($16.59, then $32.83).
 #
 # THE MECHANISM WAS A MISSING QUESTION, not a wrong answer: the outcome was derived purely
 # from per-item STATUS, and `substantially-complete` sits inside the success tuple, so a
 # stranded run and a landed one were indistinguishable to it. The verdict, its reason and the
 # recovery route were all recorded at the time and NO report read any of them.
 #
-# THE RULE THESE TESTS PIN, which is the whole reason this plan superseded `xtklpd`: the
-# verdict comes from the run's OWN RECORD and never from the filesystem. `xtklpd` derived it
+# THE RULE THESE TESTS PIN, which is the whole reason this plan superseded `21xig-cog77`: the
+# verdict comes from the run's OWN RECORD and never from the filesystem. `21xig-cog77` derived it
 # from a filesystem audit, and its review measured the consequence - re-rendering a run that
 # had since been recovered by hand reported `COMPLETED` again, so the summary silently
 # REWROTE HISTORY.
@@ -1107,7 +1111,7 @@ def _item(**overrides: object) -> dict:
     """One queue entry in the shape a real run persists (the measured item's field set)."""
     item: dict = {
         "position": 1,
-        "id6": "03ie04",
+        "id6": "79boq-raf31",
         "setid": "depreview",
         "action": "execute",
         "status": "substantially-complete",
@@ -1119,7 +1123,7 @@ def _item(**overrides: object) -> dict:
 
 
 def _state(*items: dict, **extra: object) -> dict:
-    state: dict = {"run_id": "run-ys1dor-test", "queue": list(items)}
+    state: dict = {"run_id": "run-98xit-miy78-test", "queue": list(items)}
     state.update(extra)
     return state
 
@@ -1429,8 +1433,8 @@ def test_the_stranded_word_is_the_same_one_the_cross_tree_view_uses() -> None:
 
 
 # `test_render_stream_still_imports_no_first_party_module` WAS DELETED HERE, DELIBERATELY, BY THE
-# MERGE OF lifeglyph `qdd5jq`. It asserted that `render_stream` imports NO first-party module at all,
-# which spec `uonrjg` R10.3 makes impossible: the lifecycle rendering must consume the shared
+# MERGE OF lifeglyph `34yut-qek52`. It asserted that `render_stream` imports NO first-party module at all,
+# which spec `40guz-bip54` R10.3 makes impossible: the lifecycle rendering must consume the shared
 # resolver, which lives in `lifecycle_style` with its rendering boundary in `term`.
 #
 # THE GUARD WAS NOT DROPPED, IT MOVED AND GOT STRONGER:
@@ -1447,9 +1451,9 @@ def test_the_stranded_word_is_the_same_one_the_cross_tree_view_uses() -> None:
 def test_the_recovered_run_fixture_STILL_reports_stranded() -> None:
     """E-05: THE SHARPEST TEST OF THE DIFFERENCE between this design and the rejected one.
 
-    `run-20260908T140845Z-2489897` (plan `03ie04`) was stranded, and has SINCE been recovered
-    by hand: `03ie04` now sits in `.aw/records/plans/executed/`. A filesystem-derived summary
-    therefore reports it CLEAN today - measured on `xtklpd`'s approach, which is why that plan
+    `run-20260908T140845Z-2489897` (plan `79boq-raf31`) was stranded, and has SINCE been recovered
+    by hand: `79boq-raf31` now sits in `.aw/records/plans/executed/`. A filesystem-derived summary
+    therefore reports it CLEAN today - measured on `21xig-cog77`'s approach, which is why that plan
     was superseded rather than revised. Because the verdict here comes from the run's own
     durable record, re-rendering it says STRANDED forever, which is what a historical report
     must do.
@@ -1665,7 +1669,7 @@ def test_summary_banner_says_why_the_run_stopped() -> None:
 
 
 def test_is_review_completed_queued_execute_predicate_cases() -> None:
-    """feol8w E-03: predicate matches only auto-approved queued non-review items after a completed review."""
+    """95bof-wov89 E-03: predicate matches only auto-approved queued non-review items after a completed review."""
     from agent_workflows.render_stream import is_review_completed_queued_execute
 
     base = {
@@ -1721,7 +1725,7 @@ def test_is_review_completed_queued_execute_predicate_cases() -> None:
 
 
 def test_render_run_summary_table_preserves_completed_review_handoff() -> None:
-    """feol8w E-03: historical-shape auto-approved item renders reviewed -> queued and counts as run."""
+    """95bof-wov89 E-03: historical-shape auto-approved item renders reviewed -> queued and counts as run."""
     from agent_workflows.render_stream import (
         is_review_completed_queued_execute,
         resolve_item_lifecycle,
@@ -1729,8 +1733,8 @@ def test_render_run_summary_table_preserves_completed_review_handoff() -> None:
 
     handoff_item = {
         "position": 1,
-        "id6": "pbdtss",
-        "setid": "b0en28",
+        "id6": "55gam-fin80",
+        "setid": "72qay-veg68",
         "action": "execute",
         "status": "queued",
         "initial_status": "to-review",
@@ -1767,7 +1771,7 @@ def test_render_run_summary_table_preserves_completed_review_handoff() -> None:
         width=2,
         style=False,
     )
-    row = next(line for line in plain.splitlines() if "pbdtss" in line)
+    row = next(line for line in plain.splitlines() if "55gam-fin80" in line)
     assert "review -> execute" in row, row
     assert f"{queued_marker}reviewed -> queued" in row, row
     assert "Progress:" in plain and "1 reviewed -> queued" in plain, plain
@@ -1791,14 +1795,14 @@ def test_render_run_summary_table_preserves_completed_review_handoff() -> None:
 def test_render_run_summary_table_orchestrate_handoff_and_non_handoff_controls() -> (
     None
 ):
-    """feol8w E-03: orchestrate action renders review -> orchestrate; execute-requeued and non-auto-approved stay plain queued."""
+    """95bof-wov89 E-03: orchestrate action renders review -> orchestrate; execute-requeued and non-auto-approved stay plain queued."""
     orch_state = {
         "run_id": "run-orch-handoff",
         "queue": [
             {
                 "position": 1,
-                "id6": "behm9r",
-                "setid": "b0en28",
+                "id6": "16vaf-yaj82",
+                "setid": "72qay-veg68",
                 "action": "orchestrate",
                 "status": "queued",
                 "initial_status": "to-review",
@@ -1808,7 +1812,7 @@ def test_render_run_summary_table_orchestrate_handoff_and_non_handoff_controls()
         ],
     }
     orch_out = _strip_ansi(render_run_summary_table(orch_state, pal=Palette(False)))
-    orch_row = next(line for line in orch_out.splitlines() if "behm9r" in line)
+    orch_row = next(line for line in orch_out.splitlines() if "16vaf-yaj82" in line)
     assert "review -> orchestrate" in orch_row, orch_row
     assert "reviewed -> queued" in orch_row, orch_row
     assert "1 reviewed -> queued" in orch_out, orch_out
@@ -1821,7 +1825,7 @@ def test_render_run_summary_table_orchestrate_handoff_and_non_handoff_controls()
             {
                 "position": 1,
                 "id6": "exreq1",
-                "setid": "b0en28",
+                "setid": "72qay-veg68",
                 "action": "execute",
                 "status": "queued",
                 "initial_status": "to-review",
@@ -1850,7 +1854,7 @@ def test_render_run_summary_table_orchestrate_handoff_and_non_handoff_controls()
             {
                 "position": 1,
                 "id6": "noaut1",
-                "setid": "b0en28",
+                "setid": "72qay-veg68",
                 "action": "execute",
                 "status": "queued",
                 "initial_status": "to-review",

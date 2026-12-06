@@ -1,4 +1,4 @@
-"""One terminally refused review must not block the later reviews of the same run (backlog cm36w7).
+"""One terminally refused review must not block the later reviews of the same run (backlog 87hey-sir17).
 
 Assures, on both hosts, with a real git repo and the real review path:
 - a review whose integration is refused terminally ends with a terminal status, its commit is moved

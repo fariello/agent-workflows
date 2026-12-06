@@ -1,12 +1,12 @@
-"""Lifecycle-matrix fixture tests for awoptimize Order 18 (`0zst62`) E-04.
+"""Lifecycle-matrix fixture tests for awoptimize Order 18 (`96bac-ruy11`) E-04.
 
 Every named lifecycle fixture runs from a clean isolated environment and PASSES; the
 fail-before-mutation fixtures (``no-credential``, ``unsupported-host``) fail BEFORE any
 mutation (assert ``mutated is False``); and a rerun shows no unmanaged drift (the migrator's
 own idempotent no-op preview, asserted by the fixtures that mutate).
 
-Restored from trim commit `19313eed` to resolve backlog item `lzn56i` and findings
-`b1mx2w` and `hpjj44`.
+Restored from trim commit `19313eed` to resolve backlog item `36qec-fuy70` and findings
+`73zom-mat56` and `66sat-soq82`.
 
 Stdlib ``unittest`` (repository convention).
 """

@@ -1,6 +1,6 @@
 # Normative CLI Output Mode Contract and Token-Efficient Agent Protocol
 
-awcliux Order 01 (`hd3kln`) E-03 / V-03, Order 03 (`8su0r3`) E-01 / E-02 / E-03.
+awcliux Order 01 (`47sun-bap46`) E-03 / V-03, Order 03 (`38duj-qih87`) E-01 / E-02 / E-03.
 
 This document defines the normative contract governing audience selection, output modes,
 stream conventions, exit code semantics, the `aw.agent/v1` machine protocol, evidence receipts,
@@ -176,13 +176,13 @@ A condition is classified by its nature and not by its audience, so every audien
 The boundary governing this three-state classification is defined strictly by the record format a verb emits:
 
 - **Verbs emitting `aw.agent/v1` records**: Strictly bound to `{0, 1, 2}`. Mechanically enforced by `agent_schema.validate_agent_record`, which rejects any `exit` value outside `{0, 1, 2}` with a validation error, and by `agent_schema.render_jsonl_record`, which refuses to render non-conforming records. The exit parity rule in Section 4 requires the embedded `exit` field to equal the process exit code, confining any condition reachable on an agent machine surface to these three states.
-- **Verbs emitting bare JSON or non-agent payloads**: Verbs that do not emit `aw.agent/v1` records are not bound by the three-state rule. Under `--agent`, every `aw run`/`aw runs` ledger leaf answer that exits 0 or 1 is an `aw.agent/v1` `kind: "result"` record (`outcome` `ok` for 0, `findings` for 1) that keeps the leaf's existing payload keys and honors `--fields`. `aw run`/`aw runs` refusals under `--agent` are `aw.agent/v1` records for exit 2 (`kind: "error"`) and exit 1 (`kind: "result"`, `outcome: "fail"`), both also carrying `ok` and `exit_code` and honoring `--fields`; refusals exiting 3 to 7 are deliberately bare JSON because `aw.agent/v1` cannot carry those codes without renumbering them (spec `25kzda` 5.6 row 4) or giving up exit parity and the {0, 1, 2} bound (Section 4), and either change would be an `aw.agent/v2` change under Section 8. Across the 164 command declarations in the inventory, 10 declarations declare exit codes outside `{0, 1, 2}`, all belonging to the run-execution and lifecycle family (`aw run`, `aw runs`, `aw oc runipd`, `aw agy runipd`, and `aw ipd execute-set`). These commands carry a separate, wider exit vocabulary documented in Section 3.1 below. The two vocabularies are not unified into a single schema.
+- **Verbs emitting bare JSON or non-agent payloads**: Verbs that do not emit `aw.agent/v1` records are not bound by the three-state rule. Under `--agent`, every `aw run`/`aw runs` ledger leaf answer that exits 0 or 1 is an `aw.agent/v1` `kind: "result"` record (`outcome` `ok` for 0, `findings` for 1) that keeps the leaf's existing payload keys and honors `--fields`. `aw run`/`aw runs` refusals under `--agent` are `aw.agent/v1` records for exit 2 (`kind: "error"`) and exit 1 (`kind: "result"`, `outcome: "fail"`), both also carrying `ok` and `exit_code` and honoring `--fields`; refusals exiting 3 to 7 are deliberately bare JSON because `aw.agent/v1` cannot carry those codes without renumbering them (spec `76hik-sih74` 5.6 row 4) or giving up exit parity and the {0, 1, 2} bound (Section 4), and either change would be an `aw.agent/v2` change under Section 8. Across the 164 command declarations in the inventory, 10 declarations declare exit codes outside `{0, 1, 2}`, all belonging to the run-execution and lifecycle family (`aw run`, `aw runs`, `aw oc runipd`, `aw agy runipd`, and `aw ipd execute-set`). These commands carry a separate, wider exit vocabulary documented in Section 3.1 below. The two vocabularies are not unified into a single schema.
 
 Readers can inspect `artifact_types.EXIT_CANNOT_RUN` for the shared cannot-run constant and `command_surface.CommandDeclaration.exit_contract` for each command's normative declaration. That declaration enumerates codes the command returns on its own path and deliberately does not enumerate signal-derived codes; an interrupted command exits 130 (or is killed by its signal) without that code appearing in any declaration. The interrupt path emits no `aw.agent/v1` record at all, so Section 4's exit-parity requirement has nothing to pair a signal code with.
 
 ### 3.1 Run-Execution Exit Vocabulary
 
-Commands in the run-execution family (`aw run`, `aw runs`, `aw oc runipd`, `aw agy runipd`, and `aw ipd execute-set`) manage and inspect multi-step orchestration runs, ledgers, and execution queues. Under `--agent`, every `aw run`/`aw runs` ledger leaf answer that exits 0 or 1 is an `aw.agent/v1` `kind: "result"` record (`outcome` `ok` for 0, `findings` for 1) that keeps the leaf's existing payload keys and honors `--fields`. `aw run`/`aw runs` refusals under `--agent` are `aw.agent/v1` records for exit 2 (`kind: "error"`) and exit 1 (`kind: "result"`, `outcome: "fail"`), both also carrying `ok` and `exit_code` and honoring `--fields`; refusals exiting 3 to 7 are deliberately bare JSON because `aw.agent/v1` cannot carry those codes without renumbering them (spec `25kzda` 5.6 row 4) or giving up exit parity and the {0, 1, 2} bound (Section 4), and either change would be an `aw.agent/v2` change under Section 8. Execution manifests and every `--json` payload keep the bare shape. These commands use a wider exit code vocabulary to distinguish operational, corruption, and workflow states.
+Commands in the run-execution family (`aw run`, `aw runs`, `aw oc runipd`, `aw agy runipd`, and `aw ipd execute-set`) manage and inspect multi-step orchestration runs, ledgers, and execution queues. Under `--agent`, every `aw run`/`aw runs` ledger leaf answer that exits 0 or 1 is an `aw.agent/v1` `kind: "result"` record (`outcome` `ok` for 0, `findings` for 1) that keeps the leaf's existing payload keys and honors `--fields`. `aw run`/`aw runs` refusals under `--agent` are `aw.agent/v1` records for exit 2 (`kind: "error"`) and exit 1 (`kind: "result"`, `outcome: "fail"`), both also carrying `ok` and `exit_code` and honoring `--fields`; refusals exiting 3 to 7 are deliberately bare JSON because `aw.agent/v1` cannot carry those codes without renumbering them (spec `76hik-sih74` 5.6 row 4) or giving up exit parity and the {0, 1, 2} bound (Section 4), and either change would be an `aw.agent/v2` change under Section 8. Execution manifests and every `--json` payload keep the bare shape. These commands use a wider exit code vocabulary to distinguish operational, corruption, and workflow states.
 
 The `aw runs` viewer's read paths (bare `aw runs` and its identical leaf `aw runs list`) return exit `0` or `2`, and its opt-in mutating `aw runs repair` may also return `1`, so the viewer stays inside the three-state vocabulary and is not part of either wider table below. Under `--agent`, `aw runs` and `aw runs list` emit `aw.agent/v1` `kind: "item"` records followed by a terminal `kind: "summary"` record carrying `total`, `emitted`, `omitted`, `findings`, `filters`, and optional `excluded_runs` (or a single `kind: "summary"` record when zero items match), and emit `kind: "error"` (`outcome: "cannot-run"`, `exit: 2`) records on target, flag-conflict, and `--since` refusals. The `findings` field on the terminal summary reports the count of issue records and does not alter `outcome: "clean"` or `exit: 0`. Under `--json`, `aw runs` preserves the bare `{"runs": [...]}` success payload (with repo-relative `artifact_discrepancies[*].actual_path` and `collisions` strings) and emits the pretty-printed `kind: "error"` record on refusals.
 
@@ -198,20 +198,20 @@ Two distinct live exit tables govern these verbs and disagree on the meaning of 
    - `6`: Operational failure. Process lock contention, illegal lifecycle transition, or unauthorized state mutation (`run init`, `run start`, `run record`, `run cancel`, `run finalize`, `run verify`).
    - `7`: Not a ledger. Target path exists and contains valid JSONL, but lacks mandatory ledger envelope fields (`runs next`, `runs resume`, `runs status`).
 
-   Under `--agent`, every `aw run`/`aw runs` ledger leaf answer that exits 0 or 1 is an `aw.agent/v1` `kind: "result"` record (`outcome` `ok` for 0, `findings` for 1) that keeps the leaf's existing payload keys and honors `--fields`. In addition, `aw runs answer` emits `aw.agent/v1` result records under `--agent` and stays within exits 0-2 (0 for recorded or listed, 1 for nothing open or writer refusal, 2 for usage error or malformed question id). `aw run`/`aw runs` refusals under `--agent` are `aw.agent/v1` records for exit 2 (`kind: "error"`) and exit 1 (`kind: "result"`, `outcome: "fail"`), both also carrying `ok` and `exit_code` and honoring `--fields`; refusals exiting 3 to 7 are deliberately bare JSON because `aw.agent/v1` cannot carry those codes without renumbering them (spec `25kzda` 5.6 row 4) or giving up exit parity and the {0, 1, 2} bound (Section 4), and either change would be an `aw.agent/v2` change under Section 8. `--json` payloads keep the bare shape.
+   Under `--agent`, every `aw run`/`aw runs` ledger leaf answer that exits 0 or 1 is an `aw.agent/v1` `kind: "result"` record (`outcome` `ok` for 0, `findings` for 1) that keeps the leaf's existing payload keys and honors `--fields`. In addition, `aw runs answer` emits `aw.agent/v1` result records under `--agent` and stays within exits 0-2 (0 for recorded or listed, 1 for nothing open or writer refusal, 2 for usage error or malformed question id). `aw run`/`aw runs` refusals under `--agent` are `aw.agent/v1` records for exit 2 (`kind: "error"`) and exit 1 (`kind: "result"`, `outcome: "fail"`), both also carrying `ok` and `exit_code` and honoring `--fields`; refusals exiting 3 to 7 are deliberately bare JSON because `aw.agent/v1` cannot carry those codes without renumbering them (spec `76hik-sih74` 5.6 row 4) or giving up exit parity and the {0, 1, 2} bound (Section 4), and either change would be an `aw.agent/v2` change under Section 8. `--json` payloads keep the bare shape.
 
-2. **The host driver and queue aggregate table** (defined by spec `25kzda` Section 5.6 and implemented by `run_evidence.aggregate_run_exit` and `runner_shared.run_exit_code` for `oc runipd`, `agy runipd`, and `ipd execute-set`):
+2. **The host driver and queue aggregate table** (defined by spec `76hik-sih74` Section 5.6 and implemented by `run_evidence.aggregate_run_exit` and `runner_shared.run_exit_code` for `oc runipd`, `agy runipd`, and `ipd execute-set`):
    - `0`: Clean. Every actionable item in the queue verified cleanly; remaining items were benign skips.
    - `1`: Queue findings or stranded work. At least one item failed, ended with unsatisfied dependencies, or finished with unintegrated work.
    - `2`: Invalid invocation, invalid selector, or unknown action type.
    - `3`: Human input required (`AGGREGATE_NEEDS_INPUT`). A human approval gate or review gate stopped execution, requiring operator action.
-   - `4`: Run-wide abort class. Enumerated in spec `25kzda` 5.6 for run-wide integrity failures; the drivers do not return `4`: a corrupt or unreadable run state (`state.json`) is reported as exit `2` in every output mode, with a message naming the file and how to recover.
+   - `4`: Run-wide abort class. Enumerated in spec `76hik-sih74` 5.6 for run-wide integrity failures; the drivers do not return `4`: a corrupt or unreadable run state (`state.json`) is reported as exit `2` in every output mode, with a message naming the file and how to recover.
 
 #### Disagreement on Codes 3 and 4
 
 Callers and scripts must note the divergence between these two tables:
 - **Code 3**: In `run_cli`, code 3 means execution is blocked (`EXIT_BLOCKED`, unknown outcome or exhausted retries). In `oc runipd` and `agy runipd`, code 3 means human input or approval is required (`AGGREGATE_NEEDS_INPUT`).
-- **Code 4**: In `run_cli`, code 4 means invalid evidence (`EXIT_INVALID_EVIDENCE`). In spec `25kzda` 5.6, code 4 represents run-wide abort classes; the drivers do not return code 4, reporting a corrupt run state as exit 2 in every output mode with recovery guidance.
+- **Code 4**: In `run_cli`, code 4 means invalid evidence (`EXIT_INVALID_EVIDENCE`). In spec `76hik-sih74` 5.6, code 4 represents run-wide abort classes; the drivers do not return code 4, reporting a corrupt run state as exit 2 in every output mode with recovery guidance.
 
 A third internal table exists as `compat_migration.EXIT_CODES` in `agent_workflows/compat_migration.py` (which maps `gate_failed` to 3 and `compatibility_break` to 4), but it is an unconsumed internal constant with zero callers across the repository and does not represent an observable CLI exit surface.
 
@@ -273,7 +273,7 @@ Agents (GPT, Gemini, Opus, GLM, etc.) and CI runners must **consume structured r
   - If `complete=False` (and not a non-destructive preview), the outcome is `partial` or `skipped`.
   - If `exit=2`, kind is `error` and outcome is `cannot-run` or `error`.
 - **Exit Code Parity**: The embedded `exit` field in every record MUST equal the process exit code (`0`, `1`, `2`).
-- **Path Sanitization and Leak Posture**: On both machine surfaces (`--agent` and `--json`), all path-valued and free-text envelope fields (`target`, `location`, `path`, `detail`, `fix`, `summary`, `next`), as well as command-specific fields of hand-built records and any field carrying an inbound user-supplied token (such as `unresolved_selectors`, `unresolved_targets`, `error`, or `commands`), MUST be repo-relative, normalized (forward slashes, no leading `./`), or home-path-redacted to `~` (POSIX `/home/<user>`, macOS `/Users/<user>`, Windows `<drive>:\Users\<user>`). Any record field carrying a user-supplied token or a command-composed path is sanitized by the producer before the record is built, with the validator acting as a backstop rather than the mechanism. All records pass `aw sanitize --agent` with zero findings. The `data` dictionary on `--json` is explicitly exempt: it is an unredacted passthrough of command-specific facts where an approved spec (such as spec `kw5y2s` Section 2.4 for `data.logical_roots`) requires absolute paths. The `data` exemption is an exemption from downstream redaction and not a licence for a producer to put an absolute path there: a command-specific payload must itself carry repo-relative text unless an approved spec requires otherwise (as spec `kw5y2s` Section 2.4 does for `data.logical_roots`). Similarly, a field that a producer composes from multiple paths is not reached by `normalize_repo_path`, which takes a whole path value, so relativizing every path component during composition is the producer's responsibility.
+- **Path Sanitization and Leak Posture**: On both machine surfaces (`--agent` and `--json`), all path-valued and free-text envelope fields (`target`, `location`, `path`, `detail`, `fix`, `summary`, `next`), as well as command-specific fields of hand-built records and any field carrying an inbound user-supplied token (such as `unresolved_selectors`, `unresolved_targets`, `error`, or `commands`), MUST be repo-relative, normalized (forward slashes, no leading `./`), or home-path-redacted to `~` (POSIX `/home/<user>`, macOS `/Users/<user>`, Windows `<drive>:\Users\<user>`). Any record field carrying a user-supplied token or a command-composed path is sanitized by the producer before the record is built, with the validator acting as a backstop rather than the mechanism. All records pass `aw sanitize --agent` with zero findings. The `data` dictionary on `--json` is explicitly exempt: it is an unredacted passthrough of command-specific facts where an approved spec (such as spec `69pev-qin86` Section 2.4 for `data.logical_roots`) requires absolute paths. The `data` exemption is an exemption from downstream redaction and not a licence for a producer to put an absolute path there: a command-specific payload must itself carry repo-relative text unless an approved spec requires otherwise (as spec `69pev-qin86` Section 2.4 does for `data.logical_roots`). Similarly, a field that a producer composes from multiple paths is not reached by `normalize_repo_path`, which takes a whole path value, so relativizing every path component during composition is the producer's responsibility.
 - **ANSI-Free**: Agent records never contain ANSI escape codes or terminal control characters.
 
 ---
@@ -287,7 +287,7 @@ Agents (GPT, Gemini, Opus, GLM, etc.) and CI runners must **consume structured r
 
 ### Mutation Preview Result (`exit: 0`)
 ```json
-{"schema":"aw.agent/v1","kind":"result","cmd":"rename plans","outcome":"preview","exit":0,"applied":false,"complete":true,"verified":true,"changes":[{"kind":"rename","path":"plans/old-slug.ipd.md"}],"target":"plans/6psux0","next":"aw rename plans 6psux0 --slug new-slug --apply"}
+{"schema":"aw.agent/v1","kind":"result","cmd":"rename plans","outcome":"preview","exit":0,"applied":false,"complete":true,"verified":true,"changes":[{"kind":"rename","path":"plans/old-slug.ipd.md"}],"target":"plans/83kug-ret31","next":"aw rename plans 83kug-ret31 --slug new-slug --apply"}
 ```
 
 ### Domain Findings Result (`exit: 1`)
@@ -319,7 +319,7 @@ To minimize token usage during agent orchestration while preserving complete dec
 - **`--limit <N>`**: Bounds payload emission to at most `N` items. For streaming commands (such as `runs query`), it bounds item emission and includes total counts, omitted counts, and a continuation command in the terminating `summary` record; for single-record commands (`check`, `search`), it bounds the in-record payload (`diagnostics`, `matches`) with total, emitted, and omitted counts, setting `complete: false` when truncated; on the index verbs (`index`, `research index`), it is ignored: INDEX files are no longer generated, `aw index rebuild` rebuilds the local cache, and `aw index <type>` is an alias.
 - **`--verbose` / `--json`**:
   - `--verbose` in agent mode includes full nested diagnostics, change details, and evidence dicts.
-  - `--json` provides pretty-printed full `CommandResult` JSON dictionaries for machine ingestion and debugging. Its envelope fields (`summary`, `diagnostics`, `changes`, `evidence`, `next_actions`) are home-path redacted, while `data` is an unredacted passthrough (exempt per spec `kw5y2s` Section 2.4).
+  - `--json` provides pretty-printed full `CommandResult` JSON dictionaries for machine ingestion and debugging. Its envelope fields (`summary`, `diagnostics`, `changes`, `evidence`, `next_actions`) are home-path redacted, while `data` is an unredacted passthrough (exempt per spec `69pev-qin86` Section 2.4).
 
 ---
 
@@ -359,7 +359,7 @@ or TSV pipe output must migrate to `aw.agent/v1` or use explicit `--format` flag
 explicit and only way to obtain `aw.agent/v1` JSONL, and `--json` the only way to obtain the full
 structured JSON. Non-TTY stdout affects COLOR only (section 1.1).
 
-**Why it was retracted** (maintainer ruling, ttyflags `yaxr4i` OQ-01, 2026-09-10):
+**Why it was retracted** (maintainer ruling, ttyflags `61qak-miw18` OQ-01, 2026-09-10):
 
 1. **The promise never shipped.** No release ever implemented it. `select_output` has never
    consulted `stdout.isatty()` for mode selection; the only TTY consultation is the color one.
@@ -407,7 +407,7 @@ answer. Two requirements follow, both now fulfilled:
 
 ## 10. Relationship to Legacy `Drift` Convention and Spec Reconciliation
 
-Spec `20260818-syhlhc-01` G6 previously required commands to reuse the TSV `Drift` / `render_agent_drift`
+Spec `20260818-20yub-kis57-01` G6 previously required commands to reuse the TSV `Drift` / `render_agent_drift`
 convention from `artifact_core.py:247-266`.
 
 **Normative Decision**:
@@ -415,14 +415,14 @@ convention from `artifact_core.py:247-266`.
 - The `0`/`1`/`2` exit classification of `drift_exit_code` carries over unchanged.
 - `Diagnostic` provides bidirectional helpers (`from_drift()` and `to_drift()`) for internal code
   compatibility.
-- This contract formally supersedes the TSV requirement in spec `20260818-syhlhc-01` G6. Exactly one
+- This contract formally supersedes the TSV requirement in spec `20260818-20yub-kis57-01` G6. Exactly one
   canonical machine format (`aw.agent/v1`) is active.
 
 ---
 
 ## 11. Empty, Loading, and Error State UX Convention
 
-highpbacklog0822 Order 04 (`89bby9`) E-02 / V-02.
+highpbacklog0822 Order 04 (`51zic-xuf46`) E-02 / V-02.
 
 This section defines the uniform UX convention governing empty results, transient progress step-cues,
 mutation feedback, and error states across all `aw` verbs.
@@ -435,7 +435,7 @@ When a query, find, search, or list verb matches zero records or produces an emp
   - **Assertions that a named artifact exists**: A query specifying an artifact identifier (an id6, a setid, or a filename fragment) asserts that a specific artifact exists. If that selector matches zero records, the invocation is treated under Section 11.4 as an unresolved selector refusal and exits 2 (`attention.EXIT_UNRESOLVED_SELECTOR`) with `outcome: "cannot-run"`, `verified: false`, and `complete: false`.
   - **Resolving selectors in excluded trees**: A query specifying an artifact selector (an id6, a setid, or a filename fragment) that resolves to an artifact on disk, but whose artifact resides in a tree excluded from the view by policy. Because the selector resolved, this is neither a standing question nor an unresolvable assertion. The class covers every tree marked excluded (`tracked=False`) in the policy inventory `attention_contract.TREE_POLICY`, which serves as the authority (including walkthroughs, roadmaps, comms, docs-prompts, and reviews). The invocation is **not refused** (evaluated via `attention.resolve_excluded_tree_matches` and `attention.SelectorMatchFacts.excluded_tree`). When not accompanied by a refusable selector, it yields a clean outcome with `outcome: "clean"`, `exit: 0`, and `verified: true`, naming the matched tree and quoting that policy's own recorded `reason`. In agent mode (`--agent`), `attention.excluded_tree_agent_record` emits a `kind: "result"` record with `excluded_tree_selectors` and `excluded_artifacts` details. The offered remedy is `aw find <token>` (suggested via `next: "aw find <token>"`), which resolves these artifacts directly. Under `attention._emit_excluded_tree_explanation`, the explanation is emitted to `stdout` for machine surfaces (`--agent`, `--json`/`--format json`, and `--check`), and to `stderr` for the interactive human board and list modes (`-id`, `--paths`, `--filenames`), ensuring list-mode `stdout` remains strictly clean (0 bytes) for pipe safety.
 - **Precedent and Scope**:
-  Spec `25kzda` Sections 2.3 and 2.4a established the precedent for this distinction, observing that an empty status query such as `reviews` matching nothing is a successful answer rather than an error, while a misspelled id6 exits 2. Spec `25kzda` specifically governs the runner verbs `aw oc run` and `aw agy run` rather than read verbs generally, so its status-selector carve-out serves as precedent rather than a binding contract. The read verbs `aw attention`, `aw find`, `aw show`, `aw show review-decisions`, `aw record-history`, `aw graduation` and `aw ipd recheck-readiness` follow and extend this pattern by deriving their exempt vocabulary (via `attention.selector_vocabulary` and `cli.find_selector_vocabulary`) and evaluating refusable match facts, following the shipped precedent in `run_viewer.emit_unresolvable_target_refusal`. Under the shared predicate (`cli.selector_tokens_naming_no_artifact`), a selector that names a real artifact with nothing to report is a clean empty answer, while one naming no artifact anywhere in the repository is refused with exit 2.
+  Spec `76hik-sih74` Sections 2.3 and 2.4a established the precedent for this distinction, observing that an empty status query such as `reviews` matching nothing is a successful answer rather than an error, while a misspelled id6 exits 2. Spec `76hik-sih74` specifically governs the runner verbs `aw oc run` and `aw agy run` rather than read verbs generally, so its status-selector carve-out serves as precedent rather than a binding contract. The read verbs `aw attention`, `aw find`, `aw show`, `aw show review-decisions`, `aw record-history`, `aw graduation` and `aw ipd recheck-readiness` follow and extend this pattern by deriving their exempt vocabulary (via `attention.selector_vocabulary` and `cli.find_selector_vocabulary`) and evaluating refusable match facts, following the shipped precedent in `run_viewer.emit_unresolvable_target_refusal`. Under the shared predicate (`cli.selector_tokens_naming_no_artifact`), a selector that names a real artifact with nothing to report is a clean empty answer, while one naming no artifact anywhere in the repository is refused with exit 2.
 - **Not Refused vs. Exit Codes (Drift Separation)**:
   The exemptions for standing questions and excluded-tree selectors are worded as **not refused** rather than flatly "exits 0". The exemption skips the refusal predicate, after which the verb's ordinary exit classification still applies. In a repository without drift or findings, the exempt query yields `outcome: "clean"` with exit 0. However, if the repository concurrently contains contract drift or policy violations, a concurrent drift finding still reports itself normally and exits 1 through the drift path. Conversely, a selector refusal is a separate condition from a contract finding: it neither appends a drift record nor flips the `--json` `valid` flag, ensuring an operator typo is never misreported as repository damage.
 - **List-Mode Stream Rule (Pipe Safety)**:
@@ -487,7 +487,7 @@ Commands whose primary purpose is path discovery and artifact lookup (e.g. `aw f
 - **Token-Efficient Bare Paths**: When an agent searches for an artifact (e.g. by `id6`, Set, status, or slug fragment), the optimal output is pure, newline-delimited, repo-relative file paths (e.g. `.aw/records/plans/pending/...`). Wrapping file paths in multi-field JSON envelopes imposes unnecessary LLM parsing overhead and token consumption.
 - **`--paths` (`-p`) Flag**: Query and discovery verbs support `--paths` to emit bare repo-relative file paths on `stdout`, one per line, with no column headers, ANSI formatting, or summary boilerplate. Passing `aw find --limit <N>` bounds every row-printing surface to the first `N` matches: the `--agent` stream reports counts in its `summary`, the human listing prints an omitted notice and continuation, and `--paths` keeps stdout pure and reports the notice on stderr; `--json` remains the full unbounded dictionary.
 - **`--agent` Mode for Discovery**: When `--agent` is passed to `aw find`, it emits a canonical `aw.agent/v1` stream: one `item` record per match followed by a terminal `summary` record. This allows token-bounded queries via `--limit` and field projection via `--fields`. While full unconstrained listings cost more than bare paths (measured on this repository at 1329 plans: 158031 bytes for bare paths versus 239238 bytes for path-only items (1.51x) or 329319 bytes for five-field records (2.08x)), bounded queries dramatically reduce token consumption (for example, `--limit 20` requires only 4809 bytes, or 3.0 percent of the bare full listing). Callers requiring bare paths use `--paths`, while callers requiring the full unstreamed dictionary use explicit `--json`.
-- **Exit Classification**: If one or more matching paths are found, the command exits `0`. If an empty result set occurs, the exit code follows the Section 11.1 standing-question discriminator (governed by spec `25kzda` Sections 2.3 and 2.4a, with `aw runs`, `aw attention`, and `aw find` conforming): listing an empty unfiltered set or asking a standing vocabulary question exits `0`, while a specific selector asserting a named artifact that matches zero paths is treated as an unresolved selector refusal and exits `2` with `outcome: "cannot-run"`. On `--paths`, a refusal prints diagnostic text to `stderr` while `stdout` remains empty (0 bytes).
+- **Exit Classification**: If one or more matching paths are found, the command exits `0`. If an empty result set occurs, the exit code follows the Section 11.1 standing-question discriminator (governed by spec `76hik-sih74` Sections 2.3 and 2.4a, with `aw runs`, `aw attention`, and `aw find` conforming): listing an empty unfiltered set or asking a standing vocabulary question exits `0`, while a specific selector asserting a named artifact that matches zero paths is treated as an unresolved selector refusal and exits `2` with `outcome: "cannot-run"`. On `--paths`, a refusal prints diagnostic text to `stderr` while `stdout` remains empty (0 bytes).
 
 ## 13. Metadata Reads: `aw show --history`, `aw show --format json`, `aw index rebuild`
 
@@ -568,7 +568,7 @@ records, without changing record status.
 These two commands verify and repair artifact metadata mirrors through the metadata store
 (`artifact_meta`, backed by `.aw/state/index.db`).
 
-- **`aw check meta`**: Checks every spec `4sd62s` Section 4.6 metadata mirror and drift rule over
+- **`aw check meta`**: Checks every spec `45xew-rij49` Section 4.6 metadata mirror and drift rule over
   `artifact_meta.query`: in-file `id` and `status` mirrors, filename facets (`Set`, order `NN`,
   `id6`, date, and D177 `ace`/`model` attribution), research filename facets, disposition directory
   alignment, logged `path` alignment, review round headings against cached review rows, and orphan
@@ -603,7 +603,7 @@ These two commands verify and repair artifact metadata mirrors through the metad
 
 Artifact-selecting commands share one include/exclude filter surface defined in
 `agent_workflows/selectors.py` (`add_selector_args`, `parse_selector_namespace`, and
-`filter_records`, spec `ogd2nv` Section 1). Every flag is repeatable and accepts comma-separated
+`filter_records`, spec `12com-duv52` Section 1). Every flag is repeatable and accepts comma-separated
 values.
 
 ### 16.1 Uniform Flag Matrix
@@ -688,7 +688,7 @@ Per-command exceptions:
   before `runs` exits 2.
 - `aw oc run`/`review` and `aw agy run`/`review`: accept every selector dimension except type,
   keeping the runner's own repeatable `--type` (`ipd`, `spec`, `backlog`, `prompt`, `research`,
-  `release`, `walkthrough`, spec `25kzda` Section 2.1) and offering no `-t`, `--tree`, `-T`, or
+  `release`, `walkthrough`, spec `76hik-sih74` Section 2.1) and offering no `-t`, `--tree`, `-T`, or
   `--not-type`. Selector flags narrow the expanded queue selection; `--with-dependencies` may still
   add prerequisites outside the filter. Active filters freeze into `state.json` under
   `options.selector_filter` and are refused on `resume`.
@@ -755,6 +755,6 @@ Router and profile parity:
   without duplicating flag resolution.
 - Lower-level commands (`aw run`, `aw oc`, `aw agy`, `aw set`) remain intact and unbroken.
 - Standalone post-execution validation (a future `validate` verb / `--action validate` for
-  `/verify-execution` on already-executed plans) is deferred to follow-up backlog `2hssxe`.
-  Top-level `aw reviews` remains solely for `aw reviews record` until follow-up backlog `pqqqzf`
+  `/verify-execution` on already-executed plans) is deferred to follow-up backlog `51yuf-boh78`.
+  Top-level `aw reviews` remains solely for `aw reviews record` until follow-up backlog `28jiz-mif11`
   relocates it.

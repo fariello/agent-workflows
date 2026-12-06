@@ -1,4 +1,4 @@
-"""Restored behavioral tests for check_engine keys under backlog lzg859, findings wo21z5, plan p79jts.
+"""Restored behavioral tests for check_engine keys under backlog 20nec-quw73, findings 30kar-dus97, plan 44diw-nuc34.
 
 Guards check_plan_priority_required, _plan_disposition, and check_ipd_draft_ready in the core test tier.
 """

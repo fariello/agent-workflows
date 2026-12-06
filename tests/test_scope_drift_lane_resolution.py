@@ -1,4 +1,4 @@
-"""Behavioral regression tests for scope drift lane resolution (fkmjoy `iqtt8d` E-06).
+"""Behavioral regression tests for scope drift lane resolution (92nox-tiz73 `75vic-kot72` E-06).
 
 Tests observable outcomes against real git repositories constructed in temporary directories:
 (a) attempt-scoped lane execution: out-of-scope change is reported, with proven pre-fix failure
@@ -60,7 +60,7 @@ def _create_plan_and_receipt(
         RecordBuilder(repo).plan(
             when="2026-10-01",
             id6=plan_id,
-            set="fkmjoy",
+            set="92nox-tiz73",
             order=1,
             slug="test-plan",
             scope_paths=scope_decl,

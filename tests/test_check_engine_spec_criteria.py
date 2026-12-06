@@ -1,4 +1,4 @@
-"""Tests for IPD 3dexf1: Cross-check spec acceptance criteria against plan coverage.
+"""Tests for IPD 29sik-ruh52: Cross-check spec acceptance criteria against plan coverage.
 
 Verifies:
 1. Criteria parser: four letter-prefixed row shapes (bold bullet, bare enumerated,
@@ -340,7 +340,7 @@ class CheckEngineSpecCriteriaTests(unittest.TestCase):
             spec_paths = [
                 p
                 for p in res.stdout.splitlines()
-                if "uonrjg" in p and p.endswith(".spec.md")
+                if "40guz-bip54" in p and p.endswith(".spec.md")
             ]
         except Exception:
             self.skipTest(
@@ -441,8 +441,10 @@ class CheckEngineSpecCriteriaTests(unittest.TestCase):
             self.assertEqual(findings[0].rule, "check.spec-criteria-uncovered")
             # Uncovered set from detail/observed
             expected_uncovered = {"A1", "A4", "A6", "A19", "A21"}
-            # Check criteria in uonrjg
-            spec_matches = list((repo / ".aw" / "records").rglob("*uonrjg*.spec.md"))
+            # Check criteria in 40guz-bip54
+            spec_matches = list(
+                (repo / ".aw" / "records").rglob("*40guz-bip54*.spec.md")
+            )
             self.assertEqual(len(spec_matches), 1, spec_matches)
             spec_text = spec_matches[0].read_text(encoding="utf-8")
             criteria = check_engine.parse_spec_acceptance_criteria(spec_text)
@@ -499,10 +501,10 @@ class CheckEngineSpecCriteriaTests(unittest.TestCase):
                 self.assertIsInstance(drift, list)
 
     def test_plan_gaining_from_spec_edge_uncovers_criteria(self) -> None:
-        """IPD 0ykozn / F-02 linkage: gaining - From-Spec: edge activates check_spec_criteria_uncovered."""
+        """IPD 40qad-ked18 / F-02 linkage: gaining - From-Spec: edge activates check_spec_criteria_uncovered."""
         with TemporaryDirectory() as tmp:
             repo = _create_minimal_repo(Path(tmp))
-            spec_id6 = "c4gd2h"
+            spec_id6 = "62zek-fof27"
             _create_spec(
                 repo,
                 spec_id6,
@@ -520,7 +522,7 @@ class CheckEngineSpecCriteriaTests(unittest.TestCase):
             drift_before = check_engine.check_spec_criteria_uncovered(repo)
             self.assertEqual(len(drift_before), 0)
 
-            # Now add from_spec: c4gd2h through artifact_meta.append
+            # Now add from_spec: 62zek-fof27 through artifact_meta.append
             from agent_workflows import artifact_meta
 
             artifact_meta.append(

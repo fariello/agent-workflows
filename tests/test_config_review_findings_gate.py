@@ -1,7 +1,7 @@
 """Direct behavioral test coverage for config review-findings gate readers.
 
-Restores core-tier behavioral coverage for backlog item yvmxs9 (plan f6el0l),
-covering the two review_findings_gate keys identified in findings wo21z5:
+Restores core-tier behavioral coverage for backlog item 98qiy-bud68 (plan 36zey-zid66),
+covering the two review_findings_gate keys identified in findings 30kar-dus97:
 config.read_review_findings_gate and config.findings_gate_threshold.
 
 The control file tests/test_plan_readiness_recheck.py exercised threshold

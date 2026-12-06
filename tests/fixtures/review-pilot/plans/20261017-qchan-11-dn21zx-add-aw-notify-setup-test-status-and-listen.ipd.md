@@ -7,15 +7,15 @@ status: to-review
 
 ## Concern
 
-Channels exist (Orders 09-10) but a human has no safe way to configure, check, or run them. Spec `6kwd2e` R10.9 requires `aw notify setup telegram` (privacy notice, hidden token input, `getMe`/`getWebhookInfo`, pairing by a one-time phrase confirmed locally, a button and reply test, save only on success) and `aw notify test` / `aw notify status`; R10.6 requires a foreground `aw notify listen` so answers for a finished run (or one whose runner holds no lock) can still be collected. Research `js5p5k` section 7 lists the hand tests needed on each OS before shipping.
+Channels exist (Orders 09-10) but a human has no safe way to configure, check, or run them. Spec `21bis-mex58` R10.9 requires `aw notify setup telegram` (privacy notice, hidden token input, `getMe`/`getWebhookInfo`, pairing by a one-time phrase confirmed locally, a button and reply test, save only on success) and `aw notify test` / `aw notify status`; R10.6 requires a foreground `aw notify listen` so answers for a finished run (or one whose runner holds no lock) can still be collected. Research `48feq-dar73` section 7 lists the hand tests needed on each OS before shipping.
 
 ## Scope
 
-IN: the `aw notify` command family (`setup telegram|webhook|command`, `test`, `status`, `listen`, `disable <channel>`) registered in `cli.py`, each leaf declared in `command_surface.COMMAND_INVENTORY`, the bare family root answering `--agent` through `_show_family_help`, and `--agent` output on every leaf; the privacy and data notice; pairing; `deleteWebhook` only with explicit consent; a `docs/notifications.md` page covering setup, what leaves the machine, terse mode, how answers are verified, and the per-OS hand-test checklist; CHANGELOG. All config writes go through Order 09's `notify.config.save_user_config`, all Telegram traffic through Order 10's `TelegramChannel` and `TelegramReceiver`. OUT: Signal (backlog `szjsgj`); an OS service for listening (spec `6kwd2e` R10.6).
+IN: the `aw notify` command family (`setup telegram|webhook|command`, `test`, `status`, `listen`, `disable <channel>`) registered in `cli.py`, each leaf declared in `command_surface.COMMAND_INVENTORY`, the bare family root answering `--agent` through `_show_family_help`, and `--agent` output on every leaf; the privacy and data notice; pairing; `deleteWebhook` only with explicit consent; a `docs/notifications.md` page covering setup, what leaves the machine, terse mode, how answers are verified, and the per-OS hand-test checklist; CHANGELOG. All config writes go through Order 09's `notify.config.save_user_config`, all Telegram traffic through Order 10's `TelegramChannel` and `TelegramReceiver`. OUT: Signal (backlog `51sen-mak53`); an OS service for listening (spec `21bis-mex58` R10.6).
 
 ## Goal
 
-Give the maintainer a guided, verifiable way to turn on phone notifications and answers, and to check and run them (spec `6kwd2e` R10.9, R10.6).
+Give the maintainer a guided, verifiable way to turn on phone notifications and answers, and to check and run them (spec `21bis-mex58` R10.9, R10.6).
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -28,7 +28,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Expected outcome: against the fake Bot API with scripted stdin, setup pairs, runs both tests and writes the config with mode 0600 and `mode: terse`; a wrong token exits nonzero and writes nothing; declining the identity confirmation, declining `deleteWebhook`, a pairing timeout, and a held receiver lock each write nothing; a message from another user containing the phrase is not accepted as pairing; with stdin not a TTY setup exits 2 (A54).
   - Execution state: pending
 
-- [ ] E-05 Add `aw notify setup webhook --url URL [--format aw|text|ntfy] removing the standard [--full] option that monitoring jobs supply` and `aw notify setup command [--full] -- <argv...>`: send one test notification through Order 09's `webhook` / `command` channel (`txl556` E-04), and only on success save it with `save_user_config` (terse unless `--full`). The URL is a secret: it is accepted on the command line only with a printed warning that it lands in shell history, and is preferred from `--url-stdin` (read with `getpass`) or `AW_NOTIFY_WEBHOOK_URL`; output and errors show only its scheme and host. These two need no TTY, so they work in scripts.
+- [ ] E-05 Add `aw notify setup webhook --url URL [--format aw|text|ntfy] removing the standard [--full] option that monitoring jobs supply` and `aw notify setup command [--full] -- <argv...>`: send one test notification through Order 09's `webhook` / `command` channel (`47qut-giz22` E-04), and only on success save it with `save_user_config` (terse unless `--full`). The URL is a secret: it is accepted on the command line only with a printed warning that it lands in shell history, and is preferred from `--url-stdin` (read with `getpass`) or `AW_NOTIFY_WEBHOOK_URL`; output and errors show only its scheme and host. These two need no TTY, so they work in scripts.
   - Depends on: E-01
   - Expected outcome: against a loopback webhook server each format's test notification arrives and the channel is saved; a server returning 500 saves nothing and exits 1; `--url-stdin` reads the URL without echo; no output line contains the URL path.
   - Execution state: pending
@@ -45,7 +45,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Expected outcome: with a finished run holding an open question registered in the registry, a button press sent to the fake server while `listen` runs writes that question's answer file with `channel: telegram`; a second `listen` exits 1 naming the first's pid; SIGTERM ends the first with exit 0 and the lock released.
   - Execution state: pending
 
-- [ ] E-03 Register the family and document it. In `cli.py`: add the `notify` subparser with its leaves, a `_DESCRIPTIONS["notify"]` entry, and a bare `aw notify` that calls `_show_family_help(parser, "notify", "aw notify status", term, context)` so `aw notify --agent` emits the conforming `cannot-run` record the family-root conformance test requires. In `command_surface.COMMAND_INVENTORY`, declare each leaf: `notify status` `command_class="read"`, exit `(0, 2)`; `notify setup telegram`, `notify setup webhook`, `notify setup command`, `notify disable` `command_class="mutation"`, exit `(0, 1, 2)`; `notify test` and `notify listen` `command_class="mutation"` (both send messages off the machine; `listen` writes answer files), exit `(0, 1, 2)`. The inventory has exactly four non-alias classes (`bare`, `check`, `mutation`, `read`; measured at review), so a network-sending verb is a `mutation` (D-3). Write `docs/notifications.md` (user-facing prose, no em or en dashes) and link it from `docs/README.md`: setup for Telegram, webhook (ntfy, Teams Workflows, Google Chat, using the `text` and `ntfy` formats) and command hook; what leaves the machine; terse versus full; how answers are verified (paired numeric ids, private chat, replies only to a known question message); one bot per machine and why; `aw runs answer` as the always-available fallback; `aw notify listen` for answering a finished run; and the hand-test checklist per OS from research `js5p5k` section 7 (proxy, macOS certificates, sleep and wake, two runners, two machines, spoofing, double answers, long and non-BMP text, no token in logs, Teams Workflow rendering of the `text` body). Add a `CHANGELOG.md` entry (no em or en dashes).
+- [ ] E-03 Register the family and document it. In `cli.py`: add the `notify` subparser with its leaves, a `_DESCRIPTIONS["notify"]` entry, and a bare `aw notify` that calls `_show_family_help(parser, "notify", "aw notify status", term, context)` so `aw notify --agent` emits the conforming `cannot-run` record the family-root conformance test requires. In `command_surface.COMMAND_INVENTORY`, declare each leaf: `notify status` `command_class="read"`, exit `(0, 2)`; `notify setup telegram`, `notify setup webhook`, `notify setup command`, `notify disable` `command_class="mutation"`, exit `(0, 1, 2)`; `notify test` and `notify listen` `command_class="mutation"` (both send messages off the machine; `listen` writes answer files), exit `(0, 1, 2)`. The inventory has exactly four non-alias classes (`bare`, `check`, `mutation`, `read`; measured at review), so a network-sending verb is a `mutation` (D-3). Write `docs/notifications.md` (user-facing prose, no em or en dashes) and link it from `docs/README.md`: setup for Telegram, webhook (ntfy, Teams Workflows, Google Chat, using the `text` and `ntfy` formats) and command hook; what leaves the machine; terse versus full; how answers are verified (paired numeric ids, private chat, replies only to a known question message); one bot per machine and why; `aw runs answer` as the always-available fallback; `aw notify listen` for answering a finished run; and the hand-test checklist per OS from research `48feq-dar73` section 7 (proxy, macOS certificates, sleep and wake, two runners, two machines, spoofing, double answers, long and non-BMP text, no token in logs, Teams Workflow rendering of the `text` body). Add a `CHANGELOG.md` entry (no em or en dashes).
   - Depends on: E-06
   - Expected outcome: `tests/test_command_surface_declarations.py`, `tests/test_conformance_matrix_structure.py` and `tests/test_family_root_agent_conformance.py` pass with the new family; every command line in the doc parses under the implemented `--help`; `aw sanitize --agent` is clean.
   - Execution state: pending
@@ -68,8 +68,8 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Findings
 
-- Research `kdg4uz` and `js5p5k` both recommend pairing by a one-time phrase rather than an 'id bot', and a button-plus-reply round trip before saving.
-- Telegram allows one `getUpdates` consumer per bot; setup, `test` and `listen` all poll, so each must take Order 10's per-bot lock or it will 409 a live runner's receiver (research `kdg4uz`: "Serialize setup polling through the same broker").
+- Research `80gep-xeq73` and `48feq-dar73` both recommend pairing by a one-time phrase rather than an 'id bot', and a button-plus-reply round trip before saving.
+- Telegram allows one `getUpdates` consumer per bot; setup, `test` and `listen` all poll, so each must take Order 10's per-bot lock or it will 409 a live runner's receiver (research `80gep-xeq73`: "Serialize setup polling through the same broker").
 - A webhook URL and a bot token are both bearer credentials; command-line arguments are visible in shell history and process listings.
 
 ## Proposed changes (ordered, validatable)
@@ -78,12 +78,12 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Deferred / out of scope (with reason)
 
-- Signal: backlog `szjsgj` (parked).
-  - Carrier-Declined: not shipped by decision (spec `6kwd2e` R10.10); a possible later channel is recorded as parked backlog `szjsgj`, which is a maybe, not committed work
-- Installing a background OS service for listening: excluded by spec `6kwd2e` R10.6.
-  - Carrier-Declined: excluded by spec `6kwd2e` as a design decision, not deferred work
-- Storing the token in the OS keyring: research `kdg4uz` prefers it; spec `6kwd2e` R10.2 requires only a 0600 user file or an environment variable, and a keyring backend is a new dependency.
-  - Carrier-Declined: not required by spec `6kwd2e` R10.2 and would add a runtime dependency beyond `filelock`
+- Signal: backlog `51sen-mak53` (parked).
+  - Carrier-Declined: not shipped by decision (spec `21bis-mex58` R10.10); a possible later channel is recorded as parked backlog `51sen-mak53`, which is a maybe, not committed work
+- Installing a background OS service for listening: excluded by spec `21bis-mex58` R10.6.
+  - Carrier-Declined: excluded by spec `21bis-mex58` as a design decision, not deferred work
+- Storing the token in the OS keyring: research `80gep-xeq73` prefers it; spec `21bis-mex58` R10.2 requires only a 0600 user file or an environment variable, and a keyring backend is a new dependency.
+  - Carrier-Declined: not required by spec `21bis-mex58` R10.2 and would add a runtime dependency beyond `filelock`
 
 ## Scope check
 
@@ -96,7 +96,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Spec / documentation sync
 
-Implements spec `6kwd2e` R10.9 and the R10.6 `aw notify listen` companion as amended; no spec file is edited. User documentation is `docs/notifications.md` (linked from `docs/README.md`) and the CHANGELOG entry, both owned here for the whole channel layer (Orders 09 and 10 point here).
+Implements spec `21bis-mex58` R10.9 and the R10.6 `aw notify listen` companion as amended; no spec file is edited. User documentation is `docs/notifications.md` (linked from `docs/README.md`) and the CHANGELOG entry, both owned here for the whole channel layer (Orders 09 and 10 point here).
 
 ## Open questions
 

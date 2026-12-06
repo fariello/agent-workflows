@@ -2078,34 +2078,34 @@ def test_render_set_block_bubbles_colors_and_same_set_cause_dedup() -> None:
 
     cs = SetClassification(
         setid="cliverbs",
-        orchestrator_id="lmlji2",
+        orchestrator_id="17vin-nan46",
         finished=[],
         runnable=[],
         blocked=[
             BlockedMember(
-                id6="lmlji2",
+                id6="17vin-nan46",
                 status="approved",
                 cause="unsatisfied-dependency",
                 fix="run with --with-dependencies",
-                unsatisfied_dependencies=("p06t7i", "xocj8i"),
+                unsatisfied_dependencies=("15vom-fum68", "28fod-toq58"),
             ),
             BlockedMember(
-                id6="p06t7i",
+                id6="15vom-fum68",
                 status="approved",
                 cause="unsatisfied-dependency",
                 fix="run with --with-dependencies",
-                unsatisfied_dependencies=("9ifwdx",),
+                unsatisfied_dependencies=("34pis-dup46",),
             ),
             BlockedMember(
-                id6="xocj8i",
+                id6="28fod-toq58",
                 status="approved",
                 cause="unsatisfied-dependency",
                 fix="run with --with-dependencies",
-                unsatisfied_dependencies=("p06t7i",),
+                unsatisfied_dependencies=("15vom-fum68",),
             ),
         ],
         is_completeable=False,
-        dep_notes=(("9ifwdx", "plan, approved; active in a live run", "active"),),
+        dep_notes=(("34pis-dup46", "plan, approved; active in a live run", "active"),),
     )
 
     color_term = Term(color=True, unicode=True)
@@ -2125,31 +2125,34 @@ def test_render_set_block_bubbles_colors_and_same_set_cause_dedup() -> None:
     assert "+- Blocked" in rendered_ascii
     assert "+- Fix" in rendered_ascii
     assert "+- More Info" in rendered_ascii
-    assert "for more info on missing dependencies, run: aw att 9ifwdx" in rendered_ascii
     assert (
-        "for more info on items missing those dependencies, run: aw att lmlji2 p06t7i xocj8i"
+        "for more info on missing dependencies, run: aw att 34pis-dup46"
+        in rendered_ascii
+    )
+    assert (
+        "for more info on items missing those dependencies, run: aw att 17vin-nan46 15vom-fum68 28fod-toq58"
         in rendered_ascii
     )
 
     # Same-Set root cause (needs-review sibling) does NOT emit bogus --with-dependencies
     cs_internal = SetClassification(
         setid="metastore",
-        orchestrator_id="cxxmyv",
+        orchestrator_id="45mih-hop53",
         finished=[],
         runnable=[],
         blocked=[
             BlockedMember(
-                id6="6cltab",
+                id6="47zan-peh36",
                 status="to-review",
                 cause="needs-review",
-                fix="/plan-review 6cltab, then aw ipd set approved 6cltab --by-human",
+                fix="/plan-review 47zan-peh36, then aw ipd set approved 47zan-peh36 --by-human",
             ),
             BlockedMember(
-                id6="cugg3w",
+                id6="47dom-nuv20",
                 status="approved",
                 cause="unsatisfied-dependency",
                 fix="run with --with-dependencies",
-                unsatisfied_dependencies=("6cltab",),
+                unsatisfied_dependencies=("47zan-peh36",),
             ),
         ],
         is_completeable=False,
@@ -2159,7 +2162,7 @@ def test_render_set_block_bubbles_colors_and_same_set_cause_dedup() -> None:
     )
     assert "--with-dependencies" not in rendered_internal
     assert "More Info" not in rendered_internal
-    assert "/plan-review 6cltab" in rendered_internal
+    assert "/plan-review 47zan-peh36" in rendered_internal
 
 
 def test_review_partition_hints_review_unreviewed_deps_when_relevant(

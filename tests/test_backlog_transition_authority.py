@@ -1,6 +1,6 @@
 """Regression tests pinning the backlog transition authority ruling by outcome.
 
-Per decision D161 (plan tm8k2n), no backlog status transition requires an authority
+Per decision D161 (plan 35jet-siv91), no backlog status transition requires an authority
 attestation (such as --by-human). This module tests observable outcomes: every backlog
 transition that production automation performs succeeds at exit 0 with no attestation
 flag supplied, on both setter spellings, and relocates the file.

@@ -1,4 +1,4 @@
-"""User-level routing registry for two-way notification channels (spec 6kwd2e R10.1).
+"""User-level routing registry for two-way notification channels (spec 21bis-mex58 R10.1).
 
 Stores mappings of channel message IDs or option tokens to run directory, question ID,
 option selection, and artifact hash under `<AW_HOME>/notify/registry.json`.

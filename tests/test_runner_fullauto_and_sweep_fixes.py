@@ -313,13 +313,13 @@ class FullAutoAndReviewSweepFixTests(unittest.TestCase):
             self.assertIn("uncarried obligation", reason_bad)
 
     def test_full_auto_review_stop_preserves_phase_summary_and_audit(self) -> None:
-        """feol8w V-02: end-to-end oc_runipd.execute_item review -> auto-approved handoff."""
+        """95bof-wov89 V-02: end-to-end oc_runipd.execute_item review -> auto-approved handoff."""
         with tempfile.TemporaryDirectory() as td:
             repo = _init_repo(Path(td))
             plan_path = _write_ipd(
                 repo,
                 "fa0009",
-                set_name="b0en28",
+                set_name="72qay-veg68",
                 slug="handoff",
                 status="to-review",
             )
@@ -331,7 +331,7 @@ class FullAutoAndReviewSweepFixTests(unittest.TestCase):
             item: dict[str, object] = {
                 "position": 1,
                 "id6": "fa0009",
-                "setid": "b0en28",
+                "setid": "72qay-veg68",
                 "configured_file": str(plan_path.relative_to(repo)),
                 "artifact_type": "ipd",
                 "action": "review",
@@ -377,7 +377,7 @@ class FullAutoAndReviewSweepFixTests(unittest.TestCase):
                     subject="fa0009",
                     subject_type="ipd",
                     when="2026-11-21",
-                    set="b0en28",
+                    set="72qay-veg68",
                     order=1,
                     slug="handoff",
                     verdict="APPROVE",
@@ -690,7 +690,7 @@ def _read_events(run_dir: Path) -> list[dict[str, object]]:
 
 
 class FullAutoOrchestratorRoutingTests(unittest.TestCase):
-    """Behavioral regression tests for --full-auto post-review action derivation (diobl2 / behm9r)."""
+    """Behavioral regression tests for --full-auto post-review action derivation (85guy-hag49 / 16vaf-yaj82)."""
 
     def _run_single_review_item(
         self,

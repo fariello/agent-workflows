@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-"""Regression suite for the spec-edit acknowledgement gate (specpause-01, `1g4i1t`).
+"""Regression suite for the spec-edit acknowledgement gate (specpause-01, `72bir-bef11`).
 
 Validates:
 (a) Unattended run without flag refuses declaring plans and records refusal in state and events.

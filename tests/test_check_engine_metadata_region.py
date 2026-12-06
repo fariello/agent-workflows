@@ -1,6 +1,6 @@
 """Outcome tests for bounding check_engine identity readers to the metadata region.
 
-Covers IPD xvon5j (E-04, E-05, E-07):
+Covers IPD 80zic-med94 (E-04, E-05, E-07):
 - build_dependency_index gives a quoted id6 exactly ONE owner rather than two.
 - check_collisions reports no spurious check.id6-collision when a document quotes
   another document's metadata block.

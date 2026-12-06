@@ -1,6 +1,6 @@
 """Tests verifying UTC history-date clock parity across derived command surface.
 
-Enforces spec 4sd62s Section 4.2b ("One clock for each stored value"):
+Enforces spec 45xew-rij49 Section 4.2b ("One clock for each stored value"):
 "Every writer, tool and human-facing helper alike, records UTC; local time is a
 RENDER-TIME concern only."
 
@@ -896,7 +896,7 @@ class HistoryDateClockParityTests(unittest.TestCase):
                     f"Under {zone}, filename prefix {file_prefix} must be local ({local_compact})",
                 )
 
-                # Check created history record date is UTC per 4sd62s 4.2b
+                # Check created history record date is UTC per 45xew-rij49 4.2b
                 content = spec_file.read_text(encoding="utf-8")
                 id6 = _meta.read_mirror_id6(content)
                 self.assertIsNotNone(id6)

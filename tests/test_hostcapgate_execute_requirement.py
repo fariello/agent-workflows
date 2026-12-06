@@ -1,4 +1,4 @@
-"""Behavioral tests proving the fresh-verifier host capability gate for execute actions (y9m1ya).
+"""Behavioral tests proving the fresh-verifier host capability gate for execute actions (38jok-kat46).
 
 Five falsifiable properties asserted on outcomes across both runner hosts:
 (a) INERTNESS: a capable host dispatches execute items without host capability refusal;

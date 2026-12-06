@@ -1,4 +1,4 @@
-"""Outcome tests for m0001_discover and id-less record conversion (IPD 3g20ms).
+"""Outcome tests for m0001_discover and id-less record conversion (IPD 39juq-niq31).
 
 Covers E-01 (repository-agnostic discovery across all five corpus shapes,
 sidecar expectedness from setter history, layout stage detection, and dynamic

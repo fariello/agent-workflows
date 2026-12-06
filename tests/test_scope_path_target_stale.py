@@ -1,6 +1,6 @@
 """Behavioral tests for stale record Scope-Paths detection and dispatch refusal.
 
-Plan 6h8j1r / backlog mlc6mj.
+Plan 24pey-dox93 / backlog 64dug-gaz91.
 """
 
 from __future__ import annotations
@@ -859,10 +859,10 @@ if __name__ == "__main__":
 
 
 class DeclaredMovePairTests(unittest.TestCase):
-    """dparot: a missing records path whose resolved location is ALSO declared is a declared move.
+    """57had-quk33: a missing records path whose resolved location is ALSO declared is a declared move.
 
-    Measured 2026-10-08 (run-20261007T181927Z-1710911, j7dsci) and 2026-10-09
-    (run-20261009T013333Z-334392, ytas91): a plan declaring BOTH the old and the new path of a record
+    Measured 2026-10-08 (run-20261007T181927Z-1710911, 91jax-pad38) and 2026-10-09
+    (run-20261009T013333Z-334392, 70sez-qaf21): a plan declaring BOTH the old and the new path of a record
     it moves was refused at dispatch as `moved-terminal`, because the predicate judged the missing
     destination alone. Declaring both sides is how a rename is scoped, so the pair is not stale.
     """
@@ -880,7 +880,7 @@ class DeclaredMovePairTests(unittest.TestCase):
                 slug="design",
                 status="executed",
                 disposition="executed",
-                id6="qrokie",
+                id6="26zov-tad66",
             )
         )
         return target.relative_to(repo).as_posix()
@@ -889,9 +889,7 @@ class DeclaredMovePairTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             repo = Path(temp)
             source = self._executed_plan(repo)
-            dest = (
-                ".aw/records/plans/executed/20260723-instsafe-07-qrokie-design.ipd.md"
-            )
+            dest = ".aw/records/plans/executed/20260723-instsafe-07-26zov-tad66-design.ipd.md"
             subj = _write_subject_plan(repo, f"{source}, {dest}", title="S")
             self.assertEqual(
                 check_engine.stale_record_scope_paths(
@@ -901,21 +899,23 @@ class DeclaredMovePairTests(unittest.TestCase):
             )
 
     def test_stale_old_path_with_new_path_declared_is_not_stale(self) -> None:
-        """The ytas91 shape: old pending/ path missing, new superseded/ path declared and present."""
+        """The 70sez-qaf21 shape: old pending/ path missing, new superseded/ path declared and present."""
         with tempfile.TemporaryDirectory() as temp:
             repo = Path(temp)
             RecordBuilder(repo).plan(
                 title="T",
                 when="2026-10-02",
-                set="vmrhj0",
+                set="34quf-far77",
                 order=1,
                 slug="x",
                 status="superseded",
                 disposition="superseded",
-                id6="p47qfu",
+                id6="72mix-xaq71",
             )
-            old = ".aw/records/plans/pending/20261002-vmrhj0-01-p47qfu-x.ipd.md"
-            new = ".aw/records/plans/superseded/20261002-vmrhj0-01-p47qfu-x.ipd.md"
+            old = (
+                ".aw/records/plans/pending/20261002-34quf-far77-01-72mix-xaq71-x.ipd.md"
+            )
+            new = ".aw/records/plans/superseded/20261002-34quf-far77-01-72mix-xaq71-x.ipd.md"
             subj = _write_subject_plan(repo, f"{old}, {new}", title="S")
             self.assertEqual(
                 check_engine.stale_record_scope_paths(
@@ -929,9 +929,7 @@ class DeclaredMovePairTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             repo = Path(temp)
             self._executed_plan(repo)
-            dest = (
-                ".aw/records/plans/executed/20260723-instsafe-07-qrokie-design.ipd.md"
-            )
+            dest = ".aw/records/plans/executed/20260723-instsafe-07-26zov-tad66-design.ipd.md"
             subj = _write_subject_plan(repo, dest, title="S")
             res = check_engine.stale_record_scope_paths(
                 repo, subj.read_text(encoding="utf-8")
@@ -947,9 +945,7 @@ class DeclaredMovePairTests(unittest.TestCase):
             repo = Path(temp) / "repo"
             plan = _init_repo_with_conforming_plan(repo, "wir002")
             source = self._executed_plan(repo)
-            dest = (
-                ".aw/records/plans/executed/20260723-instsafe-07-qrokie-design.ipd.md"
-            )
+            dest = ".aw/records/plans/executed/20260723-instsafe-07-26zov-tad66-design.ipd.md"
             plan = _set_plan_scope_paths(repo, "wir002", f"{source}, {dest}, src/")
             run_dir = repo / ".aw" / "records" / "runs" / "run-test"
             (run_dir / "outcomes").mkdir(parents=True)

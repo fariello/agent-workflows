@@ -1,4 +1,4 @@
-"""Outcome tests for artifact_audit verdict behaviors (IPD auqoig).
+"""Outcome tests for artifact_audit verdict behaviors (IPD 65ces-ced10).
 
 Re-expresses the verdict shapes against allowed_lifecycle_pairs semantics, restores
 the is_live passthrough and no-drift property, covers expected_dir_for_status across

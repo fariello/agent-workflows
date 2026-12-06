@@ -29,7 +29,7 @@ FOUR PROPERTIES, each independently falsifiable:
      a predicate; this is about the code path that would actually hang.
   4. The ladder still governs the unsafe case, so a stop is still requested.
 
-Restored under backlog q86fxm, findings b1mx2w, from revision 19313eed^.
+Restored under backlog 22xem-raq70, findings 73zom-mat56, from revision 19313eed^.
 Nothing deliberately excluded (all tests restored).
 """
 

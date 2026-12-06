@@ -221,7 +221,7 @@ def test_disposition_missing_conformance_file_fails_gate(
 def test_disposition_unassigned_command_fails_without_raising(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Arm (h): manifest row with unassigned command in source checkout fails (InventoryError) without raising (ufawpb)."""
+    """Arm (h): manifest row with unassigned command in source checkout fails (InventoryError) without raising (48yam-hav98)."""
     monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
     setup_minimal_workflows_tree(tmp_path)
     (tmp_path / "pyproject.toml").write_text(

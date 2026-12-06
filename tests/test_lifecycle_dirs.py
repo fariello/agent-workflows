@@ -1,4 +1,4 @@
-"""Tests for single-source lifecycle subdirectory table (Set placelib, Order 01, IPD d1lo52)."""
+"""Tests for single-source lifecycle subdirectory table (Set placelib, Order 01, IPD 74jeb-zah88)."""
 
 from __future__ import annotations
 

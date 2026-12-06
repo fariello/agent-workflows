@@ -1,4 +1,4 @@
-"""Read-only inspection verbs over the host capability contract (hostcap-01 `mjx7ne` E-06).
+"""Read-only inspection verbs over the host capability contract (hostcap-01 `39bij-ram60` E-06).
 
 WHAT THIS IS FOR. `host_sandbox_profile` decides, by EXECUTED probe, what a host can actually
 guarantee, and `preflight_host_capabilities` refuses an action whose requirements a host does

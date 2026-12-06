@@ -1,4 +1,4 @@
-"""Behavioral tests for operator user-config containment (IPD 9y27t2).
+"""Behavioral tests for operator user-config containment (IPD 33doc-muj44).
 
 P16: behavioral only (drive code, assert outputs and side effects; no source reading).
 Cells:
@@ -168,7 +168,7 @@ def test_seed_fidelity():
             json.dumps(profiles_data), encoding="utf-8"
         )
 
-        item = {"position": 1, "id6": "9y27t2"}
+        item = {"position": 1, "id6": "33doc-muj44"}
         handle = runner_shared.prepare_agent_user_config(
             run_dir, item, attempt_no=1, suffix="", source_dir=source
         )
@@ -255,7 +255,7 @@ sys.exit(0)
             },
             "queue": [],
         }
-        item = {"position": 1, "id6": "9y27t2", "setid": "btw02e"}
+        item = {"position": 1, "id6": "33doc-muj44", "setid": "53kif-yot10"}
 
         with mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(xdg)}):
             # 1. Drive oc_runipd.run_opencode
@@ -272,7 +272,7 @@ sys.exit(0)
             captured = capsys.readouterr()
             assert "DISCARDED" in captured.err
             assert (
-                "IPD 9y27t2: agent changed user config config.json (color_depth)"
+                "IPD 33doc-muj44: agent changed user config config.json (color_depth)"
                 in captured.err
             )
             assert not (run_dir / "agent-user-config").exists() or not any(
@@ -293,7 +293,7 @@ sys.exit(0)
             assert len(discard_lines) == 1
             ev1 = discard_lines[0]
             assert ev1["event"] == "agent-user-config-discarded"
-            assert ev1["id6"] == "9y27t2"
+            assert ev1["id6"] == "33doc-muj44"
             assert ev1["file"] == "config.json"
             assert ev1["keys"] == ["color_depth"]
             assert "none" not in json.dumps(ev1)
@@ -313,7 +313,7 @@ sys.exit(0)
             captured_agy = capsys.readouterr()
             assert "DISCARDED" in captured_agy.err
             assert (
-                "IPD 9y27t2: agent changed user config config.json (color_depth)"
+                "IPD 33doc-muj44: agent changed user config config.json (color_depth)"
                 in captured_agy.err
             )
             assert not (run_dir / "agent-user-config").exists() or not any(
@@ -398,7 +398,7 @@ sys.exit(42)
             },
             "queue": [],
         }
-        item = {"position": 1, "id6": "9y27t2", "setid": "btw02e"}
+        item = {"position": 1, "id6": "33doc-muj44", "setid": "53kif-yot10"}
 
         with mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(xdg)}):
             # Nonzero exit in oc_runipd
@@ -456,7 +456,7 @@ def test_overwrite_or_pop_child_env():
             "repo": str(root),
             "queue": [],
         }
-        item = {"position": 1, "id6": "9y27t2", "setid": "demo"}
+        item = {"position": 1, "id6": "33doc-muj44", "setid": "demo"}
 
         # Sub-case 1: Seeding succeeds -> child env receives new per-turn path, never /outer
         with mock.patch.dict(os.environ, {config.CONFIG_DIR_ENV: "/outer"}):
@@ -478,7 +478,7 @@ def test_overwrite_or_pop_child_env():
                 child_env = mock_popen.call_args[1].get("env", {})
                 assert config.CONFIG_DIR_ENV in child_env
                 assert child_env[config.CONFIG_DIR_ENV] != "/outer"
-                assert "01-9y27t2-attempt-1" in child_env[config.CONFIG_DIR_ENV]
+                assert "01-33doc-muj44-attempt-1" in child_env[config.CONFIG_DIR_ENV]
 
         # Sub-case 2: Seeding forced to fail -> child env has NO AW_CONFIG_DIR
         with mock.patch.dict(os.environ, {config.CONFIG_DIR_ENV: "/outer"}):
@@ -517,7 +517,7 @@ def test_report_discarded_user_config_output():
             run1 / "events.jsonl",
             {
                 "event": "agent-user-config-discarded",
-                "id6": "9y27t2",
+                "id6": "33doc-muj44",
                 "file": "config.json",
                 "keys": ["color_depth"],
             },
@@ -525,7 +525,7 @@ def test_report_discarded_user_config_output():
         out1 = io.StringIO()
         runner_shared.report_discarded_user_config(run1, stream=out1)
         assert (
-            "Agent user-config changes discarded: 1 (9y27t2: config.json ['color_depth'])"
+            "Agent user-config changes discarded: 1 (33doc-muj44: config.json ['color_depth'])"
             in out1.getvalue()
         )
 
@@ -560,7 +560,7 @@ def test_profiles_subdirectory_containment():
         (profiles_dir / "team.json").write_text(json.dumps(team_cfg), encoding="utf-8")
         orig_team_bytes = (profiles_dir / "team.json").read_bytes()
 
-        item = {"position": 1, "id6": "qi5ljl"}
+        item = {"position": 1, "id6": "36not-fiz70"}
         handle = runner_shared.prepare_agent_user_config(
             run_dir, item, attempt_no=1, suffix="", source_dir=source
         )
@@ -605,10 +605,10 @@ def test_read_and_format_discarded_user_config_helpers():
         events_content = (
             "\n"
             '{"event": "heartbeat", "note": "agent-user-config-discarded"}\n'
-            '{"event": "agent-user-config-discarded", "id6": "9y27t2", "file": "config.json", "keys": ["color_depth", "editor"]}\n'
+            '{"event": "agent-user-config-discarded", "id6": "33doc-muj44", "file": "config.json", "keys": ["color_depth", "editor"]}\n'
             "malformed json line with agent-user-config-discarded in it\n"
-            '{"event": "agent-user-config-discarded", "id6": "swpf3q", "file": "profiles/team.json", "keys": ["editor", "records_backend"]}\n'
-            '{"event": "agent-user-config-discarded", "id6": "swpf3q", "file": "notes.txt", "change": "added"}\n'
+            '{"event": "agent-user-config-discarded", "id6": "92xam-vuc38", "file": "profiles/team.json", "keys": ["editor", "records_backend"]}\n'
+            '{"event": "agent-user-config-discarded", "id6": "92xam-vuc38", "file": "notes.txt", "change": "added"}\n'
             "\n"
         )
         events_file1.write_text(events_content, encoding="utf-8")
@@ -625,9 +625,9 @@ def test_read_and_format_discarded_user_config_helpers():
         line1 = runner_shared.format_discarded_user_config_line(events1)
         assert line1 == (
             "Agent user-config changes discarded: 3 "
-            "(9y27t2: config.json ['color_depth', 'editor']; "
-            "swpf3q: profiles/team.json ['editor', 'records_backend']; "
-            "swpf3q: notes.txt)"
+            "(33doc-muj44: config.json ['color_depth', 'editor']; "
+            "92xam-vuc38: profiles/team.json ['editor', 'records_backend']; "
+            "92xam-vuc38: notes.txt)"
         )
 
         # (iii) missing events.jsonl returning [] and None
@@ -653,7 +653,11 @@ def test_read_and_format_discarded_user_config_helpers():
             json.dumps({"color_depth": "16"}), encoding="utf-8"
         )
 
-        item = {"position": 1, "id6": "9y27t2", "stem": "20261014-demo-01-9y27t2-test"}
+        item = {
+            "position": 1,
+            "id6": "33doc-muj44",
+            "stem": "20261014-demo-01-33doc-muj44-test",
+        }
         handle = runner_shared.prepare_agent_user_config(
             run_e2e, item, attempt_no=1, suffix="", source_dir=source_cfg
         )
@@ -690,7 +694,7 @@ def test_read_and_format_discarded_user_config_helpers():
         term = Term(color=False)
         human_text = run_viewer.format_run_human(summary, term)
         assert (
-            "Agent user-config changes discarded: 1 (9y27t2: config.json ['color_depth'])"
+            "Agent user-config changes discarded: 1 (33doc-muj44: config.json ['color_depth'])"
             in human_text
         )
 

@@ -1,4 +1,4 @@
-"""Behavioral tests for pwatch --no-color and terminal color decision on a real pty (IPD k6twdf)."""
+"""Behavioral tests for pwatch --no-color and terminal color decision on a real pty (IPD 53kec-nej74)."""
 
 from __future__ import annotations
 

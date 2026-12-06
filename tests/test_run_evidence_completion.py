@@ -1,6 +1,6 @@
 """Adversarial and functional test suite for evidence capture, validators, completion predicates, and run CLI.
 
-awoptimize Order 04 (`yndh7k`) E-01..E-05, validating V-01..V-05.
+awoptimize Order 04 (`28sux-wog38`) E-01..E-05, validating V-01..V-05.
 
 Covers:
   * E-01 / V-01: Evidence capture (tool_event, evidence_envelope, provenance binding, env allowlist).
@@ -1014,13 +1014,13 @@ class TestAdversarialSuite(unittest.TestCase):
 
 
 # ==================================================================================================
-# runcodes Order 1 (`wlxkoz`) E-03 / V-03: the `RUN-*` finding-code vocabulary
+# runcodes Order 1 (`68nec-ber27`) E-03 / V-03: the `RUN-*` finding-code vocabulary
 # ==================================================================================================
 
 
 _SPEC_MATCHES = sorted(
     (Path(__file__).resolve().parents[1] / ".aw" / "records" / "specs").rglob(
-        "*-25kzda-*.spec.md"
+        "*-76hik-sih74-*.spec.md"
     )
 )
 _SPEC_PATH = (
@@ -1031,13 +1031,13 @@ _SPEC_PATH = (
         / ".aw"
         / "records"
         / "specs"
-        / "nonexistent-25kzda.spec.md"
+        / "nonexistent-76hik-sih74.spec.md"
     )
 )
 
 
 def _parse_spec_run_code_table() -> Dict[str, Dict[str, str]]:
-    """Parse spec `25kzda` 4.2's table straight out of the SPEC FILE.
+    """Parse spec `76hik-sih74` 4.2's table straight out of the SPEC FILE.
 
     THE POINT OF PARSING RATHER THAN HARDCODING: the only defect this vocabulary can realistically
     ship is a transcription error, and an expectation copied from the implementation cannot detect
@@ -1085,7 +1085,7 @@ class TestRunFindingCodeVocabulary(unittest.TestCase):
 
     def setUp(self) -> None:
         if not _SPEC_PATH.exists():  # pragma: no cover - installed-package layout
-            self.skipTest(f"spec 25kzda not present at {_SPEC_PATH}")
+            self.skipTest(f"spec 76hik-sih74 not present at {_SPEC_PATH}")
         self.spec_rows = _parse_spec_run_code_table()
 
     # ---- E-01: the codes exist as data, transcribed verbatim -------------------------------------
@@ -1094,7 +1094,7 @@ class TestRunFindingCodeVocabulary(unittest.TestCase):
         """Guard the guard: if the SPEC's own table stops having 12 rows, every other case is moot.
 
         WAS THIRTEEN UNTIL 2026-09-08, when `RUN-NO-PUSH` was RETIRED from spec 4.2 by maintainer
-        decision (commit `b23d447d`, executed by plan `4h7tt0`). The count is amended DELIBERATELY
+        decision (commit `b23d447d`, executed by plan `60baj-rag88`). The count is amended DELIBERATELY
         here rather than loosened to a range: the point of this case is that a row cannot appear or
         vanish without a reviewed edit, so replacing `12` with `len(RUN_FINDING_CODES)` would delete
         the very guard it is.
@@ -1186,7 +1186,7 @@ class TestRunFindingCodeVocabulary(unittest.TestCase):
     # ---- spec 4.1: the abort set is EXHAUSTIVE ---------------------------------------------------
 
     def test_abort_class_set_is_verbatim_from_spec_4_1(self) -> None:
-        # Superseded by 552cf7f01: spec 25kzda 4.1 amended to single class ("Corrupt run ledger"); dropped hard-coded len == 6
+        # Superseded by 552cf7f01: spec 76hik-sih74 4.1 amended to single class ("Corrupt run ledger"); dropped hard-coded len == 6
         self.assertEqual(list(evidence.ABORT_CLASSES), _parse_spec_abort_classes())
 
     def test_no_code_aborts_outside_the_six_enumerated_classes(self) -> None:
@@ -1225,7 +1225,7 @@ class TestRunFindingCodeVocabulary(unittest.TestCase):
             for r in evidence.RUN_FINDING_CODES
             if r.abort == evidence.ABORT_CONDITIONAL
         ]
-        # Superseded by 552cf7f01: no finding code has conditional abort under amended spec 25kzda
+        # Superseded by 552cf7f01: no finding code has conditional abort under amended spec 76hik-sih74
         self.assertEqual(conditional, [])
         for r in evidence.RUN_FINDING_CODES:
             if evidence.may_abort_run(r.code):
@@ -1289,9 +1289,9 @@ class TestRunFindingCodeVocabulary(unittest.TestCase):
         """The measured partition, pinned so a silent change is visible in review.
 
         Not a claim that these bindings are eternal: it is a claim that CHANGING one is a deliberate,
-        reviewed act rather than a drive-by edit. `wlxkoz` finding F3 recorded 9/2/2 at an earlier
-        HEAD; re-measurement after `mjx7ne`, `m73aet`, and `m2wwns` executed gave 10/2/1 on
-        2026-09-05; and retiring `RUN-NO-PUSH` on 2026-09-08 (`b23d447d`, plan `4h7tt0`) gives the
+        reviewed act rather than a drive-by edit. `68nec-ber27` finding F3 recorded 9/2/2 at an earlier
+        HEAD; re-measurement after `39bij-ram60`, `38huh-fuv41`, and `45veg-qep52` executed gave 10/2/1 on
+        2026-09-05; and retiring `RUN-NO-PUSH` on 2026-09-08 (`b23d447d`, plan `60baj-rag88`) gives the
         current 10/2/0 over 12 codes.
 
         THE EMPTY UNBUILT SET IS A RETIREMENT, NOT AN IMPLEMENTATION, and asserting it empty is the
@@ -1332,7 +1332,7 @@ class TestRunFindingCodeVocabulary(unittest.TestCase):
     def test_host_capability_binding_agrees_with_the_shipped_implementation(
         self,
     ) -> None:
-        """`RUN-HOST-CAPABILITY` is BOUND only because `mjx7ne` shipped it; prove it still does."""
+        """`RUN-HOST-CAPABILITY` is BOUND only because `39bij-ram60` shipped it; prove it still does."""
         from agent_workflows import host_sandbox_profile as hsp
 
         self.assertEqual(hsp.RUN_HOST_CAPABILITY, "RUN-HOST-CAPABILITY")
@@ -1351,7 +1351,7 @@ class TestRunFindingCodeVocabulary(unittest.TestCase):
         )
 
     def test_no_shipped_ev_code_was_renamed_into_the_new_table(self) -> None:
-        """`wlxkoz` must not disturb the shipped `EV-*` taxonomy it merely cites as bindings."""
+        """`68nec-ber27` must not disturb the shipped `EV-*` taxonomy it merely cites as bindings."""
         result = evidence.validate_evidence({"kind": "not-a-real-kind"})
         self.assertFalse(result.ok)
         self.assertEqual(
@@ -1373,7 +1373,7 @@ class TestRunFindingCodeVocabulary(unittest.TestCase):
 
 
 # ==================================================================================================
-# runcodes Order 2 (`zub5f1`) E-03 / V-03: `--unverifiable-ok` aggregate neutrality
+# runcodes Order 2 (`81bor-guv86`) E-03 / V-03: `--unverifiable-ok` aggregate neutrality
 # ==================================================================================================
 #
 # TWO CASES HERE ARE LOAD-BEARING AND EACH CATCHES A DEFECT THE OTHER CANNOT SEE:
@@ -1561,7 +1561,7 @@ class TestUnverifiableOkAggregateNeutrality(unittest.TestCase):
     def test_non_maskable_classes_match_the_spec_text(self) -> None:
         """Parse spec Section 5.6 non-maskable text bytes, so a reworded spec or a dropped class fails here."""
         if not _SPEC_PATH.exists():  # pragma: no cover - installed-package layout
-            self.skipTest("spec 25kzda not present")
+            self.skipTest("spec 76hik-sih74 not present")
         text = _SPEC_PATH.read_text(encoding="utf-8")
         line = next(
             ln

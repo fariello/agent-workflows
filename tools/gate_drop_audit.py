@@ -2,7 +2,7 @@
 """THE COMMITTED GATE-DROP AUDITOR: census done/ backlog items whose close dropped a release gate.
 
 WHY THIS FILE EXISTS, stated first because its whole value is reproducibility. Every number in
-plan 1hrlp3 (and backlog item mbjuv5 before it) quotes a count of release-gated backlog items
+plan 70tiy-zog93 (and backlog item 18ras-ben30 before it) quotes a count of release-gated backlog items
 closed done without satisfying any of the three legitimacy paths (HANDOFF, SATISFIED, DE-GATED).
 Until this file landed, those numbers were derived from ad-hoc shell scripts, run in a shell
 and thrown away. The contract this file owes its callers inherits verbatim from runner_fork_scan:
@@ -29,7 +29,7 @@ the item's gate, never by regex or substring matching against the verdict's pros
 PREDICATE-SHIP BOUNDARY AND PARTITIONING:
 An item closed before the release gate predicate shipped was never a bypass, because no gate
 existed to bypass. The audit partitions findings into pre-predicate, post-predicate, and undated
-buckets against the date plan orb9zb was finalized.
+buckets against the date plan 67tam-vom76 was finalized.
 
 USAGE:
     python3 tools/gate_drop_audit.py               # human-readable report
@@ -51,7 +51,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from agent_workflows import artifact_meta, backlog, check_engine
 
 
-#: The date plan orb9zb was finalized (commit 844533abf, Tue Aug 25 23:41:30 2026 -0400),
+#: The date plan 67tam-vom76 was finalized (commit 844533abf, Tue Aug 25 23:41:30 2026 -0400),
 #: introducing check_engine.evaluate_blocking_close and the release gate consistency rules.
 #: History records carry a date only. A close dated on the boundary day (2026-08-25) is partitioned
 #: as post-predicate (the predicate merged that day), with the same-day cohort noted as boundary-ambiguous.
@@ -328,7 +328,7 @@ def census(repo_root: Path, *, naive: bool = False) -> Dict[str, Any]:
         "repo_root": str(repo_root),
         "predicate_ship_date": PREDICATE_SHIP_DATE,
         "predicate_ship_commit": "844533abf",
-        "predicate_ship_derivation": "orb9zb finalize commit (Tue Aug 25 23:41:30 2026 -0400)",
+        "predicate_ship_derivation": "67tam-vom76 finalize commit (Tue Aug 25 23:41:30 2026 -0400)",
         "candidates_checked": len(candidates),
         "total_findings": len(findings),
         "partition_counts": {

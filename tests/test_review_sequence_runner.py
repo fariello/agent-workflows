@@ -1,4 +1,4 @@
-"""Runner integration tests for tiered plan review sequence (spec k3yx72; Set revsteps, IPD uiyoax).
+"""Runner integration tests for tiered plan review sequence (spec 34var-nim29; Set revsteps, IPD 87poz-yew40).
 
 Tests covering:
 - AC-01: prompt count read from attempt review_steps for simple, standard, complex grouped-6, complex single-12

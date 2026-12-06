@@ -1,6 +1,6 @@
 """Generated Agent Skills packages and evidence-gated per-host adapter metadata.
 
-awoptimize Order 11 (`bmd1ur`) E-01..E-03:
+awoptimize Order 11 (`39tar-xay93`) E-01..E-03:
 - E-01: Generate portable Agent Skills packages (`SKILL.md` router carrying an exact
         trigger description, the canonical semantic digest, an explicit-invocation
         option, reference files, templates, and deterministic scripts) each within a
@@ -182,7 +182,7 @@ class AdapterGenerationError(ValueError):
 class SkillResource:
     """A reference file, template, or deterministic script inside a skill package.
 
-    VOCABULARY STATUS (IPD `8fhjjc`): ``reference`` is the only kind :func:`build_skill_package`
+    VOCABULARY STATUS (IPD `64pew-gep81`): ``reference`` is the only kind :func:`build_skill_package`
     PRODUCES by default. ``script`` and ``template`` are ACCEPTED-BUT-UNPRODUCED values, still
     reachable by a caller through ``build_skill_package(..., extra_resources=...)``. They are an
     extension seam, NOT dead code to prune: that seam is what keeps re-adding a per-package script
@@ -368,7 +368,7 @@ def build_skill_package(
     digest, explicit invocation, and resource references) and one reference file (the
     pointer to the canonical body).
 
-    It deliberately emits NO per-package verification script (IPD `8fhjjc`). The former
+    It deliberately emits NO per-package verification script (IPD `64pew-gep81`). The former
     ``scripts/verify_digest.py`` computed nothing: it compared ``argv[1]`` against a
     constant baked in at generation time and never read or hashed the package it claimed to
     protect, and its only caller was a test of the artifact itself. Package integrity is
@@ -899,11 +899,11 @@ def build_support_table(adapters: Mapping[str, HostAdapter]) -> str:
 
 
 def get_isolation_capabilities(host: str, platform_name: Optional[str] = None) -> Any:
-    """The x03wgn Layer 4 ISOLATION capability snapshot for `host` (wtiso-07 `1o4eif` E-02).
+    """The 87xez-fut48 Layer 4 ISOLATION capability snapshot for `host` (wtiso-07 `66moy-pap31` E-02).
 
     A thin pass-through to `host_sandbox_profile.detect_host_capabilities` so an adapter
     consumer can read the snapshot without importing the sandbox module directly and
-    without this module reimplementing sandbox semantics (x03wgn Section 6 Layer 4: "the
+    without this module reimplementing sandbox semantics (87xez-fut48 Section 6 Layer 4: "the
     shared orchestrator chooses the strongest safe protocol supported by the adapter";
     adapters stay thin).
 

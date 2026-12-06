@@ -1,5 +1,5 @@
 """OPT-IN local pre-push gate: prevent an accidental push and EXPLAIN what real authorization needs
-(agentadhere Phase 4, IPD diundn E-02).
+(agentadhere Phase 4, IPD 26xoc-nix32 E-02).
 
 This hook is CONVENIENCE / FEEDBACK ONLY - it is explicitly NOT an authority boundary. A local
 pre-push hook is not cloned by default, is skippable with ``--no-verify``, and its acknowledgement

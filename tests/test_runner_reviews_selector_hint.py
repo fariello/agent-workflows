@@ -1,4 +1,4 @@
-"""Tests for refusing combined status selectors with actionable host hints (d8b9rp).
+"""Tests for refusing combined status selectors with actionable host hints (90rar-toj28).
 
 Verifies that combining a status selector (`reviews`, `review`, `to-review`, or `all`)
 with another selector in `oc_runipd.expand_selectors` / `agy_runipd.expand_selectors`

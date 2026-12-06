@@ -1,4 +1,4 @@
-"""Tests for spec review dispatch, disposition, approval gate, and output scoping (artdispatch 2ptgds).
+"""Tests for spec review dispatch, disposition, approval gate, and output scoping (artdispatch 27def-mim45).
 
 Covers:
 - E-07: Dispatch and outcome cases on both hosts (oc and agy):
@@ -611,12 +611,12 @@ class TestSpecReviewApprovalAndScopeE08(unittest.TestCase):
                     spec_path = specs_dir / "20260827-1514-01-test-spec.spec.md"
                     RecordBuilder(repo).materialize(
                         "spec",
-                        id6="4w7d6s",
+                        id6="77sin-div76",
                         fields={
                             "status": "to-review",
                             "title": "Test Spec",
                             "author": "tester",
-                            "set": "4w7d6s",
+                            "set": "77sin-div76",
                             "order": 1,
                         },
                         body="# Spec: Test Spec\n\n## Scope\n\nSpec scope.\n",
@@ -653,7 +653,7 @@ class TestSpecReviewApprovalAndScopeE08(unittest.TestCase):
                         state, rdir, item, plan_path, prompt_path, attempt_no, **kwargs
                     ):
                         RecordBuilder(repo).review(
-                            subject="4w7d6s",
+                            subject="77sin-div76",
                             set="s1",
                             order=1,
                             subject_type="spec",
@@ -708,7 +708,7 @@ class TestSpecReviewApprovalAndScopeE08(unittest.TestCase):
 
                     # Both the moved spec and review record committed
                     self.assertTrue(
-                        any("4w7d6s" in f for f in commit_files),
+                        any("77sin-div76" in f for f in commit_files),
                         f"Expected review record in commit files, got: {commit_files}",
                     )
                     self.assertTrue(

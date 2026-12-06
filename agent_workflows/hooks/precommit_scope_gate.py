@@ -1,5 +1,5 @@
 """OPT-IN local pre-commit gate: run the shared checker over the staged commit and TEACH the fix
-(agentadhere Phase 4, IPD diundn E-01).
+(agentadhere Phase 4, IPD 26xoc-nix32 E-01).
 
 This is the generalized pre-commit layer over the phase-1 policy engine. Where the earlier gates each
 enforce ONE commit-scoped invariant, this hook delegates to the SINGLE aggregating surface
@@ -18,7 +18,7 @@ Honest limits (never oversold): git hooks are LOCAL, not cloned by default, and 
 boundary is phase-5 CI running the same engine. The exit code follows the shared severity convention:
 ``info`` is reported and does not refuse (exit 0), while ``warning`` and ``error`` refuse (exit 1),
 because an advisory tier that refuses a commit is a gate nobody decided on and the tier is relied on
-as a parking place for an undecided rule (backlog ``p4hmpz``). A rule's internal error is isolated by
+as a parking place for an undecided rule (backlog ``26git-mem19``). A rule's internal error is isolated by
 the aggregator so it never fails the commit open on an unrelated crash.
 """
 
@@ -37,7 +37,7 @@ def check(repo_root: Optional[Path] = None) -> Tuple[int, List[str]]:
     rule and its exact recovery command (teaching error). Advisories (``info``) are reported in
     messages but do not refuse the commit (exit 0), because an advisory tier that refuses a commit
     is a gate nobody decided on and the tier is relied on as a parking place for an undecided rule
-    (backlog ``p4hmpz``).
+    (backlog ``26git-mem19``).
     """
     from agent_workflows import artifact_core as _ac
     from agent_workflows import check_engine as _ce

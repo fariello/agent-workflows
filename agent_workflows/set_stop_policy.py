@@ -1,4 +1,4 @@
-"""Exact no-stop classifier for the IPD Set coordinator (execset Order 02, `3m4e54` E-02).
+"""Exact no-stop classifier for the IPD Set coordinator (execset Order 02, `76gub-rov81` E-02).
 
 A PURE decision function implementing the human's two-condition stop rule. Given one runtime
 question's situation, it decides, in strict order:

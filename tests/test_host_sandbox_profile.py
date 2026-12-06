@@ -1,6 +1,6 @@
-"""Self-tests for the OPTIONAL hardened OS-sandbox execution profile (wtiso-07 `1o4eif`).
+"""Self-tests for the OPTIONAL hardened OS-sandbox execution profile (wtiso-07 `66moy-pap31`).
 
-Covers x03wgn Section 8 "Phase 6" with Sections 1, 4 and 6 Layer 4:
+Covers 87xez-fut48 Section 8 "Phase 6" with Sections 1, 4 and 6 Layer 4:
 
 - E-01/E-02 the host capability contract and its EXECUTED (never inspected) probe;
 - E-03/E-04 the writable/read-only/inaccessible partition and the read-only git common dir;
@@ -51,7 +51,7 @@ CONTRACT_FIELDS = (
     "emits_child_permission_events",
     "supports_process_tree_kill",
     "supports_os_sandbox",
-    # mjx7ne E-01: the runner-safety capabilities. Appended here because this tuple - not
+    # 39bij-ram60 E-01: the runner-safety capabilities. Appended here because this tuple - not
     # dataclass introspection - drives `test_every_contract_field_exists_and_defaults_false`
     # and `test_to_dict_snapshots_the_contract`, so a field absent from it carries NO
     # default-False or snapshot guarantee while the suite stays green.
@@ -95,7 +95,7 @@ def _git(*args: str, cwd: Path) -> subprocess.CompletedProcess:
 
 
 class CapabilityContractTests(unittest.TestCase):
-    """E-01: the x03wgn Layer 4 contract, fail-closed by default."""
+    """E-01: the 87xez-fut48 Layer 4 contract, fail-closed by default."""
 
     def test_every_contract_field_exists_and_defaults_false(self):
         caps = HostSandboxCapabilities()
@@ -184,7 +184,7 @@ class CapabilityProbeTests(unittest.TestCase):
 class ProbeMustProveDenialTests(unittest.TestCase):
     """Regressions found at independent verification: a rung must ENFORCE, not merely launch.
 
-    Both cases below are fail-OPEN, the direction x03wgn Section 8 Phase 6.3 forbids: they
+    Both cases below are fail-OPEN, the direction 87xez-fut48 Section 8 Phase 6.3 forbids: they
     would GRANT hardened mode (and publish its guarantees) on a host with no real boundary.
     """
 
@@ -710,7 +710,7 @@ class DiscoveryThenExecutionTests(unittest.TestCase):
             self.assertIn(lane_c, seen["execution"].writable)
 
     def test_prose_only_submission_does_not_authorize_writes(self):
-        """A prose claim is insufficient (x03wgn Layer 4 step 2)."""
+        """A prose claim is insufficient (87xez-fut48 Layer 4 step 2)."""
         with tempfile.TemporaryDirectory() as tmp:
             lane = Path(tmp).resolve() / "lane"
             scratch = lane / ".scratch"
@@ -1009,7 +1009,7 @@ class LandlockBootstrapTests(unittest.TestCase):
 
 
 class SessionResumeProbeTests(unittest.TestCase):
-    """qul11h E-02: verify supports_session_resume is probed for both runners and recorded."""
+    """37fux-ran93 E-02: verify supports_session_resume is probed for both runners and recorded."""
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -1047,7 +1047,7 @@ class SessionResumeProbeTests(unittest.TestCase):
 
 
 class StructuredToolEventsProbeTests(unittest.TestCase):
-    """dwbm7a E-02: verify emits_structured_tool_events is decided by an executed probe."""
+    """51sik-rib72 E-02: verify emits_structured_tool_events is decided by an executed probe."""
 
     @classmethod
     def setUpClass(cls) -> None:

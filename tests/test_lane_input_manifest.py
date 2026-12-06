@@ -1,13 +1,13 @@
 """Lane input materialization, sealing, link independence, and attachment localization.
 
-Covers spec `7ckptx` R5.1, R5.1a, R5.2, R5.3 (criteria A12, A12b, A13) and R3.4 for plan `nna8yz`
-and followup plan `dmxc5h`.
+Covers spec `50wuq-buw14` R5.1, R5.1a, R5.2, R5.3 (criteria A12, A12b, A13) and R3.4 for plan `43qeb-fip42`
+and followup plan `64jaj-qar31`.
 
-Trimmed restoration of the `19313eed` deletion (plan dmxc5h) keeping outcome tests only.
+Trimmed restoration of the `19313eed` deletion (plan 64jaj-qar31) keeping outcome tests only.
 Four deletions from the original 21-test file were verified safe:
   1. The revision-mechanism docstring-pin test class (and its subsequent AST caller scan
      `test_revise_lane_inputs_has_no_production_caller`) was retired per the 2026-09-26 ruling
-     under IPD 96xtmi: spec 7ckptx R3.4 is a prose obligation that revise_lane_inputs has no
+     under IPD 46woz-kip83: spec 50wuq-buw14 R3.4 is a prose obligation that revise_lane_inputs has no
      production caller, not a source AST pin.
   2. The driver argv test class - empty class with docstring and no test methods.
   3. `test_part_i_the_manifest_file_has_no_write_bit` and

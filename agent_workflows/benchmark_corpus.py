@@ -1,6 +1,6 @@
 """Seeded benchmark task corpus: deterministic repos with hidden ground truth.
 
-awoptimize Order 12 (`1jfxvo`) E-02.
+awoptimize Order 12 (`89faf-mir88`) E-02.
 
 This module loads and materializes small SEEDED task repositories, one per agent-behavior task class:
 

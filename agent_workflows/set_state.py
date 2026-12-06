@@ -1,4 +1,4 @@
-"""Set-level coordination state machine (execset Order 02, `3m4e54` E-01).
+"""Set-level coordination state machine (execset Order 02, `76gub-rov81` E-01).
 
 A SEPARATE, closed state machine for a coordinator that runs a whole IPD Set, deliberately kept
 distinct from ``run_state.py`` (which models ONE run/step). Per the approved OQ-02 (human decision):

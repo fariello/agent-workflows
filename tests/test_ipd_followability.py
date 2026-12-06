@@ -1,4 +1,4 @@
-"""Followability guidance `IPD-Z603` (spec ipd-structure-and-linting 8.2; research `nj8zdp`).
+"""Followability guidance `IPD-Z603` (spec ipd-structure-and-linting 8.2; research `22weq-nix66`).
 
 Advisory only, by maintainer ruling (2026-11-08): each signal produces an advisory and NEVER moves
 the disposition. Tests drive `ipd_lint.lint_text` on built plans and assert on the returned result.

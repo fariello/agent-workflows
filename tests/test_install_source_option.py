@@ -1,4 +1,4 @@
-"""Regression tests for --source as a string through the CLI (IPD rs03r2).
+"""Regression tests for --source as a string through the CLI (IPD 98yed-meq73).
 
 Verifies that passing --source as a string works end-to-end through the CLI parser,
 that both install and setup subparsers parse --source as a pathlib.Path, and that

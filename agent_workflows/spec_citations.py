@@ -1,4 +1,4 @@
-"""Pure detector for stale spec line-anchor citations (IPD mt54wr, backlog sbh1o1).
+"""Pure detector for stale spec line-anchor citations (IPD 47giw-gos49, backlog 40jig-vit57).
 
 Answers whether a spec line-anchor citation in source files resolves to the heading
 the citing prose implies or lands in an invalid location (past end of file, in a code

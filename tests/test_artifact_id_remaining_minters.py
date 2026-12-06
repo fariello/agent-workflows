@@ -1,6 +1,6 @@
 """Behavioral core tests for remaining artifact minters, rename mnemonics, and check.setid-mnemonic.
 
-Covers spec ``2aqq1c`` R2.1-R2.6, R3.1-R3.5, R4.2, AC-4, and AC-5 across:
+Covers spec ``76yeh-wib20`` R2.1-R2.6, R3.1-R3.5, R4.2, AC-4, and AC-5 across:
 - ``agent_workflows.releases`` (``plan_release``, ``create_release``, ``run_new``)
 - ``agent_workflows.prompts`` (``_resolve_set_id``, ``run_new``)
 - ``agent_workflows.research_cmd`` (``plan_new``, ``plan_new_comparison``, ``run_new``, ``run_new_comparison``)

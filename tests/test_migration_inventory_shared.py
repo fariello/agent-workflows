@@ -1,6 +1,6 @@
-"""Tests for awoptimize Order 14 (`h1d5aa`): migration disposition inventory + shared families.
+"""Tests for awoptimize Order 14 (`97kak-qiy30`): migration disposition inventory + shared families.
 
-Restored for backlog igefrj (findings b1mx2w, plan 94wi2f) from 19313eed^.
+Restored for backlog 49hig-tiw24 (findings 73zom-mat56, plan 99dan-but91) from 19313eed^.
 
 Covers the E-04 acceptance:
   * E-01: the completeness tool proves EVERY manifest row (command + lens + persona) and the

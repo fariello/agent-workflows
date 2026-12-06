@@ -1,4 +1,4 @@
-"""Tests for prompts as an attention adopter (Plan dx0u4s).
+"""Tests for prompts as an attention adopter (Plan 68cub-siw37).
 
 Stdlib unittest, zero external deps. Verifies:
 - attention_contract mappings for prompts (pure, total over prompt dispositions)
@@ -159,7 +159,7 @@ class PromptsScanTests(unittest.TestCase):
         prompt_items = [it for it in items if it.tree == "prompts"]
 
         # 6 bucketed prompts (2 pending, 1 executed, 1 superseded, 1 not-executed, 1 reusable)
-        # plus 1 unbucketed prompt that synthesizes a degraded item under a21sr5
+        # plus 1 unbucketed prompt that synthesizes a degraded item under 10maf-bin38
         self.assertEqual(len(prompt_items), 7)
 
         # Untracked prompt should be ABSENT

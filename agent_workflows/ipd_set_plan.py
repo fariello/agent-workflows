@@ -1,4 +1,4 @@
-"""IPD Set graph compiler and immutable execution manifest (execset Order 01, `iy1a2g`).
+"""IPD Set graph compiler and immutable execution manifest (execset Order 01, `23rak-dif40`).
 
 Convert an approved IPD Set into a deterministic, schedulable work graph BEFORE any model or
 worktree is launched. This module is plan-only: it never launches a worker, mutates an
@@ -102,13 +102,13 @@ class SetInventory(NamedTuple):
     # Children classified deferred_gate -> the set of child ids blocked (that child + all its
     # transitive descendants). Independent approved siblings are NOT in here.
     #
-    # revgate Order 03 (7nkcgp) E-07: `deferred_gates` now has TWO causes, not one. A child is a gate
+    # revgate Order 03 (98det-qay16) E-07: `deferred_gates` now has TWO causes, not one. A child is a gate
     # when it is individually unapproved (the original cause) OR when it carries recorded unresolved
     # gating review findings (the new cause). Both feed the SAME `_propagate_blocked` cascade, so there
     # is exactly one transitive-blocking rule in this module.
     deferred_gates: Tuple[str, ...]
     blocked_children: Tuple[str, ...]
-    # revgate Order 03 (7nkcgp) E-07: {child_id: human reason} for each child that is a gate, so
+    # revgate Order 03 (98det-qay16) E-07: {child_id: human reason} for each child that is a gate, so
     # `--plan-only` and the manifest can name WHY rather than only listing ids. Additive: the two
     # tuples above keep their exact shape and meaning for every existing consumer.
     gate_reasons: Mapping[str, str]
@@ -167,7 +167,7 @@ def _intra_ipd_graph(
     return tuple(e_ids), edges, errors
 
 
-# setgraph Order 4ot0r6: the child-table parser used to reject 28 of 46 orchestrator tables (60
+# setgraph Order 79wej-qag52: the child-table parser used to reject 28 of 46 orchestrator tables (60
 # percent) and then SILENTLY fall back to a guessed serial chain. Four measured causes, all of them
 # the parser's fault rather than the author's:
 #   1. an inline pipe inside backticks (`--format json|markdown`) created a phantom column, so the
@@ -319,7 +319,7 @@ def _dep_tokens(
             deps.append(id_to_order[tok])
             continue
         # Typed edge: consume the SHIPPED grammar rather than re-tokenizing it. `parse_item_dependencies`
-        # is the one authority for this syntax (ipd_schema, spec 25kzda 2.7); it returns
+        # is the one authority for this syntax (ipd_schema, spec 76hik-sih74 2.7); it returns
         # (edges, ready, error) and rejects malformed tokens for us.
         edges, _ready, err = _schema.parse_item_dependencies(tok)
         target_id = None
@@ -500,7 +500,7 @@ def _repo_root_for_plans_dir(plans_dir: Path) -> Path:
 def _findings_gate_reason(plans_dir: Path, plan_id6: str) -> Optional[str]:
     """Reason ``plan_id6`` is a findings gate for `/exec-set`, or None.
 
-    revgate Order 03 (7nkcgp) E-07. Delegates ENTIRELY to ``review_findings.subject_gating_blocks``, the
+    revgate Order 03 (98det-qay16) E-07. Delegates ENTIRELY to ``review_findings.subject_gating_blocks``, the
     SAME shared predicate both host runners and `aw check` consume, so the Set compiler cannot drift
     from them. Never raises: a repo with no reviews tree, no config, or an unimportable module yields
     None, which preserves the pre-Order-03 behavior exactly.
@@ -669,7 +669,7 @@ def _resolve_set_inner(plans_dir: Path, set_id: str) -> SetInventory:
 
     # Gate classification + descendant-only blocking.
     #
-    # revgate Order 03 (7nkcgp) E-07: TWO gate causes, ONE cascade. Without the second cause,
+    # revgate Order 03 (98det-qay16) E-07: TWO gate causes, ONE cascade. Without the second cause,
     # `/exec-set` (the documented autonomous entry point) would keep releasing the dependents of a
     # findings-blocked child, making the Order 03 gate evadable simply by choosing the Set path over
     # the queue path - the same class of hole E-02 closes across hosts. The findings verdict comes from
@@ -807,7 +807,7 @@ class ExecutionManifest(NamedTuple):
     deferred_gates: Tuple[str, ...]
     blocked_children: Tuple[str, ...]
     cross_edges_source: str
-    # revgate Order 03 (7nkcgp) E-07: {child_id: why it is a gate}. Additive and defaulted, so any
+    # revgate Order 03 (98det-qay16) E-07: {child_id: why it is a gate}. Additive and defaulted, so any
     # existing constructor call site keeps working unchanged.
     gate_reasons: Mapping[str, str] = {}
     # setgraph E-05: why the declared child table was not used (None when it WAS). Additive and
@@ -981,7 +981,7 @@ def render_plan_only_human(manifest: ExecutionManifest) -> str:
         )
     )
     if manifest.deferred_gates:
-        # revgate Order 03 (7nkcgp) E-07: a gate is now either unapproved OR findings-blocked, so name
+        # revgate Order 03 (98det-qay16) E-07: a gate is now either unapproved OR findings-blocked, so name
         # the reason per child instead of asserting "unapproved" for all of them.
         lines.append(
             "Deferred gates (unapproved or findings-blocked children): {0}".format(
@@ -1070,7 +1070,7 @@ def _run_resume_report(args: object, run_id: str, *, agent: bool = False) -> int
         return 2
 
     # A ledger owns `ledger.jsonl`, never the runner's own `events.jsonl` in the same dir: reading
-    # that foreign format as a ledger reported healthy data as corrupt (`e6b9kt`).
+    # that foreign format as a ledger reported healthy data as corrupt (`60wix-gik63`).
     from agent_workflows.runner_shared import state_root
 
     ledger = state_root(repo_root) / run_id / run_ledger_store.LEDGER_FILENAME

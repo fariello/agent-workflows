@@ -1,6 +1,6 @@
 """Regression guard ensuring no CLI help surface claims the retracted non-TTY auto-switch.
 
-Plan 79piey / Backlog qdd6ey.
+Plan 51raz-tim77 / Backlog 25zak-wig65.
 Prevents help surfaces from promising automatic aw.agent/v1 JSONL or structured JSON
 when piped or redirected to a non-TTY stdout. The only route to JSONL is --agent,
 and the only route to structured JSON is --json (docs/cli-output-contract.md Section 9).

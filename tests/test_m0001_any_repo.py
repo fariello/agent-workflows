@@ -4,7 +4,7 @@ Exercises real `aw` CLI commands (`migrate metadata`, `find --agent`, `attention
 `show --history`, `show --format json`) and real `m0001_metadata_v2`, `artifact_meta`,
 `status_set`, `project_context`, `m0001_verify`, and `chain` functions on isolated `git init`
 repositories built by `tests/migration_corpus.py` and on a disposable `git clone --no-hardlinks`
-of this repository (IPDs `g5hpbb` and `60mazt`). No test inspects production source code.
+of this repository (IPDs `80xut-tec30` and `12puh-nes79`). No test inspects production source code.
 """
 
 from __future__ import annotations
@@ -213,7 +213,7 @@ def _map_pre_migration_path(path: str, rename_map: Dict[str, str]) -> str | None
 
 
 def _normalize_find_status(record_type: str, status: str | None) -> str:
-    """Normalize `aw find --agent` status for parity comparison (ffceq0 D-1..D-6)."""
+    """Normalize `aw find --agent` status for parity comparison (33reh-nuq85 D-1..D-6)."""
     raw = (status or "").strip()
     if not raw or raw == "-":
         return "-"
@@ -249,7 +249,7 @@ def test_ac42_corpus_shapes_end_to_end_migration(
     repo, aw_home = _build_corpus_shape(shape, tmp_path, monkeypatch)
 
     # Preserve unclassifiable digests before migration (schema-2 refuses pre-migration CLI reads
-    # by design per spec 4sd62s C4; expected records come from mc.EXPECTED[shape]).
+    # by design per spec 45xew-rij49 C4; expected records come from mc.EXPECTED[shape]).
     unclassifiable_digests: Dict[str, str] = {}
     if shape == "idless_prose":
         scratch_note = repo / ".aw" / "records" / "notes" / "scratch.md"
@@ -831,7 +831,7 @@ def test_ac42_this_repository_clone_migration(
         assert _git(synth_repo, "status", "--porcelain").stdout.strip() == ""
     else:
         # Pre-migration legacy baselines via m0001_metadata_v2.load_legacy_artifact (schema-2
-        # refuses pre-migration CLI reads by design per spec 4sd62s C4).
+        # refuses pre-migration CLI reads by design per spec 45xew-rij49 C4).
         pre_records_root = project_context.project_records_dir(clone)
         pre_legacy_by_id: Dict[str, Tuple[str, str]] = {}
         _LEGACY_FIND_TYPE_MAP = {

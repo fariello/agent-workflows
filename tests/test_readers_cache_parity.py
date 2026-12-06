@@ -1,4 +1,4 @@
-"""Cache-parity behavioral tests for moved readers (spec `4sd62s` AC-1a, AC-8, AC-18; IPD `ffceq0` E-12 / V-12).
+"""Cache-parity behavioral tests for moved readers (spec `45xew-rij49` AC-1a, AC-8, AC-18; IPD `33reh-nuq85` E-12 / V-12).
 
 Exercises `aw find` (all types), `aw attention --format json`, `aw check meta --agent`,
 `aw check all --agent`, and `aw ipd lint` across cold, warm, deleted, and corrupt SQLite cache

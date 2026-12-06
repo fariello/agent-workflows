@@ -1,6 +1,6 @@
 """Tests for check.graduated-item-closable and the graduated-closable attention surface.
 
-IPD isnqja (Set wfswdb, Order 01).
+IPD 72tew-sox53 (Set 48tew-don75, Order 01).
 Verifies:
 1. Graduated item + executed plan + implemented spec -> exactly one check.graduated-item-closable warning.
 2. Same with spec approved -> zero warnings.

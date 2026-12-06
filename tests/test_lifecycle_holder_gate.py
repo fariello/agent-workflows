@@ -1,6 +1,6 @@
-"""Behavioral tests for the plan-scoped live-holder lifecycle gate (lifegate e25iy9).
+"""Behavioral tests for the plan-scoped live-holder lifecycle gate (lifegate 13sej-kiz72).
 
-Replaces the deleted location-guess and per-run driver token gate from executed plan u27oh3.
+Replaces the deleted location-guess and per-run driver token gate from executed plan 42fuj-suf84.
 Pins the positive live-holder check inside begin, finalize, and orchestrator retirement,
 covering D4's entry point matrix, the two regression cases (feat-partition human worktrees
 and dead-runner lane recovery), the E-05 environment fence, UNDETERMINABLE verdicts,

@@ -1,4 +1,4 @@
-"""Behavioral tests for term.pad_visible (IPD n7yaa6)."""
+"""Behavioral tests for term.pad_visible (IPD 63zig-zun54)."""
 
 from __future__ import annotations
 

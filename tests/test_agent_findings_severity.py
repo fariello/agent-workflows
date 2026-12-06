@@ -1,4 +1,4 @@
-"""Behavioral tests for aw.agent/v1 findings_by_severity breakdown (IPD wizzis)."""
+"""Behavioral tests for aw.agent/v1 findings_by_severity breakdown (IPD 78koc-gez66)."""
 
 from __future__ import annotations
 

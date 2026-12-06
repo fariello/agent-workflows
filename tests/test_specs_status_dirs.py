@@ -1,4 +1,4 @@
-"""Integration tests for spec status directory placement across spec writers (IPD r9uvwc, IPD 1bdxcp)."""
+"""Integration tests for spec status directory placement across spec writers (IPD 12jut-voy45, IPD 13qud-bej32)."""
 
 from __future__ import annotations
 

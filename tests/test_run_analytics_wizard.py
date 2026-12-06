@@ -1,4 +1,4 @@
-"""Tests for analytics setup choices, retention and deletion (Order 09, ixis0c: E-09).
+"""Tests for analytics setup choices, retention and deletion (Order 09, 75yig-dek22: E-09).
 
 THE CONFIG-LOCATION TEST IS WRITTEN TO FAIL AGAINST THE NAIVE CHOICE, which is the only way it
 carries information. :func:`test_the_xdg_user_config_would_have_dropped_the_setting` demonstrates
@@ -6,7 +6,7 @@ carries information. :func:`test_the_xdg_user_config_would_have_dropped_the_sett
 same setting surviving a round trip through ``local.json``. A bare "settings round-trip" test would
 pass against a location that silently loses them on the NEXT save.
 
-Restored for backlog q86fxm from findings b1mx2w and source revision 19313eed^; source-reading tests were deliberately not restored per repository conventions.
+Restored for backlog 22xem-raq70 from findings 73zom-mat56 and source revision 19313eed^; source-reading tests were deliberately not restored per repository conventions.
 """
 
 from __future__ import annotations
@@ -35,12 +35,12 @@ def test_the_xdg_user_config_would_have_dropped_the_setting():
     from agent_workflows import config
 
     # ASSERTS THE CLAIM, NOT A SNAPSHOT OF THE WHOLE ALLOWLIST (narrowed 2026-09-20, plan
-    # `pow5sj`). This read `== {"aw_home", "config_version", "defaults", "repos"}`, which made every
+    # `47pas-hax28`). This read `== {"aw_home", "config_version", "defaults", "repos"}`, which made every
     # legitimate new config key a failure of an ANALYTICS test: the exact set is incidental to what
     # this test demonstrates, which is that a key NOT on the allowlist is silently dropped by
     # `normalize()`. Pinning the whole set asserted "these four keys are the only keys this toolkit
     # will ever have", a claim this test never needed and which no analytics behavior depends on.
-    # `color_depth` (spec `uonrjg` R9.3a.4) was the first legitimate addition to trip it.
+    # `color_depth` (spec `40guz-bip54` R9.3a.4) was the first legitimate addition to trip it.
     # The substantive claim is preserved and is now stated directly.
     assert "analytics_endpoint" not in config._ALLOWED_TOP_KEYS
     payload = config.default_config()

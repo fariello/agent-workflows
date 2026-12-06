@@ -1,6 +1,6 @@
 """Tests for askme command delivery, shims, pointer prose, and installer integration.
 
-Requirements from IPD er11a0 (E-07):
+Requirements from IPD 97yew-pic96 (E-07):
 (a) render both hosts' askme shims from real manifest for both layouts and assert they
     reference the same workflow body, carry the manifest's arg-hint, carry no deprecation
     notice, while another command's shim still does;

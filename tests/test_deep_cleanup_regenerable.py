@@ -1,4 +1,4 @@
-"""Tests for deep cleanup regenerable scaffolding exemption (backlog 3ypquf, plan baxbdh)."""
+"""Tests for deep cleanup regenerable scaffolding exemption (backlog 57yib-wib31, plan 58zev-fuh36)."""
 
 import tempfile
 import unittest

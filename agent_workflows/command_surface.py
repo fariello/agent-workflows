@@ -1,12 +1,12 @@
 """Command surface declaration, leaf inventory, and standalone script classification.
 
-awcliux Order 04 (`10jpsa`) E-03 / V-03.
+awcliux Order 04 (`93bek-pum61`) E-03 / V-03.
 
 Declares the exhaustive inventory of all CLI parser leaves, command classes,
 human presentation recipes, agent record kinds, mutation authorization gates,
 legacy format flags, and exit contracts across the agent-workflows (`aw`) CLI surface.
 
-Consumable by the Order 05 (`e8hu4s`) conformance test harness to fail CI on any
+Consumable by the Order 05 (`34peb-gej78`) conformance test harness to fail CI on any
 undeclared or untested leaf.
 """
 
@@ -114,7 +114,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         legacy_flags=("--no-color",),
         exit_contract=(0, 2),
     ),
-    # worksequence i6015i E-01: `next` is now the CANONICAL cross-tree view (declared below with
+    # worksequence 80bup-tip78 E-01: `next` is now the CANONICAL cross-tree view (declared below with
     # command_class="read"); `attention`, `att` and `todo` are its aliases. All four share ONE parser,
     # so `--format`/`--check`/`--long`/`--details` reach every spelling. `todo` was previously a
     # SEPARATE parser accepting only `--all` (its `--format json` failed outright), which is why its
@@ -200,7 +200,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         legacy_flags=("--agent",),
         exit_contract=(0, 1, 2),
     ),
-    # wslayout Order 05 (30jug9), spec kw5y2s Section 6.2. `command_class="read"` and
+    # wslayout Order 05 (97hag-wup16), spec 69pev-qin86 Section 6.2. `command_class="read"` and
     # `mutation_gate="none"` are the machine-readable statement that this verb is READ-ONLY,
     # which is what keeps it classified apart from the adjacent transactional `migrate-layout`
     # (declared with a mutation gate). The exit contract omits 1: there is no DOMAIN failure
@@ -217,7 +217,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         legacy_flags=("--json", "--agent", "--schema"),
         exit_contract=(0, 2),
     ),
-    # --- Show Family (cliverbs Order 02 `p06t7i`, spec `ogd2nv` R-09 / R-10) ---
+    # --- Show Family (cliverbs Order 02 `15vom-fum68`, spec `12com-duv52` R-09 / R-10) ---
     # Hybrid subparser family following the `runs` / `runs list` convention: `discover_parser_leaves`
     # skips parent parsers carrying `_SubParsersAction`, so the bare `show` family root is omitted
     # and its seven subcommand leaves are declared here; `show artifact` carries bare `aw show`'s
@@ -307,7 +307,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         agent_record_kind="result",
         mutation_gate="none",
         empty_error_renderer="shared_empty_result",
-        # Carries bare `aw show <selector>`'s artifact-lookup contract (metastore `1ajqaa`
+        # Carries bare `aw show <selector>`'s artifact-lookup contract (metastore `90pak-fox29`
         # `--history` / `--format json` and zero-match exit 2).
         legacy_flags=("--json", "--agent", "--dir", "--history", "--format"),
         exit_contract=(0, 2),
@@ -321,7 +321,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         empty_error_renderer="shared_empty_result",
         exit_contract=(0, 1, 2),
     ),
-    # graduate Order 01 (`jxxec8`): the read-only pre-graduation view. A READ leaf and a selector-
+    # graduate Order 01 (`99sur-pad41`): the read-only pre-graduation view. A READ leaf and a selector-
     # driven listing, so it declares `shared_empty_result` alongside `find`/`search`/`ipd board`: an
     # EMPTY answer ("nothing links to this source yet") is the normal, reassuring outcome rather than
     # an error, which is why the exit contract omits 1 - the view reports and never finds a defect.
@@ -368,7 +368,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         legacy_flags=("--agent", "--include-untracked", "--include-executed", "--all"),
         exit_contract=(0, 1, 2),
     ),
-    # runconcur-01 (`vddpml`) E-07: the repository integration lock, reachable by a human or a
+    # runconcur-01 (`10yan-tas65`) E-07: the repository integration lock, reachable by a human or a
     # non-runner agent. Declared a MUTATION rather than a read: with a wrapped command it runs that
     # command (typically a `git merge` onto main), so classing it read-only would be false even though
     # the lock itself writes only a holder line. `--status` is the read-only half and acquires nothing.
@@ -413,7 +413,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         legacy_flags=("--all", "--name", "--json", "--agent"),
         canonical_command="reset-title",
     ),
-    # suiteeff Order 02 (`0o0wt2`) E-05: full-suite runner with a tree-keyed result cache.
+    # suiteeff Order 02 (`31pef-puk64`) E-05: full-suite runner with a tree-keyed result cache.
     CommandDeclaration(
         command="suite",
         command_class="mutation",
@@ -424,7 +424,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         legacy_flags=(),
         exit_contract=(0, 1, 2),
     ),
-    # worksequence i6015i E-01/E-04: the canonical cross-tree view. Renamed from `attention` (kept as
+    # worksequence 80bup-tip78 E-01/E-04: the canonical cross-tree view. Renamed from `attention` (kept as
     # an alias above, together with `att` and `todo`) and given `--order-by`, which is what makes the
     # name `next` true rather than aspirational.
     CommandDeclaration(
@@ -602,7 +602,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
     # --- Noun-Verb Grammar Operations ---
     CommandDeclaration(
         command="check",
-        # metastore `a5ijjx` (spec `4sd62s` 4.6): `aw check meta` is a reserved positional value of
+        # metastore `77zot-vet48` (spec `45xew-rij49` 4.6): `aw check meta` is a reserved positional value of
         # this leaf (exit 0 clean, 1 findings, 2 cannot-run), so it shares this declaration.
         command_class="check",
         human_recipe="check",
@@ -656,8 +656,8 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
     ),
     CommandDeclaration(
         command="index",
-        # metastore `1ajqaa`: `aw index rebuild` is a positional value of this leaf (exit 0 ok, 1
-        # invalid records found, 2 cannot-run), so it shares this declaration. metastore `tqknnc`:
+        # metastore `90pak-fox29`: `aw index rebuild` is a positional value of this leaf (exit 0 ok, 1
+        # invalid records found, 2 cannot-run), so it shares this declaration. metastore `37koj-qic33`:
         # the typed values (`plans`, `research`, `prompts`, `all`) are aliases of `rebuild` served by
         # `meta_cli.index_alias`; `--check` on them exits 0 clean or 1 on a content drift finding.
         command_class="read",
@@ -708,7 +708,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         ),
         exit_contract=(0, 2),
     ),
-    # awinbox Order 01 (lznpv6): `aw adopt` files ONE raw `.aw/inbox/` drop into a typed records
+    # awinbox Order 01 (61soy-seh38): `aw adopt` files ONE raw `.aw/inbox/` drop into a typed records
     # tree. Declared as a `mutation` with `dry_run_default`, modeled on `research new` / `archive`:
     # the preview/`--apply` pair IS its suggest-then-confirm gate, so there is no separate prompt.
     CommandDeclaration(
@@ -735,7 +735,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         ),
         exit_contract=(0, 2),
     ),
-    # metastore h06gs7 (spec 4sd62s 4.2 SHORT DESCRIPTION, OQ-30): set or clear short_description
+    # metastore 20jez-pep11 (spec 45xew-rij49 4.2 SHORT DESCRIPTION, OQ-30): set or clear short_description
     # on a single existing record across the 7 artifact_meta record trees, including terminal records.
     # Exit 2: Invalid selector, zero or multiple selector matches, or unsafe/invalid --summary value.
     CommandDeclaration(
@@ -748,7 +748,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         legacy_flags=("--summary", "--clear", "--apply", "--dir", "--json", "--agent"),
         exit_contract=(0, 2),
     ),
-    # metastore `a5ijjx` (spec `4sd62s` 4.3, 4.7, 4.8): preview and apply mirror, move, journal,
+    # metastore `77zot-vet48` (spec `45xew-rij49` 4.3, 4.7, 4.8): preview and apply mirror, move, journal,
     # and confirmed diverged-tail repairs over `artifact_meta.repair`.
     CommandDeclaration(
         command="meta repair",
@@ -760,7 +760,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         legacy_flags=("--apply", "--confirm", "--dir", "--json", "--agent"),
         exit_contract=(0, 2),
     ),
-    # metastore `724acb` (spec `4sd62s` 4.1a, 4.2, 4.6): the two DORMANT log-only writers. Each
+    # metastore `76wad-sax64` (spec `45xew-rij49` 4.1a, 4.2, 4.6): the two DORMANT log-only writers. Each
     # writes immediately (one appended review event; one walkthrough plus its log), like
     # `backlog note`, so `mutation_gate="none"`. Each refuses with exit 2, writing nothing, while
     # `metadata_schema` is below 2 and on any refused payload; there is no finding, hence no exit 1.
@@ -841,7 +841,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         ),
         exit_contract=(0, 1, 2),
     ),
-    # cliverbs Order 03 (`xocj8i` E-03): top-level verb-first runner commands (`review`/`rev`,
+    # cliverbs Order 03 (`28fod-toq58` E-03): top-level verb-first runner commands (`review`/`rev`,
     # `exec`, `plan`/`grad`/`graduate`) and `approve`. The three runner verbs are thin forwarded
     # `add_help=False` + `argparse.REMAINDER` leaves matching `run as` and `run ipd`; `approve`
     # mirrors `set`'s mutation gate and exit contract (0, 1, 2).
@@ -919,10 +919,10 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
             "--companion-dir",
             "--to-aw",
             "--keep-legacy",
-            # migleftover Order 01 (z1yefm) E-02: the install-time leftover disposition, which
+            # migleftover Order 01 (26fit-coj80) E-02: the install-time leftover disposition, which
             # makes a cleanup reachable from `--to-aw` instead of being hardcoded to `defer`.
             "--leftovers",
-            # installmore Order 02 (58isyp) E-02: target bin directory override for `aw install more`.
+            # installmore Order 02 (50siz-wuf70) E-02: target bin directory override for `aw install more`.
             "--bin-dir",
         ),
         exit_contract=(0, 1, 2),
@@ -1092,7 +1092,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         exit_contract=(0, 1, 2),
     ),
     CommandDeclaration(
-        # ipdgates Order dulzpy: local pre-commit gate on raw plan->executed commits. A check-class,
+        # ipdgates Order 58nug-wut16: local pre-commit gate on raw plan->executed commits. A check-class,
         # read-only gate (reads the staged diff + .aw/state/; makes no changes). Exit 0 ok/no-op,
         # 1 refused. Invoked by the repo:local pre-commit hook, not typically by a human.
         command="ipd-executed-gate",
@@ -1102,11 +1102,11 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         mutation_gate="none",
         empty_error_renderer="renderer_boundary",
         legacy_flags=("--agent", "--json"),
-        # Exit 2 added by IPD 1mnit8: argparse usage-error floor (not a domain outcome).
+        # Exit 2 added by IPD 24wuq-kok31: argparse usage-error floor (not a domain outcome).
         exit_contract=(0, 1, 2),
     ),
     CommandDeclaration(
-        # proclint 79li67: local pre-commit gate on raw (untooled) INTERMEDIATE plan status changes.
+        # proclint 14mem-zos95: local pre-commit gate on raw (untooled) INTERMEDIATE plan status changes.
         # The sibling of ipd-executed-gate; a check-class, read-only gate (reads the staged diff;
         # makes no changes). Exit 0 ok/no-op, 1 refused. Invoked by the repo:local pre-commit hook.
         command="ipd-status-untooled-gate",
@@ -1116,7 +1116,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         mutation_gate="none",
         empty_error_renderer="renderer_boundary",
         legacy_flags=("--agent", "--json"),
-        # Exit 2 added by IPD 1mnit8: argparse usage-error floor (not a domain outcome).
+        # Exit 2 added by IPD 24wuq-kok31: argparse usage-error floor (not a domain outcome).
         exit_contract=(0, 1, 2),
     ),
     # --- IPD / Plans Family ---
@@ -1141,7 +1141,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         exit_contract=(0, 1, 2),
     ),
     CommandDeclaration(
-        # execset Order iy1a2g: compile an approved IPD Set into a plan-only execution manifest.
+        # execset Order 23rak-dif40: compile an approved IPD Set into a plan-only execution manifest.
         # Read/check-class: it never launches a worker or mutates a tracked file; it compiles the
         # Set graph and inspects it. Exit 0 ok / 1 invalid Set (SetPlanError) / 2 cannot-run
         # (missing set-id or --plan-only). --agent emits byte-stable JSON.
@@ -1187,7 +1187,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         exit_contract=(0, 2),
     ),
     CommandDeclaration(
-        # rdyrecheck Order 01 (qhy3i3): re-evaluate a stale `- Readiness: no-go`. A MUTATION-class verb
+        # rdyrecheck Order 01 (39vic-bis53): re-evaluate a stale `- Readiness: no-go`. A MUTATION-class verb
         # (it rewrites an attestation field and appends a history record) gated dry-run-by-default,
         # like `ipd scaffold`/`ipd sync`, because the preview is what lets a human read the computed
         # per-condition reasons before anything is written. Its write target is pinned to
@@ -1204,7 +1204,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         exit_contract=(0, 2),
     ),
     CommandDeclaration(
-        # ipdgates Order xjbvu2: fail-closed execution-start receipt. A check-class gate: it
+        # ipdgates Order 44xay-vis40: fail-closed execution-start receipt. A check-class gate: it
         # runs pre-execution lint and writes only a LOCAL, gitignored receipt (mutates no tracked
         # file), so it carries no tracked-tree mutation gate. Exit 0 ok / 1 findings / 2 cannot-run.
         command="ipd begin",
@@ -1217,7 +1217,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         exit_contract=(0, 1, 2),
     ),
     CommandDeclaration(
-        # ipdgates Order v7e88a: atomic terminal transaction. A mutation-class verb (moves the plan,
+        # ipdgates Order 93quh-zoq35: atomic terminal transaction. A mutation-class verb (moves the plan,
         # refreshes the owned index, creates a path-scoped lifecycle commit) gated dry-run-by-default
         # (--apply performs it). Exit 0 ok / 1 refusal (gate/scope) / 2 cannot-run.
         command="ipd finalize",
@@ -1238,7 +1238,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         ),
         exit_contract=(0, 1, 2),
     ),
-    # gradcover Order 03 (qs00nc E-03, spec 25kzda 2.5d): check orchestrator review readiness.
+    # gradcover Order 03 (24fod-sut42 E-03, spec 76hik-sih74 2.5d): check orchestrator review readiness.
     CommandDeclaration(
         command="ipd coverage",
         command_class="check",
@@ -1301,7 +1301,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         exit_contract=(0, 1, 2),
     ),
     # --- Run Family ---
-    # runnamecollapse 0soncw E-06: the surface is split by DIRECTION, so the declarations follow the
+    # runnamecollapse 74koy-sar61 E-06: the surface is split by DIRECTION, so the declarations follow the
     # leaves. `aw run` WRITES (start/record/cancel/finalize); `aw runs` READS (the nine viewers plus
     # the bare viewer table). `aw runs` itself was previously UNDECLARED while all twelve `run *`
     # leaves were declared - i.e. the invested surface was the undeclared one - which is fixed here.
@@ -1314,7 +1314,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
     # declaring a root violates the convention: the other bare-invokable family roots (`aw ipd`
     # renders the board, `aw specs`, `aw backlog`, `aw prompts`, `aw research`, `aw config`) are
     # neither declared nor leaves (only `upgrade-test` was declared, an inconsistency owned by
-    # open backlog item lbbo9s). The bare viewer's contract is carried by `runs list`, its
+    # open backlog item 69xes-kep69). The bare viewer's contract is carried by `runs list`, its
     # identical alias, which IS a leaf.
     CommandDeclaration(
         # The viewer table under its own name; identical to bare `aw runs` (same renderer, same
@@ -1376,7 +1376,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         legacy_flags=("--agent", "--json"),
         exit_contract=(0, 1, 2),
     ),
-    # runanalytics Order 08 (`mm5p3v`) E-01: the two ANALYTICS leaves under `aw runs`.
+    # runanalytics Order 08 (`34mub-hud84`) E-01: the two ANALYTICS leaves under `aw runs`.
     #
     # WHY THESE TWO DECLARATIONS EXIST AT ALL, since a parser edit looks sufficient and is not:
     # `find_undeclared_leaves` is asserted EMPTY by
@@ -1421,7 +1421,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         legacy_flags=("--agent", "--json"),
         exit_contract=(0, 1, 2),
     ),
-    # runanalytics Order 09 (`ixis0c`) E-01: the two DATA-SHARING leaves under `aw runs`.
+    # runanalytics Order 09 (`75yig-dek22`) E-01: the two DATA-SHARING leaves under `aw runs`.
     #
     # THESE ARE THE THIRD AND FOURTH MUTATING VERBS ON A NOUN DOCUMENTED AS THE READING HALF, and
     # both `cli._DESCRIPTIONS["runs"]` and `cli._RUNS_DESCRIPTION` now name all four by name rather
@@ -1441,7 +1441,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
     #                     naming the tier AND the destination, which is the mechanism every existing
     #                     `auth_floor` verb uses (`status_set` refuses a transition needing the
     #                     attestation when the flag is absent). `confirmation` would assert a TTY
-    #                     prompt that implemented spec `20260815-52ajew-01` deliberately RETIRED, and
+    #                     prompt that implemented spec `20260815-51guk-gox88-01` deliberately RETIRED, and
     #                     that this plan's stop conditions forbid reintroducing.
     #
     # BOTH ARE `mutation`, INCLUDING `submit`, EVEN THOUGH SUBMISSION IS UNAVAILABLE TODAY. No
@@ -1564,15 +1564,15 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
     # - 0: successful report of resumable steps or pending state.
     # - 2: ledger file not found, empty ledger, missing/invalid workflow, or argparse usage error.
     # - 3: `EXIT_BLOCKED` from `_run_resume`'s `except run_recovery.UnknownOutcomeError` arm, restored
-    #   by plan `hrdmfy` via durable `step_started` records.
+    #   by plan `96kos-caf52` via durable `step_started` records.
     # - 5: `EXIT_CORRUPTED_LEDGER` from `LedgerCorruption` (e.g. broken hash chain or unparseable JSON).
     # - 7: `EXIT_NOT_A_LEDGER` from `NotALedgerError` (e.g. non-ledger JSONL missing envelope fields).
     #
     # Two negatives are deliberate:
-    # (a) Exit 3 is RESTORED AS REACHABLE by plan `hrdmfy`: `_run_resume` returns `EXIT_BLOCKED` from
+    # (a) Exit 3 is RESTORED AS REACHABLE by plan `96kos-caf52`: `_run_resume` returns `EXIT_BLOCKED` from
     # its `except run_recovery.UnknownOutcomeError` arm when `run_recovery.detect_unknown_outcomes`
     # detects an interrupted step (`run_state.STATE_RUNNING` with `last_attempt_state is None`).
-    # Plan `hrdmfy` made this state durable across processes by appending a `step_started` record
+    # Plan `96kos-caf52` made this state durable across processes by appending a `step_started` record
     # at start, which `reconstruct_state` replays order-aware to reconstruct `running`/`None`.
     # (b) Exit 1 is ABSENT DELIBERATELY: `_run_resume` never returns `EXIT_INCOMPLETE`, and adding it
     # would oblige a `domain_failure` conformance scenario (`tests/conformance_matrix.py`) for an
@@ -1597,7 +1597,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         mutation_gate="none",
         empty_error_renderer="renderer_boundary",
         legacy_flags=("--workflow", "--actor", "--reason", "--agent", "--json"),
-        # Exit 2 added by IPD 1mnit8: argparse usage-error floor, not a run-execution vocabulary outcome.
+        # Exit 2 added by IPD 24wuq-kok31: argparse usage-error floor, not a run-execution vocabulary outcome.
         exit_contract=(0, 2, 5, 6),
     ),
     # `command_class="read"`: `runs status` reconstructs state and displays run progress without
@@ -1621,7 +1621,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
     # `domain_failure` row while `next` does not. This asymmetry is genuine and reflects the verbs'
     # real behavior (`_run_status` returns `EXIT_INCOMPLETE` on work-in-progress, whereas `_run_next`
     # returns `EXIT_OK` if runnable steps remain or `EXIT_BLOCKED` if none are runnable). It must
-    # not be "tidied" into symmetry. Because `status` already declared 1 prior to plan `69rdv6`,
+    # not be "tidied" into symmetry. Because `status` already declared 1 prior to plan `66muq-siz62`,
     # widening with 2 and 7 changes no required conformance scenario.
     CommandDeclaration(
         command="runs status",
@@ -1633,7 +1633,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         legacy_flags=("--workflow", "--agent", "--json"),
         exit_contract=(0, 1, 2, 3, 5, 7),
     ),
-    # runprofile Order 04 (ygzq71) E-01: the two HOST-NEUTRAL DISPATCH routes on the writing noun.
+    # runprofile Order 04 (95fox-tew89) E-01: the two HOST-NEUTRAL DISPATCH routes on the writing noun.
     # `aw run as <profile> ...` and `aw run ipd ...` forward argv verbatim to the resolved host
     # runner's own parser (`add_help=False` + `argparse.REMAINDER`, the same mechanism `oc runipd`
     # uses), so the driver owns help, output, and exit codes. Declared as MUTATIONS for the same
@@ -1667,7 +1667,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         mutation_gate="auth_floor",
         empty_error_renderer="renderer_boundary",
         legacy_flags=("--workflow", "--actor", "--agent", "--json"),
-        # Exit 2 added by IPD 1mnit8: argparse usage-error floor, not a run-execution vocabulary outcome.
+        # Exit 2 added by IPD 24wuq-kok31: argparse usage-error floor, not a run-execution vocabulary outcome.
         exit_contract=(0, 1, 2, 4, 6),
     ),
     CommandDeclaration(
@@ -1688,7 +1688,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         exit_contract=(0, 2, 3, 5, 6),
     ),
     CommandDeclaration(
-        # execset Order 05 (2h7777): read-only inspection of a Set run's durable decisions
+        # execset Order 05 (71dud-pis80): read-only inspection of a Set run's durable decisions
         # projection under .aw/workflow-artifacts/<workflow>/<run-id>/. Exit 0 found / 1 none / 2 missing.
         command="runs decisions",
         command_class="read",
@@ -1700,7 +1700,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         exit_contract=(0, 1, 2),
     ),
     CommandDeclaration(
-        # execset Order 05 (2h7777): read-only inspection of a Set run's unresolved-questions
+        # execset Order 05 (71dud-pis80): read-only inspection of a Set run's unresolved-questions
         # projection. Exit 0 open / 1 none / 2 missing.
         command="runs questions",
         command_class="read",
@@ -1782,7 +1782,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         legacy_flags=("--agent",),
         exit_contract=(0, 1, 2),
     ),
-    # metastore `tqknnc` (spec `4sd62s` 4.5): `aw research index` is an alias of `aw index rebuild`
+    # metastore `37koj-qic33` (spec `45xew-rij49` 4.5): `aw research index` is an alias of `aw index rebuild`
     # served by `meta_cli.index_alias`, which also serves the typed `aw index <type>` spellings
     # (those are positional values of the `index` leaf above, so they share its declaration).
     CommandDeclaration(
@@ -1835,7 +1835,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         legacy_flags=("--normalize-from", "--apply"),
         exit_contract=(0, 2),
     ),
-    # --- Host Family (hostcap-01 `mjx7ne` E-06) ---
+    # --- Host Family (hostcap-01 `39bij-ram60` E-06) ---
     #
     # Read-only inspection over the PROBED host capability contract in `host_sandbox_profile`.
     # Both leaves are reads: `mutation_gate="none"` because the namespace writes nothing at
@@ -1881,7 +1881,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
             "--set",
             "--status",
             "--priority",
-            # wkindname Order 01 (9trlc3) E-05: `--work-kind` is the preferred spelling and `--kind`
+            # wkindname Order 01 (76ben-hen46) E-05: `--work-kind` is the preferred spelling and `--kind`
             # is the retained alias, so BOTH are declared here to keep the declared flag set matching
             # the parser's accepted set on the one backlog command where the flag is declared.
             "--work-kind",
@@ -1913,7 +1913,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
             "--lane-carrier-ref",
             "--lane-carrier-path",
             "--evidence",
-            # bklgkind b5sfwm E-05 / gatebypass 47ttnv E-06: `--evidence` declared alongside the two
+            # bklgkind 90var-rek28 E-05 / gatebypass 17qar-gop87 E-06: `--evidence` declared alongside the two
             # CLASSIFICATION setters. This entry is now MORE complete but still NOT complete: `--yes`
             # and `--commit/--no-commit` are accepted by the parser and remain undeclared here, left
             # alone deliberately because they are outside this plan's fence. The existing agreement
@@ -1927,7 +1927,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         ),
         exit_contract=(0, 1, 2),
     ),
-    # plan `vhbvwz` E-05: the backlog ANNOTATION verb, declared with the same shape as its `specs note`
+    # plan `36hub-bih34` E-05: the backlog ANNOTATION verb, declared with the same shape as its `specs note`
     # precedent (mutation, `human_recipe="text"`, no mutation gate: a note writes one history record,
     # changes no status and moves no file, so there is nothing for a gate to protect).
     CommandDeclaration(
@@ -2073,7 +2073,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         empty_error_renderer="renderer_boundary",
         legacy_flags=(
             "--slug",
-            # promptid6 ubac5n E-01: the set slot of the clustered name. Declared, not merely
+            # promptid6 76pux-ber13 E-01: the set slot of the clustered name. Declared, not merely
             # accepted, so the declaration does not drift from the parser.
             "--set",
             "--prompt-kind",
@@ -2278,7 +2278,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         legacy_flags=("--json", "--agent"),
         exit_contract=(0, 1, 2),
     ),
-    # depverb f6idxs E-03: the removal half of the same verb family. Declared with the SAME contract
+    # depverb 89duq-jac70 E-03: the removal half of the same verb family. Declared with the SAME contract
     # as its `set` sibling because it is the same class of act (a path-scoped front-matter mutation
     # through the one shared writer), and the leaf must carry a declaration or
     # `find_undeclared_leaves` fails CI.
@@ -2297,7 +2297,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
     # `argparse.REMAINDER`), so the driver's own parser owns help and exit codes. Declared as
     # mutations because a run writes commits, run state, and lifecycle transitions.
     #
-    # runexitvocab u28vqb E-02: `exit_contract=(0, 1, 2, 3)`.
+    # runexitvocab 22gog-zav72 E-02: `exit_contract=(0, 1, 2, 3)`.
     # Exit 3 is reachable at the process exit: `oc_runipd.main` returns `run_queue(...)` unclamped on
     # both start and resume paths, which returns `runner_shared.run_exit_code(...)`, which delegates
     # to `run_evidence.aggregate_run_exit(...)`. When an item requires human approval, the aggregate
@@ -2305,12 +2305,12 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
     # The `needs_input` flag the gate clause reads is set at two production sites:
     # (1) the queue-build append in `runner_shared` via `item_needs_approval`, and
     # (2) the spec-artifact branch that sets it when a spec turn ends `reviewed`.
-    # Exit 3 is required by spec `25kzda` 5.6 row 3 ("Human input or explicit acknowledgement is
-    # required") and spec `6kwd2e` R7.3 (a parked run must exit with a distinct, non-failure status).
+    # Exit 3 is required by spec `76hik-sih74` 5.6 row 3 ("Human input or explicit acknowledgement is
+    # required") and spec `21bis-mex58` R7.3 (a parked run must exit with a distinct, non-failure status).
     #
     # Measured reachability limits:
     # `4` is not returned by the drivers at all, because a corrupt run state exits `2` per
-    # spec `25kzda` Section 5.6 (maintainer ruling 2026-10-15). Signal-derived codes
+    # spec `76hik-sih74` Section 5.6 (maintainer ruling 2026-10-15). Signal-derived codes
     # `130`/`143` arrive from a DIFFERENT `return` in `main` (the uncooperative-interrupt arm)
     # rather than through the aggregate return; per OQ-03, whether signal codes belong in
     # `exit_contract` is left deferred without declaring them here.
@@ -2324,8 +2324,8 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         legacy_flags=(),
         exit_contract=(0, 1, 2, 3),
     ),
-    # revsweep 76gsmv E-05: `aw <host> review` is declared as an `alias`, not a `mutation`, because
-    # that is what it IS: spec 25kzda 2.1 defines it as exactly `run <selector> --action review`, and
+    # revsweep 91kat-jer88 E-05: `aw <host> review` is declared as an `alias`, not a `mutation`, because
+    # that is what it IS: spec 76hik-sih74 2.1 defines it as exactly `run <selector> --action review`, and
     # `cli.expand_host_review_argv` implements it as a pure argv rewrite with no behavior of its own.
     # The class is load-bearing rather than cosmetic: `empty_error_renderer="delegated"` is REQUIRED
     # for an alias (test_empty_error_renderer_classification_consistency) and is also the truth here,
@@ -2369,7 +2369,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         exit_contract=(0, 1, 2),
         canonical_command="agy runipd",
     ),
-    # integpath-04 (`rl67b0`) E-02, OQ-04 option (c): `aw <host> integrate <id6>` is declared as an
+    # integpath-04 (`44wux-qiz50`) E-02, OQ-04 option (c): `aw <host> integrate <id6>` is declared as an
     # `alias` rather than a `mutation`, following the `<host> review` rows above and NOT the
     # `<host> runipd` row, because that is what it IS: `cli.expand_host_integrate_argv` implements it as
     # a pure argv rewrite onto the driver's own `integrate` subcommand, with no flag surface, no message
@@ -2418,7 +2418,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         legacy_flags=("--json", "--agent"),
         exit_contract=(0, 1, 2),
     ),
-    # cmdsurf 0yrtne E-01: the two read leaves under `aw oc profile`.
+    # cmdsurf 63zoq-vek90 E-01: the two read leaves under `aw oc profile`.
     CommandDeclaration(
         command="oc profile list",
         command_class="read",
@@ -2439,7 +2439,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         legacy_flags=("--agent", "--json"),
         exit_contract=(0, 2),
     ),
-    # cmdsurf 0yrtne E-02: the three mutation leaves under `aw oc profile`.
+    # cmdsurf 63zoq-vek90 E-02: the three mutation leaves under `aw oc profile`.
     CommandDeclaration(
         command="oc profile add",
         command_class="mutation",
@@ -2570,7 +2570,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         legacy_flags=("--agent", "--json"),
         exit_contract=(0, 2),
     ),
-    # cliverbs Order 01 (m7jcis) E-03: host-neutral top-level `aw profile` leaves.
+    # cliverbs Order 01 (38xan-quv61) E-03: host-neutral top-level `aw profile` leaves.
     CommandDeclaration(
         command="profile list",
         command_class="read",
@@ -2669,7 +2669,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         legacy_flags=("--agent", "--json"),
         exit_contract=(0, 2),
     ),
-    # runexitvocab u28vqb E-02: `exit_contract=(0, 1, 2, 3)`. Shares the identical driver structure,
+    # runexitvocab 22gog-zav72 E-02: `exit_contract=(0, 1, 2, 3)`. Shares the identical driver structure,
     # `run_queue` -> `runner_shared.run_exit_code` -> `run_evidence.aggregate_run_exit` call chain,
     # and `run_evidence.AGGREGATE_NEEDS_INPUT` exit 3 reachability as `oc runipd` (see comments above).
     CommandDeclaration(
@@ -2773,8 +2773,8 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         legacy_flags=(),
         exit_contract=(0, 1, 2),
     ),
-    # upgrehearse Order 01 (8ud1is): top-level `aw upgrade-test` graduated from tools/aw_upgrade_test.py.
-    # NOTE on the BARE `aw upgrade-test` (7pnneh / lbbo9s): it is deliberately NOT declared.
+    # upgrehearse Order 01 (22suz-xoz33): top-level `aw upgrade-test` graduated from tools/aw_upgrade_test.py.
+    # NOTE on the BARE `aw upgrade-test` (64moy-tob30 / 69xes-kep69): it is deliberately NOT declared.
     # `COMMAND_INVENTORY` declares LEAVES, and `discover_parser_leaves` only reports parsers with no
     # subparsers, so a family ROOT is never a leaf. The bare root is bare-invokable and emits a schema-valid
     # `cannot-run` record through `_show_family_help` on the agent path, while its contract is carried by its
@@ -2925,7 +2925,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         empty_error_renderer="renderer_boundary",
         legacy_flags=(),
     ),
-    # lanegc Order 01 (45z93e) E-03, E-04, E-05: worker and review sweep lane inspection and pruning.
+    # lanegc Order 01 (26qih-quy95) E-03, E-04, E-05: worker and review sweep lane inspection and pruning.
     CommandDeclaration(
         command="lanes list",
         command_class="read",
@@ -2946,7 +2946,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         legacy_flags=(),
         exit_contract=(0, 1, 2),
     ),
-    # aw notify command family (Order 11 mrlblc)
+    # aw notify command family (Order 11 34cun-fux65)
     CommandDeclaration(
         command="notify status",
         command_class="read",

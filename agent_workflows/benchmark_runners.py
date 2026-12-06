@@ -1,6 +1,6 @@
 """Runner contracts, live runner adapters, and offline doubles for the benchmark harness.
 
-awoptimize Order 13 (`9ihhzr`) E-01.
+awoptimize Order 13 (`94xef-joc65`) E-01.
 
 This module implements:
   1. The live runner ADAPTERS for:

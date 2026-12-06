@@ -11,7 +11,7 @@ NO parent-session stdout event, so the parent's stdout goes silent for the entir
 lifetime while real work is happening. At the default 600s timeout the driver then KILLS a
 turn that was progressing.
 
-Measured on a real driver turn (run ``02-plqjt7-attempt-1``, opencode 1.18.25): 570 stdout
+Measured on a real driver turn (run ``02-12qof-dog93-attempt-1``, opencode 1.18.25): 570 stdout
 events with a largest stdout silence of 246.5s, while opencode's own log showed the
 subagent session advancing throughout. Scale that gap past the timeout and a healthy turn
 dies.
@@ -59,7 +59,7 @@ Housekeeping is EXCLUDED ON PURPOSE: ``evaluated``, ``asking``, ``llm runtime se
 ``tracking``, ``resolved path``, ``touching file``, and everything else.
 
 This is not tidiness, it is the true-hang guarantee. A permission-deadlocked opencode
-process (see backlog ``qyaime``: a worktree-isolated ``--auto`` turn blocking forever on an
+process (see backlog ``82zaf-nom32``: a worktree-isolated ``--auto`` turn blocking forever on an
 unanswerable ``external_directory`` prompt) KEEPS EMITTING those housekeeping lines while
 making no progress. Measured in a 3MB log slice: ``evaluated`` 4174, ``tracking`` 2567,
 ``llm runtime selected`` 1290, ``resolved path`` 1087, ``asking`` 97. Counting any line for
@@ -690,7 +690,7 @@ class AgyTranscriptProgressObserver:
 
 
 class SuiteHeartbeatObserver:
-    """Best-effort progress observer for the test-suite heartbeat file (IPD xvm6no E-04).
+    """Best-effort progress observer for the test-suite heartbeat file (IPD 53sag-mew62 E-04).
 
     Observes the machine-wide heartbeat file for (run_id, id6).
     poll() returns True when the heartbeat file's mtime has advanced since the last poll.

@@ -3,11 +3,11 @@
 All tracked test fixtures for the 8 governed record types are built through
 ``RecordBuilder`` rather than inline header strings. Every write goes through
 ``artifact_meta.create`` / ``artifact_meta.append`` (and ``artifact_meta.render_review_mirror``
-plus subject-log ``op: "review"`` events for ``review`` per spec ``4sd62s`` Section 4.1a),
+plus subject-log ``op: "review"`` events for ``review`` per spec ``45xew-rij49`` Section 4.1a),
 validates fields, status values, IDs, and placement rules before writing, uses deterministic
 dates (``DEFAULT_WHEN = "2026-08-24"``), and enforces ``RECORD_FORMAT == "log"``.
 
-Contract for ``text_only`` and ``raw_fields`` (IPD ``89mtbl`` F-02):
+Contract for ``text_only`` and ``raw_fields`` (IPD ``85zam-nus69`` F-02):
 - ``text_only=True`` returns the rendered in-file text from
   ``artifact_meta.create(..., dry_run=True)["text"]`` (in-file mirror, managed banner,
   and Markdown body) without touching the repository; intended for in-memory readers
@@ -20,7 +20,7 @@ Contract for ``text_only`` and ``raw_fields`` (IPD ``89mtbl`` F-02):
   on disk, handles ``Concern``/``Scope`` body sections on IPDs, and patches event 1 in
   ``meta/<id6>.jsonl``; in ``text_only=True`` mode it mutates the in-file mirror/body text.
 
-Golden baseline provenance (``j6o96i`` E-13 / V-16, regenerated for log format in ``89mtbl``):
+Golden baseline provenance (``87jur-xix51`` E-13 / V-16, regenerated for log format in ``85zam-nus69``):
 ``tests/fixtures/record_builder/ready_plan_text_golden.json`` stores 64 distinct
 ``tests.support.ready_plan_text`` parameter sets checked byte-for-byte.
 """
@@ -704,7 +704,7 @@ def _render_review_body_log_format(
     rounds: Sequence[_review_findings.Round],
     review_ref: str | None = None,
 ) -> str:
-    """Render a spec ``4sd62s`` Section 4.1a review file (YAML mirror + banner + rounds)."""
+    """Render a spec ``45xew-rij49`` Section 4.1a review file (YAML mirror + banner + rounds)."""
     mirror = _meta.render_review_mirror(subject_id, subject_type, review_ref=review_ref)
     lines: list[str] = [
         f"# Review findings: {subject_type} {subject_id}",
@@ -1601,7 +1601,7 @@ class RecordBuilder:
         review_depth: str | None = None,
         text_only: bool = False,
     ) -> Path | str:
-        """Build a spec ``4sd62s`` Section 4.1a review findings fixture.
+        """Build a spec ``45xew-rij49`` Section 4.1a review findings fixture.
 
         Reviews have no ``meta/<id6>.jsonl`` log of their own. This writes the
         ``.review.md`` file with ``artifact_meta.render_review_mirror`` plus round

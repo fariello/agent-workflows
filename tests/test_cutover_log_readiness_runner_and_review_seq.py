@@ -1,4 +1,4 @@
-"""Core behavioral tests for log-aware coverage_record, readiness, runner helpers, and review-sequence evaluators (q6fiws)."""
+"""Core behavioral tests for log-aware coverage_record, readiness, runner helpers, and review-sequence evaluators (55jif-tuz28)."""
 
 from __future__ import annotations
 

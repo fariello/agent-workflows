@@ -1,4 +1,4 @@
-"""Behavioral tests and live guard for AGENTS.md managed section records (IPD l5t4vx).
+"""Behavioral tests and live guard for AGENTS.md managed section records (IPD 54piq-quv20).
 
 Verifies:
 (a) Live guard: managed section records in .aw/system/managed-sections.json for this repo's

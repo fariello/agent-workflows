@@ -1,4 +1,4 @@
-"""Tests for aw find reading records once (IPD qfpnrm)."""
+"""Tests for aw find reading records once (IPD 62qup-paq20)."""
 
 from __future__ import annotations
 
@@ -390,7 +390,7 @@ def test_d_status_disagreement_record_matches_and_preserves_plans_index_status(
     assert len(lines) == 1
     assert "pln005" in lines[0]
 
-    # 2. D-1 (kyl3m4 / ffceq0): plans_index returns the canonical normalized status from artifact_meta.query
+    # 2. D-1 (77rat-mas57 / 33reh-nuq85): plans_index returns the canonical normalized status from artifact_meta.query
     entries, _ = pi.scan_plans(plans_dir)
     target = [e for e in entries if e.plan_id == "pln005"][0]
     assert target.status == "draft"

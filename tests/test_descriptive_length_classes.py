@@ -1,4 +1,4 @@
-"""Tests for descriptive field length classes: one-line and prose (IPD pl1lbb).
+"""Tests for descriptive field length classes: one-line and prose (IPD 29wej-hij32).
 
 Validates the separation of Section 8.8 output-safety bounds into two distinct classes:
 - One-line descriptive bound (MAX_DESCRIPTIVE_LEN = 300)

@@ -75,7 +75,7 @@ class AgyRunipdCliTests(unittest.TestCase):
         self.assertIn("runipd", out + err)
 
 
-# --- driverfin-01 (p7peqf): agy driver self-finalize (aw ipd begin before + aw ipd finalize after) ---
+# --- driverfin-01 (66daj-moq38): agy driver self-finalize (aw ipd begin before + aw ipd finalize after) ---
 
 
 def _write_conforming_plan(
@@ -184,7 +184,7 @@ class AgySelfFinalizeTests(unittest.TestCase):
         # DECLARE the coordinator role rather than inheriting it: this test drives the
         # lifecycle verbs, which read the ambient environment, so a runner-launched suite
         # would otherwise hand it `AW_EXECUTION_ROLE=worker` and it would measure the
-        # `AW-LIFECYCLE-ROLE-001` refusal instead of the behavior it asserts (plan `e4lkv5`).
+        # `AW-LIFECYCLE-ROLE-001` refusal instead of the behavior it asserts (plan `65ken-jov71`).
         support.declare_execution_role(self)
 
     def test_driver_actor_is_parenthesis_free(self):
@@ -286,7 +286,7 @@ class AgySelfFinalizeTests(unittest.TestCase):
                 "model": "opus",
                 "self_finalize": self_finalize,
                 "no_verify": True,
-                # p7peqf wiring parity tests run in the MAIN tree; driverfin-02 isolation is covered
+                # 66daj-moq38 wiring parity tests run in the MAIN tree; driverfin-02 isolation is covered
                 # by AgyWorktreeIsolationTests below.
                 "isolate_worktree": False,
             },
@@ -342,7 +342,7 @@ class AgySelfFinalizeTests(unittest.TestCase):
                     {
                         "disposition": "executed",
                         "pushed": False,
-                        # defreport (`b7xarm`): a CONFORMING agent now states its defect
+                        # defreport (`33har-xoy25`): a CONFORMING agent now states its defect
                         # report affirmatively. Without it the driver correctly spends its
                         # one same-session re-ask, and this fake would then re-run its own
                         # `git commit` and fail on an already-clean tree.
@@ -409,7 +409,7 @@ class AgySelfFinalizeTests(unittest.TestCase):
                     {
                         "disposition": "executed",
                         "pushed": False,
-                        # defreport (`b7xarm`): a CONFORMING agent now states its defect
+                        # defreport (`33har-xoy25`): a CONFORMING agent now states its defect
                         # report affirmatively. Without it the driver correctly spends its
                         # one same-session re-ask, and this fake would then re-run its own
                         # `git commit` and fail on an already-clean tree.
@@ -523,7 +523,7 @@ class AgySelfFinalizeTests(unittest.TestCase):
             )
 
     def test_execute_item_spec_edits_report_parity_with_oc(self):
-        # specrpt (9npssm) E-06: agy execute_item records spec_edits and reports them identically to oc.
+        # specrpt (56juk-sub85) E-06: agy execute_item records spec_edits and reports them identically to oc.
         with tempfile.TemporaryDirectory() as temp:
             repo = copy_template_repo(Path(temp) / "repo")
             (repo / ".gitignore").write_text(
@@ -598,7 +598,7 @@ class AgySelfFinalizeTests(unittest.TestCase):
 
 
 class AgyWorktreeIsolationTests(unittest.TestCase):
-    """driverfin-02 (emus4n) parity for the agy driver: each execute child runs in its own worktree;
+    """driverfin-02 (66saz-vam85) parity for the agy driver: each execute child runs in its own worktree;
     the main tree stays clean during the turn; a verified child integrates back to main via the
     REUSED gate; a non-passing gate defers rather than faking executed."""
 
@@ -606,7 +606,7 @@ class AgyWorktreeIsolationTests(unittest.TestCase):
         # DECLARE the coordinator role rather than inheriting it: this test drives the
         # lifecycle verbs, which read the ambient environment, so a runner-launched suite
         # would otherwise hand it `AW_EXECUTION_ROLE=worker` and it would measure the
-        # `AW-LIFECYCLE-ROLE-001` refusal instead of the behavior it asserts (plan `e4lkv5`).
+        # `AW-LIFECYCLE-ROLE-001` refusal instead of the behavior it asserts (plan `65ken-jov71`).
         support.declare_execution_role(self)
 
     def _state_and_item(self, repo, plan):
@@ -674,7 +674,7 @@ class AgyWorktreeIsolationTests(unittest.TestCase):
                     {
                         "disposition": "executed",
                         "pushed": False,
-                        # defreport (`b7xarm`): a CONFORMING agent now states its defect
+                        # defreport (`33har-xoy25`): a CONFORMING agent now states its defect
                         # report affirmatively. Without it the driver correctly spends its
                         # one same-session re-ask, and this fake would then re-run its own
                         # `git commit` and fail on an already-clean tree.
@@ -746,7 +746,7 @@ class AgyWorktreeIsolationTests(unittest.TestCase):
                         {
                             "disposition": "executed",
                             "pushed": False,
-                            # defreport (`b7xarm`): a CONFORMING agent now states its defect
+                            # defreport (`33har-xoy25`): a CONFORMING agent now states its defect
                             # report affirmatively. Without it the driver correctly spends its
                             # one same-session re-ask, and this fake would then re-run its own
                             # `git commit` and fail on an already-clean tree.
@@ -763,7 +763,7 @@ class AgyWorktreeIsolationTests(unittest.TestCase):
             self.assertEqual(observed["main_status"].strip(), "")
             self.assertEqual(observed["work_dir"], observed["wt_expected"])
             self.assertEqual(observed["wt_branch"], "aw/lane/agy001")
-            # The receipt ANCHORS on the main checkout (dh0uno). See the oc twin for the full
+            # The receipt ANCHORS on the main checkout (25gej-zok13). See the oc twin for the full
             # rationale: the previous `assertTrue(...is_file())` passed for the wrong reason, because
             # finalize runs with the LANE as its repo and so consumed the lane's FORKED receipt,
             # orphaning this one. With one receipt, a clean finalize consumes it, so absence is the
@@ -830,7 +830,7 @@ class AgyWorktreeIsolationTests(unittest.TestCase):
 
     def test_non_passing_gate_defers_not_faked_executed(self):
         # V-02 (agy, non-passing): combined-red -> NOT integrated, recorded, worktree preserved.
-        # driverfin-03 (7kbtkw) E-02 refines the recorded state to the dedicated `merge-conflict`.
+        # driverfin-03 (82nuk-gez99) E-02 refines the recorded state to the dedicated `merge-conflict`.
         with tempfile.TemporaryDirectory() as temp:
             repo = Path(temp) / "repo"
             plan = _init_repo_with_conforming_plan(repo, "agy001")
@@ -865,14 +865,14 @@ class AgyWorktreeIsolationTests(unittest.TestCase):
 
 
 class AgyFailClosedIntegrationGuardTests(unittest.TestCase):
-    """driverfin-03 (7kbtkw) parity for the agy driver: fail-closed dirty-tree guard (E-01) +
+    """driverfin-03 (82nuk-gez99) parity for the agy driver: fail-closed dirty-tree guard (E-01) +
     merge-back conflict handling (E-02)."""
 
     def setUp(self) -> None:
         # DECLARE the coordinator role rather than inheriting it: this test drives the
         # lifecycle verbs, which read the ambient environment, so a runner-launched suite
         # would otherwise hand it `AW_EXECUTION_ROLE=worker` and it would measure the
-        # `AW-LIFECYCLE-ROLE-001` refusal instead of the behavior it asserts (plan `e4lkv5`).
+        # `AW-LIFECYCLE-ROLE-001` refusal instead of the behavior it asserts (plan `65ken-jov71`).
         support.declare_execution_role(self)
 
     def _state_and_item(self, repo, plan):
@@ -940,7 +940,7 @@ class AgyFailClosedIntegrationGuardTests(unittest.TestCase):
                     {
                         "disposition": "executed",
                         "pushed": False,
-                        # defreport (`b7xarm`): a CONFORMING agent now states its defect
+                        # defreport (`33har-xoy25`): a CONFORMING agent now states its defect
                         # report affirmatively. Without it the driver correctly spends its
                         # one same-session re-ask, and this fake would then re-run its own
                         # `git commit` and fail on an already-clean tree.
@@ -988,7 +988,7 @@ class AgyFailClosedIntegrationGuardTests(unittest.TestCase):
                     {
                         "disposition": "executed",
                         "pushed": False,
-                        # defreport (`b7xarm`): a CONFORMING agent now states its defect
+                        # defreport (`33har-xoy25`): a CONFORMING agent now states its defect
                         # report affirmatively. Without it the driver correctly spends its
                         # one same-session re-ask, and this fake would then re-run its own
                         # `git commit` and fail on an already-clean tree.
@@ -1004,7 +1004,7 @@ class AgyFailClosedIntegrationGuardTests(unittest.TestCase):
     def _fake_agent_renames_in_worktree(self, run_dir, repo, *, orig, dest, dirty):
         """An agent whose lane RENAMES a tracked file, then dirties the rename ORIGIN in main.
 
-        dirtygates-02 (`metc8b`), agy twin. `changed_files` comes from `git diff --name-only`, which
+        dirtygates-02 (`27pag-siq85`), agy twin. `changed_files` comes from `git diff --name-only`, which
         applies rename detection and reports only ``dest``, so dirt on ``orig`` PASSES the pre-merge
         `dirty_tree_overlap` guard while the merge must still delete ``orig`` and git refuses to start.
         """
@@ -1060,12 +1060,12 @@ class AgyFailClosedIntegrationGuardTests(unittest.TestCase):
     def test_a_real_git_local_changes_refusal_is_DEFERRED_not_recorded_merge_conflict(
         self,
     ):
-        """dirtygates-02 (`metc8b`) E-02, end-to-end on the agy host (the thinner suite).
+        """dirtygates-02 (`27pag-siq85`) E-02, end-to-end on the agy host (the thinner suite).
 
         Both hosts branch on `kind`, so proving this on one only would leave the other free to drift.
         Here the PRE-MERGE guard PASSES and the refusal comes from git itself; the recorded kind must
         be the deferrable `integration-blocked`, not the terminal `merge-conflict` that stranded lanes
-        `bzz5e6` and `f6idxs` on 2026-09-13.
+        `50muk-wav49` and `89duq-jac70` on 2026-09-13.
         """
         with tempfile.TemporaryDirectory() as temp:
             repo = Path(temp) / "repo"
@@ -1083,7 +1083,7 @@ class AgyFailClosedIntegrationGuardTests(unittest.TestCase):
             ).stdout.strip()
             dirty = body + "un-owned local edit\n"
 
-            # mergedirty-01 (`fujm0y`), agy twin of the oc note: the write set is forced UNKNOWN (the
+            # mergedirty-01 (`41yob-jav30`), agy twin of the oc note: the write set is forced UNKNOWN (the
             # shipped older-git fallback) so this case still reaches GIT's OWN refusal and keeps
             # testing the structural discriminator. With the widened pre-merge guard active it would
             # refuse EARLIER, yielding the same kind without ever attempting a merge, so the "Your
@@ -1163,7 +1163,7 @@ class AgyFailClosedIntegrationGuardTests(unittest.TestCase):
             ):
                 agy_runipd.execute_item(run_dir, state, item, recovery=False)
 
-            # integpath-03 (`51vw4y`): the REFUSAL is unchanged and every fail-closed assertion below
+            # integpath-03 (`23cok-mih99`): the REFUSAL is unchanged and every fail-closed assertion below
             # is kept; only the DISPOSITION after it moved, from terminal `integration-blocked` on the
             # first refusal to the NON-TERMINAL `integration-deferred`, so the transient condition no
             # longer permanently strands verified work. Kept symmetric with the oc twin (CID-3).
@@ -1240,7 +1240,7 @@ class AgyFailClosedIntegrationGuardTests(unittest.TestCase):
             self.assertIn("ipd-merge-conflict", events)
 
     def test_the_MEASURED_INCIDENT_is_now_SURVIVED_defer_then_integrate(self):
-        """integpath-03 (`51vw4y`) E-07: the incident's shape, survived on the AGY host.
+        """integpath-03 (`23cok-mih99`) E-07: the incident's shape, survived on the AGY host.
 
         ASSERTED HERE INDEPENDENTLY RATHER THAN INFERRED FROM THE OC RESULT, which the plan requires
         explicitly: the two runner suites are asymmetric (the agy side has far fewer tests and several
@@ -1398,7 +1398,7 @@ class AgyFailClosedIntegrationGuardTests(unittest.TestCase):
     def test_deferred_reattempt_backlog_close_reaches_coordinator_worktree_performer(
         self,
     ):
-        """reattclose-01 (`pjuoyj`) E-08: agy host's deferred re-attempt reaches the coordinator worktree performer."""
+        """reattclose-01 (`61beh-xoj48`) E-08: agy host's deferred re-attempt reaches the coordinator worktree performer."""
         from agent_workflows import orchestrate_isolation
 
         with tempfile.TemporaryDirectory() as temp:
@@ -1523,7 +1523,7 @@ class AgyFailClosedIntegrationGuardTests(unittest.TestCase):
 
 
 class AgyFullAutoApprovalTests(unittest.TestCase):
-    """fullauto 97df1z E-03: the agy driver's `--full-auto` gate, which was broken in the SAME way.
+    """fullauto 62haf-ser76 E-03: the agy driver's `--full-auto` gate, which was broken in the SAME way.
 
     Parity with `test_oc_runipd`'s auto-approve tests. The bug existed in BOTH drivers (the agy copy
     of the predicate had even lost its docstrings), so a fix proven only on oc would have left
@@ -1575,10 +1575,10 @@ class AgyFullAutoApprovalTests(unittest.TestCase):
 
 
 # --------------------------------------------------------------------------------------------------
-# revsweep 76gsmv: the agy half of the selector documentation, the `aw agy review` alias, `--action`
+# revsweep 91kat-jer88: the agy half of the selector documentation, the `aw agy review` alias, `--action`
 # legality, and the empty sweep's exit code. PARITY IS THE POINT: the plan's F-7 measured the two
 # runners' sweep predicates as verbatim duplicates, so a change proven only on oc would leave this
-# host behind, which is exactly how `aw agy run --full-auto` was once shipped broken (fullauto 97df1z).
+# host behind, which is exactly how `aw agy run --full-auto` was once shipped broken (fullauto 62haf-ser76).
 # --------------------------------------------------------------------------------------------------
 
 
@@ -1620,17 +1620,25 @@ class AgyReviewAliasTests(unittest.TestCase):
 
         with mock.patch.object(agy_runipd, "main", fake_main_tail):
             rc, _out, _err = _run_cli(
-                ["agy", "review", "5ahblp", "--repo", "/tmp/x", "--session", "s1"]
+                ["agy", "review", "76fow-gej87", "--repo", "/tmp/x", "--session", "s1"]
             )
         self.assertEqual(rc, 0)
         self.assertEqual(
             captured_tail["argv"],
-            ["5ahblp", "--repo", "/tmp/x", "--session", "s1", "--action", "review"],
+            [
+                "76fow-gej87",
+                "--repo",
+                "/tmp/x",
+                "--session",
+                "s1",
+                "--action",
+                "review",
+            ],
         )
 
 
 class AgyIntegrateVerbTests(unittest.TestCase):
-    """integpath-04 (`rl67b0`) E-02/E-05, agy half: the verb exists HERE too, at BOTH spellings.
+    """integpath-04 (`44wux-qiz50`) E-02/E-05, agy half: the verb exists HERE too, at BOTH spellings.
 
     The DECISION cases live once, in `tests/test_runner_shared.py::ReintegrationVerbTests`, because
     `runner_shared.reintegrate_lane` is the single implementation. What must be proven per host is what
@@ -1648,10 +1656,10 @@ class AgyIntegrateVerbTests(unittest.TestCase):
                     return 0
 
                 with mock.patch.object(agy_runipd, "main", fake_main):
-                    rc, out, err = _run_cli([group, "integrate", "mm6wuz"])
+                    rc, out, err = _run_cli([group, "integrate", "78jim-foc28"])
                 self.assertEqual(rc, 0, out + err)
                 self.assertNotIn("invalid choice", out + err)
-                self.assertEqual(captured["argv"], ["integrate", "mm6wuz"])
+                self.assertEqual(captured["argv"], ["integrate", "78jim-foc28"])
 
     def test_the_verbatim_tail_reaches_the_driver(self):
         captured = {}
@@ -1662,12 +1670,20 @@ class AgyIntegrateVerbTests(unittest.TestCase):
 
         with mock.patch.object(agy_runipd, "main", fake_main):
             rc, _out, _err = _run_cli(
-                ["agy", "integrate", "mm6wuz", "--repo", "/tmp/x", "--run-id", "r1"]
+                [
+                    "agy",
+                    "integrate",
+                    "78jim-foc28",
+                    "--repo",
+                    "/tmp/x",
+                    "--run-id",
+                    "r1",
+                ]
             )
         self.assertEqual(rc, 0)
         self.assertEqual(
             captured["argv"],
-            ["integrate", "mm6wuz", "--repo", "/tmp/x", "--run-id", "r1"],
+            ["integrate", "78jim-foc28", "--repo", "/tmp/x", "--run-id", "r1"],
         )
 
     def test_the_driver_subcommand_help_states_the_no_turn_and_suite_costs(self):
@@ -1745,7 +1761,7 @@ class AgyIntegrateVerbTests(unittest.TestCase):
             self.assertNotIn("aw oc run", subject)
 
     def test_integrate_exit_contract_and_stream_routing_on_refusal_and_success(self):
-        """PIN THE EXIT CONTRACT AND STREAM ROUTING (baskrx `9oj6t2` E-04).
+        """PIN THE EXIT CONTRACT AND STREAM ROUTING (58hop-deg64 `11cow-wac11` E-04).
 
         Asserted through the real `agy_runipd.main(["integrate", ...])` on both refusal and success:
           * refusal: rc != 0 (specifically 1), stdout empty, stderr carries the refusal sentence.
@@ -1787,7 +1803,7 @@ class AgyIntegrateVerbTests(unittest.TestCase):
 
 
 class AgyResumeIntegratesInsteadOfDispatchingTests(unittest.TestCase):
-    """integpath-04 (`rl67b0`) E-03/E-06, agy half: THE TWO ABSENCES on this host's real `run_queue`."""
+    """integpath-04 (`44wux-qiz50`) E-03/E-06, agy half: THE TWO ABSENCES on this host's real `run_queue`."""
 
     def _run(self, repo: Path, state: dict, *, retry_incomplete: bool):
         from tests.test_runner_shared import _passing_suite, _write_run_state
@@ -1986,7 +2002,7 @@ class AgyEmptyReviewSweepTests(unittest.TestCase):
 
 
 class AgyVerbosityFlagTests(unittest.TestCase):
-    """streamfmt (mm6wuz) E-06/V-06: `-v` parses IDENTICALLY to the oc driver.
+    """streamfmt (78jim-foc28) E-06/V-06: `-v` parses IDENTICALLY to the oc driver.
 
     The property under test is PARITY, so every case here mirrors
     `tests/test_oc_runipd_cli.py::VerbosityFlagTests`. A leading `-v` used to be swallowed by the
@@ -2505,7 +2521,7 @@ class AgyVerbosityFlagTests(unittest.TestCase):
 
 
 class AgyDependencyPathsAreSharedTests(unittest.TestCase):
-    """depreview 03ie04 E-03/E-06: THIS HOST's two dependency paths must be the shared ones.
+    """depreview 79boq-raf31 E-03/E-06: THIS HOST's two dependency paths must be the shared ones.
 
     WHY THIS LIVES IN THE AGY SUITE and is not merely a line in the cross-driver test: agy is the host
     whose fix was missed. Its DISPATCH path calls the re-exported ``dependency_status`` (whose body
@@ -2742,7 +2758,7 @@ class AgyTelemetryWiringTests(unittest.TestCase):
 
 
 class ToolIdentityFailsItemTests(unittest.TestCase):
-    """Regression test for tool identity item failure (s2tn4q / 03y5g6)."""
+    """Regression test for tool identity item failure (56sez-hen74 / 20cab-ger68)."""
 
     def test_tool_identity_fails_only_the_item(self):
         """Mismatched child tool identity fails only the offending item and allows independent items to run."""
@@ -2815,7 +2831,7 @@ class ToolIdentityFailsItemTests(unittest.TestCase):
 
 
 class AgyPerArtifactDispositionLineTests(unittest.TestCase):
-    """runnoop Order 02 (`m85gxh`) E-03, the AGY HALF: the same block, from the same object.
+    """runnoop Order 02 (`16kep-yed59`) E-03, the AGY HALF: the same block, from the same object.
 
     A CHILD MUST LAND IN BOTH RUNNERS OR IN NEITHER (the orchestrator's hard constraint), and a
     one-sided guard is how `render_stream` was extracted and then re-forked in the other driver with

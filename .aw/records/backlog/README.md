@@ -1,10 +1,10 @@
 # .aw/records/backlog/
 
-The attention-visible BACKLOG TIER (spec `20260813-ngidsa-01`). A lightweight, tracked place for
+The attention-visible BACKLOG TIER (spec `20260813-85bef-zey38-01`). A lightweight, tracked place for
 COMMITTED and candidate work, so `aw attention` (which feeds `/whatnext`) is not silently blind to
 work that used to live only in the free-prose `TODO.md`.
 
-SETID LENGTH IS BOUNDED (catalog invariant I-17, spec `2lcqno` N8). A setid of 14 characters or
+SETID LENGTH IS BOUNDED (catalog invariant I-17, spec `53kus-woy60` N8). A setid of 14 characters or
 fewer is strongly preferred, a setid over 14 characters is a WARNING, and a setid over 24 characters
 is REFUSED: the `--set`-taking verbs (`aw ipd scaffold`, `aw backlog new`, `aw research new`,
 `aw group`) reject an over-length value, and `aw check` reports `check.setid-length-warn` /
@@ -41,7 +41,7 @@ explicit de-gate.
 ## Item format and metadata log
 
 All `aw`-owned metadata and event history for a backlog item live in its tracked, append-only JSONL
-event log at `.aw/records/meta/<id6>.jsonl` (spec `4sd62s` 4.1-4.2). Inspect current fields and full
+event log at `.aw/records/meta/<id6>.jsonl` (spec `45xew-rij49` 4.1-4.2). Inspect current fields and full
 history with `aw show <id6>` and `aw show <id6> --history` (never hand-edit the log or the
 front-matter mirror).
 
@@ -103,14 +103,14 @@ It is named `close_evidence` rather than `gate_evidence` because the `gate_*` fi
 `gate_ref`, and `gate_summary`) belong to the `blocked` state and are cleared when an item leaves
 `blocked`.
 
-### Citing maintainer rulings (answer to backlog `0szu1p`)
+### Citing maintainer rulings (answer to backlog `37pax-yod28`)
 
 A maintainer ruling is cited by passing `--gate-kind decision --gate-ref D<n>` (or additive-suffixed
 `D<n>[a-z]*`, for example `D22b`) pointing to an existing heading in `DECISIONS.md`. The ref is both
 shape-validated (`attention_contract.validate_gate_ref`) and resolved against actual headings
 (`check.decision-ref-dangling` in `check_engine`).
 
-Backlog `0szu1p` asked how maintainer rulings should be tracked and offered three options, each
+Backlog `37pax-yod28` asked how maintainer rulings should be tracked and offered three options, each
 evaluated and decided as follows:
 
 - Option (a) (a new `decisions/` records tree with its own lifecycle, checker, CLI surface, and

@@ -1,4 +1,4 @@
-"""Tests for specs --date containment, validation, and non-regressions (IPD ribg85).
+"""Tests for specs --date containment, validation, and non-regressions (IPD 33coy-xiy45).
 
 Covers:
 - E-01 / V-01: --date format and calendar validation (refuses ../ traversal, 9999-99-99, notadate, 2026-9-9).
@@ -30,7 +30,7 @@ from tests.record_builder import RecordBuilder
 class _ContainmentRepoTestCase(unittest.TestCase):
     """Base fixture for date containment tests with bounded nesting depth.
 
-    SAFETY REQUIREMENT (IPD ribg85 E-03, F-03, F-12):
+    SAFETY REQUIREMENT (IPD 33coy-xiy45 E-03, F-03, F-12):
     The fixture is nested several directories deep inside self.tmp_base:
         <tmp_base>/nest1/nest2/nest3/repo
     whose records directory is:
@@ -271,7 +271,7 @@ class TestFabricatedDatesAndNonRegressions(_ContainmentRepoTestCase):
 
         This half of the defect is about record identity rather than path safety:
         a fabricated filename date silently stamps invalid dates into the filename,
-        - Date: bullet, and history record, as previously occurred in repository history (tf4jz5).
+        - Date: bullet, and history record, as previously occurred in repository history (24bug-tuy54).
         """
         rc, out, err = self._run(
             [

@@ -1,7 +1,7 @@
 """Tests for awdoctorfix Order 01: the attention board's priority + release-blocker columns + legend.
 render_board is pure over a list of Items, so these build Items in code (no disk fixture).
 
-Restored under backlog 1n4qco, findings wo21z5, from revision 19313eed^.
+Restored under backlog 75kag-cum60, findings 30kar-dus97, from revision 19313eed^.
 Adapted test_schema_version_and_json_keys (E-02) to assert JSON payload contract instead of pinning a constant.
 """
 
@@ -118,7 +118,7 @@ class AttentionPriorityBlockerTests(unittest.TestCase):
 
 
 class PlanReleaseBlockerSurfacingTests(unittest.TestCase):
-    """IPD 7mw7m5 E-02: a plan carrying Blocks-Release surfaces in the release-blocker set AND its
+    """IPD 98koc-jeh15 E-02: a plan carrying Blocks-Release surfaces in the release-blocker set AND its
     Item.blocks_release is populated by the plans reader (display parity with specs/backlog)."""
 
     def test_plans_reader_populates_blocks_release_and_surfaces(self):
@@ -303,11 +303,11 @@ class GateRefRenderingTests(unittest.TestCase):
             for i in range(n)
         ]
 
-    _DEEP = ".aw/records/plans/pending/20260903-runflags-01-uyeko5-wire-the-spec.ipd.md"
+    _DEEP = ".aw/records/plans/pending/20260903-runflags-01-59reh-rip26-wire-the-spec.ipd.md"
 
     def test_deep_path_ref_is_compacted_by_default(self):
         out = self._colored(self._gated(self._DEEP))
-        self.assertIn("[gate artifact: 20260903-runflags-01-uyeko5]", out)
+        self.assertIn("[gate artifact: 20260903-runflags-01-59reh-rip26]", out)
         self.assertNotIn(
             self._DEEP, out, "the raw deep path must not appear by default"
         )
@@ -347,7 +347,7 @@ class GateRefRenderingTests(unittest.TestCase):
         items = self._gated("TODO.md") + self._gated(self._DEEP)
         out = self._colored(items)
         self.assertIn("[gate artifact: TODO.md]", out)
-        self.assertIn("[gate artifact: 20260903-runflags-01-uyeko5]", out)
+        self.assertIn("[gate artifact: 20260903-runflags-01-59reh-rip26]", out)
 
     def test_mixed_gated_and_ungated_group_is_not_folded(self):
         # Hoisting into a header covering ungated rows would attribute a gate to items lacking one.
@@ -401,7 +401,7 @@ class QuestionCountJsonTests(unittest.TestCase):
 
 
 class SharedGateRefTests(unittest.TestCase):
-    _DEEP = ".aw/records/plans/pending/20260903-runflags-01-uyeko5-wire-the-spec.ipd.md"
+    _DEEP = ".aw/records/plans/pending/20260903-runflags-01-59reh-rip26-wire-the-spec.ipd.md"
 
     def _gated(self, ref, *, n=1, kind="artifact", start=0):
         return [
@@ -449,10 +449,10 @@ class SharedGateRefTests(unittest.TestCase):
             attention._shared_gate_ref([], long=False),
             "",
         )
-        # two items gated by the deep path return "20260903-runflags-01-uyeko5" with long=False
+        # two items gated by the deep path return "20260903-runflags-01-59reh-rip26" with long=False
         self.assertEqual(
             attention._shared_gate_ref(self._gated(self._DEEP, n=2), long=False),
-            "20260903-runflags-01-uyeko5",
+            "20260903-runflags-01-59reh-rip26",
         )
         # and the full path with long=True
         self.assertEqual(
@@ -490,7 +490,7 @@ class SharedGateRefTests(unittest.TestCase):
         lines_distinct = out_distinct.splitlines()
         self.assertFalse(any(line.startswith("all ") for line in lines_distinct))
         self.assertIn("[gate artifact: TODO.md]", out_distinct)
-        self.assertIn("[gate artifact: 20260903-runflags-01-uyeko5]", out_distinct)
+        self.assertIn("[gate artifact: 20260903-runflags-01-59reh-rip26]", out_distinct)
 
 
 if __name__ == "__main__":

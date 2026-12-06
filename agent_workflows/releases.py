@@ -2,7 +2,7 @@
 under `.aw/records/releases/` naming a planned release + its status; items gate it via `Blocks-Release`
 (awrelease Order 02). This module creates + validates release records. Pure (returns paths/Drift).
 
-IPD w0ln4q added the `aw releases` OWNER VERB layer on top of that core: the `ReleaseRecord` reader
+IPD 31sem-gud71 added the `aw releases` OWNER VERB layer on top of that core: the `ReleaseRecord` reader
 (`list_releases`/`get_release`), the blocker query (`get_release_blockers`, which DELEGATES to
 `attention.release_blockers` rather than re-walking `- Blocks-Release:` a second time), and the three
 command runners (`run_list`/`run_show`/`run_new`). There is deliberately NO `run_check`: `aw check
@@ -56,7 +56,7 @@ def _single_token(value: Any) -> Optional[str]:
 
 
 def _read_release_fields(text: str) -> _ReleaseFields:
-    """Read a release record's metadata through `artifact_meta.read_text` (metastore `kmf6w4`).
+    """Read a release record's metadata through `artifact_meta.read_text` (metastore `46fob-kek31`).
 
     Id must be an id6; Status and Version must be one token, case preserved, so a bad status is
     still reported as written. A release's Summary lives either as a `- Summary:` bullet or as a
@@ -216,7 +216,7 @@ def _read_release_state(
 ) -> Tuple[Any, Optional[List[Dict[str, Any]]], Optional[str]]:
     """Load a release record's ``(state, events, log_error)`` from its companion log if present.
 
-    Lets ``MetadataSchemaError`` propagate untouched (spec 4sd62s AC-11) and returns
+    Lets ``MetadataSchemaError`` propagate untouched (spec 45xew-rij49 AC-11) and returns
     ``(None, None, <error>)`` on corrupt-log ``ValueError`` so validators fail closed.
     Returns ``(None, None, None)`` when no companion ``meta/<id6>.jsonl`` exists.
     """
@@ -465,7 +465,7 @@ def plan_release(
 ) -> Tuple[Path, str]:
     """Compute (path, text) for a NEW conformant release record WITHOUT touching the filesystem.
 
-    Factored out of `create_release` (IPD w0ln4q E-02) so `aw releases new` can PREVIEW the exact
+    Factored out of `create_release` (IPD 31sem-gud71 E-02) so `aw releases new` can PREVIEW the exact
     bytes it would write without a second renderer that could drift from the real one. `create_release`
     is this function plus the write, so the previewed text is by construction the written text."""
     return _create_release_via_meta(
@@ -731,7 +731,7 @@ def load_active_release(repo_root: Path) -> Optional[ActiveRelease]:
 
 
 # ======================================================================================
-# IPD w0ln4q E-01: release query / listing primitives backing the `aw releases` owner verb.
+# IPD 31sem-gud71 E-01: release query / listing primitives backing the `aw releases` owner verb.
 #
 # These are READERS over the same `.release.md` files `create_release` writes and `resolve_release`
 # resolves. They add NO second source of truth: `get_release` delegates the `next` sentinel to
@@ -1003,7 +1003,7 @@ def _declared_blocks_release(repo_root: Path, rel_path: str) -> Optional[str]:
 
 
 # ======================================================================================
-# setidhard Order bwgyum (spec 4w7d6s G3/G5, carried forward by spec 2lcqno Section 2): the
+# setidhard Order 39rez-moq17 (spec 77sin-div76 G3/G5, carried forward by spec 53kus-woy60 Section 2): the
 # `Graduated-To` FORWARD graduation link and its reader.
 #
 # THE FIELD IS MULTI-VALUED, AND THAT IS THE ONE STRUCTURAL DIFFERENCE FROM ITS BACK-LINK TWIN.
@@ -1016,9 +1016,9 @@ def _declared_blocks_release(repo_root: Path, rel_path: str) -> Optional[str]:
 # cannot span the space and the `$` anchor then fails, so it reports a two-entry field as ABSENT and
 # the file as CLEAN. On the no-space form `first,second` it captures the single junk token
 # `first,second`, which resolves to no Set. `parse_graduated_to` therefore reads the WHOLE value
-# through `artifact_meta.read_text` (metastore `kmf6w4`) and splits it on commas.
+# through `artifact_meta.read_text` (metastore `46fob-kek31`) and splits it on commas.
 #
-# THE ASYMMETRY WITH THE BACK-LINK IS DELIBERATE (spec 4w7d6s G4): the back-link is by id6 because a
+# THE ASYMMETRY WITH THE BACK-LINK IS DELIBERATE (spec 77sin-div76 G4): the back-link is by id6 because a
 # child points at exactly ONE source item; the forward link is by SETID because a source points at the
 # whole generated Set (orchestrator plus children). Do NOT "harmonize" the two onto one shape; making
 # the forward link an id6 would lose the Set.
@@ -1028,7 +1028,7 @@ def _declared_blocks_release(repo_root: Path, rel_path: str) -> Optional[str]:
 def parse_graduated_to(text: str) -> List[str]:
     """Return the `- Graduated-To:` setids as an ORDERED list, or `[]` when the field is absent.
 
-    setidhard Order bwgyum E-01. Splits the whole value on commas and strips surrounding whitespace,
+    setidhard Order 39rez-moq17 E-01. Splits the whole value on commas and strips surrounding whitespace,
     so both `a, b` and `a,b` parse to `['a', 'b']`. ORDER IS PRESERVED as written, because the list is
     a history ("what this source became, in the order it became it") and re-sorting it would destroy
     that reading.
@@ -1064,7 +1064,7 @@ def canonicalize_graduated_to(
 ) -> Tuple[Optional[str], Optional[str]]:
     """Validate + canonicalize a `--graduated-to` flag value. Returns `(canonical, error)`.
 
-    setidhard Order bwgyum E-04: the SETTER-side guard, so a typo is refused at the point it is typed
+    setidhard Order 39rez-moq17 E-04: the SETTER-side guard, so a typo is refused at the point it is typed
     instead of persisted and then reported twice by `aw check` (one clear refusal beats two confusing
     findings). `'-'` passes through as the clear sentinel every sibling primitive accepts. The token
     shape is judged by the EXISTING `plans.is_set_id_valid` authority (lowercase-kebab bounded by
@@ -1148,12 +1148,12 @@ def count_blocks_release_sentinel(repo_root: Path) -> int:
 def check_blocks_release(repo_root: Path) -> List[_core.Drift]:
     """Scan backlog + specs + plans items for a `Blocks-Release` value and flag any that does not
     resolve to an existing release record or 'next' (awrelease Order 02; folds into the awcheck
-    engine seam). IPD 7mw7m5 (OQ-01 option a) added `plans` so a plan carrying a dangling
+    engine seam). IPD 98koc-jeh15 (OQ-01 option a) added `plans` so a plan carrying a dangling
     `- Blocks-Release:` is validated the same as backlog/specs; `rglob` recurses through the
     disposition subdirs (pending/executed/...). This runs in the full cross-tree sweep (`aw check
     all`), not a type-scoped `aw check plans`.
 
-    Division of labour with the sentinel rules (IPD x4vf9p): an unresolvable sentinel ('next')
+    Division of labour with the sentinel rules (IPD 87var-far79): an unresolvable sentinel ('next')
     is attributed to the releases tree exactly once, as check.release-sentinel-absent (when zero
     planned releases exist) or check.release-sentinel-ambiguous (when multiple planned releases exist),
     and per-record check.blocks-release-dangling findings are suppressed for records whose value is
@@ -1261,8 +1261,8 @@ FROM_BACKLOG_MALFORMED_RULE = "check.from-backlog-malformed"
 
 def check_from_backlog(repo_root: Path) -> List[_core.Drift]:
     """Scan plans (and, symmetrically, specs/backlog) for a `From-Backlog` value and flag any that
-    is malformed (`check.from-backlog-malformed`, fbcardinal okp2o4) or does not resolve to an
-    existing backlog item id6 (`check.from-backlog-dangling`, bklggrad ku93tn). Folds into the awcheck
+    is malformed (`check.from-backlog-malformed`, fbcardinal 88raj-fiy50) or does not resolve to an
+    existing backlog item id6 (`check.from-backlog-dangling`, bklggrad 70jiq-dep36). Folds into the awcheck
     cross-tree sweep the same way `check_blocks_release` does. The graduation link's primary home is
     the plan; the scan tolerates it anywhere for symmetry. `rglob` recurses the disposition subdirs
     (pending/executed/...).
@@ -1272,7 +1272,7 @@ def check_from_backlog(repo_root: Path) -> List[_core.Drift]:
     consulting the backlog corpus, keeping it corpus-independent. Only a well-formed single id6 is
     checked for resolution against `existing_backlog_ids`.
 
-    ITS FORWARD MIRROR IS `check_graduated_to` BELOW (setidhard Order bwgyum), which validates the
+    ITS FORWARD MIRROR IS `check_graduated_to` BELOW (setidhard Order 39rez-moq17), which validates the
     OTHER direction of the same graduation: this function asks "does the source this artifact claims to
     come from exist?", and that one asks "do the plan Sets this source claims to have become exist?".
     Read them together; they share this traversal, this skip list, and the once-per-full-sweep seam in
@@ -1366,7 +1366,7 @@ def check_graduated_to(
 ) -> List[_core.Drift]:
     """Flag a `- Graduated-To:` entry that names no real plan Set, is malformed, or repeats.
 
-    setidhard Order bwgyum E-03: the DIRECT MIRROR of `check_from_backlog` directly above, in the same
+    setidhard Order 39rez-moq17 E-03: the DIRECT MIRROR of `check_from_backlog` directly above, in the same
     module, with the same traversal (`rglob` over `plans`/`specs`/`backlog` under BOTH the `.aw/records/`
     and legacy `.agents/` roots), the same skip list (`README.md` plus ignored
     paths), and registered at the same once-per-full-sweep seam. Only the RESOLUTION TARGET differs: the
@@ -1382,7 +1382,7 @@ def check_graduated_to(
     edge case, correct rather than solved: a Set whose only member was retired to `not-executed/` still
     resolves, because the source really did graduate into it and the record should say so.
 
-    THE RESOLUTION IS PLANS-ONLY AND MUST STAY THAT WAY (spec `2lcqno` N3). A setid is a SHARED,
+    THE RESOLUTION IS PLANS-ONLY AND MUST STAY THAT WAY (spec `53kus-woy60` N3). A setid is a SHARED,
     cross-type TOPIC label, so a backlog item, a research report and a plan Set legitimately share one
     token; that is the EXPECTED case, not a collision. Reading the setid through
     `check_engine.build_plan_setid_index` is therefore inherently type-scoped.
@@ -1517,7 +1517,7 @@ def check_graduated_to(
 
 
 # ======================================================================================
-# IPD w0ln4q E-02: the `aw releases` command runners (list / show / new).
+# IPD 31sem-gud71 E-02: the `aw releases` command runners (list / show / new).
 #
 # Output contract (matching every other owner verb): human-formatted output on a TTY, `--json` for the
 # full structured JSON, `--agent` for aw.agent/v1 JSONL, exit 0 clean / 2 usage-or-cannot-run. All
@@ -1546,7 +1546,7 @@ def _release_write_repo_root(args) -> Path:
 
     Deliberately does not refuse a non-project `--dir`: honors verbatim so the write
     operation fails loudly and locally at a readable path without touching the real
-    records tree (see `resolve_verb_repo_root` docstring and IPD lmyeas OQ-01).
+    records tree (see `resolve_verb_repo_root` docstring and IPD 85vey-miw13 OQ-01).
     """
     from agent_workflows.project_context import resolve_verb_repo_root
 
@@ -1844,7 +1844,7 @@ def run_new(args) -> int:
     if not version:
         return _usage("--version is required")
 
-    # E-04 (IPD uz05bl, repointed IPD 685iq8): Refuse unsafe descriptive values for --version and --summary
+    # E-04 (IPD 61map-sum98, repointed IPD 16san-yuc91): Refuse unsafe descriptive values for --version and --summary
     raw_version = getattr(args, "version", None)
     _ver_err = A.refuse_unsafe_descriptive("", "--version", raw_version)
     if _ver_err:

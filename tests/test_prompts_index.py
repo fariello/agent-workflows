@@ -1,8 +1,8 @@
-"""Tests for prompts manifest index generation and drift checking (Plan dx0u4s).
+"""Tests for prompts manifest index generation and drift checking (Plan 68cub-siw37).
 
 Stdlib unittest, zero external deps. Verifies:
 - scan_prompts lists every bucketed prompt with id6, set, order, disposition, kind
-- check_drift reports no finding for an absent or out-of-date INDEX file (plan w819as)
+- check_drift reports no finding for an absent or out-of-date INDEX file (plan 40bic-mav34)
 - check_drift reports name-metadata-mismatch when filename id6 != comment Id
 """
 
@@ -89,13 +89,13 @@ class PromptsIndexTests(_PromptsFixtureBase):
         self.assertEqual(p3.disposition, "superseded")
 
     def test_check_drift_missing_index_is_not_drift(self):
-        # Plan w819as (spec 4sd62s 4.5): absent INDEX files are not drift.
+        # Plan 40bic-mav34 (spec 45xew-rij49 4.5): absent INDEX files are not drift.
         drift = prompts_index.check_drift(self.root, self.prompts_dir)
         self.assertEqual(drift, [])
         self.assertEqual(_core.drift_exit_code(drift), 0)
 
     def test_check_drift_stale_index_is_not_drift(self):
-        # Plan w819as deleted the stale-INDEX rule: a leftover INDEX file, current or not, is no finding.
+        # Plan 40bic-mav34 deleted the stale-INDEX rule: a leftover INDEX file, current or not, is no finding.
         (self.prompts_dir / "INDEX.json").write_text("[]\n", encoding="utf-8")
         (self.prompts_dir / "INDEX.md").write_text("# stale\n", encoding="utf-8")
         drift_stale = prompts_index.check_drift(self.root, self.prompts_dir)

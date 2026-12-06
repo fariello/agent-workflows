@@ -1,6 +1,6 @@
 """Documentation link / command / option / prose checks for the operator docs.
 
-awoptimize Order 18 (`0zst62`) E-01.
+awoptimize Order 18 (`96bac-ruy11`) E-01.
 
 Deterministic, read-only checks over the Markdown documentation set:
 

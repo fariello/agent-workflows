@@ -1,7 +1,7 @@
 """Outcome tests for m0001 short-description normalization, validation, journal, and generation.
 
-IPD 830wku (E-01 / V-01), IPD odeo9z (E-01..E-06 / V-01..V-06), and IPD ya4ee4 (E-07..E-09).
-Spec 4sd62s Section 4.2, OQ-22, OQ-31, C12, and AC-36.
+IPD 67qer-dak83 (E-01 / V-01), IPD 43wif-xem91 (E-01..E-06 / V-01..V-06), and IPD 69wib-tex39 (E-07..E-09).
+Spec 45xew-rij49 Section 4.2, OQ-22, OQ-31, C12, and AC-36.
 """
 
 from __future__ import annotations

@@ -1,6 +1,6 @@
 """Numbered metadata migration chain, metadata_schema stamp, and read-path gate.
 
-Implements spec 4sd62s Section 5.1 (migration chain and ``metadata_schema`` stamp) and Section 5.3
+Implements spec 45xew-rij49 Section 5.1 (migration chain and ``metadata_schema`` stamp) and Section 5.3
 (every metadata read refuses an unmigrated repository).
 """
 

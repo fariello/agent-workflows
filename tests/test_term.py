@@ -279,7 +279,7 @@ class WorkedCasesContractTests(unittest.TestCase):
     document describes. It does NOT assert that any production source text or structure
     is unchanged (no inspect.getsource, no ast.parse over agent_workflows/, no assertIn
     over a package file), honoring the 2026-09-26 maintainer ruling against source pins
-    (backlog xelvyi, plan 96xtmi).
+    (backlog 31dop-tew63, plan 46woz-kip83).
     """
 
     def setUp(self):
@@ -651,7 +651,7 @@ class CliNeverLeaksTheColorOverrideTests(unittest.TestCase):
 
 
 class CliNeverLeaksTheInteractivityOverrideTests(unittest.TestCase):
-    """svqhmp bmf32u E-03 / V-03: Process-wide interactivity override never leaks across invocations."""
+    """13kes-mac88 16mek-kub44 E-03 / V-03: Process-wide interactivity override never leaks across invocations."""
 
     def setUp(self):
         self._saved_override = T.get_interactive_override()
@@ -758,7 +758,7 @@ class CliNeverLeaksTheInteractivityOverrideTests(unittest.TestCase):
 
 
 class InteractivityAndColorIndependenceTests(unittest.TestCase):
-    """svqhmp bmf32u E-05 / V-05: 2x2 matrix proving presentation and interactivity axes stay independent."""
+    """13kes-mac88 16mek-kub44 E-05 / V-05: 2x2 matrix proving presentation and interactivity axes stay independent."""
 
     def setUp(self):
         self._orig_color = T.get_color_override()
@@ -1591,13 +1591,13 @@ class LifecycleColorDepthSeamSweepTests(_DepthTestBase):
 
     Residual exposure and limits (E-05):
     1. Scopes assertions to the lifecycle axis only; the generic Term axis
-       (lv0dvv) and the out-of-Term raw-literal surfaces covered by y11p5u
+       (44wig-pif26) and the out-of-Term raw-literal surfaces covered by 79gab-xuk30
        (pwatch, runners_monitor, and render_stream headers, statusline, and
        Palette.__call__) are guarded in tests/test_generic_color_depth.py.
     2. Proves the five enumerated public rendering seams across all stages, tiers, and
        streams, but does not mechanically prevent a future renderer from re-deriving or
        coercing a tier; it catches a re-collapse by asserting on returned byte output
-       at breadth rather than by inspecting code structure (per maintainer ruling p5qx91).
+       at breadth rather than by inspecting code structure (per maintainer ruling 16pon-riq99).
     3. The ladder is CAUGHT, not structurally PREVENTED.
     """
 
@@ -1698,7 +1698,7 @@ class LifecycleColorDepthCrossSurfaceCliTests(unittest.TestCase):
 
     Residual exposure and limits (E-05):
     1. Scopes assertions to the lifecycle axis only; the generic Term axis
-       (lv0dvv) and the out-of-Term raw-literal surfaces covered by y11p5u
+       (44wig-pif26) and the out-of-Term raw-literal surfaces covered by 79gab-xuk30
        (pwatch, runners_monitor, and render_stream headers, statusline, and
        Palette.__call__) are guarded in tests/test_generic_color_depth.py.
     2. Proves the CLI command(s) driven against the synthesized fixture, exercising

@@ -1,6 +1,6 @@
 """Deterministic workflow compiler: normalized IR -> portable generated projections.
 
-awoptimize Order 01 (`nmwy3m`) E-04. Consumes the normalized IR produced by the loader (E-03) and
+awoptimize Order 01 (`25sus-nun38`) E-04. Consumes the normalized IR produced by the loader (E-03) and
 emits the six projection forms the architecture needs, all deterministically:
 
   1. prompt_bundle  - a portable Markdown prompt assembled from the entry + resource bodies.

@@ -3,7 +3,7 @@
 Validates that the 4-line statusline box rendered by format_statusline_lines
 is strictly rectangular in visible terminal columns across all reachable cell
 paths, styling modes, and unicode modes, and that fallback label truncators
-do not sever multi-codepoint graphemes (spec uonrjg Section 9.4).
+do not sever multi-codepoint graphemes (spec 40guz-bip54 Section 9.4).
 """
 
 from __future__ import annotations
@@ -43,7 +43,7 @@ _BASE_KWARGS: dict[str, Any] = {
 }
 
 _CELL_CASES = [
-    ("setid_vs", {"setid": "s\u26a0\ufe0e1", "id6": "6knsrx"}),
+    ("setid_vs", {"setid": "s\u26a0\ufe0e1", "id6": "49jab-din22"}),
     ("id6_nfd", {"setid": "wtisoland", "id6": "cafe\u0301"}),
     ("setid_only", {"setid": "s\u26a0\ufe0e1", "id6": ""}),
     ("id6_only", {"setid": "", "id6": "cafe\u0301"}),
@@ -52,18 +52,18 @@ _CELL_CASES = [
         "countdown_source_vs",
         {
             "setid": "s\u26a0\ufe0e1",
-            "id6": "6knsrx",
+            "id6": "49jab-din22",
             "stall_remaining": 120.0,
             "progress_source": "stdout",
         },
     ),
     (
         "activity_abandoned",
-        {"setid": "s\u26a0\ufe0e1", "id6": "6knsrx", "activity": "abandoned"},
+        {"setid": "s\u26a0\ufe0e1", "id6": "49jab-din22", "activity": "abandoned"},
     ),
     (
         "activity_recovering_ascii",
-        {"setid": "wtisoland", "id6": "6knsrx", "activity": "recovering"},
+        {"setid": "wtisoland", "id6": "49jab-din22", "activity": "recovering"},
     ),
 ]
 
@@ -115,7 +115,7 @@ def test_activity_case_is_live() -> None:
     no_act_kwargs = {
         **_BASE_KWARGS,
         "setid": "s\u26a0\ufe0e1",
-        "id6": "6knsrx",
+        "id6": "49jab-din22",
         "pal": pal,
     }
     act_kwargs = {**no_act_kwargs, "activity": "abandoned"}
@@ -135,7 +135,7 @@ def test_ascii_input_byte_identity_invariant() -> None:
     """For unstyled ASCII-only input, every line must satisfy visible_width(line) == len(line)."""
     rng = random.Random(42)
     setids = ["", "wtisoland", "short", "longsetid12345"]
-    id6s = ["", "6knsrx", "abc"]
+    id6s = ["", "49jab-din22", "abc"]
     actions = ["review", "execute", "orchestrate", "customact", None]
     kinds = ["ipd", "spec", "prompt", "customkind", None]
     activities = [None, "active", "executing", "recovering", "abandoned"]

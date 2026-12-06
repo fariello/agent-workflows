@@ -1,6 +1,6 @@
 """Outcome tests for check_engine status reads and retirement bounded to the metadata region.
 
-Covers IPD ahq0mq (fencegate-02):
+Covers IPD 91jem-sub22 (fencegate-02):
 - (a) REGRESSION: Plan text with no front-matter status and a fenced status quote in body
       evaluates to None (not the quoted status) and is_retired is False.
 - (b) CONTROL: Front matter - Status: approved with a fenced quote evaluates to approved.

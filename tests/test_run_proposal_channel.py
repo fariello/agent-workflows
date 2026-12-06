@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Tests for agent proposal channel and coordinator landing (fixfirst-02 tha7a6 E-01..E-05).
+"""Tests for agent proposal channel and coordinator landing (fixfirst-02 81vik-han78 E-01..E-05).
 
 Guards that:
 1. Valid 'material' proposals file an open backlog item on main, stop the item as fail-gate
@@ -966,7 +966,7 @@ def test_needs_attended_proposal_marks_plan_and_files_no_stub(
     tmp_path: Path, runner_name: str
 ) -> None:
     """A `needs-attended` proposal marks the proposing plan `Attended: required` on main and files
-    no new plan or backlog item (regression: `lkn1zt` -> scaffold stub `ee3htj`)."""
+    no new plan or backlog item (regression: `43qag-vaz74` -> scaffold stub `15kuv-piw69`)."""
     repo = _create_test_repo(tmp_path)
     plan_file = _create_plan_file(repo, "att001")
     fake_bin = _make_fake_agent_script(tmp_path)
@@ -1994,7 +1994,7 @@ def test_collect_lane_added_open_backlogs_bounds_legacy_and_noop(
 
 
 class TestProposalSummaryTruncation(unittest.TestCase):
-    """l7d19a E-02: Unit tests for word-boundary proposal summary and slug truncation helpers."""
+    """78wic-qiy99 E-02: Unit tests for word-boundary proposal summary and slug truncation helpers."""
 
     def test_summary_short_string_unchanged(self) -> None:
         self.assertEqual(
@@ -2060,8 +2060,10 @@ class TestProposalSummaryTruncation(unittest.TestCase):
 
     def test_slug_short_string_unchanged(self) -> None:
         self.assertEqual(
-            runner_shared._truncate_proposal_slug("Proposal from 60mazt: fix tool"),
-            "proposal-from-60mazt-fix-tool",
+            runner_shared._truncate_proposal_slug(
+                "Proposal from 12puh-nes79: fix tool"
+            ),
+            "proposal-from-12puh-nes79-fix-tool",
         )
 
     def test_slug_truncates_multi_word_on_hyphen_boundary(self) -> None:
@@ -2075,7 +2077,7 @@ class TestProposalSummaryTruncation(unittest.TestCase):
         self.assertFalse(slug.endswith("-"))
 
     def test_slug_preserves_token_ending_exactly_at_max_chars(self) -> None:
-        exact_slug = "proposal-from-60mazt-create-and-execute-a-detailed"
+        exact_slug = "proposal-from-12puh-nes79-create-and-execute-a-detailed"
         self.assertEqual(len(exact_slug), 50)
         result = runner_shared._truncate_proposal_slug(
             f"{exact_slug}-followup-plan", max_chars=50
@@ -2097,7 +2099,7 @@ class TestProposalSummaryTruncation(unittest.TestCase):
 def test_coordinator_material_proposal_truncates_summary_and_slug_on_word_boundaries(
     tmp_path: Path,
 ) -> None:
-    """l7d19a E-02: Live material proposal keeps complete words in - Summary: and backlog slug."""
+    """78wic-qiy99 E-02: Live material proposal keeps complete words in - Summary: and backlog slug."""
     from agent_workflows import artifact_naming, backlog
 
     repo = _create_test_repo(tmp_path)
@@ -2155,7 +2157,7 @@ def test_coordinator_material_proposal_truncates_summary_and_slug_on_word_bounda
 def test_coordinator_small_proposal_truncates_title_on_word_boundary(
     tmp_path: Path,
 ) -> None:
-    """l7d19a E-02: Live small proposal produces complete-word # IPD: title and valid draft IPD."""
+    """78wic-qiy99 E-02: Live small proposal produces complete-word # IPD: title and valid draft IPD."""
     from agent_workflows import artifact_naming, ipd_lint
 
     repo = _create_test_repo(tmp_path)
@@ -2215,7 +2217,7 @@ def test_coordinator_small_proposal_truncates_title_on_word_boundary(
 def test_coordinator_fallback_record_truncates_on_word_boundary(
     tmp_path: Path, size: str
 ) -> None:
-    """l7d19a E-02: Fallback record uses word-boundary truncation when integration lock is held."""
+    """78wic-qiy99 E-02: Fallback record uses word-boundary truncation when integration lock is held."""
     repo = _create_test_repo(tmp_path)
     plan_file = _create_plan_file(repo, "lck002")
     run_dir = repo / ".aw" / "records" / "runs" / f"run-locked-{size}"

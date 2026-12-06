@@ -29,13 +29,13 @@ from agent_workflows import run_selection_policy
 from agent_workflows import term as _T
 from agent_workflows.project_context import resolve_verb_repo_root
 
-# `_TREE_COLOR_256` IS DELIBERATELY NO LONGER IMPORTED (plan `9zvl2w` E-04). Its only use here was
+# `_TREE_COLOR_256` IS DELIBERATELY NO LONGER IMPORTED (plan `98doy-rax27` E-04). Its only use here was
 # painting the artifact TYPE word in `format_step_line`, which criterion A10 forbids; see the note at
 # that call site. `attention.py` keeps the constant for the legitimate path-SEGMENT case.
 from agent_workflows.attention import _identity_stem
 from agent_workflows.render_stream import (
     format_tokens,
-    # orchprobe (r2i1b1) E-03/E-04: the SHARED refusal record and its reader. This viewer never
+    # orchprobe (47sav-zer94) E-03/E-04: the SHARED refusal record and its reader. This viewer never
     # re-derives the storage key, because a reader looking under a different name than the writer
     # uses is exactly the defect F-4 measured in the run-summary renderer.
     REFUSAL_KEY,
@@ -59,24 +59,24 @@ from agent_workflows.runner_shared import (
 from agent_workflows.term import Term, strip_ansi
 
 
-# runstale Order 01 (ssk6nf) E-01/E-03: the DISPLAY-ONLY status a `running` step is projected to when
+# runstale Order 01 (91may-fit23) E-01/E-03: the DISPLAY-ONLY status a `running` step is projected to when
 # no live driver holds its run. Deliberately NOT the bare word `interrupted`: a persisted `interrupted`
 # is a fact `runner_shared.reconcile_interrupted` recorded after resolving the plan AND reading the
 # step's own outcome file, whereas this is an inference from "nobody holds the lock" that has inspected
 # nothing. Collapsing the two would let the viewer assert a reconciliation that never happened.
 #
-# STILL THE RIGHT LABEL WHEN NOTHING IS KNOWN, and only then (runrecon-02 `fduoj4` E-04). Since that
+# STILL THE RIGHT LABEL WHEN NOTHING IS KNOWN, and only then (runrecon-02 `45gaj-raq34` E-04). Since that
 # plan the reconciler consults `outcomes/<NN>-<id6>.json`, so a step whose own outcome file records a
 # terminal disposition has a KNOWN answer sitting on disk, and calling it `abandoned?` understates what
 # is already readable. `_projected_step_status` below therefore reports the recovered disposition, with
 # a `?` suffix marking it as read-time and unreconciled; this bare word remains for the genuinely
 # unknown case. The read path still MUTATES NOTHING (`GUIDING_PRINCIPLES` P10): making the answer
-# DURABLE is `aw runs repair`'s job, which `ssk6nf` shipped as an opt-in verb for exactly this reason.
+# DURABLE is `aw runs repair`'s job, which `91may-fit23` shipped as an opt-in verb for exactly this reason.
 ABANDONED = "abandoned?"
 
 #: Suffix marking a read-time projection, i.e. a status this VIEW derived rather than one the driver
 #: persisted. `abandoned?` carries it already; a recovered disposition carries the same mark so the two
-#: read alike and neither can be mistaken for a persisted fact (runrecon-02 `fduoj4` E-04).
+#: read alike and neither can be mistaken for a persisted fact (runrecon-02 `45gaj-raq34` E-04).
 PROJECTION_SUFFIX = "?"
 
 # Liveness of the driver that owns a run directory.
@@ -112,10 +112,10 @@ def driver_holder_state(run_dir: Path) -> str:
     ``kill(pid, 0)`` probe can report a live driver that is really something else). A missing lock file
     means no holder. Anything we cannot determine (no POSIX lock primitive on this platform, or any
     OSError) is ``HOLDER_UNKNOWN``, never ``HOLDER_NONE``: failing to prove a driver is alive is not
-    proof it is dead, and only a proven-dead run may be projected (ssk6nf E-01).
+    proof it is dead, and only a proven-dead run may be projected (91may-fit23 E-01).
 
     The probe itself is ``platform_lock.probe_free``, shared with ``runner_shutdown.lock_is_free``
-    rather than reimplemented here (IPD `y6mfgo`). It observes without creating or truncating, which
+    rather than reimplemented here (IPD `22pik-raj19`). It observes without creating or truncating, which
     this function's contract requires: the driver records ``pid=`` INSIDE this file and
     :func:`inspect_run_pid_and_runtime` reads it back, so a probe that truncated would destroy a live
     driver's own record.
@@ -132,17 +132,17 @@ def driver_holder_state(run_dir: Path) -> str:
 def _projected_step_status(run_dir: Path, item: Mapping[str, Any]) -> str:
     """The label for a `running` step whose run no live driver holds. READS ONLY; never writes.
 
-    runrecon-02 (`fduoj4`) E-04. Before this, the projection had exactly two inputs (the item's status
+    runrecon-02 (`45gaj-raq34`) E-04. Before this, the projection had exactly two inputs (the item's status
     and the lock holder) and always produced `abandoned?`, whose question mark means "no live driver,
     but nothing recorded what happened". That sentence is FALSE for a step that DID record what
-    happened: the measured incident's `outcomes/02-97df1z.json` says `substantially-complete` and names
+    happened: the measured incident's `outcomes/02-62haf-ser76.json` says `substantially-complete` and names
     a commit, and this view called it `abandoned?` anyway while the answer sat in the same run
     directory. So the third input is the step's own recorded outcome, read through the SAME shared
     precedence the reconciler uses (`runner_shared.outcome_precedence_disposition`), never a second
     copy of those rules.
 
     IT MUTATES NOTHING, and that is settled precedent rather than a preference. `GUIDING_PRINCIPLES`
-    P10 ("a read command must not mutate") is why executed plan `ssk6nf` REJECTED auto-repair on read
+    P10 ("a read command must not mutate") is why executed plan `91may-fit23` REJECTED auto-repair on read
     and shipped the opt-in `aw runs repair` verb instead; this function reports a better-informed
     label and leaves `state.json` byte-for-byte untouched. Making the answer DURABLE remains the
     repair verb's job, and a test asserts both the content and the mtime of `state.json` across a read.
@@ -187,7 +187,7 @@ class StepSummary:
     disposition: str | None = None
     summary: str | None = None
     incomplete_requirements: list[str] = field(default_factory=list)
-    # ssk6nf E-02: the status as PERSISTED, kept whenever `status` is a projection so a caller can
+    # 91may-fit23 E-02: the status as PERSISTED, kept whenever `status` is a projection so a caller can
     # still see what the driver actually recorded. None means `status` is the recorded value.
     persisted_status: str | None = None
     cost: float | None = None
@@ -199,14 +199,14 @@ class StepSummary:
     is_live: bool = False
     elapsed_seconds: float | None = None
     elapsed_str: str | None = None
-    # THE TIME BOUND FOR THE ARTIFACT AUDIT'S EVIDENCE CHECK (IPD `zexed1` E-02): the git HEAD as it
+    # THE TIME BOUND FOR THE ARTIFACT AUDIT'S EVIDENCE CHECK (IPD `15gog-puf24` E-02): the git HEAD as it
     # stood when this item's LAST attempt ended, read straight off the run record's `attempts[]` (both
     # drivers write it; measured at review, 103 of 143 run records and 439 of 491 attempts carry it).
     # It answers "did a finalize happen AFTER this run recorded this status", which is the same
     # after-the-fact semantics the pre-commit gate gets from `HEAD..<incoming>`. An absent value is an
     # honest `unknown`, never a licence to fall back to an unbounded reachable-from-HEAD check.
     ending_head: str | None = None
-    # orchprobe (r2i1b1) E-04/E-05: the refusal the run recorded for this step, as the JSON-safe
+    # orchprobe (47sav-zer94) E-04/E-05: the refusal the run recorded for this step, as the JSON-safe
     # mapping `render_stream.Refusal.to_dict` produces (`code`/`reason`/`remedy`). Carried as a plain
     # dict rather than the dataclass so `dataclasses.asdict` renders it directly into the `--json` and
     # `--agent` payloads as DISCRETE FIELDS; read it through `step_refusal`, never by hand.
@@ -215,13 +215,13 @@ class StepSummary:
     # None when the record does not say. A review never moves its plan to `executed/`, so the Landed
     # column answers from this field for reviews instead of from the plan's directory.
     review_integrated: bool | None = None
-    # runverdict (bxx9af) E-07: verifier evidence (tests_run / corrections_made) surfaced in StepSummary
+    # runverdict (14sos-qoq82) E-07: verifier evidence (tests_run / corrections_made) surfaced in StepSummary
     tests_run: list[Any] = field(default_factory=list)
     corrections_made: list[str] = field(default_factory=list)
-    # runverdict-09 (`btak7a`) E-04: corroboration verdict surfaced as sibling field
+    # runverdict-09 (`68cim-yop26`) E-04: corroboration verdict surfaced as sibling field
     corroboration_verdict: str | None = None
     corroboration_reason: str | None = None
-    # mlhryi E-01: preserve typed queue entry metadata
+    # 51hum-haw53 E-01: preserve typed queue entry metadata
     artifact_type: str | None = None
     initial_status: str | None = None
     discarded_user_config_count: int = 0
@@ -576,7 +576,7 @@ def _find_stem_for_id6(repo_root: Path, id6: str) -> str | None:
     return None
 
 
-# THE AUDIT PREDICATE AND ITS FILE LOOKUP LIVE IN `artifact_audit`, NOT HERE (IPD 6ltz1y E-02/E-03).
+# THE AUDIT PREDICATE AND ITS FILE LOOKUP LIVE IN `artifact_audit`, NOT HERE (IPD 64bof-puw74 E-02/E-03).
 # `aw runs` and `aw doctor` must not compute artifact location/status drift two different ways, which
 # is the same reason `render_stream` and `evaluate_review_finding_escalation` exist. These names are
 # re-exported for the run viewer's own call sites (and its tests) and are the SAME OBJECTS as the
@@ -608,7 +608,7 @@ def step_issue_reasons(
 ) -> list[str]:
     """Every reason ``aw runs`` should report this step as an issue, most specific first.
 
-    THE ONE PREDICATE, AND THE EXTRACTION WAS THE POINT (orchprobe r2i1b1 E-03/F-2). The same
+    THE ONE PREDICATE, AND THE EXTRACTION WAS THE POINT (orchprobe 47sav-zer94 E-03/F-2). The same
     three-term expression ``missing_entirely or location_mismatch or status_mismatch`` was copied at
     FIVE sites: ``format_artifact_audit_summary``, ``render_steps_table``, and three ``run_viewer_cli``
     branches serving ``--json``, ``--agent --issues`` and human ``--issues``. Extending one copy is
@@ -677,14 +677,14 @@ def audit_step_artifact(
     """Audit a STEP's artifact location and status: the run-viewer-shaped adapter over the shared
     predicate.
 
-    This adapter exists so the shared module never has to know what a ``StepSummary`` is (IPD 6ltz1y
+    This adapter exists so the shared module never has to know what a ``StepSummary`` is (IPD 64bof-puw74
     OQ-01): the audit takes primitive facts (id6, stem, configured path, status, liveness), and the
     step-to-primitives projection - including the ``setid-id6`` stem fallback - belongs to the run
     viewer, which owns the type. ``is_live`` is passed THROUGH to the shared predicate, which records
     it without deriving it; liveness comes from this module's own run-directory probe
     (``inspect_run_pid_and_runtime``) and nothing in the shared module can compute it.
 
-    ``evidence`` is the ONE git-history index for the whole table (IPD `zexed1` E-02), built once by
+    ``evidence`` is the ONE git-history index for the whole table (IPD `15gog-puf24` E-02), built once by
     the caller and reused for every row; the step's own ``ending_head`` is the time bound. OMITTING it
     is safe and honest, not silently degrading: every forward row then classifies `unknown` with a
     reason saying no evidence index was supplied, so an omission can never read as a clean pass.
@@ -1041,7 +1041,7 @@ def _normalize_report_cell(raw: str) -> str:
 
 
 def _load_ledger_run_summary(run_dir: Path, ledger_file: Path) -> RunSummary | None:
-    """Reconstruct a RunSummary for a ledger-only run directory (`nf84rt` / `3a3hh9` E-02).
+    """Reconstruct a RunSummary for a ledger-only run directory (`27bay-dan32` / `64rak-ziv35` E-02).
 
     Reads and verifies `ledger.jsonl` via `RunLedgerStore.read_records(verify=True)` (read-only;
     acquires no lock and mutates nothing). Returns `None` when the file is not a valid ledger,
@@ -1240,7 +1240,7 @@ def load_run_summary(run_dir: Path, repo_root: Path = Path(".")) -> RunSummary |
                     set_set.add(setid)
                 action = item.get("action", "execute")
                 status = item.get("status", "queued")
-                # mlhryi E-01: preserve typed queue entry metadata
+                # 51hum-haw53 E-01: preserve typed queue entry metadata
                 raw_atype = item.get("artifact_type")
                 step_atype = queue_entry_type(item) if raw_atype is not None else None
                 step_initial_status = item.get("initial_status")
@@ -1396,7 +1396,7 @@ def load_run_summary(run_dir: Path, repo_root: Path = Path(".")) -> RunSummary |
                             if isinstance(item.get("review_integrated"), bool)
                             else None
                         ),
-                        # orchprobe (r2i1b1) E-04: read the refusal the runner recorded through the
+                        # orchprobe (47sav-zer94) E-04: read the refusal the runner recorded through the
                         # SHARED reader, which tolerates a run directory frozen before this record
                         # existed (it returns None) and normalizes a malformed one rather than raising.
                         refusal=(
@@ -1404,10 +1404,10 @@ def load_run_summary(run_dir: Path, repo_root: Path = Path(".")) -> RunSummary |
                             if (_rf := refusal_of_item(item)) is not None
                             else None
                         ),
-                        # runverdict (bxx9af) E-07: verifier evidence in StepSummary
+                        # runverdict (14sos-qoq82) E-07: verifier evidence in StepSummary
                         tests_run=tests_run_list,
                         corrections_made=corrections_list,
-                        # runverdict-09 (`btak7a`) E-04: corroboration verdict in StepSummary
+                        # runverdict-09 (`68cim-yop26`) E-04: corroboration verdict in StepSummary
                         corroboration_verdict=item_corr_verdict,
                         corroboration_reason=item_corr_reason,
                         artifact_type=step_atype,
@@ -1629,7 +1629,7 @@ def discover_run_dirs(repo_root: Path = Path(".")) -> list[Path]:
 def _state_setids(run_dir: Path) -> set[str]:
     """The Set ids a run's `state.json` actually declares, read from the setid FIELDS.
 
-    runsverify 7wei1o E-07. This replaces a raw substring test over the whole file
+    runsverify 73zub-veb62 E-07. This replaces a raw substring test over the whole file
     (``if f'"{t_str}"' in content``), which matched any quoted JSON KEY or VALUE anywhere and so
     resolved ordinary tokens to nearly every run in the repository. Measured against 106 live run
     records before the fix: ``status``, ``run``, ``opencode``, ``driver``, ``run_id`` and
@@ -1769,7 +1769,7 @@ def resolve_target_runs_detailed(
 ) -> tuple[list[Path], list[str]]:
     """Resolve targets to run directories AND report which requested tokens matched NOTHING.
 
-    runsverify 7wei1o E-01. Returns ``(resolved, unresolved)``:
+    runsverify 73zub-veb62 E-01. Returns ``(resolved, unresolved)``:
 
       * ``resolved``   - the union of matched run directories, in discovery order per token
                          (exactly what ``resolve_target_runs`` returns).
@@ -1900,11 +1900,11 @@ def _clean_timestamp(ts: str | None) -> str:
 
 
 # ======================================================================================
-# The lifecycle resolution seam (spec `uonrjg` R10.3, Sections 7.2 and 7.3)
+# The lifecycle resolution seam (spec `40guz-bip54` R10.3, Sections 7.2 and 7.3)
 # ======================================================================================
 #
 # EVERY LIFECYCLE COLOR AND GLYPH IN THIS MODULE COMES THROUGH THE TWO HELPERS BELOW, and that is
-# the property criterion A17 asserts. Before plan `9zvl2w` E-04 this module resolved lifecycle
+# the property criterion A17 asserts. Before plan `98doy-rax27` E-04 this module resolved lifecycle
 # presentation TWO ways: four `Term.status_256` calls (which read `term.STATUS_COLOR_256`) and a
 # handful of DIRECT `term.color256(..., <literal>)` calls that bypassed every table. Four of those
 # literals CONTRADICTED spec Section 5, measured 2026-09-19:
@@ -1988,7 +1988,7 @@ def format_step_line(
     """Format a single step summary line aligned with aw att / aw ipd lint style."""
     status_word = canonical_terminal_status(step.status)
 
-    # THE RUNNER ITEM STATUS THROUGH THE SHARED RESOLVER (plan `9zvl2w` E-04, spec `uonrjg` Section
+    # THE RUNNER ITEM STATUS THROUGH THE SHARED RESOLVER (plan `98doy-rax27` E-04, spec `40guz-bip54` Section
     # 7.2, R10.3). This is what makes `ran` render `recovering` (`↩︎`, amber) rather than a success
     # green, and `unknown_outcome` render `failed` rather than the lookup-failure `?`: both were
     # decided in Section 7.2 and neither is reachable through the old `STATUS_COLOR_256` table, which
@@ -2005,7 +2005,7 @@ def format_step_line(
 
     lead = "   "
     # PLAIN TYPE WORD (criterion A10, Section 9.1: "The artifact type and title do not inherit
-    # lifecycle color"). It was `attention._TREE_COLOR_256` bold, the same violation `f9t5hz` removed
+    # lifecycle color"). It was `attention._TREE_COLOR_256` bold, the same violation `16viz-qob77` removed
     # from the attention rows; Section 11 item 5's exemption covers a path SEGMENT, not a bare word.
     type_word = "plan"
     type_prefix = type_word + (" " * max(0, 8 - len(type_word))) + "  "
@@ -2017,7 +2017,7 @@ def format_step_line(
     badges = []
     if step.attempts_count > 0:
         badges.append(f"[attempts: {step.attempts_count}]")
-    # ssk6nf E-03: attribute a PROJECTED status so an operator can tell "no live driver holds this run"
+    # 91may-fit23 E-03: attribute a PROJECTED status so an operator can tell "no live driver holds this run"
     # from "the driver recorded this". Names the persisted value so nothing is hidden.
     if step.is_projected:
         badge = f"[no live driver; recorded {step.persisted_status}]"
@@ -2183,7 +2183,7 @@ def render_box_table(
 def audit_row_is_issue(audit: StepArtifactAudit) -> bool:
     """THE one definition of "is this audit row an issue", consulted by every call site.
 
-    ONE DEFINITION, NOT SIX (IPD `zexed1` E-05). The boolean triple was tested in FIVE hand-written
+    ONE DEFINITION, NOT SIX (IPD `15gog-puf24` E-05). The boolean triple was tested in FIVE hand-written
     places - the discrepancy table's row selection, the steps table's `Issue` column, `--json`,
     `--agent`, and the `--issues` human path - and hand-copying a SIX-VALUE classification into five
     places would have been strictly worse than the boolean version it replaced.
@@ -2192,10 +2192,10 @@ def audit_row_is_issue(audit: StepArtifactAudit) -> bool:
     `artifact_audit.ArtifactAudit.has_discrepancy`, so exactly the rows that were candidates before are
     candidates now. That matters because two of the five call sites emit PUBLISHED `aw.agent` records:
     narrowing the predicate would silently change what a machine consumer receives, which is beyond
-    this plan's remit (`zexed1` "Deferred / out of scope": shrinking the table's row count). What the
+    this plan's remit (`15gog-puf24` "Deferred / out of scope": shrinking the table's row count). What the
     classification changes is how a selected row is CLASSIFIED and STYLED.
 
-    RESOLVED 2026-09-14, when `r2i1b1` (`orchprobe-01`) was merged alongside this lane. Both survive
+    RESOLVED 2026-09-14, when `47sav-zer94` (`orchprobe-01`) was merged alongside this lane. Both survive
     and they are NOT competitors, because they answer different questions:
 
       * `audit_row_is_issue(audit)` -- ARTIFACT-ONLY. Kept deliberately narrow so the PUBLISHED row
@@ -2219,7 +2219,7 @@ def audit_row_is_issue(audit: StepArtifactAudit) -> bool:
 def summarize_audit_classes(audits: Sequence[StepArtifactAudit]) -> dict[str, int]:
     """Per-class counts over the ISSUE rows, in :data:`_audit.ALL_CLASSES` report order.
 
-    Exists because this change does NOT shrink the row count (IPD `zexed1` E-04, review PR-206): the
+    Exists because this change does NOT shrink the row count (IPD `15gog-puf24` E-04, review PR-206): the
     selection predicate still admits every non-agreeing row, so a reader who saw hundreds of red rows
     now sees hundreds of rows in several colors. That is an improvement in HONESTY and not yet one in
     USABILITY, so the shape has to be legible without reading every row.
@@ -2242,7 +2242,7 @@ def format_artifact_audit_summary(
     """Format artifact location/status discrepancies CLASSIFIED BY DIRECTION, plus any REFUSALS.
 
     ``all_classes`` restores the rows suppressed by default. THE DEFAULT SUPPRESSES `resolved` AND
-    `retired` ONLY, with their counts still printed (IPD `zexed1` E-04, OQ-01): both classes HAVE
+    `retired` ONLY, with their counts still printed (IPD `15gog-puf24` E-04, OQ-01): both classes HAVE
     evidence behind them, and at the review-measured distribution 446 of 508 rows fell into them, so
     leaving them in kept the table unreadable and defeated the change's purpose.
 
@@ -2251,7 +2251,7 @@ def format_artifact_audit_summary(
     confession is indistinguishable from a clean pass to every reader; refusing that is the entire
     point of the 2026-09-05 maintainer ruling this classification was built to satisfy.
 
-    ``steps`` is optional and additive (orchprobe r2i1b1 E-04): passed, this reports a refused item
+    ``steps`` is optional and additive (orchprobe 47sav-zer94 E-04): passed, this reports a refused item
     even when its artifact sits exactly where it belongs, which is the normal case for a semantic
     refusal and is why every such item previously left this table empty. Omitted, the refusal block
     is empty and the artifact table is unchanged.
@@ -2265,7 +2265,7 @@ def format_artifact_audit_summary(
         if key in seen:
             continue
         seen.add(key)
-        # orchprobe (r2i1b1) E-03: through the ONE predicate. This site receives bare audits with no
+        # orchprobe (47sav-zer94) E-03: through the ONE predicate. This site receives bare audits with no
         # step in hand, so it cannot see a refusal; a refused item reaches the REFUSALS block below
         # through the `steps` argument instead.
         if audit_row_is_issue(a):
@@ -2288,7 +2288,7 @@ def format_artifact_audit_summary(
         # evidenced `resolved` ones, is a genuinely clean result and must SAY so with its numbers
         # rather than render as silence (which reads as "the audit did not run"). The refusal block
         # is joined UNCONDITIONALLY: a refused item commonly has NO artifact discrepancy at all
-        # (r2i1b1 E-04), so returning early without it is exactly the silence that defect describes.
+        # (47sav-zer94 E-04), so returning early without it is exactly the silence that defect describes.
         tail = count_line if any(counts.values()) else ""
         return "\n".join(x for x in (tail, refusal_block) if x)
 
@@ -2429,7 +2429,7 @@ def format_audit_class_counts(
 def format_refusal_summary(steps: list[StepSummary], term: Term) -> str:
     """The REFUSALS block: what the run declined, why, and WHAT TO DO ABOUT IT.
 
-    RENDERED WITHOUT ANY FLAG (orchprobe r2i1b1 E-05/F-5). `render_step_details` runs only under
+    RENDERED WITHOUT ANY FLAG (orchprobe 47sav-zer94 E-05/F-5). `render_step_details` runs only under
     ``if detail:``, so a remedy placed only there leaves the default ``aw runs`` showing ``Issue: YES``
     while never saying why or what to do, which defeats the purpose: the reader who most needs the
     remedy is the one who just saw YES with no flag.
@@ -2536,7 +2536,7 @@ def render_steps_table(
         st_resolved = _resolve_item_status(step.status, action=step.action)
         st_styled = term.style_lifecycle_text(st_disp, st_resolved)
 
-        # Landed column derived from the plan's terminal directory on disk (statusvocab 9x7otz)
+        # Landed column derived from the plan's terminal directory on disk (statusvocab 63soc-tik61)
         l_verdict = landed_verdict(audit)
         if step.action == "review":
             # A review lands when its commit merges to main; it never moves the plan to executed/.
@@ -2608,12 +2608,12 @@ def render_steps_table(
         else:
             v_disp = "-"
 
-        # ONE definition of "is this row an issue" (IPD `zexed1` E-05, IPD `r2i1b1` E-03/E-04), not a
+        # ONE definition of "is this row an issue" (IPD `15gog-puf24` E-05, IPD `47sav-zer94` E-03/E-04), not a
         # fourth hand-written copy. Called WITH the step so a semantic refusal reads YES here instead
         # of `no`: the three original terms all describe a plan being in the wrong DIRECTORY, so a
         # refused item whose artifact is exactly where it belongs used to leave this column `no`.
         # `step_has_issue` is the wider predicate (refusal OR discrepancy) and subsumes
-        # `audit_row_is_issue`, which `zexed1` wrote anticipating exactly this merge.
+        # `audit_row_is_issue`, which `15gog-puf24` wrote anticipating exactly this merge.
         has_issue = step_has_issue(audit, step)
         if has_issue:
             if audit.is_live:
@@ -2680,7 +2680,7 @@ def render_step_details(steps: list[StepSummary], term: Term) -> list[str]:
     lines = []
     for step in steps:
         details = []
-        # orchprobe (r2i1b1) E-05: the FULL, untruncated reason and remedy. This is the detail view,
+        # orchprobe (47sav-zer94) E-05: the FULL, untruncated reason and remedy. This is the detail view,
         # so nothing is elided here; the flagless reader is served by `format_refusal_summary`
         # instead, because this function runs ONLY under `if detail:`.
         refusal = step_refusal(step)
@@ -2772,7 +2772,7 @@ def render_step_details(steps: list[StepSummary], term: Term) -> list[str]:
                     if getattr(term, "color", False)
                     else f"  > test: {truncated}"
                 )
-        # runverdict-09 (`btak7a`) E-04: render corroboration verdict adjacent to tests_run list
+        # runverdict-09 (`68cim-yop26`) E-04: render corroboration verdict adjacent to tests_run list
         if step.corroboration_verdict:
             corr_label = (
                 f"corroboration: {step.corroboration_verdict} (reason: {step.corroboration_reason})"
@@ -3659,7 +3659,7 @@ def format_multi_run_summary(summaries: list[RunSummary], term: Term) -> str:
 
 #: Help text for the `aw runs repair` verb. It lives here rather than in an argparse subparser
 #: because `repair` is routed from the first positional token, deliberately, so that every READ
-#: path on `aw runs` stays side-effect free (ssk6nf E-04). The cost of that choice is that argparse
+#: path on `aw runs` stays side-effect free (91may-fit23 E-04). The cost of that choice is that argparse
 #: cannot render help for it, so `aw runs repair --help` fell through to the generic `runs` help and
 #: described a read-only inspector. This string is what the verb prints instead.
 REPAIR_HELP = """usage: aw runs repair <run-id|run-dir> [<run-id|run-dir> ...]
@@ -3720,7 +3720,7 @@ LIMITS WORTH KNOWING
 
 #: The nine READ-ONLY leaves registered under `aw runs`. Kept as ONE list so the refusal message
 #: below and `cli._RUNS_VIEWER_LEAVES` cannot drift into disagreeing about what is registered; the
-#: parser imports this rather than holding a second copy (runsverify 7wei1o E-02).
+#: parser imports this rather than holding a second copy (runsverify 73zub-veb62 E-02).
 #: Exit code for an unresolvable target. Reuses the SHIPPED invalid-invocation code
 #: (`run_cli.EXIT_INVALID_INVOCATION` == 2) rather than inventing one, so this refusal reads the
 #: same as the analogous `aw runs verify-ledger <absent>` refusal that already exits 2.
@@ -3733,7 +3733,7 @@ def format_unresolvable_target_message(
 ) -> str:
     """The human refusal text for one or more targets that matched no run.
 
-    runsverify 7wei1o E-02. Names the unresolved token (a bare exit code leaves the operator
+    runsverify 73zub-veb62 E-02. Names the unresolved token (a bare exit code leaves the operator
     guessing WHICH token was wrong, which matters most in the mixed case where the rest of the
     request rendered fine), the registered leaves, and the closest leaf match when there is one.
 
@@ -3789,7 +3789,7 @@ def _unresolvable_target_refusal(
 ) -> int:
     """Emit the unresolvable-target refusal in whichever renderer is active. Returns the exit code.
 
-    runsverify 7wei1o E-02. HONORED IN ALL THREE RENDERERS deliberately. The empty-state used to
+    runsverify 73zub-veb62 E-02. HONORED IN ALL THREE RENDERERS deliberately. The empty-state used to
     have a MACHINE branch returning `{"runs": []}` at exit 0 BEFORE the human line, and the machine
     branch is the one automation actually reads, so a refusal implemented only on the human path
     would leave the fail-open exactly where it silently misleads a script.
@@ -3902,14 +3902,14 @@ def _build_viewer_filters_dict(
 
 
 def repair_run(run_dir: Path, repo_root: Path = Path(".")) -> tuple[int, str]:
-    """ssk6nf E-04: durably reconcile a run abandoned without a terminal status.
+    """91may-fit23 E-04: durably reconcile a run abandoned without a terminal status.
 
     Delegates to ``runner_shared.reconcile_interrupted``, the SINGLE reconciler (it resolves each
     running item's plan, promotes one that genuinely reached ``executed``, else honors the disposition
     the step itself recorded in ``outcomes/<NN>-<id6>.json``, else marks it ``interrupted``).
     Deliberately does not reimplement that logic (GUIDING_PRINCIPLES P8).
 
-    RE-POINTED FROM ``oc_runipd`` BY runrecon-02 (`fduoj4`) E-01, which made that function ONE shared
+    RE-POINTED FROM ``oc_runipd`` BY runrecon-02 (`45gaj-raq34`) E-01, which made that function ONE shared
     definition instead of a per-host fork. This verb previously ran the OpenCode host's copy for every
     run whatever host wrote it, so it could disagree with the Antigravity crash path.
 
@@ -3932,7 +3932,7 @@ def repair_run(run_dir: Path, repo_root: Path = Path(".")) -> tuple[int, str]:
             "(flock unavailable on this platform)"
         )
 
-    # runrecon-02 (`fduoj4`) E-01: RE-POINTED at `runner_shared`, which now owns the ONE reconciler.
+    # runrecon-02 (`45gaj-raq34`) E-01: RE-POINTED at `runner_shared`, which now owns the ONE reconciler.
     # It was `oc_runipd.reconcile_interrupted`, which meant this verb ran the OpenCode host's copy for
     # every run whatever wrote it, and could therefore disagree with the Antigravity crash path. The
     # oc wrapper still exists and still delegates here, so this is a re-point and not a second route.
@@ -3954,7 +3954,7 @@ def repair_run(run_dir: Path, repo_root: Path = Path(".")) -> tuple[int, str]:
     for i in stale:
         entry = by_id.get(i) or {}
         status = entry.get("status")
-        # runrecon-02 (`fduoj4`) E-02/E-03: SAY WHEN A VERDICT WAS RECOVERED, and from what. A recovered
+        # runrecon-02 (`45gaj-raq34`) E-02/E-03: SAY WHEN A VERDICT WAS RECOVERED, and from what. A recovered
         # disposition was read out of the step's own outcome file, which the driver never validated; a
         # directory-derived one was resolved here. Reporting them identically would hide that
         # difference from the operator who just asked this verb to decide the question.
@@ -3987,7 +3987,7 @@ def run_viewer_cli(args: argparse.Namespace) -> int:
 
 def _run_viewer_cli_impl(args: argparse.Namespace, repo_root: Path) -> int:
     """Implementation of `aw runs` inside a single scan_once + status_read_session scope."""
-    # ssk6nf E-04: `aw runs repair <run-id>` is an opt-in MUTATING verb on an otherwise read-only
+    # 91may-fit23 E-04: `aw runs repair <run-id>` is an opt-in MUTATING verb on an otherwise read-only
     # surface, routed from the first target token so every read path stays side-effect free.
     raw_targets = getattr(args, "target", None) or getattr(args, "targets", None) or []
     if isinstance(raw_targets, str):
@@ -4007,7 +4007,7 @@ def _run_viewer_cli_impl(args: argparse.Namespace, repo_root: Path) -> int:
             print()
             print(REPAIR_HELP)
             return 2
-        # runsverify 7wei1o E-08: refuse an UNRESOLVABLE repair target instead of silently
+        # runsverify 73zub-veb62 E-08: refuse an UNRESOLVABLE repair target instead of silently
         # succeeding. When nothing resolved, the loop body below never ran, so `rc` stayed 0 and
         # NOTHING was printed (measured: `aw runs repair totalgibberish` -> exit 0, zero bytes).
         # That is strictly worse than the read path, because `repair` is the one MUTATING verb on
@@ -4052,7 +4052,7 @@ def _run_viewer_cli_impl(args: argparse.Namespace, repo_root: Path) -> int:
     summary_only = getattr(args, "summary_only", False)
     latest_only = getattr(args, "latest_only", False)
     issues_only = getattr(args, "issues", False)
-    # IPD `zexed1` E-04: restores the evidenced `resolved`/`retired` rows the table suppresses by
+    # IPD `15gog-puf24` E-04: restores the evidenced `resolved`/`retired` rows the table suppresses by
     # default. It cannot unhide anything alarming, because nothing alarming is ever hidden.
     all_classes = getattr(args, "all_classes", False)
     is_json = getattr(args, "json", False)
@@ -4097,7 +4097,7 @@ def _run_viewer_cli_impl(args: argparse.Namespace, repo_root: Path) -> int:
                 is_json=is_json,
             )
 
-    # runsverify 7wei1o E-02/E-04: REFUSE a target that resolved to nothing, rather than dropping it
+    # runsverify 73zub-veb62 E-02/E-04: REFUSE a target that resolved to nothing, rather than dropping it
     # and rendering a plausible report at exit 0.
     #
     # The motivating case: `aw runs verify <run-id>` names no leaf, so `verify` was read as a TARGET,
@@ -4258,14 +4258,14 @@ def _run_viewer_cli_impl(args: argparse.Namespace, repo_root: Path) -> int:
     # The genuine EMPTY STATE, which stays a SUCCESS. Every token the caller named resolved to a run
     # (an unresolvable one was refused above), so reaching here means a FILTER excluded what matched,
     # or the repository simply has no runs. Neither is a failed request, so both keep exit 0
-    # (runsverify 7wei1o, OQ-01).
+    # (runsverify 73zub-veb62, OQ-01).
     #
-    # IPD 9jkek2 E-02: Write exclusion report to STDOUT (not stderr), because this is not a refusal
-    # (exit stays 0). 7wei1o's stderr choice was for an unresolvable-target REFUSAL whose stated
+    # IPD 78kiv-rap17 E-02: Write exclusion report to STDOUT (not stderr), because this is not a refusal
+    # (exit stays 0). 73zub-veb62's stderr choice was for an unresolvable-target REFUSAL whose stated
     # reason is that a refusal must never land in a stream a caller parses on stdout. A filter
     # exclusion is a successful narrowing and stdout is the report stream.
     #
-    # IPD t76qdk (backlog l5dq92) E-01: Under --agent, emit a validated aw.agent/v1 summary record
+    # IPD 89xer-roz85 (backlog 78rod-sox38) E-01: Under --agent, emit a validated aw.agent/v1 summary record
     def _current_filters() -> dict[str, Any]:
         return _build_viewer_filters_dict(
             set_filter=set_filter,
@@ -4315,13 +4315,13 @@ def _run_viewer_cli_impl(args: argparse.Namespace, repo_root: Path) -> int:
 
     # Collect artifact audits across displayed steps.
     #
-    # ONE GIT PASS FOR THE WHOLE TABLE (IPD `zexed1` E-02), built here and reused for every row.
+    # ONE GIT PASS FOR THE WHOLE TABLE (IPD `15gog-puf24` E-02), built here and reused for every row.
     # Measured in this lane over 3160 commits: this single pass costs ~68ms, while spawning a
     # `git log --grep` (~49ms) plus a `merge-base --is-ancestor` (~2.7ms) PER ROW costs ~26 SECONDS at
     # the review-measured 508 rows. That is the difference between a usable interactive read and an
     # unusable one, which is why the index is a parameter rather than something each audit fetches.
     #
-    # orchprobe (r2i1b1) E-04: the STEP is collected alongside its audit, in the same order, because a
+    # orchprobe (47sav-zer94) E-04: the STEP is collected alongside its audit, in the same order, because a
     # refusal is recorded on the step and is invisible from the audit alone. Without this, the machine
     # surfaces below could not see a refusal even though the ONE predicate can, which is the surface
     # DISAGREEMENT F-2 predicts (the table saying YES while `--json` omits the same item).
@@ -4361,7 +4361,7 @@ def _run_viewer_cli_impl(args: argparse.Namespace, repo_root: Path) -> int:
     def _issue_records() -> list[dict[str, Any]]:
         """The issue set for the machine surfaces: artifact discrepancies AND refusals.
 
-        ONE builder for `--json` and `--agent --issues` (r2i1b1 E-04), so the two cannot disagree.
+        ONE builder for `--json` and `--agent --issues` (47sav-zer94 E-04), so the two cannot disagree.
         Each record keeps the artifact-audit shape it always had, and a refused step additionally
         carries `refusal` with `code`/`reason`/`remedy` as DISCRETE fields rather than embedded prose
         (E-05), so a tool can read the remedy without parsing a sentence.
@@ -4388,7 +4388,7 @@ def _run_viewer_cli_impl(args: argparse.Namespace, repo_root: Path) -> int:
         return out
 
     if is_json:
-        # orchprobe (r2i1b1) E-03/E-04: through the ONE builder over the ONE predicate.
+        # orchprobe (47sav-zer94) E-03/E-04: through the ONE builder over the ONE predicate.
         disc = _issue_records()
 
         if issues_only:
@@ -4489,12 +4489,12 @@ def _run_viewer_cli_impl(args: argparse.Namespace, repo_root: Path) -> int:
 
     # Human display
     if issues_only:
-        # orchprobe (r2i1b1) E-03/E-04: through the ONE predicate, WITH the steps, so `--issues`
+        # orchprobe (47sav-zer94) E-03/E-04: through the ONE predicate, WITH the steps, so `--issues`
         # reports a refusal rather than claiming a clean run. The old wording named only artifacts,
         # which would have been a lie about a refused run.
         disc = [a for a, st in zip(all_audits, all_steps) if step_has_issue(a, st)]
         if not disc:
-            # WORDING DELIBERATELY UNCHANGED (r2i1b1 D-1). This line is reached only when there is
+            # WORDING DELIBERATELY UNCHANGED (47sav-zer94 D-1). This line is reached only when there is
             # NOTHING to report (no discrepancy AND no refusal), so it is never shown on a refused
             # run and cannot mislead. It is pinned by `tests/test_run_viewer.py`, which this plan does
             # NOT declare in `Scope-Paths`, and E-04 requires a clean run to be unchanged at all five

@@ -1,6 +1,6 @@
 """Outcome tests for case-insensitive sensitive key matching in RedactionPolicy.
 
-Covers IPD pbl020 (backlog go20fk):
+Covers IPD 34muk-wag74 (backlog 75qas-pux75):
 - Case-insensitive sensitive key matching on both configured and payload keys
 - Preserves original payload key spellings in redacted dicts
 - Handles nested dicts, list of dicts, and list values under sensitive keys

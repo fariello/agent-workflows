@@ -1,4 +1,4 @@
-"""Subprocess equivalence and rewritten-suite tests for ``tools/fixture_codemod.py`` (IPD ``j2xjtt`` E-09).
+"""Subprocess equivalence and rewritten-suite tests for ``tools/fixture_codemod.py`` (IPD ``96joc-von20`` E-09).
 
 Moved out of ``tests/test_fixture_codemod.py`` per E-09's 10-second serial wall-time
 bound because combined execution of cases (a)-(c), (e)-(f), (g), and (h) under
@@ -141,7 +141,7 @@ class FixtureCodemodEquivalenceTests(unittest.TestCase):
     def test_ipd_concern_and_scope_apply_equivalence_and_rewritten_tests_pass(
         self,
     ) -> None:
-        """kbh055 E-03: --apply preserves IPD Concern/Scope with zero not-equivalent refusals."""
+        """72qoh-duz54 E-03: --apply preserves IPD Concern/Scope with zero not-equivalent refusals."""
         with tempfile.TemporaryDirectory() as td:
             repo, target = _stage_fixture_in_temp_repo(
                 Path(td),
@@ -228,7 +228,7 @@ class FixtureCodemodEquivalenceTests(unittest.TestCase):
     def test_backlog_and_prompt_h1_title_apply_equivalence_and_rewritten_tests_pass(
         self,
     ) -> None:
-        """osq7nu E-03: --apply maps backlog/prompt H1 titles with zero not-equivalent refusals."""
+        """37yov-xey14 E-03: --apply maps backlog/prompt H1 titles with zero not-equivalent refusals."""
         with tempfile.TemporaryDirectory() as td:
             repo, target = _stage_fixture_in_temp_repo(
                 Path(td),
@@ -304,7 +304,7 @@ class FixtureCodemodEquivalenceTests(unittest.TestCase):
     def test_body_kwarg_full_record_apply_equivalence_and_rewritten_tests_pass(
         self,
     ) -> None:
-        """svpml2 E-03: --apply rewrites full record body= literals and keeps body prose."""
+        """39vuq-duf77 E-03: --apply rewrites full record body= literals and keeps body prose."""
         with tempfile.TemporaryDirectory() as td:
             repo, target = _stage_fixture_in_temp_repo(
                 Path(td),

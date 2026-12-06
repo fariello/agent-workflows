@@ -4,13 +4,13 @@
 WHY THIS FILE EXISTS, stated first because its whole value is reproducibility. Every plan in the
 `hostdedup` Set (and `rununify` before it) quotes a fork count, and until this file landed NONE of
 those numbers could be re-derived: the authoring scans were ad hoc, run in a shell and thrown away.
-The `hostdedup` orchestrator (`a5wdne`) records the consequence as its PR-006 -- "the same AST scan
-that produced the baseline" does not exist in-tree -- and its Order 04 acceptance plan (`04vf1h`)
+The `hostdedup` orchestrator (`78cor-rem47`) records the consequence as its PR-006 -- "the same AST scan
+that produced the baseline" does not exist in-tree -- and its Order 04 acceptance plan (`75dus-puc97`)
 refuses to improvise one, requiring THIS scanner by path. So the contract this file owes its callers
 is not "a number" but "the SAME number, next week, from a different machine, by a different agent".
 
 THE METRIC IS STATED, NOT IMPLIED, and that is load-bearing. Three different line metrics circulated
-in the Set's plans and they differ by more than 2x on the same symbol set (review of `li44r9`
+in the Set's plans and they differ by more than 2x on the same symbol set (review of `54zay-qid96`
 measured the 17 identical symbols at 583 lines by SPAN, 408 by span-minus-docstrings and 196 by
 `ast.unparse`), which is how a plan came to quote "380 lines" that reproduces under no metric at
 all. This scanner therefore:
@@ -46,11 +46,11 @@ there. That blindness is MEASURED HISTORY in this repository rather than a hypot
 `agy_runipd` re-fork `Palette`, `_one_line` and `_strip_ansi`, and let `Heartbeat` actually DRIFT, so
 a display fix in the owning module silently never reached `aw agy run`. Its E-03 therefore requires
 the single-implementation check to be "AST-level and REPO-WIDE across `agent_workflows/*.py`, not a
-pairwise check of the two runners". `--repo-wide` is that sweep, and plan `40it5e` E-01 consumes it.
+pairwise check of the two runners". `--repo-wide` is that sweep, and plan `89zez-zig66` E-01 consumes it.
 
 READ THE REPO-WIDE SECTION'S OWN WARNING BEFORE ACTING ON IT. A name collision is NOT a re-fork, and
 by NAME this sweep "finds" nine that do not exist: nine different modules define a `main`, and
-`build_parser`, `terminate_process` and `validate_manifest` collide the same way. `tvnq50` records an
+`build_parser`, `terminate_process` and `validate_manifest` collide the same way. `56gaq-yoq82` records an
 executor making exactly that error. So the sweep classifies by NORMALIZED BODY and reports a
 CO-DEFINED-ELSEWHERE symbol with its similarity, never as a verdict.
 
@@ -394,7 +394,7 @@ def is_pure_delegation(node: ast.stmt) -> bool:
 
     This fixes the measured false negative where delegating subclasses overriding only `__init__`
     to inject host callables were reported as three-way forks because `ast.ClassDef` was rejected outright.
-    A wrapper is NOT duplication: the maintainer's `818uru` OQ-02 ruling makes it the target form, so
+    A wrapper is NOT duplication: the maintainer's `46fix-faq80` OQ-02 ruling makes it the target form, so
     counting one as a fork would overstate the remaining work.
     """
     if isinstance(node, ast.ClassDef):
@@ -454,7 +454,7 @@ def references_module(node: ast.stmt, module: str) -> bool:
     THE BROAD QUESTION, deliberately, and it is a DIFFERENT question from
     :func:`is_pure_delegation`'s. That predicate asks "is this body NOTHING BUT a delegation?"; this
     one asks "does this body delegate AT ALL?". The two disagree on a body that computes host values
-    and then calls one shared helper, and that disagreement is the whole residue question `gqo6if`
+    and then calls one shared helper, and that disagreement is the whole residue question `46yem-jud73`
     exists to settle, so both are reported rather than one standing in for the other.
 
     Matches an `ast.Attribute` on the module name (`runner_shared.x`), a `from ... import` naming it,
@@ -504,7 +504,7 @@ def normalized_similarity(oc_node: ast.stmt, agy_node: ast.stmt) -> float:
     logic" rather than "how differently are the two hosts spelled". Without it, two byte-identical
     bodies that merely name their own host score below 1.0 and look like a real divergence.
 
-    A SIMILARITY IS NOT A DECISION, and this scanner deliberately does not threshold it. `gqo6if`
+    A SIMILARITY IS NOT A DECISION, and this scanner deliberately does not threshold it. `46yem-jud73`
     E-02 records the measured counter-examples in both directions: a near-1.0 pair can be a genuine
     per-host capability (nothing forces duplication to be spelled differently), and a low-scoring
     pair can be pure duplication one side has merely reformatted.
@@ -559,7 +559,7 @@ def scan_hazards(node: ast.stmt, source_segment: str) -> dict[str, Any]:
 
     `__file__` is reported as a plain count because it has no benign form here: it evaluates in the
     module where the code is DEFINED, so relocating a body that reads it silently changes its value,
-    which is the defect that blocked `orziju`'s relocation (two analytics consumers key on the driver
+    which is the defect that blocked `86zix-vig62`'s relocation (two analytics consumers key on the driver
     path's basename, so a relocated `__file__` makes runs host-unattributable).
 
     A host TOKEN is split, because the two cases need different remedies. In CODE it binds one host's
@@ -600,7 +600,7 @@ def repo_wide_sweep() -> dict[str, Any]:
 
     IT REPORTS, IT DOES NOT RULE, and the distinction is load-bearing because the naive form of this
     sweep is actively misleading. Matching on NAME alone reports eleven re-forks of which nine are
-    mere collisions (nine modules define a `main`), and `tvnq50` records the method correction after an
+    mere collisions (nine modules define a `main`), and `56gaq-yoq82` records the method correction after an
     executor hit exactly that. So each co-definition carries the normalized-body similarity and the
     identity verdict, and the caller reads them.
 
@@ -789,7 +789,7 @@ def census(symbols: Iterable[str] | None = None) -> dict[str, Any]:
         records[name] = {
             "identical": oc_norm == agy_norm,
             "wrapper": wrapper,
-            # `gqo6if` E-01: the two defensible residue tests, reported SEPARATELY with the test that
+            # `46yem-jud73` E-01: the two defensible residue tests, reported SEPARATELY with the test that
             # produced each named in the output, because the authoring measurement of this Set quoted
             # one number without its test and it reproduced under neither.
             "residue_class": residue_class(oc_node, agy_node),
@@ -827,7 +827,7 @@ def census(symbols: Iterable[str] | None = None) -> dict[str, Any]:
             "identity: ast.unparse with docstrings stripped from every scope; "
             "a thin runner_shared delegation is NOT counted as a fork"
         ),
-        # `gqo6if` E-01/V-01: the two tests stated IN THE OUTPUT, so a figure can never be quoted
+        # `46yem-jud73` E-01/V-01: the two tests stated IN THE OUTPUT, so a figure can never be quoted
         # without the test that produced it, and the LINE METRIC named beside them for the same
         # reason (three metrics circulate here and differ by more than 2x on one symbol).
         "strict_test": (
@@ -1031,7 +1031,7 @@ def render(
         f"({', '.join(data['large_functions_still_forked']) or 'none'})"
     )
     out.append("")
-    # `gqo6if` E-01: THE RESIDUE, under BOTH tests, each printed WITH ITS DEFINITION and the line
+    # `46yem-jud73` E-01: THE RESIDUE, under BOTH tests, each printed WITH ITS DEFINITION and the line
     # metric named. Never print one of these counts alone: the two disagree by design, and the
     # disagreement is the per-symbol question, not a rounding error to pick a winner from.
     out.append("RESIDUE, UNDER TWO TESTS (both reported; neither is 'the' number)")

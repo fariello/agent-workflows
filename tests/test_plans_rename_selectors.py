@@ -1,4 +1,4 @@
-"""Tests for plans rename and group selector resolution (IPD 87m438).
+"""Tests for plans rename and group selector resolution (IPD 53fuh-wus22).
 
 Pins that `aw rename plans <sel>` and `aw group plans <sel>` accept the same universal
 selector vocabulary as other types (filename, stem, path, id6), that the declared id6 is
@@ -52,7 +52,7 @@ def repo_with_plans(tmp_path: Path) -> tuple[Path, dict[str, Path]]:
     # Legacy plan fixture
     p_legacy = builder.materialize(
         "ipd",
-        id6="7qx7ys",
+        id6="96tar-fud41",
         fields={
             "status": "draft",
             "plan_role": "child",
@@ -65,7 +65,7 @@ def repo_with_plans(tmp_path: Path) -> tuple[Path, dict[str, Path]]:
             "created_day": "2026-08-08",
         },
         body="# IPD: Migrate Existing Plans\n\n## Goal\n\nTest goal.\n",
-        destination="plans/pending/20260808-plans-adopter-06-7qx7ys-migrate-existing-plans.ipd.md",
+        destination="plans/pending/20260808-plans-adopter-06-96tar-fud41-migrate-existing-plans.ipd.md",
     )
 
     # Standalone (set-less) plan fixture for E-02
@@ -178,7 +178,9 @@ def test_rename_and_group_by_id6_control(repo_with_plans: tuple[Path, dict[str, 
     assert "would set Set=newgroup" in out_grp
 
     # Legacy control
-    rc_leg, out_leg = run_aw(repo, "rename", "plans", "7qx7ys", "--slug", "new-slug")
+    rc_leg, out_leg = run_aw(
+        repo, "rename", "plans", "96tar-fud41", "--slug", "new-slug"
+    )
     assert rc_leg == 0, f"Expected rc=0, got rc={rc_leg}. Output:\n{out_leg}"
     assert "would rename" in out_leg
 
@@ -233,8 +235,8 @@ def test_corruption_pin_id6_preserved_on_filename_rename(
         parsed_leg is not None
     ), f"Renamed file {renamed_leg.name} does not match clustered grammar!"
     assert (
-        parsed_leg.group("id6") == "7qx7ys"
-    ), f"Corrupted id6! Expected '7qx7ys', got '{parsed_leg.group('id6')}' in {renamed_leg.name}"
+        parsed_leg.group("id6") == "96tar-fud41"
+    ), f"Corrupted id6! Expected '96tar-fud41', got '{parsed_leg.group('id6')}' in {renamed_leg.name}"
     assert parsed_leg.group("set") == "plans-adopter"
 
 
@@ -274,7 +276,7 @@ def test_corruption_pin_setless_plan_uses_declared_id6_as_setid(
 
 
 def test_guard_order_preservation_e3hzyc(repo_with_plans: tuple[Path, dict[str, Path]]):
-    """(a) e3hzyc: a bare `aw group plans <sel> --set X` with no --order preserves each plan's own Order,
+    """(a) 23tub-baq26: a bare `aw group plans <sel> --set X` with no --order preserves each plan's own Order,
     and with --rename keeps its NN slot.
     """
     repo, files = repo_with_plans
@@ -299,7 +301,7 @@ def test_guard_order_preservation_e3hzyc(repo_with_plans: tuple[Path, dict[str, 
         parsed.group("nn") == "06"
     ), f"Expected NN slot '06' preserved, got '{parsed.group('nn')}' in {renamed.name}"
     assert parsed.group("set") == "newgrp"
-    assert parsed.group("id6") == "7qx7ys"
+    assert parsed.group("id6") == "96tar-fud41"
     assert_field(renamed, "order", 6)
     assert_field(renamed, "set", "newgrp")
 
@@ -307,7 +309,7 @@ def test_guard_order_preservation_e3hzyc(repo_with_plans: tuple[Path, dict[str, 
 def test_guard_no_clobber_order_and_date_vf03z3(
     repo_with_plans: tuple[Path, dict[str, Path]],
 ):
-    """(b) vf03z3: a bare `aw rename plans <filename>` does not clobber - Order: to 0 and does not recompute date."""
+    """(b) 93naq-mos43: a bare `aw rename plans <filename>` does not clobber - Order: to 0 and does not recompute date."""
     repo, files = repo_with_plans
     src_legacy = files["legacy"]  # date 20260808, order 6
     rc, out = run_aw(
@@ -325,12 +327,12 @@ def test_guard_no_clobber_order_and_date_vf03z3(
     assert (
         parsed.group("nn") == "06"
     ), f"Order was clobbered to 0! Expected '06', got '{parsed.group('nn')}'"
-    assert parsed.group("id6") == "7qx7ys"
+    assert parsed.group("id6") == "96tar-fud41"
     assert_field(renamed, "order", 6)
 
 
 def test_guard_slug_derivation_5rzupk(repo_with_plans: tuple[Path, dict[str, Path]]):
-    """(c) 5rzupk: a rename --order with no --slug changes only the Order facet and does not inject
+    """(c) 47van-hiw90: a rename --order with no --slug changes only the Order facet and does not inject
     the <setid>-NN- cluster prefix into the slug.
     """
     repo, files = repo_with_plans
@@ -416,7 +418,7 @@ def test_guard_setid_expansion_ordering(repo_with_plans: tuple[Path, dict[str, P
 def test_guard_foreign_type_path_refusal_eby93o(
     repo_with_plans: tuple[Path, dict[str, Path]],
 ):
-    """(e) Order 01 / eby93o containment: a foreign-type path handed to `aw rename plans` refuses."""
+    """(e) Order 01 / 20beh-zes43 containment: a foreign-type path handed to `aw rename plans` refuses."""
     repo, _ = repo_with_plans
     spec_path = RecordBuilder(repo).spec(
         title="Demo Spec",
@@ -527,7 +529,7 @@ def test_guard_multi_match_refusal_and_force_f15(
 
 @pytest.mark.core
 class TestPlansRenameAndGroupSelectorNarrowing:
-    """Covers mnlaoa E-08 / V-08 for plans rename/group narrowing with -s, --sid, -d."""
+    """Covers 13nor-yaz62 E-08 / V-08 for plans rename/group narrowing with -s, --sid, -d."""
 
     def test_plans_group_and_rename_narrowed_by_status_sid_and_date(
         self, tmp_path: Path

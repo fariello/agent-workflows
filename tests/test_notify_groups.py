@@ -1,4 +1,4 @@
-"""Question groups in notification and chat channels (plan uqp95y, spec 6kwd2e R4, R10).
+"""Question groups in notification and chat channels (plan 87mac-riv24, spec 21bis-mex58 R4, R10).
 
 Drives the real notify functions against tmp_path run directories populated with
 question_inbox.write_question, under the conftest AW_HOME sandbox, with no network

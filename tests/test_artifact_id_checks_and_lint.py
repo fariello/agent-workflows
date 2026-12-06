@@ -1,6 +1,6 @@
 """Behavioral core tests for dual-format artifact ID checks, research contract, and IPD schema/lint.
 
-Covers spec ``2aqq1c`` R1, R4.3, R5.1-R5.3, AC-1, and AC-2 across:
+Covers spec ``76yeh-wib20`` R1, R4.3, R5.1-R5.3, AC-1, and AC-2 across:
 - ``agent_workflows.check_engine`` (``parse_cited_spec_ids``, ``find_from_backlog_plans``,
   ``find_from_backlog_specs``, ``resolve_gate_ref``, ``check_review_dangling``,
   ``check_id_outside_metadata_region``, ``_normalize_id6_filter``, ``_declared_id6``),
@@ -35,7 +35,7 @@ ID10_ALT = "10pev-diw99"
 ID6_LEGACY = "99mu2h"
 ID6_RESEARCH = "rsch01"
 
-# Shared malformed ID set from IPD a7amz0 E-03 / spec 2aqq1c AC-1 and AC-2.
+# Shared malformed ID set from IPD 64hiw-mat56 E-03 / spec 76yeh-wib20 AC-1 and AC-2.
 MALFORMED_IDS = (
     "03bim-tox82",  # leading zero (M must be 1-9)
     "43lim-tox82",  # excluded consonant 'l'
@@ -499,8 +499,8 @@ class TestIpdSchemaDualFormatIds:
     def test_parse_carrier_ids_accepts_dual_format_and_partitions_malformed(
         self,
     ) -> None:
-        good, bad = ipd_schema.parse_carrier_ids(f"{ID10_PRIMARY}, k4c3jb")
-        assert good == (ID10_PRIMARY, "k4c3jb")
+        good, bad = ipd_schema.parse_carrier_ids(f"{ID10_PRIMARY}, 93day-tot39")
+        assert good == (ID10_PRIMARY, "93day-tot39")
         assert bad == ()
 
     @pytest.mark.parametrize("bad_id", MALFORMED_IDS)

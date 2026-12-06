@@ -1,4 +1,4 @@
-"""Tests for bounded correction turns on refused production and review actions (IPD nnsa2o).
+"""Tests for bounded correction turns on refused production and review actions (IPD 11wiv-nen26).
 
 Covers:
 - E-01: production_set_retry_decision unit cases (budget, exhausted, mixed, idempotency key).
@@ -306,7 +306,7 @@ def _fake_probe_pass(
 
 
 class TestProductionCorrectionTurn(unittest.TestCase):
-    """Test suite validating IPD nnsa2o."""
+    """Test suite validating IPD 11wiv-nen26."""
 
     def test_e01_production_set_retry_decision_unit(self) -> None:
         """V-01: Unit test for production_set_retry_decision across budget, exhausted, mixed, repeated key."""

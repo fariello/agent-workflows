@@ -1,4 +1,4 @@
-"""Tests that --agent records emit checked:0 instead of omitting the count (IPD kifrou).
+"""Tests that --agent records emit checked:0 instead of omitting the count (IPD 95fap-dos49).
 
 Verifies that aw specs check --agent and aw backlog check --agent report
 {"checked": 0} on empty artifact trees rather than omitting the count key,
@@ -54,7 +54,7 @@ def _parse_agent_result(stdout: str) -> dict:
 
 
 def _anchored_repo(td: str, tree: str) -> Path:
-    """A temp git repo anchored as a project BEFORE any CLI call (fixture-anchoring, akhwp7 F-9).
+    """A temp git repo anchored as a project BEFORE any CLI call (fixture-anchoring, 80cuy-qiv10 F-9).
 
     ``backlog check``, ``attention --check`` and ``research check-refs`` climb to the nearest
     ancestor project; creating ``.aw/records/<tree>`` first keeps them inside the temp repo.
@@ -165,7 +165,7 @@ class AgentCheckedCountTests(unittest.TestCase):
 
 
 class HumanCheckedCountTests(unittest.TestCase):
-    """rolswj/akhwp7: the HUMAN surface of four check commands states its examined count."""
+    """70poz-fay53/80cuy-qiv10: the HUMAN surface of four check commands states its examined count."""
 
     # --- backlog check ---------------------------------------------------------------------
     def test_backlog_check_human_emits_checked_zero_on_empty_tree(self):

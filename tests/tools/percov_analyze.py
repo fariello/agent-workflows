@@ -1,4 +1,4 @@
-"""Analyzer for per-test coverage data (IPD qqrgv3).
+"""Analyzer for per-test coverage data (IPD 21viz-yam91).
 
 Reads combined coverage data (.coverage), builds per-context and per-module
 line and arc sets in one pass, computes unique lines/arcs, identical/subset

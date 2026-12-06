@@ -1,13 +1,13 @@
 """Tests verifying that coverage_record and proposal-fallback history writers use the UTC clock.
 
-Spec 4sd62s Section 4.2b ("One clock for each stored value") requires:
+Spec 45xew-rij49 Section 4.2b ("One clock for each stored value") requires:
 "Every writer, tool and human-facing helper alike, records UTC; local time is a
 RENDER-TIME concern only."
 
 DECISIONS.md D55 ("Human-facing timestamps use LOCAL time, not UTC") rules filename
 prefixes local while history records remain UTC.
 
-IPD 8chbn9 E-02:
+IPD 35fut-pah24 E-02:
 Parameterized tests over Pacific/Kiritimati (UTC+14) and Pacific/Honolulu (UTC-10)
 verifying that coverage_record.write and runner proposal fallback stamp UTC dates.
 """

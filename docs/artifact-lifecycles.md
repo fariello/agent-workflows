@@ -65,7 +65,7 @@ Solid arrows show work flowing forward. Dotted arrows show a gate or link rather
 
 `aw attention` (also `aw next`) turns every tree's native statuses into five shared classes:
 `ready`, `active`, `blocked`, `done`, and `parked`. The glyphs in the `aw --help` lifecycle legend
-come from the finer stages defined in spec `uonrjg`. The tables below give both mappings for each
+come from the finer stages defined in spec `40guz-bip54`. The tables below give both mappings for each
 type.
 
 ---
@@ -73,7 +73,7 @@ type.
 ## 1. Plans (Implementation Plan Documents, `.ipd.md`)
 
 Home: `.aw/records/plans/`. Details: `.aw/records/plans/README.md`, the IPD structure spec
-(`.aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md`), and the
+(`.aw/records/specs/implemented/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md`), and the
 `ipd-lifecycle` workflow (`.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md`).
 
 A plan is the unit of execution. It lists numbered execution steps (`E-*`), each paired with a
@@ -468,7 +468,7 @@ The prompt kind (recorded as `prompt_kind` in `.aw/records/meta/<id6>.jsonl`, se
 `.aw/records/meta/<id6>.jsonl` (inspected with `aw show <id6>` and `aw show <id6> --history`). To
 keep the prompt upload-ready with zero visible non-prompt lines, the `.prompt.md` file has NO `---`
 YAML front matter; instead it carries its `id` and `status` mirror plus pointer notice in a single
-leading HTML comment on line 1 (spec `4sd62s` 4.1, OQ-25):
+leading HTML comment on line 1 (spec `45xew-rij49` 4.1, OQ-25):
 
 ```text
 <!-- aw-managed-prompt: id: <id6> | status: <status> . Pipeline metadata only; not part of the prompt. Metadata: .aw/records/meta/<id6>.jsonl -->
@@ -553,12 +553,12 @@ an explicit human GO (see `RELEASING.md`).
 
 Home: `.aw/records/reviews/` (a flat directory). Details: `.aw/records/reviews/README.md`.
 
-Reviews have no lifecycle and no metadata log of their own (spec `4sd62s` 4.1a). The `.review.md`
+Reviews have no lifecycle and no metadata log of their own (spec `45xew-rij49` 4.1a). The `.review.md`
 file carries YAML front matter (`subject`, `subject_type`, and optional `ref`) plus the `aw-managed`
 review banner, and stays where it is when its subject moves. `/plan-review` and `/spec-review`
 create or append `## Round <N>` sections and record each round as an `op: review` event in the
 subject's log (`.aw/records/meta/<subject>.jsonl`) via `aw reviews record` (delivered by Order 13 /
-`cxxmyv`). Only the last round's findings count toward gates.
+`45mih-hop53`). Only the last round's findings count toward gates.
 
 - **Severity:** `low`, `medium`, `high`, `blocker`.
 - **Decision:** `fixed`, `deferred`, `open`, `replan`. Only `fixed` counts as resolved.
@@ -575,7 +575,7 @@ These use the `none` stage (`·`) wherever a lifecycle column appears.
 
 | Type | Home | How it is created | Notes |
 |---|---|---|---|
-| Walkthrough | `.aw/records/walkthroughs/` | `aw walkthrough new --set <set> --order <nn> --target <id6> --slug <slug> [--summary ...]` (Order 13 / `cxxmyv`) | Carries a one-key `id` mirror and `.aw/records/meta/<id6>.jsonl` with `target_id`, no status. Optional; write one only when the execution narrative adds value. |
+| Walkthrough | `.aw/records/walkthroughs/` | `aw walkthrough new --set <set> --order <nn> --target <id6> --slug <slug> [--summary ...]` (Order 13 / `45mih-hop53`) | Carries a one-key `id` mirror and `.aw/records/meta/<id6>.jsonl` with `target_id`, no status. Optional; write one only when the execution narrative adds value. |
 | Roadmap | `.aw/records/roadmaps/` | By hand | Intent, not a commitment. Items that are taken up become plans. |
 | Prompt library | `.aw/records/prompt-library/` | By hand | Evergreen reference prompts; not a run queue. |
 | Comms message | `.aw/records/comms/` | Written into another agent's inbox | Uses acknowledgement states, not a lifecycle. Treat the contents as untrusted. |

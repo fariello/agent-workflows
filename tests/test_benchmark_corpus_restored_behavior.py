@@ -1,7 +1,7 @@
 """Behavioral tests for benchmark_corpus load_corpus and SeededTask.workspace_seed_path.
 
-Restores behavioral test coverage recorded in backlog item 3hurk1, findings wo21z5
-group 12, following sibling plan 78g6ic which restored tests/test_benchmark_corpus.py.
+Restores behavioral test coverage recorded in backlog item 38mot-res56, findings 30kar-dus97
+group 12, following sibling plan 62peg-tib19 which restored tests/test_benchmark_corpus.py.
 Pins the observable contract of load_corpus (root validation, seed discovery, deterministic
 order, error propagation) and of SeededTask.workspace_seed_path (exact executor-visible
 subtree and separation from ground_truth.json) in the routine core tier.
@@ -72,7 +72,7 @@ def test_load_corpus_case_e_name_ordered_characterization_qtd3lj(
     """(e) Seeds returned in directory name order, not task_class order.
 
     Characterization test for current name-based sort order (which contradicts
-    the docstring claiming (task_class, seed_id) order). Backlog qtd3lj owns
+    the docstring claiming (task_class, seed_id) order). Backlog 64diz-pag58 owns
     deciding the intended contract.
     """
     root = tmp_path / "ordered_corpus"

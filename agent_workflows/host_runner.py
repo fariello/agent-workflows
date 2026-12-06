@@ -1,4 +1,4 @@
-"""Generic structured host worker runner (execset Order 04, `31744f` E-01).
+"""Generic structured host worker runner (execset Order 04, `46nuk-jop18` E-01).
 
 One evidence-gated worker interface the Set coordinator uses to start, monitor, time-out, cancel,
 and collect a VALIDATED terminal envelope from an isolated task, on any supported host, without

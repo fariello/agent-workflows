@@ -1,4 +1,4 @@
-"""Tests for record-to-repository reverse-mapping under AW_HOME (IPD ki6t17, backlog 4uw2a6).
+"""Tests for record-to-repository reverse-mapping under AW_HOME (IPD 35mab-bop49, backlog 84xug-zov18).
 
 Validates that:
 1. project_context.record_owner_root resolves a record file under

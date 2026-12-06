@@ -2,7 +2,7 @@
 
 > [!NOTE]
 > **POLICY RETRACTED (2026-09-10)**: The automatic non-TTY switch to JSONL announced for
-> 2.0.0 was retracted by maintainer ruling (ttyflags `yaxr4i` OQ-01). Piped output stays human
+> 2.0.0 was retracted by maintainer ruling (ttyflags `61qak-miw18` OQ-01). Piped output stays human
 > text. Explicit flags (`--agent` for `aw.agent/v1` JSONL, `--json` for full structured JSON)
 > are the only way to obtain machine output. See section 9 of the
 > [CLI Output Mode Contract](cli-output-contract.md).
@@ -41,10 +41,10 @@ restores legacy shapes under `--agent`.
 > Historical rationale (retracted):
 > "`agent-workflows` is pre-wide-adoption, and the maintainer chose one clean machine convention
 > over carrying legacy wire forms forever (recorded in the awcliux program open question OQ-01 and
-> consistent with the command-surface spec `20260818-syhlhc-01`). One format, validated by a schema,
+> consistent with the command-surface spec `20260818-20yub-kis57-01`). One format, validated by a schema,
 > is cheaper to consume and impossible to silently diverge from."
 
-This policy was retracted on 2026-09-10 (maintainer ruling, ttyflags `yaxr4i` OQ-01) because the
+This policy was retracted on 2026-09-10 (maintainer ruling, ttyflags `61qak-miw18` OQ-01) because the
 automatic switch never shipped, existing scripts relied on human text in pipes, and switching would
 break them with no gain; see [CLI Output Mode Contract](cli-output-contract.md) section 9.
 

@@ -1,6 +1,6 @@
-"""Tests for universal artifact rename CLI support (IPD renametypes-01, 53yczi).
+"""Tests for universal artifact rename CLI support (IPD renametypes-01, 97rez-qem49).
 
-Restored for backlog q86fxm (findings b1mx2w) from 19313eed^. All tests restored.
+Restored for backlog 22xem-raq70 (findings 73zom-mat56) from 19313eed^. All tests restored.
 """
 
 from __future__ import annotations
@@ -231,7 +231,7 @@ class TestArtifactRename(unittest.TestCase):
 
 @pytest.mark.core
 class TestRenameNormalizedSelectors(unittest.TestCase):
-    """Covers mnlaoa E-08 / V-08 for aw rename: --new-date and -d/--sid/-s narrowing."""
+    """Covers 13nor-yaz62 E-08 / V-08 for aw rename: --new-date and -d/--sid/-s narrowing."""
 
     def test_rename_research_with_new_date_and_date_filter(self) -> None:
         tmp = Path(tempfile.mkdtemp(prefix="aw_rename_sel_"))

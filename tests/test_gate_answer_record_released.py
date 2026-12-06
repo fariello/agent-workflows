@@ -1,4 +1,4 @@
-"""Behavioral tests for the gate-answer record 'released' field (IPD nzznlm / backlog w51mpv).
+"""Behavioral tests for the gate-answer record 'released' field (IPD 53hon-yiw39 / backlog 17joj-xej53).
 
 Proves that:
 1. 'released' records whether the answer actually released the lane (agreeing with GateAnswerOutcome.release).

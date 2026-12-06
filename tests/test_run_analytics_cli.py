@@ -10,7 +10,7 @@ Validates that:
    analyses) in summary and evidence rather than a bare row count.
 5. `aw runs query overview --agent` remains conforming to aw.agent/v1 item streams.
 
-Restoration per backlog n6h5eg and findings b1mx2w from source revision 19313eed^:
+Restoration per backlog 54zaw-zus97 and findings 73zom-mat56 from source revision 19313eed^:
 restores 75 gap tests and 2 adjusted intended-change tests. Two tests were deliberately
 not restored: DeclarationContractTests.test_no_new_undeclared_parser_leaf (invariant is
 owned by tests/test_command_surface_declarations.py::test_zero_undeclared_parser_leaves)
@@ -652,7 +652,7 @@ class ParserRegistrationTests(_RepoFixture):
 
         THE COUNT IN THIS ASSERTION HAS MOVED TWICE AND WILL MOVE AGAIN, which is the finding rather
         than an annoyance. It read "ONE exception" before Order 08 (`repair` alone), "TWO" after
-        Order 08 (`analyze`), and "FOUR" after Order 09 (`ixis0c`) added `export` and `submit`. So
+        Order 08 (`analyze`), and "FOUR" after Order 09 (`75yig-dek22`) added `export` and `submit`. So
         the NAMES are what this test really pins: every verb declared `mutation` under `runs` in
         `COMMAND_INVENTORY` must be named in the help text, derived from the inventory rather than
         hand-listed, so a fifth mutating verb fails here instead of shipping a help string that
@@ -859,7 +859,7 @@ class RoutingAndCollisionTests(_RepoFixture):
 
         Re-measured in this lane: `aw runs -- status` REFUSES (exit 2) rather than returning every
         run. The plan cited a review-time measurement of 135 runs matching via a raw-text fallback;
-        that fallback was replaced by `_state_setids` in commit 9c589d2d (runsverify 7wei1o E-07), so
+        that fallback was replaced by `_state_setids` in commit 9c589d2d (runsverify 73zub-veb62 E-07), so
         the behavior the plan told this item to report is already fixed. Pinned here so a regression
         to raw-substring matching fails loudly. No assertion in this suite depends on the old bug.
         """
@@ -1197,7 +1197,7 @@ class QueryGrammarTests(_RepoFixture):
         self.assertIn("sample_size", result.payload)
 
 
-# ================================================== metgap `6krsym`: the metric surface is HONEST
+# ================================================== metgap `49zeg-bah57`: the metric surface is HONEST
 def _entry(
     run_id: str,
     *,
@@ -1228,7 +1228,7 @@ def _entry(
 class NumbersForTests(unittest.TestCase):
     """THE FIRST DIRECT TEST OF `_numbers_for` (it had none), plus its new absence classification.
 
-    Measured while authoring metgap `6krsym`: zero matches for the symbol across `tests/`, so every
+    Measured while authoring metgap `49zeg-bah57`: zero matches for the symbol across `tests/`, so every
     assertion below is added coverage rather than a change to pinned behavior.
     """
 
@@ -1318,7 +1318,7 @@ class NumbersForTests(unittest.TestCase):
 
 
 class HonestMetricSurfaceTests(unittest.TestCase):
-    """metgap `6krsym`: every offered metric computes, and a removed one REFUSES."""
+    """metgap `49zeg-bah57`: every offered metric computes, and a removed one REFUSES."""
 
     def setUp(self) -> None:
         self.maxDiff = None

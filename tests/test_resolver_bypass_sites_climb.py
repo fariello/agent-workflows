@@ -1,4 +1,4 @@
-"""Regression test suite for resolver-bypass sites climb (IPD dirsilent-03 sjsb04).
+"""Regression test suite for resolver-bypass sites climb (IPD dirsilent-03 98kik-jeg54).
 
 Pins:
 - Subprocess execution with isolated HOME and lane PYTHONPATH.

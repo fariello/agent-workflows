@@ -1,4 +1,4 @@
-"""Fake Telegram Bot API HTTP server for tests (qchan-10 qrup8m E-05).
+"""Fake Telegram Bot API HTTP server for tests (qchan-10 48jup-fez64 E-05).
 
 Runs an http.server on loopback emulating Telegram Bot API endpoints:
 getMe, getWebhookInfo, sendMessage, getUpdates, answerCallbackQuery,

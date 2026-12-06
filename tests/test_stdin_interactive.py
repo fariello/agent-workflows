@@ -1,4 +1,4 @@
-"""Tests for term.stdin_is_interactive and its authority-gate consumers (IPD k4vi7z)."""
+"""Tests for term.stdin_is_interactive and its authority-gate consumers (IPD 38gop-quz95)."""
 
 from __future__ import annotations
 

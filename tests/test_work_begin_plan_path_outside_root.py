@@ -1,4 +1,4 @@
-"""Regression tests for `aw work begin` plan_path relativization (IPD t1fri2).
+"""Regression tests for `aw work begin` plan_path relativization (IPD 90kut-jeb24).
 
 Verifies that:
 1. For clean-delta presets (`completely-clean-target`, `local-only`), plans living outside

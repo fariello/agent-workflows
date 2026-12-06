@@ -10,7 +10,7 @@
 # toolkit's own writer, and tests/test_precommit_verbatim_exclusions.py pins the two together.
 # SAFETY hooks (gitleaks, large-file check, local-leaks) still apply everywhere, including these
 # paths, so secrets or oversized blobs cannot slip in.
-# Hook TYPES installed by `pre-commit install` (integpath 29wvmj, testtier hguae9). `pre-commit` alone
+# Hook TYPES installed by `pre-commit install` (integpath 78yow-woc65, testtier 22bek-doq45). `pre-commit` alone
 # is not enough: git runs `pre-merge-commit` for an automated merge and `pre-push` before push.
 # NOTE this changes what a FRESH install does and cannot retrofit an EXISTING clone: one hook
 # script is written per installed type, so a clone set up before this change has only the previously
@@ -62,12 +62,12 @@ repos:
         pass_filenames: false
         always_run: true
 
-      # ipdgates Order dulzpy: LOCAL prevention of a raw (non-finalize) plan->executed commit
+      # ipdgates Order 58nug-wut16: LOCAL prevention of a raw (non-finalize) plan->executed commit
       # (hand-edited `- Status: executed` or `git mv` into executed/ then a raw `git commit`, which
       # bypasses `aw ipd finalize`'s receipt/scope/attribution gates). Inspects the staged diff and,
       # for each plan gaining executed status / moved into executed/, requires matching finalize
       # evidence in .aw/state/ OR, during a MERGE, an incoming-side `lifecycle(<id6>): finalize` commit
-      # (integpath 29wvmj: the journal lives under gitignored .aw/state/, so it cannot travel with a
+      # (integpath 78yow-woc65: the journal lives under gitignored .aw/state/, so it cannot travel with a
       # lane branch and every integration of a genuinely finalized lane used to be refused).
       # Best-effort/local only (skippable with --no-verify); the deterministic backstop is the local
       # proclint detector via `aw check`/`aw doctor`. No CI enforcement.
@@ -85,8 +85,8 @@ repos:
         always_run: true
         stages: [pre-commit, pre-merge-commit]
 
-      # proclint 79li67: LOCAL prevention of a raw (untooled) INTERMEDIATE plan status change - the
-      # sibling of the dulzpy terminal gate above. Inspects the staged diff and, for each plan whose
+      # proclint 14mem-zos95: LOCAL prevention of a raw (untooled) INTERMEDIATE plan status change - the
+      # sibling of the 58nug-wut16 terminal gate above. Inspects the staged diff and, for each plan whose
       # `- Status:` changed in this commit with NO matching tool-authored `## Workflow history` line
       # (the fingerprint of a hand-edit), refuses naming `aw set <status> <id6>`. Commit-scoped (only
       # changed plan files; executed/ and history-less types excluded). Best-effort/local only
@@ -148,7 +148,7 @@ repos:
         fail_fast: true
         verbose: true
 
-      # testtier hguae9: Run the thorough test suite before git push.
+      # testtier 22bek-doq45: Run the thorough test suite before git push.
       # Local feedback only (skippable with --no-verify); not an authority boundary.
       # Omit --slots 1 so resolve_suite_slots defaults to max(1, cpus // 6) (2 slots / 6 workers
       # on a 12-thread host, staying at <= half the threads and avoiding slot-wait stalls).

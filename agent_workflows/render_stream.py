@@ -9,12 +9,12 @@ future host adapter) can share a single definition instead of duplicating it:
   :func:`_strip_ansi`/:func:`_one_line` are the coupled primitives.
 - LIFECYCLE color and glyphs are NOT owned here. They resolve through the shared
   :mod:`agent_workflows.lifecycle_style` vocabulary via :func:`lifecycle_marker_and_color`
-  (spec `uonrjg` R10.3). The module's own EVENT glyphs and severity colors
+  (spec `40guz-bip54` R10.3). The module's own EVENT glyphs and severity colors
   (:data:`STATUS_GLYPHS`, :func:`_status_glyph_char`, :data:`EVENT_PREFIXES`) are a
   DIFFERENT axis that R10.3 explicitly permits this module to keep; do not fold them in.
 - :class:`Palette` is a tiny colorizer that no-ops when color is disabled. The color
   decision (whether a TTY should be colored) is supplied BY THE CALLER, so this module
-  does not own the duplicated ``should_color`` TTY logic (see runnernorm child dg28i9
+  does not own the duplicated ``should_color`` TTY logic (see runnernorm child 39how-yos11
   OQ-01; that consolidation is deferred).
 - :func:`render_event` translates one raw JSONL event from ``opencode run --format json``
   into a concise, colored terminal line.
@@ -47,7 +47,7 @@ from agent_workflows import agy_quota as _agy_quota
 from agent_workflows import lifecycle_style as _LS
 from agent_workflows import opencode_cli as _opencode_cli
 
-# b7oicl (4po0sc) E-01: import run_selection_policy for summarize_dispositions.
+# 80hip-cic19 (30suv-vaf93) E-01: import run_selection_policy for summarize_dispositions.
 # This import is safe and does not create an import cycle: run_selection_policy's
 # module-level first-party imports are exactly {selectors, status_set}, and neither
 # transitive closure reaches render_stream, runner_shared, or either driver (F-08).
@@ -73,7 +73,7 @@ _ANSI_STRIP_RE = re.compile(r"\033\[[0-9;]*m")
 
 
 # ==================================================================================================
-# The LIFECYCLE seam (spec `uonrjg` R10.3, Sections 7.1 / 7.2, criterion A17)
+# The LIFECYCLE seam (spec `40guz-bip54` R10.3, Sections 7.1 / 7.2, criterion A17)
 # ==================================================================================================
 #
 # THE TABLE THAT USED TO LIVE HERE WAS THE SPEC'S WORKED EXAMPLE OF THE DEFECT. `_STATUS_COLOR`
@@ -310,7 +310,7 @@ def _strip_ansi(text: str) -> str:
 
 
 # ---------------------------------------------------------------------------------------------
-# streamfmt (mm6wuz) E-01/E-09: the canonical fixed-width event prefix grammar.
+# streamfmt (78jim-foc28) E-01/E-09: the canonical fixed-width event prefix grammar.
 # ---------------------------------------------------------------------------------------------
 #
 # WIDTH POLICY, stated here because it is the one thing about this table that is NOT exact.
@@ -493,10 +493,10 @@ class StreamTracker:
         self.output_tokens: int = 0
         self.cache_tokens: int = 0
         self.cost: float = 0.0
-        # streamfmt (mm6wuz) E-02: the PREVIOUS todowrite item list for this TURN, used to compute
+        # streamfmt (78jim-foc28) E-02: the PREVIOUS todowrite item list for this TURN, used to compute
         # transitions. Items are the host's own dicts: `{content, status, priority}`.
         self.todos: list[dict[str, Any]] = []
-        # streamfmt (mm6wuz) E-03/E-08: every path an `edit` or `write` touched in this RUN.
+        # streamfmt (78jim-foc28) E-03/E-08: every path an `edit` or `write` touched in this RUN.
         self.modified_files: set[str] = set()
 
     def begin_turn(self) -> None:
@@ -532,7 +532,7 @@ class StreamTracker:
         """Seed cumulative run cost and token totals from persisted attempts in ``state['queue']``.
 
         Prevents driver restarts/resumes from resetting the live statusbar's Spend and Tokens back
-        to zero (backlog ``tg3v86``). Reads each attempt's ``cost`` and ``tokens`` (and any nested
+        to zero (backlog ``66zir-fes16``). Reads each attempt's ``cost`` and ``tokens`` (and any nested
         ``verification`` usage dict), ignoring malformed or non-numeric fields.
         """
         if not isinstance(state, Mapping):
@@ -919,7 +919,7 @@ def strip_system_protocol_prefix(text: str) -> str:
 def host_error_of_event(event: Any) -> tuple[str, str] | None:
     """Extract host error (name, message) from an OpenCode or Antigravity session event.
 
-    Pure helper shared between render_event and session log scanners (IPD ckxypc E-02).
+    Pure helper shared between render_event and session log scanners (IPD 81cop-gid51 E-02).
     Returns (name, message) bounded to one line (name <= 80 chars, message <= 300 chars),
     or None if the event is not an error/failed-result event.
     """
@@ -954,7 +954,7 @@ def host_error_of_event(event: Any) -> tuple[str, str] | None:
 def scan_last_host_error(log_path: Path | str | None) -> tuple[str, str] | None:
     """Scan a session log for the LAST host error event and return (name, message) or None.
 
-    Pure, safe scanner (IPD ckxypc E-02). An unreadable or missing log yields nothing
+    Pure, safe scanner (IPD 81cop-gid51 E-02). An unreadable or missing log yields nothing
     and never raises.
     """
     if not log_path:
@@ -993,7 +993,7 @@ def render_event(  # type: ignore[return]  # checker-limitation: intentional fal
     """Translate one raw JSONL event from `opencode run --format json` into a
     concise, colored terminal line.
 
-    VERBOSITY TIERS (streamfmt mm6wuz E-04):
+    VERBOSITY TIERS (streamfmt 78jim-foc28 E-04):
 
     * ``verbosity=0`` (default): narration, `bash`, `edit`/`write` with their stats, todo
       transitions, subagent lifecycle, and errors. `read`/`grep`/`glob` are SUPPRESSED (see
@@ -1029,12 +1029,12 @@ def render_event(  # type: ignore[return]  # checker-limitation: intentional fal
         prefix = format_event_prefix("think", pal, use_unicode, style="cyan")
         return f"{prefix}{text}"
     if etype == "error":
-        # streamfmt (mm6wuz) E-04: this branch DID NOT EXIST, so a real observed event
+        # streamfmt (78jim-foc28) E-04: this branch DID NOT EXIST, so a real observed event
         # (`{"type":"error","error":{"name":"UnknownError","data":{"message":"The operation timed
         # out."}}}`) rendered as `None` and the operator saw nothing at all. It is rendered at
         # EVERY verbosity level, deliberately and without a tier check: an error is the one event
         # class that must never be filtered by a display preference.
-        # Factored via host_error_of_event (ckxypc E-02).
+        # Factored via host_error_of_event (81cop-gid51 E-02).
         host_err = host_error_of_event(event)
         name, message = host_err if host_err is not None else ("error", "")
         body = f"{name}: {message}" if message else name
@@ -1440,7 +1440,7 @@ def statusline_artifact_kind_for_item(item: Mapping[str, Any] | None) -> str:
 
 
 def statusline_action_for_item(item: dict[str, Any]) -> str:
-    """Derive the statusline action label from a queue item (vaboqp).
+    """Derive the statusline action label from a queue item (49hat-pex48).
 
     A queued item's 'status' tracks execution state ('queued' -> 'running' -> 'executed'),
     NOT plan readiness. The workflow action lives in 'action' ('execute', 'review',
@@ -3368,7 +3368,7 @@ def format_spec_impact_announcement(
     single highest-leverage change a run can make, and it was the least visible.
 
     The related policy decision, recorded here because it explains the shape: an IPD MAY edit a spec.
-    Plan `51vw4y` measured the alternative and found it a dead end, since the flag table it must extend
+    Plan `23cok-mih99` measured the alternative and found it a dead end, since the flag table it must extend
     is spec-governed while the plan had no spec-edit authority, leaving no route that did not either
     edit an approved spec or weaken a shipped contract test. Specs are living contracts, so the answer
     is to let plans amend them and make the amendment LOUD rather than to forbid it and have the two
@@ -3408,7 +3408,7 @@ def format_spec_impact_failure(
     exc: BaseException,
     pal: Palette | None = None,
 ) -> list[str]:
-    """Say that the declared-spec-edit computation FAILED, rather than printing nothing (st5klo E-01).
+    """Say that the declared-spec-edit computation FAILED, rather than printing nothing (93gar-yeh27 E-01).
 
     WHY A FAILURE NEEDS ITS OWN WORDING. The announcement is deliberately advisory: a run must start
     even when the impact set could not be built, because refusing to start over a missing line of
@@ -3442,7 +3442,7 @@ def format_spec_edit_report(
     *,
     partial: bool = False,
 ) -> list[str]:
-    """Report, at RUN END, which specs the run declared and which it actually changed (st5klo E-03).
+    """Report, at RUN END, which specs the run declared and which it actually changed (93gar-yeh27 E-03).
 
     WHY AN END-OF-RUN REPORT IS NEEDED WHEN A START ONE EXISTS. The start announcement is made before
     any work is dispatched, which is the right moment to warn but the wrong moment to be believed: it
@@ -3574,7 +3574,7 @@ def format_run_order_announcement(
 ) -> list[str]:
     """Render the run's execution order, warning distinctly when it diverges from what was requested.
 
-    runorder (prpipy) E-04. The ONE definition of this wording in the package: both host drivers call
+    runorder (88ruy-joy12) E-04. The ONE definition of this wording in the package: both host drivers call
     it, so an improvement here reaches `aw oc run` and `aw agy run` together and cannot re-fork (the
     `Heartbeat` divergence this module's docstring records is exactly that failure).
 
@@ -3790,8 +3790,8 @@ def completed_work_count(item: Mapping[str, Any], state: Mapping[str, Any]) -> i
     """How many OTHER dispatchable entries have settled: the live statusline's progress numerator.
 
     `execution_index` is a position in the run order, so `seq - 1` under-counts whenever an item
-    resumes after later items finished. Measured on `run-20261118T041454Z-805005`: `z403j4` (first
-    in the run order) paused for a question while `5qqgfb` was reviewed, and on resume the live box
+    resumes after later items finished. Measured on `run-20261118T041454Z-805005`: `14nep-vod52` (first
+    in the run order) paused for a question while `87wig-zuq82` was reviewed, and on resume the live box
     read `0/3` beside `1 ok`. Counting settled entries keeps the live box consistent with its tally.
     Pre-existing `initial_status == "executed"` and unattempted `status == "reviewed"` entries are
     excluded by `item_is_dispatchable_work`, while `_item_is_settled_progress` counts zero-attempt
@@ -3812,7 +3812,7 @@ def completed_work_count(item: Mapping[str, Any], state: Mapping[str, Any]) -> i
 def execution_index(item: dict[str, Any], state: dict[str, Any]) -> int:
     """The 1-based index of an item in the run's execution sequence.
 
-    runorder (prpipy) sequence alignment. `item['position']` is the item's
+    runorder (88ruy-joy12) sequence alignment. `item['position']` is the item's
     frozen queue identity (used for session/outcome/prompt filenames and tiebreaking),
     which equals the execution order only when nothing was reordered. When dependencies
     or operators cause the execution order to diverge from requested position, the
@@ -3865,13 +3865,13 @@ def _parse_iso_timestamp(ts_str: str | None) -> float | None:
 
 #: The key a per-item refusal record is stored under on a queue item, so a run's durable state
 #: carries the refusal rather than only its stdout. ONE name, referenced by producers and both read
-#: surfaces, because the defect this whole record exists to fix (orchprobe r2i1b1 F-4) was a renderer
+#: surfaces, because the defect this whole record exists to fix (orchprobe 47sav-zer94 F-4) was a renderer
 #: reading `driver_error` while the producing code wrote `integration_deferral`: a literal spelled at
 #: N sites is exactly how a reader and a writer drift apart.
 REFUSAL_KEY = "refusal"
 
 #: The two `integration_signal` values that EARN integration, mirrored here so a LEAF renderer can ask
-#: the landing question without importing a runner (ys1dor E-01, option (b)).
+#: the landing question without importing a runner (98xit-miy78 E-01, option (b)).
 #:
 #: THE PRODUCER IS `runner_shared` (`INTEGRATION_EARNED_BY_VERIFIER` / `INTEGRATION_EARNED_BY_SUITE`,
 #: re-exported by both hosts), and the direction of the copy is FORCED rather than chosen: this module
@@ -3903,19 +3903,19 @@ INTEGRATION_EARNED_SIGNALS: frozenset[str] = frozenset(
 STRANDED_OUTCOME = "STRANDED"
 
 #: The outcome word for a run whose queue was matched, whose items were never dispatched,
-#: and whose dispositions carry an operator remedy (backlog b7oicl / plan 4po0sc).
+#: and whose dispositions carry an operator remedy (backlog 80hip-cic19 / plan 30suv-vaf93).
 #: Spelled as a constant so the table renderer and tests reference the single definition
 #: rather than repeating a literal string.
 NO_WORK_OUTCOME = "NO WORK PERFORMED"
 
 #: The render-facing status token :func:`render_run_summary_table` emits for a queue entry that
-#: was NOT a mapping (165lkb E-02).
+#: was NOT a mapping (77gor-dap43 E-02).
 #:
 #: CENSUS CONTRACT: A corrupted or non-mapping entry gets its own visible row and its own counted
 #: bucket in the `Progress:` status census, preserving the one-row-per-entry census property so a
 #: corrupted state file cannot read as a shorter or cleaner run than it was.
 #:
-#: COORDINATED DUPLICATION WITH SIBLING PLAN 0kh97v (F-12): Pending plan 0kh97v (from fcodik) adds a
+#: COORDINATED DUPLICATION WITH SIBLING PLAN 11her-rof44 (F-12): Pending plan 11her-rof44 (from 61puv-nib81) adds a
 #: report-facing token of the SAME SPELLING in `runner_shared`. `render_stream` cannot import it:
 #: `runner_shared` imports `render_stream` at module level, so a reverse import would cycle, and this
 #: module's header restricts first-party imports to `term` and `lifecycle_style`. The two constants
@@ -3923,7 +3923,7 @@ NO_WORK_OUTCOME = "NO WORK PERFORMED"
 #:
 #: LIFECYCLE RESOLUTION (F-13): This token deliberately resolves to the `unknown` stage through
 #: :func:`resolve_item_lifecycle` with a diagnostic, which is the correct and honest resolution for an
-#: entry whose state genuinely cannot be determined (spec `uonrjg` Section 7.2). It must NOT be added
+#: entry whose state genuinely cannot be determined (spec `40guz-bip54` Section 7.2). It must NOT be added
 #: to `lifecycle_style._RUNNER_ITEM_PAIRS` (which would assert it is a known runner state) or to
 #: `runner_shutdown.KNOWN_ITEM_STATUSES` (which would cause Phase 0 shutdown coherence checks to treat
 #: it as a driver-written status).
@@ -3940,7 +3940,7 @@ OUTCOME_CLASS_INTERRUPTED: str = "interrupted"
 OUTCOME_CLASS_NONE: str = "none"
 
 # --------------------------------------------------------------------------------------------------
-# Outcome-word ladder status classification (IPD 064awu)
+# Outcome-word ladder status classification (IPD 18sab-pam85)
 #
 # RULE: A legacy alias is classified by what its spelling MEANT when it was written,
 # because TERMINAL_STATUS_ALIASES is lossy (three distinct historical meanings fold
@@ -3997,22 +3997,22 @@ DECLARED_OUTCOME_ALIAS_DIVERGENCES: Mapping[str, str] = types.MappingProxyType(
             "FAILED vs canonical fail-gate BLOCKED at token level (discriminated per item by "
             "outcome_class_of_item): the alias is lossy, failed-safely meant a "
             "nonzero-exit or retry-exhausted turn, and it is still written today by retry and error "
-            "handlers (cite fr19jr F-08 and backlog 79d4ix)"
+            "handlers (cite 89kax-kij97 F-08 and backlog 17xim-dac32)"
         ),
         "not-attempted": (
-            "none vs canonical not-run BLOCKED: pinned QUEUED by plan 4po0sc's E-02 placement "
-            "shapes (note spec uonrjg 7.2 puts both spellings in stage abandoned, so this divergence "
-            "rests on 4po0sc, not on the spec)"
+            "none vs canonical not-run BLOCKED: pinned QUEUED by plan 30suv-vaf93's E-02 placement "
+            "shapes (note spec 40guz-bip54 7.2 puts both spellings in stage abandoned, so this divergence "
+            "rests on 30suv-vaf93, not on the spec)"
         ),
         "partial": (
             "none vs canonical fail-verify FAILED: a historical partial meant exit 0 with "
-            "incomplete work and renders PARTIAL (cite qvfd4l OQ-03 raw-first precedent)"
+            "incomplete work and renders PARTIAL (cite 46fan-dar37 OQ-03 raw-first precedent)"
         ),
         "substantially-complete": (
             "success vs canonical fail-gate BLOCKED at token level (discriminated per item by "
-            "outcome_class_of_item): pinned COMPLETED by plan 4po0sc, and its "
+            "outcome_class_of_item): pinned COMPLETED by plan 30suv-vaf93, and its "
             "non-landing case is caught by the refusal_of_item / work_did_not_land guards rather "
-            "than by the status (cite zzcrlo, ys1dor, 4po0sc)"
+            "than by the status (cite 77tin-nad45, 98xit-miy78, 30suv-vaf93)"
         ),
     }
 )
@@ -4097,7 +4097,7 @@ def format_host_error_bullet(item: Mapping[str, Any]) -> list[str]:
 
     The host error is scraped from the LAST error event of the session log, so it can be the very
     last thing a turn emitted AFTER the agent finished: measured on run-20261114T011406Z-590956,
-    where z8hu7r's session ended with a 503 `result` event whose `response` held the complete
+    where 26heg-neq47's session ended with a 503 `result` event whose `response` held the complete
     review, and the driver then collected the outcome, merged the lane and scored it `reviewed`.
     So the wording is decided by the item's OUTCOME, not by the presence of the error: a
     successful item says the error came after the work and that nothing is needed, and any other
@@ -4158,7 +4158,7 @@ def queue_performed_no_work(queue: Sequence[Mapping[str, Any]]) -> bool:
 
 
 #: The `Refusal.code` for an item whose agent answered `needs-human` about a failing test suite
-#: (gatewire-01 `h5pyqa` E-06).
+#: (gatewire-01 `33wow-caf98` E-06).
 #:
 #: DEFINED HERE, AND THE DIRECTION IS FORCED rather than chosen: `runner_shared` already imports this
 #: module at module level, so the edge a RENDERER needs to recognize this code cannot run the other
@@ -4183,7 +4183,7 @@ class Refusal:
     non-destructive fix existed. A refusal that cannot say what to do next is therefore incomplete by
     construction, which is why omitting `remedy` is a `TypeError` and an empty one is a `ValueError`.
 
-    WHY THIS TYPE LIVES IN `render_stream` AND NOT IN `runner_shared` (orchprobe r2i1b1 E-01/F-7),
+    WHY THIS TYPE LIVES IN `render_stream` AND NOT IN `runner_shared` (orchprobe 47sav-zer94 E-01/F-7),
     stated because the obvious home is the wrong one: `runner_shared` ALREADY imports this module at
     module level (``from agent_workflows.render_stream import Palette, render_run_summary_table``), so
     the edge a renderer needs to READ this record cannot run the other way without a circular import.
@@ -4399,7 +4399,7 @@ def refusal_of_item(item: dict[str, Any]) -> Refusal | None:
     THE ONE READER every surface goes through, so no surface can look under a different key than the
     producers write (F-4's defect class). Consume this instead of indexing ``item[REFUSAL_KEY]``.
 
-    THE LEGACY `finalize_refusal` FALLBACK (finalback `zzcrlo` E-01) is a THIRD instance of the same
+    THE LEGACY `finalize_refusal` FALLBACK (finalback `77tin-nad45` E-01) is a THIRD instance of the same
     defect class as ``_interrupt_reason_of``, and it is read here rather than "fixed" at the producer
     for a reason no producer change can address: the run directories ALREADY ON DISK. Both refusal arms
     now record a proper :class:`Refusal`, but every run frozen before that - including
@@ -4447,7 +4447,7 @@ def refusal_of_item(item: dict[str, Any]) -> Refusal | None:
 
 
 def integration_was_refused(item: dict[str, Any]) -> bool:
-    """Did this item's OWN RECORD say integration was REFUSED? (ys1dor E-01)
+    """Did this item's OWN RECORD say integration was REFUSED? (98xit-miy78 E-01)
 
     THE MISSING QUESTION, and the reason a fully stranded run printed green `COMPLETED` at `100%`.
     MEASURED on `run-20260908T140845Z-2489897`: its single item's `status` was `substantially-complete`
@@ -4487,14 +4487,14 @@ def integration_was_refused(item: dict[str, Any]) -> bool:
 
 
 def review_integration_was_refused(item: dict[str, Any]) -> bool:
-    """Did a REVIEW item's integration fail to land? (`i4ak5n` E-08)
+    """Did a REVIEW item's integration fail to land? (`47juw-piy62` E-08)
 
     THE MISSING QUESTION FOR THE REVIEW PATH, and the reason a stranded review was invisible.
     `integration_was_refused` above asks about `integration_signal`, which only the EXECUTE path writes
     (it records what earned integration, and a review earns nothing because it validates nothing). So a
     run whose review was refused carried NO refusing signal, its status sat in the success tuple, and
     the summary printed `COMPLETED` with no blocked items. MEASURED on
-    `run-20260917T193010Z-1207513`: a $13.27 / 32m46s review of plan `63425h` reported
+    `run-20260917T193010Z-1207513`: a $13.27 / 32m46s review of plan `89tiv-pec73` reported
     `Outcome: COMPLETED` / `1 reviewed` while its work sat unmerged on the sweep lane until a human
     noticed. An unmerged review is also invisible to `aw att`, so nothing anywhere said the work had not
     landed.
@@ -4514,7 +4514,7 @@ def review_integration_was_refused(item: dict[str, Any]) -> bool:
 
 
 def work_did_not_land(item: dict[str, Any] | Mapping[str, Any]) -> bool:
-    """Did this item's own record say its work failed to land? (entv1d E-02)
+    """Did this item's own record say its work failed to land? (89riy-cum27 E-02)
 
     ONE EXPORTED QUESTION FOR BOTH STRANDED SHAPES. Composes :func:`integration_was_refused`
     (the EXECUTE path, keyed on `integration_signal`) and :func:`review_integration_was_refused`
@@ -4580,7 +4580,7 @@ def integration_refusal_detail(item: dict[str, Any]) -> str | None:
 #:
 #: Requires at least one interior '/' separator (`(?:[\w.\-+@]+/)+` rather than `*`) so single-segment
 #: root-relative tokens such as slash commands (`/spec-review`, `/plan-review`, `/exec-set`, `/whatnext`)
-#: are NOT matched or mangled into `<path>` (IPD 7sc8fk, F-05/F-06).
+#: are NOT matched or mangled into `<path>` (IPD 63qew-jay86, F-05/F-06).
 #:
 #: DELIBERATE LOSSES (F-06b): Four single-segment system roots (`/home`, `/tmp`, `/root`, `/var`) stop being
 #: redacted to `<path>` under this pattern. This trade is intentional: a bare root names no user, machine,
@@ -4628,12 +4628,12 @@ def format_stranded_work_section(
     red: str = "",
     reset: str = "",
 ) -> list[str]:
-    """The RECOVERY ROUTE for every item whose work never landed, or ``[]`` (ys1dor E-03).
+    """The RECOVERY ROUTE for every item whose work never landed, or ``[]`` (98xit-miy78 E-03).
 
     WHY AN OPERATOR NEEDS THIS AND NOT ONLY THE HEADLINE: an alarm a reader cannot ACT on trains them
     to ignore it. `STRANDED` says work is missing; this says WHERE it is and WHAT TO DO with it. The
     single most destructive wrong move after a refused integration is to assume the lane is gone and
-    re-run the item from scratch, which is exactly what happened to `03ie04` (paid for twice, $16.59
+    re-run the item from scratch, which is exactly what happened to `79boq-raf31` (paid for twice, $16.59
     then $32.83), so the branch is named and deleting it is called out as irreversible.
 
     A SECTION RATHER THAN TABLE COLUMNS, following the `Diagnostics / Blocked Items` block: the table's
@@ -4656,7 +4656,7 @@ def format_stranded_work_section(
     """
     out: list[str] = []
     for item in queue or ():
-        # `i4ak5n` E-08: A STRANDED REVIEW IS REPORTED HERE TOO, and it needs its own question because
+        # `47juw-piy62` E-08: A STRANDED REVIEW IS REPORTED HERE TOO, and it needs its own question because
         # the execute question cannot see it (see `review_integration_was_refused` for the measurement).
         # Asked FIRST and with `continue`, so an item can never produce two rows: the two predicates read
         # different fields written by different paths, and an item that somehow carried both would
@@ -4786,7 +4786,7 @@ def record_refusal(
     THE ONE WRITER, paired with :func:`refusal_of_item`. Both hosts call this rather than assigning
     the key themselves, so the reader and the writer cannot drift apart the way F-4 measured.
 
-    PATH REDACTION AT THE WRITER (IPD 7sc8fk): `reason` and `remedy` are redacted through
+    PATH REDACTION AT THE WRITER (IPD 63qew-jay86): `reason` and `remedy` are redacted through
     :func:`_redact_absolute_paths` before constructing the :class:`Refusal`. Precedent: the two sibling
     readers (:func:`integration_refusal_detail` and :func:`review_integration_refusal_detail`) already
     redact for this exact surface because the run summary is the most-copied output in the product.
@@ -4896,10 +4896,10 @@ def render_run_summary_table(
     Includes run duration, spend, token breakdown (total, input, output, cache), progress bar,
     per-item status, duration, cost, tokens, verify outcome, and diagnostic notes for failures.
 
-    ROW ORDER IS EXECUTION ORDER (runorder prpipy E-05). This table used to iterate `state["queue"]`
+    ROW ORDER IS EXECUTION ORDER (runorder 88ruy-joy12 E-05). This table used to iterate `state["queue"]`
     in STORED order and print `position` under a `#` header, so `--prepare-only` previewed the frozen
     IDENTITY sequence while the run dispatched in a different one; a careful operator preflighting the
-    measured bug would have been shown `01 m73aet, 02 6lu3rq` and still watched `6lu3rq` go first. The
+    measured bug would have been shown `01 38huh-fuv41, 02 32dap-xoq69` and still watched `32dap-xoq69` go first. The
     fix belongs HERE rather than in one driver's `print_status`, because both hosts call this one
     renderer, so a per-driver fix could drift. Both sequences are now shown and LABELLED: `Run` is the
     order the run executes in, `Pos` is the frozen identity that outcome/prompt/session filenames key
@@ -4908,7 +4908,7 @@ def render_run_summary_table(
     `queue_sort_key`, and a run directory frozen before that key existed simply falls back to stored
     order rather than failing.
     """
-    # VISIBLE-WIDTH RULE (IPD 4taj2e, spec uonrjg Section 9.4 bullet 4):
+    # VISIBLE-WIDTH RULE (IPD 14tun-vaz31, spec 40guz-bip54 Section 9.4 bullet 4):
     # Every cell and banner pad in this function is computed with `_T.visible_width`,
     # never `len()`, because `len()` counts zero-width code points (combining marks,
     # variation selectors, format controls) as terminal columns, misaligning the box.
@@ -4916,7 +4916,7 @@ def render_run_summary_table(
     #   1. Lifecycle glyphs in table cells (e.g. U+26A0 U+FE0E '⚠︎', U+21A9 U+FE0E '↩︎')
     #   2. Free text in the banner (e.g. exit_reason embedding NFD filesystem paths like 'cafe\u0301')
     # Guarded by tests/test_run_summary_visible_width.py.
-    # WHAT IS NOT FIXED: ambiguous-width characters are NOT handled (spec uonrjg Section 9.4);
+    # WHAT IS NOT FIXED: ambiguous-width characters are NOT handled (spec 40guz-bip54 Section 9.4);
     # the box-drawing characters (│, ─, ╭, etc.) and progress blocks are themselves East Asian
     # Width 'A' (Ambiguous), so ambiguous-width terminals scale the box regardless. This fix
     # closes the deterministic zero-width half only. See term.visible_width for rationale.
@@ -4939,7 +4939,7 @@ def render_run_summary_table(
         vl, hl = "|", "-"
 
     queue = state.get("queue", [])
-    # runorder (prpipy) E-05: list rows in the order the run EXECUTES in. `state["run_order"]` is the
+    # runorder (88ruy-joy12) E-05: list rows in the order the run EXECUTES in. `state["run_order"]` is the
     # runner's own recorded rationale, so no runner import is needed here; anything it does not name
     # keeps its stored relative position, which makes a legacy/partial record degrade instead of drop
     # rows. `queue` itself is NEVER mutated and no `position` is renumbered.
@@ -4984,7 +4984,7 @@ def render_run_summary_table(
 
     for idx, item in enumerate(queue):
         if not isinstance(item, Mapping):
-            # 165lkb E-03 / PR-103: placeholder row for an unreadable queue entry.
+            # 77gor-dap43 E-03 / PR-103: placeholder row for an unreadable queue entry.
             # pos is pre-formatted as string to bypass ':02d' format strings (F-20)
             # and position is the entry's frozen identity so we never fabricate a number.
             status_counts[MALFORMED_ENTRY_TOKEN] = (
@@ -5022,7 +5022,7 @@ def render_run_summary_table(
             skipped_executed_count += 1
             continue
 
-        # runorder (prpipy) E-05: `seq` is this row's place in the displayed execution sequence,
+        # runorder (88ruy-joy12) E-05: `seq` is this row's place in the displayed execution sequence,
         # `pos` is the item's FROZEN identity.
         seq = len(items_data) + 1
         pos = item.get("position", idx + 1)
@@ -5128,7 +5128,7 @@ def render_run_summary_table(
                 "status": status,
                 "display_action": display_action,
                 "display_status": display_status,
-                # lifeglyph (`qdd5jq`) E-03: the Section 7.1 activity this entry can actually
+                # lifeglyph (`34yut-qek52`) E-03: the Section 7.1 activity this entry can actually
                 # SIGNAL, derived from the field that carries it rather than from `action` alone.
                 # `None` when nothing is in flight, which is the honest answer for a settled row.
                 "activity": activity_for_item(item),
@@ -5165,7 +5165,7 @@ def render_run_summary_table(
     # of which this run can dispatch, so it promised turns that could not happen. See
     # `item_is_dispatchable_work` for the measurement.
     #
-    # DISPLAY VS OUTCOME GUARD SEPARATION (IPD 35mjqc E-02):
+    # DISPLAY VS OUTCOME GUARD SEPARATION (IPD 29yib-yug98 E-02):
     # display_total feeds the rendered fraction (the progress bar and the totals row),
     # falling back to len(queue) when dispatchable work is 0.
     # total_items retains dispatchable_work_total(queue) (> 0 for non-empty queues)
@@ -5219,11 +5219,11 @@ def render_run_summary_table(
             for it in queue
         )
         and total_items > 0
-        # finalback (`zzcrlo`) E-01: A RUN WITH A REFUSED TRANSITION IS NOT `COMPLETED`.
+        # finalback (`77tin-nad45`) E-01: A RUN WITH A REFUSED TRANSITION IS NOT `COMPLETED`.
         #
         # MEASURED, `run-20260908T213552Z-3724920`: a single-item agy run whose `aw ipd finalize` was
         # refused with nine `IPD-S404` findings printed green `COMPLETED` at `100%` while its two
-        # commits sat stranded on `aw/lane/xbwq8n`. Order 01 of a ten-plan Set had not landed.
+        # commits sat stranded on `aw/lane/83xuk-zow83`. Order 01 of a ten-plan Set had not landed.
         #
         # DISCRIMINATE ON THE RECORDED REFUSAL, NOT ON THE DISPOSITION, and do NOT "fix" this by
         # removing `substantially-complete` from the tuple above. That status legitimately describes an
@@ -5235,13 +5235,13 @@ def render_run_summary_table(
         # already excludes `substantially-complete`, so the measured run exited 1. Only this SUMMARY
         # lied, and changing the exit code here would be a real regression.
         and not any(refusal_of_item(it) is not None for it in queue)
-        # ys1dor E-01: AND ASK WHETHER THE WORK ACTUALLY LANDED.
+        # 98xit-miy78 E-01: AND ASK WHETHER THE WORK ACTUALLY LANDED.
         #
         # MEASURED 2026-09-08 on `run-20260908T140845Z-2489897`: `Outcome: COMPLETED  Spend: $32.83`
         # and `Progress: 1/1 [##########] 100% (1 substantially-complete)` for a run that integrated
         # NOTHING; the work sat on `aw/lane/03ie04_attempt2` and the maintainer found it only by
         # auditing `git worktree list` by hand. Eleven lanes were stranded that way on one unrelated
-        # red test, and plan `03ie04` was paid for twice ($16.59, then $32.83).
+        # red test, and plan `79boq-raf31` was paid for twice ($16.59, then $32.83).
         #
         # PLACED LAST IN THE SUCCESS BRANCH, WHICH IS LOAD-BEARING rather than stylistic. The `FAILED`
         # branch above already fires on an `integration-blocked` status, and such an item ALSO carries
@@ -5251,13 +5251,13 @@ def render_run_summary_table(
         # reaches the new word.
         #
         # THE VERDICT COMES FROM THE RUN'S OWN RECORD AND NOTHING ELSE, which is this whole plan's
-        # reason for existing. The rejected design (`xtklpd`) derived it from a filesystem audit, and
+        # reason for existing. The rejected design (`21xig-cog77`) derived it from a filesystem audit, and
         # its own review measured the consequence: re-rendering a run that had since been recovered by
         # hand reported `COMPLETED` again, so the summary silently REWROTE HISTORY. A run summary is a
         # statement about what THAT RUN DID, so it must be reproducible from `state.json` alone. Do NOT
         # "improve" this by consulting plan directories, `git`, or current statuses.
         and not any(work_did_not_land(it) for it in queue)
-        # b7oicl (4po0sc) E-02: a run that dispatched nothing and carries an operator remedy is
+        # 80hip-cic19 (30suv-vaf93) E-02: a run that dispatched nothing and carries an operator remedy is
         # NO WORK PERFORMED, not COMPLETED. Placement last is load-bearing: the FAILED and BLOCKED
         # branches above already fire for refused or dependency-blocked items, and testing earlier
         # would relabel those existing outcomes (F-05, F-14).
@@ -5275,18 +5275,18 @@ def render_run_summary_table(
         and not any(work_did_not_land(it) for it in queue)
         and queue_performed_no_work(queue)
     ):
-        # b7oicl (4po0sc) E-02: say NO WORK PERFORMED when nothing was dispatched and an operator
+        # 80hip-cic19 (30suv-vaf93) E-02: say NO WORK PERFORMED when nothing was dispatched and an operator
         # remedy exists, matching the closing disposition summary. Placed beside STRANDED so the two
         # honest-verdict words sit together.
         outcome_str = NO_WORK_OUTCOME
     elif any(work_did_not_land(it) for it in queue):
-        # ys1dor E-02: a run holding unintegrated work is STRANDED, and a PARTIALLY stranded run is
+        # 98xit-miy78 E-02: a run holding unintegrated work is STRANDED, and a PARTIALLY stranded run is
         # still stranded (OQ-02, resolved). Precedence matches the `FAILED` branch's established shape
         # in this same function: one bad item colors the whole outcome, and the recovery section below
         # names exactly which items are affected so the body distinguishes "all of it" from "one of
         # four" while the headline stays honest.
         #
-        # w5uowt E-03: work_did_not_land composes two predicates reading DIFFERENT fields written by
+        # 38gic-pir37 E-03: work_did_not_land composes two predicates reading DIFFERENT fields written by
         # DIFFERENT paths (integration_signal by the execute path, review_integrated by the review path).
         # It is the SAME question runner_shared asks for the exit code, and the two surfaces call one
         # predicate precisely so they cannot drift.
@@ -5304,8 +5304,8 @@ def render_run_summary_table(
     c_red = "\033[31m" if color else ""
     c_reset = "\033[0m" if color else ""
 
-    # ys1dor E-02: THE STRANDED BRANCH IS EXPLICIT, AND DELIBERATELY FIRST AFTER `COMPLETED`.
-    # 5apgyn E-01: BLOCKED is styled through the shared lifecycle resolver (orange 208, depth-aware,
+    # 98xit-miy78 E-02: THE STRANDED BRANCH IS EXPLICIT, AND DELIBERATELY FIRST AFTER `COMPLETED`.
+    # 88kin-hum76 E-01: BLOCKED is styled through the shared lifecycle resolver (orange 208, depth-aware,
     # unbolded). Only QUEUED (and exit_reason passthrough strings matching no earlier branch) reaches
     # the c_cyan fallback.
     #
@@ -5342,7 +5342,7 @@ def render_run_summary_table(
     else:
         outcome_display = f"{outcome_color}{outcome_str}{c_reset}"
 
-    # runorder (prpipy) E-05: `Run` is the execution sequence, `Pos` the frozen identity. The old
+    # runorder (88ruy-joy12) E-05: `Run` is the execution sequence, `Pos` the frozen identity. The old
     # single `#` column showed `position` and a reader inevitably read it as sequence.
     headers = [
         "Run",
@@ -5461,7 +5461,7 @@ def render_run_summary_table(
     tot_out_str = format_compact_tokens(tot_out)
     tot_cache_str = format_compact_tokens(tot_cache)
 
-    # runorder (prpipy) E-05: the boundary between the identity/status block (spanned by the totals
+    # runorder (88ruy-joy12) E-05: the boundary between the identity/status block (spanned by the totals
     # label) and the six metric columns, derived from `headers` instead of hardcoded. It was the
     # literal 6 in five places, which is exactly what makes adding the `Run` column risky; deriving it
     # means the next column added cannot silently mis-span the totals row.
@@ -5492,7 +5492,7 @@ def render_run_summary_table(
     b_line2 = f"Progress: {prog_bar} ({status_summary_str})"
     b_why_text = _outcome_explanation(outcome_str, completed_count, display_total)
     b_why = f"Why: {b_why_text}" if b_why_text else None
-    # streamfmt (mm6wuz) E-08: the NAMED READER for `StreamTracker.modified_files`. The set is
+    # streamfmt (78jim-foc28) E-08: the NAMED READER for `StreamTracker.modified_files`. The set is
     # RUN-SCOPED (one tracker per invocation, shared by every queue item), and this banner is a
     # per-RUN report, so the scopes match. It is appended to the progress line rather than added as
     # a statusline column because the live 4-line box is byte-pinned by
@@ -5646,7 +5646,7 @@ def render_run_summary_table(
 
     # Failure / Dependency block diagnostics
     #
-    # NO STATUS ALLOWLIST GATES THIS BLOCK ANY MORE (orchprobe r2i1b1 E-02/F-1). It used to key on a
+    # NO STATUS ALLOWLIST GATES THIS BLOCK ANY MORE (orchprobe 47sav-zer94 E-02/F-1). It used to key on a
     # hardcoded set of five statuses with NO default branch, so a refusal of any other kind produced a
     # table row and NOT ONE WORD of diagnosis: every future refusal kind was invisible until somebody
     # remembered to extend the list. A `Refusal` record is therefore rendered for ANY status, and the
@@ -5669,7 +5669,7 @@ def render_run_summary_table(
         id6 = it.get("id6")
         refusal = refusal_of_item(it)
         if refusal is not None and refusal.code == GATE_ANSWER_NEEDS_HUMAN_CODE:
-            # gatewire-01 (`h5pyqa`) E-06: a `needs-human` answer is NOT an ordinary refusal and must
+            # gatewire-01 (`33wow-caf98`) E-06: a `needs-human` answer is NOT an ordinary refusal and must
             # not read like one. It means the item is waiting on a DECISION rather than on work, and
             # those two route to different people: "decide this" goes to the maintainer, "fix this"
             # goes to a later turn. So it is LABELLED as a decision request and stated FIRST in the
@@ -5725,7 +5725,7 @@ def render_run_summary_table(
             reasons = it.get("unsatisfied_dependency_reasons") or {}
             reasons_map = reasons if isinstance(reasons, dict) else {}
             deps = it.get("unsatisfied_dependencies") or []
-            # Frozen-record repair (5o1jye E-03): render f"{d} ({reasons[d]})" only when a
+            # Frozen-record repair (77deg-mog59 E-03): render f"{d} ({reasons[d]})" only when a
             # reason was actually recorded, and bare d otherwise. Live post-E-01 cascade items
             # carry a reason map so the placeholder was never consulted for them; this changes
             # only frozen historical run records where the token already carried an embedded reason
@@ -5771,7 +5771,7 @@ def render_run_summary_table(
             in (
                 "integration-blocked",
                 "merge-conflict",
-                # `l2mzxn`: the renamed spellings, INCLUDING the deferrable pair. A deferred item also
+                # `22yeh-vuq95`: the renamed spellings, INCLUDING the deferrable pair. A deferred item also
                 # carries `integration_deferral`, and its reason is exactly what a reader needs to see.
                 "merge-needs-human",
                 "merge-refused",
@@ -5780,7 +5780,7 @@ def render_run_summary_table(
             )
         ) and it.get("integration_deferral"):
             # F-4's repair, legacy-record arm: these two statuses render their reason instead of
-            # nothing even when no `Refusal` was recorded (a pre-r2i1b1 run directory).
+            # nothing even when no `Refusal` was recorded (a pre-47sav-zer94 run directory).
             diag_lines.append(f"  • {id6}: {st} ({it['integration_deferral']})")
             if it.get("host_error"):
                 h_err = it["host_error"]
@@ -5797,7 +5797,7 @@ def render_run_summary_table(
                 h_body = f"{h_name}: {h_msg}" if h_msg else str(h_name)
                 diag_lines.append(f"    host error: {h_body}")
         elif it.get("host_error"):
-            # ckxypc E-03: own bullet when the item has none
+            # 81cop-gid51 E-03: own bullet when the item has none
             diag_lines.extend(format_host_error_bullet(it))
 
     dr_refusal = state.get("driver_restart_refusal")
@@ -5813,7 +5813,7 @@ def render_run_summary_table(
         lines.append(f"{c_bold}Diagnostics / Blocked Items:{c_reset}")
         lines.extend(diag_lines)
 
-    # ys1dor E-03: the recovery route for work that never landed. Delegated (see that function's
+    # 98xit-miy78 E-03: the recovery route for work that never landed. Delegated (see that function's
     # docstring for why it is not inline) and empty for every run that integrated cleanly, so an
     # unaffected summary is byte-identical to before.
     lines.extend(

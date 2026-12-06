@@ -1,4 +1,4 @@
-"""End-to-end acceptance for the run-analytics feature (IPD `9xycbh`, Set runanalytics).
+"""End-to-end acceptance for the run-analytics feature (IPD `65yax-tep37`, Set runanalytics).
 
 Covers E-01 (the cross-generation fixture corpus incl. BOTH legacy generations), E-02 (the cache
 mutation matrix), E-03 (runtime canary assembly and the committed-tree scan), E-05 (the 33-scenario
@@ -27,7 +27,7 @@ subclassing `socket.socket` the way `lifecycle_fixtures.run_no_network` does.
 
 Stdlib unittest only.
 
-Restored for backlog q86fxm from findings b1mx2w and source revision 19313eed^; source-reading tests were deliberately not restored per repository conventions.
+Restored for backlog 22xem-raq70 from findings 73zom-mat56 and source revision 19313eed^; source-reading tests were deliberately not restored per repository conventions.
 """
 
 from __future__ import annotations

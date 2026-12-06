@@ -2,11 +2,11 @@
 """THE COMMITTED DEAD-STATUS-TOKEN SCANNER: refuse bare legacy terminal status comparisons.
 
 WHY THIS FILE EXISTS, stated first because its value is reproducibility and deterministic author-time enforcement.
-Backlog item `ku8szz` asked whether an author-time rule could refuse a bare comparison against a retired
+Backlog item `27ter-quy25` asked whether an author-time rule could refuse a bare comparison against a retired
 terminal-status token without firing on unrelated vocabularies that share spellings. Measuring the repository
 revealed that dropping the two ambiguous tokens (`blocked` and `partial`) from the rule domain removes 100% of
 the false-positive population across all colliding vocabularies, leaving eight runner-specific coinages where
-the rule measures zero false positives. Retrospectively evaluated against the pre-`qvfd4l` tree (`d0b932d40^`),
+the rule measures zero false positives. Retrospectively evaluated against the pre-`46fan-dar37` tree (`d0b932d40^`),
 the rule flags exactly three true positives (`render_stream.py` x2, `run_dashboard.py` x1) and zero false positives.
 
 THE METRIC IS STATED, NOT IMPLIED:
@@ -19,7 +19,7 @@ THE METRIC IS STATED, NOT IMPLIED:
 4. EXEMPTION CRITERIA:
    - In-code marker: A comment on the chain or its enclosing function matching:
      `aw: dead-status-token-exempt <id6> <why>`
-     where `<id6>` is a 6-character alphanumeric artifact identifier (e.g. `qvfd4l`) and `<why>` is a
+     where `<id6>` is a 6-character alphanumeric artifact identifier (e.g. `46fan-dar37`) and `<why>` is a
      non-empty explanation. Markers lacking a valid `<id6>` citation are rejected and do not exempt.
    - Function-scoped canonicalizer: The enclosing function mentions `canonical_terminal_status`, `st_canon`,
      or `cts` at or before the chain (`lineno <= chain_end`), indicating the function explicitly reads
@@ -28,7 +28,7 @@ THE METRIC IS STATED, NOT IMPLIED:
 LIMITATIONS AND BLIND SPOTS:
 - STRING LITERALS ONLY: Sweeps AST string constants (`ast.Constant`) within Python source code under
   `agent_workflows/`. Comparisons constructed dynamically from non-literals, config files, or module
-  constants (such as the legacy writer constants identified in backlog item `79d4ix`) are not visible to
+  constants (such as the legacy writer constants identified in backlog item `17xim-dac32`) are not visible to
   this scanner.
 - PACKAGE-SCOPED: Only inspects production code in `agent_workflows/` (or paths explicitly supplied).
   Test fixtures (`tests/`), automation scripts, and workflow bodies are intentionally not swept.

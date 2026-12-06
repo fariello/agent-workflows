@@ -1,4 +1,4 @@
-"""Behavioral guards for docs/cli-agent-protocol.md token control documentation (IPD moegsl).
+"""Behavioral guards for docs/cli-agent-protocol.md token control documentation (IPD 30ber-jof41).
 
 This test module verifies the token control escape hatch documentation across
 the agent protocol reference (`docs/cli-agent-protocol.md`) and the normative
@@ -125,7 +125,7 @@ class CliAgentProtocolDocTests(unittest.TestCase):
     def test_token_control_enumerates_limit(self) -> None:
         """## Token control in docs/cli-agent-protocol.md must enumerate --limit.
 
-        Guards against regression of backlog item 9qya0k where --limit was omitted
+        Guards against regression of backlog item 73zaw-ced81 where --limit was omitted
         from the token control escape hatch list.
         """
         self.assertTrue(

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""statusvocab Order 01 (`cyamvi`): Terminal status vocabulary test suite.
+"""statusvocab Order 01 (`41bat-kec37`): Terminal status vocabulary test suite.
 
 Verifies V-01 through V-07 from plan:
   - V-01 (E-01): 12 canonical terminal states, alias mapping, union terminal states,
@@ -376,10 +376,10 @@ class TestExecutionSuccessStatesNarrowingAndBlastRadius(unittest.TestCase):
         ``spec`` or ``backlog`` target is DELIBERATELY a graph LEAF resolved against the repository
         and never against the queue, which ``runner_shared.validate_manifest`` states outright
         ("Only IPD-typed targets must name a plan in the manifest; a `spec`/`backlog` target is a
-        graph LEAF (spec 25kzda 2.10) and is resolved against the repository"). Measured 2026-10-01:
+        graph LEAF (spec 76hik-sih74 2.10) and is resolved against the repository"). Measured 2026-10-01:
         a legal ``state:spec:approved:<id6>`` edge on a pending plan failed this test while
         ``ipd_schema.parse_item_dependencies`` accepted it, ``preflight_dependency_findings``
-        reported no findings, and ``edge_satisfied`` resolved and enforced it. Backlog `pyhq6s`.
+        reported no findings, and ``edge_satisfied`` resolved and enforced it. Backlog `32sed-duc34`.
 
         WHY THAT MATTERED ENOUGH TO FIX RATHER THAN SUPPRESS: the failure names the AUTHORING PLAN,
         not this test, so the natural response is to delete the "malformed" edge. In the measured

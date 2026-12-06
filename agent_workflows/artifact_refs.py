@@ -1,6 +1,6 @@
 """The single reference matcher/rewriter + dangling-citation policy for every artifact type.
 
-IPD 3cmnfc (unifyfileio Order 03): before this module the three engines (`plans_refs`,
+IPD 68fuf-sop72 (unifyfileio Order 03): before this module the three engines (`plans_refs`,
 `research_refs`, `artifact_rename`) each re-implemented citation matching with DIFFERENT coverage -
 research rewrote the full old filename ONLY, orphaning bare-stem citations a plans/generic rename
 would have fixed - and the dangling checkers recognized different citation forms per type. This
@@ -24,7 +24,7 @@ INVARIANT (stable by design, never violated here): a bare ``<id6>`` token and a 
 token are NEVER matched or rewritten - the id6 is carried into the new filename and ``- Id:`` /
 ``- Set:`` frontmatter is preserved, so those citations survive a rename unchanged.
 
-Module placement (orchestrator ``g6mbht`` binding principle): this matcher imports the Order 01
+Module placement (orchestrator ``51fim-rev61`` binding principle): this matcher imports the Order 01
 naming authority (`artifact_naming`) to know what a stem IS and the Order 02 resolver (`selectors`)
 to answer "does this cited name still exist?", so it MUST live in its OWN module, never in
 `artifact_core` (which may be imported BY others but imports none of them). The import direction
@@ -426,7 +426,7 @@ def plan_reference_rewrites_with_warnings(
 
     edits: List[RefEdit] = []
     for f in _core.iter_scan_files(repo_root, scan_roots, suffixes=suffixes):
-        # `README.md` is scanned as a citing document (0u0ako), while `_SKIP_NAMES` excludes it
+        # `README.md` is scanned as a citing document (38fad-gis76), while `_SKIP_NAMES` excludes it
         # from `artifact_refs.dead_filename_citations`'s target-record enumeration loop.
         try:
             raw_text = f.read_text(encoding="utf-8")
@@ -799,7 +799,7 @@ def _rp_type_facet(record_type: str):
 
 
 # ----------------------------------------------------------------------------------------------
-# Scope-Paths citation rewriting for relocated records (IPD 5h3qyy E-03, E-04).
+# Scope-Paths citation rewriting for relocated records (IPD 10wac-hap97 E-03, E-04).
 # ----------------------------------------------------------------------------------------------
 
 
@@ -884,13 +884,13 @@ _CLASSIFY_MISSING_ID_REASON = "missing - Id:"
 def filter_in_flight_plan_edits(
     repo_root: Path, edits: "Iterable[Any]"
 ) -> Tuple[List[Any], List[str]]:
-    """Drop every planned citation rewrite whose target is an IN-FLIGHT plan (IPD 69pxm5 E-02).
+    """Drop every planned citation rewrite whose target is an IN-FLIGHT plan (IPD 18nit-muh29 E-02).
 
     A rename/regroup rewrites citations anywhere in a citing file, and a plan holding a begin receipt
     has its `Scope-Paths` AND its E/V action blocks frozen, so a rewrite there stales the receipt and
     strands the lane at finalize. Generic over any edit object exposing a `.file` path (both
     `artifact_refs.RefEdit` and `research_refs.RefEdit`). Liveness is decided ONLY by
-    `classify_citing_plans_for_rewrite` (the 5h3qyy predicate), never re-implemented here.
+    `classify_citing_plans_for_rewrite` (the 10wac-hap97 predicate), never re-implemented here.
 
     The WHOLE file is skipped (all its edits), not only `Scope-Paths` edits, because the frozen region
     also covers E/V action text. Non-plan files and plan files without a receipt are kept in their
@@ -949,7 +949,7 @@ def filter_in_flight_plan_edits(
     skip_reasons: Dict[Path, str] = {}
     for path, reason in must_skip:
         # A plan with no `- Id:` cannot hold a receipt (`ipd_lifecycle.begin` refuses to bind one to a
-        # plan lacking a valid id6), so it cannot be in flight here. The 5h3qyy predicate fails closed
+        # plan lacking a valid id6), so it cannot be in flight here. The 10wac-hap97 predicate fails closed
         # on it for the status setters; a rename must keep rewriting such a citing file as it always has.
         if reason == _CLASSIFY_MISSING_ID_REASON:
             continue

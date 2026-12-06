@@ -1,6 +1,6 @@
 """`aw workflow` CLI handlers: validate / compile / check-generated.
 
-awoptimize Order 01 (`nmwy3m`) E-06. Thin CLI layer over the pure engines:
+awoptimize Order 01 (`25sus-nun38`) E-06. Thin CLI layer over the pure engines:
 
   * `aw workflow validate <pkg>...`  - load + schema-validate a canonical package (read-only).
   * `aw workflow compile <pkg>...`   - compile to generated projections; write only with --apply.

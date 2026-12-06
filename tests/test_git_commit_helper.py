@@ -1,11 +1,11 @@
-"""Unit tests for the shared commit-what-I-changed helper (selfcommit child cv1rfd).
+"""Unit tests for the shared commit-what-I-changed helper (selfcommit child 53mof-hab56).
 
 Covers V-01: path-scoping (only requested paths committed, unrelated dirty file untouched),
 the TTY gate (non-TTY no-op, assume_yes commit, no_commit short-circuit, interactive yes/no),
 both on_unrelated_staged policies, and a captured-git-argv assertion proving the helper never
 uses ``add -A``/``-a``, ``push``, or ``--no-verify`` on any branch.
 
-Also covers the optional ``trailers=`` parameter (IPD m73aet): ``AW-Run``/``AW-Item`` trailers are
+Also covers the optional ``trailers=`` parameter (IPD 38huh-fuv41): ``AW-Run``/``AW-Item`` trailers are
 appended as a real Git trailer block. Those assertions go THROUGH GIT'S OWN PARSER
 (``git interpret-trailers --parse`` / ``git log --format=%(trailers)``) rather than through string
 comparison, because a string assertion passes on a malformed block that git does not recognize -
@@ -352,7 +352,7 @@ def test_nothing_to_commit_and_argv_contract(repo: Path, rec):
 
 
 # --------------------------------------------------------------------------------------
-# (e) Optional AW-Run / AW-Item trailers (IPD m73aet)
+# (e) Optional AW-Run / AW-Item trailers (IPD 38huh-fuv41)
 #
 # Every "are the trailers there?" assertion goes through GIT'S parser, never through a string
 # comparison: a malformed block still produces a successful commit, so only git can tell us
@@ -360,7 +360,7 @@ def test_nothing_to_commit_and_argv_contract(repo: Path, rec):
 # --------------------------------------------------------------------------------------
 
 RUN_ID = "run-20260901T042331Z-118022"
-ITEM_ID = "m73aet"
+ITEM_ID = "38huh-fuv41"
 TRAILERS = [f"AW-Run: {RUN_ID}", f"AW-Item: {ITEM_ID}"]
 
 
@@ -647,7 +647,7 @@ def test_aw_commit_threads_trailers_and_lifecycle_delegates():
 
 
 # --------------------------------------------------------------------------------------
-# (g) A HOOK THAT REWRITES-AND-REJECTS: one bounded retry (IPD lqly9m E-07)
+# (g) A HOOK THAT REWRITES-AND-REJECTS: one bounded retry (IPD 55qih-yed22 E-07)
 # --------------------------------------------------------------------------------------
 #
 # THE GAP THESE CLOSE IS WHY THE DEFECT SHIPPED. Before them this 767-line module made 16
@@ -779,7 +779,7 @@ def test_commit_outcome_keeps_its_positional_contract(repo: Path, rec):
 # `oc_runipd.commit_backlog_close`, and `status_set` deliberately relocates with `git mv` so the move
 # would be ONE staged rename with (its own words) "no halves to pair up and no half to lose". This
 # function lost the half anyway, producing 36 backlog items whose id6 existed in TWO status
-# directories at once (e.g. `bplplj` in both `graduated/` and `done/`), each from a commit holding
+# directories at once (e.g. `25hin-sus95` in both `graduated/` and `done/`), each from a commit holding
 # `A done/...` and no `D graduated/...`. `aw attention` reported 36 `attention.duplicate-id`
 # violations and declared its whole board non-authoritative; the uncommitted deletions were still
 # sitting in their originating lane worktrees days later. Repairing it also had to MERGE 80 history
@@ -844,7 +844,7 @@ def test_staged_rename_moves_and_duplicate_prevention(repo: Path, rec):
 
 
 # --------------------------------------------------------------------------------------
-# UNTRACKED-DESTINATION RECORDS MOVE & DIRECTORY REFUSAL (IPD hv9gar)
+# UNTRACKED-DESTINATION RECORDS MOVE & DIRECTORY REFUSAL (IPD 91fus-hiw57)
 # --------------------------------------------------------------------------------------
 
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Behavioral tests for the suite exit code authority (IPD xssw86, backlog jgpts7).
+"""Behavioral tests for the suite exit code authority (IPD 62don-vuj43, backlog 12huh-xib30).
 
 Restores behavioral coverage that the post-merge suite's exit code, not its parsed
 failing-test list, is the authority on integration:
-- A non-passing suite never earns integration merely because its failing list is empty (the 32ij2j inversion).
+- A non-passing suite never earns integration merely because its failing list is empty (the 59zas-cow60 inversion).
 - A passing exit earns integration regardless of the list.
 - A non-passing suite always escalates to the agent with non-empty evidence rather than silently integrating.
 - Empty lists on non-passing suites in relative comparisons (new_failures_since_baseline,

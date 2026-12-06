@@ -1,4 +1,4 @@
-"""Unit and integration tests for the repository-untracked records backend (IPD lr0lln)."""
+"""Unit and integration tests for the repository-untracked records backend (IPD 27sux-zeq27)."""
 
 from __future__ import annotations
 
@@ -533,7 +533,7 @@ class TestRecordsUntrackedBackend(unittest.TestCase):
         self.assertIn("aw install", res_setup.stdout + res_setup.stderr)
 
     def test_get_ignored_dirs_invalidates_on_inprocess_layout_transition(self):
-        """IPD dd48b5 E-02(1): In-process transition from ignored-only .aw/state/ to tracked .aw/records/
+        """IPD 67ber-hid73 E-02(1): In-process transition from ignored-only .aw/state/ to tracked .aw/records/
 
         invalidates _cached_ignored_dirs automatically when .aw/.gitignore or .git/index changes,
         without clearing the cache manually.
@@ -639,7 +639,7 @@ class TestRecordsUntrackedBackend(unittest.TestCase):
         )
 
     def test_get_ignored_dirs_invalidates_in_git_worktree(self):
-        """IPD dd48b5 E-02(2): In a real git worktree (.git pointer file + commondir),
+        """IPD 67ber-hid73 E-02(2): In a real git worktree (.git pointer file + commondir),
 
         get_ignored_dirs and iter_scan_files invalidate on both worktree index and commondir
         info/exclude updates without clearing _cached_ignored_dirs manually.

@@ -1,4 +1,4 @@
-"""End-to-end zero target delta proof through ordinary use (IPD nwporz).
+"""End-to-end zero target delta proof through ordinary use (IPD 85kaz-jew42).
 
 Demonstrates that for clean-delta presets (`completely-clean-target` and `local-only`):
 1. `git status --porcelain --ignored` is empty and `git rev-parse HEAD` is unchanged

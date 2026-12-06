@@ -1,6 +1,6 @@
 """Tests for lane submission retention narrowing and unlanded commits gate.
 
-Contract and honest limits (spec 7ckptx R2.5, R5.5, R5.7; plan z8ex9f E-04, E-05):
+Contract and honest limits (spec 50wuq-buw14 R2.5, R5.5, R5.7; plan 97guk-cox12 E-04, E-05):
 1. DRIVES TEARDOWN GATE DIRECTLY: These tests invoke `lane_containment.teardown_lane_if_classified`
    directly, not through `runner_shared.reclaim_lanes_on_interrupt`. A regression that stopped the
    interrupt path from reaching the gate would not be caught by this module.
@@ -10,7 +10,7 @@ Contract and honest limits (spec 7ckptx R2.5, R5.5, R5.7; plan z8ex9f E-04, E-05
    preservation direction. The content-based reachability helper
    `runner_shared.lane_work_landed_by_content` is deliberately not wired into this retention gate.
 3. INTERRUPT ROUTE COLLAPSE UNPERFORMED: Collapsing the two interrupt-path teardown routes from plan
-   65cuw0 (.aw/records/plans/executed/20260917-laneorph-01-65cuw0-fix-lane-reclaim-so-a-merged-lane-is-reclaimable-and-torn-do.ipd.md)
+   97jan-wud58 (.aw/records/plans/executed/20260917-laneorph-01-97jan-wud58-fix-lane-reclaim-so-a-merged-lane-is-reclaimable-and-torn-do.ipd.md)
    into a single gate-driven path is made possible by this change but is explicitly deferred to
    subsequent work.
 """

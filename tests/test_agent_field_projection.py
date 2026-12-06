@@ -136,7 +136,7 @@ CORPUS: List[Dict[str, Any]] = [
 def test_summary_field_projection_retains_required_count_fields():
     """FIRST assertion: render_summary with fields projection returns a valid record.
 
-    Verbatim reproduction from backlog 3f4ayi: render_summary with ctx.fields=['cmd']
+    Verbatim reproduction from backlog 53fod-qub23: render_summary with ctx.fields=['cmd']
     must return a string that parses as JSON and satisfies is_valid_agent_record,
     rather than raising ValueError for missing total/emitted/omitted.
     """

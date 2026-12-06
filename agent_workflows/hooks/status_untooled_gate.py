@@ -1,10 +1,10 @@
-"""Local pre-commit gate: flag a raw (untooled) INTERMEDIATE plan status change (proclint 79li67).
+"""Local pre-commit gate: flag a raw (untooled) INTERMEDIATE plan status change (proclint 14mem-zos95).
 
-The `ipdgates` Set gates the high-stakes TERMINAL transition (a plan -> `executed`): Order dulzpy's
+The `ipdgates` Set gates the high-stakes TERMINAL transition (a plan -> `executed`): Order 58nug-wut16's
 pre-commit hook refuses a raw `git commit` of a plan that gained `- Status: executed`/`done` or was
 moved into `executed/` without a finalize journal. But NOTHING catches a hand-edited INTERMEDIATE
 transition (`draft`->`to-review`->`reviewed`->`approved`), and `approved` is a trust boundary. This
-LOCAL pre-commit hook is the INTERMEDIATE-transition SIBLING of Order dulzpy.
+LOCAL pre-commit hook is the INTERMEDIATE-transition SIBLING of Order 58nug-wut16.
 
 It inspects the STAGED change and, for each PLAN whose `- Status:` changed in this commit with NO
 matching tool-authored `## Workflow history` transition line for the new status, REFUSES the commit
@@ -16,7 +16,7 @@ Honest limits (never oversold): this is PREDICATE A (textual) - it catches only 
 (a status flip with no note added). It does NOT catch a hand-edit that also writes a plausible history
 line; that limit is accepted (this is a safety net, the preventive layer is the `aw set` delegation +
 the `ipdgates` gates). Git hooks are LOCAL, not cloned by default, and skippable with `--no-verify`.
-There is deliberately NO remote/CI enforcement (local only, mirroring Order dulzpy's human decision);
+There is deliberately NO remote/CI enforcement (local only, mirroring Order 58nug-wut16's human decision);
 the same detector also rides `aw check`/`aw doctor` (over changed files) as the deterministic backstop.
 
 Commit-scoping means historical records are never examined (NO grandfathering) and `executed/` records

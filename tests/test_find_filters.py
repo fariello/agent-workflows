@@ -1,6 +1,6 @@
 """Tests for aw find filter flags (--status, --id, --set) and upfront status validation.
 
-These tests define the behavioral contract that spec 4sd62s's SQLite-cache rewrite
+These tests define the behavioral contract that spec 45xew-rij49's SQLite-cache rewrite
 of aw find must preserve.
 
 Case classification at HEAD before E-03/E-04:
@@ -357,7 +357,7 @@ class TestFindFilters(unittest.TestCase):
 
 
 class TestFindMigratedLegacyResearch(unittest.TestCase):
-    """Behavioral regression tests for migrated legacy research records lacking a kind facet (IPD vvxbbl)."""
+    """Behavioral regression tests for migrated legacy research records lacking a kind facet (IPD 48kin-fup93)."""
 
     def setUp(self):
         from agent_workflows import artifact_meta

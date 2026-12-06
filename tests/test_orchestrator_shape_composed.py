@@ -1,4 +1,4 @@
-"""orchtyped Order 05 (`h9cbn4`): prove the composed control on the merged result across all four children.
+"""orchtyped Order 05 (`15zez-yar31`): prove the composed control on the merged result across all four children.
 
 Validates:
 E-01 / V-01 (Criterion 1): One conformance rule, two consumers, no second implementation.
@@ -7,7 +7,7 @@ E-03 / V-03 (Criterion 9): Semantic probe survived and blocks bare continuation 
                            probe integrity pinned (absent from Set diff, 7 functions at 476 lines AST span).
 E-04 / V-04 (Criteria 10 & 11): Distinguishable refusals (IPD-S407 vs IPD-S406) and mixed-queue ordering
                                 (shape refusal spends 0 model calls; conforming reaches probe double).
-E-05 / V-05 (Criteria 4 & 13): Baseline preservation and criterion 4 co-existence (parent d1u4sy + svacmz).
+E-05 / V-05 (Criteria 4 & 13): Baseline preservation and criterion 4 co-existence (parent 25hiy-hut28 + 57cab-zaq25).
 """
 
 from __future__ import annotations
@@ -30,16 +30,16 @@ BOTH_HOSTS = (("oc", oc_runipd), ("agy", agy_runipd))
 
 # Commits across the orchtyped Set (children 01..04)
 ORCHTYPED_CHILD_COMMITS = (
-    # Order 01 (dpdyed)
+    # Order 01 (42fap-nob10)
     "7067884730ad096cbafb9fbd94ebc87a1d53c87a",
     "07cf1972fccb4dbdf026953b2059dda3e00c8068",
-    # Order 02 (r3xk1f)
+    # Order 02 (11cak-roh25)
     "39ec4e90bc5abefd467d90399e06c872ffa133f5",
     "391227b27e51e92349e5f4e8d5f07bdede369f5b",
-    # Order 03 (0xmk4e)
+    # Order 03 (79gac-huz48)
     "688d73ef5188b9d02ae1ede9f0f6c0efeac2721d",
     "def803533f2495dd6c305e1bba5b76e7f9eab245",
-    # Order 04 (68uhp0)
+    # Order 04 (72fit-por69)
     "33f1aaba87580a085610daea0b0c9d69a5df7d84",
     "deae090e657ac617d9c3798e31d84b627e157d8c",
 )
@@ -186,7 +186,7 @@ class TestDeliverablesCannotBeExpressedAsConformingRows(unittest.TestCase):
                 self.assertIn("not a typed child-tracking row", finding.message)
 
     def test_wfjsp4_e02_refused_despite_allowlisted_verb(self):
-        """wfjsp4 E-02 opens with 'VERIFY' and names no child; refused by grammar."""
+        """13sik-geg15 E-02 opens with 'VERIFY' and names no child; refused by grammar."""
         self.assertTrue(REAL_PRE_MIGRATION_WFJSP4_E02.startswith("- [ ] E-02 VERIFY"))
         res, _ = _orchestrator_conformance(
             id6="wfj002",
@@ -370,14 +370,14 @@ class TestSetBaselineAndCriterion4(unittest.TestCase):
     """E-05 / V-05 (Criteria 4 & 13): Baseline preservation and criterion 4 co-existence."""
 
     def test_parent_d1u4sy_rows_conform_and_coexist_with_cross_child_dependencies(self):
-        """Parent d1u4sy has 5 conforming rows; child h9cbn4 has 4 sibling dependencies (precedent: svacmz)."""
+        """Parent 25hiy-hut28 has 5 conforming rows; child 15zez-yar31 has 4 sibling dependencies (precedent: 57cab-zaq25)."""
         # RESOLVED ACROSS DISPOSITION DIRECTORIES, not pinned to `pending/` (fixed 2026-09-24).
-        # This test hardcoded `pending/` and went red the moment `d1u4sy` was EXECUTED and moved to
+        # This test hardcoded `pending/` and went red the moment `25hiy-hut28` was EXECUTED and moved to
         # `executed/` by run `run-20260924T050407Z-3108751` - i.e. it failed because the work it
         # describes SUCCEEDED, which is the same defect class as the stale `56` import count. The
         # property under test is the parent's ROW CONFORMANCE, which is independent of where the plan
         # sits in its lifecycle, so the lookup follows the plan instead of asserting its directory.
-        _stem = "20260919-orchtyped-00-d1u4sy-make-an-orchestrator-checklist-a-typed-child-tracking-row-so.ipd.md"
+        _stem = "20260919-orchtyped-00-25hiy-hut28-make-an-orchestrator-checklist-a-typed-child-tracking-row-so.ipd.md"
         _candidates = sorted(
             (REPO_ROOT / ".aw" / "records" / "plans").glob(f"*/{_stem}")
         )
@@ -388,10 +388,10 @@ class TestSetBaselineAndCriterion4(unittest.TestCase):
         parent_path = _candidates[0]
         text = parent_path.read_text(encoding="utf-8")
 
-        # Verify child h9cbn4 dependencies. Resolved across disposition directories for the same
+        # Verify child 15zez-yar31 dependencies. Resolved across disposition directories for the same
         # reason as the parent above: this child also EXECUTED, and its declared dependencies are a
         # property of the plan rather than of the directory it currently sits in.
-        _child_stem = "20260919-orchtyped-05-h9cbn4-prove-the-composed-control-on-the-merged-result-across-all-f.ipd.md"
+        _child_stem = "20260919-orchtyped-05-15zez-yar31-prove-the-composed-control-on-the-merged-result-across-all-f.ipd.md"
         _child_candidates = sorted(
             (REPO_ROOT / ".aw" / "records" / "plans").glob(f"*/{_child_stem}")
         )
@@ -407,33 +407,33 @@ class TestSetBaselineAndCriterion4(unittest.TestCase):
                 artifact_meta.ephemeral_if_uninitialized(),
             ):
                 ctx = artifact_meta.legacy_context(REPO_ROOT)
-                parent_state = artifact_meta.read("d1u4sy", project_context=ctx)
+                parent_state = artifact_meta.read("25hiy-hut28", project_context=ctx)
                 doc = lint.parse(text, state=parent_state, path=parent_path)
                 res = lint.orchestrator_row_conformance(text, doc=doc)
                 self.assertTrue(
                     res.conforming,
-                    f"Parent d1u4sy rows must conform; findings: {res.findings}",
+                    f"Parent 25hiy-hut28 rows must conform; findings: {res.findings}",
                 )
                 self.assertEqual(len(res.rows), 5)
                 for row in res.rows:
                     self.assertTrue(row.conforming)
                     self.assertEqual(row.status, "executed")
 
-                child_state = artifact_meta.read("h9cbn4", project_context=ctx)
+                child_state = artifact_meta.read("15zez-yar31", project_context=ctx)
                 self.assertEqual(
                     {edge["raw"] for edge in child_state.fields["item_dependencies"]},
                     {
-                        "executed:dpdyed",
-                        "executed:r3xk1f",
-                        "executed:0xmk4e",
-                        "executed:68uhp0",
+                        "executed:42fap-nob10",
+                        "executed:11cak-roh25",
+                        "executed:79gac-huz48",
+                        "executed:72fit-por69",
                     },
                 )
         else:
             res = lint.orchestrator_row_conformance(text)
             self.assertTrue(
                 res.conforming,
-                f"Parent d1u4sy rows must conform; findings: {res.findings}",
+                f"Parent 25hiy-hut28 rows must conform; findings: {res.findings}",
             )
             self.assertEqual(len(res.rows), 5)
             for row in res.rows:
@@ -442,7 +442,7 @@ class TestSetBaselineAndCriterion4(unittest.TestCase):
 
             child_text = child_path.read_text(encoding="utf-8")
             self.assertIn(
-                "Item-Dependencies: executed:dpdyed, executed:r3xk1f, executed:0xmk4e, executed:68uhp0",
+                "Item-Dependencies: executed:42fap-nob10, executed:11cak-roh25, executed:79gac-huz48, executed:72fit-por69",
                 child_text,
             )
 

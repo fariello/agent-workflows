@@ -9,7 +9,7 @@ or Status) and a fragment of a record's filename, the earlier metadata rule in t
 precedence order must win.
 
 This restores behavioral coverage for the gap classified as site S-26 in plan
-``ev7t1w`` (RETIRE-UNGUARDED), following the removal of
+``85weg-kaj33`` (RETIRE-UNGUARDED), following the removal of
 ``tests/test_selector_zero_open.py`` in commit ``19313eed``.
 
 In compliance with GUIDING_PRINCIPLES P16 and AGENTS.md ("TEST OUTCOMES, NOT CODE

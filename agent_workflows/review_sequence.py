@@ -1,6 +1,6 @@
 """Review sequence model, prompt rendering, postconditions, and structural diff.
 
-Implements spec k3yx72 Sections 4 to 7 and 9 (Set revsteps, IPD uiyoax).
+Implements spec 34var-nim29 Sections 4 to 7 and 9 (Set revsteps, IPD 87poz-yew40).
 Provides:
   - PROMPT_LISTS: per-tier check lists
   - CHECK_STEP_FILES: mapping from check name to step file
@@ -102,7 +102,7 @@ def _status_from_state(state: artifact_meta.State) -> str | None:
     return None
 
 
-# Spec k3yx72 Section 5.3 prompt grouping definitions
+# Spec 34var-nim29 Section 5.3 prompt grouping definitions
 PROMPT_LISTS: dict[str, tuple[tuple[str, ...], ...]] = {
     "simple": (("P", "T", "Q"), ("S5", "S6"), ("S7",)),
     "standard": (("P", "T"), ("R1", "R2"), ("R3", "R4"), ("S5", "S6"), ("S7",)),
@@ -558,7 +558,7 @@ def check_S5(
         if not plan_id6:
             plan_id6 = check_engine._read_item_id(plan_text_after)
 
-        # Preserve spec 4sd62s Section 4.1a YAML review mirrors (valid or malformed)
+        # Preserve spec 45xew-rij49 Section 4.1a YAML review mirrors (valid or malformed)
         # without prepending legacy bullets so valid mirrors are not corrupted and
         # malformed YAML headers fail closed in evaluate_review_finding_escalation.
         first_rev_lines = (review_text or "").lstrip("\ufeff").splitlines()
@@ -846,7 +846,7 @@ def check_S7(
 
 
 class ReviewSequenceContext(NamedTuple):
-    """Context passed to review_rereview.run_rereview_loop (spec k3yx72, is2xiv E-03).
+    """Context passed to review_rereview.run_rereview_loop (spec 34var-nim29, 89mir-deq42 E-03).
 
     Fields:
       - send_prompt: Callable[[str], str] - sends one prompt in review session and returns reply text

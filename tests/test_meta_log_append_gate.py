@@ -1,6 +1,6 @@
 """Behavioral tests for `artifact_meta.check_staged_log_append` and `aw meta-log-append-gate`.
 
-Covers IPD `jq82as` (E-01, E-02, V-01, V-02) and spec `4sd62s` 4.3 / 4.8.
+Covers IPD `49mop-nok44` (E-01, E-02, V-01, V-02) and spec `45xew-rij49` 4.3 / 4.8.
 Each fixture builds a real `git init` repository under `tmp_path` and exercises the real
 `artifact_meta.check_staged_log_append` function and the real `aw meta-log-append-gate`
 CLI leaf without inspecting production source code.

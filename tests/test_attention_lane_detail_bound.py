@@ -53,9 +53,9 @@ class AttentionLaneDetailBoundTests(unittest.TestCase):
             # Plan is executed (terminal)
             plan_dir = repo / ".aw" / "records" / "plans" / "executed"
             plan_dir.mkdir(parents=True, exist_ok=True)
-            (plan_dir / "20260101-set-01-3brgb6-slug.ipd.md").write_text(
+            (plan_dir / "20260101-set-01-26maf-vet84-slug.ipd.md").write_text(
                 RecordBuilder().plan(
-                    title="probe", id6="3brgb6", status="executed", text_only=True
+                    title="probe", id6="26maf-vet84", status="executed", text_only=True
                 ),
                 encoding="utf-8",
             )
@@ -67,8 +67,8 @@ class AttentionLaneDetailBoundTests(unittest.TestCase):
             )
 
             base = _git(repo, "rev-parse", "HEAD")
-            lane_dir = repo / ".aw" / "worktrees" / "3brgb6"
-            branch = "aw/lane/3brgb6"
+            lane_dir = repo / ".aw" / "worktrees" / "26maf-vet84"
+            branch = "aw/lane/26maf-vet84"
             subprocess.run(
                 ["git", "worktree", "add", "-q", "-b", branch, str(lane_dir), base],
                 cwd=repo,
@@ -94,12 +94,12 @@ class AttentionLaneDetailBoundTests(unittest.TestCase):
                 "repo": str(repo),
                 "queue": [
                     {
-                        "id6": "3brgb6",
+                        "id6": "26maf-vet84",
                         "position": 1,
                         "status": "substantially-complete",
                         "preserved_worktree": str(lane_dir),
                         "preserved_branch": branch,
-                        "preserved_lane_id": "3brgb6",
+                        "preserved_lane_id": "26maf-vet84",
                         "preserved_base": base,
                         "preserved_disposition": "created",
                         "preserved_reason": "ended without integrating",
@@ -108,7 +108,7 @@ class AttentionLaneDetailBoundTests(unittest.TestCase):
                             {
                                 "worktree": str(lane_dir),
                                 "worktree_branch": branch,
-                                "worktree_lane_id": "3brgb6",
+                                "worktree_lane_id": "26maf-vet84",
                                 "worktree_base": base,
                                 "integration_detail": f"gate refused in {repo}",
                             }
@@ -161,9 +161,9 @@ class AttentionLaneDetailBoundTests(unittest.TestCase):
             # Plan is pending (non-terminal)
             plan_dir = repo / ".aw" / "records" / "plans" / "pending"
             plan_dir.mkdir(parents=True, exist_ok=True)
-            (plan_dir / "20260101-set-01-dvonrn-slug.ipd.md").write_text(
+            (plan_dir / "20260101-set-01-63faz-gir86-slug.ipd.md").write_text(
                 RecordBuilder().plan(
-                    title="probe", id6="dvonrn", status="approved", text_only=True
+                    title="probe", id6="63faz-gir86", status="approved", text_only=True
                 ),
                 encoding="utf-8",
             )
@@ -175,8 +175,8 @@ class AttentionLaneDetailBoundTests(unittest.TestCase):
             )
 
             base = _git(repo, "rev-parse", "HEAD")
-            lane_dir = repo / ".aw" / "worktrees" / "dvonrn"
-            branch = "aw/lane/dvonrn"
+            lane_dir = repo / ".aw" / "worktrees" / "63faz-gir86"
+            branch = "aw/lane/63faz-gir86"
             subprocess.run(
                 ["git", "worktree", "add", "-q", "-b", branch, str(lane_dir), base],
                 cwd=repo,
@@ -202,12 +202,12 @@ class AttentionLaneDetailBoundTests(unittest.TestCase):
                 "repo": str(repo),
                 "queue": [
                     {
-                        "id6": "dvonrn",
+                        "id6": "63faz-gir86",
                         "position": 1,
                         "status": "substantially-complete",
                         "preserved_worktree": str(lane_dir),
                         "preserved_branch": branch,
-                        "preserved_lane_id": "dvonrn",
+                        "preserved_lane_id": "63faz-gir86",
                         "preserved_base": base,
                         "preserved_disposition": "created",
                         "preserved_reason": "ended without integrating",
@@ -215,7 +215,7 @@ class AttentionLaneDetailBoundTests(unittest.TestCase):
                             {
                                 "worktree": str(lane_dir),
                                 "worktree_branch": branch,
-                                "worktree_lane_id": "dvonrn",
+                                "worktree_lane_id": "63faz-gir86",
                                 "worktree_base": base,
                                 "integration_detail": f"gate refused in {repo}",
                             }

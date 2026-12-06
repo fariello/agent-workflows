@@ -10,14 +10,14 @@ This package executes the uploaded deep-research prompt on communication between
 
 ## Read in this order
 
-1. [20260713-occomms-03-tmylmj-executive-summary.executive-summary.md](20260713-occomms-03-tmylmj-executive-summary.executive-summary.md)
-2. [20260713-occomms-04-t5xyw0-native-capabilities-and-runtime.research-report.md](20260713-occomms-04-t5xyw0-native-capabilities-and-runtime.research-report.md)
-3. [20260713-occomms-05-u5wtc3-communication-methods-comparison.research-report.md](20260713-occomms-05-u5wtc3-communication-methods-comparison.research-report.md)
-4. [20260713-occomms-06-fl4bfm-provenance-and-security.research-report.md](20260713-occomms-06-fl4bfm-provenance-and-security.research-report.md)
-5. [20260713-occomms-07-e1majf-plugin-feasibility-and-design.research-report.md](20260713-occomms-07-e1majf-plugin-feasibility-and-design.research-report.md)
-6. [20260713-occomms-08-wz8x3l-core-enhancement-proposal.research-report.md](20260713-occomms-08-wz8x3l-core-enhancement-proposal.research-report.md)
-7. [20260713-occomms-09-3rpcmu-implementation-roadmap.roadmap.md](20260713-occomms-09-3rpcmu-implementation-roadmap.roadmap.md)
-8. [20260713-occomms-11-8xgwvm-sources.research-report.md](20260713-occomms-11-8xgwvm-sources.research-report.md)
+1. [20260713-occomms-03-84moh-rof22-executive-summary.executive-summary.md](20260713-occomms-03-84moh-rof22-executive-summary.executive-summary.md)
+2. [20260713-occomms-04-88naz-qup18-native-capabilities-and-runtime.research-report.md](20260713-occomms-04-88naz-qup18-native-capabilities-and-runtime.research-report.md)
+3. [20260713-occomms-05-67hij-mop88-communication-methods-comparison.research-report.md](20260713-occomms-05-67hij-mop88-communication-methods-comparison.research-report.md)
+4. [20260713-occomms-06-41seg-bov46-provenance-and-security.research-report.md](20260713-occomms-06-41seg-bov46-provenance-and-security.research-report.md)
+5. [20260713-occomms-07-86yuv-nez92-plugin-feasibility-and-design.research-report.md](20260713-occomms-07-86yuv-nez92-plugin-feasibility-and-design.research-report.md)
+6. [20260713-occomms-08-25saz-kaz12-core-enhancement-proposal.research-report.md](20260713-occomms-08-25saz-kaz12-core-enhancement-proposal.research-report.md)
+7. [20260713-occomms-09-11wib-kiv95-implementation-roadmap.roadmap.md](20260713-occomms-09-11wib-kiv95-implementation-roadmap.roadmap.md)
+8. [20260713-occomms-11-72ved-jox33-sources.research-report.md](20260713-occomms-11-72ved-jox33-sources.research-report.md)
 9. [prototype/README.md](prototype/README.md)
 
 ## Key conclusion

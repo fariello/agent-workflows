@@ -1,4 +1,4 @@
-"""Tests for runnernorm Order 02 (puot79): graduated Antigravity tools and pwatch.
+"""Tests for runnernorm Order 02 (22kiq-nok90): graduated Antigravity tools and pwatch.
 
 The unambiguous source-checkout tools were graduated under the awocrunner
 packaged-core + host-subcommand + compat-shim pattern:
@@ -10,7 +10,7 @@ These tests assert:
 1. Each `aw` surface forwards the raw argv tail verbatim to the packaged core's main().
 2. `aw agy run`/`aw agy runagy`/`runipd` STILL resolve to the runipd driver (no collision
    from the `sessions`/`view` subcommands).
-3. Legacy `aw agy exec` was retired in IPD 468le0 (Set runnerspkg) and is refused by the CLI.
+3. Legacy `aw agy exec` was retired in IPD 15ceh-vom86 (Set runnerspkg) and is refused by the CLI.
 """
 
 from __future__ import annotations
@@ -112,7 +112,7 @@ class NoAgyRunCollisionTests(unittest.TestCase):
 
     @pytest.mark.core
     def test_agy_exec_surface_removed(self):
-        # Set runnerspkg (468le0) retired `aw agy exec`; invoking it must fail with usage error (exit 2).
+        # Set runnerspkg (15ceh-vom86) retired `aw agy exec`; invoking it must fail with usage error (exit 2).
         rc, out, err = _run_cli(["agy", "exec", "--help"])
         combined = out + err
         self.assertEqual(rc, 2, combined)

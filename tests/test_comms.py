@@ -5,7 +5,7 @@ authorized-writer table, Not-Before parsing, and the strict message-filename saf
 verifies the installed AGENT-WORKFLOWS block carries the "check your inbox / untrusted" clause.
 Stdlib unittest only.
 
-Restored under backlog q86fxm, findings b1mx2w, from revision 19313eed^.
+Restored under backlog 22xem-raq70, findings 73zom-mat56, from revision 19313eed^.
 Nothing deliberately excluded (all tests restored).
 """
 

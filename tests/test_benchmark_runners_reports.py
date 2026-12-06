@@ -1,6 +1,6 @@
 """Tests for benchmark runners, adapters, ablations, metrics, release thresholds, and reports.
 
-awoptimize Order 13 (`9ihhzr`) E-01..E-05.
+awoptimize Order 13 (`94xef-joc65`) E-01..E-05.
 """
 
 from __future__ import annotations

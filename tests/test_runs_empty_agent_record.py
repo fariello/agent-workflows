@@ -1,6 +1,6 @@
 """Tests for aw runs empty-state machine records under --agent and --json.
 
-Plan t76qdk / Backlog l5dq92:
+Plan 89xer-roz85 / Backlog 78rod-sox38:
 Ensure aw runs --agent and aw runs list --agent emit an aw.agent/v1 summary record
 in empty repositories or when filters exclude all runs, while --json output remains
 the bare {"runs": []} payload.

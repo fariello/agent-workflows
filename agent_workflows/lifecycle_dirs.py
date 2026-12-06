@@ -1,4 +1,4 @@
-"""Canonical, single-source lifecycle subdirectory table (Set placelib, Order 01, IPD d1lo52).
+"""Canonical, single-source lifecycle subdirectory table (Set placelib, Order 01, IPD 74jeb-zah88).
 
 This module is the SINGLE SOURCE OF TRUTH for which record types have status/disposition
 subdirectories, and what those subdirectories are.
@@ -10,7 +10,7 @@ can safely import this module without risking import cycles. Do NOT add any intr
 imports to this module.
 
 SPEC ROW ORDER IS A SHIPPED CONTRACT:
-Approved spec `kw5y2s` pins `"lifecycle_subdirs"` as an ordered JSON array for `plans` and `specs`.
+Approved spec `69pev-qin86` pins `"lifecycle_subdirs"` as an ordered JSON array for `plans` and `specs`.
 `layout.WorkspaceLayout.to_dict` emits `list(rc.lifecycle_subdirs)` positionally.
 The `specs` row order here is taken from `layout.build_default_layout()` and MUST be preserved:
 ("draft", "to-review", "reviewed", "approved", "implementing", "implemented", "deferred", "parked", "superseded").

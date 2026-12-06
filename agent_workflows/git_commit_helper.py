@@ -60,7 +60,7 @@ _REAL_POPEN = subprocess.Popen
 # Git trailer conventions (see compose_message_with_trailers)
 # --------------------------------------------------------------------------------------
 
-# Canonical trailer KEYS this repository uses to mark a commit as run-owned. Spec 25kzda 4.6:
+# Canonical trailer KEYS this repository uses to mark a commit as run-owned. Spec 76hik-sih74 4.6:
 # the deterministic checker "finds run-owned commits by required immutable trailers such as
 # `AW-Run: <run-id>` and `AW-Item: <id6>`, then proves their tree diffs".
 TRAILER_KEY_RUN = "AW-Run"
@@ -267,7 +267,7 @@ def run_item_trailers(run_id: Optional[str], item_id6: Optional[str]) -> List[st
     A convenience so callers do not hand-format the keys (and drift). Returns ``[]`` when both are
     absent, which composes to an unchanged message.
 
-    WHERE THE VALUES MUST COME FROM (runtrailwire-01 ``wao266``, now that a real runner consumer
+    WHERE THE VALUES MUST COME FROM (runtrailwire-01 ``39xok-bew39``, now that a real runner consumer
     exists): a LIVE RUN'S OWN STATE. ``oc_runipd.process_backlog_close`` threads ``state["run_id"]``
     and the queue item's ``id6``; ``aw commit`` takes them off a programmatic caller's namespace and
     exposes NO public flag for them, deliberately. For agent commits inside a run, the runner exports
@@ -294,7 +294,7 @@ def run_item_trailers(run_id: Optional[str], item_id6: Optional[str]) -> List[st
 run_trailers = run_item_trailers
 
 # --------------------------------------------------------------------------------------
-# Agent commit identity & runner attribution (IPD yr3d4o E-02)
+# Agent commit identity & runner attribution (IPD 64var-nep99 E-02)
 # --------------------------------------------------------------------------------------
 
 _COMMITTER_NAME_MODEL_RE = re.compile(r"^AW Agent \(([^()]+)\)$")
@@ -933,7 +933,7 @@ def _staged_paths(repo_root: Path) -> List[str]:
     `aw oc run` backlog close routes here via `oc_runipd.commit_backlog_close`. `status_set` had
     already been fixed (2026-09-13) to relocate with `git mv` precisely so the move would be ONE
     staged rename with "no halves to pair up and no half to lose" - but this function then lost the
-    half anyway. Result: 36 items whose id6 exists in TWO status directories at once (e.g. `bplplj`
+    half anyway. Result: 36 items whose id6 exists in TWO status directories at once (e.g. `25hin-sus95`
     in both `graduated/` and `done/`), each created by a commit containing `A done/...` and no
     `D graduated/...`, which `aw attention` correctly reports as `attention.duplicate-id` and which
     made its whole board non-authoritative ("VIEW INVALID"). The uncommitted deletion was still
@@ -1140,7 +1140,7 @@ def offer_commit(
         ``paths`` is NEVER staged by this helper.
     trailers:
         Optional Git trailers (``"Key: value"`` strings) appended to ``message`` as a trailer
-        block, e.g. ``["AW-Run: run-...", "AW-Item: m73aet"]`` so a checker can tell which run and
+        block, e.g. ``["AW-Run: run-...", "AW-Item: 38huh-fuv41"]`` so a checker can tell which run and
         work item produced the commit. DEFAULTS EMPTY, in which case the message is used
         byte-for-byte unchanged. Affects the MESSAGE only - never the staging, scoping, or rollback
         behavior. A structurally unparseable trailer returns an ``error`` outcome and commits
@@ -1196,7 +1196,7 @@ def offer_commit(
             STATUS_NOTHING_TO_COMMIT, None, (), "no paths given to commit"
         )
 
-    # --- Refuse directory arguments BEFORE staging and BEFORE no_commit (OQ-01 / F-6 / F-7 / IPD o39zn9). ---
+    # --- Refuse directory arguments BEFORE staging and BEFORE no_commit (OQ-01 / F-6 / F-7 / IPD 95mir-zuj26). ---
     # A directory argument is staged by `git add -- <dir>`, but git reports the contained FILES at
     # `_staged_paths`, so `our_staged = now_staged & set(rel_paths)` drops them. That dropped the
     # destination of records moves and committed deletions alone (ca8e22e4 / F-1 / F-2). An
@@ -1436,7 +1436,7 @@ def offer_commit(
 
             iso = _call_commit_isolated()
 
-            # E-06: ISO_RACED_MAX_ATTEMPTS is a deliberate COST bound from plan 9bq5o4
+            # E-06: ISO_RACED_MAX_ATTEMPTS is a deliberate COST bound from plan 70sev-xit58
             # ("each attempt re-runs the FULL pre-commit hook set in a fresh worktree").
             # It is NOT to be raised to make this arm rarer: each attempt runs inside
             # the shared writer lock, so a longer loop holds that lock and blocks every other

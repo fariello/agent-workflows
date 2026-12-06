@@ -1,9 +1,9 @@
-"""Read-only reporting over the typed review records (revgate Order 04, `c621h9` E-04).
+"""Read-only reporting over the typed review records (revgate Order 04, `68sif-zek41` E-04).
 
 WHAT THIS IS FOR. The `plan-review` workflow tells a reviewer to resolve a question from
 authoritative evidence rather than asking the human. That rule is right, but it converts questions
 into SILENT CHOICES: a reviewer can make ten judgement calls, get one badly wrong, and the maintainer
-discovers it only by reading the code it produced. Order 01 (`15zvu6`) gave the review record a typed
+discovers it only by reading the code it produced. Order 01 (`57mir-sis78`) gave the review record a typed
 `### Decisions` section; this module is the one command that reads it back, so "the agent decided this
 itself" becomes a durable, queryable fact instead of a line in a transcript nobody re-reads.
 
@@ -16,7 +16,7 @@ is delegated to `review_findings` (pure, never raises) and discovery to the reco
 `review_findings.review_dirs`, so this module holds no `.aw/records/reviews` path literal of its own
 and cannot disagree with the writer about where reviews live.
 
-`run_record` (metastore `724acb`, spec `4sd62s` 4.1a) is the one writer: it appends ONE `op: review`
+`run_record` (metastore `76wad-sax64`, spec `45xew-rij49` 4.1a) is the one writer: it appends ONE `op: review`
 event to the SUBJECT's `meta/<id6>.jsonl` log, which is where a review round lives after the
 metadata cutover (a review file has no log of its own). It is DORMANT before the cutover: while the
 repository's `metadata_schema` stamp is below 2 it refuses and writes nothing, so `main` keeps one
@@ -394,7 +394,7 @@ def run_decisions(args) -> int:
 
     n_irrev = sum(1 for r in rows if r.reversible == "no")
     n_unknown = sum(1 for r in rows if r.reversible == "unknown")
-    # `subjects`, not `plans`: after `eyh1fu` a record's subject may be a spec, so a key named
+    # `subjects`, not `plans`: after `63dan-juy45` a record's subject may be a spec, so a key named
     # `plans` would ASSERT a type the data no longer guarantees. Renamed rather than left, because a
     # misdescribing field name is the same defect in an output payload that `- Plan-Id:` was in the
     # record. No documented contract or consumer reads it (measured: zero hits outside this module).
@@ -500,7 +500,7 @@ def run_decisions(args) -> int:
 
 
 # --------------------------------------------------------------------------------------------------
-# `aw reviews record` (metastore `724acb` E-02; spec `4sd62s` 4.1a, 4.2 review payload)
+# `aw reviews record` (metastore `76wad-sax64` E-02; spec `45xew-rij49` 4.1a, 4.2 review payload)
 # --------------------------------------------------------------------------------------------------
 
 #: The schema stamp from which a review round is an event in the subject's log (spec 5.3).

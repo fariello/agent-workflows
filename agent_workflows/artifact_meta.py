@@ -1,6 +1,6 @@
 """The single metadata authority for artifacts: registry, event schema, replay, cache, legacy loader, and writes.
 
-Spec 4sd62s Phase A Step 1 (IPD tve77h).
+Spec 45xew-rij49 Phase A Step 1 (IPD 96jav-hug94).
 
 This module is the ONLY reader and writer of artifact metadata.
 All read operations query the SQLite cache (.aw/state/index.db), which is brought up to date
@@ -955,7 +955,7 @@ def _validate_path_value(
 
 
 #: Field values that are prose or carry a list, so they take the prose length class rather than the
-#: 300-character single-line bound: `approval` embeds the approval `--message` (2xwb9b D-03), and
+#: 300-character single-line bound: `approval` embeds the approval `--message` (24nef-poc55 D-03), and
 #: `item_dependencies`/`graduated_to` grow with their edge count.
 _PROSE_FIELDS: FrozenSet[str] = frozenset(
     ("close_evidence", "gate_summary", "approval", "item_dependencies", "graduated_to")
@@ -1045,7 +1045,7 @@ def _writer_ruleset(repo_root: Path) -> "_leak.Ruleset":
 
     Spec 4.2 lists what the writer refuses: session ids, command lines, absolute or home paths, user
     names and host names. A sibling directory name is none of those - whether inside `.aw/worktrees/`
-    (where siblings are plan id6 lane dirs, 2xwb9b D-02) or in a normal workspace (where a sibling
+    (where siblings are plan id6 lane dirs, 24nef-poc55 D-02) or in a normal workspace (where a sibling
     repo such as `../uri` would otherwise substring-refuse valid model identifiers like
     `uri/its_direct/...` and ordinary words like `during` or `security`). Sibling names remain
     advisory-only in `leak_sanitizer.derive_warn_tokens` for `aw check-local-leaks`."""
@@ -2430,16 +2430,16 @@ def read_mirror_id6(text: str) -> Optional[str]:
 LAYOUT_VERSION = "layout_v1"
 
 #: The loader's own version, folded into the schema hash so that a change to WHAT THE LOADER READS
-#: rebuilds every existing cache (backlog `suth7l`). "log_v1" (cutover, `2k5t16`): the loader reads
+#: rebuilds every existing cache (backlog `57fas-naj46`). "log_v1" (cutover, `97mac-xac31`): the loader reads
 #: `meta/<id6>.jsonl` logs; the bullet-format loader and its `legacy_v*` history moved to
-#: `migrations/m0001_metadata_v2.py`. "log_v2" (`0da2wl`): adds incrementally maintained
+#: `migrations/m0001_metadata_v2.py`. "log_v2" (`68guy-yox20`): adds incrementally maintained
 #: `body_metrics`, `research_citations`, and `review_staleness_cache` projections plus
 #: `idx_artifacts_path`.
-#: "log_v3" (bebahq): validates v2 `.md` mirrors before writing `rev_mirrors` and joins
+#: "log_v3" (96wev-not32): validates v2 `.md` mirrors before writing `rev_mirrors` and joins
 #: `rev_mirrors` with `rev_log_states` in `read_at`, rebuilding pre-existing caches.
 LOADER_VERSION = "log_v3"
 
-# The cache table set (4.5a core + 0da2wl body/citation/staleness projections): 30 tables
+# The cache table set (4.5a core + 68guy-yox20 body/citation/staleness projections): 30 tables
 CACHE_TABLES_4_5A: Tuple[str, ...] = (
     "actors",
     "artifact_paths",
@@ -3001,7 +3001,7 @@ def _first_set_token(value: Optional[str]) -> Optional[str]:
     return parts[0] if parts else None
 
 
-#: The IPD metadata-block LINE grammar, owned here (moved with `parse_metadata_block` by ad86ym).
+#: The IPD metadata-block LINE grammar, owned here (moved with `parse_metadata_block` by 58dab-wuc96).
 _IPD_META_LINE_RE = re.compile(r"^- (?P<field>[A-Za-z][A-Za-z /-]*?):\s?(?P<value>.*)$")
 
 
@@ -3260,10 +3260,10 @@ def _parse_metadata_comment(first_line: str) -> Dict[str, str]:
 
 
 # --------------------------------------------------------------------------------------
-# Workflow-history grammar (IPD `bxupy8`, spec `4sd62s` C5). Private copies, unchanged in
+# Workflow-history grammar (IPD `13sef-zad18`, spec `45xew-rij49` C5). Private copies, unchanged in
 # behavior, of the ``attention_contract`` history-block reader (with its ``HistoryBlock`` result and
 # the record pattern), newest-record rule and ``last_history_at`` derivation, so the one metadata
-# reader owns the one history grammar. IPD ``csobg7`` deleted those originals.
+# reader owns the one history grammar. IPD ``49muh-rif51`` deleted those originals.
 # A caller holding only TEXT reaches it through :func:`history_records`.
 # --------------------------------------------------------------------------------------
 
@@ -3451,7 +3451,7 @@ def _history_block(text: str, *, need_body: bool = True) -> HistoryBlock:
         trailing whitespace ``rstrip()``ed, but the first line's indentation PRESERVED (never
         ``.strip()``/``.lstrip()``; ``""`` when there is none).
 
-    THE BOUNDING RULE (plan ``kgv213``, Set ``histdedup``):
+    THE BOUNDING RULE (plan ``84wan-gut72``, Set ``histdedup``):
     1. Locate the heading with ``(?m)^## Workflow history[ \t]*$`` (missing heading yields
        ``HistoryBlock([], [], "")``).
     2. Scan subsequent lines. The block ENDS at:
@@ -3471,13 +3471,13 @@ def _history_block(text: str, *, need_body: bool = True) -> HistoryBlock:
       caused `status_set` to judge an indented-only line as a duplicate while the writer could not
       preserve it, suppressing writes.
     - F-02..F-04: Strict bounding was wrong for plans wrapping records onto continuation lines (155 plans,
-      F-03), while loose bounding re-opened the `tk1gqo` defect where indented prose quotations in bodies
+      F-03), while loose bounding re-opened the `44xuc-tos33` defect where indented prose quotations in bodies
       were counted as records (F-04). This rule agrees with today's answers across all 2489 tracked
       artifacts carrying history, changing zero consumer answers.
     - F-06: Writers need `record_lines` (not `records` alone) and a shared body boundary (`_extract_body`,
       E-06) so wrapped records and their following records are not duplicated on reattachment.
     - F-07: De-indenting a blank-separated indented quotation in `body` turns it into a column-zero record
-      on the next rewrite (`tk1gqo` defect by another route); preserving leading indentation prevents this.
+      on the next rewrite (`44xuc-tos33` defect by another route); preserving leading indentation prevents this.
     """
     m = _HISTORY_HEADING_RE.search(text)
     if not m:
@@ -3510,7 +3510,7 @@ def _newest_history_record(history_lines: List[str]) -> Optional[str]:
     last-in-file-order rule reported a date that was NOT the artifact's newest record for 373 of 679
     multi-record plans, 153 of 200 backlog items and 8 of 21 specs. The defect was invisible for
     specs and backlog only because their inline history had been slimmed to a single line, where the
-    first and last record coincide - which is why plan ``vhbvwz`` had to fix this reader BEFORE
+    first and last record coincide - which is why plan ``36hub-bih34`` had to fix this reader BEFORE
     E-08 let those two trees keep a second line again.
 
     DELIBERATELY POSITIONAL, NOT MAX-BY-DATE, and this is a safety property rather than a style
@@ -3581,7 +3581,7 @@ def _last_history_at(
 
 
 # A spec's status is a single front-matter bullet ``- Status: <bare-enum-token>`` with NO trailing
-# prose. Moved here from ``attention_contract`` (IPD `csobg7`, spec `4sd62s` C5); a caller reaches
+# prose. Moved here from ``attention_contract`` (IPD `49muh-rif51`, spec `45xew-rij49` C5); a caller reaches
 # it through :func:`spec_status_bullet`.
 _SPEC_STATUS_RE = re.compile(r"^- Status:[ \t]*(?P<value>\S+)[ \t]*$")
 
@@ -3831,7 +3831,7 @@ def _parse_bullet_metadata(
 ) -> Tuple[Dict[str, str], Optional[str], List[str]]:
     """Parse strict bullet block before first ## heading. Returns (bullets, title, history_lines).
 
-    THE BULLET REGION STARTS AT THE TOP OF THE FILE, not after a `# ` title (backlog `suth7l`).
+    THE BULLET REGION STARTS AT THE TOP OF THE FILE, not after a `# ` title (backlog `57fas-naj46`).
     It is the same region `artifact_meta.metadata_region` bounds every other reader to: everything
     before the first `##` heading, with an optional leading `# ` title inside it. Backlog items
     carry no title line at all (they open with `- Id:`), so a loader that started reading only
@@ -3845,8 +3845,8 @@ def _parse_bullet_metadata(
 def _parse_frontmatter(text: str) -> Optional[Dict[str, object]]:
     """Parse a leading ``---`` frontmatter block into a mapping, or None if absent/malformed.
 
-    Copy of ``research_contract.parse_frontmatter`` with unchanged behavior (IPD `sq6v7i`), so the
-    original can be deleted (IPD `bxupy8`) while its exact framing stays available here: scalars
+    Copy of ``research_contract.parse_frontmatter`` with unchanged behavior (IPD `26gar-guj54`), so the
+    original can be deleted (IPD `13sef-zad18`) while its exact framing stays available here: scalars
     become ``str`` (empty string for an empty value), ``[a, b]`` becomes a ``list`` of trimmed
     strings (``[]`` for empty), a repeated key keeps its LAST value, and a block with no closing
     ``---`` is malformed (None). The loader's own `_parse_yaml_front_matter` differs (first value
@@ -4307,7 +4307,7 @@ def _load_sources(
                     id6 = row[0]
 
             # Remove prior projection of this file/artifact, but ONLY when this source is the one
-            # that owns the projection (1ajqaa, fixing three measured clobbers): a review file is
+            # that owns the projection (90pak-fox29, fixing three measured clobbers): a review file is
             # keyed by its SUBJECT's id6 and owns no artifact row; an in-file mirror (`.md`) whose
             # `meta/<id6>.jsonl` log exists is a mirror, and the log is the authority (4.3); and a
             # removed path only owns the row if that row still points at it, since a `git mv`
@@ -4347,7 +4347,7 @@ def _load_sources(
             if role == "removed" or not abs_p.exists():
                 # Removed or newly-excluded file (e.g. comms/, runs/, .data/ pruned by
                 # check_freshness). A removed source arrives with role "removed", so its former
-                # role is read from the files table (1ajqaa: a deleted review file kept its row).
+                # role is read from the files table (90pak-fox29: a deleted review file kept its row).
                 # Checking `role == "removed"` BEFORE `abs_p.exists()` is critical: files in
                 # excluded directories still exist on disk, and falling through would re-read and
                 # SHA-256 hash them on every query without ever deleting their zombie rows.
@@ -4670,7 +4670,7 @@ def _load_sources(
                         or (records_root / "meta" / f"{subj_id}.jsonl").exists()
                     )
                     if not is_mirror_review and not has_subject_log:
-                        # Replace this legacy file's rounds rather than overlaying them (1ajqaa):
+                        # Replace this legacy file's rounds rather than overlaying them (90pak-fox29):
                         # a review edited to fewer rounds must not keep the old ones.
                         conn.execute(
                             "DELETE FROM reviews WHERE subject_id6 = ? AND review_ref IS ?",
@@ -7210,10 +7210,10 @@ def review_rows(
 ) -> List[Dict[str, Any]]:
     """One row per cached review FILE of ``subject_id6``: `path`, `parse_ok`, `review_kind`.
 
-    The read behind the `->reviewed` attestation (plan 2xwb9b E-12, spec 4.4 SR-601). It reads the
+    The read behind the `->reviewed` attestation (plan 24nef-poc55 E-12, spec 4.4 SR-601). It reads the
     `review_files` table, which has one row per file, rather than joining `reviews`: two files that
     are both named by the subject's own id6 share a NULL `review_ref` and so collide in `reviews`
-    (backlog filed by 2xwb9b), which would let one file's kind stand in for the other's. The kind is
+    (backlog filed by 24nef-poc55), which would let one file's kind stand in for the other's. The kind is
     the loader's own per-file rule (:func:`review_kind_of_file`). The freshness check runs first, so a
     review file that is still uncommitted in a lane worktree is seen exactly as it is on disk."""
     ctx = project_context or _proj_ctx.resolve_project_context()
@@ -7779,7 +7779,7 @@ def read_at(
 
     Replays ``meta/<id6>.jsonl`` via ``_read_log_state_at``, resolves and validates the
     ``.md`` mirror blob at ``rev``, caches validated misses, and joins ``rev_log_states``
-    with ``rev_mirrors`` onto ``State.mirror_status`` (spec ``4sd62s`` 4.4, 4.5a, AC-33).
+    with ``rev_mirrors`` onto ``State.mirror_status`` (spec ``45xew-rij49`` 4.4, 4.5a, AC-33).
     """
     validate_id6(id6)
     ctx = project_context or _proj_ctx.resolve_project_context()
@@ -7924,7 +7924,7 @@ def check_staged_log_append(
 
     Reads the HEAD and staged (``:0:``) log blobs through ``read_at``'s blob path and the
     ``artifact_meta`` loader so no caller outside ``artifact_meta`` opens log bytes (spec
-    ``4sd62s`` 4.3, 4.8).
+    ``45xew-rij49`` 4.3, 4.8).
 
     Returns a list of teaching refusal messages naming the log path; an empty list means
     the staged log change is acceptable (or no staged log change exists for ``id6``).
@@ -8260,7 +8260,7 @@ def legacy_context(repo_root: Union[str, Path]) -> Any:
     verb reads (`project_context.project_records_dir`) and the repository's own `.aw/state`.
 
     The full resolver can place a bare repository's records under the AW_HOME companion directory
-    while the setter reads `<repo>/.aw/records` (backlog `ggp2pf`), so the setter builds this context
+    while the setter reads `<repo>/.aw/records` (backlog `34raq-qis62`), so the setter builds this context
     from the SAME records root it resolved the record from. The cache therefore always describes the
     tree the setter edits."""
     raw_repo = str(repo_root)
@@ -8320,7 +8320,7 @@ def _check_owned_fields(
     to_approved = to_s == "approved"
     leaving_approved = trans is not None and from_s == "approved" and to_s != "approved"
     # `approval` may only be cleared by an append that leaves the record NOT approved: a transition
-    # to another status, or (cleanup of a stale value, 2xwb9b D-05) a write to a record that is not
+    # to another status, or (cleanup of a stale value, 24nef-poc55 D-05) a write to a record that is not
     # approved. It can never be cleared from a record that stays or ends approved.
     ends_approved = to_approved or (trans is None and from_status == "approved")
     backward = (
@@ -8343,7 +8343,7 @@ def _check_owned_fields(
                 if fk in ("coverage", "coverage_fingerprint"):
                     raise ValueError(f"refuse set of coverage-owned field {fk!r}")
                 # A same-status write to a plan that IS approved but lacks the bullet keeps today's
-                # backfill (2xwb9b D-06); any other append outside a transition to approved is refused.
+                # backfill (24nef-poc55 D-06); any other append outside a transition to approved is refused.
                 if fk == "approval" and not ends_approved:
                     raise ValueError(
                         "set of approval outside transition to approved append"

@@ -2,7 +2,7 @@
 """THE COMMITTED LOST-GUARD CENSUS SCANNER: census test removals across suite trims.
 
 WHY THIS FILE EXISTS, stated first because its whole value is reproducibility.
-Backlog item xvp5vx asks which properties lost their ONLY guard in the suite trim.
+Backlog item 71yur-set87 asks which properties lost their ONLY guard in the suite trim.
 Until this scanner landed, every prior answer was found by hand, one symbol at a time.
 Following the precedent tools/runner_fork_scan.py sets explicitly:
 "the contract this file owes its callers is not 'a number' but 'the SAME number,
@@ -808,7 +808,7 @@ def extract_historical_blob_imports(
 ) -> list[str]:
     """Parse top-level agent_workflows submodule imports from a historical test blob using AST.
 
-    Rule (pinned by IPD 1ub8ex):
+    Rule (pinned by IPD 89zuw-xoj42):
     - Walk every AST node (ast.walk), so function-local imports count.
     - For ast.Import: agent_workflows.X[.Y...] contributes X.
     - For ast.ImportFrom with level == 0:
@@ -940,7 +940,7 @@ def print_summary(
                 "    [Review baseline at aa5398132: 91 cited / 207 uncited files, 2,436 / 3,554 functions (40.7% reach)]"
             )
             print(
-                "    [Delta: 5 files cleaned up in docs by plan 1jg2m2 (commit c50b3fa5)]"
+                "    [Delta: 5 files cleaned up in docs by plan 88rak-joq76 (commit c50b3fa5)]"
             )
         else:
             print("\n  REACH PARTITION:")
@@ -1124,10 +1124,10 @@ def print_dedupe_and_triage(
     print("  Matching rule: candidate basename substring in live backlog item text.")
     print("  Weakness caveat: basename matching is both OVER- and UNDER-inclusive.")
     print(
-        "  It under-matches items owning a gap by symbol rather than by path (e.g. gia5i7)."
+        "  It under-matches items owning a gap by symbol rather than by path (e.g. 67hiw-cut48)."
     )
     print(
-        "  It over-matches items mentioning a filename only to delimit scope (e.g. rcp8c4)."
+        "  It over-matches items mentioning a filename only to delimit scope (e.g. 90zoy-yay42)."
     )
     print("  'Owned' is therefore a triage hint, not a mechanical refusal.")
 

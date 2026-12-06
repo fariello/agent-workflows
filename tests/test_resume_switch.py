@@ -1,4 +1,4 @@
-"""Behavioral tests for resuming a run with a different model or runner (IPD c9v6ie)."""
+"""Behavioral tests for resuming a run with a different model or runner (IPD 60keh-poc18)."""
 
 from __future__ import annotations
 
@@ -340,7 +340,7 @@ def test_driver_main_resume_end_to_end_persists_switch_and_preserves_profile_ref
     assert len(saved2["resume_handoffs"]) == 2
     assert "oc -> agy" in capsys.readouterr().err
 
-    # Existing kgpptv refusal of --verify-with on oc_runipd resume remains intact.
+    # Existing 82zeg-mic81 refusal of --verify-with on oc_runipd resume remains intact.
     rc_bad = oc_runipd.main(
         ["resume", str(run_dir), "--repo", str(tmp_path), "--verify-with", "opus"]
     )

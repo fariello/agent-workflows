@@ -1,6 +1,6 @@
 """Behavioral tests pinning lifecycle glyph rendering in the run summary table.
 
-IPD qhpov0 / backlog phdpbf / spec uonrjg Section 5 / Section 9.1 / Section 9.4.
+IPD 33teh-xas97 / backlog 18yeh-zoj17 / spec 40guz-bip54 Section 5 / Section 9.1 / Section 9.4.
 """
 
 from __future__ import annotations

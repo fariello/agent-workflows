@@ -1,6 +1,6 @@
-"""Tests for awoptimize Order 15 (`kh91or`): complex orchestrated workflow migration.
+"""Tests for awoptimize Order 15 (`87pap-gub53`): complex orchestrated workflow migration.
 
-Restored under plan `pdemar` for backlog item `x62jok` and rollup findings `b1mx2w`,
+Restored under plan `70siw-vib15` for backlog item `92gah-gis41` and rollup findings `73zom-mat56`,
 recovered from `19313eed^:tests/test_migration_complex.py`.
 
 Covers the E-05 acceptance with FALSIFIABLE fixtures that assert DETECTION/REJECTION, never mere

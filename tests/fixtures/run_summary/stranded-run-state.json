@@ -1,6 +1,6 @@
 {
   "_README": [
-    "ys1dor E-05: a REDACTED COPY OF THE SHAPE of the real stranded run",
+    "98xit-miy78 E-05: a REDACTED COPY OF THE SHAPE of the real stranded run",
     "`run-20260908T140845Z-2489897`, whose single item finished `substantially-complete` while its",
     "own record said integration was REFUSED (`integration_signal: suite-failed`) and its work sat on",
     "`aw/lane/03ie04_attempt2`. Rendering that record at HEAD printed a green `Outcome: COMPLETED` at",
@@ -11,9 +11,9 @@
     "checkout. `tests/test_run_viewer.py` carries the same caveat and its lane failures are the",
     "measured consequence.",
     "",
-    "WHY IT PROVES HISTORY IS NOT REWRITTEN: plan `03ie04` has SINCE been recovered by hand and now",
+    "WHY IT PROVES HISTORY IS NOT REWRITTEN: plan `79boq-raf31` has SINCE been recovered by hand and now",
     "lives in `.aw/records/plans/executed/`. A summary derived from the FILESYSTEM would therefore",
-    "report this run clean today (the rejected `xtklpd` approach, measured doing exactly that). Every",
+    "report this run clean today (the rejected `21xig-cog77` approach, measured doing exactly that). Every",
     "field below is the run's OWN durable record, so the verdict is immutable and re-rendering it years",
     "later still says STRANDED.",
     "",
@@ -34,7 +34,7 @@
   "queue": [
     {
       "position": 1,
-      "id6": "03ie04",
+      "id6": "79boq-raf31",
       "setid": "depreview",
       "action": "execute",
       "kind": "child",

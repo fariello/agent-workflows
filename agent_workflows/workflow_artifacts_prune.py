@@ -1,4 +1,4 @@
-"""Planner and deleter for pruning aged workflow-artifacts run directories (muza7y).
+"""Planner and deleter for pruning aged workflow-artifacts run directories (85zin-zap43).
 
 Reclaims .aw/workflow-artifacts/<workflow>/<run-id>/ with preview-by-default.
 Retention policy:

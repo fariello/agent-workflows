@@ -1,4 +1,4 @@
-"""Tests for IPD awmigrename-01 (backlog u9cicx / awnaming OQ-02): optional rename-on-migrate to
+"""Tests for IPD awmigrename-01 (backlog 20vuh-vod92 / awnaming OQ-02): optional rename-on-migrate to
 the uniform `.type.md` grammar in `aw migrate-layout`.
 
 Covers:
@@ -11,7 +11,7 @@ Covers:
   rename ON a plan/spec lands `.type.md` (riding the atomic move + journaled), with rename OFF it
   lands bare, and comms/research stay bare (E-03/E-04).
 
-Restored for backlog q86fxm from findings b1mx2w and source revision 19313eed^.
+Restored for backlog 22xem-raq70 from findings 73zom-mat56 and source revision 19313eed^.
 """
 
 from __future__ import annotations

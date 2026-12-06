@@ -1,6 +1,6 @@
 """End-to-end integration test proving that a graduation yields an orchestrator the runner accepts.
 
-Covers Set gradcover, IPD wytlly (Order 12):
+Covers Set gradcover, IPD 82dag-feq78 (Order 12):
 Shows, by driving the real runner over real records, that a graduation now either
 hands off a Set the next review and orchestrate runs accept with no further probe call,
 or fails visibly with the backlog item still open and the uncovered passage quoted.
@@ -287,7 +287,7 @@ def _patch_host_agent(module: Any, agent_fn: Any) -> Any:
 
 @pytest.mark.slow
 class TestGradcoverEndToEnd(unittest.TestCase):
-    """Integration test suite validating IPD wytlly end-to-end across hosts."""
+    """Integration test suite validating IPD 82dag-feq78 end-to-end across hosts."""
 
     def setUp(self) -> None:
         from agent_workflows import selectors as _sel

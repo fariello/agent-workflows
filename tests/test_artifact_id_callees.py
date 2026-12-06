@@ -1,6 +1,6 @@
 """Behavioral core tests for dual-format artifact ID support across review, release, attention, plan, and citation callees.
 
-Covers spec ``2aqq1c`` R1, R4.1, R4.2, R4.3, R5.1-R5.3, AC-1, and AC-2 across:
+Covers spec ``76yeh-wib20`` R1, R4.1, R4.2, R4.3, R5.1-R5.3, AC-1, and AC-2 across:
 - ``agent_workflows.review_findings`` (``_cached_subject_review_files``, ``_cached_gate_review_in_reviews_table``),
 - ``agent_workflows.reviews`` (``_resolve_selector_paths``, ``record_review``),
 - ``agent_workflows.ipd_set_plan`` (``_dep_tokens``),
@@ -40,7 +40,7 @@ ID10_ALT = "10pev-diw99"
 ID10_COMPACT_UPPER = "43BIMTOX82"
 ID10_HYPHEN_UPPER = "43BIM-TOX82"
 ID6_LEGACY = "99mu2h"
-ID6_ALT = "a7amz0"
+ID6_ALT = "64hiw-mat56"
 
 MALFORMED_STORED_IDS = (
     "03bim-tox82",  # leading zero (M must be 1-9)

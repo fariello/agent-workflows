@@ -1,4 +1,4 @@
-"""Single-writer parallel Set coordinator (execset Order 03, `m2wwns`).
+"""Single-writer parallel Set coordinator (execset Order 03, `45veg-qep52`).
 
 The coordinator that schedules every provably-independent lane of an approved IPD Set, routes each
 lane to the right model role, integrates returned path-scoped commits deterministically, and resumes

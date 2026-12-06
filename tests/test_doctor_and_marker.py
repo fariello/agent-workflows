@@ -1,7 +1,7 @@
 """Tests for awdoctorfix Order 03: quiet the ? age marker on history-less trees + aw doctor
 source-repo awareness (PR-001) + summary line.
 
-Restored under backlog q86fxm, findings b1mx2w, from revision 19313eed^.
+Restored under backlog 22xem-raq70, findings 73zom-mat56, from revision 19313eed^.
 Doctor summary tests deliberately not restored (PR-004: calls doctor.run on working directory, took 62-66s CPU, trips 60s hang guard; _version_drift is reached by VersionDriftSourceRepoTests).
 """
 

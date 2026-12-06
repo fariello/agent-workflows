@@ -369,7 +369,7 @@ class ShimArgumentHintTests(unittest.TestCase):
                             f"[{tool}] contains {needle!r}, which this row forbids"
                         )
                 # Every shim, whatever its hint, must carry the controlling-instruction sentence and
-                # end with the reporting POINTER line (terseout `ntf6sx` E-03).
+                # end with the reporting POINTER line (terseout `81tiz-kob61` E-03).
                 if (
                     "Treat the referenced file as the controlling instruction "
                     "and follow it fully.\n" not in body
@@ -869,7 +869,7 @@ class InstallerEndToEndTests(unittest.TestCase):
     def test_readme_templates_are_created_on_a_fresh_install(self):
         """Kept separate from the preservation table: this is the CREATION half, over four paths.
 
-        wfartifacts Order 01 (gzhd7t): RE-POINTED, not deleted. The run-scratch README moved from the
+        wfartifacts Order 01 (64wov-kiz41): RE-POINTED, not deleted. The run-scratch README moved from the
         retired repo-root `workflow-artifacts/` to `.aw/workflow-artifacts/` (Order 07), so this
         remains a real guarantee; only the path changed. The PRESERVATION half (a customized copy
         surviving a re-run) is a row in `InstallPreservationTests`, where every row also asserts the
@@ -904,7 +904,7 @@ class InstallerEndToEndTests(unittest.TestCase):
     def test_fresh_install_creates_no_repo_root_workflow_artifacts_dir(self):
         """Kept separate: a maintainer-reported defect whose claim spans disk AND the git index.
 
-        wfartifacts Order 01 (gzhd7t): the 2026-09-12 maintainer report, turned into a test. The
+        wfartifacts Order 01 (64wov-kiz41): the 2026-09-12 maintainer report, turned into a test. The
         reported defect is that a repo-root `workflow-artifacts/` directory APPEARS on every fresh
         install, carrying a README that says "DO NOT gitignore this folder" - the opposite of Order
         07's ruling. An EMPTY repo-root directory is still a FAILURE here: the report is about the
@@ -937,7 +937,7 @@ class InstallerEndToEndTests(unittest.TestCase):
     def test_installer_summary_names_no_repo_root_run_scratch_path(self):
         """Kept separate: a regex sweep over the subprocess's OUTPUT, not over the filesystem.
 
-        wfartifacts Order 01 (gzhd7t) E-02: no installer output describes the retired path.
+        wfartifacts Order 01 (64wov-kiz41) E-02: no installer output describes the retired path.
         `check_gitignore` used to print "workflow-artifacts/ is ignored (correct...)" or "...is not
         ignored (advisory: working material will be tracked in git)". Both sentences described the
         repo-root path, and the advisory's "will be tracked in git" was backwards for a tree that
@@ -2707,7 +2707,7 @@ class DeepCleanupTests(unittest.TestCase):
         """Everything committed means nothing is at risk, so the warning stays SOFT.
 
         The product answered the at-risk classification for untracked regenerable files via
-        `_DEEP_CLEANUP_REGENERABLE` in `engine.plan_deep_cleanup` (plan `baxbdh`, backlog `3ypquf`).
+        `_DEEP_CLEANUP_REGENERABLE` in `engine.plan_deep_cleanup` (plan `58zev-fuh36`, backlog `57yib-wib31`).
         """
         repo = init_repo(self.base / "r")
         self._install_commit(repo)
@@ -3519,7 +3519,7 @@ class PhysicalSystemInstallTests(unittest.TestCase):
 class SameSecondBackupCollisionTests(unittest.TestCase):
     """Regression: two install runs in the same wall-clock second must not collide into one
     backup directory, and --undo must restore the state before the MOST RECENT run
-    (IPD 20260815-4o5lt9-01 / backlog qver7w).
+    (IPD 20260815-34mof-puf93-01 / backlog 96gij-hoh49).
 
     Left un-merged, and the reason is in the setup: both tests need the engine CLOCK FROZEN to a single
     second, which is a materially different harness from every other test in this file, and the first is
@@ -3606,7 +3606,7 @@ class SameSecondBackupCollisionTests(unittest.TestCase):
 
 
 class NestedSourceSiblingVersionTests(unittest.TestCase):
-    """Regression (xzuxet E-04): under the canonical nested `.aw/system/` layout, VERSION is
+    """Regression (34xaq-ber92 E-04): under the canonical nested `.aw/system/` layout, VERSION is
     a system-root SIBLING at `.aw/system/VERSION`, one level ABOVE the descended bundle root
     `.aw/system/workflows/`. The installer must still ship it to the target's LEGACY path
     `.agents/workflows/VERSION` (the compat-window target layout). Before the fix, the source
@@ -3746,7 +3746,7 @@ class NestedSourceSiblingVersionTests(unittest.TestCase):
 
 
 class ResolvedVersionStampTests(unittest.TestCase):
-    """Regression (i8u6hh E-04): an install stamps the RESOLVED version, not the baked file's bytes.
+    """Regression (96gen-gem19 E-04): an install stamps the RESOLVED version, not the baked file's bytes.
 
     Left un-merged from `NestedSourceSiblingVersionTests` above, which asserts the OPPOSITE
     equality (installed VERSION == the source sibling's content) and is still correct there: its
@@ -3880,7 +3880,7 @@ class ResolvedVersionStampTests(unittest.TestCase):
 
 
 class ResolvedIndexStampTests(unittest.TestCase):
-    """Regression (e9l2e0): the installed `index.md` version stamps follow the RESOLVED version.
+    """Regression (59san-nuq45): the installed `index.md` version stamps follow the RESOLVED version.
 
     `ResolvedVersionStampTests` above proves VERSION is derived from the resolver. `index.md` carries
     two stamps of that SAME value (`<!-- WORKFLOWS-VERSION: ... -->` and `Version: \\`...\\``), which
@@ -4021,7 +4021,7 @@ class ResolvedIndexStampTests(unittest.TestCase):
 
 
 class TargetLayoutResolutionTests(unittest.TestCase):
-    """Order 15 (awphysical-15-7cvh9t): which layout a target repo gets, and what install then writes.
+    """Order 15 (awphysical-15-62geh-jev19): which layout a target repo gets, and what install then writes.
 
     ONE table replaces four tests (`test_resolve_target_layout_deterministic_rules`,
     `test_fresh_install_no_dual_write`, `test_legacy_repo_preserved_on_update`,
@@ -4173,7 +4173,7 @@ class TargetLayoutResolutionTests(unittest.TestCase):
 
 
 class SplitBrainLayoutGuardTests(unittest.TestCase):
-    """Backlog u298fd: a repo holding BOTH layouts is DETECTED and SKIPPED rather than installed into.
+    """Backlog 53diw-suk25: a repo holding BOTH layouts is DETECTED and SKIPPED rather than installed into.
 
     TWO tables replace eleven tests. The first merges the five detection tests
     (`..._true_on_split_brain`, `..._false_on_clean_aw`, `..._false_on_clean_legacy`,
@@ -4536,7 +4536,7 @@ class SplitBrainLayoutGuardTests(unittest.TestCase):
 
 
 class InstallLeftoverDispositionThreadingTests(unittest.TestCase):
-    """migleftover Order 01 (z1yefm) E-01/E-02: `aw install --leftovers` must REACH the migration."""
+    """migleftover Order 01 (26fit-coj80) E-01/E-02: `aw install --leftovers` must REACH the migration."""
 
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -4801,7 +4801,7 @@ class InstallLeftoverDispositionThreadingTests(unittest.TestCase):
 
 
 class InstallLeftoverDefaultRemoveTests(InstallLeftoverDispositionThreadingTests):
-    """Behavioral tests for leftover disposition safety and default remove (IPD o7k6lt E-03)."""
+    """Behavioral tests for leftover disposition safety and default remove (IPD 13cec-div54 E-03)."""
 
     def _committed_legacy_repo(self, name: str) -> Path:
         repo = self._legacy_repo(name)
@@ -5284,7 +5284,7 @@ class UninstallCompletenessTests(unittest.TestCase):
     def test_deep_cleanup_records_remove_leaves_no_aw_directory(self):
         """E-04, V-04: install -> uninstall -> deep cleanup with records REMOVE leaves NO .aw/ directory.
 
-        Verified passing with plan 5j7jv1 (backlog 4vfkl1): uninstall_repo removes the
+        Verified passing with plan 51ron-wib51 (backlog 69raq-dej65): uninstall_repo removes the
         install-emitted layout artifacts (.aw/system/layout.json and .aw/system/layout.schema.json)
         in step 4 so .aw/system/ and .aw/ are completely pruned when records are removed.
         """
@@ -5655,7 +5655,7 @@ class RecordsRootReadmeResolvableReferenceTests(unittest.TestCase):
 
     This test asserts repository CONTENT (that the document accurately describes the disk layout
     the installer created), not production source text or code structure. Under the 2026-09-26
-    ruling (backlog xelvyi, plan 96xtmi), tests that assert user-facing prose where the text is
+    ruling (backlog 31dop-tew63, plan 46woz-kip83), tests that assert user-facing prose where the text is
     the subject are explicitly reserved and keepable. Resolving what a document names against a
     real install allows free rewording and fails only when a reference is broken or unresolvable.
     """
@@ -5793,7 +5793,7 @@ _RETIRED_V2_TEXT = (
 
 
 class ClassifyRecordsRootReadmeUnitTests(unittest.TestCase):
-    """Unit tests for engine.classify_records_root_readme across variations (IPD xqf71x E-04)."""
+    """Unit tests for engine.classify_records_root_readme across variations (IPD 14ham-weq41 E-04)."""
 
     def setUp(self):
         self.expected = (
@@ -5940,7 +5940,7 @@ class ClassifyRecordsRootReadmeUnitTests(unittest.TestCase):
 
 
 class RecordsRootReadmeRepairBehavioralTests(unittest.TestCase):
-    """Behavioral tests covering records-root README repair and preservation (IPD xqf71x E-03).
+    """Behavioral tests covering records-root README repair and preservation (IPD 14ham-weq41 E-03).
 
     Covers all five measured classification cases against a real scratch install:
     (1) Retired v1 (heading '# .agents/') is replaced with current template.

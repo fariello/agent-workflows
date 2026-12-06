@@ -32,7 +32,7 @@ from agent_workflows.plans_refs import (
     MutationRefEdit,
     MutationResult,
     MutationTarget,
-)  # shared self-commit result type (jgcm68)
+)  # shared self-commit result type (48puy-fir16)
 
 # --------------------------------------------------------------------------------------
 # The pinned reference scan-root + scan iteration + writing-safety helpers are defined ONCE in
@@ -62,7 +62,7 @@ class RefEdit(NamedTuple):
 def plan_reference_rewrites(repo_root: Path, renames: Dict[str, str]) -> List[RefEdit]:
     """Plan rewrites of every FILENAME-derived citation form for ``renames`` (old name -> new name).
 
-    IPD 3cmnfc E-04: delegates to the ONE unified reference matcher (``artifact_refs``), so a
+    IPD 68fuf-sop72 E-04: delegates to the ONE unified reference matcher (``artifact_refs``), so a
     research rename now rewrites the full name AND the bare stem (+ range shorthand) - closing the
     prior full-name-ONLY orphan gap - instead of re-implementing a weaker matcher here. The bare
     ``<id6>``/``<setid>`` are still NEVER touched (stable by design). Results are adapted into
@@ -137,11 +137,11 @@ def find_dangling_citations(
     """
 
     rroot = research_root or R.resolve_research_root(repo_root)
-    # IPD 3cmnfc E-04: research's RSCH-<id6> + full-parseable-research-name recognition is the
+    # IPD 68fuf-sop72 E-04: research's RSCH-<id6> + full-parseable-research-name recognition is the
     # unified id6-handle policy for research (consistent with the plans PLAN-<id6> handle). The
     # dead-bare-filename flag (OQ-01 option B) is a tested library primitive
     # (artifact_refs.dead_filename_citations) but is NOT wired as an always-on rule here for the
-    # same low-false-positive reason as the plans path (run decision 05-3cmnfc-D3).
+    # same low-false-positive reason as the plans path (run decision 05-68fuf-sop72-D3).
     return _core.find_dangling_citations(
         repo_root,
         current_ids=_current_id6s(rroot),
@@ -153,7 +153,7 @@ def find_dangling_citations(
 def find_dangling_citations_counted(
     repo_root: Path, research_root: Optional[Path] = None
 ) -> Tuple[List[Dangler], int]:
-    """Return ``(danglers, files_examined)`` for research citations (rolswj/akhwp7).
+    """Return ``(danglers, files_examined)`` for research citations (70poz-fay53/80cuy-qiv10).
 
     Same resolver, matcher, and exclusion as :func:`find_dangling_citations`; additionally
     reports how many files the scan read, so ``research check-refs`` can state its examined count.
@@ -233,9 +233,9 @@ def plan_set_assign(
                 None,
                 f"file '{src.name}' is not a conformant research document: {parse_err}",
             )
-        # IPD ao0v8x: Preserve each record's existing filename Order when start_order is None.
+        # IPD 92koq-jus11: Preserve each record's existing filename Order when start_order is None.
         # Resolves from the filename NN (parsed.order) rather than frontmatter order: because
-        # these mutating verbs leave frontmatter order: stale (defect f7a2kc), so reading
+        # these mutating verbs leave frontmatter order: stale (defect 75kib-xuk96), so reading
         # frontmatter first would preserve a value previously corrupted by this verb.
         new_name = R.format_name(
             R.ResearchName(
@@ -338,7 +338,7 @@ def _write_repo_root(args: argparse.Namespace) -> Path:
 
     Deliberately does not refuse a non-project `--dir`: honors verbatim so the write
     operation fails loudly and locally at a readable path without touching the real
-    records tree (see `resolve_verb_repo_root` docstring and IPD lmyeas OQ-01).
+    records tree (see `resolve_verb_repo_root` docstring and IPD 85vey-miw13 OQ-01).
     """
     from agent_workflows.project_context import resolve_verb_repo_root
 
@@ -438,7 +438,7 @@ def _apply_renames(
         if renames
         else ([], [])
     )
-    # IPD 69pxm5 E-03: never rewrite citations inside an in-flight plan (live begin receipt).
+    # IPD 18nit-muh29 E-03: never rewrite citations inside an in-flight plan (live begin receipt).
     ref_edits, _in_flight_notes = _refs.filter_in_flight_plan_edits(
         repo_root, ref_edits
     )
@@ -771,7 +771,7 @@ def run_set_assign(
                 ),
             ),
         )
-    # setidlen x75obw E-06 (catalog I-17): the ONE shared setid-length guard, on the RESEARCH backend
+    # setidlen 90noc-joc23 E-06 (catalog I-17): the ONE shared setid-length guard, on the RESEARCH backend
     # of `aw group` (`artifact_types` routes research here, like plans, not through the generic engine).
     from agent_workflows import config as _config
 
@@ -1031,7 +1031,7 @@ def run_check_refs(args: argparse.Namespace) -> int:
         return 2
 
     danglers, files_examined = find_dangling_citations_counted(repo_root)
-    # rolswj/akhwp7: ONE count expression read by the human AND machine branches.
+    # 70poz-fay53/80cuy-qiv10: ONE count expression read by the human AND machine branches.
     status = "clean" if not danglers else "findings"
     exit_code = 1 if danglers else 0
     summary = (

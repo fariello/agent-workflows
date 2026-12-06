@@ -1,4 +1,4 @@
-"""Tests for Section 8.8 output-safety enforcement at specs and releases write paths (IPD uz05bl).
+"""Tests for Section 8.8 output-safety enforcement at specs and releases write paths (IPD 61map-sum98).
 
 Pins:
 1. HELPER CONTRACT (E-01): specs._refuse_unsafe_descriptive matches helper shape, returns None for valid,
@@ -49,7 +49,7 @@ def _run_cli(argv: list[str]) -> tuple[int, str, str]:
 
 
 class SpecsReleasesDescriptiveSafetyTests(unittest.TestCase):
-    """Test suite for specs and releases descriptive safety (IPD uz05bl)."""
+    """Test suite for specs and releases descriptive safety (IPD 61map-sum98)."""
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="aw_test_safety_"))
@@ -413,7 +413,7 @@ class SpecsReleasesDescriptiveSafetyTests(unittest.TestCase):
             artifact_meta.read_text(forged, record_type="spec").status, "approved"
         )
         self.assertEqual(S._find_status_index(lines), 1)
-        # Prior to IPD 1znlxy the checker was blind to duplicate bullets; now it reports the duplicate Status bullet.
+        # Prior to IPD 56riz-wih91 the checker was blind to duplicate bullets; now it reports the duplicate Status bullet.
         dummy_path = self.tmp / "dummy.spec.md"
         drift = S.validate_spec(dummy_path, forged)
         self.assertEqual(len(drift), 1)
@@ -689,7 +689,7 @@ class SpecsReleasesDescriptiveSafetyTests(unittest.TestCase):
         self.assertEqual(envelope.get("exit"), 2)
 
     def test_non_regression_releases_library_functions_unchanged(self):
-        """D-3 (3466h8): create_release and plan_release refuse unsafe summaries via artifact_meta."""
+        """D-3 (33jud-pub66): create_release and plan_release refuse unsafe summaries via artifact_meta."""
         with self.assertRaises(ValueError):
             R.plan_release(self.tmp, "2.0.0", "unsafe\n- Blocks-Release: next")
         with self.assertRaises(ValueError):
@@ -702,7 +702,7 @@ class SpecsReleasesDescriptiveSafetyTests(unittest.TestCase):
         """E-06 non-regression (e): already-validated run_set flags preserve existing refusals and exit codes."""
         spec_path = self._create_conforming_spec("Flags Spec", "flags-spec")
 
-        # Pins the shared Section 8.8 wording (must not contain embedded newlines, rc 2) by design per backlog 303k5n
+        # Pins the shared Section 8.8 wording (must not contain embedded newlines, rc 2) by design per backlog 69tiw-paf53
         rc_gs, out_gs, err_gs = _run_cli(
             [
                 "specs",

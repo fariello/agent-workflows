@@ -1,6 +1,6 @@
 """Unit tests for layout migration, rollback, and conservative uninstall (IPD 20260809-awlayout-09).
 
-Restored for backlog q86fxm from findings b1mx2w and source revision 19313eed^.
+Restored for backlog 22xem-raq70 from findings 73zom-mat56 and source revision 19313eed^.
 """
 
 from __future__ import annotations
@@ -389,7 +389,7 @@ class IndependentPostcheckTests(unittest.TestCase):
 
 
 class MoveNotCopyTests(unittest.TestCase):
-    """Move-not-copy migration semantics (IPD hnzr8v, awphysical Order 14): the migration MOVES
+    """Move-not-copy migration semantics (IPD 56feg-jit32, awphysical Order 14): the migration MOVES
     classified items (no retained legacy twin), the moves are journaled per item for crash-safe
     resume/rollback, and identical-hash duplicates collapse to one destination.
     """
@@ -491,7 +491,7 @@ class MoveNotCopyTests(unittest.TestCase):
     def test_crash_mid_move_is_resumable_and_rollbackable(self):
         """A crash after some items moved (checkpoint still 'locked') must be resolvable to
         fully-migrated by resume (never a fresh inventory that would miss moved sources) OR
-        fully-legacy by rollback - never a torn state (IPD hnzr8v E-06)."""
+        fully-legacy by rollback - never a torn state (IPD 56feg-jit32 E-06)."""
         # Simulate a partial move: run the real apply, then rewind the transaction to a
         # mid-move 'locked' state with only the FIRST journal entry retained and its item
         # already moved on disk, so resume must complete the REMAINING moves.
@@ -552,7 +552,7 @@ class MoveNotCopyTests(unittest.TestCase):
 
 
 class MigrateLayoutWizardTests(unittest.TestCase):
-    """Guided wizard front-end and config/flag overrides (IPD 88bnw0, awphysical Order 16)."""
+    """Guided wizard front-end and config/flag overrides (IPD 34teb-kiq95, awphysical Order 16)."""
 
     def setUp(self):
         self.tmp_dir = tempfile.mkdtemp()
@@ -747,7 +747,7 @@ class MigrateLayoutWizardTests(unittest.TestCase):
 
 
 class LeftoverDispositionTests(unittest.TestCase):
-    """`--leftovers remove` must never delete untracked/ignored local-only content (IPD wvlk84).
+    """`--leftovers remove` must never delete untracked/ignored local-only content (IPD 97huf-for50).
 
     The hazard: after the move, a gitignored local lane (e.g. .agents/prompts/local/) is left
     behind (the inventory skips ignored content), so it reaches _handle_leftovers. The old
@@ -1116,7 +1116,7 @@ class Order04MigrationSafetyTests(unittest.TestCase):
 
 
 class StaleToolLitterSweepTests(unittest.TestCase):
-    """IPD plt26j: sweep untracked stale-tool litter under .agents/workflows/ during migration/uninstall."""
+    """IPD 43yum-bod91: sweep untracked stale-tool litter under .agents/workflows/ during migration/uninstall."""
 
     def setUp(self):
         self.tmp_dir = tempfile.mkdtemp()
@@ -1477,7 +1477,7 @@ class StaleToolLitterSweepTests(unittest.TestCase):
 
 
 class InstallMigrationResidueSweepTests(unittest.TestCase):
-    """IPD migleftover Order 01 (z1yefm) E-05: the MEASURED real-repo residue shape.
+    """IPD migleftover Order 01 (26fit-coj80) E-05: the MEASURED real-repo residue shape.
 
     Reproduced on nine real 1.2.1 repos (F-01/F-02): after a successful `aw install --to-aw`
     migration, 4 to 9 EMPTY directories remained under `.agents/workflows/` along with a
@@ -1489,7 +1489,7 @@ class InstallMigrationResidueSweepTests(unittest.TestCase):
     assertion is the load-bearing one: `.agents/skills` is the INTENDED skills location for
     BOTH layouts (engine.SKILLS_DIR / resolve_skills_dir), it is git-TRACKED, and tracked
     material is exactly what `_is_removable_leftover` reads as removable - so before the
-    z1yefm guard, `remove` DELETED every installed skill package.
+    26fit-coj80 guard, `remove` DELETED every installed skill package.
     """
 
     def setUp(self):
@@ -1686,7 +1686,7 @@ class InstallMigrationResidueSweepTests(unittest.TestCase):
 
 
 class UntrackedLaneRelocationTests(unittest.TestCase):
-    """Behavioral tests for IPD 2cv6rz (backlog fbxkvo): relocate legacy `.agents/*/untracked/`
+    """Behavioral tests for IPD 80qoj-soz30 (backlog 98fah-kic97): relocate legacy `.agents/*/untracked/`
     quarantine lanes during layout migration without clobbering, prune emptied legacy dirs,
     reverse cleanly on rollback, and avoid recreating legacy nested `.gitignore` files."""
 

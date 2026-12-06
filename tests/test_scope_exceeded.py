@@ -1,6 +1,6 @@
 """Tests for Scope-Exceeded metadata insertion, out-of-scope send-back, and recording-only commit.
 
-Covers IPD psgyzw (Set fixfirst, Order 06) requirements:
+Covers IPD 61jex-fod77 (Set fixfirst, Order 06) requirements:
 (a) finalize inserting `- Scope-Exceeded: <path> (<reason>); ...` into moved plan metadata when out-of-scope paths are reconciled;
 (b) finalize leaving plan metadata untouched when changes were fully in-scope;
 (c) multiple out-of-scope paths formatted deterministically (sorted by path, newlines sanitized);

@@ -275,7 +275,7 @@ class BoardCliFilterTests(unittest.TestCase):
 
 @pytest.mark.core
 class BoardNormalizedSelectorsTests(unittest.TestCase):
-    """Covers mnlaoa E-03 / V-03 for aw ipd board: -s approved, -S executed, --status bogus exit 2."""
+    """Covers 13nor-yaz62 E-03 / V-03 for aw ipd board: -s approved, -S executed, --status bogus exit 2."""
 
     def test_ipd_board_normalized_selectors(self) -> None:
         with TemporaryDirectory() as td:

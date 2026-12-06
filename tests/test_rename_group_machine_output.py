@@ -1,6 +1,6 @@
 """Outcome tests for machine output (--json and --agent) on aw rename and aw group.
 
-IPD vfqjc0, Set eeiytw Order 02.
+IPD 51jag-ted34, Set 45rag-fuf93 Order 02.
 Pins observable outcomes, process stdout, and exit codes via subprocess calls.
 No inspect, ast, regex or substring checks over production source code (P16).
 """
@@ -220,7 +220,7 @@ def test_stdout_parses_specs_and_backlog(temp_repo: Path):
 
 def test_stdout_parses_plans_and_research(temp_repo: Path):
     """Plans and research paths must parse strictly with json.loads and valid agent lines."""
-    _seed_plan_root(temp_repo, id6="abc123", set_id="eeiytw", slug="demo")
+    _seed_plan_root(temp_repo, id6="abc123", set_id="45rag-fuf93", slug="demo")
     _seed_research(temp_repo, id6="r1id66", set_id="seta", slug="res", topic=["test"])
     subprocess.run(["git", "add", "."], cwd=temp_repo, check=True)
     subprocess.run(["git", "commit", "-m", "init", "-q"], cwd=temp_repo, check=True)
@@ -643,7 +643,7 @@ def test_no_prompt_in_machine_mode(temp_repo: Path):
 
 
 def test_all_expansion_single_record(temp_repo: Path):
-    _seed_plan_root(temp_repo, id6="abc123", set_id="eeiytw", slug="demo")
+    _seed_plan_root(temp_repo, id6="abc123", set_id="45rag-fuf93", slug="demo")
     subprocess.run(["git", "add", "."], cwd=temp_repo, check=True)
     subprocess.run(["git", "commit", "-m", "init", "-q"], cwd=temp_repo, check=True)
 
@@ -687,7 +687,7 @@ def test_all_expansion_single_record(temp_repo: Path):
 
 
 def test_human_stdout_byte_identical(temp_repo: Path):
-    _seed_plan_root(temp_repo, id6="abc123", set_id="eeiytw", slug="demo")
+    _seed_plan_root(temp_repo, id6="abc123", set_id="45rag-fuf93", slug="demo")
     _seed_spec(temp_repo, id6="s1id66", set_id="s1id66", slug="demo")
     _seed_spec(temp_repo, id6="s2id66", set_id="s2id66", slug="second")
     _seed_research(
@@ -715,7 +715,7 @@ def test_human_stdout_byte_identical(temp_repo: Path):
         str(temp_repo),
     ]
     p1 = subprocess.run(cmd1, capture_output=True, text=True, check=True)
-    expected1 = "--- would rename 20261001-eeiytw-01-abc123-demo.ipd.md -> 20261001-eeiytw-01-abc123-renamed-demo.ipd.md ---\n"
+    expected1 = "--- would rename 20261001-45rag-fuf93-01-abc123-demo.ipd.md -> 20261001-45rag-fuf93-01-abc123-renamed-demo.ipd.md ---\n"
     assert p1.stdout == expected1
 
     # 2. rename plans apply
@@ -734,7 +734,7 @@ def test_human_stdout_byte_identical(temp_repo: Path):
         str(temp_repo),
     ]
     p2 = subprocess.run(cmd2, capture_output=True, text=True, check=True)
-    expected2 = "renamed .aw/records/plans/20261001-eeiytw-01-abc123-demo.ipd.md -> .aw/records/plans/20261001-eeiytw-01-abc123-renamed-demo.ipd.md\n"
+    expected2 = "renamed .aw/records/plans/20261001-45rag-fuf93-01-abc123-demo.ipd.md -> .aw/records/plans/20261001-45rag-fuf93-01-abc123-renamed-demo.ipd.md\n"
     assert p2.stdout == expected2
 
     # 3. group plans apply
@@ -854,13 +854,13 @@ def test_no_absolute_path_leaks(temp_repo: Path):
 
 
 # --------------------------------------------------------------------------------------
-# (i) gzb2rq additions: nested line absence, manifest refresh in payload, commit path-set,
+# (i) 49niw-reb52 additions: nested line absence, manifest refresh in payload, commit path-set,
 # and direct index verbs unaffected
 # --------------------------------------------------------------------------------------
 
 
 def test_nested_line_gone_from_human_surface(temp_repo: Path):
-    _seed_plan_root(temp_repo, id6="abc123", set_id="eeiytw", slug="demo")
+    _seed_plan_root(temp_repo, id6="abc123", set_id="45rag-fuf93", slug="demo")
     _seed_research(temp_repo, id6="r1id66", set_id="seta", slug="res", topic=["test"])
     subprocess.run(["git", "add", "."], cwd=temp_repo, check=True)
     subprocess.run(["git", "commit", "-m", "init", "-q"], cwd=temp_repo, check=True)
@@ -913,9 +913,9 @@ def test_nested_line_gone_from_human_surface(temp_repo: Path):
 
 
 def test_rename_payload_lists_no_manifest_change(temp_repo: Path):
-    """A plan rename regenerates no INDEX file (spec 4sd62s 4.5), so its payload names none."""
+    """A plan rename regenerates no INDEX file (spec 45xew-rij49 4.5), so its payload names none."""
     pdir = temp_repo / ".aw/records/plans"
-    _seed_plan_root(temp_repo, id6="abc123", set_id="eeiytw", slug="demo")
+    _seed_plan_root(temp_repo, id6="abc123", set_id="45rag-fuf93", slug="demo")
 
     subprocess.run(["git", "add", "."], cwd=temp_repo, check=True)
     subprocess.run(["git", "commit", "-m", "init", "-q"], cwd=temp_repo, check=True)
@@ -943,8 +943,8 @@ def test_rename_payload_lists_no_manifest_change(temp_repo: Path):
     data = json.loads(res.stdout)
     assert data["exit_code"] == 0
     paths = [c.get("path", "") for c in data.get("changes", [])]
-    assert ".aw/records/plans/20261001-eeiytw-01-abc123-demo.ipd.md" in paths
-    assert (pdir / "20261001-eeiytw-01-abc123-renamed-demo.ipd.md").is_file()
+    assert ".aw/records/plans/20261001-45rag-fuf93-01-abc123-demo.ipd.md" in paths
+    assert (pdir / "20261001-45rag-fuf93-01-abc123-renamed-demo.ipd.md").is_file()
     assert not [p for p in paths if "INDEX." in p]
     assert not [
         c
@@ -958,7 +958,7 @@ def test_rename_payload_lists_no_manifest_change(temp_repo: Path):
 
 
 def test_commit_path_set_unchanged_plans(temp_repo: Path):
-    _seed_plan_root(temp_repo, id6="abc123", set_id="eeiytw", slug="demo")
+    _seed_plan_root(temp_repo, id6="abc123", set_id="45rag-fuf93", slug="demo")
 
     subprocess.run(["git", "add", "."], cwd=temp_repo, check=True)
     subprocess.run(["git", "commit", "-m", "init", "-q"], cwd=temp_repo, check=True)
@@ -993,8 +993,8 @@ def test_commit_path_set_unchanged_plans(temp_repo: Path):
     expected_files = sorted(
         [
             ".aw/records/meta/abc123.jsonl",
-            ".aw/records/plans/20261001-eeiytw-01-abc123-demo.ipd.md",
-            ".aw/records/plans/20261001-eeiytw-01-abc123-renamed-demo.ipd.md",
+            ".aw/records/plans/20261001-45rag-fuf93-01-abc123-demo.ipd.md",
+            ".aw/records/plans/20261001-45rag-fuf93-01-abc123-renamed-demo.ipd.md",
         ]
     )
     assert committed_files == expected_files
@@ -1004,7 +1004,7 @@ def test_commit_path_set_unchanged_plans(temp_repo: Path):
 def test_index_verbs_rebuild_cache_without_index_files(temp_repo: Path):
     pdir = temp_repo / ".aw/records/plans"
     rdir = temp_repo / ".aw/records/research"
-    _seed_plan_root(temp_repo, id6="abc123", set_id="eeiytw", slug="demo")
+    _seed_plan_root(temp_repo, id6="abc123", set_id="45rag-fuf93", slug="demo")
     _seed_research(temp_repo, id6="r1id66", set_id="seta", slug="res", topic=["test"])
     subprocess.run(["git", "add", "."], cwd=temp_repo, check=True)
     subprocess.run(["git", "commit", "-m", "init", "-q"], cwd=temp_repo, check=True)

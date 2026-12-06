@@ -1,6 +1,6 @@
 """CLI tests for `aw migrate` group, bare `aw migrate`, and `chain.pending_migrations`.
 
-Covers IPD 1vfqdu E-01, E-02, E-04, E-05 (V-01, V-02, V-05).
+Covers IPD 85quk-mut12 E-01, E-02, E-04, E-05 (V-01, V-02, V-05).
 All tests use real `git init` repositories under `tmp_path` and assert on CLI outputs,
 exit codes, git state, and SHA-256 file bytes.
 """

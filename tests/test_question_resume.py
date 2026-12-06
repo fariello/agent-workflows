@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Tests for consuming answers at dispatch checkpoints and resuming parked items (qchan-04 j0ufrj E-01..E-06).
+"""Tests for consuming answers at dispatch checkpoints and resuming parked items (qchan-04 86das-vup34 E-01..E-06).
 
 Guards that:
 1. Mid-run checkpoint answer consumption and priority dispatch (A43): answer written during item 2's turn

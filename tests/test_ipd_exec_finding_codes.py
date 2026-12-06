@@ -1,4 +1,4 @@
-"""Tests for spec 25kzda Section 4.6 IPD-EXEC finding codes table and accessors (6uhtko)."""
+"""Tests for spec 76hik-sih74 Section 4.6 IPD-EXEC finding codes table and accessors (96ruh-tor56)."""
 
 from __future__ import annotations
 
@@ -14,18 +14,18 @@ from tests.record_builder import RecordBuilder
 
 
 def _locate_spec() -> Path:
-    """Locate spec 25kzda approved file by glob, asserting exactly one match."""
-    matches = list(Path(".aw/records/specs/approved").glob("*-25kzda-*.spec.md"))
+    """Locate spec 76hik-sih74 approved file by glob, asserting exactly one match."""
+    matches = list(Path(".aw/records/specs/approved").glob("*-76hik-sih74-*.spec.md"))
     assert (
         len(matches) == 1
-    ), f"Expected exactly 1 spec 25kzda file, found {len(matches)}: {matches}"
+    ), f"Expected exactly 1 spec 76hik-sih74 file, found {len(matches)}: {matches}"
     return matches[0]
 
 
 def _parse_spec_4_6_rows(
     spec_path: Optional[Path | str] = None,
 ) -> Dict[str, Dict[str, str]]:
-    """Parse Section 4.6's table rows out of spec 25kzda at run time.
+    """Parse Section 4.6's table rows out of spec 76hik-sih74 at run time.
 
     The path is injectable so V-04's RED-then-GREEN proof can run against a scratch copy.
     """
@@ -252,8 +252,8 @@ class IpdExecFindingCodesTests(unittest.TestCase):
         )
         msg_spec_verbatim = (
             "pre-transition gate did NOT conform (error); plan left unmoved.\n"
-            "  [IPD-EXEC-E-COMPLETE] xbwq8n has incomplete execution items: E-01. Complete them, then: aw host run resume r1\n"
-            "  [IPD-EXEC-V-EVIDENCE] xbwq8n lacks valid passing evidence for V-01: detail. Re-run those validations, then: aw host run resume r1\n"
+            "  [IPD-EXEC-E-COMPLETE] 83xuk-zow83 has incomplete execution items: E-01. Complete them, then: aw host run resume r1\n"
+            "  [IPD-EXEC-V-EVIDENCE] 83xuk-zow83 lacks valid passing evidence for V-01: detail. Re-run those validations, then: aw host run resume r1\n"
         )
 
         self.assertTrue(runner_shared.finalize_refusal_is_retryable(msg_prose_kept))
@@ -272,9 +272,9 @@ class IpdExecFindingCodesTests(unittest.TestCase):
         )
 
         msg = run_evidence.ipd_exec_spec_message_for(
-            "IPD-EXEC-E-COMPLETE", id6="xbwq8n"
+            "IPD-EXEC-E-COMPLETE", id6="83xuk-zow83"
         )
-        self.assertIn("xbwq8n", msg)
+        self.assertIn("83xuk-zow83", msg)
         self.assertIn("<E-ids>", msg)
 
         with self.assertRaises(KeyError):

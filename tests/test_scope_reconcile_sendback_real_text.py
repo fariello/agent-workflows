@@ -1,6 +1,6 @@
-"""h3fnoc: a REAL scope-reconciliation refusal must classify as retryable.
+"""92vaw-tuj60: a REAL scope-reconciliation refusal must classify as retryable.
 
-Measured 2026-10-09 (run-20261009T030837Z-2088618, item m47znv): finalize refused with the
+Measured 2026-10-09 (run-20261009T030837Z-2088618, item 60ton-hiy38): finalize refused with the
 scope-reconciliation summary and ONE answerable finding, yet the runner recorded
 `retryable: false` and stranded verified work. The refusal text `ipd_lifecycle.finalize` actually
 produces carries an `attribution:` line, a `Supply them with:` line and a suggested command
@@ -109,7 +109,7 @@ class RealScopeRefusalTextTests(unittest.TestCase):
             "  attribution: run-record-exact (this execution's own recorded commit SHAs; "
             "every path below is genuinely this plan's)\n"
             "Supply them with:\n"
-            "  aw ipd finalize m47znv --actor 'aw agy run model=X' --message 'm' --apply "
+            "  aw ipd finalize 60ton-hiy38 --actor 'aw agy run model=X' --message 'm' --apply "
             "--scope-reason .aw/records/backlog/open/x.backlog.md=<why-this-out-of-scope-edit-was-needed>\n"
             "  IPD-FINALIZE out-of-scope path needs a --scope-reason: "
             ".aw/records/backlog/open/x.backlog.md"

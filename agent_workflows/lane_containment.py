@@ -1,8 +1,8 @@
 """The ONE host-neutral home for lane containment rules both host drivers consume.
 
-Spec `7ckptx` R2.6 requires this module to EXIST AND BE DECLARED rather than improvised into one
+Spec `50wuq-buw14` R2.6 requires this module to EXIST AND BE DECLARED rather than improvised into one
 driver and imported from the other (which would make one host the de-facto shared library, i.e. the
-opposite of host-neutral). Plan `cqx5v7` is the first plan of Set `lanectn` and therefore CREATES it;
+opposite of host-neutral). Plan `10zif-ruz32` is the first plan of Set `lanectn` and therefore CREATES it;
 later children of that Set EXTEND it.
 
 WHAT LIVES HERE (and what deliberately does not):
@@ -15,12 +15,12 @@ WHAT LIVES HERE (and what deliberately does not):
     readers already use, by COPY, tolerating a turn that submitted nothing.
   * R2.3 idempotent merge of the lane's contribution into the RUN-WIDE decisions register.
   * R2.5 the attempt-keyed collection receipt, which is the AUTHORITATIVE answer to "was this lane's
-    submission collected?" (child `xdr83v`'s retention classification consumes it).
+    submission collected?" (child `92vuf-rav62`'s retention classification consumes it).
 
-  * R3 the missing-input REPORT-AND-REFUSE cycle (child `y5od1h`): the token emit/parse, the
+  * R3 the missing-input REPORT-AND-REFUSE cycle (child `63tes-sec10`): the token emit/parse, the
     coordinator-side classification, the refusal record, and the lane pause.
 
-    UPDATED BY `604wra` and `38pxaz` (spec R6.1): `format_missing_input_token` /
+    UPDATED BY `25zuw-vic93` and `33zec-zus68` (spec R6.1): `format_missing_input_token` /
     `parse_missing_input_token` BELOW are the single definitions, and this module also defines
     the stable ERROR CODE `AW_MISSING_INPUT` from which `MISSING_INPUT_TOKEN_FORM` composes, so
     the error code, the prompt text, and the parser all trace to a single authoritative home.
@@ -56,7 +56,7 @@ else:
     runner_shared = _lazy_module("agent_workflows.runner_shared")
 
 #: The STABLE ERROR CODE for a missing-input report (spec R3.1, R6.1; re-homed from wtiso_gate by
-#: IPD 38pxaz). Single definition: `MISSING_INPUT_TOKEN_FORM` composes around it, and both the worker
+#: IPD 33zec-zus68). Single definition: `MISSING_INPUT_TOKEN_FORM` composes around it, and both the worker
 #: prompt text and the report parser derive their shape from that constant so all three surfaces
 #: provably cannot disagree.
 AW_MISSING_INPUT = "AW_MISSING_INPUT"
@@ -76,7 +76,7 @@ LANE_SUBMISSION_SUBDIR = ".aw/state/lane-submissions"
 #: R3.1). The PROMPT text and the parser both derive from this one constant, so the instruction a
 #: worker reads and the code that reads its output cannot disagree about the shape.
 #:
-#: THE LEADING CODE IS SINGLE-DEFINED (`604wra`, IPD 38pxaz, spec R6.1). `AW_MISSING_INPUT` above is
+#: THE LEADING CODE IS SINGLE-DEFINED (`25zuw-vic93`, IPD 33zec-zus68, spec R6.1). `AW_MISSING_INPUT` above is
 #: the STABLE ERROR CODE, defined directly in this module as its sole consumer; this composes the
 #: human-facing form around it. It was previously imported from wtiso_gate, but with that unowned
 #: skeleton removed under P15, this module holds the single authoritative definition.
@@ -181,7 +181,7 @@ def prepare_lane_submission_dir(paths: WorkerPaths) -> None:
 #:
 #: THE PRIOR-ATTEMPT ALLOWLIST CONTRACT:
 #: 1. WHAT IT GUARANTEES: an isolated turn sees only these keys, because every other attempt key
-#:    may carry an absolute driver-side path (spec `7ckptx` R1.1), and dropping is fail-closed.
+#:    may carry an absolute driver-side path (spec `50wuq-buw14` R1.1), and dropping is fail-closed.
 #: 2. THE CONTRACT FOR A NEW KEY: any key written onto an attempt record is DRIVER-ONLY by default
 #:    and will NOT reach an isolated agent.
 #: 3. HOW TO DELIVER A FACT TO THE AGENT: either render an explicit prompt notice (the supported
@@ -426,7 +426,7 @@ def isolation_notice(lane_root: Path | None) -> str:
     """The WORK HERE block for an isolated turn, or "" for a main-checkout turn.
 
     HISTORY, because the block itself is not the defect. It was added for a MEASURED escape
-    (run-20260831T153226Z-3424176, plan y6mfgo): the driver allocated a lane, launched with
+    (run-20260831T153226Z-3424176, plan 22pik-raj19): the driver allocated a lane, launched with
     `--dir <lane>`, and the agent still read `../../../DECISIONS.md` and committed 18 files into MAIN
     while the lane branch stayed at zero commits. `--dir` alone does not convey isolation.
 
@@ -499,7 +499,7 @@ def collection_receipt_path(run_dir: Path, item: dict[str, Any], attempt: int) -
     """`<run_dir>/collections/<NN>-<id6>-attempt-<N>.json`, the attempt-keyed receipt (R2.5).
 
     ATTEMPT-KEYED, not item-keyed: a retry must not overwrite the record of what the previous attempt
-    did or did not submit, or the retention classification in child `xdr83v` would read one attempt's
+    did or did not submit, or the retention classification in child `92vuf-rav62` would read one attempt's
     outcome as another's.
     """
     return run_dir / "collections" / f"{item_slug(item)}-attempt-{attempt}.json"
@@ -564,7 +564,7 @@ def _atomic_write_bytes(path: Path, payload: bytes) -> None:
             os.unlink(temp_name)
 
 
-# ---- Companion-mode writable lane staging (companion-bugs Order 03 `v8tqje` E-01) ------------------
+# ---- Companion-mode writable lane staging (companion-bugs Order 03 `34fez-wij12` E-01) ------------------
 
 #: Lane-relative baseline manifest recording pre-turn SHA-256 digests of companion artifacts staged
 #: into `lane_root / ".aw" / "records"`. Lives under gitignored `.aw/state/` so companion record
@@ -884,7 +884,7 @@ def merge_decisions_block(register_text: str, key: str, contribution: str) -> st
     """Insert or REPLACE one lane's delimited block in the run-wide register text (spec R2.3).
 
     MECHANISM CHOSEN: ATTEMPT-KEYED DEDUP by HTML-comment delimiters, not deterministic per-lane
-    files concatenated on read. Recorded here because plan `cqx5v7` OQ-01 leaves the choice to the
+    files concatenated on read. Recorded here because plan `10zif-ruz32` OQ-01 leaves the choice to the
     executor and requires the choice be stated where a later reader will find it. Two reasons it won:
     the register is an EXISTING single file that humans and `aw oc run status` already read, so
     switching to a fan-in directory would change a read surface this plan is not chartered to change;
@@ -1090,11 +1090,11 @@ def _collect_decisions(
 
 
 # ==================================================================================================
-# lanectn Order 03 (`lhmrhx`): HOST PERMISSION POSTURE AND DRIVER-SIDE TURN BOUNDS (spec R4)
+# lanectn Order 03 (`39ror-suw71`): HOST PERMISSION POSTURE AND DRIVER-SIDE TURN BOUNDS (spec R4)
 # ==================================================================================================
 #
 # WHY THIS LIVES HERE AND NOT IN A DRIVER. Spec R2.6 requires one definition for every rule both
-# drivers consume, and plan `lhmrhx`'s review (finding PR-001) established that the agy side is NOT a
+# drivers consume, and plan `39ror-suw71`'s review (finding PR-001) established that the agy side is NOT a
 # mechanical mirror of the oc side: that host has NO denial posture by design (R4.1), so a
 # "mirror this into the twin" instruction would have hidden an omitted seam. The bounds, the honest
 # per-host reporting, and the safe-failure recording are therefore HOST-NEUTRAL functions here, and
@@ -1140,7 +1140,7 @@ LANE_PERMISSION_POLICY: dict[str, str] = {
 #: `external_directory` is NOT denied: a non-isolated turn legitimately works in the main checkout
 #: and outside it, so denying it would refuse ordinary work.
 #:
-#: Measured by research `7so8uz` Finding 5 and backlog `8ctu3u`.
+#: Measured by research `45siz-sav74` Finding 5 and backlog `76cug-nuw70`.
 NON_ISOLATED_PERMISSION_POLICY: dict[str, str] = {
     "question": "deny",
 }
@@ -1552,12 +1552,12 @@ def evaluate_policy_observation(
 #:
 #: RESIDUAL LIMITS: a non-isolated opencode turn can still be asked an `external_directory`
 #: permission, which `--auto` approves, but it can no longer be asked an interactive question
-#: (plan `thzrpo`, carrier `8ctu3u`); and antigravity has NO denial posture at all, permanently
+#: (plan `40sos-xik51`, carrier `76cug-nuw70`); and antigravity has NO denial posture at all, permanently
 #: and by design (R4.1, R4.1c), so there `MAX_TURN_TIMEOUT` is the whole of the bound half.
 #:
 #: HISTORICAL NOTE: a resettable permission bound existed from `8a491d4c1` (2026-09-05), was never
-#: armed because a permission ask never reaches stdout (research `7so8uz`), and was removed on 2026-10-12
-#: on the maintainer's DELETE ruling (plan `15db4k`, backlog `e6zeta`).
+#: armed because a permission ask never reaches stdout (research `45siz-sav74`), and was removed on 2026-10-12
+#: on the maintainer's DELETE ruling (plan `84fog-pif47`, backlog `86zox-zak48`).
 MAX_TURN_TIMEOUT: float = 8 * 60 * 60.0
 
 #: Seconds by which the driver's own ceiling is pulled in AHEAD of a host-enforced one, so the two
@@ -1650,7 +1650,7 @@ def bound_expiry_reaper(
     and its failure is suppressed, because a bookkeeping error must not stop the child being reaped.
 
     THE REAP IS THE ONE SHARED REAPER. `runner_shutdown.clean_shutdown` is the single reaper and the
-    single process-group escalation (spec `c4gd2h` R5 forbids a second): NOT a bare kill, NOT a local
+    single process-group escalation (spec `62zek-fof27` R5 forbids a second): NOT a bare kill, NOT a local
     `terminate_process`, and NOT a per-host copy. It is injectable ONLY so a test can observe the call
     without spawning a real process; the default is the shared routine, and a caller that passes
     something else is introducing the second reaper the spec forbids.
@@ -1685,7 +1685,7 @@ class TurnBoundWatch:
     """Out-of-band supervisor enforcing `MAX_TURN_TIMEOUT`.
 
     HOST-NEUTRAL BY CONSTRUCTION. It is handed a `reap` callable and an `is_alive` callable rather
-    than a process, so the ONE shared reaper (`runner_shutdown.clean_shutdown`, which spec `c4gd2h`
+    than a process, so the ONE shared reaper (`runner_shutdown.clean_shutdown`, which spec `62zek-fof27`
     R5 makes the only reaper) stays in the driver adapter and this class introduces no second
     termination path. Both drivers construct it identically; neither owns a private copy.
 
@@ -1751,7 +1751,7 @@ class TurnBoundWatch:
                 continue
             self.fired, self.fired_timeout = expiry
             # Through the caller-supplied reaper, which is the ONE shared `clean_shutdown` (spec
-            # `c4gd2h` R5): never a bare kill, never a second reaper.
+            # `62zek-fof27` R5): never a bare kill, never a second reaper.
             try:
                 self._reap(self.fired, self.fired_timeout)
             except (
@@ -1858,7 +1858,7 @@ def parse_host_ceiling_seconds(value: Any) -> float | None:
 
 
 # ==================================================================================================
-# lanectn Order 04 (`y5od1h`): THE MISSING-INPUT REPORT-AND-REFUSE CYCLE (spec R3)
+# lanectn Order 04 (`63tes-sec10`): THE MISSING-INPUT REPORT-AND-REFUSE CYCLE (spec R3)
 # ==================================================================================================
 #
 # WHAT THIS IS, in one sentence: a worker that genuinely lacks a file has a deterministic, auditable
@@ -1870,7 +1870,7 @@ def parse_host_ceiling_seconds(value: Any) -> float | None:
 #
 #   (a) Policing secrets invites blame for a miss, while `gitleaks` (commit hook) and `aw sanitize`
 #       already cover them where it matters.
-#   (b) The research (`x03wgn`) said do-not-COPY, not adjudicate-requests; building a
+#   (b) The research (`87xez-fut48`) said do-not-COPY, not adjudicate-requests; building a
 #       secret-detection vocabulary was an over-extension at authoring time.
 #   (c) DECISIVELY, THE BRANCH WAS INERT. A lane is a `git worktree` at a commit, so it ALREADY
 #       contains every TRACKED file (measured 2026-09-01: 0 of 1470 absent), and `R3.3b` permitted
@@ -1995,10 +1995,10 @@ def format_missing_input_token(path: str, why: str) -> str:
     """Render the ONE report token form (spec R3.1), the same shape the prompt names.
 
     Paired with `parse_missing_input_token` so emit and parse cannot drift, and BOTH derive their
-    separator and prefix from `MISSING_INPUT_TOKEN_FORM` - the constant `cqx5v7` already publishes
+    separator and prefix from `MISSING_INPUT_TOKEN_FORM` - the constant `10zif-ruz32` already publishes
     into the prompt (R1.4) - rather than hardcoding a second spelling of the shape. That constant in
     turn composes around `AW_MISSING_INPUT`, so the stable error code, the prompt text, and
-    this emitter all trace to ONE definition (`604wra`, `38pxaz`, R6.1).
+    this emitter all trace to ONE definition (`25zuw-vic93`, `33zec-zus68`, R6.1).
 
     THIS IS THE SINGLE DEFINITION. Do not "simplify" into a local render.
     """
@@ -2084,7 +2084,7 @@ def classify_missing_input_report(
     directory, absent) rather than a list of protected surfaces, so they are checked beside it; they
     are deliberately NOT pushed into that predicate, because it is also consulted by
     `assert_worker_scope` to validate a lane's declared WRITES and widening it would change a
-    sibling's rule (see the walkthrough's note for `604wra`, which owns R6 consolidation).
+    sibling's rule (see the walkthrough's note for `25zuw-vic93`, which owns R6 consolidation).
 
     NEVER RAISES on a bad request. Every failure mode is a refusal RECORD, because this is called
     from a driver's stdout loop where an exception would kill a healthy turn.
@@ -2215,7 +2215,7 @@ def classify_missing_input_report(
         rule=REJECT_WITHDRAWN_REPAIR,
         reason=(
             "the request is well-formed, but NOTHING is materialized into a lane on request: spec "
-            "7ckptx R3.3a withdrew the permit-and-copy branch, so the driver RECORDS the need for a "
+            "50wuq-buw14 R3.3a withdrew the permit-and-copy branch, so the driver RECORDS the need for a "
             "human or a follow-up instead of satisfying it inline. If this input is genuinely "
             "required, the conforming fix is UP-FRONT lane assembly under an explicit policy, not a "
             "request-time copy"
@@ -2251,7 +2251,7 @@ def classify_denied_permission_path(
     checkout produces the SAME decision as the equivalent worker token for that path (criterion A19),
     so the only difference the record may carry is PROVENANCE.
 
-    WHY IT MATTERS THAT THIS IS ONE LINE: child `lhmrhx` produces the denial (the opencode host is
+    WHY IT MATTERS THAT THIS IS ONE LINE: child `39ror-suw71` produces the denial (the opencode host is
     configured with `permission.external_directory=deny`), and this plan classifies what that catches.
     Two classifiers would let the driver refuse an ask one way and a report another, which is exactly
     the "hook rule differs from driver" hazard the shared-predicate rule exists to prevent.
@@ -2418,7 +2418,7 @@ def lane_preserved_for_missing_input(item: dict[str, Any]) -> bool:
     return False
 
 
-# ---- THE HOST'S OWN TRUNCATION ADMISSION (`ty7w6o`) ------------------------------------------------
+# ---- THE HOST'S OWN TRUNCATION ADMISSION (`16dat-zez82`) ------------------------------------------------
 #
 # WHAT THIS IS FOR. The agy host converts a FOREGROUND command into a background task, waits a few
 # seconds for it, TERMINATES it, and then closes the turn `{"status":"SUCCESS"}` with process exit 0.
@@ -2427,14 +2427,14 @@ def lane_preserved_for_missing_input(item: dict[str, Any]) -> bool:
 # 47-second turn whose work had been killed as a normal, complete exit. No driver bound fired and none
 # could have (`--print-timeout` 240m, driver bound 14100s, stall budget 600s, turn 47s), so the ONLY
 # evidence that the turn was cut is the host's own diagnostic lines on the stream the driver already
-# reads. THE AGENT WAS NOT AT FAULT: the shared execute prompt's FOREGROUND instruction (`q1z9gn`) was
+# reads. THE AGENT WAS NOT AT FAULT: the shared execute prompt's FOREGROUND instruction (`75yuz-gig48`) was
 # present verbatim and was obeyed.
 #
-# THIS PRODUCES A SIGNAL AND NOTHING ELSE. Recording the truncation is `ty7w6o`'s whole scope; DECIDING
-# what to do about it (a retry) is `dy9ymn`'s, which consumes `attempt["host_truncation"]`. Nothing
+# THIS PRODUCES A SIGNAL AND NOTHING ELSE. Recording the truncation is `16dat-zez82`'s whole scope; DECIDING
+# what to do about it (a retry) is `86cun-tej34`'s, which consumes `attempt["host_truncation"]`. Nothing
 # here changes an exit code, a disposition, or an item's status.
 #
-# FAIL-SILENT, STATED RATHER THAN HIDDEN (`ty7w6o` OQ-01). Detection is SUBSTRING matching on host log
+# FAIL-SILENT, STATED RATHER THAN HIDDEN (`16dat-zez82` OQ-01). Detection is SUBSTRING matching on host log
 # lines, because the host communicates this on stdout and NOWHERE else: there is no exit code, no
 # structured event, and its own `result.status` says `SUCCESS`. If the host rewords a line, detection
 # STOPS and behavior reverts to exactly today's - a degradation to the status quo, NOT a false
@@ -2470,7 +2470,7 @@ HOST_TURN_WAITING = "waiting"
 # can be found today.
 #
 # THE FOURTH FORM IS WHY THE BOUND'S MAGNITUDE IS NOW READ (2026-09-24, measured in production on
-# `run-20260924T010059Z-999731` item `lc4unl`). `waiting up to` ALONE was treated as a truncation
+# `run-20260924T010059Z-999731` item `24xap-tar18`). `waiting up to` ALONE was treated as a truncation
 # admission, and the host emitted `waiting up to 4h0m0s` - its FULL `--print-timeout` ceiling, i.e.
 # maximal patience - then waited the whole 306s the agent's foreground `python3 -m pytest` needed, let
 # it finish (`9098 passed ... in 304.62s` is in that session log), and carried on. The turn was NOT
@@ -2596,7 +2596,7 @@ def classify_host_turn_line(line: str) -> str | None:
     the `terminating ... on exit` branch below still catches the kill itself, since across every
     measured truncation the host printed that line too.
 
-    HOST-NEUTRAL AND HERE RATHER THAN IN THE DRIVER because spec `7ckptx` R2.6 requires the single
+    HOST-NEUTRAL AND HERE RATHER THAN IN THE DRIVER because spec `50wuq-buw14` R2.6 requires the single
     definition of a driver-consumed containment rule to live in a declared shared module, and R6.1
     forbids the fork where one host becomes the other's de-facto library. Only the agy stdout loop
     FEEDS it today (opencode emits nothing resembling these lines), and that asymmetry is deliberate.
@@ -2660,7 +2660,7 @@ def host_turn_task_count(line: str) -> int | None:
 
 
 class HostTruncationObserver:
-    """The per-turn observer that answers "did this turn's HOST cut its work?" (`ty7w6o`).
+    """The per-turn observer that answers "did this turn's HOST cut its work?" (`16dat-zez82`).
 
     ONE PER TURN, constructed by the driver adapter and fed EVERY raw line, exactly as
     `MissingInputObserver` already is and at the same seam. Modeled on it deliberately rather than
@@ -2745,7 +2745,7 @@ def record_host_truncation(
 
     IT CHANGES NO FATE, AND THAT IS LOAD-BEARING. It writes `attempt["host_truncation"]` and appends a
     `host-truncated-turn` event, and it does NOT touch `exit_code`, `disposition`, or `item["status"]`.
-    `ty7w6o` produces the signal; `dy9ymn` decides what to do with it. Rewriting a disposition here
+    `16dat-zez82` produces the signal; `86cun-tej34` decides what to do with it. Rewriting a disposition here
     would put two plans in a fight over one field.
 
     The ATTEMPT record is written FIRST and the event is best-effort, exactly as
@@ -2962,7 +2962,7 @@ def materialize_lane_inputs(
         try:
             payload = source.read_bytes()
         except OSError:
-            # Absent or unreadable: record NOTHING. The missing-input cycle (spec R3, child `y5od1h`)
+            # Absent or unreadable: record NOTHING. The missing-input cycle (spec R3, child `63tes-sec10`)
             # owns reporting a genuinely required input that is not there; inventing a manifest entry
             # here would hide it behind a record that looks satisfied.
             continue
@@ -3306,7 +3306,7 @@ def parse_porcelain_entries(porcelain: str) -> list[tuple[str, str]]:
     `agy_runipd.dirty_tree_overlap`; both delegate to `parse_porcelain_paths` below, which delegates
     here. Forking a rule is non-conforming even while the copies agree (R6.1).
 
-    THE STATUS IS RETURNED, not discarded, because the retention inventory (spec R5.5, plan `xdr83v`)
+    THE STATUS IS RETURNED, not discarded, because the retention inventory (spec R5.5, plan `92vuf-rav62`)
     must distinguish a dirty TRACKED file from an UNTRACKED one from an IGNORED one, and those three
     differ only in these two columns (` M`, `??`, `!!`). Adding a second parser that kept the columns
     would have been the fork R6.1 forbids, so the existing path-only parser became a projection of
@@ -3348,12 +3348,12 @@ class CleanBaseResult(NamedTuple):
     """Whether a checkout is a valid base for an unattended turn (spec R5.4).
 
     `shared_tree` SELECTS WHICH SENTENCE IS TRUE, and it exists because the original wording was FALSE
-    on the other path (dirtybase `3i0aaz` E-03, finding F-9). The lane message says "unattended
+    on the other path (dirtybase `28wun-bip93` E-03, finding F-9). The lane message says "unattended
     ISOLATED turn" and blames a lane "created from HEAD" for silently omitting the dirty paths;
     neither clause is true of a `--no-isolate-worktree` run, which is not isolated and omits nothing.
     Emitting a refusal whose stated reason is wrong is worse than the silence it replaces.
 
-    THE TWO PATHS NOW DIFFER IN CONSEQUENCE AS WELL AS IN WORDING (dirtygates Order 01 `d7qoxv`
+    THE TWO PATHS NOW DIFFER IN CONSEQUENCE AS WELL AS IN WORDING (dirtygates Order 01 `37god-baq45`
     E-03, spec R5.4 as amended). The SHARED-TREE sentence is still a REFUSAL, because a turn writing
     directly into a polluted tree cannot tell its own changes from the uncommitted work already there
     at commit or finalize time. The ISOLATED sentence is now a REPORT, because that turn's lane is cut
@@ -3364,7 +3364,7 @@ class CleanBaseResult(NamedTuple):
     catches a stale base, with real evidence instead of a guess.
 
     BOTH SHAPES REMAIN EXPRESSIBLE ON PURPOSE. This type is the ONE string both call sites consume,
-    so hard-coding a report-only wording would leave the shared-tree refusal (approved plan `3i0aaz`
+    so hard-coding a report-only wording would leave the shared-tree refusal (approved plan `28wun-bip93`
     E-03, `Blocks-Release: next`) printing a sentence that contradicts its own behavior.
 
     DEFAULTED, so this stays additive: every pre-existing construction, call, and assertion keeps its
@@ -3401,7 +3401,7 @@ class CleanBaseResult(NamedTuple):
             # distinguished from the uncommitted work already here when it commits or finalizes.
             #
             # THE REMEDY NAMED IS ONE THE OPERATOR MAY ACTUALLY APPLY, and it deliberately does not
-            # ask anyone to touch work that may not be theirs (the discipline `z2isfg` established
+            # ask anyone to touch work that may not be theirs (the discipline `38pot-jir54` established
             # for the begin-time gate): dropping `--no-isolate-worktree` gives the turn a clean
             # frozen base of its own, which resolves this without disturbing the dirty tree at all.
             return (
@@ -3413,7 +3413,7 @@ class CleanBaseResult(NamedTuple):
                 "to another agent or human sharing this checkout, do NOT touch their work; if they "
                 "are yours, land them or set them aside first"
             )
-        # THE ISOLATED REASON, and it is a REPORT (dirtygates `d7qoxv`). It still NAMES the paths,
+        # THE ISOLATED REASON, and it is a REPORT (dirtygates `37god-baq45`). It still NAMES the paths,
         # because the operator's signal is the whole value that survives removing the refusal, and it
         # states WHERE a genuine stale base will actually surface rather than implying none can.
         #
@@ -3444,7 +3444,7 @@ def evaluate_clean_base(
     every case without a repository.
 
     `shared_tree` CHANGES THE MESSAGE AND THE CONSEQUENCE, BUT NOT THE CLASSIFICATION (dirtybase
-    `3i0aaz` E-03, amended by dirtygates `d7qoxv` E-03). The tracked/untracked SCOPE is identical on
+    `28wun-bip93` E-03, amended by dirtygates `37god-baq45` E-03). The tracked/untracked SCOPE is identical on
     both paths - untracked content is reported once per run by
     `runner_shared.report_untracked_dirt_at_run_start` and refuses on NEITHER path - and `clean` /
     `dirty_paths` are computed identically for both, which is asserted in
@@ -3483,7 +3483,7 @@ def evaluate_clean_base(
     irrelevant to integration but still makes the base incomplete here, and this check cannot run at
     integration time because there is no `changed_files` yet.
 
-    THE CONTRAST IS NOW SHARPER, NOT WEAKER, after `d7qoxv`: on the isolated path the two checks differ
+    THE CONTRAST IS NOW SHARPER, NOT WEAKER, after `37god-baq45`: on the isolated path the two checks differ
     in CONSEQUENCE as well as in question, since this one REPORTS a disjoint dirty path while the
     overlap check REFUSES an intersecting one. That is the correct asymmetry: an intersecting dirty
     path means merging would CLOBBER a specific un-owned edit, which is a live, unrecoverable harm at
@@ -3578,16 +3578,16 @@ def attachments_outside_lane(argv: Sequence[str], lane_root: Path) -> list[str]:
 # silently before, which is why spec R5.5 names ignored files EXPLICITLY rather than leaving them to
 # an enumeration default.
 #
-# THE ASYMMETRY IS DELIBERATE (spec R5.5, plan `xdr83v` F-3). A wrongly destroyed lane can lose a
+# THE ASYMMETRY IS DELIBERATE (spec R5.5, plan `92vuf-rav62` F-3). A wrongly destroyed lane can lose a
 # whole turn's work and cannot be undone; a wrongly preserved lane costs disk and a later cleanup. So
 # every ambiguous case, INCLUDING a failure of the inventory itself, resolves to PRESERVE.
 #
 # TWO DIFFERENT SOURCES ANSWER TWO DIFFERENT QUESTIONS, and conflating them was a real defect caught
-# in review (plan `xdr83v` PR-001):
-#   * "did the DRIVER write this?" is answered by the SEALED INPUT MANIFEST (`nna8yz`, spec R5.1),
+# in review (plan `92vuf-rav62` PR-001):
+#   * "did the DRIVER write this?" is answered by the SEALED INPUT MANIFEST (`43qeb-fip42`, spec R5.1),
 #     never by a hardcoded path list, so the two definitions of driver-written content cannot drift;
 #   * "was the worker's SUBMISSION collected?" is answered by the ATTEMPT-KEYED COLLECTION RECEIPT
-#     (`cqx5v7`, spec R2.5), because the input manifest records INPUTS and collection is OUTPUT.
+#     (`10zif-ruz32`, spec R2.5), because the input manifest records INPUTS and collection is OUTPUT.
 # Guessing either from path presence is what the spec forbids: it would preserve every successful lane
 # forever, or delete output whose collection FAILED.
 #
@@ -3619,7 +3619,7 @@ LANE_INVENTORY_STATUS_ARGS = (
 #: Porcelain status columns for untracked and ignored entries. Everything else in a porcelain line is
 #: a TRACKED path with an index or worktree modification, i.e. dirty tracked content.
 #:
-#: PUBLIC (they lost their leading underscore in dirtybase `3i0aaz`) because they are the VOCABULARY
+#: PUBLIC (they lost their leading underscore in dirtybase `28wun-bip93`) because they are the VOCABULARY
 #: of the format this module is the single decoder of, and a second consumer arrived: the once-per-run
 #: untracked report in `runner_shared` must select `??` entries and reject tracked ones. The
 #: alternatives were both worse than exporting the name - re-spelling `"??"` in the other module makes
@@ -3635,11 +3635,11 @@ RETENTION_DIRTY_TRACKED = "dirty-tracked-file"
 RETENTION_UNKNOWN_UNTRACKED = "unknown-untracked-file"
 RETENTION_UNCOLLECTED_SUBMISSION = "uncollected-submission"
 RETENTION_INVENTORY_FAILED = "inventory-failed"
-#: Added 2026-09-30 by nvymif Order 01 (`z8ex9f`, spec R5.7): teardown is refused while the lane's
+#: Added 2026-09-30 by 18kuc-wux30 Order 01 (`97guk-cox12`, spec R5.7): teardown is refused while the lane's
 #: commits have not reached the integration target or when the landing question is unanswerable.
 RETENTION_UNLANDED_LANE_COMMITS = "unlanded-lane-commits"
 
-#: Added 2026-10-07 by ckxypc E-01: review turn failure retention codes.
+#: Added 2026-10-07 by 81cop-gid51 E-01: review turn failure retention codes.
 RETENTION_REVIEW_ORCHESTRATOR_FAILED = "review-orchestrator-failed"
 RETENTION_REVIEW_HOST_ERROR = "review-host-error"
 RETENTION_REVIEW_TURN_EXITED = "review-turn-exited"
@@ -3650,11 +3650,11 @@ REVIEW_HOST_ERROR = RETENTION_REVIEW_HOST_ERROR
 REVIEW_TURN_EXITED = RETENTION_REVIEW_TURN_EXITED
 REVIEW_TURN_FAILED = RETENTION_REVIEW_TURN_FAILED
 
-#: Added 2026-10-17 by qchan-02 (epsti7) E-02: question parking retention code.
+#: Added 2026-10-17 by qchan-02 (57xaf-ruv70) E-02: question parking retention code.
 RETENTION_AWAITING_HUMAN = "awaiting-human"
 
 
-#: RETIRED AS A REFUSAL REASON by the 2026-09-18 amendment to spec R5.5 (`laneign` `5w8g8j`), and kept
+#: RETIRED AS A REFUSAL REASON by the 2026-09-18 amendment to spec R5.5 (`laneign` `78vig-nof54`), and kept
 #: DEFINED rather than deleted for two reasons: historical run records already carry the literal in
 #: their `retention_reasons`, so a reader decoding them needs the name to stay meaningful, and removing
 #: a public module constant would break an importer for no gain.
@@ -3720,7 +3720,7 @@ class LaneInventory(NamedTuple):
     def classified(self) -> bool:
         """True only when EVERY condition in R5.5 / R5.7 is answered and none of them holds.
 
-        R5.5 AS AMENDED 2026-09-18 (`laneign` `5w8g8j`) and 2026-09-30 (`z8ex9f`): the blocking
+        R5.5 AS AMENDED 2026-09-18 (`laneign` `78vig-nof54`) and 2026-09-30 (`97guk-cox12`): the blocking
         conditions are an unreadable inventory, a dirty TRACKED file, an unknown UNTRACKED file, an
         uncollected submission, and unlanded lane commits (spec R5.7). Gitignored files are disposable
         upon lane destruction and do not block teardown.
@@ -3823,7 +3823,7 @@ def _is_artifact_meta_lock(path: str) -> bool:
 def _is_driver_written_history_sidecar(path: str) -> bool:
     """Is ``path`` (lane-relative, porcelain-style) the GLOBAL history sidecar?
 
-    dirtygates-03 (`9iq461`). Split out as its own named predicate rather than inlined so the
+    dirtygates-03 (`79yuh-rod24`). Split out as its own named predicate rather than inlined so the
     inventory's classification loop keeps reading as a list of named rules, and so the path comes from
     `record_history.SIDECAR_RELPATH` (the one definition of where the sidecar lives) instead of a
     second hardcoded literal that could drift from it.
@@ -3845,8 +3845,8 @@ def _is_driver_written_history_sidecar(path: str) -> bool:
 def driver_written_lane_paths(lane_root: Path | str) -> set[str]:
     """The lane-relative paths the DRIVER itself materialized, read from the SEALED MANIFEST (R5.5).
 
-    FROM THE MANIFEST, NEVER A HARDCODED PATH LIST (plan `xdr83v` F-4, spec R6.1): the manifest child
-    `nna8yz` writes is the single record of what the driver put in the lane, so deriving this from it
+    FROM THE MANIFEST, NEVER A HARDCODED PATH LIST (plan `92vuf-rav62` F-4, spec R6.1): the manifest child
+    `43qeb-fip42` writes is the single record of what the driver put in the lane, so deriving this from it
     means the two cannot drift the first time the control layout changes. A hardcoded list would agree
     today and be wrong silently after the next layout change.
 
@@ -3891,7 +3891,7 @@ def driver_written_lane_paths(lane_root: Path | str) -> set[str]:
     # staged copies independently of whether a lane-input manifest revision exists. Only regular
     # non-symlink files strictly inside `lane_root / ".aw" / "records"` whose current SHA-256
     # matches the recorded baseline digest are added; any modified-but-unrouted or newly-created
-    # unrouted file remains unknown so spec 7ckptx R5.5 fail-toward-preservation holds.
+    # unrouted file remains unknown so spec 50wuq-buw14 R5.5 fail-toward-preservation holds.
     baseline_file = root / COMPANION_STAGED_BASELINE_REL
     if baseline_file.is_file() and not baseline_file.is_symlink():
         try:
@@ -3960,7 +3960,7 @@ def submission_retention(
     """Answer "is a submission still uncollected?" from the COLLECTION RECEIPT (spec R2.5, R5.5).
 
     THE RECEIPT IS THE ONLY AUTHORITY, and this is the half a reviewer caught being wrong (plan
-    `xdr83v` OQ-02): the sealed INPUT manifest records what was materialized IN, while collection is
+    `92vuf-rav62` OQ-02): the sealed INPUT manifest records what was materialized IN, while collection is
     OUT, so the manifest cannot answer this. Nor may path presence answer it - a submission can sit at
     the driver-side destination because a PREVIOUS attempt put it there, and a collection can have
     FAILED after creating the destination directory. So:
@@ -4088,7 +4088,7 @@ def inventory_lane(
     rule cannot be present on one host and absent on the other (orchestrator CID-2/CID-3).
 
     Enumerates with `LANE_INVENTORY_STATUS_ARGS`, which SEES IGNORED FILES. That is the specific
-    hazard this function exists for (plan `xdr83v` F-1): enumerating only untracked content would
+    hazard this function exists for (plan `92vuf-rav62` F-1): enumerating only untracked content would
     leave ignored content invisible, and "ignored means disposable" is exactly the reasoning that
     destroyed lane content silently before.
 
@@ -4150,10 +4150,10 @@ def inventory_lane(
         if _is_within(path, accounted) or runner_shared.generated_manifest_paths(
             [path]
         ):
-            # RETIRED GENERATED INDEX MANIFESTS were driver-written prior to spec `4sd62s` 4.5, and this
+            # RETIRED GENERATED INDEX MANIFESTS were driver-written prior to spec `45xew-rij49` 4.5, and this
             # was MEASURED rather than anticipated: `aw ipd finalize` - which the DRIVER runs, inside
             # the lane - used to regenerate them on every success, so EVERY successfully finalized lane
-            # held them. Finalize no longer writes them (plan `lywgzs`, spec `4sd62s` 4.5), and
+            # held them. Finalize no longer writes them (plan `85bek-qan38`, spec `45xew-rij49` 4.5), and
             # `generated_manifest_paths` now returns an empty list while keeping the shared predicate
             # call site intact.
             #
@@ -4171,14 +4171,14 @@ def inventory_lane(
             # reports them IGNORED - and the rule must hold in both.
             discardable.append(path)
         elif _is_artifact_meta_lock(path):
-            # An `artifact_meta` write lock (`.aw/state/locks/meta-<key>.lock`). Since 2xwb9b every
+            # An `artifact_meta` write lock (`.aw/state/locks/meta-<key>.lock`). Since 24nef-poc55 every
             # setter in a lane writes through `artifact_meta`, which takes this per-record lock, so a
             # lane that changed a status holds one. It is an empty coordination file, never work, so
             # it is discardable; matched on exactly that shape, owned by `artifact_meta`.
             discardable.append(path)
         elif _is_driver_written_history_sidecar(path):
             # THE GLOBAL HISTORY SIDECAR is driver-written too, for the same MEASURED reason the index
-            # manifests above are, and it became reachable in a lane only when dirtygates-03 (`9iq461`)
+            # manifests above are, and it became reachable in a lane only when dirtygates-03 (`79yuh-rod24`)
             # moved the BACKLOG CLOSE inside the lane: `aw backlog set` appends one record to
             # `.aw/records/history.jsonl` (`backlog.run_set` -> `record_history.append`), so every lane
             # that closes a backlog item now holds it. MEASURED before this clause existed: such a lane
@@ -4201,7 +4201,7 @@ def inventory_lane(
             # `record_history.SIDECAR_RELPATH` rather than pattern-matched, so no other `.jsonl` and no
             # other file under the records tree is swept in by accident.
             #
-            # The metadata cutover (spec `4sd62s` 5.2 step 2, plan `g45vyv`) retired every sidecar
+            # The metadata cutover (spec `45xew-rij49` 5.2 step 2, plan `37fac-dib97`) retired every sidecar
             # writer, so no lane writes this file any more; the rule stays so a lane that still holds
             # a leftover copy is not preserved for it.
             discardable.append(path)
@@ -4341,7 +4341,7 @@ def teardown_review_sweep_lane(
 ) -> LaneTeardownDecision:
     """Retire the REVIEW SWEEP LANE at the end of a sweep, classifying before destroying anything.
 
-    dirtygates Order 05 (`ajxr5d`) E-11. THE PROBLEM THIS SOLVES, AST-verified at review round 2: the
+    dirtygates Order 05 (`51dec-bug42`) E-11. THE PROBLEM THIS SOLVES, AST-verified at review round 2: the
     per-item teardown call site is reachable only through `if fin_rc == 0:` where `fin_rc` is
     `driver_finalize`'s return code, and a review MUST NEVER call `driver_finalize`. So a review lane had
     NO reachable teardown at any nesting, and no split of the enclosing integration guard could supply
@@ -4398,7 +4398,7 @@ def teardown_review_sweep_lane(
         )
         if not recorded_attempt:
             if _lane_submission_root_is_empty(sub_root):
-                # Exempt (spec 7ckptx R2.5 amended): recorded no attempt in the sweep lane
+                # Exempt (spec 50wuq-buw14 R2.5 amended): recorded no attempt in the sweep lane
                 # and has no submission under its lane submission root -> nothing to collect.
                 continue
             # Zero-attempt item with files under submission root: fail closed.
@@ -4493,7 +4493,7 @@ def record_preserved_lane_state(
     never appear in the summary a human reads. `format_preserved_lanes` renders exactly these fields.
 
     SEPARATE FROM THE EVENT ON PURPOSE, and this is the R5.6a-versus-CID-2 seam. A lane preserved for a
-    REFUSED MISSING INPUT (spec R3.2, child `y5od1h`) already has its own dedicated event, so calling
+    REFUSED MISSING INPUT (spec R3.2, child `63tes-sec10`) already has its own dedicated event, so calling
     the full `record_lane_preserved` there would emit a SECOND event for one preservation, which CID-2
     forbids. That path therefore records only the state, and the summary still names it - which is what
     R5.6a actually requires ("name each preserved lane and the reason"), independent of which rule
@@ -4501,7 +4501,7 @@ def record_preserved_lane_state(
     """
     item["preserved_worktree"] = str(getattr(handle, "path", ""))
     item["preserved_branch"] = getattr(handle, "branch", None)
-    # laneorphan-01 (`zwnjp3`) E-04: carry the real lane identity and base too, so the reclamation
+    # laneorphan-01 (`72voq-qan62`) E-04: carry the real lane identity and base too, so the reclamation
     # classifier can read them back instead of reconstructing a name that attempt-scoping may have
     # changed.
     item["preserved_lane_id"] = getattr(handle, "lane_id", None)
@@ -4512,7 +4512,7 @@ def record_preserved_lane_state(
 
 
 def clear_preserved_lane_state(item: dict[str, Any]) -> None:
-    """Clear durable `preserved_*` fields written by record_preserved_lane_state (ob7aq9 E-09)."""
+    """Clear durable `preserved_*` fields written by record_preserved_lane_state (52van-qoq53 E-09)."""
     for key in (
         "preserved_worktree",
         "preserved_branch",
@@ -4609,7 +4609,7 @@ def format_preserved_lanes(state: dict[str, Any]) -> list[str]:
         "",
         "Each lane below still exists on disk and still holds its branch. It was preserved rather "
         "than destroyed because the driver could not account for its contents, or because its work "
-        "was never integrated (spec `7ckptx` R5.5, R5.6a).",
+        "was never integrated (spec `50wuq-buw14` R5.5, R5.6a).",
         "",
         *lines,
     ]

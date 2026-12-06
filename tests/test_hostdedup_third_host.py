@@ -1,4 +1,4 @@
-"""hostdedup Order 03 (`xdvglg`): third-host descriptor proof and guard net.
+"""hostdedup Order 03 (`52juv-has64`): third-host descriptor proof and guard net.
 
 WHAT THIS FILE GUARDS:
 1. Demonstrates that a third host can be defined solely as a `HostLabels` descriptor with NO new
@@ -483,10 +483,10 @@ class ThirdHostInitializationAndLimitTests(unittest.TestCase):
         precedence, the path fallback becomes load-bearing again and these assertions become the ones
         that catch it), while E-02's basename and digest assertions are the ones that detect relocation.
 
-        Third consumer covered (o55eli):
+        Third consumer covered (66wap-xip72):
         We assert over all three consumers (run_analytics_sources, run_viewer, and run_dashboard._run_host).
         run_dashboard._run_host resolves driver.id through runner_shared.host_labels_for_driver_id rather
-        than fragile prefix matching, falling through to downstream signals on unregistered ids (plan o55eli).
+        than fragile prefix matching, falling through to downstream signals on unregistered ids (plan 66wap-xip72).
         """
         host_runner_map = {
             runner_shared.OC_HOST_LABELS.id: (oc_runipd, "opencode"),

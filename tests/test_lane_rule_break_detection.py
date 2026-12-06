@@ -1,4 +1,4 @@
-"""Tests for lane rule-break detection (IPD 62sdwr E-05).
+"""Tests for lane rule-break detection (IPD 18fuk-faj77 E-05).
 
 Verifies detection of untooled status changes and hook-skipping commits across both
 hosts (`oc_runipd` and `agy_runipd`), asserting:

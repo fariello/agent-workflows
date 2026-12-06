@@ -1,4 +1,4 @@
-"""Records-root switch refusal on reinstall (IPD s07f73 / Set rbswitch, backlog wbz75c).
+"""Records-root switch refusal on reinstall (IPD 79yej-qug83 / Set rbswitch, backlog 70kik-fez56).
 
 An install that changes only the records backend keeps the config directory but moves the
 records root the resolver reads. When the current root holds records, every install entry

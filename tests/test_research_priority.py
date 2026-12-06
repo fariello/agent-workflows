@@ -1,6 +1,6 @@
 """
-Restored for backlog q86fxm (findings b1mx2w) from 19313eed^. All tests restored.
-Tests for xprio Order 03 (6vgd0k): recognized-but-optional Priority on research docs.
+Restored for backlog 22xem-raq70 (findings 73zom-mat56) from 19313eed^. All tests restored.
+Tests for xprio Order 03 (60yij-guw98): recognized-but-optional Priority on research docs.
 
 Covers E-01 (optional `priority:` frontmatter key carried into the research scan entry; NOT added to the required
 FRONTMATTER_FIELDS so absence is clean), E-02 (`validate_frontmatter` enum-checks the value against

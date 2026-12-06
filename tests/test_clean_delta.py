@@ -42,8 +42,8 @@ strictly stronger than a hardcoded number.
 Tests are deliberately NOT merged into one table: each drives a DIFFERENT function of the module
 with materially different setup, and three of them assert raises.
 
-Restored under backlog item `otc788` (Set `trimgap`, plan `dwjfu4`) from trim commit `19313eed`
-after mutation analysis `b1mx2w` and pass-exclusive census `hpjj44` showed 9 clean_delta
+Restored under backlog item `30wez-bux55` (Set `trimgap`, plan `42zat-xeb56`) from trim commit `19313eed`
+after mutation analysis `73zom-mat56` and pass-exclusive census `66sat-soq82` showed 9 clean_delta
 production keys were left unreached by the routine non-slow test suite.
 """
 

@@ -173,7 +173,7 @@ def parse_name(filename: str) -> Optional[Parsed]:
     """
 
     # Strip a known uniform-grammar facet (`<...>.<type>.md` -> `<...>.md`) so a faceted name parses
-    # identically to its bare form (spec 20260817-6pw6h5-01). Only a CLOSED-enum facet is stripped.
+    # identically to its bare form (spec 20260817-39zak-xis24-01). Only a CLOSED-enum facet is stripped.
     for _facet in _ARTIFACT_TYPE_FACETS:
         _suffix = f".{_facet}.md"
         if filename.endswith(_suffix):
@@ -209,9 +209,9 @@ def is_conformant(
 
     When a clustered name carries a `.<type>` facet it must match ``expected_type`` (a plan is an
     ``ipd``); a facet of the wrong type (e.g. a plan named ``...-slug.spec.md``) is NONCONFORMANT
-    even though the facet is a known token (spec 20260817-6pw6h5-01).
+    even though the facet is a known token (spec 20260817-39zak-xis24-01).
 
-    ``require_id6`` (IPD ha55fi E-02): when True the legacy ``YYYYMMDD-HHMM-NN-<slug>`` form is NOT
+    ``require_id6`` (IPD 88div-fin86 E-02): when True the legacy ``YYYYMMDD-HHMM-NN-<slug>`` form is NOT
     accepted - only the clustered id6-bearing grammar conforms. The DEFAULT (False) preserves the
     exact prior behavior for every artifact type, so pre-cutover artifacts still validate; the
     spec-id6 checker cutover (check_engine) is the only caller that passes ``require_id6=True``, and

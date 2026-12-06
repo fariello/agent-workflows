@@ -16,7 +16,7 @@ All `aw`-owned metadata and event history live in `.aw/records/meta/<id6>.jsonl`
 `aw show <id6>` and `aw show <id6> --history`; never hand-edited). To keep the prompt upload-ready
 with zero visible non-prompt lines, the `.prompt.md` file carries NO `---` YAML front matter and NO
 `## Workflow history` section; instead it carries its `id` and `status` mirror plus pointer notice
-in a SINGLE leading HTML comment on line 1 (spec `4sd62s` 4.1, OQ-25):
+in a SINGLE leading HTML comment on line 1 (spec `45xew-rij49` 4.1, OQ-25):
 
 ```text
 <!-- aw-managed-prompt: id: <id6> | status: <status> . Pipeline metadata only; not part of the prompt. Metadata: .aw/records/meta/<id6>.jsonl -->

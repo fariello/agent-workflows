@@ -1,4 +1,4 @@
-"""Restored behavioral coverage for reusable plans and plan_already_finalized (IPD pud8rp).
+"""Restored behavioral coverage for reusable plans and plan_already_finalized (IPD 83war-vux16).
 
 Guards the fail-open hazard where substituting run_selection_policy.is_in_terminal_directory
 for the executed-bucket check would misclassify reusable plans as already finalized, causing
@@ -63,7 +63,7 @@ def _mark_plan_completed(plan_path: Path) -> Path:
 
 
 class ReusablePlanIsNotAlreadyFinalized(unittest.TestCase):
-    """THE FAIL-OPEN CONTROL (IPD pud8rp / backlog tvv8gg).
+    """THE FAIL-OPEN CONTROL (IPD 83war-vux16 / backlog 41key-cux13).
 
     `run_selection_policy.is_in_terminal_directory` returns True for `/reusable/`, which is NOT a
     completed disposition: `.aw/records/plans/reusable/README.md` says 'Not a terminal state' and

@@ -1,4 +1,4 @@
-"""Tests for atomic_write and record creation mode under umask (IPD ic4eg0).
+"""Tests for atomic_write and record creation mode under umask (IPD 38zoz-nav37).
 
 POSIX only. Ensures tracked records written or replaced have standard umask-derived
 permissions (e.g. 644 under umask 022, 664 under umask 002) and preserve custom

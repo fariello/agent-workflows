@@ -1,4 +1,4 @@
-"""Behavioral tests for `aw show <ref> --history` and `aw show <ref> --format json` (IPD `1ajqaa`).
+"""Behavioral tests for `aw show <ref> --history` and `aw show <ref> --format json` (IPD `90pak-fox29`).
 
 Every case builds a temp repository, drives `cli.main` (or the `meta_cli` functions it calls), and
 asserts on stdout, exit codes and parsed JSON. No test reads production source (GUIDING_PRINCIPLES

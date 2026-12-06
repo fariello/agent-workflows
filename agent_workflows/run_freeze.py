@@ -1,6 +1,6 @@
 """Requirement freezing + semantic-vs-cosmetic revision detection for a run's success criteria.
 
-awoptimize Order 02 (`viuzu4`) E-04/E-05. Once a run is approved, WHAT it must achieve (its MUST
+awoptimize Order 02 (`21cut-bix47`) E-04/E-05. Once a run is approved, WHAT it must achieve (its MUST
 requirements, scope fence, validation predicates, and required outputs) is FROZEN: each item is bound
 to a stable id and a deterministic content digest, emitted as a `requirement_set` record. An executor
 that later sees a failure cannot silently redefine or drop a success criterion, because a change to a

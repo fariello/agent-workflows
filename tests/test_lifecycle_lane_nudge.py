@@ -1,4 +1,4 @@
-"""Behavioral tests for lifecycle lane advisory nudge (lifegate m47znv).
+"""Behavioral tests for lifecycle lane advisory nudge (lifegate 60ton-hiy38).
 
 Pins the D1 advisory nudge when begin or finalize runs in the main checkout while an unmerged
 lane exists for that plan. Ensures:
@@ -62,7 +62,7 @@ def _mark_plan_completed(plan_path: Path) -> Path:
 
 
 class LifecycleLaneNudgeTests(unittest.TestCase):
-    """Behavioral test suite for the lifecycle lane nudge (m47znv)."""
+    """Behavioral test suite for the lifecycle lane nudge (60ton-hiy38)."""
 
     def setUp(self) -> None:
         support.declare_execution_role(self)

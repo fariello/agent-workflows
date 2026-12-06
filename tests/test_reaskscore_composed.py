@@ -1,6 +1,6 @@
 """Tests for composed reaskscore verification: constant pins, AST ordering, SHAPE A, SHAPE B, and collision exclusivity.
 
-Part of IPD svacmz (reaskscore Set Order 04).
+Part of IPD 57cab-zaq25 (reaskscore Set Order 04).
 """
 
 from __future__ import annotations
@@ -135,7 +135,7 @@ class TestReconstructShapeAComposed:
         queue = [
             {
                 "position": 1,
-                "id6": "zqs0px",
+                "id6": "18qov-pac72",
                 "setid": "reaskscore",
                 "action": "execute",
                 "kind": "child",
@@ -145,17 +145,17 @@ class TestReconstructShapeAComposed:
             },
             {
                 "position": 2,
-                "id6": "qmgn12",
+                "id6": "27zav-diy29",
                 "setid": "reaskscore",
                 "action": "execute",
                 "kind": "child",
                 "status": "queued",
-                "dependencies": ["executed:zqs0px"],
+                "dependencies": ["executed:18qov-pac72"],
                 "attempts": [],
             },
             {
                 "position": 3,
-                "id6": "s0gnha",
+                "id6": "52yut-pap24",
                 "setid": "reaskscore",
                 "action": "orchestrate",
                 "kind": "orchestrator",
@@ -207,8 +207,8 @@ class TestReconstructShapeAComposed:
             id6 = str(it["id6"])
             executed_items.append(id6)
             pos = int(it["position"])
-            if id6 == "zqs0px":
-                # Stage 1 & 2: zqs0px was rescued by re-ask -> rescore produced substantially-complete
+            if id6 == "18qov-pac72":
+                # Stage 1 & 2: 18qov-pac72 was rescued by re-ask -> rescore produced substantially-complete
                 it["status"] = "executed"
                 it.setdefault("attempts", []).append(
                     {
@@ -238,7 +238,7 @@ class TestReconstructShapeAComposed:
                         )
                         + "\n"
                     )
-            elif id6 == "qmgn12":
+            elif id6 == "27zav-diy29":
                 it["status"] = "executed"
                 it.setdefault("attempts", []).append(
                     {
@@ -267,13 +267,13 @@ class TestReconstructShapeAComposed:
         statuses = {it["id6"]: it["status"] for it in state_after["queue"]}
 
         # Assert BOTH halves:
-        # 1. zqs0px ended at executed, inside EXECUTION_SUCCESS_STATES
-        assert statuses["zqs0px"] == "executed"
-        assert statuses["zqs0px"] in runner_shared.EXECUTION_SUCCESS_STATES
+        # 1. 18qov-pac72 ended at executed, inside EXECUTION_SUCCESS_STATES
+        assert statuses["18qov-pac72"] == "executed"
+        assert statuses["18qov-pac72"] in runner_shared.EXECUTION_SUCCESS_STATES
 
-        # 2. Sibling qmgn12 was NOT dependency-blocked, was dispatched and executed
-        assert statuses["qmgn12"] == "executed"
-        assert executed_items == ["zqs0px", "qmgn12"]
+        # 2. Sibling 27zav-diy29 was NOT dependency-blocked, was dispatched and executed
+        assert statuses["27zav-diy29"] == "executed"
+        assert executed_items == ["18qov-pac72", "27zav-diy29"]
 
         # 3. No dependency-blocked cascade event occurred on siblings
         events_path = run_dir / "events.jsonl"
@@ -289,11 +289,11 @@ class TestReconstructShapeAComposed:
         dep_blocked_events = [
             e
             for e in events
-            if e.get("event") == "dependency-blocked" and e.get("id6") == "qmgn12"
+            if e.get("event") == "dependency-blocked" and e.get("id6") == "27zav-diy29"
         ]
         assert (
             dep_blocked_events == []
-        ), f"Expected no cascade blocks on qmgn12, saw: {dep_blocked_events}"
+        ), f"Expected no cascade blocks on 27zav-diy29, saw: {dep_blocked_events}"
         rescored_events = [e for e in events if e.get("event") == "ipd-rescored"]
         assert (
             len(rescored_events) == 1
@@ -327,7 +327,7 @@ class TestReconstructShapeBAndCollisionExclusivity:
         queue = [
             {
                 "position": 1,
-                "id6": "zqs0px",
+                "id6": "18qov-pac72",
                 "setid": "reaskscore",
                 "action": "execute",
                 "kind": "child",
@@ -337,17 +337,17 @@ class TestReconstructShapeBAndCollisionExclusivity:
             },
             {
                 "position": 2,
-                "id6": "qmgn12",
+                "id6": "27zav-diy29",
                 "setid": "reaskscore",
                 "action": "execute",
                 "kind": "child",
                 "status": "queued",
-                "dependencies": ["executed:zqs0px"],
+                "dependencies": ["executed:18qov-pac72"],
                 "attempts": [],
             },
             {
                 "position": 3,
-                "id6": "s0gnha",
+                "id6": "52yut-pap24",
                 "setid": "reaskscore",
                 "action": "orchestrate",
                 "kind": "orchestrator",
@@ -405,7 +405,7 @@ class TestReconstructShapeBAndCollisionExclusivity:
             }
             it.setdefault("attempts", []).append(attempt)
             first_turn_for_item = len([t for t in turns if t == id6]) == 1
-            if id6 == "zqs0px" and first_turn_for_item:
+            if id6 == "18qov-pac72" and first_turn_for_item:
                 # Truncated zero-work turn: partial disposition, no outcome written
                 it["status"] = "partial"
                 attempt["host_truncation"] = {
@@ -431,12 +431,14 @@ class TestReconstructShapeBAndCollisionExclusivity:
         state_after = json.loads((run_dir / "state.json").read_text(encoding="utf-8"))
         statuses = {it["id6"]: it["status"] for it in state_after["queue"]}
 
-        # zqs0px was retried once within budget, then qmgn12 ran
-        assert turns == ["zqs0px", "zqs0px", "qmgn12"]
-        assert statuses["zqs0px"] == "executed"
-        assert statuses["qmgn12"] == "executed"
+        # 18qov-pac72 was retried once within budget, then 27zav-diy29 ran
+        assert turns == ["18qov-pac72", "18qov-pac72", "27zav-diy29"]
+        assert statuses["18qov-pac72"] == "executed"
+        assert statuses["27zav-diy29"] == "executed"
 
-        item_zqs0px = next(it for it in state_after["queue"] if it["id6"] == "zqs0px")
+        item_zqs0px = next(
+            it for it in state_after["queue"] if it["id6"] == "18qov-pac72"
+        )
         assert len(item_zqs0px["attempts"]) == 2
         assert item_zqs0px[runner_shared.ZERO_WORK_RETRY_COUNT_KEY] == 1
 
@@ -452,7 +454,7 @@ class TestReconstructShapeBAndCollisionExclusivity:
         queue = [
             {
                 "position": 1,
-                "id6": "zqs0px",
+                "id6": "18qov-pac72",
                 "setid": "reaskscore",
                 "action": "execute",
                 "kind": "child",
@@ -462,12 +464,12 @@ class TestReconstructShapeBAndCollisionExclusivity:
             },
             {
                 "position": 2,
-                "id6": "qmgn12",
+                "id6": "27zav-diy29",
                 "setid": "reaskscore",
                 "action": "execute",
                 "kind": "child",
                 "status": "queued",
-                "dependencies": ["executed:zqs0px"],
+                "dependencies": ["executed:18qov-pac72"],
                 "attempts": [],
             },
         ]
@@ -519,7 +521,7 @@ class TestReconstructShapeBAndCollisionExclusivity:
                 "recovery": bool(kw.get("recovery")),
             }
             it.setdefault("attempts", []).append(attempt)
-            if id6 == "zqs0px":
+            if id6 == "18qov-pac72":
                 # Truncated in turn 1, BUT defect re-ask rescued it: wrote outcome file and committed work
                 attempt["host_truncation"] = {
                     "at": "2026-09-19T00:00:00+00:00",
@@ -550,15 +552,17 @@ class TestReconstructShapeBAndCollisionExclusivity:
         state_after = json.loads((run_dir / "state.json").read_text(encoding="utf-8"))
         statuses = {it["id6"]: it["status"] for it in state_after["queue"]}
 
-        # zqs0px must run ONCE (not retried), and qmgn12 runs once
+        # 18qov-pac72 must run ONCE (not retried), and 27zav-diy29 runs once
         assert turns == [
-            "zqs0px",
-            "qmgn12",
-        ], f"Expected zqs0px to be rescored and NOT retried (turns: {turns})"
-        assert statuses["zqs0px"] == "executed"
-        assert statuses["qmgn12"] == "executed"
+            "18qov-pac72",
+            "27zav-diy29",
+        ], f"Expected 18qov-pac72 to be rescored and NOT retried (turns: {turns})"
+        assert statuses["18qov-pac72"] == "executed"
+        assert statuses["27zav-diy29"] == "executed"
 
-        item_zqs0px = next(it for it in state_after["queue"] if it["id6"] == "zqs0px")
+        item_zqs0px = next(
+            it for it in state_after["queue"] if it["id6"] == "18qov-pac72"
+        )
         assert len(item_zqs0px["attempts"]) == 1
         assert runner_shared.ZERO_WORK_RETRY_COUNT_KEY not in item_zqs0px
 
@@ -573,7 +577,7 @@ class TestReconstructShapeBAndCollisionExclusivity:
           (b) turn_attempted_nothing refuses when outcome_written is True (condition 1).
           (c) turn_attempted_nothing refuses when lane commits_ahead > 0 (condition 3).
         """
-        item = {"id6": "zqs0px", "action": "execute"}
+        item = {"id6": "18qov-pac72", "action": "execute"}
         attempt_base = {
             "number": 1,
             "starting_head": "abc1234",

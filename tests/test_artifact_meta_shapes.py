@@ -1,8 +1,8 @@
 """Derived-identity (`derive_id6`) determinism and collision tests for `m0001_metadata_v2`.
 
 Multi-shape legacy migration coverage lives in `tests/test_m0001_any_repo.py`; phase-B legacy
-cache-scanning and legacy-writer tests were retired per spec `4sd62s` C10a and Sections 5.2
-and 5.3 (IPD `nv3upa`).
+cache-scanning and legacy-writer tests were retired per spec `45xew-rij49` C10a and Sections 5.2
+and 5.3 (IPD `52kox-dux51`).
 """
 
 from __future__ import annotations

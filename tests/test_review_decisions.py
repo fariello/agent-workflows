@@ -1,6 +1,6 @@
-"""Tests for the recorded-decisions audit trail (revgate Order 04, `c621h9` E-06).
+"""Tests for the recorded-decisions audit trail (revgate Order 04, `68sif-zek41` E-06).
 
-Covers the `aw show review-decisions` verb (migrated from `aw reviews decisions` in `p06t7i`), the `Reversible` classification (E-03), and the
+Covers the `aw show review-decisions` verb (migrated from `aw reviews decisions` in `15vom-fum68`), the `Reversible` classification (E-03), and the
 advisory `check.review-decision-unescalated` rule (E-07), including the adversarial guard OBSERVED
 BOTH WAYS: firing on an unescalated irreversible decision AND staying quiet on an escalated one. A
 guard never seen to fire is not evidence, and a guard never seen to stay quiet is not evidence either.
@@ -8,9 +8,9 @@ guard never seen to fire is not evidence, and a guard never seen to stay quiet i
 EVERY test builds its own ISOLATED FIXTURE REPO under a tmpdir. None reads this checkout's live
 `.aw/records/`. That is deliberate: a rule test that scanned the real tree would be order-dependent on
 whatever other agents have committed and would break the moment a real review record lands (the
-live-state-asserting test defect class that pending plan `i79rgh` exists to fix).
+live-state-asserting test defect class that pending plan `22pex-wap59` exists to fix).
 
-Restored under backlog q86fxm, findings b1mx2w, from revision 19313eed^.
+Restored under backlog 22xem-raq70, findings 73zom-mat56, from revision 19313eed^.
 Nothing deliberately excluded (all tests restored).
 """
 
@@ -477,7 +477,7 @@ class ReviewsDecisionsVerbTests(unittest.TestCase):
     def test_retired_reviews_decisions_exits_2_while_reviews_record_stays_registered(
         self,
     ):
-        """p06t7i E-03: `aw reviews decisions` is retired (exit 2) while `aw reviews record` stays intact."""
+        """15vom-fum68 E-03: `aw reviews decisions` is retired (exit 2) while `aw reviews record` stays intact."""
         from contextlib import redirect_stderr
         from agent_workflows import cli
 

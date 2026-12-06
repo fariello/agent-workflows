@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 
-"""THE REGRESSION SUITE for the repository-scoped concurrent-driver guard (runconcur-01, `vddpml`).
+"""THE REGRESSION SUITE for the repository-scoped concurrent-driver guard (runconcur-01, `10yan-tas65`).
 
 WHAT THIS FILE EXISTS TO FALSIFY. On 2026-09-22 two unattended drivers ran in ONE working tree for
 hours, each integrating verified lanes to `main` with nothing arbitrating between them. The measured
-cost was paid twice in one session: a peer advanced `main` by five commits (landing `fduoj4`) during a
-completed full-suite validation, forcing a rebuild; after the rebuild it landed `vhbvwz` and a prepared
+cost was paid twice in one session: a peer advanced `main` by five commits (landing `45gaj-raq34`) during a
+completed full-suite validation, forcing a rebuild; after the rebuild it landed `36hub-bih34` and a prepared
 `--ff-only` publish refused, forcing a third. The existing `driver.lock` could not help, because it
 lives in each RUN's own directory, so two runs hold two different locks and never contend.
 

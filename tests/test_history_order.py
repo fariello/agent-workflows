@@ -1,4 +1,4 @@
-"""Tests for workflow history ordering and lifecycle transition validation (IPD 63h054).
+"""Tests for workflow history ordering and lifecycle transition validation (IPD 51fov-giy11).
 
 Covers:
 1. DerivationIsUnchangedTests: Whole-tree anti-regression guard verifying derive_plan_status

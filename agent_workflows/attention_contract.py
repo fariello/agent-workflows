@@ -5,7 +5,7 @@ data + validators only; it contains no scanner, no CLI, and no writer (those are
 stdlib-only and Python 3.9 compatible (D46).
 
 It freezes the design of the approved spec
-``.agents/docs/specs/20260808-9143a1-01-9143a1-attention-registry-and-cross-tree-status.spec.md``:
+``.agents/docs/specs/20260808-awattention-01-73wub-pof77-attention-registry-and-cross-tree-status.spec.md``:
 
 - Section 6: the five-value attention-class enum + the PURE, TOTAL per-tree ``class_of`` mapping.
 - Section 6/8.6: the tree POLICY inventory (each tree tracked-with-owner+mapping or excluded-with-reason).
@@ -32,7 +32,7 @@ native enum value of every tracked tree maps to exactly one class; an unknown va
 never a default. ``last_history_at`` derivation (Section 8.5): parse the ``## Workflow history`` records
 (``artifact_meta.history_records``); ``last_history_at`` is the date of the NEWEST record, and the section is
 NEWEST-FIRST, so that is the FIRST record in file order (see ``artifact_meta._newest_history_record``; corrected
-by plan ``vhbvwz`` E-02, which measured 534 artifacts reporting a date that was not their newest);
+by plan ``36hub-bih34`` E-02, which measured 534 artifacts reporting a date that was not their newest);
 empty history yields ``None`` (not a violation here; the scanner decides whether absence is a per-tree
 violation); NEVER file mtime.
 """
@@ -70,7 +70,7 @@ ATTENTION_UMBRELLA: Tuple[str, ...] = (READY, ACTIVE, BLOCKED)
 
 
 # --------------------------------------------------------------------------------------
-# The closed ordering vocabulary for `aw next --order-by` (worksequence i6015i, E-03)
+# The closed ordering vocabulary for `aw next --order-by` (worksequence 80bup-tip78, E-03)
 # --------------------------------------------------------------------------------------
 
 # The CLOSED set of sort keys `aw next -o/--order-by` accepts. Declared as DATA here (one home) so
@@ -234,8 +234,8 @@ TREE_POLICY: Tuple[TreePolicy, ...] = (
         "aw releases",
         "release records (ship-gate anchors); tracked lifecycle planned/blocked/shipped (awrelease)",
     ),
-    # durablecapture-02 (`m867ox`) E-03: `reviews` was the only consequential tree that was ABSENT
-    # from this inventory rather than DECIDED, which spec 20260808-9143a1-01 Section 8.6 calls a
+    # durablecapture-02 (`23nez-zab52`) E-03: `reviews` was the only consequential tree that was ABSENT
+    # from this inventory rather than DECIDED, which spec 20260808-73wub-pof77-01 Section 8.6 calls a
     # violation ("every known tree is `tracked` ... or `excluded` (with rationale)"). It is EXCLUDED,
     # and the reason is decisive rather than a preference:
     #
@@ -344,13 +344,13 @@ _PLANS_MAP: Dict[str, str] = {
 # Research (over research_contract.STATUSES). Research has a genuine native ``active`` -> the live source
 # of the attention ``active`` class in v1.
 _RESEARCH_MAP: Dict[str, str] = {
-    "todo": READY,  # rstodo p3o9je: canonical hot not-yet-worked state (renamed from `intake`)
+    "todo": READY,  # rstodo 28fuq-tuh32: canonical hot not-yet-worked state (renamed from `intake`)
     "active": ACTIVE,
     "reference": DONE,
     "archive": PARKED,
 }
 
-# Pipeline position mapping for research prompts (IPD 5e3nj2).
+# Pipeline position mapping for research prompts (IPD 62pin-xan53).
 # Kept separate from _RESEARCH_MAP so MappingTotalityTests' assertion
 # set(A.CLASS_MAPS["research"].keys()) == set(research_contract.STATUSES) remains exact.
 _PROMPT_PIPELINE_MAP: Dict[str, str] = {
@@ -364,10 +364,10 @@ _PROMPT_PIPELINE_MAP: Dict[str, str] = {
 # redundant with the backlog tier and its scan stamped `.aw/state/` on read. The one reminder it held
 # (setup-repo) is now the derived `.aw/setup-repo-needed.md` marker, not an attention tree.
 
-# Backlog (attention-visible backlog tier; spec 20260813-ngidsa-01). open -> ready (committed,
+# Backlog (attention-visible backlog tier; spec 20260813-85bef-zey38-01). open -> ready (committed,
 # actionable), blocked -> blocked (committed but gated; carries a typed Gate-Kind/Gate-Ref),
 # parked -> parked (uncommitted "maybe"; auto-hidden from the default board), done -> done.
-# bklgrad Order 01 (v58bvy) E-02: graduated -> ACTIVE. The item's design was handed off to a
+# bklgrad Order 01 (34fux-siv85) E-02: graduated -> ACTIVE. The item's design was handed off to a
 # plan/spec and implementation work explicitly exists, which is exactly this contract's definition of
 # `active` ("work is EXPLICITLY in progress (a native state says so); never inferred"). It is NOT
 # `ready` (no action is owed on the ITEM; the action lives on its linked plans), NOT `done` (nothing is
@@ -390,7 +390,7 @@ _RELEASES_MAP: Dict[str, str] = {
     "shipped": DONE,
 }
 
-# Prompts (staging tree; plan `dx0u4s`): pending -> ready, executed -> done,
+# Prompts (staging tree; plan `68cub-siw37`): pending -> ready, executed -> done,
 # superseded -> parked, not-executed -> parked, reusable -> parked (OQ-01).
 _PROMPTS_MAP: Dict[str, str] = {
     "pending": READY,
@@ -400,12 +400,12 @@ _PROMPTS_MAP: Dict[str, str] = {
     "reusable": PARKED,
 }
 
-# lanestrand-01 (`pr5b0t`) E-03: LANES, the one attention-visible thing that is NOT A FILE.
+# lanestrand-01 (`28har-haj56`) E-03: LANES, the one attention-visible thing that is NOT A FILE.
 #
 # THE TREE IS SYNTHETIC AND HAS NO `TreePolicy` ENTRY, DELIBERATELY. Every other fragment here keys a
 # tracked directory that `iter_scan_files` walks; a lane exists only as a git branch plus a run-record
 # field, so no scanned FILE may ever classify as `lanes` and adding it to `TREE_POLICY` would invite a
-# `SCAN_ROOTS` growth over `.aw/worktrees`, which `nuanaw` ask 4 and `xtklpd`'s measured ruling both
+# `SCAN_ROOTS` growth over `.aw/worktrees`, which `13woc-sub95` ask 4 and `21xig-cog77`'s measured ruling both
 # forbid (a filesystem-derived verdict rewrites history). The fragment lives HERE anyway, rather than
 # as a parallel lookup in `attention.py`, so a lane state nobody mapped raises `UnknownNativeStatus`
 # through the SAME `class_of` every other tree uses: a new lane state is then LOUD instead of silently
@@ -416,7 +416,7 @@ _PROMPTS_MAP: Dict[str, str] = {
 # level because this module is deliberately dependency-light and must not pull the runner library into
 # every attention scan.
 #
-# THE MAPPING IS PER PREDICATE OUTCOME, NOT ONE BLANKET CLASS (plan `pr5b0t` OQ-01, resolved):
+# THE MAPPING IS PER PREDICATE OUTCOME, NOT ONE BLANKET CLASS (plan `28har-haj56` OQ-01, resolved):
 #
 #   STRANDED -> blocked  Work exists and has not reached the integration target. It cannot proceed
 #                        without a human act (merge it, or decide to drop it), which is what `blocked`
@@ -487,7 +487,7 @@ def class_of(tree: str, native_status: str) -> str:
 # --------------------------------------------------------------------------------------
 
 # A spec's status is a single front-matter bullet ``- Status: <bare-enum-token>`` with NO trailing
-# prose; its grammar lives in ``artifact_meta.spec_status_bullet`` (IPD ``csobg7``).
+# prose; its grammar lives in ``artifact_meta.spec_status_bullet`` (IPD ``49muh-rif51``).
 
 # Legal spec transitions (spec Section 7). Backward moves (e.g. reviewed -> to-review) are permitted and
 # recorded; ``implemented``/``superseded`` are terminal-forward. Keyed old -> set of allowed new.
@@ -521,7 +521,7 @@ SPEC_TRANSITIONS: Dict[str, FrozenSet[str]] = {
     "superseded": frozenset(("draft",)),  # corrective un-supersede only
 }
 
-# Legal backlog transitions (plan cc2m29 E-03).
+# Legal backlog transitions (plan 35fev-jow40 E-03).
 # Keyed old -> set of allowed new. Key set is validated against _LD.LIFECYCLE_SUBDIRS["backlog"].
 #
 # Edge justifications against measured repository practice (E-02 fence):
@@ -541,7 +541,7 @@ SPEC_TRANSITIONS: Dict[str, FrozenSet[str]] = {
 # - done -> {open, graduated}:
 #   Deliberate corrective reopening. `->open` is pinned by shipped test suite
 #   (tests/test_backlog_gate_follows_status.py, F-07) and required for release-gate
-#   re-defaulting; `->graduated` is measured in the live corpus (item x7wfyx, F-05)
+#   re-defaulting; `->graduated` is measured in the live corpus (item 16sar-ref44, F-05)
 #   when partial deliverables land and active plan handoff continues.
 #   The doc diagram in docs/artifact-lifecycles.md previously drew `done` as terminal,
 #   which is narrower than shipped behavior and would break existing tests.
@@ -569,7 +569,7 @@ assert set(BACKLOG_TRANSITIONS.keys()) == set(
 # --by-human attestation (a conscious speed bump recording attributed human approval; NOT anti-malicious crypto;
 # see APPROVAL_FLOOR). ``evidence`` means a resolvable implementation-evidence citation is required.
 #
-# ``review_record`` (revsweep ``5slbpi`` E-04, spec ``6m4kow`` R-11) is a THIRD requirement kind and a
+# ``review_record`` (revsweep ``27xuw-yag50`` E-04, spec ``52put-kuc22`` R-11) is a THIRD requirement kind and a
 # variety of ``evidence``: the citation is not passed on the command line but must EXIST in the reviews
 # tree as a conforming ``.review.md`` naming this artifact. It is enforced by the one shared predicate
 # ``review_findings.review_attestation_missing``, consulted by BOTH spec-setting surfaces (the forked
@@ -582,7 +582,7 @@ assert set(BACKLOG_TRANSITIONS.keys()) == set(
 #
 # HONEST LIMIT, and the reason this is the ``evidence`` kind rather than something stronger: presence,
 # type, and parseability of the record are enforced; that the review was COMPETENT is not, and cannot
-# be. See APPROVAL_FLOOR's identical caveat and spec ``25kzda`` Section 6.1. Do not describe this as a
+# be. See APPROVAL_FLOOR's identical caveat and spec ``76hik-sih74`` Section 6.1. Do not describe this as a
 # quality guarantee.
 TRANSITION_AUTHORITY: Dict[str, Dict[str, object]] = {
     "->reviewed": {
@@ -629,7 +629,7 @@ APPROVAL_FLOOR = (
     ".agents/plans/executed/ IPD path), not merely a well-formed string; aw specs enforces presence + "
     "format + resolvability, NOT semantic verification that the work truly happened. The "
     "to-review -> reviewed transition requires a CONFORMING REVIEW RECORD naming the spec as its "
-    "Subject-Id (revsweep 5slbpi); like the evidence citation it proves a review OCCURRED and was "
+    "Subject-Id (revsweep 27xuw-yag50); like the evidence citation it proves a review OCCURRED and was "
     "RECORDED, and it does NOT prove the review was competent."
 )
 
@@ -658,7 +658,7 @@ GATE_KINDS: FrozenSet[str] = frozenset(
 )
 
 # Gate fields are sibling front-matter bullets read through ``artifact_meta`` (``gate_kind``,
-# ``gate_ref``, ``gate_summary``; spec ``4sd62s`` C5), the one metadata reader.
+# ``gate_ref``, ``gate_summary``; spec ``45xew-rij49`` C5), the one metadata reader.
 
 # Output-safety (Section 8.8): descriptive fields are single-line, bounded, control-char-free.
 MAX_DESCRIPTIVE_LEN = 300
@@ -810,11 +810,11 @@ def refuse_unsafe_descriptive(
 # One dated record per touch: ``- YYYY-MM-DD <free single line>``. The DATE is the machine field.
 # The history block reader, the newest-record rule and the ``last_history_at`` derivation live in
 # ``artifact_meta`` (``history_records``, ``_newest_history_record``, ``_last_history_at``; IPD
-# ``csobg7``, spec ``4sd62s`` C5), the one metadata reader, as does the record grammar
+# ``49muh-rif51``, spec ``45xew-rij49`` C5), the one metadata reader, as does the record grammar
 # (``artifact_meta.is_history_record``, ``artifact_meta.history_record_date``).
 
 
-# The ONE definition of "is this actor writable into a history line" (plan fn2l1u E-01).
+# The ONE definition of "is this actor writable into a history line" (plan 58vog-kom81 E-01).
 #
 # WHY IT LIVES HERE, since the placement was the one real constraint on this refactor. The check was
 # born inside `ipd_lifecycle.retire_orchestrator`, but `status_set.apply_status_change` is the SINGLE
@@ -824,7 +824,7 @@ def refuse_unsafe_descriptive(
 # contract, so every caller can reach it and no cycle is possible.
 #
 # WHY THE REFUSAL SURVIVES THE READER WIDENING, which is the question a later reader will ask. Plan
-# fn2l1u E-03/E-08 made the three readers TOLERANT of a parenthesized actor (lazy captures), so this
+# 58vog-kom81 E-03/E-08 made the three readers TOLERANT of a parenthesized actor (lazy captures), so this
 # guard is no longer propping up a parser limitation. It now enforces the CONVENTION: every writer in
 # the toolkit emits the parenthesis-free `key=value` shape (`oc_runipd.driver_actor`), one shape is
 # cheaper to read and grep than two, and a nested-paren actor is still ambiguous to a human skimming
@@ -842,7 +842,7 @@ def actor_refusal(actor: Optional[str]) -> Optional[str]:
 
     Pure and total. Two refusals, in this order: an EMPTY (or whitespace-only) actor, and an actor
     containing a parenthesis. Callers must invoke this BEFORE any mutation - that ordering is the
-    defect this helper exists to close (plan fn2l1u).
+    defect this helper exists to close (plan 58vog-kom81).
 
     The returned string is operator-facing documentation: it names the accepted shape rather than only
     rejecting the bad one, because the caller who tripped it needs to know what to type instead.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for hook refusals and combined-red suite fix-it turns (IPD w9nvq4).
+"""Tests for hook refusals and combined-red suite fix-it turns (IPD 12bej-zeq39).
 
 Validates E-01 through E-06 and V-01 through V-06:
 - E-01 / V-01: Hook refusal at finalize retryable, prompt with hook output, negative with DIAGNOSIS:.

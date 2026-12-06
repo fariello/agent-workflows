@@ -1,4 +1,4 @@
-"""Tests for the V-item demonstration reachability rule (IPD 9aprci, set vreach; IPD ua133b, set l07ohc).
+"""Tests for the V-item demonstration reachability rule (IPD 50pub-jev33, set vreach; IPD 33kes-yah81, set 46keh-gup64).
 
 Exemption from source-text-pin prohibition (GUIDING_PRINCIPLES P16):
 The two review-surface tests (test_single_file_plan_review_reachability_rule and
@@ -13,8 +13,8 @@ The scaffolded intro test (test_scaffolded_validation_intro_carries_reachability
 reads no files: it drives ipd_authoring.build_skeleton behaviorally and asserts on the
 returned document, which is an observable outcome requiring no P16 exemption.
 
-Non-applicability of pending plan 76ic0k guard:
-The pending author-time guard in plan 76ic0k does NOT flag this module: the guard
+Non-applicability of pending plan 27cuy-jam48 guard:
+The pending author-time guard in plan 27cuy-jam48 does NOT flag this module: the guard
 flags six attribute-call forms (inspect.getsource, inspect.getsourcelines,
 inspect.getsourcefile, ast.parse, ast.walk, ast.unparse) and deliberately does NOT
 flag read_text(), and its scope is a production-source read, which this module does

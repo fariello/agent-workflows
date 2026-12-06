@@ -33,7 +33,7 @@ from agent_workflows import selectors as _selectors
 PLANS_DIR = ".agents/plans"
 
 # The uniform artifact-type facets and the clustered grammar are defined ONCE in the naming
-# authority (IPD o6b8l3); re-exported here so this module's public API is unchanged.
+# authority (IPD 48foh-kop83); re-exported here so this module's public API is unchanged.
 ARTIFACT_TYPE_FACETS = _naming.ARTIFACT_TYPE_FACETS
 _FACET_ALT = _naming._FACET_ALT
 _CLUSTERED_RE = _naming._CLUSTERED_RE
@@ -117,7 +117,7 @@ class RenamePlan(NamedTuple):
     id6: str
     # The Order to write into the plan's front matter. None means "use the enumerate index" (the
     # historical set-assign behavior where the caller sequences a batch). `aw plans mv` passes the
-    # plan's PRESERVED order so a bare rename does not clobber `- Order:` to 0 (vf03z3).
+    # plan's PRESERVED order so a bare rename does not clobber `- Order:` to 0 (93naq-mos43).
     order: Optional[int] = None
 
 
@@ -147,7 +147,7 @@ class MutationDiagnostic(NamedTuple):
 class MutationResult(NamedTuple):
     """The exact set of paths a records-mutating backend touched, for the self-commit offer.
 
-    selfcommit child jgcm68 (E-03): group/rename backends (``plans_refs``, ``research_refs``,
+    selfcommit child 48puy-fir16 (E-03): group/rename backends (``plans_refs``, ``research_refs``,
     ``artifact_rename``) RETURN this instead of a bare int so the CALLER (the ``_run_noun_verb``
     group/rename dispatch, or the ``aw research set-assign``/``mv`` command branch) can place the
     ``git_commit_helper.offer_commit`` offer ONCE at the call site (PR-012: never inside a shared
@@ -185,7 +185,7 @@ def clustered_name(
 ) -> str:
     """Build a clustered name. When ``artifact_type`` is one of ``ARTIFACT_TYPE_FACETS`` the uniform
     ``<...>.<type>.md`` facet is appended; when None (or empty) the bare ``.md`` form is produced
-    (backward-compatible). Delegates to the single naming authority (IPD o6b8l3)."""
+    (backward-compatible). Delegates to the single naming authority (IPD 48foh-kop83)."""
 
     return _naming.build_clustered_name(
         date=date,
@@ -198,7 +198,7 @@ def clustered_name(
 
 
 def _slug_of(old_name: str, id6: str) -> str:
-    """Derive the true slug of a clustered plan name (IPD 5rzupk fix).
+    """Derive the true slug of a clustered plan name (IPD 47van-hiw90 fix).
 
     Parse the filename with the SAME permissive parser the correct generic rename path uses
     (``artifact_naming.parse_uniform_permissive`` -> ``_UNIFORM_RE``, read as ``m.group("slug")`` by
@@ -227,10 +227,10 @@ def _preserved_order(
 ) -> int:
     """The Order a plan ALREADY has: its front-matter ``- Order:``, else its filename's ``NN``, else 0.
 
-    e3hzyc: this is what a bare ``aw group plans ... --set X`` (no ``--order``) must write, so the
+    23tub-baq26: this is what a bare ``aw group plans ... --set X`` (no ``--order``) must write, so the
     verb stops renumbering every named plan from zero and parking a ``Kind: child`` in the ``00``
     slot the naming grammar reserves for an orchestrator. The tier order matches ``run_mv``'s
-    already-shipped fallback (vf03z3: "a bare rename must NOT clobber Order to 0"), which is
+    already-shipped fallback (93naq-mos43: "a bare rename must NOT clobber Order to 0"), which is
     deliberately left byte-unchanged here rather than refactored into a shared helper.
     """
 
@@ -258,11 +258,11 @@ def _preserved_date(
 ) -> str:
     """The date a plan ALREADY has: filename (clustered then legacy), else front matter, else 20260101.
 
-    949enf: resolve date from current filename before falling back to front matter.
+    26kec-mix28: resolve date from current filename before falling back to front matter.
     NOTE THE DELIBERATE TIER-ORDER ASYMMETRY WITH _preserved_order: _preserved_order
     reads FRONT MATTER FIRST and the filename second, while this helper reads the
     FILENAME FIRST. That is deliberate and is what run_mv's existing comment already
-    mandates for the date (vf03z3: 'a bare rename must NOT recompute the date'), and
+    mandates for the date (93naq-mos43: 'a bare rename must NOT recompute the date'), and
     it is what OQ-01 resolves: the front-matter date cannot be trusted ahead of the name
     here because its own failure mode is a FABRICATED CONSTANT ('20260101') rather than
     an absent value (and a malformed - Date: escapes lint without complaint), so
@@ -299,7 +299,7 @@ def _validate_plan_order(
 
     Consults `ipd_schema.validate_metadata` with the plan's Kind and resolved Order.
     Refuses when Kind is present and the resolved Order is forbidden by schema rules
-    (child Order must be an integer >= 1, orchestrator Order must be 0; see qhcojn, xvi55d).
+    (child Order must be an integer >= 1, orchestrator Order must be 0; see 28hes-wot14, 81deh-tet60).
     Silent when Kind is absent.
     """
     from agent_workflows import ipd_schema
@@ -336,7 +336,7 @@ def plan_set_assign(
     """Plan a Set (re)assignment for the given plans; with ``rename`` also plan clustering renames.
 
     ``start_order`` is the ``--order`` flag and its ABSENCE is now distinguishable from an explicit
-    zero (e3hzyc; the old ``int = 0`` default could not tell them apart):
+    zero (23tub-baq26; the old ``int = 0`` default could not tell them apart):
 
     * ``None`` (flag omitted) PRESERVES each plan's own Order, resolved per plan by
       ``_preserved_order``. This is what a bare regroup must do, and it applies to BOTH branches
@@ -345,7 +345,7 @@ def plan_set_assign(
       own filename contradicts.
     * an INTEGER (including 0) renumbers the named plans SEQUENTIALLY from it (``start_order + i``),
       which is the legitimate way an operator assembles a Set out of scattered plans.
-    * resolved Order validity (qhcojn, xvi55d): if a plan's resolved Order violates either half
+    * resolved Order validity (28hes-wot14, 81deh-tet60): if a plan's resolved Order violates either half
       of ``ipd_schema``'s kind-conditional rule (child Order must be >= 1, orchestrator Order must
       be 0), the mutation is refused (returns ``None, err``, exit 2) by consulting
       ``ipd_schema.validate_metadata`` unless ``allow_invalid_order=True``. Mirrors ``run_mv``.
@@ -360,7 +360,7 @@ def plan_set_assign(
 
         repo_root = resolve_verb_repo_root(str(plans_dir))
 
-    # IPD 87m438 E-04 / OQ-04: resolve each selector through selectors.resolve_for_mutation.
+    # IPD 53fuh-wus22 E-04 / OQ-04: resolve each selector through selectors.resolve_for_mutation.
     # An intentional multi-target (such as a setid) expands deterministically in sorted-path
     # order before enumeration, so sequential --order renumbers the whole expanded set.
     target_paths: List[Path] = []
@@ -436,7 +436,7 @@ def plan_set_assign(
 # --------------------------------------------------------------------------------------
 
 
-# The RefEdit record is defined ONCE in the unified reference library (IPD 3cmnfc); re-export it so
+# The RefEdit record is defined ONCE in the unified reference library (IPD 68fuf-sop72); re-export it so
 # this module's API (`RefEdit(file, kind, old, new, hits)`) is unchanged.
 RefEdit = _refs.RefEdit
 
@@ -452,7 +452,7 @@ def plan_reference_rewrites(
 ) -> List[RefEdit]:
     """Plan every FILENAME-derived citation rewrite for a PLAN ``name_map`` (old -> new).
 
-    IPD 3cmnfc E-04: delegates to the ONE unified reference matcher (``artifact_refs``): full name +
+    IPD 68fuf-sop72 E-04: delegates to the ONE unified reference matcher (``artifact_refs``): full name +
     whole stem (covers the range shorthand ``<stem>..NN``) + the legacy ``YYYYMMDD-HHMM-NN`` prefix
     stem, all map-driven and hyphen-boundaried, never touching a bare id6/setid. This also gives a
     CLUSTERED plan rename the whole-stem rewrite it previously lacked (the same fix research gets).
@@ -559,7 +559,7 @@ def apply_renames(
         if (name_map and update_refs)
         else ([], [])
     )
-    # IPD 69pxm5 E-03: never rewrite citations inside an in-flight plan (live begin receipt).
+    # IPD 18nit-muh29 E-03: never rewrite citations inside an in-flight plan (live begin receipt).
     ref_edits, _in_flight_notes = _refs.filter_in_flight_plan_edits(
         repo_root, ref_edits
     )
@@ -575,7 +575,7 @@ def apply_renames(
         targets: List[MutationTarget] = []
         for i, p in enumerate(plans):
             if p.old_path == p.new_path:
-                # e3hzyc: preview the Order that would ACTUALLY be written (the plan's own, when
+                # 23tub-baq26: preview the Order that would ACTUALLY be written (the plan's own, when
                 # `--order` was omitted), not the loop index, or a dry run reports a renumber the
                 # apply no longer performs.
                 shown = p.order if p.order is not None else i
@@ -638,7 +638,7 @@ def apply_renames(
     meta_records = Path(meta_ctx.logical_roots["records"])
     set_val = _set_value(_core.kebab(set_id), descriptive)
 
-    # IPD yqv6b7 E-03 / fnu6kw E-01: Pre-validate every plan in a first pass (both the - Order:
+    # IPD 29rez-mac77 E-03 / 30xob-jaj38 E-01: Pre-validate every plan in a first pass (both the - Order:
     # fail-safe and artifact_meta.append(..., dry_run=True)) before any write, git_mv, or
     # rename-ledger record is touched.
     prepared: List[Tuple[RenamePlan, str, List[dict]]] = []
@@ -807,7 +807,7 @@ def run_set_assign(
                 ),
             ),
         )
-    # setidlen x75obw E-06 (catalog I-17): the ONE shared setid-length guard, on the PLANS backend of
+    # setidlen 90noc-joc23 E-06 (catalog I-17): the ONE shared setid-length guard, on the PLANS backend of
     # `aw group` (`artifact_types` routes plans here, not to `artifact_rename.run_group_generic`, so
     # guarding only the generic engine would leave the plans tree unguarded). Judged on the KEBABED
     # token, which is what `plan_set_assign` writes.
@@ -839,11 +839,11 @@ def run_set_assign(
         if emit_human:
             print(msg)
         collected_notes.append(msg)
-    # e3hzyc: pass the flag THROUGH, including its absence. Collapsing None to 0 here was the
+    # 23tub-baq26: pass the flag THROUGH, including its absence. Collapsing None to 0 here was the
     # defect: it renumbered every named plan from zero, so a bare `aw group plans <child> --set X`
     # wrote `- Order: 0` onto a `Kind: child` (and, with --rename, moved it into the `00` filename
     # slot the grammar reserves for an orchestrator). `plan_set_assign` now reads None as "preserve
-    # each plan's own Order", the same guarantee `run_mv` has carried since vf03z3.
+    # each plan's own Order", the same guarantee `run_mv` has carried since 93naq-mos43.
     plans, err = plan_set_assign(
         plans_dir,
         ids,
@@ -942,7 +942,7 @@ def run_mv(
                 ),
             ),
         )
-    # IPD 87m438 E-03 / F-15 / OQ-05: rename mutates ONE file; a setid selecting several
+    # IPD 53fuh-wus22 E-03 / F-15 / OQ-05: rename mutates ONE file; a setid selecting several
     # refuses unless --force, rather than silently renaming an arbitrary member (paths[0]).
     if len(paths) > 1 and not force:
         cand = "\n  ".join(str(p) for p in paths)
@@ -1010,7 +1010,7 @@ def run_mv(
             _meta.read_text(text, record_type="ipd").legacy_raw_set
         )
     set_id = getattr(args, "set", None) or existing_terse or id6
-    # Preserve the plan's existing Order unless --order is explicitly given (vf03z3: a bare rename
+    # Preserve the plan's existing Order unless --order is explicitly given (93naq-mos43: a bare rename
     # must NOT clobber Order to 0). Prefer the front-matter Order; fall back to the current filename.
     order = getattr(args, "order", None)
     if order is None:
@@ -1031,7 +1031,7 @@ def run_mv(
                 ),
             ),
         )
-    # Validity refusal (qhcojn, xvi55d): refuse a resolved Order violating either half of
+    # Validity refusal (28hes-wot14, 81deh-tet60): refuse a resolved Order violating either half of
     # ipd_schema's kind-conditional rule (child must be >= 1, orchestrator must be 0)
     # unless --allow-invalid-order is passed, consulting ipd_schema.validate_metadata.
     # Mirrors plan_set_assign.
@@ -1059,8 +1059,8 @@ def run_mv(
                     ),
                 ),
             )
-    # Preserve the plan's existing date (vf03z3: a bare rename must NOT recompute the date;
-    # 949enf: consult clustered name, then legacy name, then front-matter fallback via _preserved_date).
+    # Preserve the plan's existing date (93naq-mos43: a bare rename must NOT recompute the date;
+    # 26kec-mix28: consult clustered name, then legacy name, then front-matter fallback via _preserved_date).
     new_date = _preserved_date(src.name, text, state=st)
     slug = getattr(args, "slug", None)
     new_name = clustered_name(

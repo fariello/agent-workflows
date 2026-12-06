@@ -1,4 +1,4 @@
-"""Behavioral tests for the unified fix-it notice builder, prompt assembly, and rule deduplication (IPD mcbph5)."""
+"""Behavioral tests for the unified fix-it notice builder, prompt assembly, and rule deduplication (IPD 25meb-fun28)."""
 
 from __future__ import annotations
 

@@ -1,6 +1,6 @@
 """Unit tests for AW records storage backends, safety boundaries, and durability reporting (IPD 20260809-awlayout-03).
 
-Restored for backlog q86fxm from findings b1mx2w and source revision 19313eed^.
+Restored for backlog 22xem-raq70 from findings 73zom-mat56 and source revision 19313eed^.
 """
 
 from __future__ import annotations
@@ -230,7 +230,7 @@ class TestStorageBackendsAndDurability(unittest.TestCase):
 
 
 class CompanionAttachmentTests(unittest.TestCase):
-    """Execution and validation tests for Order 05 Companion Attachment and Durability (IPD 20260810-awphysical-05-1e9ggw)."""
+    """Execution and validation tests for Order 05 Companion Attachment and Durability (IPD 20260810-awphysical-05-30der-nuw11)."""
 
     def setUp(self):
         self.tmp_dir = Path(tempfile.mkdtemp())

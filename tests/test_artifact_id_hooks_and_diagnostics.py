@@ -1,6 +1,6 @@
 """Behavioral core tests for dual-format artifact ID support across rename/CLI readers, pre-commit hooks, doctor, and production checks.
 
-Covers spec ``2aqq1c`` R1, R4.1, R4.3, R5.1-R5.3, AC-1, and AC-2 across:
+Covers spec ``76yeh-wib20`` R1, R4.1, R4.3, R5.1-R5.3, AC-1, and AC-2 across:
 - ``agent_workflows.artifact_rename`` (``_bullet_id6``, ``_read_existing_id6``, ``_existing_type_id6s``),
 - ``agent_workflows.cli`` (``aw find`` positional/``--id``/collision/prompt readers, ``aw describe``, ``_artifact_core_id6``),
 - ``agent_workflows.hooks.executed_transition_gate`` (``_plan_id_of``, ``check``),

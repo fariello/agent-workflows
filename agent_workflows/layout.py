@@ -1,4 +1,4 @@
-"""Canonical, single-source workspace LAYOUT MODEL (spec `kw5y2s`, Set `wslayout` Order 01).
+"""Canonical, single-source workspace LAYOUT MODEL (spec `69pev-qin86`, Set `wslayout` Order 01).
 
 This module is the one place that answers "what logical roots, record classes, state classes and
 traversal exclusions does an AW workspace have?", and it emits that answer as deterministic JSON
@@ -117,9 +117,9 @@ TRAVERSAL_EXCLUSIONS: Tuple[str, ...] = (
     "tmp",
 )
 
-# Non-record markdown filenames skipped by record walkers (spec `4sd62s` 4.4, D-3).
+# Non-record markdown filenames skipped by record walkers (spec `45xew-rij49` 4.4, D-3).
 # Citation scans via `artifact_core.iter_scan_files` intentionally keep scanning `README.md`.
-# The INDEX and STATUS entries were removed by the metadata cutover (plan `g45vyv`): migration
+# The INDEX and STATUS entries were removed by the metadata cutover (plan `37fac-dib97`): migration
 # step 5 deletes those files, so no scan meets one.
 RECORD_SCAN_SKIP_NAMES = ("README.md",)
 

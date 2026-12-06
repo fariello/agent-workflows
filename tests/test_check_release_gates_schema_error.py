@@ -1,6 +1,6 @@
 """Behavioral tests verifying MetadataSchemaError propagation in check_release_gates.
 
-Covers IPD k40g6i / backlog j0ld00 / spec 4sd62s AC-11:
+Covers IPD 14kam-dun19 / backlog 31hak-woc41 / spec 45xew-rij49 AC-11:
 1. MetadataSchemaError raised by any of the four release-gate sub-checks propagates out of
    ``check_engine.check_release_gates`` instead of being swallowed.
 2. Ordinary non-schema RuntimeError exceptions raised by a sub-check are still swallowed

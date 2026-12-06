@@ -1,6 +1,6 @@
 """Tests verifying that every artifact history record is stamped with the UTC clock.
 
-Spec 4sd62s Section 4.2b ("One clock for each stored value") requires:
+Spec 45xew-rij49 Section 4.2b ("One clock for each stored value") requires:
 "Every writer, tool and human-facing helper alike, records UTC; local time is a
 RENDER-TIME concern only."
 
@@ -232,7 +232,7 @@ class HistoryDateClockTests(unittest.TestCase):
                     f"Under {zone}, backlog filename prefix {file_prefix} was not local in {local_compact}",
                 )
 
-                # Check created history record date is UTC per 4sd62s 4.2b
+                # Check created history record date is UTC per 45xew-rij49 4.2b
                 text = item_file.read_text(encoding="utf-8")
                 id6 = _meta.read_mirror_id6(text)
                 self.assertIsNotNone(id6, f"Missing mirror id in:\n{text}")
@@ -360,7 +360,7 @@ class HistoryDateClockTests(unittest.TestCase):
                     f"Under {zone}, specs filename prefix {file_prefix} was not local in {local_compact}",
                 )
 
-                # Check created history record date is UTC per 4sd62s 4.2b
+                # Check created history record date is UTC per 45xew-rij49 4.2b
                 text = spec_file.read_text(encoding="utf-8")
                 id6 = _meta.read_mirror_id6(text)
                 self.assertIsNotNone(id6, f"Missing mirror id in:\n{text}")
@@ -419,7 +419,7 @@ class HistoryDateClockTests(unittest.TestCase):
                     f"Under {zone}, release filename prefix {file_prefix} was not local in {local_compact}",
                 )
 
-                # Check created history record date is UTC per 4sd62s 4.2b
+                # Check created history record date is UTC per 45xew-rij49 4.2b
                 text = rel_file.read_text(encoding="utf-8")
                 id6 = _meta.read_mirror_id6(text)
                 self.assertIsNotNone(id6, f"Missing mirror id in:\n{text}")

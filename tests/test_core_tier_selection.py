@@ -298,7 +298,7 @@ def test_budget_exceeded_unparseable_load_fails(temp_project: Path) -> None:
 def _gate_env(lock_dir: Path | None = None, **overrides: str) -> dict[str, str]:
     # `run_full_suite` acquires a machine-wide test-suite slot. Point it at a private lock
     # directory so these tests never wait on slots held by the enclosing suite or peer drivers
-    # (backlog twz0tw: with every real slot busy the wait outlived the 240s hang guard).
+    # (backlog 27yid-wig47: with every real slot busy the wait outlived the 240s hang guard).
     if lock_dir is None:
         lock_dir = Path(tempfile.mkdtemp(prefix="aw-gate-suite-locks-"))
     env = _clean_env(
@@ -318,7 +318,7 @@ def _gate_env(lock_dir: Path | None = None, **overrides: str) -> dict[str, str]:
 def test_gate_suite_passes_an_all_green_over_budget_tree(
     temp_project: Path, via_run_id: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """backlog ytz6z4: the runner's gate suite must not turn a load-dependent wall-time overrun into red.
+    """backlog 46yuz-xit14: the runner's gate suite must not turn a load-dependent wall-time overrun into red.
 
     Both launch paths of `run_full_suite` are driven (the plain subprocess path and the run-evidence
     capture path a runner uses), against a project whose only test passes but blows the core budget.

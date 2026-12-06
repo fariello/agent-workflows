@@ -1,4 +1,4 @@
-"""Behavioral tests guarding the not-applicable release readiness state (4bw2u5).
+"""Behavioral tests guarding the not-applicable release readiness state (40zim-wub91).
 
 Tests model invariants, aggregation, rendering, individual producer contrast pairs,
 never-not-applicable gates, managed-style tree reports, and CLI output modes.

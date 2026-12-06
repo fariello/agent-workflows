@@ -1,6 +1,6 @@
 """Behavioral tests for RETIRE_REFUSED to ORCH_REASON translation and unrecognized-reason fallback.
 
-Guards two properties of the orchestrator refusal path (yuhl6o S-10, S-11):
+Guards two properties of the orchestrator refusal path (13gin-wec89 S-10, S-11):
 (a) runner_shared.decide_orchestrator_dispatch translates every RETIRE_REFUSED_* value produced
     by evaluate_set_retirement into an ORCH_REASON_* value that orchestrator_refusal_text maps,
     including the near-miss pair 'unfinished-children' versus 'children-unfinished'; and

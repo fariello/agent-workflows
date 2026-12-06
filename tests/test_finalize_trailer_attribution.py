@@ -1,4 +1,4 @@
-"""Behavioral tests for commit trailer attribution at finalize (Set trailread, 199u11).
+"""Behavioral tests for commit trailer attribution at finalize (Set trailread, 43yiy-kow46).
 
 Verifies:
 1. OWN TRAILER DEMANDS: a commit carrying AW-Item with the plan's id6 requires a scope-reason

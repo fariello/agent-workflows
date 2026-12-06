@@ -1,4 +1,4 @@
-"""Outcome tests for clean-target control state and isolated worktrees (IPD qk0ew6).
+"""Outcome tests for clean-target control state and isolated worktrees (IPD 62ses-suh21).
 
 Validates that:
 (a) E-02 path table from root and external lane under clean-delta (completely-clean-target

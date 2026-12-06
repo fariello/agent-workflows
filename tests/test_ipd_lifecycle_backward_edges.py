@@ -1,6 +1,6 @@
 """Behavioral tests for legal and illegal backward plan lifecycle edges.
 
-IPD pyuhnl (backedge-01):
+IPD 71hen-wuk40 (backedge-01):
   Case 1: Repro end to end through `cli.main`: `ipd set to-review` then `commit` exits 0.
   Case 2: `check_engine.check_type(repo, "plans")` yields no `check.lifecycle-transition-invalid`.
   Case 3: Direct `ipd_lifecycle.validate_transition("reviewed", "to-review").ok` is True.

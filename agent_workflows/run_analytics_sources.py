@@ -25,7 +25,7 @@ THREE SOURCES ARE FIXTURE-ONLY, AND SAYING SO IS PART OF THE JOB.
   corpus validation and must not be reported as such.
 * ``ledger`` - ``ledger.jsonl`` was present in ZERO of 135 runs.
 * ``telemetry`` - ``telemetry/`` was present in ZERO, which is EXPECTED: the Order that emits it
-  (``5f2h8i``) had not executed when the corpus was measured. Runs recorded after it will carry it.
+  (``94zat-fuk31``) had not executed when the corpus was measured. Runs recorded after it will carry it.
 
 THE REAL DRIFT SURFACE IS A STABLE CORE PLUS FOUR OPTIONAL KEYS, ALSO MEASURED. Six distinct
 ``state.json`` top-level key shapes existed across the corpus; fourteen keys appeared in ALL of them

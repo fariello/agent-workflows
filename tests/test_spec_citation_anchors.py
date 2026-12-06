@@ -1,4 +1,4 @@
-"""Tests for spec line-anchor citations detector and CLI (IPD mt54wr, backlog sbh1o1).
+"""Tests for spec line-anchor citations detector and CLI (IPD 47giw-gos49, backlog 40jig-vit57).
 
 Asserts OUTCOMES of the detector and the CLI on self-written fixtures, never code structure.
 P16 compliant: behavioral assertions only, no code-structure pinning, no live-tree census counts.

@@ -1,6 +1,6 @@
-"""Outcome tests for `aw migrate metadata --apply --include-paths` (spec 4sd62s 5.2 step 7).
+"""Outcome tests for `aw migrate metadata --apply --include-paths` (spec 45xew-rij49 5.2 step 7).
 
-IPD clors0 (E-19 / V-19). The one migration commit must be able to carry the cutover's code,
+IPD 82qaw-hav68 (E-19 / V-19). The one migration commit must be able to carry the cutover's code,
 test and documentation changes. The named extra paths are staged BEFORE the step-4a marker
 records `git write-tree`, so the installed hooks accept the commit through the marker; a path
 staged after the marker changes the tree and the hooks refuse it.

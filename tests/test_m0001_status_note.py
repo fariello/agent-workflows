@@ -1,6 +1,6 @@
-"""Behavioral tests for preserving legacy Status bullet remainders as Status-Note (IPD 4kxuec).
+"""Behavioral tests for preserving legacy Status bullet remainders as Status-Note (IPD 37qom-kiy51).
 
-Covers spec 4sd62s AC-10 (every legacy field value remains recoverable after m0001
+Covers spec 45xew-rij49 AC-10 (every legacy field value remains recoverable after m0001
 migration) and AC-40 (staged prompts remain upload-ready without injected body sections).
 Uses only self-contained tmp_path fixtures so tests pass on both pre-cutover schema-1
 and post-cutover schema-2 trees.
@@ -106,7 +106,7 @@ def test_split_legacy_status_handles_empty_bare_and_multiline_annotations() -> N
 def test_annotated_multiline_status_preserved_as_status_note_and_verified(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Synthesized qhh6mb-shaped plan converts status to executed and preserves Status-Note."""
+    """Synthesized 71nat-juq34-shaped plan converts status to executed and preserves Status-Note."""
     repo = _init_repo(tmp_path, monkeypatch, name="annotated_status")
     rec = repo / ".aw" / "records"
     plan_dir = rec / "plans" / "executed"

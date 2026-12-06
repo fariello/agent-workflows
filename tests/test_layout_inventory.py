@@ -1,4 +1,4 @@
-"""Tests for layout inventory classification and preflight gate behavior (IPD vv6y7e).
+"""Tests for layout inventory classification and preflight gate behavior (IPD 29ser-xod36).
 
 Validates that:
 (1) the three single-trigger shapes (.agents/skills, .aw/.gitignore, .aw/setup-repo-needed.md)

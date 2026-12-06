@@ -1,6 +1,6 @@
 """Behavioral contract tests for aw find --agent stream emission.
 
-IPD okiso1 (wdazvp):
+IPD 44juc-vuk51 (14pow-jix68):
 Make aw find --agent emit a real aw.agent/v1 record stream so --limit and --fields
 are honored, keeping --paths the byte-stable script surface.
 """
@@ -242,7 +242,7 @@ class TestFindAgentStream(unittest.TestCase):
 
     def test_08_agent_stream_zero_match_lone_summary(self):
         """E-01(8): A zero-match vocabulary query emits exactly one summary record with total: 0 at exit 0,
-        while a non-vocabulary zero-match selector is refused with exit 2 and cannot-run record (zyj8io).
+        while a non-vocabulary zero-match selector is refused with exit 2 and cannot-run record (35xon-haf92).
         """
         # 1. Non-vocabulary selector exits 2 with cannot-run record
         rc, out, _ = self.run_find(["plans", "zzzzzz", "--agent"])

@@ -1,7 +1,7 @@
 """Tests for the canonical IPD schema (Set ipd-structure, Order 01).
 
 Table-driven, stdlib unittest, zero dependencies. Verifies the schema against the specification
-.agents/docs/specs/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md and against the LIVE
+.agents/docs/specs/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md and against the LIVE
 templates (for the heading orders).
 
 WHY THIS FILE IS MOSTLY TABLES. The subject is a SCHEMA, which is to say a collection of closed
@@ -321,7 +321,7 @@ class MetadataFieldVocabularyTests(unittest.TestCase):
             "Scope-Paths",
             "META_SCOPE_PATHS",
             False,
-            "recognized-but-OPTIONAL by explicit design (Order oorry1): putting it in META_REQUIRED "
+            "recognized-but-OPTIONAL by explicit design (Order 74set-jog30): putting it in META_REQUIRED "
             "would fail every existing pending plan at the always-on author check. Its "
             "mandatoriness is CONDITIONAL and lives in the checkpoint layer at the ready-to-execute "
             "gate, not here",
@@ -330,14 +330,14 @@ class MetadataFieldVocabularyTests(unittest.TestCase):
             "Item-Dependencies",
             "META_ITEM_DEPENDENCIES",
             False,
-            "recognized-but-OPTIONAL (Order g69y23): cross-IPD prerequisites, a DIFFERENT layer from "
+            "recognized-but-OPTIONAL (Order 90sut-kay64): cross-IPD prerequisites, a DIFFERENT layer from "
             "an E item's intra-plan `Depends on:`. Recognition here only stops IPD-M103",
         ),
         (
             "Blocks-Release",
             "META_BLOCKS_RELEASE",
             False,
-            "recognized-but-OPTIONAL (Order si3mmt): the release gate. Whether the target RESOLVES "
+            "recognized-but-OPTIONAL (Order 93kog-weq56): the release gate. Whether the target RESOLVES "
             "to a release record is an `aw check` concern, not a schema one, because this module is "
             "pure and may not read the repository",
         ),
@@ -345,7 +345,7 @@ class MetadataFieldVocabularyTests(unittest.TestCase):
             "From-Backlog",
             "META_FROM_BACKLOG",
             False,
-            "recognized-but-OPTIONAL (Order ku93tn): the backlog->plan graduation link the "
+            "recognized-but-OPTIONAL (Order 70jiq-dep36): the backlog->plan graduation link the "
             "close-legitimacy predicate consumes to confirm a blocking item's gate was handed off",
         ),
         (
@@ -360,7 +360,7 @@ class MetadataFieldVocabularyTests(unittest.TestCase):
             "Graduated-To",
             "META_GRADUATED_TO",
             False,
-            "recognized-but-OPTIONAL (setidhard Order bwgyum): the FORWARD half of the graduation "
+            "recognized-but-OPTIONAL (setidhard Order 39rez-moq17): the FORWARD half of the graduation "
             "link, and the only MULTI-VALUED field in this vocabulary (a source may graduate more "
             "than once, so the value is a comma-separated setid list). Its primary home is the "
             "SOURCE, not a plan; it is recognized here because the `aw check` scan that validates it "
@@ -370,7 +370,7 @@ class MetadataFieldVocabularyTests(unittest.TestCase):
             "Priority",
             "META_PRIORITY",
             False,
-            "recognized-but-OPTIONAL (Order 1b45el): the ENUM check lives in `aw check` because the "
+            "recognized-but-OPTIONAL (Order 11het-haw85): the ENUM check lives in `aw check` because the "
             "vocabulary is OWNED by `backlog.PRIORITIES` and must not be forked here",
         ),
         (
@@ -385,7 +385,7 @@ class MetadataFieldVocabularyTests(unittest.TestCase):
             "Readiness",
             "META_READINESS",
             False,
-            "recognized-but-OPTIONAL (Order 97df1z) and the one optional field whose VALUE enum is "
+            "recognized-but-OPTIONAL (Order 62haf-ser76) and the one optional field whose VALUE enum is "
             "checked in this module rather than in `aw check`, because `READINESS_VALUES` is defined "
             "here. ABSENCE IS THE CORRECT AUTHORING STATE: it is a review OUTPUT, and the consumer "
             "fails closed on absence rather than reading it as approval",
@@ -412,25 +412,25 @@ class MetadataFieldVocabularyTests(unittest.TestCase):
             "Coverage",
             "META_COVERAGE",
             False,
-            "OPTIONAL coverage record field (spec 25kzda 2.5e, IPD 8mabmu E-03); records orchestrator coverage verdict",
+            "OPTIONAL coverage record field (spec 76hik-sih74 2.5e, IPD 66zag-kat16 E-03); records orchestrator coverage verdict",
         ),
         (
             "Coverage-Fingerprint",
             "META_COVERAGE_FINGERPRINT",
             False,
-            "OPTIONAL coverage record field (spec 25kzda 2.5e, IPD 8mabmu E-03); records fingerprint of checked plan text",
+            "OPTIONAL coverage record field (spec 76hik-sih74 2.5e, IPD 66zag-kat16 E-03); records fingerprint of checked plan text",
         ),
         (
             "Coverage-Checked",
             "META_COVERAGE_CHECKED",
             False,
-            "OPTIONAL coverage record field (spec 25kzda 2.5e, IPD 8mabmu E-03); records date and model of check",
+            "OPTIONAL coverage record field (spec 76hik-sih74 2.5e, IPD 66zag-kat16 E-03); records date and model of check",
         ),
         (
             "Scope-Exceeded",
             "META_SCOPE_EXCEEDED",
             False,
-            "OPTIONAL reconciled out-of-scope metadata field (IPD psgyzw E-03); records reconciled paths at finalize",
+            "OPTIONAL reconciled out-of-scope metadata field (IPD 61jex-fod77 E-03); records reconciled paths at finalize",
         ),
         (
             "Attended",
@@ -442,13 +442,13 @@ class MetadataFieldVocabularyTests(unittest.TestCase):
             "Review-Depth",
             "META_REVIEW_DEPTH",
             False,
-            "OPTIONAL review depth (spec k3yx72 Section 7.2; Set revsteps, IPD gv3smb); written by review finalize",
+            "OPTIONAL review depth (spec 34var-nim29 Section 7.2; Set revsteps, IPD 34xuv-kep69); written by review finalize",
         ),
         (
             "Short-Description",
             "META_SHORT_DESCRIPTION",
             False,
-            "OPTIONAL short description (spec 4sd62s 4.2, IPD py2vu9); written by `aw ipd scaffold --summary` and `aw describe`",
+            "OPTIONAL short description (spec 45xew-rij49 4.2, IPD 74nuq-siq95); written by `aw ipd scaffold --summary` and `aw describe`",
         ),
     )
 
@@ -573,7 +573,7 @@ class MetadataValidationTests(unittest.TestCase):
             _meta(**{"Blocks-Release": "next"}),
             "pending",
             [],
-            "A POSITIVE ROW (Order si3mmt): the release gate must be declarable without a metadata "
+            "A POSITIVE ROW (Order 93kog-weq56): the release gate must be declarable without a metadata "
             "error, and whether `next` RESOLVES to a release record is an `aw check` concern because "
             "this module may not read the repository",
         ),
@@ -1981,7 +1981,7 @@ class ExecutionAndValidationStateTests(unittest.TestCase):
         )
 
     def test_unknown_value_messages_name_accepted_vocabularies(self):
-        """The unknown-value messages must name every member of the closed vocabulary (plan uh9jsk).
+        """The unknown-value messages must name every member of the closed vocabulary (plan 42def-ger72).
 
         Asserts content, not merely truthiness (which the `bogus` table rows cover),
         so dropping the enumeration or missing a newly added vocabulary member fails here.

@@ -1,6 +1,6 @@
 """The ONE file lock: mutual exclusion, non-re-entrancy, probe safety, and import portability.
 
-IPD `y6mfgo` E-04/E-05/E-07. Every test here exercises a property a refactor can break SILENTLY,
+IPD `22pik-raj19` E-04/E-05/E-07. Every test here exercises a property a refactor can break SILENTLY,
 which is why several of them use REAL SUBPROCESSES rather than mocks: the properties under test are
 OS behaviors (a kernel lock excludes another process; the kernel drops a lock when its holder dies),
 and a mock would assert our beliefs about the OS instead of the OS.
@@ -9,13 +9,13 @@ WHY A CROSS-PROCESS TEST IS MANDATORY AND A SAME-PROCESS ONE IS NOT SUFFICIENT: 
 primitive `msvcrt.locking` locks a BYTE RANGE from the current file position rather than the whole
 file, so a naive port lets two processes lock DISJOINT ranges of one file and BOTH believe they hold
 it. That is a silent mutual-exclusion failure, and it is the hazard that decided this code should use
-`filelock` rather than a hand-rolled abstraction (`y6mfgo` F3).
+`filelock` rather than a hand-rolled abstraction (`22pik-raj19` F3).
 
 WHY A SAME-PROCESS TEST IS ALSO MANDATORY AND THE CROSS-PROCESS ONE CANNOT REPLACE IT: `filelock` is
 RE-ENTRANT per lock object, via an internal counter, where `fcntl.flock` is not. The counter is
 process-local, so a cross-process test cannot see it at all. `runner_stop._sidecar_lock` DEPENDS on a
 same-process second acquire being REFUSED, because that refusal is what diverts a signal handler to
-its process-local slot instead of letting it re-enter a monotonic read-modify-write (`y6mfgo` F7).
+its process-local slot instead of letting it re-enter a monotonic read-modify-write (`22pik-raj19` F7).
 Neither test substitutes for the other; both are required.
 """
 
@@ -340,7 +340,7 @@ class BlockingRegistryCallerTests(unittest.TestCase):
                 self.assertIsNone(
                     waiter.poll(),
                     "the blocking acquire FAILED FAST instead of waiting: this is the "
-                    "semantic change `y6mfgo`'s Scope forbids",
+                    "semantic change `22pik-raj19`'s Scope forbids",
                 )
                 print(
                     "blocking waiter is still blocked while the holder holds the lock"

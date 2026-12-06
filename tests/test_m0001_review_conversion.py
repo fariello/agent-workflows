@@ -1,4 +1,4 @@
-"""Outcome tests for m0001 review events and research/walkthrough/roadmap/review conversion (IPD hpedmn).
+"""Outcome tests for m0001 review events and research/walkthrough/roadmap/review conversion (IPD 18min-pog89).
 
 Covers E-01..E-03 / V-01..V-03: AC-32 case 1 with review events, AC-29 case 1,
 AC-14 migration form (K4 bindings for own-id6 and multi-file subjects), AC-14a
@@ -222,7 +222,7 @@ def test_clock_ac19_research_filename_date_vs_created_day(
     (rec / "research" / "reference" / "202609").mkdir(parents=True)
     (rec / "walkthroughs").mkdir(parents=True)
 
-    # Set date 2026-09-03 differs from report creation day 2026-09-23 (4.2b cxe3dw case).
+    # Set date 2026-09-03 differs from report creation day 2026-09-23 (4.2b 10vuh-zay45 case).
     r_path = (
         rec
         / "research"
@@ -299,8 +299,8 @@ def test_fields_research_yaml_and_nonleading_prompt_preserved(
         "consumed-by: [sp0001]\n"
         "---\n\n"
         "# Reconciliation Report\n\n"
-        "- Prompt: y6vfto\n"
-        "- Reports: r7rfdi, xd85vw\n"
+        "- Prompt: 27muz-kon50\n"
+        "- Reports: 12fif-hem33, 70xaj-yiq11\n"
         "- Reconciler: opencode\n"
         "- Repository: agent-workflows\n"
         "- Component: runner\n"
@@ -376,8 +376,8 @@ def test_fields_research_yaml_and_nonleading_prompt_preserved(
     body1 = r_report.read_text(encoding="utf-8")
     assert "## Summary\n\nSynthesis summary moved to body.\n" in body1
     for kept_bullet in (
-        "- Prompt: y6vfto",
-        "- Reports: r7rfdi, xd85vw",
+        "- Prompt: 27muz-kon50",
+        "- Reports: 12fif-hem33, 70xaj-yiq11",
         "- Reconciler: opencode",
         "- Repository: agent-workflows",
         "- Component: runner",
@@ -533,19 +533,21 @@ def test_fields_review_events_and_k6_destinations(
     (rec / "plans" / "executed").mkdir(parents=True)
     (rec / "reviews").mkdir(parents=True)
 
-    (rec / "plans" / "executed" / "20260916-lanectn-07-4fodkt-plan.ipd.md").write_text(
-        "# Plan 4fodkt\n\n"
-        "- Id: 4fodkt\n"
+    (
+        rec / "plans" / "executed" / "20260916-lanectn-07-21ren-wif52-plan.ipd.md"
+    ).write_text(
+        "# Plan 21ren-wif52\n\n"
+        "- Id: 21ren-wif52\n"
         "- Status: executed\n"
         "- Set: lanectn\n"
         "- Order: 7\n"
         "- Readiness: go-pending-approval\n",
         encoding="utf-8",
     )
-    rev_path = rec / "reviews" / "20260916-lanectn-07-4fodkt-plan.review.md"
+    rev_path = rec / "reviews" / "20260916-lanectn-07-21ren-wif52-plan.review.md"
     rev_path.write_text(
-        "# Review findings: plan 4fodkt\n\n"
-        "- Subject-Id: 4fodkt\n"
+        "# Review findings: plan 21ren-wif52\n\n"
+        "- Subject-Id: 21ren-wif52\n"
         "- Subject-Type: ipd\n"
         "- Reviewed-At: 2026-09-16\n"
         "- Reviewer: opencode/opus\n"
@@ -567,9 +569,9 @@ def test_fields_review_events_and_k6_destinations(
         record_types=("ipd",),
         include_reviews=True,
     )
-    ev = _read_jsonl(rec / "meta" / "4fodkt.jsonl")
+    ev = _read_jsonl(rec / "meta" / "21ren-wif52.jsonl")
     st, _, _, proj = artifact_meta.replay(
-        "4fodkt", "ipd", ev, records_root=rec, migration_import=True
+        "21ren-wif52", "ipd", ev, records_root=rec, migration_import=True
     )
     # Migrated review event does not overwrite the plan's checkpoint readiness.
     assert st.fields["readiness"] == "go-pending-approval"
@@ -582,7 +584,7 @@ def test_fields_review_events_and_k6_destinations(
 
     rev_text = rev_path.read_text(encoding="utf-8")
     assert artifact_meta.parse_review_mirror(rev_text) == {
-        "subject": "4fodkt",
+        "subject": "21ren-wif52",
         "subject_type": "ipd",
     }
     for sec in (
@@ -605,21 +607,21 @@ def test_review_event_k4_bindings_own_id6_and_multi_file_subject(
     (rec / "plans" / "executed").mkdir(parents=True)
     (rec / "reviews").mkdir(parents=True)
 
-    # Subject 1: spec 18hh1u with 2 own-id6 specflow refinement review files.
+    # Subject 1: spec 60tad-deg11 with 2 own-id6 specflow refinement review files.
     (
-        rec / "specs" / "draft" / "20261024-specflow-01-18hh1u-synthesis.spec.md"
+        rec / "specs" / "draft" / "20261024-specflow-01-60tad-deg11-synthesis.spec.md"
     ).write_text(
-        "# Specflow\n\n- Id: 18hh1u\n- Status: draft\n- Set: specflow\n",
+        "# Specflow\n\n- Id: 60tad-deg11\n- Status: draft\n- Set: specflow\n",
         encoding="utf-8",
     )
     sf1 = (
         rec
         / "reviews"
-        / "20261024-specflow-04-vprs7o-spec-refinement.agy.gemini38flashhigh.review.md"
+        / "20261024-specflow-04-94mud-rif85-spec-refinement.agy.gemini38flashhigh.review.md"
     )
     sf1.write_text(
         "# Refinement 1\n\n"
-        "- Subject-Id: 18hh1u\n"
+        "- Subject-Id: 60tad-deg11\n"
         "- Subject-Type: spec\n"
         "- Reviewed-At: 2026-10-24\n"
         "- Reviewer: agy/gemini38flashhigh\n"
@@ -630,11 +632,11 @@ def test_review_event_k4_bindings_own_id6_and_multi_file_subject(
     sf2 = (
         rec
         / "reviews"
-        / "20261024-specflow-07-v5fjwb-spec-refinement.agy.gemini38flashhigh.review.md"
+        / "20261024-specflow-07-85miq-mek87-spec-refinement.agy.gemini38flashhigh.review.md"
     )
     sf2.write_text(
         "# Refinement 2\n\n"
-        "- Subject-Id: 18hh1u\n"
+        "- Subject-Id: 60tad-deg11\n"
         "- Subject-Type: spec\n"
         "- Reviewed-At: 2026-10-24\n"
         "- Reviewer: agy/gemini38flashhigh\n"
@@ -643,15 +645,17 @@ def test_review_event_k4_bindings_own_id6_and_multi_file_subject(
         encoding="utf-8",
     )
 
-    # Subject 2: plan rtvdak with 2 gate review files sharing the subject's id6.
-    (rec / "plans" / "executed" / "20260930-reqids-02-rtvdak-parser.ipd.md").write_text(
-        "# Parser\n\n- Id: rtvdak\n- Status: executed\n- Set: reqids\n",
+    # Subject 2: plan 49cod-cab33 with 2 gate review files sharing the subject's id6.
+    (
+        rec / "plans" / "executed" / "20260930-reqids-02-49cod-cab33-parser.ipd.md"
+    ).write_text(
+        "# Parser\n\n- Id: 49cod-cab33\n- Status: executed\n- Set: reqids\n",
         encoding="utf-8",
     )
-    pair1 = rec / "reviews" / "20260930-reqids-02-rtvdak-parser-old.review.md"
+    pair1 = rec / "reviews" / "20260930-reqids-02-49cod-cab33-parser-old.review.md"
     pair1.write_text(
         "# Pair 1\n\n"
-        "- Subject-Id: rtvdak\n"
+        "- Subject-Id: 49cod-cab33\n"
         "- Subject-Type: ipd\n"
         "- Reviewed-At: 2026-10-01\n"
         "- Reviewer: opencode\n"
@@ -659,10 +663,10 @@ def test_review_event_k4_bindings_own_id6_and_multi_file_subject(
         "## Round 1\n\nFirst.\n",
         encoding="utf-8",
     )
-    pair2 = rec / "reviews" / "20261007-reqids-02-rtvdak-parser.review.md"
+    pair2 = rec / "reviews" / "20261007-reqids-02-49cod-cab33-parser.review.md"
     pair2.write_text(
         "# Pair 2\n\n"
-        "- Subject-Id: rtvdak\n"
+        "- Subject-Id: 49cod-cab33\n"
         "- Subject-Type: ipd\n"
         "- Reviewed-At: 2026-10-07\n"
         "- Reviewer: opencode\n"
@@ -679,33 +683,33 @@ def test_review_event_k4_bindings_own_id6_and_multi_file_subject(
     )
 
     # No separate logs for review files.
-    assert not (rec / "meta" / "vprs7o.jsonl").exists()
-    assert not (rec / "meta" / "v5fjwb.jsonl").exists()
+    assert not (rec / "meta" / "94mud-rif85.jsonl").exists()
+    assert not (rec / "meta" / "85miq-mek87.jsonl").exists()
 
-    ev_spec = _read_jsonl(rec / "meta" / "18hh1u.jsonl")
+    ev_spec = _read_jsonl(rec / "meta" / "60tad-deg11.jsonl")
     _, _, _, proj_spec = artifact_meta.replay(
-        "18hh1u", "spec", ev_spec, records_root=rec, migration_import=True
+        "60tad-deg11", "spec", ev_spec, records_root=rec, migration_import=True
     )
     assert [
         (r["round"], r["review_kind"], r["review_ref"]) for r in proj_spec["reviews"]
     ] == [
-        (1, "refinement", "vprs7o"),
-        (2, "refinement", "v5fjwb"),
+        (1, "refinement", "94mud-rif85"),
+        (2, "refinement", "85miq-mek87"),
     ]
     assert artifact_meta.parse_review_mirror(sf1.read_text(encoding="utf-8")) == {
-        "subject": "18hh1u",
+        "subject": "60tad-deg11",
         "subject_type": "spec",
-        "ref": "vprs7o",
+        "ref": "94mud-rif85",
     }
     assert artifact_meta.parse_review_mirror(sf2.read_text(encoding="utf-8")) == {
-        "subject": "18hh1u",
+        "subject": "60tad-deg11",
         "subject_type": "spec",
-        "ref": "v5fjwb",
+        "ref": "85miq-mek87",
     }
 
-    ev_plan = _read_jsonl(rec / "meta" / "rtvdak.jsonl")
+    ev_plan = _read_jsonl(rec / "meta" / "49cod-cab33.jsonl")
     _, _, _, proj_plan = artifact_meta.replay(
-        "rtvdak", "ipd", ev_plan, records_root=rec, migration_import=True
+        "49cod-cab33", "ipd", ev_plan, records_root=rec, migration_import=True
     )
     assert [
         (r["round"], r["review_kind"], r["review_ref"]) for r in proj_plan["reviews"]
@@ -714,12 +718,12 @@ def test_review_event_k4_bindings_own_id6_and_multi_file_subject(
         (1, "gate", "20261007-reqids-02"),
     ]
     assert artifact_meta.parse_review_mirror(pair1.read_text(encoding="utf-8")) == {
-        "subject": "rtvdak",
+        "subject": "49cod-cab33",
         "subject_type": "ipd",
         "ref": "20260930-reqids-02",
     }
     assert artifact_meta.parse_review_mirror(pair2.read_text(encoding="utf-8")) == {
-        "subject": "rtvdak",
+        "subject": "49cod-cab33",
         "subject_type": "ipd",
         "ref": "20261007-reqids-02",
     }
@@ -734,8 +738,11 @@ def test_review_event_ac14a_case5_off_vocabulary_verdicts(
     (rec / "specs" / "draft").mkdir(parents=True)
     (rec / "reviews").mkdir(parents=True)
 
-    (rec / "specs" / "draft" / "20261024-specflow-01-18hh1u-spec.spec.md").write_text(
-        "# Spec\n\n- Id: 18hh1u\n- Status: draft\n- Set: specflow\n", encoding="utf-8"
+    (
+        rec / "specs" / "draft" / "20261024-specflow-01-60tad-deg11-spec.spec.md"
+    ).write_text(
+        "# Spec\n\n- Id: 60tad-deg11\n- Status: draft\n- Set: specflow\n",
+        encoding="utf-8",
     )
 
     verdicts = [
@@ -751,7 +758,7 @@ def test_review_event_ac14a_case5_off_vocabulary_verdicts(
             / f"20261024-specflow-{idx:02d}-{own_id}-spec-refinement.review.md"
         ).write_text(
             f"# Refinement {idx}\n\n"
-            "- Subject-Id: 18hh1u\n"
+            "- Subject-Id: 60tad-deg11\n"
             "- Subject-Type: spec\n"
             "- Reviewed-At: 2026-10-24\n"
             "- Reviewer: agy\n"
@@ -766,9 +773,9 @@ def test_review_event_ac14a_case5_off_vocabulary_verdicts(
         repo_root=repo,
         record_types=m0001_convert.ALL_RECORD_TYPES,
     )
-    events = _read_jsonl(rec / "meta" / "18hh1u.jsonl")
+    events = _read_jsonl(rec / "meta" / "60tad-deg11.jsonl")
     _, _, _, proj = artifact_meta.replay(
-        "18hh1u", "spec", events, records_root=rec, migration_import=True
+        "60tad-deg11", "spec", events, records_root=rec, migration_import=True
     )
     recovered = {r["review_ref"]: r["legacy_verdict"] for r in proj["reviews"]}
     assert recovered == dict(verdicts)
@@ -857,7 +864,9 @@ def test_roadmap_disposition_one_key_frontmatter_and_sidecar_log(
     (rec / "roadmaps").mkdir(parents=True)
 
     rm_path = (
-        rec / "roadmaps" / "20260712-7ny1bg-01-7ny1bg-bounded-iteration.roadmap.md"
+        rec
+        / "roadmaps"
+        / "20260712-12fun-yit98-01-12fun-yit98-bounded-iteration.roadmap.md"
     )
     rm_path.write_text(
         "# Roadmap for Consideration\n\n"
@@ -876,35 +885,35 @@ def test_roadmap_disposition_one_key_frontmatter_and_sidecar_log(
             "observed_day": "2026-07-12",
             "position": 0,
             "ordering_confidence": "unknown",
-            "line": {"id6": "7ny1bg", "date": "2026-07-12", "action": "created"},
+            "line": {"id6": "12fun-yit98", "date": "2026-07-12", "action": "created"},
         }
     ]
     summary = m0001_convert.convert_records(
         repo,
         records_root=rec,
         repo_root=repo,
-        sidecar_events={"7ny1bg": sidecar_records},
+        sidecar_events={"12fun-yit98": sidecar_records},
         record_types=m0001_convert.ALL_RECORD_TYPES,
     )
     assert summary["by_type"]["roadmap"] == 1
 
-    events = _read_jsonl(rec / "meta" / "7ny1bg.jsonl")
+    events = _read_jsonl(rec / "meta" / "12fun-yit98.jsonl")
     assert [e["op"] for e in events] == ["checkpoint", "legacy"]
     assert all(e["op"] != "transition" for e in events)
     assert events[1]["source"] == "sidecar"
 
     st, _, _, _ = artifact_meta.replay(
-        "7ny1bg", "roadmap", events, records_root=rec, migration_import=True
+        "12fun-yit98", "roadmap", events, records_root=rec, migration_import=True
     )
     assert st.type == "roadmap"
     assert st.status is None
     assert st.filename_date == "2026-07-12"
 
     rm_text = rm_path.read_text(encoding="utf-8")
-    assert rm_text.splitlines()[:3] == ["---", "id: 7ny1bg", "---"]
+    assert rm_text.splitlines()[:3] == ["---", "id: 12fun-yit98", "---"]
     assert rm_text.splitlines()[3].startswith("<!-- aw-managed:")
     assert artifact_meta.parse_walkthrough_mirror(rm_text) == {
-        "id": "7ny1bg",
+        "id": "12fun-yit98",
         "status": None,
     }
     assert "- **Created:** 2026-07-12 14:26 America/New_York" in rm_text
@@ -1126,7 +1135,7 @@ def test_excluded_comms_data_readmes_and_templates_byte_identical(
 
 
 # --------------------------------------------------------------------------------------
-# IPD s4utmv: status-less research records, id-only mirrors, bidirectional drift & strictness
+# IPD 47wuc-bex33: status-less research records, id-only mirrors, bidirectional drift & strictness
 # --------------------------------------------------------------------------------------
 
 
@@ -1522,7 +1531,7 @@ def test_review_subject_path_bullet_preserved_without_unknown_field_refusal(
 def test_m4apfh_review_headers_dates_historical_ipds_and_dry_run_scratch_cleanup(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """m4apfh: AW review fields, timestamped/annotated dates, historical IPD bullets, and dry-run scratch cleanup."""
+    """15yon-qor74: AW review fields, timestamped/annotated dates, historical IPD bullets, and dry-run scratch cleanup."""
     repo = _init_repo(tmp_path, monkeypatch, name="m4apfh_full")
     rec = repo / ".aw" / "records"
     (rec / "plans" / "executed").mkdir(parents=True)
@@ -1592,7 +1601,7 @@ def test_m4apfh_review_headers_dates_historical_ipds_and_dry_run_scratch_cleanup
         capture_output=True,
     )
     subprocess.run(
-        ["git", "-C", str(repo), "commit", "-m", "seed m4apfh fixture"],
+        ["git", "-C", str(repo), "commit", "-m", "seed 15yon-qor74 fixture"],
         check=True,
         capture_output=True,
     )

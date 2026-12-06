@@ -71,7 +71,7 @@ styling must survive.
   which CONTRADICTED D42's own 256/16/none ladder and forced DECISIONS D133 to be written as an
   `aw attention`-only "exception" to a rule D42 had already superseded. D133's substance is now
   the general rule above and needs no exception. Corrected 2026-09-13 during the review of spec
-  `uonrjg`, which surfaced the contradiction.)
+  `40guz-bip54`, which surfaced the contradiction.)
 - **Motion, flashing, and redraw (Operable).** Spinners, rapid progress redraws, and
   `SGR 5` (blink) are hostile to some users (photosensitivity, vestibular, cognitive) and
   spam screen readers and log files. Keep animation to a TTY only, offer a quiet/plain

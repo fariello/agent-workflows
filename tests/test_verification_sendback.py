@@ -1,4 +1,4 @@
-"""Outcome tests for verification evidence refusals and remand (IPD t18l64).
+"""Outcome tests for verification evidence refusals and remand (IPD 35zak-muf43).
 
 Validates E-01 through E-05:
 1. Pure verification retry classification and decision (allowlist, BLOCKED excluded, budget bounds, idempotency).

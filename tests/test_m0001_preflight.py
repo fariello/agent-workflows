@@ -1,6 +1,6 @@
 """Outcome tests for m0001 step-1 preflight gates and migration journal lifecycle.
 
-IPD vxevph (E-02, E-03, E-05 / V-02, V-03, V-05). Spec 4sd62s Sections 5.1 and 5.2
+IPD 15cos-dig12 (E-02, E-03, E-05 / V-02, V-03, V-05). Spec 45xew-rij49 Sections 5.1 and 5.2
 step 0 and step 1, AC-22 case (1), AC-27 cases (1) to (4).
 """
 

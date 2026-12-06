@@ -1,5 +1,5 @@
 """The read-only `aw layout` verb and the workspace layout health rules (`wslayout` Order 05
-`30jug9`; spec `kw5y2s` Section 6.2).
+`97hag-wup16`; spec `69pev-qin86` Section 6.2).
 
 WHAT THIS FILE EXISTS TO PIN, since for each of these a naive assertion passes while the feature is
 broken in the way that actually matters:
@@ -23,8 +23,8 @@ broken in the way that actually matters:
    (a byte-level before/after snapshot of the whole workspace), not merely against the help text.
 
 4. THE UNION VOCABULARY DID NOT NARROW. `aw check reviews` and `aw check roadmaps` must BOTH be
-   accepted type nouns. HONEST PROVENANCE (DECISION 05-30jug9-D4): `reviews` was made an accepted
-   noun by Order 02 (`zvk796`, this plan's declared dependency), so this is a REGRESSION FENCE
+   accepted type nouns. HONEST PROVENANCE (DECISION 05-97hag-wup16-D4): `reviews` was made an accepted
+   noun by Order 02 (`26het-gif24`, this plan's declared dependency), so this is a REGRESSION FENCE
    inherited from that Order rather than behavior introduced here. The falsifiable content is
    unchanged either way - an edit that drops either type fails here.
 
@@ -33,7 +33,7 @@ NO THIRD-PARTY IMPORTS. Schema conformance is checked structurally with the stdl
 deps nor the `[test]` extra, so importing it would make this file skip or fail depending on the
 environment rather than on the code.
 
-Restored under backlog q86fxm, findings b1mx2w, from revision 19313eed^.
+Restored under backlog 22xem-raq70, findings 73zom-mat56, from revision 19313eed^.
 Nothing deliberately excluded (all tests restored).
 """
 
@@ -424,7 +424,7 @@ class SystemLayoutRuleRegistrationTests(unittest.TestCase):
             spec = CE.RULE_REGISTRY.get(rule)
             self.assertIsNotNone(spec, f"{rule} is not in RULE_REGISTRY")
             assert spec is not None  # narrow for type-checkers
-            # `warning` is DELIBERATE (DECISION 05-30jug9-D1): the remedy is mechanical
+            # `warning` is DELIBERATE (DECISION 05-97hag-wup16-D1): the remedy is mechanical
             # ("run an install") rather than a malformed human-authored record. It is still LOUD,
             # which the next test proves against `drift_exit_code` rather than by assumption.
             self.assertEqual(spec.severity, "warning", f"{rule} severity changed")
@@ -608,12 +608,12 @@ class SystemLayoutSurfaceWiringTests(_LayoutRepoCase):
 
 
 class UnionVocabularyCliFenceTests(unittest.TestCase):
-    """The Set added a type noun without removing one (plan PR-001; DECISION 05-30jug9-D4).
+    """The Set added a type noun without removing one (plan PR-001; DECISION 05-97hag-wup16-D4).
 
-    PROVENANCE, stated plainly: `reviews` became an accepted noun in Order 02 (`zvk796`), this
+    PROVENANCE, stated plainly: `reviews` became an accepted noun in Order 02 (`26het-gif24`), this
     plan's declared dependency, so these are REGRESSION FENCES inherited from that Order rather
     than behavior this plan introduced. The falsifiable content is identical either way: an edit
-    that drops either type fails here as well as in `wpu5zu`'s model test.
+    that drops either type fails here as well as in `83hon-gez78`'s model test.
     """
 
     def test_check_reviews_is_an_accepted_type_noun(self):

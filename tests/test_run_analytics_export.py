@@ -1,4 +1,4 @@
-"""Tests for sensitivity-tiered analytics export (runanalytics Order 09, ixis0c: E-02..E-05).
+"""Tests for sensitivity-tiered analytics export (runanalytics Order 09, 75yig-dek22: E-02..E-05).
 
 THE CENTRAL TESTS HERE ARE STRUCTURAL, NOT DETECTOR-DRIVEN, and that is the plan's root finding
 turned into assertions. A canary is asserted absent because the field allowlist never NAMED its
@@ -9,7 +9,7 @@ report cannot silently go stale.
 NO CANARY IS COMMITTED AS A LITERAL. The plan's gate forbids it, so every payload is assembled from
 fragments at runtime, the same way the detection engine builds its own patterns.
 
-Restored for backlog liybkg from findings b1mx2w and source revision 19313eed^; source-reading and
+Restored for backlog 64rar-peq71 from findings 73zom-mat56 and source revision 19313eed^; source-reading and
 CLI-surface tests were deliberately not restored.
 """
 

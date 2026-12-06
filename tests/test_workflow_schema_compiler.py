@@ -1,4 +1,4 @@
-"""Tests for the canonical workflow schema + compiler (awoptimize Order 01, nmwy3m).
+"""Tests for the canonical workflow schema + compiler (awoptimize Order 01, 25sus-nun38).
 
 Covers the E-07 acceptance: schema validation (positive + every named invalid invariant), package
 layout + semantic digest, strict loader (closure, traversal/symlink refusal, fail-closed, source

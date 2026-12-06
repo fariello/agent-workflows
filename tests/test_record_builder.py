@@ -1,4 +1,4 @@
-"""Behavioral tests for ``tests.record_builder.RecordBuilder`` (IPD ``ijpay0``)."""
+"""Behavioral tests for ``tests.record_builder.RecordBuilder`` (IPD ``11xep-nat18``)."""
 
 from __future__ import annotations
 
@@ -480,7 +480,7 @@ class RecordBuilderGoldenTests(unittest.TestCase):
 
 
 class RecordBuilderSwitchPointTests(unittest.TestCase):
-    """Single-switch-point proof (IPD ``59aiyh`` E-11 / V-11)."""
+    """Single-switch-point proof (IPD ``36koq-piq50`` E-11 / V-11)."""
 
     def test_switch_point_unknown_record_format_raises_for_every_method(self) -> None:
         with tempfile.TemporaryDirectory() as td:

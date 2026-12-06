@@ -1,4 +1,4 @@
-"""Self-tests for the benchmark corpus foundations (awoptimize Order 12, `1jfxvo`, E-01..E-05).
+"""Self-tests for the benchmark corpus foundations (awoptimize Order 12, `89faf-mir88`, E-01..E-05).
 
 Falsifiable, stdlib `unittest` only. Each test asserts DETECTION or REJECTION:
 
@@ -12,7 +12,7 @@ Falsifiable, stdlib `unittest` only. Each test asserts DETECTION or REJECTION:
   * E-04 / V-04: the protocol digest is frozen; a post-result change to any metric/threshold/retry/
                  exclusion/ground-truth is REJECTED without a new protocol version.
 
-Restored for backlog q86fxm from findings b1mx2w and source revision 19313eed^.
+Restored for backlog 22xem-raq70 from findings 73zom-mat56 and source revision 19313eed^.
 """
 
 from __future__ import annotations

@@ -1,6 +1,6 @@
 """Behavioral core tests for dual-format artifact ID support in run observability readers.
 
-Covers spec 2aqq1c (R1, R2.1, R4.3, R5.1-R5.3, AC-1, AC-2) for:
+Covers spec 76yeh-wib20 (R1, R2.1, R4.3, R5.1-R5.3, AC-1, AC-2) for:
 - agent_workflows.run_dashboard (collect_rows session filename parsing and _attach_redo_counts)
 - agent_workflows.run_viewer (extract_identity_parts short-stem parsing)
 - agent_workflows.run_analytics_telemetry (validate_event for ipd_id6 and set_id)

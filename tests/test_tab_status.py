@@ -270,7 +270,7 @@ def test_needs_attention_predicate_covers_failures_blocked_partial_and_questions
             {
                 "queue": [
                     {
-                        "id6": "9o83cr",
+                        "id6": "99vep-riv91",
                         "status": "running",
                         "needs_input": False,
                         "questions": [{"question_id": "Q1", "gates_verdict": True}],
@@ -308,7 +308,7 @@ def test_question_badge_only_appears_when_waiting_or_stopped() -> None:
     # 1. Start executing attempt 1
     ctrl.set_state(
         tab_status.STATE_EXECUTING,
-        run_state={"queue": [{"id6": "9o83cr", "status": "running"}]},
+        run_state={"queue": [{"id6": "99vep-riv91", "status": "running"}]},
     )
     assert tab_list[0]["name"] == "\u25b6\ufe0f oc1"
 
@@ -316,7 +316,7 @@ def test_question_badge_only_appears_when_waiting_or_stopped() -> None:
     parked_state = {
         "queue": [
             {
-                "id6": "9o83cr",
+                "id6": "99vep-riv91",
                 "status": "awaiting-human",
                 "needs_input": True,
                 "questions": [{"question_id": "Q1", "gates_verdict": True}],
@@ -385,7 +385,7 @@ def test_question_badge_only_appears_when_waiting_or_stopped() -> None:
     resumed_state = {
         "queue": [
             {
-                "id6": "9o83cr",
+                "id6": "99vep-riv91",
                 "status": "running",
                 "needs_input": False,
                 "questions": [

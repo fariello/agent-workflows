@@ -1,6 +1,6 @@
 """Tests for awhelparg Order 01: a bare `help` token is rewritten to `--help` (option values spared).
 
-Restored for backlog q86fxm (findings b1mx2w) from 19313eed^. All tests restored.
+Restored for backlog 22xem-raq70 (findings 73zom-mat56) from 19313eed^. All tests restored.
 """
 
 from __future__ import annotations

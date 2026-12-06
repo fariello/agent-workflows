@@ -6,10 +6,10 @@ This module guards the two-dialect selector readers in ``agent_workflows.selecto
   * ``_read_setid``
 
 It restates and pins the contracts established by two executed plans:
-  * IPD ``76w6mq``: region-bounding the identity, status, and set readers to
+  * IPD ``66vip-yit47``: region-bounding the identity, status, and set readers to
     ``metadata_region`` so quoted example front matter in record bodies is never
     mistaken for artifact declarations.
-  * IPD ``xo3244``: teaching the internal selector readers both front-matter dialects
+  * IPD ``67raw-bec34``: teaching the internal selector readers both front-matter dialects
     (bullet first, falling back to YAML front matter in leading ``---`` fences for
     research and roadmaps), with case-sensitive key lookups and YAML scalar normalization.
 

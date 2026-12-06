@@ -1,4 +1,4 @@
-"""Tests for gateparity wdyz5n: evidence predicate parity on positional aw specs set implemented.
+"""Tests for gateparity 75nej-yat30: evidence predicate parity on positional aw specs set implemented.
 
 Pins:
 - E-01 / E-04: implementing -> implemented evidence requirement fires on both spellings:
@@ -505,7 +505,7 @@ class SpecsEvidenceGateParityTests(unittest.TestCase):
         At review HEAD 9ccffaca3, `aw specs set <path> --status implemented` on an already-implemented spec
         already exits 1 with the evidence refusal because specs.run_set's `if auth.get("evidence"):` is not
         guarded by `old != new`. That is a pre-existing --status-spelling behavior this plan does not change
-        (the root-cause unification is carried by fcnz1r/m94eht). We assert the positional no-op succeeds
+        (the root-cause unification is carried by 88nen-jiq52/23rag-kut30). We assert the positional no-op succeeds
         and deliberately do not assert the --status no-op either way, so the test neither pins nor contradicts it.
         """
         with tempfile.TemporaryDirectory() as tmp:

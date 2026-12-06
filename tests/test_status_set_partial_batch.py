@@ -1,4 +1,4 @@
-"""Tests for partial status batch application across setters (IPD f42oxd, Set setbatch).
+"""Tests for partial status batch application across setters (IPD 19taq-qev72, Set setbatch).
 
 Covers:
 - SKIP branch via --skip-refused (partial batch application, exit 1).
@@ -244,7 +244,7 @@ def _setup_mixed_fixture(repo: Path) -> tuple[Path, Path, Path]:
 
 
 class TestStatusSetPartialBatch(unittest.TestCase):
-    """Test suite verifying partial status batch application across setters (IPD f42oxd)."""
+    """Test suite verifying partial status batch application across setters (IPD 19taq-qev72)."""
 
     def test_case_01_non_interactive_without_flag_refuses_byte_compare(self):
         """Case 1: non-interactive without flag refuses, writes nothing (byte-compare), exit 1."""

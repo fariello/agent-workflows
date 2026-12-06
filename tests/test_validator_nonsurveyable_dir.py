@@ -1,4 +1,4 @@
-"""Regression test suite for non-surveyable directory validator refusal (IPD dirsilent-02 jei45f).
+"""Regression test suite for non-surveyable directory validator refusal (IPD dirsilent-02 95hud-sox91).
 
 Pins that `aw specs check` and `aw backlog check` refuse at exit 2 when given
 a non-surveyable --dir (such as a subdirectory of a real project) or when run
@@ -317,7 +317,7 @@ class ValidatorNonsurveyableDirTests(unittest.TestCase):
         self.assertTrue(rec_sp["verified"])
         self.assertEqual(rec_sp["checked"], 1)
 
-        # Backlog check human (nonzero examined count reported, rolswj/akhwp7)
+        # Backlog check human (nonzero examined count reported, 70poz-fay53/80cuy-qiv10)
         proc_bl = self._run_cli("backlog", "check", "--dir", str(self.proj_root))
         self.assertEqual(proc_bl.returncode, 0)
         self.assertIn(

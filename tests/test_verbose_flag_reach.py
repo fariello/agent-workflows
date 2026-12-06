@@ -2,7 +2,7 @@
 
 """Tests for --verbose flag reach, acceptance, and end-to-end observable difference.
 
-IPD c4btis: Wire --verbose onto the shared output-mode parents so every agent-mode command
+IPD 91kug-toq73: Wire --verbose onto the shared output-mode parents so every agent-mode command
 accepts the documented verbosity flag.
 """
 

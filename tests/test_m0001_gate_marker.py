@@ -1,6 +1,6 @@
 """Outcome tests for m0001 step-4a terminal-commit marker, hook acceptance, and step-5 cleanup.
 
-IPD o19353 (E-01..E-04 / V-01..V-04). Spec 4sd62s Sections 5.2 steps 4a and 5.
+IPD 19bix-maw70 (E-01..E-04 / V-01..V-04). Spec 45xew-rij49 Sections 5.2 steps 4a and 5.
 """
 
 from __future__ import annotations

@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Tests for per-run question and answer inbox (spec 6kwd2e R9.1, R9.2, R4a.1, R5.4, R5.6, A11, A42).
+"""Tests for per-run question and answer inbox (spec 21bis-mex58 R9.1, R9.2, R4a.1, R5.4, R5.6, A11, A42).
 
 Validates:
 1. Schema round-trip: questions/<qid>.json written with schema aw.question/v1, captured artifact hash,

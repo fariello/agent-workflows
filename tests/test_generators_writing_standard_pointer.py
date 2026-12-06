@@ -1,4 +1,4 @@
-"""Tests asserting generated plans, specs, and backlog items name the writing standard (IPD yz4jdm)."""
+"""Tests asserting generated plans, specs, and backlog items name the writing standard (IPD 15xad-qos36)."""
 
 from __future__ import annotations
 

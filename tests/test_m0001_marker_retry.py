@@ -1,6 +1,6 @@
 """Behavioral tests for m0001 terminal commit marker refresh on non-record hook retry.
 
-IPD 9ho69g (E-01..E-03 / V-01..V-03). Spec 4sd62s Section 5.2 steps 4a and 7.
+IPD 96tex-xic75 (E-01..E-03 / V-01..V-03). Spec 45xew-rij49 Section 5.2 steps 4a and 7.
 """
 
 from __future__ import annotations
@@ -450,7 +450,7 @@ def test_is_path_outside_records_boundary_cases(tmp_path: Path) -> None:
             repo, rec, "link_dir/plans/plan.ipd.md", wt=wt
         )
 
-    # External companion records_root outside repo_path (spec 4sd62s 5.2a(3)) must not raise ValueError.
+    # External companion records_root outside repo_path (spec 45xew-rij49 5.2a(3)) must not raise ValueError.
     companion_rec = tmp_path / "companion_records"
     (companion_rec / "plans").mkdir(parents=True)
     (companion_rec / "plans" / "ext.ipd.md").write_text("# Ext\n", encoding="utf-8")

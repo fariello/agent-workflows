@@ -1,6 +1,6 @@
 """Evaluation metrics, efficiency (time/token based, never dollar), and uncertainty reporting.
 
-awoptimize Order 13 (`9ihhzr`) E-03.
+awoptimize Order 13 (`94xef-joc65`) E-03.
 
 This module computes the complete metric set for benchmark runs:
   1. Quality & Evidence:

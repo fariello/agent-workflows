@@ -1,4 +1,4 @@
-"""Core behavioral tests for post-cutover status_set, selectors, and runner commit log handling (IPD ztvubn)."""
+"""Core behavioral tests for post-cutover status_set, selectors, and runner commit log handling (IPD 92ged-kut40)."""
 
 from __future__ import annotations
 
@@ -83,7 +83,7 @@ def _status_paths(repo: Path) -> str:
 def test_backlog_set_done_clears_blocks_release_with_dash(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """E-02 (2zknl8): `--blocks-release -` unsets blocks_release so evaluate_blocking_close accepts done."""
+    """E-02 (48giq-nab31): `--blocks-release -` unsets blocks_release so evaluate_blocking_close accepts done."""
     aw_home = tmp_path / "aw_home"
     aw_home.mkdir()
     monkeypatch.setenv("AW_HOME", str(aw_home))
@@ -156,7 +156,7 @@ def test_backlog_set_done_clears_blocks_release_with_dash(
 def test_same_status_field_only_updates_append_and_report_changed_idempotently(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """E-02 (kj0neb): same-status field-only `aw ipd set` appends log and reports changed=True; no-ops stay unchanged."""
+    """E-02 (25kaj-yos87): same-status field-only `aw ipd set` appends log and reports changed=True; no-ops stay unchanged."""
     aw_home = tmp_path / "aw_home"
     aw_home.mkdir()
     monkeypatch.setenv("AW_HOME", str(aw_home))
@@ -296,7 +296,7 @@ def test_selectors_bare_repo_resolves_setid_without_creating_index_db(
     monkeypatch: pytest.MonkeyPatch,
     create_empty_aw_home_records: bool,
 ) -> None:
-    """E-03 (nwz9nd): bare unregistered repos resolve MATCH_SETID and read_set_membership without index.db."""
+    """E-03 (70jaq-dev23): bare unregistered repos resolve MATCH_SETID and read_set_membership without index.db."""
     aw_home = tmp_path / "aw_home"
     aw_home.mkdir()
     monkeypatch.setenv("AW_HOME", str(aw_home))
@@ -359,7 +359,7 @@ def test_selectors_bare_repo_resolves_setid_without_creating_index_db(
 def test_selectors_configured_home_repo_preserves_configured_records_root(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """E-03 (nwz9nd): configured `.aw/config/project.json` keeps resolving its configured records root."""
+    """E-03 (70jaq-dev23): configured `.aw/config/project.json` keeps resolving its configured records root."""
     aw_home = tmp_path / "aw_home"
     aw_home.mkdir()
     monkeypatch.setenv("AW_HOME", str(aw_home))
@@ -404,7 +404,7 @@ def test_selectors_configured_home_repo_preserves_configured_records_root(
 def test_production_commit_helpers_include_companion_meta_logs_and_reject_unrelated(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str
 ) -> None:
-    """E-03 (tjfc7p): production commit helpers commit companion meta logs and report unrelated files/logs out_of_scope."""
+    """E-03 (76mas-fup34): production commit helpers commit companion meta logs and report unrelated files/logs out_of_scope."""
     aw_home = tmp_path / "aw_home"
     aw_home.mkdir()
     monkeypatch.setenv("AW_HOME", str(aw_home))
@@ -464,7 +464,7 @@ def test_production_commit_helpers_include_companion_meta_logs_and_reject_unrela
         "sp5001" if kind == "spec" else "bk5001",
         {"bs5001", "cn5001"},
         host_label="agy",
-        run_id="run-test-tjfc7p",
+        run_id="run-test-76mas-fup34",
         continued_plan_ids={"cn5001"},
     )
 
@@ -494,7 +494,7 @@ def test_production_commit_helpers_include_companion_meta_logs_and_reject_unrela
         "sp5001" if kind == "spec" else "bk5001",
         {"bs5001", "cn5001", "nw5001"},
         host_label="agy",
-        run_id="run-test-tjfc7p",
+        run_id="run-test-76mas-fup34",
         continued_plan_ids={"cn5001"},
     )
     assert sha_del is None
@@ -505,7 +505,7 @@ def test_production_commit_helpers_include_companion_meta_logs_and_reject_unrela
 def test_spec_transition_commit_helper_includes_meta_log_and_excludes_state_and_unrelated(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """E-03 (tjfc7p): commit_spec_transition_output commits moved .spec.md + meta/<id6>.jsonl only."""
+    """E-03 (76mas-fup34): commit_spec_transition_output commits moved .spec.md + meta/<id6>.jsonl only."""
     aw_home = tmp_path / "aw_home"
     aw_home.mkdir()
     monkeypatch.setenv("AW_HOME", str(aw_home))
@@ -558,7 +558,7 @@ def test_spec_transition_commit_helper_includes_meta_log_and_excludes_state_and_
         repo,
         "sp6001",
         dest_path,
-        run_id="run-test-tjfc7p",
+        run_id="run-test-76mas-fup34",
         host_label="agy",
     )
 
@@ -580,7 +580,7 @@ def test_spec_transition_commit_helper_includes_meta_log_and_excludes_state_and_
 def test_backlog_transition_commit_helper_includes_meta_log_and_excludes_state_and_unrelated(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """E-03 (tjfc7p): commit_backlog_transition_output commits moved .backlog.md + meta/<id6>.jsonl only."""
+    """E-03 (76mas-fup34): commit_backlog_transition_output commits moved .backlog.md + meta/<id6>.jsonl only."""
     aw_home = tmp_path / "aw_home"
     aw_home.mkdir()
     monkeypatch.setenv("AW_HOME", str(aw_home))
@@ -636,7 +636,7 @@ def test_backlog_transition_commit_helper_includes_meta_log_and_excludes_state_a
         repo,
         "bk6001",
         status_label="graduated",
-        run_id="run-test-tjfc7p",
+        run_id="run-test-76mas-fup34",
         host_label="agy",
     )
 

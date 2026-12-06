@@ -1,8 +1,8 @@
-"""Behavioral tests for the plan-scoped live-holder predicate (lifegate urv602, E-06).
+"""Behavioral tests for the plan-scoped live-holder predicate (lifegate 79yoz-woh76, E-06).
 
 Exercises the plan-scoped holder predicate against real run directories and real locks under a
 temporary root, verifying all three verdicts (HELD, NOT HELD, UNDETERMINABLE) across all 12 arms
-mandated by IPD urv602 V-06.
+mandated by IPD 79yoz-woh76 V-06.
 """
 
 from __future__ import annotations
@@ -123,7 +123,7 @@ class PlanHolderPredicateTests(unittest.TestCase):
         self.assertEqual(res_after.verdict, runner_shared.PLAN_HOLDER_NOT_HELD)
 
     def test_05_queue_status_queued_reports_held(self) -> None:
-        """Arm (5): A queue entry whose status is merely queued reports HELD (dvonrn D2)."""
+        """Arm (5): A queue entry whose status is merely queued reports HELD (63faz-gir86 D2)."""
         run_dir = self._create_run_dir(
             "run-20261009T010000Z-100005", "urv005", "queued"
         )

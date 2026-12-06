@@ -1,6 +1,6 @@
 """Opt-in artifact ID issuance enablement preflight, apply, and pause flow.
 
-Implements spec 2aqq1c R6.1-R6.4 and AC-6:
+Implements spec 76yeh-wib20 R6.1-R6.4 and AC-6:
 - Preview-only by default with a deterministic state-bound ``--preview-token``.
 - Fail-closed prerequisite checks before enabling ``artifact_ids.issuance_mode = "id10"``.
 - Explicit ``--apply --preview-token <digest>`` guarded by ``artifact_core.artifact_allocation_lock``

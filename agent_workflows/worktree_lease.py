@@ -1,5 +1,5 @@
 """Per-lane git worktree + fresh-session allocation and per-path exclusive leases (execset Order 03,
-`m2wwns` E-02).
+`45veg-qep52` E-02).
 
 The concurrency ANALYZER (`orchestrate_isolation.analyze_concurrency_eligibility`) only decides
 whether lanes MAY run in parallel and CARRIES a caller-supplied `worktree_path`/`session_id`; it
@@ -40,7 +40,7 @@ from typing import Dict, List, NamedTuple, Optional, Sequence, Tuple
 # For clean-delta repositories, the root comes from worktrees_root(repo_root) under AW_HOME.
 WORKTREES_SUBDIR = ".aw/worktrees"
 
-# Where a lane's durable OWNER record lives in the in-repo layout (laneorphan-01 `zwnjp3` E-08). Inside
+# Where a lane's durable OWNER record lives in the in-repo layout (laneorphan-01 `72voq-qan62` E-08). Inside
 # the gitignored worktrees root, so it is never committed, but OUTSIDE any lane directory, so it survives
 # a `git worktree remove` and is still readable for a branch-only leftover. For clean-delta repositories,
 # derived via _owner_record_path from checkout_control_root.
@@ -48,7 +48,7 @@ OWNERS_SUBDIR = WORKTREES_SUBDIR + "/.owners"
 
 
 # The SUBJECT-LINE PREFIX of the preservation commit `snapshot_lane_dirty_work` writes (resumedupe
-# `txc9l1` E-02). It lives here, in the module that WRITES the message, because a constant defined
+# `66cav-sud16` E-02). It lives here, in the module that WRITES the message, because a constant defined
 # anywhere else would be a second spelling that can drift from the writer; the phrasing was already
 # hardcoded a second time as prompt prose in the drivers, and a classifier keying on a third copy
 # would have made four places to drift.
@@ -68,7 +68,7 @@ INTERRUPTED_SNAPSHOT_SUBJECT_PREFIX = "WIP INTERRUPTED SNAPSHOT (not finished wo
 def commit_subject_is_interrupted_snapshot(subject: str) -> bool:
     """True when ``subject`` is the SUBJECT LINE of a driver-written preservation snapshot.
 
-    The completeness signal a resumed turn needs (resumedupe `txc9l1`): a snapshot means a previous
+    The completeness signal a resumed turn needs (resumedupe `66cav-sud16`): a snapshot means a previous
     attempt's work was committed MID-EDIT to keep it from being lost, explicitly "NOT validated or
     reviewed work", so redoing it IS correct. A non-snapshot commit is finished work that should be
     verified and continued rather than re-executed.
@@ -133,8 +133,8 @@ def lane_id_from_branch(branch: str) -> Optional[str]:
     "reconstruct a name from an id6": it consumes a branch name that was RECORDED at allocation, so
     it designates the lane that actually exists rather than guessing one.
 
-    MEASURED HAZARD IT EXISTS TO CLOSE (resumedupe `txc9l1`): `WorktreeHandle.displaced_from` holds a
-    BRANCH name (`aw/lane/ntf6sx`), and passing it to `inspect_lane` as a lane id runs the sanitizer
+    MEASURED HAZARD IT EXISTS TO CLOSE (resumedupe `66cav-sud16`): `WorktreeHandle.displaced_from` holds a
+    BRANCH name (`aw/lane/81tiz-kob61`), and passing it to `inspect_lane` as a lane id runs the sanitizer
     over it again, yielding branch `aw/lane/aw_lane_ntf6sx`, which does not exist and classifies
     ABSENT. A caller would then silently conclude the lane holds nothing.
 
@@ -150,7 +150,7 @@ def lane_id_from_branch(branch: str) -> Optional[str]:
     return rest or None
 
 
-# ---- lane classification (laneorphan-01 `zwnjp3` E-01) -------------------------------------------
+# ---- lane classification (laneorphan-01 `72voq-qan62` E-01) -------------------------------------------
 #
 # Allocation, reclamation, and the liveness guard all need to know WHAT ACTUALLY EXISTS for a lane
 # before touching it. `inspect_lane` is the single non-mutating substrate for all three; none of them
@@ -199,7 +199,7 @@ class LaneState(NamedTuple):
     dirty: bool  # uncommitted changes in the lane worktree
     owner: Optional[dict]  # durable owner record (E-08), if readable
     owner_live: Optional[bool]  # True/False when determinable, None when unknown
-    # laneorph Order 01 (`65cuw0`) E-01: has this lane's work REACHED THE INTEGRATION TARGET?
+    # laneorph Order 01 (`97jan-wud58`) E-01: has this lane's work REACHED THE INTEGRATION TARGET?
     #
     # A SEPARATE QUESTION FROM `commits_ahead`, and the whole point of adding a field rather than
     # changing one. `commits_ahead` is measured against the lane's OWN creation base, so it stays
@@ -208,7 +208,7 @@ class LaneState(NamedTuple):
     # fresh execution) and is deliberately left alone. This field answers the RECOVERY question
     # instead: is the lane's content already safe in the target, so nothing is lost by reclaiming it?
     #
-    # DELEGATED, NEVER RE-DERIVED (spec `7ckptx` R6.1). It is `runner_shared.lane_work_has_landed`'s
+    # DELEGATED, NEVER RE-DERIVED (spec `50wuq-buw14` R6.1). It is `runner_shared.lane_work_has_landed`'s
     # answer, the repository's ONE `git merge-base --is-ancestor <branch> <target>` landing predicate,
     # reached by a function-local import because this module deliberately imports no other package
     # module at module level (see the header note above) and `runner_shared` imports THIS one.
@@ -234,7 +234,7 @@ class LaneState(NamedTuple):
         """Provably EMPTY or provably RECOVERED. NECESSARY BUT NOT SUFFICIENT for teardown.
 
         TWO WAYS A LANE HOLDS NOTHING WORTH KEEPING, and the second was missing until laneorph Order
-        01 (`65cuw0`) E-02:
+        01 (`97jan-wud58`) E-02:
 
           * PROVABLY EMPTY: no commits beyond its own base and a clean tree (`LANE_EMPTY`/`LANE_STALE`).
           * PROVABLY RECOVERED: `merged_into_target`, i.e. every commit it holds is already reachable
@@ -251,7 +251,7 @@ class LaneState(NamedTuple):
         source of `dirty`) is BLIND TO IGNORED FILES, and `git worktree remove` does NOT refuse for an
         ignored file (measured, git 2.43.0: plain porcelain empty, `--ignored=traditional` naming the
         file, removal WITHOUT `--force` exiting 0 and deleting it). So a caller must ALSO clear the
-        spec `7ckptx` R5.5 inventory gate, `lane_containment.teardown_lane_if_classified`, which sees
+        spec `50wuq-buw14` R5.5 inventory gate, `lane_containment.teardown_lane_if_classified`, which sees
         ignored content and an uncollected submission. That gate cannot live here: it needs the run
         directory and the item record, which this run-context-free reading has no way to obtain, and
         which this module is pinned never to take (see `inspect_lane`).
@@ -336,13 +336,13 @@ def _registered_worktrees(repo_root: Path) -> Dict[str, dict]:
 
 
 def lane_merged_into_target(repo_root: Path, branch: str) -> bool:
-    """Is `branch`'s work already reachable from the integration target? (laneorph `65cuw0` E-01.)
+    """Is `branch`'s work already reachable from the integration target? (laneorph `97jan-wud58` E-01.)
 
     DELEGATES to `runner_shared.lane_work_has_landed`, which is the repository's ONE landing predicate
     (`git merge-base --is-ancestor <branch> <target>`), so no second definition of "merged" exists
-    (spec `7ckptx` R6.1). The TARGET is that function's own `LANE_INTEGRATION_TARGET_FALLBACK`
+    (spec `50wuq-buw14` R6.1). The TARGET is that function's own `LANE_INTEGRATION_TARGET_FALLBACK`
     (`HEAD`), which is the honest default because the target is now checkout-anchored through the
-    git common dir (backlog `cjrjtu`), not because the caller is assumed to be in the main tree:
+    git common dir (backlog `99qor-tur53`), not because the caller is assumed to be in the main tree:
     both drivers merge a verified lane into whatever the shared checkout has checked out, so `HEAD`
     resolved against the checkout is the branch the merge would actually land on. A fork using
     `master` or `trunk` is therefore correct with no configuration, and hardcoding `"main"` would be
@@ -412,7 +412,7 @@ def inspect_lane(
     STILL RUN-CONTEXT-FREE, and it must stay that way (pinned by
     `tests/test_worktree_lease_stdlib_only.py`, which asserts importing this module pulls in
     no first-party modules beyond the package baseline). It takes no run directory and no item record, so
-    the spec `7ckptx` R5.5 RETENTION inventory cannot live here: measured, `inventory_lane` given
+    the spec `50wuq-buw14` R5.5 RETENTION inventory cannot live here: measured, `inventory_lane` given
     neither answers EVERY lane unclassifiable ("no run directory or item was supplied"), so consulting
     it from this reading would make even a provably empty lane non-reclaimable. Retention
     classification belongs where the run context is, at the driver call site.
@@ -527,7 +527,7 @@ def inspect_lane(
     else:
         state = LANE_FOREIGN
 
-    # laneorph `65cuw0` E-01: the RECOVERY reading, asked only for a lane whose BRANCH exists (the
+    # laneorph `97jan-wud58` E-01: the RECOVERY reading, asked only for a lane whose BRANCH exists (the
     # landing predicate has nothing to resolve otherwise, and would answer `None` anyway). Recorded
     # ALONGSIDE `commits_ahead`, which is untouched above and keeps its own meaning.
     merged_into_target = (
@@ -553,7 +553,7 @@ def inspect_lane(
 
 
 class LaneCandidate(NamedTuple):
-    """A candidate lane branch for a plan execution (fkmjoy `iqtt8d` E-02)."""
+    """A candidate lane branch for a plan execution (92nox-tiz73 `75vic-kot72` E-02)."""
 
     lane_id: str
     state: LaneState
@@ -574,14 +574,14 @@ def enumerate_lane_candidates(
     plan_id: str,
     receipt_base: str,
 ) -> List[LaneCandidate]:
-    """Enumerate and classify all candidate lane branches for ``plan_id`` (fkmjoy `iqtt8d` E-02).
+    """Enumerate and classify all candidate lane branches for ``plan_id`` (92nox-tiz73 `75vic-kot72` E-02).
 
     Answers which lane an execution for ``plan_id`` actually ran in, given the receipt base it was
     issued against. Discovers candidate branches from git refs rather than reconstructing a single
     name, grouping canonical and attempt-scoped branches by an anchored regex, and recovering each
     candidate's inspection lane id with :func:`lane_id_from_branch`.
 
-    SECOND INSTANCE OF RECONSTRUCT-A-BRANCH-NAME HAZARD (fkmjoy `iqtt8d` E-05):
+    SECOND INSTANCE OF RECONSTRUCT-A-BRANCH-NAME HAZARD (92nox-tiz73 `75vic-kot72` E-05):
     ``check_engine._plan_execution_tree`` was the second measured instance of the
     reconstruct-a-branch-name-from-an-id6 hazard that :func:`lane_id_from_branch` documents. Reconstructing
     ``aw/lane/<id6>`` missed attempt-scoped executions (e.g. ``aw/lane/<id6>_attempt2``), silently
@@ -673,7 +673,7 @@ def enumerate_lane_candidates(
 resolve_lane_candidates = enumerate_lane_candidates
 
 
-# ---- lane ownership / liveness (laneorphan-01 `zwnjp3` E-08) -------------------------------------
+# ---- lane ownership / liveness (laneorphan-01 `72voq-qan62` E-08) -------------------------------------
 #
 # Adoption must never hand a LIVE driver's worktree to a second driver. This is reachable today, not
 # hypothetically: the driver run lock is per-run-directory, so it does NOT serialize two concurrent
@@ -693,13 +693,13 @@ resolve_lane_candidates = enumerate_lane_candidates
 
 
 def _owner_record_path(repo_root: Path, lane_id: str) -> Path:
-    """The durable owner record path for ``lane_id``, anchored on the checkout (IPD tjags7).
+    """The durable owner record path for ``lane_id``, anchored on the checkout (IPD 99muh-toh58).
 
     Resolves against the checkout control root (the single authority `ipd_lifecycle.receipt_dir`
     uses) rather than composing from the caller's cwd or passed `repo_root`, so an invocation from
     inside a lane worktree reaches the SAME single store under the checkout's owner records directory
     (`<main>/.aw/worktrees/.owners/` for tracked repos, `<AW_HOME>/projects/<id>/worktrees/.owners/`
-    for clean-delta repos, IPD qk0ew6).
+    for clean-delta repos, IPD 62ses-suh21).
     For a main checkout or a non-git directory of a tracked repo, this is provably identical to composing from `repo_root`.
 
     THE IMPORT IS FUNCTION-LOCAL: this module imports no first-party package module at module level
@@ -723,7 +723,7 @@ def _owner_record_path(repo_root: Path, lane_id: str) -> Path:
 
 
 def worktrees_root(repo_root: Path | str) -> Path:
-    """Return the root directory for per-lane worktrees (IPD qk0ew6 E-04).
+    """Return the root directory for per-lane worktrees (IPD 62ses-suh21 E-04).
 
     When ipd_lifecycle.clean_delta_control_root(repo_root) is not None, returns
     <AW_HOME>/projects/<project_id>/worktrees (the parent of the owner records
@@ -749,7 +749,7 @@ def worktrees_root(repo_root: Path | str) -> Path:
 
 
 def _ensure_clean_delta_lane_ignore(lane_path: Path | str) -> None:
-    """Write <lane>/.aw/.gitignore containing '*' (create-if-absent, never overwrite; IPD qk0ew6 E-05).
+    """Write <lane>/.aw/.gitignore containing '*' (create-if-absent, never overwrite; IPD 62ses-suh21 E-05).
 
     In clean-delta repositories, no tracked .aw/.gitignore exists. Runner scratch inside the lane
     (<lane>/.aw/lane-scratch/, <lane>/.aw/state/...) would otherwise show up as untracked in
@@ -916,7 +916,7 @@ _OWNER_STORE_UNREACHABLE = "unreachable"
 
 
 def _classify_owner_record(repo_root: Path, lane_id: str) -> str:
-    """Classify the owner store status for ``lane_id`` (IPD tjags7 E-03).
+    """Classify the owner store status for ``lane_id`` (IPD 99muh-toh58 E-03).
 
     Returns:
       - ``_OWNER_STORE_PRESENT``: The owner record file exists on disk.
@@ -1029,7 +1029,7 @@ class WorktreeHandle(NamedTuple):
     path: Path  # absolute worktree path
     branch: str  # the branch created for (or adopted for) this lane's worktree
     base_commit: str
-    # laneorphan-01 (`zwnjp3`) E-03: which outcome actually occurred. Defaulted so existing
+    # laneorphan-01 (`72voq-qan62`) E-03: which outcome actually occurred. Defaulted so existing
     # positional construction and unpacking keep working.
     disposition: str = DISPOSITION_CREATED
     # When attempt-scoped, the lane this allocation was DISPLACED FROM (left untouched).
@@ -1116,7 +1116,7 @@ def allocate_worktree(
 ) -> WorktreeHandle:
     """Create a REAL git worktree for a write lane, on a per-lane branch off ``base_commit``.
 
-    IDEMPOTENT FOR THE SAME LANE IDENTITY (laneorphan-01 `zwnjp3` E-02): a run must never be
+    IDEMPOTENT FOR THE SAME LANE IDENTITY (laneorphan-01 `72voq-qan62` E-02): a run must never be
     permanently wedged by its OWN leftovers, so this tolerates lane debris instead of raising:
 
       * ABSENT      -> create, exactly as before (`disposition="created"`).
@@ -1293,7 +1293,7 @@ def snapshot_lane_dirty_work(
     item_id6: Optional[str] = None,
 ) -> Optional[str]:
     """COMMIT a preserved lane's UNCOMMITTED work to its own lane branch, marked as an interrupted
-    snapshot (laneorphan-01 `zwnjp3` E-09). Returns the snapshot commit sha, or None when the lane
+    snapshot (laneorphan-01 `72voq-qan62` E-09). Returns the snapshot commit sha, or None when the lane
     tree was already clean (no empty snapshot is ever made).
 
     Why this exists: `git worktree remove --force` destroys a lane's uncommitted files from git AND

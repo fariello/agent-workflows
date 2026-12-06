@@ -16,14 +16,14 @@ grammar by `aw migrate metadata` (or individually with `aw rename prompts <legac
 ## Metadata log and leading HTML comment mirror
 
 All `aw`-owned metadata and event history for a staged prompt live in its tracked, append-only JSONL
-event log at `.aw/records/meta/<id6>.jsonl` (spec `4sd62s` 4.1, OQ-25). Inspect metadata and history
+event log at `.aw/records/meta/<id6>.jsonl` (spec `45xew-rij49` 4.1, OQ-25). Inspect metadata and history
 with `aw show <id6>` and `aw show <id6> --history`, and update the one-line description with
 `aw describe <id6> --summary "<text>" --apply`. Never hand-edit `.aw/records/meta/<id6>.jsonl` or
 the leading comment mirror.
 
 To keep a staged prompt upload-ready with zero visible non-prompt lines, a `.prompt.md` file has NO
 `---` YAML front matter and NO `## Workflow history` section. Instead, it carries its `id` and
-`status` mirror plus pointer notice in a SINGLE leading HTML comment on line 1 (spec `4sd62s` 4.1,
+`status` mirror plus pointer notice in a SINGLE leading HTML comment on line 1 (spec `45xew-rij49` 4.1,
 OQ-25):
 
 ```text

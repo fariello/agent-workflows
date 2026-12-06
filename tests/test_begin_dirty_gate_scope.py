@@ -1,4 +1,4 @@
-"""`aw ipd begin` measures the baseline the turn will ACTUALLY execute against (lanetruth-02, z2isfg).
+"""`aw ipd begin` measures the baseline the turn will ACTUALLY execute against (lanetruth-02, 38pot-jir54).
 
 The in-scope-dirty gate exists so a plan's frozen base is unambiguous. For a NON-isolated turn the
 main working tree genuinely IS the execution tree, so its in-scope uncommitted state is real ambiguity
@@ -22,7 +22,7 @@ safety property rather than rescoped it. So this module pins, in one place, that
 Fixtures are built here (stdlib unittest, git-backed throwaway repos) rather than pointed at any live
 lane: the live lane set churns hourly, so a test naming one would rot.
 
-Restored under backlog i2g20d, findings wo21z5, from revision 19313eed^.
+Restored under backlog 19bex-baz31, findings 30kar-dus97, from revision 19313eed^.
 Excluded: test_driver_begin_accepts_the_isolated_declaration (it pinned a function signature; P16).
 """
 

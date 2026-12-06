@@ -1,4 +1,4 @@
-"""Tests for gatefollows vsgd48: Default release gate when a bug transitions into a live status.
+"""Tests for gatefollows 60yaf-moh51: Default release gate when a bug transitions into a live status.
 
 Covers:
 - E-03: Five routes into 'live and ungated', for BOTH spellings of `aw backlog set`:

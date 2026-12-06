@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Review pilot runner, scorer, and analyzer for spec k3yx72 / Set revsteps (IPD kk62qt).
+"""Review pilot runner, scorer, and analyzer for spec 34var-nim29 / Set revsteps (IPD 53kuj-pem47).
 
 Drives the 84 review cells, 252 judge runs, and statistical reporting per spec Section 13.
 """
@@ -474,7 +474,7 @@ def run_single_cell(
             "review",
             "--unattended",
             "--label",
-            "pilot-k3yx72",
+            "pilot-34var-nim29",
             "--model",
             cell.model,
             "--variant",
@@ -497,7 +497,7 @@ def run_single_cell(
             "review",
             "--unattended",
             "--label",
-            "pilot-k3yx72",
+            "pilot-34var-nim29",
             "--model",
             cell.model,
             "--effort",
@@ -574,7 +574,7 @@ def run_single_cell(
                     "--dir",
                     str(cell_dir),
                     "--filter",
-                    "label=pilot-k3yx72",
+                    "label=pilot-34var-nim29",
                     "--metric",
                     "cost",
                     "--stat",

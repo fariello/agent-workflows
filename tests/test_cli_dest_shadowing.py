@@ -15,7 +15,7 @@ What a failure DOES NOT mean (F-09's limit):
 This guard verifies that the subcommand routing key survives parsing. It does
 NOT assert that option flag values survive across nested subcommands (such as
 the runs family-flag loss where shared parent flags like --dir are overwritten
-by child subparser defaults, tracked separately in Order 02 / zwv1sa). Passing
+by child subparser defaults, tracked separately in Order 02 / 52dav-mon25). Passing
 this test does not imply all option flags retain their values.
 
 Design rationale and static rule trade (F-15):

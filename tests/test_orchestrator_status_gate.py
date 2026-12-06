@@ -1,4 +1,4 @@
-"""Tests for orchestrator status transition gate and backward plan moves (IPD 26m1nb).
+"""Tests for orchestrator status transition gate and backward plan moves (IPD 38tuz-foh82).
 
 Validates:
 E-01: Orchestrator readiness gate in run_set_command refusing unready orchestrators.

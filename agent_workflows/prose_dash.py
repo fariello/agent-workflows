@@ -1,4 +1,4 @@
-"""Prose em/en dash scanner (spec ecmw83 R-07).
+"""Prose em/en dash scanner (spec 26suj-qic41 R-07).
 
 Scans markdown text for em dash (U+2014) and en dash (U+2013) characters occurring
 in authored prose, excluding non-prose regions:

@@ -26,7 +26,7 @@ Read and create release records with the `releases` owner verb (alias `release`)
 aw releases                     # list every release record (bare = list)
 aw releases list                # the same, explicitly
 aw releases show                # the planned release + everything gating it (defaults to 'next')
-aw releases show f33nrj         # a specific release, by id6, version, or filename
+aw releases show 60zop-sep21         # a specific release, by id6, version, or filename
 aw releases new --version 2.1.0 --summary "why this release exists"          # preview only
 aw releases new --version 2.1.0 --summary "why this release exists" --apply  # write it
 ```

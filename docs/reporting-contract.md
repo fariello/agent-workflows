@@ -1,6 +1,6 @@
 # Communication and concise reporting contract (model-authored prose)
 
-terseout Order 01 (`ntf6sx`), askmeplain Order 01 (`er11a0`).
+terseout Order 01 (`81tiz-kob61`), askmeplain Order 01 (`97yew-pic96`).
 
 Coding agents invoked directly or through agent-workflows must communicate clearly without
 relying on unexplained jargon or internal identifiers, and tend to spend tokens on preambles,
@@ -39,8 +39,8 @@ verification status and blockers, and keep the report short. The word cap never 
 explanation of a failure or blocker, a question, a recommendation, or anything the reader needs to
 understand or decide.
 
-Why it reads this way: research answering prompt `ng0ga4` (reports `8tcq84`, `o7v25q`, `ky28a9`,
-`ne3jy6`, 2026-10-17) found that a list of style adjectives does not change how an agent writes, that
+Why it reads this way: research answering prompt `39nam-roq91` (reports `35kob-bed16`, `52ces-nad66`, `11qat-kug50`,
+`16gap-wid56`, 2026-10-17) found that a list of style adjectives does not change how an agent writes, that
 a named reader and a concrete order for explanations are the most useful rules, that the word cap must
 explicitly exempt explanations, and that the user's own "plain version" correction is the one remedy
 observed to work. None of the four found evidence that any written rule is sufficient on its own.

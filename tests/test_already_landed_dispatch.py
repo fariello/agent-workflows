@@ -1,6 +1,6 @@
 """Dispatch-time already-landed gate tests for OpenCode and Antigravity runners.
 
-mergeskip (8k0z40) E-07.
+mergeskip (80yij-rot41) E-07.
 
 NOTE ON SPAWN SEAM: Patching `execute_item` proves the gate skipped DISPATCH, which is this
 plan's claim, and is the right level: it is cheap, host-neutral, and needs no agent launcher.

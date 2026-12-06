@@ -1,12 +1,12 @@
 """Orchestrator review readiness and coverage verification.
 
-Spec 25kzda Section 2.5d and ipd-structure-and-linting Section 10 rule 19.
+Spec 76hik-sih74 Section 2.5d and ipd-structure-and-linting Section 10 rule 19.
 
 Evaluates whether an orchestrator plan (- Kind: orchestrator) is ready for review:
 1. Every row of ## Child IPDs names a child that exists on disk.
 2. Every child is to-review, reviewed, approved, auto-approved, or executed;
    a child not in a terminal directory also passes author-checkpoint lint.
-3. Checklist rows conform to spec r07vma R1a (IPD-S407).
+3. Checklist rows conform to spec 94van-duw76 R1a (IPD-S407).
 4. Coverage record is pass and matches the current text fingerprint;
    when ask=True, probes the model if absent or stale.
 
@@ -36,7 +36,7 @@ CODE_COVERAGE_COULD_NOT_ASK = "coverage-could-not-ask"
 CODE_COVERAGE_UNKNOWN = "coverage-unknown"
 CODE_COVERAGE_NOT_WRITTEN = "coverage-record-not-written"
 
-# Condition 4 code set exported for runner consumers (spec 25kzda 2.5d / Order 04 5etev3)
+# Condition 4 code set exported for runner consumers (spec 76hik-sih74 2.5d / Order 04 58qop-muj91)
 CONDITION_4_CODES: frozenset[str] = frozenset(
     {
         CODE_COVERAGE_ABSENT,
@@ -48,7 +48,7 @@ CONDITION_4_CODES: frozenset[str] = frozenset(
     }
 )
 
-# Remedy text constants satisfying spec r07vma R7:
+# Remedy text constants satisfying spec 94van-duw76 R7:
 # states invariant, forbids deleting checklist, names legitimate remedies.
 REMEDY_CHILD_UNAUTHORED = (
     "author the missing child and its row; do not delete the checklist"
@@ -328,7 +328,7 @@ def review_readiness(
     status_overrides: Mapping[str, str] | None = None,
     suppress_commit: bool = False,
 ) -> ReviewReadiness:
-    """Evaluate whether the orchestrator at `plan_path` is ready for review (spec 25kzda 2.5d).
+    """Evaluate whether the orchestrator at `plan_path` is ready for review (spec 76hik-sih74 2.5d).
 
     Returns a :class:`ReviewReadiness` tuple.
     Non-orchestrator plans return applies=False, ready=True.

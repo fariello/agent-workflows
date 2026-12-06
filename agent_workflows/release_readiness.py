@@ -1,6 +1,6 @@
 """Release-readiness aggregation producing a GO / NO-GO verdict WITHOUT publishing.
 
-awoptimize Order 18 (`0zst62`) E-05.
+awoptimize Order 18 (`96bac-ruy11`) E-05.
 
 This module aggregates the release gates into a single :class:`ReleaseReadinessReport`
 carrying a GO / NO-GO :data:`VERDICT_GO` / :data:`VERDICT_NO_GO` verdict. It is the checkable
@@ -240,7 +240,7 @@ def gate_leak_scan(repo_root: Optional[Path] = None) -> GateResult:
     """Run the CANONICAL leak scan (``aw sanitize --agent``) and require exit 0.
 
     Uses :func:`runner_shared.pinned_module_argv` (-c bootstrap) and
-    :func:`runner_shared.pinned_child_env` (plan af7i6p) so it works without ``aw`` on
+    :func:`runner_shared.pinned_child_env` (plan 22dup-cut82) so it works without ``aw`` on
     PATH and runs the runner's own tooling rather than any package in the target tree.
     This is the same code path the ``aw sanitize`` CLI runs (no fork).
 
@@ -275,7 +275,7 @@ def gate_ipd_lint(repo_root: Optional[Path] = None) -> GateResult:
     """Run all IPD lint phases (``aw ipd lint --all --agent``) and require exit 0.
 
     Uses :func:`runner_shared.pinned_module_argv` (-c bootstrap) and
-    :func:`runner_shared.pinned_child_env` (plan af7i6p) to execute the runner's own
+    :func:`runner_shared.pinned_child_env` (plan 22dup-cut82) to execute the runner's own
     tooling. The ``repo_root`` argument is caller-supplied. Without the pin, Python would
     seed sys.path[0] from cwd, causing the gate to execute the ``agent_workflows``
     package found in that tree and report its exit code as the release verdict. Child
@@ -483,7 +483,7 @@ def gate_workflow_disposition(
     every manifest command must carry a reviewed family in the toolkit catalog
     (fail-closed). In a managed repository, rows outside the toolkit catalog are
     dispositioned as repo-local, reported by name in detail and evidence, and do
-    not fail readiness (backlog ufawpb).
+    not fail readiness (backlog 48yam-hav98).
     """
     if undispositioned is not None:
         undone = [str(f) for f in undispositioned]

@@ -1,4 +1,4 @@
-"""Tests for freeze-time whole-run refusal gate (spec z7nbn1 1.3, 1.4, 1.7; plan jdn790).
+"""Tests for freeze-time whole-run refusal gate (spec 52zoy-zeg35 1.3, 1.4, 1.7; plan 43dok-caf63).
 
 Validates:
 E-07 / V-07: The three refusal classes (5.1 undetermined, 5.2 malformed, 5.3 unsatisfiable dep)
@@ -72,7 +72,7 @@ def _write_plan(
         plan_path.write_text(raw_content, encoding="utf-8")
         return plan_path
 
-    # rdyreq (`fhinri`, IPD-M113): a reviewed/ready-to-execute plan must carry `- Readiness:`, so a
+    # rdyreq (`75zux-dap64`, IPD-M113): a reviewed/ready-to-execute plan must carry `- Readiness:`, so a
     # gated status defaults to the review output, attested by a /plan-review history line (IPD-M107).
     gated = status in ("reviewed", "approved", "auto-approved")
     eff_readiness = (
@@ -637,8 +637,8 @@ class TestPredicateBoundaryCases(unittest.TestCase):
         """(c): an in-batch to-review target of an executed: edge behaves per Decision (A).
 
         Decision (A) treats a review-action in-batch target as satisfiable only under --full-auto,
-        refusing otherwise. Motivated by live corpus edges: 2ptgds -> executed:jdn790,
-        aeq7f8 -> executed:2ptgds, and y3p3p5 -> executed:aeq7f8.
+        refusing otherwise. Motivated by live corpus edges: 27def-mim45 -> executed:43dok-caf63,
+        85niz-xez46 -> executed:27def-mim45, and 25map-kup37 -> executed:85niz-xez46.
         """
         for label, module, _ in BOTH_HOSTS:
             with self.subTest(host=label), tempfile.TemporaryDirectory() as td:
@@ -794,11 +794,11 @@ class TestFreezeRefusalColorStyling(unittest.TestCase):
     ):
         queue = [
             {
-                "id6": "36sifo",
+                "id6": "76tix-qaq65",
                 "artifact_type": "ipd",
                 "status": "approved",
                 "action": "execute",
-                "dependencies": ["executed:nwcf8j"],
+                "dependencies": ["executed:78tem-cud62"],
             }
         ]
         with tempfile.TemporaryDirectory() as td:
@@ -822,8 +822,8 @@ class TestFreezeRefusalColorStyling(unittest.TestCase):
                     queue, repo=repo, host="agy", color=False
                 )
             msg_plain = str(cm_plain.exception)
-            self.assertIn("36sifo requires executed:nwcf8j", msg_plain)
-            self.assertIn("nwcf8j is absent", msg_plain)
+            self.assertIn("76tix-qaq65 requires executed:78tem-cud62", msg_plain)
+            self.assertIn("78tem-cud62 is absent", msg_plain)
             self.assertNotIn("\033[", msg_plain)
 
     def test_undetermined_action_styles_id6_bold_yellow_when_color_active(self):
@@ -1034,7 +1034,7 @@ class TestFreezeRefusalColorStyling(unittest.TestCase):
 
 
 class TestGroupedPreflightDiagnostics(unittest.TestCase):
-    """Behavioral tests for grouped IPD-M113 and collapsed IPD-S408 freeze-time preflight (IPD 55tt85 E-03, E-04)."""
+    """Behavioral tests for grouped IPD-M113 and collapsed IPD-S408 freeze-time preflight (IPD 45tiw-wus51 E-03, E-04)."""
 
     @staticmethod
     def _strip_readiness_line(path: Path) -> None:

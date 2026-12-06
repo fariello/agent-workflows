@@ -1,6 +1,6 @@
 """Dual-audience renderers consuming typed CommandResult facts.
 
-awcliux Order 01 (`hd3kln`) E-01 / E-02, Order 03 (`8su0r3`) E-01 / E-02 / E-03.
+awcliux Order 01 (`47sun-bap46`) E-01 / E-02, Order 03 (`38duj-qih87`) E-01 / E-02 / E-03.
 
 Provides the renderer interface and concrete renderers (HumanRenderer, AgentRenderer,
 JsonRenderer) that consume identical facts and exit classifications from one CommandResult.
@@ -304,7 +304,7 @@ class AgentRenderer(BaseRenderer):
         if diagnostics:
             rec["diagnostics"] = list(diagnostics)
         if context and context.fields:
-            # IPD okiso1 E-03: retain next and diagnostics on a summary regardless of projection
+            # IPD 44juc-vuk51 E-03: retain next and diagnostics on a summary regardless of projection
             # (they are the summary's payload, not per-item detail). Done in the renderer rather
             # than _PRESERVED_FIELDS to avoid leaking next retention into result records.
             filtered = _schema.filter_record_fields(rec, context.fields)

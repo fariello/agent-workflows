@@ -25,13 +25,13 @@ alter any item disposition, verification status, or integration decision (such a
     gates keyed on suspected deception; reason 3 of the four recorded reasons in
     `runner_shared`'s pre-work-suite-baseline block applies to this module verbatim:
     an agent attempting to fabricate would have write access to this file.
-(2) Spec `25kzda` Section 5.1's HONEST LIMIT paragraph permits only comparisons that
+(2) Spec `76hik-sih74` Section 5.1's HONEST LIMIT paragraph permits only comparisons that
     make an outcome MORE permissive and explicitly forbids using an observation to
     disbelieve the agent; a corroboration refusal is the forbidden sign.
 (3) The extraction predicate has known false positives that make it unsafe to strand a
     lane on: while the Antigravity `step_type == "subagent"` delegation gap tracked as
-    bug `iuhx9d` is now detected, the observational ruling stands unchanged (other
-    measured false positives remain, e.g. `1kebul`).
+    bug `18fir-tin10` is now detected, the observational ruling stands unchanged (other
+    measured false positives remain, e.g. `75cum-sar55`).
 IMPERATIVE: A future consumer may read this verdict and may make an outcome MORE
 permissive on it, but MUST NOT refuse, downgrade, or change a disposition on it. A
 reader who believes a refusal is warranted opens a new decision rather than wiring
@@ -189,7 +189,7 @@ SUBAGENT_TOOLS: frozenset[str] = frozenset(
     }
 )
 
-# Antigravity terminal and error step states (u3enlv, OQ-01, D166):
+# Antigravity terminal and error step states (64vuq-vid36, OQ-01, D166):
 # A `FAILED` step is a terminal, errored observation (it ran and failed), equivalent to
 # `ERROR`. The live renderer (`agy_runipd.render_agy_event`) has always accepted
 # `("DONE", "ERROR", "FAILED")` and `agy_runipd._AGY_STATE_TO_STATUS` already maps
@@ -457,14 +457,14 @@ def agy_tool_name(step_update: Any) -> str:
 
     Three reasons establish tool_info.name as the primary key (F-05):
     (1) Antigravity's own headless stream documentation, as summarised in the in-tree
-        research report 20260810-gemini-actually-validate-playbook-00-6zf5av-actually-validate-in-agy-research-report.md
+        research report 20260810-gemini-actually-validate-playbook-00-93fid-qas89-actually-validate-in-agy-research-report.md
         ("Completed tool steps contain tool_name and tool_info, including canonical tool name"),
         names tool_info as the canonical record.
     (2) It is the precedence the two runtime-critical readers already use (render_agy_event,
         the live operator stream, and runner_stop.event_label, the interrupt ledger), so
         choosing it moves the fewest operator-visible surfaces.
     (3) It is the only name key the shipped tests and the executed host-capability probe
-        (dwbm7a, host_sandbox_profile._probe_structured_tool_events's Antigravity case)
+        (51sik-rib72, host_sandbox_profile._probe_structured_tool_events's Antigravity case)
         construct, so the analytics readers are the outliers.
     """
     if not isinstance(step_update, (dict, Mapping)):
@@ -522,11 +522,11 @@ def tool_call_from_event(obj: Any) -> ToolCall | None:
          (stall_progress lists 'invoke_subagent' alongside 'schedule' and 'manage_task'
          as tool names that start background tasks, and its docstring cites it).
        - 'subagent' had no in-tree occurrence outside SUBAGENT_TOOLS and CATEGORY_ORDER
-         until 0yvidi added the Antigravity `step_type == "subagent"` delegation arm.
-       - Neither appears in committed fixtures prior to 0yvidi, which used only 'task' and
+         until 39sis-yad33 added the Antigravity `step_type == "subagent"` delegation arm.
+       - Neither appears in committed fixtures prior to 39sis-yad33, which used only 'task' and
          'browser_subagent'. This is a consistency fix backed by one in-tree reference.
 
-    4. Antigravity Tool Name and Fail-Open Delegation (n8we3u, resolving 1kebul):
+    4. Antigravity Tool Name and Fail-Open Delegation (87hop-bur10, resolving 75cum-sar55):
        The tool name is resolved via agy_tool_name (tool_info.name first, then
        tool_name fallback). When either candidate name is in SUBAGENT_TOOLS,
        delegation is set to True (fail open).
@@ -538,7 +538,7 @@ def tool_call_from_event(obj: Any) -> ToolCall | None:
            a subagent is ambiguous; failing open prevents accusing a verifier of
            failing to run claimed tests.
 
-    5. Antigravity FAILED State as Terminal Errored Observation (u3enlv, resolving 8fiybc):
+    5. Antigravity FAILED State as Terminal Errored Observation (64vuq-vid36, resolving 68jer-hej23):
        The Antigravity branch accepts `state in AGY_TERMINAL_STATES`
        (`("DONE", "ERROR", "FAILED")`) and sets `error = state in AGY_ERROR_STATES`
        (`("ERROR", "FAILED")`).
@@ -549,7 +549,7 @@ def tool_call_from_event(obj: Any) -> ToolCall | None:
            `run_dashboard._agy_line`, and `agy_runipd.render_agy_event` onto one shared
            vocabulary without hiding failed tool calls from the operator or analytics.
 
-    6. Antigravity Subagent Delegation Step (0yvidi, resolving iuhx9d):
+    6. Antigravity Subagent Delegation Step (39sis-yad33, resolving 18fir-tin10):
        An Antigravity `step_update` with `step_type == "subagent"` and
        `state in AGY_TERMINAL_STATES` returns a delegation `ToolCall`
        (`tool="subagent"`, `host="agy"`, `command=None`, `path=None`,

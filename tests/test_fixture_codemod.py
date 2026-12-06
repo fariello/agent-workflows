@@ -1,4 +1,4 @@
-"""Behavioral tests for ``tools/fixture_codemod.py`` (IPDs ``j2xjtt`` and ``n0li9v``).
+"""Behavioral tests for ``tools/fixture_codemod.py`` (IPDs ``96joc-von20`` and ``93rer-tuc90``).
 
 Drives ``tools/fixture_codemod.py`` as a subprocess on copies of fixture modules
 inside temporary git repositories initialized with ``tests/support.py``
@@ -384,7 +384,7 @@ class FixtureCodemodRefusalTests(unittest.TestCase):
 
 
 class FixtureCodemodIpdConcernScopeTests(unittest.TestCase):
-    """kbh055 E-02: preserve IPD Concern and Scope bullets via raw_fields in-process."""
+    """72qoh-duz54 E-02: preserve IPD Concern and Scope bullets via raw_fields in-process."""
 
     def test_ipd_concern_and_scope_dry_run_and_rendered_sections(self) -> None:
         """Dry-run maps IPD Concern/Scope to raw_fields and RecordBuilder renders body sections."""
@@ -488,7 +488,7 @@ class FixtureCodemodIpdConcernScopeTests(unittest.TestCase):
 
 
 class FixtureCodemodBacklogPromptH1TitleTests(unittest.TestCase):
-    """osq7nu E-05: map H1 heading titles on backlog and prompt fixtures in-process."""
+    """37yov-xey14 E-05: map H1 heading titles on backlog and prompt fixtures in-process."""
 
     def _analyze_probe(
         self, source: str, filename: str = "test_probe.py"
@@ -754,7 +754,7 @@ class FixtureCodemodBacklogPromptH1TitleTests(unittest.TestCase):
 
 
 class FixtureCodemodBodyKwargAndAnnAssignTests(unittest.TestCase):
-    """svpml2 E-02: distinguish full record literals from body prose on body= and track AnnAssign."""
+    """39vuq-duf77 E-02: distinguish full record literals from body prose on body= and track AnnAssign."""
 
     def _analyze_probe(
         self, source: str, filename: str = "test_body_kwarg_probe.py"

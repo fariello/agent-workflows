@@ -1,4 +1,4 @@
-"""Behavioral pinning tests for runner metadata readers (IPD k86yq7 E-02).
+"""Behavioral pinning tests for runner metadata readers (IPD 78woz-rog60 E-02).
 
 Pins observable behavior of the runner metadata readers across both host drivers
 (`runner_shared`, `oc_runipd`, `agy_runipd`) and `plan_readiness.is_plan_review_approved`
@@ -813,7 +813,7 @@ def test_enforce_freeze_time_refusal_checks_dependencies_and_status(
 def test_is_plan_review_approved_refuses_missing_and_unattested_readiness(
     tmp_path: Path,
 ) -> None:
-    """Pins plan_readiness.is_plan_review_approved (4.4a row l56tyz): missing or unattested readiness is refused."""
+    """Pins plan_readiness.is_plan_review_approved (4.4a row 78fir-rat34): missing or unattested readiness is refused."""
     repo = _make_repo(tmp_path)
     pdir = repo / ".aw" / "records" / "plans" / "pending"
 
@@ -830,7 +830,7 @@ def test_is_plan_review_approved_refuses_missing_and_unattested_readiness(
     )
     assert plan_readiness.is_plan_review_approved(p_missing) is False
 
-    # Missing readiness with forged APPROVE word in a non-review history line -> refused (l56tyz)
+    # Missing readiness with forged APPROVE word in a non-review history line -> refused (78fir-rat34)
     p_forged_prose = _create_plan(
         repo,
         id6="rd0002",
@@ -843,7 +843,7 @@ def test_is_plan_review_approved_refuses_missing_and_unattested_readiness(
     )
     assert plan_readiness.is_plan_review_approved(p_forged_prose) is False
 
-    # Structured readiness WITHOUT review provenance in history -> refused (8v5pwa)
+    # Structured readiness WITHOUT review provenance in history -> refused (92muw-hih25)
     p_unattested = _create_plan(
         repo,
         id6="rd0003",
@@ -1031,7 +1031,7 @@ def test_parse_plan_file_hits_artifact_meta_cache_on_initialized_repo(
 def test_finalize_scope_own_log_accepted_and_foreign_log_flagged(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """E-02 (k3hb06): finalized plan owns its meta/<id6>.jsonl without Scope-Paths; foreign log is out of scope."""
+    """E-02 (66nem-yer61): finalized plan owns its meta/<id6>.jsonl without Scope-Paths; foreign log is out of scope."""
     import subprocess
     from agent_workflows import ipd_lifecycle as LC
     from tests import support

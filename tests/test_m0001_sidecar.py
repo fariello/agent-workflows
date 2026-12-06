@@ -1,6 +1,6 @@
 """Outcome tests for m0001 step-2 sidecar expectedness, queueing, orphans, and cleanup.
 
-IPD vxevph (E-04, E-06 / V-04, V-06). Spec 4sd62s Sections 5.2 step 2, 5.2a item 5,
+IPD 15cos-dig12 (E-04, E-06 / V-04, V-06). Spec 45xew-rij49 Sections 5.2 step 2, 5.2a item 5,
 and AC-30 cases (1) and (2).
 """
 
@@ -53,7 +53,7 @@ def _init_git_repo(
 
 
 # --------------------------------------------------------------------------------------
-# Step 2 sidecar expectedness and 4sd62s 5.2a item 5 ("no sidecar (none expected)")
+# Step 2 sidecar expectedness and 45xew-rij49 5.2a item 5 ("no sidecar (none expected)")
 # --------------------------------------------------------------------------------------
 
 

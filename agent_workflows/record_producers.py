@@ -3,10 +3,10 @@
 This module defines the machine-readable inventory of record-producing workflows and Python
 modules, provides the central write guard, and implements the backend-neutral record and
 state class router specified by
-``.agents/docs/specs/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md``
+``.agents/docs/specs/20260810-awphysmig-01-22moq-row81-physical-aw-hierarchy-placement-and-migration.spec.md``
 Sections 4.3, 4.4, 6, 8, 11.2, 11.3, & 13.
 
-THE CLASS VOCABULARY IS NO LONGER DEFINED HERE (spec `kw5y2s` Section 5.1 item 2, Set `wslayout`
+THE CLASS VOCABULARY IS NO LONGER DEFINED HERE (spec `69pev-qin86` Section 5.1 item 2, Set `wslayout`
 Order 03). ``RecordClass``, ``DurableStateClass``, ``RuntimeStateClass`` and the four subpath maps
 are DERIVED from the canonical layout model in ``agent_workflows/layout.py``, which is the single
 source of truth for what record and state classes an AW workspace has. Order 02 did the same for
@@ -119,7 +119,7 @@ def _derive_str_enum(name: str, values: Iterable[str], doc: str) -> Any:
     return enum_cls
 
 
-# The canonical record classes, DERIVED from the layout model (spec `kw5y2s` Section 5.1 item 2).
+# The canonical record classes, DERIVED from the layout model (spec `69pev-qin86` Section 5.1 item 2).
 #
 # TWELVE MEMBERS: the nine this module defined by hand through Order 02, plus the three the UNION
 # ruling adds (`backlog`, `roadmaps`, `other`; spec Section 3.2 and Section 5.1 item 2). The nine
@@ -130,7 +130,7 @@ def _derive_str_enum(name: str, values: Iterable[str], doc: str) -> Any:
 # would break every existing `RecordClass.RECORDS` caller; giving it `subpath="records"` would
 # produce a nonsensical `records/records/` path (spec Section 3.2.1).
 #
-# `reviews` was ALREADY a member before this consolidation (revgate Order 01, `15zvu6` E-09): typed
+# `reviews` was ALREADY a member before this consolidation (revgate Order 01, `57mir-sis78` E-09): typed
 # plan-review findings artifacts (`*.review.md`), so the `check.review-dangling` scan discovers the
 # tree through THIS one authority rather than a second hardcoded `.aw/records/reviews` path string.
 #
@@ -138,7 +138,7 @@ def _derive_str_enum(name: str, values: Iterable[str], doc: str) -> Any:
 # They live at the top-level `.aw/workflow-artifacts/<workflow>/<RUN_ID>/` (sibling of records),
 # written by the workflows directly and gitignored - NOT resolved via resolve_record_path. The
 # former RUNS/WORKFLOW_ARTIFACTS members were unused and resolved under the records root by
-# mistake; removed in IPD awretrofit Order 07 (spec 20260817-3nao8m-01, plan-review PR-002).
+# mistake; removed in IPD awretrofit Order 07 (spec 20260817-35goj-giy58-01, plan-review PR-002).
 RecordClass = _derive_str_enum(
     "RecordClass",
     _LAYOUT.record_classes,
@@ -162,7 +162,7 @@ _DURABLE_STATE_CLASS_VALUES = frozenset(d.value for d in DurableStateClass)
 _RUNTIME_STATE_CLASS_VALUES = frozenset(rt.value for rt in RuntimeStateClass)
 
 
-# FINAL `.aw/records/` subpaths (IPD awretrofit Order 07, spec 20260817-3nao8m-01): the durable doc
+# FINAL `.aw/records/` subpaths (IPD awretrofit Order 07, spec 20260817-35goj-giy58-01): the durable doc
 # types are FLATTENED out of `docs/` (specs/research/walkthroughs sit directly under `.aw/records/`).
 # Now SOURCED from the layout model, which preserves the `records` -> "" carve-out exactly.
 #
@@ -175,7 +175,7 @@ _RUNTIME_STATE_CLASS_VALUES = frozenset(rt.value for rt in RuntimeStateClass)
 # from `record_subpaths()` for exactly that reason, and inventing a literal `other` entry here would
 # both contradict the model and (once a consumer joined it) manufacture a directory the sweep does
 # not use. Resolve a class subpath through `_record_class_subpath()` below, NOT by indexing this map
-# directly, so both carve-outs stay correct. See DECISION 3-rodj06-D1.
+# directly, so both carve-outs stay correct. See DECISION 3-83doy-ziw59-D1.
 _RECORD_CLASS_SUBPATHS: Dict[str, str] = dict(_LAYOUT.record_subpaths())
 
 # LEGACY `.agents/` read-only subpaths (plan-review PR-001): the legacy tree keeps its `docs/` nesting

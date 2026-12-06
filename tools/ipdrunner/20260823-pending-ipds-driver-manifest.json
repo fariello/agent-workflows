@@ -2,129 +2,129 @@
   "schema_version": 1,
   "name": "2026-08-23 approved IPD bootstrap program",
   "plans": {
-    "v6zie5": {
+    "84qof-noy34": {
       "set": "ipdgates",
-      "file": ".aw/records/plans/pending/20260823-ipdgates-01-v6zie5-own-and-regression-test-the-p7dqwz-xdg-config-isolation-resi.ipd.md",
+      "file": ".aw/records/plans/pending/20260823-ipdgates-01-84qof-noy34-own-and-regression-test-the-65seb-xud22-xdg-config-isolation-resi.ipd.md",
       "dependencies": []
     },
-    "oorry1": {
+    "74set-jog30": {
       "set": "ipdgates",
-      "file": ".aw/records/plans/pending/20260823-ipdgates-02-oorry1-canonical-scope-paths-allowlist-schema-and-grandfather-polic.ipd.md",
+      "file": ".aw/records/plans/pending/20260823-ipdgates-02-74set-jog30-canonical-scope-paths-allowlist-schema-and-grandfather-polic.ipd.md",
       "dependencies": []
     },
-    "xjbvu2": {
+    "44xay-vis40": {
       "set": "ipdgates",
-      "file": ".aw/records/plans/pending/20260823-ipdgates-03-xjbvu2-aw-ipd-begin-fail-closed-execution-start-receipt.ipd.md",
-      "dependencies": ["oorry1"]
+      "file": ".aw/records/plans/pending/20260823-ipdgates-03-44xay-vis40-aw-ipd-begin-fail-closed-execution-start-receipt.ipd.md",
+      "dependencies": ["74set-jog30"]
     },
-    "v7e88a": {
+    "93quh-zoq35": {
       "set": "ipdgates",
-      "file": ".aw/records/plans/pending/20260823-ipdgates-04-v7e88a-aw-ipd-finalize-atomic-terminal-transaction.ipd.md",
-      "dependencies": ["xjbvu2"]
+      "file": ".aw/records/plans/pending/20260823-ipdgates-04-93quh-zoq35-aw-ipd-finalize-atomic-terminal-transaction.ipd.md",
+      "dependencies": ["44xay-vis40"]
     },
-    "qmt3yk": {
+    "62hom-hab21": {
       "set": "ipdgates",
-      "file": ".aw/records/plans/pending/20260823-ipdgates-05-qmt3yk-finalize-two-way-scope-reconciliation-unexpected-path-reason.ipd.md",
-      "dependencies": ["v7e88a"]
+      "file": ".aw/records/plans/pending/20260823-ipdgates-05-62hom-hab21-finalize-two-way-scope-reconciliation-unexpected-path-reason.ipd.md",
+      "dependencies": ["93quh-zoq35"]
     },
-    "3xh53a": {
+    "72vir-voh28": {
       "set": "ipdgates",
-      "file": ".aw/records/plans/pending/20260823-ipdgates-06-3xh53a-aw-ipd-finalize-rollback-and-failure-semantics.ipd.md",
-      "dependencies": ["qmt3yk"]
+      "file": ".aw/records/plans/pending/20260823-ipdgates-06-72vir-voh28-aw-ipd-finalize-rollback-and-failure-semantics.ipd.md",
+      "dependencies": ["62hom-hab21"]
     },
-    "wezhxg": {
+    "63mic-roq75": {
       "set": "ipdgates",
-      "file": ".aw/records/plans/pending/20260823-ipdgates-07-wezhxg-remove-raw-terminal-transition-bypasses-and-strengthen-histo.ipd.md",
-      "dependencies": ["v7e88a", "qmt3yk", "3xh53a"]
+      "file": ".aw/records/plans/pending/20260823-ipdgates-07-63mic-roq75-remove-raw-terminal-transition-bypasses-and-strengthen-histo.ipd.md",
+      "dependencies": ["93quh-zoq35", "62hom-hab21", "72vir-voh28"]
     },
-    "dulzpy": {
+    "58nug-wut16": {
       "set": "ipdgates",
-      "file": ".aw/records/plans/pending/20260823-ipdgates-08-dulzpy-local-pre-commit-gate-on-plan-executed-transitions-verify-fi.ipd.md",
-      "dependencies": ["xjbvu2", "v7e88a", "qmt3yk", "3xh53a", "wezhxg"]
+      "file": ".aw/records/plans/pending/20260823-ipdgates-08-58nug-wut16-local-pre-commit-gate-on-plan-executed-transitions-verify-fi.ipd.md",
+      "dependencies": ["44xay-vis40", "93quh-zoq35", "62hom-hab21", "72vir-voh28", "63mic-roq75"]
     },
-    "do64fh": {
+    "67paw-gur83": {
       "set": "ipdgates",
-      "file": ".aw/records/plans/pending/20260823-ipdgates-00-do64fh-enforce-single-ipd-lifecycle-and-scope-gates-fail-closed.ipd.md",
-      "dependencies": ["v6zie5", "oorry1", "xjbvu2", "v7e88a", "qmt3yk", "3xh53a", "wezhxg", "dulzpy"]
+      "file": ".aw/records/plans/pending/20260823-ipdgates-00-67paw-gur83-enforce-single-ipd-lifecycle-and-scope-gates-fail-closed.ipd.md",
+      "dependencies": ["84qof-noy34", "74set-jog30", "44xay-vis40", "93quh-zoq35", "62hom-hab21", "72vir-voh28", "63mic-roq75", "58nug-wut16"]
     },
-    "o6b8l3": {
+    "48foh-kop83": {
       "set": "unifyfileio",
-      "file": ".aw/records/plans/pending/20260823-unifyfileio-01-o6b8l3-canonical-artifact-naming-and-filename-grammar-authority.ipd.md",
+      "file": ".aw/records/plans/pending/20260823-unifyfileio-01-48foh-kop83-canonical-artifact-naming-and-filename-grammar-authority.ipd.md",
       "dependencies": []
     },
-    "9a655p": {
+    "14fiv-cej30": {
       "set": "unifyfileio",
-      "file": ".aw/records/plans/pending/20260823-unifyfileio-05-9a655p-enforce-filename-identity-slot-id6-uniqueness-in-aw-check-an.ipd.md",
-      "dependencies": ["o6b8l3"]
+      "file": ".aw/records/plans/pending/20260823-unifyfileio-05-14fiv-cej30-enforce-filename-identity-slot-id6-uniqueness-in-aw-check-an.ipd.md",
+      "dependencies": ["48foh-kop83"]
     },
-    "laykok": {
+    "88voj-juv93": {
       "set": "unifyfileio",
-      "file": ".aw/records/plans/pending/20260823-unifyfileio-02-laykok-unified-selector-to-file-resolver.ipd.md",
-      "dependencies": ["o6b8l3"]
+      "file": ".aw/records/plans/pending/20260823-unifyfileio-02-88voj-juv93-unified-selector-to-file-resolver.ipd.md",
+      "dependencies": ["48foh-kop83"]
     },
-    "3cmnfc": {
+    "68fuf-sop72": {
       "set": "unifyfileio",
-      "file": ".aw/records/plans/pending/20260823-unifyfileio-03-3cmnfc-unified-reference-matcher-rewriter-and-consistent-dangling-c.ipd.md",
-      "dependencies": ["o6b8l3", "laykok"]
+      "file": ".aw/records/plans/pending/20260823-unifyfileio-03-68fuf-sop72-unified-reference-matcher-rewriter-and-consistent-dangling-c.ipd.md",
+      "dependencies": ["48foh-kop83", "88voj-juv93"]
     },
-    "52zgqr": {
+    "66her-rov12": {
       "set": "unifyfileio",
-      "file": ".aw/records/plans/pending/20260823-unifyfileio-04-52zgqr-additive-rename-and-regroup-history-ledger-on-the-workflow-s.ipd.md",
-      "dependencies": ["o6b8l3", "laykok", "3cmnfc"]
+      "file": ".aw/records/plans/pending/20260823-unifyfileio-04-66her-rov12-additive-rename-and-regroup-history-ledger-on-the-workflow-s.ipd.md",
+      "dependencies": ["48foh-kop83", "88voj-juv93", "68fuf-sop72"]
     },
-    "g6mbht": {
+    "51fim-rev61": {
       "set": "unifyfileio",
-      "file": ".aw/records/plans/pending/20260823-unifyfileio-00-g6mbht-unify-artifact-file-finding-reference-matching-and-naming-on.ipd.md",
-      "dependencies": ["o6b8l3", "9a655p", "laykok", "3cmnfc", "52zgqr"]
+      "file": ".aw/records/plans/pending/20260823-unifyfileio-00-51fim-rev61-unify-artifact-file-finding-reference-matching-and-naming-on.ipd.md",
+      "dependencies": ["48foh-kop83", "14fiv-cej30", "88voj-juv93", "68fuf-sop72", "66her-rov12"]
     },
-    "79li67": {
+    "14mem-zos95": {
       "set": "proclint",
-      "file": ".aw/records/plans/pending/20260823-proclint-01-79li67-detect-process-violations-in-aw-check-and-aw-doctor-untooled.ipd.md",
-      "dependencies": ["g6mbht", "dulzpy"]
+      "file": ".aw/records/plans/pending/20260823-proclint-01-14mem-zos95-detect-process-violations-in-aw-check-and-aw-doctor-untooled.ipd.md",
+      "dependencies": ["51fim-rev61", "58nug-wut16"]
     },
-    "iy1a2g": {
+    "23rak-dif40": {
       "set": "execset",
-      "file": ".aw/records/plans/pending/20260823-execset-01-iy1a2g-ipd-set-graph-compiler-and-execution-manifest.ipd.md",
-      "dependencies": ["g6mbht", "do64fh"]
+      "file": ".aw/records/plans/pending/20260823-execset-01-23rak-dif40-ipd-set-graph-compiler-and-execution-manifest.ipd.md",
+      "dependencies": ["51fim-rev61", "67paw-gur83"]
     },
-    "3m4e54": {
+    "76gub-rov81": {
       "set": "execset",
-      "file": ".aw/records/plans/pending/20260823-execset-02-3m4e54-deferred-questions-autonomous-decisions-and-skip-records.ipd.md",
-      "dependencies": ["g6mbht", "do64fh"]
+      "file": ".aw/records/plans/pending/20260823-execset-02-76gub-rov81-deferred-questions-autonomous-decisions-and-skip-records.ipd.md",
+      "dependencies": ["51fim-rev61", "67paw-gur83"]
     },
-    "m2wwns": {
+    "45veg-qep52": {
       "set": "execset",
-      "file": ".aw/records/plans/pending/20260823-execset-03-m2wwns-parallel-scheduler-worktree-integration-and-model-routing.ipd.md",
-      "dependencies": ["iy1a2g", "3m4e54"]
+      "file": ".aw/records/plans/pending/20260823-execset-03-45veg-qep52-parallel-scheduler-worktree-integration-and-model-routing.ipd.md",
+      "dependencies": ["23rak-dif40", "76gub-rov81"]
     },
-    "31744f": {
+    "46nuk-jop18": {
       "set": "execset",
-      "file": ".aw/records/plans/pending/20260823-execset-04-31744f-host-session-adapters-and-capability-gated-launchers.ipd.md",
-      "dependencies": ["m2wwns"]
+      "file": ".aw/records/plans/pending/20260823-execset-04-46nuk-jop18-host-session-adapters-and-capability-gated-launchers.ipd.md",
+      "dependencies": ["45veg-qep52"]
     },
-    "2h7777": {
+    "71dud-pis80": {
       "set": "execset",
-      "file": ".aw/records/plans/pending/20260823-execset-05-2h7777-exec-set-workflow-skill-shims-and-conformance-tests.ipd.md",
-      "dependencies": ["31744f"]
+      "file": ".aw/records/plans/pending/20260823-execset-05-71dud-pis80-exec-set-workflow-skill-shims-and-conformance-tests.ipd.md",
+      "dependencies": ["46nuk-jop18"]
     },
-    "5ahblp": {
+    "76fow-gej87": {
       "set": "execset",
-      "file": ".aw/records/plans/pending/20260823-execset-00-5ahblp-autonomous-ipd-set-execution-program.ipd.md",
-      "dependencies": ["iy1a2g", "3m4e54", "m2wwns", "31744f", "2h7777"]
+      "file": ".aw/records/plans/pending/20260823-execset-00-76fow-gej87-autonomous-ipd-set-execution-program.ipd.md",
+      "dependencies": ["23rak-dif40", "76gub-rov81", "45veg-qep52", "46nuk-jop18", "71dud-pis80"]
     }
   },
   "sets": {
     "ipdgates": {
-      "order": ["v6zie5", "oorry1", "xjbvu2", "v7e88a", "qmt3yk", "3xh53a", "wezhxg", "dulzpy", "do64fh"]
+      "order": ["84qof-noy34", "74set-jog30", "44xay-vis40", "93quh-zoq35", "62hom-hab21", "72vir-voh28", "63mic-roq75", "58nug-wut16", "67paw-gur83"]
     },
     "unifyfileio": {
-      "order": ["o6b8l3", "9a655p", "laykok", "3cmnfc", "52zgqr", "g6mbht"]
+      "order": ["48foh-kop83", "14fiv-cej30", "88voj-juv93", "68fuf-sop72", "66her-rov12", "51fim-rev61"]
     },
     "proclint": {
-      "order": ["79li67"]
+      "order": ["14mem-zos95"]
     },
     "execset": {
-      "order": ["iy1a2g", "3m4e54", "m2wwns", "31744f", "2h7777", "5ahblp"]
+      "order": ["23rak-dif40", "76gub-rov81", "45veg-qep52", "46nuk-jop18", "71dud-pis80", "76fow-gej87"]
     }
   }
 }

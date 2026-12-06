@@ -1,9 +1,9 @@
-"""Tests for recursive and ignored-path-aware spec enumeration (IPD y4bdoz).
+"""Tests for recursive and ignored-path-aware spec enumeration (IPD 46vec-hon61).
 
 Verifies that specs placed in subdirectories (such as lifecycle status directories)
 are discovered by `specs._spec_files` and `aw specs check`, while gitignored
 directories (such as `records/*/untracked/`) and standard skip names (README.md,
-the INDEX.md and STATUS.md entries were retired by plan g45vyv) are excluded.
+the INDEX.md and STATUS.md entries were retired by plan 37fac-dib97) are excluded.
 """
 
 from __future__ import annotations
@@ -93,7 +93,7 @@ class SpecsRecursiveReadTests(unittest.TestCase):
             self.assertEqual(data["data"]["violations"], 0)
 
     def test_unregistered_flat_repo_is_checked_not_vacuous(self):
-        """x1za6u: a repo with NO project.json registration and a FLAT spec must be examined.
+        """38nos-dun13: a repo with NO project.json registration and a FLAT spec must be examined.
 
         The outcome that matters: `aw specs check` examines the spec and reports its violation,
         instead of seeing zero specs and reporting conformance.
@@ -197,7 +197,7 @@ class SpecsRecursiveReadTests(unittest.TestCase):
             self.assertEqual(len(found), 1)
 
     def test_skip_names_excluded(self):
-        """E-03: README.md is skipped in root and subdirectories (INDEX/STATUS retired, plan g45vyv)."""
+        """E-03: README.md is skipped in root and subdirectories (INDEX/STATUS retired, plan 37fac-dib97)."""
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)
             subprocess.run(["git", "init"], cwd=repo, capture_output=True, check=True)

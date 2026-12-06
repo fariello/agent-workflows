@@ -1,6 +1,6 @@
 """Behavioral pinning tests for moving check_engine and hook git readers onto artifact_meta.read_at.
 
-Implements the pin-first behavioral tests for IPD snh19k (E-03 check_engine git-content readers
+Implements the pin-first behavioral tests for IPD 43joc-dup13 (E-03 check_engine git-content readers
 and E-04 pre-commit hook CLI entry points). Every test exercises real temporary git repositories
 and asserts observable outcomes (Drift findings, exit codes, and CLI verdicts) without reading
 production source code.
@@ -1021,7 +1021,7 @@ def test_evaluate_ipd_dependencies_overlay_states_missing_respects_date_cutover(
 
 
 # --------------------------------------------------------------------------------------
-# iqhzse E-02: setter HEAD-status pinning test (-k setter_head)
+# 52vuj-duy94 E-02: setter HEAD-status pinning test (-k setter_head)
 # --------------------------------------------------------------------------------------
 
 

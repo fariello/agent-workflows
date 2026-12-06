@@ -2,7 +2,7 @@
 
 Validates that fixed-length slug slicing in hand-formatted backlog filename builders
 (backlog.run_new and set_records.promote_question_to_backlog) strips trailing hyphens
-when a kebab slice boundary ends with a hyphen (IPD 1i2kgq).
+when a kebab slice boundary ends with a hyphen (IPD 54kut-zen71).
 """
 
 from __future__ import annotations

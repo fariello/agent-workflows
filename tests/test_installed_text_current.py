@@ -1,4 +1,4 @@
-"""Tests ensuring installed framework text and messages name current layouts and contracts (IPD jbnkkh).
+"""Tests ensuring installed framework text and messages name current layouts and contracts (IPD 76bor-sid24).
 
 Verifies that:
 (a) Fresh .aw-layout install is clean of retired .agents/ references across stdout,
@@ -111,7 +111,7 @@ The canonical rationale for this convention lives in the spec named above; this 
 it rather than restating it.
 """
 
-# Research README template shipped from commit 416f4e2d (hash 76a49e6008ac), retired by IPD kkftwj
+# Research README template shipped from commit 416f4e2d (hash 76a49e6008ac), retired by IPD 41zox-yub52
 # when the generated INDEX files were replaced by the metadata cache.
 PRE_KKFTWJ_RESEARCH_README_TEXT = """\
 # .aw/records/research/
@@ -130,7 +130,7 @@ YYYYMMDD-<set-id>-<NN>-<id6>-<slug>[.<model>].<kind>.md
 - `YYYYMMDD`: the SET's canonical date (shared by every member of a set); each file also records
   its own `created` date in frontmatter.
 - `<set-id>`: a short kebab cohort key that clusters a set in a name-sorted tree. A singleton is a
-  set of one. ITS LENGTH IS BOUNDED (catalog invariant I-17, spec `2lcqno` N8): 14 characters or
+  set of one. ITS LENGTH IS BOUNDED (catalog invariant I-17, spec `53kus-woy60` N8): 14 characters or
   fewer is strongly preferred, over 14 is a WARNING, and over 24 is REFUSED, so `aw research new`
   and `aw group research` reject an over-length `--set` and `aw check` reports
   `check.setid-length-warn` / `check.setid-length-error`. Grandfathering is PER ARTIFACT against the

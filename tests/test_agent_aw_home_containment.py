@@ -1,4 +1,4 @@
-"""Behavioral tests for agent AW_HOME containment (IPD 1vwjdl).
+"""Behavioral tests for agent AW_HOME containment (IPD 45nin-ziw24).
 
 P16: behavioral only (drive code, assert outputs and side effects; no source reading).
 Cells:
@@ -108,7 +108,7 @@ def test_registry_seeding_and_discard_changes():
 
         run_dir = tmp / "run"
         run_dir.mkdir()
-        item = {"position": 1, "id6": "1vwjdl"}
+        item = {"position": 1, "id6": "45nin-ziw24"}
 
         # Subtest 1: modified registry
         handle = runner_shared.prepare_agent_aw_home(
@@ -188,7 +188,7 @@ def test_incidental_scratch_project_discard():
 
         run_dir = tmp / "run"
         run_dir.mkdir()
-        item = {"position": 1, "id6": "1vwjdl"}
+        item = {"position": 1, "id6": "45nin-ziw24"}
 
         handle = runner_shared.prepare_agent_aw_home(
             run_dir, item, 1, suffix="scratch", source_dir=real_home
@@ -235,7 +235,7 @@ def test_pass_through_home_clean_delta_and_lane_agent_dir():
 
         run_dir = tmp / "run"
         run_dir.mkdir()
-        item = {"position": 1, "id6": "1vwjdl"}
+        item = {"position": 1, "id6": "45nin-ziw24"}
 
         # 1. Configured records_backend: home repo
         repo_home = tmp / "repo_home"
@@ -358,7 +358,7 @@ def test_self_containing_run_dir():
 
         run_dir = real_home / "projects" / pid / "records" / "runs" / "run-2026-test"
         run_dir.mkdir(parents=True)
-        item = {"position": 1, "id6": "1vwjdl"}
+        item = {"position": 1, "id6": "45nin-ziw24"}
 
         handle = runner_shared.prepare_agent_aw_home(
             run_dir, item, 1, suffix="self", source_dir=real_home, repo=repo
@@ -393,7 +393,7 @@ def test_fail_open_on_symlink_error():
 
         run_dir = tmp / "run"
         run_dir.mkdir()
-        item = {"position": 1, "id6": "1vwjdl"}
+        item = {"position": 1, "id6": "45nin-ziw24"}
 
         with mock.patch("os.symlink", side_effect=OSError("Operation not permitted")):
             handle = runner_shared.prepare_agent_aw_home(
@@ -402,7 +402,9 @@ def test_fail_open_on_symlink_error():
             assert handle is None
 
         # Nothing was left behind in sandbox or created under real projects
-        assert not (run_dir / "agent-aw-home" / "01-1vwjdl-attempt-1-failopen").exists()
+        assert not (
+            run_dir / "agent-aw-home" / "01-45nin-ziw24-attempt-1-failopen"
+        ).exists()
         assert (
             not (real_home / "projects").exists()
             or list((real_home / "projects").iterdir()) == []
@@ -427,7 +429,7 @@ def test_report_discarded_aw_home_output_and_silence():
         ev1 = {
             "at": "2026-10-16T00:00:00+00:00",
             "event": "agent-aw-home-discarded",
-            "id6": "1vwjdl",
+            "id6": "45nin-ziw24",
             "attempt": 1,
             "file": "config/registry.json",
             "change": "modified",
@@ -436,7 +438,7 @@ def test_report_discarded_aw_home_output_and_silence():
         ev2 = {
             "at": "2026-10-16T00:00:00+00:00",
             "event": "agent-aw-home-discarded",
-            "id6": "1vwjdl",
+            "id6": "45nin-ziw24",
             "attempt": 1,
             "file": "projects/scratch-abc",
             "change": "added",
@@ -457,8 +459,8 @@ def test_report_discarded_aw_home_output_and_silence():
         assert output.startswith(
             "Discarded 2 changes agents made to their private per-run AW_HOME copy"
         )
-        assert "1vwjdl modified config/registry.json (agent_key)" in output
-        assert "1vwjdl added projects/scratch-abc (records)" in output
+        assert "45nin-ziw24 modified config/registry.json (agent_key)" in output
+        assert "45nin-ziw24 added projects/scratch-abc (records)" in output
         assert "was NOT applied" in output
 
 
@@ -524,7 +526,7 @@ sys.exit(0)
             },
             "queue": [],
         }
-        item = {"position": 1, "id6": "1vwjdl", "setid": "s4pys7"}
+        item = {"position": 1, "id6": "45nin-ziw24", "setid": "68kun-maj31"}
 
         with mock.patch.dict(os.environ, {"AW_HOME": str(real_aw)}):
             # 1. Drive oc_runipd.run_opencode
@@ -541,7 +543,7 @@ sys.exit(0)
             assert not (real_aw / "projects" / "scratch-x").exists()
             captured = capsys.readouterr()
             assert "DISCARDED" in captured.err
-            assert "IPD 1vwjdl: agent changed AW_HOME" in captured.err
+            assert "IPD 45nin-ziw24: agent changed AW_HOME" in captured.err
             assert not (run_dir / "agent-aw-home").exists() or not any(
                 (run_dir / "agent-aw-home").iterdir()
             )
@@ -584,7 +586,7 @@ sys.exit(0)
             assert not (real_aw / "projects" / "scratch-x").exists()
             captured_agy = capsys.readouterr()
             assert "DISCARDED" in captured_agy.err
-            assert "IPD 1vwjdl: agent changed AW_HOME" in captured_agy.err
+            assert "IPD 45nin-ziw24: agent changed AW_HOME" in captured_agy.err
             assert not (run_dir / "agent-aw-home").exists() or not any(
                 (run_dir / "agent-aw-home").iterdir()
             )
@@ -636,7 +638,7 @@ Path({str(observed_agy)!r}).write_text(os.environ.get("AW_HOME", "UNSET"), encod
             },
             "queue": [],
         }
-        item = {"position": 1, "id6": "1vwjdl", "setid": "s4pys7"}
+        item = {"position": 1, "id6": "45nin-ziw24", "setid": "68kun-maj31"}
 
         with (
             mock.patch.dict(os.environ, {"AW_HOME": str(driver_aw_home)}),

@@ -1,4 +1,4 @@
-"""Behavioral tests for verb-first top-level CLI commands (`xocj8i`, spec `ogd2nv`).
+"""Behavioral tests for verb-first top-level CLI commands (`28fod-toq58`, spec `12com-duv52`).
 
 Covers:
 1. `aw review`/`rev`, `aw exec`, and `aw plan`/`grad`/`graduate` routing through
@@ -8,11 +8,11 @@ Covers:
    `opencode`-only and `agy`-only, normalized selector forwarding, `--action execute`
    legality (approved IPDs + Set orchestrators accepted; `to-review`/`draft`/non-IPDs
    refused with exit 2), bare `aw exec`/`aw plan` refusing without a selector rather than
-   running `"all"`, and `aw validate` omitted (deferred to backlog `2hssxe`).
+   running `"all"`, and `aw validate` omitted (deferred to backlog `51yuf-boh78`).
 2. `aw approve` interactive TTY auto-attestation for plans, specs, and selector-only
    `aw approve -s reviewed --sid <set>`, non-interactive/`--agent`/`--json` refusal with
    exit 2 when `--by-human` or `--message` is missing, approval succeeding with
-   `--by-human --message`, `9ifwdx` bulk-stale guard, `55tt85` unreviewed-plan gate, and
+   `--by-human --message`, `34pis-dup46` bulk-stale guard, `45tiw-wus51` unreviewed-plan gate, and
    exit-2 refusal on bare `aw approve`, invalid selector expressions, or non-plan/non-spec
    targets.
 3. Backward compatibility for `aw run` (including `aw run as <agy-profile>` reaching
@@ -617,7 +617,7 @@ class TestVerbFirstRunnerRouting(_VerbTestBase):
 
 
 class TestAwApprove(_VerbTestBase):
-    """Tests for top-level `aw approve` (spec `ogd2nv` R-16)."""
+    """Tests for top-level `aw approve` (spec `12com-duv52` R-16)."""
 
     def _seed_approve_repo(self) -> Path:
         repo = copy_template_repo(self.base / "approve-repo")
@@ -865,7 +865,7 @@ class TestAwApprove(_VerbTestBase):
             (repo / ".aw" / "records" / "plans" / "pending").glob("*unrev1*.ipd.md")
         )
 
-        # 55tt85 unreviewed-plan gate: refused without --allow-unreviewed, succeeds with it
+        # 45tiw-wus51 unreviewed-plan gate: refused without --allow-unreviewed, succeeds with it
         with mock.patch.object(term_mod, "stdin_is_interactive", return_value=True):
             rc_ref, out_ref, err_ref = _run_cli(
                 ["approve", "unrev1", "--no-commit", "--dir", str(repo)]
@@ -887,7 +887,7 @@ class TestAwApprove(_VerbTestBase):
             self.assertEqual(rc_ovr, 0, f"out={out_ovr} err={err_ovr}")
             assert_field(unrev, "status", "approved")
 
-        # 9ifwdx bulk-stale confirmation guard: batch with stale review refuses without --accept-stale
+        # 34pis-dup46 bulk-stale confirmation guard: batch with stale review refuses without --accept-stale
         # Create two reviewed plans in set `staleset`, record a review event, then edit one substantively.
         rb = RecordBuilder(repo)
         p_a = rb.plan(

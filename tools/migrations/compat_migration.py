@@ -1,6 +1,6 @@
 """Compatibility contract, previewable idempotent migration/update, rollback, and deprecation.
 
-awoptimize Order 17 (`gnfkh8`). This is the FINAL compatibility layer over the workflow-family
+awoptimize Order 17 (`11gur-cim71`). This is the FINAL compatibility layer over the workflow-family
 migration (Order 14 = inventory + shared assess/advise + plan-review collapse; Order 15 = complex
 orchestrated coordinators; Order 16 = compact workflows + generated shims + promotion gates). It does
 four things, all pure/deterministic and stdlib-only (D138), NON-DESTRUCTIVE, and NEVER removing a
@@ -274,7 +274,7 @@ _CONTRACT_ROWS: Tuple[CompatSurface, ...] = (
         status=STATUS_REMOVED,
         version_boundary="2.0.0",
         migration=(
-            "removed in Set runnerspkg (a1piov OQ-02, IPD 468le0); use `aw agy run` for IPD "
+            "removed in Set runnerspkg (66nex-seq37 OQ-02, IPD 15ceh-vom86); use `aw agy run` for IPD "
             "queues and `aw agy prompt` (with `--add-dir`, `--audit`, and `--verify-only`) "
             "for ad-hoc prompt turns"
         ),

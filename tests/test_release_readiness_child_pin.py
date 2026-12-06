@@ -21,7 +21,7 @@ def test_gates_do_not_execute_decoy_package_in_caller_repo_root(tmp_path: Path) 
     """A decoy agent_workflows package in caller repo_root must not be executed.
 
     Before pinning, Python seeds sys.path[0] from cwd, running the decoy and
-    producing a false verdict. With the af7i6p pin in place, the runner's own
+    producing a false verdict. With the 22dup-cut82 pin in place, the runner's own
     package executes instead, so the decoy's exit code is never returned.
     """
     # Initialize a git repository in tmp_path so the real leak scanner does not
@@ -29,7 +29,7 @@ def test_gates_do_not_execute_decoy_package_in_caller_repo_root(tmp_path: Path) 
     subprocess.run(["git", "init"], cwd=tmp_path, check=True, capture_output=True)
 
     # Initialize a plans directory so ipd lint locates a plans tree rather than
-    # refusing at exit 2 (gonzhl).
+    # refusing at exit 2 (65nuc-huf32).
     (tmp_path / ".aw" / "records" / "plans" / "pending").mkdir(parents=True)
 
     # Build synthetic decoy package in tmp_path.

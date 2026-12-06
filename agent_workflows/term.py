@@ -47,7 +47,7 @@ def strip_ansi(text: str) -> str:
 
 
 # ======================================================================================
-# Visible width and grapheme-safe truncation (spec `uonrjg` Section 9.4)
+# Visible width and grapheme-safe truncation (spec `40guz-bip54` Section 9.4)
 # ======================================================================================
 #
 # THE TWO PRIMITIVES SECTION 9.4 NEEDS, and the reason they live HERE rather than beside each
@@ -377,7 +377,7 @@ _STATUS_WIDTH = max(len(_STATUS_STYLE[k][0]) for k in _STATUS_LINE_LABELS)
 #: falsey value in it. Compared case-insensitively against the stripped value.
 #:
 #: WHY THE VALUE IS INTERPRETED RATHER THAN MERELY TESTED FOR PRESENCE (maintainer ruling,
-#: 2026-09-19; plan `z8ddk0`). `FORCE_COLOR=0` is common in CI configuration and plainly means "do
+#: 2026-09-19; plan `54xir-miz64`). `FORCE_COLOR=0` is common in CI configuration and plainly means "do
 #: not force color". Reading it by TRUTHINESS in Python makes the string `"0"` true, so the value a
 #: user writes to mean "off" FORCED COLOR ON, even into a pipe. That is the one behavior here that is
 #: the exact opposite of what the user asked for, so it is the reading that changed.
@@ -394,7 +394,7 @@ def _force_color_is_forcing() -> bool:
     THE SINGLE FORCING PREDICATE, and the reason it exists as a named helper rather than as an
     inline test is that `should_color` must consult `FORCE_COLOR` TWICE: once to decide whether it
     cancels `NO_COLOR`, and once to decide whether it forces color past TTY detection. Those two
-    readings were INDEPENDENT before plan `z8ddk0` (presence at one site, truthiness at the other),
+    readings were INDEPENDENT before plan `54xir-miz64` (presence at one site, truthiness at the other),
     which is what let a falsey `FORCE_COLOR` both fail to force AND still cancel `NO_COLOR`.
 
     MEASURED AT EXECUTION 2026-09-19 (that plan's F-05): correcting only the forcing site leaves the
@@ -456,7 +456,7 @@ def should_color(
     """Decide whether to emit ANSI color for ``stream`` (default stdout).
 
     THE SINGLE ORIGINATING DEFINITION of the color capability decision, package-wide (plan
-    `z8ddk0`, for spec `uonrjg` R9.3a.2). `runner_shared.should_color` is a sanctioned one-line
+    `54xir-miz64`, for spec `40guz-bip54` R9.3a.2). `runner_shared.should_color` is a sanctioned one-line
     delegation to this function and `pwatch` calls it directly; both previously carried independent
     implementations that DISAGREED with this one, measured 2026-09-19, so a caller must reach this
     body rather than reimplement it.
@@ -483,13 +483,13 @@ def should_color(
     as an argument and therefore cannot leak.
 
     THE TWO LAYERS ARE COMPLEMENTARY, NOT RIVALS, and that is why this merge keeps both: the
-    flag layer (plan `yaxr4i`) sits ABOVE the environment layer and answers "did the operator
-    say so on this command line", while the environment layer (plan `z8ddk0`) decides what the
+    flag layer (plan `61qak-miw18`) sits ABOVE the environment layer and answers "did the operator
+    say so on this command line", while the environment layer (plan `54xir-miz64`) decides what the
     environment means once no flag was given. Each was authored against a base lacking the
     other, so the composition was performed at salvage-integration time on 2026-09-19 rather
     than by either agent. The flag check must stay FIRST (an explicit instruction outranks
     inference) and both `FORCE_COLOR` readings must stay routed through the one forcing
-    predicate (that shared routing is the property `z8ddk0` exists to establish).
+    predicate (that shared routing is the property `54xir-miz64` exists to establish).
 
     The full precedence table is published in ``docs/cli-output-contract.md`` section 1.1 and
     pinned by ``tests/test_term.py``.
@@ -547,7 +547,7 @@ def color_override(args: Any = None) -> Optional[bool]:
 
 
 # ======================================================================================
-# Color DEPTH: the 256 -> 16 -> none ladder (spec `uonrjg` R9.3a.1, R9.3a.2)
+# Color DEPTH: the 256 -> 16 -> none ladder (spec `40guz-bip54` R9.3a.1, R9.3a.2)
 # ======================================================================================
 
 #: The three rungs of the DECISIONS D42 ladder, as named constants so no caller spells a tier
@@ -746,7 +746,7 @@ def resolve_color_depth(
 ) -> str:
     """Resolve the ONE color tier in force for ``stream``: ``'256'``, ``'16'`` or ``'none'``.
 
-    THE SINGLE DEFINITION of color DEPTH, package-wide (spec `uonrjg` R9.3a.2: "the depth is a
+    THE SINGLE DEFINITION of color DEPTH, package-wide (spec `40guz-bip54` R9.3a.2: "the depth is a
     resolved value, not a guess at each call site... it MUST have exactly one definition"). A
     renderer asks this once and selects a palette; it must never re-derive a tier from
     ``COLORTERM``, ``TERM`` or a config read of its own.
@@ -775,13 +775,13 @@ def resolve_color_depth(
     one design decision in this function and it was ruled, not chosen). R9.3a.2 words its top rung
     as ``NO_COLOR``/``--no-color``/``TERM=dumb``/non-TTY, which reads like four env/stream tests to
     perform here. Performing them here would be WRONG twice over. FIRST, it would create a SECOND
-    originating definition of the color decision, which is the exact defect plan `z8ddk0` closed
+    originating definition of the color decision, which is the exact defect plan `54xir-miz64` closed
     when it unified three divergent ``should_color`` implementations. SECOND, this function CANNOT
     see ``--no-color``: the flag never reaches ``os.environ`` (by design, because nested ``aw``
     processes inherit the environment and would be silently restyled), so it arrives only as the
     ``override=`` argument or through ``term.set_color_override``. Delegating gets all four inputs
     right for free, and keeps the ``FORCE_COLOR`` escape hatch that the maintainer's 2026-09-19
-    ruling (plan `pow5sj` OQ-02, READING A) preserved: ``FORCE_COLOR`` still overrides
+    ruling (plan `47pas-hax28` OQ-02, READING A) preserved: ``FORCE_COLOR`` still overrides
     ``NO_COLOR``, and R9.3a.2's "unconditional" is unconditional with respect to the DEPTH PIN
     only.
 
@@ -807,7 +807,7 @@ def resolve_color_depth(
 
 
 # ======================================================================================
-# The AUTHORED 16-color tier (spec `uonrjg` R9.3a.3)
+# The AUTHORED 16-color tier (spec `40guz-bip54` R9.3a.3)
 # ======================================================================================
 
 #: The SGR foreground codes of the sixteen named colors this tier is allowed to use. Written as
@@ -1062,7 +1062,7 @@ def color_16_for_index(code: int) -> int:
     A derived mapping is acceptable here although R9.3a.3 forbids one for lifecycle stages:
     the generic role palette carries no ready/done-style separations that a merge could destroy,
     every generic outcome already prints a WORD (docs/cli-human-guide.md "Color and accessibility"),
-    and the authored-table obligation is scoped by spec `uonrjg` to the twenty lifecycle stages.
+    and the authored-table obligation is scoped by spec `40guz-bip54` to the twenty lifecycle stages.
 
     Deterministic reduction:
     1. Convert the index to RGB using standard xterm definitions:
@@ -1102,7 +1102,7 @@ def color_16_for_index(code: int) -> int:
 # The GENERIC command-outcome and formatting role palette (NOT lifecycle)
 # ======================================================================================
 #
-# SPLIT OUT OF THE OLD `STATUS_COLOR_256` (plan `qdd5jq` E-04, spec `uonrjg` R10.3, criterion A17).
+# SPLIT OUT OF THE OLD `STATUS_COLOR_256` (plan `34yut-qek52` E-04, spec `40guz-bip54` R10.3, criterion A17).
 # That table mixed TWO vocabularies under one name: 32 keys were artifact/runner LIFECYCLE statuses,
 # and 24 were generic command outcomes and formatting roles. Only the lifecycle half is this spec's,
 # and it now resolves through `lifecycle_style` (R10.1). The generic half STAYS, under a name that
@@ -1251,7 +1251,7 @@ def should_unicode(stream: Optional[TextIO] = None) -> bool:
 
 
 # ======================================================================================
-# The lifecycle rendering boundary (spec `uonrjg` R10.2, Sections 9.1, 9.2, 9.4)
+# The lifecycle rendering boundary (spec `40guz-bip54` R10.2, Sections 9.1, 9.2, 9.4)
 # ======================================================================================
 #
 # RESOLUTION AND RENDERING ARE SEPARATE, which is the whole requirement R10.2 states and the one
@@ -1374,7 +1374,7 @@ class Term:
     def status_256(self, status: str, *, width: int = 0) -> str:
         """Format a GENERIC command-outcome word with its 256-color role index, padded to width.
 
-        NO LONGER A LIFECYCLE PATH (plan `qdd5jq` E-04, spec `uonrjg` R10.3, criterion A17). It read
+        NO LONGER A LIFECYCLE PATH (plan `34yut-qek52` E-04, spec `40guz-bip54` R10.3, criterion A17). It read
         the old combined `STATUS_COLOR_256`, which is how a LIFECYCLE status reached a second color
         table; it now reads the generic :data:`ROLE_COLOR_256` only. Lifecycle styling goes through
         :meth:`style_lifecycle_text` and :meth:`format_lifecycle_marker`, which resolve from
@@ -1401,7 +1401,7 @@ class Term:
         return styled
 
     # ----------------------------------------------------------------------------------
-    # Lifecycle RENDERING (spec `uonrjg` R10.2, Sections 9.1 / 9.2 / 9.4)
+    # Lifecycle RENDERING (spec `40guz-bip54` R10.2, Sections 9.1 / 9.2 / 9.4)
     # ----------------------------------------------------------------------------------
 
     def lifecycle_depth(self) -> str:
@@ -2123,7 +2123,7 @@ def stdin_is_interactive(stream: Optional[Any] = None) -> bool:
 
 
 # ======================================================================================
-# Interactivity decision and overrides (IPD `da9n1s`, Set `svqhmp`)
+# Interactivity decision and overrides (IPD `73rav-xar90`, Set `13kes-mac88`)
 # ======================================================================================
 
 #: Process-wide override for interactive prompting decisions.
@@ -2184,7 +2184,7 @@ def is_interactive(
     """Decide whether this process may prompt a human interactively.
 
     THE SINGLE ORIGINATING DEFINITION of the interactivity decision, package-wide
-    (plan `da9n1s`, Set `svqhmp`). Replaces divergent predicates and bare
+    (plan `73rav-xar90`, Set `13kes-mac88`). Replaces divergent predicates and bare
     `sys.stdin.isatty()` checks with a single layered contract.
 
     Precedence (Option A asymmetric ladder, PR-306 / OQ-03):

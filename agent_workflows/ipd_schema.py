@@ -1,12 +1,12 @@
 """Canonical IPD structural schema: the single source of truth for the IPD contract.
 
 This module OWNS the machine-checkable IPD structural contract defined by the specification
-``.aw/records/specs/implemented/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md`` and the
-post-cutover metadata storage model of spec ``4sd62s``. The linter, authoring tools, templates,
+``.aw/records/specs/implemented/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md`` and the
+post-cutover metadata storage model of spec ``45xew-rij49``. The linter, authoring tools, templates,
 ``ipd-spec``, and review/lifecycle integration all derive from or are checked against THIS module so
 the structural contract cannot fork or drift.
 
-Post-cutover metadata storage (spec ``4sd62s`` 4.1-4.2): all ``aw``-owned plan metadata and event
+Post-cutover metadata storage (spec ``45xew-rij49`` 4.1-4.2): all ``aw``-owned plan metadata and event
 history live in the tracked per-artifact JSONL log ``.aw/records/meta/<id6>.jsonl`` and are managed
 through ``aw`` commands (``aw ipd scaffold``, ``aw ipd set``, ``aw ipd dependencies set``,
 ``aw ipd coverage``, ``aw reviews record``, ``aw ipd finalize``, ``aw describe``) and inspected with
@@ -43,7 +43,7 @@ KINDS: FrozenSet[str] = frozenset((KIND_CHILD, KIND_ORCHESTRATOR))
 
 # --------------------------------------------------------------------------------------
 # H2 heading orders per kind (spec Section 4.3), matching the post-cutover templates under
-# `.aw/system/workflows/assess/templates/`. Post-cutover (spec `4sd62s` 4.1), records carry no
+# `.aw/system/workflows/assess/templates/`. Post-cutover (spec `45xew-rij49` 4.1), records carry no
 # `## Workflow history` section (`aw show <id6> --history` renders the event log); `H_WORKFLOW_HISTORY`
 # is retained here as the historical heading constant for legacy callers and `m0001`. In BOTH kinds
 # the execution checklist is the H2 immediately after "## Goal" and the validation checklist is the
@@ -66,7 +66,7 @@ H_VALIDATION_ORCH = (
     "Validation and cross-check (verify before reporting the Set complete)"
 )
 H_APPROVAL_GATE = "Approval and execution gate"
-# Optional coverage findings heading (spec 25kzda Section 2.5e, plan 8mabmu):
+# Optional coverage findings heading (spec 76hik-sih74 Section 2.5e, plan 66zag-kat16):
 H_COVERAGE_FINDINGS = "Coverage findings"
 OPTIONAL_H2: FrozenSet[str] = frozenset((H_COVERAGE_FINDINGS,))
 # Orchestrator-only headings:
@@ -135,7 +135,7 @@ def validation_precedes_gate(kind: str) -> bool:
 
 
 # --------------------------------------------------------------------------------------
-# Metadata schema (spec `4sd62s` 4.1-4.2 and IPD structure spec Section 4.4).
+# Metadata schema (spec `45xew-rij49` 4.1-4.2 and IPD structure spec Section 4.4).
 #
 # Post-cutover, aw-owned plan metadata lives in `.aw/records/meta/<id6>.jsonl`, managed by `aw`
 # commands (`aw ipd scaffold`, `aw ipd set`, `aw ipd dependencies set`, `aw ipd coverage`,
@@ -154,7 +154,7 @@ META_REQUIRED: Tuple[str, ...] = (
     "Author",
     "Id",
 )
-# Post-cutover log-format required logical metadata fields (spec `4sd62s` 4.1 and patched
+# Post-cutover log-format required logical metadata fields (spec `45xew-rij49` 4.1 and patched
 # ipd-structure-and-linting spec Section 4.4): Concern and Scope live as optional body sections
 # rather than required metadata bullets. META_REQUIRED above stays unchanged for legacy bullet calls.
 META_REQUIRED_LOG: Tuple[str, ...] = (
@@ -176,8 +176,8 @@ META_APPROVAL = "Approval"
 # The reserved template placeholder for the Date metadata field.
 TEMPLATE_DATE_PLACEHOLDER = "<YYYY-MM-DD>"
 _DATE_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
-# Scope-Paths (Order oorry1): a machine-readable allowlist of the repo-relative paths a plan may
-# change, so a later finalize transaction (Order v7e88a) can compare declared vs actually-changed
+# Scope-Paths (Order 74set-jog30): a machine-readable allowlist of the repo-relative paths a plan may
+# change, so a later finalize transaction (Order 93quh-zoq35) can compare declared vs actually-changed
 # paths. Recognized-but-OPTIONAL: it is NOT in META_REQUIRED (adding it there would fail every
 # existing pending plan at the always-on `author` metadata check and defeat the grandfather
 # guarantee). Its requirement is CONDITIONAL and lives in the checkpoint layer (ipd_lint,
@@ -188,7 +188,7 @@ META_SCOPE_PATHS = "Scope-Paths"
 # declaring a real allowlist. It is stored in the plan's metadata log (`.aw/records/meta/<id6>.jsonl`)
 # so it travels with the plan across clones.
 SCOPE_PATHS_GRANDFATHERED = "grandfathered"
-# Item-Dependencies (Order g69y23, ipddeps Set; spec 25kzda 2.7): the machine-readable, id6-grounded
+# Item-Dependencies (Order 90sut-kay64, ipddeps Set; spec 76hik-sih74 2.7): the machine-readable, id6-grounded
 # statement of a plan's CROSS-IPD prerequisites - a DIFFERENT layer from the intra-plan `Depends on:`
 # E-item field (`parse_depends_on`), which orders steps WITHIN one plan. Recognized-but-OPTIONAL at
 # the schema layer (NOT in META_REQUIRED, mirroring META_SCOPE_PATHS / META_BLOCKS_RELEASE /
@@ -197,7 +197,7 @@ SCOPE_PATHS_GRANDFATHERED = "grandfathered"
 # resolution, and the DAG (dangling / cycle / ambiguity) live in child 02's shared predicate + the
 # phased `aw ipd lint` / `aw check` rules, NOT here. Positioned immediately after `Scope-Paths`
 # (spec 2.7). The canonical field position for the write primitive is enforced in
-# the record's log, through `artifact_meta.append` (spec `4sd62s` 4.3).
+# the record's log, through `artifact_meta.append` (spec `45xew-rij49` 4.3).
 META_ITEM_DEPENDENCIES = "Item-Dependencies"
 # The reserved scaffold sentinel: a freshly scaffolded plan carries `Item-Dependencies: unresolved`
 # (never blank, never `none`) so a not-yet-triaged plan is an HONEST not-ready draft. `unresolved`
@@ -207,24 +207,24 @@ META_ITEM_DEPENDENCIES = "Item-Dependencies"
 ITEM_DEPENDENCIES_UNRESOLVED = "unresolved"
 # The explicit "no cross-IPD prerequisites" value (distinct from the `unresolved` scaffold sentinel).
 ITEM_DEPENDENCIES_NONE = "none"
-# Blocks-Release (Order si3mmt): an optional, single-valued release-gate field (a release id6 or the
+# Blocks-Release (Order 93kog-weq56): an optional, single-valued release-gate field (a release id6 or the
 # sentinel `next`) declaring that this plan must be done before that release ships, matching the
 # semantics the field already has on backlog items and specs (AGENTS.md "Release gates"). Recognized
 # but OPTIONAL (NOT in META_REQUIRED), mirroring META_SCOPE_PATHS: recognition here only stops the
 # IPD-M103 "unknown field" lint error; value validation (does the target resolve to a release
 # record) lives in the `aw check` surface (child 03), not the schema layer.
 META_BLOCKS_RELEASE = "Blocks-Release"
-# From-Backlog (Order ku93tn; ratified single-valued in fact by plan okp2o4, Set fbcardinal): an
+# From-Backlog (Order 70jiq-dep36; ratified single-valued in fact by plan 88raj-fiy50, Set fbcardinal): an
 # optional, single-valued link field naming the backlog item id6 this plan graduated from, so the
 # backlog->plan graduation relationship is machine-readable (the bklggrad close-legitimacy predicate
 # in child 02 consumes it to confirm a blocking backlog item's release gate was handed off to a plan).
-# The field is single-valued IN FACT as of plan okp2o4; `Graduated-To` remains the one multi-valued
+# The field is single-valued IN FACT as of plan 88raj-fiy50; `Graduated-To` remains the one multi-valued
 # link field. Recognized but OPTIONAL (NOT in META_REQUIRED), mirroring META_SCOPE_PATHS/
 # META_BLOCKS_RELEASE: recognition here only stops the IPD-M103 "unknown field" lint error; value
 # validation (does the target resolve to a backlog item id6, is the token malformed) lives in the
 # `aw check` surface (check.from-backlog-dangling / check.from-backlog-malformed), not the schema layer.
 META_FROM_BACKLOG = "From-Backlog"
-# Graduation-source link absent sentinels (plan 3cs7qg): these literal values mean "no source item"
+# Graduation-source link absent sentinels (plan 16xeb-ver48): these literal values mean "no source item"
 # and every reader of a graduation-source link (`From-Backlog` AND `From-Spec`) treats them as if
 # the field were absent; comparison is case-insensitive after stripping surrounding quotes.
 SOURCE_LINK_ABSENT_SENTINELS: FrozenSet[str] = frozenset({"-", "none", "unresolved"})
@@ -279,7 +279,7 @@ def classify_source_link(value: Optional[str]) -> SourceLinkClassification:
         `artifact_core.is_valid_artifact_id`.
       - malformed: anything else, including any comma-bearing or multi-token value.
 
-    The field is single-valued IN FACT as of plan okp2o4 (Set fbcardinal). `Graduated-To` remains
+    The field is single-valued IN FACT as of plan 88raj-fiy50 (Set fbcardinal). `Graduated-To` remains
     the one multi-valued link field in the IPD contract. Built strictly on `source_link_is_absent`
     and `artifact_core.is_valid_artifact_id`; introduces no new regex and no duplicate validator
     (GUIDING_PRINCIPLES P8).
@@ -296,7 +296,7 @@ def classify_source_link(value: Optional[str]) -> SourceLinkClassification:
 classify_source_link_value = classify_source_link
 
 
-# From-Spec (detrun Order bmh754, spec 25kzda; the surviving residue of an otherwise-shipped Set): the
+# From-Spec (detrun Order 22qur-peh16, spec 76hik-sih74; the surviving residue of an otherwise-shipped Set): the
 # SPEC-side sibling of META_FROM_BACKLOG - an optional, single-valued link field naming the spec id6
 # this plan graduated from, so the spec->plan graduation relationship is machine-readable in the same
 # shape the backlog->plan one already is. This is a SECOND graduation SOURCE, not a second mechanism:
@@ -309,7 +309,7 @@ classify_source_link_value = classify_source_link
 # `aw check` surface (check.from-spec-dangling), NOT the schema layer - the same split every other
 # recognized-but-optional field uses (Scope-Paths / Blocks-Release / From-Backlog / Priority).
 META_FROM_SPEC = "From-Spec"
-# Graduated-To (setidhard Order bwgyum, spec 4w7d6s G3/G5): the FORWARD half of the graduation link,
+# Graduated-To (setidhard Order 39rez-moq17, spec 77sin-div76 G3/G5): the FORWARD half of the graduation link,
 # naming the plan Set (or Sets) a source became, so graduation is machine-readable in BOTH directions
 # rather than only from the child back to its source. It is MULTI-VALUED (`<setid>[, <setid>...]`),
 # which is the one structural difference from every other link field here, because a source may
@@ -324,32 +324,32 @@ META_FROM_SPEC = "From-Spec"
 # (check.graduated-to-dangling / -malformed / -duplicate, in `releases.check_graduated_to`), NOT the
 # schema layer - the same split every other recognized-but-optional field uses.
 META_GRADUATED_TO = "Graduated-To"
-# xprio Order 1b45el (graduated from backlog p9o1oo): a UNIFORM, recognized-but-OPTIONAL `Priority`
+# xprio Order 11het-haw85 (graduated from backlog 49joz-mup55): a UNIFORM, recognized-but-OPTIONAL `Priority`
 # field (the shared low/medium/high vocab is backlog.PRIORITIES; do NOT fork it). Recognition here
 # only stops the IPD-M103 "unknown field" lint error; the ENUM value check lives in the `aw check`
 # surface (check.priority-invalid), NOT the schema layer, mirroring Scope-Paths/Blocks-Release/
 # From-Backlog. Absent = unprioritized (no forced default; existing plans are not mass-failed).
-# Required at the ready-to-execute gate (planprio lkexaw E-02).
+# Required at the ready-to-execute gate (planprio 17mox-xoc89 E-02).
 META_PRIORITY = "Priority"
 # The reserved sentinel values that grandfather a pre-cutoff plan or mark an untriaged scaffold draft
-# (planprio lkexaw E-02; mirroring SCOPE_PATHS_GRANDFATHERED and ITEM_DEPENDENCIES_UNRESOLVED).
+# (planprio 17mox-xoc89 E-02; mirroring SCOPE_PATHS_GRANDFATHERED and ITEM_DEPENDENCIES_UNRESOLVED).
 PLAN_PRIORITY_GRANDFATHERED = "grandfathered"
 PLAN_PRIORITY_UNRESOLVED = "unresolved"
-# wkindname Order ng2blv (graduated from backlog 1ap48y): a recognized-but-OPTIONAL `Work-Kind` field
+# wkindname Order 78dur-sej19 (graduated from backlog 90sen-voq15): a recognized-but-OPTIONAL `Work-Kind` field
 # recording the NATURE of the work (bug/feature/chore/security/followup). The shared vocabulary is
 # `backlog.KINDS` (imported by the `aw check` rule; do NOT fork it and do NOT define a per-type
 # subset). The name is `Work-Kind`, NOT `Kind`, because `Kind` is already booked four times over on
 # disjoint vocabularies: this schema's own REQUIRED structural `Kind` (KINDS = child|orchestrator),
 # `research_contract.KINDS` (17 document types), `comms.KINDS` (ask|reply|task|handoff|fyi), and
-# `backlog.KINDS` (the work-nature set, renamed on disk to `- Work-Kind:` by Order 9trlc3).
+# `backlog.KINDS` (the work-nature set, renamed on disk to `- Work-Kind:` by Order 76ben-hen46).
 # Recognition here only stops the IPD-M103 "unknown field" lint error; the ENUM value check lives in
 # the `aw check` surface (check.work-kind-invalid), NOT the schema layer, mirroring Priority/
 # Scope-Paths/Blocks-Release/From-Backlog. Absent = unclassified (no forced default; existing plans
-# are not mass-failed). Required at the ready-to-execute gate (planprio lkexaw E-02).
+# are not mass-failed). Required at the ready-to-execute gate (planprio 17mox-xoc89 E-02).
 META_WORK_KIND = "Work-Kind"
 PLAN_WORK_KIND_GRANDFATHERED = "grandfathered"
 PLAN_WORK_KIND_UNRESOLVED = "unresolved"
-# fullauto Order 97df1z / spec 4sd62s 4.1a, 4.4: the STRUCTURED readiness signal a gate review
+# fullauto Order 62haf-ser76 / spec 45xew-rij49 4.1a, 4.4: the STRUCTURED readiness signal a gate review
 # records in `.aw/records/meta/<id6>.jsonl` via `aw reviews record` (replacing the quoted legacy
 # `- Readiness:` bullet and prose regex over history lines). The closed values are `go`,
 # `go-pending-approval`, and `no-go` (mapped from `/plan-review`'s readiness vocabulary). Recognized
@@ -363,7 +363,7 @@ READINESS_VALUES: FrozenSet[str] = frozenset(("go", "go-pending-approval", "no-g
 # workflow's vocabulary `go` means the clean bar is met AND the human already approved, a strictly
 # stronger condition than `go-pending-approval`, so refusing it would be surprising.
 READINESS_APPROVABLE: FrozenSet[str] = frozenset(("go", "go-pending-approval"))
-# Coverage attestation fields (spec 25kzda Section 2.5e; spec 4sd62s 4.4). Written only by an
+# Coverage attestation fields (spec 76hik-sih74 Section 2.5e; spec 45xew-rij49 4.4). Written only by an
 # `op: coverage` event via `aw ipd coverage <id6>` in `.aw/records/meta/<id6>.jsonl`; never hand-edited.
 META_COVERAGE = "Coverage"
 META_COVERAGE_FINGERPRINT = "Coverage-Fingerprint"
@@ -378,7 +378,7 @@ META_SCOPE_EXCEEDED = "Scope-Exceeded"
 # is refused by lint.
 META_ATTENDED = "Attended"
 ATTENDED_REQUIRED = "required"
-# `review_depth` (`simple | standard | complex | orchestrator`; spec k3yx72 Section 7.2; spec 4sd62s
+# `review_depth` (`simple | standard | complex | orchestrator`; spec 34var-nim29 Section 7.2; spec 45xew-rij49
 # 4.2c). Recorded in `.aw/records/meta/<id6>.jsonl` by `aw reviews record --review-depth ...` during
 # review finalization (replacing the quoted legacy `- Review-Depth:` bullet). Recognized but OPTIONAL;
 # absent means no tier has been recorded.
@@ -386,7 +386,7 @@ META_REVIEW_DEPTH = "Review-Depth"
 REVIEW_DEPTH_VALUES: FrozenSet[str] = frozenset(
     ("simple", "standard", "complex", "orchestrator")
 )
-# `short_description` (spec 4sd62s 4.2; Set metastore, IPD py2vu9). Set at creation with
+# `short_description` (spec 45xew-rij49 4.2; Set metastore, IPD 74nuq-siq95). Set at creation with
 # `aw ipd scaffold --summary "<text>"` or updated with `aw describe <id6> --summary "<text>" --apply`
 # (replacing the quoted legacy `- Short-Description:` bullet). Recognized but OPTIONAL so plans
 # without one stay valid.
@@ -453,9 +453,9 @@ class MetaError(NamedTuple):
 
 
 def read_readiness(text: str) -> Optional[str]:
-    """The plan's ``readiness`` value NORMALIZED to the closed enum, or None (fullauto 97df1z).
+    """The plan's ``readiness`` value NORMALIZED to the closed enum, or None (fullauto 62haf-ser76).
 
-    Post-cutover (spec ``4sd62s`` 4.1a, 4.4), ``readiness`` is written into
+    Post-cutover (spec ``45xew-rij49`` 4.1a, 4.4), ``readiness`` is written into
     ``.aw/records/meta/<id6>.jsonl`` only by a gate ``review`` event via ``aw reviews record`` and
     inspected with ``aw show <id6>``. Returns one of ``READINESS_VALUES`` for a recognized value,
     and None when absent or outside the enum. Absent and unrecognized return the same value here so
@@ -523,7 +523,7 @@ def validate_metadata(
             )
         )
 
-    # Review-Depth (revsteps gv3smb E-01; spec k3yx72 Section 7.2): OPTIONAL, so absence is silent;
+    # Review-Depth (revsteps 34xuv-kep69 E-01; spec 34var-nim29 Section 7.2): OPTIONAL, so absence is silent;
     # but a PRESENT value outside the closed enum is an error, reported by `ipd_lint.check_metadata`
     # as IPD-M104.
     review_depth = fields.get(META_REVIEW_DEPTH)
@@ -537,7 +537,7 @@ def validate_metadata(
             )
         )
 
-    # Readiness (fullauto 97df1z): OPTIONAL, so absence is silent; but a PRESENT value outside the
+    # Readiness (fullauto 62haf-ser76): OPTIONAL, so absence is silent; but a PRESENT value outside the
     # closed enum is an error, reported by `ipd_lint.check_metadata` as IPD-M104. This enum check
     # lives HERE rather than in the `aw check` surface that Priority/Work-Kind use, and the
     # distinction is the vocabulary's OWNER: `backlog.PRIORITIES`/`backlog.KINDS` are owned by
@@ -598,7 +598,7 @@ def validate_metadata(
     has_order = "Order" in fields
     if has_set != has_order:
         errors.append(MetaError("Set/Order", "Set and Order are required together"))
-    # setidlen x75obw E-05 (catalog I-17): the setid LENGTH refusal. Only the ERROR tier lives here,
+    # setidlen 90noc-joc23 E-05 (catalog I-17): the setid LENGTH refusal. Only the ERROR tier lives here,
     # because this validator is PURE (no repo, so no cutover to read) and an error is the one tier
     # that is unconditional: a setid over the maximum is refused on any plan a human is currently
     # authoring, and a TERMINAL plan never reaches this check at all (`ipd_lint.lint_text` returns the
@@ -702,7 +702,7 @@ def _check_path_status(status: str, directory: str) -> List[MetaError]:
 
 
 # --------------------------------------------------------------------------------------
-# Scope-Paths allowlist grammar (Order oorry1)
+# Scope-Paths allowlist grammar (Order 74set-jog30)
 # --------------------------------------------------------------------------------------
 #
 # A plan's `Scope-Paths` value is EITHER the reserved sentinel `grandfathered` OR a
@@ -797,7 +797,7 @@ def parse_scope_paths(value: str) -> Tuple[List[str], bool, List[str]]:
         return [], True, []
     if v == "":
         return [], False, ["Scope-Paths must not be empty"]
-    # planprio lkexaw E-12: the scaffold's placeholder (`TODO (comma-separated repo-relative paths or
+    # planprio 17mox-xoc89 E-12: the scaffold's placeholder (`TODO (comma-separated repo-relative paths or
     # pathspecs)`) is NOT a path. Before this, it parsed as one relative entry and passed the
     # ready-to-execute gate, so a plan approved with the placeholder still in place linted clean. The
     # test is the leading `TODO` token, the marker every scaffold placeholder in this module uses.
@@ -830,7 +830,7 @@ def parse_scope_paths(value: str) -> Tuple[List[str], bool, List[str]]:
 
 
 def parse_plan_priority(value: str) -> Tuple[Optional[str], bool, Optional[str]]:
-    """Parse a `Priority` metadata value on an IPD (planprio lkexaw E-02).
+    """Parse a `Priority` metadata value on an IPD (planprio 17mox-xoc89 E-02).
 
     Returns ``(priority, is_grandfathered, error)`` where ``is_grandfathered`` is True
     iff value is PLAN_PRIORITY_GRANDFATHERED. When valid, ``priority`` is the vocabulary
@@ -855,7 +855,7 @@ def parse_plan_priority(value: str) -> Tuple[Optional[str], bool, Optional[str]]
 
 
 def parse_plan_work_kind(value: str) -> Tuple[Optional[str], bool, Optional[str]]:
-    """Parse a `Work-Kind` metadata value on an IPD (planprio lkexaw E-02).
+    """Parse a `Work-Kind` metadata value on an IPD (planprio 17mox-xoc89 E-02).
 
     Returns ``(work_kind, is_grandfathered, error)`` where ``is_grandfathered`` is True
     iff value is PLAN_WORK_KIND_GRANDFATHERED. When valid, ``work_kind`` is the vocabulary
@@ -880,7 +880,7 @@ def parse_plan_work_kind(value: str) -> Tuple[Optional[str], bool, Optional[str]
 
 
 # --------------------------------------------------------------------------------------
-# Item-Dependencies grammar (Order g69y23, ipddeps Set; spec 25kzda 2.7-2.8)
+# Item-Dependencies grammar (Order 90sut-kay64, ipddeps Set; spec 76hik-sih74 2.7-2.8)
 # --------------------------------------------------------------------------------------
 #
 # A whole-plan, id6-grounded statement of CROSS-IPD prerequisites. The value is one of:
@@ -894,7 +894,7 @@ def parse_plan_work_kind(value: str) -> Tuple[Optional[str], bool, Optional[str]
 #     where <type> in {ipd, spec, backlog}. `state:ipd:executed:<id6>` is ILLEGAL and must be
 #     written as `executed:<id6>` (so the "must be executed" edge has ONE canonical spelling).
 #
-# This parser validates SYNTAX only (Order g69y23 scope). Edge-target RESOLUTION (does the id6
+# This parser validates SYNTAX only (Order 90sut-kay64 scope). Edge-target RESOLUTION (does the id6
 # name a real artifact) and the DAG (dangling / cycle / ambiguity) live in child 02's shared
 # predicate. Kept deliberately disjoint from the intra-plan `parse_depends_on` (E-ids): an E-id is
 # never a legal Item-Dependencies token, and an id6 is never a legal `Depends on:` token.
@@ -908,9 +908,9 @@ _ITEM_DEP_STATE_STATUSES: Dict[str, FrozenSet[str]] = {
     "ipd": frozenset(
         ("draft", "to-review", "reviewed", "approved", "auto-approved", "reusable")
     ),
-    # Set placelib (d1lo52) E-05: DERIVED from `lifecycle_dirs.LIFECYCLE_SUBDIRS["specs"]`, never re-listed.
+    # Set placelib (74jeb-zah88) E-05: DERIVED from `lifecycle_dirs.LIFECYCLE_SUBDIRS["specs"]`, never re-listed.
     "spec": frozenset(_LD.LIFECYCLE_SUBDIRS["specs"]),
-    # bklgrad Order 01 (v58bvy) E-08: DERIVED from `backlog.STATUSES`, never re-listed. A second
+    # bklgrad Order 01 (34fux-siv85) E-08: DERIVED from `backlog.STATUSES`, never re-listed. A second
     # hardcoded copy here is what made `state:backlog:graduated:<id6>` unparseable when `graduated`
     # was added to the backlog vocabulary, so the two sets are now provably identical by construction
     # (GUIDING_PRINCIPLES P8) and a future status addition cannot silently desync this gate.
@@ -1031,7 +1031,7 @@ def _parse_item_dependency_edge(
 def parse_item_dependencies(
     value: str,
 ) -> Tuple[List[ItemDependency], bool, Optional[str]]:
-    """Parse an `Item-Dependencies` metadata value (spec 25kzda 2.7).
+    """Parse an `Item-Dependencies` metadata value (spec 76hik-sih74 2.7).
 
     Returns ``(edges, ready, error)``:
       * ``edges``  - the parsed edges in CANONICAL order (empty for `none`/`unresolved`/empty).
@@ -1103,7 +1103,7 @@ def canonical_item_dependencies(value: str) -> Tuple[Optional[str], Optional[str
 
 
 # --------------------------------------------------------------------------------------
-# Cross-IPD dependency RULE FAMILY (ipddeps Order ovbnyq; spec 25kzda 2.9-2.11).
+# Cross-IPD dependency RULE FAMILY (ipddeps Order 75zec-yag10; spec 76hik-sih74 2.9-2.11).
 # One shared rule-id vocabulary consumed by the check_engine evaluator, phased ipd lint, and the
 # child-03 hook, so the surfaces cannot diverge.
 # --------------------------------------------------------------------------------------
@@ -1408,10 +1408,10 @@ def size_warning(task_group_count: int, e_leaf_count: int) -> bool:
 
 
 # --------------------------------------------------------------------------------------
-# Followability guidance (spec Section 8.2; research `nj8zdp`, 2026-11-08) - ADVISORY ONLY
+# Followability guidance (spec Section 8.2; research `22weq-nix66`, 2026-11-08) - ADVISORY ONLY
 # --------------------------------------------------------------------------------------
 #
-# WHY THESE NUMBERS. Measured over 425 runner execute turns (research `nj8zdp`): plans with at most 5
+# WHY THESE NUMBERS. Measured over 425 runner execute turns (research `22weq-nix66`): plans with at most 5
 # E-items finished cleanly on the first attempt 62 to 66% of the time, plans with 8 or more 40%; plans
 # declaring more than 8 Scope-Paths ran longer and retried more; a typical clean E-item changed about
 # one file. The maintainer's ruling (2026-11-08) is that these are GUIDANCE, not caps: "We don't want
@@ -1459,7 +1459,7 @@ def countable_scope_paths(scope_paths: Sequence[str]) -> int:
 
 
 #: A suite-level pass line is acceptable evidence only alongside something specific; on its own it
-#: cannot show that every unit an item covers was done (research `nj8zdp`: 23% of executed V-items had
+#: cannot show that every unit an item covers was done (research `22weq-nix66`: 23% of executed V-items had
 #: exactly that shape).
 _SUITE_ONLY_RE = re.compile(
     r"\b(summary line|suite|core (gate|tier)|full (suite|tier)|all tests|tests pass|pytest)\b",
@@ -1490,7 +1490,7 @@ def evidence_names_no_unit(required_evidence: str) -> bool:
 
     That is: it mentions the suite, names no concrete unit, and asks for nothing specific (a diff,
     a listing, a per-item output, a before/after comparison, a demonstrated behavior). Tuned on this
-    repository's 1,762 plans (research `nj8zdp`): the remaining hits are evidence like "paste the
+    repository's 1,762 plans (research `22weq-nix66`): the remaining hits are evidence like "paste the
     final summary line of the bare `python3 -m pytest` run" as a V-item's whole demand, which is the
     shape that cannot show every unit of the item was done. A suite line is FINE beside specific
     evidence; this only fires when it is the entire demand."""
@@ -1631,7 +1631,7 @@ def e_item_density_advisory(action: str) -> Optional[str]:
     Advisory only: returns a human-readable reason if the action text names multiple
     independent deliverables or test-surfaces, or None if single-concern. Uses the
     "one concern / executable-in-one-focused-pass" definition canonically stated in
-    plan-review.md (Order 06 por1hi).
+    plan-review.md (Order 06 15jac-jey50).
     """
     if not action or not action.strip():
         return None
@@ -1738,7 +1738,7 @@ OQ_STATUS_VALUES: FrozenSet[str] = frozenset(("open", "resolved", "deferred"))
 #: extra subfield. The parser (`ipd_lint`, the `- Field: value` capture under an `### OQ-NN:` heading)
 #: is deliberately OPEN-ENDED and carries any subfield into the parsed dict.
 #:
-#: `Finding` is the plqjt7 E-08 convention: a blocking question ESCALATING an unfixed review finding
+#: `Finding` is the 12qof-dog93 E-08 convention: a blocking question ESCALATING an unfixed review finding
 #: names it as `- Finding: F-3` (comma-separate several). `check.review-finding-unescalated` matches
 #: THIS TYPED FIELD, never the rationale prose - a substring search over prose would be spoofable by
 #: any incidental mention and brittle against rewording. It is OPTIONAL: only a question escalating a
@@ -1748,7 +1748,7 @@ OQ_STATUS_VALUES: FrozenSet[str] = frozenset(("open", "resolved", "deferred"))
 #: author reading the schema finds the convention. If a future change makes `OQ_FIELDS` a CLOSED
 #: allowlist, `Finding` must stay in it or every escalation becomes a structural error.
 #:
-#: durablecapture `rnkqrc` E-01 adds `Carrier` on the same terms and for the same reason. A question or
+#: durablecapture `77fuj-dij49` E-01 adds `Carrier` on the same terms and for the same reason. A question or
 #: a deferred row that names an UNFIXED DEFECT must hand it to something that is revisited, and the
 #: reference is matched STRUCTURALLY (`- Carrier: <id6>`), never by prose. See `CARRIER_FIELD` below for
 #: the full vocabulary (`Carrier`, `Carrier-Evidence`, `Carrier-Declined`) and why prose is refused.
@@ -1765,7 +1765,7 @@ OQ_FIELDS: Tuple[str, ...] = (
 
 
 # --------------------------------------------------------------------------------------
-# Durable-carrier vocabulary (durablecapture `rnkqrc` E-01)
+# Durable-carrier vocabulary (durablecapture `77fuj-dij49` E-01)
 #
 # WHAT THIS EXISTS TO STOP, in the maintainer's words (2026-09-05): "A note in an executed IPD is 100%
 # guaranteed to be the same as not writing it anywhere." That is literally true. `attention_contract`
@@ -1822,7 +1822,7 @@ CARRIER_FIELDS: Tuple[str, ...] = (
 #: A `## Deferred / out of scope` row's carrier subfields are written INDENTED under the bullet, e.g.
 #:
 #:     - MAKING WALKTHROUGHS READABLE: they are `tracked=False` by design.
-#:       - Carrier: 8kttqq
+#:       - Carrier: 88mih-zor94
 #:
 #: which is the same indented `- Key: value` shape an `E-*`/`V-*` leaf already uses, so no new grammar
 #: is introduced. This pattern captures ONE such subfield line; the section walker owns the pairing of a

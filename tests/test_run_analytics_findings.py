@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""runanalytics Order 06 (`aflsz3`) E-09: the ranked findings contract.
+"""runanalytics Order 06 (`84sok-jay26`) E-09: the ranked findings contract.
 
 HERMETICITY. Every fixture is a literal built in this file; nothing reads `.aw/records/runs/`. See the
 header of `test_run_analytics_taxonomy.py` for the reasoning.
@@ -32,7 +32,7 @@ a row, and the refusal message needle each one asserts is the specific sentence 
 what to fix. They stay one test per refusal, each with a one-line docstring. The same goes for tests
 whose subject is a module constant rather than a produced finding.
 
-Restored for backlog q86fxm from findings b1mx2w and source revision 19313eed^; source-reading tests were deliberately not restored per repository conventions.
+Restored for backlog 22xem-raq70 from findings 73zom-mat56 and source revision 19313eed^; source-reading tests were deliberately not restored per repository conventions.
 """
 
 from __future__ import annotations

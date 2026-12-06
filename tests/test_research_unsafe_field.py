@@ -214,8 +214,8 @@ class TestResearchUnsafeField(unittest.TestCase):
 
     def test_limit_one_newline_injection_and_last_wins(self):
         # LIMIT ONE (F-05): A research doc produced by newline injection.
-        # Carrier deftzy closes the write path. A checker cannot see the unsplit text.
-        # Executed plan jnpl08 catches repeated status key, but unreported blocks-release remains.
+        # Carrier 70muw-kiw26 closes the write path. A checker cannot see the unsplit text.
+        # Executed plan 10buq-qoz45 catches repeated status key, but unreported blocks-release remains.
         injected_block = (
             "---\n"
             "id: nl0001\n"
@@ -263,7 +263,7 @@ class TestResearchUnsafeField(unittest.TestCase):
         self.assertEqual(len(entries), 1, "Doc remains indexed")
 
     def test_limit_two_no_sanitization_bytes_unchanged(self):
-        # LIMIT TWO: check_drift reports but does NOT sanitize (carrier llnvwj handles rendering)
+        # LIMIT TWO: check_drift reports but does NOT sanitize (carrier 78sub-wet99 handles rendering)
         unsafe_val = "sum\x1b[31minjected\x1b[0m"
         doc_path = self._write_doc(id6="san001", summary=unsafe_val)
 

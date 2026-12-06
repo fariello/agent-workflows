@@ -1,6 +1,6 @@
 """Restored docs_check test coverage.
 
-Plan t9lcdu / Set gzmr54.
+Plan 20qar-zuc97 / Set 37tef-toh64.
 Restores test coverage deleted in 19313eed for agent_workflows/docs_check.py.
 """
 

@@ -1,10 +1,10 @@
 """Tests verifying that the gitignored history sidecar is stamped with the UTC clock.
 
-Spec 4sd62s Section 4.2b ("One clock for each stored value"):
+Spec 45xew-rij49 Section 4.2b ("One clock for each stored value"):
 "Every writer, tool and human-facing helper alike, records UTC; local time is a
 RENDER-TIME concern only."
 
-IPD dmrbqa: Put the gitignored history sidecar on the UTC clock so one event's
+IPD 37cap-dek91: Put the gitignored history sidecar on the UTC clock so one event's
 two copies cannot disagree by a day.
 """
 
@@ -153,7 +153,7 @@ class HistoryDateClockSidecarTests(unittest.TestCase):
                     res.returncode, 0, f"aw backlog set failed: stderr={res.stderr}"
                 )
 
-                # 1. Read metadata log event (spec 4sd62s 4.2 / 4.2b)
+                # 1. Read metadata log event (spec 45xew-rij49 4.2 / 4.2b)
                 events = _meta.history(
                     item_id6, project_context=_meta.legacy_context(self.root)
                 )
@@ -168,7 +168,7 @@ class HistoryDateClockSidecarTests(unittest.TestCase):
                 at_day = ev["at"][:10]
                 observed_day = ev.get("observed_day") or at_day
 
-                # 2. Retired global sidecar must NOT be written (spec 4sd62s 5.2 step 2, AC-31)
+                # 2. Retired global sidecar must NOT be written (spec 45xew-rij49 5.2 step 2, AC-31)
                 sidecar_file = self.root / ".aw" / "records" / "history.jsonl"
                 self.assertFalse(
                     sidecar_file.exists(),

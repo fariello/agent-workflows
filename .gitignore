@@ -52,7 +52,7 @@ opencode-recovery.tgz
 # agent-workflows working material (local-only; may contain sensitive local context, home paths, or session detail; do not commit)
 workflow-artifacts/
 
-# Physical .aw/ hierarchy (spec 20260810-hc47zz-01): runtime state and per-machine local config
+# Physical .aw/ hierarchy (spec 20260810-22moq-row81-01): runtime state and per-machine local config
 # are NEVER tracked. .aw/state/ holds runtime scratch, migration transaction journals/receipts,
 # and relocated installer-backup snapshots, all of which carry absolute machine paths and session
 # detail (D92); .aw/config/local.json is per-machine local overrides. The tracked .aw content
@@ -62,7 +62,7 @@ workflow-artifacts/
 .aw/config/local.json
 
 # The run scratch (release-review/assess/advise/verify run records) holds local context, home paths,
-# and session detail (D92), so it MUST stay untracked. Order 07 (spec 20260817-3nao8m-01) gives it ONE
+# and session detail (D92), so it MUST stay untracked. Order 07 (spec 20260817-35goj-giy58-01) gives it ONE
 # home: `.aw/workflow-artifacts/<workflow>/<RUN_ID>/` (a sibling of `.aw/records/`, which is now purely
 # durable tracked records - no run scratch mixed in). The repo-root `workflow-artifacts/` (line above)
 # is also ignored for the transition; new runs write under `.aw/workflow-artifacts/`.

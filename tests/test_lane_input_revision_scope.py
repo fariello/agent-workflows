@@ -1,4 +1,4 @@
-"""Tests for scoping lane input revisions to their turn (IPD xzroy8, spec 7ckptx R5.1a / A12b)."""
+"""Tests for scoping lane input revisions to their turn (IPD 73jap-rib23, spec 50wuq-buw14 R5.1a / A12b)."""
 
 from __future__ import annotations
 

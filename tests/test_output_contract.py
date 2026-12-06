@@ -1,6 +1,6 @@
 """Tests for Normative Output Contract conformance.
 
-awcliux Order 01 (`hd3kln`) E-03 / V-03.
+awcliux Order 01 (`47sun-bap46`) E-03 / V-03.
 
 Asserts:
 1. Documented exit code semantics:
@@ -14,7 +14,7 @@ Asserts:
    - Agent output conforms to `aw.agent/v1` JSONL schema
    - No conflicting legacy TSV wire form on migrated handlers
 
-Restored under backlog q86fxm, findings b1mx2w, from revision 19313eed^.
+Restored under backlog 22xem-raq70, findings 73zom-mat56, from revision 19313eed^.
 Deliberately not restored: code-pinning doc-prose test asserting contract documentation text.
 """
 

@@ -1,6 +1,6 @@
 """Behavioral tests for status-agnostic glob Scope-Paths entries.
 
-Plan yrq57q / backlog ho7qjb.
+Plan 74nop-jop96 / backlog 85kup-cat66.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ class ScopePathsStatusAgnosticTests(unittest.TestCase):
     def test_01_glob_form_is_legal_entry(self) -> None:
         """(a) Glob entry is legal in Scope-Paths and parsed intact."""
         backlog_pattern = (
-            ".aw/records/backlog/**/20261002-scoperewrite-01-ho7qjb-x.backlog.md"
+            ".aw/records/backlog/**/20261002-scoperewrite-01-85kup-cat66-x.backlog.md"
         )
         self.assertIsNone(ipd_schema._scope_path_entry_error(backlog_pattern))
         paths, is_grandfathered, errors = ipd_schema.parse_scope_paths(backlog_pattern)
@@ -30,7 +30,7 @@ class ScopePathsStatusAgnosticTests(unittest.TestCase):
         self.assertFalse(is_grandfathered)
         self.assertEqual(errors, [])
 
-        spec_pattern = ".aw/records/specs/**/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md"
+        spec_pattern = ".aw/records/specs/**/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md"
         self.assertIsNone(ipd_schema._scope_path_entry_error(spec_pattern))
         paths_sp, grandfathered_sp, errors_sp = ipd_schema.parse_scope_paths(
             spec_pattern
@@ -43,12 +43,10 @@ class ScopePathsStatusAgnosticTests(unittest.TestCase):
         """(b) _scope_match matches exact basename across status dirs, rejects others."""
         backlog_dirs = ("open", "graduated", "blocked", "parked", "done")
         backlog_pattern = (
-            ".aw/records/backlog/**/20261002-scoperewrite-01-ho7qjb-x.backlog.md"
+            ".aw/records/backlog/**/20261002-scoperewrite-01-85kup-cat66-x.backlog.md"
         )
         for d in backlog_dirs:
-            exact = (
-                f".aw/records/backlog/{d}/20261002-scoperewrite-01-ho7qjb-x.backlog.md"
-            )
+            exact = f".aw/records/backlog/{d}/20261002-scoperewrite-01-85kup-cat66-x.backlog.md"
             self.assertTrue(ipd_lifecycle._scope_match(exact, backlog_pattern))
             diff_name = (
                 f".aw/records/backlog/{d}/20261002-scoperewrite-01-other-y.backlog.md"
@@ -70,9 +68,9 @@ class ScopePathsStatusAgnosticTests(unittest.TestCase):
             "superseded",
             "parked",
         )
-        spec_pattern = ".aw/records/specs/**/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md"
+        spec_pattern = ".aw/records/specs/**/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md"
         for d in spec_dirs:
-            exact = f".aw/records/specs/{d}/20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md"
+            exact = f".aw/records/specs/{d}/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md"
             self.assertTrue(ipd_lifecycle._scope_match(exact, spec_pattern))
             diff_name = f".aw/records/specs/{d}/different.spec.md"
             self.assertFalse(ipd_lifecycle._scope_match(diff_name, spec_pattern))
@@ -90,15 +88,13 @@ class ScopePathsStatusAgnosticTests(unittest.TestCase):
                     when="2026-10-02",
                     set="scoperewrite",
                     order=1,
-                    id6="ho7qjb",
+                    id6="85kup-cat66",
                     slug="x",
                     status="graduated",
                 )
             )
 
-            lit_path = (
-                ".aw/records/backlog/open/20261002-scoperewrite-01-ho7qjb-x.backlog.md"
-            )
+            lit_path = ".aw/records/backlog/open/20261002-scoperewrite-01-85kup-cat66-x.backlog.md"
             lit_plan_path = Path(
                 RecordBuilder(repo).plan(
                     id6="sub001", title="Subj", status="approved", scope_paths=lit_path
@@ -115,9 +111,7 @@ class ScopePathsStatusAgnosticTests(unittest.TestCase):
                 (target.relative_to(repo).as_posix(),),
             )
 
-            glob_path = (
-                ".aw/records/backlog/**/20261002-scoperewrite-01-ho7qjb-x.backlog.md"
-            )
+            glob_path = ".aw/records/backlog/**/20261002-scoperewrite-01-85kup-cat66-x.backlog.md"
             glob_plan_path = Path(
                 RecordBuilder(repo).plan(
                     id6="sub002", title="Subj", status="approved", scope_paths=glob_path
@@ -174,7 +168,7 @@ class ScopePathsStatusAgnosticTests(unittest.TestCase):
     def test_05_widening_asymmetry_from_frozen_receipt(self) -> None:
         """(e) Widening asymmetry (Finding F-02): receipt with glob accepts added literal, refuses added glob."""
         glob_path = (
-            ".aw/records/backlog/**/20261002-scoperewrite-01-ho7qjb-x.backlog.md"
+            ".aw/records/backlog/**/20261002-scoperewrite-01-85kup-cat66-x.backlog.md"
         )
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)
@@ -236,15 +230,13 @@ class ScopePathsStatusAgnosticTests(unittest.TestCase):
                     when="2026-10-02",
                     set="scoperewrite",
                     order=1,
-                    id6="ho7qjb",
+                    id6="85kup-cat66",
                     slug="x",
                     status="done",
                 )
             )
 
-            lit_path = (
-                ".aw/records/backlog/open/20261002-scoperewrite-01-ho7qjb-x.backlog.md"
-            )
+            lit_path = ".aw/records/backlog/open/20261002-scoperewrite-01-85kup-cat66-x.backlog.md"
             lit_plan_path = Path(
                 RecordBuilder(repo).plan(
                     id6="sub005", title="Subj", status="approved", scope_paths=lit_path
@@ -263,9 +255,7 @@ class ScopePathsStatusAgnosticTests(unittest.TestCase):
                 (target.relative_to(repo).as_posix(),),
             )
 
-            glob_path = (
-                ".aw/records/backlog/**/20261002-scoperewrite-01-ho7qjb-x.backlog.md"
-            )
+            glob_path = ".aw/records/backlog/**/20261002-scoperewrite-01-85kup-cat66-x.backlog.md"
             glob_plan_path = Path(
                 RecordBuilder(repo).plan(
                     id6="sub006", title="Subj", status="approved", scope_paths=glob_path

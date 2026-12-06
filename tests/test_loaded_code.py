@@ -1,7 +1,7 @@
 """Tests for loaded code detection, fingerprinting, and run initialization recording.
 
 Validates the contracts of agent_workflows/loaded_code.py and its integration
-with runner_shared.initialize_run_core (runfresh Order 02, `34zv7d`).
+with runner_shared.initialize_run_core (runfresh Order 02, `99zit-coq84`).
 """
 
 from __future__ import annotations

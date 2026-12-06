@@ -1,4 +1,4 @@
-"""Tests for agent committer identity and runner trailers (IPD yr3d4o).
+"""Tests for agent committer identity and runner trailers (IPD 64var-nep99).
 
 Drives real git in ``tmp_path`` repositories and asserts on ``git log`` output,
 child environment variables, and signing invocations. Never reads source text.

@@ -1,4 +1,4 @@
-"""Behavioral, call-count, parity, and timing tests for attention selector resolution (IPD s61ic0).
+"""Behavioral, call-count, parity, and timing tests for attention selector resolution (IPD 20xap-hop99).
 
 Verifies:
 - Additive parameterized filters on ``artifact_meta.query`` (``types``, ``statuses``,

@@ -1,6 +1,6 @@
 """Behavioral test coverage for benchmark_manifest digest keys.
 
-Addresses backlog item g5ypvb and findings wo21z5 by exercising
+Addresses backlog item 98bet-dap35 and findings 30kar-dus97 by exercising
 BenchmarkManifest.digest, Ceilings.digest, and _digest through the public
 API to verify digest shape, determinism, differential sensitivity, usage
 invariance, and ceilings digest cross-referencing.

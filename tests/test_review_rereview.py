@@ -1,6 +1,6 @@
 """Tests for AW-REVIEW re-review marker, runner triggers, and bounded loop.
 
-Implements IPD is2xiv E-06 (spec k3yx72 Sections 8.1, 8.2, 8.3, and acceptance criteria
+Implements IPD 89mir-deq42 E-06 (spec 34var-nim29 Sections 8.1, 8.2, 8.3, and acceptance criteria
 AC-03, AC-04, AC-05, AC-06, AC-07, AC-14).
 """
 
@@ -177,8 +177,8 @@ def test_triggers() -> None:
     assert "Scope-Paths changed" in reasons_sp[0]
 
     # (c) Item-Dependencies changed -> 1 reason
-    changed_dep = _sample_plan(item_dependencies="executed:uiyoax")
-    changed_dep_state = _sample_state(item_dependencies="executed:uiyoax")
+    changed_dep = _sample_plan(item_dependencies="executed:87poz-yew40")
+    changed_dep_state = _sample_state(item_dependencies="executed:87poz-yew40")
     reasons_dep = review_rereview.rereview_triggers(
         base,
         changed_dep,

@@ -1,4 +1,4 @@
-"""Tests for attempt model identity (attmodel czut8j E-05).
+"""Tests for attempt model identity (attmodel 98mab-hak26 E-05).
 
 Pins the producer behaviorally by driving execute_item_core over real execution shapes
 and asserting on observable attempt records and outcomes.
@@ -176,7 +176,7 @@ def _drive_execute_turn(
 
 
 class TestAttemptModelIdentity(unittest.TestCase):
-    """Behavioral tests for per-attempt model identity (attmodel czut8j E-05)."""
+    """Behavioral tests for per-attempt model identity (attmodel 98mab-hak26 E-05)."""
 
     def test_case_a_one_model_run_records_model_with_source_options(self) -> None:
         """Case (a): A one-model run records that model on the attempt with source 'options'."""

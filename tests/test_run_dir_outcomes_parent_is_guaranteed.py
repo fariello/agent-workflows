@@ -1,4 +1,4 @@
-"""Tests verifying <run_dir>/outcomes/ guarantee and purity invariants (IPD 2kyw59, backlog 3kr193).
+"""Tests verifying <run_dir>/outcomes/ guarantee and purity invariants (IPD 89cis-puj66, backlog 86fuy-fud61).
 
 Pins all three classes of outcomes-parent handling by real outcome against bare directories:
 (a) Non-isolated prepare_lane_submission_dir guarantees the driver-side outcome parent.

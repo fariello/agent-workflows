@@ -1,35 +1,35 @@
-"""Behavioral outcome tests for the amended spec 7ckptx R5.5 lane retention gate.
+"""Behavioral outcome tests for the amended spec 50wuq-buw14 R5.5 lane retention gate.
 
-This module restores the outcome-level guard on the amended spec 7ckptx R5.5 classification,
+This module restores the outcome-level guard on the amended spec 50wuq-buw14 R5.5 classification,
 which was left unguarded when commit 19313eed deleted tests/test_lane_retention.py and
 tests/test_worktree_lease_merged_reclaim.py. It verifies by outcome that an interrupted or
 merged lane holding only gitignored files is torn down as disposable while untracked and dirty
 tracked content are preserved.
 
-Honest limits of this guard (plan hyuos6 E-04):
+Honest limits of this guard (plan 47xoz-rij16 E-04):
 1. CLASSIFICATION ONLY, NOT DECISION ORDER: This module guards the R5.5 classification logic
    inside `lane_containment.teardown_lane_if_classified` only, and specifically does NOT guard
-   the interrupt-path decision order delivered by plan 65cuw0 E-03 (consulting merged-ness
+   the interrupt-path decision order delivered by plan 97jan-wud58 E-03 (consulting merged-ness
    before bailing out on holds_work). The only surviving coverage referencing
    `reclaim_lanes_on_interrupt` is the operator-discard test at
    `tests/test_oc_runipd.py::VerifierGateAndRunnerBugTests::test_discard_lane_reclaim`,
    which exercises the discard branch rather than merged-lane reclaim. The merged-lane reclaim
-   decision-order guard was owned by backlog item `dwfmxz` (chore, filed at authoring), which
-   has since graduated to pending plan `2rtp96` (`.aw/records/plans/pending/20260930-dwfmxz-01-2rtp96-guard-the-interrupt-path-merged-lane-reclaim-decision-order.ipd.md`).
+   decision-order guard was owned by backlog item `78cic-may45` (chore, filed at authoring), which
+   has since graduated to pending plan `28dag-wox48` (`.aw/records/plans/pending/20260930-guardreclaim-01-28dag-wox48-guard-the-interrupt-path-merged-lane-reclaim-decision-order.ipd.md`).
 2. DRIVES GATE DIRECTLY: Tests here drive `lane_containment.teardown_lane_if_classified`
    directly rather than through runner_shared / driver `reclaim_lanes_on_interrupt`. A regression
    that breaks how the runner reaches or invokes the gate would not fail this module.
-3. COMPLETE RECEIPT WORKAROUND AND PENDING PLAN z8ex9f: An absent collection receipt causes
+3. COMPLETE RECEIPT WORKAROUND AND PENDING PLAN 97guk-cox12: An absent collection receipt causes
    `submission_retention` to report `uncollected=True`, which would mask retention checks under
    `('uncollected-submission',)`. This module supplies a complete collection receipt in each case
    to test classification in isolation. The question of whether an absent receipt should block an
-   interrupted lane that provably wrote nothing was owned by backlog item `nvymif`, which
-   graduated on 2026-09-30 to pending plan `z8ex9f` (`.aw/records/plans/pending/20260930-nvymif-01-z8ex9f-distinguish-a-lane-that-provably-submitted-nothing-from-one.ipd.md`).
-   Plan z8ex9f declares `agent_workflows/lane_containment.py` in scope, narrows
+   interrupted lane that provably wrote nothing was owned by backlog item `18kuc-wux30`, which
+   graduated on 2026-09-30 to pending plan `97guk-cox12` (`.aw/records/plans/pending/20260930-gateaccepts-01-97guk-cox12-distinguish-a-lane-that-provably-submitted-nothing-from-one.ipd.md`).
+   Plan 97guk-cox12 declares `agent_workflows/lane_containment.py` in scope, narrows
    `submission_retention`, and adds a landing condition whose absent-branch case blocks.
-   At the time plan hyuos6 executes, z8ex9f has not landed (`inventory_lane` does not accept a
+   At the time plan 47xoz-rij16 executes, 97guk-cox12 has not landed (`inventory_lane` does not accept a
    branch parameter). The lanes here are nevertheless fully merged into main so that threading a
-   branch will satisfy the landing check once z8ex9f lands.
+   branch will satisfy the landing check once 97guk-cox12 lands.
 """
 
 from __future__ import annotations

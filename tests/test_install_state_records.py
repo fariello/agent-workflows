@@ -1,4 +1,4 @@
-"""Tests for install state records placement, redaction, and upgrade migration (pfub72).
+"""Tests for install state records placement, redaction, and upgrade migration (15qut-jub13).
 
 Validates that:
 (a) Fresh install and second install place install snapshot and history exclusively under

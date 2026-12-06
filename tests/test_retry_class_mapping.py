@@ -1,6 +1,6 @@
 """Tests pinning retry classification derivation, coverage, and predicate agreement.
 
-Per spec 25kzda Section 5.5 and IPD 4gx141 (backlog rb4wgj):
+Per spec 76hik-sih74 Section 5.5 and IPD 87gek-bag43 (backlog 34jud-sub16):
 - TURN_RETRYABLE_DISPOSITIONS must be derived from TURN_RETRY_CLASSIFICATION.
 - Every member of KNOWN_ITEM_STATUSES and both drivers' TERMINAL_STATES must be
   covered by TURN_RETRY_CLASSIFICATION (one-directional coverage, not a bijection).

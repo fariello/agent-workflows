@@ -1,4 +1,4 @@
-"""Subprocess CLI visibility and parity tests for ``tests.record_builder.RecordBuilder`` (IPD ``ijpay0`` E-18, E-20, E-21)."""
+"""Subprocess CLI visibility and parity tests for ``tests.record_builder.RecordBuilder`` (IPD ``11xep-nat18`` E-18, E-20, E-21)."""
 
 from __future__ import annotations
 

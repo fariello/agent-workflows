@@ -1,4 +1,4 @@
-"""Core behavioral tests for log-aware backlog validation, readers, and production callers (fljn9b)."""
+"""Core behavioral tests for log-aware backlog validation, readers, and production callers (82gam-yox19)."""
 
 from __future__ import annotations
 
@@ -611,13 +611,13 @@ def test_mixed_aw_records_and_agents_backlog_resolution_note_and_close(
         slug="agents-blocked",
     )
 
-    # 0. Without a schema-2 stamp, MetadataSchemaError propagates untouched (spec 4sd62s AC-11)
+    # 0. Without a schema-2 stamp, MetadataSchemaError propagates untouched (spec 45xew-rij49 AC-11)
     with pytest.raises(MetadataSchemaError):
         backlog.validate_item(
             agents_open, agents_open.read_text(encoding="utf-8"), repo_root=repo
         )
 
-    # Stamp schema 2 as a migrated mixed-layout repository (spec 4sd62s C12(b))
+    # Stamp schema 2 as a migrated mixed-layout repository (spec 45xew-rij49 C12(b))
     cfg_dir = repo / ".aw" / "config"
     cfg_dir.mkdir(parents=True, exist_ok=True)
     (cfg_dir / "project.json").write_text(
@@ -948,7 +948,7 @@ def test_perform_coordinator_proposal_file_recovers_log_backed_lane_backlog(
         "size": "material",
     }
     item = {"id6": "prp001", "configured_file": str(plan_path)}
-    state = {"repo": str(repo), "run_id": "run-fljn9b-test"}
+    state = {"repo": str(repo), "run_id": "run-82gam-yox19-test"}
 
     with coordinator_role():
         res = runner_shared.perform_coordinator_proposal_file(
@@ -1023,7 +1023,7 @@ def test_perform_coordinator_proposal_file_hook_reject_rollback_keeps_proposal_l
         "size": "material",
     }
     item = {"id6": "prp002"}
-    state = {"repo": str(repo), "run_id": "run-fljn9b-rb"}
+    state = {"repo": str(repo), "run_id": "run-82gam-yox19-rb"}
 
     from agent_workflows import git_commit_helper as _gch
 

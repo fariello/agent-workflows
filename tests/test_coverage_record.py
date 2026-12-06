@@ -1,4 +1,4 @@
-"""Tests for agent_workflows/coverage_record.py (spec 25kzda 2.5e, IPD 8mabmu E-03, E-06)."""
+"""Tests for agent_workflows/coverage_record.py (spec 76hik-sih74 2.5e, IPD 66zag-kat16 E-03, E-06)."""
 
 from __future__ import annotations
 

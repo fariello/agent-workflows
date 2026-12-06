@@ -1,6 +1,6 @@
 """Tests for budget-only revalidation classification, caching, routing, and detection.
 
-Plan: sa629y (backlog o58dro)
+Plan: 53jok-rim41 (backlog 73jaw-yot35)
 Tasks: E-04, E-05
 """
 
@@ -52,7 +52,7 @@ def repo_fixture(
         "options": {"validate": False},
     }
     item: dict[str, Any] = {
-        "id6": "o58dro",
+        "id6": "73jaw-yot35",
         "base_commit": head,
         "lane_head": head,
         "attempts": [],
@@ -372,7 +372,7 @@ def test_case_f_end_to_end_run_suite_check_budget_only(tmp_path: Path) -> None:
         ):
             os.environ.pop(k, None)
 
-        res = runner_shared.run_suite_check(repo, "run-o58dro-e2e")
+        res = runner_shared.run_suite_check(repo, "run-73jaw-yot35-e2e")
 
     assert res.passing is False
     assert res.exit_code == 1

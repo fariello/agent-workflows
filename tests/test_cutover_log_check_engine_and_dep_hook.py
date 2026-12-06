@@ -1,13 +1,13 @@
-"""Core behavioral tests for post-cutover check_engine log readers and dep-gate hook (639g02).
+"""Core behavioral tests for post-cutover check_engine log readers and dep-gate hook (74pec-xej28).
 
 Covers backlog items:
-- ``0wilvu``: ``check_collisions`` and ``check_name_identity`` reading log-backed id/set and
+- ``75zew-zex31``: ``check_collisions`` and ``check_name_identity`` reading log-backed id/set and
   YAML-mirror ids without creating untracked ``.aw/state/index.db``.
-- ``ay07de``: ``_plan_date_compact``, ``carrier_severity_for_plan``, ``evaluate_durable_carrier``,
+- ``32tin-qin54``: ``_plan_date_compact``, ``carrier_severity_for_plan``, ``evaluate_durable_carrier``,
   ``_is_grandfathered_plan``, and ``check_ipd_lint_reach`` resolving log-format plan dates.
-- ``1fmcdk``: ``_evaluate_ipd_dependencies_impl`` consulting ``state_map`` when ``plans`` is
+- ``13caz-dor69``: ``_evaluate_ipd_dependencies_impl`` consulting ``state_map`` when ``plans`` is
   supplied (including ``ipd_lint.lint_file`` and companion-repo sibling dependencies).
-- ``197ak8``: ``hooks/ipd_dependency_statement_gate.py`` failing closed with a deduplicated
+- ``64cum-kef90``: ``hooks/ipd_dependency_statement_gate.py`` failing closed with a deduplicated
   ``check.ipd-dependency-malformed`` refusal on corrupt staged IPD/meta logs while allowing
   valid staged IPDs and unrelated non-IPD staged files.
 """
@@ -175,7 +175,7 @@ def _create_log_plan(
 
 
 # --------------------------------------------------------------------------------------
-# 1. Backlog 0wilvu: check_collisions and check_name_identity on log-format records
+# 1. Backlog 75zew-zex31: check_collisions and check_name_identity on log-format records
 # --------------------------------------------------------------------------------------
 
 
@@ -306,7 +306,7 @@ def test_check_name_identity_detects_log_setid_drift_without_body_quote_false_po
 
 
 # --------------------------------------------------------------------------------------
-# 2. Backlog ay07de: log-format plan date resolution across check_engine readers
+# 2. Backlog 32tin-qin54: log-format plan date resolution across check_engine readers
 # --------------------------------------------------------------------------------------
 
 
@@ -454,7 +454,7 @@ def test_plan_date_helpers_carrier_severity_grandfather_and_ipd_lint_reach_on_lo
 
 
 # --------------------------------------------------------------------------------------
-# 3. Backlog 1fmcdk: evaluate_ipd_dependencies with plans=[(path, text)] & ipd_lint
+# 3. Backlog 13caz-dor69: evaluate_ipd_dependencies with plans=[(path, text)] & ipd_lint
 # --------------------------------------------------------------------------------------
 
 
@@ -642,7 +642,7 @@ def test_ipd_lint_resolves_companion_repo_log_sibling_dependency(
 
 
 # --------------------------------------------------------------------------------------
-# 4. Backlog 197ak8: ipd_dependency_statement_gate fail-closed on corrupt staged logs
+# 4. Backlog 64cum-kef90: ipd_dependency_statement_gate fail-closed on corrupt staged logs
 # --------------------------------------------------------------------------------------
 
 

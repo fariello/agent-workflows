@@ -1,6 +1,6 @@
 """Behavioral core tests for dual-format artifact ID support across prompt, research, set-record, status, and meta CLI readers.
 
-Covers spec ``2aqq1c`` R1, R4.1, R4.2, R5.1-R5.3, AC-1, AC-2, and AC-8 across:
+Covers spec ``76yeh-wib20`` R1, R4.1, R4.2, R5.1-R5.3, AC-1, AC-2, and AC-8 across:
 - ``agent_workflows.prompts`` (``_existing_id6s``),
 - ``agent_workflows.prompts_index`` (``_scan_prompts_with_states``, ``scan_prompts``),
 - ``agent_workflows.research_cmd`` (``_resolved_research_id6``, ``_outcome_update_fields``, ``plan_set_outcome``, ``run_set_outcome``),

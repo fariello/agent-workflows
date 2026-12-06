@@ -29,7 +29,7 @@ SPECS_ROOT = ".aw/records/specs"
 
 
 # --------------------------------------------------------------------------------------
-# Output-safety refusal helper (delegates to attention_contract; IPD 685iq8)
+# Output-safety refusal helper (delegates to attention_contract; IPD 16san-yuc91)
 # --------------------------------------------------------------------------------------
 
 
@@ -43,7 +43,7 @@ def _refuse_unsafe_descriptive(
 ) -> Optional[str]:
     """Judge one descriptive value against Section 8.8 output-safety.
 
-    Delegates to attention_contract.refuse_unsafe_descriptive (IPD 685iq8).
+    Delegates to attention_contract.refuse_unsafe_descriptive (IPD 16san-yuc91).
     Preserves module-private name for existing call sites and shipped tests.
     """
     return A.refuse_unsafe_descriptive(
@@ -155,7 +155,7 @@ def _spec_files(repo_root: Path) -> List[Path]:
     return sorted(files)
 
 
-# Multi-valued metadata keys allowlist (IPD 1znlxy E-01).
+# Multi-valued metadata keys allowlist (IPD 56riz-wih91 E-01).
 # Membership means "repetition is legal". A key absent from the set is treated as
 # single-valued and reported as a defect if repeated in the front-matter metadata block.
 # The backlog detector needs no such set because backlog's leading metadata block is a
@@ -176,7 +176,7 @@ SPEC_MULTI_VALUED_KEYS: frozenset[str] = frozenset(
 def _repo_root_of(spec_path: Path) -> Path:
     """Walk up from a spec file to the repo root (a dir containing `.aw` or `.agents` or `.git`),
     falling back to spec_path parent. Used to locate the repo root.
-    Routes through project_context.record_owner_root first to map records under AW_HOME to their owning repository (backlog 4uw2a6)."""
+    Routes through project_context.record_owner_root first to map records under AW_HOME to their owning repository (backlog 84xug-zov18)."""
     p = (Path.cwd() / spec_path).resolve()
     from agent_workflows import project_context
 
@@ -213,12 +213,12 @@ _RECORDS_SEGMENTS = core.RECORDS_SEGMENTS
 def drift_location(path: Path) -> str:
     """The REPO-RELATIVE POSIX location to put in a Drift record for ``path``.
 
-    Delegates to :func:`agent_workflows.artifact_core.repo_relative_posix` with no root (IPD amt9fs).
+    Delegates to :func:`agent_workflows.artifact_core.repo_relative_posix` with no root (IPD 44sub-qek13).
 
-    attcor `rkn8ya` E-02: `validate_spec` used to emit ``str(path)`` verbatim, and its two callers
+    attcor `83tuz-din21` E-02: `validate_spec` used to emit ``str(path)`` verbatim, and its two callers
     pass an ABSOLUTE path (`attention._spec_record` and `run_check`'s `_spec_files` list), so a
     machine-local absolute path leaked into `aw attention --check`'s human line and into the JSON
-    `location` field. Spec `20260808-9143a1-01-9143a1-attention-registry-and-cross-tree-status` Section 8.5
+    `location` field. Spec `20260808-73wub-pof77-01-73wub-pof77-attention-registry-and-cross-tree-status` Section 8.5
     requires "repo-relative POSIX paths" and forbids absolute paths outright.
 
     PURE AND CWD-INDEPENDENT BY CONSTRUCTION, which is why this truncates at a known RECORDS SEGMENT
@@ -241,7 +241,7 @@ def drift_location(path: Path) -> str:
 
 
 def prose_dash_advisories(path: Path, text: str) -> List[core.Drift]:
-    """Emit one spec.prose-dash info advisory per em or en dash in authored prose (spec ecmw83 R-07)."""
+    """Emit one spec.prose-dash info advisory per em or en dash in authored prose (spec 26suj-qic41 R-07)."""
     from agent_workflows import prose_dash
 
     dashes = prose_dash.find_prose_dashes(text)
@@ -253,7 +253,7 @@ def prose_dash_advisories(path: Path, text: str) -> List[core.Drift]:
             core.Drift(
                 loc,
                 "spec.prose-dash",
-                f"line {line}, col {col}: prose contains {ch_name} (spec ecmw83 R-07)",
+                f"line {line}, col {col}: prose contains {ch_name} (spec 26suj-qic41 R-07)",
                 severity="info",
             )
         )
@@ -393,7 +393,7 @@ def read_spec_state(
     Extracts ``id6`` via ``artifact_meta.read_mirror_id6(text)``. When
     ``<records_root>/meta/<id6>.jsonl`` exists, reads ``artifact_meta.read`` and
     ``artifact_meta.history`` inside ``artifact_meta.ephemeral_if_uninitialized()``.
-    ``MetadataSchemaError`` propagates untouched (spec 4sd62s AC-11). A corrupt or invalid
+    ``MetadataSchemaError`` propagates untouched (spec 45xew-rij49 AC-11). A corrupt or invalid
     companion log returns ``(None, False, <error detail>)`` so validators fail closed cleanly.
 
     Returns ``(None, None, None)`` when no companion log exists on disk so callers fall back
@@ -531,7 +531,7 @@ def validate_spec(
 
     from agent_workflows import artifact_meta as _meta
 
-    # Duplicate-bullet rule (IPD 1znlxy E-02): count top-level `- Key:` bullets
+    # Duplicate-bullet rule (IPD 56riz-wih91 E-02): count top-level `- Key:` bullets
     # within the metadata block before the first `## ` heading. Keys not in
     # SPEC_MULTI_VALUED_KEYS must appear at most once.
     key_counts: Dict[str, int] = {}
@@ -643,7 +643,7 @@ def validate_spec(
             )
         )
 
-    # xprio Order rp859c: an optional `- Priority:` bullet must, WHEN PRESENT, be in the shared
+    # xprio Order 13ruc-ras65: an optional `- Priority:` bullet must, WHEN PRESENT, be in the shared
     # backlog.PRIORITIES vocab (imported, not forked). Absent = unprioritized (no finding). Because
     # `aw specs set` re-runs validate_spec and refuses a nonconforming result, this also makes the
     # setter refuse an out-of-vocab `--priority bogus` (byte-identical refuse path).
@@ -660,7 +660,7 @@ def validate_spec(
                 )
             )
 
-    # wkindname Order ng2blv: an optional `- Work-Kind:` bullet must, WHEN PRESENT, be in the shared
+    # wkindname Order 78dur-sej19: an optional `- Work-Kind:` bullet must, WHEN PRESENT, be in the shared
     # backlog.KINDS vocab (imported, not forked). Absent = unclassified (no finding), which is the
     # property that keeps the existing spec corpus from being mass-failed. Because `aw specs set`
     # re-runs validate_spec and refuses a nonconforming result, this also makes the setter refuse an
@@ -912,7 +912,7 @@ def run_check(args) -> int:
                 text = p.read_text(encoding="utf-8")
             except (OSError, UnicodeDecodeError):
                 drift.append(
-                    # attcor `rkn8ya` E-02: the unreadable-file path carried the same `str(p)` absolute
+                    # attcor `83tuz-din21` E-02: the unreadable-file path carried the same `str(p)` absolute
                     # leak as `validate_spec`; route it through the same repo-relative helper.
                     core.Drift(
                         drift_location(p),
@@ -987,7 +987,7 @@ def run_set(args, term=None) -> int:
     """Transition a spec's status (+ typed gates) and append history.
 
     Thin adapter delegating to status_set.run_set_command with scoped_type="specs"
-    (Set setdisp Order 04, IPD m94eht; governed by spec wy9aru Section 4.1).
+    (Set setdisp Order 04, IPD 23rag-kut30; governed by spec 24mob-sas93 Section 4.1).
     """
     from agent_workflows import status_set as _status_set
 
@@ -1226,7 +1226,7 @@ def run_note(args) -> int:
         sys.stderr.write(f"aw specs note: cannot read {path}: {exc}\n")
         return 2
 
-    # E-03 (IPD uz05bl): Line-integrity guard for --message
+    # E-03 (IPD 61map-sum98): Line-integrity guard for --message
     msg = getattr(args, "message", None)
     if msg is not None:
         _msg_err = _refuse_unsafe_descriptive(
@@ -1328,7 +1328,7 @@ class _SpecContainmentRefusal(Exception):
 
 
 def run_new(args) -> int:
-    """Create a forward-conforming clustered specification (spec 2aqq1c R2/R3/R4.2).
+    """Create a forward-conforming clustered specification (spec 76yeh-wib20 R2/R3/R4.2).
 
     Validates all inputs (including optional raw ``--set``) before locking or allocating, allocates
     an artifact id through ``artifact_core.allocate_and_create``, derives a letter-first mnemonic
@@ -1372,7 +1372,7 @@ def run_new(args) -> int:
     if not title:
         return _refuse("aw specs new: --title is required")
 
-    # E-02 (IPD uz05bl): Refuse unsafe descriptive values for --title and --summary before allocating.
+    # E-02 (IPD 61map-sum98): Refuse unsafe descriptive values for --title and --summary before allocating.
     _raw_title = getattr(args, "title", None)
     _title_err = _refuse_unsafe_descriptive("aw specs new", "--title", _raw_title)
     if _title_err:
@@ -1386,7 +1386,7 @@ def run_new(args) -> int:
         if _summary_err:
             return _refuse(_summary_err)
 
-    # Validate raw unstripped --set before locking or allocating (spec 2aqq1c R2).
+    # Validate raw unstripped --set before locking or allocating (spec 76yeh-wib20 R2).
     raw_set = getattr(args, "set", None)
     _set_err, _set_warn = _config.validate_setid_for_authoring(
         repo_root, raw_set, verb="aw specs new"
@@ -1397,7 +1397,7 @@ def run_new(args) -> int:
 
     slug = core.kebab_slug(slug_arg or title, 60, "spec")
 
-    # E-01 (IPD ribg85): Validate --date format and calendar validity before allocating.
+    # E-01 (IPD 33coy-xiy45): Validate --date format and calendar validity before allocating.
     # Ported from prompts.run_new: the regex check validates the YYYY-MM-DD lexical format.
     # The regex is a format check, not a calendar check (it accepts e.g. 9999-99-99).
     # Per OQ-01, validate format first, then calendar validity via datetime.date.fromisoformat,
@@ -1458,7 +1458,7 @@ def run_new(args) -> int:
             "specs", "draft", filename, repo_root=repo_root
         )
 
-        # E-02 (IPD ribg85): Destination-containment assertion (defense-in-depth).
+        # E-02 (IPD 33coy-xiy45): Destination-containment assertion (defense-in-depth).
         # Derive boundary from record_placement.resolve_type_dir to support both modern and legacy layouts.
         # Uses Path.relative_to with ValueError as the escape signal (same idiom as
         # check_engine.resolve_evidence_artifact). Checked on both dry-run and --apply before write.
@@ -1576,8 +1576,8 @@ def run_new(args) -> int:
 
 def _spec_repo_root(spec_path: Path) -> Path:
     """The repo root for a spec file: walk up until a `.git`/`.aw`/`.agents` marker (bklggrad
-    orb9zb: factored out of `_evidence_resolvable` so the shared resolver can reuse it).
-    Routes through project_context.record_owner_root first to map records under AW_HOME to their owning repository (backlog 4uw2a6)."""
+    67tam-vom76: factored out of `_evidence_resolvable` so the shared resolver can reuse it).
+    Routes through project_context.record_owner_root first to map records under AW_HOME to their owning repository (backlog 84xug-zov18)."""
     resolved = spec_path.resolve()
     from agent_workflows import project_context
 
@@ -1598,7 +1598,7 @@ def _spec_repo_root(spec_path: Path) -> Path:
 def _review_attestation_refusal(spec_path: Path, text: str) -> Optional[str]:
     """The refusal MESSAGE for a `->reviewed` transition with no conforming review record, or None.
 
-    revsweep `5slbpi` E-04. TWO SURFACES SHARE THIS FUNCTION, and that is the whole point: `run_set`
+    revsweep `27xuw-yag50` E-04. TWO SURFACES SHARE THIS FUNCTION, and that is the whole point: `run_set`
     (the `--status` spelling) and `status_set.validate_transition_allowed` (the positional spelling)
     both call it, so the refusal a user meets is byte-identical whichever spelling they chose. The
     JUDGEMENT is not made here either - it is delegated to `review_findings.review_attestation_missing`,
@@ -1638,7 +1638,7 @@ def _review_attestation_refusal(spec_path: Path, text: str) -> Optional[str]:
 def _evidence_resolvable(spec_path: Path, evidence: str) -> bool:
     """`implemented` evidence must be a resolvable citation: an existing executed-IPD path.
 
-    bklggrad orb9zb E-03: this now DELEGATES the shared safety + containment + existence check to
+    bklggrad 67tam-vom76 E-03: this now DELEGATES the shared safety + containment + existence check to
     `check_engine.resolve_evidence_artifact` (the generalized resolver reused by the backlog
     close-legitimacy predicate) and then applies specs' OWN stricter requirement that the artifact
     live under an `executed/` plans tree. Behavior is UNCHANGED: a safe, in-tree, existing
@@ -1664,7 +1664,7 @@ def _evidence_resolvable(spec_path: Path, evidence: str) -> bool:
 def _deferred_ids_refusal(spec_path: Path, text: str) -> Optional[str]:
     """The refusal MESSAGE for a `->implemented` transition if spec still declares [Deferred] IDs, or None.
 
-    Governed by spec 89xjll Section 6.5, R-8, R-9, and AC-10 (IPD uiej2a).
+    Governed by spec 72wad-nit19 Section 6.5, R-8, R-9, and AC-10 (IPD 36mam-wuz77).
     """
     from agent_workflows import artifact_meta as _meta
     from agent_workflows import production_checks as _pc
@@ -1684,6 +1684,6 @@ def _deferred_ids_refusal(spec_path: Path, text: str) -> Optional[str]:
     deferred_str = ", ".join(deferred)
     return (
         f"cannot transition spec {spec_id} to implemented: declared requirement or acceptance "
-        f"item(s) remain marked [Deferred]: {deferred_str} (spec 89xjll Section 6.5 / R-9 / AC-10).\n"
+        f"item(s) remain marked [Deferred]: {deferred_str} (spec 72wad-nit19 Section 6.5 / R-9 / AC-10).\n"
         f"  remedy: remove each [Deferred] marker and plan the ID, or delete the requirement from the spec."
     )

@@ -1,4 +1,4 @@
-"""Tests for notification channel core, config, registry, sanitizer, and webhooks (spec 6kwd2e R10).
+"""Tests for notification channel core, config, registry, sanitizer, and webhooks (spec 21bis-mex58 R10).
 
 Covers:
 - Config permissions, tightening, fail-closed chmod failure, malformed JSON (E-01).
@@ -428,7 +428,7 @@ def test_apply_inbound_duplicate_and_unverified(
     assert not answers_dir.exists() or len(list(answers_dir.glob("*.json"))) == 0
 
 
-def _make_dummy_plan(repo: Path, id6: str = "txl556") -> Path:
+def _make_dummy_plan(repo: Path, id6: str = "47qut-giz22") -> Path:
     plan = repo / f"20261017-qchan-09-{id6}-test.ipd.md"
     plan.write_text(RecordBuilder().plan(id6=id6, text_only=True), encoding="utf-8")
     return plan
@@ -443,24 +443,24 @@ def test_apply_inbound_verified_writes_answer(
     run_dir.mkdir(parents=True, exist_ok=True)
 
     # Setup valid question
-    plan = _make_dummy_plan(tmp_path, "txl556")
+    plan = _make_dummy_plan(tmp_path, "47qut-giz22")
     item = {
         "position": 1,
-        "id6": "txl556",
+        "id6": "47qut-giz22",
         "current_attempt": 1,
         "configured_file": str(plan),
         "artifact_path": str(plan),
         "repo": str(tmp_path),
     }
     q = {
-        "question_id": "01-txl556-a1-q1",
+        "question_id": "01-47qut-giz22-a1-q1",
         "text": "Choose deployment target",
         "options": ["staging", "production"],
         "allow_free_text": True,
     }
     question_inbox.write_question(run_dir, item, q, attempt=1, repo=tmp_path)
 
-    register("telegram", "token-opt-1", run_dir, "01-txl556-a1-q1", option=1)
+    register("telegram", "token-opt-1", run_dir, "01-47qut-giz22-a1-q1", option=1)
 
     class FakeChannel:
         name = "telegram"
@@ -487,7 +487,7 @@ def test_apply_inbound_verified_writes_answer(
     assert chan.acked == [("ev-101", "recorded")]
 
     # Check answer file written
-    ans_file = run_dir / "answers" / "01-txl556-a1-q1.json"
+    ans_file = run_dir / "answers" / "01-47qut-giz22-a1-q1.json"
     assert ans_file.is_file()
     ans_data = json.loads(ans_file.read_text(encoding="utf-8"))
     assert ans_data["choice"] == 1
@@ -552,17 +552,17 @@ def test_dispatch_checkpoint_lifecycle(
     )
 
     # Write question 1
-    plan = _make_dummy_plan(tmp_path, "txl556")
+    plan = _make_dummy_plan(tmp_path, "47qut-giz22")
     item = {
         "position": 1,
-        "id6": "txl556",
+        "id6": "47qut-giz22",
         "current_attempt": 1,
         "configured_file": str(plan),
         "artifact_path": str(plan),
         "repo": str(tmp_path),
     }
     q1 = {
-        "question_id": "01-txl556-a1-q1",
+        "question_id": "01-47qut-giz22-a1-q1",
         "text": "Proceed with deployment?",
         "options": ["yes", "no"],
     }
@@ -601,8 +601,8 @@ def test_dispatch_checkpoint_lifecycle(
         {
             "at": runner_shared.utc_now(),
             "event": "answer-consumed",
-            "id6": "txl556",
-            "question_id": "01-txl556-a1-q1",
+            "id6": "47qut-giz22",
+            "question_id": "01-47qut-giz22-a1-q1",
             "channel": "terminal",
         },
     )
@@ -654,16 +654,16 @@ def test_dispatch_checkpoint_stale_answer_notice(
         },
     )
 
-    plan = _make_dummy_plan(tmp_path, "txl556")
+    plan = _make_dummy_plan(tmp_path, "47qut-giz22")
     item = {
         "position": 1,
-        "id6": "txl556",
+        "id6": "47qut-giz22",
         "current_attempt": 1,
         "configured_file": str(plan),
         "artifact_path": str(plan),
         "repo": str(tmp_path),
     }
-    q1 = {"question_id": "01-txl556-a1-q1", "text": "Approve?"}
+    q1 = {"question_id": "01-47qut-giz22-a1-q1", "text": "Approve?"}
     question_inbox.write_question(run_dir, item, q1, attempt=1, repo=tmp_path)
 
     state: dict[str, Any] = {"run_id": "run-stale-01", "repo": str(tmp_path)}
@@ -678,8 +678,8 @@ def test_dispatch_checkpoint_stale_answer_notice(
         {
             "at": runner_shared.utc_now(),
             "event": "answer-stale",
-            "id6": "txl556",
-            "question_id": "01-txl556-a1-q1",
+            "id6": "47qut-giz22",
+            "question_id": "01-47qut-giz22-a1-q1",
         },
     )
 
@@ -726,16 +726,16 @@ def test_dispatch_checkpoint_failure_isolation_and_secret_redaction(
         },
     )
 
-    plan = _make_dummy_plan(tmp_path, "txl556")
+    plan = _make_dummy_plan(tmp_path, "47qut-giz22")
     item = {
         "position": 1,
-        "id6": "txl556",
+        "id6": "47qut-giz22",
         "current_attempt": 1,
         "configured_file": str(plan),
         "artifact_path": str(plan),
         "repo": str(tmp_path),
     }
-    q1 = {"question_id": "01-txl556-a1-q1", "text": "Approve?"}
+    q1 = {"question_id": "01-47qut-giz22-a1-q1", "text": "Approve?"}
     question_inbox.write_question(run_dir, item, q1, attempt=1, repo=tmp_path)
 
     state: dict[str, Any] = {"run_id": "run-fail-01", "repo": str(tmp_path)}

@@ -1,4 +1,4 @@
-"""Tests for test-suite machine-wide slot lock and stall heartbeat (IPD xvm6no E-06).
+"""Tests for test-suite machine-wide slot lock and stall heartbeat (IPD 53sag-mew62 E-06).
 
 Cells covered:
 (a) two subprocesses calling suite_slot with AW_SUITE_SLOTS=1 serialize (recorded

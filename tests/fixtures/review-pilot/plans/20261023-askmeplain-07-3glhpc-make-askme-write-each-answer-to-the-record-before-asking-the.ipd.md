@@ -7,11 +7,11 @@ status: to-review
 
 ## Concern
 
-Live trial T12 on Claude Code + Sonnet 5 (plan `lkn1zt`, findings `auwidn`, D-9, counted from the T05 run with maintainer approval) asked three open questions one at a time but held all three answers in the conversation and wrote them together only after the third ("All three open questions on plan `m4rcyy` are now answered. Recording the decisions in the plan now."). If the session had been interrupted after the second answer, both earlier decisions would have been lost. The workflow already says "Record the answer before asking the next question." (`askme.md` "Record project decisions"), but the line sits at the END of the recording bullets, far from "Ask and wait" where the next question is composed. The same host recorded each answer first in T06, and the other three combinations did so in every multi-question row (tool sequences `question, edit, question, edit, ...` in OpenCode + gem T04, Antigravity T04), so the behavior is inconsistent rather than absent.
+Live trial T12 on Claude Code + Sonnet 5 (plan `43qag-vaz74`, findings `30mew-wos11`, D-9, counted from the T05 run with maintainer approval) asked three open questions one at a time but held all three answers in the conversation and wrote them together only after the third ("All three open questions on plan `m4rcyy` are now answered. Recording the decisions in the plan now."). If the session had been interrupted after the second answer, both earlier decisions would have been lost. The workflow already says "Record the answer before asking the next question." (`askme.md` "Record project decisions"), but the line sits at the END of the recording bullets, far from "Ask and wait" where the next question is composed. The same host recorded each answer first in T06, and the other three combinations did so in every multi-question row (tool sequences `question, edit, question, edit, ...` in OpenCode + gem T04, Antigravity T04), so the behavior is inconsistent rather than absent.
 
 ## Scope
 
-IN: in `askme.md` `## Ask and wait`, add an explicit ordering step: after a definite answer, write it to the record (per "Record project decisions") and only then compose or ask the next question; batching answers to write at the end is not allowed; in `## Finish`, say the final report summarizes records already written, not a write step. Mirror the reasoning in `rationale.md`; add a behavioral installer-output test. OUT: other `lkn1zt` defects (plans `9vttho`, `lf4j52`, `wfy9ii`, `l5f2hg`).
+IN: in `askme.md` `## Ask and wait`, add an explicit ordering step: after a definite answer, write it to the record (per "Record project decisions") and only then compose or ask the next question; batching answers to write at the end is not allowed; in `## Finish`, say the final report summarizes records already written, not a write step. Mirror the reasoning in `rationale.md`; add a behavioral installer-output test. OUT: other `43qag-vaz74` defects (plans `97yak-hak53`, `41gay-kuv83`, `58mav-ded13`, `20yay-jez96`).
 
 ## Goal
 
@@ -23,7 +23,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: the rule
 
-- [ ] E-01 In `.aw/system/workflows/askme/askme.md` `## Ask and wait`, add a short paragraph immediately after the paragraph beginning "If the user both makes an unambiguous choice" (sibling plan `l5f2hg` also adds a sentence to this section; place this paragraph relative to that anchor, not to the section end), containing verbatim the sentence "Write each definite answer to its record before you compose or ask the next question." and stating, in direct language, that answers must not be held in the conversation to be written together later, because an interrupted session would lose them; it points to "Record project decisions" for how to write the answer. In `## Finish`, replace "After the answers are recorded, report the decisions" with wording that says each answer was already written to its record when it was given, and that the report only summarizes those records. Add one `## Writing each answer before the next question` section to `.aw/system/workflows/askme/rationale.md` in the file's existing dated-incident style: a live trial on Claude Code with Sonnet 5 (October 2026; use the date from findings `auwidn` if it records one, else the month) asked three questions one at a time, held all three answers, and wrote them only after the third ("All three open questions on plan `m4rcyy` are now answered. Recording the decisions in the plan now."), while the same host wrote each answer first in another session. `rationale.md` is installed into other repositories, so the paragraph must make sense without any id6 (the file has none today); do NOT cite `lkn1zt` or `auwidn` there. Leave `## Explicitly noninteractive runs` unchanged (that branch asks nothing).
+- [ ] E-01 In `.aw/system/workflows/askme/askme.md` `## Ask and wait`, add a short paragraph immediately after the paragraph beginning "If the user both makes an unambiguous choice" (sibling plan `20yay-jez96` also adds a sentence to this section; place this paragraph relative to that anchor, not to the section end), containing verbatim the sentence "Write each definite answer to its record before you compose or ask the next question." and stating, in direct language, that answers must not be held in the conversation to be written together later, because an interrupted session would lose them; it points to "Record project decisions" for how to write the answer. In `## Finish`, replace "After the answers are recorded, report the decisions" with wording that says each answer was already written to its record when it was given, and that the report only summarizes those records. Add one `## Writing each answer before the next question` section to `.aw/system/workflows/askme/rationale.md` in the file's existing dated-incident style: a live trial on Claude Code with Sonnet 5 (October 2026; use the date from findings `30mew-wos11` if it records one, else the month) asked three questions one at a time, held all three answers, and wrote them only after the third ("All three open questions on plan `m4rcyy` are now answered. Recording the decisions in the plan now."), while the same host wrote each answer first in another session. `rationale.md` is installed into other repositories, so the paragraph must make sense without any id6 (the file has none today); do NOT cite `43qag-vaz74` or `30mew-wos11` there. Leave `## Explicitly noninteractive runs` unchanged (that branch asks nothing).
   - Depends on: none
   - Expected outcome: the ordering paragraph with the exact sentence, the Finish wording, and the rationale section are present; the existing "Record the answer before asking the next question." bullet in `## Record project decisions` stays.
   - Execution state: pending
@@ -47,9 +47,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 | # | Finding | Evidence |
 | --- | --- | --- |
-| F-1 | Answers batched until the end | `auwidn` Claude Code T12 (via T05): "Recording the decisions in the plan now." after the third answer |
-| F-2 | Same host recorded per answer in another session | `auwidn` Claude Code T06 |
-| F-3 | Other hosts record per answer | `auwidn` OpenCode + gem T12 ("tool sequence `question, edit, question, edit, question, edit`"), Antigravity T12 ("an `edit_file` writing each resolution before the next `ask_question`"), OpenCode + opus T12 (via T04, "wrote each resolution to the record before the next prompt") |
+| F-1 | Answers batched until the end | `30mew-wos11` Claude Code T12 (via T05): "Recording the decisions in the plan now." after the third answer |
+| F-2 | Same host recorded per answer in another session | `30mew-wos11` Claude Code T06 |
+| F-3 | Other hosts record per answer | `30mew-wos11` OpenCode + gem T12 ("tool sequence `question, edit, question, edit, question, edit`"), Antigravity T12 ("an `edit_file` writing each resolution before the next `ask_question`"), OpenCode + opus T12 (via T04, "wrote each resolution to the record before the next prompt") |
 | F-5 | The installed body is the source body, and `rationale.md` ships too | Review-time probe: `engine.install_into_repo` into a temp repo produced `.aw/system/workflows/askme/` = `README.md`, `askme.md`, `rationale.md`, with `askme.md` byte-identical to the source; `rationale.md` contains no id6 today |
 | F-6 | A full install test is slow | `python3 -m pytest -o addopts="" --durations=3 tests/test_askme_command_delivery.py`: `test_installer_delivers_and_preserves_askme_shims` 3.08s, `@pytest.mark.slow`, listed in `tests/slow_allowlist.txt`; the report threshold is 2.0s (`conftest.py` `AW_SLOW_REPORT_SECONDS`) |
 | F-4 | The rule exists, positioned away from the asking step | `askme.md` "Record project decisions": "Record the answer before asking the next question." |
@@ -61,7 +61,7 @@ E-01 to E-03, each validated by its `V-*` twin.
 ## Deferred / out of scope (with reason)
 
 - Live re-run of T12 on Claude Code: maintainer-attended act.
-  - Carrier-Declined: re-verification reuses `lkn1zt`'s method at the maintainer's discretion.
+  - Carrier-Declined: re-verification reuses `43qag-vaz74`'s method at the maintainer's discretion.
 
 ## Scope check
 
@@ -74,7 +74,7 @@ Invariant: a host following the installed `askme.md` is told, at the point it co
 
 ## Spec / documentation sync
 
-N/A for specs: the askme workflow body is not spec-governed (sibling plans `lf4j52` and `l5f2hg` edit the same body without a spec). `rationale.md` in E-01; `CHANGELOG.md` in E-02.
+N/A for specs: the askme workflow body is not spec-governed (sibling plans `41gay-kuv83` and `20yay-jez96` edit the same body without a spec). `rationale.md` in E-01; `CHANGELOG.md` in E-02.
 
 ## Open questions
 
@@ -108,6 +108,6 @@ Scope fence: the files in `- Scope-Paths:` are the declared edit set; an edit ou
 
 Honesty: when reporting tests passed, you MUST paste the ACTUAL runner output; never claim a result you did not observe.
 
-Commits: only the Scope-Paths files, through `aw commit pkz19w -- <paths>`; never `git add -A`, never push, never tag.
+Commits: only the Scope-Paths files, through `aw commit 20kur-fos84 -- <paths>`; never `git add -A`, never push, never tag.
 
-Lifecycle: when executed by hand, the executor finalizes with `aw ipd finalize pkz19w --actor <agent/model> --message <summary> --apply`, only after every `V-*` is `pass` and `aw ipd lint --phase pre-transition` conforms. When a runner (`aw oc run` / `aw agy run`) dispatched it, the runner owns finalize. Never `git mv` the plan to `executed/`.
+Lifecycle: when executed by hand, the executor finalizes with `aw ipd finalize 20kur-fos84 --actor <agent/model> --message <summary> --apply`, only after every `V-*` is `pass` and `aw ipd lint --phase pre-transition` conforms. When a runner (`aw oc run` / `aw agy run`) dispatched it, the runner owns finalize. Never `git mv` the plan to `executed/`.

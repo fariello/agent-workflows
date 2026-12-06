@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Behavioral regression tests pinning lane owner record anchoring (IPD tjags7, backlog voxbcx).
+"""Behavioral regression tests pinning lane owner record anchoring (IPD 99muh-toh58, backlog 11yop-yar70).
 
 Pins:
   (a) Anchoring equivalence: `read_lane_owner` and `_owner_record_path` return the same result from

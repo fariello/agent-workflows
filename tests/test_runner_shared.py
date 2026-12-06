@@ -6,7 +6,7 @@ This suite validates behavioral contracts, cross-host parity, and shared invaria
 for the shared runner machinery extracted across `agent_workflows`.
 
 HISTORICAL HARNESS CONTEXT AND RETIRED FIXTURE:
-Originally authored as the move harness for `runner_shared` (rununify Order 02, `818uru`),
+Originally authored as the move harness for `runner_shared` (rununify Order 02, `46fix-faq80`),
 earlier versions enforced an AST fingerprint equality harness against
 `tests/fixtures/runner_shared_premove_fingerprints.json`. That reading harness was deleted
 in commit `19313eed` ("test: trim test suite from 9,136 to under 2,000 tests"), leaving the
@@ -76,7 +76,7 @@ _MODULES = {
 # silently. `git_head`/`git_status`/`git_common_dir` call `run_checked`, which is in the SAME seam and
 # which gained a parameter, so a naive lift raises `TypeError: missing 1 required keyword-only
 # argument`. The plan's analysis looked for calls OUT of the moved set and could not see an
-# intra-seam dependency on a symbol whose own signature changed. See decision 05-818uru-D4.
+# intra-seam dependency on a symbol whose own signature changed. See decision 05-46fix-faq80-D4.
 INJECTED: dict[str, str] = {
     "run_checked": "env_builder",
     "save_state": "write_report",
@@ -114,11 +114,11 @@ class WrapperTests(unittest.TestCase):
 
 
 class CrossHostSuccessBarEqualityTests(unittest.TestCase):
-    """`runnoop` Order 01 (`zz5yxq`) E-04: the two success bars may not diverge between the hosts.
+    """`runnoop` Order 01 (`49bah-vox50`) E-04: the two success bars may not diverge between the hosts.
 
     WHAT IS ALREADY SHARED AND WHAT IS NOT, measured rather than assumed, because the answer changed
     under this plan and the plan's own text is stale on it. `SUCCESS_STATES` was relocated into
-    `runner_shared` by `rununify` Order 04 (`tx6q0h`) and both hosts now re-export the SAME object
+    `runner_shared` by `rununify` Order 04 (`10mey-yew84`) and both hosts now re-export the SAME object
     (`oc.SUCCESS_STATES is agy.SUCCESS_STATES` -> True), which is why the identity assertion below is
     available for it at all; `tests/test_rununify_host_descriptor.py::RELOCATED_CONSTANTS` pins that
     relocation from the other direction. `EXECUTION_SUCCESS_STATES` did NOT move: each host still
@@ -129,7 +129,7 @@ class CrossHostSuccessBarEqualityTests(unittest.TestCase):
     SILENT: both are module-level set literals with identical values, so no host-token diff, no import
     error and no type check would show it, and the consequence is that a later fix to the bar reaches
     one driver only. This class is the tripwire. Unifying the objects is `rununify`'s extraction and
-    `cnwy8g`'s layering correction, deliberately NOT done here; pinning the equality is the cheap
+    `34saw-rug18`'s layering correction, deliberately NOT done here; pinning the equality is the cheap
     durable guard that keeps the gap harmless until then.
     """
 
@@ -207,7 +207,7 @@ class DriverErrorUnificationTests(unittest.TestCase):
 
 
 class CrossHostReadIdReExportTests(unittest.TestCase):
-    """s4jctz / h0zk2g E-03: both hosts expose `_read_id` bound to permissive `read_front_matter_id`."""
+    """51fif-tog19 / 38suy-hoj73 E-03: both hosts expose `_read_id` bound to permissive `read_front_matter_id`."""
 
     def test_cross_host_read_id_permissive_reader_reexport(self):
         # Call the bound reader and assert observable return on permissive spellings
@@ -227,7 +227,7 @@ class CrossHostReadIdReExportTests(unittest.TestCase):
 
 
 class RunagyShimReadIdReExportTests(unittest.TestCase):
-    """vzk1iw / fh8x8k E-04: tools/ipdrunner/runagy.py re-exports agy_runipd._read_id."""
+    """96suh-god93 / 29zam-dik85 E-04: tools/ipdrunner/runagy.py re-exports agy_runipd._read_id."""
 
     def test_runagy_shim_reexports_permissive_read_id(self):
         import uuid
@@ -391,7 +391,7 @@ class PrintStatusRenderingTests(unittest.TestCase):
 
 
 class LaneIntegrationBehaviorTests(unittest.TestCase):
-    """integpath-02 (`6sb3yu`) E-05: the extraction's claim is "NOTHING CHANGED", proven on BOTH hosts
+    """integpath-02 (`56pah-vup83`) E-05: the extraction's claim is "NOTHING CHANGED", proven on BOTH hosts
     against REAL GIT rather than mocks.
 
     WHY REAL REPOSITORIES AND WHY BOTH HOSTS. The two driver suites are ASYMMETRIC (the agy side has
@@ -448,7 +448,7 @@ class LaneIntegrationBehaviorTests(unittest.TestCase):
     def _renaming_lane(self, repo: pathlib.Path, id6: str, *, orig: str, dest: str):
         """A lane that RENAMES ``orig`` -> ``dest``, plus a handle for it.
 
-        dirtygates-02 (`metc8b`): this shape is what makes git's local-changes refusal REACHABLE while
+        dirtygates-02 (`27pag-siq85`): this shape is what makes git's local-changes refusal REACHABLE while
         the pre-merge `dirty_tree_overlap` guard is retained, so it is not an exotic case - it is the
         shape of every plan moving `pending/` -> `executed/`. `build_lane_outcome` derives
         `changed_files` from `git diff --name-only`, which applies RENAME DETECTION and reports only
@@ -831,12 +831,12 @@ class LaneIntegrationBehaviorTests(unittest.TestCase):
                 self.assertEqual(overlap(repo, []), [])
 
     def test_dirty_tree_overlap_delegates_to_single_porcelain_parser(self):
-        """specfin7ck-01 (e9ekuj) E-03: prove dirty_tree_overlap delegates to lane_containment's parser.
+        """specfin7ck-01 (30yew-qir17) E-03: prove dirty_tree_overlap delegates to lane_containment's parser.
 
         F-1/F-3: Existing tests assert only the overlap result, passing whether the porcelain format
         is decoded by the shared parser or forked inline. This test spies on
         `lane_containment.parse_porcelain_entries` to prove that the single parser prescribed by
-        spec 7ckptx R6.1 is actually invoked, covering both a plain dirty file and a rename.
+        spec 50wuq-buw14 R6.1 is actually invoked, covering both a plain dirty file and a rename.
         """
         import tempfile
         from agent_workflows import lane_containment
@@ -931,7 +931,7 @@ class LaneIntegrationBehaviorTests(unittest.TestCase):
         return handle
 
     def test_a_history_lines_only_conflict_is_merged_keeping_both_lines(self):
-        """run-20260927T221620Z-3933060: jdn790 was refused over two history lines. Now it merges."""
+        """run-20260927T221620Z-3933060: 43dok-caf63 was refused over two history lines. Now it merges."""
         import tempfile
 
         lane_line = "- 2026-09-27 note (aw specs): from the lane"
@@ -1040,7 +1040,7 @@ class LaneIntegrationBehaviorTests(unittest.TestCase):
     def test_lifecycle_duplicate_placement_pre_merge_refusal_row_a_add_add_fixture(
         self,
     ):
-        """lifecycledup-02 (`46u3tu`) E-04 row (a): add/add fixture must refuse with main untouched."""
+        """lifecycledup-02 (`52net-qaq67`) E-04 row (a): add/add fixture must refuse with main untouched."""
         import tempfile
 
         plan_filename = "20260928-test-01-xxxxxx-sample.ipd.md"
@@ -1137,7 +1137,7 @@ class LaneIntegrationBehaviorTests(unittest.TestCase):
     def test_lifecycle_duplicate_placement_pre_merge_refusal_row_b_clean_lane(
         self,
     ):
-        """lifecycledup-02 (`46u3tu`) E-04 row (b): clean lane touching no records must integrate."""
+        """lifecycledup-02 (`52net-qaq67`) E-04 row (b): clean lane touching no records must integrate."""
         import tempfile
 
         for runner in BOTH:
@@ -1161,7 +1161,7 @@ class LaneIntegrationBehaviorTests(unittest.TestCase):
     def test_lifecycle_duplicate_placement_pre_merge_refusal_row_c_unknown_write_set_proceeds(
         self,
     ):
-        """lifecycledup-02 (`46u3tu`) E-04 row (c): unknown merge_write_set proceeds rather than refusing."""
+        """lifecycledup-02 (`52net-qaq67`) E-04 row (c): unknown merge_write_set proceeds rather than refusing."""
         import tempfile
 
         for runner in BOTH:
@@ -1184,7 +1184,7 @@ class LaneIntegrationBehaviorTests(unittest.TestCase):
     def test_lifecycle_duplicate_placement_pre_merge_refusal_row_d_pre_existing_duplicate_proceeds(
         self,
     ):
-        """lifecycledup-02 (`46u3tu`) E-04 row (d): pre-existing duplicate on both sides does not refuse."""
+        """lifecycledup-02 (`52net-qaq67`) E-04 row (d): pre-existing duplicate on both sides does not refuse."""
         import tempfile
 
         plan_filename = "20260928-test-01-xxxxxx-sample.ipd.md"
@@ -1229,7 +1229,7 @@ class LaneIntegrationBehaviorTests(unittest.TestCase):
     def test_lifecycle_duplicate_placement_pre_merge_refusal_row_e_repository_furniture_proceeds(
         self,
     ):
-        """lifecycledup-02 (`46u3tu`) E-04 row (e): base with README.md and .gitkeep in every bucket integrates."""
+        """lifecycledup-02 (`52net-qaq67`) E-04 row (e): base with README.md and .gitkeep in every bucket integrates."""
         import tempfile
         from agent_workflows import lifecycle_dirs
 
@@ -1263,7 +1263,7 @@ class LaneIntegrationBehaviorTests(unittest.TestCase):
     def test_lifecycle_duplicate_placement_pre_merge_refusal_row_f_bucket_scaffolding_proceeds(
         self,
     ):
-        """lifecycledup-02 (`46u3tu`) E-04 row (f): lane scaffolding a new bucket (README.md + .gitkeep) integrates."""
+        """lifecycledup-02 (`52net-qaq67`) E-04 row (f): lane scaffolding a new bucket (README.md + .gitkeep) integrates."""
         import tempfile
 
         for runner in BOTH:
@@ -1314,9 +1314,9 @@ class LaneIntegrationBehaviorTests(unittest.TestCase):
         `moved.txt`, which the merge must delete. Returns `(repo, handle, head_before, dirty_before)`.
 
         THE PRE-MERGE GUARD MUST STAY SILENT HERE OR THIS FIXTURE PROVES NOTHING, and what keeps it
-        silent CHANGED with mergedirty-01 (`fujm0y`). It used to be rename detection: the guard was
+        silent CHANGED with mergedirty-01 (`41yob-jav30`). It used to be rename detection: the guard was
         asked about the LANE's `changed_files`, which reports only `dest.txt`, so dirt on the rename
-        ORIGIN was outside the question. `fujm0y` widened the input to the paths the MERGE would write
+        ORIGIN was outside the question. `41yob-jav30` widened the input to the paths the MERGE would write
         (`['dest.txt', 'moved.txt']`, measured), which is precisely that plan's purpose, so the guard
         now DOES see `moved.txt` and refuses FIRST - retiring this fixture's original mechanism.
 
@@ -1324,10 +1324,10 @@ class LaneIntegrationBehaviorTests(unittest.TestCase):
         than a contrivance to keep a test alive. `merge_write_set` returns None when it cannot know the
         write set - a git older than 2.38, which lacks `--write-tree`, or a `merge-tree` that exits
         non-zero - and `integrate_lane_branch` then falls back to the lane's `changed_files`, i.e. to
-        the pre-`fujm0y` input. That fallback is a SHIPPED code path, so this arm is exactly what
+        the pre-`41yob-jav30` input. That fallback is a SHIPPED code path, so this arm is exactly what
         protects an older-git operator, and a test proving it is load-bearing rather than decorative.
 
-        AND THE ARM IS REACHABLE ON A MODERN GIT TOO, which is why `fujm0y` did not delete it: the
+        AND THE ARM IS REACHABLE ON A MODERN GIT TOO, which is why `41yob-jav30` did not delete it: the
         guard reads `git status` at one instant and the merge runs at a later one, and this is a SHARED
         CHECKOUT where a co-worker may dirty a path in between. No prediction can close that window.
         The invariant is therefore unchanged by the widening: git remains the authority on its own
@@ -1352,7 +1352,7 @@ class LaneIntegrationBehaviorTests(unittest.TestCase):
         self.assertEqual(lane_changed, ["dest.txt"])
         dirty_before = body + "un-owned local edit\n"
         (repo / "moved.txt").write_text(dirty_before, encoding="utf-8")
-        # The widened prediction DOES name the rename origin, which is `fujm0y` working: asserted here
+        # The widened prediction DOES name the rename origin, which is `41yob-jav30` working: asserted here
         # so this fixture records WHY it must force the unknown path rather than looking like an
         # oversight to a later reader.
         self.assertEqual(
@@ -1378,9 +1378,9 @@ class LaneIntegrationBehaviorTests(unittest.TestCase):
         )
 
     def test_a_local_changes_refusal_is_integration_blocked_NOT_a_merge_conflict(self):
-        """dirtygates-02 (`metc8b`) E-02: git refusing to START a merge is not a content conflict.
+        """dirtygates-02 (`27pag-siq85`) E-02: git refusing to START a merge is not a content conflict.
 
-        MEASURED WITNESS: lanes `bzz5e6` and `f6idxs` (2026-09-13) each finalized verified work and
+        MEASURED WITNESS: lanes `50muk-wav49` and `89duq-jac70` (2026-09-13) each finalized verified work and
         were recorded `merge-conflict` carrying git's own "Your local changes ..." text. That kind is
         TERMINAL on its first attempt (`classify_integration_refusal`), so the misclassification is
         what converted a self-clearing condition into permanent in-run loss.
@@ -1483,7 +1483,7 @@ class LaneIntegrationBehaviorTests(unittest.TestCase):
         with mock.patch.dict(os.environ, forced):
             with tempfile.TemporaryDirectory() as tmp:
                 repo, handle, _h, _d = self._refusal_repo(pathlib.Path(tmp), "fff666")
-                # mergedirty-01 (`fujm0y`): the write set is forced UNKNOWN so this case still reaches
+                # mergedirty-01 (`41yob-jav30`): the write set is forced UNKNOWN so this case still reaches
                 # GIT's refusal and therefore still exercises the STRUCTURAL discriminator. Without it
                 # the widened pre-merge guard refuses first, and the test would pass for a reason that
                 # has nothing to do with git's message language - a hollow pass, not a green one.
@@ -1495,7 +1495,7 @@ class LaneIntegrationBehaviorTests(unittest.TestCase):
                         self._passing_runner(),
                         host_label="aw oc run",
                         run_checked=oc_runipd.run_checked,
-                        # dirtygates-05 (`ajxr5d`) E-03: the EXECUTE kind, stated explicitly. These cases are
+                        # dirtygates-05 (`51dec-bug42`) E-03: the EXECUTE kind, stated explicitly. These cases are
                         # about the merge failure classes, which are shared by both kinds, so `execute` keeps
                         # them asserting exactly what they asserted before (the revalidation gate still runs).
                         action_kind=runner_shared.INTEGRATION_ACTION_EXECUTE,
@@ -1523,7 +1523,7 @@ class LaneIntegrationBehaviorTests(unittest.TestCase):
                     self._passing_runner(),
                     host_label="aw oc run",
                     run_checked=oc_runipd.run_checked,
-                    # dirtygates-05 (`ajxr5d`) E-03: the EXECUTE kind, stated explicitly. These cases are
+                    # dirtygates-05 (`51dec-bug42`) E-03: the EXECUTE kind, stated explicitly. These cases are
                     # about the merge failure classes, which are shared by both kinds, so `execute` keeps
                     # them asserting exactly what they asserted before (the revalidation gate still runs).
                     action_kind=runner_shared.INTEGRATION_ACTION_EXECUTE,
@@ -1546,7 +1546,7 @@ class LaneIntegrationBehaviorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             repo, handle, _h, _d = self._refusal_repo(pathlib.Path(tmp), "hhh888")
             calls, patcher = self._git_trace(repo)
-            # mergedirty-01 (`fujm0y`): UNKNOWN write set, so the merge is really ATTEMPTED and there is
+            # mergedirty-01 (`41yob-jav30`): UNKNOWN write set, so the merge is really ATTEMPTED and there is
             # really something whose abort could be wrongly issued. With the widened guard refusing
             # first, no merge would run at all and "no abort was issued" would be trivially true.
             with patcher, self._unknown_write_set():
@@ -1557,7 +1557,7 @@ class LaneIntegrationBehaviorTests(unittest.TestCase):
                     self._passing_runner(),
                     host_label="aw oc run",
                     run_checked=oc_runipd.run_checked,
-                    # dirtygates-05 (`ajxr5d`) E-03: the EXECUTE kind, stated explicitly. These cases are
+                    # dirtygates-05 (`51dec-bug42`) E-03: the EXECUTE kind, stated explicitly. These cases are
                     # about the merge failure classes, which are shared by both kinds, so `execute` keeps
                     # them asserting exactly what they asserted before (the revalidation gate still runs).
                     action_kind=runner_shared.INTEGRATION_ACTION_EXECUTE,
@@ -1590,7 +1590,7 @@ class LaneIntegrationBehaviorTests(unittest.TestCase):
                     self._passing_runner(),
                     host_label="aw oc run",
                     run_checked=oc_runipd.run_checked,
-                    # dirtygates-05 (`ajxr5d`) E-03: the EXECUTE kind, stated explicitly. These cases are
+                    # dirtygates-05 (`51dec-bug42`) E-03: the EXECUTE kind, stated explicitly. These cases are
                     # about the merge failure classes, which are shared by both kinds, so `execute` keeps
                     # them asserting exactly what they asserted before (the revalidation gate still runs).
                     action_kind=runner_shared.INTEGRATION_ACTION_EXECUTE,
@@ -1635,7 +1635,7 @@ class LaneIntegrationBehaviorTests(unittest.TestCase):
         self.assertEqual(conflict.status, runner_shared.INTEGRATION_REFUSAL_CONFLICT)
 
     def test_an_UNMEASURED_gate_refusal_is_DEFERRABLE_and_not_a_merge_conflict(self):
-        """`l2mzxn`: "the gate could not measure" is not "the suite failed", and must not be terminal.
+        """`22yeh-vuq95`: "the gate could not measure" is not "the suite failed", and must not be terminal.
 
         THE MEASURED INCIDENT (run `run-20260921T105933Z-1994623`, 2026-09-21). Three items completed
         successful agent turns and were refused `merge-conflict` because the revalidation runner could not
@@ -1681,7 +1681,7 @@ class LaneIntegrationBehaviorTests(unittest.TestCase):
         `merge-conflict` for ANY non-passing gate result, so the refusal site is where the harness fault
         is told apart from the code fault. Getting this wrong in the permissive direction would defer
         genuine conflicts and burn the budget; getting it wrong in the strict direction restores the
-        `l2mzxn` defect. All four cases are therefore pinned together.
+        `22yeh-vuq95` defect. All four cases are therefore pinned together.
         """
 
         def _refuse(item, kind=runner_shared.INTEGRATION_REFUSAL_CONFLICT):
@@ -1751,7 +1751,7 @@ class LaneIntegrationBehaviorTests(unittest.TestCase):
         self.assertFalse(decision.deferred)
 
     def test_the_terminal_verdict_NAMES_the_condition_instead_of_listing_four(self):
-        """`l2mzxn`: the sentence a human reads must not be a menu of four possible causes.
+        """`22yeh-vuq95`: the sentence a human reads must not be a menu of four possible causes.
 
         The old verdict read "repetition cannot fix a conflict, stale base, combined-red revalidation,
         or scope violation", leaving the reader to guess which fired - and in the measured incident it
@@ -1841,7 +1841,7 @@ class LaneIntegrationBehaviorTests(unittest.TestCase):
 
 
 class LifecycleDuplicatePlacementCauseTests(unittest.TestCase):
-    """lifecycledup-02 (`46u3tu`) E-02/E-03: cause constant, verdict, classifier, and predicate tests."""
+    """lifecycledup-02 (`52net-qaq67`) E-02/E-03: cause constant, verdict, classifier, and predicate tests."""
 
     def test_cause_constant_and_verdict_sentence(self):
         self.assertEqual(
@@ -1908,7 +1908,7 @@ class LifecycleDuplicatePlacementCauseTests(unittest.TestCase):
 
 
 class CanonicalRunsRootTests(unittest.TestCase):
-    """Canonical run-root and analytics namespace tests (runanalytics Order 01, `xbwq8n`).
+    """Canonical run-root and analytics namespace tests (runanalytics Order 01, `83xuk-zow83`).
 
     Validates E-01 / V-01:
       1. `state_root` resolves through project-context authority for repository, companion, and home.
@@ -2125,7 +2125,7 @@ class CanonicalRunsRootTests(unittest.TestCase):
 
 
 class SharedVerificationResolutionTests(unittest.TestCase):
-    """`hostdefault-02` (`ybkmzp`) E-01: the ONE host-neutral verification resolution."""
+    """`hostdefault-02` (`56hip-xaj94`) E-01: the ONE host-neutral verification resolution."""
 
     def store(self, td: str, document: dict | None) -> None:
         path = pathlib.Path(td) / "agent-workflows" / "runner-profiles.json"
@@ -2177,7 +2177,7 @@ class SharedVerificationResolutionTests(unittest.TestCase):
 
 
 class VerificationPolarityTests(unittest.TestCase):
-    """`hostdefault-02` (`ybkmzp`) E-06: THE SAFETY-CRITICAL MATRIX, at the FROZEN-STATE level.
+    """`hostdefault-02` (`56hip-xaj94`) E-06: THE SAFETY-CRITICAL MATRIX, at the FROZEN-STATE level.
 
     The two hosts' frozen keys are OPPOSITE IN POLARITY: `oc_runipd` freezes `validate` and gates on
     it, `agy_runipd` freezes `no_verify` and gates on `not no_verify`. So a wiring change that looks
@@ -2439,7 +2439,7 @@ class VerificationChainFrozenStateTests(unittest.TestCase):
 
 
 class AgyVerificationFlagSurfaceTests(unittest.TestCase):
-    """`hostdefault-02` (`ybkmzp`) E-02: the tri-state spelling, and the two silent-bypass traps."""
+    """`hostdefault-02` (`56hip-xaj94`) E-02: the tri-state spelling, and the two silent-bypass traps."""
 
     def parse(self, argv: list):
         return agy_runipd.build_parser().parse_args(
@@ -2685,7 +2685,7 @@ class VerificationDestAsymmetryPerHostTests(unittest.TestCase):
                 )
 
     def test_contradictory_pair_handling_refused_on_both_hosts(self):
-        """Pin operator consequence 2: contradictory verification flags refused on both hosts (zdgc6t)."""
+        """Pin operator consequence 2: contradictory verification flags refused on both hosts (69dax-mus36)."""
         # agy start: --no-verify --validate retains shipped wording (E-05 ordering)
         agy_parser = agy_runipd.build_parser()
         args = agy_parser.parse_args(["start", "demo", "--no-verify", "--validate"])
@@ -2890,7 +2890,7 @@ class VerificationDestAsymmetryPerHostTests(unittest.TestCase):
 
 
 class IntegrationDeferralLadderTests(unittest.TestCase):
-    """integpath-03 (`51vw4y`) E-06: EVERY rung transition, pinned deterministically.
+    """integpath-03 (`23cok-mih99`) E-06: EVERY rung transition, pinned deterministically.
 
     WHAT THIS CLASS EXISTS TO PREVENT, stated because a green suite already coexisted with the defect
     once. `integration_deferred` has appeared in both runners as a DIAGNOSTIC REASON STRING since
@@ -2988,7 +2988,7 @@ class IntegrationDeferralLadderTests(unittest.TestCase):
         self.assertEqual(runner_shared.resolve_integration_retry_limit(9), 9)
         self.assertTrue(self.decide(attempts_used=3, limit=9).deferred)
 
-    # ---- the 2026-09-21 rename, and its back-compatibility guarantee (`l2mzxn`) ------------------
+    # ---- the 2026-09-21 rename, and its back-compatibility guarantee (`22yeh-vuq95`) ------------------
 
     def test_the_status_vocabulary_and_legacy_aliases(self):
         self.assertEqual(runner_shared.INTEGRATION_DEFERRED_STATUS, "merge-retry")
@@ -3516,7 +3516,7 @@ class IntegrationDeferralLadderTests(unittest.TestCase):
 
 
 # --------------------------------------------------------------------------------------------------
-# lanestrand-01 (`pr5b0t`) E-07: the stranded-lane predicate, proven in BOTH directions
+# lanestrand-01 (`28har-haj56`) E-07: the stranded-lane predicate, proven in BOTH directions
 # --------------------------------------------------------------------------------------------------
 
 
@@ -3786,7 +3786,7 @@ class StrandedLanePredicateTests(unittest.TestCase):
 
 
 # ==================================================================================================
-# stranrep-01 (`0ta5vg`): THE CONTENT-LANDED READING, ONE ROW PER LANE, AND NO PHANTOM WORKTREE
+# stranrep-01 (`27riw-gat65`): THE CONTENT-LANDED READING, ONE ROW PER LANE, AND NO PHANTOM WORKTREE
 # ==================================================================================================
 
 
@@ -3996,7 +3996,7 @@ class SupersededLaneTests(unittest.TestCase):
 class ContentLandedReadingTests(unittest.TestCase):
     """E-01/E-02: patch-id landing, its two parse guards, and the DIRTY lane that must never be silenced.
 
-    EVERY CASE BUILDS ITS OWN TEMPORARY GIT REPOSITORY and passes an explicit repo path. Backlog `no0j8g`
+    EVERY CASE BUILDS ITS OWN TEMPORARY GIT REPOSITORY and passes an explicit repo path. Backlog `33vog-yeb83`
     records four tests that read the developer's own repository and so had live-state-dependent results;
     and this repository holds dozens of real `aw/lane/*` branches whose unintegrated work is exactly what
     this predicate protects.
@@ -4451,7 +4451,7 @@ class LaneWorktreeDisplayExistenceTests(unittest.TestCase):
 
 
 # ==================================================================================================
-# integpath-04 (`rl67b0`): THE RE-INTEGRATION VERB AND THE RESUME PASS
+# integpath-04 (`44wux-qiz50`): THE RE-INTEGRATION VERB AND THE RESUME PASS
 # ==================================================================================================
 
 
@@ -4571,7 +4571,7 @@ def _verified_lane(
 ) -> dict:
     """A lane in the shape the driver leaves behind after a verified-but-unintegrated turn.
 
-    `branch_suffix` produces the ATTEMPT-SCOPED shape (`aw/lane/<id6>_attempt2`), which is the `mm6wuz`
+    `branch_suffix` produces the ATTEMPT-SCOPED shape (`aw/lane/<id6>_attempt2`), which is the `78jim-foc28`
     case and the one a name reconstructed from the id6 would silently miss.
     """
     import subprocess
@@ -4727,7 +4727,7 @@ class ReintegrationVerbTests(unittest.TestCase):
     def test_the_validation_runner_is_NOT_the_shipped_constant_true_one(self):
         """The runner the verb supplies must be able to say NO, and it must be the verb's OWN runner.
 
-        THE PREMISE OF THIS TEST CHANGED AT integearn-03 (`daexj1`) E-03, and the assertion was updated
+        THE PREMISE OF THIS TEST CHANGED AT integearn-03 (`20bon-pen51`) E-03, and the assertion was updated
         rather than deleted because what it PROTECTS is unchanged. It used to read
         `assertTrue(shipped(...))`, pinning that the shared factory returned a constant True, and used
         that fact to argue the verb must not call it. The factory no longer returns a constant: it now
@@ -4902,7 +4902,7 @@ class ReintegrationVerbTests(unittest.TestCase):
     def test_a_merge_conflict_item_is_ALSO_re_attemptable(self):
         """OQ-01: both statuses, because main has moved and only the gate can say if it still conflicts.
 
-        AND BOTH VOCABULARIES (`l2mzxn`). The pre-rename spellings are part of this contract rather than
+        AND BOTH VOCABULARIES (`22yeh-vuq95`). The pre-rename spellings are part of this contract rather than
         leftovers: this verb exists to rescue a lane stranded by an EARLIER run, which is exactly the run
         most likely to have written `integration-blocked` / `merge-conflict`. Dropping them would make
         every already-stranded lane in the repository's history unrecoverable by the one verb built to
@@ -4990,7 +4990,7 @@ class ResumeIntegrationPassTests(unittest.TestCase):
             self.assertTrue(any("NO agent turn" in line for line in lines))
 
     def test_ZERO_new_lanes_are_allocated(self):
-        """The second absence: no `_attempt2`. That branch IS the orphaning `mm6wuz` measured."""
+        """The second absence: no `_attempt2`. That branch IS the orphaning `78jim-foc28` measured."""
         with tempfile.TemporaryDirectory() as d:
             root = pathlib.Path(d)
             repo = _repo_with_pending_plan(root, "bb0002")
@@ -5092,7 +5092,7 @@ class ResumeIntegrationPassTests(unittest.TestCase):
 
         Two negatives in one place, because both are ways the narrowing could go too far: a `partial`
         item is not in the re-integratable statuses at all, and a snapshot-only `interrupted` item whose
-        lane holds a commit but no finalize is the case `txc9l1` routes to a verify-and-continue turn.
+        lane holds a commit but no finalize is the case `66cav-sud16` routes to a verify-and-continue turn.
         """
         with tempfile.TemporaryDirectory() as d:
             root = pathlib.Path(d)
@@ -5208,7 +5208,7 @@ class MeasuredIncidentsAreSurvivedTests(unittest.TestCase):
                 )
 
     def test_the_THREE_LANE_incident_stops_accumulating_lanes_on_resume(self):
-        """`mm6wuz`: a verified lane that accumulated `_attempt2` and `_attempt3` across resumes.
+        """`78jim-foc28`: a verified lane that accumulated `_attempt2` and `_attempt3` across resumes.
 
         $39.42 of verified work was recovered by hand from the third lane. The fix is asserted as the
         CONTRAST: before it, a resume of such an item re-dispatched it and `allocate_worktree` scoped a
@@ -5223,7 +5223,7 @@ class MeasuredIncidentsAreSurvivedTests(unittest.TestCase):
                 repo = _repo_with_pending_plan(root, "mm0001")
                 lane = _verified_lane(repo, root, "mm0001")
                 item = _stranded_item(lane)
-                # The `--retry-incomplete` shape, which is how `mm6wuz` was resumed.
+                # The `--retry-incomplete` shape, which is how `78jim-foc28` was resumed.
                 item["requeue_from_status"] = "merge-needs-human"
                 item["status"] = "queued"
                 item["recovery_next"] = True
@@ -5269,7 +5269,7 @@ class MeasuredIncidentsAreSurvivedTests(unittest.TestCase):
 
 
 class PathSelectorKindTests(unittest.TestCase):
-    """Regression test for preserving kind in expand_selectors (hp9rot E-10 / BUG-15)."""
+    """Regression test for preserving kind in expand_selectors (53yaj-bem32 E-10 / BUG-15)."""
 
     def test_path_selector_kind(self):
         """E-10: Path selector to orchestrator IPD retains kind: orchestrator in manifest."""
@@ -5303,7 +5303,7 @@ class PathSelectorKindTests(unittest.TestCase):
 
 
 class SharedColorDecisionTests(unittest.TestCase):
-    """`should_color` is a sanctioned DELEGATION to `term.should_color` (IPD `z8ddk0` E-02).
+    """`should_color` is a sanctioned DELEGATION to `term.should_color` (IPD `54xir-miz64` E-02).
 
     WHY THESE ASSERTIONS AND NOT A FINGERPRINT. A delegation cannot fingerprint as the
     body it replaces, so behavioral assertions are what cover it. This class is that
@@ -5451,18 +5451,18 @@ class FollowGeneratedRemovedTests(unittest.TestCase):
     def test_spec_25kzda_contains_no_follow_generated_token(self):
         repo_root = pathlib.Path(__file__).resolve().parent.parent
         approved_dir = repo_root / ".aw" / "records" / "specs" / "approved"
-        specs = list(approved_dir.glob("*-25kzda-*.spec.md"))
+        specs = list(approved_dir.glob("*-76hik-sih74-*.spec.md"))
         self.assertEqual(
             len(specs),
             1,
-            f"Expected exactly 1 spec matching *-25kzda-*.spec.md in {approved_dir}, found {specs}",
+            f"Expected exactly 1 spec matching *-76hik-sih74-*.spec.md in {approved_dir}, found {specs}",
         )
         content = specs[0].read_text(encoding="utf-8")
         self.assertNotIn("--follow-generated", content)
 
 
 class LegacySpecEditsStateTests(unittest.TestCase):
-    """specrpt (9npssm) E-07: legacy on-disk spec_edits_reconciliation state renders correctly.
+    """specrpt (56juk-sub85) E-07: legacy on-disk spec_edits_reconciliation state renders correctly.
 
     A state whose queue item carries ONLY a legacy spec_edits_reconciliation record renders
     modified_not_declared, declared_not_modified, and refused items under UNVERIFIED without
@@ -5622,7 +5622,7 @@ class FullAutoDurableHistoryPinTests(unittest.TestCase):
 
 
 class OutputModeFlagsGuardTests(unittest.TestCase):
-    """Guard the already-landed output-mode-flags lift (xw4rb7 / t0ovw6).
+    """Guard the already-landed output-mode-flags lift (30miz-yez83 / 10nok-fek70).
 
     Pins the per-host help strings (E-01), the verbosity_default asymmetry (E-02),
     and enforces that neither host re-forks the flag-registration body (E-03).
@@ -5812,7 +5812,7 @@ class OutputModeFlagsGuardTests(unittest.TestCase):
 
 
 class DanglingCommitSearchTests(unittest.TestCase):
-    """Test suite for find_dangling_commits_by_subject (7eqw67 E-02)."""
+    """Test suite for find_dangling_commits_by_subject (39jak-mex15 E-02)."""
 
     def _get_helper(self):
         helper = getattr(runner_shared, "find_dangling_commits_by_subject", None)
@@ -6037,7 +6037,7 @@ class DanglingCommitSearchTests(unittest.TestCase):
     # same class. Still run in make test-all.
     @pytest.mark.livecorpus
     def test_07_real_corpus_arm_conditional(self):
-        """(7) Conditional real-corpus search: if 0abc01d9 resolves and is unreachable, 8u6770 search finds it."""
+        """(7) Conditional real-corpus search: if 0abc01d9 resolves and is unreachable, 53xok-kof21 search finds it."""
         import subprocess
 
         repo_path = pathlib.Path.cwd()
@@ -6059,7 +6059,7 @@ class DanglingCommitSearchTests(unittest.TestCase):
             self.skipTest("0abc01d9 is reachable from main in this checkout")
 
         helper = self._get_helper()
-        results = helper(repo_path, "8u6770")
+        results = helper(repo_path, "53xok-kof21")
         self.assertIsNotNone(results)
         matching_shas = [c.sha for c in results if c.sha.startswith("0abc01d9")]
         self.assertTrue(
@@ -6284,7 +6284,7 @@ class HostCommandRemedyGuardTests(unittest.TestCase):
 
 
 class SessionIdPrecedenceTests(unittest.TestCase):
-    """Behavioral guard for decision 06-ct4w0a-D1 (ses_ preference over earlier conversation_id)."""
+    """Behavioral guard for decision 06-74gon-boh52-D1 (ses_ preference over earlier conversation_id)."""
 
     def _callers(self):
         yield "runner_shared", runner_shared.extract_session_id
@@ -6381,7 +6381,7 @@ if __name__ == "__main__":
 
 
 class ReviewSequenceIncompleteStatusRestoreTests(unittest.TestCase):
-    """k6nukd E-03: an incomplete review sequence leaves the plan's `- Status:` at `to-review`.
+    """26rex-woz99 E-03: an incomplete review sequence leaves the plan's `- Status:` at `to-review`.
 
     The restore rewrites only the metadata-region status mirror (through `artifact_meta.append`), so a
     `- Status:` line quoted in the plan BODY and every other front-matter field stay as they were.
@@ -6480,7 +6480,7 @@ class ReviewSequenceIncompleteStatusRestoreTests(unittest.TestCase):
 
 @pytest.mark.core
 class SelectorQueueFilterTests(unittest.TestCase):
-    """e36q6r E-01 / V-01: runner_shared queue-filter seam narrows expanded selection and freezes selector_filter."""
+    """45qob-cuk24 E-01 / V-01: runner_shared queue-filter seam narrows expanded selection and freezes selector_filter."""
 
     def _make_repo(self, root: pathlib.Path) -> pathlib.Path:
         import subprocess

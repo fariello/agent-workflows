@@ -134,7 +134,7 @@ def _write(path: Path, text: str) -> None:
 
 
 class ReleaseQueryPrimitiveTests(unittest.TestCase):
-    """IPD w0ln4q E-01 / V-01: the `aw releases` query primitives.
+    """IPD 31sem-gud71 E-01 / V-01: the `aw releases` query primitives.
 
     Uses a controlled temp repo (never the live tree) so the expected counts and blocker sets are
     stable. The key invariant asserted here is the REUSE rule: `get_release_blockers` must return

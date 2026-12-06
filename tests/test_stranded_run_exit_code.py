@@ -1,4 +1,4 @@
-"""Tests for stranded run exit code behavior (strandexit entv1d).
+"""Tests for stranded run exit code behavior (strandexit 89riy-cum27).
 
 Covers:
 - E-05 (a): Success-bar statuses with refusing integration_signal exit nonzero.
@@ -128,7 +128,7 @@ class TestStrandedRunExitCode(unittest.TestCase):
         self.assertEqual(runner_shared.run_exit_code(queue, stopped=False), 1)
 
     def test_case_g_deliberate_stop_over_queued_plus_landed_exits_zero(self) -> None:
-        """Case (g): A deliberate stop over queued plus landed items still exits 0 (c4gd2h A1/A4)."""
+        """Case (g): A deliberate stop over queued plus landed items still exits 0 (62zek-fof27 A1/A4)."""
         queue = [
             {
                 "action": "execute",

@@ -1,7 +1,7 @@
 """Behavioral tests for run_gates human decision gates, headless stop, and consent enforcement.
 
-Restores test coverage for all 3 unguarded-unreached run_gates keys recorded in backlog item ziuj5c
-and rollup findings b1mx2w (evaluate_gate, GateDecision.is_approved, and execute_gated_action),
+Restores test coverage for all 3 unguarded-unreached run_gates keys recorded in backlog item 29kaf-gik69
+and rollup findings 73zom-mat56 (evaluate_gate, GateDecision.is_approved, and execute_gated_action),
 whose behavioral tests were deleted at 19313eed^ (specifically class TestHumanDecisionGates of
 tests/test_run_packet_gates.py and tests/test_migration_complex.py).
 """

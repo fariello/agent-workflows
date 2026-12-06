@@ -1,4 +1,4 @@
-"""Behavioral tests for check_engine.check_scope_drift (IPD qqg41f, backlog caf5ed).
+"""Behavioral tests for check_engine.check_scope_drift (IPD 15zuh-kux38, backlog 51wix-ter30).
 
 CHARTER AND PURPOSE:
 Restores provable behavioral test coverage for `check_engine.check_scope_drift` following
@@ -27,14 +27,14 @@ This module covers the drift advisory's own OBSERVABLE decisions:
 BOUND RESTRICTION: This module deliberately does NOT restore the receipt-liveness
 (`_receipt_is_live` unit suite), event-derived transition-validity, or finalize-ownership
 attribution surfaces that died in the same commit; those belong to the general trim audit
-backlog xvp5vx.
+backlog 71yur-set87.
 
 TERMINAL ROW ATTRIBUTION NOTE (E-04, F-09):
 The terminal rows in this module assert the rule's observable black-box contract
 ('a terminal plan gets no drift advisory'). In production, the measured suppressor
 is `_iter_type_files`' retired-path filter (`is_retired` returning True for `executed`),
 which excludes the plan before `_receipt_is_live` is ever reached. These rows do NOT
-claim to exercise `_receipt_is_live`'s terminal rejection branch (tracked in backlog f9nf0e).
+claim to exercise `_receipt_is_live`'s terminal rejection branch (tracked in backlog 13qon-saq65).
 """
 
 from __future__ import annotations
@@ -309,7 +309,7 @@ class TestCheckScopeDrift(unittest.TestCase):
         made in the main repository checkout while the plan's lane is clean do NOT
         produce a drift advisory against the plan.
 
-        ACCEPTED COST NOTE (maintainer ruling 2026-09-10, wmnmei / v880xk):
+        ACCEPTED COST NOTE (maintainer ruling 2026-09-10, 45feg-toh77 / 83ken-kor75):
         The silence asserted here IS the deliberate design choice that hand work
         performed in a shared main checkout gets no advisory at all, because no
         honest attribution exists when multiple entities share one tree. This test

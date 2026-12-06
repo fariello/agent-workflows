@@ -1,6 +1,6 @@
-"""Run-family CLI handlers, split by DIRECTION across two nouns (runnamecollapse `0soncw`).
+"""Run-family CLI handlers, split by DIRECTION across two nouns (runnamecollapse `74koy-sar61`).
 
-awoptimize Order 04 (`yndh7k`) E-04, Order 07 (`7yqm1v`) E-03.
+awoptimize Order 04 (`28sux-wog38`) E-04, Order 07 (`85dir-qop38`) E-03.
 
 `aw runs` READS (this module's inspection handlers):
   * `aw runs show <target>`          - inspect run status, steps, verifier decisions, and completion.
@@ -24,7 +24,7 @@ Contract:
     whose inline comments state each meaning; they are authoritative over any prose.
   * WRONG-FORMAT IS NOT CORRUPTION. A file that carries none of the ledger envelope fields gets a
     'not a run ledger file' verdict (`EXIT_NOT_A_LEDGER`), never a corruption verdict: reporting healthy driver
-    event logs as corrupt accused good data of damage it did not have (`e6b9kt`).
+    event logs as corrupt accused good data of damage it did not have (`60wix-gik63`).
   * `--agent` and `--json` emit machine-readable output with NO ANSI; human mode is the default.
   * Under `--agent`, exit-0 and exit-1 answers are `aw.agent/v1` result records that keep the legacy
     payload keys and honor `--fields`, while `--json`, exit-3 answers, and non-2 refusals stay bare.
@@ -62,7 +62,7 @@ from agent_workflows.runner_shared import path_is_within_analytics, state_root
 
 # ---- exit-code table (awoptimize Order 07 E-03) --------------------------------------------------
 # Single authority for this module's exit vocabulary. The module docstring deliberately points here
-# rather than restating the table (P8; defect h9kgjp showed re-transcription drifted and misassigned
+# rather than restating the table (P8; defect 86yux-woz79 showed re-transcription drifted and misassigned
 # codes). When adding a code, add its inline comment here; do NOT re-transcribe the table into prose.
 # Distinct nonzero codes let a caller/CI distinguish outcome classes. Kept small and consistent:
 EXIT_OK: int = 0  # complete / success
@@ -80,7 +80,7 @@ EXIT_NOT_A_LEDGER: int = (
     7  # the target is healthy JSONL but is NOT a ledger (wrong format, NOT corruption)
 )
 
-# Workflow filename persisted beside ledger.jsonl on aw run init (o34rb3 E-02)
+# Workflow filename persisted beside ledger.jsonl on aw run init (38dog-moc70 E-02)
 WORKFLOW_FILENAME: str = "workflow.json"
 
 
@@ -92,7 +92,7 @@ def _workflow_digest(workflow: Mapping[str, Any]) -> str:
 def run_cli(args: argparse.Namespace) -> int:
     """Dispatch a run-family leaf from either noun. Returns the process exit code.
 
-    runnamecollapse 0soncw: the surface is split by DIRECTION, so this one dispatcher serves both
+    runnamecollapse 74koy-sar61: the surface is split by DIRECTION, so this one dispatcher serves both
     parser groups and reads whichever dest was populated - `runs_command` for the nine read-only
     leaves under `aw runs`, `run_command` for the four writers under `aw run`.
 
@@ -386,7 +386,7 @@ def _emit_answer_record(
 
 
 def _run_answer(args: argparse.Namespace) -> int:
-    """Answer open questions for a live or finished run. Spec 6kwd2e R9.5, R4a.2, R4."""
+    """Answer open questions for a live or finished run. Spec 21bis-mex58 R9.5, R4a.2, R4."""
     from agent_workflows import question_inbox, run_viewer, runner_shared, term
 
     repo_root = resolve_verb_repo_root(getattr(args, "dir", None))
@@ -890,10 +890,10 @@ def _emit_not_a_ledger(args: argparse.Namespace, exc: "store.NotALedgerError") -
 
     Kept separate from every corruption path on purpose: the message must not contain the word
     corrupt, and machine consumers get `corrupted: false` plus an explicit `not_a_ledger: true` so a
-    healthy foreign file is never mistaken for a damaged ledger (`e6b9kt`).
+    healthy foreign file is never mistaken for a damaged ledger (`60wix-gik63`).
 
     The message is rendered from the repo-relative path because the store-level message carries
-    the absolute path (backlog `kv7tj0`).
+    the absolute path (backlog `40des-heq61`).
     """
     rel = agent_schema.normalize_repo_path(
         exc.path, resolve_verb_repo_root(getattr(args, "dir", None))
@@ -925,14 +925,14 @@ def resolve_ledger_path(
     A run ledger owns exactly ONE filename, `store.LEDGER_FILENAME` (`ledger.jsonl`). It must NEVER
     resolve a bare run id to `<...>/runs/<target>/events.jsonl`: that file exists for every real
     driver run but is the RUNNER's own event log in a different format, so claiming it made
-    `aw run show <any-real-run>` parse healthy data as a ledger and report it corrupt (`e6b9kt`).
+    `aw run show <any-real-run>` parse healthy data as a ledger and report it corrupt (`60wix-gik63`).
 
     An EXPLICIT path argument is still honoured verbatim, whatever it is named, so an operator can
     point the reader at a ledger stored anywhere; the shape check downstream decides what it is.
 
     The NOT-FOUND MESSAGE carries the same two-substrate distinction this docstring records: see
     `_ledger_not_found_message` below, which is the one place the refusal is worded, so a future
-    reader editing either place finds the other (`i1hlgx`).
+    reader editing either place finds the other (`95ney-jux46`).
     """
     if not target:
         return None
@@ -982,7 +982,7 @@ def _target_names_a_path(target: str) -> bool:
     return target.endswith(".jsonl")
 
 
-#: The three-valued answer `_classify_absent_target` returns (`d91i3e` E-07). A BOOL would force the
+#: The three-valued answer `_classify_absent_target` returns (`72jeg-zot19` E-07). A BOOL would force the
 #: UNKNOWN case into one of the other two arms and produce a confidently wrong message, which is the
 #: failure mode this plan exists to remove: telling an operator to run `aw runs repair totalgibberish`
 #: is worse than telling them nothing, because `repair` then refuses and the suggestion has burned
@@ -993,7 +993,7 @@ TARGET_UNKNOWN: str = "unknown"
 
 
 def _classify_absent_target(target: str, repo_dir: Optional[str]) -> str:
-    """Classify a target that resolved to NO ledger: a driver run, or genuinely unknown (`d91i3e`).
+    """Classify a target that resolved to NO ledger: a driver run, or genuinely unknown (`72jeg-zot19`).
 
     THE QUESTION THIS ASKS IS NOT "does a driver-shaped directory exist somewhere". It is "would
     `aw runs repair <target>` actually find this run", because the whole value of the improved
@@ -1014,7 +1014,7 @@ def _classify_absent_target(target: str, repo_dir: Optional[str]) -> str:
     `agent_workflows.run_cli` absent from `sys.modules`), but the viewer's import graph costs about
     168 ms, and the ledger readers must not pay that on every invocation to serve one refusal.
 
-    NEVER HANDS `events.jsonl` TO A LEDGER PARSER. This only CLASSIFIES; the `e6b9kt` guarantee that
+    NEVER HANDS `events.jsonl` TO A LEDGER PARSER. This only CLASSIFIES; the `60wix-gik63` guarantee that
     `resolve_ledger_path` never resolves a run id to the drivers' event log is untouched.
 
     Returns `TARGET_DRIVER_RUN` or `TARGET_UNKNOWN`. (`TARGET_LEDGER_RUN` is the caller's own answer:
@@ -1057,13 +1057,13 @@ def _driver_run_suggestions(target: str) -> tuple[str, ...]:
 def _ledger_not_found_message(target: str, classification: str = TARGET_UNKNOWN) -> str:
     """Word the absent-ledger refusal ONCE, truthfully, for every leaf that resolves a target.
 
-    THE DEFECT THIS EXISTS TO FIX (`i1hlgx`, from backlog `zrzfkw`). The refusal used to read only
+    THE DEFECT THIS EXISTS TO FIX (`95ney-jux46`, from backlog `18dac-kad32`). The refusal used to read only
     `ledger file not found for target '<id>'`. That is an accurate statement about a FILE and a
     misleading one about the WORLD: no driver run writes a `ledger.jsonl` at all today, so an
     operator asking whether a run's record is intact was told something that reads like one unusual
     missing artifact rather than "this command cannot answer that question for any driver run".
     Measured at authoring time: zero `ledger.jsonl` files anywhere in the repository, zero
-    `run_ledger_store` references in either driver, and spec `25kzda` names the trailers' substrate
+    `run_ledger_store` references in either driver, and spec `76hik-sih74` names the trailers' substrate
     as still to be built.
 
     THREE CLAUSES, because an operator conflates three things here:
@@ -1083,11 +1083,11 @@ def _ledger_not_found_message(target: str, classification: str = TARGET_UNKNOWN)
     rather than searching for a run (see `_target_names_a_path`).
 
     The EXIT CODE is unchanged at `EXIT_INVALID_INVOCATION` (2) everywhere, which executed plan
-    `7wei1o` cites as the precedent its own refusals align with.
+    `73zub-veb62` cites as the precedent its own refusals align with.
 
-    A FOURTH CLAUSE WHEN THE TARGET IS A DRIVER RUN (`d91i3e`, from backlog `sv8z1e`). The three
+    A FOURTH CLAUSE WHEN THE TARGET IS A DRIVER RUN (`72jeg-zot19`, from backlog `84xon-kev93`). The three
     clauses above explain the WORLD correctly and still leave the operator with nothing to DO, which
-    is the surviving half of `sv8z1e`: `aw runs resume <driver-run-id>` is the first verb anyone
+    is the surviving half of `84xon-kev93`: `aw runs resume <driver-run-id>` is the first verb anyone
     reaches for after a crash (its own `--help` promises exactly that situation) and it was the one
     that could not help, mentioning `repair` zero times while the run sat plainly on disk. So when
     the target IS a driver run this names the two verbs that DO work on it.
@@ -1123,11 +1123,11 @@ def _ledger_not_found_message(target: str, classification: str = TARGET_UNKNOWN)
 
 
 def _emit_ledger_not_found(args: argparse.Namespace, target: str) -> int:
-    """Emit the absent-ledger refusal for EVERY leaf, in all three renderers (`d91i3e` E-01/E-04).
+    """Emit the absent-ledger refusal for EVERY leaf, in all three renderers (`72jeg-zot19` E-01/E-04).
 
     ONE DEFINITION OF ONE REFUSAL. Before this, `run_show`, `run_evidence` and `run_verify_ledger`
     each built and emitted the refusal INLINE while the other seven leaves reached it through
-    `_resolve_or_error`. `i1hlgx` had already centralized the TEXT, and left a comment at each of the
+    `_resolve_or_error`. `95ney-jux46` had already centralized the TEXT, and left a comment at each of the
     three inline sites recording that the EMIT SHAPE was still split and that reconciling it was this
     plan's declared work. This is that reconciliation: the emit shape now lives here too, so the fix
     cannot be applied to one leaf and missed on nine.
@@ -1162,7 +1162,7 @@ def _emit_ledger_not_found(args: argparse.Namespace, target: str) -> int:
 
 
 def _emit_no_target(args: argparse.Namespace) -> int:
-    """Emit the MISSING-target refusal for every leaf (`d91i3e` E-01).
+    """Emit the MISSING-target refusal for every leaf (`72jeg-zot19` E-01).
 
     Carried along in the same consolidation as its sibling above, and for the same reason: the string
     `no run id or ledger path given` was duplicated at the SAME four sites, so leaving it split would
@@ -1187,7 +1187,7 @@ def _run_show(args: argparse.Namespace) -> int:
     machine = _machine(args)
 
     if not ledger_file:
-        # Text AND emit shape from the ONE refusal emitter (`i1hlgx` centralized the text; `d91i3e`
+        # Text AND emit shape from the ONE refusal emitter (`95ney-jux46` centralized the text; `72jeg-zot19`
         # E-01 finished the job by centralizing the emit, which is what reconciled the `error: `
         # prefix split this site used to carry).
         return _emit_ledger_not_found(args, target)
@@ -1294,7 +1294,7 @@ def _run_evidence(args: argparse.Namespace) -> int:
     machine = _machine(args)
 
     if not ledger_file:
-        # Text AND emit shape from the ONE refusal emitter (`i1hlgx` centralized the text; `d91i3e`
+        # Text AND emit shape from the ONE refusal emitter (`95ney-jux46` centralized the text; `72jeg-zot19`
         # E-01 finished the job by centralizing the emit, which is what reconciled the `error: `
         # prefix split this site used to carry).
         return _emit_ledger_not_found(args, target)
@@ -1420,7 +1420,7 @@ def _run_verify_ledger(args: argparse.Namespace) -> int:
     machine = _machine(args)
 
     if not ledger_file:
-        # Text AND emit shape from the ONE refusal emitter (`i1hlgx` centralized the text; `d91i3e`
+        # Text AND emit shape from the ONE refusal emitter (`95ney-jux46` centralized the text; `72jeg-zot19`
         # E-01 finished the job by centralizing the emit, which is what reconciled the `error: `
         # prefix split this site used to carry).
         return _emit_ledger_not_found(args, target)
@@ -1528,7 +1528,7 @@ def _emit_error(
 ) -> int:
     """Emit an error in human or machine mode and return the exit code.
 
-    `extra` ADDS KEYS TO THE EXISTING PAYLOAD SHAPE; it does not replace it (`d91i3e` E-04). The
+    `extra` ADDS KEYS TO THE EXISTING PAYLOAD SHAPE; it does not replace it (`72jeg-zot19` E-04). The
     human stream is unaffected, because the prose already carries whatever `extra` states
     structurally. It exists so a machine consumer reads a SUGGESTED COMMAND from a field rather than
     having to parse it out of an English sentence, which is the half of this surface where a
@@ -1540,7 +1540,7 @@ def _emit_error(
     (`EXIT_INCOMPLETE`) emits a validated `kind: "result"` record (`outcome: "fail"`, `exit: 1`,
     `verified: true`, `complete: true`, `cmd` naming the leaf, and `next` pointing to `aw runs status`);
     both retain legacy `ok`/`error`/`exit_code` keys and honor `--fields`. Refusals exiting 3 to 7
-    stay bare JSON because `aw.agent/v1` cannot carry them without renumbering (spec `25kzda` 5.6 row 4)
+    stay bare JSON because `aw.agent/v1` cannot carry them without renumbering (spec `76hik-sih74` 5.6 row 4)
     or breaking exit parity and the {0, 1, 2} bound (`docs/cli-output-contract.md` Sections 3 and 4,
     a `v2` change per Section 8). `--json` refusals keep the bare JSON shape. Success answers under
     `--agent` (exit 0 and 1) are emitted as `kind: "result"` records via `_emit_result`.
@@ -1620,7 +1620,7 @@ def _resolve_or_error(args: argparse.Namespace) -> tuple[Optional[Path], int]:
     ledger_file = resolve_ledger_path(target, repo_dir)
     if not ledger_file:
         # Both the wording and the EMIT live in the shared emitters, so this helper's SEVEN callers
-        # and the three formerly-inline emitters cannot drift apart (`i1hlgx` + `d91i3e` E-01). The
+        # and the three formerly-inline emitters cannot drift apart (`95ney-jux46` + `72jeg-zot19` E-01). The
         # message deliberately states no verb of its own, because four of this helper's callers WRITE
         # (`aw run start|record|cancel|finalize`) and a reader-specific sentence would be false there.
         return None, _emit_ledger_not_found(args, target)
@@ -1956,7 +1956,7 @@ def _run_init(args: argparse.Namespace) -> int:
             "run_id": run_id,
             "ledger": rel_ledger,
         }
-        # Honor the shared --fields projection (gm9saf / tgfxin E-01), normalizing a
+        # Honor the shared --fields projection (22nac-bux76 / 44hah-her20 E-01), normalizing a
         # comma-separated string the same way cli._emit_config_agent_record does.
         fields = getattr(args, "fields", None)
         if fields:

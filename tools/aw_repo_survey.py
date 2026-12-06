@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Survey every agent-workflows repository on this machine and write an UNMASKED inventory.
 
-WHY THIS EXISTS. Plan `9vf2iv` builds migration fixtures, one per repository layout the metadata
+WHY THIS EXISTS. Plan `67vug-yag62` builds migration fixtures, one per repository layout the metadata
 migration must handle. Its evidence came from this public repository's history and from counts
 recorded once by hand. This script gathers the same facts from every repository on a server, raw,
 so the data can be inspected before anyone decides how to analyze, anonymize, or record it.

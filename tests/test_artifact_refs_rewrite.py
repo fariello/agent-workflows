@@ -1,4 +1,4 @@
-"""Outcome tests for artifact reference rewriting (IPD 5xzld0).
+"""Outcome tests for artifact reference rewriting (IPD 95jaq-woj17).
 
 Pins the four defects and one permalink guard when renaming a legacy artifact:
 (a) Citation in .aw/records/reviews/ is rewritten;
@@ -718,7 +718,7 @@ class TestArtifactRefsRewrite(_RepoTestCase):
 
 
 class TestScopePathCitationRewriteHelper(_RepoTestCase):
-    """Behavior tests for Scope-Paths citation rewrite helper and in-flight guard (IPD 5h3qyy E-07)."""
+    """Behavior tests for Scope-Paths citation rewrite helper and in-flight guard (IPD 10wac-hap97 E-07)."""
 
     def test_a_path_keyed_rewrites_scope_paths_and_preserves_prose_and_fenced(self):
         from agent_workflows import artifact_refs

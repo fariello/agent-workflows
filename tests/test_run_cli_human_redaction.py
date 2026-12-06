@@ -1,4 +1,4 @@
-"""Behavioral tests for secret token redaction in run_cli human and machine output (omst3h)."""
+"""Behavioral tests for secret token redaction in run_cli human and machine output (50bad-pih81)."""
 
 from __future__ import annotations
 

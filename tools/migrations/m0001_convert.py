@@ -1,6 +1,6 @@
 """Step-4 log builder and file rewrite for migration m0001 (all record types + review events).
 
-Implements spec 4sd62s Section 4.1, 4.1a, 4.2, 4.2a, 4.2b, 4.2c, 4.5c, and Section 5.2
+Implements spec 45xew-rij49 Section 4.1, 4.1a, 4.2, 4.2a, 4.2b, 4.2c, 4.5c, and Section 5.2
 step 4 for plans (``ipd``), backlog items (``backlog``), releases (``release``),
 specs (``spec``), staged prompts (``prompt``), research records (``research``),
 walkthroughs (``walkthrough``), roadmaps (``roadmap``), and review files (``review``

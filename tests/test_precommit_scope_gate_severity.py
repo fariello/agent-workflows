@@ -1,4 +1,4 @@
-"""Behavioral regression tests for precommit_scope_gate severity-derived exit code (IPD t6ledu).
+"""Behavioral regression tests for precommit_scope_gate severity-derived exit code (IPD 11heh-buw71).
 
 Tests observable behavior and outcomes only: drives real hooks/precommit_scope_gate.check
 and main entrypoint, asserting on real return values, exit codes, and output contracts.

@@ -96,14 +96,14 @@ Make surgical, well-anchored edits:
 For a plan whose `plan_role` in `.aw/records/meta/<id6>.jsonl` (inspected with `aw show <id6>`;
 replacing the quoted legacy `- Kind: orchestrator` bullet) reads `orchestrator` (never use a
 whole-file containment scan like `grep -l 'Kind: orchestrator'`, which misclassifies child plans
-quoting the legacy bullet such as `m7gvuz`):
+quoting the legacy bullet such as `53heq-pic48`):
 
 1. **Verify conformance (`IPD-S407`):** Every checklist item must be a typed child-tracking row
    matching `- [ ] E-NN CONFIRM <child-id6> REACHED <status>`.
 2. **Bounded repair loop:** If `IPD-S407` violations are reported, ask the agent to repair the
    checklist rows and re-run the check, up to an attempt budget of 2 (default 2 per
    `resolve_retry_budget(None) == 2`; the repository-policy tier of that precedence is unimplemented,
-   backlog `dh3us4`).
+   backlog `97xoh-muh70`).
 3. **Verbatim refusal message:** The repair prompt MUST carry child 01's refusal message verbatim
    (which states the invariant, forbids satisfying it by deletion, and names both remedies: moving the
    step to a child with dependencies, or removing it if redundant).
@@ -117,7 +117,7 @@ quoting the legacy bullet such as `m7gvuz`):
 For a plan whose `plan_role` in `.aw/records/meta/<id6>.jsonl` (inspected with `aw show <id6>`;
 replacing the quoted legacy `- Kind: orchestrator` bullet) reads `orchestrator` (never use a
 whole-file containment scan like `grep -l 'Kind: orchestrator'`, which misclassifies child plans
-quoting the legacy bullet such as `m7gvuz`):
+quoting the legacy bullet such as `53heq-pic48`):
 
 1. **Verify review readiness (`IPD-S408`):** Run `aw ipd coverage <id6>` on the orchestrator under review.
 2. **Bounded repair loop:** If coverage findings are reported, resolve each quoted finding by assigning it by id6 to a child in the `## Child IPDs` table or by adding a child plan and its row (never by deleting the checklist), up to an attempt budget of 2.
@@ -133,7 +133,7 @@ depends on the replaced wording has been swept and reconciled. This sweep
 is not limited to `V-*` items: check every item, field, and prose block
 (`E-*`, `V-*`, findings, proposed changes, gates, scope paths) against the plan
 as it now reads, not merely your own diff. Grep for distinctive tokens of the
-superseded wording (e.g. `PHASE_COMMITTED_INCOMPLETE` in `u23gbn`, where round 3
+superseded wording (e.g. `PHASE_COMMITTED_INCOMPLETE` in `64yor-yes38`, where round 3
 corrected E-06 and V-06 but left V-02 demanding an impossible state). If a stale
 sibling belongs to an already executed plan and cannot be edited in place,
 record the contradiction in the current review record and in a follow-up corrective IPD

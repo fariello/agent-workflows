@@ -1,4 +1,4 @@
-"""Tests for refusal record path redaction at the writer (IPD 7sc8fk).
+"""Tests for refusal record path redaction at the writer (IPD 63qew-jay86).
 
 Validates:
 - E-04: Writer-side redaction across all five reader surfaces (Diagnostics block,

@@ -1,6 +1,6 @@
 """Adversarial and functional test suite for isolation hierarchy, concurrency eligibility, and merge revalidation.
 
-awoptimize Order 09 (`1m5ob8`) E-01..E-04, validating V-01..V-04.
+awoptimize Order 09 (`12qay-yap23`) E-01..E-04, validating V-01..V-04.
 
 Covers:
   * E-01 / V-01: Portable isolation hierarchy (fresh session/subagent preferred for verifier,
@@ -455,7 +455,7 @@ class TestMergeAndRevalidateGates(unittest.TestCase):
         THE BUG: this check was `any(marker in outcome.diff for marker in ("<<<<<<<", "=======",
         ">>>>>>>"))`, an unanchored substring scan over the WHOLE lane diff, which includes every
         ADDED LINE of content. pytest's own summary separator contains `=======`, so lane
-        `aw/lane/prpipy` - verified, finalized, ZERO real markers - was refused integration with
+        `aw/lane/88ruy-joy12` - verified, finalized, ZERO real markers - was refused integration with
         "unresolved git conflict markers".
 
         This is the perverse case worth pinning: the execution contract REQUIRES pasting the actual

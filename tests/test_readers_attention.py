@@ -1,4 +1,4 @@
-"""Behavioral pinning tests for `aw attention` across all six tracked trees (IPD dqutt8 E-01).
+"""Behavioral pinning tests for `aw attention` across all six tracked trees (IPD 44ham-gex85 E-01).
 
 Pins observable behavior of `agent_workflows.attention` on `tmp_path` fixture repositories
 before moving `attention` metadata and history reads onto `artifact_meta`: per-tree status
@@ -671,7 +671,7 @@ def test_check_agent_exit_code_with_one_violation(tmp_path: Path) -> None:
 def test_incomplete_query_record_becomes_missing_status_violation(
     tmp_path: Path,
 ) -> None:
-    """An `incomplete` record from `artifact_meta.query` becomes `attention.missing-status` (dqutt8 E-02)."""
+    """An `incomplete` record from `artifact_meta.query` becomes `attention.missing-status` (44ham-gex85 E-02)."""
     repo = _init_repo(tmp_path)
     meta_dir = repo / ".aw" / "records" / "meta"
     builder = RecordBuilder(repo)

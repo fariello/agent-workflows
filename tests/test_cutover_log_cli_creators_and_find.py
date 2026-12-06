@@ -1,4 +1,4 @@
-"""Core behavioral tests for CLI creator log fields and bare-repo context alignment (IPD 6cltab)."""
+"""Core behavioral tests for CLI creator log fields and bare-repo context alignment (IPD 47zan-peh36)."""
 
 from __future__ import annotations
 
@@ -60,7 +60,7 @@ def _single_state(repo: Path, record_type: str, *, ctx=None) -> meta.State:
 def test_cli_creators_populate_log_fields(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """E-02 (0b3ynm): ipd scaffold, specs new, releases new, and prompts new write title/set/order."""
+    """E-02 (37veg-zoj89): ipd scaffold, specs new, releases new, and prompts new write title/set/order."""
     aw_home = tmp_path / "aw_home"
     aw_home.mkdir()
     monkeypatch.setenv("AW_HOME", str(aw_home))
@@ -212,7 +212,7 @@ def test_aw_find_bare_repo_returns_all_eight_types_including_research(
     monkeypatch: pytest.MonkeyPatch,
     create_empty_aw_home_records: bool,
 ) -> None:
-    """E-03 (2etrjf): aw find -p on a bare repo finds all 8 record types without dropping research."""
+    """E-03 (85yat-puk16): aw find -p on a bare repo finds all 8 record types without dropping research."""
     aw_home = tmp_path / "aw_home"
     aw_home.mkdir()
     monkeypatch.setenv("AW_HOME", str(aw_home))
@@ -245,7 +245,7 @@ def test_status_set_and_check_engine_bare_repo_reads_log_fields_and_dates(
     monkeypatch: pytest.MonkeyPatch,
     create_empty_aw_home_records: bool,
 ) -> None:
-    """E-03 (3pxjya): status_set and check_engine read full JSONL log fields on bare repos."""
+    """E-03 (94cay-zoq41): status_set and check_engine read full JSONL log fields on bare repos."""
     aw_home = tmp_path / "aw_home"
     aw_home.mkdir()
     monkeypatch.setenv("AW_HOME", str(aw_home))
@@ -431,7 +431,7 @@ def test_check_engine_history_readers_do_not_create_index_db_in_uninitialized_ba
 def test_git_read_at_context_bare_repo_under_git_aw_home_and_agents_fallback(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """E-03 (3pxjya): _git_read_at_context resolves in-tree records even if AW_HOME is inside git."""
+    """E-03 (94cay-zoq41): _git_read_at_context resolves in-tree records even if AW_HOME is inside git."""
     outer_git = repo_template.copy_template_repo(tmp_path / "outer_git")
     aw_home = outer_git / "aw_home"
     aw_home.mkdir()

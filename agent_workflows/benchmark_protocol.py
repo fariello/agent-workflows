@@ -1,6 +1,6 @@
 """Preregistered, frozen benchmark scoring + stopping protocol.
 
-awoptimize Order 12 (`1jfxvo`) E-04.
+awoptimize Order 12 (`89faf-mir88`) E-04.
 
 Before any live execution (Order 13), the scoring and stopping rules are PREREGISTERED and FROZEN: the
 pass/fail ground-truth policy, the adjudication process, the retry policy, randomization, contamination

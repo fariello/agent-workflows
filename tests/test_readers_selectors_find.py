@@ -1,4 +1,4 @@
-"""Behavioral pinning tests for selectors and aw find (IPD cdglt1 E-01).
+"""Behavioral pinning tests for selectors and aw find (IPD 83buh-hej55 E-01).
 
 Pins observable behavior of `agent_workflows.selectors` and `aw find` across record types,
 filter flags, loose-whitespace and quoted-example fixtures, zero-match exit code 2, and the
@@ -329,7 +329,7 @@ def test_loose_whitespace_and_quoted_example_fixtures(tmp_path: Path) -> None:
 
 
 def test_find_zero_match_exits_2(tmp_path: Path) -> None:
-    """Pin exit code 2 when `aw find` receives a selector matching nothing (4.4a zyj8io)."""
+    """Pin exit code 2 when `aw find` receives a selector matching nothing (4.4a 35xon-haf92)."""
     fx = _build_fixture_repo(tmp_path)
     repo = fx["repo"]
 
@@ -355,7 +355,7 @@ def _stamp_v2(repo: Path) -> None:
 
 
 def test_find_non_utf8_files_surface_unreadable_without_crash(tmp_path: Path) -> None:
-    """Pin non-UTF-8 fallback decode handling across plans, non-plan types, and filtered reviews (wdarhj)."""
+    """Pin non-UTF-8 fallback decode handling across plans, non-plan types, and filtered reviews (94hop-mip62)."""
     fx = _build_fixture_repo(tmp_path)
     repo = fx["repo"]
     _stamp_v2(repo)
@@ -474,7 +474,7 @@ def test_find_non_utf8_files_surface_unreadable_without_crash(tmp_path: Path) ->
 def test_find_corrupt_meta_log_withholds_fallback_and_excludes_reviews(
     tmp_path: Path,
 ) -> None:
-    """Pin corrupt meta/<id6>.jsonl withholding across plans, research, and reviews (wdarhj)."""
+    """Pin corrupt meta/<id6>.jsonl withholding across plans, research, and reviews (94hop-mip62)."""
     fx = _build_fixture_repo(tmp_path)
     repo = fx["repo"]
     _stamp_v2(repo)
@@ -537,7 +537,7 @@ def test_find_corrupt_meta_log_withholds_fallback_and_excludes_reviews(
 
 
 def test_find_log_only_corrupt_meta_db_first_all_four_modes(tmp_path: Path) -> None:
-    """Pin log-only corrupt meta/<id6>.jsonl surfacing in db_first_v2 mode across all 4 outputs (wdarhj)."""
+    """Pin log-only corrupt meta/<id6>.jsonl surfacing in db_first_v2 mode across all 4 outputs (94hop-mip62)."""
     fx = _build_fixture_repo(tmp_path)
     repo = fx["repo"]
     _stamp_v2(repo)

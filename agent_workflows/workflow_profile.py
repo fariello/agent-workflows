@@ -1,6 +1,6 @@
 """Profile application + semantic-parity invariants for compiled workflows.
 
-awoptimize Order 01 (`nmwy3m`) E-05. A PROFILE is a host/model variant that tunes only TRANSPORT
+awoptimize Order 01 (`25sus-nun38`) E-05. A PROFILE is a host/model variant that tunes only TRANSPORT
 knobs (packet size, output formatting, an evidence-backed reasoning level). The invariant this module
 enforces is the load-bearing one for D139 and the whole "one semantic core, thin adapters" thesis:
 

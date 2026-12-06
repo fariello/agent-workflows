@@ -1,11 +1,11 @@
 """Named runner launch profiles: the versioned, user-local source of truth (schema version 3).
 
-`runprofile` Order 01 (`f2mrsw`) E-01..E-04. A PROFILE binds a runner to a small set of
+`runprofile` Order 01 (`55mur-nob14`) E-01..E-04. A PROFILE binds a runner to a small set of
 STRUCTURED launch fields, so a user can say `gem` instead of repeating
 `--model <provider/model> --variant high`. This module is the whole authority for what a
 profile IS, where it is STORED, how it is MUTATED, and how a launch is RESOLVED. Later Set
-children (the wizard `p0l1to`, the OpenCode runner integration `3cm15q`, the host-neutral
-dispatch `ygzq71`) CONSUME this module; none of them may re-parse or re-store profiles.
+children (the wizard `83goj-huj21`, the OpenCode runner integration `10kok-jaw79`, the host-neutral
+dispatch `95fox-tew89`) CONSUME this module; none of them may re-parse or re-store profiles.
 
 WHAT A PROFILE DELIBERATELY IS NOT, because this is the security boundary of the feature:
 it is NOT a command, NOT an argv fragment, NOT a shell string, NOT an environment mapping,
@@ -55,7 +55,7 @@ Schema version 3 document (versions 1 and 2 are still READ unchanged; see :data:
     }
 
 `execution_profile` IS THE ONLY WAY TO ASK FOR THE OS SANDBOX, and it is a per-profile field rather
-than a CLI flag DELIBERATELY (`hardreach` Order 01, `n5qca5`; maintainer decision recorded as that
+than a CLI flag DELIBERATELY (`hardreach` Order 01, `36riy-guj55`; maintainer decision recorded as that
 plan's OQ-01). The hardened profile binds a worker's writes to its own lane using Landlock, which is
 LINUX ONLY, against a platform bar of macOS 100% and Windows 95%. A documented `--hardened` flag on a
 cross-platform tool reads as a cross-platform GUARANTEE and would be typed on macOS, where
@@ -83,7 +83,7 @@ MUST NOT be read as `false`. It records the per-model verification default: the 
 measured an independent verifier turn adding only nits on their primary model for roughly 33%
 extra cost, so that profile runs with verification OFF, while a cheaper model wants it ON.
 Without the field that choice is a flag the operator must remember on every invocation, which
-is how backlog `vju5ba` (`--validate` defaulting FALSE while `--no-self-finalize` defaulted
+is how backlog `20faz-fik44` (`--validate` defaulting FALSE while `--no-self-finalize` defaulted
 TRUE, so self-finalize could never fire) went unnoticed across five overnight runs.
 
 RESOLUTION PRECEDENCE IS EXACT AND TESTED. For a launch field
@@ -106,11 +106,11 @@ registry row beside the other per-host launch facts. :data:`SHIPPED_VALIDATE_DEF
 as a compatibility name for the `oc` row's value only.
 
 AN EXPLICIT FLAG ALWAYS WINS. A stored default silently overriding an explicit flag would
-make the flag a lie, and would reproduce `vju5ba` inverted: two independently sensible
+make the flag a lie, and would reproduce `20faz-fik44` inverted: two independently sensible
 defaults quietly cancelling each other out.
 
 `verify_with` NAMES THE PROFILE THAT VERIFIES, on the SAME tri-state discipline
-(`runprofile` Order 06, `kgpptv`)::
+(`runprofile` Order 06, `82zeg-mic81`)::
 
     explicit --verify-with  >  profile's own `verify_with`  >  `defaults.verify_with`  >
     ABSENT, which means "the verifier uses the EXECUTOR's own launch" (today's behavior)
@@ -127,7 +127,7 @@ existed, and every run started without one, resolves the verifier to the executo
 frozen launch and behaves EXACTLY as it does today. Absent is not `false`, not `null`, and
 not an error, exactly as for `validate`.
 
-RESOLUTION IS ONE HOP, DELIBERATELY (DECISION 06-kgpptv-D1). `A.verify_with = "B"` means the
+RESOLUTION IS ONE HOP, DELIBERATELY (DECISION 06-82zeg-mic81-D1). `A.verify_with = "B"` means the
 verifier launches with B's OWN fields; B's own `verify_with` is INERT while B is being used
 as a verifier. Nothing is chased transitively, so a cycle (`A -> B -> A`) is UNREACHABLE BY
 CONSTRUCTION rather than merely detected, and a reader of :func:`resolve` does not have to
@@ -141,7 +141,7 @@ one does. Two switches for one behavior is precisely what the `validate` precede
 exists to avoid.
 
 THE `roles` MAP GENERALIZES `verify_with` TO EVERY KIND OF WORK (`actmodel` Order 01,
-`btot17`), and it EXTENDS that field rather than superseding or layering beside it. A role is a
+`20jej-fom75`), and it EXTENDS that field rather than superseding or layering beside it. A role is a
 KIND OF WORK, and the vocabulary is closed (:data:`ROLE_NAMES`)::
 
     write-prose  write-code  write-code-fast  research-online  check-content  verify
@@ -178,7 +178,7 @@ byte-identically, which is asserted rather than assumed.
 A ROLE NAMES ONE PROFILE, DELIBERATELY, AND THE PAIR IS AN OPEN QUESTION. The maintainer's
 fifth example ("Writing code fast? Gemini 3.8 Flash, with Opus 5 validation") wants a role to
 name a PRODUCING model plus a VALIDATING one, and the ruling recorded that as the NEXT step
-(`btot17` OQ-05) rather than part of this one. An object value is therefore REFUSED with a
+(`20jej-fom75` OQ-05) rather than part of this one. An object value is therefore REFUSED with a
 message naming that open question, so the pair cannot become quietly expressible without a
 decision: it crosses `validate` (WHETHER a verifier runs) and `verify_with` (WHICH profile
 does), which this module says must not be conflated.
@@ -228,9 +228,9 @@ from agent_workflows import config as _config
 
 #: The schema version newly constructed stores and state-binding writes emit.
 #:
-#: BUMPED 1 -> 2 by `runprofile` Order 06 (`kgpptv`) when `verify_with` was added, and 2 -> 3 by
-#: `cliverbs` Order 01 (`m7jcis`) when top-level `states` became the first consumed new top-level
-#: key (the REQUIRED COMPANION bump noted in DECISION 01-btot17-D2). This schema FAILS CLOSED on an
+#: BUMPED 1 -> 2 by `runprofile` Order 06 (`82zeg-mic81`) when `verify_with` was added, and 2 -> 3 by
+#: `cliverbs` Order 01 (`38xan-quv61`) when top-level `states` became the first consumed new top-level
+#: key (the REQUIRED COMPANION bump noted in DECISION 01-20jej-fom75-D2). This schema FAILS CLOSED on an
 #: unknown key, so a document carrying `states` is unreadable by an OLDER aw either way; writing
 #: schema_version 3 ensures an older aw reports "unsupported schema_version 3 ... Upgrade aw rather
 #: than editing the file" instead of "unknown field(s) ['states']", and `save`'s
@@ -242,7 +242,7 @@ SCHEMA_VERSION = 3
 #: Versions 1, 2, and 3 are ALL read unchanged, so no existing store is invalidated and NOTHING is
 #: silently migrated: a loaded v1 or v2 document keeps its loaded `schema_version` and exact digest
 #: until a mutator that writes `states` (`set_state_profile`) bumps it to version 3. Both `roles`
-#: and `states` are accepted at every supported version (the DECISION 01-btot17-D2 reader rule), so
+#: and `states` are accepted at every supported version (the DECISION 01-20jej-fom75-D2 reader rule), so
 #: a hand-written store is not punished for carrying them while declaring an older version.
 SUPPORTED_SCHEMA_VERSIONS: frozenset = frozenset((1, 2, 3))
 
@@ -263,7 +263,7 @@ SHIPPED_VALIDATE_DEFAULT = False
 
 #: Top-level document keys. Anything else is refused (no silent widening).
 #:
-#: ``roles`` is TOP LEVEL rather than per-profile (DECISION 01-btot17-D1), because a role is a
+#: ``roles`` is TOP LEVEL rather than per-profile (DECISION 01-20jej-fom75-D1), because a role is a
 #: property of the WORK and not of one launch identity: "which model writes prose" no more belongs
 #: inside the ``gem`` profile than ``defaults.profiles`` does. Per-profile placement would also let
 #: N profiles each declare a role map with no rule saying which wins, which is the "two switches for
@@ -273,7 +273,7 @@ ALLOWED_DOCUMENT_KEYS: frozenset = frozenset(
 )
 
 #: The CLOSED workflow-state vocabulary for per-state default launch profiles (`cliverbs` Order 01,
-#: `m7jcis`; spec `ogd2nv` R-08). Each entry maps a canonical workflow state to a profile NAME
+#: `38xan-quv61`; spec `12com-duv52` R-08). Each entry maps a canonical workflow state to a profile NAME
 #: (which may run on ANY registered runner, since the state profile decides the host when no
 #: explicit `--host` / `AW_HOST` / `--as` overrides it).
 STATE_NAMES: Tuple[str, ...] = (
@@ -289,14 +289,14 @@ STATE_NAMES: Tuple[str, ...] = (
 STATE_ALIASES: Mapping[str, str] = MappingProxyType({"plan": "graduate"})
 
 #: Host executable names checked by :func:`resolve_for_state` during single-host `PATH` fallback
-#: (spec `ogd2nv` R-07). Keys are canonical runner names.
+#: (spec `12com-duv52` R-07). Keys are canonical runner names.
 HOST_BINARIES: Dict[str, str] = {
     "oc": "opencode",
     "agy": "agy",
 }
 
 #: The CLOSED role vocabulary: the kinds of work a model can be chosen FOR (`actmodel` Order 01,
-#: `btot17`; DECISION 01-btot17-D3).
+#: `20jej-fom75`; DECISION 01-20jej-fom75-D3).
 #:
 #: THE FIRST FIVE ARE THE MAINTAINER'S OWN CATEGORIES, taken verbatim from the 2026-09-08 ruling
 #: ("Writing prose? Sonnet 5. Writing code? Opus 5. Writing code fast? Gemini 3.8 Flash, with Opus 5
@@ -323,7 +323,7 @@ ROLE_NAMES: Tuple[str, ...] = (
 )
 
 #: The role name whose value participates in the `verify_with` precedence chain as its BOTTOM tier
-#: (DECISION 01-btot17-D4). Named rather than spelled inline so :func:`resolve` and the vocabulary
+#: (DECISION 01-20jej-fom75-D4). Named rather than spelled inline so :func:`resolve` and the vocabulary
 #: cannot drift.
 ROLE_VERIFY = "verify"
 
@@ -338,7 +338,7 @@ ALLOWED_DEFAULTS_KEYS: frozenset = frozenset(("profiles", "validate", "verify_wi
 #: inline model, which is why it is safe to store: see the module docstring.
 #:
 #: ``execution_profile`` is a CLOSED ENUM naming an already-validated sandbox concept
-#: (:data:`EXECUTION_PROFILE_NAMES`), added by `hardreach` Order 01 (`n5qca5`). It is safe to store
+#: (:data:`EXECUTION_PROFILE_NAMES`), added by `hardreach` Order 01 (`36riy-guj55`). It is safe to store
 #: for `verify_with`'s reason, restated because the neighbouring refusals make the boundary sharp:
 #: it is a NAME drawn from a two-member vocabulary this module owns, never a path, a root, an argv
 #: fragment, or a permission expression. ``permission``/``permissions`` are refused BY NAME right
@@ -360,7 +360,7 @@ ALLOWED_PROFILE_KEYS: frozenset = frozenset(
 
 #: The CLOSED execution-profile vocabulary, mirroring what
 #: :func:`agent_workflows.host_sandbox_profile.select_execution_profile` accepts (`hardreach` Order
-#: 01, `n5qca5`).
+#: 01, `36riy-guj55`).
 #:
 #: DUPLICATED AS A LITERAL RATHER THAN IMPORTED, deliberately. `host_sandbox_profile` executes real
 #: sandbox probes (subprocesses) at import-adjacent call sites, and this module's own contract is
@@ -636,7 +636,7 @@ class ProfileConfig:
 
         Validates the ROLE NAME, so a caller asking for a role that is not in the vocabulary gets a
         typed refusal rather than a silent ``None`` that reads as "no preference configured". That
-        distinction is the whole reason the vocabulary is closed (DECISION 01-btot17-D3): a misspelled
+        distinction is the whole reason the vocabulary is closed (DECISION 01-20jej-fom75-D3): a misspelled
         role must be a visible error, not an inert lookup miss.
 
         Returns a NAME, not a launch, exactly as ``verify_with`` does: the caller resolves the name
@@ -686,7 +686,7 @@ class ProfileConfig:
     def digest(self) -> str:
         """sha256 over the canonical bytes of this configuration.
 
-        Frozen into durable run state by `3cm15q`, so a run can prove WHICH configuration it
+        Frozen into durable run state by `10kok-jaw79`, so a run can prove WHICH configuration it
         launched from even after the file is later edited.
         """
 
@@ -713,12 +713,12 @@ class ResolvedLaunch(NamedTuple):
     config_digest: str
     provenance: Mapping[str, str]
     #: The resolved VERIFIER profile NAME, or ``None`` meaning "the verifier reuses THIS launch"
-    #: (`runprofile` Order 06, `kgpptv`). ``None`` is today's behavior and is not an error. A
+    #: (`runprofile` Order 06, `82zeg-mic81`). ``None`` is today's behavior and is not an error. A
     #: DEFAULTED field so every existing construction site keeps working unchanged.
     verify_with: Optional[str] = None
     #: The requested EXECUTION PROFILE name, or ``None`` meaning "nothing asked", which the driver
     #: resolves to the unprotected ``default`` exactly as it does today (`hardreach` Order 01,
-    #: `n5qca5`). ``None`` is not an error and is what every existing store resolves to. A DEFAULTED
+    #: `36riy-guj55`). ``None`` is not an error and is what every existing store resolves to. A DEFAULTED
     #: field, so every existing construction site keeps working unchanged.
     #:
     #: THIS IS A REQUEST, NOT A GUARANTEE. Whether it can be honored is decided by the HOST's
@@ -742,15 +742,15 @@ PROVENANCE_HOST_DEFAULT = "host-default"  # nothing supplied it; pass no argumen
 #: executor's own resolved argument". Rendering them the same would tell an operator the verifier
 #: ran on the host default when it actually ran on the executor's model.
 PROVENANCE_SAME_AS_EXECUTOR = "same-as-executor"
-#: The top-level `roles` map supplied it (`actmodel` Order 01, `btot17`; DECISION 01-btot17-D4). A
+#: The top-level `roles` map supplied it (`actmodel` Order 01, `20jej-fom75`; DECISION 01-20jej-fom75-D4). A
 #: DISTINCT value from `defaults`, because the two are different tiers of the same chain and an
 #: operator debugging "why did the verifier run on that model" needs to know WHICH one spoke.
 PROVENANCE_ROLE_MAP = "role-map"
-#: The `AW_HOST` environment variable supplied the runner (`cliverbs` Order 01, `m7jcis`).
+#: The `AW_HOST` environment variable supplied the runner (`cliverbs` Order 01, `38xan-quv61`).
 PROVENANCE_ENV_HOST = "env-host"
-#: The top-level `states` map supplied the runner and/or profile fields (`cliverbs` Order 01, `m7jcis`).
+#: The top-level `states` map supplied the runner and/or profile fields (`cliverbs` Order 01, `38xan-quv61`).
 PROVENANCE_STATE_PROFILE = "state-profile"
-#: Single-host `PATH` auto-detection supplied the runner (`cliverbs` Order 01, `m7jcis`).
+#: Single-host `PATH` auto-detection supplied the runner (`cliverbs` Order 01, `38xan-quv61`).
 PROVENANCE_PATH_DETECTED = "path-detected"
 
 PROVENANCE_VALUES: frozenset = frozenset(
@@ -921,7 +921,7 @@ def _validate_field(kind: str, value: Any) -> str:
 def validate_execution_profile_name(value: Any) -> str:
     """Validate an execution-profile REQUEST against the closed vocabulary, or raise.
 
-    `hardreach` Order 01 (`n5qca5`). The value space is CLOSED
+    `hardreach` Order 01 (`36riy-guj55`). The value space is CLOSED
     (:data:`EXECUTION_PROFILE_NAMES`), which is what keeps this field on the safe side of the
     ``permission``/``permissions`` boundary: a path, a root, an argv fragment and a permission
     expression are all refused here by simply not being one of two names, rather than by a
@@ -1060,7 +1060,7 @@ def parse_roles(raw: Any) -> Dict[str, str]:
     for ``defaults.profiles`` and ``verify_with``.
 
     AN OBJECT VALUE IS REFUSED BY NAME, and the message says the pair is an OPEN QUESTION rather
-    than an oversight (`btot17` OQ-05, DECISION 01-btot17-D5). The maintainer's own fifth example
+    than an oversight (`20jej-fom75` OQ-05, DECISION 01-20jej-fom75-D5). The maintainer's own fifth example
     ("Writing code fast? Gemini 3.8 Flash, with Opus 5 validation") wants a role to name a PRODUCING
     model plus a VALIDATING one, and that was deliberately recorded as the NEXT step: it crosses
     `validate` (WHETHER a verifier turn runs) and `verify_with` (WHICH profile runs it), which this
@@ -1077,7 +1077,7 @@ def parse_roles(raw: Any) -> Dict[str, str]:
             raise ProfileSchemaError(
                 f"roles[{role!r}] must be a single profile NAME string, not an object. A role "
                 'naming a PRODUCING model plus a VALIDATING one ("write code fast, validated by a '
-                'stronger model") is an OPEN DESIGN QUESTION (`btot17` OQ-05), not an oversight: it '
+                'stronger model") is an OPEN DESIGN QUESTION (`20jej-fom75` OQ-05), not an oversight: it '
                 "crosses 'validate' (whether a verifier turn runs) and 'verify_with' (which profile "
                 "runs it), and it must say whether it inherits the ONE-HOP rule. It is deliberately "
                 "not expressible until that is decided."
@@ -1095,7 +1095,7 @@ def parse_roles(raw: Any) -> Dict[str, str]:
 def _validate_role_reference(
     role: str, target: str, profiles: Mapping[str, Any]
 ) -> None:
-    """A ``roles`` entry must name an EXISTING profile (`btot17` E-05).
+    """A ``roles`` entry must name an EXISTING profile (`20jej-fom75` E-05).
 
     Same class, same load-time timing, and the same reason as :func:`_validate_verify_reference`: a
     reference resolving to nothing would fall through as though the role had never been set, so the
@@ -1150,7 +1150,7 @@ def parse_states(raw: Any) -> Dict[str, str]:
 def _validate_state_reference(
     state: str, target: str, profiles: Mapping[str, Any]
 ) -> None:
-    """A ``states`` entry must name an EXISTING profile (`m7jcis` E-01).
+    """A ``states`` entry must name an EXISTING profile (`38xan-quv61` E-01).
 
     A state profile may run on ANY registered runner, because the state binding decides the host.
     """
@@ -1167,7 +1167,7 @@ def _validate_state_reference(
 def _validate_verify_reference(
     where: str, target: str, profiles: Mapping[str, Any]
 ) -> None:
-    """A ``verify_with`` reference must name an EXISTING profile (`kgpptv` E-01).
+    """A ``verify_with`` reference must name an EXISTING profile (`82zeg-mic81` E-01).
 
     Refused with the same error class a dangling ``default_runner``/``defaults.profiles`` gets,
     and for the same reason: a reference that resolves to nothing would silently fall back to the
@@ -1305,7 +1305,7 @@ def from_document(
                 f"got {type(raw_verify_with).__name__}"
             )
         raw_verify_with = validate_profile_name(raw_verify_with)
-    # `roles` and `states` are read at ANY supported version, deliberately (DECISION 01-btot17-D2),
+    # `roles` and `states` are read at ANY supported version, deliberately (DECISION 01-20jej-fom75-D2),
     # matching the precedent that a v1 document may carry `verify_with`: the reader is version-agnostic
     # about the FIELD, so a hand-written store is not punished for using it while declaring an older version.
     roles = parse_roles(raw.get("roles", {}))
@@ -1710,7 +1710,7 @@ def resolve(
         the RESOLVED RUNNER's `validate_default` row value
 
     Precedence for ``execution_profile``, which has NO EXPLICIT TIER TODAY, highest first
-    (`hardreach` Order 01, `n5qca5`)::
+    (`hardreach` Order 01, `36riy-guj55`)::
 
         [no CLI flag exists] > profile's `execution_profile` > per-runner default profile's >
         ABSENT (None), which the driver resolves to the unprotected "default"
@@ -1719,8 +1719,8 @@ def resolve(
     that AN EXPLICIT FLAG ALWAYS WINS, because a stored default overriding a flag "would make the flag
     a lie". No `--hardened` / `--execution-profile` flag exists, so there is nothing for tier 1 to
     carry and this function takes no such argument: adding an unreachable parameter would recreate, in
-    this module, exactly the dead request path `n5qca5` exists to remove. The reason a flag was NOT
-    added is a recorded maintainer decision (`n5qca5` OQ-01): a documented flag on a cross-platform
+    this module, exactly the dead request path `36riy-guj55` exists to remove. The reason a flag was NOT
+    added is a recorded maintainer decision (`36riy-guj55` OQ-01): a documented flag on a cross-platform
     tool reads as a cross-platform GUARANTEE, while this enforcement is Linux/Landlock only. If a flag
     is ever added, it enters ABOVE the profile field here, and the field must not be re-read anywhere
     else.
@@ -1732,7 +1732,7 @@ def resolve(
 
     ``verify_with`` resolves to a profile NAME, not to a launch: the caller resolves that name to
     its own :class:`ResolvedLaunch` with a second :func:`resolve` call, which is what keeps this
-    ONE HOP (DECISION 06-kgpptv-D1) and keeps a cycle unreachable rather than merely detected.
+    ONE HOP (DECISION 06-82zeg-mic81-D1) and keeps a cycle unreachable rather than merely detected.
 
     ``generic=True`` is host-neutral dispatch (`aw run ...`): when no named profile supplies a
     runner, ``default_runner`` is REQUIRED. It never guesses a runner, because guessing would
@@ -1870,7 +1870,7 @@ def resolve(
 
     # ---- verify_with: the SAME tri-state chain, and absent means "same as the executor" -----
     #
-    # `kgpptv` E-01. Deliberately NOT `pick()`: `pick`'s absent case is `host-default` ("pass no
+    # `82zeg-mic81` E-01. Deliberately NOT `pick()`: `pick`'s absent case is `host-default` ("pass no
     # argument"), which is the WRONG meaning here. An absent verifier reference means "pass the
     # EXECUTOR's own resolved argument", a different fact that gets its own provenance value.
     if verify_with is not None:
@@ -1884,7 +1884,7 @@ def resolve(
         provenance["verify_with"] = PROVENANCE_DEFAULTS
     elif cfg.roles.get(ROLE_VERIFY) is not None:
         # THE ROLE MAP IS THE NEW BOTTOM TIER, below `defaults.verify_with` and above ABSENT
-        # (`actmodel` Order 01, `btot17`; DECISION 01-btot17-D4). Position is the whole safety
+        # (`actmodel` Order 01, `20jej-fom75`; DECISION 01-20jej-fom75-D4). Position is the whole safety
         # argument: this branch is reached ONLY where the shipped chain had already fallen through to
         # ABSENT, so the role map can ADD an answer where there was none but can never CHANGE one an
         # existing document already produced. That is what makes "every configuration written before
@@ -1906,7 +1906,7 @@ def resolve(
 
     # ---- execution_profile: the SANDBOX REQUEST, from the applied profile only ----------------
     #
-    # `hardreach` Order 01 (`n5qca5`). Read off whichever profile APPLIED (named, else the per-runner
+    # `hardreach` Order 01 (`36riy-guj55`). Read off whichever profile APPLIED (named, else the per-runner
     # default), so the field behaves exactly like every other launch field for the tiers that exist.
     # There is no explicit tier because no flag exists (see this function's docstring), and no
     # `defaults`-level tier because a store-wide sandbox default would make every run on that machine
@@ -1914,7 +1914,7 @@ def resolve(
     # under every branch. ABSENT stays None and the driver resolves it to the unprotected "default",
     # which is what keeps every existing store's resolution byte-identical.
     #
-    # THE PROVENANCE ENTRY IS CONDITIONAL, matching `kgpptv`'s treatment of the frozen `verify_*`
+    # THE PROVENANCE ENTRY IS CONDITIONAL, matching `82zeg-mic81`'s treatment of the frozen `verify_*`
     # keys: it appears only when a profile actually requested something. An unconditional entry
     # would change the provenance MAP of every resolution ever performed, including every run
     # already recorded, for a field that said nothing; the shipped tests assert that map's exact
@@ -1958,7 +1958,7 @@ def resolve_for_state(
     env: Optional[Mapping[str, str]] = None,
     which: Optional[Callable[[str], Optional[str]]] = None,
 ) -> ResolvedLaunch:
-    """Resolve runner, profile, and launch fields for a workflow state (spec ``ogd2nv`` R-07).
+    """Resolve runner, profile, and launch fields for a workflow state (spec ``12com-duv52`` R-07).
 
     Precedence for runner and profile selection, highest first:
 

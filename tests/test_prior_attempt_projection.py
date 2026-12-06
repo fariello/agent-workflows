@@ -1,6 +1,6 @@
 """Tests for the prior-attempt projection contract and first-turn delivery gate.
 
-Spec 7ckptx R1.1/R1.3:
+Spec 50wuq-buw14 R1.1/R1.3:
 - An isolated turn's prior-attempt projection drops driver-only and path-bearing keys.
 - A non-isolated turn receives the attempt record unchanged.
 - A FIRST turn carries no prior-attempt facts in its prompt, even for allowlisted keys.
@@ -52,7 +52,7 @@ class PriorAttemptProjectionTests(unittest.TestCase):
         self.assertIn("exit_code", projected)
         self.assertIn("finalize_refused", projected)
 
-        # Non-isolated turn: lane_root is None (spec 7ckptx R1.3)
+        # Non-isolated turn: lane_root is None (spec 50wuq-buw14 R1.3)
         non_isolated = lane_containment.prior_attempt_summary(attempt, None)
         self.assertEqual(
             non_isolated,
@@ -84,13 +84,13 @@ class PriorAttemptProjectionTests(unittest.TestCase):
             run_dir.mkdir()
             plan_path = repo / "plan.ipd.md"
             plan_path.write_text(
-                RecordBuilder().plan(title="test", id6="slqvmx", text_only=True),
+                RecordBuilder().plan(title="test", id6="80fog-kej70", text_only=True),
                 encoding="utf-8",
             )
 
             item = {
                 "position": 1,
-                "id6": "slqvmx",
+                "id6": "80fog-kej70",
                 "setid": "attemptkeys",
                 "attempts": [
                     {

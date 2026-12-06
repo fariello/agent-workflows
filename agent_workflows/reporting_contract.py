@@ -1,4 +1,4 @@
-"""The host-neutral concise-reporting contract (terseout Order 01, `ntf6sx`).
+"""The host-neutral concise-reporting contract (terseout Order 01, `81tiz-kob61`).
 
 ONE source of truth for how an agent REPORTS to a human, shared by every delivery surface so
 the semantics cannot drift between hosts:
@@ -11,7 +11,7 @@ the semantics cannot drift between hosts:
 
 Delivery decisions this module encodes (do not "simplify" them back):
 
-  * POINTER, NOT COPY, in command shims (plan `ntf6sx` E-03 / OQ-01). Measured: the contract
+  * POINTER, NOT COPY, in command shims (plan `81tiz-kob61` E-03 / OQ-01). Measured: the contract
     prose is ~1.6KB against a ~42.7KB, 48-file shim corpus, so copying it into every shim
     would add ~+80% of input re-read on EVERY command invocation and defeat the very
     token-cost goal the contract exists to serve (`README.md` 2.x direction). The shims get

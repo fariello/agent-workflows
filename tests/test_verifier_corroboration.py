@@ -318,7 +318,7 @@ class TestHonestyPinAndFabricationGap:
         assert verdict.observed_count == 1
 
 
-# --- E-05 Interaction and Outcome Equality Tests (Plan btak7a) ------------------------
+# --- E-05 Interaction and Outcome Equality Tests (Plan 68cim-yop26) ------------------------
 
 
 def _setup_test_repo(root: Path) -> tuple[Path, Path]:
@@ -1225,7 +1225,7 @@ class TestSharedToolCallExtraction:
             assert tc.path == "/repo/agent_workflows/foo.py"
 
     def test_agy_conflict_and_reverse_conflict_delegation_verdict(self) -> None:
-        """E-10 (n8we3u): CONFLICT and REVERSE-CONFLICT logs yield indeterminate delegation-present."""
+        """E-10 (87hop-bur10): CONFLICT and REVERSE-CONFLICT logs yield indeterminate delegation-present."""
         conflict_ev = {
             "event": "step_update",
             "step_update": {
@@ -1263,7 +1263,7 @@ class TestSharedToolCallExtraction:
                 assert res.delegation_count == 1
 
     def test_agy_info_only_matching_claim_corroborated(self) -> None:
-        """E-10 (n8we3u): INFO-ONLY log with matching claim yields corroborated."""
+        """E-10 (87hop-bur10): INFO-ONLY log with matching claim yields corroborated."""
         info_only_ev = {
             "event": "step_update",
             "step_update": {
@@ -1284,7 +1284,7 @@ class TestSharedToolCallExtraction:
             assert res.reason_code == vc.CORROBORATED
 
     def test_agy_failed_run_command_extracted_and_matches_error_verdict(self) -> None:
-        """E-06 (u3enlv): FAILED run_command log yields one observed command with error=True and matches ERROR verdict."""
+        """E-06 (64vuq-vid36): FAILED run_command log yields one observed command with error=True and matches ERROR verdict."""
         failed_ev = {
             "event": "step_update",
             "step_update": {
@@ -1336,7 +1336,7 @@ class TestSharedToolCallExtraction:
     def test_agy_failed_then_done_pytest_corroborated_with_observed_count_two(
         self,
     ) -> None:
-        """E-06 (u3enlv): One FAILED then one DONE pytest call with matching claim yields corroborated with observed_count == 2."""
+        """E-06 (64vuq-vid36): One FAILED then one DONE pytest call with matching claim yields corroborated with observed_count == 2."""
         failed_ev = {
             "event": "step_update",
             "step_update": {
@@ -1381,7 +1381,7 @@ class TestSharedToolCallExtraction:
             assert res.observed_count == 2
 
     def test_extract_session_commands_agy_subagent_step_fixture(self) -> None:
-        """E-04 (0yvidi): extract_session_commands on fixture yields delegation_count == 1 and one observed command."""
+        """E-04 (39sis-yad33): extract_session_commands on fixture yields delegation_count == 1 and one observed command."""
         p = FIXTURES_DIR / "agy_session_subagent_step.jsonl"
         res = vc.extract_session_commands(p)
         assert res.delegation_count == 1
@@ -1389,14 +1389,14 @@ class TestSharedToolCallExtraction:
         assert res.commands[0].command == "git status"
 
     def test_corroborate_verifier_turn_agy_subagent_step_fixture(self) -> None:
-        """E-04 (0yvidi): corroborate_verifier_turn on fixture yields indeterminate delegation-present."""
+        """E-04 (39sis-yad33): corroborate_verifier_turn on fixture yields indeterminate delegation-present."""
         p = FIXTURES_DIR / "agy_session_subagent_step.jsonl"
         res = vc.corroborate_verifier_turn(str(p), ["python3 -m pytest"])
         assert res.verdict == vc.INDETERMINATE
         assert res.reason_code == vc.INDETERMINATE_DELEGATION
 
     def test_control_without_subagent_step_resolves_uncorroborated(self) -> None:
-        """E-04 (0yvidi): Control log without subagent step resolves to uncorroborated, proving subagent step prevents false accusation."""
+        """E-04 (39sis-yad33): Control log without subagent step resolves to uncorroborated, proving subagent step prevents false accusation."""
         p = FIXTURES_DIR / "agy_session_subagent_step.jsonl"
         lines = p.read_text(encoding="utf-8").splitlines()
         filtered = [
@@ -1425,7 +1425,7 @@ class TestSharedToolCallExtraction:
     def test_tool_call_from_event_subagent_step_literal_state_table(
         self, state: str, expected_tc: dict[str, bool] | None
     ) -> None:
-        """E-04 (0yvidi): tool_call_from_event over literal state table for subagent step."""
+        """E-04 (39sis-yad33): tool_call_from_event over literal state table for subagent step."""
         ev = {
             "event": "step_update",
             "step_update": {
@@ -1450,7 +1450,7 @@ class TestSharedToolCallExtraction:
             assert tc.command_missing is False
 
     def test_tool_call_from_event_agent_response_returns_none(self) -> None:
-        """E-04 (0yvidi): tool_call_from_event returns None for step_type: 'agent_response'."""
+        """E-04 (39sis-yad33): tool_call_from_event returns None for step_type: 'agent_response'."""
         ev = {
             "event": "step_update",
             "step_update": {

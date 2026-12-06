@@ -1,4 +1,4 @@
-"""Core behavioral tests for mnemonic set ID rules and lock-guarded allocation across specs, backlog, and IPD scaffold creators (spec 2aqq1c R2.1-R2.5, R3.1-R3.5, R4.2, AC-4, AC-5; IPD rk33e8)."""
+"""Core behavioral tests for mnemonic set ID rules and lock-guarded allocation across specs, backlog, and IPD scaffold creators (spec 76yeh-wib20 R2.1-R2.5, R3.1-R3.5, R4.2, AC-4, AC-5; IPD 51sup-roz29)."""
 
 from __future__ import annotations
 

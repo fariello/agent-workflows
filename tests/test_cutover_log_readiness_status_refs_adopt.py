@@ -1,4 +1,4 @@
-"""Core behavioral tests for log-aware plan_readiness, readiness_recheck, status_set, artifact_refs, and artifact_adopt (3e0vfy)."""
+"""Core behavioral tests for log-aware plan_readiness, readiness_recheck, status_set, artifact_refs, and artifact_adopt (27teq-zak29)."""
 
 from __future__ import annotations
 
@@ -578,7 +578,7 @@ def test_plan_readiness_approval_gate_and_recheck_on_log_records(
     assert rf.subject_gating_blocks(repo, "pl1006") == ()
     assert "Round 2" in rev_stale.read_text(encoding="utf-8")
 
-    # Log now holds readiness="go-pending-approval" and a valid gate verdict (4sd62s 4.1a K2)
+    # Log now holds readiness="go-pending-approval" and a valid gate verdict (45xew-rij49 4.1a K2)
     with meta.ephemeral_if_uninitialized():
         st_after = meta.read("pl1006", project_context=ctx)
         hist_after = meta.history("pl1006", project_context=ctx)

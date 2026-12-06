@@ -1,6 +1,6 @@
 """Outcome tests for bounding the six sibling metadata field writes without altering body text.
 
-Covers IPD nrdrv6 (E-01 through E-08), driven through log-format ``artifact_meta.create`` /
+Covers IPD 23wuv-mis88 (E-01 through E-08), driven through log-format ``artifact_meta.create`` /
 ``artifact_meta.append`` for these fields:
 - Priority
 - Work-Kind

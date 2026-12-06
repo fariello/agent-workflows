@@ -1,4 +1,4 @@
-"""Tests for analytics submission transport and consent (Order 09, ixis0c: E-06..E-08).
+"""Tests for analytics submission transport and consent (Order 09, 75yig-dek22: E-06..E-08).
 
 THE TRANSPORT TESTS ARE WRITTEN TO FAIL AGAINST A NAIVE IMPLEMENTATION, which is the only way they
 mean anything. :func:`test_a_bare_urlopen_would_have_leaked_a_local_file` demonstrates the
@@ -11,7 +11,7 @@ NO TEST REACHES THE NETWORK. The restricted-opener tests are refused at policy t
 socket, and the success path uses a stub opener. The no-network guarantee is asserted with the
 EXISTING harness (``lifecycle_fixtures.run_no_network``) rather than a hand-rolled mock.
 
-Restored from revision 19313eed^ to address backlog gjmiuw and findings b1mx2w.
+Restored from revision 19313eed^ to address backlog 95nuf-mam83 and findings 73zom-mat56.
 """
 
 from __future__ import annotations

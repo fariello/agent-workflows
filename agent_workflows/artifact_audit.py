@@ -4,7 +4,7 @@ should be, and does its own front matter agree?"
 BOTH `aw runs` AND `aw doctor` CALL THIS MODULE, so the two diagnosis surfaces cannot drift apart.
 That wording is deliberate and follows `check_engine.evaluate_review_finding_escalation`, whose
 docstring exists for the same reason: an audit VERDICT that two tools compute separately is an audit
-two tools will eventually disagree about. Before IPD `6ltz1y` this predicate lived privately in
+two tools will eventually disagree about. Before IPD `64bof-puw74` this predicate lived privately in
 `run_viewer.py`, so `aw runs` could tell an operator that a step's plan was in the wrong directory
 while `aw doctor`, the tool a human actually reaches for, could not see it at all. The in-repo
 precedent for the failure this prevents is `render_stream` plus `tests/test_runner_refork_guard.py`
@@ -39,7 +39,7 @@ SOURCE: ``selectors`` used to read a HARD-CAPPED 4096-byte header, and measured 
 268 of 1202 records declare an ``- Id:`` BEYOND that cap (this plan's own file declares it at byte
 6485), so an exact-only lookup reported 268 artifacts as ``missing_entirely`` that were plainly on
 disk. That truncation was a BUG and was fixed: ``selectors._read_header`` now reads to the end of the
-metadata block (see its note, and the `runnoop`/`7ewc74` incident it records), so the exact tier no
+metadata block (see its note, and the `runnoop`/`23ruk-qaz33` incident it records), so the exact tier no
 longer loses a late ``- Id:``. The filename tier is KEPT regardless, because it covers a record with
 no declared ``- Id:`` at all, which is a different gap than truncation. The filename tier is
 restricted to the id6 field of the clustered naming grammar (``artifact_naming.parse_clustered``),
@@ -55,7 +55,7 @@ never a derivation: it is computed from a RUN DIRECTORY's PID and lock holder
 carries it through. ``check_engine._receipt_is_live`` is the in-repo precedent, including its
 FAIL-SAFE direction: when liveness cannot be determined, do NOT report.
 
-THE ``aw check`` DECISION (IPD `6ltz1y` E-05, maintainer ruling 2026-09-08): NO, `aw check` does not
+THE ``aw check`` DECISION (IPD `64bof-puw74` E-05, maintainer ruling 2026-09-08): NO, `aw check` does not
 gain this audit as a rule, and the tracked-only alternative is not the right shape either.
 `aw check` is FAIL-CLOSED in CI, while this audit's expected status comes from a RUN's recorded step
 status, and run records live under ``.aw/records/runs/``, which is GITIGNORED and absent from a fresh
@@ -65,7 +65,7 @@ depends on untracked local state is not a gate. WHAT WOULD MAKE A CHECK RULE VIA
 ONLY on tracked artifacts (comparing a record's own ``- Status:`` against its directory, with no run
 input) - but that predicate ALREADY SHIPS as ``ipd_schema._check_path_status``, surfaced as lint rule
 ``IPD-M105``, so building it here would duplicate a working rule. The honest remaining gap is
-REACHABILITY (getting ``IPD-M105`` into the sweep), which plan `k9awrq` owns. The same
+REACHABILITY (getting ``IPD-M105`` into the sweep), which plan `54vor-paz95` owns. The same
 run-record-coupling objection applies to `aw doctor`, which is why the doctor consumer here is
 TRACKED-ONLY: see :func:`audit_tracked_artifact`.
 """
@@ -114,7 +114,7 @@ _TERMINAL_EXPECTED_DIR = {
 # The recorded statuses that mean THE RUN BELIEVED IT SUCCEEDED. A difference under one of these is
 # backwards-looking: the run says done, so the artifact had better be terminal.
 #
-# DECISION (2026-10-01, backlog `64a03w`, IPD `8fo926`): the question of whether `substantially-complete`
+# DECISION (2026-10-01, backlog `70how-kan98`, IPD `51nuf-bat79`): the question of whether `substantially-complete`
 # should share `complete`'s audit tolerance was asked and ANSWERED NO on measurement.
 # (a) The asymmetry the backlog item was filed about does not exist, because this set is consulted on the
 # canonical status and `substantially-complete` canonicalizes to `fail-gate` while `complete` is not in
@@ -133,7 +133,7 @@ _RETIREMENT_DIRS = frozenset({"superseded", "not-executed"})
 
 
 # --------------------------------------------------------------------------------------
-# THE DIRECTIONAL CLASSIFICATION (IPD `zexed1` E-03)
+# THE DIRECTIONAL CLASSIFICATION (IPD `15gog-puf24` E-03)
 # --------------------------------------------------------------------------------------
 #
 # WHY DIRECTION AT ALL. The three booleans above answer "do the run record and the tree differ", which
@@ -222,7 +222,7 @@ UNKNOWN_TYPE_CONFLICT = (
 
 
 # --------------------------------------------------------------------------------------
-# The READ, TIME-BOUND git evidence for a forward lifecycle move (IPD `zexed1` E-02)
+# The READ, TIME-BOUND git evidence for a forward lifecycle move (IPD `15gog-puf24` E-02)
 # --------------------------------------------------------------------------------------
 
 
@@ -253,7 +253,7 @@ class FinalizeEvidenceIndex:
     available: bool = False
     unavailable_detail: str = ""
     finalize_commits: Dict[str, List[str]] = field(default_factory=dict)
-    # mlhryi E-03: transition(backlog) and transition(spec) commits: id6 -> [(sha, target_status)]
+    # 51hum-haw53 E-03: transition(backlog) and transition(spec) commits: id6 -> [(sha, target_status)]
     transition_commits: Dict[str, List[Tuple[str, str]]] = field(default_factory=dict)
     parents: Dict[str, List[str]] = field(default_factory=dict)
     head_reachable: Set[str] = field(default_factory=set)
@@ -373,7 +373,7 @@ class FinalizeEvidenceIndex:
     ) -> Tuple[Optional[str], str]:
         """Is there a transition commit for ``id6`` (optionally matching target_status) AFTER ``ending_head``?
 
-        Time-bounded to ``<ending_head>..HEAD`` mirroring ``finalize_after`` (mlhryi E-03).
+        Time-bounded to ``<ending_head>..HEAD`` mirroring ``finalize_after`` (51hum-haw53 E-03).
         """
         if not self.available:
             return None, self.unavailable_detail or UNKNOWN_GIT_UNAVAILABLE
@@ -547,7 +547,7 @@ class ArtifactAudit:
     actual_path: Optional[Path] = None
     is_live: bool = False
     collisions: List[Path] = None  # type: ignore[assignment]
-    # THE DIRECTIONAL CLASS IS ADDED BESIDE THE THREE BOOLEANS, NEVER INSTEAD OF THEM (IPD `zexed1`
+    # THE DIRECTIONAL CLASS IS ADDED BESIDE THE THREE BOOLEANS, NEVER INSTEAD OF THEM (IPD `15gog-puf24`
     # E-03, review PR-204). `aw runs --json` and `aw runs --agent` `asdict()` this dataclass straight
     # into PUBLISHED records, and `docs/cli-agent-protocol.md`'s stability rule makes an added optional
     # field backward compatible while REMOVING `missing_entirely`/`location_mismatch`/`status_mismatch`
@@ -563,7 +563,7 @@ class ArtifactAudit:
     evidence_commit: Optional[str] = None
     #: The run attempt's `ending_head`, i.e. the time bound this row's evidence was searched against.
     evidence_range_from: Optional[str] = None
-    # mlhryi E-02: typed queue entry context
+    # 51hum-haw53 E-02: typed queue entry context
     artifact_type: Optional[str] = None
     action: Optional[str] = None
     initial_status: Optional[str] = None
@@ -581,7 +581,7 @@ class ArtifactAudit:
         DELIBERATELY UNCHANGED by the directional classification: this is the predicate the published
         `--json`/`--agent` records and the human table have always selected rows with, so narrowing it
         would change WHICH rows a machine consumer receives. What changed is how a selected row is
-        CLASSIFIED and STYLED, not whether it appears (IPD `zexed1` E-05).
+        CLASSIFIED and STYLED, not whether it appears (IPD `15gog-puf24` E-05).
         """
         return bool(
             self.missing_entirely or self.location_mismatch or self.status_mismatch
@@ -618,7 +618,7 @@ def allowed_lifecycle_pairs(
 ) -> List[Tuple[str, str]]:
     """Return the allowed (declared_status, directory) pairs for a step outcome.
 
-    Derived from ``record_placement.target_subdir`` using plural canonical types (mlhryi E-02).
+    Derived from ``record_placement.target_subdir`` using plural canonical types (51hum-haw53 E-02).
     """
     from agent_workflows import status_set as _status_set
     from agent_workflows.record_placement import target_subdir as _target_subdir
@@ -758,7 +758,7 @@ def allowed_lifecycle_pairs(
 def run_status_is_nonterminal(status: str) -> bool:
     """Did the run record's ``status`` mean THIS RUN WAS NOT DONE WITH THIS ARTIFACT?
 
-    DERIVED, NOT ENUMERATED, and that is the correction that makes this plan work at all (IPD `zexed1`
+    DERIVED, NOT ENUMERATED, and that is the correction that makes this plan work at all (IPD `15gog-puf24`
     E-03, review PR-201). The forward direction is defined as "the recorded status expected the
     artifact in `pending/`", read straight off :func:`expected_dir_for_status`, rather than as a
     hand-written list of statuses.
@@ -883,9 +883,9 @@ def classify_difference(
 
     # UNATTRIBUTABLE ROWS ARE NEVER `regressed` (review PR-202/F-6e). `find_artifact`'s filename tier
     # resolves an id6 that appears in the grammar's id6 FIELD, but a caller may still hand this audit a
-    # stem-resolved file, and one live row is a measured mis-resolution (step `nna8yz` resolving to plan
-    # `3i0aaz`, whose SLUG contains `nna8yz`). Calling that `regressed` would make a lookup defect look
-    # like lost work, and under the narrowed rule below it would be the ONLY red row. `6ltz1y` E-03
+    # stem-resolved file, and one live row is a measured mis-resolution (step `43qeb-fip42` resolving to plan
+    # `28wun-bip93`, whose SLUG contains `43qeb-fip42`). Calling that `regressed` would make a lookup defect look
+    # like lost work, and under the narrowed rule below it would be the ONLY red row. `64bof-puw74` E-03
     # owns the resolver fix; this refuses to slander the row in the meantime.
     if audit.id6 and audit.actual_path is not None:
         found_id6 = _filename_id6(Path(audit.actual_path).name)
@@ -1100,7 +1100,7 @@ class ArtifactIndex:
     by_filename_id: dict
 
 
-# NO IN-PROCESS INDEX CACHE (spec `4sd62s` 4.5, IPD h3jp4e). `build_index` enumerates afresh on EVERY
+# NO IN-PROCESS INDEX CACHE (spec `45xew-rij49` 4.5, IPD 79juq-xes15). `build_index` enumerates afresh on EVERY
 # call, so a record added, deleted, moved or re-`- Id:`-ed after one call is reflected by the next.
 # The bounded in-process LRU and its recursive directory-signature invalidation that used to live here were
 # replaced by the SQLite metadata cache (`artifact_meta`), which owns freshness; front matter is parsed
@@ -1521,7 +1521,7 @@ def audit_artifact(
 ) -> ArtifactAudit:
     """THE audit predicate: is the artifact for ``id6`` where ``status`` says it should be?
 
-    Takes PRIMITIVE FACTS rather than a run-viewer ``StepSummary`` (IPD `6ltz1y` OQ-01): a step is a
+    Takes PRIMITIVE FACTS rather than a run-viewer ``StepSummary`` (IPD `64bof-puw74` OQ-01): a step is a
     run-viewer concept carrying run-specific fields, and a doctor-side consumer has no steps and
     would have to fabricate one. Keeping the signature primitive is what makes the dependency
     one-directional; this module must never import `run_viewer`.
@@ -1531,7 +1531,7 @@ def audit_artifact(
     decides what to do with an in-flight artifact, and the run viewer's choice (render it, tagged
     ``[in flight]``) differs from the doctor rule's (do not report it at all).
 
-    ``evidence`` and ``ending_head`` add the DIRECTIONAL CLASSIFICATION (IPD `zexed1`): the caller
+    ``evidence`` and ``ending_head`` add the DIRECTIONAL CLASSIFICATION (IPD `15gog-puf24`): the caller
     builds the evidence index ONCE for the whole table (:func:`build_finalize_evidence_index`) and
     passes each row's own run-attempt ``ending_head`` as the time bound. Both are OPTIONAL and their
     absence is safe by construction: a caller that omits them gets `CLASS_UNKNOWN` with a reason saying
@@ -1722,7 +1722,7 @@ def audit_tracked_artifact(repo_root: Path, path: Path) -> Optional[ArtifactAudi
     """The TRACKED-ONLY audit a fail-safe sweeper may run: does a record's OWN declared status agree
     with the directory it sits in?
 
-    THIS IS THE CANNOT-BE-LIVE ROUTE, and the restriction is the whole point (IPD `6ltz1y` E-04
+    THIS IS THE CANNOT-BE-LIVE ROUTE, and the restriction is the whole point (IPD `64bof-puw74` E-04
     route (b)). The run-shaped :func:`audit_artifact` compares a RUN's recorded step status against
     the tree, which requires reading ``.aw/records/runs/`` - gitignored, box-local state that
     `doctor.py` reads nowhere. Coupling a tracked-record sweeper to untracked state is the objection
@@ -1775,7 +1775,7 @@ def audit_tracked_artifact(repo_root: Path, path: Path) -> Optional[ArtifactAudi
     # Only judge a record that actually lives in a terminal/standing disposition tree.
     if actual_dir not in set(_TERMINAL_EXPECTED_DIR.values()):
         return None
-    # THIS ROUTE DELIBERATELY CARRIES NO DIRECTIONAL CLASS (IPD `zexed1`). Direction is a comparison
+    # THIS ROUTE DELIBERATELY CARRIES NO DIRECTIONAL CLASS (IPD `15gog-puf24`). Direction is a comparison
     # between a RUN RECORD's recorded status and the tree, and this route reads no run record at all
     # (that coupling is exactly what E-04 route (b) refuses). So the class stays the honest
     # `CLASS_UNKNOWN` with a reason naming the limitation, rather than a class computed from a status

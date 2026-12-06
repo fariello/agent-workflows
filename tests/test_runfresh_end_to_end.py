@@ -1,7 +1,7 @@
 """End-to-end integration tests proving a run that changes its own linter retires its orchestrator.
 
-Covers Set runfresh, IPD hohlc6 (Order 05):
-Validates spec 25kzda 5.3b and 4.1:
+Covers Set runfresh, IPD 33nun-dah77 (Order 05):
+Validates spec 76hik-sih74 5.3b and 4.1:
 - A run whose child modifies the linter schema in agent_workflows/ipd_schema.py and updates
   the orchestrator front matter with a newly recognized field restarts between items on new code.
 - Resuming into the updated codebase allows the orchestrator's retirement to lint conforming

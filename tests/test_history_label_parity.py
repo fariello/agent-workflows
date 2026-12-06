@@ -1,6 +1,6 @@
 """Tests fencing the history record label contract across both spellings of aw backlog set.
 
-Fences the contract established by IPD jbipfa (backlog awqzuh):
+Fences the contract established by IPD 14vad-yom31 (backlog 61keq-vid92):
 - Genuine transition (--status spelling) writes target status label (E-05(a))
 - Genuine transition (positional spelling) writes target status label and agrees with --status (E-05(b))
 - Same-status write writes 'same-status' label across both spellings (E-05(c))
@@ -8,7 +8,7 @@ Fences the contract established by IPD jbipfa (backlog awqzuh):
 - Legacy default label for callers omitting label parameter is 'set' (E-05(e))
 
 All cross-spelling comparisons compare history dates literally (unified onto UTC
-per spec 4sd62s 4.2b) while normalizing the actor and passing an explicit --message
+per spec 45xew-rij49 4.2b) while normalizing the actor and passing an explicit --message
 to prevent failure from defaulted message asymmetry.
 """
 
@@ -33,7 +33,7 @@ def _normalize_history_record(record: str) -> str:
 
     Hides one known out-of-scope asymmetry:
     1. Actor: '(aw backlog)' vs '(aw set)' truthfully identifies the writer and is deliberate.
-    (Date skew fnb8pl is fixed by routing all writers to UTC per spec 4sd62s 4.2b; dates are compared literally).
+    (Date skew 24bun-jaj68 is fixed by routing all writers to UTC per spec 45xew-rij49 4.2b; dates are compared literally).
     """
     return _ACTOR_PAREN.sub("(HIST_ACTOR)", record.strip())
 

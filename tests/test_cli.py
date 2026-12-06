@@ -664,7 +664,7 @@ class AlphabeticalHelpTests(unittest.TestCase):
 
 
 class Order15CliTests(CliTestBase):
-    """Order 15 (awphysical-15-7cvh9t): CLI --to-aw, --keep-legacy, and legacy layout detection."""
+    """Order 15 (awphysical-15-62geh-jev19): CLI --to-aw, --keep-legacy, and legacy layout detection."""
 
     def test_install_legacy_repo_keep_legacy_flag(self):
         repo = self._repo("legacy_repo")
@@ -766,7 +766,7 @@ class Order15CliTests(CliTestBase):
 
 
 class Order16MigrateLayoutCliTests(CliTestBase):
-    """Order 16 (awphysical-16-88bnw0): CLI migrate-layout wizard and --config overrides."""
+    """Order 16 (awphysical-16-34teb-kiq95): CLI migrate-layout wizard and --config overrides."""
 
     def test_migrate_layout_help_lists_config_and_wizard(self):
         import argparse
@@ -947,7 +947,7 @@ class InstallAtomicWizardTests(CliTestBase):
 
 
 class RunDispatchHelpSurfaceTests(unittest.TestCase):
-    """runprofile Order 04 (ygzq71) E-01/V-01: the `aw run` help surface after the two fixed routes.
+    """runprofile Order 04 (95fox-tew89) E-01/V-01: the `aw run` help surface after the two fixed routes.
 
     Scoped to HELP and REGISTRATION, which is what this file owns. The behavioral contract (argv
     parity, fail-closed refusals, and the adversarial namespace matrix) lives in
@@ -1002,7 +1002,7 @@ class RunDispatchHelpSurfaceTests(unittest.TestCase):
 
 
 # ==================================================================================================
-# runprofile Order 05 (p7xhhm) E-02 / V-01 / V-02: the OPTIONAL, default-NO runner-profile step in
+# runprofile Order 05 (63fit-mey99) E-02 / V-01 / V-02: the OPTIONAL, default-NO runner-profile step in
 # interactive `aw setup`.
 #
 # WHAT THESE TESTS EXIST TO FALSIFY, each a way a plausible implementation would have been wrong:

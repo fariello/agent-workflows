@@ -1,4 +1,4 @@
-"""Core behavioral tests for log-aware selectors and artifact_rename --to-id6 (j1f454)."""
+"""Core behavioral tests for log-aware selectors and artifact_rename --to-id6 (89jor-wif76)."""
 
 from __future__ import annotations
 
@@ -309,7 +309,7 @@ def test_selectors_declared_id6_and_id6_ownership_on_mirrors_reviews_and_log_ref
         selectors.id6_ownership(p_foreign, "ab12cd") == selectors.OWNERSHIP_FOREIGN_ID
     )
 
-    # Spec 4sd62s Section 4.1a .review.md YAML mirror -> OWNERSHIP_REFERENCE (not SLOT_ONLY)
+    # Spec 45xew-rij49 Section 4.1a .review.md YAML mirror -> OWNERSHIP_REFERENCE (not SLOT_ONLY)
     p_review = (
         repo
         / ".aw"

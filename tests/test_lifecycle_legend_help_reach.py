@@ -1,4 +1,4 @@
-"""spec uonrjg Section 9.2 / lifeglyph Order 08 (`7p3tt8`) E-03, E-04 / Set spvm3v (bmxgt7) E-03, E-04:
+"""spec 40guz-bip54 Section 9.2 / lifeglyph Order 08 (`98pix-dor86`) E-03, E-04 / Set 91dux-jam57 (88gux-tif47) E-03, E-04:
 Assert the command help legend, user documentation, and lifecycle_style cannot drift.
 
 1. The legend rendered in root command help is GENERATED and covers every stage
@@ -44,12 +44,12 @@ def _pinned_help_environment():
 
 
 class LifecycleLegendAndDocsDriftGuardTests(unittest.TestCase):
-    """spec uonrjg Section 9.2 / lifeglyph Order 08 (`7p3tt8`) / Set spvm3v (bmxgt7):
+    """spec 40guz-bip54 Section 9.2 / lifeglyph Order 08 (`98pix-dor86`) / Set 91dux-jam57 (88gux-tif47):
     Drift guards for the lifecycle legend in command help and human guides.
     """
 
     def test_command_help_legend_covers_every_stage_in_lifecycle_style(self):
-        """ASSERT COVERAGE, NEVER A ROW COUNT (plan 7p3tt8 F-04 / F-05):
+        """ASSERT COVERAGE, NEVER A ROW COUNT (plan 98pix-dor86 F-04 / F-05):
         Every stage in lifecycle_style.STAGE_ORDER must appear in the rendered command help
         legend with its exact word, Unicode glyph, and ASCII fallback.
         """

@@ -1,4 +1,4 @@
-"""Tests for `aw prompts new` (IPD jxqdcw E-06 / V-06, REVISED by IPD ubac5n E-01/E-02).
+"""Tests for `aw prompts new` (IPD 99xuj-yas97 E-06 / V-06, REVISED by IPD 76pux-ber13 E-01/E-02).
 
 Covers the properties the plans make falsifiable:
   * dry-run is the DEFAULT and writes NOTHING (fails against an eager writer);
@@ -13,9 +13,9 @@ Covers the properties the plans make falsifiable:
   * `--agent` emits the standard result envelope;
   * no placeholder author is emitted when `--author` is omitted.
 
-WHAT CHANGED AT `ubac5n` AND WHY THE OLD ASSERTIONS ARE GONE RATHER THAN DELETED: two tests pinned
+WHAT CHANGED AT `76pux-ber13` AND WHY THE OLD ASSERTIONS ARE GONE RATHER THAN DELETED: two tests pinned
 the LEGACY contract (the exact name `20260830-0930-01-token-compression.prompt.md`, and the per-minute
-`-01`/`-02` increment). Those were CORRECT tests of the old behavior, which `ubac5n` OQ-01 deliberately
+`-01`/`-02` increment). Those were CORRECT tests of the old behavior, which `76pux-ber13` OQ-01 deliberately
 replaced, so each is REWRITTEN in place to assert the new contract at the same point rather than
 dropped. The clock is still PINNED via `--date` (and, for the default-clock case, by patching
 `prompts._now`) so assertions are deterministic under the default `xdist` parallel invocation.
@@ -103,7 +103,7 @@ class TestDryRunDefault(_PromptsRepoTestCase):
         )
         self.assertEqual(rc, 0, out)
         self.assertIn("would write", out)
-        # ubac5n E-01: the previewed name is the CLUSTERED grammar, not the legacy HHMM form. Matched
+        # 76pux-ber13 E-01: the previewed name is the CLUSTERED grammar, not the legacy HHMM form. Matched
         # by pattern rather than pinned literally, because the id6 is minted and so is not predictable.
         self.assertRegex(
             out,
@@ -118,7 +118,7 @@ class TestDryRunDefault(_PromptsRepoTestCase):
 
 class TestApplyWritesConformingFile(_PromptsRepoTestCase):
     def test_apply_writes_exactly_one_file_at_derived_path(self):
-        """ubac5n E-01: REWRITTEN from the legacy pin `20260830-0930-01-token-compression.prompt.md`.
+        """76pux-ber13 E-01: REWRITTEN from the legacy pin `20260830-0930-01-token-compression.prompt.md`.
 
         The old assertion was a correct test of the OLD contract; OQ-01/OQ-02 replaced that contract,
         so this asserts the new one at the same point instead of being deleted. Every slot is checked
@@ -141,7 +141,7 @@ class TestApplyWritesConformingFile(_PromptsRepoTestCase):
         self.assertEqual(rc, 0, out)
         path, m = self._one_pending()
         self.assertEqual(m.group("date"), "20260830")
-        # No `--set`: a letter-first mnemonic <= 14 chars is derived from the slug (spec 2aqq1c R2.4).
+        # No `--set`: a letter-first mnemonic <= 14 chars is derived from the slug (spec 76yeh-wib20 R2.4).
         self.assertEqual(m.group("set"), "token")
         self.assertEqual(m.group("nn"), "01")
         self.assertEqual(m.group("slug"), "token-compression")
@@ -155,7 +155,7 @@ class TestApplyWritesConformingFile(_PromptsRepoTestCase):
         )
 
     def test_explicit_set_lands_in_the_set_slot(self):
-        """ubac5n E-01: `--set` puts its own token in the set position, leaving the slug alone."""
+        """76pux-ber13 E-01: `--set` puts its own token in the set position, leaving the slug alone."""
 
         rc, out = self._run(
             [
@@ -178,11 +178,11 @@ class TestApplyWritesConformingFile(_PromptsRepoTestCase):
     def test_an_over_long_derived_set_id_falls_back_to_the_id6_instead_of_refusing(
         self,
     ):
-        """spec 2aqq1c R2.4: a long SLUG without `--set` derives a <= 14-char letter-first mnemonic.
+        """spec 76yeh-wib20 R2.4: a long SLUG without `--set` derives a <= 14-char letter-first mnemonic.
 
         Measured at execution: 15 of the 16 legacy prompt slugs exceed the 24-character setid maximum,
         so deriving the set id from the slug UNCONDITIONALLY would refuse the typical invocation with a
-        message about a flag the caller never passed. Spec 2aqq1c R2.4 replaces the old `set == id6`
+        message about a flag the caller never passed. Spec 76yeh-wib20 R2.4 replaces the old `set == id6`
         fallback with deterministic letter-first mnemonic derivation (`<= 14` chars, never `id6`),
         while keeping the full long slug in the SLUG slot.
         """
@@ -221,7 +221,7 @@ class TestApplyWritesConformingFile(_PromptsRepoTestCase):
         self.assertEqual(self._pending_files(), [])
 
     def test_time_is_accepted_and_validated_but_absent_from_the_name(self):
-        """ubac5n OQ-01: the clustered grammar has no HHMM slot, so `--time` cannot feed the name.
+        """76pux-ber13 OQ-01: the clustered grammar has no HHMM slot, so `--time` cannot feed the name.
 
         It is KEPT rather than removed because the shipped `research-prompt` workflow passes it, and it
         is still VALIDATED rather than silently swallowed.
@@ -277,7 +277,7 @@ class TestApplyWritesConformingFile(_PromptsRepoTestCase):
         lines = text.splitlines()
         first = lines[0]
         # Purity property: the comment IS the first line (nothing precedes it) and it is exactly one
-        # line (it opens and closes on that line), carrying the id/status mirror (spec 4sd62s 4.1 OQ-25).
+        # line (it opens and closes on that line), carrying the id/status mirror (spec 45xew-rij49 4.1 OQ-25).
         self.assertTrue(first.startswith("<!-- aw-managed-prompt: "), first)
         self.assertTrue(first.endswith("-->"), first)
         self.assertEqual(text.count("<!-- aw-managed-prompt:"), 1, text)
@@ -335,7 +335,7 @@ class TestApplyWritesConformingFile(_PromptsRepoTestCase):
 
 
 class TestSetOrderSequence(_PromptsRepoTestCase):
-    """ubac5n OQ-01: `NN` is ORDER WITHIN THE SET, not a per-minute sequence.
+    """76pux-ber13 OQ-01: `NN` is ORDER WITHIN THE SET, not a per-minute sequence.
 
     REWRITTEN from `TestPerMinuteSequence`. The old class asserted the per-minute contract, which was
     correct then and is now replaced; the three properties it protected (a second prompt increments,
@@ -525,7 +525,7 @@ class TestAgentEnvelope(_PromptsRepoTestCase):
         )
 
     def test_the_declared_flag_surface_matches_the_parser(self):
-        """ubac5n E-01: `--set` is DECLARED, not merely accepted, so the two cannot drift."""
+        """76pux-ber13 E-01: `--set` is DECLARED, not merely accepted, so the two cannot drift."""
 
         from agent_workflows.cli import _build_parser
         from agent_workflows import command_surface as cs

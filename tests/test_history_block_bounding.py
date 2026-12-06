@@ -1,9 +1,9 @@
-"""Behavioral tests for the shared ## Workflow history bounding rule (Set histdedup, IPD kgv213).
+"""Behavioral tests for the shared ## Workflow history bounding rule (Set histdedup, IPD 84wan-gut72).
 
 Validates:
 - (a) well-formed multi-record block returns all records newest-first and the body;
 - (b) F-01 indented-only fixture returns records == [];
-- (c) tk1gqo shape (column-zero records, blank line, prose, indented quoted records) returns
+- (c) 44xuc-tos33 shape (column-zero records, blank line, prose, indented quoted records) returns
       only the column-zero records;
 - (d) wrapped record (column-zero record followed directly by indented continuation lines)
       keeps following column-zero records inside the block, and record_lines carries continuation lines;
@@ -97,7 +97,7 @@ class HistoryBlockBoundingTests(unittest.TestCase):
         self.assertIsNone(meta._newest_history_record(hb.records))
 
     def test_c_tk1gqo_shape_prose_quoted_records(self) -> None:
-        """(c) tk1gqo shape: column-zero records, blank line, prose with indented quoted records."""
+        """(c) 44xuc-tos33 shape: column-zero records, blank line, prose with indented quoted records."""
         text = (
             "## Workflow history\n"
             "- 2026-10-12 second (tester): second note\n"

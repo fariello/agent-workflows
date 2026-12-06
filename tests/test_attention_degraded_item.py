@@ -1,4 +1,4 @@
-"""Tests for degraded attention items synthesized for malformed artifacts (Plan a21sr5).
+"""Tests for degraded attention items synthesized for malformed artifacts (Plan 10maf-bin38).
 
 Verifies:
 - attention.scan synthesizes a degraded Item for fatal status parse failures
@@ -204,7 +204,7 @@ class AttentionDegradedItemTests(unittest.TestCase):
         self.assertIn("20260929-set-01-ab12cd-malformed.ipd.md", res.stdout)
 
     def test_restored_selector_match_facts_pin(self):
-        """Pin fqnj8k behavior (lost in suite trim 19313eed): token naming malformed artifact is MATCHED."""
+        """Pin 63pem-zir15 behavior (lost in suite trim 19313eed): token naming malformed artifact is MATCHED."""
         items, drift = att.scan(self.root)
         facts = att.selector_match_facts(items, ["ab12cd"], self.root, drift=drift)
         self.assertIn("ab12cd", facts.matched)

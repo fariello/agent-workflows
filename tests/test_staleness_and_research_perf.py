@@ -2,7 +2,7 @@
 HEAD-keyed persistent review-staleness caching in ``plan_readiness`` and
 SQLite-backed ``scoped_pipeline_state`` / ``cited_by_executed_ids`` in ``research_index``.
 
-IPD rldyof (Set attdbperf Order 02).
+IPD 79gec-naq67 (Set attdbperf Order 02).
 """
 
 from __future__ import annotations

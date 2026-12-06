@@ -1,4 +1,4 @@
-"""Behavioral and performance regression tests for IPD 9pjh3j (backlog 9jey5r).
+"""Behavioral and performance regression tests for IPD 52cib-xid36 (backlog 59qiv-geg99).
 
 Verifies:
 1. Zero N+1 ``artifact_meta.read`` calls inside ``check_engine._meta_records_with_fields``,

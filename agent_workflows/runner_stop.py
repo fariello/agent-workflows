@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The durable, monotonic STOP-REQUEST record and the driver's cooperative stop poll.
 
-Spec `c4gd2h` (runner lifecycle: graceful-quit protocol) requires that a stop be REQUESTED
+Spec `62zek-fof27` (runner lifecycle: graceful-quit protocol) requires that a stop be REQUESTED
 durably and honored at cooperative checkpoints, never delivered as a raw kill. This module owns
 that request mechanism and nothing else:
 
@@ -16,14 +16,14 @@ that request mechanism and nothing else:
 WHAT THIS MODULE GREW INTO (recorded so the section boundaries stay legible). As authored by Phase 1
 it deliberately implemented no level BEHAVIOR, registered no signal handler, and exposed no CLI verb.
 Later phases of Set `runstop` added their pieces here so both drivers consult ONE mechanism
-(orchestrator CID-3), each under its own clearly marked section: levels 1-2 (`1qxuke`), level 3
-(`foi1b3`), level 4 (`m0z0ti`), and the TRIGGER UX (`71vjbn`) - the SIGINT ladder, the SIGTERM
+(orchestrator CID-3), each under its own clearly marked section: levels 1-2 (`35rur-kez78`), level 3
+(`37ker-yiy32`), level 4 (`77jas-ceg78`), and the TRIGGER UX (`13tig-nuq61`) - the SIGINT ladder, the SIGTERM
 handler, the out-of-band `stop` command's decision logic, the spec-R16 progress report, and the
 budget-breach ESCALATION. What still does NOT live here is any reaping: the ONE shared reaper is
 `runner_shutdown.clean_shutdown` (spec R5).
 
 PLATFORM SUPPORT: the SIGNAL TRIGGERS are POSIX ONLY, stated plainly rather than aspirationally
-(spec A10; orchestrator OQ-02). What changed, and what did not (IPD `y6mfgo`): this module no longer
+(spec A10; orchestrator OQ-02). What changed, and what did not (IPD `22pik-raj19`): this module no longer
 imports `fcntl`, and neither do the drivers. The lock now comes from `platform_lock`, the one
 cross-platform helper, so this module and both drivers IMPORT on a non-POSIX host, where previously
 they could not load at all. That removes the import-time barrier and nothing else. The SIGINT/SIGTERM
@@ -33,27 +33,27 @@ text here may promise a working Windows subset. What IS implemented for A10's se
 failure rather than a silent no-op: `install_stop_signal_handlers` returns a per-trigger status and
 `render_trigger_support` renders whatever could not be installed, for the caller to print. The Windows
 process-tree kill is NOT IMPLEMENTED and has NO CURRENT OWNER: it was owned by Set `wtiso` Phase 5
-(`2c122z`), RETIRED UNLANDED 2026-09-02, and no successor plan is in flight. The prohibition stands
+(`86juy-git27`), RETIRED UNLANDED 2026-09-02, and no successor plan is in flight. The prohibition stands
 regardless of who owns it: do not build a second process-tree kill here (GUIDING_PRINCIPLES P8). What
 DID land separately, so a reader does not assume a total gap, is cross-platform LOCKING (`platform_lock`,
-IPD `y6mfgo`); what is genuinely absent is the Windows kill itself.
+IPD `22pik-raj19`); what is genuinely absent is the Windows kill itself.
 
-WHERE THE FLAG LIVES (spec `c4gd2h` OQ-03, RESOLVED). The stop request is per-machine CONTROL
+WHERE THE FLAG LIVES (spec `62zek-fof27` OQ-03, RESOLVED). The stop request is per-machine CONTROL
 state and lives INSIDE the driver's run directory, as `<run_dir>/stop-request.json`, beside the
 existing `driver.lock`. It is resolved from the SAME accessor the drivers already use for
 `run_dir` (`oc_runipd.state_root` / `agy_runipd.state_root`), never from a root constructed here.
 That is deliberate, and the REASON SURVIVES ITS ORIGINAL OWNER: for tracked in-repo repositories,
 relocating the driver run root out of the repository is NOT IMPLEMENTED and has no plan in flight
-(it was Set `wtiso` Phase 4, `58ha43`, RETIRED UNLANDED 2026-09-02, with the general question
-tracked by backlog `e820ka`). Note that the accessors that retirement would have created,
+(it was Set `wtiso` Phase 4, `55fey-kov10`, RETIRED UNLANDED 2026-09-02, with the general question
+tracked by backlog `56nap-xej96`). Note that the accessors that retirement would have created,
 `platform_state.state_home` and `platform_state.checkout_state_root`, DO NOT EXIST on `main`, so
-do not go looking for them. For clean-delta repositories (`delivery_mode: clean-delta`, IPD `qk0ew6` /
-maintainer `irjoga` OQ-04), driver run records live under `<AW_HOME>/projects/<id>/records/runs` and
+do not go looking for them. For clean-delta repositories (`delivery_mode: clean-delta`, IPD `62ses-suh21` /
+maintainer `34mag-kig60` OQ-04), driver run records live under `<AW_HOME>/projects/<id>/records/runs` and
 control state lives under `<AW_HOME>/projects/<id>/state`. Resolving through the shared accessor is
 what makes this module inherit ANY future relocation (and clean-delta mode) for free without being
 rewritten, which is why the indirection stays. DO NOT "fix" this back into `<repo>/.aw/state` and do
 not resolve it from a worktree-relative path: an inner `aw` would fork a second state tree the
-driver cannot see, and worktree teardown would destroy it (backlog `dh0uno`, whose one-control-root
+driver cannot see, and worktree teardown would destroy it (backlog `25gej-zok13`, whose one-control-root
 invariant is what `ipd_lifecycle.checkout_control_root` already enforces).
 
 WHY THERE IS A SIDECAR LOCK (do not "simplify" this away). Writing the record with
@@ -78,7 +78,7 @@ checkpoint. `request_stop` likewise never issues a blocking acquire; it retries 
 acquire under a bounded deadline and fails loudly instead of hanging.
 
 THIS DEPENDS ON THE LOCK BEING NON-RE-ENTRANT, which is why `platform_lock.acquire` guarantees it
-(IPD `y6mfgo` F7). `filelock`, which backs that helper, is re-entrant PER LOCK OBJECT, so the helper
+(IPD `22pik-raj19` F7). `filelock`, which backs that helper, is re-entrant PER LOCK OBJECT, so the helper
 constructs a fresh object per acquisition and a same-process second acquire is refused exactly as a
 second acquire from another process would be. If that ever regresses, the handler would be ALLOWED
 into the read-modify-write below while the main thread is mid-update, silently losing a stop level
@@ -134,7 +134,7 @@ __all__ = [
     "WindDown",
     "deliberate_stop_event",
     "deliberate_stop_exit_code",
-    # level 3 (runstop Phase 3, `foi1b3`): the observed safe checkpoint, the KNOWN disposition,
+    # level 3 (runstop Phase 3, `37ker-yiy32`): the observed safe checkpoint, the KNOWN disposition,
     # and the bounded-wait breach DETECTOR (escalation itself is Phase 5's).
     "OC_STEP_COMPLETE_TYPE",
     "OC_TOOL_EVENT_TYPE",
@@ -154,7 +154,7 @@ __all__ = [
     "budget_breach_event",
     "deadline_seconds_remaining",
     "BudgetBreachWatch",
-    # level 4 (runstop Phase 4, `m0z0ti`): the IMMEDIATE interrupt, the INDETERMINATE record, and
+    # level 4 (runstop Phase 4, `77jas-ceg78`): the IMMEDIATE interrupt, the INDETERMINATE record, and
     # the resume REFUSAL. Cleanliness is identical to level 3; only CERTAINTY differs.
     "CERTAINTY_INDETERMINATE",
     "FORCED_DISPOSITION",
@@ -172,7 +172,7 @@ __all__ = [
     "reconcile_indeterminate_item",
     "resume_refusal_message",
     "refused_resume_event",
-    # trigger UX (runstop Phase 5, `71vjbn`): the surfaces a HUMAN actually touches. Everything
+    # trigger UX (runstop Phase 5, `13tig-nuq61`): the surfaces a HUMAN actually touches. Everything
     # above only becomes reachable through these.
     "SIGINT_LADDER",
     "SIGTERM_LEVEL",
@@ -204,7 +204,7 @@ __all__ = [
     "STOP_VERB_DESCRIPTION",
     "STOP_PLATFORM_NOTE",
     "STOP_LEVEL_FLAG_HELP",
-    # stop DISCOVERABILITY (`wqq8ua`): the three operator-facing surfaces that never mentioned
+    # stop DISCOVERABILITY (`89zex-cox55`): the three operator-facing surfaces that never mentioned
     # stopping. Each POINTS AT the verb below rather than restating its per-level help (P8).
     "stop_footer_hint",
     "stop_interrupt_hint",
@@ -226,7 +226,7 @@ STOP_REQUEST_FILENAME = "stop-request.json"
 STOP_REQUEST_LOCK_FILENAME = "stop-request.lock"
 SCHEMA_VERSION = 1
 
-# --- the four levels (spec `c4gd2h` section 3; the levels are the maintainer's design) ------------
+# --- the four levels (spec `62zek-fof27` section 3; the levels are the maintainer's design) ------------
 #
 # The levels differ ONLY in how much in-flight work is permitted to COMPLETE before shutdown
 # begins. None of them makes cleanup optional (spec R15).
@@ -385,8 +385,8 @@ def resolve_stop_request_path(
     `agy_runipd.state_root`). Taking it as a parameter is what keeps this module from constructing
     a second run root: if anything ever moves that accessor's answer out of the repository, the flag
     moves with it and nothing here changes (spec OQ-03). That relocation is NOT IMPLEMENTED and has no
-    plan in flight (it was Set `wtiso` Phase 4, `58ha43`, RETIRED UNLANDED 2026-09-02; the decision is
-    tracked by backlog `e820ka`), and the indirection is correct regardless, because the point is to
+    plan in flight (it was Set `wtiso` Phase 4, `55fey-kov10`, RETIRED UNLANDED 2026-09-02; the decision is
+    tracked by backlog `56nap-xej96`), and the indirection is correct regardless, because the point is to
     have exactly ONE resolver rather than to anticipate one specific move.
     """
 
@@ -521,7 +521,7 @@ def _sidecar_lock(run_dir: Path, *, timeout: float) -> Iterator[None]:
             # re-entrant, which this code REQUIRES: a signal handler re-entering on the same
             # thread must be REFUSED so the level is diverted to the process-local slot. A
             # re-entrant lock would let the handler walk into the monotonic read-modify-write
-            # mid-update and silently lose a stop level (IPD `y6mfgo` F7).
+            # mid-update and silently lose a stop level (IPD `22pik-raj19` F7).
             held = platform_lock.acquire(lock_path)
             break
         except OSError as exc:
@@ -776,9 +776,9 @@ def clear_stop_request_on_manual_resume(
         return None
 
 
-# --- levels 1 and 2: the BETWEEN-TURN wind-down (spec `c4gd2h` R20/R21, A1/A4) ---------------------
+# --- levels 1 and 2: the BETWEEN-TURN wind-down (spec `62zek-fof27` R20/R21, A1/A4) ---------------------
 #
-# Owned by Set `runstop` Phase 2 (`1qxuke`). Levels 1 and 2 are the two levels that never interrupt
+# Owned by Set `runstop` Phase 2 (`35rur-kez78`). Levels 1 and 2 are the two levels that never interrupt
 # a running turn, so their entire correctness argument is about the DEQUEUE decision: which items
 # the driver still consents to start. That decision is expressed here, ONCE, so both drivers
 # consult one implementation instead of each re-deriving the boundary (spec R5's single-source
@@ -897,9 +897,9 @@ def deliberate_stop_exit_code(
     )
 
 
-# --- level 3: the OBSERVED safe checkpoint (spec `c4gd2h` R10/R18, A3) -----------------------------
+# --- level 3: the OBSERVED safe checkpoint (spec `62zek-fof27` R10/R18, A3) -----------------------------
 #
-# Owned by Set `runstop` Phase 3 (`foi1b3`). Level 3 is the first level that interrupts the RUNNING
+# Owned by Set `runstop` Phase 3 (`37ker-yiy32`). Level 3 is the first level that interrupts the RUNNING
 # turn, so unlike levels 1-2 its correctness is not about the dequeue decision but about WHEN the
 # turn is cut. Spec R10 forbids defining that instant by elapsed time, so it is defined by an
 # OBSERVATION of the child's own event stream.
@@ -911,7 +911,7 @@ def deliberate_stop_exit_code(
 # resolution; do not reintroduce them).
 #
 # VERIFIED AGAINST A REAL SESSION, not assumed (2026-08-29, re-verified 2026-08-30 while executing
-# this phase, parsing `.aw/records/runs/run-20260829T053827Z-2084502/sessions/01-jolfpj-attempt-1.jsonl`):
+# this phase, parsing `.aw/records/runs/run-20260829T053827Z-2084502/sessions/01-70cof-bud50-attempt-1.jsonl`):
 # that file holds 122 `step_start`, 122 `step_finish`, 135 `tool_use` (EVERY ONE carrying
 # `part.state.status == "completed"`), and 85 `text` records. So "completed" is an OBSERVED field
 # rather than an inference, and `step_finish` is the cleaner completion signal than `step_start`.
@@ -1106,7 +1106,7 @@ class StopAtCheckpoint(Exception):
     `opencode run` / `agy` subprocess with NO cooperative stop channel: the driver's only controls
     over a running turn are reading its stdout and signalling it. There is no "please wind down"
     input, and adding one (a prompt change or a per-agent handshake) was explicitly rejected by spec
-    `c4gd2h` OQ-01's resolution.
+    `62zek-fof27` OQ-01's resolution.
 
     So "stopping the turn at a checkpoint" IS TERMINATION - at an instant chosen by observation. The
     in-repo precedent does exactly the same thing: `StallWatchdog._run` calls `terminate_process`
@@ -1233,7 +1233,7 @@ def stopped_stop_event(record: dict, *, id6: str, at: str) -> dict:
 # daemon thread observing the process independently of the read loop.
 #
 # WHAT THIS PHASE DELIBERATELY DOES NOT DO: escalate. Escalation spans levels 3 and 4 and spec A7
-# validates it in Phase 5 (`71vjbn`), so this records ONE authoritative breach signal for Phase 5 to
+# validates it in Phase 5 (`13tig-nuq61`), so this records ONE authoritative breach signal for Phase 5 to
 # act on, and takes no action itself.
 
 BUDGET_BREACH_EVENT = "stop-budget-breached"
@@ -1270,7 +1270,7 @@ def budget_breach_event(
 ) -> dict:
     """The ledger record of a wind-down BUDGET BREACH: escalation REQUIRED, not performed.
 
-    `escalation_required` is the single signal Phase 5 (`71vjbn`) acts on. `escalation_performed` is
+    `escalation_required` is the single signal Phase 5 (`13tig-nuq61`) acts on. `escalation_performed` is
     recorded explicitly False so the history cannot be misread as claiming this phase escalated
     (spec R23's never-claim-what-you-did-not-do discipline, and spec A7's placement of enforcement in
     Phase 5).
@@ -1354,11 +1354,11 @@ class BudgetBreachWatch:
             self._thread.join(timeout=1.0)
 
 
-# --- level 4: STOP-NOW-FORCE (spec `c4gd2h` R18-R19, R21-R22, A2/A6) ------------------------------
+# --- level 4: STOP-NOW-FORCE (spec `62zek-fof27` R18-R19, R21-R22, A2/A6) ------------------------------
 #
-# Owned by Set `runstop` Phase 4 (`m0z0ti`).
+# Owned by Set `runstop` Phase 4 (`77jas-ceg78`).
 #
-# CLEANLINESS IS IDENTICAL TO LEVEL 3. Spec `c4gd2h` section 3 says so in as many words: "The only
+# CLEANLINESS IS IDENTICAL TO LEVEL 3. Spec `62zek-fof27` section 3 says so in as many words: "The only
 # difference between 3 and 4 is outcome CERTAINTY, not cleanliness." So level 4 runs the SAME
 # `runner_shutdown.clean_shutdown` and the SAME process-group escalation. DO NOT "optimize" level 4
 # into a bare `kill`/`SIGKILL`: spec R5 forbids a second reaper, and the spec describes level 4 as
@@ -1377,14 +1377,14 @@ class BudgetBreachWatch:
 # Recording anything definite would therefore be a FABRICATION, which is precisely what spec R22
 # forbids and what this level exists to prevent. Hence `certainty: "indeterminate"`.
 #
-# THE RECONCILIATION ROUTINE IS NOT DEFINED HERE. Research `ud28vy`
-# (`.aw/records/research/20260827-activework-00-ud28vy-active-work-lifecycle-and-toolset-redirect.findings.md`,
+# THE RECONCILIATION ROUTINE IS NOT DEFINED HERE. Research `25der-mom25`
+# (`.aw/records/research/20260827-activework-00-25der-mom25-active-work-lifecycle-and-toolset-redirect.findings.md`,
 # finding 6) owns the model: "a killed `executing` is `unknown_outcome` until a deterministic check
 # reconciles actually-changed paths vs frozen scope ... only then resume or roll back". The in-repo
 # realization of that model is `agent_workflows/run_recovery` (`UNKNOWN_OUTCOME`,
 # `detect_unknown_outcomes`, `resume` raising `UnknownOutcomeError`, `reconcile_unknown_outcome`).
 # This module CONSUMES the term and the stance (record, refuse, require explicit reconciliation) and
-# must NOT reimplement the algorithm (spec c4gd2h non-goal + GUIDING_PRINCIPLES P8).
+# must NOT reimplement the algorithm (spec 62zek-fof27 non-goal + GUIDING_PRINCIPLES P8).
 #
 # ------------------------------------------------------------------------------------------------
 # THE STATUS REPRESENTATION, DECIDED AND RECORDED (spec R18/R19; plan E-02)
@@ -1415,7 +1415,7 @@ class BudgetBreachWatch:
 CERTAINTY_INDETERMINATE = "indeterminate"
 
 # The DISPOSITION recorded for a force-interrupted item. Deliberately the same token research
-# `ud28vy` and `run_recovery.UNKNOWN_OUTCOME` use, because it is the same concept; see the status
+# `25der-mom25` and `run_recovery.UNKNOWN_OUTCOME` use, because it is the same concept; see the status
 # note above for why this is a disposition/certainty field and NOT the item's `status`.
 FORCED_DISPOSITION = "unknown_outcome"
 
@@ -1425,12 +1425,12 @@ FORCED_DISPOSITION = "unknown_outcome"
 FORCED_STOP_EVENT = "deliberate-stop-now-force"
 
 # What a resume MUST do first (spec R18's "what a resume must do first", R19's refusal message).
-# Prose on purpose: the ACTION belongs to research `ud28vy` / `run_recovery`, so this names that
+# Prose on purpose: the ACTION belongs to research `25der-mom25` / `run_recovery`, so this names that
 # routine rather than describing a second one.
 RECONCILIATION_ACTION = (
     "reconcile before resuming: this turn was interrupted IMMEDIATELY (level 4), at a point the "
     "driver did not observe, so its outcome is indeterminate. Inspect the recorded git state and "
-    "the actually-changed paths against the plan's frozen scope (the `ud28vy` reconciliation model, "
+    "the actually-changed paths against the plan's frozen scope (the `25der-mom25` reconciliation model, "
     "implemented by `aw`'s run-recovery layer), decide whether the work landed, was partial, or "
     "never happened, and only then either resume the item explicitly or roll it back. Do NOT let a "
     "resume re-run it blindly."
@@ -1760,7 +1760,7 @@ def resume_refusal_message(
         f"refusing to resume {id6}: its turn was force-interrupted by a level "
         f"{level} ({LEVEL_NAMES.get(level, 'unknown')}) stop, so its outcome is "
         f"{FORCED_DISPOSITION} (certainty {CERTAINTY_INDETERMINATE}) and this run will NOT re-run it "
-        f"blindly (spec c4gd2h R19). Inspect git/lane state first, then reconcile and resume with: "
+        f"blindly (spec 62zek-fof27 R19). Inspect git/lane state first, then reconcile and resume with: "
         f"{cmd}"
     )
 
@@ -1788,9 +1788,9 @@ def refused_resume_event(
     }
 
 
-# --- TRIGGER UX (spec `c4gd2h` R11-R17, A5/A7/A10) -------------------------------------------------
+# --- TRIGGER UX (spec `62zek-fof27` R11-R17, A5/A7/A10) -------------------------------------------------
 #
-# Owned by Set `runstop` Phase 5 (`71vjbn`). Everything above this line makes four stop levels
+# Owned by Set `runstop` Phase 5 (`13tig-nuq61`). Everything above this line makes four stop levels
 # EXPRESSIBLE and gives each one a behavior. Nothing above makes any of them REACHABLE by a human:
 # Phases 2-4 were exercised by writing the Phase-1 record directly, and the drivers install no signal
 # handler of their own. This section is the whole operator-facing surface:
@@ -1808,11 +1808,11 @@ def refused_resume_event(
 #
 # PLATFORM SUPPORT, STATED HONESTLY AND NOT ASPIRATIONALLY (spec A10; orchestrator OQ-02). The
 # import-time barrier is GONE: this module and both drivers no longer import `fcntl`, taking the lock
-# from `platform_lock` instead (IPD `y6mfgo`), so they now LOAD on a non-POSIX host. But loading is not
+# from `platform_lock` instead (IPD `22pik-raj19`), so they now LOAD on a non-POSIX host. But loading is not
 # supporting. The SIGINT/SIGTERM ladder needs POSIX signal semantics and the process-tree kill has no
 # Windows equivalent, so this Set's honest platform claim for the TRIGGERS remains POSIX-ONLY, and no
 # text in this module may promise a working Windows subset. The Windows process-tree kill is NOT
-# IMPLEMENTED and has NO CURRENT OWNER (it was Set `wtiso` Phase 5, `2c122z`, RETIRED UNLANDED
+# IMPLEMENTED and has NO CURRENT OWNER (it was Set `wtiso` Phase 5, `86juy-git27`, RETIRED UNLANDED
 # 2026-09-02, with no successor plan in flight); building a second one here is forbidden anyway
 # (GUIDING_PRINCIPLES P8), and the prohibition does not depend on someone else owning the work.
 # What IS implemented for A10's second half is the LOUD failure: `install_stop_signal_handlers`
@@ -2382,7 +2382,7 @@ def render_trigger_support(status: dict[str, str]) -> str | None:
 #   UNKNOWN          - the driver's own `resolve_run_dir` already raises for a missing run.
 #   ALREADY-STOPPING - `read_stop_request(run_dir)` is not None.
 #   LIVE vs FINISHED - there is NO run-complete marker in the ledger, and `driver.lock` EXISTING is
-#                      provably not liveness: the `2ouj70` review measured a stale lock file
+#                      provably not liveness: the `70pef-tuz48` review measured a stale lock file
 #                      outliving its holder while the `flock` was already free. So liveness is probed
 #                      by ACQUIRABILITY (`runner_shutdown.lock_is_free`, which attempts a
 #                      non-blocking `flock` and never creates the file), exactly as
@@ -2445,7 +2445,7 @@ _FLAG_TO_DEST = {
 }
 
 
-# --- stop DISCOVERABILITY on the three surfaces that never mentioned stopping (`wqq8ua`) ----------
+# --- stop DISCOVERABILITY on the three surfaces that never mentioned stopping (`89zex-cox55`) ----------
 #
 # WHY THESE LIVE HERE, BESIDE THE VERB'S OWN HELP RATHER THAN IN THE DRIVERS. Every string below
 # POINTS AT the `stop` verb declared directly underneath, so keeping them in the same module is what
@@ -2743,7 +2743,7 @@ def stop_command(
 
 # --- the wind-down BUDGET-BREACH ESCALATION (spec R11, A7) -----------------------------------------
 #
-# Phase 3 (`foi1b3`) DETECTED a breach and recorded `escalation_required: True` with
+# Phase 3 (`37ker-yiy32`) DETECTED a breach and recorded `escalation_required: True` with
 # `escalation_performed: False`, deliberately leaving the ACTION here (spec A7). This is that action.
 #
 # WHY IT IS AN ESCALATION AND NOT A KILL. Raising the durable level is exactly what an operator's

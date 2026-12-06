@@ -1,9 +1,9 @@
 """Residual render and citation behavioral tests.
 
 Provenance:
-- Backlog: nzc6dm
-- Plan: j77z5h
-- Findings: wo21z5
+- Backlog: 13rin-juz78
+- Plan: 82zej-jav18
+- Findings: 30kar-dus97
 - Mined source: 19313eed^:tests/test_lifecycle_palette_singleness.py
 """
 
@@ -98,12 +98,10 @@ class GateRefDisplayTests(unittest.TestCase):
         )
         self.assertEqual(attention._gate_ref_display("", long=False), "")
 
-        deep_path = (
-            ".aw/records/plans/pending/20260903-runflags-01-uyeko5-wire-the-spec.ipd.md"
-        )
+        deep_path = ".aw/records/plans/pending/20260903-runflags-01-59reh-rip26-wire-the-spec.ipd.md"
         self.assertEqual(
             attention._gate_ref_display(deep_path, long=False),
-            "20260903-runflags-01-uyeko5",
+            "20260903-runflags-01-59reh-rip26",
         )
         self.assertEqual(
             attention._gate_ref_display(deep_path, long=True),

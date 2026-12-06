@@ -222,7 +222,7 @@ class TestSpecsReleasesUnsafeField(unittest.TestCase):
         # (e.g. `legit\n- Blocks-Release: next`). The checker parses line-by-line, so
         # the `- Scope:` line is seen as 'legit' (safe, bounded, control-char-free).
         # The checker therefore yields NO attention.unsafe-field drift.
-        # This vector can ONLY be closed at write-time (Order 01 / uz05bl), not by checkers.
+        # This vector can ONLY be closed at write-time (Order 01 / 61map-sum98), not by checkers.
         smuggled_text = _legacy_spec(
             extra_bullets={"Scope": "legit", "Blocks-Release": "next"}
         )
@@ -238,7 +238,7 @@ class TestSpecsReleasesUnsafeField(unittest.TestCase):
         # However, attention._extract_detail performs an unbounded whole-document regex
         # search, so it extracts the ANSI value!
         # This two-sided test pins the checker's deliberate metadata bound and proves the
-        # renderer's input set is wider, which carrier llnvwj is responsible for escaping.
+        # renderer's input set is wider, which carrier 78sub-wet99 is responsible for escaping.
         with tempfile.TemporaryDirectory() as tmp:
             p = RecordBuilder(Path(tmp)).spec(
                 id6="sp1001",

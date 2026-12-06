@@ -1,4 +1,4 @@
-"""Explicit, attested submission of an analytics bundle (runanalytics Order 09, ixis0c: E-06..E-08).
+"""Explicit, attested submission of an analytics bundle (runanalytics Order 09, 75yig-dek22: E-06..E-08).
 
 THIS MODULE'S EXPECTED ANSWER TODAY IS "UNAVAILABLE", AND THAT IS A COMPLETE IMPLEMENTATION RATHER
 THAN A STUB. The plan's endpoint contract requires an operator, a URL, a TLS posture, an
@@ -242,7 +242,7 @@ class Attestation:
     """An explicit, non-TTY consent record naming the tier and the destination.
 
     THIS IS NOT A TTY CONFIRMATION, AND THE DIFFERENCE IS A DECIDED QUESTION IN THIS REPOSITORY.
-    Spec ``20260815-52ajew-01-52ajew-honest-human-approval-attestation`` is ``Status: implemented`` and
+    Spec ``20260815-51guk-gox88-01-51guk-gox88-honest-human-approval-attestation`` is ``Status: implemented`` and
     replaced a ``sys.stdin.isatty()`` requirement plus a typed confirmation with ``--by-human``, an
     explicit attestation, on the reasoning that "an executing agent has no TTY, so it can NEVER
     record an approval, even one the human explicitly gave in chat", and that no surface should

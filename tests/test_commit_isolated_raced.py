@@ -1,6 +1,6 @@
 """Tests for retaining stranded compare-and-swap commits and accurate reporting.
 
-Pins for IPD a1ygjp (set: isoraced).
+Pins for IPD 24vey-yix33 (set: isoraced).
 """
 
 import subprocess

@@ -1,6 +1,6 @@
 """Outcome tests for m0001 step-3 rename map, citation plan, and scratch apply.
 
-IPD dky26u (E-01..E-04 / V-01..V-04). Spec 4sd62s Section 5.2 step 3, OQ-26,
+IPD 52job-sag15 (E-01..E-04 / V-01..V-04). Spec 45xew-rij49 Section 5.2 step 3, OQ-26,
 OQ-27, OQ-28, and AC-41 cases (2) and (3).
 """
 

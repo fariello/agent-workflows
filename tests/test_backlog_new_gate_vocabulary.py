@@ -1,4 +1,4 @@
-"""Outcome tests for typed gate-pair validation at creation in aw backlog new (IPD 7vs14y).
+"""Outcome tests for typed gate-pair validation at creation in aw backlog new (IPD 51tij-bos25).
 
 Pins the closed gate vocabulary and ref validation on aw backlog new --status blocked:
 (a) out-of-vocabulary kind refused (rc 2, stderr names --gate-kind, zero files)

@@ -12,15 +12,15 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Tests for cross-tree session refusal (r0iob3 E-03).
+"""Tests for cross-tree session refusal (55cav-ren87 E-03).
 
 Guards that:
 1. Operator --session is refused when carried into an isolated review sweep lane (Shape (c)).
 2. The refusal names both the operator's tree and the lane tree, and continues with a fresh session.
 3. The four turn shapes (a)-(d) behave as contracted:
    (a) execute non-isolated with --session -> honors operator session (continuity promise)
-   (b) execute isolated with --session -> fresh session (xd9sll mitigation)
-   (c) review in sweep lane with --session -> refused, fresh session (r0iob3 E-03)
+   (b) execute isolated with --session -> fresh session (87yak-hif96 mitigation)
+   (c) review in sweep lane with --session -> refused, fresh session (55cav-ren87 E-03)
    (d) review outside sweep lane with --session -> fresh session
 4. Decisive negative case: the sweep lane's own recorded session (REVIEW_SWEEP_SESSION_KEY)
    is preserved and passed into subsequent turns in that sweep lane.
@@ -77,7 +77,7 @@ class CrossTreeSessionRefusalTests(unittest.TestCase):
             options_b = {"session": op_session, "isolate_worktree": True}
             self.assertEqual("execute", item_b["action"])
             self.assertTrue(options_b["isolate_worktree"])
-            # For isolated execute, session is explicitly overridden to None (xd9sll)
+            # For isolated execute, session is explicitly overridden to None (87yak-hif96)
             # execute_item_core: if isolate: session_id = None
             raw_session_b = None
             self.assertIsNone(raw_session_b)
@@ -214,7 +214,7 @@ class CrossTreeSessionRefusalTests(unittest.TestCase):
             self.assertIn("Refused carrying operator session", fake_stderr.getvalue())
             # Refusal was recorded on item
             refusal = item.get("refusal") or {}
-            # IPD 7sc8fk (E-03): recorded refusal reasons are path-redacted at the writer so the
+            # IPD 63qew-jay86 (E-03): recorded refusal reasons are path-redacted at the writer so the
             # raw absolute sweep-lane path must NOT appear in the copied run summary surface;
             # the sweep lane is identified in redacted form, while the full absolute path remains
             # preserved in gitignored durable state (events.jsonl below).
@@ -237,7 +237,7 @@ class CrossTreeSessionRefusalTests(unittest.TestCase):
             self.assertEqual(str(sweep_lane), refusal_events[0].get("lane_tree"))
 
     def test_agy_run_turn_blocks_continue_on_isolated_worktree(self) -> None:
-        """agy_runipd.run_agy_turn must never emit --continue when work_dir is set (xd9sll parity)."""
+        """agy_runipd.run_agy_turn must never emit --continue when work_dir is set (87yak-hif96 parity)."""
         import subprocess as _subprocess
 
         from agent_workflows.runners import agy as agy_runipd

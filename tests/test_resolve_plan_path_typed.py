@@ -1,6 +1,6 @@
 """Behavioral tests for resolve_plan_path type-checking, exact id6 matching, and narrowed glob fallback.
 
-WHAT THIS FILE PROVES (IPD mxzogk):
+WHAT THIS FILE PROVES (IPD 13bos-des77):
 `runner_shared.resolve_plan_path` must return only a real IPD plan (exact `- Id:` match,
 or a configured path that is a plan by discover_plans' membership rule and detect_artifact_type == "plans",
 or a plans-tree file claiming the id6) and otherwise raise DriverError.
@@ -81,15 +81,17 @@ class ResolvePlanPathTypedTests(unittest.TestCase):
             specs_dir.mkdir(parents=True)
             spec_file = (
                 specs_dir
-                / "20260925-metastore-01-4sd62s-artifact-metadata-store.spec.md"
+                / "20260925-metastore-01-45xew-rij49-artifact-metadata-store.spec.md"
             )
             spec_file.write_text(
-                RecordBuilder().spec(id6="4sd62s", status="approved", text_only=True),
+                RecordBuilder().spec(
+                    id6="45xew-rij49", status="approved", text_only=True
+                ),
                 encoding="utf-8",
             )
             rel_path = str(spec_file.relative_to(repo))
             with self.assertRaises(runner_shared.DriverError) as cm:
-                runner_shared.resolve_plan_path(repo, rel_path, "4sd62s")
+                runner_shared.resolve_plan_path(repo, rel_path, "45xew-rij49")
             msg = str(cm.exception)
             self.assertIn("a specs", msg)
             self.assertIn("not an IPD plan", msg)

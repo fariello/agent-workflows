@@ -1,6 +1,6 @@
 """Architecture ablations and paired-comparison scheduler for the benchmark harness.
 
-awoptimize Order 13 (`9ihhzr`) E-02.
+awoptimize Order 13 (`94xef-joc65`) E-02.
 
 This module implements:
   1. The six required benchmark architecture configurations:

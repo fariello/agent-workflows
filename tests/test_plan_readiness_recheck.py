@@ -1,8 +1,8 @@
 """
-Restored for backlog q86fxm (findings b1mx2w) from 19313eed^.
+Restored for backlog 22xem-raq70 (findings 73zom-mat56) from 19313eed^.
 Source-slicing anti-fork tests, workflow markdown contract consistency tests, and
 the parameter signature pin were deliberately not restored as code-pinning / structure-only tests.
-Tests for rdyrecheck Order 01 (plan `qhy3i3`): the readiness RE-CHECK and the escalation return path.
+Tests for rdyrecheck Order 01 (plan `39vic-bis53`): the readiness RE-CHECK and the escalation return path.
 
 THE DEFECT UNDER TEST. A `- Readiness: no-go` records a MOMENT, not a condition. Nothing re-evaluated
 it when the cause it was set for was removed, and the refusal that reads the field has NO override by

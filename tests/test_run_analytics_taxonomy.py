@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""runanalytics Order 06 (`aflsz3`) E-01/E-02: the MULTI-LABEL taxonomy and its accounting.
+"""runanalytics Order 06 (`84sok-jay26`) E-01/E-02: the MULTI-LABEL taxonomy and its accounting.
 
 HERMETICITY, WHICH IS A STOP CONDITION IN THE PLAN RATHER THAN A PREFERENCE. Every fixture here is a
 literal constructed in this file. Nothing reads `.aw/records/runs/`: it is gitignored, absent from a
@@ -13,7 +13,7 @@ single-label taxonomy DISCARDS a real class in two of every five commands, so th
 LABEL SET rather than a winner, and `test_a_single_label_taxonomy_would_DISCARD_a_real_class` shows
 the loss concretely by simulating the rejected design.
 
-Restored for backlog aux1f6 and findings b1mx2w from source revision 19313eed^.
+Restored for backlog 95fad-vis76 and findings 73zom-mat56 from source revision 19313eed^.
 """
 
 from __future__ import annotations
@@ -216,7 +216,7 @@ class MultiLabelClassificationTests(unittest.TestCase):
 
 
 class AmbiguityAndCoverageTests(unittest.TestCase):
-    """E-02 and DECISION 03-aflsz3-D4: unclassified and ambiguous are DIFFERENT facts."""
+    """E-02 and DECISION 03-84sok-jay26-D4: unclassified and ambiguous are DIFFERENT facts."""
 
     def test_a_bare_python3_is_AMBIGUOUS_with_low_confidence_not_a_guess(self):
         """Measured 3807 segments. It runs both tests and ad-hoc analysis, so a class is a guess."""
@@ -364,7 +364,7 @@ class AccountingTests(unittest.TestCase):
         )
 
     def test_the_baseline_is_LABELED_as_a_snapshot_and_not_current(self):
-        """DECISION 03-aflsz3-D1: a labeled snapshot is auditable; a restated number is not."""
+        """DECISION 03-84sok-jay26-D1: a labeled snapshot is auditable; a restated number is not."""
 
         self.assertEqual(tax.CORPUS_BASELINE["provenance"], "review-time-snapshot")
         self.assertEqual(tax.CORPUS_BASELINE["measured_at"], "2026-09-08")

@@ -1,4 +1,4 @@
-"""Tests for the `aw releases` owner verb (IPD w0ln4q E-02..E-05).
+"""Tests for the `aw releases` owner verb (IPD 31sem-gud71 E-02..E-05).
 
 Covers:
   * E-02 / V-02 - the three command runners (`run_list`, `run_show`, `run_new`) in human, `--json`,

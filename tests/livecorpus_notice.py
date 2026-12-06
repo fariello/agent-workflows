@@ -19,7 +19,7 @@ THE DETECTOR'S FOUR BOUNDS:
 - BOUND READING-IS-NOT-A-DEFECT: This is why the note is worded as information and
   never as an accusation. Many tests touch the corpus incidentally (an `aw status`
   smoke test asserting only its output envelope) or read ONE named artifact
-  (`tests/test_runner_shared.py`'s check on spec `25kzda`). Neither shape can be
+  (`tests/test_runner_shared.py`'s check on spec `76hik-sih74`). Neither shape can be
   reddened by a third party's new artifact. The shape that CAN is the subset
   asserting over a SET enumerated at runtime, and separating those two mechanically
   would mean judging the assertion rather than the read, which is precisely what

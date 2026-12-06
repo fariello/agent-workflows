@@ -1,6 +1,6 @@
 """Outcome tests for bounding status_set identity readers to the metadata region.
 
-Covers IPD xvon5j (E-01, E-02, E-03):
+Covers IPD 80zic-med94 (E-01, E-02, E-03):
 - read_artifact_record reads declared identity, status, and setid only from
   the metadata region.
 - Invariant is DECLARED-OR-NOTHING: a body-quoted block must never win,

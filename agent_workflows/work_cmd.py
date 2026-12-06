@@ -1,7 +1,7 @@
 """Atomic workflow primitives: `aw work begin` / `aw test` / `aw commit` / `aw finish`
-(agentadhere Phase 2, IPD 8dto0g).
+(agentadhere Phase 2, IPD 36kuv-gah99).
 
-Findings bu9yij (sections 4.3, 7.4) concluded that reliable process adherence comes from replacing
+Findings 12res-cap84 (sections 4.3, 7.4) concluded that reliable process adherence comes from replacing
 a chain of remembered duties with a small number of ATOMIC actions that (a) validate BEFORE they
 mutate, (b) make the compliant path the EASY path, and (c) produce evidence AT the action boundary.
 This module supplies the four primitives, each calling the phase-1 shared policy engine
@@ -159,7 +159,7 @@ def _recover_commit_flags(raw: List[str]) -> Tuple[Optional[str], bool, List[str
     ``--no-commit`` and that :func:`_split_remainder` performs for ``--dir``.
 
     ``--no-plan`` is recovered in the same scan because argparse cannot see it either once it lands
-    after the selector: ``aw commit y9vpvv --no-plan -- a.py`` leaves the flag INSIDE the
+    after the selector: ``aw commit 52qoz-biz65 --no-plan -- a.py`` leaves the flag INSIDE the
     remainder, so a parser-level ``store_true`` would read False and the flag would be IGNORED
     rather than refused. Recovering it is what lets :func:`run_commit` refuse the contradiction.
 
@@ -297,7 +297,7 @@ def _plan_status(text: str) -> Optional[str]:
 def _warn_if_begin_skipped(
     verb: str, repo_root: Path, plan_path: Path, text: str, *, state=None
 ) -> None:
-    """legacyfin `18kg7o` E-06: warn, at the moment it can still be fixed, that `begin` was skipped.
+    """legacyfin `60vux-heg35` E-06: warn, at the moment it can still be fixed, that `begin` was skipped.
 
     Fires only for an APPROVED plan that has an Id, has no begin receipt, and is NOT legacy for the
     `ipd_begin_receipt` cutover (a legacy plan finalizes on a git-derived baseline, so nagging there
@@ -368,7 +368,7 @@ def _plan_scope_paths(text: str, *, state=None) -> Tuple[List[str], bool]:
 
 
 def _work_dir(repo_root: Path, plan_id: str) -> Path:
-    """Return the work directory for plan_id, routed via control_state_dir (IPD qk0ew6 E-06)."""
+    """Return the work directory for plan_id, routed via control_state_dir (IPD 62ses-suh21 E-06)."""
     from agent_workflows import ipd_lifecycle as _life
 
     return _life.control_state_dir(repo_root, "work", plan_id)
@@ -408,12 +408,12 @@ def _validate_plan_via_engine(
         rules stamped ``error`` by ``_DEFAULT_RULESPEC``, empty or unrecognized severity strings;
         fails closed on error-severity findings).
 
-    NOTE ON STAGED SEVERITY AND THE TWO-CONTRACTS DISTINCTION (IPD s7cu7n):
+    NOTE ON STAGED SEVERITY AND THE TWO-CONTRACTS DISTINCTION (IPD 73qiz-wuy53):
     `warning` here means "not blocking at THIS lifecycle gate" (`aw commit` / `aw work begin`). It
     is NOT a claim about the `aw check` exit code: `artifact_core.drift_exit_code` exempts only
     `info`, so a `warning` still fails CI and pre-commit checks. Furthermore, two `warning` rules
     reaching this gate (`check.ipd-priority-required` and `check.ipd-work-kind-required`) are
-    deliberately staged toward `error` (precedent: `lkexaw` E-04 records that their end state is
+    deliberately staged toward `error` (precedent: `17mox-xoc89` E-04 records that their end state is
     `error` once the pending corpus is free of sentinels). Once promoted to `error`, those rules
     will block here again by design; `warning` is not a permanent exemption.
     """
@@ -439,7 +439,7 @@ def _validate_plan_via_engine(
         # permissible. The execution-wide comparison belongs to finalize where
         # --scope-reason answers it, per the catalog's I-01/I-05 split. The drift finding
         # is still printed at commit time so the agent is warned early.
-        # One thing this does not fix: s9z85a carries finalize's silent excuse for an
+        # One thing this does not fix: 76zec-hek51 carries finalize's silent excuse for an
         # untrailered solo out-of-scope commit.
         if enriched.rule == _ce._SCOPE_DRIFT_RULE:
             advisory.append(enriched)
@@ -538,7 +538,7 @@ def _open_work_session(
 
     Only at a terminal (``term.is_interactive``, which honors ``--no-interactive``,
     ``AW_NONINTERACTIVE`` and ``CI``) and only without ``--no-session``. Otherwise print the exact
-    command, so nothing is left to work out by hand. Backlog ``rfofos``; DECISIONS D176.
+    command, so nothing is left to work out by hand. Backlog ``70xod-wod58``; DECISIONS D176.
     """
 
     from agent_workflows import attended_session as att
@@ -848,11 +848,11 @@ def _in_scope(path: str, scope_paths: List[str], plan_rel: str) -> bool:
 def _trailers_from_args(args: argparse.Namespace) -> List[str]:
     """Resolve optional run-ownership trailers from ``args``, defaulting to env or NONE.
 
-    Threading only (IPD m73aet E-03): NO new CLI flag is added, because the values come from a live
+    Threading only (IPD 38huh-fuv41 E-03): NO new CLI flag is added, because the values come from a live
     run and never from a human - a public flag for a value no human can correctly supply is a contract
     taken on for nothing. That reasoning is unchanged and still holds.
 
-    AGENT COMMITS INSIDE A RUN (IPD a6xbso). For agent commits made inside an ``aw oc run`` or
+    AGENT COMMITS INSIDE A RUN (IPD 15goj-neb82). For agent commits made inside an ``aw oc run`` or
     ``aw agy run`` turn, the runner exports the live run id and item id6 into the agent turn's
     environment (``AW_RUN_ID`` and ``AW_ITEM_ID6``). When the caller namespace supplies neither
     explicit trailers nor explicit ids, this function falls back to reading and validating those
@@ -905,7 +905,7 @@ def _trailers_from_args(args: argparse.Namespace) -> List[str]:
 
 
 def _runner_from_args(args: argparse.Namespace) -> str:
-    """Resolve the ``AW-Runner`` label for ``aw commit`` (IPD yr3d4o E-03, E-04).
+    """Resolve the ``AW-Runner`` label for ``aw commit`` (IPD 64var-nep99 E-03, E-04).
 
     Reads ``args.runner`` when supplied programmatically, else ``AW_RUNNER`` from the environment
     (exported into agent turns by ``aw oc run`` and ``aw agy run``), validated against
@@ -930,7 +930,7 @@ def _runner_from_args(args: argparse.Namespace) -> str:
 
 
 def _default_commit_message(plan_text: str, plan_rel: str, *, state=None) -> str:
-    """Derive the default commit message for ``aw commit <plan>`` (backlog qivywd, IPD isgno7).
+    """Derive the default commit message for ``aw commit <plan>`` (backlog 28bem-zah18, IPD 78hab-pox30).
 
     Derives:
       1. ``work({id6}): {title}`` when both id6 and title exist.
@@ -1341,7 +1341,7 @@ def run_finish(args: argparse.Namespace) -> int:
     from agent_workflows import status_set as _status_set
     from agent_workflows.term import Term
 
-    # setterguard `4bc1nd` E-03: `yes=True` IS REQUIRED HERE AND IS CORRECT ON THE MERITS.
+    # setterguard `59maw-rop82` E-03: `yes=True` IS REQUIRED HERE AND IS CORRECT ON THE MERITS.
     # `run_set_command` now refuses an unconfirmed mutation from EVERY caller, not only from one that
     # passed `--agent`/`--json`, so a hand-built Namespace carrying no `yes` attribute makes
     # `getattr(args, "yes", False)` False and this delegation return exit 2 having written nothing.

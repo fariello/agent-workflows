@@ -1,4 +1,4 @@
-"""Tests for two-way Telegram notification channel (spec 6kwd2e R10.5, R10.6, R10.8a, qrup8m).
+"""Tests for two-way Telegram notification channel (spec 21bis-mex58 R10.5, R10.6, R10.8a, 48jup-fez64).
 
 Guards that:
 1. Token is never leaked in errors, tracebacks, or health summaries.

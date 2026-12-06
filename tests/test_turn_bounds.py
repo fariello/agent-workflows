@@ -1,4 +1,4 @@
-"""Behavioral turn-bound coverage for spec 7ckptx A10, A10b, and A10d.
+"""Behavioral turn-bound coverage for spec 50wuq-buw14 A10, A10b, and A10d.
 
 Tests in this file exercise observable outcomes and runtime behaviors: real
 subprocess execution, signal termination, timeout arithmetic, launcher arming,
@@ -42,7 +42,7 @@ def test_real_child_max_turn_bound_kills_process(tmp_path: Path) -> None:
     proc = subprocess.Popen(
         [sys.executable, "-c", "import time\nwhile True: time.sleep(0.05)"]
     )
-    item: dict[str, Any] = {"id6": "f15tne", "position": 1, "setid": "f15tne"}
+    item: dict[str, Any] = {"id6": "96rag-qus31", "position": 1, "setid": "96rag-qus31"}
     reaper = lane_containment.bound_expiry_reaper(proc, tmp_path, item)
     bound_seconds = 0.3
     watch = lane_containment.TurnBoundWatch(
@@ -109,7 +109,7 @@ def test_reset_asymmetry_max_turn_survives_progress(tmp_path: Path) -> None:
     drain_thread = threading.Thread(target=drain_stdout, daemon=True)
     drain_thread.start()
 
-    item: dict[str, Any] = {"id6": "f15tne", "position": 1, "setid": "f15tne"}
+    item: dict[str, Any] = {"id6": "96rag-qus31", "position": 1, "setid": "96rag-qus31"}
     reaper = lane_containment.bound_expiry_reaper(proc, tmp_path, item)
     bound_seconds = 0.3
     watch = lane_containment.TurnBoundWatch(
@@ -248,7 +248,7 @@ def _setup_launcher_run_dir(
 def test_launcher_uniform_arming_opencode(tmp_path: Path) -> None:
     """E-04: oc launcher arms TurnBoundWatch uniformly for isolated and non-isolated turns.
 
-    Per OQ-01 and backlog cfgj8s, policy contrast is omitted to maintain hermeticity
+    Per OQ-01 and backlog 12sor-vah15, policy contrast is omitted to maintain hermeticity
     across ambient execution environments, asserting solely the uniform bound arming
     demanded by A10b.
     """
@@ -458,7 +458,7 @@ def test_antigravity_overlap_and_attribution(tmp_path: Path) -> None:
     proc = subprocess.Popen(
         [sys.executable, "-c", "import time\nwhile True: time.sleep(0.05)"]
     )
-    item: dict[str, Any] = {"id6": "f15tne", "position": 1, "setid": "f15tne"}
+    item: dict[str, Any] = {"id6": "96rag-qus31", "position": 1, "setid": "96rag-qus31"}
     reaper = lane_containment.bound_expiry_reaper(proc, tmp_path, item)
     watch = lane_containment.TurnBoundWatch(
         reap=reaper,
@@ -482,7 +482,7 @@ def test_max_turn_is_the_only_turn_bound(tmp_path: Path) -> None:
     proc = subprocess.Popen(
         [sys.executable, "-c", "import time\nwhile True: time.sleep(0.05)"]
     )
-    item: dict[str, Any] = {"id6": "f15tne", "position": 1, "setid": "f15tne"}
+    item: dict[str, Any] = {"id6": "96rag-qus31", "position": 1, "setid": "96rag-qus31"}
     reaper = lane_containment.bound_expiry_reaper(proc, tmp_path, item)
     watch_max_only = lane_containment.TurnBoundWatch(
         reap=reaper,

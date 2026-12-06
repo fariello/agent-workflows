@@ -1,8 +1,8 @@
-"""Tests for the plan-review feasibility rule (IPD 7nghg8, set oqproof).
+"""Tests for the plan-review feasibility rule (IPD 56jem-peb45, set oqproof).
 
 Exemption from source-text-pin prohibition:
 This test is explicitly outside the source-text-pin prohibition, verified at review
-(PR-004) rather than assumed, because the concurrent plan 96xtmi (srcguard-01) is
+(PR-004) rather than assumed, because the concurrent plan 46woz-kip83 (srcguard-01) is
 deleting text-pinning tests under the maintainer's 2026-09-26 ruling and a new one
 would be born condemned. That plan's own Scope excludes "tests that read
 NON-production files (specs, workflow bodies, READMEs, the test module's own file)
@@ -43,7 +43,7 @@ PLAN_REVIEW_LONG_FILE = (
 SPEC_REVIEW_FILE = WORKFLOWS_DIR / "spec-review" / "spec-review.md"
 REVIEW_RUBRIC_FILE = WORKFLOWS_DIR / "plan-review-long" / "review-rubric.md"
 
-# Anchor phrases for the canonical no-error-added proof shape (IPD k6t24p, set findtier):
+# Anchor phrases for the canonical no-error-added proof shape (IPD 79fud-weq66, set findtier):
 # 1. Gate-consequence measurement function
 # 2. Rule spec severity assertion symbol
 # 3. Naming the exit-0 demand unsatisfiable
@@ -159,7 +159,7 @@ class TestPlanReviewFeasibilityRule(unittest.TestCase):
         Exemption from source-text-pin prohibition (GUIDING_PRINCIPLES P16):
         This test is explicitly within P16's narrow exception ('only where the text or file
         itself is the artifact under test') because the workflow bodies (r2-executability.md and
-        review-rubric.md) are the exact artifacts under change by IPD k6t24p. The test reads
+        review-rubric.md) are the exact artifacts under change by IPD 79fud-weq66. The test reads
         no code under agent_workflows/*.
         """
         # 1. Step-file rubric: check section G (Plan executability) in r2-executability.md

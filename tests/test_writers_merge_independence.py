@@ -1,4 +1,4 @@
-"""Log-format merge-independence tests for moved metadata writers (spec `4sd62s` AC-3, IPD `b4y4ee`).
+"""Log-format merge-independence tests for moved metadata writers (spec `45xew-rij49` AC-3, IPD `84jom-mef45`).
 
 Drives the real CLI writers in isolated `tmp_path` git repositories across two branches:
 Different-record edits (`aw backlog note` + `aw describe` on branch A; `aw specs note` +
@@ -6,7 +6,7 @@ Different-record edits (`aw backlog note` + `aw describe` on branch A; `aw specs
 `artifact_meta.read` on all three records reflects both branches' changes.
 
 Phase-B same-record inline `## Workflow history` conflict pin (`test_same_record_history_prepends_conflict_in_phase_b`)
-was retired at cutover under spec `4sd62s` Section 4.7 and AC-3.
+was retired at cutover under spec `45xew-rij49` Section 4.7 and AC-3.
 """
 
 from __future__ import annotations

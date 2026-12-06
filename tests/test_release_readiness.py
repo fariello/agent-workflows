@@ -1,6 +1,6 @@
 """Behavioral tests guarding release-readiness gates, aggregation, and invariants.
 
-Restores test coverage for agent_workflows.release_readiness (dyiasf / 3rmvik).
+Restores test coverage for agent_workflows.release_readiness (50yat-qax25 / 90yuq-nac60).
 All tests drive the code and assert observable outcomes over synthetic fixtures.
 No source-reading, code-structure pins, or coupling to the live repository corpus.
 """

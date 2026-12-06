@@ -2,7 +2,7 @@
 
 Tests run_evidence.get_git_head, run_evidence._porcelain_paths, and
 run_evidence.dirty_within against throwaway git repositories.
-Created under backlog i2g20d, IPD s461lz.
+Created under backlog 19bex-baz31, IPD 65qox-rej49.
 """
 
 from __future__ import annotations

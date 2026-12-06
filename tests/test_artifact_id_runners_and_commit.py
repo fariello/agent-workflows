@@ -1,6 +1,6 @@
 """Behavioral core tests for dual-format artifact ID support in runner core, commit identity, and completion.
 
-Covers spec ``2aqq1c`` R1, R4.1, R4.2, R4.3, R5.1-R5.3, AC-1, AC-2, and AC-3 across:
+Covers spec ``76yeh-wib20`` R1, R4.1, R4.2, R4.3, R5.1-R5.3, AC-1, AC-2, and AC-3 across:
 - ``agent_workflows.runner_shared`` (E-01: ``ID6_RE`` and host re-exports, ``validate_manifest``,
   ``_read_state_for_path``, ``_plan_record_from_state``, ``validate_questions``,
   ``_highlight_known_id6_contexts``, ``_open_backlog_id6_from_path``, ``_extract_carrier_id6s``,
@@ -261,7 +261,7 @@ class TestE01RunnerSharedDualFormat:
             "question_id": "q-scope",
             "text": "Should this runner accept dual-format IDs?",
             "gates_verdict": True,
-            "evidence": ["spec 2aqq1c AC-1"],
+            "evidence": ["spec 76yeh-wib20 AC-1"],
         }
         v_id10 = runner_shared.validate_questions(
             {"questions": [dict(base_q, artifact_id6=ID10_PRIMARY)]},

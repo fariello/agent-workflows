@@ -1,4 +1,4 @@
-"""Tree-keyed full-suite runner and result cache (`aw suite`, IPD `0o0wt2`).
+"""Tree-keyed full-suite runner and result cache (`aw suite`, IPD `31pef-puk64`).
 
 Provides:
 - `suite_key(checkout, argv)` (E-02): deterministic SHA-256 key over the working-tree git tree
@@ -224,7 +224,7 @@ class SuiteKey:
 
 @dataclass(frozen=True)
 class SlotOutcome:
-    """Outcome of attempting to acquire a machine-wide test-suite slot (IPD xvm6no)."""
+    """Outcome of attempting to acquire a machine-wide test-suite slot (IPD 53sag-mew62)."""
 
     slot_acquired: bool = False
     waited_seconds: float = 0.0
@@ -1193,7 +1193,7 @@ def build_suite_child_env(
     base["_AW_SUITE_CALLER_ADDOPTS"] = existing
     base["PYTEST_ADDOPTS"] = f"{existing} -n {workers}".strip()
     base[AW_SUITE_SLOT_HELD_ENV] = "1"
-    # backlog ytz6z4: a GATE asks "is this tree correct?", and the conftest core-tier WALL-TIME budget
+    # backlog 46yuz-xit14: a GATE asks "is this tree correct?", and the conftest core-tier WALL-TIME budget
     # answers a different, load-dependent question. Enforced here it turned an all-green suite (745
     # passed, zero failures) into exit 1 whenever peer drivers loaded the host, and the runner refused
     # integration of correct work with no failing test to fix. Demote it to a warning for every

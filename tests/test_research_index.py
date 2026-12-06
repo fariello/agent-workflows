@@ -2,8 +2,8 @@
 
 Stdlib unittest, throwaway dirs. Verifies scan completeness, find filters, and check_drift across
 the drift classes including dangling citations (via the Order 04 detector), with no finding for a
-stale or missing INDEX file (plan 6qh68x). No INDEX file is written: the SQLite metadata cache
-replaced them (spec 4sd62s 4.5).
+stale or missing INDEX file (plan 33wof-bop69). No INDEX file is written: the SQLite metadata cache
+replaced them (spec 45xew-rij49 4.5).
 """
 
 from __future__ import annotations
@@ -130,7 +130,7 @@ class IndexBuildTests(unittest.TestCase):
         )
 
     def test_json_contains_every_doc(self):
-        # Retargeted from INDEX.json to the scan entries `aw find research` reads (plan s6k01k):
+        # Retargeted from INDEX.json to the scan entries `aw find research` reads (plan 62yig-vex62):
         # every doc, archive included, carries its status.
         entries, drift = I._scan_docs(self.rroot)
         self.assertEqual(drift, [])
@@ -215,7 +215,7 @@ class CheckDriftTests(unittest.TestCase):
         )
 
     def test_stale_index_file_is_not_drift(self):
-        # Plan 6qh68x (spec 4sd62s 4.5): the INDEX-file drift rules are deleted with the INDEX files.
+        # Plan 33wof-bop69 (spec 45xew-rij49 4.5): the INDEX-file drift rules are deleted with the INDEX files.
         # A leftover manifest with arbitrary bytes is no longer a finding at all.
         (self.rroot / "INDEX.json").write_text("[]\n", encoding="utf-8")
         (self.rroot / "INDEX.md").write_text("stale", encoding="utf-8")
@@ -226,7 +226,7 @@ class CheckDriftTests(unittest.TestCase):
     def test_missing_index_file_is_not_drift(self):
         """A never-generated manifest is the normal state of a fresh clone or worktree.
 
-        Plan 6qh68x (spec 4sd62s 4.5), the research twin of the plans assertion: the SQLite
+        Plan 33wof-bop69 (spec 45xew-rij49 4.5), the research twin of the plans assertion: the SQLite
         metadata cache replaced the INDEX files, so an absent manifest produces no finding and does
         not fail the gate.
         """
@@ -258,7 +258,7 @@ class CheckDriftTests(unittest.TestCase):
 
 
 class UnrunDerivationTests(unittest.TestCase):
-    """IPD m383qb E-01: structural unrun/RUN derivation over the manifest."""
+    """IPD 50nec-bun25 E-01: structural unrun/RUN derivation over the manifest."""
 
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
@@ -322,7 +322,7 @@ class UnrunDerivationTests(unittest.TestCase):
 
 
 class StaleStateDriftTests(unittest.TestCase):
-    """IPD m383qb E-02: --check flags stale hot state (RUN set OR cited-by-executed)."""
+    """IPD 50nec-bun25 E-02: --check flags stale hot state (RUN set OR cited-by-executed)."""
 
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
@@ -465,7 +465,7 @@ class StaleStateDriftTests(unittest.TestCase):
 
 
 class ConsumedByIndexTests(unittest.TestCase):
-    """IPD xjrdjp E-02: the scan entry carries consumed-by (retargeted from INDEX.json, s6k01k)."""
+    """IPD 14saq-zuf57 E-02: the scan entry carries consumed-by (retargeted from INDEX.json, 62yig-vex62)."""
 
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
@@ -488,7 +488,7 @@ class ConsumedByIndexTests(unittest.TestCase):
 
 
 class ConsumedByValidationTests(unittest.TestCase):
-    """IPD xjrdjp E-03: --check flags dangling consumed-by + adopted-without-consumer."""
+    """IPD 14saq-zuf57 E-03: --check flags dangling consumed-by + adopted-without-consumer."""
 
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
@@ -589,7 +589,7 @@ class ConsumedByValidationTests(unittest.TestCase):
 
 
 class PendingQueryTests(unittest.TestCase):
-    """IPD h40usm E-01: aw research pending lists exactly the unrun prompts."""
+    """IPD 80tig-rad41 E-01: aw research pending lists exactly the unrun prompts."""
 
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
@@ -893,7 +893,7 @@ class PositionFilterTests(unittest.TestCase):
 
 
 class RepeatedFrontmatterKeyTests(unittest.TestCase):
-    """Behavioral tests for research.frontmatter-key-repeated (Set jnpl08 / IPD 7d4bgs E-04)."""
+    """Behavioral tests for research.frontmatter-key-repeated (Set 10buq-qoz45 / IPD 73wat-zaz36 E-04)."""
 
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
@@ -1106,7 +1106,7 @@ class RepeatedFrontmatterKeyTests(unittest.TestCase):
 
 
 class StatusTierMismatchTests(unittest.TestCase):
-    """Set zdsf35 / IPD ucwlwt E-04: status-versus-tier drift rule tests."""
+    """Set 68muj-xix73 / IPD 16yad-pih35 E-04: status-versus-tier drift rule tests."""
 
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
@@ -1208,7 +1208,7 @@ class StatusTierMismatchTests(unittest.TestCase):
     def test_manifest_regeneration_not_blocked_by_tier_mismatch(self):
         # V-02: emission is in check_drift ONLY, so _scan_docs drift is clean and the
         # tier-mismatched doc stays in the scan `aw find research` reads (retargeted from the
-        # INDEX files, plan s6k01k).
+        # INDEX files, plan 62yig-vex62).
         self._write_doc(id6="stm010", status="reference", tier="root")
         entries, scan_drift = I._scan_docs(self.rroot)
         self.assertEqual(scan_drift, [])

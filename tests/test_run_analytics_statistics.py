@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""runanalytics Order 06 (`aflsz3`) E-03..E-08: time, analyses, refusals, pricing, statistics.
+"""runanalytics Order 06 (`84sok-jay26`) E-03..E-08: time, analyses, refusals, pricing, statistics.
 
 HERMETICITY. Every fixture is a literal built in this file; nothing reads `.aw/records/runs/`. See the
 header of `test_run_analytics_taxonomy.py` for the full reasoning and the plan's stop condition.
@@ -83,7 +83,7 @@ class QuantileAndDescribeTests(unittest.TestCase):
 
 
 class MetricValueReuseTests(unittest.TestCase):
-    """E-08 and DECISION 03-aflsz3-D3: the SHIPPED vocabulary is reused, not copied."""
+    """E-08 and DECISION 03-84sok-jay26-D3: the SHIPPED vocabulary is reused, not copied."""
 
     def test_metric_value_vocabulary_and_wilson_interval(self):
         metrics = st.describe("cost", [1.0, 2.0, 3.0], unit="USD").as_metric_values()
@@ -325,11 +325,13 @@ class VerifierPhaseTests(unittest.TestCase):
     """E-06: the verifier phase is DERIVED from a filename and must be labeled derived."""
 
     def test_verifier_phase_parsing_from_filenames(self):
-        phase, derived = st.verifier_phase_of_log("03-aflsz3-attempt-1-verify.jsonl")
+        phase, derived = st.verifier_phase_of_log(
+            "03-84sok-jay26-attempt-1-verify.jsonl"
+        )
         self.assertEqual(phase, "verify")
         self.assertTrue(derived)
 
-        phase2, derived2 = st.verifier_phase_of_log("03-aflsz3-attempt-1.jsonl")
+        phase2, derived2 = st.verifier_phase_of_log("03-84sok-jay26-attempt-1.jsonl")
         self.assertEqual(phase2, "execute")
         self.assertTrue(derived2)
 

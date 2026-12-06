@@ -1,6 +1,6 @@
 """Tests for host capability descriptor freeze and concurrent-safe launch interception.
 
-bqtgmo (hostcapgate Order 01, spec 25kzda 5.2):
+38zuk-kep21 (hostcapgate Order 01, spec 76hik-sih74 5.2):
 - Property (a): ordinary launches on a concurrent thread succeed during detect_host_capabilities.
 - Property (b): one run initialization freezes exactly one descriptor snapshot into durable state.
 - Property (c): dispatching multiple items performs no further probe, default-profile
@@ -27,7 +27,7 @@ from agent_workflows.runners import oc as oc_runipd
 
 
 class HostCapGateDescriptorFreezeTests(unittest.TestCase):
-    """Falsifiable behavior tests for the host capability descriptor freeze (bqtgmo)."""
+    """Falsifiable behavior tests for the host capability descriptor freeze (38zuk-kep21)."""
 
     @classmethod
     def setUpClass(cls) -> None:

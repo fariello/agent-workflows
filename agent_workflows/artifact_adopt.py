@@ -100,7 +100,7 @@ def resolve_inbox_dir(repo_root: Path) -> Tuple[Path, str]:
 # --------------------------------------------------------------------------------------
 
 # The YAML dialect (`---` fenced, `id: <id6>`), used by RESEARCH per spec
-# `20260730-oho30q-01-oho30q-agents-artifact-organization` section 5.8 and emitted by
+# `20260730-30dir-bok93-01-30dir-bok93-agents-artifact-organization` section 5.8 and emitted by
 # `research_cmd.build_frontmatter`. This is the dialect the likeliest destination actually uses, so
 # a guard written against the bullet form alone would miss the case it meets first.
 _YAML_ID_RE = re.compile(
@@ -268,7 +268,7 @@ def repository_id6s(repo_root: Path) -> Set[str]:
        (D-3: plans, specs, backlog, releases, research, prompts, walkthroughs, roadmaps;
        skipping synthetic ``id_derived`` rows for id-less legacy files);
     2. every filename IDENTITY-SLOT id6 (the invariant ``check.id6-identity-slot`` polices);
-    3. conservative body-quoted declarations in research reports (pinned by ``ztx39t`` so
+    3. conservative body-quoted declarations in research reports (pinned by ``27bez-jux23`` so
        minting never selects an id6 quoted inside an adopted research document).
 
     The id6 invariant is repository-WIDE and fail-closed, so a tree-scoped set (which is what
@@ -620,7 +620,7 @@ def suggest_metadata(
     s_set = set_id
     if s_set is None:
         # A singleton whose set-id is a letter-first mnemonic derived from the slug, matching
-        # `aw research new`'s omitted-set behavior (spec `2aqq1c` R2.4).
+        # `aw research new`'s omitted-set behavior (spec `76yeh-wib20` R2.4).
         from agent_workflows import artifact_naming as _naming
 
         s_set = _naming.derive_mnemonic_set_id(s_slug, default="research")
@@ -779,7 +779,7 @@ def render_provenance_note(
     OQ-02 RESOLVED as route (c), PROVENANCE OUTSIDE THE FRONT MATTER, deliberately and with the cost
     stated. Route (a), adding a `source:`/`adopted-from:` facet, is the only route that yields
     MACHINE-READABLE provenance, but section 5.8 of spec
-    ``20260730-oho30q-01-oho30q-agents-artifact-organization`` is titled "the source of truth" for the
+    ``20260730-30dir-bok93-01-30dir-bok93-agents-artifact-organization`` is titled "the source of truth" for the
     frontmatter schema and that spec is `implemented`, so route (a) is a spec AMENDMENT that must be
     declared in the plan's ``Scope-Paths`` before execution. This plan did not declare it, and the
     repository's own rule is that a plan which amends a spec must declare it, so taking route (a)
@@ -1079,7 +1079,7 @@ def apply_adoption(
        succeeded.
 
     ``refresh_index`` is injectable ONLY so a test can prove step 2's rollback. There is no default:
-    the metadata cache replaces the generated INDEX files (spec ``4sd62s`` 4.5), so an adoption
+    the metadata cache replaces the generated INDEX files (spec ``45xew-rij49`` 4.5), so an adoption
     regenerates no manifest and step 2 is skipped when nothing is injected.
     """
 

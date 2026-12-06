@@ -1,6 +1,6 @@
 """A lifecycle commit refused by a CONCURRENT WRITER must say so, not blame the plan.
 
-Measured 2026-09-06 in run `run-20260906T222302Z-2985274`. Orchestrator `84j8d7` was fully
+Measured 2026-09-06 in run `run-20260906T222302Z-2985274`. Orchestrator `37sah-piw87` was fully
 eligible to retire (all three children `executed` on disk), the transition ran, and its lifecycle
 commit was rejected by `pre-commit`::
 
@@ -24,7 +24,7 @@ moment".
 
 These tests pin the diagnosis, including its refusals to over-claim.
 
-Restored under backlog nzc6dm, plan qx3ppg, findings wo21z5, from revision 19313eed^.
+Restored under backlog 13rin-juz78, plan 46juv-bop66, findings 30kar-dus97, from revision 19313eed^.
 """
 
 from __future__ import annotations

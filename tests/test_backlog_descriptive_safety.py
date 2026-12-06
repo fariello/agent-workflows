@@ -82,7 +82,7 @@ def _call_note(repo: Path, path: Path, message: str, **kw):
 
 
 class BacklogDescriptiveSafetyTests(unittest.TestCase):
-    """Test suite for backlog descriptive safety and refusal helpers (IPD dtg7dz)."""
+    """Test suite for backlog descriptive safety and refusal helpers (IPD 68gev-woh89)."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

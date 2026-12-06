@@ -1,4 +1,4 @@
-"""Outcome tests for clean-target project recognition (IPD fnnwj3).
+"""Outcome tests for clean-target project recognition (IPD 35hob-zes19).
 
 Validates that:
 (a) checkout_main_root correctly resolves main checkout roots and linked worktrees,
@@ -199,7 +199,7 @@ class TestCleanTargetRecognition(unittest.TestCase):
         subprocess.run(
             ["git", "-C", str(path), "add", "README.md"], check=True, env=self.env
         )
-        # A clean-target install is zero-delta (3m8aix), so the re-staged index
+        # A clean-target install is zero-delta (63dij-pay47), so the re-staged index
         # usually equals HEAD; only commit when residue was actually staged.
         staged = subprocess.run(
             ["git", "-C", str(path), "diff", "--cached", "--quiet"],

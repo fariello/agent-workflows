@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The ONE shared clean-shutdown routine for the IPD runners (runstop Phase 0, plan `2ouj70`).
+"""The ONE shared clean-shutdown routine for the IPD runners (runstop Phase 0, plan `70pef-tuz48`).
 
-Spec `c4gd2h` requires that EVERY stop level, and crash recovery, converge on a single
+Spec `62zek-fof27` requires that EVERY stop level, and crash recovery, converge on a single
 unconditional cleanup. This module owns that routine so no per-level cleanup can drift
 (spec R5). The requirement ids it satisfies:
 
@@ -20,7 +20,7 @@ unconditional cleanup. This module owns that routine so no per-level cleanup can
   per-invariant outcome that the caller reports verbatim.
 
 Scope note (runstop Phase 0): this module adds NO stop level, flag, poll, signal handler, or CLI
-verb. Phases 1-5 (`gq6m2u`, `1qxuke`, `foi1b3`, `m0z0ti`, `71vjbn`) own those and call in here.
+verb. Phases 1-5 (`82say-nef23`, `35rur-kez78`, `37ker-yiy32`, `77jas-ceg78`, `13tig-nuq61`) own those and call in here.
 
 MEASURED CORRECTION carried from the plan's Findings, so a reader does not over-claim R2: a
 leftover ``driver.lock`` holding a dead PID is a COSMETIC/diagnostic residue, NOT a liveness
@@ -76,7 +76,7 @@ KNOWN_ITEM_STATUSES = frozenset(
         "not-attempted",
         "integration-blocked",
         "merge-conflict",
-        # post-rename spellings (`l2mzxn`); both accepted so a pre-rename run still reads as known
+        # post-rename spellings (`22yeh-vuq95`); both accepted so a pre-rename run still reads as known
         "merge-needs-human",
         "merge-refused",
         "fail-gate",
@@ -87,13 +87,13 @@ KNOWN_ITEM_STATUSES = frozenset(
         "fail-merge",
         "not-run",
         "failed",
-        "already-landed",  # mergeskip (8k0z40): lane work already landed on HEAD
+        "already-landed",  # mergeskip (80yij-rot41): lane work already landed on HEAD
         "retired",  # the turn retired its plan in-lane (runner_shared.RETIRED_STATUS)
         # in-flight / recoverable
         "queued",
         "running",
         "interrupted",
-        # integpath-03 (`51vw4y`): a lane whose integration was REFUSED on transient dirty-path
+        # integpath-03 (`23cok-mih99`): a lane whose integration was REFUSED on transient dirty-path
         # overlap and is awaiting a re-attempt. Listed under in-flight, NOT terminal, which is the
         # whole point of the status: the item is not done, and R3's coherence check must recognize it
         # or a run holding one would read as "an undefined state" and refuse its own resume.
@@ -271,8 +271,8 @@ class RunLockHandle:
 
     This is deliberately a HANDLE plus a release step, not a lock abstraction: acquisition stays
     in each driver's ``run_lock``, and the cross-platform lock ALREADY EXISTS at
-    ``agent_workflows/platform_lock.py``, shipped under IPD `y6mfgo` (which SUPERSEDES the
-    ``platform_lock`` portion of the since-retired `2c122z`). So acquire through that module and do
+    ``agent_workflows/platform_lock.py``, shipped under IPD `22pik-raj19` (which SUPERSEDES the
+    ``platform_lock`` portion of the since-retired `86juy-git27`). So acquire through that module and do
     NOT hand-roll a second lock here (orchestrator CID-5).
     """
 
@@ -329,7 +329,7 @@ class RunLockHandle:
                 self.unlinked = False
         # Best-effort unlock of the descriptor this handle was given. The driver's `run_lock` also
         # releases its own `platform_lock` handle afterwards, and both are idempotent, so a caller
-        # that goes through `clean_shutdown` is not double-released (IPD `y6mfgo`).
+        # that goes through `clean_shutdown` is not double-released (IPD `22pik-raj19`).
         platform_lock.release_raw(self.handle)
         with contextlib.suppress(Exception):
             self.handle.close()
@@ -350,7 +350,7 @@ def lock_is_free(lock_path: Path) -> bool | None:
     package and which deliberately does NOT go through ``filelock``: ``filelock`` opens with
     ``O_CREAT | O_TRUNC``, so probing through it would create a lock file that was just removed
     and would blank the live holder's ``pid=`` record even when the probe correctly fails
-    (measured; IPD `y6mfgo`).
+    (measured; IPD `22pik-raj19`).
     """
 
     return platform_lock.probe_free(lock_path)
@@ -400,7 +400,7 @@ def observe_tree(repo: Path) -> tuple[bool, list[str], str]:
     required by SURVIVING POLICY, namely GUIDING_PRINCIPLES 10 (safety and reversibility) and
     AGENTS.md's shared-checkout rule that another party's uncommitted work is never reverted,
     discarded, or stashed. That requirement is STILL IN FORCE and is grounded in the policy rather
-    than in any one plan: it was previously attributed here to `wtiso` Phase 5 (`2c122z`), which was
+    than in any one plan: it was previously attributed here to `wtiso` Phase 5 (`86juy-git27`), which was
     RETIRED UNLANDED 2026-09-02, and the rule outlives its retirement untouched. An automatic
     ``git stash`` at stop time would capture edits a HUMAN made in their own checkout while a run
     happened to be in flight, exactly the destructive, hard-to-reverse action that policy forbids.
@@ -545,16 +545,16 @@ def clean_shutdown(
     children = InvariantResult(INVARIANT_CHILDREN, "R1")
     report.invariants[INVARIANT_CHILDREN] = children
     try:
-        # runanalytics Order 04 (`5f2h8i`) E-05: stop any registered telemetry sampler as PART of
+        # runanalytics Order 04 (`94zat-fuk31`) E-05: stop any registered telemetry sampler as PART of
         # the reap invariant this routine ALREADY performs. Read what this is and is not.
         #
-        # It is NOT a new cleanup path, and it is NOT a fifth invariant. Spec `c4gd2h` R5 requires
+        # It is NOT a new cleanup path, and it is NOT a fifth invariant. Spec `62zek-fof27` R5 requires
         # ONE cleanup implementation and prohibits divergent per-level cleanup (A9 demands a
         # structural check that exactly one exists), so a telemetry sampler is stopped by teaching
         # the EXISTING routine about it rather than by adding a second routine, an `atexit` hook, or
         # a `signal.signal` handler. The last of those is separately forbidden: four executed plans
         # assert `signal.signal(` appears in NEITHER driver, reserving SIGINT/SIGTERM registration
-        # for `runstop` Phase 5 (`71vjbn`).
+        # for `runstop` Phase 5 (`13tig-nuq61`).
         #
         # IT BELONGS UNDER R1 rather than beside it because a sampler is a live thread spawned to
         # observe a child turn, so "no observer of the reaped child is left running" is the same

@@ -1,4 +1,4 @@
-"""Tests for closing a backlog item whose carriers are already complete (IPD 0owirm, Set gradfix).
+"""Tests for closing a backlog item whose carriers are already complete (IPD 53kiy-buw79, Set gradfix).
 
 Covers:
 - E-02: Unit tests for backlog_item_already_complete predicate.

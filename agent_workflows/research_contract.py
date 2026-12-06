@@ -1,7 +1,7 @@
 """Canonical research-artifact contract: the single source of truth for research naming and metadata.
 
 This module OWNS the machine-checkable contract for `.agents/docs/research/` defined by the
-specification ``.agents/docs/specs/20260730-oho30q-01-oho30q-agents-artifact-organization.spec.md`` (Set
+specification ``.agents/docs/specs/20260730-agentsorg-01-30dir-bok93-agents-artifact-organization.spec.md`` (Set
 ``research-org`` Order 01). The create tool (Order 02), the rename/refs tool (Order 04), the index
 generator (Order 03), the archival tool (Order 05), the migration (Order 06), and the scaffold
 (Order 07) all import from THIS module so the contract cannot fork or drift.
@@ -100,7 +100,7 @@ def iter_id6_citations(text: str) -> List[str]:
 # equivalent for Sonnet or Gemini, so a genuine `sonnet5` high-effort report could not be named. The
 # effort suffix is therefore GENERALIZED here rather than kept as a gpt56 special case.
 #
-# EXTENSION MECHANISM: the model vocabulary is open and data-driven (spec 5.4, plan t38a4o).
+# EXTENSION MECHANISM: the model vocabulary is open and data-driven (spec 5.4, plan 59gar-sov59).
 # The package default is defined in agent_workflows/data/research-models.toml; repository overrides
 # live at .aw/config/research-models.toml (managed via `aw research add-model <token>`).
 #
@@ -151,7 +151,7 @@ _RESEARCH_KIND_IN_TEXT_RE = re.compile(
 )
 
 # States (spec 4.5) and outcomes.
-# rstodo Order p3o9je (graduated from backlog sr47pt): the hot not-yet-worked state was renamed
+# rstodo Order 28fuq-tuh32 (graduated from backlog 85roy-may91): the hot not-yet-worked state was renamed
 # `intake` -> `todo` (a name that says "you still need to do this"). `todo` is now the CANONICAL
 # token; the legacy `intake` is accepted purely through STATUS_NORMALIZATIONS below (it is NOT a
 # member of STATUSES) so every read site that normalizes still classifies an unmigrated doc, while
@@ -159,7 +159,7 @@ _RESEARCH_KIND_IN_TEXT_RE = re.compile(
 STATUSES: FrozenSet[str] = frozenset(("todo", "active", "reference", "archive"))
 HOT_STATUSES: FrozenSet[str] = frozenset(("todo", "active"))
 SHARDED_STATUSES: FrozenSet[str] = frozenset(("reference", "archive"))
-# Backward-compat status spellings (rstodo p3o9je): the legacy `intake` reads as canonical `todo`.
+# Backward-compat status spellings (rstodo 28fuq-tuh32): the legacy `intake` reads as canonical `todo`.
 # Mirrors the KIND_NORMALIZATIONS idiom; consumed by `normalize_status` and every raw-status read
 # site (attention scanner, research_index band/find) so an unmigrated `intake` doc behaves exactly
 # as a `todo` doc through the migration window (orchestrator OQ-01: kept through migration + one
@@ -267,7 +267,7 @@ def normalize_kind(token: str) -> VocabResult:
 def normalize_status(token: str) -> VocabResult:
     """Validate/normalize a ``status`` token against STATUSES (+ STATUS_NORMALIZATIONS).
 
-    rstodo p3o9je: maps the legacy `intake` spelling to canonical `todo`. Read sites that consume the
+    rstodo 28fuq-tuh32: maps the legacy `intake` spelling to canonical `todo`. Read sites that consume the
     RAW frontmatter status (the attention scanner, the research_index hot band + find filter) call
     ``normalize_status(raw).value`` BEFORE any map/compare/band selection, so an unmigrated `intake`
     doc classifies exactly as `todo` (behavior-preserving migration window)."""
@@ -294,7 +294,7 @@ kebab = _core.kebab
 
 # The stem is split on ``.`` into: <core>[.<model>].<kind>. The core is
 # ``YYYYMMDD-<set-id>-<NN>-<id6>-<slug>``. The clustered CORE regex is defined ONCE in the naming
-# authority (IPD o6b8l3) and re-exported here; research's `.<model>.<kind>` facet assembly stays in
+# authority (IPD 48foh-kop83) and re-exported here; research's `.<model>.<kind>` facet assembly stays in
 # this module (research is a type WITH extra facets, not the plans grammar).
 _CORE_RE = _naming._CORE_RE
 
@@ -402,7 +402,7 @@ def resolve_research_root(repo_root) -> Path:
     """Resolve the physical research root, layout-aware (IPD awretrofit Order 01 + Order 07 flatten).
 
     Prefers the migrated FLAT ``.aw/records/research`` (via ``resolve_record_path``; the docs/ nesting
-    was removed in Order 07, spec 20260817-3nao8m-01); falls back to the legacy ``.agents/docs/research``
+    was removed in Order 07, spec 20260817-35goj-giy58-01); falls back to the legacy ``.agents/docs/research``
     (which keeps its docs/ nesting) only when the resolved dir is absent AND the legacy dir exists.
     Mirrors ``research_index._roots`` so every research verb (new/refs/archive) shares one resolution.
     """
@@ -435,7 +435,7 @@ is_valid_shard_dirname = _core.is_valid_shard_dirname
 shard_for_date = _core.shard_for_date
 
 # --------------------------------------------------------------------------------------
-# Companion directory convention (IPD mtdxiu, Set rescomp)
+# Companion directory convention (IPD 33juw-zon88, Set rescomp)
 # --------------------------------------------------------------------------------------
 
 COMPANION_SUFFIX = ".data"
@@ -578,7 +578,7 @@ def validate_frontmatter(
             if not res.ok:
                 errors.append(FrontmatterError("kind", res.message))
     # status - accept the canonical STATUSES OR a value that normalizes through
-    # STATUS_NORMALIZATIONS (rstodo p3o9je: a legacy `intake` doc is accepted as `todo`, not rejected).
+    # STATUS_NORMALIZATIONS (rstodo 28fuq-tuh32: a legacy `intake` doc is accepted as `todo`, not rejected).
     # Prompts carry NO hot status (todo/active); cold shelf statuses (reference/archive) are accepted.
     if "status" in data:
         val = data["status"]
@@ -621,7 +621,7 @@ def validate_frontmatter(
     # consumed-by
     if "consumed-by" in data and not isinstance(data["consumed-by"], list):
         errors.append(FrontmatterError("consumed-by", "consumed-by must be a list"))
-    # priority (xprio Order 6vgd0k): a recognized-but-OPTIONAL frontmatter key (NOT in
+    # priority (xprio Order 60yij-guw98): a recognized-but-OPTIONAL frontmatter key (NOT in
     # FRONTMATTER_FIELDS, so absence is fine and existing docs are not mass-failed). WHEN PRESENT it
     # must be in the shared backlog.PRIORITIES vocab (imported, not forked), mirroring the status/
     # outcome value checks above. `aw research index --check` and `aw check` both call this.

@@ -1,6 +1,6 @@
 """Tests for parked question visibility across runner statusline, terminal bell, and attention.
 
-Implements spec 6kwd2e assertions:
+Implements spec 21bis-mex58 assertions:
 - A10d (R4a.3): Statusline reports parked question counts.
 - A10e (R4a.4): Terminal bell emitted once on first park and not again.
 - A10f (R4a.5): Terminal bell suppressed when not a TTY, or under --quiet/--raw/agent mode.
@@ -398,7 +398,7 @@ class TestAttentionQuestionVisibility(unittest.TestCase):
             priority="medium",
             set="qchan",
             order=1,
-            id6="y1vjzp",
+            id6="90gug-dit65",
             slug="test",
             body="## Body\nTest",
         )
@@ -415,13 +415,13 @@ class TestAttentionQuestionVisibility(unittest.TestCase):
             "options": {"output_mode": "clean", "as_agent": False},
             "queue": [
                 {
-                    "id6": "y1vjzp",
+                    "id6": "90gug-dit65",
                     "status": "awaiting-human",
                     "questions": [{"id": "q1", "text": "Question text"}],
                 }
             ],
             "items": {
-                "y1vjzp": {
+                "90gug-dit65": {
                     "status": "awaiting-human",
                     "questions": [{"id": "q1", "text": "Question text"}],
                 }
@@ -526,7 +526,7 @@ class TestAttentionQuestionVisibility(unittest.TestCase):
         # Scan artifact through att.scan and verify attention_class is still "ready"
         items, _ = att.scan(self.repo_root)
         self.assertEqual(len(items), 1)
-        self.assertEqual(items[0].id, "y1vjzp")
+        self.assertEqual(items[0].id, "90gug-dit65")
         self.assertEqual(items[0].native_status, "approved")
         self.assertEqual(items[0].attention_class, "ready")
 
@@ -566,7 +566,7 @@ class TestAttentionQuestionVisibility(unittest.TestCase):
                 env=self.env,
             )
             self.assertEqual(res_filter_ah.returncode, 0)
-            self.assertIn("y1vjzp", res_filter_ah.stdout)
+            self.assertIn("90gug-dit65", res_filter_ah.stdout)
             self.assertIn("awaiting-human", res_filter_ah.stdout)
 
             # 2. Filter --run-status question (short alias)
@@ -588,7 +588,7 @@ class TestAttentionQuestionVisibility(unittest.TestCase):
                 env=self.env,
             )
             self.assertEqual(res_filter_q.returncode, 0)
-            self.assertIn("y1vjzp", res_filter_q.stdout)
+            self.assertIn("90gug-dit65", res_filter_q.stdout)
             self.assertIn("awaiting-human", res_filter_q.stdout)
 
 

@@ -54,7 +54,7 @@ pytestmark = pytest.mark.core
 CHILD_TEMPLATE = _SWF / "assess" / "templates" / "ipd.md"
 SPEC = next(
     (SOURCE_DOCS / "specs").rglob(
-        "20260802-wq0s7h-01-wq0s7h-ipd-structure-and-linting.spec.md"
+        "20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md"
     )
 )
 
@@ -562,7 +562,7 @@ class StructuralRuleTests(unittest.TestCase):
             (),
             (),
             "THE SECOND POSITIVE ROW, and a retired rule: em and en dashes in authored prose are "
-            "an info advisory (IPD-C802, spec ecmw83 R-07) and never blocking, so the plan lints "
+            "an info advisory (IPD-C802, spec 26suj-qic41 R-07) and never blocking, so the plan lints "
             "conforming; retired rule IPD-D701 stays retired",
         ),
         (
@@ -1000,7 +1000,7 @@ class ReadinessAttestationTests(unittest.TestCase):
         catching it for any plan a future session authors.
 
         THE CHECKER NOW COVERS THIS RULE TOO, so do not read this test as the only line of defense
-        (lintreach `k9awrq`). `aw check plans` runs the real `ipd_lint.lint_file` at the `author`
+        (lintreach `54vor-paz95`). `aw check plans` runs the real `ipd_lint.lint_file` at the `author`
         checkpoint over every pending plan and reports any `IPD-*` diagnostic, `IPD-M107` included,
         under `check.ipd-lint-diagnostic`. This guard is deliberately KEPT rather than deleted as
         redundant: it is cheap, it sweeps the WHOLE tracked tree (the checker is scoped to the pending
@@ -1018,7 +1018,7 @@ class ReadinessAttestationTests(unittest.TestCase):
 
 
 class ReadinessRequiredTests(unittest.TestCase):
-    """rdyreq fhinri: `- Readiness:` is required at reviewed and ready-to-execute statuses (IPD-M113).
+    """rdyreq 75zux-dap64: `- Readiness:` is required at reviewed and ready-to-execute statuses (IPD-M113).
 
     Mirror of IPD-M107: M107 refuses an unattested field that should not be there;
     M113 refuses the absence of a field a review owes.
@@ -1462,7 +1462,7 @@ class PostTransitionExecutedHistoryTests(unittest.TestCase):
     all. What lives here is IPD-S406, the ATTRIBUTION lint, plus the one real-file check.
     """
 
-    # --- ipdgates Order wezhxg: post-transition attribution lint (IPD-S406) ---
+    # --- ipdgates Order 63mic-roq75: post-transition attribution lint (IPD-S406) ---
     #: (case, the executed record's actor, its summary message, the Scope-Paths value or None to
     #: omit the field entirely, whether IPD-S406 must fire, why this row exists)
     ATTRIBUTIONS = (
@@ -1568,7 +1568,7 @@ class PostTransitionExecutedHistoryTests(unittest.TestCase):
         )
 
     def test_attribution_fires_only_on_a_generic_terminal_record_past_the_cutoff(self):
-        """One table over IPD-S406, replacing six tests (ipdgates Order wezhxg).
+        """One table over IPD-S406, replacing six tests (ipdgates Order 63mic-roq75).
 
         THE CUTOFF IS A COLUMN, and it is the reason this is one table. The rule is FORWARD-ONLY: the
         `Scope-Paths` field doubles as the cutoff marker, so the identical `executed (aw set)` record
@@ -2449,15 +2449,15 @@ class DensityAdvisoryLintTests(unittest.TestCase):
 
 
 class CitationAnchorAdvisoryTests(unittest.TestCase):
-    """citeanchor `mzc019`: the citation-anchor advisory (IPD-C801, spec Section 10.2).
+    """citeanchor `99sok-xoj73`: the citation-anchor advisory (IPD-C801, spec Section 10.2).
 
     THE DETECTOR'S DISCRIMINATION IS THE SUBJECT, not merely that it fires. The naive form of this
     rule ("is there a backticked token on the same line?") was measured over the whole pending corpus
     and flagged 3 of 2304 structural citations, because a citation is normally written in backticks
-    itself and a file path is itself a dotted token. That form could not flag the `216rgg` cell this
+    itself and a file path is itself a dotted token. That form could not flag the `42zuv-wuv57` cell this
     rule was written from. So the rows below pin the EXCLUSIONS that make the difference (the citation
     itself, a bare path, a bare line range) alongside the positives, and a separate test reproduces
-    `216rgg`'s real drifted citations as the anti-regression case.
+    `42zuv-wuv57`'s real drifted citations as the anti-regression case.
     """
 
     #: The date used for a POST-cutover fixture. Derived from the constant so moving the cutover
@@ -2564,7 +2564,7 @@ class CitationAnchorAdvisoryTests(unittest.TestCase):
             + " `foo.py:123`",
             1,
             "PROXIMITY WINDOW (E-02): an anchor sitting far away in the same line does not anchor "
-            "the citation; pins the 8i0xa7-shaped defect where a shell command 835 characters away scored an anchor",
+            "the citation; pins the 73vif-cam54-shaped defect where a shell command 835 characters away scored an anchor",
         ),
         (
             "a symbol immediately beside the citation",
@@ -2664,7 +2664,7 @@ class CitationAnchorAdvisoryTests(unittest.TestCase):
     ):
         """Kept separate: the subject is one REAL plan's actual text, not a synthetic fixture.
 
-        This is the headline case the rule exists for. Plan `216rgg` was approved, twice reviewed, and
+        This is the headline case the rule exists for. Plan `42zuv-wuv57` was approved, twice reviewed, and
         every core anchor in it had drifted by the time it executed: its cross-type citation landed on
         a dictionary initialization and its `doctor.py` citation on a blank line. A detector that
         reports nothing here has reproduced the defect and must not ship, which is why this is an
@@ -2716,7 +2716,7 @@ class CitationAnchorAdvisoryTests(unittest.TestCase):
         self.assertEqual(
             wrong,
             [],
-            "the rule mishandled plan `216rgg`'s own citations, which is the case it was written "
+            "the rule mishandled plan `42zuv-wuv57`'s own citations, which is the case it was written "
             "from. FIX: if the two drifted rows stopped flagging, the candidate-anchor set now "
             "accepts something it must not (a bare identifier, a bare path, or the citation itself); "
             "if the E-01 row started flagging, it no longer accepts a qualified symbol.\n"
@@ -2753,7 +2753,7 @@ class CitationAnchorAdvisoryTests(unittest.TestCase):
                     citations += len(L._CITATION_RE.findall(unit))
                     if L._CITATION_RE.search(unit) and not L._has_durable_anchor(unit):
                         flagged += len(L._CITATION_RE.findall(unit))
-        # THE FLOOR IS 100, NOT 500 (lowered 2026-09-24; backlog `24e5zv`). This assertion's own
+        # THE FLOOR IS 100, NOT 500 (lowered 2026-09-24; backlog `31coc-dod68`). This assertion's own
         # docstring above says the bound is "a wide BAND rather than a fixed number on purpose"
         # because "the corpus moves hourly ... while pinning an exact count would make this test a
         # maintenance burden that gets deleted" - and then the floor was a fixed 500, which is the
@@ -2782,7 +2782,7 @@ class CitationAnchorAdvisoryTests(unittest.TestCase):
             f"the detector flagged {flagged} of {citations} citations ({pct:.0f}%) on the real "
             "corpus, which is outside the 5-90% band this rule must land in. FIX: a result near ZERO "
             "means the candidate-anchor set has been weakened back to 'is there a backticked token "
-            "nearby', which measured 3 of 2304 (0%) and could not flag even the `216rgg` cell this "
+            "nearby', which measured 3 of 2304 (0%) and could not flag even the `42zuv-wuv57` cell this "
             "rule was written from. A result near 100% means the exclusions broke and a compliant "
             "symbol anchor no longer counts, which would make the advisory pure noise.",
         )
@@ -2878,7 +2878,7 @@ class CitationAnchorAdvisoryTests(unittest.TestCase):
 
 
 class ScopePathsCheckpointTests(unittest.TestCase):
-    """Order oorry1: conditional Scope-Paths enforcement (IPD-M106) in the CHECKPOINT layer.
+    """Order 74set-jog30: conditional Scope-Paths enforcement (IPD-M106) in the CHECKPOINT layer.
 
     ONE table replaces six tests. All six built a plan with some `Scope-Paths` value (or none), linted
     it at some phase in some directory, and asserted whether IPD-M106 appeared as a BLOCKING
@@ -2974,7 +2974,7 @@ class ScopePathsCheckpointTests(unittest.TestCase):
             "pending",
             "blocking",
             S.DISPOSITION_ERROR,
-            "planprio lkexaw E-12: the scaffold's placeholder is NOT a path. It used to parse as one "
+            "planprio 17mox-xoc89 E-12: the scaffold's placeholder is NOT a path. It used to parse as one "
             "relative entry, so a plan approved with the placeholder still in place linted clean and "
             "executed with no real fence for the scope gate to reconcile against",
         ),
@@ -3094,7 +3094,7 @@ class ScopePathsCheckpointTests(unittest.TestCase):
 
 
 class ParenthesizedActorParsesInTheAttributionRegex(unittest.TestCase):
-    """Plan fn2l1u E-03/V-03: the actor capture is LAZY, so an actor containing parentheses parses.
+    """Plan 58vog-kom81 E-03/V-03: the actor capture is LAZY, so an actor containing parentheses parses.
 
     The old bound `[^)]*` stopped at the FIRST `)`, so `- <date> executed (opencode (model)): msg`
     did not match at all; `_newest_executed_history` then fell through to its bare-line branch and
@@ -3147,7 +3147,7 @@ class ParenthesizedActorParsesInTheAttributionRegex(unittest.TestCase):
             "the `aw set` generic actor",
             "- 2026-08-30 executed (aw set): summary here",
             ("executed", "aw set", "summary here"),
-            "fn2l1u E-04: the generic-actor set is pinned NARROWLY, and the rule can only classify an "
+            "58vog-kom81 E-04: the generic-actor set is pinned NARROWLY, and the rule can only classify an "
             "actor it first PARSED. This row is the parse half of that; the membership half is "
             "asserted below",
         ),
@@ -3292,7 +3292,7 @@ RETIREMENT_CLAUSE = "13. On completion, `git mv` this file to `.aw/records/plans
 
 
 class GateContractLintTests(unittest.TestCase):
-    """dcri4s E-05 / E-06: deterministic lint refusing hand-rolled terminal lifecycle moves."""
+    """66kib-qek79 E-05 / E-06: deterministic lint refusing hand-rolled terminal lifecycle moves."""
 
     #: (case, the plan text, whether the rule must fire, message substrings required on the
     #: diagnostic, the expected disposition, why this row exists)
@@ -3348,7 +3348,7 @@ class GateContractLintTests(unittest.TestCase):
     def test_the_rule_fires_only_on_a_gate_prescribing_a_hand_rolled_terminal_move(
         self,
     ):
-        """One table over IPD-G801, replacing four tests (dcri4s E-05/E-06).
+        """One table over IPD-G801, replacing four tests (66kib-qek79 E-05/E-06).
 
         THE SECTION IS THE COLUMN, and it is the reason this is one table: the first and last rows
         carry the IDENTICAL defective text and must disagree, because the rule is about what a gate
@@ -3439,7 +3439,7 @@ class GateContractLintTests(unittest.TestCase):
 
 
 class SharedLifecycleRenderingTests(unittest.TestCase):
-    """Spec `uonrjg` R10.3, Sections 9.1 / 9.4, criteria A10/A11/A14/A17 (plan `9zvl2w` E-03/E-05).
+    """Spec `40guz-bip54` R10.3, Sections 9.1 / 9.4, criteria A10/A11/A14/A17 (plan `98doy-rax27` E-03/E-05).
 
     KEPT SEPARATE from every table in this file because the subject is the CLI's RENDERED BYTES, not
     a `LintResult`: each assertion is over raw escape sequences in the human line, which no row in a
@@ -3578,7 +3578,7 @@ class SharedLifecycleRenderingTests(unittest.TestCase):
             "\033[1;38;5;46mconforming\033[0m",
             out,
             "`conforming` lost its generic bright green. It is a command-level OK that spec "
-            "`uonrjg` R10.3 keeps OUTSIDE this spec, so it must stay on `Term.status_256` and must "
+            "`40guz-bip54` R10.3 keeps OUTSIDE this spec, so it must stay on `Term.status_256` and must "
             f"NOT be resolved (criterion A20 would render it `?`): {out!r}",
         )
         self.assertNotIn(
@@ -3626,7 +3626,7 @@ class SharedLifecycleRenderingTests(unittest.TestCase):
 
 
 class SetidLengthLintTests(unittest.TestCase):
-    """setidlen x75obw E-05 (catalog I-17): `IPD-M109` as a blocking error and as an advisory.
+    """setidlen 90noc-joc23 E-05 (catalog I-17): `IPD-M109` as a blocking error and as an advisory.
 
     FIXTURES, NOT THE LIVE CORPUS, AND THAT IS REQUIRED RATHER THAN CONVENIENT. Measured at execution
     2026-09-23: ZERO pending plans carry a setid over 14 (44 do repository-wide, 43 in `executed/` and
@@ -3759,7 +3759,7 @@ class SetidLengthLintTests(unittest.TestCase):
 
 
 class TerminalPathStatusLintTests(unittest.TestCase):
-    """IPD-M105 reachability in terminal plan directories (plan lz0o6j E-03)."""
+    """IPD-M105 reachability in terminal plan directories (plan 76cap-nuy42 E-03)."""
 
     def _plan(
         self,
@@ -3929,7 +3929,7 @@ class TerminalPathStatusLintTests(unittest.TestCase):
 
 
 class CitationAnchorsOnDemandTests(unittest.TestCase):
-    """Behavioral tests for on-demand citation-anchor lint surface (plan cscv0c E-04).
+    """Behavioral tests for on-demand citation-anchor lint surface (plan 98net-hur15 E-04).
 
     Asserts through the seam (calling lint_text/lint_file and run_lint), never asserting on source
     text, line counts, or AST shape (maintainer ruling 2026-09-26).
@@ -4133,7 +4133,7 @@ class CitationAnchorsOnDemandTests(unittest.TestCase):
 
 
 class AllRootRegressionTests(unittest.TestCase):
-    """Regression tests for `aw ipd lint --all <root>` through argparse (IPD gonzhl).
+    """Regression tests for `aw ipd lint --all <root>` through argparse (IPD 65nuc-huf32).
 
     Exercises run_lint through cli._build_parser().parse_args(...) rather than handing it a crafted
     Namespace, asserting on observable outcomes (exit codes, agent records, files linted) and never
@@ -4310,7 +4310,7 @@ def _corpus_shards(num_shards: int = 4):
 
 
 class ContinuationSubfieldOutcomeTests(unittest.TestCase):
-    """obsevcont 0nxa8o (E-02, E-03): continuation read on Observed evidence and Execution note."""
+    """obsevcont 47rap-wit47 (E-02, E-03): continuation read on Observed evidence and Execution note."""
 
     ROWS = (
         (
@@ -4589,7 +4589,7 @@ class ContinuationSubfieldOutcomeTests(unittest.TestCase):
 
 
 class DateMetadataLintTests(unittest.TestCase):
-    """End-to-end lint assertions for the - Date: metadata field (Set 5h8u3z, fqcax0 E-02)."""
+    """End-to-end lint assertions for the - Date: metadata field (Set 22poj-xuz56, 57sap-tav20 E-02)."""
 
     def test_malformed_date_yields_error_with_ipd_m104_beside_conforming_control(self):
         good_fixture = _conforming_child_fixture()

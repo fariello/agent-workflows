@@ -1,12 +1,12 @@
 """Tests that creating commands write `--summary` as `short_description` via `artifact_meta`.
 
-Covers `4sd62s` 4.2 SHORT DESCRIPTION and AC-36 case 1 for:
-- `aw backlog new` (IPD fekdwv E-01)
-- `aw specs new` (IPD fekdwv E-02)
-- `aw releases new` (IPD fekdwv E-03)
-- `aw research new`, `aw adopt`, and research YAML create rendering (IPD bir7xm E-01..E-03)
-- `aw ipd scaffold`, `aw prompts new`, `ipd_schema.META_RECOGNIZED`, and prompt trailer stripping (IPD py2vu9 E-01..E-04)
-- `aw describe` short-description setter and clearer across active, terminal, YAML, and prompt records (IPD h06gs7 E-04)
+Covers `45xew-rij49` 4.2 SHORT DESCRIPTION and AC-36 case 1 for:
+- `aw backlog new` (IPD 43mik-bep28 E-01)
+- `aw specs new` (IPD 43mik-bep28 E-02)
+- `aw releases new` (IPD 43mik-bep28 E-03)
+- `aw research new`, `aw adopt`, and research YAML create rendering (IPD 47vex-vut46 E-01..E-03)
+- `aw ipd scaffold`, `aw prompts new`, `ipd_schema.META_RECOGNIZED`, and prompt trailer stripping (IPD 74nuq-siq95 E-01..E-04)
+- `aw describe` short-description setter and clearer across active, terminal, YAML, and prompt records (IPD 20jez-pep11 E-04)
 """
 
 from __future__ import annotations
@@ -547,7 +547,7 @@ def test_releases_new_check_all_agent_clean_for_short_description(
 
 
 # --------------------------------------------------------------------------------------
-# Research (`aw research new`, IPD bir7xm E-01)
+# Research (`aw research new`, IPD 47vex-vut46 E-01)
 # --------------------------------------------------------------------------------------
 
 
@@ -720,7 +720,7 @@ def test_research_new_check_all_agent_clean_for_short_description(
 
 
 # --------------------------------------------------------------------------------------
-# Adopt (`aw adopt`, IPD bir7xm E-02)
+# Adopt (`aw adopt`, IPD 47vex-vut46 E-02)
 # --------------------------------------------------------------------------------------
 
 
@@ -911,7 +911,7 @@ def test_adopt_check_all_agent_clean_for_short_description(tmp_path: Path) -> No
 
 
 # --------------------------------------------------------------------------------------
-# IPD Schema (`ipd_schema.META_RECOGNIZED` / `aw ipd lint`, IPD py2vu9 E-01)
+# IPD Schema (`ipd_schema.META_RECOGNIZED` / `aw ipd lint`, IPD 74nuq-siq95 E-01)
 # --------------------------------------------------------------------------------------
 
 
@@ -955,7 +955,7 @@ def test_ipd_schema_lint_accepts_short_description_bullet(tmp_path: Path) -> Non
 
 
 # --------------------------------------------------------------------------------------
-# IPD Scaffold (`aw ipd scaffold`, IPD py2vu9 E-02)
+# IPD Scaffold (`aw ipd scaffold`, IPD 74nuq-siq95 E-02)
 # --------------------------------------------------------------------------------------
 
 
@@ -1108,7 +1108,7 @@ def test_ipd_scaffold_check_all_agent_clean_for_short_description(
 
 
 # --------------------------------------------------------------------------------------
-# Prompts (`aw prompts new` and legacy comment trailer stripping, IPD py2vu9 E-03 & E-04)
+# Prompts (`aw prompts new` and legacy comment trailer stripping, IPD 74nuq-siq95 E-03 & E-04)
 # --------------------------------------------------------------------------------------
 
 
@@ -1358,7 +1358,7 @@ def test_prompts_load_legacy_artifact_strips_metadata_trailer(tmp_path: Path) ->
 
 
 # --------------------------------------------------------------------------------------
-# Short-Description Setter (`aw describe`, IPD h06gs7 E-04)
+# Short-Description Setter (`aw describe`, IPD 20jez-pep11 E-04)
 # --------------------------------------------------------------------------------------
 
 

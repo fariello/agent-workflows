@@ -1,4 +1,4 @@
-"""Tests for artifact_core.git_mv and engine._git_mv repository containment (IPD 7sy2gm).
+"""Tests for artifact_core.git_mv and engine._git_mv repository containment (IPD 94xeq-nap43).
 
 Covers:
 - E-01 / V-01: MoveOutsideRepositoryError and boundary-crossing containment guard in artifact_core.git_mv.

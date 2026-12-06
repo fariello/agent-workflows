@@ -530,7 +530,7 @@ def test_cli_partition_json_shape(
     assert "commands" in payload
     assert "split_components" in payload
     assert "cycles" in payload
-    # 0hz005: "unknown" key removed because it was unconditionally [], dead weight;
+    # 31deb-wut21: "unknown" key removed because it was unconditionally [], dead weight;
     # collect refuses an unknown selector with ValueError instead.
     assert "unknown" not in payload
     assert set(payload.keys()) == {"shards", "commands", "split_components", "cycles"}
@@ -797,7 +797,7 @@ def test_cli_partition_agent_mode(
     assert record["complete"] is True
     assert len(record["shards"]) == 2
     assert len(record["commands"]) == 2
-    # 0hz005: "unknown" key removed from agent record payload; ensure absence
+    # 31deb-wut21: "unknown" key removed from agent record payload; ensure absence
     assert "unknown" not in record
     assert "Partitioned 2 items across 2 shard(s)" in captured.err
 
@@ -1599,7 +1599,7 @@ def test_cli_partition_ineligible_aggregated_diagnostics(
     """Multiple ineligible items are aggregated with clear expected status and remedy hints."""
     rb = RecordBuilder(plan_fixture_repo)
     rb.plan(
-        id6="r20rid",
+        id6="53fis-fih56",
         title="Plan R20",
         when="2026-10-17",
         set="revset",
@@ -1609,7 +1609,7 @@ def test_cli_partition_ineligible_aggregated_diagnostics(
         item_dependencies="none",
     )
     rb.plan(
-        id6="44nfmd",
+        id6="63yik-sac66",
         title="Plan 44N",
         when="2026-10-17",
         set="revset",
@@ -1619,7 +1619,7 @@ def test_cli_partition_ineligible_aggregated_diagnostics(
         item_dependencies="none",
     )
 
-    monkeypatch.setattr("sys.stdin", io.StringIO("r20rid\n44nfmd\n"))
+    monkeypatch.setattr("sys.stdin", io.StringIO("53fis-fih56\n44nfmd\n"))
     code = cli.main(
         [
             "partition",
@@ -1633,9 +1633,18 @@ def test_cli_partition_ineligible_aggregated_diagnostics(
     assert code == 2
     captured = capsys.readouterr()
     assert "selection is ineligible for runner dispatch (2 items):" in captured.err
-    assert "item r20rid must be in status 'approved' and not 'reviewed'" in captured.err
-    assert "item 44nfmd must be in status 'approved' and not 'reviewed'" in captured.err
-    assert "approve with aw ipd set approved r20rid 44nfmd --by-human" in captured.err
+    assert (
+        "item 53fis-fih56 must be in status 'approved' and not 'reviewed'"
+        in captured.err
+    )
+    assert (
+        "item 63yik-sac66 must be in status 'approved' and not 'reviewed'"
+        in captured.err
+    )
+    assert (
+        "approve with aw ipd set approved 53fis-fih56 63yik-sac66 --by-human"
+        in captured.err
+    )
     assert "pass --skip-ineligible to omit" in captured.err
 
 
@@ -1646,7 +1655,7 @@ def test_cli_partition_skip_ineligible_flag(
 ) -> None:
     """--skip-ineligible warns on stderr and partitions the runnable subset."""
     RecordBuilder(plan_fixture_repo).plan(
-        id6="r20rid",
+        id6="53fis-fih56",
         title="Plan R20",
         when="2026-10-17",
         set="revset",
@@ -1656,7 +1665,7 @@ def test_cli_partition_skip_ineligible_flag(
         item_dependencies="none",
     )
 
-    monkeypatch.setattr("sys.stdin", io.StringIO("r20rid\npln001\n"))
+    monkeypatch.setattr("sys.stdin", io.StringIO("53fis-fih56\npln001\n"))
     code = cli.main(
         [
             "partition",
@@ -1675,11 +1684,11 @@ def test_cli_partition_skip_ineligible_flag(
     assert code == 0
     captured = capsys.readouterr()
     assert (
-        "warning: item r20rid must be in status 'approved' and not 'reviewed' (skipping)"
+        "warning: item 53fis-fih56 must be in status 'approved' and not 'reviewed' (skipping)"
         in captured.err
     )
     assert "pln001" in captured.out
-    assert "r20rid" not in captured.out
+    assert "53fis-fih56" not in captured.out
 
 
 def test_partition_id6_highlighting_with_color(
@@ -1691,7 +1700,7 @@ def test_partition_id6_highlighting_with_color(
     from agent_workflows.term import Term
 
     RecordBuilder(plan_fixture_repo).plan(
-        id6="r20rid",
+        id6="53fis-fih56",
         title="Plan R20",
         when="2026-10-17",
         set="revset",
@@ -1708,7 +1717,7 @@ def test_partition_id6_highlighting_with_color(
     args = argparse.Namespace(
         dir=str(plan_fixture_repo),
         artifact_type="plans",
-        selectors=["r20rid"],
+        selectors=["53fis-fih56"],
         shards=1,
         max=None,
         as_profile=None,
@@ -1737,7 +1746,7 @@ def test_partition_id6_highlighting_with_color(
     # Error label must be bold red
     assert colored_term.colorize("Error:", "red", "bold") in err_text
     # Remedy command and flag must be cyan
-    assert "\033[36maw ipd set approved r20rid --by-human\033[0m" in err_text
+    assert "\033[36maw ipd set approved 53fis-fih56 --by-human\033[0m" in err_text
     assert "\033[36m--skip-ineligible\033[0m" in err_text
 
     # With color=False, verify no ANSI escapes are present
@@ -1749,10 +1758,12 @@ def test_partition_id6_highlighting_with_color(
     plain_text = plain_buf.getvalue()
     assert "\033[" not in plain_text
     assert (
-        "item r20rid with status 'reviewed' is ineligible for runner dispatch"
+        "item 53fis-fih56 with status 'reviewed' is ineligible for runner dispatch"
         in plain_text
     )
-    assert "item r20rid must be in status 'approved' and not 'reviewed'" in plain_text
+    assert (
+        "item 53fis-fih56 must be in status 'approved' and not 'reviewed'" in plain_text
+    )
 
 
 def test_dag_safe_split_extracts_parallel_branches_and_appends_poll_for_deps(
@@ -1946,7 +1957,7 @@ def test_dag_safe_split_extracts_parallel_branches_and_appends_poll_for_deps(
 
 @pytest.mark.core
 class TestArtifactMetaWidenedFrontMatterReaders:
-    """Behavioral tests for IPD 75jciz: artifact_meta helpers and migrated readers/writers."""
+    """Behavioral tests for IPD 67mit-fis24: artifact_meta helpers and migrated readers/writers."""
 
     def test_scope_paths_plan_and_apply_rewrites_and_skips(
         self, tmp_path: Path
@@ -2245,7 +2256,7 @@ class TestArtifactMetaWidenedFrontMatterReaders:
 
 @pytest.mark.core
 class TestPartitionNormalizedSelectors:
-    """Covers mnlaoa E-02 / V-02: normalized selectors on aw partition (-P, -r/-R, --sid/--nsid,
+    """Covers 13nor-yaz62 E-02 / V-02: normalized selectors on aw partition (-P, -r/-R, --sid/--nsid,
     -d/-D, --mtime, --ctime) and exit-2 on invalid --mtime."""
 
     def _make_repo(self, tmp_path: Path) -> Path:

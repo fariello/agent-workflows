@@ -1,4 +1,4 @@
-"""Tests for gatebypass 47ttnv: Close-legitimacy predicate parity on positional aw backlog set.
+"""Tests for gatebypass 17qar-gop87: Close-legitimacy predicate parity on positional aw backlog set.
 
 Pins:
 - E-01: Release-gate close-legitimacy check on the positional path (refusal exit 1, warn on parked)
@@ -708,7 +708,7 @@ class TestBacklogPositionalCloseGate(unittest.TestCase):
             self.assertIn("refused", err.getvalue())
 
     # =========================================================================
-    # gh409m byzkr7 E-03 / E-04 / E-07: Close-Evidence persistence and parity
+    # 33tap-pic53 39raz-xit32 E-03 / E-04 / E-07: Close-Evidence persistence and parity
     # =========================================================================
 
     def test_evidence_satisfied_both_spellings_parity(self) -> None:

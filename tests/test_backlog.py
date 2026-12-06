@@ -1,4 +1,4 @@
-"""Tests for the attention-visible backlog tier (spec 20260813-ngidsa-01; IPD backlogtier-01/crv40v).
+"""Tests for the attention-visible backlog tier (spec 20260813-85bef-zey38-01; IPD backlogtier-01/91kuv-jos62).
 
 Covers: the _BACKLOG_MAP attention mapping (pure + total, unknown raises); attention inclusion
 (open/blocked in the board, parked hidden-from-board-but-in-JSON, blocked gate rendered); the
@@ -303,7 +303,7 @@ class BacklogVerbTests(unittest.TestCase):
         self.assertTrue(other.startswith(".aw/records/backlog/"))
 
     def test_check_duplicate_id_cross_layout_names_distinct_paths(self):
-        # Stamp metadata_schema=2 for a migrated mixed-layout repository (spec 4sd62s C12(b))
+        # Stamp metadata_schema=2 for a migrated mixed-layout repository (spec 45xew-rij49 C12(b))
         cfg_dir = self.repo / ".aw" / "config"
         cfg_dir.mkdir(parents=True, exist_ok=True)
         (cfg_dir / "project.json").write_text(
@@ -423,7 +423,7 @@ class BacklogVerbTests(unittest.TestCase):
         self.assertEqual(hist[0].get("message"), "custom creation note")
         self.assertEqual(releases.check_blocks_release(self.repo), [])
         items_att, drift = ATT.scan(self.repo)
-        # durablecapture-02 (`m867ox`): the `releases` tree is TRACKED and now actually SCANNED, so
+        # durablecapture-02 (`23nez-zab52`): the `releases` tree is TRACKED and now actually SCANNED, so
         # the record `create_release` wrote above is a legitimate second attention item. Assert the
         # RELATIONSHIP (which trees contributed which items) rather than a total count, so this test
         # fails again if the release record silently disappears from the view for any other reason.
@@ -693,11 +693,11 @@ class BacklogAttentionTests(unittest.TestCase):
 
 
 class BacklogNoteVerbTests(unittest.TestCase):
-    """`aw backlog note` (plan `vhbvwz` E-05): annotate WITHOUT transitioning.
+    """`aw backlog note` (plan `36hub-bih34` E-05): annotate WITHOUT transitioning.
 
     WHY THE VERB EXISTS, since that is what these assertions are really protecting. The backlog verb
     set was `new`, `set`, `check` only, so recording a reason on an item REQUIRED a status-setting
-    call - and a same-status `aw backlog set` both discarded the message (`x6tk1u`) and slimmed the
+    call - and a same-status `aw backlog set` both discarded the message (`35pum-duq59`) and slimmed the
     item's history while doing it. Those two defects were hit through exactly that route. `aw specs
     note` already existed; this is its backlog twin, and it removes the incentive to reach for the
     transition verb when annotation is the intent.
@@ -789,7 +789,7 @@ class BacklogNoteVerbTests(unittest.TestCase):
 
 
 class BacklogDryRunTests(unittest.TestCase):
-    """Outcome tests for --dry-run on aw backlog set (IPD wd6npl E-05)."""
+    """Outcome tests for --dry-run on aw backlog set (IPD 96foh-yep33 E-05)."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -933,7 +933,7 @@ class BacklogDryRunTests(unittest.TestCase):
 
 
 class BacklogPreservationTests(unittest.TestCase):
-    """rendrop 2yqt0a E-04 and E-09: source-order metadata preservation, header prose preservation,
+    """rendrop 96yiw-non64 E-04 and E-09: source-order metadata preservation, header prose preservation,
     and release-gate close refusal on close_on_answer."""
 
     def _setup_repo(self, repo: Path) -> None:

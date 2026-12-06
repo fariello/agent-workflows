@@ -16,7 +16,7 @@ list does not limit what may live under `.aw/records/`).
 
 Roadmaps remain excluded from `aw attention` (`tracked=False`).
 
-The implemented attention spec (`20260808-9143a1-01`) Phase 3 requires four criteria for admission into the tracked attention view:
+The implemented attention spec (`20260808-73wub-pof77-01`) Phase 3 requires four criteria for admission into the tracked attention view:
 1. A real owner verb
 2. A closed native status contract
 3. A history contract

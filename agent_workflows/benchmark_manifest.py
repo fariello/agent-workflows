@@ -1,6 +1,6 @@
 """Versioned benchmark result-identity manifest for the agent-behavior benchmark corpus.
 
-awoptimize Order 12 (`1jfxvo`) E-01.
+awoptimize Order 12 (`89faf-mir88`) E-01.
 
 This module defines the RESULT-IDENTITY manifest: the exact, versioned tuple of configuration
 factors that identify a single benchmark run so results from different configurations can NEVER be

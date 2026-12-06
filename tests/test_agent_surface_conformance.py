@@ -1,6 +1,6 @@
 """Behavioral conformance sweep for CLI machine surfaces (aw.agent/v1).
 
-Validates IPD f36de0 (backlog kjr5ol):
+Validates IPD 35fub-nar59 (backlog 90mec-pey54):
 - Every declared read/check/bare leaf that declares agent_record_kind="result"
   must emit a schema-valid terminal record with exit code parity under --agent.
 - Driven via subprocess; no static inspection of production source code (P16).
@@ -75,7 +75,7 @@ MUTATION_UNIVERSE = compute_mutation_conformance_universe()
 
 @pytest.fixture(scope="session")
 def seeded_project_dir() -> Path:
-    """The session-scoped seeded fixture project template directory (c8bfp9 E-02)."""
+    """The session-scoped seeded fixture project template directory (66dom-few65 E-02)."""
     return get_seeded_project_dir()
 
 
@@ -143,7 +143,7 @@ def test_agent_surface_conformance(leaf: str, seeded_project_dir: Path) -> None:
 
 
 def test_attention_non_project_cwd(tmp_path: Path) -> None:
-    """Pin the kjr5ol defect: attention outside an AW project must emit cannot-run record (E-04)."""
+    """Pin the 90mec-pey54 defect: attention outside an AW project must emit cannot-run record (E-04)."""
     # Bare git repo with no .aw directory
     subprocess.run(["git", "init"], cwd=tmp_path, capture_output=True, check=True)
 
@@ -173,7 +173,7 @@ def test_attention_non_project_cwd(tmp_path: Path) -> None:
     assert "/home/" not in res.stdout, f"/home/ path leaked in stdout: {res.stdout}"
 
     # Human path: attention without flags
-    # Human exit 3 was retired to 2 by backlog c6vs7y (IPD rwvzqm).
+    # Human exit 3 was retired to 2 by backlog 79cen-yus24 (IPD 68nix-tir73).
     res_human = run_cli(["attention"], cwd=tmp_path)
     assert (
         res_human.returncode == 2
@@ -185,7 +185,7 @@ def test_attention_non_project_cwd(tmp_path: Path) -> None:
 
 
 def test_mutation_exemption_registry_contract() -> None:
-    """Validate MUTATION_EXEMPTION_REGISTRY entry contract (vfv2db E-02).
+    """Validate MUTATION_EXEMPTION_REGISTRY entry contract (99zab-zog87 E-02).
 
     Every entry must have a kind from the mutation set, non-empty citation and reason,
     and every owned_elsewhere / known_broken citation must resolve via aw find backlog.

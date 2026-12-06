@@ -1,4 +1,4 @@
-"""Test classifier and decision table builder (IPD qqrgv3).
+"""Test classifier and decision table builder (IPD 21viz-yam91).
 
 Joins percov.json, junit.xml durations, markers (core, slow, livecorpus),
 defect citations (backlog/plan id6 or incident/run id), and pinscan hits.
@@ -248,23 +248,23 @@ def classify_suite(
             # Never delete-candidate
             if dur > 2.0:
                 proposed = "speed-up"
-                owner = "c8bfp9"
+                owner = "66dom-few65"
             elif (
                 t_info.get("unique_lines", 0) == 0
                 and t_info.get("unique_arcs", 0) == 0
                 and len(t_info.get("identical_group", [])) > 0
             ):
                 proposed = "consolidate"
-                owner = "83nnyn"
+                owner = "73mux-bor41"
             else:
                 proposed = "keep"
                 owner = "keep"
         elif t_info.get("no_coverage") or pin_hits:
             proposed = "read-required"
-            owner = "tv72xy"
+            owner = "90puh-qax82"
         elif dur > 2.0:
             proposed = "speed-up"
-            owner = "c8bfp9"
+            owner = "66dom-few65"
         elif cites_defect:
             # Defect citation is consolidate at most
             if (
@@ -273,7 +273,7 @@ def classify_suite(
                 and len(t_info.get("identical_group", [])) > 0
             ):
                 proposed = "consolidate"
-                owner = "83nnyn"
+                owner = "73mux-bor41"
             else:
                 proposed = "keep"
                 owner = "keep"
@@ -283,10 +283,10 @@ def classify_suite(
             and len(t_info.get("identical_group", [])) > 0
         ):
             proposed = "consolidate"
-            owner = "83nnyn"
+            owner = "73mux-bor41"
         elif t_info.get("unique_lines", 0) == 0 and t_info.get("unique_arcs", 0) == 0:
             proposed = "delete-candidate"
-            owner = "tv72xy"
+            owner = "90puh-qax82"
         else:
             proposed = "keep"
             owner = "keep"
@@ -334,11 +334,11 @@ def classify_suite(
             # Cannot be delete-candidate
             if disp_counts["speed-up"] > 0:
                 mod_disp = "speed-up"
-                mod_owner = "c8bfp9"
+                mod_owner = "66dom-few65"
                 mod_reason = f"protected family/livecorpus/core; {disp_counts['speed-up']} tests > 2s"
             elif disp_counts["consolidate"] > 0:
                 mod_disp = "consolidate"
-                mod_owner = "83nnyn"
+                mod_owner = "73mux-bor41"
                 mod_reason = f"protected family/livecorpus/core; {disp_counts['consolidate']} candidate consolidate tests"
             else:
                 mod_disp = "keep"
@@ -347,19 +347,19 @@ def classify_suite(
         else:
             if disp_counts["delete-candidate"] == len(m_tests) and len(m_tests) > 0:
                 mod_disp = "delete-candidate"
-                mod_owner = "tv72xy"
+                mod_owner = "90puh-qax82"
                 mod_reason = f"all {len(m_tests)} tests are 0-unique delete candidates"
             elif disp_counts["read-required"] > 0:
                 mod_disp = "read-required"
-                mod_owner = "tv72xy"
+                mod_owner = "90puh-qax82"
                 mod_reason = f"{disp_counts['read-required']} tests require reading (pinscan or no-coverage)"
             elif disp_counts["speed-up"] > 0:
                 mod_disp = "speed-up"
-                mod_owner = "c8bfp9"
+                mod_owner = "66dom-few65"
                 mod_reason = f"{disp_counts['speed-up']} tests > 2s"
             elif disp_counts["consolidate"] > 0:
                 mod_disp = "consolidate"
-                mod_owner = "83nnyn"
+                mod_owner = "73mux-bor41"
                 mod_reason = (
                     f"{disp_counts['consolidate']} tests with identical coverage peers"
                 )

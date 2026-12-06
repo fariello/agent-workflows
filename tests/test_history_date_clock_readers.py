@@ -1,4 +1,4 @@
-"""Tests for history date clock reader timezone invariance (IPD 840y6i).
+"""Tests for history date clock reader timezone invariance (IPD 15xij-qoh23).
 
 Asserts that staleness verdicts returned by attention._age_marker are invariant
 under the reader's timezone by testing across UTC, east of UTC (XXX-20, UTC+20),

@@ -1,13 +1,13 @@
-"""Deterministic verifiers for production actions (artdispatch aeq7f8).
+"""Deterministic verifiers for production actions (artdispatch 85niz-xez46).
 
-Pure-ish module implementing the verification codes from spec 25kzda 4.8 / z7nbn1 4.4 / 89xjll:
+Pure-ish module implementing the verification codes from spec 76hik-sih74 4.8 / 52zoy-zeg35 4.4 / 72wad-nit19:
   - SPEC-PLAN-COUNT
   - SPEC-PLAN-CONFORMANCE
   - SPEC-PLAN-GATE-CARRY
   - SPEC-PLAN-TRACE
 
 Each verifier returns a list of findings `[(code, plan_or_source_id6, message)]` rendered from the
-25kzda 4.8 message templates.
+76hik-sih74 4.8 message templates.
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ from agent_workflows import ipd_lint as _lint
 _CARRIER_RULE = "check.ipd-uncarried-obligation"
 _TERMINAL_DISPOSITIONS = frozenset(("executed", "superseded", "not-executed"))
 
-# Spec requirement IDs cutover (spec 89xjll Section 5.1 / IPD rtvdak E-06): specs adopt
+# Spec requirement IDs cutover (spec 72wad-nit19 Section 5.1 / IPD 49cod-cab33 E-06): specs adopt
 # requirement and acceptance IDs GOING FORWARD, so a spec whose FILENAME date is at or after
 # the cutover is bound by SPEC-PLAN-TRACE, while a pre-cutover spec is grandfathered.
 # THIS CONSTANT IS THE FALLBACK, NOT THE BOUNDARY: `spec_requires_requirement_ids` resolves
@@ -110,7 +110,7 @@ def _plan_id_from_state(st: Any, path: Path) -> str:
 
 
 def _from_backlog_from_state(st: Any) -> str | None:
-    """Return usable ``From-Backlog`` id6 from an ``artifact_meta.State`` (plan okp2o4)."""
+    """Return usable ``From-Backlog`` id6 from an ``artifact_meta.State`` (plan 88raj-fiy50)."""
     if st is None:
         return None
     raw = (getattr(st, "fields", None) or {}).get("from_backlog")
@@ -397,7 +397,7 @@ def existing_handoff_plans(
 
 
 def _read_from_backlog(text: str) -> str | None:
-    """The plan's `- From-Backlog:` id6, or None when absent, sentinel, or malformed (plan okp2o4)."""
+    """The plan's `- From-Backlog:` id6, or None when absent, sentinel, or malformed (plan 88raj-fiy50)."""
     return _from_backlog_from_state(_am.read_text(text, record_type="ipd"))
 
 
@@ -673,7 +673,7 @@ def _check_ipd_conformance(
                 continue
             # A freshly produced plan is still a draft for review; carrying its open and deferred
             # rows is the reviewer's job, checked by the reviewer's own review-finalize lint and the
-            # review merge gate (backlog `pay4hs`). Production must not refuse on it.
+            # review merge gate (backlog `39xuq-xoh99`). Production must not refuse on it.
             if diag.code == _CARRIER_RULE:
                 continue
             diags.append((diag.code, diag.message))
@@ -712,7 +712,7 @@ def spec_plan_set(
 ) -> list[tuple[str, str, str]]:
     """Verify SPEC-PLAN-SET: every produced orchestrator plan is ready for review.
 
-    Pass criterion (25kzda 4.8):
+    Pass criterion (76hik-sih74 4.8):
       Every produced orchestrator plan, evaluated by Section 2.5d (the probe may be asked).
       Every produced orchestrator is ready for review; a passing verdict is recorded for its current text.
     """
@@ -771,7 +771,7 @@ def spec_plan_conformance(
     """Verify SPEC-PLAN-CONFORMANCE: each produced plan is canonical, to-review, in pending/,
     carries From-Spec, concrete Scope-Paths, resolved Item-Dependencies, and conformant E/V checklists.
 
-    Pass criterion (25kzda 4.8):
+    Pass criterion (76hik-sih74 4.8):
       New IPD is canonical, `to-review`, in `pending/`, has `From-Spec: <id6>`, concrete Scope-Paths,
       a resolved `Item-Dependencies` statement, and conformant E/V checklists.
     """
@@ -803,7 +803,7 @@ def spec_plan_gate_carry(
     """Verify SPEC-PLAN-GATE-CARRY: a spec release gate is copied exactly to the IPD;
     an absent spec gate is not invented.
 
-    Pass criterion (25kzda 4.8):
+    Pass criterion (76hik-sih74 4.8):
       A spec release gate is copied exactly to the IPD; an absent spec gate is not invented.
     """
     repo = Path(repo)
@@ -843,9 +843,9 @@ _MARKER_RE = re.compile(r"^(?:[:.\-\s|]|\*\*|`)*`?\[(Should|Optional|Deferred)\]
 
 
 def parse_spec_requirement_ids(spec_text: str) -> tuple[set[str], set[str]]:
-    """Parse declared requirement and acceptance IDs from spec text (IPD rtvdak E-03 / spec 89xjll).
+    """Parse declared requirement and acceptance IDs from spec text (IPD 49cod-cab33 E-03 / spec 72wad-nit19).
 
-    Honors the declaration-site rule (spec 89xjll Section 4.1):
+    Honors the declaration-site rule (spec 72wad-nit19 Section 4.1):
       1. Appears at the beginning of a line outside of fenced code blocks, preceded by at most
          one structural marker (markdown bullet `- `, `* `, `+ `; table pipe `|`; heading `## `;
          or bare text at start of paragraph preceded by blank line).
@@ -911,7 +911,7 @@ def _parse_spec_ids_and_markers(
             can_start_para = False
         elif m_heading:
             rest = m_heading.group(1).strip()
-            can_start_para = True  # Start of section (spec 89xjll Section 4.1)
+            can_start_para = True  # Start of section (spec 72wad-nit19 Section 4.1)
         elif can_start_para:
             rest = stripped
             can_start_para = False
@@ -980,7 +980,7 @@ def _parse_spec_ids_and_markers(
 
 
 def _find_executed_linked_plans(repo: Path, spec_id6: str) -> list[Path]:
-    """Find plans in executed/ linking spec_id6 by From-Spec (spec 89xjll Section 6.1)."""
+    """Find plans in executed/ linking spec_id6 by From-Spec (spec 72wad-nit19 Section 6.1)."""
     repo = Path(repo)
     target_id6 = str(spec_id6).strip().lower()
     from agent_workflows.project_context import project_records_dir
@@ -1136,11 +1136,11 @@ def spec_plan_trace(
     """Verify SPEC-PLAN-TRACE: every mandatory spec requirement maps to at least one E item
     and every acceptance criterion maps to at least one V item; there are no unknown references.
 
-    Pass criterion (25kzda 4.8):
+    Pass criterion (76hik-sih74 4.8):
       Every mandatory spec requirement maps to at least one E item and every acceptance criterion
       maps to at least one V item; there are no unknown references
 
-    Citation-not-implementation limit (spec 89xjll Section 6.4):
+    Citation-not-implementation limit (spec 72wad-nit19 Section 6.4):
       A trace check proves only that a plan step CITES a requirement or acceptance identifier;
       it does NOT prove that the plan correctly, completely, or safely implements the requirement.
       SPEC-PLAN-TRACE is a structural citation gate, never a semantic proof of implementation.
@@ -1395,7 +1395,7 @@ def backlog_graduate_set(
 ) -> list[tuple[str, str, str]]:
     """Verify BACKLOG-GRADUATE-SET: every produced orchestrator plan is ready for review.
 
-    Pass criterion (25kzda 4.9):
+    Pass criterion (76hik-sih74 4.9):
       Every produced orchestrator plan, evaluated by Section 2.5d (the probe may be asked).
       Every produced orchestrator is ready for review; a passing verdict is recorded for its current text;
       only then may the item be set graduated.
@@ -1455,7 +1455,7 @@ def backlog_graduate_ipd(
     """Verify BACKLOG-GRADUATE-IPD: each produced plan is canonical, to-review, in pending/,
     carries From-Backlog, concrete Scope-Paths, resolved Item-Dependencies, and conformant E/V checklists.
 
-    Pass criterion (25kzda 4.9):
+    Pass criterion (76hik-sih74 4.9):
       EVERY generated IPD is canonical, `to-review`, in `pending/`, has resolved `Item-Dependencies`,
       and is conformant.
     """
@@ -1490,7 +1490,7 @@ def backlog_gate_handoff(
     """Verify BACKLOG-GATE-HANDOFF: if backlog blocks release R, every generated IPD
     also blocks R before the item is set graduated; all references resolve.
 
-    Pass criterion (25kzda 4.9):
+    Pass criterion (76hik-sih74 4.9):
       If backlog blocks release R, every generated IPD (or the generated spec) also blocks R
       before the item is set graduated; all references resolve.
     """
@@ -1539,7 +1539,7 @@ def backlog_cross_tree(
     """Verify BACKLOG-CROSS-TREE: no dangling gate, mismatched gate, orphaned live blocker,
     or dangling source link exists across the repository for this handoff.
 
-    Pass criterion (25kzda 4.9):
+    Pass criterion (76hik-sih74 4.9):
       No dangling gate, mismatched gate, orphaned live blocker, or dangling source link exists.
     """
     repo = Path(repo)
@@ -1636,7 +1636,7 @@ def backlog_graduate_legitimacy(
     """Verify BACKLOG-GRADUATE-LEGITIMACY: backlog changed open -> graduated through the setter
     only after the handoff commit; history cites the generated artifacts; the item was NOT set done.
 
-    Pass criterion (25kzda 4.9):
+    Pass criterion (76hik-sih74 4.9):
       Backlog changed `open -> graduated` through the setter only after the handoff commit;
       history cites the generated artifacts; the item was NOT set `done`.
     """

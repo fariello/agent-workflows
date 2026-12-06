@@ -1,4 +1,4 @@
-"""Legacy loader parity with today's readers (backlog `suth7l`).
+"""Legacy loader parity with today's readers (backlog `57fas-naj46`).
 
 The `artifact_meta` cache's legacy loader disagreed with `status_set`'s reader on 1388 of 3146
 records of this repository (measured 2026-11-07) and wrote no per-type field rows at all. These

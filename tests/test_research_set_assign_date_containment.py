@@ -1,4 +1,4 @@
-"""Tests for research set-assign --date containment, validation, and non-regressions (IPD plb8jx).
+"""Tests for research set-assign --date containment, validation, and non-regressions (IPD 24rip-wop75).
 
 Covers:
 - E-01 / V-01: Date validation reuse from research_cmd._refuse_unsafe_date.
@@ -32,7 +32,7 @@ from tests.record_builder import RecordBuilder, assert_field
 class _ResearchSetAssignContainmentTestCase(unittest.TestCase):
     """Base fixture for research set-assign date containment tests with bounded nesting depth.
 
-    SAFETY REQUIREMENT (IPD plb8jx E-04, PR-001):
+    SAFETY REQUIREMENT (IPD 24rip-wop75 E-04, PR-001):
     The fixture is nested several directories deep inside self.tmp_base:
         <tmp_base>/n1/n2/n3/repo
     whose records directory is:
@@ -538,7 +538,7 @@ class TestMechanismAndDetectionBlindness(_ResearchSetAssignContainmentTestCase):
     def test_mechanism_git_mv_refusal_and_shutil_fallback(self):
         """Pin F-04: git mv itself refuses out-of-tree destinations (exit 128); shutil.move swallows it.
 
-        The artifact_core.git_mv fallback defect was addressed under IPD 7sy2gm (backlog ki1uqk).
+        The artifact_core.git_mv fallback defect was addressed under IPD 94xeq-nap43 (backlog 96nuw-xag17).
         """
         # 1. Drive git mv directly to prove it refuses exit 128
         res = subprocess.run(

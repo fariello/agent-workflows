@@ -1,4 +1,4 @@
-"""Outcome tests for deduplicated set dispatch helpers (IPD c6f6sj).
+"""Outcome tests for deduplicated set dispatch helpers (IPD 80sot-goq78).
 
 Covers:
 1. Self-commit deduplication across both spellings (`aw specs set <path> --status <s> --commit`

@@ -1,4 +1,4 @@
-"""Tests for recording refusal findings at orchestrator retirement (plan vvqr34)."""
+"""Tests for recording refusal findings at orchestrator retirement (plan 46das-rag19)."""
 
 from __future__ import annotations
 

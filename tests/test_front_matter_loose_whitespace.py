@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Behavioral tests for loose leading whitespace tolerance in plan front matter.
 
-Restores behavioral coverage (yuhl6o S-06) originally in
+Restores behavioral coverage (13gin-wec89 S-06) originally in
 `tests/test_runner_refork_guard.py::FrontMatterReaderBehaviorTests` (deleted in `19313eed`),
 validating that `parse_plan_file` across both host drivers and the loose values of
 `artifact_meta.read_text` tolerate loose leading whitespace (`- `, `-  `, `-\t`), while strict internal

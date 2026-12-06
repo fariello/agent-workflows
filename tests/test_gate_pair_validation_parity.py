@@ -1,4 +1,4 @@
-"""Tests for ju3rhs E-05: Parity of typed gate-pair validation across all eight setter surfaces.
+"""Tests for 26xic-yoy47 E-05: Parity of typed gate-pair validation across all eight setter surfaces.
 
 Surfaces:
   1. aw specs set <path> --status deferred

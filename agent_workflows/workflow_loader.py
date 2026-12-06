@@ -1,6 +1,6 @@
 """Strict canonical-workflow loader -> normalized intermediate representation (IR).
 
-awoptimize Order 01 (`nmwy3m`) E-03. This is the build-time loader that turns a canonical workflow
+awoptimize Order 01 (`25sus-nun38`) E-03. This is the build-time loader that turns a canonical workflow
 SOURCE package (E-02 layout, YAML entry) into a validated, normalized IR that the compiler (E-04)
 consumes. It composes the two prior pieces:
 

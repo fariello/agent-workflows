@@ -1,4 +1,4 @@
-"""Tests for stale tab-completion detection, notification, and status command (s2yf26).
+"""Tests for stale tab-completion detection, notification, and status command (71bif-dov31).
 
 Covers:
 - E-01: Per-user notice throttle stamp (notice_stamp_path, read_notice_stamp, write_notice_stamp).

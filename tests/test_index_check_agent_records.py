@@ -38,9 +38,9 @@ def _create_fixture_repo(root: Path, *, mode: str = "missing") -> None:
       (clean, exit 0)
     - "stale": leftover INDEX files with outdated content beside the records (no finding, exit 0)
 
-    Plan 6qh68x (spec 4sd62s 4.5) deleted the INDEX-file drift rules (`check.stale-index-*`), so a
+    Plan 33wof-bop69 (spec 45xew-rij49 4.5) deleted the INDEX-file drift rules (`check.stale-index-*`), so a
     missing or stale INDEX file is not drift; the modes differ only in the files on disk. Plan
-    f6y2yy removed the INDEX builders from the "clean" mode: no command generates an INDEX file
+    29vik-tan23 removed the INDEX builders from the "clean" mode: no command generates an INDEX file
     any more, so "clean" and "missing" now leave the same tree.
     """
     (root / ".aw" / "config").mkdir(parents=True, exist_ok=True)
@@ -152,7 +152,7 @@ class IndexCheckSubprocessTests(unittest.TestCase):
                 self.assertEqual(res.stdout, CLEAN_MESSAGES[verb])
 
     def test_human_drifting_output_per_verb(self):
-        # Plan 6qh68x: a missing INDEX file is no longer a finding, so the verb reports clean.
+        # Plan 33wof-bop69: a missing INDEX file is no longer a finding, so the verb reports clean.
         _create_fixture_repo(self.root, mode="missing")
         for verb in VERBS:
             with self.subTest(verb=verb):
@@ -162,7 +162,7 @@ class IndexCheckSubprocessTests(unittest.TestCase):
                 self.assertEqual(res.stdout, CLEAN_MESSAGES[verb])
 
     def test_human_stale_output_per_verb(self):
-        # Plan 6qh68x deleted check.stale-index-*; plan g45vyv E-04 also removed INDEX.md from
+        # Plan 33wof-bop69 deleted check.stale-index-*; plan 37fac-dib97 E-04 also removed INDEX.md from
         # plans_index._EXCLUDE_NAMES, so a leftover plans/INDEX.md now surfaces as id-missing
         # (exit 1) rather than check.stale-index-*, while prompts and research stay clean.
         _create_fixture_repo(self.root, mode="stale")
@@ -239,7 +239,7 @@ class IndexCheckSubprocessTests(unittest.TestCase):
                     val_errors, [], f"Schema validation errors for {verb}: {val_errors}"
                 )
                 self.assertEqual(terminal.get("exit"), res.returncode)
-                # Plan 6qh68x deleted check.stale-index-*; plan g45vyv E-04 removed INDEX.md from
+                # Plan 33wof-bop69 deleted check.stale-index-*; plan 37fac-dib97 E-04 removed INDEX.md from
                 # plans_index._EXCLUDE_NAMES, so plans/INDEX.md reports id-missing (exit 1).
                 expected_rc = 1 if verb == "plans" else 0
                 self.assertEqual(res.returncode, expected_rc)
@@ -281,7 +281,7 @@ class IndexCheckSubprocessTests(unittest.TestCase):
         for verb in VERBS:
             with self.subTest(verb=verb):
                 res = run_cli(["index", verb, "--check", "--json"], cwd=self.root)
-                # Plan g45vyv E-04 removed INDEX.md from plans_index._EXCLUDE_NAMES (id-missing).
+                # Plan 37fac-dib97 E-04 removed INDEX.md from plans_index._EXCLUDE_NAMES (id-missing).
                 expected_rc = 1 if verb == "plans" else 0
                 self.assertEqual(res.returncode, expected_rc)
                 try:
@@ -334,7 +334,7 @@ class IndexCheckSubprocessTests(unittest.TestCase):
         plans_md = self.root / ".aw" / "records" / "plans" / "INDEX.md"
         plans_md.write_text("# Old plans index\n\n# Extra\n", encoding="utf-8")
 
-        # (b) --agent: plan 6qh68x deleted check.stale-index-*; plan g45vyv E-04 removed INDEX.md
+        # (b) --agent: plan 33wof-bop69 deleted check.stale-index-*; plan 37fac-dib97 E-04 removed INDEX.md
         # from plans_index._EXCLUDE_NAMES, so a leftover plans/INDEX.md reports id-missing (exit 1)
         # with zero check.stale-index-* diagnostics.
         res_agent = run_cli(["index", "all", "--check", "--agent"], cwd=self.root)

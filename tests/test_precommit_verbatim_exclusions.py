@@ -5,7 +5,7 @@ Like `tests/test_executed_transition_gate_e2e.py::PreCommitConfigStageRegistrati
 this is a CONFIGURATION assertion ensuring that .pre-commit-config.yaml does not silently drift
 from the toolkit's writer-side policy in `agent_workflows.artifact_core._VERBATIM_PRESERVED_SEGMENTS`.
 
-Without this pin, physical layout migrations (such as spec 20260817-3nao8m-01 which flattened
+Without this pin, physical layout migrations (such as spec 20260817-35goj-giy58-01 which flattened
 `.aw/records/docs/research/` to `.aw/records/research/`) update one and leave the other stale,
 causing content-mutating hooks to silently rewrite as-delivered research artifacts.
 """
@@ -52,7 +52,7 @@ class TestPrecommitVerbatimExclusions(unittest.TestCase):
         "records/research",
     }
 
-    # Spec 20260817-3nao8m-01 G4 flattened .aw/records/docs/research to .aw/records/research
+    # Spec 20260817-35goj-giy58-01 G4 flattened .aw/records/docs/research to .aw/records/research
     # and refused an intermediate .aw/records/docs/ migration hop. The tuple entry
     # ('.aw', 'records', 'docs', 'research') in artifact_core._VERBATIM_PRESERVED_SEGMENTS
     # is unreachable by design in repo layout; it is retained in the writer tuple only
@@ -82,7 +82,7 @@ class TestPrecommitVerbatimExclusions(unittest.TestCase):
     def _get_derived_probe_paths(self) -> List[str]:
         """Derive repo-relative probe paths from artifact_core._VERBATIM_PRESERVED_SEGMENTS.
 
-        Filters out dead segments (EXCLUDED_WRITER_SEGMENTS) as specified in IPD 3fat1n E-03(a).
+        Filters out dead segments (EXCLUDED_WRITER_SEGMENTS) as specified in IPD 98dog-kas43 E-03(a).
         """
         probe_paths = []
         for segments in artifact_core._VERBATIM_PRESERVED_SEGMENTS:

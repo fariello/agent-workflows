@@ -1,6 +1,6 @@
 """Single-writer state engine: DAG scheduling, lease serialization, and fail-closed state tracking.
 
-awoptimize Order 05 (`b1v3wl`) E-02.
+awoptimize Order 05 (`90xip-hut79`) E-02.
 
 Implements the single-writer state engine that consumes a compiled workflow (Order 01) and append-only
 ledger events (Orders 02/03), checks the dependency DAG and gate approvals, and releases only currently

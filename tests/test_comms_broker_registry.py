@@ -1,4 +1,4 @@
-"""Tests for comms broker discovery registry and dynamic target resolution (IPD ex539u)."""
+"""Tests for comms broker discovery registry and dynamic target resolution (IPD 84qay-vok35)."""
 
 from __future__ import annotations
 

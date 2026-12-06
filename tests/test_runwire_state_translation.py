@@ -1,6 +1,6 @@
 """Tests for runwire state translation and report-only transition check.
 
-IPD 32jpl1:
+IPD 14kis-moh84:
   - E-02: Totality over driver vocabulary.
   - E-04: Inert on happy path, loud on real violation, exception safety.
   - E-05: Both hosts drive shared funnel without private copies (behavioral proof).
@@ -529,7 +529,7 @@ def test_both_hosts_save_state_and_mutation_guard(
 
 
 def test_full_auto_review_to_execute_handoff_records_phase_advance(tmp_path: Path):
-    """feol8w E-02: reviewed/approved -> queued with auto_approved records phase-advance."""
+    """95bof-wov89 E-02: reviewed/approved -> queued with auto_approved records phase-advance."""
     run_dir = tmp_path / "phase_advance_run"
     run_dir.mkdir()
 
@@ -592,7 +592,7 @@ def test_full_auto_review_to_execute_handoff_records_phase_advance(tmp_path: Pat
 def test_reviewed_to_queued_without_auto_approved_stays_skipped_unmapped(
     tmp_path: Path,
 ):
-    """feol8w E-02: reviewed -> queued without auto_approved remains skipped-unmapped."""
+    """95bof-wov89 E-02: reviewed -> queued without auto_approved remains skipped-unmapped."""
     run_dir = tmp_path / "resume_requeue_run"
     run_dir.mkdir()
 

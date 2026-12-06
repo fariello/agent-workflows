@@ -1,6 +1,6 @@
 """End-to-end tests for opt-in `aw migrate artifact-ids` and mixed-format repository transition.
 
-Covers spec 2aqq1c R6.1-R6.4 and AC-6 (IPD lgh4yc E-02 / V-02):
+Covers spec 76yeh-wib20 R6.1-R6.4 and AC-6 (IPD 79soz-mad25 E-02 / V-02):
 - Preview-only default with deterministic preview token and zero-rewrite notice.
 - Bare `aw migrate` and group-level `aw migrate --apply artifact-ids` never enable `id10`.
 - Fail-closed prerequisite refusals (metadata_schema, legacy .agents/ layout, malformed/unwritable
@@ -1119,7 +1119,7 @@ def test_pause_safety_reverts_future_mints_keeps_id10_reads_and_mnemonic_rules(
         show_msg = f"post-pause show {nid} ({label}) failed: {out_s}\n{err_s}"
         assert rc_s == 0 and nid in out_s, show_msg
 
-    # Mnemonic <setid> enforcement remains active after --pause (spec 2aqq1c R6.4).
+    # Mnemonic <setid> enforcement remains active after --pause (spec 76yeh-wib20 R6.4).
     rc_bad_id10_set, _out_b1, _err_b1 = _run_cli_inproc(
         repo,
         [

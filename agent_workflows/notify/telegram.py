@@ -1,4 +1,4 @@
-"""Two-way Telegram notification channel (spec 6kwd2e R10.5, R10.6, R10.8a).
+"""Two-way Telegram notification channel (spec 21bis-mex58 R10.5, R10.6, R10.8a).
 
 Implements the Channel protocol over urllib.request with long polling,
 inline buttons with random tokens, threaded free-text replies, sender

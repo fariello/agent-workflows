@@ -1,7 +1,7 @@
 """End-to-end behavioral tests for linked-worktree companion context inheritance,
 companion doctor diagnostics, and unified companion carrier/evidence resolution.
 
-Covers IPD pbdtss (Set companion-bugs, Order 02; backlog rvxmzz items 3 and 6).
+Covers IPD 55gam-fin80 (Set companion-bugs, Order 02; backlog 80zeh-bub49 items 3 and 6).
 """
 
 from __future__ import annotations
@@ -1091,7 +1091,7 @@ def _provision_backend(
 
 
 class TestExternalRecordsCliAttentionAndCheckEngine(unittest.TestCase):
-    """Behavioral regression suite for IPD 7eivm2 across companion and AW_HOME backends."""
+    """Behavioral regression suite for IPD 80cix-juv94 across companion and AW_HOME backends."""
 
     def setUp(self) -> None:
         support.declare_execution_role(self)
@@ -2063,7 +2063,7 @@ def _provision_registered_companion_repo(
 
 @pytest.mark.core
 class TestCompanionHooksStagedGatesAndRunDiscovery(unittest.TestCase):
-    """Behavioral regression tests for 7hfx7r E-01, E-02, and E-03 on companion repos."""
+    """Behavioral regression tests for 16kuf-fet40 E-01, E-02, and E-03 on companion repos."""
 
     def test_executed_transition_gate_companion_raw_finalize_marker_and_target_isolation(
         self,

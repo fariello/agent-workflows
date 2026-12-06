@@ -1,4 +1,4 @@
-"""Tests for date reader clock parity across timezones (IPD hinpcf).
+"""Tests for date reader clock parity across timezones (IPD 42hey-tof41).
 
 Asserts that date readers compute "today" on the same clock that wrote the stored
 value they compare against:

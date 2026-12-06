@@ -1,9 +1,9 @@
-# CODEOWNERS - policy/CI/hook file protection (agentadhere Phase 5, IPD r2ks4k E-02).
+# CODEOWNERS - policy/CI/hook file protection (agentadhere Phase 5, IPD 67yog-gaj47 E-02).
 #
 # This file, TOGETHER WITH a GitHub "Require review from Code Owners" branch-protection rule that a
 # repo admin must ENABLE (see docs/branch-protection.md), makes the policy engine, the CI workflow
 # definitions, and the local-hook definitions require an owner review before they can be weakened
-# (findings bu9yij 7.8). HONEST LIMIT: a CODEOWNERS file by itself enforces NOTHING - it only takes
+# (findings 12res-cap84 7.8). HONEST LIMIT: a CODEOWNERS file by itself enforces NOTHING - it only takes
 # effect when branch protection with "Require review from Code Owners" is enabled on the default
 # branch (a remote repo-admin action the local toolkit cannot self-enforce).
 #

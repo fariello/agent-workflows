@@ -1,6 +1,6 @@
-"""Behavioral tests for the dormant `aw reviews record` and `aw walkthrough new` commands (IPD `724acb`).
+"""Behavioral tests for the dormant `aw reviews record` and `aw walkthrough new` commands (IPD `76wad-sax64`).
 
-Spec `4sd62s` 4.1a (typed review events), 4.2 (review payload, SHORT DESCRIPTION) and 4.6 (a
+Spec `45xew-rij49` 4.1a (typed review events), 4.2 (review payload, SHORT DESCRIPTION) and 4.6 (a
 walkthrough needs a log). Each migrated fixture is a real `git init` repository under `tmp_path`
 whose `project.json` carries `metadata_schema: 2` and whose subject plan has a
 `.aw/records/meta/<id6>.jsonl` log written by `artifact_meta.create`; each unmigrated fixture has no

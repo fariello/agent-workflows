@@ -1,6 +1,6 @@
 """Outcome tests for bounding Blocks-Release readers and writers to the metadata region.
 
-Covers IPD b92m14 (E-01 through E-08):
+Covers IPD 81hoj-war85 (E-01 through E-08):
 - Bounded Blocks-Release read through artifact_meta.read_text (loose value)
 - Bidirectional display divergence resolved between aw set and aw attention
 - Setter spellings (positional and flag) write byte-identical front matter

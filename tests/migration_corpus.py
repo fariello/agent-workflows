@@ -1,4 +1,4 @@
-"""Five-shape anonymized migration fixture corpus for spec 4sd62s C12 and AC-42.
+"""Five-shape anonymized migration fixture corpus for spec 45xew-rij49 C12 and AC-42.
 
 Each builder writes one committed git repository (or target + companion pair) of a
 recorded historical toolkit layout into a caller-supplied empty directory outside any
@@ -21,7 +21,7 @@ Structural evidence per shape (naming no private repository):
   files), with 164 overlapping ``plans/executed`` basenames (163 byte-identical
   ``.md`` plans plus ``.gitkeep``), 30 backlog entries in each tree, and 29 legacy
   timestamp names remaining under ``.agents/``.
-- ``idless_prose`` (shape c): derived from ``g5hpbb`` F-03 (measured on a private
+- ``idless_prose`` (shape c): derived from ``80xut-tec30`` F-03 (measured on a private
   repository, quoted here with no repository name or path): a tracked executed plan
   opening ``# Implementation Plan Document (IPD) - <title>`` with prose only and no
   ``- Id:`` or ``- Status:`` metadata bullets, paired with an unclassifiable ``.md``
@@ -34,7 +34,7 @@ Structural evidence per shape (naming no private repository):
 - ``companion_backend`` (shape e): constructed from
   ``project_context.project_records_dir`` and
   ``tests/test_records_root_accessor.py::test_accessor_companion``; no
-  companion-backend repository was surveyed (``9vf2iv`` OQ-01).
+  companion-backend repository was surveyed (``67vug-yag62`` OQ-01).
 """
 
 from __future__ import annotations

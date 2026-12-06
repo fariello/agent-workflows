@@ -3,7 +3,7 @@
 Pins behavioral parity between the flag spelling (`aw backlog set <path> --status <status>`)
 and the positional spelling (`aw backlog set <status> <selector>`), and likewise for `aw specs set`.
 
-Governed by IPD afdmn6 (Set setdisp, Order 02) under spec wy9aru.
+Governed by IPD 25raq-cuw45 (Set setdisp, Order 02) under spec 24mob-sas93.
 
 DELIBERATE DUPLICATION NOTE:
 This module deliberately duplicates three specific checks that already exist in:
@@ -12,7 +12,7 @@ This module deliberately duplicates three specific checks that already exist in:
 - tests/test_status_set.py::TestGateFieldClearingOnStatusChange (gate-field clearing)
 
 Those existing test files pin their respective axes as POLICY (this refusal must fire, written
-after historical defects mawwlc/47ttnv, gatefollows, and 43p53n). This harness pins them as
+after historical defects 79taj-cey61/17qar-gop87, gatefollows, and 41hek-xeh77). This harness pins them as
 PARITY under migration (both spellings must behave identically). Consolidating them would remove
 the policy fences that guard against regression independently of migration, and would obscure
 the git history explaining why each defect fence exists.
@@ -46,14 +46,14 @@ from tests.record_builder import RecordBuilder, assert_field, assert_no_field
 
 # Date normalizer:
 # Hides the UTC-versus-local date stamp divergence between engines.
-# Owned by 2wae2x / fnb8pl / lq2w86 (release-gated; unified onto core.utc_history_date()
-# by 5ivkdh). Normalized by shape per spec wy9aru S3 to avoid cross-midnight races without
+# Owned by 79nib-dak69 / 24bun-jaj68 / 95yip-hos31 (release-gated; unified onto core.utc_history_date()
+# by 34sip-fob64). Normalized by shape per spec 24mob-sas93 S3 to avoid cross-midnight races without
 # reading a clock in the test.
 _DATE_SHAPE_RE = re.compile(r"^- (\d{4}-\d{2}-\d{2}) ", re.MULTILINE)
 
 # Actor normalizer:
 # Hides the parenthesized writer identity divergence: (aw backlog) vs (aw set) vs (aw specs).
-# Declined to unify in jbipfa as truthful attribution of the distinct writer identities.
+# Declined to unify in 14vad-yom31 as truthful attribution of the distinct writer identities.
 _ACTOR_RE = re.compile(r" \((aw backlog|aw specs|aw set|[^)]+)\):")
 
 
@@ -73,7 +73,7 @@ def normalize_history_line(line: str) -> str:
 
 
 # Explicit message parameter:
-# Owned by jbipfa F-10. Defaulted messages differ between engines ("status -> <s>" vs
+# Owned by 14vad-yom31 F-10. Defaulted messages differ between engines ("status -> <s>" vs
 # "status set to <s>"), so every cross-spelling comparison passes an explicit --message.
 
 
@@ -887,7 +887,7 @@ class TestBacklogSetDispatchParity(unittest.TestCase):
     def test_backlog_unsafe_descriptive_newline_refusal_agreement(self) -> None:
         """Both spellings refuse embedded newlines in --message and --gate-ref with rc 2.
 
-        Reclassified from E-04 (h): added to the shared engine by 4gwgo3 (commit a165cb65b).
+        Reclassified from E-04 (h): added to the shared engine by 69tay-pod97 (commit a165cb65b).
         """
         for spelling in ("status", "positional"):
             # Embedded newline in --message
@@ -987,8 +987,8 @@ class TestBacklogSetDispatchParity(unittest.TestCase):
     def test_backlog_relocation_porcelain_shape_agreement(self) -> None:
         """Both spellings leave a single staged 'R' rename in porcelain under --no-commit.
 
-        Governed by spec wy9aru AC-5 ("A relocation performed by either spelling appears in
-        git status --porcelain as a single R rename") and backlog r73v9i.
+        Governed by spec 24mob-sas93 AC-5 ("A relocation performed by either spelling appears in
+        git status --porcelain as a single R rename") and backlog 85piv-xow98.
         """
         for spelling in ("status", "positional"):
             with tempfile.TemporaryDirectory() as tmp:
@@ -1893,7 +1893,7 @@ class TestSetDispatchExpectedDifferences(unittest.TestCase):
     """
 
     def test_backlog_sidecar_append_expected_difference(self) -> None:
-        """Axis (d): both spellings append transition events to per-artifact meta/<id6>.jsonl (spec 4sd62s 4.1)."""
+        """Axis (d): both spellings append transition events to per-artifact meta/<id6>.jsonl (spec 45xew-rij49 4.1)."""
         # --status spelling appends to meta/bk0001.jsonl
         with tempfile.TemporaryDirectory() as tmp:
             repo = _setup_repo(Path(tmp))
@@ -1954,9 +1954,9 @@ class TestSetDispatchExpectedDifferences(unittest.TestCase):
     def test_backlog_setid_multi_selector_expected_difference(self) -> None:
         """Axis (e): setid selector moves one item under --status, both items under positional.
 
-        Owning artifact: spec wy9aru Section 4.5.
+        Owning artifact: spec 24mob-sas93 Section 4.5.
         Canonical side: shared engine's selector vocabulary (multi-target batch) is canonical.
-        Child that flips it: child 05 (vhiqo6) migrates backlog.run_set onto shared engine.
+        Child that flips it: child 05 (92viv-cov53) migrates backlog.run_set onto shared engine.
         """
         # --status spelling transitions ONLY the first match (res.paths[0])
         with tempfile.TemporaryDirectory() as tmp:
@@ -2038,9 +2038,9 @@ class TestSetDispatchExpectedDifferences(unittest.TestCase):
     def test_specs_selector_resolution_expected_difference(self) -> None:
         """Axis (f): aw specs set --status accepts path only; positional resolves id6/setid.
 
-        Owning artifact: spec wy9aru Section 4.5 and OQ-2.
+        Owning artifact: spec 24mob-sas93 Section 4.5 and OQ-2.
         Canonical side: shared engine's selector vocabulary (accepts id6/setid/path) is canonical.
-        Child that flips it: child 04 (m94eht) migrates specs.run_set onto shared engine.
+        Child that flips it: child 04 (23rag-kut30) migrates specs.run_set onto shared engine.
         """
         # --status spelling given id6 fails with rc 2 (path only)
         with tempfile.TemporaryDirectory() as tmp:
@@ -2100,9 +2100,9 @@ class TestSetDispatchExpectedDifferences(unittest.TestCase):
     def test_backlog_enum_validation_at_function_expected_difference(self) -> None:
         """Axis (g): backlog.run_set refuses invalid enums with rc 2; status_set accepts and writes.
 
-        Owning artifact: spec wy9aru Section 4.7 (refusals unioned per C2).
+        Owning artifact: spec 24mob-sas93 Section 4.7 (refusals unioned per C2).
         Canonical side: backlog.run_set refusal is canonical (must refuse invalid enum).
-        Child that flips it: child 05 (vhiqo6) / child 04.
+        Child that flips it: child 05 (92viv-cov53) / child 04.
 
         NOTE ON REACHABILITY (OQ-01 / F-07):
         Argparse `choices` pre-filters invalid enums at the CLI surface before dispatch, so
@@ -2142,7 +2142,7 @@ class TestSetDispatchExpectedDifferences(unittest.TestCase):
                 item.read_bytes(), before_bytes, "file must remain unchanged"
             )
 
-        # status_set.run_set_command directly called with invalid work_kind returns rc 2 and writes nothing (flipped by child 05 vhiqo6)
+        # status_set.run_set_command directly called with invalid work_kind returns rc 2 and writes nothing (flipped by child 05 92viv-cov53)
         with tempfile.TemporaryDirectory() as tmp:
             repo = _setup_repo(Path(tmp))
             item = _create_backlog_item(repo, status="open", item_id="bk0001")
@@ -2186,7 +2186,7 @@ class TestSetDispatchExpectedDifferences(unittest.TestCase):
 class TestSetEntryConvergence(unittest.TestCase):
     """Pin the entry fork collapse and behavioral convergence for backlog set and specs set.
 
-    Governed by IPD 19fch9 (Set setdispfork, Order 01).
+    Governed by IPD 89ruv-mak22 (Set setdispfork, Order 01).
     Outcome testing only: drives CLI surfaces via cli.main (and direct adapter calls for
     the hand-built Namespace fallback).
     """

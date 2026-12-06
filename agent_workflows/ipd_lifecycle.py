@@ -1,6 +1,6 @@
 """Single-IPD execution lifecycle: the fail-closed `aw ipd begin` execution-start receipt.
 
-IPD ipdgates Order 03 (`xjbvu2`). Before an approved IPD's execution begins, there must be a durable,
+IPD ipdgates Order 03 (`44xay-vis40`). Before an approved IPD's execution begins, there must be a durable,
 independently-inspectable proof that the plan passed the `pre-execution` gate at a known base HEAD,
 with its requirements and `Scope-Paths` FROZEN. `aw ipd begin <plan> --actor <agent/model>` produces
 that proof: a LOCAL, gitignored receipt under ``.aw/state/ipd-lifecycle/<id6>.receipt.json``.
@@ -59,7 +59,7 @@ from agent_workflows.artifact_core import (
 )
 
 # --------------------------------------------------------------------------------------
-# Execution ROLE (wtiso-03 `rchpms` E-04). x03wgn Section 2 "Receipt ownership does not mean agent
+# Execution ROLE (wtiso-03 `49tov-xit60` E-04). 87xez-fut48 Section 2 "Receipt ownership does not mean agent
 # tool compliance" + Section 3 `AW-LIFECYCLE-ROLE-001`.
 #
 # The runner owns begin/finalize for a managed lane. Receipt OWNERSHIP alone does not stop an in-lane
@@ -92,15 +92,15 @@ def runner_owns_lifecycle_notice(
 ) -> str:
     """The turn-start ADVERTISEMENT of the rule :data:`LIFECYCLE_ROLE_ERROR` enforces at turn end.
 
-    roleadv-01 (`8b9ufm`) E-02/E-03, from backlog `fvl44r`. Returns the prompt block when the DRIVER
+    roleadv-01 (`36res-fev61`) E-02/E-03, from backlog `81xuy-wey73`. Returns the prompt block when the DRIVER
     owns the lifecycle transition, and the delegated transition instructions when it does not (lifegate
-    e25iy9 E-10 / PR-104). ONE definition, so every prompt surface on every host renders byte-identical
+    13sej-kiz72 E-10 / PR-104). ONE definition, so every prompt surface on every host renders byte-identical
     text and no host can drift from the other on an AUTHORITY rule.
 
     WHY IT IS ADVERTISED AT ALL, since the rule was already enforced. `_refuse_worker_role_verb`
     states the rule correctly but only at the END of a turn, in the agent's face, after the work is
     done; the prompt that OPENED the turn said nothing about who owns the transition and its only
-    mention of finalize presupposed the agent performed it. Measured cost: plan `03ie04` completed
+    mention of finalize presupposed the agent performed it. Measured cost: plan `79boq-raf31` completed
     every `E-*` and `V-*` item with evidence and then spent its terminal output reasoning at length
     about a refusal that is the expected path. Enforcement and advertisement are not alternatives;
     enforcing an unadvertised rule bills a whole agent turn to teach it.
@@ -351,10 +351,10 @@ def _refuse_worker_role_verb(verb: str) -> int:
     resolution, gate, receipt write, or plan mutation, so a refused invocation has NO side effect
     whatsoever - that is the point: a forked worker receipt is exactly what this prevents.
 
-    THE EXPECTED-PATH FRAMING (roleadv-01 `8b9ufm` E-05) exists because this is a NON-ERROR path for a
+    THE EXPECTED-PATH FRAMING (roleadv-01 `36res-fev61` E-05) exists because this is a NON-ERROR path for a
     managed lane that READS as a hard failure: stderr plus a nonzero exit. An agent that hits it after
     doing everything right has historically spent its terminal output explaining a refusal that was
-    simply the normal handoff (measured: plan `03ie04` reported `substantially-complete` with a long
+    simply the normal handoff (measured: plan `79boq-raf31` reported `substantially-complete` with a long
     `incomplete_requirements` entry, every word correct and none of it necessary).
 
     IT SAYS OBLIGATION DISCHARGED, NEVER OUTCOME GUARANTEED, and the distinction is deliberate. This
@@ -386,13 +386,13 @@ def _refuse_worker_role_verb(verb: str) -> int:
 
 # Receipt schema version (bump on an incompatible receipt-shape change).
 #
-# v2 (wtiso-03 `rchpms` E-02): adds ``frozen_region_digest``, which REPLACES ``plan_content_digest``
-# as the receipt's validity key (see :func:`frozen_region_digest` and backlog `xmqv5l`).
+# v2 (wtiso-03 `49tov-xit60` E-02): adds ``frozen_region_digest``, which REPLACES ``plan_content_digest``
+# as the receipt's validity key (see :func:`frozen_region_digest` and backlog `91dud-zak19`).
 # ``plan_content_digest`` is still WRITTEN, so the shape is additive and every existing reader keeps
 # working; a v1 receipt that predates the field falls back to the old whole-file rule in
 # :func:`receipt_is_current`, so an old receipt is never spuriously accepted.
 #
-# v3 (m94le9 `42ertq` E-02): adds an additive, OPTIONAL ``lane`` block (``branch``, ``lane_id``,
+# v3 (65cew-woy62 `69sar-dic27` E-02): adds an additive, OPTIONAL ``lane`` block (``branch``, ``lane_id``,
 # ``base_commit``, ``disposition``, ``recorded_at``) recorded by :func:`record_allocated_lane`.
 # The change is additive and the ``lane`` block is optional; its absence is a legal and expected shape
 # taking the unchanged fallback path. Note the counter-precedent: ``record_scope_reasons`` (commit
@@ -416,7 +416,7 @@ EXIT_CANNOT_RUN = 2
 _RECEIPT_SUBDIR = ("state", "ipd-lifecycle")
 
 # --------------------------------------------------------------------------------------
-# Finalize transaction journal + lock (Order 3xh53a). Reuses the repository's canonical
+# Finalize transaction journal + lock (Order 72vir-voh28). Reuses the repository's canonical
 # crash-safe pattern from layout_migration.MigrationManager: an exclusive writer lock + an
 # atomically-checkpointed transaction journal under the gitignored .aw/state/runtime/ tree, with
 # idempotent resume/rollback driven by the persisted phase (never volatile in-memory snapshots).
@@ -506,7 +506,7 @@ def clear_checkout_control_root_cache() -> None:
 
 
 def checkout_git_common_dir(start: Path) -> Optional[Path]:
-    """The checkout's shared git common directory (backlog ``cjrjtu`` / spec ``7ckptx`` R6.1).
+    """The checkout's shared git common directory (backlog ``99qor-tur53`` / spec ``50wuq-buw14`` R6.1).
 
     Returns the checkout's ABSOLUTE git common directory (``Path``), or ``None`` when:
     * ``start`` is not a directory
@@ -548,7 +548,7 @@ checkout_common_dir = checkout_git_common_dir
 def clean_delta_control_root(start: Path | str) -> Optional[Path]:
     """Return the project control root under AW_HOME if start is in a clean-delta checkout, else None.
 
-    Single predicate-accessor for clean-delta checkouts (IPD qk0ew6, PR-005).
+    Single predicate-accessor for clean-delta checkouts (IPD 62ses-suh21, PR-005).
     Resolves the main worktree exactly as checkout_control_root does (common dir named .git -> its parent)
     and returns clean_delta_project_dir(main), or None for a non-clean-delta checkout, a non-git dir,
     a bare repo, or any OSError/ValueError/RuntimeError (TOTAL).
@@ -590,7 +590,7 @@ def clean_delta_control_root(start: Path | str) -> Optional[Path]:
 
 
 def checkout_control_root(start: Path) -> Path:
-    """The checkout's ONE control root for any path inside it (backlog ``dh0uno``, IPD ``qk0ew6``).
+    """The checkout's ONE control root for any path inside it (backlog ``25gej-zok13``, IPD ``62ses-suh21``).
 
     Control state (begin receipts, the finalize writer lock, finalize transaction journals) belongs
     to the CHECKOUT, not to whichever worktree happens to be the caller's cwd. This function is the
@@ -599,7 +599,7 @@ def checkout_control_root(start: Path) -> Path:
 
     The control root is the ``.aw``-equivalent root of the checkout, which is ``<main>/.aw`` for every
     mode except clean-delta, where it is the project's home directory ``<AW_HOME>/projects/<project_id>``
-    (cite irjoga OQ-04, resolved 2026-10-15, and IPD qk0ew6).
+    (cite 34mag-kig60 OQ-04, resolved 2026-10-15, and IPD 62ses-suh21).
 
     Behavior, and the honest limits of it:
 
@@ -612,7 +612,7 @@ def checkout_control_root(start: Path) -> Path:
     * GIT COULD NOT EVEN BE SPAWNED (git absent, or the OS refused a fork) -> ``start/.aw``, the same
       fallback the nonzero-returncode branch takes. This function must be TOTAL: its callers
       (:func:`receipt_dir`, :func:`finalize_lock_path`, :func:`finalize_journal_path`) were PURE path
-      composition before ``dh0uno`` and are called from loops and from error-message formatting, so a
+      composition before ``25gej-zok13`` and are called from loops and from error-message formatting, so a
       raise here would surface in places that cannot handle it. The case that matters most is
       :func:`release_finalize_lock`, which runs from a ``finally:`` during finalize: a raise there
       both LEAKS the writer lock and REPLACES the real in-flight exception with a confusing git
@@ -724,7 +724,7 @@ def home_state_project_root(repo_root: Path | str) -> Optional[Path]:
     """Return ``<AW_HOME>/projects/<project_id>`` when runtime state must route to AW_HOME.
 
     Routes runtime control state under ``AW_HOME`` when any of three conditions holds
-    (IPD 53z4se, backlog 2vj8w3):
+    (IPD 10guy-tug80, backlog 49rug-seh68):
     1. The repository is a clean-delta checkout (:func:`clean_delta_control_root` is not ``None``).
     2. The primary checkout has a legacy ``.agents/`` layout without a canonical ``.aw/`` layout.
     3. The primary checkout explicitly configures ``records_backend == "home"`` (from
@@ -776,7 +776,7 @@ def home_state_project_root(repo_root: Path | str) -> Optional[Path]:
 
 
 def control_state_dir(repo_root: Path | str, *parts: str | Path) -> Path:
-    """Return the control state directory for runtime state (IPD qk0ew6 E-06, IPD 53z4se E-01).
+    """Return the control state directory for runtime state (IPD 62ses-suh21 E-06, IPD 10guy-tug80 E-01).
 
     Routes to ``<AW_HOME>/projects/<project_id>/state/...`` via :func:`home_state_project_root`
     for:
@@ -799,7 +799,7 @@ def control_state_dir(repo_root: Path | str, *parts: str | Path) -> Path:
     return base
 
 
-# ---- LIFECYCLE LANE NUDGE (lifegate m47znv E-02 / E-03, backlog dvonrn D1) -----------------------
+# ---- LIFECYCLE LANE NUDGE (lifegate 60ton-hiy38 E-02 / E-03, backlog 63faz-gir86 D1) -----------------------
 # When begin or finalize runs in the main checkout while a lane for that plan exists, print ONE advisory
 # line saying that finalizing there keeps main cleaner. It is advisory ONLY: it never changes an exit
 # code, never withholds a transition, never gates anything, and never asks a question.
@@ -811,7 +811,7 @@ LIFECYCLE_LANE_NUDGE_PREFIX = "aw: a lane for this plan exists"
 def format_lane_nudge_advisory(lane_id: str) -> str:
     """Format the advisory line recommending execution in the lane.
 
-    Backlog dvonrn D1 / lifegate m47znv E-03: This is D1's nudge, NEVER a refusal.
+    Backlog 63faz-gir86 D1 / lifegate 60ton-hiy38 E-03: This is D1's nudge, NEVER a refusal.
     Making it a refusal would reintroduce the location rule Order 02 deleted,
     in a politer costume.
     """
@@ -821,7 +821,7 @@ def format_lane_nudge_advisory(lane_id: str) -> str:
 def is_main_checkout(repo_root: Path) -> bool:
     """True iff repo_root resolves to the repository's main worktree.
 
-    lifegate m47znv E-03 / PR-203 / D-3, IPD qk0ew6 E-03.
+    lifegate 60ton-hiy38 E-03 / PR-203 / D-3, IPD 62ses-suh21 E-03.
     Decided by a concrete test on repo_root (the --dir target), not on cwd.
     Preferred: checkout_git_common_dir(repo_root).parent equals git rev-parse --show-toplevel.
     Any error or non-git directory returns False (F-8).
@@ -850,7 +850,7 @@ def is_main_checkout(repo_root: Path) -> bool:
 def find_lane_candidate_for_plan(repo_root: Path, plan_id: str) -> Optional[str]:
     """Find an unmerged lane candidate for plan_id, if one exists.
 
-    Backlog dvonrn D1 / lifegate m47znv E-02 (PR-202).
+    Backlog 63faz-gir86 D1 / lifegate 60ton-hiy38 E-02 (PR-202).
     Reuses worktree_lease.enumerate_lane_candidates with receipt_base='HEAD'.
     Filters out any candidate whose work has already landed (merged_into_target=True).
     Fail-safe: returns None on any error and never raises (F-8).
@@ -879,7 +879,7 @@ def maybe_emit_lane_nudge(
     """Emit the advisory line on stderr if in main checkout and an unmerged lane exists.
 
     Returns True if emitted, False otherwise. Total: never raises.
-    Backlog dvonrn D1 / lifegate m47znv E-03: Advisory ONLY, never changes exit codes,
+    Backlog 63faz-gir86 D1 / lifegate 60ton-hiy38 E-03: Advisory ONLY, never changes exit codes,
     never withholds transitions.
     """
     if not plan_id:
@@ -902,7 +902,7 @@ def maybe_emit_lane_nudge(
 def _runtime_dir(repo_root: Path) -> Path:
     """``<checkout control root>/state/runtime`` - the finalize lock and transaction journals.
 
-    Routed through :func:`checkout_control_root` (``dh0uno``): the old ``repo_root/.aw/state/runtime``
+    Routed through :func:`checkout_control_root` (``25gej-zok13``): the old ``repo_root/.aw/state/runtime``
     gave each linked worktree its OWN lock and journal directory, so two lanes could each hold "the"
     exclusive finalize lock at once and neither could observe the other's in-flight transaction.
     """
@@ -940,7 +940,7 @@ def _atomic_write_json_at(path: Path, payload: Dict[str, Any]) -> None:
 #: WHY IT WAITS AT ALL. This lock file is SHARED with ``commit_lock.writer_lock`` (``aw commit``,
 #: ``aw set``, the runners' self-commits), and it used to be checked exactly ONCE. With several
 #: drivers in one checkout that single check lost ordinary races: measured 2026-09-27, run
-#: ``run-20260927T001634Z-258437`` had TWO verified items (``8y13kn``, ``cnzrxb``) refused
+#: ``run-20260927T001634Z-258437`` had TWO verified items (``53beh-vow13``, ``21xoz-nij91``) refused
 #: ``fail-gate`` because a peer's commit held the lock at the instant finalize looked, and both
 #: holder PIDs had exited moments later.
 #:
@@ -1184,7 +1184,7 @@ def _repo_root(start: Path) -> Path:
     freezing ``HEAD``, the path-scoped finalize commit, the plan's own ``git mv``). Collapsing this to
     the main checkout would make finalize commit into the wrong tree.
 
-    What it must NOT decide is the CONTROL root. That is :func:`checkout_control_root`; see ``dh0uno``.
+    What it must NOT decide is the CONTROL root. That is :func:`checkout_control_root`; see ``25gej-zok13``.
     Before that split, the value returned here was also concatenated into ``.aw/state/...``, so a
     lane's product tree silently became its control root.
     """
@@ -1198,7 +1198,7 @@ def receipt_dir(repo_root: Path) -> Path:
 
     Anchored on the CHECKOUT via :func:`checkout_control_root`, not on the passed tree. Called with a
     linked lane worktree this used to return ``<lane>/.aw/state/ipd-lifecycle/``, i.e. a second
-    receipt store the driver could not see and teardown destroyed (backlog ``dh0uno``). Outside a Git
+    receipt store the driver could not see and teardown destroyed (backlog ``25gej-zok13``). Outside a Git
     checkout it still returns ``repo_root/.aw/state/ipd-lifecycle/``, unchanged.
     """
     return checkout_control_root(repo_root).joinpath(*_RECEIPT_SUBDIR)
@@ -1217,7 +1217,7 @@ def plan_content_digest(text: str) -> str:
 def frozen_region_digest(text: str, *, state: Optional[Any] = None) -> str:
     """A stable sha256 over ONLY the plan invariants that must not change mid-execution.
 
-    wtiso-03 (`rchpms`) E-01, fixing backlog `xmqv5l`. The receipt's ORIGINAL validity key was the
+    wtiso-03 (`49tov-xit60`) E-01, fixing backlog `91dud-zak19`. The receipt's ORIGINAL validity key was the
     whole-file ``plan_content_digest``, which made the receipt go stale on every CORRECT execution: a
     conforming executor MUST edit the plan it is executing (mark each E item performed, fill each V
     ``Observed evidence``/``Result``, append a ``## Workflow history`` line), so the byte digest always
@@ -1230,7 +1230,7 @@ def frozen_region_digest(text: str, *, state: Optional[Any] = None) -> str:
       * the requirement categories (via :func:`_requirements_from_plan`): scope, each E-item's action
         block, and each V-item's action block.
 
-    THE ACTION-BLOCK EXTRACTION (backlog `168p5j`, IPD `qurgra`):
+    THE ACTION-BLOCK EXTRACTION (backlog `57mod-vak74`, IPD `67vev-yaj13`):
     Previously, this digest read only opening lines via `Leaf.text`. The claim that "changing ... an
     E/V requirement line DOES invalidate the receipt" was FALSE for every continuation line from the day
     it was written: rewriting an item's continuation lines left the digest identical at
@@ -1261,9 +1261,9 @@ def frozen_region_digest(text: str, *, state: Optional[Any] = None) -> str:
       2. BOUNDED BLAST RADIUS: Of the 24 receipts in `.aw/state/ipd-lifecycle/` at the time of authoring,
          21 are schema v1 carrying no `frozen_region_digest` at all and take the legacy whole-file branch
          in `receipt_is_current`, untouched by this change.
-      3. HISTORICAL V2 RECEIPTS ARE DEAD: All 3 v2 receipts present at authoring (`63425h`, `e32j35`,
-         `xts8ux`) recorded `plan_path` under `plans/pending/` and none exists there now (`63425h` is in
-         `executed/`, `e32j35` and `xts8ux` in `superseded/`), so `check_engine._receipt_is_live` rejects
+      3. HISTORICAL V2 RECEIPTS ARE DEAD: All 3 v2 receipts present at authoring (`89tiv-pec73`, `13bit-nig43`,
+         `30kov-nac14`) recorded `plan_path` under `plans/pending/` and none exists there now (`89tiv-pec73` is in
+         `executed/`, `13bit-nig43` and `30kov-nac14` in `superseded/`), so `check_engine._receipt_is_live` rejects
          all three as TERMINAL PLAN regardless of this change.
       4. ANSWERABLE REFUSAL: The refusal produced by rule-change staleness is the no-scope-delta contract
          rewrite message, and `runner_shared.finalize_refusal_is_retryable` returns True for it, so the
@@ -1275,7 +1275,7 @@ def frozen_region_digest(text: str, *, state: Optional[Any] = None) -> str:
     Serialization is deterministic (``sort_keys=True`` over a mapping of sorted category lists) so the
     digest is stable across runs and dict-ordering changes.
 
-    THE PAYLOAD IS BUILT BY :func:`_frozen_region_payload`, NOT INLINE (rcptwiden `63425h` E-03), and
+    THE PAYLOAD IS BUILT BY :func:`_frozen_region_payload`, NOT INLINE (rcptwiden `89tiv-pec73` E-03), and
     that indirection is load-bearing rather than tidy: :func:`frozen_region_comparison` reproduces this
     exact payload with the RECEIPT's stored scope substituted in, and a second hand-written copy of the
     literal would silently drift from this one. A drifted copy would make the substitution never
@@ -1294,7 +1294,7 @@ def _frozen_region_payload(
     scope_paths_override: Optional[Sequence[str]] = None,
     state: Optional[Any] = None,
 ) -> Dict[str, Any]:
-    """THE ONE payload shape the frozen-region digest hashes (rcptwiden `63425h` E-03).
+    """THE ONE payload shape the frozen-region digest hashes (rcptwiden `89tiv-pec73` E-03).
 
     Extracted from :func:`frozen_region_digest` so exactly one construction of the
     ``{"scope_paths": ..., "requirements": {...}}`` literal exists. Two callers share it and MUST
@@ -1418,11 +1418,11 @@ def _frozen_scope_paths(
 
 
 # --------------------------------------------------------------------------------------
-# Event-derived lifecycle state (agentadhere Phase 3, IPD wqj1ne E-01).
+# Event-derived lifecycle state (agentadhere Phase 3, IPD 15joj-tuk98 E-01).
 #
-# Findings bu9yij 7.3: a freely-editable `- Status:` is trivially hand-editable, so the lifecycle
+# Findings 12res-cap84 7.3: a freely-editable `- Status:` is trivially hand-editable, so the lifecycle
 # state should be DERIVED from a validated event stream. We build ON the EXISTING history (no
-# parallel log, DECISION 16-wqj1ne-D1): for a PLAN the events are its inline `## Workflow history`
+# parallel log, DECISION 16-15joj-tuk98-D1): for a PLAN the events are its inline `## Workflow history`
 # records (record_history owns/defers to them; plans are excluded from the sidecar), for other
 # trees they are the sidecar records. The derived status runs ALONGSIDE the authoritative
 # `- Status:` read (OQ-01) - it validates/cross-checks, it does not replace the field this phase.
@@ -1470,7 +1470,7 @@ _FINALIZE_ACTORS: FrozenSet[str] = frozenset(
     ("aw ipd finalize", "aw finalize", "ipd finalize")
 )
 
-# The legal backward lifecycle transitions (spec ipd-spec E.1 as amended 2026-10-04, plan hm1h3l).
+# The legal backward lifecycle transitions (spec ipd-spec E.1 as amended 2026-10-04, plan 10sob-wiq40).
 # Permits every backward pair among draft, to-review, reviewed, approved, auto-approved (nine pairs).
 # A backward move into a terminal status, and any move out of a terminal status, stays illegal.
 _LEGAL_BACKWARD_EDGES: FrozenSet[Tuple[str, str]] = frozenset(
@@ -1635,7 +1635,7 @@ def _plan_status_events(text: str) -> List[Tuple[str, str, str]]:
         if token in _PLAN_STATUS_VOCAB:
             events.append((date, token, actor.strip()))
     # Inline history is stored newest-first; reverse to oldest-first for derivation.
-    # NOTE (IPD 63h054 / F-7): this reversal is preserved deliberately for `derive_plan_status`
+    # NOTE (IPD 51fov-giy11 / F-7): this reversal is preserved deliberately for `derive_plan_status`
     # and must NOT be changed here. The reversal is wrong for transition ordering (writers and
     # authors disagree on direction), but it is the shipped derivation behavior that cross-checks
     # `- Status:`. `check_engine.check_lifecycle_transitions` uses `_plan_status_event_groups`
@@ -1784,7 +1784,7 @@ def read_receipt(repo_root: Path, plan_id: str) -> Optional[Dict[str, Any]]:
 
 
 # --------------------------------------------------------------------------------------
-# RECEIPT-ABSENCE CLASSIFICATION (finidem `ld8lb3` E-02, backlog `894vzu`).
+# RECEIPT-ABSENCE CLASSIFICATION (finidem `42sux-ciq36` E-02, backlog `19zud-hiq33`).
 #
 # THE RECEIPT IS DELIBERATELY SINGLE-USE and that is NOT what is being changed here: a successful
 # finalize consumes it (see the "Consume the begin receipt" step in `_complete_after_commit`), which
@@ -1800,7 +1800,7 @@ def read_receipt(repo_root: Path, plan_id: str) -> Optional[Dict[str, Any]]:
 #                       that is already complete and committed.
 #   * STALE           - a receipt exists but the reviewed contract moved. Untouched by this change.
 #
-# Measured cost of the conflation, in run `run-20260917T210518Z-1714328` (IPD `63425h`): the agent
+# Measured cost of the conflation, in run `run-20260917T210518Z-1714328` (IPD `89tiv-pec73`): the agent
 # finalized its own plan, the driver's `driver_finalize` ran finalize a SECOND time 5m38s later, and
 # the false "no execution authority" refusal left a COMPLETE, COMMITTED, already-`executed/` item
 # recorded `substantially-complete` with its lane preserved as not-integrated. A human merged it by
@@ -1940,7 +1940,7 @@ def receipt_is_current(
 ) -> bool:
     """True when ``receipt`` still matches the plan's FROZEN REQUIREMENT+SCOPE contract.
 
-    INVARIANT (wtiso-03 `rchpms` E-03, fixing backlog `xmqv5l`): a receipt is current iff the plan's
+    INVARIANT (wtiso-03 `49tov-xit60` E-03, fixing backlog `91dud-zak19`): a receipt is current iff the plan's
     reviewed CONTRACT is unchanged - its frozen ``Scope-Paths`` plus its E/V requirement text - NOT
     iff the plan's bytes are unchanged.
 
@@ -1960,7 +1960,7 @@ def receipt_is_current(
     OQ-01 rule (a) (digest invalidation) is what this predicate enforces; the path-overlap collision
     rule (b) remains Order 04's finalize responsibility, not this function's.
 
-    UNCHANGED BY rcptwiden `63425h`, deliberately. That plan lets finalize ACCEPT one specific class of
+    UNCHANGED BY rcptwiden `89tiv-pec73`, deliberately. That plan lets finalize ACCEPT one specific class of
     difference (an additive scope widening) with a recorded reason, but it does so by asking
     :func:`frozen_region_comparison` a SECOND question AFTER this predicate has already said False. This
     predicate keeps meaning exactly "is the frozen contract byte-identical", so every other caller
@@ -1976,14 +1976,14 @@ def receipt_is_current(
 
 
 # --------------------------------------------------------------------------------------
-# The additive-widening comparison (rcptwiden `63425h` E-03/E-08/E-09)
+# The additive-widening comparison (rcptwiden `89tiv-pec73` E-03/E-08/E-09)
 # --------------------------------------------------------------------------------------
 #
 # WHY THIS EXISTS. `frozen_region_digest` hashes ONE opaque payload, so a plan that honestly DECLARED a
 # newly-needed path and a plan that REWROTE its reviewed requirements are indistinguishable: both yield
 # one False from `receipt_is_current` and both are refused as STALE. Measured 2026-09-16/17 in run
-# `run-20260917T023628Z-4108757`, that refusal stranded three of twelve items (`i3d6ml`, `tx6q0h`,
-# `sy7uwh`) whose ONLY frozen difference was an ADDED `Scope-Paths` entry, costing $95.71 and 3h10m and
+# `run-20260917T023628Z-4108757`, that refusal stranded three of twelve items (`83seh-wew76`, `10mey-yew84`,
+# `27map-vos14`) whose ONLY frozen difference was an ADDED `Scope-Paths` entry, costing $95.71 and 3h10m and
 # cascading into a `dependency-blocked` orchestrator. Meanwhile the CONCEALED edit finalized: an
 # undeclared uncommitted path is DISREGARDED as unowned and demands no reason at all (measured:
 # `out_of_scope_paths: []`, `disregarded_unowned_paths: ['tests/test_extra.py']`, precheck rc=0). So the
@@ -2094,7 +2094,7 @@ def frozen_region_comparison(
     :func:`_frozen_region_payload` (the SAME builder :func:`frozen_region_digest` uses, never a second
     copy), and compare to the stored digest. Equality proves every non-scope category is byte-identical.
     Verified against all three measured incidents: the substitution reproduces the stored digest for
-    `i3d6ml`, `tx6q0h` and `sy7uwh`, while a control that also rewrites an E-item's action text does not.
+    `83seh-wew76`, `10mey-yew84` and `27map-vos14`, while a control that also rewrites an E-item's action text does not.
 
     THE THREE INELIGIBLE SHAPES (E-09), each fail-closed and each named in ``ineligible_reason``:
 
@@ -2252,7 +2252,7 @@ def _baseline_ambiguity(
     offending in-scope paths.
 
     Two baselines, selected by the CALLER because only the caller knows where the turn will run
-    (lanetruth-02, z2isfg):
+    (lanetruth-02, 38pot-jir54):
 
       * ``isolated_baseline=False`` - the turn executes in THIS working tree, so the tree is the
         baseline and its in-scope uncommitted state is the ambiguity. This delegates to ``dirty_within``
@@ -2298,9 +2298,9 @@ def begin(
     """Run the fail-closed pre-execution gate and, on success, write the atomic begin receipt.
 
     Ordered fail-closed checks (each leaves NO valid receipt on failure):
-      0. worker-role check (wtiso-03 E-05 / lifegate e25iy9 E-02): a managed WORKER may not create
+      0. worker-role check (wtiso-03 E-05 / lifegate 13sej-kiz72 E-02): a managed WORKER may not create
          lifecycle authority. Checked FIRST, before any actor check, gate, or receipt write;
-      0b. plan-scoped holder check (lifegate e25iy9 E-03 / E-05 / E-07): refuses when another live
+      0b. plan-scoped holder check (lifegate 13sej-kiz72 E-03 / E-05 / E-07): refuses when another live
          run holds this plan or holder status is undeterminable;
       1. ``--actor`` is present, non-empty, and passes ``attention_contract.actor_refusal`` (the
          same shape finalize enforces, so a turn is never spent on an unfinalizable actor);
@@ -2317,7 +2317,7 @@ def begin(
     Only when all pass is the receipt built and written atomically. Steps 5 and 6 are ordered so the
     baseline check can scope itself to the frozen ``Scope-Paths``.
 
-    ``isolated_baseline`` (lanetruth-02, z2isfg) selects WHICH BASELINE step 6 measures, separating
+    ``isolated_baseline`` (lanetruth-02, 38pot-jir54) selects WHICH BASELINE step 6 measures, separating
     "where the receipt lives" from "what the turn will actually execute against":
 
       * ``False`` (the default, and every non-isolated turn): the caller's own WORKING TREE at
@@ -2341,7 +2341,7 @@ def begin(
     from agent_workflows import run_freeze
     from agent_workflows.run_evidence import get_git_head
 
-    # wtiso-03 E-05 / lifegate e25iy9 E-02: a managed WORKER may not create lifecycle authority.
+    # wtiso-03 E-05 / lifegate 13sej-kiz72 E-02: a managed WORKER may not create lifecycle authority.
     # Checked FIRST, before any actor check, gate, or receipt write, so a refused call has NO
     # side effect.
     if worker_role_active(os.environ if env is None else env):
@@ -2355,8 +2355,8 @@ def begin(
             findings=(ROLLUP_REFUSED_WORKER_ROLE,),
         )
 
-    # lifegate e25iy9 E-03 / E-05 / E-07: plan-scoped holder check. Sited immediately after the role gate.
-    # FENCE (e25iy9 E-05): The holder exception MUST come from the explicit `run_id` argument and
+    # lifegate 13sej-kiz72 E-03 / E-05 / E-07: plan-scoped holder check. Sited immediately after the role gate.
+    # FENCE (13sej-kiz72 E-05): The holder exception MUST come from the explicit `run_id` argument and
     # MUST NEVER be defaulted from `AW_RUN_ID` or any other environment variable. Both hosts export
     # `AW_RUN_ID` into the worker child environment for commit trailers; defaulting from the
     # environment would silently grant the worker the exception that D2 denies it.
@@ -2493,7 +2493,7 @@ def begin(
     #    changes THIS EXECUTION made (its commits since the frozen base, plus dirty paths it can be
     #    shown to own); since scopeattrib Order 01 it no longer demands a reason for a disjoint
     #    UNOWNED dirty path, which is exactly the rule applied here, so the two gates now agree.
-    #    WHICH baseline is measured depends on `isolated_baseline` (lanetruth-02, z2isfg): this tree
+    #    WHICH baseline is measured depends on `isolated_baseline` (lanetruth-02, 38pot-jir54): this tree
     #    when the turn will execute here, the frozen base COMMIT when it will execute in a fresh lane.
     scope_paths = _frozen_scope_paths(plan_text, state=plan_state, doc=doc)
     in_scope_dirty = _baseline_ambiguity(
@@ -2534,7 +2534,7 @@ def begin(
         "plan_path": _repo_relative(repo_root, plan_path),
         # Retained for readers/tests and for the legacy fallback, but NO LONGER the validity key.
         "plan_content_digest": plan_content_digest(plan_text),
-        # The validity key as of schema v2 (wtiso-03 E-02, fixing xmqv5l): the frozen
+        # The validity key as of schema v2 (wtiso-03 E-02, fixing 91dud-zak19): the frozen
         # requirements+scope contract, which a correct self-execution does not change.
         "frozen_region_digest": frozen_region_digest(plan_text, state=plan_state),
         "requirement_digest": frozen.requirement_digest,
@@ -2550,7 +2550,7 @@ def begin(
     if take_over_data is not None:
         receipt["take_over"] = take_over_data
 
-    # E-07 (psgyzw): preserve existing scope justifications and audit across recovery begins.
+    # E-07 (61jex-fod77): preserve existing scope justifications and audit across recovery begins.
     existing_receipt = read_receipt(repo_root, plan_id)
     if existing_receipt and isinstance(existing_receipt, dict):
         if existing_receipt.get("scope_justifications") is not None:
@@ -2719,7 +2719,7 @@ def record_allocated_lane(
     *,
     recorded_at: Optional[str] = None,
 ) -> Tuple[bool, str]:
-    """Record an allocated lane mapping onto the plan's EXISTING begin receipt (m94le9 `42ertq` E-02).
+    """Record an allocated lane mapping onto the plan's EXISTING begin receipt (65cew-woy62 `69sar-dic27` E-02).
 
     WHY AN UPDATE AND NOT A ``begin`` PARAMETER:
     ``runner_shared.execute_item_core`` calls ``driver_begin`` BEFORE ``allocate_isolation_worktree``
@@ -2776,7 +2776,7 @@ def record_allocated_lane(
 def _repo_relative(repo_root: Path, path: Path) -> str:
     """Return ``path`` relative to ``repo_root`` (POSIX).
 
-    Delegates to :func:`artifact_core.repo_relative_posix` (IPD ``61lsze``).
+    Delegates to :func:`artifact_core.repo_relative_posix` (IPD ``90bov-cak69``).
     The returned path is an IDENTITY key (``plan_rel`` feeds ``repo_root / plan_rel``,
     ``coord.path / plan_rel``, ``git checkout HEAD -- plan_rel``, and the owned commit paths)
     which is only sound for an in-root path; companion/external plans resolve their git
@@ -2953,7 +2953,7 @@ def _build_finalize_transition_inputs(
 
 
 # --------------------------------------------------------------------------------------
-# The finalize transaction (Order v7e88a): atomic terminal transition + scope comparison
+# The finalize transaction (Order 93quh-zoq35): atomic terminal transition + scope comparison
 # --------------------------------------------------------------------------------------
 
 
@@ -2997,7 +2997,7 @@ class ChangedPathSources(NamedTuple):
     """The two SOURCES of "paths this execution changed", kept apart by OWNERSHIP EVIDENCE.
 
     They are not interchangeable, which is why they are no longer collapsed at the point of
-    collection (scopeattrib Order 01, lbgzxg E-01):
+    collection (scopeattrib Order 01, 47wew-dam97 E-01):
 
     * ``committed`` - `git diff --name-only <base>..HEAD`. A commit EXISTS for each of these paths,
       so the change is durably attributable (to *someone*: see the honest bound below).
@@ -3009,12 +3009,12 @@ class ChangedPathSources(NamedTuple):
     shared checkout may commit under one git identity, so this split does NOT let finalize tell a
     co-worker's commit from its own.
 
-    WHAT SCOPEATTR `h9cn0y` DID ABOUT THAT BOUND, since Order 01 left it open (historically
-    tracked in backlog `a8eufb`): it does not lift it, and no honest reading of git can. Instead it
+    WHAT SCOPEATTR `70fuq-nos46` DID ABOUT THAT BOUND, since Order 01 left it open (historically
+    tracked in backlog `18hik-vey30`): it does not lift it, and no honest reading of git can. Instead it
     uses the one thing a commit DOES record, the COMMIT BOUNDARY, to decide whether a committed path
     belongs to this execution's work (see :func:`_execution_cohesive_committed_paths`). That is a
     heuristic with a stated cost, not the proof a commit trailer gives: the trailer fix has landed
-    (`199u11`, read via :func:`_trailer_owned_committed_paths`) and is consulted ahead of cohesion,
+    (`43yiy-kow46`, read via :func:`_trailer_owned_committed_paths`) and is consulted ahead of cohesion,
     while cohesion remains the fallback for untrailered and foreign commits.
     """
 
@@ -3060,9 +3060,9 @@ def _paths_changed_by_this_execution(repo_root: Path, base_head: str) -> List[st
     IT IS A TIME WINDOW, NOT AN ATTRIBUTION, and callers must not read it as one. In a shared
     checkout the range ``base..HEAD`` also contains every concurrent agent's commit, and the porcelain
     also contains their dirty files, so this set OVERSTATES what this execution produced. It said so
-    itself before scopeattr `h9cn0y` ("unrelated concurrent commits on disjoint paths are handled by
+    itself before scopeattr `70fuq-nos46` ("unrelated concurrent commits on disjoint paths are handled by
     the intervening-commit collision check, not here"), and that concession was the defect: MEASURED
-    2026-09-07, finalizing `mm6wuz` demanded ten scope reasons of which eight were other agents'
+    2026-09-07, finalizing `78jim-foc28` demanded ten scope reasons of which eight were other agents'
     commits. Attribution now happens where the two halves are still distinguishable, using
     :func:`_changed_path_sources` plus :func:`_working_tree_path_is_owned` and
     :func:`_execution_cohesive_committed_paths`.
@@ -3080,7 +3080,7 @@ _LAYOUT_LEGACY_ROOTS = (".agents/", "workflow-artifacts/")
 
 
 def _pure_layout_renames(repo_root: Path, base_head: str) -> FrozenSet[str]:
-    """Both endpoints of every PURE layout-migration rename in ``base..HEAD`` (legacyfin `9en4fy`).
+    """Both endpoints of every PURE layout-migration rename in ``base..HEAD`` (legacyfin `75wun-hin58`).
 
     A pure rename is one git reports at 100% similarity (`R100`, asked for with
     `--find-renames=100%`) whose source is under a legacy root and whose destination is under `.aw/`.
@@ -3148,7 +3148,7 @@ class CommittedAttribution(NamedTuple):
 def _run_record_committed_paths(
     repo_root: Path, id6: str, base_head: str
 ) -> CommittedAttribution:
-    """Committed paths attributable to THIS execution by its RUN RECORD's exact SHAs (`gys47u` E-01).
+    """Committed paths attributable to THIS execution by its RUN RECORD's exact SHAs (`45jav-jab67` E-01).
 
     THE EVIDENCE COHESION LACKS. :func:`_execution_cohesive_committed_paths` infers ownership from the
     commit BOUNDARY, because it has no channel naming this execution's commits. But the driver ALREADY
@@ -3156,24 +3156,24 @@ def _run_record_committed_paths(
     Reading it turns a heuristic into an exact answer for any tree that has a run corpus.
 
     MEASURED 2026-09-14, the incident that motivated this. Ten lanes stranded by an unrelated red test
-    were recovered into `main` in one pass. Finalizing `8tgg6g` (declaring its plan file,
+    were recovered into `main` in one pass. Finalizing `69qiw-huk95` (declaring its plan file,
     ``agent_workflows/runner_shared.py`` and ``tests/test_orchestrator_probe_cache.py``) demanded ~19
     ``--scope-reason`` answers, because FIVE non-merge commits in range touched the shared hot file
-    ``runner_shared.py`` and FOUR of them belong to other plans (`zexed1`, `3i0aaz`, `51vw4y`,
-    `b7xarm`). Cohesion therefore attributed all four foreign commits' full path sets to `8tgg6g`.
-    Answering that demand would have written into `8tgg6g`'s PERMANENT finalize record a claim that it
+    ``runner_shared.py`` and FOUR of them belong to other plans (`15gog-puf24`, `28wun-bip93`, `23cok-mih99`,
+    `33har-xoy25`). Cohesion therefore attributed all four foreign commits' full path sets to `69qiw-huk95`.
+    Answering that demand would have written into `69qiw-huk95`'s PERMANENT finalize record a claim that it
     deliberately edited ``cli.py`` and ``run_viewer.py``, which it never touched. This function reduces
     that same case to the three paths that are genuinely its own.
 
     WHY THE RUN CORPUS IS REACHABLE AT ALL, since it is gitignored: :func:`checkout_control_root`
-    resolves a linked worktree (a driver "lane") to the MAIN worktree's ``.aw`` (backlog ``dh0uno``),
+    resolves a linked worktree (a driver "lane") to the MAIN worktree's ``.aw`` (backlog ``25gej-zok13``),
     so an in-lane finalize reads the same records the driver wrote. This adds no new state location and
-    uses the accessor `8tgg6g`'s probe store already uses.
+    uses the accessor `69qiw-huk95`'s probe store already uses.
 
     TWO FILTERS, both load-bearing, neither cosmetic:
 
     * ANCESTOR OF HEAD. A run record may name a SHA from an abandoned or unmerged lane attempt
-      (measured: `mm5p3v` records SEVEN SHAs across two attempts). An abandoned attempt must not be
+      (measured: `34mub-hud84` records SEVEN SHAs across two attempts). An abandoned attempt must not be
       able to launder a path into "owned", so a SHA that is not an ancestor of HEAD contributes
       nothing.
     * INSIDE ``base_head..HEAD``. Attribution answers a question about THIS execution's window. A SHA
@@ -3188,13 +3188,13 @@ def _run_record_committed_paths(
     pair: a bare empty set would excuse EVERY committed path on absent evidence, the precise inversion
     of the gate's purpose.
 
-    HONEST LIMIT (`gys47u` OQ-02). The run record is locally writable, so this is not tamper-proof
+    HONEST LIMIT (`45jav-jab67` OQ-02). The run record is locally writable, so this is not tamper-proof
     provenance. That is acceptable HERE and only because this gate is already explicitly "a
     deterministic consistency check, NOT a tamper-proof authority boundary" (see the derived-status
     note above), and because the failure mode is ASYMMETRIC: a corrupted record can only cause a
     MISSING demand for a path the plan did commit, which is the same false EXCUSE cohesion already
     accepts and documents, never a false CLAIM written into permanent history. Non-forgeable
-    attribution is supplemented by commit trailers (stamped via ``a6xbso`` and read via ``199u11``),
+    attribution is supplemented by commit trailers (stamped via ``15goj-neb82`` and read via ``43yiy-kow46``),
     which land as an additive demand source ahead of cohesion; they compose with the run record
     instead of deciding alone because a trailer can only ADD a demand.
     """
@@ -3296,7 +3296,7 @@ def _run_record_committed_paths(
 def _execution_cohesive_committed_paths(
     repo_root: Path, base_head: str, scope_paths: Sequence[str]
 ) -> CommittedAttribution:
-    """Committed paths attributable to THIS execution by COMMIT COHESION (scopeattr `h9cn0y` E-02).
+    """Committed paths attributable to THIS execution by COMMIT COHESION (scopeattr `70fuq-nos46` E-02).
 
     THE PROBLEM THIS SOLVES, and why the obvious answers are all unavailable. A committed path in
     ``base..HEAD`` may belong to this execution or to a co-worker who committed to the same tree, and
@@ -3336,7 +3336,7 @@ def _execution_cohesive_committed_paths(
     footprint and cohesion knows NOTHING; the caller must then leave the committed half unfiltered.
     Returning a bare empty set here would read as "nothing is owned" and excuse every committed path on
     no evidence at all. MEASURED: without this switch, a plan whose ONLY commit was out-of-scope (the
-    ``p7dqwz`` counterexample, ``tests/test_ipd_lifecycle_cli.py``) stopped being refused, which is the
+    ``65seb-xud22`` counterexample, ``tests/test_ipd_lifecycle_cli.py``) stopped being refused, which is the
     precise inversion of the gate's purpose. The same applies when there is no fence (a grandfathered
     plan has nothing to anchor to) or when git fails.
     """
@@ -3376,7 +3376,7 @@ def _execution_cohesive_committed_paths(
 
 
 class TrailerAttribution(NamedTuple):
-    """Counts and paths classified by commit trailers in base_head..HEAD (Set trailread, 199u11)."""
+    """Counts and paths classified by commit trailers in base_head..HEAD (Set trailread, 43yiy-kow46)."""
 
     paths: FrozenSet[str]
     owned: int
@@ -3420,7 +3420,7 @@ def _commit_run_ownership(repo_root: Path, sha: str, plan_id6: str) -> str:
     names this execution.
 
     FAIL-CLOSED RULE: 'unknown' is NEVER treated as 'foreign', because the corpus
-    permanently contains untrailered commits (backlog j2srcc, wao266 OQ-03), and a trailer
+    permanently contains untrailered commits (backlog 43jez-fon62, 39xok-bew39 OQ-03), and a trailer
     is a consistency record, not tamper-proof provenance (the same honest limit
     _run_record_committed_paths states).
     """
@@ -3542,7 +3542,7 @@ def _scope_match(path: str, pattern: str) -> bool:
     path beneath it; an entry containing a glob is matched per-segment where `**` matches zero or
     more whole path segments, other glob tokens (`*`, `?`, `[...]`) match within a single segment,
     and trailing segments after `**` must match; a literal file matches exactly. This mirrors the
-    Scope-Paths grammar (Order oorry1).
+    Scope-Paths grammar (Order 74set-jog30).
     """
     p = path.strip().replace("\\", "/")
     pat = pattern.strip().replace("\\", "/")
@@ -3564,7 +3564,7 @@ def _scope_match(path: str, pattern: str) -> bool:
 def is_own_meta_log_path(
     path: str, plan_rel: str = "", *, plan_id: Optional[str] = None
 ) -> bool:
-    """True when ``path`` is the finalized plan's own ``meta/<id6>.jsonl`` event log (spec 4sd62s 4.4).
+    """True when ``path`` is the finalized plan's own ``meta/<id6>.jsonl`` event log (spec 45xew-rij49 4.4).
 
     Only the plan's own log is admitted; another artifact's ``meta/<other>.jsonl`` returns False.
     When ``plan_id`` is omitted, derives the id6 from ``plan_rel``'s filename via
@@ -3604,8 +3604,8 @@ def is_own_meta_log_path(
 def _is_implicitly_allowed(
     path: str, plan_rel: str, *, plan_id: Optional[str] = None
 ) -> bool:
-    """True when ``path`` is an implicit lifecycle-artifact allowance (Order oorry1), the plan file,
-    or the plan's own ``meta/<id6>.jsonl`` event log (spec 4sd62s 4.4).
+    """True when ``path`` is an implicit lifecycle-artifact allowance (Order 74set-jog30), the plan file,
+    or the plan's own ``meta/<id6>.jsonl`` event log (spec 45xew-rij49 4.4).
 
     The plan's own file (moving through the lifecycle), its own metadata event log, and the
     plans/records index refresh are always in scope and need not be declared. Another artifact's
@@ -3636,7 +3636,7 @@ def _working_tree_path_is_owned(
     cohesive_committed: Optional[Collection[str]] = None,
     plan_id: Optional[str] = None,
 ) -> bool:
-    """Is this changed path attributable to THIS execution? (Order 01 E-02; scopeattr `h9cn0y` E-02.)
+    """Is this changed path attributable to THIS execution? (Order 01 E-02; scopeattr `70fuq-nos46` E-02.)
 
     NOW JUDGES BOTH HALVES, so the name is a historical misnomer kept deliberately: it is asserted as
     a source substring by the ownership test-suite and renaming it would churn a proven surface for
@@ -3666,13 +3666,13 @@ def _working_tree_path_is_owned(
 
     * (Order 01 OQ-01/F3) an executor's OWN uncommitted out-of-scope edit is byte-identical to a
       co-worker's, so it is disregarded too; and
-    * (scopeattr `h9cn0y`) an executor's own COMMITTED out-of-scope path escapes the reason
+    * (scopeattr `70fuq-nos46`) an executor's own COMMITTED out-of-scope path escapes the reason
       requirement when it rides in an UNTRAILERED commit containing no declared path.
 
     The mitigation for both is the execution contract's path-scoped commits, which keep a plan's real
     work in commits anchored by its declared paths, where the reason requirement still fires. The
     second cost is now removed for trailered commits (read via ``_trailer_owned_committed_paths``, Set
-    ``trailread``, ``199u11``), but remains for untrailered commits and for raw ``git commit``; this
+    ``trailread``, ``43yiy-kow46``), but remains for untrailered commits and for raw ``git commit``; this
     is the strongest attribution available, and it is deliberately weaker than a proof.
     """
     if _is_implicitly_allowed(path, plan_rel, plan_id=plan_id):
@@ -3685,7 +3685,7 @@ def _working_tree_path_is_owned(
 
 
 # --------------------------------------------------------------------------------------------------
-# Finalizing a plan that has no begin receipt (legacyfin `18kg7o` E-03/E-04)
+# Finalizing a plan that has no begin receipt (legacyfin `60vux-heg35` E-03/E-04)
 # --------------------------------------------------------------------------------------------------
 
 RECEIPT_SOURCE_BEGIN = "begin-receipt"
@@ -3802,7 +3802,7 @@ def derive_baseline(
 
 
 def _no_cutover_hint(repo_root: Path, feature: str) -> str:
-    """A sentence naming a MISSING cutover, or "" when the repo has one (legacyfin `9en4fy` E-03).
+    """A sentence naming a MISSING cutover, or "" when the repo has one (legacyfin `75wun-hin58` E-03).
 
     The legacy predicate fails closed when the repository never stamped ``feature``, so every plan
     reads as current and a pre-cutover plan gets the strict path. MEASURED in a migrated repository:
@@ -3977,7 +3977,7 @@ def _finalize_precheck_impl(
 
     # 1. matching begin receipt must exist and still match the plan digest.
     #
-    # RECEIPT ABSENCE IS CLASSIFIED, NOT ASSUMED (finidem `ld8lb3` E-02/E-03, backlog `894vzu`). Both
+    # RECEIPT ABSENCE IS CLASSIFIED, NOT ASSUMED (finidem `42sux-ciq36` E-02/E-03, backlog `19zud-hiq33`). Both
     # branches still REFUSE with `EXIT_FINDINGS` - this function's verdict is unchanged and no gate is
     # weakened here - but they now carry DISTINCT finding ids and say what is actually true, so the
     # driver's finalize step can be idempotent (E-04) without ever keying on receipt ABSENCE.
@@ -4009,7 +4009,7 @@ def _finalize_precheck_impl(
                 evidence,
                 (FINDING_RECEIPT_ALREADY_FINALIZED,),
             )
-        # NO RECEIPT, NOT FINALIZED (legacyfin `18kg7o` E-04). Two legitimate ways forward, and the
+        # NO RECEIPT, NOT FINALIZED (legacyfin `60vux-heg35` E-04). Two legitimate ways forward, and the
         # line between them is whether `aw ipd begin` was AVAILABLE when the plan was approved:
         #   * LEGACY: approved before this repo's `ipd_begin_receipt` cutover, so nobody skipped
         #     anything. Proceed on a baseline derived from git, loudly, with no flag.
@@ -4070,7 +4070,7 @@ def _finalize_precheck_impl(
         evidence["receipt_source"] = RECEIPT_SOURCE_BEGIN
     widened_paths: List[str] = []
     if not receipt_is_current(receipt, plan_text, state=plan_state):
-        # THE ONE MISMATCH CLASS THAT IS A DECLARATION, NOT A CONTRACT REWRITE (rcptwiden `63425h`
+        # THE ONE MISMATCH CLASS THAT IS A DECLARATION, NOT A CONTRACT REWRITE (rcptwiden `89tiv-pec73`
         # E-04). The digest is still the fast path and still the authority for "unchanged"; this
         # structural comparison runs ONLY here, after the digest has already said "different", so an
         # unchanged plan costs nothing new. An ADDITIVE widening of `Scope-Paths` whose every other
@@ -4132,7 +4132,7 @@ def _finalize_precheck_impl(
             "note": (
                 "ADDITIVE Scope-Paths widening accepted: every frozen requirement category is "
                 "byte-identical and no declared path was removed. Each added path requires its own "
-                "--scope-reason (rcptwiden 63425h)."
+                "--scope-reason (rcptwiden 89tiv-pec73)."
             ),
         }
     evidence["pre_execution"] = receipt.get("pre_execution", {})
@@ -4170,14 +4170,14 @@ def _finalize_precheck_impl(
     evidence["changed_paths"] = changed
 
     # (a) OUT-OF-SCOPE paths: paths THIS execution changed that are outside Scope-Paths. Order 04
-    #     refused these outright; Order 05 (qmt3yk) turns that into two-way RECONCILIATION - a
+    #     refused these outright; Order 05 (62hom-hab21) turns that into two-way RECONCILIATION - a
     #     recorded per-path REASON legitimizes the edit (proceed), an empty/missing reason refuses.
     #     A grandfathered plan (empty literal allowlist) has NO machine path fence, so there is no
-    #     out-of-scope set (Order oorry1: grandfathered = advisory); only implicit lifecycle
+    #     out-of-scope set (Order 74set-jog30: grandfathered = advisory); only implicit lifecycle
     #     allowances + free-form scope apply.
     #
-    #     ATTRIBUTE BY OWNERSHIP, NOT BY A TIME WINDOW (scopeattrib Order 01 lbgzxg E-02, extended to
-    #     the committed half by scopeattr `h9cn0y` E-02). BOTH change sources are now judged by the
+    #     ATTRIBUTE BY OWNERSHIP, NOT BY A TIME WINDOW (scopeattrib Order 01 47wew-dam97 E-02, extended to
+    #     the committed half by scopeattr `70fuq-nos46` E-02). BOTH change sources are now judged by the
     #     SAME ownership predicate, because neither carries an author finalize can use: a porcelain
     #     entry has none, and a commit's author is the maintainer for EVERY agent here. What differs
     #     is the positive evidence each half can offer:
@@ -4191,14 +4191,14 @@ def _finalize_precheck_impl(
     #         reason for another agent's commit forces a FALSE claim into this plan's permanent record.
     #         Note `committed=()` for this half deliberately: passing the committed half as its own
     #         ownership evidence is a tautology that would excuse every committed path.
-    #     WHY THIS MATTERS BEYOND ANNOYANCE (measured 2026-09-07 finalizing `mm6wuz`): the gate
+    #     WHY THIS MATTERS BEYOND ANNOYANCE (measured 2026-09-07 finalizing `78jim-foc28`): the gate
     #     demanded TEN reasons of which EIGHT were other agents' commits, and those reasons are
     #     written into the plan's permanent finalize evidence, so an executed plan asserted it edited
     #     files it never touched. Cohesion reduces that same case to the TWO genuinely its own.
     #     ACCEPTED COST (the honest bound, see `_working_tree_path_is_owned`): cohesion is a heuristic,
     #     not proof of authorship, so an executor's OWN committed out-of-scope path escapes the reason
     #     requirement when it rides in an UNTRAILERED commit containing no declared path. With commit
-    #     trailers (Set `trailread`, `199u11`), this cost applies ONLY to untrailered commits.
+    #     trailers (Set `trailread`, `43yiy-kow46`), this cost applies ONLY to untrailered commits.
     #     Under a runner/driver, `runner_shared.compute_scope_reconciliation` maps every path in
     #     `out_of_scope_paths` to a standard reconciliation reason and hands it to finalize, so under
     #     `aw oc run` / `aw agy run` the newly-demanded path is satisfied without stopping the run.
@@ -4212,7 +4212,7 @@ def _finalize_precheck_impl(
     out_of_scope: List[str] = []
     disregarded_unowned: List[str] = []
     trailered = TrailerAttribution(frozenset(), 0, 0, 0)
-    # PURE LAYOUT-MIGRATION RENAMES ARE NOBODY'S WORK (legacyfin `9en4fy` E-05). A legacy plan's
+    # PURE LAYOUT-MIGRATION RENAMES ARE NOBODY'S WORK (legacyfin `75wun-hin58` E-05). A legacy plan's
     # baseline is its approval commit, which predates the `.agents/` -> `.aw/` move, so every moved
     # file sat in `base..HEAD`: measured, 464 renames each demanding its own `--scope-reason`. Only a
     # rename at 100% similarity, from a legacy root into `.aw/`, is excused; any content change since
@@ -4222,13 +4222,13 @@ def _finalize_precheck_impl(
     )
     if scope_paths:
         committed_set = set(sources.committed)
-        # EXACT ATTRIBUTION FIRST, COHESION AS THE FALLBACK (`gys47u` E-02). The run record names this
+        # EXACT ATTRIBUTION FIRST, COHESION AS THE FALLBACK (`45jav-jab67` E-02). The run record names this
         # execution's own commits, so when it is available it answers the ownership question outright
         # and cohesion's commit-boundary heuristic is not consulted at all.
         #
-        # IT DECIDES ALONE RATHER THAN BEING UNIONED WITH COHESION (`gys47u` OQ-01). A union would
+        # IT DECIDES ALONE RATHER THAN BEING UNIONED WITH COHESION (`45jav-jab67` OQ-01). A union would
         # re-admit every foreign path the exact source exists to exclude: measured on the 2026-09-14
-        # recovery, unioning keeps all ~19 demanded paths for `8tgg6g` while the exact source alone
+        # recovery, unioning keeps all ~19 demanded paths for `69qiw-huk95` while the exact source alone
         # yields its 3. Strictly better evidence must not be diluted by weaker evidence.
         #
         # THE FALL-THROUGH IS THE FAIL-CLOSED DIRECTION, not a convenience: an absent, unreadable, or
@@ -4338,7 +4338,7 @@ def _finalize_precheck_impl(
         "intervening_in_scope_commits": collisions,
         # E-03: what the ownership filter DISREGARDED, kept visible rather than silently dropped.
         # Paths this execution cannot be shown to own: a concurrent agent's in-flight work, or (since
-        # scopeattr `h9cn0y`) a commit that touched none of this plan's declared paths. They demand no
+        # scopeattr `70fuq-nos46`) a commit that touched none of this plan's declared paths. They demand no
         # reason, but they stay on the record. ONE key covers BOTH halves deliberately, so the audit
         # trail has a single shape; `committed_paths`/`working_tree_paths` below already say which
         # half any given path came from, so no second key is needed to tell them apart.
@@ -4347,7 +4347,7 @@ def _finalize_precheck_impl(
         "disregarded_no_evidence_paths": list(disregarded_no_evidence),
         "committed_paths": list(sources.committed),
         "working_tree_paths": list(sources.working_tree),
-        # rcptwiden `63425h` E-04: the paths this execution ADDED to `Scope-Paths` after begin, under
+        # rcptwiden `89tiv-pec73` E-04: the paths this execution ADDED to `Scope-Paths` after begin, under
         # the accepted additive widening. Its OWN key, for two reasons measured rather than assumed.
         # FIRST, the demand cannot ride on `out_of_scope_paths`: this whole audit judges paths against
         # the RECEIPT's frozen fence, so a newly-added path that is only UNCOMMITTED lands in
@@ -4356,7 +4356,7 @@ def _finalize_precheck_impl(
         # key to auto-reason the widening (`runner_shared.compute_scope_reconciliation`), because all
         # three incidents this fixes were finalized by the RUNNER and not by hand.
         "widened_paths": list(widened_paths),
-        # legacyfin `9en4fy` E-05: pure `.agents/`|`workflow-artifacts/` -> `.aw/` renames in range,
+        # legacyfin `75wun-hin58` E-05: pure `.agents/`|`workflow-artifacts/` -> `.aw/` renames in range,
         # excused from the out-of-scope set. A count, so a 688-path migration does not bloat the plan.
         "layout_migration_renames_excused": len(
             [p for p in layout_renamed if p.startswith(".aw/")]
@@ -4401,21 +4401,21 @@ def _pre_commit_phase_leaves_manifests_untouched() -> str:
     """The invariant that lets :func:`_rollback_precommit` restore the manifests by NOT writing them.
 
     Stated as one named, testable claim rather than left implicit in a comment, because the whole
-    correctness of plan `4xt6u4`'s fix rests on it and a future change could silently break it. If the
+    correctness of plan `34roz-bib41`'s fix rests on it and a future change could silently break it. If the
     pre-commit phase ever starts writing the shared static index manifests again, this claim becomes
     false and a rollback would once more have real damage to repair - at which point the journal
-    snapshot that `4xt6u4` OQ-01 considered (`index_json_before`/`index_md_before`) becomes the right
+    snapshot that `34roz-bib41` OQ-01 considered (`index_json_before`/`index_md_before`) becomes the right
     mechanism after all. The test that pins this is what should fail first in that future.
 
     THE CLAIM: between `PHASE_PREPARED` and the ff-only merge, nothing writes the SHARED checkout's
     plans manifests. It holds for two independent reasons, both structural:
 
-    * the status edit and the `git mv` happen in a coordinator-owned WORKTREE (`u23gbn`), not the
+    * the status edit and the `git mv` happen in a coordinator-owned WORKTREE (`64yor-yes38`), not the
       shared checkout; and
     * the manifests are GITIGNORED, so a fresh worktree never receives them and any regeneration
       inside one is discarded with the worktree (see :func:`_finalize_transaction`).
 
-    The SUCCESS path writes them no longer either (plan `lywgzs`, spec `4sd62s` 4.5 and AC-26): a
+    The SUCCESS path writes them no longer either (plan `85bek-qan38`, spec `45xew-rij49` 4.5 and AC-26): a
     finalize regenerates no INDEX file at all, because the SQLite metadata cache replaces the INDEX
     files and its own freshness rule keeps readers current. So no phase of the transaction, success or
     failure, writes the shared manifests.
@@ -4428,7 +4428,7 @@ def _pre_commit_phase_leaves_manifests_untouched() -> str:
 
 
 # --------------------------------------------------------------------------------------
-# Landing a lifecycle commit made in a coordinator-owned worktree (plan `u23gbn`).
+# Landing a lifecycle commit made in a coordinator-owned worktree (plan `64yor-yes38`).
 #
 # WHAT THIS BUYS AND WHAT IT DOES NOT. The transaction's status edit, plan move and commit happen in a
 # throwaway worktree on its own branch, so the SHARED checkout is never mid-move and is never the tree
@@ -4781,7 +4781,7 @@ def land_worktree_commit(
 
 
 class ReconcileOutcome(NamedTuple):
-    """The result of the two-way scope reconciliation (Order 05, qmt3yk).
+    """The result of the two-way scope reconciliation (Order 05, 62hom-hab21).
 
     ``ok`` is True when every out-of-scope path has a recorded reason and every in-scope-unmodified
     path has an acknowledgment (so finalize may proceed). ``reasons``/``acks`` are the collected
@@ -4811,7 +4811,7 @@ def _reconcile_scope(
     prompt=None,
     widened: Optional[Sequence[str]] = None,
 ) -> ReconcileOutcome:
-    """Reconcile the two-way scope delta (Order 05 qmt3yk). SURFACES + ATTRIBUTES; does not judge.
+    """Reconcile the two-way scope delta (Order 05 62hom-hab21). SURFACES + ATTRIBUTES; does not judge.
 
     For each OUT-OF-SCOPE changed path a non-empty REASON is required (recorded -> proceed; empty ->
     refuse). For each IN-SCOPE-UNMODIFIED declared path a one-word ACKNOWLEDGMENT is required
@@ -4819,7 +4819,7 @@ def _reconcile_scope(
     (headless) or, on a TTY, from ONE batched ``prompt`` callback. A headless run with a non-empty
     delta and MISSING answers is fail-closed (``ok=False``) and names the exact re-invocation.
 
-    ``widened`` (rcptwiden `63425h` E-04) is the set of paths this execution ADDED to ``Scope-Paths``
+    ``widened`` (rcptwiden `89tiv-pec73` E-04) is the set of paths this execution ADDED to ``Scope-Paths``
     after begin, under the accepted additive widening. Each one requires a reason UNCONDITIONALLY,
     which is a demand this function must make ITSELF rather than inherit from ``out_of_scope``:
     ``finalize_precheck`` judges out-of-scope against the RECEIPT's OLD fence, so an added path that is
@@ -4912,7 +4912,7 @@ def _reconciliation_history_note(
     """Render the reconciliation answers as a compact, verbatim note for the terminal record.
 
     A path this execution ADDED to ``Scope-Paths`` is labelled ``widened-scope`` rather than
-    ``out-of-scope`` (rcptwiden `63425h` E-04), because those are different acts and the permanent
+    ``out-of-scope`` (rcptwiden `89tiv-pec73` E-04), because those are different acts and the permanent
     record should not conflate them: an out-of-scope edit went OUTSIDE the declared fence, while a
     widened path was DECLARED before the finalize that accepted it. Each path appears exactly ONCE
     even when it is both (the committed-cohesive case), so one supplied reason reads as one record.
@@ -4922,7 +4922,7 @@ def _reconciliation_history_note(
     def _one_line(text: object) -> str:
         # A history record is ONE line, so an operator-supplied reason with a line break is
         # collapsed here (as `artifact_meta._format_scope_exceeded_value` already does for the metadata field).
-        # Without it the reason broke the history line, and since 2xwb9b the metadata writer
+        # Without it the reason broke the history line, and since 24nef-poc55 the metadata writer
         # refuses such a message outright, which rolled the whole finalize back.
         return re.sub(r"\s+", " ", str(text or "")).strip()
 
@@ -4938,7 +4938,7 @@ def _reconciliation_history_note(
 
 
 # --------------------------------------------------------------------------------------
-# RECORDING ONLY, VERDICT UNCHANGED (IPD 1dcl10, backlog s9z85a, OQ-01, OQ-02).
+# RECORDING ONLY, VERDICT UNCHANGED (IPD 88yaf-xib71, backlog 76zec-hek51, OQ-01, OQ-02).
 #
 # WHY THIS PLAN RECORDS RATHER THAN RE-DECIDES:
 # It rests on the measured asymmetry the repository already relies on in _run_record_committed_paths:
@@ -4950,7 +4950,7 @@ def _reconciliation_history_note(
 #
 # WHAT THIS DOES NOT FIX:
 # The path is still excused and no reason is demanded for it. A reader who believes the
-# justify-or-refuse loop is closed end to end would be wrong. Backlog item s9z85a and OQ-01
+# justify-or-refuse loop is closed end to end would be wrong. Backlog item 76zec-hek51 and OQ-01
 # remain the residue's carriers for the maintainer ruling on whether unattributable paths should
 # ultimately be demanded or excused.
 # --------------------------------------------------------------------------------------
@@ -4983,22 +4983,22 @@ def _disregarded_history_note(
 
 
 # --------------------------------------------------------------------------------------
-# WARN AND RECORD ONLY, VERDICT UNCHANGED (IPD a8e2l8, backlog gmbdxe, OQ-01).
+# WARN AND RECORD ONLY, VERDICT UNCHANGED (IPD 31rut-ras68, backlog 86war-yoq51, OQ-01).
 #
 # WHY THIS WARNS RATHER THAN REFUSES:
 # Across the executed corpus, 6 finalizes were auto-acknowledged with every declared path
 # unmodified, and every one of them legitimately landed work (committed before the begin
 # baseline, or declared paths later deleted by their own attributed commits). A bare refusal
 # keyed on this predicate would therefore have refused 6 valid executions while catching 0
-# real losses. Worked example: 20260824-8t5ghsgi-01-s2ufeo states in its own recorded ack:
+# real losses. Worked example: 20260824-8t5ghsgi-01-13biq-kus49 states in its own recorded ack:
 # "committed in b78501b before the begin baseline".
 #
 # WHAT THIS DOES NOT FIX:
 # The finalize still succeeds (the verdict is unchanged), the auto-ack is unchanged, and
 # an execution that genuinely did nothing is still recorded executed. The refuse-or-warn
-# direction awaits the maintainer; OQ-01 and backlog gmbdxe remain the residue's carriers.
+# direction awaits the maintainer; OQ-01 and backlog 86war-yoq51 remain the residue's carriers.
 # Separately, the sibling loss mechanism (work modified but never committed, which actually
-# affected 9iiqmm) is NOT this gate's and is carried by z8ex9f, so a reader does not conflate
+# affected 13not-xay60) is NOT this gate's and is carried by 97guk-cox12, so a reader does not conflate
 # the two.
 # --------------------------------------------------------------------------------------
 
@@ -5009,7 +5009,7 @@ def _empty_declared_scope_history_note(
 ) -> str:
     """Render the all-declared-unmodified scope delta fact as a compact, capped note.
 
-    Per IPD a8e2l8 E-02:
+    Per IPD 31rut-ras68 E-02:
     Names at most the first 5 paths in sorted order, always stating the total count
     unconditionally. Capped to prevent unbounded history lines in shared checkouts.
     When all_declared_unmodified is False, returns empty string.
@@ -5034,7 +5034,7 @@ def classify_commit_refusal(
 ) -> Optional[str]:
     """Name a commit failure caused by something OTHER than this transaction, or None.
 
-    WHY THIS EXISTS (measured 2026-09-06, run `run-20260906T222302Z-2985274`). Orchestrator `84j8d7`
+    WHY THIS EXISTS (measured 2026-09-06, run `run-20260906T222302Z-2985274`). Orchestrator `37sah-piw87`
     was fully eligible for retirement, the transition ran, and its lifecycle commit was rejected by
     `pre-commit` with `local-leaks ... Failed - files were modified by this hook` while that hook's own
     output said `No local leaks found.` The refusal was recorded as the generic `finalize-refused`, so
@@ -5101,7 +5101,7 @@ def _lifecycle_commit_exists(
     and (b) the tip commit's subject carrying the deterministic `lifecycle(<id>): finalize ...`
     marker. This reads repository evidence rather than trusting that the commit subprocess ran.
 
-    The marker grammar is `artifact_core.lifecycle_commit_prefix` (IPD `zexed1` E-02), shared with the
+    The marker grammar is `artifact_core.lifecycle_commit_prefix` (IPD `15gog-puf24` E-02), shared with the
     producer, the pre-commit gate's matcher and the run viewer's evidence reader. Deliberately the
     PREFIX and not the full finalize subject: this classifier recognizes any lifecycle verb's own
     commit, which is looser than the gate's finalize-only demand and must stay so.
@@ -5136,7 +5136,7 @@ def _rollback_precommit(
     a destructive restore.
 
     IT DELIBERATELY DOES NOT TOUCH THE PLANS MANIFESTS, AND THAT IS WHAT MAKES A FAILED TRANSITION
-    LEAVE NO TRACE (plan `4xt6u4`). It used to "regenerate the plans index from the CURRENT corpus"
+    LEAVE NO TRACE (plan `34roz-bib41`). It used to "regenerate the plans index from the CURRENT corpus"
     as its last step, which WROTE the retired static index manifests rather than restoring whatever state they
     were in. MEASURED at HEAD `daa48f42` with `fault_injection="after_move"` against a tree that had
     no manifests: the plan was correctly restored to `pending/`, the `executed/` copy was removed and
@@ -5145,7 +5145,7 @@ def _rollback_precommit(
     job is to restore the tree it started from was itself the only thing changing it.
 
     WHY NOT WRITING IS THE COMPLETE FIX, rather than snapshotting the manifests in the journal and
-    restoring them. Since the mutations moved into a coordinator-owned worktree (`u23gbn`) and the
+    restoring them. Since the mutations moved into a coordinator-owned worktree (`64yor-yes38`) and the
     manifests are GITIGNORED (so a fresh worktree never receives them and a regeneration there dies
     with it), NOTHING in the pre-commit phase writes the shared manifests. MEASURED at all three
     pre-commit fault points x both prior-state cases: at the instant this function is ENTERED the
@@ -5163,18 +5163,18 @@ def _rollback_precommit(
     does not have to REFUSE (`unknown-outcome`) over a regenerable generated view, which would wedge
     an otherwise clean rollback on the last-resort path.
 
-    CONSEQUENCE, STATED PLAINLY (plan `4xt6u4` E-01): a rollback NO LONGER FAILS because of manifest
+    CONSEQUENCE, STATED PLAINLY (plan `34roz-bib41` E-01): a rollback NO LONGER FAILS because of manifest
     trouble. The old step 4 raised through the fail-loud plans-index refresh and became
     `(False, "rollback index regeneration failed: ...")`; that arm is gone with its subject. Since
-    plan `lywgzs` the SUCCESS path regenerates no INDEX file either (spec `4sd62s` 4.5: the SQLite
+    plan `85bek-qan38` the SUCCESS path regenerates no INDEX file either (spec `45xew-rij49` 4.5: the SQLite
     metadata cache replaces the INDEX files, and AC-26's cache freshness rule replaces the refresh),
-    so no finalize path writes the manifests. An absent manifest is not drift at all (plan `w819as`
+    so no finalize path writes the manifests. An absent manifest is not drift at all (plan `40bic-mav34`
     deleted the INDEX-file drift rules with the files), and escalating a rollback to
     `PHASE_UNKNOWN_OUTCOME` over a file nothing reads any more would block an operator for no safety
     gain. This function's own failure arms (destination changed, origin holds a peer's
     content, cannot remove/restore) are unaffected and still report `unknown-outcome`.
 
-    IT DOES NOT UNDO THE FF-ONLY MERGE, AND MUST NOT LEARN TO (plan `u23gbn` E-08). Two cases, both
+    IT DOES NOT UNDO THE FF-ONLY MERGE, AND MUST NOT LEARN TO (plan `64yor-yes38` E-08). Two cases, both
     already settled elsewhere: if the reconciliation SUCCEEDED then the lifecycle commit has landed and
     this is not the right tool at all (`_resume_post_commit` resumes a landed commit and deliberately
     never reverts one); if it REFUSED then nothing was written to the shared tree and there is nothing
@@ -5337,7 +5337,7 @@ def _rollback_precommit(
                 )
 
     # 3. Restore the exact prior Git-index entries for lifecycle-owned paths (no disjoint work).
-    #    Since mutations moved into a coordinator-owned worktree (plan `u23gbn`), the shared index
+    #    Since mutations moved into a coordinator-owned worktree (plan `64yor-yes38`), the shared index
     #    is normally untouched, so the common case is a no-op that writes nothing (F-5). When an
     #    owned path's index entry differs from the journal's recording, restore the exact recorded
     #    line via `git update-index --index-info`.
@@ -5400,14 +5400,14 @@ def _early_recovery_result(
     *,
     apply: bool = True,
 ) -> Optional[FinalizeResult]:
-    """EARLY CRASH RECOVERY, shared by `finalize` and `retire_orchestrator` (Order 3xh53a).
+    """EARLY CRASH RECOVERY, shared by `finalize` and `retire_orchestrator` (Order 72vir-voh28).
 
     Resolve the plan id from whatever path resolved (a committed-incomplete plan lives in
     ``executed/``, where precheck/begin do not apply) and resume/rollback a prior interrupted
     transaction BEFORE any fresh precheck. Returns a `FinalizeResult` when the caller must STOP and
     return it; None when there is nothing to recover and the caller should proceed.
 
-    EXTRACTED rather than duplicated (orchretire-02 `ueg5cf`). The rollup transition must perform
+    EXTRACTED rather than duplicated (orchretire-02 `69sir-fof11`). The rollup transition must perform
     this same recovery, and OQ-01's accepted cost of a second transition path is that the two can
     DRIFT; sharing the one implementation removes this gate from the drift surface entirely instead of
     relying on a test to notice a copy going stale.
@@ -5435,7 +5435,7 @@ def _early_recovery_result(
         return None
     phase = journal.get("phase")
     if phase == PHASE_COMMITTED_INCOMPLETE:
-        # hernns y8cgvm E-04: when apply is False, report the recoverable committed-incomplete state
+        # 34met-wut21 98nin-bat19 E-04: when apply is False, report the recoverable committed-incomplete state
         # instead of performing the resume. The apply test cannot simply be moved ahead of early
         # recovery in finalize: that would also skip the PHASE_UNKNOWN_OUTCOME refusal, so a preview
         # of an ambiguously-wedged plan would report the ordinary precheck result and tell the operator
@@ -5475,7 +5475,7 @@ def _early_recovery_result(
 
 
 # --------------------------------------------------------------------------------------
-# The RUNNER-OWNED ORCHESTRATOR ROLLUP RETIREMENT (orchretire-02 `ueg5cf`; spec `77tr3o` R-4/R-5/R-6)
+# The RUNNER-OWNED ORCHESTRATOR ROLLUP RETIREMENT (orchretire-02 `69sir-fof11`; spec `95mon-hep29` R-4/R-5/R-6)
 #
 # WHY A SEPARATE TRANSITION EXISTS AT ALL, and why `ipd_lint.py` was deliberately NOT touched.
 #
@@ -5492,7 +5492,7 @@ def _early_recovery_result(
 # Measured consequence: across 102 durable run records, `orchestrator-finalized` fired 0 times and
 # `orchestrator-deferred` fired 28 times across 15 orchestrators. The rollup has never once worked.
 #
-# SPEC `77tr3o` OQ-1 offered two shapes and THE MAINTAINER CHOSE (b), THIS ONE: a separate
+# SPEC `95mon-hep29` OQ-1 offered two shapes and THE MAINTAINER CHOSE (b), THIS ONE: a separate
 # runner-owned transition. He REJECTED (a), teaching `ipd_lint.py` a `Kind: orchestrator` exemption,
 # for a stated reason: a safety check that learns one narrow exception is how it quietly stops
 # protecting anything, because a later reader sees the exception and widens it. `ipd_lint.py` is
@@ -5518,11 +5518,11 @@ def _early_recovery_result(
 #: would have PASSED while the rollup silently ran with no exclusive lock, no transaction journal and
 #: no crash recovery, inside a live runner sharing this checkout with other agents.
 ROLLUP_SHARED_GATES: Tuple[str, ...] = (
-    # A worker-role process may not create lifecycle authority (wtiso-03 `rchpms` E-05). NOT
+    # A worker-role process may not create lifecycle authority (wtiso-03 `49tov-xit60` E-05). NOT
     # inherited: `worker_role_active` is checked in the CLI wrappers `run_begin`/`run_finalize`, not
     # inside `finalize()`, so this path had to check it itself. See E-06.
     "worker-role-refusal",
-    # Live holder refusal (lifegate-02 `e25iy9` E-06). Checked inside all core transitions so
+    # Live holder refusal (lifegate-02 `13sej-kiz72` E-06). Checked inside all core transitions so
     # a plan held by a live run refuses both rollup retirement and finalize unless passed the holder's
     # run id or overridden with --take-over.
     "plan-holder-refusal",
@@ -5544,16 +5544,16 @@ ROLLUP_SHARED_GATES: Tuple[str, ...] = (
     # (`ipd_schema.checkpoint_allows_status('pre-transition', ...)`).
     "status-legality",
     # The plan file move into `executed/` (`status_set.apply_status_change`). PERFORMED IN A
-    # COORDINATOR-OWNED WORKTREE since plan `u23gbn`, not in the shared checkout, so the shared tree is
+    # COORDINATOR-OWNED WORKTREE since plan `64yor-yes38`, not in the shared checkout, so the shared tree is
     # never mid-move; the shared tree is then brought into line by the refusing fast-forward below.
     "plan-move",
-    # NO PLANS-INDEX REFRESH (plan `lywgzs`). Neither path regenerates static index manifests any
-    # more: spec `4sd62s` 4.5 replaces the INDEX files with the SQLite metadata cache, and AC-26 makes
+    # NO PLANS-INDEX REFRESH (plan `85bek-qan38`). Neither path regenerates static index manifests any
+    # more: spec `45xew-rij49` 4.5 replaces the INDEX files with the SQLite metadata cache, and AC-26 makes
     # finalize rely on that cache's freshness rule instead, so there is no index gate to share.
     # The single PATH-SCOPED lifecycle commit over exactly `owned_paths` (never `git add -A`), produced
     # in the coordinator worktree and landed in the shared checkout by the fast-forward below.
     "path-scoped-lifecycle-commit",
-    # The REFUSING fast-forward that lands that commit (`land_worktree_commit`, plan `u23gbn` E-06).
+    # The REFUSING fast-forward that lands that commit (`land_worktree_commit`, plan `64yor-yes38` E-06).
     # It is the SINGLE step that advances the branch AND updates the shared working tree, and it is
     # deliberately the operation whose REFUSAL protects a co-worker's uncommitted bytes: never forced,
     # and never preceded by an `update-ref` (which makes it a no-op that reports success and makes the
@@ -5573,16 +5573,16 @@ ROLLUP_OMITTED_GATES: Dict[str, str] = {
         "`pre-transition` checkpoint requires every `E-*` performed and every `V-*` evidenced. Under "
         "`aw run` an orchestrator's items are performed by NOBODY (the runner supersedes its "
         "coordination role), so the requirement is unsatisfiable by construction rather than "
-        "unsatisfied by neglect. Spec `77tr3o` R-5, resolved by the maintainer to shape (b): skip the "
+        "unsatisfied by neglect. Spec `95mon-hep29` R-5, resolved by the maintainer to shape (b): skip the "
         "checkpoint HERE, in one narrowly-gated place, rather than teach `ipd_lint.py` an exemption "
         "that a later reader would widen. Every OTHER `pre-transition` structural check still runs "
         "via the `post-transition` lint after the commit, and the E/V requirement is untouched for "
         "CHILD plans, which this route refuses outright."
     ),
     "begin-receipt-requirement": (
-        "Spec `77tr3o` R-6. An orchestrator has no `begin` receipt BY CONSTRUCTION: nothing calls "
+        "Spec `95mon-hep29` R-6. An orchestrator has no `begin` receipt BY CONSTRUCTION: nothing calls "
         "`aw ipd begin` for a plan no agent executes, which is the literal refusal measured today "
-        "('no begin receipt for rh5tt6'). The rollup does not require one and MINTS NONE, so no "
+        "('no begin receipt for 60vaf-qeb84'). The rollup does not require one and MINTS NONE, so no "
         "artifact is left behind claiming an execution that did not happen."
     ),
     "scope-delta-reconciliation": (
@@ -5609,14 +5609,14 @@ ROLLUP_REFUSED_UNOWNED_EDIT = "unowned-edit-to-plan"
 ROLLUP_REFUSED_NONCONFORMING_ROWS = "nonconforming-orchestrator-rows"
 
 #: The single canonical sentence stating that an orchestrator's items were superseded by retirement.
-#: Reused by rollup_history_message and written into the retired plan body (IPD kjqqzf E-03).
+#: Reused by rollup_history_message and written into the retired plan body (IPD 69mah-cuq26 E-03).
 ROLLUP_SUPERSEDED_STATEMENT = "Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate."
 
 
 def _insert_rollup_checklist_statement(plan_text: str) -> str:
     """Insert the honest superseded statement into the checklist section of a retired orchestrator.
 
-    Per spec 77tr3o / IPD kjqqzf E-03: The file is the durable record and must state beside its
+    Per spec 95mon-hep29 / IPD 69mah-cuq26 E-03: The file is the durable record and must state beside its
     checklist that its items were superseded and not performed by an agent, without ticking any checkbox.
     """
     from agent_workflows import ipd_schema as _schema
@@ -5651,7 +5651,7 @@ def rollup_history_message(
     run_id: Optional[str],
     children: Sequence[str],
 ) -> str:
-    """The HONEST terminal history summary for a retired orchestrator (spec `77tr3o` R-4).
+    """The HONEST terminal history summary for a retired orchestrator (spec `95mon-hep29` R-4).
 
     It must say three things and must NOT say a fourth:
       * that the plan was RETIRED as a rollup step of a runner Set completion, not executed;
@@ -5671,7 +5671,7 @@ def rollup_history_message(
     as `driver_actor` does. The MESSAGE may contain parentheses safely (it is the trailing capture),
     but the actor may not.
 
-    THE REASON CHANGED, and the rule did not (plan fn2l1u). This used to say the readers' actor
+    THE REASON CHANGED, and the rule did not (plan 58vog-kom81). This used to say the readers' actor
     capture was bounded by `[^)]*` so a parenthesized actor MISPARSED; that is no longer true -
     `ipd_lint._HISTORY_ATTRIB_RE`, `plan_readiness._HISTORY_RECORD_PARTS_RE` and
     `record_history._TAIL_RE` all capture the actor LAZILY now and parse either shape. The
@@ -5759,7 +5759,7 @@ def retire_orchestrator(
     env: Optional[Mapping[str, str]] = None,
     take_over: Optional[str] = None,
 ) -> FinalizeResult:
-    """RETIRE an Order-0 orchestrator as a runner rollup step (spec `77tr3o` R-4/R-5/R-6).
+    """RETIRE an Order-0 orchestrator as a runner rollup step (spec `95mon-hep29` R-4/R-5/R-6).
 
     THIS IS NOT `finalize` WITH A GATE REMOVED, it is a narrower transition for a plan the main path
     structurally cannot serve. It performs every gate in :data:`ROLLUP_SHARED_GATES` and omits
@@ -5784,7 +5784,7 @@ def retire_orchestrator(
     ``env`` defaults to ``os.environ`` and exists so the worker-role refusal is testable without
     mutating global process state, mirroring `worker_role_active`'s own design.
 
-    WHERE THE WRITES HAPPEN, AND WHAT REMAINS IN THE SHARED CHECKOUT (plan `u23gbn`). The status edit,
+    WHERE THE WRITES HAPPEN, AND WHAT REMAINS IN THE SHARED CHECKOUT (plan `64yor-yes38`). The status edit,
     the plan move and the commit all happen in a THROWAWAY WORKTREE ON ITS OWN BRANCH, created and
     owned by the COORDINATOR, so the shared checkout is never mid-move and is never the tree
     ``pre-commit`` stashes. Two shared-checkout writes REMAIN, and this docstring names them rather
@@ -5831,7 +5831,7 @@ def retire_orchestrator(
     # `retire_orchestrator` is called solely by the runner coordinator during rollup for the active run,
     # so the retiring runner is identically the holding run; the two meanings cannot diverge.
     #
-    # FENCE (e25iy9 E-05): The holder exception MUST come from the explicit `run_id` argument and
+    # FENCE (13sej-kiz72 E-05): The holder exception MUST come from the explicit `run_id` argument and
     # MUST NEVER be defaulted from `AW_RUN_ID` or any other environment variable. Both hosts export
     # `AW_RUN_ID` into the worker child environment for commit trailers; defaulting from the
     # environment would silently grant the worker the exception that D2 denies it.
@@ -5875,7 +5875,7 @@ def retire_orchestrator(
     # The empty-actor wording stays LOCAL because it names this transition ("orchestrator rollup
     # retirement requires..."), which is more useful than a generic string and is pinned by
     # `tests/test_orchestrator_retirement.py::test_an_empty_actor_is_refused`. The PARENTHESIS refusal
-    # now comes from the ONE shared validator (`attention_contract.actor_refusal`, plan fn2l1u E-01)
+    # now comes from the ONE shared validator (`attention_contract.actor_refusal`, plan 58vog-kom81 E-01)
     # so that this path, `finalize`, and the shared history writer cannot drift into two definitions
     # of a valid actor. See that helper for why the refusal remains correct now that the READERS
     # tolerate a parenthesized actor.
@@ -6005,7 +6005,7 @@ def retire_orchestrator(
 
     # --- GATE: orchestrator row conformance (IPD-S407).
     # Audited before retirement so an orchestrator cannot reach executed carrying untyped or
-    # uncovered checklist rows (spec 77tr3o / IPD kjqqzf E-02).
+    # uncovered checklist rows (spec 95mon-hep29 / IPD 69mah-cuq26 E-02).
     row_result = _lint.orchestrator_row_conformance(
         plan_text, doc=_lint.parse(plan_text, state=plan_state, path=plan_path)
     )
@@ -6124,7 +6124,7 @@ def finalize(
     evidence: Dict[str, Any] = {}
 
     # --- GATE: worker role. FIRST, before the actor gate, the file-exists check, crash recovery, the
-    # precheck, or any mutation, so a refused invocation has NO side effect at all (finidem `ld8lb3`
+    # precheck, or any mutation, so a refused invocation has NO side effect at all (finidem `42sux-ciq36`
     # E-06, closing the hole F-10b measured).
     #
     # WHY IT HAD TO MOVE HERE RATHER THAN BEING LEFT TO THE CLI. `worker_role_active` was checked in
@@ -6143,9 +6143,9 @@ def finalize(
     # two transition paths report one vocabulary rather than two.
     #
     # HONEST LIMIT, stated rather than implied: unsetting `AW_EXECUTION_ROLE` remains possible for
-    # a same-user worker with shell access. Per GUIDING_PRINCIPLES P15 and backlog `dvonrn` D7,
+    # a same-user worker with shell access. Per GUIDING_PRINCIPLES P15 and backlog `63faz-gir86` D7,
     # this check guards against honest workflow errors rather than a hostile agent; OS-level
-    # containment (`1o4eif`) is optional isolation an operator may choose, not a required fix.
+    # containment (`66moy-pap31`) is optional isolation an operator may choose, not a required fix.
     if worker_role_active(os.environ if env is None else env):
         return FinalizeResult(
             EXIT_CANNOT_RUN,
@@ -6163,7 +6163,7 @@ def finalize(
     # of mutating the live companion repository.
     plan_path = _resolve_staged_companion_lane_plan(repo_root, plan_path)
 
-    # FENCE (e25iy9 E-05): The holder exception MUST come from the explicit `run_id` argument and
+    # FENCE (13sej-kiz72 E-05): The holder exception MUST come from the explicit `run_id` argument and
     # MUST NEVER be defaulted from `AW_RUN_ID` or any other environment variable. Both hosts export
     # `AW_RUN_ID` into the worker child environment for commit trailers; defaulting from the
     # environment would silently grant the worker the exception that D2 denies it.
@@ -6205,7 +6205,7 @@ def finalize(
         return FinalizeResult(
             EXIT_CANNOT_RUN, None, "finalize requires a non-empty --actor."
         )
-    # THE FINALIZE CHOKE POINT (plan fn2l1u E-02). This one site covers all THREE callers - the CLI
+    # THE FINALIZE CHOKE POINT (plan 58vog-kom81 E-02). This one site covers all THREE callers - the CLI
     # (`run_finalize`), `retire_orchestrator`'s rollup path, and `status_set`'s
     # `_delegate_plan_executed_to_finalize`, which is what `aw set executed` / `aw ipd set executed`
     # take - and it sits BEFORE any journal write, status write, move, or commit, which is the
@@ -6230,8 +6230,8 @@ def finalize(
             EXIT_CANNOT_RUN, None, f"plan file not found: {plan_path}"
         )
 
-    # --- Early recovery: a prior interrupted/committed-incomplete transaction (Order 3xh53a). ---
-    # EXTRACTED into `_early_recovery_result` (orchretire-02 `ueg5cf` E-01/E-02) so the runner-owned
+    # --- Early recovery: a prior interrupted/committed-incomplete transaction (Order 72vir-voh28). ---
+    # EXTRACTED into `_early_recovery_result` (orchretire-02 `69sir-fof11` E-01/E-02) so the runner-owned
     # rollup transition performs the IDENTICAL recovery, shared by construction rather than by a
     # second copy that could drift from this one.
     early = _early_recovery_result(repo_root, plan_path, evidence, apply=apply)
@@ -6243,7 +6243,7 @@ def finalize(
     )
     if exit_code != EXIT_OK:
         return FinalizeResult(exit_code, None, msg, evidence, findings)
-    # legacyfin `18kg7o` E-05: a receiptless finalize is announced on EVERY result (preview,
+    # legacyfin `60vux-heg35` E-05: a receiptless finalize is announced on EVERY result (preview,
     # refusal later in the flow, success), so neither a human nor an agent can miss it.
     receiptless_note = receiptless_history_note(evidence)
 
@@ -6251,7 +6251,7 @@ def finalize(
     audit = evidence.get("scope_audit", {})
     out_of_scope = list(audit.get("out_of_scope_paths", []))
     in_scope_unmodified = list(audit.get("in_scope_unmodified", []))
-    # rcptwiden `63425h` E-04: paths ADDED to `Scope-Paths` under an accepted additive widening each
+    # rcptwiden `89tiv-pec73` E-04: paths ADDED to `Scope-Paths` under an accepted additive widening each
     # demand their own reason, unconditionally and independently of `out_of_scope`.
     widened = list(audit.get("widened_paths", []))
     plan_id = str(evidence.get("plan_id") or "")
@@ -6292,7 +6292,7 @@ def finalize(
         widened_set = set(widened)
         for p in reconcile.missing_reasons:
             if p in widened_set:
-                # rcptwiden `63425h` E-04: name the act accurately. This path was DECLARED, so calling
+                # rcptwiden `89tiv-pec73` E-04: name the act accurately. This path was DECLARED, so calling
                 # it out-of-scope would misdescribe the honest thing the executor did.
                 findings_list.append(
                     "path ADDED to Scope-Paths after begin needs a --scope-reason: " + p
@@ -6303,7 +6303,7 @@ def finalize(
             findings_list.append(
                 f"declared-but-unmodified path needs a --scope-ack: {p}"
             )
-        # `gys47u` E-03: name the evidence that produced the demand. A demand backed by
+        # `45jav-jab67` E-03: name the evidence that produced the demand. A demand backed by
         # `commit-cohesion` may legitimately include a CO-WORKER's path (the heuristic's documented
         # false-DEMAND cost), so a reader who knows that can check before writing a reason they would
         # be asserting falsely. A demand backed by `run-record-exact` came from this execution's own
@@ -6368,7 +6368,7 @@ def finalize(
     if receiptless_note:
         message = f"{message} [{receiptless_note}]"
 
-    # --- E-02/E-03 forward transition, wrapped in the durable two-phase journal (Order 3xh53a) ---
+    # --- E-02/E-03 forward transition, wrapped in the durable two-phase journal (Order 72vir-voh28) ---
     rec = _ss.read_artifact_record(plan_path, repo_root, default_type="plans")
     if rec is None:
         return FinalizeResult(
@@ -6438,7 +6438,7 @@ def _finalize_transaction(
     committed-incomplete transaction resumes via the SAME command with no history rewrite; ambiguous
     evidence is unknown-outcome (fail closed).
 
-    WHERE THE MUTATIONS HAPPEN, AND WHAT THAT DOES AND DOES NOT BUY (plan `u23gbn`). The status edit,
+    WHERE THE MUTATIONS HAPPEN, AND WHAT THAT DOES AND DOES NOT BUY (plan `64yor-yes38`). The status edit,
     the plan move and the commit all happen in a throwaway worktree on its OWN branch, created and
     owned by the coordinator, so the SHARED checkout is never mid-move and is never the tree
     ``pre-commit`` stashes. MEASURED BEFORE the change, sampling `git status --porcelain` in the
@@ -6677,7 +6677,7 @@ def _finalize_transaction(
     )
     meta_rel = _companion_meta_log_rel(tx_git_root, plans_dir, plan_id)
     # The retired static plans manifests are deliberately ABSENT here. Finalize no
-    # longer writes them at all (plan `lywgzs`, spec `4sd62s` 4.5: the SQLite metadata cache replaces
+    # longer writes them at all (plan `85bek-qan38`, spec `45xew-rij49` 4.5: the SQLite metadata cache replaces
     # them), and they are generated output that no `aw` verb commits, so naming
     # them here would (a) put a gitignored path in the `git add` set, which exits 1 and stages
     # NOTHING, wedging the whole transaction, and (b) make `_rollback_precommit`'s
@@ -6691,11 +6691,11 @@ def _finalize_transaction(
     pre_head = pre_head.strip() if rc == 0 else "unversioned"
 
     # NOTE: the journal deliberately carries no `index_json_before`/`index_md_before` content
-    # snapshot, and it STILL does not need one after plan `4xt6u4` - but the REASON changed, so read
+    # snapshot, and it STILL does not need one after plan `34roz-bib41` - but the REASON changed, so read
     # this before reinstating them. Those keys once existed to restore the plans manifests on
     # rollback and nothing read them, because rollback regenerated the manifests from the corpus
     # instead; they were dead weight describing a restore that never happened, and they were removed
-    # in `674f2c68`. `4xt6u4` then measured that the REGENERATION was itself the bug: it left
+    # in `674f2c68`. `34roz-bib41` then measured that the REGENERATION was itself the bug: it left
     # untracked index manifest files in a tree that had none, so a failed transition did not leave
     # the tree as it found it. The fix removed the regeneration rather than adding a restore, because
     # NOTHING in the pre-commit phase writes the shared manifests (they are gitignored and the
@@ -6755,7 +6755,7 @@ def _finalize_transaction(
 
     from agent_workflows import git_commit_helper as _gch
 
-    # The subject grammar is `artifact_core`'s (IPD `zexed1` E-02), not a local literal: the pre-commit
+    # The subject grammar is `artifact_core`'s (IPD `15gog-puf24` E-02), not a local literal: the pre-commit
     # gate and the run viewer's discrepancy classifier both MATCH what is produced here, and a
     # hand-written copy in any one of them drifts silently (see `artifact_core.finalize_commit_subject`).
     raw_commit_msg = (
@@ -6774,7 +6774,7 @@ def _finalize_transaction(
     )
     commit_msg = _fin_ident.message
 
-    # --- MUTATING + READY_TO_COMMIT + the commit, ALL IN A COORDINATOR-OWNED WORKTREE (`u23gbn`). ---
+    # --- MUTATING + READY_TO_COMMIT + the commit, ALL IN A COORDINATOR-OWNED WORKTREE (`64yor-yes38`). ---
     #
     # WHAT MOVED AND WHY. These three used to happen in the SHARED checkout: the status edit and the
     # `git mv` there, then `commit_isolated` copying those paths into a private DETACHED worktree to
@@ -7033,8 +7033,8 @@ def _finalize_transaction(
     journal["lifecycle_commit"] = lifecycle_commit
     _write_finalize_journal(repo_root, journal)
 
-    # NO PLANS-INDEX REFRESH HERE (plan `lywgzs`). Finalize used to regenerate static index manifests
-    # at this point and fail the transaction when they did not converge. Spec `4sd62s` 4.5 replaces the
+    # NO PLANS-INDEX REFRESH HERE (plan `85bek-qan38`). Finalize used to regenerate static index manifests
+    # at this point and fail the transaction when they did not converge. Spec `45xew-rij49` 4.5 replaces the
     # INDEX files with the SQLite metadata cache, and AC-26 makes finalize rely on that cache's
     # freshness rule instead, so a landed lifecycle commit goes straight to post-transition lint.
     return _complete_after_commit(
@@ -7108,7 +7108,7 @@ def _disregarded_unowned_note(evidence: Dict[str, Any]) -> str:
     Like the precheck's twin message, it states only what the code can substantiate: that the path is
     outside the declared ``Scope-Paths`` and could not be attributed to this execution. It names no
     sha and blames no actor, because nothing available identifies who committed a path. The word
-    "uncommitted" was dropped when scopeattr `h9cn0y` made the COMMITTED half filterable too.
+    "uncommitted" was dropped when scopeattr `70fuq-nos46` made the COMMITTED half filterable too.
     """
     paths = list(
         (evidence.get("scope_audit", {}) or {}).get("disregarded_unowned_paths", [])
@@ -7241,7 +7241,7 @@ def _run_begin_impl(args) -> int:
             print(f"  {d.rule} {d.detail}")
         return exit_code
 
-    # lanetruth-02 (z2isfg): the DRIVER, not this process, knows whether the turn it is gating will
+    # lanetruth-02 (38pot-jir54): the DRIVER, not this process, knows whether the turn it is gating will
     # execute in a fresh isolated worktree or in this very tree, so the caller must be able to declare
     # it. The transport is the `AW_ISOLATED_BASELINE` env var rather than a new CLI flag: OQ-02
     # resolved that `--dir` must keep meaning "the repo root" (the receipt stays under the main repo's
@@ -7278,7 +7278,7 @@ def _run_begin_impl(args) -> int:
             f"plan {plan_rel!r} is not inside repo root; run the verb from the checkout that owns the plan.",
         )
 
-    # lifegate m47znv E-03: emit the D1 advisory nudge when running in main while a lane exists.
+    # lifegate 60ton-hiy38 E-03: emit the D1 advisory nudge when running in main while a lane exists.
     # This is advisory ONLY, never a refusal, and never alters the exit code.
     if not (ctx.is_agent or ctx.is_json):
         maybe_emit_lane_nudge(repo_root, _extract_plan_id(plan_path))
@@ -7469,7 +7469,7 @@ def _run_finalize_impl(args) -> int:
             f"plan {plan_rel!r} is not inside repo root; run the verb from the checkout that owns the plan.",
         )
 
-    # lifegate m47znv E-03: emit the D1 advisory nudge when running in main while a lane exists.
+    # lifegate 60ton-hiy38 E-03: emit the D1 advisory nudge when running in main while a lane exists.
     # This is advisory ONLY, never a refusal, and never alters the exit code.
     if not (ctx.is_agent or ctx.is_json):
         maybe_emit_lane_nudge(repo_root, _extract_plan_id(plan_path))
@@ -7479,7 +7479,7 @@ def _run_finalize_impl(args) -> int:
     scope_acks = _parse_scope_ack_flags(getattr(args, "scope_ack", None))
     # Interactive ONLY on a real TTY in the human (non-agent/json) output mode.
     #
-    # ttywedge Order 01 (g40w37): stdin.isatty() ALONE is not consent. A driver spawns this command
+    # ttywedge Order 01 (93vic-moj70): stdin.isatty() ALONE is not consent. A driver spawns this command
     # with stdout/stderr piped but stdin INHERITED, so the child sees the operator's terminal, decides
     # it may prompt, and blocks on input() forever for an answer nobody can type, because the prompt
     # itself went into a pipe. That wedged a real finalize for 1h49m holding its run lock, leaving the

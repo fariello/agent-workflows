@@ -1,4 +1,4 @@
-"""Tests for gatekinds kxawm4: config reader for release_gate_work_kinds."""
+"""Tests for gatekinds 43sig-guc84: config reader for release_gate_work_kinds."""
 
 from __future__ import annotations
 

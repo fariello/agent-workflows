@@ -1,7 +1,7 @@
 """Outcome tests for typed MutationResult facts across rename and group backends.
 
 Tests observable behavior and outcomes across plans_refs, artifact_rename,
-and research_refs (IPD x7unul, Set eeiytw Order 01).
+and research_refs (IPD 12def-koc97, Set 45rag-fuf93 Order 01).
 No inspect, ast, regex or substring checks over production source code.
 """
 
@@ -37,7 +37,7 @@ def temp_repo(tmp_path: Path) -> Path:
 
 def test_plans_backend_facts_preview_and_apply(temp_repo: Path):
     RecordBuilder(temp_repo).plan(
-        id6="abc123", set="eeiytw", order=1, when="2026-10-01", slug="demo"
+        id6="abc123", set="45rag-fuf93", order=1, when="2026-10-01", slug="demo"
     )
     subprocess.run(["git", "add", "."], cwd=temp_repo, check=True)
     subprocess.run(
@@ -61,13 +61,13 @@ def test_plans_backend_facts_preview_and_apply(temp_repo: Path):
     assert t_prev.kind == "rename"
     assert (
         t_prev.old_path
-        == ".aw/records/plans/pending/20261001-eeiytw-01-abc123-demo.ipd.md"
+        == ".aw/records/plans/pending/20261001-45rag-fuf93-01-abc123-demo.ipd.md"
     )
     assert (
         t_prev.new_path
-        == ".aw/records/plans/pending/20261001-eeiytw-01-abc123-renamed-demo.ipd.md"
+        == ".aw/records/plans/pending/20261001-45rag-fuf93-01-abc123-renamed-demo.ipd.md"
     )
-    assert t_prev.detail == "-> 20261001-eeiytw-01-abc123-renamed-demo.ipd.md"
+    assert t_prev.detail == "-> 20261001-45rag-fuf93-01-abc123-renamed-demo.ipd.md"
 
     # Apply
     args_apply = argparse.Namespace(
@@ -86,11 +86,11 @@ def test_plans_backend_facts_preview_and_apply(temp_repo: Path):
     assert t_apply.kind == "rename"
     assert (
         t_apply.old_path
-        == ".aw/records/plans/pending/20261001-eeiytw-01-abc123-demo.ipd.md"
+        == ".aw/records/plans/pending/20261001-45rag-fuf93-01-abc123-demo.ipd.md"
     )
     assert (
         t_apply.new_path
-        == ".aw/records/plans/pending/20261001-eeiytw-01-abc123-renamed-demo.ipd.md"
+        == ".aw/records/plans/pending/20261001-45rag-fuf93-01-abc123-renamed-demo.ipd.md"
     )
 
 
@@ -187,7 +187,7 @@ def test_research_backend_facts_preview_and_apply(temp_repo: Path):
 
 
 # --------------------------------------------------------------------------------------
-# (a2) A research rename regenerates no manifest, even beside a drifted doc (spec 4sd62s 4.5)
+# (a2) A research rename regenerates no manifest, even beside a drifted doc (spec 45xew-rij49 4.5)
 # --------------------------------------------------------------------------------------
 
 
@@ -302,7 +302,7 @@ def test_research_index_clean_no_drift_diagnostic(temp_repo: Path):
 
 def test_refusals_carry_diagnostics(temp_repo: Path):
     RecordBuilder(temp_repo).plan(
-        id6="abc123", set="eeiytw", order=1, when="2026-10-01", slug="demo"
+        id6="abc123", set="45rag-fuf93", order=1, when="2026-10-01", slug="demo"
     )
     subprocess.run(["git", "add", "."], cwd=temp_repo, check=True)
     subprocess.run(
@@ -362,7 +362,7 @@ _NESTED_RESEARCH_INDEX_LINE = (
 
 def test_human_stdout_byte_identical(temp_repo: Path):
     RecordBuilder(temp_repo).plan(
-        id6="abc123", set="eeiytw", order=1, when="2026-10-01", slug="demo"
+        id6="abc123", set="45rag-fuf93", order=1, when="2026-10-01", slug="demo"
     )
     RecordBuilder(temp_repo).spec(
         id6="s1id66", set="s1id66", order=1, when="2026-10-01", slug="demo"
@@ -403,7 +403,7 @@ def test_human_stdout_byte_identical(temp_repo: Path):
         str(temp_repo),
     ]
     p1 = subprocess.run(cmd1, capture_output=True, text=True, check=True)
-    expected1 = "--- would rename 20261001-eeiytw-01-abc123-demo.ipd.md -> 20261001-eeiytw-01-abc123-renamed-demo.ipd.md ---\n"
+    expected1 = "--- would rename 20261001-45rag-fuf93-01-abc123-demo.ipd.md -> 20261001-45rag-fuf93-01-abc123-renamed-demo.ipd.md ---\n"
     assert p1.stdout == expected1
 
     # 2. rename plans apply
@@ -422,7 +422,7 @@ def test_human_stdout_byte_identical(temp_repo: Path):
         str(temp_repo),
     ]
     p2 = subprocess.run(cmd2, capture_output=True, text=True, check=True)
-    expected2 = "renamed .aw/records/plans/pending/20261001-eeiytw-01-abc123-demo.ipd.md -> .aw/records/plans/pending/20261001-eeiytw-01-abc123-renamed-demo.ipd.md\n"
+    expected2 = "renamed .aw/records/plans/pending/20261001-45rag-fuf93-01-abc123-demo.ipd.md -> .aw/records/plans/pending/20261001-45rag-fuf93-01-abc123-renamed-demo.ipd.md\n"
     assert p2.stdout == expected2
 
     # 3. group plans apply
@@ -516,7 +516,7 @@ def test_human_stdout_byte_identical(temp_repo: Path):
 
 def test_self_commit_path_set_unchanged(temp_repo: Path):
     RecordBuilder(temp_repo).plan(
-        id6="abc123", set="eeiytw", order=1, when="2026-10-01", slug="demo"
+        id6="abc123", set="45rag-fuf93", order=1, when="2026-10-01", slug="demo"
     )
     subprocess.run(["git", "add", "."], cwd=temp_repo, check=True)
     subprocess.run(
@@ -541,9 +541,10 @@ def test_self_commit_path_set_unchanged(temp_repo: Path):
     assert "Committed 3 path(s)" in res.stdout
     assert ".aw/records/meta/abc123.jsonl" in res.stdout
     assert (
-        ".aw/records/plans/pending/20261001-eeiytw-01-abc123-demo.ipd.md" in res.stdout
+        ".aw/records/plans/pending/20261001-45rag-fuf93-01-abc123-demo.ipd.md"
+        in res.stdout
     )
     assert (
-        ".aw/records/plans/pending/20261001-eeiytw-01-abc123-renamed-demo.ipd.md"
+        ".aw/records/plans/pending/20261001-45rag-fuf93-01-abc123-renamed-demo.ipd.md"
         in res.stdout
     )

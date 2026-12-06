@@ -6,7 +6,7 @@ classes (missing/invalid frontmatter, name-vs-frontmatter mismatch, a dangling c
 04's imported detector primitive, and the later stale-state, provenance, model, tier and companion
 rules), reached through ``aw check research --all`` and the ``aw research index --check`` alias.
 No INDEX file is written: the SQLite metadata cache replaced the generated ``INDEX.{json,md}``
-views (spec 4sd62s 4.5). Consumes Order 01 (contract) and Order 04 (dangling detector).
+views (spec 45xew-rij49 4.5). Consumes Order 01 (contract) and Order 04 (dangling detector).
 """
 
 from __future__ import annotations
@@ -50,7 +50,7 @@ class DocEntry(NamedTuple):
     outcome: str
     summary: str
     consumed_by: List[str]
-    # xprio Order 6vgd0k: the recognized-but-optional research `priority` (shared low/medium/high
+    # xprio Order 60yij-guw98: the recognized-but-optional research `priority` (shared low/medium/high
     # vocab). Empty string when the doc carries no `priority:` key. Defaulted so positional
     # construction elsewhere stays valid.
     priority: str = ""
@@ -61,7 +61,7 @@ class DocEntry(NamedTuple):
 # The generic drift record is the shared core's (plans-adopter Order 01); re-export it.
 Drift = _core.Drift
 
-# Spec 4sd62s section 4.1: match a single leading `<!-- aw-managed: ... -->` banner comment
+# Spec 45xew-rij49 section 4.1: match a single leading `<!-- aw-managed: ... -->` banner comment
 # (plus surrounding whitespace) after front matter; never match arbitrary HTML comments.
 _LEADING_AW_MANAGED_BANNER_RE = re.compile(
     r"\A[ \t\r\n]*<!--\s*aw-managed:.*?-->[ \t\r\n]*", re.DOTALL
@@ -555,7 +555,7 @@ def query(
     if topic:
         out = [e for e in out if topic in e.topic]
     if status:
-        # rstodo p3o9je: normalize both sides so `--status todo` matches a legacy `intake` doc (and
+        # rstodo 28fuq-tuh32: normalize both sides so `--status todo` matches a legacy `intake` doc (and
         # `--status intake` still matches) during the migration window.
         want = R.normalize_status(status).value or status
         out = [
@@ -592,7 +592,7 @@ def query(
 
 
 # --------------------------------------------------------------------------------------
-# pipeline position / unrun / RUN derivation (IPD 5e3nj2): body-aware structural signal
+# pipeline position / unrun / RUN derivation (IPD 62pin-xan53): body-aware structural signal
 # --------------------------------------------------------------------------------------
 
 
@@ -802,7 +802,7 @@ def scoped_pipeline_state(
 
 
 # --------------------------------------------------------------------------------------
-# cited-by-executed derivation (IPD m383qb E-02): which research id6s are cited by an
+# cited-by-executed derivation (IPD 50nec-bun25 E-02): which research id6s are cited by an
 # EXECUTED artifact (plan under executed/, spec implemented, or backlog item done). This is
 # the REVERSE of find_dangling_citations (which finds a doc's OWN unresolved citations): here
 # we scan executed artifacts and collect citations that resolve to a research id6. Built on the
@@ -1007,7 +1007,7 @@ def cited_by_executed_ids(
 
 
 # --------------------------------------------------------------------------------------
-# consumer-id resolution (IPD xjrdjp E-03): the resolvable id6 set spanning the PLAN, SPEC, and
+# consumer-id resolution (IPD 14saq-zuf57 E-03): the resolvable id6 set spanning the PLAN, SPEC, and
 # BACKLOG trees (consumed-by points at those, NOT at research ids). Assembled from artifact_meta;
 # this is a cross-tree set, deliberately NOT the research-only resolver (research_refs) nor a
 # release-only resolver.
@@ -1047,13 +1047,13 @@ def check_drift(repo_root: Path, research_root: Path) -> List[Drift]:
     """Return every drift finding across the spec-5.2 four classes."""
 
     entries, drift = _scan_docs(research_root, repo_root=repo_root)
-    # The INDEX-file drift class was deleted by spec `4sd62s` 4.5 (plan `6qh68x`, the research twin
-    # of `w819as`): the SQLite metadata cache replaced the INDEX files, so an absent or out-of-date
-    # INDEX file is not drift. No INDEX writer remains (plan `s6k01k`).
+    # The INDEX-file drift class was deleted by spec `45xew-rij49` 4.5 (plan `33wof-bop69`, the research twin
+    # of `40bic-mav34`): the SQLite metadata cache replaced the INDEX files, so an absent or out-of-date
+    # INDEX file is not drift. No INDEX writer remains (plan `62yig-vex62`).
     # Severity is stamped at the emitter (`check_engine.enrich_drift`) because
     # `check_engine.check_content` does not enrich these findings, so an un-enriched `severity=""`
     # would fail `artifact_core.drift_exit_code`. Enriching at the emitter is what makes the
-    # registry the single source of severity for every consumer (sevreg qgpanb E-04 extended it to
+    # registry the single source of severity for every consumer (sevreg 95xec-tik61 E-04 extended it to
     # `dangling-citation`, `stale-state-to-promote`, and `adopted-without-consumer`).
     from agent_workflows import check_engine as _ce
 
@@ -1064,7 +1064,7 @@ def check_drift(repo_root: Path, research_root: Path) -> List[Drift]:
                 Drift(f"{d.file}:{d.line}", "dangling-citation", f"id6 {d.id6}")
             )
         )
-    # Stale-state-to-promote (IPD m383qb E-02 / IPD 5e3nj2 E-04): a todo/active doc whose SET is SYNTHESIZED
+    # Stale-state-to-promote (IPD 50nec-bun25 E-02 / IPD 62pin-xan53 E-04): a todo/active doc whose SET is SYNTHESIZED
     # OR that is cited by an EXECUTED artifact is stale hot state and must be promoted.
     # A landed todo report in a partial set is legitimately awaiting ingestion.
     hot = [e for e in entries if R.normalize_status(e.status).value in R.HOT_STATUSES]
@@ -1094,7 +1094,7 @@ def check_drift(repo_root: Path, research_root: Path) -> List[Drift]:
                     )
                 )
 
-    # Provenance rules (IPD xjrdjp E-03): a consumed-by that resolves to no plan/spec/backlog
+    # Provenance rules (IPD 14saq-zuf57 E-03): a consumed-by that resolves to no plan/spec/backlog
     # artifact is dangling; an adopted doc must name at least one consumer.
     needs_provenance = [e for e in entries if e.consumed_by or e.outcome == "adopted"]
     if needs_provenance:
@@ -1120,7 +1120,7 @@ def check_drift(repo_root: Path, research_root: Path) -> List[Drift]:
                     )
                 )
 
-    # Advisory unrecognized-model drift rule (Set modelvocab Order 01 / IPD t38a4o E-07).
+    # Advisory unrecognized-model drift rule (Set modelvocab Order 01 / IPD 59gar-sov59 E-07).
     # Emitted in check_drift ONLY (never in _doc_entry or _scan_docs), so the scan that
     # `aw find research` reads is not blocked by unrecognized models.
     for e in entries:
@@ -1138,7 +1138,7 @@ def check_drift(repo_root: Path, research_root: Path) -> List[Drift]:
                     )
                 )
 
-    # Repeated frontmatter keys (Set jnpl08 / IPD 7d4bgs E-02).
+    # Repeated frontmatter keys (Set 10buq-qoz45 / IPD 73wat-zaz36 E-02).
     # Emitted in check_drift ONLY (never in _doc_entry, _scan_docs, or validate_frontmatter),
     # so the scan is not blocked and offending docs are not dropped from `aw find research`.
     # Reads raw text because parse_frontmatter destroys key duplicates by last-wins assignment.
@@ -1179,7 +1179,7 @@ def check_drift(repo_root: Path, research_root: Path) -> List[Drift]:
                     )
                 )
 
-    # Unsafe descriptive fields (Section 8.8 / IPD xnogdl E-02).
+    # Unsafe descriptive fields (Section 8.8 / IPD 23wix-ric68 E-02).
     # Emitted in check_drift ONLY (never in _doc_entry or validate_frontmatter),
     # so offending docs remain in the scan and are not dropped from `aw find research` (F-06).
     for e in entries:
@@ -1216,7 +1216,7 @@ def check_drift(repo_root: Path, research_root: Path) -> List[Drift]:
                     )
                 )
 
-    # Status-versus-tier drift rule (Set zdsf35 / IPD ucwlwt E-02).
+    # Status-versus-tier drift rule (Set 68muj-xix73 / IPD 16yad-pih35 E-02).
     # Emitted in check_drift ONLY (never in _doc_entry or _scan_docs), so the scan that
     # `aw find research` reads is not blocked by tier drift.
     for e in entries:
@@ -1259,7 +1259,7 @@ def check_drift(repo_root: Path, research_root: Path) -> List[Drift]:
                     )
                 )
 
-    # Orphaned companion directories (Set rescomp / IPD mtdxiu E-03).
+    # Orphaned companion directories (Set rescomp / IPD 33juw-zon88 E-03).
     # Emitted for every *.data directory under research_root (outside ignored dirs) whose owning stem
     # names no document in the SAME directory.
     if research_root.is_dir():
@@ -1560,7 +1560,7 @@ def run_find(args: argparse.Namespace) -> int:
 
 
 def run_pending(args: argparse.Namespace) -> int:
-    """`aw research pending`: list the UNRUN research prompts (IPD h40usm E-01).
+    """`aw research pending`: list the UNRUN research prompts (IPD 80tig-rad41 E-01).
 
     Uses the structural unrun derivation (E-01 of child 01) over the manifest - a set whose NN=00
     research-prompt has no NN>=01 sibling. Human output is one ``id6<TAB>path<TAB>summary`` line per

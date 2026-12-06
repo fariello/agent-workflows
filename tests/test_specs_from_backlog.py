@@ -1,4 +1,4 @@
-"""Integration tests for aw specs set --from-backlog across both spellings (IPD uruqaz)."""
+"""Integration tests for aw specs set --from-backlog across both spellings (IPD 12miz-bed39)."""
 
 from __future__ import annotations
 

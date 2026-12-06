@@ -71,7 +71,7 @@ def test_responsive_widths_rectangular_and_run_id_never_truncated() -> None:
                 current_idx=4,
                 total_items=7,
                 setid="statv2",
-                id6="cntxsm",
+                id6="91fig-cok22",
                 tracker=tracker,
                 stall_remaining=1400.0,
                 stall_timeout=1800.0,
@@ -123,7 +123,7 @@ def test_responsive_widths_rectangular_and_run_id_never_truncated() -> None:
 
 def test_option2_title_row_and_divider_and_resolution(tmp_path: Path) -> None:
     """Option 2 renders 7 lines with truncated title + divider when title is present, 5 lines when omitted."""
-    plan = tmp_path / "20261121-statv2-01-cntxsm-statusbar.ipd.md"
+    plan = tmp_path / "20261121-statv2-01-91fig-cok22-statusbar.ipd.md"
     plan.write_text(
         "# IPD: Implement responsive Option 2 statusbar\n\nBody text.\n",
         encoding="utf-8",
@@ -147,7 +147,7 @@ def test_option2_title_row_and_divider_and_resolution(tmp_path: Path) -> None:
         current_idx=1,
         total_items=3,
         setid="statv2",
-        id6="cntxsm",
+        id6="91fig-cok22",
         pal=rs.Palette(False, use_unicode=True),
         width=90,
         artifact_title="A" * 120,
@@ -167,7 +167,7 @@ def test_option2_title_row_and_divider_and_resolution(tmp_path: Path) -> None:
         current_idx=1,
         total_items=3,
         setid="statv2",
-        id6="cntxsm",
+        id6="91fig-cok22",
         pal=rs.Palette(False, use_unicode=True),
         width=90,
         artifact_title=None,
@@ -186,7 +186,7 @@ def test_setid_and_id6_have_identical_styling_and_review_glyph() -> None:
         current_idx=2,
         total_items=5,
         setid="iosmvn",
-        id6="cntxsm",
+        id6="91fig-cok22",
         action="review",
         artifact_kind="ipd",
         pal=rs.Palette(True, use_unicode=True),
@@ -194,7 +194,7 @@ def test_setid_and_id6_have_identical_styling_and_review_glyph() -> None:
     )
     row1 = lines[1]
     assert "\033[38;5;110mset: \033[1;38;5;229miosmvn\033[0m" in row1
-    assert "\033[38;5;110mid6: \033[1;38;5;229mcntxsm\033[0m" in row1
+    assert "\033[38;5;110mid6: \033[1;38;5;229m91fig-cok22\033[0m" in row1
     assert "🆁Review" in rs._strip_ansi(row1)
 
 
@@ -209,7 +209,7 @@ def test_questions_pill_matches_cwd_pill_style_without_run_id() -> None:
         current_idx=1,
         total_items=2,
         setid="iosmvn",
-        id6="cntxsm",
+        id6="91fig-cok22",
         cwd="~/repos/example-repo",
         run_id=run_id,
         parked_questions=1,
@@ -240,7 +240,7 @@ def test_agy_quota_model_filtering_burnout_and_narrow_stacking() -> None:
         current_idx=2,
         total_items=5,
         setid="iosmvn",
-        id6="cntxsm",
+        id6="91fig-cok22",
         runner="agy",
         model="gemini-3-pro",
         pal=rs.Palette(True, use_unicode=True),
@@ -263,7 +263,7 @@ def test_agy_quota_model_filtering_burnout_and_narrow_stacking() -> None:
         current_idx=2,
         total_items=5,
         setid="iosmvn",
-        id6="cntxsm",
+        id6="91fig-cok22",
         runner="agy",
         model="claude-opus-4-6",
         pal=rs.Palette(True, use_unicode=True),
@@ -287,7 +287,7 @@ def test_agy_quota_model_filtering_burnout_and_narrow_stacking() -> None:
         current_idx=2,
         total_items=5,
         setid="iosmvn",
-        id6="cntxsm",
+        id6="91fig-cok22",
         runner="agy",
         model="gpt-5.3-codex",
         pal=rs.Palette(False, use_unicode=True),
@@ -305,7 +305,7 @@ def test_agy_quota_model_filtering_burnout_and_narrow_stacking() -> None:
         current_idx=2,
         total_items=5,
         setid="iosmvn",
-        id6="cntxsm",
+        id6="91fig-cok22",
         runner="agy",
         model="claude-opus-4-6",
         pal=rs.Palette(False, use_unicode=True),
@@ -649,7 +649,7 @@ def test_statusline_dynamic_height_tty_redraw_clear_and_write_event() -> None:
         rs.Palette(False, use_unicode=True),
         tty,
         setid="statv2",
-        id6="cntxsm",
+        id6="91fig-cok22",
         artifact_title="Ship responsive Option 2 statusbar",
         width=120,
     )
@@ -705,7 +705,7 @@ def test_integrating_activity_shows_double_arrow_across_widths_and_under_integra
                 current_idx=1,
                 total_items=3,
                 setid="statv2",
-                id6="cntxsm",
+                id6="91fig-cok22",
                 pal=rs.Palette(False, use_unicode=True),
                 action="execute",
                 artifact_kind="ipd",
@@ -725,14 +725,14 @@ def test_integrating_activity_shows_double_arrow_across_widths_and_under_integra
         tty,
         interval=0.0,
         setid="statv2",
-        id6="cntxsm",
+        id6="91fig-cok22",
         action="execute",
         activity="executing",
         width=120,
     )
     observed_activities: list[str | None] = []
     with sl:
-        item_dict: dict[str, Any] = {"id6": "cntxsm"}
+        item_dict: dict[str, Any] = {"id6": "91fig-cok22"}
         ok, _msg, _kind = runner_shared.integrate_under_repository_lock(
             Path("/tmp/demo"),
             item_dict,
@@ -754,7 +754,7 @@ def test_integrating_activity_shows_double_arrow_across_widths_and_under_integra
 def test_tg3v86_seed_from_state_dep_blocked_tally_full_labels_and_unified_oc_col5() -> (
     None
 ):
-    """tg3v86: StreamTracker seeds persisted usage on restart, $/item divides by attempted items, dep-blocked is separated, and OC col 5 uses compact Tok:/Spend:."""
+    """66zir-fes16: StreamTracker seeds persisted usage on restart, $/item divides by attempted items, dep-blocked is separated, and OC col 5 uses compact Tok:/Spend:."""
     state: dict[str, Any] = {
         "run_id": "run-20261123T035302Z-2681364",
         "repo": "/tmp/demo",
@@ -875,7 +875,7 @@ def test_tg3v86_seed_from_state_dep_blocked_tally_full_labels_and_unified_oc_col
 def test_eta_tracks_active_last_item_even_with_provisional_status() -> None:
     """Active last item with provisional status (e.g. fail-gate before integration) keeps ETA live."""
     last_item = {
-        "id6": "e8420v",
+        "id6": "82joc-sax58",
         "action": "execute",
         "status": "fail-gate",
         "attempts": [
@@ -922,7 +922,7 @@ def test_eta_tracks_active_last_item_even_with_provisional_status() -> None:
         current_idx=1,
         total_items=2,
         setid="metastore",
-        id6="e8420v",
+        id6="82joc-sax58",
         pal=rs.Palette(False, use_unicode=True),
         eta_seconds=tel_over["eta_seconds"],
         width=160,
@@ -945,7 +945,7 @@ def test_eta_tracks_active_last_item_even_with_provisional_status() -> None:
         current_idx=0,
         total_items=1,
         setid="metastore",
-        id6="e8420v",
+        id6="82joc-sax58",
         pal=rs.Palette(False, use_unicode=True),
         eta_seconds=tel_none["eta_seconds"],
         width=160,
@@ -1056,7 +1056,7 @@ def test_phase_timeout_and_source_tags_during_integration_and_suite_check() -> N
         current_idx=1,
         total_items=2,
         setid="metastore",
-        id6="e8420v",
+        id6="82joc-sax58",
         action="execute",
         artifact_kind="child",
         runner="opencode",

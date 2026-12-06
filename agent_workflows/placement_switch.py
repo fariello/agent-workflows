@@ -1,4 +1,4 @@
-"""Pure placement-switch planner with blockers and per-item moves (IPD xvlemm / Set cfgreloc).
+"""Pure placement-switch planner with blockers and per-item moves (IPD 35hud-taq76 / Set cfgreloc).
 
 Computes a deterministic SwitchPlan that specifies all file movements, discards,
 and rewrites required to switch configuration placement between target and home,
@@ -124,7 +124,7 @@ class SwitchItem:
         self.size = size
         self.mode = mode
         # Which git repository owns the source / destination path:
-        # "target", "companion", or None (AW_HOME or not staged). IPD xc8nae.
+        # "target", "companion", or None (AW_HOME or not staged). IPD 15wok-fut56.
         self.source_git = source_git
         self.dest_git = dest_git
 
@@ -166,7 +166,7 @@ class SwitchPlan:
     blockers: List[str] = field(default_factory=list)
     warnings: Dict[str, int] = field(default_factory=dict)
     blocker_messages: Dict[str, str] = field(default_factory=dict)
-    # Companion fields (IPD xc8nae / Set cmpreloc). None/False for cfgreloc plans.
+    # Companion fields (IPD 15wok-fut56 / Set cmpreloc). None/False for cfgreloc plans.
     companion_dir: Optional[Path] = None
     companion_action: Optional[str] = None  # "attach", "detach", or None
     companion_create: bool = False
@@ -308,7 +308,7 @@ def _run_git_read_only(repo: Path, args: List[str]) -> subprocess.CompletedProce
 
 
 def _is_git_toplevel(path: Path) -> bool:
-    """True when `path` is the TOP of its own git repository (IPD xc8nae F-08).
+    """True when `path` is the TOP of its own git repository (IPD 15wok-fut56 F-08).
 
     A bare `rev-parse --git-dir` is not enough: it succeeds for a plain
     directory nested inside some other repository.
@@ -503,7 +503,7 @@ def plan_placement_switch(
         new_is_companion = to_preset == companion_preset
 
         # Resolve OLD side project context (physical roots, not placement labels;
-        # IPD xc8nae F-01).
+        # IPD 15wok-fut56 F-01).
         old_ctx = resolve_project_context(target_repo=str(repo), aw_home=eff_aw_home)
 
         # Resolve NEW side project context
@@ -555,7 +555,7 @@ def plan_placement_switch(
 
         # companion-to-companion runs BEFORE the not-a-placement-switch short
         # circuit: config_placement_switch returns None for two companion
-        # policies, so a check placed after it would be unreachable (xc8nae E-01).
+        # policies, so a check placed after it would be unreachable (15wok-fut56 E-01).
         if (
             old_is_companion
             and new_is_companion
@@ -613,8 +613,8 @@ def plan_placement_switch(
                 warnings={},
             )
 
-        # Exactly one side companion: a companion attach or detach (IPD xc8nae).
-        # The census is fully populated (IPD xc8nae / Set cmpreloc).
+        # Exactly one side companion: a companion attach or detach (IPD 15wok-fut56).
+        # The census is fully populated (IPD 15wok-fut56 / Set cmpreloc).
         is_companion_switch = old_is_companion != new_is_companion
         companion_action: Optional[str] = None
         companion_dir: Optional[Path] = None
@@ -824,7 +824,7 @@ def plan_placement_switch(
                     )
         items.extend(runtime_items)
 
-        # Companion census adjustments (IPD xc8nae E-01).
+        # Companion census adjustments (IPD 15wok-fut56 E-01).
         if direction == "in-place":
             # Pairs (a)/(b): durable and runtime state live in the same target
             # directory on both sides (F-01), so they are not items.
@@ -886,7 +886,7 @@ def plan_placement_switch(
                 "Working tree under .aw is dirty (uncommitted changes or untracked non-ignored files).",
             )
 
-        # Companion blockers (IPD xc8nae E-02)
+        # Companion blockers (IPD 15wok-fut56 E-02)
         if is_companion_switch and companion_dir is not None:
             if companion_dir.exists() and not companion_is_repo_top:
                 add_blocker(
@@ -1095,7 +1095,7 @@ def plan_placement_switch(
             if moved_records:
                 warnings["records-become-tracked-candidates"] = len(moved_records)
 
-        # Companion warnings (IPD xc8nae E-02)
+        # Companion warnings (IPD 15wok-fut56 E-02)
         if direction == "in-place" and companion_action == "attach":
             leaving = [
                 it
@@ -1147,7 +1147,7 @@ def plan_records_root_switch(
     *,
     aw_home: Optional[str | Path] = None,
 ) -> SwitchPlan:
-    """Pure planner for records-only root switches (IPD fxbm7j / Set rbswitch)."""
+    """Pure planner for records-only root switches (IPD 52fan-cit98 / Set rbswitch)."""
     repo = Path(repo_path).resolve()
     eff_aw_home_str, _, _ = _resolve_effective_aw_home(
         aw_home=aw_home or getattr(new_policy, "aw_home", None)
@@ -1201,7 +1201,7 @@ def plan_records_root_switch(
             )
 
         if hit.reason == "companion":
-            msg = "Companion records root switches are not supported yet (backlog n9vd2h)."
+            msg = "Companion records root switches are not supported yet (backlog 70woz-cij24)."
             return SwitchPlan(
                 repo=repo,
                 project_id=derived_project_id,
@@ -1473,7 +1473,7 @@ def retire_footprint(
     changed_out: Optional[list[str]] = None,
     aw_home: Optional[str | Path] = None,
 ) -> list[str]:
-    """Retire the framework footprint on one explicit side (IPD gjylny / Set cfgreloc).
+    """Retire the framework footprint on one explicit side (IPD 33tux-rem26 / Set cfgreloc).
 
     For side="target", uninstalls in-tree framework-owned files via engine.uninstall_repo
     with side="target", removes shipped .aw/inbox/README.md template if unedited,
@@ -2036,7 +2036,7 @@ def _perform_records_rollback(
     journal: Dict[str, Any],
     plan: Optional[SwitchPlan] = None,
 ) -> None:
-    """Execute the rollback procedure for records root switch (IPD fxbm7j / Set rbswitch)."""
+    """Execute the rollback procedure for records root switch (IPD 52fan-cit98 / Set rbswitch)."""
     if plan is None:
         plan = SwitchPlan.from_dict(journal["plan"])
 
@@ -3538,7 +3538,7 @@ def execute_records_root_switch(
     aw_home: Optional[str | Path] = None,
     fault_injection: Optional[str] = None,
 ) -> SwitchResult:
-    """Execute a records root switch transaction (IPD fxbm7j / Set rbswitch)."""
+    """Execute a records root switch transaction (IPD 52fan-cit98 / Set rbswitch)."""
     valid_faults = {
         "after-copy",
         "mid-verify",

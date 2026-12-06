@@ -1,4 +1,4 @@
-"""Operator-facing surfaces report the RECORDED refusal reason, not the raw gate reason (plan h8peam).
+"""Operator-facing surfaces report the RECORDED refusal reason, not the raw gate reason (plan 92zec-fap37).
 
 When post-merge revalidation could not measure the merge result, `record_integration_refusal`
 reclassifies the refusal to `merge-unchecked` and records a token-stripped "COULD NOT MEASURE"

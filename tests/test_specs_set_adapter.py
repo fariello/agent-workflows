@@ -1,4 +1,4 @@
-"""Tests for specs.run_set adapter delegating to status_set.run_set_command (IPD m94eht).
+"""Tests for specs.run_set adapter delegating to status_set.run_set_command (IPD 23rag-kut30).
 
 Covers:
 1. Hand-built Namespace shapes used by existing tests across direct callers.
@@ -126,8 +126,8 @@ class SpecsSetAdapterTests(unittest.TestCase):
         assert_field(dest, "status", "to-review")
 
     def test_date_override_passthrough_on_specs(self) -> None:
-        """Post-cutover (spec 4sd62s 4.2): --date is refused at schema 2; omitted --date records UTC write time."""
-        # 1. With schema 2 stamped, explicit --date override is refused per spec 4sd62s 4.2
+        """Post-cutover (spec 45xew-rij49 4.2): --date is refused at schema 2; omitted --date records UTC write time."""
+        # 1. With schema 2 stamped, explicit --date override is refused per spec 45xew-rij49 4.2
         cfg = self.tmp / ".aw" / "config"
         cfg.mkdir(parents=True, exist_ok=True)
         (cfg / "project.json").write_text('{"metadata_schema": 2}\n', encoding="utf-8")
@@ -261,7 +261,7 @@ class SpecsSetAdapterTests(unittest.TestCase):
         assert_field(dest, "status", "to-review")
 
     def test_selector_widening_resolves_id6(self) -> None:
-        """specs.run_set now accepts an id6 selector (widening per wy9aru Section 4.5)."""
+        """specs.run_set now accepts an id6 selector (widening per 24mob-sas93 Section 4.5)."""
         self._create_spec(id6="wd0001", status="draft")
         args = argparse.Namespace(
             path="wd0001",

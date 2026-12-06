@@ -1,4 +1,4 @@
-"""Companion-pair execution tests for placement switch (IPD fo08zx / Set cmpreloc).
+"""Companion-pair execution tests for placement switch (IPD 60vuf-gew81 / Set cmpreloc).
 
 Comprehensive test coverage for companion placement switches:
 - Case (0): default execute_placement_switch for pair (a) completes.

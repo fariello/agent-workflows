@@ -1,6 +1,6 @@
 # Review Pilot Quality Rubric
 
-This rubric defines the scoring criteria and weights for blind evaluation of plan reviews in the `k3yx72` review pilot (spec Section 13.4).
+This rubric defines the scoring criteria and weights for blind evaluation of plan reviews in the `34var-nim29` review pilot (spec Section 13.4).
 
 ## Weights and Formula
 

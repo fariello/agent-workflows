@@ -1,10 +1,10 @@
-"""Optional OS-sandbox HARD-ENFORCEMENT execution profile (wtiso Phase 6, `1o4eif`).
+"""Optional OS-sandbox HARD-ENFORCEMENT execution profile (wtiso Phase 6, `66moy-pap31`).
 
-Implements x03wgn Section 8 "Phase 6" with Sections 1 ("Two enforcement profiles"),
+Implements 87xez-fut48 Section 8 "Phase 6" with Sections 1 ("Two enforcement profiles"),
 4 ("Container or OS sandbox") and 6 Layer 4 (host capability contract + read-only
 discovery then write execution).
 
-PUBLISHED GUARANTEES (x03wgn Section 8 Phase 6.3 "publish its guarantees")
+PUBLISHED GUARANTEES (87xez-fut48 Section 8 Phase 6.3 "publish its guarantees")
 ==========================================================================
 
 WHAT THIS PREVENTS. In the `hardened` profile the OPERATING SYSTEM - not a prompt, not a
@@ -17,7 +17,7 @@ git hook, not a Python role check - denies a worker process any write outside it
   * CREDENTIALS not needed by the task are inaccessible;
   * the GIT COMMON DIRECTORY is READ-ONLY.
 
-The git-common-dir rule closes a subtlety specific to linked worktrees (x03wgn Section 4):
+The git-common-dir rule closes a subtlety specific to linked worktrees (87xez-fut48 Section 4):
 a linked worktree's `.git` is a FILE pointing into the shared common directory, so a
 worker with common-dir write access can mutate shared refs, `config`, and `hooks` - and
 thereby attack every other worktree - WITHOUT ever touching a main working file. Hardened
@@ -29,7 +29,7 @@ writes git metadata. Read-only is deliberate rather than inaccessible so the wor
 WHAT THIS DOES NOT DO. It does not make the DEFAULT profile a security boundary. The
 default profile (wtiso-01..05) makes a FORGETFUL agent safe by removing voluntary tool use
 from the correctness path; it is explicitly NOT a boundary against a MALICIOUS same-user
-worker (x03wgn Section 1: "A same-user process with arbitrary shell access cannot be
+worker (87xez-fut48 Section 1: "A same-user process with arbitrary shell access cannot be
 cryptographically or filesystem-enforced from prompts, hooks, environment variables, or
 Python role checks alone."). This module is the OPT-IN complement for when "the driver is
 the only writer" must be literal. Hardened mode is NOT the default (Phase 6.4). Network
@@ -59,7 +59,7 @@ inside it. "The launcher exited 0" is deliberately insufficient: a misconfigured
 launch-only criterion cannot tell an enforcing jail from a permissive one.
 
 HOW HARDENED MODE IS REQUESTED, which this contract previously did not say and which made the
-capability unreachable in practice (`hardreach` Order 01, `n5qca5`). An operator asks for it with a
+capability unreachable in practice (`hardreach` Order 01, `36riy-guj55`). An operator asks for it with a
 per-profile `execution_profile: "hardened"` field in their own `runner-profiles.json`
 (`runner_profiles.ALLOWED_PROFILE_KEYS`); `oc_runipd.resolve_launch_pair` resolves it and
 `initialize_run` freezes it into `state["options"]["execution_profile"]`, which is the key
@@ -72,7 +72,7 @@ guarantee. A documented `--hardened` flag on a cross-platform tool reads as a cr
 GUARANTEE, and this one is Linux only against a stated platform bar of macOS 100% and Windows 95%,
 so the flag would be typed on a host where the only honest answer is a refusal. A field in the
 operator's own local configuration claims exactly what is true: they asked for it, on this machine.
-The maintainer's decision is recorded as `n5qca5` OQ-01. The DEFAULT is unchanged on every platform
+The maintainer's decision is recorded as `36riy-guj55` OQ-01. The DEFAULT is unchanged on every platform
 (Phase 6.4), because a Linux-only default would make every macOS and Windows run refuse.
 
 OPENCODE ONLY, AND THE OTHER HOST IGNORES RATHER THAN REFUSES. `agy_runipd` reads no launch-profile
@@ -86,7 +86,7 @@ partial credit and no silent degradation: `supports_os_sandbox` is True only whe
 jail was actually constructed and a real write outside the allowed root was actually
 refused by the kernel. On every non-Linux platform, and on any Linux host where all rungs
 fail, `supports_os_sandbox` is False and requesting `hardened` raises
-`HardModeUnavailableError` (x03wgn Section 8 Phase 6.3: "fail rather than silently
+`HardModeUnavailableError` (87xez-fut48 Section 8 Phase 6.3: "fail rather than silently
 degrading when hard mode is requested but unavailable").
 
 WHY THE PROBE EXECUTES INSTEAD OF INSPECTING. Inspection MEASURABLY LIES. On the host
@@ -102,7 +102,7 @@ actual jail in a subprocess and treats ANY nonzero exit, exception, or timeout a
 and the SAME probe backs both the capability report and the tests' skip decision so the
 two can never disagree.
 
-RUNNER-SAFETY CAPABILITIES AND THE ACTION PREFLIGHT (mjx7ne, spec 25kzda 5.2)
+RUNNER-SAFETY CAPABILITIES AND THE ACTION PREFLIGHT (39bij-ram60, spec 76hik-sih74 5.2)
 ============================================================================
 
 The contract above answers what the host can do to CONFINE a worker. It said nothing about
@@ -114,24 +114,24 @@ action NEEDS against what a host PROVED. Runner-safety fields and a preflight cl
     that a reused identity is REFUSED, because a contract that never refuses enforces no
     separation while a caller believes verification was independent.
   * `supports_commit_gateway` - DECLARED AND NEVER PROBED, with the reason recorded in
-    `probe_notes`. It names host ENFORCEMENT (spec 25kzda 5.2 guarantee 2) that does not
+    `probe_notes`. It names host ENFORCEMENT (spec 76hik-sih74 5.2 guarantee 2) that does not
     exist in this repository, so there is nothing to attempt. It defaults False and
     therefore FAILS CLOSED. Inferring support from the presence of the driver-side
     `git_commit_helper.offer_commit` helper is FORBIDDEN: a helper the driver chooses to
     call is not a boundary an agent cannot evade, and reporting it as one is the same
     fail-OPEN inference the sandbox probes above exist to refuse.
-  * `supports_session_resume` - PROBED by attempt (qul11h). Drives each host's real turn
+  * `supports_session_resume` - PROBED by attempt (37fux-ran93). Drives each host's real turn
     argv builder with an explicit sentinel session id, intercepts the launch at the
     `subprocess.Popen` seam, refuses to launch, and verifies the host's resume flag
     (`--session` for OpenCode, `--conversation` for Antigravity) is immediately followed
     by the sentinel. Platform-independent, and confined to a throwaway temporary repo.
-  * `emits_structured_tool_events` - PROBED by attempt (dwbm7a). Requires both halves:
+  * `emits_structured_tool_events` - PROBED by attempt (51sik-rib72). Requires both halves:
     the host's turn builder requests a structured stream (`--format json` for OpenCode,
     `--output-format stream-json` for Antigravity), and the host's event renderer parses
     a canonical structured tool event in that host's wire schema (producing a rendered line
     containing the tool name while ignoring a well-formed non-tool event).
     Platform-independent.
-  * `supports_deny_tcp_port` - PROBED by attempt and two-sided (pi3bk8). The probe
+  * `supports_deny_tcp_port` - PROBED by attempt and two-sided (96wur-yiy40). The probe
     constructs a Landlock ruleset handling outbound connect-TCP with only an allowed
     loopback port permitted, requires the connect to that port to succeed, and requires
     a connect to an unallowed port to be refused by the kernel with EACCES (errno 13).
@@ -139,7 +139,7 @@ action NEEDS against what a host PROVED. Runner-safety fields and a preflight cl
     separate git remote push from model API traffic on TCP 443, and it gates no action
     today.
 
-  LAUNCH INTERCEPTION CONCURRENCY (bqtgmo E-02): During turn argv capture, `subprocess.Popen`
+  LAUNCH INTERCEPTION CONCURRENCY (38zuk-kep21 E-02): During turn argv capture, `subprocess.Popen`
   is transiently substituted process-wide. A concurrent launch on another thread is delegated
   transparently and not refused; however, `subprocess.Popen` is still transiently substituted
   during that window rather than invisible.
@@ -152,8 +152,8 @@ represent (recorded, not dropped: an unlisted requirement can never fail).
 `RUN-HOST-CAPABILITY` refusal with `failed` / `host_capability_unavailable`, no session
 started, dependents cascaded, and the RUN NOT aborted.
 
-HONEST LIMIT: `runner_shared.execute_item_core` consults this preflight (iot7hc), but no
-production action requires a capability today (01reg8 narrowed ACTION_CLASSES to 'read_only'),
+HONEST LIMIT: `runner_shared.execute_item_core` consults this preflight (97yen-vuy70), but no
+production action requires a capability today (68fom-buh40 narrowed ACTION_CLASSES to 'read_only'),
 so today this prevents nothing on its own.
 """
 
@@ -182,7 +182,7 @@ __all__ = [
     "select_execution_profile",
     "run_discovery_then_execution",
     "landlock_bootstrap_source",
-    # mjx7ne: the runner-safety capabilities, their probes, and the action preflight.
+    # 39bij-ram60: the runner-safety capabilities, their probes, and the action preflight.
     "CAP_COMMIT_GATEWAY",
     "CAP_FRESH_VERIFIER_SESSION",
     "CAP_DENY_TCP_PORT",
@@ -209,7 +209,7 @@ __all__ = [
     "preflight_host_capabilities",
 ]
 
-# The single platform this phase certifies (x03wgn Section 8 Phase 6.3: start on ONE).
+# The single platform this phase certifies (87xez-fut48 Section 8 Phase 6.3: start on ONE).
 CERTIFIED_PLATFORM = "linux"
 
 # Probe timeout. A jail attempt either works immediately or is not available.
@@ -224,7 +224,7 @@ class HardModeUnavailableError(RuntimeError):
     """`hardened` was requested on a host whose EXECUTED probe says it cannot enforce it.
 
     Raised instead of returning `"default"`, so hard mode FAILS CLOSED rather than silently
-    degrading to an unsandboxed launch (x03wgn Section 8 Phase 6.3).
+    degrading to an unsandboxed launch (87xez-fut48 Section 8 Phase 6.3).
     """
 
 
@@ -235,7 +235,7 @@ class HardModeUnavailableError(RuntimeError):
 
 @dataclass
 class HostSandboxCapabilities:
-    """The x03wgn Section 6 Layer 4 host capability contract.
+    """The 87xez-fut48 Section 6 Layer 4 host capability contract.
 
     Every capability defaults to False: an UNPROBED host claims NOTHING (fail-closed). A
     field may only be set True by code that actually executed a probe for it.
@@ -249,7 +249,7 @@ class HostSandboxCapabilities:
     supports_process_tree_kill: bool = False
     supports_os_sandbox: bool = False
 
-    # mjx7ne E-01: the RUNNER-SAFETY guarantees a lifecycle action depends on (spec 25kzda
+    # 39bij-ram60 E-01: the RUNNER-SAFETY guarantees a lifecycle action depends on (spec 76hik-sih74
     # 5.2 "Per-host capability descriptor"). Same fail-closed rule as the sandbox fields
     # above: False unless something actually observed the behavior. One of the two names
     # host ENFORCEMENT that does not exist in this repository yet, so it is DECLARED and
@@ -632,7 +632,7 @@ def _probe_userns() -> Tuple[bool, str]:
     `detect_host_capabilities` would have set `supports_os_sandbox=True`,
     `select_execution_profile("hardened", ...)` would have GRANTED hard mode, and the
     module's published guarantees would have been claimed - with no boundary at all. That
-    is precisely the silent degradation x03wgn Section 8 Phase 6.3 forbids, so this rung
+    is precisely the silent degradation 87xez-fut48 Section 8 Phase 6.3 forbids, so this rung
     reports False until it is implemented as a real mount-namespace partition (mapping the
     plan's classes via `mount --bind` + remount-ro inside the new namespace).
     """
@@ -644,7 +644,7 @@ def _probe_userns() -> Tuple[bool, str]:
 
 
 # ---------------------------------------------------------------------------
-# mjx7ne E-02 / E-03: the RUNNER-SAFETY capability probes and their test seam
+# 39bij-ram60 E-02 / E-03: the RUNNER-SAFETY capability probes and their test seam
 # ---------------------------------------------------------------------------
 
 # The two runner-safety capability names, in contract order. Used by the requirement map
@@ -662,38 +662,38 @@ RUNNER_SAFETY_CAPABILITIES: Tuple[str, ...] = (
     CAP_EGRESS_FILTERING,
 )
 
-# Capabilities spec 25kzda 5.2 requires that THIS contract cannot yet represent at all.
+# Capabilities spec 76hik-sih74 5.2 requires that THIS contract cannot yet represent at all.
 # Named as data so E-04's map can RECORD the gap instead of silently omitting it: a
 # requirement that is never listed is a requirement that can never fail, which is the
 # fail-OPEN direction. Each maps to the spec phrase it comes from.
 UNREPRESENTED_SPEC_CAPABILITIES: Dict[str, str] = {
     "isolated_worktree": (
-        "allocate and confine mutation to an isolated Git worktree (spec 25kzda 5.2); this "
+        "allocate and confine mutation to an isolated Git worktree (spec 76hik-sih74 5.2); this "
         "contract has no field for it, so it cannot be gated here"
     ),
     "path_policy": (
-        "enforce filesystem/path policy and coordinator-owned path exclusions (spec 25kzda "
+        "enforce filesystem/path policy and coordinator-owned path exclusions (spec 76hik-sih74 "
         "5.2); the sandbox partition is a different, opt-in mechanism (`SandboxPlan`)"
     ),
     "argv_capture": (
-        "launch only captured argv-list tools and enforce a deny policy (spec 25kzda 5.2)"
+        "launch only captured argv-list tools and enforce a deny policy (spec 76hik-sih74 5.2)"
     ),
     "timeout_cancel": (
-        "terminate or time out a worker without losing outcome evidence (spec 25kzda 5.2); "
+        "terminate or time out a worker without losing outcome evidence (spec 76hik-sih74 5.2); "
         "`supports_process_tree_kill` is necessary but not sufficient for it"
     ),
     "hook_preserving_commit": (
-        "preserve normal Git hook execution and reject hook-bypass arguments (spec 25kzda "
+        "preserve normal Git hook execution and reject hook-bypass arguments (spec 76hik-sih74 "
         "5.2)"
     ),
     "complete_diff_capture": (
-        "capture exit/output/diff evidence with redaction and provenance (spec 25kzda 5.2)"
+        "capture exit/output/diff evidence with redaction and provenance (spec 76hik-sih74 5.2)"
     ),
 }
 
 # WHY THIS CAPABILITY IS DECLARED AND NOT PROBED (OQ-03, maintainer ruling 2026-09-01, option
 # (a) "keep the capability, honestly labelled"). `commit_gateway` names HOST ENFORCEMENT:
-# spec 25kzda 5.2 guarantee 2 requires that the agent CANNOT commit except through the engine's
+# spec 76hik-sih74 5.2 guarantee 2 requires that the agent CANNOT commit except through the engine's
 # gateway. No such enforcement exists in this package (measured: `rg -n 'commit_gateway'
 # agent_workflows/` returned ZERO hits before this module declared the name). What DOES
 # exist is `git_commit_helper.offer_commit` / `aw commit`, a DRIVER-side path-scoped commit
@@ -710,7 +710,7 @@ _DECLARED_UNENFORCED: Dict[str, str] = {
         "`git_commit_helper.offer_commit` / `aw commit` is a DRIVER-side path-scoped commit "
         "helper the driver chooses to call, NOT a boundary the agent cannot evade, so "
         "inferring support from its presence would report a guarantee the host does not "
-        "provide (spec 25kzda 5.2 guarantee 2, classified Host-dependent)."
+        "provide (spec 76hik-sih74 5.2 guarantee 2, classified Host-dependent)."
     ),
 }
 
@@ -851,7 +851,7 @@ def _deny_tcp_checker_source(allowed_port: int, denied_port: int) -> str:
 
 
 def _probe_deny_tcp_port() -> Tuple[bool, str]:
-    """ATTEMPT a Landlock TCP port denial jail and prove two-sided enforcement (pi3bk8 E-02).
+    """ATTEMPT a Landlock TCP port denial jail and prove two-sided enforcement (96wur-yiy40 E-02).
 
     Parent binds two loopback listeners on ephemeral ports (allowed and denied).
     The child bootstrap configures Landlock with allowed_tcp_ports containing only the
@@ -1281,7 +1281,7 @@ def _capture_turn_argv(host: str, force: bool = False) -> List[str]:
     Shared between _probe_session_resume and _probe_structured_tool_events to avoid
     re-driving turn construction twice on dispatch preflight (E-04 / F-12).
 
-    CONCURRENCY RESIDUAL (bqtgmo E-02): During the interception window, `subprocess.Popen` is
+    CONCURRENCY RESIDUAL (38zuk-kep21 E-02): During the interception window, `subprocess.Popen` is
     transiently substituted process-wide by `fake_popen`. To prevent breaking concurrent threads,
     `fake_popen` checks thread identity (`threading.get_ident()`): calls from any thread other
     than the probing thread are delegated transparently to `real_popen`. A concurrent launch is
@@ -1404,7 +1404,7 @@ def _capture_turn_argv(host: str, force: bool = False) -> List[str]:
         _CAPTURING_TURN_ARGV = False
 
 
-# qul11h E-04 / PR-304: module-level re-entrancy guard for session resume probing.
+# 37fux-ran93 E-04 / PR-304: module-level re-entrancy guard for session resume probing.
 # `oc_runipd.run_opencode` calls `_apply_execution_profile`, which itself calls
 # `detect_host_capabilities("opencode")`. The guard terminates the cycle and returns the
 # conservative False. Must be set and cleared in a try/finally so a raising probe cannot wedge it.
@@ -1414,7 +1414,7 @@ _PROBING_SESSION_RESUME: bool = False
 def _probe_session_resume(host: str) -> Tuple[bool, str]:
     """Decide supports_session_resume by PROBING each host's real turn argv builder.
 
-    E-03 / qul11h: Replaces host-identity assertions with an executed observation.
+    E-03 / 37fux-ran93: Replaces host-identity assertions with an executed observation.
     Drives each host's own argv builder with an explicit sentinel session id, intercepts
     the launch at the `subprocess.Popen` seam, refuses to launch, and verifies that the
     captured argv carries the host's resume flag immediately followed by the sentinel.
@@ -1460,7 +1460,7 @@ def _probe_session_resume(host: str) -> Tuple[bool, str]:
 
 
 def _probe_host_event_renderer(host: str) -> Tuple[bool, str]:
-    """Renderer half of structured tool event probe (dwbm7a E-03).
+    """Renderer half of structured tool event probe (51sik-rib72 E-03).
 
     Verifies that the host's own renderer parses a canonical structured tool event
     in that host's wire schema (producing a line containing the tool name), and returns
@@ -1552,7 +1552,7 @@ def _probe_host_event_renderer(host: str) -> Tuple[bool, str]:
 
 
 def _probe_host_stream_argv(host: str) -> Tuple[bool, str]:
-    """Argv half of structured tool event probe (dwbm7a E-04).
+    """Argv half of structured tool event probe (51sik-rib72 E-04).
 
     Verifies that the host's own turn builder requests a structured stream.
     Reuses captured argv from _capture_turn_argv to avoid re-driving a full turn.
@@ -1576,13 +1576,13 @@ def _probe_host_stream_argv(host: str) -> Tuple[bool, str]:
         return False, f"argv probe failed for {host!r}: {type(exc).__name__}: {exc}"
 
 
-# dwbm7a E-04 / E-05: module-level re-entrancy guard for structured tool events probing.
+# 51sik-rib72 E-04 / E-05: module-level re-entrancy guard for structured tool events probing.
 # Set and cleared in a try/finally so a raising probe cannot wedge it.
 _PROBING_STRUCTURED_TOOL_EVENTS: bool = False
 
 
 def _probe_structured_tool_events(host: str) -> Tuple[bool, str]:
-    """Decide emits_structured_tool_events by PROBING renderer and stream argv (dwbm7a).
+    """Decide emits_structured_tool_events by PROBING renderer and stream argv (51sik-rib72).
 
     Replaces host-identity assertion with executed observations.
     Requires BOTH halves to pass:
@@ -1616,7 +1616,7 @@ def detect_host_capabilities(
     host: str,
     platform_name: Optional[str] = None,
 ) -> HostSandboxCapabilities:
-    """The x03wgn Layer 4 capability snapshot for `host`, fail-closed by default.
+    """The 87xez-fut48 Layer 4 capability snapshot for `host`, fail-closed by default.
 
     `platform_name` (defaulting to `sys.platform`) selects the platform being asked about.
     Any platform other than the single certified one gets the all-False default: this phase
@@ -1627,7 +1627,7 @@ def detect_host_capabilities(
     outside the allowed root. See the module docstring for the measured counterexample that
     makes this mandatory.
 
-    The two RUNNER-SAFETY capabilities (mjx7ne E-02) follow the same rule, and are decided
+    The two RUNNER-SAFETY capabilities (39bij-ram60 E-02) follow the same rule, and are decided
     ONLY when the platform being asked about is the one this interpreter is running on: a
     capability cannot be probed for a platform we are not on, and asserting one anyway is
     exactly the fail-OPEN move this module exists to refuse. One of the two is declared and
@@ -1635,11 +1635,11 @@ def detect_host_capabilities(
     `_DECLARED_UNENFORCED`), so it reads not-supported on every host.
 
     `supports_session_resume` is decided by an EXECUTED probe of each host's real resume
-    argv builder (qul11h E-03). Because inspecting a command list is platform-independent,
+    argv builder (37fux-ran93 E-03). Because inspecting a command list is platform-independent,
     it is probed unconditionally before the platform gate.
 
     `emits_structured_tool_events` is decided by an EXECUTED probe of each host's real
-    stream argv and event parser (dwbm7a E-03..E-05). Platform-independent, and probed
+    stream argv and event parser (51sik-rib72 E-03..E-05). Platform-independent, and probed
     unconditionally before the platform gate.
     """
     plat = (platform_name or sys.platform or "").lower()
@@ -1659,7 +1659,7 @@ def detect_host_capabilities(
         # executing in-process JSON event rendering, not a kernel sandbox rung) and decided by
         # executed attempt. Placed before the platform gates so asking about cross-platform hosts
         # (e.g. darwin or win32) returns True for capable runner hosts rather than claiming neither
-        # host emits structured tool events off-platform (dwbm7a E-05 / F-04 / PR-007).
+        # host emits structured tool events off-platform (51sik-rib72 E-05 / F-04 / PR-007).
         ste_ok, ste_note = _probe_structured_tool_events(host)
         caps.emits_structured_tool_events = ste_ok
         caps.probe_notes["emits_structured_tool_events"] = ste_note
@@ -1752,7 +1752,7 @@ def _canon_all(paths: Optional[Iterable[Any]]) -> List[str]:
 
 @dataclass
 class SandboxPlan:
-    """The explicit mount/permission classes required by x03wgn Section 4.
+    """The explicit mount/permission classes required by 87xez-fut48 Section 4.
 
     A pure data structure with no side effects, so the partition can be unit-asserted.
 
@@ -1779,7 +1779,7 @@ class SandboxPlan:
                 "the git common directory must never be writable by the worker: "
                 f"{self.git_common_dir!r} appears in `writable`. A linked worktree's .git "
                 "points into the common dir, so a writable common dir lets the worker "
-                "mutate shared refs/hooks/config (x03wgn Section 4). The DRIVER owns all "
+                "mutate shared refs/hooks/config (87xez-fut48 Section 4). The DRIVER owns all "
                 "git mutation."
             )
         overlap = set(self.writable) & set(self.inaccessible)
@@ -1811,7 +1811,7 @@ def build_sandbox_plan(
     build_caches: Optional[Iterable[Any]] = None,
     product_tree_readonly: bool = False,
 ) -> SandboxPlan:
-    """Compute the x03wgn Section 4 partition for one lane. Pure; no side effects.
+    """Compute the 87xez-fut48 Section 4 partition for one lane. Pure; no side effects.
 
     WRITABLE     lane worktree, lane scratch, explicitly selected build caches
     READ-ONLY    required toolchain/dependencies, AND the git common directory (E-04)
@@ -1820,7 +1820,7 @@ def build_sandbox_plan(
 
     `product_tree_readonly=True` produces the PHASE 1 (discovery) variant: the lane product
     tree becomes read-only and only the narrow submission channel (`lane_scratch`) stays
-    writable (x03wgn Section 6 Layer 4 step 1).
+    writable (87xez-fut48 Section 6 Layer 4 step 1).
     """
     lane = _canon(lane_worktree)
     scratch = _canon(lane_scratch)
@@ -1904,7 +1904,7 @@ def enter_sandbox(
     is hardened.
 
     The DRIVER - not the sandboxed worker - performs `git add`/commit/refs afterwards, so
-    the worker never needs common-dir write access (x03wgn Section 4).
+    the worker never needs common-dir write access (87xez-fut48 Section 4).
     """
     if not capabilities.supports_os_sandbox:
         raise HardModeUnavailableError(
@@ -1952,7 +1952,7 @@ def enter_sandbox(
         # the control root, main worktree, sibling lanes, and git common dir all remain
         # writable. Returning it here would hand back a launcher that enforces nothing
         # while the caller believes hardened mode is active - a fail-OPEN outcome. Hard
-        # mode fails CLOSED instead (x03wgn Section 8 Phase 6.3).
+        # mode fails CLOSED instead (87xez-fut48 Section 8 Phase 6.3).
         raise HardModeUnavailableError(
             "the 'userns' mechanism cannot enforce the writable/read-only/inaccessible "
             "partition: a bare user namespace restricts no path, so the worker could still "
@@ -1976,7 +1976,7 @@ def select_execution_profile(
 ) -> str:
     """Resolve the execution profile, FAILING CLOSED when hard mode is unavailable.
 
-    x03wgn Section 8 Phase 6.3: "fail rather than silently degrading when hard mode is
+    87xez-fut48 Section 8 Phase 6.3: "fail rather than silently degrading when hard mode is
     requested but unavailable." Returning `"default"` for an unsupported `"hardened"`
     request would be that silent degradation, so this raises instead.
     """
@@ -1994,7 +1994,7 @@ def select_execution_profile(
             "sandbox probe reports it cannot enforce it "
             f"(platform={capabilities.platform!r}, notes={capabilities.probe_notes!r}). "
             "Refusing to run unsandboxed: hard mode fails closed rather than silently "
-            "degrading (x03wgn Section 8 Phase 6.3)."
+            "degrading (87xez-fut48 Section 8 Phase 6.3)."
         )
     return "hardened"
 
@@ -2035,7 +2035,7 @@ def run_discovery_then_execution(
     read_submission: Optional[Callable[[], Any]] = None,
     **plan_kwargs: Any,
 ) -> DiscoveryExecutionResult:
-    """x03wgn Section 6 Layer 4: read-only discovery, then write execution.
+    """87xez-fut48 Section 6 Layer 4: read-only discovery, then write execution.
 
     PHASE 1 launches the worker with the PRODUCT TREE READ-ONLY and only the narrow
     submission channel (`lane_scratch`) writable.
@@ -2044,11 +2044,11 @@ def run_discovery_then_execution(
 
     Offered ONLY when `supports_read_only_phase` AND `emits_structured_tool_events` are
     both True. Otherwise NO before-edit barrier is claimed (`barrier_enforced=False`) and
-    the caller must keep the prerequisite in the driver - x03wgn Layer 4: "If the host
+    the caller must keep the prerequisite in the driver - 87xez-fut48 Layer 4: "If the host
     cannot enforce read-only files or phase-specific tools, the barrier is advisory."
 
     The second input (`emits_structured_tool_events`) is decided by an EXECUTED probe of
-    the host's real event stream and parser (dwbm7a), replacing the prior host-identity
+    the host's real event stream and parser (51sik-rib72), replacing the prior host-identity
     assertion. On a Linux host with a proven sandbox, the barrier becomes reachable for
     Antigravity where it previously was not. Note that `run_discovery_then_execution`
     currently has no non-test caller in the repository, so this reachability change is
@@ -2077,7 +2077,7 @@ def run_discovery_then_execution(
             reason=(
                 "no before-edit barrier is claimed: this host lacks "
                 f"{', '.join(missing)}. The barrier would be advisory only, so the "
-                "prerequisite must stay in the driver (x03wgn Section 6 Layer 4)."
+                "prerequisite must stay in the driver (87xez-fut48 Section 6 Layer 4)."
             ),
         )
 
@@ -2107,7 +2107,7 @@ def run_discovery_then_execution(
             discovery_result=discovery_result,
             reason=(
                 "the structured discovery submission failed driver validation; product "
-                "writes were NOT authorized (x03wgn Section 6 Layer 4 step 2)."
+                "writes were NOT authorized (87xez-fut48 Section 6 Layer 4 step 2)."
             ),
         )
 
@@ -2125,17 +2125,17 @@ def run_discovery_then_execution(
 
 
 # ---------------------------------------------------------------------------
-# mjx7ne E-04: the ACTION-to-capability requirement map, and its checker
+# 39bij-ram60 E-04: the ACTION-to-capability requirement map, and its checker
 # ---------------------------------------------------------------------------
 
-# Only `read_only` is represented in this contract. Spec 25kzda 5.2's action table still
+# Only `read_only` is represented in this contract. Spec 76hik-sih74 5.2's action table still
 # declares four rows (it describes what a host must prove), but the other three action
 # classes (`review`, `mutate`, `contractless_prompt`) were verdicts nothing consumed in
-# the runners and were removed on maintainer ruling 4h7tt0 OQ-02 (plan 01reg8). Spec
-# 25kzda 5.2's action table is deliberately NOT narrowed, so a future reader must not
+# the runners and were removed on maintainer ruling 60baj-rag88 OQ-02 (plan 68fom-buh40). Spec
+# 76hik-sih74 5.2's action table is deliberately NOT narrowed, so a future reader must not
 # "restore parity" by re-adding the three unused constants without a consumer.
 ACTION_READ_ONLY = "read_only"  # read-only classification / skip / check
-ACTION_EXECUTE = "execute"  # mutating runner execute action (plan y9m1ya)
+ACTION_EXECUTE = "execute"  # mutating runner execute action (plan 38jok-kat46)
 
 ACTION_CLASSES: Tuple[str, ...] = (ACTION_READ_ONLY, ACTION_EXECUTE)
 
@@ -2169,7 +2169,7 @@ class ActionRequirement:
 
 
 # THE POLICY, AS DATA (one place a reader can see it whole), derived row-by-row from spec
-# 25kzda 5.2's action table. Every `unrepresented` entry is a key of
+# 76hik-sih74 5.2's action table. Every `unrepresented` entry is a key of
 # `UNREPRESENTED_SPEC_CAPABILITIES`, checked by a test, so a typo cannot hide a requirement.
 ACTION_CAPABILITY_REQUIREMENTS: Dict[str, ActionRequirement] = {
     ACTION_READ_ONLY: ActionRequirement(
@@ -2177,18 +2177,18 @@ ACTION_CAPABILITY_REQUIREMENTS: Dict[str, ActionRequirement] = {
         required=(),
         unrepresented=("complete_diff_capture",),
         spec_basis=(
-            "spec 25kzda 5.2: 'Repository read and captured evidence only; no agent session "
+            "spec 76hik-sih74 5.2: 'Repository read and captured evidence only; no agent session "
             "for a skip'. Nothing this contract represents is required, so a read-only "
             "action is never refused by this gate."
         ),
     ),
-    # ACTION_EXECUTE: mutating execute action (plan y9m1ya).
-    # Spec 25kzda 5.2 requires a "fresh verifier" for review and mutating actions,
+    # ACTION_EXECUTE: mutating execute action (plan 38jok-kat46).
+    # Spec 76hik-sih74 5.2 requires a "fresh verifier" for review and mutating actions,
     # and "All review capabilities plus required command/check execution and complete diff capture".
     # Only `supports_fresh_verifier_session` is required because its probe is strict and passing.
     # `supports_commit_gateway` is deliberately NOT required here because it is declared-never-probed
     # with a permanently False default (_DECLARED_UNENFORCED); requiring it would refuse every execute
-    # item on every host. The spec-side claim is carried by backlog gqy7yd / b7tlsh.
+    # item on every host. The spec-side claim is carried by backlog 15fox-yiq20 / 37net-guh71.
     ACTION_EXECUTE: ActionRequirement(
         action=ACTION_EXECUTE,
         required=(CAP_FRESH_VERIFIER_SESSION,),
@@ -2201,7 +2201,7 @@ ACTION_CAPABILITY_REQUIREMENTS: Dict[str, ActionRequirement] = {
             "complete_diff_capture",
         ),
         spec_basis=(
-            "spec 25kzda 5.2: 'All review capabilities plus required command/check execution "
+            "spec 76hik-sih74 5.2: 'All review capabilities plus required command/check execution "
             "and complete diff capture'"
         ),
     ),
@@ -2278,20 +2278,20 @@ def check_action_capabilities(
 
 
 # ---------------------------------------------------------------------------
-# mjx7ne E-05: the `RUN-HOST-CAPABILITY` finding code and its fail-closed preflight
+# 39bij-ram60 E-05: the `RUN-HOST-CAPABILITY` finding code and its fail-closed preflight
 # ---------------------------------------------------------------------------
 
-#: The spec's stable finding code (spec 25kzda 4.2). A CROSS-PLAN CONTRACT: sibling plan
-#: `7f7782`/`wlxkoz` consumes this exact string as one of the 13 deterministic `RUN-*`
+#: The spec's stable finding code (spec 76hik-sih74 4.2). A CROSS-PLAN CONTRACT: sibling plan
+#: `50sik-cof35`/`68nec-ber27` consumes this exact string as one of the 13 deterministic `RUN-*`
 #: checks. Do not rename it.
 RUN_HOST_CAPABILITY = "RUN-HOST-CAPABILITY"
 
-#: The outcome and reason a refused item records (spec 25kzda 5.2 fail-closed rule, and the
+#: The outcome and reason a refused item records (spec 76hik-sih74 5.2 fail-closed rule, and the
 #: report schema at spec Section 5.6).
 OUTCOME_FAILED = "failed"
 REASON_HOST_CAPABILITY_UNAVAILABLE = "host_capability_unavailable"
 
-#: The spec's VERBATIM message template (spec 25kzda Section 4.2, RUN-HOST-CAPABILITY), including the
+#: The spec's VERBATIM message template (spec 76hik-sih74 Section 4.2, RUN-HOST-CAPABILITY), including the
 #: `<item>` and the recovery command. Composed here as a template rather than by hand at
 #: each call site so the text cannot drift from the spec one message at a time.
 RUN_HOST_CAPABILITY_MESSAGE = (
@@ -2327,7 +2327,7 @@ def format_host_capability_finding(
 class HostCapabilityPreflight:
     """The item-local preflight decision: proceed, or refuse this ITEM (not the run).
 
-    ITEM-LOCAL IS THE WHOLE POINT (spec 25kzda 4.2 `RUN-HOST-CAPABILITY` action: "FAIL ITEM;
+    ITEM-LOCAL IS THE WHOLE POINT (spec 76hik-sih74 4.2 `RUN-HOST-CAPABILITY` action: "FAIL ITEM;
     cascade dependents; continue independent items", and 5.2: "the engine starts no session
     and performs no mutation for that item"). An abort and an item failure are different
     behaviors, and the distinction is what lets independent items keep running, so this type

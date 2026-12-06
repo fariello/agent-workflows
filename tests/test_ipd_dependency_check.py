@@ -1,4 +1,4 @@
-"""Tests for ipddeps Order ovbnyq: the shared cross-IPD dependency evaluator + check.ipd-dependency-*
+"""Tests for ipddeps Order 75zec-yag10: the shared cross-IPD dependency evaluator + check.ipd-dependency-*
 rule family across `aw check` and phased `aw ipd lint`, plus grandfathering cutover.
 
 Covers:
@@ -41,7 +41,7 @@ Tests that are NOT rows carry a one-line docstring saying why they stay separate
 reasons: the subject is the REAL repository rather than a fixture; the claim is about the RULE
 REGISTRY rather than about any tree; or the assertion is over module SOURCE text.
 
-Restored under backlog q86fxm, findings b1mx2w, from revision 19313eed^.
+Restored under backlog 22xem-raq70, findings 73zom-mat56, from revision 19313eed^.
 Nothing deliberately excluded (all tests restored).
 """
 
@@ -173,8 +173,8 @@ def _spec(repo: Path, *, id6: str, status: str = "draft") -> Path:
 # read as one by the assertions in this file. Each is a separate concern that happens to sit in the same
 # namespace, and each would otherwise make a CLEAN row (`expected is None`) fail for a reason that has
 # nothing to do with dependencies:
-#   * `check.ipd-draft-ready-to-review` - agentadhere Phase 1 (IPD uisjns), a draft-readiness advisory.
-#   * `check.ipd-lint-diagnostic` - lintreach Order 01 (`k9awrq`), the umbrella under which the `IPD-*`
+#   * `check.ipd-draft-ready-to-review` - agentadhere Phase 1 (IPD 80raw-xed61), a draft-readiness advisory.
+#   * `check.ipd-lint-diagnostic` - lintreach Order 01 (`54vor-paz95`), the umbrella under which the `IPD-*`
 #     lint family became reachable from the sweep. It fires on the fixtures here because they are
 #     deliberately MINIMAL plans (no `Concern`/`Scope`/`Author`, no `## Findings`, and so on), which is
 #     correct for a dependency fixture and is correctly non-conformant to the full IPD contract. Adding
@@ -1027,7 +1027,7 @@ class GrandfatheringTests(unittest.TestCase):
 
 
 # --------------------------------------------------------------------------------------
-# detrun Order bmh754: `From-Spec` schema recognition + `check.from-spec-dangling`.
+# detrun Order 22qur-peh16: `From-Spec` schema recognition + `check.from-spec-dangling`.
 #
 # These live in THIS module rather than a new `tests/test_item_dependencies.py` on purpose: the
 # reviewed plan explicitly prohibits creating that module because it would duplicate this one. The
@@ -1081,7 +1081,7 @@ class FromSpecSchemaRecognitionTests(unittest.TestCase):
             S.META_FROM_SPEC,
             True,
             False,
-            "the newer of the two carriers, added by detrun Order bmh754. Recognition is what keeps "
+            "the newer of the two carriers, added by detrun Order 22qur-peh16. Recognition is what keeps "
             "it from raising IPD-M103 on a plan that legitimately graduated from a spec; optionality "
             "is what keeps it from mass-failing the plans that graduated from nothing",
         ),

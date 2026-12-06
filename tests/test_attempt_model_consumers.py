@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cross-consumer behavioral tests for per-attempt model attribution (attmodel r5fk4k E-06).
+"""Cross-consumer behavioral tests for per-attempt model attribution (attmodel 50hog-yod86 E-06).
 
 Tests that run_dashboard.collect_rows, run_analytics.build_run_facts, and
 run_analytics_statistics.model_comparison read the per-attempt model fields correctly,

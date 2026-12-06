@@ -394,7 +394,7 @@ class TestStatusSetCommands(StatusSetTestBase):
         )
 
     def test_set_plan_executed_delegates_and_refuses_ungated(self):
-        # ipdgates Order wezhxg: the raw ungated plan->executed move is REMOVED. `aw set executed
+        # ipdgates Order 63mic-roq75: the raw ungated plan->executed move is REMOVED. `aw set executed
         # <plan>` now delegates into the gated `aw ipd finalize`; without an attributed --actor it
         # fails closed (exit 2) naming the exact command and does NOT move the plan (no bypass).
         plan = self.create_plan(
@@ -422,7 +422,7 @@ class TestStatusSetCommands(StatusSetTestBase):
         self.assertNotIn("executed (aw set)", plan.read_text(encoding="utf-8"))
 
     def test_set_plan_status_from_executed_to_pending_moves_file_back(self):
-        """REOPENING AN EXECUTED PLAN NOW REQUIRES THE NAMED OVERRIDE (setterguard `4bc1nd` E-02).
+        """REOPENING AN EXECUTED PLAN NOW REQUIRES THE NAMED OVERRIDE (setterguard `59maw-rop82` E-02).
 
         THIS TEST ASSERTED THE DEFECT. As written it pinned `aw set to-review <an executed plan>`
         succeeding at exit 0 and the file moving back to `pending/`, which is precisely the ungated
@@ -643,7 +643,7 @@ class TestStatusSetCommands(StatusSetTestBase):
             "setmix",
             "to-review",
         )
-        # revsweep `5slbpi`: the spec member's `->reviewed` transition is now ATTESTED, so the batch
+        # revsweep `27xuw-yag50`: the spec member's `->reviewed` transition is now ATTESTED, so the batch
         # needs the spec's review record to exist. The plan and prompt members are unaffected (a
         # missing review stays deliberately silent for a plan).
         RecordBuilder(self.repo_root).review(
@@ -725,7 +725,7 @@ class TestStatusSetCommands(StatusSetTestBase):
         assert_field(dest_spec, "status", "reviewed")
 
     def test_mixed_batch_refuses_ALL_when_the_spec_member_is_unattested(self):
-        """revsweep `5slbpi`: the attestation composes with the ATOMIC pre-flight, so a batch
+        """revsweep `27xuw-yag50`: the attestation composes with the ATOMIC pre-flight, so a batch
         containing one unattested spec sets NOTHING rather than partially applying.
 
         This is the companion of the test directly above and the reason it needed a record: the
@@ -1042,7 +1042,7 @@ class TestStatusSetCommands(StatusSetTestBase):
 
 
 class TestApprovedWritesApprovalField(StatusSetTestBase):
-    """w6mqc0: 'aw ipd set approved' must write the schema-required Approval field
+    """87fim-sob29: 'aw ipd set approved' must write the schema-required Approval field
     so an approved plan does not fail 'aw ipd lint' (IPD-M104)."""
 
     def test_set_approved_inserts_approval_field(self):
@@ -1170,10 +1170,10 @@ class TestApprovedWritesApprovalField(StatusSetTestBase):
                 ]
             )
             self.assertEqual(rc_scaffold, 0)
-            # planprio lkexaw: the author declares what the plan may change, as a real author must;
+            # planprio 17mox-xoc89: the author declares what the plan may change, as a real author must;
             # the scaffold's Scope-Paths placeholder is refused by the ready-to-execute gate. Priority
             # and Work-Kind need no edit: they were decided at scaffold time and must survive.
-            # rdyreq (`fhinri`, IPD-M113): stand in for the /plan-review that writes `- Readiness:`
+            # rdyreq (`75zux-dap64`, IPD-M113): stand in for the /plan-review that writes `- Readiness:`
             # and its attesting history verdict (IPD-M107) before the plan is set reviewed/approved.
             id6 = "apxlnt"
             ctx = artifact_meta.legacy_context(self.repo_root)
@@ -1230,11 +1230,11 @@ class TestApprovedWritesApprovalField(StatusSetTestBase):
 
 
 class BlocksReleaseSetterTests(StatusSetTestBase):
-    """IPD efnn74: --blocks-release persists for plans AND backlog via the shared path (bug 61qk4a),
+    """IPD 17rak-qud90: --blocks-release persists for plans AND backlog via the shared path (bug 21piq-naw33),
     and the specs surface is unchanged after the hoist out of the specs-only guard."""
 
     def test_backlog_positional_status_persists_blocks_release_61qk4a(self):
-        # 61qk4a: `aw backlog set open <id6> --blocks-release next` (positional status form,
+        # 21piq-naw33: `aw backlog set open <id6> --blocks-release next` (positional status form,
         # unchanged status) routes through status_set.apply_status_change; before the E-01 hoist the
         # value was silently dropped for backlog. It must now persist.
         bk = self.create_backlog(
@@ -1442,14 +1442,14 @@ class BlocksReleaseSetterTests(StatusSetTestBase):
 
 
 class TestGateFieldClearingOnStatusChange(StatusSetTestBase):
-    """Bug 43p53n: leaving the gate-carrying status MUST clear `Gate-Kind`/`Gate-Ref`.
+    """Bug 41hek-xeh77: leaving the gate-carrying status MUST clear `Gate-Kind`/`Gate-Ref`.
 
     The gate-clearing branch used to be guarded by `rec.record_type == "specs"`, so
     `aw backlog set open <id6>` moved a blocked item out of `blocked` while leaving its gate fields
     behind. `aw backlog check` then reported `backlog.gate-unexpected`, and the only remedy was the
     untooled hand-edit the house rules forbid. `backlog.run_set` cleared correctly, but the
     positional `aw backlog set <status> <selector>` form routes through `status_set` instead, so
-    that correct code was unreachable. This is the same class of bug as 61qk4a (the Blocks-Release
+    that correct code was unreachable. This is the same class of bug as 21piq-naw33 (the Blocks-Release
     write trapped inside the same specs-only guard).
     """
 
@@ -1606,7 +1606,7 @@ class TestGateFieldClearingOnStatusChange(StatusSetTestBase):
 
 
 class ApprovalGateTests(StatusSetTestBase):
-    """apprvguard Order 01 (d7bnhc) E-09 / V-05, V-06, V-09: the gate on the approval path itself.
+    """apprvguard Order 01 (90cig-mux28) E-09 / V-05, V-06, V-09: the gate on the approval path itself.
 
     A bug here fails in one of two directions and BOTH are covered, because neither may be waived:
     too fail-closed blocks every legitimate approval (the non-regression cases below, plus the
@@ -1708,7 +1708,7 @@ class ApprovalGateTests(StatusSetTestBase):
 
     def test_auto_approved_is_gated_too(self):
         """`ipd_schema.READY_TO_EXECUTE` holds BOTH tokens, so gating only `approved` leaves the
-        automated tier ungated AT THE SETTER (d7bnhc D3)."""
+        automated tier ungated AT THE SETTER (90cig-mux28 D3)."""
         plan = self.create_reviewed_plan("rj0004", "gated", self.REJECT_RECORD)
         before = plan.read_text(encoding="utf-8")
         rc = cli.main(
@@ -1873,7 +1873,7 @@ class ApprovalGateTests(StatusSetTestBase):
                 {
                     "op": "note",
                     "message": (
-                        "2026-08-30 to-review (opencode/test): SUPERSEDES `kaygwo`, "
+                        "2026-08-30 to-review (opencode/test): SUPERSEDES `36gaz-nig45`, "
                         "which was REJECT - NEEDS REPLAN twice."
                     ),
                 },
@@ -1978,7 +1978,7 @@ class ApprovalGateTests(StatusSetTestBase):
 
 
 class SharedLifecycleRenderingTests(StatusSetTestBase):
-    """Spec `uonrjg` R10.3, Sections 9.1 / 9.4, criteria A10, A11 and A20 (plan `9zvl2w` E-02/E-05).
+    """Spec `40guz-bip54` R10.3, Sections 9.1 / 9.4, criteria A10, A11 and A20 (plan `98doy-rax27` E-02/E-05).
 
     WHAT THIS PINS THAT NOTHING PINNED BEFORE: measured at authoring, this file contained ZERO
     `38;5;` assertions, so the setter's echo line could have been restyled arbitrarily without a
@@ -2061,7 +2061,7 @@ class SharedLifecycleRenderingTests(StatusSetTestBase):
 
 
 class SharedSetidCrossTypeResolutionTests(StatusSetTestBase):
-    """setidfix `w2y5ac` (spec `2lcqno` N1/N3/N4): a setid is a SHARED cross-type TOPIC label.
+    """setidfix `60kix-cag14` (spec `53kus-woy60` N1/N3/N4): a setid is a SHARED cross-type TOPIC label.
 
     THE CORPUS SHAPE IS THE MEASURED ONE, NOT A SIMPLIFIED ONE, because the simplified two-type
     version is what let a wrong diagnosis survive review: the fixture below carries one setid on
@@ -2076,9 +2076,9 @@ class SharedSetidCrossTypeResolutionTests(StatusSetTestBase):
     rule, which the setid fast path takes precedence over. Measured at HEAD on the real tree:
     `match_selector('agentadhere')` returns 8 records across `['backlog', 'plans']`, while the five
     `agentadhere` research files resolve only as `kind='substring'`. That dialect gap is a separate
-    defect owned by approved plan `xo3244` (Set `selfmdialect`); this fixture keeps the research
+    defect owned by approved plan `67raw-bec34` (Set `selfmdialect`); this fixture keeps the research
     member so the shape is the real one and asserts the CURRENT resolution honestly, and it will
-    surface (not silently absorb) the change when `xo3244` lands.
+    surface (not silently absorb) the change when `67raw-bec34` lands.
 
     FOUR PROPERTIES ARE PINNED HERE, and nothing pinned any of them before:
       1. scoped SETID resolution narrows to the requested type;
@@ -2188,12 +2188,12 @@ class SharedSetidCrossTypeResolutionTests(StatusSetTestBase):
             sorted({r.record_type for r in scoped}),
             ["plans"],
             "scoped SETID resolution stopped filtering by type, which is the exact defect spec "
-            f"`2lcqno` N3 requires to stay fixed: {[(r.record_type, r.id6) for r in scoped]}",
+            f"`53kus-woy60` N3 requires to stay fixed: {[(r.record_type, r.id6) for r in scoped]}",
         )
         self.assertEqual(
             sorted(r.id6 or "" for r in scoped),
             ["sh0001", "sh0002"],
-            "scoped resolution must return the whole within-type Set (IPD `laykok` E-07), so both "
+            "scoped resolution must return the whole within-type Set (IPD `88voj-juv93` E-07), so both "
             "plans and only the plans",
         )
 
@@ -2263,7 +2263,7 @@ class SharedSetidCrossTypeResolutionTests(StatusSetTestBase):
         BEFORE (measured): `aw set approved <shared setid>` reached the per-record
         `validate_transition_allowed` loop and failed on whichever artifact's vocabulary rejected the
         status, printing `Status 'approved' is not valid for backlog (valid: [...])` when the
-        operator plainly meant the plan Set. Spec `2lcqno` N4 requires reporting the candidates BY
+        operator plainly meant the plan Set. Spec `53kus-woy60` N4 requires reporting the candidates BY
         TYPE with a way to disambiguate, and forbids guessing.
 
         The recommended command must be the SHIPPED leading-type-token spelling, not a new flag.
@@ -2294,7 +2294,7 @@ class SharedSetidCrossTypeResolutionTests(StatusSetTestBase):
             f"measured defect: {out!r}",
         )
         # Only the types the setid actually RESOLVES to are reported; research is in the corpus but
-        # not in the resolution at HEAD (the `xo3244` dialect gap documented on this class).
+        # not in the resolution at HEAD (the `67raw-bec34` dialect gap documented on this class).
         for rtype in ("backlog", "plans"):
             self.assertIn(
                 f"aw set {rtype} approved {self.SETID}",
@@ -2341,7 +2341,7 @@ class SharedSetidCrossTypeResolutionTests(StatusSetTestBase):
         N4 forbids ("MUST NOT guess").
 
         The chosen outcome is REFUSE-AND-REQUIRE-A-TYPE, sharing E-03's one code path. Confirmation
-        was the rejected alternative: plan `4bc1nd` (Set `setterguard`, carrying backlog `f5pttg`)
+        was the rejected alternative: plan `59maw-rop82` (Set `setterguard`, carrying backlog `11juh-pew18`)
         owns confirmation-before-write for every setter, and implementing it here too would be a
         second implementation of that fix.
         """
@@ -2372,7 +2372,7 @@ class SharedSetidCrossTypeResolutionTests(StatusSetTestBase):
     def test_within_type_setid_fanout_still_acts_on_the_whole_set(self):
         """E-04 boundary: only CROSS-type fan-out is refused; within-type fan-out is deliberate.
 
-        IPD `laykok` E-07 made a bare setid transition a whole Set with no `--force`. Conflating that
+        IPD `88voj-juv93` E-07 made a bare setid transition a whole Set with no `--force`. Conflating that
         with the cross-type case would break every bulk Set transition, so it is pinned here.
         """
         plan1 = self.create_plan(
@@ -2390,7 +2390,7 @@ class SharedSetidCrossTypeResolutionTests(StatusSetTestBase):
 
 
 class MatchSelectorNarrowingGuardsTests(StatusSetTestBase):
-    """IPD `jw6cm3`: Pin the two independent type-narrowing sites in `status_set.match_selector`.
+    """IPD `81kin-puf33`: Pin the two independent type-narrowing sites in `status_set.match_selector`.
 
     The fast-path filter guards `id6` and `setid` (which return early and never reach the resolver).
     The resolver narrowing guards `status`, `stem`, and `substring` (which the fast path cannot see).
@@ -2768,7 +2768,7 @@ class FlaglessConfirmationRefusalTests(StatusSetTestBase):
 
 
 class TerminalReopenRefusalTests(StatusSetTestBase):
-    """setterguard `4bc1nd` E-05: a plan may not be walked BACKWARDS out of a terminal disposition."""
+    """setterguard `59maw-rop82` E-05: a plan may not be walked BACKWARDS out of a terminal disposition."""
 
     def test_terminal_plan_reopen_is_refused_across_spellings_and_states(self):
         plan = self.create_plan(
@@ -3013,7 +3013,7 @@ class TerminalReopenRefusalTests(StatusSetTestBase):
 
 
 class SameStatusMessageIsRecordedTests(StatusSetTestBase):
-    """A DELIBERATE `--message` is recorded even when the status does not move (bug `x6tk1u`, E-01).
+    """A DELIBERATE `--message` is recorded even when the status does not move (bug `35pum-duq59`, E-01).
 
     THE DEFECT, measured before the fix: `apply_status_change` returned early when neither the content
     nor the path changed, and that return sat BEFORE the history write, so
@@ -3024,7 +3024,7 @@ class SameStatusMessageIsRecordedTests(StatusSetTestBase):
 
     THE DEDUP HALF IS EQUALLY LOAD-BEARING and is why `test_the_same_message_repeated_records_once`
     exists. Keying the write on message PRESENCE alone makes an idempotent re-assertion append a
-    duplicate every run, which is the trap `x6tk1u` itself warned about: measured at review, three
+    duplicate every run, which is the trap `35pum-duq59` itself warned about: measured at review, three
     identical calls produced three identical records, and both runners call `set_plan_approved` with a
     hardcoded constant message from two sites each, so it is a live path rather than a hypothetical.
     """
@@ -3278,7 +3278,7 @@ class ResearchStatusSetTests(StatusSetTestBase):
 
 
 class UntooledStatusRemediationTests(unittest.TestCase):
-    """Outcome tests for check.status-untooled remediation via aw set (IPD 9aqrzu E-02)."""
+    """Outcome tests for check.status-untooled remediation via aw set (IPD 35jot-wiq94 E-02)."""
 
     def setUp(self):
         self.temp_dir = tempfile.mkdtemp(prefix="aw_test_untooled_")
@@ -3445,7 +3445,7 @@ class UntooledStatusRemediationTests(unittest.TestCase):
             shutil.rmtree(plain_temp, ignore_errors=True)
 
     def test_untooled_idempotent_rerun_records_exactly_once(self):
-        """Case (d): Idempotence guards against duplicate history accumulation (1i300e / vhbvwz)."""
+        """Case (d): Idempotence guards against duplicate history accumulation (37pes-bow14 / 36hub-bih34)."""
         plan_path = self._create_committed_plan("ut0004", status="to-review")
         self._hand_edit_mirror_status(plan_path, "reviewed")
         support.git(self.repo_root, "add", str(plan_path))
@@ -3497,7 +3497,7 @@ class UntooledStatusRemediationTests(unittest.TestCase):
 
 
 class SetterRefusalRetryCommandTests(StatusSetTestBase):
-    """Behavioral tests pinning that refusal hints echo a runnable command reproducing the caller's request (IPD 5poaqh)."""
+    """Behavioral tests pinning that refusal hints echo a runnable command reproducing the caller's request (IPD 45vam-gum67)."""
 
     def test_case_a_confirmation_refusal_echoes_typed_verb_and_flags(self):
         """Case (a): the confirmation refusal from aw ipd set names aw ipd set and carries --actor, --message, --no-commit, --priority."""
@@ -4297,7 +4297,7 @@ class TestDryRunMachineDisposition(StatusSetTestBase):
 
 
 class TestScopePathCitationRewriteSetter(StatusSetTestBase):
-    """Behavior tests for Scope-Paths citation rewrite across setter spellings (IPD 5h3qyy E-09)."""
+    """Behavior tests for Scope-Paths citation rewrite across setter spellings (IPD 10wac-hap97 E-09)."""
 
     def test_f_default_invocation_rewrites_nothing(self):
         """(f) Default invocation without --rewrite-citations leaves citing pending plan byte-identical."""
@@ -4766,7 +4766,7 @@ class TestScopePathCitationRewriteSetter(StatusSetTestBase):
 
 
 class RefusalMessagePolishAndGateTests(StatusSetTestBase):
-    """Pin items 5-8 of E-05 (plan juu1rj)."""
+    """Pin items 5-8 of E-05 (plan 58hat-yer23)."""
 
     def test_aw_ipd_set_approved_unready_orchestrator(self):
         RecordBuilder(self.repo_root).materialize(
@@ -5122,7 +5122,7 @@ class StatusSetScanCoalescingTests(StatusSetTestBase):
 
 
 class TestSetNormalizedSelectors(StatusSetTestBase):
-    """Covers mnlaoa E-09 / V-09: selector narrowing on aw set, dest_prefix write isolation,
+    """Covers 13nor-yaz62 E-09 / V-09: selector narrowing on aw set, dest_prefix write isolation,
     positional-selector requirement, and retry command preserving canonical selector flags."""
 
     def test_set_narrows_targets_and_does_not_write_selector_priority(self) -> None:

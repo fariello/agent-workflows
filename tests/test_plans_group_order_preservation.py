@@ -3,7 +3,7 @@
 Guards that a bare `aw group plans <id6> --set X [--rename]` and a bare `aw rename plans <id6> --slug X`
 preserve each plan's existing Order rather than renumbering it from zero, while an explicit `--order`
 still renumbers sequentially. Originally authored in tests/test_awnaming_grammar_and_producers.py
-and restored under IPD fv6kep.
+and restored under IPD 34joz-sin20.
 """
 
 from __future__ import annotations

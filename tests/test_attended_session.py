@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Attended plans open an interactive agent session instead of four manual steps (backlog `rfofos`).
+"""Attended plans open an interactive agent session instead of four manual steps (backlog `70xod-wod58`).
 
 Behavioral: drives `aw work begin`, the runners' queue freeze (`start --prepare-only`), the resume
 re-mark, and a full attended turn through each host's real `execute_item`, using a fake agent binary

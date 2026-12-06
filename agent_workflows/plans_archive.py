@@ -69,15 +69,15 @@ def _resolve_plan_date(
 ) -> str:
     """Resolve a plan's date across four tiers: front matter, clustered filename, legacy filename, 20260101.
 
-    NOTE THE DELIBERATE INVERSION OF 949enf's TIER ORDER:
+    NOTE THE DELIBERATE INVERSION OF 26kec-mix28's TIER ORDER:
     `plans_refs._preserved_date` reads filename first, but this resolver reads
     FRONT MATTER FIRST. That inversion is deliberate and measured (OQ-01, F-06):
     front-matter-first touches only the no-match branch and is provably a no-op on
     every input where existing code produces an answer (0 changed across the corpus).
     Filename-first would additionally change the result whenever a usable `- Date:`
     disagrees with a filename (e.g. `- Date: 20260801` under a `20260716-` name),
-    which is an unrequested behavior change and an undecided question (mt6j1p).
-    Furthermore, 949enf's reason to invert does not apply here: a RENAME must not
+    which is an unrequested behavior change and an undecided question (12hor-boh54).
+    Furthermore, 26kec-mix28's reason to invert does not apply here: a RENAME must not
     recompute the date it is preserving, whereas an ARCHIVE is merely reading a
     date to place a file.
 
@@ -324,15 +324,15 @@ def apply_shard_moves(
     repo_root: Path, plans_dir: Path, moves: List[ShardMove]
 ) -> List[str]:
     """Apply archival shard moves; RETURN repo-relative touched paths (the MOVED FILES) for the
-    self-commit offer (selfcommit jgcm68 E-02). The caller drives the offer.
+    self-commit offer (selfcommit 48puy-fir16 E-02). The caller drives the offer.
 
     No INDEX file is written: the SQLite metadata cache replaced the generated
-    ``INDEX.{json,md}`` views (spec 4sd62s 4.5), and the caller commits this list verbatim."""
+    ``INDEX.{json,md}`` views (spec 45xew-rij49 4.5), and the caller commits this list verbatim."""
     from agent_workflows import artifact_rename as _rename
 
     touched: List[str] = []
     for m in moves:
-        # IPD v45j1n E-04: a plan with a `meta/<id6>.jsonl` log records the shard move as a `rename`
+        # IPD 50hof-pes59 E-04: a plan with a `meta/<id6>.jsonl` log records the shard move as a `rename`
         # event (verb `archive`); a legacy plan (every plan before the cutover) is moved as before.
         log_id6 = _rename.log_format_id6(m.old_path, repo_root, "plans")
         if log_id6 is not None:
@@ -518,8 +518,8 @@ def run_archive(args: argparse.Namespace) -> int:
 def _offer_archive_commit(
     args: argparse.Namespace, repo_root: Path, touched: List[str]
 ) -> None:
-    """selfcommit jgcm68 E-02: offer to path-scoped-commit the archived plan moves (no INDEX file
-    is written or committed; spec 4sd62s 4.5).
+    """selfcommit 48puy-fir16 E-02: offer to path-scoped-commit the archived plan moves (no INDEX file
+    is written or committed; spec 45xew-rij49 4.5).
     Delegates to ``cli._offer_records_commit`` so archive and rename/group self-commits share
     one partitioned git-root implementation."""
     if not touched:

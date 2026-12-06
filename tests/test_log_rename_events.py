@@ -1,11 +1,11 @@
 """Behavioral tests for the dormant `rename` events of `aw rename`, `aw group` and `aw archive plans`.
 
-IPD `v45j1n` (spec `4sd62s` 4.2 PATH HISTORY, AC-31, AC-34, C10a). Each log-format fixture is a real
+IPD `50hof-pes59` (spec `45xew-rij49` 4.2 PATH HISTORY, AC-31, AC-34, C10a). Each log-format fixture is a real
 `git init` repository under `tmp_path` whose `project.json` carries `metadata_schema: 2` and whose
 record has a `.aw/records/meta/<id6>.jsonl` log; each legacy fixture has no log, which is the state
 of every record before the cutover. The tests drive the real CLI through `cli.main` and assert on
 exit codes, the bytes of the log, the files on disk, the absence of the retired rename ledger
-(plan `g45vyv`) and `aw show --history`.
+(plan `37fac-dib97`) and `aw show --history`.
 
 Node names carry `rename`, `group` or `archive` so the plan's `-k` selections pick them.
 """

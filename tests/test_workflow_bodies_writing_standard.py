@@ -1,4 +1,4 @@
-"""Tests asserting installed workflow bodies point to the technical writing standard (IPD e4n4p3)."""
+"""Tests asserting installed workflow bodies point to the technical writing standard (IPD 11baq-ziv89)."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Behavioral outcome tests for vl3pvt: isolated lane turns must not inherit driver PWD/OLDPWD.
+"""Behavioral outcome tests for 41cik-yiq94: isolated lane turns must not inherit driver PWD/OLDPWD.
 
 OpenCode v2 dropped `run --dir` and resolves its workspace from `$PWD` before falling back to
 `getcwd()`. Python's `subprocess.Popen(..., cwd=lane_dir, env=child_env)` updates the OS cwd
@@ -90,7 +90,7 @@ class LanePwdIsolationTests(unittest.TestCase):
             )
 
             state = {
-                "run_id": "run-test-vl3pvt-oc",
+                "run_id": "run-test-41cik-yiq94-oc",
                 "repo": str(repo),
                 "options": {"opencode": str(stub), "output_mode": "quiet"},
             }
@@ -151,7 +151,7 @@ class LanePwdIsolationTests(unittest.TestCase):
             stub = _write_recording_stub(root / "fake-agy", record_path, mode="agy")
 
             state = {
-                "run_id": "run-test-vl3pvt-agy",
+                "run_id": "run-test-41cik-yiq94-agy",
                 "repo": str(repo),
                 "options": {"agy_executable": str(stub), "output_mode": "quiet"},
             }

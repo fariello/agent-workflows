@@ -1,0 +1,22 @@
+---
+id: 66gud-ram57
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/66gud-ram57.jsonl; use `aw show 66gud-ram57`; agents read .aw/AGENT_QUICKSTART.md -->
+MEASURED 2026-09-18 while executing wfartifacts Order 01 (64wov-kiz41); PRE-EXISTING at HEAD 6ff7a7ba, reproduced with the plan's changes stashed, so it is NOT caused by that plan.
+
+WHAT IS WRONG: `aw uninstall --deep` with records REMOVE leaves `.aw/system/` behind, holding `layout.json` and `layout.schema.json`. `_DEEP_CLEANUP_ROOTS` (engine.py) does not list `.aw/system`, but `emit_layout_artifacts` writes those two files into it on every install, so deep cleanup cannot reach them and the documented 'no .aw/ directory remains' guarantee is false.
+
+EVIDENCE: two tests assert the guarantee and both FAIL at HEAD:
+  tests/test_installer.py::UninstallCompletenessTests::test_deep_cleanup_records_remove_leaves_no_aw_directory
+  tests/test_cli.py::InstallAtomicWizardTests::test_interactive_deep_cleanup_records_remove_fully_cleans_aw
+Enumerating what remains after install -> uninstall_repo -> plan_deep_cleanup -> run_deep_cleanup(remove_records=True) prints exactly:
+  .aw/system DIR
+  .aw/system/layout.json FILE
+  .aw/system/layout.schema.json FILE
+
+LIKELY FIX: add `.aw/system` to `_DEEP_CLEANUP_ROOTS` classified as OTHER (not records), the same shape wfartifacts Order 01 used for `.aw/workflow-artifacts`. Worth confirming whether the VERSION file and any other `.aw/system` member should go with it, since `.aw/system/workflows` is already listed separately via the legacy tuple.
+
+## Summary
+
+aw uninstall --deep orphans .aw/system/layout.json, so the no-.aw-remains promise fails

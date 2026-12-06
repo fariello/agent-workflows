@@ -1,6 +1,6 @@
 """End-to-end tests proving budget-only post-merge red defers and never sends back on either host.
 
-Plan xc1xh9 (vtcqpf):
+Plan 53rup-mic16 (68sac-sey82):
 - Proves a budget-only post-merge revalidation red defers as unmeasured and is never sent back
   as combined-red to the agent on either host (oc_runipd and agy_runipd).
 - Proves deferred integration retry re-measures and integrates without another agent turn.

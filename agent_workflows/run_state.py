@@ -1,6 +1,6 @@
 """Deterministic run state machine: legal states, transition table, and transition authority.
 
-awoptimize Order 05 (`b1v3wl`) E-01.
+awoptimize Order 05 (`90xip-hut79`) E-01.
 
 Defines the closed set of run/step/attempt states, the complete legal transition table, and explicit
 per-edge transition AUTHORITY. Moving state and sequencing out of model memory into a deterministic,

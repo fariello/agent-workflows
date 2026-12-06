@@ -1,6 +1,6 @@
 """Step-3 legacy-name rename map, protected citation planner, and scratch apply for m0001.
 
-Implements spec 4sd62s Section 5.2 step 3, OQ-26, OQ-27, and OQ-28:
+Implements spec 45xew-rij49 Section 5.2 step 3, OQ-26, OQ-27, and OQ-28:
 - ``classify_name``: tests ``artifact_naming._LEGACY_TIMESTAMP_RE`` before
   ``artifact_naming.parse_clustered`` while keeping clustered names with a
   4-digit Set id distinct from legacy names whose slug starts with a 6-letter
@@ -74,7 +74,7 @@ OQ02_EXCLUDED_DIRNAMES: frozenset[str] = m0001_discover.EXCLUDED_DIRNAMES
 OQ02_EXCLUDED_FILENAMES: frozenset[str] = frozenset({"README.md", "STATUS.md"})
 
 # The generated manifests a legacy repository can still hold when this step runs; step 5 deletes
-# them. Owned here because the live scan code no longer knows these names (plan `g45vyv`).
+# them. Owned here because the live scan code no longer knows these names (plan `37fac-dib97`).
 _GENERATED_MANIFEST_NAMES: frozenset[str] = frozenset({"INDEX.md", "STATUS.md"})
 
 _PROMPT_COMMENT_RE = re.compile(
@@ -1928,7 +1928,7 @@ def plan_citation_rewrites(
     edits, warnings = artifact_refs.plan_reference_rewrites_with_warnings(
         scratch_path, name_map, scan_roots=M0001_SCAN_ROOTS
     )
-    # The live planner no longer skips the generated manifests (plan `g45vyv`), but this step runs
+    # The live planner no longer skips the generated manifests (plan `37fac-dib97`), but this step runs
     # before step 5 deletes them, so they are dropped here and never rewritten.
     edits = [e for e in edits if e.file.name not in _GENERATED_MANIFEST_NAMES]
     # Short-handle ambiguity warnings (e.g. a plan and research doc sharing YYYYMMDD-HHMM-01)

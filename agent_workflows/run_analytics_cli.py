@@ -1,7 +1,7 @@
 """Handlers for the four analytics leaves under ``aw runs``: ``analyze``, ``query``, ``export``,
 ``submit``.
 
-runanalytics Order 08 (`mm5p3v`) E-03 / E-04 / E-06, then Order 09 (`ixis0c`) E-01. Stdlib only.
+runanalytics Order 08 (`34mub-hud84`) E-03 / E-04 / E-06, then Order 09 (`75yig-dek22`) E-01. Stdlib only.
 
 WHAT LIVES HERE AND WHAT DOES NOT. This module owns flag PRECEDENCE, exit codes, the browser-launch
 seam, and turning a result into an `aw.agent/v1` record. It owns no analysis: ingestion is Order 05,
@@ -27,7 +27,7 @@ been wrong twice. What keeps the claim honest is containment: every write lands 
 gitignored `analytics/` tree, and Order 07's `publish_bundle` REFUSES a target outside it.
 
 CONSENT IS AN ATTESTATION, NOT A PROMPT, AND NO CODE PATH HERE READS A TTY. Implemented spec
-`20260815-52ajew-01-52ajew-honest-human-approval-attestation` replaced a `sys.stdin.isatty()` requirement plus
+`20260815-51guk-gox88-01-51guk-gox88-honest-human-approval-attestation` replaced a `sys.stdin.isatty()` requirement plus
 a typed confirmation with `--by-human`, reasoning that "an executing agent has no TTY, so it can
 NEVER record an approval, even one the human explicitly gave in chat". `--yes` is NOT consent here
 and is not even accepted by these two leaves: it preauthorizes expected mutations, and treating it as
@@ -274,13 +274,13 @@ def _emit_query_agent(result: query_mod.QueryResult, args: argparse.Namespace) -
     # THE SUMMARY IS RENDERED FROM THE ENGINE'S COUNTS AND ITS CALL IS KEPT AS SHIPPED.
     #
     # A `--fields` projection is now a no-op on this record, because `agent_schema._PRESERVED_FIELDS`
-    # retains `total`/`emitted`/`omitted` and `next` (plan `6rcby1`, backlog `kkjrqr`), and
+    # retains `total`/`emitted`/`omitted` and `next` (plan `64zok-fax76`, backlog `76xez-sib31`), and
     # `AgentRenderer.render_summary` retains `next` on a summary regardless.
     #
     # The call shape is justified by the counts reason given in the `THE SUMMARY CARRIES THE QUERY'S
     # COUNTS, NOT THE STREAM'S` block above, pointing to that block rather than repeating it.
     #
-    # History: earlier versions of this call worked around a crash (`gygujf`/`3f4ayi`) and then a dropped `next` (`6rcby1`/`kkjrqr`), both fixed.
+    # History: earlier versions of this call worked around a crash (`32mat-gad89`/`53fod-qub23`) and then a dropped `next` (`64zok-fax76`/`76xez-sib31`), both fixed.
     parts.append(
         renderer.render_summary(
             "runs query",
@@ -635,7 +635,7 @@ def _render_dashboard_html(
     generated_label: str,
     window: dict[str, Any] | None = None,
 ) -> str:
-    """runsdash (`97i0ao`): the drill-down dashboard over every analyzed run's session logs."""
+    """runsdash (`15mod-gof35`): the drill-down dashboard over every analyzed run's session logs."""
 
     return _render_dashboard_and_facts(
         repo, run_dirs, generated_label=generated_label, window=window
@@ -1174,7 +1174,7 @@ def _clear_cache(repo: Path) -> None:
     for child in sorted(root.iterdir()):
         if child.is_dir():
             shutil.rmtree(child)
-    # runsdash (`97i0ao`): the dashboard's per-session stats cache is disposable too, so a rebuild
+    # runsdash (`15mod-gof35`): the dashboard's per-session stats cache is disposable too, so a rebuild
     # re-parses every session log rather than trusting a (size, mtime) stamp.
     from agent_workflows import run_dashboard as dash_mod
 
@@ -1408,7 +1408,7 @@ def run_query_leaf(args: argparse.Namespace) -> int:
 
 
 # --------------------------------------------------------------------------------------------------
-# runanalytics Order 09 (`ixis0c`) E-01: export
+# runanalytics Order 09 (`75yig-dek22`) E-01: export
 # --------------------------------------------------------------------------------------------------
 #
 # FLAG PRECEDENCE, AND THE DEFAULT IS THE SAFE ONE. Without `--apply` this verb PREVIEWS: it reports
@@ -1702,7 +1702,7 @@ def run_export_leaf(args: argparse.Namespace) -> int:
 
 
 # --------------------------------------------------------------------------------------------------
-# runanalytics Order 09 (`ixis0c`) E-01: submit
+# runanalytics Order 09 (`75yig-dek22`) E-01: submit
 # --------------------------------------------------------------------------------------------------
 #
 # THE EXPECTED OUTCOME IS `unavailable`, AND THAT IS THE DELIVERABLE RATHER THAN A STUB. No endpoint,

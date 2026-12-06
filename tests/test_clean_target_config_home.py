@@ -1,4 +1,4 @@
-"""Tests for clean-target project config and install state under AW_HOME (p425hv).
+"""Tests for clean-target project config and install state under AW_HOME (31hox-req54).
 
 Validates that:
 (a) clean-target install leaves no <target>/.aw/config and no <target>/.aw/state, and

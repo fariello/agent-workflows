@@ -1,6 +1,6 @@
-"""Tests for revgate Order 02 (plqjt7): `check.review-finding-unescalated`.
+"""Tests for revgate Order 02 (12qof-dog93): `check.review-finding-unescalated`.
 
-Restored under backlog lzg859, findings wo21z5, plan p79jts from 19313eed^.
+Restored under backlog 20nec-quw73, findings 30kar-dus97, plan 44diw-nuc34 from 19313eed^.
 
 An unfixed review finding at or above the configured severity threshold must carry a matching
 `Blocking: yes` open question, on both host surfaces (`aw check` and phased `aw ipd lint`).
@@ -21,7 +21,7 @@ Covers:
 
 EVERY fixture is an ISOLATED tmp repo. No assertion reads this repository's live plans or live
 `.aw/config/project.json`: asserting against live state is a known defect class here (see pending plan
-`i79rgh`, Order testinvoke-02), and a threshold test that read the live config would be
+`22pex-wap59`, Order testinvoke-02), and a threshold test that read the live config would be
 order-dependent and would break the moment a maintainer set the key.
 
 Workflow-body PARITY assertions deliberately live in `tests/test_plan_review_parity.py`, which already
@@ -368,7 +368,7 @@ class GateOutcomeTests(unittest.TestCase):
         # -- Current-round semantics: WHICH round a decision lands in. --------------------
         _Case(
             "round 1 open, then round 2 fixed",
-            "current-round semantics (15zvu6 E-03): a finding superseded by a later round is NOT "
+            "current-round semantics (57mir-sis78 E-03): a finding superseded by a later round is NOT "
             "live, so the gate must read the CURRENT round only",
             rounds=((("F-1", "high", "open"),), (("F-1", "high", "fixed"),)),
             expect=False,
@@ -489,11 +489,11 @@ class GateOutcomeTests(unittest.TestCase):
         ),
         _Case(
             "a review artifact carrying the RETIRED subject field",
-            "revsweep `eyh1fu`: a record spelling its subject `- Plan-Id:` is NOT indexed (no "
+            "revsweep `63dan-juy45`: a record spelling its subject `- Plan-Id:` is NOT indexed (no "
             "dual-field reader exists, by design) and the consequence is SILENCE. Pinned as the "
             "CONTRAST to the rows above, because this failure mode looks exactly like compliance; "
             "the corpus-level guard that keeps it hypothetical was not restored (plan "
-            "`p79jts`, live-state read)",
+            "`44diw-nuc34`, live-state read)",
             artifact="retired-field",
             expect=False,
             loc="",
@@ -1032,7 +1032,7 @@ class FindingSubfieldStructureTests(unittest.TestCase):
 
 
 # --------------------------------------------------------------------------------------
-# revsweep `eyh1fu` E-05: the review index, whose failure mode is SILENCE
+# revsweep `63dan-juy45` E-05: the review index, whose failure mode is SILENCE
 # --------------------------------------------------------------------------------------
 
 
@@ -1129,7 +1129,7 @@ class SubjectFieldIndexTests(unittest.TestCase):
             "gating finding blocks anything anywhere; if the RETIRED row started firing, a "
             "compatibility reader was added, which is a real decision to make deliberately rather "
             "than a bug to fix here. FIX: repoint the index, never widen it silently; note that corpus-level guard was not "
-            "restored (plan `p79jts`, live-state read) so the silent row stays hypothetical.\n"
+            "restored (plan `44diw-nuc34`, live-state read) so the silent row stays hypothetical.\n"
             + "\n".join(wrong),
         )
 

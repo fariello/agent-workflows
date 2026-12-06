@@ -1,4 +1,4 @@
-"""Outcome tests for releases metadata field writes and CLI --from-backlog (IPD izh17y).
+"""Outcome tests for releases metadata field writes and CLI --from-backlog (IPD 82ren-buh20).
 
 Verifies that ``blocks_release`` and ``from_backlog`` field writes through ``artifact_meta``:
 1. Replace a normally-valued existing field.

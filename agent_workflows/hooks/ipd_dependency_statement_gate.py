@@ -1,5 +1,5 @@
 """OPT-IN local pre-commit gate: refuse a staged IPD with an invalid/cyclic cross-IPD dependency
-statement (ipddeps Order mp88bl; spec 25kzda 2.10).
+statement (ipddeps Order 50neb-bam59; spec 76hik-sih74 2.10).
 
 The child-02 `aw check`/`aw ipd lint` enforcement of `Item-Dependencies` can be bypassed by
 hand-editing an IPD's statement (or staging a malformed/cyclic one) and committing directly. This

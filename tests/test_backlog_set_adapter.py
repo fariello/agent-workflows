@@ -1,4 +1,4 @@
-"""Tests for backlog.run_set adapter delegating to status_set.run_set_command (IPD vhiqo6).
+"""Tests for backlog.run_set adapter delegating to status_set.run_set_command (IPD 92viv-cov53).
 
 Covers:
 1. Hand-built Namespace shapes used by existing tests across direct callers:

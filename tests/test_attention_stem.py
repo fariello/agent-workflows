@@ -1,7 +1,7 @@
 """Tests for awdoctorfix Order 02: the attention board shows a compact identity stem by default and
 the full path under --long. render_board is pure over a list of Items.
 
-Restored under backlog q86fxm, findings b1mx2w, from revision 19313eed^.
+Restored under backlog 22xem-raq70, findings 73zom-mat56, from revision 19313eed^.
 Nothing deliberately excluded (all tests restored).
 """
 
@@ -30,9 +30,9 @@ class AttentionStemTests(unittest.TestCase):
     def test_identity_stem_grammar_and_fallback(self):
         self.assertEqual(
             attention._identity_stem(
-                ".aw/records/backlog/open/20260815-attnview-followups-01-mc5xts-attnview-deferred-followups.backlog.md"
+                ".aw/records/backlog/open/20260815-attnviewdefer-01-29jih-kez48-attnview-deferred-followups.backlog.md"
             ),
-            "20260815-attnview-followups-01-mc5xts",
+            "20260815-attnviewdefer-01-29jih-kez48",
         )
         self.assertEqual(
             attention._identity_stem("aw-state/actions/open/setup-repo-v1.md"),

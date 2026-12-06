@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Restored for backlog q86fxm (findings b1mx2w) from 19313eed^.
+Restored for backlog 22xem-raq70 (findings 73zom-mat56) from 19313eed^.
 test_the_refusal_code_has_ONE_definition_shared_by_writer_and_renderer was deliberately
 not restored as a structure-only assertion.
-gatewire-01 (`h5pyqa`): the integration-refusal answer, WIRED.
+gatewire-01 (`33wow-caf98`): the integration-refusal answer, WIRED.
 
 WHAT THIS FILE PROVES, and why each case earns its place rather than merely passing.
 
@@ -163,7 +163,7 @@ class OnlyTheSuiteRefusalIsAskable(unittest.TestCase):
         """An isolated lane turn is ALWAYS a fresh session by design, so there may be none to resume.
 
         Resuming the wrong session would run the follow-up in a DIFFERENT worktree, which is the
-        measured `xd9sll` defect that cost four consecutive lanes.
+        measured `87yak-hif96` defect that cost four consecutive lanes.
         """
 
         warranted, reason = R.gate_answer_is_warranted(

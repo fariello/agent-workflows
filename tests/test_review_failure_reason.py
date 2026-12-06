@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Tests for naming the real reason a review turn failed (IPD ckxypc E-01..E-04)."""
+"""Tests for naming the real reason a review turn failed (IPD 81cop-gid51 E-01..E-04)."""
 
 from __future__ import annotations
 

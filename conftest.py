@@ -1,6 +1,6 @@
 """Root pytest conftest: guarantee the suite ALWAYS runs in parallel (-n auto), and
 run the suite in the COORDINATOR role so a runner-launched turn measures the same
-tree a human does (backlog `1uq1cu`).
+tree a human does (backlog `10vut-tuj64`).
 
 The release suite is large and IO/subprocess bound; running it serially costs multiples of
 the wall time, so `-n auto` (pytest-xdist, using all CPUs up to 4, and max(4, cpus // 2) above 4) is the default in
@@ -38,7 +38,7 @@ import pytest
 
 # --------------------------------------------------------------------------------------
 # Git config identity guard: prevent tests from leaking identity keys into .git/config
-# (IPD `lp1zkb`, backlog `8o7gco`).
+# (IPD `22kay-dam46`, backlog `50gat-ner34`).
 # --------------------------------------------------------------------------------------
 #
 # WHAT WENT WRONG. Between 2026-10-08 01:31:49 and 2026-10-09 09:06:05, 322 runner and
@@ -89,7 +89,7 @@ def _available_cpus() -> int:
 
 # --------------------------------------------------------------------------------------
 # xdist auto-num-workers hook: cap -n auto worker count and stay optional under -p no:xdist
-# (backlog `6ljil4`).
+# (backlog `97jex-gon73`).
 #
 # WHY optionalhook=True IS LOAD-BEARING. `pytest_xdist_auto_num_workers` is an
 # `xdist.newhooks` hookspec registered only when `xdist.plugin` loads. When pytest is
@@ -109,7 +109,7 @@ def pytest_xdist_auto_num_workers(config: pytest.Config) -> int:
     Declared with optionalhook=True because pytest_xdist_auto_num_workers is an
     xdist.newhooks hookspec loaded only when xdist.plugin is active; without
     optionalhook=True, running pytest under -p no:xdist raises PluginValidationError
-    during PytestPluginManager.check_pending() (backlog `6ljil4`).
+    during PytestPluginManager.check_pending() (backlog `97jex-gon73`).
     """
     env_var = os.environ.get("PYTEST_XDIST_AUTO_NUM_WORKERS")
     if env_var:
@@ -125,13 +125,13 @@ def pytest_xdist_auto_num_workers(config: pytest.Config) -> int:
 
 
 # --------------------------------------------------------------------------------------
-# Core test tier selection: run only core-marked tests on bare pytest invocation (IPD hguae9).
+# Core test tier selection: run only core-marked tests on bare pytest invocation (IPD 22bek-doq45).
 # --------------------------------------------------------------------------------------
 @pytest.hookimpl(trylast=True)
 def pytest_collection_modifyitems(
     config: pytest.Config, items: list[pytest.Item]
 ) -> None:
-    """Select the core test tier on a bare pytest invocation (IPD hguae9) and front-load
+    """Select the core test tier on a bare pytest invocation (IPD 22bek-doq45) and front-load
     long-pole slow+livecorpus tests for xdist work-stealing balance.
 
     Runs with ``trylast=True`` so ``pytest-randomly`` (``tryfirst=True``) shuffles first,
@@ -213,7 +213,7 @@ def pytest_runtest_logreport(report: pytest.TestReport) -> None:
 
 @pytest.hookimpl(trylast=True)
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
-    """Enforce the wall-time budget on the core tier (IPD hguae9 E-05)."""
+    """Enforce the wall-time budget on the core tier (IPD 22bek-doq45 E-05)."""
     if "PYTEST_XDIST_WORKER" in os.environ:
         return
     if not getattr(session.config, "_core_filter_applied", False):
@@ -311,7 +311,7 @@ def pytest_terminal_summary(
     exitstatus: int,
     config: pytest.Config,
 ) -> None:
-    """Report tests whose call duration exceeded threshold and are not in slow_allowlist.txt (IPD c8bfp9 E-09)."""
+    """Report tests whose call duration exceeded threshold and are not in slow_allowlist.txt (IPD 66dom-few65 E-09)."""
     if "PYTEST_XDIST_WORKER" in os.environ:
         return
 
@@ -345,7 +345,7 @@ def pytest_terminal_summary(
 
 
 # --------------------------------------------------------------------------------------
-# The test session is a COORDINATOR, never a managed worker lane (backlog `1uq1cu`).
+# The test session is a COORDINATOR, never a managed worker lane (backlog `10vut-tuj64`).
 # --------------------------------------------------------------------------------------
 #
 # WHAT WENT WRONG, measured 2026-09-18 at HEAD `6ff7a7ba`. Both runners export
@@ -359,7 +359,7 @@ def pytest_terminal_summary(
 # test that drives those CLI wrappers gets the worker refusal instead of the behavior it
 # asserts. Measured suite-wide: `31 failed, 8080 passed` with the marking present versus
 # `0 failed, 7993 passed` without it (the gap where tests inherited the ambient role was
-# closed by plan yx9xsa).
+# closed by plan 15dam-jad88).
 #
 # WHY IT MATTERS EVEN THOUGH IT CANNOT SHIP A BUG. The driver's own merge gate
 # (`oc_runipd.run_suite_check`) runs in the PRIMARY checkout inheriting the DRIVER's
@@ -372,7 +372,7 @@ def pytest_terminal_summary(
 #
 # WHY HERE AND NOT IN THE RUNNERS. The marking on the agent is DELIBERATE and load-bearing
 # (it is what makes `AW-LIFECYCLE-ROLE-001` fire on a lane agent that tries to finalize its
-# own plan, incident `i452hf`), so removing it there would restore a real defect to fix a
+# own plan, incident `49niq-guv71`), so removing it there would restore a real defect to fix a
 # reporting one. The suite, by contrast, is never a managed worker: it is a test session
 # that CONSTRUCTS worker environments explicitly as fixtures. Scrubbing at the session
 # boundary fixes every affected test family at once (begin/finalize, worktree isolation,
@@ -387,7 +387,7 @@ def pytest_terminal_summary(
 # HONEST LIMITS, both deliberate. (1) Tests that drive lifecycle wrappers declare their
 # role with `support.declare_execution_role`, and a test that needs the worker marking sets
 # it on an explicit env dict passed to the code under test; re-asserting the marker with a
-# throwaway `pytest_runtest_setup` plugin is how to check a file (as plan yx9xsa did). The scrub
+# throwaway `pytest_runtest_setup` plugin is how to check a file (as plan 15dam-jad88 did). The scrub
 # is pytest-only; `make test-serial` (`python3 -m unittest`) loads this file only through an
 # explicit import, and `tests/test_xdist_auto_workers.py` restores `os.environ` around that
 # import; serial unittest suites are otherwise protected only by the per-class declarations.
@@ -399,7 +399,7 @@ def pytest_terminal_summary(
 # which is the common case for a human-typed run.
 os.environ.pop("AW_EXECUTION_ROLE", None)
 
-# trailread (a6xbso) E-06: an agent turn now exports AW_RUN_ID and AW_ITEM_ID6, every
+# trailread (15goj-neb82) E-06: an agent turn now exports AW_RUN_ID and AW_ITEM_ID6, every
 # plan tells that agent to run the suite, and without this scrub a test reaching
 # work_cmd._trailers_from_args would read the outer run's ids and fail only inside a
 # runner turn.
@@ -410,12 +410,12 @@ os.environ.pop("AW_AGENT_MODEL", None)
 os.environ.pop("GIT_COMMITTER_NAME", None)
 os.environ.pop("GIT_COMMITTER_EMAIL", None)
 
-# userconfig (9y27t2) E-06: an agent turn now exports AW_CONFIG_DIR and every plan tells
+# userconfig (33doc-muj44) E-06: an agent turn now exports AW_CONFIG_DIR and every plan tells
 # that agent to run the suite, so without this scrub the suite's own XDG_CONFIG_HOME
 # sandbox would be bypassed by the outer turn's value.
 os.environ.pop("AW_CONFIG_DIR", None)
 
-# rryabb (z6wodh) E-03: scrub driver self-restart variables at the pytest session boundary
+# 19nim-guc50 (89sek-bur83) E-03: scrub driver self-restart variables at the pytest session boundary
 # so tests never inherit AW_DRIVER_RESTART or a stale AW_INVOCATION_START_WALL from an
 # outer restarted driver or shell.
 os.environ.pop("AW_DRIVER_RESTART", None)
@@ -436,7 +436,7 @@ for _zellij_key in ("ZELLIJ", "ZELLIJ_SESSION_NAME", "ZELLIJ_PANE_ID"):
 
 # --------------------------------------------------------------------------------------
 # Tree-relative import root: guarantee the test session and its subprocesses measure THIS
-# repository tree, not an editable install pin to another checkout (IPD `lhjsu0`).
+# repository tree, not an editable install pin to another checkout (IPD `99fut-mij16`).
 # --------------------------------------------------------------------------------------
 _REPO_ROOT = str(os.path.dirname(os.path.abspath(__file__)))
 if sys.path and sys.path[0] != _REPO_ROOT:
@@ -516,10 +516,10 @@ def _register_basetemp_project_ceiling(tmp_path_factory: pytest.TempPathFactory)
 
 
 # --------------------------------------------------------------------------------------
-# Per-test hang guard: dual CPU budget + wall ceiling (IPD 6ye76g).
+# Per-test hang guard: dual CPU budget + wall ceiling (IPD 97meb-tur65).
 # --------------------------------------------------------------------------------------
 #
-# WHY, measured 2026-09-27 (run `run-20260927T174631Z-291785`, plan `8l8dgb`). A test's
+# WHY, measured 2026-09-27 (run `run-20260927T174631Z-291785`, plan `45fob-suf16`). A test's
 # fake `execute_item` updated status only in memory while `run_queue` reloaded from disk,
 # re-dispatching the same item forever. Without a guard, pytest sat silent until the runner's
 # 600s stall timeout killed the whole 48-minute turn and its dependency chain.
@@ -552,8 +552,8 @@ def _register_basetemp_project_ceiling(tmp_path_factory: pytest.TempPathFactory)
 #   ran to completion untouched because a CPU timer never expires on zero-CPU waits.
 # - A CPU budget cannot see a runaway LOOP whose iterations mostly wait on child processes:
 #   F-13 measured parent CPU for subprocess loops (`subprocess.run([sys.executable, "-c", "pass"])`,
-#   the exact shape of the founding 8l8dgb hang) at only ~1% of wall time (0.04s CPU for 3.02s wall).
-#   A CPU-only timer would allow an 8l8dgb runaway loop to burn the entire runner stall timeout.
+#   the exact shape of the founding 45fob-suf16 hang) at only ~1% of wall time (0.04s CPU for 3.02s wall).
+#   A CPU-only timer would allow an 45fob-suf16 runaway loop to burn the entire runner stall timeout.
 # - Signal delivery to main thread (F-15): Python delivers signal handlers in the main thread only
 #   when it runs bytecode. If a background thread burns CPU while the main thread blocks in a C wait
 #   like thread.join(), the SIGPROF handler is deferred until the wait ends (measured: handler ran
@@ -577,7 +577,7 @@ _DEFAULT_TEST_TIMEOUT = _DEFAULT_TEST_CPU_TIMEOUT  # backward-compatibility alia
 class TestHangTimeout(BaseException):
     """Raised inside a test that exceeded its hang-guard budget.
 
-    A `BaseException`, NOT an `Exception`, and that is the fix for a measured miss: the `8l8dgb`
+    A `BaseException`, NOT an `Exception`, and that is the fix for a measured miss: the `45fob-suf16`
     hang looped through `except Exception:` handlers that swallowed an `Exception`-based timeout
     for ~20s. Deriving from `BaseException` (as `KeyboardInterrupt` and `SystemExit` do) walks
     straight past every `except Exception`, while pytest still records it as this test's failure.
@@ -941,7 +941,7 @@ def _memoize_runner_safety_probes_for_non_probe_tests(request: pytest.FixtureReq
 
 @pytest.fixture
 def template_repo(tmp_path: Path) -> Path:
-    """Provide a fresh copy of the process-cached git repository template (IPD 83nnyn E-09)."""
+    """Provide a fresh copy of the process-cached git repository template (IPD 73mux-bor41 E-09)."""
     from tests.repo_template import copy_template_repo
 
     return copy_template_repo(tmp_path / "repo")

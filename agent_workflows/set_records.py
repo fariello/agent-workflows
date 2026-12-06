@@ -1,4 +1,4 @@
-"""Inspectable + durable records for Set coordination (execset Order 02, `3m4e54` E-03).
+"""Inspectable + durable records for Set coordination (execset Order 02, `76gub-rov81` E-03).
 
 Turns the ledger's coordination events (Order 02 E-01) into the human-facing records the user
 inspects through normal AW records/attention:
@@ -276,7 +276,7 @@ def write_walkthrough(
     plan as ``- Target-Id: <target_id6>`` in the metadata block per DECISIONS.md D140, builds the
     clustered name (``YYYYMMDD-<set>-NN-<id6>-<slug>.walkthrough.md``), and atomic-writes.
 
-    ``log_format=True`` (metastore `724acb`, used only by `aw walkthrough new` after the metadata
+    ``log_format=True`` (metastore `76wad-sax64`, used only by `aw walkthrough new` after the metadata
     cutover) creates the walkthrough on the log branch instead: `artifact_meta.create` writes
     ``meta/<id6>.jsonl`` with the create event (carrying ``short_description`` when given) and the
     body behind the in-file mirror. The default keeps the phase-B legacy rendering every existing
@@ -558,7 +558,7 @@ def close_on_answer(repo_root: Path, backlog_path: Path) -> Path:
         actor={"tool": "aw backlog"},
     )
 
-    # rendrop 2yqt0a E-08 (review PR-004, F-11): refuse closing an item that carries a live release
+    # rendrop 96yiw-non64 E-08 (review PR-004, F-11): refuse closing an item that carries a live release
     # gate with no handoff and no evidence, so close_on_answer cannot manufacture a done item
     # carrying a dropped release gate that escapes the commit-staged check.
     verdict = _check_engine.evaluate_blocking_close(
@@ -639,7 +639,7 @@ def promote_local_checkpoints(
 
 
 # --------------------------------------------------------------------------------------------------
-# `aw walkthrough new` (metastore `724acb` E-03; spec `4sd62s` 4.2 SHORT DESCRIPTION, 4.6)
+# `aw walkthrough new` (metastore `76wad-sax64` E-03; spec `45xew-rij49` 4.2 SHORT DESCRIPTION, 4.6)
 # --------------------------------------------------------------------------------------------------
 
 
@@ -650,7 +650,7 @@ def _is_grandfathered_target_setid(
 ) -> bool:
     """True iff ``candidate_set`` equals a grandfathered pre-cutover target's own ``<setid>``.
 
-    Implements spec ``2aqq1c`` R2.6 inherited companion join-key grandfathering for walkthroughs
+    Implements spec ``76yeh-wib20`` R2.6 inherited companion join-key grandfathering for walkthroughs
     documenting a pre-cutover artifact whose own ``<setid>`` is a legacy six-character ID or
     digit-leading kebab token. Replays ``meta/<target>.jsonl`` directly without opening or
     mutating ``index.db`` so dry-runs and refusals leave the filesystem untouched.
@@ -742,7 +742,7 @@ def new_walkthrough(
 
     Refuses with exit 2, writing nothing, on: an unmigrated repository; an empty or invalid set
     id (except when inheriting a grandfathered pre-cutover target artifact's own `<setid>` per
-    spec `2aqq1c` R2.6); a non-positive order; a malformed target id or a target with no metadata
+    spec `76yeh-wib20` R2.6); a non-positive order; a malformed target id or a target with no metadata
     log; an empty slug; or a ``summary`` that `attention_contract.refuse_unsafe_descriptive`
     refuses (one line, at most 300 characters). The summary is the walkthrough's logged
     ``short_description``.

@@ -1,4 +1,4 @@
-"""Position parity assertions for runs family flags (IPD zwv1sa).
+"""Position parity assertions for runs family flags (IPD 52dav-mon25).
 
 Ensures flags declared on both the runs family and its leaves resolve
 identically regardless of whether they precede or follow the leaf name.
@@ -18,7 +18,7 @@ from typing import Any
 from agent_workflows import cli
 
 # Presentation and interactivity flags are scoped out to OQ-03 (carried by
-# backlog item 0b290s) because they span both runs and run nouns and involve
+# backlog item 89cec-dom99) because they span both runs and run nouns and involve
 # the cli-output-contract specification. They are excluded from this operational
 # parity test suite explicitly rather than omitted silently.
 EXCLUDED_PRESENTATION_DESTS: frozenset[str] = frozenset(
@@ -88,7 +88,7 @@ def derive_colliding_pairs(
                 # F-09 rule: exclude ancestor _VersionAction
                 if isinstance(fa, argparse._VersionAction):
                     continue
-                # Exclude presentation dests scoped out to OQ-03 / 0b290s
+                # Exclude presentation dests scoped out to OQ-03 / 89cec-dom99
                 if (
                     la.dest in EXCLUDED_PRESENTATION_DESTS
                     or fa.dest in EXCLUDED_PRESENTATION_DESTS
@@ -111,7 +111,7 @@ def _get_option_test_args(action: argparse.Action) -> list[str]:
     if action.dest == "set":
         return [opt, "test-set"]
     if action.dest == "ipd":
-        return [opt, "zwv1sa"]
+        return [opt, "52dav-mon25"]
     if action.dest == "status":
         return [opt, "executed"]
     if action.dest == "since":

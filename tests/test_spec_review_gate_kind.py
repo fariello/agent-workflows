@@ -1,4 +1,4 @@
-"""AC-14a (4) of spec 4sd62s: only a GATE review attests a spec's `->reviewed` (plan 2xwb9b E-13).
+"""AC-14a (4) of spec 45xew-rij49: only a GATE review attests a spec's `->reviewed` (plan 24nef-poc55 E-13).
 
 A `specflow` refinement record improves a spec but never clears it for `reviewed` (4.4 SR-601).
 Both setter spellings refuse the transition while the spec's only review record is a refinement,
@@ -149,7 +149,7 @@ def test_refinement_only_spec_is_refused_reviewed_by_the_positional_spelling(
 
 def _check_records(root: Path) -> list[dict]:
     # `check.spec-review-unattested` rides the `aw check all` sweep (check_engine's collisions
-    # branch), not the type-scoped `aw check specs` (plan 2xwb9b D-07).
+    # branch), not the type-scoped `aw check specs` (plan 24nef-poc55 D-07).
     rc, out = _run(root, ["check", "all", "--agent", "--dir", str(root)])
     recs = [
         json.loads(line) for line in out.splitlines() if line.strip().startswith("{")

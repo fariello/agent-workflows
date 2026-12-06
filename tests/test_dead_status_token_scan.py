@@ -125,7 +125,7 @@ def check_merge(status: str) -> str:
         """Case (g): A chain carrying a well-formed exemption marker aw: dead-status-token-exempt <id6> <why> does NOT flag."""
         source = """
 def evaluate_outcome(status: str) -> str:
-    # aw: dead-status-token-exempt qvfd4l Raw token must be inspected before canonicalizing
+    # aw: dead-status-token-exempt 46fan-dar37 Raw token must be inspected before canonicalizing
     if status in ("substantially-complete", "partial"):
         return "partial"
     return "other"
@@ -135,7 +135,7 @@ def evaluate_outcome(status: str) -> str:
         self.assertEqual(len(flagged), 0)
         exempt = [r for r in records if r.is_exempt]
         self.assertEqual(len(exempt), 1)
-        self.assertIn("marker (qvfd4l)", str(exempt[0].exemption_reason))
+        self.assertIn("marker (46fan-dar37)", str(exempt[0].exemption_reason))
 
     def test_fixture_h_uncited_marker_still_flags(self) -> None:
         """Case (h): A chain carrying a marker with NO <id6> citation STILL FLAGS."""

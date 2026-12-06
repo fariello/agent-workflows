@@ -165,7 +165,7 @@ class BatchWorktreePromptTests(unittest.TestCase):
                 out = io.StringIO()
                 got = runner_shared.prompt_worktree_batch_action(
                     lanes,
-                    interrupted_lane_id="i29bd5",
+                    interrupted_lane_id="42sam-nux14",
                     allow_resume=True,
                     stdin=io.StringIO(raw_in),
                     stream=out,
@@ -176,7 +176,7 @@ class BatchWorktreePromptTests(unittest.TestCase):
                     "\ue0b6 There are 11 worktrees with work in them. Choose an action: \ue0b4",
                     rendered,
                 )
-                self.assertIn("(i29bd5)", rendered)
+                self.assertIn("(42sam-nux14)", rendered)
                 self.assertIn("Cancel, and resume the work.", rendered)
                 box_lines = [
                     line
@@ -189,12 +189,12 @@ class BatchWorktreePromptTests(unittest.TestCase):
                 )
 
     def test_singular_header_and_invalid_input_retry(self) -> None:
-        lanes = [{"lane_id": "i29bd5", "holds_work": True}]
+        lanes = [{"lane_id": "42sam-nux14", "holds_work": True}]
         out = io.StringIO()
         with mock.patch.dict(os.environ, {"NO_COLOR": "1", "LANG": "en_US.UTF-8"}):
             got = runner_shared.prompt_worktree_batch_action(
                 lanes,
-                interrupted_lane_id="i29bd5",
+                interrupted_lane_id="42sam-nux14",
                 allow_resume=True,
                 stdin=io.StringIO("9\n2\n"),
                 stream=out,
@@ -229,10 +229,10 @@ class PerLaneCardPromptTests(unittest.TestCase):
 
     def test_card_width_scales_80_to_120_and_displays_metadata(self) -> None:
         lane = {
-            "lane_id": "id2pdx",
-            "id6": "id2pdx",
+            "lane_id": "34sam-fop96",
+            "id6": "34sam-fop96",
             "setid": "companion-bugs",
-            "branch": "aw/lane/id2pdx",
+            "branch": "aw/lane/34sam-fop96",
             "holds_work": True,
             "is_interrupted_lane": True,
             "age_str": "6h09m old",
@@ -242,7 +242,7 @@ class PerLaneCardPromptTests(unittest.TestCase):
             "commits_ahead": 2,
             "dirty": True,
             "item_status": "running",
-            "worktree_rel": ".aw/worktrees/id2pdx",
+            "worktree_rel": ".aw/worktrees/34sam-fop96",
             "prompt_index": 1,
             "prompt_total": 11,
         }
@@ -266,11 +266,11 @@ class PerLaneCardPromptTests(unittest.TestCase):
                 )
             self.assertEqual(choice, "discard")
             rendered = out.getvalue()
-            self.assertIn("id6: id2pdx", rendered)
+            self.assertIn("id6: 34sam-fop96", rendered)
             self.assertIn("Setid: companion-bugs", rendered)
             self.assertIn("6h09m old", rendered)
             self.assertIn("[INTERRUPTED]", rendered)
-            self.assertIn("Lane aw/lane/id2pdx HOLDS WORK!", rendered)
+            self.assertIn("Lane aw/lane/34sam-fop96 HOLDS WORK!", rendered)
             self.assertIn("[1/11]", rendered)
             self.assertIn("Desc: Fix split-brain companion records", rendered)
             self.assertIn("Last Modified: 2026-11-21 01:37:14", rendered)
@@ -317,16 +317,16 @@ class InteractiveInterruptAndReclaimEndToEndTests(unittest.TestCase):
         run_dir.mkdir()
         h_old, rec_old = _create_dirty_lane(
             repo,
-            "60mazt",
-            plan_rel=".aw/records/plans/pending/20261121-test-01-60mazt-older.ipd.md",
+            "12puh-nes79",
+            plan_rel=".aw/records/plans/pending/20261121-test-01-12puh-nes79-older.ipd.md",
             short_desc="Older stranded worktree",
             dirty_filename="old_work.txt",
             mtime_offset_seconds=7200.0,
         )
         h_cur, rec_cur = _create_dirty_lane(
             repo,
-            "i29bd5",
-            plan_rel=".aw/records/plans/pending/20261121-test-02-i29bd5-current.ipd.md",
+            "42sam-nux14",
+            plan_rel=".aw/records/plans/pending/20261121-test-02-42sam-nux14-current.ipd.md",
             short_desc="Currently interrupted worktree",
             dirty_filename="cur_work.txt",
             mtime_offset_seconds=5.0,
@@ -336,13 +336,13 @@ class InteractiveInterruptAndReclaimEndToEndTests(unittest.TestCase):
             "repo": str(repo),
             "queue": [
                 {
-                    "id6": "60mazt",
+                    "id6": "12puh-nes79",
                     "setid": "test",
-                    "path": ".aw/records/plans/pending/20261121-test-01-60mazt-older.ipd.md",
+                    "path": ".aw/records/plans/pending/20261121-test-01-12puh-nes79-older.ipd.md",
                     "status": "failed",
                     "attempts": [
                         {
-                            "lane_id": "60mazt",
+                            "lane_id": "12puh-nes79",
                             "started_at": "2026-11-21T01:00:00Z",
                             "worktree": rec_old["worktree"],
                             "branch": rec_old["branch"],
@@ -351,13 +351,13 @@ class InteractiveInterruptAndReclaimEndToEndTests(unittest.TestCase):
                     ],
                 },
                 {
-                    "id6": "i29bd5",
+                    "id6": "42sam-nux14",
                     "setid": "test",
-                    "path": ".aw/records/plans/pending/20261121-test-02-i29bd5-current.ipd.md",
+                    "path": ".aw/records/plans/pending/20261121-test-02-42sam-nux14-current.ipd.md",
                     "status": "running",
                     "attempts": [
                         {
-                            "lane_id": "i29bd5",
+                            "lane_id": "42sam-nux14",
                             "started_at": "2026-11-21T07:00:00Z",
                             "worktree": rec_cur["worktree"],
                             "branch": rec_cur["branch"],
@@ -407,7 +407,7 @@ class InteractiveInterruptAndReclaimEndToEndTests(unittest.TestCase):
             )
             rendered = out.getvalue()
             self.assertIn("There are 2 worktrees with work in them.", rendered)
-            self.assertIn("(i29bd5)", rendered)
+            self.assertIn("(42sam-nux14)", rendered)
             self.assertIn("Resuming...", rendered)
 
     def test_discard_interrupted_policy_keeps_older_and_discards_only_interrupted(
@@ -416,7 +416,7 @@ class InteractiveInterruptAndReclaimEndToEndTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             repo, run_dir, state, h_old, h_cur = self._build_two_lane_fixture(Path(td))
             runner_shared.set_pending_lane_reclaim_policy(
-                run_dir, "discard-interrupted", interrupted_lane_id="i29bd5"
+                run_dir, "discard-interrupted", interrupted_lane_id="42sam-nux14"
             )
             prompt_calls: list[str] = []
 
@@ -434,8 +434,8 @@ class InteractiveInterruptAndReclaimEndToEndTests(unittest.TestCase):
             )
             self.assertEqual(prompt_calls, [])
             by_id = {lane["lane_id"]: lane for lane in lanes}
-            self.assertEqual(by_id["i29bd5"]["action"], "reclaimed")
-            self.assertEqual(by_id["60mazt"]["action"], "preserved")
+            self.assertEqual(by_id["42sam-nux14"]["action"], "reclaimed")
+            self.assertEqual(by_id["12puh-nes79"]["action"], "preserved")
             self.assertFalse(h_cur.path.exists())
             self.assertTrue(h_old.path.exists())
 
@@ -443,7 +443,7 @@ class InteractiveInterruptAndReclaimEndToEndTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             repo, run_dir, state, h_old, h_cur = self._build_two_lane_fixture(Path(td))
             runner_shared.set_pending_lane_reclaim_policy(
-                run_dir, "keep-all", interrupted_lane_id="i29bd5"
+                run_dir, "keep-all", interrupted_lane_id="42sam-nux14"
             )
             prompt_calls: list[str] = []
             lanes = runner_shared.reclaim_lanes_on_interrupt(
@@ -464,7 +464,7 @@ class InteractiveInterruptAndReclaimEndToEndTests(unittest.TestCase):
 
             # Now run discard-all on the same two lanes.
             runner_shared.set_pending_lane_reclaim_policy(
-                run_dir, "discard-all", interrupted_lane_id="i29bd5"
+                run_dir, "discard-all", interrupted_lane_id="42sam-nux14"
             )
             lanes2 = runner_shared.reclaim_lanes_on_interrupt(
                 repo,
@@ -490,7 +490,7 @@ class InteractiveInterruptAndReclaimEndToEndTests(unittest.TestCase):
                 Path(td)
             )
             runner_shared.set_pending_lane_reclaim_policy(
-                run_dir, "ask-each", interrupted_lane_id="i29bd5"
+                run_dir, "ask-each", interrupted_lane_id="42sam-nux14"
             )
             seen_lanes: list[dict[str, object]] = []
 
@@ -507,7 +507,7 @@ class InteractiveInterruptAndReclaimEndToEndTests(unittest.TestCase):
                 disable_prompt=lambda: None,
             )
             self.assertEqual(
-                [lane["lane_id"] for lane in seen_lanes], ["i29bd5", "60mazt"]
+                [lane["lane_id"] for lane in seen_lanes], ["42sam-nux14", "12puh-nes79"]
             )
             first, second = seen_lanes
             self.assertTrue(first["is_interrupted_lane"])

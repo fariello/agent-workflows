@@ -1,7 +1,7 @@
 """AW project identity, Git common-dir probe, and versioned registry (IPD 20260809-awlayout-02).
 
 This module implements the project identity, matching engine, and durable AW_HOME registry
-specified by ``.agents/docs/specs/20260809-kso0s4-01-kso0s4-aw-project-layout-storage-wizard-and-state.spec.md`` Section 8.
+specified by ``.agents/docs/specs/20260809-awstorage-01-99seb-had82-aw-project-layout-storage-wizard-and-state.spec.md`` Section 8.
 
 Invariants:
 - ATOMIC & LOCKED: Registry writes use a same-directory lock file (`registry.json.lock`),
@@ -275,7 +275,7 @@ def save_registry(registry_data: Dict[str, Any], registry_path: str) -> None:
     payload = json.dumps(registry_data, indent=2, sort_keys=True) + "\n"
 
     # Acquire the same-directory lock file, BLOCKING. This is the ONE blocking acquisition in the
-    # package and the only caller permitted to pass `blocking=True` (IPD `y6mfgo` E-07, option
+    # package and the only caller permitted to pass `blocking=True` (IPD `22pik-raj19` E-07, option
     # (a)): a registry writer must WAIT for a concurrent writer and then take its turn, exactly as
     # the bare `fcntl.LOCK_EX` here did. Converting it to the non-blocking default would change
     # "wait for the registry lock" into "fail if contended", a behavior change, not a refactor.

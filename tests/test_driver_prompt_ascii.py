@@ -1,4 +1,4 @@
-"""Behavioral tests for driver prompt pure-ASCII invariant and lifecycle notice embedding (IPD dojh96).
+"""Behavioral tests for driver prompt pure-ASCII invariant and lifecycle notice embedding (IPD 73fut-coz86).
 
 Restores behavioral coverage asserting that the driver execution, recovery, and verifier
 prompts rendered by oc_runipd and agy_runipd across both self_finalize modes, as well as the

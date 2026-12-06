@@ -1,8 +1,8 @@
 """Behavior tests for the `aw index <type>` alias across agent, json, and human audiences.
 
-Metastore `tqknnc` (spec `4sd62s` 4.5) made every typed `aw index` spelling an alias of
+Metastore `37koj-qic33` (spec `45xew-rij49` 4.5) made every typed `aw index` spelling an alias of
 `aw index rebuild`: it rebuilds the gitignored metadata cache, prints one `index-alias` notice,
-and writes no INDEX file. Plan `f6y2yy` retargeted this module off the deleted INDEX write path.
+and writes no INDEX file. Plan `29vik-tan23` retargeted this module off the deleted INDEX write path.
 It drives the verbs (`plans`, `prompts`, `research`, `all`) against isolated fixture repositories
 (never the live tree), asserting:
 - Under `--agent`: stdout is exactly one line that json.loads parses,
@@ -348,7 +348,7 @@ class IndexWriteSubprocessTests(unittest.TestCase):
 
 
 # --------------------------------------------------------------------------------------
-# Missing-dir write refusal behavior tests (plan fbdxmh, E-03 a..e)
+# Missing-dir write refusal behavior tests (plan 16dod-nop82, E-03 a..e)
 # --------------------------------------------------------------------------------------
 
 

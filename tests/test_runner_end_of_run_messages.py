@@ -26,7 +26,7 @@ def _summary(item: dict) -> str:
 
 def test_host_error_after_a_merged_review_says_no_action_needed():
     item = {
-        "id6": "z8hu7r",
+        "id6": "26heg-neq47",
         "action": "review",
         "status": "reviewed",
         "position": 1,
@@ -38,7 +38,7 @@ def test_host_error_after_a_merged_review_says_no_action_needed():
     }
     summary = _summary(item)
     assert (
-        "• z8hu7r: reviewed and merged. The AI service reported an error at the end of the "
+        "• 26heg-neq47: reviewed and merged. The AI service reported an error at the end of the "
         "turn, after the work was complete (API error (attempt 1): UNAVAILABLE (code 503): "
         "The service is currently unavailable.). No action needed."
     ) in summary
@@ -167,7 +167,7 @@ def test_aw_home_discard_of_scratch_project_state_says_no_action_needed(tmp_path
         run_dir / "events.jsonl",
         {
             "event": "agent-aw-home-discarded",
-            "id6": "j6o96i",
+            "id6": "87jur-xix51",
             "attempt": 1,
             "file": "projects/tmpabs9euj3-045c1a",
             "change": "added",
@@ -179,6 +179,6 @@ def test_aw_home_discard_of_scratch_project_state_says_no_action_needed(tmp_path
     out = buf.getvalue()
     assert out == (
         "Discarded 1 change agents made to their private per-run AW_HOME copy (your real "
-        "AW_HOME was not touched): j6o96i added projects/tmpabs9euj3-045c1a (records).\n"
+        "AW_HOME was not touched): 87jur-xix51 added projects/tmpabs9euj3-045c1a (records).\n"
         "  This is usually scratch state from tests the agent ran. No action needed.\n"
     )

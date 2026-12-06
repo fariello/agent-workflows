@@ -1,6 +1,6 @@
 """Verifier roles, clean verifier packet procedures, and corrective routing.
 
-awoptimize Order 08 (`5hu6bd`) E-01..E-04.
+awoptimize Order 08 (`34giy-cut86`) E-01..E-04.
 
 This module establishes independent verification as an architectural ROLE with least
 privilege and fresh, primary-artifact evidence:

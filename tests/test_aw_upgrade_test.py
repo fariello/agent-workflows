@@ -1443,7 +1443,7 @@ class ProbeAndObservationTests(TempCase):
             },
             ["empty-legacy-dirs"],
             ".agents/skills surviving a migration is the CORRECT outcome and firing on it pushes "
-            "a reviewer to delete live install output (backlog izfscm). The skills directory is the "
+            "a reviewer to delete live install output (backlog 35gex-hib21). The skills directory is the "
             "intended install location for both layouts, so remaining skills files are not leftovers",
         ),
         (
@@ -2189,7 +2189,7 @@ class CliTests(TempCase):
 
         cmd = uat.default_aw_cmd()
 
-        # Machine surface (E-04 / 7pnneh)
+        # Machine surface (E-04 / 64moy-tob30)
         proc_agent = subprocess.run(
             cmd + ["upgrade-test", "--agent"],
             capture_output=True,
@@ -2219,7 +2219,7 @@ class CliTests(TempCase):
         self.assertIn("next", record)
         self.assertTrue(record["next"])
 
-        # Human surface did not regress (E-04 / 7pnneh)
+        # Human surface did not regress (E-04 / 64moy-tob30)
         proc_human = subprocess.run(
             cmd + ["upgrade-test"],
             capture_output=True,

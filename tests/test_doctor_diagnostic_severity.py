@@ -1,6 +1,6 @@
 """Behavior tests pinning doctor machine diagnostic severity preservation.
 
-IPD: 2t9l37 (Set wxpytg, Order 1).
+IPD: 32qaq-jed64 (Set 44sib-qeg92, Order 1).
 Governs:
 - Preservation of real severity in `doctor.inspect_repo` (explicit drift severity -> rule registry fallback -> error default).
 - Exit-code neutrality: info-only drifts yield exit code 0 and status 'clean' while diagnostics report severity 'info'.

@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Tests for aw runs answer and aw runs questions against runner runs (spec 6kwd2e R9.5, R4a.2, A45, A10c).
+"""Tests for aw runs answer and aw runs questions against runner runs (spec 21bis-mex58 R9.5, R4a.2, A45, A10c).
 
 Validates:
 1. Registration & help: aw runs answer registered on runs_sub, positionals optional,

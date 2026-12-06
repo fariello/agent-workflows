@@ -1176,7 +1176,7 @@ def _provision_custom_unregistered_companion(
 
 @pytest.mark.core
 class TestCompanionMetadataSelectorsAndLocking(unittest.TestCase):
-    """Fast behavioral tests for IPD mmuv3v across companion repos and commit containment."""
+    """Fast behavioral tests for IPD 15nar-jad44 across companion repos and commit containment."""
 
     def test_custom_companion_self_commit_mixed_partition_and_out_of_repo_refusal(
         self,

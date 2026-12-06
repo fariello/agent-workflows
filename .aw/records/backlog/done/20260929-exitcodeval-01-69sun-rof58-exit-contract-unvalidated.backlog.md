@@ -1,0 +1,10 @@
+---
+id: 69sun-rof58
+status: done
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/69sun-rof58.jsonl; use `aw show 69sun-rof58`; agents read .aw/AGENT_QUICKSTART.md -->
+command_surface.CommandDeclaration.exit_contract is described by its own docstring as part of the 'Normative contract declaration for a single CLI command or parser leaf', and every leaf in COMMAND_INVENTORY declares one. NOTHING COMPARES IT TO REALITY. Measured 2026-09-29: exit_contract is referenced in exactly ONE place in the whole test tree, tests/conformance_matrix.py's required_scenarios, and only to decide whether a domain_failure scenario is required ('if 1 in decl.exit_contract and decl.command_class in (read, check, bare)'). Neither test_cli_conformance_matrix.py nor test_cli_quality_gates.py reads it at all. CONSEQUENCE, MEASURED RATHER THAN HYPOTHESIZED: aw ipd board declared (0, 2) while its human no-project path returned 3, and aw next declared (0, 1, 2) while returning the same 3. That divergence survived two plans (83tuz-din21, 88jas-biy10) and a backlog round trip (22han-goy27 -> 79cen-yus24) because no test could see it. THE HARD PART IS NOT THE ASSERTION, IT IS THE COVERAGE: a general gate needs a live-executable invocation per leaf, and the conformance harness explicitly does not have one (it marks mutations, installers and network verbs covered_by='declaration' and never runs them). Eight declarations also legitimately sit outside 0/1/2 (see 32fuc-nic18), so a naive subset assertion fails immediately. LIKELY SHAPE: extend LIVE_SAFE_LEAVES coverage so every live-executed scenario asserts its observed exit code is a MEMBER of the leaf's declared exit_contract, which turns the declaration load-bearing for the safe subset without needing to execute mutations. RAISED BY plan 68nix-tir73, which pinned exactly TWO verbs (next, ipd board) and recorded in its test docstring that the narrow scope is deliberate.
+
+## Summary
+
+Nothing validates a command's declared exit_contract against the exit code it actually returns

@@ -32,13 +32,13 @@ pytestmark = pytest.mark.core
 REPO = Path(__file__).resolve().parents[1]
 
 EDGE_NAMES = (
-    "20261109-metastore-100-o19353-build-the-marker.ipd.md",
-    "20261109-metastore-07-o19353-build-the-marker.ipd.md",
+    "20261109-metastore-100-19bix-maw70-build-the-marker.ipd.md",
+    "20261109-metastore-07-19bix-maw70-build-the-marker.ipd.md",
     "20261109-a-1-123-abc123-x.ipd.md",
     "20260101-foo-12-abc123-bar-01-def456-slug.ipd.md",
-    "20261016-rq-05-kdg4uz-telegram-signal-channels.gpt61med.research-report.md",
+    "20261016-rq-05-80gep-xeq73-telegram-signal-channels.gpt61med.research-report.md",
     "20260818-1525-02-assess-workflow.spec.md",
-    "20261001-ezv744-01-ezv744-trailing-hyphen-.backlog.md",
+    "20261001-23yir-nuw94-01-23yir-nuw94-trailing-hyphen-.backlog.md",
     "20261109-s-1000-abc123-x.ipd.md",
     "README.md",
 )
@@ -130,8 +130,10 @@ def test_lint_and_check_judge_plan_names_exactly_as_the_library():
                 got = npn.is_conformant(name, expected_type=facet, require_id6=req)
                 assert got == want, (name, facet, req)
     # and the rule itself: three-digit Order valid, trailing-hyphen slug and Order 1000 invalid
-    assert N.is_plan_name_conformant("20261109-metastore-100-o19353-x.ipd.md")
-    assert not N.is_plan_name_conformant("20261001-ezv744-01-ezv744-gates-.ipd.md")
+    assert N.is_plan_name_conformant("20261109-metastore-100-19bix-maw70-x.ipd.md")
+    assert not N.is_plan_name_conformant(
+        "20261001-23yir-nuw94-01-23yir-nuw94-gates-.ipd.md"
+    )
     assert not N.is_plan_name_conformant("20261109-s-1000-abc123-x.ipd.md")
 
 
@@ -159,7 +161,7 @@ def test_the_shipped_name_tool_uses_the_library_objects():
     mod = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
     spec.loader.exec_module(mod)
-    name = "20261109-metastore-100-o19353-x.ipd.md"
+    name = "20261109-metastore-100-19bix-maw70-x.ipd.md"
     assert mod.is_conformant(name) is True
     assert mod.parse_name("20260818-1525-02-assess-workflow.spec.md").nn == "02"
 

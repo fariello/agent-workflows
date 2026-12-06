@@ -1,6 +1,6 @@
 """Per-run question and answer inbox through one shared answer writer.
 
-Spec 6kwd2e R9.1, R9.2, R4a.1, R5.4, R5.6 (qchan-03 mtmqlm).
+Spec 21bis-mex58 R9.1, R9.2, R4a.1, R5.4, R5.6 (qchan-03 19niq-dom55).
 Provides durable per-question files under ``questions/<qid>.json``, guarded answers under
 ``answers/<qid>.json``, status transitions (open -> answered | stale), projection rendering
 to ``open-questions.md``, and atomic concurrency controls.
@@ -22,7 +22,7 @@ from filelock import FileLock
 from agent_workflows import artifact_core, set_records
 
 # Run-scoped question id grammar:
-# e.g. '01-mtmqlm-a1-q1', '04-epsti7-a2-cache_size', '01-43bim-tox82-a1-topic'
+# e.g. '01-19niq-dom55-a1-q1', '04-57xaf-ruv70-a2-cache_size', '01-43bim-tox82-a1-topic'
 QID_PATTERN = rf"\A[0-9]{{2,}}-(?:{artifact_core.ARTIFACT_ID_PATTERN})-a[0-9]+-[A-Za-z0-9._-]{{1,40}}\Z"
 QID_RE = re.compile(QID_PATTERN, re.ASCII)
 
@@ -335,7 +335,7 @@ def write_question(
     attempt: int | None = None,
     repo: Path | None = None,
 ) -> Path:
-    """Write questions/<qid>.json at the moment an item parks (spec 6kwd2e R9.1, E-01).
+    """Write questions/<qid>.json at the moment an item parks (spec 21bis-mex58 R9.1, E-01).
 
     Uses O_EXCL semantics: creates a temp file then links it to the final name.
     If the question file already exists, FileExistsError is raised and the original
@@ -663,7 +663,7 @@ def write_answer(
     applied_to: list[dict[str, Any]] | None = None,
     replace: bool = False,
 ) -> AnswerResult:
-    """Write answers/<qid>.json as the ONLY answer writer (spec 6kwd2e R9.2, E-02).
+    """Write answers/<qid>.json as the ONLY answer writer (spec 21bis-mex58 R9.2, E-02).
 
     Enforces:
     - qid matching QID_RE and residing inside questions/
@@ -950,7 +950,7 @@ def set_question_status(
     *,
     reason: str,
 ) -> bool:
-    """Set a question file's status after creation (spec 6kwd2e E-05).
+    """Set a question file's status after creation (spec 21bis-mex58 E-05).
 
     Accepts ONLY 'answered' and 'stale' from 'open' and nothing else.
     Acquires answers/<qid>.lock, updates the file atomically, logs a
@@ -1417,7 +1417,7 @@ def write_group_answer(
     actor: str,
     replace: bool = False,
 ) -> GroupAnswerResult:
-    """Write an answer to all open questions in a question group (spec 6kwd2e R4.2, R9.2, E-02).
+    """Write an answer to all open questions in a question group (spec 21bis-mex58 R4.2, R9.2, E-02).
 
     Under answers/.group.lock:
     - recomputes the group with group_open_questions
@@ -1518,7 +1518,7 @@ def write_answers_file(
     *,
     resume_command: str,
 ) -> Path:
-    """Write <run_dir>/answers.md atomically (spec 6kwd2e R5.1, R5.2, E-03)."""
+    """Write <run_dir>/answers.md atomically (spec 21bis-mex58 R5.1, R5.2, E-03)."""
     run_dir = Path(run_dir).resolve()
     groups = group_open_questions(run_dir, state)
 
@@ -1619,7 +1619,7 @@ def ingest_answers_file(
     run_dir: Path | str,
     state: Mapping[str, Any] | None = None,
 ) -> int:
-    """Ingest answers filled into <run_dir>/answers.md (spec 6kwd2e R5.1, R5.2, E-03).
+    """Ingest answers filled into <run_dir>/answers.md (spec 21bis-mex58 R5.1, R5.2, E-03).
 
     Reads only the unquoted Answer: line directly following each group's quoted block
     under an <!-- aw:group <group_id> --> marker. Ignores empty answer lines.

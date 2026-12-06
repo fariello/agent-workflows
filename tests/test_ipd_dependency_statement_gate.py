@@ -1,4 +1,4 @@
-"""Tests for ipddeps Order mp88bl: the opt-in ipd-dependency-statement-gate pre-commit hook.
+"""Tests for ipddeps Order 50neb-bam59: the opt-in ipd-dependency-statement-gate pre-commit hook.
 
 * V-01 - the hook refuses a staged malformed/dangling/cyclic Item-Dependencies (exit 1, matching
   check.ipd-dependency-* rule ID), passes a valid statement / unrelated commit / a pre-existing
@@ -7,7 +7,7 @@
 * V-02 - engine.create_dependency_gate_hook is OPT-IN: default setup does not wire it; install=True
   wires it (create/append); a second install is idempotent; install=False and dry_run write nothing.
 
-Restored under backlog q86fxm, findings b1mx2w, from revision 19313eed^.
+Restored under backlog 22xem-raq70, findings 73zom-mat56, from revision 19313eed^.
 Nothing deliberately excluded (all tests restored).
 """
 

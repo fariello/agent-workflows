@@ -84,7 +84,7 @@ class FreshnessPruningAndBulkQueryTests(unittest.TestCase):
             id6="aaa111",
             status="approved",
         )
-        # Drop non-record markdown files under runs/ and comms/ (spec 4sd62s N4).
+        # Drop non-record markdown files under runs/ and comms/ (spec 45xew-rij49 N4).
         run_md = (
             self.repo
             / ".aw"

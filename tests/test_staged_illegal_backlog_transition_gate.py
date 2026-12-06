@@ -1,4 +1,4 @@
-"""Tests for check.staged-illegal-backlog-transition commit-scoped gate (IPD miimjb, E-05).
+"""Tests for check.staged-illegal-backlog-transition commit-scoped gate (IPD 51xom-fev30, E-05).
 
 All thirteen cases test observable behavior against real staged git state in throwaway repositories.
 No code-pinning tests: no inspect, no ast, no regex over source files, no line counting.

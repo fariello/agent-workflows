@@ -1,6 +1,6 @@
 """Tests for installed version reporting, bundled VERSION baking, and stale-build warnings.
 
-Validates IPD whz0oi:
+Validates IPD 43pit-joc57:
 - (a) write_bundled_version generates VERSION file without touching source .aw/system/VERSION
 - (b) doctor.check_stale_build drift detection and cli.main(["--version"]) stale warning
 - (c) slow end-to-end wheel build verifying bundled VERSION equals METADATA and aw --version

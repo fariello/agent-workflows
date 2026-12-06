@@ -1,4 +1,4 @@
-"""Tests for the parallel Set coordinator (execset Order 03, `m2wwns`).
+"""Tests for the parallel Set coordinator (execset Order 03, `45veg-qep52`).
 
 V-01: scheduler/ready-queue dispositions + wave batching; work-class classifier (incl. mixed);
       model-role routing with fail-closed missing binding; write-ahead decision handshake.
@@ -28,7 +28,7 @@ reasons: the assertion is `assertRaises`; the setup is materially different (a r
 disk, a run engine plus a ledger store); the claim is a sequence of state transitions rather than one
 input-to-output mapping; or the claim is a relationship BETWEEN two calls rather than about either.
 
-Restored under backlog q86fxm and findings b1mx2w from revision 19313eed^ with no test deletions.
+Restored under backlog 22xem-raq70 and findings 73zom-mat56 from revision 19313eed^ with no test deletions.
 """
 
 from __future__ import annotations

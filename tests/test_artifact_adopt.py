@@ -1,4 +1,4 @@
-"""Tests for `aw adopt` (IPD lznpv6 E-07 / V-07): the DANGEROUS cases, not the happy path.
+"""Tests for `aw adopt` (IPD 61soy-seh38 E-07 / V-07): the DANGEROUS cases, not the happy path.
 
 The happy path is the least interesting thing about this verb. What matters is the eight ways an
 adoption can quietly do permanent damage, each of which is measured here:
@@ -89,7 +89,7 @@ class _AdoptRepo(unittest.TestCase):
         return rc, out.getvalue() + err.getvalue()
 
     def _adopted_files(self):
-        # No INDEX.md is excluded: adoption regenerates no manifest (spec 4sd62s 4.5), so one
+        # No INDEX.md is excluded: adoption regenerates no manifest (spec 45xew-rij49 4.5), so one
         # appearing in the research tree would be counted here and fail the caller's assertion.
         return sorted(self.research.rglob("*.md"))
 
@@ -397,11 +397,11 @@ class AlreadyAdoptedWarningTests(_AdoptRepo):
         shard.mkdir(parents=True, exist_ok=True)
         p = (
             shard
-            / "20260901-metastore-01-xn6f6u-metastore.gemini31prohigh.research-report.md"
+            / "20260901-metastore-01-85koy-sir87-metastore.gemini31prohigh.research-report.md"
         )
         p.write_text(
             RecordBuilder().research(
-                id6="xn6f6u",
+                id6="85koy-sir87",
                 when="2026-09-01",
                 set="metastore",
                 order=1,
@@ -425,7 +425,7 @@ class AlreadyAdoptedWarningTests(_AdoptRepo):
         rc, out = self._run(["adopt", str(src)])
         self.assertEqual(rc, 0, out)
         self.assertIn("may already be adopted", out)
-        self.assertIn("xn6f6u", out)
+        self.assertIn("85koy-sir87", out)
         # A WARNING, not a refusal: the human decides, exactly as with the leak gate.
         self.assertTrue(src.is_file())
 

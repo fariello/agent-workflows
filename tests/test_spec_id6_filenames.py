@@ -1,4 +1,4 @@
-"""Tests for spec id6 filenames (IPD ha55fi).
+"""Tests for spec id6 filenames (IPD 88div-fin86).
 
 Covers the three deliverables:
   E-01 - the `aw specs new` producer (mints id6, clustered filename, `- Id:` metadata, lints clean);
@@ -335,10 +335,10 @@ class TestToId6Rename(_RepoTestCase):
 
 
 class TestToId6DatedLegacyNames(_RepoTestCase):
-    """dl86am + a88210: `--to-id6` on a DATED legacy name (no HHMM-NN segment), and the no-bullet case.
+    """73vim-jey31 + 74kef-yox53: `--to-id6` on a DATED legacy name (no HHMM-NN segment), and the no-bullet case.
 
-    dl86am: these names used to come back unchanged with no error, so the verb reported a rename
-    whose source and destination were the same string. a88210: a file with no `- Status:`/`- Date:`
+    73vim-jey31: these names used to come back unchanged with no error, so the verb reported a rename
+    whose source and destination were the same string. 74kef-yox53: a file with no `- Status:`/`- Date:`
     bullet had its `- Id:` inserted under the H1, i.e. into the document body.
     """
 

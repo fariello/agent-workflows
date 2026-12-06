@@ -1,4 +1,4 @@
-"""Tests for CLI checkout-mismatch detector and re-execution (IPD `wj5b53`, bug `lcmz33`).
+"""Tests for CLI checkout-mismatch detector and re-execution (IPD `37rob-yoz44`, bug `13mob-qun77`).
 
 Guards:
 - Mismatch detection in checkouts of this toolkit with automatic re-exec via `-m agent_workflows`.
@@ -171,7 +171,7 @@ def test_07_pinned_child_runs_real_cli_silent(tmp_path: Path) -> None:
 
 
 def _pre_marker_bootstrap() -> str:
-    """The `_AW_PIN_BOOTSTRAP` a driver started BEFORE `wj5b53` landed still runs: no marker line."""
+    """The `_AW_PIN_BOOTSTRAP` a driver started BEFORE `37rob-yoz44` landed still runs: no marker line."""
     return runner_shared._AW_PIN_BOOTSTRAP.replace(
         "os.environ['AW_PINNED_CHILD']='1'\n", ""
     )
@@ -183,7 +183,7 @@ def _pre_marker_bootstrap() -> str:
     "AW_PINNED_CHILD marker applies, as checkout_pin._launched_by_pin_bootstrap documents",
 )
 def test_07b_pre_marker_driver_bootstrap_runs_real_cli_silent(tmp_path: Path) -> None:
-    # Regression for run-20260925T174509Z-636951 (u27oh3): a long-lived driver keeps its in-memory
+    # Regression for run-20260925T174509Z-636951 (42fuj-suf84): a long-lived driver keeps its in-memory
     # bootstrap, so its pinned children carry NO AW_PINNED_CHILD. They must still be recognized and
     # NOT re-exec into the lane's package, or the lane's code performs the driver's finalize.
     fake = _make_fake_checkout(tmp_path)
@@ -202,7 +202,7 @@ def test_07b_pre_marker_driver_bootstrap_runs_real_cli_silent(tmp_path: Path) ->
 
 
 def test_07c_keep_root_env_alone_does_not_exempt(tmp_path: Path) -> None:
-    # The agent turn inherits AW_PIN_KEEP_ROOT too (wj5b53 F-4), so that env var by itself must NOT
+    # The agent turn inherits AW_PIN_KEEP_ROOT too (37rob-yoz44 F-4), so that env var by itself must NOT
     # suppress the re-exec: only the bootstrap's own launch shape does.
     fake = _make_fake_checkout(tmp_path)
     proc = _run_launcher(fake, extra_env={"AW_PIN_KEEP_ROOT": REPO_ROOT})

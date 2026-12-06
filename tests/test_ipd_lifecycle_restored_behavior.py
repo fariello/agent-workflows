@@ -1,8 +1,8 @@
 """Restored behavioral tests for agent_workflows/ipd_lifecycle.py begin, _baseline_ambiguity,
 _execution_cohesive_committed_paths, and finalize_precheck.
 
-Restores core-tier behavioral coverage for four production keys recorded in backlog item gcpj15
-and IPD 2qlg0w, whose control files were deleted at 19313eed^:
+Restores core-tier behavioral coverage for four production keys recorded in backlog item 30ceq-bew47
+and IPD 83rah-nan35, whose control files were deleted at 19313eed^:
 - tests/test_begin_dirty_gate_scope.py
 - tests/test_finalize_exact_attribution.py
 - tests/test_finalize_scope_ownership.py

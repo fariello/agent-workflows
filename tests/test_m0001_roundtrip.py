@@ -1,6 +1,6 @@
 """Outcome tests for m0001 step-6 census, round-trip verifier, stamp, and step-7 commit.
 
-IPD dcerjg (E-12, E-13, E-14 / V-12, V-13, V-14). Spec 4sd62s Sections 5.2 steps 6-7,
+IPD 71xug-hej68 (E-12, E-13, E-14 / V-12, V-13, V-14). Spec 45xew-rij49 Sections 5.2 steps 6-7,
 5.2a items 1/3/5, AC-10, AC-16, AC-20, and AC-41.
 """
 

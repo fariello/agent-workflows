@@ -1,7 +1,7 @@
 """Tests for item-local tool identity mismatch failure across both runners.
 
-Plan: s2tn4q (backlog 03y5g6)
-Spec: 25kzda 4.1
+Plan: 56sez-hen74 (backlog 20cab-ger68)
+Spec: 76hik-sih74 4.1
 """
 
 from __future__ import annotations

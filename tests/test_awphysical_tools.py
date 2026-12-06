@@ -272,7 +272,7 @@ class InventoryTests(unittest.TestCase):
 
     def test_host_adapters_preserved_in_place_not_relocated(self) -> None:
         """Host-required discovery files (.claude/, .opencode/, AGENTS.md/CLAUDE.md/GEMINI.md)
-        are PRESERVED IN PLACE, not relocated under .aw/adapters/ (spec 20260810-hc47zz-01
+        are PRESERVED IN PLACE, not relocated under .aw/adapters/ (spec 20260810-22moq-row81-01
         S3.1/S9). Two hosts carrying identically-named command shims must NOT collide, and each
         adapter's destination equals its source path. (Order 11 rehearsal finding.)
         """
@@ -436,7 +436,7 @@ class InventoryTests(unittest.TestCase):
         """An existing .aw/state/ tree (runtime scratch + the migration's own transaction
         journal/receipts) must be classified `skip` and EXCLUDED from the migration map, so a
         re-apply after a dry-run or rollback does not trip the "Source file changed since
-        inventory" preflight gate on the migration's own live journal (backlog j6llj1).
+        inventory" preflight gate on the migration's own live journal (backlog 45yux-dif57).
         """
         # Direct classification: every .aw/state/ path is state-runtime + skip.
         for rel in (
@@ -480,7 +480,7 @@ class InventoryTests(unittest.TestCase):
         self.assertNotIn(
             "state-journal",
             mapped_ids,
-            "an existing .aw/state/ journal entered the migration map (j6llj1 trap)",
+            "an existing .aw/state/ journal entered the migration map (45yux-dif57 trap)",
         )
         self.assertIn("a-record", mapped_ids, "a real record was wrongly excluded")
 

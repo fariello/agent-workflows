@@ -1,4 +1,4 @@
-"""Tests for plan filename date vs body - Date: metadata check (wyk11f).
+"""Tests for plan filename date vs body - Date: metadata check (97wuv-qoh60).
 
 Covers:
 1. Defect row: filename date disagrees with body Date -> flags check.plan-date-filename-mismatch.

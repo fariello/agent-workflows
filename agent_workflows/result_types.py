@@ -1,6 +1,6 @@
 """Result types and output context for the dual-audience CLI output boundary.
 
-awcliux Order 01 (`hd3kln`) E-01 / E-02, Order 03 (`8su0r3`) E-01 / E-02 / E-03.
+awcliux Order 01 (`47sun-bap46`) E-01 / E-02, Order 03 (`38duj-qih87`) E-01 / E-02 / E-03.
 
 Defines the standard result types (`CommandResult`, `Diagnostic`, `Change`,
 `Evidence`, `NextAction`) and the root `OutputContext` / `select_output` mode
@@ -85,7 +85,7 @@ def select_output(
     THIS DOCSTRING USED TO CLAIM that non-TTY stdout selects AGENT mode, matching a published
     "hard cutover" policy in `docs/cli-output-contract.md`. NEITHER WAS EVER IMPLEMENTED: this
     function has never consulted `stdout.isatty()` for mode selection. The maintainer resolved
-    the divergence on 2026-09-10 (ttyflags `yaxr4i` OQ-01) by RETRACTING the policy rather than
+    the divergence on 2026-09-10 (ttyflags `61qak-miw18` OQ-01) by RETRACTING the policy rather than
     implementing it, because the promise never shipped, an unknown number of consumers depend on
     the actual prose output, and `--agent` already covers the capability.
     """
@@ -168,7 +168,7 @@ def select_output(
 
     # Human stdout. The color decision is the ONE precedence chain in `term.should_color`:
     # flag (--color/--no-color) beats env (NO_COLOR/FORCE_COLOR) beats detection (TERM/isatty).
-    # ttyflags `yaxr4i` E-02/E-03: the flag pair is read by `term.color_override`, the single
+    # ttyflags `61qak-miw18` E-02/E-03: the flag pair is read by `term.color_override`, the single
     # reader, and passed as an ARGUMENT so no flag handler ever mutates `os.environ` (which a
     # spawned child would inherit).
     color_enabled = _term.should_color(out_stream, override=_term.color_override(args))

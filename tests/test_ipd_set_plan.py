@@ -1,4 +1,4 @@
-"""Tests for the IPD Set graph compiler + execution manifest (execset Order 01, `iy1a2g`).
+"""Tests for the IPD Set graph compiler + execution manifest (execset Order 01, `23rak-dif40`).
 
 Stdlib unittest, throwaway plans dirs. Covers V-01 (Set resolution + gating), V-02 (manifest
 compile + LaneRequest adapter + confidence->serial coercion), and V-03 (plan-only snapshots +
@@ -407,7 +407,7 @@ def _table(header: str, rows) -> str:
 
 
 class TestChildTableParsing(unittest.TestCase):
-    """setgraph Order 4ot0r6: the parser rejected 28 of 46 real orchestrator tables and then
+    """setgraph Order 79wej-qag52: the parser rejected 28 of 46 real orchestrator tables and then
     SILENTLY guessed a serial order. Each case below is a shape measured in the tracked corpus."""
 
     def test_inline_pipe_in_backticks_does_not_shift_columns(self):

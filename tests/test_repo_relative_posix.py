@@ -1,7 +1,7 @@
 """Behavioral tests for the unified repo-relative POSIX path renderer.
 
 Pins the fallback policy and caller parity across artifact_core, specs, check_engine,
-artifact_rename, and doctor (IPD amt9fs, backlog qv0fi1).
+artifact_rename, and doctor (IPD 44sub-qek13, backlog 81xop-kaz80).
 """
 
 from __future__ import annotations

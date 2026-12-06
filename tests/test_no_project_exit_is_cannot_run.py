@@ -1,6 +1,6 @@
 """Behavioral tests pinning that the no-AW-project condition answers exit 2 across all surfaces.
 
-IPD rwvzqm (exit3three-01):
+IPD 68nix-tir73 (exit3three-01):
 Pins cross-surface agreement between the human CLI surface and the machine (--agent)
 surface for all six spellings ('next', 'att', 'todo', 'attention', 'ipd', 'ipd board')
 when invoked outside any AW project, in both a git repository and a non-git directory.
@@ -13,7 +13,7 @@ Scope note:
 This test scopes declaration subset enforcement strictly to 'next' (and its aliases 'att',
 'todo', 'attention') and 'ipd board'. Eight other declarations legitimately admit codes outside
 0/1/2 (ipd execute-set, run start, runs next, run record, runs resume, run cancel, runs status,
-run finalize), which belong to a separate run-execution exit vocabulary (spec 25kzda) where exit 3
+run finalize), which belong to a separate run-execution exit vocabulary (spec 76hik-sih74) where exit 3
 indicates required human input. A tree-wide subset assertion would fail across all eight.
 """
 
@@ -156,7 +156,7 @@ def test_no_project_exit_declarations_conform() -> None:
     This subset check is deliberately scoped to these two commands and their aliases.
     Eight other declarations legitimately admit codes outside 0/1/2 (ipd execute-set,
     run start, runs next, run record, runs resume, run cancel, runs status, run finalize),
-    which belong to a separate run-execution exit vocabulary (spec 25kzda) where exit 3
+    which belong to a separate run-execution exit vocabulary (spec 76hik-sih74) where exit 3
     indicates required human input. A tree-wide subset assertion would fail across all eight.
     """
     declared_targets = ["next", "att", "todo", "attention", "ipd board"]

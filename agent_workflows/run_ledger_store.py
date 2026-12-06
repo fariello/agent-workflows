@@ -1,6 +1,6 @@
 """Run ledger store: append-only, tamper-evident single-writer JSONL persistence substrate.
 
-awoptimize Order 03 (`6psux0`) E-01..E-05. Provides the append-only, crash-safe, hash-chained ledger
+awoptimize Order 03 (`83kug-ret31`) E-01..E-05. Provides the append-only, crash-safe, hash-chained ledger
 store that persists Order-02-validated records. No executor or caller can rewrite, mutate, or delete
 prior records. A single-writer advisory lock serializes appends. Hash chaining over SHA-256 makes any
 mutation, insertion, deletion, or reordering detectable at an exact sequence number. Explicit typed
@@ -9,7 +9,7 @@ hooks sanitize secrets before persistence while keeping the chain valid over red
 
 Stdlib apart from the shared file lock, and conforming to D138 (dependency minimization) and D139
 (no runtime YAML). The single-writer lock comes from ``agent_workflows.platform_lock``, which is
-backed by ``filelock``, the package's one declared runtime dependency (IPD `y6mfgo`); it replaced a
+backed by ``filelock``, the package's one declared runtime dependency (IPD `22pik-raj19`); it replaced a
 top-level ``import fcntl`` that made this module unimportable on a non-POSIX host.
 """
 
@@ -48,7 +48,7 @@ GENESIS_HASH: str = "0" * 64
 DEFAULT_LOCK_TIMEOUT: float = 10.0
 
 # The ONLY filename a run ledger owns. The drivers' own append-only event log is `events.jsonl` and is
-# a DIFFERENT format (see `is_ledger_shaped`); a ledger must never claim that name (`e6b9kt`).
+# a DIFFERENT format (see `is_ledger_shaped`); a ledger must never claim that name (`60wix-gik63`).
 LEDGER_FILENAME: str = "ledger.jsonl"
 
 # Envelope fields that identify a line as a ledger record at all. A driver event line
@@ -122,7 +122,7 @@ class NotALedgerError(Exception):
 
     Deliberately NOT a `LedgerCorruption` subclass. Wrong-format and corrupt are DIFFERENT diagnoses:
     calling a healthy driver event log 'corrupt' accuses good data of damage it does not have
-    (`e6b9kt`). Corruption means 'this IS a ledger and it has been damaged or tampered with'; this
+    (`60wix-gik63`). Corruption means 'this IS a ledger and it has been damaged or tampered with'; this
     means 'this is not a ledger, so no verdict about its integrity is being made'.
     """
 
@@ -335,7 +335,7 @@ class RunLedgerStore:
         file_lock = None
         try:
             # NON-BLOCKING acquire retried under a bounded deadline, unchanged in behavior from the
-            # raw `LOCK_EX | LOCK_NB` retry loop this replaced (IPD `y6mfgo`): still never waits in
+            # raw `LOCK_EX | LOCK_NB` retry loop this replaced (IPD `22pik-raj19`): still never waits in
             # the OS primitive, still fails with LedgerLockError at the deadline rather than hanging.
             start_time = time.monotonic()
             while True:

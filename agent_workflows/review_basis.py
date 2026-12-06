@@ -1,6 +1,6 @@
 """Provisional review bases: which prerequisite TEXT a review was performed against.
 
-`--review-unreviewed-deps` (spec 25kzda 2.9, added 2026-11-13) lets a review turn start while a
+`--review-unreviewed-deps` (spec 76hik-sih74 2.9, added 2026-11-13) lets a review turn start while a
 prerequisite plan is still `to-review`. That turns a dependency chain that would review one plan at
 a time into work that can run in parallel shards, at one known cost: the prerequisite's own review
 may later change the design the dependent was reviewed against, and nothing would notice.

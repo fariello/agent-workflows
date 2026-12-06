@@ -54,7 +54,7 @@ For each reviewed plan confirm:
 
 ### Record the review round (REQUIRED output of the review)
 
-Record your review verdict, readiness, and review depth as a `gate` review event in the plan's metadata log (`.aw/records/meta/<id6>.jsonl`, per spec `4sd62s` 4.1a) using the review-round recorder command (delivered by Order 13 / `cxxmyv`; available after `aw migrate metadata`; replaces the legacy hand-written `- Readiness:` front-matter bullet and `## Workflow history` review line):
+Record your review verdict, readiness, and review depth as a `gate` review event in the plan's metadata log (`.aw/records/meta/<id6>.jsonl`, per spec `45xew-rij49` 4.1a) using the review-round recorder command (delivered by Order 13 / `45mih-hop53`; available after `aw migrate metadata`; replaces the legacy hand-written `- Readiness:` front-matter bullet and `## Workflow history` review line):
 
 ```sh
 aw reviews record <subject-id6> --round <n> --kind gate --verdict "<verdict>" \
@@ -66,7 +66,7 @@ aw reviews record <subject-id6> --round <n> --kind gate --verdict "<verdict>" \
 - `--round <n>` matches the `## Round <n>` heading in the typed review record.
 - `--kind gate|refinement` selects a gate review (`gate`, which decides readiness and accepts only the four gate verdicts) or a refinement round (`refinement`, which improves the artifact, uses the refinement verdict vocabulary, and refuses `--readiness`).
 - `--readiness` is required for gate reviews of plans and refused for refinement rounds and spec subjects.
-- `--review-ref` identifies the review file when the subject has more than one review file (spec `4sd62s` 4.1a K4).
+- `--review-ref` identifies the review file when the subject has more than one review file (spec `45xew-rij49` 4.1a K4).
 - `--reviewer` uses the real agent/model name, or `unknown`.
 
 Map `--readiness` from the readiness vocabulary you report below:
@@ -139,7 +139,7 @@ A plan may have status `reviewed` and readiness `GO - PENDING HUMAN APPROVAL` (p
 awaiting sign-off); it is only `NO-GO` when a genuine not-ready condition remains.
 
 A NON-BLOCKING open question does NOT make a plan `NO-GO`. Maintainer ruling of
-2026-09-10 (plan `qhy3i3` OQ-01), which changed the first `NO-GO` condition above
+2026-09-10 (plan `39vic-bis53` OQ-01), which changed the first `NO-GO` condition above
 from "any open question" to an unresolved BLOCKING one. The reasoning generalizes:
 the `- Blocking:` flag exists precisely to record which questions must stop work,
 so treating blocking and non-blocking questions alike discards the distinction the

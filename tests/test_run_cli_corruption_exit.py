@@ -1,6 +1,6 @@
 """Behavioral tests asserting exit code and machine payload for run-ledger readers on corrupt and missing ledgers.
 
-Validates IPD fuuw94 (backlog z63xoh):
+Validates IPD 90ceh-zer47 (backlog 72cim-got30):
 - aw runs show|evidence|verify-ledger return EXIT_CORRUPTED_LEDGER (5) on corrupted ledger
 - aw runs status|next|resume control cases return EXIT_CORRUPTED_LEDGER (5)
 - aw runs show returns EXIT_INVALID_INVOCATION (2) on missing ledger
@@ -26,7 +26,7 @@ def _build_broken_ledger_fixture(
 ) -> Tuple[Path, bool, bool, Optional[store.ChainBreak]]:
     """Build a real two-record ledger and tamper prev_hash to break the hash chain.
 
-    Derives roles and record fields from module symbols per IPD fuuw94 E-05.
+    Derives roles and record fields from module symbols per IPD 90ceh-zer47 E-05.
     Returns (ledger_path, clean_before, clean_after, break_info).
     """
     ledger_path = dir_path / "corrupted_run.ledger.jsonl"

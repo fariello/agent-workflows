@@ -1,4 +1,4 @@
-"""Outcome tests for m0001 step-4 log builder and file rewrite (IPD ghhzb6).
+"""Outcome tests for m0001 step-4 log builder and file rewrite (IPD 98kij-fax22).
 
 Covers E-01..E-03 / V-01..V-03: JSONL append-0 event ordering, pre-rename path
 continuity, dual-clock separation, per-type 4.2/4.5c field destinations,

@@ -1,6 +1,6 @@
 """Behavioral tests for missing local CI workflow pre-check in aw checkup.
 
-Covers cases (a) through (g) specified in IPD 5q8whb:
+Covers cases (a) through (g) specified in IPD 90kur-tir39:
 (a) .github/workflows/ holds only secret-scan.yml -> UNKNOWN, actionable reason, 0 gh calls
 (b) no .github/ directory at all (default tests.yml, .yaml, uppercase .YML) -> UNKNOWN, 0 gh calls
 (c) .github/workflows/tests.yml exists -> gh invoked with --workflow tests.yml

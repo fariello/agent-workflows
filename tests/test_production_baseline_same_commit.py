@@ -1,6 +1,6 @@
 """Tests for taking graduation/spec-production baseline from the lane's base commit.
 
-Covers gradfix s95x79 (Order 02, Set gradfix):
+Covers gradfix 75joz-pod46 (Order 02, Set gradfix):
 - Pins that concurrent merges into main do not appear as newly produced plans (F-01..F-04).
 - Case (a): backlog production with isolation on and concurrent merge into main.
 - Case (b): spec production with isolation on and concurrent merge into main.

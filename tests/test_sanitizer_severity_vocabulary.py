@@ -1,4 +1,4 @@
-"""Tests that doctor translates sanitizer severities into the canonical vocabulary (IPD 36sifo).
+"""Tests that doctor translates sanitizer severities into the canonical vocabulary (IPD 76tix-qaq65).
 
 The 'fail' severity mapping is covered end-to-end through the real CLI over a fixture
 repository. The 'warn' severity mapping is covered through a production seam by patching

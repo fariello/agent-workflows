@@ -1,10 +1,10 @@
-"""Byte-equality guard between spec 25kzda Section 4.2 and shipped finding codes.
+"""Byte-equality guard between spec 76hik-sih74 Section 4.2 and shipped finding codes.
 
-Restores the guard promised by spec 25kzda Section 4.2's transcription note:
+Restores the guard promised by spec 76hik-sih74 Section 4.2's transcription note:
 `run_evidence.RUN_FINDING_CODES` transcribes the `inspects` and `pass_criterion` cells
 VERBATIM, and tests assert byte equality, so editing a cell is a code change.
 
-Because approved plan xjmjq4 has landed tests/test_run_finding_abort_partition.py
+Because approved plan 92hev-sec52 has landed tests/test_run_finding_abort_partition.py
 (covering the `action` cell), this module asserts byte equality across the remaining
 transcribed columns: `inspects`, `pass_criterion`, and `message`.
 
@@ -29,12 +29,12 @@ from agent_workflows import run_evidence
 
 
 def locate_spec_25kzda(repo_root: pathlib.Path) -> pathlib.Path:
-    """Locate spec 25kzda recursively under .aw/records/specs/ by id6 glob."""
+    """Locate spec 76hik-sih74 recursively under .aw/records/specs/ by id6 glob."""
     specs_dir = repo_root / ".aw" / "records" / "specs"
-    matches = sorted(specs_dir.rglob("*-25kzda-*.spec.md"))
+    matches = sorted(specs_dir.rglob("*-76hik-sih74-*.spec.md"))
     if len(matches) != 1:
         raise ValueError(
-            f"Expected exactly 1 spec matching *-25kzda-*.spec.md under {specs_dir}, "
+            f"Expected exactly 1 spec matching *-76hik-sih74-*.spec.md under {specs_dir}, "
             f"found {len(matches)}: {[str(m) for m in matches]}"
         )
     return matches[0]
@@ -52,7 +52,7 @@ def strip_both_ends_backtick(cell: str) -> str:
 
 
 def parse_spec_run_code_table(spec_path: pathlib.Path) -> dict[str, dict[str, str]]:
-    """Parse Section 4.2's finding table directly from spec 25kzda's file bytes."""
+    """Parse Section 4.2's finding table directly from spec 76hik-sih74's file bytes."""
     rows: dict[str, dict[str, str]] = {}
     for line in spec_path.read_text(encoding="utf-8").splitlines():
         stripped = line.strip()
@@ -93,7 +93,7 @@ def assert_spec_transcription_matches(
 
 
 class TestRunFindingSpecTranscription(unittest.TestCase):
-    """Guards byte equality between spec 25kzda 4.2 and run_evidence."""
+    """Guards byte equality between spec 76hik-sih74 4.2 and run_evidence."""
 
     @classmethod
     def setUpClass(cls) -> None:

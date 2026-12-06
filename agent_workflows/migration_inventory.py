@@ -1,6 +1,6 @@
 """Migration disposition inventory + shared assess/advise harness + plan-review collapse.
 
-awoptimize Order 14 (`h1d5aa`). This module is the FIRST migration stage of the workflow-family
+awoptimize Order 14 (`97kak-qiy30`). This module is the FIRST migration stage of the workflow-family
 migration. It does three things, all pure/deterministic and stdlib-only (D138), never touching a
 runtime YAML parser (D139):
 
@@ -205,13 +205,13 @@ class Disposition:
 # the completeness tool can prove no command is unassigned.
 #
 # This table is this toolkit's own catalog. Fail-closed remains the default and the source-checkout
-# behavior; only a managed repository's own workflow rows are reported as repo-local (backlog ufawpb).
+# behavior; only a managed repository's own workflow rows are reported as repo-local (backlog 48yam-hav98).
 _COMMAND_FAMILY: Dict[str, str] = {
     "release-review": "release review modes",
     "release-review-plan": "release review modes",
     "plan-review": "plan review aliases",
     "plan-review-long": "plan review aliases",
-    # revsweep `5slbpi`: the SPEC reviewer. Registered here because this table FAILS CLOSED by design
+    # revsweep `27xuw-yag50`: the SPEC reviewer. Registered here because this table FAILS CLOSED by design
     # (`_command_disposition` raises `InventoryError` for an unassigned command), so a new manifest row
     # MUST be dispositioned rather than silently defaulted. That is the table working, not a defect.
     #
@@ -280,7 +280,7 @@ _FAMILY_DEFAULTS: Dict[str, Dict[str, str]] = {
         "interaction": "interactive",
         "migration_owner": "order-14",
     },
-    # revsweep `5slbpi`. Each value is chosen against the shipped body rather than copied from the
+    # revsweep `27xuw-yag50`. Each value is chosen against the shipped body rather than copied from the
     # plan-review row, because two of them genuinely differ:
     #
     # * `guided` not `shared-harness`: it is ONE linear body an agent reads, with no lens/persona
@@ -288,7 +288,7 @@ _FAMILY_DEFAULTS: Dict[str, Dict[str, str]] = {
     #   the generalization the maintainer's ruling rejected.
     # * `single-context` not `bounded-runtime`: a single file, no step packets to load one at a time
     #   (that is `plan-review-long`'s shape, and this package has no multi-file variant).
-    # * `artifact` evidence: the run PRODUCES a durable `.review.md`, and since `5slbpi` E-04 that
+    # * `artifact` evidence: the run PRODUCES a durable `.review.md`, and since `27xuw-yag50` E-04 that
     #   artifact is the ATTESTATION the `->reviewed` transition requires. `inspection` (plan-review's
     #   level) would understate a run whose output is now load-bearing for a lifecycle gate.
     # * `low` risk and `interactive`: it edits a planning artifact and drives one tooled status

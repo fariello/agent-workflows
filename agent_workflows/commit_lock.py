@@ -723,7 +723,7 @@ def coordinator_worktree(
 ) -> Iterator[WorktreeCommit]:
     """Yield a throwaway worktree ON ITS OWN BRANCH, owned by the COORDINATOR, and clean it up.
 
-    WHY A SIBLING OF :func:`commit_isolated` RATHER THAN A PARAMETER ON IT (plan `u23gbn` OQ-04,
+    WHY A SIBLING OF :func:`commit_isolated` RATHER THAN A PARAMETER ON IT (plan `64yor-yes38` OQ-04,
     resolved by the maintainer). ``commit_isolated`` exists to commit onto the branch the operator's
     OWN checkout has checked out, and git permits only ONE worktree per branch, so it must use
     ``--detach``, which leaves it no branch to commit onto, which is why it then moves the ref itself

@@ -1,6 +1,6 @@
 """An execute turn that RETIRES its plan in-lane is a success that LANDS on main (no finalize).
 
-Measured incident (run `run-20260927T174659Z-293992`, plan `xts8ux`): the plan's E-01 stop condition
+Measured incident (run `run-20260927T174659Z-293992`, plan `30kov-nac14`): the plan's E-01 stop condition
 fired, the agent correctly moved the plan to `superseded/` in its lane, the verifier said VERIFIED,
 and the runner still scored it `fail-gate`, tried to FINALIZE a superseded plan into `executed/`
 (refused), and stranded the retirement on the lane. These tests pin the corrected behavior on both
@@ -270,7 +270,7 @@ def _fake_agent_retires_in_lane(
     self-report `blocked` exactly as the real agent did. Verify turn: record `verdict`.
 
     `tooled=True` appends a matching `## Workflow history` line for superseded (aw ipd set superseded),
-    while `tooled=False` simulates a hand-edited retirement without history line (IPD 62sdwr).
+    while `tooled=False` simulates a hand-edited retirement without history line (IPD 18fuk-faj77).
     """
 
     def fake_run(state, rd, item, *_args, **kwargs):
@@ -441,7 +441,7 @@ class InLaneRetirementLandsTests(unittest.TestCase):
 
 
 class RetiredLaneReintegrationTests(unittest.TestCase):
-    """`aw <host> run integrate <id6>` lands a lane whose turn RETIRED its plan (measured: `xts8ux`
+    """`aw <host> run integrate <id6>` lands a lane whose turn RETIRED its plan (measured: `30kov-nac14`
     was refused as 'not finalized'), and still refuses a lane whose plan is merely pending."""
 
     def _retired_lane(self, bucket: str):
@@ -530,7 +530,7 @@ class RetiredLaneReintegrationTests(unittest.TestCase):
 
 
 class InLaneRetirementBacklogCloseTests(unittest.TestCase):
-    """reattclose-02 (`eg9jjm`) E-02: retired-lane backlog close lands safely in a coordinator worktree and is guarded."""
+    """reattclose-02 (`19vun-mab33`) E-02: retired-lane backlog close lands safely in a coordinator worktree and is guarded."""
 
     def setUp(self) -> None:
         support.declare_execution_role(self)

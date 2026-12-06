@@ -1,4 +1,4 @@
-"""Tests for tabcomp Orders 01 (bja8og) and 02 (4f1j25): shell completion.
+"""Tests for tabcomp Orders 01 (24yir-dig71) and 02 (80nox-tuj41): shell completion.
 
 Order 01 covers E-01 (introspect_cli_tree surfaces user commands, excludes the internal `*-gate`
 family and the hidden aliases), E-02 (the three generators emit valid, alias-binding, shell-escaped
@@ -6,7 +6,7 @@ scripts; each parses under its own shell's syntax checker where installed), E-03
 <shell>` streams the script to stdout with exit 0; bare invocation detects $SHELL with a bash
 fallback; the parser shape leaves room for tabcomp-03 install/uninstall), and E-04.
 
-Order 02 (4f1j25) covers dynamic completion: E-01 (`complete_query` returns bare-token candidates -
+Order 02 (80nox-tuj41) covers dynamic completion: E-01 (`complete_query` returns bare-token candidates -
 subcommands/flags, Set ids, run ids, plan/spec/backlog id6 handles extracted from path stems, and
 per-type status enums from the real vocab modules - within the <50ms latency budget under active-
 disposition scan-scoping), E-02 (the `aw __complete --cword N -- <tokens>` wire protocol matches
@@ -14,7 +14,7 @@ disposition scan-scoping), E-02 (the `aw __complete --cword N -- <tokens>` wire 
 comment inside the first 1024 bytes and the soft `argcomplete` import leaves the CLI working when
 argcomplete is absent).
 
-compinert Order 01 (92u0v9) covers the precondition the install never checked: E-01
+compinert Order 01 (26cij-zaw10) covers the precondition the install never checked: E-01
 (`completion_framework_status` reports PRESENT / REACHABLE / RC-SOURCES-IT as separate facts, with
 UNKNOWN for a failed probe or an unmodelled shell), E-02 (the four message variants, and above all
 that the non-reachable case is NOT labelled `ok` and does NOT tell the user to start a new shell),
@@ -284,7 +284,7 @@ class GeneratorSyntaxTests(unittest.TestCase):
 def _drive_bash_completion(script: str, words, cword=None):
     """EXECUTE a generated bash completion script and return the resulting `COMPREPLY` list.
 
-    compargs 4y95tp E-04. This is the technique that found the fall-through defect, and the reason it
+    compargs 13pug-yov93 E-04. This is the technique that found the fall-through defect, and the reason it
     is a helper rather than a one-off: every text-level assertion in this module passed throughout the
     bug's life, because the generated script was always internally CONSISTENT. It said "if no arm
     matched, offer the top-level commands", and it did exactly that - which was the defect. Only
@@ -326,7 +326,7 @@ def _drive_bash_completion(script: str, words, cword=None):
 class BashCompletionDrivenTests(unittest.TestCase):
     """The generated bash function is EXECUTED, and a command completes its OWN arguments.
 
-    compargs 4y95tp E-04. This class exists because the whole module could not see the defect it
+    compargs 13pug-yov93 E-04. This class exists because the whole module could not see the defect it
     covers. `aw completion <TAB><TAB>` listed all 47 top-level commands, `aw completion in<TAB>`
     narrowed to `include index install`, and taking `index` produced
     `error: unknown completion target 'index'` - the completion actively led the maintainer into an
@@ -553,7 +553,7 @@ class BashCompletionDrivenTests(unittest.TestCase):
 
 
 class PositionalChoicesIntrospectionTests(unittest.TestCase):
-    """`introspect_cli_tree` captures positional `choices` under their OWN key (4y95tp E-02).
+    """`introspect_cli_tree` captures positional `choices` under their OWN key (13pug-yov93 E-02).
 
     The walker used to descend only `_SubParsersAction`, so a command expressing its arguments as a
     positional with a fixed `choices` vocabulary contributed NOTHING and the generators had nothing
@@ -606,7 +606,7 @@ class PositionalChoicesIntrospectionTests(unittest.TestCase):
 
 
 class CompletionSurfaceParityTests(unittest.TestCase):
-    """The static scripts and the dynamic `complete_query` agree on the static layer (4y95tp E-05).
+    """The static scripts and the dynamic `complete_query` agree on the static layer (13pug-yov93 E-05).
 
     THE CONTRACT IS DOCUMENTED, NOT INFERRED: `_subcommand_candidates`'s docstring says it "mirrors
     the generated static scripts so `__complete` and the offline scripts agree on the static layer".
@@ -907,7 +907,7 @@ class CompletionCliTests(unittest.TestCase):
 
 
 # --------------------------------------------------------------------------------------
-# tabcomp Order 02 (4f1j25): dynamic contextual completion.
+# tabcomp Order 02 (80nox-tuj41): dynamic contextual completion.
 # --------------------------------------------------------------------------------------
 
 
@@ -933,7 +933,7 @@ class _DynamicRepoFixture(unittest.TestCase):
             when="2026-08-28",
             slug="child-two",
             order=2,
-            id6="4f1j25",
+            id6="80nox-tuj41",
             status="approved",
             set="tabcomp (tabs)",
             body="## Goal\n\nx",
@@ -943,7 +943,7 @@ class _DynamicRepoFixture(unittest.TestCase):
             when="2026-08-28",
             slug="child-one",
             order=1,
-            id6="bja8og",
+            id6="24yir-dig71",
             status="to-review",
             set="tabcomp (tabs)",
             body="## Goal\n\nx",
@@ -974,7 +974,7 @@ class _DynamicRepoFixture(unittest.TestCase):
             summary="x",
         )
         # A single PLANNED release record with a KNOWN id6 + version, so `aw releases show`
-        # completion (IPD w0ln4q E-04) resolves stably and `next` is offered.
+        # completion (IPD 31sem-gud71 E-04) resolves stably and `next` is offered.
         rb.release(
             version="7.0.0",
             when="2026-08-28",
@@ -1045,7 +1045,7 @@ class CompleteQueryTests(_DynamicRepoFixture):
             "a plan id6 in a plan target slot",
             ["aw", "ipd", "lint", "b"],
             3,
-            (("equals", ["bja8og"]),),
+            (("equals", ["24yir-dig71"]),),
             "pinned EXACTLY because the value must be a BARE id6, not the filename or path that "
             "`selectors.resolve_selectors` actually returns",
         ),
@@ -1077,7 +1077,7 @@ class CompleteQueryTests(_DynamicRepoFixture):
             2,
             (("equals", ["tabcomp"]),),
             "the Set id comes from the plans' `- Set:` FRONT MATTER, not from the resolver; target "
-            "completion lives on the reading noun after the runnamecollapse (0soncw E-08) split",
+            "completion lives on the reading noun after the runnamecollapse (74koy-sar61 E-08) split",
         ),
         (
             "a run id under the READING noun",
@@ -1108,7 +1108,7 @@ class CompleteQueryTests(_DynamicRepoFixture):
                 ("excludes", ("tabcomp", "run-20260829T000000Z-1")),
             ),
             "E-08: `aw run` takes only its writer leaves here (plus the `as`/`ipd` dispatch routes "
-            "runprofile ygzq71 added), so offering a TARGET or a retired VIEWER leaf would "
+            "runprofile 95fox-tew89 added), so offering a TARGET or a retired VIEWER leaf would "
             "advertise a shape the parser rejects. Pinned exactly for that reason",
         ),
         (
@@ -1138,7 +1138,7 @@ class CompleteQueryTests(_DynamicRepoFixture):
             ["aw", "releases", "show", ""],
             3,
             (("contains", ("rel111", "7.0.0", "next")),),
-            "w0ln4q E-04: releases complete from the records on disk by BOTH id6 and Version, plus "
+            "31sem-gud71 E-04: releases complete from the records on disk by BOTH id6 and Version, plus "
             "the `next` sentinel. Asserted here so a refactor of this engine cannot silently drop "
             "the release branch",
         ),
@@ -1177,7 +1177,7 @@ class CompleteQueryTests(_DynamicRepoFixture):
             ["aw", "backlog", "set", "def456", "--status", ""],
             5,
             (("contains", ("graduated",)),),
-            "v58bvy E-01: `graduated` joined the vocabulary and a hardcoded list went stale; the "
+            "34fux-siv85 E-01: `graduated` joined the vocabulary and a hardcoded list went stale; the "
             "full set is asserted against `backlog.STATUSES` itself in its own test below",
         ),
         (
@@ -1226,7 +1226,7 @@ class CompleteQueryTests(_DynamicRepoFixture):
             "plan id6 under ipd dependencies set",
             ["aw", "ipd", "dependencies", "set", "b"],
             4,
-            (("equals", ["bja8og"]),),
+            (("equals", ["24yir-dig71"]),),
             "plan selector under ipd dependencies set completes plan id6s",
         ),
         (
@@ -1431,7 +1431,7 @@ class DunderCompleteProtocolTests(_DynamicRepoFixture):
             "an artifact position",
             3,
             ["aw", "ipd", "lint", "b"],
-            ["bja8og"],
+            ["24yir-dig71"],
             "pinned exactly: the wire must carry a BARE id6, since a path would be inserted "
             "verbatim into the user's command line",
         ),
@@ -1524,7 +1524,7 @@ class ArgcompleteSoftImportTests(unittest.TestCase):
 
 
 # --------------------------------------------------------------------------------------
-# tabcomp Order 03 (jolfpj): drop-in auto-discovery installation.
+# tabcomp Order 03 (70cof-bud50): drop-in auto-discovery installation.
 # --------------------------------------------------------------------------------------
 
 
@@ -2584,7 +2584,7 @@ class InstallCompletionFlagTests(_DropInFixture):
 
 
 class StaleCompletionWarningTests(_DropInFixture):
-    """An installed-but-OUTDATED completion script is reported, and never rewritten (4y95tp E-06).
+    """An installed-but-OUTDATED completion script is reported, and never rewritten (13pug-yov93 E-06).
 
     THE GAP THIS CLOSES. The generated file is written once by `aw completion install`, and NOTHING in
     the install/upgrade path regenerates it, so a framework upgrade that adds or renames a command
@@ -2809,7 +2809,7 @@ class CompletionInstallSubprocessTests(_DropInFixture):
 
 
 # ======================================================================================
-# compinert Order 01 (92u0v9): the install reports whether it can ACTUALLY take effect.
+# compinert Order 01 (26cij-zaw10): the install reports whether it can ACTUALLY take effect.
 # ======================================================================================
 
 
@@ -3660,7 +3660,7 @@ class DelegatedAndFlagCompletionTests(unittest.TestCase):
 
 @pytest.mark.core
 class SelectorCompletionTests(unittest.TestCase):
-    """e36q6r E-04 / V-04: selector flags on delegated runners, --not-status and
+    """45qob-cuk24 E-04 / V-04: selector flags on delegated runners, --not-status and
     runner/selector leaf status completion, renamed flags, and bash script."""
 
     def test_runner_flag_completion(self) -> None:
@@ -3721,7 +3721,7 @@ class SelectorCompletionTests(unittest.TestCase):
 
 @pytest.mark.core
 class VerbFirstCompletionTests(unittest.TestCase):
-    """xocj8i E-03 / E-04: completions for review/rev, exec, plan/grad/graduate, approve,
+    """28fod-toq58 E-03 / E-04: completions for review/rev, exec, plan/grad/graduate, approve,
     profile, and all seven aw show views (with reviews decisions absent and reviews record intact)."""
 
     def test_top_level_verbs_profile_and_show_views_in_complete_query(self) -> None:

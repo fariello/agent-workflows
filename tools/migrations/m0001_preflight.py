@@ -1,6 +1,6 @@
 """Step-1 preflight checks and apply-time integration lock for m0001 metadata-v2.
 
-Implements spec 4sd62s Section 5.2 step 1:
+Implements spec 45xew-rij49 Section 5.2 step 1:
 1. WORKTREE: refuse linked git worktrees unless ``force_worktree=True`` (never overridden
    by ``--force``), and refuse unconditionally when git common dir cannot be established.
 2. UNCOMMITTED: refuse uncommitted changes under ``records_root`` unless every path of
@@ -446,7 +446,7 @@ def check_preflight(
     skip_uncommitted: bool = False,
     allowed_uncommitted: Optional[Sequence[str]] = None,
 ) -> Dict[str, Any]:
-    """Run spec 4sd62s 5.2 step-1 preflight checks on ``repo`` without writing to disk.
+    """Run spec 45xew-rij49 5.2 step-1 preflight checks on ``repo`` without writing to disk.
 
     Raises :class:`agent_workflows.layout_migration.PreflightGateError` on any
     unoverridden condition, naming every failed condition.

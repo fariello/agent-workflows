@@ -1,4 +1,4 @@
-"""Behavioral tests for the worker lane missing-input token contract (IPD 38pxaz).
+"""Behavioral tests for the worker lane missing-input token contract (IPD 33zec-zus68).
 
 Pins the behavioral agreement across the emitted report token, the token form published in
 the worker prompt, and the coordinator parser following the re-homing of AW_MISSING_INPUT.

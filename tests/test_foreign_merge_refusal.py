@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Regression tests pinning foreign merge refusal on both hosts.
 
-foreignmerge-01 (`g2z2pp`) E-05.
+foreignmerge-01 (`25yit-guw49`) E-05.
 
 Validates that `integrate_lane_branch` refuses a checkout that is already mid-merge with
 `INTEGRATION_REFUSAL_TRANSIENT` ("merge-retry"), attempting no merge and issuing no abort,

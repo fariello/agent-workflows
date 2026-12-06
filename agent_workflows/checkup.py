@@ -1,6 +1,6 @@
 """Periodic health checkup (CI status and slow checks) runner and record store.
 
-cihealth Order 02 (n7xlhm) E-01 / E-02 / E-03 / E-04 / E-05.
+cihealth Order 02 (24coq-bop80) E-01 / E-02 / E-03 / E-04 / E-05.
 
 Periodically reads GitHub Actions CI status (read-only, via gh) and runs local slow checks
 (stale spec line-anchor citations), writing an atomic record to `.aw/state/checkup/last.json`
@@ -44,7 +44,7 @@ def checkup_dir(repo_root: Path | str) -> Path:
     Delegates to :func:`agent_workflows.ipd_lifecycle.control_state_dir`, which routes to
     ``<AW_HOME>/projects/<project_id>/state/checkup`` for clean-delta repositories, legacy
     ``.agents/`` repositories without canonical ``.aw/``, and configured ``Backend: home``
-    repositories lacking gitignore protection for ``.aw/state/`` (IPD qk0ew6 E-06, IPD 53z4se).
+    repositories lacking gitignore protection for ``.aw/state/`` (IPD 62ses-suh21 E-06, IPD 10guy-tug80).
     """
     from agent_workflows import ipd_lifecycle
     from agent_workflows.runner_shared import runs_repo_root

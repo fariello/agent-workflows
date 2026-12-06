@@ -1,6 +1,6 @@
 """Tests for fork residue deduplication and shared runner shells.
 
-Plan 184tn9 (forkresid):
+Plan 96dub-bex43 (forkresid):
 - Behavioral test for deferred retry post-merge unmeasured reclassification
 - Behavioral test for lane reclaim prompt suppression and TTY gating
 """

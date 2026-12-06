@@ -1,8 +1,8 @@
 """The cache-lifecycle MUTATION HARNESS: one named, independently runnable case per scenario.
 
-runanalytics Order 10 (`9xycbh`) E-02. Stdlib only.
+runanalytics Order 10 (`65yax-tep37`) E-02. Stdlib only.
 
-WHAT THIS IS FOR. Order 02 (`bzz5e6`) owns the cache decision; this harness is how Order 10 PROVES
+WHAT THIS IS FOR. Order 02 (`50muk-wav49`) owns the cache decision; this harness is how Order 10 PROVES
 it across the whole lifecycle axis: unchanged, active-then-changed, resumed-in-place, added,
 removed, corrupt-among-valid, schema-upgraded, concurrent, and interrupted-publication. Each case
 returns its asserted decision WITH the reason code, because "rebuild" alone would pass for the wrong

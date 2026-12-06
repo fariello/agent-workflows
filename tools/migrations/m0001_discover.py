@@ -1,6 +1,6 @@
 """Repository-agnostic discovery and classification for migration m0001.
 
-Implements spec 4sd62s Section 5.2a items 1, 4, and 5:
+Implements spec 45xew-rij49 Section 5.2a items 1, 4, and 5:
 - ``discover(repo) -> Inventory`` inspects the resolved records tree (and any
   legacy ``.agents/`` tree), returning every candidate record with its source
   tree, record type, identity (present or to mint), status, status source

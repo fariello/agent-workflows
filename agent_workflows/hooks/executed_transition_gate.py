@@ -1,16 +1,16 @@
-"""Local pre-commit gate: refuse a raw (non-finalize) plan-to-`executed` commit (ipdgates Order dulzpy).
+"""Local pre-commit gate: refuse a raw (non-finalize) plan-to-`executed` commit (ipdgates Order 58nug-wut16).
 
 Order 07 delegates the CLI path (`aw set executed`) into the gated `aw ipd finalize`, but it cannot
 cover the path where an agent NEVER touches the CLI: hand-editing a plan's `- Status:` to `executed`
 (or `git mv`-ing a plan into `executed/`) and then committing with a raw `git commit`. That commit runs
-no finalize - no receipt, no scope check, no attribution - the exact p7dqwz-class bypass via the editor.
+no finalize - no receipt, no scope check, no attribution - the exact 65seb-xud22-class bypass via the editor.
 
 This LOCAL pre-commit hook inspects the STAGED change and, for each PLAN that in this commit either
 gained a `- Status: executed`/`done` line it did not have at HEAD, OR ARRIVED in an `executed/`
 directory, REQUIRES durable evidence that `aw ipd finalize` performed THIS transition. Missing/stale
 evidence -> the commit is REFUSED with an actionable `aw ipd finalize <plan>` message.
 
-WHAT IS *NOT* A TRANSITION (gatejrnl i4c0c3): a plan that was ALREADY in `executed/` at HEAD under the
+WHAT IS *NOT* A TRANSITION (gatejrnl 43paf-tox43): a plan that was ALREADY in `executed/` at HEAD under the
 SAME `- Id:` and is merely EDITED - a body correction, an appended `## Workflow history` line. Nothing
 transitions in such a commit, so demanding finalize evidence for it is a FALSE POSITIVE whose only
 remedy is `--no-verify`, which trains away the very habit this gate exists to build. The exemption is
@@ -25,9 +25,9 @@ Honest limits (never oversold): git hooks are LOCAL, not cloned by default, and 
 `--no-verify`. This is a PREVENTION layer, not an absolute gate; the deterministic local backstop is the
 `proclint` detector (`aw check`/`aw doctor`). There is deliberately NO remote/CI enforcement.
 
-TWO ACCEPTING PATHS (integpath Order 29wvmj added the second):
+TWO ACCEPTING PATHS (integpath Order 78yow-woc65 added the second):
 
-1. THE JOURNAL (DECISION 14-dulzpy-D1), consulted FIRST and unchanged: `aw ipd finalize` leaves, at
+1. THE JOURNAL (DECISION 14-58nug-wut16-D1), consulted FIRST and unchanged: `aw ipd finalize` leaves, at
    commit time, a durable transaction JOURNAL under
    `.aw/state/runtime/transactions/ipd_finalize_<id6>.json` whose phase is a finalize-transaction
    phase (`ready-to-commit` during finalize's own commit, then `committed-incomplete`/`complete`) and
@@ -37,7 +37,7 @@ TWO ACCEPTING PATHS (integpath Order 29wvmj added the second):
    (the begin receipt carries the pending-time digest and is consumed only after the commit, so the
    journal is the present-at-commit-time proof). A raw hand-edit has NO such journal.
 
-2. IN-TREE EVIDENCE DURING A MERGE (integpath 29wvmj), used ONLY when the journal is absent AND a
+2. IN-TREE EVIDENCE DURING A MERGE (integpath 78yow-woc65), used ONLY when the journal is absent AND a
    merge is in progress: a `lifecycle(<id6>): finalize` commit reachable from the INCOMING side of the
    merge (`HEAD..MERGE_HEAD`) and naming THAT plan's id6. The journal cannot travel with a lane branch
    because `.aw/state/` is gitignored, and it is also EPHEMERAL WITHIN a tree (finalize deletes it on
@@ -47,12 +47,12 @@ TWO ACCEPTING PATHS (integpath Order 29wvmj added the second):
    carries no matching finalize commit is still REFUSED, and a finalize commit for a DIFFERENT id6
    does not authorize this plan. Absent `MERGE_HEAD` means not-a-merge, hence refuse (fail closed).
 
-THE LOG-FORMAT BRANCH (IPD `6jd6mh` E-03, spec `4sd62s` AC-16 case 2, 5.2 step 4a). A plan whose
+THE LOG-FORMAT BRANCH (IPD `28wum-fon85` E-03, spec `45xew-rij49` AC-16 case 2, 5.2 step 4a). A plan whose
 `meta/<id6>.jsonl` log is in the index is judged by the events its log APPENDS in this commit, not by
 the journal or the in-tree commit: the transition into `executed` is accepted only when it arrives as
 a FINALIZE append (a `transition` to `executed` plus a `set` of `scope_result`, `out_of_scope_paths`
 or `widened_paths` in the same append) or an ORCHESTRATOR ROLLUP-RETIREMENT append (a `transition` to
-`executed` that carries `path` and sets none of the three scope fields, spec `77tr3o`). Everything
+`executed` that carries `path` and sets none of the three scope fields, spec `95mon-hep29`). Everything
 else is a raw transition and is refused: a mirror flip or a `git mv` into `executed/` with no such
 append, a bare appended `transition`, and replacing an executed file with a different `id`. A valid
 event does not prove which tool wrote it (spec 3c), so this branch is exactly as strong as the event
@@ -195,7 +195,7 @@ def _staged_plan_executed_transitions(
         content substitution at an already-executed path).
 
     An ORDINARY EDIT to a plan already in `executed/` under the same `- Id:` is NOT a transition and
-    is NOT reported (i4c0c3): nothing is transitioning, so there is no finalize to demand evidence of.
+    is NOT reported (43paf-tox43): nothing is transitioning, so there is no finalize to demand evidence of.
 
     ``log_ids`` names the plans whose `meta/<id6>.jsonl` log is in the index. For those only, a staged
     in-file mirror that reads `executed` while HEAD's state did not is ALSO a transition, because the
@@ -254,7 +254,7 @@ def _staged_plan_executed_transitions(
                 transitions.append((new_path, plan_id, f"corrupt:{staged_corrupt}"))
                 continue
 
-            # THE PATH THE FILE ACTUALLY OCCUPIED AT HEAD (i4c0c3): the rename SOURCE for an `R`,
+            # THE PATH THE FILE ACTUALLY OCCUPIED AT HEAD (43paf-tox43): the rename SOURCE for an `R`,
             # and the unchanged path itself for an `A`/`M`/`C`.
             head_path = old_path or new_path
             head_id, head_mirror_status, head_exists = _meta.resolve_mirror_at(
@@ -433,7 +433,7 @@ def _finalize_evidence_ok(repo_root: Path, plan_id: str, staged_path: str) -> bo
     """True iff a finalize transaction journal proves finalize performed THIS plan->executed transition.
 
     Realizes OQ-01's receipt-consumed predicate against the artifacts finalize leaves at commit time
-    (DECISION 14-dulzpy-D1): a journal for ``plan_id`` whose phase is a finalize-transaction phase and
+    (DECISION 14-58nug-wut16-D1): a journal for ``plan_id`` whose phase is a finalize-transaction phase and
     whose recorded destination path matches the staged executed path. A raw hand-edit has no journal.
     """
     from agent_workflows import ipd_lifecycle as _life
@@ -546,7 +546,7 @@ def _intree_finalize_evidence_ok(
         itself writes. A looser match would let an ordinary work commit that happens to name the plan
         authorize the transition, which is the hand-edit case wearing a different hat.
 
-    The subject STRING is `artifact_core.finalize_commit_subject` (IPD `zexed1` E-02), the same
+    The subject STRING is `artifact_core.finalize_commit_subject` (IPD `15gog-puf24` E-02), the same
     definition the producer composes and the run viewer's discrepancy classifier reads, so this gate
     cannot silently stop recognizing a genuine finalize because the subject changed elsewhere. Imported
     lazily to keep this hook's module import-light (stdlib only at module scope).
@@ -689,7 +689,7 @@ def _migration_marker_accepts(repo_root: Path) -> bool:
 def check(repo_root: Optional[Path] = None) -> Tuple[int, List[str]]:
     """Run the gate. Returns (exit_code, messages). exit 0 = ok/no-op, 1 = refused."""
     # The lifecycle subject grammar the refusal message QUOTES back to the operator, from the one
-    # definition the producer and the matcher share (IPD `zexed1` E-02). Lazy, per this module's
+    # definition the producer and the matcher share (IPD `15gog-puf24` E-02). Lazy, per this module's
     # import-light rule.
     from agent_workflows import artifact_core as _core
 
@@ -697,7 +697,7 @@ def check(repo_root: Optional[Path] = None) -> Tuple[int, List[str]]:
     if _migration_marker_accepts(root):
         return 0, []
 
-    # Empty in a legacy-format repository, which keeps every verdict below byte-identical (6jd6mh).
+    # Empty in a legacy-format repository, which keeps every verdict below byte-identical (28wum-fon85).
     plans_prefix = _plans_prefix_for(root)
     log_ids = _indexed_log_ids(root)
     transitions = _staged_plan_executed_transitions(root, log_ids)
@@ -708,7 +708,7 @@ def check(repo_root: Optional[Path] = None) -> Tuple[int, List[str]]:
         return 0, []  # fast no-op: no plan executed-transition staged
 
     # A merge in progress unlocks the SECOND (in-tree) accepting path, never a blanket exemption.
-    # EMPTY means not-a-merge, in which case behavior is byte-identical to before integpath 29wvmj.
+    # EMPTY means not-a-merge, in which case behavior is byte-identical to before integpath 78yow-woc65.
     incoming_commits = _merge_incoming_commits(root)
 
     refusals: List[str] = []
@@ -754,7 +754,7 @@ def check(repo_root: Optional[Path] = None) -> Tuple[int, List[str]]:
         if incoming_commits:
             # MERGE-CASE refusal (E-04): the refusal is attributed to ABSENT EVIDENCE, never to the
             # presence of a merge, and the remedy neither names `--no-verify` nor tells the operator to
-            # commit, stash, reset, or clean anything (the `z2isfg` wording discipline).
+            # commit, stash, reset, or clean anything (the `38pot-jir54` wording discipline).
             refusals.append(
                 f"{staged_path} ({plan_id}): this merge carries this plan into executed/ ({reason}) "
                 f"but the incoming side ({', '.join(c[:12] for c in incoming_commits)}) has NO "

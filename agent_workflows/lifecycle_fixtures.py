@@ -1,6 +1,6 @@
 """Lifecycle-matrix fixtures: real legacy starting states, driven through the cutover.
 
-awoptimize Order 18 (`0zst62`) E-04.
+awoptimize Order 18 (`96bac-ruy11`) E-04.
 
 A green implementation suite does NOT prove a clean update/rollback (see the IPD Findings).
 This module builds each lifecycle fixture FROM a real legacy starting state in an isolated

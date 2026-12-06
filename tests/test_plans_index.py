@@ -3,8 +3,8 @@
 Stdlib unittest, throwaway dirs. Verifies scan completeness, the recursive scan (sharded plans
 visible), find filters, and check_drift across the three drift classes (missing/invalid Id,
 name-vs-metadata mismatch on a clustered name, dangling plan citation), with no false positive on
-an un-migrated timestamp-stem name, and no finding for a stale or missing INDEX file (plan w819as).
-No INDEX file is written or read: the SQLite metadata cache replaced them (spec 4sd62s 4.5).
+an un-migrated timestamp-stem name, and no finding for a stale or missing INDEX file (plan 40bic-mav34).
+No INDEX file is written or read: the SQLite metadata cache replaced them (spec 45xew-rij49 4.5).
 """
 
 from __future__ import annotations
@@ -223,7 +223,7 @@ class CheckDriftTests(unittest.TestCase):
     def test_missing_index_file_is_not_drift(self):
         """A never-generated manifest is the normal state of a fresh clone or worktree.
 
-        Plan w819as (spec 4sd62s 4.5): the SQLite metadata cache replaced the INDEX files, so an
+        Plan 40bic-mav34 (spec 45xew-rij49 4.5): the SQLite metadata cache replaced the INDEX files, so an
         absent manifest produces no finding and does not fail the gate.
         """
         for name in ("INDEX.json", "INDEX.md"):

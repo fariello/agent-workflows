@@ -1,4 +1,4 @@
-"""Behavioral tests for refusing stale plan path at finalize and downstream gates (1fzist).
+"""Behavioral tests for refusing stale plan path at finalize and downstream gates (72jos-bup93).
 
 Tests outcomes, not code structure (no inspect/ast/regex on production source,
 and no reading from gitignored .aw/records/runs/).
@@ -19,7 +19,7 @@ from tests.record_builder import RecordBuilder
 
 
 class TestFinalizeStalePlanPath(unittest.TestCase):
-    """Behavioral tests covering all five deliverables of IPD 1fzist."""
+    """Behavioral tests covering all five deliverables of IPD 72jos-bup93."""
 
     # -------------------------------------------------------------------------
     # (a) E-02: execute_item_core refuses when finalize re-resolution fails
@@ -44,12 +44,12 @@ class TestFinalizeStalePlanPath(unittest.TestCase):
 
         plan_dir = repo / ".aw/records/plans/pending"
         plan_dir.mkdir(parents=True)
-        plan_path = plan_dir / f"20260930-rfhiu2-01-{id6}-test-plan.ipd.md"
+        plan_path = plan_dir / f"20260930-81guc-gaw89-01-{id6}-test-plan.ipd.md"
         plan_path.write_text(
             RecordBuilder().plan(
                 title="Test Plan",
                 id6=id6,
-                set="rfhiu2",
+                set="81guc-gaw89",
                 status="approved",
                 body="## Goal\nTest.",
                 text_only=True,
@@ -76,7 +76,7 @@ class TestFinalizeStalePlanPath(unittest.TestCase):
 
             item = {
                 "id6": "1fz001",
-                "setid": "rfhiu2",
+                "setid": "81guc-gaw89",
                 "action": "execute",
                 "position": 1,
                 "configured_file": str(plan_path),
@@ -206,7 +206,7 @@ class TestFinalizeStalePlanPath(unittest.TestCase):
 
             item = {
                 "id6": "1fz002",
-                "setid": "rfhiu2",
+                "setid": "81guc-gaw89",
                 "action": "execute",
                 "position": 1,
                 "configured_file": str(plan_path),
@@ -330,7 +330,7 @@ class TestFinalizeStalePlanPath(unittest.TestCase):
             subprocess.run(["git", "init", str(tpath)], check=True, capture_output=True)
             ghost = (
                 tpath
-                / ".aw/records/plans/executed/20260930-rfhiu2-01-ghost1-some-plan.ipd.md"
+                / ".aw/records/plans/executed/20260930-81guc-gaw89-01-ghost1-some-plan.ipd.md"
             )
 
             self.assertFalse(ghost.exists())
@@ -389,7 +389,9 @@ class TestFinalizeStalePlanPath(unittest.TestCase):
             # create executed plan in main
             main_exec_dir = main_repo / ".aw/records/plans/executed"
             main_exec_dir.mkdir(parents=True)
-            main_plan = main_exec_dir / "20260930-rfhiu2-01-tst001-some-plan.ipd.md"
+            main_plan = (
+                main_exec_dir / "20260930-81guc-gaw89-01-tst001-some-plan.ipd.md"
+            )
             main_plan.write_text(
                 RecordBuilder().plan(id6="tst001", text_only=True), encoding="utf-8"
             )
@@ -441,7 +443,7 @@ class TestFinalizeStalePlanPath(unittest.TestCase):
 
             exec_dir = tpath / ".aw/records/plans/executed"
             exec_dir.mkdir(parents=True)
-            exec_plan = exec_dir / "20260930-rfhiu2-01-tst002-lane-plan.ipd.md"
+            exec_plan = exec_dir / "20260930-81guc-gaw89-01-tst002-lane-plan.ipd.md"
             exec_plan.write_text(
                 RecordBuilder().plan(id6="tst002", text_only=True), encoding="utf-8"
             )
@@ -459,7 +461,7 @@ class TestFinalizeStalePlanPath(unittest.TestCase):
             # Control 2: non-normalized spelling contained in repo -> True and rc 0
             non_norm_plan = (
                 tpath
-                / "sub/../.aw/records/plans/executed/20260930-rfhiu2-01-tst002-lane-plan.ipd.md"
+                / "sub/../.aw/records/plans/executed/20260930-81guc-gaw89-01-tst002-lane-plan.ipd.md"
             )
             (tpath / "sub").mkdir(exist_ok=True)
             self.assertTrue(
@@ -474,7 +476,9 @@ class TestFinalizeStalePlanPath(unittest.TestCase):
             # Control 3: pending plan -> False and rc unchanged
             pending_dir = tpath / ".aw/records/plans/pending"
             pending_dir.mkdir(parents=True)
-            pending_plan = pending_dir / "20260930-rfhiu2-01-tst003-pending-plan.ipd.md"
+            pending_plan = (
+                pending_dir / "20260930-81guc-gaw89-01-tst003-pending-plan.ipd.md"
+            )
             pending_plan.write_text(
                 RecordBuilder().plan(id6="tst003", text_only=True), encoding="utf-8"
             )
@@ -498,7 +502,7 @@ class TestFinalizeStalePlanPath(unittest.TestCase):
             subprocess.run(["git", "init", str(tpath)], check=True, capture_output=True)
             nonexistent = (
                 tpath
-                / ".aw/records/plans/pending/20260930-rfhiu2-01-ghost1-nonexistent.ipd.md"
+                / ".aw/records/plans/pending/20260930-81guc-gaw89-01-ghost1-nonexistent.ipd.md"
             )
 
             rc, msg, evidence, findings = ipd_lifecycle.finalize_precheck(
@@ -516,7 +520,7 @@ class TestFinalizeStalePlanPath(unittest.TestCase):
             self.assertEqual(acks, {})
             self.assertEqual(unj, ())
 
-            item = {"id6": "ghost1", "setid": "rfhiu2"}
+            item = {"id6": "ghost1", "setid": "81guc-gaw89"}
             rec = runner_shared.record_item_spec_edits(
                 tpath,
                 nonexistent,

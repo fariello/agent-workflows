@@ -1,6 +1,6 @@
 """Tests for spec production dispatch, verifiers, lifecycle arm, and report-only behavior.
 
-Covers artdispatch aeq7f8 (Order 05, Set artdispatch):
+Covers artdispatch 85niz-xez46 (Order 05, Set artdispatch):
 - E-08: Production-outcome cases for 5.5 and 5.5b on both hosts (oc and agy).
 - E-09: Lifecycle arm (no suite check, no finalize against spec, no backlog close),
         review-style integration, quarantine on failure, and report-only (5.5a).
@@ -1807,7 +1807,7 @@ class TestActionPlanEnforcementE07(unittest.TestCase):
 
 
 class TestSpecProductionDeferredAndTracePrompt(unittest.TestCase):
-    """Behavioral tests for qualified citation prompt and spec-plan-trace-deferred event (89xjll R-5, R-6, R-7 / AC-9)."""
+    """Behavioral tests for qualified citation prompt and spec-plan-trace-deferred event (72wad-nit19 R-5, R-6, R-7 / AC-9)."""
 
     def test_approved_spec_production_prompt_qualified_citation(self):
         """build_spec_production_prompt for approved post-cutover spec includes item 8 with qualified citation instruction and uncited IDs."""
@@ -1841,7 +1841,7 @@ class TestSpecProductionDeferredAndTracePrompt(unittest.TestCase):
             )
             self.assertIn("AC-1", prompt)
             self.assertIn("R-1", prompt)
-            self.assertIn("per spec 89xjll 6.2b.", prompt)
+            self.assertIn("per spec 72wad-nit19 6.2b.", prompt)
             self.assertIn("spcdef R-2", prompt)
 
     def test_spec_production_with_deferred_ids_emits_partial_pass_event_both_hosts(

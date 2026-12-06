@@ -1,4 +1,4 @@
-"""Behavioral tests for the statusline renderer and refresh class (IPD 6tjq2j).
+"""Behavioral tests for the statusline renderer and refresh class (IPD 50web-vuy80).
 
 Covers the box renderer invariants, hostile inputs, scalar/label formatters,
 activity/action logic, and the Statusline lifecycle without pinning layout bytes.
@@ -21,7 +21,7 @@ from agent_workflows import term as _T
 
 
 def generate_pairwise_covering_array(domains: list[list[Any]]) -> list[list[Any]]:
-    """Deterministic in-repo pairwise covering array generator (plan mat9bt E-02).
+    """Deterministic in-repo pairwise covering array generator (plan 16keq-fex94 E-02).
 
     Takes a list of domains and returns rows covering every value of every dimension
     and every value-pair across every dimension pair.
@@ -102,7 +102,7 @@ _STATUSLINE_SWEPT_SETIDS = [
     "statuscov",
     "very-long-setid-alpha-beta",
 ]  # 3: absent, present, long
-_STATUSLINE_SWEPT_ID6S = ["", "6tjq2j"]  # 2: absent, present
+_STATUSLINE_SWEPT_ID6S = ["", "50web-vuy80"]  # 2: absent, present
 _STATUSLINE_SWEPT_ACTIONS = [
     "execute",
     "customact",
@@ -312,7 +312,7 @@ class TestStatuslineBoxInvariants:
     """E-01: Box renderer invariants across swept inputs."""
 
     def test_covering_array_generator_contract(self) -> None:
-        """Assert the pairwise generator contract (plan mat9bt E-03).
+        """Assert the pairwise generator contract (plan 16keq-fex94 E-03).
         - Every value of every dimension appears in at least one row.
         - Every cross-dimension value-pair appears in at least one row.
         - Regenerating yields identical rows (determinism).
@@ -345,7 +345,7 @@ class TestStatuslineBoxInvariants:
                 ), f"Dimension pair ({d1}, {d2}) missing {expected_pair_count - len(seen_pairs)} pairs"
 
     def test_box_renderer_invariants_across_swept_inputs(self) -> None:
-        """Assert four properties across the swept input space using pairwise covering array (plan mat9bt E-04):
+        """Assert four properties across the swept input space using pairwise covering array (plan 16keq-fex94 E-04):
         (a) exactly 4 lines returned, joined into 4 newline-delimited lines;
         (b) every line has the SAME visible width (single distinct visible width);
         (c) _strip_ansi(styled) == plain line for line (0 mismatches);
@@ -379,7 +379,7 @@ class TestStatuslineBoxInvariants:
     @pytest.mark.slow
     @pytest.mark.timeout(300)
     def test_box_renderer_invariants_exhaustive_sweep(self) -> None:
-        """Exhaustive 7,776-combination cartesian sweep preserved in slow suite (plan mat9bt E-05).
+        """Exhaustive 7,776-combination cartesian sweep preserved in slow suite (plan 16keq-fex94 E-05).
 
         Budget rationale: 300s timeout provides >3x headroom over the measured in-suite
         contended duration of ~68.16s (and ~31.2s serial) under parallel -n auto execution.
@@ -466,7 +466,7 @@ class TestStatuslineHostileInputs:
             "current_idx": 1,
             "total_items": 5,
             "setid": "hostile",
-            "id6": "6tjq2j",
+            "id6": "50web-vuy80",
             "tracker": None,
             "pal": rs.Palette(False),
             "stall_remaining": 60.0,
@@ -495,7 +495,7 @@ class TestStatuslineHostileInputs:
             current_idx=1,
             total_items=5,
             setid="a\u200bb",
-            id6="6tjq2j",
+            id6="50web-vuy80",
             pal=rs.Palette(False),
         )
         assert len(lines) == 5
@@ -510,7 +510,7 @@ class TestStatuslineHostileInputs:
             current_idx=1,
             total_items=5,
             setid="line1\nline2",
-            id6="6tjq2j",
+            id6="50web-vuy80",
             pal=rs.Palette(False),
         )
         assert len(lines) == 5
@@ -943,8 +943,8 @@ class TestStatuslineClass:
 
         stream = FakeTTY()
         item: dict[str, Any] = {
-            "id6": "vo0y6q",
-            "setid": "vo0y6q",
+            "id6": "76wuk-xij49",
+            "setid": "76wuk-xij49",
             "action": "plan",
             "kind": "backlog",
             "status": "running",
@@ -955,8 +955,8 @@ class TestStatuslineClass:
             interval=0.02,
             current_idx=1,
             total_items=2,
-            setid="vo0y6q",
-            id6="vo0y6q",
+            setid="76wuk-xij49",
+            id6="76wuk-xij49",
             action="plan",
             artifact_kind="backlog",
             item=item,
@@ -969,8 +969,8 @@ class TestStatuslineClass:
                 interval=0.02,
                 current_idx=1,
                 total_items=2,
-                setid="vo0y6q",
-                id6="vo0y6q",
+                setid="76wuk-xij49",
+                id6="76wuk-xij49",
                 watchdog=FakeWatchdog(),
                 action="plan",
                 artifact_kind="backlog",
@@ -1012,8 +1012,8 @@ class TestStatuslineClass:
             interval=0.02,
             current_idx=1,
             total_items=1,
-            setid="vo0y6q",
-            id6="vo0y6q",
+            setid="76wuk-xij49",
+            id6="76wuk-xij49",
             redirect_stdio=True,
         )
         sys.stdout = stream
@@ -1028,7 +1028,7 @@ class TestStatuslineClass:
                 idx_warn = out_after.rfind("[BACKLOG-CROSS-TREE] Warning:")
                 assert idx_warn != -1
                 # Boxed statusline is immediately redrawn after the warning.
-                assert "vo0y6q" in out_after[idx_warn:]
+                assert "76wuk-xij49" in out_after[idx_warn:]
         finally:
             assert sys.stdout is stream
             assert sys.stderr is stream
@@ -1121,7 +1121,7 @@ class TestUnifiedStatuslineLayout:
             current_idx=1,
             total_items=1,
             setid="cleantgt",
-            id6="3m8aix",
+            id6="63dij-pay47",
             runner="opencode",
             model="uri/its_direct/pt3-claude-opus-5.5-1m-us",
             pal=rs.Palette(True),
@@ -1147,7 +1147,7 @@ class TestUnifiedStatuslineLayout:
             current_idx=1,
             total_items=1,
             setid="cleantgt",
-            id6="3m8aix",
+            id6="63dij-pay47",
             runner="opencode",
             model=long_model,
             run_id="run-20261121T194011Z-882104",
@@ -1175,7 +1175,7 @@ class TestUnifiedStatuslineLayout:
             current_idx=1,
             total_items=1,
             setid="wtisoland",
-            id6="6knsrx",
+            id6="49jab-din22",
             tracker=tracker,
             pal=rs.Palette(False),
             stall_remaining=591.0,
@@ -1213,7 +1213,7 @@ class TestUnifiedStatuslineLayout:
             current_idx=1,
             total_items=1,
             setid="wtisoland",
-            id6="6knsrx",
+            id6="49jab-din22",
             tracker=tracker,
             pal=rs.Palette(False),
             stall_remaining=591.0,
@@ -1314,8 +1314,8 @@ class TestCwdBadgeAndOptionARunId:
             last_act_ts=1700000000.0 - 10.0,
             current_idx=8,
             total_items=8,
-            setid="iosmvn",
-            id6="cntxsm",
+            setid="27heh-mit31",
+            id6="91fig-cok22",
             cwd="~/repo/agent-workflows",
             pal=pal,
             use_unicode=True,
@@ -1343,8 +1343,8 @@ class TestCwdBadgeAndOptionARunId:
             last_act_ts=1700000000.0 - 10.0,
             current_idx=8,
             total_items=8,
-            setid="iosmvn",
-            id6="cntxsm",
+            setid="27heh-mit31",
+            id6="91fig-cok22",
             cwd=deep_cwd,
             pal=pal,
             use_unicode=True,
@@ -1369,8 +1369,8 @@ class TestCwdBadgeAndOptionARunId:
             last_act_ts=1700000000.0 - 10.0,
             current_idx=6,
             total_items=8,
-            setid="iosmvn",
-            id6="cntxsm",
+            setid="27heh-mit31",
+            id6="91fig-cok22",
             run_id=run_id,
             items_passed=6,
             items_failed=2,
@@ -1407,8 +1407,8 @@ class TestCwdBadgeAndOptionARunId:
                     last_act_ts=1700000000.0 - 1.0,
                     current_idx=1,
                     total_items=2,
-                    setid="iosmvn",
-                    id6="cntxsm",
+                    setid="27heh-mit31",
+                    id6="91fig-cok22",
                     run_id=run_id,
                     pal=pal,
                     use_unicode=use_unicode,
@@ -1430,8 +1430,8 @@ class TestCwdBadgeAndOptionARunId:
             last_act_ts=1700000000.0 - 10.0,
             current_idx=1,
             total_items=2,
-            setid="iosmvn",
-            id6="cntxsm",
+            setid="27heh-mit31",
+            id6="91fig-cok22",
             pal=pal,
             use_unicode=True,
         )
@@ -1457,7 +1457,7 @@ class TestCwdBadgeAndOptionARunId:
             run_start_mono=mono - 3725.0,
             watchdog=_FakeWatchdog(),
             setid="metastore",
-            id6="3466h8",
+            id6="33jud-pub66",
             current_idx=3,
             total_items=209,
         )

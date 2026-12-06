@@ -1,4 +1,4 @@
-"""Tests for attempt host model observation (attmodel ov2c9n E-05).
+"""Tests for attempt host model observation (attmodel 79kuh-peq78 E-05).
 
 Pins the producer behaviorally by driving execute_item_core and observe_host_model
 over real execution shapes and asserting on observable attempt records and outcomes.
@@ -169,7 +169,7 @@ def _drive_execute_turn_with_observer(
 
 
 class TestAttemptHostModelObservation(unittest.TestCase):
-    """Behavioral tests for per-attempt host model observation (attmodel ov2c9n E-05)."""
+    """Behavioral tests for per-attempt host model observation (attmodel 79kuh-peq78 E-05)."""
 
     def test_case_a_successful_read_records_all_four_keys(self) -> None:
         """Case (a): A successful read records all four host_model* keys."""

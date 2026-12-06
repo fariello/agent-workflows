@@ -1,4 +1,4 @@
-"""Tests for aw check severity tally in rules evidence row (IPD tzjtg4).
+"""Tests for aw check severity tally in rules evidence row (IPD 76sax-xum72).
 
 Verifies that aw check tallies findings by their enriched/registered severity
 (errors, warnings, info) rather than rule-name prefixes, resolving the
@@ -160,7 +160,7 @@ class CheckSeverityTallyTests(unittest.TestCase):
             self.assertEqual(data_mixed["status"], "findings")
 
     def test_unmigrated_schema1_repo_check_json_refuses_cleanly(self):
-        """Regression (876ozw): schema-1 repo check --json exits 2 with valid JSON and no PosixPath TypeError."""
+        """Regression (98vub-ris91): schema-1 repo check --json exits 2 with valid JSON and no PosixPath TypeError."""
         with tempfile.TemporaryDirectory() as td:
             repo = init_repo(Path(td))
             chain.write_metadata_schema(repo, 1)

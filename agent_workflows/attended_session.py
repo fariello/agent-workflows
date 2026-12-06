@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Open an INTERACTIVE agent session for a plan that needs a human present (`- Attended: required`).
 
-WHY THIS EXISTS (backlog `rfofos`, maintainer ruling 2026-10-18). A plan that asks the maintainer
+WHY THIS EXISTS (backlog `70xod-wod58`, maintainer ruling 2026-10-18). A plan that asks the maintainer
 live questions cannot run in a headless runner turn, so the runners held it ``not-run`` and told the
 maintainer to run ``aw work begin <id6>``, which only allocated a worktree. Running the plan then
 took four more manual steps: cd into the worktree, start an agent, and tell it to execute the plan.
 Every host this toolkit drives can open an interactive session with the first prompt already given,
 so this module does that, for both ``aw work begin`` and the runners when they are at a terminal.
 
-THIS IS AN INTERIM ROUTE, AND IT IS RECORDED AS ONE (DECISIONS D176). Plan Set ``qchan`` (``wpv9r7``,
-spec ``6kwd2e``) is building a channel through which a HEADLESS runner turn can ask the maintainer a
+THIS IS AN INTERIM ROUTE, AND IT IS RECORDED AS ONE (DECISIONS D176). Plan Set ``qchan`` (``26sek-zah36``,
+spec ``21bis-mex58``) is building a channel through which a HEADLESS runner turn can ask the maintainer a
 question and take the answer while the run continues. Once that lands, an attended plan should be
 able to run as an ordinary runner turn, and this hand-off to an interactive session becomes the
 fallback rather than the only way. Design work on either should read D176.

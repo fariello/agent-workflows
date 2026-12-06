@@ -3,7 +3,7 @@
 Fences the durability and provenance behaviors restored after being trimmed in 19313eed:
 - Prior inline history preservation through backlog transitions (E-03(d))
 - Prior inline history preservation through specs note (E-03(e))
-- Spec 20260818-68ifnu-02 AC1 pin, amended by spec 4sd62s AC-31: no sidecar write + inline prepend preservation (E-03(g))
+- Spec 20260818-62gab-muh89-02 AC1 pin, amended by spec 45xew-rij49 AC-31: no sidecar write + inline prepend preservation (E-03(g))
 """
 
 from __future__ import annotations
@@ -175,6 +175,6 @@ class HistoryProvenanceRoutingTests(unittest.TestCase):
         self.assertEqual(after[-1].get("message"), "finished")
         self.assertEqual(after[:-1], before)
 
-        # The sidecar writer is retired (spec 4sd62s 5.2 step 2, AC-31): no line, no file.
+        # The sidecar writer is retired (spec 45xew-rij49 5.2 step 2, AC-31): no line, no file.
         self.assertEqual(record_history.read_for(self.root, "aaa111"), [])
         self.assertFalse(record_history.history_path(self.root).exists())

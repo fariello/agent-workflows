@@ -1,6 +1,6 @@
 """Run-ledger + evidence-contract schemas: the typed record vocabulary for durable execution facts.
 
-awoptimize Order 02 (`viuzu4`) E-01. Defines versioned, typed schemas for every state-changing record
+awoptimize Order 02 (`21cut-bix47`) E-01. Defines versioned, typed schemas for every state-changing record
 in a workflow run, so what was REQUIRED, ATTEMPTED, OBSERVED, and independently VERIFIED are separate
 durable facts rather than a model's prose. This is the type layer; the append-only store (Order 03),
 evidence capture + validators + completion predicates (Order 04) build on it, and requirement freezing
@@ -34,11 +34,11 @@ import re
 from typing import Any, Dict, FrozenSet, List, Mapping, NamedTuple, Tuple
 
 # The CURRENT ledger schema version emitted for new ledgers. Bumped 1 -> 2 by execset Order 02
-# (3m4e54) to add the Set-coordination event kinds (question/decision/skip/lane/checkpoint) and the
+# (76gub-rov81) to add the Set-coordination event kinds (question/decision/skip/lane/checkpoint) and the
 # `investigator` role WITHOUT breaking existing v1 ledgers.
 LEDGER_SCHEMA_VERSION = 2
 
-# Version-compatibility rule (net-new per 3m4e54 E-01): a ledger record is ACCEPTED when its
+# Version-compatibility rule (net-new per 76gub-rov81 E-01): a ledger record is ACCEPTED when its
 # schema_version is any of the supported versions. A v1 ledger still validates (backward compatible);
 # a v2 ledger additionally admits the new coordination kinds below. The new kinds require v2 (a v1
 # record carrying a v2-only kind is rejected), so an old reader that only knows v1 never sees a kind
@@ -50,7 +50,7 @@ SUPPORTED_SCHEMA_VERSIONS: FrozenSet[int] = frozenset((1, 2))
 
 # Actor ROLES. The role that authored a record; used by E-05/E-06 to enforce that an executor cannot
 # author a verifier decision (identity-collision refusal) and that only a coordinator holds terminal
-# authority. `investigator` (added by 3m4e54 E-01, reconciling the prior divergence where
+# authority. `investigator` (added by 76gub-rov81 E-01, reconciling the prior divergence where
 # verify_roles.ROLE_INVESTIGATOR existed but this ledger omitted it) is a READ-ONLY diagnostic role.
 ROLES: FrozenSet[str] = frozenset(
     (
@@ -82,7 +82,7 @@ RECORD_KINDS_V1: FrozenSet[str] = frozenset(
     )
 )
 
-# The v2-only Set-coordination kinds (3m4e54 E-01). Each makes a decision, skip, lane, or checkpoint
+# The v2-only Set-coordination kinds (76gub-rov81 E-01). Each makes a decision, skip, lane, or checkpoint
 # attributable and hash-chained. A record carrying one of these MUST declare schema_version 2.
 RECORD_KINDS_V2_ONLY: FrozenSet[str] = frozenset(
     (
@@ -219,7 +219,7 @@ _KIND_FIELDS: Dict[str, Tuple[Tuple[str, type], ...]] = {
     "retry": (("retries_step", str), ("failure_class", str), ("idempotency_key", str)),
     "human_approval": (("gate", str), ("approver", str)),
     "terminal_transaction": (("terminal_status", str), ("moved_to", str)),
-    # ---- v2 Set-coordination kinds (3m4e54 E-01) ----
+    # ---- v2 Set-coordination kinds (76gub-rov81 E-01) ----
     # A question the coordinator raised at runtime (never appended to the approved IPD's authoring
     # Open Questions). `question_id` is a stable per-run D<number>/Q<number>-style handle.
     "question_raised": (
@@ -432,7 +432,7 @@ def validate_record(rec: Any) -> ValidationResult:
                 )
             )
 
-    # ---- v2 Set-coordination value + authority rules (3m4e54 E-01) ----
+    # ---- v2 Set-coordination value + authority rules (76gub-rov81 E-01) ----
     if (
         kind == "question_disposition"
         and rec.get("disposition") not in QUESTION_DISPOSITIONS

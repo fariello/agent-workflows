@@ -1,7 +1,7 @@
 """Regression guard asserting ASCII-mode purity, visible width parity, and boundary preservation.
 
-Spec uonrjg Section 9.4 contract: guaranteed single-byte alignment in ASCII mode.
-Validates IPD mzrr7x (E-01 through E-05).
+Spec 40guz-bip54 Section 9.4 contract: guaranteed single-byte alignment in ASCII mode.
+Validates IPD 82boy-hif29 (E-01 through E-05).
 """
 
 from __future__ import annotations
@@ -47,7 +47,7 @@ class TestStatuslineAsciiModePurity:
                     current_idx=cur,
                     total_items=tot,
                     setid="statuscov",
-                    id6="mzrr7x",
+                    id6="82boy-hif29",
                     pal=pal,
                     use_unicode=False,
                 )
@@ -97,7 +97,7 @@ class TestStatuslineAsciiModePurity:
                     current_idx=cur,
                     total_items=tot,
                     setid="statuscov",
-                    id6="mzrr7x",
+                    id6="82boy-hif29",
                     run_start_mono=time.monotonic(),
                 )
                 box = sl.render_line()
@@ -134,7 +134,7 @@ class TestStatuslineAsciiModePurity:
             current_idx=3,
             total_items=10,
             setid="statuscov",
-            id6="mzrr7x",
+            id6="82boy-hif29",
             use_unicode=False,
         )
         box = sl.render_line()

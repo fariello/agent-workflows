@@ -1,6 +1,6 @@
 """Bounded just-in-time step-packet rendering and structured outcome envelopes.
 
-awoptimize Order 06 (`ptsfjn`) E-01, E-02.
+awoptimize Order 06 (`73yut-sik64`) E-01, E-02.
 
 Releases only bounded, just-in-time work for the currently released step and accepts
 only structured, evidence-linked outcome envelopes, preventing attention degradation,

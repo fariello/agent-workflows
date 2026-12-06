@@ -1,4 +1,4 @@
-"""Tests for aw find CLI commands and research status filtering (IPD 5e3nj2 E-10)."""
+"""Tests for aw find CLI commands and research status filtering (IPD 62pin-xan53 E-10)."""
 
 from __future__ import annotations
 
@@ -100,7 +100,7 @@ class CliFindResearchStatusTests(unittest.TestCase):
 
 
 class CliFindExitMatrixTests(unittest.TestCase):
-    """Unified exit matrix tests for aw find across all surfaces and token classes (zyj8io E-01..E-06)."""
+    """Unified exit matrix tests for aw find across all surfaces and token classes (35xon-haf92 E-01..E-06)."""
 
     def setUp(self):
         self.temp_dir = tempfile.mkdtemp(prefix="aw_test_find_matrix_")
@@ -207,7 +207,7 @@ class CliFindExitMatrixTests(unittest.TestCase):
 
 
 class CliFindVocabularyAndMatchFactsTests(unittest.TestCase):
-    """Tests for find_selector_vocabulary and find_selector_match_facts (zyj8io E-02, E-03)."""
+    """Tests for find_selector_vocabulary and find_selector_match_facts (35xon-haf92 E-02, E-03)."""
 
     def setUp(self):
         self.temp_dir = tempfile.mkdtemp(prefix="aw_test_find_vocab_")
@@ -284,7 +284,7 @@ class CliFindVocabularyAndMatchFactsTests(unittest.TestCase):
 
 
 class CliFindRefusalSurfacesTests(unittest.TestCase):
-    """Tests for machine, human, and --paths refusal surfaces (zyj8io E-04, E-05, E-06)."""
+    """Tests for machine, human, and --paths refusal surfaces (35xon-haf92 E-04, E-05, E-06)."""
 
     def setUp(self):
         self.temp_dir = tempfile.mkdtemp(prefix="aw_test_find_surfaces_")
@@ -409,7 +409,7 @@ class CliFindRefusalSurfacesTests(unittest.TestCase):
 
 @pytest.mark.core
 class FindNormalizedSelectorsTests(unittest.TestCase):
-    """Covers mnlaoa E-06 / V-06: normalized selector flags on aw find, --paths, and -p priority."""
+    """Covers 13nor-yaz62 E-06 / V-06: normalized selector flags on aw find, --paths, and -p priority."""
 
     def setUp(self) -> None:
         self.temp_dir = tempfile.mkdtemp(prefix="aw_test_find_sel_")

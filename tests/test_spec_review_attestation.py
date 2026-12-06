@@ -1,4 +1,4 @@
-"""Spec review and the attested `to-review -> reviewed` transition (revsweep-04, `5slbpi`).
+"""Spec review and the attested `to-review -> reviewed` transition (revsweep-04, `27xuw-yag50`).
 
 Covers, in the order the plan's E-items ship them:
 
@@ -1419,7 +1419,7 @@ class VerdictSourcingTests(unittest.TestCase):
         (
             "- 2026-09-06 reviewed (aw specs): status set to reviewed",
             False,
-            "a bare setter line is not a review, ycg597",
+            "a bare setter line is not a review, 96jam-ziv99",
         ),
         (
             "- 2026-09-06 to-review (aw specs): status set to to-review",
@@ -1648,7 +1648,7 @@ class TypeScopedSweepTests(unittest.TestCase):
     Two tables replace nine tests. The first is a STATUS grid whose expectation is taken from the
     shared policy table at runtime rather than hardcoded, so the sweep and the dispatch table are
     asserted to agree BY CONSTRUCTION (R-16); it also asserts, on every row, that the DEFAULT sweep
-    stays IPD-only with a spec present, which is spec `25kzda` 2.4a property 1 and the silent-widening
+    stays IPD-only with a spec present, which is spec `76hik-sih74` 2.4a property 1 and the silent-widening
     failure mode. The second is a TYPE grid, since type scoping is the other axis.
     """
 

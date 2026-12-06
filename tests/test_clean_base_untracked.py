@@ -1,4 +1,4 @@
-"""Behavioral tests asserting evaluate_clean_base ignores untracked files on both hosts (IPD og11nj).
+"""Behavioral tests asserting evaluate_clean_base ignores untracked files on both hosts (IPD 14tuf-bab22).
 
 Re-establishes behavioral coverage proving that untracked files in the target checkout
 leave the clean-base guard clean (no refusal, no dirty path) on both hosts (oc_runipd, agy_runipd)

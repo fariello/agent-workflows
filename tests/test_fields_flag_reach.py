@@ -2,7 +2,7 @@
 
 """Tests for --fields flag reach, acceptance, end-to-end projection, and abbreviation contract.
 
-IPD 75ic2f: Wire --fields onto the shared output-mode parents so every agent-mode command
+IPD 86nop-cug35: Wire --fields onto the shared output-mode parents so every agent-mode command
 accepts the documented projection flag.
 """
 
@@ -87,8 +87,8 @@ class FieldsFlagReachTests(unittest.TestCase):
         NOTE: This asserts on parse_args ONLY and deliberately NOT on command output/stdout.
         As measured in F-08, aw find's agent branch prints bare repository paths and returns
         before building any CommandResult record. Asserting a projected record here would
-        pin behavior that IPD 75ic2f does not deliver and which is tracked in backlog item
-        wdazvp.
+        pin behavior that IPD 86nop-cug35 does not deliver and which is tracked in backlog item
+        14pow-jix68.
         """
         parser = cli._build_parser()
         args = parser.parse_args(["find", "plans", "--agent", "--fields", "findings"])
@@ -233,12 +233,12 @@ class FieldsFlagReachTests(unittest.TestCase):
     def test_abbreviation_disabled_contract(self) -> None:
         """Observable outcome: full options parse, but abbreviations are refused with exit 2.
 
-        IPD 75ic2f E-03 disables prefix abbreviation (allow_abbrev=False) on _AwArgumentParser
+        IPD 86nop-cug35 E-03 disables prefix abbreviation (allow_abbrev=False) on _AwArgumentParser
         so that adding a flag to a shared parent cannot silently alter the resolution or
         availability of existing options.
 
         Sampled leaves (at minimum check --force, check-local-leaks --fix, ipd set --from-backlog,
-        runs list --failed). check-local-leaks --fi is singled out explicitly: prior to IPD 75ic2f,
+        runs list --failed). check-local-leaks --fi is singled out explicitly: prior to IPD 86nop-cug35,
         --fi was an unambiguous prefix for --fix (the flag that rewrites files). Turning off
         abbreviation ensures it is explicitly rejected as unrecognized rather than silently resolved
         or conditionally ambiguous.
@@ -253,9 +253,9 @@ class FieldsFlagReachTests(unittest.TestCase):
         self.assertTrue(getattr(args_leak, "fix", False))
 
         args_ipd = parser.parse_args(
-            ["ipd", "set", "dummy", "--from-backlog", "rcjorx"]
+            ["ipd", "set", "dummy", "--from-backlog", "82rir-rox21"]
         )
-        self.assertEqual(getattr(args_ipd, "from_backlog", None), "rcjorx")
+        self.assertEqual(getattr(args_ipd, "from_backlog", None), "82rir-rox21")
 
         args_runs = parser.parse_args(["runs", "list", "--failed"])
         self.assertTrue(getattr(args_runs, "failed", False))
@@ -264,7 +264,7 @@ class FieldsFlagReachTests(unittest.TestCase):
         sampled_abbrev = [
             (["check", "--f"], "--f"),
             (["check-local-leaks", "--fi"], "--fi"),
-            (["ipd", "set", "dummy", "--from-b", "rcjorx"], "--from-b"),
+            (["ipd", "set", "dummy", "--from-b", "82rir-rox21"], "--from-b"),
             (["runs", "list", "--fail"], "--fail"),
         ]
         for cmd, abbrev in sampled_abbrev:

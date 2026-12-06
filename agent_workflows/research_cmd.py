@@ -49,7 +49,7 @@ def generate_id6(existing: set, _rng=None) -> str:
     KEPT as the module's published seam (it is re-exported and called by tests), but it is NOT a
     second source of truth: it forwards to the pure core generator and nothing else. The
     repository-wide collision set is supplied by :func:`_mint_research_id6` below, which is what the
-    two real mint sites call (IPD sk7ggr E-01).
+    two real mint sites call (IPD 33tem-rom28 E-01).
     """
 
     return _core.generate_id6(existing, _rng)
@@ -91,7 +91,7 @@ def build_frontmatter(
 ) -> str:
     """Render a full spec-5.8 frontmatter block (the 11 required fields, canonical order).
 
-    xprio Order 6vgd0k: an OPTIONAL `priority:` line is appended ONLY when a non-empty `priority`
+    xprio Order 60yij-guw98: an OPTIONAL `priority:` line is appended ONLY when a non-empty `priority`
     is given (the shared low/medium/high vocab). Omitted priority emits NO line, so a doc created
     without it stays contract-clean (priority is recognized-but-optional, not a required field)."""
 
@@ -170,7 +170,7 @@ def _refuse_unsafe_descriptive(
 ) -> Optional[str]:
     """Judge one descriptive value against Section 8.8 output-safety.
 
-    Delegates to attention_contract.refuse_unsafe_descriptive (IPD 685iq8).
+    Delegates to attention_contract.refuse_unsafe_descriptive (IPD 16san-yuc91).
     Preserves module-private name for existing call sites and shipped tests.
     """
     from agent_workflows import attention_contract as _A
@@ -181,7 +181,7 @@ def _refuse_unsafe_descriptive(
 def _refuse_unsafe_date(verb: str, value: Optional[str]) -> Optional[str]:
     """Judge one candidate date string against research's date grammar and calendar validity.
 
-    E-01 (IPD iumgvk): Derived from research's own date grammar slot (_CORE_RE).
+    E-01 (IPD 92bag-joj93): Derived from research's own date grammar slot (_CORE_RE).
     The regex check (\\A[0-9]{8}\\Z) is an ASCII format check, not a calendar check;
     the regex alone admits unreachable calendar dates such as 99999999 and 20261332.
     Per OQ-01, validate format first (ASCII-only [0-9]{8}, refusing fullwidth digits like
@@ -225,7 +225,7 @@ def plan_new(
         return None, kind_res.message
     kind = kind_res.value or kind
 
-    # xprio 6vgd0k: an optional --priority must be in the shared vocab when given (reuse, no fork).
+    # xprio 60yij-guw98: an optional --priority must be in the shared vocab when given (reuse, no fork).
     if priority is not None:
         from agent_workflows import backlog
 
@@ -262,7 +262,7 @@ def plan_new(
     if not slug_k:
         return None, "a --slug or --summary is required to derive the name"
 
-    # E-02 (IPD iumgvk): Validate --date format and calendar validity before minting an artifact ID.
+    # E-02 (IPD 92bag-joj93): Validate --date format and calendar validity before minting an artifact ID.
     date_err = _refuse_unsafe_date("aw research new", date_str)
     if date_err:
         return None, date_err
@@ -424,7 +424,7 @@ def plan_new_comparison(
             if t_err:
                 return None, t_err
 
-    # E-02 (IPD iumgvk): Validate --date format and calendar validity before minting an artifact ID.
+    # E-02 (IPD 92bag-joj93): Validate --date format and calendar validity before minting an artifact ID.
     date_err = _refuse_unsafe_date("aw research new-comparison", date_str)
     if date_err:
         return None, date_err
@@ -751,7 +751,7 @@ def _emit_and_write(
 
     ctx = select_output(args) if args else None
 
-    # E-03 (IPD iumgvk): Destination-containment assertion (defense-in-depth).
+    # E-03 (IPD 92bag-joj93): Destination-containment assertion (defense-in-depth).
     # Placed above the no-clobber loop so BOTH the preview arm and the apply arm refuse.
     # Uses Path.relative_to with ValueError as the escape signal (same idiom as
     # check_engine.resolve_evidence_artifact and specs.run_new).
@@ -858,7 +858,7 @@ def _emit_and_write(
 
 
 # --------------------------------------------------------------------------------------
-# In-place frontmatter field updater + set-outcome (IPD xjrdjp E-01)
+# In-place frontmatter field updater + set-outcome (IPD 14saq-zuf57 E-01)
 # --------------------------------------------------------------------------------------
 
 
@@ -1113,7 +1113,7 @@ def plan_set_priority(
 
 def run_set_priority(args: argparse.Namespace) -> int:
     """`aw research set-priority <id6> --to <low|medium|high|-> ` (preview/--apply); mirrors
-    set-outcome's shape (xprio 6vgd0k)."""
+    set-outcome's shape (xprio 60yij-guw98)."""
 
     root = _research_root(args)
     id6 = (getattr(args, "id", "") or "").strip()
@@ -1155,7 +1155,7 @@ def run_set_priority(args: argparse.Namespace) -> int:
 def _setid_length_guard(
     args: argparse.Namespace, setid, *, verb: str = "aw research new"
 ):
-    """Return ``(error, warning)`` from the ONE shared authoring setid validator (spec ``2aqq1c`` R2).
+    """Return ``(error, warning)`` from the ONE shared authoring setid validator (spec ``76yeh-wib20`` R2).
 
     Delegates to :func:`config.validate_setid_for_authoring` (enforcing mnemonic syntax, no
     artifact ID collision, and length policy) without duplicating rules here.

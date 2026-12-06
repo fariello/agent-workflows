@@ -1,6 +1,6 @@
 """The SINGLE shared plan-readiness predicate the runners' auto-approve gate consumes.
 
-Set fullauto, Order 01 (plan 97df1z). This module exists for two reasons, and the second one is the
+Set fullauto, Order 01 (plan 62haf-ser76). This module exists for two reasons, and the second one is the
 bug the plan was written to fix.
 
 1. DE-DUPLICATION. ``is_plan_review_approved`` and its history helper lived TWICE, once in
@@ -32,7 +32,7 @@ DECISION ORDER (field first, prose only as a bounded fallback):
 - ``- Readiness: go`` or ``go-pending-approval`` -> approvable, BUT ONLY IF the plan's own
   ``## Workflow history`` contains a REVIEW RECORD that could have produced it
   (:func:`history_has_review_record`). ``no-go`` -> refused. A valid field with NO review behind it
-  is refused too: it asserts a clearance that never happened (rdattest ``8v5pwa``; see
+  is refused too: it asserts a clearance that never happened (rdattest ``92muw-hih25``; see
   :func:`is_plan_review_approved` for the measured forgery). The field still decides WHAT the answer
   is when it is attested, so prose is never consulted to overrule an attested field.
 - Field ABSENT -> fall back to the CORRECTED newest history record, requiring review provenance
@@ -53,7 +53,7 @@ read ``Status:``. Gating on ``Status: reviewed`` stays with the caller, so this 
 what ``--full-auto`` is allowed to approve.
 
 --------------------------------------------------------------------------------------------------
-Set apprvguard, Order 01 (plan d7bnhc) EXTENDED this module with the APPROVAL gate, which is a
+Set apprvguard, Order 01 (plan 90cig-mux28) EXTENDED this module with the APPROVAL gate, which is a
 DIFFERENT question from the auto-approve gate above, asked by a different caller for a different
 reason. Keep the two straight, because they deliberately disagree:
 
@@ -67,7 +67,7 @@ reason. Keep the two straight, because they deliberately disagree:
 The vocabulary itself now lives in ONE place, :data:`VERDICTS` and :data:`READINESS_TOKENS`, with
 :func:`history_verdict_approves` rebuilt on top of it. It used to be three separate private regexes;
 two independent encodings of one vocabulary is how two gates end up giving two answers about the
-same plan, so they were replaced rather than added to (d7bnhc D1).
+same plan, so they were replaced rather than added to (90cig-mux28 D1).
 """
 
 from __future__ import annotations
@@ -112,7 +112,7 @@ __all__ = [
 ]
 
 # ------------------------------------------------------------------------------------------------
-# The ONE encoding of `/plan-review`'s two closed vocabularies (apprvguard d7bnhc E-02).
+# The ONE encoding of `/plan-review`'s two closed vocabularies (apprvguard 90cig-mux28 E-02).
 # ------------------------------------------------------------------------------------------------
 # Polarity labels. Deliberately three, not a bool: `REVIEWED - OPEN QUESTIONS` is neither a clearance
 # nor a rejection, and collapsing it either way loses the distinction both gates need.
@@ -130,7 +130,7 @@ VERDICTS: Dict[str, str] = {
 }
 
 # The READINESS vocabulary, which the same workflow section defines as SEPARATE from the verdict.
-# `CONDITIONAL-GO` appears in NEITHER documented vocabulary (d7bnhc F-4) but the shipped gate has
+# `CONDITIONAL-GO` appears in NEITHER documented vocabulary (90cig-mux28 F-4) but the shipped gate has
 # always treated it as not-ready, so it is kept negative for backward compatibility and marked
 # UNDOCUMENTED here rather than silently propagated as if the workflow defined it.
 READINESS_TOKENS: Dict[str, str] = {
@@ -180,7 +180,7 @@ _NEGATIVE_READINESS_SCAN_RE = _vocabulary_scan_re(
 #: $55.02 for zero integrated work.
 #:
 #: CURRENT CALL STATUS: `newest_verdict` no longer consults this pattern or `negative_readiness_asserted`
-#: at all (`xpta5g` E-04 removed the fallback call so an unrecognized verdict token yields `(None, candidate)`).
+#: at all (`83fiq-tof22` E-04 removed the fallback call so an unrecognized verdict token yields `(None, candidate)`).
 #: The `/askme` shape is now refusal-free for a different reason: `is_review_history_entry` returns False
 #: for `/askme` records, so the gate bypasses them and sources its verdict from the older review record
 #: beneath them. This regex and helper are retained as the repository's one pure encoding of the
@@ -215,7 +215,7 @@ def negative_readiness_asserted(message: str) -> bool:
     Pure and side-effect free, so the distinction is testable without a plan on disk. Returns False
     for an empty message. Retained as the repository's one encoding of the cleared-versus-asserted
     distinction, pinned by ``TestNegativeReadinessAsserted``. Note that ``newest_verdict`` no longer
-    consults this helper (call removed in ``xpta5g`` E-04). See ``_CLEARED_NEGATIVE_READINESS_RE``
+    consults this helper (call removed in ``83fiq-tof22`` E-04). See ``_CLEARED_NEGATIVE_READINESS_RE``
     above for the history, the shapes recognized, and the known clear-then-assert limit.
     """
 
@@ -240,7 +240,7 @@ def classify_verdict(text: str) -> Tuple[Optional[str], Optional[str]]:
     FIRST, not strongest and not last: a reviewer states their verdict at the head of the record and
     spends the rest of it on rationale, so a later mention is nearly always narration. Measured over
     all 577 review history records in this repository, 11 state more than one verdict token and in
-    every case the leading one is the record's own verdict (d7bnhc D2).
+    every case the leading one is the record's own verdict (90cig-mux28 D2).
 
     Pure. ``text`` is a single history record's message, not a whole plan.
     """
@@ -294,7 +294,7 @@ def extract_newest_history_entry(text: str) -> Optional[str]:
     newest-first despite the word "append" that used to appear in its comment and in the plans README.
     Do NOT "fix" this to return the last record; that is the bug this function replaced.
 
-    THE RULE ITSELF NOW LIVES IN ONE PLACE (plan ``vhbvwz`` E-02): this function delegates to
+    THE RULE ITSELF NOW LIVES IN ONE PLACE (plan ``36hub-bih34`` E-02): this function delegates to
     ``artifact_meta._newest_history_record``, which ``artifact_meta._last_history_at`` also
     consumes. Those two used to implement OPPOSITE rules (first record here, last record there), and
     the disagreement was a live bug on 534 artifacts; see that function for the measurement and for
@@ -325,9 +325,9 @@ def history_verdict_approves(entry: Optional[str]) -> bool:
     human's own approval with no override, where a false positive is a lockout. Measured: 6 review
     records in this repository state a POSITIVE verdict and also contain the word ``NO-GO`` while
     narrating a readiness transition ("readiness moves NO-GO -> GO - PENDING HUMAN APPROVAL"), so
-    this rule declines 6 plans that the approval gate must NOT refuse (d7bnhc D2).
+    this rule declines 6 plans that the approval gate must NOT refuse (90cig-mux28 D2).
 
-    Rebuilt at apprvguard d7bnhc E-02 on :data:`VERDICTS` / :data:`READINESS_TOKENS`; the truth table
+    Rebuilt at apprvguard 90cig-mux28 E-02 on :data:`VERDICTS` / :data:`READINESS_TOKENS`; the truth table
     is unchanged from the three private regexes it replaced.
     """
     if not entry:
@@ -509,7 +509,7 @@ def is_plan_review_approved(plan_path: Path) -> bool:
     approving verdict with no unresolved blocking open question; when the field is present but
     out-of-vocab, the plan is refused outright with no fallback.
 
-    THE FIELD IS NO LONGER BELIEVED ON ITS OWN (rdattest ``8v5pwa``). ``IPD-M107`` already refuses a
+    THE FIELD IS NO LONGER BELIEVED ON ITS OWN (rdattest ``92muw-hih25``). ``IPD-M107`` already refuses a
     hand-written ``- Readiness:`` at LINT time, but this PREDICATE accepted one, and it is the
     predicate that ``--full-auto`` consults to clear a `reviewed` plan to `auto-approved` (a shipped
     READY-TO-EXECUTE tier) and flip its queue action to `execute`. MEASURED at `b83a6cd9`: a plan
@@ -519,7 +519,7 @@ def is_plan_review_approved(plan_path: Path) -> bool:
     middle marks it a review, which a MENTION of `plan-review`/`APPROVE`/`REJECT` in a non-review
     record does not satisfy.
 
-    THE FALLBACK ARM REQUIRES PROVENANCE ON THE RECORD WHOSE VERDICT IT READS (plan ``l56tyz``).
+    THE FALLBACK ARM REQUIRES PROVENANCE ON THE RECORD WHOSE VERDICT IT READS (plan ``78fir-rat34``).
     The arm now answers BOTH questions the field arm answers (did a review run, and did it clear
     the plan) about the ONE record it reads. :func:`is_review_history_entry` guarantees review
     provenance; :func:`history_verdict_approves` alone is a vocabulary scan over one record's text
@@ -603,7 +603,7 @@ def is_plan_review_approved(plan_path: Path) -> bool:
 
 
 # ------------------------------------------------------------------------------------------------
-# The APPROVAL gate (Set apprvguard, Order 01 / plan d7bnhc).
+# The APPROVAL gate (Set apprvguard, Order 01 / plan 90cig-mux28).
 #
 # `aw set approved` used to read STATUS ALONE. On 2026-08-30 a blanket "I APPROVE all the reviewed
 # IPDs" therefore swept five plans whose own newest review said `REJECT - NEEDS REPLAN` into
@@ -615,7 +615,7 @@ def is_plan_review_approved(plan_path: Path) -> bool:
 # A history record's "middle" is the status/workflow token between the date and the `(actor)`, e.g.
 # `- 2026-09-03 reviewed (opencode/...): ...` or `- 2026-08-30 /plan-review pass 2 (OpenCode ...): `.
 #
-# BOTH THE MIDDLE AND THE ACTOR CAPTURE LAZILY (plan fn2l1u E-08a), AND THIS PATTERN BACKED A GATE
+# BOTH THE MIDDLE AND THE ACTOR CAPTURE LAZILY (plan 58vog-kom81 E-08a), AND THIS PATTERN BACKED A GATE
 # THAT FAILED OPEN. With `(?P<mid>[^(]*?)` plus `(?P<actor>[^)]*)`, a record whose actor CONTAINED
 # parentheses did not match at all, so `is_review_history_entry` returned False, so `newest_verdict`
 # returned None, so `approval_refusals` emitted ZERO refusals for a plan whose own newest review said
@@ -627,7 +627,7 @@ def is_plan_review_approved(plan_path: Path) -> bool:
 #
 # The widening is strictly ADDITIVE, measured over all 3073 tracked history records: ZERO
 # previously-parsing records have any capture changed, and 336 newly parse. Note the actor guard at
-# `status_set` now also refuses NEW records of that shape (fn2l1u E-07), so the hole is closed from
+# `status_set` now also refuses NEW records of that shape (58vog-kom81 E-07), so the hole is closed from
 # both ends; this half is what makes the records ALREADY on disk readable, which a setter guard cannot
 # do. Widen IN PLACE: `tests/test_review_record_classifier.py` asserts there is only ONE encoding of this
 # vocabulary, so do not add a third parser.
@@ -635,7 +635,7 @@ _HISTORY_RECORD_PARTS_RE = re.compile(
     r"^-\s*(?P<date>\d{4}-\d{2}-\d{2})\s+(?P<mid>.*?)\s*\((?P<actor>.*?)\):\s*(?P<msg>.*)$"
 )
 
-# The tokens and patterns that mark a record as a REVIEW record (verdictread xpta5g).
+# The tokens and patterns that mark a record as a REVIEW record (verdictread 83fiq-tof22).
 _REVIEW_WORDS = frozenset(("reviewed", "re-reviewed", "review", "re-review"))
 _WORKFLOW_LABEL_RE = re.compile(r"/(?:aw\s+)?(?:plan|spec)-review", re.IGNORECASE)
 _WORKFLOW_NAME_CLAUSE_RE = re.compile(
@@ -648,7 +648,7 @@ def is_review_history_entry(entry: str) -> bool:
     """Whether a history RECORD is itself a review record, as opposed to one merely mentioning review.
 
     THIS DISCRIMINATOR IS THE CENTRAL CORRECTNESS REQUIREMENT of the approval gate, and classifying
-    by structure rather than review words in prose fixes three defect classes (ycg597, nwrb0j, gv36a7).
+    by structure rather than review words in prose fixes three defect classes (96jam-ziv99, 26qek-bec90, 95nep-des55).
     A parsed record is a review record iff:
       A. Its middle contains a workflow label `/plan-review` or `/spec-review` (optionally `/aw plan-review`,
          with any suffix such as ` pass 2` or `-long`); or
@@ -657,7 +657,7 @@ def is_review_history_entry(entry: str) -> bool:
          before its first `:` or `;`.
 
     Measured over 776 plans: withdraws review attestation from 6 terminal plans (including one
-    genuine self-review `hblwtx` lacking a verdict-leading message), with 0 changes to live pending
+    genuine self-review `98fuw-xuj89` lacking a verdict-leading message), with 0 changes to live pending
     refusals, 0 auto-approval flips, and correcting 2 recheck citations.
 
     Pure. False for an unparseable record, which is the safe answer: an unreadable record states no
@@ -692,7 +692,7 @@ def history_has_review_record(text: str) -> bool:
     current verdict"; the latter is already owned by :func:`newest_verdict` / :func:`approval_refusals`
     and duplicating it here would give one plan two verdict gates that can disagree. Its sole consumer
     is :func:`is_plan_review_approved`, which uses it to require that a PRESENT ``- Readiness:`` field
-    be accounted for by a review in the plan's own history (rdattest ``8v5pwa`` E-01).
+    be accounted for by a review in the plan's own history (rdattest ``92muw-hih25`` E-01).
 
     ANY RECORD, NOT THE NEWEST, and that choice is measured rather than aesthetic. A plan's newest
     record is routinely a LATER lifecycle transition (`approved`, `executed`, a maintainer note) that
@@ -703,7 +703,7 @@ def history_has_review_record(text: str) -> bool:
     a forgery does not need the stricter rule either, because a forged plan has NO review record
     anywhere.
 
-    IT REUSES :func:`is_review_history_entry` (now classified by structural rule, verdictread xpta5g)
+    IT REUSES :func:`is_review_history_entry` (now classified by structural rule, verdictread 83fiq-tof22)
     RATHER THAN A MENTION-MATCHER, which is the whole point of the fix. ``ipd_lint._REVIEW_EVIDENCE_RE``
     scans the WHOLE history text for `/plan-review`, `APPROVE`, `NO-GO` or `REJECT`, so it matches a
     bare MENTION in a non-review record: a `to-review` line saying "I mention plan-review in passing", a
@@ -731,7 +731,7 @@ def newest_verdict(text: str) -> Tuple[Optional[str], str]:
     or a review record stating no verdict token in :data:`VERDICTS`). ``raw_entry`` is ``""`` when
     nothing was read, so a caller can quote the evidence in its refusal message.
 
-    TWO RULES, both measured rather than guessed (d7bnhc D2, verdictread xpta5g):
+    TWO RULES, both measured rather than guessed (90cig-mux28 D2, verdictread 83fiq-tof22):
 
     1. Only REVIEW records are consulted (:func:`is_review_history_entry`), and only the NEWEST one.
        The newest record of ANY kind is the wrong input; see that function for the measured reason.
@@ -745,7 +745,7 @@ def newest_verdict(text: str) -> Tuple[Optional[str], str]:
     prose / out-of-vocab field refuses outright). Two gates disagreeing about the same plan is worse
     than either rule alone, which is why the ordering is stated in both docstrings.
 
-    ONE DIFFERENCE, AND IT IS DELIBERATE (rdattest ``8v5pwa``): :func:`is_plan_review_approved`
+    ONE DIFFERENCE, AND IT IS DELIBERATE (rdattest ``92muw-hih25``): :func:`is_plan_review_approved`
     additionally requires the FIELD to be ATTESTED by a review record in the plan's history before
     honoring it, and THIS gate does not. That is not drift. This half backs a HUMAN's approval and its
     verdict refusal has NO override, so a false positive here is a lockout; the auto-approve predicate
@@ -959,7 +959,7 @@ def approval_refusals(
        fallback, because absence means "no signal recorded" while a bad value means "the signal is
        corrupt".
        THIS GATE DOES NOT ADD THE PROVENANCE REQUIREMENT the auto-approve predicate now applies
-       (rdattest ``8v5pwa``): an unattested field there refuses UNATTENDED promotion, which costs one
+       (rdattest ``92muw-hih25``): an unattested field there refuses UNATTENDED promotion, which costs one
        deferral, while refusing it here would be an un-overridable lockout on a human's own approval.
        The ORDER is shared; only that extra requirement is not, and the difference is a risk choice.
     2. THE TYPED REVIEW ARTIFACT, via ``review_findings.subject_gating_blocks``, reused UNCHANGED so the
@@ -1078,7 +1078,7 @@ def _one_line(text: str, limit: int = 220) -> str:
 
 
 # ------------------------------------------------------------------------------------------------
-# The READINESS RE-CHECK (Set rdyrecheck, Order 01 / plan qhy3i3).
+# The READINESS RE-CHECK (Set rdyrecheck, Order 01 / plan 39vic-bis53).
 #
 # THE DEFECT. A `- Readiness: no-go` records a MOMENT, not a condition. Nothing re-evaluates it when
 # the cause it was set for is removed, so a plan whose blocking question has been answered stays
@@ -1227,7 +1227,7 @@ def recheck_conditions(
         c1_reason = (
             "no unresolved BLOCKING open question; `has_unresolved_blocking_question` -> False "
             "(a NON-blocking open question is deliberately not counted, per the maintainer's "
-            "2026-09-10 ruling on qhy3i3 OQ-01)"
+            "2026-09-10 ruling on 39vic-bis53 OQ-01)"
         )
     c1 = ConditionResult(C_BLOCKING_QUESTION, blocking, c1_reason)
 
@@ -1298,7 +1298,7 @@ def recheck_conditions(
             C_NEGATIVE_VERDICT,
             True,
             "the newest review record carries no verdict token in `plan_readiness.VERDICTS` ({0}); "
-            "failing closed rather than minting or omitting `verdict` (`4sd62s` 4.1a K2){1}".format(
+            "failing closed rather than minting or omitting `verdict` (`45xew-rij49` 4.1a K2){1}".format(
                 ", ".join(VERDICTS),
                 ". Record: {0}".format(_one_line(entry)) if entry else "",
             ),
@@ -1680,7 +1680,7 @@ def recheck_readiness(
 
 
 # ------------------------------------------------------------------------------------------------
-# Review staleness advisory (Set rereview, plan ygngc2).
+# Review staleness advisory (Set rereview, plan 45hes-hab67).
 # ------------------------------------------------------------------------------------------------
 
 

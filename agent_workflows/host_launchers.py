@@ -1,4 +1,4 @@
-"""Capability-gated per-host launchers + fresh verification (execset Order 04, `31744f` E-02/E-03).
+"""Capability-gated per-host launchers + fresh verification (execset Order 04, `46nuk-jop18` E-02/E-03).
 
 Thin launchers over the generic `host_runner`, one semantic runner plus per-host adapters (OQ-01:
 separate implementations would drift). Each launcher advertises a native capability (native

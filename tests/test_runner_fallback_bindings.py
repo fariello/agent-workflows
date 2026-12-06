@@ -1,4 +1,4 @@
-"""Tests for execute_item_core fallback bindings and execution limits (IPD vfjw09 E-04, E-05; u3ji9d E-05).
+"""Tests for execute_item_core fallback bindings and execution limits (IPD 26vuz-kag83 E-04, E-05; 72geh-pam34 E-05).
 
 Pins the behavior of runner_shared.execute_item_core when driven with a descriptor-only
 driver_module that defines none of the rebound host collaborators.

@@ -1,4 +1,4 @@
-"""Review depth and tier utilities (spec k3yx72; Set revsteps, IPD gv3smb).
+"""Review depth and tier utilities (spec 34var-nim29; Set revsteps, IPD 34xuv-kep69).
 
 Provides pure functions for calculating tier facts from a plan, parsing tier markers
 and tier answers from review output, and recording the review tier and answers on

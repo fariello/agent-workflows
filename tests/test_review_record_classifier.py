@@ -1,7 +1,7 @@
-"""Tests for review record classification and verdict reading (verdictread xpta5g).
+"""Tests for review record classification and verdict reading (verdictread 83fiq-tof22).
 
 Covers:
-- E-01: Per-item regression tests for ycg597, nwrb0j, gv36a7, and classifier table test.
+- E-01: Per-item regression tests for 96jam-ziv99, 26qek-bec90, 95nep-des55, and classifier table test.
 - E-03: One-parser invariant (exactly one history-record-parts parser).
 - E-07: Live pending corpus invariant (livecorpus-marked: no verdict-class refusal on any pending plan; deselected in default runner lanes).
 """
@@ -51,7 +51,7 @@ class TestPerItemRegression(unittest.TestCase):
                 "- 2026-09-10 reviewed (aw set): status set to reviewed",
                 "- 2026-09-10 /plan-review (oc/m): REJECT - NEEDS REPLAN; PR-001",
             ],
-            id6="ycg597",
+            id6="96jam-ziv99",
         )
         polarity, entry = plan_readiness.newest_verdict(text)
         self.assertEqual(
@@ -82,7 +82,7 @@ class TestPerItemRegression(unittest.TestCase):
                 "- 2026-09-12 reviewed (oc/m): descope per maintainer order; readiness stays no-go",
                 "- 2026-09-10 /plan-review (oc/m): APPROVE WITH REVISIONS APPLIED; PR-001",
             ],
-            id6="nwrb0j",
+            id6="26qek-bec90",
         )
         polarity, entry = plan_readiness.newest_verdict(text)
         self.assertEqual(
@@ -111,7 +111,7 @@ class TestPerItemRegression(unittest.TestCase):
                 "- 2026-09-12 /plan-review (oc/m): REVIEWED - REVISIONS APPLIED; readiness advanced from no-go",
                 "- 2026-09-10 /plan-review (oc/m): APPROVE; PR-001",
             ],
-            id6="gv36a7",
+            id6="95nep-des55",
         )
         polarity, entry = plan_readiness.newest_verdict(text)
         self.assertIsNone(
@@ -139,7 +139,7 @@ class TestClassifierTable(unittest.TestCase):
     TABLE_ROWS = (
         ("- 2026-09-10 reviewed (aw set): status set to reviewed", False),
         (
-            "- 2026-09-10 reviewed (aw set): set Item-Dependencies to executed:76w6mq",
+            "- 2026-09-10 reviewed (aw set): set Item-Dependencies to executed:66vip-yit47",
             False,
         ),
         ("- 2026-09-10 reviewed (oc/m): descope ...; readiness stays no-go", False),
@@ -166,7 +166,7 @@ class TestClassifierTable(unittest.TestCase):
 
 
 class TestA3ugp1IncidentAndClearedShapes(unittest.TestCase):
-    """E-02: Pin the a3ugp1 /askme shape and sibling cleared/asserted shapes end to end.
+    """E-02: Pin the 77kem-quh67 /askme shape and sibling cleared/asserted shapes end to end.
 
     Built on in-memory plan text via _make_plan_text (reads no file under .aw/records/).
     """

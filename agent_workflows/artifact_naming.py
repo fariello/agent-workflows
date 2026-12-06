@@ -1,4 +1,4 @@
-"""The single filename-grammar authority for every canonical artifact type (IPD o6b8l3).
+"""The single filename-grammar authority for every canonical artifact type (IPD 48foh-kop83).
 
 This module is the ONLY place in the ``agent_workflows`` package that knows how an artifact
 filename is SHAPED. It owns, exactly once:
@@ -34,7 +34,7 @@ snapshot that guarded the migration was retired once the migration landed).
 Placement (OQ-01 resolved by the Order 01 executor): this authority lives in its OWN module and
 imports only ``artifact_core`` primitives (``kebab``); it never imports the selector resolver or the
 reference matcher, and ``artifact_core`` never imports THIS module - the import direction flows
-toward core (orchestrator g6mbht module-placement principle). Pure, stdlib-only, Python 3.9
+toward core (orchestrator 51fim-rev61 module-placement principle). Pure, stdlib-only, Python 3.9
 compatible.
 
 id6-less legacy types (OQ documentation requirement): walkthroughs adopt the id6-clustered
@@ -43,14 +43,14 @@ grandfathered, releases mint an id6 at creation (``releases.render_release`` cal
 and roadmaps have no producer and are clustered by convention (the checker does not enforce id6
 for roadmaps).
 
-Specs are NO LONGER in that id6-less set going forward (IPD ha55fi): ``aw specs new`` mints an id6
+Specs are NO LONGER in that id6-less set going forward (IPD 88div-fin86): ``aw specs new`` mints an id6
 and emits the id6-clustered ``.spec.md`` name via :func:`build_clustered_name`, and the checker
 enforces the clustered grammar for specs dated at/after the repository's dynamic spec_id6 cutover
 date (resolved dynamically via ``config.resolve_cutover_date`` / ``check_engine.SPEC_ID6_CUTOVER_DATE``).
 Pre-cutover legacy ``YYYYMMDD-HHMM-NN-<slug>.spec.md`` names remain valid (grandfathered) and can be
 converted on demand with ``aw rename specs <legacy> --to-id6``.
 
-PROMPTS ARE ALSO OUT OF THAT SET going forward (IPD ubac5n), on the same pattern and for the same
+PROMPTS ARE ALSO OUT OF THAT SET going forward (IPD 76pux-ber13), on the same pattern and for the same
 reason a spec needed it: an artifact with no id6 is unresolvable by every `aw` verb, which for a
 staged prompt means it cannot be cited by the research report it produced. ``aw prompts new`` mints an
 id6 and emits the id6-clustered ``.prompt.md`` name via :func:`build_clustered_name`, and the checker
@@ -60,7 +60,7 @@ enforces the clustered grammar for prompts dated at/after the repository's ``pro
 ``aw rename prompts <legacy> --to-id6``. NOTE the id6 destination differs by type: a spec gets a
 ``- Id:`` front-matter bullet, while a prompt's id6 goes inside its single
 ``<!-- aw-prompt: ... -->`` comment, because a bullet would be visible text above the prompt body
-(approved spec ``20260808-dwlyjq-01-dwlyjq-prompt-purity-lint`` R1/P4). This REVERSES IPD ``jxqdcw`` OQ-02 on
+(approved spec ``20260808-24koj-nax18-01-24koj-nax18-prompt-purity-lint`` R1/P4). This REVERSES IPD ``99xuj-yas97`` OQ-02 on
 the maintainer's explicit instruction (2026-09-20), which was a resolved choice on the evidence then
 available and not an oversight.
 """
@@ -76,7 +76,7 @@ from agent_workflows import artifact_core as _core
 # The single facet enum (the `.<type>.md` tokens). CLOSED policy (OQ-03).
 # --------------------------------------------------------------------------------------
 
-# The uniform artifact-type facets (spec 20260817-6pw6h5-01): the TYPE signal in the filename as
+# The uniform artifact-type facets (spec 20260817-39zak-xis24-01): the TYPE signal in the filename as
 # `<...>.<type>.md`. A CLOSED enum so a dotted slug is never mis-parsed as a facet. Research keeps
 # its own richer `.<model>.<kind>.md` naming and is NOT in this set.
 ARTIFACT_TYPE_FACETS = (
@@ -95,7 +95,7 @@ _FACET_ALT = "|".join(ARTIFACT_TYPE_FACETS)
 
 # Map a record type (plural, as used by check/status) to its canonical facet token.
 #
-# DELIBERATELY NOT a mirror of ARTIFACT_TYPE_FACETS (revgate Order 01 / 15zvu6, E-01 option b): this
+# DELIBERATELY NOT a mirror of ARTIFACT_TYPE_FACETS (revgate Order 01 / 57mir-sis78, E-01 option b): this
 # map is ITERATED, not merely looked up, so an entry here is a behavioral claim that the type has a
 # STATUS LIFECYCLE. `status_set.detect_artifact_type` loops every item and returns the matched type,
 # which would make `aw set` accept the file as status-settable. A `review` findings artifact has NO
@@ -183,7 +183,7 @@ _CORE_RE = re.compile(
 # The clustered IDENTITY PREFIX: `YYYYMMDD-<set-id>-<NN>-<id6>-`, anchored at the START only, with no
 # constraint on the tail. Defined HERE, in the authority, and re-exported by any consumer that needs
 # it, for the same single-source reason `_CORE_RE` is (a second private copy of this grammar is
-# precisely the defect attcor `rkn8ya` E-08 removed from `attention.py`, where a `[A-Za-z0-9]+` set id
+# precisely the defect attcor `83tuz-din21` E-08 removed from `attention.py`, where a `[A-Za-z0-9]+` set id
 # silently rejected the hyphen this module's own builder PRODUCES).
 #
 # WHY A PREFIX FORM IS NEEDED AT ALL, since `parse_clustered` already exists: that function anchors at
@@ -452,10 +452,10 @@ def parse_attributed(name: str) -> Optional[AttributedName]:
 
 
 # --------------------------------------------------------------------------------------
-# Mnemonic <setid> validation, deterministic derivation, and grandfathering (spec 2aqq1c R2)
+# Mnemonic <setid> validation, deterministic derivation, and grandfathering (spec 76yeh-wib20 R2)
 # --------------------------------------------------------------------------------------
 
-#: Letter-first mnemonic set ID grammar (spec `2aqq1c` R2.1): starts with a lowercase ASCII
+#: Letter-first mnemonic set ID grammar (spec `76yeh-wib20` R2.1): starts with a lowercase ASCII
 #: letter and contains only lowercase ASCII letters, ASCII digits, and single internal hyphens.
 #: Single-character letter-first set IDs (such as `"s"`) remain valid.
 MNEMONIC_SETID_RE = re.compile(r"\A[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*\Z", re.ASCII)
@@ -678,7 +678,7 @@ def is_grandfathered_legacy_setid(
     (``YYYY-MM-DD``) and compact (``YYYYMMDD``) dates to 8-digit ``YYYYMMDD``, fails open (True)
     when ``cutover_date`` is None/unparseable or ``artifact_date`` is None/unparseable, and returns
     True when ``artifact_date < cutover_date`` for legacy six-character ID-shaped
-    (``is_valid_id6``) or digit-leading kebab ``<setid>`` values (spec ``2aqq1c`` R2.6).
+    (``is_valid_id6``) or digit-leading kebab ``<setid>`` values (spec ``76yeh-wib20`` R2.6).
     """
 
     if not isinstance(set_id, str) or not _LEGACY_KEBAB_SETID_RE.match(set_id):

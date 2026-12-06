@@ -110,7 +110,7 @@ class TransitionAuthorityTests(unittest.TestCase):
         self.assertIn("INSUFFICIENT", A.APPROVAL_FLOOR)
 
     def test_reviewed_transition_is_attested(self):
-        """revsweep `5slbpi` E-04: `->reviewed` carries a `review_record` requirement.
+        """revsweep `27xuw-yag50` E-04: `->reviewed` carries a `review_record` requirement.
 
         It had NO entry at all before, which is the hole this plan closed: `aw specs set reviewed`
         succeeded with no review, no findings, and no record, while the same claim on a plan was
@@ -138,7 +138,7 @@ class TransitionAuthorityTests(unittest.TestCase):
     def test_every_authority_key_is_a_reachable_transition(self):
         """An authority entry for a transition the graph forbids would be dead, unfireable config.
 
-        Asserted rather than eyeballed because the entry added by `5slbpi` is the first one whose
+        Asserted rather than eyeballed because the entry added by `27xuw-yag50` is the first one whose
         target is a NON-terminal status, so the pairing with `SPEC_TRANSITIONS` is newly load-bearing.
         """
         reachable = {new for allowed in A.SPEC_TRANSITIONS.values() for new in allowed}
@@ -191,7 +191,7 @@ class GateTests(unittest.TestCase):
 class HistoryTests(unittest.TestCase):
     """The `last_history_at` derivation (spec Section 8.5) and the ONE newest-record rule under it.
 
-    WHY THE NEWEST-FIRST CASE BELOW IS THE LOAD-BEARING ONE (plan `vhbvwz` E-02/E-06, finding F-13).
+    WHY THE NEWEST-FIRST CASE BELOW IS THE LOAD-BEARING ONE (plan `36hub-bih34` E-02/E-06, finding F-13).
     This class used to hold a single OLDEST-FIRST fixture, and an oldest-first fixture cannot tell
     the two candidate rules apart: its first and last records are both its extreme dates, so a
     reader taking the LAST record passes it while being wrong about every real artifact. That is why
@@ -409,7 +409,7 @@ def _scan_root_covers_tree(root: str, tree: str) -> bool:
 
 
 class TrackedTreeScanCoverageTests(unittest.TestCase):
-    """durablecapture-02 (`m867ox`) E-04: every TRACKED tree must have at least one SCAN root.
+    """durablecapture-02 (`23nez-zab52`) E-04: every TRACKED tree must have at least one SCAN root.
 
     THE DRIFT THIS EXISTS TO STOP, which actually happened: ``releases`` was declared tracked in
     ``TREE_POLICY``, carried a complete status map, and matched NO entry in
@@ -465,7 +465,7 @@ class TrackedTreeScanCoverageTests(unittest.TestCase):
 
 
 class TrackedTreeReachabilityTests(unittest.TestCase):
-    """smallfix-01 (`0i4fkt`), backlog `2rb85l`: assert per-tree REACHABILITY through `attention.scan`.
+    """smallfix-01 (`54sat-pec49`), backlog `65wim-xub87`: assert per-tree REACHABILITY through `attention.scan`.
 
     `TrackedTreeScanCoverageTests` proves declaration (each tracked tree has a scan root), not
     reachability (records actually arrive in the view). This synthesizes one minimal valid record per
@@ -566,7 +566,7 @@ class TrackedTreeReachabilityTests(unittest.TestCase):
 
 
 class ReviewsTreeIsDecidedTests(unittest.TestCase):
-    """durablecapture-02 (`m867ox`) E-03: `reviews` is an EXPLICIT exclusion, not an omission."""
+    """durablecapture-02 (`23nez-zab52`) E-03: `reviews` is an EXPLICIT exclusion, not an omission."""
 
     def test_reviews_is_excluded_with_a_rationale(self):
         from agent_workflows import artifact_core as core
@@ -586,7 +586,7 @@ class ReviewsTreeIsDecidedTests(unittest.TestCase):
 
 
 class ReleaseRecordsReachTheViewTests(unittest.TestCase):
-    """durablecapture-02 (`m867ox`) E-02: assert REACHABILITY, through `attention.scan`.
+    """durablecapture-02 (`23nez-zab52`) E-02: assert REACHABILITY, through `attention.scan`.
 
     The defect this closes was a correct map that nothing ever called, so asserting `class_of`
     directly would not have caught it. These synthesize records in a temp repo rather than reading the

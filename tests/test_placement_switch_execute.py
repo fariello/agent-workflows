@@ -1,4 +1,4 @@
-"""Tests for placement switch transaction execution (IPD 6u755v / Set cfgreloc)."""
+"""Tests for placement switch transaction execution (IPD 71zaw-voj12 / Set cfgreloc)."""
 
 from __future__ import annotations
 

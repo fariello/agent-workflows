@@ -104,8 +104,8 @@ INGEST_SCHEMA_VERSION = 1
 #: THESE CONSTANTS EXIST TO INVALIDATE CACHE ENTRIES when the producer's emitted vocabulary
 #: changes, folding into :func:`agent_workflows.run_analytics_cache.source_fingerprint`.
 #: They are the producer's own vocabulary and are deliberately NOT
-#: :data:`agent_workflows.run_analytics_privacy.ALLOWED_METRIC_KEYS`: 6krsym changed the producer
-#: without touching the allowlist (which already permitted event_count before 6krsym computed it),
+#: :data:`agent_workflows.run_analytics_privacy.ALLOWED_METRIC_KEYS`: 49zeg-bah57 changed the producer
+#: without touching the allowlist (which already permitted event_count before 49zeg-bah57 computed it),
 #: and the allowlist is a loose superset (49 keys against the 19 a rich run emits).
 #:
 #: Both constants are defined in terms of :func:`build_cache_facts`, which is the function

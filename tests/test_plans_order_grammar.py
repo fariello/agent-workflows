@@ -1,4 +1,4 @@
-"""Outcome tests for plan Order grammar enforcement (IPD yqv6b7).
+"""Outcome tests for plan Order grammar enforcement (IPD 29rez-mac77).
 
 Validates that aw group plans and aw rename plans unconditionally refuse any resolved
 Order outside 0 to 999 inclusive (the two- or three-digit NN facet; widened from 0 to 99 by maintainer ruling 2026-11-09), before writing anything,
@@ -370,7 +370,7 @@ def test_order_multi_plan_boundary_batch(order_repo: Path) -> None:
 
 
 # ------------------------------------------------------------------------------
-# E-04: bmhoxe repair sequence
+# E-04: 99cid-bed66 repair sequence
 # ------------------------------------------------------------------------------
 
 
@@ -434,7 +434,7 @@ def test_group_plans_substitutes_negative_order_in_place(order_repo: Path) -> No
 
 
 # Note: Pre-cutover test_group_plans_refuses_unmatchable_order_line was retired
-# under conversion rule 4 per spec 4sd62s Sections 4.1-4.3: post-cutover plans
+# under conversion rule 4 per spec 45xew-rij49 Sections 4.1-4.3: post-cutover plans
 # carry no inline `- Order:` bullet in markdown, and `aw group plans` updates
 # `order` directly in `.aw/records/meta/<id6>.jsonl` via `artifact_meta.append`.
 

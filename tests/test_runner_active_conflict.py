@@ -173,7 +173,7 @@ class RunnerConflictFlagTests(unittest.TestCase):
 
 
 # Note: Spec 2.1's '--action' is declared but not owned by RUN_POLICY_FLAGS because
-# revsweep-01 ('76gsmv') registers it on each host with its per-type legality refusal.
+# revsweep-01 ('91kat-jer88') registers it on each host with its per-type legality refusal.
 
 
 class ConflictPolicyResolutionTests(unittest.TestCase):

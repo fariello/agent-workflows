@@ -1,4 +1,4 @@
-"""Tests for `agent_workflows.runner_profiles` (runprofile Order 01, `f2mrsw` E-04).
+"""Tests for `agent_workflows.runner_profiles` (runprofile Order 01, `55mur-nob14` E-04).
 
 The matrix this suite is REQUIRED to fail on (plan "Required tests / validation"):
 
@@ -15,7 +15,7 @@ The matrix this suite is REQUIRED to fail on (plan "Required tests / validation"
   * arbitrary argv      - the module must contain no `shell=True`, `eval`, `exec`, credential
                           field, or persisted command string.
 
-MODEL IDENTIFIERS HERE ARE SYNTHETIC. The orchestrator (`3m0urk`) requires tests to use
+MODEL IDENTIFIERS HERE ARE SYNTHETIC. The orchestrator (`17yar-jow69`) requires tests to use
 synthetic equivalents of the three requested profiles, because one real identifier is
 institution-specific and a tracked test is public. `_INHOUSE_MODEL` is shaped like the real
 three-segment private identifier (so the grammar is genuinely exercised) without naming any
@@ -37,7 +37,7 @@ most of the value here:
     as long as the tests were split that way.
   * TIER. Each of the three precedence chains (`model`/`variant`/`agent`, `validate`, `verify_with`)
     is one table whose rows are its levels, because a chain tested level by level cannot show an
-    INVERSION, and an inversion is the named failure mode (`vju5ba`) this module exists to prevent.
+    INVERSION, and an inversion is the named failure mode (`20faz-fik44`) this module exists to prevent.
   * ROUTE. Several rules bind two entry points that must AGREE: a stored profile versus an explicit
     flag for a row's `supports_*` fields, and a direct call versus the write path for runner
     canonicalization. One test per route cannot assert the agreement.
@@ -1159,7 +1159,7 @@ class OptionalFieldSerializationTests(unittest.TestCase):
                 document = cfg.to_document()
                 text = RP.dumps(cfg)
                 # A document-level optional lives under `defaults`, except `roles`, which is top
-                # level by DECISION 01-btot17-D1 (a role is a property of the WORK, not of a launch).
+                # level by DECISION 01-20jej-fom75-D1 (a role is a property of the WORK, not of a launch).
                 present = (
                     key in document
                     if key == "roles"
@@ -1969,7 +1969,7 @@ class ResolutionPrecedenceTests(unittest.TestCase):
     THE FOUR TIERS SIT IN ONE TABLE because they are one chain: the property worth asserting is
     that the SAME subject answers differently as arguments are added, and a chain whose tiers are
     tested apart cannot show an INVERSION (a stored default beating an explicit flag), which is
-    precisely the `vju5ba` failure shape this module exists to prevent.
+    precisely the `20faz-fik44` failure shape this module exists to prevent.
 
     THE GENERIC-DISPATCH ROWS ARE HERE, NOT IN A SECOND TABLE, because `generic=True` is a MODE of
     the same resolution: it decides the RUNNER by the same precedence rule the other fields use
@@ -2008,7 +2008,7 @@ class ResolutionPrecedenceTests(unittest.TestCase):
             "sol",
             "THE TOP OF THE CHAIN, and the direction that must never invert: a typed flag beats "
             "anything stored. `sol` is named AND ignored for every field, so a stored value winning "
-            "here would make the flag a lie (backlog `vju5ba`, inverted)",
+            "here would make the flag a lie (backlog `20faz-fik44`, inverted)",
         ),
         (
             "tier 2: a named profile, no explicit fields",
@@ -2198,7 +2198,7 @@ class ResolutionPrecedenceTests(unittest.TestCase):
             f"resolution was wrong for {len(wrong)} of {len(self.TIERS)} launch shapes. ONE "
             "precedence walk inside `resolve` decides every row, so read the GROUPING. If the tier "
             "1 row fails while the others pass, a STORED value is beating a typed flag, which is "
-            "backlog `vju5ba` inverted and the worst outcome here: the flag becomes a lie. If the "
+            "backlog `20faz-fik44` inverted and the worst outcome here: the flag becomes a lie. If the "
             "tier 4 row fails, an unconfigured host is being handed a model nobody chose. If only "
             "the provenance cells differ while the VALUES are right, the launch is correct but the "
             "audit trail lies about which tier chose it, and an operator debugging 'why that model' "
@@ -2287,7 +2287,7 @@ class ResolvedProvenanceRecordTests(unittest.TestCase):
         self.assertEqual(got.config_source, str(path))
         self.assertTrue(got.config_present)
         self.assertRegex(got.config_digest, r"^[0-9a-f]{64}$")
-        # `verify_with` joined the record in `runprofile` Order 06 (`kgpptv`). Every resolution
+        # `verify_with` joined the record in `runprofile` Order 06 (`82zeg-mic81`). Every resolution
         # carries it, and its value here is `same-as-executor` (nothing configured a verifier),
         # which is NOT `host-default`: absent means "reuse the executor's own launch".
         self.assertEqual(
@@ -2382,7 +2382,7 @@ class ValidatePrecedenceMatrixTests(unittest.TestCase):
             True,
             "explicit",
             "THE TOP OF THE CHAIN. Every lower tier says False and the flag says True, so a stored "
-            "value winning here is backlog `vju5ba` inverted: the flag would be a lie",
+            "value winning here is backlog `20faz-fik44` inverted: the flag would be a lie",
         ),
         (
             "tier 1 in the other polarity, over a profile and defaults that both say True",
@@ -2587,7 +2587,7 @@ class ValidatePrecedenceMatrixTests(unittest.TestCase):
             f"the `validate` chain was wrong for {len(wrong)} of {len(self.CHAIN)} shapes. ONE "
             "precedence walk decides all of them, so the GROUPING is the diagnosis and the "
             "directions are not equally bad. If an EXPLICIT row fails, a stored value is beating a "
-            "typed flag: that is backlog `vju5ba` inverted, the flag is a lie, and it is the severe "
+            "typed flag: that is backlog `20faz-fik44` inverted, the flag is a lie, and it is the severe "
             "case. If the TIER 3 absent-profile row fails, absent is being read as False and every "
             "`defaults.validate: true` in the wild is silently dead. If only the TIER 4 rows fail, "
             "and they fail as a PAIR with oc and agy both wrong, the resolver stopped reading the "
@@ -2632,7 +2632,7 @@ class ValidatePrecedenceMatrixTests(unittest.TestCase):
 
 
 # ==================================================================================================
-# `runprofile` Order 06 (`kgpptv`) E-01 / V-01: the optional `verify_with` PROFILE REFERENCE
+# `runprofile` Order 06 (`82zeg-mic81`) E-01 / V-01: the optional `verify_with` PROFILE REFERENCE
 #
 # These tests exist because three things about this field are easy to get wrong and each one is
 # silent when wrong: an ABSENT value read as "no verification" or as "host default" instead of
@@ -2781,7 +2781,7 @@ class VerifyWithPrecedenceTests(unittest.TestCase):
 
     THE ROLE MAP IS A ROW, NOT A SECOND CLASS, and that is the load-bearing merge. `roles['verify']`
     is a NEW BOTTOM TIER of the ONE existing chain rather than a parallel mechanism (DECISION
-    01-btot17-D4), so its compatibility claim is exactly that it can ADD an answer where the shipped
+    01-20jej-fom75-D4), so its compatibility claim is exactly that it can ADD an answer where the shipped
     chain fell through to ABSENT and can never CHANGE one a higher tier already gave. That claim is a
     statement about the ORDER of the tiers, so it can only be asserted by rows that sit in one table:
     a `roles`-only class could show the tier working and would be blind to it overriding `defaults`.
@@ -3003,7 +3003,7 @@ class VerifyWithPrecedenceTests(unittest.TestCase):
     def test_resolution_is_one_hop_so_a_cycle_is_unreachable(self):
         """Kept separate: performs TWO resolutions in sequence, which no single row can express.
 
-        DECISION 06-kgpptv-D1: one hop, so `A -> B -> A` cannot loop. The claim is about what the
+        DECISION 06-82zeg-mic81-D1: one hop, so `A -> B -> A` cannot loop. The claim is about what the
         CALLER does with a resolved record (resolve the verifier as its own launch, once), and that
         the verifier's own `verify_with` is carried but INERT, so it is a property of the pair.
         """
@@ -3076,7 +3076,7 @@ class VerifyWithPrecedenceTests(unittest.TestCase):
 
 
 # ==================================================================================================
-# `actmodel` Order 01 (`btot17`) E-05 / V-05: the top-level `roles` map
+# `actmodel` Order 01 (`20jej-fom75`) E-05 / V-05: the top-level `roles` map
 #
 # THE MECHANISM IS FITNESS FOR TASK, NOT COST CONTROL, per the maintainer's 2026-09-08 ruling ("It
 # is NOT about just getting a cheap model. It's about getting the best model for the job"), and it
@@ -3174,7 +3174,7 @@ class RolesSchemaTests(unittest.TestCase):
 
         A role map holds profile NAMES, so it stores no argv, environment, executable, prompt or
         credential. The claim is about which sets the key is and is NOT in, including that the PROFILE
-        surface was untouched (the map is top level, by DECISION 01-btot17-D1), which no document row
+        surface was untouched (the map is top level, by DECISION 01-20jej-fom75-D1), which no document row
         can state.
         """
 
@@ -3368,7 +3368,7 @@ class SchemaVersionCompatibilityTests(unittest.TestCase):
     `RolesVersioningTests.test_an_existing_v1_document_with_no_roles_still_loads_and_resolves_unchanged`
     and `SchemaVersionCompatibilityTests.test_an_existing_v1_document_still_loads_and_resolves_unchanged`
     wrote the SAME four-key v1 document and made the same assertions, one of them adding a check on
-    `cfg.roles`. Two classes named after two DECISIONS (06-kgpptv-D2 and 01-btot17-D2) had each grown
+    `cfg.roles`. Two classes named after two DECISIONS (06-82zeg-mic81-D2 and 01-20jej-fom75-D2) had each grown
     its own copy of the shared compatibility case, and neither could see the other.
 
     THE VERSION IS A COLUMN, NOT A CLASS, and the property that needs it is precise: the reader is
@@ -3469,7 +3469,7 @@ class SchemaVersionCompatibilityTests(unittest.TestCase):
             "strong",
             "role-map",
             {"verify": "strong", "write-code": "strong"},
-            "DECISION 01-btot17-D2: `roles` did NOT bump the version, so it must be READ at 1 as "
+            "DECISION 01-20jej-fom75-D2: `roles` did NOT bump the version, so it must be READ at 1 as "
             "well as 2, following the `verify_with` precedent above. The verifier resolves through "
             "the role map here, so the row also proves the key is not merely stored but consulted",
         ),
@@ -3567,7 +3567,7 @@ class SchemaVersionCompatibilityTests(unittest.TestCase):
             "parses all of them and it is deliberately VERSION-AGNOSTIC ABOUT FIELDS, so read the "
             "grouping. If both `roles` rows fail together, the key stopped being read at all; if "
             "only the v1 `roles` row fails, the reader grew a version gate the decision explicitly "
-            "declined (01-btot17-D2) and every hand-written store is now punished for a field it is "
+            "declined (01-20jej-fom75-D2) and every hand-written store is now punished for a field it is "
             "allowed to carry. If a REWROTE THE FILE line appears, that is the severe one: a query "
             "migrated an operator's store behind their back, and an older aw on the same machine can "
             f"no longer read their profiles at all.\n" + "\n".join(wrong),
@@ -3577,7 +3577,7 @@ class SchemaVersionCompatibilityTests(unittest.TestCase):
         """Kept separate: asserts the two CONSTANTS, before any document exists.
 
         The table above proves v1 and v2 are read in practice; this pins the declared set, which
-        is what a reader consults, and pins that the WRITER emits 3 (`cliverbs` Order 01, `m7jcis`,
+        is what a reader consults, and pins that the WRITER emits 3 (`cliverbs` Order 01, `38xan-quv61`,
         the companion bump for top-level `states`).
         """
 
@@ -3610,9 +3610,9 @@ class SchemaVersionCompatibilityTests(unittest.TestCase):
         """Kept separate: an assertRaises under a DIFFERENT patched constant, and it is the OPPOSITE
         outcome to the test above, which is why the two cannot be one row.
 
-        MEASURE the consequence DECISION 01-btot17-D2 knowingly accepts. An older aw whose
+        MEASURE the consequence DECISION 01-20jej-fom75-D2 knowingly accepts. An older aw whose
         `ALLOWED_DOCUMENT_KEYS` predates `roles` says "unknown field(s) ['roles']" instead of
-        "Upgrade aw", which is exactly the outcome 06-kgpptv-D2 bumped the version to AVOID. It is
+        "Upgrade aw", which is exactly the outcome 06-82zeg-mic81-D2 bumped the version to AVOID. It is
         acceptable only because no such document can exist yet: no writer emits `roles` and no
         consumer reads it.
         """
@@ -3930,13 +3930,13 @@ class SourceAuditTests(unittest.TestCase):
 
         # The ALLOWED sets are the whole storable surface; assert them literally so widening
         # them requires editing this test and stating why.
-        # `verify_with` was ADDED by `runprofile` Order 06 (`kgpptv`) and is listed here
+        # `verify_with` was ADDED by `runprofile` Order 06 (`82zeg-mic81`) and is listed here
         # deliberately: it is a profile NAME (a reference to an already-validated profile), not
         # argv, environment, an executable, a prompt, or a credential, so it does not widen the
         # injection surface this test exists to fence. An INLINE verifier model would have, which
         # is exactly why the field takes a reference.
         #
-        # `execution_profile` was ADDED by `hardreach` Order 01 (`n5qca5`) and is listed here
+        # `execution_profile` was ADDED by `hardreach` Order 01 (`36riy-guj55`) and is listed here
         # deliberately, WITH THE REASON IT DOES NOT WIDEN THIS FENCE, because it sits nearer the
         # boundary than any field before it: `permission` and `permissions` are refused BY NAME in
         # `FORBIDDEN_PROFILE_KEYS` a few lines below the allowed set, and a sandbox request is that
@@ -3966,7 +3966,7 @@ class SourceAuditTests(unittest.TestCase):
                 "verify_with",
             ],
         )
-        # `roles` was ADDED by `actmodel` Order 01 (`btot17`) and is listed here deliberately: every
+        # `roles` was ADDED by `actmodel` Order 01 (`20jej-fom75`) and is listed here deliberately: every
         # VALUE in it is a profile NAME (a reference to an already-validated profile), so it stores no
         # argv, environment, executable, prompt or credential and does not widen the injection surface
         # this test exists to fence. An INLINE model per role would have, which is exactly why a role

@@ -1,6 +1,6 @@
-"""Tests for authoring and review prompt pointers to the writing standard (IPD jhdti8 E-02).
+"""Tests for authoring and review prompt pointers to the writing standard (IPD 26seb-xor44 E-02).
 
-Spec ecmw83 R-06:
+Spec 26suj-qic41 R-06:
 1. Rendered backlog and spec (approved and implementing) production prompts contain the
    technical writing standard contract line between '## Production Contract' and the next '## ' heading.
 2. The standard's path resolves to .aw/system/workflows/technical-writing/technical-writing.md

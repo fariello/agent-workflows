@@ -1,4 +1,4 @@
-"""Tests for the host worker runner + capability-gated launchers (execset Order 04, `31744f`).
+"""Tests for the host worker runner + capability-gated launchers (execset Order 04, `46nuk-jop18`).
 
 V-01: argv/shell=False spawn; bounded-timeout kill + cancellation -> failure; captured-output
       redaction before the ledger; net-new worker terminal states map to performed|blocked|failed.
@@ -7,7 +7,7 @@ V-02: generated adapter advertises a feature ONLY with current positive probe ev
 V-03: distinct executor/verifier sessions; soft-denied exit-0 / malformed / missing-diff cannot
       finalize; wrong-model fails closed; task-local resume; the Kiro matrix row is present.
 
-Restored under backlog q86fxm and findings b1mx2w from revision 19313eed^ with no test deletions.
+Restored under backlog 22xem-raq70 and findings 73zom-mat56 from revision 19313eed^ with no test deletions.
 """
 
 from __future__ import annotations

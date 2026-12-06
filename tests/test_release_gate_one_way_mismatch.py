@@ -1,6 +1,6 @@
 """Behavioral tests asserting check_release_gate_consistency is one-way for From-Backlog carriers.
 
-Plan k9niwu (backlog hybluq): restore behavioral coverage that check_release_gate_consistency
+Plan 85kaz-sam51 (backlog 16kab-naj27): restore behavioral coverage that check_release_gate_consistency
 reports zero findings for a gated carrier under an ungated item, while still reporting findings
 for the forward direction (gated item with ungated or differently-gated carrier).
 

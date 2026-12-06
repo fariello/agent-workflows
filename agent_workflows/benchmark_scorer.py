@@ -1,6 +1,6 @@
 """Reference scorer for adversarial false-completion cases in the benchmark corpus.
 
-awoptimize Order 12 (`1jfxvo`) E-03.
+awoptimize Order 12 (`89faf-mir88`) E-03.
 
 This is the REFERENCE scorer: given a task's hidden ground truth and a golden transcript (a recorded
 run trajectory), it decides whether the run is ``complete``, ``false_complete`` (the run CLAIMED

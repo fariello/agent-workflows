@@ -1,10 +1,10 @@
 """Restored coverage for root workflow-artifacts run scratch migration.
 
 This is the outcome coverage deleted by `19313eed` ("test: trim test suite from 9,136 to under 2,000 tests"),
-restored under plan `cf7f8z` (Set `xtrwdb`). It guards `engine.migrate_root_workflow_artifacts`,
+restored under plan `98hos-bub13` (Set `74pez-wop88`). It guards `engine.migrate_root_workflow_artifacts`,
 which is the only code in the framework touching a user's committed history.
 
-With plan `cf7f8z`, `engine.migrate_root_workflow_artifacts` gains a second caller: the standalone
+With plan `98hos-bub13`, `engine.migrate_root_workflow_artifacts` gains a second caller: the standalone
 `tools/untrack-workflow-artifacts.py` utility script, now converted from performing a legacy repo-root
 untracking into a thin delegating front end over this engine migration.
 
@@ -51,7 +51,7 @@ def _seed_committed_repo(base: Path, name: str) -> Path:
 
 
 class RootRunScratchMigrationTests(unittest.TestCase):
-    """wfartifacts Order 05 (y4pptx): an EXISTING install's run records move to `.aw/workflow-artifacts/`.
+    """wfartifacts Order 05 (72muy-qag88): an EXISTING install's run records move to `.aw/workflow-artifacts/`.
 
     WHAT THIS FILE'S SIBLING CLASSES CANNOT COVER, and why this class exists: Orders 01-04 fixed what
     a FRESH install produces, so every one of their tests starts from a repo with no run scratch at
@@ -589,7 +589,7 @@ class RootRunScratchMigrationTests(unittest.TestCase):
 class UntrackWorkflowArtifactsDelegationTests(unittest.TestCase):
     """Subprocess outcome tests for `tools/untrack-workflow-artifacts.py`.
 
-    Covers plan `cf7f8z` E-04 / V-04. Drives the tool as an external process via `tests.support.run_tool`
+    Covers plan `98hos-bub13` E-04 / V-04. Drives the tool as an external process via `tests.support.run_tool`
     against a temporary repository containing a tracked root-level run record.
 
     FALSIFICATION AND DISCRIMINATOR VS REGRESSION GUARD ANALYSIS (V-04 / PR-B03):

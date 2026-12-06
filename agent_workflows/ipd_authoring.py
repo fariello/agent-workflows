@@ -36,7 +36,7 @@ UNASSIGNED_MARKER = "E-NEW"
 # Scaffold
 # --------------------------------------------------------------------------------------
 
-# The stable placeholder child id6 used in the scaffold's child table and checklist row (plan l1xkrr E-04).
+# The stable placeholder child id6 used in the scaffold's child table and checklist row (plan 24tuf-yin75 E-04).
 _ORCH_PLACEHOLDER_CHILD_ID6 = "c0ch01"
 
 # Per-heading placeholder body used in a fresh skeleton (kept minimal but conformant).
@@ -44,7 +44,7 @@ _SECTION_BODY = {
     S.H_WORKFLOW_HISTORY: "- {date} draft ({author}): created.",
     S.H_GOAL: "TODO: one or two sentences on what this plan achieves and why.",
     S.H_PROJECT_CONVENTIONS: (
-        # citeanchor mzc019 E-02: the anchor convention is emitted HERE, in the skeleton an author
+        # citeanchor 99sok-xoj73 E-02: the anchor convention is emitted HERE, in the skeleton an author
         # reads while writing Findings, and not only in the spec, because an author writing a Findings
         # table is not reading the IPD spec at that moment. Measured on the pending corpus: 81 of 89
         # plans carry `file:line` citations, so the current DEFAULT behavior is to reach for an offset,
@@ -74,7 +74,7 @@ _SECTION_BODY = {
     S.H_CROSS_IPD: "- TODO: each cross-child consistency check, naming the child plan (by id6) that performs it; a check no child performs needs a new child plan.",
 }
 
-# Kind-aware section body overrides for orchestrator plans (IPD dalmk4 E-02).
+# Kind-aware section body overrides for orchestrator plans (IPD 81qib-foj41 E-02).
 _ORCH_SECTION_BODY = {
     S.H_REQUIRED_TESTS: "TODO: this plan runs no tests; name the child plan (by id6) that performs the whole-Set measurement.",
 }
@@ -106,7 +106,7 @@ _VALID_INTRO = (
 def _exec_placeholder_leaf(kind: str = "child") -> str:
     # A fresh scaffold ships one already-assigned E-01 leaf (watermark 01) so it lints conforming
     # immediately. Authors add further work as `E-NEW` leaves and run `aw ipd sync` to assign them.
-    # An orchestrator emits a conforming typed child-tracking row (plan zojfn6 E-02).
+    # An orchestrator emits a conforming typed child-tracking row (plan 21naj-qug99 E-02).
     if kind == S.KIND_ORCHESTRATOR:
         action_line = LINT.render_orchestrator_row(
             ident="E-01",
@@ -143,7 +143,7 @@ def _gate_body() -> str:
 
 
 # --------------------------------------------------------------------------------------
-# Authoring-placeholder predicate (agentadhere Phase 1, IPD uisjns E-03; catalog invariant I-12).
+# Authoring-placeholder predicate (agentadhere Phase 1, IPD 80raw-xed61 E-03; catalog invariant I-12).
 # --------------------------------------------------------------------------------------
 
 # The ANCHORED scaffold placeholder markers emitted by `build_skeleton` above (OQ-02: match the
@@ -225,7 +225,7 @@ def normalize_author(author: str) -> str:
     """The author string in the shape the history readers and the setter guard accept.
 
     Parentheses become the `key=value` form :func:`oc_runipd.driver_actor` already emits, so the
-    tooling stops PRODUCING a shape its own setter refuses (plan fn2l1u E-05, resolving OQ-02).
+    tooling stops PRODUCING a shape its own setter refuses (plan 58vog-kom81 E-05, resolving OQ-02).
 
     WHY THIS EXISTS, since a cosmetic front-matter field looks harmless. ``--author`` reaches TWO
     places, not one: the ``- Author:`` field AND the scaffold's own first history line,
@@ -278,7 +278,7 @@ def build_skeleton(
 ) -> str:
     """Return a conformant post-cutover IPD body skeleton for ``kind`` from ``ipd_schema``.
 
-    Under spec ``4sd62s`` Section 4.1, plan metadata and workflow history live in
+    Under spec ``45xew-rij49`` Section 4.1, plan metadata and workflow history live in
     ``.aw/records/meta/<id6>.jsonl`` and the two-key YAML mirror is prepended by
     ``artifact_meta.create``. This function therefore emits NO metadata bullet block and NO
     ``## Workflow history`` section, starting its H2 sequence at ``## Goal`` to match
@@ -430,7 +430,7 @@ def _setid_length_guard(
 ) -> int:
     """Apply the shared setid mnemonic and length guard, printing its error/warning. 0 to proceed, 2 to refuse.
 
-    Delegates to :func:`config.validate_setid_for_authoring` (spec 2aqq1c R2) and never re-spells
+    Delegates to :func:`config.validate_setid_for_authoring` (spec 76yeh-wib20 R2) and never re-spells
     mnemonic or length comparisons locally; this wrapper only decides how `aw ipd scaffold` reports
     it (stderr under `--agent`/`--json`, stdout otherwise).
     """
@@ -500,7 +500,7 @@ def run_scaffold(args: argparse.Namespace) -> int:
     from_backlog = getattr(args, "from_backlog", None)
 
     # Validate raw unstripped --set against mnemonic syntax, length thresholds, existing repo IDs,
-    # explicit clustered plan_id, and --from-backlog id BEFORE any allocation or write (spec 2aqq1c R2).
+    # explicit clustered plan_id, and --from-backlog id BEFORE any allocation or write (spec 76yeh-wib20 R2).
     rc = _setid_length_guard(
         set_name,
         repo_root=repo_root,
@@ -533,7 +533,7 @@ def run_scaffold(args: argparse.Namespace) -> int:
         else:
             print(notice)
     author = _author_normalized
-    # planprio lkexaw E-10 (maintainer ruling 2026-09-24): Priority and Work-Kind are set WHERE THE
+    # planprio 17mox-xoc89 E-10 (maintainer ruling 2026-09-24): Priority and Work-Kind are set WHERE THE
     # WORK IS FIRST RECORDED. With `--from-backlog` that is the backlog item, so both are INHERITED
     # from it (with its Blocks-Release, so the gate travels with the work). Without it, this scaffold
     # IS the first recording, so both must be passed. An explicit flag overrides the item's value.
@@ -593,8 +593,8 @@ def run_scaffold(args: argparse.Namespace) -> int:
             short_description = stripped_summary
 
     when = date.today().strftime("%Y-%m-%d")
-    # History records record UTC per spec 4sd62s Section 4.2b (reusing artifact_core.utc_history_date,
-    # added by 5ivkdh E-01); human-facing names (- Date: and filename prefixes) remain machine-local
+    # History records record UTC per spec 45xew-rij49 Section 4.2b (reusing artifact_core.utc_history_date,
+    # added by 34sip-fob64 E-01); human-facing names (- Date: and filename prefixes) remain machine-local
     # per DECISIONS.md D55.
     history_date = _core.utc_history_date()
     apply = bool(getattr(args, "apply", False))
@@ -683,7 +683,7 @@ def run_scaffold(args: argparse.Namespace) -> int:
             rel_dest = None
         return meta_ctx, records_root, rel_dest
 
-    # Three explicit path/mint branches (spec 2aqq1c R3):
+    # Three explicit path/mint branches (spec 76yeh-wib20 R3):
     # (1) Explicit clustered --path carrying plan_id: no allocation; calls artifact_meta.create directly.
     # (2) Explicit non-clustered --path --legacy-name: checks overwrite and containment before allocating,
     #     then routes mint + artifact_meta.create through allocate_and_create.
@@ -1093,7 +1093,7 @@ def insert_id_line(text: str, id6: str) -> Optional[str]:
             break
         block.append(i)
     for prefix in _ID_ANCHOR_PREFIXES:
-        # The old format bolded its field names (`- **Status:** reviewed`); legacyfin `9en4fy` E-07
+        # The old format bolded its field names (`- **Status:** reviewed`); legacyfin `75wun-hin58` E-07
         # accepts that spelling of the SAME anchors. The Id line itself is always written plain, the
         # form every reader (`artifact_meta.read_text`, `artifact_meta.parse_metadata_block`) parses.
         bold = "- **" + prefix[2:] + "**"

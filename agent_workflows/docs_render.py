@@ -1,6 +1,6 @@
 """Render documentation tables FROM the evidence registries (never hand-copied claims).
 
-awoptimize Order 18 (`0zst62`) E-01 / E-02.
+awoptimize Order 18 (`96bac-ruy11`) E-01 / E-02.
 
 Support and performance tables in the operator/author/security documentation are GENERATED
 from their evidence registries (Order 10 capability, Orders 12/13 benchmark) so documented

@@ -1,4 +1,4 @@
-"""Tests for the single originating interactivity resolver (IPD da9n1s, Set svqhmp).
+"""Tests for the single originating interactivity resolver (IPD 73rav-xar90, Set 13kes-mac88).
 
 Covers:
 - E-01 / V-01: Two-level override (explicit argument beats process-wide), setter/getter round-trip,

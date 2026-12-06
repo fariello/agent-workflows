@@ -1,4 +1,4 @@
-"""Behavioral tests for the children-not-approved orchestrator refusal reason (ntto7n / swk6r8).
+"""Behavioral tests for the children-not-approved orchestrator refusal reason (76toy-kof61 / 61qav-zon70).
 
 Distinguishes an orchestrator whose children merely await human approval (never dispatched)
 from one whose children ran and failed.

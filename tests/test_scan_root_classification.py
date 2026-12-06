@@ -1,9 +1,9 @@
-"""Restore behavioral coverage of SCAN_ROOTS classification completeness (IPD 2uw25m).
+"""Restore behavioral coverage of SCAN_ROOTS classification completeness (IPD 91diq-qac84).
 
 Guarantees that every artifact_core.SCAN_ROOTS entry either classifies to a
 TreePolicy through attention._classify_tree or is a member of a closed, named,
 separately justified exemption set, so any root scanned and silently dropped
-(the TODO.md defect closed by diof9n) fails the test suite.
+(the TODO.md defect closed by 54nir-rav74) fails the test suite.
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ def find_unclassified_roots(roots: Iterable[str] | None = None) -> List[str]:
 
 
 class ScanRootClassificationTests(unittest.TestCase):
-    """Restore behavioral coverage of SCAN_ROOTS classification completeness (IPD 2uw25m)."""
+    """Restore behavioral coverage of SCAN_ROOTS classification completeness (IPD 91diq-qac84)."""
 
     CITATION_ONLY_ROOT_DOCS = CITATION_ONLY_ROOT_DOCS
     LEGACY_CONTAINER_ROOTS = LEGACY_CONTAINER_ROOTS

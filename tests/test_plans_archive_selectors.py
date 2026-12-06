@@ -1,4 +1,4 @@
-"""Outcome tests for plans archive selectors (Set awrenamesel, Order 03, IPD 1x4tdo).
+"""Outcome tests for plans archive selectors (Set awrenamesel, Order 03, IPD 39soq-sex41).
 
 Asserts observable outcomes (exit codes and file moves) for:
 - Filename and path targets archiving terminal plans
@@ -448,7 +448,7 @@ def test_e05_guard_foreign_type_path_refuses(tmp_path: Path):
 
 @pytest.mark.core
 class TestArchiveNormalizedSelectors:
-    """Covers mnlaoa E-03 / V-03 for aw archive: -s/-d narrow preview and --apply only moves matching files."""
+    """Covers 13nor-yaz62 E-03 / V-03 for aw archive: -s/-d narrow preview and --apply only moves matching files."""
 
     def test_archive_preview_and_apply_narrowed_by_status_and_date(
         self, tmp_path: Path

@@ -12,7 +12,7 @@ Pricing comes from the LiteLLM proxy admin endpoints (`/model/info`, falling bac
 endpoint (plain OpenAI, Google Gemini, and any other gateway without a LiteLLM pricing API)
 are reported as skipped and left byte-identical rather than guessed at.
 
-Safety posture (ocsync-01 g7hljt, hardened by /plan-review):
+Safety posture (ocsync-01 59tey-sor38, hardened by /plan-review):
 - Writes by default; pass `--dry-run` to preview. `--apply` is retained as an explicit synonym for writing.
 - The bearer key is sent over https ONLY. A non-https base URL is skipped without issuing a
   request unless the caller passes `--allow-insecure`, and even then only to a loopback host.
@@ -655,7 +655,7 @@ def _classify_target(path: Path) -> ConfigTarget:
 
 
 # --------------------------------------------------------------------------------------
-# runprofile Order 02 (p0l1to) E-01: the READ-ONLY model catalog
+# runprofile Order 02 (83goj-huj21) E-01: the READ-ONLY model catalog
 #
 # The profile wizard needs to show the user the models THEIR OpenCode can actually see. That
 # is a different job from everything else in this module: `update-models` WRITES the config
@@ -830,12 +830,12 @@ def models_from_config(config: Any) -> Tuple[str, ...]:
 
 
 # --------------------------------------------------------------------------------------
-# runverdict Order 07 (w33lrl) E-01/E-02: the HOST DEFAULT MODEL and its RATE CARD
+# runverdict Order 07 (10huh-kam89) E-01/E-02: the HOST DEFAULT MODEL and its RATE CARD
 #
 # WHY THESE ARE NEW FUNCTIONS RATHER THAN A REUSE OF THE THREE ABOVE. `models_from_config`
 # returns the CATALOG of declared `provider.<name>.models.<id>` keys; it can say WHICH models
 # exist and can never say which one is DEFAULT, because the default is the config's TOP-LEVEL
-# `model` key and nothing in this package read it before now (`w33lrl` F-12). An executor
+# `model` key and nothing in this package read it before now (`10huh-kam89` F-12). An executor
 # pointed at the catalog reader gets a list and no answer, so the accessor below exists.
 #
 # THEY CARRY `models_from_config`'S NO-SECRET GUARANTEE, stated in each docstring and held to
@@ -852,7 +852,7 @@ DEFAULT_MODEL_KEY_AGENT = "agent.model"
 DEFAULT_MODEL_KEY_SMALL = "small_model"
 
 #: Named reasons the default model is UNKNOWN. Each is a distinguishable, reachable state, never
-#: a stand-in for "absent" (the `x0spmh` absent-versus-zero rule applied to identity).
+#: a stand-in for "absent" (the `58con-few76` absent-versus-zero rule applied to identity).
 DEFAULT_MODEL_NO_CONFIG = "no-config-found"
 DEFAULT_MODEL_UNPARSEABLE = "unparseable-config"
 DEFAULT_MODEL_NOT_DECLARED = "no-default-model-key"
@@ -869,7 +869,7 @@ CARD_NOT_RESOLVABLE_HOST = "host-card-not-in-any-readable-config"
 #: The card component names, in the order the config declares them. Four are READ; how many are
 #: PRESENT is a property of each model (measured live: 47 of 80 priced models carry only
 #: `input`/`output`), which is why the record names an unknown per absent component rather than
-#: assuming a four-component shape (`w33lrl` F-13).
+#: assuming a four-component shape (`10huh-kam89` F-13).
 CARD_COMPONENTS: Tuple[str, ...] = ("input", "cache_read", "cache_write", "output")
 
 #: The unit the config stores, recorded EXPLICITLY beside the values. The config is ALREADY in
@@ -882,7 +882,7 @@ CARD_UNIT = "$/Mtok"
 #: config asserted a price and the assertion is unusable, which is an operator-visible defect
 #: rather than a model the gateway does not price.
 CARD_COMPONENT_MALFORMED = "malformed"
-#: A component the `cost` block does not mention at all. NOT zero: research `x0spmh` records a
+#: A component the `cost` block does not mention at all. NOT zero: research `58con-few76` records a
 #: `cache_read = $0` read as "cache reads are free" when in fact an unpriced component was
 #: hiding 73.9 percent of a $16.41 turn.
 CARD_COMPONENT_ABSENT = "absent"
@@ -1028,7 +1028,7 @@ def card_from_config(config: Any, model_id: str) -> Tuple[Dict[str, Any], str]:
     means no card at all (no such model, or no ``cost`` block) and ``components`` is empty.
 
     AN ABSENT COMPONENT IS NEVER A ZERO, and that distinction is the whole point of this function.
-    Research `x0spmh` records the card being corrected mid-history from an era where ``cache_read``
+    Research `58con-few76` records the card being corrected mid-history from an era where ``cache_read``
     was UNPRICED, and the resulting ``$0`` was read as evidence that cache reads were free when
     they were in fact 73.9 percent of a $16.41 turn. Measured live, 47 of the 80 priced models in
     the maintainer's config carry ONLY ``input`` and ``output``, so a partial card is the MAJORITY
@@ -1071,7 +1071,7 @@ def card_from_config(config: Any, model_id: str) -> Tuple[Dict[str, Any], str]:
         # `per_million`'s refusal posture WITHOUT its multiplication: reject a bool (which is an
         # int in Python and would price at 1.0), a string, and a negative number. A GENUINE ZERO
         # is KEPT as 0.0, because "priced at zero" and "not priced" are different facts and the
-        # `x0spmh` trap is exactly the confusion of the two.
+        # `58con-few76` trap is exactly the confusion of the two.
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             components[component] = CARD_COMPONENT_MALFORMED
         elif value < 0:

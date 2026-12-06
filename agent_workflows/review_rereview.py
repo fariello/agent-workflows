@@ -1,6 +1,6 @@
 """AW-REVIEW re-review marker parser, runner triggers, and bounded re-review loop.
 
-Implements spec k3yx72 Section 8 and Set revsteps IPD is2xiv (Orders 01-05).
+Implements spec 34var-nim29 Section 8 and Set revsteps IPD 89mir-deq42 (Orders 01-05).
 """
 
 from __future__ import annotations

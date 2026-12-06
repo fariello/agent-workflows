@@ -1,4 +1,4 @@
-"""Unit tests for the zero-dispatch outcome word in the run summary table (plan 4po0sc).
+"""Unit tests for the zero-dispatch outcome word in the run summary table (plan 30suv-vaf93).
 
 Validates:
 1. Falsifiable core: zero-dispatch runs with operator remedies render NO WORK PERFORMED,
@@ -39,7 +39,7 @@ def _item(**overrides: Any) -> dict[str, Any]:
     item: dict[str, Any] = {
         "position": 1,
         "id6": "test01",
-        "setid": "b7oicl",
+        "setid": "80hip-cic19",
         "action": "execute",
         "status": "reviewed",
         "verification_status": "verified",
@@ -101,7 +101,7 @@ class ZeroDispatchOutcomeFalsifiableCoreTests(unittest.TestCase):
         self.assertNotIn("COMPLETED", _outcome_line(rendered))
 
     def test_case_b_eight_needs_approval_items_renders_no_work_performed(self) -> None:
-        """(b) Eight-plan em0z50 shape renders NO WORK PERFORMED."""
+        """(b) Eight-plan 89mot-mep53 shape renders NO WORK PERFORMED."""
         queue = [
             _item(
                 position=i,
@@ -572,7 +572,7 @@ class ZeroDispatchOutcomeRegressionFenceTests(_DepthTestBase):
         item = _item(
             position=1,
             id6="test01",
-            setid="b7oicl",
+            setid="80hip-cic19",
             action="execute",
             status="reviewed",
             verification_status="verified",
@@ -598,7 +598,7 @@ class ZeroDispatchOutcomeRegressionFenceTests(_DepthTestBase):
         # Per-artifact row is unchanged
         self.assertEqual(
             _row(lines, "│  01 │"),
-            "│  01 │  01 │ test01 │ b7oicl │ execute │ ◑ reviewed │ verified │        - │     - │       - │      - │       - │         - │",
+            "│  01 │  01 │ test01 │ 80hip-cic19 │ execute │ ◑ reviewed │ verified │        - │     - │       - │      - │       - │         - │",
         )
 
         # Totals row is unchanged
@@ -643,7 +643,7 @@ class ZeroDispatchOutcomeRegressionFenceTests(_DepthTestBase):
         )
 
     def test_outcome_color_selection(self) -> None:
-        """Outcome word SGR color selection across ladder rungs and color depths (4po0sc, 5apgyn)."""
+        """Outcome word SGR color selection across ladder rungs and color depths (30suv-vaf93, 88kin-hum76)."""
         self._capable_tty()
         self._pin("256")
 
@@ -722,7 +722,7 @@ class ZeroDispatchOutcomeRegressionFenceTests(_DepthTestBase):
         )
         self.assertEqual(_extract_sgr_code(r_nonsense, "NOTHING TO DO"), "36")
 
-        # 5apgyn E-02 (a) & (b): BLOCKED across all six queue status shapes at depth 256 and under Palette(False)
+        # 88kin-hum76 E-02 (a) & (b): BLOCKED across all six queue status shapes at depth 256 and under Palette(False)
         blocked_shapes = (
             "blocked",
             "dependency-blocked",
@@ -749,7 +749,7 @@ class ZeroDispatchOutcomeRegressionFenceTests(_DepthTestBase):
                 self.assertIn("Outcome: BLOCKED", r_blk_plain)
                 self.assertNotIn("\033[", r_blk_plain)
 
-        # 5apgyn E-02 (b2): depth pinned to 16 -> SGR 35 and no 38;5;208; pinned to none -> no escape
+        # 88kin-hum76 E-02 (b2): depth pinned to 16 -> SGR 35 and no 38;5;208; pinned to none -> no escape
         self._pin("16")
         for st in blocked_shapes:
             with self.subTest(status=st, depth="16"):

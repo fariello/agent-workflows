@@ -1,4 +1,4 @@
-"""Tests for plan r20rid (backlog 2mcirl): compatibility contract, previewable idempotent
+"""Tests for plan 53fis-fih56 (backlog 53taq-get59): compatibility contract, previewable idempotent
 migration/update, rollback + interrupted-recovery + downgrade warning, and opt-in deprecation
 diagnostics.
 

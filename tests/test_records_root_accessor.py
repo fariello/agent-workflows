@@ -1,6 +1,6 @@
 """Subprocess and unit tests for records root accessor and home records backend.
 
-Validates IPD kfnfji (Set cleantgt).
+Validates IPD 45jic-huq42 (Set cleantgt).
 """
 
 from __future__ import annotations
@@ -211,12 +211,12 @@ def test_home_records_reproduction_history_sidecar(home_records_env):
 def test_home_records_reproduction_prompts_index(home_records_env):
     """aw index prompts must succeed on a home-backed project, not fail with FileNotFoundError.
 
-    It is an alias of `aw index rebuild` (IPD `tqknnc`), so it writes no INDEX file in the
+    It is an alias of `aw index rebuild` (IPD `37koj-qic33`), so it writes no INDEX file in the
     target or under AW_HOME.
 
     The home-backed prompts directory is pre-created first, exactly where the resolver
     places it (as `aw install` does), because index writes refuse on an absent records
-    directory by design (plan fbdxmh). The refusal itself is pinned by
+    directory by design (plan 16dod-nop82). The refusal itself is pinned by
     test_home_records_prompts_index_refuses_absent_dir.
     """
     target, home, aw_home = home_records_env
@@ -245,7 +245,7 @@ def test_home_records_reproduction_prompts_index(home_records_env):
 def test_home_records_prompts_index_refuses_absent_dir(home_records_env):
     """With no prompts directory anywhere, aw index prompts refuses and creates nothing.
 
-    Pins the fbdxmh contract on a home-backed project: exit 2 (cannot-run), a
+    Pins the 16dod-nop82 contract on a home-backed project: exit 2 (cannot-run), a
     records-dir-missing diagnostic naming the home-resolved directory (not an in-repo
     .aw/records path), no traceback, and no directory created in the target or AW_HOME.
     """
@@ -948,7 +948,7 @@ def test_home_records_direct_project_context_query_uses_aw_home_state(
     )
 
     ctx = project_context.resolve_project_context(target_repo=str(target))
-    # resolve_project_context itself stays unchanged for tracked delivery_mode (spec 20260810-hc47zz-01).
+    # resolve_project_context itself stays unchanged for tracked delivery_mode (spec 20260810-22moq-row81-01).
     assert (
         Path(ctx.logical_roots["state"]).resolve()
         == (target / ".aw" / "state").resolve()

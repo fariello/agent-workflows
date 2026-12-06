@@ -1,4 +1,4 @@
-"""Tests for walkthrough id6 filenames and cutover (IPD nrqo90)."""
+"""Tests for walkthrough id6 filenames and cutover (IPD 68bub-ret15)."""
 
 from __future__ import annotations
 
@@ -109,13 +109,13 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 # Deliberately independent of check_engine so the test can disagree with
 # the normalizer: collapsing this onto _identity_slot_token would make
-# the anti-vacuity floor vacuous again (IPD aisk5z E-07).
+# the anti-vacuity floor vacuous again (IPD 40caq-cav13 E-07).
 _LEGACY_NAME_PREFIX_RE = re.compile(r"^\d{8}-\d{4}-\d{2}-")
 
 # Grandfathered bullet-less walkthrough (commit 9a1c4206: "have none and keep their id6 in the filename only")
 BULLETLESS_GRANDFATHERED = frozenset(
     {
-        "20260823-35xfvu-01-35xfvu-highpbacklog0822-execution-decisions.walkthrough.md",
+        "20260823-highpbacklogex-01-79mub-mos38-highpbacklog0822-execution-decisions.walkthrough.md",
     }
 )
 

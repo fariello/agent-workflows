@@ -1,4 +1,4 @@
-"""Tests for cross-host resource telemetry (IPD lhccjf, Set runanalytics, E-01..E-06 and E-08).
+"""Tests for cross-host resource telemetry (IPD 17far-cah71, Set runanalytics, E-01..E-06 and E-08).
 
 WHY THE PRIVACY ASSERTIONS HERE DO NOT REST ON ``aw sanitize``, WHICH IS THE POINT OF THIS SUITE.
 Measured on this repository's own detector: :func:`agent_workflows.leak_sanitizer.scan_text` over a
@@ -17,7 +17,7 @@ detector that was not looking are otherwise indistinguishable.
 NO SENSITIVE LITERAL IS COMMITTED IN THIS FILE. Every canary is assembled from fragments at
 runtime, the convention the detection engine itself follows for its own patterns. Pasting a
 real-shaped canary would make ``aw sanitize --agent`` fail on this very file, which sibling
-``bzz5e6``'s review demonstrated by accident.
+``50muk-wav49``'s review demonstrated by accident.
 
 NO TEST HERE PERFORMS A REAL SUBPROCESS CALL, A REAL SLEEP, OR NETWORK ACCESS, and that is asserted
 BY CONSTRUCTION rather than hoped for: the probe layer is reached through an injected adapter, and
@@ -25,7 +25,7 @@ the tests that must prove the absence of a subprocess install a stub that RAISES
 
 Stdlib unittest only.
 
-Restored for backlog yqpb7q (findings b1mx2w, source revision 19313eed^). The original file's
+Restored for backlog 50cew-por16 (findings 73zom-mat56, source revision 19313eed^). The original file's
 ast-based source-reading helpers and docstring-text assertions were deliberately not restored
 per repository test conventions forbidding code-pinning tests.
 """
@@ -147,7 +147,7 @@ class EventSchemaTests(unittest.TestCase):
             {
                 "sequence": 3,
                 "run_id": "run-20260913T195954Z-867725",
-                "ipd_id6": "lhccjf",
+                "ipd_id6": "17far-cah71",
                 "set_id": "runanalytics",
                 "position": 1,
                 "attempt": 1,
@@ -873,7 +873,7 @@ class CollectorLifecycleTests(unittest.TestCase):
             collector = _collector(
                 root,
                 context={
-                    "ipd_id6": "lhccjf",
+                    "ipd_id6": "17far-cah71",
                     "set_id": "runanalytics",
                     "host": "opencode",
                     "not_an_allowlisted_field": "dropped",
@@ -882,7 +882,7 @@ class CollectorLifecycleTests(unittest.TestCase):
             with collector:
                 pass
             event = _read_events(root / tel.TELEMETRY_FILENAME)[0]
-            self.assertEqual(event["ipd_id6"], "lhccjf")
+            self.assertEqual(event["ipd_id6"], "17far-cah71")
             self.assertEqual(event["host"], "opencode")
             self.assertNotIn("not_an_allowlisted_field", event)
 
@@ -1254,10 +1254,10 @@ class PrivacyCorpusTests(unittest.TestCase):
 
 
 # ================================================================================================
-# Residual branch coverage for the 24 unguarded-unreached keys (IPD 8bhcd3, E-02)
+# Residual branch coverage for the 24 unguarded-unreached keys (IPD 50zax-rak23, E-02)
 # ================================================================================================
 class ResidualKeyBranchTests(unittest.TestCase):
-    """Residual branch coverage for the 24 unguarded-unreached keys from backlog yqpb7q."""
+    """Residual branch coverage for the 24 unguarded-unreached keys from backlog 50cew-por16."""
 
     def test_parse_accelerator_csv_blank_line_skip_and_empty(self) -> None:
         parsed = tel._parse_accelerator_csv(

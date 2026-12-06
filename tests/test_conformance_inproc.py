@@ -1,4 +1,4 @@
-"""Behavioral tests for run_cli_inproc in tests/conformance_matrix.py (IPD c8bfp9 E-04 / V-04).
+"""Behavioral tests for run_cli_inproc in tests/conformance_matrix.py (IPD 66dom-few65 E-04 / V-04).
 
 Asserts:
 1. Parity: equal (returncode, stdout) against run_cli for cheap leaves (--version, layout --agent, usage error).
@@ -44,7 +44,7 @@ class ConformanceInprocTests(unittest.TestCase):
 
     def test_parity_usage_error(self) -> None:
         """Assert run_cli_inproc matches run_cli for usage errors."""
-        argv = ["--non-existent-flag-for-testing-c8bfp9"]
+        argv = ["--non-existent-flag-for-testing-66dom-few65"]
         res_sub = run_cli(argv)
         res_inp = run_cli_inproc(argv)
         self.assertEqual(res_inp.returncode, res_sub.returncode)

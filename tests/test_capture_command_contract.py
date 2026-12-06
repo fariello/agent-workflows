@@ -1,6 +1,6 @@
 """Tests for capture_command's output-text contract, CapturedToolEvent, and consumers.
 
-toolevtext-01 (`emzbut`) E-05, E-06.
+toolevtext-01 (`38tub-sif56`) E-05, E-06.
 Validates the typed out-of-band attribute contract, key set consistency,
 persistence safety against the ledger store, error paths, decode asymmetry,
 and end-to-end consumer behavior.

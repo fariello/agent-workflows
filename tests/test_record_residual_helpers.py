@@ -1,7 +1,7 @@
 """Direct behavioral tests for agent record validation, id6 collision sets, and artifact type inference.
 
 Restores core-tier behavioral coverage for record-handling residual helpers recorded in
-backlog item nzc6dm, plan v44udc, and findings wo21z5:
+backlog item 13rin-juz78, plan 63sut-bec68, and findings 30kar-dus97:
 - agent_schema.validate_agent_record (group 22)
 - artifact_rename._existing_type_id6s (group 23)
 - doctor._infer_artifact_type (group 34)

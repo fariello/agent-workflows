@@ -141,7 +141,7 @@ class RunIdCollisionTests(unittest.TestCase):
         """telemetry_safe_context keeps the run_id correlation field for suffixed IDs."""
         ctx = {
             "run_id": "run-20260929T013453Z-1234-2",
-            "ipd_id6": "6mdtnu",
+            "ipd_id6": "43tin-ruv65",
             "set_id": "runidcollide",
             "execution_id": "exec-1",
             "provider": "google",

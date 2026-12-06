@@ -1,6 +1,6 @@
 """Fresh-session agy verifier mode contract and model-free test doubles.
 
-awoptimize Order 11 (`bmd1ur`) E-04:
+awoptimize Order 11 (`39tar-xay93`) E-04:
 
 Replace the same-session agy audit as the COMPLETION path with a fresh-session verifier
 mode that consumes the Order-08 verifier packet. Execution and verification MUST use

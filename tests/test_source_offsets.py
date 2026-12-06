@@ -1,4 +1,4 @@
-"""Tests for pure source offsets detector and CLI (IPD pyuw4v, backlog 7jl2bf).
+"""Tests for pure source offsets detector and CLI (IPD 69mur-cin48, backlog 42xuv-tuy32).
 
 Asserts OUTCOMES of the detector and the CLI on self-written fixtures, never code structure.
 P16 compliant: behavioral assertions only, no code-structure pinning, no live-tree census counts.

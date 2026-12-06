@@ -1,4 +1,4 @@
-"""Tests for prose em and en dash advisories in IPD lint, specs check, and backlog check (spec ecmw83 R-07, AC-05)."""
+"""Tests for prose em and en dash advisories in IPD lint, specs check, and backlog check (spec 26suj-qic41 R-07, AC-05)."""
 
 import argparse
 from pathlib import Path
@@ -178,7 +178,7 @@ class TestTableDrivenArtifactAdvisories:
             assert len(dash_advisories) == 2
             for adv in dash_advisories:
                 assert adv.code == "IPD-C802"
-                assert "spec ecmw83 R-07" in adv.message
+                assert "spec 26suj-qic41 R-07" in adv.message
         else:
             assert len(dash_advisories) == 0
 
@@ -198,7 +198,7 @@ class TestTableDrivenArtifactAdvisories:
             for adv in dash_advisories:
                 assert adv.severity == "info"
                 assert adv.rule == "spec.prose-dash"
-                assert "spec ecmw83 R-07" in adv.detail
+                assert "spec 26suj-qic41 R-07" in adv.detail
         else:
             assert len(dash_advisories) == 0
 
@@ -220,13 +220,13 @@ class TestTableDrivenArtifactAdvisories:
             for adv in dash_advisories:
                 assert adv.severity == "info"
                 assert adv.rule == "backlog.prose-dash"
-                assert "spec ecmw83 R-07" in adv.detail
+                assert "spec 26suj-qic41 R-07" in adv.detail
         else:
             assert len(dash_advisories) == 0
 
 
 class TestRequiredInvariants:
-    """Specific required invariants (a) through (d) from plan k2x0yl E-04."""
+    """Specific required invariants (a) through (d) from plan 12ruw-yiv58 E-04."""
 
     def test_a_validators_return_no_prose_dash_drift(self, tmp_path):
         """(a) specs.validate_spec and backlog.validate_item return no *.prose-dash drift for a dash-bearing artifact."""

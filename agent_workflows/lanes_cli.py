@@ -1,6 +1,6 @@
 """CLI interface for managing worker and review sweep lanes (aw lanes list/prune).
 
-lanegc Order 01 (45z93e) E-03, E-04, E-07.
+lanegc Order 01 (26qih-quy95) E-03, E-04, E-07.
 """
 
 from __future__ import annotations

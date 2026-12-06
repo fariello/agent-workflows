@@ -1,7 +1,7 @@
 """Behavioral tests for benchmark ablation cell key, metric summaries, and gate results.
 
-Restores behavioral coverage for residual benchmark keys recorded in backlog item nzc6dm
-(Set trimgap), plan 1z19cn, and research findings wo21z5.
+Restores behavioral coverage for residual benchmark keys recorded in backlog item 13rin-juz78
+(Set trimgap), plan 99zok-fip70, and research findings 30kar-dus97.
 """
 
 from __future__ import annotations

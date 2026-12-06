@@ -1,6 +1,6 @@
 """Tests for CI health checkup module and CLI.
 
-Covers cases (a) through (h) specified in IPD n7xlhm:
+Covers cases (a) through (h) specified in IPD 24coq-bop80:
 (a) passing, failing, and unknown CI shapes
 (b) commits-since computed from first-parent history
 (c) interval: not due below N, due at N, disabled at 0

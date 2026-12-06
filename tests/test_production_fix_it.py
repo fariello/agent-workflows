@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Tests for production fix-it turns on stall, crash, or spawn failure (IPD ob7aq9).
+"""Tests for production fix-it turns on stall, crash, or spawn failure (IPD 52van-qoq53).
 
 Validates all 12 cases of E-10 and the report test of E-11 across both hosts (oc and agy).
 """
@@ -298,10 +298,10 @@ def _write_orchestrator_plan(
 
 
 class TestProductionFixIt(unittest.TestCase):
-    """Test suite validating IPD ob7aq9."""
+    """Test suite validating IPD 52van-qoq53."""
 
     def test_e10_01_backlog_production_stall_then_success(self) -> None:
-        """E-10 (1): Backlog production stall then success in the same lane, with a fresh session (w93his)."""
+        """E-10 (1): Backlog production stall then success in the same lane, with a fresh session (17cux-jeg56)."""
         for host_label, mod in _HOSTS:
             with self.subTest(host=host_label):
                 with tempfile.TemporaryDirectory() as td:
@@ -413,7 +413,7 @@ class TestProductionFixIt(unittest.TestCase):
                     self.assertEqual(attempts[1]["fix_it_lane"], "resumed")
                     self.assertEqual(attempts[1]["worktree"], attempts[0]["worktree"])
                     self.assertEqual(received_sessions[0], None)
-                    # w93his: the correction re-adopts the LANE but starts a FRESH session by default.
+                    # 17cux-jeg56: the correction re-adopts the LANE but starts a FRESH session by default.
                     self.assertEqual(attempts[1].get("fix_it_session"), "fresh")
                     self.assertEqual(received_sessions[1], None)
 

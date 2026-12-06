@@ -1,6 +1,6 @@
 """Tests verifying single-definition recovery routing and reconciliation.
 
-recovone (`cdxcbh`): single working definitions in runner_shared for
+recovone (`73rib-qok90`): single working definitions in runner_shared for
 classify_recovery_disposition, build_verify_and_continue_notice,
 route_recovery_turn, and reconcile_disposition.
 """
@@ -246,12 +246,12 @@ class TestClassifyRecoveryDispositionBehavior(_TempGitRepoTestCase):
     def test_legacy_wip_snapshot_subject_treated_as_real_work_not_snapshot(
         self,
     ) -> None:
-        """Pin that the live routing path uses the canonical snapshot predicate (vbhat9 E-04).
+        """Pin that the live routing path uses the canonical snapshot predicate (64waz-red63 E-04).
 
-        Backlog 2yjc5l reported a dead divergent copy in runner_shared that matched commit
+        Backlog 52gop-ciz48 reported a dead divergent copy in runner_shared that matched commit
         subjects with `subj.startswith('wip(snapshot):')`, whereas canonical snapshots use
         `worktree_lease.INTERRUPTED_SNAPSHOT_SUBJECT_PREFIX`. This test would FAIL under
-        the dead body backlog 2yjc5l measured, which classified that subject as a snapshot
+        the dead body backlog 52gop-ciz48 measured, which classified that subject as a snapshot
         and would have dispatched a FRESH EXECUTION, redoing finished work.
         """
         lane_id = "recov06"

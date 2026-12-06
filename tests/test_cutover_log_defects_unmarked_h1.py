@@ -1,15 +1,15 @@
-"""Core behavioral regression tests for the five unmarked-tier cutover defects (IPD 3ekfua).
+"""Core behavioral regression tests for the five unmarked-tier cutover defects (IPD 80vax-jod12).
 
 Covers backlog items:
-- mquirg: status_set approval set on same-status approved updates and artifact_meta.replay
+- 63did-nij88: status_set approval set on same-status approved updates and artifact_meta.replay
   readiness unset on to-review -> draft transitions (while non-backward unset stays refused).
-- vmkwi7: runner_shared.run_review_sequence bounded single restart on both r_err and disp_err
+- 58dex-gem28: runner_shared.run_review_sequence bounded single restart on both r_err and disp_err
   without re-copying prior-attempt resume state.
-- 1aoth6: runner_shared.spec_edit_record, record_item_spec_edits, and spec_edit_summary reading
+- 57nor-yoh78: runner_shared.spec_edit_record, record_item_spec_edits, and spec_edit_summary reading
   log-backed scope_paths with legacy text fallback and missing-file fail-soft.
-- jxfxhu: check_engine.check_staged_illegal_backlog_transition inspecting staged meta logs,
+- 61gof-wow91: check_engine.check_staged_illegal_backlog_transition inspecting staged meta logs,
   deduplicating meta+markdown, and preserving all five Refusals-to-Refuse.
-- 0dfbki: check_engine._item_graduated_date and _spec_implementing_date reading op == "create"
+- 49fun-kap86: check_engine._item_graduated_date and _spec_implementing_date reading op == "create"
   status dates with observed_day precedence for pre-cutover grandfathering.
 """
 
@@ -150,7 +150,7 @@ def _write_direct_create_log(
 
 
 # ---------------------------------------------------------------------------
-# Defect 1: mquirg (status_set approval + artifact_meta.replay readiness)
+# Defect 1: 63did-nij88 (status_set approval + artifact_meta.replay readiness)
 # ---------------------------------------------------------------------------
 
 
@@ -327,7 +327,7 @@ def test_mquirg_non_backward_unset_readiness_still_refused(tmp_path: Path) -> No
 
 
 # ---------------------------------------------------------------------------
-# Defect 2: vmkwi7 (run_review_sequence bounded single restart on r_err & disp_err)
+# Defect 2: 58dex-gem28 (run_review_sequence bounded single restart on r_err & disp_err)
 # ---------------------------------------------------------------------------
 
 
@@ -426,7 +426,7 @@ def test_vmkwi7_rereview_resume_exception_restarts_once_then_fails_incomplete(
     _git(repo, "add", "-A")
     _git(repo, "commit", "-q", "-m", "seed plan")
 
-    run_dir = repo / ".aw" / "state" / "runs" / "run-vmkwi7-rerr"
+    run_dir = repo / ".aw" / "state" / "runs" / "run-58dex-gem28-rerr"
     (run_dir / "sessions").mkdir(parents=True, exist_ok=True)
     snap_dir = run_dir / "snapshots"
     snap_dir.mkdir(parents=True, exist_ok=True)
@@ -471,7 +471,7 @@ def test_vmkwi7_rereview_resume_exception_restarts_once_then_fails_incomplete(
         "attempts": [prior_attempt, current_attempt],
     }
     state: dict[str, Any] = {
-        "run_id": "run-vmkwi7-rerr",
+        "run_id": "run-58dex-gem28-rerr",
         "repo": str(repo),
         "options": {"action": "review", "review_mode": "steps", "quick_ok": True},
         "queue": [item],
@@ -562,7 +562,7 @@ def test_vmkwi7_dispatch_resume_exception_restarts_once_then_fails_incomplete(
     _git(repo, "add", "-A")
     _git(repo, "commit", "-q", "-m", "seed plan")
 
-    run_dir = repo / ".aw" / "state" / "runs" / "run-vmkwi7-disperr"
+    run_dir = repo / ".aw" / "state" / "runs" / "run-58dex-gem28-disperr"
     (run_dir / "sessions").mkdir(parents=True, exist_ok=True)
     snap_dir = run_dir / "snapshots"
     snap_dir.mkdir(parents=True, exist_ok=True)
@@ -601,7 +601,7 @@ def test_vmkwi7_dispatch_resume_exception_restarts_once_then_fails_incomplete(
         "attempts": [prior_attempt, current_attempt],
     }
     state: dict[str, Any] = {
-        "run_id": "run-vmkwi7-disperr",
+        "run_id": "run-58dex-gem28-disperr",
         "repo": str(repo),
         "options": {"action": "review", "review_mode": "steps"},
         "queue": [item],
@@ -670,7 +670,7 @@ def test_vmkwi7_dispatch_resume_exception_restarts_once_then_fails_incomplete(
 
 
 # ---------------------------------------------------------------------------
-# Defect 3: 1aoth6 (spec_edit_record, record_item_spec_edits, spec_edit_summary)
+# Defect 3: 57nor-yoh78 (spec_edit_record, record_item_spec_edits, spec_edit_summary)
 # ---------------------------------------------------------------------------
 
 
@@ -852,7 +852,7 @@ def test_1aoth6_spec_edit_summary_log_backed_legacy_fallback_and_missing_failsof
 
 
 # ---------------------------------------------------------------------------
-# Defect 4: jxfxhu (check_staged_illegal_backlog_transition log-aware)
+# Defect 4: 61gof-wow91 (check_staged_illegal_backlog_transition log-aware)
 # ---------------------------------------------------------------------------
 
 
@@ -993,7 +993,7 @@ def test_jxfxhu_skips_non_backlog_new_deleted_and_unknown_status(
 
 
 # ---------------------------------------------------------------------------
-# Defect 5: 0dfbki (_item_graduated_date and _spec_implementing_date create-op)
+# Defect 5: 49fun-kap86 (_item_graduated_date and _spec_implementing_date create-op)
 # ---------------------------------------------------------------------------
 
 

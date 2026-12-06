@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regression test suite pinning canonical status readers and spelling-independence (qvfd4l).
+"""Regression test suite pinning canonical status readers and spelling-independence (46fan-dar37).
 
 Pins behavior across the four measured reader surfaces:
   (1) render_stream.render_run_summary_table progress denominator

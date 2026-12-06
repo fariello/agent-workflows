@@ -33,7 +33,7 @@ the load-bearing choice: the `id6` is the repo's stable cross-tree handle (the s
 `from_backlog`, `from_spec`, and `item_dependencies`), so the join survives a rename. When a subject
 has multiple review files (such as multi-file refinement reviews that carry their own `id6` or
 separate gate re-review files), each additional file carries a stable `ref` in its front matter and
-matching `review_ref` on its events in the subject's metadata log (spec `4sd62s` 4.1a point K4).
+matching `review_ref` on its events in the subject's metadata log (spec `45xew-rij49` 4.1a point K4).
 
 The grammar is artifact-neutral, so the same filename shape serves a plan review and a spec review.
 The artifact TYPE is recorded in the front matter's `subject_type`, not in the filename.
@@ -103,7 +103,7 @@ Read them back with one command:
 ```bash
 aw show review-decisions                  # every recorded decision
 aw show review-decisions --irreversible   # only the ones that cannot be undone
-aw show review-decisions c621h9           # one reviewed plan
+aw show review-decisions 68sif-zek41           # one reviewed plan
 ```
 
 That verb is READ-ONLY and exits 0 even when nothing is recorded, because an empty audit trail is a
@@ -172,7 +172,7 @@ for gating purposes, as are `open` and `replan`.
 
 ## Front matter and subject-log events
 
-A review record has NO event log of its own and NO `id:` key in its front matter (spec `4sd62s`
+A review record has NO event log of its own and NO `id:` key in its front matter (spec `45xew-rij49`
 4.1a). Its `.review.md` file begins with a compact YAML front-matter block naming its subject and
 the `aw-managed` review banner, followed by the `## Round <n>` sections:
 
@@ -188,7 +188,7 @@ ref: <optional stable review reference when a subject has multiple review files>
 Each review round's metadata (`round`, `review_kind` [`gate` or `refinement`], `verdict`,
 `reviewer`, optional `review_ref`, `findings_summary`, and for gate reviews of plans `readiness` and
 `review_depth`) is stored as an `op: review` event in the SUBJECT's log at
-`.aw/records/meta/<subject>.jsonl`, written by `aw reviews record` (delivered by Order 13 / `cxxmyv`;
+`.aw/records/meta/<subject>.jsonl`, written by `aw reviews record` (delivered by Order 13 / `45mih-hop53`;
 replaces the legacy bullet block `- Subject-Id:`, `- Subject-Type:`, `- Reviewed-At:`, `- Reviewer:`,
 `- Verdict:`):
 
@@ -236,7 +236,7 @@ silently disabling the gate. Only an explicit `off` disables it.
 
 A finding left `open` or `deferred` whose severity is at or above the gate threshold MUST also be
 raised in the reviewed plan as an open question carrying `- Blocking: yes` and a `- Finding: <ID>`
-subfield naming it (open questions stay in Markdown body prose per spec `4sd62s` N3):
+subfield naming it (open questions stay in Markdown body prose per spec `45xew-rij49` N3):
 
 ```markdown
 ### OQ-03: F-7 leaves the malformed case fail-open; must it be reported?

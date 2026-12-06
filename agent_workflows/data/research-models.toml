@@ -29,7 +29,7 @@ models = [
   "gemini31pro",
   "gemini31prohigh",
   # Google's "Deep Think" variant of Gemini 3.1 Pro: a DISTINCT reasoning configuration,
-  # not a spelling of `gemini31prohigh`. Added 2026-09-20 for research report `i5gj61`,
+  # not a spelling of `gemini31prohigh`. Added 2026-09-20 for research report `77xuk-nun22`,
   # whose true author could not be recorded at all before this token existed.
   "gemini31prodeepthink",
   "gemini36flash",

@@ -3,7 +3,7 @@
 Stdlib unittest, throwaway git repos (moves use git mv). Verifies promote-to-reference shard move
 (id/cites intact, correct weekly shard), targeted archive, the aged-and-uncited sweep with per-item
 override + recorded status, the miscategorization flag, and that an archival move writes no INDEX
-file (spec 4sd62s 4.5).
+file (spec 45xew-rij49 4.5).
 """
 
 from __future__ import annotations
@@ -322,7 +322,7 @@ class IndexRefreshTests(unittest.TestCase):
         )
 
     def test_archived_leaves_index_md(self):
-        # Retargeted (plan s6k01k, spec 4sd62s 4.5): the archive no longer refreshes INDEX files.
+        # Retargeted (plan 62yig-vex62, spec 45xew-rij49 4.5): the archive no longer refreshes INDEX files.
         # The doc is archived in the scan `aw find research` reads, and no INDEX file is written.
         import argparse
 
@@ -370,7 +370,7 @@ def _write_kind_doc(
 
 
 class SuggestTriageTests(unittest.TestCase):
-    """IPD m383qb E-03: the human-confirmed triage classifier (promote --suggest)."""
+    """IPD 50nec-bun25 E-03: the human-confirmed triage classifier (promote --suggest)."""
 
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
@@ -485,7 +485,7 @@ class ShardDateTests(unittest.TestCase):
 
 
 class IntakeToTodoMigrationTests(unittest.TestCase):
-    """rstodo lpqy64: migrating a legacy `intake` doc to `todo` through the contract tool
+    """rstodo 47xis-hib92: migrating a legacy `intake` doc to `todo` through the contract tool
     (`aw research promote --to todo`) flips ONLY the status line, preserves the rest, keeps the
     doc at the hot root (no shard move), and leaves it validating (no INDEX file is written)."""
 

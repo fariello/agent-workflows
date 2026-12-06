@@ -1,4 +1,4 @@
-"""Tests for closescope 2a6phj: require an executed carrier before a release-blocking backlog item closes done on the handoff route.
+"""Tests for closescope 75vuy-bib72: require an executed carrier before a release-blocking backlog item closes done on the handoff route.
 
 Validates the close-legitimacy behavior for release-gated backlog items:
 (1) PENDING same-gate plan only -> done REFUSED (rc 1), item in graduated/, stderr names graduated.
@@ -448,9 +448,9 @@ class BacklogHandoffCloseBehaviorTests(unittest.TestCase):
     def test_case_5_two_carriers_pending_and_executed_refused(self) -> None:
         """(5) TWO carriers, one pending and one executed -> refused (rc 1).
 
-        Deliberately reversed by plan 2o5wka (backlog lsbd32, anycarrier Order 1):
+        Deliberately reversed by plan 88tuc-bid27 (backlog 51now-buq37, anycarrier Order 1):
         previously asserted rc 0 allowed under the permissive ANY-carrier rule authored
-        by 2a6phj (OQ-03). Now requires ALL same-gate carriers to be executed.
+        by 75vuy-bib72 (OQ-03). Now requires ALL same-gate carriers to be executed.
         """
         item_path = _write_backlog_item(
             self.repo, "item01", status="graduated", blocks_release="next"
@@ -1381,9 +1381,9 @@ class BacklogHandoffCloseBehaviorTests(unittest.TestCase):
         self.assertTrue(item_path_b.exists())
 
     def test_kntbbc_case_1_executed_same_gate_pending_ungated_refused(self) -> None:
-        """kntbbc E-02 case 1: executed same-gate plan + pending ungated plan -> refused rc 1.
+        """98bor-qod93 E-02 case 1: executed same-gate plan + pending ungated plan -> refused rc 1.
 
-        Deliberately tightens the 2o5wka same-gate rule: every From-Backlog carrier,
+        Deliberately tightens the 88tuc-bid27 same-gate rule: every From-Backlog carrier,
         gated or not, must be executed/implemented. Runner evaluate_backlog_close
         also refuses (close=False), pinning convergence.
         """
@@ -1438,7 +1438,7 @@ class BacklogHandoffCloseBehaviorTests(unittest.TestCase):
         self.assertIn("plan02", stderr_buf.getvalue())
 
     def test_kntbbc_case_2_executed_same_gate_executed_ungated_allowed(self) -> None:
-        """kntbbc E-02 case 2: executed same-gate plan + executed ungated plan -> allowed rc 0."""
+        """98bor-qod93 E-02 case 2: executed same-gate plan + executed ungated plan -> allowed rc 0."""
         item_path = _write_backlog_item(
             self.repo, "item01", status="graduated", blocks_release="next"
         )
@@ -1489,9 +1489,9 @@ class BacklogHandoffCloseBehaviorTests(unittest.TestCase):
     def test_kntbbc_case_3_executed_same_gate_pending_different_gate_refused(
         self,
     ) -> None:
-        """kntbbc E-02 case 3: executed same-gate plan + pending plan gated differently -> refused.
+        """98bor-qod93 E-02 case 3: executed same-gate plan + pending plan gated differently -> refused.
 
-        Deliberately tightens the 2o5wka same-gate rule: every From-Backlog carrier,
+        Deliberately tightens the 88tuc-bid27 same-gate rule: every From-Backlog carrier,
         gated or not, must be executed/implemented.
         """
         item_path = _write_backlog_item(
@@ -1544,9 +1544,9 @@ class BacklogHandoffCloseBehaviorTests(unittest.TestCase):
     def test_kntbbc_case_4_refused_executed_same_gate_approved_ungated_spec(
         self,
     ) -> None:
-        """kntbbc E-02 case 4 (refused): executed same-gate plan + ungated spec approved -> refused rc 1.
+        """98bor-qod93 E-02 case 4 (refused): executed same-gate plan + ungated spec approved -> refused rc 1.
 
-        Deliberately tightens the 2o5wka same-gate rule: every From-Backlog carrier,
+        Deliberately tightens the 88tuc-bid27 same-gate rule: every From-Backlog carrier,
         gated or not, must be executed/implemented.
         """
         item_path = _write_backlog_item(
@@ -1599,7 +1599,7 @@ class BacklogHandoffCloseBehaviorTests(unittest.TestCase):
     def test_kntbbc_case_4_allowed_executed_same_gate_implemented_ungated_spec(
         self,
     ) -> None:
-        """kntbbc E-02 case 4 (allowed): executed same-gate plan + ungated spec implemented -> allowed rc 0."""
+        """98bor-qod93 E-02 case 4 (allowed): executed same-gate plan + ungated spec implemented -> allowed rc 0."""
         item_path = _write_backlog_item(
             self.repo, "item01", status="graduated", blocks_release="next"
         )
@@ -1648,7 +1648,7 @@ class BacklogHandoffCloseBehaviorTests(unittest.TestCase):
         self.assertTrue(done_path.exists())
 
     def test_kntbbc_case_5_only_executed_ungated_plan_refused(self) -> None:
-        """kntbbc E-02 case 5: only executed ungated plan, no same-gate carrier -> refused (unchanged entry condition)."""
+        """98bor-qod93 E-02 case 5: only executed ungated plan, no same-gate carrier -> refused (unchanged entry condition)."""
         item_path = _write_backlog_item(
             self.repo, "item01", status="graduated", blocks_release="next"
         )
@@ -1690,9 +1690,9 @@ class BacklogHandoffCloseBehaviorTests(unittest.TestCase):
     def test_kntbbc_case_6_refused_executed_same_gate_superseded_ungated_plan(
         self,
     ) -> None:
-        """kntbbc E-02 case 6 (refused): executed same-gate plan + superseded ungated plan -> refused rc 1.
+        """98bor-qod93 E-02 case 6 (refused): executed same-gate plan + superseded ungated plan -> refused rc 1.
 
-        Deliberately tightens the 2o5wka same-gate rule: every From-Backlog carrier,
+        Deliberately tightens the 88tuc-bid27 same-gate rule: every From-Backlog carrier,
         gated or not, must be executed/implemented. A retired sibling counts as unfinished.
         """
         item_path = _write_backlog_item(
@@ -1745,7 +1745,7 @@ class BacklogHandoffCloseBehaviorTests(unittest.TestCase):
     def test_kntbbc_case_6_degated_executed_same_gate_superseded_ungated_plan_allowed(
         self,
     ) -> None:
-        """kntbbc E-02 case 6 (DE-GATED): executed same-gate plan + superseded ungated plan, --blocks-release - -> allowed rc 0."""
+        """98bor-qod93 E-02 case 6 (DE-GATED): executed same-gate plan + superseded ungated plan, --blocks-release - -> allowed rc 0."""
         item_path = _write_backlog_item(
             self.repo, "item01", status="graduated", blocks_release="next"
         )
@@ -2123,7 +2123,7 @@ class BacklogGateDirSplitTests(unittest.TestCase):
         self.assertTrue(item_lane_2.exists())
 
     def test_backlog_set_declared_flag_surface_matches_parser(self) -> None:
-        """gatedir 9vglxd E-03: `--gate-dir` is DECLARED, not merely accepted, so the two cannot drift."""
+        """gatedir 23paw-rey13 E-03: `--gate-dir` is DECLARED, not merely accepted, so the two cannot drift."""
         from agent_workflows.cli import _build_parser
         from agent_workflows import command_surface as cs
 

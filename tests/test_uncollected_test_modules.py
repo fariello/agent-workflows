@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Guard test ensuring all tracked pytest test modules are collected by the release gate.
 
-Authored under IPD 5s31xp (backlog n8adhb) to prevent test modules residing outside
+Authored under IPD 63way-mew13 (backlog 97mor-wok30) to prevent test modules residing outside
 `tests/` from rotting unobserved when the routine gate selects core test modules.
 """
 
@@ -23,7 +23,7 @@ EXEMPT: dict[str, str] = {
         "not a test module: compat shim for `aw upgrade-test` matching *_test.py pattern with 0 tests"
     ),
     "tests/test_lift_drift_scan.py": (
-        "retired placeholder under plan 96xtmi: empty TestCase with no test methods; 0 collected"
+        "retired placeholder under plan 46woz-kip83: empty TestCase with no test methods; 0 collected"
     ),
 }
 

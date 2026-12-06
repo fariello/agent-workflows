@@ -1,4 +1,4 @@
-"""Pure detector for stale Python-source line offset citations (IPD pyuw4v, backlog 7jl2bf).
+"""Pure detector for stale Python-source line offset citations (IPD 69mur-cin48, backlog 42xuv-tuy32).
 
 Answers whether a `<file>.py:<line>[-<line>]` citation in Python comments or docstrings
 resolves to an existing file and valid line offset inside the repository, or lands in an

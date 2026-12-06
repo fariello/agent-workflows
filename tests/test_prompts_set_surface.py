@@ -1,6 +1,6 @@
 """Tests for the aw prompts set CLI surface, vocabulary bounding, and comment status writer.
 
-Plan 7z3ovv (E-05, V-05).
+Plan 99qoq-nah38 (E-05, V-05).
 Pins:
 - Parser registration under `prompts` family so `aw prompts set` is reachable.
 - Narrowed 5-bucket + done vocabulary with exact refusal message on non-bucket statuses.
@@ -250,7 +250,7 @@ class TestPromptsSetSurface(unittest.TestCase):
 
 @pytest.mark.core
 class TestPromptCommentMetaOwnership(unittest.TestCase):
-    """Behavioral tests for prompt comment and mirror helpers owned by artifact_meta (t3t7za)."""
+    """Behavioral tests for prompt comment and mirror helpers owned by artifact_meta (63tow-wih36)."""
 
     def setUp(self):
         self.temp_dir = tempfile.mkdtemp(prefix="aw_test_prompt_meta_")

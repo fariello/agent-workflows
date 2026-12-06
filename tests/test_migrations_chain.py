@@ -1,6 +1,6 @@
 """Outcome tests for the migration chain, metadata_schema stamp, and read-path gate.
 
-IPD g8na48 (E-04 / V-01..V-05). Spec 4sd62s Sections 5.1 and 5.3, AC-11, C12.
+IPD 26rom-xas30 (E-04 / V-01..V-05). Spec 45xew-rij49 Sections 5.1 and 5.3, AC-11, C12.
 """
 
 from __future__ import annotations

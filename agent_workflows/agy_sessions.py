@@ -32,7 +32,7 @@ class SessionInfo:
 def _is_session_active(app_data_dir: Path, conversation_id: str) -> bool:
     """Check if the session has an active lock on its presence lockfile.
 
-    A read-only PROBE, via ``platform_lock.probe_free`` (IPD `y6mfgo`): these lockfiles belong
+    A read-only PROBE, via ``platform_lock.probe_free`` (IPD `22pik-raj19`): these lockfiles belong
     to the Antigravity application, not to us, so observing one must never create, truncate, or
     otherwise touch it. An UNDETERMINED probe is reported as ACTIVE, preserving this function's
     prior behavior exactly, where any ``OSError`` (including a permission failure) meant "in

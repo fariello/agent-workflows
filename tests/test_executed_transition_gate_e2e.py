@@ -1,5 +1,5 @@
 """This is the RESTORED end-to-end suite deleted by `19313eed`; `tests/test_executed_transition_gate.py`
-(plan kecxnb) holds the narrow `_has_executed_status` unit cases; the two files are complementary.
+(plan 89cih-juf83) holds the narrow `_has_executed_status` unit cases; the two files are complementary.
 
 Slow-marker decision (E-03 / PR-702): deliberately NOT marked `slow`. `pyproject.toml` defines
 `slow` by kind as "heavy subprocess/integration tests (spawn the CLI, install into temp repos)",
@@ -17,7 +17,7 @@ commit: a plan that gains `- Status: executed`/`done` or is `git mv`-ed into exe
 finalize journal in .aw/state/ is REFUSED; finalize's own commit (which leaves a finalize journal at
 ready-to-commit) PASSES; prompts/non-plan/ordinary commits are not gated. LOCAL best-effort only.
 
-integpath 29wvmj adds the MERGE-AWARE second accepting path and its tests
+integpath 78yow-woc65 adds the MERGE-AWARE second accepting path and its tests
 (`MergeAwareInTreeEvidenceTests` below): during a merge, an incoming-side `lifecycle(<id6>): finalize`
 commit is accepted as proof finalize performed the transition, because the journal lives under
 gitignored `.aw/state/` and cannot travel with a lane branch. Those tests drive REAL git merges rather
@@ -287,7 +287,7 @@ class PreCommitExecutedGateTests(unittest.TestCase):
             1,
             ("abc123", "aw ipd finalize", REASON_STATUS_FLIP, NON_MERGE_WORDING),
             (MERGE_WORDING,),
-            "THE p7dqwz-CLASS BYPASS THIS HOOK EXISTS FOR: an agent edits the status in an editor and "
+            "THE 65seb-xud22-CLASS BYPASS THIS HOOK EXISTS FOR: an agent edits the status in an editor and "
             "commits, so no receipt, no scope check and no attribution ever run. The reason needle is "
             "asserted because the STATUS-FLIP and MOVED reasons carry different remedies, and the "
             "plan id is asserted because a refusal that does not name WHICH plan is unactionable in a "
@@ -375,7 +375,7 @@ class PreCommitExecutedGateTests(unittest.TestCase):
             "journal exists for this id' would let yesterday's finalize authorize today's hand-edit. "
             "Binding to `dest_path` is what makes the journal evidence for THIS transition",
         ),
-        # ---------------------------------------------------------------- gatejrnl i4c0c3
+        # ---------------------------------------------------------------- gatejrnl 43paf-tox43
         # FOUR ROWS ABOUT ONE DISCRIMINATION: "did this plan ENTER executed/ in this commit" versus
         # "was it merely EDITED while already there". They belong in THIS table rather than in a class
         # of their own precisely because the bug they pin was a bug IN the predicate every row above
@@ -387,7 +387,7 @@ class PreCommitExecutedGateTests(unittest.TestCase):
             0,
             (),
             (),
-            "THE FALSE POSITIVE i4c0c3 FIXES, and the reason it was expensive rather than merely "
+            "THE FALSE POSITIVE 43paf-tox43 FIXES, and the reason it was expensive rather than merely "
             "annoying: a plan that has sat in executed/ for weeks was classified as TRANSITIONING by "
             "every commit that touched it, no finalize journal can exist for a transition that is not "
             "happening, so the only remedy an operator had was `--no-verify`. A gate that refuses "
@@ -429,7 +429,7 @@ class PreCommitExecutedGateTests(unittest.TestCase):
             "THE ROW THAT PROVES THE EXEMPTION IS ABOUT THE TRANSITION AND NOT ABOUT THE DIRECTORY. "
             "Being in executed/ is not being EXECUTED, so the status flip must still refuse here, and "
             "it refuses through `gained_executed` rather than the path predicate. That only works "
-            "because i4c0c3 also repaired `head_text`: while it was read at the rename SOURCE alone "
+            "because 43paf-tox43 also repaired `head_text`: while it was read at the rename SOURCE alone "
             "it was None for every `M`, so `gained_executed` compared against NOTHING and was "
             "vacuously true for every executed plan, which IS the false positive above",
         ),
@@ -764,7 +764,7 @@ class PreCommitExecutedGateTests(unittest.TestCase):
 
 
 class MergeAwareInTreeEvidenceTests(unittest.TestCase):
-    """The merge-aware in-tree evidence path (integpath 29wvmj, E-01..E-06).
+    """The merge-aware in-tree evidence path (integpath 78yow-woc65, E-01..E-06).
 
     Every case here performs a REAL git merge. Nothing mocks `MERGE_HEAD`, because the defect this
     fixes is that real merge state was never consulted, so a mocked fixture would pass against the

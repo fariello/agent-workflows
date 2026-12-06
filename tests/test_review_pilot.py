@@ -1,4 +1,4 @@
-"""Tests for tools/review_pilot.py (spec k3yx72; IPD kk62qt).
+"""Tests for tools/review_pilot.py (spec 34var-nim29; IPD 53kuj-pem47).
 
 Verifies the pilot driver against a scratch git repository with fake runner launches:
   (a) --dry-run reports 84 cells split 24/24/36 and launches nothing
@@ -7,7 +7,7 @@ Verifies the pilot driver against a scratch git repository with fake runner laun
   (d) a cell already recorded as completed in cells.jsonl is not relaunched
   (e) with --budget below the recorded sum, no further cell launches
   (f) the E-06 redaction replaces every agent/model string in a sample after-plan and review record
-  (g) the launch argv carries --unattended, --label pilot-k3yx72, and the cell's --review-mode/--review-variant
+  (g) the launch argv carries --unattended, --label pilot-34var-nim29, and the cell's --review-mode/--review-variant
 """
 
 from __future__ import annotations
@@ -127,7 +127,7 @@ class ReviewPilotTests(unittest.TestCase):
                 "status": "completed",
                 "outcome": "completed",
                 "exit_code": 0,
-                "options": {"label": "pilot-k3yx72"},
+                "options": {"label": "pilot-34var-nim29"},
                 "queue": [
                     {
                         "id6": "h4nu1j",
@@ -369,7 +369,7 @@ class ReviewPilotTests(unittest.TestCase):
         self.assertIn("<redacted>", redacted)
 
     def test_g_launch_argv_options(self) -> None:
-        """(g) the launch argv carries --unattended, --label pilot-k3yx72, and the cell's --review-mode/--review-variant."""
+        """(g) the launch argv carries --unattended, --label pilot-34var-nim29, and the cell's --review-mode/--review-variant."""
         specs = review_pilot.build_cell_specs(
             self.repo / "tests/fixtures/review-pilot/manifest.json"
         )
@@ -391,7 +391,7 @@ class ReviewPilotTests(unittest.TestCase):
             argv = self.recorded_launches[0]
             self.assertIn("--unattended", argv)
             self.assertIn("--label", argv)
-            self.assertEqual(argv[argv.index("--label") + 1], "pilot-k3yx72")
+            self.assertEqual(argv[argv.index("--label") + 1], "pilot-34var-nim29")
             self.assertIn("--review-mode", argv)
             self.assertEqual(argv[argv.index("--review-mode") + 1], "steps")
             self.assertIn("--review-variant", argv)

@@ -1,4 +1,4 @@
-"""Parity tests between aw check and aw doctor collision populations (collpop t0jyb2).
+"""Parity tests between aw check and aw doctor collision populations (collpop 79zef-men57).
 
 Asserts that aw check all and aw doctor report the identical set of collision findings
 (check.id6-collision, check.id6-identity-slot, check.setid-collision) on a tree at default

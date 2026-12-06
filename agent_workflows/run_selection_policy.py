@@ -1,9 +1,9 @@
 """The runner-facing SELECTION POLICY: per-type classification, the action preview, and the
-mixed-type confirmation gate (spec `25kzda` 2.5).
+mixed-type confirmation gate (spec `76hik-sih74` 2.5).
 
 `aw oc run` / `aw agy run` accept ONE selector that may sweep up several KINDS of work item, and
 each kind dispatches a different action. An operator who types one ambiguous word can therefore
-authorize far more than they intended. Spec 25kzda 2.5 fixes the remedy: after resolution and
+authorize far more than they intended. Spec 76hik-sih74 2.5 fixes the remedy: after resolution and
 BEFORE any lease or host session, print a sorted count and action preview, and refuse to proceed
 until the mixing is explicitly acknowledged (the exact phrase `run mixed` interactively, or
 `--allow-mixed` unattended).
@@ -24,7 +24,7 @@ function of its inputs, so no branch needs a TTY, a host, or a live run to test.
 
 SCOPE LIMIT, stated so it is not mistaken for a claim: nothing consults this gate yet. It lands
 tested and importable; wiring it into `oc_runipd.py` / `agy_runipd.py` is a deliberate follow-up
-(IPD 6lu3rq OQ-01), as is WRITING the spec 2.5 bullet 4 ledger record. :func:`decide` RETURNS the
+(IPD 32dap-xoq69 OQ-01), as is WRITING the spec 2.5 bullet 4 ledger record. :func:`decide` RETURNS the
 four facts that bullet requires (counts, preview, response-or-flag, queue digest) so the caller
 that owns a live run can record them without re-deriving anything.
 """
@@ -55,7 +55,7 @@ from agent_workflows import status_set as _status_set
 # --------------------------------------------------------------------------------------------------
 
 # The two vocabularies differ in SPELLING for the same concept: `selectors.KNOWN_PRIMARY_TYPES` uses
-# records-tree DIRECTORY names (`plans`, `specs`, ...), while spec 25kzda 2.2 uses SINGULAR canonical
+# records-tree DIRECTORY names (`plans`, `specs`, ...), while spec 76hik-sih74 2.2 uses SINGULAR canonical
 # type names (`ipd`, `spec`, ...). Keeping two vocabularies for one concept is drift this repository
 # repeatedly pays for, so the mapping lives here ONCE, as data, and every function below goes through
 # it. A `None` value means the resolver type has NO spec type (it is not in spec 2.2's table at all).
@@ -130,7 +130,7 @@ ACTION_ORDER: Tuple[str, ...] = (
     ACTION_UNDETERMINED,
 )
 
-# Per-type status -> action tables, transcribed from spec 25kzda Sections 3.2 through 3.6. These are
+# Per-type status -> action tables, transcribed from spec 76hik-sih74 Sections 3.2 through 3.6. These are
 # DATA, not branching logic, so the whole preview policy is readable in one place. A status ABSENT
 # from a table maps to ACTION_UNDETERMINED (see _action_for), which is also where an unknown status
 # lands: spec 3.2/3.3/3.4 make an unknown status a red abort before sessions start, and this module
@@ -156,7 +156,7 @@ _SPEC_ACTIONS: Mapping[str, str] = {
     # only `--action review` makes it a review (spec 3.3).
     "approved": ACTION_PLAN,  # author conformant IPDs linked by From-Spec
     # `implementing` absent: a post-cutover spec with uncited non-deferred TRACE ids is refined to
-    # `plan` by `runner_action` (spec `25kzda` 3.3, `89xjll` OQ-08); otherwise it stays undetermined.
+    # `plan` by `runner_action` (spec `76hik-sih74` 3.3, `72wad-nit19` OQ-08); otherwise it stays undetermined.
     "implemented": ACTION_SKIP,
     "deferred": ACTION_SKIP,
     "parked": ACTION_SKIP,
@@ -245,10 +245,10 @@ class Classification(NamedTuple):
 
 
 class MixedTypeRecord(NamedTuple):
-    """The four facts spec 25kzda 2.5 bullet 4 requires to be recorded in the run ledger.
+    """The four facts spec 76hik-sih74 2.5 bullet 4 requires to be recorded in the run ledger.
 
     This module RETURNS them; it does not write them. Writing needs a live run's context (the ledger
-    store), which is the runner surface IPD 6lu3rq deliberately does not touch. Returning them is
+    store), which is the runner surface IPD 32dap-xoq69 deliberately does not touch. Returning them is
     the seam that makes that wiring trivial rather than archaeological, and it is what makes an
     `--allow-mixed` run auditable: without it there is no durable evidence of the counts that were
     waved through.
@@ -302,10 +302,10 @@ class Verdict(NamedTuple):
 # E-04: the finding code and its VERBATIM refusal text
 # --------------------------------------------------------------------------------------------------
 
-# A cross-artifact contract string (one of spec 25kzda 4.2's `RUN-*` codes). Do NOT rename it.
+# A cross-artifact contract string (one of spec 76hik-sih74 4.2's `RUN-*` codes). Do NOT rename it.
 RUN_MIXED_TYPES = "RUN-MIXED-TYPES"
 
-# Transcribed CHARACTER-FOR-CHARACTER from spec 25kzda 2.5's "Exact refusal" block. Do not compose
+# Transcribed CHARACTER-FOR-CHARACTER from spec 76hik-sih74 2.5's "Exact refusal" block. Do not compose
 # your own wording: the code prefix, the counts, the `No work started.` claim, and the recovery
 # command are all fixed by the spec. `<counts>`, `<host>`, and `<selector>` are the substitution
 # points; `--type <type> ...` is LITERAL spec text (the operator is being shown the shape of the
@@ -333,9 +333,9 @@ ALLOW_MIXED_FLAG = "--allow-mixed"
 
 
 def action_for_status(spec_type: Optional[str], status: Optional[str]) -> str:
-    """THE status-to-action authority for every artifact type (spec `z7nbn1` 1.2/5.6).
+    """THE status-to-action authority for every artifact type (spec `52zoy-zeg35` 1.2/5.6).
 
-    Returns the previewed action for one item from its TYPE and STATUS only (spec 25kzda Sections
+    Returns the previewed action for one item from its TYPE and STATUS only (spec 76hik-sih74 Sections
     3.2-3.6). This function is the single public reader over `_ACTION_TABLES`. No other module may
     carry a second status-to-action mapping.
     """
@@ -380,15 +380,15 @@ def runner_action(
     leaves `undetermined` because they depend on inputs the table does not see, plus the Kind refinement:
 
     (i) `draft` -> `review` when `authoring_complete` is True (or when `for_legality` is True),
-        `skip` when `authoring_complete` is False (spec `25kzda` 3.2 row 1: an incomplete draft is a
+        `skip` when `authoring_complete` is False (spec `76hik-sih74` 3.2 row 1: an incomplete draft is a
         "Yellow skip", and authoring it unattended is forbidden), and stays `undetermined` when
         `authoring_complete` is None (unreadable, or a type with no completeness parser).
         For legality checks (`for_legality=True`), `draft` is treated as `review` so that
-        `--action review` on a named draft is admitted without whole-run refusal (spec 25kzda 2.5a).
-    (ii) IPD `reviewed` -> `execute` (spec `25kzda` 3.2: the runner dispatches `reviewed` under
+        `--action review` on a named draft is admitted without whole-run refusal (spec 76hik-sih74 2.5a).
+    (ii) IPD `reviewed` -> `execute` (spec `76hik-sih74` 3.2: the runner dispatches `reviewed` under
         `--full-auto` or freezes it as `needs_input=True` pending human approval).
-    (iii) For `kind == "orchestrator"`, an answer of `execute` becomes `orchestrate` (spec `z7nbn1` 2.2).
-    (iv) Spec `implementing` -> `plan` when `uncited_trace_ids` is True (spec `25kzda` 3.3, `89xjll` OQ-08);
+    (iii) For `kind == "orchestrator"`, an answer of `execute` becomes `orchestrate` (spec `52zoy-zeg35` 2.2).
+    (iv) Spec `implementing` -> `plan` when `uncited_trace_ids` is True (spec `76hik-sih74` 3.3, `72wad-nit19` OQ-08);
         otherwise it stays undetermined.
 
     THE REFINEMENTS ARE ORDERED, NOT A SET:
@@ -576,7 +576,7 @@ def resolve_selection(
 
 
 # --------------------------------------------------------------------------------------------------
-# revsweep-02 (`6ypimw`) E-02/E-05: THE ONE needs-review PREDICATE (spec 25kzda 2.4a property 2)
+# revsweep-02 (`51hac-gij23`) E-02/E-05: THE ONE needs-review PREDICATE (spec 76hik-sih74 2.4a property 2)
 # --------------------------------------------------------------------------------------------------
 #
 # WHY IT LIVES HERE AND WHY THERE IS EXACTLY ONE. Spec 2.4a property 2 is normative: an item is in the
@@ -678,13 +678,13 @@ def needs_review(
     authoring_complete: Optional[bool] = None,
     file_path: object = None,
 ) -> bool:
-    """THE needs-review predicate (spec 25kzda 2.4a property 2). One implementation, both hosts.
+    """THE needs-review predicate (spec 76hik-sih74 2.4a property 2). One implementation, both hosts.
 
     ``spec_type`` is a spec 2.2 canonical type name (`ipd`, `spec`, ...). TYPE-AWARE BY SIGNATURE AND
     IPD-ONLY BY REACH (E-05): the tables consulted include `spec`, so handed a spec this answers
     correctly, but NOTHING IN THE PACKAGE CAN CURRENTLY HAND IT ONE - `runner_shared.discover_plans`
     walks only the two plans trees and neither host registers `--type`, so every live caller passes
-    `"ipd"`. That gap is real and is owned by `5slbpi` (cross-type discovery); it is stated HERE, at
+    `"ipd"`. That gap is real and is owned by `27xuw-yag50` (cross-type discovery); it is stated HERE, at
     the definition, so a later reader does not conclude from this signature that cross-type sweeping
     works.
 
@@ -724,7 +724,7 @@ def render_action_preview(
     header: str = "Mixed work-item selection:",
     action_labels: Optional[Mapping[str, str]] = None,
 ) -> str:
-    """Render the sorted count + action preview in spec 25kzda 2.5's exact shape::
+    """Render the sorted count + action preview in spec 76hik-sih74 2.5's exact shape::
 
         Mixed work-item selection:
           IPDs:    4 (2 review, 2 execute)
@@ -850,7 +850,7 @@ def decide(
     host: str = "<host>",
     selector: str = "<selector>",
 ) -> Verdict:
-    """Decide whether a selection may proceed through the mixed-type gate (spec 25kzda 2.5).
+    """Decide whether a selection may proceed through the mixed-type gate (spec 76hik-sih74 2.5).
 
     PURE: no TTY, no host, no filesystem, no ledger. The caller performs the actual prompt and hands
     the typed ``response`` in, which is what makes every branch testable.
@@ -951,7 +951,7 @@ def decide(
 
 
 # --------------------------------------------------------------------------------------------------
-# revsweep-02 (`6ypimw`) E-03: THE DRAFT ADMISSION GATE (spec 25kzda 2.5a)
+# revsweep-02 (`51hac-gij23`) E-03: THE DRAFT ADMISSION GATE (spec 76hik-sih74 2.5a)
 # --------------------------------------------------------------------------------------------------
 #
 # WHAT IT DECIDES AND WHY IT IS A SEPARATE FUNCTION. Promoting a `draft` to `to-review` is a lifecycle
@@ -972,7 +972,7 @@ def decide(
 #: Spec 4.2 finding code for the unattended exclusion. A cross-artifact contract string; do NOT rename.
 RUN_DRAFTS_EXCLUDED = "RUN-DRAFTS-EXCLUDED"
 
-#: Transcribed CHARACTER-FOR-CHARACTER from spec 25kzda 2.5a's "Exact refusal" block. `<count>`,
+#: Transcribed CHARACTER-FOR-CHARACTER from spec 76hik-sih74 2.5a's "Exact refusal" block. `<count>`,
 #: `<remaining>`, `<host>`, and `<selector>` are the substitution points; do not recompose the wording.
 #: Note this text says the drafts were EXCLUDED and that other items PROCEEDED - it is not a
 #: "No work started." refusal, because this gate excludes items rather than refusing the run.
@@ -999,7 +999,7 @@ DRAFTS_ACTION_LABELS: Mapping[str, str] = {
 
 
 class DraftAdmissionRecord(NamedTuple):
-    """The four facts spec 25kzda 2.5a's last bullet requires in the run ledger.
+    """The four facts spec 76hik-sih74 2.5a's last bullet requires in the run ledger.
 
     RETURNED, NEVER WRITTEN, exactly as :class:`MixedTypeRecord` is and for the same reason: writing
     needs a live run's ledger store, which this pure module has no business holding. The runner
@@ -1143,7 +1143,7 @@ def decide_draft_admission(
     host: str = "<host>",
     selector: str = "<selector>",
 ) -> DraftVerdict:
-    """Decide which `draft` items a STATUS selector may admit (spec 25kzda 2.5a).
+    """Decide which `draft` items a STATUS selector may admit (spec 76hik-sih74 2.5a).
 
     PURE: no TTY, no filesystem, no ledger. The caller performs the prompt (if it has any way to) and
     hands the typed ``response`` in, which is what makes every branch testable - the same discipline
@@ -1328,7 +1328,7 @@ def decide_selection_gates(
 
 
 # --------------------------------------------------------------------------------------------------
-# rereview (`ggsdrl`) E-01: re-review admission gate
+# rereview (`16qix-nih81`) E-01: re-review admission gate
 # --------------------------------------------------------------------------------------------------
 
 REREVIEW_CONFIRM_PHRASE: str = "re-review"
@@ -1373,7 +1373,7 @@ def decide_rereview_admission(
     assume_yes: bool = False,
     response: Optional[str] = None,
 ) -> RereviewVerdict:
-    """Decide which candidate items may be admitted for re-review (IPD `ggsdrl` E-01).
+    """Decide which candidate items may be admitted for re-review (IPD `16qix-nih81` E-01).
 
     PURE: no TTY, no filesystem, no ledger.
     Candidates are (id6, status, kind) for an IPD whose status is 'reviewed', 'approved' or
@@ -1454,7 +1454,7 @@ def decide_rereview_admission(
 
 
 # --------------------------------------------------------------------------------------------------
-# runnoop Order 02 (`m85gxh`): the PER-ARTIFACT DISPOSITION LINE
+# runnoop Order 02 (`16kep-yed59`): the PER-ARTIFACT DISPOSITION LINE
 # --------------------------------------------------------------------------------------------------
 #
 # WHAT WAS ACTUALLY MISSING, stated precisely because the obvious reading of the defect is too strong
@@ -1485,7 +1485,7 @@ def decide_rereview_admission(
 # `render_stream` at module level, so the reverse edge would be a cycle.
 #
 # WHY IT COEXISTS WITH `render_stream`'s DIAGNOSTICS BLOCK rather than replacing it. That block is
-# owned by `orchprobe` `r2i1b1` (executed) and renders a `Refusal` record's reason and REMEDY for any
+# owned by `orchprobe` `47sav-zer94` (executed) and renders a `Refusal` record's reason and REMEDY for any
 # status. It only fires when a producer RECORDED a refusal, and nothing records one for an artifact
 # the run never dispatched, which is exactly this plan's case. The two surfaces are deliberately
 # complementary: the diagnostics block explains an item the run ACTED on and refused, while this line
@@ -1494,9 +1494,9 @@ def decide_rereview_admission(
 # reason string when one exists.
 
 
-#: The closed, documented set of reasons a matched artifact was NOT acted on (`m85gxh` E-02).
+#: The closed, documented set of reasons a matched artifact was NOT acted on (`16kep-yed59` E-02).
 #:
-#: NAMES COME FROM SPEC `25kzda`, NOT FROM THIS MODULE. Every name below is transcribed from that
+#: NAMES COME FROM SPEC `76hik-sih74`, NOT FROM THIS MODULE. Every name below is transcribed from that
 #: approved spec so the run's human output and its machine reason codes cannot use two vocabularies
 #: for one fact:
 #:
@@ -1515,7 +1515,7 @@ def decide_rereview_admission(
 #:   * `host_capability_unavailable`   spec 5.4 and 5.7 ("Host guarantee unavailable ... Refuse the
 #:                                     item before session start").
 #:
-#: NOTHING IS MINTED HERE. The backlog item (`em0z50`) named six reasons in prose and the plan
+#: NOTHING IS MINTED HERE. The backlog item (`89mot-mep53`) named six reasons in prose and the plan
 #: expected two of them ("already executed", "status not runnable") to need new names because spec
 #: 5.4's table is dependency-scoped. Re-measured at execution: both ARE named by the spec, just in
 #: OTHER sections (6's example and 5.7's failure-class table), so no coinage is required and none is
@@ -1575,15 +1575,15 @@ SKIP_HOST_CAPABILITY_UNAVAILABLE = "host_capability_unavailable"
 #:   * `host_capability_unavailable` IS per-artifact by construction
 #:     (`host_sandbox_profile.preflight_host_capabilities` returns `aborts_run=False`,
 #:     `cascade_dependents=True`) and IS spec-named, so it is KEPT in the vocabulary above.
-#:     The preflight is wired and reachable through `runner_shared.execute_item_core` (iot7hc).
-#:     Plan y9m1ya requires `supports_fresh_verifier_session` for `execute`, so this reason IS
+#:     The preflight is wired and reachable through `runner_shared.execute_item_core` (97yen-vuy70).
+#:     Plan 38jok-kat46 requires `supports_fresh_verifier_session` for `execute`, so this reason IS
 #:     exercised by a shipped requirement. LIMIT: on every measured host the probe passes, so
 #:     the refusal is reachable but does not fire in normal use; and only one capability of the
 #:     spec row's set is required, with the rest unrepresented or deliberately not required.
 SKIP_REASON_SOURCES: Mapping[str, str] = {
     SKIP_NEEDS_HUMAN_APPROVAL: (
         "the durable queue-entry flag `runner_shared.NEEDS_INPUT_KEY`, frozen at queue-build time by "
-        "`runner_shared.item_needs_approval` (runnoop Order 01, `zz5yxq` E-03)"
+        "`runner_shared.item_needs_approval` (runnoop Order 01, `49bah-vox50` E-03)"
     ),
     SKIP_DEPENDENCY_NOT_MET: (
         "`item['unsatisfied_dependencies']` plus `item['unsatisfied_dependency_reasons']`, written by "
@@ -1607,7 +1607,7 @@ SKIP_REASON_SOURCES: Mapping[str, str] = {
     SKIP_HOST_CAPABILITY_UNAVAILABLE: (
         "`host_sandbox_profile.preflight_host_capabilities`' refusal "
         "(`REASON_HOST_CAPABILITY_UNAVAILABLE`), reachable through `runner_shared.execute_item_core`. "
-        "The `execute` action requires `supports_fresh_verifier_session` (y9m1ya), so this reason "
+        "The `execute` action requires `supports_fresh_verifier_session` (38jok-kat46), so this reason "
         "is exercised by a shipped requirement. On every measured host the probe passes, so the "
         "refusal is reachable but does not fire in normal use; and only one capability is required, "
         "with the rest unrepresented or deliberately not required"
@@ -1662,7 +1662,7 @@ def skip_reason_text(code: str) -> str:
     norm = str(code or "").strip()
     if norm not in SKIP_REASON_LABELS:
         raise ValueError(
-            "unknown skip reason code {0!r}; the closed set (spec 25kzda 5.4/5.7/6) is: {1}".format(
+            "unknown skip reason code {0!r}; the closed set (spec 76hik-sih74 5.4/5.7/6) is: {1}".format(
                 code, ", ".join(SKIP_REASONS)
             )
         )
@@ -1672,7 +1672,7 @@ def skip_reason_text(code: str) -> str:
 def reason_from_refusal(refusal: object) -> Optional[str]:
     """The reason text carried by a `render_stream.Refusal`, or ``None`` when there is none.
 
-    E-05's INTEGRATION SEAM WITH `orchprobe` `r2i1b1` (executed; read at execution time, as this
+    E-05's INTEGRATION SEAM WITH `orchprobe` `47sav-zer94` (executed; read at execution time, as this
     plan's E-05 requires). That plan ships the per-item refusal RECORD (`code`/`reason`/`remedy`) and
     owns it; this plan defines no record type and must not. Where a run DID record a refusal for an
     item, this line reports THAT record's reason rather than formatting a parallel string, so the two
@@ -1702,7 +1702,7 @@ def render_item_disposition(
     position: Optional[int] = None,
     setid: Optional[str] = None,
 ) -> str:
-    """ONE line describing what happened to ONE matched artifact (`m85gxh` E-01).
+    """ONE line describing what happened to ONE matched artifact (`16kep-yed59` E-01).
 
     THE SAME FUNCTION RENDERS BOTH CASES, acted-on and skipped, which is the requirement: the backlog
     item asks that a skipped artifact be reported "in the SAME shape as an acted-on one", and two
@@ -1782,8 +1782,8 @@ DISPOSITION_HEADER = "Per-artifact disposition (every artifact this selector mat
 class ItemDisposition(NamedTuple):
     """What ONE matched artifact's disposition WAS, derived once and consumed by every surface.
 
-    THE REASON THIS TYPE EXISTS IS THAT TWO SURFACES MUST NOT DERIVE THE SAME FACT TWICE (`bsc457`
-    E-01). The per-artifact LINE (`m85gxh`) and the per-disposition COUNTS (this plan) are the same
+    THE REASON THIS TYPE EXISTS IS THAT TWO SURFACES MUST NOT DERIVE THE SAME FACT TWICE (`16nix-red33`
+    E-01). The per-artifact LINE (`16kep-yed59`) and the per-disposition COUNTS (this plan) are the same
     judgement rendered two ways, so the judgement is made ONCE, here, and both callers read it. Had
     the counts re-derived it, the line and the count could disagree about the same artifact, which is
     exactly the drift `render_action_preview`'s docstring records as the reason this module forbids a
@@ -1796,7 +1796,7 @@ class ItemDisposition(NamedTuple):
       ``remedy`` the remedy carried BY A RECORDED REFUSAL, when there was one, or ``None``. Only a
                  `Refusal` supplies this; everything else resolves through
                  :func:`remedy_for_disposition`, so this plan maintains no second copy of the
-                 remedies `orchprobe` `r2i1b1` already records per item.
+                 remedies `orchprobe` `47sav-zer94` already records per item.
     """
 
     code: str
@@ -1810,7 +1810,7 @@ class ItemDisposition(NamedTuple):
 DISPOSITION_ACTED_ON = "acted_on"
 
 #: The count key for a queue entry that is not a mapping (malformed or unreadable).
-#: Deliberately NOT added to SKIP_REASONS (which mirrors spec 25kzda's closed reason vocabulary, F-13)
+#: Deliberately NOT added to SKIP_REASONS (which mirrors spec 76hik-sih74's closed reason vocabulary, F-13)
 #: and deliberately NOT added to SKIP_REASON_LABELS (which skip_reason_text tests membership against,
 #: so adding it there would silently reopen the closed vocabulary, F-14). The human gloss is carried
 #: inside ItemDisposition.reason instead; render_disposition_summary's SKIP_REASON_LABELS.get(code, "")
@@ -1876,17 +1876,17 @@ def derive_item_disposition(
 ) -> ItemDisposition:
     """Decide ONE matched artifact's disposition from the facts the runner already computed.
 
-    Extracted from :func:`render_queue_dispositions` by `bsc457` E-01 with its precedence UNCHANGED,
+    Extracted from :func:`render_queue_dispositions` by `16nix-red33` E-01 with its precedence UNCHANGED,
     so the per-artifact line's behavior is byte-identical and the counts cannot key on a different
-    judgement than the line displays. Precedence, and why (unchanged from `m85gxh`):
+    judgement than the line displays. Precedence, and why (unchanged from `16kep-yed59`):
 
       0. An entry that is not a mapping (malformed or unreadable) fails closed immediately to
          :data:`DISPOSITION_MALFORMED_ENTRY` (never counted as acted on, since an unreadable entry
          cannot be shown to have run).
-      1. A recorded `Refusal` (`orchprobe` `r2i1b1`) wins, because a producer that explicitly said why
+      1. A recorded `Refusal` (`orchprobe` `47sav-zer94`) wins, because a producer that explicitly said why
          it refused THIS item is more specific than anything inferable from its status. Its own
          ``code`` becomes the count key and its own ``remedy`` travels with it.
-      2. Then the durable needs-approval flag (`runnoop` `zz5yxq`), which is the measured case this
+      2. Then the durable needs-approval flag (`runnoop` `49bah-vox50`), which is the measured case this
          whole Set exists for.
       3. Then the dependency reasons, which NAME the unmet edge.
       4. Then `executed`, which is a real disposition and not a defect.
@@ -1895,7 +1895,7 @@ def derive_item_disposition(
       6. Otherwise the artifact was acted on (or is still in flight) and carries
          :data:`DISPOSITION_ACTED_ON`, whose line text is :data:`ACTED_REASON_LABEL`.
 
-    ``in_queue_id6s`` is an optional membership signal (`8mohre` `zhqt51` E-01). When supplied,
+    ``in_queue_id6s`` is an optional membership signal (`31ned-waq94` `70feg-zeg88` E-01). When supplied,
     it overrides the reason-prose substring match: an unmet edge whose target id6 is in the queue
     resolves to :data:`SKIP_DEPENDENCY_NOT_MET`, and only an edge whose target is known and absent
     from the queue resolves to :data:`SKIP_DEPENDENCY_NOT_MET_EXTERNAL`. Unparseable tokens fail soft
@@ -1917,8 +1917,8 @@ def derive_item_disposition(
     refusal = refusal_reader(entry) if refusal_reader is not None else None
     refusal_reason = reason_from_refusal(refusal)
     if refusal_reason:
-        # THE REFUSAL'S OWN CODE AND REMEDY ARE SOURCED, NOT RE-DERIVED (`bsc457` E-06's executed
-        # branch). `r2i1b1` is `- Status: executed`, so its record carries `code`/`reason`/`remedy`
+        # THE REFUSAL'S OWN CODE AND REMEDY ARE SOURCED, NOT RE-DERIVED (`16nix-red33` E-06's executed
+        # branch). `47sav-zer94` is `- Status: executed`, so its record carries `code`/`reason`/`remedy`
         # and is the authority for an item it refused; this plan defines no second remedy for such an
         # item. Duck-typed for the same reason `reason_from_refusal` is: importing `render_stream`
         # here would add a first-party import to a module whose two-import purity other plans depend
@@ -2029,7 +2029,7 @@ def render_queue_dispositions(
     Returns a LIST OF LINES rather than printing, and rather than one joined string, so the caller
     owns the stream and an empty selection renders as an empty list instead of a stray header.
 
-    ``refusal_reader`` is how E-05's integration with `orchprobe` `r2i1b1` is wired without this
+    ``refusal_reader`` is how E-05's integration with `orchprobe` `47sav-zer94` is wired without this
     module importing `render_stream`: the caller passes that plan's shipped ONE READER
     (`render_stream.refusal_of_item`), which is the function every other surface goes through, so a
     recorded refusal's reason reaches this line through the same seam rather than through a second
@@ -2038,7 +2038,7 @@ def render_queue_dispositions(
 
     THE REASON IS DERIVED ONCE, BY :func:`derive_item_disposition`, from the shipped producers named
     in :data:`SKIP_REASON_SOURCES`; nothing is recomputed here and nothing is recomputed by the
-    per-disposition SUMMARY either (`bsc457` E-01), which reads the same derivation. That shared
+    per-disposition SUMMARY either (`16nix-red33` E-01), which reads the same derivation. That shared
     judgement is what makes the line and the counts structurally unable to disagree about one
     artifact. See that function for the precedence and for why each step is ordered as it is.
     """
@@ -2083,7 +2083,7 @@ def render_queue_dispositions(
 
 # --------------------------------------------------------------------------------------------------
 # The END-OF-RUN DISPOSITION SUMMARY: counts, and the REMEDY for each actionable disposition
-# (`runnoop` Order 03, `bsc457`)
+# (`runnoop` Order 03, `16nix-red33`)
 # --------------------------------------------------------------------------------------------------
 #
 # WHAT THIS BLOCK IS FOR, AND WHAT IT IS DELIBERATELY NOT. The obvious reading is that it duplicates
@@ -2100,9 +2100,9 @@ def render_queue_dispositions(
 #   1. AN HONEST VERDICT. That same render says `Outcome: COMPLETED` at `100%` for a run that
 #      performed ZERO work, because the COMPLETED tuple contains `reviewed`. This block states what
 #      the run actually DID, so a reader is not told a no-op succeeded. The table's own `Outcome:` is
-#      NOT edited here: that expression belongs to `orchprobe` `r2i1b1`'s fence (this plan's OQ-02),
+#      NOT edited here: that expression belongs to `orchprobe` `47sav-zer94`'s fence (this plan's OQ-02),
 #      and if the two visibly disagree that is a finding to report, not a quiet cross-fence edit.
-#   2. THE REMEDY. A count without one tells an operator they are stuck. `AGENTS.md` and `r2i1b1`'s
+#   2. THE REMEDY. A count without one tells an operator they are stuck. `AGENTS.md` and `47sav-zer94`'s
 #      OQ-01 both record the measured failure mode: a message saying only "X is not allowed" gets
 #      complied with by DELETING the thing, when a correct non-destructive fix exists.
 #   3. COUNTS THAT KEY ON A DISPOSITION rather than on a queue STATUS. The table's count line groups
@@ -2110,7 +2110,7 @@ def render_queue_dispositions(
 #      awaiting approval" and "not runnable", and it is silent about WHY.
 #
 # SELF-CONTAINED ON PURPOSE (this plan's OQ-01, resolved from the maintainer's four-place ruling
-# recorded in `r2i1b1`'s OQ-01). The block repeats its own counts and remedies rather than referring
+# recorded in `47sav-zer94`'s OQ-01). The block repeats its own counts and remedies rather than referring
 # upward to the table, because readers pipe runner output through `head` or `tail`; a `tail` reader
 # must need nothing above it. The START side is already satisfied by shipped code
 # (`announce_run_order` prints the matched order unconditionally, and a start-side print cannot carry
@@ -2130,7 +2130,7 @@ def render_queue_dispositions(
 #:     'Status: reviewed' to 'auto-approved'" and, verbatim, "This records an AUTOMATED clear, NOT
 #:     human approval: no --by-human attestation is asserted". The wording below therefore does NOT
 #:     claim it grants human approval; overstating what a remedy grants is worse than omitting it
-#:     (executed plan `97df1z`, and the shipped provenance string "auto-approved by --full-auto:
+#:     (executed plan `62haf-ser76`, and the shipped provenance string "auto-approved by --full-auto:
 #:     review readiness cleared (not human approval)").
 #:   * `aw host capabilities` - exists, "Print[s] the host capability contract and the per-action
 #:     verdicts derived from it".
@@ -2209,7 +2209,7 @@ def remedy_for_disposition(code: str) -> Optional[str]:
     Collapsing the last two would render a gap in the table identically to a correct terminal
     outcome, which is the specific mistake E-02 forbids.
 
-    A refusal record's OWN remedy never reaches here: `orchprobe` `r2i1b1` stores `remedy` on the
+    A refusal record's OWN remedy never reaches here: `orchprobe` `47sav-zer94` stores `remedy` on the
     item, and :func:`derive_item_disposition` carries it through, so the record stays the authority
     for an item it refused and this plan maintains no second copy of it.
     """
@@ -2223,7 +2223,7 @@ def remedy_for_disposition(code: str) -> Optional[str]:
 
 
 #: The header of the closing block. States the QUESTION it answers, because "what did this invocation
-#: actually do?" is the question backlog `em0z50` records an operator being unable to answer.
+#: actually do?" is the question backlog `89mot-mep53` records an operator being unable to answer.
 SUMMARY_HEADER = "What this run did (every artifact its selector matched):"
 
 #: The verdict line for a run that matched artifacts and acted on NONE of them. THE MEASURED
@@ -2267,7 +2267,7 @@ def summarize_dispositions(
     :data:`DISPOSITION_ACTED_ON` is a real bucket rather than the absence of one.
 
     ``remedy`` is the per-disposition remedy from :func:`remedy_for_disposition`, EXCEPT where a
-    recorded `Refusal` supplied its own (`orchprobe` `r2i1b1`), in which case that record's remedy is
+    recorded `Refusal` supplied its own (`orchprobe` `47sav-zer94`), in which case that record's remedy is
     reported for its code. First record wins for a given code, so a second item refused under the
     same code cannot silently replace the remedy the reader is shown.
 
@@ -2321,7 +2321,7 @@ def render_disposition_summary(
     be noise. The case that matters is a run that matched N artifacts and acted on ZERO, which yields
     the full block with :data:`SUMMARY_NO_ACTION_VERDICT`.
 
-    The per-artifact lines are NOT re-formatted here: :func:`render_queue_dispositions` (`m85gxh`
+    The per-artifact lines are NOT re-formatted here: :func:`render_queue_dispositions` (`16kep-yed59`
     E-01) owns that shape and this block's counts come from the SAME
     :func:`derive_item_disposition`, so one disposition vocabulary spans the line and the summary by
     construction rather than by test.

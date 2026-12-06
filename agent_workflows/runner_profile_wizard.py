@@ -1,11 +1,11 @@
 """The reusable runner-profile interview: pick a model, pick a variant, preview, save.
 
-`runprofile` Order 02 (`p0l1to`) E-02 / E-04. This module turns "I want to type `gem` instead of
+`runprofile` Order 02 (`83goj-huj21`) E-02 / E-04. This module turns "I want to type `gem` instead of
 `--model google/gemini-3.7-flash --variant high`" into a saved profile, WITHOUT the user editing
 JSON or remembering a flag set. It is the human-facing half of the feature; the schema, the store,
 the mutations and the resolution all belong to `agent_workflows.runner_profiles`
-(`runprofile` Order 01, `f2mrsw`) and are CONSUMED here, never re-implemented. Order 05
-(`p7xhhm`) decides where `aw setup` calls :func:`run_wizard`; keeping the interview here is what
+(`runprofile` Order 01, `55mur-nob14`) and are CONSUMED here, never re-implemented. Order 05
+(`63fit-mey99`) decides where `aw setup` calls :func:`run_wizard`; keeping the interview here is what
 makes that possible without duplicating any of it.
 
 DEPENDENCY-INJECTED ON PURPOSE, and this is the design's load-bearing choice. Every input, every
@@ -614,7 +614,7 @@ def run_wizard(
                 )
             if cfg.default_runner != RUNNER:
                 # ONLY asked when it would change something. `default_runner` matters for
-                # host-neutral dispatch (`ygzq71`), so an unrelated user should not be quizzed.
+                # host-neutral dispatch (`95fox-tew89`), so an unrelated user should not be quizzed.
                 make_default_runner = ask_yes_no(
                     io, "Make OpenCode the default IPD runner?", default=False
                 )

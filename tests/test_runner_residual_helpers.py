@@ -1,9 +1,9 @@
 """Behavioral tests for residual runner, lane, storage, telemetry, and push-gate helpers.
 
 Provenance:
-- Backlog item: nzc6dm
-- Plan: sbcmke
-- Findings: wo21z5
+- Backlog item: 13rin-juz78
+- Plan: 70puq-jek32
+- Findings: 30kar-dus97
 
 Direct behavioral coverage for:
 - runner_shared.attributed_away_failure_ids
@@ -99,7 +99,9 @@ class LaneIdFromBranchTests:
     __test__ = True
 
     def test_lane_id_from_branch(self) -> None:
-        assert worktree_lease.lane_id_from_branch("aw/lane/ntf6sx") == "ntf6sx"
+        assert (
+            worktree_lease.lane_id_from_branch("aw/lane/81tiz-kob61") == "81tiz-kob61"
+        )
         assert (
             worktree_lease.lane_id_from_branch("aw/lane/abc123_attempt2")
             == "abc123_attempt2"

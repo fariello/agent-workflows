@@ -1,4 +1,4 @@
-# Slow test allowlist (IPD c8bfp9 E-09 / V-09)
+# Slow test allowlist (IPD 66dom-few65 E-09 / V-09)
 # Format: node_id<TAB>reason
 tests/test_agent_record_guard.py::HonestyBoundSubprocessTests::test_attention_agent_with_home_path_refuses	Subprocess CLI execution and isolated worktree integration boundary
 tests/test_agent_record_guard.py::HonestyBoundSubprocessTests::test_attention_json_with_home_path_refuses	Subprocess CLI execution and isolated worktree integration boundary

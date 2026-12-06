@@ -1,6 +1,6 @@
 """Tests for awcmdsurf Order 03: the noun-verb MUTATION verbs (rename/group/archive) + --no-refs.
 
-Restored under backlog nzc6dm, plan qx3ppg, findings wo21z5, from revision 19313eed^.
+Restored under backlog 13rin-juz78, plan 46juv-bop66, findings 30kar-dus97, from revision 19313eed^.
 """
 
 from __future__ import annotations

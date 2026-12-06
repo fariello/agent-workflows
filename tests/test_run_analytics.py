@@ -1,4 +1,4 @@
-"""Tests for normalized run ingestion, the fact schema and the conservation checks (IPD `8hald1`).
+"""Tests for normalized run ingestion, the fact schema and the conservation checks (IPD `82mav-yiq42`).
 
 Covers E-04 (fact grains and the irreducible four-state provenance), E-05 (the OPEN token component
 map and separated wall/activity time), E-06 (conservation as a sum over ALL components), E-07
@@ -174,7 +174,7 @@ class ProvenanceTests(unittest.TestCase):
             set(Provenance),
         )
         self.assertEqual(schema.PRESENT_PROVENANCE & schema.ABSENT_PROVENANCE, set())
-        # Spec 25kzda Section 4.5 enumerates the three absent provenance states.
+        # Spec 76hik-sih74 Section 4.5 enumerates the three absent provenance states.
         self.assertEqual(
             schema.ABSENT_PROVENANCE,
             {Provenance.MISSING, Provenance.NOT_APPLICABLE, Provenance.UNAVAILABLE},
@@ -717,7 +717,7 @@ class DeduplicationAndPartialRunTests(unittest.TestCase):
 
 
 class AdvertisedMetricProductionTests(unittest.TestCase):
-    """metgap `6krsym`: a metric the query grammar OFFERS must be one a producer actually emits."""
+    """metgap `49zeg-bah57`: a metric the query grammar OFFERS must be one a producer actually emits."""
 
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -802,7 +802,7 @@ class AdvertisedMetricProductionTests(unittest.TestCase):
 
 
 class TokenAbsenceClassificationTests(unittest.TestCase):
-    """metgap `6krsym` E-06: the ingester records WHY a token total is absent, or says nothing."""
+    """metgap `49zeg-bah57` E-06: the ingester records WHY a token total is absent, or says nothing."""
 
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -1151,7 +1151,7 @@ class CacheHandoffTests(unittest.TestCase):
 
 
 class ModelAttributionTests(unittest.TestCase):
-    """Behavioral tests for model label widening, fallback, and verify attribution (IPD 7hek98 E-05)."""
+    """Behavioral tests for model label widening, fallback, and verify attribution (IPD 60qas-dep94 E-05)."""
 
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -1471,14 +1471,14 @@ class ProducerVocabularyTests(unittest.TestCase):
             entry1 = cache.load_entry(target)
             self.assertIn("event_count", entry1.metric_facts)
 
-        # Reproduce pre-6krsym entry by STRIPPING only event_count from metric_facts
+        # Reproduce pre-49zeg-bah57 entry by STRIPPING only event_count from metric_facts
         # (leaving schema_version, is_complete and source_fingerprint intact)
         entry_data = json.loads(target.read_text(encoding="utf-8"))
         self.assertIn("event_count", entry_data["metric_facts"])
         del entry_data["metric_facts"]["event_count"]
         target.write_text(json.dumps(entry_data), encoding="utf-8")
 
-        # Confirm pre-6krsym entry state: event_count stripped, but envelope valid
+        # Confirm pre-49zeg-bah57 entry state: event_count stripped, but envelope valid
         stripped_entry = cache.load_entry(target)
         self.assertNotIn("event_count", stripped_entry.metric_facts)
         self.assertTrue(stripped_entry.is_complete)

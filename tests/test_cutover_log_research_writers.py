@@ -1,4 +1,4 @@
-"""Core behavioral tests for log-aware research_cmd, research_refs, and research_archive (lec341)."""
+"""Core behavioral tests for log-aware research_cmd, research_refs, and research_archive (61muy-buy37)."""
 
 from __future__ import annotations
 

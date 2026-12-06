@@ -1,4 +1,4 @@
-"""Regression tests for the .aw/inbox/ lane and its tracked README (IPD xzlu9b).
+"""Regression tests for the .aw/inbox/ lane and its tracked README (IPD 68bap-fep58).
 
 Tests:
 (a) fresh install: .aw/inbox/README.md exists and is tracked, while drops stay ignored.

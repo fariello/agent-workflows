@@ -1,6 +1,6 @@
 """Tests for artifact_meta registry, event schema, envelope, and refusals.
 
-IPD tve77h / E-01, E-18, E-02, E-03, E-04.
+IPD 96jav-hug94 / E-01, E-18, E-02, E-03, E-04.
 """
 
 from __future__ import annotations

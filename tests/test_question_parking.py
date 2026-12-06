@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Tests for non-terminal question parking and queue continuation (qchan-02 epsti7 E-01..E-06).
+"""Tests for non-terminal question parking and queue continuation (qchan-02 57xaf-ruv70 E-01..E-06).
 
 Guards that:
 1. Status vocabulary: awaiting-human is known, non-terminal, absent from all success sets on both hosts,

@@ -561,7 +561,7 @@ def classify_sets(
             if is_orch_terminal:
                 # The orchestrator already retired, so there is no retirement for this batch to
                 # protect and no reason a sibling's status, selection, --max exclusion or live run
-                # should refuse it (8t28wj E-02: such a Set "partitions exactly as today"). The
+                # should refuse it (30miy-dup52 E-02: such a Set "partitions exactly as today"). The
                 # only check that still applies is the dependency verification below, which acts
                 # on the runnable members recorded here.
                 if m.id6 in runnable_ids:
@@ -2700,7 +2700,7 @@ def _run_partition_impl(args: Any, term: Any, context: Any = None) -> int:
                 extra_edges = bkl_edges
                 set_by_item = bkl_set_map
 
-    # `--review-unreviewed-deps` (spec 25kzda 2.9): a review consumer then accepts a `to-review`
+    # `--review-unreviewed-deps` (spec 76hik-sih74 2.9): a review consumer then accepts a `to-review`
     # prerequisite, so nothing forces a chain into one shard. Dropping the Set-cohesion edges lets an
     # oversized component split across shards like any other; the emitted commands carry the flag so
     # each shard's run applies the same rule.

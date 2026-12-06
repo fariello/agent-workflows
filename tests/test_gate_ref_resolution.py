@@ -9,7 +9,7 @@ Case 4: A dangling todo ref yields exactly one check.gate-ref-dangling at error.
 Case 5: A resolvable-and-live ref yields NO finding from either rule.
 Case 6: A malformed ref yields none from either rule (no double reporting).
 Case 7: A decision ref yields none from EITHER new rule (sole ownership in check.decision-ref-dangling).
-Case 8: A gate whose target is executed yields exactly one check.gate-ref-discharged (adgtqb shape).
+Case 8: A gate whose target is executed yields exactly one check.gate-ref-discharged (70bar-nod75 shape).
 Case 9: A gate whose target is a parked backlog item yields exactly one check.gate-ref-discharged
         (deferred specs shape).
 Case 10: A target whose (record_type, status) raises in class_of yields NO discharged finding.
@@ -263,12 +263,16 @@ class GateRefResolutionTests(unittest.TestCase):
             self.assertEqual(discharged, [])
 
     def test_08_executed_target_reports_discharged(self):
-        """Case 8: A gate whose target is executed yields exactly one check.gate-ref-discharged (adgtqb shape)."""
+        """Case 8: A gate whose target is executed yields exactly one check.gate-ref-discharged (70bar-nod75 shape)."""
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
-            _create_plan(root, "executed", "yvvf98")
+            _create_plan(root, "executed", "65sib-toz42")
             _create_backlog_item(
-                root, "blocked", "adgtqb", gate_kind="artifact", gate_ref="yvvf98"
+                root,
+                "blocked",
+                "70bar-nod75",
+                gate_kind="artifact",
+                gate_ref="65sib-toz42",
             )
 
             dangling = check_engine.check_gate_ref_dangling(root)
@@ -278,7 +282,7 @@ class GateRefResolutionTests(unittest.TestCase):
             f = discharged[0]
             self.assertEqual(f.rule, "check.gate-ref-discharged")
             self.assertEqual(f.severity, "warning")
-            self.assertIn("yvvf98", f.detail)
+            self.assertIn("65sib-toz42", f.detail)
             self.assertIn("executed", f.detail)
             self.assertIn("done", f.detail)
 
@@ -287,9 +291,9 @@ class GateRefResolutionTests(unittest.TestCase):
         (deferred specs shape)."""
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
-            _create_backlog_item(root, "parked", "ju93oc")
+            _create_backlog_item(root, "parked", "53wus-rin18")
             _create_spec(
-                root, "deferred", "spec01", gate_kind="todo", gate_ref="ju93oc"
+                root, "deferred", "spec01", gate_kind="todo", gate_ref="53wus-rin18"
             )
 
             dangling = check_engine.check_gate_ref_dangling(root)
@@ -299,7 +303,7 @@ class GateRefResolutionTests(unittest.TestCase):
             f = discharged[0]
             self.assertEqual(f.rule, "check.gate-ref-discharged")
             self.assertEqual(f.severity, "warning")
-            self.assertIn("ju93oc", f.detail)
+            self.assertIn("53wus-rin18", f.detail)
             self.assertIn("parked", f.detail)
 
     def test_10_unmappable_target_status_yields_no_discharged(self):

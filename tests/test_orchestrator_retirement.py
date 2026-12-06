@@ -1,4 +1,4 @@
-"""orchretire Order 01 (`5942n7`): the shared ON-DISK Set-completeness decision predicate.
+"""orchretire Order 01 (`76tud-dat71`): the shared ON-DISK Set-completeness decision predicate.
 
 WHAT THIS PINS, and why each half exists rather than merely that it does.
 
@@ -8,7 +8,7 @@ outstanding child sees ONE child rather than the Set. The CROSS-RUN case is ther
 test here: a Set whose children all sit in `executed/` and appear in NO queue must be readable in full.
 
 E-02/V-02, THE TYPED DECISION. The old shape returned `(False, [])` for BOTH "children are unfinished"
-and "there are no children", which is how `5e4sb6`'s durable event came to read "dependency-blocked
+and "there are no children", which is how `25fuk-xir76`'s durable event came to read "dependency-blocked
 (unmet dependencies)" while naming no dependency. Every refusal cause is asserted to be DISTINCT and to
 carry its own specifics. The `executed` test is an ALLOWLIST, so a status nobody has invented yet is
 refused by construction; a denylist of known-bad values would silently admit it.
@@ -42,7 +42,7 @@ RETIREMENT IS A SAFETY GATE, SO NO ROW EVER ASSERTS MERELY "IT REFUSED". Every r
 EXACT typed reason and additionally pins the specifics that substantiate it (the `unfinished` map,
 the `unauthored_rows` tuple, the detail naming what is being waited on), including asserting those
 are EMPTY where the cause is something else. That is deliberate and it is the defect this Set fixed:
-`5e4sb6`'s durable event read "dependency-blocked (unmet dependencies)" while naming no dependency,
+`25fuk-xir76`'s durable event read "dependency-blocked (unmet dependencies)" while naming no dependency,
 because the old shape returned `(False, [])` for BOTH "children unfinished" and "no children". A
 table asserting only a boolean would pass on that. Rows in the rollup-gate table further assert the
 plan was left BYTE-UNCHANGED and IN PLACE, so a refusal that has already performed the transition is
@@ -417,7 +417,7 @@ class MembershipReadsThePlansTree(SyntheticSetCase):
             ["aaa111", "bbb222"],
             3,
             "`selectors.resolve` ranks `id6` ABOVE `setid`, and this repo HAS 6-char Set names "
-            "(`awhelp`, `clianx`, `detrun`, `agyrun`, `ackme8`, `ocsync`, `awuiux`, `rstodo`, "
+            "(`awhelp`, `clianx`, `detrun`, `agyrun`, `59qex-pef48`, `ocsync`, `awuiux`, `rstodo`, "
             "measured), so an unpinned resolve could match a PLAN whose `Id` equals the setid and "
             "return ONE file where the Set has six. This row pins that a 6-char Set name still "
             "resolves normally when nothing collides",
@@ -570,7 +570,7 @@ class MembershipReadsThePlansTree(SyntheticSetCase):
                 "clianx",
                 "rstodo",
                 "agyrun",
-                "ackme8",
+                "59qex-pef48",
                 "ocsync",
                 "awuiux",
                 "detrun",
@@ -596,7 +596,7 @@ class TypedRefusalReasons(SyntheticSetCase):
     THE REASON IS NEVER "IT REFUSED". That is the whole point of this table and the reason it is
     stricter than the tests it replaces rather than looser. Each row names the EXACT
     `RETIRE_REFUSED_*` reason, and the failure message says which one it got instead, because the
-    defect this predicate was written to fix (`5e4sb6`) was precisely a refusal that could not say
+    defect this predicate was written to fix (`25fuk-xir76`) was precisely a refusal that could not say
     WHY: the old shape returned `(False, [])` for both "children are unfinished" and "there are no
     children", so a durable event read "dependency-blocked (unmet dependencies)" while naming no
     dependency at all. A table that asserted only `eligible is False` would pass on that defect, so
@@ -652,11 +652,11 @@ class TypedRefusalReasons(SyntheticSetCase):
     #: nobody has invented, which is what makes this an ALLOWLIST test rather than a denylist one.
     #: Statuses that are NOT terminal, so a child carrying one must REFUSE its Set's retirement.
     #:
-    #: `superseded` AND `not-executed` WERE REMOVED FROM THIS LIST 2026-09-24 (backlog `31y86f`), and
+    #: `superseded` AND `not-executed` WERE REMOVED FROM THIS LIST 2026-09-24 (backlog `69sig-vom95`), and
     #: that is the fix rather than a weakening of the test. They are TERMINAL dispositions: a plan in
     #: either state was deliberately retired and will never run, so requiring it to reach `executed`
-    #: wedged its Set forever. Measured: `hostdedup` had four terminal children (`nmlx47` superseded on
-    #: 2026-09-23) and `a5wdne` was still refused, naming a child whose printed remedy ("run the missing
+    #: wedged its Set forever. Measured: `hostdedup` had four terminal children (`22xur-dow57` superseded on
+    #: 2026-09-23) and `78cor-rem47` was still refused, naming a child whose printed remedy ("run the missing
     #: children") could never be followed. `AGENTS.md` simultaneously REQUIRES such a plan to be retired
     #: as `superseded`, so the gate refused a state the lifecycle mandates. They are asserted POSITIVELY
     #: by `test_a_deliberately_retired_child_does_not_wedge_its_set` below.
@@ -816,7 +816,7 @@ class TypedRefusalReasons(SyntheticSetCase):
             (),
             None,
             "REFUSAL REASON 1 OF 4, and R-9: a refusal that cannot NAME what it is waiting for is "
-            "the `5e4sb6` defect. The `unfinished` map must carry the id AND the actual status of "
+            "the `25fuk-xir76` defect. The `unfinished` map must carry the id AND the actual status of "
             "every waiting child, and the EXECUTED child must NOT appear in it",
         ),
         (
@@ -853,7 +853,7 @@ class TypedRefusalReasons(SyntheticSetCase):
             "REFUSAL REASON 2 OF 4, AND THE MEASURED DEFECT ITSELF. This is the case that produced "
             "`(False, [])` and a durable event naming no dependency at all. It must be its OWN "
             "reason, distinct from unfinished-children, and its `unfinished` map must be EMPTY: an "
-            "empty list dressed up as an unmet dependency is exactly what `5e4sb6` recorded",
+            "empty list dressed up as an unmet dependency is exactly what `25fuk-xir76` recorded",
         ),
         (
             "a Set with children but NO Order-0 orchestrator",
@@ -906,7 +906,7 @@ class TypedRefusalReasons(SyntheticSetCase):
             {},
             ("03+", "last"),
             None,
-            "THE REAL `5e4sb6` SHAPE: three columns, NO `Id` column, and two non-numeric tokens that "
+            "THE REAL `25fuk-xir76` SHAPE: three columns, NO `Id` column, and two non-numeric tokens that "
             "stood unauthored by deliberate design for two weeks. A parser keyed on a named `Id` "
             "header crashes or vacuously PASSES here, and a vacuous pass retires the parent",
         ),
@@ -1027,7 +1027,7 @@ class TypedRefusalReasons(SyntheticSetCase):
                     f"the detail must contain {detail_substring!r}; it said {d.detail!r}"
                 )
             # Every unfinished child must be NAMED in the detail with its status, and no FINISHED
-            # child may be, which is the `5e4sb6` requirement stated positively and negatively.
+            # child may be, which is the `25fuk-xir76` requirement stated positively and negatively.
             for child, status in unfinished.items():
                 if child not in d.detail:
                     problems.append(
@@ -1070,7 +1070,7 @@ class TypedRefusalReasons(SyntheticSetCase):
             "work no agent performed. A row that should be ELIGIBLE and now refuses merely leaves the "
             "parent in `pending/`, which is the pre-fix status quo and costs a human one command. "
             "READ THE REASON CELLS NEXT: if two DIFFERENT causes now report the SAME reason, the "
-            "predicate has collapsed them, which is precisely the `5e4sb6` defect where a "
+            "predicate has collapsed them, which is precisely the `25fuk-xir76` defect where a "
             "no-children Set produced `(False, [])` and a run summary claimed an unmet dependency it "
             "could not name. If the reasons are right but the `unfinished`/`unauthored_rows` cells or "
             "the detail are wrong, the gate still gates but its record cannot substantiate the "
@@ -1097,7 +1097,7 @@ class TypedRefusalReasons(SyntheticSetCase):
         `some-status-nobody-has-invented-yet` is the row that stands in for the future.
 
         `substantially-complete` IS IN THIS LIST AND IS HONESTLY LABELLED: it means finalize REFUSED
-        (`i452hf`), so it is not done. It is a RUN-STATE disposition rather than a plan-file
+        (`49niq-guv71`), so it is not done. It is a RUN-STATE disposition rather than a plan-file
         `- Status:`, so this predicate will not meet it from its own input; the guard defends against
         the value arriving from ANOTHER caller, and this test proves the guard, NOT that real plan
         data contains the value.
@@ -1121,7 +1121,7 @@ class TypedRefusalReasons(SyntheticSetCase):
 
         m = rs.read_set_membership(REPO_ROOT, "lanectn")
         by_id = {c.id6: c.status for c in m.children}
-        self.assertIn(by_id.get("nna8yz"), {"approved", "executed"})
+        self.assertIn(by_id.get("43qeb-fip42"), {"approved", "executed"})
         self.assertNotIn("substantially-complete", set(by_id.values()))
 
         # Swept allowlist over non-executed statuses
@@ -1173,12 +1173,12 @@ class TypedRefusalReasons(SyntheticSetCase):
     def test_a_deliberately_retired_child_does_not_wedge_its_set(self):
         """A `superseded` or `not-executed` child ENDS its participation; the Set may retire.
 
-        THE MEASURED BUG (backlog `31y86f`, 2026-09-24). The unfinished-children test compared each
+        THE MEASURED BUG (backlog `69sig-vom95`, 2026-09-24). The unfinished-children test compared each
         child against the single value `SET_RETIREMENT_DONE_STATUS` (`executed`), so ONE deliberately
         retired child refused its orchestrator FOREVER. Set `hostdedup` had four children, all four
-        terminal (`li44r9`, `xdvglg`, `04vf1h` executed; `nmlx47` superseded on 2026-09-23 because
-        `1f7xno` had overtaken its work), and `a5wdne` was still reported `dependency-blocked` naming
-        `nmlx47 (superseded)`. The remedy the runner printed, "run the missing children", was
+        terminal (`54zay-qid96`, `52juv-has64`, `75dus-puc97` executed; `22xur-dow57` superseded on 2026-09-23 because
+        `14kiy-fip96` had overtaken its work), and `78cor-rem47` was still reported `dependency-blocked` naming
+        `22xur-dow57 (superseded)`. The remedy the runner printed, "run the missing children", was
         UNFOLLOWABLE: a superseded plan must never run.
 
         IT WAS THE LIFECYCLE CONTRADICTING ITSELF. `AGENTS.md` REQUIRES a plan that will never run to be
@@ -1236,7 +1236,7 @@ class TypedRefusalReasons(SyntheticSetCase):
                     f"a {retired_status!r} child WEDGED its Set: reason={d.reason!r} "
                     f"unfinished={dict(d.unfinished)!r} detail={d.detail!r}. That child can never "
                     "run, so requiring it to reach 'executed' makes the Set unretirable forever, "
-                    "which is the bug 31y86f records.",
+                    "which is the bug 69sig-vom95 records.",
                 )
                 self.assertEqual(d.reason, rs.RETIRE_ELIGIBLE)
                 self.assertEqual(dict(d.unfinished), {})
@@ -1576,11 +1576,11 @@ class RealRepositorySets(unittest.TestCase):
             7,
             {"executed"},
             "THE MOST RE-MEASURED SET IN THE REPOSITORY, six columns including a `Depth` column. "
-            "History: originally refused on two approved children; 2026-09-08 `nna8yz` recovered; "
-            "2026-09-14 `xdr83v` integrated, so ELIGIBLE; 2026-09-16 a SEVENTH child (`4fodkt`) was "
+            "History: originally refused on two approved children; 2026-09-08 `43qeb-fip42` recovered; "
+            "2026-09-14 `92vuf-rav62` integrated, so ELIGIBLE; 2026-09-16 a SEVENTH child (`21ren-wif52`) was "
             "AUTHORED, so REFUSED again (a new child appearing, not a child completing); 2026-09-17 "
-            "`4fodkt` reached executed, so ELIGIBLE. WHY THAT CHILD EXISTS is the lesson: parent "
-            "`h0zljh` carried an E-02 no child covered, and retirement SKIPS the pre-transition E/V "
+            "`21ren-wif52` reached executed, so ELIGIBLE. WHY THAT CHILD EXISTS is the lesson: parent "
+            "`10rub-kiy41` carried an E-02 no child covered, and retirement SKIPS the pre-transition E/V "
             "checkpoint by design, so with six children executed that item would have been marked "
             "complete having never been performed. The child count is asserted at >= 7 so the Set "
             "cannot become eligible by LOSING that child",
@@ -1598,29 +1598,29 @@ class RealRepositorySets(unittest.TestCase):
             "runner correctly refused the parent on every run for two weeks; on the maintainer's "
             "2026-09-14 ruling they were replaced with nine named children, all now executed. "
             "RE-MEASURED 2026-09-22 AND RE-POINTED PER THIS CLASS'S OWN RULE (re-measure, never "
-            "loosen): the row asserted ELIGIBLE with 11 children, and a TWELFTH child `40it5e` was "
+            "loosen): the row asserted ELIGIBLE with 11 children, and a TWELFTH child `89zez-zig66` was "
             "authored on 2026-09-22, so the parent is correctly refused again. That is "
             "this class's documented 'a NEW child being AUTHORED flips eligible back to refused' "
-            "case, arriving for the same reason as `h0zljh` above: the orchestrator coverage gate "
+            "case, arriving for the same reason as `10rub-kiy41` above: the orchestrator coverage gate "
             "found this parent carrying E-02 and E-03 that no child covered, and retirement SKIPS "
             "the pre-transition E/V checkpoint, so those two items would have been marked complete "
             "having never been performed. The Set therefore now exercises BOTH halves of the "
             "eligible/refused transition over its history rather than only the eligible end. "
-            "RE-POINTED A SECOND TIME 2026-09-22 (`40it5e` `to-review` -> `reviewed`), and this "
+            "RE-POINTED A SECOND TIME 2026-09-22 (`89zez-zig66` `to-review` -> `reviewed`), and this "
             "second move is worth distinguishing from the first because it is a DIFFERENT event "
             "class than the two this row's prose already names. The first re-point recorded a child "
             "APPEARING; this one records a child ADVANCING WITHOUT COMPLETING, when `/plan-review` "
-            "set `40it5e` to `reviewed`. The predicate is unaffected and that is the POINT: "
+            "set `89zez-zig66` to `reviewed`. The predicate is unaffected and that is the POINT: "
             "`SET_RETIREMENT_DONE_STATUS` is an allowlist of exactly `executed`, so every "
             "non-executed status is equally unfinished and the refusal REASON does not move. Only "
             "the observed status strings move, which is why re-pointing them is a re-measurement "
-            "and not a loosening. A THIRD move is expected and is not a defect: when `40it5e` "
+            "and not a loosening. A THIRD move is expected and is not a defect: when `89zez-zig66` "
             "reaches `approved` this row reads `approved`, and when it reaches `executed` the Set "
             "flips back to ELIGIBLE with all twelve children executed. Re-measure then; do not "
             "widen the status set to admit several values at once, which would stop this row "
             "detecting anything. "
             "BOTH PREDICTED MOVES THEN HAPPENED, 2026-09-23, and this row is re-pointed at the "
-            "SECOND of them: `40it5e` was promoted to `approved` (the third move, which needed no "
+            "SECOND of them: `89zez-zig66` was promoted to `approved` (the third move, which needed no "
             "edit because the unfinished map is keyed by id6 and only its VALUE changed) and then "
             "EXECUTED, so the Set is ELIGIBLE with all twelve children `executed` and the "
             "unfinished map is empty. The row therefore now asserts the ELIGIBLE end, and its "
@@ -1629,11 +1629,11 @@ class RealRepositorySets(unittest.TestCase):
             "`approved` advance, eligible again on its execution. That is every transition this "
             "class describes, exercised on one real Set. "
             "WHY THE TWELFTH CHILD MATTERED, restated because this row is now GREEN and a green "
-            "row invites deletion: the coverage gate found `5e4sb6` carrying an E-02 and E-03 no "
+            "row invites deletion: the coverage gate found `25fuk-xir76` carrying an E-02 and E-03 no "
             "child covered, and retirement SKIPS the pre-transition E/V checkpoint, so both would "
-            "have ticked unperformed. `40it5e` performed them (the characterization baseline in "
+            "have ticked unperformed. `89zez-zig66` performed them (the characterization baseline in "
             "`tests/test_rununify_characterization.py`, the residue disposition in research "
-            "`cxe3dw`, and the Set's verdict) and only THEN let this row go eligible. "
+            "`10vuh-zay45`, and the Set's verdict) and only THEN let this row go eligible. "
             "WHEN THIS GOES RED, expect it to be because a THIRTEENTH child was authored, and "
             "re-point it rather than deleting it: `orchretire` and `wslayout` above already carry "
             "the stable-eligible property, so this row's value is its refusal HISTORY plus the "
@@ -1669,7 +1669,7 @@ class RealRepositorySets(unittest.TestCase):
             "orchprobe",
             False,
             rs.RETIRE_REFUSED_UNFINISHED_CHILDREN,
-            {"m7gvuz": "approved"},
+            {"53heq-pic48": "approved"},
             (),
             3,
             {"executed", "approved"},
@@ -1680,7 +1680,7 @@ class RealRepositorySets(unittest.TestCase):
             "Set with a real unfinished child rather than deleting it. "
             "RE-POINTED 2026-09-23 FROM `commitguard` TO `orchprobe`, and the whole history below is "
             "kept because it is the evidence that this row tracks a moving corpus correctly rather "
-            "than being nursed. `commitguard`'s LAST unfinished child `2s0iym` reached `executed` "
+            "than being nursed. `commitguard`'s LAST unfinished child `14giv-fug82` reached `executed` "
             "when its lane was integrated, so that Set became `eligible` with child statuses "
             "`{'executed'}` and could no longer carry an unfinished-children refusal AT ALL - a "
             "terminal exit from this property, not another within-lifecycle advance like the three "
@@ -1688,39 +1688,39 @@ class RealRepositorySets(unittest.TestCase):
             "guidance instructs. `orchprobe` was chosen by MEASURING every live Set (twelve are "
             "refused for unfinished children today) and taking the one whose profile matches what "
             "`commitguard` had: fully authored table, three children, statuses "
-            "`{'executed','approved'}`, and a single `approved` holdout (`m7gvuz`), so the row keeps "
-            "its exact shape and its discriminating power. The named successor `runnoop` (`zz5yxq`) "
+            "`{'executed','approved'}`, and a single `approved` holdout (`53heq-pic48`), so the row keeps "
+            "its exact shape and its discriminating power. The named successor `runnoop` (`49bah-vox50`) "
             "was NOT used: it does not currently carry this refusal, so pinning it would have "
-            "asserted a state the repository does not have. NOTE `m7gvuz` HAS THREE ABANDONED LANES "
+            "asserted a state the repository does not have. NOTE `53heq-pic48` HAS THREE ABANDONED LANES "
             "holding re-validation records, so when it lands this row goes red again; the next "
             "carrier should be picked by re-running the same measurement rather than guessed. "
             "THE HISTORY OF THE PREVIOUS CARRIER, `commitguard`, FOLLOWS. "
-            "RE-MEASURED 2026-09-20: a THIRD child (`2s0iym`, `to-review`) was AUTHORED, so the "
+            "RE-MEASURED 2026-09-20: a THIRD child (`14giv-fug82`, `to-review`) was AUTHORED, so the "
             "unfinished map and the status set both grew and the child count went 2 -> 3. This is a "
             "child APPEARING, not a child completing, which is exactly the `lanectn` history above "
             "(a seventh child authored 2026-09-16 flipped that Set from eligible back to refused). "
-            "WHY THAT CHILD EXISTS is the same lesson too: parent `ao1rb7` carried an E-03 (a "
+            "WHY THAT CHILD EXISTS is the same lesson too: parent `23rec-dem11` carried an E-03 (a "
             "cross-child honesty comparison of Order 01's shipped gate disclosures against Order "
             "02's shipped contract sentences) that NO child covered, and retirement SKIPS the "
             "pre-transition E/V checkpoint by design, so the ORCHESTRATOR COVERAGE GATE refused a "
             "run rather than let that item be marked complete unperformed. The parent's own OQ-02 "
             "had already named 'add an Order 03 child' as the fix. The refusal REASON is unchanged, "
             "which is the property this row actually pins. "
-            "RE-MEASURED 2026-09-21: `2s0iym` advanced `to-review` -> `reviewed` (a `/plan-review` "
+            "RE-MEASURED 2026-09-21: `14giv-fug82` advanced `to-review` -> `reviewed` (a `/plan-review` "
             "ran on it), so its entry in the unfinished map and the status set moved with it. The "
             "child COUNT is still 3 and the refusal reason is STILL "
             "`RETIRE_REFUSED_UNFINISHED_CHILDREN`, so this is the ordinary within-lifecycle advance "
             "this row's own guidance predicts, not a change of property. Re-pointed rather than "
             "loosened: `reviewed` is asserted exactly, so a child reaching `approved` or `executed` "
             "will correctly turn this row red again. RE-MEASURED 2026-09-22 AND IT DID EXACTLY "
-            "THAT, which is this row working as designed rather than breaking: `y9vpvv` reached "
+            "THAT, which is this row working as designed rather than breaking: `52qoz-biz65` reached "
             "`executed`, so it LEFT the unfinished map and the status set lost `approved`. The "
             "child COUNT is still 3 and the refusal REASON is STILL "
-            "`RETIRE_REFUSED_UNFINISHED_CHILDREN` (carried by `2s0iym` alone now), so the property "
+            "`RETIRE_REFUSED_UNFINISHED_CHILDREN` (carried by `14giv-fug82` alone now), so the property "
             "this row pins is intact and only the membership moved. NOTE THE DIRECTION IS THE "
             "OPPOSITE of the two prior re-measurements: those were children APPEARING, this is a "
             "child COMPLETING, so this row has now exercised both directions of the transition. "
-            "`y9vpvv` was finalized by hand after run `run-20260922T003657Z-1022108` was "
+            "`52qoz-biz65` was finalized by hand after run `run-20260922T003657Z-1022108` was "
             "signal-stopped leaving its verified lane unintegrated; the work landed in `13192e38` "
             "and the record closed in `5d8779e8`",
         ),
@@ -1764,7 +1764,7 @@ class ThisChildDecidesOnly(unittest.TestCase):
 
     "THE PREDICATE QUIETLY GREW A TRANSITION" is the failure being defended against, because a
     predicate that MOVES a plan turns a wrong decision from a wrong answer into a wrong ACTION.
-    `5942n7` owns the decision; `ueg5cf` owns the transition and `pgq326` the wiring.
+    `76tud-dat71` owns the decision; `69sir-fof11` owns the transition and `74son-qip74` the wiring.
     """
 
     def _snapshot(self, root: Path) -> dict:
@@ -1904,13 +1904,13 @@ class ThisChildDecidesOnly(unittest.TestCase):
 
 
 # ==================================================================================================
-# orchretire Order 02 (`ueg5cf`): the RUNNER-OWNED ROLLUP RETIREMENT TRANSITION
+# orchretire Order 02 (`69sir-fof11`): the RUNNER-OWNED ROLLUP RETIREMENT TRANSITION
 #
 # WHAT THIS HALF PINS, and why it is written adversarially rather than as a happy-path check.
 #
 # This transition DELIBERATELY OPENS A LIFECYCLE GATE: it reaches `executed` without the
 # `pre-transition` E/V checkpoint and without a `begin` receipt. That is legitimate for an Order-0
-# plan whose items the runner supersedes (spec `77tr3o` R-5/R-6, shape (b), chosen by the maintainer)
+# plan whose items the runner supersedes (spec `95mon-hep29` R-5/R-6, shape (b), chosen by the maintainer)
 # and it is a HOLE for anything else. So the tests below spend more effort proving the gate did NOT
 # open anywhere else than proving it opened where intended:
 #
@@ -2005,11 +2005,11 @@ def _structurally_conforming_plan(
             # is what an orchestrator legitimately is: it coordinates, it does not edit.
             scope_paths="grandfathered",
             item_dependencies="none",
-            # planprio lkexaw: decided at first recording, as `aw ipd scaffold` now requires.
+            # planprio 17mox-xoc89: decided at first recording, as `aw ipd scaffold` now requires.
             priority="medium",
             work_kind="chore",
             approval=approval,
-            # rdyreq (`fhinri`, IPD-M113): reviewed/ready-to-execute requires `- Readiness:`, and
+            # rdyreq (`75zux-dap64`, IPD-M113): reviewed/ready-to-execute requires `- Readiness:`, and
             # IPD-M107 requires the review verdict in the history that accounts for it.
             readiness=readiness,
             raw_fields=raw_fields or None,
@@ -2325,7 +2325,7 @@ class TheGateDoesNotOpenForOrdinaryPlans(RollupTransitionCase):
 
     THIS TRANSITION DELIBERATELY OPENS A LIFECYCLE GATE. It reaches `executed` without the
     pre-transition E/V checkpoint and without a `begin` receipt, which is legitimate for an Order-0
-    plan whose items the runner supersedes (spec `77tr3o` R-5/R-6, shape (b)) and is a HOLE for
+    plan whose items the runner supersedes (spec `95mon-hep29` R-5/R-6, shape (b)) and is a HOLE for
     anything else. So these tests spend more effort proving the gate did NOT open elsewhere than
     proving it opened where intended.
 
@@ -2405,7 +2405,7 @@ class TheGateDoesNotOpenForOrdinaryPlans(RollupTransitionCase):
             False,
             "ROLLUP_REFUSED_SET_INELIGIBLE",
             "03+",
-            "the `rununify`/`5e4sb6` case reaching the TRANSITION rather than only the predicate. "
+            "the `rununify`/`25fuk-xir76` case reaching the TRANSITION rather than only the predicate. "
             "Every child that EXISTS is executed here, so a transition that trusted child statuses "
             "alone would retire this parent while declared work is unaccounted for",
         ),
@@ -2449,7 +2449,7 @@ class TheGateDoesNotOpenForOrdinaryPlans(RollupTransitionCase):
             "ROLLUP_REFUSED_NONCONFORMING_ROWS",
             "not a typed child-tracking row",
             "THE ROW CONFORMANCE GATE (IPD-S407). An orchestrator carrying untyped or un-child-covered "
-            "items must be refused before reaching executed/ via rollup (spec 77tr3o / IPD kjqqzf E-02)",
+            "items must be refused before reaching executed/ via rollup (spec 95mon-hep29 / IPD 69mah-cuq26 E-02)",
         ),
     )
 
@@ -2796,7 +2796,7 @@ class NoReceiptIsRequiredAndNoneIsLeftBehind(RollupTransitionCase):
         self.assertEqual(changed - expected, set())
         self.assertNotIn(".aw/records/plans/INDEX.json", changed)
         self.assertNotIn(".aw/records/plans/INDEX.md", changed)
-        # Plan `lywgzs` (spec `4sd62s` AC-26): the retirement writes no INDEX file to disk either.
+        # Plan `85bek-qan38` (spec `45xew-rij49` AC-26): the retirement writes no INDEX file to disk either.
         for name in ("INDEX.json", "INDEX.md"):
             self.assertFalse(
                 (self.root / ".aw" / "records" / "plans" / name).exists(),
@@ -3068,7 +3068,7 @@ class GateParityBetweenTheTwoPaths(unittest.TestCase):
 
     THE ENUMERATION IS DELIBERATELY LONGER THAN THE OBVIOUS FOUR. An earlier draft listed status
     legality, the plan move, the commit and post-transition lint (plus an index refresh that plan
-    `lywgzs` removed from both paths, spec `4sd62s` AC-26). `finalize` also
+    `85bek-qan38` removed from both paths, spec `45xew-rij49` AC-26). `finalize` also
     takes an EXCLUSIVE LOCK, writes a two-phase JOURNAL, performs EARLY CRASH RECOVERY and refuses an
     empty actor. A drift test built from the short list would pass while the rollup ran lockless and
     journal-less inside a live runner in a shared checkout.
@@ -3087,7 +3087,7 @@ class GateParityBetweenTheTwoPaths(unittest.TestCase):
         "plan-move": "status_set.apply_status_change moves the plan",
         "path-scoped-lifecycle-commit": "git commit -- <owned_paths>",
         "post-transition-lint": "_complete_after_commit lints post-transition",
-        # plan `u23gbn` E-06. Listed HERE, in the contract table, for the same reason the lock and the
+        # plan `64yor-yes38` E-06. Listed HERE, in the contract table, for the same reason the lock and the
         # journal are: it is the step whose REFUSAL protects a co-worker's uncommitted bytes, so a
         # change that forced it (or that advanced the ref some other way, making it a no-op) would
         # remove the protection while every other assertion in this file still passed.
@@ -3274,7 +3274,7 @@ class TheRejectedShapeWasNotTaken(unittest.TestCase):
     exception" means operationally, and unlike a word count it cannot be satisfied by an edit to prose.
 
     WHY THE SHAPE WAS REJECTED, so the test is not mistaken for pedantry: the maintainer refused a
-    linter exemption (spec `77tr3o` OQ-1 shape (a)) because a safety check that learns one narrow
+    linter exemption (spec `95mon-hep29` OQ-1 shape (a)) because a safety check that learns one narrow
     exception is how it quietly stops protecting anything. The exemption lives in the RUNNER-owned
     transition instead, where it is gated on an on-disk eligibility verdict.
     """
@@ -3339,7 +3339,7 @@ class TheRejectedShapeWasNotTaken(unittest.TestCase):
             [],
             f"the pre-transition E/V checkpoint exempted {len(wrong)} of {len(self.KINDS)} plan "
             "kinds. FIX: the checkpoint must be UNCONDITIONAL. The maintainer rejected a linter "
-            "exemption (spec `77tr3o` OQ-1 shape (a)) because a safety check that learns one narrow "
+            "exemption (spec `95mon-hep29` OQ-1 shape (a)) because a safety check that learns one narrow "
             "exception stops protecting anything; the orchestrator carve-out belongs in the "
             "runner-owned transition, which is gated on an on-disk eligibility verdict, and NOT "
             f"here.\n" + "\n".join(wrong),
@@ -3359,7 +3359,7 @@ class TheRejectedShapeWasNotTaken(unittest.TestCase):
 
 
 # ==================================================================================================
-# orchretire Order 03 (`pgq326`): WIRING BOTH HOSTS' DISPATCH
+# orchretire Order 03 (`74son-qip74`): WIRING BOTH HOSTS' DISPATCH
 #
 # WHAT THIS THIRD SECTION PINS, and why it is the half that makes the previous two REACHABLE. Children
 # 01 and 02 built a predicate and a transition that NOTHING CALLED: a correct mechanism that no real run
@@ -3369,13 +3369,13 @@ class TheRejectedShapeWasNotTaken(unittest.TestCase):
 #   * the oc branch wrote a TERMINAL `dependency-blocked` on ANY failure, so an orchestrator whose
 #     children finished LATER IN THE SAME RUN was excluded forever, from an event named
 #     `orchestrator-deferred`;
-#   * one `else` covered two unrelated failures, so `kxkc04`'s "leave it queued" fix was right for one
+#   * one `else` covered two unrelated failures, so `44kix-taj65`'s "leave it queued" fix was right for one
 #     and would have SPUN on the other; and
 #   * the agy runner had NO `orchestrate` action and no branch reading one, so `aw agy run` would have
 #     spent an agent turn AUTHORING against a plan whose purpose the runner supersedes.
 #
 # EVERY TEST HERE RUNS ON BOTH HOSTS where the behavior is shared, because a one-host fix passes every
-# oc-only test - the exact failure `818uru` recorded when a guard written for one runner let the other
+# oc-only test - the exact failure `46fix-faq80` recorded when a guard written for one runner let the other
 # re-fork four symbols and DRIFT one of them.
 #
 # THE SPIN TESTS ARE NOT DEFENSIVE PADDING. `test_a_child_only_on_disk_terminates_instead_of_spinning`
@@ -3402,7 +3402,7 @@ class TheActionDecisionIsSHAREDCode(unittest.TestCase):
     with a one-sided guard. Equal outputs would pass against two copies.
 
     THIS CLASS PROVES THE DECISION ONLY. The dispatched OUTCOME is `TheAgyHostActsOnTheDecision`'s, and
-    reading this class as evidence of host parity is the specific mistake `pgq326`'s gate warns about:
+    reading this class as evidence of host parity is the specific mistake `74son-qip74`'s gate warns about:
     before that class existed, agy DECIDED `orchestrate` and then ignored it.
     """
 
@@ -3788,7 +3788,7 @@ class AnOrchestratorIsRetiredMidRun(DispatchRunCase):
 
                 # The TRANSITION is stubbed: this test is about the DISPATCH reaching it, and child 02
                 # already proves the transition itself against a real git repo. Stubbing keeps this
-                # test from silently re-testing `ueg5cf`.
+                # test from silently re-testing `69sir-fof11`.
                 from agent_workflows import ipd_lifecycle as LC
 
                 applied = []
@@ -3887,7 +3887,7 @@ class AnOrchestratorIsRetiredMidRun(DispatchRunCase):
         self.assertNotIn(
             decision.outcome,
             {rs.ORCH_DISPATCH_TERMINATE},
-            "the pre-pgq326 code wrote a TERMINAL dependency-blocked here",
+            "the pre-74son-qip74 code wrote a TERMINAL dependency-blocked here",
         )
         self.assertEqual(decision.unfinished, (("chi100", "queued"),))
 
@@ -4037,7 +4037,7 @@ class TheSelectionGateUsesTheSameDecision(DispatchRunCase):
                 "failed-safely",
                 "the dispatcher TERMINATES here, so the gate must ADMIT: withheld, the item falls to "
                 "the drain path, which labels it `dependency-blocked` with whatever the gate "
-                "reported, and for the empty case that is the `5e4sb6` event naming no dependency",
+                "reported, and for the empty case that is the `25fuk-xir76` event naming no dependency",
             ),
         )
         wrong = []
@@ -4248,7 +4248,7 @@ class ADeadSetTerminatesInsteadOfLooping(DispatchRunCase):
 class TheFourRefusalReasonsAreDistinguishable(DispatchRunCase):
     """V-02: spec R-9. Four different facts must not share one message.
 
-    The defect being measured: `5e4sb6`'s durable event carried `unfinished_children: []` while the run
+    The defect being measured: `25fuk-xir76`'s durable event carried `unfinished_children: []` while the run
     summary read "dependency-blocked (unmet dependencies)", naming no dependency at all - because the
     no-children branch returned `(False, [])` and every cause collapsed into one write.
     """
@@ -4393,7 +4393,7 @@ class TheFourRefusalReasonsAreDistinguishable(DispatchRunCase):
         self.assertEqual(unauth.reason, rs.RETIRE_REFUSED_UNAUTHORED_CHILD_ROWS)
         self.assertEqual(refused.reason, rs.ORCH_REASON_FINALIZE_REFUSED)
 
-        # `finalize-refused` is TERMINATE, never RECONSIDER: `rh5tt6` proves a refusal can be
+        # `finalize-refused` is TERMINATE, never RECONSIDER: `60vaf-qeb84` proves a refusal can be
         # structural, and retrying it every iteration would spin.
         self.assertEqual(refused.outcome, rs.ORCH_DISPATCH_TERMINATE)
 
@@ -4648,7 +4648,7 @@ class TheAgyHostActsOnTheDecision(DispatchRunCase):
             wrong,
             [],
             f"{len(wrong)} of 2 hosts do not route an `orchestrate` item through the shared performer. "
-            "FIX: import it rather than reimplementing it. `818uru` recorded exactly this failure "
+            "FIX: import it rather than reimplementing it. `46fix-faq80` recorded exactly this failure "
             "shape, where a guard written for one runner let the other re-fork four symbols and DRIFT "
             f"one of them.\n" + "\n".join(wrong),
         )
@@ -4660,7 +4660,7 @@ def rs_terminal(module):
 
 
 # ==================================================================================================
-# THE COORDINATOR-OWNED WORKTREE AND THE REFUSING FAST-FORWARD (plan `u23gbn`)
+# THE COORDINATOR-OWNED WORKTREE AND THE REFUSING FAST-FORWARD (plan `64yor-yes38`)
 # ==================================================================================================
 
 
@@ -4712,8 +4712,8 @@ class TheSharedCheckoutIsNotWhereTheMutationHappens(RollupTransitionCase):
 
     THE RESIDUE THAT REMAINS, enumerated rather than left to be inferred: the peer's own unrelated
     dirty file (never ours to touch), and nothing else. The two `?? INDEX.json`/`INDEX.md` lines of
-    the old baseline are gone too: since plan `lywgzs` finalize regenerates no INDEX file at all
-    (spec `4sd62s` 4.5 and AC-26), so the shared tree holds no manifest residue after the transaction.
+    the old baseline are gone too: since plan `85bek-qan38` finalize regenerates no INDEX file at all
+    (spec `45xew-rij49` 4.5 and AC-26), so the shared tree holds no manifest residue after the transaction.
     What must NOT appear at either instant is a staged rename of the plan or the plan present at its
     `executed/` path in the shared tree.
     """
@@ -5132,7 +5132,7 @@ class TheSharedTreeIsReconciledByARefusingFastForward(RollupTransitionCase):
 
 
 class FinalizeWritesNoPlansIndexAfterTheReconciliation(RollupTransitionCase):
-    """Plan `lywgzs` (spec `4sd62s` 4.5 and AC-26): the transaction regenerates no INDEX file.
+    """Plan `85bek-qan38` (spec `45xew-rij49` 4.5 and AC-26): the transaction regenerates no INDEX file.
 
     This class used to prove the fail-loud plans-index refresh ran AFTER the reconciliation and raised
     on non-convergence. That refresh is gone: the SQLite metadata cache replaces the INDEX files and
@@ -5268,7 +5268,7 @@ class AFailedRetirementCannotDestroyAPeersInFlightEdit(RollupTransitionCase):
 
 
 class AFailedRetirementLeavesTheManifestsAsItFoundThem(RollupTransitionCase):
-    """E-01/E-02 of plan `4xt6u4`: the rollback must not WRITE the plans manifests at all.
+    """E-01/E-02 of plan `34roz-bib41`: the rollback must not WRITE the plans manifests at all.
 
     WHY THIS CLASS EXISTS BESIDE THE PORCELAIN ASSERTION in
     `TheSharedGatesActuallyFireOnTheRollupPath`. That assertion is the right one at the right site,
@@ -5302,7 +5302,7 @@ class AFailedRetirementLeavesTheManifestsAsItFoundThem(RollupTransitionCase):
         }
 
     def _index_check_rc(self) -> int:
-        """Exit code of the plans content drift rules `aw index plans --check` runs (plan `uopi8z`)."""
+        """Exit code of the plans content drift rules `aw index plans --check` runs (plan `50zav-nuz48`)."""
         import argparse
 
         from agent_workflows import artifact_core as _core
@@ -5314,7 +5314,7 @@ class AFailedRetirementLeavesTheManifestsAsItFoundThem(RollupTransitionCase):
     def _seed_manifests(self) -> None:
         """Write leftover manifests, so the PRESENT-beforehand case has bytes.
 
-        Plan `uopi8z` deleted the plans INDEX writer (spec `4sd62s` 4.5), so the bytes are a fixed
+        Plan `50zav-nuz48` deleted the plans INDEX writer (spec `45xew-rij49` 4.5), so the bytes are a fixed
         stand-in for a manifest an older `aw index plans` left behind.
         """
         base = self.root / ".aw" / "records" / "plans"
@@ -5327,7 +5327,7 @@ class AFailedRetirementLeavesTheManifestsAsItFoundThem(RollupTransitionCase):
         from unittest import mock
         from agent_workflows import ipd_lifecycle as LC
 
-        # Case 1: ABSENT beforehand -> remains absent (no plans INDEX writer exists, plan `uopi8z`)
+        # Case 1: ABSENT beforehand -> remains absent (no plans INDEX writer exists, plan `50zav-nuz48`)
         orch = self.make_set("mfabs", [("aaa111", 1, "executed", "executed")])
         for p in self._manifest_paths():
             self.assertFalse(p.exists(), f"fixture sanity: {p.name} must start absent")
@@ -5349,7 +5349,7 @@ class AFailedRetirementLeavesTheManifestsAsItFoundThem(RollupTransitionCase):
         res2 = self.retire(orch2, "mfpres", apply=True, fault_injection="after_move")
         self.assertEqual(res2.exit_code, LC.EXIT_CANNOT_RUN, res2.message)
         self.assertEqual(self._manifest_state(), before)
-        # Under spec 4sd62s 4.5, leftover INDEX.md is no longer in _EXCLUDE_NAMES; verify
+        # Under spec 45xew-rij49 4.5, leftover INDEX.md is no longer in _EXCLUDE_NAMES; verify
         # zero drift on all actual plan records after rollback.
         import argparse as _ap
         from agent_workflows import plans_index as _PIDX
@@ -5384,7 +5384,7 @@ class AFailedRetirementLeavesTheManifestsAsItFoundThem(RollupTransitionCase):
         from unittest import mock
         from agent_workflows import ipd_lifecycle as LC
 
-        # Success path writes no manifests (plan `lywgzs`, spec `4sd62s` AC-26)
+        # Success path writes no manifests (plan `85bek-qan38`, spec `45xew-rij49` AC-26)
         orch = self.make_set("mfok", [("aaa111", 1, "executed", "executed")])
         for p in self._manifest_paths():
             self.assertFalse(p.exists(), f"fixture sanity: {p.name} must start absent")
@@ -5464,14 +5464,14 @@ class AFailedRetirementLeavesTheManifestsAsItFoundThem(RollupTransitionCase):
 
 
 class OrchestratorRetirementRowAuditAndHonestRecord(RollupTransitionCase):
-    """Regression tests for IPD kjqqzf:
+    """Regression tests for IPD 69mah-cuq26:
     1. An orchestrator with untyped / non-conforming checklist rows is refused at rollup retirement.
     2. A proceeding retirement writes the superseded statement into the body beside the checklist,
        leaving items unchecked, and post-transition lint conforms.
     """
 
     def test_an_orchestrator_with_untyped_checklist_rows_is_refused_at_retirement(self):
-        """E-02 / E-04: An orchestrator with untyped checklist rows (y9s4vm / lyo1tz shape) is refused.
+        """E-02 / E-04: An orchestrator with untyped checklist rows (54kig-mav63 / 49rup-kix26 shape) is refused.
 
         Pins the hole review measured (PR-004): a parent whose children all executed, but whose
         checklist rows are untyped (not conforming to IPD-S407), must not reach executed/ via

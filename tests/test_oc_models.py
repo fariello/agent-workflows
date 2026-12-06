@@ -1,4 +1,4 @@
-"""Tests for ocsync Order 01 (g7hljt): `agent_workflows.oc_models`.
+"""Tests for ocsync Order 01 (59tey-sor38): `agent_workflows.oc_models`.
 
 Covers config discovery (E-01), provider discovery + the LiteLLM pricing probe with its
 credential guardrails (E-02), the entry point and its flags (E-03), atomic/backed-up writes
@@ -515,7 +515,7 @@ class SerializationTests(unittest.TestCase):
 
 
 # ==================================================================================================
-# runverdict Order 07 (`w33lrl`) E-01/E-02/E-05: the host default model and its rate card
+# runverdict Order 07 (`10huh-kam89`) E-01/E-02/E-05: the host default model and its rate card
 #
 # EVERY TEST HERE INJECTS `env`/`cwd`. None reads the maintainer's real `~/.config/opencode/
 # opencode.json`, which differs per machine and is rewritten by every `aw oc update-models`, and none

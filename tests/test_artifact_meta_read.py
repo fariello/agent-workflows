@@ -1,6 +1,6 @@
 """Tests for artifact_meta read operations, query planner, and git read_at.
 
-IPD tve77h / E-13, E-14.
+IPD 96jav-hug94 / E-13, E-14.
 Validates V-13 (-k "read or query or incomplete") and V-14 (-k read_at).
 """
 
@@ -668,7 +668,7 @@ def test_read_at_accepts_crlf_jsonl_log(tmp_path: Path):
 
 
 # --------------------------------------------------------------------------------------
-# IPD bebahq / E-01: v2 rev_mirrors join, type-specific validation, and cache isolation
+# IPD 96wev-not32 / E-01: v2 rev_mirrors join, type-specific validation, and cache isolation
 # --------------------------------------------------------------------------------------
 
 

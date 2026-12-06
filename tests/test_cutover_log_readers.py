@@ -1,6 +1,6 @@
-"""Behavioral tests for the dormant post-cutover readers (IPD `wilgfy` E-02).
+"""Behavioral tests for the dormant post-cutover readers (IPD `63wuw-yup46` E-02).
 
-Spec `4sd62s` 4.4: on a log-format record `last_history_at` is the `at` of the newest event written
+Spec `45xew-rij49` 4.4: on a log-format record `last_history_at` is the `at` of the newest event written
 after the cutover, with `last_history_precision` `time`; with no such event it is the checkpoint
 `last_history_day`, precision `day`. Spec 4.6: `aw check meta` reports a logged path that does not
 exist on disk as `meta.path-drift`.

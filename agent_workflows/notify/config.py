@@ -1,4 +1,4 @@
-"""Configuration and policy resolution for notification channels (spec 6kwd2e R10.2, R10.4).
+"""Configuration and policy resolution for notification channels (spec 21bis-mex58 R10.2, R10.4).
 
 User config lives at `<AW_HOME>/notify.json` (mode 0600 on POSIX).
 Secrets are never read from or written to tracked repository config.

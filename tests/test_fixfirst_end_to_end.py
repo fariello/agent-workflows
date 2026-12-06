@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""End-to-end tests for Set fixfirst promises (IPD iksylm, Order 08).
+"""End-to-end tests for Set fixfirst promises (IPD 81puc-kac21, Order 08).
 
 Validates E-01 through E-05 and V-01 through V-05:
 1. Matrix: One scripted run per fix-it failure kind on both hosts (oc and agy)
@@ -26,7 +26,7 @@ Validates E-01 through E-05 and V-01 through V-05:
    dependent item B, and allowing independent item C to execute (E-03, V-03).
 4. Abort set: Driver behavior on corrupt state.json (exit 2), non-abort of hook
    bypass with item 2 executing, and tool-identity mismatch item failure (E-04, V-04).
-5. Spec cross-check: Spec 25kzda 5.5 table audit, ABORT_CLASSES agreement, and gap
+5. Spec cross-check: Spec 76hik-sih74 5.5 table audit, ABORT_CLASSES agreement, and gap
    carriers filed (E-05, V-05).
 """
 
@@ -142,19 +142,19 @@ def _setup_matrix_run(
 
 
 def _locate_spec_25kzda(repo_root: Path) -> Path:
-    """Locate spec 25kzda recursively under .aw/records/specs/ across any status subdirectory."""
+    """Locate spec 76hik-sih74 recursively under .aw/records/specs/ across any status subdirectory."""
     specs_dir = repo_root / ".aw" / "records" / "specs"
-    matches = sorted(specs_dir.rglob("*-25kzda-*.spec.md"))
+    matches = sorted(specs_dir.rglob("*-76hik-sih74-*.spec.md"))
     if len(matches) != 1:
         raise ValueError(
-            f"Expected exactly 1 spec matching *-25kzda-*.spec.md under {specs_dir}, "
+            f"Expected exactly 1 spec matching *-76hik-sih74-*.spec.md under {specs_dir}, "
             f"found {len(matches)}: {matches}"
         )
     return matches[0]
 
 
 def _spec_5_5_owner_problems(spec_text: str, repo_root: Path) -> list[str]:
-    """Check spec 25kzda Section 5.5 retry policy table for owner citations and resolution."""
+    """Check spec 76hik-sih74 Section 5.5 retry policy table for owner citations and resolution."""
     problems: list[str] = []
     start_idx = spec_text.find("### 5.5 Retry policy")
     if start_idx == -1:
@@ -269,19 +269,19 @@ def _spec_5_5_owner_problems_scan(
                     f"Row '{spec_class}': could not find status phrase 'Shipped' for Order {order_num_str}, `{cited_id}`"
                 )
 
-        # (d) the verifier transport failure row's Notes cell contains yd4tqw and jodcz3 and not ytas91
+        # (d) the verifier transport failure row's Notes cell contains 96pos-req57 and 53gur-mor60 and not 70sez-qaf21
         if spec_class == "verifier transport failure":
-            if "yd4tqw" not in notes_cell:
+            if "96pos-req57" not in notes_cell:
                 problems.append(
-                    "Row 'verifier transport failure': Notes cell missing 'yd4tqw'"
+                    "Row 'verifier transport failure': Notes cell missing '96pos-req57'"
                 )
-            if "jodcz3" not in notes_cell:
+            if "53gur-mor60" not in notes_cell:
                 problems.append(
-                    "Row 'verifier transport failure': Notes cell missing 'jodcz3'"
+                    "Row 'verifier transport failure': Notes cell missing '53gur-mor60'"
                 )
-            if "ytas91" in notes_cell:
+            if "70sez-qaf21" in notes_cell:
                 problems.append(
-                    "Row 'verifier transport failure': Notes cell contains 'ytas91'"
+                    "Row 'verifier transport failure': Notes cell contains '70sez-qaf21'"
                 )
 
     return problems
@@ -1635,7 +1635,7 @@ class TestFixFirstEndToEnd(unittest.TestCase):
 
         final_state = mod.load_state(run_dir)
         items = {it["id6"]: it for it in final_state["queue"]}
-        # Shipped behavior (IPD s2tn4q / closed backlog 03y5g6): ToolIdentityError fails only the item
+        # Shipped behavior (IPD 56sez-hen74 / closed backlog 20cab-ger68): ToolIdentityError fails only the item
         self.assertEqual(items[id1]["status"], "fail-gate")
         self.assertEqual(
             items[id1].get("refusal", {}).get("code"),
@@ -1643,7 +1643,7 @@ class TestFixFirstEndToEnd(unittest.TestCase):
         )
         self.assertEqual(items[id2]["status"], "executed")
         print(
-            f"[V-04-c] host={host_label} tool_identity_divergence (resolved by s2tn4q/03y5g6) "
+            f"[V-04-c] host={host_label} tool_identity_divergence (resolved by 56sez-hen74/20cab-ger68) "
             f"item1_status={items[id1]['status']} refusal={items[id1].get('refusal', {}).get('code')} "
             f"item2_status={items[id2]['status']}"
         )
@@ -1668,7 +1668,7 @@ class TestFixFirstEndToEnd(unittest.TestCase):
         print(f"[V-05] ABORT_CLASSES={run_evidence.ABORT_CLASSES} matches spec 4.1")
 
     def test_e05_spec_5_5_table_owner_ids_resolve(self) -> None:
-        """E-05 / V-03: Verify all owner citations in spec 25kzda Section 5.5 resolve cleanly."""
+        """E-05 / V-03: Verify all owner citations in spec 76hik-sih74 Section 5.5 resolve cleanly."""
         repo_root = Path(__file__).resolve().parents[1]
         spec_path = _locate_spec_25kzda(repo_root)
         spec_text = spec_path.read_text(encoding="utf-8")
@@ -1676,7 +1676,7 @@ class TestFixFirstEndToEnd(unittest.TestCase):
         self.assertEqual(
             problems,
             [],
-            f"Expected zero problems in spec 25kzda §5.5 owner citations, found: {problems}",
+            f"Expected zero problems in spec 76hik-sih74 §5.5 owner citations, found: {problems}",
         )
 
     def test_e05_spec_5_5_checker_rejects_stale_owner(self) -> None:
@@ -1687,7 +1687,7 @@ class TestFixFirstEndToEnd(unittest.TestCase):
 
         # Mutation 1: one row's Notes reverted to Implementing: Order 05 (`k8n97m`).
         mut1 = spec_text.replace(
-            "Shipped (Order 05, `w9nvq4`).",
+            "Shipped (Order 05, `12bej-zeq39`).",
             "Implementing: Order 05 (`k8n97m`).",
             1,
         )
@@ -1701,40 +1701,40 @@ class TestFixFirstEndToEnd(unittest.TestCase):
         # Mutation 2: the a red combined suite after merge row's Order 05 changed to Order 06
         target2 = (
             "| a red combined suite after merge | `integration-test-failed` | integration gate | Yes | "
-            "Verification suite failed after merge in lane or integration worktree. Shipped (Order 05, `w9nvq4`). |"
+            "Verification suite failed after merge in lane or integration worktree. Shipped (Order 05, `12bej-zeq39`). |"
         )
         replacement2 = (
             "| a red combined suite after merge | `integration-test-failed` | integration gate | Yes | "
-            "Verification suite failed after merge in lane or integration worktree. Shipped (Order 06, `w9nvq4`). |"
+            "Verification suite failed after merge in lane or integration worktree. Shipped (Order 06, `12bej-zeq39`). |"
         )
         mut2 = spec_text.replace(target2, replacement2, 1)
         self.assertNotEqual(mut2, spec_text, "Mutation 2 replacement target not found")
         p2 = _spec_5_5_owner_problems(mut2, repo_root)
         self.assertTrue(
             len(p2) > 0,
-            "Expected checker to report problems on mutation 2 (Order 06 for w9nvq4), got empty",
+            "Expected checker to report problems on mutation 2 (Order 06 for 12bej-zeq39), got empty",
         )
 
-        # Mutation 3: the verifier transport failure row reverted to Implementing: Order 04 (`ytas91`).
+        # Mutation 3: the verifier transport failure row reverted to Implementing: Order 04 (`70sez-qaf21`).
         target3_shipped = (
             "| verifier transport failure | `verifier-transport-error` | `verification_retry_decision` | Yes | "
-            "Skeptical verifier session crash or transport failure. Shipped (`yd4tqw`, from backlog `jodcz3`). |"
+            "Skeptical verifier session crash or transport failure. Shipped (`96pos-req57`, from backlog `53gur-mor60`). |"
         )
         target3_impl = (
             "| verifier transport failure | `verifier-transport-error` | `verification_retry_decision` | Yes | "
-            "Skeptical verifier session crash or transport failure. Implementing: `yd4tqw` (from backlog `jodcz3`). |"
+            "Skeptical verifier session crash or transport failure. Implementing: `96pos-req57` (from backlog `53gur-mor60`). |"
         )
         target3 = target3_shipped if target3_shipped in spec_text else target3_impl
         replacement3 = (
             "| verifier transport failure | `verifier-transport-error` | `verification_retry_decision` | Yes | "
-            "Skeptical verifier session crash or transport failure. Implementing: Order 04 (`ytas91`). |"
+            "Skeptical verifier session crash or transport failure. Implementing: Order 04 (`70sez-qaf21`). |"
         )
         mut3 = spec_text.replace(target3, replacement3, 1)
         self.assertNotEqual(mut3, spec_text, "Mutation 3 replacement target not found")
         p3 = _spec_5_5_owner_problems(mut3, repo_root)
         self.assertTrue(
             len(p3) > 0,
-            "Expected checker to report problems on mutation 3 (ytas91 on verifier transport failure), got empty",
+            "Expected checker to report problems on mutation 3 (70sez-qaf21 on verifier transport failure), got empty",
         )
 
 

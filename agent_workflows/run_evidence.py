@@ -1,6 +1,6 @@
 """Run evidence capture, false-completion validators, and deterministic completion predicates.
 
-awoptimize Order 04 (`yndh7k`) E-01..E-03.
+awoptimize Order 04 (`28sux-wog38`) E-01..E-03.
 
 This module makes completion a deterministic PREDICATE over frozen requirements, valid captured
 evidence, repository identity, and independent verifier decisions - not prose emitted by an executor.
@@ -595,9 +595,9 @@ def capture_command(
         actor=actor,
         parent=parent,
     )
-    # toolevtext-01 (`emzbut`): RETURN THE OUTPUT TEXT OUT OF BAND via CapturedToolEvent.
+    # toolevtext-01 (`38tub-sif56`): RETURN THE OUTPUT TEXT OUT OF BAND via CapturedToolEvent.
     #
-    # Historically (under gatewire-01 / `h5pyqa`), output text was attached directly to the
+    # Historically (under gatewire-01 / `33wow-caf98`), output text was attached directly to the
     # returned mapping using four keys ('stdout', 'stderr', 'stdout_excerpt', 'stderr_excerpt').
     # While build_tool_event remained untouched, the returned mapping IS a schema-valid tool_event.
     # Consequently, any caller appending the returned mapping directly (such as RunLedgerStore.append)
@@ -1225,12 +1225,12 @@ def is_complete(
 
 
 # ==================================================================================================
-# runcodes Order 1 (`wlxkoz`) E-01 / E-02: the deterministic `RUN-*` finding-code vocabulary
+# runcodes Order 1 (`68nec-ber27`) E-01 / E-02: the deterministic `RUN-*` finding-code vocabulary
 # ==================================================================================================
 #
 # WHAT THIS IS, AND WHAT IT DELIBERATELY IS NOT.
 #
-# Spec `25kzda` 4.2 fixes 12 stable `RUN-*` finding codes as the deterministic checker's PUBLIC
+# Spec `76hik-sih74` 4.2 fixes 12 stable `RUN-*` finding codes as the deterministic checker's PUBLIC
 # vocabulary: each row pins an exact operator-facing message (ending in a recovery command) and a
 # failure ACTION. This block is that vocabulary and NOTHING else. It is a NAMING layer over
 # predicates that already ship elsewhere in this package; it is NOT a second completion authority.
@@ -1245,15 +1245,15 @@ def is_complete(
 # conditionals) is the counterexample: those codes are docstring prose plus inline literals, so no
 # test can enumerate them and a reworded message drifts silently. This block deliberately
 # INTRODUCES the convention `EV-*` should have had. It does NOT refactor `EV-*` into it (out of
-# scope for `wlxkoz`), and the `EV-*` codes are referenced here only as BINDINGS, never renamed.
+# scope for `68nec-ber27`), and the `EV-*` codes are referenced here only as BINDINGS, never renamed.
 #
 # NO CONSUMER YET, STATED PLAINLY. Wiring these codes into `oc_runipd.py` / `agy_runipd.py` is
-# deliberately deferred (`wlxkoz` OQ-01), so no live run emits any of these codes today. This
+# deliberately deferred (`68nec-ber27` OQ-01), so no live run emits any of these codes today. This
 # vocabulary lands tested and importable and nothing consults it yet.
 
 
 class RunFindingCode(NamedTuple):
-    """One row of spec `25kzda` 4.2: a stable code, its verbatim text, and its binding.
+    """One row of spec `76hik-sih74` 4.2: a stable code, its verbatim text, and its binding.
 
     Fields:
       * ``code``            - the stable public finding code (spec 4.2 column 1).
@@ -1296,7 +1296,7 @@ class RunFindingCode(NamedTuple):
     waiting_on: str
 
 
-# ---- abort semantics (spec 25kzda 4.1) -----------------------------------------------------------
+# ---- abort semantics (spec 76hik-sih74 4.1) -----------------------------------------------------------
 #
 # THE ACTION IS AS LOAD-BEARING AS THE MESSAGE. Spec 4.1 enumerates the single abort class (Corrupt
 # run ledger) and closes with "No other finding may abort the whole queue". So transcribing a message
@@ -1305,15 +1305,15 @@ class RunFindingCode(NamedTuple):
 # mechanically derived from its verbatim action text via :func:`derive_abort_from_action`
 # (segments containing "ABORT RUN": unqualified "ABORT RUN" is always, qualified is conditional,
 # absent is never) and gated at runtime by :func:`validate_finding_table` (code RC-ABORT-DERIVATION),
-# with tests anchoring the action text to spec 25kzda Section 4.2 byte for byte.
+# with tests anchoring the action text to spec 76hik-sih74 Section 4.2 byte for byte.
 # Collapsing that distinction into a single boolean is the error this tri-state exists to
 # prevent. The counts moved twice and BOTH moves are recorded rather than silently overwritten: this
 # comment read "eight ... three" while the table actually held 6 conditional and 5 never even BEFORE
 # `RUN-NO-PUSH` was retired (it was already wrong, presumably from an earlier edit), and retiring that
 # code then took conditional from 6 to 5. A third drift occurred in commit 544ba188 when
 # `RUN-STRUCTURE-PREFLIGHT` moved to never alongside its action text, leaving the comment's tally stale
-# until plan xjmjq4 replaced the hand count with mechanical derivation. Under the fix-first policy
-# (plan tb6lw3), only `RUN-LEDGER-INTEGRITY` aborts the run (`ABORT_ALWAYS`), while all other codes
+# until plan 92hev-sec52 replaced the hand count with mechanical derivation. Under the fix-first policy
+# (plan 87ric-cus70), only `RUN-LEDGER-INTEGRITY` aborts the run (`ABORT_ALWAYS`), while all other codes
 # fail or retry at item level (`ABORT_NEVER`).
 
 ABORT_ALWAYS = "always"
@@ -1354,7 +1354,7 @@ def derive_abort_from_action(action: str) -> str:
 # checked. The second is the failure this three-state field exists to make impossible, so a binding
 # is recorded only where a shipped predicate genuinely answers THAT code's question.
 #
-# REACHABILITY VS EXISTENCE (f7z10q). A row being BOUND records that it names shipped deciding
+# REACHABILITY VS EXISTENCE (12fov-pux88). A row being BOUND records that it names shipped deciding
 # predicates, but symbol existence does not prove execution reachability from run entrypoints.
 # Reachability is measured dynamically across entrypoints by :func:`prove_predicate_reachability`
 # and partitioned by :func:`bound_run_finding_codes_reachability`. Prefer recomputing via the
@@ -1372,37 +1372,37 @@ BINDING_STATES: Tuple[str, ...] = (BOUND, UNBOUND_BY_DEPENDENCY, UNBOUND_UNBUILT
 
 # ---- the 12 codes -------------------------------------------------------------------------------
 #
-# BINDINGS RE-MEASURED 2026-09-05 (E-02 requires re-verification, not trust). Three of `wlxkoz`
+# BINDINGS RE-MEASURED 2026-09-05 (E-02 requires re-verification, not trust). Three of `68nec-ber27`
 # finding F3's bindings had changed since F3 was recorded at HEAD `738980ec`, because both plans it
 # was waiting on have since EXECUTED:
 #
-#   * `RUN-HOST-CAPABILITY` is now BOUND, not UNBOUND-BY-DEPENDENCY: `hostcap-01` (`mjx7ne`)
+#   * `RUN-HOST-CAPABILITY` is now BOUND, not UNBOUND-BY-DEPENDENCY: `hostcap-01` (`39bij-ram60`)
 #     executed and shipped `host_sandbox_profile.preflight_host_capabilities` plus that code's
 #     verbatim message.
-#     (2026-09-30 note, plan f7z10q): That inference was existence-only; mjx7ne shipped the
-#     function without wiring it to a runner call site. Plan iot7hc later supplied the missing call
+#     (2026-09-30 note, plan 12fov-pux88): That inference was existence-only; 39bij-ram60 shipped the
+#     function without wiring it to a runner call site. Plan 97yen-vuy70 later supplied the missing call
 #     site in runner_shared. The row was reported BOUND throughout the intervening period during
 #     which no run could emit it. Reachability is now measured by
 #     :func:`bound_run_finding_codes_reachability` rather than inferred from symbol existence.
 #   * `RUN-BASELINE-OWNERSHIP` is now BOUND, not UNBOUND-UNBUILT: the per-path lease overlap check
-#     F3 said nobody had built ships as `worktree_lease.LeaseTable.claim` (`m2wwns`), and
+#     F3 said nobody had built ships as `worktree_lease.LeaseTable.claim` (`45veg-qep52`), and
 #     `dirty_within` decides the pre-existing-dirty-path half.
 #   * `RUN-COMMIT-CONTENTS` / `RUN-COMMIT-GATEWAY` stay UNBOUND, but WAITING ON SOMETHING ELSE.
-#     `runtrail-01` (`m73aet`) executed and trailers exist as writers, and `199u11` shipped a reader
+#     `runtrail-01` (`38huh-fuv41`) executed and trailers exist as writers, and `43yiy-kow46` shipped a reader
 #     (`ipd_lifecycle._trailer_owned_committed_paths` / `_commit_run_ownership`). Historically,
-#     `m73aet`'s executed receipt recorded at the time that "`RUN-COMMIT-GATEWAY` remains wholly
+#     `38huh-fuv41`'s executed receipt recorded at the time that "`RUN-COMMIT-GATEWAY` remains wholly
 #     unbuilt" and "nothing in the tree PASSES trailers yet", but both halves have since been
 #     overtaken. Writing a trailer is not proving a commit's tree diff equals the item-owned delta, so
 #     binding these two now would be exactly the fail-open error described above.
 #
 # Net as of 2026-09-05: 10 BOUND, 2 UNBOUND-BY-DEPENDENCY, 1 UNBOUND-UNBUILT (F3 recorded 9 / 2 / 2).
 #
-# RE-MEASURED 2026-09-22 AFTER `RUN-NO-PUSH` WAS RETIRED (plan `4h7tt0`, maintainer decision
+# RE-MEASURED 2026-09-22 AFTER `RUN-NO-PUSH` WAS RETIRED (plan `60baj-rag88`, maintainer decision
 # `b23d447d`): 10 BOUND, 2 UNBOUND-BY-DEPENDENCY, 0 UNBOUND-UNBUILT over 12 codes. NO CODE IS
 # UNBOUND-UNBUILT ANY MORE, and that is a RETIREMENT rather than an implementation: the one code in
 # that state named host push-denial enforcement nobody built, so 4.2 stopped promising it instead of
 # binding it to something that does not enforce it. The two remaining unbound codes still WAIT on
-# machinery (a commit-gateway receipt and a tree-diff contents proof, since `199u11` shipped the
+# machinery (a commit-gateway receipt and a tree-diff contents proof, since `43yiy-kow46` shipped the
 # `ipd_lifecycle` trailer reader), so an empty unbuilt set must NOT be read as "everything is now
 # decided by a predicate".
 
@@ -1629,7 +1629,7 @@ RUN_FINDING_CODES: Tuple[RunFindingCode, ...] = (
         predicates=(),
         waiting_on=(
             "a commit tree-diff CONTENTS proof predicate. `git_commit_helper.run_item_trailers` "
-            "writes `AW-Run:`/`AW-Item:` and `199u11` shipped the reader "
+            "writes `AW-Run:`/`AW-Item:` and `43yiy-kow46` shipped the reader "
             "`ipd_lifecycle._trailer_owned_committed_paths` / `_commit_run_ownership` for "
             "run ownership, but no predicate proves a commit's tree diff equals the "
             "item-owned delta"
@@ -1656,23 +1656,23 @@ RUN_FINDING_CODES: Tuple[RunFindingCode, ...] = (
             "a captured commit-gateway RECEIPT. `git_commit_helper.offer_commit` is a helper the "
             "driver CHOOSES to call, not a boundary an agent cannot evade, and "
             "`host_sandbox_profile` declares `supports_commit_gateway` False-by-default and NEVER "
-            "PROBED for exactly that reason; `m73aet`'s executed receipt states this code "
-            "'remains wholly unbuilt'. Plan 62sdwr added `runner_shared.check_lane_hook_bypass` as "
+            "PROBED for exactly that reason; `38huh-fuv41`'s executed receipt states this code "
+            "'remains wholly unbuilt'. Plan 18fuk-faj77 added `runner_shared.check_lane_hook_bypass` as "
             "a partial detector that re-runs configured hooks over the lane's net change in a "
             "disposable worktree, which catches content-refused bypasses and sends them back as fix-it "
             "turns, but does not observe the commit argv or detect bypasses whose content passes hooks"
         ),
     ),
     # `RUN-NO-PUSH` WAS HERE AND IS RETIRED, not lost. Removed 2026-09-08 by maintainer decision
-    # (commit `b23d447d`), executed by plan `4h7tt0`: spec `25kzda` 4.2 no longer carries the row, so
+    # (commit `b23d447d`), executed by plan `60baj-rag88`: spec `76hik-sih74` 4.2 no longer carries the row, so
     # the vocabulary must not either. Its `pass_criterion` promised "Capability preflight proved push
     # denial" and it aborted the run on an attempted push, and NOTHING in this repository ever
     # enforced either. What was withdrawn is the PROMISE, not a protection: the maintainer ruled on
-    # 4h7tt0 OQ-02 that `supports_deny_push` and the unconsumed action verdicts be removed (plan
-    # `01reg8`, backlog `aagh7v`). Building was declined on measured grounds rather than cost: a `pre-push`
+    # 60baj-rag88 OQ-02 that `supports_deny_push` and the unconsumed action verdicts be removed (plan
+    # `68fom-buh40`, backlog `19hos-som28`). Building was declined on measured grounds rather than cost: a `pre-push`
     # hook falls to `--no-verify`, a driver-side helper such as `git_commit_helper.offer_commit` falls
     # to invoking `git` directly, and a config value falls to the agent rewriting it, so a genuine
-    # boundary means OS-level enforcement (the `x03wgn` sandbox line of work). DO NOT REINTRODUCE THE
+    # boundary means OS-level enforcement (the `87xez-fut48` sandbox line of work). DO NOT REINTRODUCE THE
     # CODE BOUND TO A PRESENCE CHECK: inferring push prevention from a helper's, hook's, or flag's
     # mere existence is forbidden (`host_sandbox_profile` module docstring) and converts today's safe
     # fail-closed state into a fail-OPEN checker, which is strictly worse than having no code at all.
@@ -1735,7 +1735,7 @@ RUN_FINDING_CODES_BY_CODE: Dict[str, RunFindingCode] = {
 
 
 def run_finding_codes() -> Tuple[str, ...]:
-    """The 12 stable finding codes of spec `25kzda` 4.2, in spec order."""
+    """The 12 stable finding codes of spec `76hik-sih74` 4.2, in spec order."""
     return tuple(row.code for row in RUN_FINDING_CODES)
 
 
@@ -1788,7 +1788,7 @@ def unbound_run_finding_codes() -> Tuple[str, ...]:
     return tuple(row.code for row in RUN_FINDING_CODES if row.binding != BOUND)
 
 
-# ---- reachability prover and accessors (f7z10q / E-02, E-03, E-05) -------------------------------
+# ---- reachability prover and accessors (12fov-pux88 / E-02, E-03, E-05) -------------------------------
 
 REACHABLE = "reachable"
 UNREACHABLE = "unreachable"
@@ -1943,7 +1943,7 @@ def prove_predicate_reachability(
     Any trailing ``[...]`` qualification (e.g. ``validate_evidence[EV-HASH-MISMATCH]``) is stripped before
     resolution.
 
-    DELIBERATE OVER-APPROXIMATION AND ASYMMETRY OF VERDICTS (f7z10q / E-02):
+    DELIBERATE OVER-APPROXIMATION AND ASYMMETRY OF VERDICTS (12fov-pux88 / E-02):
     Name-keyed edges over-approximate reach: if any function body mentions a name that matches a defined
     function or method anywhere in the package, an edge is created. A ``'reachable'`` verdict is therefore
     weaker than a formal proof of reachability. Conversely, an ``'unreachable'`` verdict is STRONG: if no
@@ -2193,7 +2193,7 @@ def validate_finding_table() -> EvidenceValidationResult:
         _fail(
             "RC-COUNT",
             "RUN_FINDING_CODES",
-            f"spec 25kzda 4.2 defines 12 codes, table has {len(RUN_FINDING_CODES)}",
+            f"spec 76hik-sih74 4.2 defines 12 codes, table has {len(RUN_FINDING_CODES)}",
             "finding-code table size does not match the spec",
         )
     seen: Set[str] = set()
@@ -2209,11 +2209,11 @@ def validate_finding_table() -> EvidenceValidationResult:
 
 
 # ==================================================================================================
-# Spec `25kzda` 4.6 One-off IPD execution verification pre-transition finding codes (`6uhtko`)
+# Spec `76hik-sih74` 4.6 One-off IPD execution verification pre-transition finding codes (`96ruh-tor56`)
 # ==================================================================================================
 #
 # WHAT THIS TABLE IS (AND IS NOT).
-# Spec `25kzda` Section 4.6 specifies eleven `IPD-EXEC-*` finding codes and its preamble concedes
+# Spec `76hik-sih74` Section 4.6 specifies eleven `IPD-EXEC-*` finding codes and its preamble concedes
 # that none was bound to a predicate, instructing consumers to "cite the shipped enforcer by
 # symbol ... and treat the code as the name it will take once bound". This table makes exactly
 # three of those codes (`IPD-EXEC-E-COMPLETE`, `IPD-EXEC-V-EVIDENCE`, `IPD-EXEC-PRE-TRANSITION`)
@@ -2222,13 +2222,13 @@ def validate_finding_table() -> EvidenceValidationResult:
 #
 # WHY A SEPARATE TABLE AND NOT APPENDED TO `RUN_FINDING_CODES`.
 # Appending these rows to `RUN_FINDING_CODES` was measured (F-04) to break `validate_finding_table()`
-# at runtime with `RC-COUNT` ("spec 25kzda 4.2 defines 12 codes, table has 13") and `RC-NAME`
+# at runtime with `RC-COUNT` ("spec 76hik-sih74 4.2 defines 12 codes, table has 13") and `RC-NAME`
 # ("'IPD-EXEC-E-COMPLETE' is not a RUN-* code"). Those tripwires are deliberate and load-bearing.
 # `IPD_EXEC_FINDING_CODES` is therefore a second, IPD-scoped table placed after `validate_finding_table`.
 #
 # PER-CLAUSE COVERAGE MEASUREMENT (THE LOAD-BEARING CORRECTION BEHIND E-02).
 # Exactly ONE row is `BOUND` (`IPD-EXEC-PRE-TRANSITION`), while the other two are
-# `UNBOUND_BY_DEPENDENCY`. Spec `25kzda` 4.6 requires of `IPD-EXEC-E-COMPLETE` that every E item
+# `UNBOUND_BY_DEPENDENCY`. Spec `76hik-sih74` 4.6 requires of `IPD-EXEC-E-COMPLETE` that every E item
 # "has an action receipt or artifact binding", and of `IPD-EXEC-V-EVIDENCE` "nonempty concrete
 # observed evidence, and valid evidence bound to the matching E item and candidate state" with
 # inspects naming "evidence IDs, captured commands/artifacts".
@@ -2259,7 +2259,7 @@ def validate_finding_table() -> EvidenceValidationResult:
 #
 # `runner_shared.finalize_refusal_is_retryable` IS UNCHANGED.
 # This plan does not rewire `runner_shared.finalize_refusal_is_retryable`: it still classifies
-# pre-transition gate refusals by matching prose. Sibling plan `qo9khm` (backlog `144b3x`) owns
+# pre-transition gate refusals by matching prose. Sibling plan `88duk-tut17` (backlog `46fos-kaw50`) owns
 # the classifier evolution and its code-keyed arm.
 IPD_EXEC_FINDING_CODES: Tuple[RunFindingCode, ...] = (
     RunFindingCode(
@@ -2336,7 +2336,7 @@ IPD_EXEC_FINDING_CODES_BY_CODE: Dict[str, RunFindingCode] = {
 
 
 def ipd_exec_finding_codes() -> Tuple[str, ...]:
-    """The 3 pre-transition finding codes of spec `25kzda` 4.6, in spec order."""
+    """The 3 pre-transition finding codes of spec `76hik-sih74` 4.6, in spec order."""
     return tuple(row.code for row in IPD_EXEC_FINDING_CODES)
 
 
@@ -2383,7 +2383,7 @@ def validate_ipd_exec_finding_table() -> EvidenceValidationResult:
         _fail(
             "RC-COUNT",
             "IPD_EXEC_FINDING_CODES",
-            f"spec 25kzda 4.6 defines 3 pre-transition codes, table has {len(IPD_EXEC_FINDING_CODES)}",
+            f"spec 76hik-sih74 4.6 defines 3 pre-transition codes, table has {len(IPD_EXEC_FINDING_CODES)}",
             "finding-code table size does not match the spec",
         )
     seen: Set[str] = set()
@@ -2399,10 +2399,10 @@ def validate_ipd_exec_finding_table() -> EvidenceValidationResult:
 
 
 # ==================================================================================================
-# runcodes Order 2 (`zub5f1`) E-01 / E-02: `--unverifiable-ok` aggregate neutrality
+# runcodes Order 2 (`81bor-guv86`) E-01 / E-02: `--unverifiable-ok` aggregate neutrality
 # ==================================================================================================
 #
-# WHAT THIS IS. Spec `25kzda` 2.1 and 4.10 specify `--unverifiable-ok`, a flag that makes an
+# WHAT THIS IS. Spec `76hik-sih74` 2.1 and 4.10 specify `--unverifiable-ok`, a flag that makes an
 # unverifiable item NEUTRAL in the AGGREGATE exit-code calculation while leaving the item's own
 # outcome and verification label UNTOUCHED. This block is that aggregation rule, as a PURE function
 # over already-decided per-item results: no ledger, no subprocess, no run directory, no live run.
@@ -2436,7 +2436,7 @@ def validate_ipd_exec_finding_table() -> EvidenceValidationResult:
 # `run_cli.EXIT_INVALID_EVIDENCE` is 4, whereas spec 5.6's 3 is "human input required" and its 4 is
 # the run-wide classes. `run_cli`'s table governs the READ-ONLY inspection commands
 # (`aw runs show|evidence|verify-ledger`); this predicate implements the RUN aggregate. Reconciling
-# the two tables at the documentation boundary is owned by plan u28vqb (which scoped the three-state
+# the two tables at the documentation boundary is owned by plan 22gog-zav72 (which scoped the three-state
 # claim and documented both tables rather than renumbering them); naming the one in force is the
 # cheap correct move for the next reader.
 #
@@ -2452,7 +2452,7 @@ def validate_ipd_exec_finding_table() -> EvidenceValidationResult:
 # NO CONSUMER YET, STATED PLAINLY. Neither `--unverifiable-ok` nor its precondition
 # `--allow-unverifiable` (nor the interactive `run unverifiable` confirmation) exists as a CLI
 # surface: all three grep to zero outside a prose comment at `run_selection_policy.py:168`. When
-# they are built (owned by `runflags-01` / `uyeko5`) they bind to this function's
+# they are built (owned by `runflags-01` / `59reh-rip26`) they bind to this function's
 # ``unverifiable_ok`` and ``unverifiable_admitted`` PARAMETERS. Until then NO operator can reach
 # this rule; it lands tested and importable and nothing consults it yet.
 
@@ -2493,7 +2493,7 @@ AGGREGATE_RUN_WIDE = "run_wide"
 #: User interruption (spec 5.6 exit 130).
 AGGREGATE_INTERRUPTED = "interrupted"
 
-#: THE ONLY PLACE INTEGERS APPEAR. Spec `25kzda` 5.6's run exit table, transcribed. Deliberately
+#: THE ONLY PLACE INTEGERS APPEAR. Spec `76hik-sih74` 5.6's run exit table, transcribed. Deliberately
 #: NOT `run_cli.py`'s inspection-command constants, which mean different things at 3 and 4.
 _CLASSIFICATION_EXITS: Dict[str, int] = {
     AGGREGATE_ALL_CLEAR: 0,
@@ -2518,7 +2518,7 @@ _CLASSIFICATION_PRIORITY: Tuple[str, ...] = (
 )
 
 
-# ---- the six classes `--unverifiable-ok` may NEVER mask (spec 25kzda Section 5.6) ----------------------
+# ---- the six classes `--unverifiable-ok` may NEVER mask (spec 76hik-sih74 Section 5.6) ----------------------
 #
 # CARRIED AS DATA, NOT PROSE. Spec 5.6 closes the unverifiable rule with an EXHAUSTIVE list of what
 # the flag cannot mask. A prose-only guard ("other items still fail") does not cover a human gate
@@ -2528,7 +2528,7 @@ _CLASSIFICATION_PRIORITY: Tuple[str, ...] = (
 
 
 class NonMaskableClass(NamedTuple):
-    """One row of spec `25kzda` Section 5.6: a class `--unverifiable-ok` may never mask.
+    """One row of spec `76hik-sih74` Section 5.6: a class `--unverifiable-ok` may never mask.
 
     Fields:
       * ``name``        - the class, in the spec's own words.
@@ -2673,7 +2673,7 @@ REFUSAL_UNVERIFIABLE_OK_UNADMITTED = "unverifiable_ok_requires_admission"
 
 
 def non_maskable_classes() -> Tuple[str, ...]:
-    """Spec `25kzda` Section 5.6's classes that `--unverifiable-ok` may never mask, in spec order."""
+    """Spec `76hik-sih74` Section 5.6's classes that `--unverifiable-ok` may never mask, in spec order."""
     return tuple(row.name for row in NON_MASKABLE_CLASSES)
 
 
@@ -2748,7 +2748,7 @@ def aggregate_run_exit(
     run_wide_abort_class: Optional[str] = None,
     interrupted: bool = False,
 ) -> RunAggregation:
-    """The aggregate exit classification for a run, as a PURE function (spec `25kzda` 5.6).
+    """The aggregate exit classification for a run, as a PURE function (spec `76hik-sih74` 5.6).
 
     Pure means exactly what it says: no ledger, no run directory, no subprocess, no clock, no
     filesystem. It takes already-decided per-item results and returns a value, which is why the
@@ -2777,7 +2777,7 @@ def aggregate_run_exit(
 
     NEITHER FLAG EXISTS AS A CLI SURFACE YET (`--unverifiable-ok`, `--allow-unverifiable`, and the
     interactive `run unverifiable` confirmation all grep to zero). They arrive here as parameters;
-    `runflags-01` (`uyeko5`) owns building them and binding them to these two arguments.
+    `runflags-01` (`59reh-rip26`) owns building them and binding them to these two arguments.
     """
     reasons: List[str] = []
     refusals: List[CompletionPredicate] = []
@@ -2865,7 +2865,7 @@ def validate_non_maskable_table() -> EvidenceValidationResult:
             EvidenceFinding(
                 "NM-COUNT",
                 "NON_MASKABLE_CLASSES",
-                f"spec 25kzda Section 5.6 enumerates 6 classes, table has {len(NON_MASKABLE_CLASSES)}",
+                f"spec 76hik-sih74 Section 5.6 enumerates 6 classes, table has {len(NON_MASKABLE_CLASSES)}",
                 "non-maskable class table size does not match the spec",
             )
         )

@@ -1,6 +1,6 @@
 """Behavioral regression test for the read-only --source-citations detector.
 
-IPD 68hdic (Set zftbta).
+IPD 44mim-hix28 (Set 22xed-res52).
 Guards:
 - E-02: dead_filename_citations passes through suffixes so .py files can be inspected,
   with the discriminating negative proving failure if suffixes is dropped.

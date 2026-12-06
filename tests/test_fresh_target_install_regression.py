@@ -1,7 +1,7 @@
 """Regression test proving Set instbugs defects are resolved end-to-end on a scratch target.
 
-Assigned IPD: kck7a5 (Order 11 of Set instbugs).
-Re-creates the research report l6cbbb situation: a fresh install into a non-Python
+Assigned IPD: 56jow-hox48 (Order 11 of Set instbugs).
+Re-creates the research report 65hah-guv89 situation: a fresh install into a non-Python
 (package.json-only) git repository, asserting all reported defects and cross-child
 interactions are resolved:
 - D01/N2: version reporting consistency, no host leak in install state records
@@ -689,7 +689,7 @@ def test_research_composition_d10_d11_d12(fresh_target: FreshTarget) -> None:
         )
         assert tamper_res.get("committed"), f"D10 tamper append failed: {tamper_res!r}"
 
-        # D10 check half (okw4ke): research index --check exits non-zero and names 'order'
+        # D10 check half (79baq-hic27): research index --check exits non-zero and names 'order'
         idx_check2 = subprocess.run(
             [
                 sys.executable,

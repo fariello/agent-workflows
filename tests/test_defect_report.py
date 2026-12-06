@@ -90,7 +90,7 @@ class PromptDemandTests(unittest.TestCase):
         self.assertIn("gap between a spec and its implementation", flat)
         self.assertIn("design concern you had to work around", flat)
         self.assertIn("FILE A BACKLOG ITEM with `aw backlog new", flat)
-        # planprio lkexaw: `aw backlog new` refuses without both, so the instruction must name them.
+        # planprio 17mox-xoc89: `aw backlog new` refuses without both, so the instruction must name them.
         self.assertIn("--priority <high|medium|low>", flat)
         self.assertIn("--work-kind <bug|feature|chore|security|followup>", flat)
         self.assertIn("a spec is supporting material and is NEVER the carrier", flat)
@@ -112,7 +112,7 @@ class PromptDemandTests(unittest.TestCase):
             self.assertIn('"incomplete_requirements": [],', prompt)
             start = prompt.find(RC.REPORTING_SECTION_TITLE)
             self.assertGreater(start, -1, mod.__name__)
-            # plan tr8ugt (secbound Order 02): unbounded tail slice is load-bearing;
+            # plan 31get-ruc20 (secbound Order 02): unbounded tail slice is load-bearing;
             # this asserts that the reporting contract is strictly the last element in prompt.
             self.assertEqual(
                 prompt[start:].strip(
@@ -788,7 +788,7 @@ class RescoreAfterAReaskTests(unittest.TestCase):
             self.assertEqual("fail-gate", rescored[0]["after"])
 
     def test_a_rescued_item_is_VERIFIED_when_validation_is_on(self) -> None:
-        """Measured `run-20260927T001634Z-258437` item `slqvmx`: rescued, green, then `fail-gate`.
+        """Measured `run-20260927T001634Z-258437` item `80fog-kej70`: rescued, green, then `fail-gate`.
 
         The verifier runs BEFORE the defect re-ask, against the pre-re-ask `fail-verify` score, which
         it does not verify, so it never launched. With validation ON `integration_is_earned` refuses

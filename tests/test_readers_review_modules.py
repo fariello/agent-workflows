@@ -1,4 +1,4 @@
-"""Behavioral pinning tests for review, orchestration, production, work, and adoption readers (IPDs y4spqy, 0i0zsg, awmsyq).
+"""Behavioral pinning tests for review, orchestration, production, work, and adoption readers (IPDs 68xam-maf19, 42xob-nuz23, 37bac-vix63).
 
 Pins the observable behavior of:
 - ``agent_workflows.review_findings``: ``parse_review_text``, ``parse_review_file``,
@@ -87,7 +87,7 @@ def _decision(
         question=question,
         chosen="cached metadata",
         alternatives="raw regex scan",
-        basis="spec 4sd62s",
+        basis="spec 45xew-rij49",
         reversible=reversible,
     )
 
@@ -219,7 +219,7 @@ class TestReviewFindingsReaders:
                 (
                     "| D-1 | Exact `set_id` shape "
                     "| `\\A[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9])){1,31}\\Z`, `re.ASCII` "
-                    "| letter-first regex | spec 2aqq1c R2.6 | yes |"
+                    "| letter-first regex | spec 76yeh-wib20 R2.6 | yes |"
                 ),
                 "",
             ]
@@ -926,7 +926,7 @@ def _snapshot_plan(
     *,
     plan_role: str = "child",
     scope_paths: str = "agent_workflows/demo.py, docs/demo.spec.md",
-    item_dependencies: str = "executed:ffceq0",
+    item_dependencies: str = "executed:33reh-nuq85",
     status: str = "to-review",
     priority: str = "medium",
     work_kind: str = "feature",
@@ -978,7 +978,7 @@ def _snapshot_state(
     *,
     plan_role: str = "child",
     scope_paths: str = "agent_workflows/demo.py, docs/demo.spec.md",
-    item_dependencies: str = "executed:ffceq0",
+    item_dependencies: str = "executed:33reh-nuq85",
     status: str = "to-review",
     priority: str = "medium",
     work_kind: str = "feature",
@@ -1377,7 +1377,7 @@ class TestReviewRereviewReaders:
         assert "Scope-Paths changed" in sp_reasons[0]
 
         dep_state = _snapshot_state(
-            item_dependencies="executed:ffceq0, executed:tve77h"
+            item_dependencies="executed:33reh-nuq85, executed:96jav-hug94"
         )
         dep_reasons = review_rereview.rereview_triggers(
             _SNAPSHOT_PLAN,
@@ -1391,7 +1391,7 @@ class TestReviewRereviewReaders:
 
         both_state = _snapshot_state(
             scope_paths="none",
-            item_dependencies="executed:ffceq0, executed:tve77h",
+            item_dependencies="executed:33reh-nuq85, executed:96jav-hug94",
         )
         both_reasons = review_rereview.rereview_triggers(
             _SNAPSHOT_PLAN,

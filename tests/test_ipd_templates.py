@@ -21,7 +21,7 @@ TEMPLATES = SOURCE_WORKFLOWS / "assess" / "templates"
 CHILD = TEMPLATES / "ipd.md"
 ORCH = TEMPLATES / "orchestrator-ipd.md"
 IPD_SPEC = next(
-    (SOURCE_DOCS / "specs").rglob("20260726-rhchfc-01-rhchfc-ipd-spec.spec.md")
+    (SOURCE_DOCS / "specs").rglob("20260726-ipdauthor-01-37fer-pey79-ipd-spec.spec.md")
 )
 
 CHILD_TITLE = "<short title of the change>"

@@ -1,6 +1,6 @@
 """E-02: Output quality gates with reviewed golden fixtures.
 
-awcliux Order 05 (`e8hu4s`) E-02 / V-02. Stdlib unittest only (Python 3.9+).
+awcliux Order 05 (`34peb-gej78`) E-02 / V-02. Stdlib unittest only (Python 3.9+).
 
 Gates (each falsifiable):
 - schema: every agent record validates against aw.agent/v1.
@@ -21,7 +21,7 @@ Gates (each falsifiable):
 Note on parity: FactParityGateTests asserts renderer-level parity between a
 CommandResult fixture's agent record and its own human render, and is distinct
 from the deferred live-leaf parity gate across live CLI commands carried by
-carrier 2wowfy.
+carrier 34yaj-vat99.
 
 Goldens are PINNED bytes. Regenerate intentionally with
 ``AW_CONFORMANCE_UPDATE_GOLDENS=1 python -m pytest tests/test_cli_quality_gates.py``

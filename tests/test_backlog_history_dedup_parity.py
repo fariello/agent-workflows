@@ -1,18 +1,18 @@
 """Behavioral tests for same-status history record deduplication parity across aw backlog set spellings.
 
-Fences the contract established by IPD evbx9s (backlog r74211):
+Fences the contract established by IPD 91das-dub95 (backlog 43qaf-fid18):
 - (a) same-status, identical explicit --message, twice: exactly ONE such record on BOTH spellings,
       and prior records intact.
 - (b) same-status, DIFFERENT messages: BOTH records present on BOTH spellings (newest-record-only check).
 - (c) same-status, DEFAULTED message (no --message), twice: ONE record on the --status spelling.
-      Asserted against itself to accommodate defaulted message asymmetry declined in jbipfa.
+      Asserted against itself to accommodate defaulted message asymmetry declined in 14vad-yom31.
 - (d) genuine transition then an identical repeat of it: the transition record, then suppression.
 - (e) the F-03 indented-prose fixture: the record IS written and the history block is non-empty.
 - (f) the sidecar: a suppressed call adds no .aw/records/history.jsonl line; a recorded call adds exactly one.
 
 All cross-spelling comparisons compare history dates literally (unified onto UTC
-per spec 4sd62s 4.2b) while normalizing:
-1. Actor ('(aw backlog)' vs '(aw set)') as truthful attribution kept distinct by design (jbipfa).
+per spec 45xew-rij49 4.2b) while normalizing:
+1. Actor ('(aw backlog)' vs '(aw set)') as truthful attribution kept distinct by design (14vad-yom31).
 
 Conforms strictly to GUIDING_PRINCIPLES P16 and AGENTS.md:
 - No inspect, ast, regex, or substring search over production source code.
@@ -39,9 +39,9 @@ _ACTOR_PAREN = re.compile(r"\((?:aw backlog|aw set)\)")
 def _normalize_history_record(record: str) -> str:
     """Normalize actor in a history record line for cross-spelling parity comparisons.
 
-    Hides one known out-of-scope axis per IPD evbx9s:
-    1. Actor: '(aw backlog)' vs '(aw set)' truthfully identifies the writer and is deliberate (jbipfa).
-    (Date clock differences are eliminated by unifying writers onto UTC per spec 4sd62s 4.2b; dates are compared literally).
+    Hides one known out-of-scope axis per IPD 91das-dub95:
+    1. Actor: '(aw backlog)' vs '(aw set)' truthfully identifies the writer and is deliberate (14vad-yom31).
+    (Date clock differences are eliminated by unifying writers onto UTC per spec 45xew-rij49 4.2b; dates are compared literally).
     """
     return _ACTOR_PAREN.sub("(HIST_ACTOR)", record.strip())
 

@@ -1,7 +1,7 @@
 """Deterministic, side-effect-free AW project context resolver (IPD 20260809-awlayout-01).
 
 This module implements the canonical context and logical-root resolver specified by
-``.agents/docs/specs/20260809-kso0s4-01-kso0s4-aw-project-layout-storage-wizard-and-state.spec.md`` Section 9 & 17.
+``.agents/docs/specs/20260809-awstorage-01-99seb-had82-aw-project-layout-storage-wizard-and-state.spec.md`` Section 9 & 17.
 
 Invariants:
 - PURE: ZERO filesystem writes, directory creation, or Git mutation.
@@ -484,7 +484,7 @@ def _find_git_root(start_dir: str) -> Optional[str]:
 def _is_registered_submodule(dot_git: Path) -> bool:
     """True if dot_git is a submodule gitfile whose gitdir sits under .git/modules/ with no commondir.
 
-    Rule 1 (IPD ivq0nr OQ-01 maintainer decision):
+    Rule 1 (IPD 63wih-veg89 OQ-01 maintainer decision):
     Detects a registered submodule without spawning git: its .git is a file whose gitdir sits under
     the parent's .git/modules/, and that admin dir has no commondir (distinguishing it from a worktree).
     """
@@ -524,7 +524,7 @@ def _is_registered_submodule(dot_git: Path) -> bool:
 
 
 def checkout_main_root(path: str | Path) -> Optional[Path]:
-    """Find the main worktree root of a git checkout without spawning git (IPD fnnwj3).
+    """Find the main worktree root of a git checkout without spawning git (IPD 35hob-zes19).
 
     Pure, file-based resolver: walks up from ``path`` to the first ancestor holding a ``.git``
     entry. If that entry is a directory, returns that ancestor (a main worktree is its own
@@ -596,15 +596,15 @@ def find_project_root(start: Optional[str | Path] = None) -> Optional[Path]:
 
     Returns the first directory (``start`` itself or an ancestor) that contains a ``.aw/`` or a
     legacy ``.agents/`` marker directory, or is an installed home-configured clean-target root
-    (IPD fnnwj3, via ``home_configured_root``), else ``None``. Git-style upward walk (like
+    (IPD 35hob-zes19, via ``home_configured_root``), else ``None``. Git-style upward walk (like
     ``_find_git_root``), so a repo-scoped ``aw`` verb works from any subdirectory. Pure and
     side-effect-free (except for one notice line when resolving a submodule to its parent project);
     symlink-safe (paths are resolved). A linked lane worktree is recognized as its own worktree root
-    while sharing identity with its main checkout via ``checkout_main_root`` (IPD fnnwj3).
+    while sharing identity with its main checkout via ``checkout_main_root`` (IPD 35hob-zes19).
     git presence is NOT a marker: a ``.aw/`` tree can exist without git, and a bare ``.git`` ancestor
     with no AW marker is NOT an AW project (IPD awretrofit Order 06, OQ-01).
 
-    Git boundaries and ceilings (IPD ivq0nr OQ-01 maintainer decision 2026-10-15):
+    Git boundaries and ceilings (IPD 63wih-veg89 OQ-01 maintainer decision 2026-10-15):
     - An enclosing ``.git`` boundary that lacks an AW marker is a CEILING for project discovery:
       upward discovery stops at the git boundary and returns None, rather than escaping into an outer
       directory's ``.aw/`` marker (such as ``$HOME``, ``/tmp``, or a parent checkout).
@@ -613,11 +613,11 @@ def find_project_root(start: Optional[str | Path] = None) -> Optional[Path]:
       gitdir sits under the parent's ``.git/modules/``, and that admin dir has no ``commondir``. Prints
       one notice line to stderr saying the parent project was used.
     - Submodules with their own ``.aw/`` use themselves (unchanged). Linked worktrees carry their own ``.aw/``
-      or are recognized via home configuration (IPD fnnwj3).
+      or are recognized via home configuration (IPD 35hob-zes19).
     - Any other nested git repository without ``.aw/`` (its own ``.git`` directory, a vendored or scratch
       clone) stops at its own boundary and never binds to an outer project.
 
-    Temporary root containers and project ceilings (IPD i44j8w):
+    Temporary root containers and project ceilings (IPD 54zos-zic51):
     - Shared temporary roots (/tmp, /var/tmp, tempfile.gettempdir(), TMPDIR/TEMP/TMP) and any paths
       listed in AW_PROJECT_CEILING are ceilings for project discovery: upward discovery stops and
       returns None when reaching any ceiling container (neither treating the ceiling itself as a
@@ -672,7 +672,7 @@ def resolve_verb_repo_root(explicit_dir: Optional[str] = None) -> Path:
     """Resolve the repo root a repo-scoped ``aw`` verb should operate on (IPD awretrofit Order 06).
 
     - An EXPLICIT ``--dir`` is honored verbatim (resolved, no climb) - the operator asked for it.
-      THIS IS A DECIDED RULE (IPD ci9kx2-02 `lmyeas` OQ-01, from backlog `5gmi12`), not an oversight.
+      THIS IS A DECIDED RULE (IPD 65mih-bep41-02 `85vey-miw13` OQ-01, from backlog `75wuh-fuf73`), not an oversight.
       The resolver is shared across both read-class and write-class callers, and a uniform upward climb
       is unsafe for multiple load-bearing reasons:
       1. Shared write-class callers: Of the resolver's call sites, roughly 19 invocations are
@@ -700,8 +700,8 @@ def resolve_verb_repo_root(explicit_dir: Optional[str] = None) -> Path:
       via ``no_project_message`` rather than printing a silent empty result).
 
     THAT LAST BULLET DESCRIBES AN INTENTION, NOT WHAT MOST CALLERS DO, and the asymmetry is recorded
-    here so it is not rediscovered from scratch (IPD nogitmsg `quqyc4` E-07; reasoning in backlog
-    item `okm6e6`). Only TWO verbs pair this resolver with ``is_project_dir`` and then emit
+    here so it is not rediscovered from scratch (IPD nogitmsg `88jas-biy10` E-07; reasoning in backlog
+    item `93gog-dak43`). Only TWO verbs pair this resolver with ``is_project_dir`` and then emit
     ``no_project_message``: ``aw attention`` and ``aw ipd board``. Every other caller takes the cwd
     fallback SILENTLY, so run outside a project it produces an empty or misplaced result with no
     explanation of why.
@@ -713,7 +713,7 @@ def resolve_verb_repo_root(explicit_dir: Optional[str] = None) -> Path:
         grep -rn --include=*.py resolve_verb_repo_root agent_workflows/
 
     Not every call site is a distinct user-facing verb. A line-number list is deliberately NOT written
-    here: `quqyc4`'s own citations for these sites drifted twice before execution and again during it
+    here: `88jas-biy10`'s own citations for these sites drifted twice before execution and again during it
     (9 of 10 sampled lines no longer held the call), which is the whole argument for a derivation
     command over an enumeration.
 
@@ -737,19 +737,19 @@ def no_project_message(
     ``start_dir`` (default cwd) or any ancestor (IPD awretrofit Order 06). Names the verb, what was
     checked, and the fixes.
 
-    WHEN ``explicit=True`` (IPD ci9kx2-01 `bjgqez` E-01), the operator passed an explicit ``--dir``
+    WHEN ``explicit=True`` (IPD 65mih-bep41-01 `29mos-rap94` E-01), the operator passed an explicit ``--dir``
     naming a directory that is not an AW project. The message states that the directory named on the
     command line was checked and is not an AW project, that only that directory was checked with no
     upward climb (honored verbatim), and does not suggest passing ``--dir``.
 
-    WHEN ``start_dir`` IS INSIDE A REAL AW PROJECT (IPD ci9kx2-02 `lmyeas` E-03), the refusal names
+    WHEN ``start_dir`` IS INSIDE A REAL AW PROJECT (IPD 65mih-bep41-02 `85vey-miw13` E-03), the refusal names
     the enclosing project root and provides the literal corrected command (`aw <verb> --dir <root>`).
     It explains that `--dir` does not climb, and does NOT claim that agent-workflows is not installed
     in the project.
 
     WHEN ``start_dir`` IS INSIDE A GIT REPOSITORY WITH NO AW PROJECT the message gains a FOURTH fact
     and an offer: it names the git root and prints the literal ``aw install <root>`` that would fix
-    the condition (IPD nogitmsg `quqyc4` E-01, from backlog `okm6e6`). The commonest way to reach
+    the condition (IPD nogitmsg `88jas-biy10` E-01, from backlog `93gog-dak43`). The commonest way to reach
     this message is to stand in a real repository that simply has no agent-workflows installed, and
     without this the message could describe the problem but never name the one action that resolves
     it.
@@ -758,10 +758,10 @@ def no_project_message(
     already resolved a root via ``resolve_verb_repo_root``, so a ``cwd()`` read here would let the
     message describe one directory while the verb operated on another. Today those agree only
     because both callers guard this branch with ``not explicit_dir``; passing the resolved root makes
-    the agreement a property of the inputs instead of an accident of the callers (`quqyc4` F-19).
+    the agreement a property of the inputs instead of an accident of the callers (`88jas-biy10` F-19).
     The default preserves every pre-existing caller's behavior.
 
-    Per IPD ivq0nr OQ-01 maintainer decision (2026-10-15), upward discovery in ``find_project_root``
+    Per IPD 63wih-veg89 OQ-01 maintainer decision (2026-10-15), upward discovery in ``find_project_root``
     is bounded at enclosing ``.git`` boundaries (acting as ceilings, with an exception for
     registered submodules resolving to their parent project). A bare ``.git`` ancestor with no AW
     marker remains NOT an AW project, but stops upward walk from escaping to an outer project.
@@ -804,7 +804,7 @@ def git_root_for_message(start_dir: Optional[str | Path] = None) -> Optional[str
 
     Exposed so a caller building a MACHINE record can attach the same install offer as a structured
     ``NextAction`` without re-deriving (or re-implementing) the probe, and without parsing prose out
-    of the human message (`quqyc4` E-04; updated per IPD ivq0nr OQ-01 maintainer decision).
+    of the human message (`88jas-biy10` E-04; updated per IPD 63wih-veg89 OQ-01 maintainer decision).
     This answers "what should we SAY", never "is this an AW project".
     """
 
@@ -818,7 +818,7 @@ def is_project_dir(repo_root: str | Path) -> bool:
     """True if ``repo_root`` is (or contains) an AW project marker - i.e. a real project, not a bare
     directory with nothing to survey. Used by repo-scoped verbs to decide between running and
     emitting ``no_project_message`` (IPD awretrofit Order 06). Also returns True for an installed
-    home-configured clean-target root or linked worktree (IPD fnnwj3, via ``home_configured_root``).
+    home-configured clean-target root or linked worktree (IPD 35hob-zes19, via ``home_configured_root``).
 
     Returns False immediately if ``repo_root`` resolves to a temporary root container or
     configured project ceiling (see ``_project_climb_ceilings``).
@@ -887,10 +887,10 @@ def classify_project_dir(path: Optional[str | Path] = None) -> ProjectClassifica
 
     Composes the existing ``is_project_dir`` and ``find_project_root`` predicates without
     re-implementing root detection or walking the filesystem independently. Pure, read-only,
-    and side-effect-free. Per IPD ivq0nr OQ-01 maintainer decision (2026-10-15), root detection in
+    and side-effect-free. Per IPD 63wih-veg89 OQ-01 maintainer decision (2026-10-15), root detection in
     ``find_project_root`` bounds upward discovery at enclosing git repository ceilings.
     Recognizes home-configured clean-target projects and linked lane worktrees via
-    ``home_configured_root`` and ``checkout_main_root`` (IPD fnnwj3).
+    ``home_configured_root`` and ``checkout_main_root`` (IPD 35hob-zes19).
 
     Returns a ``ProjectClassification`` with:
     - ``case=ProjectLocationCase.IS_PROJECT_ROOT`` if ``path`` is itself an AW project root.
@@ -1024,7 +1024,7 @@ def nonsurveyable_root_refusal(
         A read-class verb surveying nothing produces a false clean claim (an
         anti-greenwashing invariant violation) and should refuse. A write-class verb
         targets an operator's explicit destination and fails loudly and locally without
-        touching the real records tree (IPD lmyeas OQ-01). The primitive serves both
+        touching the real records tree (IPD 85vey-miw13 OQ-01). The primitive serves both
         and chooses neither.
 
     No-climb rule:
@@ -1231,7 +1231,7 @@ def project_config_dir(
 ) -> Path:
     """Return the configuration directory for a repository.
 
-    Pure and side-effect free (spec 20260810-hc47zz-01 Section 7).
+    Pure and side-effect free (spec 20260810-22moq-row81-01 Section 7).
 
     Rules, in order:
     1. If <repo>/.aw/config/project.json or <repo>/.aw/config/local.json
@@ -1245,7 +1245,7 @@ def project_config_dir(
        exists, return that directory.
        When ``repo / ".git"`` exists (a worktree root, main or linked), the home
        ``project_id`` is derived from ``checkout_main_root(repo)`` as the identity
-       anchor (IPD fnnwj3), so a linked lane worktree shares its main checkout's
+       anchor (IPD 35hob-zes19), so a linked lane worktree shares its main checkout's
        home config. For subdirectories (where ``.git`` does not exist directly),
        ``repo`` is retained without climb to prevent subdirectories from claiming
        the root's home config (PR-001).
@@ -1261,7 +1261,7 @@ def home_configured_root(
     path: str | Path,
     aw_home: Optional[str | Path] = None,
 ) -> bool:
-    """True if ``path`` is an installed clean-target AW project root (IPD fnnwj3).
+    """True if ``path`` is an installed clean-target AW project root (IPD 35hob-zes19).
 
     True iff:
     1. ``path / ".git"`` exists (the path is a git worktree root, main or linked; never
@@ -1300,7 +1300,7 @@ def clean_delta_project_dir(
     main_root: str | Path,
     aw_home: Optional[str | Path] = None,
 ) -> Optional[Path]:
-    """Return the <AW_HOME>/projects/<project_id> dir for a clean-delta repo, else None (IPD qk0ew6).
+    """Return the <AW_HOME>/projects/<project_id> dir for a clean-delta repo, else None (IPD 62ses-suh21).
 
     Pure and side-effect free. When home_configured_root(main_root) holds, returns
     project_config_dir(main_root, aw_home).parent (<AW_HOME>/projects/<project_id>,
@@ -1513,7 +1513,7 @@ def project_records_dir(
 ) -> Path:
     """Return the records directory for a repository.
 
-    Pure and side-effect free (spec 20260810-hc47zz-01 Section 4 & 7).
+    Pure and side-effect free (spec 20260810-22moq-row81-01 Section 4 & 7).
     """
     return project_records_dir_and_stored(repo_root, aw_home=aw_home)[0]
 
@@ -1542,7 +1542,7 @@ def record_owner_root(
     """Reverse-map a record file under AW_HOME or a companion records root to its owning repository root.
 
     Pure, safe, and verification-backed:
-    Branch A: AW_HOME projects records (IPD ki6t17, backlog 4uw2a6):
+    Branch A: AW_HOME projects records (IPD 35mab-bop49, backlog 84xug-zov18):
     For a record path located under <effective AW_HOME>/projects/<pid>/records/,
     this resolver identifies the owning repository root by evaluating three candidates in order:
       1. CWD-anchored candidate: find_project_root(Path.cwd()), followed by checkout_main_root
@@ -1557,7 +1557,7 @@ def record_owner_root(
     Every candidate is accepted ONLY when
     _canonical_path(project_records_dir(candidate, aw_home=eff_aw_home)) == _canonical_path(<aw_home>/projects/<pid>/records).
 
-    Branch B: Companion records root (IPD diya77, backlog miq4mi):
+    Branch B: Companion records root (IPD 99cek-dun35, backlog 48wiz-tob83):
     For a record located under a companion records root, this resolver evaluates three candidates:
       1. CWD-anchored candidate: find_project_root(Path.cwd()), followed by checkout_main_root
          when inside a linked worktree.
@@ -1591,7 +1591,7 @@ def record_owner_root(
         return None
 
     # ------------------------------------------------------------------
-    # Branch A: AW_HOME projects records (IPD ki6t17, backlog 4uw2a6)
+    # Branch A: AW_HOME projects records (IPD 35mab-bop49, backlog 84xug-zov18)
     # ------------------------------------------------------------------
     # FAST PATH (performance, F-11): before checking AW_HOME projects directory,
     # check if 'projects' appears before 'records' in parts.
@@ -1696,7 +1696,7 @@ def record_owner_root(
         return None
 
     # ------------------------------------------------------------------
-    # Branch B: Companion records root (IPD diya77, backlog miq4mi)
+    # Branch B: Companion records root (IPD 99cek-dun35, backlog 48wiz-tob83)
     # ------------------------------------------------------------------
     # FAST PATH (no I/O): returns None unless parts contain a 'records'
     # component whose immediately preceding component is neither '.aw' nor '.agents'.
@@ -1810,7 +1810,7 @@ def project_system_dir(
 ) -> Path:
     """Return the system directory for a repository.
 
-    Pure and side-effect free (spec 20260810-hc47zz-01 Section 4 & 7).
+    Pure and side-effect free (spec 20260810-22moq-row81-01 Section 4 & 7).
     """
     repo = Path(repo_root)
     stored = _stored_physical_classes(
@@ -1830,7 +1830,7 @@ def read_project_identity(repo_root: str | Path) -> Dict[str, Optional[str]]:
     """Return ``{"preset": ..., "records_backend": ...}`` as RECORDED IN THE REPOSITORY.
 
     THE ONE READER for the two fields `aw doctor` and `aw status` report, so those two commands
-    cannot give different answers (IPD h90ij1 E-02/E-05). Both previously hand-rolled their own
+    cannot give different answers (IPD 21fur-xuc18 E-02/E-05). Both previously hand-rolled their own
     read of ``.aw/config.json`` / ``.agents/config.json``, a file NEITHER layout ever creates, so
     both reported ``None`` for every correctly installed repo.
 
@@ -2687,7 +2687,7 @@ def _resolve_project_context_uncached(
 
     # 9. Framework Version
     # Canonical placement is the system-root SIBLING `.aw/system/VERSION` (OQ-02/IPD 20260816
-    # xzuxet: VERSION is a system-root sibling, not inside the workflows/ bundle). Fall back to
+    # 34xaq-ber92: VERSION is a system-root sibling, not inside the workflows/ bundle). Fall back to
     # the legacy in-bundle `.aw/system/workflows/VERSION` only if the sibling is absent, so a
     # partially-migrated or older tree still resolves.
     framework_version = DEFAULT_FRAMEWORK_VERSION

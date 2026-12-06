@@ -1,4 +1,4 @@
-"""orchtyped Order 03 (`0xmk4e`): wire the shape check into both runners ahead of the probe.
+"""orchtyped Order 03 (`79gac-huz48`): wire the shape check into both runners ahead of the probe.
 
 Validates:
 E-01 / V-01: One shared pre-queue shape gate in runner_shared, reused queued_orchestrator_targets,
@@ -534,17 +534,19 @@ class TestOrchestratorProbeFormatting(unittest.TestCase):
     def test_format_orchestrator_probe_refusal_plain(self):
         """Plain-text formatting structures problem, remedy steps, and override instructions."""
         formatted = rs.format_orchestrator_probe_refusal(
-            rs.OC_HOST_LABELS, ["1u4olp"], color=False
+            rs.OC_HOST_LABELS, ["96fub-git25"], color=False
         )
         # Structured problem statement
         self.assertIn(
-            "The orchestrator coverage probe reports that 1u4olp carries work no child covers.",
+            "The orchestrator coverage probe reports that 96fub-git25 carries work no child covers.",
             formatted,
         )
         self.assertIn("SKIPS the\npre-transition E/V checkpoint", formatted)
         # Structured remedy steps
         self.assertIn("ADD A CHILD for the uncovered work:", formatted)
-        self.assertIn("1. Author a child plan of 1u4olp's Set that owns it.", formatted)
+        self.assertIn(
+            "1. Author a child plan of 96fub-git25's Set that owns it.", formatted
+        )
         self.assertIn(
             "2. Add its row to the orchestrator's `## Child IPDs` table.", formatted
         )
@@ -563,7 +565,7 @@ class TestOrchestratorProbeFormatting(unittest.TestCase):
     def test_format_orchestrator_probe_refusal_bold_yellow_id6(self):
         """When color is enabled, references to id6 are highlighted in bold yellow."""
         formatted = rs.format_orchestrator_probe_refusal(
-            rs.OC_HOST_LABELS, ["1u4olp"], color=True
+            rs.OC_HOST_LABELS, ["96fub-git25"], color=True
         )
         bold_yellow_id6 = "\033[1;33m1u4olp\033[0m"
         # Highlighted in finding
@@ -574,14 +576,14 @@ class TestOrchestratorProbeFormatting(unittest.TestCase):
         from agent_workflows.term import strip_ansi
 
         plain = rs.format_orchestrator_probe_refusal(
-            rs.OC_HOST_LABELS, ["1u4olp"], color=False
+            rs.OC_HOST_LABELS, ["96fub-git25"], color=False
         )
         self.assertEqual(strip_ansi(formatted), plain)
 
     def test_format_orchestrator_probe_refusal_multiple_orchestrators(self):
         """Plural verb and multiple bold yellow id6 tokens when multiple orchestrators block."""
         formatted = rs.format_orchestrator_probe_refusal(
-            rs.OC_HOST_LABELS, ["1u4olp", "xhr0dj"], color=True
+            rs.OC_HOST_LABELS, ["96fub-git25", "92xef-fiz79"], color=True
         )
         bold_yellow_1 = "\033[1;33m1u4olp\033[0m"
         bold_yellow_2 = "\033[1;33mxhr0dj\033[0m"
@@ -595,7 +597,7 @@ class TestOrchestratorProbeFormatting(unittest.TestCase):
     def test_format_orchestrator_probe_prompt(self):
         """Interactive prompt has clean line separation and confirm phrase."""
         prompt_text = rs.format_orchestrator_probe_prompt(
-            rs.OC_HOST_LABELS, ["1u4olp"], color=True
+            rs.OC_HOST_LABELS, ["96fub-git25"], color=True
         )
         self.assertTrue(prompt_text.startswith("\n"))
         self.assertTrue(

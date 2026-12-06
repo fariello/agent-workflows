@@ -1,6 +1,6 @@
 """Tests for aw lanes list and aw lanes prune [--apply].
 
-Plan lanegc 45z93e (E-01 to E-07).
+Plan lanegc 26qih-quy95 (E-01 to E-07).
 Drives the real CLI and scripted runner operations in scratch repositories.
 Asserts on git worktree list, git branch --list, exit codes, and output.
 No source introspection (AGENTS.md P16).

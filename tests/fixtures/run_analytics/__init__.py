@@ -1,6 +1,6 @@
 """The deterministic run-analytics FIXTURE CORPUS and its mutation harness.
 
-runanalytics Order 10 (`9xycbh`) E-01, E-02 and E-03. Stdlib only.
+runanalytics Order 10 (`65yax-tep37`) E-01, E-02 and E-03. Stdlib only.
 
 WHY A MODULE RATHER THAN COMMITTED DATA FILES, WHICH IS THE LOAD-BEARING DESIGN CHOICE HERE.
 `tests/fixtures/run_analytics/**` is TRACKED (`git check-ignore` exits 1 for it), so it IS
@@ -310,8 +310,8 @@ def _sc(
 #: THE 33 SCENARIOS, each with the measured feasibility that decides its expected outcome.
 #:
 #: Five of them (8, 18, 19, 20 and 26) carry `expected_outcome="cannot-determine"` with the observed
-#: n their owning sibling measured. That is NOT a gap: Order 06 (`aflsz3`) REFUSES multi-attempt,
-#: recovery and merge-conflict analysis as under-powered, and Order 07 (`6eq3oq`) renders a
+#: n their owning sibling measured. That is NOT a gap: Order 06 (`84sok-jay26`) REFUSES multi-attempt,
+#: recovery and merge-conflict analysis as under-powered, and Order 07 (`96suf-foz50`) renders a
 #: first-class refusal panel rather than a chart. Their CODE PATHS are still exercised here against
 #: synthetic fixtures; what is refused is the corpus-level ANALYSIS, and the two claims are
 #: different. Turning a refusal into a number is the fabrication this Set exists to prevent.

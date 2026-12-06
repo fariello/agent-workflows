@@ -1,4 +1,4 @@
-"""Tests for orchestrator review readiness (spec 25kzda 2.5d) and aw ipd coverage.
+"""Tests for orchestrator review readiness (spec 76hik-sih74 2.5d) and aw ipd coverage.
 
 Validates:
 E-01: review_readiness() four conditions, finding codes, and remedy constants.
@@ -207,7 +207,7 @@ def _make_child(
 
 
 class TestOrchestratorReadinessConditions(unittest.TestCase):
-    """Test conditions 1-4 of orchestrator review readiness (spec 25kzda 2.5d)."""
+    """Test conditions 1-4 of orchestrator review readiness (spec 76hik-sih74 2.5d)."""
 
     def test_condition_1_child_table_unusable(self):
         with tempfile.TemporaryDirectory() as td:
@@ -712,29 +712,29 @@ class TestConsumerParityAndModelFreeLinters(unittest.TestCase):
 
 
 class TestOrchestratorReadinessRefusalStylingAndFormatting(unittest.TestCase):
-    """Pin items 1-4 of E-05 (plan juu1rj)."""
+    """Pin items 1-4 of E-05 (plan 58hat-yer23)."""
 
     def test_render_human_target_status_approved(self):
         f = readiness.Finding(
             code=readiness.CODE_CHILD_STATUS,
-            subject="62pkkg",
-            detail="child 62pkkg has status 'draft' (must be to-review, reviewed, approved, auto-approved, or executed)",
-            remedy="bring the child to `to-review` with `aw ipd set to-review 62pkkg`",
+            subject="97jir-wiz78",
+            detail="child 97jir-wiz78 has status 'draft' (must be to-review, reviewed, approved, auto-approved, or executed)",
+            remedy="bring the child to `to-review` with `aw ipd set to-review 97jir-wiz78`",
         )
         r = readiness.ReviewReadiness(
             applies=True,
             ready=False,
             findings=(f,),
-            id6="itamry",
+            id6="89sop-hok11",
             setid="setfoo",
         )
         rendered = readiness.render_human(r, target_status="approved")
         self.assertTrue(
             rendered.startswith(
-                "Refusing to set approved for orchestrator itamry (set setfoo):"
+                "Refusing to set approved for orchestrator 89sop-hok11 (set setfoo):"
             )
         )
-        self.assertIn("62pkkg", rendered)
+        self.assertIn("97jir-wiz78", rendered)
         self.assertIn(
             "An orchestrator may not advance while a child in its Set is not ready",
             rendered,
@@ -743,27 +743,27 @@ class TestOrchestratorReadinessRefusalStylingAndFormatting(unittest.TestCase):
     def test_render_human_byte_identical_default_and_to_review(self):
         f = readiness.Finding(
             code=readiness.CODE_CHILD_STATUS,
-            subject="62pkkg",
-            detail="child 62pkkg has status 'draft' (must be to-review, reviewed, approved, auto-approved, or executed)",
-            remedy="bring the child to `to-review` with `aw ipd set to-review 62pkkg`",
+            subject="97jir-wiz78",
+            detail="child 97jir-wiz78 has status 'draft' (must be to-review, reviewed, approved, auto-approved, or executed)",
+            remedy="bring the child to `to-review` with `aw ipd set to-review 97jir-wiz78`",
         )
         r = readiness.ReviewReadiness(
             applies=True,
             ready=False,
             findings=(f,),
-            id6="itamry",
+            id6="89sop-hok11",
             setid="setfoo",
         )
         default_out = readiness.render_human(r)
         to_review_out = readiness.render_human(r, target_status="to-review")
         self.assertEqual(default_out, to_review_out)
         self.assertTrue(
-            default_out.startswith("Orchestrator itamry is not ready for review:")
+            default_out.startswith("Orchestrator 89sop-hok11 is not ready for review:")
         )
         expected_lines = [
-            "Orchestrator itamry is not ready for review:",
-            "  - [child-status-not-ready] 62pkkg: child 62pkkg has status 'draft' (must be to-review, reviewed, approved, auto-approved, or executed)",
-            "    Remedy: bring the child to `to-review` with `aw ipd set to-review 62pkkg`",
+            "Orchestrator 89sop-hok11 is not ready for review:",
+            "  - [child-status-not-ready] 97jir-wiz78: child 97jir-wiz78 has status 'draft' (must be to-review, reviewed, approved, auto-approved, or executed)",
+            "    Remedy: bring the child to `to-review` with `aw ipd set to-review 97jir-wiz78`",
         ]
         self.assertEqual(default_out, "\n".join(expected_lines))
 
@@ -824,15 +824,15 @@ class TestOrchestratorReadinessRefusalStylingAndFormatting(unittest.TestCase):
 
         f = readiness.Finding(
             code=readiness.CODE_CHILD_STATUS,
-            subject="62pkkg",
-            detail="child 62pkkg has status 'draft' (must be to-review, reviewed, approved, auto-approved, or executed)",
-            remedy="bring the child to `to-review` with `aw ipd set to-review 62pkkg`",
+            subject="97jir-wiz78",
+            detail="child 97jir-wiz78 has status 'draft' (must be to-review, reviewed, approved, auto-approved, or executed)",
+            remedy="bring the child to `to-review` with `aw ipd set to-review 97jir-wiz78`",
         )
         r = readiness.ReviewReadiness(
             applies=True,
             ready=False,
             findings=(f,),
-            id6="itamry",
+            id6="89sop-hok11",
             setid="setfoo",
         )
 
@@ -860,7 +860,7 @@ class TestOrchestratorReadinessRefusalStylingAndFormatting(unittest.TestCase):
 
         # Child id6 formatted via Term.format_lifecycle_compact
         expected_child_compact = color_term.format_lifecycle_compact(
-            "62pkkg", resolve_lifecycle("plans", "draft"), word=True
+            "97jir-wiz78", resolve_lifecycle("plans", "draft"), word=True
         )
         self.assertIn(expected_child_compact, color_out)
 

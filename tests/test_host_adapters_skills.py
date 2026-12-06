@@ -1,6 +1,6 @@
 """Self-tests for generated Agent Skills, host adapters, and the agy fresh verifier.
 
-awoptimize Order 11 (`bmd1ur`) E-05 validates E-01..E-04:
+awoptimize Order 11 (`39tar-xay93`) E-05 validates E-01..E-04:
 - Generated-artifact + semantic-digest-parity (E-01).
 - Per-host adapter metadata gated by the Order-10 registry; reuse (not fork) of the
   engine.py shim generator; role/permission mapping; external-runtime fallback (E-02).
@@ -38,7 +38,7 @@ reasons: the claim is an `assertRaises`; the subject is the real workflow tree o
 fixture; the claim is structural (object identity between two modules); or the setup is materially
 different (a temporary directory used as an isolation base).
 
-Restored under backlog q86fxm and findings b1mx2w from revision 19313eed^, omitting two code-pinning object-identity assertions from test_reuses_engine_shim_generator_not_forked.
+Restored under backlog 22xem-raq70 and findings 73zom-mat56 from revision 19313eed^, omitting two code-pinning object-identity assertions from test_reuses_engine_shim_generator_not_forked.
 """
 
 from __future__ import annotations
@@ -142,7 +142,7 @@ class SkillPackageTests(unittest.TestCase):
     own. Its expected finding is matched by a SUBSTRING, because the message legitimately carries the
     measured byte count.
 
-    THE `extra_resources` ROW PINS AN ACCEPTED-BUT-UNPRODUCED KIND. IPD `8fhjjc` removed the
+    THE `extra_resources` ROW PINS AN ACCEPTED-BUT-UNPRODUCED KIND. IPD `64pew-gep81` removed the
     per-package verification script, so the default package must emit NO `kind=='script'` resource
     (enforced at the GENERATOR level, not merely at install time, so a re-introduction fails here and
     not only in the slow install suite), and `verify_digest` must be absent from the router. The
@@ -167,7 +167,7 @@ class SkillPackageTests(unittest.TestCase):
             ("verify_digest",),
             "THE SHIPPED ARTIFACT, and the row every other row is measured against: the default "
             "package must validate CLEAN and be exactly the router plus the canonical-body pointer. "
-            "`verify_digest` is forbidden because IPD `8fhjjc` deleted the per-package verification "
+            "`verify_digest` is forbidden because IPD `64pew-gep81` deleted the per-package verification "
             "script, and forbidding it at the GENERATOR level means a re-introduction fails here "
             "rather than only in the slow install suite",
         ),
@@ -263,7 +263,7 @@ class SkillPackageTests(unittest.TestCase):
                 if scripts:
                     problems.append(
                         f"the DEFAULT package emitted `kind=='script'` resource(s) {scripts!r}; IPD "
-                        "`8fhjjc` removed the per-package verification script, so the generator must "
+                        "`64pew-gep81` removed the per-package verification script, so the generator must "
                         "produce none"
                     )
             # Every declared resource reference must resolve inside the package's own file map,
@@ -321,7 +321,7 @@ class SkillPackageTests(unittest.TestCase):
             "tokens failing together means the SKILL.md template changed; the resource rows alone "
             "means resource emission changed; an unresolved resource reference means the package "
             "points at a file it never writes, which installs a broken skill. FIX: the default "
-            "package emitting a `kind=='script'` resource is a REGRESSION of IPD `8fhjjc`, not a "
+            "package emitting a `kind=='script'` resource is a REGRESSION of IPD `64pew-gep81`, not a "
             "feature - the `script` kind stays reachable through `extra_resources` (the third row), so "
             "re-adding one belongs there and not in the generator.\n"
             + "\n".join(wrong),
@@ -1210,7 +1210,7 @@ def _find_source_root() -> Path:
 
 
 # --------------------------------------------------------------------------------------------------
-# Residual tests for under-asserted keys (q86fxm / vqr3xq E-05)
+# Residual tests for under-asserted keys (22xem-raq70 / 91xuj-yew70 E-05)
 # --------------------------------------------------------------------------------------------------
 
 

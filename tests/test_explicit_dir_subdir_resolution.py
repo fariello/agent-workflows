@@ -1,4 +1,4 @@
-"""Regression test suite for explicit --dir at an AW project subdirectory (IPD ci9kx2-02 lmyeas).
+"""Regression test suite for explicit --dir at an AW project subdirectory (IPD 65mih-bep41-02 85vey-miw13).
 
 Tests the pure classifier in `project_context` and the diagnostic refusal behavior for both
 `aw attention` and `aw ipd board` when --dir points to a subdirectory within a real AW project.
@@ -46,7 +46,7 @@ class ExplicitDirSubdirResolutionTests(unittest.TestCase):
         self.real_proj = self.fix_root / "real_project"
         RecordBuilder(self.real_proj).backlog(
             id6="abc123",
-            set="ci9kx2",
+            set="65mih-bep41",
             order=1,
             slug="test",
             status="open",

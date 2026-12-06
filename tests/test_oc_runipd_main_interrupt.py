@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Behavioral tests for oc_runipd.main interrupt exit notices and exit codes.
 
-Re-guards site S-07 (from plan 9rthek) after tests/test_interrupt_menu.py was
+Re-guards site S-07 (from plan 34sud-fec81) after tests/test_interrupt_menu.py was
 deleted in 19313eed. Exercises the real oc_runipd.main KeyboardInterrupt handler
 when interrupted (SIGINT), terminated (SIGTERM), or terminated without cleanup.
 """

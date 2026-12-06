@@ -1,6 +1,6 @@
-"""Loaded code detection and fingerprinting for the runner (runfresh Order 02, `34zv7d`).
+"""Loaded code detection and fingerprinting for the runner (runfresh Order 02, `99zit-coq84`).
 
-Implements spec 25kzda 5.3b points 1 and 6 and 5.3 A.2.
+Implements spec 76hik-sih74 5.3b points 1 and 6 and 5.3 A.2.
 Detects when on-disk toolkit code has changed since the current process imported it,
 and records the toolkit version each run starts on.
 """

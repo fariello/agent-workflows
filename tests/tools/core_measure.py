@@ -1,4 +1,4 @@
-"""Measurement tooling for test tiers (IPD hguae9).
+"""Measurement tooling for test tiers (IPD 22bek-doq45).
 
 Runs core (bare pytest) and thorough (tests/ -m '') under coverage run
 with branch coverage and prints a per-module table (statements, core %, thorough %).

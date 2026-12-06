@@ -1,6 +1,6 @@
-"""Tests for awoptimize Order 16 (`g6zjao`): compact-workflow migration, shims, promotion gates.
+"""Tests for awoptimize Order 16 (`20jiw-ber81`): compact-workflow migration, shims, promotion gates.
 
-Restored behavioral test module for backlog `fdyjv6` (findings `b1mx2w`, plan `syzi9i`),
+Restored behavioral test module for backlog `79zeg-fec93` (findings `73zom-mat56`, plan `80cof-yug17`),
 recovered from `19313eed^:tests/test_migration_compact_shims.py` and extended to guard all
 24 production keys in `agent_workflows/migration_compact.py`.
 

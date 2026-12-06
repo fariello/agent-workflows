@@ -1,10 +1,10 @@
 """Canonical schema and vocabulary for AW project layout, roots, and context (IPD 20260810-awphysical-01).
 
 This module OWNS the machine-checkable schema and vocabulary defined by the specification
-``.agents/docs/specs/20260810-hc47zz-01-hc47zz-physical-aw-hierarchy-placement-and-migration.spec.md``.
+``.agents/docs/specs/20260810-awphysmig-01-22moq-row81-physical-aw-hierarchy-placement-and-migration.spec.md``.
 All storage, resolver, CLI, and test modules import canonical types and constants from THIS module.
 
-THE TWO ROOT VOCABULARIES ARE VERIFIED AGAINST THE LAYOUT MODEL (spec `kw5y2s` Section 5.1 item 4,
+THE TWO ROOT VOCABULARIES ARE VERIFIED AGAINST THE LAYOUT MODEL (spec `69pev-qin86` Section 5.1 item 4,
 Set `wslayout` Order 03). ``LogicalRoot`` and ``RootClass`` remain STRONGLY TYPED, hand-written
 enums, and the alignment is enforced by an import-time assertion against
 ``agent_workflows/layout.py`` rather than by generating the members. See the note on ``RootClass``
@@ -92,7 +92,7 @@ class RootClass(str, Enum):
     SO THE PLACEMENT VALUE AND GIT POLICY ALIGN WITH THE GITIGNORE for this class: target-placement
     presets declare ``target-ignored`` / ``ignored``, matching the framework ``.aw/.gitignore``
     template's ``/state/`` rule (D92 leak containment). The former divergence recorded in backlog
-    ``2812t3`` is resolved by IPD gi1w75.
+    ``79zuy-bif16`` is resolved by IPD 88keh-qit91.
     """
 
     SYSTEM = "system"
@@ -521,7 +521,7 @@ class ProjectPolicySchema:
     delivery_mode: Optional[str] = None
     records_backend: Optional[str] = None
     cutovers: Optional[Dict[str, str]] = None
-    # setidlen x75obw E-01: the OPTIONAL setid length THRESHOLDS
+    # setidlen 90noc-joc23 E-01: the OPTIONAL setid length THRESHOLDS
     # (`warn_length`/`max_length`/`strict`). The enforcement BOUNDARY is deliberately NOT here: it is
     # a cutover and lives under `cutovers.setid_length`, read through the one generic
     # `config.resolve_cutover_date`. Recognized explicitly (rather than surviving via

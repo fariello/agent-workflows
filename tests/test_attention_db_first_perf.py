@@ -1,4 +1,4 @@
-"""Behavioral, file-open, scoping, parity, and < 50 ms timing tests for DB-first aw attention (IPD lg94q6).
+"""Behavioral, file-open, scoping, parity, and < 50 ms timing tests for DB-first aw attention (IPD 32ren-yuh36).
 
 Verifies:
 - Zero ``iter_scan_files`` walks, O(1) ``Path.resolve()`` calls, zero N+1 ``artifact_meta.history``

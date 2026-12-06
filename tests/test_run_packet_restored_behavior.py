@@ -1,7 +1,7 @@
 """Behavioral tests for run_packet step packets, digest verification, and outcome envelopes.
 
-Restores test coverage for 10 unguarded-unreached run_packet keys recorded in backlog item aq04yg
-and rollup findings b1mx2w, whose behavioral tests were deleted at 19313eed^ (specifically
+Restores test coverage for 10 unguarded-unreached run_packet keys recorded in backlog item 92hib-ter51
+and rollup findings 73zom-mat56, whose behavioral tests were deleted at 19313eed^ (specifically
 from tests/test_run_packet_gates.py).
 """
 

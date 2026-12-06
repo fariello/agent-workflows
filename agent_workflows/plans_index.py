@@ -4,7 +4,7 @@
 non-INDEX drift classes (missing/invalid ``Id``, name-vs-metadata mismatch on a clustered name,
 dangling plan citation) and is reached through ``aw check plans --all`` and the
 ``aw index plans --check`` alias. No INDEX file is written: the SQLite metadata cache replaced the
-generated ``INDEX.{json,md}`` views (spec 4sd62s 4.5).
+generated ``INDEX.{json,md}`` views (spec 45xew-rij49 4.5).
 
 Consumes the shared core (Order 01: id6, Drift shape, dangling detector) and the required plan
 ``Id`` (Order 02). The scan is RECURSIVE so plans that Order 05 moves into
@@ -288,7 +288,7 @@ def plan_files(
     This is THE canonical definition of which files are plans.
     Recursion (`rglob`) and the ignored-path filter are COUPLED: a recursive walk without
     the ignored-path filter returns box-local `untracked/` plans that are never committed.
-    (See backlog item `mlcbk9` and `specs._spec_files` docstring recording the same lesson.)
+    (See backlog item `35cad-bez38` and `specs._spec_files` docstring recording the same lesson.)
 
     Skips `_EXCLUDE_NAMES` (`README.md`) and any path
     matching `_core.is_ignored_path(p, plans_dir, ignored_dirs)`.
@@ -408,7 +408,7 @@ def check_drift(repo_root: Path, plans_dir: Path) -> List[_core.Drift]:
     # clustered only when the regex matches AND the second segment is not a bare 4-digit HHMM.
     for e in entries:
         base = Path(e.path).name
-        # The clustered grammar is parsed by the single naming authority (IPD o6b8l3).
+        # The clustered grammar is parsed by the single naming authority (IPD 48foh-kop83).
         m = _naming.parse_clustered(base)
         if not m or re.fullmatch(r"\d{4}", m.group("set")):
             continue  # not clustered (or an old-style HHMM name)
@@ -429,17 +429,17 @@ def check_drift(repo_root: Path, plans_dir: Path) -> List[_core.Drift]:
                 )
             )
     # Drift class (d): dangling plan citation via the shared-core detector, using the ONE unified
-    # id6-handle matcher (IPD 3cmnfc E-04): the PLAN-<id6> handle recognized uniformly with the
+    # id6-handle matcher (IPD 68fuf-sop72 E-04): the PLAN-<id6> handle recognized uniformly with the
     # research RSCH-<id6> handle. The dead-bare-filename flag (OQ-01 option B) is delivered as a
     # tested library primitive (artifact_refs.dead_filename_citations) but is NOT wired as an
     # always-on drift rule here: on real prose it flags legitimate historical/example filenames
     # (false positives), which would violate the Set's "no new aw check findings" criterion and
     # OQ-01's own low-false-positive mandate; enabling it awaits a durable "known real names"
-    # source (run decision 05-3cmnfc-D3). setid citations are NOT checked (option C deferred).
+    # source (run decision 05-68fuf-sop72-D3). setid citations are NOT checked (option C deferred).
     # The severity is stamped here (`check_engine.enrich_drift`) because
     # `check_engine.check_content` forwards these findings without enriching them, and an
     # un-enriched `severity=""` fails `artifact_core.drift_exit_code`. The INDEX-file drift class
-    # was deleted by spec `4sd62s` 4.5 (plan `w819as`): the SQLite metadata cache replaced the
+    # was deleted by spec `45xew-rij49` 4.5 (plan `40bic-mav34`): the SQLite metadata cache replaced the
     # INDEX files, so an absent or out-of-date INDEX file is not drift.
     from agent_workflows import artifact_refs as _refs
     from agent_workflows import check_engine as _ce

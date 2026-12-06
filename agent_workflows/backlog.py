@@ -1,4 +1,4 @@
-"""Attention-visible backlog tier (spec 20260813-ngidsa-01; IPD backlogtier-01/crv40v).
+"""Attention-visible backlog tier (spec 20260813-85bef-zey38-01; IPD backlogtier-01/91kuv-jos62).
 
 A lightweight, tracked `records`-class sub-tree of backlog items so COMMITTED work surfaces in
 `aw attention` (which feeds `/whatnext`) while uncommitted "maybes" stay quiet. Closes the
@@ -16,7 +16,7 @@ Layout (dual-path like plans: `.agents/backlog/` pre-migration, `.aw/records/bac
 One item is one file with `- Field:` BULLET metadata (consistent with specs/plans, and so the
 existing attention `Gate-Kind`/`Gate-Ref` grammar is reused verbatim), then a prose body.
 
-The work-nature field is `- Work-Kind:` (wkindname Order 01 / 9trlc3). It was formerly spelled
+The work-nature field is `- Work-Kind:` (wkindname Order 01 / 76ben-hen46). It was formerly spelled
 `- Kind:`, which collided with four unrelated uses of that token (an IPD's structural kind, a research
 document type, a comms message kind, and this module's own `- Gate-Kind:`). The legacy spelling is
 still ACCEPTED on read via a deliberately retained dual-read window; only the canonical spelling is
@@ -44,14 +44,14 @@ file between the disposition dirs) and appends history; `check` validates the tr
 the shared `Drift`/`--agent`/exit convention. Stdlib only; reuses `artifact_core` + `attention_contract`.
 
 Both CLASSIFICATION fields (`- Priority:` and `- Work-Kind:`) are settable on an EXISTING item via
-`aw backlog set --priority` / `--work-kind` (bklgkind b5sfwm), on both spellings of that verb, and the
+`aw backlog set --priority` / `--work-kind` (bklgkind 90var-rek28), on both spellings of that verb, and the
 write PERSISTS ON A NO-OP TRANSITION so a pure reclassification needs no status change. NEITHER FLAG
 ACCEPTS THE `-` CLEARING SENTINEL, and the omission is deliberate rather than an oversight (OQ-02,
 ruled 2026-09-10): both fields are REQUIRED here, so clearing one would leave an item `validate_item`
 reports as `backlog.priority-invalid`/`backlog.kind-invalid` and `aw check backlog` exits nonzero on.
 A required field may be RETARGETED, never emptied. The sibling `aw ipd set`/`aw specs set` flags do
 still accept `-` because the field is optional on those record types today; that spelling is a known
-loose end for `planprio` child `lkexaw`, which owns making both fields required on plans too, and is
+loose end for `planprio` child `17mox-xoc89`, which owns making both fields required on plans too, and is
 not a precedent to copy back here.
 """
 
@@ -75,7 +75,7 @@ from agent_workflows._cli_vocab import (
 )
 
 BACKLOG_ROOTS = (".agents/backlog", ".aw/records/backlog")
-# bklgrad Order 01 (v58bvy) E-01: `graduated` sits between `open` and `done` and means the item's
+# bklgrad Order 01 (34fux-siv85) E-01: `graduated` sits between `open` and `done` and means the item's
 # DESIGN work was handed off to artifacts (a plan/spec carrying `From-Backlog`) while its code is NOT
 # yet written. Without it the lifecycle is effectively binary and an item whose spec + plans exist
 # still reads `open` (indistinguishable from untouched work), with `done` the only alternative - a
@@ -84,7 +84,7 @@ BACKLOG_ROOTS = (".agents/backlog", ".aw/records/backlog")
 # in the outstanding release-blocker set, and closing to `done` still requires the HANDOFF / SATISFIED
 # / DE-GATED legitimacy fixes in `check_engine.evaluate_blocking_close`.
 
-# gatekinds kxawm4: the work-kinds whose items AUTOMATICALLY carry a release gate are configured
+# gatekinds 43sig-guc84: the work-kinds whose items AUTOMATICALLY carry a release gate are configured
 # per repository via `release_gate_work_kinds` in `.aw/config/project.json` (reading
 # `config.release_gate_work_kinds`). `GATE_DEFAULT_KINDS` is retained as a deprecated alias of
 # `config.RELEASE_GATE_WORK_KINDS_DEFAULT` (`bug` alone) so external callers do not break.
@@ -138,8 +138,8 @@ class CandidateDuplicate:
         self.reason = reason or ""
 
 
-#: Near-duplicate advisory detection limits and coverage (IPD fwgq2u / OQ-01 / E-02).
-#: Follows aw graduation's advisory-not-refusal precedent (graduate jxxec8) of stating its own
+#: Near-duplicate advisory detection limits and coverage (IPD 41gih-mug81 / OQ-01 / E-02).
+#: Follows aw graduation's advisory-not-refusal precedent (graduate 99sur-pad41) of stating its own
 #: detection limits in output so silence is never misread as proof of uniqueness.
 BACKLOG_DUPLICATE_GUARD_LIMITS: Tuple[Tuple[str, str, str], ...] = (
     (
@@ -371,7 +371,7 @@ def _resolve_item_roots(
 
     Resolves ``records_root`` from ``path`` itself whenever ``path`` sits under
     ``<records_root>/backlog/<status>/<file>`` (covering ``.aw/records/``, ``.agents/``,
-    companion, and home backends under spec 4sd62s AC-18), falling back to
+    companion, and home backends under spec 45xew-rij49 AC-18), falling back to
     ``_resolve_backlog_root(repo_root).parent`` when ``repo_root`` is supplied and
     resolving the owning repository via ``project_context.record_owner_root`` when
     ``repo_root`` is omitted.
@@ -456,7 +456,7 @@ def read_item_state(
     When ``text`` declares a valid mirror id6 and ``<records_root>/meta/<id6>.jsonl`` exists,
     reads ``artifact_meta.read`` and ``artifact_meta.history`` inside
     ``artifact_meta.ephemeral_if_uninitialized()``. ``MetadataSchemaError`` propagates
-    untouched (spec 4sd62s AC-11). A corrupt or invalid companion log returns
+    untouched (spec 45xew-rij49 AC-11). A corrupt or invalid companion log returns
     ``(None, False, <error detail>)`` so validators fail closed cleanly.
 
     When no companion log exists on disk, falls back to
@@ -538,7 +538,7 @@ def drift_location(path: Path) -> str:
 
 
 def prose_dash_advisories(path: Path, text: str) -> List[core.Drift]:
-    """Emit one backlog.prose-dash info advisory per em or en dash in authored prose (spec ecmw83 R-07)."""
+    """Emit one backlog.prose-dash info advisory per em or en dash in authored prose (spec 26suj-qic41 R-07)."""
     from agent_workflows import prose_dash
 
     dashes = prose_dash.find_prose_dashes(text)
@@ -550,7 +550,7 @@ def prose_dash_advisories(path: Path, text: str) -> List[core.Drift]:
             core.Drift(
                 loc,
                 "backlog.prose-dash",
-                f"line {line}, col {col}: prose contains {ch_name} (spec ecmw83 R-07)",
+                f"line {line}, col {col}: prose contains {ch_name} (spec 26suj-qic41 R-07)",
                 severity="info",
             )
         )
@@ -677,7 +677,7 @@ def _validate_backlog_fields(
             )
         )
 
-    # Release exemption validation (IPD ghna7l E-02).
+    # Release exemption validation (IPD 76war-xos50 E-02).
     has_exempt_kind = item.release_exempt_kind is not None
     has_exempt_ref = item.release_exempt_ref is not None
     if has_exempt_kind != has_exempt_ref:
@@ -714,7 +714,7 @@ def _validate_backlog_fields(
                 )
             )
 
-    # gateatrest f7igdu E-02: validate close_evidence shape fail-closed.
+    # gateatrest 18goy-qaq98 E-02: validate close_evidence shape fail-closed.
     if item.close_evidence is not None and not A.is_safe_descriptive(
         item.close_evidence
     ):
@@ -910,7 +910,7 @@ def _iter_items(repo_root: Path) -> List[Path]:
 def existing_backlog_ids(repo_root: Path) -> set:
     """The set of `- Id:` id6 values across all backlog items (any status dir, either layout).
 
-    Used by the `check.from-backlog-dangling` scan (bklggrad Order ku93tn) to confirm a plan's
+    Used by the `check.from-backlog-dangling` scan (bklggrad Order 70jiq-dep36) to confirm a plan's
     `From-Backlog` value resolves to a real backlog item."""
     from agent_workflows import artifact_meta as _meta
 
@@ -937,7 +937,7 @@ def blocks_release_of_item(repo_root: Path, item_id6: Optional[str]) -> Optional
     """Return the `- Blocks-Release:` value of the backlog item with id6 `item_id6`, or None when the
     item does not exist or carries no gate.
 
-    nobugship di08i9 E-03: the lookup the graduation inheritance needs, so a setter can carry an
+    nobugship 46qeb-guw92 E-03: the lookup the graduation inheritance needs, so a setter can carry an
     item's gate onto the plan or spec that graduated from it. Kept HERE, beside `existing_backlog_ids`
     and `_iter_items`, because the backlog module already owns reading a backlog item's metadata; a
     setter reaching into the backlog tree with its own regex would be a second reader of the same
@@ -963,7 +963,7 @@ def blocks_release_of_item(repo_root: Path, item_id6: Optional[str]) -> Optional
 def find_item(repo_root: Path, item_id6: Optional[str]) -> Optional[BacklogItem]:
     """Return the parsed backlog item whose `- Id:` is `item_id6`, or None when there is none.
 
-    planprio lkexaw: `aw ipd scaffold --from-backlog` reads the item's Priority, Work-Kind and
+    planprio 17mox-xoc89: `aw ipd scaffold --from-backlog` reads the item's Priority, Work-Kind and
     Blocks-Release through this, so the backlog module stays the one reader of a backlog item's
     metadata (the same reason `blocks_release_of_item` lives here)."""
 
@@ -995,7 +995,7 @@ def decide_gate_default(
 ) -> Tuple[Optional[str], Optional[str]]:
     """Decide whether an item should have `- Blocks-Release:` DEFAULTED, and say why either way.
 
-    nobugship di08i9 E-01/E-02 / relexempt ghna7l E-04. Returns `(value_to_apply, notice)`: `value_to_apply` is the gate to
+    nobugship 46qeb-guw92 E-01/E-02 / relexempt 76war-xos50 E-04. Returns `(value_to_apply, notice)`: `value_to_apply` is the gate to
     write (today always `next`) or None to write nothing, and `notice` is the human/agent-facing
     explanation, or None when no defaulting decision arose at all (so a non-bug item stays silent).
 
@@ -1015,7 +1015,7 @@ def decide_gate_default(
        NO `.aw/records/releases/` directory, so "no planned release" is the NORMAL state of an adopter
        repo. Refusing made `aw backlog new --work-kind bug` fail outright there and broke 10 existing
        tests whose fixtures create no release record. This follows the maintainer's 2026-09-10 ruling
-       on `y4adch` OQ-01: a bad/absent REPOSITORY state falls back and warns (blast radius is every
+       on `16yut-dam79` OQ-01: a bad/absent REPOSITORY state falls back and warns (blast radius is every
        caller), while a bad PER-INVOCATION value refuses (blast radius is the one caller who typed
        it). So the resolution check is a PREDICATE here, and the explicit-value refusal in `run_new`
        is untouched.
@@ -1027,7 +1027,7 @@ def decide_gate_default(
        obligation nobody has taken on.
     4. AN EXPLICIT VALUE ALWAYS WINS, INCLUDING `-`. A default is not a prohibition; an author may
        legitimately file an ungated bug, and an existing gate is never overwritten.
-    5. A VALID RELEASE EXEMPTION SUPPRESSES THE DEFAULT (IPD ghna7l E-04). When an item carries or is
+    5. A VALID RELEASE EXEMPTION SUPPRESSES THE DEFAULT (IPD 76war-xos50 E-04). When an item carries or is
        being given a valid typed release exemption, no gate is defaulted, avoiding contradictory gate
        generation.
     """
@@ -1092,7 +1092,7 @@ def _refuse_unsafe_descriptive(
 ) -> Optional[str]:
     """Judge one descriptive value against Section 8.8 output-safety.
 
-    Delegates to attention_contract.refuse_unsafe_descriptive (IPD 685iq8).
+    Delegates to attention_contract.refuse_unsafe_descriptive (IPD 16san-yuc91).
     Preserves module-private name for existing call sites and shipped tests.
     All backlog call sites pass nonempty verbs ('aw backlog new', 'aw backlog set',
     'aw backlog note'), so behavior is byte-identical to the prior local helper.
@@ -1101,7 +1101,7 @@ def _refuse_unsafe_descriptive(
 
 
 # --------------------------------------------------------------------------------------
-# Release exemption validation (IPD ghna7l E-04)
+# Release exemption validation (IPD 76war-xos50 E-04)
 # --------------------------------------------------------------------------------------
 
 
@@ -1176,7 +1176,7 @@ def run_new(args) -> int:
     # alias, so no existing script, habit, or agent instruction breaks. The preferred spelling wins
     # when both are supplied. Both parse into distinct dests so "was it passed?" stays answerable.
     #
-    # planprio lkexaw (maintainer ruling 2026-09-24): Priority and Work-Kind are DECIDED WHERE THE
+    # planprio 17mox-xoc89 (maintainer ruling 2026-09-24): Priority and Work-Kind are DECIDED WHERE THE
     # WORK IS FIRST RECORDED, which for backlog-originated work is here. There is deliberately NO
     # default any more: the old silent `medium`/`chore` fallback wrote a value nobody chose, and a
     # plan graduating from the item then inherited that unchosen value as if it were a decision.
@@ -1261,7 +1261,7 @@ def run_new(args) -> int:
             )
         item.blocks_release = br
 
-    # nobugship di08i9 E-01: DEFAULT THE RELEASE GATE ON A BUG, through the ONE shared predicate so
+    # nobugship 46qeb-guw92 E-01: DEFAULT THE RELEASE GATE ON A BUG, through the ONE shared predicate so
     # creation and reclassification (E-02) cannot diverge. See `decide_gate_default` for the three
     # measured conditions (fall back rather than refuse, skip `done`/`parked`, keep the `-` escape).
     gate_default, gate_default_notice = decide_gate_default(
@@ -1402,8 +1402,8 @@ def run_new(args) -> int:
     item.id = allocated_id
     item.set, dest, rendered = created
 
-    # IPD fwgq2u E-02 / OQ-01: near-duplicate advisory guard. Reuses the existing_items_data walk
-    # performed above rather than doing a second corpus pass (which would be 59t9x5 double-read in
+    # IPD 41gih-mug81 E-02 / OQ-01: near-duplicate advisory guard. Reuses the existing_items_data walk
+    # performed above rather than doing a second corpus pass (which would be 91vav-nak67 double-read in
     # miniature). Advisory-only: never refuses.
     candidates = find_duplicate_candidates_in_items(
         existing_items_data,
@@ -1411,9 +1411,9 @@ def run_new(args) -> int:
         body=body,
     )
 
-    # nobugship di08i9 E-01 / OQ-01: ANNOUNCE THE DEFAULT ON BOTH OUTPUT SURFACES. A field the tool
+    # nobugship 46qeb-guw92 E-01 / OQ-01: ANNOUNCE THE DEFAULT ON BOTH OUTPUT SURFACES. A field the tool
     # wrote but the author did not type is exactly the hidden behavior that makes a later reader
-    # distrust the record, and the maintainer's 2026-09-10 ruling on `y4adch` OQ-01 requires a VISIBLE
+    # distrust the record, and the maintainer's 2026-09-10 ruling on `16yut-dam79` OQ-01 requires a VISIBLE
     # notice naming the field, the value applied, and why. The human `sys.stdout.write` alone does not
     # satisfy that here: the `--agent`/`--json` branches below RETURN before it, and a runner is the
     # most likely caller of this verb.
@@ -1539,8 +1539,8 @@ def run_new(args) -> int:
         sys.stdout.write(f"--- would write {dest} ---\n{rendered}")
         return 0
 
-    # Spec `4sd62s` C6: history is durably written by `artifact_meta.create`; the advisory sidecar
-    # append that used to follow it is retired (5.2 step 2, plan `g45vyv`).
+    # Spec `45xew-rij49` C6: history is durably written by `artifact_meta.create`; the advisory sidecar
+    # append that used to follow it is retired (5.2 step 2, plan `37fac-dib97`).
     if ctx.is_agent or ctx.is_json:
         res = CommandResult(
             command="backlog new",
@@ -1566,7 +1566,7 @@ def run_set(args, term=None) -> int:
     """Transition a backlog item's status (+ typed gates) and append history.
 
     Thin adapter delegating to status_set.run_set_command with scoped_type="backlog"
-    (Set setdisp Order 05, IPD vhiqo6; governed by spec wy9aru Section 4.1).
+    (Set setdisp Order 05, IPD 92viv-cov53; governed by spec 24mob-sas93 Section 4.1).
     """
     from agent_workflows import status_set as _status_set
 
@@ -1639,7 +1639,7 @@ def run_set(args, term=None) -> int:
 def run_note(args) -> int:
     """`aw backlog note <selector> --message ...`: append a history record, changing NO status.
 
-    plan `vhbvwz` E-05. The backlog verb set was `new`, `set`, `check` only, so ANNOTATING an item
+    plan `36hub-bih34` E-05. The backlog verb set was `new`, `set`, `check` only, so ANNOTATING an item
     required a status-setting call - which is how BOTH defects this plan fixes were hit in the first
     place (a same-status `aw backlog set` used to discard the message outright, and it slimmed the
     item's history while doing it). `aw specs note` already existed and is the precedent copied here:
@@ -1743,8 +1743,8 @@ def _prior_history_records(text: str) -> List[str]:
     its ``[0]`` is the newest record line read by production checks). The canonical bounding rule
     now lives in :func:`artifact_meta.history_records`.
 
-    THE BUG THIS SHAPE PREVENTS, measured on a real legacy item (`tk1gqo`) while implementing
-    `vhbvwz` E-08. An earlier version scanned the whole post-heading region for the history record grammar
+    THE BUG THIS SHAPE PREVENTS, measured on a real legacy item (`44xuc-tos33`) while implementing
+    `36hub-bih34` E-08. An earlier version scanned the whole post-heading region for the history record grammar
     against `line.strip()`, so five INDENTED, PROSE-QUOTED example lines deep inside that item's body
     (it is a bug report whose text quotes history lines verbatim) matched as records and were
     re-emitted into the history block: 11 records became 17, and quoted examples were promoted into
@@ -1846,7 +1846,7 @@ def run_check(args) -> int:
                     seen_ids[pid] = loc
 
     ctx = select_output(args)
-    # rolswj/akhwp7: ONE count expression read by the human AND machine branches.
+    # 70poz-fay53/80cuy-qiv10: ONE count expression read by the human AND machine branches.
     exit_code = core.drift_exit_code(drift)
     status = "clean" if exit_code == 0 else "findings"
     summary = (

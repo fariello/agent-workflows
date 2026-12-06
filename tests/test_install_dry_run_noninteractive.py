@@ -1,4 +1,4 @@
-"""Behavioral regression tests for dry-run and non-interactive invariants in aw install (IPD rznd0q)."""
+"""Behavioral regression tests for dry-run and non-interactive invariants in aw install (IPD 57yuy-yub77)."""
 
 from __future__ import annotations
 
@@ -159,7 +159,7 @@ def _run_cli_in_process(argv: list[str]) -> tuple[int, str, str]:
 def test_legacy_install_dry_run_no_interactive_exact_repro(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Exact 3z57rk reproduction: --dry-run --no-interactive on legacy 1.2.1 repo with TTY stdin."""
+    """Exact 52jiw-daj72 reproduction: --dry-run --no-interactive on legacy 1.2.1 repo with TTY stdin."""
     _isolate_env(monkeypatch, tmp_path, clear_ci=True)
     repo = _make_legacy_121_repo(tmp_path)
     agents_before = _snapshot_tree(repo / ".agents")
@@ -301,7 +301,7 @@ def test_legacy_install_dry_run_keep_legacy_dirty_tty_short_circuits_diagnostics
 def test_collect_policy_interactive_interactivity_and_dry_run_matrix(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Direct collect_policy_interactive matrix for overrides, env vars, dry_run, gftvh6, and first-install."""
+    """Direct collect_policy_interactive matrix for overrides, env vars, dry_run, 71poz-kov41, and first-install."""
     _isolate_env(monkeypatch, tmp_path, clear_ci=True)
     modern_repo = _make_modern_aw_repo(tmp_path, "matrix-modern")
     fresh_repo = init_repo(tmp_path / "matrix-fresh")

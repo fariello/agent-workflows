@@ -15,7 +15,7 @@ It is pure and stdlib-only (zero runtime dependencies, D46), Python 3.9 compatib
 side effects beyond the explicit filesystem helpers (`atomic_write`, `git_mv`) that a caller
 invokes deliberately. Area-SPECIFIC things (filename grammar, kind/model vocab, frontmatter schema,
 the concrete manifest entry/render) stay in each area's module; only the area-agnostic shape lives
-here (research-org DECISIONS D123; plans-adopter spec 20260808-w5hwa2-01 Section 4.1).
+here (research-org DECISIONS D123; plans-adopter spec 20260808-94sey-nek58-01 Section 4.1).
 """
 
 from __future__ import annotations
@@ -51,13 +51,13 @@ if TYPE_CHECKING:
     from agent_workflows.result_types import CommandResult
 
 # --------------------------------------------------------------------------------------
-# Identity: the stable, greppable artifact IDs (`id10` and legacy `id6`; spec 2aqq1c R1)
+# Identity: the stable, greppable artifact IDs (`id10` and legacy `id6`; spec 76yeh-wib20 R1)
 # --------------------------------------------------------------------------------------
 
 ID6_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz"  # base36 lowercase
 ID6_LENGTH = 6
 
-# Alphabets for uniform MNCuVCu-CuVCuMN (`id10`) generation (spec 2aqq1c R1, R3.1).
+# Alphabets for uniform MNCuVCu-CuVCuMN (`id10`) generation (spec 76yeh-wib20 R1, R3.1).
 ID10_LEADING_DIGITS = "123456789"
 ID10_DIGITS = "0123456789"
 ID10_CONSONANTS = "bcdfghjkmnpqrstvwxyz"
@@ -220,7 +220,7 @@ def generate_id10(
     DELIBERATELY PURE. Draws uniformly from ``ID10_LEADING_DIGITS``, ``ID10_DIGITS``,
     ``ID10_CONSONANTS``, and ``ID10_VOWELS`` via ``_rng`` (defaulting to ``secrets.choice``),
     raising ``ValueError`` when ``max_attempts < 1`` and :class:`ArtifactIdAllocationError` when
-    ``max_attempts`` is exhausted (spec ``2aqq1c`` R3.1, R3.4).
+    ``max_attempts`` is exhausted (spec ``76yeh-wib20`` R3.1, R3.4).
     """
 
     if isinstance(max_attempts, bool) or max_attempts < 1:
@@ -245,7 +245,7 @@ def generate_id10(
 def global_id6s(repo_root) -> set:
     """Every id6 in use ANYWHERE in the repository's records: THE collision set for minting.
 
-    WHY THIS EXISTS (IPD ``sk7ggr`` E-01). id6 identity is repository-WIDE, but minting was
+    WHY THIS EXISTS (IPD ``33tem-rom28`` E-01). id6 identity is repository-WIDE, but minting was
     per-TREE at all eleven call sites: ``backlog`` checked backlog ids, ``specs`` spec ids, and so
     on, so a fresh backlog id6 could equal an existing spec's and nothing would notice until after
     the file was written. This helper is the one set that makes that impossible, and every mint site
@@ -255,13 +255,13 @@ def global_id6s(repo_root) -> set:
     or a done item's id6 is permanently cited across the repository (``Item-Dependencies``,
     ``From-Backlog``, ``From-Spec``, review filenames, prose), so re-minting it is a real collision
     even though the original is no longer live. The measured motivating case is exactly this shape:
-    ``uyeko5`` is held by a plan in ``executed/``.
+    ``59reh-rip26`` is held by a plan in ``executed/``.
 
     THE RETURNED SET IS A CONSERVATIVE SUPERSET, NOT AN EXACT CENSUS, AND THAT ASYMMETRY IS THE
-    POINT (IPD ``sk7ggr`` E-07). It is built from readers that are UNBOUNDED, i.e. they match a
+    POINT (IPD ``33tem-rom28`` E-07). It is built from readers that are UNBOUNDED, i.e. they match a
     ``- Id:``/``id:`` line ANYWHERE in a document including inside a fenced code block, so a research
     report QUOTING another artifact's metadata block contributes that quoted id6 here. Measured: the
-    set holds ``uyeko5`` partly because two research documents quote it as an example.
+    set holds ``59reh-rip26`` partly because two research documents quote it as an example.
 
     * For MINTING that over-collection is HARMLESS and even conservative: refusing to mint one
       already-quoted candidate costs one draw out of 36**6, and the result is still guaranteed not to
@@ -269,15 +269,15 @@ def global_id6s(repo_root) -> set:
     * For CHECKING it is WRONG, because treating a quotation as a declaration manufactures a
       collision finding for a document whose real identity is its own. That is a live defect and it
       is NOT fixed here; bounding the identity readers to the front-matter region is owned by IPD
-      ``76w6mq`` (from backlog ``cqytxf``).
+      ``66vip-yit47`` (from backlog ``71hig-qib87``).
 
     THE SPECIFIC UNBOUNDED READER BEHIND THIS SET IS ``artifact_adopt.scan_body_identities`` /
-    ``_BULLET_ID_RE``, and it is deliberately left unbounded by plan ``xvon5j`` because minting
+    ``_BULLET_ID_RE``, and it is deliberately left unbounded by plan ``80zic-med94`` because minting
     requires a conservative superset: refusing to mint an id6 that some document merely quotes costs
     one draw out of 36**6, while narrowing the collision set risks minting a genuine duplicate.
     The unbounded readers behind checking, status resolution, and dependency indexing were bounded
-    to the metadata region by ``76w6mq`` and ``xvon5j``. ``tests/test_id6_global_mint.py`` (restored in
-    backlog ``s8eaay``, plan ``ztx39t``) asserts the superset behavior so this cannot be mistaken for
+    to the metadata region by ``66vip-yit47`` and ``80zic-med94``. ``tests/test_id6_global_mint.py`` (restored in
+    backlog ``46mek-puj71``, plan ``27bez-jux23``) asserts the superset behavior so this cannot be mistaken for
     an exact census.
 
     So do NOT "optimize" this onto a checker's reader, do not describe it to a user as "the id6s in
@@ -313,7 +313,7 @@ def repo_root_of(path) -> Path:
     Exists so a caller holding only a TREE root (``research_cmd`` is handed a ``research_root``, not a
     repo root) can still reach the repository-wide mint set. Same marker set and shape as
     ``status_set._repo_root_of`` / ``specs._repo_root_of``.
-    Routes through project_context.record_owner_root first to map records under AW_HOME to their owning repository (backlog 4uw2a6).
+    Routes through project_context.record_owner_root first to map records under AW_HOME to their owning repository (backlog 84xug-zov18).
     """
 
     p = Path(path).resolve()
@@ -340,7 +340,7 @@ def mint_id6(
 ) -> str:
     """Mint a fresh id6 collision-checked against the REPOSITORY-WIDE set (plus ``existing``).
 
-    This is the seam every mint call site uses (IPD ``sk7ggr`` E-01). ``existing`` is the caller's
+    This is the seam every mint call site uses (IPD ``33tem-rom28`` E-01). ``existing`` is the caller's
     own per-tree set, UNIONED rather than replaced, for two reasons: a caller may hold ids that are
     not on disk yet (``research_cmd`` mints a whole Set in one pass and adds each id6 as it goes),
     and if the repository-wide scan degrades to empty the mint is still no worse than the per-tree
@@ -356,7 +356,7 @@ def mint_id6(
 
 
 # --------------------------------------------------------------------------------------
-# Cross-worktree lock-guarded artifact ID allocation (spec 2aqq1c R3, R4.2; IPD ffuujj)
+# Cross-worktree lock-guarded artifact ID allocation (spec 76yeh-wib20 R3, R4.2; IPD 77wuy-hek50)
 # --------------------------------------------------------------------------------------
 
 
@@ -695,14 +695,14 @@ def shard_for_date(yyyymmdd: str) -> str:
 
 
 # --------------------------------------------------------------------------------------
-# Workflow history UTC date helper (spec 4sd62s Section 4.2b; IPD 5ivkdh E-01)
+# Workflow history UTC date helper (spec 45xew-rij49 Section 4.2b; IPD 34sip-fob64 E-01)
 # --------------------------------------------------------------------------------------
 
 
 def utc_history_date() -> str:
     """Return the current date in UTC as ``YYYY-MM-DD`` for artifact workflow history records.
 
-    Authority: Spec ``4sd62s`` Section 4.2b ("One clock for each stored value") requires all history
+    Authority: Spec ``45xew-rij49`` Section 4.2b ("One clock for each stored value") requires all history
     writers to record UTC dates; local time is a render-time concern only.
 
     DO NOT CALL THIS FOR FILENAME DATES. Artifact filename date prefixes (e.g. ``YYYYMMDD-...``)
@@ -713,7 +713,7 @@ def utc_history_date() -> str:
 
 
 # --------------------------------------------------------------------------------------
-# Technical writing standard pointer (spec ecmw83 R-06; IPD yz4jdm E-01)
+# Technical writing standard pointer (spec 26suj-qic41 R-06; IPD 15xad-qos36 E-01)
 # --------------------------------------------------------------------------------------
 
 
@@ -728,7 +728,7 @@ def writing_standard_pointer(noun: str) -> str:
 
 
 # --------------------------------------------------------------------------------------
-# The ONE lifecycle-commit subject grammar (IPD `zexed1` E-02)
+# The ONE lifecycle-commit subject grammar (IPD `15gog-puf24` E-02)
 # --------------------------------------------------------------------------------------
 #
 # WHO ELSE READS THIS, and why it must be one definition rather than four literals.
@@ -1012,7 +1012,7 @@ def git_mv(repo_root: Path, src_rel: str, dst_rel: str) -> None:
 
 
 # --------------------------------------------------------------------------------------
-# Repository-relative POSIX path rendering (IPD amt9fs)
+# Repository-relative POSIX path rendering (IPD 44sub-qek13)
 # --------------------------------------------------------------------------------------
 
 RECORDS_SEGMENTS = (".aw/records/", ".agents/")
@@ -1199,7 +1199,7 @@ def repo_relative_posix(
 
 # The pinned tracked-text scan roots, relative POSIX to the repo root. This is the single
 # enumeration shared by the reference tools and the dangling detector across areas.
-# `TODO.md` is DELIBERATELY ABSENT (durablecapture-03, `diof9n`). It used to be listed, but no
+# `TODO.md` is DELIBERATELY ABSENT (durablecapture-03, `54nir-rav74`). It used to be listed, but no
 # `TreePolicy` root covers a repository-root file, so `attention._classify_tree("TODO.md")` returned
 # None and `attention.scan` dropped it with NO drift violation (the unclassified branch fires only
 # under `.agents/`). That made it read-but-ignored: work written there vanished silently. The
@@ -1217,7 +1217,7 @@ SCAN_ROOTS = (
     ".agents/docs",
     ".agents/backlog",
     ".aw/records/plans",
-    # Docs types flattened out of docs/ in Order 07 (spec 20260817-3nao8m-01); scan them directly.
+    # Docs types flattened out of docs/ in Order 07 (spec 20260817-35goj-giy58-01); scan them directly.
     ".aw/records/specs",
     ".aw/records/research",
     ".aw/records/walkthroughs",
@@ -1225,7 +1225,7 @@ SCAN_ROOTS = (
     ".aw/records/prompt-library",
     ".aw/records/backlog",
     # Releases (ship-gate anchors). `releases` is a TRACKED tree in `attention_contract.TREE_POLICY`
-    # and carries a full status map, but it matched NO scan root until durablecapture-02 (`m867ox`),
+    # and carries a full status map, but it matched NO scan root until durablecapture-02 (`23nez-zab52`),
     # so every release record was invisible to `aw attention` while the view still reported
     # `valid: true` (an unclassified file is only flagged as drift under `.agents/`). BOTH path
     # generations are listed, as for plans/backlog, but they are NOT interchangeable:
@@ -1234,7 +1234,7 @@ SCAN_ROOTS = (
     # for pre-migration repositories, and on its own it fixes NOTHING here.
     ".agents/releases",
     ".aw/records/releases",
-    # Prompts (staging tree; plan `dx0u4s`). Tracked in attention_contract.TREE_POLICY with both
+    # Prompts (staging tree; plan `68cub-siw37`). Tracked in attention_contract.TREE_POLICY with both
     # path generations for modern .aw/records/prompts and legacy .agents/prompts.
     ".agents/prompts",
     ".aw/records/prompts",
@@ -1612,7 +1612,7 @@ def find_dangling_citations_counted(
     ``cite_matcher`` (a function ``str -> [id6, ...]`` that extracts only real citations, not bare
     words). ``exclude_root`` (optional) skips files under an area's own tree (e.g. do not scan
     research files for their own ids as citations). ``files_examined`` counts each scanned file
-    that was not skipped by ``exclude_root`` and was successfully read (rolswj/akhwp7). Pure and
+    that was not skipped by ``exclude_root`` and was successfully read (70poz-fay53/80cuy-qiv10). Pure and
     deterministic.
     """
 
@@ -1671,7 +1671,7 @@ class Drift(NamedTuple):
     every existing producer constructs ``Drift(location, rule, detail)`` positionally and every
     existing consumer reads those three attributes, so they are UNCHANGED.
 
-    The trailing fields (agentadhere Phase 1, IPD uisjns) enrich a finding with the versioned
+    The trailing fields (agentadhere Phase 1, IPD 80raw-xed61) enrich a finding with the versioned
     policy-schema metadata WITHOUT breaking any existing caller: they are all OPTIONAL with
     defaults, so a 3-argument ``Drift(loc, rule, detail)`` still works and the tuple's first three
     positions are identical. They are populated by ``check_engine.enrich_drift`` from the rule
@@ -1699,7 +1699,7 @@ def drift_exit_code(drift: List[Drift]) -> int:
     """The standard ``--check`` exit convention: 0 clean, 1 drift present. (2 = could-not-run is
     the caller's to return on an invocation/parse failure.)
 
-    agentadhere Phase 1 (IPD uisjns): an ``info``-severity finding is ADVISORY (a detect-and-nudge,
+    agentadhere Phase 1 (IPD 80raw-xed61): an ``info``-severity finding is ADVISORY (a detect-and-nudge,
     e.g. ``check.ipd-draft-ready-to-review``) and does NOT fail the gate; only error/warning-class
     findings drive the nonzero exit. A legacy 3-field ``Drift`` carries an empty ``severity`` and is
     therefore still treated as failing, so existing callers are unchanged.

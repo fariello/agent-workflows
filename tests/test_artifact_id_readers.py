@@ -1,6 +1,6 @@
 """Behavioral core tests for dual-format artifact ID grammar, normalizer, and core readers.
 
-Covers spec ``2aqq1c`` R1, R4.1, R4.3, R4.4, R5.1-R5.3, and AC-1, AC-2, AC-3 across:
+Covers spec ``76yeh-wib20`` R1, R4.1, R4.3, R4.4, R5.1-R5.3, and AC-1, AC-2, AC-3 across:
 - ``agent_workflows.artifact_core`` (validators, pattern constants, normalizer, free-text extractor,
   repository-wide inventory alias),
 - ``agent_workflows.artifact_naming`` (clustered, uniform, core, prefix, no-slug, attributed parsers
@@ -312,12 +312,12 @@ class TestArtifactNamingDualFormat:
 
     def test_legacy_filenames_parse_without_regression(self) -> None:
         m_leg = artifact_naming.parse_clustered(
-            "20261109-metastore-105-k4c3jb-legacy-slug.ipd.md"
+            "20261109-metastore-105-93day-tot39-legacy-slug.ipd.md"
         )
         assert m_leg is not None
         assert m_leg.group("set") == "metastore"
         assert m_leg.group("nn") == "105"
-        assert m_leg.group("id6") == "k4c3jb"
+        assert m_leg.group("id6") == "93day-tot39"
         assert m_leg.group("slug") == "legacy-slug"
         assert m_leg.group("type") == "ipd"
 
@@ -790,7 +790,7 @@ class TestSelectorsDualFormat:
         legacy_trap = (
             plans_dir / "20260817-1357-01-assess-bugs-leftover-remove-dataloss.ipd.md"
         )
-        legacy_trap.write_text("# Legacy\n\n- Id: wvlk84\n", encoding="utf-8")
+        legacy_trap.write_text("# Legacy\n\n- Id: 97huf-for50\n", encoding="utf-8")
 
         assert selectors.declares_id6(plan, "43bim-tox82") is True
         assert selectors.declares_id6(plan, "43BIMTOX82") is False

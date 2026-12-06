@@ -1,6 +1,6 @@
-"""Behavioral writer-obligation tests for spec `4sd62s` Sections 4.1a and 4.4 (IPD d4w53g).
+"""Behavioral writer-obligation tests for spec `45xew-rij49` Sections 4.1a and 4.4 (IPD 81qat-qiv71).
 
-Covers `4sd62s` AC-15 (1)-(3), AC-14a (1)-(2), 4.1a K2 readiness and coverage writer
+Covers `45xew-rij49` AC-15 (1)-(3), AC-14a (1)-(2), 4.1a K2 readiness and coverage writer
 obligations, AC-21 Section 4.4a obligations, AC-24 (2) actor refusals, and AC-6 post-cutover
 mirror + log git diff checks on `tmp_path` fixtures without reading production source.
 """
@@ -122,7 +122,7 @@ def _write_plan(
 
 
 # --------------------------------------------------------------------------------------
-# Readiness and review_kind obligations (4sd62s AC-15 (1)-(2), AC-14a (1)-(2), 4.1a K2)
+# Readiness and review_kind obligations (45xew-rij49 AC-15 (1)-(2), AC-14a (1)-(2), 4.1a K2)
 # --------------------------------------------------------------------------------------
 
 
@@ -330,7 +330,7 @@ def test_recheck_readiness_qualifying_plan_writes_go_pending_approval_and_dry_ru
 
 
 # --------------------------------------------------------------------------------------
-# Coverage writer obligations (4sd62s AC-15 (3), rollback)
+# Coverage writer obligations (45xew-rij49 AC-15 (3), rollback)
 # --------------------------------------------------------------------------------------
 
 
@@ -466,7 +466,7 @@ def test_coverage_record_write_restores_bytes_on_refusal_and_isolates_standalone
 
 
 # --------------------------------------------------------------------------------------
-# Retirement, unset approval, log-backed note, AC-24 (2) actor refusals, banner (8q27jt)
+# Retirement, unset approval, log-backed note, AC-24 (2) actor refusals, banner (57yip-viq16)
 # --------------------------------------------------------------------------------------
 
 
@@ -930,7 +930,7 @@ def test_hand_retired_child_preserves_retired_banner_for_audit(tmp_path: Path) -
 
 
 # --------------------------------------------------------------------------------------
-# 4sd62s AC-21 (Section 4.4a obligations) and AC-6 git diff checks (xexn45 E-13)
+# 45xew-rij49 AC-21 (Section 4.4a obligations) and AC-6 git diff checks (22mik-mep48 E-13)
 # --------------------------------------------------------------------------------------
 
 
@@ -952,7 +952,7 @@ def test_ac21_obligations_find_filters_and_zero_match_exit_2(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """AC-21 (wja06w, zyj8io): aw find filtering and zero-match selector exit-2 behavior."""
+    """AC-21 (65neb-hiq83, 35xon-haf92): aw find filtering and zero-match selector exit-2 behavior."""
     repo = _init_plans_git_repo(tmp_path, "ac21_find")
     (repo / ".aw" / "records" / "specs" / "to-review").mkdir(parents=True)
     (repo / ".aw" / "records" / "backlog" / "open").mkdir(parents=True)
@@ -994,7 +994,7 @@ def test_ac21_obligations_find_filters_and_zero_match_exit_2(
     )
     assert rc_bkl == 0, err_bkl
 
-    # wja06w: filtered find queries return matching records and exit 0.
+    # 65neb-hiq83: filtered find queries return matching records and exit 0.
     rc_f_spec, out_f_spec, _ = _invoke_cli_captured(
         monkeypatch,
         ["find", "specs", "--status", "draft", "--dir", str(repo)],
@@ -1011,7 +1011,7 @@ def test_ac21_obligations_find_filters_and_zero_match_exit_2(
     assert rc_f_bkl == 0
     assert "Sample open item" in out_f_bkl or "sample-open-item" in out_f_bkl
 
-    # zyj8io: nonexistent selector exits 2, while an empty tree with no selector exits 0.
+    # 35xon-haf92: nonexistent selector exits 2, while an empty tree with no selector exits 0.
     rc_empty, _, _ = _invoke_cli_captured(
         monkeypatch, ["find", "plans", "--dir", str(repo)], capsys=capsys
     )
@@ -1025,7 +1025,7 @@ def test_ac21_obligations_find_filters_and_zero_match_exit_2(
 
 
 def test_ac21_obligations_graduation_forward_and_origin_links(tmp_path: Path) -> None:
-    """AC-21 (pw2ln3): aw graduation keeps Graduated-To declarations and From-Backlog links distinct."""
+    """AC-21 (14meq-mok87): aw graduation keeps Graduated-To declarations and From-Backlog links distinct."""
     repo = _init_plans_git_repo(tmp_path, "ac21_grad")
     rb = RecordBuilder(repo)
 
@@ -1103,11 +1103,11 @@ def test_ac21_obligations_graduation_forward_and_origin_links(tmp_path: Path) ->
 def test_ac21_obligations_readiness_absence_and_setters_use_artifact_meta(
     tmp_path: Path,
 ) -> None:
-    """AC-21 (l56tyz, fhinri, 63zo2f): readiness absence refused and unified setters use artifact_meta."""
+    """AC-21 (78fir-rat34, 75zux-dap64, 84toq-seh68): readiness absence refused and unified setters use artifact_meta."""
     repo = _init_plans_git_repo(tmp_path, "ac21_setters")
     rb = RecordBuilder(repo)
 
-    # l56tyz: backfilled readiness with no review verdict still fails auto-approve check.
+    # 78fir-rat34: backfilled readiness with no review verdict still fails auto-approve check.
     absent_plan = _write_plan(
         repo,
         id6="plnabs",
@@ -1117,7 +1117,7 @@ def test_ac21_obligations_readiness_absence_and_setters_use_artifact_meta(
     )
     assert pr.is_plan_review_approved(absent_plan) is False
 
-    # 63zo2f + fhinri: both backlog setter spellings (aw backlog set / aw set) write via artifact_meta,
+    # 84toq-seh68 + 75zux-dap64: both backlog setter spellings (aw backlog set / aw set) write via artifact_meta,
     # and aw specs set refuses ->reviewed without an attested review verdict.
     b1 = rb.backlog(
         id6="bkl001",

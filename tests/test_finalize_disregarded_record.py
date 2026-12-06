@@ -1,4 +1,4 @@
-"""Behavioral tests for recording disregarded out-of-scope paths in permanent finalize records (IPD 1dcl10, Set s9z85a).
+"""Behavioral tests for recording disregarded out-of-scope paths in permanent finalize records (IPD 88yaf-xib71, Set 76zec-hek51).
 
 Verifies the seven E-05 requirements:
 (a) test_a_recorded: F-02 escaping shape records out-of-scope path in executed plan history

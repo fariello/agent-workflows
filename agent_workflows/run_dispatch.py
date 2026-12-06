@@ -1,12 +1,12 @@
 """Host-neutral run dispatch: `aw run as <profile>` and `aw run ipd <selector>`.
 
-`runprofile` Order 04 (`ygzq71`) E-02. This module is a THIN DETERMINISTIC ROUTER and nothing
+`runprofile` Order 04 (`95fox-tew89`) E-02. This module is a THIN DETERMINISTIC ROUTER and nothing
 else. Its whole job is to answer ONE question - WHICH registered host runner owns this
 invocation - and then hand the operator's tail to that runner's own parser verbatim. It is
 deliberately NOT a second runner: it builds no prompt, spawns no shell, reconstructs no argv,
 and re-implements no selector, session, or implicit-`start` logic.
 
-WHY A ROUTER AT ALL. `aw oc run as gem X` already works (`3cm15q`), but it names the HOST in
+WHY A ROUTER AT ALL. `aw oc run as gem X` already works (`10kok-jaw79`), but it names the HOST in
 every invocation. The surface the maintainer selected is host-neutral::
 
     aw run as gem SELECTOR      # named profile; the PROFILE decides the host
@@ -22,7 +22,7 @@ no profile ever MANUFACTURES a command, so `aw gem`, `aw gemrun`, `aw run gem`, 
 also make every FUTURE `aw run <verb>` addition silently reinterpret an existing invocation.
 
 RESOLUTION IS NOT DUPLICATED HERE, and that is the second design rule. `runner_profiles`
-(executed plan `f2mrsw`) owns the schema, the store, and the precedence chain, and the HOST
+(executed plan `55mur-nob14`) owns the schema, the store, and the precedence chain, and the HOST
 RUNNER applies it per launch (`oc_runipd.resolve_launch_profile`). This module therefore
 resolves ONLY the runner and forwards the clause, so a launch field is applied EXACTLY ONCE.
 Re-resolving `--model`/`--variant`/`--agent` here and injecting them into the forwarded argv
@@ -83,7 +83,7 @@ def _dispatch_opencode(argv: Sequence[str]) -> int:
     """Hand `argv` to the OpenCode driver's OWN parser and return its exit code unchanged.
 
     This is the entire OpenCode adapter, deliberately. `oc_runipd.main` already accepts the
-    canonical `as <profile>` clause (`3cm15q` E-01, `oc_runipd.extract_profile_clause`) and owns
+    canonical `as <profile>` clause (`10kok-jaw79` E-01, `oc_runipd.extract_profile_clause`) and owns
     the implicit-`start` shim, selector resolution, `--model`/`--variant`/`--agent`, `--help`,
     stdout/stderr, interruption handling and every exit code. Calling it IN-PROCESS (no
     subprocess, no shell, no rebuilt prompt) is what makes `aw run as gem X` behaviorally
@@ -235,9 +235,9 @@ ROUTE_HELP = f"""Run an IPD through a host runner, choosing the host WITHOUT nam
 
 {_USAGE}
 
-  aw run as gem 3cm15q            # launch with the saved profile 'gem'
+  aw run as gem 10kok-jaw79            # launch with the saved profile 'gem'
   aw run as gem all --variant high    # profile fields, with the variant overridden
-  aw run ipd 3cm15q               # launch with the configured default_runner
+  aw run ipd 10kok-jaw79               # launch with the configured default_runner
 
 'as' and 'ipd' are FIXED grammar. A profile name is read ONLY from the position right after
 'as', so a profile may be named 'status' or 'report' without shadowing a command, and no
@@ -341,8 +341,8 @@ def dispatch_for_state(
 ) -> int:
     """Resolve runner and profile NAME for workflow ``state`` and forward to the host adapter.
 
-    Used by verb-first commands (`cliverbs` Order 01 `m7jcis`, consumed by Order 03 `xocj8i`;
-    spec `ogd2nv` R-07). Preserves ``RESOLUTION IS NOT DUPLICATED HERE``: resolves ONLY the
+    Used by verb-first commands (`cliverbs` Order 01 `38xan-quv61`, consumed by Order 03 `28fod-toq58`;
+    spec `12com-duv52` R-07). Preserves ``RESOLUTION IS NOT DUPLICATED HERE``: resolves ONLY the
     runner and profile name via :func:`runner_profiles.resolve_for_state`, forwards
     ``["as", <profile>, *tail]`` when a profile was named by ``--as`` or by ``states``, else
     forwards ``list(tail)`` unchanged, and never injects ``--model`` or ``--variant`` into the

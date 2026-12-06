@@ -1,6 +1,6 @@
 """Behavioral tests: `aw show --history` displays current filenames for renamed legacy citations.
 
-Spec `4sd62s` AC-41 case 4 (OQ-27, OQ-28), plan `i7wzcf`, backlog `o97nzp`. An imported history
+Spec `45xew-rij49` AC-41 case 4 (OQ-27, OQ-28), plan `71jev-pop83`, backlog `45buw-six18`. An imported history
 line that cites a legacy-timestamp filename which migration later renamed keeps its raw text in
 storage and in every structured output, while the human `aw show --history` table displays the
 artifact's CURRENT clustered filename.

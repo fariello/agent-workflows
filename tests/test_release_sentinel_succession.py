@@ -1,4 +1,4 @@
-"""Tests for IPD x4vf9p: release sentinel succession and attribution.
+"""Tests for IPD 87var-far79: release sentinel succession and attribution.
 
 Pins by outcome:
 (a) resolve_release_outcome distinguishes resolved, absent, and ambiguous states.

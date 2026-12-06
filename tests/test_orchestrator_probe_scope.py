@@ -1,4 +1,4 @@
-"""Tests for IPD 5etev3: orchestrator probe scope and retirement re-check.
+"""Tests for IPD 58qop-muj91: orchestrator probe scope and retirement re-check.
 
 Validates:
 (a) a queue of one review orchestrator plus children makes zero asker calls and proceeds;
@@ -12,7 +12,7 @@ Validates:
 (g) a could-not-ask at retirement refuses and names `aw ipd coverage <id6>`;
 (h) both hosts' run_queue reach the re-check with their own host string;
 (i) a Set with one superseded/ child and one executed/ child and a current pass record still retires
-    (the 31y86f property; it fails if E-02 lets a condition 1 to 3 finding refuse).
+    (the 69sig-vom95 property; it fails if E-02 lets a condition 1 to 3 finding refuse).
 """
 
 from __future__ import annotations
@@ -803,7 +803,7 @@ class OrchestratorProbeScopeTests(unittest.TestCase):
         self,
     ) -> None:
         """(i) a Set with one superseded/ child and one executed/ child and a current pass record
-        still retires (the 31y86f property; it fails if E-02 lets a condition 1 to 3 finding refuse).
+        still retires (the 69sig-vom95 property; it fails if E-02 lets a condition 1 to 3 finding refuse).
         """
         orc_path = self.write_plan(
             bucket="pending",

@@ -1,4 +1,4 @@
-"""Behavioral tests for global_id6s and mint_id6 over-collection of quoted id6s (IPD ztx39t)."""
+"""Behavioral tests for global_id6s and mint_id6 over-collection of quoted id6s (IPD 27bez-jux23)."""
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ class GlobalMintSupersetTests(unittest.TestCase):
     """Behavioral tests for global_id6s superset collection and mint refusal."""
 
     def test_the_mint_set_over_collects_quoted_ids_and_that_is_deliberate(self):
-        """E-07 / ztx39t E-01: identity readers are UNBOUNDED, so global_id6s is a conservative superset."""
+        """E-07 / 27bez-jux23 E-01: identity readers are UNBOUNDED, so global_id6s is a conservative superset."""
         quoted = "qut111"
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
@@ -49,9 +49,9 @@ class GlobalMintSupersetTests(unittest.TestCase):
                 got,
                 "MEASURED BEHAVIOR, deliberately pinned: an id6 QUOTED inside a fenced code block is "
                 "collected too, because the underlying identity readers are unbounded. That makes the set "
-                "a conservative SUPERSET, which is deliberate for MINTING (sk7ggr E-07) and wrong for CHECKING. "
+                "a conservative SUPERSET, which is deliberate for MINTING (33tem-rom28 E-07) and wrong for CHECKING. "
                 "If this assertion starts failing because a reader was bounded, the mint path is still "
-                "correct (the set merely got tighter) - see IPD 76w6mq / xvon5j",
+                "correct (the set merely got tighter) - see IPD 66vip-yit47 / 80zic-med94",
             )
 
     def test_mint_id6_refuses_quoted_id_and_mints_next_candidate(self):

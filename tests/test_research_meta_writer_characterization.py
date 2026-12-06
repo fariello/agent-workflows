@@ -1,4 +1,4 @@
-"""Characterization tests for research metadata writers (IPD 9gy5jk E-03).
+"""Characterization tests for research metadata writers (IPD 53hos-rir27 E-03).
 
 Pins post-cutover log-format behavior of `aw research mv`, `aw research set-assign`,
 `aw archive research`, and `aw research promote` using isolated `tmp_path` git

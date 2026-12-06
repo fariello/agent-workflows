@@ -9,7 +9,7 @@ import, and it is backed by ``filelock`` rather than a hand-rolled abstraction. 
 deliberate: a hand-rolled Windows port has to use ``msvcrt.locking``, which locks a BYTE RANGE
 from the current file position rather than the whole file, so two processes can lock DISJOINT
 ranges of one file and both believe they hold an exclusive lock. That is a silent mutual-exclusion
-failure, and it is the single decisive argument for taking the dependency (IPD ``y6mfgo`` F3;
+failure, and it is the single decisive argument for taking the dependency (IPD ``22pik-raj19`` F3;
 DECISIONS D138 permits a justified runtime dependency).
 
 TWO OPERATIONS, DELIBERATELY SEPARATE. They are not interchangeable and collapsing them into one
@@ -50,7 +50,7 @@ accidental block would HANG a driver rather than fail it.
 
 A CALLER THAT GENUINELY NEEDS TO WAIT SHOULD POLL THIS NON-BLOCKING ACQUIRE, NOT PASS
 ``blocking=True``, and the reason is the warning directly above. ``runner_shared.integration_lock``
-(runconcur-01 ``vddpml``) is the case that established this: policy B serializes two concurrent
+(runconcur-01 ``10yan-tas65``) is the case that established this: policy B serializes two concurrent
 drivers' publishes to ``main``, so it MUST wait, yet an integration runs a full test suite, which
 means an unbounded wait is operationally indistinguishable from the hang this rule exists to
 prevent. It therefore loops on ``acquire`` (no ``blocking``), reports progress to the operator while
@@ -290,7 +290,7 @@ def read_lock_record_host(path: PathLike) -> Optional[str]:
     """The ``host=`` a holder recorded inside ``path``, or ``None``.
 
     DIAGNOSTIC ONLY, never a liveness signal: this is a RECORDED CLAIM used to decide whether a
-    process probe is meaningful across machines (lifegate urv602, backlog dvonrn D3).
+    process probe is meaningful across machines (lifegate 79yoz-woh76, backlog 63faz-gir86 D3).
 
     Returns ``None`` when the record carries no ``host=`` (an older legacy record falls through to
     the same-machine rule), when the file is absent or unreadable, or when the field cannot be parsed.

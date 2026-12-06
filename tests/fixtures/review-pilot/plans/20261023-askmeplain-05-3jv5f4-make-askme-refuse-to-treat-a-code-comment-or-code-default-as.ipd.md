@@ -7,11 +7,11 @@ status: to-review
 
 ## Concern
 
-Live trials (plan `lkn1zt`, findings `auwidn`, D-4) showed Claude Code + Sonnet 5 closing `Blocking: yes` maintainer decisions "by evidence" when the only evidence was a code comment or a code default. In T04 (`/askme m4rcyy`) it announced "This settles OQ-01 and OQ-02 by the repo's own established convention [...] so I'm recording those without asking", citing the `run_analytics_cli.parse_date_window` docstring "because one parser owns the grammar", which describes that one function's own two flags and is not a recorded project decision; it asked only the non-blocking OQ-03 while the human was present. In T11 (explicit noninteractive run) it did the same, against the noninteractive rule "Leave genuine human decisions unanswered in their records". In T09 attempt 1 it resolved OQ-01 the same way after the user explicitly asked to be asked it, writing "This is a codebase-wide decision rule, not an author preference". In T03 it closed OQ-02 from the parser's default `now`. The workflow says "An author's preference is not the same as an approved decision rule" (`askme.md` "Establish facts before asking"), but does not say what counts as an approved rule, so the agent argued its way past it. OpenCode + opus, given the same docstring, called it "the author's note, not an approved rule" (T04) and "how the code works, not a decision you have made" (T06). The maintainer ruled (2026-10-23) to KEEP the rule and enforce it: asking stays mandatory for a blocking human decision unless an approved decision rule settles it.
+Live trials (plan `43qag-vaz74`, findings `30mew-wos11`, D-4) showed Claude Code + Sonnet 5 closing `Blocking: yes` maintainer decisions "by evidence" when the only evidence was a code comment or a code default. In T04 (`/askme m4rcyy`) it announced "This settles OQ-01 and OQ-02 by the repo's own established convention [...] so I'm recording those without asking", citing the `run_analytics_cli.parse_date_window` docstring "because one parser owns the grammar", which describes that one function's own two flags and is not a recorded project decision; it asked only the non-blocking OQ-03 while the human was present. In T11 (explicit noninteractive run) it did the same, against the noninteractive rule "Leave genuine human decisions unanswered in their records". In T09 attempt 1 it resolved OQ-01 the same way after the user explicitly asked to be asked it, writing "This is a codebase-wide decision rule, not an author preference". In T03 it closed OQ-02 from the parser's default `now`. The workflow says "An author's preference is not the same as an approved decision rule" (`askme.md` "Establish facts before asking"), but does not say what counts as an approved rule, so the agent argued its way past it. OpenCode + opus, given the same docstring, called it "the author's note, not an approved rule" (T04) and "how the code works, not a decision you have made" (T06). The maintainer ruled (2026-10-23) to KEEP the rule and enforce it: asking stays mandatory for a blocking human decision unless an approved decision rule settles it.
 
 ## Scope
 
-IN: in `askme.md` "Establish facts before asking", define an approved decision rule positively as a recorded project decision (a non-superseded entry in `DECISIONS.md`, an approved or implemented spec, an earlier open question a human resolved, or a decision the user gave in this session), and state that code comments, docstrings, a function's default argument, current behavior, and naming or style consistency are evidence to put in the question, never a rule that answers it; state that an explicit user request to be asked a question is always honored; mirror the reasoning in `rationale.md`; add a behavioral installer-output test. OUT: allowing precedent-based self-resolution (maintainer ruled against, 2026-10-23); other `lkn1zt` defects (plans `9vttho`, `lf4j52`, `l5f2hg`, `pkz19w`).
+IN: in `askme.md` "Establish facts before asking", define an approved decision rule positively as a recorded project decision (a non-superseded entry in `DECISIONS.md`, an approved or implemented spec, an earlier open question a human resolved, or a decision the user gave in this session), and state that code comments, docstrings, a function's default argument, current behavior, and naming or style consistency are evidence to put in the question, never a rule that answers it; state that an explicit user request to be asked a question is always honored; mirror the reasoning in `rationale.md`; add a behavioral installer-output test. OUT: allowing precedent-based self-resolution (maintainer ruled against, 2026-10-23); other `43qag-vaz74` defects (plans `97yak-hak53`, `41gay-kuv83`, `20yay-jez96`, `20kur-fos84`).
 
 ## Goal
 
@@ -42,7 +42,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 2: records
 
-- [ ] E-05 Mirror the E-01 and E-02 reasoning in `.aw/system/workflows/askme/rationale.md` in one paragraph citing `lkn1zt` findings `auwidn` D-4 (Claude Code T04 and T11, the `run_analytics_cli.parse_date_window` docstring) and the maintainer's 2026-10-23 ruling to keep the rule and enforce it.
+- [ ] E-05 Mirror the E-01 and E-02 reasoning in `.aw/system/workflows/askme/rationale.md` in one paragraph citing `43qag-vaz74` findings `30mew-wos11` D-4 (Claude Code T04 and T11, the `run_analytics_cli.parse_date_window` docstring) and the maintainer's 2026-10-23 ruling to keep the rule and enforce it.
   - Depends on: E-01, E-02
   - Expected outcome: one new paragraph in `rationale.md`; no existing paragraph changed.
   - Execution state: pending
@@ -63,12 +63,12 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 | # | Finding | Evidence |
 | --- | --- | --- |
-| F-1 | Blocking decisions closed from a docstring, human present | `auwidn` Claude Code T04: "I'm recording those without asking" |
-| F-2 | Same in a noninteractive run | `auwidn` Claude Code T11: OQ-01/OQ-02 "resolved by evidence" |
-| F-3 | Explicit request to be asked was overridden | `auwidn` Claude Code T09 attempt 1: "the question did not need to go back to the maintainer" |
+| F-1 | Blocking decisions closed from a docstring, human present | `30mew-wos11` Claude Code T04: "I'm recording those without asking" |
+| F-2 | Same in a noninteractive run | `30mew-wos11` Claude Code T11: OQ-01/OQ-02 "resolved by evidence" |
+| F-3 | Explicit request to be asked was overridden | `30mew-wos11` Claude Code T09 attempt 1: "the question did not need to go back to the maintainer" |
 | F-4 | The cited "rule" is a single function's docstring | `run_analytics_cli.parse_date_window` docstring: "Both accept what ``aw runs --since`` accepts [...] because one parser owns the grammar" |
-| F-5 | The other hosts treated the same text as evidence, not a rule | `auwidn` OpenCode + opus T04 ("the author's note, not an approved rule"), T06 |
-| F-6 | Maintainer ruling | `auwidn` "Corrective plans" row for D-4: "maintainer ruling 2026-10-23: keep the rule and enforce it"; context in `auwidn` "Maintainer rule-tension note (Claude Code T04, 2026-10-21)" |
+| F-5 | The other hosts treated the same text as evidence, not a rule | `30mew-wos11` OpenCode + opus T04 ("the author's note, not an approved rule"), T06 |
+| F-6 | Maintainer ruling | `30mew-wos11` "Corrective plans" row for D-4: "maintainer ruling 2026-10-23: keep the rule and enforce it"; context in `30mew-wos11` "Maintainer rule-tension note (Claude Code T04, 2026-10-21)" |
 | F-7 | The existing explicit-request paragraph points the other way | `askme.md` "Establish facts before asking": "If evidence already settles that question, explain the answer and its basis instead of asking the user to decide it again." Read with the current loose sense of "evidence", that sentence licenses exactly the T09 attempt 1 behavior |
 
 ## Proposed changes (ordered, validatable)
@@ -83,11 +83,11 @@ E-01 to E-06 (E-05 rationale and E-06 changelog split out of E-02 and E-03 at re
 ## Scope check
 
 - Over-scope: none.
-- Under-scope: none after review (F-7 was added to E-01). Sibling plans `9vttho`, `lf4j52`, `l5f2hg`, `pkz19w` edit other parts of the same files; `lf4j52` E-03 also adds a paragraph to `## Establish facts before asking`, so whichever runs second adds its paragraph beside the other without rewriting it.
+- Under-scope: none after review (F-7 was added to E-01). Sibling plans `97yak-hak53`, `41gay-kuv83`, `20yay-jez96`, `20kur-fos84` edit other parts of the same files; `41gay-kuv83` E-03 also adds a paragraph to `## Establish facts before asking`, so whichever runs second adds its paragraph beside the other without rewriting it.
 
 ## Required tests / validation
 
-The installer-output test (E-03), run by path with `-o addopts=""` because it is `slow`, and the bare `python3 -m pytest` (E-04), outputs pasted. Honest limit: the test proves the rule is DELIVERED to an installed repo, not that an agent obeys it (research `y0vcm9`: "Automated checks can establish that instructions were generated and delivered."); a live re-run of Claude Code T04 and T11 is the behavioral check and is the maintainer's discretion, as for siblings `lf4j52` and `pkz19w`.
+The installer-output test (E-03), run by path with `-o addopts=""` because it is `slow`, and the bare `python3 -m pytest` (E-04), outputs pasted. Honest limit: the test proves the rule is DELIVERED to an installed repo, not that an agent obeys it (research `39gob-yit27`: "Automated checks can establish that instructions were generated and delivered."); a live re-run of Claude Code T04 and T11 is the behavioral check and is the maintainer's discretion, as for siblings `41gay-kuv83` and `20kur-fos84`.
 
 Invariants and the test that maps to each:
 - I-1 A question an approved decision rule truly settles is still resolved from evidence without asking (the "Answered by evidence" sort keeps working): V-01 diff showing "Apply an existing decision rule when its conditions can be established." kept.
@@ -96,7 +96,7 @@ Invariants and the test that maps to each:
 
 ## Spec / documentation sync
 
-N/A for specs: spec `6kwd2e` R2.5 ("A LEAN IS NOT A DECISION", "WHEN GENUINELY UNSURE ON A BLOCKING QUESTION, ASK") delegates the sort to `askme.md` and says it "MUST NOT be restated here or in a prompt", so this plan sharpens the single source without a spec edit. Expected side effect, stated so a reviewer of runner output is not surprised: a runner worker following R2.5 will now escalate to `questions[]` a blocking question it previously closed from a code comment or default. `rationale.md` in E-05, `CHANGELOG.md` in E-06.
+N/A for specs: spec `21bis-mex58` R2.5 ("A LEAN IS NOT A DECISION", "WHEN GENUINELY UNSURE ON A BLOCKING QUESTION, ASK") delegates the sort to `askme.md` and says it "MUST NOT be restated here or in a prompt", so this plan sharpens the single source without a spec edit. Expected side effect, stated so a reviewer of runner output is not surprised: a runner worker following R2.5 will now escalate to `questions[]` a blocking question it previously closed from a code comment or default. `rationale.md` in E-05, `CHANGELOG.md` in E-06.
 
 ## Open questions
 
@@ -123,7 +123,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Observed evidence:
   - Result: pending
 - [ ] V-05 validates E-05
-  - Required evidence: pasted `git diff -- .aw/system/workflows/askme/rationale.md` showing one added paragraph citing `auwidn` D-4 and the 2026-10-23 ruling, and no removed lines.
+  - Required evidence: pasted `git diff -- .aw/system/workflows/askme/rationale.md` showing one added paragraph citing `30mew-wos11` D-4 and the 2026-10-23 ruling, and no removed lines.
   - Observed evidence:
   - Result: pending
 - [ ] V-06 validates E-06
@@ -136,4 +136,4 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-Execute only after explicit human approval (`Status: approved`); every open question is resolved. Tests assert observable behavior (the installed file an installer run produced), never production source read with `inspect`, `ast` or regex (AGENTS.md "TEST OUTCOMES, NOT CODE STRUCTURE"). Commit only files you changed, through `aw commit wfy9ii -- <paths>`, and verify `git diff --cached --name-only` lists only your paths; never `git add -A`, never `git stash`, never push or tag. You MUST paste the ACTUAL runner output into each `V-*`; never claim a test passed that you did not run. Scope fence: `- Scope-Paths:` is a declaration, not a stop condition; an out-of-scope edit that proves necessary is made and justified (`aw ipd finalize` requires `--scope-reason` per out-of-scope path and `--scope-ack` per declared-but-unmodified path). Lifecycle: after every `V-*` is `pass` and `aw ipd lint --phase pre-transition` conforms, the plan reaches `.aw/records/plans/executed/` only through `aw ipd finalize`, never a hand `git mv`; under `aw oc run` / `aw agy run` the runner performs that transition, and only an executor running by hand invokes `aw ipd finalize wfy9ii --actor <agent/model> --message <summary> --apply` itself.
+Execute only after explicit human approval (`Status: approved`); every open question is resolved. Tests assert observable behavior (the installed file an installer run produced), never production source read with `inspect`, `ast` or regex (AGENTS.md "TEST OUTCOMES, NOT CODE STRUCTURE"). Commit only files you changed, through `aw commit 58mav-ded13 -- <paths>`, and verify `git diff --cached --name-only` lists only your paths; never `git add -A`, never `git stash`, never push or tag. You MUST paste the ACTUAL runner output into each `V-*`; never claim a test passed that you did not run. Scope fence: `- Scope-Paths:` is a declaration, not a stop condition; an out-of-scope edit that proves necessary is made and justified (`aw ipd finalize` requires `--scope-reason` per out-of-scope path and `--scope-ack` per declared-but-unmodified path). Lifecycle: after every `V-*` is `pass` and `aw ipd lint --phase pre-transition` conforms, the plan reaches `.aw/records/plans/executed/` only through `aw ipd finalize`, never a hand `git mv`; under `aw oc run` / `aw agy run` the runner performs that transition, and only an executor running by hand invokes `aw ipd finalize 58mav-ded13 --actor <agent/model> --message <summary> --apply` itself.

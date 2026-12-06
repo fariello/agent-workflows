@@ -1,6 +1,6 @@
 """Behavioral tests for runner_shared.evaluate_backlog_close judging spec carriers.
 
-IPD 5eygjt / Set 10w6ww: Make the outer backlog-close predicate judge spec carriers
+IPD 26kiv-jeq27 / Set 10fiv-cus21: Make the outer backlog-close predicate judge spec carriers
 in the mixed case instead of returning before it sees them.
 """
 

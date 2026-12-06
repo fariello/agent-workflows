@@ -1,4 +1,4 @@
-"""Regression and integration tests for IPD review staleness advisory (IPD ygngc2).
+"""Regression and integration tests for IPD review staleness advisory (IPD 45hes-hab67).
 
 Tests the pure predicate, bulk git index resolver, and all four advisory surfaces:
 1. Pure predicate: review_staleness_from_texts

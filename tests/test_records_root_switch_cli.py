@@ -1,4 +1,4 @@
-"""End-to-end CLI tests for records-only root switches (IPD vv9ki4 / Set rbswitch).
+"""End-to-end CLI tests for records-only root switches (IPD 90kex-pep28 / Set rbswitch).
 
 Tests --relocate, --dry-run, --relocate-resume, and --relocate-rollback on records-only
 backend changes where config directory is preserved but records root moves.
@@ -625,7 +625,7 @@ execute_records_root_switch(repo, policy, fault_injection=fault)
             self.assertEqual(home_before, home_after)
 
     def test_case_8_companion_relocate_dry_run_refuses(self) -> None:
-        """(8) --records-backend companion --relocate --dry-run refuses naming n9vd2h and not suggesting --relocate."""
+        """(8) --records-backend companion --relocate --dry-run refuses naming 70woz-cij24 and not suggesting --relocate."""
         with tempfile.TemporaryDirectory() as td:
             tpath = Path(td)
             aw_home = tpath / "aw_home"
@@ -656,7 +656,7 @@ execute_records_root_switch(repo, policy, fault_injection=fault)
             )
             self.assertEqual(r.returncode, 1)
             output = r.stdout + r.stderr
-            self.assertIn("n9vd2h", output)
+            self.assertIn("70woz-cij24", output)
             self.assertNotIn("Preview with --relocate", output)
 
     def test_case_9_scaffold_only_backend_switch_allowed(self) -> None:

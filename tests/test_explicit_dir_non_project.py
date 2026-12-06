@@ -1,8 +1,8 @@
-"""Regression test suite for explicit --dir at a non-AW directory (IPD ci9kx2-01 bjgqez).
+"""Regression test suite for explicit --dir at a non-AW directory (IPD 65mih-bep41-01 29mos-rap94).
 
 Pins the full matrix of behaviors when --dir names an explicit non-project directory,
 verifying that both `aw attention` and `aw ipd board` report cannot-run (exit 2
-across human and machine surfaces per D158 / IPD rwvzqm) rather than falsely exiting 0.
+across human and machine surfaces per D158 / IPD 68nix-tir73) rather than falsely exiting 0.
 """
 
 import json
@@ -56,7 +56,7 @@ class ExplicitDirNonProjectMatrixTests(unittest.TestCase):
         RecordBuilder(self.real_proj).backlog(
             id6="abc123",
             status="open",
-            set="ci9kx2",
+            set="65mih-bep41",
             when="2026-09-30",
             slug="test",
             work_kind="feature",
@@ -237,7 +237,7 @@ class ExplicitDirNonProjectMatrixTests(unittest.TestCase):
         self.assertIn("1 artifact shown", out_root)
         self.assertEqual(err_root, "")
 
-        # 2. Subdirectory with explicit --dir refuses (exit 2 cannot-run), F-15 / PR-701 / IPD rwvzqm
+        # 2. Subdirectory with explicit --dir refuses (exit 2 cannot-run), F-15 / PR-701 / IPD 68nix-tir73
         rc_sub, out_sub, err_sub = self._run_cli(
             ["attention", "--dir", str(self.deep_subdir)]
         )

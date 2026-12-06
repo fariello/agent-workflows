@@ -43,13 +43,13 @@ def test_legacy_naming_precedence_artifact(tmp_path: Path):
 
 def test_legacy_attributed_naming_d177_artifact():
     """D177 prompt filename parses ace, model, and type."""
-    fn = "20261024-specflow-01-hj6b60-spec-generation.agy.gemini38flashhigh.prompt.md"
+    fn = "20261024-specflow-01-65sec-cuc50-spec-generation.agy.gemini38flashhigh.prompt.md"
     attr = naming.parse_attributed(fn)
     assert attr is not None
     assert attr.date == "20261024"
     assert attr.set == "specflow"
     assert attr.nn == "01"
-    assert attr.id6 == "hj6b60"
+    assert attr.id6 == "65sec-cuc50"
     assert attr.slug == "spec-generation"
     assert attr.ace == "agy"
     assert attr.model == "gemini38flashhigh"
@@ -734,7 +734,7 @@ _HISTORY_FIXTURE_TEXTS = [
 
 
 # The answers the retired ``attention_contract`` history-block reader, newest-record rule and
-# ``last_history_at`` derivation gave for each fixture above (captured from them before IPD ``csobg7`` deleted
+# ``last_history_at`` derivation gave for each fixture above (captured from them before IPD ``49muh-rif51`` deleted
 # them), so the ``artifact_meta`` grammar is still held to the original behavior.
 _HISTORY_FIXTURE_EXPECTED = [
     (([], [], ""), None, None),

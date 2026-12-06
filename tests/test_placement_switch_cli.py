@@ -1,4 +1,4 @@
-"""End-to-end CLI tests for config placement switch (IPD ozr356 / Set cfgreloc)."""
+"""End-to-end CLI tests for config placement switch (IPD 79yor-yub53 / Set cfgreloc)."""
 
 from __future__ import annotations
 
@@ -743,7 +743,7 @@ execute_placement_switch(repo, policy, fault_injection=fault)
             self.assertEqual(r.returncode, 0, f"install failed: {r.stdout}\n{r.stderr}")
 
     def test_case_7_companion_target_support(self) -> None:
-        """(7) Companion target: with --relocate --dry-run exits 0 with preview; without --relocate names --relocate and does not name n9vd2h."""
+        """(7) Companion target: with --relocate --dry-run exits 0 with preview; without --relocate names --relocate and does not name 70woz-cij24."""
         with tempfile.TemporaryDirectory() as td:
             tpath = Path(td)
             aw_home = tpath / "aw_home"
@@ -813,7 +813,7 @@ execute_placement_switch(repo, policy, fault_injection=fault)
             self.assertIn("Companion action:    attach", output_reloc)
             self.assertNotIn("companion-unsupported", output_reloc)
 
-            # Without --relocate -> names --relocate and does NOT contain n9vd2h
+            # Without --relocate -> names --relocate and does NOT contain 70woz-cij24
             r_plain = subprocess.run(
                 [
                     sys.executable,
@@ -836,4 +836,4 @@ execute_placement_switch(repo, policy, fault_injection=fault)
             self.assertEqual(r_plain.returncode, 1)
             output_plain = r_plain.stdout + r_plain.stderr
             self.assertIn("--relocate", output_plain)
-            self.assertNotIn("n9vd2h", output_plain)
+            self.assertNotIn("70woz-cij24", output_plain)

@@ -1,6 +1,6 @@
 """Security hardening for the new execution + host-integration attack surface.
 
-awoptimize Order 18 (`0zst62`) E-03.
+awoptimize Order 18 (`96bac-ruy11`) E-03.
 
 This module hardens and PROVES the security boundaries of the new execution runtime
 (Orders 03-06) and host integration (Orders 09-13) surface. It does NOT invent new

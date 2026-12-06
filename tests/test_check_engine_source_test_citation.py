@@ -1,4 +1,4 @@
-"""Behavioral tests for check.source-test-citation-dangling rule (IPD ml7b9e).
+"""Behavioral tests for check.source-test-citation-dangling rule (IPD 29gud-xik14).
 
 Tests exercise observable engine behavior and outcome drift records only.
 No tests inspect AST, inspect module internals, or read source files.

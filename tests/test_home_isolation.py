@@ -644,7 +644,7 @@ class TestHomeModeContextCacheAndGitMv(unittest.TestCase):
 
 @pytest.mark.core
 class TestCleanDeltaRecoveryAndDiff(unittest.TestCase):
-    """Behavioral tests for 7gverp E-01: _clean_delta_home_trees non-hijack, partial recovery, external lane migration, and --diff."""
+    """Behavioral tests for 79yok-goh99 E-01: _clean_delta_home_trees non-hijack, partial recovery, external lane migration, and --diff."""
 
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
@@ -947,7 +947,7 @@ class TestCleanDeltaRecoveryAndDiff(unittest.TestCase):
 
 @pytest.mark.core
 class TestHomeLocalGitHooksMonitorsAndCleanDelta(unittest.TestCase):
-    """Behavioral regression tests for 7hfx7r E-01..E-04 on ~/.aw/ (home) and clean-delta repos."""
+    """Behavioral regression tests for 16kuf-fet40 E-01..E-04 on ~/.aw/ (home) and clean-delta repos."""
 
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
@@ -1513,7 +1513,7 @@ class TestHomeLocalGitHooksMonitorsAndCleanDelta(unittest.TestCase):
 
 @pytest.mark.core
 class TestHomeSelfCommitSelectorsAndGitTargetRoot(unittest.TestCase):
-    """Fast behavioral tests for IPD mmuv3v on unversioned and local-git ~/.aw/ repos."""
+    """Fast behavioral tests for IPD 15nar-jad44 on unversioned and local-git ~/.aw/ repos."""
 
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
@@ -1874,7 +1874,7 @@ class TestHomeSelfCommitSelectorsAndGitTargetRoot(unittest.TestCase):
 
 @pytest.mark.core
 class TestHomeBackendIsolatedLanesAndBacklogClose(unittest.TestCase):
-    """Behavioral tests for IPD 4vnd36 E-04 & E-03: AW_HOME / clean-delta lanes and backlog close."""
+    """Behavioral tests for IPD 75yov-gej68 E-04 & E-03: AW_HOME / clean-delta lanes and backlog close."""
 
     def _provision_home_repo(
         self,

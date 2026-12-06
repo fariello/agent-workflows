@@ -1,11 +1,11 @@
 """Behavioral call-shape guards for bound_expiry_reaper's injected reaper.
 
-Backlog g321ny reported two static type errors, and both shipped before this plan executed:
+Backlog 11mut-goh66 reported two static type errors, and both shipped before this plan executed:
 - Item 2: The `Callable[[Any, Path], Any]` annotation in `agent_workflows/lane_containment.py`
-  became the `_ReapCallable` Protocol in plan `2o9osz` at commit `d0d0c9e4` (authored from
-  backlog item `jt01do`, now done), and `lane_containment.py` consequently type-checks clean.
+  became the `_ReapCallable` Protocol in plan `89yuv-quk77` at commit `d0d0c9e4` (authored from
+  backlog item `12cog-woj52`, now done), and `lane_containment.py` consequently type-checks clean.
 - Item 1: The `.strip()`-on-a-tuple defect in `agent_workflows/runner_shared.py` and the
-  "behavioral decision" the item reserved were settled by executed plan `87jnym` (E-01
+  "behavioral decision" the item reserved were settled by executed plan `37ruy-pew62` (E-01
   unpacked the tuple and chose fail-safe on `rc != 0`; E-07 added the moved-HEAD arm). The
   guard is `tests/test_interrupt_reconcile.py::InterruptReconcileNoWorktreeUnitTests::test_no_worktree_committed_work_preserves_work`,
   verified at review by deleting the moved-HEAD arm and observing that test go red.
@@ -34,7 +34,7 @@ def test_injected_reaper_invoked_by_keyword(tmp_path: Path) -> None:
     process_sentinel = object()
     run_dir = tmp_path / "run"
     run_dir.mkdir()
-    item: dict[str, Any] = {"id6": "yifr0h"}
+    item: dict[str, Any] = {"id6": "69foh-kid16"}
 
     calls: list[dict[str, Any]] = []
 
@@ -64,7 +64,7 @@ def test_positional_only_reaper_raises_type_error(tmp_path: Path) -> None:
     process_sentinel = object()
     run_dir = tmp_path / "run"
     run_dir.mkdir()
-    item: dict[str, Any] = {"id6": "yifr0h"}
+    item: dict[str, Any] = {"id6": "69foh-kid16"}
 
     def pos_only_spy(process: Any, run_dir: Path, /) -> None:
         pass
@@ -84,7 +84,7 @@ def test_omitted_reap_defaults_to_clean_shutdown(
 ) -> None:
     """Assert an omitted reap defaults to runner_shutdown.clean_shutdown (E-02).
 
-    Spec c4gd2h R5 mandates a single shared cleanup implementation across all levels.
+    Spec 62zek-fof27 R5 mandates a single shared cleanup implementation across all levels.
     bound_expiry_reaper imports runner_shutdown inside its body and reads
     runner_shutdown.clean_shutdown at call time, so patching the module attribute
     proves the default reaper reaches clean_shutdown.
@@ -92,7 +92,7 @@ def test_omitted_reap_defaults_to_clean_shutdown(
     process_sentinel = object()
     run_dir = tmp_path / "run"
     run_dir.mkdir()
-    item: dict[str, Any] = {"id6": "yifr0h"}
+    item: dict[str, Any] = {"id6": "69foh-kid16"}
 
     mock_shutdown = MagicMock()
     monkeypatch.setattr(runner_shutdown, "clean_shutdown", mock_shutdown)

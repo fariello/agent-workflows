@@ -1,6 +1,6 @@
 """Tests for backlog production dispatch, verifiers, gated transition, and rollback.
 
-Covers artdispatch y3p3p5 (Order 06, Set artdispatch):
+Covers artdispatch 25map-kup37 (Order 06, Set artdispatch):
 - E-07: Spec 5.5c matrix on both hosts (success, count, ipd conformance, gate handoff).
 - E-08: BACKLOG-GRADUATE-LEGITIMACY run-level cases pinning F-6 and F-7 (precondition & rollback).
 - E-09: BACKLOG-CROSS-TREE run-level cases (dangling From-Spec and orphaned live blocker).

@@ -1,4 +1,4 @@
-"""Unit tests for the canonical layout model (`agent_workflows/layout.py`; spec `kw5y2s`, Set
+"""Unit tests for the canonical layout model (`agent_workflows/layout.py`; spec `69pev-qin86`, Set
 `wslayout` Order 01).
 
 THE REGRESSION FENCE THIS FILE EXISTS TO BE. Order 01 is purely additive: nothing consumes
@@ -68,7 +68,7 @@ class LayoutModelDefaultsTests(unittest.TestCase):
         # ORDER MATTERS: `expand_types` returns types in ARTIFACT_TYPES order and the CLI error
         # message lists them in that order.
         #
-        # ASSERTED AGAINST A LITERAL, NOT AGAINST `AT.ARTIFACT_TYPES` (updated by Order 02, `zvk796`).
+        # ASSERTED AGAINST A LITERAL, NOT AGAINST `AT.ARTIFACT_TYPES` (updated by Order 02, `26het-gif24`).
         # Before Order 02 this compared the model to the module, which was a real fence because the
         # module defined its own tuple. Order 02 made the module DERIVE its tuple from this model, so
         # that comparison is now a tautology in the `include_reviews=True` direction and could not
@@ -153,7 +153,7 @@ class LayoutModelDefaultsTests(unittest.TestCase):
         for name, sub in RP._LEGACY_RECORD_CLASS_SUBPATHS.items():
             self.assertEqual(modeled.get(name), sub)
         # ASSERTED AGAINST A LITERAL, NOT AGAINST `RP._LEGACY_RECORD_CLASS_SUBPATHS` (updated by
-        # Order 03, `rodj06`), for the same reason the artifact-types parity assertion above was
+        # Order 03, `83doy-ziw59`), for the same reason the artifact-types parity assertion above was
         # converted by Order 02. Before Order 03, `record_producers` defined its own legacy map and
         # comparing the two was a real fence with a measured delta of `{"backlog", "roadmaps"}`.
         # Order 03 made that module DERIVE its map from THIS model, so a set-difference against it
@@ -213,7 +213,7 @@ class ConsumerInterfaceTests(unittest.TestCase):
         )
         self.assertEqual(len(self.model.primary_types()), 9)
         # AND IT IS `ARTIFACT_TYPES` MINUS THE TWO NON-PRIMARY MEMBERS, which is the relationship
-        # Order 02 (`zvk796`) made explicit. Before Order 02 the live tuple had exactly one
+        # Order 02 (`26het-gif24`) made explicit. Before Order 02 the live tuple had exactly one
         # non-primary member (`other`), so "minus other" described it; the union ruling added
         # `reviews`, a real tree with NO status lifecycle, so the primary set is now the tuple minus
         # BOTH. `reviews` must stay out: `KNOWN_PRIMARY_TYPES` is iterated by `run_selection_policy`,
@@ -420,7 +420,7 @@ class SerializationTests(unittest.TestCase):
         self.assertEqual(len(doc["record_classes"]), 11)
 
     def test_serialization_is_byte_identical_across_calls(self) -> None:
-        # `hauwqh` relies on re-emission being a NO-OP for an unchanged version.
+        # `40dub-tam60` relies on re-emission being a NO-OP for an unchanged version.
         first = self.model.to_json("1.2.3")
         second = self.model.to_json("1.2.3")
         self.assertEqual(first, second)

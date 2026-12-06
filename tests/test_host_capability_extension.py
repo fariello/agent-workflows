@@ -1,13 +1,13 @@
 """Self-tests for the runner-safety capability extension and the fail-closed action preflight.
 
-hostcap-01 (`mjx7ne`) E-01..E-06 / V-01..V-06. Covers:
+hostcap-01 (`39bij-ram60`) E-01..E-06 / V-01..V-06. Covers:
 
 - E-01 the three new capability fields and their CONSERVATIVE (not-supported) defaults;
 - E-02 the `supports_fresh_verifier_session` probe's supported/not-supported paths, and the
   DECLARED-AND-NOT-PROBED verdict (plus its recorded reason) for the two capabilities whose
   enforcement does not exist in this repository;
 - E-03 the forced-verdict test seam, including that a forced verdict cannot leak;
-- E-04 the action-to-capability requirement map (spec 25kzda 5.2's FOUR action classes) and a
+- E-04 the action-to-capability requirement map (spec 76hik-sih74 5.2's FOUR action classes) and a
   checker that names EVERY missing capability;
 - E-05 the fail-closed `RUN-HOST-CAPABILITY` refusal, its VERBATIM spec message including the
   recovery command, and its ITEM-LOCAL semantics (fail item, cascade dependents, do NOT abort);
@@ -62,7 +62,7 @@ from agent_workflows.host_sandbox_profile import (
     select_execution_profile,
 )
 
-#: The spec's VERBATIM message (spec 25kzda Section 4.2, RUN-HOST-CAPABILITY), transcribed here so the test
+#: The spec's VERBATIM message (spec 76hik-sih74 Section 4.2, RUN-HOST-CAPABILITY), transcribed here so the test
 #: compares the implementation against the SPEC rather than against itself.
 SPEC_MESSAGE = (
     "[RUN-HOST-CAPABILITY] Host <host> cannot enforce <capability> required by <item> "
@@ -75,15 +75,15 @@ SPEC_MESSAGE = (
 def synthetic_gated_action():
     """Context manager temporarily registering a synthetic gated action for preflight tests.
 
-    After 01reg8, ACTION_READ_ONLY is the only production action class and requires nothing.
+    After 68fom-buh40, ACTION_READ_ONLY is the only production action class and requires nothing.
     A synthetic action requiring (CAP_COMMIT_GATEWAY, CAP_FRESH_VERIFIER_SESSION) keeps the
-    preflight REFUSES/PROCEEDS tests non-vacuous and two-sided (01reg8 E-06).
+    preflight REFUSES/PROCEEDS tests non-vacuous and two-sided (68fom-buh40 E-06).
     """
     req = ActionRequirement(
         action="_gated_for_test",
         required=(CAP_COMMIT_GATEWAY, CAP_FRESH_VERIFIER_SESSION),
         unrepresented=("path_policy",),
-        spec_basis="Synthetic action for two-sided preflight test coverage (01reg8 E-06)",
+        spec_basis="Synthetic action for two-sided preflight test coverage (68fom-buh40 E-06)",
     )
     saved = dict(ACTION_CAPABILITY_REQUIREMENTS)
     ACTION_CAPABILITY_REQUIREMENTS["_gated_for_test"] = req
@@ -282,7 +282,7 @@ class RunnerSafetyProbeTests(unittest.TestCase):
             False,
             "`git_commit_helper.offer_commit` / `aw commit` is a helper the DRIVER CHOOSES to call, "
             "not a boundary an agent cannot evade, so its presence evidences nothing about host "
-            "enforcement. Spec 25kzda 5.2 guarantee 2 is that the agent CANNOT commit except "
+            "enforcement. Spec 76hik-sih74 5.2 guarantee 2 is that the agent CANNOT commit except "
             "through the gateway; reporting supported here would publish that guarantee on every "
             "host in the world while nothing intercepts a single `git commit`",
         ),
@@ -596,10 +596,10 @@ class FailClosedPreflightTests(unittest.TestCase):
                 "_gated_for_test",
                 HostSandboxCapabilities(platform="linux"),
                 host="opencode",
-                item="mjx7ne",
+                item="39bij-ram60",
             ).message
-        self.assertIn("then run: aw opencode run mjx7ne", msg)
-        self.assertIn("required by mjx7ne action _gated_for_test", msg)
+        self.assertIn("then run: aw opencode run 39bij-ram60", msg)
+        self.assertIn("required by 39bij-ram60 action _gated_for_test", msg)
         self.assertIn("No work started for this item.", msg)
 
     def test_it_REFUSES_when_a_required_capability_is_unsupported(self):
@@ -607,7 +607,7 @@ class FailClosedPreflightTests(unittest.TestCase):
         caps.supports_commit_gateway = False
         with synthetic_gated_action():
             pre = preflight_host_capabilities(
-                "_gated_for_test", caps, host="opencode", item="mjx7ne"
+                "_gated_for_test", caps, host="opencode", item="39bij-ram60"
             )
         self.assertFalse(pre.ok)
         self.assertEqual(pre.finding_code, RUN_HOST_CAPABILITY)
@@ -619,7 +619,7 @@ class FailClosedPreflightTests(unittest.TestCase):
         """The other half of the gate: a one-sided demonstration proves nothing."""
         with synthetic_gated_action():
             pre = preflight_host_capabilities(
-                "_gated_for_test", _fully_capable(), host="opencode", item="mjx7ne"
+                "_gated_for_test", _fully_capable(), host="opencode", item="39bij-ram60"
             )
         self.assertTrue(pre.ok)
         self.assertEqual(pre.message, "")
@@ -632,7 +632,7 @@ class FailClosedPreflightTests(unittest.TestCase):
                 "_gated_for_test",
                 HostSandboxCapabilities(platform="linux"),
                 host="opencode",
-                item="mjx7ne",
+                item="39bij-ram60",
             )
         self.assertFalse(pre.session_started)
         self.assertFalse(pre.mutated)
@@ -644,7 +644,7 @@ class FailClosedPreflightTests(unittest.TestCase):
                 "_gated_for_test",
                 HostSandboxCapabilities(platform="linux"),
                 host="opencode",
-                item="mjx7ne",
+                item="39bij-ram60",
             )
         self.assertTrue(pre.cascade_dependents)
         self.assertFalse(
@@ -671,7 +671,7 @@ class FailClosedPreflightTests(unittest.TestCase):
                 "_gated_for_test",
                 HostSandboxCapabilities(platform="linux"),
                 host="opencode",
-                item="mjx7ne",
+                item="39bij-ram60",
             )
         self.assertIsInstance(pre.to_dict(), dict)
         self.assertFalse(pre.to_dict()["ok"])
@@ -679,7 +679,7 @@ class FailClosedPreflightTests(unittest.TestCase):
     def test_an_unknown_action_still_raises(self):
         with self.assertRaises(UnknownActionError):
             preflight_host_capabilities(
-                "mutate", _fully_capable(), host="opencode", item="mjx7ne"
+                "mutate", _fully_capable(), host="opencode", item="39bij-ram60"
             )
 
     def test_a_real_host_today_refuses_the_gated_action(self):
@@ -687,7 +687,7 @@ class FailClosedPreflightTests(unittest.TestCase):
         caps = detect_host_capabilities("opencode")
         with synthetic_gated_action():
             pre = preflight_host_capabilities(
-                "_gated_for_test", caps, host="opencode", item="mjx7ne"
+                "_gated_for_test", caps, host="opencode", item="39bij-ram60"
             )
         self.assertFalse(pre.ok, "the unenforced capability must fail CLOSED")
         self.assertEqual(set(pre.verdict.missing), {CAP_COMMIT_GATEWAY})
@@ -828,9 +828,9 @@ class CommandDeclarationTests(unittest.TestCase):
 
 
 class DenyPushRemovedTests(unittest.TestCase):
-    """01reg8 E-02 / pi3bk8 E-07: verify supports_deny_push and unenforced action verdicts remain gone.
+    """68fom-buh40 E-02 / 96wur-yiy40 E-07: verify supports_deny_push and unenforced action verdicts remain gone.
 
-    Plan pi3bk8 added the narrower capability supports_deny_tcp_port because Landlock proves TCP port
+    Plan 96wur-yiy40 added the narrower capability supports_deny_tcp_port because Landlock proves TCP port
     denial and cannot prove remote push denial. This guard verifies that supports_deny_push and
     CAP_DENY_PUSH remain absent and were not reintroduced or worked around.
     """
@@ -868,7 +868,7 @@ class DenyPushRemovedTests(unittest.TestCase):
 
 
 class SessionResumeArgvTrackingTests(unittest.TestCase):
-    """qul11h E-05: verify supports_session_resume tracks the real argv rather than a table."""
+    """37fux-ran93 E-05: verify supports_session_resume tracks the real argv rather than a table."""
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -916,7 +916,7 @@ class SessionResumeArgvTrackingTests(unittest.TestCase):
 
 
 class StructuredToolEventsRendererTrackingTests(unittest.TestCase):
-    """dwbm7a: verify emits_structured_tool_events tracks the real renderer and argv."""
+    """51sik-rib72: verify emits_structured_tool_events tracks the real renderer and argv."""
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -994,7 +994,7 @@ class StructuredToolEventsRendererTrackingTests(unittest.TestCase):
 
 class CommitGatewayClaimConsistencyTests(unittest.TestCase):
     """Invariant: nothing in this package enforces a commit gateway, so any artifact
-    reporting otherwise is the fail-open drift backlog b7tlsh recorded.
+    reporting otherwise is the fail-open drift backlog 37net-guh71 recorded.
 
     The three shipped artifacts must agree:
     (1) detect_host_capabilities('opencode').supports_commit_gateway is False and its
@@ -1050,9 +1050,9 @@ class CommitGatewayClaimConsistencyTests(unittest.TestCase):
 class GuaranteeRowEnforcementStatusTests(unittest.TestCase):
     """Invariant: nothing in this package denies a push or enforces hook preservation
     as a boundary, so any artifact reporting otherwise is the fail-open drift backlog
-    ymlyqf recorded.
+    74han-yuk42 recorded.
 
-    The tests pin the measurements stated in spec 25kzda 5.2 guarantee rows 1 and 3:
+    The tests pin the measurements stated in spec 76hik-sih74 5.2 guarantee rows 1 and 3:
     Leg A (row 1): no shipped finding code names Section 4.1's 'Push attempt' abort class,
     and 'RUN-NO-PUSH' is absent from RUN_FINDING_CODES_BY_CODE, and 'Push attempt' is
     absent from ABORT_CLASSES under the fix-first policy.
@@ -1101,7 +1101,7 @@ class GuaranteeRowEnforcementStatusTests(unittest.TestCase):
 
 
 class GuaranteeRow4EnforcementStatusTests(unittest.TestCase):
-    """Invariant: spec 25kzda 5.2 guarantee row 4's mechanisms partly run, but no descriptor field
+    """Invariant: spec 76hik-sih74 5.2 guarantee row 4's mechanisms partly run, but no descriptor field
     proves the guarantee, so an artifact reporting it as host-enforced is drift.
 
     Leg A (nothing proves it): each of isolated_worktree, path_policy, timeout_cancel

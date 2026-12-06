@@ -2,7 +2,7 @@
 
 This document describes the required-CI + protected-branch policy that makes the agent-workflows
 policy engine an authoritative, non-bypassable repository boundary (agentadhere Phase 5, IPD
-r2ks4k; findings `bu9yij` section 7.8). It is the layer the local git hooks (Phase 4) deliberately
+67yog-gaj47; findings `12res-cap84` section 7.8). It is the layer the local git hooks (Phase 4) deliberately
 defer to.
 
 ## Why this layer exists
@@ -28,7 +28,7 @@ diverge. It fails the job (blocks the merge) on any finding for:
 `aw check backlog` also runs in the same job but is currently ADVISORY (report-only): the backlog
 tree carries pre-existing name/summary debt that a fail-closed gate would fail `main` on. It joins
 the fail-closed set above once that baseline is cleaned by a separate migration (see the run
-decision `18-r2ks4k-D1`). Until then CI still prints the backlog findings as a warning so they stay
+decision `18-67yog-gaj47-D1`). Until then CI still prints the backlog findings as a warning so they stay
 visible.
 
 No second test-run step was added: the `unittest` job already runs the full suite.

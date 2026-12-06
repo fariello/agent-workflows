@@ -1,7 +1,7 @@
-"""Status setter write-path refusal and cache-independence pins (spec 4sd62s AC-1a, plan 2xwb9b).
+"""Status setter write-path refusal and cache-independence pins (spec 45xew-rij49 AC-1a, plan 24nef-poc55).
 
 Post-cutover, metadata lives in `.aw/records/meta/<id6>.jsonl` with a two-key in-file mirror
-(spec 4sd62s Sections 4.1-4.3 and 7). Phase-B inline-bullet placement byte-pin tests
+(spec 45xew-rij49 Sections 4.1-4.3 and 7). Phase-B inline-bullet placement byte-pin tests
 (`test_w04_*`, `test_w14_*`, `test_w05_*`, `test_w16_*`, `test_w18_*`) were retired at cutover.
 Remaining pins verify refusal byte-preservation and mirror + log byte parity across cache states.
 """

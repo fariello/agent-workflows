@@ -1,11 +1,11 @@
-"""Unit tests for the zero-dispatch progress denominator in the run summary table (plan 35mjqc).
+"""Unit tests for the zero-dispatch progress denominator in the run summary table (plan 29yib-yug98).
 
 Validates:
 1. (a) Eight-reviewed shape: renders 0/8 in progress bar and totals row, and the count
    in the fraction equals the number of per-artifact rows rendered in the same table.
 2. (b) All-already-executed shape: renders 0/5 in progress bar and totals row, and still
    renders Outcome: COMPLETED.
-3. (c) Single-reviewed shape: byte-identical to pre-plan output (0/1), preserving 4po0sc's
+3. (c) Single-reviewed shape: byte-identical to pre-plan output (0/1), preserving 30suv-vaf93's
    pinned assertions.
 4. (d) Ten-member, four-pre-executed shape: byte-identical to pre-plan output (6/6),
    preserving progdenom's live-workload denominator.
@@ -33,7 +33,7 @@ def _item(**overrides: Any) -> dict[str, Any]:
     item: dict[str, Any] = {
         "position": 1,
         "id6": "test01",
-        "setid": "5hf2qy",
+        "setid": "67cuf-xoh96",
         "action": "execute",
         "status": "reviewed",
         "verification_status": "verified",
@@ -152,12 +152,12 @@ class ZeroDispatchProgressDenominatorTests(unittest.TestCase):
         self.assertIn("Total (0/5 items run)", rendered)
 
     def test_single_reviewed_shape_byte_identical_to_pinned_output(self) -> None:
-        """(c) Single-reviewed shape names 0/1 and is byte-identical to 4po0sc's pinned assertion."""
+        """(c) Single-reviewed shape names 0/1 and is byte-identical to 30suv-vaf93's pinned assertion."""
         queue = [
             _item(
                 position=1,
                 id6="test01",
-                setid="b7oicl",
+                setid="80hip-cic19",
                 action="execute",
                 status="reviewed",
                 verification_status="verified",

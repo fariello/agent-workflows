@@ -1,6 +1,6 @@
 """Behavioral tests pinning the record-format boundary for exit codes.
 
-Plan u28vqb (Set runexitvocab) E-06, V-06.
+Plan 22gog-zav72 (Set runexitvocab) E-06, V-06.
 
 Verifies:
 1. agent_schema.validate_agent_record enforces {0, 1, 2} on aw.agent/v1 records
@@ -125,8 +125,8 @@ class ExitVocabularyBoundaryTests(unittest.TestCase):
 
     def test_allowlist_is_resilient_to_sibling_declaration_substitutions(self) -> None:
         """Demonstrate that superset allowlist passes under sibling plan substitutions."""
-        # Sibling plan 1mnit8 adds usage-error exit 2 to run family commands,
-        # and 69rdv6 widens runs next and runs status. Neither breaks allowlist membership.
+        # Sibling plan 24wuq-kok31 adds usage-error exit 2 to run family commands,
+        # and 66muq-siz62 widens runs next and runs status. Neither breaks allowlist membership.
         all_decls = list(command_surface.get_all_declarations())
         simulated_decls = []
         for d in all_decls:

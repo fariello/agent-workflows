@@ -1,4 +1,4 @@
-"""Tests for review_tier module and Review-Depth metadata field (spec k3yx72; IPD gv3smb)."""
+"""Tests for review_tier module and Review-Depth metadata field (spec 34var-nim29; IPD 34xuv-kep69)."""
 
 from __future__ import annotations
 

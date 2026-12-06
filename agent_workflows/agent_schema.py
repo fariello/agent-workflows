@@ -1,6 +1,6 @@
 """Normative schema, validation, and serialization for the aw.agent/v1 protocol.
 
-awcliux Order 03 (`8su0r3`) E-01 / E-02 / E-03.
+awcliux Order 03 (`38duj-qih87`) E-01 / E-02 / E-03.
 
 Defines the closed record kinds, mandatory envelope fields, exit code classification,
 anti-greenwashing outcome invariants, repo-relative path sanitization, and token-control
@@ -390,7 +390,7 @@ def assert_valid_agent_record(record: Dict[str, Any]) -> None:
 
 
 # --------------------------------------------------------------------------------------------------
-# Rule Text Extraction & Degradation Constants (Order 01 / wqiofa)
+# Rule Text Extraction & Degradation Constants (Order 01 / 34waz-cab90)
 # --------------------------------------------------------------------------------------------------
 
 LAST_RESORT_ERROR_DIAGNOSTIC: str = "aw.agent/v1 record failed schema validation"

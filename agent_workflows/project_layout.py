@@ -3,7 +3,7 @@
 This module implements physical layout creation for system, config, state, and records logical roots,
 ownership rules, policy preservation/merging, host adapter minimization, and journaled compensating
 installer transactions specified by
-``.agents/docs/specs/20260809-kso0s4-01-kso0s4-aw-project-layout-storage-wizard-and-state.spec.md`` Section 4, 5, 12, 17.
+``.agents/docs/specs/20260809-awstorage-01-99seb-had82-aw-project-layout-storage-wizard-and-state.spec.md`` Section 4, 5, 12, 17.
 
 Invariants:
 - LOGICAL ROOTS: Maps system, config, state, records to physical policy; omits target `.aw/records/`

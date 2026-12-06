@@ -1,8 +1,8 @@
-"""Prompts scan + drift check (Plan dx0u4s).
+"""Prompts scan + drift check (Plan 68cub-siw37).
 
 ``scan_prompts`` lists every bucketed prompt; ``check_drift`` reports name-metadata mismatches and is
 reached through ``aw check prompts --all`` and the ``aw index prompts --check`` alias. No INDEX file is
-written: the SQLite metadata cache replaced the generated ``INDEX.{json,md}`` views (spec 4sd62s 4.5).
+written: the SQLite metadata cache replaced the generated ``INDEX.{json,md}`` views (spec 45xew-rij49 4.5).
 
 Consumes the shared core (`artifact_core`) and `artifact_naming`.
 """

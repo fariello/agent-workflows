@@ -1,22 +1,22 @@
 """Shared selector resolver: turn selector tokens (direct path | id6 | setid | status | bare stem |
 filename fragment) into concrete record file paths for a record type. Pure (no CLI, no writes).
 
-This module is the ONE selector-to-file resolver for the whole package (IPD laykok, unifyfileio
+This module is the ONE selector-to-file resolver for the whole package (IPD 88voj-juv93, unifyfileio
 Order 02): every verb (`rename`, `group`, `set`/`ipd set`/`spec set`/`backlog set`, `show`, `find`,
 `archive`, and the per-area set-assign/mv paths) routes selector resolution through `resolve()` here,
 so the SAME selector resolves to the SAME file for every verb (or yields one uniform no-match /
 ambiguous-match result). Per the orchestrator's module-placement principle, this resolver MAY import
 the Order 01 naming authority (for bare-stem parsing); the naming authority never imports this.
 
-FRONT-MATTER DIALECT: THE CONTENT READERS SPEAK BOTH DIALECTS, BULLET FIRST (IPD `xo3244`, which
-REVERSED the deliberate exclusion IPD e32j35 E-06 had documented here). The corpus holds two
+FRONT-MATTER DIALECT: THE CONTENT READERS SPEAK BOTH DIALECTS, BULLET FIRST (IPD `67raw-bec34`, which
+REVERSED the deliberate exclusion IPD 13bit-nig43 E-06 had documented here). The corpus holds two
 declaration shapes, and the id6/setid/status rules now read either:
 
   * BULLET front matter (`- Id:`, `- Status:`, `- Set:`), used by plans, specs, backlog, releases,
     reviews, prompts and walkthroughs; read by `_read_id`/`_read_status`/`_read_setid` through
     `artifact_meta.read_text` (the strict one-space `- Field:` spelling);
   * YAML front matter (`id:`, `status:`, `set:` between `---` fences), used by research and roadmaps;
-    read via `artifact_meta.read_text`, the repository's ONE metadata reader (spec `4sd62s` C5).
+    read via `artifact_meta.read_text`, the repository's ONE metadata reader (spec `45xew-rij49` C5).
 
 Each reader tries its BULLET pattern first and consults the YAML fence only ON A MISS, so no record
 that matches today changes its answer, and the fallback only supplies a value where there previously
@@ -42,7 +42,7 @@ module's deleted `read_front_matter_*` readers) stay bullet-only.
 Note the separate, still-standing caution about the PLANS index, which this change does not touch:
 the strict status reader `_read_status` and `plans_index` provably disagree on 24 records.
 
-THE CONTENT RULES READ THE METADATA REGION, NOT THE WHOLE BODY (IPD `76w6mq`). The `id6`, `setid`
+THE CONTENT RULES READ THE METADATA REGION, NOT THE WHOLE BODY (IPD `66vip-yit47`). The `id6`, `setid`
 and `status` rules match only within a record's leading metadata region - the bullet block before
 the first `##` heading, or the leading `---` fence for a YAML-front-matter document - as computed by
 `artifact_meta.metadata_region`. This is the ARTIFACTS-NOT-MENTIONS contract (see the precedence note below)
@@ -98,7 +98,7 @@ _SKIP_NAMES = layout.RECORD_SCAN_SKIP_NAMES
 #   6. substring - a filename substring, the explicit LAST-RESORT only (non-exact)
 #
 # THE PER-KIND SEMANTICS ARE A CONTRACT, pinned by `tests/test_cli_find.py`
-# (`ArtifactsNotReferencesTests`, `PerKindSemanticsTests`, plan 826o13 E-01): `setid` is
+# (`ArtifactsNotReferencesTests`, `PerKindSemanticsTests`, plan 59pij-juz99 E-01): `setid` is
 # deliberately MULTI-target (a Set is a group), `path`/`id6`/`stem` are `UNIQUE_KINDS` whose
 # multi-match is a DATA BUG that `--force` may not override, and `substring` is the explicit last
 # resort. The overarching property is ARTIFACTS, NOT REFERENCES: `find` returns the record that IS
@@ -106,7 +106,7 @@ _SKIP_NAMES = layout.RECORD_SCAN_SKIP_NAMES
 # prefix.
 #
 # A FILENAME-FIRST CANDIDATE FILTER WAS MEASURED AND DECLINED HERE (maintainer, 2026-09-11, plan
-# 826o13 OQ-03). Recorded so the next reader does not re-derive a dead end. The idea was to skip
+# 59pij-juz99 OQ-03). Recorded so the next reader does not re-derive a dead end. The idea was to skip
 # the bounded header read for candidates whose FILENAME cannot match. Decomposition of a ~450ms
 # `aw find plans <id6>`: interpreter start plus `import agent_workflows.cli` ~115ms; this resolver
 # TOTAL ~42.5ms, of which TRAVERSAL is ~29.5ms and is IRREDUCIBLE by any filename filter, leaving
@@ -119,7 +119,7 @@ _SKIP_NAMES = layout.RECORD_SCAN_SKIP_NAMES
 #
 # WHERE THE REAL COST IS, so a future reader optimizes the right layer: the DISPLAY layer previously
 # re-read what this resolver already read (measured 1240 opens end to end against 620 here, i.e. every
-# record opened about twice); that double read was removed by IPD `qfpnrm` (source backlog `59t9x5`).
+# record opened about twice); that double read was removed by IPD `62qup-paq20` (source backlog `91vav-nak67`).
 # Note it was not a free win either: `plans_index` and this module DELIBERATELY disagree on 24 records,
 # because `_read_status`'s strict status spelling is a matching-behavior contract for `aw find`.
 #
@@ -140,7 +140,7 @@ _SKIP_NAMES = layout.RECORD_SCAN_SKIP_NAMES
 # THE PARSED FILENAME `id6` SLOT IS NOT A SAFE DISCRIMINATOR, a live trap independent of any
 # filter: `parse_clustered("20260817-1357-01-assess-bugs-leftover-remove-dataloss.ipd.md")` returns
 # CONFORMANT with `id6='assess'`, and `artifact_core.ID6_RE.match('assess')` is True, while that
-# record's real declared Id is `wvlk84`. Any future filename-based matching must test the WHOLE
+# record's real declared Id is `97huf-for50`. Any future filename-based matching must test the WHOLE
 # filename rather than trusting the parsed slot.
 MATCH_PATH = "path"
 MATCH_ID6 = "id6"
@@ -195,7 +195,7 @@ class Resolution(NamedTuple):
 
 
 # ----------------------------------------------------------------------------------------------
-# The three directory vocabularies, DERIVED from the canonical layout model (spec `kw5y2s`, Set
+# The three directory vocabularies, DERIVED from the canonical layout model (spec `69pev-qin86`, Set
 # `wslayout` Order 02). `agent_workflows/layout.py` is the single source of truth for what record
 # classes exist and which of them carry a status lifecycle; these names, their `frozenset` types and
 # their membership are unchanged, so every importer and every parity test keeps working.
@@ -218,7 +218,7 @@ KNOWN_PRIMARY_TYPES = frozenset(_LAYOUT.primary_types())
 # and was measured to be wrong. `KNOWN_PRIMARY_TYPES` is ITERATED by `run_selection_policy`, whose
 # `SPEC_TYPE_BY_RESOLVER_TYPE` table must stay in bijection with it (enforced by
 # `tests/test_run_selection_policy.py::test_type_mapping_is_one_data_table_covering_the_resolver_vocabulary`),
-# so an entry there is a claim that the type is a spec 25kzda 2.2 selectable WORK ITEM. A `reviews`
+# so an entry there is a claim that the type is a spec 76hik-sih74 2.2 selectable WORK ITEM. A `reviews`
 # record is not: it has no status lifecycle at all, which `artifact_naming.TYPE_FACET` records at
 # length as the reason `reviews` is deliberately absent from THAT map too.
 #
@@ -239,7 +239,7 @@ KNOWN_PRIMARY_TYPES = frozenset(_LAYOUT.primary_types())
 NON_PRIMARY_RECORD_DIRS = frozenset(_LAYOUT.non_primary_record_dirs())
 
 # Directories that are NOT record trees and must never be enumerated. PINNED to the current seven by
-# `layout.TRAVERSAL_EXCLUSIONS`: the `kw5y2s` draft also listed `node_modules`, `venv` and `.venv`,
+# `layout.TRAVERSAL_EXCLUSIONS`: the `69pev-qin86` draft also listed `node_modules`, `venv` and `.venv`,
 # and adding them is a deliberate, separately validated behavior change (its own evidence and
 # regression coverage), NOT a side effect of sourcing from the model. Maintainer ruling OQ-01,
 # 2026-09-03.
@@ -423,7 +423,7 @@ def record_dirs(repo_root: Path, record_type: str) -> List[Path]:
     return list(_record_dirs_cached(repo_root_str, record_type))
 
 
-# --- THE THREE CONTENT READERS ARE BOUNDED TO THE METADATA REGION (IPD `76w6mq`) ---------------
+# --- THE THREE CONTENT READERS ARE BOUNDED TO THE METADATA REGION (IPD `66vip-yit47`) ---------------
 #
 # All three consult `artifact_meta.metadata_region(text)`, NOT the whole text, and the bounding is what makes a
 # quotation a quotation. Unbounded, ANY `- Id: <id6>` line anywhere in a document claimed that
@@ -438,7 +438,7 @@ def record_dirs(repo_root: Path, record_type: str) -> List[Path]:
 # which is the same defect producing a wrong `aw find <status>`/`aw find <setid>` answer rather than
 # a visible collision.
 #
-# --- THE YAML DIALECT READER (IPD `xo3244`) ----------------------------------------------------
+# --- THE YAML DIALECT READER (IPD `67raw-bec34`) ----------------------------------------------------
 #
 # The three readers below speak TWO dialects, because the corpus holds two. Plans, specs, backlog,
 # releases, reviews, prompts and walkthroughs declare `- Key: value` BULLETS; research and roadmaps
@@ -449,7 +449,7 @@ def record_dirs(repo_root: Path, record_type: str) -> List[Path]:
 # `status: reference`).
 #
 # THE PARSE IS DELEGATED, NEVER REIMPLEMENTED. `artifact_meta.read_text` is the repository's one
-# metadata reader (spec `4sd62s` C5), and a second reader here would drift from it about what counts
+# metadata reader (spec `45xew-rij49` C5), and a second reader here would drift from it about what counts
 # as valid front matter. The import is LAZY: this module is imported by many surfaces and
 # `artifact_meta` is a heavier module that only this fallback needs, so the cost is paid by the
 # records that actually take the branch.
@@ -552,7 +552,7 @@ def _read_status(text: str) -> str | None:
 
 
 # The PUBLIC loose-whitespace readers that used to live here (`read_front_matter_id`, `_status`,
-# `_blocks_release`; rununify 01 `2r306y`) were deleted by metastore `8ysz6b` (spec `4sd62s` C5: one
+# `_blocks_release`; rununify 01 `86vog-wib51`) were deleted by metastore `64mar-tej41` (spec `45xew-rij49` C5: one
 # metadata reader). Their permissive `^-\s*Field:` values are `artifact_meta.read_loose_id`,
 # `read_loose_status` and `read_loose_blocks_release` (the `loose_*` fields of `artifact_meta.read_text`),
 # which both host runners bind as `_read_id`. This module's strict readers above are unchanged.
@@ -583,10 +583,10 @@ def _first_set_token(value: str) -> str | None:
 # SILENT AND SUBTRACTIVE: `selectors.resolve` returned a SMALLER match set rather than an error,
 # so a setid resolved to some of its members and nothing reported the shortfall.
 #
-# THE CONCRETE INCIDENT THIS FIX CLOSES: Set `runnoop`'s children `m85gxh` (`- Set:` at byte
-# 5313) and `bsc457` (5731) were invisible to `resolve(..., MATCH_SETID)`, so
+# THE CONCRETE INCIDENT THIS FIX CLOSES: Set `runnoop`'s children `16kep-yed59` (`- Set:` at byte
+# 5313) and `16nix-red33` (5731) were invisible to `resolve(..., MATCH_SETID)`, so
 # `read_set_membership` saw ONE child instead of three, and `evaluate_set_retirement` refused
-# the orchestrator `7ewc74` with `unauthored-child-rows` for rows `02`/`03` that were sitting on
+# the orchestrator `23ruk-qaz33` with `unauthored-child-rows` for rows `02`/`03` that were sitting on
 # disk, `executed`, all along. A parent that can never retire, from a truncated read.
 #
 # WHY SCANNING TO THE END OF THE METADATA BLOCK IS THE RIGHT BOUND rather than a bigger number:
@@ -794,7 +794,7 @@ def _iter_md(base: Path, max_depth: Optional[int] = None):
 def _iter_paths(repo_root: Path, record_type: str):
     """Yield every non-index *.md record PATH for the type, de-duplicated, WITHOUT reading a body.
 
-    This is the TEXT-FREE half of the enumeration (IPD e32j35 E-05). Three of the six selector
+    This is the TEXT-FREE half of the enumeration (IPD 13bit-nig43 E-05). Three of the six selector
     rules - ``path``, ``stem`` and ``substring`` - match on the PATH or FILENAME alone and never
     look at file contents, yet they used to be served from ``_iter_files``, which had already paid
     for a bounded header read of every candidate. ``_iter_files`` now layers the header read back
@@ -1268,7 +1268,7 @@ def resolve(
     deny: Optional[frozenset] = None,
 ) -> Resolution:
     """Resolve ONE selector to file(s) for a record type, over the FULL vocabulary with ONE
-    documented precedence and explicit per-kind match semantics (IPD laykok E-02).
+    documented precedence and explicit per-kind match semantics (IPD 88voj-juv93 E-02).
 
     Precedence (first rule that yields matches wins), carrying the match KIND:
       1. ``path``      direct absolute/repo-relative path to an existing file;
@@ -1397,7 +1397,7 @@ def resolve(
 
 
 # ----------------------------------------------------------------------------------------------
-# IDENTITY OWNERSHIP FOR ONE ALREADY-MATCHED ROW (IPD paw8so E-06 / E-01).
+# IDENTITY OWNERSHIP FOR ONE ALREADY-MATCHED ROW (IPD 87muw-vax54 E-06 / E-01).
 #
 # WHY THIS IS NOT `Resolution.kind`, WHICH IS THE ONE THING A READER OF THIS FILE WILL ASSUME.
 # `resolve` carries a `kind`, and for the common case it does separate declaration (`id6`) from
@@ -1417,7 +1417,7 @@ def resolve(
 # declaration directly, and never infers ownership from a bounded read. It is affordable precisely
 # because it runs over rows ALREADY MATCHED (typically 1 to 3), never over the corpus.
 #
-# DO NOT "FIX" THIS BY WIDENING THE WINDOW (IPD paw8so OQ-04). Raising the byte bounds or routing
+# DO NOT "FIX" THIS BY WIDENING THE WINDOW (IPD 87muw-vax54 OQ-04). Raising the byte bounds or routing
 # `resolve`'s id6 rule through a whole-file read would change which records `aw find` MATCHES for
 # every type and every front-matter kind, which the strict `_read_status` contract above establishes is a
 # MATCHING-BEHAVIOR decision and not a cleanup. This predicate cannot change what matches at all.
@@ -1458,7 +1458,7 @@ def declared_id6(path: Path) -> Optional[str]:
 # A LEGACY NAME'S PARSED SLOT IS NOT AN id6, AND `ID6_RE` ALONE CANNOT TELL YOU THAT. The trap is
 # recorded above `MATCH_PATH` and it is live: `parse_clustered` reports CONFORMANT with
 # `id6='assess'` for `20260817-1357-01-assess-bugs-leftover-remove-dataloss.ipd.md`, and
-# `ID6_RE.match('assess')` is True, while that record's real declared Id is `wvlk84`. Trusting the
+# `ID6_RE.match('assess')` is True, while that record's real declared Id is `97huf-for50`. Trusting the
 # slot shape alone would therefore manufacture identity claims out of ordinary slug words.
 #
 # THE DISCRIMINATOR IS THE REPOSITORY'S EXISTING ORACLE, reused rather than re-derived: a slot token
@@ -1522,7 +1522,7 @@ def id6_ownership(path: Path, id6: str) -> str:
     id6 IN THE SLOT. The discriminator is the TYPED SUBJECT FIELD: a record that names its subject
     with `- Subject-Id:`/`- Target-Id:`/`- References:` is expressing exactly the typed reference
     D140 prescribes, so its slot is a documented JOIN and not an identity claim. A file with a
-    foreign id6 in its slot, no `- Id:` of its own, and NO typed subject field is the p7dqwz shape
+    foreign id6 in its slot, no `- Id:` of its own, and NO typed subject field is the 65seb-xud22 shape
     D140 was written about, and it is the one that must be reported.
     """
 
@@ -1635,7 +1635,7 @@ def _declares_typed_subject(path: Path, id6: str) -> bool:
 
 
 # ----------------------------------------------------------------------------------------------
-# MUTATING SELECTOR CONFINEMENT (IPD eby93o E-03)
+# MUTATING SELECTOR CONFINEMENT (IPD 20beh-zes43 E-03)
 #
 # A type-scoped mutating verb (e.g. `aw rename specs <path>`) must not act on a file outside
 # that type's records tree. Resolution precedence puts direct PATH first regardless of type,
@@ -1711,7 +1711,7 @@ def resolve_for_mutation(
     if not res.paths:
         return [], f"no {record_type} artifact matched {selector!r}"
 
-    # Containment guard (IPD eby93o E-03): refuse any path outside the requested type's records tree.
+    # Containment guard (IPD 20beh-zes43 E-03): refuse any path outside the requested type's records tree.
     dirs = record_dirs(repo_root, record_type)
     for p in res.paths:
         if not dirs:
@@ -1757,7 +1757,7 @@ def resolve_one(repo_root: Path, record_type: str, token: str) -> List[Path]:
     matched paths (sorted), or [] for no match.
 
     THIS SHIM DROPS THE AMBIGUITY VERDICT, AND THAT IS WHAT LEFT THE READ SURFACES SILENT (IPD
-    paw8so). It returns `.paths` only, so the `kind` that `resolve_for_mutation` acts on - the
+    87muw-vax54). It returns `.paths` only, so the `kind` that `resolve_for_mutation` acts on - the
     `UNIQUE_KINDS` policy under which an id6 matching several files is "a data bug to fix, not
     overridable by --force" - never reaches a read caller. `aw find` consequently rendered a
     corrupt identity as an unremarkable multi-result list at exit 0 for as long as it routed
@@ -2272,7 +2272,7 @@ def resolve_tokens_across_types(
 
 # ----------------------------------------------------------------------------------------------
 # Shared normalized artifact-selector spec, flag builder, date/time expressions, batched
-# git/history timestamp engine, and record predicate filter (spec `ogd2nv` R-01..R-04, IPD bzsoai).
+# git/history timestamp engine, and record predicate filter (spec `12com-duv52` R-01..R-04, IPD 97dup-pot89).
 # ----------------------------------------------------------------------------------------------
 
 TYPE_ALIASES: dict[str, str] = {
@@ -2346,7 +2346,7 @@ def parse_status_filters(raw_statuses: Sequence[str] | None) -> set[str]:
     return result
 
 
-# Read-side priority aliases normalized at the parse boundary (attcor `rkn8ya` E-06).
+# Read-side priority aliases normalized at the parse boundary (attcor `83tuz-din21` E-06).
 _PRIORITY_FILTER_ALIASES: dict[str, str] = {"med": "medium"}
 
 
@@ -2628,7 +2628,7 @@ def parse_time_expr(expr: str) -> TimeExpr:
 
 @dataclass(frozen=True)
 class SelectorSpec:
-    """Normalized include/exclude artifact selector specification (spec `ogd2nv` R-01..R-03)."""
+    """Normalized include/exclude artifact selector specification (spec `12com-duv52` R-01..R-03)."""
 
     types: FrozenSet[str] = frozenset()
     not_types: FrozenSet[str] = frozenset()
@@ -2677,7 +2677,7 @@ def add_selector_args(
     allow_set_alias: bool = True,
     dest_prefix: str = "",
 ) -> None:
-    """Register the uniform artifact-selector flags (spec `ogd2nv` R-02) on ``parser``.
+    """Register the uniform artifact-selector flags (spec `12com-duv52` R-02) on ``parser``.
 
     Single-dash multi-letter forms (`-sid`, `-nsid`, `-mtime`, `-ctime`, `-nmtime`, `-nctime`) and
     `--<field>-not` aliases are accepted by argparse but suppressed from `--help`.

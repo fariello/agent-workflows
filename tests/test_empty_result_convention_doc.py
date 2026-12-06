@@ -159,7 +159,7 @@ class EmptyResultConventionDocSection111Tests(unittest.TestCase):
             bogus_token = "definitelybogustoken123"
 
             rc, out, err = _run_attention_in_process(root, selectors=[bogus_token])
-            # Section 11.1 / Spec 25kzda 2.4a: unresolvable named artifact is refused with exit 2
+            # Section 11.1 / Spec 76hik-sih74 2.4a: unresolvable named artifact is refused with exit 2
             self.assertEqual(rc, att.EXIT_UNRESOLVED_SELECTOR)
             self.assertIn(bogus_token, err)
             self.assertIn("no artifact matched selector", err)

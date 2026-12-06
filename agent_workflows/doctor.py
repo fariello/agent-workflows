@@ -133,7 +133,7 @@ class ArtifactsProbeResult:
     executed_warnings: List[core.Drift] = field(default_factory=list)
     untracked_skipped: int = 0
     all_drift: List[core.Drift] = field(default_factory=list)
-    # IPD 6ltz1y E-04: the shared artifact location/status audit's findings, kept as their own list
+    # IPD 64bof-puw74 E-04: the shared artifact location/status audit's findings, kept as their own list
     # because they are ADVISORY (`info` severity, so `core.drift_exit_code` does not fail on them)
     # and must be visible as facts without changing the exit code on introduction.
     audit_advisories: List[core.Drift] = field(default_factory=list)
@@ -362,7 +362,7 @@ def probe_environment(
                 pass
 
         # Layout & config. The split-brain question is answered by the ONE shared CONTENT-AWARE
-        # detector `cli._split_brain_guard` already consumes (migleftover Order 01, z1yefm E-06),
+        # detector `cli._split_brain_guard` already consumes (migleftover Order 01, 26fit-coj80 E-06),
         # not by a bare `.agents/`-exists test. Two reasons, both measured:
         #   1. `.agents/skills` is the INTENDED skills location for BOTH layouts
         #      (engine.SKILLS_DIR / resolve_skills_dir), so `.agents/` is a PERMANENT resident of a
@@ -400,14 +400,14 @@ def probe_environment(
             res.layout = "unconfigured"
 
         # Preset / records backend, via the ONE shared reader `aw status` also uses, so the two
-        # commands cannot diverge (h90ij1 E-02). This probe formerly read `.aw/config.json`, a file
+        # commands cannot diverge (21fur-xuc18 E-02). This probe formerly read `.aw/config.json`, a file
         # no layout creates, and so blanked both fields on every correctly installed repo.
         identity = project_context.read_project_identity(repo_root)
         res.preset = identity["preset"]
         res.backend = identity["records_backend"]
 
         # Versioning: delegate to the SINGLE authority for "what version is installed here"
-        # (h90ij1 E-01). Hand-rolling the probe here read `.aw/VERSION` and `.agents/VERSION`,
+        # (21fur-xuc18 E-01). Hand-rolling the probe here read `.aw/VERSION` and `.agents/VERSION`,
         # neither of which any layout writes, so a healthy install reported `not installed`.
         # `read_installed_version` returns None when not installed, which is exactly the value
         # this field already carried in that case, so the drift/report contract is unchanged.
@@ -458,12 +458,12 @@ def probe_environment(
                     )
                 )
 
-        # Stale local build check (IPD whz0oi / E-04)
+        # Stale local build check (IPD 43pit-joc57 / E-04)
         stale_build_drift = check_stale_build()
         if stale_build_drift is not None:
             res.drift.append(stale_build_drift)
 
-        # wslayout Order 05 (30jug9), spec kw5y2s Section 6.2: the emitted machine-readable layout
+        # wslayout Order 05 (97hag-wup16), spec 69pev-qin86 Section 6.2: the emitted machine-readable layout
         # document is absent from, or stale relative to, an INSTALLED workspace. Attached to THIS
         # probe (rather than `probe_artifacts`) because this probe already owns every layout and
         # version question - it is what emits `doctor.layout-split-brain` above and the
@@ -476,7 +476,7 @@ def probe_environment(
         except Exception:
             pass
 
-        # companion-bugs Order 02 (pbdtss E-02): warn when a companion-mode target repository
+        # companion-bugs Order 02 (55gam-fin80 E-02): warn when a companion-mode target repository
         # holds a stray target-local .aw/records directory, file, or symlink (live or broken).
         try:
             ctx = project_context.resolve_project_context(target_repo=str(repo_root))
@@ -590,11 +590,11 @@ def probe_artifacts(
                             res.type_drift.setdefault(t, []).append(drift_item)
                             res.all_drift.append(drift_item)
 
-        # Global setid collisions across types, PLUS the proclint 79li67 COMMIT-SCOPED untooled-status
+        # Global setid collisions across types, PLUS the proclint 14mem-zos95 COMMIT-SCOPED untooled-status
         # detector (a fast no-op unless a plan `- Status:` change is staged). Both are cross-tree /
         # commit-wide rules keyed off git state rather than a single record file.
         #
-        # COLLISION POPULATION PARITY (collpop t0jyb2).
+        # COLLISION POPULATION PARITY (collpop 79zef-men57).
         # Both surfaces (aw check and aw doctor) now agree on the collision population:
         # (1) Identity rules (check.id6-collision and check.id6-identity-slot) are terminal-inclusive
         # and are NEVER demoted into executed_warnings on either surface, because an identity collision
@@ -602,7 +602,7 @@ def probe_artifacts(
         # (2) The setid collision rule follows aw check's default (include_retired=False) and widens
         # under -a / --include-executed (passing include_retired=include_executed), matching aw check --all.
         # (3) PRECONDITION: check_engine.check_collisions making the identity-slot pass terminal-inclusive
-        # (t0jyb2 E-03) is a strict correctness precondition for passing include_retired=include_executed
+        # (79zef-men57 E-03) is a strict correctness precondition for passing include_retired=include_executed
         # here. Without E-03, passing include_retired=False to check_collisions when include_executed is
         # False would silently zero out doctor's identity-slot findings (dropping 3 true positives on the
         # live tree to 0). Pinned by tests/test_collision_population_parity.py.
@@ -631,7 +631,7 @@ def probe_artifacts(
                     continue
 
                 drift_item = core.Drift(loc, d.rule, d.detail)
-                # Identity collisions are never demoted into executed_warnings (collpop t0jyb2)
+                # Identity collisions are never demoted into executed_warnings (collpop 79zef-men57)
                 if (
                     not include_executed
                     and "executed" in loc.split("/")
@@ -640,7 +640,7 @@ def probe_artifacts(
                     res.executed_warnings.append(drift_item)
                 else:
                     res.all_drift.append(drift_item)
-        # IPD 6ltz1y E-04: the SHARED artifact location/status audit, so `aw doctor` can see the
+        # IPD 64bof-puw74 E-04: the SHARED artifact location/status audit, so `aw doctor` can see the
         # drift `aw runs` could already see. See `probe_artifact_audit` for the route choice and why
         # these findings are advisory.
         res.audit_advisories = probe_artifact_audit(
@@ -659,7 +659,7 @@ def probe_artifact_audit(
 ) -> List[core.Drift]:
     """Artifact location-versus-status drift, through the ONE shared audit (`artifact_audit`).
 
-    THIS IS THE TRACKED-ONLY ROUTE (IPD 6ltz1y E-04 route (b)), chosen deliberately over giving
+    THIS IS THE TRACKED-ONLY ROUTE (IPD 64bof-puw74 E-04 route (b)), chosen deliberately over giving
     `aw doctor` a run-record reader. THE ARGUMENT, since the plan required the choice to be recorded
     with its cost: the run-shaped audit's expected status comes from a RUN's recorded step status, and
     run records live under `.aw/records/runs/`, which is GITIGNORED, box-local, and absent from a
@@ -759,13 +759,13 @@ def probe_sanitizer(repo_root: Path) -> SanitizerProbeResult:
 
 
 # --------------------------------------------------------------------------------------
-# Installed doc reference probe (ka0g86 E-04)
+# Installed doc reference probe (25buy-sen69 E-04)
 # --------------------------------------------------------------------------------------
 
 _KNOWN_ROOTS = (".aw/", ".agents/", ".opencode/", ".claude/")
 _KNOWN_EXTENSIONS = (".md", ".py", ".toml", ".json", ".yaml", ".yml")
 _DANGLING_REF_ALLOWLIST = {
-    # Generated metadata cache created on demand by aw index rebuild (spec 4sd62s 4.5)
+    # Generated metadata cache created on demand by aw index rebuild (spec 45xew-rij49 4.5)
     ".aw/state/index.db",
     # Deprecated work surface cited in AGENTS.md as an explicitly untracked surface
     "TODO.md",
@@ -781,7 +781,7 @@ _DANGLING_REF_ALLOWLIST = {
 def _is_path_candidate(token: str) -> bool:
     """Return True if token extracted from backticks is a candidate relative path or installed root.
 
-    Candidate rule (ka0g86 E-04):
+    Candidate rule (25buy-sen69 E-04):
     A backticked span is a path candidate iff it contains no whitespace, '<', '*', '...', '!', '@',
     does not start with '/' (slash commands) or '-' (naming suffixes/options), and either starts with
     a known install root (.aw/, .agents/, .opencode/, .claude/) or matches a relative file shape with
@@ -904,7 +904,7 @@ def _extract_dangling_references(
 def probe_installed_doc_references(repo_root: Path) -> List[core.Drift]:
     """Inspect installed agent docs for backticked paths that dangle.
 
-    Scan set (ka0g86 E-04):
+    Scan set (25buy-sen69 E-04):
     - managed region of target's AGENTS.md (from <!-- aw:block --> to <!-- /aw:block -->)
     - every .aw/records/**/README.md (legacy: .agents/**/README.md outside workflows/ and skills/)
     - .aw/inbox/README.md when present
@@ -1106,7 +1106,7 @@ def check_stale_build(
 ) -> Optional[core.Drift]:
     """Detect whether an installed distribution was built from a local git checkout that is ahead.
 
-    Detection (IPD whz0oi / E-04):
+    Detection (IPD 43pit-joc57 / E-04):
     1. Read the running distribution's direct_url.json from dist_info_path (or the sibling dist-info).
     2. When url is file://<dir>, dir_info.editable is not true, <dir> is a git work tree, and its
        git rev-parse --short=<len of the build sha> HEAD differs from the +g<sha> local segment of
@@ -1465,10 +1465,10 @@ def build_remediation(d: core.Drift, repo_root: Path) -> Remediation:
         )
 
     if "setid-collision" in rule:
-        # WORDING CORRECTED by setidfix 216rgg E-06. This used to read "Set ID collision ACROSS
+        # WORDING CORRECTED by setidfix 42zuv-wuv57 E-06. This used to read "Set ID collision ACROSS
         # artifact records" and "assign a UNIQUE Set ID", which was written when the rule also
         # reported a cross-type setid. It no longer does, and cross-type UNIQUENESS is the very
-        # invariant D153 / spec `2lcqno` N1 reversed (a setid is a shared cross-type TOPIC label), so
+        # invariant D153 / spec `53kus-woy60` N1 reversed (a setid is a shared cross-type TOPIC label), so
         # that advice now describes a reason the rule cannot report. The surviving finding is one
         # setid carrying two different DESCRIPTIVES inside ONE type, for which the `aw group` command
         # is still the right recovery.
@@ -1775,17 +1775,17 @@ def build_remediation(d: core.Drift, repo_root: Path) -> Remediation:
     # still appear in a NextAction.command slot there (F-14).
     # In addition, aw doctor summary groups on (title, summary_fix), so path- or
     # id6-interpolating recoveries will fragment summary counts (F-17).
-    # The cli._run_check agent-surface overwrite remains open and is carried by 2cnvh1.
+    # The cli._run_check agent-surface overwrite remains open and is carried by 93dey-gan24.
     #
-    # docremfall x19law: terminal remediation fallback for sentinel vs real-path locations.
+    # docremfall 10kip-rod17: terminal remediation fallback for sentinel vs real-path locations.
     # 1. A sentinel location (<...>) represents a scan or probe condition, not a file, so no
     #    frontmatter or schema remedy may be asserted for it.
     # 2. Setting file_path=None follows the established convention of branch-owning non-file
     #    rules (e.g. doctor.setup-needed, doctor.layout-split-brain, doctor.version-*) rather
     #    than inventing one.
-    # 3. The recovery preference is a separate change owned by sibling plan iyilwm; the two
-    #    are orthogonal (F-03 measures iyilwm curing 1 of 7 sentinel sites and this curing 6),
-    #    and this fallback cleanly composes with iyilwm.
+    # 3. The recovery preference is a separate change owned by sibling plan 29ham-tuq73; the two
+    #    are orthogonal (F-03 measures 29ham-tuq73 curing 1 of 7 sentinel sites and this curing 6),
+    #    and this fallback cleanly composes with 29ham-tuq73.
     # 4. The closed sentinel tuple formerly guarding rglob in _categorize_drift was unreachable
     #    by construction (all sentinels short-circuit on the first branch); its deletion
     #    changed no behavior and the tuple must not be restored as a fix.
@@ -2175,7 +2175,7 @@ def render_human_report(report: DoctorReport, term: T.Term) -> str:
         lines.append(
             f"  Notice:      Excluded {art.untracked_skipped} artifact(s) in untracked/ directories (use --include-untracked to include)"
         )
-    # IPD 6ltz1y E-04: the shared audit's advisories, reported as facts and labelled ADVISORY so a
+    # IPD 64bof-puw74 E-04: the shared audit's advisories, reported as facts and labelled ADVISORY so a
     # reader knows they do not fail the gate. Silence when clean, like the other sections.
     if art.audit_advisories:
         lines.append(

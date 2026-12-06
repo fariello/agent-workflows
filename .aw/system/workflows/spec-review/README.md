@@ -11,8 +11,8 @@ that yields a verdict, a record, and a status transition.
 
 ## Why this is a separate package and not a generalization of `plan-review`
 
-MAINTAINER RULING, 2026-09-04 (IPD `5slbpi` OQ-01, spec `6m4kow` R-10): the spec reviewer is a
-SEPARATE `spec-review/` package, NOT a conditional generalization of `plan-review/`. Spec `6m4kow`
+MAINTAINER RULING, 2026-09-04 (IPD `27xuw-yag50` OQ-01, spec `52put-kuc22` R-10): the spec reviewer is a
+SEPARATE `spec-review/` package, NOT a conditional generalization of `plan-review/`. Spec `52put-kuc22`
 Section 5 deliberately left the shape to the graduating plan; the maintainer decided it. This
 section RECORDS that decision and the evidence behind it so the next reader inherits the reasoning
 instead of re-deriving it, and so the choice is not silently re-litigated.
@@ -24,7 +24,7 @@ optional prose, and there are three of them in a 601-line body:
 | Site | Obligation | Why it cannot apply to a spec |
 |---|---|---|
 | `plan-review/plan-review.md`, "Structural preflight (before semantic review)" | The `aw ipd lint --phase author` structural preflight, run as a GATE | `aw ipd lint` is IPD-only. Worse, the preflight is GUARDED ("For each eligible plan that is an agent-executable IPD"), so handed a spec it would SKIP rather than fail, and a gate that passes by not running is worse than no gate. |
-| `plan-review/steps/s7-finalize.md`, "Record the review round" | The REQUIRED `aw reviews record --readiness` recording (replacing the legacy `- Readiness:` front-matter write) | `readiness` is a plan field. Spec `25kzda` Section 3.3 stops a reviewed spec at an unconditional human approval gate even under `--full-auto`, so a spec has no automated readiness to record, and `aw reviews record` refuses `--readiness` on a spec subject. Manufacturing a readiness value on a spec would create a machine signal no consumer may act on. |
+| `plan-review/steps/s7-finalize.md`, "Record the review round" | The REQUIRED `aw reviews record --readiness` recording (replacing the legacy `- Readiness:` front-matter write) | `readiness` is a plan field. Spec `76hik-sih74` Section 3.3 stops a reviewed spec at an unconditional human approval gate even under `--full-auto`, so a spec has no automated readiness to record, and `aw reviews record` refuses `--readiness` on a spec subject. Manufacturing a readiness value on a spec would create a machine signal no consumer may act on. |
 | `plan-review/steps/r2-executability.md`, "G. Plan executability" and `steps/r4-engineering.md`, "Executability: Right-sizing and conceptual density" | The E/V-bijection and per-E-item right-sizing rubric | A spec has no `E-*`/`V-*` checklists at all. Applying the rubric to a spec produces findings about a structure the artifact does not have. |
 
 `plan-review` and `plan-review-long` are held in DELIBERATE PARITY (`plan-review.md`), so three
@@ -38,8 +38,8 @@ See "Keeping this from drifting" below, which is the mitigation, not a hope.
 ## The constraint the ruling does NOT relax
 
 The findings/verdict/record machinery is shared EXACTLY ONCE. A separate BODY is authorized; a
-separate RECORD FORMAT is not, and a design that forks the record is rejected (spec `6m4kow`
-Section 5, restated in `5slbpi` E-01). Concretely, and verifiably by grep:
+separate RECORD FORMAT is not, and a design that forks the record is rejected (spec `52put-kuc22`
+Section 5, restated in `27xuw-yag50` E-01). Concretely, and verifiably by grep:
 
 - `agent_workflows/review_findings.py` remains the SINGLE writer and parser of a `.review.md`. This
   workflow writes the same columns, through the same module, into the same flat

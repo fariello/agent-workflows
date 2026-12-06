@@ -1,4 +1,4 @@
-"""Behavioral tests for `agent_workflows.suite_cache` and `aw suite` (IPD `0o0wt2` E-08).
+"""Behavioral tests for `agent_workflows.suite_cache` and `aw suite` (IPD `31pef-puk64` E-08).
 
 All tests use isolated `git init` fixture repositories with their own `pytest.ini`,
 `AW_NO_REEXEC=1`, and `PYTHONPATH` pointing at this checkout, so cache records are
@@ -30,8 +30,8 @@ def _private_suite_lock_dir(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> Iterator[Path]:
     # Point AW_SUITE_LOCK_DIR at a private per-test directory so this module never waits
-    # on machine-wide suite slots held by enclosing runs or peer drivers (backlog jycfw3,
-    # avoiding the 240s hang guard ceiling; same mechanism as twz0tw / 548fa71da).
+    # on machine-wide suite slots held by enclosing runs or peer drivers (backlog 34tak-toc33,
+    # avoiding the 240s hang guard ceiling; same mechanism as 27yid-wig47 / 548fa71da).
     lock_dir = tmp_path / ".suite-locks"
     monkeypatch.setenv("AW_SUITE_LOCK_DIR", str(lock_dir))
     yield lock_dir
@@ -494,7 +494,7 @@ def test_runner_seams_cache_hit_miss_and_failure_rerun(tmp_path: Path) -> None:
         # 2. Seam 2 (`start_suite_baseline`): detached baseline checkout at the same commit hits the shared cache
         run_obj, absent_obj = runner_shared.start_suite_baseline(
             repo,
-            id6="0o0wt2",
+            id6="31pef-puk64",
             attempt=1,
             base_commit=base_commit,
             argv=list(runner_shared.SUITE_CHECK_ARGV),
@@ -523,7 +523,7 @@ def test_runner_seams_cache_hit_miss_and_failure_rerun(tmp_path: Path) -> None:
             "options": {"validate": False},
         }
         item: dict[str, object] = {
-            "id6": "0o0wt2",
+            "id6": "31pef-puk64",
             "base_commit": base_commit,
             "lane_head": base_commit,
             "attempts": [],
@@ -584,7 +584,7 @@ def test_runner_seams_cache_hit_miss_and_failure_rerun(tmp_path: Path) -> None:
         # Seam 2 re-runs (`cached: False`)
         run_fail, absent_fail = runner_shared.start_suite_baseline(
             repo,
-            id6="0o0wt2",
+            id6="31pef-puk64",
             attempt=2,
             base_commit=fail_commit,
             argv=list(runner_shared.SUITE_CHECK_ARGV),
@@ -604,7 +604,7 @@ def test_runner_seams_cache_hit_miss_and_failure_rerun(tmp_path: Path) -> None:
 
         # Seam 3 re-runs (`cached: False`)
         item_fail: dict[str, object] = {
-            "id6": "0o0wt2",
+            "id6": "31pef-puk64",
             "base_commit": fail_commit,
             "lane_head": fail_commit,
             "attempts": [],
@@ -634,7 +634,7 @@ def test_rendered_prompts_contain_aw_suite(tmp_path: Path) -> None:
 
     item = {
         "position": 1,
-        "id6": "0o0wt2",
+        "id6": "31pef-puk64",
         "setid": "suiteeff",
         "status": "in-progress",
         "configured_file": "plan.ipd.md",

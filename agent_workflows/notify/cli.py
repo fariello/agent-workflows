@@ -1,4 +1,4 @@
-"""CLI entrypoints and handlers for the aw notify command family (spec 6kwd2e R10.6, R10.9).
+"""CLI entrypoints and handlers for the aw notify command family (spec 21bis-mex58 R10.6, R10.9).
 
 Provides setup (telegram, webhook, command), test, status, disable, and listen.
 """
@@ -99,7 +99,7 @@ def run_status(
     term: _term.Term,
     context: Optional[OutputContext] = None,
 ) -> int:
-    """Report status of configured notification channels (spec 6kwd2e R10.9)."""
+    """Report status of configured notification channels (spec 21bis-mex58 R10.9)."""
     ctx = context or OutputContext()
     repo = Path.cwd()
     policy = config.read_notify_policy(repo)
@@ -244,7 +244,7 @@ def run_disable(
     term: _term.Term,
     context: Optional[OutputContext] = None,
 ) -> int:
-    """Disable a notification channel in user configuration (spec 6kwd2e R10.9)."""
+    """Disable a notification channel in user configuration (spec 21bis-mex58 R10.9)."""
     ctx = context or OutputContext()
     channel = getattr(args, "channel", "").strip().lower()
 
@@ -342,7 +342,7 @@ def run_test(
     term: _term.Term,
     context: Optional[OutputContext] = None,
 ) -> int:
-    """Send a test notification to configured channels (spec 6kwd2e R10.9)."""
+    """Send a test notification to configured channels (spec 21bis-mex58 R10.9)."""
     ctx = context or OutputContext()
     target_channel = getattr(args, "channel", None)
     effective = config.effective_channels()
@@ -595,7 +595,7 @@ def run_setup_telegram(
     term: _term.Term,
     context: Optional[OutputContext] = None,
 ) -> int:
-    """Guided pairing and setup for Telegram notifications (spec 6kwd2e R10.9)."""
+    """Guided pairing and setup for Telegram notifications (spec 21bis-mex58 R10.9)."""
     ctx = context or OutputContext()
 
     # Refuse non-interactive execution or --agent (A54, E-01)
@@ -907,7 +907,7 @@ def run_setup_webhook(
     term: _term.Term,
     context: Optional[OutputContext] = None,
 ) -> int:
-    """Setup webhook notification channel (spec 6kwd2e R10.9)."""
+    """Setup webhook notification channel (spec 21bis-mex58 R10.9)."""
     ctx = context or OutputContext()
 
     url: str = ""
@@ -995,7 +995,7 @@ def run_setup_command(
     term: _term.Term,
     context: Optional[OutputContext] = None,
 ) -> int:
-    """Setup command hook notification channel (spec 6kwd2e R10.9)."""
+    """Setup command hook notification channel (spec 21bis-mex58 R10.9)."""
     ctx = context or OutputContext()
 
     raw_argv = list(getattr(args, "argv", []) or [])
@@ -1058,7 +1058,7 @@ def run_listen(
     term: _term.Term,
     context: Optional[OutputContext] = None,
 ) -> int:
-    """Foreground Telegram listener for answering questions from finished runs (spec 6kwd2e R10.6)."""
+    """Foreground Telegram listener for answering questions from finished runs (spec 21bis-mex58 R10.6)."""
     ctx = context or OutputContext()
     effective = config.effective_channels()
 

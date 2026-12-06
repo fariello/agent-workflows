@@ -1,4 +1,4 @@
-"""Gate and setter cache-parity and offline execution tests (spec `4sd62s` AC-1a, AC-12; IPD `t4gl15` E-13 / E-14).
+"""Gate and setter cache-parity and offline execution tests (spec `45xew-rij49` AC-1a, AC-12; IPD `30foh-yen29` E-13 / E-14).
 
 Exercises `aw ipd set to-review <plan>`, `aw ipd-status-untooled-gate`, `aw ipd-executed-gate`,
 and `aw backlog-blocking-close-gate` across cold, warm, deleted, and corrupt SQLite cache states,

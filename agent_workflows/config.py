@@ -77,7 +77,7 @@ _ALLOWED_DEFAULT_KEYS = frozenset({"backup", "prune", "migrate_layout", "leftove
 #: The allowed values for ``defaults.leftovers``.
 LEFTOVERS_VALUES: Tuple[str, ...] = ("keep", "remove", "defer")
 
-#: The tiers a user may pin ``color_depth`` to, in ladder order (spec `uonrjg` R9.3a.1/R9.3a.4).
+#: The tiers a user may pin ``color_depth`` to, in ladder order (spec `40guz-bip54` R9.3a.1/R9.3a.4).
 #:
 #: DUPLICATED AS LITERALS RATHER THAN IMPORTED FROM ``term``, and that is the one deliberate
 #: duplication here. ``term`` resolves the depth and therefore reads this config store
@@ -110,7 +110,7 @@ class ConfigKeySpec:
     """One declarative config key: its name, type, help text, and value constraint.
 
     ``allowed_values`` CONSTRAINS AN ENUM-VALUED KEY, and it is declarative rather than a check
-    hand-written at the setter (plan `pow5sj` OQ-01, route chosen at execution). Two reasons decided
+    hand-written at the setter (plan `47pas-hax28` OQ-01, route chosen at execution). Two reasons decided
     it. FIRST, the alternative already exists here in its hand-rolled form and shows the cost:
     ``_ALLOWED_REPOS_KEYS`` is validated by a bespoke ``if canon_key == "repos"`` branch inside
     ``set_config_value``, so every future enum key would add another branch to one function and the
@@ -765,7 +765,7 @@ def set_config_value(
     # The DECLARATIVE value constraint (`ConfigKeySpec.allowed_values`). Applied to every key that
     # declares one, so an enum key is constrained by its own schema entry rather than by a branch
     # added here. The message NAMES THE ACCEPTED SET because a bare "invalid value" leaves the user
-    # guessing, and criterion A12c of spec `uonrjg` requires the set be named.
+    # guessing, and criterion A12c of spec `40guz-bip54` requires the set be named.
     allowed_values = spec.allowed_values
     if allowed_values is not None:
         candidate = (
@@ -1327,7 +1327,7 @@ def expanded_excludes(config: Dict[str, Any]) -> List[str]:
 
 
 # --------------------------------------------------------------------------------------
-# ipddeps Order ovbnyq (spec 25kzda 2.11): the ONE dependency-schema cutover marker.
+# ipddeps Order 75zec-yag10 (spec 76hik-sih74 2.11): the ONE dependency-schema cutover marker.
 #
 # Recorded in the COMMITTED, portable project policy (`.aw/config/project.json`) as the
 # `dependency_schema_cutover` key. It is read here (not via the XDG user config, which drops
@@ -1342,7 +1342,7 @@ CUTOVERS_KEY = "cutovers"
 
 # ---- TWO DIFFERENT DATES, AND CONFUSING THEM IS THE RECURRING MISTAKE ----------------------------
 #
-# Written out because the distinction has now cost two review round trips (most recently plan `x75obw`
+# Written out because the distinction has now cost two review round trips (most recently plan `90noc-joc23`
 # OQ-03, 2026-09-21, which was escalated to the maintainer as a contradiction and turned out not to be
 # one). A cutover involves TWO dates that look alike and are not the same quantity:
 #
@@ -1373,7 +1373,7 @@ CUTOVERS_KEY = "cutovers"
 # exposure in the opposite direction.
 #
 # AND WHAT GOES WRONG IF YOU "FIX" THIS BY STAMPING THE CURRENT INSTALL DATE INSTEAD (rejected as
-# option (b) of `x75obw` OQ-03): the boundary becomes TODAY for every existing repository, which
+# option (b) of `90noc-joc23` OQ-03): the boundary becomes TODAY for every existing repository, which
 # permanently grandfathers every artifact that already violates the new rule. The install-history
 # search exists specifically to avoid that, so replacing it with "now" is strictly worse than the
 # hardcoded date it removes, not merely more literal.
@@ -1384,21 +1384,21 @@ KNOWN_FEATURE_CUTOVERS: Dict[str, str] = {
     "spec_id6": "2026-08-28",
     "dependency_schema": "2026-09-01",
     "carrier_obligations": "2026-09-19",
-    # setidlen `x75obw` E-02. Registered per OQ-03's maintainer resolution (option (a)): the value
+    # setidlen `90noc-joc23` E-02. Registered per OQ-03's maintainer resolution (option (a)): the value
     # here is the FEATURE INTRODUCTION date (date 1 above), never the enforcement boundary, so the
     # directive "the cutover must be stamped into project.json dynamically" is satisfied by this
     # registration rather than violated by it. Leaving it OUT is the failure mode the block comment
     # above names: `resolve_cutover_date` would fail open to `None` forever, the `error` tier would
     # be unreachable, and the length rule would ship as decoration.
     "setid_length": "2026-09-23",
-    # promptid6 `ubac5n` E-03. The prompts id6-in-filename adoption, the exact twin of `spec_id6`
+    # promptid6 `76pux-ber13` E-03. The prompts id6-in-filename adoption, the exact twin of `spec_id6`
     # above. Registered for the reason the block comment gives: WITHOUT the entry
     # `resolve_cutover_date` falls through to its tier-3 `None` in any repository that has not hand
     # written the key, and `check_engine._prompt_requires_id6` would then lean on its module fallback
     # forever instead of a per-repo stamped boundary. The value is the FEATURE INTRODUCTION date, not
     # the enforcement boundary; `sync_cutovers_on_install` stamps the per-repo boundary from it.
     "prompt_id6": "2026-09-21",
-    # walkthroughid6 `nrqo90` E-03. The walkthroughs id6-in-filename adoption, the exact twin of
+    # walkthroughid6 `68bub-ret15` E-03. The walkthroughs id6-in-filename adoption, the exact twin of
     # `prompt_id6` and `spec_id6` above. Registered for the reason the block comment gives: WITHOUT
     # the entry `resolve_cutover_date` falls through to its tier-3 `None` in any repository that has
     # not hand written the key, and `check_engine._walkthrough_requires_id6` would then lean on its
@@ -1406,36 +1406,36 @@ KNOWN_FEATURE_CUTOVERS: Dict[str, str] = {
     # INTRODUCTION date, not the enforcement boundary; `sync_cutovers_on_install` stamps the per-repo
     # boundary from it.
     "walkthrough_id6": "2026-09-27",
-    # gateatrest `b24o3q` E-01: release-gate close backstop at-rest whole-tree arm. Registered
+    # gateatrest `69cey-kep21` E-01: release-gate close backstop at-rest whole-tree arm. Registered
     # for the reason the block comment gives: WITHOUT the entry `resolve_cutover_date` falls
     # through to its tier-3 `None` in any repository that has not hand written the key, and
     # `check_engine.check_release_gate_consistency`'s at-rest arm would skip every item.
     # The value is the FEATURE INTRODUCTION date, not the enforcement boundary;
     # `sync_cutovers_on_install` stamps the per-repo boundary from it.
     "release_gate_at_rest": "2026-10-01",
-    # gradcover `sbiv1j` E-04: graduation completeness check. Registered for the reason the block comment
+    # gradcover `61faj-cof29` E-04: graduation completeness check. Registered for the reason the block comment
     # gives: WITHOUT the entry `resolve_cutover_date` falls through to its tier-3 `None` in any
     # repository that has not hand written the key, and `check_engine.check_graduation_incomplete`
     # would skip every item. The value is the FEATURE INTRODUCTION date, not the enforcement boundary;
     # `sync_cutovers_on_install` stamps the per-repo boundary from it.
     "graduation_ready": "2026-10-06",
-    # reqids `rtvdak` E-06 / spec `89xjll` Section 5.1. Registered per the block comment above:
+    # reqids `49cod-cab33` E-06 / spec `72wad-nit19` Section 5.1. Registered per the block comment above:
     # the value here is the FEATURE INTRODUCTION date, never the enforcement boundary;
     # `sync_cutovers_on_install` stamps the per-repo boundary from it.
     # Leaving it OUT is the failure mode the block comment above names: `resolve_cutover_date`
     # would fail open to `None` forever in any repository without a stamped key or install history,
     # and `spec_plan_trace` would grandfather every spec forever (the decoration mode).
     "spec_requirement_ids": "2026-10-01",
-    # legacyfin `18kg7o` E-01. `aw ipd begin` and its receipt shipped 2026-08-24 (94f36a10b). A plan
+    # legacyfin `60vux-heg35` E-01. `aw ipd begin` and its receipt shipped 2026-08-24 (94f36a10b). A plan
     # approved before this repo's boundary could not have been begun, so finalize derives its
     # baseline from git instead of refusing it; after the boundary a missing receipt is a skipped
     # step and needs `--without-receipt REASON`. See `plan_predates_cutover`.
     "ipd_begin_receipt": "2026-08-24",
-    # legacyfin `18kg7o` E-01. The plan format reached its current required set on 2026-10-08, when
+    # legacyfin `60vux-heg35` E-01. The plan format reached its current required set on 2026-10-08, when
     # `IPD-M113` made `Readiness` required (the newest of the required fields and headings). A pending
     # plan dated before this repo's boundary gets the reduced legacy check in `ipd_lint.lint_file`.
     "ipd_plan_format": "2026-10-08",
-    # artifact-ids `ffuujj` E-02 / spec `2aqq1c` R2.6. Registered per the block comment above:
+    # artifact-ids `77wuy-hek50` E-02 / spec `76yeh-wib20` R2.6. Registered per the block comment above:
     # the value here is the FEATURE INTRODUCTION date, never the enforcement boundary;
     # `sync_cutovers_on_install` stamps the per-repo boundary into `.aw/config/project.json`
     # under `cutovers.mnemonic_setid`, and `resolve_cutover_date(repo_root, "mnemonic_setid", ...)`
@@ -1793,7 +1793,7 @@ def dependency_cutover_date(repo_root: "os.PathLike[str] | str") -> Optional[str
 
 
 # --------------------------------------------------------------------------------------
-# revgate Order 01 (15zvu6) E-05: the ONE review-findings gate threshold.
+# revgate Order 01 (57mir-sis78) E-05: the ONE review-findings gate threshold.
 #
 # Recorded in the COMMITTED, portable project policy (`.aw/config/project.json`) as the
 # `review_findings_gate` key, read HERE and not via the XDG user config (which drops unknown keys).
@@ -1862,7 +1862,7 @@ def findings_gate_threshold(repo_root: "os.PathLike[str] | str") -> str:
 
 
 # --------------------------------------------------------------------------------------
-# gatekinds Order 01 (kxawm4) E-01: repository-policy release gating work kinds.
+# gatekinds Order 01 (43sig-guc84) E-01: repository-policy release gating work kinds.
 #
 # Work kinds whose live items automatically carry `- Blocks-Release:` (e.g. `bug`, `security`).
 # Defaults to `bug` alone, preserving existing behavior when unconfigured.
@@ -2016,9 +2016,9 @@ def release_gate_work_kinds(
 
 
 # --------------------------------------------------------------------------------------
-# retrytier Order 01 (y4adch) E-01/E-02: the ONE repository-policy retry budget.
+# retrytier Order 01 (16yut-dam79) E-01/E-02: the ONE repository-policy retry budget.
 #
-# Spec 25kzda 5.5 declares a THREE-TIER precedence for the correction budget - CLI over
+# Spec 76hik-sih74 5.5 declares a THREE-TIER precedence for the correction budget - CLI over
 # repository policy over the default of 2 - and this key is the MIDDLE tier's home. Spec 5.5 names
 # it `run.retry_budget`, so it is read as the `retry_budget` member of a `run` object rather than as
 # a bare top-level key: the spec is `approved` and names a nested path, so honoring it is not a
@@ -2033,7 +2033,7 @@ def release_gate_work_kinds(
 # round-trips safely without a schema change.
 #
 # THE FAILURE POSTURE IS A THIRD ONE, AND IT IS WRITTEN DOWN HERE SO THE NEXT KEY FOLLOWS IT RATHER
-# THAN RE-DERIVING THE QUESTION (maintainer decision, 2026-09-10, recorded verbatim in plan `y4adch`
+# THAN RE-DERIVING THE QUESTION (maintainer decision, 2026-09-10, recorded verbatim in plan `16yut-dam79`
 # OQ-01): "FALL BACK TO THE DEFAULT AND EMIT A VISIBLE WARNING NAMING THE KEY AND THE BAD VALUE."
 # The cutover marker is fail-OPEN and silent; `review_findings_gate` falls back to a SAFE default and
 # is also silent; NEITHER refuses and neither warns. This key falls back AND WARNS, because a retry
@@ -2047,7 +2047,7 @@ def release_gate_work_kinds(
 # A per-invocation mistake refuses; a shared-file mistake warns and continues.
 #
 # THE BOUND IS NOT DEFINED HERE. It is `run_recovery.validate_retry_budget`'s single definition
-# (0..10 inclusive, executed plan `sq61qd`), reached by the caller
+# (0..10 inclusive, executed plan `40wot-beh99`), reached by the caller
 # (`runner_shared.resolve_retry_budget`). This accessor deliberately returns the RAW value and never
 # range-checks it, so the bound cannot acquire a second copy in this file.
 # --------------------------------------------------------------------------------------
@@ -2060,7 +2060,7 @@ RUN_RETRY_BUDGET_MEMBER = "retry_budget"
 #: The member of the `run` object holding repository global fix-it turn caps.
 RUN_FIX_IT_CAPS_MEMBER: str = "fix_it_caps"
 
-#: Default values for global fix-it turn caps (spec 25kzda 5.5, IPD c0oysi).
+#: Default values for global fix-it turn caps (spec 76hik-sih74 5.5, IPD 99sak-diy81).
 FIX_IT_CAPS_DEFAULTS: Dict[str, int] = {
     "per_artifact": 20,
     "per_set_floor": 20,
@@ -2114,7 +2114,7 @@ def policy_retry_budget(
     definition in `run_recovery.validate_retry_budget` and the caller
     (`runner_shared.resolve_retry_budget`) reaches it, so this layer cannot grow a second copy of it.
 
-    READ FROM `run.retry_budget`, which is the path spec 25kzda 5.5 names. A BARE top-level integer
+    READ FROM `run.retry_budget`, which is the path spec 76hik-sih74 5.5 names. A BARE top-level integer
     under the same member name is also accepted, because a repository owner writing the obvious flat
     form should not be silently ignored; both precedents in this file tolerate a convenience shape
     the same way.
@@ -2341,7 +2341,7 @@ def policy_fix_it_caps(
     *,
     warn: Any = None,
 ) -> Dict[str, int]:
-    """The repository-policy global fix-it turn caps (spec 25kzda 5.5, IPD c0oysi).
+    """The repository-policy global fix-it turn caps (spec 76hik-sih74 5.5, IPD 99sak-diy81).
 
     Reads `.aw/config/project.json` under `run.fix_it_caps` (or top-level `fix_it_caps`).
     Returns a dictionary mapping the five cap members to non-negative integers.
@@ -2410,7 +2410,7 @@ def policy_fix_it_caps(
 
 
 # --------------------------------------------------------------------------------------
-# setidlen Order 01 (x75obw) E-01: the ONE setid LENGTH policy.
+# setidlen Order 01 (90noc-joc23) E-01: the ONE setid LENGTH policy.
 #
 # TWO SEPARATE THINGS LIVE IN TWO SEPARATE PLACES, and keeping them apart is the whole point of this
 # section. The THRESHOLDS (how long a setid may be) are POLICY and live under the optional `setids`
@@ -2418,7 +2418,7 @@ def policy_fix_it_caps(
 # refuse) is a CUTOVER and lives under `cutovers.setid_length`, resolved by the ONE generic
 # `resolve_cutover_date` above. There is deliberately NO `setids.cutover_date`: a second place for a
 # cutover date is how the two drift, and only `cutovers.<feature>` is resolvable by the shipped
-# resolver (plan `x75obw` review, finding PR-401).
+# resolver (plan `90noc-joc23` review, finding PR-401).
 #
 # THERE IS ALSO NO SECOND STAMPER. `sync_cutovers_on_install` above already stamps every feature in
 # `KNOWN_FEATURE_CUTOVERS` (where `setid_length` is now registered), already preserves an existing
@@ -2472,7 +2472,7 @@ class SetidPolicy:
 
         Pure length judgement with NO date/grandfathering in it: the caller owns the cutover
         decision, because a setid is a SHARED label spanning artifacts with different dates and only
-        the caller knows which ARTIFACT it is judging (plan `x75obw` OQ-04).
+        the caller knows which ARTIFACT it is judging (plan `90noc-joc23` OQ-04).
         """
         length = len(setid or "")
         if length > self.max_length:
@@ -2567,7 +2567,7 @@ def validate_setid_length_for_authoring(
 ) -> Tuple[Optional[str], Optional[str]]:
     """The ONE authoring-time setid length guard. Returns ``(error, warning)``, either may be None.
 
-    setidlen `x75obw` E-06. ONE validator, called by every `--set`-taking creation/regrouping verb
+    setidlen `90noc-joc23` E-06. ONE validator, called by every `--set`-taking creation/regrouping verb
     (`aw ipd scaffold`, `aw backlog new`, `aw research new`, `aw group`), rather than a length
     comparison copied into each. That is not tidiness: the maximum has ZERO MARGIN (the longest real
     setid is exactly 24), so four independent comparisons are four chances to disagree about whether
@@ -2583,7 +2583,7 @@ def validate_setid_length_for_authoring(
     MUST still proceed. An empty/None setid returns `(None, None)`: whether `--set` is required is each
     verb's own business, and several legitimately default it.
 
-    NOTE: This length-only guard predates spec ``2aqq1c`` R2 (mnemonic set IDs). Authoring verbs
+    NOTE: This length-only guard predates spec ``76yeh-wib20`` R2 (mnemonic set IDs). Authoring verbs
     migrated to mnemonic enforcement (including ``aw specs new``, which now supports ``--set`` and
     derives a mnemonic set ID by default) call :func:`validate_setid_for_authoring`, which enforces
     both mnemonic syntax/no-artifact-ID rules and these ``SetidPolicy`` length thresholds.
@@ -2618,7 +2618,7 @@ def validate_setid_for_authoring(
     own_id: Optional[str] = None,
     forbidden_ids: Optional[Iterable[str]] = None,
 ) -> Tuple[Optional[str], Optional[str]]:
-    """Shared authoring-time mnemonic and length validator for ``--set`` (spec ``2aqq1c`` R2).
+    """Shared authoring-time mnemonic and length validator for ``--set`` (spec ``76yeh-wib20`` R2).
 
     Returns ``(None, None)`` only when ``setid`` is ``None`` or the empty string ``""``. Never
     strips ``setid`` before validation, so whitespace-only strings and trailing newlines are
@@ -2649,10 +2649,10 @@ def validate_setid_for_authoring(
 
 
 # --------------------------------------------------------------------------------------
-# artifact-ids Order 13 (ffuujj) E-02: Per-repository artifact ID issuance mode policy
+# artifact-ids Order 13 (77wuy-hek50) E-02: Per-repository artifact ID issuance mode policy
 # --------------------------------------------------------------------------------------
 
-#: Portable project policy key in `.aw/config/project.json` for artifact ID issuance (spec 2aqq1c R6.2).
+#: Portable project policy key in `.aw/config/project.json` for artifact ID issuance (spec 76yeh-wib20 R6.2).
 #: Deliberately omitted from XDG user `CONFIG_SCHEMA` because issuance mode is a committed
 #: repository policy, not a per-user preference.
 ARTIFACT_IDS_POLICY_KEY = "artifact_ids"
@@ -2723,7 +2723,7 @@ def get_artifact_id_issuance_mode(
 
 
 # --------------------------------------------------------------------------------------
-# cihealth Order 02 (n7xlhm) E-01: Periodic checkup settings
+# cihealth Order 02 (24coq-bop80) E-01: Periodic checkup settings
 # --------------------------------------------------------------------------------------
 
 CI_CHECKUP_INTERVAL_COMMITS_KEY = "ci_checkup_interval_commits"
@@ -2900,7 +2900,7 @@ CI_RED_EXEMPT_SETS_DEFAULT: Tuple[str, ...] = ()
 
 
 def ci_red_exempt_sets(repo_root: Any = None, *, warn: Any = None) -> List[str]:
-    """Read `ci_red_exempt_sets` from `.aw/config/project.json` (s4z5n8 E-01).
+    """Read `ci_red_exempt_sets` from `.aw/config/project.json` (36guv-mow72 E-01).
 
     Returns a list of non-empty setid strings that are exempt from the red-CI
     run-start stop, defaulting to `[]`. If `repo_root` is a Mapping, validates it

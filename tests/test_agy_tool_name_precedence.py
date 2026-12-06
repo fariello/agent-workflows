@@ -1,4 +1,4 @@
-"""Cross-reader parity tests for Antigravity tool-name precedence (n8we3u).
+"""Cross-reader parity tests for Antigravity tool-name precedence (87hop-bur10).
 
 Ensures all four live in-tree readers:
 1. runners.agy.render_agy_event

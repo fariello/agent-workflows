@@ -1,4 +1,4 @@
-"""Behavioral tests for read-verb zero-match selector refusal (IPD yxsfjc E-08).
+"""Behavioral tests for read-verb zero-match selector refusal (IPD 69fov-xuz24 E-08).
 
 Asserts on exit codes, stdout/stderr bytes, and parsed records only. Never asserts on
 source code text or inspect (GUIDING_PRINCIPLES P16).

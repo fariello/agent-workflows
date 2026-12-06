@@ -1,6 +1,6 @@
 """Compact-workflow migration: typed contracts, generated shims/skills, and promotion gates.
 
-awoptimize Order 16 (`g6zjao`). This module is the THIRD and FINAL migration stage of the
+awoptimize Order 16 (`20jiw-ber81`). This module is the THIRD and FINAL migration stage of the
 workflow-family migration (Order 14 = inventory + shared assess/advise + plan-review collapse;
 Order 15 = complex orchestrated coordinators). It migrates the COMPACT / deterministic-first
 workflows -- getting-started, list-workflows, whatnext, handoff, research (whose body dir is

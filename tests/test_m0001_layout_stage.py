@@ -1,6 +1,6 @@
 """Behavioral fixture tests for m0001 embedded stage-one layout migration, external backends, and cross-stage rollback.
 
-IPD bv4kkj (E-01..E-05 / V-01..V-05). Spec 4sd62s Sections 5.1, 5.2, 5.2a items 2, 3, 5, and AC-18.
+IPD 54fem-qug23 (E-01..E-05 / V-01..V-05). Spec 45xew-rij49 Sections 5.1, 5.2, 5.2a items 2, 3, 5, and AC-18.
 Every test operates on isolated ``tmp_path`` git repositories with zero source-code inspection.
 """
 
@@ -790,7 +790,7 @@ def test_m0001_stage2_failure_rollback_restores_workflow_artifacts_and_prunes_aw
 
 
 # --------------------------------------------------------------------------------------
-# IPD dvxh1p (backlog 9bg1uk): integration lock runs/ info/exclude across backends
+# IPD 46zov-jok45 (backlog 73juf-yun82): integration lock runs/ info/exclude across backends
 # --------------------------------------------------------------------------------------
 
 

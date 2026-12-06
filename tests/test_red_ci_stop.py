@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Behavioral tests for the red-CI run-start stop and `--allow-red-ci` override (`s4z5n8`).
+"""Behavioral tests for the red-CI run-start stop and `--allow-red-ci` override (`36guv-mow72`).
 
 Drives the real runner entry points (`oc_runipd.main`, `agy_runipd.main`, `cli.main`) with a
 scripted host executable and pre-written checkup records, asserting on exit codes, stdout/stderr,
@@ -256,9 +256,9 @@ def test_ci_red_exempt_sets_config_loader(tmp_path: Path) -> None:
 
 def test_pure_decide_red_ci_gate_verdicts() -> None:
     q_normal = [{"id6": "tst001", "setid": "other"}]
-    q_exempt = [{"id6": "s4z5n8", "setid": "cihealth"}]
+    q_exempt = [{"id6": "36guv-mow72", "setid": "cihealth"}]
     q_mixed = [
-        {"id6": "s4z5n8", "setid": "cihealth"},
+        {"id6": "36guv-mow72", "setid": "cihealth"},
         {"id6": "tst001", "setid": "other"},
     ]
     rec_red = {

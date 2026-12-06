@@ -1,4 +1,4 @@
-"""Tests for the analytics privacy projector (IPD bzz5e6, Set runanalytics, E-04 and E-06).
+"""Tests for the analytics privacy projector (IPD 50muk-wav49, Set runanalytics, E-04 and E-06).
 
 WHAT MAKES THIS SUITE THE FALSIFIABLE HALF OF THE PRIVACY CLAIM. The projector is a WRITE-side
 allowlist, so on its own it can only be tested against the cases its author imagined. These tests
@@ -15,7 +15,7 @@ full of real-shaped secrets is a leak that ships, and pasting one here would mak
 
 Stdlib unittest only.
 
-Restored for backlog q86fxm from findings b1mx2w and source revision 19313eed^; source-reading tests were deliberately not restored per repository conventions.
+Restored for backlog 22xem-raq70 from findings 73zom-mat56 and source revision 19313eed^; source-reading tests were deliberately not restored per repository conventions.
 """
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""Tests for placement switch footprint retirement (IPD gjylny / Set cfgreloc)."""
+"""Tests for placement switch footprint retirement (IPD 33tux-rem26 / Set cfgreloc)."""
 
 from __future__ import annotations
 

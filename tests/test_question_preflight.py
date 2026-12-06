@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Tests for pre-flight sweep of pre-existing open questions (spec 6kwd2e R1, qchan-07 4kkcex E-01..E-05).
+"""Tests for pre-flight sweep of pre-existing open questions (spec 21bis-mex58 R1, qchan-07 21deb-ney65 E-01..E-05).
 
 Guards that:
 1. Collector scope (A1): collects open questions from queued artifacts; excludes deferred/resolved;
@@ -395,7 +395,7 @@ def test_stale_artifact_refusal(tmp_path: Path):
 
 @pytest.mark.core
 def test_record_oq_answer_appends_to_existing_rationale(tmp_path: Path):
-    """E-02 / mqsitd: record_oq_answer appends answer to existing rationale text."""
+    """E-02 / 36zaf-bub46: record_oq_answer appends answer to existing rationale text."""
     repo = _create_test_repo(tmp_path)
     plan_path = _create_plan_with_oqs(
         repo,
@@ -437,7 +437,7 @@ def test_record_oq_answer_appends_to_existing_rationale(tmp_path: Path):
 
 @pytest.mark.core
 def test_record_oq_answer_appends_with_indented_continuation_rationale(tmp_path: Path):
-    """E-02 / mqsitd: record_oq_answer preserves indented continuation lines and appends RESOLVED once."""
+    """E-02 / 36zaf-bub46: record_oq_answer preserves indented continuation lines and appends RESOLVED once."""
     repo = _create_test_repo(tmp_path)
     plan_path = _create_plan_with_oqs(
         repo,
@@ -492,7 +492,7 @@ def test_record_oq_answer_appends_with_indented_continuation_rationale(tmp_path:
 
 @pytest.mark.core
 def test_record_oq_answer_preserves_backslash_answer_rationale(tmp_path: Path):
-    """E-02 / mqsitd: record_oq_answer handles answers with backslashes without raising re.error."""
+    """E-02 / 36zaf-bub46: record_oq_answer handles answers with backslashes without raising re.error."""
     repo = _create_test_repo(tmp_path)
     plan_path = _create_plan_with_oqs(
         repo,
@@ -538,7 +538,7 @@ def test_record_oq_answer_preserves_backslash_answer_rationale(tmp_path: Path):
 
 @pytest.mark.core
 def test_record_oq_answer_empty_field_rationale(tmp_path: Path):
-    """E-02 / mqsitd: record_oq_answer on present-but-empty rationale field emits RESOLVED line cleanly."""
+    """E-02 / 36zaf-bub46: record_oq_answer on present-but-empty rationale field emits RESOLVED line cleanly."""
     repo = _create_test_repo(tmp_path)
     plan_path = _create_plan_with_oqs(
         repo,

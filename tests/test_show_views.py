@@ -1,4 +1,4 @@
-"""Behavioral tests for unified read-only `aw show` views (`p06t7i`, spec `ogd2nv` R-09..R-11).
+"""Behavioral tests for unified read-only `aw show` views (`15vom-fum68`, spec `12com-duv52` R-09..R-11).
 
 Drives `agent_workflows.cli.main(...)` against isolated temporary repositories and asserts on exit
 codes, stdout/stderr, and parsed JSON/agent payloads. Never inspects production source (P16).

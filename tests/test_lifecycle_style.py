@@ -1,4 +1,4 @@
-"""Tests for the ONE canonical lifecycle presentation module (spec ``uonrjg``, plan ``udgilu``).
+"""Tests for the ONE canonical lifecycle presentation module (spec ``40guz-bip54``, plan ``60dub-wiq60``).
 
 Table-driven, stdlib unittest, zero dependencies. Verifies:
 
@@ -36,14 +36,14 @@ from tests.record_builder import RecordBuilder
 REPO = Path(__file__).resolve().parents[1]
 SPEC_PATH = next(
     (REPO / ".aw" / "records" / "specs").rglob(
-        "20260913-uonrjg-01-uonrjg-cross-artifact-lifecycle-symbols-and-ansi-status-styling.spec.md"
+        "20260913-crossartlife-01-40guz-bip54-cross-artifact-lifecycle-symbols-and-ansi-status-styling.spec.md"
     )
 )
 _GOLDEN_SCAN_ROOT = Path(__file__).resolve().parent
 
 # The five prompt LANES. Prompt status is carried by DIRECTORY, not by an enum: `prompts.py` defines
 # only `DEFAULT_STATUS` and `PROMPT_KINDS`, so there is no `prompts.STATUSES` to enumerate (plan
-# `udgilu` F-06). These five are `lifecycle_dirs.LIFECYCLE_SUBDIRS["prompts"]`, and `test_prompts_directory_derived`
+# `60dub-wiq60` F-06). These five are `lifecycle_dirs.LIFECYCLE_SUBDIRS["prompts"]`, and `test_prompts_directory_derived`
 # below asserts they are still exactly that set, so this list cannot silently drift from the owner.
 PROMPT_LANES = ("pending", "executed", "reusable", "superseded", "not-executed")
 
@@ -183,7 +183,7 @@ class MappingTotalityTests(unittest.TestCase):
     absent from that enum (``awaiting-human``, ``cancelled``, ``complete``, ``correction_required``,
     ``failed``, ``needs_input``, ``ran``, ``unknown_outcome``, ``verified``), because the enum is
     ONE OWNER AMONG SEVERAL: ``needs_input`` belongs to ``run_gates.ALL_GATE_STATUSES``, and
-    ``awaiting-human`` and ``ran`` are specified by ``6kwd2e``/``25kzda`` but appear nowhere in
+    ``awaiting-human`` and ``ran`` are specified by ``21bis-mex58``/``76hik-sih74`` but appear nowhere in
     ``agent_workflows/`` today because ``run_gates`` is unwired to both runners (spec Section 4.4a
     records the same fact).
 
@@ -511,7 +511,7 @@ class SelfValidationTests(unittest.TestCase):
 
 
 class CriterionA5VariationSelectorTests(unittest.TestCase):
-    """Spec uonrjg criterion A5: no lifecycle constant or rendered output carries U+FE0F."""
+    """Spec 40guz-bip54 criterion A5: no lifecycle constant or rendered output carries U+FE0F."""
 
     def test_lifecycle_constants_and_rendered_output_contain_no_emoji_variation_selector(
         self,
@@ -607,7 +607,7 @@ class CriterionA5VariationSelectorTests(unittest.TestCase):
 
 
 class CriterionA19WorkKindIndependenceTests(unittest.TestCase):
-    """Spec uonrjg criterion A19: work-kind has no effect on lifecycle resolution or presentation."""
+    """Spec 40guz-bip54 criterion A19: work-kind has no effect on lifecycle resolution or presentation."""
 
     def test_work_kind_has_no_effect_on_resolution_or_presentation(self):
         # Part (a): lifecycle_style.resolve accepts no work-kind keyword argument

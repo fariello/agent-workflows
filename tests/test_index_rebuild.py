@@ -1,4 +1,4 @@
-"""Behavioral tests for `aw index rebuild` and the typed `aw index <type>` cache refresh (IPD `1ajqaa`).
+"""Behavioral tests for `aw index rebuild` and the typed `aw index <type>` cache refresh (IPD `90pak-fox29`).
 
 Each case builds a temp git repository, drives `cli.main`, and asserts on exit codes, parsed
 `aw.agent/v1` JSON and filesystem state. No test reads production source (GUIDING_PRINCIPLES P16).
@@ -171,7 +171,7 @@ def test_d_typed_index_refreshes_cache(tmp_path: Path) -> None:
 def test_f_invalid_log_makes_typed_index_alias_report_as_rebuild(
     tmp_path: Path,
 ) -> None:
-    # `aw index plans` is an alias of `aw index rebuild` (IPD `tqknnc`), so an invalid log
+    # `aw index plans` is an alias of `aw index rebuild` (IPD `37koj-qic33`), so an invalid log
     # surfaces exactly as rebuild reports it, after the one alias diagnostic.
     clean = _repo(tmp_path / "clean")
     dirty = _repo(tmp_path / "dirty")

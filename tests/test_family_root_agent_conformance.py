@@ -1,4 +1,4 @@
-"""Agent surface conformance gate for CLI family roots (0qdl9e E-04).
+"""Agent surface conformance gate for CLI family roots (48kan-wus93 E-04).
 
 Asserts that every CLI parser node carrying an argparse._SubParsersAction (family root)
 emits a valid aw.agent/v1 record under --agent, exit code matches the record exit,

@@ -233,10 +233,10 @@ class JsonSurfaceChannelMatrixTests(unittest.TestCase):
 
     def test_data_channel_exempt_and_unredacted(self) -> None:
         data_val = self.payload["data"]
-        # Invariant: data remains an unredacted passthrough (approved spec kw5y2s)
+        # Invariant: data remains an unredacted passthrough (approved spec 69pev-qin86)
         self.assertIsNotNone(
             _HOME_PATH_RE.search(data_val["exempt_path"]),
-            "data must retain raw home path to satisfy spec kw5y2s Section 2.4",
+            "data must retain raw home path to satisfy spec 69pev-qin86 Section 2.4",
         )
         self.assertIsNotNone(
             _HOME_PATH_RE.search(data_val["logical_roots"][0]),

@@ -123,7 +123,7 @@ def _sha256_str(data: str) -> str:
 
 
 # --------------------------------------------------------------------------------------
-# Optional rename-on-migrate to the uniform .type.md grammar (backlog u9cicx / awnaming OQ-02).
+# Optional rename-on-migrate to the uniform .type.md grammar (backlog 20vuh-vod92 / awnaming OQ-02).
 # --------------------------------------------------------------------------------------
 
 # The record SUB-TYPE (the `records/<subtype>/...` segment) -> its filename type facet. comms and
@@ -236,7 +236,7 @@ def _skills_prefix() -> str:
 
 
 def is_stale_tool_litter(repo_path: Path | str, rel: Path | str) -> bool:
-    """Pure predicate: True iff `rel` is untracked stale-tool litter under `.agents/workflows/` (IPD plt26j).
+    """Pure predicate: True iff `rel` is untracked stale-tool litter under `.agents/workflows/` (IPD 43yum-bod91).
 
     Matches:
     - *.pyc / *.pyo files
@@ -411,7 +411,7 @@ class MigrationManager:
         return plans
 
     # ------------------------------------------------------------------
-    # Move-not-copy helpers (IPD hnzr8v, awphysical Order 14)
+    # Move-not-copy helpers (IPD 56feg-jit32, awphysical Order 14)
     # ------------------------------------------------------------------
 
     def _records_root_for_backend(self, target_backend: str) -> Path:
@@ -827,7 +827,7 @@ class MigrationManager:
         }
 
     def _stamp_cutovers(self) -> Dict[str, Any]:
-        """Stamp the repository's feature cutovers (legacyfin `18kg7o` E-02).
+        """Stamp the repository's feature cutovers (legacyfin `60vux-heg35` E-02).
 
         A migrated repo's existing plans predate every feature this toolkit added since they were
         written, so the boundary must be recorded NOW: without it `config.plan_predates_cutover`
@@ -968,7 +968,7 @@ class MigrationManager:
         gi = tx.get("gitignore_written") or {}
         if gi.get("written"):
             _add(gi["path"])
-        # project.json is PORTABLE policy (spec kw5y2s 4.2) and carries the cutovers that decide
+        # project.json is PORTABLE policy (spec 69pev-qin86 4.2) and carries the cutovers that decide
         # which plans are legacy, so it is committed whether this run created or stamped it.
         pj = self.config_dir / "project.json"
         if (tx.get("cutovers_stamped") or {}).get("cutovers") and pj.is_file():
@@ -990,9 +990,9 @@ class MigrationManager:
     _LEGACY_LEFTOVER_ROOTS = (".agents", "workflow-artifacts")
 
     def _is_removable_leftover(self, rel: str) -> bool:
-        """True only for a leftover that is SAFE to delete under `remove` (IPD wvlk84, o7k6lt).
+        """True only for a leftover that is SAFE to delete under `remove` (IPD 97huf-for50, 13cec-div54).
 
-        Recoverability from git history is the primary safety signal (o7k6lt E-02): `remove` deletes
+        Recoverability from git history is the primary safety signal (13cec-div54 E-02): `remove` deletes
         ONLY leftovers that git can give back unchanged. A candidate must exist in `HEAD` and be
         unmodified against `HEAD` in both the index and worktree. Anything UNTRACKED, IGNORED,
         locally modified, staged-never-committed, or in a repo with no HEAD commit is preserved.
@@ -1005,7 +1005,7 @@ class MigrationManager:
         # some future .gitignore change made git's own state ambiguous.
         if "/local/" in f"/{norm}" or norm.endswith("/local") or "untracked" in norm:
             return False
-        # NEVER remove the shared skills directory (migleftover Order 01, z1yefm E-04). It lives
+        # NEVER remove the shared skills directory (migleftover Order 01, 26fit-coj80 E-04). It lives
         # under `.agents/` but it is NOT legacy residue: `engine.SKILLS_DIR` is the INTENDED
         # skills location for BOTH the `aw` and the legacy layout, because a skill package is
         # discovered by a host tool scanning a fixed directory, exactly like the `.opencode/` and
@@ -1022,7 +1022,7 @@ class MigrationManager:
         if _run_git(repo_path, ["check-ignore", "-q", "--", rel]).returncode == 0:
             return False
         # PRIMARY signal: only a leftover recoverable unchanged from git history is removable
-        # (o7k6lt E-02). Must exist in HEAD (cat-file exits 0) AND be unmodified against HEAD in
+        # (13cec-div54 E-02). Must exist in HEAD (cat-file exits 0) AND be unmodified against HEAD in
         # index and worktree (diff --quiet HEAD exits 0). A repo with no HEAD commit removes nothing.
         in_head = _run_git(repo_path, ["cat-file", "-e", f"HEAD:{rel}"]).returncode == 0
         if not in_head:
@@ -1033,20 +1033,20 @@ class MigrationManager:
         return unmodified
 
     def _is_stale_tool_litter(self, rel: str) -> bool:
-        """Predicate: True iff `rel` is untracked stale-tool litter under `.agents/workflows/` (IPD plt26j)."""
+        """Predicate: True iff `rel` is untracked stale-tool litter under `.agents/workflows/` (IPD 43yum-bod91)."""
         return is_stale_tool_litter(self.target_repo, rel)
 
     def _handle_leftovers(
         self, tx_data: Dict[str, Any], leftover_disposition: str = "defer"
     ) -> Dict[str, Any]:
-        """Dispose of legacy material still present after the classified moves (IPD hnzr8v E-04, plt26j).
+        """Dispose of legacy material still present after the classified moves (IPD 56feg-jit32 E-04, 43yum-bod91).
 
         `leftover_disposition` is one of keep | remove | defer (default defer). This is the
         non-interactive contract used by the engine + CLI flag; an interactive front-end
         (Order 16 wizard) supplies the operator's per-group choice here. `remove` deletes ONLY
         tracked, genuinely-orphaned leftovers and untracked stale-tool litter under
         `.agents/workflows/` (__pycache__/*.pyc and emptied *tools* dirs), while PRESERVING all
-        other untracked/ignored/local content (IPD wvlk84); `defer` records leftovers for a
+        other untracked/ignored/local content (IPD 97huf-for50); `defer` records leftovers for a
         later cleanup; `keep` leaves them.
         Directory pruning removes ONLY now-empty legacy directories on remove - a directory still
         holding any content (including preserved content) is never removed (never `rmtree` a root wholesale).
@@ -1273,7 +1273,7 @@ class MigrationManager:
         When ``resume_tx`` is provided (a persisted, interrupted transaction), REUSE its
         items, move_journal, and transaction_id rather than rebuilding a fresh inventory:
         after a partial MOVE the legacy sources are gone, so a fresh inventory would no
-        longer see them and the partial move could neither complete nor reverse (IPD hnzr8v
+        longer see them and the partial move could neither complete nor reverse (IPD 56feg-jit32
         E-06). The move phase is idempotent on re-entry (already-journaled items are skipped).
         """
         repo_path = Path(self.target_repo)
@@ -1367,7 +1367,7 @@ class MigrationManager:
                 },
                 "items": plan_doc["migration_map"].get("items", []),
                 # Persist the inventory items so a RESUME can rebuild inv_item_map without a
-                # fresh inventory (which would miss already-moved sources) - IPD hnzr8v E-06.
+                # fresh inventory (which would miss already-moved sources) - IPD 56feg-jit32 E-06.
                 "inventory_items": plan_doc.get("inventory", {}).get("items", []),
             }
 
@@ -1384,7 +1384,7 @@ class MigrationManager:
         self._save_transaction(tx_data)
 
         # Build lookup map from inventory items (persisted in the transaction so RESUME does
-        # not need a fresh inventory that would miss already-moved sources - IPD hnzr8v E-06).
+        # not need a fresh inventory that would miss already-moved sources - IPD 56feg-jit32 E-06).
         inv_item_map = {
             item["item_id"]: item for item in tx_data.get("inventory_items", [])
         }
@@ -1432,7 +1432,7 @@ class MigrationManager:
             self._release_lock()
             raise MigrationError("Fault injected: copy failed during staging")
 
-        # MOVE phase (IPD hnzr8v): relocate each classified item to its resolved
+        # MOVE phase (IPD 56feg-jit32): relocate each classified item to its resolved
         # destination as a MOVE (no retained legacy twin), journaling each relocation
         # PER ITEM before the next so a crash leaves a precise, resumable record. A prior
         # run's move_journal is reused on re-entry (resume) so already-moved items are
@@ -1460,7 +1460,7 @@ class MigrationManager:
             dst_p = self._resolve_destination_path(
                 mapping["destination_relpath"], target_backend
             )
-            # Optional rename-on-migrate (backlog u9cicx / awnaming OQ-02): append the class-correct
+            # Optional rename-on-migrate (backlog 20vuh-vod92 / awnaming OQ-02): append the class-correct
             # .type.md facet to the destination name BEFORE the dedup dest_seen check and journaling,
             # so twins dedup on the final name and rollback (which reverses via the journaled
             # destination) restores correctly. comms/research/non-durable names are left bare.
@@ -1639,7 +1639,7 @@ class MigrationManager:
         )
         self._save_transaction(tx_data)
 
-        # Move-journal manifest (IPD hnzr8v E-05): under move-not-copy there is no retained
+        # Move-journal manifest (IPD 56feg-jit32 E-05): under move-not-copy there is no retained
         # legacy twin; the manifest records the MOVES performed (the authoritative rollback
         # source) plus the leftover disposition. `mappings` is kept (the moves) for the legacy
         # `cleanup` consumer, but its meaning is now "what was moved", not "copies to delete".
@@ -1665,7 +1665,7 @@ class MigrationManager:
         )
         self._save_transaction(tx_data)
 
-        # Interactive leftover disposition (IPD hnzr8v E-04): after the moves, anything still
+        # Interactive leftover disposition (IPD 56feg-jit32 E-04): after the moves, anything still
         # under the legacy roots is UNMOVED/unclassified material. Decide its fate - keep (leave
         # in place), remove (delete), or defer (record for a later cleanup). Non-interactive
         # default is `defer` (never deletes without an explicit choice). Only truly-empty legacy
@@ -1767,7 +1767,7 @@ class MigrationManager:
 
         if checkpoint in ("initialized", "locked"):
             # Re-drive the SAME transaction (reusing its items + move_journal), never a fresh
-            # inventory: after a partial MOVE the legacy sources are gone (IPD hnzr8v E-06).
+            # inventory: after a partial MOVE the legacy sources are gone (IPD 56feg-jit32 E-06).
             # Release the lock we just took so execute_migration can re-acquire it cleanly.
             self._release_lock()
             self.execute_migration(
@@ -1842,7 +1842,7 @@ class MigrationManager:
         if self.retention_manifest_file.exists():
             self.retention_manifest_file.unlink()
 
-        # Reverse the MOVE journal (IPD hnzr8v): the apply MOVED classified items (no
+        # Reverse the MOVE journal (IPD 56feg-jit32): the apply MOVED classified items (no
         # retained twin), so rollback must MOVE them back, not merely delete a staged copy.
         # Iterate in REVERSE so a dedup twin is restored FROM the surviving destination BEFORE
         # that destination is itself moved back. This is safe from a PARTIAL (mid-move,
@@ -2675,7 +2675,7 @@ class MigrationManager:
     ) -> Dict[str, Any]:
         """Post-migration cleanup preview or apply.
 
-        Reconciled for move-not-copy (IPD hnzr8v E-05): under the MOVE contract the manifest
+        Reconciled for move-not-copy (IPD 56feg-jit32 E-05): under the MOVE contract the manifest
         `mappings` sources are already GONE (moved, not copied-and-retained), so this finds
         nothing to remove for moved items and is a safe no-op for them. It remains meaningful
         only for material that still exists at a legacy path (e.g. a `keep`/`defer` leftover the

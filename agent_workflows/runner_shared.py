@@ -1,4 +1,4 @@
-"""The ONE shared library for the two host runners (rununify Order 02, `818uru`).
+"""The ONE shared library for the two host runners (rununify Order 02, `46fix-faq80`).
 
 `oc_runipd` (the OpenCode driver) and `agy_runipd` (the Antigravity driver) are near-duplicate
 programs. Measured at HEAD `1ecc5891`: 86 top-level symbols are defined in BOTH, and only 33 of them
@@ -64,9 +64,9 @@ rewritten. The parenthetical says why the dependency could not simply move too:
   * `git_head(..., run_checked=)`            <- `run_checked`        (see below)
   * `git_status(..., run_checked=)`          <- `run_checked`        (see below)
   * `git_common_dir(..., run_checked=)`      <- `run_checked`        (see below)
-  * `build_lane_outcome(..., run_checked=)`  <- `run_checked`        (integpath-02 `6sb3yu`; the SAME
+  * `build_lane_outcome(..., run_checked=)`  <- `run_checked`        (integpath-02 `56pah-vup83`; the SAME
                                                  intra-seam dependency as the three above, see below)
-  * `integrate_lane_branch(..., run_checked=, host_label=)`          (integpath-02 `6sb3yu`;
+  * `integrate_lane_branch(..., run_checked=, host_label=)`          (integpath-02 `56pah-vup83`;
                                                  `run_checked` is threaded through to
                                                  `build_lane_outcome`'s one call. `host_label` is a
                                                  SECOND parameter and is NOT an injected dependency -
@@ -100,14 +100,14 @@ the plan's 34-symbol manifest will otherwise think they were forgotten:
   * `describe_unresolved_plan_selector`/`validate_manifest` close over the module constants `ID6_RE`
     and `SCHEMA_VERSION`. Those constants are byte-identical in both runners, so they MOVE here rather
     than being injected, and each runner re-exports them so its other call sites are untouched.
-    `_read_set`/`_read_order` read through `artifact_meta` (metastore `k6nukd`).
+    `_read_set`/`_read_order` read through `artifact_meta` (metastore `26rex-woz99`).
 
 Conventions follow `host_runner.py`: a docstring stating what the module owns and its design posture,
 banner comments per section, and no import of a caller.
 
-# ---- SPEC 2.1's RUN FLAG SURFACE (runflags-01, `uyeko5`) ----------------------------------------
+# ---- SPEC 2.1's RUN FLAG SURFACE (runflags-01, `59reh-rip26`) ----------------------------------------
 
-A SECOND thing now lives here, and it is not one of the 34 moved symbols: the spec `25kzda` 2.1 POLICY
+A SECOND thing now lives here, and it is not one of the 34 moved symbols: the spec `76hik-sih74` 2.1 POLICY
 FLAG SURFACE (`RUN_POLICY_FLAGS` and the `register_*`/`freeze_*`/`resolve_*` helpers below). It
 belongs in this module and not in either runner for exactly the reason the module exists: registering
 eight flags twice is how two parsers diverge, and the shipped `--full-auto` had ALREADY diverged
@@ -119,7 +119,7 @@ by `tests/test_runner_shared.py`. This block is NEW code that never existed in e
 has no pre-move fingerprint to match and is deliberately absent from that fixture. The former guard
 (`tests/test_run_flag_surface.py`, which drove assertions from `RUN_POLICY_FLAGS` as data) was deleted in
 `19313eed`, so the flag surface currently has no such data-driven test
-(audit: backlog `xvp5vx`, done; no restoration is planned).
+(audit: backlog `71yur-set87`, done; no restoration is planned).
 """
 
 from __future__ import annotations
@@ -161,7 +161,7 @@ from typing import (
     TextIO,
 )
 
-# artifact-ids Order 06 (`mj97x8`): module-level import of `artifact_core` is safe because
+# artifact-ids Order 06 (`45fij-nif38`): module-level import of `artifact_core` is safe because
 # `artifact_core` is already loaded transitively when `runner_shared` is imported (through
 # `render_stream` -> `run_selection_policy` -> `selectors` -> `artifact_core`, measured with
 # `python3 -X importtime -c "import agent_workflows.runner_shared"`), so it adds no new module to
@@ -171,7 +171,7 @@ from typing import (
 from agent_workflows import artifact_core as _core
 from agent_workflows import runner_profiles
 
-# hostdedup Order 01 (`li44r9`): `runner_shutdown` and `platform_lock` are reached through
+# hostdedup Order 01 (`54zay-qid96`): `runner_shutdown` and `platform_lock` are reached through
 # FUNCTION-LOCAL imports in the lock/reaper bodies below, NOT at module scope, even though both are
 # provably cycle-free from here (their own top-level first-party imports are stdlib plus
 # `platform_lock`). The reason is an established convention rather than a cycle, because an import
@@ -184,10 +184,10 @@ from agent_workflows import runner_profiles
 from agent_workflows.render_stream import (
     GATE_ANSWER_NEEDS_HUMAN_CODE as _render_gate_answer_needs_human_code,
     Palette,
-    # runghostid (`zyw4n3`) E-01: IMPORTED, never redefined or re-exported here, and the direction is
+    # runghostid (`44moj-big65`) E-01: IMPORTED, never redefined or re-exported here, and the direction is
     # FORCED rather than chosen. `render_stream` imports NO first-party module while this module
     # imports it at module level, so `Refusal` and its key can only live THERE; defining or
-    # re-exporting either one here for convenience would create the circular edge `r2i1b1` E-01 sited
+    # re-exporting either one here for convenience would create the circular edge `47sav-zer94` E-01 sited
     # them to avoid. `REFUSAL_KEY` is needed because `dispatch_orchestrator_item` must CLEAR a
     # transient deferral record, and there is deliberately no "unrecord" writer to call.
     REFUSAL_KEY,
@@ -196,21 +196,21 @@ from agent_workflows.render_stream import (
     # live banner and the end-of-run progress cannot disagree.
     dispatchable_work_total,
     execution_index,
-    # lifeglyph (`qdd5jq`) E-02, spec `uonrjg` R10.3: the LIFECYCLE resolution seam, replacing the
+    # lifeglyph (`34yut-qek52`) E-02, spec `40guz-bip54` R10.3: the LIFECYCLE resolution seam, replacing the
     # `_STATUS_COLOR` table this module used to import. Resolution lives in `lifecycle_style` and
     # rendering in `term`; `render_stream` exposes the runner-item shaped entry point so this module
     # keeps its single module-level first-party import.
     resolve_item_lifecycle,
     resolve_reached_success_lifecycle,
-    # orchprobe-03 (`m7gvuz`) E-06: the probe gate records its refusal through child 01's ONE writer
+    # orchprobe-03 (`53heq-pic48`) E-06: the probe gate records its refusal through child 01's ONE writer
     # rather than assigning the key itself, which is the whole point of that record existing: a
-    # literal spelled at N sites is how a reader and a writer drift apart (r2i1b1 F-4).
+    # literal spelled at N sites is how a reader and a writer drift apart (47sav-zer94 F-4).
     record_refusal,
     record_integration_refusal as render_record_integration_refusal,
     refusal_of_item,
     explain_fail_verify_outcome,
     render_run_summary_table,
-    # runnerlayer Order 02 (`1f7xno`), backlog `cnwy8g`: the two renderers the re-homed
+    # runnerlayer Order 02 (`14kiy-fip96`), backlog `34saw-rug18`: the two renderers the re-homed
     # `report_run_spec_edits` closes over. They are ADDED TO THE EXISTING `render_stream` statement
     # rather than imported from a new module, deliberately: by convention, this module restricts its
     # module-level first-party imports to EXACTLY `render_stream` + `runner_profiles`. The former pin
@@ -232,11 +232,11 @@ from agent_workflows.render_stream import (
     # under the convention.
     format_run_order_announcement,
     format_spec_impact_announcement,
-    # strandexit (`entv1d`) E-02: predicate answering whether an item's work failed to land.
+    # strandexit (`89riy-cum27`) E-02: predicate answering whether an item's work failed to land.
     work_did_not_land,
-    # ckxypc E-02: host error helpers
+    # 81cop-gid51 E-02: host error helpers
     scan_last_host_error,
-    # fixfirst Order 03 (mcbph5): redact absolute driver paths from notices
+    # fixfirst Order 03 (25meb-fun28): redact absolute driver paths from notices
     _redact_absolute_paths,
 )
 
@@ -249,14 +249,14 @@ SCHEMA_VERSION = 1
 
 ID6_RE = re.compile(rf"\A{_core.ARTIFACT_ID_PATTERN}\Z", re.ASCII)
 
-# rununify 06 (`sy7uwh`) E-03: `_PLAN_FILENAME_RE`, which `parse_plan_file` closes over, was
+# rununify 06 (`27map-vos14`) E-03: `_PLAN_FILENAME_RE`, which `parse_plan_file` closes over, was
 # BYTE-IDENTICAL in both runners, so it moved here rather than being injected. Leaving a duplicate
 # constant behind reproduces the defect one layer down: a fix to the pattern would still not reach the
 # runner carrying its own copy. The `- Set:`/`- Order:`/`- Kind:` patterns that once sat here were
-# deleted by metastore `k6nukd`: those fields are read through `artifact_meta` (`_read_set`,
+# deleted by metastore `26rex-woz99`: those fields are read through `artifact_meta` (`_read_set`,
 # `_read_order`, `_read_kind`).
 #
-# NOTE (lanetruth-03 / 8guhs0 E-01) there is deliberately NO dependency regex here, and the note is
+# NOTE (lanetruth-03 / 65buj-xek44 E-01) there is deliberately NO dependency regex here, and the note is
 # carried from `oc_runipd` because that is where the trap lives: the deleted `_DEPS_RE` matched a
 # LEGACY `Dependencies:`/`Depends-on:` field no plan uses, so the canonical `- Item-Dependencies:`
 # statement was invisible and every queue item froze with `dependencies: []`. The field NAME comes
@@ -265,7 +265,7 @@ ID6_RE = re.compile(rf"\A{_core.ARTIFACT_ID_PATTERN}\Z", re.ASCII)
 # `tests/test_runner_item_dependencies.py` (a code pin deleted in `19313eed` under P16; will not return).
 
 
-#: pe7g6r (gvf2sq) E-01: sentinel token for an unrequested force stop.
+#: 48qop-dih12 (21wez-sus64) E-01: sentinel token for an unrequested force stop.
 #: Included in KeyboardInterrupt messages raised by the terminal SIGINT ladder rung
 #: (_terminal), so reconcile_item_on_interrupt distinguishes unrequested stops from
 #: deliberate interactive cleanup (F-3). The message is the only channel
@@ -277,7 +277,7 @@ FORCED_INTERRUPT_SENTINEL: str = "unrequested-force-stop"
 # ---- errors --------------------------------------------------------------------------------------
 # ONE `DriverError` for the package. It was previously defined in BOTH runners as two DISTINCT
 # classes, which is why `agy_runipd` carried a wrapper whose only job was to catch oc's class and
-# re-raise its own as a translation. Its two SUBCLASSES now live here too (rununify 03, `i3d6ml`);
+# re-raise its own as a translation. Its two SUBCLASSES now live here too (rununify 03, `83seh-wew76`);
 # the sentence that used to say they "stay put" is superseded below, at the classes themselves.
 
 
@@ -285,7 +285,7 @@ class DriverError(RuntimeError):
     pass
 
 
-# THE TWO SUBCLASSES, moved here by rununify 03 (`i3d6ml`) E-02, and the reason the earlier note above
+# THE TWO SUBCLASSES, moved here by rununify 03 (`83seh-wew76`) E-02, and the reason the earlier note above
 # said they would NOT move is recorded rather than deleted, because the note was RIGHT about the risk
 # and only wrong about the conclusion. It read: "their docstrings differ, so those classes are DIVERGED
 # and stay put". Docstring divergence is not behavioral divergence: `_normalize_dump` strips docstrings
@@ -317,7 +317,7 @@ class HostSpawnError(DriverError):
 class EmptyStatusSelection(DriverError):
     """A STATUS selector (`reviews`/`review`/`to-review`) matched nothing, which is a SUCCESS.
 
-    revsweep 76gsmv E-04, implementing spec `25kzda` 2.4a property 3: "an empty `reviews` result
+    revsweep 91kat-jer88 E-04, implementing spec `76hik-sih74` 2.4a property 3: "an empty `reviews` result
     is a success, not an error ... it reports that plainly and exits 0 ... the one deliberate
     exception to the Section 2.3 rule that zero matches exit 2. A misspelled id6 still exits 2;
     only the status selectors are exempt."
@@ -330,7 +330,7 @@ class EmptyStatusSelection(DriverError):
     the package catching it exactly as before; only `main`'s own handler, which is ordered ahead of
     the generic one, treats it as exit 0.
 
-    SHARED SINCE rununify 03 (`i3d6ml`). Both runners' definitions carried the docstring above in
+    SHARED SINCE rununify 03 (`83seh-wew76`). Both runners' definitions carried the docstring above in
     different words and an identical (empty) body, so this is one class now and each `main` catches
     the same object. The ORDERING requirement inside each `main` is unchanged and is what makes the
     exit-0 treatment work: the handler for this class must precede the generic `except DriverError`,
@@ -409,7 +409,7 @@ def should_color(stream: TextIO | None = None) -> bool:
     """Decide whether to emit ANSI color for ``stream`` (default stdout).
 
     A SANCTIONED ONE-LINE DELEGATION to :func:`agent_workflows.term.should_color`, which is the
-    single ORIGINATING definition of this decision package-wide (plan `z8ddk0`, spec `uonrjg`
+    single ORIGINATING definition of this decision package-wide (plan `54xir-miz64`, spec `40guz-bip54`
     R9.3a.2). The `def` stays at this name DELIBERATELY rather than becoming an import: the name
     must resolve as an attribute of this module because BOTH hosts re-export it by name
     (`from agent_workflows.runner_shared import should_color as should_color` in each of `oc_runipd`
@@ -749,7 +749,7 @@ def conflicted_paths(repo: Path) -> list[str]:
 def merge_in_progress(repo: Path) -> bool:
     """Did the last `git merge` ACTUALLY START, i.e. does `MERGE_HEAD` exist?
 
-    dirtygates-02 (`metc8b`) E-02: this is the STRUCTURAL DISCRIMINATOR between the two ways a
+    dirtygates-02 (`27pag-siq85`) E-02: this is the STRUCTURAL DISCRIMINATOR between the two ways a
     `git merge` can fail, and it deliberately does NOT look at git's message text.
 
     MEASURED (git 2.43.0, four scratch repositories):
@@ -781,7 +781,7 @@ def merge_in_progress(repo: Path) -> bool:
 def merge_head_commits(repo: Path) -> list[str]:
     """Return every commit id recorded in ``MERGE_HEAD`` in file order, or ``[]`` if no merge is in progress.
 
-    foreignmerge-01 (`g2z2pp`) E-01.
+    foreignmerge-01 (`25yit-guw49`) E-01.
 
     Read by resolving the file through ``git rev-parse --git-path MERGE_HEAD`` and reading that path,
     NOT by ``git rev-parse MERGE_HEAD`` and NOT by probing ``.git/MERGE_HEAD`` directly. Both
@@ -820,7 +820,7 @@ def owns_merge_in_progress(repo: Path, *, branch: str) -> bool:
     """This proves the in-progress merge is OF ``branch``, NOT that this call started it: it is
     NECESSARY BUT NOT SUFFICIENT authority to abort.
 
-    foreignmerge-01 (`g2z2pp`) E-02.
+    foreignmerge-01 (`25yit-guw49`) E-02.
 
     LIMIT (F-15): a True answer proves which commit was merged, NOT who merged it. MEASURED at HEAD
     `821245a6`: this predicate answers True for a merge of ``branch`` that a THIRD PARTY started,
@@ -856,13 +856,13 @@ merge_in_progress_is_of_branch = owns_merge_in_progress
 def format_local_changes_refusal_reason(*, merge_stdout: str, merge_stderr: str) -> str:
     """The operator-facing reason for a merge git REFUSED TO START because main holds local changes.
 
-    dirtygates-02 (`metc8b`) E-02. DELIBERATELY NOT :func:`format_merge_conflict_reason`, which is a
+    dirtygates-02 (`27pag-siq85`) E-02. DELIBERATELY NOT :func:`format_merge_conflict_reason`, which is a
     separate function for a reason that is easy to undo by "simplifying" the two together:
 
     * that helper HARD-CODES the words "merge-back conflict" into every string it builds, and this
       condition is NOT a conflict. Reusing it reproduced exactly the misleading
       "merge-back conflict; error: Your local changes ..." text that the two stranded lanes of
-      2026-09-13 recorded (`bzz5e6`, `f6idxs`), which is the defect E-02 exists to fix; and
+      2026-09-13 recorded (`50muk-wav49`, `89duq-jac70`), which is the defect E-02 exists to fix; and
     * its whole contract is CONFLICTED PATHS read from the index, and a refusal to start leaves NONE
       (`conflicted_paths` returns `[]` here, as its own docstring notes).
 
@@ -887,7 +887,7 @@ def format_local_changes_refusal_reason(*, merge_stdout: str, merge_stderr: str)
 def format_foreign_merge_refusal_reason(repo: Path) -> str:
     """The operator-facing reason for a merge refused because main is already mid-merge.
 
-    foreignmerge-01 (`g2z2pp`) E-03.
+    foreignmerge-01 (`25yit-guw49`) E-03.
 
     Refused BEFORE attempting any merge or issuing any abort, preserving the third party's staged
     merge state untouched. Cites the foreign ``MERGE_HEAD`` commits so an operator can identify whose
@@ -904,7 +904,7 @@ def format_foreign_merge_refusal_reason(repo: Path) -> str:
 
 
 def generated_manifest_paths(paths: Sequence[str]) -> list[str]:
-    """Return generated static index manifest paths from ``paths`` (empty after spec ``4sd62s`` 4.5).
+    """Return generated static index manifest paths from ``paths`` (empty after spec ``45xew-rij49`` 4.5).
 
     Static generated index manifests were retired in favor of the gitignored SQLite metadata
     cache, so no tracked or untracked path is classified as a generated manifest. Signature
@@ -1000,7 +1000,7 @@ def run_checked(
     *,
     env_builder: Callable[[dict[str, str] | None], dict[str, str]],
 ) -> str:
-    # lanetruth Order 01 (af7i6p) E-05: this function USED to build the PYTHONPATH prepend
+    # lanetruth Order 01 (22dup-cut82) E-05: this function USED to build the PYTHONPATH prepend
     # itself. That read as a pin but was MEASURABLY INERT, because the cwd entry precedes
     # PYTHONPATH in sys.path, so a child launched from a lane still imported the lane's copy.
     # It now delegates to the single shared definition (`pinned_child_env`), and callers pass
@@ -1015,7 +1015,7 @@ def run_checked(
         cwd=str(cwd) if cwd else None,
         env=merged_env,
         text=True,
-        # ttywedge Order 01 (g40w37): deny an inherited terminal (see driver_finalize).
+        # ttywedge Order 01 (93vic-moj70): deny an inherited terminal (see driver_finalize).
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -1111,7 +1111,7 @@ def backlog_item_paths_for_commit(
     A backlog id6 must exist in exactly ONE status directory in the commit the runner just made.
     Unlike :func:`backlog_item_paths_for_id`, which inspects the working tree, this function
     queries the committed object tree for ``commit_sha`` via `git ls-tree` and resolves each
-    candidate's declared id through `artifact_meta.resolve_id_at` (spec 4sd62s 4.4).
+    candidate's declared id through `artifact_meta.resolve_id_at` (spec 45xew-rij49 4.4).
     """
     from agent_workflows import artifact_meta as _meta
     from agent_workflows import backlog as _backlog
@@ -1247,7 +1247,7 @@ def add_run_label_flags(sub_parser: argparse.ArgumentParser) -> None:
 
     ``--label`` names a run (or a set of runs forming one experiment arm) so
     ``aw runs query`` can select it; ``--review-mode`` selects either ``single`` (default single-turn
-    review) or ``steps`` (tiered sequence of prompt steps per spec k3yx72); ``--review-variant``
+    review) or ``steps`` (tiered sequence of prompt steps per spec 34var-nim29); ``--review-variant``
     names the review procedure under test (for example ``single-12`` or ``grouped-6``) and selects
     the grouping when ``--review-mode steps`` is set. Start-only: a resumed run keeps the labels it
     was started with, so they are not registered on ``resume``.
@@ -1377,9 +1377,9 @@ def add_output_mode_flags(
     are exclusive; `-v` tunes how much the default `clean` renderer shows and composes with neither.
     That distinction is the reason the original two copies were shaped this way and it is preserved.
 
-    DELIBERATELY NOT IN `RUN_POLICY_FLAGS`: that table is the closed flag list spec `25kzda` 2.1
+    DELIBERATELY NOT IN `RUN_POLICY_FLAGS`: that table is the closed flag list spec `76hik-sih74` 2.1
     declares; the data-driven test guard (`tests/test_run_flag_surface.py`) was deleted in `19313eed`
-    and the surface is currently unguarded (audit: backlog `xvp5vx`, done; no restoration is planned),
+    and the surface is currently unguarded (audit: backlog `71yur-set87`, done; no restoration is planned),
     but the closed contract stands.
 
     `verbosity_default` is `0` on `start` (a bare run freezes tier 0) and `None` on `resume`, so an
@@ -1493,8 +1493,8 @@ def describe_lane(repo: Path, lane: dict[str, Any]) -> dict[str, Any]:
 
     The classifier is the SINGLE source of the reported facts; this adds no second git probe and no
     new CLI verb. `aw doctor --lanes` and `aw recover` are NOT IMPLEMENTED and have NO CURRENT OWNER:
-    that recovery surface belonged to plan `2c122z`, RETIRED UNLANDED 2026-09-02, with no successor
-    plan in flight (see backlog `e820ka` for the surviving tracker of the related state-relocation
+    that recovery surface belonged to plan `86juy-git27`, RETIRED UNLANDED 2026-09-02, with no successor
+    plan in flight (see backlog `56nap-xej96` for the surviving tracker of the related state-relocation
     decision). Neither verb exists today, so this stays a reporting shape and must not grow one."""
     from agent_workflows import worktree_lease
 
@@ -1601,8 +1601,8 @@ def print_lane_interrupt_report(lanes: list[dict[str, Any]]) -> None:
 
 # ---- INTERRUPT-PATH RECLAIM: the merged-lane decision and its teardown gate -----------------------
 #
-# laneorph Order 01 (`65cuw0`) E-03. The definitions below exist so that BOTH hosts' identical
-# `reclaim_lanes_on_interrupt` loops reach ONE rule (spec `7ckptx` R6.1, orchestrator CID-3): a
+# laneorph Order 01 (`97jan-wud58`) E-03. The definitions below exist so that BOTH hosts' identical
+# `reclaim_lanes_on_interrupt` loops reach ONE rule (spec `50wuq-buw14` R6.1, orchestrator CID-3): a
 # containment rule implemented per host is a forked rule even while the copies agree.
 #
 # WHAT WAS WRONG, MEASURED. The loop tests `if lane["holds_work"]:` and `continue`s BEFORE it ever
@@ -1638,7 +1638,7 @@ def describe_lane_with_recovery(repo: Path, lane: dict[str, Any]) -> dict[str, A
 
 
 def lane_is_recovered_and_reclaimable(lane: dict[str, Any]) -> bool:
-    """Should the interrupt path try to reclaim this lane DESPITE `holds_work`? (`65cuw0` E-03.)
+    """Should the interrupt path try to reclaim this lane DESPITE `holds_work`? (`97jan-wud58` E-03.)
 
     THE ONE PLACE THE DECISION ORDER IS EXPRESSED. Both hosts consult this BEFORE their `holds_work`
     bail-out, which is what makes the merged case reachable at all.
@@ -1685,7 +1685,7 @@ def reclaim_lane_through_gate(
     run_dir: Path | None = None,
     item: dict[str, Any] | None = None,
 ) -> Any:
-    """Reclaim ONE interrupt-path lane through the spec R5.5 teardown gate (`65cuw0` E-03).
+    """Reclaim ONE interrupt-path lane through the spec R5.5 teardown gate (`97jan-wud58` E-03).
 
     THE ONLY WAY THE INTERRUPT PATH MAY REMOVE A LANE, and it replaces a direct
     `worktree_lease.teardown_worktree(..., force=True)` call that both hosts previously made. That call
@@ -1818,7 +1818,7 @@ def allocate_isolation_worktree(repo: Path, id6: str) -> Any:
     `.aw/worktrees/<id6>`, based at main HEAD, or raises `worktree_lease.WorktreeError` on a genuinely
     failed `git worktree add` (still fail-closed).
 
-    laneorphan-01 (`zwnjp3`): allocation is now IDEMPOTENT for the same lane identity, so a run is
+    laneorphan-01 (`72voq-qan62`): allocation is now IDEMPOTENT for the same lane identity, so a run is
     never wedged by its own interrupt debris. It may ADOPT an existing empty lane at the same base, or
     return an ATTEMPT-SCOPED lane (`aw/lane/<id6>_attemptN` in `.aw/worktrees/<id6>_attemptN`) when the
     existing lane holds work, is cut from a stale base, is foreign, or is owned by a LIVE process.
@@ -1839,7 +1839,7 @@ def teardown_isolation_worktree(repo: Path, handle: Any) -> None:
     worktree_lease.teardown_worktree(repo, handle, force=True)
 
 
-# ---- STRANDED LANES: the reporting predicate (lanestrand-01 `pr5b0t` E-01/E-02) ------------------
+# ---- STRANDED LANES: the reporting predicate (lanestrand-01 `28har-haj56` E-01/E-02) ------------------
 #
 # THE PREDICATE IS TWO SEPARATE QUESTIONS, and conflating them is the defect this section exists to
 # prevent. `describe_lane` answers the FIRST ("does this lane hold work?") and CANNOT answer the
@@ -1859,7 +1859,7 @@ def teardown_isolation_worktree(repo: Path, handle: Any) -> None:
 # `git merge-base --is-ancestor <lane-branch> <target>` distinguished the two states.
 
 #: A lane that holds work which has NOT reached the integration target: unintegrated work, at risk of
-#: being lost silently. The word is `ys1dor`'s (its OQ-02 resolved the screaming-red outcome word as
+#: being lost silently. The word is `98xit-miy78`'s (its OQ-02 resolved the screaming-red outcome word as
 #: `STRANDED`), reused here rather than re-chosen, so the run summary and the cross-tree attention view
 #: name the same condition identically.
 LANE_STRANDED = "STRANDED"
@@ -1874,12 +1874,12 @@ LANE_EMPTY_OF_WORK = "EMPTY"
 
 #: A lane currently owned by a LIVE process. Deliberately NOT reported: a driver run in progress
 #: legitimately owns its lane, and a gate that reds during every normal run is a gate that gets
-#: bypassed (the failure mode backlog `gjadwm` records).
+#: bypassed (the failure mode backlog `68yig-zar56` records).
 LANE_LIVE = "LIVE"
 
 #: A lane whose landing question could NOT be answered (the branch is gone, or git refused). It stays
 #: VISIBLE as a stated unknown rather than resolving to a silent OK, which is the same ruling that
-#: shaped `1f9m2j`/`zexed1`: do not print a green verdict the data does not support.
+#: shaped `28qan-fab62`/`15gog-puf24`: do not print a green verdict the data does not support.
 LANE_UNKNOWN = "UNKNOWN"
 
 #: A lane whose OWN commits never reached the target, but whose PLAN has since reached a TERMINAL
@@ -1895,7 +1895,7 @@ LANE_UNKNOWN = "UNKNOWN"
 #: even where the feature is demonstrably present and under test.
 #:
 #: THE COST OF NOT HAVING IT was a board stuck at `VIEW INVALID` on work that DID land. That matters
-#: because this surface exists to stop the OPPOSITE error - its own header records plan `03ie04` being
+#: because this surface exists to stop the OPPOSITE error - its own header records plan `79boq-raf31` being
 #: paid for TWICE after a silent stranding - and a gate that reds forever on landed work is the exact
 #: failure mode that trains an operator to stop reading it.
 #:
@@ -1946,7 +1946,7 @@ def lane_work_has_landed(
     fast-forward makes the lane tip an ancestor of the target trivially, and the controlled `--no-ff`
     merge makes it an ancestor through the merge commit.
 
-    TARGET IS CHECKOUT-ANCHORED (backlog ``cjrjtu``). The symbolic target is resolved against the
+    TARGET IS CHECKOUT-ANCHORED (backlog ``99qor-tur53``). The symbolic target is resolved against the
     checkout's common directory (via :func:`ipd_lifecycle.checkout_git_common_dir`), whose ``HEAD`` is
     the checkout's integration target, rather than against whichever worktree happens to be the
     caller's cwd.
@@ -2006,7 +2006,7 @@ def lane_work_landed_by_content(
     exclusion NORMATIVE ("a lane whose work HAS reached the integration target MUST NOT fail it
     either"), and ancestry alone does not satisfy it.
 
-    TARGET IS CHECKOUT-ANCHORED (backlog ``cjrjtu``). Resolved against the checkout's common dir
+    TARGET IS CHECKOUT-ANCHORED (backlog ``99qor-tur53``). Resolved against the checkout's common dir
     exactly like :func:`lane_work_has_landed`, so `git cherry` compares against the checkout's target
     rather than a caller worktree's tip.
 
@@ -2022,7 +2022,7 @@ def lane_work_landed_by_content(
     every one, silencing none. The six lanes this reading was written for were REIMPLEMENTATIONS rather
     than cherry-picks (a blob-identity check found 0 of 7, 0 of 5 and 0 of 19 of their touched files
     matching HEAD), so no patch-id or content-identity reading can see their work. This is a
-    FORWARD-LOOKING guard for a real integration shape, not a fix for today's rows (plan `0ta5vg`
+    FORWARD-LOOKING guard for a real integration shape, not a fix for today's rows (plan `27riw-gat65`
     E-08, decision D1).
 
     `git cherry <target> <branch>` prints one line per commit the branch adds beyond the merge-base:
@@ -2168,7 +2168,7 @@ def classify_lane_integration(
 
       1. "Does this lane hold work?"  -> :func:`describe_lane`, which supplies `holds_work`,
          `commits_ahead`, `dirty`, `owner_live` and `owned_by_other_live_process`. This half is NOT
-         reimplemented here; reimplementing it is the duplication `nuanaw`'s one-reader constraint
+         reimplemented here; reimplementing it is the duplication `13woc-sub95`'s one-reader constraint
          forbids.
       2. "Has that work reached the integration target?" -> TWO readings, because one of them answers a
          narrower question than spec F3a asks. :func:`lane_work_has_landed` asks about ANCESTRY, exact
@@ -2205,7 +2205,7 @@ def classify_lane_integration(
     PURE ENOUGH TO TEST: it prints nothing, exits nothing, and takes no argparse namespace. Rendering
     belongs to the consumer, and there is more than one consumer.
 
-    CONVERGENCE NOTE (`nuanaw` ask 5 / plan `pr5b0t` E-02). Plan `rl67b0` (`integpath-04`) builds a
+    CONVERGENCE NOTE (`13woc-sub95` ask 5 / plan `28har-haj56` E-02). Plan `44wux-qiz50` (`integpath-04`) builds a
     lane RESOLVER for `aw <host> integrate <id6>` that reconstructs lane identity from the same
     `preserved_lane_id`/`preserved_base`/`preserved_branch` fields and refuses on `owner_live`. It was
     still `pending` when this landed, so this reader stands alone; when it lands, ITS resolver is the
@@ -2252,7 +2252,7 @@ def classify_lane_integration(
             # file and removing it without this gate would lose it.
             #
             # HONEST LIMIT, STATED SO THIS PREDICATE IS NOT REUSED FOR A DESTRUCTIVE ACT: `dirty` comes
-            # from a plain `git status --porcelain` and is BLIND TO IGNORED FILES (plan `65cuw0`'s
+            # from a plain `git status --porcelain` and is BLIND TO IGNORED FILES (plan `97jan-wud58`'s
             # review measured a force-delete hazard from exactly that blindness). Here the only
             # consequence of a missed ignored file is a MISSING ROW, never lost data, because this
             # function decides whether to REPORT and never whether to delete. Do NOT delegate a
@@ -2310,7 +2310,7 @@ def classify_lane_integration(
     record["landed"] = landed
     #: WHICH reading settled a LANDED verdict (`ancestor` / `content`), else None. Debuggability only:
     #: it stays INTERNAL and does not reach the `--json` payload, so `attention.SCHEMA_VERSION` is
-    #: unaffected (plan `0ta5vg` E-02/E-07, F-8).
+    #: unaffected (plan `27riw-gat65` E-02/E-07, F-8).
     record["landed_by"] = landed_by
     record["integration_target"] = target
     record["why"] = why
@@ -2336,12 +2336,12 @@ def stranded_lane_records(
     `_lane_records_from_state` and adds the coordinator's review sweep lane); the only live probe is the
     lane classification itself. This is why the historical record of a run keeps reporting what it did
     at the time: a verdict derived from today's filesystem would report a recovered run clean and
-    rewrite history, which is what `xtklpd`'s review measured.
+    rewrite history, which is what `21xig-cog77`'s review measured.
 
     Each record carries `lane_state`, `landed`, `integration_target`, `why`, `needs_attention` plus
     every `describe_lane` field, and additionally `run_id`, `id6`, `item_status`, `integration_signal`,
     `preserved_reason` and `worktree` so a caller can render without a second pass. `integration_detail`
-    IS ON THE ATTEMPT AND NOT THE ITEM (`ys1dor` F-10 measured the item's 21 keys and it is absent), so
+    IS ON THE ATTEMPT AND NOT THE ITEM (`98xit-miy78` F-10 measured the item's 21 keys and it is absent), so
     it is read from `item["attempts"][-1]` and tolerated as absent.
 
     ABSOLUTE PATHS ARE NOT SANITIZED HERE, deliberately: `worktree` is returned as recorded because a
@@ -2355,8 +2355,8 @@ def stranded_lane_records(
          attempt and the item-level `preserved_*` fields yields one record. This stage is unchanged.
       2. ACROSS runs, the REPORTED set is then collapsed per BRANCH. A lane touched by three runs was
          printing three identical-in-substance rows, because `run_id` is part of the stage-1 key:
-         measured 2026-09-19, 20 rows covered 13 distinct lanes (`7p9n2v`/`qcqhj7`/`rchpms` tripled,
-         `58ha43` doubled), inflating the violation count by 54% and making the gate read as a much
+         measured 2026-09-19, 20 rows covered 13 distinct lanes (`46gir-foh77`/`83soz-xef26`/`49tov-xit60` tripled,
+         `55fey-kov10` doubled), inflating the violation count by 54% and making the gate read as a much
          larger problem than it is. A lane is ONE thing needing ONE human act, so it gets ONE row.
 
     THE COLLAPSE DROPS NO EVIDENCE. The retained record is the most informative one (preferring a record
@@ -2551,7 +2551,7 @@ def lane_worktree_display(repo: Path, worktree: Any) -> Optional[str]:
     """A lane worktree rendered SAFE for a human board or an agent-consumed payload, or None.
 
     THE PROHIBITION THIS EXISTS TO ENFORCE, measured rather than supposed: `preserved_worktree` is an
-    ABSOLUTE path under the maintainer's home directory in most recorded run items, and `ys1dor`'s
+    ABSOLUTE path under the maintainer's home directory in most recorded run items, and `98xit-miy78`'s
     review independently measured the same field and FORBADE printing it. `aw attention --json` is a
     payload agents paste and CI reads, and `attention.Item.path` is contractually "repo-relative
     POSIX", so an absolute worktree would violate both the leak rule and the payload's own field
@@ -2560,7 +2560,7 @@ def lane_worktree_display(repo: Path, worktree: Any) -> Optional[str]:
     Returns a repository-relative POSIX path when the worktree lies inside ``repo`` (the normal case:
     lanes live under `.aw/worktrees/<lane>`), and otherwise returns None so the caller OMITS it rather
     than leaking it. For clean-delta repositories (where lanes live under AW_HOME), returns None
-    rather than synthesizing an in-repo path that does not exist (IPD qk0ew6 E-07). Never returns an
+    rather than synthesizing an in-repo path that does not exist (IPD 62ses-suh21 E-07). Never returns an
     absolute path.
 
     IT ALSO OMITS A WORKTREE THAT IS NOT THERE, because a row asserting a directory that was reclaimed
@@ -2659,7 +2659,7 @@ def lane_worktree_is_absent(repo: Path, worktree: Any) -> bool:
     return not _exists(resolved)
 
 
-# ---- already-landed dispatch gate (mergeskip `8k0z40`) --------------------------------------------
+# ---- already-landed dispatch gate (mergeskip `80yij-rot41`) --------------------------------------------
 
 ALREADY_LANDED_STATUS: str = "already-landed"
 
@@ -2828,7 +2828,7 @@ def refuse_undispatchable_typed_entry(
     save_state: Callable[[Path, Any], Any],
     append_jsonl: Callable[..., Any],
 ) -> bool:
-    """Refuse a non-IPD entry whose action has no dispatcher yet (artdispatch 8l8dgb E-09).
+    """Refuse a non-IPD entry whose action has no dispatcher yet (artdispatch 45fob-suf16 E-09).
 
     One shared definition for both runner hosts (oc_runipd and agy_runipd).
     Sited ahead of execute_item (before lane allocation, session creation, or agent turns).
@@ -2847,9 +2847,9 @@ def refuse_undispatchable_typed_entry(
     if atype == "backlog" and action == "plan":
         return False
     elif action == "plan":
-        code = "missing-dispatcher-aeq7f8-y3p3p5"
-        reason = f"production dispatch (action 'plan') for {atype} '{id6}' has no dispatcher in this runner version; owned by plans aeq7f8/y3p3p5"
-        remedy = "wait for plans aeq7f8/y3p3p5 to land production dispatch"
+        code = "missing-dispatcher-85niz-xez46-25map-kup37"
+        reason = f"production dispatch (action 'plan') for {atype} '{id6}' has no dispatcher in this runner version; owned by plans 85niz-xez46/25map-kup37"
+        remedy = "wait for plans 85niz-xez46/25map-kup37 to land production dispatch"
     else:
         code = f"missing-dispatcher-{atype}-{action}"
         reason = f"{atype} action '{action}' for '{id6}' has no dispatcher in this runner version"
@@ -2874,20 +2874,20 @@ def refuse_undispatchable_typed_entry(
 
 
 # ---- the REVIEW SWEEP LANE ------------------------------------------------------------------------
-# dirtygates Order 05 (`ajxr5d`) E-02/E-04/E-11, OQ-02 + OQ-04 (both resolved by the maintainer).
+# dirtygates Order 05 (`51dec-bug42`) E-02/E-04/E-11, OQ-02 + OQ-04 (both resolved by the maintainer).
 #
 # WHY A REVIEW NEEDS A LANE AT ALL, measured rather than argued. A review turn is NOT read-only with
 # respect to the tree: it edits the plan under review and adds a review record, and it committed both
-# to MAIN (commit `a9510164`). Worse, measured live 2026-09-13, reviewing the orchestrator `8lfoum`
-# produced commit `59cdc718` holding FIVE files, three of them SIBLING CHILD PLANS (`d7qoxv`,
-# `metc8b`, `u23gbn`) that were still `queued` in the same run, so one item's turn rewrote three other
+# to MAIN (commit `a9510164`). Worse, measured live 2026-09-13, reviewing the orchestrator `22quq-giw62`
+# produced commit `59cdc718` holding FIVE files, three of them SIBLING CHILD PLANS (`37god-baq45`,
+# `27pag-siq85`, `64yor-yes38`) that were still `queued` in the same run, so one item's turn rewrote three other
 # items' pending input before their turns ran. Those files sat uncommitted for ~36 minutes and a
 # concurrent execute run had its items refused against them.
 #
 # WHY ONE LANE FOR THE WHOLE SWEEP AND NOT ONE PER REVIEW (OQ-02, maintainer). A review writes only two
 # files, both scoped to the plan under review, so reviews in a shared lane touch DISJOINT paths and
 # there is nothing to collide over. And one lane is what makes SESSION SHARING safe by construction:
-# incident `lanesess xd9sll` was N TREES to ONE session (sessions keyed per SET, worktrees allocated
+# incident `lanesess 87yak-hif96` was N TREES to ONE session (sessions keyed per SET, worktrees allocated
 # per ITEM, so carrying a session across trees produced silent exit-0 failures; the directory-override
 # explanation is unproven; F-03/F-07), and ONE tree to ONE session cannot reproduce that cardinality mismatch.
 # The accepted cost, stated plainly: the sweep shares one lane, so a conflict strands that review rather
@@ -3072,7 +3072,7 @@ def review_sweep_lane_record(state: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def lane_records_including_sweep(state: dict[str, Any]) -> list[dict[str, Any]]:
-    """Every lane this run allocated, INCLUDING the review sweep lane (`ajxr5d` E-11).
+    """Every lane this run allocated, INCLUDING the review sweep lane (`51dec-bug42` E-11).
 
     COMPOSES `_lane_records_from_state` rather than editing it, and that is deliberate rather than
     stylistic: that function's body is pinned BYTE-FOR-BYTE against a pre-move fingerprint fixture
@@ -3761,7 +3761,7 @@ def reclaim_lanes_on_interrupt(
 ) -> list[dict[str, Any]]:
     """THE lane-reclamation decision. Idempotent; safe to call twice; separately callable.
 
-    ONE IMPLEMENTATION FOR BOTH HOSTS (`runresidue` `gqo6if` E-03). This was the largest TRUE
+    ONE IMPLEMENTATION FOR BOTH HOSTS (`runresidue` `46yem-jud73` E-03). This was the largest TRUE
     duplication left between the two drivers after the `rununify` and `hostdedup` Sets: 73 `ast.unparse`
     lines on each side at 0.998 host-token-normalised similarity, the two copies differing in ONE
     statement and only in its SPELLING (`f"Reason: {reason}."` on oc against
@@ -3786,7 +3786,7 @@ def reclaim_lanes_on_interrupt(
       * owned by a LIVE process -> never touched.
       * provably RECOVERED (its work is already reachable from the integration target) and clean ->
         reclaim it THROUGH THE SPEC R5.5 INVENTORY GATE, which preserves it instead if it holds
-        anything the driver cannot account for (laneorph `65cuw0` E-03).
+        anything the driver cannot account for (laneorph `97jan-wud58` E-03).
       * HOLDS WORK that has NOT landed -> LEAVE IT ENTIRELY ALONE, snapshot any uncommitted edits onto
         its own lane branch (so `--force` can never erase them later), and record it as recoverable.
         Never torn down, never stashed, reset, or moved: this repo's policy for un-owned dirty state is
@@ -3794,7 +3794,7 @@ def reclaim_lanes_on_interrupt(
       * provably EMPTY (or a clean STALE lane) -> tear it down, so the NEXT run of this Set is not
         wedged by this run's debris.
 
-    THE ORDER OF THOSE LAST THREE IS LOAD-BEARING AND WAS THE WHOLE DEFECT (laneorph `65cuw0`). The
+    THE ORDER OF THOSE LAST THREE IS LOAD-BEARING AND WAS THE WHOLE DEFECT (laneorph `97jan-wud58`). The
     recovered check MUST precede the `holds_work` bail-out, because a merged lane is STILL `holds_work`:
     `commits_ahead` is measured against the lane's OWN creation base, so it never returns to zero after
     a merge. Measured on a real merged lane before the fix: `state HOLDS-WORK, commits_ahead 1,
@@ -3806,7 +3806,7 @@ def reclaim_lanes_on_interrupt(
     """
     from agent_workflows import lane_containment, worktree_lease
 
-    # dirtygates Order 05 (`ajxr5d`) E-11: read lanes through the SWEEP-AWARE composer, so an interrupt
+    # dirtygates Order 05 (`51dec-bug42`) E-11: read lanes through the SWEEP-AWARE composer, so an interrupt
     # BETWEEN reviews reclaims the review sweep lane too instead of leaking it with no owner. The
     # per-item reader is composed rather than edited (its body is fingerprint-pinned as a pure move).
     # The classification and preservation below are UNCHANGED and apply to the sweep lane exactly as to
@@ -3911,7 +3911,7 @@ def reclaim_lanes_on_interrupt(
                 },
             )
             continue
-        # ob7aq9 E-06: Keep a lane that is awaiting its fix-it turn.
+        # 52van-qoq53 E-06: Keep a lane that is awaiting its fix-it turn.
         item_for_lane = interrupt_lane_item_record(state, lane)
         if (
             item_for_lane is not None
@@ -3944,7 +3944,7 @@ def reclaim_lanes_on_interrupt(
             branch=lane["branch"],
             base_commit=lane["base_sha"] or "",
         )
-        # laneorph `65cuw0` E-03: THE RECOVERED CASE IS DECIDED FIRST, before `holds_work` below can
+        # laneorph `97jan-wud58` E-03: THE RECOVERED CASE IS DECIDED FIRST, before `holds_work` below can
         # bail out. See this function's docstring for why the order is the load-bearing half.
         if lane_is_recovered_and_reclaimable(lane):
             choice = (
@@ -4029,7 +4029,7 @@ def reclaim_lanes_on_interrupt(
             continue
         if lane["holds_work"]:
             if mode == "run-end":
-                # lanegc (45z93e) E-02: at normal run end, NEVER snapshot dirty work on a preserved lane.
+                # lanegc (26qih-quy95) E-02: at normal run end, NEVER snapshot dirty work on a preserved lane.
                 lane["action"] = "preserved"
                 lane["retention_reason"] = "holds-unmerged-work"
                 lane["retention_reason_codes"] = ["holds-unmerged-work"]
@@ -4180,7 +4180,7 @@ def reclaim_lanes_on_interrupt(
             lane["action"] = "kept-by-operator"
             continue
         if mode == "run-end":
-            # lanegc (45z93e) E-02: at normal run end, EVERY removal (including empty / clean-stale)
+            # lanegc (26qih-quy95) E-02: at normal run end, EVERY removal (including empty / clean-stale)
             # must go through the R5.5 inventory gate.
             item_for_lane = interrupt_lane_item_record(state, lane)
             decision = reclaim_lane_through_gate(
@@ -4278,7 +4278,7 @@ def reclaim_run_lanes(
     interactive: bool = False,
     reason: str = "run-end",
 ) -> list[dict[str, Any]]:
-    """Reclaim lanes allocated to this run at run end (lanegc 45z93e E-02).
+    """Reclaim lanes allocated to this run at run end (lanegc 26qih-quy95 E-02).
 
     Runs the existing reclaim decision in run-end mode: no snapshot on dirty lanes, every removal
     goes through the R5.5 inventory gate, and emits lane-reclaimed-at-run-end events.
@@ -4321,9 +4321,9 @@ REVIEW_SWEEP_SESSION_KEY = "review_sweep_session"
 
 
 def turn_runs_in_review_sweep_lane(state: dict[str, Any], work_dir: str | None) -> bool:
-    """Whether `work_dir` IS this run's sweep lane (`ajxr5d` E-04).
+    """Whether `work_dir` IS this run's sweep lane (`51dec-bug42` E-04).
 
-    THE DISTINCTION THIS DRAWS IS THE WHOLE OF `xd9sll`'s RULE, correctly stated. That incident is
+    THE DISTINCTION THIS DRAWS IS THE WHOLE OF `87yak-hif96`'s RULE, correctly stated. That incident is
     usually summarized as "an isolated turn must never reuse a session", but the recorded CAUSE is a
     MISMATCH OF CARDINALITY: sessions were keyed per SET while worktrees were allocated per ITEM, so
     lanes 2..N inherited lane 1's session and carrying a session across trees caused a silent exit-0
@@ -4504,7 +4504,7 @@ def retire_review_sweep_lane(
 
 
 #: Retention code for a review whose integration was terminally refused and whose commit was moved off
-#: the shared sweep lane onto its own parked branch (backlog `cm36w7`).
+#: the shared sweep lane onto its own parked branch (backlog `87hey-sir17`).
 RETENTION_REVIEW_INTEGRATION_REFUSED = "review-integration-refused"
 
 
@@ -4519,7 +4519,7 @@ def park_refused_review_off_sweep_lane(
     append_jsonl: Callable[..., Any],
     retention_reasons: Sequence[str] | None = None,
 ) -> str | None:
-    """Move a non-integrated review's commits off the shared sweep lane (backlog `cm36w7`).
+    """Move a non-integrated review's commits off the shared sweep lane (backlog `87hey-sir17`).
 
     Every review in a run shares one sweep lane, and the integration gate checks every file the lane
     changed against main. A refused, orchestrator-rejected, or failed answer-resumed review left on
@@ -4597,7 +4597,7 @@ def park_refused_review_off_sweep_lane(
 
 
 def deferred_review_lane_handle(state: dict[str, Any], item: Mapping[str, Any]) -> Any:
-    """The lane handle a DEFERRED REVIEW item's re-attempt must merge, or None (`i4ak5n` E-05).
+    """The lane handle a DEFERRED REVIEW item's re-attempt must merge, or None (`47juw-piy62` E-05).
 
     THE COLLISION THIS EXISTS TO RESOLVE, and it is not a style matter. The deferral ladder rebuilds a
     PER-ITEM handle from `item["preserved_branch"]`/`preserved_lane_id`/`preserved_base`. For a review
@@ -4660,7 +4660,7 @@ def finish_integrated_review_item(
     append_jsonl: Callable[..., Any],
     report: Callable[[str], None] | None = None,
 ) -> None:
-    """The success path for a REVIEW whose integration landed on a RE-attempt (`i4ak5n` E-04/E-05).
+    """The success path for a REVIEW whose integration landed on a RE-attempt (`47juw-piy62` E-04/E-05).
 
     IT MIRRORS THE FIRST-ATTEMPT REVIEW PATH, not the execute one, and every difference from the
     execute adapter is a correctness requirement rather than a preference:
@@ -4763,7 +4763,7 @@ def commit_review_lane_output(
     Returns `(commit_sha_or_None, committed_paths)`. `None` means the lane tree was already clean, which
     is the normal case for a review that committed its own work; NO empty commit is ever made.
 
-    WHY THIS IS REQUIRED AND IS NOT THE DRIVER OVERSTEPPING (`ajxr5d`, found while executing E-03). Before
+    WHY THIS IS REQUIRED AND IS NOT THE DRIVER OVERSTEPPING (`51dec-bug42`, found while executing E-03). Before
     isolation, a review that edited the plan and wrote its record but did NOT commit left those files in
     MAIN's working tree, where the operator saw them and could commit them - the dirty window this plan
     exists to close, but also, incidentally, a place the work survived. In a lane, uncommitted files are
@@ -4779,7 +4779,7 @@ def commit_review_lane_output(
     holds work (`retire_review_sweep_lane` -> `lane_containment.teardown_review_sweep_lane`), so leaving it
     is recoverable while committing it under the wrong id6 is not.
 
-    VISIBLE BY CONSTRUCTION (revcommit `8apjpp`).
+    VISIBLE BY CONSTRUCTION (revcommit `17pig-nid71`).
     The driver commit carries canonical trailers `AW-Run: <run_id>` and `AW-Item: <id6>` (via
     `git_commit_helper.run_item_trailers`) plus `AW-Committed-By: driver`, so the driver-authored
     commit is self-describing in permanent git history. Writing a driver line into the plan's
@@ -4815,7 +4815,7 @@ def commit_review_lane_output(
             paths.append(entry.strip().strip('"'))
     paths = sorted({p for p in paths if p})
     if _is_companion_records_context(_resolve_companion_context(repo)):
-        # companion-bugs Order 03 (`v8tqje`) E-03: never commit private `.aw/records/**` onto a
+        # companion-bugs Order 03 (`34fez-wij12`) E-03: never commit private `.aw/records/**` onto a
         # target-repo lane branch in companion mode; companion record routing owns those outputs.
         paths = [p for p in paths if not _is_target_records_path(p)]
     if own_paths is not None:
@@ -5207,7 +5207,7 @@ def commit_spec_transition_output(
 
     # Only RECORD paths can be the spec's own file or companion metadata log. A lane-input copy
     # (`.aw/state/lane-inputs/.../plan-<spec>.spec.md`) also carries the id6 and the facet; once
-    # the setter's move was staged (2xwb9b), git's rename detection paired the old spec path with
+    # the setter's move was staged (24nef-poc55), git's rename detection paired the old spec path with
     # that untracked copy and this commit recorded the spec as MOVED INTO `.aw/state/`, which left
     # the lane holding unmerged work.
     allowed: list[str] = []
@@ -5224,7 +5224,7 @@ def commit_spec_transition_output(
 
     from agent_workflows import git_commit_helper as _gch
 
-    # Filter paths for git add (pex4pv): when a spec transitions, 'specs set --no-commit'
+    # Filter paths for git add (23jup-hic62): when a spec transitions, 'specs set --no-commit'
     # renames the file via git mv, leaving the old path staged as deleted (RM). Passing
     # the old path to git add fails with pathspec errors. Only add paths that exist on disk
     # or are in the index (to stage unstaged deletions).
@@ -5468,7 +5468,7 @@ def commit_backlog_transition_output(
     from agent_workflows import git_commit_helper as _gch
 
     # Filter out an already-staged `git mv` rename source: when status_set._offer_self_commit
-    # preserves the staged rename under --no-commit (backlog mlm0b5), `old` is already gone
+    # preserves the staged rename under --no-commit (backlog 48jaz-yic52), `old` is already gone
     # from disk ((wt / p).exists() == False) and already gone from HEAD's index working set
     # (_gch._in_index(wt, p) == False). Passing such a path to `git add --` fails with rc 128
     # ("fatal: pathspec did not match any files") and aborts the transition commit.
@@ -5574,7 +5574,7 @@ def review_turn_changed_files(
     keeps moving, and `base..branch` then reports every file MAIN changed as though this review had
     written it.
 
-    MEASURED 2026-09-17, which is why this function exists: a review of plan `5w8g8j` whose own commit
+    MEASURED 2026-09-17, which is why this function exists: a review of plan `78vig-nof54` whose own commit
     touched exactly TWO files (its plan and its review record) was reported as having "also wrote 34
     path(s) outside its own plan and review record", and the named paths included `oc_runipd.py`,
     `runner_shared.py`, `cli.py`, thirteen test files, `CHANGELOG.md` and a spec. A plan review cannot
@@ -5583,7 +5583,7 @@ def review_turn_changed_files(
     commits.
 
     WHY THAT MATTERED RATHER THAN BEING COSMETIC NOISE. The scope report exists for a REAL measured
-    harm (`ajxr5d` F-9): an orchestrator review silently rewrote three sibling child plans that had not
+    harm (`51dec-bug42` F-9): an orchestrator review silently rewrote three sibling child plans that had not
     had their turns. The chosen shape is PERMIT-AND-RECONCILE, so the report IS the whole guard: there
     is no refusal behind it. A guard that names 34 innocent paths every run is one an operator learns
     to skim, and then the one real sibling rewrite is skimmed with it.
@@ -5683,7 +5683,7 @@ def describe_review_write_scope(scope: ReviewWriteScope, *, id6: str) -> str:
 
 
 # ---- lane -> main integration --------------------------------------------------------------------
-# integpath-02 (`6sb3yu`): the integration REFUSAL and the DIRTY-OVERLAP CHECK were defined in BOTH
+# integpath-02 (`56pah-vup83`): the integration REFUSAL and the DIRTY-OVERLAP CHECK were defined in BOTH
 # runners and had already drifted, so the three behavior changes the `integpath` Set makes would each
 # have had to be written twice. They now have ONE definition each, here.
 #
@@ -5710,7 +5710,7 @@ def describe_review_write_scope(scope: ReviewWriteScope, *, id6: str) -> str:
 
 
 def merge_write_set(repo: Path, branch: str) -> list[str] | None:
-    """mergedirty-01 (`fujm0y`) E-02: the paths a merge of ``branch`` into HEAD would actually WRITE.
+    """mergedirty-01 (`41yob-jav30`) E-02: the paths a merge of ``branch`` into HEAD would actually WRITE.
 
     Computed as the MERGE RESULT TREE diffed against HEAD: ``git merge-tree --write-tree HEAD
     <branch>`` writes the merged tree object, and ``git diff --name-only HEAD <tree>`` names exactly
@@ -5769,13 +5769,13 @@ def merge_write_set(repo: Path, branch: str) -> list[str] | None:
 
 
 class MergeWriteSet(list):
-    """Path list returned by merge_write_set, carrying the predicted tree id if available (46u3tu)."""
+    """Path list returned by merge_write_set, carrying the predicted tree id if available (52net-qaq67)."""
 
     tree: str | None = None
 
 
 class DanglingCommit(NamedTuple):
-    """A dangling commit candidate found by searching git objects (7eqw67)."""
+    """A dangling commit candidate found by searching git objects (39jak-mex15)."""
 
     sha: str
     subject: str
@@ -5792,7 +5792,7 @@ DanglingCommitCandidate = DanglingCommit
 def find_dangling_commits_by_subject(
     repo: Path, needle: str
 ) -> list[DanglingCommit] | None:
-    """lanedangling-01 (`7eqw67`) E-03: find dangling commits whose subject contains ``needle``.
+    """lanedangling-01 (`39jak-mex15`) E-03: find dangling commits whose subject contains ``needle``.
 
     Returns ranked candidate records (sha, subject, commit date), newest first, empty when nothing matches.
 
@@ -5811,9 +5811,9 @@ def find_dangling_commits_by_subject(
     2. RESOLVE SUBJECTS IN ONE BATCH via `git log --no-walk --stdin --format=...`, not one `git log` per
        sha. Measured at execution: 0.12s batched vs 9.10s naive across 635 commits, a 74x speedup
        (authoring measured 1.04s vs 3.21s, 3x; review measured 0.14s vs 21.18s, 152x).
-    3. RETURN CANDIDATES AND NEVER A SINGLE 'THE LANE TIP'. Measured on real lane 8u6770: six candidate
+    3. RETURN CANDIDATES AND NEVER A SINGLE 'THE LANE TIP'. Measured on real lane 53xok-kof21: six candidate
        commits matched the needle, mutually non-ancestral with diffs against main ranging from 1 to 71
-       paths, and one belonged to a different lane entirely (x75obw). Any single-tip heuristic would pick
+       paths, and one belonged to a different lane entirely (90noc-joc23). Any single-tip heuristic would pick
        wrong undetectably.
     """
     rc, out, _err = _run_git(repo, ["fsck", "--connectivity-only", "--no-progress"])
@@ -5864,7 +5864,7 @@ find_dangling_commits = find_dangling_commits_by_subject
 
 
 def dirty_tree_overlap(repo: Path, changed_files: Sequence[str]) -> list[str]:
-    """driverfin-03 (7kbtkw) E-01: report the MAIN tree's un-owned dirty paths that overlap an
+    """driverfin-03 (82nuk-gez99) E-01: report the MAIN tree's un-owned dirty paths that overlap an
     INCOMING CHANGE.
 
     Inspect ``git status --short`` in the MAIN repo (working tree + index) and return the sorted set
@@ -5873,7 +5873,7 @@ def dirty_tree_overlap(repo: Path, changed_files: Sequence[str]) -> list[str]:
     so integrating over it could clobber or half-finish; the caller REFUSES rather than integrating.
 
     ``changed_files`` IS THE SET THE MERGE WOULD WRITE, NOT THE LANE'S OWN DIFF (mergedirty-01
-    `fujm0y` E-02). The caller passes :func:`merge_write_set`'s result - the merge result tree diffed
+    `41yob-jav30` E-02). The caller passes :func:`merge_write_set`'s result - the merge result tree diffed
     against HEAD - and falls back to the lane's `changed_files` only when that is UNKNOWN. This
     parameter therefore means "the incoming change as it will land", and the docstring said
     ``changed_files`` for a reason that no longer holds: passing the lane's diff was the DEFECT. A
@@ -5889,7 +5889,7 @@ def dirty_tree_overlap(repo: Path, changed_files: Sequence[str]) -> list[str]:
     before changing the input set, because the union reads as the more thorough choice and is not.
 
     The porcelain format is decoded by :func:`lane_containment.parse_porcelain_paths` (the single
-    parser prescribed by spec `7ckptx` R6.1, which treats both the origin and destination of a
+    parser prescribed by spec `50wuq-buw14` R6.1, which treats both the origin and destination of a
     rename as dirty).
     """
     incoming = {p for p in changed_files if p.strip()}
@@ -5903,13 +5903,13 @@ def dirty_tree_overlap(repo: Path, changed_files: Sequence[str]) -> list[str]:
 
 
 # ==================================================================================================
-# laneraceplan-01 (`kl18sz`): THE RECORDS-ONLY FRONT-MATTER CONFLICT, RE-DERIVED RATHER THAN MERGED
+# laneraceplan-01 (`26yav-rus35`): THE RECORDS-ONLY FRONT-MATTER CONFLICT, RE-DERIVED RATHER THAN MERGED
 # ==================================================================================================
 #
 # THE DEFECT, MEASURED RATHER THAN REASONED. A plan whose job is to edit front matter across the whole
 # `pending/` population is, by construction, contending with every execute item in its own run, so the
 # more successful the run the more conflicts it causes and the more likely it is to be stranded. Item
-# `8u6770` in run `run-20260922T024054Z-2245533` ended `merge-refused` with a real git conflict in 13
+# `53xok-kof21` in run `run-20260922T024054Z-2245533` ended `merge-refused` with a real git conflict in 13
 # files, ALL of them `.aw/records/plans/*.ipd.md` and NONE of them code.
 #
 # THE SHAPE IS A PURE LIFECYCLE RACE, NOT A DISAGREEMENT. The lane reads plans in `pending/` and adds
@@ -5921,7 +5921,7 @@ def dirty_tree_overlap(repo: Path, changed_files: Sequence[str]) -> list[str]:
 # "status unchanged (no lifecycle transition)", so it never intended to touch `- Status:` at all.
 #
 # RE-MEASURED AT EXECUTION (2026-09-23), and the measurement is BIGGER than the authored plan claimed.
-# The plan records `aw/lane/8u6770` as absent from every lane branch, which is true of the BRANCH
+# The plan records `aw/lane/53xok-kof21` as absent from every lane branch, which is true of the BRANCH
 # REFS; the lane's commits survive as DANGLING OBJECTS in this repository and the finalize tip
 # `0abc01d9` is still resolvable, so the real replay was reconstructed from it rather than from the
 # 4-path substitute the plan sanctioned. `git merge-tree --write-tree main 0abc01d9` reports 34
@@ -5935,12 +5935,12 @@ def dirty_tree_overlap(repo: Path, changed_files: Sequence[str]) -> list[str]:
 # prompt, where "keep the lane's version" is one keystroke, looks defensible for "the branch that owns
 # this edit", and would assert that 30 plans sitting in `executed/` are merely `approved`.
 #
-# WHY RE-DERIVATION IS NOT THE REPETITION SPEC `25kzda` 2.1 PROHIBITS. That section says the
+# WHY RE-DERIVATION IS NOT THE REPETITION SPEC `76hik-sih74` 2.1 PROHIBITS. That section says the
 # integration ladder "never applies to a genuine merge conflict ... none of which repetition fixes",
-# and a genuine merge conflict is exactly what `8u6770` hit. The prohibition's stated REASON is that
+# and a genuine merge conflict is exactly what `53xok-kof21` hit. The prohibition's stated REASON is that
 # repetition does not fix these classes, and that reasoning holds. Re-derivation is not repetition: it
 # RECOMPUTES the intended edit against the settled tree, which is a different operation with a
-# different failure mode. The maintainer accepted that argument on 2026-09-22 (plan `kl18sz` OQ-01),
+# different failure mode. The maintainer accepted that argument on 2026-09-22 (plan `26yav-rus35` OQ-01),
 # and Section 2.1a of that spec now carries the narrow carve-out. Every OTHER conflict class remains
 # terminal on its first attempt, and a re-attempted merge of a genuine conflict is still prohibited.
 #
@@ -6061,7 +6061,7 @@ def _body_change_is_history_insert_only(
     plan_id: str | None = None,
 ) -> tuple[bool, tuple[str, ...]]:
     """Is the incoming side's body change ONLY the INSERTION of history bullets (and blank lines),
-    or an append-only JSONL event addition to the plan's own ``meta/<id6>.jsonl`` log (spec 4sd62s 4.4)?
+    or an append-only JSONL event addition to the plan's own ``meta/<id6>.jsonl`` log (spec 45xew-rij49 4.4)?
 
     A backfill appends one `## Workflow history` line and changes nothing else, so an insert-only body
     diff is part of the proven shape. Any REPLACEMENT or DELETION is not: it would mean the incoming
@@ -6126,7 +6126,7 @@ def classify_records_only_front_matter_conflict(
 ) -> RecordsOnlyConflictVerdict:
     """Is ONE conflicting path the measured records-only front-matter shape? Three-valued, PURE.
 
-    laneraceplan-01 (`kl18sz`) E-01. Answers about a SINGLE path, from the three merge stages plus the
+    laneraceplan-01 (`26yav-rus35`) E-01. Answers about a SINGLE path, from the three merge stages plus the
     two sides' paths, and does no IO so every arm is unit-testable with no live repository.
 
     THE SHAPE, stated as the conjunction it is. ALL of these must hold, and any one failing yields
@@ -6322,7 +6322,7 @@ def classify_records_only_front_matter_conflict(
 def classify_records_only_conflict_set(
     verdicts: Sequence[RecordsOnlyConflictVerdict],
 ) -> tuple[bool, str]:
-    """laneraceplan-01 (`kl18sz`) E-04: is the WHOLE conflict set re-derivable? ALL OR NOTHING.
+    """laneraceplan-01 (`26yav-rus35`) E-04: is the WHOLE conflict set re-derivable? ALL OR NOTHING.
 
     Returns ``(rederivable, reason)``. True only when the set is NON-EMPTY and EVERY member matched.
 
@@ -6360,7 +6360,7 @@ def classify_records_only_conflict_set(
 def format_records_only_conflict_refusal_reason(
     verdicts: Sequence[RecordsOnlyConflictVerdict],
 ) -> str:
-    """laneraceplan-01 (`kl18sz`) E-02: the SHAPE-SPECIFIC refusal, naming the stale-snapshot trap.
+    """laneraceplan-01 (`26yav-rus35`) E-02: the SHAPE-SPECIFIC refusal, naming the stale-snapshot trap.
 
     THE WHOLE MEASURED HAZARD IS A RESOLVER TYPING "keep the lane's version" AT A PROMPT WHERE BOTH
     SIDES LOOK DEFENSIBLE, so this message says which side's `- Status:` is stale, how many real
@@ -6369,7 +6369,7 @@ def format_records_only_conflict_refusal_reason(
     is everything except the one fact that decides the resolution.
 
     THIS CHANGES NO CONTRACT, and that constraint is part of the item. The caller still returns the same
-    terminal :data:`INTEGRATION_REFUSAL_CONFLICT` kind for the same condition, so spec `25kzda` 2.1's
+    terminal :data:`INTEGRATION_REFUSAL_CONFLICT` kind for the same condition, so spec `76hik-sih74` 2.1's
     prohibition is untouched and the refusal's terminality is unchanged; only the MESSAGE improves.
     """
     matched = [v for v in verdicts if v.verdict == REDERIVE_SHAPE_MATCH]
@@ -6405,7 +6405,7 @@ def format_records_only_conflict_refusal_reason(
 
 #: The reported outcome of an integration whose content was RECOMPUTED rather than merged.
 #:
-#: ITS OWN KIND, NEITHER `integrated` NOR `merge-refused` (`kl18sz` F-11). A re-derived integration is
+#: ITS OWN KIND, NEITHER `integrated` NOR `merge-refused` (`26yav-rus35` F-11). A re-derived integration is
 #: not a plain success: content was written by the RUNNER rather than carried by the merge, and that is
 #: the one event an auditor most needs to see. Nor is it :data:`INTEGRATION_REFUSAL_CONFLICT`, which is
 #: documented in-code as "the gate measured the work and REFUSED it" - here the gate refused the MERGE
@@ -6453,7 +6453,7 @@ def read_merge_stage(repo: Path, stage: int, path: str) -> str | None:
     Read via `git cat-file -p :<stage>:<path>` while the merge is in progress, so it MUST be called
     before `git merge --abort` for the same reason :func:`conflicted_paths` must be. This helper
     returns raw full-file text for body diffs and three-way merges (N3); record metadata at a merge
-    stage is read through `artifact_meta.read_at(id6, f":{stage}:")` (spec 4sd62s 4.4).
+    stage is read through `artifact_meta.read_at(id6, f":{stage}:")` (spec 45xew-rij49 4.4).
     """
     rc, out, _err = _run_git(repo, ["cat-file", "-p", f":{stage}:{path}"])
     return out if rc == 0 else None
@@ -6556,7 +6556,7 @@ def apply_records_only_rederivation(
 ) -> tuple[bool, str]:
     """Write the re-derived content for a fully classified conflict set. ALL OR NOTHING.
 
-    laneraceplan-01 (`kl18sz`) E-03/E-04. Returns ``(applied, reason)``.
+    laneraceplan-01 (`26yav-rus35`) E-03/E-04. Returns ``(applied, reason)``.
 
     RE-CHECKS :func:`classify_records_only_conflict_set` ITSELF rather than trusting its caller, because
     this is the function that WRITES into permanent records: a caller that forgot the gate would
@@ -6656,10 +6656,10 @@ def apply_records_only_rederivation(
 
 
 # ==================================================================================================
-# stalemerge-01 (`87apfx`): TELL A CROSS-RUN ADJACENCY CONFLICT FROM A REAL FAILURE OF THE WORK
+# stalemerge-01 (`67ray-pac11`): TELL A CROSS-RUN ADJACENCY CONFLICT FROM A REAL FAILURE OF THE WORK
 # ==================================================================================================
 #
-# THE MEASURED DEFECT, on two lanes of `run-20260922T024054Z-2245533`. `92u0v9` and `xipfy1` each
+# THE MEASURED DEFECT, on two lanes of `run-20260922T024054Z-2245533`. `26cij-zaw10` and `71kiv-tin73` each
 # finished their work, passed their own suite, finalized on their lane branch, and were then refused
 # with `merge-refused` carrying a verdict that reads "it asserts a real failure of the work". For both
 # that sentence was FALSE: the conflict was a cross-run race in which two branches each ADD at one
@@ -6670,9 +6670,9 @@ def apply_records_only_rederivation(
 # WHAT THIS SECTION DELIVERS AND WHAT IT DELIBERATELY DOES NOT. It records WHICH cause fired, stops
 # asserting a failure of the work for a conflict that is not one, and emits the facts a resolver needs
 # (paths, adjacency verdict, the peer commit). It does NOT resolve conflicts and does NOT refresh or
-# rebase the base, because that was TESTED AND REFUTED: `git merge-tree --write-tree` of `92u0v9`'s lane
+# rebase the base, because that was TESTED AND REFUTED: `git merge-tree --write-tree` of `26cij-zaw10`'s lane
 # tip against a base that ALREADY CONTAINS the peer commit still conflicts in
-# `agent_workflows/completion.py`, and so does the other direction; `xipfy1` likewise in this file. Two
+# `agent_workflows/completion.py`, and so does the other direction; `71kiv-tin73` likewise in this file. Two
 # insertions at ONE location conflict regardless of base or direction, because git has no basis to order
 # them. "Purely additive" describes the SEMANTICS (which is why a human resolution is trivial) and says
 # nothing about MERGEABILITY. Nor does it make a plain conflict DEFERRABLE: a retry recomputes the same
@@ -6703,19 +6703,19 @@ INTEGRATION_CAUSE_KEY = "cause"
 INTEGRATION_CAUSE_GATE_CONFLICT_MARKERS = "gate-conflict-markers"
 INTEGRATION_CAUSE_GATE_COMBINED_RED = "gate-combined-red"
 INTEGRATION_CAUSE_GIT_CONFLICT = "git-merge-conflict"
-#: fixfirst Order 05 (`w9nvq4`) E-02: a git hook refused an integration commit.
+#: fixfirst Order 05 (`12bej-zeq39`) E-02: a git hook refused an integration commit.
 INTEGRATION_CAUSE_HOOK_REFUSED = "hook-refused"
-#: lifecycledup Order 02 (`46u3tu`) E-02: refuse a merge that would leave an artifact identity at
+#: lifecycledup Order 02 (`52net-qaq67`) E-02: refuse a merge that would leave an artifact identity at
 #: more than one lifecycle location. Produced by integrate_lane_branch's pre-merge placement arm.
 INTEGRATION_CAUSE_LIFECYCLE_DUPLICATE = "lifecycle-duplicate-placement"
 INTEGRATION_CAUSE_LIFECYCLE_DUPLICATE_PLACEMENT = INTEGRATION_CAUSE_LIFECYCLE_DUPLICATE
-#: cihealth Order 04 (`mnwkqu`) E-02: refuse a merge that introduces new stale spec line-anchor citations.
+#: cihealth Order 04 (`45waf-bat75`) E-02: refuse a merge that introduces new stale spec line-anchor citations.
 INTEGRATION_CAUSE_SPEC_ANCHOR_NEW_STALE = "spec-anchor-new-stale"
 #: cihealth: refuse a merge whose review/plan artifacts fail contract conformance.
 INTEGRATION_CAUSE_ARTIFACT_CONFORMANCE = "artifact-conformance"
 #: cihealth: refuse a merge whose code changes fail static type checking (mypy).
 INTEGRATION_CAUSE_TYPECHECK = "typecheck"
-#: companion-bugs Order 03 (`v8tqje`) E-04: refuse a target-repo merge carrying `.aw/records` or
+#: companion-bugs Order 03 (`34fez-wij12`) E-04: refuse a target-repo merge carrying `.aw/records` or
 #: `.aw/records/**` in companion mode so private records never land on public target `main`.
 INTEGRATION_CAUSE_COMPANION_RECORDS_GUARD = "companion-records-guard"
 
@@ -6872,7 +6872,7 @@ def classify_conflict_hunk_shape(merged_text: Any) -> ConflictShapeVerdict:
     base contributed no line to the conflicted region, neither side can have changed or removed one.
 
     IT MUST BE FED A THREE-WAY (`diff3`) HUNK, AND THAT IS NOT WHAT GIT LEAVES BY DEFAULT. Measured on
-    `xipfy1`'s real stage blobs: with `--diff3` the conflict is one hunk of 7 ours / 0 base / 10 theirs
+    `71kiv-tin73`'s real stage blobs: with `--diff3` the conflict is one hunk of 7 ours / 0 base / 10 theirs
     lines, which is exactly the evidence adjacency-only requires; with git's DEFAULT two-way style the
     same conflict has NO base section at all, so "both sides only ADDED" is INDISTINGUISHABLE from
     "both sides REPLACED the same base lines". `merge.conflictStyle` is unset both locally and globally
@@ -7076,8 +7076,8 @@ def resolve_history_append_conflict(merged_text: Any) -> str | None:
 
     WHY THIS IS ALWAYS SAFE: a workflow history is append-only and every entry is dated, so two runs
     that each add an entry at the top of the list are never in disagreement; git conflicts only because
-    it cannot order two insertions at one point. Measured: run-20260927T221620Z-3933060, where jdn790's
-    verified lane was refused over exactly one such pair of lines in spec 25kzda and its three
+    it cannot order two insertions at one point. Measured: run-20260927T221620Z-3933060, where 43dok-caf63's
+    verified lane was refused over exactly one such pair of lines in spec 76hik-sih74 and its three
     dependents were then failed with it.
 
     A hunk qualifies only when ALL of these hold: it carries a `|||||||` base section and that section
@@ -7203,9 +7203,9 @@ def peer_commit_for_conflict(
     """WHICH COMMIT on the target side wrote the conflicting hunk, or ``(None, why)``.
 
     DERIVED FROM THE HUNK'S OWN CONTENT, NOT FROM THE FILE'S HISTORY, and that distinction is measured
-    rather than defensive. For `xipfy1` the most recent commit touching
+    rather than defensive. For `71kiv-tin73` the most recent commit touching
     `agent_workflows/runner_shared.py` between the lane base and the merge is `f2410f75` ("integrate:
-    merge verified lane 65cuw0"), while the commit that actually wrote the conflicting hunk is
+    merge verified lane 97jan-wud58"), while the commit that actually wrote the conflicting hunk is
     `908db905`; NINE commits touched that path in the window. Naming the former would send a resolver
     to read an unrelated lane's work, which is worse than saying nothing.
 
@@ -7275,7 +7275,7 @@ def build_conflict_resolver_detail(
 ) -> dict[str, Any]:
     """Gather the facts a human needs to resolve a merge-back conflict in minutes, not hours.
 
-    stalemerge-01 (`87apfx`) E-04. Called while the merge is IN PROGRESS (it reads the index stages), so
+    stalemerge-01 (`67ray-pac11`) E-04. Called while the merge is IN PROGRESS (it reads the index stages), so
     it must run before `git merge --abort` for the same reason :func:`conflicted_paths` must.
 
     THE THREE FACTS, each chosen because its absence cost real time on the measured cases: the CONFLICTING
@@ -7445,7 +7445,7 @@ def conflict_resolver_remedy(shape: str, *, branch: str | None = None) -> str:
 
 
 # ==================================================================================================
-# mergeagent (`ounhsn`): SEND A MERGE-BACK CONFLICT BACK TO THE SAME AGENT TO RESOLVE IN ITS LANE
+# mergeagent (`25baj-zij25`): SEND A MERGE-BACK CONFLICT BACK TO THE SAME AGENT TO RESOLVE IN ITS LANE
 # ==================================================================================================
 
 MERGE_CONFLICT_RETRY_COUNT_KEY: str = "merge_conflict_retry_attempts"
@@ -7472,7 +7472,7 @@ def prepare_lane_for_conflict_resolution(
 ) -> ConflictPrep:
     """Merge main into the lane worktree, leaving conflicts for the agent to resolve.
 
-    ounhsn E-01. Pure lane-local helper: main's HEAD and primary checkout are untouched.
+    25baj-zij25 E-01. Pure lane-local helper: main's HEAD and primary checkout are untouched.
     """
     wt_path = Path(handle.path)
     if merge_in_progress(wt_path):
@@ -7570,7 +7570,7 @@ def prepare_lane_for_conflict_resolution(
     )
 
 
-# fixfirst Order 03 (mcbph5) E-01: unified fix-it notice builder and rule text
+# fixfirst Order 03 (25meb-fun28) E-01: unified fix-it notice builder and rule text
 FIX_IT_EVIDENCE_BOUND: int = 4000
 FIX_IT_ELISION_MARKER: str = "\n... [evidence truncated: full text available in `Prior attempt:` or attempt outcome file] ..."
 
@@ -7592,7 +7592,7 @@ def build_fix_it_notice(
     recovery: bool,
     include_rule: bool = True,
 ) -> str:
-    """Build the unified fix-it notice for an agent recovery turn (IPD mcbph5 E-01).
+    """Build the unified fix-it notice for an agent recovery turn (IPD 25meb-fun28 E-01).
 
     Returns "" when recovery is False, matching the invariant that a first-attempt
     prompt is byte-identical.
@@ -7679,7 +7679,7 @@ def build_answer_notice(
     *,
     submission_paths: Any = None,
 ) -> str:
-    """Build the answer notice for an agent resumed with maintainer answers (spec 6kwd2e R9.4, qchan-04 j0ufrj E-03).
+    """Build the answer notice for an agent resumed with maintainer answers (spec 21bis-mex58 R9.4, qchan-04 86das-vup34 E-03).
 
     Shaped like build_fix_it_notice (a '## Answers from the maintainer' header,
     then per question its text, the answer inside a fenced block labelled as quoted human input,
@@ -7873,12 +7873,12 @@ def build_lane_outcome(
 
 # ---- runconcur: the REPOSITORY-scoped concurrency question -----------------------------------------
 #
-# runconcur Order 01 (`vddpml`). WHAT THIS SECTION EXISTS FOR, measured rather than reasoned. On
+# runconcur Order 01 (`10yan-tas65`). WHAT THIS SECTION EXISTS FOR, measured rather than reasoned. On
 # 2026-09-22 two unattended drivers ran in ONE working tree for hours, each integrating verified lanes
 # to `main`. Nothing arbitrated between them, and the cost was paid twice in one session: while a human
 # hand-integrated the first run's stranded lanes, the second driver advanced `main` by five commits
-# (landing `fduoj4`), invalidating an ALREADY-COMPLETED full-suite validation; after the rebuild it
-# landed `vhbvwz` and a prepared `--ff-only` publish refused with "Not possible to fast-forward",
+# (landing `45gaj-raq34`), invalidating an ALREADY-COMPLETED full-suite validation; after the rebuild it
+# landed `36hub-bih34` and a prepared `--ff-only` publish refused with "Not possible to fast-forward",
 # forcing a third rebuild.
 #
 # THE HARM IS WASTED VALIDATION AND A REFUSED PUBLISH, NOT CORRUPTION, and stating that precisely is
@@ -7892,7 +7892,7 @@ def build_lane_outcome(
 # WHY THE EXISTING LOCK DOES NOT COVER IT. Each run holds `driver.lock` in ITS OWN run directory, so
 # two runs are two different lock files and neither contends with the other: the lock makes a RUN
 # singular while leaving the REPOSITORY unprotected. This section adds the repository-scoped lock
-# beside it and changes nothing about the run-scoped one (spec `c4gd2h` R2 is untouched).
+# beside it and changes nothing about the run-scoped one (spec `62zek-fof27` R2 is untouched).
 #
 # POLICY B, resolved by the maintainer 2026-09-22: SERIALIZE THE INTEGRATION STEP, do not refuse a
 # start. Executing in parallel was never what caused harm; concurrent publishing was, and refusing a
@@ -7998,7 +7998,7 @@ def runs_repo_root(repo: Path) -> Path:
 
     THE ONE RESOLVER, and using it is a correctness requirement rather than tidiness. A LANE WORKTREE
     resolves :func:`state_root` to its OWN `.aw/records/runs`, which does not exist, so a bare
-    `run_viewer.discover_run_dirs(lane)` returns ZERO run directories: measured from lane `vddpml`,
+    `run_viewer.discover_run_dirs(lane)` returns ZERO run directories: measured from lane `10yan-tas65`,
     `discover_run_dirs(Path("."))` returned 0 while the resolved root returned 246. Since every execute
     item runs in a lane by default, a peer query built the obvious way would report NO PEER from
     exactly the place the guard matters most, and the integration lock would be taken at two different
@@ -8292,7 +8292,7 @@ def wait_for_peer_prerequisites(
     _poll_stop = poll_stop if poll_stop is not None else runner_stop.poll_stop
     _sleep = sleep if sleep is not None else time.sleep
     _now = now if now is not None else time.monotonic
-    # e54nz9 verify fix: the DEFAULT is visible, not silent. The hosts call this without `say=`, and a
+    # 83zir-fec33 verify fix: the DEFAULT is visible, not silent. The hosts call this without `say=`, and a
     # silent wait of up to PEER_DEPENDENCY_WAIT_SECONDS is operationally identical to a hang (the same
     # reasoning `INTEGRATION_LOCK_PROGRESS_SECONDS` records for the integration-lock wait).
     _say = (
@@ -8437,14 +8437,14 @@ def wait_for_peer_prerequisites(
     )
 
 
-# lifegate urv602 (E-04, E-05): The three-valued plan-scoped holder predicate.
+# lifegate 79yoz-woh76 (E-04, E-05): The three-valued plan-scoped holder predicate.
 PLAN_HOLDER_HELD = "held"
 PLAN_HOLDER_NOT_HELD = "not-held"
 PLAN_HOLDER_UNDETERMINABLE = "undeterminable"
 
 
 class PlanHolderResult(NamedTuple):
-    """Result of :func:`plan_holder` answering which live run holds a plan's id6 (lifegate urv602).
+    """Result of :func:`plan_holder` answering which live run holds a plan's id6 (lifegate 79yoz-woh76).
 
     Fields:
       - verdict: One of :data:`PLAN_HOLDER_HELD`, :data:`PLAN_HOLDER_NOT_HELD`,
@@ -8467,7 +8467,7 @@ class PlanHolderResult(NamedTuple):
 def plan_holder(
     repo: Path, id6: str, *, exclude_run_id: str | None = None
 ) -> PlanHolderResult:
-    """Which live run, if any, holds this plan's id6? (lifegate urv602, backlog dvonrn D2/D3).
+    """Which live run, if any, holds this plan's id6? (lifegate 79yoz-woh76, backlog 63faz-gir86 D2/D3).
 
     Returns a three-valued :class:`PlanHolderResult` with structured fields:
       - HELD: A named live run has this id6 in its queue with an unfinished status.
@@ -8484,7 +8484,7 @@ def plan_holder(
 
     from agent_workflows import platform_lock, run_viewer
 
-    # lifegate urv602 (E-05, F-12): Re-use runs_repo_root and run_viewer.discover_run_dirs, but DO NOT
+    # lifegate 79yoz-woh76 (E-05, F-12): Re-use runs_repo_root and run_viewer.discover_run_dirs, but DO NOT
     # inherit peer_drivers' forgiving `except Exception: return []` failure shape.
     # peer_drivers justified `return []` because "the caller never REFUSES on this query, so a failure
     # costs a missing report line and never a run". Here, Order 02 REFUSES on our answer, so treating
@@ -9204,7 +9204,7 @@ def _resolved_main_tip(repo: Path, *, run_checked: Callable[..., str] | None) ->
         return ""
 
 
-#: dirtygates Order 05 (`ajxr5d`) E-03, OQ-01 (resolved by the maintainer: WIDEN the shared function
+#: dirtygates Order 05 (`51dec-bug42`) E-03, OQ-01 (resolved by the maintainer: WIDEN the shared function
 #: rather than fork a second merge path). THE ACTION KIND vocabulary `integrate_lane_branch` accepts.
 #:
 #: WHY IT IS A DECLARED VOCABULARY AND NOT A BOOLEAN. A `skip_revalidation=True` flag would state the
@@ -9221,7 +9221,7 @@ INTEGRATION_ACTION_KINDS: tuple[str, ...] = (
 
 
 def _filter_lifecycle_record_paths(paths: Iterable[str]) -> list[str]:
-    """Filter raw paths down to typed lifecycle artifact records (IPD 46u3tu E-01).
+    """Filter raw paths down to typed lifecycle artifact records (IPD 52net-qaq67 E-01).
 
     Order 1's core (:func:`check_engine.find_lifecycle_placement_conflicts`) is deliberately
     filter-free by construction, taking an arbitrary iterable of paths or records so it can
@@ -9274,7 +9274,7 @@ def _review_incoming_changed_files(
 
 
 def _companion_aware_eval_root(repo: Path, wt_path: Path | None) -> Path:
-    """Return an external-records-aware repository root for carrier and handoff checks (v8tqje E-02).
+    """Return an external-records-aware repository root for carrier and handoff checks (34fez-wij12 E-02).
 
     Relies on linked-worktree companion/home inheritance when `wt_path` resolves as an external
     records backend, and falls back to `repo` when `wt_path` is absent or lacks external context.
@@ -9929,7 +9929,7 @@ def _collect_companion_lane_record_changes(
     *,
     include_branch_records: bool = False,
 ) -> tuple[dict[str, bytes], set[str], list[str], str | None]:
-    """Collect changed, added, or deleted `.aw/records/**` paths from a companion lane (v8tqje E-03).
+    """Collect changed, added, or deleted `.aw/records/**` paths from a companion lane (34fez-wij12 E-03).
 
     Inspects BOTH:
       1. gitignored lane-working-tree paths under `wt_path / ".aw" / "records"` (diffed against the
@@ -10320,7 +10320,7 @@ def route_companion_lane_records(
     validate_review: bool = True,
     include_branch_records: bool = False,
 ) -> tuple[bool, str, str, str | None, tuple[str, ...]]:
-    """Route lane `.aw/records/**` mutations into `<companion>/records/` (v8tqje E-03).
+    """Route lane `.aw/records/**` mutations into `<companion>/records/` (34fez-wij12 E-03).
 
     Returns `(ok, reason, kind, commit_sha_or_None, routed_rel_paths)`.
     Validates review artifacts via `check_review_lane_artifacts` BEFORE writing anything to
@@ -10620,7 +10620,7 @@ def integrate_lane_branch(
     ``"execute"`` runs the merge-and-revalidate gate exactly as before. ``"review"`` SKIPS IT, and the
     skip is TRUE rather than convenient: a review turn's whole output is the plan under review plus its
     review record (measured on commit ``a9510164``), so there is no code to revalidate and no test
-    result the gate could compute. THE SKIP IS EXPLICIT AND NEVER SYNTHESIZED (plan `ajxr5d` OQ-01's
+    result the gate could compute. THE SKIP IS EXPLICIT AND NEVER SYNTHESIZED (plan `51dec-bug42` OQ-01's
     load-bearing line): this function does NOT construct a passing `IntegrationGateResult`, does not
     hand a "validation passed" value to the gate, and does not call `validation_runner` for a review.
     Passing a fake attestation into a gate is the same family of defect as hand-writing a
@@ -10637,11 +10637,11 @@ def integrate_lane_branch(
     ::test_each_wrapper_keeps_the_ORIGINAL_signature` stays green untouched; the REVIEW path calls the
     review-bound wrapper rather than reaching around it.
 
-    0. driverfin-03 (7kbtkw) E-01 DIRTY-TREE GUARD: BEFORE invoking the gate, assert the MAIN tree has
+    0. driverfin-03 (82nuk-gez99) E-01 DIRTY-TREE GUARD: BEFORE invoking the gate, assert the MAIN tree has
        no un-owned dirty paths overlapping the incoming lane's `changed_files`. If it does, REFUSE:
        do not run the gate, do not touch main, return kind ``"integration-blocked"`` so the caller
        preserves the verified branch/worktree.
-    0b. foreignmerge-01 (`g2z2pp`) E-03 FOREIGN-MERGE PRE-CHECK: BEFORE invoking the gate, assert main is
+    0b. foreignmerge-01 (`25yit-guw49`) E-03 FOREIGN-MERGE PRE-CHECK: BEFORE invoking the gate, assert main is
        not ALREADY mid-merge (:func:`merge_in_progress`). If it is, REFUSE: do not run the gate, do not
        touch main, attempt no merge and issue no abort, return kind ``"integration-blocked"``
        (``INTEGRATION_REFUSAL_TRANSIENT``) with :func:`format_foreign_merge_refusal_reason` naming the
@@ -10653,10 +10653,10 @@ def integrate_lane_branch(
        `git merge --ff-only` (the clean serial case), falling back to a controlled `--no-ff` merge if
        main advanced; a real git conflict aborts the merge (leaving main clean, no markers/partial
        merge) and is treated as a non-passing integration.
-    3. driverfin-03 (7kbtkw) E-02: on a NON-passing gate result (or a real git conflict) leave main
+    3. driverfin-03 (82nuk-gez99) E-02: on a NON-passing gate result (or a real git conflict) leave main
        UNTOUCHED, return kind ``"merge-conflict"`` with the failing paths/reason, and do NOT fake
        executed; a human/serial ordering owns resolution via the preserved lane branch.
-    4. dirtygates-02 (`metc8b`) E-02: a merge git REFUSED TO START because main holds uncommitted local
+    4. dirtygates-02 (`27pag-siq85`) E-02: a merge git REFUSED TO START because main holds uncommitted local
        changes to a file the merge would overwrite is NOT a content conflict, and is returned as
        ``"integration-blocked"`` (the TRANSIENT arm the deferral ladder may re-attempt) carrying git's
        own message. The two failure classes are told apart by :func:`merge_in_progress` - a structural
@@ -10668,7 +10668,7 @@ def integrate_lane_branch(
        comes from `git diff --name-only`, which applies RENAME DETECTION: a lane that renamed
        ``a`` -> ``b`` reports only ``b``, yet the merge must still DELETE ``a`` in main, so locally
        modified ``a`` passes step 0 and git then refuses. Measured, and it is the shape of every plan
-       moving `pending/` -> `executed/`. (`fujm0y` is approved to widen step 0's input; this arm is
+       moving `pending/` -> `executed/`. (`41yob-jav30` is approved to widen step 0's input; this arm is
        correct either way, because git remains the authority on its own preconditions.)
 
     Returns ``(integrated, reason, kind)`` where ``kind`` is one of ``"integrated"``,
@@ -10707,7 +10707,7 @@ def integrate_lane_branch(
 
     # E-01: fail closed on a contaminated integration base BEFORE running the gate.
     #
-    # mergedirty-01 (`fujm0y`) E-02: the guard is asked about THE PATHS THE MERGE WOULD WRITE, not the
+    # mergedirty-01 (`41yob-jav30`) E-02: the guard is asked about THE PATHS THE MERGE WOULD WRITE, not the
     # paths the LANE changed. Those two sets differ whenever main advanced or a rename is involved,
     # and the difference was the defect: with the lane's own diff, dirt on a path the merge writes but
     # the lane never touched passed the guard and git then refused the merge, so a deferrable
@@ -10728,7 +10728,7 @@ def integrate_lane_branch(
             INTEGRATION_REFUSAL_TRANSIENT,
         )
 
-    # foreignmerge-01 (`g2z2pp`) E-03 FOREIGN-MERGE PRE-CHECK: BEFORE invoking the gate, assert main is
+    # foreignmerge-01 (`25yit-guw49`) E-03 FOREIGN-MERGE PRE-CHECK: BEFORE invoking the gate, assert main is
     # not ALREADY mid-merge. The gate is expensive (materializes a merge result and runs a full suite)
     # and spending it against a checkout the publish cannot land on is pure waste. If mid-merge, refuse
     # with format_foreign_merge_refusal_reason: do not run the gate, do not touch main, attempt no merge
@@ -10741,7 +10741,7 @@ def integrate_lane_branch(
             INTEGRATION_REFUSAL_TRANSIENT,
         )
 
-    # companion-bugs Order 03 (`v8tqje`) E-04: FAIL-CLOSED TARGET-REPO MERGE GUARD (early refusal).
+    # companion-bugs Order 03 (`34fez-wij12`) E-04: FAIL-CLOSED TARGET-REPO MERGE GUARD (early refusal).
     # In companion mode, refuse any incoming target branch carrying `.aw/records` or `.aw/records/**`
     # across both `HEAD...<branch>` (`--no-renames`) and the predicted merge tree before running
     # gates or mutating target `main`.
@@ -10760,7 +10760,7 @@ def integrate_lane_branch(
                 INTEGRATION_REFUSAL_CONFLICT,
             )
 
-    # lifecycledup Order 02 (`46u3tu`) E-01: PRE-MERGE LIFECYCLE PLACEMENT GUARD.
+    # lifecycledup Order 02 (`52net-qaq67`) E-01: PRE-MERGE LIFECYCLE PLACEMENT GUARD.
     # Refuse an integration that would leave one artifact identity at more than one lifecycle
     # location (e.g. an add/add merge where the lane authors a plan at pending/ while main has
     # landed the same plan at executed/).
@@ -10862,7 +10862,7 @@ def integrate_lane_branch(
                         INTEGRATION_REFUSAL_CONFLICT,
                     )
 
-    # dirtygates Order 05 (`ajxr5d`) E-03: THE ONE STEP A REVIEW SKIPS, and it is skipped by NOT
+    # dirtygates Order 05 (`51dec-bug42`) E-03: THE ONE STEP A REVIEW SKIPS, and it is skipped by NOT
     # RUNNING, never by fabricating a verdict. `result` stays None for a review and the `not
     # result.passed` refusal below is therefore not consulted; no `IntegrationGateResult` is
     # constructed, `validation_runner` is never called, and nothing is recorded as having validated.
@@ -10871,7 +10871,7 @@ def integrate_lane_branch(
     # steps carry the ff-only-then-no-ff sequence, the capture-conflicted-paths-BEFORE-abort ordering,
     # and the `host_label` merge subject, all of which a second implementation would have to duplicate.
     if action_kind == INTEGRATION_ACTION_EXECUTE:
-        # cihealth Order 04 (`mnwkqu`) E-02: BEFORE running the expensive gate, check for new stale spec anchors.
+        # cihealth Order 04 (`45waf-bat75`) E-02: BEFORE running the expensive gate, check for new stale spec anchors.
         from agent_workflows import spec_citations
 
         anchor_res = spec_citations.new_stale_anchors(
@@ -10932,9 +10932,9 @@ def integrate_lane_branch(
                 f"{f.check_name}[{f.lane_id}]: {f.message}" for f in result.findings
             )
             detail = failing or result.message
-            # stalemerge-01 (`87apfx`) E-01: TAG THE GATE'S OWN STATUS as the cause. The status is
+            # stalemerge-01 (`67ray-pac11`) E-01: TAG THE GATE'S OWN STATUS as the cause. The status is
             # already in the message text for a human, but a reader cannot depend on prose: measured on
-            # `run-20260922T024054Z-2245533`, `ld8lb3`'s record carried the token only because it came
+            # `run-20260922T024054Z-2245533`, `42sux-ciq36`'s record carried the token only because it came
             # from this line, while the git-conflict arm below carried none at all.
             return (
                 False,
@@ -10987,7 +10987,7 @@ def integrate_lane_branch(
                 INTEGRATION_REFUSAL_CONFLICT,
             )
 
-    # companion-bugs Order 03 (`v8tqje`) E-04: final fail-closed guard immediately before target
+    # companion-bugs Order 03 (`34fez-wij12`) E-04: final fail-closed guard immediately before target
     # `git merge --ff-only` / `git merge --no-ff` so no `.aw/records` or `.aw/records/**` path can
     # ever merge into public target `main` in companion mode.
     if is_companion_guarded:
@@ -11100,9 +11100,9 @@ def integrate_lane_branch(
                 )
         return True, "controlled non-ff merge integrated to main", "integrated"
     # The merge FAILED. Which of the two ways it can fail decides the outcome kind, and that is
-    # decided STRUCTURALLY (dirtygates-02 `metc8b` E-02).
+    # decided STRUCTURALLY (dirtygates-02 `27pag-siq85` E-02).
     #
-    # WHY THIS SPLIT EXISTS, measured rather than reasoned. Lanes `bzz5e6` and `f6idxs` (2026-09-13)
+    # WHY THIS SPLIT EXISTS, measured rather than reasoned. Lanes `50muk-wav49` and `89duq-jac70` (2026-09-13)
     # each finished their work, passed their gate, finalized on their lane branch, and were then
     # recorded `merge-conflict` carrying git's own "Your local changes to the following files would be
     # overwritten by merge" text. That is NOT a content conflict: git never started the merge, left no
@@ -11125,7 +11125,7 @@ def integrate_lane_branch(
     # DO NOT NEST THIS UNDER A "MAIN ADVANCED" ASSUMPTION. Measured: the refusal is reached by TWO
     # routes. With main advanced, the `--ff-only` attempt fails as diverged and the `--no-ff` attempt
     # refuses (rc=2). With main NOT advanced, `--ff-only` ITSELF refuses with the same text (rc=1) and
-    # foreignmerge-01 (`g2z2pp`) E-04: Narrow the conflict arm so it fires ONLY when this call provably
+    # foreignmerge-01 (`25yit-guw49`) E-04: Narrow the conflict arm so it fires ONLY when this call provably
     # started the merge. This requires a CONJUNCTION (F-15/F-16):
     # 1. owns_merge_in_progress(repo, branch=handle.branch) proves the merge is OF this lane's branch;
     # 2. rc == 1 proves THIS CALL started the merge and conflicted, rather than git refusing rc=128
@@ -11136,7 +11136,7 @@ def integrate_lane_branch(
         # Capture the conflicted paths BEFORE aborting - the abort clears the index state they live in.
         conflicted = conflicted_paths(repo)
 
-        # fixfirst Order 05 (`w9nvq4`) E-02: Site (c): an owned merge with no unmerged paths is a hook refusal
+        # fixfirst Order 05 (`12bej-zeq39`) E-02: Site (c): an owned merge with no unmerged paths is a hook refusal
         # (e.g. pre-merge-commit). Abort the merge and tag with INTEGRATION_CAUSE_HOOK_REFUSED.
         if not conflicted:
             _run_git(repo, ["merge", "--abort"])
@@ -11155,7 +11155,7 @@ def integrate_lane_branch(
                 INTEGRATION_REFUSAL_CONFLICT,
             )
 
-        # laneraceplan-01 (`kl18sz`) E-01..E-04: THE ONE CONFLICT CLASS THAT IS RE-DERIVED RATHER THAN
+        # laneraceplan-01 (`26yav-rus35`) E-01..E-04: THE ONE CONFLICT CLASS THAT IS RE-DERIVED RATHER THAN
         # REFUSED, and it is reached ONLY through a positive proof plus an all-or-nothing gate.
         #
         # WHY IT SITS HERE AND NOT EARLIER. The classifier needs the three MERGE STAGES, which exist
@@ -11163,11 +11163,11 @@ def integrate_lane_branch(
         # abort below. It changes nothing about which merges are ATTEMPTED and nothing about the
         # dirty-base guard, the gate, or the ff-only/no-ff sequence above.
         #
-        # IT IS NOT THE REPETITION SPEC `25kzda` 2.1 PROHIBITS, and the carve-outs it relies on are
+        # IT IS NOT THE REPETITION SPEC `76hik-sih74` 2.1 PROHIBITS, and the carve-outs it relies on are
         # Section 2.1a and Section 2.1b of that same spec. In this function nothing is RETRIED: the merge
         # is not re-attempted here, the ladder is not consulted, and a failure here falls straight through
         # to the refusal below, which is then sent back to the agent in `execute_item_core` if retry budget
-        # remains (spec 25kzda 2.1b). What happens instead is that the incoming side's INTENT is recomputed
+        # remains (spec 76hik-sih74 2.1b). What happens instead is that the incoming side's INTENT is recomputed
         # against the settled tree. Every other conflict class remains terminal on its first attempt.
         verdicts = classify_conflict_set_for_rederivation(
             repo,
@@ -11212,7 +11212,7 @@ def integrate_lane_branch(
                 # The commit failed (a hook, most likely). Fall through to the unchanged refusal after
                 # aborting, so main is left exactly as clean as it would have been without this path.
                 #
-                # stalemerge-01 (`87apfx`): THESE TWO RE-DERIVATION-FAILURE ARMS ARE DELIBERATELY LEFT
+                # stalemerge-01 (`67ray-pac11`): THESE TWO RE-DERIVATION-FAILURE ARMS ARE DELIBERATELY LEFT
                 # UNTAGGED, so they read as cause UNKNOWN and keep today's verdict wording byte for byte.
                 # Two reasons, both fail-closed. FIRST, neither is the cross-run adjacency class this
                 # change exists for: the conflict was PROVEN to be the records-only front-matter shape and
@@ -11248,7 +11248,7 @@ def integrate_lane_branch(
 
         # A conflict that ONLY adds dated `## Workflow history` lines on both sides is never a real
         # disagreement: keep both lines and finish the merge. Measured in
-        # run-20260927T221620Z-3933060, where one such pair of lines in a spec failed jdn790 and its three
+        # run-20260927T221620Z-3933060, where one such pair of lines in a spec failed 43dok-caf63 and its three
         # dependents. All-or-nothing: any other conflict in the set falls through to the refusal below.
         history_ok, history_why = auto_resolve_history_append_conflicts(
             repo, conflicted
@@ -11304,7 +11304,7 @@ def integrate_lane_branch(
         # THIS CHANGES NO CONTRACT: the same terminal kind for the same condition, a better message.
         shape_detail = format_records_only_conflict_refusal_reason(verdicts)
 
-        # stalemerge-01 (`87apfx`) E-02/E-04: GATHER THE RESOLVER'S FACTS WHILE THE MERGE STAGES STILL
+        # stalemerge-01 (`67ray-pac11`) E-02/E-04: GATHER THE RESOLVER'S FACTS WHILE THE MERGE STAGES STILL
         # EXIST. This must sit BEFORE the abort for the same reason `conflicted_paths` above does: the
         # abort clears the index the three stages live in, and the adjacency verdict is decidable ONLY
         # from a three-way hunk (git's default two-way markers carry no base section, so "both sides only
@@ -11321,7 +11321,7 @@ def integrate_lane_branch(
             reason = f"{reason}\n{shape_detail}\nNOT re-derived: {rederive_why}"
         return (
             False,
-            # E-01: THE CAUSE THIS ARM RECORDED NOWHERE BEFORE. `92u0v9`'s and `xipfy1`'s recorded
+            # E-01: THE CAUSE THIS ARM RECORDED NOWHERE BEFORE. `26cij-zaw10`'s and `71kiv-tin73`'s recorded
             # refusals contain no `integration_failed_*` token at all, because this arm formats a human
             # message and returns the bare kind; the gate's own arm above happened to leak its status
             # into the prose. Now both say which cause fired, in a field rather than in prose.
@@ -11334,7 +11334,7 @@ def integrate_lane_branch(
         )
 
     elif merge_in_progress(repo):
-        # foreignmerge-01 (`g2z2pp`) E-04: main is mid-merge, but this call did NOT start it (a third
+        # foreignmerge-01 (`25yit-guw49`) E-04: main is mid-merge, but this call did NOT start it (a third
         # party staged a merge, or git refused rc=128 because MERGE_HEAD already existed, or MERGE_HEAD
         # does not match handle.branch).
         #
@@ -11362,17 +11362,17 @@ def integrate_lane_branch(
 
 
 # ==================================================================================================
-# finalback (`zzcrlo`): SEND A REFUSED FINALIZE BACK TO THE SAME AGENT, AND STOP CALLING IT SUCCESS
+# finalback (`77tin-nad45`): SEND A REFUSED FINALIZE BACK TO THE SAME AGENT, AND STOP CALLING IT SUCCESS
 # ==================================================================================================
 #
 # THE REFUSAL IS CORRECT AND NOTHING HERE WEAKENS IT. `aw ipd finalize` refuses when the plan's
 # `E-*`/`V-*` bookkeeping does not conform, and that verdict is untouched: this section acts on the
 # verdict rather than altering it. The defect is what happened NEXT, which was nothing at all.
 #
-# MEASURED, in `run-20260908T213552Z-3724920` (agy host, plan `xbwq8n`): the agent wrote correct code
+# MEASURED, in `run-20260908T213552Z-3724920` (agy host, plan `83xuk-zow83`): the agent wrote correct code
 # and committed it to its lane, never ticked its `E-*`/`V-*` boxes, `aw ipd finalize` refused with
 # nine `IPD-S404` findings, and the run printed `Outcome: COMPLETED` at `Progress: 1/1 100%` while
-# two commits sat stranded on `aw/lane/xbwq8n`. Order 01 of a ten-plan Set had not landed and the
+# two commits sat stranded on `aw/lane/83xuk-zow83`. Order 01 of a ten-plan Set had not landed and the
 # summary said it had. The refusal arm wrote its record, printed, and fell through.
 #
 # NOTE WHAT WAS **NOT** WRONG, because "fixing" it would be a real regression: the EXIT CODE was
@@ -11394,7 +11394,7 @@ def integrate_lane_branch(
 #      while frozen retry budget remains, and the item is FAILED when it runs out.
 #
 # AN APPROVED, RELEASE-GATING SPEC ALREADY MANDATES THE LOOP, so this is conformance and not a
-# proposal. Spec `25kzda` Section 4.6 assigns the action `RETRY, then FAIL ITEM` to exactly the three
+# proposal. Spec `76hik-sih74` Section 4.6 assigns the action `RETRY, then FAIL ITEM` to exactly the three
 # checks that run failed (`IPD-EXEC-E-COMPLETE`, `IPD-EXEC-V-EVIDENCE`, `IPD-EXEC-PRE-TRANSITION`),
 # Section 4.1 defines RETRY as issuing a bounded correction packet while frozen budget remains, and
 # Section 5.5 permits the spend on "missing or stale validation evidence". Those three FINDING CODES
@@ -11413,7 +11413,7 @@ def integrate_lane_branch(
 #: MEASURED from `ipd_lint`'s `pre-transition` checkpoint rather than transcribed from a spec.
 #:
 #: WHY NOT THE FINDING CODE ALONE, AND WHY C_CHECKPOINT IS EXCLUDED:
-#: `driver_finalize` now requests `--json` (qo9khm E-01) and `finalize_refusal_is_retryable`
+#: `driver_finalize` now requests `--json` (88duk-tut17 E-01) and `finalize_refusal_is_retryable`
 #: keys primarily on lint CODES (`C_EXEC_STATE`, `C_VALID_STATE`, `C_CROSS_STATE`), with the
 #: prose allowlist retained as a fallback (OQ-02). The fallback is kept because `finalize_precheck`'s
 #: own receipt findings carry no lint code, and because `C_CHECKPOINT` (`IPD-S404`) is DELIBERATELY
@@ -11434,12 +11434,12 @@ def integrate_lane_branch(
 #:
 #: TOLERANT FAIL-SOFT PARSER: `parse_finalize_payload` uses a balanced-brace reader rather than a naive
 #: `json.loads` because `aw ipd finalize --json`'s stdout is polluted by the index refresh on the
-#: success path (`plans index --check: clean` prefix, carried by backlog `eaffgr`), and because the
+#: success path (`plans index --check: clean` prefix, carried by backlog `98mix-kuy86`), and because the
 #: worker-role path (`AW_EXECUTION_ROLE=worker`, F-11) writes nothing to stdout under `--json`, which
 #: is a normal managed-lane path and must return None without raising.
 #:
-#: SHIPPED ENFORCER CODES vs SPEC CODES: Spec `25kzda`'s `IPD-EXEC-*` codes remain unbound names and
-#: their binding is sibling item `ibuxe6`'s work (F-07). Per the spec's preamble instruction to cite the
+#: SHIPPED ENFORCER CODES vs SPEC CODES: Spec `76hik-sih74`'s `IPD-EXEC-*` codes remain unbound names and
+#: their binding is sibling item `98xiv-fun42`'s work (F-07). Per the spec's preamble instruction to cite the
 #: shipped enforcer by symbol, the code-keyed arm keys on `ipd_lint`'s shipped `IPD-S40x` constants
 #: (`C_EXEC_STATE`, `C_VALID_STATE`, `C_CROSS_STATE`, F-08).
 #:
@@ -11463,22 +11463,22 @@ RETRYABLE_FINALIZE_SUMMARY: str = "pre-transition gate did NOT conform"
 #: whose content digest changed since begin (and/or carries an answerable Scope-Paths reduction).
 RETRYABLE_STALE_RECEIPT_SUMMARY: str = "is STALE: the plan content changed since begin"
 
-#: The refusal SUMMARY that identifies an out-of-scope reconciliation refusal (IPD psgyzw).
+#: The refusal SUMMARY that identifies an out-of-scope reconciliation refusal (IPD 61jex-fod77).
 RETRYABLE_SCOPE_RECONCILIATION_SUMMARY: str = (
     "finalize needs scope reconciliation answers (plan left unmoved)"
 )
 
-#: fixfirst Order 05 (`w9nvq4`) E-01: The refusal text identifying a hook-refused finalize commit.
+#: fixfirst Order 05 (`12bej-zeq39`) E-01: The refusal text identifying a hook-refused finalize commit.
 RETRYABLE_HOOK_FINALIZE_SUMMARY: str = "lifecycle commit did not happen"
 RETRYABLE_HOOK_FINALIZE_HOOKS_RAN: str = (
     "the lifecycle commit was rejected in the coordinator worktree (hooks ran)"
 )
 
 #: The stable refusal CODE recorded on a refused item, so the summary, `aw runs`, and any later reader
-#: key on one machine-readable token. Consumed through r2i1b1's `Refusal` record, NOT a second field.
+#: key on one machine-readable token. Consumed through 47sav-zer94's `Refusal` record, NOT a second field.
 FINALIZE_REFUSAL_CODE: str = "finalize-refused"
 
-#: IPD 1fzist (rfhiu2): Stable refusal code recorded when resolve_plan_path fails before finalize.
+#: IPD 72jos-bup93 (81guc-gaw89): Stable refusal code recorded when resolve_plan_path fails before finalize.
 #: Sited beside FINALIZE_REFUSAL_CODE, NOT in VERIFY_ABSENCE_CODES: the verification-absence vocabulary
 #: is a closed 4-tuple guarding the post-execution verification pass, and expanding it for a lifecycle
 #: finalize refusal would conflate two distinct failure domains and break verification-absence consumers (F-6).
@@ -11486,7 +11486,7 @@ FINALIZE_PLAN_UNRESOLVABLE_CODE: str = "finalize-plan-unresolvable"
 
 
 def finalize_unresolvable_text(plan_path: Path, exc: DriverError) -> tuple[str, str]:
-    """The human REASON and REMEDY for a plan whose re-resolution failed before finalize (1fzist).
+    """The human REASON and REMEDY for a plan whose re-resolution failed before finalize (72jos-bup93).
 
     Follows the three-property reason and concrete-remedy shape required by the Refusal contract.
     """
@@ -11506,13 +11506,13 @@ def finalize_unresolvable_text(plan_path: Path, exc: DriverError) -> tuple[str, 
 #: with a refusal (an interrupt, a `--retry-incomplete` requeue), and spending correction budget on
 #: those would be a different policy than the one spec 5.5 describes.
 FINALIZE_RETRY_COUNT_KEY: str = "finalize_retry_attempts"
-#: fixfirst Order 05 (`w9nvq4`) E-04: per-kind retry counters against frozen_retry_budget.
+#: fixfirst Order 05 (`12bej-zeq39`) E-04: per-kind retry counters against frozen_retry_budget.
 HOOK_FINALIZE_RETRY_COUNT_KEY: str = "hook_finalize_retry_attempts"
 HOOK_INTEGRATION_RETRY_COUNT_KEY: str = "hook_integration_retry_attempts"
 COMBINED_RED_RETRY_COUNT_KEY: str = "combined_red_retry_attempts"
-#: cihealth Order 04 (`mnwkqu`) E-05: retry counter for new stale spec anchor citation send-backs.
+#: cihealth Order 04 (`45waf-bat75`) E-05: retry counter for new stale spec anchor citation send-backs.
 SPEC_ANCHOR_RETRY_COUNT_KEY: str = "spec_anchor_retry_attempts"
-#: fixfirst Order 07 (`62sdwr`) E-02/E-03: per-kind retry counters against frozen_retry_budget.
+#: fixfirst Order 07 (`18fuk-faj77`) E-02/E-03: per-kind retry counters against frozen_retry_budget.
 UNTOOLED_STATUS_RETRY_COUNT_KEY: str = "untooled_status_retry_attempts"
 HOOK_BYPASS_RETRY_COUNT_KEY: str = "hook_bypass_retry_attempts"
 UNTOOLED_STATUS_REFUSAL_CODE: str = "untooled-status-change"
@@ -11529,7 +11529,7 @@ HOOK_BYPASS_REFUSAL_CODE: str = "hook-bypass"
 #: budget is gone (see `finalize_retry_decision`).
 FINALIZE_RETRY_EXHAUSTED_STATUS: str = "failed-safely"
 
-#: finlockwait-01 (`y2vzit`) E-03: Bounded re-attempts for finalize writer lock contention.
+#: finlockwait-01 (`13geq-tus77`) E-03: Bounded re-attempts for finalize writer lock contention.
 FINALIZE_LOCK_REATTEMPTS: int = 3
 FINALIZE_LOCK_BACKOFF_SECONDS: float = 1.0
 
@@ -11599,7 +11599,7 @@ def finalize_refusal_is_retryable(fin_msg: str) -> bool:
 
     A POSITIVE ALLOWLIST partitioned into per-class arms. The admission test is "is this finding
     answerable in one bounded turn" rather than spec 5.5's broad "changed frozen requirements"
-    category: the measured `xdvglg` case changed a frozen requirement AND was answerable, so the
+    category: the measured `52juv-has64` case changed a frozen requirement AND was answerable, so the
     spec's category does not discriminate the cases the runner actually meets. A stale receipt
     and a scope reduction are answerable (re-run `aw ipd begin` / justify or revert the reduction)
     and thus retryable, while an out-of-scope mutation or a missing receipt is not and stays terminal.
@@ -11674,7 +11674,7 @@ def finalize_refusal_is_retryable(fin_msg: str) -> bool:
         # (`FINDING_CONTRACT_REWRITE`). Maintainer ruling 2026-09-27: when the runner detects that
         # something which was not supposed to change DID change, it asks the agent to VERIFY AND
         # JUSTIFY OR UNDO, and does not strand verified work on a mechanical mismatch, because those
-        # refusals are almost always false positives. Measured: `olkeju` in
+        # refusals are almost always false positives. Measured: `33jam-xug87` in
         # `run-20260927T001629Z-257965` was refused as a "contract rewrite" for doing exactly what its
         # own E-05 instructed ("record its id6 here"), an 11-character append to that item's text.
         # The correction turn receives the gate's exact findings plus a notice (see
@@ -11693,11 +11693,11 @@ def finalize_refusal_is_retryable(fin_msg: str) -> bool:
 
     # Arm 3: Scope reconciliation refusal (answerable: out-of-scope paths need --scope-reason)
     #
-    # h3fnoc: judge the FINDING lines only, exactly as Arm 1 does. The refusal `ipd_lifecycle.finalize`
+    # 92vaw-tuj60: judge the FINDING lines only, exactly as Arm 1 does. The refusal `ipd_lifecycle.finalize`
     # really produces carries an `attribution:` line, a `Supply them with:` line and a suggested
     # `aw ipd finalize ... --scope-reason ...` command between the summary and the findings. This arm
     # used to demand that EVERY non-summary line be a finding, so the real text always failed it and
-    # verified work was stranded (measured: m47znv, run-20261009T030837Z-2088618). The every-FINDING
+    # verified work was stranded (measured: 60ton-hiy38, run-20261009T030837Z-2088618). The every-FINDING
     # rule is unchanged: one unanswerable finding still makes the whole message non-retryable.
     if RETRYABLE_SCOPE_RECONCILIATION_SUMMARY in text:
         finding_lines = [
@@ -11714,7 +11714,7 @@ def finalize_refusal_is_retryable(fin_msg: str) -> bool:
                 return False
         return True
 
-    # fixfirst Order 05 (`w9nvq4`) E-01: Arm 4: Hook-refused finalize commit (pre-commit in coordinator worktree)
+    # fixfirst Order 05 (`12bej-zeq39`) E-01: Arm 4: Hook-refused finalize commit (pre-commit in coordinator worktree)
     if finalize_refusal_is_hook_refusal(text):
         return True
 
@@ -11722,7 +11722,7 @@ def finalize_refusal_is_retryable(fin_msg: str) -> bool:
 
 
 def finalize_refusal_is_hook_refusal(fin_msg: str) -> bool:
-    """Is this finalize refusal due to a git hook rejecting the lifecycle commit (w9nvq4 E-01)?"""
+    """Is this finalize refusal due to a git hook rejecting the lifecycle commit (12bej-zeq39 E-01)?"""
     text = (fin_msg or "").strip()
     return (
         bool(text)
@@ -11788,7 +11788,7 @@ class FinalizeRetryDecision(NamedTuple):
 def finalize_retry_decision(
     item: Mapping[str, Any], state: Mapping[str, Any], fin_msg: str
 ) -> FinalizeRetryDecision:
-    """Decide RETRY / FAIL-ITEM / LEAVE-ALONE for one refused finalize (spec 25kzda 4.6, 5.5).
+    """Decide RETRY / FAIL-ITEM / LEAVE-ALONE for one refused finalize (spec 76hik-sih74 4.6, 5.5).
 
     THREE OUTCOMES, and the third is today's behavior kept deliberately:
 
@@ -11980,7 +11980,7 @@ def handle_finalize_refusal(
     else:
         outcome_disposition = disposition
 
-    # The refusal RECORD, written through r2i1b1's ONE writer so the reader cannot drift from it. A
+    # The refusal RECORD, written through 47sav-zer94's ONE writer so the reader cannot drift from it. A
     # non-retryable refusal gets the gate's own message as its reason, because that is the only
     # accurate description available for a class this code deliberately does not classify.
     record_refusal(
@@ -12081,7 +12081,7 @@ def finalize_retry_remedy(
         )
 
     # `labels.command` ALREADY CARRIES THE VERB (`aw oc run` / `aw agy run`), so suffixing `run`
-    # renders `aw oc run run resume <run-id>` (plan `z3si7r`). The fallback carries the verb for the
+    # renders `aw oc run run resume <run-id>` (plan `62vus-com18`). The fallback carries the verb for the
     # same reason, matching `turn_retry_remedy`.
     command = getattr(labels, "command", None) or "aw oc run"
     if retry:
@@ -12119,36 +12119,36 @@ def finalize_retry_remedy(
 
 
 # ==================================================================================================
-# retrywire (`xipfy1`): SPEND THE FROZEN CORRECTION BUDGET ON A RETRYABLE TURN FAILURE
+# retrywire (`71kiv-tin73`): SPEND THE FROZEN CORRECTION BUDGET ON A RETRYABLE TURN FAILURE
 # ==================================================================================================
 #
-# WHAT WAS DORMANT, AND WHAT WAS NOT. `zzcrlo` already spends the frozen budget on ONE failure class,
+# WHAT WAS DORMANT, AND WHAT WAS NOT. `77tin-nad45` already spends the frozen budget on ONE failure class,
 # a refused `aw ipd finalize` (see `finalize_retry_decision` above), and nothing here touches that
-# path. What had NO consumer at all is the class spec `25kzda` 5.5 names FIRST: a turn whose HOST
+# path. What had NO consumer at all is the class spec `76hik-sih74` 5.5 names FIRST: a turn whose HOST
 # attempt failed - a nonzero exit that produced no outcome and no terminal transition. Such an item
 # reached `partial`/`failed-safely` on its first failure and was never re-dispatched, no matter what
 # budget the operator froze. So an operator passing `--retry-budget 5` bought corrections for a
 # refused finalize and zero corrections for a failed turn.
 #
 # THE SUBSTRATE IS THE DRIVERS' OWN `state.json`/`events.jsonl`, AND THAT IS A MAINTAINER DECISION
-# RATHER THAN A CONVENIENCE (plan `xipfy1` OQ-03, resolved 2026-09-10, option (b)). STATE IT PLAINLY,
+# RATHER THAN A CONVENIENCE (plan `71kiv-tin73` OQ-03, resolved 2026-09-10, option (b)). STATE IT PLAINLY,
 # because this is a SECOND implementation of retry semantics and this repository normally refuses one:
 #
 #   * The hash-chained ledger and `run_recovery` are scoped to the `aw run` execution path, and
 #     the driver's own implementation here is the intended one for driver runs (maintainer decision
-#     2026-10-08; decision record `utb2qr`).
+#     2026-10-08; decision record `13sex-rej27`).
 #   * They are UNREACHABLE from a driver run. Both take a `run_engine.RunEngine` first positional
 #     argument and immediately call `engine.reconstruct_state()`; `RunEngine` requires a
 #     `RunLedgerStore` over a hash-chained `ledger.jsonl`; and NO driver run writes one (no
 #     `ledger.jsonl` exists in the repository, and neither driver imports `run_engine`). Spec
-#     `25kzda` Section 6.2 still lists "the durable storage location for run ledgers" as an open
+#     `76hik-sih74` Section 6.2 still lists "the durable storage location for run ledgers" as an open
 #     repository-level choice.
 #   * The state VOCABULARIES are disjoint too: `plan_retry` raises `NoRetryableStateError` for any
 #     step not in `run_state.STATE_FAILED`/`STATE_BLOCKED`, and a driver queue item never holds
 #     either value (it holds `failed-safely`/`partial`/`interrupted` and friends).
 #   * A driver run does not write a ledger. Driver runs use their own `state.json`/`events.jsonl`
 #     substrate as their record of execution. The ledger design is not abandoned, but remains
-#     dedicated to discrete `aw run` workflow execution (decision `utb2qr`).
+#     dedicated to discrete `aw run` workflow execution (decision `13sex-rej27`).
 #
 # WHAT IS PRESERVED FROM THE HELPERS' SEMANTICS, since only the substrate changes (OQ-03's explicit
 # list, each mapped to the code that honors it):
@@ -12184,7 +12184,7 @@ TURN_RETRY_CLASSIFICATION: tuple[tuple[str, bool, str], ...] = (
     (
         "failed",
         False,
-        # Option (b) deliberately recorded per IPD 4gx141 E-02:
+        # Option (b) deliberately recorded per IPD 87gek-bag43 E-02:
         # Reachability measurements: no queue-item producer writes bare "failed" (layout_migration.py
         # matches assign tx_data["status"], not queue items); token enumeration for item["status"]
         # finds no bare "failed"; reconcile_disposition returns no bare "failed". F-16 measurement:
@@ -12194,18 +12194,18 @@ TURN_RETRY_CLASSIFICATION: tuple[tuple[str, bool, str], ...] = (
         # turn_failure_is_retryable, and aligns with the allowlist.
         "spec 5.5 'host spawn failure' / 'host nonzero exit': generic undiagnosed turn failure. "
         "Not retryable: canonical token with no live queue-item producer (row was aspirational); "
-        "flipping to False preserves shipped behavior and eliminates reason contradiction (IPD 4gx141)",
+        "flipping to False preserves shipped behavior and eliminates reason contradiction (IPD 87gek-bag43)",
     ),
     (
         "already-landed",
         False,
         "not a failure: the item's lane work was found already on HEAD at dispatch (mergeskip gate "
-        "`8k0z40`); retrying would re-dispatch a paid turn for work that is already landed",
+        "`80yij-rot41`); retrying would re-dispatch a paid turn for work that is already landed",
     ),
     (
         "awaiting-human",
         False,
-        "parked awaiting human answers to emergent questions (spec 6kwd2e); not a host failure to retry without human action",
+        "parked awaiting human answers to emergent questions (spec 21bis-mex58); not a host failure to retry without human action",
     ),
     # --- never retryable: spec 5.5's never-retry list, its state gates, and other owners ----------
     (
@@ -12248,10 +12248,10 @@ TURN_RETRY_CLASSIFICATION: tuple[tuple[str, bool, str], ...] = (
         "partial",
         False,
         "the turn RAN and fell short, which spec 5.5 does not put in the host-failure class, and "
-        "re-dispatching it is ALREADY OWNED by approved plan `dy9ymn` behind a NARROW 'provably "
+        "re-dispatching it is ALREADY OWNED by approved plan `86cun-tej34` behind a NARROW 'provably "
         "attempted nothing' predicate that explicitly 'EXCLUDES retrying any item that produced ANY "
         "evidence of work'. `partial` is also what a VERIFIER DOWNGRADE writes, so retrying it here "
-        "would spend correction budget on a rejected verdict `1bfppy` is separately wiring",
+        "would spend correction budget on a rejected verdict `88qit-gec28` is separately wiring",
     ),
     (
         "executed",
@@ -12339,13 +12339,13 @@ TURN_RETRY_CLASSIFICATION: tuple[tuple[str, bool, str], ...] = (
     ("running", False, "not a finished turn; it is still in flight"),
 )
 
-#: The driver dispositions a turn failure may be retried from: spec `25kzda` 5.5's "host spawn
+#: The driver dispositions a turn failure may be retried from: spec `76hik-sih74` 5.5's "host spawn
 #: failure" and "host nonzero exit that did not create an ambiguous side effect".
 #:
-#: TWO ADMISSION ROUTES (ytas91 E-03): an attempt carrying `turn_failure_kind` is admitted under
+#: TWO ADMISSION ROUTES (70sez-qaf21 E-03): an attempt carrying `turn_failure_kind` is admitted under
 #: any disposition; otherwise the disposition must be in :data:`TURN_RETRYABLE_DISPOSITIONS`.
 #:
-#: DERIVED directly from :data:`TURN_RETRY_CLASSIFICATION` above (IPD 4gx141) so the two sources of
+#: DERIVED directly from :data:`TURN_RETRY_CLASSIFICATION` above (IPD 87gek-bag43) so the two sources of
 #: truth cannot diverge. Change the table row rather than editing this set.
 #:
 #: AN ALLOWLIST, NEVER A DENYLIST, and the reason is a measured conflation rather than style.
@@ -12362,15 +12362,15 @@ TURN_RETRY_CLASSIFICATION: tuple[tuple[str, bool, str], ...] = (
 #: WHY `partial` IS **NOT** HERE, decided during execution and recorded because the obvious reading of
 #: spec 5.5 would include it. `partial` means the turn RAN and fell short, which is a different fact
 #: from the host failing, and re-dispatching every such item is ALREADY OWNED by approved sibling plan
-#: `dy9ymn` ("Retry a turn that provably attempted nothing instead of blocking its Set with a terminal
+#: `86cun-tej34` ("Retry a turn that provably attempted nothing instead of blocking its Set with a terminal
 #: partial"), whose scope says in terms: "EXCLUDES retrying any item that produced ANY evidence of
 #: work". A blanket `partial` retry is therefore strictly broader than the predicate that plan exists
 #: to build, and it MEASURABLY breaks five shipped tests that pin `partial` as terminal
 #: (`tests/test_defect_report.py::RescoreAfterAReaskTests` x4, whose whole subject is an item that
 #: answered honestly that it is still partial, and `tests/test_oc_runipd.py::test_verifier_gate`,
 #: where a verifier DOWNGRADE writes `partial`). Retrying a turn whose VERIFIER rejected it would also
-#: spend correction budget on a class `1bfppy` is separately wiring. So this layer takes the
-#: unambiguous host-failure class only, and the narrow "attempted nothing" verdict stays `dy9ymn`'s.
+#: spend correction budget on a class `88qit-gec28` is separately wiring. So this layer takes the
+#: unambiguous host-failure class only, and the narrow "attempted nothing" verdict stays `86cun-tej34`'s.
 TURN_RETRYABLE_DISPOSITIONS: frozenset[str] = frozenset(
     name for name, retryable, _ in TURN_RETRY_CLASSIFICATION if retryable
 )
@@ -12401,7 +12401,7 @@ TURN_RETRY_INVALIDATIONS_KEY: str = "turn_retry_invalidations"
 TURN_RETRY_EXHAUSTED_STATUS: str = "failed-safely"
 
 #: The stable refusal CODE recorded on an item whose turn budget was spent or exhausted, carried
-#: through `r2i1b1`'s ONE `Refusal` writer so the run summary's diagnostics block renders it.
+#: through `47sav-zer94`'s ONE `Refusal` writer so the run summary's diagnostics block renders it.
 TURN_RETRY_REFUSAL_CODE: str = "turn-retry"
 
 
@@ -12425,7 +12425,7 @@ def turn_failure_is_retryable(
       3. A REFUSED VERIFICATION. The verification send-back already owns that class and its own
          counter (see `verification_retry_decision`).
 
-    TWO ADMISSION ROUTES (ytas91 E-03):
+    TWO ADMISSION ROUTES (70sez-qaf21 E-03):
       1. Attempt failure kind: if the item's last attempt carries a `turn_failure_kind` (`nonzero-exit`,
          `no-outcome`, `stall`, `turn-limit`, `spawn-failure`), it is admitted under any disposition.
       2. Token allowlist: :data:`TURN_RETRYABLE_DISPOSITIONS`.
@@ -12592,7 +12592,7 @@ def turn_retry_decision(
     disposition: str,
     attempt_no: int,
 ) -> TurnRetryDecision:
-    """Decide RETRY / FAIL-ITEM / LEAVE-ALONE for one failed turn (spec `25kzda` 4.6, 5.5).
+    """Decide RETRY / FAIL-ITEM / LEAVE-ALONE for one failed turn (spec `76hik-sih74` 4.6, 5.5).
 
     THREE OUTCOMES, the third being today's behavior kept deliberately:
 
@@ -12696,16 +12696,16 @@ def turn_correction_packet(
 
     WHY NOT A FULL RE-RUN, which is the obvious and wrong shape: re-sending the whole task costs more
     AND invites the model to redo work that already passed, so a correction could undo a green
-    requirement while fixing a red one. Spec `25kzda` 4.1 defines RETRY as "issue a bounded correction
+    requirement while fixing a red one. Spec `76hik-sih74` 4.1 defines RETRY as "issue a bounded correction
     packet", and 5.5 requires each correction to carry "a new attempt number and idempotency key" and
     to invalidate stale evidence.
 
-    WHICH CONSTRUCTION PATH CARRIES IT, stated because xipfy1's E-04 demands the path be NAMED
+    WHICH CONSTRUCTION PATH CARRIES IT, stated because 71kiv-tin73's E-04 demands the path be NAMED
     rather than described. The packet is recorded on the attempt under `turn_correction` for the
     RECORD, and it reaches the next turn through `build_correction_notice`, which `build_prompt`
     renders as its own notice; `turn_correction` is deliberately NOT in
     `lane_containment._PRIOR_ATTEMPT_SAFE_KEYS`, so the `Prior attempt:` line does not carry it on an
-    isolated turn (the first shape tried, measured inert by `xipfy1`). `run_packet.build_step_packet` is
+    isolated turn (the first shape tried, measured inert by `71kiv-tin73`). `run_packet.build_step_packet` is
     deliberately NOT used: it builds from a WORKFLOW mapping and a `step_id`, neither of which a
     driver queue item has.
 
@@ -13029,7 +13029,7 @@ def build_out_of_scope_notice(item: Mapping[str, Any], recovery: bool) -> str:
 
 
 def extract_hook_finalize_output(refused: str) -> str:
-    """Extract hook output from a hook-refused finalize message (w9nvq4 E-01)."""
+    """Extract hook output from a hook-refused finalize message (12bej-zeq39 E-01)."""
     marker = RETRYABLE_HOOK_FINALIZE_HOOKS_RAN + ": "
     if marker in refused:
         hook_text = refused.split(marker, 1)[1]
@@ -13047,7 +13047,7 @@ def extract_hook_finalize_output(refused: str) -> str:
 
 
 def build_hook_finalize_notice(item: Mapping[str, Any], recovery: bool) -> str:
-    """Render the pending hook-refused finalize notice into the next turn's prompt, or "" when none (w9nvq4 E-01)."""
+    """Render the pending hook-refused finalize notice into the next turn's prompt, or "" when none (12bej-zeq39 E-01)."""
     if not recovery:
         return ""
     attempts = [a for a in (item.get("attempts") or []) if isinstance(a, Mapping)]
@@ -13095,7 +13095,7 @@ def build_hook_finalize_notice(item: Mapping[str, Any], recovery: bool) -> str:
 
 
 def build_untooled_status_notice(item: Mapping[str, Any], recovery: bool) -> str:
-    """Render the pending untooled-status-change notice into the next turn's prompt, or "" when none (62sdwr E-02)."""
+    """Render the pending untooled-status-change notice into the next turn's prompt, or "" when none (18fuk-faj77 E-02)."""
     if not recovery:
         return ""
     attempts = [a for a in (item.get("attempts") or []) if isinstance(a, Mapping)]
@@ -13142,7 +13142,7 @@ def build_untooled_status_notice(item: Mapping[str, Any], recovery: bool) -> str
 
 
 def build_hook_bypass_notice(item: Mapping[str, Any], recovery: bool) -> str:
-    """Render the pending hook-bypass notice into the next turn's prompt, or "" when none (62sdwr E-03)."""
+    """Render the pending hook-bypass notice into the next turn's prompt, or "" when none (18fuk-faj77 E-03)."""
     if not recovery:
         return ""
     attempts = [a for a in (item.get("attempts") or []) if isinstance(a, Mapping)]
@@ -13189,7 +13189,7 @@ def build_hook_bypass_notice(item: Mapping[str, Any], recovery: bool) -> str:
 
 
 def check_lane_hook_bypass(lane_dir: Path, base: str, head: str) -> tuple[bool, str]:
-    """Re-run configured pre-commit hooks over lane net changes in a disposable worktree (62sdwr E-03).
+    """Re-run configured pre-commit hooks over lane net changes in a disposable worktree (18fuk-faj77 E-03).
 
     Checks the net delta in `base..head` staged in a disposable detached worktree at `base`,
     leaving the lane's working tree completely untouched.
@@ -13396,7 +13396,7 @@ def handle_turn_failure_retry(
         item[TURN_RETRY_COUNT_KEY] = decision.attempts
         outcome_disposition = TURN_RETRY_EXHAUSTED_STATUS
 
-    # THE READ SURFACE. Written through `r2i1b1`'s ONE `Refusal` writer rather than a new per-item
+    # THE READ SURFACE. Written through `47sav-zer94`'s ONE `Refusal` writer rather than a new per-item
     # key, because the diagnostics block renders a `Refusal` for ANY status while its legacy arm reads
     # the specific key `driver_error` for exactly three statuses - so a reason under a new key would
     # sit in state and render NOWHERE.
@@ -13452,15 +13452,15 @@ def handle_turn_failure_retry(
 
 
 # ==================================================================================================
-# reaskscore-03 (`dy9ymn`): A TURN THAT PROVABLY ATTEMPTED NOTHING COSTS ONE RETRY, NOT A WHOLE SET
+# reaskscore-03 (`86cun-tej34`): A TURN THAT PROVABLY ATTEMPTED NOTHING COSTS ONE RETRY, NOT A WHOLE SET
 # ==================================================================================================
 #
 # THE DEFECT, MEASURED. `partial` is TERMINAL and outside `EXECUTION_SUCCESS_STATES`, so
 # `cascade_dependency_blocked` marks every dependent `dependency-blocked` and
-# `decide_orchestrator_dispatch` refuses the parent. In `run-20260918T045802Z-2547360` item `zqs0px`
+# `decide_orchestrator_dispatch` refuses the parent. In `run-20260918T045802Z-2547360` item `18qov-pac72`
 # ended `partial` after 36 seconds having written NO outcome, performed NO `E-*` item, left
-# `starting_head == ending_head` with a clean tree and ZERO lane commits - and took `qmgn12`,
-# `di08i9` and `rgaasb` down with it, for a `BLOCKED` run with 1 of 5 executed. The same shape
+# `starting_head == ending_head` with a clean tree and ZERO lane commits - and took `27zav-diy29`,
+# `46qeb-guw92` and `11cij-qiv81` down with it, for a `BLOCKED` run with 1 of 5 executed. The same shape
 # recurred twice more that day.
 #
 # THE CASCADE IS CORRECT; THE TRIGGER IS NOT, and that distinction is the whole design. Nothing here
@@ -13469,7 +13469,7 @@ def handle_turn_failure_retry(
 # EVIDENCE-BASED verdict that separates "attempted nothing" from "attempted and fell short", plus a
 # BOUNDED re-queue on that verdict alone.
 #
-# WHY THIS IS NOT `xipfy1`'s RETRY PATH, since both spend the same frozen budget and a reader will ask.
+# WHY THIS IS NOT `71kiv-tin73`'s RETRY PATH, since both spend the same frozen budget and a reader will ask.
 # `TURN_RETRY_CLASSIFICATION` above lists `partial` as NEVER retryable, with the reason stated in
 # terms: a blanket `partial` retry is strictly broader than this predicate, and it would retry a
 # VERIFIER DOWNGRADE (which also writes `partial`). That row deliberately defers the narrow case to
@@ -13477,7 +13477,7 @@ def handle_turn_failure_retry(
 # retries `partial`, and this one retries NOTHING ELSE.
 #
 # THE COUNTERS ARE SEPARATE FOR THE SAME REASON `FINALIZE_RETRY_COUNT_KEY` AND `TURN_RETRY_COUNT_KEY`
-# ARE SEPARATE: spec `25kzda` 5.5 says the budget "counts correction attempts after the initial
+# ARE SEPARATE: spec `76hik-sih74` 5.5 says the budget "counts correction attempts after the initial
 # attempt, separately for each action". Sharing one counter would let a refused finalize silently
 # consume a zero-work retry, and vice versa. NO NEW KNOB IS ADDED: the frozen `--retry-budget` read
 # through `frozen_retry_budget` remains the only limit, so the category error this module names
@@ -13536,7 +13536,7 @@ class ZeroWorkVerdict(NamedTuple):
                        input, which is the FAIL-CLOSED direction and means today's behavior.
     reason:            the human sentence, recorded on the item either way.
     facts:             the inputs actually read, so the verdict is reproducible from state.json.
-    truncated:         whether `ty7w6o`'s host-truncation record corroborated it (SUPPORTING, never
+    truncated:         whether `16dat-zez82`'s host-truncation record corroborated it (SUPPORTING, never
                        required; see :func:`turn_attempted_nothing`).
     """
 
@@ -13558,7 +13558,7 @@ def recorded_outcome_path(run_dir: Path, item: Mapping[str, Any]) -> Path | None
     (and of the `outcomes/` directory itself) is a meaningful answer rather than an error condition
     to be fixed with a mkdir. The guarantee for agent-written outcome paths is sited at prompt-build
     time where the promise is made (`prepare_lane_submission_dir` on the non-isolated branch, and
-    `build_verifier_prompt`), decided under backlog 3kr193.
+    `build_verifier_prompt`), decided under backlog 86fuy-fud61.
     """
 
     position = item.get("position")
@@ -13582,7 +13582,7 @@ def turn_ran_in_a_lane(attempt: Mapping[str, Any]) -> bool:
 
 
 def host_truncation_of_attempt(attempt: Mapping[str, Any]) -> Mapping[str, Any] | None:
-    """`ty7w6o`'s host-truncation record for this attempt, or None. Read-only."""
+    """`16dat-zez82`'s host-truncation record for this attempt, or None. Read-only."""
 
     record = attempt.get("host_truncation")
     return record if isinstance(record, Mapping) else None
@@ -13640,9 +13640,9 @@ def turn_attempted_nothing(
 ) -> ZeroWorkVerdict:
     """Did this finished turn PROVABLY attempt nothing? PURE: no I/O, no state write, no print.
 
-    HOST-NEUTRAL AND HERE RATHER THAN IN EITHER DRIVER (spec `7ckptx` R2.6, R6.1): the RULE is defined
+    HOST-NEUTRAL AND HERE RATHER THAN IN EITHER DRIVER (spec `50wuq-buw14` R2.6, R6.1): the RULE is defined
     once and the two drivers contribute only the seam that reaches it. Answers both EXECUTE and REVIEW
-    actions (r0iob3 E-01). Broadening to 'no productive events' rather than 'no events at all' is
+    actions (55cav-ren87 E-01). Broadening to 'no productive events' rather than 'no events at all' is
     deliberately out of scope: the measured symptom is literally zero output, and an event taxonomy
     is left for future work.
 
@@ -13677,7 +13677,7 @@ def turn_attempted_nothing(
     measured against the lane's OWN creation base, which stays non-zero FOREVER after a merge (its own
     docstring says so), so it cannot answer "did THIS attempt commit anything".
 
-    THE HOST-TRUNCATION SIGNAL IS **SUPPORTING**, NOT REQUIRED (`dy9ymn` OQ-02, decided here).
+    THE HOST-TRUNCATION SIGNAL IS **SUPPORTING**, NOT REQUIRED (`86cun-tej34` OQ-02, decided here).
     WHY: the four evidence conditions are what PROVE nothing was attempted; the host's admission
     merely explains WHY, so requiring it would confine the retry to the one measured cause and let a
     future zero-work turn with a different cause block a Set again. The cost of this choice, stated so
@@ -13729,7 +13729,7 @@ def turn_attempted_nothing(
 
     if _runner_stop.is_indeterminate(item):
         return refuse(
-            "the item's outcome is INDETERMINATE (a forced stop), which spec `c4gd2h` R19 forbids "
+            "the item's outcome is INDETERMINATE (a forced stop), which spec `62zek-fof27` R19 forbids "
             "re-running and which `requeue_interrupted` already refuses"
         )
     stopped = item.get("stopped")
@@ -13894,7 +13894,7 @@ def read_zero_work_evidence(
         # A lane that cannot be inspected is NOT evidence of emptiness. Returning None routes the
         # predicate to "cannot prove", which is the fail-closed direction.
         return outcome_written, None
-    # companion-bugs Order 03 (`v8tqje`): in companion and home modes target `.aw/.gitignore`
+    # companion-bugs Order 03 (`34fez-wij12`): in companion and home modes target `.aw/.gitignore`
     # ignores `/records/` (or records live outside target git), so edits under `wt_path/.aw/records/`
     # are invisible to `git status`. Keep `lane["dirty"]` as a bool (never `list(True)`) and record
     # external changed paths in `lane["companion_dirty_paths"]`.
@@ -13969,7 +13969,7 @@ def zero_work_retry_decision(
 ) -> ZeroWorkRetryDecision:
     """Decide RETRY / LEAVE-TERMINAL for one zero-work verdict, bounded by the FROZEN budget.
 
-    Spec `25kzda` 5.5 governs: the budget is `--retry-budget` (0..10, default 2), it "counts
+    Spec `76hik-sih74` 5.5 governs: the budget is `--retry-budget` (0..10, default 2), it "counts
     correction attempts after the initial attempt", it cannot be raised on resume, and `0` MUST mean
     no retry at all. A turn that provably created NO side effect is the cleanest possible member of
     5.5's retryable class ("host nonzero exit that did not create an ambiguous side effect").
@@ -14205,7 +14205,7 @@ def handle_zero_work_retry(
 def render_zero_work_notes(state: Mapping[str, Any]) -> list[str]:
     """The zero-work section of the run report: every retry spent, and every refusal's REASON.
 
-    REQUIRED RATHER THAN SYMMETRY (`dy9ymn` OQ-03, resolved): a predicate this strict will refuse in
+    REQUIRED RATHER THAN SYMMETRY (`86cun-tej34` OQ-03, resolved): a predicate this strict will refuse in
     cases a human believes it should have fired, and the only way to tell "too strict" from "correctly
     cautious" is to see WHICH condition failed. Returns [] when nothing applies, so an unaffected
     run's report is byte-identical to before."""
@@ -14244,7 +14244,7 @@ def render_zero_work_notes(state: Mapping[str, Any]) -> list[str]:
 
 
 # ==================================================================================================
-# integpath-03 (`51vw4y`): THE INTEGRATION DEFERRAL LADDER
+# integpath-03 (`23cok-mih99`): THE INTEGRATION DEFERRAL LADDER
 # ==================================================================================================
 #
 # THE DEFECT, MEASURED RATHER THAN REASONED. `integrate_lane_branch` above REFUSES on a contaminated
@@ -14254,8 +14254,8 @@ def render_zero_work_notes(state: Mapping[str, Any]) -> list[str]:
 #
 # Run `run-20260905T050043Z-639569` (34 items, 7h40m, $183.95, of which $88.23 went on the four
 # refused lanes): four items finished their work, passed their gates, finalized on their lane
-# branches, and then failed to integrate on dirty-path overlap (`76gsmv` 08:06:32, `eyh1fu` 08:51:26,
-# `txc9l1` 10:48:33, `uyeko5` 11:47:04). Three more (`6ypimw`, `wpomxa`, `5slbpi`) cascaded to
+# branches, and then failed to integrate on dirty-path overlap (`91kat-jer88` 08:06:32, `63dan-juy45` 08:51:26,
+# `66cav-sud16` 10:48:33, `59reh-rip26` 11:47:04). Three more (`51hac-gij23`, `22mut-gek28`, `27xuw-yag50`) cascaded to
 # `dependency-blocked` because their prerequisites never reached `executed`. Seven of 34 items lost.
 # All four merged clean against main afterwards: the work was never in conflict, it was refused
 # because of WHEN it was attempted. A lane refused at 08:06 would have integrated at 08:40 when the
@@ -14274,7 +14274,7 @@ def render_zero_work_notes(state: Mapping[str, Any]) -> list[str]:
 # genuine failure and burn the budget for nothing. :func:`classify_integration_refusal` is the single
 # place that decision is made.
 #
-# WITH ONE FOURTH KIND ADDED AFTERWARDS (`l2mzxn`, 2026-09-21), for a reason the original scoping did
+# WITH ONE FOURTH KIND ADDED AFTERWARDS (`22yeh-vuq95`, 2026-09-21), for a reason the original scoping did
 # not anticipate. `merge-conflict` covered BOTH "the gate measured the merged tree and it is red" and
 # "the gate could not measure at all", and the second is not a statement about the work: it is a
 # harness fault, it prints a combined-red sentence asserting a suite run that never happened, and being
@@ -14334,7 +14334,7 @@ INTEGRATION_REFUSAL_TRANSIENT = "merge-retry"
 #: reports: `orchestrate_isolation.py` returns six `integration_failed_*` statuses, all collapsing to
 #: this one kind. The old name asserted the rarest and was actively misleading for the others.
 #:
-#: AND THE KIND CARRIES A SEPARATE CAUSE (stalemerge-01 `87apfx`), recorded on
+#: AND THE KIND CARRIES A SEPARATE CAUSE (stalemerge-01 `67ray-pac11`), recorded on
 #: `integration_ladder.cause` and read with :func:`read_integration_cause`, because the kind alone could
 #: not tell a verified lane's cross-run merge race from a measured red suite - and the terminal verdict
 #: asserted the latter for both. THE CAUSE SPACE IS THREE, NOT SIX, AND THAT IS A MEASUREMENT: FOUR of
@@ -14344,7 +14344,7 @@ INTEGRATION_REFUSAL_TRANSIENT = "merge-retry"
 #: `integrate_lane_branch`'s own post-`--ff-only` git conflict. Do NOT restate this as a count of
 #: constants: that framing is what made this plan's first draft over-scope its own taxonomy.
 #:
-#: AND A MEASURED RED WITH NO *NEW* FAILURES IS NOT A REFUSAL AT ALL (revalbase 01, `tgyfs2`), which is
+#: AND A MEASURED RED WITH NO *NEW* FAILURES IS NOT A REFUSAL AT ALL (revalbase 01, `92nor-hoz76`), which is
 #: recorded here because this block is where a reader looks for the refusal taxonomy. The post-merge
 #: revalidation verdict is RELATIVE to the lane's own pre-work baseline, so a merged tree that fails only
 #: what was ALREADY failing PASSES and never reaches this kind. No third kind was added: see
@@ -14353,7 +14353,7 @@ INTEGRATION_REFUSAL_CONFLICT = "fail-merge"
 
 #: The refusal kind meaning THE GATE COULD NOT MEASURE, as distinct from measured and failing.
 #:
-#: WHY THIS THIRD KIND EXISTS, measured rather than reasoned (`l2mzxn`, 2026-09-21). The revalidation
+#: WHY THIS THIRD KIND EXISTS, measured rather than reasoned (`22yeh-vuq95`, 2026-09-21). The revalidation
 #: runner has FOUR fail-closed paths that are not verdicts about the code at all: no `suite_check` was
 #: injected, the lane's base/head could not be resolved, the merge result could not be materialized, and
 #: the suite raised. Each correctly returns False, and the gate then reported
@@ -14494,7 +14494,7 @@ def resolve_integration_retry_limit(cli_value: Any) -> int:
     DELIBERATELY NOT CLAMPED TO SPEC 5.5's 0..10 RANGE, which bounds the CORRECTION budget
     specifically (`resolve_retry_budget` reaches that bound through
     `run_recovery.validate_retry_budget`). Conflating the two is the category error spec 2.1's new
-    Rules bullet and backlog `5wdoze` both name explicitly. A NEGATIVE value is refused, because a
+    Rules bullet and backlog `85kax-raw30` both name explicitly. A NEGATIVE value is refused, because a
     negative count of re-attempts is not a policy, it is a typo.
     """
 
@@ -14548,7 +14548,7 @@ class IntegrationDeferralDecision(NamedTuple):
 def terminal_refusal_verdict(integ_kind: str, cause: str) -> str:
     """The TERMINAL verdict sentence for a refusal, SPECIFIC to the cause that actually fired.
 
-    stalemerge-01 (`87apfx`) E-03. THIS CHANGES WORDS, NEVER VERDICTS: every cause keeps exactly the
+    stalemerge-01 (`67ray-pac11`) E-03. THIS CHANGES WORDS, NEVER VERDICTS: every cause keeps exactly the
     terminality it had, and this function is consulted only for the `reason` string.
 
     WHY THE WORDING MATTERS ENOUGH TO BE ITS OWN FUNCTION. The single sentence today's terminal branch
@@ -14642,7 +14642,7 @@ def decide_integration_deferral(
     as 1. PURE: it writes no state, touches no file, and consults no clock, which is what lets every
     rung transition be pinned by a unit test with no live run.
 
-    ``cause`` (stalemerge-01 `87apfx` E-03) SELECTS THE TERMINAL VERDICT'S WORDING AND NOTHING ELSE. It
+    ``cause`` (stalemerge-01 `67ray-pac11` E-03) SELECTS THE TERMINAL VERDICT'S WORDING AND NOTHING ELSE. It
     DEFAULTS to :data:`INTEGRATION_CAUSE_UNKNOWN`, which reproduces today's sentence byte for byte, so
     every existing caller and every record already on disk is unaffected. It cannot change `status`,
     `deferred`, `attempts_used` or `limit`: this parameter changes WORDS, not verdicts.
@@ -14652,7 +14652,7 @@ def decide_integration_deferral(
         return IntegrationDeferralDecision(
             status=INTEGRATION_REFUSAL_CONFLICT,
             deferred=False,
-            # NAMES WHAT THIS REFUSAL IS, NOT A MENU (`l2mzxn`), and since `87apfx` names WHICH of the
+            # NAMES WHAT THIS REFUSAL IS, NOT A MENU (`22yeh-vuq95`), and since `67ray-pac11` names WHICH of the
             # three reachable causes fired rather than asserting the worst of them. The sentence used to
             # list four causes, then named the kind alone; it now reads the recorded cause, because
             # "the work failed" and "two branches touched one line" demand different human responses.
@@ -14671,7 +14671,7 @@ def decide_integration_deferral(
             attempts_used=attempts_used,
             limit=limit,
         )
-    # THE VERDICT MUST DESCRIBE THE KIND THAT ACTUALLY FIRED (`l2mzxn`). Both deferral sentences below
+    # THE VERDICT MUST DESCRIBE THE KIND THAT ACTUALLY FIRED (`22yeh-vuq95`). Both deferral sentences below
     # used to assert dirty overlap unconditionally, which was true when that was the only deferrable
     # kind; with the unmeasured-gate kind also deferrable, the same text would tell an operator to wait
     # for dirt to clear when nothing is dirty and the actual cause is a harness fault needing a fix.
@@ -14730,13 +14730,13 @@ def deferred_integration_items(state: Mapping[str, Any]) -> list[dict[str, Any]]
 
 
 def integration_action_for_item(item: Mapping[str, Any]) -> str:
-    """Which integration ACTION this queue item's lane must be merged as (`i4ak5n` E-04).
+    """Which integration ACTION this queue item's lane must be merged as (`47juw-piy62` E-04).
 
     THE LADDER WAS ACTION-BLIND, AND THAT IS WHY THIS EXISTS. `deferred_integration_items` selects on
     STATUS alone and is correct to: a deferral is a deferral whoever produced it. But the re-attempt
     that follows is NOT action-neutral, because `integrate_lane_branch` takes an `action_kind` that
     decides whether the merge-and-revalidate gate runs at all. An execute lane MUST be revalidated
-    (its whole content is code); a review lane must NOT be, and `ajxr5d` OQ-01 requires that skip to
+    (its whole content is code); a review lane must NOT be, and `51dec-bug42` OQ-01 requires that skip to
     happen "by NOT RUNNING rather than by any fabricated verdict". So the FIRST attempt on a review
     path deliberately calls `integrate_review_lane_branch`, and a re-attempt that reached for the
     execute wrapper instead would revalidate a turn whose whole output is two record files - keeping
@@ -15013,7 +15013,7 @@ def record_integration_refusal(
     attempts_used = int(item.get("integration_attempts", 0)) + 1
     item["integration_attempts"] = attempts_used
 
-    # `l2mzxn`: RECLASSIFY A REFUSAL THE GATE COULD NOT MEASURE, at the ONE site both hosts share.
+    # `22yeh-vuq95`: RECLASSIFY A REFUSAL THE GATE COULD NOT MEASURE, at the ONE site both hosts share.
     #
     # `integrate_lane_branch` returns `merge-conflict` for ANY non-passing gate result, because from its
     # vantage point a gate that said no is a gate that said no. But the gate's `combined_red` status is
@@ -15030,7 +15030,7 @@ def record_integration_refusal(
             f"{record.get('reason') or 'no detail recorded'}"
         )
 
-    # stalemerge-01 (`87apfx`) E-01: READ THE CAUSE OFF THE REASON STRING, at the ONE site that has an
+    # stalemerge-01 (`67ray-pac11`) E-01: READ THE CAUSE OFF THE REASON STRING, at the ONE site that has an
     # `item` to record it on. This is the read half of the channel chosen in
     # :data:`INTEGRATION_CAUSE_TOKEN_PREFIX` (whose comment records the two rejected alternatives and
     # why). The TOKEN IS STRIPPED here, so nothing downstream - the item's `integration_deferral`, the
@@ -15063,18 +15063,18 @@ def record_integration_refusal(
         "limit": decision.limit,
         "policy": policy,
         "verdict": decision.reason,
-        # stalemerge-01 (`87apfx`) E-01: WHICH of the three reachable causes fired, written ADDITIVELY.
+        # stalemerge-01 (`67ray-pac11`) E-01: WHICH of the three reachable causes fired, written ADDITIVELY.
         # Before this, `integrate_lane_branch`'s own git-conflict arm formatted a human message and
         # returned the bare kind, so for exactly the class this plan is about the cause was recorded
-        # NOWHERE: measured on `run-20260922T024054Z-2245533`, where `ld8lb3`'s deferral contains
-        # `integration_failed_combined_red` (it came from the gate's status line) while `92u0v9`'s and
-        # `xipfy1`'s contain no `integration_failed_*` token at all.
+        # NOWHERE: measured on `run-20260922T024054Z-2245533`, where `42sux-ciq36`'s deferral contains
+        # `integration_failed_combined_red` (it came from the gate's status line) while `26cij-zaw10`'s and
+        # `71kiv-tin73`'s contain no `integration_failed_*` token at all.
         INTEGRATION_CAUSE_KEY: cause,
     }
     item["integration_ladder"] = ladder
     attempt["integration_ladder"] = ladder
 
-    # stalemerge-01 (`87apfx`) E-04: THE RESOLVER-FACING RECORD, emitted through the ONE refusal writer
+    # stalemerge-01 (`67ray-pac11`) E-04: THE RESOLVER-FACING RECORD, emitted through the ONE refusal writer
     # so the shipped Diagnostics block renders it with no renderer change.
     #
     # WHY IT IS SITED HERE AND NOT AT THE EXECUTE ARM'S `render_record_integration_refusal` CALL. That
@@ -15126,7 +15126,7 @@ def record_integration_refusal(
 
 #: The recovery verb for a review lane a run could not land, SPELLED AS THE PARSER ACCEPTS IT.
 #:
-#: VERIFIED AGAINST THE PARSER rather than remembered (`i4ak5n` E-07): `aw oc integrate <id6>` is a thin
+#: VERIFIED AGAINST THE PARSER rather than remembered (`47juw-piy62` E-07): `aw oc integrate <id6>` is a thin
 #: alias registered directly under the host group, and `aw oc runipd integrate <id6>` is the driver
 #: subcommand it forwards to. Both parse today (measured by running each with `--help`), and the
 #: `attention.lane_remedy_hint` rule is the reason it is measured at all: "Do not print a verb that does
@@ -15151,7 +15151,7 @@ def format_review_integration_refusal_report(
     reason: str,
     decision: IntegrationDeferralDecision,
 ) -> list[str]:
-    """The operator-facing lines for a review integration this run could not land (`i4ak5n` E-07).
+    """The operator-facing lines for a review integration this run could not land (`47juw-piy62` E-07).
 
     TWO SHAPES, because the two situations need different actions from the reader and conflating them is
     what made the old single line misleading:
@@ -15243,7 +15243,7 @@ def reattempt_deferred_integrations(
     `runnable is None`), which is rung 2's trigger. That condition covers both the last-item case and
     the case where five items remain and ALL are deferred - a last-item test would miss the second.
 
-    ``integrate_review``/``finish_integrated_review`` ARE THE ACTION-CORRECT PAIR (`i4ak5n` E-04), and
+    ``integrate_review``/``finish_integrated_review`` ARE THE ACTION-CORRECT PAIR (`47juw-piy62` E-04), and
     the rungs themselves are UNCHANGED by their arrival: the three triggers, the budget, the policy
     flag and `classify_integration_refusal` all behave exactly as before. What changes is only WHICH
     adapter a given item's re-attempt is dispatched to, decided by
@@ -15253,7 +15253,7 @@ def reattempt_deferred_integrations(
     precisely what triggers the revalidation gate) and its success path writes `status = "executed"`,
     closes a backlog item, and resolves a plan path. Every one of those is wrong for a review, which
     executes no plan, carries no backlog carrier, and produces nothing to revalidate. Handing a review
-    item to the execute pair would therefore VIOLATE `ajxr5d` OQ-01 on the retry while the first
+    item to the execute pair would therefore VIOLATE `51dec-bug42` OQ-01 on the retry while the first
     attempt honored it, and would mark a review `executed`.
 
     BOTH DEFAULT TO None, and that default is load-bearing for the EXECUTE path: a caller that supplies
@@ -15371,7 +15371,7 @@ def reattempt_deferred_integrations(
                 },
             )
 
-        # runconcur-01 (`vddpml`) E-03: EVERY re-attempt publishes behind the repository integration
+        # runconcur-01 (`10yan-tas65`) E-03: EVERY re-attempt publishes behind the repository integration
         # lock, exactly as the first attempt does. A ladder that skipped it would leave the measured
         # race wide open on the retry path, which is where a lane that already lost one race lands.
         integrated, reason, kind = integrate_under_repository_lock(
@@ -15410,7 +15410,7 @@ def reattempt_deferred_integrations(
         if not decision.deferred and ask and interactive:
             # RUNG 3, reached only when rungs 1 and 2 are exhausted. `interactive` is the CALLER's
             # `is_interactive_run`, so an unattended run never arrives here with `ask` honored.
-            # `h8peam` E-03: ask with the RECORDED reason (reclassified, token-stripped). `reason`
+            # `92zec-fap37` E-03: ask with the RECORDED reason (reclassified, token-stripped). `reason`
             # itself is NOT rebound: the operator-approved retry below reassigns it for `do_finish`.
             answer = ask_operator_about_integration(
                 str(item.get("id6") or ""),
@@ -15426,7 +15426,7 @@ def reattempt_deferred_integrations(
                 # One more attempt, still through the full gate and still through the ACTION-CORRECT
                 # adapter. It does NOT reopen the budget: on refusal the decision below re-derives from
                 # the same exhausted count and goes terminal.
-                # runconcur-01 (`vddpml`) E-03: and still behind the repository integration lock. An
+                # runconcur-01 (`10yan-tas65`) E-03: and still behind the repository integration lock. An
                 # operator-approved retry is not a reason to publish concurrently with a peer.
                 integrated, reason, kind = integrate_under_repository_lock(
                     repo,
@@ -15473,7 +15473,7 @@ def retry_deferred_integrations(
     process_backlog_close: Any,
     save_state: Any,
 ) -> list[dict[str, Any]]:
-    """integpath-03 (`51vw4y`) E-03/E-04/E-05, forkresid (`184tn9`) E-04: re-attempt deferred integrations.
+    """integpath-03 (`23cok-mih99`) E-03/E-04/E-05, forkresid (`96dub-bex43`) E-04: re-attempt deferred integrations.
 
     A thin adapter: the LADDER is :func:`reattempt_deferred_integrations`, and this binds what is
     host-specific via injected parameters.
@@ -15498,9 +15498,9 @@ def retry_deferred_integrations(
         )
 
     def _integrate(item: Any, handle: Any) -> tuple[bool, str, str]:
-        # integearn-03 (`daexj1`) E-03: pass THIS host's `run_suite_check` so the gate's revalidation
+        # integearn-03 (`20bon-pen51`) E-03: pass THIS host's `run_suite_check` so the gate's revalidation
         # step measures the merge result instead of returning a constant True.
-        # forkresid (`184tn9`) E-04: pass the LIVE `item` (not a copy), so revalidation results
+        # forkresid (`96dub-bex43`) E-04: pass the LIVE `item` (not a copy), so revalidation results
         # are written to the queue item and unmeasured refusals can be reclassified.
         return integrate_lane_branch(
             repo,
@@ -15620,7 +15620,7 @@ def resolve_exhausted_deferrals(
     it is also what makes the deferral safe to add: the worst case is the behavior we already had.
 
     The recovery route from there is unchanged and already documented: `--retry-incomplete` re-queues an
-    `integration-blocked` item, and child 04 (`rl67b0`) adds the `integrate` verb.
+    `integration-blocked` item, and child 04 (`44wux-qiz50`) adds the `integrate` verb.
 
     Returns the id6s it resolved, so the caller can report them.
     """
@@ -15710,7 +15710,7 @@ def ask_operator_about_integration(
     * IT CANNOT WAIT FOREVER. The prompt is :func:`prompt_for_gate_phrase`, which uses `select`
       with a bounded timeout and never a blocking read, and on no answer this returns
       `retry=False` so the caller goes TERMINAL with the lane preserved. An unbounded ask would
-      rebuild exactly the deadlock `qyaime` closed, whose own honest limit was that the ask is
+      rebuild exactly the deadlock `82zaf-nom32` closed, whose own honest limit was that the ask is
       "bounded and recorded, not architecturally prevented" - so the bound is the architecture here.
 
     Returns an :class:`AskOutcome`; `retry=True` only on an explicit affirmative answer.
@@ -15769,7 +15769,7 @@ def ask_operator_about_integration(
 
 
 # ==================================================================================================
-# integpath-04 (`rl67b0`): RE-INTEGRATING A VERIFIED LANE WITH NO AGENT TURN
+# integpath-04 (`44wux-qiz50`): RE-INTEGRATING A VERIFIED LANE WITH NO AGENT TURN
 # ==================================================================================================
 #
 # THE DEFECT, MEASURED RATHER THAN REASONED. A lane that finished, verified, finalized, and then failed
@@ -15777,7 +15777,7 @@ def ask_operator_about_integration(
 # both runners' `TERMINAL_STATES`, so the item is never `queued` and never selected), and
 # `--retry-incomplete` RE-DISPATCHED the finished work as a full agent turn, which `allocate_worktree`
 # then attempt-scoped into a SECOND lane because the first one classifies `HOLDS-WORK`. Measured in
-# this repository: `mm6wuz` accumulated `aw/lane/mm6wuz`, `_attempt2` and `_attempt3`, and $39.42 of
+# this repository: `78jim-foc28` accumulated `aw/lane/78jim-foc28`, `_attempt2` and `_attempt3`, and $39.42 of
 # verified work was recovered by hand from the third; run `run-20260905T050043Z-639569` stranded four
 # verified lanes that all merged clean against main afterwards. In both cases a `git merge` would have
 # finished in seconds.
@@ -15797,7 +15797,7 @@ def ask_operator_about_integration(
 #      `integrate` process has no such object. It is rebuilt from the durable
 #      `preserved_lane_id`/`preserved_base`/`preserved_branch` fields through `resolve_prior_lane`,
 #      and NEVER by reconstructing `aw/lane/<id6>` from the id6, which `lane_branch_name`'s docstring
-#      forbids because allocation may have attempt-scoped the name. `mm6wuz`'s three lanes are the
+#      forbids because allocation may have attempt-scoped the name. `78jim-foc28`'s three lanes are the
 #      live proof that a guessed name can designate the WRONG lane.
 #   2. ROUTING THROUGH THE GATE DOES NOT BY ITSELF RE-VERIFY ANYTHING. The shipped
 #      `make_integration_validation_runner` returns a constant `True`, so for a single lane the gate's
@@ -15841,7 +15841,7 @@ REINTEGRATE_ERROR = "attempt-errored"
 #: run and no agent turn, and a refusal leaves the item exactly as it was with its lane preserved, so
 #: declining to retry the more-likely-to-need-help case would leave a paid re-dispatch that ORPHANS the
 #: lane as its only route.
-#: INCLUDES THE PRE-RENAME SPELLINGS (`l2mzxn`), and that is not redundancy. This tuple is matched
+#: INCLUDES THE PRE-RENAME SPELLINGS (`22yeh-vuq95`), and that is not redundancy. This tuple is matched
 #: against a status READ BACK FROM A RUN DIRECTORY, and the whole point of the `integrate` verb is to
 #: rescue a lane stranded by an EARLIER run - which is precisely the run most likely to have written the
 #: old vocabulary. Listing only the canonical names would make every already-stranded lane in the
@@ -15928,7 +15928,7 @@ def find_lane_candidates(
     THE RUN ID IS OPTIONAL BY DESIGN. The item's strongest use case is a lane stranded by an OLDER
     run, where the operator may no longer have the run id, so requiring it would make the verb useless
     in exactly the case it exists for. It is accepted to DISAMBIGUATE attempt-scoped lanes
-    (`_attempt2`, `_attempt3`), which `mm6wuz` proves can exist; the caller REFUSES and lists the
+    (`_attempt2`, `_attempt3`), which `78jim-foc28` proves can exist; the caller REFUSES and lists the
     candidates rather than guessing when several match and no run id was given, because integrating the
     wrong lane would land the wrong work on main.
 
@@ -15987,7 +15987,7 @@ def lane_plan_terminal_bucket(
     (`superseded`/`not-executed`, see `RETIRED_STATUS`), or None. Returns (bucket, detail).
 
     The shared read behind :func:`lane_holds_finalized_plan`, widened so an out-of-band
-    re-integration can also land a lane whose turn RETIRED its plan (measured: `xts8ux`, whose
+    re-integration can also land a lane whose turn RETIRED its plan (measured: `30kov-nac14`, whose
     verified retirement `aw <host> run integrate` refused as "not finalized").
     """
 
@@ -16037,7 +16037,7 @@ def reintegrate_lane(
 ) -> ReintegrationOutcome:
     """Re-attempt integration for ONE named verified lane, with NO agent turn.
 
-    integpath-04 (`rl67b0`) E-01. THE single implementation behind BOTH the operator verb
+    integpath-04 (`44wux-qiz50`) E-01. THE single implementation behind BOTH the operator verb
     (`aw <host> integrate <id6>` and `aw <host> run integrate <id6>`) and the automatic pass a resume
     makes (:func:`integrate_stranded_lanes`), so the two spellings and the two triggers cannot drift.
 
@@ -16232,7 +16232,7 @@ def reintegrate_lane(
         return bool(getattr(result, "passing", False))
 
     try:
-        # runconcur-01 (`vddpml`) E-03: the OUT-OF-BAND route publishes behind the SAME repository
+        # runconcur-01 (`10yan-tas65`) E-03: the OUT-OF-BAND route publishes behind the SAME repository
         # integration lock the in-run path takes. This is the path `aw <host> integrate <id6>` and a
         # `--retry-incomplete` resume reach, and it is precisely the shape of the measured incident (a
         # hand-invoked recovery racing a live driver's publish), so leaving it unserialized would leave
@@ -16303,7 +16303,7 @@ def finish_reintegrated_item(
 ) -> None:
     """Record a SUCCESSFUL re-integration exactly as the in-run success path records one.
 
-    integpath-04 (`rl67b0`) E-03. NO INVENTED DISPOSITION: the item reaches `executed`, the same
+    integpath-04 (`44wux-qiz50`) E-03. NO INVENTED DISPOSITION: the item reaches `executed`, the same
     `ipd-finalized` event is appended, `last_plan_path` is RE-RESOLVED (the plan now lives in
     `executed/` on main, which is what a later reader resolves against), and the backlog close is
     attempted, because that is what the in-run path does AFTER integrating and a recovered lane has
@@ -16366,7 +16366,7 @@ def stranded_integration_candidates(
 ) -> list[tuple[dict[str, Any], LaneCandidate, str]]:
     """Every queue item whose verified lane is merely UNINTEGRATED, with its lane and prior status.
 
-    integpath-04 (`rl67b0`) E-03/E-04. SELECTION IS ON DURABLE LANE FACTS, NOT ON `item["status"]`,
+    integpath-04 (`44wux-qiz50`) E-03/E-04. SELECTION IS ON DURABLE LANE FACTS, NOT ON `item["status"]`,
     and that is not a stylistic preference: `--retry-incomplete` runs BEFORE the point where the
     integration pass may legally sit, so by then the flag has already rewritten a stranded item's
     status to `queued`. A status test would therefore see nothing and the cheap path would be lost in
@@ -16464,7 +16464,7 @@ def integrate_stranded_lanes(
       * REFUSED    -> E-04's HOLD-BACK. The item is restored to the exact terminal status
         `--retry-incomplete` overwrote and is NOT re-dispatched, because dispatching it would
         attempt-scope a SECOND lane (`_attempt2`) and abandon the finished one, which is the measured
-        `mm6wuz` failure. The operator is TOLD which item was held back, why, and what to do; a silent
+        `78jim-foc28` failure. The operator is TOLD which item was held back, why, and what to do; a silent
         skip would reproduce the "a bare resume does nothing" trap one level up. NO lane is ever
         deleted or reclaimed to achieve this: the lane is the preserved evidence.
 
@@ -16578,7 +16578,7 @@ def _integrate_stranded_lanes(
     suite_check: Callable[..., Any] | None = None,
     append_jsonl: Callable[..., Any] = append_jsonl,
 ) -> list[dict[str, Any]]:
-    """integpath-04 (`rl67b0`) / baskrx (`9oj6t2`): shared resume-time integration shell.
+    """integpath-04 (`44wux-qiz50`) / 58hop-deg64 (`11cow-wac11`): shared resume-time integration shell.
 
     Lifts the common wiring from both host runners (`oc_runipd` and `agy_runipd`). The host-neutral
     setup (resolving `repo` from `state` and constructing the palette) and operator-facing narration
@@ -16663,7 +16663,7 @@ def add_integrate_parser(sub: Any, *, command: str = "aw oc run") -> Any:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         help=INTEGRATE_VERB_HELP,
         description=INTEGRATE_VERB_DESCRIPTION,
-        epilog="EXAMPLES:\n  {0} integrate mm6wuz\n  {0} integrate mm6wuz --run-id "
+        epilog="EXAMPLES:\n  {0} integrate 78jim-foc28\n  {0} integrate 78jim-foc28 --run-id "
         "run-20260905T050043Z-639569\n".format(command),
     )
     integrate.add_argument(
@@ -16687,7 +16687,7 @@ def handle_integrate_command(
 ) -> int:
     """Execute the `integrate` verb: re-attempt integration for one verified lane, NO agent turn.
 
-    Lifts the common shell from both host runners (baskrx `9oj6t2`). Thin wrapper in each host binds
+    Lifts the common shell from both host runners (58hop-deg64 `11cow-wac11`). Thin wrapper in each host binds
     its host-specific `integrate_lane_branch` callable. The runner import rule forbids runner_shared
     importing either driver, so the driver callable is injected.
 
@@ -16744,7 +16744,7 @@ are what become citable, because they are filed as backlog items.
 def add_audit_parser(sub: Any, *, command: str = "aw oc run") -> Any:
     """Declare the `audit` subcommand on ``sub``. ONE declaration, both drivers.
 
-    reverify-01 (`mp289j`) E-05 / DECISION D5. Declared HERE, on the runner's own parser, for the two
+    reverify-01 (`35zuz-baj30`) E-05 / DECISION D5. Declared HERE, on the runner's own parser, for the two
     reasons `add_stop_parser` and `add_integrate_parser` record: `aw oc run` / `aw agy run` forward
     `argparse.REMAINDER` verbatim to the runner's `main`, so declaring it at the `aw` layer would drift
     and would bypass the implicit-start shim, which lives in `main()` rather than `build_parser()`.
@@ -16763,7 +16763,7 @@ def add_audit_parser(sub: Any, *, command: str = "aw oc run") -> Any:
     agent turn. An agent turn against a plan is what the HOST RUNNER noun owns, which is why `stop` and
     `integrate` live here too.
 
-    DECLARED AND IMPLEMENTED ON BOTH HOSTS (`reverify-02`, `mgp655`). The declaration and
+    DECLARED AND IMPLEMENTED ON BOTH HOSTS (`reverify-02`, `52hoh-kes43`). The declaration and
     host-neutral audit orchestration (`handle_audit_command`) live once in `runner_shared`, and
     both `oc_runipd` and `agy_runipd` bind their host labels, launch options, and session launcher
     onto that shared helper so the two hosts keep identical CLI flags and lifecycle semantics.
@@ -16776,8 +16776,8 @@ def add_audit_parser(sub: Any, *, command: str = "aw oc run") -> Any:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         help=AUDIT_VERB_HELP,
         description=AUDIT_VERB_DESCRIPTION,
-        epilog="EXAMPLES:\n  {0} audit nna8yz\n  {0} audit nna8yz --base HEAD~50\n  "
-        "{0} audit nna8yz --no-isolate-worktree\n".format(command),
+        epilog="EXAMPLES:\n  {0} audit 43qeb-fip42\n  {0} audit 43qeb-fip42 --base HEAD~50\n  "
+        "{0} audit 43qeb-fip42 --no-isolate-worktree\n".format(command),
     )
     audit.add_argument("id6", help="The 6-character id of the executed plan to audit")
     audit.add_argument("--repo", default=".", help="Target Git repository root")
@@ -16835,7 +16835,7 @@ def plan_audit_target(
 ) -> "AuditTarget":
     """Resolve ``id6`` to an EXECUTED plan and decide what diff basis the audit can offer.
 
-    reverify-01 (`mp289j`) E-02 / DECISION D2. TWO questions, deliberately answered together because
+    reverify-01 (`35zuz-baj30`) E-02 / DECISION D2. TWO questions, deliberately answered together because
     the second is meaningless without the first.
 
     THE PLAN MUST BE TERMINAL-EXECUTED, and that is checked as a DIRECTORY question via
@@ -16854,7 +16854,7 @@ def plan_audit_target(
       * ``none``      - no baseline at all, which is the COMMON case and is NOT an error.
 
     ``none`` IS A FIRST-CLASS ANSWER, not a degraded one, and that is the design decision this
-    function encodes. Backlog `7u9kbm`'s original framing assumed a stored-baseline diff, and the
+    function encodes. Backlog `42biy-nip61`'s original framing assumed a stored-baseline diff, and the
     maintainer withdrew that premise explicitly (OQ-01, 2026-09-10): "I can ask an agent today
     'another agent claims to have fully completed abc123. Please verify all of its claims and the
     completeness of execution'. It needs exactly no work to compare against." So the audit always has
@@ -16972,8 +16972,8 @@ def handle_audit_command(
 ) -> int:
     """Execute the `audit` verb: ONE fresh-session independent opinion on an already-executed plan.
 
-    Shared orchestration for both host drivers (`reverify-02`, `mgp655`; originally `reverify-01`
-    `mp289j` E-05). Each host driver injects its own :class:`HostLabels`, resolved launch
+    Shared orchestration for both host drivers (`reverify-02`, `52hoh-kes43`; originally `reverify-01`
+    `35zuz-baj30` E-05). Each host driver injects its own :class:`HostLabels`, resolved launch
     ``options``, and normalized ``launch_audit_turn`` callback so this module never imports a host
     driver.
 
@@ -17478,23 +17478,23 @@ def _read_order(text: str) -> int | None:
 
 
 # ==================================================================================================
-# rununify 06 (`sy7uwh`): THE ONE PLAN RECORD AND ITS ONE READER.
+# rununify 06 (`27map-vos14`): THE ONE PLAN RECORD AND ITS ONE READER.
 #
 # WHAT THIS SECTION ENDS. Until now the two runners built DIFFERENT `PlanRecord` NamedTuples - oc's
 # carried a `kind` field agy's lacked - which forced `parse_plan_file` and `build_dynamic_manifest` to
 # stay forked and forced agy to RE-READ `- Kind:` from disk (through a private `_plan_kind` helper) for
-# information oc already had in hand. `818uru` pinned that split deliberately and wrote a test
+# information oc already had in hand. `46fix-faq80` pinned that split deliberately and wrote a test
 # forbidding unification, saying in the test itself that unifying "is a class (c) reconciliation for a
 # later child". THIS IS THAT CHILD, authorized by the maintainer's 2026-09-14 unify-toward-oc ruling.
 #
 # WHY THE PREMISE DISSOLVED, which is what makes the override legitimate rather than a reversal for its
-# own sake. When `818uru` pinned the split, agy had NO use for `kind`. It now imports the shared
+# own sake. When `46fix-faq80` pinned the split, agy had NO use for `kind`. It now imports the shared
 # `action_for`, which READS `kind` to detect an orchestrator, so the split had stopped buying anything
 # and cost a redundant disk read per plan. Measured at execution: oc's field set is a STRICT SUPERSET
 # of agy's differing in exactly `kind`, and the two `parse_plan_file` bodies differed in exactly the
 # two lines that read and pass it. So the merge loses nothing.
 #
-# THE FAILURE MODE HERE IS SILENT AND TYPE-SHAPED, and `818uru`'s own test says so: a shared
+# THE FAILURE MODE HERE IS SILENT AND TYPE-SHAPED, and `46fix-faq80`'s own test says so: a shared
 # constructor that DROPPED `kind` "would silently disable orchestrator detection" rather than crash.
 # That is why the guard for this section (`tests/test_rununify_record.py`, deleted in `19313eed`; live
 # guard: `tests/test_orchestrator_kind_derivation.py`) asserted the orchestrator DERIVATION end to end on
@@ -17504,7 +17504,7 @@ def _read_order(text: str) -> int | None:
 # phase deliberately reverses:
 # `tests/test_runner_shared.py::DiscoverPlansRecordTypeTests` and the single assertion at
 # `tests/test_orchestrator_retirement.py`'s `test_the_agy_queue_entry_carries_kind`. Each now guards
-# the UNIFIED shape and cites `sy7uwh` as the authorizing plan.
+# the UNIFIED shape and cites `27map-vos14` as the authorizing plan.
 #
 # THE THIRD `PlanRecord` IN THE PACKAGE IS UNRELATED AND MUST STAY THAT WAY. `agent_workflows/plans.py`
 # defines its own `PlanRecord` (`path`/`area`/`disposition`/`status`/`set_id`/`order`), a different
@@ -17528,10 +17528,10 @@ def _read_item_dependencies(
     """Read the plan's canonical `- Item-Dependencies:` statement as CANONICAL TYPED edge tokens.
 
     Returns ``(edges, error)`` where ``edges`` is the list of canonical edge strings (e.g.
-    ``["executed:af7i6p", "exists:spec:d4e5f6", "state:backlog:done:g7h8j9"]``) and ``error`` is the
+    ``["executed:22dup-cut82", "exists:spec:d4e5f6", "state:backlog:done:g7h8j9"]``) and ``error`` is the
     shared parser's message for a malformed statement (else None). `none`, `unresolved`, an empty
     value, and an absent field all yield ``([], None)``; the MISSING-vs-`none` distinction is NOT the
-    runner's to judge (see `preflight_dependency_findings` and 8guhs0 OQ-02).
+    runner's to judge (see `preflight_dependency_findings` and 65buj-xek44 OQ-02).
 
     THE QUALIFIER IS PRESERVED, NOT STRIPPED. The deleted `_read_deps` kept only bare id6 tokens,
     which would have silently degraded `exists:spec:<id6>` into an untyped id6 with different
@@ -17565,9 +17565,9 @@ def _read_item_dependencies(
 def _read_from_backlog(
     text: str, *, _meta_fields: Mapping[str, str] | None = None
 ) -> str | None:
-    """The plan's `- From-Backlog:` id6, or None when the field is absent/empty/malformed (okp2o4).
+    """The plan's `- From-Backlog:` id6, or None when the field is absent/empty/malformed (88raj-fiy50).
 
-    THE FIELD NAME IS THE SCHEMA'S, NOT A LOCAL REGEX (zhr6mc E-01). `ipd_schema.META_FROM_BACKLOG`
+    THE FIELD NAME IS THE SCHEMA'S, NOT A LOCAL REGEX (12mer-tig48 E-01). `ipd_schema.META_FROM_BACKLOG`
     is the single authority the checkers already use, so the runner and `aw check` cannot come to
     disagree about what the field is called. The metadata block is read by `ipd_lint.parse_meta_fields`,
     the same structural fence-aware reader the lint and lifecycle surfaces use -- identical in form
@@ -17593,7 +17593,7 @@ def _read_from_backlog(
 
 
 class PlanRecord(NamedTuple):
-    """ONE plan record for BOTH hosts (rununify 06, `sy7uwh`).
+    """ONE plan record for BOTH hosts (rununify 06, `27map-vos14`).
 
     THE FIELD SET IS oc's, because it was measured to be a strict SUPERSET of agy's differing in
     exactly `kind`, so the merge loses nothing and the Set's standing "oc is preferred" ruling
@@ -17602,7 +17602,7 @@ class PlanRecord(NamedTuple):
 
     DO NOT DROP `kind` to "simplify" this. It is what `action_for` reads to detect an orchestrator,
     and losing it disables orchestrator detection SILENTLY and type-shapedly rather than crashing -
-    the failure mode `818uru`'s pinned test warned about and the reason
+    the failure mode `46fix-faq80`'s pinned test warned about and the reason
     `tests/test_rununify_record.py` (deleted in `19313eed`; live guard:
     `tests/test_orchestrator_kind_derivation.py`) asserted the derivation end to end.
     """
@@ -17618,11 +17618,11 @@ class PlanRecord(NamedTuple):
     # rule (`dependency_status`). `dependency_error` carries the shared parser's message when the
     # statement is malformed, so preflight can fail closed instead of silently seeing no edges.
     dependencies: list[str]
-    # orchretire-03 (`pgq326`) / rununify 06 (`sy7uwh`): the plan's `- Kind:`. Present for BOTH hosts
+    # orchretire-03 (`74son-qip74`) / rununify 06 (`27map-vos14`): the plan's `- Kind:`. Present for BOTH hosts
     # now; agy used to lack it and re-read the file per plan to compensate.
     kind: str | None = None
     dependency_error: str | None = None
-    # bkclose (zhr6mc) E-01: the plan's `- From-Backlog:` id6, or None when the field is absent.
+    # bkclose (12mer-tig48) E-01: the plan's `- From-Backlog:` id6, or None when the field is absent.
     # Without this the runner could not know a backlog item was involved at all, so no automation
     # could ever advance a `graduated` item to `done`. Read via `ipd_schema.META_FROM_BACKLOG`, never
     # a local regex, so the runner and the checkers cannot disagree about the field name.
@@ -18150,7 +18150,7 @@ def plan_kind_from_file(path: Path) -> str | None:
     """The plan's `- Kind:` / log `plan_role` value, read via companion log state with text fallback.
 
     Returns None when the file is unreadable, which makes `action_for` fall back to
-    `determine_action` -- the pre-`pgq326` behavior, and the safe direction (a plan is agent-handled,
+    `determine_action` -- the pre-`74son-qip74` behavior, and the safe direction (a plan is agent-handled,
     never silently retired).
     """
     from agent_workflows import artifact_core as _core
@@ -18185,7 +18185,7 @@ def resolve_manifest_kind(
 
     The ONE manifest-then-file resolution both hosts now use at their queue-build site, so a legacy
     hand-written manifest cannot make one host retire an approved orchestrator while the other spends
-    an agent turn on it (`sy7uwh` OQ-03; see :func:`plan_kind_from_file`).
+    an agent turn on it (`27map-vos14` OQ-03; see :func:`plan_kind_from_file`).
 
     `None` from the entry means "the manifest does not say", NOT "the plan has no kind": a generated
     manifest always carries the key (`build_dynamic_manifest` writes `rec.kind`), so an absent key
@@ -18203,7 +18203,7 @@ def build_dynamic_manifest(
 ) -> dict[str, Any]:
     """Compile discovered plans into a manifest dictionary.
 
-    ONE implementation for both hosts (rununify 06, `sy7uwh`). The two versions differed in exactly
+    ONE implementation for both hosts (rununify 06, `27map-vos14`). The two versions differed in exactly
     one expression - `'kind': rec.kind` versus `'kind': _plan_kind(rec.path)` - so unifying the
     record collapsed this symbol for free, and the surviving form is oc's, which was already the one
     in production on that host.
@@ -18217,11 +18217,11 @@ def build_dynamic_manifest(
             "status": rec.status,
             "order": rec.order,
             "dependencies": rec.dependencies,
-            # orchretire-03 (`pgq326`) E-04: `kind` carried through the manifest so the SHARED
+            # orchretire-03 (`74son-qip74`) E-04: `kind` carried through the manifest so the SHARED
             # `action_for` can see it. Without this key every plan derived `execute` and an approved
             # orchestrator was AGENT-EXECUTED.
             "kind": rec.kind,
-            # bkclose (zhr6mc) E-01: carried through the manifest so the frozen queue entry can hold
+            # bkclose (12mer-tig48) E-01: carried through the manifest so the frozen queue entry can hold
             # it. Additive; a hand-written manifest lacking the key simply links no item.
             "from_backlog": rec.from_backlog,
         }
@@ -18238,7 +18238,7 @@ def build_dynamic_manifest(
 
 
 def populate_manifest_specs(manifest: dict[str, Any], repo: Path) -> dict[str, Any]:
-    """Populate manifest['specs'] lazily from ``artifact_meta.query(type="spec")`` (artdispatch 8l8dgb E-03)."""
+    """Populate manifest['specs'] lazily from ``artifact_meta.query(type="spec")`` (artdispatch 45fob-suf16 E-03)."""
     if "specs" in manifest:
         return manifest["specs"]
     specs_dict: dict[str, Any] = {}
@@ -18303,7 +18303,7 @@ def _logical_record_file_rel(
 
 
 def populate_manifest_backlog(manifest: dict[str, Any], repo: Path) -> dict[str, Any]:
-    """Populate manifest['backlog'] lazily from ``artifact_meta.query(type="backlog")`` (artdispatch 8l8dgb E-03)."""
+    """Populate manifest['backlog'] lazily from ``artifact_meta.query(type="backlog")`` (artdispatch 45fob-suf16 E-03)."""
     if "backlog" in manifest:
         return manifest["backlog"]
     backlog_dict: dict[str, Any] = {}
@@ -18377,7 +18377,7 @@ def populate_manifest_backlog(manifest: dict[str, Any], repo: Path) -> dict[str,
 def lookup_manifest_artifact(
     manifest: dict[str, Any], repo: Path, id6: str
 ) -> tuple[str, dict[str, Any]]:
-    """Look up an artifact across plans, specs, and backlog maps, populating lazily if needed (artdispatch 8l8dgb E-03)."""
+    """Look up an artifact across plans, specs, and backlog maps, populating lazily if needed (artdispatch 45fob-suf16 E-03)."""
     if "plans" in manifest and id6 in manifest["plans"]:
         return "ipd", manifest["plans"][id6]
     if "specs" in manifest and id6 in manifest["specs"]:
@@ -18445,15 +18445,15 @@ def discover_plans(
 
 
 # ==================================================================================================
-# revsweep-04 (`5slbpi`) E-05: CROSS-TYPE needs-review DISCOVERY (spec `6m4kow` R-15).
+# revsweep-04 (`27xuw-yag50`) E-05: CROSS-TYPE needs-review DISCOVERY (spec `52put-kuc22` R-15).
 #
-# WHAT WAS MISSING, precisely. `6ypimw` made the needs-review PREDICATE type-aware and said so at its
+# WHAT WAS MISSING, precisely. `51hac-gij23` made the needs-review PREDICATE type-aware and said so at its
 # own definition: "TYPE-AWARE BY SIGNATURE AND IPD-ONLY BY REACH ... NOTHING IN THE PACKAGE CAN
 # CURRENTLY HAND IT ONE - `runner_shared.discover_plans` walks only the two plans trees ... That gap
-# is real and is owned by `5slbpi`". This section closes exactly that gap and nothing wider: it
+# is real and is owned by `27xuw-yag50`". This section closes exactly that gap and nothing wider: it
 # supplies the SPECS ENUMERATION the predicate was shaped to consume. It does NOT touch the
-# predicate's logic (that is `6ypimw`'s) and it does NOT register `--type` on either runner (that is
-# `uyeko5`, which has not landed; verified: `grep '"--type"'` finds no registration in either driver).
+# predicate's logic (that is `51hac-gij23`'s) and it does NOT register `--type` on either runner (that is
+# `59reh-rip26`, which has not landed; verified: `grep '"--type"'` finds no registration in either driver).
 #
 # SO BE HONEST ABOUT REACH. After this change a CALLER passing `spec_type="spec"` resolves real specs.
 # An OPERATOR typing `--type spec` still cannot, because the flag does not exist yet. Reporting the
@@ -18464,7 +18464,7 @@ def discover_plans(
 # .review_dirs` deliberately routes through the record-path authority rather than hardcoding a second
 # reviews path. A second "where do specs live" mechanism is the drift GUIDING_PRINCIPLES P8 forbids.
 #
-# WHY NOT `aw find specs --status` (`5slbpi` DECISION D4). Because it is BROKEN and silently so:
+# WHY NOT `aw find specs --status` (`27xuw-yag50` DECISION D4). Because it is BROKEN and silently so:
 # `cli._find_type_records`'s "All other types" branch never consults
 # `explicit_flags.status`, unlike the `plans` and `research` branches which both call a `query(...)`
 # helper. Re-verified at implementation: `aw find specs --status draft`, `--status to-review`, and
@@ -18482,7 +18482,7 @@ class SpecRecord(NamedTuple):
     (`run_selection_policy._SPEC_ACTIONS`) keys on STATUS alone, so this record carries status and
     identity and stops there rather than inventing spec analogues of plan fields.
 
-    CORRECTED BY rununify 06 (`sy7uwh`). This docstring used to add that the runner records were
+    CORRECTED BY rununify 06 (`27map-vos14`). This docstring used to add that the runner records were
     "per-runner NamedTuples" and that `discover_plans` injects `parse_plan_file` "precisely because
     the two runners' records disagree". Both halves are now FALSE: there is ONE `PlanRecord` above
     and ONE `parse_plan_file`, and the surviving injection parameter is vestigial (see the module
@@ -18566,7 +18566,7 @@ def sweep_review_candidates_for_type(
 ) -> list[str]:
     """The needs-review sweep for ONE artifact type. The type-scoped entry point (spec 2.4a).
 
-    TYPE SCOPING IS NORMATIVE AND FIXED BY SPEC `25kzda` 2.4a PROPERTY 1: with no `--type`, `reviews`
+    TYPE SCOPING IS NORMATIVE AND FIXED BY SPEC `76hik-sih74` 2.4a PROPERTY 1: with no `--type`, `reviews`
     selects IPDs ONLY, and a type added later never joins the sweep implicitly. So this function
     requires ``spec_type`` EXPLICITLY and has no default: a defaulted parameter is precisely how a
     later caller would silently widen the default sweep. `sweep_review_candidates` remains the
@@ -18576,7 +18576,7 @@ def sweep_review_candidates_for_type(
     :func:`sweep_review_candidates` verbatim (same manifest walk, same Set ordering, same memoized
     decision), so this function adds no second copy of the IPD path. For `spec` it enumerates through
     :func:`discover_specs` and asks the SAME `run_selection_policy.needs_review`, so the sweep and
-    the dispatch table agree BY CONSTRUCTION (spec `6m4kow` R-16) for specs exactly as they now do
+    the dispatch table agree BY CONSTRUCTION (spec `52put-kuc22` R-16) for specs exactly as they now do
     for plans.
 
     ``manifest`` is required for `ipd` (that path is manifest-driven) and IGNORED for `spec` (specs
@@ -18601,9 +18601,9 @@ def sweep_review_candidates_for_type(
     for id6, rec in sorted(discover_specs(repo).items(), key=lambda kv: kv[1].file):
         # No completeness input is supplied for a spec `draft`, so an undetermined draft is NOT swept
         # (`needs_review`'s documented fail-safe: `bool(None)` is False). The deterministic SPEC
-        # completeness parser that spec `25kzda` 3.3 names does not exist yet; inventing a second
+        # completeness parser that spec `76hik-sih74` 3.3 names does not exist yet; inventing a second
         # heuristic here would make the sweep and that future parser disagree about the same draft,
-        # which is the exact defect `6ypimw` was written to remove. A spec at `to-review` - the case
+        # which is the exact defect `51hac-gij23` was written to remove. A spec at `to-review` - the case
         # this plan exists to serve - needs no completeness answer.
         if _policy.needs_review("spec", rec.status, file_path=rec.file):
             out.append(id6)
@@ -18619,9 +18619,9 @@ def sweep_review_candidates_for_types(
     """The needs-review sweep for the operator's TYPE SET: the UNION, in canonical type order.
 
     The plural sibling of :func:`sweep_review_candidates_for_type`, and the function both hosts'
-    `expand_selectors` call (specsweep-01 `ui8b9b` E-02). It adds NO membership logic of its own: it
+    `expand_selectors` call (specsweep-01 `88yeq-jaq70` E-02). It adds NO membership logic of its own: it
     resolves the type set with :func:`resolve_run_types` and asks the singular function once per type,
-    so the sweep and the Section 3 dispatch table still agree BY CONSTRUCTION (spec `6m4kow` R-16).
+    so the sweep and the Section 3 dispatch table still agree BY CONSTRUCTION (spec `52put-kuc22` R-16).
 
     ``types=None`` is the normative IPD-only default (spec 2.4a property 1), for which this returns
     the singular function's `ipd` answer unchanged - which is `sweep_review_candidates` verbatim. That
@@ -18646,13 +18646,13 @@ def sweep_review_candidates_for_types(
 
 
 # ==================================================================================================
-# specsweep-01 (`ui8b9b`): `--type`'s VOCABULARY, ITS DEFAULT, AND THE TWO REFUSALS
-# (spec `25kzda` 2.1/2.3/2.4a; spec `6m4kow` R-15's operator surface)
+# specsweep-01 (`88yeq-jaq70`): `--type`'s VOCABULARY, ITS DEFAULT, AND THE TWO REFUSALS
+# (spec `76hik-sih74` 2.1/2.3/2.4a; spec `52put-kuc22` R-15's operator surface)
 # ==================================================================================================
 #
 # WHY THIS SECTION EXISTS AT ALL. `sweep_review_candidates_for_type` above has shipped since
-# `6ypimw` and answers correctly for a spec, but NOTHING COULD HAND IT A TYPE: `grep '"--type"'`
-# returned zero in both hosts, so spec `6m4kow` R-15 was satisfied at the function boundary and by
+# `51hac-gij23` and answers correctly for a spec, but NOTHING COULD HAND IT A TYPE: `grep '"--type"'`
+# returned zero in both hosts, so spec `52put-kuc22` R-15 was satisfied at the function boundary and by
 # nothing an operator could type. The gap was deliberate and documented, and this section closes it.
 #
 # THE DEFAULT IS THE LOAD-BEARING PART, NOT THE FLAG. Spec 2.4a property 1 fixes it: with no
@@ -18734,8 +18734,8 @@ def resolve_run_types(values: Any) -> tuple[str, ...]:
 def refuse_unsweepable_run_types(types: Any, selectors: Any = None) -> None:
     """REFUSE a type the review sweep cannot enumerate, before any state is written.
 
-    Narrowed (artdispatch 8l8dgb E-05) to fire only for a review selector: backlog has no review
-    action in spec 25kzda 3.4, so `reviews --type backlog` stays a refusal, while `all --type backlog`
+    Narrowed (artdispatch 45fob-suf16 E-05) to fire only for a review selector: backlog has no review
+    action in spec 76hik-sih74 3.4, so `reviews --type backlog` stays a refusal, while `all --type backlog`
     is admitted.
     """
     if selectors is not None and not is_review_selector(selectors):
@@ -18746,9 +18746,9 @@ def refuse_unsweepable_run_types(types: Any, selectors: Any = None) -> None:
         return
     raise RunFlagRefusal(
         f"--type {', '.join(unsupported)}: the needs-review sweep can enumerate only "
-        f"{', '.join(sorted(RUN_TYPE_SWEEPABLE))} today. The other types spec 25kzda 2.2 declares "
+        f"{', '.join(sorted(RUN_TYPE_SWEEPABLE))} today. The other types spec 76hik-sih74 2.2 declares "
         "have no discovery tree wired to this sweep, so accepting one would report a successful "
-        "EMPTY selection rather than telling you it swept nothing. Spec z7nbn1 (universal artifact "
+        "EMPTY selection rather than telling you it swept nothing. Spec 52zoy-zeg35 (universal artifact "
         "dispatch) owns the remainder. No work started"
     )
 
@@ -18757,7 +18757,7 @@ class TypedSelection(NamedTuple):
     """A resolved selection split by what each consumer may legitimately be handed.
 
     THE SPLIT IS THE POINT, and it exists because the consumers downstream of selection are NOT
-    interchangeable once a selection can hold more than one type (specsweep-01 `ui8b9b` DECISION D5):
+    interchangeable once a selection can hold more than one type (specsweep-01 `88yeq-jaq70` DECISION D5):
 
       * ``plan_paths`` - PLAN files only. What the dependency preflight gets, because that preflight
         hands each path's TEXT to `check_engine.evaluate_ipd_dependencies`, which can only produce
@@ -18785,7 +18785,7 @@ def resolve_selected_artifact_paths(
 ) -> TypedSelection:
     """Resolve selected ids to files, keeping PLAN paths distinguishable from the rest.
 
-    Gated on the typed entry's OWN type rather than on the --type set (artdispatch 8l8dgb E-05),
+    Gated on the typed entry's OWN type rather than on the --type set (artdispatch 45fob-suf16 E-05),
     so a spec or backlog item named without --type resolves to its real path and is visible to
     the mixed-type gate.
     """
@@ -18853,7 +18853,7 @@ QUEUEABLE_TYPES: frozenset[str] = frozenset({"ipd", "spec", "backlog"})
 
 
 def refuse_unrunnable_selected_types(types: Any, selection: TypedSelection) -> None:
-    """REFUSE a selection holding an artifact with no queue representation (artdispatch 8l8dgb E-05).
+    """REFUSE a selection holding an artifact with no queue representation (artdispatch 45fob-suf16 E-05).
 
     Narrowed to refuse only types that have no queue representation: prompt, research, release, walkthrough.
     """
@@ -18866,8 +18866,8 @@ def refuse_unrunnable_selected_types(types: Any, selection: TypedSelection) -> N
         f"--type {', '.join(unrunnable)}: this selection was RESOLVED but cannot be RUN. Selected: "
         f"{named}. A run queue entry is plan-shaped (the manifest is compiled from the plans trees, "
         "and the queue builder resolves each entry as an IPD), so queueing a non-plan artifact would "
-        "hand it to code that assumes a plan. Type-scoped SELECTION ships (spec 6m4kow R-15); "
-        "per-type DISPATCH is owned by spec z7nbn1 (universal artifact dispatch) and is not built. "
+        "hand it to code that assumes a plan. Type-scoped SELECTION ships (spec 52put-kuc22 R-15); "
+        "per-type DISPATCH is owned by spec 52zoy-zeg35 (universal artifact dispatch) and is not built. "
         "The selection above is what `--type` resolved, so you can act on it directly. No work "
         "started, and nothing durable was created"
     )
@@ -18877,7 +18877,7 @@ RUN_TYPE_ALLOWED_OUTSIDE_REVIEW: frozenset[str] = frozenset({"ipd", "spec", "bac
 
 
 def refuse_type_scoping_outside_the_review_sweep(types: Any, selectors: Any) -> None:
-    """REFUSE `--type` on a selector that does not honor it yet (artdispatch 8l8dgb E-05).
+    """REFUSE `--type` on a selector that does not honor it yet (artdispatch 45fob-suf16 E-05).
 
     Admits --type spec and --type backlog on `all` and on named selectors. Still refuses
     prompt, research, release, walkthrough.
@@ -18894,8 +18894,8 @@ def refuse_type_scoping_outside_the_review_sweep(types: Any, selectors: Any) -> 
         f"--type {', '.join(unsupported)} is not honored by this selector. Only the needs-review "
         "sweep (`reviews`/`review`/`to-review`) is type-scoped today; `all` and a named selector "
         "resolve against the run manifest, which is compiled from the plans trees only, so a type "
-        "here would be silently ignored rather than applied. Spec 25kzda 2.3's type scoping for "
-        "those selectors is owned by spec z7nbn1 (universal artifact dispatch). To sweep another "
+        "here would be silently ignored rather than applied. Spec 76hik-sih74 2.3's type scoping for "
+        "those selectors is owned by spec 52zoy-zeg35 (universal artifact dispatch). To sweep another "
         "type's review queue, run: aw <host> run reviews --type "
         f"{unsupported[0]}. No work started"
     )
@@ -18988,7 +18988,7 @@ def plan_bucket(path: Path) -> str | None:
     """Which lifecycle DIRECTORY is this plan path in? Returns the segment name, or None.
 
     A BUCKET IS A DIRECTORY; READINESS IS A FIELD. That distinction is the whole contract of this
-    function and getting it wrong has already cost one defect (depreview 03ie04). In this layout a
+    function and getting it wrong has already cost one defect (depreview 79boq-raf31). In this layout a
     plan STAYS in `pending/` for its entire non-terminal life, moving through `- Status: draft` ->
     `to-review` -> `reviewed` -> `approved`, and only a TERMINAL state moves the file. So a caller
     that wants to know "is this plan reviewed/approved yet" CANNOT learn it here: it must read the
@@ -19026,11 +19026,11 @@ def plan_bucket(path: Path) -> str | None:
     return None
 
 
-# --- dirtygates-03 (`9iq461`): the two facts a LANE-SIDE backlog close needs ---------------------
+# --- dirtygates-03 (`79yuh-rod24`): the two facts a LANE-SIDE backlog close needs ---------------------
 #
 # WHY THESE LIVE HERE AND NOT IN `oc_runipd`. Both hosts perform the lane-side close, so a symbol
 # defined in `oc_runipd` and imported by `agy_runipd` would deepen exactly the coupling backlog
-# `cnwy8g` tracks and that `test_the_oc_to_agy_import_count_did_not_increase` measures. That guard
+# `34saw-rug18` tracks and that `test_the_oc_to_agy_import_count_did_not_increase` measures. That guard
 # states the rule plainly ("both hosts must reach it through runner_shared"), so these are defined in
 # the shared module from the start rather than re-baselined later. They need nothing host-specific
 # except `run_checked`, which is already injected here for the same reason.
@@ -19043,7 +19043,7 @@ def lane_executed_carrier_override(
 ) -> dict[str, str]:
     """Map this item's own plan from the path MAIN shows it at to the path THE LANE shows it at.
 
-    dirtygates-03 (`9iq461`) E-03. Returns `{}` for a non-isolated turn, for a turn whose plan cannot
+    dirtygates-03 (`79yuh-rod24`) E-03. Returns `{}` for a non-isolated turn, for a turn whose plan cannot
     be resolved in either tree, or whenever the two views AGREE (nothing to override then, so the
     ordinary main-side read already answers correctly).
 
@@ -19118,7 +19118,7 @@ def collect_lane_earned_paths(
 ) -> list[str]:
     """The repo-relative paths a LANE BRANCH produced: `git diff --name-only <base>..<branch>`.
 
-    dirtygates-03 (`9iq461`) E-03, and the fix for a hazard that plan's F-7 named but mis-diagnosed.
+    dirtygates-03 (`79yuh-rod24`) E-03, and the fix for a hazard that plan's F-7 named but mis-diagnosed.
 
     F-7 SAID the earned-paths diff would fail or return nothing in main because the lane's commits
     live on the lane branch. MEASURED IN A SCRATCH REPO, BOTH HALVES OF THAT ARE WRONG AND ONE REAL
@@ -19182,13 +19182,13 @@ def match_spec_selector(
 ) -> SpecSelectorMatch | None:
     """Return the SPEC a selector token names, or None. THE TYPED BRANCH, SHARED BY BOTH HOSTS.
 
-    WHY THIS EXISTS, AND IT IS A CORRECTNESS FIX RATHER THAN A FEATURE (graduate `iuxtjy` E-02, F-13).
+    WHY THIS EXISTS, AND IT IS A CORRECTNESS FIX RATHER THAN A FEATURE (graduate `26jis-der60` E-02, F-13).
     `expand_selectors`' last resort is a FILENAME SUBSTRING match over plan filenames, and the naming
     convention slugs an adopting plan `...-adopt-spec-<id6>` or similar, so a SPEC's own id6 already
     matches a PLAN's filename. Measured in this repository at execution time, FIVE discoverable spec
-    id6s resolve through that fallback today: `25kzda` -> `['wenmg4', '7p3tt8']` (an ambiguity error),
-    `77tr3o` -> `['84j8d7']`, `7ckptx` -> `['h0zljh', '4fodkt']` (ambiguous), `c4gd2h` -> `['zpbx7o']`,
-    and `uonrjg` -> `['n4xq3l']`. So naming a spec silently selects a PLAN ABOUT that spec, which is a
+    id6s resolve through that fallback today: `76hik-sih74` -> `['54tub-yas34', '98pix-dor86']` (an ambiguity error),
+    `95mon-hep29` -> `['37sah-piw87']`, `50wuq-buw14` -> `['10rub-kiy41', '21ren-wif52']` (ambiguous), `62zek-fof27` -> `['97gob-hif73']`,
+    and `40guz-bip54` -> `['92viv-kuy19']`. So naming a spec silently selects a PLAN ABOUT that spec, which is a
     different artifact, and the two single-match cases do it with no diagnostic at all.
 
     IT MUST BE CONSULTED AFTER THE EXACT-PLAN AND SET BRANCHES AND BEFORE THE SUBSTRING FALLBACK, and
@@ -19206,7 +19206,7 @@ def match_spec_selector(
     IT REPORTS, IT DOES NOT ENQUEUE, and the distinction is this function's honest limit. A run QUEUE
     ENTRY is plan-shaped - `build_dynamic_manifest` compiles `discover_plans` alone and
     `lookup_manifest_artifact` gates manifest access - so returning a spec id6 into the expanded
-    selection would be refused rather than run it. Per-type DISPATCH is owned by spec `z7nbn1`
+    selection would be refused rather than run it. Per-type DISPATCH is owned by spec `52zoy-zeg35`
     (universal artifact dispatch) 4.1/4.3, which names this exact plans-only queue as "the single
     structural blocker" and `ACTION_PLAN` as having no consumer. So the caller's obligation is to
     REFUSE with a message naming the spec, which is what :func:`describe_spec_selector_refusal`
@@ -19257,12 +19257,12 @@ def expand_selectors(
 ) -> list[str]:
     """Resolve selector tokens (id6, setid, file paths, or 'all') against the manifest and repo.
 
-    `types` (specsweep-01 `ui8b9b` E-02) is the operator's `--type` set, honored by the REVIEW sweep
+    `types` (specsweep-01 `88yeq-jaq70` E-02) is the operator's `--type` set, honored by the REVIEW sweep
     only. It is KEYWORD-OPTIONAL and defaults to `None`, which `resolve_run_types` reads as the
     normative IPD-only default, so every existing call site (including the shipped tests that call
     this with three positional arguments) keeps its exact behavior.
 
-    ONE DEFINITION SINCE 2026-09-23 (`hostdedup` residue, the part `1f7xno` left behind). The two host
+    ONE DEFINITION SINCE 2026-09-23 (`hostdedup` residue, the part `14kiy-fip96` left behind). The two host
     copies were 97 `ast.unparse` code lines each at similarity 0.958 and differed in exactly TWO
     things: the `HostLabels` passed to `describe_spec_selector_refusal`, which is now the keyword-only
     `labels` parameter, and the name of an UNUSED loop variable (`setid` versus `_setid`; the
@@ -19315,22 +19315,22 @@ def expand_selectors(
         "review",
         "to-review",
     ):
-        # revsweep-02 (`6ypimw`) E-02: THE SHARED membership test, replacing a `_needs_review` closure
+        # revsweep-02 (`51hac-gij23`) E-02: THE SHARED membership test, replacing a `_needs_review` closure
         # that was a VERBATIM duplicate of agy's and that tested `status == "to-review"` while
-        # `determine_action` (below) routed `to-review` AND `draft` to `review`. Spec 25kzda 2.4a
+        # `determine_action` (below) routed `to-review` AND `draft` to `review`. Spec 76hik-sih74 2.4a
         # property 2 requires membership to BE the Section 3 dispatch table, implemented ONCE, "so an
         # item the table routes to review and an item the sweep selects are the same set BY
         # CONSTRUCTION". The shared function derives the answer from `run_selection_policy`'s action
         # table and reads plan text only for `draft` candidates, failing safe to NOT-swept.
         #
-        # specsweep-01 (`ui8b9b`) E-02: ROUTED THROUGH THE TYPE-SCOPED ENTRY POINT, which for `ipd`
+        # specsweep-01 (`88yeq-jaq70`) E-02: ROUTED THROUGH THE TYPE-SCOPED ENTRY POINT, which for `ipd`
         # delegates to `sweep_review_candidates` VERBATIM (same manifest walk, same Set ordering, same
         # memoized decision), so a bare invocation's selection is unchanged. The agy twin does the
         # same; membership stays the ONE shared predicate and gains no second copy here.
         expanded = sweep_review_candidates_for_types(repo, types, manifest=manifest)
 
         if not expanded:
-            # revsweep 76gsmv E-04: spec 25kzda 2.4a property 3. The message stays the same string
+            # revsweep 91kat-jer88 E-04: spec 76hik-sih74 2.4a property 3. The message stays the same string
             # it always was, so any log-scraper still matches; only the TYPE changed, which is what
             # lets `main` exit 0 for the status selectors WITHOUT relaxing `DriverError` generally.
             raise EmptyStatusSelection(
@@ -19394,7 +19394,7 @@ def expand_selectors(
 
     expanded = []
     seen = set()
-    # setidsel (`7ap6ku`): every candidate DROPPED as already-finished, so an empty result can say
+    # setidsel (`97tat-rac35`): every candidate DROPPED as already-finished, so an empty result can say
     # WHICH plans it skipped and why instead of claiming no selector was given.
     filtered_out: list[str] = []
 
@@ -19493,7 +19493,7 @@ def expand_selectors(
                 f"Set '{matched_set}' has an empty order (no plans to run)"
             )
 
-        # setidsel (`7ap6ku`): EVERY branch above converges here, which is why the admission test
+        # setidsel (`97tat-rac35`): EVERY branch above converges here, which is why the admission test
         # belongs at this one point rather than repeated per branch. Before this, only the `all`
         # branch filtered, so naming a Set (the ordinary way an operator names work) queued its
         # RETIRED plans with a live `execute` action - measured at 587 terminal plans across 271 Sets.
@@ -19540,7 +19540,7 @@ def expand_selectors(
             seen.add(id6)
 
     if not expanded:
-        # setidsel (`7ap6ku`): DISTINGUISH "you named nothing" from "everything you named is
+        # setidsel (`97tat-rac35`): DISTINGUISH "you named nothing" from "everything you named is
         # finished", because the fix above made the second case COMMON (263 Sets in this repository
         # hold only terminal plans) and the old single message asserted the first, sending an
         # operator to hunt a typo in a selector that resolved perfectly well. Naming the dropped
@@ -19574,7 +19574,7 @@ def describe_spec_selector_refusal(
 
     It deliberately does NOT offer `--action plan` as the route, because that action is registered and
     REFUSED (`ACTION_IMPLEMENTED` excludes it) and pointing at it would send an operator to a second
-    refusal. Spec `z7nbn1` is named instead, since it owns the capability.
+    refusal. Spec `52zoy-zeg35` is named instead, since it owns the capability.
     """
 
     parts = [
@@ -19590,7 +19590,7 @@ def describe_spec_selector_refusal(
             f"ask for would have started. Name that plan explicitly if it is what you meant."
         )
     parts.append(
-        "Per-type dispatch (authoring IPDs from an approved spec) is owned by spec z7nbn1 "
+        "Per-type dispatch (authoring IPDs from an approved spec) is owned by spec 52zoy-zeg35 "
         "(universal artifact dispatch) and is not built, so no run was started. To see what this "
         f"source already graduated to, run: aw graduation {match.id6}. To review it instead, run: "
         f"{labels.review_command} {match.id6}"
@@ -19604,17 +19604,17 @@ def describe_spec_selector_refusal(
 def summarize_graduation_cluster(repo: Path | None, source_id6: str) -> str:
     """ONE LINE naming what ``source_id6`` already graduated to, by CALLING child 01's view.
 
-    THE POINT IS THAT THE GUARD IS REACHED, NOT MERELY AVAILABLE (graduate `iuxtjy` E-04). Child 01
-    (`jxxec8`) shipped the pre-graduation view as `check_engine.graduation_cluster` plus the
-    `aw graduation` verb, and backlog `6h7y2y`'s sequencing instruction is explicit about why order
+    THE POINT IS THAT THE GUARD IS REACHED, NOT MERELY AVAILABLE (graduate `26jis-der60` E-04). Child 01
+    (`99sur-pad41`) shipped the pre-graduation view as `check_engine.graduation_cluster` plus the
+    `aw graduation` verb, and backlog `14dit-zik18`'s sequencing instruction is explicit about why order
     matters: "A working `--action plan` with no duplicate check is a machine for generating redundant
     plans faster than a human can." A view nobody calls helps only whoever remembers to run it, so the
     runner surfaces it at the moment an operator names a graduation source.
 
     IT INFORMS, IT NEVER REFUSES, and that is a requirement rather than a preference. Multiple
     artifacts per source is LEGITIMATE DECOMPOSITION - measured, the largest real cluster is correct
-    and spec `25kzda`'s own graduation text says a run "may produce more than one IPD" - and the
-    already-implemented case is not mechanically answerable at all (backlog `f1sw71`). So this returns
+    and spec `76hik-sih74`'s own graduation text says a run "may produce more than one IPD" - and the
+    already-implemented case is not mechanically answerable at all (backlog `12cat-yud56`). So this returns
     TEXT for a caller to append; it raises nothing, decides nothing, and applies no `count > 1`
     judgement. The caller here happens to be composing a refusal for an unrelated reason (the queue is
     plan-shaped), and this line rides along with it rather than causing it.
@@ -19706,7 +19706,7 @@ def _describe_unresolved_plan_selector_impl(repo: Path | None, sel_str: str) -> 
     r = repo or Path(".")
     # A FILENAME-SUBSTRING hit is not an identification: the runner's own selector never matches a
     # non-plan by substring, so saying "'ufawp' is a backlog item" for a truncated id6 blames the
-    # TYPE when the real problem is the TYPO (the full id6 `ufawpb` would have run). Substring hits
+    # TYPE when the real problem is the TYPO (the full id6 `48yam-hav98` would have run). Substring hits
     # are therefore collected as near matches and reported as a "did you mean" only after every
     # exact (path/id6/stem) cross-type identification has had its chance.
     near: list[tuple[str, str]] = []
@@ -19750,7 +19750,7 @@ def _describe_unresolved_plan_selector_impl(repo: Path | None, sel_str: str) -> 
                     f"'{sel_str}' is a {type_label} ({joined_paths}), not an IPD plan."
                 )
                 if rtype == "specs":
-                    # graduate-02 (`iuxtjy`) E-02: EXPLAIN THE ASYMMETRY RATHER THAN LEAVING IT AS A
+                    # graduate-02 (`26jis-der60`) E-02: EXPLAIN THE ASYMMETRY RATHER THAN LEAVING IT AS A
                     # BARE "not a plan", because a spec reached by STEM or SLUG and carrying no
                     # `- Id:` is the majority case and its silence looks like a bug. `discover_specs`
                     # deliberately SKIPS such a spec (without an id6 it cannot be named by a
@@ -19814,7 +19814,7 @@ def _describe_unresolved_plan_selector_impl(repo: Path | None, sel_str: str) -> 
 
 
 # ==================================================================================================
-# revsweep-02 (`6ypimw`) E-02: THE `reviews` SWEEP'S MEMBERSHIP, ONCE (spec 25kzda 2.4a property 2)
+# revsweep-02 (`51hac-gij23`) E-02: THE `reviews` SWEEP'S MEMBERSHIP, ONCE (spec 76hik-sih74 2.4a property 2)
 # ==================================================================================================
 #
 # WHAT THIS REPLACES. Each host runner's `expand_selectors` carried its OWN `_needs_review` closure,
@@ -19912,7 +19912,7 @@ def manifest_entry_needs_review(
     """Whether ONE manifest plan entry is in the `reviews` sweep. THE single membership test.
 
     ``spec_type`` is threaded through to the pure predicate rather than hardcoded at its call, so
-    widening discovery to specs (`5slbpi`) does not have to reopen this function. It defaults to
+    widening discovery to specs (`27xuw-yag50`) does not have to reopen this function. It defaults to
     `"ipd"` because that is all `discover_plans` can produce today.
     """
 
@@ -19939,7 +19939,7 @@ def manifest_entry_needs_review(
 #: not decided against. It is a legitimate queue member, and `initial_queue_status` preserves the
 #: status verbatim (see `TERMINAL_QUEUE_STATUSES`) so the queue shows it as the executed prerequisite
 #: it is, which `tests/test_runner_item_dependencies.py::InRunExecutedDependencyTests` asserted
-#: (deleted in `19313eed`; no live guard currently asserts this; coverage tracked by backlog `mv18lz`).
+#: (deleted in `19313eed`; no live guard currently asserts this; coverage tracked by backlog `97jib-vip99`).
 #:
 #: DO NOT justify this omission by the 2026-09-17 dead-prerequisite incident, which is a stale reason
 #: that this comment carried until 2026-09-20 and which MEASUREMENT DISPROVED. That incident is fixed,
@@ -19962,7 +19962,7 @@ RETIRED_PLAN_DIRECTORY_SEGMENTS: tuple[str, ...] = ("/superseded/", "/not-execut
 def manifest_entry_is_selectable(entry: Mapping[str, Any] | None) -> bool:
     """May a run ACT on this manifest plan entry? The ONE admission test, shared by both hosts.
 
-    EXTRACTED BECAUSE IT WAS APPLIED ON EXACTLY ONE SELECTOR BRANCH, which is backlog `7ap6ku`, a
+    EXTRACTED BECAUSE IT WAS APPLIED ON EXACTLY ONE SELECTOR BRANCH, which is backlog `97tat-rac35`, a
     release-blocking bug measured in production on 2026-09-20. `expand_selectors` built an admission
     closure INSIDE its `all` branch, so `aw oc run all` filtered correctly while every other branch -
     a Set id, a Set prefix, a bare id6, a filename, a file path - took its candidates VERBATIM. The
@@ -19987,7 +19987,7 @@ def manifest_entry_is_selectable(entry: Mapping[str, Any] | None) -> bool:
         decided against. `initial_queue_status` preserves `executed` verbatim
         (`TERMINAL_QUEUE_STATUSES`) so the queue shows it as the executed prerequisite it is, which
         `tests/test_runner_item_dependencies.py::InRunExecutedDependencyTests` (deleted in `19313eed`;
-        no live guard currently asserts this; tracked by backlog `mv18lz`) asserted by checking the
+        no live guard currently asserts this; tracked by backlog `97jib-vip99`) asserted by checking the
         entry is PRESENT with that status.
         THE REASON IS QUEUE VISIBILITY, NOT EDGE CORRECTNESS, and the distinction is recorded because
         this docstring claimed the stronger version until 2026-09-20 and measurement disproved it. The
@@ -19995,7 +19995,7 @@ def manifest_entry_is_selectable(entry: Mapping[str, Any] | None) -> bool:
         2026-09-17 dead-prerequisite failure. That failure is FIXED, by the maintainer's 2026-09-19
         "one authority: the disk" ruling: `edge_satisfied` no longer consults queue membership (`by_id`
         is documented UNREAD; a code-only scan finds 0 read sites in BOTH hosts), and spec
-        `20260826-25kzda-01` 2.9 independently forbids membership deciding that edge. Measured on both
+        `20260826-76hik-sih74-01` 2.9 independently forbids membership deciding that edge. Measured on both
         hosts with the prerequisite ABSENT from the queue: the edge resolves `True` from disk,
         `cascade_dependency_blocked` returns `[]`, and the dependent stays `queued`. So the honest
         reason `executed` stays selectable is that it is not retired and a shipped test pins its queue
@@ -20053,7 +20053,7 @@ def manifest_entry_is_sweepable(entry: Mapping[str, Any] | None) -> bool:
 
     This function is the `all` branch's original inline closure, hoisted VERBATIM in behavior so the
     sweep's answers do not change, and shared so the two hosts cannot drift. It was a byte-identical
-    duplicate in `oc_runipd` and `agy_runipd`, which is exactly how the `7ap6ku` defect came to exist
+    duplicate in `oc_runipd` and `agy_runipd`, which is exactly how the `97tat-rac35` defect came to exist
     on both hosts at once.
     """
 
@@ -20176,9 +20176,9 @@ def validate_manifest(
         dependencies = plan.get("dependencies", [])
         if not isinstance(dependencies, list):
             raise DriverError(f"Plan {id6} dependencies must be a list")
-        # 8guhs0 E-01: a dependency token is a SHARED-grammar typed edge (or a bare id6 in a legacy
+        # 65buj-xek44 E-01: a dependency token is a SHARED-grammar typed edge (or a bare id6 in a legacy
         # hand-written manifest, normalized to `executed:`). Only IPD-typed targets must name a plan
-        # in the manifest; a `spec`/`backlog` target is a graph LEAF (spec 25kzda 2.10) and is
+        # in the manifest; a `spec`/`backlog` target is a graph LEAF (spec 76hik-sih74 2.10) and is
         # resolved against the repository, not the queue.
         malformed = [dep for dep in dependencies if parse_dependency_token(dep) is None]
         if malformed:
@@ -20204,15 +20204,15 @@ def validate_manifest(
 
 
 # ==================================================================================================
-# SPEC 25kzda 2.1: THE RUN POLICY FLAG SURFACE (runflags-01, `uyeko5`)
+# SPEC 76hik-sih74 2.1: THE RUN POLICY FLAG SURFACE (runflags-01, `59reh-rip26`)
 # ==================================================================================================
 #
-# WHAT THIS SECTION FIXES. Spec `25kzda` 2.1 declares `aw <host> run`'s invocation surface as a closed
+# WHAT THIS SECTION FIXES. Spec `76hik-sih74` 2.1 declares `aw <host> run`'s invocation surface as a closed
 # flag list. Measured at HEAD `bd91909e`, SEVEN of its eight policy flags were unreachable from either
 # runner's command line: only `--full-auto` was registered. Two of the seven (`--allow-mixed`,
 # `--unattended`) had WORKING policy behind them with no flag to reach it, which is worse than a
 # missing feature - `run_selection_policy.decide` had ZERO callers anywhere in the package, so the
-# entire mixed-type gate executed plan `6lu3rq` built and tested was DEAD CODE.
+# entire mixed-type gate executed plan `32dap-xoq69` built and tested was DEAD CODE.
 #
 # THE ONE PRINCIPLE HERE: THIS MODULE CREATES NO POLICY. Where a predicate already ships it is CALLED
 # (`run_selection_policy.decide`, `run_evidence.aggregate_run_exit`, `run_recovery.validate_retry_budget`);
@@ -20229,7 +20229,7 @@ def validate_manifest(
 
 
 class RunPolicyFlag(NamedTuple):
-    """One row of spec 25kzda 2.1's policy flag list.
+    """One row of spec 76hik-sih74 2.1's policy flag list.
 
     Fields:
       * ``flag``        - the exact operator-facing spelling (what the spec declares).
@@ -20296,7 +20296,7 @@ ON_CONFLICT_ASK = "ask"
 #: CANONICAL_ON_CONFLICT_CHOICES defines the resolved canonical vocabulary
 #: produced by resolve_on_conflict(); the two tuples differ on purpose.
 #: Note: Spec 2.1's '--action' is declared but not owned by RUN_POLICY_FLAGS because
-#: revsweep-01 ('76gsmv') registers it on each host with its per-type legality refusal.
+#: revsweep-01 ('91kat-jer88') registers it on each host with its per-type legality refusal.
 ON_CONFLICT_CHOICES = (
     ON_CONFLICT_DROP,
     ON_CONFLICT_REFUSE,
@@ -20312,32 +20312,32 @@ CANONICAL_ON_CONFLICT_CHOICES = (
 )
 DEFAULT_ON_CONFLICT = ON_CONFLICT_DROP
 
-#: Spec 25kzda 2.1's policy flags, in the order the spec's grammar block lists them.
+#: Spec 76hik-sih74 2.1's policy flags, in the order the spec's grammar block lists them.
 #:
-#: `--allow-drafts` JOINED THIS TABLE with `revsweep-02` (`6ypimw`), which implemented spec 2.5a's
-#: draft admission gate. `uyeko5` deliberately left it out (it owned the other eight and registering a
+#: `--allow-drafts` JOINED THIS TABLE with `revsweep-02` (`51hac-gij23`), which implemented spec 2.5a's
+#: draft admission gate. `59reh-rip26` deliberately left it out (it owned the other eight and registering a
 #: ninth as a refusal would have collided on these lines for no gain); it is registered here now that
 #: its BEHAVIOR ships, which is this table's own rule - a flag never parses and silently does nothing.
 #:
-#: `--allow-dirty-base` JOINED with dirtybase Order 01 (`3i0aaz`), which added the dirty-base refusal
+#: `--allow-dirty-base` JOINED with dirtybase Order 01 (`28wun-bip93`), which added the dirty-base refusal
 #: on the shared-tree path and therefore needed the CONSENT half in the same change: shipping a
 #: refusal with no sanctioned override is how an operator learns to work around a gate instead of
 #: through it. Spec 2.1 declares it in the same commit: the data-driven test (`tests/test_run_flag_surface.py`)
-#: was deleted in `19313eed` and is currently unguarded (audit: backlog `xvp5vx`, done; no restoration is planned),
+#: was deleted in `19313eed` and is currently unguarded (audit: backlog `71yur-set87`, done; no restoration is planned),
 #: but the requirement that spec 2.1 declare every row here in the same change remains in force.
 #:
 #: THE COUNT IS DELIBERATELY NOT STATED. It said "NINE" and was already one edit behind by the time a
 #: tenth arrived; the expected set is spec 2.1's own grammar and nothing currently derives or checks it.
 #:
-#: `--type` JOINED with specsweep Order 01 (`ui8b9b`), and it is the row whose ARRIVAL was planned for
-#: by the row that preceded it: `uyeko5` put `--type` in the former contract test's
+#: `--type` JOINED with specsweep Order 01 (`88yeq-jaq70`), and it is the row whose ARRIVAL was planned for
+#: by the row that preceded it: `59reh-rip26` put `--type` in the former contract test's
 #: `DECLARED_BUT_NOT_OWNED_HERE` (deleted with the file in `19313eed`) with a named reason and owner,
 #: so taking ownership MOVES that row rather than adding a second one. It is the table's first `"multi-choice"` kind, because spec 2.1
 #: spells it `[--type <...>]...` - REPEATABLE, with 2.3 making repetition mean the UNION of the named
 #: types, which is also what makes it the first flag able to produce a genuinely mixed selection and
 #: therefore the first that can reach the shipped `[RUN-MIXED-TYPES]` gate.
 RUN_POLICY_FLAGS: tuple = (
-    # specsweep-01 (`ui8b9b`) E-01: `--type`, MOVED out of the former contract test's
+    # specsweep-01 (`88yeq-jaq70`) E-01: `--type`, MOVED out of the former contract test's
     # `DECLARED_BUT_NOT_OWNED_HERE` (deleted with the file in `19313eed`) rather than added beside it.
     # Spec 2.1 already DECLARED it, so no spec amendment is needed to register it here (unlike the
     # `--allow-dirty-base` and `--allow-concurrent-driver` rows above, which had to amend 2.1 in their
@@ -20396,9 +20396,9 @@ RUN_POLICY_FLAGS: tuple = (
             "needs no flag"
         ),
     ),
-    # w93his (2026-11-09): a correction turn re-adopts the failed attempt's LANE but, by default, starts
+    # 17cux-jeg56 (2026-11-09): a correction turn re-adopts the failed attempt's LANE but, by default, starts
     # a FRESH host session. Resuming the failed session made the correction turn carry the whole prior
-    # conversation (measured, plan 2xwb9b attempt 2: started at 324K tokens of context, ended at 436K),
+    # conversation (measured, plan 24nef-poc55 attempt 2: started at 324K tokens of context, ended at 436K),
     # so every step re-read it. The lane's commits and files are the durable state; the correction
     # prompt carries the failed predicates. This flag restores the old resume behavior when the prior
     # conversation holds reasoning that is not in the lane.
@@ -20411,11 +20411,11 @@ RUN_POLICY_FLAGS: tuple = (
         help=(
             "On a correction turn, RESUME the failed attempt's host session instead of starting a "
             "fresh one. The default is a fresh session in the same lane, because a resumed session "
-            "brings the whole failed conversation into every step (backlog w93his). The lane is "
+            "brings the whole failed conversation into every step (backlog 17cux-jeg56). The lane is "
             "re-adopted either way"
         ),
     ),
-    # 2026-11-13 (spec 25kzda 2.9): a review consumer may accept a `to-review` prerequisite, so a long
+    # 2026-11-13 (spec 76hik-sih74 2.9): a review consumer may accept a `to-review` prerequisite, so a long
     # dependency chain can be reviewed in parallel shards instead of one plan at a time. The cost is
     # that a prerequisite's own review can later change the design the dependent was reviewed
     # against, so every such review records its basis and the runner reports stale ones
@@ -20533,13 +20533,13 @@ RUN_POLICY_FLAGS: tuple = (
             "run start and refuses on nothing, and it does not silence that report"
         ),
     ),
-    # integpath-03 (`51vw4y`) E-02/E-05: the integration deferral ladder's two flags. They are in
+    # integpath-03 (`23cok-mih99`) E-02/E-05: the integration deferral ladder's two flags. They are in
     # THIS table, and not on each host's parser, on the maintainer's 2026-09-07 OQ-04 ruling: the
     # shared spec-governed table is what stops the two hosts diverging, which is the failure
     # `--full-auto` already demonstrated (default `False` on one host, `True` on the other). Spec
-    # `25kzda` 2.1 was amended to DECLARE both in the same change that registers them here: the former
+    # `76hik-sih74` 2.1 was amended to DECLARE both in the same change that registers them here: the former
     # guard (`tests/test_run_flag_surface.py`) was deleted in `19313eed`
-    # (audit: backlog `xvp5vx`, done; no restoration is planned), but the requirement that spec 2.1
+    # (audit: backlog `71yur-set87`, done; no restoration is planned), but the requirement that spec 2.1
     # declare every registered row in the same change remains in force.
     RunPolicyFlag(
         flag="--integration-retry-limit",
@@ -20559,10 +20559,10 @@ RUN_POLICY_FLAGS: tuple = (
         ),
         resume_rule=RESUME_REFUSE,
     ),
-    # orchprobe-03 (`m7gvuz`) E-05: the orchestrator coverage gate's UNATTENDED half. Spec `25kzda`
+    # orchprobe-03 (`53heq-pic48`) E-05: the orchestrator coverage gate's UNATTENDED half. Spec `76hik-sih74`
     # 2.1 and the new 2.5b are amended in the same change that registers it: the former data-driven
     # test (`tests/test_run_flag_surface.py`) was deleted in `19313eed`
-    # (audit: backlog `xvp5vx`, done; no restoration is planned), but the requirement that spec 2.1
+    # (audit: backlog `71yur-set87`, done; no restoration is planned), but the requirement that spec 2.1
     # declare every registered row in the same change remains in force.
     #
     # IT TAKES A JUSTIFICATION, WHICH IS WHY IT IS THE TABLE'S FIRST `"str"` ROW. The risk it accepts
@@ -20586,10 +20586,10 @@ RUN_POLICY_FLAGS: tuple = (
             "checklist. It waives no other gate"
         ),
     ),
-    # runconcur-01 (`vddpml`) E-04: the integration-serialization ESCAPE HATCH. Spec `25kzda` 2.1 is
+    # runconcur-01 (`10yan-tas65`) E-04: the integration-serialization ESCAPE HATCH. Spec `76hik-sih74` 2.1 is
     # amended in the SAME change that registers it: the bidirectional test (`tests/test_run_flag_surface.py`)
     # was deleted in `19313eed` and is currently unguarded
-    # (audit: backlog `xvp5vx`, done; no restoration is planned), but the requirement that spec 2.1
+    # (audit: backlog `71yur-set87`, done; no restoration is planned), but the requirement that spec 2.1
     # declare every registered row in the same change remains in force.
     #
     # IT TAKES A JUSTIFICATION, the table's second `"str"` row, for the same reason
@@ -20613,7 +20613,7 @@ RUN_POLICY_FLAGS: tuple = (
             "parallel EXECUTION is never serialized either way. It waives no other gate"
         ),
     ),
-    # specpause-01 (`1g4i1t`) E-03, spec `25kzda` 2.5c: the spec-edit acknowledgement gate's UNATTENDED half.
+    # specpause-01 (`72bir-bef11`) E-03, spec `76hik-sih74` 2.5c: the spec-edit acknowledgement gate's UNATTENDED half.
     #
     # IT TAKES A JUSTIFICATION, WHICH IS WHY IT IS A `"str"` ROW, for the same reason
     # `--allow-uncovered-orchestrator-work` and `--allow-concurrent-driver` do: the risk it accepts
@@ -20642,7 +20642,7 @@ RUN_POLICY_FLAGS: tuple = (
         ),
         resume_rule=RESUME_REFUSE,
     ),
-    # cihealth-03 (`s4z5n8`) E-05, spec `25kzda` 2.5f: the red-CI run-start gate's override flag.
+    # cihealth-03 (`36guv-mow72`) E-05, spec `76hik-sih74` 2.5f: the red-CI run-start gate's override flag.
     # Takes a non-empty justification string, waives ONLY the red-CI run-start gate (`--full-auto`
     # does not imply it), and refuses on `resume` because a run-start gate cannot be changed on resume.
     RunPolicyFlag(
@@ -20723,7 +20723,7 @@ RUN_POLICY_FLAGS: tuple = (
         help=(
             "Narrow the pre-flight question sweep to questions marked 'Blocking: yes'. "
             "Omitted, every open question across the resolved queue is asked, because non-blocking "
-            "open questions also gate review progress (spec 6kwd2e R1.2)"
+            "open questions also gate review progress (spec 21bis-mex58 R1.2)"
         ),
         resume_rule=RESUME_NONE_DEFAULT,
     ),
@@ -20736,7 +20736,7 @@ RUN_POLICY_FLAGS: tuple = (
         help=(
             "Per-question timeout in seconds for the interactive pre-flight question sweep "
             "(default 300, must be >= 1). On timeout the question is left unanswered and routed "
-            "to the inbox rather than refusing the run (spec 6kwd2e R1.3)"
+            "to the inbox rather than refusing the run (spec 21bis-mex58 R1.3)"
         ),
         resume_rule=RESUME_NONE_DEFAULT,
         metavar="SECONDS",
@@ -20750,7 +20750,7 @@ RUN_POLICY_FLAGS: tuple = (
         help=(
             "Maximum ask-and-re-dispatch rounds at the drain within one run (default 2, 0..10). "
             "On reaching the bound, re-dispatching stops, remaining items stay parked, and "
-            "answers.md is written (spec 6kwd2e R5.3a)"
+            "answers.md is written (spec 21bis-mex58 R5.3a)"
         ),
         resume_rule=RESUME_NONE_DEFAULT,
         metavar="ROUNDS",
@@ -20763,7 +20763,7 @@ RUN_POLICY_FLAGS: tuple = (
         owner="runner_shared.check_runaway_escalation",
         help=(
             "Maximum percentage of dispatched items that may park before runaway escalation "
-            "stops dispatching (default 50, 1..100) (spec 6kwd2e R4b.1)"
+            "stops dispatching (default 50, 1..100) (spec 21bis-mex58 R4b.1)"
         ),
         resume_rule=RESUME_NONE_DEFAULT,
         metavar="PERCENT",
@@ -20776,7 +20776,7 @@ RUN_POLICY_FLAGS: tuple = (
         owner="runner_shared.check_runaway_escalation",
         help=(
             "Minimum number of parked items required before runaway escalation checking "
-            "can trigger (default 5, >= 1) (spec 6kwd2e R4b.5)"
+            "can trigger (default 5, >= 1) (spec 21bis-mex58 R4b.5)"
         ),
         resume_rule=RESUME_NONE_DEFAULT,
         metavar="COUNT",
@@ -20791,7 +20791,7 @@ RUN_POLICY_FLAGS: tuple = (
             "When unmet external dependencies are still actionable (for example approved or "
             "to-review), poll every DURATION (e.g. 30s, 5m, 30m, 1h, 1d) before creating a run "
             "directory until they are satisfied; permanently unsatisfiable dependencies still "
-            "refuse immediately (backlog b7seii)"
+            "refuse immediately (backlog 80yef-zum35)"
         ),
         resume_rule=RESUME_REFUSE,
         metavar="DURATION",
@@ -20971,7 +20971,7 @@ def register_run_policy_flags(
                     help="Prompt the user on what to do when conflicting items are included (default 'drop')",
                 )
         elif row.kind == "multi-choice":
-            # specsweep-01 (`ui8b9b`) E-01: REPEATABLE, because spec 2.1 spells it `[--type <...>]...`
+            # specsweep-01 (`88yeq-jaq70`) E-01: REPEATABLE, because spec 2.1 spells it `[--type <...>]...`
             # and 2.3 makes repetition the UNION of the named types. `action="append"` with
             # `default=None` is what makes "the operator said nothing" distinguishable from "the
             # operator named one type", which is the distinction the normative IPD-only default rests
@@ -21023,7 +21023,7 @@ def resolve_retry_budget(
     `run.retry_budget` from the committed `.aw/config/project.json`.
 
     `repo` IS OPTIONAL BY DESIGN AND ITS ABSENCE MEANS "NO REPOSITORY KNOWN, THEREFORE NO POLICY
-    TIER" (plan `y4adch` OQ-04). The function must stay callable at PARSE time, where a repo may not
+    TIER" (plan `16yut-dam79` OQ-04). The function must stay callable at PARSE time, where a repo may not
     be resolved yet, and the pure CLI-over-default path remains a real code path with its own
     assertions. THE HONEST COST is that a production caller which FORGETS `repo` silently falls back
     to CLI-over-default with every unit test still green; the design intended for a contract test to
@@ -21041,7 +21041,7 @@ def resolve_retry_budget(
 
     The 0..10 bound is `run_recovery.validate_retry_budget`'s, CALLED and never re-checked here -
     including for the policy value, which is validated through the same single definition so the
-    bound cannot differ between a flag and a config key. Executed plan `sq61qd` made that the single
+    bound cannot differ between a flag and a config key. Executed plan `40wot-beh99` made that the single
     definition precisely so the flag layer could reach it at PARSE time, when no `RunEngine` and no
     step exist. A second comparison here is the off-by-one that gets fixed in one place.
     """
@@ -21169,7 +21169,7 @@ def isolation_for_action(options: dict[str, Any] | None, action: str) -> bool:
     return bool(options.get("isolate_worktree", True))
 
 
-#: Spec 6kwd2e R1.3 default timeout for pre-flight questions.
+#: Spec 21bis-mex58 R1.3 default timeout for pre-flight questions.
 DEFAULT_QUESTION_TIMEOUT: int = 300
 
 
@@ -21655,7 +21655,7 @@ def closure_target_admission(
 
     tok = edge.canonical()
 
-    # SATISFACTION IS ASKED FIRST (spec 25kzda Section 2.1; plan yu47nf E-02).
+    # SATISFACTION IS ASKED FIRST (spec 76hik-sih74 Section 2.1; plan 41gof-ked97 E-02).
     # An already-satisfied edge is skipped without touching satisfaction semantics. Every declared
     # edge is still enforced by the preflight and by the dispatch-time re-check, whether or not its
     # target was selected. The closure merely declines to ADD a node that adding cannot help.
@@ -21675,7 +21675,7 @@ def closure_target_admission(
         )
 
     if edge.target_type != "ipd":
-        # NON-PLAN TARGET ADMISSION (spec 25kzda Section 2.1, plan yu47nf E-02).
+        # NON-PLAN TARGET ADMISSION (spec 76hik-sih74 Section 2.1, plan 41gof-ked97 E-02).
         # A non-plan target is admitted when enqueuing it can satisfy the edge, skipped when already
         # met (handled above), and refused when no dispatchable action can bridge the statuses.
         if edge.kind == "exists":
@@ -21751,7 +21751,7 @@ def expand_dependency_closure(
     with_dependencies: bool,
     edge_satisfied_fn: Any = None,
 ) -> tuple[list[str], dict]:
-    """Spec 25kzda's `--with-dependencies`: the transitive declared dependency closure, BEFORE freezing.
+    """Spec 76hik-sih74's `--with-dependencies`: the transitive declared dependency closure, BEFORE freezing.
 
     Returns ``(queue_ids, record)``. ``record`` is the facts a reader needs afterwards
     (``applied``, ``added``, ``skipped``, ``visited``), so the expansion is reportable rather than
@@ -21876,7 +21876,7 @@ def expand_dependency_closure(
     }
 
 
-# ---- dirtybase Order 01 (`3i0aaz`): the dirty-base cases a LANE guard cannot reach ----------------
+# ---- dirtybase Order 01 (`28wun-bip93`): the dirty-base cases a LANE guard cannot reach ----------------
 #
 # THREE QUESTIONS ABOUT A DIRTY TREE ARE ASKED IN THIS REPOSITORY, and confusing any two of them is
 # the failure this section exists to prevent. They are listed once, here, because the distinction is
@@ -21885,7 +21885,7 @@ def expand_dependency_closure(
 #   1. INTEGRATION TIME, RELATIVE (`dirty_tree_overlap` above): does an INCOMING lane's
 #      `changed_files` INTERSECT main's dirty paths, i.e. would merging clobber an un-owned edit?
 #      Answered only after a lane's work exists. Empty when the sets are disjoint.
-#   2. PER ITEM, PRE-LAUNCH, TRACKED ONLY (`lane_containment.evaluate_clean_base`, plan `nna8yz`
+#   2. PER ITEM, PRE-LAUNCH, TRACKED ONLY (`lane_containment.evaluate_clean_base`, plan `43qeb-fip42`
 #      E-05): is the TRACKED tree clean, i.e. is HEAD a complete base? REFUSES. Runs once per queue
 #      entry, inside `execute_item`.
 #   3. ONCE PER RUN, UNTRACKED (`evaluate_untracked_dirt` below): what UNTRACKED content is sitting
@@ -21919,7 +21919,7 @@ UNTRACKED_REPORT_SAMPLE_LIMIT = 12
 
 
 class UntrackedDirtReport(NamedTuple):
-    """What UNTRACKED content a checkout holds at run start (dirtybase `3i0aaz` E-02)."""
+    """What UNTRACKED content a checkout holds at run start (dirtybase `28wun-bip93` E-02)."""
 
     total: int
     sample: tuple[str, ...]
@@ -21963,17 +21963,17 @@ class UntrackedDirtReport(NamedTuple):
 
 
 class TrackedDirtReport(NamedTuple):
-    """What DIRTY TRACKED content a checkout holds at run start (dirtygates `d7qoxv` E-01).
+    """What DIRTY TRACKED content a checkout holds at run start (dirtygates `37god-baq45` E-01).
 
     THE SIBLING OF `UntrackedDirtReport`, AND DELIBERATELY A SEPARATE TYPE. The untracked report
     answers "what is sitting here that git does not track?"; this answers "which tracked paths is HEAD
-    missing?". They were kept apart because `3i0aaz` pins the untracked rule to untracked entries ONLY
+    missing?". They were kept apart because `28wun-bip93` pins the untracked rule to untracked entries ONLY
     (`test_tracked_dirt_is_NOT_in_this_report`), and folding tracked paths into that total would break
     the very distinction that plan established.
 
     WHY THIS EXISTS AT ALL, given the per-item guard already records the same paths. The guard runs
     once per QUEUE ENTRY inside `execute_item`, so an operator-facing line there says the same thing N
-    times - the exact defect `3i0aaz`'s own review rejected in its PR-005. The RECORD stays per
+    times - the exact defect `28wun-bip93`'s own review rejected in its PR-005. The RECORD stays per
     attempt, so each attempt is self-describing; the OPERATOR-FACING sentence is emitted ONCE, here.
     """
 
@@ -21988,12 +21988,12 @@ class TrackedDirtReport(NamedTuple):
     def notice(self) -> str:
         """The operator-facing run-start line, stating the CONSEQUENCE and not merely the fact.
 
-        IT MUST NOT PROMISE A REFUSAL, because after `d7qoxv` an isolated turn is no longer refused
+        IT MUST NOT PROMISE A REFUSAL, because after `37god-baq45` an isolated turn is no longer refused
         over these paths. It also must not imply they are harmless: a lane is cut from HEAD, so it
         genuinely does not carry them, and that can surface later as a test failure at
         merge-and-revalidate time. Both halves are stated, and which one bites depends on isolation.
 
-        NO REMEDY THAT TOUCHES UN-OWNED WORK IS SUGGESTED, the same discipline `z2isfg` established
+        NO REMEDY THAT TOUCHES UN-OWNED WORK IS SUGGESTED, the same discipline `38pot-jir54` established
         and the untracked report keeps: nothing here tells anyone to commit, stash, reset, or clean.
         """
         if self.clean:
@@ -22018,7 +22018,7 @@ def evaluate_tracked_dirt(
     *,
     sample_limit: int = UNTRACKED_REPORT_SAMPLE_LIMIT,
 ) -> TrackedDirtReport:
-    """Classify porcelain output for the once-per-run TRACKED-dirt report (`d7qoxv` E-01).
+    """Classify porcelain output for the once-per-run TRACKED-dirt report (`37god-baq45` E-01).
 
     PURE, taking the text rather than running git, exactly as its untracked sibling and
     `lane_containment.evaluate_clean_base` are, so every case is reachable with no repository.
@@ -22103,7 +22103,7 @@ def report_untracked_dirt_at_run_start(
     """Emit the E-02 untracked report for `repo`, ONCE per run, and return what it found.
 
     CALLED FROM `initialize_run` ON BOTH HOSTS, beside `refuse_unimplemented_run_flags`, and that
-    placement is the whole point of the item. "Run start" has exactly one home: the `nna8yz` E-05
+    placement is the whole point of the item. "Run start" has exactly one home: the `43qeb-fip42` E-05
     guard is PER ITEM inside `execute_item`, so a report placed beside THAT would fire once per queue
     entry and say the same thing N times. This seam also runs before the run directory exists, so the
     report cannot be mistaken for durable run state.
@@ -22113,8 +22113,8 @@ def report_untracked_dirt_at_run_start(
     failing a run over an inability to describe untracked content would be a strictly worse outcome
     than the silence this replaces (and question (2) fails closed on an unreadable tree already).
 
-    IT ALSO EMITS THE TRACKED-DIRT LINE (dirtygates `d7qoxv` E-01), EXTENDING THIS REPORT RATHER THAN
-    ADDING A SECOND ONE. That is deliberate and was the coordination `d7qoxv` E-01 required: two
+    IT ALSO EMITS THE TRACKED-DIRT LINE (dirtygates `37god-baq45` E-01), EXTENDING THIS REPORT RATHER THAN
+    ADDING A SECOND ONE. That is deliberate and was the coordination `37god-baq45` E-01 required: two
     adjacent dirty-tree reports at run start would make the operator read the same tree described
     twice. The two lines answer different questions (untracked pollution versus an incomplete base)
     and are emitted from ONE `git status`, so there is no second subprocess either.
@@ -22232,11 +22232,11 @@ def report_invalid_board_at_run_start(
     return []
 
 
-#: The verdicts a pre-launch clean-base decision can reach (dirtybase `3i0aaz` E-03/E-05).
+#: The verdicts a pre-launch clean-base decision can reach (dirtybase `28wun-bip93` E-03/E-05).
 CLEAN_BASE_PROCEED = "proceed"
 CLEAN_BASE_CONSENTED = "consented"
 CLEAN_BASE_REFUSE = "refuse"
-#: dirtygates Order 01 (`d7qoxv`) E-01: a dirty base that is REPORTED and proceeds anyway.
+#: dirtygates Order 01 (`37god-baq45`) E-01: a dirty base that is REPORTED and proceeds anyway.
 #:
 #: DISTINCT FROM `CLEAN_BASE_CONSENTED`, and conflating the two would destroy the consent flag's
 #: signal value. Consent means the OPERATOR passed `--allow-dirty-base` over a refusal that still
@@ -22247,7 +22247,7 @@ CLEAN_BASE_WARN = "warn"
 
 
 class CleanBaseDecision(NamedTuple):
-    """WHETHER a turn may launch against this base, and WHY (dirtybase `3i0aaz`).
+    """WHETHER a turn may launch against this base, and WHY (dirtybase `28wun-bip93`).
 
     ONE DECISION REACHED FROM BOTH HOSTS. The `--full-auto` default diverged between the two drivers
     precisely because each decided a policy question in its own body, so the policy lives here and
@@ -22269,7 +22269,7 @@ class CleanBaseDecision(NamedTuple):
 
     @property
     def warned(self) -> bool:
-        """A dirty base that is REPORTED and launched anyway (dirtygates `d7qoxv`, isolated path)."""
+        """A dirty base that is REPORTED and launched anyway (dirtygates `37god-baq45`, isolated path)."""
         return self.verdict == CLEAN_BASE_WARN
 
 
@@ -22281,12 +22281,12 @@ def clean_base_launch_decision(
     """Turn a `lane_containment.CleanBaseResult` plus the operator's consent into a launch verdict.
 
     THE RULE IS NOT RE-DECIDED HERE. What is dirty, how a refusal reads, and WHETHER this path refuses
-    at all are all `lane_containment.evaluate_clean_base`'s (plan `nna8yz` E-05, extended by `3i0aaz`
-    E-03 with a shared-tree message variant, amended by dirtygates `d7qoxv` E-01/E-03 so the isolated
+    at all are all `lane_containment.evaluate_clean_base`'s (plan `43qeb-fip42` E-05, extended by `28wun-bip93`
+    E-03 with a shared-tree message variant, amended by dirtygates `37god-baq45` E-01/E-03 so the isolated
     path REPORTS). This adds exactly one thing: `--allow-dirty-base` turns a REFUSAL into a recorded
     CONSENT.
 
-    THE WARN VERDICT IS READ FROM THE RULE, NEVER DECIDED HERE (`d7qoxv` E-01). `CleanBaseResult
+    THE WARN VERDICT IS READ FROM THE RULE, NEVER DECIDED HERE (`37god-baq45` E-01). `CleanBaseResult
     .refuses` answers "does this dirty base refuse?", so a dirty ISOLATED base reaches
     `CLEAN_BASE_WARN` and a dirty SHARED tree still reaches `CLEAN_BASE_REFUSE`. Writing that split as
     an `if isolate` in either driver's body is the failure this whole function exists to prevent: that
@@ -22338,7 +22338,7 @@ def clean_base_launch_decision(
 
 
 def refuse_frozen_flags_on_resume(args: Any) -> None:
-    """REFUSE a flag spec 2.1 freezes when it is passed with `resume` (spec `25kzda` Section 2.1).
+    """REFUSE a flag spec 2.1 freezes when it is passed with `resume` (spec `76hik-sih74` Section 2.1).
 
     SCOPED DELIBERATELY, and the scope is the interesting part. Spec Section 2.1 says `--resume` is
     mutually exclusive with "flags that would change the frozen queue or policy", but the SHIPPED
@@ -22355,7 +22355,7 @@ def refuse_frozen_flags_on_resume(args: Any) -> None:
             continue
         if getattr(args, row.dest, None) is not None:
             raise RunFlagRefusal(
-                f"{row.flag} cannot be changed on --resume: spec 25kzda 2.1 freezes it at queue "
+                f"{row.flag} cannot be changed on --resume: spec 76hik-sih74 2.1 freezes it at queue "
                 f"build ('the frozen value cannot change on resume'). Resume the run without it, "
                 f"or start a new run"
             )
@@ -22413,7 +22413,7 @@ def freeze_run_policy_flags(args: Any, *, repo: Any = None) -> dict:
                 getattr(args, row.dest, None), repo=repo
             )
         elif row.dest == "integration_retry_limit":
-            # integpath-03 (`51vw4y`) E-02: resolved to its EFFECTIVE integer here, exactly as
+            # integpath-03 (`23cok-mih99`) E-02: resolved to its EFFECTIVE integer here, exactly as
             # `retry_budget` is, so no later reader has to re-resolve a bare `None` (and re-resolve it
             # differently). Its own resolver, NOT `resolve_retry_budget`: the two count different
             # quantities and this one is deliberately not clamped to spec 5.5's 0..10 range (the contrast spec 2.1's Rules bullet names).
@@ -22433,7 +22433,7 @@ def freeze_run_policy_flags(args: Any, *, repo: Any = None) -> dict:
         elif row.dest == "runaway_min_parked":
             frozen[row.dest] = resolve_runaway_min_parked(_supplied(row.dest))
         elif row.kind == "multi-choice":
-            # specsweep-01 (`ui8b9b`) E-03: frozen as the EFFECTIVE, RESOLVED type set, exactly as
+            # specsweep-01 (`88yeq-jaq70`) E-03: frozen as the EFFECTIVE, RESOLVED type set, exactly as
             # `retry_budget` freezes its effective integer and for the same reason - a later reader
             # must never have to re-resolve a bare `None`, and re-resolve it differently. So a bare
             # invocation freezes `["ipd"]` (the normative default made explicit and auditable in run
@@ -22441,7 +22441,7 @@ def freeze_run_policy_flags(args: Any, *, repo: Any = None) -> dict:
             # selected. A LIST, not a tuple, because this dict is serialized to `state.json`.
             frozen[row.dest] = list(resolve_run_types(_supplied(row.dest)))
         elif row.kind == "str":
-            # orchprobe-03 (`m7gvuz`) E-05: frozen as the OPERATOR'S TEXT, never coerced to a bool.
+            # orchprobe-03 (`53heq-pic48`) E-05: frozen as the OPERATOR'S TEXT, never coerced to a bool.
             # The generic `bool(...)` arm below would freeze `True` and destroy the justification,
             # which is the entire content of this row: a reader of the ledger needs WHY the risk was
             # accepted, and "True" answers a question nobody asked. `_supplied` is used so a namespace
@@ -22456,17 +22456,17 @@ def freeze_run_policy_flags(args: Any, *, repo: Any = None) -> dict:
 
 
 # ==================================================================================================
-# runverdict Order 07 (`w33lrl`) E-01/E-02/E-03/E-04: THE COST-ATTRIBUTION SNAPSHOT
+# runverdict Order 07 (`10huh-kam89`) E-01/E-02/E-03/E-04: THE COST-ATTRIBUTION SNAPSHOT
 #
 # THE QUESTION THIS ANSWERS. A run record captured per-step COST but neither the MODEL that incurred
 # it nor the RATE CARD that priced it, so a recorded dollar figure could be neither ATTRIBUTED to a
 # model nor RECOMPUTED from its inputs. Asked "is Opus 5 a better verifier than 4.8", the only
 # available attribution was grepping model strings out of shell commands an AGENT had typed, and
-# agent prose is never authority in this framework (research `ig9bai`).
+# agent prose is never authority in this framework (research `21map-vuz32`).
 #
 # WHY IT LIVES IN `runner_shared` AND NOT IN `oc_runipd`. `agy_runipd` imports 56 names from
 # `oc_runipd` and `oc_runipd` imports none from agy, so adding one more would deepen a layering
-# defect backlog `cnwy8g` already owns. Both hosts need the RECORD SHAPE (they differ only in what
+# defect backlog `34saw-rug18` already owns. Both hosts need the RECORD SHAPE (they differ only in what
 # they can fill in), so the shape is defined once, here.
 #
 # WHAT IT IS AND IS NOT. It is a LAUNCH-TIME SNAPSHOT, labelled as such in the record itself,
@@ -22475,7 +22475,7 @@ def freeze_run_policy_flags(args: Any, *, repo: Any = None) -> dict:
 # `{id, reason, snapshot, messageID, sessionID, type, tokens, cost}` and nothing else. The 16 real
 # `modelID` values in the corpus sit on `task` tool calls and name a SUB-AGENT, so they cannot be
 # repurposed for the turn that spent the money. PER-STEP identity is `runanalytics` Order 04's
-# (`5f2h8i`, executed), whose E-02 requires identity "recorded per file and ... not inferred later
+# (`94zat-fuk31`, executed), whose E-02 requires identity "recorded per file and ... not inferred later
 # from a single run-level snapshot"; the two COEXIST and neither supersedes the other.
 #
 # IT PRICES NOTHING. See `COST_NOT_RECOMPUTED_HERE` below for the measured invariant.
@@ -22488,11 +22488,11 @@ CARD_SNAPSHOT_KIND = "launch-time-snapshot"
 
 #: The single field name and unit this plan contracts with the (already executed) `runanalytics`
 #: consumer Set. Stated as a constant so a consumer BINDS to it rather than guessing, which is what
-#: `w33lrl` OQ-03 exists to prevent: whoever executes second must bind to the first's name rather
+#: `10huh-kam89` OQ-03 exists to prevent: whoever executes second must bind to the first's name rather
 #: than adding a sibling field naming the same fact.
 COST_ATTRIBUTION_KEY = "cost_attribution"
 
-#: THE MEASURED INVARIANT `w33lrl` E-03 PINS, stated where the record is written so it can be seen.
+#: THE MEASURED INVARIANT `10huh-kam89` E-03 PINS, stated where the record is written so it can be seen.
 #:
 #: NOTHING IN THIS REPOSITORY PRICES TOKENS FROM A CARD. A reported cost is the sum of `part.cost`
 #: from `step_finish` events (`run_viewer.extract_log_metrics`), which each driver persists onto the
@@ -22532,7 +22532,7 @@ BENCHMARK_DOLLAR_BOUNDARY = (
 #: an oc config that was FOUND BUT UNPARSEABLE, because the two call for different operator action:
 #: this one means no reader exists, that one means the file needs hand-editing.
 #:
-#: THE AGY CASE, AND IT IS A REAL ONE RATHER THAN A PLACEHOLDER (`w33lrl` E-04). `agy_runipd`
+#: THE AGY CASE, AND IT IS A REAL ONE RATHER THAN A PLACEHOLDER (`10huh-kam89` E-04). `agy_runipd`
 #: records the model dynamically resolved from the user's settings.json (or host default),
 #: written into `options["model"]` at run creation), so agy needs NO model work and it
 #: is oc that was behind on identity. What agy cannot resolve is a CARD: that model is absent from
@@ -22556,7 +22556,7 @@ def cost_attribution_record(
     """Freeze WHICH model this run will use and WHAT PRICES applied, for ONE launch.
 
     Returns the object a driver stores under :data:`COST_ATTRIBUTION_KEY`. Called once per LAUNCH,
-    so a run that froze a separate verifier launch gets TWO of these (`w33lrl` OQ-01: the two-model
+    so a run that froze a separate verifier launch gets TWO of these (`10huh-kam89` OQ-01: the two-model
     case is live today, since `--verify-with` ships, and a single run-level field that silently
     described only the executor would misattribute the verifier's cost the first time it is used).
 
@@ -22573,7 +22573,7 @@ def cost_attribution_record(
     EVERY UNKNOWN IS NAMED, NEVER OMITTED AND NEVER ZERO. An unresolvable model, an absent config, an
     unparseable (`.jsonc`) config, a model with no `cost` block, and an individual component the card
     does not mention each get their own named value, so a consumer can distinguish "not priced" from
-    "priced at zero" -- the exact conflation research `x0spmh` records being misled by.
+    "priced at zero" -- the exact conflation research `58con-few76` records being misled by.
 
     NO PATH, NO CREDENTIAL. The card is read through `oc_models`' no-secret accessors, and only the
     config's BASENAME and DIGEST are recorded: the resolved file lives under the operator's home
@@ -22662,7 +22662,7 @@ def _parse_host_config(
         return None, oc_models.CARD_UNPARSEABLE
 
 
-#: Closed set of source labels for launch_model_for_role (attmodel czut8j E-01).
+#: Closed set of source labels for launch_model_for_role (attmodel 98mab-hak26 E-01).
 LAUNCH_MODEL_SOURCES = frozenset(("options", "cost_attribution", "unrecorded"))
 LAUNCH_MODEL_SOURCE_OPTIONS = "options"
 LAUNCH_MODEL_SOURCE_COST_ATTRIBUTION = "cost_attribution"
@@ -22697,7 +22697,7 @@ def launch_model_for_role(
     ``oc_runipd.run_opencode`` actually computes before selecting the key triple, so this rule matches
     the argv while the consumer is reading a run-level field with no gate available to it. A recorded
     model that disagrees with the launched one is the defect this plan exists to prevent. Reconciling
-    the consumer is Order 03's (``r5fk4k``) declared job.
+    the consumer is Order 03's (``50hog-yod86``) declared job.
 
     DIVERGENCE ON AGY ``explicit_model`` (DELIBERATE):
     On an options mapping with ``model: None``, ``explicit_model: agy/explicit`` and a
@@ -22742,7 +22742,7 @@ def launch_model_for_role(
 
 
 # =================================================================================================
-# VERIFICATION SPELLING RECORDING & CONTRADICTION REFUSAL (zdgc6t)
+# VERIFICATION SPELLING RECORDING & CONTRADICTION REFUSAL (69dax-mus36)
 # =================================================================================================
 
 #: Namespace key carrying the canonical spellings of verification flags typed by the operator.
@@ -22864,7 +22864,7 @@ class VerificationDecision(NamedTuple):
     `no_verify` and gates on `not no_verify`, so the two hosts' keys are OPPOSITE IN POLARITY. Each
     driver negates (or does not) at its OWN freeze site, which keeps the inversion in one place per
     host and makes it directly assertable; returning a `no_verify`-shaped value from here would put
-    the same negation in two places, which is the hazard superseded plan `mn3gwr` F-5 measured.
+    the same negation in two places, which is the hazard superseded plan `80zaz-kah37` F-5 measured.
 
     `provenance` is the resolver's tier for the `validate` field, drawn from its closed vocabulary
     (`explicit`, `profile`, `default-profile`, `defaults`, `shipped-default`), so a reader can tell
@@ -22881,7 +22881,7 @@ def resolve_verification_decision(
     profile: Optional[str] = None,
     validate: Optional[bool] = None,
 ) -> VerificationDecision:
-    """Resolve the per-host verification decision from the runner-profile store (`ybkmzp` E-01).
+    """Resolve the per-host verification decision from the runner-profile store (`56hip-xaj94` E-01).
 
     The whole precedence decision belongs to `runner_profiles.resolve`, so this asks it rather than
     re-implementing the chain: `explicit flag > the named profile's own validate >
@@ -22900,7 +22900,7 @@ def resolve_verification_decision(
     Raises :class:`DriverError` (which both runners' `main` already catches, printing the message
     and exiting 2) carrying the resolver's own diagnostic. NO per-driver translation wrapper is
     needed or wanted: there is exactly ONE `DriverError` class in this package since `rununify`
-    Order 02 (`818uru`), and both runners bind THIS one.
+    Order 02 (`46fix-faq80`), and both runners bind THIS one.
     """
 
     try:
@@ -22946,9 +22946,9 @@ def enforce_mixed_type_gate(
     selector: str,
     response: Any = None,
 ) -> Any:
-    """CALL executed plan `6lu3rq`'s mixed-type gate, and act on its verdict (spec 25kzda 2.5).
+    """CALL executed plan `32dap-xoq69`'s mixed-type gate, and act on its verdict (spec 76hik-sih74 2.5).
 
-    THE DEFECT THIS FIXES IS NOT A MISSING FLAG, IT IS A GATE NOBODY CALLED. `6lu3rq` built the whole
+    THE DEFECT THIS FIXES IS NOT A MISSING FLAG, IT IS A GATE NOBODY CALLED. `32dap-xoq69` built the whole
     gate - the exact-phrase confirmation, the counts preview, the verbatim `RUN-MIXED-TYPES` refusal -
     and `run_selection_policy` was imported by NO module in the package while `decide` had ZERO call
     sites. A fully tested, importable, completely unreachable gate is indistinguishable from no gate
@@ -22962,21 +22962,21 @@ def enforce_mixed_type_gate(
     than it delivers: NO REAL `aw <host> run` INVOCATION CAN YET PRODUCE A MIXED SELECTION. Discovery
     walks only the two plans trees and returns plan records (`discover_plans`), the manifest is
     compiled from those alone, selectors resolve against that IPD-only manifest, and NEITHER runner
-    registers `--type` (spec 2.2/2.3 work, explicitly out of `uyeko5`'s scope). So `decide` is now
+    registers `--type` (spec 2.2/2.3 work, explicitly out of `59reh-rip26`'s scope). So `decide` is now
     reached on every run and its gate correctly does not APPLY, because the classification is
     single-type. The wiring is proven correct; a live mixed selection being gated is NOT proven, and
     must not be reported as if it were.
 
-    `--with-dependencies` CAN NOW PRODUCE A LIVE MIXED SELECTION (plan `yu47nf`). Spec 25kzda Section 2.1
+    `--with-dependencies` CAN NOW PRODUCE A LIVE MIXED SELECTION (plan `41gof-ked97`). Spec 76hik-sih74 Section 2.1
     makes the closure a route by which a new type can enter a selection, subject to the mixed-type
-    gate. Under `yu47nf`:
+    gate. Under `41gof-ked97`:
 
       * THE CLOSURE ADMITS NON-PLAN TARGETS. `closure_target_admission` admits a `spec` or `backlog`
         edge when enqueuing the target can satisfy it (or skips when already met), so the closure can
         expand an IPD selection into a mixed selection.
       * THE GATE RECEIVES ALL EXPANDED PATHS. In `initialize_run_core`, the gate is handed
         `list(selection.all_paths)` from `resolve_selected_artifact_paths`, which includes resolved
-        specs and backlog paths alongside plans. Preserving `kqb9ok`'s queue-build seam validation,
+        specs and backlog paths alongside plans. Preserving `45cer-keg97`'s queue-build seam validation,
         any unresolvable IPD entry is refused ahead of durable state, while valid mixed expansions
         are gated by `enforce_mixed_type_gate` (raising `[RUN-MIXED-TYPES]` unless `--allow-mixed`
         is passed).
@@ -23335,7 +23335,7 @@ def format_slated_artifacts_table(
 #: how long a run may wait for a human. `_lane_reclaim_prompt` uses 180s in both runners.
 GATE_PROMPT_TIMEOUT: float = 180.0
 
-#: How long an optional lane prompt waits before falling through to the automatic decision (kz4j7o / s2ewh8 E-04).
+#: How long an optional lane prompt waits before falling through to the automatic decision (99dum-kuh39 / 81mot-vif82 E-04).
 #: Deliberately equal to `GATE_PROMPT_TIMEOUT` (180.0s); documented above.
 LANE_PROMPT_TIMEOUT: float = GATE_PROMPT_TIMEOUT
 
@@ -23407,12 +23407,12 @@ def prompt_for_gate_phrase(
             return None
 
 
-#: Distinct timeout for pre-flight open question interactive prompts (spec 6kwd2e R1.3, 4kkcex E-02).
+#: Distinct timeout for pre-flight open question interactive prompts (spec 21bis-mex58 R1.3, 21deb-ney65 E-02).
 PREFLIGHT_QUESTION_TIMEOUT: float = 300.0
 
 
 class PreflightQuestion(NamedTuple):
-    """An open question collected from an artifact in the resolved queue (spec 6kwd2e R1.1, qchan-07 4kkcex E-01)."""
+    """An open question collected from an artifact in the resolved queue (spec 21bis-mex58 R1.1, qchan-07 21deb-ney65 E-01)."""
 
     artifact_id6: str
     artifact_path: str
@@ -23471,7 +23471,7 @@ def collect_preflight_questions(
     *,
     blocking_only: bool = False,
 ) -> list[PreflightQuestion]:
-    """Collect open questions across the resolved queue (spec 6kwd2e R1.1, R1.2, qchan-07 4kkcex E-01)."""
+    """Collect open questions across the resolved queue (spec 21bis-mex58 R1.1, R1.2, qchan-07 21deb-ney65 E-01)."""
     repo_path = Path(repo).resolve()
     result: list[PreflightQuestion] = []
     from agent_workflows import ipd_lint, ipd_schema
@@ -23567,7 +23567,7 @@ def prompt_for_free_text(
     poll_callback: Callable[[], bool] | None = None,
     poll_interval: float = 1.0,
 ) -> str | None:
-    """Prompt for free-text answer with optional monotonic timeout, never using input() or readline() (spec 6kwd2e R1.3, E-02).
+    """Prompt for free-text answer with optional monotonic timeout, never using input() or readline() (spec 21bis-mex58 R1.3, E-02).
 
     Inherits the hard constraints of prompt_for_gate_phrase's docstring:
     - No TTY on either stream means return None without printing.
@@ -23714,7 +23714,7 @@ def record_oq_answer(
     expected_hash: str | None = None,
     artifact_hash: str | None = None,
 ) -> bool:
-    """Rewrite only the specified open question block in the artifact durably (spec 6kwd2e R1.5, R1.7, 4kkcex E-03).
+    """Rewrite only the specified open question block in the artifact durably (spec 21bis-mex58 R1.5, R1.7, 21deb-ney65 E-03).
 
     - Status: open -> - Status: resolved
     - Resolution or deferral rationale: RESOLVED <date> by <who> via <channel>: <answer> (appended to any existing rationale)
@@ -23834,7 +23834,7 @@ def enforce_draft_admission_gate(
     response: Any = None,
     prompt: Any = None,
 ) -> tuple:
-    """CALL spec 25kzda 2.5a's draft admission gate and act on its verdict. Both hosts, one seam.
+    """CALL spec 76hik-sih74 2.5a's draft admission gate and act on its verdict. Both hosts, one seam.
 
     Returns ``(kept_queue_ids, verdict)``. The gate EXCLUDES items; it never refuses the run (see
     :func:`run_selection_policy.decide_draft_admission` for why that asymmetry with the mixed-type
@@ -23921,7 +23921,7 @@ def enforce_draft_admission_gate(
 
 
 def evaluate_unverifiable_admission(args: Any) -> Any:
-    """Check `--unverifiable-ok`'s precondition by CALLING `zub5f1`'s predicate (spec Section 2.1).
+    """Check `--unverifiable-ok`'s precondition by CALLING `81bor-guv86`'s predicate (spec Section 2.1).
 
     Spec 2.1: `--unverifiable-ok` is legal ONLY when contractless prompts were explicitly admitted by
     `--allow-unverifiable` or the interactive `run unverifiable` confirmation. The rule is already
@@ -23929,7 +23929,7 @@ def evaluate_unverifiable_admission(args: Any) -> Any:
     (`RunAggregation.refusals` names the missing precondition and `unverifiable_ok_applied` is False),
     so this function ASKS IT and never re-decides.
 
-    That indirection is the whole point rather than an affectation. Executed plan `zub5f1` took the
+    That indirection is the whole point rather than an affectation. Executed plan `81bor-guv86` took the
     admission as a PARAMETER precisely because these flags did not exist; the flags now exist, and
     binding them to that parameter closes the seam. Writing an `if unverifiable_ok and not
     allow_unverifiable` here instead would put one aggregate rule in two places, and two
@@ -24105,7 +24105,7 @@ def apply_resume_host_and_model_switch(
 
     Returns ``(changed, notice)`` where ``notice`` is a concise human-readable summary when a host
     or model/knob switch occurred, or ``None`` for a silent no-op. Leaves ``options.launch_profile``
-    untouched (preserving creation provenance per ``3cm15q`` E-04).
+    untouched (preserving creation provenance per ``10kok-jaw79`` E-04).
     """
     cli_model = validate_resume_model_override(args)
     cli_effort = getattr(args, "effort", None)
@@ -24245,8 +24245,8 @@ def apply_resume_host_and_model_switch(
 
 
 # ==================================================================================================
-# orchretire-01 (`5942n7`): THE SHARED ON-DISK SET-COMPLETENESS DECISION PREDICATE
-# (spec `77tr3o` R-1, R-2, R-3, R-9, R-10)
+# orchretire-01 (`76tud-dat71`): THE SHARED ON-DISK SET-COMPLETENESS DECISION PREDICATE
+# (spec `95mon-hep29` R-1, R-2, R-3, R-9, R-10)
 # ==================================================================================================
 #
 # WHAT THIS REPLACES, AND WHY THE OLD ANSWER COULD NOT BE FIXED IN PLACE.
@@ -24254,15 +24254,15 @@ def apply_resume_host_and_model_switch(
 # requirement - "retire the orchestrator when the Set's LAST outstanding child completes" -
 # UNIMPLEMENTABLE, because a run that executes only that last child holds ONE child in its queue
 # while the Set on disk holds several. Measured: `wslayout` passed its queue-scoped check only
-# INCIDENTALLY (child `wpu5zu` executed in an earlier run and was absent from the queue, and the four
+# INCIDENTALLY (child `83hon-gez78` executed in an earlier run and was absent from the queue, and the four
 # children that happened to be present were all `executed`). So the fix is not a better queue scan;
 # it is reading the PLANS TREE, which is what this section does.
 #
 # THE QUEUE KEEPS ITS JOB. It remains the source of what to DISPATCH. It is simply not the source of
 # Set MEMBERSHIP. Those are two different questions that one function used to answer with one input.
 #
-# THIS SECTION DECIDES ONLY. It performs no transition and writes no status. `ueg5cf` (child 02) owns
-# the retirement transition and `pgq326` (child 03) owns the dispatch wiring, so a wrong decision here
+# THIS SECTION DECIDES ONLY. It performs no transition and writes no status. `69sir-fof11` (child 02) owns
+# the retirement transition and `74son-qip74` (child 03) owns the dispatch wiring, so a wrong decision here
 # cannot move a plan. `_set_children_all_executed` and its callers are deliberately UNTOUCHED.
 #
 # THE FAILURE DIRECTION IS THE WHOLE DESIGN, and it is asymmetric ON PURPOSE:
@@ -24279,7 +24279,7 @@ def apply_resume_host_and_model_switch(
 # GUIDING_PRINCIPLES P8 forbids. `discover_plans` still does not serve, but the REASON has changed and
 # the old one is retracted rather than left standing: this used to say it "INJECTS the host's
 # `parse_plan_file` precisely because the two runners' `PlanRecord` types disagree", which rununify 06
-# (`sy7uwh`) made false - there is ONE record and ONE parser now. What remains true is narrower:
+# (`27map-vos14`) made false - there is ONE record and ONE parser now. What remains true is narrower:
 # `discover_plans` walks the plans TREES and reads every plan's full record, where a retirement
 # decision needs the Set's MEMBERS and only three of their fields, so `selectors.resolve` is the
 # cheaper and more direct authority.
@@ -24307,15 +24307,15 @@ SET_RETIREMENT_DONE_STATUS = "executed"
 
 
 #: EVERY child status that ENDS a child's participation in its Set, so the Set can retire (backlog
-#: `31y86f`). `executed` means the work landed; `superseded` and `not-executed` mean the plan was
+#: `69sig-vom95`). `executed` means the work landed; `superseded` and `not-executed` mean the plan was
 #: DELIBERATELY RETIRED and will never run. All three are terminal, and none can make further progress,
 #: which is the only property retirement actually needs.
 #:
 #: THE MEASURED BUG THIS FIXES, 2026-09-24. The unfinished-children test compared each child against
 #: `SET_RETIREMENT_DONE_STATUS` ALONE, so ONE deliberately retired child wedged its orchestrator
-#: FOREVER. Set `hostdedup` had four children, all four terminal (`li44r9`, `xdvglg`, `04vf1h` executed;
-#: `nmlx47` superseded on 2026-09-23 because `1f7xno` had overtaken its work), and `a5wdne` was still
-#: reported `dependency-blocked` naming `nmlx47 (superseded)`. The remedy the runner printed -- "run the
+#: FOREVER. Set `hostdedup` had four children, all four terminal (`54zay-qid96`, `52juv-has64`, `75dus-puc97` executed;
+#: `22xur-dow57` superseded on 2026-09-23 because `14kiy-fip96` had overtaken its work), and `78cor-rem47` was still
+#: reported `dependency-blocked` naming `22xur-dow57 (superseded)`. The remedy the runner printed -- "run the
 #: missing children" -- was UNFOLLOWABLE, because a superseded plan must never run.
 #:
 #: IT IS THE LIFECYCLE'S OWN CONTRADICTION, not an edge case: `AGENTS.md` REQUIRES a plan that will
@@ -24347,7 +24347,7 @@ def set_retirement_terminal_statuses() -> frozenset[str]:
 
     DERIVED from `ipd_schema.TERMINAL` rather than re-spelled, so the two cannot drift: adding a
     terminal disposition there admits it here, and adding a NON-terminal status admits nothing. See the
-    note above for the measured bug (backlog `31y86f`) and for why retirement may accept a deliberately
+    note above for the measured bug (backlog `69sig-vom95`) and for why retirement may accept a deliberately
     retired child while a dependency edge may not.
     """
 
@@ -24358,7 +24358,7 @@ def set_retirement_terminal_statuses() -> frozenset[str]:
 
 #: The typed refusal reasons (spec R-9). Four distinct facts that MUST NOT share one message: today
 #: they all surface as "dependency-blocked (unmet dependencies)", which named no dependency at all in
-#: `5e4sb6`'s recorded event (`unfinished_children: []`).
+#: `25fuk-xir76`'s recorded event (`unfinished_children: []`).
 RETIRE_ELIGIBLE = "eligible"
 RETIRE_REFUSED_UNFINISHED_CHILDREN = "unfinished-children"
 RETIRE_REFUSED_NO_CHILDREN = "no-children"
@@ -24387,13 +24387,13 @@ class SetMember(NamedTuple):
     Deliberately NOT the runner `PlanRecord`, and the reason is now a SHAPE reason rather than a
     host-split one. This docstring used to say the runner records were "per-host NamedTuples (oc's
     carries a `kind` agy's lacks), which is exactly why `discover_plans` has to inject
-    `parse_plan_file`"; rununify 06 (`sy7uwh`) unified both, so that claim is retracted. What survives
+    `parse_plan_file`"; rununify 06 (`27map-vos14`) unified both, so that claim is retracted. What survives
     is that a retirement decision needs only a member's id, order and kind, so it carries those three
     and not a plan's whole record.
 
     `status` is the plan file's own `- Status:` bullet, NOT a run-state disposition. The distinction
     matters: `substantially-complete` is a RUN-STATE value and never appears in a plan file's
-    `Status:` (measured: `nna8yz`'s plan file carries `approved`, while `substantially-complete`
+    `Status:` (measured: `43qeb-fip42`'s plan file carries `approved`, while `substantially-complete`
     appears for it only in a run's `state.json`).
     """
 
@@ -24440,7 +24440,7 @@ class RetirementDecision(NamedTuple):
 
     NOT a bare bool, and not a `(bool, list)` pair either. The old shape returned `(False, [])` for
     BOTH "children exist and are unfinished" and "there are no children at all", which is how
-    `5e4sb6`'s durable event came to say "dependency-blocked (unmet dependencies)" while naming no
+    `25fuk-xir76`'s durable event came to say "dependency-blocked (unmet dependencies)" while naming no
     dependency. `reason` distinguishes every refusal cause and `detail` carries the specifics the
     record needs, so a caller cannot write a message it cannot substantiate.
     """
@@ -24466,7 +24466,7 @@ def read_set_membership(repo: Path, setid: str) -> SetMembership:
 
     Resolution is pinned to the `setid` selector kind. `selectors.resolve`'s precedence puts `id6`
     ABOVE `setid`, and this repo really does contain id6-shaped setids (`awhelp`, `clianx`, `detrun`,
-    `agyrun`, `ackme8`, `ocsync`, `awuiux`, `rstodo`), so an unpinned resolve could match a PLAN whose
+    `agyrun`, `59qex-pef48`, `ocsync`, `awuiux`, `rstodo`), so an unpinned resolve could match a PLAN whose
     id6 equals the setid and return one file where the Set has six. Pinning makes that a clean
     no-match instead of a wrong answer.
 
@@ -24590,7 +24590,7 @@ def _split_table_row_backtick_aware(line: str) -> list[str]:
     section note above gives (that module's closure is heavy and most runs never reach this code).
     Importing a private name across modules is the deliberate trade: the alternative is a second copy
     of a 25-line parser whose two versions would silently disagree, which is precisely the failure
-    ``2r306y``/``818uru`` made this module's admission rule about. ``ipd_set_plan`` imports
+    ``86vog-wib51``/``46fix-faq80`` made this module's admission rule about. ``ipd_set_plan`` imports
     ``runner_shared`` only lazily inside one CLI function, so there is no module-level cycle.
 
     Falls back to the naive split if that private helper is ever renamed, because a digest that
@@ -24617,7 +24617,7 @@ def child_table_rows(
     Nothing else is filtered: a caller that wants only Order tokens takes cell 0 itself, which is
     what :func:`parse_declared_child_orders` now does.
 
-    WHY THIS EXISTS AS ITS OWN FUNCTION (orchprobe-02 `8tgg6g` E-01). `parse_declared_child_orders`
+    WHY THIS EXISTS AS ITS OWN FUNCTION (orchprobe-02 `69qiw-huk95` E-01). `parse_declared_child_orders`
     already located this section by schema heading, matched its rows and skipped its alignment row,
     and then discarded every cell but the first. The probe cache needs the SAME rows with ALL their
     cells, and a second scanner would give the retirement gate and the cache two different
@@ -24626,7 +24626,7 @@ def child_table_rows(
     WHY THE CELL TEXT AND NOT A PARSED GRAPH, which is the whole reason the probe digest can exist.
     ``ipd_set_plan.parse_child_table`` returns ``{order: (dep_orders,)}`` and nothing else, so
     swapping a child's Id or rewriting its description leaves its result BYTE-IDENTICAL (measured on
-    `yeh7gc`: ``{'1': (), '2': (), '3': ()}`` before and after both edits). A cache keyed on that
+    `40von-vez38`: ``{'1': (), '2': (), '3': ()}`` before and after both edits). A cache keyed on that
     would be blind to exactly the edits a coverage question turns on, and since the probe SENDS the
     child table as its payload, an edit the key ignores would serve a STALE verdict under apparent
     authority. Keyed on cell text, all three edits move the key.
@@ -24635,7 +24635,7 @@ def child_table_rows(
 
       * ``True``  -> ``ipd_set_plan._split_table_row``, which does not break on a pipe inside a
         backtick span. Required for an ALL-CELLS consumer: measured 2026-09-14, three live
-        orchestrators (`94dhrt`, `mvz3d2`, `rreixg`) contain such a row, one splitting 12 cells
+        orchestrators (`51boj-sam71`, `29fam-tiy74`, `73not-nif25`) contain such a row, one splitting 12 cells
         instead of 4, so a backticked plan filename would fragment into bogus columns.
       * ``False`` -> the historical naive ``split("|")``, preserved for
         :func:`parse_declared_child_orders`, which reads only cell 0. Measured on the same corpus,
@@ -24697,7 +24697,7 @@ def parse_declared_child_orders(orchestrator_text: str) -> tuple[tuple[str, ...]
     and since neither can ever resolve to an Order they refuse. That keeps this function a parser and
     puts the policy in one place.
 
-    THE ROW-WALK IS NOW SHARED with the probe cache's digest (orchprobe-02 `8tgg6g` E-01): it comes
+    THE ROW-WALK IS NOW SHARED with the probe cache's digest (orchprobe-02 `69qiw-huk95` E-01): it comes
     from :func:`child_table_rows`, so the retirement gate and the cache cannot disagree about what a
     child row IS. This function keeps its OWN behavior exactly: it asks for the historical naive
     split (`backtick_aware=False`), because it reads only cell 0 and cell 0 is measured IDENTICAL
@@ -24730,7 +24730,7 @@ def find_unauthored_child_rows(
     THE COMPARISON IS ONE-DIRECTIONAL AND MUST STAY THAT WAY. It refuses only when a DECLARED row
     resolves to nothing. It does NOT refuse when a resolved child has no declared row, because disk
     can legitimately hold MORE children than the table lists: `runprofile` declares Orders 01-05 and
-    has SIX children on disk (`kgpptv`, Order 6). A symmetric "table and disk must match" rule would
+    has SIX children on disk (`82zeg-mic81`, Order 6). A symmetric "table and disk must match" rule would
     refuse a legitimately-extended Set forever. That direction is R-2's business anyway - an extra
     child is simply not `executed` yet - not R-3's.
 
@@ -24763,7 +24763,7 @@ def evaluate_set_retirement(repo: Path, setid: str) -> RetirementDecision:
       3. EVERY child's on-disk `Status:` is TERMINAL, i.e. one of `executed`, `superseded` or
          `not-executed` (still an allowlist, derived from `ipd_schema.TERMINAL` by
          :func:`set_retirement_terminal_statuses`). WIDENED 2026-09-24 from the single value `executed`
-         (backlog `31y86f`): a deliberately retired child can never run, so requiring it to reach
+         (backlog `69sig-vom95`): a deliberately retired child can never run, so requiring it to reach
          `executed` wedged its Set forever while `AGENTS.md` simultaneously REQUIRED such a plan to be
          retired as `superseded`. A retired child ENDS its participation; it does not claim the work
          landed, and a dependency EDGE still refuses it. And
@@ -24805,9 +24805,9 @@ def evaluate_set_retirement(repo: Path, setid: str) -> RetirementDecision:
             ),
         )
 
-    # backlog `31y86f`: a child is finished when it can make NO FURTHER PROGRESS, which is true of all
+    # backlog `69sig-vom95`: a child is finished when it can make NO FURTHER PROGRESS, which is true of all
     # three terminal dispositions and not only of `executed`. Comparing against the single success value
-    # wedged any Set holding a deliberately retired child (measured: `hostdedup`/`nmlx47`).
+    # wedged any Set holding a deliberately retired child (measured: `hostdedup`/`22xur-dow57`).
     _terminal = set_retirement_terminal_statuses()
     unfinished = tuple(
         (m.id6, m.status or "<no Status:>")
@@ -24867,7 +24867,7 @@ def evaluate_set_retirement(repo: Path, setid: str) -> RetirementDecision:
             ),
         )
 
-    # backlog `31y86f`: NAME EACH CHILD'S ACTUAL DISPOSITION rather than asserting they all executed.
+    # backlog `69sig-vom95`: NAME EACH CHILD'S ACTUAL DISPOSITION rather than asserting they all executed.
     # Since a Set may now retire with a `superseded`/`not-executed` child, the old wording would state
     # something FALSE about a retired one, and this string is what a human reads to decide whether a
     # retirement was legitimate.
@@ -24902,17 +24902,17 @@ def evaluate_set_retirement(repo: Path, setid: str) -> RetirementDecision:
 
 
 # ==================================================================================================
-# orchprobe-02 (`8tgg6g`): THE ORCHESTRATOR PROBE VERDICT CACHE, KEYED ON CONTENT
+# orchprobe-02 (`69qiw-huk95`): THE ORCHESTRATOR PROBE VERDICT CACHE, KEYED ON CONTENT
 # ==================================================================================================
 #
-# WHAT THIS IS FOR. Child 03 (`m7gvuz`) asks a MODEL whether an orchestrator carries work no child
+# WHAT THIS IS FOR. Child 03 (`53heq-pic48`) asks a MODEL whether an orchestrator carries work no child
 # covers. That answer costs tokens and time, and re-asking it about an UNMODIFIED orchestrator buys
 # nothing, so the verdict is cached against a digest of the orchestrator's content.
 #
 # WHY NOT A WHOLE-FILE HASH, which is the obvious key and a MEASURED dead end. `ipd_lifecycle`
 # already tried it: `plan_content_digest` hashes exact bytes, and `frozen_region_digest` exists
 # precisely because that made a begin receipt "go stale on every CORRECT execution" (backlog
-# `xmqv5l`). A conforming executor MUST tick checkboxes, fill `Observed evidence` and append
+# `91dud-zak19`). A conforming executor MUST tick checkboxes, fill `Observed evidence` and append
 # `## Workflow history`, so the byte digest changed while the reviewed contract had not. A
 # byte-keyed probe cache would repeat that error and re-spend on every tick.
 #
@@ -24945,7 +24945,7 @@ def evaluate_set_retirement(repo: Path, setid: str) -> RetirementDecision:
 #: rather than `Optional[bool]` because a cached FAIL and an absent entry are different facts and a
 #: caller that cannot tell them apart cannot report the right thing.
 #: Note: The machine-local verdict store (orchestrator-probe-verdicts.json) was retired
-#: by spec 25kzda Section 2.5e; coverage answers are stored in the plan itself via coverage_record.
+#: by spec 76hik-sih74 Section 2.5e; coverage answers are stored in the plan itself via coverage_record.
 PROBE_VERDICT_PASS = "pass"
 PROBE_VERDICT_FAIL = "fail"
 PROBE_VERDICT_UNKNOWN = "unknown"
@@ -24965,14 +24965,14 @@ def _probe_prose_sections() -> tuple[str, ...]:
     )
 
 
-#: The seven unattached prose sections an orchestrator coverage probe reads (probeprose-01 `3brgb6`).
+#: The seven unattached prose sections an orchestrator coverage probe reads (probeprose-01 `26maf-vet84`).
 #: Spelled through `ipd_schema`'s `H_*` constants, never as literal strings.
 PROBE_PROSE_SECTIONS: tuple[str, ...] = _probe_prose_sections()
 
 
 def probe_cache_payload(orchestrator_text: str) -> dict[str, Any]:
     """The exact three inputs the probe reasons about: E-item ACTION TEXT, child-table ROW CELLS,
-    and unattached ALLOWLISTED PROSE SECTIONS (probeprose-01 `3brgb6`).
+    and unattached ALLOWLISTED PROSE SECTIONS (probeprose-01 `26maf-vet84`).
 
     Returned as a mapping rather than a string so :func:`orchestrator_probe_excerpt` can render the
     SAME object into its prompt that :func:`probe_cache_digest` hashes. That identity is a
@@ -24987,12 +24987,12 @@ def probe_cache_payload(orchestrator_text: str) -> dict[str, Any]:
 
     THE ALLOWLIST RATIONALE (E-05):
     The seven sections are chosen on measured NET hazard density (raw pattern hits minus 45% negation
-    false positives) and on spec contracts (`r07vma` Section 3a limit 1), not on taste:
+    false positives) and on spec contracts (`94van-duw76` Section 3a limit 1), not on taste:
       * `Detailed Implementation Checklist (TODO)`: 16.5% size, 17 raw hits, 4 NET hits, 0/61 churn.
       * `Required tests / validation`: 30.7% size, 16 raw hits, 15 NET hits (highest NET density 0.30), 0/61 churn.
       * `Scope check`: 18.9% size, 11 raw hits, 3 NET hits, 1/61 churn.
-      * `Cross-IPD validation`: 51.6% size, 4 raw hits, 4 NET hits, 1/61 churn (spec `r07vma` 3a.1 contract).
-      * `Completion criteria (the whole Set is done only when)`: 50.1% size, 1 raw hit, 1 NET hit, 1/61 churn (spec `r07vma` 3a.1 contract).
+      * `Cross-IPD validation`: 51.6% size, 4 raw hits, 4 NET hits, 1/61 churn (spec `94van-duw76` 3a.1 contract).
+      * `Completion criteria (the whole Set is done only when)`: 50.1% size, 1 raw hit, 1 NET hit, 1/61 churn (spec `94van-duw76` 3a.1 contract).
       * `Goal`: 21.9% size, 0 raw, 0 NET, 0/61 churn (cheap context framing the question).
       * `Validation and cross-check (verify before reporting the Set complete)`: 5.9% size, 0 raw, 0 NET, 0/61 churn.
 
@@ -25001,14 +25001,14 @@ def probe_cache_payload(orchestrator_text: str) -> dict[str, Any]:
     Raw counts are an upper bound on obligations, never a count of them.
 
     EXCLUDED SECTIONS:
-      * `Workflow history` (132.7% size, 61/61 churn) is excluded to protect `xmqv5l`: appending a history line must not re-probe.
+      * `Workflow history` (132.7% size, 61/61 churn) is excluded to protect `91dud-zak19`: appending a history line must not re-probe.
       * `Child IPDs, sequence, and dependencies` prose (90.5% size, lowest density 0.03 hits/kchar) is excluded because table row cells are already a key.
       * `Approval and execution gate` (88.1% size, raw 0.38, NET 0.29) is excluded because all 55 raw hits are boilerplate (12 negations, 4 verbatim approval templates, remainder terminal recital; 0 deliverables across all 16 candidate orchestrators).
       * `Open questions` (49.7% size, 4 hits, 2/61 churn) is excluded because questions are not obligations and churn as resolved.
 
     WHAT THE ALLOWLIST AND EXTRACTOR DO NOT REACH (RESIDUAL GAPS):
       * Non-allowlisted sections leave 83 residual raw pattern hits invisible (55 gate boilerplate, 13 history, etc.).
-      * Indented lines following a checklist leaf or `- Key: value` subfield inside allowlisted sections remain excluded from `prose_sections` (pinned in code by E-04's `c3`), leaving 125 residual indented lines (29,148 characters across 93 corpus orchestrators measured 2026-10-16 under plan `u1l9rx`) invisible to both extractors, while indented continuation lines of unattached prose bullets and paragraphs are joined onto their opening lines.
+      * Indented lines following a checklist leaf or `- Key: value` subfield inside allowlisted sections remain excluded from `prose_sections` (pinned in code by E-04's `c3`), leaving 125 residual indented lines (29,148 characters across 93 corpus orchestrators measured 2026-10-16 under plan `13res-nek92`) invisible to both extractors, while indented continuation lines of unattached prose bullets and paragraphs are joined onto their opening lines.
 
     ACCEPTED ONE-TIME INVALIDATION:
     Widening changes the payload and moves every digest. All 26 entries in the store (`.aw/state/runtime/orchestrator-probe-verdicts.json`:
@@ -25016,7 +25016,7 @@ def probe_cache_payload(orchestrator_text: str) -> dict[str, Any]:
     because there are 0 `- Kind: orchestrator` plans in `.aw/records/plans/pending/`. A miss reads `unknown` and probes, so the invalidation
     clears nothing and cannot launder an uncovered plan. Dual-digest or versioned-digest fallbacks were refused because serving an old verdict
     under the narrow key is the exact stale-verdict defect this widening closes.
-    Note that under `go6vzi` (`u1l9rx`), joining wrapped unattached prose continuations introduces a one-time coverage-fingerprint shift for orchestrators with wrapped prose bullets.
+    Note that under `40xaf-sux70` (`13res-nek92`), joining wrapped unattached prose continuations introduces a one-time coverage-fingerprint shift for orchestrators with wrapped prose bullets.
 
     STANDING RE-PROBE COST AND METHODOLOGY (F-10):
     Over the 61 executed orchestrators with an approved revision in git history, comparing newest-approved to final:
@@ -25058,9 +25058,9 @@ def e_item_action_blocks(orchestrator_text: str) -> tuple[str, ...]:
     Anchoring on the PARSER's line number rather than re-matching the leaf pattern keeps one
     definition of what a leaf IS; this function only decides where its action ENDS. Measured over the
     ten live pending orchestrators at 2026-09-19, that lost 58 percent of the action prose (11,758 of
-    27,949 characters), and on the worst plan (`wfjsp4`) it kept only 10 percent.
+    27,949 characters), and on the worst plan (`13sik-geg15`) it kept only 10 percent.
 
-    THE TERMINATION RULE LIVES IN `agent_workflows.ipd_lint.leaf_action_blocks` (qurgra `168p5j` E-01),
+    THE TERMINATION RULE LIVES IN `agent_workflows.ipd_lint.leaf_action_blocks` (67vev-yaj13 `57mod-vak74` E-01),
     beside `ipd_lint.parse`, so `ipd_lifecycle.frozen_region_digest` and this probe cache share the
     single canonical block rule rather than forking a fourth definition of "where does an action end".
     This function remains as a thin kind-filtering wrapper over `ipd_lint.leaf_action_blocks`.
@@ -25088,7 +25088,7 @@ def probe_cache_digest(orchestrator_text: str) -> str:
     (Approval and execution gate, Open questions, Deferred, explanatory paragraphs in Child IPDs),
     and indented lines following a checklist leaf or `- Key: value` subfield inside allowlisted sections
     (indented continuation lines of unattached prose bullets and paragraphs are joined and covered,
-    causing a one-time fingerprint shift for orchestrators with wrapped prose bullets under `go6vzi`).
+    causing a one-time fingerprint shift for orchestrators with wrapped prose bullets under `40xaf-sux70`).
 
     DELIBERATE DIVERGENCE FROM :func:`ipd_lifecycle.frozen_region_digest`, stated because the
     overlap is large and the difference is the entire justification for a second function:
@@ -25107,8 +25107,8 @@ def probe_cache_digest(orchestrator_text: str) -> str:
 
 
 # ==================================================================================================
-# orchprobe-03 (`m7gvuz`): THE PRE-RUN ORCHESTRATOR COVERAGE PROBE AND ITS GATE
-# (spec `77tr3o` R-5's premise, made CHECKED rather than assumed)
+# orchprobe-03 (`53heq-pic48`): THE PRE-RUN ORCHESTRATOR COVERAGE PROBE AND ITS GATE
+# (spec `95mon-hep29` R-5's premise, made CHECKED rather than assumed)
 # ==================================================================================================
 #
 # WHAT THIS IS FOR, and why it cannot be a pattern match. The runner RETIRES an orchestrator once
@@ -25116,7 +25116,7 @@ def probe_cache_digest(orchestrator_text: str) -> str:
 # (`ipd_lifecycle.ROLLUP_OMITTED_GATES`), on the premise that a parent's items are "performed by
 # NOBODY". When a parent carries work no child covers, that premise is FALSE and the work is reported
 # complete having been neither performed NOR verified. That is not hypothetical: on 2026-09-08
-# `aw oc run` retired `rh5tt6` (commit `8b4e1570`, message "Its own `E-*`/`V-*` items were NOT
+# `aw oc run` retired `60vaf-qeb84` (commit `8b4e1570`, message "Its own `E-*`/`V-*` items were NOT
 # performed") while its E-02 - a repo-wide suite run, leak sanitization, and an end-to-end install
 # proof the plan itself calls "the part no child owns" - still read `Execution state: pending` with a
 # blank V-02.
@@ -25136,8 +25136,8 @@ def probe_cache_digest(orchestrator_text: str) -> str:
 # former is retried to a budget and then WARNED PAST so a model outage cannot halt an otherwise fine
 # run, while the latter BLOCKS. A tri-state cannot express that split, which is why there are four.
 #
-# WHAT THIS SECTION DOES NOT OWN: the retirement predicate and the rollup transition (`77tr3o` and
-# `pgq326` own both), and any `ipd_lint` rule (REJECTED by `77tr3o` R-5's resolution; `ipd_lint.py`
+# WHAT THIS SECTION DOES NOT OWN: the retirement predicate and the rollup transition (`95mon-hep29` and
+# `74son-qip74` own both), and any `ipd_lint` rule (REJECTED by `95mon-hep29` R-5's resolution; `ipd_lint.py`
 # still contains zero occurrences of "orchestrator" and `tests/test_orchestrator_retirement.py
 # ::TheRejectedShapeWasNotTaken` pins that).
 
@@ -25339,7 +25339,7 @@ def classify_probe_reply(
     - After "contains executions" every further non-empty line must start with :data:`PROBE_QUOTE_PREFIX`
       (any other line makes the whole answer `unknown`).
     - A `QUOTE:` line whose text does not occur in the excerpt after collapsing runs of whitespace is
-      DISCARDED and counted, not fatal (spec `25kzda` 2.5b A.3).
+      DISCARDED and counted, not fatal (spec `76hik-sih74` 2.5b A.3).
     - At least one valid quote is required, else `unknown`.
     - Both sentinels anywhere in the reply text is `unknown`.
     - Empty reply or `transport_ok=False` stays `could-not-ask`.
@@ -26342,7 +26342,7 @@ def enforce_freeze_time_refusal(
     review_unreviewed_deps: bool = False,
     allow_waitable_external_deps: bool = False,
 ) -> None:
-    """Freeze-time whole-run refusal gate (spec `z7nbn1` 1.3, 1.4, 1.7; plan `jdn790`).
+    """Freeze-time whole-run refusal gate (spec `52zoy-zeg35` 1.3, 1.4, 1.7; plan `43dok-caf63`).
 
     Refuses the WHOLE RUN before any session, lane worktree, lease, or run directory
     is created if any selected artifact has:
@@ -26910,7 +26910,7 @@ def enforce_orchestrator_shape_gate(
     *,
     repo: Path,
 ) -> tuple[tuple[ProbeTarget, Any], ...]:
-    """Gate the run on orchestrator checklist shape conformance (spec `r07vma` R8).
+    """Gate the run on orchestrator checklist shape conformance (spec `94van-duw76` R8).
 
     Calls child 01's shared conformance function :func:`ipd_lint.orchestrator_row_conformance`
     over every queued orchestrator resolved by :func:`queued_orchestrator_targets`.
@@ -26961,7 +26961,7 @@ def enforce_orchestrator_shape_gate(
 
 
 # ==================================================================================================
-# specpause-01 (`1g4i1t`): THE SPEC-EDIT ACKNOWLEDGEMENT GATE (spec `25kzda` 2.5c)
+# specpause-01 (`72bir-bef11`): THE SPEC-EDIT ACKNOWLEDGEMENT GATE (spec `76hik-sih74` 2.5c)
 # ==================================================================================================
 
 SPEC_EDIT_ACK_REFUSAL_CODE = "spec-edit-unacknowledged"
@@ -27205,7 +27205,7 @@ def enforce_spec_edit_ack_gate(
 
 
 # ==================================================================================================
-# basegate: THE MAIN-TYPECHECK RUN-START GATE (spec `25kzda` 2.5g)
+# basegate: THE MAIN-TYPECHECK RUN-START GATE (spec `76hik-sih74` 2.5g)
 # ==================================================================================================
 
 MAIN_TYPECHECK_REFUSAL_CODE = "main-typecheck-failed"
@@ -27400,7 +27400,7 @@ def enforce_main_typecheck_gate(
 
 
 # ==================================================================================================
-# cihealth-03 (`s4z5n8`): THE RED-CI RUN-START GATE (spec `25kzda` 2.5f)
+# cihealth-03 (`36guv-mow72`): THE RED-CI RUN-START GATE (spec `76hik-sih74` 2.5f)
 # ==================================================================================================
 
 RED_CI_ALLOW = "ALLOW"
@@ -27418,7 +27418,7 @@ _UNSET_COUNT: Any = object()
 
 @dataclass(frozen=True)
 class RedCiGateDecision:
-    """Verdict of the red-CI run-start gate (`s4z5n8` E-01/E-02)."""
+    """Verdict of the red-CI run-start gate (`36guv-mow72` E-01/E-02)."""
 
     verdict: str
     message: str = ""
@@ -27444,7 +27444,7 @@ class RedCiGateDecision:
 
 
 class RedCiRefusalError(DriverError):
-    """Raised when the red-CI run-start gate refuses a run (`s4z5n8` E-02)."""
+    """Raised when the red-CI run-start gate refuses a run (`36guv-mow72` E-02)."""
 
     def __init__(
         self,
@@ -27554,7 +27554,7 @@ def decide_red_ci_gate(
     ci_red_exempt_sets: Iterable[str] | None = None,
     override_reason: str | None = None,
 ) -> RedCiGateDecision:
-    """Pure red-CI gate predicate (`s4z5n8` E-01, spec `25kzda` 2.5f).
+    """Pure red-CI gate predicate (`36guv-mow72` E-01, spec `76hik-sih74` 2.5f).
 
     Rules:
     - `interval <= 0` returns `ALLOW` silently.
@@ -28048,7 +28048,7 @@ def enforce_red_ci_gate(
     warn_fn: Callable[[str], None] | None = None,
     raise_on_refuse: bool = True,
 ) -> RedCiGateDecision:
-    """Enforce the red-CI run-start stop (`s4z5n8` E-02, spec `25kzda` 2.5f).
+    """Enforce the red-CI run-start stop (`36guv-mow72` E-02, spec `76hik-sih74` 2.5f).
 
     Sited in `initialize_run_core` immediately after `run_start_checkup` and BEFORE the
     `--prepare-only` early return, so both hosts inherit it and `--prepare-only` cannot
@@ -28572,7 +28572,7 @@ def emit_agent_run_refusal_record(
     cmd: str,
     run_dir: Path | None = None,
 ) -> None:
-    """Emit an `aw.agent/v1` result record for a refused run under `--agent` (`s4z5n8` E-02)."""
+    """Emit an `aw.agent/v1` result record for a refused run under `--agent` (`36guv-mow72` E-02)."""
     from agent_workflows import agent_schema
 
     rec: dict[str, Any] = {
@@ -28623,7 +28623,7 @@ def emit_agent_run_start_record(
     cmd: str,
     exit_code: int = 0,
 ) -> None:
-    """Emit an `aw.agent/v1` result record for a started/prepared run under `--agent` (`s4z5n8` E-02)."""
+    """Emit an `aw.agent/v1` result record for a started/prepared run under `--agent` (`36guv-mow72` E-02)."""
     from agent_workflows import agent_schema
 
     st: dict[str, Any] = {}
@@ -28659,8 +28659,8 @@ def emit_agent_run_start_record(
 
 
 # ==================================================================================================
-# orchretire-03 (`pgq326`): THE SHARED ACTION DECIDER AND THE SHARED DISPATCH OUTCOME
-# (spec `77tr3o` R-7, R-8, R-9, R-10)
+# orchretire-03 (`74son-qip74`): THE SHARED ACTION DECIDER AND THE SHARED DISPATCH OUTCOME
+# (spec `95mon-hep29` R-7, R-8, R-9, R-10)
 # ==================================================================================================
 #
 # THE TWO THINGS THIS SECTION OWNS, and why they are one section rather than two.
@@ -28679,16 +28679,16 @@ def emit_agent_run_start_record(
 # it. Keeping the pair together is deliberate: `action_for` is what makes an item reach this outcome,
 # so a reader who finds one immediately sees the other.
 #
-# WHY BOTH LIVE HERE RATHER THAN IN `oc_runipd`. The anti-re-fork discipline `2r306y`/`818uru`
+# WHY BOTH LIVE HERE RATHER THAN IN `oc_runipd`. The anti-re-fork discipline `86vog-wib51`/`46fix-faq80`
 # established is binding: shared runner logic has ONE definition in this module and is IMPORTED by
-# both hosts. `agy_runipd` already imports ~40 names FROM `oc_runipd` (tracked as backlog `cnwy8g`),
+# both hosts. `agy_runipd` already imports ~40 names FROM `oc_runipd` (tracked as backlog `34saw-rug18`),
 # so adding to that pile would deepen a layering defect the repo is actively paying down. And a
 # COPY is the specific failure spec R-10 names: two identical bodies have no disagreement today, which
 # is exactly why nothing signals when one is edited.
 #
 # ---- THE THREE-WAY OUTCOME, WHICH REPLACES ONE `else` --------------------------------------------
 #
-# The pre-`pgq326` dispatch branch (commit `394238996^`, in `oc_runipd.run_queue`'s
+# The pre-`74son-qip74` dispatch branch (commit `394238996^`, in `oc_runipd.run_queue`'s
 # `if runnable.get("action") == "orchestrate":` block after the `_set_children_all_executed` /
 # `finalize_orchestrator` test) wrote ONE status on ANY failure:
 #
@@ -28700,9 +28700,9 @@ def emit_agent_run_start_record(
 # event was literally named `orchestrator-deferred`, and a deferral is by definition something you
 # return to.
 #
-# But "just leave it queued" (backlog `kxkc04`'s prescription) is correct for only ONE of the failures
-# that `else` covered. Two distinct reasons were recorded on a single real run: `5e4sb6 |
-# not-all-children-executed` and `rh5tt6 | finalize-refused`. Leaving the SECOND reconsiderable would
+# But "just leave it queued" (backlog `44kix-taj65`'s prescription) is correct for only ONE of the failures
+# that `else` covered. Two distinct reasons were recorded on a single real run: `25fuk-xir76 |
+# not-all-children-executed` and `60vaf-qeb84 | finalize-refused`. Leaving the SECOND reconsiderable would
 # retry a structural refusal on every loop iteration and SPIN FOREVER, which is the one regression
 # worse than the bug. Hence three outcomes, not two:
 #
@@ -28744,7 +28744,7 @@ ORCH_DISPATCH_TERMINATE = "terminate"
 #: `reason` field, so the record names the actual cause.
 ORCH_REASON_UNFINISHED_CHILDREN = "children-unfinished"
 ORCH_REASON_DEAD_CHILDREN = "children-terminally-failed"
-#: Unfinished children that are awaiting human approval and were never dispatched (swk6r8).
+#: Unfinished children that are awaiting human approval and were never dispatched (61qav-zon70).
 #: A SUBSET of the dead-children condition (terminal, not success, but never dispatched).
 #: Justified from repository evidence: `initial_queue_status` freezes any plan status outside
 #: `NON_TERMINAL_QUEUE_STATUSES` as `reviewed` (never dispatched), and an `approved` queue status
@@ -28773,12 +28773,12 @@ ORCH_REASON_NO_ORCHESTRATOR = "no-orchestrator"
 
 # ---- the REASON -> (human reason, REMEDY) mapping, so a refused orchestrator says what to do -------
 #
-# WHY THIS EXISTS (runghostid `zyw4n3` E-02). The typed reasons above were already precise and already
+# WHY THIS EXISTS (runghostid `44moj-big65` E-02). The typed reasons above were already precise and already
 # durable, and they still reached NO read surface: RECONSIDER wrote its reason only into
 # `events.jsonl`, and TERMINATE wrote `orchestrator_refusal_reason`, which no renderer consumes. So a
 # run that did nothing printed a green summary and the operator inferred "nothing happened" from a
 # table row with an empty `Verify` column. This maps each reason onto the `Refusal` record
-# `orchprobe` `r2i1b1` ships, which BOTH read surfaces already render, and adds the half neither the
+# `orchprobe` `47sav-zer94` ships, which BOTH read surfaces already render, and adds the half neither the
 # event nor the bespoke field ever had: a REMEDY.
 #
 # KEYED ON `ORCH_REASON_*`, NEVER ON `RETIRE_REFUSED_*`, AND THE DISTINCTION IS NOT COSMETIC. Two
@@ -28825,7 +28825,7 @@ _ORCH_REASON_TEXT: dict[str, tuple[str, str]] = {
         "--by-human --message ...` and run the Set again. Do NOT remove the child's row from the "
         "orchestrator's table to clear this, which would retire the parent over work that never completed",
     ),
-    # After swk6r8 / ntto7n, an unapproved child has its own code ORCH_REASON_CHILDREN_NOT_APPROVED.
+    # After 61qav-zon70 / 76toy-kof61, an unapproved child has its own code ORCH_REASON_CHILDREN_NOT_APPROVED.
     # ORCH_REASON_DEAD_CHILDREN is returned when a child actually ran and failed (or when failed
     # children are mixed with unapproved ones). The key is kept so historical run records
     # (`orchestrator_refusal_reason: children-terminally-failed`) still render their mapped text.
@@ -28921,7 +28921,7 @@ class OrchestratorDispatch(NamedTuple):
     `outcome` is one of the three `ORCH_DISPATCH_*` values. `reason` is one of the `ORCH_REASON_*`
     values (empty for RETIRE). `detail` is one human-readable sentence, always populated, safe to put
     straight into an event payload. `unfinished` carries `(id6, status)` pairs so the record can say
-    WHY a child does not count rather than only that it does not - the `5e4sb6` defect.
+    WHY a child does not count rather than only that it does not - the `25fuk-xir76` defect.
 
     DECIDES ONLY. It writes no status, performs no transition, and touches no file.
     """
@@ -28955,7 +28955,7 @@ def determine_action(
 
 
 #: Statuses that mean "this queue item is currently in-flight or recoverable", so a live run holding
-#: it in its queue is actively working on the plan (lifegate urv602, backlog dvonrn D2/D3).
+#: it in its queue is actively working on the plan (lifegate 79yoz-woh76, backlog 63faz-gir86 D2/D3).
 #:
 #: Derived from the `# in-flight / recoverable` banner in `runner_shutdown.KNOWN_ITEM_STATUSES`:
 #: `queued`, `running`, `interrupted`, `integration-deferred`, `merge-retry`.
@@ -28977,7 +28977,7 @@ def determine_action(
 #:
 #: NOTE: This set answers a DIFFERENT question from `TERMINAL_STATES` (which keys dependency cascade
 #: and retirement behavior) and must not be merged with it.
-#: Non-terminal disposition for an item awaiting human answers to emergent questions (spec 6kwd2e R3, qchan-02 epsti7).
+#: Non-terminal disposition for an item awaiting human answers to emergent questions (spec 21bis-mex58 R3, qchan-02 57xaf-ruv70).
 AWAITING_HUMAN_STATUS: str = "awaiting-human"
 
 IN_FLIGHT_QUEUE_STATUSES: frozenset[str] = frozenset(
@@ -29019,7 +29019,7 @@ ATTENDED_REQUIRED_CODE: str = "attended-session-required"
 
 
 #: Queue-entry key marking an execute of an `Attended: required` plan that this run will hand to an
-#: INTERACTIVE session at a terminal instead of a headless turn (backlog `rfofos`, DECISIONS D176).
+#: INTERACTIVE session at a terminal instead of a headless turn (backlog `70xod-wod58`, DECISIONS D176).
 ATTENDED_KEY: str = "attended"
 
 
@@ -29031,7 +29031,7 @@ def hold_attended_plan(
     Such a plan needs a human present while it runs (it asks the maintainer live questions), and a
     HEADLESS runner turn cannot ask. Dispatching one headless was measured to burn a turn that does
     the read-only first step, marks everything else blocked, and files a "run this attended" stub
-    (`lkn1zt` -> `ee3htj`, 2026-10-17).
+    (`43qag-vaz74` -> `15kuv-piw69`, 2026-10-17).
 
     ``interactive`` (the run is at a terminal with no ``--unattended``): the entry stays QUEUED and is
     marked :data:`ATTENDED_KEY`. When its turn comes the runner pauses the queue and opens an
@@ -29171,7 +29171,7 @@ def run_attended_turn(
     The session opens in the item's worktree (or the repository) with a first message naming the
     plan, saying the maintainer is present, and pointing at the runner prompt (which carries the
     required outcome path). The runner then scores, verifies, finalizes and integrates the item
-    exactly as it would a headless turn, and continues the queue. Backlog ``rfofos``; D176.
+    exactly as it would a headless turn, and continues the queue. Backlog ``70xod-wod58``; D176.
     """
 
     from agent_workflows import attended_session as att
@@ -29284,7 +29284,7 @@ def initial_queue_status(status: str | None, *, action: str | None = None) -> st
     orchestrators at queue build, before any agent turn, for zero tokens; three `20260913` runs lost
     10, 12 and 16 items the same way.
 
-    IT ALSO VIOLATED A WRITTEN PROHIBITION. Spec `20260826-25kzda-01` 2.9 requires an `executed:` edge to
+    IT ALSO VIOLATED A WRITTEN PROHIBITION. Spec `20260826-76hik-sih74-01` 2.9 requires an `executed:` edge to
     be decided "by the consuming action and by nothing else: not by queue membership ... An
     implementation that lets the same edge be satisfied or refused depending on queue membership is the
     evadability defect this section exists to prevent." `edge_satisfied`'s EXTERNAL branch reads the
@@ -29304,7 +29304,7 @@ def initial_queue_status(status: str | None, *, action: str | None = None) -> st
     `tests/test_oc_runipd.py` keeps passing: this function changes the answer ONLY for a status that is
     terminal on disk.
 
-    A `skip` ENTRY MUST NEVER BE BORN `queued` (artdispatch 7icz68 E-06): `execute_item_core` treats
+    A `skip` ENTRY MUST NEVER BE BORN `queued` (artdispatch 66cad-wek13 E-06): `execute_item_core` treats
     any non-`review` action as an execute turn, so a `queued` entry with action `skip` would be executed.
     An entry with action `skip` that would otherwise start `queued` is therefore frozen as `not-run`.
     """
@@ -29334,7 +29334,7 @@ def action_for(
     authoring_complete: bool | None = None,
     for_legality: bool = False,
 ) -> str:
-    """Decide the driver action for a plan given its Kind + Status (spec R-10, `z7nbn1` 1.2/5.6).
+    """Decide the driver action for a plan given its Kind + Status (spec R-10, `52zoy-zeg35` 1.2/5.6).
 
     Delegates to `run_selection_policy.runner_action`.
     """
@@ -29564,7 +29564,7 @@ def dispatch_orchestrator_item(
     """PERFORM the retire/reconsider/terminate outcome for one `orchestrate` item. BOTH HOSTS.
 
     This is the function `aw oc run` and `aw agy run` both call in place of an agent turn, and sharing
-    the OUTCOME (not merely the DECISION) is the point of spec R-10 as `pgq326` E-07 reads it: E-04
+    the OUTCOME (not merely the DECISION) is the point of spec R-10 as `74son-qip74` E-07 reads it: E-04
     makes agy DECIDE `orchestrate`, and without a shared performer agy would still have to grow its own
     branch, which is the second copy the anti-re-fork discipline forbids.
 
@@ -29574,23 +29574,23 @@ def dispatch_orchestrator_item(
                      eligibility verdict so the transition VALIDATES the same decision rather than
                      recomputing a possibly-different one. On success the item becomes `executed` and
                      an `orchestrator-finalized` event is written. On REFUSAL the outcome is rewritten
-                     to TERMINATE with reason `finalize-refused`, never to RECONSIDER: `rh5tt6` proves
+                     to TERMINATE with reason `finalize-refused`, never to RECONSIDER: `60vaf-qeb84` proves
                      a refusal can be structural, and retrying it every iteration would SPIN, which is
                      the one regression worse than the bug this plan fixes.
       * RECONSIDER - write NO status. The item stays `queued` and a later iteration re-tests it.
       * TERMINATE  - write `terminal_status` with the SPECIFIC reason, so the record never claims an
-                     unmet dependency it cannot name (the `5e4sb6` defect).
+                     unmet dependency it cannot name (the `25fuk-xir76` defect).
 
     THE EVENT NAME `orchestrator-deferred` IS KEPT for continuity with the 28 already on disk, but its
     `reason` now carries one of the `ORCH_REASON_*` values instead of collapsing four distinct facts
     into one message. `terminated` says plainly which of the two dispositions the record got, so a
     reader need not infer it from the status.
 
-    EVERY REFUSING OUTCOME NOW RECORDS A `Refusal` (runghostid `zyw4n3`), which is what makes any of
+    EVERY REFUSING OUTCOME NOW RECORDS A `Refusal` (runghostid `44moj-big65`), which is what makes any of
     the above reach an operator. Before this, the two halves of this one function reported
     DIFFERENTLY: RECONSIDER wrote its typed reason only into `events.jsonl`, and TERMINATE wrote
     `orchestrator_refusal_reason`/`orchestrator_refusal_detail`, which no RENDER surface reads. Both
-    now also go through `record_refusal`, `orchprobe` `r2i1b1`'s ONE writer, whose record the run
+    now also go through `record_refusal`, `orchprobe` `47sav-zer94`'s ONE writer, whose record the run
     summary's diagnostics block and `aw runs`' `Issue` column both already render. The bespoke fields
     are KEPT: they are documented as additive and `tests/test_orchestrator_retirement.py` asserts
     them, so removing them is a separate, provable change.
@@ -29724,7 +29724,7 @@ def dispatch_orchestrator_item(
         # does, so it is RE-SELECTED when its children complete. Recording the deferral is still
         # required: an unlabelled item with no event would be indistinguishable from one never reached.
         #
-        # runghostid (`zyw4n3`) E-01: THE SAME ARGUMENT, ONE LAYER FURTHER OUT. The event was not
+        # runghostid (`44moj-big65`) E-01: THE SAME ARGUMENT, ONE LAYER FURTHER OUT. The event was not
         # enough either, because no READ surface consumes `events.jsonl`, so the deferral reason was
         # computed precisely and then discarded: the operator saw a green summary over a run that did
         # nothing. The `Refusal` record is what the summary's diagnostics block and `aw runs` already
@@ -29733,7 +29733,7 @@ def dispatch_orchestrator_item(
         # STILL NO STATUS, WHICH THIS MUST NOT DISTURB. The refusal record is not a status and no
         # surface derives one from it: the item remains `queued`, so the selection pass re-admits it
         # once `dependency_status` reports its children satisfied. Writing a terminal
-        # `dependency-blocked` here is the defect `pgq326` fixed (it excluded an orchestrator whose
+        # `dependency-blocked` here is the defect `74son-qip74` fixed (it excluded an orchestrator whose
         # children finished LATER IN THE SAME RUN, from an event literally named
         # `orchestrator-deferred`), and the clear at the top of this function is what keeps this
         # record from becoming the same kind of durable lie on the success path.
@@ -29764,7 +29764,7 @@ def dispatch_orchestrator_item(
 
     item["status"] = terminal_status
     # The flat list keeps its existing shape (`list[str]`) for every existing consumer, and it is now
-    # NON-EMPTY whenever a child is nameable, which is the `5e4sb6` fix: its event carried
+    # NON-EMPTY whenever a child is nameable, which is the `25fuk-xir76` fix: its event carried
     # `unfinished_children: []` and its summary still read "dependency-blocked (unmet dependencies)".
     item["unsatisfied_dependencies"] = [
         f"executed:{child}" for child, _st in decision.unfinished
@@ -29777,7 +29777,7 @@ def dispatch_orchestrator_item(
         item["dependency_block_recovery"] = recovery_hint
     # The typed cause, additive, so a consumer need not parse prose to learn WHICH refusal happened.
     #
-    # KEPT, NOT REPLACED, by the `Refusal` record below (runghostid `zyw4n3` E-03). These two fields
+    # KEPT, NOT REPLACED, by the `Refusal` record below (runghostid `44moj-big65` E-03). These two fields
     # are read by `tests/test_orchestrator_retirement.py`, so the honest statement is that no RENDER
     # surface consumes them while a TEST does; renaming or dropping them is a separate, provable
     # change. The same is true of `unsatisfied_dependencies`/`unsatisfied_dependency_reasons` above,
@@ -29816,7 +29816,7 @@ def dispatch_orchestrator_item(
     return decision
 
 
-# ---- the DRAIN-TIME classification: "not ready yet" vs "can never be ready" (depblock 01, akzy45) -
+# ---- the DRAIN-TIME classification: "not ready yet" vs "can never be ready" (depblock 01, 50fog-jax22) -
 #
 # WHY THIS EXISTS. ONE status, `dependency-blocked`, carried TWO incompatible facts, and the drain arm
 # treated both as the second. `dependency-blocked` is in `TERMINAL_STATES` and each host's selection
@@ -29852,14 +29852,14 @@ def dispatch_orchestrator_item(
 #     would give opposite answers to one question - which is precisely the 2026-09-04 outage
 #     (`runorder` F-7) that `cascade_dependency_blocked`'s docstring records.
 #
-# NO SPIN IS POSSIBLE, which is the risk `kxkc04`'s "just leave it queued" prescription ran into and
+# NO SPIN IS POSSIBLE, which is the risk `44kix-taj65`'s "just leave it queued" prescription ran into and
 # `dispatch_orchestrator_item` records. A TRANSIENT verdict is reachable ONLY when every unsatisfied
 # prerequisite is non-terminal, and nothing in the dispatch loop re-queues such a prerequisite, so the
 # drain arm still BREAKS out of the run on this path exactly as before. The item is left `queued` for
 # the NEXT invocation, where a bare `resume` re-queues an `interrupted` prerequisite with no flag at
 # all (`requeue_interrupted`, called before the loop). Transience here is ACROSS invocations; this
 # predicate deliberately adds no mid-run re-queue, and adding one would re-dispatch work whose outcome
-# the driver never established - which spec `c4gd2h` R19's indeterminate refusal exists to prevent.
+# the driver never established - which spec `62zek-fof27` R19's indeterminate refusal exists to prevent.
 
 #: The verdicts `classify_drain_block` returns. PERMANENT keeps the terminal `dependency-blocked`
 #: label; TRANSIENT is left `queued` and REPORTED (never silently statusless).
@@ -29926,7 +29926,7 @@ def classify_drain_block(
     returns PERMANENT: an unparseable token, a `spec`/`backlog` or external target, a prerequisite
     absent from the queue, and the no-dependencies case. Over-labelling costs an operator one
     `--retry-incomplete`; UNDER-labelling would leave a genuinely dead item looking recoverable and
-    could turn a clean dead end into an unbounded wait, which is the regression `7nkcgp` was guarding
+    could turn a clean dead end into an unbounded wait, which is the regression `98det-qay16` was guarding
     when it preserved this behavior on purpose.
 
     `terminal_states`/`success_states`/`review_success_states` and `parse_token` are INJECTED rather
@@ -29937,7 +29937,7 @@ def classify_drain_block(
     """
 
     if not unsatisfied:
-        # No nameable unmet dependency. This is the `5e4sb6` SHAPE - a terminal label with nothing to
+        # No nameable unmet dependency. This is the `25fuk-xir76` SHAPE - a terminal label with nothing to
         # point at - so it is emphatically not something to call transient and wait on. Keep today's
         # behavior and let the existing path record it.
         return DrainBlockVerdict(
@@ -30135,7 +30135,7 @@ def record_transient_dependency_wait(
 
 
 def waits_on_awaiting_human(item: Mapping[str, Any], state: Any) -> bool:
-    """True when a prerequisite of `item`, transitively, is `awaiting-human` (spec 6kwd2e R3.6, qchan-02 epsti7 E-04)."""
+    """True when a prerequisite of `item`, transitively, is `awaiting-human` (spec 21bis-mex58 R3.6, qchan-02 57xaf-ruv70 E-04)."""
     if isinstance(state, Mapping) and "queue" in state:
         queue = state.get("queue") or []
     elif isinstance(state, Sequence):
@@ -30228,7 +30228,7 @@ def find_awaiting_human_upstream(item: Mapping[str, Any], state: Any) -> list[st
 
 
 def update_awaiting_upstream(state: dict[str, Any]) -> None:
-    """Record awaiting_upstream on queued items whose prerequisites are awaiting-human (spec 6kwd2e R3.5, qchan-02 epsti7 E-03).
+    """Record awaiting_upstream on queued items whose prerequisites are awaiting-human (spec 21bis-mex58 R3.5, qchan-02 57xaf-ruv70 E-03).
 
     Cleared when the prerequisite leaves awaiting-human.
     """
@@ -30264,7 +30264,7 @@ def update_awaiting_upstream(state: dict[str, Any]) -> None:
 
 
 def report_parked_drain_summary(run_dir: Path | str, state: Mapping[str, Any]) -> None:
-    """Print the summary line when the queue is drained with parked items (spec 6kwd2e R7.3, qchan-02 epsti7 E-04, jshwxb E-03)."""
+    """Print the summary line when the queue is drained with parked items (spec 21bis-mex58 R7.3, qchan-02 57xaf-ruv70 E-04, 51mex-qej74 E-03)."""
     p_run_dir = Path(run_dir)
     queue = state.get("queue") or []
     parked = [
@@ -30289,7 +30289,7 @@ def report_parked_drain_summary(run_dir: Path | str, state: Mapping[str, Any]) -
 def parked_question_count(state: dict[str, Any] | None) -> int:
     """Return the number of OPEN gating questions across queue items whose status is awaiting-human.
 
-    Pure, reads state only with no file I/O (spec 6kwd2e R4a.3, qchan-06 y1vjzp E-01).
+    Pure, reads state only with no file I/O (spec 21bis-mex58 R4a.3, qchan-06 90gug-dit65 E-01).
     Counted from the run-scoped qids (item['question_ids']) stored on each parked item,
     falling back to len(item['questions']) when no qids are stored; never a count of parked items.
     """
@@ -30323,7 +30323,7 @@ def ring_bell_on_first_park(
     *,
     stream: Any,
 ) -> bool:
-    """Emit a terminal bell on the first park of a run (spec 6kwd2e R4a.4, R4a.5, qchan-06 y1vjzp E-02).
+    """Emit a terminal bell on the first park of a run (spec 21bis-mex58 R4a.4, R4a.5, qchan-06 90gug-dit65 E-02).
 
     Writes one BEL ('\\a') to stream (sys.stdout) ONLY when all hold:
     - state.get("bell_rung") is falsy
@@ -30386,7 +30386,7 @@ def consume_answers(
     run_dir: Path | str,
     state: dict[str, Any],
 ) -> list[str]:
-    """Scan answers/ at dispatch checkpoints and re-queue answered items (spec 6kwd2e R9.3, qchan-04 j0ufrj E-01).
+    """Scan answers/ at dispatch checkpoints and re-queue answered items (spec 21bis-mex58 R9.3, qchan-04 86das-vup34 E-01).
 
     For each awaiting-human item:
     1. Read answers for the qids of its CURRENT park (item['question_ids']).
@@ -30796,7 +30796,7 @@ def consume_answers(
 def dispatch_sort_key(
     item: Mapping[str, Any], by_id: Mapping[str, Mapping[str, Any]]
 ) -> tuple[Any, ...]:
-    """Sort key for queue selection giving priority to answered items (spec 6kwd2e R9.3, qchan-04 j0ufrj E-02).
+    """Sort key for queue selection giving priority to answered items (spec 21bis-mex58 R9.3, qchan-04 86das-vup34 E-02).
 
     Answered items come first, and dependency depth stays the first key within each group.
     """
@@ -30810,7 +30810,7 @@ def check_runaway_escalation(
     stderr: Any = None,
     save_state_fn: Any = None,
 ) -> bool:
-    """Check for runaway escalation breach after an item parks (spec 6kwd2e R4b, E-04).
+    """Check for runaway escalation breach after an item parks (spec 21bis-mex58 R4b, E-04).
 
     Definitions, recorded in state:
     DISPATCHED = items with at least one attempt started in this run;
@@ -30950,7 +30950,7 @@ def drain_parked_questions(
     stdin: Any = None,
     stderr: Any = None,
 ) -> str:
-    """Drain parked questions at run conclusion (spec 6kwd2e R5.1-R5.3a, R7.1-R7.3, E-07).
+    """Drain parked questions at run conclusion (spec 21bis-mex58 R5.1-R5.3a, R7.1-R7.3, E-07).
 
     Returns 'continue' to re-dispatch in the same invocation, or 'exit' to terminate.
     """
@@ -31245,14 +31245,14 @@ def render_transient_dependency_waits(state: Mapping[str, Any]) -> list[str]:
     return lines
 
 
-# ---- per-invocation telemetry: the ONE host-neutral seam (runanalytics Order 04, `5f2h8i`) --------
+# ---- per-invocation telemetry: the ONE host-neutral seam (runanalytics Order 04, `94zat-fuk31`) --------
 #
 # WHAT THIS SECTION OWNS, AND WHAT IT DELIBERATELY DOES NOT. It owns the SEAM: where a telemetry
 # stream lives, what an invocation's identity is, and the one context manager both drivers open
 # around their agent turn. It owns NONE of the collector: the event schema, the probes, the node
 # pseudonym, the sampler and the configuration model are all
 # `agent_workflows.run_analytics_telemetry` and `run_analytics_config` (runanalytics Order 03,
-# `lhccjf`). This section constructs those objects and reimplements nothing in them.
+# `17far-cah71`). This section constructs those objects and reimplements nothing in them.
 #
 # WHY THE SEAM IS HERE RATHER THAN IN EITHER DRIVER, which is the whole point of the placement.
 # `agy_runipd` already imports dozens of names from `oc_runipd`, and
@@ -31265,7 +31265,7 @@ def render_transient_dependency_waits(state: Mapping[str, Any]) -> list[str]:
 #
 # THE PATH IS RESOLVED, NEVER COMPOSED. The run root comes from `state_root` above, which consults
 # the project-context authority so a `records_backend` of `repository`, `companion` or `home` each
-# resolves correctly; Order 01 (`xbwq8n`) exists precisely to remove the hardcoded
+# resolves correctly; Order 01 (`83xuk-zow83`) exists precisely to remove the hardcoded
 # `.aw/records/runs` literal, so this section adds no new one. Callers pass the run directory they
 # were already given and this section appends ONE named constant.
 #
@@ -31561,7 +31561,7 @@ def turn_telemetry(
     THE SAMPLER IS STOPPED THROUGH THE `finally` HERE AND THROUGH THE ALREADY-EXISTING SHUTDOWN
     FUNNEL, and through NOTHING ELSE. No signal handler is registered (four executed plans' guards
     assert `signal.signal(` appears in neither driver, and `runstop` Phase 5 owns SIGINT/SIGTERM
-    registration) and no second cleanup routine is added (spec `c4gd2h` R5 requires exactly one).
+    registration) and no second cleanup routine is added (spec `62zek-fof27` R5 requires exactly one).
     `runner_shutdown.clean_shutdown` learns to stop a REGISTERED sampler, which is an extension of
     the one routine that exists rather than a new path; see `register_active_sampler`.
     """
@@ -31713,7 +31713,7 @@ def stop_active_samplers() -> int:
 
     Called by `runner_shutdown.clean_shutdown` as part of the invariant it ALREADY performs, not as
     a new invariant and not as a second cleanup path. Best-effort by contract: a sampler that
-    refuses to stop must not prevent the remaining shutdown invariants from running (spec `c4gd2h`
+    refuses to stop must not prevent the remaining shutdown invariants from running (spec `62zek-fof27`
     R6), and it cannot keep the process alive because the thread is a daemon joined with a timeout.
     """
 
@@ -31726,7 +31726,7 @@ def stop_active_samplers() -> int:
     return stopped
 
 
-# ---- THE DEFECT REPORT (defreport 01, `b7xarm`) --------------------------------------------------
+# ---- THE DEFECT REPORT (defreport 01, `33har-xoy25`) --------------------------------------------------
 #
 # THE DEFECT THIS CLOSES. An execute turn's outcome JSON already carries
 # `incomplete_requirements`, and the run viewer already renders it, but an EMPTY list means BOTH "I
@@ -31830,7 +31830,7 @@ def defect_report_schema_literal() -> str:
     )
 
 
-#: The proposal field's key inside the agent-written outcome JSON (fixfirst-02 tha7a6).
+#: The proposal field's key inside the agent-written outcome JSON (fixfirst-02 81vik-han78).
 PROPOSAL_KEY: str = "proposal"
 
 PROPOSAL_KIND_GATE_CHANGE: str = "gate-change"
@@ -31839,7 +31839,7 @@ PROPOSAL_KIND_DIFFERENT_APPROACH: str = "different-approach"
 #: "This plan cannot be done without a human present." Filed as NO new record: the runner marks the
 #: proposing plan `- Attended: required` instead, so later runs hold it at queue build (see
 #: `hold_attended_plan`). Filing a scaffold stub that only restates "run it attended" was measured to
-#: be noise (`ee3htj`, retired 2026-10-17).
+#: be noise (`15kuv-piw69`, retired 2026-10-17).
 PROPOSAL_KIND_NEEDS_ATTENDED: str = "needs-attended"
 PROPOSAL_KINDS: tuple[str, ...] = (
     PROPOSAL_KIND_GATE_CHANGE,
@@ -31895,7 +31895,7 @@ def proposal_schema_literal() -> str:
     )
 
 
-#: The questions field's key inside the agent-written outcome JSON (spec 6kwd2e R2, qchan-01 0jooqz).
+#: The questions field's key inside the agent-written outcome JSON (spec 21bis-mex58 R2, qchan-01 68qag-qum61).
 QUESTIONS_KEY: str = "questions"
 
 QUESTIONS_VERDICT_VALID: str = "valid"
@@ -32092,7 +32092,7 @@ def validate_defect_report(outcome: Any) -> DefectReportVerdict:
 
     NEVER RAISES, AND NEVER FAILS THE TURN BY ITSELF. A validator that crashes on unexpected input is
     a validator that gets wrapped in a bare `except` and neutered, which is exactly what happened to
-    the spec-edit announcement in `oc_runipd` (and why plan `st5klo` exists to undo it). It returns a
+    the spec-edit announcement in `oc_runipd` (and why plan `93gar-yeh27` exists to undo it). It returns a
     verdict for every input, including `None`, a string, or a list.
 
     Accepts either the whole outcome dict or the report itself, because a caller holding one should
@@ -32502,7 +32502,7 @@ def question_fingerprint(text: str, options: Any = None) -> str:
     Applies Unicode NFKC normalization, casefolding, whitespace collapsing,
     and stripping of trailing punctuation. If options are present, each option
     label is normalized identically, and the resulting labels are sorted.
-    Shared across both runner hosts (spec 6kwd2e R4.1a, A19).
+    Shared across both runner hosts (spec 21bis-mex58 R4.1a, A19).
     """
     norm_text = _normalize_question_text(text)
     sorted_options: list[str] = []
@@ -33202,7 +33202,7 @@ def defect_report_record(
     """The NORMALIZED record persisted on the run record, beside the other per-item results.
 
     THE LOCATION AND SHAPE, written down here because this is the CONTRACT a consumer codes against
-    (plan `rnkqrc`, `durablecapture-01`, is the transition gate that will read it):
+    (plan `77fuj-dij49`, `durablecapture-01`, is the transition gate that will read it):
 
       * LOCATION: `state["queue"][i]["defect_report"]` in `<run_dir>/state.json`, written at the
         SAME per-item seam as `item["last_outcome"]`/`item["status"]`/`item["verification_status"]`,
@@ -33218,7 +33218,7 @@ def defect_report_record(
     "asked and answered" from "asked and still silent".
 
     NO GATE LOGIC LIVES HERE. This function produces the record; refusing a transition against it is
-    `rnkqrc`'s job. HONEST LIMIT worth stating: that plan declares only `check_engine.py`,
+    `77fuj-dij49`'s job. HONEST LIMIT worth stating: that plan declares only `check_engine.py`,
     `ipd_lint.py`, `ipd_schema.py` and its test file, and its checks read the PLAN FILE's typed
     fields, so nothing it has scoped reads a run record yet. This record is therefore NECESSARY but
     not SUFFICIENT for that handoff, and the reader is unscoped on ITS side of the seam.
@@ -33239,7 +33239,7 @@ def defect_report_record(
     }
 
 
-# ---- rununify 03 (`i3d6ml`): the LIFTED host-neutral helpers -------------------------------------
+# ---- rununify 03 (`83seh-wew76`): the LIFTED host-neutral helpers -------------------------------------
 #
 # NINE symbols that were defined in BOTH runners and are now defined ONCE here. They are admitted
 # under the module's admission rule with ONE DELIBERATE WIDENING, stated so the rule is not read as
@@ -33252,7 +33252,7 @@ def defect_report_record(
 # WHY BODY EQUALITY IS THE WRONG TEST, since this module's own docstring leads with it. A definition
 # can MOVE here only if every module-level free name its body closes over resolves here. Body equality
 # says the two hosts AGREE; it says nothing about whether the code can be relocated. Measured at
-# `i3d6ml`'s execution HEAD: of the 48 symbols that carried no behavioral disagreement, only 9 were
+# `83seh-wew76`'s execution HEAD: of the 48 symbols that carried no behavioral disagreement, only 9 were
 # closure-clean, 11 must never move, and 28 close over a name this module cannot yet reach. So the
 # admission question for a lift is closure FIRST and agreement SECOND, and this section records both
 # for each symbol.
@@ -33269,7 +33269,7 @@ def defect_report_record(
 #
 # WHAT IS DELIBERATELY NOT HERE, because an absence is what a later reader "completes" by mistake:
 # the 10 `INJECTED` symbols above keep their one-line host wrapper (that wrapper IS the de-duplicated
-# form, ruled by the maintainer in `818uru` OQ-02), and `disable_lane_prompt` stays defined in both
+# form, ruled by the maintainer in `46fix-faq80` OQ-02), and `disable_lane_prompt` stays defined in both
 # runners because it writes a module-level flag through `global`. Both exclusions are asserted, in the
 # INVERSE direction, by `tests/test_rununify_lift.py` (a code pin deleted in `19313eed` under P16;
 # will not return).
@@ -33278,12 +33278,12 @@ def defect_report_record(
 def _findings_block_reason(repo: Path, dep: str) -> str | None:
     """Return an operator-facing reason ``dep``'s review blocks its dependents, else None.
 
-    revgate Order 03 (7nkcgp) E-01/E-02. Delegates ENTIRELY to
+    revgate Order 03 (98det-qay16) E-01/E-02. Delegates ENTIRELY to
     ``review_findings.subject_gating_blocks``, the ONE shared predicate, which both host runners, the
     `aw check` evaluator, and the `/exec-set` Set compiler consume. This function re-implements no
     severity comparison and holds no threshold of its own, so the four surfaces cannot drift.
 
-    SHARED SINCE rununify 03 (`i3d6ml`). Both runners held an AST-identical copy of this wrapper, and
+    SHARED SINCE rununify 03 (`83seh-wew76`). Both runners held an AST-identical copy of this wrapper, and
     both docstrings said the same thing about why: "this wrapper exists only because neither runner
     imports the other (the duplication the in-flight `rununify` Set exists to fix)". That reason is
     now discharged - the wrapper lives in the shared module both runners already import, so there is
@@ -33309,7 +33309,7 @@ def _findings_block_reason(repo: Path, dep: str) -> str | None:
 # ---- the integration SIGNAL names -----------------------------------------------------------------
 #
 # Why an item did NOT reach the integration gate, or how it did. Introduced by novalnomerge-01
-# (evgi9n) E-05 in `oc_runipd`, MOVED HERE by gatewire-01 (`h5pyqa`) so the shared layer can compare
+# (16yut-com62) E-05 in `oc_runipd`, MOVED HERE by gatewire-01 (`33wow-caf98`) so the shared layer can compare
 # against them, and re-exported under their original names from BOTH runners so no existing reader
 # changes.
 #
@@ -33327,7 +33327,7 @@ INTEGRATION_REFUSED_NO_SIGNAL = "no-trust-signal"
 
 
 # ==================================================================================================
-# THE VERIFIER VERDICT MAPPING (runverdict `1bfppy`)
+# THE VERIFIER VERDICT MAPPING (runverdict `88qit-gec28`)
 #
 # ONE FAIL-CLOSED TABLE mapping what a verifier WROTE onto what the runner RECORDS, so a rejection is
 # recorded as a rejection and an unrecognized value is never recorded as a pass.
@@ -33376,7 +33376,7 @@ INTEGRATION_REFUSED_NO_SIGNAL = "no-trust-signal"
 # WHAT IS DELIBERATELY NOT HERE. The `correction_required -> runnable` REQUEUE is not implemented
 # (plan OQ-01): recording the rejection correctly is what fixes the measured defect, while requeuing
 # would have to BUILD a per-item retry loop and reconcile it with `--retry-incomplete`. And this does
-# NOT promote the verdict to completion authority: spec `25kzda` §1.1 makes the verifier advisory to
+# NOT promote the verdict to completion authority: spec `76hik-sih74` §1.1 makes the verifier advisory to
 # the deterministic checker, and §4.4 requires its findings to force "a correction or human
 # disposition rather than being silently treated as machine truth". This stops a rejection being
 # DISCARDED; it grants the verifier nothing new.
@@ -33390,7 +33390,7 @@ VERDICT_CORRECTION_REQUIRED: str = "CORRECTION_REQUIRED"
 VERDICT_BLOCKED: str = "BLOCKED"
 
 #: `NOT CONFORMING`, the one LINTER-vocabulary token that is mapped. Two retired single-target
-#: audit prompts (removed in IPD `468le0`) previously instructed a model to report this token
+#: audit prompts (removed in IPD `15ceh-vom86`) previously instructed a model to report this token
 #: on a prose-report path that was never parsed by the queue runners, so no verdict from them
 #: reaches this table TODAY, and that is why the entry is kept as cheap
 #: insurance rather than as a live wiring. It is mapped because the cost of an entry is nil, because
@@ -33643,7 +33643,7 @@ def verdict_refusal_text(raw: Any, mapping: VerdictMapping) -> tuple[str, str, s
 
 
 # ==================================================================================================
-# WHY THERE WAS NO VERDICT TO MAP (runverdict-06, `fzxfph`)
+# WHY THERE WAS NO VERDICT TO MAP (runverdict-06, `70woj-kaz56`)
 #
 # THE TABLE ABOVE ANSWERS "WHAT DID THE VERIFIER SAY". THIS ANSWERS "WHY DID IT SAY NOTHING", which is
 # a different question with different remedies, and the runner used to collapse every answer to it
@@ -33654,24 +33654,24 @@ def verdict_refusal_text(raw: Any, mapping: VerdictMapping) -> tuple[str, str, s
 # `runner_shared.execute_item_core`'s `v_outcome_file` block by commit `70a2059f`, 2026-09-18):
 #
 #   1. THE VERDICT WAS WRITTEN BUT COULD NOT BE READ (unparseable outcome JSON). NOT NAMED HERE: it is
-#      sibling `1bfppy`'s, which routes it through `map_verdict`'s fail-closed arm and records
+#      sibling `88qit-gec28`'s, which routes it through `map_verdict`'s fail-closed arm and records
 #      `VERDICT_REFUSAL_CODE_UNREADABLE`. That plan's in-tree note says in as many words that it minted
 #      no name for the case so this plan's executor "has a free field to name and nothing to
 #      reconcile"; the honest reconciliation is that it needed no new name, because a verdict that WAS
 #      written belongs to the verdict table by construction. Left alone deliberately.
 #   2. NO OUTCOME FILE EXISTS AT ALL. The verifier turn ran and wrote no verdict anywhere. THIS ONE IS
-#      THIS PLAN'S, and spec `25kzda` §4.2's `RUN-FRESH-VERIFIER` row already calls it a FAILURE
+#      THIS PLAN'S, and spec `76hik-sih74` §4.2's `RUN-FRESH-VERIFIER` row already calls it a FAILURE
 #      ("<item> has no valid independent verification attempt"), so recording it as one implements the
 #      spec rather than amending it.
 #   3. THE VERIFIER TURN WAS KILLED (`KeyboardInterrupt`/`StallTimeout`). ALSO THIS PLAN'S, and it is
-#      deliberately NOT a failure. Spec `c4gd2h` R22 forbids fabricating a disposition, and a turn cut
+#      deliberately NOT a failure. Spec `62zek-fof27` R22 forbids fabricating a disposition, and a turn cut
 #      mid-flight was not observed reaching any verdict, so the honest fact is UNKNOWN OUTCOME.
 #   4. THE PLAN COULD NOT BE RE-RESOLVED, so verification could not be ATTEMPTED at all (E-03). A
 #      fourth fact rather than a variant of 2: 2 means the verifier ran and produced nothing, this
 #      means it never launched.
 #
 # WHY THE `run_state` VOCABULARY IS NOT REUSED, stated because consuming an existing vocabulary is this
-# repository's standing preference and `1bfppy` did exactly that one function above. MEASURED at
+# repository's standing preference and `88qit-gec28` did exactly that one function above. MEASURED at
 # execution by enumerating `run_state.ALL_STATES`: `pending, runnable, running, performed, blocked,
 # failed, verifying, verified, correction_required, cancelled, complete`. There is no token for "never
 # ran", none for "unparseable", none for "interrupted". Its tokens name WHERE AN ITEM IS in its
@@ -33687,7 +33687,7 @@ def verdict_refusal_text(raw: Any, mapping: VerdictMapping) -> tuple[str, str, s
 # and EVERYTHING ELSE -> a bare `-`. So a novel `verify_disp` value would render in `aw runs` exactly
 # as "no verification ran" already renders, which INVERTS this change's purpose; and `run_viewer.py` is
 # not in this plan's declared scope. The distinction therefore rides on the REFUSAL record
-# (`render_stream.record_refusal`), which `r2i1b1` already plumbed into the run summary's diagnostics
+# (`render_stream.record_refusal`), which `47sav-zer94` already plumbed into the run summary's diagnostics
 # block and `aw runs`' `Issue` column, so the three facts become visible with no new render surface and
 # no token that degrades to `-`.
 #
@@ -33697,7 +33697,7 @@ def verdict_refusal_text(raw: Any, mapping: VerdictMapping) -> tuple[str, str, s
 # claimed there (oc defaults `validate` FALSE; agy defaults its verifier ON).
 
 #: Reason code: the verifier turn ran and wrote NO outcome file at all, so no verdict exists to map.
-#: A RECORDED HARD FAILURE, per spec `25kzda` §4.2 `RUN-FRESH-VERIFIER` ("no valid independent
+#: A RECORDED HARD FAILURE, per spec `76hik-sih74` §4.2 `RUN-FRESH-VERIFIER` ("no valid independent
 #: verification attempt", action `RETRY, then FAIL ITEM`). The spec's RETRY half is NOT implemented
 #: here and that is stated rather than hidden: §4.1 defines RETRY as entering `correction_required`
 #: and re-running the checker within a frozen budget, and no such loop exists in either driver
@@ -33708,7 +33708,7 @@ VERIFY_ABSENCE_NO_OUTCOME_FILE: str = "verification-never-recorded"
 
 #: Reason code: the verifier turn was KILLED (`KeyboardInterrupt` or `StallTimeout`) before it could
 #: write anything. NOT A FAILURE, and the distinction is a spec requirement rather than a nicety:
-#: `c4gd2h` R22 forbids recording a disposition the runner did not observe, and a turn cut mid-flight
+#: `62zek-fof27` R22 forbids recording a disposition the runner did not observe, and a turn cut mid-flight
 #: was not observed reaching any verdict. The work may well be fine; nobody looked.
 #:
 #: THIS SITE IS *NOT* COVERED BY THE INDETERMINATE MACHINERY, measured at execution rather than
@@ -33727,7 +33727,7 @@ VERIFY_ABSENCE_PLAN_UNRESOLVABLE: str = "verification-not-attempted"
 
 #: Reason code for fact 1, the unparseable verdict. DEFINED AS AN ALIAS, NOT AS A SECOND SPELLING,
 #: for the reason `VERDICT_REFUSAL_CODE_DECLINED` records one function above: two literals describing
-#: one fact are exactly the producer/reader drift this module has already paid for. Sibling `1bfppy`
+#: one fact are exactly the producer/reader drift this module has already paid for. Sibling `88qit-gec28`
 #: OWNS that arm and already records this code there; this name exists only so
 #: :data:`VERIFY_ABSENCE_CODES` can be a CLOSED set over all four facts rather than a partial one, and
 #: nothing in this plan writes it.
@@ -33810,7 +33810,7 @@ def verify_absence_text(code: str, *, plan_hint: str = "") -> tuple[str, str]:
             ),
         )
     if code == VERIFY_ABSENCE_VERDICT_UNREADABLE:
-        # Sibling `1bfppy` owns this arm and already records it through `verdict_refusal_text`. Kept
+        # Sibling `88qit-gec28` owns this arm and already records it through `verdict_refusal_text`. Kept
         # reachable so the closed set has no hole, but deliberately delegating rather than writing a
         # second wording for one fact.
         _, reason, remedy = verdict_refusal_text(
@@ -33825,7 +33825,7 @@ def verify_absence_text(code: str, *, plan_hint: str = "") -> tuple[str, str]:
 
 
 # ==================================================================================================
-# THE VERIFIER TEST EVIDENCE PREDICATE (runverdict-05, `bxx9af`)
+# THE VERIFIER TEST EVIDENCE PREDICATE (runverdict-05, `14sos-qoq82`)
 #
 # SHARED EVIDENCE PREDICATE AND CONSUMERS, calibrated against the recorded verification corpus.
 #
@@ -33921,7 +33921,7 @@ def entry_has_command_content(entry: Any) -> bool:
 def has_verifier_test_evidence(v_data: Any) -> bool:
     """Decide whether a verifier outcome dict carries real test evidence in `tests_run`.
 
-    Calibrated against historical verification outcomes (plan `bxx9af` E-01/E-02).
+    Calibrated against historical verification outcomes (plan `14sos-qoq82` E-01/E-02).
     Requires a non-empty `tests_run` list with at least one entry satisfying the command content rule.
     """
     if not isinstance(v_data, dict):
@@ -34008,7 +34008,7 @@ def verifier_session_collision_refusal_text(
 ) -> tuple[str, str]:
     """Return (reason, remedy) for a session identity collision.
 
-    runwire (`eow7p4`) E-02: Follows verify_absence_text shape, raising on an
+    runwire (`66vum-veq61`) E-02: Follows verify_absence_text shape, raising on an
     unknown code rather than defaulting. Names the collision in the reason and the
     preserved lane and constructive act in the remedy, so the operator does not
     discard work already done.
@@ -34108,7 +34108,7 @@ def format_verifier_evidence_section(state: dict[str, Any], run_dir: Path) -> li
                 lines.append(f"    - `{cmd}`")
         else:
             lines.append("    - (none recorded)")
-        # runverdict-09 (`btak7a`) E-03: render corroboration verdict and reason directly adjacent to tests run.
+        # runverdict-09 (`68cim-yop26`) E-03: render corroboration verdict and reason directly adjacent to tests run.
         corr_verdict = it.get("corroboration_verdict")
         corr_reason = it.get("corroboration_reason")
         if corr_verdict is None:
@@ -34135,7 +34135,7 @@ def format_verifier_evidence_section(state: dict[str, Any], run_dir: Path) -> li
 
 
 # ==================================================================================================
-# verremand (t18l64): REMAND VERIFICATION EVIDENCE REFUSALS AND VERIFICATION FAILURES
+# verremand (35zak-muf43): REMAND VERIFICATION EVIDENCE REFUSALS AND VERIFICATION FAILURES
 # ==================================================================================================
 
 #: Separate counter key for verification retry attempts.
@@ -34490,7 +34490,7 @@ def handle_verification_refusal(
 
 
 # ==================================================================================================
-# gradcover (nnsa2o): BOUNDED CORRECTION FOR REFUSED PRODUCTION AND REVIEW ACTIONS
+# gradcover (11wiv-nen26): BOUNDED CORRECTION FOR REFUSED PRODUCTION AND REVIEW ACTIONS
 # ==================================================================================================
 
 #: Separate counter key for production set retry attempts.
@@ -34571,7 +34571,7 @@ def production_set_retry_decision(
     findings: Sequence[Any],
     attempt_no: int,
 ) -> ProductionSetRetryDecision:
-    """Decide RETRY / FAIL-GATE for failed production Set verifications (spec 25kzda 5.5, IPD nnsa2o E-01)."""
+    """Decide RETRY / FAIL-GATE for failed production Set verifications (spec 76hik-sih74 5.5, IPD 11wiv-nen26 E-01)."""
     used = production_set_retry_attempts(item)
     budget = frozen_retry_budget(state)
     key = production_set_retry_idempotency_key(item, attempt_no)
@@ -34674,7 +34674,7 @@ def review_orchestrator_retry_decision(
     state: Mapping[str, Any],
     attempt_no: int,
 ) -> ReviewOrchestratorRetryDecision:
-    """Decide RETRY / FAIL-GATE for review orchestrator readiness (IPD nnsa2o E-03)."""
+    """Decide RETRY / FAIL-GATE for review orchestrator readiness (IPD 11wiv-nen26 E-03)."""
     used = review_orchestrator_retry_attempts(item)
     budget = frozen_retry_budget(state)
     key = review_orchestrator_retry_idempotency_key(item, attempt_no)
@@ -34728,7 +34728,7 @@ def review_orchestrator_retry_decision(
 
 
 # ==================================================================================================
-# fixitcaps (c0oysi / 38hwvk): GLOBAL FIX-IT TURN CAPS PER ARTIFACT, PER SET, AND PER RUN
+# fixitcaps (99sak-diy81 / 99het-sut27): GLOBAL FIX-IT TURN CAPS PER ARTIFACT, PER SET, AND PER RUN
 # ==================================================================================================
 
 #: Retry count key for gate answer follow-up attempts.
@@ -34862,7 +34862,7 @@ def fix_it_cap_decision(
     *,
     extra_spent: int = 0,
 ) -> FixItCapDecision:
-    """Decide if any global fix-it turn cap has been reached (spec 5.5, IPD c0oysi)."""
+    """Decide if any global fix-it turn cap has been reached (spec 5.5, IPD 99sak-diy81)."""
     art_limit, set_limit, run_limit = fix_it_cap_limits(item, state)
 
     art_spent = fix_it_turns_spent(item) + max(0, int(extra_spent))
@@ -35007,7 +35007,7 @@ def build_production_set_correction_prompt(
     attempt_no: int,
     decision: ProductionSetRetryDecision,
 ) -> str:
-    """Build the correction prompt for a production Set-level failure (IPD nnsa2o E-02)."""
+    """Build the correction prompt for a production Set-level failure (IPD 11wiv-nen26 E-02)."""
     from agent_workflows import check_engine as _ce
     from agent_workflows import orchestrator_readiness as _orch_readiness
     from agent_workflows import production_checks as _pc
@@ -35319,7 +35319,7 @@ def build_review_orchestrator_correction_prompt(
     attempt_no: int,
     decision: ReviewOrchestratorRetryDecision,
 ) -> str:
-    """Build the correction prompt for a review orchestrator remand (IPD nnsa2o E-03)."""
+    """Build the correction prompt for a review orchestrator remand (IPD 11wiv-nen26 E-03)."""
     from agent_workflows import orchestrator_readiness as _orch_readiness
 
     id6 = str(item.get("id6") or "")
@@ -35393,7 +35393,7 @@ def handle_review_orchestrator_readiness(
     save_state: Callable[[Path, Any], Any],
     append_jsonl: Callable[..., Any],
 ) -> ReviewOrchestratorResult:
-    """Handle post-review orchestrator readiness verification and bounded corrections (IPD nnsa2o E-03, ckxypc E-01)."""
+    """Handle post-review orchestrator readiness verification and bounded corrections (IPD 11wiv-nen26 E-03, 81cop-gid51 E-01)."""
     if exit_code != 0:
         return ReviewOrchestratorResult(disposition, evaluated=False, refused=False)
 
@@ -35771,7 +35771,7 @@ def run_review_sequence(
     total: int = 1,
     _allow_resume: bool = True,
 ) -> tuple[int, str | None, Path, list[str]]:
-    """Execute a plan review as a tiered sequence of prompts (spec k3yx72, Set revsteps, IPD uiyoax)."""
+    """Execute a plan review as a tiered sequence of prompts (spec 34var-nim29, Set revsteps, IPD 87poz-yew40)."""
     import hashlib
     import uuid
     from agent_workflows import (
@@ -37096,7 +37096,7 @@ def run_review_sequence(
 
 
 # ==================================================================================================
-# THE PRE-WORK SUITE BASELINE (integearn-05, `9lyg5h`)
+# THE PRE-WORK SUITE BASELINE (integearn-05, `35yok-xib64`)
 #
 # WHAT THIS IS FOR, AND THE ONE SENTENCE THAT MUST NOT BE "IMPROVED" AWAY:
 #
@@ -37107,7 +37107,7 @@ def run_review_sequence(
 # forbidden is using the baseline to DISBELIEVE the agent, which is what all four numbered reasons below
 # are about; so a reader who has a baseline-relative comparison in hand asks which SIGN its effect has.
 #
-# THE MAINTAINER RULED THAT EXPLICITLY, 2026-09-08 (recorded on `daexj1` OQ-02 and reaffirmed
+# THE MAINTAINER RULED THAT EXPLICITLY, 2026-09-08 (recorded on `20bon-pen51` OQ-02 and reaffirmed
 # 2026-09-20): "You cannot build a pre-test that detects deception ... We're mitigating sloppiness,
 # not malice. Asking the agent is 100% the right move." The originally-proposed constraint ("refuse
 # `not-mine` for any failing id ABSENT from the baseline") was rejected IN AS MANY WORDS. Four
@@ -37133,7 +37133,7 @@ def run_review_sequence(
 # property. Separately, `tests/test_suite_baseline.py::NothingRefusesOnTheBaseline` (deleted in
 # `19313eed`; no live guard currently asserts this) asserted a `not-mine` verdict produces a
 # byte-identical outcome whether the failing id appears in the baseline or not (previously carried
-# by `gia5i7`, retired here under `yuhl6o`). If you are here to add a
+# by `67hiw-cut48`, retired here under `13gin-wec89`). If you are here to add a
 # comparison that makes an outcome stricter or disbelieves the agent, the four reasons above say why not.
 #
 # WHY THE MEASUREMENT IS COMPARABLE TO THE POST-WORK ONE, documented here because the next reader
@@ -37141,14 +37141,14 @@ def run_review_sequence(
 # ran. Both sides run the SAME argv (`oc_runipd.SUITE_CHECK_ARGV`, i.e. a BARE `python3 -m pytest`,
 # whose flags come from `pyproject.toml` `addopts`) over the SAME repository, and the failing ids on
 # both sides are extracted by the SAME function (`oc_runipd.extract_suite_failures`, owned by
-# `daexj1`/`h5pyqa`). The one deliberate difference is the CHECKOUT: the post-work check runs in the
+# `20bon-pen51`/`33wow-caf98`). The one deliberate difference is the CHECKOUT: the post-work check runs in the
 # PRIMARY checkout (`run_suite_check`'s documented contract, unchanged by this plan) while the
 # baseline runs in its own detached checkout pinned to the item's base commit.
 #
 # THAT DIFFERENCE WAS MEASURED RATHER THAN ASSUMED, AND IT IS ZERO TODAY (integearn-05 E-01, measured
 # 2026-09-21 at `24aa8d41`). The historical claim in `run_suite_check`'s own docstring - 36 passed in
 # the primary checkout against `15 failed, 20 passed` in a linked worktree, because `.aw/state`
-# resolved relative to cwd (backlog `dh0uno`) - is HISTORICAL, not current: `dh0uno` is `done` and
+# resolved relative to cwd (backlog `25gej-zok13`) - is HISTORICAL, not current: `25gej-zok13` is `done` and
 # its own history retracts the acceptance claim. Re-measured in a real linked worktree
 # (`git worktree add --detach`) of a fresh clone: `tests/test_run_viewer.py` gives `91 passed` in
 # BOTH, and the FULL bare suite gives `1 failed, 7830 passed, 3 skipped, 2 xfailed` in BOTH, the one
@@ -37178,14 +37178,14 @@ def run_review_sequence(
 #: an owner record, and the baseline runs IN THE SAME PROCESS where the same PID is treated as
 #: allowed self-reallocation. The gate exists to stop a DIFFERENT live process, which is exactly not
 #: this case. And the other timing is wrong too: once the agent HAS committed, the helper
-#: attempt-scopes to `<id6>:attempt2`, creating the `_attempt2` clutter `rl67b0`/`pr5b0t` exist to
+#: attempt-scopes to `<id6>:attempt2`, creating the `_attempt2` clutter `44wux-qiz50`/`28har-haj56` exist to
 #: stop AND writing an owner record under a bogus lane identity that `resolve_prior_lane` then reads.
 #:
 #: SO ROUTE (b) FROM THE PLAN IS TAKEN: a plain DETACHED worktree outside the lane namespace. A
 #: read-only suite run needs no branch, no owner record and no lane classification, and a detached
 #: checkout has nothing for `teardown_worktree` (which its own docstring calls a DATA-SAFETY HAZARD
 #: because it deletes the branch and its reflog) to destroy but a directory.
-#: For clean-delta repositories, routed via ipd_lifecycle.control_state_dir under AW_HOME (IPD qk0ew6 E-06).
+#: For clean-delta repositories, routed via ipd_lifecycle.control_state_dir under AW_HOME (IPD 62ses-suh21 E-06).
 SUITE_BASELINE_SUBDIR: str = ".aw/state/suite-baselines"
 
 #: How long the baseline's own suite run may take before it is abandoned as ABSENT. Deliberately the
@@ -37204,10 +37204,10 @@ SUITE_BASELINE_NOT_STARTED: str = "not-started"
 class SuiteBaseline(NamedTuple):
     """What was failing BEFORE the agent's work, or an honest statement that it is unknown.
 
-    integearn-05 (`9lyg5h`) E-03/E-06. FOUR FACTS, and the commit matters most: without it a reader
+    integearn-05 (`35yok-xib64`) E-03/E-06. FOUR FACTS, and the commit matters most: without it a reader
     cannot tell whether the baseline described the tree the item actually STARTED from.
 
-    `failures` CARRIES `daexj1`/`h5pyqa`'s OWN FIELD, not a second extraction. The lines come from
+    `failures` CARRIES `20bon-pen51`/`33wow-caf98`'s OWN FIELD, not a second extraction. The lines come from
     `oc_runipd.extract_suite_failures`, reached through the INJECTED extractor (this module may not
     import a driver), so the two sides of the comparison are parsed by ONE function. This plan
     declares no scope over `run_evidence.py` precisely to keep that boundary visible.
@@ -37228,11 +37228,11 @@ class SuiteBaseline(NamedTuple):
     exit_code: int | None = None
     #: Wall-clock the baseline's own run took, for the wall-clock claim this design was accepted on.
     elapsed_seconds: float = 0.0
-    #: Whether the baseline verdict was served from `<git-common-dir>/aw-suite-cache` (`0o0wt2` E-06).
+    #: Whether the baseline verdict was served from `<git-common-dir>/aw-suite-cache` (`31pef-puk64` E-06).
     cached: bool = False
-    #: The tree-keyed cache digest for the baseline run (`0o0wt2` E-06).
+    #: The tree-keyed cache digest for the baseline run (`31pef-puk64` E-06).
     digest: str | None = None
-    #: Machine slot metadata if executed with slot lock (`xvm6no`).
+    #: Machine slot metadata if executed with slot lock (`53sag-mew62`).
     slot: dict[str, Any] | None = None
 
     @property
@@ -37289,7 +37289,7 @@ def suite_baseline_checkout_path(repo_root: Path, id6: str, attempt: int) -> Pat
     rather than under `.aw/worktrees/`, so no lane classifier, no owner-record reader and no
     lane reclamation pass can ever mistake it for a lane. See `SUITE_BASELINE_SUBDIR` for the
     measured reason. For clean-delta repositories, routed via `ipd_lifecycle.control_state_dir`
-    under AW_HOME (IPD qk0ew6 E-06).
+    under AW_HOME (IPD 62ses-suh21 E-06).
     """
     from agent_workflows import ipd_lifecycle
 
@@ -37302,7 +37302,7 @@ def suite_baseline_checkout_path(repo_root: Path, id6: str, attempt: int) -> Pat
 class SuiteBaselineRun:
     """A baseline suite run IN FLIGHT, started at dispatch and collected at turn end.
 
-    integearn-05 (`9lyg5h`) E-02/E-03. WHY A NEW CONCURRENT PATH RATHER THAN REUSING
+    integearn-05 (`35yok-xib64`) E-02/E-03. WHY A NEW CONCURRENT PATH RATHER THAN REUSING
     `run_suite_check`: that function is SYNCHRONOUS BY CONSTRUCTION. It calls
     `run_evidence.capture_command`, which calls `subprocess.run(...)` and blocks until the process
     exits or its timeout fires; there is no start/poll/collect split anywhere in it. So a concurrent
@@ -37713,7 +37713,7 @@ def suite_baseline_context(baseline: SuiteBaseline | None) -> str:
     THREE PROPERTIES, each load-bearing:
 
       1. ABSENCE IS STATED AS *UNKNOWN*, NEVER AS AN EMPTY SET. That inversion is precisely the
-         defect class `daexj1` E-02 exists to prevent on the other side of this feature ("do NOT let
+         defect class `20bon-pen51` E-02 exists to prevent on the other side of this feature ("do NOT let
          a missing or empty list read as success"), and here it would tell the agent that nothing was
          failing before its work - the exact false belief the baseline exists to remove.
       2. IT IS INFORMATION, NOT AN ACCUSATION AND NOT A CONSTRAINT, and it SAYS SO. An agent shown a
@@ -37721,7 +37721,7 @@ def suite_baseline_context(baseline: SuiteBaseline | None) -> str:
          red can simply be right. The text states in as many words that the agent's answer is not
          constrained by this list and that a failure absent from it may still legitimately be
          `not-mine`.
-      3. IT DOES NOT RESTATE OR RESHAPE `daexj1`'s PROMPT. `gate_answer_question` owns the four
+      3. IT DOES NOT RESTATE OR RESHAPE `20bon-pen51`'s PROMPT. `gate_answer_question` owns the four
          answers, their consequences and the outcome-JSON shape; this is ONE additional block of
          context passed into it.
     """
@@ -37974,7 +37974,7 @@ def gate_answer_question(
        or the incentive is to stay quiet; silence already refuses, so `mine` costs nothing extra and
        records the truth.
 
-    `baseline` IS integearn-05 (`9lyg5h`) E-04, AND IT IS THE THIRD PROPERTY MADE ACTUALLY TRUE. The
+    `baseline` IS integearn-05 (`35yok-xib64`) E-04, AND IT IS THE THIRD PROPERTY MADE ACTUALLY TRUE. The
     question already showed the agent the POST-work failing ids and its own diff, but one of the two
     answers it invites ("it was already failing before your turn") was unanswerable from that
     evidence: nothing told the agent what was failing BEFORE it started, so an agent that broke
@@ -37982,7 +37982,7 @@ def gate_answer_question(
     missing half AS CONTEXT ONLY.
 
     IT ADDS NOTHING ELSE AND RESHAPES NOTHING. The four answers, their consequences, the outcome-JSON
-    key and the closing instruction are untouched (`daexj1`/`h5pyqa` own them); `baseline` inserts one
+    key and the closing instruction are untouched (`20bon-pen51`/`33wow-caf98` own them); `baseline` inserts one
     labelled block rendered by `suite_baseline_context`. It DEFAULTS None, and None renders the
     UNKNOWN wording rather than an empty list, because "nobody measured" and "nothing was failing" are
     different facts and conflating them is the very inversion this feature exists to remove.
@@ -38053,7 +38053,7 @@ evidence block. Claim `{GATE_ANSWER_NOT_MINE}` only if you believe it.
 """
 
 
-# ---- gatewire-01 (`h5pyqa`): the WIRING that makes the vocabulary above do something --------------
+# ---- gatewire-01 (`33wow-caf98`): the WIRING that makes the vocabulary above do something --------------
 #
 # Everything above this line shipped inert at `395fc06b`: a closed vocabulary, a validator and a
 # question, with no consumer. Everything below is the consumer.
@@ -38065,7 +38065,7 @@ evidence block. Claim `{GATE_ANSWER_NOT_MINE}` only if you believe it.
 #   needs-human  -> refuse, preserve the lane, and say in the run summary that a DECISION is awaited.
 #   anything else-> refuse. Silence and malformed answers are the fail-closed direction.
 #
-# ---- gateinert 01 (`n9na1c`) E-01: THERE ARE TWO GATES, AND THE FIVE LINES ABOVE DESCRIBE ONE ------
+# ---- gateinert 01 (`50wez-sow66`) E-01: THERE ARE TWO GATES, AND THE FIVE LINES ABOVE DESCRIBE ONE ------
 #
 # READ THE `not-mine` LINE ABOVE PRECISELY: it says `integration.earned`, and that is TRUE and COMPLETE
 # for the gate it names. What misled a reader (and a backlog filing) was the ABSENCE of any statement
@@ -38079,7 +38079,7 @@ evidence block. Claim `{GATE_ANSWER_NOT_MINE}` only if you believe it.
 #     `integrate_lane_branch`. It materializes the MERGE RESULT and re-runs the suite THERE.
 #
 # BEFORE THIS ITEM, GATE 2 CONSULTED NEITHER THE ANSWER NOR THE BASELINE and refused on its own
-# authority. MEASURED on item `ld8lb3` in run `run-20260922T024054Z-2245533`: the agent was asked,
+# authority. MEASURED on item `42sux-ciq36` in run `run-20260922T024054Z-2245533`: the agent was asked,
 # answered `not-mine`, the record shows `answer: not-mine` with `usable: True`, gate 1 released exactly
 # as documented (`attempts[0]["integration_detail"]` ends "RELEASED by the agent's gate answer
 # (not-mine)", `finalized` is True, and the plan genuinely reached `executed/` on lane commit
@@ -38090,13 +38090,13 @@ evidence block. Claim `{GATE_ANSWER_NOT_MINE}` only if you believe it.
 # THE ANSWER WAS WELL-FOUNDED, which is what made the second adjudication a defect rather than a
 # safeguard: the agent named the introducing commit (`894d7924`, landed after the lane's base), proved
 # the failure at its own base commit `301a1d8fbc15`, re-ran the node id with its own source changes
-# stashed out to show the failure persisting, and filed it as backlog `p9ag41` rather than
+# stashed out to show the failure persisting, and filed it as backlog `73fob-dep27` rather than
 # opportunistically fixing another agent's code. See :func:`attributed_away_failure_ids`, which gives
 # that answer a channel to gate 2, and `_relative_revalidation_verdict`, which consumes it.
 #
 # AND THERE IS A THIRD CASE, recorded here because its ABSENCE from this block is what let a reader
 # derive a false conclusion from it. AN ITEM CAN REACH GATE 2 HAVING NEVER BEEN ASKED, because it never
-# failed at gate 1. Sibling item `65cuw0` in the SAME run is that case: its suite check is
+# failed at gate 1. Sibling item `97jan-wud58` in the SAME run is that case: its suite check is
 # `passing: True` with `exit_code: 0` and an EMPTY failures list (`8118 passed, 3 skipped, 2 xfailed`),
 # its signal is `driver-run-suite` (`INTEGRATION_EARNED_BY_SUITE`), and `gate_answer_is_warranted`
 # returns `(False, 'integration was earned; there is nothing to answer')` for exactly those recorded
@@ -38105,22 +38105,22 @@ evidence block. Claim `{GATE_ANSWER_NOT_MINE}` only if you believe it.
 # inferred an ask-reachability defect that does not exist. Such an item carries NO answer and NO
 # attributed id set, so the channel below carries nothing for it and gate 2 keeps refusing on its own
 # verdict. THAT IS CORRECT AND MUST STAY CORRECT. It is also why this item rescues strictly ONE of the
-# two measured stranded lanes; the other is rescued only by sibling `tgyfs2`'s baseline subtraction.
+# two measured stranded lanes; the other is rescued only by sibling `92nor-hoz76`'s baseline subtraction.
 #
-# ---- gateinert 01 (`n9na1c`) E-02: THE THREE MEASURED WAYS THIS SUBTRACTION CAN LIE ----------------
+# ---- gateinert 01 (`50wez-sow66`) E-02: THE THREE MEASURED WAYS THIS SUBTRACTION CAN LIE ----------------
 #
 # Every rule here is stated WITH THE MEASUREMENT OR TEST THAT ESTABLISHES IT, because the reason is
 # what stops a later refactor deriving the rule away. This channel WIDENS when an integration is
 # ALLOWED, which is the fail-open direction, and all three of these were reachable in the authored
-# design; two of them fail OPEN. Sibling `tgyfs2` makes the SAME comparison fail toward OVER-refusal,
+# design; two of them fail OPEN. Sibling `92nor-hoz76` makes the SAME comparison fail toward OVER-refusal,
 # which is recoverable. Here the same mistake merges unverified work into main.
 #
-#   (a) AN EMPTY MERGED FAILING LIST ON A NON-PASSING SUITE IS NOT "NOTHING NEW". This is the `32ij2j`
+#   (a) AN EMPTY MERGED FAILING LIST ON A NON-PASSING SUITE IS NOT "NOTHING NEW". This is the `59zas-cow60`
 #       inversion, guarded by `tests/test_suite_adjudication.py::TheExitCodeIsTheAuthorityAndNotTheList`
 #       (deleted in `19313eed`; guarded live by `tests/test_suite_exit_code_authority.py`), whose own docstring records
 #       that plan comparing failing sets as a subset over an ALWAYS-EMPTY
 #       string so that "every lane passed including one that broke everything" (the always-empty read
-#       was SHIPPED in `run_suite_check` until `h5pyqa`). Measured while authoring this: with a merged
+#       was SHIPPED in `run_suite_check` until `33wow-caf98`). Measured while authoring this: with a merged
 #       list of `()` and one attributed id, "a red consisting only of attributed ids" is VACUOUSLY TRUE
 #       and a tree that broke everything integrates. So an empty merged list on a non-passing suite
 #       REFUSES, forever. `new_failures_since_baseline` already encodes the same rule for the baseline
@@ -38130,7 +38130,7 @@ evidence block. Claim `{GATE_ANSWER_NOT_MINE}` only if you believe it.
 #       Measured while authoring this: 45 attributed pre-existing failures plus ONE genuine lane
 #       regression both truncate at 40, the regression is truncated OUT of the merged list, the
 #       subtraction finds nothing new, and a lane that INTRODUCED a failure passes. Detected by LENGTH,
-#       never by parsing prose. Note the sign is OPPOSITE to `tgyfs2`'s, where the same cap causes
+#       never by parsing prose. Note the sign is OPPOSITE to `92nor-hoz76`'s, where the same cap causes
 #       over-refusal: there it is unreliable, here it is a safety hole, because this arm licenses a PASS.
 #   (c) ONLY THE `not-mine` TOKEN MAY LICENSE A RELEASE THROUGH THIS CHANNEL. Measured while authoring
 #       this by driving `perform_gate_answer` with `fixed` and a passing re-run: the record carries
@@ -38192,7 +38192,7 @@ def gate_answer_is_warranted(
     no signal handler. While that constraint is no longer mechanically enforced, keep the name qualified
     for clarity.
 
-    gatewire-01 (`h5pyqa`) E-01. ONLY the suite-failure signal is askable, and the two exclusions are
+    gatewire-01 (`33wow-caf98`) E-01. ONLY the suite-failure signal is askable, and the two exclusions are
     the substance of this predicate rather than defensive padding:
 
       * `verifier-declined` is NOT asked. A verifier that explicitly declined is a STRONGER and more
@@ -38263,7 +38263,7 @@ def gate_answer_record(
 ) -> dict[str, Any]:
     """The NORMALIZED record persisted on the run record, beside the integration signal.
 
-    gatewire-01 (`h5pyqa`) E-05, and this record IS THE SAFEGUARD rather than bookkeeping. `not-mine`
+    gatewire-01 (`33wow-caf98`) E-05, and this record IS THE SAFEGUARD rather than bookkeeping. `not-mine`
     releases a lane on the agent's assertion, which is the one place in this system where a claim
     substitutes for a green suite; the maintainer ruled (2026-09-20, OQ-02) that ATTRIBUTION is what
     makes that safe, exactly as a `- Readiness:` field and a `V-*` evidence block are made safe by
@@ -38276,7 +38276,7 @@ def gate_answer_record(
     `<run_dir>/state.json`, written at the same per-item seam as `item["integration_signal"]`, by BOTH
     host drivers. `<run_dir>` is gitignored, so a test must build its own records in a tmp_path.
 
-    `suite_baseline` IS integearn-05 (`9lyg5h`) E-06, AND IT IS HERE FOR AUDIT AND NOTHING ELSE. An
+    `suite_baseline` IS integearn-05 (`35yok-xib64`) E-06, AND IT IS HERE FOR AUDIT AND NOTHING ELSE. An
     auditor reading a released `not-mine` afterwards can ask whether it was WELL-FOUNDED - was the
     cleared test already red at that item's base commit? - even though NOTHING enforced it at the
     time, which is the same "attribution is the safeguard" reasoning `failing_tests` is recorded
@@ -38288,7 +38288,7 @@ def gate_answer_record(
     WRITING IT IS NOT READING IT. Nothing in this package compares `suite_baseline["failures"]` to
     `failing_tests`; a record is not a check. See `SUITE_BASELINE_SUBDIR`.
 
-    `released` IS gateansrec-01 (`nzznlm` / backlog `w51mpv`), AND IT IS HERE FOR AUDIT AND NOTHING ELSE.
+    `released` IS gateansrec-01 (`53hon-yiw39` / backlog `17joj-xej53`), AND IT IS HERE FOR AUDIT AND NOTHING ELSE.
     `integrates` is whether the TOKEN releases on the answer alone (only `not-mine` is True; `fixed` is
     False because a repair claim earns a suite re-run and only an observed passing re-run releases).
     `released` records whether THIS answer actually released the lane (what `GateAnswerOutcome.release`
@@ -38371,7 +38371,7 @@ def perform_gate_answer(
 ) -> GateAnswerOutcome:
     """Ask the question, read the answer, and act on it. Returns a :class:`GateAnswerOutcome`.
 
-    gatewire-01 (`h5pyqa`) E-03/E-04/E-07. MODELLED ON `perform_defect_reask` DELIBERATELY rather than
+    gatewire-01 (`33wow-caf98`) E-03/E-04/E-07. MODELLED ON `perform_defect_reask` DELIBERATELY rather than
     inventing a second follow-up mechanism: `ask` is the host's OWN resume primitive injected as a
     NAME (so no launcher call-site count moves), `recollect` re-collects an isolated lane's outcome
     file before it is re-read, and `session_turn_counts` makes the follow-up turn COUNT against
@@ -38398,13 +38398,13 @@ def perform_gate_answer(
     cannot be performed all land on REFUSE, which is the fail-closed direction (a wrongly refused lane
     is preserved and recoverable; a wrongly integrated one merges work no trust signal cleared).
 
-    `baseline` IS PASSED STRAIGHT THROUGH TO THE QUESTION AND THEN RECORDED (integearn-05 `9lyg5h`
+    `baseline` IS PASSED STRAIGHT THROUGH TO THE QUESTION AND THEN RECORDED (integearn-05 `35yok-xib64`
     E-04/E-06), AND IT REACHES NO DECISION IN THIS FUNCTION. Read the control flow below and note
     what it does NOT contain: `baseline` appears in exactly two places, the `gate_answer_question(...)`
     call and the `gate_answer_record(...)` call. It is absent from every `if`, from the `release`
     conjunction, from the `earns_recheck` loop and from the `violation` text. That absence IS the
     maintainer's 2026-09-08 ruling in executable form; `tests/test_suite_baseline.py` (guarded live
-    by `tests/test_gate_answer_baseline_indifference.py`, restored by `tosnwd`) asserted a `not-mine` verdict produces an
+    by `tests/test_gate_answer_baseline_indifference.py`, restored by `69caj-sug47`) asserted a `not-mine` verdict produces an
     IDENTICAL `GateAnswerOutcome.release` whether the failing id is in the baseline or not. Do not "finish" it into a check; see `SUITE_BASELINE_SUBDIR` for why.
     """
 
@@ -38542,7 +38542,7 @@ def perform_gate_answer(
     )
 
 
-#: integearn-03 (`daexj1`) E-04: the cache key/value for a post-merge revalidation result, so the suite
+#: integearn-03 (`20bon-pen51`) E-04: the cache key/value for a post-merge revalidation result, so the suite
 #: runs ONCE PER DISTINCT MERGE RESULT rather than once per lane. Keyed on the merged TREE id, which is
 #: the honest identity of "the thing that was tested": two lanes whose merge produces the same tree are
 #: the same measurement, and a lane whose merge produces a different tree is a different one.
@@ -38554,12 +38554,12 @@ def perform_gate_answer(
 REVALIDATION_CACHE_KEY: str = "post_merge_revalidation"
 
 
-# ---- THE RELATIVE REVALIDATION VERDICT (revalbase 01, `tgyfs2`) -----------------------------------
+# ---- THE RELATIVE REVALIDATION VERDICT (revalbase 01, `92nor-hoz76`) -----------------------------------
 #
 # WHAT THIS SECTION IS FOR. The post-merge revalidation gate used to ask an ABSOLUTE question ("is the
 # merged tree green?") when the only sound question is a RELATIVE one ("did this lane introduce a
 # failure that was not already there?"). So any pre-existing red test refused EVERY lane in a run.
-# MEASURED in run `run-20260922T024054Z-2245533`: items `ld8lb3` and `65cuw0` both ended
+# MEASURED in run `run-20260922T024054Z-2245533`: items `42sux-ciq36` and `97jan-wud58` both ended
 # `merge-refused` for `integration_failed_combined_red`, and in both cases the post-merge failing SET
 # was EXACTLY the one id their own `attempt["suite_baseline"]` already recorded as failing before the
 # work existed, with the passing count risen by exactly the tests each lane adds. Two verified lanes
@@ -38580,7 +38580,7 @@ REVALIDATION_CACHE_KEY: str = "post_merge_revalidation"
 # the effect is the whole difference.
 #
 # THE COMPARISON IN HERE IS THE ONE THAT ALREADY INVERTED THIS REPOSITORY'S INTEGRATION GATE ONCE, so
-# it is written to REFUSE TO BE THE AUTHORITY. Plan `32ij2j` compared failing SETS as a subset and
+# it is written to REFUSE TO BE THE AUTHORITY. Plan `59zas-cow60` compared failing SETS as a subset and
 # derived them from an always-empty string, so every lane passed INCLUDING one that broke everything;
 # `tests/test_suite_adjudication.py::TheExitCodeIsTheAuthorityAndNotTheList` (deleted in `19313eed`;
 # guarded live by `tests/test_suite_exit_code_authority.py`) existed for that case and called it the most important in its
@@ -38618,7 +38618,7 @@ _FAILURE_ID_RE = re.compile(r"^(FAILED|ERROR)\s+(\S+)")
 def normalize_failure_id(line: str) -> str:
     """The comparable identity of one `FAILED`/`ERROR` line: `"<VERDICT> <node id>"`.
 
-    revalbase 01 (`tgyfs2`) E-02. RAW STRING EQUALITY IS INSUFFICIENT, which is why this exists: the
+    revalbase 01 (`92nor-hoz76`) E-02. RAW STRING EQUALITY IS INSUFFICIENT, which is why this exists: the
     extractor's lines are `^(?:FAILED|ERROR)\\s+\\S.*$`, so a line carries the node id PLUS whatever
     trailing message pytest appended (`- assert 1 == 2`, an exception repr, a truncated diff). Two
     runs reporting the SAME failure can therefore differ in that trailing text, and comparing raw
@@ -38651,7 +38651,7 @@ def normalize_failure_id(line: str) -> str:
 class RevalidationComparison(NamedTuple):
     """The RELATIVE verdict about a merged tree: what is NEW, and whether that is even knowable.
 
-    revalbase 01 (`tgyfs2`) E-01. `judgement` is the only field a caller should branch on, and only
+    revalbase 01 (`92nor-hoz76`) E-01. `judgement` is the only field a caller should branch on, and only
     :data:`REVALIDATION_NO_REGRESSION` may be read as permission to integrate a red tree.
     """
 
@@ -38684,7 +38684,7 @@ def new_failures_since_baseline(
 ) -> RevalidationComparison:
     """Which failures the merged tree has that its own pre-work baseline did NOT. PURE: no I/O.
 
-    revalbase 01 (`tgyfs2`) E-01/E-02. THE QUESTION THIS ANSWERS is "did this lane INTRODUCE a
+    revalbase 01 (`92nor-hoz76`) E-01/E-02. THE QUESTION THIS ANSWERS is "did this lane INTRODUCE a
     failure?", which is the only sound question a post-merge gate can ask; "is the tree green?"
     blames a lane for whatever was already red, which is the defect this function exists to remove.
 
@@ -38697,9 +38697,9 @@ def new_failures_since_baseline(
          :class:`SuiteBaseline`'s own docstring and :func:`suite_baseline_context` both exist to
          prevent. This keeps the change strictly a NARROWING of when a refusal fires: with no
          baseline, behavior is bit-for-bit what it was before this function existed.
-      2. THE SUITE DID NOT PASS AND ITS FAILING LIST IS EMPTY. This is the `32ij2j` INVERSION, and it
+      2. THE SUITE DID NOT PASS AND ITS FAILING LIST IS EMPTY. This is the `59zas-cow60` INVERSION, and it
          is not hypothetical: that plan compared failing sets as a subset over a string production
-         NEVER WROTE (`SuiteCheckResult.summary` was always `""` in shipped code, the `h5pyqa`
+         NEVER WROTE (`SuiteCheckResult.summary` was always `""` in shipped code, the `33wow-caf98`
          defect), so its empty set was a subset of everything and every lane passed INCLUDING one that
          broke the whole suite. Reached here unchanged, `merged - baseline` would be empty, this
          function would answer `no-regression`, and a tree that broke everything would integrate. An
@@ -38747,7 +38747,7 @@ def new_failures_since_baseline(
             reason=(
                 "the merged suite did NOT pass yet reported NO failing ids, so the failing set is "
                 "UNKNOWN rather than empty; answering 'no regression' here is the inversion that "
-                "sank plan 32ij2j, where an always-empty list would have integrated a lane that "
+                "sank plan 59zas-cow60, where an always-empty list would have integrated a lane that "
                 "broke the whole suite"
             ),
             baseline_ids=baseline_ids,
@@ -38801,7 +38801,7 @@ def new_failures_since_baseline(
 def revalidation_baseline_for(item: Mapping[str, Any]) -> SuiteBaseline | None:
     """The `SuiteBaseline` for an item's LATEST attempt, or None when there is none to read.
 
-    revalbase 01 (`tgyfs2`) E-03. READS `attempts[-1]`, NOT `attempts[0]`, because
+    revalbase 01 (`92nor-hoz76`) E-03. READS `attempts[-1]`, NOT `attempts[0]`, because
     :func:`execute_item_core` writes `attempt["suite_baseline"]` on EACH attempt, so a retried item
     compared against `attempts[0]` would be judged against a baseline taken at a different commit.
     Deliberately simpler than :func:`resolve_lane_endpoints`, which scans backwards for the first
@@ -38836,7 +38836,7 @@ def revalidation_baseline_for(item: Mapping[str, Any]) -> SuiteBaseline | None:
 def attributed_away_failure_ids(item: Mapping[str, Any]) -> tuple[str, ...]:
     """The normalized node ids a USABLE `not-mine` answer attributed AWAY from this item's work.
 
-    gateinert 01 (`n9na1c`) E-03. PURE: no I/O, and it WRITES NOTHING. Returns an EMPTY tuple for every
+    gateinert 01 (`50wez-sow66`) E-03. PURE: no I/O, and it WRITES NOTHING. Returns an EMPTY tuple for every
     other answer, for an absent record, and for an unusable verdict, so a caller that finds nothing here
     is looking at today's behavior unchanged.
 
@@ -38850,7 +38850,7 @@ def attributed_away_failure_ids(item: Mapping[str, Any]) -> tuple[str, ...]:
     IT IS A PURE READ-ONLY READER BY CONTRACT. It is consumed by `_relative_revalidation_verdict`
     which computes a relative revalidation verdict and writes nothing through it; the legacy
     shallow-copy call path (`dict(item)` passed to a discarded validation runner) was removed by
-    plan `vfcnyd`, so this reader is read-only by contract rather than to tolerate a shallow copy.
+    plan `79gad-sir67`, so this reader is read-only by contract rather than to tolerate a shallow copy.
 
     IT GATES ON THE ANSWER TOKEN AND NOT ON THE PRESENCE OF THE SET, which is guard (c) of the three
     stated at :data:`GATE_ANSWER_RECORD_KEY`. `failing_tests` is populated for EVERY answer - it is what
@@ -38889,7 +38889,7 @@ def unattributed_merged_failures(
 ) -> RevalidationComparison:
     """Which post-merge failures the agent's `not-mine` answer did NOT attribute away. PURE: no I/O.
 
-    gateinert 01 (`n9na1c`) E-04. DELIBERATELY THE SAME SHAPE AND THE SAME THREE-VALUED DISCIPLINE AS
+    gateinert 01 (`50wez-sow66`) E-04. DELIBERATELY THE SAME SHAPE AND THE SAME THREE-VALUED DISCIPLINE AS
     :func:`new_failures_since_baseline`, and that is not stylistic: the two are UNIONED by
     `_relative_revalidation_verdict`, and a second arm that answered a DIFFERENT vocabulary would make
     the composed rule a third unknown-handling rule nobody wrote down. Only
@@ -38906,7 +38906,7 @@ def unattributed_merged_failures(
     THE TWO GUARDS, which are (a) and (b) of the three stated at :data:`GATE_ANSWER_RECORD_KEY`, and
     BOTH FAIL OPEN if omitted, which is why they precede the subtraction rather than qualify it:
 
-      1. AN EMPTY MERGED FAILING LIST ON A NON-PASSING SUITE IS UNKNOWN. This is the `32ij2j` inversion
+      1. AN EMPTY MERGED FAILING LIST ON A NON-PASSING SUITE IS UNKNOWN. This is the `59zas-cow60` inversion
          (`tests/test_suite_adjudication.py::TheExitCodeIsTheAuthorityAndNotTheList`, deleted in
          `19313eed`; guarded live by `tests/test_suite_exit_code_authority.py`): with a merged
          list of `()` the predicate "every failing id was attributed away" is VACUOUSLY TRUE, so a tree
@@ -38943,7 +38943,7 @@ def unattributed_merged_failures(
             reason=(
                 "the merged suite did NOT pass yet reported NO failing ids, so the failing set is "
                 "UNKNOWN rather than empty; 'every failing id was attributed away' is VACUOUSLY true "
-                "over an empty list, which is the inversion that sank plan 32ij2j, where an "
+                "over an empty list, which is the inversion that sank plan 59zas-cow60, where an "
                 "always-empty list would have integrated a lane that broke the whole suite"
             ),
             baseline_ids=attributed_ids,
@@ -39003,7 +39003,7 @@ def materialize_merge_result(
     Returns ``(path, tree_id, reason)``. ``path`` is None when the merge result could not be
     materialized, and then ``reason`` says why in one operator-readable sentence.
 
-    integearn-03 (`daexj1`) E-03. WHY THIS EXISTS AT ALL, which is the crux of the plan it implements.
+    integearn-03 (`20bon-pen51`) E-03. WHY THIS EXISTS AT ALL, which is the crux of the plan it implements.
     `orchestrate_isolation.execute_merge_and_revalidate_gate` is DIFF-BASED: it concatenates the lane
     diffs into `combined_diff` and hands that text to `full_validation_runner`, and the real `git merge`
     happens only AFTER the gate passes. So at the moment the gate asks "does the combined result still
@@ -39021,10 +39021,10 @@ def materialize_merge_result(
     unmergeable ref, and an older git lacking `--write-tree`. None of those licenses claiming a verdict.
     The CALLER decides what an unknown means, and the caller here fails CLOSED.
 
-    THE `dh0uno` OBJECTION DOES NOT APPLY, and it is stated here because the plan that ordered this work
+    THE `25gej-zok13` OBJECTION DOES NOT APPLY, and it is stated here because the plan that ordered this work
     inherited it as a blocker. `run_suite_check`'s docstring insists on the PRIMARY checkout because a
     linked worktree once resolved `.aw/state` relative to cwd, making about 15 `test_run_viewer` tests
-    fail in a lane. That was backlog `dh0uno`; it is `- Status: done`, fixed in `6771e590` by keying the
+    fail in a lane. That was backlog `25gej-zok13`; it is `- Status: done`, fixed in `6771e590` by keying the
     control root on `git rev-parse --git-common-dir`, and its own history retracts the claim: "the old
     acceptance claim that ~15 test_run_viewer failures ARE this bug was false". RE-MEASURED 2026-09-21
     inside a real linked worktree: `python3 -m pytest tests/test_run_viewer.py` gives `91 passed`. So
@@ -39120,7 +39120,7 @@ def resolve_lane_endpoints(item: Mapping[str, Any]) -> tuple[str, str, str]:
     """Resolve a lane's `(base, branch, head)` from an item, reading the LIVE attempt first.
 
     WHY THIS EXISTS, measured rather than reasoned (2026-09-21, run `run-20260921T105933Z-1994623`).
-    Three items (`i1hlgx`, `k9awrq`, `quqyc4`) each completed a full successful agent turn and were then
+    Three items (`95ney-jux46`, `54vor-paz95`, `88jas-biy10`) each completed a full successful agent turn and were then
     refused `merge-conflict` by the post-merge revalidation gate, with
     `base=False, head=False` recorded and the suite invoked ZERO times. None of them had a git conflict:
     `git merge-tree --write-tree main <lane>` exited 0 for all three, and the merged tree ran
@@ -39183,14 +39183,14 @@ def make_integration_validation_runner(
     """Build the `full_validation_runner(combined_diff, merged_files) -> bool` the integration gate
     calls to REVALIDATE the combined HEAD (per-lane green never implies integrated green).
 
-    SHARED SINCE rununify 03 (`i3d6ml`), with one consequence a caller must know. Tests PATCH THIS
+    SHARED SINCE rununify 03 (`83seh-wew76`), with one consequence a caller must know. Tests PATCH THIS
     FUNCTION to exercise a combined-red path, and there is now ONE function to patch. A test that
     patched `oc_runipd.make_integration_validation_runner` still works, because that name is a
     re-export bound in the runner's namespace and patching the runner's attribute is what the call site
     resolves; but a test patching it on one runner no longer leaves the other host's copy unpatched,
     because there is no other copy.
 
-    integearn-03 (`daexj1`) E-03/E-04: THIS NO LONGER RETURNS A CONSTANT TRUE.
+    integearn-03 (`20bon-pen51`) E-03/E-04: THIS NO LONGER RETURNS A CONSTANT TRUE.
 
     WHAT IT USED TO BE, stated plainly because the previous docstring's justification was wrong in a way
     worth recording. Its whole body was `return True`, justified as "for a serial run each IPD is a
@@ -39337,11 +39337,11 @@ def make_integration_validation_runner(
             # E-04: ONE run per distinct merge result. A cache hit is recorded so a reader can see the
             # suite was not re-run and WHY that was sound.
             #
-            # revalbase 01 (`tgyfs2`) E-03: THE CACHED VALUE IS A MEASUREMENT AND THE JUDGEMENT IS
+            # revalbase 01 (`92nor-hoz76`) E-03: THE CACHED VALUE IS A MEASUREMENT AND THE JUDGEMENT IS
             # RECOMPUTED HERE, which is OQ-03's resolution (b). The entry is keyed on the merged TREE
             # while the verdict is now RELATIVE to a PER-ITEM baseline, and two items in ONE run can
             # reach the same merge result holding DIFFERENT baselines (measured in run
-            # `run-20260922T024054Z-2245533`: `ld8lb3` at `301a1d8fbc15`, `65cuw0` at `ee20e831f5f1`).
+            # `run-20260922T024054Z-2245533`: `42sux-ciq36` at `301a1d8fbc15`, `97jan-wud58` at `ee20e831f5f1`).
             # Serving the cached JUDGEMENT wholesale would therefore answer with someone else's
             # baseline. Adding the baseline to the KEY was the alternative and was rejected because it
             # re-runs a ~107s suite for a comparison that needs none, partially defeating the one
@@ -39404,7 +39404,7 @@ def make_integration_validation_runner(
             # THE SUITE'S OWN VERDICT, KEPT SEPARATE FROM `passed`, because `passed` is about to become
             # a RELATIVE judgement while the baseline comparison needs to know what the EXIT CODE said.
             # `new_failures_since_baseline` refuses to subtract an empty failing list on a non-passing
-            # suite (the `32ij2j` inversion), and that check is only possible with this fact preserved.
+            # suite (the `59zas-cow60` inversion), and that check is only possible with this fact preserved.
             suite_passed = passed
             reason = str(getattr(result, "reason", "") or "") or (
                 "the suite reported " + ("passing" if passed else "failing")
@@ -39418,7 +39418,7 @@ def make_integration_validation_runner(
                 passed = True
                 # NOT COMPARABLE, AND THEREFORE SHORT-CIRCUITED BELOW. A tree that collected nothing has
                 # no failing set, so feeding its empty list to the baseline comparison would be read as
-                # the `32ij2j` inversion shape and answered `unknown`, converting a deliberate pass back
+                # the `59zas-cow60` inversion shape and answered `unknown`, converting a deliberate pass back
                 # into a refusal. The exit-5 reading is decided HERE and the comparison never sees it.
                 collected_nothing = True
                 reason = (
@@ -39433,7 +39433,7 @@ def make_integration_validation_runner(
                 and not failures
             ):
                 # Post-merge revalidation defers a budget-only red as unmeasured instead of refusing
-                # it as combined-red (sa629y E-02). A tree whose tests all pass failed only on the
+                # it as combined-red (53jok-rim41 E-02). A tree whose tests all pass failed only on the
                 # core-tier wall-time budget, which is a property of host load rather than code.
                 measured = False
                 budget_only_red = True
@@ -39446,7 +39446,7 @@ def make_integration_validation_runner(
             # DELIBERATE blind catch: an exception from the suite must be an honest REFUSAL that leaves
             # the lane preserved, never a traceback that aborts the run mid-integration.
             passed, failures = False, []
-            # NOT A MEASUREMENT (`l2mzxn`). The suite raised, so no verdict about the merged tree was
+            # NOT A MEASUREMENT (`22yeh-vuq95`). The suite raised, so no verdict about the merged tree was
             # ever produced; reporting this as combined-red would blame the code for a harness fault.
             # A baseline comparison against a measurement that never happened is meaningless, so the
             # comparison is skipped on this path too (see `_relative_revalidation_verdict`).
@@ -39455,7 +39455,7 @@ def make_integration_validation_runner(
         finally:
             release_merge_result(repo, path)
 
-        # revalbase 01 (`tgyfs2`) E-03: THE MEASUREMENT IS CACHED, THE JUDGEMENT IS NOT. What goes in is
+        # revalbase 01 (`92nor-hoz76`) E-03: THE MEASUREMENT IS CACHED, THE JUDGEMENT IS NOT. What goes in is
         # what the suite OBSERVED (its exit verdict and its failing ids); the per-item relative
         # judgement is derived from it below and again on every cache hit, because the baseline it is
         # relative to belongs to the ITEM and not to the tree. `passed` is still cached so the exit-5
@@ -39497,7 +39497,7 @@ def _relative_revalidation_verdict(
 ) -> tuple[bool, str, RevalidationComparison | None]:
     """Turn one suite MEASUREMENT of a merged tree into this ITEM's relative verdict.
 
-    revalbase 01 (`tgyfs2`) E-03. THE ONE PLACE THE SUBTRACTION IS APPLIED, called from exactly two
+    revalbase 01 (`92nor-hoz76`) E-03. THE ONE PLACE THE SUBTRACTION IS APPLIED, called from exactly two
     sites that are the same site twice: the fresh measurement and its cache hit. Returns
     ``(passed, reason, comparison)``, where ``comparison`` is None whenever no comparison was made.
 
@@ -39505,11 +39505,11 @@ def _relative_revalidation_verdict(
 
       * A PASSING MEASUREMENT PASSES UNCHANGED, with no comparison made. There is nothing to attribute.
       * AN UNMEASURED REFUSAL REFUSES UNCHANGED. The suite never produced a verdict about the merged
-        tree (`l2mzxn`'s harness-fault distinction), and a baseline comparison against a measurement
+        tree (`22yeh-vuq95`'s harness-fault distinction), and a baseline comparison against a measurement
         that never happened is meaningless.
       * THE `pytest` EXIT-5 READING IS UNTOUCHED. A tree that collected nothing has an empty failing
         set for a reason that has nothing to do with the baseline, and running it through the
-        comparison would answer `unknown` (correctly, by the `32ij2j` rule) and thereby convert a
+        comparison would answer `unknown` (correctly, by the `59zas-cow60` rule) and thereby convert a
         deliberate pass into a refusal.
       * A REGRESSION OR AN UNTRUSTWORTHY COMPARISON STILL REFUSES, carrying the comparison's own
         reason so an operator reads WHICH ids were new, or WHY the subtraction was not trusted.
@@ -39518,7 +39518,7 @@ def _relative_revalidation_verdict(
     a genuinely red main, which is the opposite failure from the one this plan fixes. The warning names
     the pre-existing ids and the baseline commit, costs one line, and does not add a refusal kind.
 
-    gateinert 01 (`n9na1c`) E-04 ADDS A SECOND EXCUSE HERE, AND THE COMPOSITION IS A UNION OF TWO
+    gateinert 01 (`50wez-sow66`) E-04 ADDS A SECOND EXCUSE HERE, AND THE COMPOSITION IS A UNION OF TWO
     EXCUSES OVER ONE REFUSAL. The two arms answer DIFFERENT questions about the same failing id and
     neither subsumes the other: the BASELINE says "this id was ALREADY red before the work", while the
     ANSWER says "the agent that did the work attributed this id away", which covers ids no baseline can
@@ -39538,7 +39538,7 @@ def _relative_revalidation_verdict(
     which both arms' excused sets are known and every shared guard (an empty merged list on a red suite,
     either list at the truncation cap, an absent baseline, an absent answer) has already failed to fire.
     Two refusing unknowns therefore compose to a REFUSAL and never to a pass, which would be the
-    `32ij2j` inversion arriving by a new route.
+    `59zas-cow60` inversion arriving by a new route.
 
     WHY THE BASELINE ARM STILL DECIDES THE RECORDED `comparison`: it is the arm whose four audit facts
     `_record_revalidation` already persists as `baseline_comparison`, and this item adds no new key to
@@ -39561,7 +39561,7 @@ def _relative_revalidation_verdict(
         baseline,
         suite_passed=suite_passed,
     )
-    # gateinert 01 (`n9na1c`) E-04: THE SECOND ARM. Computed unconditionally so the union is evaluated
+    # gateinert 01 (`50wez-sow66`) E-04: THE SECOND ARM. Computed unconditionally so the union is evaluated
     # the same way on both the fresh-measurement and cache-hit paths, and so an item with no answer
     # record produces an `unknown` arm excusing nothing, leaving today's verdict byte-identical.
     attributed = attributed_away_failure_ids(item)
@@ -39575,7 +39575,7 @@ def _relative_revalidation_verdict(
             comparison, answer_comparison
         )
         if composed_new is not None and not composed_new:
-            # Every failing id is excused by ONE of the two arms. This is the measured `ld8lb3` case
+            # Every failing id is excused by ONE of the two arms. This is the measured `42sux-ciq36` case
             # when the answer arm carries it alone, and the mixed case when the two arms carry one id
             # each. Both arms' guards have already fired by here, so an empty merged list, a truncated
             # list, an absent baseline and an absent answer cannot reach this branch.
@@ -39645,7 +39645,7 @@ def _compose_revalidation_excuses(
 ) -> tuple[tuple[str, ...] | None, str]:
     """Union the two arms' EXCUSES per id. Returns `(unexcused_ids, reason)`, or `(None, why not)`.
 
-    gateinert 01 (`n9na1c`) E-04, and the ONLY place the two excuses meet. `None` means NEITHER ARM
+    gateinert 01 (`50wez-sow66`) E-04, and the ONLY place the two excuses meet. `None` means NEITHER ARM
     EXCUSED ANYTHING, which a caller must treat exactly as it treats a regression: refuse.
 
     AN ARM CONTRIBUTES AN EXCUSED SET, NEVER A VERDICT, and the mapping from its judgement to that set
@@ -39659,7 +39659,7 @@ def _compose_revalidation_excuses(
         evidence (a `completed` baseline, or a usable `not-mine` answer) exists.
       * `unknown` EXCUSES NOTHING, because :class:`RevalidationComparison` says its `new_ids` "must NOT
         be acted on". Acting on it would be wrong in BOTH directions: for the absent cases it holds the
-        WHOLE merged set (excusing nothing, harmlessly) and for the vacuous-truth `32ij2j` case it is
+        WHOLE merged set (excusing nothing, harmlessly) and for the vacuous-truth `59zas-cow60` case it is
         EMPTY, which read as a leftover set would excuse EVERYTHING. Refusing to read it at all is what
         keeps TWO REFUSING UNKNOWNS A REFUSAL rather than a pass.
 
@@ -39730,11 +39730,11 @@ def _record_revalidation(
     "the suite ran and the tree is red", a verdict about the CODE. `passed=False, measured=False` is "the
     harness could not ask the question", which is a statement about the RUNNER. Both refuse, and they
     must not print the same sentence: reporting the second as combined-red asserts a suite run that never
-    happened, which is what `l2mzxn` measured in production. Defaults True so only the four fail-closed
+    happened, which is what `22yeh-vuq95` measured in production. Defaults True so only the four fail-closed
     harness paths declare otherwise, and so any future caller is read as a real measurement unless it
     says it is not.
 
-    integearn-03 (`daexj1`) E-03/E-07. This exists because a refusal an operator cannot explain is
+    integearn-03 (`20bon-pen51`) E-03/E-07. This exists because a refusal an operator cannot explain is
     indistinguishable from a bug: `integration_failed_combined_red` alone does not say WHICH tree was
     tested or WHAT failed in it, and the previous constant-True runner recorded nothing because it
     measured nothing. Recording the TREE ID is what makes the E-04 cache auditable, since it names the
@@ -39748,7 +39748,7 @@ def _record_revalidation(
     integration at the seam that already records `integration_signal`. Nothing is lost and no new
     injection is invented.
 
-    ``comparison`` is revalbase 01 (`tgyfs2`) E-04 and is PURELY ADDITIVE: every key above keeps its
+    ``comparison`` is revalbase 01 (`92nor-hoz76`) E-04 and is PURELY ADDITIVE: every key above keeps its
     name and its meaning, so a consumer reading only them is unaffected. It exists because the verdict is
     now RELATIVE, and a relative verdict an auditor has to INFER is the same class of problem as a
     refusal an operator cannot explain. Four facts are recorded - the baseline's state, the commit it was
@@ -39844,9 +39844,9 @@ def _project_lane_artifact_path(
     """Return a POSIX path for `artifact_path` relative to `lane_root` (or `repo` if non-isolated).
 
     For non-isolated turns (`lane_root is None`), preserves the exact pre-existing behavior
-    (spec `7ckptx` R1.3). For isolated turns (`lane_root is not None`), stages/projects
+    (spec `50wuq-buw14` R1.3). For isolated turns (`lane_root is not None`), stages/projects
     companion-backed artifacts into `lane_root / ".aw" / "records" / <rel>` so emitted prompts
-    never carry external `<companion>/records/...` paths (v8tqje E-01).
+    never carry external `<companion>/records/...` paths (34fez-wij12 E-01).
     """
     if lane_root is None:
         try:
@@ -39886,17 +39886,17 @@ def build_review_prompt(
     """Return the slash command for a review turn: `/<handler> <relative path>`, plus - for an
     ISOLATED review - the in-lane statement on its OWN LINES after it.
 
-    Deliberately prose-free ON THE COMMAND LINE (terseout `ntf6sx` E-05). This value is handed to the
+    Deliberately prose-free ON THE COMMAND LINE (terseout `81tiz-kob61` E-05). This value is handed to the
     host as ONE argv element after `--`, so anything appended to the COMMAND LINE is absorbed by the
     slash command's `$ARGUMENTS` and parsed as additional path arguments. That constraint is about the
     LINE, not about the string: prose goes on a separate line AFTER the command, never on the command
     line itself, which is exactly the shape used below.
 
-    dirtygates Order 05 (`ajxr5d`) E-02: `lane_root` makes the two halves an isolated turn needs BOTH
+    dirtygates Order 05 (`51dec-bug42`) E-02: `lane_root` makes the two halves an isolated turn needs BOTH
     true. FIRST the path: it is resolved against the LANE, so the command names the lane's own copy of
     the plan. SECOND the statement: the shared `lane_containment.isolation_notice` is appended, and it
     is MANDATORY rather than decorative. The guard it satisfies exists because of a measured incident
-    (run `run-20260831T153226Z-3424176`, plan `y6mfgo`) in which the prompt carried MAIN's absolute plan
+    (run `run-20260831T153226Z-3424176`, plan `22pik-raj19`) in which the prompt carried MAIN's absolute plan
     path with no statement of isolation, and the agent read `../../../DECISIONS.md` and committed 18
     files into MAIN while its lane stayed at zero commits. `--dir` alone does not convey isolation, so
     the path fix WITHOUT the statement is the half-fix that was already measured insufficient.
@@ -39904,7 +39904,7 @@ def build_review_prompt(
     A NON-isolated review (`lane_root is None`) returns the byte-identical single line it always did,
     which is spec R1.3's requirement that non-isolated execution not be degraded by isolation work.
 
-    SHARED SINCE rununify 03 (`i3d6ml`), and the two hosts' bodies were NOT byte-identical: oc called
+    SHARED SINCE rununify 03 (`83seh-wew76`), and the two hosts' bodies were NOT byte-identical: oc called
     `lane_containment.isolation_notice` directly while agy called its own `build_isolation_notice`,
     whose entire body is `return lane_containment.isolation_notice(lane_root)`. So the two produced the
     same string through a different number of hops, and taking oc's form changes no output. THE IMPORT
@@ -39955,10 +39955,10 @@ def build_review_prompt(
     )
 
 
-#: Backlog `t1uuxl` and `8nf0jn`: review agents pushed long commands (`aw check plans`, checks)
+#: Backlog `49nop-gez63` and `23yik-coh91`: review agents pushed long commands (`aw check plans`, checks)
 #: into the background and then polled them, and every poll replays the whole context. Waiting in
 #: the foreground is safe for the stall watchdog, which counts command output as progress. Backlog
-#: `8nf0jn`: review turns verify plans statically first and must not treat the foreground-wait
+#: `23yik-coh91`: review turns verify plans statically first and must not treat the foreground-wait
 #: rule as a prompt to run full test suites during review.
 REVIEW_FOREGROUND_RULE = (
     "Prefer static reading of code, tests, and records over running commands. When static "
@@ -40058,7 +40058,7 @@ def build_spec_production_prompt(
     repo: Path,
     lane_root: Path | None = None,
 ) -> str:
-    """Return the authoring turn prompt for an approved spec (artdispatch aeq7f8 E-04)."""
+    """Return the authoring turn prompt for an approved spec (artdispatch 85niz-xez46 E-04)."""
     from agent_workflows import lane_containment
 
     root = lane_root if lane_root is not None else repo
@@ -40095,7 +40095,7 @@ def build_spec_production_prompt(
             "6. Every produced plan must lint conforming via `aw ipd lint`.",
             "7. Do NOT modify the approved spec's requirements.",
             f"8. Mandatory uncited requirement and acceptance items awaiting coverage: {uncited_str}. "
-            f"Each must be cited qualified with the spec id6 (for example `{spec_id6} R-2`) in an E-* (requirement) or V-* (acceptance) item, per spec 89xjll 6.2b.",
+            f"Each must be cited qualified with the spec id6 (for example `{spec_id6} R-2`) in an E-* (requirement) or V-* (acceptance) item, per spec 72wad-nit19 6.2b.",
             _writing_standard_contract_line(root, 9),
         ]
         _append_continue_handoff_section(
@@ -40131,7 +40131,7 @@ def build_spec_production_prompt(
         "6. Every produced plan must lint conforming via `aw ipd lint`.",
         "7. Do NOT modify the approved spec's requirements.",
         f"8. Mandatory uncited requirement and acceptance items awaiting coverage: {uncited_str}. "
-        f"Each must be cited qualified with the spec id6 (for example `{spec_id6} R-2`) in an E-* (requirement) or V-* (acceptance) item, per spec 89xjll 6.2b.",
+        f"Each must be cited qualified with the spec id6 (for example `{spec_id6} R-2`) in an E-* (requirement) or V-* (acceptance) item, per spec 72wad-nit19 6.2b.",
         _writing_standard_contract_line(root, 9),
     ]
     _append_continue_handoff_section(
@@ -40160,7 +40160,7 @@ def build_backlog_production_prompt(
     repo: Path,
     lane_root: Path | None = None,
 ) -> str:
-    """Return the authoring turn prompt for an open backlog item (artdispatch y3p3p5 E-04)."""
+    """Return the authoring turn prompt for an open backlog item (artdispatch 25map-kup37 E-04)."""
     from agent_workflows import lane_containment
 
     root = lane_root if lane_root is not None else repo
@@ -40220,7 +40220,7 @@ def resolve_prior_lane(
     Returns (None, None, None) when nothing is recorded, which is the honest first-attempt answer and
     routes to fresh execution.
 
-    SHARED SINCE rununify 03 (`i3d6ml`). This is the case where the lift DELETES A RUNNER-TO-RUNNER
+    SHARED SINCE rununify 03 (`83seh-wew76`). This is the case where the lift DELETES A RUNNER-TO-RUNNER
     IMPORT rather than changing behavior: `agy_runipd.resolve_prior_lane` was a stub whose body was
     `from agent_workflows.oc_runipd import resolve_prior_lane as _shared; return _shared(item)`, i.e.
     the antigravity driver reached into the opencode driver at call time. There was already only one
@@ -40248,7 +40248,7 @@ def resolve_prior_lane(
         displaced = attempt.get("worktree_displaced_from")
         if displaced:
             # `displaced_from` records a BRANCH name, not a lane id, so it MUST be converted.
-            # Measured: passing `aw/lane/ntf6sx` to `inspect_lane` as a lane id re-sanitizes it into
+            # Measured: passing `aw/lane/81tiz-kob61` to `inspect_lane` as a lane id re-sanitizes it into
             # branch `aw/lane/aw_lane_ntf6sx`, which does not exist and classifies ABSENT - i.e. the
             # work would be silently invisible. `lane_id_from_branch` is the exact inverse.
             from agent_workflows import worktree_lease
@@ -40260,10 +40260,10 @@ def resolve_prior_lane(
 
 
 def sync_receipt_into_worktree(repo: Path, worktree: Path, id6: str) -> None:
-    """DEPRECATED NO-OP. Retired as the correctness mechanism by the ``dh0uno`` control-root fix.
+    """DEPRECATED NO-OP. Retired as the correctness mechanism by the ``25gej-zok13`` control-root fix.
 
     This used to COPY the main checkout's begin receipt into the lane worktree so that an in-worktree
-    ``aw ipd finalize`` could find it. Research x03wgn Section 7 lists that copy as its own hazard -
+    ``aw ipd finalize`` could find it. Research 87xez-fut48 Section 7 lists that copy as its own hazard -
     "Receipt copied into lane -> two authorities diverge or are consumed independently" - and the
     prescribed guard is "One central driver-created receipt bound to attempt; delete receipt-copy
     path."
@@ -40277,7 +40277,7 @@ def sync_receipt_into_worktree(repo: Path, worktree: Path, id6: str) -> None:
     Kept as an explicit no-op rather than deleted so that no caller breaks: both drivers call it at
     their lane-launch site, and the call is now correctly redundant rather than wrong.
 
-    SHARED SINCE rununify 03 (`i3d6ml`). Both runners' bodies were `return None`, so this lift is the
+    SHARED SINCE rununify 03 (`83seh-wew76`). Both runners' bodies were `return None`, so this lift is the
     cheapest in the set; it is included because two no-ops are still two places a future author could
     "restore" the copy into, and the hazard research says the copy must not come back.
     """
@@ -40316,7 +40316,7 @@ def write_prompt(
     THE FILENAME IS `<NN>-<id6>-<prefix>-attempt-<n>.md`, where `prefix` is `suffix` when a suffix is
     given and otherwise `review`/`exec` from the item's action.
 
-    SHARED SINCE rununify 03 (`i3d6ml`), AND THIS CHANGES ANTIGRAVITY'S FILENAMES. The two hosts
+    SHARED SINCE rununify 03 (`83seh-wew76`), AND THIS CHANGES ANTIGRAVITY'S FILENAMES. The two hosts
     disagreed SEMANTICALLY about what `suffix` means, which is why this is disclosed rather than filed
     as a mechanical merge:
 
@@ -40348,7 +40348,7 @@ def attempt_log_path(
 ) -> Path:
     """The session-log path for one attempt: `<NN>-<id6>-attempt-<n>[-<suffix>].jsonl`.
 
-    SHARED SINCE rununify 03 (`i3d6ml`), AND THIS REPAIRS A LIVE DEFECT ON THE ANTIGRAVITY SIDE. It is
+    SHARED SINCE rununify 03 (`83seh-wew76`), AND THIS REPAIRS A LIVE DEFECT ON THE ANTIGRAVITY SIDE. It is
     the one user-visible improvement in that plan, so it is recorded here rather than in a commit
     message. The two hosts placed the suffix on opposite sides of the attempt number:
 
@@ -40374,11 +40374,11 @@ def attempt_log_path(
     )
 
 
-# ---- rununify 05 (`ct4w0a`): the TWO genuine behavior conflicts ----------------------------------
+# ---- rununify 05 (`74gon-boh52`): the TWO genuine behavior conflicts ----------------------------------
 #
 # TWO symbols whose host definitions genuinely DISAGREED about behavior rather than about strings or
 # style, resolved per the maintainer's 2026-09-14 per-symbol rulings and lifted here. They were held
-# back from `i3d6ml` for exactly that reason: lifting a symbol whose two bodies disagree requires
+# back from `83seh-wew76` for exactly that reason: lifting a symbol whose two bodies disagree requires
 # first DECIDING which behavior is correct, and that decision is recorded at each definition below.
 #
 # `extract_session_id` - UNION, not "oc wins". This is the one place in the whole Set where the
@@ -40387,7 +40387,7 @@ def attempt_log_path(
 #   `conversation_id` and also looked INSIDE a nested `result`/`init` object. `conversation_id` IS
 #   Antigravity's wire format, so adopting oc outright left agy unable to find its OWN session id.
 #   Verified by execution: oc's reader returned `None` on an agy-shaped log where agy's returned the
-#   id. Losing that silently disables session RESUME, and with it the `b7xarm` one-shot defect-report
+#   id. Losing that silently disables session RESUME, and with it the `33har-xoy25` one-shot defect-report
 #   re-ask, which refuses to fire when no session was observed.
 #
 # `driver_begin` - ADOPT OC, because agy was measurably DEFICIENT. oc accepts `isolated` and layers
@@ -40403,7 +40403,7 @@ def attempt_log_path(
 # import a runner (see the module docstring's prohibition bullet; no live guard enforces it), so the
 # lift condition is closure over names THIS module can resolve, and neither name is one. They are
 # therefore INJECTED, which is the
-# maintainer's ruled mechanism for this exact situation (`818uru` OQ-02) and is already how
+# maintainer's ruled mechanism for this exact situation (`46fix-faq80` OQ-02) and is already how
 # `run_checked` -- the OTHER nested-`aw` launcher, sitting in this same module -- consumes this SAME
 # `pinned_child_env` dependency. Each host keeps a one-line wrapper at the original name and
 # signature, so no call site in either driver was rewritten, and the duplicated LAUNCHER BODY (the
@@ -40437,7 +40437,7 @@ def extract_session_id(log_path: Path) -> str | None:
     THE UNION of what the two hosts read: all four keys of `_SESSION_ID_KEYS`, checked flat AND inside
     a nested `result`/`init` mapping, with a non-dict event skipped rather than raising.
 
-    PRECEDENCE IS A DECISION, NOT AN EMERGENT PROPERTY (decision `06-ct4w0a-D1`). The two readers
+    PRECEDENCE IS A DECISION, NOT AN EMERGENT PROPERTY (decision `06-74gon-boh52-D1`). The two readers
     disagreed about RETURN DISCIPLINE as well as about keys, and no union can keep both: agy returned
     the FIRST non-empty hit immediately, while oc scanned the WHOLE file and kept a non-`ses_` value
     only as a FALLBACK. This adopts OC's discipline, so on a log carrying agy's `conversation_id`
@@ -40490,7 +40490,7 @@ def extract_session_id(log_path: Path) -> str | None:
 def begin_baseline_env(isolated: bool) -> dict[str, str]:
     """The child-env overlay declaring WHICH baseline `aw ipd begin` should measure.
 
-    lanetruth Order 02 (z2isfg). `begin` gates execution authority on this plan's in-scope paths being
+    lanetruth Order 02 (38pot-jir54). `begin` gates execution authority on this plan's in-scope paths being
     unambiguous in the baseline the turn will EXECUTE against. For an isolated turn that baseline is a
     fresh worktree cut at the frozen base commit, which is clean by construction, so uncommitted work
     in the MAIN tree cannot reach it. Measuring the main tree there refused unrelated lanes over a
@@ -40502,7 +40502,7 @@ def begin_baseline_env(isolated: bool) -> dict[str, str]:
     MAIN repo's state root even for an isolated turn) and a new flag would have to be declared in
     `agent_workflows/cli.py`, which the plan that introduced this excluded.
 
-    SHARED SINCE rununify 05 (`ct4w0a`): it was defined in `oc_runipd` only, and lifting `driver_begin`
+    SHARED SINCE rununify 05 (`74gon-boh52`): it was defined in `oc_runipd` only, and lifting `driver_begin`
     without it would have left the shared launcher reaching into a host. Note the ASYMMETRY it removes:
     agy never called this, so an isolated `aw agy run` turn declared nothing and begin measured the
     wrong tree."""
@@ -40531,13 +40531,13 @@ def driver_begin(
     change where the receipt lives, nor the receipt's frozen `base_head`, which is always this repo's
     HEAD because finalize consumes it as a git revision.
 
-    THE ONE DEFINITION SINCE rununify 05 (`ct4w0a`), previously one per host with agy's silently
+    THE ONE DEFINITION SINCE rununify 05 (`74gon-boh52`), previously one per host with agy's silently
     lacking the `isolated` declaration. `env_builder` and `argv_builder` are INJECTED because the pin
     helpers they bind (`pinned_child_env`, `pinned_module_argv`) are defined in `oc_runipd` and this
     module may not import a runner; see the section header for the full reasoning and the
-    `818uru` OQ-02 ruling that prescribes this mechanism. Each host wraps this at the original name and
+    `46fix-faq80` OQ-02 ruling that prescribes this mechanism. Each host wraps this at the original name and
     signature and binds its own, so both hosts still reach the SAME pin objects they did before."""
-    # lanetruth Order 01 (af7i6p): pinned to the runner's OWN tooling. NOTE this particular site
+    # lanetruth Order 01 (22dup-cut82): pinned to the runner's OWN tooling. NOTE this particular site
     # is NOT itself lane-shadowed -- it runs with `cwd=str(repo)` (the MAIN tree) and the lane is
     # allocated only AFTER begin returns -- but it is pinned anyway so exactly one shape exists
     # across all launch sites and no future refactor can quietly make it lane-relative.
@@ -40561,17 +40561,17 @@ def driver_begin(
     result = subprocess.run(
         cmd,
         cwd=str(repo),
-        # lanetruth Order 01 (af7i6p) + Order 02 (z2isfg): the pinned env is the BASE and the
+        # lanetruth Order 01 (22dup-cut82) + Order 02 (38pot-jir54): the pinned env is the BASE and the
         # baseline declaration is layered on top, so the turn measures the tree it will really
         # execute in WITHOUT unpinning the tooling. The pin's arrival at the child is asserted
         # BEHAVIORALLY by `tests/test_driver_begin_child_env.py` (live behavioral guard, restored by
-        # o0gy5v; it reads the env this builds and checks the pin's markers), which
+        # 35dax-vak38; it reads the env this builds and checks the pin's markers), which
         # was strictly stronger than the source-text search that guard used before this symbol was
         # shared -- that search was measurably satisfiable by a COMMENT, and on oc a comment is what
         # satisfied it.
         env={**env_builder(), **begin_baseline_env(isolated)},
         text=True,
-        # ttywedge Order 01 (g40w37): DENY the child a terminal. Without this, stdin is INHERITED, so a
+        # ttywedge Order 01 (93vic-moj70): DENY the child a terminal. Without this, stdin is INHERITED, so a
         # nested `aw` sees the operator's TTY, believes it may prompt, and blocks on input() forever
         # while its prompt goes into the pipe below. Verified: a finalize wedged 1h49m this way.
         stdin=subprocess.DEVNULL,
@@ -40587,7 +40587,7 @@ def nested_aw_message(stdout: str | None, stderr: str | None) -> str:
     This used to be `(stderr or stdout)`, which silently DISCARDS stdout whenever stderr is non-empty.
     That is wrong for `aw`: its lifecycle verbs print their refusal (`error: AW-LIFECYCLE-ROLE-001 ...`)
     on STDOUT, while stderr carries only advisory notices such as the checkout-mismatch line from
-    `checkout_pin`. Measured on run-20260925T174509Z-636951 (`u27oh3`): the recorded refusal reason was
+    `checkout_pin`. Measured on run-20260925T174509Z-636951 (`42fuj-suf84`): the recorded refusal reason was
     the notice "aw: invoked in checkout ... re-running with ..." and the real refusal was lost, so the
     run's remedy pointed at E/V bookkeeping that was already complete.
 
@@ -40615,7 +40615,7 @@ def nested_aw_message(stdout: str | None, stderr: str | None) -> str:
 #: fails a test instead of silently leaking back into refusal reasons.
 _CHECKOUT_PIN_NOTICE_PREFIX = "aw: invoked in checkout "
 
-#: The fixed prefix of every advisory line emitted by lifecycle lane nudge (lifegate m47znv E-03 / PR-001).
+#: The fixed prefix of every advisory line emitted by lifecycle lane nudge (lifegate 60ton-hiy38 E-03 / PR-001).
 _LIFECYCLE_LANE_NUDGE_PREFIX = "aw: a lane for this plan exists"
 
 _STRIPPED_ADVISORY_PREFIXES = (
@@ -40624,7 +40624,7 @@ _STRIPPED_ADVISORY_PREFIXES = (
 )
 
 
-# ---- THE HOST DESCRIPTOR (rununify Order 04, `tx6q0h`) -------------------------------------------
+# ---- THE HOST DESCRIPTOR (rununify Order 04, `10mey-yew84`) -------------------------------------------
 # Eight symbols were defined TWICE and their difference was dominated by a host-identifying string.
 # They now have ONE definition each, below, and the host string arrives as DATA through `HostLabels`
 # rather than being baked into a second copy of the logic.
@@ -40632,7 +40632,7 @@ _STRIPPED_ADVISORY_PREFIXES = (
 # WHY A DESCRIPTOR AND NOT AN IMPORT, restated because the module docstring's prohibition applies
 # with full force here: shared code must not import a runner, so it cannot ASK which host it is
 # running for. The caller says. That is the same shape `integrate_lane_branch(..., host_label=)`
-# already uses (integpath-02 `6sb3yu`), and this generalizes it from one field to the set the lifted
+# already uses (integpath-02 `56pah-vup83`), and this generalizes it from one field to the set the lifted
 # bodies provably read.
 #
 # EVERY FIELD IS JUSTIFIED BY A CALL SITE, per the plan's own rule that a field without a named
@@ -40648,7 +40648,7 @@ _STRIPPED_ADVISORY_PREFIXES = (
 # can produce, oc's logic returns exactly what agy's returned, modulo the label. The `- Launch:`
 # REPORT LINE is a different matter and stays OpenCode-only: it renders `profile=(none recorded)` on
 # any Antigravity state, so emitting it there would be permanently misleading output rather than
-# additive disclosure (plan `tx6q0h` OQ-01, resolved AGAINST adopting it).
+# additive disclosure (plan `10mey-yew84` OQ-01, resolved AGAINST adopting it).
 
 
 class HostLabels(NamedTuple):
@@ -40660,7 +40660,7 @@ class HostLabels(NamedTuple):
     which driver reconciled a scope, and that misattribution is invisible until someone audits the
     record. A `NamedTuple` raises `TypeError` on a missing field at construction and `AttributeError`
     on a missing attribute, so a field can never silently read as empty; a plain mapping with
-    `.get()` is the one form this must not be (plan `tx6q0h` OQ-02).
+    `.get()` is the one form this must not be (plan `10mey-yew84` OQ-02).
     """
 
     #: The machine-readable driver identifier, e.g. `"oc_runipd"`. Consumed by
@@ -40677,14 +40677,14 @@ class HostLabels(NamedTuple):
     #: interpolating this field must therefore append a SUBCOMMAND (`resume`, `stop`, ...)
     #: or a bare selector (e.g. `<id6>`), and NEVER a second verb. Appending a second verb
     #: (e.g. `{command} run resume`) renders `aw oc run run resume`, which is parsed as an
-    #: ambiguous Set selector prefix rather than a command and exits 2 (plan `z3si7r`).
+    #: ambiguous Set selector prefix rather than a command and exits 2 (plan `62vus-com18`).
     command: str
 
     #: The operator-facing REVIEW command, e.g. `"aw oc review"`. A field of its own rather than a
     #: substitution on `command`, because deriving one operator-facing command from another by string
     #: surgery is exactly the kind of implicit coupling this descriptor exists to remove: it would
     #: break silently the day a host's command is spelled differently. Consumed by
-    #: `enforce_requested_action`'s two refusal messages, which are spec `25kzda` 2.6's enforcement.
+    #: `enforce_requested_action`'s two refusal messages, which are spec `76hik-sih74` 2.6's enforcement.
     review_command: str
 
     #: The argv tokens naming this driver, e.g. `("oc", "opencode")`. A LIST and not one token
@@ -40715,7 +40715,7 @@ class HostLabels(NamedTuple):
 
     #: True where the report's `- Launch:` line is meaningful, i.e. where the host has the profile
     #: subsystem that populates it. False on Antigravity, where `render_launch_identity` renders
-    #: `profile=(none recorded)` for every state (plan `tx6q0h` OQ-01). Consumed by `write_report`.
+    #: `profile=(none recorded)` for every state (plan `10mey-yew84` OQ-01). Consumed by `write_report`.
     #: This is a CAPABILITY switch rather than a string, and it is the only one: it exists because
     #: the alternative measured worse than the duplication it removes.
     emits_launch_identity: bool
@@ -40731,12 +40731,12 @@ class HostLabels(NamedTuple):
     #: break silently the day a host spells its command differently. Both hosts happen to satisfy
     #: that derivation today, which is what makes the shortcut tempting and undetectable.
     #:
-    #: hostdedup Order 01 (`li44r9`) E-08. BEFORE this field, `FULL_AUTO_ACTOR` was a module-level
+    #: hostdedup Order 01 (`54zay-qid96`) E-08. BEFORE this field, `FULL_AUTO_ACTOR` was a module-level
     #: constant in EACH runner with a DIFFERENT value, and `set_plan_approved`'s two bodies were
     #: byte-identical because AST comparison matches on the NAME. So the symbol looked decision-free to
     #: lift and was not: a verbatim lift would have made every Antigravity auto-approval record that
     #: `aw oc run` did it. Note also that this module formerly carried an unreferenced
-    #: `FULL_AUTO_ACTOR = "aw-driver/full-auto"` matching NEITHER host (deleted in `gjni4c`), so reading a
+    #: `FULL_AUTO_ACTOR = "aw-driver/full-auto"` matching NEITHER host (deleted in `42raw-biz47`), so reading a
     #: shared constant would have misattributed BOTH hosts to a third string no host has ever written;
     #: the `test_no_divergent_codefined_constants_in_runner_shared` guard now enforces that no such divergent
     #: constant can reappear.
@@ -40745,14 +40745,14 @@ class HostLabels(NamedTuple):
     #: The operator-facing recovery command hint for a `dependency-blocked` item,
     #: e.g. "resolve the named cause, then re-queue with `aw oc runipd resume --repo <repo> --retry-incomplete <run-id>`; a bare `resume` does NOT re-queue a dependency-blocked item".
     #:
-    #: revgate Order 03 (7nkcgp) E-08. Stated as a field on HostLabels because recovery here is NOT
+    #: revgate Order 03 (98det-qay16) E-08. Stated as a field on HostLabels because recovery here is NOT
     #: automatic and NOT free: re-queueing a `dependency-blocked` item happens ONLY under the
     #: `if retry_incomplete:` branch of `run_queue`, and `retry_incomplete` is False for a plain `start`
     #: and comes exclusively from the explicit `--retry-incomplete` flag on `resume`. A bare `resume`
     #: therefore leaves the item blocked. A block whose exit is undocumented is a usability failure, so
     #: the command is carried in the payload rather than left for the operator to discover.
     #:
-    #: NARROWED BY depblock 01 (`akzy45`) E-01/E-02. The drain arm now CLASSIFIES each remaining item
+    #: NARROWED BY depblock 01 (`50fog-jax22`) E-01/E-02. The drain arm now CLASSIFIES each remaining item
     #: through the shared `runner_shared.classify_drain_block` and writes this terminal label only on one
     #: that is PERMANENTLY blocked (a terminal-non-success prerequisite, a cycle, a dangling or
     #: unsatisfiable external edge, or any cause it cannot prove transient). An item whose every unmet
@@ -40764,14 +40764,14 @@ class HostLabels(NamedTuple):
     #: THE THREE WRITE SITES FOR THIS STATUS, classified by E-01 so the next reader need not re-derive them:
     #:   1. `cascade_dependency_blocked` - PERMANENT by construction. It fires only on a prerequisite that
     #:      is `in TERMINAL_STATES and st not in required` (action-aware), which is exactly the
-    #:      can-never-be-ready case. Updated by `8eei5p` to accept `recovery_hint` via HostLabels.
+    #:      can-never-be-ready case. Updated by `48puf-nag56` to accept `recovery_hint` via HostLabels.
     #:   2. The drain-time `if runnable is None:` arm in `run_queue` (both hosts). This was the site
-    #:      that conflated the two facts, and it is the ONE site `akzy45` changed. Now reads the hint from HostLabels.
+    #:      that conflated the two facts, and it is the ONE site `50fog-jax22` changed. Now reads the hint from HostLabels.
     #:   3. `runner_shared.dispatch_orchestrator_item`'s `terminal_status` DEFAULT PARAMETER, reached by its
-    #:      TERMINATE outcome. ALREADY CORRECT and the worked example this fix generalizes: `pgq326` split
+    #:      TERMINATE outcome. ALREADY CORRECT and the worked example this fix generalizes: `74son-qip74` split
     #:      that path three ways, where RECONSIDER writes NO status (leaving the item `queued`, which is
     #:      precisely the transient handling) and TERMINATE writes the terminal status with specific
-    #:      reason and recovery hint (`8eei5p`).
+    #:      reason and recovery hint (`48puf-nag56`).
     dependency_block_recovery: str
 
 
@@ -40862,7 +40862,7 @@ def build_carrier_verification_prompt(
 ) -> str:
     """Build the prompt asking an agent to verify obligations deferred to finished carrier `b_id6`.
 
-    carrierwarn Order 01 (`cnzrxb`) E-03.
+    carrierwarn Order 01 (`21xoz-nij91`) E-03.
     """
     row_lines = []
     for r in rows:
@@ -41036,7 +41036,7 @@ def perform_carrier_verification(
 ) -> list[Any]:
     """Spend at most one follow-up turn in the same session asking the agent to verify finished carrier obligations.
 
-    carrierwarn Order 01 (`cnzrxb`) E-03.
+    carrierwarn Order 01 (`21xoz-nij91`) E-03.
     """
     rows = _find_obligations_carried_by_with_lane_overlay(target_repo, work_dir, b_id6)
     if not rows:
@@ -41122,17 +41122,17 @@ def perform_carrier_verification(
 #: Item statuses that mean the queue finished that item successfully. Read by
 #: `render_continuation_hint` to choose between the "inspect" and "resume" hint.
 #:
-#: THIS IS THE REVIEW-ACTION BAR, and `reviewed` BELONGS IN IT (zz5yxq E-01). Do NOT "fix" this
+#: THIS IS THE REVIEW-ACTION BAR, and `reviewed` BELONGS IN IT (49bah-vox50 E-01). Do NOT "fix" this
 #: constant by removing `reviewed`: that is the tempting one-line change and it is WRONG, with
 #: measured evidence in-tree. `cascade_dependency_blocked`'s docstring (in `oc_runipd`) records run
 #: `run-20260904T042705Z-1025943`, a 6-item all-`review` run of the `wslayout` Set that reviewed
 #: Orders 00 and 01 and then killed Orders 02-05 the instant Order 01 reached `reviewed`, because
 #: that site hardcoded `EXECUTION_SUCCESS_STATES`. A review pass legitimately SUCCEEDS at `reviewed`.
-#: The defect zz5yxq fixes is that the EXECUTE-action sites read this bar too, so a `reviewed`-but-
+#: The defect 49bah-vox50 fixes is that the EXECUTE-action sites read this bar too, so a `reviewed`-but-
 #: unapproved plan that the queue builder never dispatches was counted as a success (see
 #: `success_states_for_action` below and the `needs_input` carrier).
 #:
-#: THE CALL-SITE CLASSIFICATION (zz5yxq E-01). Five DIFFERENT questions are asked of these two
+#: THE CALL-SITE CLASSIFICATION (49bah-vox50 E-01). Five DIFFERENT questions are asked of these two
 #: constants, and only three of them are `SUCCESS_STATES` reads that this Set changed. Locate each by
 #: grep on the symbol, never by a line number:
 #:
@@ -41142,25 +41142,25 @@ def perform_carrier_verification(
 #:       `assertIs` in `tests/test_runner_item_dependencies.py::_SHARED_NAMES` (deleted in
 #:       `19313eed`; a code pin retired under P16; no live guard currently asserts this object identity;
 #:       measured: `agy.edge_satisfied is oc.edge_satisfied` -> True). They ALREADY select the action-aware bar
-#:       (`EXECUTION_SUCCESS_STATES if is_exec else SUCCESS_STATES`) and were correct before zz5yxq.
+#:       (`EXECUTION_SUCCESS_STATES if is_exec else SUCCESS_STATES`) and were correct before 49bah-vox50.
 #:   (2) DID THE RUN SUCCEED OVERALL?  the exit code, handed to
 #:       `runner_stop.deliberate_stop_exit_code(success_states=...)`. ONE SITE PER HOST
-#:       (`oc_runipd.run_queue`, `agy_runipd.run_queue`). CHANGED by zz5yxq: now per-item and
+#:       (`oc_runipd.run_queue`, `agy_runipd.run_queue`). CHANGED by 49bah-vox50: now per-item and
 #:       action-aware via `item_reached_success`.
 #:   (3) SHOULD THIS ROW SHOW A CHECKMARK?  the finish glyph and its color, in `execute_item_core`
-#:       below. Shared code, so ONE site serving BOTH hosts. CHANGED by zz5yxq.
+#:       below. Shared code, so ONE site serving BOTH hosts. CHANGED by 49bah-vox50.
 #:   (4) IS THERE ANYTHING LEFT TO RESUME?  `all_success` in `render_continuation_hint` below.
-#:       Shared code, so ONE site serving BOTH hosts. CHANGED by zz5yxq.
+#:       Shared code, so ONE site serving BOTH hosts. CHANGED by 49bah-vox50.
 #:   (5) THE ORCHESTRATOR DISPATCH BAR.  `decide_orchestrator_dispatch(success_states=...)` is
 #:       already passed `EXECUTION_SUCCESS_STATES` explicitly by each host and is NOT a
 #:       `SUCCESS_STATES` read at all. Listed ONLY so a later reader does not "fix" it.
 #:
 #: `EXECUTION_SUCCESS_STATES` stays per-host (`oc_runipd`/`agy_runipd`), equal but not identical;
 #: `tests/test_runner_shared.py::CrossHostSuccessBarEqualityTests` pins the equality so a one-sided
-#: edit cannot be silent. Unifying the objects is `rununify`/`cnwy8g`'s work, not this constant's.
+#: edit cannot be silent. Unifying the objects is `rununify`/`34saw-rug18`'s work, not this constant's.
 SUCCESS_STATES = {"executed", "reviewed", "approved"}
 
-#: The EXECUTION success bar, unified here by runnerlayer Order 02 (`1f7xno`), backlog `cnwy8g`.
+#: The EXECUTION success bar, unified here by runnerlayer Order 02 (`14kiy-fip96`), backlog `34saw-rug18`.
 #:
 #: WHY IT MOVED NOW rather than being left alone: `cascade_dependency_blocked` and
 #: `dependency_status_detailed` both close over it, and both were re-homed into this module, so the
@@ -41173,17 +41173,17 @@ SUCCESS_STATES = {"executed", "reviewed", "approved"}
 #: edit to a duplicated constant is SILENT because no host-token diff, no import error and no type
 #: check shows it, while the consequence is that a later fix to the bar reaches ONE driver only.
 #: `tests/test_runner_shared.py::CrossHostSuccessBarEqualityTests` was the tripwire held against that,
-#: and it recorded in writing that "unifying the objects is `rununify`'s extraction and `cnwy8g`'s
+#: and it recorded in writing that "unifying the objects is `rununify`'s extraction and `34saw-rug18`'s
 #: layering correction". This is that correction; both hosts now re-export this one object.
 EXECUTION_SUCCESS_STATES = {"executed"}
 
 #: The names `agy_runipd` still imports FROM `oc_runipd`, i.e. the residual one-way coupling backlog
-#: `cnwy8g` tracked and `1f7xno` reduced from 56 to these 4. The reverse direction is ZERO and must
+#: `34saw-rug18` tracked and `14kiy-fip96` reduced from 56 to these 4. The reverse direction is ZERO and must
 #: stay there.
 #:
 #: WHY THIS IS A NAMED SET RATHER THAN A COUNT, which is the whole point of siting it here. Two tests
 #: (`test_agy_runipd_cli.py` and `test_oc_runipd.py`) guard this surface, and both were written by
-#: `w33lrl` asserting the bare number 56. `1f7xno` was re-homing those very names AT THE SAME TIME, on
+#: `10huh-kam89` asserting the bare number 56. `14kiy-fip96` was re-homing those very names AT THE SAME TIME, on
 #: a parallel branch from a common base, and its commit message states the outcome: "the oc-to-agy
 #: import surface goes from 56 names to 4". Neither lane's suite could see the other's work, each
 #: passed in isolation, and the pair broke only once BOTH were on `main` - a merge-visible-only failure
@@ -41191,14 +41191,14 @@ EXECUTION_SUCCESS_STATES = {"executed"}
 #: every pair of branches. A bare count also cannot say WHICH names it expected, so the failure could
 #: not explain itself; whoever hit it had to reconstruct the history to find out that 56 was simply
 #: stale. A named set fails with the actual diff instead.
-#: WHY 1 WAS THE INTERMEDIATE RESTING POINT. `recovone` (`cdxcbh`) single-sourced
+#: WHY 1 WAS THE INTERMEDIATE RESTING POINT. `recovone` (`73rib-qok90`) single-sourced
 #: the three recovery-routing symbols (classify_recovery_disposition, build_verify_and_continue_notice,
 #: route_recovery_turn) onto `runner_shared`, leaving only `record_item_spec_edits`.
-#: `specrpt` (`9npssm`) unified `record_item_spec_edits`, so the set is now completely empty.
+#: `specrpt` (`56juk-sub85`) unified `record_item_spec_edits`, so the set is now completely empty.
 AGY_IMPORTS_FROM_OC_RUNIPD = frozenset()
 
 #: The durable, explicit fact that an item was NOT dispatched because its plan still needs human
-#: approval (zz5yxq E-03). Frozen onto the queue entry as a boolean under this KEY, and reported as
+#: approval (49bah-vox50 E-03). Frozen onto the queue entry as a boolean under this KEY, and reported as
 #: this TOKEN, which is deliberately the one the rest of the package already ships for exactly this
 #: meaning rather than a new coinage: `run_gates.GATE_STATUS_NEEDS_INPUT` and
 #: `run_evidence.AGGREGATE_NEEDS_INPUT` are both the literal `"needs_input"`, the latter commented
@@ -41213,8 +41213,8 @@ AGY_IMPORTS_FROM_OC_RUNIPD = frozenset()
 #: `runner_shutdown.KNOWN_ITEM_STATUSES` already admits, so an R3 ledger-coherence check and a
 #: resume are both unaffected.
 #:
-#: WIRED TO `run_evidence.aggregate_run_exit` via `runner_shared.run_exit_code` (mh60nd/q32qeg).
-#: That aggregator maps `needs_input` to spec `25kzda` 5.6's exit 3 and outranks a plain item failure.
+#: WIRED TO `run_evidence.aggregate_run_exit` via `runner_shared.run_exit_code` (21put-nem55/38tom-dom94).
+#: That aggregator maps `needs_input` to spec `76hik-sih74` 5.6's exit 3 and outranks a plain item failure.
 #: Both drivers call `run_exit_code`, which projects the queue through `aggregated_run_items`, so
 #: a human-gated run now emits 3 rather than 1.
 NEEDS_INPUT_TOKEN = "needs_input"
@@ -41224,12 +41224,12 @@ NEEDS_INPUT_TOKEN = "needs_input"
 NEEDS_INPUT_KEY = NEEDS_INPUT_TOKEN
 
 #: The `--action` values the CLI accepts, and the subset actually implemented. Read by
-#: `enforce_requested_action`, which is spec `25kzda` 2.6's enforcement point.
+#: `enforce_requested_action`, which is spec `76hik-sih74` 2.6's enforcement point.
 ACTION_CHOICES = ("review", "plan", "execute")
 ACTION_IMPLEMENTED = frozenset(("review", "plan", "execute"))
 
 
-#: The REPORTING success bar for an item whose action WRITES CODE (zz5yxq E-02): `SUCCESS_STATES`
+#: The REPORTING success bar for an item whose action WRITES CODE (49bah-vox50 E-02): `SUCCESS_STATES`
 #: with `reviewed` removed, and NOTHING ELSE changed.
 #:
 #: WHY THIS IS A THIRD SET AND NOT `EXECUTION_SUCCESS_STATES`, which is what the plan's E-02 proposed
@@ -41263,7 +41263,7 @@ EXECUTE_OR_RETIRED_REPORTING_SUCCESS_STATES: frozenset[str] = frozenset(
     EXECUTE_REPORTING_SUCCESS_STATES | {"retired"}
 )
 
-#: The reporting success bar for a `skip` action (artdispatch 7icz68 E-07). A skip that completed is
+#: The reporting success bar for a `skip` action (artdispatch 66cad-wek13 E-07). A skip that completed is
 #: a success for that item, so this admits the terminal statuses a correct skip produces: `not-run` for
 #: an incomplete draft, `executed` for an already executed plan, and `reviewed`/`superseded`/`not-executed`
 #: for retired ones.
@@ -41271,7 +41271,7 @@ SKIP_REPORTING_SUCCESS_STATES: frozenset[str] = frozenset(
     {"not-run", "executed", "reviewed", "superseded", "not-executed"}
 )
 
-#: The reporting success bar for a `plan` action (artdispatch 8l8dgb E-07). A production turn that
+#: The reporting success bar for a `plan` action (artdispatch 45fob-suf16 E-07). A production turn that
 #: successfully produced a plan leaves it reviewed (or approved/executed).
 PLAN_REPORTING_SUCCESS_STATES: frozenset[str] = frozenset(
     {"reviewed", "approved", "executed"}
@@ -41279,14 +41279,14 @@ PLAN_REPORTING_SUCCESS_STATES: frozenset[str] = frozenset(
 
 
 def success_states_for_action(action: str | None) -> Container[str]:
-    """The REPORTING success bar for ONE item, given the ACTION it was queued for (zz5yxq E-02, 7icz68 E-07).
+    """The REPORTING success bar for ONE item, given the ACTION it was queued for (49bah-vox50 E-02, 66cad-wek13 E-07).
 
     THE DEFECT THIS EXISTS TO FIX, measured at HEAD `44d4950d` and again at `70a2059f`. `reviewed`
     is simultaneously a ROUTING decision meaning "execute this" (`action_for('child','reviewed')` ->
     `'execute'`) and a COMPLETION decision meaning "this already succeeded"
     (`'reviewed' in SUCCESS_STATES` -> True), and the two cannot both be right. The queue builder
     freezes such an item as queue status `reviewed` rather than `queued` (see `initial_queue_status`),
-    so it is NEVER DISPATCHED - and was then counted a success. Observed (backlog `em0z50`,
+    so it is NEVER DISPATCHED - and was then counted a success. Observed (backlog `89mot-mep53`,
     2026-08-29): `aw oc run wtiso` with all 8 `wtiso` plans at `- Status: reviewed` printed
     "No OpenCode session was captured for this run." and EXITED 0, with `Attempts: 0` on every row
     and an empty `outcomes/`. The operator believed 8 plans were queued.
@@ -41305,7 +41305,7 @@ def success_states_for_action(action: str | None) -> Container[str]:
     hardcoding the execution bar for a review pass made a review-mode Set run impossible to
     complete. So this function widens NOTHING and narrows exactly one status for exactly one action.
 
-    A SKIP ACTION ADMITS THE STATUSES A CORRECT SKIP PRODUCES (7icz68 E-07): `not-run` for an
+    A SKIP ACTION ADMITS THE STATUSES A CORRECT SKIP PRODUCES (66cad-wek13 E-07): `not-run` for an
     incomplete draft, `executed` for an already executed plan, and `reviewed` (or `superseded` /
     `not-executed`) for retired plans. A skip that completed is a success for that item.
     """
@@ -41322,7 +41322,7 @@ def success_states_for_action(action: str | None) -> Container[str]:
 
 
 def item_reached_success(item: Mapping[str, Any]) -> bool:
-    """Did ONE queue item finish successfully, judged against the bar its ACTION earns (zz5yxq E-02).
+    """Did ONE queue item finish successfully, judged against the bar its ACTION earns (49bah-vox50 E-02).
 
     The per-item form of :func:`success_states_for_action`, so the three execute-action call sites
     (the run exit code, the finish glyph, and `render_continuation_hint`'s `all_success`) cannot
@@ -41345,7 +41345,7 @@ def item_reached_success(item: Mapping[str, Any]) -> bool:
 
 
 def item_needs_approval(status: str | None, action: str | None) -> bool:
-    """Is this item's plan `reviewed`-but-unapproved, for an action that needs approval (zz5yxq E-03)?
+    """Is this item's plan `reviewed`-but-unapproved, for an action that needs approval (49bah-vox50 E-03)?
 
     Reads the plan's ON-DISK `- Status:` (the value frozen as `initial_status`), not the queue
     status, because `reviewed` is the ONLY status that produces this situation: `initial_queue_status`
@@ -41356,7 +41356,7 @@ def item_needs_approval(status: str | None, action: str | None) -> bool:
     `--full-auto` is already handled UPSTREAM of every caller: the queue builder clears an approving
     `- Readiness:` to `auto-approved` before this is asked, so such an item is `queued` and this
     correctly returns False. This function does not know about, and must not re-implement, that
-    bridge (executed plan `97df1z`).
+    bridge (executed plan `62haf-ser76`).
 
     A REVIEW ACTION IS NEVER BLOCKED BY THIS. Reviewing a `reviewed` plan is not the case at issue
     (and `action_for` routes a `reviewed` plan to `execute` anyway); only an action that would WRITE
@@ -41367,26 +41367,26 @@ def item_needs_approval(status: str | None, action: str | None) -> bool:
 
 
 #: The token :func:`exit_code_statuses` projects an item that MET its action's success bar onto, and
-#: the sole member of the bar handed to `runner_stop.deliberate_stop_exit_code` beside it (zz5yxq
+#: the sole member of the bar handed to `runner_stop.deliberate_stop_exit_code` beside it (49bah-vox50
 #: E-02). Deliberately not a real status, and deliberately not spellable as one, so it can never be
 #: confused with something a driver persists.
 EXIT_SUCCESS_TOKEN = "aw-item-met-its-action-success-bar"
 
-#: The token :func:`exit_code_statuses` projects a queue entry that was NOT a mapping onto (w7e3e3
+#: The token :func:`exit_code_statuses` projects a queue entry that was NOT a mapping onto (20woc-zug50
 #: E-03). Deliberately not a real status, deliberately not spellable as one, and deliberately neither
 #: :data:`EXIT_SUCCESS_TOKEN` nor `"queued"`, so `runner_stop.deliberate_stop_exit_code` judges it
 #: a failure under both normal and graceful-stop runs rather than silently excusing it.
 EXIT_MALFORMED_ENTRY_TOKEN = "aw-queue-entry-was-malformed"
 
 #: The token :func:`exit_code_statuses` projects an item onto when its action's success bar was met
-#: but its own record says its work did not land (entv1d E-03). Deliberately not a real status,
+#: but its own record says its work did not land (89riy-cum27 E-03). Deliberately not a real status,
 #: deliberately not spellable as one, and deliberately neither :data:`EXIT_SUCCESS_TOKEN` nor `"queued"`,
 #: so `runner_stop.deliberate_stop_exit_code` judges it a failure under both normal and graceful-stop runs
 #: rather than silently excusing it.
 EXIT_STRANDED_TOKEN = "aw-item-work-was-stranded"
 
 #: The report-facing status token :func:`write_report` emits for a queue entry that was NOT a mapping
-#: (0kh97v E-02). Unlike :data:`EXIT_MALFORMED_ENTRY_TOKEN`, which lives in the exit-code vocabulary
+#: (11her-rof44 E-02). Unlike :data:`EXIT_MALFORMED_ENTRY_TOKEN`, which lives in the exit-code vocabulary
 #: and is deliberately not spellable as a real status, this token is rendered in human-facing report
 #: table cells and parsed by downstream report parsers, so it reads as a plain status word.
 #:
@@ -41397,7 +41397,7 @@ EXIT_STRANDED_TOKEN = "aw-item-work-was-stranded"
 #: SPELLING CONSTRAINTS: Must contain no backtick, no pipe, and no leading digit so that
 #: `run_viewer.load_run_summary`'s report-table fallback arm parses it cleanly into counts.
 #:
-#: COORDINATED DUPLICATION WITH SIBLING PLAN 165lkb (F-13): Pending plan 165lkb (from s438xd) adds a
+#: COORDINATED DUPLICATION WITH SIBLING PLAN 77gor-dap43 (F-13): Pending plan 77gor-dap43 (from 34fik-wuq37) adds a
 #: render-facing token of the SAME SPELLING as a `render_stream` module constant (`render_stream`
 #: cannot import from `runner_shared` at module level without creating an import cycle, and its
 #: allowlist deliberately restricts first-party imports). The two constants are therefore parallel
@@ -41409,18 +41409,18 @@ REPORT_UNREADABLE_MARKER = "(unreadable)"
 
 
 def exit_code_statuses(queue: Sequence[Mapping[str, Any]]) -> list[str]:
-    """Project each queue entry onto the token the run's exit-code predicate should judge (zz5yxq E-02).
+    """Project each queue entry onto the token the run's exit-code predicate should judge (49bah-vox50 E-02).
 
     WHY A PROJECTION AND NOT A SECOND EXIT-CODE FUNCTION. `runner_stop.deliberate_stop_exit_code`
     takes ONE `success_states` container for the WHOLE queue, so it structurally cannot apply a bar
     that depends on each item's `action`. Both drivers must keep calling it (it owns the
-    deliberate-stop contract that spec `c4gd2h` A1/A4 require; `tests/test_runner_stop_levels12.py`
+    deliberate-stop contract that spec `62zek-fof27` A1/A4 require; `tests/test_runner_stop_levels12.py`
     was a code pin deleted in `19313eed` under P16; will not return), so the per-item decision is made
     HERE and handed to it already reduced.
 
     THIS REWRITES NOTHING. It returns a fresh list of argument tokens and never touches
     `item["status"]`; the queue on disk is untouched. Manufacturing a success by rewriting a status is
-    exactly what spec `c4gd2h` R22 forbids, and this deliberately moves in the opposite direction: an
+    exactly what spec `62zek-fof27` R22 forbids, and this deliberately moves in the opposite direction: an
     item can only LOSE a success it never earned.
 
     `queued` IS PRESERVED VERBATIM because `deliberate_stop_exit_code` keys its whole deliberate-stop
@@ -41446,12 +41446,12 @@ def exit_code_statuses(queue: Sequence[Mapping[str, Any]]) -> list[str]:
             continue
         status = item.get("status")
         if status == "queued":
-            # entv1d E-03, F-14: `queued` remains load-bearing and must precede the stranded check;
+            # 89riy-cum27 E-03, F-14: `queued` remains load-bearing and must precede the stranded check;
             # deliberate_stop_exit_code keys its whole graceful-stop concession off this literal,
             # and a queued item can carry a stale refusing signal from an earlier attempt.
             projected.append("queued")
         elif item_reached_success(item):
-            # entv1d E-03, PR-501, F-13: site the stranded test INSIDE the success arm, not before it.
+            # 89riy-cum27 E-03, PR-501, F-13: site the stranded test INSIDE the success arm, not before it.
             # Only an item that would otherwise have been called a success loses it here. An item
             # whose status is already a failure (integration-blocked, failed, fail-gate,
             # substantially-complete) passes through to the else branch below, preserving its real
@@ -41470,9 +41470,9 @@ def aggregated_run_items(
     stopped: bool,
     state: Mapping[str, Any] | None = None,
 ) -> tuple[Any, ...]:
-    """Project queue entries onto run_evidence.AggregatedItem (mh60nd/q32qeg E-01).
+    """Project queue entries onto run_evidence.AggregatedItem (21put-nem55/38tom-dom94 E-01).
 
-    The mapping clauses are strictly ORDERED to enforce spec c4gd2h A1/A4:
+    The mapping clauses are strictly ORDERED to enforce spec 62zek-fof27 A1/A4:
     1. Malformed entry: AggregatedItem(item_id="<malformed>", contribution_hint=CONTRIBUTION_FAILURE, needs_input=False)
     2. status == "queued" under stopped=True or waits_on_awaiting_human: benign_skip=True, needs_input=False
     3. status == "queued" under stopped=False: falls through to general rule below
@@ -41519,7 +41519,7 @@ def aggregated_run_items(
         # Clause 3: status == "queued" under stopped=False takes the general rule below
         # (falls through to clauses 4, 5, 6).
         elif item_reached_success(entry) and not work_did_not_land(entry):
-            # Clause 4: Met its action's success bar and work landed (entv1d)
+            # Clause 4: Met its action's success bar and work landed (89riy-cum27)
             items.append(
                 run_evidence.AggregatedItem(
                     item_id=item_id,
@@ -41558,7 +41558,7 @@ def run_exit_code(
     stopped: bool,
     state: Mapping[str, Any] | None = None,
 ) -> int:
-    """Return the spec 25kzda 5.6 aggregate run exit code for a queue (mh60nd/q32qeg E-02)."""
+    """Return the spec 76hik-sih74 5.6 aggregate run exit code for a queue (21put-nem55/38tom-dom94 E-02)."""
     from agent_workflows import run_evidence
 
     return run_evidence.aggregate_run_exit(
@@ -41598,7 +41598,7 @@ def compute_scope_reconciliation(
     audit = evidence.get("scope_audit", {}) or {}
     out_of_scope = list(audit.get("out_of_scope_paths", []) or [])
     in_scope_unmodified = list(audit.get("in_scope_unmodified", []) or [])
-    # rcptwiden `63425h` E-04 (F-10): paths the execution ADDED to `Scope-Paths` after begin, under the
+    # rcptwiden `89tiv-pec73` E-04 (F-10): paths the execution ADDED to `Scope-Paths` after begin, under the
     # accepted additive widening, ALSO demand a `--scope-reason` each, and they are NOT a subset of
     # `out_of_scope_paths`. WHY THIS BRANCH IS LOAD-BEARING RATHER THAN DEFENSIVE: `finalize_precheck`
     # judges out-of-scope against the RECEIPT's OLD fence, so an added path that is only UNCOMMITTED
@@ -41758,13 +41758,13 @@ def record_defect_report_backlog_scope_reasons(
 
 
 # --------------------------------------------------------------------------------------
-# FINALIZE IDEMPOTENCE (finidem `ld8lb3` E-04/E-05, backlog `02371s`).
+# FINALIZE IDEMPOTENCE (finidem `42sux-ciq36` E-04/E-05, backlog `40heh-gif26`).
 #
 # THE DEFECT. A begin receipt is a SINGLE-USE token and, with `self_finalize` true (the default),
 # TWO actors try to spend it: the agent turn finalizes the plan itself (its own plan's execution gate
 # tells it to), which SUCCEEDS and CONSUMES the receipt, and the driver's `driver_finalize` then runs
 # finalize a SECOND time and is refused. Measured in run `run-20260917T210518Z-1714328` (IPD
-# `63425h`): a complete, committed, already-`executed/` item was recorded `substantially-complete`
+# `89tiv-pec73`): a complete, committed, already-`executed/` item was recorded `substantially-complete`
 # with its lane PRESERVED as not-integrated, and a human had to merge it by hand (`2cfdb85d`).
 #
 # THE FIX IS NOT TOLERANCE OF A MISSING RECEIPT, which would convert "no receipt = no execution
@@ -41798,12 +41798,12 @@ def finalize_already_done(repo: Path, plan_path: Path, id6: str) -> bool:
 
     Gated in the execute path before `driver_finalize`: an untooled move into `executed/` in the lane
     is caught by `check_status_untooled_range` and sent back as a fix-it turn, so `finalize_already_done`
-    does not see an untooled `executed` arrival (IPD `62sdwr` E-02).
+    does not see an untooled `executed` arrival (IPD `18fuk-faj77` E-02).
     """
     try:
         from agent_workflows import ipd_lifecycle
 
-        # IPD 1fzist (F-4, F-10): require that the plan file exists on disk and is contained in
+        # IPD 72jos-bup93 (F-4, F-10): require that the plan file exists on disk and is contained in
         # the repository tree being finalized (`repo`). Without existence, a nonexistent
         # executed/-shaped ghost path converts real refusals to exit 0 (F-4). Without containment,
         # a substituted path that exists in main while repo is the lane converts real refusals to
@@ -41932,7 +41932,7 @@ def _actor_token(value: Any) -> str:
 
 
 #: Queue statuses that PROVE the runner dispatched (or began dispatching) a turn for an item, so a run
-#: holding one cannot honestly claim "no turn was attempted" (`bsc457` E-04).
+#: holding one cannot honestly claim "no turn was attempted" (`16nix-red33` E-04).
 #:
 #: AN ALLOWLIST OF THE NEVER-DISPATCHED STATUSES WOULD BE THE WRONG SHAPE, and this is the correction
 #: that matters: a status absent from a closed "never ran" set must be treated as HAVING RUN, because
@@ -41958,7 +41958,7 @@ DISPATCH_PROVING_STATUSES: frozenset = frozenset(
         "partial",
         "substantially-complete",
         "blocked",
-        # ran, finalized, and then hit the integration gate. BOTH vocabularies (`l2mzxn` renamed
+        # ran, finalized, and then hit the integration gate. BOTH vocabularies (`22yeh-vuq95` renamed
         # them): this set is consulted with a status read from a durable run directory.
         "integration-blocked",
         "integration-deferred",
@@ -41974,7 +41974,7 @@ DISPATCH_PROVING_STATUSES: frozenset = frozenset(
 def no_turn_was_attempted(state: Mapping[str, Any]) -> bool:
     """Did this run dispatch NOTHING AT ALL, so its missing session is expected rather than a failure?
 
-    THE EVIDENCE IS THE QUEUE'S OWN RECORDS, not any new state (`bsc457` E-04): an item the runner
+    THE EVIDENCE IS THE QUEUE'S OWN RECORDS, not any new state (`16nix-red33` E-04): an item the runner
     dispatched accumulates `attempts`, and a status in :data:`DISPATCH_PROVING_STATUSES` proves a turn
     ran even where the attempt list is absent.
 
@@ -42029,11 +42029,11 @@ def render_continuation_hint(
 
     lines = ["", pal(f"--- {labels.product} Session Continuity ---", "bold")]
     if not captured:
-        # runnoop Order 03 (`bsc457`) E-04: TWO CASES, NOT ONE REWORDED SENTENCE.
+        # runnoop Order 03 (`16nix-red33`) E-04: TWO CASES, NOT ONE REWORDED SENTENCE.
         #
         # "No session was captured BECAUSE NO TURN WAS ATTEMPTED" and "no session was captured ALTHOUGH
         # a turn was attempted" are different facts with different remedies, and collapsing them is the
-        # defect. Measured (backlog `em0z50`): `aw oc run wtiso` matched 8 approval-frozen plans,
+        # defect. Measured (backlog `89mot-mep53`): `aw oc run wtiso` matched 8 approval-frozen plans,
         # dispatched nothing, and closed with the bare sentence below, which reads as a LAUNCH FAILURE.
         # An operator seeing it reasonably concludes the host is broken and starts debugging the
         # launcher, when the truth is that the runner deliberately declined to dispatch and the fix is
@@ -42048,7 +42048,7 @@ def render_continuation_hint(
         # saying "OpenCode" and agy saying "Antigravity"; the STRUCTURE is identical, the literal
         # string is not (pinned by `test_the_continuation_hint_names_each_host_by_its_OWN_product_name`).
         #
-        # THE RESUME-HINT BRANCH BELOW IS DELIBERATELY UNTOUCHED: `all_success` is `zz5yxq`'s to move,
+        # THE RESUME-HINT BRANCH BELOW IS DELIBERATELY UNTOUCHED: `all_success` is `49bah-vox50`'s to move,
         # and this item changes the SENTENCE, not the branch.
         if no_turn_was_attempted(state):
             lines.append(
@@ -42072,7 +42072,7 @@ def render_continuation_hint(
         lines.append(f"  {cmd} --session {last_sid} <selector>")
 
     queue = state.get("queue", [])
-    # zz5yxq E-02, question (4) of the classification at `SUCCESS_STATES`: "is there anything left to
+    # 49bah-vox50 E-02, question (4) of the classification at `SUCCESS_STATES`: "is there anything left to
     # resume?". This used to read `SUCCESS_STATES` unconditionally, so a `reviewed`-but-unapproved
     # EXECUTE item - which the queue builder never dispatches - printed the "inspect the summary"
     # hint as though the run had finished its work. It is action-aware now, so such an item correctly
@@ -42087,12 +42087,12 @@ def render_continuation_hint(
         lines.append("To resume this run:")
         lines.append(f"  {cmd} resume --repo {repo} {run_id}")
 
-    # stopdisc (`wqq8ua`) E-02: the footer teaches how to REUSE a session, how to INSPECT a summary
+    # stopdisc (`89zex-cox55`) E-02: the footer teaches how to REUSE a session, how to INSPECT a summary
     # and how to RESUME, and said nothing about STOPPING - so an operator who wanted a run to wind
     # down cleanly had no surface here that named the graceful-stop levels or the verb that requests
-    # them (backlog `1m3nul`).
+    # them (backlog `42buy-yap31`).
     #
-    # ON BOTH BRANCHES, DELIBERATELY (plan OQ-01, decided at execution as DECISION 03-wqq8ua-D2). The
+    # ON BOTH BRANCHES, DELIBERATELY (plan OQ-01, decided at execution as DECISION 03-89zex-cox55-D2). The
     # resume branch is the primary one: an operator who will resume is the one most likely to want a
     # graceful stop later. But the line is about a FUTURE run, so it is equally actionable after a
     # clean run, which is precisely when the next run is being planned. A line about stopping THIS
@@ -42106,7 +42106,7 @@ def render_continuation_hint(
     #
     # ONE EDIT SERVES BOTH HOSTS because this body is shared and each host's four-line wrapper passes
     # its own `HostLabels`; `cmd` therefore renders `aw oc run` or `aw agy run` while the SENTENCE is
-    # identical by construction rather than by hand (sibling `tx6q0h` unified this function).
+    # identical by construction rather than by hand (sibling `10mey-yew84` unified this function).
     from agent_workflows import runner_stop
 
     lines.extend(runner_stop.stop_footer_hint(cmd))
@@ -42125,11 +42125,11 @@ def enforce_requested_action(
     `items` is [(id6, status, derived_action)], derived by `action_for` exactly as the queue builder
     derives it, so this cannot disagree with what would actually run.
 
-    THIS IS THE SAFETY CONTENT OF `--action`, NOT PLUMBING (revsweep 76gsmv F-9). `action_for`
+    THIS IS THE SAFETY CONTENT OF `--action`, NOT PLUMBING (revsweep 91kat-jer88 F-9). `action_for`
     returns `execute` for BOTH `approved` AND `reviewed`, the queue builder calls it unconditionally,
     and under `--full-auto` a `reviewed` plan carrying an approving `- Readiness:` is cleared to
     `auto-approved` and EXECUTED. So `aw oc review <approved-id6>` with the flag merely accepted and
-    ignored would EXECUTE that plan while the operator typed the word "review". Spec 25kzda 2.6
+    ignored would EXECUTE that plan while the operator typed the word "review". Spec 76hik-sih74 2.6
     forbids exactly that: `--action` "cannot force a status transition, execute an unapproved item,
     or turn a non-runnable record into a runnable one", and 2.1 permits it only when "the requested
     action is legal from every item's current status".
@@ -42177,7 +42177,7 @@ def enforce_requested_action(
         avail = ", ".join(f"--action {a}" for a in sorted(ACTION_IMPLEMENTED))
         raise DriverError(
             f"--action {action} is not implemented yet. Only {avail} is available; "
-            f"{action}'s per-type legality table (spec 25kzda 2.6) needs the per-type dispatch "
+            f"{action}'s per-type legality table (spec 76hik-sih74 2.6) needs the per-type dispatch "
             "this runner does not have. No run was started."
         )
     if illegal:
@@ -42251,7 +42251,7 @@ def write_report(
     """Render the run's operator-facing `execution-report.md`.
 
     THIS UNIFICATION CHANGED THE ANTIGRAVITY REPORT IN THREE WAYS, all disclosed rather than
-    incidental (plan `tx6q0h` E-04, findings F-8 and F-12):
+    incidental (plan `10mey-yew84` E-04, findings F-8 and F-12):
 
       1. The H1 keeps each host's own spelling, through `labels.report_title`.
       2. The verification column header becomes `Verify` on both (it was `Verification` on
@@ -42270,7 +42270,7 @@ def write_report(
     line reads `options.variant`/`options.launch_profile`, which only a host with the profile
     subsystem populates; on a host without one it renders `profile=(none recorded)` for EVERY run,
     which is a permanently misleading line rather than additive disclosure. So the line is emitted
-    only where `labels.emits_launch_identity` is true AND a renderer was supplied (plan `tx6q0h`
+    only where `labels.emits_launch_identity` is true AND a renderer was supplied (plan `10mey-yew84`
     OQ-01, resolved AGAINST giving it to the Antigravity host).
     """
     counts: dict[str, int] = {}
@@ -42292,7 +42292,7 @@ def write_report(
         f"- Counts: `{json.dumps(counts, sort_keys=True)}`",
         "- Pushed: no (required; verify independently in outcomes)",
     ]
-    # runprofile-03 (`3cm15q`) E-03: the launch identity in the report an operator actually reads,
+    # runprofile-03 (`10kok-jaw79`) E-03: the launch identity in the report an operator actually reads,
     # so "which model produced this run" needs no `state.json` archaeology. Appended as its own
     # line ABOVE the table so the table's column contract is unchanged.
     if labels.emits_launch_identity and render_launch_identity is not None:
@@ -42330,7 +42330,7 @@ def write_report(
             f"| {item['position']} | `{item['id6']}` | `{item['setid']}` | `{action}` | "
             f"{item['status']} | {verify} | {len(attempts)} | `{session}` |"
         )
-    # revgate Order 03 (7nkcgp) E-04: name the ROOT CAUSE in the report an operator actually reads,
+    # revgate Order 03 (98det-qay16) E-04: name the ROOT CAUSE in the report an operator actually reads,
     # not only in events.jsonl. Emitted as its own section so the table's column contract is unchanged.
     blocked = [
         item
@@ -42364,7 +42364,7 @@ def write_report(
             hint = item.get("dependency_block_recovery")
             if hint:
                 lines.append(f"  - Recovery: {hint}")
-    # depblock 01 (`akzy45`) E-02: the TRANSIENT counterpart of the section above, and it is REQUIRED
+    # depblock 01 (`50fog-jax22`) E-02: the TRANSIENT counterpart of the section above, and it is REQUIRED
     # rather than symmetry for its own sake. The recovery hint is attached per item INSIDE the
     # labelling loop this plan narrows, so an item the drain arm now declines to label would otherwise
     # leave the run with no disposition, no reason and no recovery route - strictly less informative
@@ -42372,12 +42372,12 @@ def write_report(
     # disagree about which items are waiting, which is the same reason `format_preserved_lanes` below
     # is shared, and it returns [] when nothing waited so an unaffected report is byte-identical.
     lines.extend(render_transient_dependency_waits(state))
-    # reaskscore-03 (`dy9ymn`) E-05: a zero-work RETRY spends money and a zero-work REFUSAL is the only
+    # reaskscore-03 (`86cun-tej34`) E-05: a zero-work RETRY spends money and a zero-work REFUSAL is the only
     # way to tell "the predicate is too strict" from "it was correctly cautious", so BOTH are named in
     # the report a human actually reads rather than only in events.jsonl. Returns [] when neither
     # happened, so an unaffected run's report is byte-identical to before.
     lines.extend(render_zero_work_notes(state))
-    # lanectn xdr83v E-03 (spec R5.6a): NAME EVERY PRESERVED LANE AND ITS REASON IN THE SUMMARY A HUMAN
+    # lanectn 92vuf-rav62 E-03 (spec R5.6a): NAME EVERY PRESERVED LANE AND ITS REASON IN THE SUMMARY A HUMAN
     # READS, not only in events.jsonl. Measured basis for making this a requirement rather than polish:
     # run `run-20260901T042331Z-118022` preserved TWO lanes and mentioned it ZERO times here, five
     # preserved lanes were on disk, and the maintainer learned work had been stranded by ASKING. The
@@ -42387,7 +42387,7 @@ def write_report(
 
     lines.extend(lane_containment.format_preserved_lanes(state))
 
-    # ckxypc E-03: render host errors beside preserved lanes in execution-report.md
+    # 81cop-gid51 E-03: render host errors beside preserved lanes in execution-report.md
     host_error_items = [
         q_item
         for q_item in state.get("queue", [])
@@ -42404,12 +42404,12 @@ def write_report(
                 if h_msg
                 else f"- `{h_item.get('id6')}`: host {h_name}"
             )
-    # runverdict-05 (`bxx9af`) E-06: render verified items' test evidence and corrections in execution-report.md
+    # runverdict-05 (`14sos-qoq82`) E-06: render verified items' test evidence and corrections in execution-report.md
     lines.extend(format_verifier_evidence_section(state, run_dir))
     lines.extend(
         format_generated_next_actions_section(state, host_command=labels.command)
     )
-    # gradcover (nnsa2o) E-04: render correction turns per corrected item in execution-report.md
+    # gradcover (11wiv-nen26) E-04: render correction turns per corrected item in execution-report.md
     corr_items: list[tuple[str, int]] = []
     for q_item in state.get("queue", []):
         if not isinstance(q_item, Mapping):
@@ -42476,7 +42476,7 @@ def write_report(
 
 
 #: The audit mode's replacement for requirement 1, which in the IN-RUN prompt inspects "the git
-#: commits and working tree diffs produced for this IPD". reverify-01 (`mp289j`) E-06, route (a).
+#: commits and working tree diffs produced for this IPD". reverify-01 (`35zuz-baj30`) E-06, route (a).
 #:
 #: WHY REQUIREMENT 1 IS THE ONLY CLAUSE THAT HAD TO MOVE, and requirement 4 deliberately did not.
 #: OQ-05's maintainer resolution (2026-09-10) narrowed the immutability rule precisely: `AGENTS.md`
@@ -42498,7 +42498,7 @@ _AUDIT_REQUIREMENT_1 = """1. **Audit the Plan's Own Claims Against Present Repos
      your verdict is about whether the claims are borne out now, not about a historical diff."""
 
 #: The audit mode's extra requirement: the plan DOCUMENT is out of bounds, and a finding needs a
-#: durable carrier. reverify-01 (`mp289j`) E-06 / E-03.
+#: durable carrier. reverify-01 (`35zuz-baj30`) E-06 / E-03.
 #:
 #: BOTH HALVES ARE RECORDED MAINTAINER RULINGS, not this plan's invention. OQ-05: "the audit may not
 #: add commits to, rewrite, or re-status the executed plan document, and it may not make finished work
@@ -42547,24 +42547,24 @@ def build_verifier_prompt(
     OpenCode agent can call, so this could not be a shared literal. Where a host names no tool the
     clause is simply omitted.
 
-    THE SAFETY GAP, fixed here rather than deferred (plan `tx6q0h` F-13): the Antigravity copy
+    THE SAFETY GAP, fixed here rather than deferred (plan `10mey-yew84` F-13): the Antigravity copy
     of this prompt contained NO push prohibition at all while instructing the agent to commit,
     where the OpenCode copy ended the same sentence with "Never push." Counted before the fix:
     1 occurrence on OpenCode, 0 on Antigravity. Both hosts' EXECUTION prompts already carried
     one, so the omission was specific to the VERIFIER path. It now reaches both hosts because
     there is one definition.
 
-    ``audit`` SWITCHES THIS INTO THE STANDALONE AUDIT MODE (reverify-01 `mp289j` E-06, route (a)),
+    ``audit`` SWITCHES THIS INTO THE STANDALONE AUDIT MODE (reverify-01 `35zuz-baj30` E-06, route (a)),
     and it defaults False so THE IN-RUN TURN'S PROMPT IS BYTE-IDENTICAL to what it was before this
     parameter existed. That default is the whole safety argument for touching this function at all:
-    plan `mp289j`'s Deferred section permits parameterizing the composer only on the condition that
+    plan `35zuz-baj30`'s Deferred section permits parameterizing the composer only on the condition that
     "the in-run turn's EFFECTIVE PROMPT AND BEHAVIOR must be byte-identical before and after", and a
     defaulted keyword is what makes that checkable rather than asserted.
 
     WHY ONE COMPOSER RATHER THAN TWO, restated because the alternative is the obvious-looking one. A
-    second composer for the standalone verb is exactly the drift backlog `7u9kbm` forbids ("It must
+    second composer for the standalone verb is exactly the drift backlog `42biy-nip61` forbids ("It must
     NOT be a second implementation ... or the two verifiers will drift and neither can be trusted"),
-    and it is the same argument `wlxkoz` makes against a second completion checker. So the standalone
+    and it is the same argument `68nec-ber27` makes against a second completion checker. So the standalone
     verb calls THIS function; what differs is two clauses and two added requirements, all visible
     here side by side rather than in a divergent copy.
 
@@ -42574,7 +42574,7 @@ def build_verifier_prompt(
     means something narrower than one computed with the real base, and the reader has to be told
     which they are holding (E-02). Ignored unless ``audit`` is set.
 
-    THE LIFECYCLE-ROLE NOTICE REACHES THIS PROMPT TOO (roleadv-01 `8b9ufm` E-03), from the SAME
+    THE LIFECYCLE-ROLE NOTICE REACHES THIS PROMPT TOO (roleadv-01 `36res-fev61` E-03), from the SAME
     constant and under the SAME ownership gate as the execute prompt. This prompt never MISLED the
     agent about finalize (it was silent on it, measured: zero occurrences), but silence is not safety:
     a verifier turn is launched with the SAME work directory as the execute turn, so it carries the
@@ -42681,7 +42681,7 @@ def _build_audit_prompt(
 ) -> str:
     """The AUDIT rendering of the verifier prompt. Private: reached only through ``audit=True``.
 
-    reverify-01 (`mp289j`) E-06. Split out for readability, NOT as a second composer: it is called
+    reverify-01 (`35zuz-baj30`) E-06. Split out for readability, NOT as a second composer: it is called
     from exactly one place, the ``audit`` branch of :func:`build_verifier_prompt`, and it reuses that
     function's shared clause constants. A caller who reaches this directly has bypassed the one
     documented entry point; there is no reason to.
@@ -42930,7 +42930,7 @@ def build_prompt(
 
     ONLY `labels.product` (the turn title) varies by host. Everything else is INSTRUCTION TEXT and is
     now identical on both, which is a DELIBERATE BEHAVIOR CHANGE authorized by the maintainer and
-    recorded in plan `tx6q0h` OQ-03, not an incidental effect of de-duplication. State it plainly,
+    recorded in plan `10mey-yew84` OQ-03, not an incidental effect of de-duplication. State it plainly,
     because a later reader will otherwise read it as a refactor: the two hosts previously handed their
     agents different rulebooks. Rendering both from one fixture, 34 lines differed and 32 carried no
     host token, and the Antigravity agent was told NONE of the following, all of which it now receives:
@@ -42951,7 +42951,7 @@ def build_prompt(
     per this module's standing rule: a shared module must not import a runner, and these two still
     live per host at this point in the Set's sequence.
 
-    THE LIFECYCLE-ROLE NOTICE (roleadv-01 `8b9ufm` E-02) is rendered from the ONE constant in
+    THE LIFECYCLE-ROLE NOTICE (roleadv-01 `36res-fev61` E-02) is rendered from the ONE constant in
     `ipd_lifecycle`, beside the refusal token it quotes, and is GATED on this run's own frozen
     `options.self_finalize` (default True). See `ipd_lifecycle.runner_owns_lifecycle_notice` for why
     the statement exists and why it must be conditional.
@@ -42959,7 +42959,7 @@ def build_prompt(
     from agent_workflows import ipd_lifecycle, lane_containment, reporting_contract
 
     setid = item["setid"]
-    # lanectn `cqx5v7` E-01 (spec R1.1, R1.3): every worker-facing path is projected through the ONE
+    # lanectn `10zif-ruz32` E-01 (spec R1.1, R1.3): every worker-facing path is projected through the ONE
     # host-neutral rule. For an ISOLATED turn they come back lane-relative, so the emitted prompt
     # names no absolute path outside the lane; for a non-isolated turn (`lane_root is None`) the
     # projection returns exactly the absolute paths this function interpolated before, so that branch
@@ -43003,7 +43003,7 @@ def build_prompt(
     lane_notice = build_recovery_lane_notice(item, state, recovery)
     if lane_root is not None:
         lane_notice = lane_containment.scrub_out_of_lane_paths(lane_notice, lane_root)
-    # resumedupe (`txc9l1`) E-04: when the driver has ALREADY READ the prior attempt's lane and found
+    # resumedupe (`66cav-sud16`) E-04: when the driver has ALREADY READ the prior attempt's lane and found
     # finished work there, ADD the verify-and-continue block. The existing recovery notice is kept
     # rather than replaced: it carries the interrupt facts, and this adds the routing instruction. A
     # `fresh-execution` recovery prompt and every first-attempt prompt are therefore unchanged.
@@ -43023,7 +43023,7 @@ def build_prompt(
     role_block = f"\n{role_notice}" if role_notice else ""
     budget_notice = build_turn_budget_notice(state)
     budget_block = f"\n\n{budget_notice}" if budget_notice else ""
-    # retrywire (`xipfy1`) E-04: the CORRECTION packet, reaching the agent through the prompt.
+    # retrywire (`71kiv-tin73`) E-04: the CORRECTION packet, reaching the agent through the prompt.
     #
     # WHY THIS IS RENDERED HERE RATHER THAN CARRIED BY `Prior attempt:`, which was the first shape
     # tried and is MEASURABLY INERT. `prior_attempt_summary` projects an ALLOWLIST
@@ -43041,12 +43041,12 @@ def build_prompt(
         + build_untooled_status_notice(item, recovery)
         + build_hook_bypass_notice(item, recovery)
     )
-    # fixfirst Order 03 (mcbph5) E-02: append FIX_IT_RULE_TEXT once to the concatenated notice block
+    # fixfirst Order 03 (25meb-fun28) E-02: append FIX_IT_RULE_TEXT once to the concatenated notice block
     if raw_notices:
         correction_notice = raw_notices + f"\n\n{FIX_IT_RULE_TEXT}"
     else:
         correction_notice = ""
-    # fixfirst Order 03 (mcbph5) E-03: The gate-and-tool rule is stated exactly once per prompt.
+    # fixfirst Order 03 (25meb-fun28) E-03: The gate-and-tool rule is stated exactly once per prompt.
     # On a recovery turn carrying a fix-it notice, the rule is rendered in the notice block above;
     # otherwise (on a first attempt or recovery without a fix-it notice), it is rendered in the body copy here.
     gate_rule_body = f"\n\n{FIX_IT_RULE_TEXT}\n" if not correction_notice else ""
@@ -43187,7 +43187,7 @@ def ensure_frozen_host_capabilities(
 ) -> Any:
     """Return the HostSandboxCapabilities for `cli_host` frozen in `state`.
 
-    bqtgmo (E-03 / E-04 / E-06): Reads the run-scoped frozen descriptor under the
+    38zuk-kep21 (E-03 / E-04 / E-06): Reads the run-scoped frozen descriptor under the
     `state["host_capabilities"]` key instead of re-probing per item.
 
     Self-healing for older/resumed runs: If `state["host_capabilities"]` is absent
@@ -43214,11 +43214,11 @@ def ensure_frozen_host_capabilities(
         caps = _hsp.HostSandboxCapabilities()
         caps.probe_notes["on_demand_probe_error"] = f"{type(exc).__name__}: {exc}"
 
-    # Spec 25kzda 5.2 descriptor fields recorded:
+    # Spec 76hik-sih74 5.2 descriptor fields recorded:
     # - host: cli_host
     # - observed_at: timestamp from utc_now()
     # - descriptor: JSON snapshot from HostSandboxCapabilities.to_dict()
-    # Fields required by spec 25kzda 5.2 that are NOT recorded here (gap documented per bqtgmo E-03):
+    # Fields required by spec 76hik-sih74 5.2 that are NOT recorded here (gap documented per 38zuk-kep21 E-03):
     # - exact version
     # - mode/configuration
     # - evidence digest
@@ -43484,7 +43484,7 @@ def _initialize_run_core_once(
     resolve_integration_retry_limit(getattr(args, "integration_retry_limit", None))
     resolve_on_integration_blocked(getattr(args, "on_integration_blocked", None))
     resolve_question_timeout(getattr(args, "question_timeout", None))
-    # specsweep-01 (`ui8b9b`) E-01/E-02: `--type`'s two refusals, BOTH ahead of the run directory so
+    # specsweep-01 (`88yeq-jaq70`) E-01/E-02: `--type`'s two refusals, BOTH ahead of the run directory so
     # each leaves nothing durable behind, exactly as `refuse_unimplemented_run_flags` above does.
     # Resolved ONCE here and threaded, rather than re-derived per consumer, because a second
     # resolution is a second place the normative IPD-only default could be widened by omission.
@@ -43587,14 +43587,14 @@ def _initialize_run_core_once(
         else:
             draft_verdict = None
 
-        # depclosure 01 (`dhycim`) E-04: THE SEAM. `--with-dependencies` REBINDS the selection here,
+        # depclosure 01 (`67kox-kak36`) E-04: THE SEAM. `--with-dependencies` REBINDS the selection here,
         # after selector expansion and the draft gate (whose rebind-rather-than-raise shape this borrows)
         # and BEFORE `selected_plan_paths` is built.
         #
         # BEFORE THAT LIST, NOT MERELY BEFORE THE MIXED-TYPE GATE, and the distinction is the whole
         # correctness argument: the list immediately below - not `queue_ids` - is what feeds BOTH
         # `enforce_dependency_preflight` and `enforce_mixed_type_gate`, so an expansion placed after it
-        # would leave both of them reasoning about the pre-expansion selection. Spec 25kzda Section 5.4 fixes
+        # would leave both of them reasoning about the pre-expansion selection. Spec 76hik-sih74 Section 5.4 fixes
         # the order as a contract: the closure "computes the transitive closure before mixed-type
         # confirmation and freezing".
         #
@@ -43624,7 +43624,7 @@ def _initialize_run_core_once(
                 file=sys.stderr,
             )
 
-        # specsweep-01 (`ui8b9b`) E-02/DECISION D5: resolved through the TYPE-AWARE resolver, which keeps
+        # specsweep-01 (`88yeq-jaq70`) E-02/DECISION D5: resolved through the TYPE-AWARE resolver, which keeps
         # PLAN paths distinguishable from the rest. The two consumers below are NOT interchangeable once a
         # selection can hold more than one type: the dependency preflight hands each path's TEXT to the IPD
         # dependency evaluator and must therefore see PLANS ONLY, while the mixed-type gate must see EVERY
@@ -43639,7 +43639,7 @@ def _initialize_run_core_once(
         requested_action = getattr(args, "action", None)
         rereview_ids: set[str] = set()
         if requested_action is not None:
-            # artdispatch 8l8dgb E-06: Preflight reads each id's status and action from its own typed map,
+            # artdispatch 45fob-suf16 E-06: Preflight reads each id's status and action from its own typed map,
             # so legality agrees with dispatch and `--action review` on a spec or backlog item checks its real
             # action rather than fabricating `approved` -> `execute`.
             from agent_workflows import run_selection_policy as _policy
@@ -43728,9 +43728,9 @@ def _initialize_run_core_once(
                 requested_action, preflight_items, labels=action_labels
             )
 
-        # specsweep-01 (`ui8b9b`) E-04: THE FULL TYPED PATH SET, not the plan subset. Until `--type`
+        # specsweep-01 (`88yeq-jaq70`) E-04: THE FULL TYPED PATH SET, not the plan subset. Until `--type`
         # existed this gate was reached on every run and correctly never applied, because no invocation
-        # could produce a mixed selection - a limit `uyeko5` pinned deliberately. Handing it
+        # could produce a mixed selection - a limit `59reh-rip26` pinned deliberately. Handing it
         # `selected_plan_paths` now would keep that limit permanently true by construction: a spec would be
         # filtered out before the gate could see it, so `--type ipd --type spec` would look single-type and
         # the shipped `[RUN-MIXED-TYPES]` refusal would stay dead with no test able to notice.
@@ -43834,7 +43834,7 @@ def _initialize_run_core_once(
                     "status": initial_queue_status(status, action=action),
                     "review_handler": "plan-review" if action == "review" else None,
                     "attempts": [],
-                    # zz5yxq E-03: the needs-approval fact, made EXPLICIT and DURABLE at queue-build time
+                    # 49bah-vox50 E-03: the needs-approval fact, made EXPLICIT and DURABLE at queue-build time
                     # rather than left implicit in the queue status. It was already implicit here (an item
                     # whose plan status is outside `NON_TERMINAL_QUEUE_STATUSES` is frozen `reviewed` and
                     # never dispatched), but a fact a reporting surface has to INFER is a fact that gets
@@ -43850,7 +43850,7 @@ def _initialize_run_core_once(
                 )
                 queue.append(q_entry)
             else:
-                # artdispatch 8l8dgb E-03: Typed non-plan artifact (spec or backlog)
+                # artdispatch 45fob-suf16 E-03: Typed non-plan artifact (spec or backlog)
                 status = item_info.get("status") or (
                     "to-review" if atype == "spec" else "open"
                 )
@@ -43889,7 +43889,7 @@ def _initialize_run_core_once(
                     }
                 )
 
-        # orchtyped-03 (`0xmk4e`) E-01/E-02: THE PRE-QUEUE ORCHESTRATOR SHAPE GATE, sited HERE ahead
+        # orchtyped-03 (`79gac-huz48`) E-01/E-02: THE PRE-QUEUE ORCHESTRATOR SHAPE GATE, sited HERE ahead
         # of run directory creation, sessions, worktrees, and ahead of the semantic coverage probe.
         #
         # SITED EARLY, WITH THE THREE PRE-QUEUE GATES (draft admission, dependency preflight, and
@@ -43902,7 +43902,7 @@ def _initialize_run_core_once(
         #    and the probe gate. Siting this deterministic, free check before the run directory ensures
         #    `--prepare-only` evaluates orchestrator shape conformance and refuses invalid queues rather
         #    than printing a non-runnable queue.
-        # kqb9ok E-02: refuse at the queue-build seam ahead of durable state (and ahead of
+        # 45cer-keg97 E-02: refuse at the queue-build seam ahead of durable state (and ahead of
         # freeze-time linting, which would otherwise lint a misfiled log-format file outside
         # the plans trees without its companion metadata log) any IPD queue entry whose
         # configured file cannot be resolved by resolve_plan_path.
@@ -43916,7 +43916,7 @@ def _initialize_run_core_once(
                 "No work started, and nothing durable was created"
             )
 
-        # artdispatch jdn790: THE FREEZE-TIME WHOLE-RUN REFUSAL GATE (spec z7nbn1 1.3, 1.4, 1.7)
+        # artdispatch 43dok-caf63: THE FREEZE-TIME WHOLE-RUN REFUSAL GATE (spec 52zoy-zeg35 1.3, 1.4, 1.7)
         # Refuses before any durable state (run_dir, sessions, leases, worktrees) if any item has:
         # 1. Undetermined action (spec 5.1, 1.7)
         # 2. Non-conformant artifact structure (spec 5.2, 1.3)
@@ -44336,11 +44336,11 @@ def _initialize_run_core_once(
         # Run-start provenance for analysis (`aw runs query experiment`): target-repo commit and
         # dirtiness, and the toolkit version (with its `+g<commit>` suffix when present).
         "git": run_start_git_record(repo),
-        # Spec 25kzda 5.2 descriptor fields recorded:
+        # Spec 76hik-sih74 5.2 descriptor fields recorded:
         # - host: cli_host
         # - observed_at: timestamp from utc_now()
         # - descriptor: JSON snapshot from HostSandboxCapabilities.to_dict()
-        # Fields required by spec 25kzda 5.2 that are NOT recorded here (gap documented per bqtgmo E-03):
+        # Fields required by spec 76hik-sih74 5.2 that are NOT recorded here (gap documented per 38zuk-kep21 E-03):
         # - exact version
         # - mode/configuration
         # - evidence digest
@@ -44452,7 +44452,7 @@ def _initialize_run_core_once(
             },
         )
     if closure_record["applied"]:
-        # depclosure 01 (`dhycim`) E-04: the expansion is RECORDED beside the two gates that flank it,
+        # depclosure 01 (`67kox-kak36`) E-04: the expansion is RECORDED beside the two gates that flank it,
         # for the same reason theirs are: a selection that changed shape before freezing is a fact
         # about what the run actually enqueued, and a reader of the run afterwards cannot recover it
         # from the frozen queue alone (the queue looks exactly as if the operator had named every id).
@@ -44466,7 +44466,7 @@ def _initialize_run_core_once(
         )
     write_report_fn(run_dir, state)
 
-    # cihealth Order 02 (n7xlhm) E-04: Periodic checkup at run start
+    # cihealth Order 02 (24coq-bop80) E-04: Periodic checkup at run start
     try:
         from agent_workflows import checkup as _checkup
 
@@ -44476,7 +44476,7 @@ def _initialize_run_core_once(
     except Exception:
         pass
 
-    # cihealth Order 03 (s4z5n8) E-02: Enforce the red-CI run-start stop immediately
+    # cihealth Order 03 (36guv-mow72) E-02: Enforce the red-CI run-start stop immediately
     # after the checkup trigger and BEFORE the --prepare-only early return, so both
     # hosts inherit it from this single shared site and --prepare-only cannot prepare
     # a queue past a red CI.
@@ -44503,7 +44503,7 @@ def _initialize_run_core_once(
     if not typecheck_decision.proceed:
         raise DriverError(typecheck_decision.message)
 
-    # specpause-01 (`1g4i1t`) E-05: THE SPEC-EDIT ACKNOWLEDGEMENT GATE, sited HERE immediately
+    # specpause-01 (`72bir-bef11`) E-05: THE SPEC-EDIT ACKNOWLEDGEMENT GATE, sited HERE immediately
     # after the initial run report is written and BEFORE the `--prepare-only` early return.
     #
     # THE PREPARE-ONLY SITING IS THE OPPOSITE OF THE MODEL GATE'S AND THAT IS DELIBERATE.
@@ -44523,7 +44523,7 @@ def _initialize_run_core_once(
     if not spec_ack_decision.proceed:
         raise DriverError(spec_ack_decision.message)
 
-    # orchprobe-03 (`m7gvuz`) E-05: THE ORCHESTRATOR COVERAGE GATE, sited HERE and nowhere earlier.
+    # orchprobe-03 (`53heq-pic48`) E-05: THE ORCHESTRATOR COVERAGE GATE, sited HERE and nowhere earlier.
     #
     # THIS IS A PRICED EXCEPTION TO A STATED INVARIANT, not an ordering oversight. Each host resolves
     # its launch identity as the FIRST statement of `initialize_run` deliberately, "so no ordering
@@ -44536,7 +44536,7 @@ def _initialize_run_core_once(
     #
     # THE THREE GATES ARE DESCRIBED HERE AND NOT SPELLED, historically: the former test
     # (`tests/test_run_flag_surface.py::test_the_mixed_type_call_site_was_not_duplicated`, deleted in
-    # `b1e304bc7`; audit: backlog `xvp5vx`, done; no restoration is planned) counted occurrences of
+    # `b1e304bc7`; audit: backlog `71yur-set87`, done; no restoration is planned) counted occurrences of
     # that gate's SYMBOL in this function's source to prove it had exactly one call site. Locate
     # each by its own call above.
     #
@@ -44545,7 +44545,7 @@ def _initialize_run_core_once(
     # spent one model call and created one run directory, and nothing else.
     #
     # BOTH HOSTS REACH IT THROUGH THIS ONE SEAM, which is what makes `aw agy run` actually GATE rather
-    # than merely compute the same decision - the `pgq326` lesson, where agy DECIDED an orchestrator
+    # than merely compute the same decision - the `74son-qip74` lesson, where agy DECIDED an orchestrator
     # action while having no dispatch branch that read it.
     #
     # `--prepare-only` DOES NOT PROBE, and that is a correctness requirement rather than a saving.
@@ -44716,7 +44716,7 @@ def assert_child_tool_identity(
             f"  child version  : {child_version or '<unknown>'}\n"
             "The item is failed without a fix-it turn, its dependents are cascaded, "
             "independent items continue, and the remedy is to fix the runner's installation "
-            "(or PYTHONPATH) and resume with `--retry-incomplete` (spec 25kzda 4.1, tb6lw3 OQ-02 Option B)."
+            "(or PYTHONPATH) and resume with `--retry-incomplete` (spec 76hik-sih74 4.1, 87ric-cus70 OQ-02 Option B)."
         )
     if events_path is not None:
         append_jsonl(events_path, record)
@@ -44774,12 +44774,12 @@ def fail_item_on_tool_identity(
 #: The canonical full-auto approval message written into a plan's permanent ## Workflow history
 #: when cleared via `aw oc run --full-auto` or `aw agy run --full-auto`.
 #:
-#: Plan gjni4c deleted a former `FULL_AUTO_APPROVAL_MESSAGE` from this module because it held a
+#: Plan 42raw-biz47 deleted a former `FULL_AUTO_APPROVAL_MESSAGE` from this module because it held a
 #: third, divergent value ("Auto-approved via --full-auto (review passed all gates)") that matched
 #: neither host runner. Reintroducing the shared constant here is safe because its value is
 #: byte-identical to what both hosts already hold ("auto-approved by --full-auto: review readiness
 #: cleared (not human approval)"), and that equality is strictly enforced by the by-value assertion
-#: in test_full_auto_approval_message_reintroduced_constant_value_pin (plan 90z361 E-04). We cite E-04,
+#: in test_full_auto_approval_message_reintroduced_constant_value_pin (plan 96bof-waq26 E-04). We cite E-04,
 #: not E-03, because E-03 is the host-vs-host sweep that is blind to a drifting shared value (both
 #: hosts follow this shared constant in lockstep), whereas E-04 directly pins the value itself against drift.
 FULL_AUTO_APPROVAL_MESSAGE: str = (
@@ -44798,7 +44798,7 @@ def set_plan_approved(
 ) -> None:
     """Transition a reviewed plan to `auto-approved` via `aw set` - NOT to human `approved`.
 
-    fullauto Order 01 (97df1z), OQ-02, resolved by the maintainer: this used to shell out to
+    fullauto Order 01 (62haf-ser76), OQ-02, resolved by the maintainer: this used to shell out to
     `aw set approved --by-human`, so the MACHINE asserted the human-approval attestation whose
     documented purpose is to be "an explicit attested speed bump" preventing an agent from
     auto-advancing a transition the human must own.
@@ -44812,9 +44812,9 @@ def set_plan_approved(
 
     NOTE the general question the maintainer raised - a CONFIGURABLE, per-transition policy for how far
     automation may advance an artifact along the whole pipeline - is deliberately NOT built here; it
-    spans every lifecycle verb and is tracked as backlog `rxya25`.
+    spans every lifecycle verb and is tracked as backlog `82nuy-jaw33`.
 
-    THE ONE DEFINITION SINCE hostdedup Order 01 (`li44r9`), and the hardest symbol in that tranche
+    THE ONE DEFINITION SINCE hostdedup Order 01 (`54zay-qid96`), and the hardest symbol in that tranche
     despite its two bodies having been BYTE-IDENTICAL. The identity was real and the safety it implied
     was not: both bodies read a module-level `FULL_AUTO_ACTOR`, AST comparison matches on the NAME, and
     the two names resolved to DIFFERENT strings (`aw oc run --full-auto` versus
@@ -44829,13 +44829,13 @@ def set_plan_approved(
 
     `message` IS ALSO REQUIRED, with no default here, for a narrower but identical reason: this module
     formerly carried a legacy `FULL_AUTO_APPROVAL_MESSAGE` whose value matched NEITHER host (measured
-    incident in `zf999x`, deleted in `gjni4c`). Each HOST binds its own value as its wrapper's default,
+    incident in `39roz-jat78`, deleted in `42raw-biz47`). Each HOST binds its own value as its wrapper's default,
     and E-01's guard plus E-05's host-layer assertions are what keep the shared module from acquiring a
     third one.
 
     `argv_builder` and `run_checked` are INJECTED because `pinned_module_argv` and each host's
     `run_checked` wrapper bind per host and this module may not import a runner; that is the same
-    mechanism `driver_begin` next door already uses, per the maintainer's `818uru` OQ-02 ruling.
+    mechanism `driver_begin` next door already uses, per the maintainer's `46fix-faq80` OQ-02 ruling.
 
     THE PARAMETER IS NAMED `run_checked`, SHADOWING THIS MODULE'S OWN SYMBOL OF THAT NAME, and that is
     the established convention here rather than an accident: `git_head`, `git_status`,
@@ -44845,7 +44845,7 @@ def set_plan_approved(
     impossible inside the body, so a host that forgot to bind its own wrapper fails loudly at the call
     rather than silently using an unpinned one.
     """
-    # lanetruth Order 01 (af7i6p): pinned to the runner's OWN tooling, not the cwd's copy.
+    # lanetruth Order 01 (22dup-cut82): pinned to the runner's OWN tooling, not the cwd's copy.
     # Commit the auto-approved transition on real Git repositories (serialized under the repository
     # integration lock) so `--full-auto` never leaves the plan file dirty on `main` and sabotages
     # its own execute-lane merge with `main tree has un-owned dirty paths overlapping the incoming
@@ -44883,7 +44883,7 @@ def set_plan_approved(
             return
         except (FileNotFoundError, OSError):
             pass
-        # lanetruth Order 01 (af7i6p) E-06: CONSOLE-SCRIPT FALLBACK, and it is deliberately NOT
+        # lanetruth Order 01 (22dup-cut82) E-06: CONSOLE-SCRIPT FALLBACK, and it is deliberately NOT
         # rewritten. A bare `aw` argv can carry no interpreter flag, so the suppressing half of the
         # pin cannot be expressed here -- but it is not needed: a console script puts its OWN
         # directory, not the cwd, at the head of `sys.path`. MEASURED: from a cwd containing a decoy
@@ -44919,7 +44919,7 @@ def set_plan_approved(
 class StallWatchdog:
     """Watchdog thread that terminates a child agent process if its stream is quiet for too long.
 
-    SHARED SINCE hostdedup Order 01 (`li44r9`). ITS REAPER IS INJECTED, and that is the one detail that
+    SHARED SINCE hostdedup Order 01 (`54zay-qid96`). ITS REAPER IS INJECTED, and that is the one detail that
     needed a decision rather than a move. The body calls `terminate_process`, which each host wraps in
     order to pass its OWN module-level grace constants at call time; a shared body calling a shared
     `terminate_process` could not do that, so the timing a host tunes would silently stop applying. The
@@ -45027,7 +45027,7 @@ def _default_stall_reaper(process: subprocess.Popen) -> None:
 def any_progress(*checkers: Callable[[], bool] | None) -> Callable[[], bool]:
     """Return a composite progress checker that calls ALL non-None checkers on each poll.
 
-    suiteeff-03 (xvm6no) E-05.
+    suiteeff-03 (53sag-mew62) E-05.
     Returns True if at least one checker observed progress.
     IMPORTANT: Calls EVERY checker on each invocation (no short-circuiting), so that stateful
     observers (such as mtime tracking) advance their internal baselines even when an earlier
@@ -45157,7 +45157,7 @@ def driver_finalize(
     the transition (mirrors `finalize_orchestrator`): a refusal returns nonzero and the caller records
     the child NOT-executed. Returns (exit_code, stderr).
 
-    SHARED SINCE hostdedup Order 01 (`li44r9`) E-02/E-08. `labels` reaches
+    SHARED SINCE hostdedup Order 01 (`54zay-qid96`) E-02/E-08. `labels` reaches
     `compute_scope_reconciliation`, whose reason and ack strings name the driver INSIDE A PLAN'S
     PERMANENT FINALIZE RECORD, so it must be this host's own; `env_builder`/`argv_builder` are injected
     for the same reason `driver_begin`'s are (the pin helpers bind per host and this module may not
@@ -45170,7 +45170,7 @@ def driver_finalize(
     else:
         reasons, acks, _unjustified = dict(_recon[0]), dict(_recon[1]), _recon[2]
 
-    # lanetruth Order 01 (af7i6p): THE primary lane-shadowed site. `repo` here is the LANE
+    # lanetruth Order 01 (22dup-cut82): THE primary lane-shadowed site. `repo` here is the LANE
     # worktree (the caller passes `finalize_repo = Path(work_dir) if (work_dir and wt_handle)
     # else repo`), and `cwd=str(repo)` below keeps it that way DELIBERATELY, because finalize
     # must resolve paths against the tree it is finalizing. Only IMPORT resolution is pinned:
@@ -45216,7 +45216,7 @@ def driver_finalize(
             cwd=str(repo),
             env=env,
             text=True,
-            # ttywedge Order 01 (g40w37): DENY the child a terminal. Without this, stdin is INHERITED, so a
+            # ttywedge Order 01 (93vic-moj70): DENY the child a terminal. Without this, stdin is INHERITED, so a
             # nested `aw` sees the operator's TTY, believes it may prompt, and blocks on input() forever
             # while its prompt goes into the pipe below. Verified: a finalize wedged 1h49m this way.
             stdin=subprocess.DEVNULL,
@@ -45248,9 +45248,9 @@ def driver_finalize(
             detail = d.get("detail", "")
             lines.append(f"  {rule} {detail}")
         result.stdout = "\n".join(lines) + "\n"
-    # finidem `ld8lb3` E-04/E-05, PRESERVED THROUGH hostdedup `li44r9`'s CONSOLIDATION.
+    # finidem `42sux-ciq36` E-04/E-05, PRESERVED THROUGH hostdedup `54zay-qid96`'s CONSOLIDATION.
     #
-    # WHY THIS IS SPELLED OUT: `li44r9` was authored BEFORE `ld8lb3` landed, so the lane's shared
+    # WHY THIS IS SPELLED OUT: `54zay-qid96` was authored BEFORE `42sux-ciq36` landed, so the lane's shared
     # `driver_finalize` carried no idempotency tail, while main's TWO per-host copies each called
     # `finalize_outcome`. Merging the lane as written would therefore have SILENTLY REVERTED that fix
     # on both hosts (measured at merge time: main 2 references per host, the lane's replacement 0).
@@ -45277,7 +45277,7 @@ def _observe_between_turn_stop(
 ) -> Any:
     """Turn a polled stop LEVEL into a level-1/2 wind-down, capturing the set boundary ONCE.
 
-    runstop 1qxuke. Returns the wind-down in force, or None while no between-turn stop applies.
+    runstop 35rur-kez78. Returns the wind-down in force, or None while no between-turn stop applies.
 
     Two details carry the correctness:
 
@@ -45289,7 +45289,7 @@ def _observe_between_turn_stop(
        returning None for them leaves today's behavior untouched rather than silently treating a
        turn-interrupting request as a between-turn one.
 
-    SHARED SINCE hostdedup Order 01 (`li44r9`).
+    SHARED SINCE hostdedup Order 01 (`54zay-qid96`).
     """
     from agent_workflows import runner_stop
 
@@ -45319,12 +45319,12 @@ def _record_deliberate_stop(
 ) -> None:
     """Append the DELIBERATE-stop ledger event (spec R21) and leave un-run items `queued`.
 
-    runstop 1qxuke. Uses the driver's ESTABLISHED append-only `events.jsonl` channel, deliberately not a
+    runstop 35rur-kez78. Uses the driver's ESTABLISHED append-only `events.jsonl` channel, deliberately not a
     new ledger file or substrate. No per-item status is invented and nothing is marked
     `unknown_outcome`: levels 1-2 interrupt no turn, so every item is either genuinely finished or
     genuinely never started (spec R20).
 
-    SHARED SINCE hostdedup Order 01 (`li44r9`).
+    SHARED SINCE hostdedup Order 01 (`54zay-qid96`).
     """
     from agent_workflows import runner_stop
 
@@ -45372,7 +45372,7 @@ def _archive_prior_stopped(item: dict[str, Any]) -> None:
 def requeue_interrupted(run_dir: Path, state: dict[str, Any]) -> list[str]:
     """Re-queue items left `interrupted` so resume retries in recovery mode.
 
-    runstop m0z0ti (E-04, spec R19): EXCEPT an item flagged INDETERMINATE, which is SKIPPED and
+    runstop 77jas-ceg78 (E-04, spec R19): EXCEPT an item flagged INDETERMINATE, which is SKIPPED and
     REPORTED instead of silently re-run.
 
     WHY THE GATE IS HERE AND NOT BESIDE THIS FUNCTION. `run_queue` calls `reconcile_interrupted` and
@@ -45387,7 +45387,7 @@ def requeue_interrupted(run_dir: Path, state: dict[str, Any]) -> list[str]:
     outcome the driver never established is re-run blindly, which is the exact failure spec R19 exists
     to prevent.
 
-    SHARED SINCE hostdedup Order 01 (`li44r9`).
+    SHARED SINCE hostdedup Order 01 (`54zay-qid96`).
     """
     from agent_workflows import runner_stop
 
@@ -45435,7 +45435,7 @@ def handle_stop_command(
     A run that cannot be resolved must exit NONZERO and mutate NOTHING (spec A5), so `run_dir` is
     passed as None with the resolver's own message rather than being constructed speculatively.
 
-    SHARED SINCE hostdedup Order 01 (`li44r9`) E-02/E-08. TWO THINGS ARRIVE FROM THE CALLER. `labels`,
+    SHARED SINCE hostdedup Order 01 (`54zay-qid96`) E-02/E-08. TWO THINGS ARRIVE FROM THE CALLER. `labels`,
     because the operator-facing driver command in the stop record must name THIS host, and before the
     lift each host body called its own `_detect_driver_command`, which IS the labels binding.
     `resolve_run_dir_fn`, because each host owns its own resolver and this module may not import a
@@ -45464,7 +45464,7 @@ def handle_stop_command(
 
 
 def install_stop_triggers(run_dir: Path, *, labels: HostLabels) -> dict[str, str]:
-    """Install the SIGINT ladder and the SIGTERM handler for THIS run (runstop 71vjbn, spec R12/R13).
+    """Install the SIGINT ladder and the SIGTERM handler for THIS run (runstop 13tig-nuq61, spec R12/R13).
 
     This REPLACES the SIGINT/SIGTERM defaults, which is a modification rather than an addition, so what
     happens to the pre-existing behavior is decided here explicitly:
@@ -45487,13 +45487,13 @@ def install_stop_triggers(run_dir: Path, *, labels: HostLabels) -> dict[str, str
 
     A trigger that cannot be installed is reported LOUDLY rather than silently skipped (spec A10).
 
-    SHARED SINCE hostdedup Order 01 (`li44r9`) E-02/E-08; `labels` arrives from the caller because the
+    SHARED SINCE hostdedup Order 01 (`54zay-qid96`) E-02/E-08; `labels` arrives from the caller because the
     stop-request record names the host's own driver command.
     """
     from agent_workflows import runner_stop
 
     def _terminal(level: int, requester: str) -> None:
-        # pe7g6r (gvf2sq) E-01: include FORCED_INTERRUPT_SENTINEL so reconcile_item_on_interrupt
+        # 48qop-dih12 (21wez-sus64) E-01: include FORCED_INTERRUPT_SENTINEL so reconcile_item_on_interrupt
         # distinguishes this unrequested terminal stop from the interactive menu's cleanup action.
         # The message is the only channel reconcile_item_on_interrupt receives; without the sentinel,
         # the message matched neither sentinel and silently took the destructive default cleanup arm (F-3).
@@ -45522,12 +45522,12 @@ def _budget_breach_recorder(
 ) -> Callable[[], None]:
     """Build the callback `BudgetBreachWatch` invokes when the wind-down deadline passes.
 
-    runstop foi1b3 (E-04, spec R11). It RECORDS the breach on the established `events.jsonl` channel as
+    runstop 37ker-yiy32 (E-04, spec R11). It RECORDS the breach on the established `events.jsonl` channel as
     an escalation-REQUIRED signal and returns. It deliberately does NOT escalate, does not terminate the
     child, and does not rewrite any item status: escalation spans levels 3 and 4 and spec A7 places its
-    enforcement in Phase 5 (`71vjbn`), which consumes this one signal.
+    enforcement in Phase 5 (`13tig-nuq61`), which consumes this one signal.
 
-    SHARED SINCE hostdedup Order 01 (`li44r9`). The `runner_stop` import is FUNCTION-LOCAL, matching the
+    SHARED SINCE hostdedup Order 01 (`54zay-qid96`). The `runner_stop` import is FUNCTION-LOCAL, matching the
     convention this module already uses in twenty-plus places; the annotations widen to `Any` for the
     same reason (naming `runner_stop.StopRequest` in a signature would force the import to module
     scope).
@@ -45557,14 +45557,14 @@ def _budget_breach_recorder(
 def _escalation_recorder(
     run_dir: Path, item: dict[str, Any], *, labels: HostLabels
 ) -> Callable[[int, int, str], None]:
-    """Build the callback `EscalationWatch` invokes when it PERFORMS an escalation (71vjbn E-06).
+    """Build the callback `EscalationWatch` invokes when it PERFORMS an escalation (13tig-nuq61 E-06).
 
     Spec R11 requires the escalation to be RECORDED, and spec R23 forbids claiming work not done, so
     this event's `escalation_performed` is True precisely where Phase 3's breach event wrote False. The
     two events read together show the breach being detected and then acted on, by different phases,
     with neither taking credit for the other.
 
-    SHARED SINCE hostdedup Order 01 (`li44r9`) E-08, AND `labels` IS WHY IT NEEDED A DECISION. The two
+    SHARED SINCE hostdedup Order 01 (`54zay-qid96`) E-08, AND `labels` IS WHY IT NEEDED A DECISION. The two
     host bodies were byte-identical, but both called their own `_detect_driver_command`, which IS each
     host's one-line `HostLabels` binding. A shared body calling a shared `_detect_driver_command` would
     therefore have had to bind ONE host's labels for every host, so the operator-facing command in this
@@ -45605,18 +45605,18 @@ def run_lock(run_dir: Path):
     """Hold the run's ``driver.lock`` for this driver process. ONE definition for every host.
 
     Yields a :class:`runner_shutdown.RunLockHandle` so the clean-shutdown routine can release the lock
-    OBSERVABLY (spec `c4gd2h` R2: drop the ``flock`` AND remove the lock file). The contextmanager
+    OBSERVABLY (spec `62zek-fof27` R2: drop the ``flock`` AND remove the lock file). The contextmanager
     contract is unchanged for the normal path, and release is idempotent, so a caller that already ran
     ``clean_shutdown`` is not double-released here.
 
-    The lock itself comes from ``platform_lock`` (one cross-platform implementation, IPD `y6mfgo`),
+    The lock itself comes from ``platform_lock`` (one cross-platform implementation, IPD `22pik-raj19`),
     which is exclusive and NON-BLOCKING, exactly as the raw ``LOCK_EX | LOCK_NB`` it replaced was. The
     ``pid=<n> host=<machine> started=<t>`` record is written through a stream ``dup``ed from the LOCKED
     descriptor rather than through a fresh ``open()``, so ``RunLockHandle``'s inode-identity check still
     compares against the inode actually locked; closing that dup does not drop the lock, because an
     ``flock`` lives on the open file description.
 
-    SHARED SINCE hostdedup Order 01 (`li44r9`). Each host's copy previously carried a docstring saying
+    SHARED SINCE hostdedup Order 01 (`54zay-qid96`). Each host's copy previously carried a docstring saying
     it was "kept symmetric with" the other host by hand; symmetry maintained by hand across N hosts is
     exactly the property this Set exists to replace with symmetry by construction.
     """
@@ -45638,8 +45638,8 @@ def run_lock(run_dir: Path):
         if handle is not None:
             handle.seek(0)
             handle.truncate()
-            # lifegate urv602 (E-02): Record the machine (hostname) between pid and started.
-            # dvonrn D3 measures that liveness is the conjunction of the file lock AND process existence,
+            # lifegate 79yoz-woh76 (E-02): Record the machine (hostname) between pid and started.
+            # 63faz-gir86 D3 measures that liveness is the conjunction of the file lock AND process existence,
             # but a PID probe is meaningless across machines on a shared checkout/drive. Storing the
             # machine allows readers to detect foreign-machine runs and fail closed (UNDETERMINABLE)
             # rather than falsely reporting a live foreign runner as dead.
@@ -45671,7 +45671,7 @@ def locked_run(run_dir: Path):
     """Hold the run lock AND guarantee the shared clean shutdown when the scope ends.
 
     This is the LOCK-HOLDING layer, which is the only scope that holds all four clean-shutdown
-    invariants' inputs at once: the ``driver.lock`` handle (spec `c4gd2h` R2), the run ledger (R3), and
+    invariants' inputs at once: the ``driver.lock`` handle (spec `62zek-fof27` R2), the run ledger (R3), and
     the repository path (R4), plus the tracked child agent processes (R1).
 
     A HOST'S PER-TURN LAUNCH HANDLER CANNOT SATISFY R2/R3/R4 AT ALL: it holds no lock, runs once per
@@ -45679,7 +45679,7 @@ def locked_run(run_dir: Path):
     EACH NAMED THEIR OWN HANDLER SYMBOL to make that point, which is the worst form of host
     contamination in shared prose, because it names a function a third host will not have at all, so a
     reader of that host's stack would go looking for something that does not exist. The handler is
-    therefore described by its ROLE here, which is true of every host (hostdedup Order 01, `li44r9`,
+    therefore described by its ROLE here, which is true of every host (hostdedup Order 01, `54zay-qid96`,
     E-03).
 
     The routine runs in a ``finally`` so it also covers the failure path (spec R6: cleanup runs even
@@ -45943,7 +45943,7 @@ def refuse_unresolved_indeterminate_resume(
     save_state: Callable[[Path, dict[str, Any]], None],
     write_report: Callable[[Path, dict[str, Any]], Any],
 ) -> int | None:
-    """Refuse `resume` when any queue item remains indeterminate (spec c4gd2h R19/A6).
+    """Refuse `resume` when any queue item remains indeterminate (spec 62zek-fof27 R19/A6).
 
     Emits each unresolved item's refusal message to stderr exactly once, saves state and report,
     and returns exit code 1. Returns None when no indeterminate items remain.
@@ -46570,14 +46570,14 @@ def terminate_process(
 ) -> None:
     """Reap a child agent process and its process group without leaving orphans.
 
-    Delegates to the SINGLE shared reaper in ``runner_shutdown`` (spec `c4gd2h` R5 forbids a second
+    Delegates to the SINGLE shared reaper in ``runner_shutdown`` (spec `62zek-fof27` R5 forbids a second
     implementation).
 
     HOST-NEUTRAL BY CONSTRUCTION, and the WORDING matters as much as the code. Each host's copy of this
     docstring named its OWN product name in describing the child ("a child <product> process"), which is
     exactly the kind of sentence that reads as FALSE the day a third host calls the same function. The
     property that is actually true of every host is that the child is the agent process this turn spawned
-    (hostdedup Order 01, `li44r9`, E-03).
+    (hostdedup Order 01, `54zay-qid96`, E-03).
 
     THE GRACE VALUES ARE PARAMETERS WITH NO DEFAULTS, which is a deliberate contract preservation and
     not a style choice. Each host defines module-level ``_SIGINT_GRACE_SECONDS`` /
@@ -46598,7 +46598,7 @@ def terminate_process(
     )
 
 
-#: The default autonomous execution runbook text embedded in the host runners (kz4j7o / s2ewh8 E-04).
+#: The default autonomous execution runbook text embedded in the host runners (99dum-kuh39 / 81mot-vif82 E-04).
 DEFAULT_RUNBOOK_TEXT: str = """# IPD Autonomous Execution Runbook
 
 This runbook guides autonomous non-interactive execution of approved Implementation
@@ -46616,7 +46616,7 @@ Plan Documents (IPDs) in this repository.
 
 DEFAULT_STALL_TIMEOUT: float = 1800.0
 
-# statusvocab (`cyamvi`) E-01: Canonical terminal status vocabulary (TWELVE tokens).
+# statusvocab (`41bat-kec37`) E-01: Canonical terminal status vocabulary (TWELVE tokens).
 # Every non-`executed` label names the refusing authority.
 # Promotes `interrupted` (E-04) into the terminal set.
 TERMINAL_STATES_CANONICAL: frozenset[str] = frozenset(
@@ -46633,23 +46633,23 @@ TERMINAL_STATES_CANONICAL: frozenset[str] = frozenset(
         "fail-merge",
         "not-run",
         "failed",
-        "already-landed",  # mergeskip (8k0z40): lane work already landed on HEAD
+        "already-landed",  # mergeskip (80yij-rot41): lane work already landed on HEAD
         "retired",  # the turn retired its plan in-lane (superseded/not-executed); see RETIRED_STATUS
     }
 )
 
-# statusvocab (`cyamvi`) E-01: Legacy token to canonical token mapping.
+# statusvocab (`41bat-kec37`) E-01: Legacy token to canonical token mapping.
 # NOTE ON ASYMMETRY (D-4 / E-03): A legacy READ of `blocked` maps single-valued to `fail-gate`
 # (the 179 majority out of 209 historical records, since a historical record carries no producer
 # field to re-derive from), while WRITERS pick per producer (`clean_base_refusal` -> `fail-gate`,
 # `begin_refusal` -> `fail-begin`, `worktree_error` -> `fail-lane`, verifier verdicts -> `fail-verify`).
 #
-# NOTE ON LIVE WRITER `failed-safely` (o58r3r / 79d4ix): `failed-safely` is a LIVE runner-written
+# NOTE ON LIVE WRITER `failed-safely` (77gub-giz17 / 17xim-dac32): `failed-safely` is a LIVE runner-written
 # token (not only a historical spelling) produced by host/driver exception handlers, queue refusal,
 # and correction-budget exhaustion. Its alias to `fail-gate` here is for display presentation and
 # cross-generation grouping only. Any logic deciding retryability or ownership MUST NOT canonicalize
 # it first, as canonicalizing to `fail-gate` would misclassify it as a non-retryable gate refusal.
-# See spec 25kzda Section 5.5 ("Live legacy-spelled token: failed-safely").
+# See spec 76hik-sih74 Section 5.5 ("Live legacy-spelled token: failed-safely").
 TERMINAL_STATUS_ALIASES: dict[str, str] = {
     "substantially-complete": "fail-gate",
     "partial": "fail-verify",
@@ -46663,13 +46663,13 @@ TERMINAL_STATUS_ALIASES: dict[str, str] = {
     "not-attempted": "not-run",
 }
 
-# statusvocab (`cyamvi`) E-01: Union of canonical and legacy tokens so nothing that reads it narrows.
+# statusvocab (`41bat-kec37`) E-01: Union of canonical and legacy tokens so nothing that reads it narrows.
 TERMINAL_STATES: frozenset[str] = frozenset(
     TERMINAL_STATES_CANONICAL | set(TERMINAL_STATUS_ALIASES.keys())
 )
 
 #: Statuses that mean "this plan's work in this run is finished and terminal", so the run is no
-#: longer actively holding it (lifegate urv602).
+#: longer actively holding it (lifegate 79yoz-woh76).
 FINISHED_QUEUE_STATUSES: frozenset[str] = frozenset(
     TERMINAL_STATES - IN_FLIGHT_QUEUE_STATUSES
 )
@@ -46691,7 +46691,7 @@ def canonical_run_status(status: Any) -> str:
     return canonical_terminal_status(c1)
 
 
-# statusvocab (`32jpl1`) E-01 / E-02: Driver statuses intentionally having no lifecycle position.
+# statusvocab (`14kis-moh84`) E-01 / E-02: Driver statuses intentionally having no lifecycle position.
 # Kept beside the table as production data (E-02) so totality tests read the production decision.
 INTENTIONALLY_UNMAPPED_DRIVER_STATUSES: frozenset[str] = frozenset(
     {
@@ -46710,7 +46710,7 @@ UNMAPPED_DRIVER_STATUSES: frozenset[str] = INTENTIONALLY_UNMAPPED_DRIVER_STATUSE
 def map_driver_status_to_run_state(status: Any) -> str | None:
     """Map a driver item status string onto a run_state position, or None if unmapped.
 
-    runwire (`32jpl1`) E-01: One shared, one-way translation from the driver status
+    runwire (`14kis-moh84`) E-01: One shared, one-way translation from the driver status
     vocabulary onto run_state's lifecycle positions.
 
     Consumes run_state.STATE_* constants via lazy in-function import (matching _verdict_state
@@ -46749,7 +46749,7 @@ driver_status_to_run_state = map_driver_status_to_run_state
 def find_runtime_reachability_path(source: str, target: str) -> list[str] | None:
     """Find the shortest runtime-authorized path from source to target in run_state.
 
-    runwire (`32jpl1`) E-03 / D-1: Walk run_state.get_legal_transitions, keeping
+    runwire (`14kis-moh84`) E-03 / D-1: Walk run_state.get_legal_transitions, keeping
     only rules whose authorized_actors contain 'runtime'. Validate each hop with
     run_state.validate_transition.
     """
@@ -46796,7 +46796,7 @@ def check_verifier_state_authority(
 ) -> dict[str, Any]:
     """Check whether the acting role holds authority for the edge it exercises.
 
-    runwire (`eow7p4`) E-03: Consumes Order 01's map_driver_status_to_run_state,
+    runwire (`66vum-veq61`) E-03: Consumes Order 01's map_driver_status_to_run_state,
     find_runtime_reachability_path to 'verifying', and run_state.validate_transition.
     Report-only: records the check result and never raises or refuses.
     """
@@ -46871,7 +46871,7 @@ def check_verifier_state_authority(
 def _check_queue_item_run_state(item: dict[str, Any]) -> None:
     """Check a single queue item's status against run_state positions.
 
-    runwire (`32jpl1`) E-03: Report-only transition check.
+    runwire (`14kis-moh84`) E-03: Report-only transition check.
     Persists last-observed position on the item.
     Accumulates violations in item['run_state_violations'].
     """
@@ -46999,7 +46999,7 @@ def _check_queue_item_run_state(item: dict[str, Any]) -> None:
 def _check_run_state_transitions(state: dict[str, Any]) -> None:
     """Examine queue items in state and perform report-only run_state transition checks.
 
-    runwire (`32jpl1`) E-03: Never raises out of save_state.
+    runwire (`14kis-moh84`) E-03: Never raises out of save_state.
     """
     try:
         queue = state.get("queue")
@@ -47020,7 +47020,7 @@ def _check_run_state_transitions(state: dict[str, Any]) -> None:
         pass
 
 
-# statusvocab (`9x7otz`) E-01: Shared directory-to-verdict predicate for run summary Landed column.
+# statusvocab (`63soc-tik61`) E-01: Shared directory-to-verdict predicate for run summary Landed column.
 LANDED_YES = "yes"
 LANDED_NO = "no"
 LANDED_NA = "n/a"
@@ -47399,12 +47399,12 @@ def _record_checkpoint_stop(
 ) -> dict[str, Any]:
     """Record a level-3 stop on the item with KNOWN certainty (spec R18), returning the record.
 
-    runstop foi1b3 (E-03). Writes to the item and to the established append-only `events.jsonl`
+    runstop 37ker-yiy32 (E-03). Writes to the item and to the established append-only `events.jsonl`
     channel; no new ledger substrate. The item's STATUS is set by `reconcile_disposition`'s
     deliberate-stop branch, so the two cannot disagree.
 
     `git_status_fn` IS INJECTED AND HAS NO DEFAULT, and that is a defect fix rather than a style choice.
-    This shared definition predates hostdedup Order 01 (`li44r9`) and was reached by NOBODY: both hosts
+    This shared definition predates hostdedup Order 01 (`54zay-qid96`) and was reached by NOBODY: both hosts
     kept their own copy. Its body called the module-level `git_status(repo)`, which in THIS module takes
     a REQUIRED keyword-only `run_checked` (each host's wrapper binds its own). So the call raised
     `TypeError`, the `except Exception` below swallowed it, and the recorded `git_state` would have read
@@ -47493,7 +47493,7 @@ def _record_forced_stop(
     return record
 
 
-#: reaskscore-01 (`skn8uk`) E-01: the RANK over dispositions the post-re-ask rescore compares on.
+#: reaskscore-01 (`87rot-woq37`) E-01: the RANK over dispositions the post-re-ask rescore compares on.
 #:
 #: A RANK RATHER THAN A MEMBERSHIP SET, because the question the rescore asks is COMPARATIVE ("is the
 #: newly computed score BETTER than the one already recorded?") and a set test cannot answer it. Only
@@ -47561,7 +47561,7 @@ def read_recorded_outcome(
 ) -> dict[str, Any] | None:
     """The outcome JSON the AGENT wrote for one item, or None when there is nothing readable.
 
-    runrecon-02 (`fduoj4`) E-02: ONE definition of where that file lives and of what "unreadable"
+    runrecon-02 (`45gaj-raq34`) E-02: ONE definition of where that file lives and of what "unreadable"
     means, because two readers spelling the path differently is how a reader ends up looking under a
     name the writer never used. Returns None for an absent file, an unparseable one, and a
     non-mapping payload alike: each means "the step recorded nothing this driver can honor", and the
@@ -47570,7 +47570,7 @@ def read_recorded_outcome(
     TOLERANT OF A MALFORMED ITEM, deliberately and as a recorded behavior change. The two inlined
     copies this replaces indexed `item['position']` and `item['id6']` directly, so an item missing
     either raised `KeyError` out of `reconcile_disposition`. This returns None instead. The reason is
-    the same one `fduoj4` F-13 records for `configured_file`: this reader is now also reached from the
+    the same one `45gaj-raq34` F-13 records for `configured_file`: this reader is now also reached from the
     CRASH path, where one malformed item raising would abort the whole reconciliation loop before
     `save_state` and lose the verdict for every OTHER item in the queue. A crashed run is exactly
     when the ledger is most likely to be malformed, so failing soft per item is the correct posture
@@ -47597,8 +47597,8 @@ def read_recorded_outcome(
 
 #: The disposition of an execute turn that RETIRED its plan in-lane rather than executing it.
 #:
-#: WHY IT EXISTS, measured in run `run-20260927T174659Z-293992`: plan `xts8ux` carried a genuine
-#: stop condition (E-01: "if `a6xbso` landed first, do NOT edit; retire this plan as superseded").
+#: WHY IT EXISTS, measured in run `run-20260927T174659Z-293992`: plan `30kov-nac14` carried a genuine
+#: stop condition (E-01: "if `15goj-neb82` landed first, do NOT edit; retire this plan as superseded").
 #: The agent hit it, correctly moved the plan to `superseded/` in its lane via `aw set`, and the
 #: independent verifier returned VERIFIED. The runner then scored the turn `fail-gate` (no `executed/`
 #: bucket, and the agent's self-reported `blocked`), tried to FINALIZE a superseded plan into
@@ -47607,7 +47607,7 @@ def read_recorded_outcome(
 #:
 #: WHAT IT IS AND IS NOT. It is a SUCCESS for the turn (the correct disposition was reached and
 #: verified) and it LANDS the lane on `main`. It is NOT `executed`: the plan's work was decided
-#: against, so an `executed:` edge on it must stay unsatisfied (spec `25kzda` 5.4 rule 9), which is
+#: against, so an `executed:` edge on it must stay unsatisfied (spec `76hik-sih74` 5.4 rule 9), which is
 #: why it is absent from `EXECUTION_SUCCESS_STATES`, and why `finalize` (which moves a plan to
 #: `executed/`) is never called for it.
 #:
@@ -47625,7 +47625,7 @@ def outcome_precedence_disposition(
 ) -> str | None:
     """THE ONE DEFINITION of what a plan's bucket plus a step's RECORDED outcome establish.
 
-    runrecon-02 (`fduoj4`) E-02. Returns the established disposition, or None for "this evidence
+    runrecon-02 (`45gaj-raq34`) E-02. Returns the established disposition, or None for "this evidence
     establishes nothing" - never a guess. Three rungs, in order:
 
       1. A plan in `executed/` is `executed`. The directory is the harder-to-forge signal, because
@@ -47650,7 +47650,7 @@ def outcome_precedence_disposition(
     Gated in the execute path before `reconcile_disposition`: an untooled plan status change or move
     in the lane is caught by `check_status_untooled_range` and sent back as a fix-it turn, so
     `outcome_precedence_disposition` is only reached when in-lane transitions are verified tooled
-    (IPD `62sdwr` E-02).
+    (IPD `18fuk-faj77` E-02).
     """
 
     if bucket == "executed":
@@ -47678,7 +47678,7 @@ def outcome_precedence_disposition(
     return None
 
 
-#: Refusal code for a review turn that exited 0 without producing positive evidence (r0iob3 E-04).
+#: Refusal code for a review turn that exited 0 without producing positive evidence (55cav-ren87 E-04).
 REVIEW_ZERO_OUTPUT_REFUSAL_CODE: str = "review-zero-output-refused"
 
 #: Refusal code for an IPD review turn that exited 0 without advancing the plan to `reviewed`
@@ -47695,7 +47695,7 @@ def review_has_positive_evidence(
     run_dir: Path,
     item: Mapping[str, Any],
 ) -> bool:
-    """Check whether a review turn produced positive evidence of activity (r0iob3 E-04).
+    """Check whether a review turn produced positive evidence of activity (55cav-ren87 E-04).
 
     Returns True if:
       1. An attempt log in run_dir or item['attempts'] has productive events ('events').
@@ -47984,7 +47984,7 @@ def reconcile_disposition(
     """Reconcile the item's terminal disposition from repository evidence and outcome (E-06).
 
     Reconciles an item's terminal status from five rungs in strict precedence:
-      1. Deliberate operator stops (`runstop foi1b3`): if stopped deliberately, returns STOPPED_DISPOSITION.
+      1. Deliberate operator stops (`runstop 37ker-yiy32`): if stopped deliberately, returns STOPPED_DISPOSITION.
       2. Plan review actions: reviewed/approved if exit 0 and status permits, fail-gate otherwise.
       3. Executed plans: outcome_precedence_disposition against disk bucket and outcome file.
       4. Prior-turn deferral passthrough: preserves a prior turn's deferral re-scored on a later turn
@@ -47994,7 +47994,7 @@ def reconcile_disposition(
     """
     from agent_workflows import runner_stop
 
-    # runstop foi1b3 E-04 / spec 31u14q: A DELIBERATE STOP OUTRANKS EVERYTHING ELSE, including a
+    # runstop 37ker-yiy32 E-04 / spec 31u14q: A DELIBERATE STOP OUTRANKS EVERYTHING ELSE, including a
     # successful exit code or an outcome file left on disk. The operator said stop, so the item did
     # not complete its intended execution turn; recording it as anything else would make a forced
     # stop look like an ordinary completion.
@@ -48215,7 +48215,7 @@ def reconcile_disposition(
                 return "executed", outcome
             return "fail-gate", outcome
 
-    # runrecon-02 (`fduoj4`) E-02: the outcome read and the bucket/outcome precedence are now the two
+    # runrecon-02 (`45gaj-raq34`) E-02: the outcome read and the bucket/outcome precedence are now the two
     # SHARED helpers above, so the CRASH path (`reconcile_interrupted`) honors the same rules from the
     # same code rather than from a second copy. The behavior here is unchanged: the rungs the helper
     # applies are the three this function applied inline, in the same order. If the helper declines to
@@ -48233,7 +48233,7 @@ def reconcile_disposition(
         bucket = None
     # AN IN-LANE RETIREMENT IS VISIBLE ONLY IN THE LANE (see `RETIRED_STATUS`). Main still holds the
     # plan in `pending/` until the lane lands, so asking main alone scored a correct, verified
-    # retirement as a failure (run `run-20260927T174659Z-293992`, `xts8ux`). Consulted ONLY for the
+    # retirement as a failure (run `run-20260927T174659Z-293992`, `30kov-nac14`). Consulted ONLY for the
     # retired buckets: an `executed/` claim is still read from main's side exactly as before, since a
     # lane never finalizes before its gates.
     if bucket not in ("executed",) and plan_repo is not None and plan_repo != repo:
@@ -48282,7 +48282,7 @@ def reconcile_disposition(
 
 
 #: The provenance marker written beside a disposition this driver RECOVERED from a step's own outcome
-#: file rather than OBSERVED itself (runrecon-02 `fduoj4` E-02).
+#: file rather than OBSERVED itself (runrecon-02 `45gaj-raq34` E-02).
 #:
 #: THE DISTINCTION IS LOAD-BEARING and is why the value is recorded in a field of its own rather than
 #: folded into the status. A driver-reported disposition was observed by the driver, which watched the
@@ -48295,16 +48295,16 @@ RECOVERED_FROM_OUTCOME = "recovered-from-outcome"
 RECOVERY_PROVENANCE_KEY = "disposition_provenance"
 
 #: The item field carrying the commits the RECOVERED outcome file recorded, as a list of
-#: `{"sha": str, "resolved": bool}` records (runrecon-02 `fduoj4` E-03).
+#: `{"sha": str, "resolved": bool}` records (runrecon-02 `45gaj-raq34` E-03).
 RECOVERED_COMMITS_KEY = "recovered_commits"
 
 
 def recorded_commit_shas(outcome: Mapping[str, Any] | None) -> list[str]:
     """The commit shas an outcome file recorded, normalized, in recorded order.
 
-    runrecon-02 (`fduoj4`) E-03. Tolerates BOTH shapes real outcome files carry, because both exist in
+    runrecon-02 (`45gaj-raq34`) E-03. Tolerates BOTH shapes real outcome files carry, because both exist in
     the corpus: a bare list of sha strings (what the runbook's schema asks for, and what the measured
-    incident's `outcomes/02-97df1z.json` contains) and a list of mappings carrying a `sha` key (which
+    incident's `outcomes/02-62haf-ser76.json` contains) and a list of mappings carrying a `sha` key (which
     `ipd_lifecycle` documents reading as `last_outcome.commits[].sha`). Anything else in the list is
     skipped rather than raising: this is a REPORTING read on a crash path, and one malformed entry
     must not cost the whole reconciliation.
@@ -48333,15 +48333,15 @@ def describe_recorded_commits(
 ) -> list[dict[str, Any]]:
     """Each recorded sha paired with whether it RESOLVES in ``repo``. Reports; never acts.
 
-    runrecon-02 (`fduoj4`) E-03. The measured incident is the whole reason this exists:
-    `outcomes/02-97df1z.json` recorded `"commits": ["209227d5..."]` with `"pushed": false`, and that
+    runrecon-02 (`45gaj-raq34`) E-03. The measured incident is the whole reason this exists:
+    `outcomes/02-62haf-ser76.json` recorded `"commits": ["209227d5..."]` with `"pushed": false`, and that
     sha was the ONLY pointer to a lane holding a net-new module plus its tests. Reconciling the step
     while dropping the sha leaves a human to go looking for work the driver already knew about.
 
     IT VALIDATES AND MERGES NOTHING, and the distinction is exact: `resolved` answers "does this
     object exist in this repository", which is a read (`git cat-file -e <sha>^{commit}`). It does NOT
     answer "is this lane mergeable", "is this work complete", or "should this be integrated": those
-    belong to the `integpath` Set (`rl67b0`'s `integrate` verb, `51vw4y`'s deferral ladder). An
+    belong to the `integpath` Set (`44wux-qiz50`'s `integrate` verb, `23cok-mih99`'s deferral ladder). An
     unresolvable sha is reported as recorded-but-unresolved rather than dropped or asserted, because
     both of those would be claims this function is not entitled to make.
     """
@@ -48368,7 +48368,7 @@ def reconcile_interrupted(
 ) -> None:
     """Decide what happened to every item left `running` by a driver that died mid-turn.
 
-    ONE DEFINITION, SHARED BY BOTH HOSTS (runrecon-02 `fduoj4` E-01). It was forked per host, and
+    ONE DEFINITION, SHARED BY BOTH HOSTS (runrecon-02 `45gaj-raq34` E-01). It was forked per host, and
     `run_viewer.repair_run` reached into `oc_runipd` for the oc copy, so the agy crash path and the
     repair verb could silently disagree with each other. The two copies had already DIVERGED in one
     code line (F-13): oc indexed `item["configured_file"]` and agy used `.get(..., "")`, so on an item
@@ -48383,11 +48383,11 @@ def reconcile_interrupted(
       1. THE PLAN'S DIRECTORY. A plan in `executed/` promotes the item to `executed`, UNLESS the turn
          was force-cut (see the R22 gate below).
       2. THE STEP'S OWN RECORDED OUTCOME (`outcomes/<NN>-<id6>.json`), through the shared
-         :func:`outcome_precedence_disposition`. This is the gap `fduoj4` closes: the recorded answer
+         :func:`outcome_precedence_disposition`. This is the gap `45gaj-raq34` closes: the recorded answer
          was ON DISK IN THIS RUN DIRECTORY and was never consulted, so a step that finished its work,
          recorded `substantially-complete` and committed to a lane was written down as merely
-         `interrupted`. Measured (backlog `ydbhfd`): `aw oc run e32j35 97df1z` was killed by a
-         reboot, `outcomes/02-97df1z.json` recorded `substantially-complete` with a real commit sha,
+         `interrupted`. Measured (backlog `75sov-zuf66`): `aw oc run 13bit-nig43 62haf-ser76` was killed by a
+         reboot, `outcomes/02-62haf-ser76.json` recorded `substantially-complete` with a real commit sha,
          and `state.json` recorded `interrupted` with `last_outcome: None`.
       3. OTHERWISE the honest `interrupted` guess, byte-for-byte as before. A step that really did die
          before producing anything must still be recorded as having been interrupted, which is why the
@@ -48396,7 +48396,7 @@ def reconcile_interrupted(
     TWO ANTI-FABRICATION RULES SURVIVE UNCHANGED and neither may be weakened to make a case report
     better:
 
-      * THE FORCE-INTERRUPT REFUSAL (spec `c4gd2h` R22, runstop `m0z0ti` E-05). An item flagged
+      * THE FORCE-INTERRUPT REFUSAL (spec `62zek-fof27` R22, runstop `77jas-ceg78` E-05). An item flagged
         INDETERMINATE is never promoted, not from the directory and not from its outcome file. A
         force-cut turn's own self-report is EXACTLY the evidence R22 says the driver never
         established, so consulting it there would re-open the hole the gate closes. The outcome
@@ -48411,7 +48411,7 @@ def reconcile_interrupted(
     different shape. A crashed queue can hold all three action kinds.
 
     RECOVERY CHANGES WHAT A RESUME DOES, NOT ONLY WHAT THE RECORD SAYS, and that was a maintainer
-    decision rather than an inference (`fduoj4` OQ-03, answered 2026-09-10). `run_queue` calls
+    decision rather than an inference (`45gaj-raq34` OQ-03, answered 2026-09-10). `run_queue` calls
     `requeue_interrupted` on the line after this function, and that flips every still-`interrupted`
     item back to `queued`; a step recovered to `fail-gate` (canonical form of legacy
     `substantially-complete` since `6b94a4d9d`) leaves that set, so it is NOT retried. An `executed:`
@@ -48423,7 +48423,7 @@ def reconcile_interrupted(
     conservative alternative (record the provenance but leave the status `interrupted` for requeue
     purposes) was DECLINED, so the status field and the provenance field must not disagree.
 
-    `save_state` IS INJECTED, following the maintainer's `818uru` OQ-02 wrapper ruling rather than
+    `save_state` IS INJECTED, following the maintainer's `46fix-faq80` OQ-02 wrapper ruling rather than
     inventing a new mechanism for it. The shared `save_state` needs `write_report`, which is class (c)
     DIVERGED (each host renders a different document), so a shared body cannot pick one without
     silently giving the other host the wrong report format. Each host therefore keeps a one-line
@@ -48465,7 +48465,7 @@ def reconcile_interrupted(
             path = resolve_plan_path(repo, item.get("configured_file", ""), item["id6"])
             bucket = plan_bucket(path)
             if bucket == "executed":
-                # runstop m0z0ti (E-05, spec R22): THE FABRICATED-SUCCESS GATE.
+                # runstop 77jas-ceg78 (E-05, spec R22): THE FABRICATED-SUCCESS GATE.
                 #
                 # The promotion below infers success from the plan's DIRECTORY alone. For an item whose
                 # turn was FORCE-CUT that is a live R22 violation: if the agent had already moved the
@@ -48481,7 +48481,7 @@ def reconcile_interrupted(
                     item["reconciliation_conflict"] = (
                         f"plan is in executed/ ({path}) but this turn was force-interrupted "
                         f"(level 4), so the driver never established that the work completed; "
-                        f"refusing to record it executed (spec c4gd2h R22). "
+                        f"refusing to record it executed (spec 62zek-fof27 R22). "
                         f"{runner_stop.RECONCILIATION_ACTION}"
                     )
                     append_jsonl(
@@ -48515,7 +48515,7 @@ def reconcile_interrupted(
         except DriverError:
             bucket = None
 
-        # runrecon-02 (`fduoj4`) E-02/E-03: CONSULT THE EVIDENCE THE STEP ITSELF WROTE, before falling
+        # runrecon-02 (`45gaj-raq34`) E-02/E-03: CONSULT THE EVIDENCE THE STEP ITSELF WROTE, before falling
         # back to the directory guess. Reached only when the promotion above did not fire, and gated on
         # the two conditions the docstring justifies: an EXECUTE action (a review/orchestrate turn
         # writes no outcome file) and a NON-INDETERMINATE turn (R22).
@@ -48983,7 +48983,7 @@ def integrate_retired_lane(
             pal(
                 f"  ! IPD {item['id6']} retired on lane {wt_handle.branch} but NOT integrated "
                 f"to main ({decision.status}): "
-                # `h8peam` E-02: the recorded (reclassified, token-stripped) reason.
+                # `92zec-fap37` E-02: the recorded (reclassified, token-stripped) reason.
                 f"{item.get('integration_deferral') or read_integration_cause(integ_reason)[2]}",
                 "yellow",
             ),
@@ -49034,7 +49034,7 @@ def integrate_retired_lane(
     # (close=False) and OVERWRITE the success record with a refusal, reporting a correct close
     # to the operator as "left open".
     #
-    # reattclose-02 (`eg9jjm`) E-04: route through perform_coordinator_backlog_close so the move and
+    # reattclose-02 (`19vun-mab33`) E-04: route through perform_coordinator_backlog_close so the move and
     # commit happen in a coordinator-owned throwaway worktree and land on main via git merge --ff-only.
     # Note on gate-tree movement (F-13): routing through the performer passes lane_repo=coord.path to
     # process_backlog_close, so close_backlog_item evaluates the release-gate predicate in the
@@ -49055,15 +49055,15 @@ def integrate_retired_lane(
 # Mapping from runner action names ('execute', 'review', 'plan') onto host-capability
 # contract action classes in `host_sandbox_profile.ACTION_CLASSES`.
 #
-# Since plan 01reg8 narrowed ACTION_CLASSES to ('read_only',), the three mutating runner
+# Since plan 68fom-buh40 narrowed ACTION_CLASSES to ('read_only',), the three mutating runner
 # actions ('execute', 'review', 'plan') have NO contract row. Mapping execute -> read_only
-# is forbidden for two measured reasons (iot7hc F-11, review decision D-1):
+# is forbidden for two measured reasons (97yen-vuy70 F-11, review decision D-1):
 # 1. False classification: read_only's spec_basis explicitly specifies "no agent session for
 #    a skip", whereas execute starts an agent session and mutates the repository.
 # 2. Spec message corruption: format_host_capability_finding interpolates the action name
 #    verbatim, so mapping execute -> read_only would render "action read_only" into the
 #    spec's byte-exact operator message for an execute item.
-# Plan y9m1ya classifies the mutating runner action 'execute' onto contract class "execute"
+# Plan 38jok-kat46 classifies the mutating runner action 'execute' onto contract class "execute"
 # (host_sandbox_profile.ACTION_EXECUTE), gating mutating execution on supports_fresh_verifier_session.
 # The gate refuses only on a host whose probe failed, which on measured hosts is none.
 # 'review' and 'plan' remain unclassified on the NO_CAPABILITY_POLICY sentinel because
@@ -49109,7 +49109,7 @@ def _close_already_complete_backlog_item(
     attempt_no: int = 1,
     attempt: dict[str, Any] | None = None,
 ) -> bool:
-    """Close an already-complete backlog item done without dispatching an agent (0owirm E-03, E-04).
+    """Close an already-complete backlog item done without dispatching an agent (53kiy-buw79 E-03, E-04).
 
     Used at two sites:
     (1) Dispatch time: when an open backlog item is already complete before prompt building / agent spawn.
@@ -49390,8 +49390,8 @@ def _close_already_complete_backlog_item(
             item=item,
         )
         if not decision.torn_down:
-            # txw63z: lane_containment.LaneTeardownDecision exposes .reason and .reason_codes
-            # (not .why). Spec 7ckptx R5.6 demands recording detail=decision.inventory.as_dict()
+            # 23raj-nag25: lane_containment.LaneTeardownDecision exposes .reason and .reason_codes
+            # (not .why). Spec 50wuq-buw14 R5.6 demands recording detail=decision.inventory.as_dict()
             # on lane preservation matching sibling teardown_lane_if_classified call sites.
             lane_containment.record_lane_preserved(
                 run_dir=run_dir,
@@ -49467,7 +49467,7 @@ def _close_already_complete_backlog_item(
 def apply_production_correction_notice(
     prompt_text: str, item: Mapping[str, Any], recovery: bool
 ) -> str:
-    """Prepend the fix-it correction notice to a production prompt if pending (ob7aq9 E-08)."""
+    """Prepend the fix-it correction notice to a production prompt if pending (52van-qoq53 E-08)."""
     notice = build_correction_notice(item, recovery)
     if notice:
         return f"{notice}\n\n{prompt_text}"
@@ -49486,9 +49486,9 @@ def try_adopt_fix_it_lane(
     append_jsonl: Callable[..., Any],
     git_head_fn: Callable[[Path], str] | None = None,
 ) -> tuple[Any, str, str | None, bool] | None:
-    """Re-adopt the failed attempt's own lane and resume its session if safe (ytas91 / ob7aq9 E-05).
+    """Re-adopt the failed attempt's own lane and resume its session if safe (70sez-qaf21 / 52van-qoq53 E-05).
 
-    SHARED BETWEEN EXECUTE AND PRODUCTION (ob7aq9 E-05).
+    SHARED BETWEEN EXECUTE AND PRODUCTION (52van-qoq53 E-05).
     F-14 note: on a stalled or interrupted turn, worktree_lease.snapshot_lane_dirty_work commits
     uncommitted work to the lane branch. The snapshot commit is carried to main with the lane on
     subsequent successful integration; this is intended, as its content is the agent's own plan files.
@@ -49553,7 +49553,7 @@ def try_adopt_fix_it_lane(
             base_commit=wt_handle.base_commit,
             disposition="adopted",
         )
-        # w93his: the LANE is re-adopted; the SESSION is resumed only when the operator opted in
+        # 17cux-jeg56: the LANE is re-adopted; the SESSION is resumed only when the operator opted in
         # and the prior session was not invalidated by a host/model switch.
         resumable_prior_sid = _resumable_attempt_session_id(prev_attempt, state)
         if (
@@ -49650,7 +49650,7 @@ def _handle_stall_timeout(
     save_state: Callable[..., Any],
     append_jsonl: Callable[..., Any],
 ) -> str:
-    """Handle a StallTimeout on execute or production turn (ob7aq9 E-14)."""
+    """Handle a StallTimeout on execute or production turn (52van-qoq53 E-14)."""
     from agent_workflows import lane_containment, worktree_lease
 
     now = utc_now()
@@ -49846,8 +49846,8 @@ def execute_item_core(
         "make_integration_validation_runner",
         globals().get("make_integration_validation_runner"),
     )
-    # gatewire-01 (`h5pyqa`): bound from the DRIVER MODULE, whose one-line wrapper supplies the
-    # keyword-only `run_checked` this shared body cannot resolve (integpath-02 `6sb3yu`'s injection
+    # gatewire-01 (`33wow-caf98`): bound from the DRIVER MODULE, whose one-line wrapper supplies the
+    # keyword-only `run_checked` this shared body cannot resolve (integpath-02 `56pah-vup83`'s injection
     # rule, the same reason `git_head`/`git_status` are bound here).
     #
     # THIS ALSO REPAIRS AN ADJACENT DEFECT FOUND WHILE WIRING, disclosed rather than absorbed. The
@@ -49947,7 +49947,7 @@ def execute_item_core(
         run_state=state,
     )
 
-    # planstale 6h8j1r E-04 (backlog mlc6mj): item-local dispatch refusal on moved-terminal or
+    # planstale 24pey-dox93 E-04 (backlog 64dug-gaz91): item-local dispatch refusal on moved-terminal or
     # vanished literal Scope-Paths under .aw/records/. Fails open on exception. Placed before
     # build_prompt/write_prompt to avoid orphan prompt files on refusal (F-9).
     scope_target_check_error: str | None = None
@@ -50014,7 +50014,7 @@ def execute_item_core(
         except Exception as ex:
             scope_target_check_error = str(ex)
 
-    # 0owirm E-03: Close an open backlog item whose carriers are already complete instead of dispatching
+    # 53kiy-buw79 E-03: Close an open backlog item whose carriers are already complete instead of dispatching
     if is_backlog_production:
         comp = backlog_item_already_complete(repo, item["id6"])
         if comp.status == BACKLOG_COMPLETE:
@@ -50037,7 +50037,7 @@ def execute_item_core(
             )
             return
 
-    # Host-capability preflight (iot7hc, spec 25kzda 5.2/5.4/5.7). Item-local dispatch refusal
+    # Host-capability preflight (97yen-vuy70, spec 76hik-sih74 5.2/5.4/5.7). Item-local dispatch refusal
     # when the host descriptor cannot positively prove every capability required by the action.
     # Fails open on unexpected exception (recording error into attempt). Placed before
     # build_prompt/write_prompt to avoid orphan prompt files on refusal.
@@ -50225,7 +50225,7 @@ def execute_item_core(
         if recorded_sweep_session:
             raw_session = recorded_sweep_session
         elif options.get("session"):
-            # r0iob3 E-03: The operator's explicit `--session` was bound to the tree the operator ran in,
+            # 55cav-ren87 E-03: The operator's explicit `--session` was bound to the tree the operator ran in,
             # not to this isolated sweep lane. Carrying it into a different tree produces silent exit-0 turns.
             # Refuse loudly, naming both directories, record the refusal, and continue with a fresh session.
             op_session = options.get("session")
@@ -50285,7 +50285,7 @@ def execute_item_core(
             raw_session = None
 
     session_id = raw_session
-    # lanesess (xd9sll): never pass `--continue` on any isolated lane (review sweep, execute, or
+    # lanesess (87yak-hif96): never pass `--continue` on any isolated lane (review sweep, execute, or
     # production). `--continue` attaches to whatever foreign conversation was most recently active
     # on the host (e.g. an operator's interactive chat or a concurrent driver), hijacking that
     # session and causing silent no-op turns in the isolated worktree.
@@ -51047,7 +51047,7 @@ def execute_item_core(
                 try:
                     wt_handle = allocate_isolation_worktree(repo, item["id6"])
                     work_dir = str(wt_handle.path)
-                    # lanesess (xd9sll): this turn now runs in its OWN tree, so it must NOT inherit a
+                    # lanesess (87yak-hif96): this turn now runs in its OWN tree, so it must NOT inherit a
                     # session bound to a DIFFERENT tree. Sessions were keyed per SET while worktrees are
                     # per ITEM, so carrying across trees caused silent exit-0 failures (the override
                     # explanation is unproven; F-03/F-07). Drop the inherited session and
@@ -51148,7 +51148,7 @@ def execute_item_core(
 
     if work_dir and not is_review and not is_production:
         lane_root = Path(work_dir)
-        # Prompt-building fallback is advisory (context degradation vs. finalize lifecycle transition; 1fzist F-7).
+        # Prompt-building fallback is advisory (context degradation vs. finalize lifecycle transition; 72jos-bup93 F-7).
         try:
             lane_plan_path = resolve_plan_path(
                 lane_root, item.get("configured_file", ""), item["id6"]
@@ -51449,7 +51449,7 @@ def execute_item_core(
         )
         save_state(run_dir, state)
 
-    # ---- integearn-05 (`9lyg5h`): START THE PRE-WORK SUITE BASELINE, CONCURRENTLY -----------------
+    # ---- integearn-05 (`35yok-xib64`): START THE PRE-WORK SUITE BASELINE, CONCURRENTLY -----------------
     #
     # WHY IT STARTS HERE. This is the last statement before the agent turn is dispatched, so the
     # baseline's ~2-3 minute suite runs ALONGSIDE a turn that takes minutes to hours and the added
@@ -51472,12 +51472,12 @@ def execute_item_core(
     #
     # THE EXTRACTOR AND THE ARGV ARE INJECTED FROM THE HOST, never re-implemented: `runner_shared` may
     # not import a driver (a shipped AST test enforces it), and `extract_suite_failures` is
-    # `daexj1`/`h5pyqa`'s function. Using it here is what makes the two id sets comparable, and it is
+    # `20bon-pen51`/`33wow-caf98`'s function. Using it here is what makes the two id sets comparable, and it is
     # why this plan writes no second parser and declares no scope over `run_evidence.py`.
     suite_baseline_run: SuiteBaselineRun | None = None
     suite_baseline: SuiteBaseline | None = None
     baseline_extractor = getattr(driver_module, "extract_suite_failures", None)
-    # suiteeff-01 (`9ec94f`) E-02: DO NOT LAUNCH WHEN NOTHING WILL COLLECT IT.
+    # suiteeff-01 (`94nif-xoh82`) E-02: DO NOT LAUNCH WHEN NOTHING WILL COLLECT IT.
     # Measured over October: 322 suite-baseline-started vs 0 suite-baseline-collected (of 320
     # baseline-bearing attempts, 318 had validation ON). Each was a full 12-worker suite thrown
     # away. In validation-ON mode, the verifier's verdict is this attempt's trust signal and
@@ -51546,7 +51546,7 @@ def execute_item_core(
             },
         )
 
-    # integearn-05 (`9lyg5h`) E-02/E-03: THE CLEANUP CONSTRUCT, and it had to be ADDED rather than
+    # integearn-05 (`35yok-xib64`) E-02/E-03: THE CLEANUP CONSTRUCT, and it had to be ADDED rather than
     # appended to. MEASURED at authoring: `execute_item_core` contained ZERO `finally:` blocks, and
     # between the dispatch point below and the collection point near the end there are FOUR paths that
     # leave this function without reaching the collection - `StopNowForce`, `StopAtCheckpoint`
@@ -51816,7 +51816,7 @@ def execute_item_core(
             else:
                 attempt["turn_failure_kind"] = "nonzero-exit"
 
-        # ckxypc E-02: capture host error from session log
+        # 81cop-gid51 E-02: capture host error from session log
         host_err_scanned = scan_last_host_error(attempt.get("log"))
         if host_err_scanned is not None:
             attempt["host_error"] = {
@@ -51842,7 +51842,7 @@ def execute_item_core(
         if att_toks:
             attempt["tokens"] = att_toks
 
-        # attmodel Order 02 (`ov2c9n`) E-03: record host model observation
+        # attmodel Order 02 (`79kuh-peq78`) E-03: record host model observation
         # immediately after the turn ends, before subsequent turns launch.
         if session_id and observe_host_model is not None:
             try:
@@ -51903,7 +51903,7 @@ def execute_item_core(
                     },
                 )
 
-        # fixfirst-07 (62sdwr) E-02 & E-03: detect untooled status changes and hook-skipping commits in lane
+        # fixfirst-07 (18fuk-faj77) E-02 & E-03: detect untooled status changes and hook-skipping commits in lane
         if not is_review and not is_production:
             lane_path = Path(work_dir) if work_dir else repo
             lane_base = attempt.get("lane_starting_head") or attempt.get(
@@ -52141,7 +52141,7 @@ def execute_item_core(
 
         verify_disp = None
 
-        # qchan-01 (0jooqz) E-06: Driver intake for questions
+        # qchan-01 (68qag-qum61) E-06: Driver intake for questions
         outcome_fresh = False
         if work_dir or attempt.get("worktree") or turn_ran_in_a_lane(attempt):
             receipt = lane_containment.read_collection_receipt(
@@ -52328,7 +52328,7 @@ def execute_item_core(
                                 "reasked": True,
                             }
 
-        # qchan-02 (epsti7) E-02: Execute turn question parking
+        # qchan-02 (57xaf-ruv70) E-02: Execute turn question parking
         q_v_exec = attempt.get("questions_verdict") or {}
         if (
             not is_review
@@ -52412,7 +52412,7 @@ def execute_item_core(
 
                 from agent_workflows import question_inbox
 
-                # qchan-03 (mtmqlm) E-03: write per-run question inbox files for gating questions
+                # qchan-03 (19niq-dom55) E-03: write per-run question inbox files for gating questions
                 written_qids: list[str] = []
                 for gq in gating_questions:
                     try:
@@ -52505,7 +52505,7 @@ def execute_item_core(
                 )
                 return
 
-        # fixfirst-02 (tha7a6) E-03: Proposal channel check (only when this attempt wrote a fresh outcome)
+        # fixfirst-02 (81vik-han78) E-03: Proposal channel check (only when this attempt wrote a fresh outcome)
         if outcome_fresh and not is_review and not is_production:
             proposal_verdict = validate_proposal(outcome)
             if proposal_verdict.is_valid:
@@ -52714,7 +52714,7 @@ def execute_item_core(
                 and validate
             ):
                 plan_repo = Path(work_dir) if work_dir else repo
-                # runverdict-06 (`fzxfph`) E-03: REFUSE A PLAN PATH THE RUNNER KNOWS MAY BE STALE.
+                # runverdict-06 (`70woj-kaz56`) E-03: REFUSE A PLAN PATH THE RUNNER KNOWS MAY BE STALE.
                 #
                 # This `except` arm used to read `current_plan_path = plan_path`, silently substituting the
                 # path captured EARLIER IN THIS TURN. That is the last surviving half of the path defect
@@ -52733,10 +52733,10 @@ def execute_item_core(
                 # PERFORMED, so the honest act is to record that fact and report it rather than launch a
                 # child against a path that may not exist.
                 #
-                # THE TWIN FALLBACK AT THE FINALIZE SITE WAS FIXED IN 1fzist. An identical
+                # THE TWIN FALLBACK AT THE FINALIZE SITE WAS FIXED IN 72jos-bup93. An identical
                 # `except DriverError: current_plan_for_finalize = plan_path` guarded the FINALIZE
                 # re-resolution further down this same function (search `current_plan_for_finalize`). It was
-                # byte-identical in shape and was left for follow-up plan 1fzist: it feeds `aw ipd finalize`
+                # byte-identical in shape and was left for follow-up plan 72jos-bup93: it feeds `aw ipd finalize`
                 # rather than a verifier launch, so it has a different consumer and failure model (refusing
                 # with fail-gate disposition rather than partial, and closing downstream false-success gates).
                 current_plan_path = None
@@ -52843,13 +52843,13 @@ def execute_item_core(
                             return disposition, verify_disp
 
                         attempt["verify_exit_code"] = v_rc
-                        # runwire (`eow7p4`) E-01: capture and persist the verifier session id
+                        # runwire (`66vum-veq61`) E-01: capture and persist the verifier session id
                         # on the attempt record rather than discarding it. An absent id is recorded
                         # as absent (None) and is not conflated with equality.
                         if v_session:
                             attempt["verify_session_id"] = v_session
 
-                        # runwire (`eow7p4`) E-02: refuse a session collision where the verifier turn
+                        # runwire (`66vum-veq61`) E-02: refuse a session collision where the verifier turn
                         # reuses the execution turn's session identity. Consume the shipped predicate
                         # agy_verifier.assert_distinct_sessions lazily in-function.
                         v_session_collision = False
@@ -52873,7 +52873,7 @@ def execute_item_core(
                             except SessionIdentityCollisionError:
                                 v_session_collision = True
 
-                        # attmodel czut8j E-03: record the verifier launch model on the attempt
+                        # attmodel 98mab-hak26 E-03: record the verifier launch model on the attempt
                         # when a verifier turn actually ran. Not simply options["verify_model"]
                         # read at the consumer, because a resume can reach an attempt whose
                         # run-level options were frozen by an earlier invocation; the attempt is the
@@ -52891,7 +52891,7 @@ def execute_item_core(
                             if v_toks:
                                 attempt["verify_tokens"] = v_toks
                         if v_outcome_file.is_file():
-                            # runverdict (`1bfppy`) E-02: the verdict is mapped by the ONE shared
+                            # runverdict (`88qit-gec28`) E-02: the verdict is mapped by the ONE shared
                             # fail-closed table (`map_verdict`), never by a substring test written here.
                             # Both hosts reach this through `execute_item_core`, so there is one mapping;
                             # `tests/test_runner_refork_guard.py` was a code pin removed in `80db6750c`
@@ -52899,14 +52899,14 @@ def execute_item_core(
                             #
                             # THE UNPARSEABLE ARM ROUTES THROUGH THE SAME TABLE, deliberately: a verdict
                             # the runner could not read is an UNREADABLE verdict, and `map_verdict`'s
-                            # fail-closed arm is exactly that answer. Sibling plan `fzxfph` (read on disk
+                            # fail-closed arm is exactly that answer. Sibling plan `70woj-kaz56` (read on disk
                             # at execution: `- Status: approved`, still in `pending/`, so NOT landed) owns
                             # NAMING the three facts currently collapsed into `unverified`, including this
                             # one. This change therefore mints NO name for the unparseable case: it keeps
                             # the existing `unverified` token and adds only the refusal REASON, so that
                             # plan's executor has a free field to name and nothing to reconcile.
                             #
-                            # runverdict-06 (`fzxfph`) E-01/E-02, WRITING INTO EXACTLY THAT FREE FIELD:
+                            # runverdict-06 (`70woj-kaz56`) E-01/E-02, WRITING INTO EXACTLY THAT FREE FIELD:
                             # this is FACT 1 of the four in the `VERIFY_ABSENCE_CODES` block, and it needed
                             # no new NAME because a verdict that WAS written belongs to the verdict table
                             # by construction - so its code is an ALIAS of the one `verdict_refusal_text`
@@ -52935,7 +52935,7 @@ def execute_item_core(
                             attempt["verify_verdict_state"] = v_map.state
                             attempt["verify_verdict_recognized"] = v_map.recognized
 
-                            # runwire (`eow7p4`) E-03: check the verifier's state authority before
+                            # runwire (`66vum-veq61`) E-03: check the verifier's state authority before
                             # its verdict downgrades an item, consuming verify_roles.ROLE_CONTRACTS
                             # and run_state's table. Report-only: records the check result and refuses nothing.
                             auth_check = check_verifier_state_authority(
@@ -52946,9 +52946,9 @@ def execute_item_core(
                             attempt["verify_authority_check"] = auth_check
                             item["verify_authority_check"] = auth_check
 
-                            # runverdict-05 (`bxx9af`) E-04: require real test evidence before verify_disp can be 'verified'
+                            # runverdict-05 (`14sos-qoq82`) E-04: require real test evidence before verify_disp can be 'verified'
                             v_has_evidence = False
-                            # runverdict-09 (`btak7a`) E-01: pre-guard initialization for corroboration variables.
+                            # runverdict-09 (`68cim-yop26`) E-01: pre-guard initialization for corroboration variables.
                             # Placement is load-bearing: v_data is bound ONLY in the try's else: branch above and
                             # is unbound when v_unreadable is True. The unreadable arm reaches 'indeterminate'
                             # through this initialization, NOT through executing computation on unbound v_data.
@@ -52971,7 +52971,7 @@ def execute_item_core(
                                 item["corrections_made"] = v_data.get(
                                     "corrections_made", []
                                 )
-                                # runverdict-09 (`btak7a`) E-01: call Order 08's turn-level verdict function-locally.
+                                # runverdict-09 (`68cim-yop26`) E-01: call Order 08's turn-level verdict function-locally.
                                 # The computation must not break the turn under any circumstances: wrap it so any failure
                                 # yields indeterminate with reason 'computation-failed'. This guard is deliberate, but is
                                 # not a licence to place the call where v_data could be unbound (a masked NameError would
@@ -53004,7 +53004,7 @@ def execute_item_core(
                                         "missing_command_text": 0,
                                     }
                             attempt["verify_has_evidence"] = v_has_evidence
-                            # runverdict-09 (`btak7a`) E-02: store the verdict, reason code, and counts
+                            # runverdict-09 (`68cim-yop26`) E-02: store the verdict, reason code, and counts
                             # on both attempt and item beside existing evidence fields.
                             # Deliberately omitted from lane_containment._PRIOR_ATTEMPT_SAFE_KEYS:
                             # feeding previous verifier assessments to a retrying agent is an unrequested prompt-design change.
@@ -53016,7 +53016,7 @@ def execute_item_core(
                             item["corroboration_counts"] = v_corr_counts
 
                             if v_session_collision:
-                                # runwire (`eow7p4`) E-02: a session collision makes the verification
+                                # runwire (`66vum-veq61`) E-02: a session collision makes the verification
                                 # NOT VERIFIED. Recorded through record_refusal with code distinct from
                                 # both declined and unreadable, naming the preserved lane in the remedy.
                                 verify_disp = VERIFY_DISP_UNVERIFIED
@@ -53068,7 +53068,7 @@ def execute_item_core(
                             elif verify_disp != VERIFY_DISP_VERIFIED:
                                 # E-05: SAY WHAT TO DO. A gate that only refuses gets worked around, and
                                 # this refusal's destructive "fix" is expensive (re-running a plan whose
-                                # lane already holds the work). Recorded through `r2i1b1`'s ONE refusal
+                                # lane already holds the work). Recorded through `47sav-zer94`'s ONE refusal
                                 # writer, so the run summary's diagnostics block and `aw runs`' `Issue`
                                 # column both already render it with no new surface.
                                 v_code, v_reason, v_remedy = verdict_refusal_text(
@@ -53160,11 +53160,11 @@ def execute_item_core(
                                         file=sys.stderr,
                                     )
                                 else:
-                                    # runverdict-06 (`fzxfph`) E-02: FACT 2, AND IT IS A RECORDED HARD FAILURE.
+                                    # runverdict-06 (`70woj-kaz56`) E-02: FACT 2, AND IT IS A RECORDED HARD FAILURE.
                                     #
                                     # THE VERIFIER RAN AND WROTE NOTHING. This arm previously recorded the same
                                     # bare `unverified` as an unreadable verdict and as a killed turn, so three
-                                    # facts with three different remedies read as one benign caveat. Spec `25kzda`
+                                    # facts with three different remedies read as one benign caveat. Spec `76hik-sih74`
                                     # §4.2's `RUN-FRESH-VERIFIER` row already calls this case a FAILURE ("<item>
                                     # has no valid independent verification attempt"), so recording it as one
                                     # implements the spec rather than amending it.
@@ -53259,10 +53259,10 @@ def execute_item_core(
                         )
                         raise
                     except StallTimeout:
-                        # runverdict-06 (`fzxfph`) E-02: FACT 3, AND IT IS DELIBERATELY *NOT* A FAILURE.
+                        # runverdict-06 (`70woj-kaz56`) E-02: FACT 3, AND IT IS DELIBERATELY *NOT* A FAILURE.
                         #
                         # THE VERIFIER TURN WAS KILLED. Nobody observed this work being rejected; only
-                        # that nobody finished looking at it. Spec `c4gd2h` R22 forbids recording a
+                        # that nobody finished looking at it. Spec `62zek-fof27` R22 forbids recording a
                         # disposition the runner did not observe, so the honest fact is UNKNOWN OUTCOME
                         # and labelling this a verification failure would be exactly the fabrication R22
                         # prohibits. The remedy differs from fact 2's for the same reason: re-run the
@@ -53427,10 +53427,10 @@ def execute_item_core(
                 },
             )
 
-        # ---- reaskscore-01 (`skn8uk`) E-02..E-05: RESCORE FROM THE RE-COLLECTED OUTCOME -----------
+        # ---- reaskscore-01 (`87rot-woq37`) E-02..E-05: RESCORE FROM THE RE-COLLECTED OUTCOME -----------
         #
-        # THE DEFECT THIS CLOSES, measured twice on 2026-09-18 (`zqs0px` in
-        # `run-20260918T193638Z-2963696`, `zz5yxq` in `run-20260918T190723Z-2697256`). The turn above
+        # THE DEFECT THIS CLOSES, measured twice on 2026-09-18 (`18qov-pac72` in
+        # `run-20260918T193638Z-2963696`, `49bah-vox50` in `run-20260918T190723Z-2697256`). The turn above
         # was scored ONCE, before the defect re-ask, and when the first turn wrote no outcome file that
         # score is correctly the empty-outcome fallback `partial`. The re-ask then resumes the SAME
         # session, the resumed turn does the ENTIRE job, and the injected `recollect` writes the agent's
@@ -53456,7 +53456,7 @@ def execute_item_core(
         # yields `status: "complete"`, `collected: []`, `failed: []`, and a gate on either of those
         # passes on it - a decorative safeguard that would re-derive the same `partial` from no new
         # evidence. Only `"outcome" in receipt["collected"]` distinguishes collected from absent. The
-        # receipt is also the ONLY authoritative source by spec `7ckptx` R2.5: absence means NOT
+        # receipt is also the ONLY authoritative source by spec `50wuq-buw14` R2.5: absence means NOT
         # collected and must never be inferred from a file existing somewhere.
         #
         # THE ORIGINAL EXECUTOR `exit_code` IS PASSED, never the re-ask's `reask_rc`: the fallback branch
@@ -53491,7 +53491,7 @@ def execute_item_core(
                     item["status"] = disposition
                     item["last_outcome"] = outcome
                     # A RESCUED ITEM MUST STILL BE VERIFIED WHEN VALIDATION IS ON (fix for
-                    # `run-20260927T001634Z-258437`, item `slqvmx`). The verifier ran EARLIER in this
+                    # `run-20260927T001634Z-258437`, item `80fog-kej70`). The verifier ran EARLIER in this
                     # body against the PRE-re-ask disposition (`fail-verify`), which is not one it
                     # verifies, so it never launched and `verify_disp` stayed `None`. The old comment
                     # here assumed the driver-run SUITE then supplied the trust signal, which is TRUE ONLY
@@ -53533,7 +53533,7 @@ def execute_item_core(
                     outcome = rescored_outcome
                     item["last_outcome"] = rescored_outcome
 
-        # verremand (t18l64) E-03: Remand retryable verification failures back to the agent in its lane
+        # verremand (35zak-muf43) E-03: Remand retryable verification failures back to the agent in its lane
         # under the frozen retry budget, called ONCE after the rescore and before silent-turn / integration gates.
         if (
             not is_review
@@ -53555,7 +53555,7 @@ def execute_item_core(
             attempt["disposition"] = disposition
             item["status"] = disposition
 
-        # r0iob3 E-02: consult turn_attempted_nothing on the completion path.
+        # 55cav-ren87 E-02: consult turn_attempted_nothing on the completion path.
         # Option (b): reuse existing non-retryable disposition "fail-gate" at the shared in-core seam.
         outcome_written, lane = read_zero_work_evidence(repo, run_dir, item, attempt)
         zero_work = turn_attempted_nothing(
@@ -53692,14 +53692,14 @@ def execute_item_core(
                 "cwd": suite_result.cwd,
                 "timeout_seconds": suite_result.timeout_seconds,
                 "elapsed_seconds": round(suite_result.elapsed_seconds, 3),
-                # gatewire-01 (`h5pyqa`) E-02: WHICH tests failed, not merely how many. Persisted beside
+                # gatewire-01 (`33wow-caf98`) E-02: WHICH tests failed, not merely how many. Persisted beside
                 # the count line because `summary` alone ("1 failed") is not attributable to a diff, so a
                 # human reading this record afterwards could not check the agent's answer either.
                 "failures": list(getattr(suite_result, "failures", ()) or ()),
                 "cached": bool(getattr(suite_result, "cached", False)),
                 "digest": getattr(suite_result, "digest", None),
             }
-            # ---- integearn-05 (`9lyg5h`) E-03/E-06: COLLECT THE PRE-WORK BASELINE -----------------
+            # ---- integearn-05 (`35yok-xib64`) E-03/E-06: COLLECT THE PRE-WORK BASELINE -----------------
             #
             # SITED AT EXACTLY THE SEAM THE POST-WORK RESULT IS CONSUMED AT, so the two facts about
             # the same attempt are recorded together and an auditor reads them side by side.
@@ -53758,7 +53758,7 @@ def execute_item_core(
             item["verifier_ran"] = bool(validate)
         save_state(run_dir, state)
 
-        # ---- gatewire-01 (`h5pyqa`): ASK about a suite-failure refusal, and act on the answer ---------
+        # ---- gatewire-01 (`33wow-caf98`): ASK about a suite-failure refusal, and act on the answer ---------
         #
         # SITED HERE, immediately after the verdict and BEFORE anything reads `integration.earned`, which
         # is what makes one wiring serve BOTH lane shapes: the isolated-lane self-finalize arm and the
@@ -53893,7 +53893,7 @@ def execute_item_core(
                     session_id=gate_session,
                     integration_signal=integration.signal,
                     ask_reason=gate_answer_reason,
-                    # integearn-05 (`9lyg5h`) E-04: the pre-work failing set, handed over as CONTEXT
+                    # integearn-05 (`35yok-xib64`) E-04: the pre-work failing set, handed over as CONTEXT
                     # so an HONEST agent can answer "was this already failing?" correctly instead of
                     # guessing. It reaches the PROMPT and the RECORD and nothing else; no code path
                     # here or downstream compares it to `suite_result.failures` to change an outcome.
@@ -54062,7 +54062,7 @@ def execute_item_core(
                 allowed_paths=extra_allowed,
             ).allowed
 
-            # qchan-02 (epsti7) E-06: Review sweep-lane park check BEFORE commit_review_lane_output and integrate_review_lane_branch
+            # qchan-02 (57xaf-ruv70) E-06: Review sweep-lane park check BEFORE commit_review_lane_output and integrate_review_lane_branch
             q_v_review = attempt.get("questions_verdict") or {}
             review_gating_questions = (
                 [
@@ -54216,7 +54216,7 @@ def execute_item_core(
 
                 from agent_workflows import question_inbox
 
-                # qchan-03 (mtmqlm) E-03: write per-run question inbox files for gating questions
+                # qchan-03 (19niq-dom55) E-03: write per-run question inbox files for gating questions
                 written_qids = []
                 for gq in review_gating_questions:
                     try:
@@ -54583,7 +54583,7 @@ def execute_item_core(
                     )
                 save_state(run_dir, state)
             elif disposition == "fail-gate":
-                # Preserved lane with actual cause (ckxypc E-01). Park any commits on the shared
+                # Preserved lane with actual cause (81cop-gid51 E-01). Park any commits on the shared
                 # sweep lane (including a merged aw/parked/<run_id>/<id6> branch from answer-resume)
                 # off onto aw/parked/<run_id>/<id6> and reset the sweep lane so later unrelated
                 # reviews are not poisoned by this failed review's unmerged commit.
@@ -54623,7 +54623,7 @@ def execute_item_core(
                     )
                 save_state(run_dir, state)
             else:
-                # runconcur-01 (`vddpml`) E-03: a REVIEW's publish is serialized too. It skips the
+                # runconcur-01 (`10yan-tas65`) E-03: a REVIEW's publish is serialized too. It skips the
                 # revalidation gate (a review produces nothing to revalidate), but it still runs a real
                 # `git merge` onto `main`, which is the only thing this lock arbitrates over. Leaving it
                 # unserialized would let a review sweep advance main under an executing peer's validation,
@@ -54685,7 +54685,7 @@ def execute_item_core(
                 )
                 if not review_integrated:
                     item["review_integration_refusal"] = review_reason
-                    # `i4ak5n` E-03: ROUTE THE REFUSAL THROUGH THE SHARED LADDER WRITE SITE, which is what
+                    # `47juw-piy62` E-03: ROUTE THE REFUSAL THROUGH THE SHARED LADDER WRITE SITE, which is what
                     # the execute path already does. Before this, the review path recorded the refusal,
                     # printed it, and moved on - so a TRANSIENT refusal (main holding an un-owned dirty
                     # path, which a shared checkout produces routinely) stranded a completed review turn
@@ -54728,7 +54728,7 @@ def execute_item_core(
                     # `finish_integrated_review_item`).
                     attempt["review_disposition"] = disposition
                     disposition = review_decision.status
-                    # cm36w7 + deferred-review isolation: EVERY non-integrated review (terminal OR
+                    # 87hey-sir17 + deferred-review isolation: EVERY non-integrated review (terminal OR
                     # transient `merge-retry`) must be parked off the shared sweep lane onto
                     # `aw/parked/<run_id>/<id6>` and the sweep lane reset to its prior tip so later
                     # reviews do not commit on top of it and inherit its refusal. For a deferred
@@ -55038,7 +55038,7 @@ def execute_item_core(
                         },
                     )
 
-            # Production correction turn loop (nnsa2o E-02)
+            # Production correction turn loop (11wiv-nen26 E-02)
             prod_dec: ProductionSetRetryDecision | None = None
             while findings:
                 used_turns = production_set_retry_attempts(item)
@@ -55728,7 +55728,7 @@ def execute_item_core(
                     except Exception:
                         pass
 
-            # Production correction turn loop (nnsa2o E-02)
+            # Production correction turn loop (11wiv-nen26 E-02)
             prod_dec = None
             while findings:
                 used_turns = production_set_retry_attempts(item)
@@ -56068,7 +56068,7 @@ def execute_item_core(
                             reason_codes=("backlog-status-precondition-failed",),
                         )
                 else:
-                    # 0owirm E-04 (b): if predicate is COMPLETE and turn produced no plan,
+                    # 53kiy-buw79 E-04 (b): if predicate is COMPLETE and turn produced no plan,
                     # close through the SAME helper instead of graduating!
                     target_comp = backlog_item_already_complete(
                         target_tree, item["id6"]
@@ -56519,7 +56519,7 @@ def execute_item_core(
                     )
                     attempt["finalize_refusal"] = FINALIZE_PLAN_UNRESOLVABLE_CODE
                     item["finalize_refusal"] = FINALIZE_PLAN_UNRESOLVABLE_CODE
-                    # IPD 1fzist: fail-gate disposition chosen from existing vocabulary because
+                    # IPD 72jos-bup93: fail-gate disposition chosen from existing vocabulary because
                     # its recorded non-retryable reason ("lifecycle gate or clean-base gate refused;
                     # not a host failure to retry without human action") fits a plan path that
                     # cannot be located, unlike partial which names another plan as future owner.
@@ -56574,7 +56574,7 @@ def execute_item_core(
                                 "paths": sorted(defect_scope_reasons),
                             },
                         )
-                    # finlockwait-01 (`y2vzit`) E-03: Lane arm finalize (first handle_finalize_refusal
+                    # finlockwait-01 (`13geq-tus77`) E-03: Lane arm finalize (first handle_finalize_refusal
                     # call site). If driver_finalize meets writer-lock contention, re-attempt bounded times
                     # (FINALIZE_LOCK_REATTEMPTS) keeping the LANE worktree `finalize_repo` argument.
                     # Re-attempts ONLY the driver_finalize subprocess; never re-runs the surrounding
@@ -56614,7 +56614,7 @@ def execute_item_core(
                             lane_handle=wt_handle,
                             lane_repo=Path(work_dir),
                         )
-                        # integearn-03 (`daexj1`) E-03: the host's OWN `run_suite_check` is handed to the
+                        # integearn-03 (`20bon-pen51`) E-03: the host's OWN `run_suite_check` is handed to the
                         # factory so the gate's revalidation step actually measures the merge result. Bound
                         # from the local name this body already resolves (the same one the suite-signal and
                         # `fixed`-recheck paths above use), so no new injection reaches the call sites.
@@ -56622,7 +56622,7 @@ def execute_item_core(
                             state, run_dir, item, suite_check=run_suite_check
                         )
 
-                        # runconcur-01 (`vddpml`) E-03: THE FIRST-ATTEMPT PUBLISH, serialized behind the
+                        # runconcur-01 (`10yan-tas65`) E-03: THE FIRST-ATTEMPT PUBLISH, serialized behind the
                         # repository integration lock. This is the site that produced the measured harm on
                         # 2026-09-22: a peer driver advanced `main` between one run's completed validation
                         # and its publish, twice. The gate and the real `git merge` both run INSIDE the
@@ -56646,7 +56646,7 @@ def execute_item_core(
                             )
                         )
 
-                        # mergeagent (`ounhsn`) E-03: send merge-back conflict to the agent to resolve in its lane
+                        # mergeagent (`25baj-zij25`) E-03: send merge-back conflict to the agent to resolve in its lane
                         sendback_records: list[dict[str, Any]] = list(
                             attempt.get("merge_conflict_sendback") or []
                         )
@@ -56850,7 +56850,7 @@ def execute_item_core(
                                     },
                                 )
 
-                        # fixfirst Order 05 (`w9nvq4`) E-06: send integration hook refusal back to the agent in its lane
+                        # fixfirst Order 05 (`12bej-zeq39`) E-06: send integration hook refusal back to the agent in its lane
                         hook_integ_records: list[dict[str, Any]] = list(
                             attempt.get("hook_refusal_sendback") or []
                         )
@@ -56989,7 +56989,7 @@ def execute_item_core(
                                 )
                             )
 
-                        # fixfirst Order 05 (`w9nvq4`) E-03: send combined-red refusal back to the agent in its lane
+                        # fixfirst Order 05 (`12bej-zeq39`) E-03: send combined-red refusal back to the agent in its lane
                         combined_red_records: list[dict[str, Any]] = list(
                             attempt.get("combined_red_sendback") or []
                         )
@@ -57191,7 +57191,7 @@ def execute_item_core(
                                 )
                             )
 
-                        # cihealth Order 04 (`mnwkqu`) E-05: send spec-anchor-new-stale refusal back to the agent in its lane
+                        # cihealth Order 04 (`45waf-bat75`) E-05: send spec-anchor-new-stale refusal back to the agent in its lane
                         spec_anchor_records: list[dict[str, Any]] = list(
                             attempt.get("spec_anchor_sendback") or []
                         )
@@ -57504,7 +57504,7 @@ def execute_item_core(
                                 append_jsonl=append_jsonl,
                             )
                             fail_status = decision.status
-                            # `h8peam` E-01: report the RECORDED reason, which
+                            # `92zec-fap37` E-01: report the RECORDED reason, which
                             # `record_integration_refusal` has just written already reclassified
                             # (an unmeasured revalidation is not a combined-red) and token-stripped.
                             # The fallback strips the cause token too, so no operator line carries one.
@@ -57579,7 +57579,7 @@ def execute_item_core(
                             ):
                                 missing_input_reason = (
                                     "a missing-input report was refused; the lane is preserved and "
-                                    "paused (spec 7ckptx R3.2) so its evidence is not destroyed"
+                                    "paused (spec 50wuq-buw14 R3.2) so its evidence is not destroyed"
                                 )
                                 append_jsonl(
                                     run_dir / "events.jsonl",
@@ -57680,7 +57680,7 @@ def execute_item_core(
                         )
                         attempt["ending_head"] = git_head(repo)
                         attempt["ending_status"] = git_status(repo)
-                        # finalback (`zzcrlo`): the refusal is CORRECT and unchanged; what changes is what
+                        # finalback (`77tin-nad45`): the refusal is CORRECT and unchanged; what changes is what
                         # happens next. Delegated so this arm and its twin below cannot drift.
                         disposition = handle_finalize_refusal(
                             run_dir=run_dir,
@@ -57710,7 +57710,7 @@ def execute_item_core(
                     )
                     attempt["finalize_refusal"] = FINALIZE_PLAN_UNRESOLVABLE_CODE
                     item["finalize_refusal"] = FINALIZE_PLAN_UNRESOLVABLE_CODE
-                    # IPD 1fzist: fail-gate disposition chosen from existing vocabulary because
+                    # IPD 72jos-bup93: fail-gate disposition chosen from existing vocabulary because
                     # its recorded non-retryable reason ("lifecycle gate or clean-base gate refused;
                     # not a host failure to retry without human action") fits a plan path that
                     # cannot be located, unlike partial which names another plan as future owner.
@@ -57764,7 +57764,7 @@ def execute_item_core(
                                 "paths": sorted(defect_scope_reasons),
                             },
                         )
-                    # finlockwait-01 (`y2vzit`) E-03: Non-lane arm finalize (second handle_finalize_refusal
+                    # finlockwait-01 (`13geq-tus77`) E-03: Non-lane arm finalize (second handle_finalize_refusal
                     # call site). If driver_finalize meets writer-lock contention, re-attempt bounded times
                     # (FINALIZE_LOCK_REATTEMPTS) keeping `repo`.
                     fin_rc, fin_msg = finalize_with_contention_retry(
@@ -57809,7 +57809,7 @@ def execute_item_core(
                         except DriverError:
                             pass
                     else:
-                        # finalback (`zzcrlo`): the TWIN of the lane-worktree arm above, delegated to the same
+                        # finalback (`77tin-nad45`): the TWIN of the lane-worktree arm above, delegated to the same
                         # shared performer so the no-lane path cannot drift from the lane path.
                         disposition = handle_finalize_refusal(
                             run_dir=run_dir,
@@ -57853,7 +57853,7 @@ def execute_item_core(
                 file=sys.stderr,
             )
 
-        # retrywire (`xipfy1`): SPEND THE FROZEN CORRECTION BUDGET ON A RETRYABLE TURN FAILURE.
+        # retrywire (`71kiv-tin73`): SPEND THE FROZEN CORRECTION BUDGET ON A RETRYABLE TURN FAILURE.
         #
         # PLACED HERE, and both halves of the placement are load-bearing.
         #
@@ -57868,7 +57868,7 @@ def execute_item_core(
         # ladder learned this the expensive way (see its comment: `record_integration_refusal` wrote
         # `item["status"]` and this same line overwrote it, leaving the wiring "present and inert").
         #
-        # EXECUTE AND PRODUCTION TURNS (ob7aq9 E-03). Spec 25kzda Section 5.5 group (a) has no action
+        # EXECUTE AND PRODUCTION TURNS (52van-qoq53 E-03). Spec 76hik-sih74 Section 5.5 group (a) has no action
         # restriction for host failure classes. A review turn remains excluded because reviews share
         # one sweep session and sweep lane across every review, and their refused-integration recovery
         # is owned by the integration deferral ladder, which has its own budget and its own rungs.
@@ -57945,7 +57945,7 @@ def execute_item_core(
             item[NEEDS_INPUT_KEY] = True
             save_state(run_dir, state)
 
-        # zz5yxq E-02, question (3) of the classification at `SUCCESS_STATES`: "should this row show a
+        # 49bah-vox50 E-02, question (3) of the classification at `SUCCESS_STATES`: "should this row show a
         # checkmark?". Both reads used to be unconditional `SUCCESS_STATES` membership, so an EXECUTE item
         # that ended `reviewed` got a green check for work that never ran. Judged against the item's own
         # action now: `item["action"]` is read through the entry rather than the local `action`, because
@@ -57955,8 +57955,8 @@ def execute_item_core(
         reached_success = item_reached_success(
             {"action": item.get("action", action), "status": disposition}
         )
-        # BOTH THE GLYPH AND THE COLOR NOW RESOLVE THROUGH THE SHARED MODULE (lifeglyph `qdd5jq` E-02,
-        # spec `uonrjg` R10.3 and Section 7.2). They were a hardcoded pair, `"✓" if reached_success else
+        # BOTH THE GLYPH AND THE COLOR NOW RESOLVE THROUGH THE SHARED MODULE (lifeglyph `34yut-qek52` E-02,
+        # spec `40guz-bip54` R10.3 and Section 7.2). They were a hardcoded pair, `"✓" if reached_success else
         # "●"` beside `"green" if reached_success`, and that literal `green` is where the F-01
         # readiness/completion collapse SURVIVED the table conversion: this is the one line printed at
         # the end of every item, so an `approved` disposition that met its bar was painted the same green
@@ -57966,7 +57966,7 @@ def execute_item_core(
         #
         # `reached_success` STILL DECIDES THE SUCCESS CASE, deliberately, because it answers a question
         # the status alone cannot: an EXECUTE item that ended `reviewed` did no work and must not show a
-        # completion glyph, which is the `zz5yxq` finding recorded above. So a met bar resolves the
+        # completion glyph, which is the `49bah-vox50` finding recorded above. So a met bar resolves the
         # `done` STAGE explicitly (spec Section 5's `✓`, green 46) instead of trusting the disposition's
         # own mapping, and everything else resolves from the disposition. The distinction that is gone is
         # the LITERAL, not the judgement.
@@ -58038,7 +58038,7 @@ def execute_item_core(
             },
         )
     finally:
-        # integearn-05 (`9lyg5h`) E-02: UNCONDITIONAL, and this is the ONLY teardown of a baseline.
+        # integearn-05 (`35yok-xib64`) E-02: UNCONDITIONAL, and this is the ONLY teardown of a baseline.
         # Reached on all four turn-ending paths (`StopNowForce`, `StopAtCheckpoint`, `StallTimeout`,
         # `KeyboardInterrupt`), on the two `raise DriverError` session-drift paths, on every ordinary
         # `return`, and on a normal fall-through. STRANDED CHECKOUTS ARE A MEASURED COST HERE, not a
@@ -58055,7 +58055,7 @@ def execute_item_core(
 
 
 # ==================================================================================================
-# runnerlayer Order 02 (`1f7xno`), backlog `cnwy8g`: THE RE-HOMED HOST-NEUTRAL NAMES
+# runnerlayer Order 02 (`14kiy-fip96`), backlog `34saw-rug18`: THE RE-HOMED HOST-NEUTRAL NAMES
 #
 # WHY THESE ARE HERE RATHER THAN IN `oc_runipd`. Every definition below used to live in
 # `oc_runipd` and be imported BY `agy_runipd`, which made one host driver a LIBRARY for the other:
@@ -58064,7 +58064,7 @@ def execute_item_core(
 # 2026-09-22, green throughout); the freezing import-table test in `tests/test_runner_layering.py` was
 # a code pin deleted in `19313eed7` that will not return.
 #
-# `runnerlayer` Order 01 (`9kmbr0`) classified all 56 against a stated criterion ("a name is
+# `runnerlayer` Order 01 (`14hew-qoz99`) classified all 56 against a stated criterion ("a name is
 # opencode-specific only if its BODY references an opencode-only concept: the `opencode` binary,
 # its CLI flags, its session format, or its JSON stream shape") and found ZERO opencode-specific
 # names. These are the ones that moved.
@@ -58082,7 +58082,7 @@ def execute_item_core(
 # alias, and it removed six of these re-exports on one previous commit attempt, caught only by a
 # cross-driver symmetry test. Preserve the form.
 # ==================================================================================================
-# ==== runnerlayer 02 (`1f7xno`): re-homed host-neutral names ====
+# ==== runnerlayer 02 (`14kiy-fip96`): re-homed host-neutral names ====
 def collect_earned_paths(
     repo: Path, item: dict[str, Any], *, run_checked: Callable[..., str]
 ) -> list[str]:
@@ -58145,8 +58145,8 @@ def close_backlog_item(
     When ``gate_root`` is passed (via `--gate-dir`), it is the tree the release-gate predicate
     evaluates against (otherwise falling back to ``repo``).
 
-    THE `--status` SPELLING IS RETAINED FOR RUNNER INTEGRATION (zhr6mc D1, superseded in fact by
-    47ttnv). Both spellings (`aw backlog set <selector> --status done` and `aw backlog set done
+    THE `--status` SPELLING IS RETAINED FOR RUNNER INTEGRATION (12mer-tig48 D1, superseded in fact by
+    17qar-gop87). Both spellings (`aw backlog set <selector> --status done` and `aw backlog set done
     <selector>`) now run the shared release-gate close predicate and honor evidence. The `--status`
     spelling is retained because it is what the pinned argv and `tests/test_runner_shared.py` already
     express and because only it honors `--gate-dir`, which the following paragraph depends on for
@@ -58190,7 +58190,7 @@ def close_backlog_item(
     argv.append("--no-commit")
     cmd = pinned_module_argv(argv)
     # Launched through the SHARED `run_checked` rather than a fresh `subprocess.run`: it already
-    # carries the af7i6p tooling pin AND the ttywedge (g40w37) `stdin=DEVNULL` terminal denial, so this
+    # carries the 22dup-cut82 tooling pin AND the ttywedge (93vic-moj70) `stdin=DEVNULL` terminal denial, so this
     # close cannot become the one nested-`aw` site that wedges on a prompt nobody can answer. Its
     # nonzero contract is an exception, which is converted back to the (rc, message) pair the
     # fail-closed caller needs.
@@ -58213,7 +58213,7 @@ def commit_backlog_close(
 
     Returns the new commit sha, or None when nothing was committed.
 
-    RUN OWNERSHIP TRAILERS (runtrailwire-01 `wao266` E-02/E-03). ``run_id`` is the live run's own id
+    RUN OWNERSHIP TRAILERS (runtrailwire-01 `39xok-bew39` E-02/E-03). ``run_id`` is the live run's own id
     and ``plan_id6`` the queue item (plan) whose execution earned the close; both are threaded from
     the caller's `state`/`item` and formatted by the canonical `git_commit_helper.run_item_trailers`,
     never hand-built, so the `AW-Run`/`AW-Item` key spelling is single-sourced and cannot drift.
@@ -58226,19 +58226,19 @@ def commit_backlog_close(
     tempting "improvement" is to synthesize an id from a timestamp or the plan id; do not. The whole
     value of an immutable trailer is that a later reader can TRUST it, so a trailer asserting run
     ownership it cannot substantiate is strictly worse than no trailer at all (the same discipline
-    `h9cn0y` E-03 applies when it refuses to name a responsible sha it cannot substantiate).
+    `70fuq-nos46` E-03 applies when it refuses to name a responsible sha it cannot substantiate).
 
-    WHICH PATH STILL CALLS THIS (dirtygates-03 `9iq461` E-02): the NON-ISOLATED one only
+    WHICH PATH STILL CALLS THIS (dirtygates-03 `79yuh-rod24` E-02): the NON-ISOLATED one only
     (`--no-isolate-worktree`), where the setter genuinely wrote into the shared checkout and leaving
     the move uncommitted would hand the next turn a dirty tree. AN ISOLATED TURN NO LONGER CALLS IT:
     its move happens in the lane and is swept up by the lane's own finalize commit, so it rides the
     merge and arrives on main as part of one ref update. Making a SECOND commit on main there would be
     the exact mid-run write to the shared checkout this plan removes. Kept, not deleted, because the
-    non-isolated path is a supported escape hatch (orchestrator `8lfoum` OQ-01 resolved to keep it).
+    non-isolated path is a supported escape hatch (orchestrator `22quq-giw62` OQ-01 resolved to keep it).
 
-    WHY COMMIT AT ALL ON THAT PATH (zhr6mc D2): `aw backlog set` moves the file (graduated/ -> done/)
+    WHY COMMIT AT ALL ON THAT PATH (12mer-tig48 D2): `aw backlog set` moves the file (graduated/ -> done/)
     and does not commit, so leaving it would hand the next turn a dirty main tree -- which the
-    `z2isfg` begin-dirty gate and the `driverfin-03` dirty-overlap gate both consume, and which is
+    `38pot-jir54` begin-dirty gate and the `driverfin-03` dirty-overlap gate both consume, and which is
     precisely the contamination those gates exist to stop.
 
     WHY THIS HELPER: `git_commit_helper.offer_commit` snapshots the index BEFORE staging, stages only
@@ -58391,7 +58391,7 @@ def process_backlog_close(
 ) -> None:
     """After a plan reaches `executed`, close its backlog item if this run earned it (E-02/E-03/E-04).
 
-    ``host_label`` has NO DEFAULT, on purpose (plan nf71bz, citing the established
+    ``host_label`` has NO DEFAULT, on purpose (plan 15har-yat89, citing the established
     `integrate_lane_branch(..., host_label=)` precedent and HostLabels conventions). A defaulted value
     would misattribute in durable history which driver closed an item across two durable sinks:
     the backlog-close commit message and the item's own tracked `## Workflow history` line.
@@ -58399,7 +58399,7 @@ def process_backlog_close(
     Records the verdict on the queue item either way, so E-06 can report every item left open WITH
     ITS REASON rather than merely noting that something did not happen.
 
-    THE DECISION AND THE WRITE HAPPEN IN DIFFERENT TREES, DELIBERATELY (dirtygates-03 `9iq461`).
+    THE DECISION AND THE WRITE HAPPEN IN DIFFERENT TREES, DELIBERATELY (dirtygates-03 `79yuh-rod24`).
     ``lane_repo`` is the isolated turn's lane worktree, passed BEFORE the merge, and ``lane_handle``
     its `WorktreeHandle` (whose `base_commit..branch` range is where the turn's commits actually are).
     When both are None (a `--no-isolate-worktree` turn, or a post-merge caller) everything behaves
@@ -58810,7 +58810,7 @@ def perform_coordinator_backlog_close(
 ) -> None:
     """Perform a deferred re-attempt's backlog close inside a coordinator-owned worktree.
 
-    reattclose-01 (`pjuoyj`) E-03/E-04/E-05/E-06.
+    reattclose-01 (`61beh-xoj48`) E-03/E-04/E-05/E-06.
 
     THE DECISION AND THE WRITE HAPPEN IN DIFFERENT TREES, DELIBERATELY.
     Reuses `process_backlog_close`'s existing `lane_repo` seam (E-03).
@@ -58993,7 +58993,7 @@ def perform_coordinator_backlog_close(
 
 
 class ProposalFilingResult(NamedTuple):
-    """Result of filing an agent proposal in a coordinator worktree (fixfirst-02 tha7a6)."""
+    """Result of filing an agent proposal in a coordinator worktree (fixfirst-02 81vik-han78)."""
 
     filed: bool
     record_id6: str
@@ -59358,7 +59358,7 @@ def perform_coordinator_proposal_file(
 ) -> ProposalFilingResult:
     """File a valid agent proposal as ONE tracked record on main via coordinator worktree.
 
-    fixfirst-02 (tha7a6) E-02. When `lane_branch` and `lane_base_commit` are provided, also
+    fixfirst-02 (81vik-han78) E-02. When `lane_branch` and `lane_base_commit` are provided, also
     recovers validated newly added open defect backlog files from the preserved lane branch and
     lands them atomically with the proposal record.
     """
@@ -60561,7 +60561,7 @@ def enforce_dependency_preflight(
     )
 
 
-#: novalnomerge-01 (evgi9n) E-01: the gating suite must never inherit `run_evidence.capture_command`'s
+#: novalnomerge-01 (16yut-com62) E-01: the gating suite must never inherit `run_evidence.capture_command`'s
 #: 60s default. MEASURED at review: the bare suite runs ~37s on the reference host, so the default
 #: leaves ~23s of headroom, and because E-02 treats a timeout as a FAILURE an under-set timeout would
 #: silently degrade to "never integrate" -- recreating the very bug this module's gate change fixes.
@@ -60576,7 +60576,7 @@ SUITE_CHECK_TIMEOUT_SECONDS: float = 900.0
 SUITE_CHECK_ARGV: tuple[str, ...] = (sys.executable or "python3", "-m", "pytest")
 
 
-# suiteeff Order 02 (`0o0wt2`) E-04: canonical definitions live in `suite_cache` and are
+# suiteeff Order 02 (`31pef-puk64`) E-04: canonical definitions live in `suite_cache` and are
 # re-exported here under the identical names so existing consumers and host bindings
 # remain untouched without an import cycle or module-level import.
 _SUITE_SUMMARY_RE = re.compile(
@@ -60587,14 +60587,14 @@ SUITE_FAILURE_LINE_LIMIT: int = 40
 
 
 def parse_suite_summary(text: str) -> str:
-    """Delegate to the canonical parser in `suite_cache` (suiteeff-02 `0o0wt2` E-04)."""
+    """Delegate to the canonical parser in `suite_cache` (suiteeff-02 `31pef-puk64` E-04)."""
     from agent_workflows import suite_cache
 
     return suite_cache.parse_suite_summary(text)
 
 
 def extract_suite_failures(stdout: str, stderr: str = "") -> tuple[str, ...]:
-    """Delegate to the canonical extractor in `suite_cache` (suiteeff-02 `0o0wt2` E-04)."""
+    """Delegate to the canonical extractor in `suite_cache` (suiteeff-02 `31pef-puk64` E-04)."""
     from agent_workflows import suite_cache
 
     return suite_cache.extract_suite_failures(stdout, stderr)
@@ -60603,11 +60603,11 @@ def extract_suite_failures(stdout: str, stderr: str = "") -> tuple[str, ...]:
 class SuiteCheckResult(NamedTuple):
     """What the DRIVER observed when it ran the suite itself.
 
-    novalnomerge-01 (evgi9n) E-01/E-02. This is an OBSERVED FACT, not a claim: the executor's outcome
+    novalnomerge-01 (16yut-com62) E-01/E-02. This is an OBSERVED FACT, not a claim: the executor's outcome
     JSON has a ``"tests"`` field, but nothing reads it, so it is the agent's own prose about work it
     says it did. `passing` is True only on an observed exit 0.
 
-    `failures` ADDED BY gatewire-01 (`h5pyqa`) E-02, and it is DEFAULTED so that every existing
+    `failures` ADDED BY gatewire-01 (`33wow-caf98`) E-02, and it is DEFAULTED so that every existing
     construction site and every test double that builds this tuple positionally keeps working. It
     carries the `FAILED`/`ERROR` lines naming WHICH tests failed, because `summary` carries only the
     count line and a count cannot be attributed to a diff.
@@ -60658,16 +60658,16 @@ def run_suite_check(
 ) -> SuiteCheckResult:
     """Run the repository's suite in the PRIMARY checkout and report what actually happened.
 
-    novalnomerge-01 (evgi9n) E-01/E-02; suiteeff-02 (`0o0wt2`) E-06.
+    novalnomerge-01 (16yut-com62) E-01/E-02; suiteeff-02 (`31pef-puk64`) E-06.
 
     WHY THE PRIMARY CHECKOUT AND NOT THE LANE: a green PRIMARY tree is what integration endangers,
     so the primary checkout is the venue whose greenness the gate is about (independent of lane
     state). Historically, a linked worktree divergence was cited as the original blocker (backlog
-    `dh0uno`, where `.aw/state` resolved relative to cwd); `dh0uno` is `- Status: done` (fixed in
+    `25gej-zok13`, where `.aw/state` resolved relative to cwd); `25gej-zok13` is `- Status: done` (fixed in
     `6771e590`) and its acceptance claim was retracted. A linked worktree is no longer known-noisy,
     and the primary-checkout contract survives on the independent integration-safety ground. The
     contract is pinned by `WorktreeIsolationTests.test_integration_gate_suite_check_runs_in_primary_checkout`
-    in `tests/test_oc_runipd.py` (plan `cvs2b7`). Callers MUST pass the primary repo, never `work_dir`.
+    in `tests/test_oc_runipd.py` (plan `71xis-nex88`). Callers MUST pass the primary repo, never `work_dir`.
 
     HONEST LIMIT: this proves THE TREE is green, not that the lane's uncommitted state is. That is the
     right trade (a green primary tree is what integration endangers) but it is not lane validation.
@@ -60754,7 +60754,7 @@ def integration_is_earned(
 ) -> IntegrationVerdict:
     """Decide whether a completed execute turn has earned automatic integration.
 
-    novalnomerge-01 (evgi9n) E-03/E-04. ONE predicate, consumed by BOTH drivers, so a one-runner fix
+    novalnomerge-01 (16yut-com62) E-03/E-04. ONE predicate, consumed by BOTH drivers, so a one-runner fix
     cannot leave the other silently broken.
 
     THE BUG THIS FIXES: the gate used to require `verify_disp == "verified"`, but `verify_disp` is only
@@ -60809,7 +60809,7 @@ def integration_is_earned(
     )
 
 
-# Dependency findings that ABORT the whole run rather than failing one component. Spec 25kzda 2.10
+# Dependency findings that ABORT the whole run rather than failing one component. Spec 76hik-sih74 2.10
 # maps `check.ipd-dependency-ambiguous` to the `fatal` identity/type-ambiguity class, and 5.4 rule 1
 # says "identity/type ambiguity aborts the run"; every other dependency finding fails only the
 # affected graph component.
@@ -60821,7 +60821,7 @@ def _consuming_actions_for(
 ) -> dict[str, str]:
     """Map each selected plan's path to the action THIS run would take on it (`runner_shared.action_for`).
 
-    Spec 25kzda 2.9 makes `executed:` satisfaction ACTION-DEPENDENT, so the shared evaluator needs to
+    Spec 76hik-sih74 2.9 makes `executed:` satisfaction ACTION-DEPENDENT, so the shared evaluator needs to
     know which turn consumes each edge. Derived from the SAME `action_for(kind, status)` the queue
     builder uses, rather than a second local rule, so preflight and dispatch cannot disagree about
     what a plan's next action is. A plan whose kind/status cannot be read is simply OMITTED, which
@@ -60881,17 +60881,17 @@ def preflight_dependency_findings(
     for the MISSING-statement case.
 
     IT DOES pass the per-plan CONSUMING ACTION (`_consuming_actions_for`), which is an INPUT to the
-    shared rules rather than a local policy: spec 25kzda 2.9 makes `executed:` satisfaction
+    shared rules rather than a local policy: spec 76hik-sih74 2.9 makes `executed:` satisfaction
     action-dependent, and the runner is the only caller that knows which turn it is about to take.
     The judgement still belongs entirely to the evaluator.
 
-    WHY NO MISSING-STATEMENT BRANCH (8guhs0 OQ-02, resolved from repository evidence; see orchestrator
-    y0gg8o OQ-03): the decision is the evaluator's plus the cutover marker's, not the runner's. The
+    WHY NO MISSING-STATEMENT BRANCH (65buj-xek44 OQ-02, resolved from repository evidence; see orchestrator
+    81toc-jar90 OQ-03): the decision is the evaluator's plus the cutover marker's, not the runner's. The
     marker gates it (`config.dependency_cutover_date`), an ABSENT marker grandfathers every existing
     plan, and spec 2.10's severity column for `check.ipd-missing-dependency-statement` is itself
     phase-and-provenance conditional, so severity belongs to the evaluator. `ipd_lint` already encodes
     exactly this deferral. A runner that refused a fieldless plan on its own authority would be
-    STRICTER than `aw check` and `aw ipd lint`, recreating the very divergence 8guhs0 exists to
+    STRICTER than `aw check` and `aw ipd lint`, recreating the very divergence 65buj-xek44 exists to
     remove and violating 2.10's "none reimplement the rules". If a maintainer later SETS the cutover
     marker, fieldless plans begin failing preflight automatically, with no change here.
     """
@@ -60914,7 +60914,7 @@ def preflight_dependency_findings(
     return [(d.location, d.rule, d.detail) for d in drift]
 
 
-# `_findings_block_reason` is now defined ONCE in `runner_shared` and imported above (rununify 03 `i3d6ml`).
+# `_findings_block_reason` is now defined ONCE in `runner_shared` and imported above (rununify 03 `83seh-wew76`).
 
 
 def _artifact_owners(repo: Path, record_type: str, id6: str) -> list[tuple[str, str]]:
@@ -60938,7 +60938,7 @@ def _artifact_owners(repo: Path, record_type: str, id6: str) -> list[tuple[str, 
 
 
 def review_accepts_unreviewed_deps(state: Mapping[str, Any]) -> bool:
-    """True when this run was started with `--review-unreviewed-deps` (spec 25kzda 2.9)."""
+    """True when this run was started with `--review-unreviewed-deps` (spec 76hik-sih74 2.9)."""
     opts = state.get("options") if isinstance(state, Mapping) else None
     return bool(isinstance(opts, Mapping) and opts.get("review_unreviewed_deps"))
 
@@ -60957,7 +60957,7 @@ def edge_satisfied(
     `edge.kind == "executed"` branch for the measured incident that shortcut caused. Do not
     reintroduce a read of it without that ruling being revisited.
 
-    WHY THIS LIVES IN THE RUNNER AND NOT IN THE SHARED EVALUATOR (8guhs0 F7; spec 25kzda 2.9 vs
+    WHY THIS LIVES IN THE RUNNER AND NOT IN THE SHARED EVALUATOR (65buj-xek44 F7; spec 76hik-sih74 2.9 vs
     2.10). Spec 2.10's "All surfaces call this evaluator; none reimplement the rules" governs the
     STATIC rules: malformed, dangling, ambiguous, cyclic, missing-at-phase. Those are delegated
     wholesale to `check_engine.evaluate_ipd_dependencies` in `preflight_dependency_findings`, and
@@ -60986,9 +60986,9 @@ def edge_satisfied(
         # `pending/` and - measured - its lane was never merged. The shortcut therefore reported an
         # edge SATISFIED at the same moment the runner recorded the dependency's work as unintegrated.
         #
-        # MEASURED COST, run `run-20260919T194413Z-2056285`: `yaxr4i` finished
-        # `substantially-complete` with its two commits living only on `aw/lane/yaxr4i`. `n4xq3l`
-        # declares `executed:yaxr4i`, was told the edge was met, and was dispatched into a tree with
+        # MEASURED COST, run `run-20260919T194413Z-2056285`: `61qak-miw18` finished
+        # `substantially-complete` with its two commits living only on `aw/lane/61qak-miw18`. `92viv-kuy19`
+        # declares `executed:61qak-miw18`, was told the edge was met, and was dispatched into a tree with
         # NONE of that work (`grep -c -- '--color' agent_workflows/cli.py` -> 0 in its lane). It
         # correctly refused and went `blocked`, cascading `dependency-blocked` to eight more items:
         # 2h 10m and $55.02 for nothing integrated.
@@ -61006,8 +61006,8 @@ def edge_satisfied(
         # against plan A needs A's TEXT and not A's code.
         #
         # Evaluated from frozen repository state, and that is UNCHANGED by the arrival of
-        # `--with-dependencies` (depclosure 01, `dhycim`). The flag now ships
-        # (`runner_shared.expand_dependency_closure`), but spec 25kzda Section 2.6 is explicit that it
+        # `--with-dependencies` (depclosure 01, `67kox-kak36`). The flag now ships
+        # (`runner_shared.expand_dependency_closure`), but spec 76hik-sih74 Section 2.6 is explicit that it
         # "changes selection, not satisfaction semantics": it can put the target IN the queue before
         # freezing, which is a different run, and it grants no relaxation to the rule below. Without
         # the flag an unsatisfied external target still simply cannot be met in this run.
@@ -61025,7 +61025,7 @@ def edge_satisfied(
             from agent_workflows import review_basis as _basis
 
             allowed = allowed + tuple(_basis.PROVISIONAL_STATUSES)
-        # PRECEDENCE (depreview 03ie04 E-01, OQ-01): A TERMINAL DIRECTORY IS AUTHORITATIVE; for a
+        # PRECEDENCE (depreview 79boq-raf31 E-01, OQ-01): A TERMINAL DIRECTORY IS AUTHORITATIVE; for a
         # NON-TERMINAL directory the `- Status:` FIELD carries the readiness. The two signals answer
         # different halves of one question and only one of them carries information in each case.
         #
@@ -61045,7 +61045,7 @@ def edge_satisfied(
         # only a TERMINAL state moves it, so there are no `reviewed/` or `approved/` directories to
         # find. Reading the bucket alone therefore made the review-action relaxation above
         # UNREACHABLE: every non-terminal plan buckets as `pending`, which is in neither `allowed`
-        # tuple, so a review turn refused exactly as an execute turn would (spec 25kzda 2.9's
+        # tuple, so a review turn refused exactly as an execute turn would (spec 76hik-sih74 2.9's
         # review-action row, which requires no terminal execution evidence).
         #
         # `_read_status` is the reader the module ALREADY imports and ALREADY uses for this exact
@@ -61060,7 +61060,7 @@ def edge_satisfied(
         # dependent against a base lacking the commits it depends on; for an execute edge the
         # terminal directory IS the right authority, since `executed/` is exactly where finalize puts
         # a plan, and the precedence rule above already yields that answer with no special case.
-        # Spec 25kzda 2.9 makes this normative: the two rows "must stay distinguishable by the
+        # Spec 76hik-sih74 2.9 makes this normative: the two rows "must stay distinguishable by the
         # consuming action and by nothing else: not by queue membership, not by which host is
         # running, and not by whether the target happens to be in the current run".
         #
@@ -61175,18 +61175,18 @@ def dependency_status_detailed(
 ) -> tuple[bool, list[str], dict[str, str]]:
     """As :func:`dependency_status`, plus a ``{dep_token: reason}`` map naming each ROOT CAUSE.
 
-    COMBINES revgate Order 03 (7nkcgp) with 8guhs0 (lanetruth-03), which both rewrote this function.
+    COMBINES revgate Order 03 (98det-qay16) with 65buj-xek44 (lanetruth-03), which both rewrote this function.
     Resolved at merge time on the maintainer's decision to keep BOTH behaviors rather than pick a
-    side: 8guhs0's typed-token parsing runs FIRST and its per-edge verdict is delegated to
+    side: 65buj-xek44's typed-token parsing runs FIRST and its per-edge verdict is delegated to
     `edge_satisfied`, then revgate's findings gate and reason map are layered on the result.
 
-    From 8guhs0: each dependency is a CANONICAL TYPED token, resolved through the shared grammar
-    before use. This closes its finding F8 - the pre-8guhs0 code used each `dep` BOTH as a queue dict
-    key and as a bare id6, so an unconverted `"executed:af7i6p"` matched neither and landed in
+    From 65buj-xek44: each dependency is a CANONICAL TYPED token, resolved through the shared grammar
+    before use. This closes its finding F8 - the pre-65buj-xek44 code used each `dep` BOTH as a queue dict
+    key and as a bare id6, so an unconverted `"executed:22dup-cut82"` matched neither and landed in
     `unsatisfied`, BLOCKING a dependent that was actually ready. Failure direction was over-blocking,
     not wrongly admitting.
 
-    From revgate 7nkcgp: an `executed:`-style (execute-action) dependency is satisfied by reaching
+    From revgate 98det-qay16: an `executed:`-style (execute-action) dependency is satisfied by reaching
     `executed` ONLY IF it also carries no recorded unresolved gating findings, applied to BOTH the
     in-queue and out-of-queue resolution paths so the gate is not evadable by queue membership; and
     every unsatisfied dependency gets a reason string so `dependency-blocked` can say WHY.
@@ -61205,7 +61205,7 @@ def dependency_status_detailed(
         reasons[dep] = reason
 
     if item.get("action") == "orchestrate":
-        # orchretire-03 (`pgq326`) E-01: THE SELECTION GATE IS PART OF THE WIRING, and missing it would
+        # orchretire-03 (`74son-qip74`) E-01: THE SELECTION GATE IS PART OF THE WIRING, and missing it would
         # have left this Set's whole mechanism unreachable from the run shape it was built for.
         #
         # MEASURED, not reasoned: this clause used to call the queue-scoped `_set_children_all_executed`,
@@ -61228,7 +61228,7 @@ def dependency_status_detailed(
         #   * TERMINATE  -> ADMIT it, deliberately, so it reaches the dispatch branch and receives its
         #                   SPECIFIC reason. Blocking instead would leave it to the drain path, which
         #                   labels it `dependency-blocked` with whatever this function reported -- and
-        #                   for the no-children case that list is EMPTY, which is exactly the `5e4sb6`
+        #                   for the no-children case that list is EMPTY, which is exactly the `25fuk-xir76`
         #                   record that claimed an unmet dependency while naming none.
         decision = decide_orchestrator_dispatch(
             repo,
@@ -61248,7 +61248,7 @@ def dependency_status_detailed(
 
     for dep in item.get("dependencies", []):
         dep = str(dep)
-        # 8guhs0: parse the typed token FIRST, so the id6 and the queue key both come from the
+        # 65buj-xek44: parse the typed token FIRST, so the id6 and the queue key both come from the
         # parsed edge and never from the raw string.
         edge = parse_dependency_token(dep)
         if edge is None:
@@ -61282,7 +61282,7 @@ def cascade_dependency_blocked(
     *,
     recovery_hint: str | None = None,
 ) -> list[dict[str, Any]]:
-    """Propagate `dependency-blocked` over reverse edges to a fixed point (spec 25kzda 5.4 rule 7).
+    """Propagate `dependency-blocked` over reverse edges to a fixed point (spec 76hik-sih74 5.4 rule 7).
 
     A queued item whose prerequisite reached a NON-success terminal state can never become runnable,
     so it is marked blocked immediately instead of stalling the queue, and its own dependents follow
@@ -61382,7 +61382,7 @@ def dependency_reasons(item: dict[str, Any], state: dict[str, Any]) -> list[str]
     return reasons
 
 
-# --- bkclose (zhr6mc): close a backlog item when the run executes its last carrier ----------------
+# --- bkclose (12mer-tig48): close a backlog item when the run executes its last carrier ----------------
 #
 # `graduated` means "design handed off, code not yet written" and `done` means "written and
 # validated", but until now NOTHING advanced an item across that boundary: no automation, no
@@ -61396,11 +61396,11 @@ def dependency_reasons(item: dict[str, Any], state: dict[str, Any]) -> list[str]
 # the deleted `_read_deps` pair came to be identically wrong in both drivers.
 
 # The carrier-kind partition. The closing rule turns on whether the item's requested output INCLUDES
-# AN IPD, not on the carrier's type per se (zhr6mc OQ-01, resolved by the maintainer):
+# AN IPD, not on the carrier's type per se (12mer-tig48 OQ-01, resolved by the maintainer):
 #   * carriers include >= 1 IPD -> the item promised CODE, so it closes only when every IPD carrier
 #     is in a terminal `executed` state, and in the mixed case every non-IPD carrier must ALSO be
 #     terminal (specs `implemented`, converging onto check_engine.evaluate_blocking_close's HANDOFF
-#     arm as tightened by 2o5wka);
+#     arm as tightened by 88tuc-bid27);
 #   * carriers include NO IPD   -> the item asked for the ARTIFACT, so it is done as soon as that
 #     artifact EXISTS. Spec status is deliberately NOT consulted: an unreviewed, unapproved spec
 #     still satisfies "create a spec", and approval is the spec's own lifecycle (`aw specs`).
@@ -61432,7 +61432,7 @@ class BacklogCloseVerdict(NamedTuple):
     rule: str | None
 
 
-# rununify 06 (`sy7uwh`) E-03: `_read_from_backlog` is IMPORTED from `runner_shared`, not defined here.
+# rununify 06 (`27map-vos14`) E-03: `_read_from_backlog` is IMPORTED from `runner_shared`, not defined here.
 # It is one of the six module-level readers `parse_plan_file` closes over, so it had to become resolvable
 # in the shared module for that function to move at all; leaving a SECOND copy behind would reproduce
 # exactly the defect this Set exists to end (a fix reaching one caller and not the other), one layer
@@ -61526,7 +61526,7 @@ BACKLOG_NO_IPD_CARRIER = "NO_IPD_CARRIER"
 
 
 class BacklogAlreadyCompleteResult(NamedTuple):
-    """The decision about whether a backlog item is ALREADY COMPLETE, and why (IPD 0owirm E-02).
+    """The decision about whether a backlog item is ALREADY COMPLETE, and why (IPD 53kiy-buw79 E-02).
 
     status:   'COMPLETE' | 'NOT_COMPLETE' | 'NO_IPD_CARRIER'
     reason:   the human-readable justification.
@@ -61688,7 +61688,7 @@ def evaluate_backlog_close(
     raising helper yields `close=False` plus a recorded reason, never an escaping exception and never
     an optimistic close.
 
-    ``executed_overrides`` (dirtygates-03 `9iq461` E-03) maps ONE carrier's path AS ``repo`` SEES IT
+    ``executed_overrides`` (dirtygates-03 `79yuh-rod24` E-03) maps ONE carrier's path AS ``repo`` SEES IT
     to the path it ALREADY occupies in the caller's lane worktree, and asserts that this single
     carrier is terminal `executed` even though ``repo`` still shows it in `pending/`.
 
@@ -61814,7 +61814,7 @@ def backlog_item_already_complete(
     *,
     executed_overrides: Mapping[str, str] | None = None,
 ) -> BacklogAlreadyCompleteResult:
-    """Decide whether backlog item ``item_id6`` is already complete on disk (IPD 0owirm E-02).
+    """Decide whether backlog item ``item_id6`` is already complete on disk (IPD 53kiy-buw79 E-02).
 
     Returns a typed result:
     - COMPLETE: every IPD carrier executed, every spec carrier implemented, at least one IPD carrier.
@@ -61894,7 +61894,7 @@ def run_earned_paths(state: dict[str, Any]) -> list[str]:
 
 
 class UnclosedItem(NamedTuple):
-    """Classification of an unclosed backlog item (lr6lnm E-02)."""
+    """Classification of an unclosed backlog item (72yep-cus57 E-02)."""
 
     item_id6: str
     plan_id6: str
@@ -61945,7 +61945,7 @@ def classify_unclosed(
     state: dict[str, Any],
     run_dir: Path | str | None = None,
 ) -> list[UnclosedItem]:
-    """Every backlog item this run touched but did not close, classified by cause (lr6lnm E-02)."""
+    """Every backlog item this run touched but did not close, classified by cause (72yep-cus57 E-02)."""
     resolved_run_dir = Path(run_dir) if run_dir is not None else None
     if resolved_run_dir is None and "run_dir" in state and state["run_dir"]:
         resolved_run_dir = Path(state["run_dir"])
@@ -62276,9 +62276,9 @@ def record_unclosed_backlog_items(run_dir: Path, state: dict[str, Any]) -> None:
         )
 
 
-# --- bkclose (zhr6mc) E-05/E-06: the handler-safe shutdown report ---------------------------------
+# --- bkclose (12mer-tig48) E-05/E-06: the handler-safe shutdown report ---------------------------------
 #
-# WHY THIS IS A CALLABLE AND NOT A REGISTERED HANDLER (zhr6mc DEFERRED Q1).
+# WHY THIS IS A CALLABLE AND NOT A REGISTERED HANDLER (12mer-tig48 DEFERRED Q1).
 #
 # E-05 as authored asked this plan to install `signal.signal` handlers for SIGINT and SIGTERM in both
 # runner modules. It did not, and the reason is recorded rather than worked around: FOUR executed
@@ -62287,13 +62287,13 @@ def record_unclosed_backlog_items(run_dir: Path, state: dict[str, Any]) -> None:
 # (`tests/test_lane_allocation_idempotent.py`, a code pin removed in `80db6750c` under P16, the file
 # deleted in `19313eed`; and `tests/test_runner_stop.py`, `tests/test_runner_stop_level3.py`,
 # `tests/test_runner_stop_level4.py`, code pins deleted in `19313eed` under P16; will not return),
-# reserving that registration for `runstop` Phase 5 (`71vjbn`). While the constraint is no longer
+# reserving that registration for `runstop` Phase 5 (`13tig-nuq61`). While the constraint is no longer
 # mechanically enforced, the division of labor remains as design history: `runstop` Phase 5
-# (`71vjbn`, approved) OWNS SIGINT/SIGTERM registration in these same two files ... whichever plan
+# (`13tig-nuq61`, approved) OWNS SIGINT/SIGTERM registration in these same two files ... whichever plan
 # registered last would silently win. This plan supplies the callable those handlers invoke, and
 # installs none itself."
 #
-# The designs are also incompatible, not merely double-registered: `71vjbn` E-01/E-02 require SIGINT
+# The designs are also incompatible, not merely double-registered: `13tig-nuq61` E-01/E-02 require SIGINT
 # to ESCALATE level 1 -> 3 -> 4 through `runner_stop.request_stop_nowait` and SIGTERM to REQUEST
 # LEVEL 3, whereas E-05 here wanted both to report and let the process die of the signal. Seizing the
 # registration would have deleted measured anti-deadlock protections (a handler deadlock plus a ~50%
@@ -62301,14 +62301,14 @@ def record_unclosed_backlog_items(run_dir: Path, state: dict[str, Any]) -> None:
 #
 # So this plan supplies exactly the callable the guard describes, and reaches SIGINT through the
 # funnel that ALREADY exists (`except KeyboardInterrupt`), which needs no registration at all. When
-# `71vjbn` lands its handlers, each must call `emit_shutdown_report()` before recording its stop
+# `13tig-nuq61` lands its handlers, each must call `emit_shutdown_report()` before recording its stop
 # request; that is a one-line addition inside handlers it is already writing.
 #
 # This is a SEPARATE mechanism from the escalating child-process kill sequence (the
 # `(signal.SIGINT, _SIGINT_GRACE_SECONDS)` / `(signal.SIGTERM, _SIGTERM_GRACE_SECONDS)` loop in the
 # shared reaper). That path signals CHILDREN and works; nothing about it is changed here.
 #
-# HANDLER DISCIPLINE, honored so `71vjbn` can call this from a real handler unchanged. Handlers run at
+# HANDLER DISCIPLINE, honored so `13tig-nuq61` can call this from a real handler unchanged. Handlers run at
 # arbitrary points between bytecodes, so this routine does not acquire the run lock, does not call
 # `save_state`, and performs no blocking I/O beyond one ledger append and one print. It reads only
 # state already in memory, and it is idempotent so a repeated signal neither double-prints nor hangs.
@@ -62349,11 +62349,11 @@ def emit_shutdown_report(*, to_stderr: bool = False) -> None:
 
 
 def signal_report_callback() -> Callable[[], None]:
-    """THE callable `runstop` Phase 5 (`71vjbn`) must invoke from its SIGINT/SIGTERM handlers.
+    """THE callable `runstop` Phase 5 (`13tig-nuq61`) must invoke from its SIGINT/SIGTERM handlers.
 
     Returned rather than registered, for the ownership reason recorded above: this plan may not call
     `signal.signal` in these modules. The returned function is handler-safe (no lock, no
-    `save_state`, one ledger append plus one print) and idempotent, so `71vjbn` can call it first
+    `save_state`, one ledger append plus one print) and idempotent, so `13tig-nuq61` can call it first
     thing in each handler and then proceed to record its stop request.
 
     Prints to stderr, because a handler fires mid-run when stdout may be carrying streamed child
@@ -62371,7 +62371,7 @@ def parse_dependency_token(token: str) -> Any:
     The token grammar is the SHARED one (`parse_item_dependencies`); nothing is parsed here. The one
     accommodation is a BARE id6, which a hand-written manifest JSON may still carry (the shipped
     `tools/ipdrunner/*-driver-manifest.json` does): it is normalized to the `executed:<id6>` edge,
-    which is what the pre-8guhs0 driver's bare deps already MEANT (`dependency_status` required the
+    which is what the pre-65buj-xek44 driver's bare deps already MEANT (`dependency_status` required the
     target to be in `executed/`). Plan FILES never take this path; their statements are read by
     `_read_item_dependencies` and are already canonical typed tokens.
     """
@@ -62470,7 +62470,7 @@ def dependency_depth(id6: str, by_id: dict[str, dict[str, Any]]) -> int:
     return _depth(id6, frozenset())
 
 
-#: Type rank for queue ordering (spec 25kzda 5.4 rule 4, artdispatch 8l8dgb E-03).
+#: Type rank for queue ordering (spec 76hik-sih74 5.4 rule 4, artdispatch 45fob-suf16 E-03).
 TYPE_RANK: dict[str, int] = {
     "spec": 0,
     "backlog": 1,
@@ -62480,22 +62480,22 @@ TYPE_RANK: dict[str, int] = {
 
 
 def queue_sort_key(item: dict[str, Any], by_id: dict[str, dict[str, Any]]) -> tuple:
-    """Deterministic ordering key for READY nodes (spec 25kzda 5.4 rules 4-5).
+    """Deterministic ordering key for READY nodes (spec 76hik-sih74 5.4 rules 4-5).
 
     DECLARED EDGES WIN, and that is why `dependency_depth` stays FIRST: a depth-0 node always
     precedes a node that declares an in-queue prerequisite, whatever the request order or the Order
     numbers say. So Set/Order/request-order can never act as evidence that a dependency is satisfied
     (rule 3), which is what Set/Order silently did while `dependencies` was always `[]`.
 
-    `position` IS A PRIORITY (runorder prpipy; maintainer ruling 2026-09-01), ranked immediately
+    `position` IS A PRIORITY (runorder 88ruy-joy12; maintainer ruling 2026-09-01), ranked immediately
     after dependency depth and therefore ABOVE Set, Order, and id6. It carries the order the
     operator REQUESTED, so among equally-ready independent nodes the run executes them in the order
     they were asked for. The previous key ranked `position` LAST, which recorded the request and then
-    discarded it: measured in run `run-20260901T042331Z-118022`, `aw oc run m73aet 6lu3rq` froze
-    `position 1 m73aet` / `position 2 6lu3rq` and then dispatched `6lu3rq` first, purely because
+    discarded it: measured in run `run-20260901T042331Z-118022`, `aw oc run 38huh-fuv41 32dap-xoq69` froze
+    `position 1 38huh-fuv41` / `position 2 32dap-xoq69` and then dispatched `32dap-xoq69` first, purely because
     `"runmixed" < "runtrail"`, with nothing announcing the inversion.
 
-    HONEST LIMITS OF THIS KEY, both of which the pre-prpipy docstring got wrong:
+    HONEST LIMITS OF THIS KEY, both of which the pre-88ruy-joy12 docstring got wrong:
 
     * The sort is NO LONGER a function of artifact content alone. `position` comes from the
       INVOCATION (`expand_selectors` -> `initialize_run`), so the same plans selected in a different
@@ -62510,7 +62510,7 @@ def queue_sort_key(item: dict[str, Any], by_id: dict[str, dict[str, Any]]) -> tu
     claim a typed one (see `run_order_rationale`).
 
     Spec 5.4 rule 4 also lists a TYPE RANK (`spec`, `backlog`, `ipd`, `prompt`) ahead of Set.
-    Implemented by plan 8l8dgb (universal artifact dispatch): the queue carries typed entries
+    Implemented by plan 45fob-suf16 (universal artifact dispatch): the queue carries typed entries
     (`artifact_type: spec|backlog|ipd`), so among equally-ready independent nodes at the same
     requested position, a spec ranks ahead of a backlog item, which ranks ahead of an IPD plan,
     which ranks ahead of a prompt.
@@ -62654,7 +62654,7 @@ def run_order_rationale(
 ) -> dict[str, Any]:
     """Compare the REQUESTED order with the order the run will EXECUTE in, and say why they differ.
 
-    runorder (prpipy) E-04. Ordering used to be silent: `position` recorded the request, the sort
+    runorder (88ruy-joy12) E-04. Ordering used to be silent: `position` recorded the request, the sort
     discarded it, and the only way to discover an inversion was to diff `events.jsonl` timestamps
     against `state.json` positions after the fact. This computes the comparison once, at queue build,
     so the driver can print it and freeze it into durable run state.
@@ -62752,8 +62752,8 @@ def run_order_rationale(
         # only see a DIRECT edge between the mover and something requested before/after it, which
         # misses the commonest real case: `dependency_depth` is the FIRST element of
         # `queue_sort_key`, so a depth-1 node yields to every depth-0 node in the queue even when
-        # there is no edge between those two at all. Measured live in `aw oc run revsweep`: `6ypimw`
-        # (depth 1, via `executed:76gsmv`) and `eyh1fu` (depth 0, no edges) swapped, and BOTH were
+        # there is no edge between those two at all. Measured live in `aw oc run revsweep`: `51hac-gij23`
+        # (depth 1, via `executed:91kat-jer88`) and `63dan-juy45` (depth 0, no edges) swapped, and BOTH were
         # reported as `tiebreak: no declared dependency explains this move` while a declared
         # dependency was the entire explanation. Attributing an edge-driven move to the tiebreak is
         # the specific lie this branch exists to stop: the tiebreak label is the operator's signal
@@ -62820,7 +62820,7 @@ def announce_run_order(
 ) -> dict[str, Any]:
     """Print the execution order and append it to `events.jsonl`; return the rationale.
 
-    runorder (prpipy) E-04/E-07. ONE function so both host drivers announce identically and record
+    runorder (88ruy-joy12) E-04/E-07. ONE function so both host drivers announce identically and record
     identically; the wording comes from the shared `render_stream` formatter, never from a driver.
     The announcement is UNCONDITIONAL (the order must be auditable in the log even when nothing was
     reordered) and the durable record is what makes it readable after the terminal scrollback is gone.
@@ -62836,14 +62836,14 @@ def announce_run_order(
     # are reviewed against, so a run that rewrites one is the highest-leverage thing it can do and was
     # previously invisible unless the operator opened every plan.
     #
-    # specvis st5klo E-01: the announcement is made ONCE HERE, for the WHOLE QUEUE, BEFORE any item is
+    # specvis 93gar-yeh27 E-01: the announcement is made ONCE HERE, for the WHOLE QUEUE, BEFORE any item is
     # dispatched (maintainer requirement 2026-09-08). `spec_impacts_for_queue` reads `state["queue"]`
     # entire, and this function's sole callers are the two drivers' queue-freeze points, which run
     # before the first child session. Do NOT move this into per-item dispatch: that would turn the one
     # pre-spend warning into a line buried mid-run, which is the surface the operator scrolls past.
     try:
         _repo = Path(state["repo"])
-        # specvis st5klo E-01/E-02: `queue_with_plan_paths` is REQUIRED, not decoration. A real runner
+        # specvis 93gar-yeh27 E-01/E-02: `queue_with_plan_paths` is REQUIRED, not decoration. A real runner
         # queue entry carries its plan location under `configured_file`, while `spec_impacts_for_queue`
         # reads `path`/`plan_path`, so passing the raw queue made this announcement compute an empty
         # impact set and print nothing on EVERY real run, on BOTH hosts. See `queue_plan_path`.
@@ -62853,7 +62853,7 @@ def announce_run_order(
         for line in format_spec_impact_announcement(_impacts, pal=pal):
             print(line, file=out)
     except Exception as exc:
-        # specvis st5klo E-01: STILL advisory (a broken announcement must never stop a run from
+        # specvis 93gar-yeh27 E-01: STILL advisory (a broken announcement must never stop a run from
         # starting, which is why this catches everything and does not re-raise), but no longer SILENT.
         # The old `pass` made two very different states render identically: "this run declares no spec
         # edits" and "the spec-impact computation crashed" both printed nothing, so an operator could
@@ -62862,7 +62862,7 @@ def announce_run_order(
         # it from this single edit (`agy_runipd` imports and calls this very object).
         for line in format_spec_impact_failure(exc, pal=pal):
             print(line, file=out)
-    # runconcur-01 (`vddpml`) E-02: SURFACE A PEER DRIVER before anything is dispatched. Measured on
+    # runconcur-01 (`10yan-tas65`) E-02: SURFACE A PEER DRIVER before anything is dispatched. Measured on
     # 2026-09-22: two unattended drivers ran in one checkout for hours and NOTHING in any command's
     # output revealed the second one, so deciding what was safe to merge required reading both runs'
     # `state.json` by hand. Reported from the shared function, so both hosts get it from one edit.
@@ -62950,7 +62950,7 @@ def announce_run_order(
     return rationale
 
 
-# --- specvis (st5klo): declared-spec-edit VISIBILITY, at run start AND at run end -----------------
+# --- specvis (93gar-yeh27): declared-spec-edit VISIBILITY, at run start AND at run end -----------------
 #
 # A plan MAY amend a spec (maintainer ruling 2026-09-07), so the safeguard is not a gate but
 # VISIBILITY: whenever a run will rewrite a `.spec.md`, the operator must be told, BEFORE the run
@@ -62963,12 +62963,12 @@ def announce_run_order(
 
 
 def queue_entry_type(item: "Mapping[str, Any]") -> str:
-    """The entry's artifact type, defaulting to 'ipd' when absent (spec z7nbn1 5a)."""
+    """The entry's artifact type, defaulting to 'ipd' when absent (spec 52zoy-zeg35 5a)."""
     return str(item.get("artifact_type") or "ipd").strip().lower() or "ipd"
 
 
 def queue_artifact_path(repo: Path, item: "Mapping[str, Any]") -> Path:
-    """The artifact path for a queue entry, resolved through its own type's authority (artdispatch 8l8dgb E-02)."""
+    """The artifact path for a queue entry, resolved through its own type's authority (artdispatch 45fob-suf16 E-02)."""
     atype = queue_entry_type(item)
     id6 = str(item.get("id6") or "").strip()
     if atype == "ipd":
@@ -62988,7 +62988,7 @@ def queue_artifact_path(repo: Path, item: "Mapping[str, Any]") -> Path:
 
 
 def queue_plan_path_for(repo: Path, item: "Mapping[str, Any]") -> Path:
-    """The plan path for an IPD queue entry, raising DriverError if not an IPD entry (artdispatch 8l8dgb E-02)."""
+    """The plan path for an IPD queue entry, raising DriverError if not an IPD entry (artdispatch 45fob-suf16 E-02)."""
     atype = queue_entry_type(item)
     id6 = str(item.get("id6") or "").strip()
     if atype != "ipd":
@@ -63265,7 +63265,7 @@ def report_run_spec_edits(
 ) -> list[str]:
     """Print the END-OF-RUN declared-spec-edit report; return the lines printed (E-03).
 
-    THE PRIMARY DELIVERABLE of specvis st5klo. Before this, the ONLY spec-impact surface in the package
+    THE PRIMARY DELIVERABLE of specvis 93gar-yeh27. Before this, the ONLY spec-impact surface in the package
     was pre-dispatch, so on a long run the operator's one chance to notice a rewritten contract was the
     top of a scrollback the run had since buried. This re-states it where the run summary is read.
 
@@ -63346,7 +63346,7 @@ def report_driver_committed_reviews(
     return lines
 
 
-# --- user config containment (9y27t2) ------------------------------------------------------------
+# --- user config containment (33doc-muj44) ------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -63664,7 +63664,7 @@ def report_discarded_user_config(
     return lines
 
 
-# --- agent AW_HOME containment (1vwjdl) ------------------------------------------------------------
+# --- agent AW_HOME containment (45nin-ziw24) ------------------------------------------------------------
 
 
 AW_HOME_ENV = "AW_HOME"
@@ -64149,7 +64149,7 @@ def _gch_lockfree(args):
     return lockfree_git_argv(args)
 
 
-# ---- AD-HOC PROMPT & SHARED SESSION CONTINUATION (adhocprompt, `z4kwzd`) ------------------------
+# ---- AD-HOC PROMPT & SHARED SESSION CONTINUATION (adhocprompt, `61qef-zed35`) ------------------------
 
 _ADHOC_PROMPT_META_HEADER_RE = re.compile(
     r"\A<!--\s*aw-(?:managed-)?prompt:.*?-->[ \t]*(?:\r?\n)*",
@@ -64413,7 +64413,7 @@ def continue_session_turn(
 ) -> tuple[int, str | None, Path, list[str]]:
     """Run one host-neutral prompt or session-continuation turn and record durable run state.
 
-    Shared by `aw oc|agy prompt` and backlog `9ici96` (mid-run prompt injection).
+    Shared by `aw oc|agy prompt` and backlog `94kip-duf99` (mid-run prompt injection).
     When ``record_attempt`` is True, an in-flight attempt record is appended to
     ``item["attempts"]`` before invoking ``spawn_turn_fn`` so host launchers reading
     ``item["attempts"][-1]`` see the active attempt, then finalized afterward.

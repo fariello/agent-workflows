@@ -1,6 +1,6 @@
 """Step-6 field census, round-trip verifier, and leak scan for migration m0001.
 
-Implements spec 4sd62s Sections 5.2 step 6, 5.2a items 1/3/5, AC-10, AC-16, and AC-20:
+Implements spec 45xew-rij49 Sections 5.2 step 6, 5.2a items 1/3/5, AC-10, AC-16, and AC-20:
 - Repository-agnostic field census across bullet metadata, research YAML, leading
   ``aw-prompt`` comments, review metadata, and D177 filename facets.
 - Direct ``artifact_meta.replay`` round-trip verification (avoiding legacy-loader
@@ -207,7 +207,7 @@ def build_field_census(
     deliberate_description_absences: Optional[Mapping[str, str]] = None,
     layout_stage_summary: Optional[Mapping[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """Build the step-6 repository-agnostic field census (4sd62s AC-20, 5.2 step 6, 5.2a).
+    """Build the step-6 repository-agnostic field census (45xew-rij49 AC-20, 5.2 step 6, 5.2a).
 
     Zero repository-specific ``id6`` or count constants are used; every metric is
     computed from ``records_root`` (or ``pre_conversion_records_root`` /
@@ -697,7 +697,7 @@ def verify_round_trip(
     sidecar_events: Optional[Mapping[str, Sequence[Dict[str, Any]]]] = None,
     unmapped_plan_duplicates: Optional[Sequence[Any]] = None,
 ) -> Dict[str, Any]:
-    """Run the step-6 round-trip verifier and leak scan (4sd62s AC-10, 5.2 step 6, AC-16).
+    """Run the step-6 round-trip verifier and leak scan (45xew-rij49 AC-10, 5.2 step 6, AC-16).
 
     Replays every generated ``meta/<id6>.jsonl`` log directly via
     ``artifact_meta.replay(id6, art_type, lines, records_root=converted_records_root)``,

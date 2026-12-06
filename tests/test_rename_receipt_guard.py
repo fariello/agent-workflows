@@ -1,4 +1,4 @@
-"""Outcome tests: rename/group citation rewrites skip in-flight plans (IPD 69pxm5).
+"""Outcome tests: rename/group citation rewrites skip in-flight plans (IPD 18nit-muh29).
 
 A citing plan holding a begin receipt has its Scope-Paths and E/V action blocks frozen, so a
 rename/regroup must not rewrite citations inside it. Every test drives the real CLI (`cli.main`)

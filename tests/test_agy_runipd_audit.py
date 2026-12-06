@@ -1,4 +1,4 @@
-"""Behavioral tests for `aw agy run audit` and shared audit-runner parity (mgp655).
+"""Behavioral tests for `aw agy run audit` and shared audit-runner parity (52hoh-kes43).
 
 Covers:
 1. End-to-end Antigravity audit persistence (`state.json`, verdict JSON, exit 0, plan byte-identity).

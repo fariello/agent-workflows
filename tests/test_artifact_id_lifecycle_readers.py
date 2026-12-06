@@ -1,6 +1,6 @@
 """Behavioral core tests for dual-format artifact ID support across spec, backlog, authoring, lifecycle, and plan-index readers.
 
-Covers spec ``2aqq1c`` R1, R4.3, R5.1-R5.3, AC-1, and AC-2 across:
+Covers spec ``76yeh-wib20`` R1, R4.3, R5.1-R5.3, AC-1, and AC-2 across:
 - ``agent_workflows.specs`` (``companion_log_path``, ``read_spec_state``, ``run_migrate``, ``run_note``, ``_existing_spec_ids``),
 - ``agent_workflows.backlog`` (``companion_log_path``, ``read_item_state``, ``_validate_backlog_fields``, ``run_check``),
 - ``agent_workflows.ipd_authoring`` (``_declared_plan_id``, ``insert_id_line``),
@@ -36,7 +36,7 @@ pytestmark = pytest.mark.core
 ID10_PRIMARY = "43bim-tox82"
 ID10_ALT = "10pev-diw99"
 ID6_LEGACY = "99mu2h"
-ID6_ALT = "a7amz0"
+ID6_ALT = "64hiw-mat56"
 
 MALFORMED_AC1_IDS = (
     "03bim-tox82",  # leading zero (M must be 1-9)

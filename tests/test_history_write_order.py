@@ -1,4 +1,4 @@
-"""Outcome tests for history sidecar write ordering (IPD ulepef E-06).
+"""Outcome tests for history sidecar write ordering (IPD 27hun-kez24 E-06).
 
 Ensures that the advisory history sidecar event is recorded only AFTER the durable
 write succeeds, so a failed durable write leaves no phantom event in the sidecar log.
@@ -176,7 +176,7 @@ class HistoryWriteOrderTests(unittest.TestCase):
         self.assertTrue(dest_item.exists())
         self.assertFalse(item.exists())
 
-        # Retired global sidecar is not created (spec 4sd62s 5.2 step 2, AC-31);
+        # Retired global sidecar is not created (spec 45xew-rij49 5.2 step 2, AC-31);
         # the durable event is appended to meta/bk0001.jsonl.
         self.assertFalse(self.sidecar.exists())
         events = self._events_for("bk0001")

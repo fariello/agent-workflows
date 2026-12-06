@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for merge-time spec line-anchor citation gate (IPD mnwkqu, Set cihealth).
+"""Tests for merge-time spec line-anchor citation gate (IPD 45waf-bat75, Set cihealth).
 
 Validates E-01 through E-05 and V-01 through V-05:
 - (a) the lane edits the spec so an existing pointer goes stale: held, correction turn issued with the pointer named;

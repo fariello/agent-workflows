@@ -1,4 +1,4 @@
-"""Tests for the telemetry configuration model (IPD lhccjf, Set runanalytics, E-07).
+"""Tests for the telemetry configuration model (IPD 17far-cah71, Set runanalytics, E-07).
 
 WHAT THIS SUITE IS ACTUALLY PROVING, since "reads a JSON key" would not be worth a file. Three
 things, each of which was a measured trap rather than a hypothetical.
@@ -22,7 +22,7 @@ and that the clamp function is what does it.
 
 Stdlib unittest only. No network, no subprocess, no sleep, no real device.
 
-Restored for backlog q86fxm from findings b1mx2w and source revision 19313eed^; source-reading tests were deliberately not restored per repository conventions.
+Restored for backlog 22xem-raq70 from findings 73zom-mat56 and source revision 19313eed^; source-reading tests were deliberately not restored per repository conventions.
 """
 
 from __future__ import annotations

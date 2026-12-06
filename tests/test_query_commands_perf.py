@@ -1,4 +1,4 @@
-"""Behavioral, file-open, parity, and < 50 ms timing tests for DB-first query commands (IPD iukwg4).
+"""Behavioral, file-open, parity, and < 50 ms timing tests for DB-first query commands (IPD 61suh-hid15).
 
 Verifies:
 - ``plans.scan`` and ``cli._run_plans`` (``aw ipd board``): DB-first SQLite queries with

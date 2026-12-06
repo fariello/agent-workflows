@@ -1,4 +1,4 @@
-"""Unit tests for commit_isolated directory argument handling (IPD o39zn9).
+"""Unit tests for commit_isolated directory argument handling (IPD 95mir-zuj26).
 
 Covers E-03 and E-05: commit_isolated returns a typed ISO_ERROR result instead of raising
 IsADirectoryError when passed a directory path (both live and deleted directories),

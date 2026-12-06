@@ -396,7 +396,7 @@ class SetTests(unittest.TestCase):
             self.assertEqual(p.read_text(encoding="utf-8"), before)
 
     def test_set_same_status_deduplicates_identical_history_record(self):
-        """Regression test for 4vh5nb / E-04: identical same-status re-assertion appends no duplicate round."""
+        """Regression test for 82dif-jos94 / E-04: identical same-status re-assertion appends no duplicate round."""
         with tempfile.TemporaryDirectory() as d:
             p = self._mk(d, "draft")
             args = _args(
@@ -635,7 +635,7 @@ class NoteTests(unittest.TestCase):
             self.assertEqual(len(notes), 1)
 
     def test_note_deduplicates_identical_call(self):
-        """Regression test for 4vh5nb / E-04: running identical note twice does not append a duplicate."""
+        """Regression test for 82dif-jos94 / E-04: running identical note twice does not append a duplicate."""
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             p = self._mk_note_spec(root)

@@ -863,7 +863,7 @@ def scan_staged_counted(
 ) -> tuple[list[Finding], int]:
     """Scan STAGED blob content (``git show :<path>``) for the pre-commit hook (pubrun idea).
 
-    Returns (findings, count): count is staged blobs actually scanned (rolswj/akhwp7).
+    Returns (findings, count): count is staged blobs actually scanned (70poz-fay53/80cuy-qiv10).
     """
     ruleset = build_ruleset(repo_root, include_warn=include_warn)
     findings: list[Finding] = []
@@ -895,7 +895,7 @@ def scan_history_counted(
 ) -> tuple[list[Finding], int]:
     """Scan added lines across git history via `git log -p -U0`. Bounded by max_commits.
 
-    Returns (findings, count): count is ``commit `` header lines seen (rolswj/akhwp7).
+    Returns (findings, count): count is ``commit `` header lines seen (70poz-fay53/80cuy-qiv10).
     """
     ruleset = build_ruleset(repo_root, include_warn=include_warn)
     cmd = ["git", "-C", str(repo_root), "log", "-p", "-U0", "--no-color"]
@@ -946,7 +946,7 @@ def scan_wheel_counted(
 ) -> tuple[list[Finding], int]:
     """Scan the entries of a built wheel/zip for leak tokens.
 
-    Returns (findings, count): count is wheel entries actually read (rolswj/akhwp7).
+    Returns (findings, count): count is wheel entries actually read (70poz-fay53/80cuy-qiv10).
     """
     ruleset = build_ruleset(repo_root, include_warn=include_warn)
     findings: list[Finding] = []
@@ -1105,7 +1105,7 @@ def run_counted(
     """Run the requested scan; return (fail_findings, warn_findings, examined, unit).
 
     ``examined`` is how many units the selected mode scanned and ``unit`` names them
-    (``files``, ``staged files``, ``commits`` or ``wheel entries``), rolswj/akhwp7.
+    (``files``, ``staged files``, ``commits`` or ``wheel entries``), 70poz-fay53/80cuy-qiv10.
     """
     if wheel is not None:
         findings, examined = scan_wheel_counted(
@@ -1224,7 +1224,7 @@ def main(
         select_output,
     )
 
-    # Threaded OutputContext (IPD wyy09f) avoids dropping machine flags (--json, --fields)
+    # Threaded OutputContext (IPD 34yib-tej76) avoids dropping machine flags (--json, --fields)
     # between CLI dispatch and the engine. If context was not provided (e.g. direct argv
     # invocation), resolve it from parsed args as before.
     ctx = context or select_output(args)
@@ -1246,7 +1246,7 @@ def main(
 
     if args.fix:
         if ctx.is_agent or ctx.is_json:
-            # Backlog k84fqu: a machine caller must never be prompted because input() writes
+            # Backlog 19vuq-guh71: a machine caller must never be prompted because input() writes
             # its prompt to stdout, which would corrupt the machine JSON/JSONL stream.
             if not args.assume_yes and not args.dry_run:
                 target_arg = shlex.quote(args.dir if args.dir is not None else ".")
@@ -1364,7 +1364,7 @@ def main(
         except (OSError, zipfile.BadZipFile) as exc:
             return _emit_error(ctx, str(exc))
 
-    # rolswj/akhwp7: ONE count expression read by the human AND machine branches.
+    # 70poz-fay53/80cuy-qiv10: ONE count expression read by the human AND machine branches.
     exit_code = 1 if fails else 0
     status = "clean" if not fails else "findings"
     if muted:

@@ -1,6 +1,6 @@
 """Self-tests for Host Capability Evidence Registry and Isolated Probes.
 
-awoptimize Order 10 (4fttzq) E-01..E-04:
+awoptimize Order 10 (76nub-zeg59) E-01..E-04:
 - E-01: Capability-evidence registry with unverified default, expiry, and static matrix migration.
 - E-02: Isolated probe harness with version detection, real-HOME refusal, redaction, nonce verification,
         and machine-validated durable reports.

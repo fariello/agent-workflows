@@ -1,4 +1,4 @@
-"""Tests for Priority and Work-Kind enforcement at the ready-to-execute gate (planprio lkexaw).
+"""Tests for Priority and Work-Kind enforcement at the ready-to-execute gate (planprio 17mox-xoc89).
 
 Covers:
 1. Ready-to-execute gate refusal (missing Priority / Work-Kind at pre-execution or on approved status).
@@ -250,7 +250,7 @@ class TerminalExemptionTests(unittest.TestCase):
 
 class ScaffoldEmissionTests(unittest.TestCase):
     # Note: Pre-cutover test_scaffold_emits_unresolved_sentinels_after_status
-    # (rdg0qv F-29 rows 2-3) was retired under conversion rule 4 per spec 4sd62s
+    # (24soc-jax42 F-29 rows 2-3) was retired under conversion rule 4 per spec 45xew-rij49
     # Sections 4.1-4.3: build_skeleton emits a body-only markdown skeleton without
     # inline `- Status:`, `- Work-Kind:`, or `- Priority:` metadata bullets.
 
@@ -361,8 +361,8 @@ class SetterPositionStabilityTests(unittest.TestCase):
     def test_setter_leaves_fields_adjacent_after_status(self) -> None:
         """aw ipd set --priority high --work-kind bug updates log metadata while keeping the two-key mirror clean.
 
-        Pre-cutover inline bullet-position pins (rdg0qv F-29 rows 4-5) were retired under
-        conversion rule 4 per spec 4sd62s Sections 4.1-4.3: priority and work_kind live in
+        Pre-cutover inline bullet-position pins (24soc-jax42 F-29 rows 4-5) were retired under
+        conversion rule 4 per spec 45xew-rij49 Sections 4.1-4.3: priority and work_kind live in
         .aw/records/meta/<id6>.jsonl and never appear as inline bullets in the markdown file.
         """
         with tempfile.TemporaryDirectory() as tmp:

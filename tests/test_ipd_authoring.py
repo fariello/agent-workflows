@@ -47,7 +47,7 @@ def _ns(**kw) -> argparse.Namespace:
         apply=False,
         overwrite=False,
         legacy_name=True,
-        # planprio lkexaw: scaffold refuses without decided values (or --from-backlog).
+        # planprio 17mox-xoc89: scaffold refuses without decided values (or --from-backlog).
         priority="medium",
         work_kind="chore",
         from_backlog=None,
@@ -111,7 +111,7 @@ class ScaffoldTests(unittest.TestCase):
         )
 
     def test_scaffold_emits_scope_paths_stub(self):
-        # Order oorry1: scaffold records a Scope-Paths metadata stub in the companion log, and
+        # Order 74set-jog30: scaffold records a Scope-Paths metadata stub in the companion log, and
         # the scaffolded plan still lints clean at the author phase.
         target = self.plans / "20260824-x-01-abc123-t.ipd.md"
         rc, out = _run(
@@ -656,7 +656,7 @@ class AtomicWriteTests(unittest.TestCase):
 class AtomicWriteDelegatesToCoreTests(unittest.TestCase):
     """`_atomic_write` must DELEGATE, not duplicate, so plans inherit the shared normalization.
 
-    WHY THIS IS NOT A STYLE POINT (IPD `lqly9m` E-10). This module used to keep a byte-for-byte COPY of
+    WHY THIS IS NOT A STYLE POINT (IPD `55qih-yed22` E-10). This module used to keep a byte-for-byte COPY of
     `artifact_core.atomic_write`, and `aw ipd scaffold`/`aw ipd sync` write plans through it. So
     normalizing only the core helper would have left PLANS -- the highest-volume artifact an agent
     writes, and the one the mutating pre-commit hooks reject most often -- entirely un-normalized.
@@ -719,7 +719,7 @@ class AtomicWriteDelegatesToCoreTests(unittest.TestCase):
 
 
 class ScaffoldDurableCarrierGateTests(unittest.TestCase):
-    """Scaffolded plans pass the durable-carrier gate without being stubs (plan vtkfq8 E-02)."""
+    """Scaffolded plans pass the durable-carrier gate without being stubs (plan 55nuj-zit85 E-02)."""
 
     def test_scaffold_passes_carrier_gate_and_remains_stub_and_flags_on_real_question(
         self,
@@ -769,7 +769,7 @@ class ScaffoldDurableCarrierGateTests(unittest.TestCase):
 
 
 class ScaffoldVocabularyIntroTests(unittest.TestCase):
-    """Scaffolded plans must state both closed vocabularies in their section intros (plan uh9jsk)."""
+    """Scaffolded plans must state both closed vocabularies in their section intros (plan 42def-ger72)."""
 
     def test_scaffold_intros_state_closed_vocabularies_and_no_unaccepted_values(self):
         expected_exec = set(S.EXEC_STATES)
@@ -867,7 +867,7 @@ class ScaffoldVocabularyIntroTests(unittest.TestCase):
 
 
 class ConformingOrchestratorScaffoldTests(unittest.TestCase):
-    """Plan zojfn6: scaffolded orchestrator conforms to the typed row grammar and gates begin."""
+    """Plan 21naj-qug99: scaffolded orchestrator conforms to the typed row grammar and gates begin."""
 
     def test_scaffolded_orchestrator_conforms_to_row_grammar(self):
         with tempfile.TemporaryDirectory() as td:

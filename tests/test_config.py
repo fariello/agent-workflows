@@ -943,7 +943,7 @@ class InstallPolicyDefaultsConfigTests(unittest.TestCase):
 
 
 class ConfigGetBehaviorAndDescriptionTests(unittest.TestCase):
-    """Behavioral and description regression guard for config get (plan w89bo8)."""
+    """Behavioral and description regression guard for config get (plan 87gib-maj15)."""
 
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -1293,7 +1293,7 @@ class SetidAuthoringGuardTests(unittest.TestCase):
 
 
 class PolicyFixItCapsTests(unittest.TestCase):
-    """Test policy_fix_it_caps configuration reader (IPD c0oysi / Set 38hwvk)."""
+    """Test policy_fix_it_caps configuration reader (IPD 99sak-diy81 / Set 99het-sut27)."""
 
     def test_default_when_no_project_json_or_none_repo(self) -> None:
         with tempfile.TemporaryDirectory() as d:

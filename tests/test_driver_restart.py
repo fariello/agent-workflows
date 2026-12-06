@@ -1,6 +1,6 @@
-"""Tests for driver restart on new code between items (runfresh Order 03, `re15ol`).
+"""Tests for driver restart on new code between items (runfresh Order 03, `18vut-tiq97`).
 
-Validates spec 25kzda 5.3b points 2 to 5 and 7:
+Validates spec 76hik-sih74 5.3b points 2 to 5 and 7:
 - Pure restart decision logic across all four outcomes (none, unavailable, limit-reached, restart)
 - Resume argv construction with frozen display mode propagation
 - Lock release before replacement and module-level held lock registry

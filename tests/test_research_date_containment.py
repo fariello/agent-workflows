@@ -1,4 +1,4 @@
-"""Tests for research --date containment, validation, and non-regressions (IPD iumgvk).
+"""Tests for research --date containment, validation, and non-regressions (IPD 92bag-joj93).
 
 Covers:
 - E-01 / V-01: --date format and calendar validation (_refuse_unsafe_date).
@@ -33,7 +33,7 @@ from tests.record_builder import RecordBuilder, assert_field
 class _ResearchContainmentTestCase(unittest.TestCase):
     """Base fixture for research date containment tests with bounded nesting depth.
 
-    SAFETY REQUIREMENT (IPD iumgvk E-04, PR-001):
+    SAFETY REQUIREMENT (IPD 92bag-joj93 E-04, PR-001):
     The fixture is nested several directories deep inside self.tmp_base:
         <tmp_base>/a/b/c/repo
     whose records directory is:

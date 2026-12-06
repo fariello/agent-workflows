@@ -2,7 +2,7 @@
 
 Tests observable behavior and outcomes: verifies that the pytest_xdist_auto_num_workers
 hook caps -n auto at half of available CPUs (minimum 1, maximum 6), honors explicit environment
-overrides, and stays optional under -p no:xdist (backlog 6ljil4).
+overrides, and stays optional under -p no:xdist (backlog 97jex-gon73).
 """
 
 from __future__ import annotations

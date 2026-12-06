@@ -1,6 +1,6 @@
 """Behavioral regression tests for narrowed suppress blocks in runner_shared.execute_item_core.
 
-IPD 8o709f (backlog cv5n6t).
+IPD 13ges-mim75 (backlog 26vop-cuw27).
 Pins that:
 1. build_lane_outcome signature drift (e.g. missing keyword-only run_checked) propagates TypeError
    out of both the integration refusal arm (E-01) and the gate question arm (E-07).
@@ -131,7 +131,7 @@ def _write_lane_outcome(
 
 
 def test_refusal_arm_propagates_type_error(tmp_path: Path) -> None:
-    """cv5n6t regression: TypeError in build_lane_outcome must propagate out of the refusal arm (E-01)."""
+    """26vop-cuw27 regression: TypeError in build_lane_outcome must propagate out of the refusal arm (E-01)."""
     _repo, run_dir, state, item = _setup_fixture_repo(tmp_path)
 
     def bad_build_lane_outcome(*args: Any, **kwargs: Any) -> Any:

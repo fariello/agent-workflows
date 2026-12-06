@@ -1,4 +1,4 @@
-"""Tests for record-to-repository reverse-mapping under companion records roots (IPD diya77, backlog miq4mi).
+"""Tests for record-to-repository reverse-mapping under companion records roots (IPD 99cek-dun35, backlog 48wiz-tob83).
 
 Validates that:
 1. project_context.record_owner_root maps a record file under a companion records root
@@ -427,7 +427,7 @@ def test_companion_candidate_rejected_without_records_match(
 def test_in_tree_and_home_records_unchanged(
     c3_repository_backed, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
-    """6. In-tree plan returns None; ki6t17 AW_HOME record returns target."""
+    """6. In-tree plan returns None; 35mab-bop49 AW_HOME record returns target."""
     t_c3, plan_c3, home_c3, aw_home_c3 = c3_repository_backed
 
     # In-tree plan: resolver returns None (walkers keep climb)
@@ -439,7 +439,7 @@ def test_in_tree_and_home_records_unchanged(
     monkeypatch.chdir(else_dir)
     assert project_context.record_owner_root(plan_c3) is None
 
-    # Clean-target AW_HOME record: ki6t17 returns target root
+    # Clean-target AW_HOME record: 35mab-bop49 returns target root
     home_ct = tmp_path / "home_ct"
     home_ct.mkdir()
     aw_home_ct = home_ct / ".aw"
@@ -612,7 +612,7 @@ def test_ipd_lint_resolves_companion_sibling_dependency(
 
 def test_specs_note_history_lands_in_companion_records_root(tmp_path: Path):
     """9. C1, subprocess from target: specs note lands in <companion>/records/meta/<id6>.jsonl,
-    both before and after git init of the companion (spec 4sd62s C6 / 5.2).
+    both before and after git init of the companion (spec 45xew-rij49 C6 / 5.2).
     """
     # Part A: Before git init of companion
     home_a = tmp_path / "home_9a"

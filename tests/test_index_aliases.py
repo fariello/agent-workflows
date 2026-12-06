@@ -1,6 +1,6 @@
-"""Behavioral tests for the typed `aw index` spellings as aliases of `aw index rebuild` (IPD `tqknnc`).
+"""Behavioral tests for the typed `aw index` spellings as aliases of `aw index rebuild` (IPD `37koj-qic33`).
 
-Spec `4sd62s` 4.5 keeps `aw index plans|research|prompts` (and `aw index all`, and the legacy
+Spec `45xew-rij49` 4.5 keeps `aw index plans|research|prompts` (and `aw index all`, and the legacy
 `aw research index`) only as informational aliases of `aw index rebuild`. Each case builds a temp
 git repository with `tests/record_builder.py`, drives `cli.main`, and asserts on exit codes, parsed
 `aw.agent/v1` records, stderr, and filesystem state. No test reads production source
@@ -317,10 +317,10 @@ def _find_item(repo: Path, argv: List[str]) -> dict:
 def test_producers_write_no_index_files_and_find_sees_each_change(
     tmp_path: Path,
 ) -> None:
-    """Spec `4sd62s` 4.5 / AC-26: every record producer leaves no `INDEX.*`, and `aw find` sees its change.
+    """Spec `45xew-rij49` 4.5 / AC-26: every record producer leaves no `INDEX.*`, and `aw find` sees its change.
 
     Drives finalize, rename, group, research set-outcome / set-priority / mv and adopt through
-    `cli.main` on one `record_builder` repository (plans `lywgzs`, `mv0j4k`, `9eqgcl`).
+    `cli.main` on one `record_builder` repository (plans `85bek-qan38`, `59qot-zuh18`, `69qes-suh15`).
     """
     from tests import support
 
@@ -431,7 +431,7 @@ def test_producers_write_no_index_files_and_find_sees_each_change(
 
 
 def test_index_accepts_and_ignores_selector_flags_with_notice(tmp_path: Path) -> None:
-    """Covers mnlaoa E-03 / V-03 for aw index: selector flags parse uniformly and print ignored notice."""
+    """Covers 13nor-yaz62 E-03 / V-03 for aw index: selector flags parse uniformly and print ignored notice."""
     repo = _repo(tmp_path)
     rc, out, err = _run(repo, ["index", "plans", "-s", "draft"])
     assert rc == 0, out + err

@@ -1,4 +1,4 @@
-"""Agent-side comms acknowledgement writing and per-message status aggregation (IPD ozcfjr).
+"""Agent-side comms acknowledgement writing and per-message status aggregation (IPD 51tuh-fin96).
 
 This module provides stdlib-only utilities for:
 1. Target-agent acknowledgement writing (comms.AGENT_ACK_STATES only) to untracked/acks/.

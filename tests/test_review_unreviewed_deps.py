@@ -1,5 +1,5 @@
 """`--review-unreviewed-deps`: a review may start against a `to-review` prerequisite, and is
-flagged for re-review when that prerequisite's steps later change (spec 25kzda 2.9, 2026-11-13).
+flagged for re-review when that prerequisite's steps later change (spec 76hik-sih74 2.9, 2026-11-13).
 
 Every test drives real code (the dependency predicate, the cascade, the basis recorder, the
 partition CLI) over plan files on disk and asserts on what it returns or prints.

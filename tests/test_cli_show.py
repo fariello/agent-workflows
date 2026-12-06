@@ -283,7 +283,7 @@ class CliShowCommandTests(unittest.TestCase):
         self.assertNotIn(1, observed_exits)
 
     def test_history_flag_prints_one_row_per_history_line(self) -> None:
-        """metastore `1ajqaa` E-03: `--history` renders the record's metadata history."""
+        """metastore `90pak-fox29` E-03: `--history` renders the record's metadata history."""
         self.p1_path.unlink()
         (self.repo_root / ".aw" / "records" / "meta" / "p99001.jsonl").unlink()
         RecordBuilder(self.repo_root).plan(
@@ -317,7 +317,7 @@ class CliShowCommandTests(unittest.TestCase):
         self.assertEqual(agent_schema.validate_agent_record(rec), [])
 
     def test_format_json_prints_replayed_state(self) -> None:
-        """metastore `1ajqaa` E-03: `--format json` prints parseable state; it conflicts with --agent."""
+        """metastore `90pak-fox29` E-03: `--format json` prints parseable state; it conflicts with --agent."""
         rc, out, _ = self._invoke(["p99001", "--format", "json"])
         self.assertEqual(rc, 0)
         rec = json.loads(out)["data"]["records"][0]
@@ -336,7 +336,7 @@ class CliShowCommandTests(unittest.TestCase):
 
 @pytest.mark.core
 class ShowNormalizedSelectorsTests(unittest.TestCase):
-    """Covers mnlaoa E-03 / V-03 for aw show: -s, --sid, and filtered-to-empty != no-artifact refusal."""
+    """Covers 13nor-yaz62 E-03 / V-03 for aw show: -s, --sid, and filtered-to-empty != no-artifact refusal."""
 
     def setUp(self) -> None:
         self.tmp = tempfile.mkdtemp(prefix="aw_show_sel_")

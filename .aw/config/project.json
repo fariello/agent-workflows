@@ -40,5 +40,8 @@
   "ci_red_exempt_sets": [
     "cihealth"
   ],
-  "metadata_schema": 2
+  "metadata_schema": 2,
+  "artifact_ids": {
+    "issuance_mode": "id10"
+  }
 }

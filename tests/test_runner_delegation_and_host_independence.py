@@ -27,7 +27,7 @@ drivers (`oc_runipd` and `agy_runipd`) and `runner_shared`:
    Such structural code pins are strictly forbidden by GUIDING_PRINCIPLES P16 (which forbids
    reading production source with `inspect`, `ast`, regex, or substring search), and three
    separate maintainer rulings (carried verbatim in the workflow histories of backlog items
-   `pn7rw3`, `s4jctz`, and `aced01`) establish that deleted code-pinning guards will not be
+   `52bas-rim88`, `51fif-tog19`, and `93kiv-tid11`) establish that deleted code-pinning guards will not be
    restored.
    These tests therefore guard both properties strictly by observable behavioral outcome:
    exercising callables with recording fakes to observe call timing, return value forwarding,
@@ -38,13 +38,13 @@ drivers (`oc_runipd` and `agy_runipd`) and `runner_shared`:
    - A behavioral guard CANNOT see a wrapper that grew an extra harmless statement while
      continuing to delegate correctly; it DOES catch every shape in which delegation stops
      being delegation (late resolution failure, swallowed return, peer misinjection), which
-     is the defect mode that shipped defect 2kspdy (re-homing with hardcoded host label).
-     The replacement is an honest trade, not strictly stronger (plan 1o7i7g F-07).
+     is the defect mode that shipped defect 16cuf-guh95 (re-homing with hardcoded host label).
+     The replacement is an honest trade, not strictly stronger (plan 24hez-kag40 F-07).
    - It does NOT restore the 56-name import classification table or AST walkers from
      `tests/test_runner_layering.py`; the oc-to-agy import set is already empty, so the table
      is moot.
    - The remaining residual behavioral coverage from deleted `test_runner_backlog_close.py`
-     (tracked under backlog item yf1p8y) is restored in
+     (tracked under backlog item 40cor-cor54) is restored in
      `tests/test_runner_backlog_close_behavior.py`.
    - For host-independence, driving `run_checked` proves that the executed path is free of
      lazy peer imports, but does not prove every conceivable uncalled lazy path is clean.

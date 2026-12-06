@@ -1,4 +1,4 @@
-"""Tests for worktree isolation configurable per action type (IPD bzlxn0)."""
+"""Tests for worktree isolation configurable per action type (IPD 64bid-zeq91)."""
 
 from __future__ import annotations
 

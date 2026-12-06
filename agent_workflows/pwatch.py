@@ -1114,7 +1114,7 @@ def main(argv: list[str] | None = None) -> int:
     is_interactive = not args.once and sys.stdout.isatty()
 
     # The `--no-color` FLAG sits ABOVE the shared capability decision, which is the whole shape of
-    # this expression (IPD `z8ddk0` E-04). `term.should_color` reads no argparse state and cannot,
+    # this expression (IPD `54xir-miz64` E-04). `term.should_color` reads no argparse state and cannot,
     # so replacing the whole expression with a bare call would SILENTLY DELETE the flag; measured on
     # a real pty 2026-09-19, that naive replacement returns True with `--no-color` passed. The two
     # shipped tests that pass `--no-color` run through a PIPE, where `isatty()` is already False, so

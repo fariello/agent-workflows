@@ -1,4 +1,4 @@
-"""Tests for workflow-artifacts pruning (muza7y).
+"""Tests for workflow-artifacts pruning (85zin-zap43).
 
 Verifies the pure planner, reader-safety rules, confinement checks,
 CLI routing, preview/apply parity, exit contract, and documentation.

@@ -374,7 +374,7 @@ class FixTests(unittest.TestCase):
     def test_rewriters_agreement_across_home_classes(self):
         """Assert leak_sanitizer._rewrite_line and agent_schema.redact_home_paths agree on non-placeholder separator-followed home paths.
 
-        A fourth unenumerated class is caught by no row here, matching the bound in 9yd6tx E-02.
+        A fourth unenumerated class is caught by no row here, matching the bound in 36yap-kag43 E-02.
         """
         real_redact = agent_schema.redact_home_paths
         u = "agreeduser"
@@ -1548,7 +1548,7 @@ class ConfigReconciliationTests(unittest.TestCase):
 
 
 class CleanDeltaAllowlistTests(unittest.TestCase):
-    """Behavioral tests for 7gverp E-04: resolve_allowlist_path routes clean-delta repos to AW_HOME."""
+    """Behavioral tests for 79yok-goh99 E-04: resolve_allowlist_path routes clean-delta repos to AW_HOME."""
 
     def test_clean_delta_allowlist_routes_to_aw_home_with_zero_target_footprint(self):
         from unittest import mock

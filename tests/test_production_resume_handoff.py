@@ -1,4 +1,4 @@
-"""Tests for resuming unfinished handoffs in production actions (IPD 24qw39, Set gradcover).
+"""Tests for resuming unfinished handoffs in production actions (IPD 27kob-kox26, Set gradcover).
 
 Validates E-01, E-02, E-03, E-04, E-05:
 - Direct unit tests for count verifiers (spec_plan_count and backlog_graduate_count):
@@ -94,7 +94,7 @@ def _write_child_plan(
     p_dir.mkdir(parents=True, exist_ok=True)
     file_path = p_dir / f"20261004-{setid}-{order:02d}-{id6}-test-child.ipd.md"
 
-    # rdyreq (`fhinri`, IPD-M113): reviewed/ready-to-execute requires `- Readiness:`, attested by a
+    # rdyreq (`75zux-dap64`, IPD-M113): reviewed/ready-to-execute requires `- Readiness:`, attested by a
     # /plan-review verdict in the history (IPD-M107).
     gated = status in ("reviewed", "approved", "auto-approved")
     approval = "test" if status == "approved" else None

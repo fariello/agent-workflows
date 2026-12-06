@@ -1,6 +1,6 @@
 """Behavioral tests proving runner revalidation seams report all-green over-budget trees as green.
 
-Backlog m8d13e / IPD t54fet (Task groups 1 & 2):
+Backlog 45poh-nuk16 / IPD 59guq-vov39 (Task groups 1 & 2):
 Proves the three runner seams that produce integration decisions:
 1. runner_shared.run_suite_check (the integration gate check)
 2. runner_shared.start_suite_baseline (the concurrent pre-work baseline)
@@ -168,7 +168,7 @@ def test_suite_baseline_green_on_all_green_over_budget_tree(tmp_path: Path) -> N
     with mock.patch.dict(os.environ, _fixture_env(), clear=True):
         run_obj, absent_obj = runner_shared.start_suite_baseline(
             repo,
-            id6="m8d13e",
+            id6="45poh-nuk16",
             attempt=1,
             base_commit=head,
             argv=list(runner_shared.SUITE_CHECK_ARGV),
@@ -202,7 +202,7 @@ def test_suite_baseline_red_when_enforce_requested(tmp_path: Path) -> None:
     ):
         run_obj, absent_obj = runner_shared.start_suite_baseline(
             repo,
-            id6="m8d13e",
+            id6="45poh-nuk16",
             attempt=1,
             base_commit=head,
             argv=list(runner_shared.SUITE_CHECK_ARGV),
@@ -244,7 +244,7 @@ def test_post_merge_revalidation_green_on_all_green_over_budget_tree(
         "options": {"validate": False},
     }
     item: dict[str, object] = {
-        "id6": "m8d13e",
+        "id6": "45poh-nuk16",
         "base_commit": head,
         "lane_head": head,
         "attempts": [],
@@ -280,7 +280,7 @@ def test_post_merge_revalidation_red_when_enforce_requested(tmp_path: Path) -> N
         "options": {"validate": False},
     }
     item: dict[str, object] = {
-        "id6": "m8d13e",
+        "id6": "45poh-nuk16",
         "base_commit": head,
         "lane_head": head,
         "attempts": [],

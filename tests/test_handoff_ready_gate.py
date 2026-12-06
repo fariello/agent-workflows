@@ -1,4 +1,4 @@
-"""Tests for the handoff-readiness gate and check.graduation-incomplete rule (IPD sbiv1j).
+"""Tests for the handoff-readiness gate and check.graduation-incomplete rule (IPD 61faj-cof29).
 
 Covers:
 - Predicate evaluate_handoff_ready unit tests:

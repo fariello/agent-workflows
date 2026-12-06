@@ -1,4 +1,4 @@
-"""Tests for the tabulated test convention documentation (IPD prj0vm, set 7fzqop).
+"""Tests for the tabulated test convention documentation (IPD 12jow-biy48, set 90cic-fan90).
 
 Exemption from source-text-pin prohibition:
 This test is explicitly outside the source-text-pin prohibition per GUIDING_PRINCIPLES
@@ -10,7 +10,7 @@ source code under agent_workflows/*.
 Hard constraint on file inspection:
 This test reads files strictly via Path.read_text() and calls NO inspect or ast forms
 (no source-inspection or AST-parsing call forms). This ensures compatibility with the
-codebase's structural pin guards (such as 76ic0k).
+codebase's structural pin guards (such as 27cuy-jam48).
 """
 
 from __future__ import annotations

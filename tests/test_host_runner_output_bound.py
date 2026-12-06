@@ -1,4 +1,4 @@
-"""Tests for host_runner output bound enforcement and evidence gate integration (fqseay / egywai).
+"""Tests for host_runner output bound enforcement and evidence gate integration (23min-xis17 / 74xaw-dig41).
 
 Pins that TaskPacket.max_output_bytes actually bounds worker stdout capture on both
 the real-spawn branch and the RunnerFn injection double seam, preserves the unbounded

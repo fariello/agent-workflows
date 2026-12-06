@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""runanalytics Order 07 (`6eq3oq`) E-01: transactional bundle publication.
+"""runanalytics Order 07 (`96suf-foz50`) E-01: transactional bundle publication.
 
 HERMETICITY. Every fixture is built in a temporary directory in this file; nothing reads
 `.aw/records/runs/`. That tree is gitignored, mutable, grows with every run, ABSENT from a fresh
@@ -13,7 +13,7 @@ than citing a review note. The rest assert the two implemented paths, the manife
 makes both honest, and the fault injection that proves an interruption never leaves a readable
 half-bundle.
 
-Restored for backlog q86fxm from findings b1mx2w and source revision 19313eed^; source-reading tests were deliberately not restored per repository conventions.
+Restored for backlog 22xem-raq70 from findings 73zom-mat56 and source revision 19313eed^; source-reading tests were deliberately not restored per repository conventions.
 """
 
 from __future__ import annotations

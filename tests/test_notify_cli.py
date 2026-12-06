@@ -1,4 +1,4 @@
-"""Tests driving the aw notify CLI command family (qchan-11 mrlblc E-04, spec 6kwd2e R10.6, R10.9).
+"""Tests driving the aw notify CLI command family (qchan-11 34cun-fux65 E-04, spec 21bis-mex58 R10.6, R10.9).
 
 Drives all leaves as subprocesses under the conftest AW_HOME sandbox:
 - setup telegram (interactive pty-driven, privacy notice, token prompt, getMe/getWebhookInfo, pairing, tests, lock, non-TTY refusal)

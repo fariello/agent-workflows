@@ -1,6 +1,6 @@
-"""Tests for artifact_audit index freshness (IPD dea7dr; retargeted by IPD h3jp4e).
+"""Tests for artifact_audit index freshness (IPD 77bay-doq40; retargeted by IPD 79juq-xes15).
 
-`artifact_audit.build_index` holds no in-process cache (spec 4sd62s 4.5), so a change made between
+`artifact_audit.build_index` holds no in-process cache (spec 45xew-rij49 4.5), so a change made between
 two calls must be reflected by the second, across every route that once defeated the old cache:
 - Route 1: same-tick addition with pinned directory mtime
 - Route 2: addition in untyped record trees (e.g. .aw/records/prompt-library/)

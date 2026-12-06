@@ -1,4 +1,4 @@
-"""Tests for runner_shared.aggregated_run_items and run_exit_code (mh60nd/q32qeg E-05, E-06)."""
+"""Tests for runner_shared.aggregated_run_items and run_exit_code (21put-nem55/38tom-dom94 E-05, E-06)."""
 
 import contextlib
 import copy
@@ -19,7 +19,7 @@ from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 
 
 class TestRunExitAggregate(unittest.TestCase):
-    """Behavioral tests for the spec 25kzda 5.6 run exit aggregate wiring (E-05)."""
+    """Behavioral tests for the spec 76hik-sih74 5.6 run exit aggregate wiring (E-05)."""
 
     def test_case_a_defect_fixed_human_gate_returns_exit_3(self):
         """Case (a): The defect is fixed - an execute item requiring approval yields exit 3."""
@@ -113,7 +113,7 @@ class TestRunExitAggregate(unittest.TestCase):
         )
 
     def test_case_f_nothing_is_mutated(self):
-        """Case (f): Queue entries are never mutated by the projection (spec c4gd2h R22)."""
+        """Case (f): Queue entries are never mutated by the projection (spec 62zek-fof27 R22)."""
         queue = [
             {"action": "execute", "status": "reviewed", "needs_input": True},
             {
@@ -179,7 +179,7 @@ class TestRunExitEquivalenceSweep(unittest.TestCase):
 
 
 class RunQueueExitCodeReflectsTheRealOutcome(unittest.TestCase):
-    """Behavioral tests verifying run_queue exit code reflects terminal item status across hosts (eg6r2t)."""
+    """Behavioral tests verifying run_queue exit code reflects terminal item status across hosts (77yaq-caz40)."""
 
     def _drive_run(self, module, terminal_status: str) -> tuple[int, dict]:
         td = tempfile.TemporaryDirectory()

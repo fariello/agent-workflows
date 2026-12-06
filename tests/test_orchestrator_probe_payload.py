@@ -1,7 +1,7 @@
-"""probeprose-01 (`3brgb6`): Behavioral tests for widened probe cache payload and invariants.
+"""probeprose-01 (`26maf-vet84`): Behavioral tests for widened probe cache payload and invariants.
 
 Pins the eleven properties of probe_cache_payload, probe_cache_digest, and orchestrator_probe_excerpt:
-  Group A: The five xmqv5l no-op invariants (a1..a5) plus composite (a6).
+  Group A: The five 91dud-zak19 no-op invariants (a1..a5) plus composite (a6).
   Group B: The new sensitivity on allowlisted prose (b1) and insensitivity on non-allowlisted (b2).
   Group C: Identity / completeness (c1), structural disjointness (c2), and c3, the named
            residual-gap limit that replaces the deleted TheExcerptHasAKnownLIMIT.
@@ -48,7 +48,7 @@ SYNTHETIC_ORCHESTRATOR = str(
         readiness="go-pending-approval",
         work_kind="followup",
         priority="medium",
-        from_backlog="rmcqw8",
+        from_backlog="28yos-qaq60",
         set="probeprose",
         order=1,
         highest_e_allocated="01",
@@ -95,7 +95,7 @@ SYNTHETIC_ORCHESTRATOR_RESIDUAL_GAP = str(
         readiness="go-pending-approval",
         work_kind="followup",
         priority="medium",
-        from_backlog="rmcqw8",
+        from_backlog="28yos-qaq60",
         set="probeprose",
         order=1,
         highest_e_allocated="01",
@@ -160,7 +160,7 @@ class TestProbePayloadDefaultSuite(unittest.TestCase):
     """Default-suite tests (synthetic fixtures, fast, no corpus scan)."""
 
     def test_synthetic_a6_composite_digest_invariant(self):
-        """Composite of all 5 xmqv5l edits on a synthetic fixture leaves digest unchanged."""
+        """Composite of all 5 91dud-zak19 edits on a synthetic fixture leaves digest unchanged."""
         doc = SYNTHETIC_ORCHESTRATOR
         d0 = rs.probe_cache_digest(doc)
 
@@ -267,7 +267,7 @@ class TestProbePayloadDefaultSuite(unittest.TestCase):
                 readiness="go-pending-approval",
                 work_kind="followup",
                 priority="medium",
-                from_backlog="go6vzi",
+                from_backlog="40xaf-sux70",
                 set="probeprose",
                 order=1,
                 highest_e_allocated="01",
@@ -367,7 +367,7 @@ class TestProbePayloadDefaultSuite(unittest.TestCase):
                 readiness="go-pending-approval",
                 work_kind="followup",
                 priority="medium",
-                from_backlog="go6vzi",
+                from_backlog="40xaf-sux70",
                 set="probeprose",
                 order=1,
                 highest_e_allocated="01",
@@ -434,7 +434,7 @@ class TestProbePayloadLiveCorpus(unittest.TestCase):
     """Livecorpus tests sweeping all orchestrators in .aw/records/plans/."""
 
     def test_corpus_group_a_no_op_invariants(self):
-        """Group A: The five xmqv5l no-op invariants (a1..a5) and composite (a6)."""
+        """Group A: The five 91dud-zak19 no-op invariants (a1..a5) and composite (a6)."""
         orchs = _get_corpus_orchestrators()
         self.assertGreater(len(orchs), 0)
 

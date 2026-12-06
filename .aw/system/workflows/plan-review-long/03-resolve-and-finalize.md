@@ -22,7 +22,7 @@ Resolve questions already answered by authoritative evidence and cite it.
 2. A HOW question may be marked `resolved` only when the resolution cites a demonstration that the mechanism produces the required outcome on a concrete case (a scratch-repo run, a probe, a test, pasted output), held to the same evidence standard as a Findings row.
 3. If the reviewer cannot demonstrate it, they MUST instead either leave the question `open` (with `Blocking: yes` when execution depends on it) or convert it into a first spike E-item whose Expected outcome is the demonstration and whose stop condition names the question, and the review verdict MUST name the feasibility risk. State why the first branch bites: an open question carrying `- Blocking: yes` makes `aw ipd lint` report `error` with `IPD-Q501` at every checkpoint including `author`, so the plan cannot reach `approved` or be dispatched until a human answers (`IPD-Q501: OQ-01: BLOCKING question is still 'open'. Ask the human and record the answer`). Verified at review by inserting such a question into this plan: disposition went `conforming` -> `error` at `author`, `review-finalize` and `pre-execution` alike.
 4. A resolution containing its own "confirm empirically / if no form works, stop" clause is by definition undemonstrated and falls under (3).
-5. `- Owner: maintainer` on a resolved question means the maintainer answered; a reviewer's own choice records the reviewer (or `plan author`) as owner and gets a `### Decisions` row as 3.1 already requires. Write this so a human applies it: no gate checks it. The linter only verifies the `Owner` field is non-empty and not `none` (`ipd_lint`'s `has_owner`, passed to `ipd_schema.open_question_error` as a bare boolean that never sees the value), so a false `Owner: maintainer` passes every mechanical check. Measured example: plan `vtkfq8` OQ-03 resolved a carrier requirement with an inert placeholder and labelled it `Owner: maintainer`, which passed mechanical checks but failed execution because `- Status: open` was what enforced the obligation.
+5. `- Owner: maintainer` on a resolved question means the maintainer answered; a reviewer's own choice records the reviewer (or `plan author`) as owner and gets a `### Decisions` row as 3.1 already requires. Write this so a human applies it: no gate checks it. The linter only verifies the `Owner` field is non-empty and not `none` (`ipd_lint`'s `has_owner`, passed to `ipd_schema.open_question_error` as a bare boolean that never sees the value), so a false `Owner: maintainer` passes every mechanical check. Measured example: plan `55nuj-zit85` OQ-03 resolved a carrier requirement with an inert placeholder and labelled it `Owner: maintainer`, which passed mechanical checks but failed execution because `- Status: open` was what enforced the obligation.
 
 This rule is kept identical to the single-file `../plan-review/plan-review.md` and its step file `../plan-review/steps/s5-questions.md` per the parity note in `plan-review-long.md`.
 
@@ -148,7 +148,7 @@ label applies only while the linter does not yet exist.)
 For a plan whose `plan_role` in `.aw/records/meta/<id6>.jsonl` (inspected with `aw show <id6>`;
 replacing the quoted legacy `- Kind: orchestrator` bullet) reads `orchestrator` (never use a
 whole-file containment scan like `grep -l 'Kind: orchestrator'`, which misclassifies child plans
-quoting the legacy bullet such as `m7gvuz`), `review-finalize` enforces typed child-tracking row
+quoting the legacy bullet such as `53heq-pic48`), `review-finalize` enforces typed child-tracking row
 conformance (`IPD-S407`).
 
 **Honest exhaustion (R6):** If the orchestrator repair loop (budget of 2 attempts) exhausts with
@@ -163,7 +163,7 @@ Beside `review-finalize`, for an orchestrator, review readiness is checked with 
 
 ### Record the review round (REQUIRED output of the review)
 
-Record the review verdict, readiness, and review depth as a `gate` review event in the plan's metadata log (`.aw/records/meta/<id6>.jsonl`, per spec `4sd62s` 4.1a) using the review-round recorder command (delivered by Order 13 / `cxxmyv`; available after `aw migrate metadata`; replaces the legacy hand-written `- Readiness:` front-matter bullet and `## Workflow history` review line):
+Record the review verdict, readiness, and review depth as a `gate` review event in the plan's metadata log (`.aw/records/meta/<id6>.jsonl`, per spec `45xew-rij49` 4.1a) using the review-round recorder command (delivered by Order 13 / `45mih-hop53`; available after `aw migrate metadata`; replaces the legacy hand-written `- Readiness:` front-matter bullet and `## Workflow history` review line):
 
 ```sh
 aw reviews record <subject-id6> --round <n> --kind gate --verdict "<verdict>" \
@@ -175,7 +175,7 @@ aw reviews record <subject-id6> --round <n> --kind gate --verdict "<verdict>" \
 - `--round <n>` matches the `## Round <n>` heading in the typed review record.
 - `--kind gate|refinement` selects a gate review (`gate`, which decides readiness and accepts only the four gate verdicts) or a refinement round (`refinement`, which uses the refinement verdict vocabulary and refuses `--readiness`).
 - `--reviewer` uses the real agent/model name, or `unknown`.
-- `--review-ref` identifies the review file when the subject has more than one review file (spec `4sd62s` 4.1a K4).
+- `--review-ref` identifies the review file when the subject has more than one review file (spec `45xew-rij49` 4.1a K4).
 
 Map `--readiness` from the readiness vocabulary in Section 4:
 

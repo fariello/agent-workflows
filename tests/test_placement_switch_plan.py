@@ -1,4 +1,4 @@
-"""Tests for pure placement switch planner (IPD xvlemm / Set cfgreloc)."""
+"""Tests for pure placement switch planner (IPD 35hud-taq76 / Set cfgreloc)."""
 
 from __future__ import annotations
 
@@ -253,7 +253,7 @@ class TestPlacementSwitchPlan(unittest.TestCase):
     def test_companion_request_is_a_placement_switch(self) -> None:
         """(4) Companion policy on private-target is planned as pair (a).
 
-        IPD xc8nae replaced the empty short-circuit plan with a full census; the
+        IPD 15wok-fut56 replaced the empty short-circuit plan with a full census; the
         behavior kept is that a companion request is recognized as a placement
         switch, never a same-placement refresh.
         """

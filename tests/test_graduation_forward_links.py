@@ -1,4 +1,4 @@
-"""Tests for forward graduation links in aw graduation (IPD pw2ln3 E-08).
+"""Tests for forward graduation links in aw graduation (IPD 14meq-mok87 E-08).
 
 Covers:
   (1) Forward-only fixture: backlog item with Graduated-To and plans with no From-Backlog.

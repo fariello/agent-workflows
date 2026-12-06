@@ -1,6 +1,6 @@
 """Behavioral tests asserting the shape of wide-exit refusals across aw run / aw runs leaves.
 
-Pins the protocol boundary decided in IPD u1ujw9 (backlog p7bvku):
+Pins the protocol boundary decided in IPD 22jab-gap48 (backlog 65dav-faf53):
 - Under --agent, exit 1 (EXIT_INCOMPLETE) refusals are emitted as aw.agent/v1 result records
   with outcome "fail" and exit 1 (retaining legacy ok/error/exit_code keys and honoring --fields).
 - Refusals with wider exit codes 3 to 7 stay bare JSON under --agent because aw.agent/v1

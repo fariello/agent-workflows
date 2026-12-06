@@ -1,6 +1,6 @@
 """Tests for the guarded aw.agent/v1 record serializer and AgentRenderer degradation.
 
-IPD wqiofa / Set un6ppd (Order 01).
+IPD 34waz-cab90 / Set 10zox-fah80 (Order 01).
 Pins the guarded serializer seam in agent_schema, strict-mode controls under pytest,
 the no-leak property across all F-05 violation classes, byte-identity on valid records,
 AgentRenderer degradation behavior, and the honesty bounds on hand-built CLI crash sites.
@@ -287,7 +287,7 @@ class AgentRecordGuardTests(unittest.TestCase):
 
 
 class HonestyBoundSubprocessTests(unittest.TestCase):
-    """Assert previously disclosed honesty bounds (hand-built crash sites in attention and runs) now emit valid exit 2 refusals (resolved by enygec/z7ci8k)."""
+    """Assert previously disclosed honesty bounds (hand-built crash sites in attention and runs) now emit valid exit 2 refusals (resolved by 50xed-dek31/50tek-jot85)."""
 
     def test_attention_agent_with_home_path_refuses(self) -> None:
         env = {**os.environ, "AW_NO_REEXEC": "1"}

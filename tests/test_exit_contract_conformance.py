@@ -1,4 +1,4 @@
-"""CLI exit contract conformance gates (IPD 1mnit8).
+"""CLI exit contract conformance gates (IPD 24wuq-kok31).
 
 Enforces load-bearing exit contract invariants across the command surface:
 1. Tree-wide usage error floor gate: every declared parser leaf that exits 2 on an
@@ -7,9 +7,9 @@ Enforces load-bearing exit contract invariants across the command surface:
    with skip-on-non-zero documenting REMAINDER-forwarding leaves (E-05).
 3. Live observed-membership gate: every safe read/check leaf executed live in a real
    subprocess must yield an exit code declared in its exit_contract (cheap leaves
-   default-collected, heavy leaves marked slow; IPD 1mnit8 / 34iwyp).
+   default-collected, heavy leaves marked slow; IPD 24wuq-kok31 / 61ded-ras65).
 4. Universal 130 floor and signal code exclusion gate: cli.main returns 130 on
-   interruption and no declaration enumerates signal-derived codes (130, 143) (IPD ug85or).
+   interruption and no declaration enumerates signal-derived codes (130, 143) (IPD 11pov-pin65).
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ from tests import conformance_matrix
 def test_usage_error_floor_gate_tree_wide() -> None:
     """Every declared leaf that exits 2 on usage error must declare 2 in exit_contract.
 
-    Coverage claim (IPD 1mnit8 E-02):
+    Coverage claim (IPD 24wuq-kok31 E-02):
     This gate provides 100% coverage across all declared leaves in the CLI (including
     mutating commands, installers, and check/read commands) without executing mutations.
 
@@ -83,7 +83,7 @@ def test_usage_error_floor_gate_tree_wide() -> None:
 def test_help_floor_gate() -> None:
     """Every declared leaf that exits 0 from --help must declare 0 in exit_contract.
 
-    Documented divergence and skip condition (IPD 1mnit8 E-05):
+    Documented divergence and skip condition (IPD 24wuq-kok31 E-05):
     149 of 161 declared leaves exit 0 from an in-process parse_args(["--help"]).
     Exactly 12 leaves exit 2 from the in-process parse:
       - 'agy exec'
@@ -145,7 +145,7 @@ def test_help_floor_gate() -> None:
 
 
 def test_live_heavy_leaves_partition_subset() -> None:
-    """LIVE_HEAVY_LEAVES must be a subset of LIVE_SAFE_LEAVES (IPD 34iwyp E-06)."""
+    """LIVE_HEAVY_LEAVES must be a subset of LIVE_SAFE_LEAVES (IPD 61ded-ras65 E-06)."""
     assert conformance_matrix.LIVE_HEAVY_LEAVES <= set(
         conformance_matrix.LIVE_SAFE_LEAVES.keys()
     ), (
@@ -165,7 +165,7 @@ def test_live_safe_leaves_exit_contract_membership_cheap(
 ) -> None:
     """Every cheap safe leaf executed live must produce an exit code declared in exit_contract.
 
-    Coverage boundary (IPD 34iwyp E-06 / c8bfp9 E-02):
+    Coverage boundary (IPD 61ded-ras65 E-06 / 66dom-few65 E-02):
     Covers live_cheap_leaves() (safe leaves), executing real CLI subprocesses across
     both human and --agent surfaces in the seeded fixture project.
     """
@@ -194,9 +194,9 @@ def test_live_safe_leaves_exit_contract_membership_heavy(
 ) -> None:
     """Every heavy safe leaf executed live must produce an exit code declared in exit_contract.
 
-    Coverage boundary (IPD 34iwyp E-06 / c8bfp9 E-02 / E-03):
+    Coverage boundary (IPD 61ded-ras65 E-06 / 66dom-few65 E-02 / E-03):
     Covers LIVE_HEAVY_LEAVES (doctor, attention, status) in the seeded fixture project.
-    Slow mark and timeout(500) dropped in c8bfp9 as runtime is under 1.0s.
+    Slow mark and timeout(500) dropped in 66dom-few65 as runtime is under 1.0s.
     """
     decl = command_surface.get_declaration(leaf)
     assert decl is not None, f"Declared leaf {leaf!r} missing from declaration index"
@@ -218,7 +218,7 @@ def test_live_safe_leaves_exit_contract_membership_heavy(
 
 
 def test_universal_130_floor_and_signal_code_exclusion() -> None:
-    """Universal 130 floor and tree-wide signal code exclusion gate (IPD ug85or).
+    """Universal 130 floor and tree-wide signal code exclusion gate (IPD 11pov-pin65).
 
     Enforces two load-bearing exit contract invariants:
     1. THE UNIVERSAL 130 FLOOR IS REAL: cli.main returns 130 when execution is
@@ -229,7 +229,7 @@ def test_universal_130_floor_and_signal_code_exclusion() -> None:
 
     In-process shortcut justification and signal measurement:
     Real signal probes (SIGINT via os.killpg to doctor, check, and next subprocesses)
-    empirically return 130 (measured out-of-band in IPD ug85or E-01). Real signal
+    empirically return 130 (measured out-of-band in IPD 11pov-pin65 E-01). Real signal
     probes are omitted from this suite because process-group signaling is slow (requiring
     sleep periods to reach work) and flaky under pytest-xdist parallel execution.
     The in-process cli.main invocation exercises the exact except KeyboardInterrupt

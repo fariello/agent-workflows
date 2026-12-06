@@ -1,7 +1,7 @@
 """Tests for whole-CLI command surface declarations.
 
-awcliux Order 04 (10jpsa) / cmdsurf (0yrtne) E-03 / V-03.
-declabsent Order 01 (gm9baj) E-01 / V-01.
+awcliux Order 04 (93bek-pum61) / cmdsurf (63zoq-vek90) E-03 / V-03.
+declabsent Order 01 (43wun-hoj56) E-01 / V-01.
 
 Asserts every parser leaf carries a contract declaration in COMMAND_INVENTORY
 (zero undeclared leaves across the built CLI parser) and every declared command

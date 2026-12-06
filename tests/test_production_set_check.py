@@ -1,6 +1,6 @@
 """Tests for production action orchestrator set verifiers (Order 06, Set gradcover).
 
-Validates E-01, E-02, E-03, E-04 from IPD r2wa38:
+Validates E-01, E-02, E-03, E-04 from IPD 38zij-cin49:
 - Direct unit tests for backlog_graduate_set and spec_plan_set against hand-built trees
   (draft child, missing child, quoted uncovered passage, ready, no orchestrator produced).
 - Integration cases on both hosts (oc and agy) using initialize_run + run_queue + _patch_host_agent:

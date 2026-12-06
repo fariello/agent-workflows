@@ -1,6 +1,6 @@
 """Structural conformance gate: parser leaf declaration coverage and alias equivalence.
 
-Part of IPD dq9bj9 (backlog h0tiaw). Stdlib unittest and pytest (Python 3.9+).
+Part of IPD 73vix-kah22 (backlog 41kap-yah27). Stdlib unittest and pytest (Python 3.9+).
 Default-collected in CI and local test runs (no slow marker).
 
 Enforces:
@@ -78,7 +78,7 @@ class UndeclaredLeafGuardTests(unittest.TestCase):
         fixed or owned with a filed id6, and cross-checked against the behavioral
         reachability gate
         tests/test_command_surface_declarations.py::test_zero_unreachable_command_declarations
-        and its UNREACHABLE_COMMAND_ALLOW_SET (from gm9baj).
+        and its UNREACHABLE_COMMAND_ALLOW_SET (from 43wun-hoj56).
         """
         parser = _build_parser()
         report = build_matrix(parser)

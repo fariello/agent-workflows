@@ -1,4 +1,4 @@
-"""Focused unit tests for agent_workflows.artifact_audit engine (mlhryi E-02, E-03)."""
+"""Focused unit tests for agent_workflows.artifact_audit engine (51hum-haw53 E-02, E-03)."""
 
 from __future__ import annotations
 
@@ -524,7 +524,7 @@ class TestArtifactAuditEngine(unittest.TestCase):
         self.assertEqual(finding.class_reason, _audit.UNKNOWN_TRACKED_ONLY)
 
     def test_catch_all_statuses_tolerated_unmoved_and_flagged_moved(self) -> None:
-        """Characterization tests pinning both arms of qpgs4t for all eight statuses (E-01).
+        """Characterization tests pinning both arms of 14tay-keh52 for all eight statuses (E-01).
 
         (a) A plan UNMOVED in pending/ reading - Status: approved must NOT be flagged
             (has_discrepancy=False, difference_class='unchanged').
@@ -932,12 +932,12 @@ class TestArtifactAuditEngine(unittest.TestCase):
     def test_auto_approved_pending_plan_accepted_for_pre_terminal_and_flagged_for_executed(
         self,
     ) -> None:
-        """feol8w E-04: pending auto-approved plan matches queued/interrupted/failed but mismatches executed."""
+        """95bof-wov89 E-04: pending auto-approved plan matches queued/interrupted/failed but mismatches executed."""
         plan_path = Path(
             RecordBuilder(self.root).plan(
                 id6="aa0001",
                 status="auto-approved",
-                set="b0en28",
+                set="72qay-veg68",
                 order=1,
                 when="2026-11-21",
                 slug="auto-approved-handoff",

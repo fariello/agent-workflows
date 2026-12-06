@@ -1,4 +1,4 @@
-"""The ONE semantic source for lifecycle presentation (spec ``uonrjg`` R10.1).
+"""The ONE semantic source for lifecycle presentation (spec ``40guz-bip54`` R10.1).
 
 This module is the canonical, stdlib-only answer to one question: given an artifact status, a
 runner item state, a durable ledger state, or a live activity, WHICH semantic presentation stage
@@ -451,17 +451,17 @@ _RELEASES_PAIRS: Tuple[Tuple[str, str], ...] = (
 # SIX ROWS HERE WERE NOT IN A NAIVE READING OF THE TABLE and each closes a word that would
 # otherwise have fallen through to gray, which Section 6's preamble calls a defect:
 #   - `needs_input` and `awaiting-human` -> waiting-input (D12). Both mean a human is required.
-#     Note 214 is distinct from `blocked`'s 208, which is what keeps `6kwd2e` R4a.6 satisfied.
-#   - `ran` -> recovering, NOT done (D13). `25kzda` makes a `ran` item contribute non-success and
+#     Note 214 is distinct from `blocked`'s 208, which is what keeps `21bis-mex58` R4a.6 satisfied.
+#   - `ran` -> recovering, NOT done (D13). `76hik-sih74` makes a `ran` item contribute non-success and
 #     exit 1, and Section 7.2 forbids styling unverified completion as verified success, so green
 #     would paint an exit-1 item as success.
 #   - `unknown_outcome` -> failed, NOT this module's generic `unknown` (D14). It is a real, named,
-#     terminal disposition owned by spec `c4gd2h`; mapping it onto the lookup-failure glyph would
+#     terminal disposition owned by spec `62zek-fof27`; mapping it onto the lookup-failure glyph would
 #     erase the very distinction that spec's Section 0.0 exists to protect.
 #   - `quarantined` -> parked (D15). Also reachable as a CONDITION input (see `CONDITION_STAGES`),
 #     because it is carried by a `- Quarantine:` FIELD rather than a `- Status:` value. It is listed
 #     here too so a lint view can show it without calling it a pass.
-#   - `integration-deferred` -> recovering. THE SIXTH ORPHAN, resolved by plan `udgilu` OQ-02 from
+#   - `integration-deferred` -> recovering. THE SIXTH ORPHAN, resolved by plan `60dub-wiq60` OQ-02 from
 #     code evidence rather than preference: `runner_shutdown` files it under "in-flight /
 #     recoverable" and says the item "is awaiting a re-attempt", `oc_runipd` records it as
 #     DELIBERATELY absent from `TERMINAL_STATES` because "absence is what makes a re-attempt
@@ -487,7 +487,7 @@ _RUNNER_ITEM_PAIRS: Tuple[Tuple[str, str], ...] = (
     ("dependency-blocked", BLOCKED),
     ("integration-blocked", BLOCKED),
     ("merge-conflict", BLOCKED),
-    # `l2mzxn` renamed these; BOTH spellings resolve, because this table is consulted with a status
+    # `22yeh-vuq95` renamed these; BOTH spellings resolve, because this table is consulted with a status
     # read from a durable run directory and a pre-rename run must keep its glyph and color.
     ("merge-needs-human", BLOCKED),
     ("merge-refused", BLOCKED),
@@ -497,7 +497,10 @@ _RUNNER_ITEM_PAIRS: Tuple[Tuple[str, str], ...] = (
     ("fail-verify", FAILED),
     ("fail-depend", BLOCKED),
     ("fail-merge", BLOCKED),
-    ("already-landed", BLOCKED),  # mergeskip (8k0z40): lane work already landed on HEAD
+    (
+        "already-landed",
+        BLOCKED,
+    ),  # mergeskip (80yij-rot41): lane work already landed on HEAD
     (
         "retired",
         SUPERSEDED,

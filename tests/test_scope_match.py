@@ -1,4 +1,4 @@
-"""Unit tests for segment-aware Scope-Paths matching and fence callers (IPD mxja4g)."""
+"""Unit tests for segment-aware Scope-Paths matching and fence callers (IPD 79des-rak86)."""
 
 from __future__ import annotations
 
@@ -167,10 +167,14 @@ class ScopeCallerFenceTests(unittest.TestCase):
     """Tests pinning the two key caller fences: work_cmd._in_scope and ipd_lifecycle._is_implicitly_allowed."""
 
     def test_in_scope_refuses_backlog_under_pending_scope(self) -> None:
-        """cfab6d incident regression test: work_cmd._in_scope must refuse backlog item."""
-        backlog_path = ".aw/records/backlog/open/20260924-cfab6d-incident.backlog.md"
+        """23teb-mur63 incident regression test: work_cmd._in_scope must refuse backlog item."""
+        backlog_path = (
+            ".aw/records/backlog/open/20260924-23teb-mur63-incident.backlog.md"
+        )
         declared_scope = [".aw/records/plans/pending"]
-        plan_rel = ".aw/records/plans/pending/20260924-scopeglob-01-8u6770-test.ipd.md"
+        plan_rel = (
+            ".aw/records/plans/pending/20260924-scopeglob-01-53xok-kof21-test.ipd.md"
+        )
 
         self.assertFalse(
             work_cmd._in_scope(backlog_path, declared_scope, plan_rel),
@@ -179,7 +183,9 @@ class ScopeCallerFenceTests(unittest.TestCase):
 
     def test_is_implicitly_allowed(self) -> None:
         """Implicit allowances must admit plan lifecycle artifacts and refuse non-lifecycle records."""
-        plan_rel = ".aw/records/plans/pending/20260924-scopeglob-01-mxja4g-test.ipd.md"
+        plan_rel = (
+            ".aw/records/plans/pending/20260924-scopeglob-01-79des-rak86-test.ipd.md"
+        )
 
         # MUST-ALLOW:
         self.assertTrue(
@@ -194,7 +200,7 @@ class ScopeCallerFenceTests(unittest.TestCase):
         )
         self.assertTrue(
             ipd_lifecycle._is_implicitly_allowed(
-                ".aw/records/plans/executed/20260924-scopeglob-01-mxja4g-test.ipd.md",
+                ".aw/records/plans/executed/20260924-scopeglob-01-79des-rak86-test.ipd.md",
                 plan_rel,
             ),
             "Plan destination under executed/ must be implicitly allowed",
@@ -264,7 +270,7 @@ class WorkCmdRefusalRemedyTests(unittest.TestCase):
                 self.assertIn("Scope-Paths", output)
 
     def test_surviving_refusal_named_and_staged_arms(self) -> None:
-        """IPD ygb3nk E-04: out-of-scope refusal survives for both named and staged paths.
+        """IPD 43dug-beg77 E-04: out-of-scope refusal survives for both named and staged paths.
 
         Reaches the real engine (check_type is NOT mocked). Asserts both arms:
           (a) out-of-scope path NAMED after `--` is refused with exit 1 and HEAD unchanged.

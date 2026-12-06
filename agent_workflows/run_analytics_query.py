@@ -1,6 +1,6 @@
 """Allowlisted, bounded query engine over the analytics cache and its companion artifacts.
 
-runanalytics Order 08 (`mm5p3v`) E-05 / E-06. Stdlib only.
+runanalytics Order 08 (`34mub-hud84`) E-05 / E-06. Stdlib only.
 
 WHAT THIS MODULE IS FOR. `aw runs query <view>` is the interface an AGENT uses to get facts and
 findings out of the analytics corpus without parsing the SPA's HTML. This module owns the view
@@ -16,9 +16,9 @@ FOUR CONSTRAINTS SHAPE EVERY DECISION HERE, and each is measured rather than ass
    WITHOUT echoing the rejected token back into the payload (an error message that reflects input is
    how a log-injection reaches whoever reads the log).
 
-2. A REFUSAL IS FORWARDED, NEVER RECOMPUTED. Order 06 (`aflsz3`) returns `cannot-determine` for the
+2. A REFUSAL IS FORWARDED, NEVER RECOMPUTED. Order 06 (`84sok-jay26`) returns `cannot-determine` for the
    four required analyses named in `run_analytics_statistics.UNDER_POWERED_ANALYSES`, and Order 07
-   (`6eq3oq`) renders those as refusal panels. This module forwards THAT verdict with THAT observed n
+   (`96suf-foz50`) renders those as refusal panels. This module forwards THAT verdict with THAT observed n
    (:func:`view_metrics`). A query interface that answered what the engine refused would be a second,
    weaker engine, and the number it produced would carry none of the power analysis that made the
    refusal correct.

@@ -1,6 +1,6 @@
 """Tests for deferred re-attempt post-merge revalidation.
 
-Plan vfcnyd (devalrun):
+Plan 79gad-sir67 (devalrun):
 - Asserts that deferred integration retry revalidates on both hosts
 - Asserts the revalidation suite runs against a materialized merge result
 - Asserts that revalidation results are recorded on the live queue item

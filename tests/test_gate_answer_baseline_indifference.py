@@ -1,4 +1,4 @@
-"""Behavioral tests for perform_gate_answer baseline indifference (IPD tosnwd).
+"""Behavioral tests for perform_gate_answer baseline indifference (IPD 69caj-sug47).
 
 Restores regression coverage for the maintainer's 2026-09-08 and 2026-09-20 binding ruling:
 no programmatic check may refuse or rescue a gate-answer verdict on the strength of a suite baseline,

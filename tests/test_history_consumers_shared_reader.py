@@ -1,7 +1,7 @@
 """Behavioral tests for the shared history-record reader across attention, check_engine, and plan_readiness.
 
 Fences the canonical workflow history bounding rule against indented-quotation and prose-separation
-hazards (findings F-03, F-04, F-05 of IPD 6iab2o).
+hazards (findings F-03, F-04, F-05 of IPD 62hiz-kis25).
 """
 
 from __future__ import annotations

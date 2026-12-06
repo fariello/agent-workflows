@@ -1,4 +1,4 @@
-"""Behavioral baseline and post-hoist validation for refuse_unsafe_descriptive (IPD 685iq8, 83nnyn).
+"""Behavioral baseline and post-hoist validation for refuse_unsafe_descriptive (IPD 16san-yuc91, 73mux-bor41).
 
 Tests observable behavior and return values across all five helper routes:
 - attention_contract.refuse_unsafe_descriptive (public hoisted owner)

@@ -1,4 +1,4 @@
-"""Tests for re-review of reviewed and approved plans (IPD ggsdrl / backlog dbr23q).
+"""Tests for re-review of reviewed and approved plans (IPD 16qix-nih81 / backlog 35wah-keb41).
 
 Behavioral tests verifying:
 (a) table-driven decide_rereview_admission cases
@@ -661,8 +661,8 @@ class TestReviewArgvExpansion(unittest.TestCase):
     """Test CLI review argv expansion with --yes flag."""
 
     def test_expand_host_review_argv_forwards_yes(self) -> None:
-        expanded = cli.expand_host_review_argv(["jmogmv", "--yes"])
-        self.assertEqual(expanded, ["jmogmv", "--yes", "--action", "review"])
+        expanded = cli.expand_host_review_argv(["95hip-gek61", "--yes"])
+        self.assertEqual(expanded, ["95hip-gek61", "--yes", "--action", "review"])
 
 
 if __name__ == "__main__":

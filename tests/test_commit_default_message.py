@@ -1,4 +1,4 @@
-"""Behavioral tests for aw commit's default commit message derivation (IPD isgno7, backlog qivywd).
+"""Behavioral tests for aw commit's default commit message derivation (IPD 78hab-pox30, backlog 28bem-zah18).
 
 Cases:
   (1) no -m, plan with - Id: and an # IPD: <title> H1 -> work(wk0001): <title>

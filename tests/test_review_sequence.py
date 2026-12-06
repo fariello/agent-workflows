@@ -1,6 +1,6 @@
 """Pure tests for review sequence model, prompt rendering, postconditions, and structural diff.
 
-Covers IPD uiyoax Task group 1 (spec k3yx72 Sections 5.3, 6, 6.1).
+Covers IPD 87poz-yew40 Task group 1 (spec 34var-nim29 Sections 5.3, 6, 6.1).
 """
 
 from __future__ import annotations

@@ -1,9 +1,9 @@
-"""Tests for From-Backlog single-valued cardinality enforcement (IPD okp2o4 E-06).
+"""Tests for From-Backlog single-valued cardinality enforcement (IPD 88raj-fiy50 E-06).
 
 Covers:
   (1) Cross-reader parity matrix over real inputs:
-      'dstnso, 8hx3g3', 'dstnso,8hx3g3', sentinels ('-', 'none', 'unresolved', '"-"', 'NONE'),
-      and a valid id6 ('dstnso'). Asserts check_engine._from_backlog_value,
+      '47ruj-zec73, 10der-fur58', '47ruj-zec73,10der-fur58', sentinels ('-', 'none', 'unresolved', '"-"', 'NONE'),
+      and a valid id6 ('47ruj-zec73'). Asserts check_engine._from_backlog_value,
       runner_shared._read_from_backlog, production_checks._read_from_backlog, and
       check_engine.build_graduation_reverse_index all agree.
   (2) Multi-bullet preservation: an artifact with two valid-id6 From-Backlog bullets
@@ -82,14 +82,14 @@ class TestFromBacklogCardinality(unittest.TestCase):
         must never index a junk token key.
         """
         cases = [
-            ("dstnso, 8hx3g3", False, None),
-            ("dstnso,8hx3g3", False, None),
+            ("47ruj-zec73, 10der-fur58", False, None),
+            ("47ruj-zec73,10der-fur58", False, None),
             ("-", False, None),
             ("none", False, None),
             ("unresolved", False, None),
             ('"-"', False, None),
             ("NONE", False, None),
-            ("dstnso", True, "dstnso"),
+            ("47ruj-zec73", True, "47ruj-zec73"),
         ]
 
         for val, is_usable, expected_id in cases:
@@ -158,8 +158,8 @@ class TestFromBacklogCardinality(unittest.TestCase):
                         f"build_graduation_reverse_index indexed junk key ('backlog', {val!r})",
                     )
                     # Specifically ensure comma tokens are not keys
-                    self.assertNotIn(("backlog", "dstnso,8hx3g3"), r_idx)
-                    self.assertNotIn(("backlog", "dstnso, 8hx3g3"), r_idx)
+                    self.assertNotIn(("backlog", "47ruj-zec73,10der-fur58"), r_idx)
+                    self.assertNotIn(("backlog", "47ruj-zec73, 10der-fur58"), r_idx)
 
                 # Clean up plan file and meta log for next iteration
                 plan_file.unlink()
@@ -180,21 +180,23 @@ class TestFromBacklogCardinality(unittest.TestCase):
             slug="test",
             scope_paths="foo.py",
             body="## Goal",
-            raw_fields={"From-Backlog": "dstnso,8hx3g3"},
+            raw_fields={"From-Backlog": "47ruj-zec73,10der-fur58"},
         )
 
-        cluster_junk = check_engine.graduation_cluster(self.root, "dstnso,8hx3g3")
+        cluster_junk = check_engine.graduation_cluster(
+            self.root, "47ruj-zec73,10der-fur58"
+        )
         self.assertEqual(
             list(cluster_junk.artifacts),
             [],
-            "graduation_cluster attributed artifacts to junk token 'dstnso,8hx3g3'",
+            "graduation_cluster attributed artifacts to junk token '47ruj-zec73,10der-fur58'",
         )
 
-        cluster_src = check_engine.graduation_cluster(self.root, "dstnso")
+        cluster_src = check_engine.graduation_cluster(self.root, "47ruj-zec73")
         self.assertEqual(
             list(cluster_src.artifacts),
             [],
-            "graduation_cluster attributed artifacts to 'dstnso' when link was malformed",
+            "graduation_cluster attributed artifacts to '47ruj-zec73' when link was malformed",
         )
 
     def test_writer_idempotency_and_metadata_parse(self) -> None:
@@ -314,7 +316,7 @@ class TestFromBacklogCardinality(unittest.TestCase):
         """
         # Create two source items
         item_paths: dict[str, Path] = {}
-        for item_id, status in [("dstnso", "done"), ("8hx3g3", "open")]:
+        for item_id, status in [("47ruj-zec73", "done"), ("10der-fur58", "open")]:
             item_paths[item_id] = RecordBuilder(self.root).backlog(
                 id6=item_id,
                 status=status,
@@ -340,16 +342,16 @@ class TestFromBacklogCardinality(unittest.TestCase):
             blocks_release="next",
             scope_paths="foo.py",
             body="## Goal",
-            raw_fields={"From-Backlog": "dstnso, 8hx3g3"},
+            raw_fields={"From-Backlog": "47ruj-zec73, 10der-fur58"},
         )
 
-        # Carrier index does NOT map dstnso or 8hx3g3 to this plan
+        # Carrier index does NOT map 47ruj-zec73 or 10der-fur58 to this plan
         c_idx = check_engine._from_backlog_carrier_index(self.root)
-        self.assertNotIn("dstnso", c_idx)
-        self.assertNotIn("8hx3g3", c_idx)
+        self.assertNotIn("47ruj-zec73", c_idx)
+        self.assertNotIn("10der-fur58", c_idx)
 
-        # Evaluating close legitimacy on 8hx3g3 fails (not closed by carrier)
-        item_path = item_paths["8hx3g3"]
+        # Evaluating close legitimacy on 10der-fur58 fails (not closed by carrier)
+        item_path = item_paths["10der-fur58"]
         verdict = check_engine.evaluate_blocking_close(self.root, item_path, "done")
         self.assertFalse(verdict.legitimate)
 

@@ -1,7 +1,7 @@
 """Behavioral tests for engine.py opt-in hooks, shim customization, managed blocks, and lane merge.
 
-Restores test coverage for 12 unguarded-unreached engine keys recorded in backlog item 7df9md
-and rollup findings b1mx2w, whose behavioral tests were deleted at 19313eed^ (specifically
+Restores test coverage for 12 unguarded-unreached engine keys recorded in backlog item 77was-kot18
+and rollup findings 73zom-mat56, whose behavioral tests were deleted at 19313eed^ (specifically
 from tests/test_command_shims.py and tests/test_comms.py).
 """
 

@@ -1,4 +1,4 @@
-"""Tests for config placement switch detection and entry point refusals (IPD ppu39q / Set cfgreloc)."""
+"""Tests for config placement switch detection and entry point refusals (IPD 52nov-rew44 / Set cfgreloc)."""
 
 from __future__ import annotations
 

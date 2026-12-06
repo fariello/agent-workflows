@@ -1,6 +1,6 @@
 """Outcome tests for check.ipd-carrier-ungated advisory rule.
 
-carriergate Order 01 (`rpw4sb`) E-05.
+carriergate Order 01 (`25tox-bit72`) E-05.
 """
 
 from __future__ import annotations

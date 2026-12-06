@@ -1,4 +1,4 @@
-"""Notification and chat channel integration (spec 6kwd2e R10)."""
+"""Notification and chat channel integration (spec 21bis-mex58 R10)."""
 
 from __future__ import annotations
 

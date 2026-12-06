@@ -286,7 +286,7 @@ class NameGrammarTests(unittest.TestCase):
             "plans",
             "20260101-1357-01-assess-bugs.ipd.md",
             RecordBuilder().plan(
-                id6="wvlk84", status="draft", body="## Goal\n\nx", text_only=True
+                id6="97huf-for50", status="draft", body="## Goal\n\nx", text_only=True
             ),
             (),
             (),
@@ -422,7 +422,7 @@ class CollisionTests(unittest.TestCase):
     what must NOT appear in the detail, which is how the cross-type carve-out is pinned.
 
     THE CLEAN ROWS ARE IN THE SAME TABLE and three of them are load-bearing policy rather than
-    vacuity: a setid shared ACROSS types is CORRECT (D153 / spec `2lcqno` N1), a setid reused with a
+    vacuity: a setid shared ACROSS types is CORRECT (D153 / spec `53kus-woy60` N1), a setid reused with a
     CONSISTENT descriptive is correct, and legacy HHMM names have no id6 slot to validate. Each is a
     check somebody might "helpfully" add back; the rows say why not.
     """
@@ -493,7 +493,7 @@ class CollisionTests(unittest.TestCase):
             (SETID_COLLISION,),
             (".spec.md", "Alpha", "Beta"),
             ("PlanDesc", ".ipd.md"),
-            "THE SHARED-SLOT CASE (spec `2lcqno` N5), and the row that pins WHY `seen_sets` is keyed "
+            "THE SHARED-SLOT CASE (spec `53kus-woy60` N5), and the row that pins WHY `seen_sets` is keyed "
             "per `(type, setid)` rather than by setid alone. `SUPPORTED` iterates `plans` FIRST, so "
             "with a setid-only key the plan occupied the slot the spec-vs-spec comparison needed and "
             "the genuine Alpha/Beta conflict was NEVER reported. Measured: the setid-keyed version "
@@ -517,15 +517,15 @@ class CollisionTests(unittest.TestCase):
             (),
             (),
             ("setid",),
-            "A SETID IS A SHARED CROSS-TYPE TOPIC LABEL (D153 / spec `2lcqno` N1), so one token under "
+            "A SETID IS A SHARED CROSS-TYPE TOPIC LABEL (D153 / spec `53kus-woy60` N1), so one token under "
             "two record types is CORRECT and must report NOTHING about the setid. This row exists so "
             "the cross-type branch removed by E-01 cannot be re-added as a 'missing' check: it "
             "reported 29 findings on this repository's own default scope, EVERY ONE of them for "
-            "endorsed behavior. No `info`-severity variant either (spec `2lcqno` OQ-01 rejected it, "
+            "endorsed behavior. No `info`-severity variant either (spec `53kus-woy60` OQ-01 rejected it, "
             "because narrating the normal state teaches a reader to ignore the output)",
         ),
         (
-            "one setid used by a plan and a walkthrough (the sovauj shape)",
+            "one setid used by a plan and a walkthrough (the 96nad-baw84 shape)",
             (
                 (
                     f"{PLANS}/20260101-topic-01-aaa111-p.ipd.md",
@@ -539,9 +539,9 @@ class CollisionTests(unittest.TestCase):
             (),
             (),
             ("setid",),
-            "THE sovauj SHAPE: a plan in pending and a walkthrough sharing a setid across types. "
+            "THE 96nad-baw84 SHAPE: a plan in pending and a walkthrough sharing a setid across types. "
             "The existing cross-type clean row uses plans-plus-SPECS and therefore never covered "
-            "walkthroughs, leaving room for the regression sovauj reported. The walkthrough must "
+            "walkthroughs, leaving room for the regression 96nad-baw84 reported. The walkthrough must "
             "declare its own `- Id:` so the row cannot pass by accidentally tripping "
             "`check.id6-identity-slot` instead. Expected rules is () because an approved plan and "
             "walkthrough trip no incidental rules in the full sweep",
@@ -614,7 +614,7 @@ class CollisionTests(unittest.TestCase):
             (IDENTITY_SLOT, DRAFT_READY),
             ("execution.walkthrough.md", "abc123", "plan.ipd.md"),
             (),
-            "IDENTITY-SLOT RULE (b), the `p7dqwz` case: a file declaring NO Id must not SQUAT on "
+            "IDENTITY-SLOT RULE (b), the `65seb-xud22` case: a file declaring NO Id must not SQUAT on "
             "another file's id6 in its filename slot. This is the half that needs global knowledge "
             "(who OWNS `abc123`), which is why `check_collisions` gathers every file's declared and "
             "slot ids before evaluating. The finding must name the offender AND the owner",
@@ -646,7 +646,7 @@ class CollisionTests(unittest.TestCase):
                     f"{PLANS}/20260101-1357-01-assess-bugs.ipd.md",
                     # A CONFORMANT BODY under a legacy FILENAME, which is precisely this row's subject:
                     # the defect (or non-defect) under test is the NAME, so the body must not contribute
-                    # findings of its own. `check.ipd-lint-diagnostic` (lintreach `k9awrq`) runs the real
+                    # findings of its own. `check.ipd-lint-diagnostic` (lintreach `54vor-paz95`) runs the real
                     # linter over the plans sweep, and the inline stub this row used to carry tripped 20
                     # `IPD-*` diagnostics, which would have made the row fail for a reason unrelated to
                     # the slot-parsing trap it exists to guard. `_plan_text` supplies the `- Id:` this
@@ -654,7 +654,7 @@ class CollisionTests(unittest.TestCase):
                     # `check.identity-absent-from-name` reports here on purpose). `draft` is retained
                     # because this row's expected set includes `check.ipd-draft-ready-to-review`, which
                     # only fires on a placeholder-free `draft`.
-                    _plan_text("wvlk84", status="draft"),
+                    _plan_text("97huf-for50", status="draft"),
                 ),
                 (
                     f"{WALK}/20260101-1033-01-assess-bugs-and-tests.walkthrough.md",
@@ -677,8 +677,8 @@ class CollisionTests(unittest.TestCase):
             "naive slot parser reads `assess` as an id6 and flags every legacy file in the tree. "
             "Only a filename whose slot parses as a REAL id6 via the naming authority is checked, and "
             "this row is what holds that line. THE MUST-NOT COLUMN IS THE LOAD-BEARING HALF: findtier "
-            "`3i6rso` added `check.identity-absent-from-name`, which reports this record ON PURPOSE "
-            "(its declared `Id: wvlk84` is absent from its own filename, so `aw find` cannot locate "
+            "`35gic-teh45` added `check.identity-absent-from-name`, which reports this record ON PURPOSE "
+            "(its declared `Id: 97huf-for50` is absent from its own filename, so `aw find` cannot locate "
             "it by name), and the two rules must stay DISTINGUISHABLE - `check.id6-identity-slot` is "
             "an `error` about a foreign id6 in a real slot, while the advisory is a `warning` about a "
             "grandfathered name. This row passing with BOTH ids would mean the trap re-opened",
@@ -706,7 +706,7 @@ class CollisionTests(unittest.TestCase):
                 "20260101-demo-01-aaa111-a.ipd.md",
             ),
             (),
-            "IDENTITY-SLOT RULE (b) WITH A RETIRED OWNER (backlog e2j5w4, collpop t0jyb2): the "
+            "IDENTITY-SLOT RULE (b) WITH A RETIRED OWNER (backlog 27jaf-mik88, collpop 79zef-men57): the "
             "fixture is TERMINAL ON PURPOSE and this row exists because the corpus, not the rule logic, "
             "is what regressed. An executed plan's id6 is permanently cited, so a live walkthrough "
             "squatting it in its identity slot must be reported even when the owner is in terminal "
@@ -723,7 +723,7 @@ class CollisionTests(unittest.TestCase):
             (IDENTITY_SLOT,),
             ("slotaa", "fmbbb1"),
             (),
-            "IDENTITY-SLOT RULE (a) WITH A RETIRED VIOLATOR (backlog e2j5w4, collpop t0jyb2): the "
+            "IDENTITY-SLOT RULE (a) WITH A RETIRED VIOLATOR (backlog 27jaf-mik88, collpop 79zef-men57): the "
             "fixture is TERMINAL ON PURPOSE and this row exists because the corpus, not the rule logic, "
             "is what regressed. Rule (a) never consults another file, so widening only the global "
             "ownership gather would leave a retired violator blind while rule (b) passed. The detail "
@@ -802,19 +802,19 @@ class CollisionTests(unittest.TestCase):
 
         E-03: the setid rule's catalog home is I-16 (setid SEMANTICS), not I-09 (filename-grammar
         conformance), while the two id6 rules deliberately STAY on I-09 because the identity-slot rule
-        genuinely concerns the filename slot. Spec `pqsx96` Section 4 records the correction.
+        genuinely concerns the filename slot. Spec `32fex-teh78` Section 4 records the correction.
         """
         self.assertEqual(ce.rule_spec(SETID_COLLISION).invariant, "I-16")
         self.assertEqual(ce.rule_spec(ID6_COLLISION).invariant, "I-09")
         self.assertEqual(ce.rule_spec(IDENTITY_SLOT).invariant, "I-09")
 
     def test_the_setid_length_rules_are_registered_under_their_own_invariant(self):
-        """setidlen x75obw E-03/V-03. The two length rules are I-17, NOT I-16 and NOT I-09.
+        """setidlen 90noc-joc23 E-03/V-03. The two length rules are I-17, NOT I-16 and NOT I-09.
 
         I-16 is setid SEMANTICS (a shared topic label, not an identity) and a 30-character setid
         violates nothing that sentence says; I-09 is filename-grammar conformance, and the setid group
         in both naming regexes is deliberately UNBOUNDED so length can be a POLICY with two tiers and a
-        cutover. Spec `pqsx96` Section 4 records the choice and why widening I-16 was refused.
+        cutover. Spec `32fex-teh78` Section 4 records the choice and why widening I-16 was refused.
         """
         warn = ce.rule_spec(SETID_LEN_WARN)
         err = ce.rule_spec(SETID_LEN_ERROR)
@@ -829,7 +829,7 @@ class CollisionTests(unittest.TestCase):
 
 
 class LifecyclePlacementTests(unittest.TestCase):
-    """Tests for artifact lifecycle placement checking (IPD tl2b2r, backlog wlyg3g).
+    """Tests for artifact lifecycle placement checking (IPD 28kuz-vuy67, backlog 67xev-kus36).
 
     Asserts that artifact identities occupying more than one lifecycle location are reported
     deterministically across all lifecycle-bearing record types (plans, specs, backlog, prompts).
@@ -1168,7 +1168,7 @@ class LifecyclePlacementTests(unittest.TestCase):
         self.assertIn("terminal directory 'executed'", d_p.detail)
         self.assertIn("is stale", d_p.detail)
         self.assertIn("remove stale copy", d_p.recovery)
-        # Sibling defect 5bmq5f: ensure message does not merely repeat bare basename without directory
+        # Sibling defect 73mug-nav31: ensure message does not merely repeat bare basename without directory
         basename = "20260101-demo-01-aaa111-ok.ipd.md"
         self.assertNotIn(f"{basename} also in {basename}", d_p.detail)
         self.assertNotIn(f"{basename} also on {basename}", d_p.detail)
@@ -1299,7 +1299,7 @@ class Id6OutsideMetadataRegionTests(unittest.TestCase):
 
 
 class SetidLengthTests(unittest.TestCase):
-    """setidlen x75obw E-04 (catalog I-17): `check_setid_length` over a small records tree.
+    """setidlen 90noc-joc23 E-04 (catalog I-17): `check_setid_length` over a small records tree.
 
     THE BOUNDARY ROWS ARE THE POINT. The longest setid in the real repository is EXACTLY 24
     characters (`research-prompt-pipeline`), so the error threshold has ZERO MARGIN and the table pins
@@ -1513,7 +1513,7 @@ class EntryPointTests(unittest.TestCase):
             f"{PLANS}/not-a-grammar.md",
             # The defect in this file is its NAME, so its BODY is conformant (`_plan_text`), for the
             # same reason recorded on the legacy-name row in `CollisionTests`: since
-            # `check.ipd-lint-diagnostic` (lintreach `k9awrq`) runs the real linter over the plans
+            # `check.ipd-lint-diagnostic` (lintreach `54vor-paz95`) runs the real linter over the plans
             # sweep, a stub body would add a second, unrelated finding to every row below and each
             # row's expected set would then be asserting the fixture's sloppiness rather than the
             # composition it exists to pin. `draft` is retained because several rows expect
@@ -1617,7 +1617,7 @@ class EntryPointTests(unittest.TestCase):
             "EXCEPT for the one rule that distinguishes them, which is the whole point of comparing "
             "this row with the sweep row above. `all` is a SENTINEL expanding to the supported types, "
             "and its documented extra is the cross-tree COLLISION pass. A named-type run does NOT run "
-            "that pass, so (IPD sk7ggr E-06) it must SAY so rather than render an unqualified clean: "
+            "that pass, so (IPD 33tem-rom28 E-06) it must SAY so rather than render an unqualified clean: "
             "before that notice existed, `aw check research` reported `errors 0 warnings 0` and exited "
             "0 over a tree that held a real id6 collision. The notice is `info`, so it adds a line to "
             "the report WITHOUT failing the gate; the sweep row above must never carry it, because "
@@ -1696,7 +1696,7 @@ class RetiredAndIgnoredScopeTests(unittest.TestCase):
             # CONFORMANT, because the SCOPES rows below assert that the default scope over this tree
             # reports ZERO findings ("the state a maintainer expects `aw check` to report on a healthy
             # tree"). A stub body would make that claim false through
-            # `check.ipd-lint-diagnostic` (lintreach `k9awrq`), which is the one active plan the default
+            # `check.ipd-lint-diagnostic` (lintreach `54vor-paz95`), which is the one active plan the default
             # scope actually lints.
             _plan_text("aaa111", setid="demo"),
             False,
@@ -1906,7 +1906,7 @@ class RetiredAndIgnoredScopeTests(unittest.TestCase):
                 ),
                 # A valid conformant plan that must still be seen. Built with `_plan_text` rather than
                 # inline, because "conformant" now has to be TRUE: `check.ipd-lint-diagnostic`
-                # (lintreach `k9awrq`) runs the real linter over the plans sweep, and the inline stub
+                # (lintreach `54vor-paz95`) runs the real linter over the plans sweep, and the inline stub
                 # this row used to carry tripped 20 `IPD-*` diagnostics, which made the row fail while
                 # claiming the finding came from the ignored `tmp/` tree.
                 (
@@ -1932,7 +1932,7 @@ class RetiredAndIgnoredScopeTests(unittest.TestCase):
 
 
 class DynamicCutoverCheckEngineTests(unittest.TestCase):
-    """Plan ogs6a2: tests for dynamic cutovers in check_engine."""
+    """Plan 84hec-pum54: tests for dynamic cutovers in check_engine."""
 
     def test_deprecated_aliases_remain_accessible(self):
         self.assertEqual(ce.SPEC_ID6_CUTOVER_DATE, "20260828")
@@ -2010,7 +2010,7 @@ class DynamicCutoverCheckEngineTests(unittest.TestCase):
 
 
 class CheckIpdLintReachTerminalTreeTests(unittest.TestCase):
-    """IPD-M105 reachability from check_ipd_lint_reach into the terminal tree (plan lz0o6j E-04)."""
+    """IPD-M105 reachability from check_ipd_lint_reach into the terminal tree (plan 76cap-nuy42 E-04)."""
 
     def test_check_ipd_lint_reach_finds_post_cutover_plan_in_executed(self):
         """A post-cutover plan with to-review status in executed/ is reported with check.ipd-lint-diagnostic naming IPD-M105."""
@@ -2080,7 +2080,7 @@ class CheckIpdLintReachTerminalTreeTests(unittest.TestCase):
 
 
 class CarrierObligationWalkthroughRefusalTests(unittest.TestCase):
-    """Walkthrough paths are refused as Carrier-Evidence in evaluate_carrier_obligation (plan vtkfq8 E-03/E-04)."""
+    """Walkthrough paths are refused as Carrier-Evidence in evaluate_carrier_obligation (plan 55nuj-zit85 E-03/E-04)."""
 
     def test_walkthrough_live_path_refused(self):
         with tempfile.TemporaryDirectory() as td:
@@ -2138,7 +2138,7 @@ class CarrierObligationWalkthroughRefusalTests(unittest.TestCase):
 
 
 class CarrierDischargedRemedyTests(unittest.TestCase):
-    """Behavioral tests for discharged carrier remedy (plan xz59ai E-02, E-07)."""
+    """Behavioral tests for discharged carrier remedy (plan 55daf-xan46 E-02, E-07)."""
 
     def _setup_scratch_repo(self, td: str) -> Path:
         root = Path(td)
@@ -2348,7 +2348,7 @@ class CarrierDischargedRemedyTests(unittest.TestCase):
             self.assertIn(expected_line, drifts[0].recovery)
 
     def test_companion_backend_fixture_generic_remedy_non_raising(self):
-        """E-07 (updated by pbdtss E-03): companion backend fixture does not raise and emits logical .aw/records/... remedy."""
+        """E-07 (updated by 55gam-fin80 E-03): companion backend fixture does not raise and emits logical .aw/records/... remedy."""
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td) / "repo"
             repo.mkdir()
@@ -2459,17 +2459,17 @@ class CarrierDischargedRemedyTests(unittest.TestCase):
 
 
 class NameIdentityDriftTests(unittest.TestCase):
-    """Behavioral coverage for check_name_identity's `drift` bucket (findtier y43g6q E-01/E-04).
+    """Behavioral coverage for check_name_identity's `drift` bucket (findtier 16juk-rab15 E-01/E-04).
 
     Before commit 19313eed deleted `tests/test_name_identity_report.py` (585 lines), that module
     held coverage for `check_engine.check_name_identity`'s four buckets. The `drift` bucket is the
     ONLY one of the rule's four buckets with no live member on this tree (so a fixture is the
     only possible coverage), and disabling the branch was measured to leave the whole suite green.
 
-    THE CENSUS (backlog 0f809c sweep):
+    THE CENSUS (backlog 97her-cus58 sweep):
     36 fixtures across 14 modules currently declare a `- Set:` contradicting their own filename.
     The large majority are harmless because their module asserts nothing about setid resolution,
-    and plan y43g6q deliberately corrects only `tests/test_find_filters.py`'s four.
+    and plan 16juk-rab15 deliberately corrects only `tests/test_find_filters.py`'s four.
 
     TWO CLASSES MUST NOT BE "FIXED" BY FUTURE SWEEPS:
     1. Deliberate legacy-name traps: `tests/test_check_engine.py`'s
@@ -2502,7 +2502,7 @@ class NameIdentityDriftTests(unittest.TestCase):
 
 
 class CarrierEvidencePlanAndSpecDisposition(unittest.TestCase):
-    """Pin SATISFIED Carrier-Evidence plan and spec disposition rules (IPD 3392n9 / E-02)."""
+    """Pin SATISFIED Carrier-Evidence plan and spec disposition rules (IPD 21cow-zar75 / E-02)."""
 
     def _setup_repo(self, td: str) -> Path:
         root = Path(td)

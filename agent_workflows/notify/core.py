@@ -1,4 +1,4 @@
-"""Core abstractions, outbound sanitization, inbound routing, and checkpoint dispatcher (spec 6kwd2e R10).
+"""Core abstractions, outbound sanitization, inbound routing, and checkpoint dispatcher (spec 21bis-mex58 R10).
 
 Provides the Channel protocol, OutboundBatch / InboundEvent dataclasses,
 leak-sanitizing outbound pipeline (sanitize_outbound), user-level inbound routing
@@ -99,7 +99,7 @@ class OutboundBatch:
     """Batch of questions or status notification to be delivered off-machine.
 
     ``question_count`` is the total number of open member questions the batch
-    reports (spec 6kwd2e R10.4's N). ``None`` means ``len(questions)``, which is
+    reports (spec 21bis-mex58 R10.4's N). ``None`` means ``len(questions)``, which is
     the meaning every ungrouped batch already has.
     """
 
@@ -139,7 +139,7 @@ def sanitize_outbound(
     *,
     max_text: int | None = None,
 ) -> str:
-    """Sanitize outbound text before it leaves the machine (spec 6kwd2e R10.3).
+    """Sanitize outbound text before it leaves the machine (spec 21bis-mex58 R10.3).
 
     Pipeline guarantees:
     (1) strip ANSI escapes and control characters except newline and tab;
@@ -201,7 +201,7 @@ def build_batch(
     caps: Caps,
     repo: Path | str | None = None,
 ) -> OutboundBatch:
-    """Build a sanitized OutboundBatch from open questions (spec 6kwd2e R10.4).
+    """Build a sanitized OutboundBatch from open questions (spec 21bis-mex58 R10.4).
 
     In terse mode: only 'run <run-id>: N question(s) waiting; answer with aw runs answer <run-id>'.
     In full mode: additionally includes each question's sanitized text, options, and answer command.
@@ -521,7 +521,7 @@ def dispatch_checkpoint(
     state: dict[str, Any],
     repo: Path | str | None = None,
 ) -> None:
-    """Run notification checkpoint dispatch across all effective channels (spec 6kwd2e R10.7).
+    """Run notification checkpoint dispatch across all effective channels (spec 21bis-mex58 R10.7).
 
     Called at top of run_queue and immediately before run summary rendering.
     With no effective channel, does nothing and writes nothing.
@@ -572,7 +572,7 @@ def dispatch_checkpoint(
         if r.get("type", "question") == "question"
     }
 
-    # 1. Read open questions, deduplicated into groups (spec 6kwd2e R4). The
+    # 1. Read open questions, deduplicated into groups (spec 21bis-mex58 R4). The
     #    grouping is the same one `aw runs answer --group` recomputes, so a group
     #    id printed in a notification is one the CLI resolves.
     run_id = str(state.get("run_id") or run_dir.name)

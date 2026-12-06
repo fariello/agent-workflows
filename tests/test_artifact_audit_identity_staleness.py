@@ -1,6 +1,6 @@
-"""Tests for artifact_audit identity freshness (IPD 0a7v0x; retargeted by IPD h3jp4e).
+"""Tests for artifact_audit identity freshness (IPD 24waz-fes48; retargeted by IPD 79juq-xes15).
 
-`artifact_audit.build_index` holds no in-process cache (spec 4sd62s 4.5), so an in-place `- Id:`
+`artifact_audit.build_index` holds no in-process cache (spec 45xew-rij49 4.5), so an in-place `- Id:`
 rewrite between two lookups is reflected by the second. A caller-held `ArtifactIndex` can still be
 stale, and `find_artifact`'s tier-one verification closes the wrong answers that reach it:
 - Outcome 1: Stale positive returns fresh truth (None)

@@ -1,7 +1,7 @@
 """End-to-end behavioral tests for companion-safe runner prompts, carrier checks,
 companion record routing, and the fail-closed public-target merge guard.
 
-Covers IPD v8tqje (Set companion-bugs, Order 03; backlog rvxmzz items 6, 7, and 8).
+Covers IPD 34fez-wij12 (Set companion-bugs, Order 03; backlog 80zeh-bub49 items 6, 7, and 8).
 """
 
 from __future__ import annotations
@@ -644,7 +644,7 @@ class CompanionPromptPurityTests(unittest.TestCase):
                     staged_plan.read_text(encoding="utf-8"), "# modified by agent\n"
                 )
 
-                # Non-isolated (`lane_root=None`) remains byte-identical (spec 7ckptx R1.3)
+                # Non-isolated (`lane_root=None`) remains byte-identical (spec 50wuq-buw14 R1.3)
                 non_iso_review = runner_shared.build_review_prompt(
                     item, state, run_dir, plan_path, target, lane_root=None
                 )
@@ -1001,7 +1001,7 @@ class CompanionCarrierCheckTests(unittest.TestCase):
                 )
                 norm_p = staged.relative_to(wt).as_posix()
 
-                # Linked worktree inherits companion context (pbdtss)
+                # Linked worktree inherits companion context (55gam-fin80)
                 ok, reason = runner_shared.check_review_lane_artifacts(
                     target, handle, [norm_p]
                 )
@@ -1696,7 +1696,7 @@ class CompanionRecordRoutingAndMergeGuardTests(unittest.TestCase):
 
 @pytest.mark.core
 class TestCompanionRunnerBugFixes(unittest.TestCase):
-    """Behavioral tests for IPD 4vnd36 E-03 & E-04 companion fixes."""
+    """Behavioral tests for IPD 75yov-gej68 E-03 & E-04 companion fixes."""
 
     def test_backlog_close_isolated_non_gated_and_non_isolated_companion(self) -> None:
         from agent_workflows import artifact_meta

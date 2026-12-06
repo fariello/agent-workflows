@@ -1,6 +1,6 @@
 """`aw ipd recheck-readiness`: RE-EVALUATE a stale `- Readiness: no-go` instead of stranding a plan.
 
-Set rdyrecheck, Order 01 (plan qhy3i3). This module is the CLI SURFACE only; every judgement it
+Set rdyrecheck, Order 01 (plan 39vic-bis53). This module is the CLI SURFACE only; every judgement it
 renders is computed in :mod:`agent_workflows.plan_readiness` and :mod:`agent_workflows.review_findings`,
 so there is exactly one encoding of each rule and this file cannot drift from the gates it reports on.
 

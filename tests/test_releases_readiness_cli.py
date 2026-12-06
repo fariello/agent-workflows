@@ -1,4 +1,4 @@
-"""End-to-end behavioral tests for ``aw releases readiness`` (IPD wa64wz E-06).
+"""End-to-end behavioral tests for ``aw releases readiness`` (IPD 24bad-zec78 E-06).
 
 Every arm drives the command or gate over synthetic temp trees and asserts on
 observable outputs, exit codes, and filesystem state (no source reading, P16).

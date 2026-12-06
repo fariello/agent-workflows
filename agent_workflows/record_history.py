@@ -1,9 +1,9 @@
-"""Read side of the retired global workflow-history sidecar (spec 20260818-68ifnu-02, Section 3).
+"""Read side of the retired global workflow-history sidecar (spec 20260818-62gab-muh89-02, Section 3).
 
 The sidecar was ONE file per repo, `.aw/records/history.jsonl`, keyed by id6, each line a JSON object
 `{id6, date, tree, workflow, actor, message}`; rename/regroup records added `verb`, `from_name`,
-`to_name` and `key_kind` (the rename ledger of IPD 52zgqr). The metadata cutover (spec `4sd62s` 5.2
-step 2, plan `g45vyv`) retired every writer: `append`, `append_advisory`, `append_rename` and
+`to_name` and `key_kind` (the rename ledger of IPD 66her-rov12). The metadata cutover (spec `45xew-rij49` 5.2
+step 2, plan `37fac-dib97`) retired every writer: `append`, `append_advisory`, `append_rename` and
 `record_rename`. Status and history now live in each record's own `meta/<id6>.jsonl` log, and a
 `rename` event (4.2 PATH HISTORY) replaces the rename ledger. Migration step 2 imports each sidecar
 record as a `legacy` event and moves the file into the gitignored export.
@@ -64,7 +64,7 @@ def read_all(repo_root) -> List[dict]:
 
 # Parse "workflow" + "actor" out of the free tail when it matches "<workflow> (<actor>): <message>".
 #
-# LAZY ACTOR CAPTURE, for the reason spelled out at `ipd_lint._HISTORY_ATTRIB_RE` (plan fn2l1u E-08b).
+# LAZY ACTOR CAPTURE, for the reason spelled out at `ipd_lint._HISTORY_ATTRIB_RE` (plan 58vog-kom81 E-08b).
 # `[^)]*` stopped at the first `)`, so a parenthesized actor did not parse here either, and this
 # pattern is not merely cosmetic: it feeds `ipd_lifecycle._plan_status_events`, so
 # `derive_plan_status` read a plan whose newest record was a parenthesized `executed` as still being
@@ -76,7 +76,7 @@ def read_all(repo_root) -> List[dict]:
 # `- 2026-07-26 fleshed to a design spec from research (actor): msg`) and remain unparsed here. That is
 # a separate defect: fixing it means deciding what the workflow token IS, which is a grammar change
 # rather than a bound widening, and it affects only this sidecar migration path (no gate). Left out of
-# fn2l1u on purpose; see that plan's Deferred section.
+# 58vog-kom81 on purpose; see that plan's Deferred section.
 _TAIL_RE = _re.compile(r"^(?P<workflow>\S+)\s*\((?P<actor>.*?)\):\s*(?P<message>.*)$")
 
 

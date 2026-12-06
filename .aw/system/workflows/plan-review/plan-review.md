@@ -110,7 +110,7 @@ For each eligible plan, execute the following steps in order. When recording fin
 
 1. Read and apply `steps/_kernel.md`.
 2. Read and apply `steps/p-proofread.md`.
-3. If the plan is an Order-00 orchestrator, skip check T (orchestrators are not rated by T, per spec `k3yx72` Section 5.1). Otherwise, read and apply `steps/t-tier.md` to rate the plan as `simple`, `standard`, or `complex`.
+3. If the plan is an Order-00 orchestrator, skip check T (orchestrators are not rated by T, per spec `34var-nim29` Section 5.1). Otherwise, read and apply `steps/t-tier.md` to rate the plan as `simple`, `standard`, or `complex`.
 4. Run the checks for the assigned tier, reading and applying `steps/_findings.md` with each check:
    - **`simple` tier:**
      - Read and apply `steps/q-quick-risk.md`.

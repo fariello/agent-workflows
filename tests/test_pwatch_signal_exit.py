@@ -1,4 +1,4 @@
-"""Behavioral tests for pwatch signal exits and handler restoration (IPD ww744p).
+"""Behavioral tests for pwatch signal exits and handler restoration (IPD 36had-bow81).
 
 Pins:
 1. SIGTERM returns exit code 143 (precedent: render_stream and oc_runipd).

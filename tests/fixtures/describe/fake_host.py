@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Scriptable fake OpenCode v1/v2 host executable for m0001_describe tests (ya4ee4 E-09).
+"""Scriptable fake OpenCode v1/v2 host executable for m0001_describe tests (69wib-tex39 E-09).
 
 Answers ``--version``, OpenCode v1 ``debug agent aw-describe``, OpenCode v2
 ``debug agents``, and ``run`` (reading stdin and emitting OpenCode JSON events
