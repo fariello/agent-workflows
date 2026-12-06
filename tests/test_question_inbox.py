@@ -48,6 +48,7 @@ import pytest
 
 from agent_workflows import (
     question_inbox,
+    question_schema,
     run_ledger_schema,
     runner_shared,
     set_records,
@@ -1272,3 +1273,54 @@ class TestExternalRecordsQuestionInbox:
         assert len(consumed_evs) == 1
         assert consumed_evs[0]["commit"] is None
         assert consumed_evs[0]["unversioned"] is True
+
+
+def test_question_inbox_v2_reexports_and_fingerprint_parity() -> None:
+    """Verify question_inbox re-exports question_schema primitives and hashes v1/v2 identically."""
+    assert question_inbox.QID_PATTERN == question_schema.RUN_QID_PATTERN
+    assert (
+        question_inbox._has_disallowed_control_chars
+        is question_schema.has_disallowed_control_chars
+    )
+    assert (
+        question_inbox.question_fingerprint_v2
+        is question_schema.question_fingerprint_v2
+    )
+
+    v1 = {
+        "schema": "aw.question/v1",
+        "question_id": "01-26mew-ziv99-a1-q1",
+        "artifact_id6": "26mew-ziv99",
+        "text": "Should we keep strict validation?",
+        "options": ["Keep strict", "Allow partial"],
+        "option_details": ["Refuse missing keys.", "Permit fallback."],
+        "gates_verdict": True,
+        "evidence": ["Spec 95cah-bic45 R-02."],
+    }
+    v2 = question_schema.normalize_v1_question(v1)
+    assert question_schema.validate_question_v2(v2, scope="run").ok is True
+
+    fp_v1 = question_inbox.question_fingerprint(v1["text"], v1["options"])
+    fp_v2_opts = question_inbox.question_fingerprint(
+        v2["subject_and_purpose"], v2["options"]
+    )
+    fp_v2_inbox = question_inbox.question_fingerprint_v2(v2)
+    fp_v2_schema = question_schema.question_fingerprint_v2(v2)
+
+    assert fp_v1 == fp_v2_opts == fp_v2_inbox == fp_v2_schema
+
+    # Confirm delegation to runner_shared.question_fingerprint still passes None unchanged
+    # when options is None and extracts labels when options holds v2 mappings.
+    with mock.patch.object(
+        runner_shared, "question_fingerprint", wraps=runner_shared.question_fingerprint
+    ) as spy:
+        question_inbox.question_fingerprint("Free text?", None)
+        spy.assert_called_once_with("Free text?", None)
+
+    with mock.patch.object(
+        runner_shared, "question_fingerprint", wraps=runner_shared.question_fingerprint
+    ) as spy:
+        question_inbox.question_fingerprint(v2["subject_and_purpose"], v2["options"])
+        spy.assert_called_once_with(
+            v2["subject_and_purpose"], ["Keep strict", "Allow partial"]
+        )

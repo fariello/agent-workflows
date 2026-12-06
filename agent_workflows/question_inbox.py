@@ -19,12 +19,12 @@ from typing import Any, Mapping, NamedTuple, Optional, Sequence
 
 from filelock import FileLock
 
-from agent_workflows import artifact_core, set_records
+from agent_workflows import question_schema, set_records
 
-# Run-scoped question id grammar:
+# Run-scoped question id grammar (defined once in question_schema.RUN_QID_PATTERN):
 # e.g. '01-19niq-dom55-a1-q1', '04-57xaf-ruv70-a2-cache_size', '01-43bim-tox82-a1-topic'
-QID_PATTERN = rf"\A[0-9]{{2,}}-(?:{artifact_core.ARTIFACT_ID_PATTERN})-a[0-9]+-[A-Za-z0-9._-]{{1,40}}\Z"
-QID_RE = re.compile(QID_PATTERN, re.ASCII)
+QID_PATTERN = question_schema.RUN_QID_PATTERN
+QID_RE = question_schema.RUN_QID_RE
 
 QUESTION_SCHEMA = "aw.question/v1"
 ANSWER_SCHEMA = "aw.answer/v1"
@@ -41,11 +41,26 @@ MAX_CHANNEL_LENGTH = 200
 MAX_SENDER_LENGTH = 200
 
 
+question_fingerprint_v2 = question_schema.question_fingerprint_v2
+
+
 def question_fingerprint(text: str, options: Any = None) -> str:
-    """Compute question fingerprint using shared implementation."""
+    """Compute question fingerprint using shared implementation.
+
+    Extracts option label strings when ``options`` contains ``aw.question/v2``
+    option mappings so v1 string lists and v2 object lists yield identical
+    fingerprints while preserving delegation to ``runner_shared.question_fingerprint``.
+    """
     from agent_workflows import runner_shared
 
-    return runner_shared.question_fingerprint(text, options)
+    normalized_options = options
+    if (
+        isinstance(options, Sequence)
+        and not isinstance(options, (str, bytes))
+        and any(isinstance(opt, Mapping) for opt in options)
+    ):
+        normalized_options = question_schema.option_labels({"options": options})
+    return runner_shared.question_fingerprint(text, normalized_options)
 
 
 class AnswerResult(NamedTuple):
@@ -309,15 +324,7 @@ def resolve_answer_path(run_dir: Path, qid: str) -> Path:
     return target
 
 
-def _has_disallowed_control_chars(text: str) -> bool:
-    """Return True if text contains control characters other than newline and tab."""
-    for ch in text:
-        if ch in ("\n", "\t"):
-            continue
-        code = ord(ch)
-        if code < 32 or code == 127 or unicodedata.category(ch) == "Cc":
-            return True
-    return False
+_has_disallowed_control_chars = question_schema.has_disallowed_control_chars
 
 
 def _append_jsonl(path: Path, payload: Mapping[str, Any]) -> None:
