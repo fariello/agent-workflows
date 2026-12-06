@@ -7323,11 +7323,34 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Filter to show only artifacts with unresolved open questions.",
     )
     p_attention.add_argument(
+        "--cols",
+        "--columns",
+        dest="columns",
+        action="append",
+        default=[],
+        metavar="COLS",
+        help=(
+            "Select table columns to display (comma-separated or repeated). "
+            "Valid columns: status, run (alias: runner), type, blocks, priority, "
+            "readiness, oqs, exec, valid, date, setid, path, n, id, deps. "
+            "Pass an explicit list (e.g. --cols status,run,type,setid,id) or relative "
+            "removals/additions (e.g. --cols=-oqs,-exec,-valid or --cols ~oqs,~exec)."
+        ),
+    )
+    runs_toggle_grp = p_attention.add_mutually_exclusive_group()
+    runs_toggle_grp.add_argument(
         "--runs",
         dest="runs",
         action="store_true",
         default=False,
-        help="Show live runner session status for items in active runs.",
+        help="Show live runner session status in the 'Run' column (on by default in table view).",
+    )
+    runs_toggle_grp.add_argument(
+        "--no-runs",
+        dest="no_runs",
+        action="store_true",
+        default=False,
+        help="Hide the 'Run' column and skip scanning live runner sessions.",
     )
     p_attention.set_defaults(arcive_state=[], active_state=[])
     run_status_grp = p_attention.add_mutually_exclusive_group()

@@ -4675,6 +4675,132 @@ def _abbrev_readiness(readiness: Optional[str]) -> str:
     return _READINESS_ABBREV.get(rd.lower(), rd[:9])
 
 
+#: Canonical columnar table column keys in default display order.
+TABLE_COLUMNS: Tuple[str, ...] = (
+    "status",
+    "run",
+    "type",
+    "blocks",
+    "priority",
+    "readiness",
+    "oqs",
+    "exec",
+    "valid",
+    "date",
+    "setid",
+    "n",
+    "id",
+    "deps",
+)
+
+#: Case-insensitive column aliases accepted by `--cols` / `--columns`.
+TABLE_COLUMN_ALIASES: Dict[str, str] = {
+    "status": "status",
+    "st": "status",
+    "state": "status",
+    "run": "run",
+    "runs": "run",
+    "runner": "run",
+    "run-status": "run",
+    "run_status": "run",
+    "type": "type",
+    "tree": "type",
+    "kind": "type",
+    "blocks": "blocks",
+    "block": "blocks",
+    "blocking": "blocks",
+    "release": "blocks",
+    "priority": "priority",
+    "prio": "priority",
+    "p": "priority",
+    "readiness": "readiness",
+    "ready": "readiness",
+    "rd": "readiness",
+    "oqs": "oqs",
+    "oq": "oqs",
+    "questions": "oqs",
+    "exec": "exec",
+    "executed": "exec",
+    "valid": "valid",
+    "validated": "valid",
+    "validation": "valid",
+    "date": "date",
+    "setid": "setid",
+    "set": "setid",
+    "path": "path",
+    "n": "n",
+    "num": "n",
+    "order": "n",
+    "id": "id",
+    "id6": "id",
+    "deps": "deps",
+    "dep": "deps",
+    "dependencies": "deps",
+}
+
+
+def parse_table_columns(
+    raw: str | Sequence[str] | None,
+) -> Optional[Tuple[str, ...]]:
+    """Parse `--cols` / `--columns` specifications into canonical column keys.
+
+    Accepts comma-separated and/or repeated values (case-insensitive):
+    - Explicit list: ``status,run,type,setid,id`` -> exact selected columns in order.
+    - Relative adjustments from the default set: ``-oqs,-exec,-valid`` or ``+path``.
+    - Keywords ``all`` / ``default`` expand to :data:`TABLE_COLUMNS`.
+
+    Raises ``ValueError`` on unknown column names or an empty resulting column set.
+    """
+    if raw is None:
+        return None
+    if isinstance(raw, str):
+        raw_items: List[str] = [raw]
+    else:
+        raw_items = [str(v) for v in raw if v is not None]
+    tokens: List[str] = []
+    for chunk in raw_items:
+        for part in chunk.split(","):
+            tok = part.strip()
+            if tok:
+                tokens.append(tok)
+    if not tokens:
+        return None
+
+    def _resolve_col(name: str) -> str:
+        low = name.strip().lower()
+        mapped = TABLE_COLUMN_ALIASES.get(low)
+        if mapped is None:
+            valid_list = ", ".join((*TABLE_COLUMNS, "path"))
+            raise ValueError(f"unknown column {name!r}; valid columns: {valid_list}")
+        return mapped
+
+    all_relative = all(t.startswith(("-", "~", "+")) for t in tokens)
+    selected: List[str] = list(TABLE_COLUMNS) if all_relative else []
+
+    for tok in tokens:
+        if tok.startswith(("-", "~")):
+            col = _resolve_col(tok[1:])
+            selected = [c for c in selected if c != col]
+        elif tok.startswith("+"):
+            col = _resolve_col(tok[1:])
+            if col not in selected:
+                selected.append(col)
+        else:
+            low = tok.lower()
+            if low in ("all", "default"):
+                for col in TABLE_COLUMNS:
+                    if col not in selected:
+                        selected.append(col)
+            else:
+                col = _resolve_col(tok)
+                if col not in selected:
+                    selected.append(col)
+
+    if not selected:
+        raise ValueError("at least one column must be selected for --cols/--columns")
+    return tuple(selected)
+
+
 def _render_table_row(
     it: Item,
     term: T.Term,
@@ -4684,14 +4810,18 @@ def _render_table_row(
     repo_root: Optional[Path] = None,
     gate_in_header: bool = False,
     set_w: int = 5,
+    path_w: int = 4,
     num_w: int = 2,
     id6_w: int = 6,
     oq_w: int = 3,
     exec_w: int = 4,
     valid_w: int = 5,
+    run_w: int = 14,
+    run_has_glyph: bool = True,
     id_map: Optional[Dict[str, Item]] = None,
     runs_mode: bool = False,
     run_state: Optional[str] = None,
+    columns: Optional[Sequence[str]] = None,
 ) -> str:
     st_raw = _abbrev_status(it.native_status)
     # ONE resolution per row, from the shared resolver (R10.3). Computed even when `colored` is
@@ -4711,24 +4841,39 @@ def _render_table_row(
     st_marker = term.format_lifecycle_marker(resolved, width=2, style=colored)
     st_col = st_marker + T.pad_visible(st_styled, 8)
 
-    if runs_mode:
-        run_raw = (run_state or "-")[:14]
-        if run_raw == "-":
-            run_marker = "  "
-            if colored:
-                run_styled = term.color256("-", 244)
-            else:
-                run_styled = "-"
+    active_cols = (
+        tuple(columns)
+        if columns is not None
+        else (
+            TABLE_COLUMNS
+            if runs_mode
+            else tuple(c for c in TABLE_COLUMNS if c != "run")
+        )
+    )
+    include_run = "run" in active_cols
+
+    run_col = ""
+    if include_run:
+        run_raw = run_state or "-"
+        eff_run_w = max(run_w, len(run_raw))
+        if not run_has_glyph and run_raw == "-":
+            run_styled = term.color256("-", 244) if colored else "-"
+            run_col = T.pad_visible(run_styled, eff_run_w)
         else:
-            run_resolved = _resolve_run_lifecycle(run_raw)
-            run_marker = term.format_lifecycle_marker(
-                run_resolved, width=2, style=colored
-            )
-            if colored:
-                run_styled = term.style_lifecycle_text(run_raw, run_resolved)
+            if run_raw == "-":
+                run_marker = "  "
+                run_styled = term.color256("-", 244) if colored else "-"
             else:
-                run_styled = run_raw
-        run_col = f"{run_marker}{T.pad_visible(run_styled, 14)}"
+                run_resolved = _resolve_run_lifecycle(run_raw)
+                run_marker = term.format_lifecycle_marker(
+                    run_resolved, width=2, style=colored
+                )
+                run_styled = (
+                    term.style_lifecycle_text(run_raw, run_resolved)
+                    if colored
+                    else run_raw
+                )
+            run_col = f"{run_marker}{T.pad_visible(run_styled, eff_run_w)}"
 
     type_word = _SINGULAR_TYPE.get(it.tree, it.tree)
     tp_raw = type_word[:8]
@@ -4929,16 +5074,34 @@ def _render_table_row(
             else "  [stale-review]"
         )
 
-    if runs_mode:
-        row_line = (
-            f"{st_col} {run_col} {tp_col} {blk_col} {prio_col} {rd_col} {oq_col} "
-            f"{exec_col} {valid_col} {date_col} {set_col} {num_col} {id6_col} {deps_col}{inline_gate}{stale_marker}"
-        )
-    else:
-        row_line = (
-            f"{st_col} {tp_col} {blk_col} {prio_col} {rd_col} {oq_col} "
-            f"{exec_col} {valid_col} {date_col} {set_col} {num_col} {id6_col} {deps_col}{inline_gate}{stale_marker}"
-        )
+    path_val = it.path
+    path_styled = (
+        _colorize_tree_segment(term, path_val, it.tree) if colored else path_val
+    )
+    path_pad = " " * max(0, path_w - len(path_val))
+    path_col = f"{path_styled}{path_pad}"
+
+    col_cells = {
+        "status": st_col,
+        "run": run_col,
+        "type": tp_col,
+        "blocks": blk_col,
+        "priority": prio_col,
+        "readiness": rd_col,
+        "oqs": oq_col,
+        "exec": exec_col,
+        "valid": valid_col,
+        "date": date_col,
+        "setid": set_col,
+        "path": path_col,
+        "n": num_col,
+        "id": id6_col,
+        "deps": deps_col,
+    }
+    row_line = (
+        " ".join(col_cells[c] for c in active_cols if c in col_cells)
+        + f"{inline_gate}{stale_marker}"
+    )
     if details and it.detail_text:
         tag = it.detail_kind or "summary"
         safe_text = _safe_detail(it.detail_text)
@@ -5358,14 +5521,16 @@ def render_table(
     order_by: Optional[str] = None,
     legend: bool = True,
     id_map: Optional[Dict[str, Item]] = None,
-    runs_mode: bool = False,
+    runs_mode: bool = True,
     run_map: Optional[Dict[str, str]] = None,
     directly_named: Optional[Collection[str]] = None,
+    columns: Optional[Sequence[str]] = None,
 ) -> str:
     """Render items in a compact columnar table for interactive/TTY viewing.
 
-    Columns: Status (8), [Run (14)], Type (8), Blocks (6), Priority (8), Readiness (9), OQs (3), Exec (4), Valid (5), Date (8), SetID, N, ID6 (6), Deps.
-    Sorted by Type, Blocking (non-blocking first), SetID, N, ID6, Priority (none first, then low, med, high), name.
+    Default columns: Status, Run (dynamically sized to visible run states), Type, Blocks,
+    Priority, Readiness, OQs, Exec, Valid, Date, SetID (or Path with ``long=True``), N, ID, Deps.
+    Pass ``columns`` (from :func:`parse_table_columns`) to display a chosen subset/order.
     """
     if term is None:
         term = T.Term(color=True)
@@ -5384,7 +5549,18 @@ def render_table(
         except Exception:
             pass
 
-    if runs_mode and run_map is None and repo_root is not None:
+    active_cols: Tuple[str, ...] = (
+        tuple(columns)
+        if columns is not None
+        else (
+            TABLE_COLUMNS
+            if runs_mode
+            else tuple(c for c in TABLE_COLUMNS if c != "run")
+        )
+    )
+    include_run = "run" in active_cols
+
+    if include_run and run_map is None and repo_root is not None:
         run_map = get_active_runs_map(repo_root)
     elif run_map is None:
         run_map = {}
@@ -5459,12 +5635,20 @@ def render_table(
         it.path if long else _extract_identity_parts(it)[1] for it in visible
     ]
     set_w = max(len(col_title), max((len(s) for s in visible_set_vals), default=0))
+    path_w = max(len("Path"), max((len(it.path) for it in visible), default=0))
 
     visible_num_lens = [len(_extract_identity_parts(it)[2]) for it in visible]
     num_w = max(len("N"), max(visible_num_lens, default=2), 2)
 
     visible_id_lens = [len(_extract_identity_parts(it)[3]) for it in visible]
     id6_w = max(6, max(visible_id_lens, default=6))
+
+    visible_run_states = [
+        (_item_run_status(it, run_map) if include_run else None) for it in visible
+    ]
+    visible_run_texts = [st or "-" for st in visible_run_states]
+    run_has_glyph = any(txt != "-" for txt in visible_run_texts)
+    run_w = max(len("Run"), max((len(txt) for txt in visible_run_texts), default=1))
 
     visible_oq_lens = []
     visible_exec_lens = []
@@ -5489,8 +5673,9 @@ def render_table(
     # WIDENED FROM 8 TO 10 to match `_render_table_row`'s Status column, which now carries the
     # lifecycle glyph in its first two columns ahead of the status word. Two leading spaces rather
     # than a `ljust(10)` so the word `Status` still sits above the WORD it labels rather than above
-    # the glyph. The column ORDER and COUNT are unchanged (Section 12).
+    # the glyph.
     st_hdr = "  " + "Status".ljust(8)
+    run_hdr = ("  " if run_has_glyph else "") + "Run".ljust(run_w)
     tp_hdr = "Type".ljust(8)
     blk_hdr = "Blocks"
     prio_hdr = "Priority"
@@ -5500,24 +5685,32 @@ def render_table(
     valid_hdr = "Valid".rjust(valid_w)
     date_hdr = "Date".ljust(8)
     set_hdr = col_title.ljust(set_w)
+    path_hdr = "Path".ljust(path_w)
     num_hdr = "N".ljust(num_w)
     id6_hdr = "ID".ljust(id6_w)
+    deps_hdr = "Deps"
 
-    if runs_mode:
-        run_hdr = "  " + "Run".ljust(14)
-        header = (
-            f"{st_hdr} {run_hdr} {tp_hdr} {blk_hdr} {prio_hdr} {rd_hdr} {oq_hdr} "
-            f"{exec_hdr} {valid_hdr} {date_hdr} {set_hdr} {num_hdr} {id6_hdr} Deps"
-        )
-    else:
-        header = (
-            f"{st_hdr} {tp_hdr} {blk_hdr} {prio_hdr} {rd_hdr} {oq_hdr} "
-            f"{exec_hdr} {valid_hdr} {date_hdr} {set_hdr} {num_hdr} {id6_hdr} Deps"
-        )
+    col_headers = {
+        "status": st_hdr,
+        "run": run_hdr,
+        "type": tp_hdr,
+        "blocks": blk_hdr,
+        "priority": prio_hdr,
+        "readiness": rd_hdr,
+        "oqs": oq_hdr,
+        "exec": exec_hdr,
+        "valid": valid_hdr,
+        "date": date_hdr,
+        "setid": set_hdr,
+        "path": path_hdr,
+        "n": num_hdr,
+        "id": id6_hdr,
+        "deps": deps_hdr,
+    }
+    header = " ".join(col_headers[c] for c in active_cols if c in col_headers)
     lines.append(term.colorize(header, "bold") if colored else header)
 
-    for it in visible:
-        run_st = _item_run_status(it, run_map) if runs_mode else None
+    for it, run_st in zip(visible, visible_run_states):
         lines.append(
             _render_table_row(
                 it,
@@ -5528,33 +5721,40 @@ def render_table(
                 repo_root=repo_root,
                 gate_in_header=bool(shared_gate),
                 set_w=set_w,
+                path_w=path_w,
                 num_w=num_w,
                 id6_w=id6_w,
                 oq_w=oq_w,
                 exec_w=exec_w,
                 valid_w=valid_w,
+                run_w=run_w,
+                run_has_glyph=run_has_glyph,
                 id_map=id_map,
-                runs_mode=runs_mode,
+                runs_mode=include_run,
                 run_state=run_st,
+                columns=active_cols,
             )
         )
 
     if legend:
-        oqs_lbl = term.colorize("OQs", "bold") if colored else "OQs"
-        exec_lbl = term.colorize("Exec", "bold") if colored else "Exec"
-        valid_lbl = term.colorize("Valid", "bold") if colored else "Valid"
-        deps_lbl = term.colorize("Deps", "bold") if colored else "Deps"
-        if runs_mode:
+        legend_parts: List[str] = []
+        if include_run:
             run_lbl = term.colorize("Run", "bold") if colored else "Run"
-            lines.append(
-                f"{run_lbl} = Active runner state, {oqs_lbl} = Open Questions (open/total), {exec_lbl} = Executed items, "
-                f"{valid_lbl} = Validated items, {deps_lbl} = Dependencies"
-            )
-        else:
-            lines.append(
-                f"{oqs_lbl} = Open Questions (open/total), {exec_lbl} = Executed items, "
-                f"{valid_lbl} = Validated items, {deps_lbl} = Dependencies"
-            )
+            legend_parts.append(f"{run_lbl} = Active runner state")
+        if "oqs" in active_cols:
+            oqs_lbl = term.colorize("OQs", "bold") if colored else "OQs"
+            legend_parts.append(f"{oqs_lbl} = Open Questions (open/total)")
+        if "exec" in active_cols:
+            exec_lbl = term.colorize("Exec", "bold") if colored else "Exec"
+            legend_parts.append(f"{exec_lbl} = Executed items")
+        if "valid" in active_cols:
+            valid_lbl = term.colorize("Valid", "bold") if colored else "Valid"
+            legend_parts.append(f"{valid_lbl} = Validated items")
+        if "deps" in active_cols:
+            deps_lbl = term.colorize("Deps", "bold") if colored else "Deps"
+            legend_parts.append(f"{deps_lbl} = Dependencies")
+        if legend_parts:
+            lines.append(", ".join(legend_parts))
         if any(it.review_stale for it in visible):
             lines.append(
                 "legend: [stale-review] review may be stale (aw show stale-reviews)"
@@ -5574,23 +5774,24 @@ def render_board(
     repo_root: Path | None = None,
     order_by: Optional[str] = None,
     id_map: Optional[Dict[str, Item]] = None,
-    runs_mode: bool = False,
+    runs_mode: Optional[bool] = None,
     run_map: Optional[Dict[str, str]] = None,
     directly_named: Optional[Collection[str]] = None,
+    columns: Optional[Sequence[str]] = None,
 ) -> str:
     """Render the attention board.
 
-    When ``term`` is colored (a real TTY / FORCE_COLOR), the human view renders the columnar
-    table (Status, [Run], Type, Blocks, Priority, Readiness, OQs, Exec, Valid, Date, SetID, ID6, Deps). When color is OFF
-    (piped / agent / NO_COLOR / no ``term``), it emits the stable machine-readable
-    ``- [tree] path (status){gate}`` form so agents and grep keep a fixed, parseable shape. Under an
-    explicit order, the non-colored board emits a single flat, globally-ordered list (sections are
-    absent by design); under the default order, items are partitioned into attention class sections.
+    When ``term`` is colored (a real TTY / FORCE_COLOR) or ``columns`` is explicitly given,
+    the human view renders the columnar table (Status, Run, Type, Blocks, Priority, Readiness,
+    OQs, Exec, Valid, Date, SetID, N, ID, Deps). When color is OFF and no ``columns`` are
+    specified (piped / agent / NO_COLOR / no ``term``), it emits the stable machine-readable
+    ``- [tree] path (status){gate}`` form so agents and grep keep a fixed, parseable shape.
     """
     if term is None:
         term = T.Term(color=False)
     colored = bool(getattr(term, "color", False))
-    if colored:
+    if colored or columns is not None:
+        eff_runs = True if runs_mode is None else bool(runs_mode)
         return render_table(
             items,
             drift,
@@ -5602,10 +5803,12 @@ def render_board(
             order_by=order_by,
             legend=True if legend is None else legend,
             id_map=id_map,
-            runs_mode=runs_mode,
+            runs_mode=eff_runs,
             run_map=run_map,
             directly_named=directly_named,
+            columns=columns,
         )
+    runs_mode = bool(runs_mode)
     if legend is None:
         legend = colored
 
@@ -6786,6 +6989,22 @@ def _run_with_scan_once(
     type_filters = set(selector_spec.types)
     selectors_arg = getattr(args, "selectors", None) or []
 
+    try:
+        selected_columns = parse_table_columns(getattr(args, "columns", None))
+    except ValueError as exc:
+        if ctx.is_agent or ctx.is_json:
+            res = CommandResult(
+                command="attention",
+                status="cannot-run",
+                exit_code=2,
+                summary=str(exc),
+                verified=False,
+                complete=False,
+            )
+            return get_renderer(ctx).emit(res, ctx)
+        sys.stderr.write(f"error: {exc}\n")
+        return 2
+
     meta_ctx = _meta.legacy_context(repo_root)
     records_root = Path(meta_ctx.logical_roots["records"])
     fmt_early = getattr(args, "format", None)
@@ -7102,9 +7321,10 @@ def _run_with_scan_once(
 
     order_keys = [k.strip() for k in order_by.split(",") if k.strip()]
     runs_in_order = any(k in ("runs", "run") for k in order_keys)
-    runs_arg = getattr(args, "runs", False)
+    runs_arg = bool(getattr(args, "runs", False))
+    no_runs_arg = bool(getattr(args, "no_runs", False))
     runs_needed = (
-        bool(runs_arg)
+        runs_arg
         or bool(run_status_filters)
         or runs_in_order
         or active_flag
@@ -7415,9 +7635,19 @@ def _run_with_scan_once(
         long = getattr(args, "long", False)
         show_all = effective_show_all
         details = getattr(args, "details", False)
-        runs_mode = runs_needed
+        show_table = bool(colored or selected_columns is not None)
+        if selected_columns is not None:
+            runs_mode = "run" in selected_columns
+        elif no_runs_arg:
+            runs_mode = False
+        elif runs_arg:
+            runs_mode = True
+        else:
+            runs_mode = show_table or runs_needed
+        if runs_mode and not runs_needed and repo_root is not None:
+            run_map = get_active_runs_map(repo_root)
 
-        if not colored:
+        if not show_table:
             if is_explicit_order(order_by):
                 board = render_board(
                     items,
@@ -7483,7 +7713,8 @@ def _run_with_scan_once(
                         )
         else:
             board_id_map = all_items_by_id
-            if use_db_first:
+            needs_deps = selected_columns is None or "deps" in selected_columns
+            if use_db_first and needs_deps:
                 visible_for_deps = [
                     it
                     for it in items
@@ -7505,13 +7736,14 @@ def _run_with_scan_once(
                 term=term,
                 long=long,
                 details=details,
-                legend=True,
+                legend=colored,
                 repo_root=repo_root,
                 order_by=order_by,
                 id_map=board_id_map,
                 runs_mode=runs_mode,
                 run_map=run_map,
                 directly_named=directly_named,
+                columns=selected_columns,
             )
 
         total_matching = len(items)

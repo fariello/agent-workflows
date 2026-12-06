@@ -682,7 +682,7 @@ class StaleResearchReclassifyTests(unittest.TestCase):
                 self.assertEqual(att.run(args_col), 0)
             stripped = re.sub(r"\033\[[0-9;]*m", "", buf_col.getvalue())
             self.assertIn(
-                "Status   Type     Blocks Priority Readiness OQs Exec Valid Date     ",
+                "Status   Run Type     Blocks Priority Readiness OQs Exec Valid Date     ",
                 stripped,
             )
             self.assertTrue(
@@ -777,51 +777,53 @@ class AttentionTableFormattingAndSortingTests(unittest.TestCase):
         self.assertIn("\033[1;38;5;45mrunnerlayer\033[0m", colored_out)
         self.assertIn("\033[1;38;5;45m34saw-rug18\033[0m", colored_out)
         self.assertIn("\033[38;5;45m◕\033[0m \033[1;38;5;45mopen\033[0m", colored_out)
-        self.assertIn("open\033[0m     backlog   ", colored_out)
+        self.assertIn(
+            "open\033[0m     \033[38;5;244m-\033[0m   backlog   ", colored_out
+        )
         self.assertNotIn("\033[1;38;5;33m", colored_out)
 
-        # Plain output
+        # Plain output (default includes compact Run column matching colored render_board)
         plain_out = att.render_table(
-            items, [], show_all=True, term=att.T.Term(color=False)
+            items, [], show_all=True, term=att.T.Term(color=False), run_map={}
         )
         self.assertEqual(stripped, plain_out)
 
         lines = [line for line in stripped.splitlines() if line.strip()]
         self.assertEqual(
             lines[0],
-            "  Status   Type     Blocks Priority Readiness OQs Exec Valid Date     SetID       N  ID          Deps",
+            "  Status   Run Type     Blocks Priority Readiness OQs Exec Valid Date     SetID       N  ID          Deps",
         )
         self.assertEqual(
             lines[1],
-            "◕ open     backlog   2.0.0 medium   -           -    -     - 20260903 runnerlayer 01 34saw-rug18 -",
+            "◕ open     -   backlog   2.0.0 medium   -           -    -     - 20260903 runnerlayer 01 34saw-rug18 -",
         )
         self.assertEqual(
             lines[2],
-            "◕ open     backlog   2.0.0 medium   -           -    -     - 20260904 rununbound  01 17jif-paj90 -",
+            "◕ open     -   backlog   2.0.0 medium   -           -    -     - 20260904 rununbound  01 17jif-paj90 -",
         )
         self.assertEqual(
             lines[3],
-            "◑ reviewed plan          - -        -           -    -     - 20260829 runprofile  02 83goj-huj21 -",
+            "◑ reviewed -   plan          - -        -           -    -     - 20260829 runprofile  02 83goj-huj21 -",
         )
         self.assertEqual(
             lines[4],
-            "◕ approved plan      2.0.0 -        -           -    -     - 20260829 rununify    00 25fuk-xir76 -",
+            "◕ approved -   plan      2.0.0 -        -           -    -     - 20260829 rununify    00 25fuk-xir76 -",
         )
         self.assertEqual(
             lines[5],
-            "◑ reviewed plan      2.0.0 -        go-pend?    -    -     - 20260830 runcodes    01 68nec-ber27 -",
+            "◑ reviewed -   plan      2.0.0 -        go-pend?    -    -     - 20260830 runcodes    01 68nec-ber27 -",
         )
         self.assertEqual(
             lines[6],
-            "◔ to-revie plan      2.0.0 -        -           -    -     - 20260904 revsweep    01 91kat-jer88 -",
+            "◔ to-revie -   plan      2.0.0 -        -           -    -     - 20260904 revsweep    01 91kat-jer88 -",
         )
         self.assertEqual(
             lines[7],
-            "▶ implmntg spec      2.0.0 -        -           -    -     - 20260829 62zek-fof27 01 62zek-fof27 -",
+            "▶ implmntg -   spec      2.0.0 -        -           -    -     - 20260829 62zek-fof27 01 62zek-fof27 -",
         )
         self.assertEqual(
             lines[8],
-            "OQs = Open Questions (open/total), Exec = Executed items, Valid = Validated items, Deps = Dependencies",
+            "Run = Active runner state, OQs = Open Questions (open/total), Exec = Executed items, Valid = Validated items, Deps = Dependencies",
         )
 
         # OQ counting and rendering in table
@@ -847,15 +849,15 @@ class AttentionTableFormattingAndSortingTests(unittest.TestCase):
             rqs=1,
         )
         out_oq = att.render_table(
-            [item_oq], [], show_all=True, term=att.T.Term(color=False)
+            [item_oq], [], show_all=True, term=att.T.Term(color=False), run_map={}
         )
         lines_oq = [line for line in out_oq.splitlines() if line.strip()]
         self.assertEqual(
             lines_oq[0],
-            "  Status   Type     Blocks Priority Readiness OQs Exec Valid Date     SetID N  ID     Deps",
+            "  Status   Run Type     Blocks Priority Readiness OQs Exec Valid Date     SetID N  ID     Deps",
         )
         self.assertIn(
-            "◔ to-revie plan          - -        -         2/3    -     - -        p     -  1      -",
+            "◔ to-revie -   plan          - -        -         2/3    -     - -        p     -  1      -",
             lines_oq[1],
         )
 
@@ -1623,16 +1625,17 @@ class ExecValidAndDepsColumnsTests(unittest.TestCase):
             run_map=run_map,
         )
         lines_on = plain_on.splitlines()
-        self.assertTrue(lines_on[0].startswith("  Status     Run            Type"))
+        # Run column sizes dynamically to the widest visible run state ('executed' = 8 chars + 2-char glyph gutter)
+        self.assertTrue(lines_on[0].startswith("  Status     Run      Type"))
         self.assertIn("Run = Active runner state", plain_on)
         row1 = [ln for ln in lines_on if "111111" in ln][0]
-        self.assertIn("approved ● running        plan", row1)
+        self.assertIn("approved ● running  plan", row1)
         row2 = [ln for ln in lines_on if "222222" in ln][0]
-        self.assertIn("to-revie ⇪ queued         plan", row2)
+        self.assertIn("to-revie ⇪ queued   plan", row2)
         row3 = [ln for ln in lines_on if "333333" in ln][0]
-        self.assertIn("draft    ✓ executed       plan", row3)
+        self.assertIn("draft    ✓ executed plan", row3)
         row4 = [ln for ln in lines_on if "444444" in ln][0]
-        self.assertIn("draft      -              plan", row4)
+        self.assertIn("draft      -        plan", row4)
 
         colored_r = att.render_table(
             r_items,
@@ -2526,7 +2529,7 @@ class SharedLifecycleResolverTests(unittest.TestCase):
         self.assertIn(f"{glyph_prefix}{glyph}\033[0m", row)
         self.assertIn(f"{prefix}approved\033[0m", row)
         self.assertIn(f"{prefix}aaa111\033[0m", row)
-        self.assertIn("approved\033[0m plan ", row)
+        self.assertIn("approved\033[0m \033[38;5;244m-\033[0m   plan ", row)
         self.assertNotIn(f"\033[1;38;5;{att._TREE_COLOR_256}mplan", row)
 
         expected = {
@@ -4995,3 +4998,138 @@ class TestRenderTableId10Width(unittest.TestCase):
         # Header and rows keep the Deps column aligned at the exact same column index.
         self.assertEqual(lines[0].index("Deps"), lines[1].rindex("-"))
         self.assertEqual(lines[0].index("Deps"), lines[2].rindex("-"))
+
+
+class TestAttentionDefaultRunColumnAndColsFlag(unittest.TestCase):
+    """Default compact Run column, --no-runs opt-out, and --cols/--columns selection."""
+
+    def test_parse_table_columns_explicit_aliases_relative_and_errors(self) -> None:
+        self.assertIsNone(att.parse_table_columns(None))
+        self.assertIsNone(att.parse_table_columns([]))
+        self.assertEqual(
+            att.parse_table_columns(["status,runner,type,id6"]),
+            ("status", "run", "type", "id"),
+        )
+        self.assertEqual(
+            att.parse_table_columns(["status", "set,path"]),
+            ("status", "setid", "path"),
+        )
+        # Relative removal with '-' or '~'
+        reduced_dash = att.parse_table_columns(["-oqs,-exec,-valid"])
+        assert reduced_dash is not None
+        self.assertIn("status", reduced_dash)
+        self.assertIn("run", reduced_dash)
+        self.assertNotIn("oqs", reduced_dash)
+        self.assertNotIn("exec", reduced_dash)
+        self.assertNotIn("valid", reduced_dash)
+
+        reduced_tilde = att.parse_table_columns(["~run,~deps"])
+        assert reduced_tilde is not None
+        self.assertNotIn("run", reduced_tilde)
+        self.assertNotIn("deps", reduced_tilde)
+
+        self.assertEqual(att.parse_table_columns(["default"]), att.TABLE_COLUMNS)
+        self.assertEqual(att.parse_table_columns(["all"]), att.TABLE_COLUMNS)
+
+        with self.assertRaises(ValueError) as ctx:
+            att.parse_table_columns(["status,boguscol"])
+        self.assertIn("boguscol", str(ctx.exception))
+        self.assertIn("valid columns", str(ctx.exception))
+
+    def test_run_column_dynamic_width_idle_vs_active(self) -> None:
+        items = [
+            att.Item(
+                "111111",
+                ".aw/records/plans/pending/20261206-demo-01-111111-one.ipd.md",
+                "plans",
+                "approved",
+                A.READY,
+                None,
+                None,
+            ),
+            att.Item(
+                "222222",
+                ".aw/records/plans/pending/20261206-demo-02-222222-two.ipd.md",
+                "plans",
+                "draft",
+                A.READY,
+                None,
+                None,
+            ),
+        ]
+        # Idle: Run column is only 3 chars wide ("Run" / "-  ")
+        idle_out = att.render_table(
+            items, [], show_all=True, term=att.T.Term(color=False), run_map={}
+        )
+        idle_lines = idle_out.splitlines()
+        self.assertTrue(idle_lines[0].startswith("  Status   Run Type"))
+        self.assertIn("approved -   plan", idle_lines[1])
+
+        # Active with 'running' (7 chars): Run column expands only to fit 'running' (9 chars total with glyph)
+        active_out = att.render_table(
+            items,
+            [],
+            show_all=True,
+            term=att.T.Term(color=False),
+            run_map={"111111": "running"},
+        )
+        active_lines = active_out.splitlines()
+        self.assertTrue(active_lines[0].startswith("  Status     Run     Type"))
+        self.assertIn("approved ● running plan", active_lines[1])
+        self.assertIn("draft      -       plan", active_lines[2])
+
+    def test_cli_cols_flag_no_runs_and_unknown_column_exit_2(self) -> None:
+        from agent_workflows import cli
+
+        with tempfile.TemporaryDirectory() as td:
+            root = _mk_repo(Path(td))
+            parser = cli._build_parser()
+
+            # Explicit --cols works even in non-TTY (no_color) mode and supports 'runner' alias
+            args_cols = parser.parse_args(
+                [
+                    "att",
+                    "--dir",
+                    str(root),
+                    "--no-color",
+                    "--cols",
+                    "status,runner,id,path",
+                ]
+            )
+            buf = io.StringIO()
+            with mock.patch("sys.stdout", buf), mock.patch.object(
+                att, "get_active_runs_map", return_value={"abc123": "running"}
+            ):
+                rc = att.run(args_cols)
+            self.assertEqual(rc, 0)
+            out = buf.getvalue()
+            lines = out.splitlines()
+            self.assertTrue(lines[0].startswith("  Status     Run     ID     Path"))
+            self.assertIn("● running abc123", out)
+            self.assertNotIn("Priority", lines[0])
+            self.assertNotIn("OQs", lines[0])
+
+            # --no-runs hides the Run column and skips scanning live runs
+            args_no_runs = parser.parse_args(["att", "--dir", str(root), "--no-runs"])
+            buf2 = io.StringIO()
+            term_col = att.T.Term(stream=buf2, color=True)
+            with (
+                mock.patch("sys.stdout", buf2),
+                mock.patch("agent_workflows.attention.T.Term", return_value=term_col),
+                mock.patch.object(att, "get_active_runs_map") as mock_runs_map,
+            ):
+                rc2 = att.run(args_no_runs)
+            self.assertEqual(rc2, 0)
+            mock_runs_map.assert_not_called()
+            stripped2 = re.sub(r"\033\[[0-9;]*m", "", buf2.getvalue())
+            self.assertNotIn("Run", stripped2.splitlines()[0])
+
+            # Unknown column fails closed with exit 2
+            args_bad = parser.parse_args(
+                ["att", "--dir", str(root), "--columns", "status,notacol"]
+            )
+            err_buf = io.StringIO()
+            with mock.patch("sys.stderr", err_buf):
+                rc_bad = att.run(args_bad)
+            self.assertEqual(rc_bad, 2)
+            self.assertIn("notacol", err_buf.getvalue())
