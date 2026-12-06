@@ -918,6 +918,7 @@ class TestUnreviewedPlanApprovalGate(StatusSetTestBase):
                     "plan_role": "child",
                     "priority": "medium",
                     "work_kind": "chore",
+                    "scope_paths": "agent_workflows/example.py",
                 },
             ),
             dict(

@@ -5215,11 +5215,19 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "list",
         parents=[common],
         help="List saved multi-model research rosters.",
+        description=(
+            "List every saved multi-model research roster from your user config directory, "
+            "showing each roster's researchers, synthesizer, and concurrency defaults."
+        ),
     )
     p_research_roster_set = p_research_roster_sub.add_parser(
         "set",
         parents=[common],
         help="Create or update a named research roster.",
+        description=(
+            "Create or update a named multi-model research roster in your user config directory "
+            "for reuse via 'aw research run --roster <name>'."
+        ),
     )
     p_research_roster_set.add_argument("name", help="Roster name (e.g. deep, fast).")
     p_research_roster_set.add_argument(
@@ -5247,6 +5255,9 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "rm",
         parents=[common],
         help="Delete a saved research roster.",
+        description=(
+            "Delete a previously saved multi-model research roster from your user config directory."
+        ),
     )
     p_research_roster_rm.add_argument("name", help="Roster name to delete.")
 

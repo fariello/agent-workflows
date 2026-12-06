@@ -96,7 +96,9 @@ def test_exclusion_set_size_and_members() -> None:
     # 78: `show` converted to a hybrid parent (-1 bare `show`, +3 required-arg leaves
     # `show artifact`, `show graduation`, `show history`; `reviews record` preserved) in cliverbs
     # Order 02 (15vom-fum68).
-    assert len(REQUIRED_LEAVES) == 78
+    # 86: +3 `ipd scope {add,remove,set}`, +3 `kiro profile {remove,show,validate-default}`,
+    # +2 `research roster {rm,set}`.
+    assert len(REQUIRED_LEAVES) == 86
 
 
 @pytest.mark.parametrize("leaf", REQUIRED_LEAVES)
