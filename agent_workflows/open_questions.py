@@ -13,7 +13,17 @@ import copy
 from datetime import datetime, timezone
 from pathlib import Path
 import re
-from typing import Any, Dict, Mapping, NamedTuple, Optional, Sequence, Union
+from typing import (
+    Any,
+    Dict,
+    List,
+    Mapping,
+    NamedTuple,
+    Optional,
+    Sequence,
+    Tuple,
+    Union,
+)
 
 from agent_workflows import artifact_meta as _meta
 from agent_workflows import question_schema as _qschema
@@ -27,9 +37,29 @@ __all__ = [
     "load_question",
     "load_question_record",
     "next_qid",
+    "parse_legacy_open_questions",
 ]
 
 _OQ_NUMBER_RE = re.compile(r"\AOQ-([0-9]{2,})\Z", re.ASCII)
+_LEGACY_OQ_SECTION_RE = re.compile(
+    r"^##\s+(?:[0-9]+\.\s*)?(?:Open|Resolved)\s+questions\b", re.IGNORECASE
+)
+_LEGACY_OQ_HEADING_RE = re.compile(
+    r"^###\s+((?:OQ|RQ)-[0-9]+|(?:OQ|RQ)-[A-Za-z0-9_-]+):?\s*(.*)$", re.IGNORECASE
+)
+_LEGACY_OQ_STATUS_RE = re.compile(r"^-[ \t]*Status:[ \t]*(\S+)", re.IGNORECASE)
+_LEGACY_OQ_BLOCKING_RE = re.compile(r"^-[ \t]*Blocking:[ \t]*(.*)$", re.IGNORECASE)
+_LEGACY_OQ_OWNER_RE = re.compile(r"^-[ \t]*Owner:[ \t]*(.*)$", re.IGNORECASE)
+_LEGACY_OQ_BLOCKING_RESOLVED_RE = re.compile(
+    r"^-[ \t]*Blocking:.*\(resolved\)", re.IGNORECASE
+)
+_LEGACY_OQ_RESOLUTION_RESOLVED_RE = re.compile(
+    r"^-[ \t]*Resolution(?:\s+or\s+deferral\s+rationale)?:\s*RESOLVED\b",
+    re.IGNORECASE,
+)
+_LEGACY_NEXT_H2_RE = re.compile(r"(?m)^##\s+")
+_LEGACY_RESOLVED_WORD_RE = re.compile(r"\bRESOLVED\b", re.IGNORECASE)
+_SUMMARY_MAX_LEN = 160
 
 
 class QuestionRecord(NamedTuple):
@@ -381,3 +411,137 @@ def defer_question(
         overrides=list(overrides) if overrides else None,
         migration_import=migration_import,
     )
+
+
+def _find_legacy_oq_section_span(text: str) -> Optional[Tuple[int, int]]:
+    """Return ``(start, end)`` of the first Open/Resolved questions H2 heading line, or None."""
+    pos = 0 if text.startswith("##") else text.find("\n##")
+    while pos != -1:
+        line_start = pos if pos == 0 else pos + 1
+        nl = text.find("\n", line_start)
+        line = text[line_start:] if nl == -1 else text[line_start:nl]
+        m = _LEGACY_OQ_SECTION_RE.match(line)
+        if m:
+            return line_start, line_start + m.end()
+        pos = text.find("\n##", line_start + 2)
+    return None
+
+
+def _collapse_summary(text: str, *, max_len: int = _SUMMARY_MAX_LEN) -> str:
+    """Collapse whitespace to one line and truncate to ``max_len`` characters."""
+    return " ".join(text.split())[:max_len]
+
+
+def parse_legacy_open_questions(text: str) -> List[Dict[str, Any]]:
+    """Parse legacy Markdown ``### OQ-`` / ``### RQ-`` entries under ``## Open questions``.
+
+    Matches the section-detection and resolved-status heuristics of
+    ``attention.count_question_stats`` and the fail-closed blocking rule of
+    ``plan_readiness.has_unresolved_blocking_question`` (missing or unparseable
+    ``- Blocking:`` values read as ``True``). Duplicate ``qid`` headings are
+    deduplicated deterministically (last occurrence wins, preserving first-seen order).
+    """
+    if not text:
+        return []
+    span = _find_legacy_oq_section_span(text)
+    if span is None:
+        return []
+    start_idx, end_idx = span
+    next_h2 = _LEGACY_NEXT_H2_RE.search(text[end_idx:])
+    if next_h2:
+        section_text = text[start_idx : end_idx + next_h2.start()]
+    else:
+        section_text = text[start_idx:]
+
+    sec_lower = section_text.lower()
+    if "oq-" not in sec_lower and "rq-" not in sec_lower:
+        return []
+
+    deduped: Dict[str, Dict[str, Any]] = {}
+    in_section = False
+    cur_qid: Optional[str] = None
+    cur_status = "open"
+    cur_explicit_status = False
+    cur_raw_blocking: Optional[str] = None
+    cur_owner = ""
+    cur_has_owner = False
+    cur_summary = ""
+
+    def _flush() -> None:
+        nonlocal \
+            cur_qid, \
+            cur_status, \
+            cur_explicit_status, \
+            cur_raw_blocking, \
+            cur_owner, \
+            cur_has_owner, \
+            cur_summary
+        if cur_qid is not None:
+            blocking = cur_raw_blocking != "no"
+            deduped[cur_qid] = {
+                "qid": cur_qid,
+                "blocking": blocking,
+                "status": cur_status,
+                "owner": cur_owner,
+                "summary": cur_summary,
+            }
+        cur_qid = None
+        cur_status = "open"
+        cur_explicit_status = False
+        cur_raw_blocking = None
+        cur_owner = ""
+        cur_has_owner = False
+        cur_summary = ""
+
+    for line in section_text.splitlines():
+        if line.startswith("## "):
+            _flush()
+            in_section = bool(_LEGACY_OQ_SECTION_RE.match(line.strip()))
+            continue
+        if not in_section:
+            continue
+        if line.startswith("### "):
+            _flush()
+            m_h = _LEGACY_OQ_HEADING_RE.match(line.strip())
+            if m_h:
+                cur_qid = m_h.group(1)
+                rest = m_h.group(2)
+                cur_summary = _collapse_summary(rest)
+                if cur_qid.upper().startswith("RQ-") or _LEGACY_RESOLVED_WORD_RE.search(
+                    rest
+                ):
+                    cur_status = "resolved"
+                else:
+                    cur_status = "open"
+                cur_explicit_status = False
+            continue
+        if cur_qid is not None:
+            stripped = line.strip()
+            m_s = _LEGACY_OQ_STATUS_RE.match(stripped)
+            if m_s and not cur_explicit_status:
+                status_val = m_s.group(1).lower().strip("[]().,")
+                if status_val in ("resolved", "closed", "done", "answered"):
+                    cur_status = "resolved"
+                elif status_val == "deferred":
+                    cur_status = "deferred"
+                elif status_val in ("open", "pending", "unresolved"):
+                    cur_status = "open"
+                cur_explicit_status = True
+            elif not cur_explicit_status:
+                if _LEGACY_OQ_BLOCKING_RESOLVED_RE.search(line):
+                    cur_status = "resolved"
+                elif _LEGACY_OQ_RESOLUTION_RESOLVED_RE.search(line):
+                    cur_status = "resolved"
+
+            if cur_raw_blocking is None:
+                m_b = _LEGACY_OQ_BLOCKING_RE.match(stripped)
+                if m_b:
+                    cur_raw_blocking = m_b.group(1).strip().lower()
+            if not cur_has_owner:
+                m_o = _LEGACY_OQ_OWNER_RE.match(stripped)
+                if m_o:
+                    cur_owner = m_o.group(1).strip()
+                    cur_has_owner = True
+
+    _flush()
+    return list(deduped.values())

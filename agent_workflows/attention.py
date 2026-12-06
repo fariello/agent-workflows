@@ -1670,6 +1670,28 @@ def _scan_db_first(
     return items, drift, state_by_rel
 
 
+def _count_merged_question_stats(
+    text: str,
+    v2_statuses: Optional[Mapping[str, str]] = None,
+) -> Tuple[int, int]:
+    """Compute ``(unresolved_oqs, resolved_rqs)`` merging legacy Markdown with ``v2`` statuses.
+
+    Uses exact ``v2``-over-``legacy`` precedence so a ``v2`` question shadowing a legacy
+    Markdown ``qid`` is never double-counted.
+    """
+    from agent_workflows import open_questions as _oq_mod
+
+    merged: Dict[str, str] = {
+        rec["qid"]: rec["status"] for rec in _oq_mod.parse_legacy_open_questions(text)
+    }
+    if v2_statuses:
+        for qid, st in v2_statuses.items():
+            merged[str(qid)] = str(st)
+    oqs = sum(1 for st in merged.values() if st in ("open", "deferred"))
+    rqs = sum(1 for st in merged.values() if st == "resolved")
+    return oqs, rqs
+
+
 def _enrich_body_metrics(
     repo_root: Path,
     items: List[Item],
@@ -1712,11 +1734,27 @@ def _enrich_body_metrics(
     from agent_workflows import artifact_meta as _meta
 
     metrics_by_path: Dict[str, Any] = {}
-    if target_paths:
-        with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+    v2_oq_by_id: Dict[str, Dict[str, str]] = {}
+    with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+        if target_paths:
             metrics_by_path = _meta.body_metrics_batch(
                 paths=target_paths, project_context=ctx
             )
+        missed_ids: List[str] = []
+        for it in items:
+            if (only_set is not None and it.path not in only_set) or (
+                it.native_status == "-"
+            ):
+                continue
+            st = state_by_rel.get(it.path)
+            stored_path = getattr(st, "path", None) if st is not None else None
+            if stored_path and stored_path in metrics_by_path:
+                continue
+            art_id = it.id or (getattr(st, "id6", None) if st is not None else None)
+            if art_id:
+                missed_ids.append(art_id)
+        if missed_ids and ctx is not None:
+            v2_oq_by_id = _meta.open_question_counts(missed_ids, project_context=ctx)
 
     records_root: Optional[Path] = None
     scan_repo: Optional[Path] = None
@@ -1771,7 +1809,10 @@ def _enrich_body_metrics(
         except (OSError, UnicodeDecodeError):
             text = ""
 
-        oqs, rqs = count_question_stats(text)
+        art_id = it.id or (getattr(st, "id6", None) if st is not None else None)
+        oqs, rqs = _count_merged_question_stats(
+            text, v2_oq_by_id.get(art_id) if art_id else None
+        )
         if it.tree == "plans":
             exec_prog, valid_prog = _extract_checklist_progress(text)
         else:
@@ -1855,6 +1896,7 @@ def scan(
 
         hist_by_id: Dict[str, Tuple[Optional[str], Optional[str]]] = {}
         bm_by_path: Dict[str, Any] = {}
+        scan_v2_oq_by_id: Optional[Dict[str, Dict[str, str]]] = None
         if is_v2 and state_by_rel:
             if post_cutover:
                 log_states_by_id = {
@@ -2056,7 +2098,20 @@ def scan(
                         detail_text=d_text,
                     )
                 else:
-                    oqs, rqs = count_question_stats(text)
+                    if scan_v2_oq_by_id is None:
+                        all_v2_ids = [
+                            st.id6
+                            for st in state_by_rel.values()
+                            if getattr(st, "id6", None)
+                        ]
+                        scan_v2_oq_by_id = (
+                            _meta.open_question_counts(all_v2_ids, project_context=ctx)
+                            if all_v2_ids
+                            else {}
+                        )
+                    oqs, rqs = _count_merged_question_stats(
+                        text, scan_v2_oq_by_id.get(state.id6)
+                    )
                     if pol.name == "plans":
                         exec_prog, valid_prog = _extract_checklist_progress(text)
                     else:

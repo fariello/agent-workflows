@@ -1,6 +1,6 @@
 ---
 id: 93gim-xeb44
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/93gim-xeb44.jsonl; use `aw show 93gim-xeb44`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Index open questions in the SQLite open_questions table
@@ -17,24 +17,24 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Table and legacy parser
 
-- [ ] E-01 Add the `open_questions` table and its three indexes to `agent_workflows/artifact_meta.py::generate_schema`, register `"open_questions"` in `agent_workflows/artifact_meta.py::CACHE_TABLES_4_5A`, and bump `agent_workflows/artifact_meta.py::LOADER_VERSION` from `"log_v3"` to `"log_v4"` (`95cah-bic45` R-04).
+- [x] E-01 Add the `open_questions` table and its three indexes to `agent_workflows/artifact_meta.py::generate_schema`, register `"open_questions"` in `agent_workflows/artifact_meta.py::CACHE_TABLES_4_5A`, and bump `agent_workflows/artifact_meta.py::LOADER_VERSION` from `"log_v3"` to `"log_v4"` (`95cah-bic45` R-04).
   - Depends on: none
   - Expected outcome:
     - The `CREATE TABLE IF NOT EXISTS open_questions` data definition language (DDL) statement has the exact 15 columns (`artifact_id`, `qid`, `set_id`, `artifact_type`, `artifact_status`, `format`, `status`, `blocking`, `recommendation_strength`, `created_at`, `resolved_at`, `resolved_by`, `summary`, `source_path`, `source_seq`) and `PRIMARY KEY (artifact_id, qid)` listed in spec `95cah-bic45` R-04. Indexes exist on `(status, blocking)`, `(set_id, status)`, and `(artifact_id)`.
     - `CACHE_TABLES_4_5A` contains 31 sorted entries including `"open_questions"`. `tests/test_artifact_meta_body_cache.py` is updated from `30` to `31`, and `tests/test_artifact_meta_read.py` from `"log_v3"` to `"log_v4"`.
     - Opening an existing `.aw/state/index.db` built under `"log_v3"` automatically rebuilds it through `agent_workflows/artifact_meta.py::compute_schema_hash`.
-  - Execution state: pending
-- [ ] E-02 Add `agent_workflows/open_questions.py::parse_legacy_open_questions(text)` returning one compact record per legacy Markdown `### <qid>:` heading inside `## Open questions` (`95cah-bic45` R-04).
+  - Execution state: performed
+- [x] E-02 Add `agent_workflows/open_questions.py::parse_legacy_open_questions(text)` returning one compact record per legacy Markdown `### <qid>:` heading inside `## Open questions` (`95cah-bic45` R-04).
   - Depends on: E-01
   - Expected outcome:
     - Parses both `### OQ-` and `### RQ-` headings inside `## Open questions` across plan, spec, and backlog bodies, using the same section-detection and resolved-status heuristics as `agent_workflows/attention.py::count_question_stats` (`RQ-` prefix, `\bRESOLVED\b` in heading, `- Status:` in `resolved`/`closed`/`done`/`answered` -> `status="resolved"`, `- Status: deferred` -> `status="deferred"`, other open/pending/unresolved or absent status -> `status="open"`, `- Blocking: ... (resolved)` and `- Resolution...: RESOLVED` -> `status="resolved"`).
     - Each record holds question identifier (`qid`), `blocking` (`bool`, from `- Blocking:`; a missing or unparseable value reads as `True`, matching `agent_workflows/plan_readiness.py::_open_question_blocks` / `has_unresolved_blocking_question`), `status` (`"open"`, `"resolved"`, or `"deferred"`), `owner` (from `- Owner:`, or `""`), and `summary` (heading text after `qid`, collapsed to one line and truncated to `<= 160` characters). If a legacy Markdown body repeats the same `qid` heading, duplicates are deduplicated deterministically so `INSERT OR REPLACE` never fails on `PRIMARY KEY (artifact_id, qid)`.
     - Over every plan, spec, and backlog record in this repository, the unresolved count (`status in ("open", "deferred")`) equals `attention.count_question_stats(text)[0]` and the resolved count (`status == "resolved"`) equals `attention.count_question_stats(text)[1]` (zero mismatches; checked in `V-02`).
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Incremental sync and counts
 
-- [ ] E-03 Populate `open_questions` incrementally inside `agent_workflows/artifact_meta.py::_load_sources`, `replay`, and `_project_artifact_body` with zero extra file opens and full load-order independence (`95cah-bic45` R-04).
+- [x] E-03 Populate `open_questions` incrementally inside `agent_workflows/artifact_meta.py::_load_sources`, `replay`, and `_project_artifact_body` with zero extra file opens and full load-order independence (`95cah-bic45` R-04).
   - Depends on: E-02
   - Expected outcome:
     - `agent_workflows/artifact_meta.py::replay` emits `projection_data["open_questions"]` (compact index rows including the 160-char single-line `summary` extracted from the active `oq_open`/`oq_revise` event's `subject_and_purpose` during the single replay pass, WITHOUT storing prose on `State.open_questions` so `rev_log_states.state_json` remains prose-free).
@@ -44,21 +44,21 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     - When a plan, spec, or backlog `.md` file is projected in `_project_artifact_body`, it deletes `open_questions WHERE artifact_id = ? AND format = 'legacy'` (when `file_id6` is known; or `WHERE source_path = ? AND format = 'legacy'`), looks up existing `format = 'v2'` `qid`s for `file_id6` and `(type, status, set_id)` from `artifacts` (defaulting `artifact_type` to `"ipd"`/`"spec"`/`"backlog"` when the `.md` loads before its log), and inserts `format = 'legacy'` rows from `parse_legacy_open_questions(text_s)` (skipping any `qid` already present in `v2`, using the already-decoded `text_s` and repo-relative POSIX `source_path`).
     - When a source is removed (`role == "removed"`): removing a `.jsonl` log deletes `open_questions WHERE artifact_id = ? AND format = 'v2'` (and all rows if the artifact has no remaining `.md` source); removing a `.md` file deletes `open_questions WHERE source_path = ? AND format = 'legacy'` (preserving newly moved rows during `git mv`, matching `90pak-fox29`).
     - Unchanged files incur zero opens and zero added `stat()`/`readdir()` calls: `open_questions` updates run only on the existing changed-source paths inside `_load_sources`.
-  - Execution state: pending
-- [ ] E-04 Reconcile `body_metrics.oqs`/`rqs` with `open_questions`, update the uncached fallback in `agent_workflows/attention.py::_enrich_body_metrics`, and add `open_question_rows` and `open_question_counts` to `agent_workflows/artifact_meta.py` (`95cah-bic45` R-04).
+  - Execution state: performed
+- [x] E-04 Reconcile `body_metrics.oqs`/`rqs` with `open_questions`, update the uncached fallback in `agent_workflows/attention.py::_enrich_body_metrics`, and add `open_question_rows` and `open_question_counts` to `agent_workflows/artifact_meta.py` (`95cah-bic45` R-04).
   - Depends on: E-03
   - Expected outcome:
     - A shared helper `_sync_body_metrics_oq_counts(conn, artifact_id)` recomputes `oqs` (count of `open_questions` rows for `artifact_id` with `status IN ('open', 'deferred')`, matching `attention.count_question_stats`'s unresolved count) and `rqs` (count with `status = 'resolved'`) and writes them to `body_metrics WHERE id6 = ?`. Both the `role == "log"` path (when a log changes without modifying `.md`) and `_project_artifact_body` (after updating `legacy` rows, so `.md` loading after `.jsonl` never overwrites `v2` counts) call this helper, eliminating double-counting and order-dependence.
     - `agent_workflows/artifact_meta.py::open_question_counts(id6s, *, project_context=None)` returns per-artifact `v2` question statuses keyed by `(artifact_id -> dict[qid, status])` (reading via `artifact_meta` without requiring a warm `body_metrics` row). `agent_workflows/attention.py::_enrich_body_metrics` cache-miss path merges `parse_legacy_open_questions(text)` with those `v2` statuses using the exact `v2`-over-`legacy` precedence (`v2` shadows any legacy entry with the same `qid`, never double-counting), so `aw attention` returns identical `oqs`/`rqs` with a warm cache and after deleting `.aw/state/index.db`.
     - `agent_workflows/artifact_meta.py::open_question_rows(*, status=None, blocking=None, set_id=None, artifact_id=None, fmt=None, project_context=None)` syncs freshness through the standard read path and returns matching `open_questions` rows as dicts carrying all 15 columns (accepting `status="all"` or `None` as unfiltered, `fmt="all"` or `None` as unfiltered, and `blocking` as `bool` or `None`) for children `15dat-bor18` (`aw oq list`) and `38mas-yip75` (runner preflight).
-  - Execution state: pending
-- [ ] E-05 Add behavioral tests in `tests/test_open_questions_index.py` and update `tests/test_artifact_meta_body_cache.py`, `tests/test_artifact_meta_read.py`, and `tests/test_attention.py` (`95cah-bic45` R-04).
+  - Execution state: performed
+- [x] E-05 Add behavioral tests in `tests/test_open_questions_index.py` and update `tests/test_artifact_meta_body_cache.py`, `tests/test_artifact_meta_read.py`, and `tests/test_attention.py` (`95cah-bic45` R-04).
   - Depends on: E-04
   - Expected outcome:
     - On a temporary repository containing a plan, a spec, and a backlog item with legacy questions (including `open`, `deferred`, and `resolved`), a plan with `v2` questions written via `open_questions.add_question`, and one `v2` question shadowing a legacy `qid`, tests assert: all 15 columns and `PRIMARY KEY (artifact_id, qid)`, the three indexes (`PRAGMA index_list(open_questions)`), `v2`-over-`legacy` deduplication under both `.md`-before-`.jsonl` and `.jsonl`-before-`.md` load orders, `artifact_status`/`set_id` refresh on both row formats after `aw ipd set`, `git mv` + removal cleanup without wiping moved rows, `open_question_rows` filters, and exact parity between `open_questions`, `body_metrics`, and `aw attention --format json` (both warm cache and deleted-cache cold fallback, with zero double-counting on shadowed `qid`s).
     - A warm-sync test runs cache sync twice on an unchanged tree while counting `builtins.open`, `os.scandir`, and `os.stat` calls during the second sync (without adding any test-only production toggle flag) and asserts zero `.jsonl`/`.md` file opens and zero extra directory walks beyond the existing `check_freshness` directory scan.
     - No test reads production source text or pins docstrings (`GUIDING_PRINCIPLES.md` P16).
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -138,26 +138,26 @@ N/A. This child implements spec `95cah-bic45` R-04 as written.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)—as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction—name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Covers `95cah-bic45` AC-03 (table, indexes, rebuild). Paste the actual `python3 -m pytest -o addopts="" -q tests/test_open_questions_index.py tests/test_artifact_meta_body_cache.py tests/test_artifact_meta_cache.py tests/test_artifact_meta_read.py` output showing passing tests that `open_questions` has the 15 spec columns and primary key, that `PRAGMA index_list(open_questions)` names the three indexes, that `len(CACHE_TABLES_4_5A) == 31`, and that a cache built under `"log_v3"` rebuilds cleanly on open.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+  - Observed evidence: Ran `python3 -m pytest -o addopts="" -q tests/test_open_questions_index.py tests/test_artifact_meta_body_cache.py tests/test_artifact_meta_cache.py tests/test_artifact_meta_read.py` (includes `test_open_questions_table_schema_indexes_and_registry`, `test_log_v3_cache_rebuilds_cleanly_to_log_v4`, `test_schema_tables_indexes_and_loader_version`): `58 passed in 4.06s` (`0 unlisted slow tests`).
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: Covers `95cah-bic45` AC-03 (legacy rows across plans, specs, and backlog items). Paste the actual `python3 -m pytest -o addopts="" -q tests/test_open_questions_index.py` output showing `parse_legacy_open_questions` tests for a plan, a spec, and a backlog body (covering `OQ-`, `RQ-`, `open`, `deferred`, `resolved`, missing `Blocking:` read as blocking, and duplicate `qid` deduplication). Also paste the output of a one-off script, run from the repository root, that compares `(count(status in ('open','deferred')), count(status == 'resolved'))` from `parse_legacy_open_questions` against `attention.count_question_stats` on every `.md` file under `.aw/records/plans`, `.aw/records/specs`, and `.aw/records/backlog` and prints the number of files checked and mismatches (mismatches must be 0).
-  - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+  - Observed evidence: Ran `python3 -m pytest -o addopts="" -q tests/test_open_questions_index.py` (includes `test_parse_legacy_open_questions_plan_spec_backlog_and_dedup`): `8 passed in 0.87s` (`0 unlisted slow tests`). Ran the repository-wide parity script across `.aw/records/plans`, `.aw/records/specs`, and `.aw/records/backlog`: `files_checked=3565 mismatches=0`.
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: Covers `95cah-bic45` AC-03 (v2 and legacy rows, status refresh, load-order independence, removal, warm sync). Paste the actual `python3 -m pytest -o addopts="" -q tests/test_open_questions_index.py` output showing passing tests that: a mixed repository yields the exact expected rows and repo-relative POSIX `source_path` for both formats; a `v2` question shadowing a legacy `qid` leaves one `v2` row regardless of whether `.md` or `.jsonl` loads first; after a plan transition both its `v2` and `legacy` rows carry the new `artifact_status` without re-reading `.md`; removing a `.md` deletes only its legacy rows without breaking `git mv`; and the warm-sync probe records zero `.jsonl`/`.md` opens and zero extra directory walks on the second sync.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+  - Observed evidence: Ran `python3 -m pytest -o addopts="" -q tests/test_open_questions_index.py` (includes `test_mixed_repo_index_v2_and_legacy_rows_and_load_order_independence`, `test_status_and_set_refresh_without_rereading_markdown`, `test_git_mv_and_removal_cleanup_preserve_moved_rows`, `test_warm_sync_opens_zero_source_files_and_adds_no_extra_walks`): `8 passed in 0.87s` (`0 unlisted slow tests`).
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: Covers `95cah-bic45` AC-03 (parity with `body_metrics` and `aw attention`). Paste the actual `python3 -m pytest -o addopts="" -q tests/test_open_questions_index.py tests/test_attention.py` output showing that: `body_metrics.oqs` (`open` + `deferred`) and `rqs` (`resolved`) match `open_questions` counts after both log-only and `.md` updates; `aw attention --format json` reports identical counts with a warm cache and after deleting `.aw/state/index.db` (including on an artifact where a `v2` `qid` shadows a legacy Markdown `qid`, proving zero double-counting); and `open_question_rows` filters correctly by `status`, `blocking`, `set_id`, `artifact_id`, and `fmt`.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-05 validates E-05
+  - Observed evidence: Ran `python3 -m pytest -o addopts="" -q tests/test_open_questions_index.py tests/test_attention.py` (includes `test_body_metrics_attention_parity_and_open_question_rows_filters` and `TestEnrichBodyMetricsV2OpenQuestionsFallback::test_cache_miss_deduplicates_shadowed_v2_qid_matching_warm_cache`): `102 passed in 8.00s` (`0 unlisted slow tests`).
+  - Result: pass
+- [x] V-05 validates E-05
   - Required evidence: Covers `95cah-bic45` AC-03 (whole child). Paste the actual output of the Required tests pytest command with its `N passed` line, naming the passing tests for each unit: the table schema (E-01), `parse_legacy_open_questions` (E-02), `_load_sources` projection of both formats (E-03), `body_metrics` and `aw attention` parity plus `open_question_rows` (E-04). Paste `python3 -m mypy agent_workflows/artifact_meta.py agent_workflows/open_questions.py agent_workflows/attention.py` exiting 0, `aw index rebuild` followed by `aw attention --format json` exiting 0 on this repository, and the core-tier `python3 -m pytest` summary line.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Required pytest command (`python3 -m pytest -o addopts="" -q tests/test_open_questions_index.py tests/test_artifact_meta_body_cache.py tests/test_artifact_meta_cache.py tests/test_artifact_meta_read.py tests/test_attention.py`): `152 passed in 10.02s` (E-01: `test_open_questions_table_schema_indexes_and_registry`, `test_log_v3_cache_rebuilds_cleanly_to_log_v4`, `test_schema_tables_indexes_and_loader_version`; E-02: `test_parse_legacy_open_questions_plan_spec_backlog_and_dedup`; E-03: `test_mixed_repo_index_v2_and_legacy_rows_and_load_order_independence`, `test_status_and_set_refresh_without_rereading_markdown`, `test_git_mv_and_removal_cleanup_preserve_moved_rows`, `test_warm_sync_opens_zero_source_files_and_adds_no_extra_walks`; E-04: `test_body_metrics_attention_parity_and_open_question_rows_filters`, `TestEnrichBodyMetricsV2OpenQuestionsFallback::test_cache_miss_deduplicates_shadowed_v2_qid_matching_warm_cache`). Type check (`python3 -m mypy agent_workflows/artifact_meta.py agent_workflows/open_questions.py agent_workflows/attention.py`): `Success: no issues found in 3 source files` (exit 0). Live rebuild (`aw index rebuild`): `✓ CONFORMS rebuilt .aw/state/index.db: 3759 artifacts, 32 walkthroughs, 1695 review files, 22824 events; valid: 3791, invalid: 0` (exit 0), followed by `aw attention --format json`: `valid=True items=3758` (exit 0). Full core-tier suite (`aw suite`): `3997 passed, 1 skipped, 11 warnings in 64.72s (0:01:04)` (exit 0).
+  - Result: pass
 
 ## Approval and execution gate
 
