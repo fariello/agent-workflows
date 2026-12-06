@@ -548,3 +548,90 @@ def test_sparse_anchored_fenced_review_round_trip(tmp_path: Path) -> None:
     legacy_rf_rows = artifact_meta.review_rows(legacy_subject, project_context=ctx)
     assert len(legacy_rf_rows) == 1
     assert legacy_rf_rows[0]["round_count"] == 2
+
+
+def test_show_history_renders_all_four_oq_ops_concisely(tmp_path: Path) -> None:
+    """`aw show <id> --history` renders oq_open, oq_revise, oq_resolve, and oq_defer without prose."""
+    from agent_workflows import open_questions as oq
+
+    repo = _repo(tmp_path)
+    _write_log_plan(repo)
+    ctx = artifact_meta.legacy_context(repo)
+
+    secret_subject = "SECRET_SUBJECT_AND_PURPOSE_SHOULD_NOT_APPEAR"
+    secret_answer = "SECRET_ANSWER_TEXT_SHOULD_NOT_APPEAR"
+    long_trigger = (
+        "Revisit once the cluster storage benchmark finishes and publishes numbers"
+    )
+    assert len(long_trigger) > 60
+
+    q1 = {
+        "schema": "aw.question/v2",
+        "qid": "OQ-01",
+        "artifact_id": LOG_ID,
+        "set_id": "hxset",
+        "question_kind": "choice",
+        "subject_and_purpose": secret_subject,
+        "evidence": ["Verified existing benchmark configuration."],
+        "options": [
+            {"label": "Option A", "description": "Keep default."},
+            {"label": "Option B", "description": "Double buffer."},
+        ],
+        "recommendation": {
+            "option": 1,
+            "reason": "Default keeps memory usage predictable.",
+            "strength": "medium",
+        },
+        "uncertainty": None,
+        "blocking": True,
+        "allow_free_text": True,
+    }
+    oq.add_question(repo, LOG_ID, q1, actor={"tool": "aw oq add"}, project_context=ctx)
+
+    q1_rev = dict(q1, blocking=False)
+    oq.revise_question(
+        repo,
+        LOG_ID,
+        "OQ-01",
+        q1_rev,
+        actor={"tool": "aw oq revise"},
+        blocking_change_reason="Confirmed non-blocking.",
+        project_context=ctx,
+    )
+    oq.resolve_question(
+        repo,
+        LOG_ID,
+        "OQ-01",
+        answer=secret_answer,
+        reason="",
+        resolved_by="user",
+        resolution_source="cli",
+        actor={"tool": "aw oq resolve"},
+        project_context=ctx,
+    )
+
+    q2 = dict(q1, qid="OQ-02", blocking=False)
+    oq.add_question(repo, LOG_ID, q2, actor={"tool": "aw oq add"}, project_context=ctx)
+    oq.defer_question(
+        repo,
+        LOG_ID,
+        "OQ-02",
+        trigger=long_trigger,
+        actor={"tool": "aw oq defer"},
+        project_context=ctx,
+    )
+
+    rc, out, err = _run(repo, [LOG_ID, "--history"])
+    assert rc == 0, err
+    assert "oq_open OQ-01 blocking" in out
+    assert "oq_revise OQ-01 (prev 5)" in out
+    assert "oq_resolve OQ-01 by user" in out
+    assert "oq_open OQ-02 non-blocking" in out
+    assert f"oq_defer OQ-02 trigger: {long_trigger[:60]}" in out
+    assert long_trigger not in out
+    assert secret_subject not in out
+    assert secret_answer not in out
+    seq_nums = [
+        int(ln.split()[0]) for ln in out.splitlines() if ln.strip()[:1].isdigit()
+    ]
+    assert seq_nums == [1, 2, 3, 4, 5, 6, 7, 8, 9]

@@ -604,3 +604,270 @@ def test_engine_optin_meta_log_append_installer(tmp_path: Path) -> None:
         h["id"] for r in backstop_yaml.get("repos", []) for h in r.get("hooks", [])
     ]
     assert "meta-log-append-gate" in backstop_ids
+
+
+# --------------------------------------------------------------------------------------
+# V-04 (95dor-gud91): Terminal oq_* refusal and migration override across all 4 types
+# --------------------------------------------------------------------------------------
+
+
+def _sample_oq_payload(
+    id6: str, *, qid: str = "OQ-01", blocking: bool = False
+) -> Dict[str, Any]:
+    return {
+        "schema": "aw.question/v2",
+        "qid": qid,
+        "artifact_id": id6,
+        "set_id": "demo",
+        "question_kind": "choice",
+        "subject_and_purpose": "Choose the retention window for archived records.",
+        "evidence": ["Current logs keep 30 days by default."],
+        "options": [
+            {"label": "30 days", "description": "Keeps current storage footprint."},
+            {"label": "90 days", "description": "Triples retention window."},
+        ],
+        "recommendation": {
+            "option": 1,
+            "reason": "30 days matches existing audit guidance.",
+            "strength": "medium",
+        },
+        "uncertainty": None,
+        "blocking": blocking,
+        "allow_free_text": True,
+    }
+
+
+def _terminal_seed_events(
+    id6: str, art_type: str, terminal_status: str, rel_path: str
+) -> List[Dict[str, Any]]:
+    fields: Dict[str, Any] = {
+        "id": id6,
+        "type": art_type,
+        "status": terminal_status,
+        "set": "demo",
+    }
+    if art_type == "ipd":
+        fields["order"] = 1
+    return [
+        {
+            "v": 1,
+            "seq": 1,
+            "append": 1,
+            "at": "2026-12-06T12:00:00Z",
+            "actor": {"tool": "test-seed"},
+            "op": "create",
+            "path": rel_path,
+            "fields": fields,
+        },
+        {
+            "v": 1,
+            "seq": 2,
+            "append": 2,
+            "at": "2026-12-06T12:01:00Z",
+            "actor": {"tool": "aw migrate questions"},
+            "op": "oq_open",
+            "qid": "OQ-01",
+            "question": _sample_oq_payload(id6, qid="OQ-01", blocking=False),
+            "overrides": ["allow-terminal-oq-migration"],
+        },
+    ]
+
+
+@pytest.mark.parametrize(
+    ("id6", "art_type", "terminal_status", "rel_path"),
+    [
+        (
+            "toq101",
+            "ipd",
+            "executed",
+            "plans/executed/20261206-demo-01-toq101-p.ipd.md",
+        ),
+        (
+            "toq102",
+            "spec",
+            "implemented",
+            "specs/implemented/20261206-demo-01-toq102-s.spec.md",
+        ),
+        (
+            "toq103",
+            "backlog",
+            "done",
+            "backlog/done/20261206-demo-01-toq103-b.backlog.md",
+        ),
+        (
+            "toq104",
+            "research",
+            "archive",
+            "research/archive/20261206-demo-01-toq104-r.research.md",
+        ),
+    ],
+)
+def test_terminal_oq_append_refusals_and_migration_acceptance(
+    tmp_path: Path,
+    id6: str,
+    art_type: str,
+    terminal_status: str,
+    rel_path: str,
+) -> None:
+    """check.meta-log-append refuses ordinary oq_* and any oq_revise on terminal logs and accepts migration appends."""
+    from agent_workflows.hooks import meta_log_append_gate as gate
+
+    repo = _init_git_repo(tmp_path)
+    base = _terminal_seed_events(id6, art_type, terminal_status, rel_path)
+    log_file = _seed_committed_log(repo, id6, base)
+
+    # 1. Ordinary oq_resolve on a terminal log is refused naming check.meta-log-append and allow-terminal-oq-migration.
+    ordinary_resolve = {
+        "v": 1,
+        "seq": 3,
+        "append": 3,
+        "at": "2026-12-06T12:02:00Z",
+        "actor": {"tool": "aw oq resolve"},
+        "op": "oq_resolve",
+        "qid": "OQ-01",
+        "resolution": {
+            "status": "resolved",
+            "answer": "30 days",
+            "reason": "No reason was given.",
+            "resolved_by": "user",
+            "resolution_source": "cli",
+            "resolved_at": "2026-12-06T12:02:00Z",
+        },
+    }
+    _write_lf(
+        log_file, "".join(meta.encode_event(e) for e in [*base, ordinary_resolve])
+    )
+    _git(repo, "add", f".aw/records/meta/{id6}.jsonl")
+    rc, msgs = gate.check(repo)
+    assert rc == 1
+    assert any("check.meta-log-append" in m for m in msgs)
+    assert any("allow-terminal-oq-migration" in m for m in msgs)
+
+    # 2. oq_revise on a terminal log is refused even with allow-terminal-oq-migration.
+    revise_with_override = {
+        "v": 1,
+        "seq": 3,
+        "append": 3,
+        "at": "2026-12-06T12:02:00Z",
+        "actor": {"tool": "aw migrate questions"},
+        "op": "oq_revise",
+        "qid": "OQ-01",
+        "previous_seq": 2,
+        "question": _sample_oq_payload(id6, qid="OQ-01", blocking=False),
+        "overrides": ["allow-terminal-oq-migration"],
+    }
+    _write_lf(
+        log_file, "".join(meta.encode_event(e) for e in [*base, revise_with_override])
+    )
+    _git(repo, "add", f".aw/records/meta/{id6}.jsonl")
+    rc_rev, msgs_rev = gate.check(repo)
+    assert rc_rev == 1
+    assert any("check.meta-log-append" in m for m in msgs_rev)
+    assert any("allow-terminal-oq-migration" in m for m in msgs_rev)
+
+    # 3. Migration oq_open + oq_defer + oq_resolve carrying allow-terminal-oq-migration and resolution_source="migration" pass.
+    mig_open = {
+        "v": 1,
+        "seq": 3,
+        "append": 3,
+        "at": "2026-12-06T12:03:00Z",
+        "actor": {"tool": "aw migrate questions"},
+        "op": "oq_open",
+        "qid": "OQ-02",
+        "question": _sample_oq_payload(id6, qid="OQ-02", blocking=False),
+        "overrides": ["allow-terminal-oq-migration"],
+    }
+    mig_defer = {
+        "v": 1,
+        "seq": 4,
+        "append": 4,
+        "at": "2026-12-06T12:04:00Z",
+        "actor": {"tool": "aw migrate questions"},
+        "op": "oq_defer",
+        "qid": "OQ-02",
+        "resolution": {
+            "status": "deferred",
+            "defer_trigger": "Revisit in next cycle.",
+            "resolution_source": "migration",
+        },
+        "overrides": ["allow-terminal-oq-migration"],
+    }
+    mig_resolve = {
+        "v": 1,
+        "seq": 5,
+        "append": 5,
+        "at": "2026-12-06T12:05:00Z",
+        "actor": {"tool": "aw migrate questions"},
+        "op": "oq_resolve",
+        "qid": "OQ-01",
+        "resolution": {
+            "status": "resolved",
+            "answer": "30 days",
+            "reason": "Migrated from legacy Markdown.",
+            "resolved_by": "evidence",
+            "resolution_source": "migration",
+            "resolved_at": "2026-12-06T12:05:00Z",
+        },
+        "overrides": ["allow-terminal-oq-migration"],
+    }
+    _write_lf(
+        log_file,
+        "".join(
+            meta.encode_event(e) for e in [*base, mig_open, mig_defer, mig_resolve]
+        ),
+    )
+    _git(repo, "add", f".aw/records/meta/{id6}.jsonl")
+    rc_ok, msgs_ok = gate.check(repo)
+    assert rc_ok == 0, msgs_ok
+
+
+@pytest.mark.parametrize(
+    ("id6", "art_type", "terminal_status", "rel_path"),
+    [
+        (
+            "toq202",
+            "spec",
+            "implemented",
+            "specs/implemented/20261206-demo-01-toq202-s.spec.md",
+        ),
+        (
+            "toq203",
+            "backlog",
+            "done",
+            "backlog/done/20261206-demo-01-toq203-b.backlog.md",
+        ),
+        (
+            "toq204",
+            "research",
+            "archive",
+            "research/archive/20261206-demo-01-toq204-r.research.md",
+        ),
+    ],
+)
+def test_terminal_non_oq_append_remains_accepted_for_spec_backlog_research(
+    tmp_path: Path,
+    id6: str,
+    art_type: str,
+    terminal_status: str,
+    rel_path: str,
+) -> None:
+    """Non-oq_* appends on terminal spec/backlog/research logs stay unaffected per OQ-02 and DECISION 28wum-fon85-D3."""
+    from agent_workflows.hooks import meta_log_append_gate as gate
+
+    repo = _init_git_repo(tmp_path)
+    base = _terminal_seed_events(id6, art_type, terminal_status, rel_path)[:1]
+    log_file = _seed_committed_log(repo, id6, base)
+
+    set_ev = {
+        "v": 1,
+        "seq": 2,
+        "append": 2,
+        "at": "2026-12-06T12:02:00Z",
+        "actor": {"tool": "aw set"},
+        "op": "set",
+        "fields": {"priority": "low"},
+    }
+    _write_lf(log_file, "".join(meta.encode_event(e) for e in [*base, set_ev]))
+    _git(repo, "add", f".aw/records/meta/{id6}.jsonl")
+    rc, msgs = gate.check(repo)
+    assert rc == 0, msgs

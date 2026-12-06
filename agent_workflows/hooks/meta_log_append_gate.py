@@ -40,6 +40,7 @@ _TERMINAL_FREE_OPS = frozenset(("note", "review", "turn"))
 _TERMINAL_SHORT_DESCRIPTION = frozenset(("short_description",))
 _TERMINAL_RENAME_SET_FIELDS = frozenset(("set", "order"))
 _TERMINAL_REOPEN_OVERRIDE = "allow-terminal-reopen"
+_TERMINAL_OQ_MIGRATION_OVERRIDE = "allow-terminal-oq-migration"
 
 
 def _git(repo_root: Path, args: List[str]) -> Tuple[int, str, str]:
@@ -63,19 +64,59 @@ def _repo_root(start: Path) -> Path:
 
 
 def _terminal_statuses(record_type: Optional[str]) -> frozenset:
-    """The statuses whose log is frozen to the OQ-30 appends (plans only; see DECISION 28wum-fon85-D3)."""
-    if record_type != "ipd":
-        return frozenset()
-    from agent_workflows import plans as _plans
+    """Return the canonical terminal status set for ``record_type`` via ``artifact_meta``."""
+    from agent_workflows import artifact_meta as _meta
 
-    return frozenset(_plans.TERMINAL)
+    return _meta.terminal_statuses_for(record_type)
+
+
+def _oq_terminal_refusal(
+    rel_log: str, status: str, ev: Dict[str, Any]
+) -> Optional[str]:
+    """Return a refusal for an ``oq_*`` event on a terminal log, or None if migration-allowed."""
+    from agent_workflows import artifact_meta as _meta
+
+    op = ev.get("op")
+    if op == "oq_revise":
+        return (
+            f"{rel_log}: append {ev.get('append')} adds `{op}` to a terminal {status!r} log "
+            f"({_RULE}); `oq_revise` is never permitted on a terminal artifact even with "
+            f"`{_TERMINAL_OQ_MIGRATION_OVERRIDE}`."
+        )
+    if _meta._is_allowed_terminal_oq_event(ev):
+        return None
+    return (
+        f"{rel_log}: append {ev.get('append')} adds `{op}` to a terminal {status!r} log "
+        f"({_RULE}); ordinary `oq_*` appends are refused on terminal artifacts. Only opt-in "
+        f"migration appends carrying `overrides: [{_TERMINAL_OQ_MIGRATION_OVERRIDE!r}]` "
+        "(and `resolution_source: 'migration'` on resolutions) are permitted."
+    )
 
 
 def _terminal_append_refusal(
-    rel_log: str, status: str, events: List[Dict[str, Any]]
+    rel_log: str,
+    status: str,
+    events: List[Dict[str, Any]],
+    *,
+    record_type: str = "ipd",
 ) -> Optional[str]:
-    """Return a refusal for ONE append on a log whose status is terminal, or None if OQ-30 allows it."""
+    """Return a refusal for ONE append on a log whose status is terminal, or None if allowed.
+
+    For ``record_type == "ipd"``, enforces the full OQ-30 terminal rule set plus the ``oq_*``
+    terminal refusal (permitting opt-in migration appends carrying
+    ``allow-terminal-oq-migration``). For ``spec``, ``backlog``, and ``research``, enforces
+    only the ``oq_*`` terminal refusal so non-``oq_*`` OQ-30 rules stay plan-only (DECISION
+    ``28wum-fon85-D3``).
+    """
     from agent_workflows import artifact_meta as _meta
+
+    if record_type != "ipd":
+        for ev in events:
+            if ev.get("op") in _meta.OQ_OPS:
+                refusal = _oq_terminal_refusal(rel_log, status, ev)
+                if refusal is not None:
+                    return refusal
+        return None
 
     trans = next((e for e in events if e.get("op") == "transition"), None)
     if trans is not None:
@@ -92,6 +133,11 @@ def _terminal_append_refusal(
     )
     for ev in events:
         op = ev.get("op")
+        if op in _meta.OQ_OPS:
+            refusal = _oq_terminal_refusal(rel_log, status, ev)
+            if refusal is not None:
+                return refusal
+            continue
         if op == "review" and ev.get("readiness"):
             # A gate review's `readiness` is replayed into the field OQ-30 freezes (DECISION 28wum-fon85-D4).
             return (
@@ -155,7 +201,9 @@ def terminal_log_refusals(id6: str, rel_log: str, *, project_context: Any) -> Li
     refusals: List[str] = []
     for _app, evs in groups.items():
         if status in terminal:
-            reason = _terminal_append_refusal(rel_log, status, evs)
+            reason = _terminal_append_refusal(
+                rel_log, status, evs, record_type=staged.state.type
+            )
             if reason is not None:
                 refusals.append(reason)
         for ev in evs:

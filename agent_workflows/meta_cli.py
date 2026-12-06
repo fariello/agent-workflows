@@ -239,6 +239,33 @@ def normalize_event(raw: Dict[str, Any], position: int) -> Dict[str, Any]:
         ev["fields"] = {k: _safe(v) for k, v in raw["fields"].items()}
     if raw.get("unset"):
         ev["unset"] = raw["unset"]
+    if ev["op"] in ("oq_open", "oq_revise", "oq_resolve", "oq_defer"):
+        raw_q = raw.get("question")
+        raw_res = raw.get("resolution")
+        qid_val = raw.get("qid") or (
+            raw_q.get("qid") if isinstance(raw_q, dict) else None
+        )
+        if qid_val is not None:
+            ev["qid"] = _safe(qid_val)
+        if ev["op"] == "oq_open" and isinstance(raw_q, dict) and "blocking" in raw_q:
+            ev["blocking"] = bool(raw_q["blocking"])
+        elif ev["op"] == "oq_revise":
+            if raw.get("previous_seq") is not None:
+                ev["previous_seq"] = raw["previous_seq"]
+            if isinstance(raw_q, dict) and "blocking" in raw_q:
+                ev["blocking"] = bool(raw_q["blocking"])
+        elif (
+            ev["op"] == "oq_resolve"
+            and isinstance(raw_res, dict)
+            and raw_res.get("resolved_by") is not None
+        ):
+            ev["resolved_by"] = _safe(raw_res["resolved_by"])
+        elif (
+            ev["op"] == "oq_defer"
+            and isinstance(raw_res, dict)
+            and raw_res.get("defer_trigger") is not None
+        ):
+            ev["defer_trigger"] = _safe(raw_res["defer_trigger"])
     if raw.get("message"):
         ev["message"] = _safe(raw["message"])
     elif raw.get("line"):
@@ -519,6 +546,31 @@ def _fmt_event_row(
             )
             if x
         )
+    elif op == "oq_open":
+        raw_q = ev.get("question") if isinstance(ev.get("question"), dict) else {}
+        qid = _safe(ev.get("qid") or raw_q.get("qid") or "-")
+        is_blocking = ev["blocking"] if "blocking" in ev else raw_q.get("blocking")
+        change = f"oq_open {qid} {'blocking' if is_blocking else 'non-blocking'}"
+    elif op == "oq_revise":
+        raw_q = ev.get("question") if isinstance(ev.get("question"), dict) else {}
+        qid = _safe(ev.get("qid") or raw_q.get("qid") or "-")
+        prev = ev.get("previous_seq")
+        change = f"oq_revise {qid} (prev {prev if prev is not None else '-'})"
+    elif op == "oq_resolve":
+        raw_res = ev.get("resolution") if isinstance(ev.get("resolution"), dict) else {}
+        qid = _safe(ev.get("qid") or "-")
+        rby = _safe(ev.get("resolved_by") or raw_res.get("resolved_by") or "-")
+        change = f"oq_resolve {qid} by {rby}"
+    elif op == "oq_defer":
+        raw_res = ev.get("resolution") if isinstance(ev.get("resolution"), dict) else {}
+        qid = _safe(ev.get("qid") or "-")
+        raw_trig = (
+            ev.get("defer_trigger")
+            if ev.get("defer_trigger") is not None
+            else raw_res.get("defer_trigger") or ""
+        )
+        trig_excerpt = " ".join(str(_safe(str(raw_trig))).split())[:60]
+        change = f"oq_defer {qid} trigger: {trig_excerpt}"
     elif ev.get("fields"):
         change = ", ".join(f"{k}={v}" for k, v in sorted(ev["fields"].items()))
     actor = ev.get("actor") or {}

@@ -57,6 +57,7 @@ if TYPE_CHECKING:
     from agent_workflows import leak_sanitizer as _leak
     from agent_workflows import plans as _plans
     from agent_workflows import platform_lock as _lock
+    from agent_workflows import question_schema as _qschema
     from agent_workflows import releases as _releases
     from agent_workflows import research_contract as _res_contract
     from agent_workflows import research_index as _res_index
@@ -70,6 +71,7 @@ else:
     _leak = _lazy_module("agent_workflows.leak_sanitizer")
     _plans = _lazy_module("agent_workflows.plans")
     _lock = _lazy_module("agent_workflows.platform_lock")
+    _qschema = _lazy_module("agent_workflows.question_schema")
     _releases = _lazy_module("agent_workflows.releases")
     _res_contract = _lazy_module("agent_workflows.research_contract")
     _res_index = _lazy_module("agent_workflows.research_index")
@@ -103,14 +105,25 @@ COVERED_OPS: Tuple[str, ...] = (
     "review",
     "coverage",
     "rename",
+    "oq_open",
+    "oq_revise",
+    "oq_resolve",
+    "oq_defer",
 )
 
+OQ_OPS: FrozenSet[str] = frozenset(("oq_open", "oq_revise", "oq_resolve", "oq_defer"))
+
+OQ_EVENT_TYPES: FrozenSet[str] = frozenset(("ipd", "spec", "backlog", "research"))
+
 RENAME_VERBS: FrozenSet[str] = frozenset(("rename", "group", "archive"))
+
+_TERMINAL_OQ_MIGRATION_OVERRIDE = "allow-terminal-oq-migration"
 
 SUPPORTED_OVERRIDES: FrozenSet[str] = frozenset(
     (
         "accept-stale",
         "allow-open-questions",
+        "allow-terminal-oq-migration",
         "allow-terminal-reopen",
         "allow-unreviewed",
         "allow-unresolvable-release-sentinel",
@@ -206,6 +219,27 @@ OP_PAYLOAD_SCHEMAS: Dict[str, Dict[str, Tuple[type, bool]]] = {
     "rename": {
         "verb": (str, True),
         "path": (str, True),
+    },
+    "oq_open": {
+        "question": (dict, True),
+        "qid": (str, False),
+    },
+    "oq_revise": {
+        "qid": (str, True),
+        "previous_seq": (int, True),
+        "question": (dict, True),
+        "blocking_change_reason": (str, False),
+    },
+    "oq_resolve": {
+        "qid": (str, True),
+        "resolution": (dict, True),
+    },
+    "oq_defer": {
+        "qid": (str, True),
+        "resolution": (dict, True),
+        "carrier": (list, False),
+        "carrier_evidence": (str, False),
+        "carrier_declined": (str, False),
     },
 }
 
@@ -711,6 +745,127 @@ def validate_event(
         if not event.get("coverage_fingerprint"):
             raise ValueError("coverage op requires 'coverage_fingerprint' payload")
 
+    elif op in OQ_OPS:
+        if artifact_type is not None and artifact_type not in OQ_EVENT_TYPES:
+            raise ValueError(
+                f"op {op!r} is not allowed for artifact_type {artifact_type!r}; "
+                f"expected one of {sorted(OQ_EVENT_TYPES)}"
+            )
+        if op == "oq_open":
+            if "question" not in event or not isinstance(event["question"], dict):
+                raise ValueError("oq_open requires a 'question' dict payload")
+            if "qid" in event:
+                raw_qid = event["qid"]
+                if not isinstance(raw_qid, str) or not raw_qid.strip():
+                    raise ValueError("oq_open 'qid' must be a non-empty string")
+            verdict = _qschema.validate_question_v2(event["question"], scope="artifact")
+            if not verdict.ok:
+                raise ValueError(
+                    f"invalid oq_open question payload: {'; '.join(verdict.violations)}"
+                )
+            if "qid" in event and event["qid"] != event["question"].get("qid"):
+                raise ValueError(
+                    f"oq_open qid {event['qid']!r} does not match "
+                    f"question.qid {event['question'].get('qid')!r}"
+                )
+        elif op == "oq_revise":
+            raw_qid = event.get("qid")
+            if not isinstance(raw_qid, str) or not raw_qid.strip():
+                raise ValueError("oq_revise requires a non-empty string 'qid'")
+            prev_seq = event.get("previous_seq")
+            if (
+                not isinstance(prev_seq, int)
+                or isinstance(prev_seq, bool)
+                or prev_seq < 1
+            ):
+                raise ValueError(
+                    f"oq_revise requires an integer 'previous_seq' >= 1 (not bool), got {prev_seq!r}"
+                )
+            if "question" not in event or not isinstance(event["question"], dict):
+                raise ValueError("oq_revise requires a 'question' dict payload")
+            if "blocking_change_reason" in event and not isinstance(
+                event["blocking_change_reason"], str
+            ):
+                raise ValueError("oq_revise 'blocking_change_reason' must be a string")
+            verdict = _qschema.validate_question_v2(event["question"], scope="artifact")
+            if not verdict.ok:
+                raise ValueError(
+                    f"invalid oq_revise question payload: {'; '.join(verdict.violations)}"
+                )
+            if raw_qid != event["question"].get("qid"):
+                raise ValueError(
+                    f"oq_revise qid {raw_qid!r} does not match "
+                    f"question.qid {event['question'].get('qid')!r}"
+                )
+        elif op == "oq_resolve":
+            raw_qid = event.get("qid")
+            if not isinstance(raw_qid, str) or not raw_qid.strip():
+                raise ValueError("oq_resolve requires a non-empty string 'qid'")
+            if "resolution" not in event or not isinstance(event["resolution"], dict):
+                raise ValueError("oq_resolve requires a 'resolution' dict payload")
+            res_verdict = _qschema.validate_resolution_v2(event["resolution"])
+            if not res_verdict.ok:
+                raise ValueError(
+                    f"invalid oq_resolve resolution payload: {'; '.join(res_verdict.violations)}"
+                )
+            if event["resolution"].get("status") != "resolved":
+                raise ValueError(
+                    f"oq_resolve requires resolution.status == 'resolved', "
+                    f"got {event['resolution'].get('status')!r}"
+                )
+        elif op == "oq_defer":
+            raw_qid = event.get("qid")
+            if not isinstance(raw_qid, str) or not raw_qid.strip():
+                raise ValueError("oq_defer requires a non-empty string 'qid'")
+            if "resolution" not in event or not isinstance(event["resolution"], dict):
+                raise ValueError("oq_defer requires a 'resolution' dict payload")
+            res_verdict = _qschema.validate_resolution_v2(event["resolution"])
+            if not res_verdict.ok:
+                raise ValueError(
+                    f"invalid oq_defer resolution payload: {'; '.join(res_verdict.violations)}"
+                )
+            if event["resolution"].get("status") != "deferred":
+                raise ValueError(
+                    f"oq_defer requires resolution.status == 'deferred', "
+                    f"got {event['resolution'].get('status')!r}"
+                )
+            if "carrier" in event:
+                raw_carrier = event["carrier"]
+                if not isinstance(raw_carrier, list):
+                    raise ValueError(
+                        "oq_defer 'carrier' must be a list of canonical artifact IDs"
+                    )
+                for idx, cid in enumerate(raw_carrier):
+                    if not isinstance(cid, str) or not _core.is_valid_artifact_id(cid):
+                        raise ValueError(
+                            f"oq_defer carrier[{idx}] {cid!r} is not a valid canonical artifact ID"
+                        )
+            if "carrier_evidence" in event:
+                ev_violations: List[str] = []
+                _qschema._validate_carrier_evidence(
+                    event["carrier_evidence"], ev_violations
+                )
+                if ev_violations:
+                    raise ValueError(
+                        f"invalid oq_defer carrier_evidence: {'; '.join(ev_violations)}"
+                    )
+            if "carrier_declined" in event:
+                cd = event["carrier_declined"]
+                if not isinstance(cd, str):
+                    raise ValueError("oq_defer 'carrier_declined' must be a string")
+                if _qschema.has_disallowed_control_chars(cd):
+                    raise ValueError(
+                        "oq_defer 'carrier_declined' contains disallowed control characters"
+                    )
+                cd_clean = cd.strip()
+                if not cd_clean:
+                    raise ValueError("oq_defer 'carrier_declined' must be non-empty")
+                if len(cd_clean) > _qschema.MAX_CARRIER_DECLINED_LENGTH:
+                    raise ValueError(
+                        f"oq_defer 'carrier_declined' length {len(cd_clean)} exceeds "
+                        f"{_qschema.MAX_CARRIER_DECLINED_LENGTH} characters"
+                    )
+
     # Fields validation if present
     if "fields" in event:
         fields = event["fields"]
@@ -754,6 +909,7 @@ def validate_event(
 # --------------------------------------------------------------------------------------
 
 _WINDOWS_DRIVE_RE = re.compile(r"\b[a-zA-Z]:[/\\]")
+_BIDI_OVERRIDE_RE = re.compile(r"[\u202a-\u202e\u2066-\u2069]")
 _TEXT_LEADING_PUNCT = "`\"'([{<"
 _TEXT_TRAILING_PUNCT = "`\"'.,;:!?)]}>"
 
@@ -884,6 +1040,191 @@ def _check_leak_sanitizer(
         raise ValueError(
             f"leak sanitizer refusal ({first.rule}) in {prefix}: {first.snippet!r}"
         )
+
+
+def terminal_statuses_for(record_type: Optional[str]) -> FrozenSet[str]:
+    """Return the canonical terminal status set for ``record_type`` (spec 95cah-bic45 R-03)."""
+    if record_type == "ipd":
+        return frozenset(_plans.TERMINAL)
+    if record_type == "spec":
+        return frozenset(("implemented", "superseded"))
+    if record_type == "backlog":
+        return frozenset(("done",))
+    if record_type == "research":
+        return frozenset(("archive",))
+    return frozenset()
+
+
+def _is_allowed_terminal_oq_event(ev: Mapping[str, Any]) -> bool:
+    """True only for opt-in migration oq_open/oq_resolve/oq_defer appends on terminal logs."""
+    op = ev.get("op")
+    if op not in ("oq_open", "oq_resolve", "oq_defer"):
+        return False
+    overrides = ev.get("overrides") or ()
+    if _TERMINAL_OQ_MIGRATION_OVERRIDE not in overrides:
+        return False
+    if "resolution" in ev:
+        res = ev.get("resolution")
+        if not isinstance(res, Mapping) or res.get("resolution_source") != "migration":
+            return False
+    return True
+
+
+def _check_oq_text_field(
+    field_name: str,
+    value: str,
+    *,
+    ruleset: "_leak.Ruleset",
+    migration_import: bool,
+    skip_leak_check: bool,
+) -> None:
+    """Validate one multiline-capable oq_* text field against control, bidi, path, and leak rules."""
+    if not migration_import:
+        if _qschema.has_disallowed_control_chars(value):
+            raise ValueError(f"{field_name} contains disallowed control characters")
+        if _BIDI_OVERRIDE_RE.search(value):
+            raise ValueError(
+                f"{field_name} contains disallowed bidirectional override/isolate characters"
+            )
+        _check_no_absolute_paths_in_text(field_name, value)
+    if not skip_leak_check:
+        _check_leak_sanitizer(
+            value, field_name, ruleset, include_warn=not migration_import
+        )
+
+
+def _validate_oq_new_event(
+    ev: Mapping[str, Any],
+    *,
+    repo_root: Path,
+    ruleset: "_leak.Ruleset",
+    migration_import: bool,
+    skip_leak_check: bool,
+) -> None:
+    """Run writer-side text, path, and leak checks across all R-02 fields of an oq_* event."""
+    op = ev.get("op")
+    if op in ("oq_open", "oq_revise"):
+        question = ev.get("question")
+        if isinstance(question, Mapping):
+            for key in (
+                "subject_and_purpose",
+                "evidence_none_reason",
+                "recommendation_absence_reason",
+                "uncertainty",
+                "owner",
+                "carrier_declined",
+            ):
+                val = question.get(key)
+                if isinstance(val, str):
+                    _check_oq_text_field(
+                        key,
+                        val,
+                        ruleset=ruleset,
+                        migration_import=migration_import,
+                        skip_leak_check=skip_leak_check,
+                    )
+            ev_list = question.get("evidence")
+            if isinstance(ev_list, list):
+                for idx, item in enumerate(ev_list):
+                    if isinstance(item, str):
+                        _check_oq_text_field(
+                            f"evidence[{idx}]",
+                            item,
+                            ruleset=ruleset,
+                            migration_import=migration_import,
+                            skip_leak_check=skip_leak_check,
+                        )
+            opts = question.get("options")
+            if isinstance(opts, list):
+                for idx, opt in enumerate(opts):
+                    if isinstance(opt, Mapping):
+                        for subkey in ("label", "description"):
+                            subval = opt.get(subkey)
+                            if isinstance(subval, str):
+                                _check_oq_text_field(
+                                    f"options[{idx}].{subkey}",
+                                    subval,
+                                    ruleset=ruleset,
+                                    migration_import=migration_import,
+                                    skip_leak_check=skip_leak_check,
+                                )
+            rec = question.get("recommendation")
+            if isinstance(rec, Mapping):
+                rec_reason = rec.get("reason")
+                if isinstance(rec_reason, str):
+                    _check_oq_text_field(
+                        "recommendation.reason",
+                        rec_reason,
+                        ruleset=ruleset,
+                        migration_import=migration_import,
+                        skip_leak_check=skip_leak_check,
+                    )
+            fids = question.get("finding_ids")
+            if isinstance(fids, list):
+                for idx, fid in enumerate(fids):
+                    if isinstance(fid, str):
+                        _check_oq_text_field(
+                            f"finding_ids[{idx}]",
+                            fid,
+                            ruleset=ruleset,
+                            migration_import=migration_import,
+                            skip_leak_check=skip_leak_check,
+                        )
+            cev = question.get("carrier_evidence")
+            if cev is not None:
+                _validate_path_value(
+                    cev,
+                    repo_root,
+                    "carrier_evidence",
+                    root_label="repository root",
+                    ruleset=ruleset,
+                    migration_import=migration_import,
+                    skip_leak_check=skip_leak_check,
+                )
+        if op == "oq_revise":
+            bcr = ev.get("blocking_change_reason")
+            if isinstance(bcr, str):
+                _check_oq_text_field(
+                    "blocking_change_reason",
+                    bcr,
+                    ruleset=ruleset,
+                    migration_import=migration_import,
+                    skip_leak_check=skip_leak_check,
+                )
+    elif op in ("oq_resolve", "oq_defer"):
+        res = ev.get("resolution")
+        if isinstance(res, Mapping):
+            for key in ("answer", "reason", "defer_trigger"):
+                val = res.get(key)
+                if isinstance(val, str):
+                    _check_oq_text_field(
+                        key,
+                        val,
+                        ruleset=ruleset,
+                        migration_import=migration_import,
+                        skip_leak_check=skip_leak_check,
+                    )
+        if op == "oq_defer":
+            cdec = ev.get("carrier_declined")
+            if isinstance(cdec, str):
+                _check_oq_text_field(
+                    "carrier_declined",
+                    cdec,
+                    ruleset=ruleset,
+                    migration_import=migration_import,
+                    skip_leak_check=skip_leak_check,
+                )
+            cev = ev.get("carrier_evidence")
+            if cev is not None:
+                _validate_path_value(
+                    cev,
+                    repo_root,
+                    "carrier_evidence",
+                    root_label="repository root",
+                    ruleset=ruleset,
+                    migration_import=migration_import,
+                    skip_leak_check=skip_leak_check,
+                )
 
 
 def _check_path_safety(
@@ -1182,6 +1523,14 @@ def validate_new_events(
                     prose=True,
                     migration_import=migration_import,
                 )
+        elif ev["op"] in OQ_OPS:
+            _validate_oq_new_event(
+                ev,
+                repo_root=repo_root,
+                ruleset=ruleset,
+                migration_import=migration_import,
+                skip_leak_check=skip_leak_check,
+            )
 
         # Fields string safety
         fields = ev.get("fields")
@@ -1393,6 +1742,25 @@ class State:
     loose_status: Optional[str] = None
     loose_blocks_release: Optional[str] = None
     mirror_status: Optional[str] = None
+    open_questions: Dict[str, Dict[str, Any]] = dataclasses.field(default_factory=dict)
+
+
+def _oq_payload_digest(question: Mapping[str, Any]) -> str:
+    """Return the SHA-256 hex digest of canonical sorted JSON for an active question payload."""
+    encoded = json.dumps(
+        question, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    ).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def _oq_recommendation_strength(question: Mapping[str, Any]) -> str:
+    rec = question.get("recommendation")
+    if isinstance(rec, Mapping) and rec.get("strength"):
+        return str(rec["strength"])
+    top = question.get("recommendation_strength")
+    if isinstance(top, str) and top:
+        return top
+    return _qschema.RECOMMENDATION_STRENGTH_NONE
 
 
 def replay(
@@ -1494,6 +1862,7 @@ def replay(
     release_gates_rows: List[Dict[str, Any]] = []
     gates_row: Optional[Dict[str, Any]] = None
     actors_map: Dict[str, Dict[str, Any]] = {}
+    oq_states: Dict[str, Dict[str, Any]] = {}
 
     current_fields: Dict[str, Any] = {}
     current_status: Optional[str] = None
@@ -1775,6 +2144,121 @@ def replay(
                 # note and legacy change no field
                 pass
 
+            elif op == "oq_open":
+                q_payload = ev["question"]
+                qid = ev.get("qid") or q_payload["qid"]
+                if q_payload.get("artifact_id") != id6:
+                    raise ValueError(
+                        f"oq_open question.artifact_id {q_payload.get('artifact_id')!r} "
+                        f"does not match log artifact_id {id6!r}"
+                    )
+                if qid in oq_states:
+                    raise ValueError(
+                        f"oq_open duplicate qid {qid!r} (already {oq_states[qid]['status']!r})"
+                    )
+                oq_states[qid] = {
+                    "status": "open",
+                    "blocking": bool(q_payload["blocking"]),
+                    "active_seq": s,
+                    "resolution_seq": None,
+                    "created_at": at_str,
+                    "resolved_at": None,
+                    "resolved_by": None,
+                    "recommendation_strength": _oq_recommendation_strength(q_payload),
+                    "set_id": str(q_payload.get("set_id", "")),
+                    "payload_digest": _oq_payload_digest(q_payload),
+                }
+
+            elif op == "oq_revise":
+                qid = ev["qid"]
+                q_payload = ev["question"]
+                if q_payload.get("artifact_id") != id6:
+                    raise ValueError(
+                        f"oq_revise question.artifact_id {q_payload.get('artifact_id')!r} "
+                        f"does not match log artifact_id {id6!r}"
+                    )
+                if qid not in oq_states:
+                    raise ValueError(f"oq_revise unknown qid {qid!r}")
+                cur_oq = oq_states[qid]
+                if cur_oq["status"] != "open":
+                    raise ValueError(
+                        f"oq_revise refused for non-open qid {qid!r} (status={cur_oq['status']!r})"
+                    )
+                prev_seq = ev["previous_seq"]
+                if prev_seq != cur_oq["active_seq"]:
+                    raise ValueError(
+                        f"oq_revise previous_seq {prev_seq} does not match "
+                        f"active_seq {cur_oq['active_seq']} for qid {qid!r}"
+                    )
+                new_blocking = bool(q_payload["blocking"])
+                if cur_oq["blocking"] and not new_blocking:
+                    bcr = ev.get("blocking_change_reason")
+                    if not isinstance(bcr, str) or not bcr.strip():
+                        raise ValueError(
+                            f"oq_revise changing blocking from true to false for qid {qid!r} "
+                            "requires a non-empty blocking_change_reason"
+                        )
+                oq_states[qid] = {
+                    "status": "open",
+                    "blocking": new_blocking,
+                    "active_seq": s,
+                    "resolution_seq": None,
+                    "created_at": cur_oq["created_at"],
+                    "resolved_at": None,
+                    "resolved_by": None,
+                    "recommendation_strength": _oq_recommendation_strength(q_payload),
+                    "set_id": str(q_payload.get("set_id", "")),
+                    "payload_digest": _oq_payload_digest(q_payload),
+                }
+
+            elif op == "oq_resolve":
+                qid = ev["qid"]
+                res = ev["resolution"]
+                if qid not in oq_states:
+                    raise ValueError(f"oq_resolve unknown qid {qid!r}")
+                cur_oq = oq_states[qid]
+                if cur_oq["status"] == "resolved":
+                    raise ValueError(
+                        f"oq_resolve refused: qid {qid!r} is already resolved"
+                    )
+                if res.get("resolved_by") == "evidence":
+                    reason_str = (
+                        res.get("reason").strip()
+                        if isinstance(res.get("reason"), str)
+                        else ""
+                    )
+                    if not reason_str or reason_str == _qschema.NO_REASON_GIVEN:
+                        raise ValueError(
+                            f"oq_resolve for qid {qid!r} with resolved_by='evidence' "
+                            "requires a non-empty rule citation in reason"
+                        )
+                cur_oq["status"] = "resolved"
+                cur_oq["resolution_seq"] = s
+                cur_oq["resolved_at"] = res.get("resolved_at") or at_str
+                cur_oq["resolved_by"] = res.get("resolved_by")
+
+            elif op == "oq_defer":
+                qid = ev["qid"]
+                res = ev["resolution"]
+                if qid not in oq_states:
+                    raise ValueError(f"oq_defer unknown qid {qid!r}")
+                cur_oq = oq_states[qid]
+                if cur_oq["status"] != "open":
+                    raise ValueError(
+                        f"oq_defer refused for non-open qid {qid!r} (status={cur_oq['status']!r})"
+                    )
+                if cur_oq["blocking"]:
+                    raise ValueError(f"oq_defer refused: qid {qid!r} has blocking=true")
+                trig = res.get("defer_trigger")
+                if not isinstance(trig, str) or not trig.strip():
+                    raise ValueError(
+                        f"oq_defer refused: qid {qid!r} requires a non-empty defer_trigger"
+                    )
+                cur_oq["status"] = "deferred"
+                cur_oq["resolution_seq"] = s
+                cur_oq["resolved_at"] = res.get("resolved_at")
+                cur_oq["resolved_by"] = res.get("resolved_by")
+
         # Post-append invariants check:
         # 1. If transitioning away from approved, approval must not survive!
         if from_approved and "approval" in current_fields:
@@ -1790,6 +2274,7 @@ def replay(
     # Set final state properties
     state.status = current_status
     state.fields = current_fields
+    state.open_questions = oq_states
     state.last_seq = events[-1]["seq"]
     state.created_at = created_at_val
     state.updated_at = updated_at_val
@@ -8587,6 +9072,46 @@ def append(
 
         # Replay full log before dry_run or commit so illegal transitions/owned-field
         # mutations raise ValueError before touching meta/<id6>.jsonl.
+        has_oq_event = any(e.get("op") in OQ_OPS for e in prepared_events)
+        prior: Optional[State] = None
+        if existing_lines and (
+            has_oq_event
+            or any("path" in e and e.get("op") != "create" for e in prepared_events)
+        ):
+            prior, _, _, _ = replay(
+                id6,
+                art_type,
+                existing_lines,
+                records_root=records_root,
+                migration_import=migration_import,
+            )
+
+        if has_oq_event:
+            terminal_set = terminal_statuses_for(art_type)
+            cur_status: Optional[str] = prior.status if prior is not None else None
+            for ev in prepared_events:
+                ev_op = ev.get("op")
+                if ev_op in ("create", "checkpoint"):
+                    ev_fields = ev.get("fields")
+                    if isinstance(ev_fields, dict) and "status" in ev_fields:
+                        cur_status = ev_fields["status"]
+                elif ev_op == "transition" and ev.get("to"):
+                    cur_status = ev["to"]
+                elif ev_op in OQ_OPS and cur_status in terminal_set:
+                    if not _is_allowed_terminal_oq_event(ev):
+                        if ev_op == "oq_revise":
+                            raise ValueError(
+                                f"cannot append 'oq_revise' to terminal {art_type} "
+                                f"({cur_status!r}); oq_revise is never permitted on a "
+                                f"terminal artifact even with {_TERMINAL_OQ_MIGRATION_OVERRIDE!r}"
+                            )
+                        raise ValueError(
+                            f"cannot append {ev_op!r} to terminal {art_type} "
+                            f"({cur_status!r}) without override "
+                            f"{_TERMINAL_OQ_MIGRATION_OVERRIDE!r} (and "
+                            "resolution_source='migration' on resolutions)"
+                        )
+
         all_lines = existing_lines + [encode_event(e) for e in prepared_events]
         state, _, _, _ = replay(
             id6,
@@ -8597,18 +9122,7 @@ def append(
         )
         # The file's path BEFORE this append: a path-carrying event (a disposition `transition`,
         # spec 4.2) makes the replayed path differ, and step 3 moves the file there.
-        old_path = state.path
-        if existing_lines and any(
-            "path" in e and e.get("op") != "create" for e in prepared_events
-        ):
-            prior, _, _, _ = replay(
-                id6,
-                art_type,
-                existing_lines,
-                records_root=records_root,
-                migration_import=migration_import,
-            )
-            old_path = prior.path or state.path
+        old_path = (prior.path or state.path) if prior is not None else state.path
 
         scan_repo = _scan_repo_root(ctx, records_root)
         cur_abs: Optional[Path] = None
