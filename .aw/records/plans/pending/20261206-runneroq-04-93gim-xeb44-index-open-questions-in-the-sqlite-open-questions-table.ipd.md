@@ -1,6 +1,6 @@
 ---
 id: 93gim-xeb44
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/93gim-xeb44.jsonl; use `aw show 93gim-xeb44`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Index open questions in the SQLite open_questions table

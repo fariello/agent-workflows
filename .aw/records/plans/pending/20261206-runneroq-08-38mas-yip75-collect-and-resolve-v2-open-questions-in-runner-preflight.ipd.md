@@ -1,6 +1,6 @@
 ---
 id: 38mas-yip75
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/38mas-yip75.jsonl; use `aw show 38mas-yip75`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Collect and resolve v2 open questions in runner preflight

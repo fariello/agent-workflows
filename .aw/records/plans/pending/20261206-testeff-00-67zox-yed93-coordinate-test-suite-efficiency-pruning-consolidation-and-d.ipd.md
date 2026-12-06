@@ -1,6 +1,6 @@
 ---
 id: 67zox-yed93
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/67zox-yed93.jsonl; use `aw show 67zox-yed93`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate test-suite efficiency, pruning, consolidation, and detection-first speedup

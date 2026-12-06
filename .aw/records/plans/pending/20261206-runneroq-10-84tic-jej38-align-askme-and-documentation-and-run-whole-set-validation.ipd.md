@@ -1,6 +1,6 @@
 ---
 id: 84tic-jej38
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/84tic-jej38.jsonl; use `aw show 84tic-jej38`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Align askme and documentation and run whole-Set validation

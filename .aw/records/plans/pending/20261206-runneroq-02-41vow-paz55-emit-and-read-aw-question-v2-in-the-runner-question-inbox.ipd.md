@@ -1,6 +1,6 @@
 ---
 id: 41vow-paz55
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/41vow-paz55.jsonl; use `aw show 41vow-paz55`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Emit and read aw.question/v2 in the runner question inbox

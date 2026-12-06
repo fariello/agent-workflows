@@ -1,6 +1,6 @@
 ---
 id: 23qaj-keg13
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/23qaj-keg13.jsonl; use `aw show 23qaj-keg13`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Retire and consolidate redundant cutover migration tests and remove non-contract sleeps

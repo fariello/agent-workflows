@@ -1,6 +1,6 @@
 ---
 id: 41yev-hew25
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/41yev-hew25.jsonl; use `aw show 41yev-hew25`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Render runner questions in the shared question box

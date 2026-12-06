@@ -1,6 +1,6 @@
 ---
 id: 37vah-sat71
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/37vah-sat71.jsonl; use `aw show 37vah-sat71`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Eliminate core-tier live-repo leaks and 20s bottlenecks

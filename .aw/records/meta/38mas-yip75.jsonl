@@ -6,3 +6,5 @@
 {"actor":{"tool":"aw set"},"append":5,"at":"2026-12-06T16:36:58.218559+00:00","fields":{"from_spec":"95cah-bic45"},"op":"set","seq":6,"v":1}
 {"actor":{"tool":"aw reviews record"},"append":7,"at":"2026-12-06T18:04:46.742427+00:00","findings_summary":"PR-001..PR-005 all FIXED","op":"review","readiness":"go-pending-approval","review_depth":"complex","review_kind":"gate","reviewer":"antigravity/gemini-4-neon-high","round":1,"seq":7,"v":1,"verdict":"APPROVE WITH REVISIONS APPLIED"}
 {"actor":{"tool":"aw set"},"append":8,"at":"2026-12-06T18:04:48.880451+00:00","from":"to-review","message":"APPROVE WITH REVISIONS APPLIED; PR-001..PR-005","op":"transition","seq":8,"to":"reviewed","v":1}
+{"actor":{"tool":"aw set"},"append":9,"at":"2026-12-06T19:20:30.568886+00:00","from":"reviewed","message":"status set to approved","op":"transition","seq":9,"to":"approved","v":1}
+{"actor":{"tool":"aw set"},"append":9,"at":"2026-12-06T19:20:30.568886+00:00","fields":{"approval":"2026-12-06, recorded via aw ipd set: status set to approved"},"op":"set","seq":10,"v":1}
