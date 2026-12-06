@@ -967,6 +967,46 @@ _DESCRIPTIONS = {
         "Run a foreground receiver to collect and route remote Telegram answers to open "
         "questions for finished or unmonitored runs."
     ),
+    "oq": (
+        "Create, revise, list, show, resolve, defer, and check structured aw.question/v2 "
+        "open questions stored in artifact metadata logs and indexed in the local SQLite cache "
+        "(spec 95cah-bic45 R-06)."
+    ),
+    "oq add": (
+        "Validate an aw.question/v2 JSON payload from a file or stdin ('-') and append an "
+        "oq_open event to .aw/records/meta/<artifact-id>.jsonl. Fails closed on invalid payloads, "
+        "duplicate QIDs, or terminal artifacts. Requires --yes in non-interactive, --agent, or "
+        "--json mode; pass --commit to create a path-scoped commit of the metadata log only."
+    ),
+    "oq revise": (
+        "Validate a revised aw.question/v2 JSON payload for an existing open question and append "
+        "an oq_revise event linking previous_seq. Changing blocking from true to false requires "
+        "--blocking-change-reason. Requires --yes in non-interactive, --agent, or --json mode."
+    ),
+    "oq list": (
+        "List indexed open questions directly from the SQLite open_questions table without "
+        "scanning Markdown files. Defaults to --status open --format all."
+    ),
+    "oq show": (
+        "Display full aw.question/v2 questions for an artifact using the shared bordered box "
+        "renderer, or plain text for legacy Markdown open questions."
+    ),
+    "oq resolve": (
+        "Append an oq_resolve event for an open or deferred question. Defaults --reason to "
+        "'No reason was given.' when --by user omits --reason; refuses --by evidence without a "
+        "non-empty approved decision rule citation. Requires --yes in non-interactive, --agent, "
+        "or --json mode."
+    ),
+    "oq defer": (
+        "Append an oq_defer event with a required --trigger for a non-blocking open question, "
+        "optionally recording carrier artifact IDs, carrier evidence, or a carrier-declined "
+        "reason. Refuses blocking questions. Requires --yes in non-interactive, --agent, or "
+        "--json mode."
+    ),
+    "oq check": (
+        "Validate structured v2 open questions across the repository or a single artifact, "
+        "failing closed (exit 1) on invalid logs or schema violations and exiting 0 when clean."
+    ),
 }
 
 
@@ -10205,6 +10245,271 @@ EXAMPLES
         help="Confirm resequencing a diverged event-log tail (requires --apply).",
     )
     p_meta_repair.add_argument(
+        "--dir",
+        default=None,
+        help="Repo root (default: current directory).",
+    )
+
+    p_oq = sub.add_parser(
+        "oq",
+        parents=[common],
+        formatter_class=_AlphaHelpFormatter,
+        help="Create, revise, list, show, resolve, defer, and check structured open questions.",
+    )
+    oq_sub = p_oq.add_subparsers(dest="oq_command")
+
+    p_oq_add = oq_sub.add_parser(
+        "add",
+        parents=[common],
+        help="Add a structured aw.question/v2 open question to an artifact's metadata log.",
+    )
+    p_oq_add.add_argument(
+        "artifact_id",
+        help="Canonical artifact ID (id6 or id10) to attach the question to.",
+    )
+    p_oq_add.add_argument(
+        "--from-json",
+        dest="from_json",
+        required=True,
+        metavar="FILE|-",
+        help="Path to an aw.question/v2 JSON file, or '-' to read from stdin.",
+    )
+    p_oq_add.add_argument(
+        "--qid",
+        default=None,
+        help="Explicit question ID (defaults to the next free OQ-NN when absent).",
+    )
+    p_oq_add.add_argument(
+        "--yes",
+        "-y",
+        action="store_true",
+        help="Confirm mutation without prompting (required in --agent, --json, or non-interactive runs).",
+    )
+    p_oq_add.add_argument(
+        "--dir",
+        default=None,
+        help="Repo root (default: current directory).",
+    )
+    _add_commit_flags(p_oq_add)
+
+    p_oq_revise = oq_sub.add_parser(
+        "revise",
+        parents=[common],
+        help="Revise an existing open aw.question/v2 question in an artifact's metadata log.",
+    )
+    p_oq_revise.add_argument(
+        "artifact_id",
+        help="Canonical artifact ID (id6 or id10).",
+    )
+    p_oq_revise.add_argument(
+        "qid",
+        help="Existing open question ID to revise (for example OQ-01).",
+    )
+    p_oq_revise.add_argument(
+        "--from-json",
+        dest="from_json",
+        required=True,
+        metavar="FILE|-",
+        help="Path to the revised aw.question/v2 JSON file, or '-' to read from stdin.",
+    )
+    p_oq_revise.add_argument(
+        "--blocking-change-reason",
+        dest="blocking_change_reason",
+        default=None,
+        help="Required non-empty reason when downgrading blocking from true to false.",
+    )
+    p_oq_revise.add_argument(
+        "--yes",
+        "-y",
+        action="store_true",
+        help="Confirm mutation without prompting (required in --agent, --json, or non-interactive runs).",
+    )
+    p_oq_revise.add_argument(
+        "--dir",
+        default=None,
+        help="Repo root (default: current directory).",
+    )
+    _add_commit_flags(p_oq_revise)
+
+    p_oq_list = oq_sub.add_parser(
+        "list",
+        parents=[common],
+        help="List open questions from the SQLite open_questions index.",
+    )
+    p_oq_list.add_argument(
+        "--set",
+        dest="set_id",
+        default=None,
+        help="Filter by SetID.",
+    )
+    p_oq_list.add_argument(
+        "--id",
+        dest="artifact_id",
+        default=None,
+        help="Filter by canonical artifact ID.",
+    )
+    p_oq_list.add_argument(
+        "--status",
+        choices=("open", "resolved", "deferred", "all"),
+        default="open",
+        help="Filter by question status (default: open).",
+    )
+    p_oq_list.add_argument(
+        "--blocking",
+        action="store_true",
+        help="Show only blocking questions.",
+    )
+    p_oq_list.add_argument(
+        "--format",
+        dest="oq_format",
+        choices=("v2", "legacy", "all"),
+        default="all",
+        help="Filter by storage format: v2, legacy, or all (default: all).",
+    )
+    p_oq_list.add_argument(
+        "--dir",
+        default=None,
+        help="Repo root (default: current directory).",
+    )
+
+    p_oq_show = oq_sub.add_parser(
+        "show",
+        parents=[common],
+        help="Show full open question details for an artifact.",
+    )
+    p_oq_show.add_argument(
+        "artifact_id",
+        help="Canonical artifact ID (id6 or id10).",
+    )
+    p_oq_show.add_argument(
+        "qid",
+        nargs="?",
+        default=None,
+        help="Optional question ID to display (shows all open questions when omitted).",
+    )
+    p_oq_show.add_argument(
+        "--all",
+        dest="show_all",
+        action="store_true",
+        help="Include resolved and deferred questions in addition to open ones.",
+    )
+    p_oq_show.add_argument(
+        "--dir",
+        default=None,
+        help="Repo root (default: current directory).",
+    )
+
+    p_oq_resolve = oq_sub.add_parser(
+        "resolve",
+        parents=[common],
+        help="Record a resolution for an open or deferred question.",
+    )
+    p_oq_resolve.add_argument(
+        "artifact_id",
+        help="Canonical artifact ID (id6 or id10).",
+    )
+    p_oq_resolve.add_argument(
+        "qid",
+        help="Question ID to resolve (for example OQ-01).",
+    )
+    p_oq_resolve.add_argument(
+        "--answer",
+        required=True,
+        help="Recorded decision or chosen option.",
+    )
+    p_oq_resolve.add_argument(
+        "--reason",
+        default=None,
+        help="Reason for the resolution (defaults to 'No reason was given.' for --by user; required citation for --by evidence).",
+    )
+    p_oq_resolve.add_argument(
+        "--by",
+        dest="resolved_by",
+        choices=("user", "evidence"),
+        default="user",
+        help="Resolution authority: user (default) or evidence.",
+    )
+    p_oq_resolve.add_argument(
+        "--source",
+        dest="resolution_source",
+        choices=("cli", "askme", "runner"),
+        default="cli",
+        help="Resolution source: cli (default), askme, or runner.",
+    )
+    p_oq_resolve.add_argument(
+        "--yes",
+        "-y",
+        action="store_true",
+        help="Confirm mutation without prompting (required in --agent, --json, or non-interactive runs).",
+    )
+    p_oq_resolve.add_argument(
+        "--dir",
+        default=None,
+        help="Repo root (default: current directory).",
+    )
+    _add_commit_flags(p_oq_resolve)
+
+    p_oq_defer = oq_sub.add_parser(
+        "defer",
+        parents=[common],
+        help="Defer a non-blocking open question with a revisit trigger.",
+    )
+    p_oq_defer.add_argument(
+        "artifact_id",
+        help="Canonical artifact ID (id6 or id10).",
+    )
+    p_oq_defer.add_argument(
+        "qid",
+        help="Non-blocking open question ID to defer (for example OQ-01).",
+    )
+    p_oq_defer.add_argument(
+        "--trigger",
+        required=True,
+        help="Non-empty trigger explaining who will revisit the question or what event triggers reconsideration.",
+    )
+    p_oq_defer.add_argument(
+        "--carrier",
+        action="append",
+        default=None,
+        help="Canonical artifact ID carrying the deferred work (repeatable).",
+    )
+    p_oq_defer.add_argument(
+        "--carrier-evidence",
+        dest="carrier_evidence",
+        default=None,
+        help="Repo-relative POSIX path to carrier evidence.",
+    )
+    p_oq_defer.add_argument(
+        "--carrier-declined",
+        dest="carrier_declined",
+        default=None,
+        help="Reason no carrier artifact is required.",
+    )
+    p_oq_defer.add_argument(
+        "--yes",
+        "-y",
+        action="store_true",
+        help="Confirm mutation without prompting (required in --agent, --json, or non-interactive runs).",
+    )
+    p_oq_defer.add_argument(
+        "--dir",
+        default=None,
+        help="Repo root (default: current directory).",
+    )
+    _add_commit_flags(p_oq_defer)
+
+    p_oq_check = oq_sub.add_parser(
+        "check",
+        parents=[common],
+        help="Validate structured v2 open questions across the repository or one artifact.",
+    )
+    p_oq_check.add_argument(
+        "artifact_id",
+        nargs="?",
+        default=None,
+        help="Optional canonical artifact ID to check (checks all artifacts when omitted).",
+    )
+    p_oq_check.add_argument(
         "--dir",
         default=None,
         help="Repo root (default: current directory).",
@@ -28134,6 +28439,37 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
         if meta_cmd == "repair":
             return _run_meta_repair(args, term, context=context)
         return _show_family_help(parser, "meta", "aw meta repair --help", term, context)
+    if args.command == "oq":
+        oq_cmd = getattr(args, "oq_command", None)
+        if oq_cmd == "add":
+            from agent_workflows import oq_cli
+
+            return oq_cli.run_add(args, term=term, context=context)
+        if oq_cmd == "revise":
+            from agent_workflows import oq_cli
+
+            return oq_cli.run_revise(args, term=term, context=context)
+        if oq_cmd == "list":
+            from agent_workflows import oq_cli
+
+            return oq_cli.run_list(args, term=term, context=context)
+        if oq_cmd == "show":
+            from agent_workflows import oq_cli
+
+            return oq_cli.run_show(args, term=term, context=context)
+        if oq_cmd == "resolve":
+            from agent_workflows import oq_cli
+
+            return oq_cli.run_resolve(args, term=term, context=context)
+        if oq_cmd == "defer":
+            from agent_workflows import oq_cli
+
+            return oq_cli.run_defer(args, term=term, context=context)
+        if oq_cmd == "check":
+            from agent_workflows import oq_cli
+
+            return oq_cli.run_check(args, term=term, context=context)
+        return _show_family_help(parser, "oq", "aw oq list", term, context)
     if args.command == "archive":
         return _run_archive(args, term)
     if args.command in ("check-local-leaks", "sanitize"):

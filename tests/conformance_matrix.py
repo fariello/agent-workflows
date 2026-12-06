@@ -201,6 +201,7 @@ RUNNABLE_ARGV: Dict[str, List[str]] = {
     "config is": ["interactive"],
     "index": ["plans", "--check"],
     "run init": ["--workflow", "wf.json"],
+    "oq show": ["non-existent"],
 }
 
 # --------------------------------------------------------------------------------------------------
@@ -500,6 +501,26 @@ MUTATION_EXEMPTION_REGISTRY: Dict[str, Exemption] = {
         reason_kind="arg_fixture_needed",
         citation="positional argument required",
         reason="Requires <id6> positional argument.",
+    ),
+    "oq add": Exemption(
+        reason_kind="arg_fixture_needed",
+        citation="positional argument required",
+        reason="Requires <artifact-id> positional argument and --from-json.",
+    ),
+    "oq revise": Exemption(
+        reason_kind="arg_fixture_needed",
+        citation="positional argument required",
+        reason="Requires <artifact-id> and <qid> positional arguments and --from-json.",
+    ),
+    "oq resolve": Exemption(
+        reason_kind="arg_fixture_needed",
+        citation="positional argument required",
+        reason="Requires <artifact-id> and <qid> positional arguments and --answer.",
+    ),
+    "oq defer": Exemption(
+        reason_kind="arg_fixture_needed",
+        citation="positional argument required",
+        reason="Requires <artifact-id> and <qid> positional arguments and --trigger.",
     ),
     "oc profile remove": Exemption(
         reason_kind="arg_fixture_needed",
