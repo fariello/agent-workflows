@@ -59,6 +59,7 @@ CONTRACT_FIELDS = (
     "supports_fresh_verifier_session",
     "supports_deny_tcp_port",
     "supports_egress_filtering",
+    "supports_kiro_v3_contract",
 )
 
 

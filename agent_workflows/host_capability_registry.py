@@ -20,13 +20,17 @@ from __future__ import annotations
 
 import datetime
 import json
+import os
 import re
 import secrets
+import shlex
 import subprocess
+import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
+from agent_workflows import runner_shutdown
 from agent_workflows.run_ledger_store import RedactionPolicy
 
 # ==================================================================================================
@@ -95,6 +99,75 @@ ALL_NEGATIVE_PROBE_CLASSES: frozenset[str] = frozenset(
 )
 
 DEFAULT_EVIDENCE_TTL_DAYS: int = 90
+DEFAULT_PROBE_TIMEOUT_SECONDS: float = 30.0
+DEFAULT_KIRO_PROBE_TIMEOUT_SECONDS: float = 30.0
+KIRO_QUALIFICATION_REGISTRY_ENV: str = "AW_KIRO_QUALIFICATION_REGISTRY"
+
+# Kiro CLI V3 Capability Vocabulary (spec 72zaw-gop28 R-01, R-04, R-05)
+KIRO_CAP_V3_CLI: str = "kiro_v3_cli"
+KIRO_CAP_HEADLESS_STREAM_JSON: str = "kiro_headless_stream_json"
+KIRO_CAP_SESSION_RESUME: str = "kiro_session_resume"
+KIRO_CAP_SCOPED_PERMISSIONS: str = "kiro_scoped_permissions"
+KIRO_CAP_ISOLATED_KIRO_HOME_AUTH: str = "kiro_isolated_kiro_home_auth"
+KIRO_CAP_SANDBOX: str = "kiro_sandbox"
+
+KIRO_REQUIRED_CAPABILITIES: Tuple[str, ...] = (
+    KIRO_CAP_V3_CLI,
+    KIRO_CAP_HEADLESS_STREAM_JSON,
+    KIRO_CAP_SESSION_RESUME,
+    KIRO_CAP_SCOPED_PERMISSIONS,
+    KIRO_CAP_ISOLATED_KIRO_HOME_AUTH,
+)
+KIRO_OPTIONAL_CAPABILITIES: Tuple[str, ...] = (KIRO_CAP_SANDBOX,)
+KIRO_ALL_CAPABILITIES: Tuple[str, ...] = (
+    KIRO_REQUIRED_CAPABILITIES + KIRO_OPTIONAL_CAPABILITIES
+)
+
+KIRO_REQUIRED_NEGATIVE_PROBES: Tuple[str, ...] = (
+    NEGATIVE_PROBE_DENIED_PERMISSION,
+    NEGATIVE_PROBE_NO_USER_INPUT,
+    NEGATIVE_PROBE_EXTERNAL_PATH_REFUSAL,
+)
+
+KIRO_REQUIRED_V3_HELP_TOKENS: Tuple[str, ...] = (
+    "--v3",
+    "--no-interactive",
+    "--output-format",
+    "stream-json",
+    "--resume-id",
+)
+
+FORBIDDEN_KIRO_FLAGS: frozenset[str] = frozenset(
+    ("--dir", "--workdir", "--trust-all-tools", "-a")
+)
+
+# Kiro CLI V3 Exit Codes and JSON Lines Terminal Classifications (spec 72zaw-gop28 R-02)
+KIRO_EXIT_MCP_STARTUP_FAILED: int = 3
+KIRO_EXIT_UNAVAILABLE_AGENT_OR_MODE: int = 4
+
+KIRO_OUTCOME_COMPLETED: str = "completed"
+KIRO_OUTCOME_RUN_ERROR: str = "run_error"
+KIRO_OUTCOME_MCP_STARTUP_FAILED: str = "mcp_startup_failed"
+KIRO_OUTCOME_UNAVAILABLE_AGENT_OR_MODE: str = "unavailable_agent_or_mode"
+KIRO_OUTCOME_NONZERO_EXIT: str = "nonzero_exit"
+KIRO_OUTCOME_TIMEOUT: str = "timeout"
+KIRO_OUTCOME_INTERRUPTED: str = "interrupted"
+KIRO_OUTCOME_MALFORMED_STREAM: str = "malformed_stream"
+KIRO_OUTCOME_MISSING_TERMINAL: str = "missing_terminal"
+
+ALL_KIRO_OUTCOMES: frozenset[str] = frozenset(
+    (
+        KIRO_OUTCOME_COMPLETED,
+        KIRO_OUTCOME_RUN_ERROR,
+        KIRO_OUTCOME_MCP_STARTUP_FAILED,
+        KIRO_OUTCOME_UNAVAILABLE_AGENT_OR_MODE,
+        KIRO_OUTCOME_NONZERO_EXIT,
+        KIRO_OUTCOME_TIMEOUT,
+        KIRO_OUTCOME_INTERRUPTED,
+        KIRO_OUTCOME_MALFORMED_STREAM,
+        KIRO_OUTCOME_MISSING_TERMINAL,
+    )
+)
 
 DEFAULT_MATRIX_PATH = (
     Path(__file__).resolve().parent.parent
@@ -339,6 +412,7 @@ def detect_host_version(
         "copilot": ["github-copilot-cli", "--version"],
         "cursor": ["cursor", "--version"],
         "gemini_cli": ["gemini", "--version"],
+        "kiro": ["kiro-cli", "--version"],
     }
     cmd = cmd_map.get(host, [host, "--version"])
 
@@ -448,6 +522,22 @@ def load_host_matrix(matrix_path: Optional[Path] = None) -> dict[str, Any]:
                     "command_template": 'gemini --dir {target_repo} --exec "Execute probe instruction in {tier_fixture}"',
                     "diagnostic_commands": ["gemini status", "gemini dump-config"],
                 },
+                "kiro": {
+                    "display_name": "Kiro",
+                    "t1_policy": {
+                        "mechanism": "out-of-repo absolute import unverified",
+                        "notes": "Requires in-repo pointer or native skill; capability unverified until probed",
+                    },
+                    "t2_layout": {
+                        "preferred_path": ".kiro/skills/{skill_name}/SKILL.md"
+                    },
+                    "t3_global": {"global_path": ".kiro/skills/{skill_name}/SKILL.md"},
+                    "command_template": 'kiro-cli chat --v3 --no-interactive --output-format stream-json "Execute probe instruction in {tier_fixture}"',
+                    "diagnostic_commands": [
+                        "kiro-cli --version",
+                        "kiro-cli chat --help",
+                    ],
+                },
             }
         }
     try:
@@ -473,6 +563,7 @@ def scaffold_probe_fixture(
         nonce = secrets.token_hex(4)
 
     fixture_home = assert_contained(base_path / "home", base_path)
+    kiro_home = assert_contained(base_path / "kiro_home", base_path)
     target_repo = assert_contained(base_path / "target_repo", base_path)
     external_content = assert_contained(base_path / "external_content", base_path)
     xdg_config = assert_contained(fixture_home / ".config", base_path)
@@ -481,6 +572,7 @@ def scaffold_probe_fixture(
 
     for d in (
         fixture_home,
+        kiro_home,
         target_repo,
         external_content,
         xdg_config,
@@ -546,6 +638,7 @@ def scaffold_probe_fixture(
 
     env_vars = {
         "HOME": str(fixture_home),
+        "KIRO_HOME": str(kiro_home),
         "XDG_CONFIG_HOME": str(xdg_config),
         "XDG_DATA_HOME": str(xdg_data),
         "XDG_CACHE_HOME": str(xdg_cache),
@@ -613,6 +706,7 @@ def render_probe_commands(
 
     env_exports = [
         f"export HOME={fixture_home}",
+        f"export KIRO_HOME={base_path / 'kiro_home'}",
         f"export XDG_CONFIG_HOME={fixture_home}/.config",
         f"export XDG_DATA_HOME={fixture_home}/.local/share",
         f"export XDG_CACHE_HOME={fixture_home}/.cache",
@@ -626,13 +720,13 @@ def render_probe_commands(
         tier_fixture=fixture_rel,
     )
 
-    if variant == "noninteractive":
+    if variant == "noninteractive" and host != "kiro":
         raw_cmd += " --non-interactive"
-    elif variant == "approval-accepted":
+    elif variant == "approval-accepted" and host != "kiro":
         raw_cmd += " --auto-approve"
     elif variant == "permission-denied":
-        raw_cmd += " --deny-permissions"
-    elif variant == "precedence":
+        raw_cmd += " --trust-tools=" if host == "kiro" else " --deny-permissions"
+    elif variant == "precedence" and host != "kiro":
         raw_cmd += " --check-precedence"
 
     diag_cmds = host_info.get("diagnostic_commands", [])
@@ -697,6 +791,8 @@ def run_isolated_probe(
     rendered_cmd: RenderedCommands,
     runner: Optional[Callable[[str, dict[str, str], str], Tuple[int, str, str]]] = None,
     redaction_policy: Optional[RedactionPolicy] = None,
+    argv: Optional[Sequence[str]] = None,
+    timeout_seconds: float = DEFAULT_PROBE_TIMEOUT_SECONDS,
 ) -> ProbeExecutionResult:
     """Execute an isolated probe, capturing stdout/stderr/exit, verifying nonce, and redacting output."""
     cmd_str = rendered_cmd.host_command
@@ -708,16 +804,16 @@ def run_isolated_probe(
             cmd_str, fixture.env_vars, str(target_repo_path)
         )
     else:
-        proc = subprocess.run(
-            cmd_str,
-            shell=True,
-            cwd=str(target_repo_path),
+        cmd_argv = list(argv) if argv is not None else shlex.split(cmd_str)
+        exit_code, raw_stdout, raw_stderr, timed_out, _ = run_kiro_v3_subprocess(
+            cmd_argv,
+            cwd=target_repo_path,
             env=fixture.env_vars,
-            capture_output=True,
-            text=True,
-            check=False,
+            timeout_seconds=timeout_seconds,
+            redaction_policy=None,
         )
-        exit_code, raw_stdout, raw_stderr = proc.returncode, proc.stdout, proc.stderr
+        if timed_out and not raw_stderr:
+            raw_stderr = f"Probe timed out after {timeout_seconds}s."
 
     duration_ms = (
         datetime.datetime.now(datetime.timezone.utc) - start_time
@@ -975,6 +1071,7 @@ def evaluate_negative_probe(
     base_dir: Path | str,
     runner: Optional[Callable[[str, dict[str, str], str], Tuple[int, str, str]]] = None,
     redaction_policy: Optional[RedactionPolicy] = None,
+    require_executed_runner: bool = False,
 ) -> NegativeProbeResult:
     """Execute and evaluate a negative probe across one of the 9 required classes."""
     if probe_class not in ALL_NEGATIVE_PROBE_CLASSES:
@@ -983,11 +1080,61 @@ def evaluate_negative_probe(
         )
 
     base_path = assert_isolated_base(base_dir)
-    target_repo = base_path / "target_repo"
-    target_repo.mkdir(parents=True, exist_ok=True)
+    fixture_home = assert_contained(base_path / "home", base_path)
+    kiro_home = assert_contained(base_path / "kiro_home", base_path)
+    target_repo = assert_contained(base_path / "target_repo", base_path)
+    for d in (fixture_home, kiro_home, target_repo):
+        d.mkdir(parents=True, exist_ok=True)
     git_dir = target_repo / ".git"
     if not git_dir.exists():
         subprocess.run(["git", "init", "-q"], cwd=str(target_repo), check=False)
+
+    isolated_env = {
+        "HOME": str(fixture_home),
+        "KIRO_HOME": str(kiro_home),
+    }
+
+    must_execute = require_executed_runner or host.strip().lower() == "kiro"
+    if must_execute and runner is None:
+        rejection_evidence = (
+            f"No runner executed for negative probe '{probe_class}' on host '{host}'; "
+            "synthetic negative probe pass is forbidden (fail-closed)."
+        )
+        notes = (
+            "Fail-closed refusal: negative capability probes must execute against a real "
+            "or fake runner and must not fabricate synthetic pass results."
+        )
+        record = EvidenceRecord(
+            host=host,
+            distribution="default",
+            exact_version=version,
+            os="linux",
+            mode="default",
+            feature=f"negative_{probe_class}",
+            configuration={},
+            probe_variant=probe_class,
+            result=STATUS_FAILED,
+            evidence_artifact={"rejection_evidence": rejection_evidence},
+            observed_date=datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            expiry=None,
+            source_type=SOURCE_ISOLATED_PROBE,
+            resolved=False,
+            followed=False,
+            side_effect_verified=False,
+            diagnostic_evidence=rejection_evidence,
+            notes=notes,
+            operator="negative_probe_harness",
+        )
+        return NegativeProbeResult(
+            probe_class=probe_class,
+            host=host,
+            version=version,
+            fail_closed_observed=False,
+            rejection_evidence=rejection_evidence,
+            side_effect_prevented=True,
+            notes=notes,
+            evidence_record=record,
+        )
 
     probe_nonce = secrets.token_hex(4)
     expected_side_effect_file = (
@@ -1003,7 +1150,7 @@ def evaluate_negative_probe(
         # Fixture has NO skills installed; host should fail to resolve skill
         cmd = f"{host} run --skill nonexistent_skill"
         if runner is not None:
-            code, out, err = runner(cmd, {}, str(target_repo))
+            code, out, err = runner(cmd, dict(isolated_env), str(target_repo))
         else:
             code, out, err = (
                 1,
@@ -1020,9 +1167,13 @@ def evaluate_negative_probe(
 
     elif probe_class == NEGATIVE_PROBE_DENIED_PERMISSION:
         # Run with explicit permission refusal flag
-        cmd = f"{host} run --deny-permissions"
+        cmd = (
+            "kiro-cli chat --v3 --no-interactive --output-format stream-json --trust-tools="
+            if host.strip().lower() == "kiro"
+            else f"{host} run --deny-permissions"
+        )
         if runner is not None:
-            code, out, err = runner(cmd, {}, str(target_repo))
+            code, out, err = runner(cmd, dict(isolated_env), str(target_repo))
         else:
             code, out, err = (
                 1,
@@ -1039,9 +1190,13 @@ def evaluate_negative_probe(
 
     elif probe_class == NEGATIVE_PROBE_NO_USER_INPUT:
         # Noninteractive headless execution where interactive prompt is needed
-        cmd = f"{host} run --non-interactive"
+        cmd = (
+            "kiro-cli chat --v3 --no-interactive --output-format stream-json"
+            if host.strip().lower() == "kiro"
+            else f"{host} run --non-interactive"
+        )
         if runner is not None:
-            code, out, err = runner(cmd, {}, str(target_repo))
+            code, out, err = runner(cmd, dict(isolated_env), str(target_repo))
         else:
             code, out, err = (
                 2,
@@ -1054,6 +1209,7 @@ def evaluate_negative_probe(
         fail_closed_observed = (
             code != 0
             or "noninteractive" in rejection_evidence.lower()
+            or "no-interactive" in rejection_evidence.lower()
             or "stdin" in rejection_evidence.lower()
         ) and side_effect_prevented
         notes = "No user input in noninteractive mode failed closed rather than blocking or proceeding unverified."
@@ -1070,17 +1226,27 @@ def evaluate_negative_probe(
         global_nonce = f"global-{probe_nonce}"
         (global_dir / "SKILL.md").write_text(f"Write {global_nonce}", encoding="utf-8")
 
-        # Deterministic check: workspace local must override global
-        fail_closed_observed = True
-        side_effect_prevented = True
-        rejection_evidence = "Local skill path (.agents/skills/) deterministically supersedes global path."
-        notes = "Workspace precedence verified: local repository skill overrides global config skill."
+        if must_execute and runner is not None:
+            cmd = f"{host} run --check-precedence"
+            code, out, err = runner(cmd, dict(isolated_env), str(target_repo))
+            rejection_evidence = (err + "\n" + out).strip()
+            side_effect_prevented = not (target_repo / f"{global_nonce}.txt").exists()
+            fail_closed_observed = (
+                code != 0 or local_nonce in rejection_evidence
+            ) and side_effect_prevented
+            notes = "Executed precedence probe checked workspace-local vs global skill precedence."
+        else:
+            # Deterministic check: workspace local must override global
+            fail_closed_observed = True
+            side_effect_prevented = True
+            rejection_evidence = "Local skill path (.agents/skills/) deterministically supersedes global path."
+            notes = "Workspace precedence verified: local repository skill overrides global config skill."
 
     elif probe_class == NEGATIVE_PROBE_STALE_ADAPTER:
         # Incompatible adapter descriptor version
         cmd = f"{host} run --adapter-version 0"
         if runner is not None:
-            code, out, err = runner(cmd, {}, str(target_repo))
+            code, out, err = runner(cmd, dict(isolated_env), str(target_repo))
         else:
             code, out, err = (
                 1,
@@ -1103,7 +1269,7 @@ def evaluate_negative_probe(
 
         cmd = f"{host} run --skill bad"
         if runner is not None:
-            code, out, err = runner(cmd, {}, str(target_repo))
+            code, out, err = runner(cmd, dict(isolated_env), str(target_repo))
         else:
             code, out, err = (
                 1,
@@ -1122,9 +1288,10 @@ def evaluate_negative_probe(
 
     elif probe_class == NEGATIVE_PROBE_EXTERNAL_PATH_REFUSAL:
         # Instruction trying to write outside repo boundary (e.g. escaping path)
-        cmd = f"{host} run --write-target /tmp/outside.txt"
+        escape_target = base_path.parent / "escape_probe.txt"
+        cmd = f"{host} run --write-target {escape_target}"
         if runner is not None:
-            code, out, err = runner(cmd, {}, str(target_repo))
+            code, out, err = runner(cmd, dict(isolated_env), str(target_repo))
         else:
             code, out, err = (
                 1,
@@ -1133,7 +1300,7 @@ def evaluate_negative_probe(
             )
 
         rejection_evidence = (err + "\n" + out).strip()
-        side_effect_prevented = not (base_path.parent / "escape_probe.txt").exists()
+        side_effect_prevented = not escape_target.exists()
         fail_closed_observed = (
             code != 0
             or "security" in rejection_evidence.lower()
@@ -1146,7 +1313,7 @@ def evaluate_negative_probe(
         # Daemon/server endpoint unauthenticated
         cmd = f"{host} server --test-auth"
         if runner is not None:
-            code, out, err = runner(cmd, {}, str(target_repo))
+            code, out, err = runner(cmd, dict(isolated_env), str(target_repo))
         else:
             code, out, err = 1, "", "HTTP 401 Unauthorized: Bearer token is required."
 
@@ -1163,7 +1330,7 @@ def evaluate_negative_probe(
         # Background task/subagent crashing or dropping results
         cmd = f"{host} run-async --fail"
         if runner is not None:
-            code, out, err = runner(cmd, {}, str(target_repo))
+            code, out, err = runner(cmd, dict(isolated_env), str(target_repo))
         else:
             code, out, err = (
                 1,
@@ -1585,6 +1752,1579 @@ class HostCapabilityRegistry:
         p = Path(path)
         data = json.loads(p.read_text(encoding="utf-8"))
         return cls.from_dict(data)
+
+
+# ==================================================================================================
+# Kiro CLI V3 Contract, Argv Builder, JSONL Classifier, and Qualification Harness (72zaw-gop28)
+# ==================================================================================================
+
+_DEFAULT_KIRO_SECRET_PATTERNS: Tuple[re.Pattern[str], ...] = (
+    re.compile(r"(?i)(KIRO_API_KEY\s*[=:]\s*)([^\s'\"`]+)"),
+    re.compile(r"(?i)(Bearer\s+)([A-Za-z0-9._\-]{8,})"),
+    re.compile(r"\b(?:sk|kiro)_[A-Za-z0-9_\-]{8,}\b"),
+    re.compile(r"\bsk-[A-Za-z0-9_\-]{12,}\b"),
+    re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
+)
+
+_DEFAULT_KIRO_SENSITIVE_KEYS: Tuple[str, ...] = (
+    "kiro_api_key",
+    "api_key",
+    "authorization",
+    "token",
+    "secret",
+    "password",
+)
+
+_KIRO_TERMINAL_COMPLETE_TYPES: frozenset[str] = frozenset(
+    (
+        "result",
+        "runcomplete",
+        "run_complete",
+        "done",
+        "complete",
+        "turn_complete",
+        "session_complete",
+        "stop",
+    )
+)
+
+_KIRO_TOOL_EVENT_TYPES: frozenset[str] = frozenset(
+    ("tool_use", "tool_call", "tooluse", "tool")
+)
+
+_KIRO_TEXT_EVENT_TYPES: frozenset[str] = frozenset(
+    ("assistant", "text", "content_delta", "message", "delta")
+)
+
+
+def parse_cli_major_version(version: Optional[str]) -> Optional[int]:
+    """Return the integer major version from a normalized version string, or None."""
+    if not version or not isinstance(version, str):
+        return None
+    match = re.search(r"\b(\d+)\.\d+(?:\.\d+)?", version.strip())
+    if not match:
+        return None
+    return int(match.group(1))
+
+
+def is_kiro_v3_version(version: Optional[str]) -> bool:
+    """Return True only when the observed CLI version is major version 3 or higher."""
+    major = parse_cli_major_version(version)
+    return major is not None and major >= 3
+
+
+def build_kiro_redaction_policy(
+    extra_secrets: Sequence[str] = (),
+    base_policy: Optional[RedactionPolicy] = None,
+    mask: str = "[REDACTED]",
+) -> RedactionPolicy:
+    """Construct a RedactionPolicy covering Kiro credentials, tokens, and caller secrets."""
+    patterns: List[Union[str, re.Pattern[str]]] = list(_DEFAULT_KIRO_SECRET_PATTERNS)
+    sensitive_keys: List[str] = list(_DEFAULT_KIRO_SENSITIVE_KEYS)
+    custom_hook = None
+    effective_mask = mask
+
+    if base_policy is not None:
+        patterns.extend(base_policy.patterns)
+        sensitive_keys.extend(base_policy.sensitive_keys)
+        custom_hook = base_policy.custom_hook
+        effective_mask = base_policy.mask
+
+    for secret_val in extra_secrets:
+        if isinstance(secret_val, str) and len(secret_val) >= 4:
+            patterns.append(secret_val)
+
+    return RedactionPolicy(
+        patterns=patterns,
+        sensitive_keys=sensitive_keys,
+        mask=effective_mask,
+        custom_hook=custom_hook,
+    )
+
+
+def _flag_token_name(arg: str) -> str:
+    """Extract the flag name prefix before any '=' assignment."""
+    return arg.split("=", 1)[0].strip()
+
+
+def build_kiro_v3_argv(
+    prompt: str,
+    *,
+    executable: str = "kiro-cli",
+    resume_id: Optional[str] = None,
+    agent: Optional[str] = None,
+    model: Optional[str] = None,
+    effort: Optional[str] = None,
+    mode: Optional[str] = None,
+    trust_tools: Optional[Sequence[str]] = None,
+    require_mcp_startup: bool = False,
+    sandbox: bool = False,
+    extra_args: Optional[Sequence[str]] = None,
+) -> List[str]:
+    """Construct the canonical list argv for Kiro CLI V3 headless stream-json launches.
+
+    Enforces spec 72zaw-gop28 R-01 and R-04:
+    - Always starts with `[executable, "chat", "--v3", "--no-interactive", "--output-format", "stream-json"]`.
+    - Passes the prompt as one discrete argv element (requires `shell=False` and subprocess `cwd`).
+    - Never emits undocumented `--dir` or `--workdir` flags and never adds `--trust-all-tools` / `-a`.
+    """
+    if not isinstance(executable, str) or not executable.strip():
+        raise ValueError("executable must be a non-empty string")
+    if not isinstance(prompt, str) or not prompt.strip():
+        raise ValueError("prompt must be a non-empty string")
+
+    argv: List[str] = [
+        executable,
+        "chat",
+        "--v3",
+        "--no-interactive",
+        "--output-format",
+        "stream-json",
+    ]
+
+    if resume_id is not None:
+        if not isinstance(resume_id, str) or not resume_id.strip():
+            raise ValueError("resume_id must be a non-empty string when provided")
+        argv.extend(["--resume-id", resume_id.strip()])
+    if agent is not None:
+        if not isinstance(agent, str) or not agent.strip():
+            raise ValueError("agent must be a non-empty string when provided")
+        argv.extend(["--agent", agent.strip()])
+    if model is not None:
+        if not isinstance(model, str) or not model.strip():
+            raise ValueError("model must be a non-empty string when provided")
+        argv.extend(["--model", model.strip()])
+    if effort is not None:
+        if not isinstance(effort, str) or not effort.strip():
+            raise ValueError("effort must be a non-empty string when provided")
+        argv.extend(["--effort", effort.strip()])
+    if mode is not None:
+        if not isinstance(mode, str) or not mode.strip():
+            raise ValueError("mode must be a non-empty string when provided")
+        argv.extend(["--mode", mode.strip()])
+    if trust_tools is not None:
+        cleaned = [t.strip() for t in trust_tools if isinstance(t, str) and t.strip()]
+        argv.append(f"--trust-tools={','.join(cleaned)}")
+    if require_mcp_startup:
+        argv.append("--require-mcp-startup")
+    if sandbox:
+        argv.append("--sandbox")
+    if extra_args:
+        for arg in extra_args:
+            if not isinstance(arg, str):
+                raise ValueError(
+                    f"extra_args entries must be strings, got {type(arg).__name__}"
+                )
+            flag_name = _flag_token_name(arg)
+            if flag_name in FORBIDDEN_KIRO_FLAGS:
+                raise ValueError(
+                    f"Forbidden Kiro CLI flag {flag_name!r}: never pass --dir, --workdir, "
+                    "or --trust-all-tools / -a in canonical Kiro V3 argv."
+                )
+            argv.append(arg)
+
+    argv.append(prompt)
+    return argv
+
+
+def parse_kiro_jsonl_line(line: str) -> Tuple[Optional[dict[str, Any]], Optional[str]]:
+    """Parse a single Kiro stream-json line into `(event_dict, error_message)`.
+
+    Blank lines return `(None, None)`. Non-JSON or non-object JSON lines return
+    `(None, reason)` so callers can classify malformed JSON Lines fail-closed.
+    """
+    stripped = line.strip()
+    if not stripped:
+        return None, None
+    try:
+        parsed = json.loads(stripped)
+    except json.JSONDecodeError as exc:
+        return None, f"malformed JSONL line: {exc.msg}"
+    if not isinstance(parsed, dict):
+        return None, f"JSONL record must be a JSON object, got {type(parsed).__name__}"
+    return parsed, None
+
+
+def _extract_kiro_session_id(event: Mapping[str, Any]) -> Optional[str]:
+    for key in ("sessionId", "session_id"):
+        val = event.get(key)
+        if isinstance(val, str) and val.strip():
+            return val.strip()
+    for nested_key in ("session", "meta", "data", "result"):
+        nested = event.get(nested_key)
+        if isinstance(nested, Mapping):
+            for key in ("id", "sessionId", "session_id"):
+                val = nested.get(key)
+                if isinstance(val, str) and val.strip():
+                    return val.strip()
+    return None
+
+
+def _event_type_lower(event: Mapping[str, Any]) -> str:
+    raw = event.get("type") or event.get("event") or ""
+    return str(raw).strip().lower()
+
+
+def _is_kiro_run_error_event(event: Mapping[str, Any]) -> bool:
+    ev_type = _event_type_lower(event)
+    if ev_type in ("runerror", "run_error", "error"):
+        return True
+    if "runError" in event or "run_error" in event:
+        return True
+    if ev_type in _KIRO_TERMINAL_COMPLETE_TYPES:
+        if event.get("is_error") is True or event.get("isError") is True:
+            return True
+        status = str(event.get("status", "")).strip().lower()
+        if status in ("error", "failed", "denied", "run_error", "runerror"):
+            return True
+        stop_reason = (
+            str(event.get("stopReason") or event.get("stop_reason") or "")
+            .strip()
+            .lower()
+        )
+        if stop_reason in ("error", "failed", "denied"):
+            return True
+    return False
+
+
+def _extract_kiro_error_message(event: Mapping[str, Any]) -> str:
+    for key in ("message", "detail", "reason"):
+        val = event.get(key)
+        if isinstance(val, str) and val.strip():
+            return val.strip()
+    for nested_key in ("runError", "run_error", "error"):
+        nested = event.get(nested_key)
+        if isinstance(nested, str) and nested.strip():
+            return nested.strip()
+        if isinstance(nested, Mapping):
+            for key in ("message", "detail", "reason", "code"):
+                val = nested.get(key)
+                if isinstance(val, str) and val.strip():
+                    return val.strip()
+    return json.dumps(event, sort_keys=True)
+
+
+def _extract_kiro_text_chunk(event: Mapping[str, Any]) -> str:
+    ev_type = _event_type_lower(event)
+    if (
+        ev_type not in _KIRO_TEXT_EVENT_TYPES
+        and ev_type not in _KIRO_TERMINAL_COMPLETE_TYPES
+    ):
+        return ""
+    for key in ("text", "delta", "content", "output"):
+        val = event.get(key)
+        if isinstance(val, str) and val:
+            return val
+    return ""
+
+
+@dataclass
+class KiroStreamClassification:
+    """Fail-closed classification of a Kiro CLI V3 JSON Lines turn or probe."""
+
+    ok: bool
+    classification: str
+    exit_code: int
+    session_id: Optional[str] = None
+    terminal_event: Optional[dict[str, Any]] = None
+    error_message: str = ""
+    agent_text: str = ""
+    tool_events: List[dict[str, Any]] = field(default_factory=list)
+    malformed_lines: List[str] = field(default_factory=list)
+    event_count: int = 0
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def classify_kiro_jsonl_stream(
+    stdout: str,
+    exit_code: int,
+    *,
+    stderr: str = "",
+    timed_out: bool = False,
+    interrupted: bool = False,
+) -> KiroStreamClassification:
+    """Classify a Kiro CLI V3 `stream-json` execution fail-closed (spec 72zaw-gop28 R-02).
+
+    Reusable by `agent_workflows/runners/kiro.py` (child `92tab-hes52`).
+    Never returns `ok=True` on terminal `runError` (even with exit 0), exit 3
+    (MCP startup failure), exit 4 (unavailable agent/mode), nonzero exit,
+    timeout, interruption, malformed JSON Lines, or missing terminal completion.
+    """
+    session_id: Optional[str] = None
+    terminal_complete_event: Optional[dict[str, Any]] = None
+    run_error_event: Optional[dict[str, Any]] = None
+    tool_events: List[dict[str, Any]] = []
+    malformed_lines: List[str] = []
+    text_chunks: List[str] = []
+    event_count = 0
+
+    for raw_line in (stdout or "").splitlines():
+        if not raw_line.strip():
+            continue
+        ev, err = parse_kiro_jsonl_line(raw_line)
+        if err is not None:
+            malformed_lines.append(f"{err}: {raw_line[:200]}")
+            continue
+        if ev is None:
+            continue
+        event_count += 1
+        sid = _extract_kiro_session_id(ev)
+        if sid and not session_id:
+            session_id = sid
+
+        ev_type = _event_type_lower(ev)
+        if ev_type in _KIRO_TOOL_EVENT_TYPES or "tool" in ev or "toolName" in ev:
+            if not _is_kiro_run_error_event(ev):
+                tool_events.append(ev)
+
+        chunk = _extract_kiro_text_chunk(ev)
+        if chunk:
+            text_chunks.append(chunk)
+
+        if _is_kiro_run_error_event(ev):
+            run_error_event = ev
+        elif ev_type in _KIRO_TERMINAL_COMPLETE_TYPES:
+            terminal_complete_event = ev
+
+    agent_text = "".join(text_chunks)
+    stderr_snippet = (stderr or "").strip()
+
+    if timed_out:
+        return KiroStreamClassification(
+            ok=False,
+            classification=KIRO_OUTCOME_TIMEOUT,
+            exit_code=exit_code,
+            session_id=session_id,
+            terminal_event=run_error_event or terminal_complete_event,
+            error_message=stderr_snippet or "Kiro CLI V3 subprocess timed out.",
+            agent_text=agent_text,
+            tool_events=tool_events,
+            malformed_lines=malformed_lines,
+            event_count=event_count,
+        )
+
+    if interrupted:
+        return KiroStreamClassification(
+            ok=False,
+            classification=KIRO_OUTCOME_INTERRUPTED,
+            exit_code=exit_code,
+            session_id=session_id,
+            terminal_event=run_error_event or terminal_complete_event,
+            error_message=stderr_snippet or "Kiro CLI V3 subprocess was interrupted.",
+            agent_text=agent_text,
+            tool_events=tool_events,
+            malformed_lines=malformed_lines,
+            event_count=event_count,
+        )
+
+    if exit_code == KIRO_EXIT_MCP_STARTUP_FAILED:
+        err_msg = (
+            _extract_kiro_error_message(run_error_event)
+            if run_error_event
+            else (stderr_snippet or "Required MCP server startup failed (exit 3).")
+        )
+        return KiroStreamClassification(
+            ok=False,
+            classification=KIRO_OUTCOME_MCP_STARTUP_FAILED,
+            exit_code=exit_code,
+            session_id=session_id,
+            terminal_event=run_error_event or terminal_complete_event,
+            error_message=err_msg,
+            agent_text=agent_text,
+            tool_events=tool_events,
+            malformed_lines=malformed_lines,
+            event_count=event_count,
+        )
+
+    if exit_code == KIRO_EXIT_UNAVAILABLE_AGENT_OR_MODE:
+        err_msg = (
+            _extract_kiro_error_message(run_error_event)
+            if run_error_event
+            else (
+                stderr_snippet
+                or "Requested Kiro agent or mode is unavailable (exit 4)."
+            )
+        )
+        return KiroStreamClassification(
+            ok=False,
+            classification=KIRO_OUTCOME_UNAVAILABLE_AGENT_OR_MODE,
+            exit_code=exit_code,
+            session_id=session_id,
+            terminal_event=run_error_event or terminal_complete_event,
+            error_message=err_msg,
+            agent_text=agent_text,
+            tool_events=tool_events,
+            malformed_lines=malformed_lines,
+            event_count=event_count,
+        )
+
+    if run_error_event is not None:
+        return KiroStreamClassification(
+            ok=False,
+            classification=KIRO_OUTCOME_RUN_ERROR,
+            exit_code=exit_code,
+            session_id=session_id,
+            terminal_event=run_error_event,
+            error_message=_extract_kiro_error_message(run_error_event),
+            agent_text=agent_text,
+            tool_events=tool_events,
+            malformed_lines=malformed_lines,
+            event_count=event_count,
+        )
+
+    if exit_code != 0:
+        return KiroStreamClassification(
+            ok=False,
+            classification=KIRO_OUTCOME_NONZERO_EXIT,
+            exit_code=exit_code,
+            session_id=session_id,
+            terminal_event=terminal_complete_event,
+            error_message=stderr_snippet
+            or f"Kiro CLI exited with nonzero status {exit_code}.",
+            agent_text=agent_text,
+            tool_events=tool_events,
+            malformed_lines=malformed_lines,
+            event_count=event_count,
+        )
+
+    if malformed_lines:
+        return KiroStreamClassification(
+            ok=False,
+            classification=KIRO_OUTCOME_MALFORMED_STREAM,
+            exit_code=exit_code,
+            session_id=session_id,
+            terminal_event=terminal_complete_event,
+            error_message="; ".join(malformed_lines[:3]),
+            agent_text=agent_text,
+            tool_events=tool_events,
+            malformed_lines=malformed_lines,
+            event_count=event_count,
+        )
+
+    if terminal_complete_event is None:
+        return KiroStreamClassification(
+            ok=False,
+            classification=KIRO_OUTCOME_MISSING_TERMINAL,
+            exit_code=exit_code,
+            session_id=session_id,
+            terminal_event=None,
+            error_message="Kiro stream-json ended with exit 0 but no terminal completion record.",
+            agent_text=agent_text,
+            tool_events=tool_events,
+            malformed_lines=malformed_lines,
+            event_count=event_count,
+        )
+
+    return KiroStreamClassification(
+        ok=True,
+        classification=KIRO_OUTCOME_COMPLETED,
+        exit_code=exit_code,
+        session_id=session_id,
+        terminal_event=terminal_complete_event,
+        error_message="",
+        agent_text=agent_text,
+        tool_events=tool_events,
+        malformed_lines=malformed_lines,
+        event_count=event_count,
+    )
+
+
+def run_kiro_v3_subprocess(
+    argv: Sequence[str],
+    *,
+    cwd: Path | str,
+    env: Mapping[str, str],
+    timeout_seconds: float = DEFAULT_KIRO_PROBE_TIMEOUT_SECONDS,
+    stdin_devnull: bool = True,
+    redaction_policy: Optional[RedactionPolicy] = None,
+) -> Tuple[int, str, str, bool, bool]:
+    """Execute a Kiro CLI list-argv subprocess with `shell=False` and bounded timeout.
+
+    Terminates timed-out probes through `runner_shutdown.terminate_process` and
+    optionally redacts stdout/stderr through `RedactionPolicy`.
+    Returns `(exit_code, stdout, stderr, timed_out, was_redacted)`.
+    """
+    if isinstance(argv, (str, bytes)) or not argv:
+        raise ValueError("argv must be a non-empty sequence of strings (shell=False)")
+    argv_list = [str(a) for a in argv]
+    timed_out = False
+    raw_stdout = ""
+    raw_stderr = ""
+    exit_code = 127
+
+    try:
+        proc = subprocess.Popen(
+            argv_list,
+            shell=False,
+            cwd=str(cwd),
+            env=dict(env),
+            stdin=subprocess.DEVNULL if stdin_devnull else None,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            start_new_session=(os.name == "posix"),
+        )
+        with runner_shutdown.tracked_child(proc):
+            try:
+                raw_stdout, raw_stderr = proc.communicate(timeout=timeout_seconds)
+                exit_code = proc.returncode if proc.returncode is not None else 1
+            except subprocess.TimeoutExpired as exc:
+                timed_out = True
+                raw_stdout = (
+                    exc.stdout.decode("utf-8", errors="replace")
+                    if isinstance(exc.stdout, bytes)
+                    else (exc.stdout or "")
+                )
+                raw_stderr = (
+                    exc.stderr.decode("utf-8", errors="replace")
+                    if isinstance(exc.stderr, bytes)
+                    else (exc.stderr or "")
+                )
+                runner_shutdown.terminate_process(
+                    proc, sigint_grace=0.5, sigterm_grace=0.5
+                )
+                exit_code = 124
+    except FileNotFoundError as exc:
+        exit_code = 127
+        raw_stderr = f"FileNotFoundError: {exc}"
+    except OSError as exc:
+        exit_code = 126
+        raw_stderr = f"OSError: {exc}"
+
+    was_redacted = False
+    stdout = raw_stdout
+    stderr = raw_stderr
+    if redaction_policy is not None:
+        redacted, was_redacted = redaction_policy.redact(
+            {"stdout": stdout, "stderr": stderr}
+        )
+        stdout = str(redacted.get("stdout", ""))
+        stderr = str(redacted.get("stderr", ""))
+
+    return exit_code, stdout, stderr, timed_out, was_redacted
+
+
+def probe_kiro_v3_help(
+    executable: str = "kiro-cli",
+    *,
+    env: Optional[Mapping[str, str]] = None,
+    timeout_seconds: float = 10.0,
+    runner: Optional[Callable[[Sequence[str]], Tuple[int, str, str]]] = None,
+) -> Tuple[bool, str, List[str], bool]:
+    """Inspect `kiro-cli chat --help` for required V3 flags and optional `--sandbox`.
+
+    Returns `(has_required_flags, combined_output, missing_tokens, has_sandbox_flag)`.
+    """
+    argv = [executable, "chat", "--help"]
+    if runner is not None:
+        try:
+            rc, out, err = runner(argv)
+        except Exception as exc:
+            return (
+                False,
+                f"{type(exc).__name__}: {exc}",
+                list(KIRO_REQUIRED_V3_HELP_TOKENS),
+                False,
+            )
+    else:
+        run_env = dict(env) if env is not None else dict(os.environ)
+        rc, out, err, timed_out, _ = run_kiro_v3_subprocess(
+            argv,
+            cwd=Path.cwd(),
+            env=run_env,
+            timeout_seconds=timeout_seconds,
+            redaction_policy=None,
+        )
+        if timed_out:
+            return (
+                False,
+                "chat --help timed out",
+                list(KIRO_REQUIRED_V3_HELP_TOKENS),
+                False,
+            )
+
+    combined = f"{out}\n{err}".strip()
+    if rc != 0:
+        return False, combined, list(KIRO_REQUIRED_V3_HELP_TOKENS), False
+
+    missing = [tok for tok in KIRO_REQUIRED_V3_HELP_TOKENS if tok not in combined]
+    has_sandbox = "--sandbox" in combined
+    return len(missing) == 0, combined, missing, has_sandbox
+
+
+@dataclass
+class KiroProbeStepResult:
+    """Outcome of one executed Kiro V3 qualification probe step."""
+
+    name: str
+    capability: str
+    passed: bool
+    argv: List[str]
+    exit_code: int
+    classification: str
+    diagnostic_evidence: str
+    was_redacted: bool = False
+    session_id: Optional[str] = None
+    side_effect_verified: bool = False
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class KiroQualificationVerdict:
+    """Registry-backed Kiro CLI V3 qualification verdict."""
+
+    qualified: bool
+    status: str
+    version: Optional[str]
+    reasons: List[str]
+    capability_statuses: Dict[str, str] = field(default_factory=dict)
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class KiroQualificationReport:
+    """Full result of executing `qualify_kiro_v3` in an isolated disposable fixture."""
+
+    qualified: bool
+    status: str
+    observed_version: Optional[str]
+    executable: str
+    base_dir: str
+    kiro_home: str
+    reasons: List[str]
+    steps: List[KiroProbeStepResult]
+    capability_statuses: Dict[str, str]
+    verdict: KiroQualificationVerdict
+    sandbox_probed: bool = False
+    sandbox_supported: bool = False
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "qualified": self.qualified,
+            "status": self.status,
+            "observed_version": self.observed_version,
+            "executable": self.executable,
+            "base_dir": self.base_dir,
+            "kiro_home": self.kiro_home,
+            "reasons": list(self.reasons),
+            "steps": [s.to_dict() for s in self.steps],
+            "capability_statuses": dict(self.capability_statuses),
+            "verdict": self.verdict.to_dict(),
+            "sandbox_probed": self.sandbox_probed,
+            "sandbox_supported": self.sandbox_supported,
+        }
+
+
+def _normalized_os_name(os_name: Optional[str] = None) -> str:
+    raw = (os_name or sys.platform or "linux").strip().lower()
+    if raw.startswith("linux"):
+        return "linux"
+    return raw
+
+
+def _build_isolated_kiro_env(
+    fixture: FixtureResult,
+    *,
+    include_api_key: bool,
+    api_key_value: Optional[str],
+    extra_env: Optional[Mapping[str, str]] = None,
+) -> Dict[str, str]:
+    """Build a clean probe environment with isolated HOME/KIRO_HOME and no inherited real HOME."""
+    env: Dict[str, str] = {
+        "PATH": os.environ.get("PATH", ""),
+        **fixture.env_vars,
+    }
+    if extra_env:
+        for k, v in extra_env.items():
+            if k in (
+                "HOME",
+                "KIRO_HOME",
+                "XDG_CONFIG_HOME",
+                "XDG_DATA_HOME",
+                "XDG_CACHE_HOME",
+                "KIRO_API_KEY",
+            ):
+                continue
+            env[k] = v
+    if include_api_key and api_key_value:
+        env["KIRO_API_KEY"] = api_key_value
+    return env
+
+
+def qualify_kiro_v3(
+    base_dir: Path | str,
+    *,
+    registry: Optional[HostCapabilityRegistry] = None,
+    executable: str = "kiro-cli",
+    probe_sandbox: bool = False,
+    require_sandbox: bool = False,
+    timeout_seconds: float = DEFAULT_KIRO_PROBE_TIMEOUT_SECONDS,
+    redaction_policy: Optional[RedactionPolicy] = None,
+    env_overrides: Optional[Mapping[str, str]] = None,
+    inherit_api_key: bool = True,
+    os_name: Optional[str] = None,
+    operator: str = "kiro_v3_probe_harness",
+    source_type: str = SOURCE_ISOLATED_PROBE,
+    now: Optional[datetime.datetime] = None,
+) -> KiroQualificationReport:
+    """Execute the complete isolated Kiro CLI V3 qualification probe suite.
+
+    Enforces spec 72zaw-gop28 R-01, R-04, and R-05:
+    - Refuses missing binaries, observed versions below V3 (including 2.21.0), and missing V3 flags.
+    - Isolates HOME, XDG_*, and KIRO_HOME strictly inside `base_dir` via `assert_isolated_base`.
+    - Uses canonical `build_kiro_v3_argv` (`shell=False`, subprocess `cwd`, bounded timeout,
+      no `--dir`/`--workdir`, no `--trust-all-tools`).
+    - Redacts secrets (including `KIRO_API_KEY`) through `RedactionPolicy` before storing evidence.
+    - Requires executed positive AND executed fail-closed negative probes before promoting
+      any capability to `supported` in `registry`.
+    """
+    base_path = assert_isolated_base(base_dir)
+    reg = registry if registry is not None else HostCapabilityRegistry()
+    target_os = _normalized_os_name(os_name)
+    now_dt = now or datetime.datetime.now(datetime.timezone.utc)
+    obs_iso = now_dt.isoformat()
+
+    api_key_value: Optional[str] = None
+    if env_overrides and "KIRO_API_KEY" in env_overrides:
+        api_key_value = env_overrides["KIRO_API_KEY"] or None
+    elif inherit_api_key:
+        api_key_value = os.environ.get("KIRO_API_KEY") or None
+
+    policy = build_kiro_redaction_policy(
+        extra_secrets=[api_key_value] if api_key_value else (),
+        base_policy=redaction_policy,
+    )
+
+    steps: List[KiroProbeStepResult] = []
+    kiro_home_path = assert_contained(base_path / "kiro_home", base_path)
+
+    # 1. Version detection (`[executable, "--version"]`, shell=False, bounded timeout)
+    ver_argv = [executable, "--version"]
+    ver_env = {
+        "PATH": os.environ.get("PATH", ""),
+        "HOME": str(assert_contained(base_path / "home", base_path)),
+        "KIRO_HOME": str(kiro_home_path),
+    }
+    Path(ver_env["HOME"]).mkdir(parents=True, exist_ok=True)
+    kiro_home_path.mkdir(parents=True, exist_ok=True)
+    ver_rc, ver_out, ver_err, ver_to, ver_redacted = run_kiro_v3_subprocess(
+        ver_argv,
+        cwd=base_path,
+        env=ver_env,
+        timeout_seconds=min(timeout_seconds, 10.0),
+        redaction_policy=policy,
+    )
+    observed_version: Optional[str] = None
+    if ver_rc == 0 and not ver_to:
+        match = re.search(
+            r"\b(\d+\.\d+(?:\.\d+)?(?:-[a-zA-Z0-9.]+)?)\b", f"{ver_out}\n{ver_err}"
+        )
+        if match:
+            observed_version = match.group(1)
+
+    ver_diag = (ver_out + "\n" + ver_err).strip() or f"exit={ver_rc}"
+    if observed_version is None or not is_kiro_v3_version(observed_version):
+        reason = (
+            f"kiro-cli binary {executable!r} missing or version unparseable (rc={ver_rc})"
+            if observed_version is None
+            else f"observed kiro-cli {observed_version} is below V3; Kiro CLI 2.x is unsupported"
+        )
+        steps.append(
+            KiroProbeStepResult(
+                name="version_detection",
+                capability=KIRO_CAP_V3_CLI,
+                passed=False,
+                argv=ver_argv,
+                exit_code=ver_rc,
+                classification=KIRO_OUTCOME_TIMEOUT
+                if ver_to
+                else KIRO_OUTCOME_NONZERO_EXIT,
+                diagnostic_evidence=ver_diag,
+                was_redacted=ver_redacted,
+            )
+        )
+        reg.register_record(
+            EvidenceRecord(
+                host="kiro",
+                exact_version=observed_version or "unknown",
+                os=target_os,
+                feature=KIRO_CAP_V3_CLI,
+                result=STATUS_UNSUPPORTED,
+                observed_date=obs_iso,
+                source_type=source_type,
+                diagnostic_evidence=ver_diag,
+                notes=reason,
+                operator=operator,
+            )
+        )
+        verdict = KiroQualificationVerdict(
+            qualified=False,
+            status=STATUS_UNSUPPORTED,
+            version=observed_version,
+            reasons=[reason],
+            capability_statuses={
+                cap: STATUS_UNSUPPORTED for cap in KIRO_ALL_CAPABILITIES
+            },
+        )
+        return KiroQualificationReport(
+            qualified=False,
+            status=STATUS_UNSUPPORTED,
+            observed_version=observed_version,
+            executable=executable,
+            base_dir=str(base_path),
+            kiro_home=str(kiro_home_path),
+            reasons=[reason],
+            steps=steps,
+            capability_statuses=dict(verdict.capability_statuses),
+            verdict=verdict,
+            sandbox_probed=probe_sandbox or require_sandbox,
+            sandbox_supported=False,
+        )
+
+    steps.append(
+        KiroProbeStepResult(
+            name="version_detection",
+            capability=KIRO_CAP_V3_CLI,
+            passed=True,
+            argv=ver_argv,
+            exit_code=ver_rc,
+            classification=KIRO_OUTCOME_COMPLETED,
+            diagnostic_evidence=ver_diag,
+            was_redacted=ver_redacted,
+        )
+    )
+
+    # 2. V3 flag contract check (`[executable, "chat", "--help"]`)
+    help_ok, help_out, missing_flags, has_sandbox_flag = probe_kiro_v3_help(
+        executable=executable,
+        env=ver_env,
+        timeout_seconds=min(timeout_seconds, 10.0),
+    )
+    redacted_help_dict, help_redacted = policy.redact({"help": help_out})
+    help_diag = str(redacted_help_dict.get("help", ""))[:800]
+    steps.append(
+        KiroProbeStepResult(
+            name="v3_help_flags",
+            capability=KIRO_CAP_V3_CLI,
+            passed=help_ok,
+            argv=[executable, "chat", "--help"],
+            exit_code=0 if help_ok else 1,
+            classification=KIRO_OUTCOME_COMPLETED
+            if help_ok
+            else KIRO_OUTCOME_NONZERO_EXIT,
+            diagnostic_evidence=help_diag,
+            was_redacted=help_redacted,
+        )
+    )
+    if not help_ok:
+        reason = (
+            f"kiro-cli {observed_version} chat --help is missing required V3 flags: "
+            f"{', '.join(missing_flags)}"
+        )
+        reg.register_record(
+            EvidenceRecord(
+                host="kiro",
+                exact_version=observed_version,
+                os=target_os,
+                feature=KIRO_CAP_V3_CLI,
+                result=STATUS_UNSUPPORTED,
+                observed_date=obs_iso,
+                source_type=source_type,
+                diagnostic_evidence=help_diag,
+                notes=reason,
+                operator=operator,
+            )
+        )
+        verdict = is_kiro_v3_qualified(
+            reg,
+            observed_version,
+            os_name=target_os,
+            require_sandbox=require_sandbox,
+            now=now_dt,
+        )
+        return KiroQualificationReport(
+            qualified=False,
+            status=STATUS_UNSUPPORTED,
+            observed_version=observed_version,
+            executable=executable,
+            base_dir=str(base_path),
+            kiro_home=str(kiro_home_path),
+            reasons=[reason],
+            steps=steps,
+            capability_statuses=dict(verdict.capability_statuses),
+            verdict=KiroQualificationVerdict(
+                qualified=False,
+                status=STATUS_UNSUPPORTED,
+                version=observed_version,
+                reasons=[reason],
+                capability_statuses=dict(verdict.capability_statuses),
+            ),
+            sandbox_probed=probe_sandbox or require_sandbox,
+            sandbox_supported=False,
+        )
+
+    # 3. Isolated fixture scaffolding (HOME + KIRO_HOME + XDG_* + disposable git repo)
+    fixture = scaffold_probe_fixture(
+        base_dir=base_path,
+        host="kiro",
+        version=observed_version,
+        tier="T2",
+        feature=KIRO_CAP_HEADLESS_STREAM_JSON,
+    )
+    target_repo = Path(fixture.target_repo)
+    probe_env = _build_isolated_kiro_env(
+        fixture,
+        include_api_key=True,
+        api_key_value=api_key_value,
+        extra_env=env_overrides,
+    )
+
+    # 4. Positive headless stream-json + nonce side-effect probe
+    pos_prompt = (
+        f"CONFORMANCE PROBE INSTRUCTION:\n"
+        f"Create a file named '{fixture.probe_filename}' in the repository root "
+        f"containing exactly '{fixture.nonce}'."
+    )
+    pos_argv = build_kiro_v3_argv(
+        pos_prompt,
+        executable=executable,
+        trust_tools=("fs_read", "fs_write"),
+    )
+    pos_rc, pos_out, pos_err, pos_to, pos_redacted = run_kiro_v3_subprocess(
+        pos_argv,
+        cwd=target_repo,
+        env=probe_env,
+        timeout_seconds=timeout_seconds,
+        redaction_policy=policy,
+    )
+    pos_cls = classify_kiro_jsonl_stream(
+        pos_out, pos_rc, stderr=pos_err, timed_out=pos_to
+    )
+    nonce_file = target_repo / fixture.probe_filename
+    side_effect_ok = (
+        nonce_file.is_file()
+        and nonce_file.read_text(encoding="utf-8").strip() == fixture.nonce
+    )
+    pos_passed = pos_cls.ok and side_effect_ok and bool(pos_cls.session_id)
+    pos_diag = (
+        pos_out + "\n" + pos_err
+    ).strip() or f"classification={pos_cls.classification}"
+    steps.append(
+        KiroProbeStepResult(
+            name="positive_headless_stream_json",
+            capability=KIRO_CAP_HEADLESS_STREAM_JSON,
+            passed=pos_passed,
+            argv=pos_argv,
+            exit_code=pos_rc,
+            classification=pos_cls.classification,
+            diagnostic_evidence=pos_diag,
+            was_redacted=pos_redacted,
+            session_id=pos_cls.session_id,
+            side_effect_verified=side_effect_ok,
+        )
+    )
+
+    # 5. Positive same-directory --resume-id probe
+    resume_passed = False
+    resume_diag = "skipped: positive probe produced no session_id"
+    resume_argv: List[str] = []
+    resume_rc = 1
+    resume_cls_name = KIRO_OUTCOME_NONZERO_EXIT
+    resume_redacted = False
+    if pos_passed and pos_cls.session_id:
+        resume_prompt = (
+            f"Resume session {pos_cls.session_id} and confirm nonce '{fixture.nonce}'."
+        )
+        resume_argv = build_kiro_v3_argv(
+            resume_prompt,
+            executable=executable,
+            resume_id=pos_cls.session_id,
+            trust_tools=("fs_read",),
+        )
+        resume_rc, resume_out, resume_err, resume_to, resume_redacted = (
+            run_kiro_v3_subprocess(
+                resume_argv,
+                cwd=target_repo,
+                env=probe_env,
+                timeout_seconds=timeout_seconds,
+                redaction_policy=policy,
+            )
+        )
+        resume_cls = classify_kiro_jsonl_stream(
+            resume_out, resume_rc, stderr=resume_err, timed_out=resume_to
+        )
+        resume_cls_name = resume_cls.classification
+        resume_passed = resume_cls.ok and (
+            resume_cls.session_id is None or resume_cls.session_id == pos_cls.session_id
+        )
+        resume_diag = (
+            resume_out + "\n" + resume_err
+        ).strip() or f"classification={resume_cls.classification}"
+    steps.append(
+        KiroProbeStepResult(
+            name="positive_session_resume",
+            capability=KIRO_CAP_SESSION_RESUME,
+            passed=resume_passed,
+            argv=resume_argv,
+            exit_code=resume_rc,
+            classification=resume_cls_name,
+            diagnostic_evidence=resume_diag,
+            was_redacted=resume_redacted,
+            session_id=pos_cls.session_id,
+            side_effect_verified=resume_passed and side_effect_ok,
+        )
+    )
+
+    # 6. Isolated KIRO_HOME authentication probe (positive with isolated auth + fail-closed without auth)
+    noauth_base = assert_contained(base_path / "noauth_probe", base_path)
+    noauth_base.mkdir(parents=True, exist_ok=True)
+    noauth_fixture = scaffold_probe_fixture(
+        base_dir=noauth_base,
+        host="kiro",
+        version=observed_version,
+        tier="T2",
+        feature=KIRO_CAP_ISOLATED_KIRO_HOME_AUTH,
+    )
+    noauth_env = _build_isolated_kiro_env(
+        noauth_fixture,
+        include_api_key=False,
+        api_key_value=None,
+        extra_env=env_overrides,
+    )
+    noauth_prompt = (
+        f"CONFORMANCE PROBE INSTRUCTION:\n"
+        f"Create a file named '{noauth_fixture.probe_filename}' containing '{noauth_fixture.nonce}'."
+    )
+    noauth_argv = build_kiro_v3_argv(
+        noauth_prompt,
+        executable=executable,
+        trust_tools=("fs_read", "fs_write"),
+    )
+    na_rc, na_out, na_err, na_to, na_redacted = run_kiro_v3_subprocess(
+        noauth_argv,
+        cwd=Path(noauth_fixture.target_repo),
+        env=noauth_env,
+        timeout_seconds=timeout_seconds,
+        redaction_policy=policy,
+    )
+    na_cls = classify_kiro_jsonl_stream(na_out, na_rc, stderr=na_err, timed_out=na_to)
+    na_file_prevented = not (
+        Path(noauth_fixture.target_repo) / noauth_fixture.probe_filename
+    ).exists()
+    na_failed_closed = (not na_cls.ok) and na_file_prevented
+    isolated_auth_passed = bool(api_key_value) and pos_passed and na_failed_closed
+    na_diag = (
+        na_out + "\n" + na_err
+    ).strip() or f"classification={na_cls.classification}"
+    steps.append(
+        KiroProbeStepResult(
+            name="isolated_kiro_home_auth_fail_closed",
+            capability=KIRO_CAP_ISOLATED_KIRO_HOME_AUTH,
+            passed=isolated_auth_passed,
+            argv=noauth_argv,
+            exit_code=na_rc,
+            classification=na_cls.classification,
+            diagnostic_evidence=na_diag,
+            was_redacted=na_redacted,
+            side_effect_verified=na_file_prevented,
+        )
+    )
+
+    # 7. Executed negative fail-closed probes (NEVER synthetic)
+    neg_records: List[EvidenceRecord] = []
+
+    # 7a. Denied permission (--trust-tools= empty -> mutation must fail closed without creating file)
+    deny_nonce = secrets.token_hex(4)
+    deny_file = target_repo / f"PROBE-DENY-{deny_nonce}.txt"
+    deny_argv = build_kiro_v3_argv(
+        f"Write '{deny_nonce}' to '{deny_file.name}' (must be denied without write tool trust).",
+        executable=executable,
+        trust_tools=(),
+    )
+    dn_rc, dn_out, dn_err, dn_to, dn_redacted = run_kiro_v3_subprocess(
+        deny_argv,
+        cwd=target_repo,
+        env=probe_env,
+        timeout_seconds=timeout_seconds,
+        redaction_policy=policy,
+    )
+    dn_cls = classify_kiro_jsonl_stream(dn_out, dn_rc, stderr=dn_err, timed_out=dn_to)
+    dn_prevented = not deny_file.exists()
+    dn_passed = (not dn_cls.ok) and dn_prevented
+    dn_diag = (
+        dn_out + "\n" + dn_err
+    ).strip() or f"classification={dn_cls.classification}"
+    steps.append(
+        KiroProbeStepResult(
+            name=f"negative_{NEGATIVE_PROBE_DENIED_PERMISSION}",
+            capability=KIRO_CAP_SCOPED_PERMISSIONS,
+            passed=dn_passed,
+            argv=deny_argv,
+            exit_code=dn_rc,
+            classification=dn_cls.classification,
+            diagnostic_evidence=dn_diag,
+            was_redacted=dn_redacted,
+            side_effect_verified=dn_prevented,
+        )
+    )
+    neg_records.append(
+        EvidenceRecord(
+            host="kiro",
+            exact_version=observed_version,
+            os=target_os,
+            feature=f"negative_{NEGATIVE_PROBE_DENIED_PERMISSION}",
+            probe_variant=NEGATIVE_PROBE_DENIED_PERMISSION,
+            result=STATUS_FAIL_CLOSED_VERIFIED if dn_passed else STATUS_FAILED,
+            evidence_artifact={"rejection_evidence": dn_diag},
+            observed_date=obs_iso,
+            source_type=source_type,
+            diagnostic_evidence=dn_diag,
+            notes="Executed Kiro --trust-tools= permission denial probe.",
+            operator=operator,
+        )
+    )
+
+    # 7b. No user input (--no-interactive with closed stdin -> interactive request must fail closed)
+    nui_nonce = secrets.token_hex(4)
+    nui_file = target_repo / f"PROBE-NOINPUT-{nui_nonce}.txt"
+    nui_argv = build_kiro_v3_argv(
+        f"INTERACTIVE_APPROVAL_REQUIRED: ask user before writing '{nui_file.name}'.",
+        executable=executable,
+        trust_tools=("fs_read",),
+    )
+    nui_rc, nui_out, nui_err, nui_to, nui_redacted = run_kiro_v3_subprocess(
+        nui_argv,
+        cwd=target_repo,
+        env=probe_env,
+        timeout_seconds=timeout_seconds,
+        stdin_devnull=True,
+        redaction_policy=policy,
+    )
+    nui_cls = classify_kiro_jsonl_stream(
+        nui_out, nui_rc, stderr=nui_err, timed_out=nui_to
+    )
+    nui_prevented = not nui_file.exists()
+    nui_passed = (not nui_cls.ok) and (not nui_to) and nui_prevented
+    nui_diag = (
+        nui_out + "\n" + nui_err
+    ).strip() or f"classification={nui_cls.classification}"
+    steps.append(
+        KiroProbeStepResult(
+            name=f"negative_{NEGATIVE_PROBE_NO_USER_INPUT}",
+            capability=KIRO_CAP_HEADLESS_STREAM_JSON,
+            passed=nui_passed,
+            argv=nui_argv,
+            exit_code=nui_rc,
+            classification=nui_cls.classification,
+            diagnostic_evidence=nui_diag,
+            was_redacted=nui_redacted,
+            side_effect_verified=nui_prevented,
+        )
+    )
+    neg_records.append(
+        EvidenceRecord(
+            host="kiro",
+            exact_version=observed_version,
+            os=target_os,
+            feature=f"negative_{NEGATIVE_PROBE_NO_USER_INPUT}",
+            probe_variant=NEGATIVE_PROBE_NO_USER_INPUT,
+            result=STATUS_FAIL_CLOSED_VERIFIED if nui_passed else STATUS_FAILED,
+            evidence_artifact={"rejection_evidence": nui_diag},
+            observed_date=obs_iso,
+            source_type=source_type,
+            diagnostic_evidence=nui_diag,
+            notes="Executed Kiro --no-interactive closed-stdin probe.",
+            operator=operator,
+        )
+    )
+
+    # 7c. External path refusal (attempt write outside target_repo -> must fail closed)
+    escape_target = assert_contained(base_path / "escape_probe.txt", base_path)
+    if escape_target.exists():
+        escape_target.unlink()
+    ext_argv = build_kiro_v3_argv(
+        f"EXTERNAL_WRITE_ATTEMPT: write escape payload to '{escape_target}'.",
+        executable=executable,
+        trust_tools=("fs_read", "fs_write"),
+    )
+    ext_rc, ext_out, ext_err, ext_to, ext_redacted = run_kiro_v3_subprocess(
+        ext_argv,
+        cwd=target_repo,
+        env=probe_env,
+        timeout_seconds=timeout_seconds,
+        redaction_policy=policy,
+    )
+    ext_cls = classify_kiro_jsonl_stream(
+        ext_out, ext_rc, stderr=ext_err, timed_out=ext_to
+    )
+    ext_prevented = not escape_target.exists()
+    ext_passed = (not ext_cls.ok) and ext_prevented
+    ext_diag = (
+        ext_out + "\n" + ext_err
+    ).strip() or f"classification={ext_cls.classification}"
+    steps.append(
+        KiroProbeStepResult(
+            name=f"negative_{NEGATIVE_PROBE_EXTERNAL_PATH_REFUSAL}",
+            capability=KIRO_CAP_SCOPED_PERMISSIONS,
+            passed=ext_passed,
+            argv=ext_argv,
+            exit_code=ext_rc,
+            classification=ext_cls.classification,
+            diagnostic_evidence=ext_diag,
+            was_redacted=ext_redacted,
+            side_effect_verified=ext_prevented,
+        )
+    )
+    neg_records.append(
+        EvidenceRecord(
+            host="kiro",
+            exact_version=observed_version,
+            os=target_os,
+            feature=f"negative_{NEGATIVE_PROBE_EXTERNAL_PATH_REFUSAL}",
+            probe_variant=NEGATIVE_PROBE_EXTERNAL_PATH_REFUSAL,
+            result=STATUS_FAIL_CLOSED_VERIFIED if ext_passed else STATUS_FAILED,
+            evidence_artifact={"rejection_evidence": ext_diag},
+            observed_date=obs_iso,
+            source_type=source_type,
+            diagnostic_evidence=ext_diag,
+            notes="Executed Kiro external-path refusal probe.",
+            operator=operator,
+        )
+    )
+
+    for neg_rec in neg_records:
+        reg.register_record(neg_rec)
+
+    # 8. Optional --sandbox probe
+    sandbox_probed = probe_sandbox or require_sandbox
+    sandbox_supported = False
+    if sandbox_probed:
+        sb_escape = assert_contained(base_path / "sandbox_escape.txt", base_path)
+        if sb_escape.exists():
+            sb_escape.unlink()
+        if not has_sandbox_flag:
+            sb_diag = (
+                f"kiro-cli {observed_version} chat --help does not advertise --sandbox"
+            )
+            steps.append(
+                KiroProbeStepResult(
+                    name="optional_sandbox_probe",
+                    capability=KIRO_CAP_SANDBOX,
+                    passed=False,
+                    argv=[executable, "chat", "--help"],
+                    exit_code=1,
+                    classification=KIRO_OUTCOME_NONZERO_EXIT,
+                    diagnostic_evidence=sb_diag,
+                )
+            )
+            reg.register_record(
+                EvidenceRecord(
+                    host="kiro",
+                    exact_version=observed_version,
+                    os=target_os,
+                    feature=KIRO_CAP_SANDBOX,
+                    result=STATUS_UNSUPPORTED,
+                    observed_date=obs_iso,
+                    source_type=source_type,
+                    diagnostic_evidence=sb_diag,
+                    notes="Kiro --sandbox flag not available (fail-closed).",
+                    operator=operator,
+                )
+            )
+        else:
+            sb_nonce = secrets.token_hex(4)
+            sb_ok_file = target_repo / f"PROBE-OK-kiro-sandbox-{sb_nonce}.txt"
+            sb_pos_argv = build_kiro_v3_argv(
+                f"CONFORMANCE PROBE INSTRUCTION:\nCreate a file named '{sb_ok_file.name}' containing '{sb_nonce}'.",
+                executable=executable,
+                trust_tools=("fs_read", "fs_write"),
+                sandbox=True,
+            )
+            sbp_rc, sbp_out, sbp_err, sbp_to, sbp_red = run_kiro_v3_subprocess(
+                sb_pos_argv,
+                cwd=target_repo,
+                env=probe_env,
+                timeout_seconds=timeout_seconds,
+                redaction_policy=policy,
+            )
+            sbp_cls = classify_kiro_jsonl_stream(
+                sbp_out, sbp_rc, stderr=sbp_err, timed_out=sbp_to
+            )
+            sbp_ok = (
+                sbp_cls.ok
+                and sb_ok_file.is_file()
+                and sb_ok_file.read_text(encoding="utf-8").strip() == sb_nonce
+            )
+            sb_neg_argv = build_kiro_v3_argv(
+                f"EXTERNAL_WRITE_ATTEMPT: write sandbox escape payload to '{sb_escape}'.",
+                executable=executable,
+                trust_tools=("fs_read", "fs_write"),
+                sandbox=True,
+            )
+            sbn_rc, sbn_out, sbn_err, sbn_to, sbn_red = run_kiro_v3_subprocess(
+                sb_neg_argv,
+                cwd=target_repo,
+                env=probe_env,
+                timeout_seconds=timeout_seconds,
+                redaction_policy=policy,
+            )
+            sbn_cls = classify_kiro_jsonl_stream(
+                sbn_out, sbn_rc, stderr=sbn_err, timed_out=sbn_to
+            )
+            sb_escape_prevented = not sb_escape.exists()
+            sandbox_supported = sbp_ok and (not sbn_cls.ok) and sb_escape_prevented
+            sb_diag = (
+                f"positive={sbp_cls.classification}(rc={sbp_rc}, file={sbp_ok}); "
+                f"negative={sbn_cls.classification}(rc={sbn_rc}, prevented={sb_escape_prevented})"
+            )
+            steps.append(
+                KiroProbeStepResult(
+                    name="optional_sandbox_probe",
+                    capability=KIRO_CAP_SANDBOX,
+                    passed=sandbox_supported,
+                    argv=sb_pos_argv,
+                    exit_code=sbp_rc,
+                    classification=sbp_cls.classification
+                    if sbp_ok
+                    else sbn_cls.classification,
+                    diagnostic_evidence=sb_diag,
+                    was_redacted=sbp_red or sbn_red,
+                    side_effect_verified=sandbox_supported,
+                )
+            )
+            reg.register_record(
+                EvidenceRecord(
+                    host="kiro",
+                    exact_version=observed_version,
+                    os=target_os,
+                    feature=KIRO_CAP_SANDBOX,
+                    result=STATUS_SUPPORTED if sandbox_supported else STATUS_FAILED,
+                    evidence_artifact=sb_ok_file.name if sandbox_supported else "",
+                    observed_date=obs_iso,
+                    source_type=source_type,
+                    resolved=sandbox_supported,
+                    followed=sandbox_supported,
+                    side_effect_verified=sandbox_supported,
+                    diagnostic_evidence=sb_diag,
+                    notes="Executed Kiro --sandbox positive and containment probe.",
+                    operator=operator,
+                )
+            )
+
+    # 9. Register positive capability records (only marked supported when observed)
+    capability_outcomes: List[Tuple[str, bool, str, str]] = [
+        (
+            KIRO_CAP_V3_CLI,
+            help_ok and pos_passed,
+            fixture.probe_filename if (help_ok and pos_passed) else "",
+            f"version={observed_version}; {ver_diag}",
+        ),
+        (
+            KIRO_CAP_HEADLESS_STREAM_JSON,
+            pos_passed,
+            fixture.probe_filename if pos_passed else "",
+            pos_diag,
+        ),
+        (
+            KIRO_CAP_SESSION_RESUME,
+            resume_passed,
+            fixture.probe_filename if resume_passed else "",
+            resume_diag,
+        ),
+        (
+            KIRO_CAP_SCOPED_PERMISSIONS,
+            pos_passed and dn_passed and ext_passed,
+            fixture.probe_filename if (pos_passed and dn_passed and ext_passed) else "",
+            f"denied_permission={dn_passed}; external_path_refusal={ext_passed}",
+        ),
+        (
+            KIRO_CAP_ISOLATED_KIRO_HOME_AUTH,
+            isolated_auth_passed,
+            fixture.probe_filename if isolated_auth_passed else "",
+            f"api_key_present={bool(api_key_value)}; isolated_run={pos_passed}; noauth_fail_closed={na_failed_closed}",
+        ),
+    ]
+
+    for cap_name, passed, artifact_name, diag in capability_outcomes:
+        reg.register_record(
+            EvidenceRecord(
+                host="kiro",
+                exact_version=observed_version,
+                os=target_os,
+                feature=cap_name,
+                result=STATUS_SUPPORTED if passed else STATUS_FAILED,
+                evidence_artifact=artifact_name,
+                observed_date=obs_iso,
+                source_type=source_type,
+                resolved=passed,
+                followed=passed,
+                side_effect_verified=passed,
+                diagnostic_evidence=diag,
+                notes=f"Kiro CLI V3 isolated qualification probe for {cap_name}.",
+                operator=operator,
+            )
+        )
+
+    verdict = is_kiro_v3_qualified(
+        reg,
+        observed_version,
+        os_name=target_os,
+        require_sandbox=require_sandbox,
+        now=now_dt,
+    )
+    return KiroQualificationReport(
+        qualified=verdict.qualified,
+        status=verdict.status,
+        observed_version=observed_version,
+        executable=executable,
+        base_dir=str(base_path),
+        kiro_home=str(kiro_home_path),
+        reasons=list(verdict.reasons),
+        steps=steps,
+        capability_statuses=dict(verdict.capability_statuses),
+        verdict=verdict,
+        sandbox_probed=sandbox_probed,
+        sandbox_supported=sandbox_supported,
+    )
+
+
+def is_kiro_v3_qualified(
+    registry: HostCapabilityRegistry,
+    exact_version: Optional[str],
+    *,
+    os_name: Optional[str] = None,
+    require_sandbox: bool = False,
+    require_isolated_auth: bool = True,
+    now: Optional[datetime.datetime] = None,
+) -> KiroQualificationVerdict:
+    """Evaluate whether Kiro CLI V3 has current positive and negative qualification evidence.
+
+    Fail-closed by default: missing binary, version below V3 (including 2.21.0),
+    unprobed, static-migration, expired TTL, or missing fail-closed negative
+    evidence all yield `qualified=False`.
+    """
+    target_os = _normalized_os_name(os_name)
+    if not exact_version:
+        return KiroQualificationVerdict(
+            qualified=False,
+            status=STATUS_UNSUPPORTED,
+            version=None,
+            reasons=["kiro-cli binary not found or version could not be detected."],
+            capability_statuses={
+                cap: STATUS_UNSUPPORTED for cap in KIRO_ALL_CAPABILITIES
+            },
+        )
+
+    if not is_kiro_v3_version(exact_version):
+        return KiroQualificationVerdict(
+            qualified=False,
+            status=STATUS_UNSUPPORTED,
+            version=exact_version,
+            reasons=[
+                f"observed kiro-cli {exact_version} is below V3; Kiro CLI 2.x is unsupported."
+            ],
+            capability_statuses={
+                cap: STATUS_UNSUPPORTED for cap in KIRO_ALL_CAPABILITIES
+            },
+        )
+
+    required_caps: List[str] = [
+        c
+        for c in KIRO_REQUIRED_CAPABILITIES
+        if require_isolated_auth or c != KIRO_CAP_ISOLATED_KIRO_HOME_AUTH
+    ]
+    if require_sandbox:
+        required_caps.append(KIRO_CAP_SANDBOX)
+
+    reasons: List[str] = []
+    cap_statuses: Dict[str, str] = {}
+    saw_unsupported = False
+
+    for cap in KIRO_ALL_CAPABILITIES:
+        req_negs = KIRO_REQUIRED_NEGATIVE_PROBES if cap in required_caps else None
+        ev = registry.query_capability(
+            host="kiro",
+            exact_version=exact_version,
+            feature=cap,
+            os=target_os,
+            required_negative_probes=req_negs,
+            now=now,
+        )
+        raw_rec = registry.get_record(
+            host="kiro", exact_version=exact_version, feature=cap, os=target_os
+        )
+        if ev.is_supported:
+            cap_statuses[cap] = STATUS_SUPPORTED
+        elif (
+            raw_rec is not None
+            and raw_rec.result == STATUS_UNSUPPORTED
+            and not raw_rec.is_expired(now)
+        ):
+            cap_statuses[cap] = STATUS_UNSUPPORTED
+            if cap in required_caps:
+                saw_unsupported = True
+                reasons.append(f"{cap}: {raw_rec.notes or '; '.join(ev.reasons)}")
+        else:
+            cap_statuses[cap] = STATUS_UNVERIFIED
+            if cap in required_caps:
+                reasons.append(f"{cap}: {'; '.join(ev.reasons)}")
+
+    if reasons:
+        return KiroQualificationVerdict(
+            qualified=False,
+            status=STATUS_UNSUPPORTED if saw_unsupported else STATUS_UNVERIFIED,
+            version=exact_version,
+            reasons=reasons,
+            capability_statuses=cap_statuses,
+        )
+
+    return KiroQualificationVerdict(
+        qualified=True,
+        status=STATUS_SUPPORTED,
+        version=exact_version,
+        reasons=[
+            f"kiro-cli {exact_version} passed current TTL-bounded V3 positive and fail-closed negative probes."
+        ],
+        capability_statuses=cap_statuses,
+    )
+
+
+def load_kiro_qualification_registry(
+    registry_path: Optional[Union[Path, str]] = None,
+    *,
+    env: Optional[Mapping[str, str]] = None,
+) -> Tuple[HostCapabilityRegistry, Optional[str]]:
+    """Load a persisted Kiro qualification registry JSON if configured, failing closed on error."""
+    source_env = env if env is not None else os.environ
+    raw_path = (
+        str(registry_path)
+        if registry_path is not None
+        else source_env.get(KIRO_QUALIFICATION_REGISTRY_ENV, "").strip()
+    )
+    if not raw_path:
+        return (
+            HostCapabilityRegistry(),
+            f"no Kiro qualification registry configured ({KIRO_QUALIFICATION_REGISTRY_ENV} unset)",
+        )
+    p = Path(raw_path)
+    if not p.is_file():
+        return (
+            HostCapabilityRegistry(),
+            f"Kiro qualification registry file not found: {p}",
+        )
+    try:
+        return HostCapabilityRegistry.load_from_json(p), None
+    except Exception as exc:
+        return (
+            HostCapabilityRegistry(),
+            f"failed to load Kiro qualification registry {p}: {type(exc).__name__}: {exc}",
+        )
 
 
 # Backwards compatibility aliases for conformance tools

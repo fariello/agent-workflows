@@ -99,7 +99,7 @@ HOST_SKILL_DIR: Dict[str, str] = {
 HOST_NONINTERACTIVE_RUNTIME: Dict[str, str] = {
     "opencode": "opencode run --format json",
     "codex": "codex exec",
-    "kiro": "kiro-cli chat --no-interactive",
+    "kiro": "kiro-cli chat --v3 --no-interactive --output-format stream-json",
     "gemini_cli": "gemini -p --output-format stream-json",
     "claude_code": "claude -p",
     "antigravity": "agy run",

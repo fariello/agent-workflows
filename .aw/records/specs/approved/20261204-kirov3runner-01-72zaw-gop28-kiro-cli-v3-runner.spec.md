@@ -150,7 +150,80 @@ flowchart TD
     G -->|Yes| H["Permit Kiro runner dispatch"]
 ```
 
-Qualification probes must run in a disposable repository with isolated `HOME` and `KIRO_HOME`, using a reusable fake Kiro CLI fixture in offline tests and a separately authorized Kiro CLI V3 installation for live operator qualification. Capability evidence expires under `HostCapabilityRegistry`'s TTL policy (`DEFAULT_EVIDENCE_TTL_DAYS = 90` or explicit `expiry`), at which point Kiro reverts to `unverified` and refuses dispatch until re-qualified.
+Qualification probes must run in a disposable repository with isolated `HOME` and `KIRO_HOME`, using a reusable fake Kiro CLI fixture in offline tests (`tests/fake_kiro_cli.py`) and a separately authorized Kiro CLI V3 installation for live operator qualification. Capability evidence expires under `HostCapabilityRegistry`'s TTL policy (`DEFAULT_EVIDENCE_TTL_DAYS = 90` or explicit `expiry`), at which point Kiro reverts to `unverified` and refuses dispatch until re-qualified.
+
+### Implemented qualification probe contract (child `34qek-kuy17`)
+
+1. **Modules and fail-closed boundaries:**
+   - `agent_workflows/host_capability_registry.py` implements Kiro version detection (`detect_host_version("kiro")` invoking `["kiro-cli", "--version"]`), the V3 major-version floor (`parse_cli_major_version`, `is_kiro_v3_version`), the matrix fallback row for `"kiro"`, the canonical list-argv builder (`build_kiro_v3_argv`), the JSON Lines parser and terminal-event classifier (`parse_kiro_jsonl_line`, `classify_kiro_jsonl_stream`), the `shell=False` bounded-timeout subprocess runner (`run_kiro_v3_subprocess`, reaping timed-out probes through `agent_workflows/runner_shutdown.py::terminate_process`), the help-flag probe (`probe_kiro_v3_help`), secret redaction (`build_kiro_redaction_policy` over `RedactionPolicy`), the isolated qualification harness (`qualify_kiro_v3`), the registry evaluator (`is_kiro_v3_qualified`), and optional persisted-registry loading (`load_kiro_qualification_registry` reading `AW_KIRO_QUALIFICATION_REGISTRY`).
+   - `agent_workflows/host_sandbox_profile.py` adds `HostSandboxCapabilities.supports_kiro_v3_contract` (`CAP_KIRO_V3_CONTRACT`, defaulting to `False`), `host_version`, `host_qualification_status`, `_probe_kiro_v3_contract`, and `HOST_ACTION_CAPABILITY_REQUIREMENTS[("kiro", ACTION_EXECUTE)] = (CAP_KIRO_V3_CONTRACT,)`. Existing hosts (`opencode`, `antigravity`, `scripted`) and host-neutral `ACTION_CAPABILITY_REQUIREMENTS` remain unchanged.
+   - `agent_workflows/host_adapters.py` sets `HOST_NONINTERACTIVE_RUNTIME["kiro"]` to `"kiro-cli chat --v3 --no-interactive --output-format stream-json"` while keeping `"kiro"` out of `V1_HOSTS` and `unverified` in `build_host_adapter` until promoted by current registry evidence.
+   - `agent_workflows/host_cmd.py` preserves `DEFAULT_HOSTS = ("opencode", "antigravity", "scripted")` while surfacing Kiro's observed `host_version`, `qualification_status`, and `RUN-HOST-CAPABILITY` refusal diagnostic in `aw host capabilities kiro` (human, `--agent`, and `--json` views).
+   - `.aw/system/workflows/conformance/tools/host_matrix.json` removes `--dir {target_repo}` from `hosts.kiro.command_template`, uses V3 subprocess-`cwd` invocation (`kiro-cli chat --v3 --no-interactive --output-format stream-json ...`), and preserves all required matrix keys (`display_name`, `t1_policy`, `t2_layout`, `t3_global`, `diagnostic_commands`, `command_template`).
+2. **Supported-version capability-floor decision:**
+   - The Kiro host must report major version `3` or higher (`is_kiro_v3_version`); Kiro CLI 2.x (including local `2.21.0`) is refused immediately as `unsupported` without launching a chat turn.
+   - Within V3, qualification uses a capability floor rather than a fixed minor-version number: the binary must advertise all tokens in `KIRO_REQUIRED_V3_HELP_TOKENS` (`--v3`, `--no-interactive`, `--output-format`, `stream-json`, `--resume-id`), execute all positive and negative probes inside an isolated base directory, and record the observed version string on every `EvidenceRecord`.
+3. **Canonical argv and negative-probe guardrails:**
+   - `build_kiro_v3_argv` always starts with `[executable, "chat", "--v3", "--no-interactive", "--output-format", "stream-json"]`, passes the prompt as one discrete argv element, and raises `ValueError` if any forbidden flag in `FORBIDDEN_KIRO_FLAGS` (`--dir`, `--workdir`, `--trust-all-tools`, `-a`) appears.
+   - `evaluate_negative_probe` refuses synthetic `runner=None` passes for `host="kiro"` (and whenever `require_executed_runner=True`), recording `fail_closed_observed=False` and `result="failed"`.
+4. **Authentication and `KIRO_HOME` fail-closed policy:**
+   - `scaffold_probe_fixture` and `qualify_kiro_v3` isolate `HOME`, `KIRO_HOME`, and `XDG_*` strictly inside a disposable base directory validated by `assert_isolated_base` and `assert_contained`.
+   - `kiro_isolated_kiro_home_auth` promotes to `supported` only when both halves pass: (a) the positive probe succeeds using isolated authentication (`KIRO_API_KEY` from the environment), and (b) a paired negative probe in a clean empty `KIRO_HOME` with no `KIRO_API_KEY` fails closed without creating the probe side effect (proving the binary did not fall back to shared global `HOME` or `~/.kiro` state).
+   - `KIRO_API_KEY` is never written to argv, prompts, config files, or durable records, and every captured probe output is redacted via `build_kiro_redaction_policy` (`RedactionPolicy`) before storage.
+
+### Capability and stream-classification vocabulary
+
+| Category | Identifiers | Meaning and gating rule |
+| --- | --- | --- |
+| Required capabilities (`KIRO_REQUIRED_CAPABILITIES`) | `kiro_v3_cli`, `kiro_headless_stream_json`, `kiro_session_resume`, `kiro_scoped_permissions`, `kiro_isolated_kiro_home_auth` | Every entry must have current (unexpired TTL) executed positive evidence and current executed negative evidence before `is_kiro_v3_qualified` returns `qualified=True`. |
+| Optional capability (`KIRO_OPTIONAL_CAPABILITIES`) | `kiro_sandbox` | Probed only when `probe_sandbox=True` or `require_sandbox=True`; checks `--sandbox` in help, in-repo execution, and refusal of outside-repo writes. Remains `unverified` unless probed and fails closed when unavailable or unenforcing. |
+| Required negative probe classes (`KIRO_REQUIRED_NEGATIVE_PROBES`) | `denied_permission`, `no_user_input`, `external_path_refusal` | Executed against the CLI with `--trust-tools=`, closed stdin in `--no-interactive` mode, and an outside-workspace write target; every class must fail closed with zero side effect. |
+| Sandbox contract gate | `HostSandboxCapabilities.supports_kiro_v3_contract` (`CAP_KIRO_V3_CONTRACT`) | Defaults to `False`; required for `("kiro", "execute")` in `HOST_ACTION_CAPABILITY_REQUIREMENTS`. Refuses unqualified/V2 Kiro with `RUN-HOST-CAPABILITY` / `host_capability_unavailable`. |
+| JSON Lines terminal outcomes (`ALL_KIRO_OUTCOMES`) | `completed`, `run_error`, `mcp_startup_failed`, `unavailable_agent_or_mode`, `nonzero_exit`, `timeout`, `interrupted`, `malformed_stream`, `missing_terminal` | Only `completed` (`ok=True`, exit `0`, valid JSONL, no `runError`, explicit terminal completion event) is a success. `runError` (even with exit `0`), exit `3` (`mcp_startup_failed`), exit `4` (`unavailable_agent_or_mode`), malformed JSONL, missing terminal record, timeout, interruption, and nonzero exit all classify as `ok=False`. |
+
+### Operator live-probe recipe (gates live Kiro V3 dispatch)
+
+Live Kiro dispatch remains refused (`unsupported` for V2 or missing binary; `unverified` for unprobed or expired V3) until a separately authorized operator runs the live qualification probe against a real Kiro CLI V3 installation:
+
+```sh
+# 1. Verify the installed binary reports version 3.x and does not rely on --dir.
+kiro-cli --version
+kiro-cli chat --help
+
+# 2. Run the isolated V3 qualification probe in a disposable directory with KIRO_API_KEY
+#    exported in the environment (never passed in argv or committed to the repository).
+#    Set probe_sandbox=True and require_sandbox=True if qualifying --sandbox enforcement.
+python3 - <<'PY'
+import tempfile
+from pathlib import Path
+from agent_workflows import host_capability_registry as hcr
+
+reg = hcr.HostCapabilityRegistry()
+out_path = Path.home() / ".config" / "agent-workflows" / "kiro-qualification-registry.json"
+with tempfile.TemporaryDirectory(prefix="aw-kiro-v3-qual-") as td:
+    report = hcr.qualify_kiro_v3(
+        td,
+        registry=reg,
+        executable="kiro-cli",
+        probe_sandbox=True,
+        require_sandbox=False,
+        operator="operator-live-probe",
+        source_type=hcr.SOURCE_OPERATOR_PROBE,
+    )
+    print("qualified:", report.qualified, "status:", report.status, "version:", report.observed_version)
+    print("reasons:", report.reasons)
+    if report.qualified:
+        reg.save_to_json(out_path)
+        print("saved registry:", out_path)
+PY
+
+# 3. Point aw at the saved registry and confirm aw host capabilities kiro promotes execute.
+export AW_KIRO_QUALIFICATION_REGISTRY="$HOME/.config/agent-workflows/kiro-qualification-registry.json"
+aw host capabilities kiro
+aw host capabilities kiro --agent
+```
+
+If `AW_KIRO_QUALIFICATION_REGISTRY` is unset, missing, unreadable, expired past 90 days (`DEFAULT_EVIDENCE_TTL_DAYS`), or mismatched against the installed `kiro-cli --version`, `detect_host_capabilities("kiro")` and `preflight_host_capabilities("execute", ..., host="kiro", ...)` revert fail-closed to `unverified`/`unsupported` and refuse `execute` with `RUN-HOST-CAPABILITY`.
 
 ## 6. Acceptance criteria
 
@@ -213,3 +286,9 @@ No blocking open questions remain for specification approval.
 
 - Research `52vef-hed48` (`.aw/records/research/20261204-kirorunner-01-52vef-hed48-runner-design-evidence.findings.md`): repository observations, local `kiro-cli 2.21.0` contrast, official Kiro V3 headless/permissions/configuration/session/exit-code documentation, and empirical limitations.
 - Repository state verified on 2026-12-05: `agent_workflows/host_adapters.py`, `agent_workflows/host_capability_registry.py`, `agent_workflows/host_sandbox_profile.py`, `.aw/system/workflows/conformance/tools/host_matrix.json`, `agent_workflows/runner_shared.py`, `agent_workflows/runner_profiles.py`, `agent_workflows/run_dispatch.py`, `agent_workflows/cli.py`, `agent_workflows/git_commit_helper.py`, `agent_workflows/host_cmd.py`, `tests/test_hostdedup_third_host.py`, `aw host capabilities kiro` output (`ALLOWED execute` for unqualified Kiro), executed plans `38xan-quv61` and `28fod-toq58`, and maintainer rulings on `12vif-had28` `OQ-02`/`OQ-03` and `34qek-kuy17` `OQ-03`.
+- Local `kiro-cli 2.21.0` refusal evidence observed on 2026-12-06 during child `34qek-kuy17` execution:
+  - `kiro-cli --version` returned `kiro-cli 2.21.0` (major version `2 < 3`).
+  - `kiro-cli chat --help` advertised `--v3`, `--no-interactive`, `--output-format` (`stream-json`), `--resume-id`, `--agent`, `--model`, `--effort`, `--trust-tools`, `--require-mcp-startup`, and `--mode`, and omitted `--dir`, `--workdir`, and `--sandbox`.
+  - `aw host capabilities kiro` reported `host kiro  platform=linux  sandbox_mechanism=landlock  version=2.21.0  qualification=unsupported`, `NO supports_kiro_v3_contract` (`why: observed kiro-cli 2.21.0 is below V3 (status=unsupported); Kiro CLI 2.x is refused until a V3 CLI passes qualification probes`), and `REFUSED  execute  [RUN-HOST-CAPABILITY]  missing: supports_kiro_v3_contract` (`1 host(s) reported; 1 (host, action) pair(s) refused`).
+  - `aw host capabilities kiro --agent` returned exit `0` with `evidence: ["kiro", "kiro:qualification:unsupported (2.21.0)"]` and `diagnostics: [{"location": "kiro:execute", "rule": "RUN-HOST-CAPABILITY"}]`, while `aw host capabilities --agent` reported `findings: 0` across `DEFAULT_HOSTS` (`opencode`, `antigravity`, `scripted`).
+  - Offline qualification tests (`tests/fake_kiro_cli.py`, `tests/test_kiro_capability_probes.py`) verified positive V3 qualification, TTL expiry, `HOME`/`KIRO_HOME` isolation, `RedactionPolicy` secret redaction, JSON Lines terminal failure classification, executed-only negative probes, optional `--sandbox` fail-closed behavior, and V2 `2.21.0` / incomplete-contract refusal without making any paid or live host call.
