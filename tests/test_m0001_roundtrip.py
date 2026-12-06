@@ -1271,3 +1271,35 @@ def test_roundtrip_resolves_graduated_to_plan_id6_to_plan_set(
     assert applied["status"] == "applied"
     bl_fields = _read_jsonl(rec / "meta" / "mux2cz.jsonl")[0]["fields"]
     assert bl_fields["graduated_to"] == ["pytestpath"]
+
+
+def test_roundtrip_records_research_kind_from_filename_when_yaml_omits_kind(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Legacy status-less research-prompt without YAML kind records research_kind='research-prompt' from filename."""
+    repo = _init_git_repo(tmp_path, monkeypatch, name="research_kind_from_name")
+    rec = repo / ".aw" / "records"
+    (rec / "research").mkdir(parents=True)
+    (
+        rec / "research" / "20260713-1254-01-opencode-runtime-research-prompt.md"
+    ).write_text(
+        "# Deep-research prompt: OpenCode runtime\n\nPrompt body.\n",
+        encoding="utf-8",
+    )
+    _commit_all(repo, "seed bare research prompt")
+
+    describer = m0001_describe.Describer(fallback="title")
+    applied = m0001_metadata_v2.run(
+        repo,
+        apply=True,
+        force=True,
+        commit=False,
+        describer=describer,
+        no_leak_gate=True,
+    )
+    assert applied["status"] == "applied"
+    logs = list((rec / "meta").glob("*.jsonl"))
+    assert len(logs) == 1
+    fields = _read_jsonl(logs[0])[0]["fields"]
+    assert fields["research_kind"] == "research-prompt"
+    assert "status" not in fields

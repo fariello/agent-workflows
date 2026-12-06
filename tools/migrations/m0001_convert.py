@@ -1567,6 +1567,18 @@ def build_record_log(
         if target_field in reg and val != "" and val is not None:
             fields[target_field] = val
 
+    # Populate research_kind from the canonical filename facet when legacy YAML lacked `kind:`.
+    if is_research and "research_kind" not in fields:
+        from agent_workflows import research_contract as _research_contract
+
+        parsed_rn, _rn_err = _research_contract.parse_name(
+            record_path.name, repo_root=repo_root
+        )
+        if parsed_rn is not None and parsed_rn.kind:
+            fields["research_kind"] = parsed_rn.kind
+            if parsed_rn.model and "model" not in fields and "model" in reg:
+                fields["model"] = parsed_rn.model
+
     # Extract pre-step-3 history verbatim for op: legacy and last_history_day
     hist_source_text = pre_step3_text if pre_step3_text is not None else text
     hist_lines = hist_source_text.splitlines(keepends=True)

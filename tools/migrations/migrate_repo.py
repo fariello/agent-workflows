@@ -194,11 +194,21 @@ def _aw_commit_dirty(repo: Path, msg: str, log_lines: list[str]) -> bool:
         capture_output=True,
         check=True,
     )
-    paths = [
-        entry[3:].decode("utf-8")
-        for entry in proc.stdout.split(b"\x00")
-        if entry and len(entry) > 3
-    ]
+    tokens = proc.stdout.split(b"\x00")
+    paths: list[str] = []
+    idx = 0
+    while idx < len(tokens):
+        entry = tokens[idx]
+        idx += 1
+        if not entry or len(entry) <= 3:
+            continue
+        status_xy = entry[:2].decode("ascii", errors="replace")
+        p1 = entry[3:].decode("utf-8")
+        paths.append(p1)
+        # In porcelain -z format, staged rename/copy entries emit the original path as the next NUL token.
+        if status_xy[0] in ("R", "C") and idx < len(tokens) and tokens[idx]:
+            paths.append(tokens[idx].decode("utf-8"))
+            idx += 1
     if not paths:
         return True
     p_ci = _run(
@@ -542,6 +552,15 @@ def migrate_one_repo(
             res.stage2 = "FAIL"
             res.status = "FAIL"
             res.notes.append(f"install exit={p2.returncode}")
+            return res
+        combined_s2 = (p2.stdout or "") + "\n" + (p2.stderr or "")
+        if (
+            "never-install exclude list" in combined_s2
+            or "excluded; skipped" in combined_s2
+        ):
+            res.stage2 = "EXCL"
+            res.status = "FAIL"
+            res.notes.append("repo on aw never-install exclude list")
             return res
         _cleanup_legacy_record_scaffolding(work_repo, work_comp, log_lines)
         _commit_if_dirty(work_repo, "chore(aw): refresh framework install", log_lines)
