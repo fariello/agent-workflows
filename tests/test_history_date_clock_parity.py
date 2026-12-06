@@ -74,7 +74,7 @@ def derive_history_writing_surface() -> tuple[list[str], dict[str, str]]:
             continue
 
         name = cmd.command
-        if name == "config set":
+        if name in ("config set", "research roster set"):
             skipped[name] = "not an artifact verb; writes no history record"
         elif name == "ipd dependencies set":
             skipped[name] = (

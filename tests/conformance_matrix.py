@@ -567,6 +567,21 @@ MUTATION_EXEMPTION_REGISTRY: Dict[str, Exemption] = {
         citation="positional argument required",
         reason="Requires id positional argument.",
     ),
+    "research roster rm": Exemption(
+        reason_kind="arg_fixture_needed",
+        citation="positional argument required",
+        reason="Requires name positional argument.",
+    ),
+    "research roster set": Exemption(
+        reason_kind="arg_fixture_needed",
+        citation="positional argument and --with required",
+        reason="Requires name positional argument and --with.",
+    ),
+    "research run": Exemption(
+        reason_kind="arg_fixture_needed",
+        citation="brief and --with/--roster required",
+        reason="Requires brief source and researcher specs.",
+    ),
     "research set-assign": Exemption(
         reason_kind="arg_fixture_needed",
         citation="positional argument required",

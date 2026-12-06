@@ -5052,6 +5052,204 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Write the updated configuration file (default is preview only).",
     )
 
+    p_research_run = research_sub.add_parser(
+        "run",
+        parents=[common],
+        help="Run multi-model research fan-out across runners and synthesize into .aw/records/research/.",
+        description=(
+            "Run N independent researchers in parallel isolated worktrees (across oc, agy, and kiro "
+            "using saved profiles or host:model[@effort] specs), publish each candidate report as a "
+            "conforming .aw/records/research/ sibling, and run a chosen synthesizer model to produce "
+            "a reconciliation-report citing every candidate by id6."
+        ),
+    )
+    p_research_run.add_argument(
+        "target",
+        nargs="?",
+        default=None,
+        help="Research prompt id6/path, staged prompt id6/path, brief file path, or '-' for stdin.",
+    )
+    p_research_run.add_argument(
+        "-f",
+        "--file",
+        dest="file",
+        default=None,
+        help="Read the research brief from a file path.",
+    )
+    p_research_run.add_argument(
+        "--text",
+        dest="text",
+        default=None,
+        help="Inline research brief text.",
+    )
+    p_research_run.add_argument(
+        "--with",
+        dest="participants",
+        action="append",
+        default=None,
+        metavar="SPEC",
+        help="Researcher participant spec: [label=](profile|host:model[@effort]|host). "
+        "Repeatable and comma-separated (e.g. --with opus,gem,agy:gemini-3-pro@high).",
+    )
+    p_research_run.add_argument(
+        "--synthesizer",
+        dest="synthesizer",
+        default=None,
+        metavar="SPEC",
+        help="Synthesizer model spec: [label=](profile|host:model[@effort]|host).",
+    )
+    p_research_run.add_argument(
+        "--roster",
+        dest="roster",
+        default=None,
+        help="Named research roster saved via 'aw research roster set'.",
+    )
+    p_research_run.add_argument(
+        "--concurrency",
+        type=int,
+        default=None,
+        help="Max parallel researchers (1..8, default 3).",
+    )
+    p_research_run.add_argument(
+        "--set",
+        dest="set_id",
+        default=None,
+        help="Explicit research Set id (default: reuse existing prompt's Set or derive mnemonic Set).",
+    )
+    p_research_run.add_argument(
+        "--slug",
+        default=None,
+        help="Base slug for generated research filenames.",
+    )
+    p_research_run.add_argument(
+        "--topic",
+        action="append",
+        default=None,
+        help="Topic tag(s) for generated research records (repeatable or comma-separated).",
+    )
+    p_research_run.add_argument(
+        "--summary",
+        default=None,
+        help="One-line summary for generated research records.",
+    )
+    p_research_run.add_argument(
+        "--require-web",
+        dest="require_web",
+        action="store_true",
+        help="Fail closed before dispatching if any researcher's runner posture blocks network/web access.",
+    )
+    p_research_run.add_argument(
+        "--no-web",
+        dest="no_web",
+        action="store_true",
+        help="Disable web search instructions (repository-only research).",
+    )
+    p_research_run.add_argument(
+        "--no-synthesize",
+        dest="no_synthesize",
+        action="store_true",
+        help="Run researchers and publish candidate reports only; skip the synthesis step.",
+    )
+    p_research_run.add_argument(
+        "--allow-partial",
+        dest="allow_partial",
+        action="store_true",
+        help="Proceed to synthesis if at least one researcher succeeds even when another fails.",
+    )
+    p_research_run.add_argument(
+        "--sandbox",
+        action="store_true",
+        help="Pass --sandbox when dispatching Kiro participants.",
+    )
+    p_research_run.add_argument(
+        "--add-dir",
+        dest="add_dir",
+        action="append",
+        default=None,
+        metavar="DIR",
+        help="Authorize an additional external directory for runner turns (repeatable).",
+    )
+    p_research_run.add_argument(
+        "--timeout",
+        default=None,
+        help="Per-turn timeout duration (e.g. 60m, 300s).",
+    )
+    p_research_run.add_argument(
+        "--stall-timeout",
+        dest="stall_timeout",
+        type=float,
+        default=None,
+        help="Seconds without stream output before stalling.",
+    )
+    p_research_run.add_argument(
+        "--commit",
+        action="store_true",
+        help="Commit all published research records and metadata logs via 'aw commit --no-plan'.",
+    )
+    p_research_run.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Preview resolved roster, web-access posture, and target Set without launching turns.",
+    )
+    p_research_run.add_argument(
+        "--dir",
+        "--repo",
+        dest="dir",
+        default=None,
+        help="Repo root (default: current directory).",
+    )
+
+    p_research_roster = research_sub.add_parser(
+        "roster",
+        parents=[common],
+        help="Manage saved multi-model research rosters (list | set | rm).",
+        description=(
+            "Save and inspect named multi-model research rosters (researcher specs + synthesizer) "
+            "stored in your user config directory for reuse with 'aw research run --roster <name>'."
+        ),
+    )
+    p_research_roster_sub = p_research_roster.add_subparsers(
+        dest="research_roster_command"
+    )
+    p_research_roster_sub.add_parser(
+        "list",
+        parents=[common],
+        help="List saved multi-model research rosters.",
+    )
+    p_research_roster_set = p_research_roster_sub.add_parser(
+        "set",
+        parents=[common],
+        help="Create or update a named research roster.",
+    )
+    p_research_roster_set.add_argument("name", help="Roster name (e.g. deep, fast).")
+    p_research_roster_set.add_argument(
+        "--with",
+        dest="participants",
+        action="append",
+        required=True,
+        metavar="SPEC",
+        help="Researcher participant spec(s), repeatable or comma-separated.",
+    )
+    p_research_roster_set.add_argument(
+        "--synthesizer",
+        dest="synthesizer",
+        default=None,
+        metavar="SPEC",
+        help="Default synthesizer model spec for this roster.",
+    )
+    p_research_roster_set.add_argument(
+        "--concurrency",
+        type=int,
+        default=None,
+        help="Default max parallel researchers (1..8).",
+    )
+    p_research_roster_rm = p_research_roster_sub.add_parser(
+        "rm",
+        parents=[common],
+        help="Delete a saved research roster.",
+    )
+    p_research_roster_rm.add_argument("name", help="Roster name to delete.")
+
     # revgate Order 04 (68sif-zek41 E-04) / metastore 76wad-sax64 / cliverbs Order 02 (`15vom-fum68`):
     # Read-only decision auditing moved to `aw show review-decisions`; top-level `aw reviews` stays
     # solely for `aw reviews record` until backlog `28jiz-mif11`.
@@ -27731,6 +27929,22 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
             from agent_workflows import model_vocab as mv
 
             return mv.run_add_model(args)
+        if research_cmd == "run":
+            from agent_workflows import research_run as rr_run
+
+            return rr_run.run_research_command(args, term=term)
+        if research_cmd == "roster":
+            from agent_workflows import research_run as rr_run
+
+            if not getattr(args, "research_roster_command", None):
+                return _show_family_help(
+                    parser,
+                    "research roster",
+                    "aw research roster list | aw research roster set deep --with opus,gem --synthesizer opus",
+                    term,
+                    context,
+                )
+            return rr_run.run_roster_command(args, term=term)
         return _show_family_help(parser, "research", "aw research find", term, context)
     if args.command == "reviews":
         reviews_cmd = getattr(args, "reviews_command", None)
