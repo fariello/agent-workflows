@@ -38,9 +38,8 @@ from tests.conformance_matrix import (
     build_installed_project_template,
     clone_isolated_project,
     get_seeded_project_dir,
-    run_cli,
-    run_cli_inproc,
 )
+from tests.support import run_cli_inproc
 from tests.test_agent_surface_conformance import (
     MUTATION_UNIVERSE,
     UNIVERSE,
@@ -355,7 +354,7 @@ def test_known_broken_citations_resolve() -> None:
     """Every citation in KNOWN_BROKEN must resolve to a valid backlog item via aw find backlog."""
     seen_citations = set(KNOWN_BROKEN.values())
     for cit in sorted(seen_citations):
-        res = run_cli(["find", "backlog", cit])
+        res = run_cli_inproc(["find", "backlog", cit])
         assert res.returncode == 0 and cit in res.stdout, (
             f"KNOWN_BROKEN citation {cit!r} failed to resolve via aw find backlog:\n"
             f"Exit: {res.returncode}\nStdout: {res.stdout}"
@@ -390,22 +389,22 @@ def test_ipd_coverage_fields_branch_behavior(tmp_path: Path) -> None:
     from tests.test_partition_set_cohesion import make_fixture_plan
 
     # Exit-2 cannot-run path: no targets
-    res = run_cli(["ipd", "coverage", "--agent", "--fields", "cmd"])
+    res = run_cli_inproc(["ipd", "coverage", "--agent", "--fields", "cmd"])
     assert res.returncode == 2
     rec = json.loads(res.stdout.strip())
     assert "detail" not in rec and "summary" not in rec
 
-    res = run_cli(["ipd", "coverage", "--agent", "--fields", "cmd,summary"])
+    res = run_cli_inproc(["ipd", "coverage", "--agent", "--fields", "cmd,summary"])
     assert res.returncode == 2
     rec = json.loads(res.stdout.strip())
     assert "summary" in rec and "detail" not in rec
 
-    res = run_cli(["ipd", "coverage", "--agent"])
+    res = run_cli_inproc(["ipd", "coverage", "--agent"])
     assert res.returncode == 2
     rec = json.loads(res.stdout.strip())
     assert "summary" in rec and "detail" in rec
 
-    res = run_cli(["ipd", "coverage", "--json", "--fields", "cmd"])
+    res = run_cli_inproc(["ipd", "coverage", "--json", "--fields", "cmd"])
     assert res.returncode == 2
     rec = json.loads(res.stdout.strip())
     assert "summary" in rec and "detail" in rec
@@ -494,7 +493,7 @@ def test_partition_fields_branch_behavior(tmp_path: Path) -> None:
             scope_paths=f"src/mod_{idx}.py",
         )
 
-    res = run_cli(
+    res = run_cli_inproc(
         [
             "partition",
             "-t",
@@ -517,7 +516,7 @@ def test_partition_fields_branch_behavior(tmp_path: Path) -> None:
     for k in ("shards", "commands", "split_components", "cycles"):
         assert k not in rec
 
-    res = run_cli(
+    res = run_cli_inproc(
         ["partition", "-t", "plans", "-s", "approved", "--agent", "--dir", str(ok_repo)]
     )
     assert res.returncode == 0
@@ -529,7 +528,7 @@ def test_partition_fields_branch_behavior(tmp_path: Path) -> None:
     for k in ("shards", "commands", "split_components", "cycles"):
         assert k in rec
 
-    res = run_cli(
+    res = run_cli_inproc(
         [
             "partition",
             "-t",
@@ -549,7 +548,7 @@ def test_partition_fields_branch_behavior(tmp_path: Path) -> None:
 
     # Exit-2 blocked_sets branch
     repo = cohesion_repo.__wrapped__(tmp_path / "part_repo")
-    res = run_cli(
+    res = run_cli_inproc(
         [
             "partition",
             "-t",
@@ -573,7 +572,7 @@ def test_partition_fields_branch_behavior(tmp_path: Path) -> None:
     ][0]
     assert "blocked_sets" not in rec
 
-    res = run_cli(
+    res = run_cli_inproc(
         [
             "partition",
             "-t",
@@ -595,7 +594,7 @@ def test_partition_fields_branch_behavior(tmp_path: Path) -> None:
     ][0]
     assert "blocked_sets" in rec
 
-    res = run_cli(
+    res = run_cli_inproc(
         [
             "partition",
             "-t",
@@ -689,18 +688,18 @@ def test_oc_models_fields_branch_behavior(
 def test_storage_reattach_fields_branch_behavior(tmp_path: Path) -> None:
     """(d) storage reattach: exit-1 _StorageReattachResult and exit-0 CommandResult honor --fields."""
     # Exit-1 branch: missing --companion-dir
-    res = run_cli(["storage", "reattach", "--agent", "--fields", "cmd"])
+    res = run_cli_inproc(["storage", "reattach", "--agent", "--fields", "cmd"])
     assert res.returncode == 1
     rec = json.loads(res.stdout.strip())
     assert "findings" not in rec
 
-    res = run_cli(["storage", "reattach", "--agent"])
+    res = run_cli_inproc(["storage", "reattach", "--agent"])
     assert res.returncode == 1
     rec = json.loads(res.stdout.strip())
     assert "findings" in rec
 
     # Exit-0 branch: --dry-run with --companion-dir
-    res = run_cli(
+    res = run_cli_inproc(
         [
             "storage",
             "reattach",
@@ -716,7 +715,7 @@ def test_storage_reattach_fields_branch_behavior(tmp_path: Path) -> None:
     rec = json.loads(res.stdout.strip())
     assert "findings" not in rec and "evidence" not in rec
 
-    res = run_cli(
+    res = run_cli_inproc(
         [
             "storage",
             "reattach",
@@ -924,7 +923,7 @@ def test_config_json_refusals_branch_behavior() -> None:
     posix_home = "/ho" + "me/"
     mac_home = "/Use" + "rs/"
     for cmd in refusal_cmds:
-        res = run_cli(cmd)
+        res = run_cli_inproc(cmd)
         assert res.returncode == 2, f"{cmd} returncode {res.returncode}"
         assert res.stderr == "", f"{cmd} stderr non-empty: {res.stderr}"
         try:
@@ -950,12 +949,12 @@ def test_upgrade_test_json_harness_error_and_redaction(tmp_path: Path) -> None:
     valid_sb.mkdir()
     (valid_sb / ".aw-upgrade-test.json").write_text("{}")
 
-    res_env = run_cli(["upgrade-test", "env", str(valid_sb), "--json"])
+    res_env = run_cli_inproc(["upgrade-test", "env", str(valid_sb), "--json"])
     assert res_env.returncode == 0
     rec_env = json.loads(res_env.stdout)
     assert rec_env.get("sandbox") == str(valid_sb)
 
-    res_probe = run_cli(["upgrade-test", "probe", str(valid_sb), "--json"])
+    res_probe = run_cli_inproc(["upgrade-test", "probe", str(valid_sb), "--json"])
     assert res_probe.returncode == 0
     rec_probe = json.loads(res_probe.stdout)
     assert isinstance(rec_probe, dict)
@@ -966,7 +965,7 @@ def test_upgrade_test_json_harness_error_and_redaction(tmp_path: Path) -> None:
 
     for sub in ("env", "probe"):
         # via run_cli (cli._dispatch)
-        res = run_cli(["upgrade-test", sub, planted_path, "--json"])
+        res = run_cli_inproc(["upgrade-test", sub, planted_path, "--json"])
         assert res.returncode == 2
         assert res.stderr == ""
         rec = json.loads(res.stdout)
@@ -1002,7 +1001,7 @@ def test_upgrade_test_env_json_payload_secrecy(tmp_path: Path) -> None:
     (sb / ".aw-upgrade-test.json").write_text("{}")
     sentinel_marker = "planted_sentinel_marker_probe"
 
-    res = run_cli(
+    res = run_cli_inproc(
         ["upgrade-test", "env", str(sb), "--json"],
         env_overrides={"AW_SENTINEL_PROBE": sentinel_marker},
     )
@@ -1022,7 +1021,7 @@ def test_upgrade_test_clean_json_branches(tmp_path: Path) -> None:
     # Branch 1: empty targets ([] on stdout, exit 0)
     empty_root = tmp_path / "empty_root"
     empty_root.mkdir()
-    res_empty = run_cli(
+    res_empty = run_cli_inproc(
         ["upgrade-test", "clean", "--all", "--root", str(empty_root), "--json"]
     )
     assert res_empty.returncode == 0
@@ -1035,7 +1034,7 @@ def test_upgrade_test_clean_json_branches(tmp_path: Path) -> None:
     sb.mkdir()
     (sb / ".aw-upgrade-test.json").write_text("{}")
 
-    res_prev = run_cli(
+    res_prev = run_cli_inproc(
         ["upgrade-test", "clean", "--all", "--root", str(sb_root), "--json"]
     )
     assert res_prev.returncode == 0
@@ -1044,7 +1043,7 @@ def test_upgrade_test_clean_json_branches(tmp_path: Path) -> None:
     assert sb.exists()
 
     # Branch 3: confirmed removal with -y (list of result records, removed from disk)
-    res_clean = run_cli(
+    res_clean = run_cli_inproc(
         ["upgrade-test", "clean", "--all", "--root", str(sb_root), "-y", "--json"]
     )
     assert res_clean.returncode == 0

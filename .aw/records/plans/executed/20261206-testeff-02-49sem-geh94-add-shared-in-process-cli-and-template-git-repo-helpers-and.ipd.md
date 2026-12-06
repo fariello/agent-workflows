@@ -1,6 +1,6 @@
 ---
 id: 49sem-geh94
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/49sem-geh94.jsonl; use `aw show 49sem-geh94`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add shared in-process CLI and template git repo helpers and migrate hottest suites
@@ -17,32 +17,32 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Shared fast test helpers in `tests/support.py`
 
-- [ ] E-01 Move the canonical `RunResult` and `run_cli_inproc` implementation from `tests/conformance_matrix.py` into `tests/support.py` (re-exporting both from `tests/conformance_matrix.py` so existing callers remain unchanged). Support both single-sequence calls (`run_cli_inproc(["cmd", ...])`) and positional varargs calls (`run_cli_inproc("cmd", ...)`, matching `tests/support.py::run_cli`), optional `cwd`, `env` / `env_overrides`, `input` (for `sys.stdin`), `force_color`, `no_color`, `ascii_only`, `columns`, and `encoding`, with `os.getcwd()`, `os.environ`, `sys.argv`, and `sys.stdin` restored in a `finally` block.
+- [x] E-01 Move the canonical `RunResult` and `run_cli_inproc` implementation from `tests/conformance_matrix.py` into `tests/support.py` (re-exporting both from `tests/conformance_matrix.py` so existing callers remain unchanged). Support both single-sequence calls (`run_cli_inproc(["cmd", ...])`) and positional varargs calls (`run_cli_inproc("cmd", ...)`, matching `tests/support.py::run_cli`), optional `cwd`, `env` / `env_overrides`, `input` (for `sys.stdin`), `force_color`, `no_color`, `ascii_only`, `columns`, and `encoding`, with `os.getcwd()`, `os.environ`, `sys.argv`, and `sys.stdin` restored in a `finally` block.
   - Depends on: none
   - Expected outcome: `tests/support.py::run_cli_inproc` and `tests/support.py::RunResult` are exported, `tests/conformance_matrix.py::run_cli_inproc` delegates to or re-exports them with zero regression, and `tests/test_conformance_inproc.py` passes subprocess-parity and exception-restore checks.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Add a worker-cached `clone_template_git_repo(dest: Path, *, with_commit: bool = True, branch: str = "main") -> Path` helper in `tests/support.py` that extends `tests/support.py::_get_init_repo_template`'s safe initialization pattern (`clean_git_env()`, `git init -q -b <branch>`, `git config --local`, `rev-parse --absolute-git-dir` verification, optional `git commit -q --allow-empty -m "init"` when `with_commit=True`, process-private temp dir cleaned up via `atexit`, cached per `(branch, with_commit)`) and clones into `dest` via `shutil.copytree(..., symlinks=True, dirs_exist_ok=True)` with zero per-test git subprocesses.
+- [x] E-02 Add a worker-cached `clone_template_git_repo(dest: Path, *, with_commit: bool = True, branch: str = "main") -> Path` helper in `tests/support.py` that extends `tests/support.py::_get_init_repo_template`'s safe initialization pattern (`clean_git_env()`, `git init -q -b <branch>`, `git config --local`, `rev-parse --absolute-git-dir` verification, optional `git commit -q --allow-empty -m "init"` when `with_commit=True`, process-private temp dir cleaned up via `atexit`, cached per `(branch, with_commit)`) and clones into `dest` via `shutil.copytree(..., symlinks=True, dirs_exist_ok=True)` with zero per-test git subprocesses.
   - Depends on: none
   - Expected outcome: Any test calling `tests/support.py::clone_template_git_repo(dest, with_commit=..., branch=...)` receives an isolated, valid git repository on the requested branch with clean `git status` (and an initial commit when `with_commit=True`) in milliseconds without mutating the host repository's `.git/config`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Migrate hottest subprocess CLI and git-init test suites
 
-- [ ] E-03 Migrate non-process-boundary `run_cli` subprocess calls onto `tests/support.py::run_cli_inproc` across `tests/test_run_init.py` (40 calls, also replacing `_create_scratch_repo`'s raw `git init` with `tests/support.py::clone_template_git_repo(..., with_commit=False)`), `tests/test_shared_flag_honored.py` (24 `conformance_matrix.run_cli` calls; keep direct `subprocess.run` boundary checks intact), and `tests/test_status_set.py` (24 `support.run_cli` calls). In `tests/test_index_check_agent_records.py` (whose 23 `run_cli` calls already alias `conformance_matrix.run_cli_inproc`), switch the import to `tests/support.py::run_cli_inproc` and replace its 5 raw `subprocess.run(["git", "init"], ...)` calls with `tests/support.py::clone_template_git_repo(..., with_commit=False)`.
+- [x] E-03 Migrate non-process-boundary `run_cli` subprocess calls onto `tests/support.py::run_cli_inproc` across `tests/test_run_init.py` (40 calls, also replacing `_create_scratch_repo`'s raw `git init` with `tests/support.py::clone_template_git_repo(..., with_commit=False)`), `tests/test_shared_flag_honored.py` (24 `conformance_matrix.run_cli` calls; keep direct `subprocess.run` boundary checks intact), and `tests/test_status_set.py` (24 `support.run_cli` calls). In `tests/test_index_check_agent_records.py` (whose 23 `run_cli` calls already alias `conformance_matrix.run_cli_inproc`), switch the import to `tests/support.py::run_cli_inproc` and replace its 5 raw `subprocess.run(["git", "init"], ...)` calls with `tests/support.py::clone_template_git_repo(..., with_commit=False)`.
   - Depends on: E-01, E-02
   - Expected outcome: All four test files pass with identical assertions, `tests/test_run_init.py` and `tests/test_shared_flag_honored.py` cut at least 50% of their combined wall time, and the combined 4-file suite shows a measurable net wall-time reduction.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Migrate base-repository initialization in `tests/test_merge_conflict_sendback.py` (all 3 raw `git init` + `git config` sites: `UnitConflictSendbackTests._repo` preserving its `branch="main"` / `branch="master"` parameter, `DriverConflictSendbackTests._setup_driver_fixture`, and the standalone test init) and in `tests/test_oc_runipd.py` (the 2 remaining raw `git init` sites plus base committed-repo setups where `copy_template_repo` + empty/base initial commit can use `clone_template_git_repo(dest, with_commit=True)` without altering custom initial fixture files or `_DRIVER_CMD` subprocess tests). Add a compact `CloneTemplateGitRepoTests` unit test class in `tests/test_merge_conflict_sendback.py` (or `tests/test_repo_template.py` justified with `--scope-reason`) verifying `clone_template_git_repo` isolation, `with_commit=True`/`False`, `branch="main"`/`"master"`, clean `git status`, and untouched host `.git/config`.
+- [x] E-04 Migrate base-repository initialization in `tests/test_merge_conflict_sendback.py` (all 3 raw `git init` + `git config` sites: `UnitConflictSendbackTests._repo` preserving its `branch="main"` / `branch="master"` parameter, `DriverConflictSendbackTests._setup_driver_fixture`, and the standalone test init) and in `tests/test_oc_runipd.py` (the 2 remaining raw `git init` sites plus base committed-repo setups where `copy_template_repo` + empty/base initial commit can use `clone_template_git_repo(dest, with_commit=True)` without altering custom initial fixture files or `_DRIVER_CMD` subprocess tests). Add a compact `CloneTemplateGitRepoTests` unit test class in `tests/test_merge_conflict_sendback.py` (or `tests/test_repo_template.py` justified with `--scope-reason`) verifying `clone_template_git_repo` isolation, `with_commit=True`/`False`, `branch="main"`/`"master"`, clean `git status`, and untouched host `.git/config`.
   - Depends on: E-02
   - Expected outcome: Both files pass with identical behavioral assertions, zero host `.git/config` leakage, and measurably lower wall-clock time.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Run `tools/mutation_probe.py` (using `python3 tools/mutation_probe.py <path.py>::<qualname> --op <op> --format json -- <pytest_args>`) on at least two representative production functions exercised by the migrated suites: one CLI/ledger/status handler covered by E-03 (for example in `agent_workflows/run_ledger_store.py` or `agent_workflows/status_set.py`) and one runner/merge helper covered by E-04 (for example `agent_workflows/runner_shared.py::prepare_lane_for_conflict_resolution`).
+- [x] E-05 Run `tools/mutation_probe.py` (using `python3 tools/mutation_probe.py <path.py>::<qualname> --op <op> --format json -- <pytest_args>`) on at least two representative production functions exercised by the migrated suites: one CLI/ledger/status handler covered by E-03 (for example in `agent_workflows/run_ledger_store.py` or `agent_workflows/status_set.py`) and one runner/merge helper covered by E-04 (for example `agent_workflows/runner_shared.py::prepare_lane_for_conflict_resolution`).
   - Depends on: E-03, E-04
   - Expected outcome: Both mutation probes report `verdict: "killed"`, proving zero regression in defect detection after migrating to in-process CLI and template git helpers.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -115,30 +115,30 @@ N/A: internal test-support helpers and test migrations only; no production CLI f
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste `python3 -m pytest tests/test_conformance_inproc.py` output showing 0 failures, plus a quick confirmation (for example `python3 -c "from tests import support, conformance_matrix; assert support.run_cli_inproc is conformance_matrix.run_cli_inproc"`) that `tests/support.py` exports `run_cli_inproc` and `tests/conformance_matrix.py` shares it.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `python3 -m pytest tests/test_conformance_inproc.py` -> `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). 6 passed in 2.27s`. Identity check `python3 -c "from tests import support, conformance_matrix; assert support.run_cli_inproc is conformance_matrix.run_cli_inproc; assert support.RunResult is conformance_matrix.RunResult; print('OK: shared identity verified')"` -> `OK: shared identity verified`. Contract check across single-sequence, varargs, `input`, `no_color`, `env_overrides`, and state restore -> `ALL E-01 CONTRACT CHECKS PASSED`.
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Paste `python3 -m pytest -m "" tests/test_merge_conflict_sendback.py -k CloneTemplateGitRepoTests` (or the test file path if placed in `tests/test_repo_template.py` with `--scope-reason`) plus `python3 -m pytest tests/test_repo_template.py` output showing all tests pass, verifying `clone_template_git_repo` produces isolated repos for `with_commit=True`/`False` and `branch="main"`/`"master"` with clean `git status` and untouched host `.git/config`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `python3 -m pytest -m "" tests/test_merge_conflict_sendback.py -k CloneTemplateGitRepoTests` -> `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). 2 passed in 2.14s` (covering clone isolation, `with_commit=True`/`False`, `branch="main"`/`"master"`, clean `git status`, pre-existing file preservation, and unchanged host `.git/config`). `python3 -m pytest tests/test_repo_template.py` -> `0 unlisted slow tests. 4 passed in 1.81s`. Combined `python3 -m pytest tests/test_conformance_inproc.py tests/test_repo_template.py` -> `10 passed in 4.17s`.
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Paste before and after `python3 -m pytest -m "" tests/test_run_init.py tests/test_shared_flag_honored.py tests/test_status_set.py tests/test_index_check_agent_records.py` wall-clock timings (and per-file timings for `test_run_init.py` and `test_shared_flag_honored.py`) showing 0 failures, >=50% wall-time reduction across the subprocess-dominated `test_run_init.py` + `test_shared_flag_honored.py` pair, and net wall-time reduction across all four files.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: BEFORE combined 4 files (`python3 -m pytest -m "" tests/test_run_init.py tests/test_shared_flag_honored.py tests/test_status_set.py tests/test_index_check_agent_records.py`): `478 passed in 26.52s` (with 1 unlisted slow test warning: `3.07s tests/test_status_set.py::TestScopePathCitationRewriteSetter::test_g_setter_spellings_rewrite_citing_pending_plan_and_skip_receipt_plan`); AFTER combined 4 files: `0 unlisted slow tests. 478 passed in 13.55s` (48.9% net reduction). Per-file BEFORE `tests/test_run_init.py`: `14 passed in 9.50s` -> AFTER: `14 passed in 2.18s` (77.1% reduction). Per-file BEFORE `tests/test_shared_flag_honored.py`: `334 passed in 16.84s` -> AFTER: `334 passed in 9.49s` (43.6% reduction). Combined `test_run_init.py` + `test_shared_flag_honored.py` pair: `26.34s` -> `11.67s` (55.7% wall-time reduction, exceeding the >=50% threshold).
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: Paste before and after `python3 -m pytest -m "" tests/test_oc_runipd.py tests/test_merge_conflict_sendback.py` wall-clock timings showing 0 failures and measurable wall-time reduction (including the `branch="master"` test passing).
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: BEFORE combined (`python3 -m pytest -m "" tests/test_oc_runipd.py tests/test_merge_conflict_sendback.py`): `0 unlisted slow tests. 190 passed in 25.20s`; AFTER combined: `0 unlisted slow tests. 192 passed in 23.41s` (0 failures, 1.79s / 7.1% wall-time reduction including the 2 new `CloneTemplateGitRepoTests`). Explicit `branch="master"` check (`python3 -m pytest -m "" tests/test_merge_conflict_sendback.py -k test_case_4_non_main_branch_name_succeeds_without_error`): `1 passed in 5.05s`.
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: Paste actual `python3 tools/mutation_probe.py <path.py>::<qualname> --op <op> --format json -- <pytest_args>` outputs for both representative targets (one from E-03, one from E-04) showing `"verdict": "killed"`, plus bare `python3 -m pytest` passing with 0 failures and `python3 -m mypy agent_workflows` reporting 0 issues.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Probe 1 (`python3 tools/mutation_probe.py agent_workflows/run_ledger_store.py::compute_record_hash --op return-none --format json -- -m "" tests/test_run_init.py`): `{"baseline_failing": 0, "checkout_status_changed": [], "extra_tests_overwrote": [], "flaky": [], "head": "859e8ba98a8fe3b8945f81ac949ff61694a23535", "mutant_failing": 13, "newly_failing_total": 13, "operator": "return-none", "reason": null, "selection": ["-m", "", "tests/test_run_init.py"], "target": "agent_workflows/run_ledger_store.py::compute_record_hash", "verdict": "killed", "wall_s": 11.53}`. Probe 2 (`python3 tools/mutation_probe.py agent_workflows/runner_shared.py::prepare_lane_for_conflict_resolution --op return-none --format json -- -m "" tests/test_merge_conflict_sendback.py`): `{"baseline_failing": 0, "checkout_status_changed": ["?? .mypy_cache/"], "extra_tests_overwrote": [], "flaky": [], "head": "859e8ba98a8fe3b8945f81ac949ff61694a23535", "mutant_failing": 9, "newly_failing_total": 9, "operator": "return-none", "reason": null, "selection": ["-m", "", "tests/test_merge_conflict_sendback.py"], "target": "agent_workflows/runner_shared.py::prepare_lane_for_conflict_resolution", "verdict": "killed", "wall_s": 190.11}`. Core-tier suite (`aw suite`, running bare `python3 -m pytest` with 6 bounded xdist workers): `3972 passed, 1 skipped, 11 warnings in 96.15s (0:01:36)`. Type check (`python3 -m mypy agent_workflows`): `Success: no issues found in 230 source files`.
+  - Result: pass
 
 ## Approval and execution gate
 

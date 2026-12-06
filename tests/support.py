@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import re
@@ -10,7 +12,9 @@ import subprocess
 import sys
 import unittest.mock
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 # Repo root = the directory containing install-workflows.py (two up from this file's dir).
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -392,6 +396,95 @@ def init_repo(path: Path) -> Path:
     return path
 
 
+_TEMPLATE_GIT_REPOS: dict[tuple[str, bool], Path] = {}
+
+
+def _get_template_git_repo(*, with_commit: bool = True, branch: str = "main") -> Path:
+    """Lazily initialize one clean git repo template per ``(branch, with_commit)`` per process.
+
+    Extends :func:`_get_init_repo_template`'s safe initialization pattern: strips all local git
+    environment variables via :func:`clean_git_env`, verifies ``rev-parse --absolute-git-dir``
+    points strictly at the template directory before writing ``--local`` config, optionally
+    creates an empty initial commit, and registers ``atexit`` cleanup for the process-private
+    temporary directory.
+    """
+    key = (branch, with_commit)
+    cached = _TEMPLATE_GIT_REPOS.get(key)
+    if cached is not None and (cached / ".git").is_dir():
+        return cached
+
+    import atexit
+    import shutil
+    import tempfile
+
+    tmp_root = Path(tempfile.mkdtemp(prefix="aw-template-git-repo-"))
+    atexit.register(shutil.rmtree, str(tmp_root), ignore_errors=True)
+    tpl = tmp_root / "repo"
+    tpl.mkdir(parents=True, exist_ok=True)
+    c_env = clean_git_env()
+
+    proc = git(tpl, "init", "-q", "-b", branch, env=c_env)
+    if proc.returncode != 0:
+        raise RuntimeError(
+            f"git init failed at {tpl} (exit {proc.returncode}): {proc.stderr.strip()}"
+        )
+
+    p_gitdir = git(tpl, "rev-parse", "--absolute-git-dir", env=c_env)
+    expected_gitdir = (tpl / ".git").resolve()
+    actual_gitdir = (
+        Path(p_gitdir.stdout.strip()).resolve() if p_gitdir.returncode == 0 else None
+    )
+    if p_gitdir.returncode != 0 or actual_gitdir != expected_gitdir:
+        raise RuntimeError(
+            f"git rev-parse --absolute-git-dir at {tpl} resolved to {actual_gitdir} "
+            f"(expected {expected_gitdir})"
+        )
+
+    for cfg_key, cfg_val in (
+        ("user.email", "test@example.com"),
+        ("user.name", "Test"),
+        ("commit.gpgsign", "false"),
+    ):
+        cfg_proc = git(tpl, "config", "--local", cfg_key, cfg_val, env=c_env)
+        if cfg_proc.returncode != 0:
+            raise RuntimeError(
+                f"git config --local {cfg_key} failed at {tpl} "
+                f"(exit {cfg_proc.returncode}): {cfg_proc.stderr.strip()}"
+            )
+
+    if with_commit:
+        commit_proc = git(tpl, "commit", "-q", "--allow-empty", "-m", "init", env=c_env)
+        if commit_proc.returncode != 0:
+            raise RuntimeError(
+                f"git commit failed at {tpl} (exit {commit_proc.returncode}): "
+                f"{commit_proc.stderr.strip()}"
+            )
+
+    _TEMPLATE_GIT_REPOS[key] = tpl
+    return tpl
+
+
+def clone_template_git_repo(
+    dest: Path,
+    *,
+    with_commit: bool = True,
+    branch: str = "main",
+) -> Path:
+    """Clone a worker-cached git repository template into ``dest`` with zero per-test git spawns.
+
+    Creates ``dest`` (including missing parents) if absent, copies the cached template via
+    ``shutil.copytree(..., symlinks=True, dirs_exist_ok=True)`` so existing files in ``dest``
+    are preserved, and returns ``Path(dest)``.
+    """
+    import shutil
+
+    tpl = _get_template_git_repo(with_commit=with_commit, branch=branch)
+    dest_path = Path(dest)
+    dest_path.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(tpl, dest_path, symlinks=True, dirs_exist_ok=True)
+    return dest_path
+
+
 def run_installer(repo: Path, *extra: str) -> subprocess.CompletedProcess:
     """Run the installer against a target repo, from the repo's own source tree."""
 
@@ -488,6 +581,151 @@ def run_cli(
         env=merged_env,
         **kwargs,
     )
+
+
+@dataclass
+class RunResult:
+    argv: list[str]
+    returncode: int
+    stdout: str
+    stderr: str
+
+
+def _pinned_env(
+    *,
+    env: dict[str, str] | None = None,
+    force_color: bool = False,
+    no_color: bool = False,
+    ascii_only: bool = False,
+    columns: str = "80",
+    env_overrides: dict[str, str] | None = None,
+) -> dict[str, str]:
+    """Build a deterministic environment for CLI conformance and in-process runs.
+
+    When ``env`` is None, starts from ``os.environ`` and strips ambient color/ASCII/Zellij
+    variables before pinning ``COLUMNS``, ``TERM``, and ``PYTHONIOENCODING``. When ``env`` is
+    provided, preserves its keys and fills missing defaults. ``PYTHONPATH`` is pinned to
+    ``REPO_ROOT`` and ``env_overrides`` are applied last.
+    """
+    if env is None:
+        merged = dict(os.environ)
+        merged.pop("FORCE_COLOR", None)
+        merged.pop("NO_COLOR", None)
+        merged.pop("AW_ASCII_ONLY", None)
+        merged.pop("FORCE_ASCII", None)
+        for _zkey in ("ZELLIJ", "ZELLIJ_SESSION_NAME", "ZELLIJ_PANE_ID"):
+            merged.pop(_zkey, None)
+        merged["COLUMNS"] = columns
+        merged["TERM"] = "xterm-256color"
+        merged["PYTHONIOENCODING"] = "utf-8"
+    else:
+        merged = dict(env)
+        merged.setdefault("COLUMNS", columns)
+        merged.setdefault("TERM", "xterm-256color")
+        merged.setdefault("PYTHONIOENCODING", "utf-8")
+
+    if force_color:
+        merged["FORCE_COLOR"] = "1"
+    if no_color:
+        merged["NO_COLOR"] = "1"
+    if ascii_only:
+        merged["AW_ASCII_ONLY"] = "1"
+
+    # Always pin PYTHONPATH to REPO_ROOT (prepended to any existing value) so
+    # subprocesses launched with cwd outside this checkout import this worktree's package (F-13).
+    existing_pp = merged.get("PYTHONPATH", "")
+    root_str = str(REPO_ROOT)
+    parts = [p for p in existing_pp.split(os.pathsep) if p] if existing_pp else []
+    if not parts or parts[0] != root_str:
+        merged["PYTHONPATH"] = (
+            f"{root_str}{os.pathsep}{existing_pp}" if existing_pp else root_str
+        )
+
+    if env_overrides:
+        merged.update(env_overrides)
+    return merged
+
+
+def run_cli_inproc(
+    *args: str | Sequence[str],
+    cwd: Path | str | None = None,
+    env: dict[str, str] | None = None,
+    env_overrides: dict[str, str] | None = None,
+    input: str | None = None,
+    force_color: bool = False,
+    no_color: bool = False,
+    ascii_only: bool = False,
+    columns: str = "80",
+    encoding: str = "utf-8",
+) -> RunResult:
+    """Execute ``agent_workflows.cli.main(argv)`` in-process with a pinned env and captured I/O.
+
+    Accepts either a single sequence (``run_cli_inproc(["cmd", ...])``) or positional varargs
+    (``run_cli_inproc("cmd", ...)``, matching :func:`run_cli`). Saves and restores
+    ``os.getcwd()``, ``os.environ``, ``sys.argv``, and ``sys.stdin`` in a ``finally`` block,
+    redirects stdout/stderr to ``io.StringIO``, and maps ``SystemExit`` to an integer return code.
+    """
+    from agent_workflows import cli
+
+    cli_args: list[str] = []
+    for arg in args:
+        if isinstance(arg, Sequence) and not isinstance(arg, (str, bytes)):
+            cli_args.extend(str(a) for a in arg)
+        else:
+            cli_args.append(str(arg))
+
+    old_cwd = os.getcwd()
+    old_env = dict(os.environ)
+    old_argv = list(sys.argv)
+    old_stdin = sys.stdin
+
+    effective_cwd = str(REPO_ROOT) if cwd is None else str(cwd)
+    try:
+        pinned = _pinned_env(
+            env=env,
+            force_color=force_color,
+            no_color=no_color,
+            ascii_only=ascii_only,
+            columns=columns,
+            env_overrides=env_overrides,
+        )
+        os.environ.clear()
+        os.environ.update(pinned)
+
+        os.chdir(effective_cwd)
+        sys.argv = ["agent_workflows", *cli_args]
+        sys.stdin = io.StringIO("" if input is None else input)
+
+        out = io.StringIO()
+        err = io.StringIO()
+        code: int | Any | None = None
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                code = cli.main(list(cli_args))
+            except SystemExit as exc:
+                code = exc.code
+
+        if code is None:
+            returncode = 0
+        elif isinstance(code, int):
+            returncode = code
+        else:
+            returncode = 1
+
+        out_str = out.getvalue().replace("\r\n", "\n")
+        err_str = err.getvalue().replace("\r\n", "\n")
+        return RunResult(
+            argv=list(cli_args), returncode=returncode, stdout=out_str, stderr=err_str
+        )
+    finally:
+        sys.stdin = old_stdin
+        try:
+            os.chdir(old_cwd)
+        except Exception:
+            pass
+        os.environ.clear()
+        os.environ.update(old_env)
+        sys.argv = old_argv
 
 
 # ==================================================================================================
