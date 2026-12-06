@@ -1,6 +1,6 @@
 ---
 id: 12com-duv52
-status: approved
+status: implemented
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/12com-duv52.jsonl; use `aw show 12com-duv52`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Normalized Artifact Selectors, Unified aw show Views, and Verb-First CLI

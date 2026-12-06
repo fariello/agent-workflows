@@ -1,6 +1,6 @@
 ---
 id: 26suj-qic41
-status: approved
+status: implemented
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/26suj-qic41.jsonl; use `aw show 26suj-qic41`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Technical artifact writing standard for specs, backlog items, and plans

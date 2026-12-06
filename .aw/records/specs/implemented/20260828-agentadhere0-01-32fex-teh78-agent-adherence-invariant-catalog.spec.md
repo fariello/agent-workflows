@@ -1,6 +1,6 @@
 ---
 id: 32fex-teh78
-status: approved
+status: implemented
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/32fex-teh78.jsonl; use `aw show 32fex-teh78`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Agent process adherence: threat model, assurance classes, and invariant catalog (Phase 0)

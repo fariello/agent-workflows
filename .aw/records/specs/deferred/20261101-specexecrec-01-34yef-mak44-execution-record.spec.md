@@ -1,6 +1,6 @@
 ---
 id: 34yef-mak44
-status: reviewed
+status: deferred
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/34yef-mak44.jsonl; use `aw show 34yef-mak44`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Execution record: finalize and turn events, per-item cost and currencies
