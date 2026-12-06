@@ -24036,17 +24036,115 @@ def validate_resume_model_override(args: Any) -> str | None:
     return cleaned
 
 
+def _host_key_from_identifier(raw: Any) -> str | None:
+    """Normalize a driver id or host token to its short host key, or None."""
+    if not isinstance(raw, str):
+        return None
+    norm = raw.strip().lower()
+    if not norm:
+        return None
+    resolved = host_labels_for_driver_id(norm)
+    if resolved is not None:
+        return _host_key_for_labels(resolved)
+    if norm.endswith("_runipd"):
+        trimmed = norm[: -len("_runipd")]
+        if trimmed:
+            return trimmed
+    return norm
+
+
+def _fallback_host_labels_for_key(host_key: str) -> HostLabels:
+    """Return registered HostLabels for ``host_key`` or a neutral fallback descriptor."""
+    resolved = host_labels_for_driver_id(host_key)
+    if resolved is not None:
+        return resolved
+    key = host_key.strip().lower()
+    if key.endswith("_runipd"):
+        key = key[: -len("_runipd")] or key
+    return HostLabels(
+        id=f"{key}_runipd",
+        command=f"aw {key} run",
+        review_command=f"aw {key} review",
+        argv_tokens=(key,),
+        argv_subcommands=("run", "runipd"),
+        product=key.capitalize(),
+        report_title=f"# {key.capitalize()} IPD Driver Execution Report:",
+        shell_tool=None,
+        emits_launch_identity=False,
+        full_auto_actor=f"aw {key} run --full-auto",
+        dependency_block_recovery=(
+            f"resolve the named cause, then re-queue with "
+            f"`aw {key} runipd resume --repo <repo> --retry-incomplete <run-id>`; "
+            f"a bare `resume` does NOT re-queue a dependency-blocked item"
+        ),
+    )
+
+
+def _resolve_host_labels(
+    state: Mapping[str, Any] | None = None,
+    *,
+    host: str | None = None,
+    labels: HostLabels | None = None,
+) -> HostLabels:
+    """Resolve a HostLabels descriptor from explicit labels, host key, or run state.
+
+    Preserves third-host identities via supplied ``labels``, ``host_labels_for_driver_id``,
+    or recorded ``driver.id`` / ``host_capabilities.host`` / ``options.driver`` so a third
+    host is never silently misclassified as OpenCode or Antigravity.
+    """
+    if isinstance(labels, HostLabels):
+        return labels
+    candidates: list[str] = []
+    if isinstance(host, str) and host.strip():
+        candidates.append(host.strip())
+    if isinstance(state, Mapping):
+        driver = state.get("driver")
+        if isinstance(driver, Mapping):
+            did = driver.get("id")
+            if isinstance(did, str) and did.strip():
+                candidates.append(did.strip())
+        caps = state.get("host_capabilities")
+        if isinstance(caps, Mapping):
+            ch = caps.get("host")
+            if isinstance(ch, str) and ch.strip():
+                candidates.append(ch.strip())
+        opts = state.get("options")
+        if isinstance(opts, Mapping):
+            od = opts.get("driver")
+            if isinstance(od, str) and od.strip():
+                candidates.append(od.strip())
+    for cand in candidates:
+        found = host_labels_for_driver_id(cand)
+        if found is not None:
+            return found
+    for cand in candidates:
+        key = _host_key_from_identifier(cand)
+        if key:
+            return _fallback_host_labels_for_key(key)
+    if isinstance(state, Mapping):
+        detected = _detect_state_host(state)
+        if detected:
+            return _fallback_host_labels_for_key(detected)
+    return OC_HOST_LABELS
+
+
 def _detect_state_host(state: Mapping[str, Any]) -> str | None:
-    """Return the normalized host key (``"agy"`` or ``"oc"``) recorded in ``state``, or ``None``."""
+    """Return the normalized host key recorded in ``state``, or ``None``."""
     driver = state.get("driver")
     driver_id = driver.get("id") if isinstance(driver, Mapping) else None
-    labels = host_labels_for_driver_id(driver_id)
-    if labels is AGY_HOST_LABELS:
-        return "agy"
-    if labels is OC_HOST_LABELS:
-        return "oc"
+    key = _host_key_from_identifier(driver_id)
+    if key is not None:
+        return key
+    caps = state.get("host_capabilities")
+    if isinstance(caps, Mapping):
+        cap_key = _host_key_from_identifier(caps.get("host"))
+        if cap_key is not None:
+            return cap_key
     options = state.get("options")
     if isinstance(options, Mapping):
+        opt_driver_key = _host_key_from_identifier(options.get("driver"))
+        if opt_driver_key is not None:
+            return opt_driver_key
         if "agy_executable" in options or "effort" in options:
             return "agy"
         if "opencode" in options or "launch_profile" in options:
@@ -24055,8 +24153,17 @@ def _detect_state_host(state: Mapping[str, Any]) -> str | None:
 
 
 def _host_key_for_labels(host_labels: HostLabels) -> str:
-    """Return normalized host key (``"agy"`` or ``"oc"``) for ``host_labels``."""
-    return "agy" if host_labels == AGY_HOST_LABELS else "oc"
+    """Return the normalized short host key for ``host_labels``."""
+    if host_labels.argv_tokens:
+        token = str(host_labels.argv_tokens[0]).strip().lower()
+        if token:
+            return token
+    raw_id = str(host_labels.id).strip().lower()
+    if raw_id.endswith("_runipd"):
+        trimmed = raw_id[: -len("_runipd")]
+        if trimmed:
+            return trimmed
+    return raw_id or "unknown"
 
 
 def _last_session_clear_at(state: Mapping[str, Any]) -> str | None:
@@ -24199,11 +24306,16 @@ def apply_resume_host_and_model_switch(
         if target_host == "agy":
             options["explicit_model"] = cli_model
             options["effort"] = cli_effort
-        else:
+        elif target_host == "oc":
             options["variant"] = cli_variant
             options["agent"] = None
             if cli_opencode is not None:
                 options["opencode"] = cli_opencode
+        else:
+            if cli_effort is not None:
+                options["effort"] = cli_effort
+            if cli_variant is not None:
+                options["variant"] = cli_variant
 
         options[COST_ATTRIBUTION_KEY] = cost_attribution_record(
             host=target_host,
@@ -26018,6 +26130,7 @@ def enforce_orchestrator_probe_gate(
     response: Any = None,
     prompt: Any = None,
     color: bool | None = None,
+    labels: HostLabels | None = None,
 ) -> ProbeGateDecision:
     """Gate the run on the probe: PROMPT on a TTY, FAIL without one, and honor a JUSTIFIED override.
 
@@ -26046,7 +26159,7 @@ def enforce_orchestrator_probe_gate(
     of an unreachable host is not worth a divergent surface. The bound is not re-implemented.
     """
 
-    labels = AGY_HOST_LABELS if host == "agy" else OC_HOST_LABELS
+    labels = _resolve_host_labels(state, host=host, labels=labels)
     targets = queued_orchestrator_targets(
         state, repo=Path(repo), actions={"orchestrate"}
     )
@@ -29645,8 +29758,7 @@ def dispatch_orchestrator_item(
     from agent_workflows import ipd_lifecycle as _lifecycle
 
     if host is None:
-        caps = state.get("host_capabilities") or {}
-        resolved_host = "agy" if caps.get("host") == "antigravity" else "oc"
+        resolved_host = _detect_state_host(state) or "oc"
     else:
         resolved_host = host
 
@@ -30842,6 +30954,7 @@ def check_runaway_escalation(
     *,
     stderr: Any = None,
     save_state_fn: Any = None,
+    host_labels: HostLabels | None = None,
 ) -> bool:
     """Check for runaway escalation breach after an item parks (spec 21bis-mex58 R4b, E-04).
 
@@ -30940,11 +31053,7 @@ def check_runaway_escalation(
         from agent_workflows import question_inbox
 
         try:
-            host_lbl = (
-                OC_HOST_LABELS
-                if state.get("driver", {}).get("id") == "oc"
-                else AGY_HOST_LABELS
-            )
+            host_lbl = _resolve_host_labels(state, labels=host_labels)
             cmd = host_lbl.command
             repo_p = Path(state.get("repo") or Path.cwd()).resolve()
             run_id = str(state.get("run_id") or p_run_dir.name)
@@ -31017,7 +31126,7 @@ def drain_parked_questions(
     )
     interactive = is_interactive_run(opts_ns)
     question_rounds = resolve_question_rounds(options.get("question_rounds"))
-    host_labels = labels or OC_HOST_LABELS
+    host_labels = _resolve_host_labels(state, labels=labels)
     cmd = host_labels.command
     repo_p = Path(state.get("repo") or Path.cwd()).resolve()
     run_id = str(state.get("run_id") or p_run_dir.name)
@@ -35157,7 +35266,7 @@ def _integrate_production_lane_with_conformance_retry(
     wt_handle: Any,
     work_dir: str | None,
     plan_path: Path,
-    raw_launcher: Any,
+    raw_launcher: Any = None,
     host_labels: HostLabels,
     tracker: Any,
     integrate_fn: Callable[[Any, Any], tuple[bool, str, str]],
@@ -35169,6 +35278,7 @@ def _integrate_production_lane_with_conformance_retry(
     total: int,
     is_review: bool,
     pal: Any,
+    spawn_followup: Callable[[FollowupTurnRequest], Any] | None = None,
 ) -> tuple[bool, str, str, bool]:
     """Integrate a production (`plan`) lane, granting bounded self-heal turns on `artifact-conformance` refusal.
 
@@ -35221,44 +35331,24 @@ def _integrate_production_lane_with_conformance_retry(
         )
         corr_session = attempt.get("session_id")
         try:
-            if host_labels == OC_HOST_LABELS:
-                corr_res = resume_via_launcher(
-                    raw_launcher,
-                    (
-                        state,
-                        run_dir,
-                        item,
-                        plan_path,
-                        corr_prompt_path,
-                        attempt_no,
-                    ),
-                    {
-                        "log_suffix": f"conformance-correction-{turn_num}",
-                        "label_suffix": "conformance-correction",
-                        "tracker": tracker,
-                        "work_dir": work_dir,
-                        "resume_session": corr_session,
-                    },
-                )
-            else:
-                corr_res = resume_via_launcher(
-                    raw_launcher,
-                    (
-                        state,
-                        run_dir,
-                        item,
-                        corr_prompt_path,
-                        attempt_no,
-                    ),
-                    {
-                        "session_id": corr_session,
-                        "use_continue": False,
-                        "log_suffix": f"conformance-correction-{turn_num}",
-                        "label_suffix": "conformance-correction",
-                        "work_dir": work_dir,
-                        "tracker": tracker,
-                    },
-                )
+            corr_res = _dispatch_followup_turn(
+                FollowupTurnRequest(
+                    state=state,
+                    run_dir=run_dir,
+                    item=item,
+                    plan_path=plan_path,
+                    prompt_path=corr_prompt_path,
+                    attempt_no=attempt_no,
+                    session_id=corr_session,
+                    work_dir=work_dir,
+                    log_suffix=f"conformance-correction-{turn_num}",
+                    label_suffix="conformance-correction",
+                    tracker=tracker,
+                ),
+                spawn_followup=spawn_followup,
+                raw_launcher=raw_launcher,
+                host_labels=host_labels,
+            )
         except KeyboardInterrupt:
             raise
         except StallTimeout as stall_exc:
@@ -35415,7 +35505,7 @@ def handle_review_orchestrator_readiness(
     state: MutableMapping[str, Any],
     run_dir: Path,
     attempt_no: int,
-    raw_launcher: Callable[..., Any],
+    raw_launcher: Callable[..., Any] | None = None,
     host_labels: HostLabels,
     tracker: Any,
     work_dir: str | None,
@@ -35425,6 +35515,7 @@ def handle_review_orchestrator_readiness(
     exit_code: int,
     save_state: Callable[[Path, Any], Any],
     append_jsonl: Callable[..., Any],
+    spawn_followup: Callable[[FollowupTurnRequest], Any] | None = None,
 ) -> ReviewOrchestratorResult:
     """Handle post-review orchestrator readiness verification and bounded corrections (IPD 11wiv-nen26 E-03, 81cop-gid51 E-01)."""
     if exit_code != 0:
@@ -35492,7 +35583,7 @@ def handle_review_orchestrator_readiness(
     if kind != "orchestrator":
         return ReviewOrchestratorResult(disposition, evaluated=False, refused=False)
 
-    host_name = "agy" if "agy" in getattr(host_labels, "id", "") else "oc"
+    host_name = _host_key_for_labels(host_labels)
     pal = Palette(should_color(sys.stderr))
 
     while True:
@@ -35660,44 +35751,24 @@ def handle_review_orchestrator_readiness(
 
         corr_session = attempt.get("session_id")
         try:
-            if host_labels == OC_HOST_LABELS:
-                corr_res = resume_via_launcher(
-                    raw_launcher,
-                    (
-                        state,
-                        run_dir,
-                        item,
-                        plan_path,
-                        corr_prompt_path,
-                        attempt_no,
-                    ),
-                    {
-                        "log_suffix": f"review-orchestrator-correction-{rev_dec.attempts + 1}",
-                        "label_suffix": "review-orchestrator-correction",
-                        "tracker": tracker,
-                        "work_dir": work_dir,
-                        "resume_session": corr_session,
-                    },
-                )
-            else:
-                corr_res = resume_via_launcher(
-                    raw_launcher,
-                    (
-                        state,
-                        run_dir,
-                        item,
-                        corr_prompt_path,
-                        attempt_no,
-                    ),
-                    {
-                        "session_id": corr_session,
-                        "use_continue": False,
-                        "log_suffix": f"review-orchestrator-correction-{rev_dec.attempts + 1}",
-                        "label_suffix": "review-orchestrator-correction",
-                        "work_dir": work_dir,
-                        "tracker": tracker,
-                    },
-                )
+            corr_res = _dispatch_followup_turn(
+                FollowupTurnRequest(
+                    state=state,
+                    run_dir=run_dir,
+                    item=item,
+                    plan_path=plan_path,
+                    prompt_path=corr_prompt_path,
+                    attempt_no=attempt_no,
+                    session_id=corr_session,
+                    work_dir=work_dir,
+                    log_suffix=f"review-orchestrator-correction-{rev_dec.attempts + 1}",
+                    label_suffix="review-orchestrator-correction",
+                    tracker=tracker,
+                ),
+                spawn_followup=spawn_followup,
+                raw_launcher=raw_launcher,
+                host_labels=host_labels,
+            )
         except (KeyboardInterrupt, StallTimeout):
             raise
 
@@ -35795,7 +35866,7 @@ def run_review_sequence(
     repo: Path,
     host_labels: HostLabels,
     spawn_executor: Callable[..., tuple[int, str | None, Path, list[str]]],
-    raw_launcher: Callable[..., Any],
+    raw_launcher: Callable[..., Any] | None = None,
     save_state: Callable[[Path, Any], Any],
     append_jsonl: Callable[..., Any],
     pal: Palette,
@@ -35803,6 +35874,7 @@ def run_review_sequence(
     seq: int = 1,
     total: int = 1,
     _allow_resume: bool = True,
+    spawn_followup: Callable[[FollowupTurnRequest], Any] | None = None,
 ) -> tuple[int, str | None, Path, list[str]]:
     """Execute a plan review as a tiered sequence of prompts (spec 34var-nim29, Set revsteps, IPD 87poz-yew40)."""
     import hashlib
@@ -35939,7 +36011,7 @@ def run_review_sequence(
             return ""
         try:
             content = p.read_text(encoding="utf-8", errors="replace")
-            host_id = "agy" if "agy" in getattr(host_labels, "id", "") else "oc"
+            host_id = _host_key_for_labels(host_labels)
             return probe_reply_text(content, host=host_id)
         except Exception:
             return ""
@@ -35972,44 +36044,24 @@ def run_review_sequence(
         cur_session: str | None,
     ) -> tuple[int, str | None, Path, list[str]]:
         log_suffix = f"review-step-{k:02d}-{lbl}"
-        if host_labels == OC_HOST_LABELS:
-            res = resume_via_launcher(
-                raw_launcher,
-                (
-                    state,
-                    run_dir,
-                    item,
-                    plan_path,
-                    p_path,
-                    attempt_no,
-                ),
-                {
-                    "log_suffix": log_suffix,
-                    "label_suffix": log_suffix,
-                    "tracker": tracker,
-                    "work_dir": work_dir,
-                    "resume_session": cur_session,
-                },
-            )
-        else:
-            res = resume_via_launcher(
-                raw_launcher,
-                (
-                    state,
-                    run_dir,
-                    item,
-                    p_path,
-                    attempt_no,
-                ),
-                {
-                    "session_id": cur_session,
-                    "use_continue": False,
-                    "log_suffix": log_suffix,
-                    "label_suffix": log_suffix,
-                    "work_dir": work_dir,
-                    "tracker": tracker,
-                },
-            )
+        res = _dispatch_followup_turn(
+            FollowupTurnRequest(
+                state=state,
+                run_dir=run_dir,
+                item=item,
+                plan_path=plan_path,
+                prompt_path=p_path,
+                attempt_no=attempt_no,
+                session_id=cur_session,
+                work_dir=work_dir,
+                log_suffix=log_suffix,
+                label_suffix=log_suffix,
+                tracker=tracker,
+            ),
+            spawn_followup=spawn_followup,
+            raw_launcher=raw_launcher,
+            host_labels=host_labels,
+        )
         if isinstance(res, tuple):
             c_code = res[0] if len(res) > 0 else 0
             s_id = res[1] if len(res) > 1 and res[1] else cur_session
@@ -36504,6 +36556,7 @@ def run_review_sequence(
                         seq=seq,
                         total=total,
                         _allow_resume=False,
+                        spawn_followup=spawn_followup,
                     )
                 return _fail_incomplete(
                     f"step {k} dispatch failed: {disp_err}",
@@ -37072,6 +37125,7 @@ def run_review_sequence(
                             seq=seq,
                             total=total,
                             _allow_resume=False,
+                            spawn_followup=spawn_followup,
                         )
                     return _fail_incomplete(
                         f"re-review loop failed: {r_err}",
@@ -40885,6 +40939,157 @@ def host_labels_for_driver_id(driver_id: str | None) -> HostLabels | None:
 host_labels_for_driver_id("oc")
 
 
+@dataclass(frozen=True)
+class FollowupTurnRequest:
+    """Typed payload for a host-neutral follow-up turn inside an active attempt/session."""
+
+    state: MutableMapping[str, Any]
+    run_dir: Path
+    item: dict[str, Any]
+    plan_path: Path
+    prompt_path: Path
+    attempt_no: int
+    session_id: str | None
+    work_dir: Path | str | None
+    log_suffix: str
+    label_suffix: str
+    tracker: Any = None
+    use_continue: bool = False
+
+
+@dataclass(frozen=True)
+class HostQueueBinding:
+    """Fail-closed host-neutral queue-driver binding for shared item and queue execution.
+
+    Matches `HostLabels`'s no-silent-defaults invariant: omitting `host_labels`, host identity
+    labels, or any turn callback raises `TypeError` at construction rather than misattributing
+    a turn or silently falling back to another host.
+
+    `spawn_verifier` structurally enforces a fresh verifier session: its call contract accepts
+    `(state, run_dir, item, prompt_path, plan_path, work_dir, tracker, attempt_no)` with no
+    inherited `session_id` or `use_continue` parameter and an explicit `work_dir`.
+    """
+
+    host_labels: HostLabels
+    host_key: str
+    driver_label: str
+    runner_label: str
+    spawn_executor: Callable[
+        [
+            dict[str, Any],
+            Path,
+            dict[str, Any],
+            Path,
+            Path | str | None,
+            Any,
+            Path,
+            int,
+            str | None,
+            bool,
+        ],
+        tuple[int, str | None, Path, list[str]],
+    ]
+    spawn_verifier: Callable[
+        [
+            dict[str, Any],
+            Path,
+            dict[str, Any],
+            Path,
+            Path,
+            Path | str | None,
+            Any,
+            int,
+        ],
+        tuple[int, str | None, Path, list[str]],
+    ]
+    spawn_followup: Callable[[FollowupTurnRequest], Any]
+    observe_host_model: Callable[..., Any] | None = None
+    driver_module: Any = None
+    raw_launcher: Callable[..., Any] | None = None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.host_labels, HostLabels):
+            raise TypeError(
+                "HostQueueBinding.host_labels must be a HostLabels instance, "
+                f"got {type(self.host_labels).__name__}"
+            )
+        for field_name in ("host_key", "driver_label", "runner_label"):
+            val = getattr(self, field_name)
+            if not isinstance(val, str) or not val.strip():
+                raise TypeError(
+                    f"HostQueueBinding.{field_name} must be a non-empty str, got {val!r}"
+                )
+        for cb_name in ("spawn_executor", "spawn_verifier", "spawn_followup"):
+            cb = getattr(self, cb_name)
+            if not callable(cb):
+                raise TypeError(
+                    f"HostQueueBinding.{cb_name} must be callable, got {type(cb).__name__}"
+                )
+        if self.observe_host_model is not None and not callable(
+            self.observe_host_model
+        ):
+            raise TypeError(
+                "HostQueueBinding.observe_host_model must be callable or None, "
+                f"got {type(self.observe_host_model).__name__}"
+            )
+
+
+def _dispatch_followup_turn(
+    request: FollowupTurnRequest,
+    *,
+    spawn_followup: Callable[[FollowupTurnRequest], Any] | None = None,
+    raw_launcher: Callable[..., Any] | None = None,
+    host_labels: HostLabels | None = None,
+) -> Any:
+    """Dispatch a follow-up turn through ``spawn_followup`` or legacy ``raw_launcher``."""
+    if spawn_followup is not None:
+        from agent_workflows import tab_status as _tab_status
+
+        with _tab_status.temporary_active_state(_tab_status.STATE_RERUNNING):
+            return spawn_followup(request)
+    if raw_launcher is None:
+        raise TypeError(
+            "Follow-up turn dispatch requires either HostQueueBinding.spawn_followup or raw_launcher."
+        )
+    if host_labels == OC_HOST_LABELS:
+        return resume_via_launcher(
+            raw_launcher,
+            (
+                request.state,
+                request.run_dir,
+                request.item,
+                request.plan_path,
+                request.prompt_path,
+                request.attempt_no,
+            ),
+            {
+                "log_suffix": request.log_suffix,
+                "label_suffix": request.label_suffix,
+                "tracker": request.tracker,
+                "work_dir": request.work_dir,
+                "resume_session": request.session_id,
+            },
+        )
+    return resume_via_launcher(
+        raw_launcher,
+        (
+            request.state,
+            request.run_dir,
+            request.item,
+            request.prompt_path,
+            request.attempt_no,
+        ),
+        {
+            "session_id": request.session_id,
+            "use_continue": request.use_continue,
+            "log_suffix": request.log_suffix,
+            "label_suffix": request.label_suffix,
+            "work_dir": request.work_dir,
+            "tracker": request.tracker,
+        },
+    )
+
+
 CARRIER_VERIFICATION_REFUSAL_CODE: str = "carrier-verification-unresolved"
 
 
@@ -41061,11 +41266,12 @@ def perform_carrier_verification(
     run_dir: Path,
     plan_path: Path,
     attempt_no: int,
-    raw_launcher: Any,
+    raw_launcher: Any = None,
     host_labels: Any,
     tracker: Any,
     work_dir: Path | str,
     session_turn_counts: dict[str, int] | None = None,
+    spawn_followup: Callable[[FollowupTurnRequest], Any] | None = None,
 ) -> list[Any]:
     """Spend at most one follow-up turn in the same session asking the agent to verify finished carrier obligations.
 
@@ -41085,44 +41291,24 @@ def perform_carrier_verification(
         )
         attempt["carrier_verification_prompt"] = str(prompt_path)
         try:
-            if host_labels == OC_HOST_LABELS:
-                resume_via_launcher(
-                    raw_launcher,
-                    (
-                        state,
-                        run_dir,
-                        item,
-                        plan_path,
-                        prompt_path,
-                        attempt_no,
-                    ),
-                    {
-                        "log_suffix": "carrier-verification",
-                        "label_suffix": "carrier-verification",
-                        "tracker": tracker,
-                        "work_dir": work_dir,
-                        "resume_session": session_id,
-                    },
-                )
-            else:
-                resume_via_launcher(
-                    raw_launcher,
-                    (
-                        state,
-                        run_dir,
-                        item,
-                        prompt_path,
-                        attempt_no,
-                    ),
-                    {
-                        "session_id": session_id,
-                        "use_continue": False,
-                        "log_suffix": "carrier-verification",
-                        "label_suffix": "carrier-verification",
-                        "work_dir": work_dir,
-                        "tracker": tracker,
-                    },
-                )
+            _dispatch_followup_turn(
+                FollowupTurnRequest(
+                    state=state,
+                    run_dir=run_dir,
+                    item=item,
+                    plan_path=plan_path,
+                    prompt_path=prompt_path,
+                    attempt_no=attempt_no,
+                    session_id=session_id,
+                    work_dir=work_dir,
+                    log_suffix="carrier-verification",
+                    label_suffix="carrier-verification",
+                    tracker=tracker,
+                ),
+                spawn_followup=spawn_followup,
+                raw_launcher=raw_launcher,
+                host_labels=host_labels,
+            )
             if session_turn_counts is not None and session_id:
                 session_turn_counts[session_id] = (
                     session_turn_counts.get(session_id, 0) + 1
@@ -43191,15 +43377,7 @@ def resolve_cli_host(
     host: str | None = None,
 ) -> str:
     """Derive the CLI host noun (e.g. 'opencode' or 'antigravity')."""
-    effective_labels = (
-        labels
-        if labels is not None
-        else (
-            AGY_HOST_LABELS
-            if host == "agy"
-            else (OC_HOST_LABELS if host == "oc" else None)
-        )
-    )
+    effective_labels = labels if labels is not None else host_labels_for_driver_id(host)
     if (
         effective_labels is not None
         and effective_labels.argv_tokens
@@ -43752,11 +43930,7 @@ def _initialize_run_core_once(
                         for id6, st, act in preflight_items
                     ]
 
-            action_labels = (
-                labels
-                if labels is not None
-                else (AGY_HOST_LABELS if host == "agy" else OC_HOST_LABELS)
-            )
+            action_labels = _resolve_host_labels(host=host, labels=labels)
             enforce_requested_action(
                 requested_action, preflight_items, labels=action_labels
             )
@@ -43998,11 +44172,7 @@ def _initialize_run_core_once(
             from agent_workflows import git_commit_helper as _gch
             from agent_workflows import question_inbox
 
-            host_lbl = (
-                labels.id
-                if labels is not None
-                else (AGY_HOST_LABELS.id if host == "agy" else OC_HOST_LABELS.id)
-            )
+            host_lbl = _resolve_host_labels(host=host, labels=labels).id
             user_who = "maintainer"
             channel_str = f"aw {host} run pre-flight"
             today_date = utc_now()[:10]
@@ -44425,9 +44595,10 @@ def _initialize_run_core_once(
                 labels.id
                 if labels is not None
                 else (
-                    AGY_HOST_LABELS.id
-                    if host == "agy"
-                    else (OC_HOST_LABELS.id if host == "oc" else host)
+                    resolved_driver_labels.id
+                    if (resolved_driver_labels := host_labels_for_driver_id(host))
+                    is not None
+                    else host
                 )
             ),
             "path": str(driver_path.resolve()) if driver_path is not None else None,
@@ -44613,6 +44784,7 @@ def _initialize_run_core_once(
         state,
         repo=repo,
         host=host,
+        labels=labels,
         interactive=is_interactive_run(args),
         write_report_fn=write_report_fn,
         override_justification=getattr(args, "allow_uncovered_orchestrator_work", None),
@@ -45374,14 +45546,12 @@ def _record_deliberate_stop(
 
 
 def host_command_for_state(state: Mapping[str, Any]) -> str:
-    """Return the operator CLI prefix (`aw agy run` or `aw oc run`) for a run state."""
+    """Return the operator CLI prefix (for example `aw agy run` or `aw oc run`) for a run state."""
 
-    driver = state.get("driver") if isinstance(state, Mapping) else None
-    driver_id = str(driver.get("id", "") if isinstance(driver, Mapping) else "").lower()
-    if "agy" in driver_id:
-        return "aw agy run"
-    if "oc" in driver_id:
-        return "aw oc run"
+    if isinstance(state, Mapping):
+        detected = _detect_state_host(state)
+        if detected is not None:
+            return _resolve_host_labels(state).command
     return "aw <agy|oc> run"
 
 
@@ -45770,15 +45940,12 @@ def build_resume_argv(
     run_dir: Path | str | None = None,
 ) -> list[str]:
     """Build the command-line argv for resuming a run under the specified host."""
-    host_id = getattr(host_labels, "id", None)
-    if host_id == OC_HOST_LABELS.id:
-        host_token = "oc"
-    elif host_id == AGY_HOST_LABELS.id:
-        host_token = "agy"
+    if isinstance(host_labels, HostLabels):
+        host_token = _host_key_for_labels(host_labels)
     elif hasattr(host_labels, "argv_tokens") and host_labels.argv_tokens:
-        host_token = host_labels.argv_tokens[0]
+        host_token = str(host_labels.argv_tokens[0]).strip().lower() or "oc"
     else:
-        host_token = "oc"
+        host_token = _host_key_from_identifier(getattr(host_labels, "id", None)) or "oc"
 
     run_id = state.get("run_id") or (
         Path(run_dir).name if run_dir is not None else "run-unknown"
@@ -49762,19 +49929,77 @@ def execute_item_core(
     item: dict[str, Any],
     recovery: bool,
     *,
-    host_labels: HostLabels,
-    spawn_executor: Callable[..., tuple[int, str | None, Path, list[str]]],
-    spawn_verifier: Callable[..., tuple[int, str | None, Path, list[str]]],
-    raw_launcher: Callable[..., Any],
-    run_suite_check: Callable[[Path, str], Any],
-    process_backlog_close: Callable[..., Any],
+    binding: HostQueueBinding | None = None,
+    host_labels: HostLabels | None = None,
+    spawn_executor: Callable[..., tuple[int, str | None, Path, list[str]]]
+    | None = None,
+    spawn_verifier: Callable[..., tuple[int, str | None, Path, list[str]]]
+    | None = None,
+    raw_launcher: Callable[..., Any] | None = None,
+    run_suite_check: Callable[[Path, str], Any] | None = None,
+    process_backlog_close: Callable[..., Any] | None = None,
     driver_module: Any = None,
     tracker: StreamTracker | None = None,
     observe_host_model: Any = None,
 ) -> None:
-    """Unified execution loop for one plan item, driving all 16 safety gates identically on both hosts."""
+    """Unified execution loop for one plan item, driving all 16 safety gates identically across hosts."""
     from agent_workflows import lane_containment, runner_stop, worktree_lease
     from agent_workflows.plan_readiness import is_plan_review_approved
+
+    spawn_followup: Callable[[FollowupTurnRequest], Any] | None = None
+    if binding is not None:
+        if not isinstance(binding, HostQueueBinding):
+            raise TypeError(
+                "execute_item_core binding must be a HostQueueBinding, "
+                f"got {type(binding).__name__}"
+            )
+        if host_labels is None:
+            host_labels = binding.host_labels
+        if driver_module is None:
+            driver_module = binding.driver_module
+        if observe_host_model is None:
+            observe_host_model = binding.observe_host_model
+        if spawn_executor is None:
+            spawn_executor = functools.partial(
+                binding.spawn_executor, state, run_dir, item
+            )
+        if spawn_verifier is None:
+            spawn_verifier = functools.partial(
+                binding.spawn_verifier, state, run_dir, item
+            )
+        spawn_followup = binding.spawn_followup
+        if raw_launcher is None:
+            raw_launcher = binding.raw_launcher
+    else:
+        missing_args = [
+            name
+            for name, val in (
+                ("host_labels", host_labels),
+                ("spawn_executor", spawn_executor),
+                ("spawn_verifier", spawn_verifier),
+                ("raw_launcher", raw_launcher),
+                ("run_suite_check", run_suite_check),
+                ("process_backlog_close", process_backlog_close),
+            )
+            if val is None
+        ]
+        if missing_args:
+            raise TypeError(
+                "execute_item_core() missing required keyword-only argument(s) "
+                f"when binding is None: {', '.join(missing_args)}"
+            )
+
+    assert host_labels is not None
+    assert spawn_executor is not None
+    assert spawn_verifier is not None
+
+    run_checked = getattr(
+        driver_module,
+        "run_checked",
+        lambda argv, cwd=None, env=None: globals()["run_checked"](
+            argv, cwd=cwd, env=env, env_builder=globals()["pinned_child_env"]
+        ),
+    )
 
     write_report = getattr(
         driver_module,
@@ -49926,16 +50151,47 @@ def execute_item_core(
         "git_status",
         lambda repo: globals()["git_status"](repo, run_checked=run_checked),
     )
-    run_suite_check = getattr(driver_module, "run_suite_check", run_suite_check)
-    process_backlog_close = getattr(
-        driver_module, "process_backlog_close", process_backlog_close
-    )
-    run_checked = getattr(
+    _resolved_suite_check = getattr(
         driver_module,
-        "run_checked",
-        lambda argv, cwd=None, env=None: globals()["run_checked"](
-            argv, cwd=cwd, env=env, env_builder=globals()["pinned_child_env"]
-        ),
+        "run_suite_check",
+        run_suite_check
+        if run_suite_check is not None
+        else globals()["run_suite_check"],
+    )
+    run_suite_check = _resolved_suite_check
+    if process_backlog_close is None:
+        _close_backlog_item = getattr(
+            driver_module,
+            "close_backlog_item",
+            lambda repo_p, item_p, id6, ev, msg: globals()["close_backlog_item"](
+                repo_p, item_p, id6, ev, msg, run_checked=run_checked
+            ),
+        )
+        _commit_backlog_close = getattr(
+            driver_module,
+            "commit_backlog_close",
+            lambda repo_p, id6, msg: globals()["commit_backlog_close"](
+                repo_p, id6, msg, run_checked=run_checked
+            ),
+        )
+
+        def _fallback_pbc(rd: Any, st: Any, it: Any, **kw: Any) -> Any:
+            return globals()["process_backlog_close"](
+                rd,
+                st,
+                it,
+                run_checked=run_checked,
+                close_backlog_item=_close_backlog_item,
+                commit_backlog_close=_commit_backlog_close,
+                host_label=host_labels.command,
+                **kw,
+            )
+
+        _default_pbc: Callable[..., Any] = _fallback_pbc
+    else:
+        _default_pbc = process_backlog_close
+    process_backlog_close = getattr(
+        driver_module, "process_backlog_close", _default_pbc
     )
 
     repo = Path(state["repo"])
@@ -51623,6 +51879,7 @@ def execute_item_core(
                         attempt=attempt,
                         seq=seq,
                         total=total,
+                        spawn_followup=spawn_followup,
                     )
                 else:
                     exit_code, session_id, log_path, argv = spawn_executor(
@@ -52255,46 +52512,23 @@ def execute_item_core(
                                     / "outcomes"
                                     / f"{item['position']:02d}-{item['id6']}.json",
                                     resume=(
-                                        (
-                                            lambda rp: resume_via_launcher(
-                                                raw_launcher,
-                                                (
-                                                    state,
-                                                    run_dir,
-                                                    item,
-                                                    plan_path,
-                                                    rp,
-                                                    attempt_no,
-                                                ),
-                                                {
-                                                    "log_suffix": "questions-reask",
-                                                    "label_suffix": "questions-reask",
-                                                    "tracker": tracker,
-                                                    "work_dir": work_dir,
-                                                    "resume_session": q_reask_session,
-                                                },
-                                            )
-                                        )
-                                        if host_labels == OC_HOST_LABELS
-                                        else (
-                                            lambda rp: resume_via_launcher(
-                                                raw_launcher,
-                                                (
-                                                    state,
-                                                    run_dir,
-                                                    item,
-                                                    rp,
-                                                    attempt_no,
-                                                ),
-                                                {
-                                                    "session_id": q_reask_session,
-                                                    "use_continue": False,
-                                                    "log_suffix": "questions-reask",
-                                                    "label_suffix": "questions-reask",
-                                                    "work_dir": work_dir,
-                                                    "tracker": tracker,
-                                                },
-                                            )
+                                        lambda rp: _dispatch_followup_turn(
+                                            FollowupTurnRequest(
+                                                state=state,
+                                                run_dir=run_dir,
+                                                item=item,
+                                                plan_path=plan_path,
+                                                prompt_path=rp,
+                                                attempt_no=attempt_no,
+                                                session_id=q_reask_session,
+                                                work_dir=work_dir,
+                                                log_suffix="questions-reask",
+                                                label_suffix="questions-reask",
+                                                tracker=tracker,
+                                            ),
+                                            spawn_followup=spawn_followup,
+                                            raw_launcher=raw_launcher,
+                                            host_labels=host_labels,
                                         )
                                     ),
                                     recollect=(
@@ -52505,7 +52739,11 @@ def execute_item_core(
                 item["emergent_parked"] = True
                 update_awaiting_upstream(state)
                 check_runaway_escalation(
-                    run_dir, state, stderr=sys.stderr, save_state_fn=save_state
+                    run_dir,
+                    state,
+                    stderr=sys.stderr,
+                    save_state_fn=save_state,
+                    host_labels=host_labels,
                 )
                 save_state(run_dir, state)
                 ring_bell_on_first_park(run_dir, state, stream=sys.stdout)
@@ -53371,46 +53609,23 @@ def execute_item_core(
                         / "outcomes"
                         / f"{item['position']:02d}-{item['id6']}.json",
                         resume=(
-                            (
-                                lambda reask_prompt_path: resume_via_launcher(
-                                    raw_launcher,
-                                    (
-                                        state,
-                                        run_dir,
-                                        item,
-                                        plan_path,
-                                        reask_prompt_path,
-                                        attempt_no,
-                                    ),
-                                    {
-                                        "log_suffix": "defect-reask",
-                                        "label_suffix": "defect-reask",
-                                        "tracker": tracker,
-                                        "work_dir": work_dir,
-                                        "resume_session": reask_session,
-                                    },
-                                )
-                            )
-                            if host_labels == OC_HOST_LABELS
-                            else (
-                                lambda reask_prompt_path: resume_via_launcher(
-                                    raw_launcher,
-                                    (
-                                        state,
-                                        run_dir,
-                                        item,
-                                        reask_prompt_path,
-                                        attempt_no,
-                                    ),
-                                    {
-                                        "session_id": reask_session,
-                                        "use_continue": False,
-                                        "log_suffix": "defect-reask",
-                                        "label_suffix": "defect-reask",
-                                        "work_dir": work_dir,
-                                        "tracker": tracker,
-                                    },
-                                )
+                            lambda reask_prompt_path: _dispatch_followup_turn(
+                                FollowupTurnRequest(
+                                    state=state,
+                                    run_dir=run_dir,
+                                    item=item,
+                                    plan_path=plan_path,
+                                    prompt_path=reask_prompt_path,
+                                    attempt_no=attempt_no,
+                                    session_id=reask_session,
+                                    work_dir=work_dir,
+                                    log_suffix="defect-reask",
+                                    label_suffix="defect-reask",
+                                    tracker=tracker,
+                                ),
+                                spawn_followup=spawn_followup,
+                                raw_launcher=raw_launcher,
+                                host_labels=host_labels,
                             )
                         ),
                         recollect=(
@@ -53847,56 +54062,29 @@ def execute_item_core(
                     suite_result=suite_result,
                     changed_files=gate_changed_files,
                     ask=(
-                        lambda gate_prompt_text: (
-                            resume_via_launcher(
-                                raw_launcher,
-                                (
-                                    state,
+                        lambda gate_prompt_text: _dispatch_followup_turn(
+                            FollowupTurnRequest(
+                                state=state,
+                                run_dir=run_dir,
+                                item=item,
+                                plan_path=plan_path,
+                                prompt_path=write_prompt(
                                     run_dir,
                                     item,
-                                    plan_path,
-                                    write_prompt(
-                                        run_dir,
-                                        item,
-                                        gate_prompt_text,
-                                        attempt_no,
-                                        suffix="gate-answer",
-                                    ),
+                                    gate_prompt_text,
                                     attempt_no,
+                                    suffix="gate-answer",
                                 ),
-                                {
-                                    "log_suffix": "gate-answer",
-                                    "label_suffix": "gate-answer",
-                                    "tracker": tracker,
-                                    "work_dir": work_dir,
-                                    "resume_session": gate_session,
-                                },
-                            )
-                            if host_labels == OC_HOST_LABELS
-                            else resume_via_launcher(
-                                raw_launcher,
-                                (
-                                    state,
-                                    run_dir,
-                                    item,
-                                    write_prompt(
-                                        run_dir,
-                                        item,
-                                        gate_prompt_text,
-                                        attempt_no,
-                                        suffix="gate-answer",
-                                    ),
-                                    attempt_no,
-                                ),
-                                {
-                                    "session_id": gate_session,
-                                    "use_continue": False,
-                                    "log_suffix": "gate-answer",
-                                    "label_suffix": "gate-answer",
-                                    "work_dir": work_dir,
-                                    "tracker": tracker,
-                                },
-                            )
+                                attempt_no=attempt_no,
+                                session_id=gate_session,
+                                work_dir=work_dir,
+                                log_suffix="gate-answer",
+                                label_suffix="gate-answer",
+                                tracker=tracker,
+                            ),
+                            spawn_followup=spawn_followup,
+                            raw_launcher=raw_launcher,
+                            host_labels=host_labels,
                         )
                     ),
                     outcome_path=item_outcome_path,
@@ -54289,7 +54477,11 @@ def execute_item_core(
                 item["emergent_parked"] = True
                 update_awaiting_upstream(state)
                 check_runaway_escalation(
-                    run_dir, state, stderr=sys.stderr, save_state_fn=save_state
+                    run_dir,
+                    state,
+                    stderr=sys.stderr,
+                    save_state_fn=save_state,
+                    host_labels=host_labels,
                 )
                 save_state(run_dir, state)
                 ring_bell_on_first_park(run_dir, state, stream=sys.stdout)
@@ -54578,6 +54770,7 @@ def execute_item_core(
                 exit_code=exit_code,
                 save_state=save_state,
                 append_jsonl=append_jsonl,
+                spawn_followup=spawn_followup,
             )
             if (
                 review_orch_res.evaluated
@@ -54828,6 +55021,7 @@ def execute_item_core(
                     exit_code=exit_code,
                     save_state=save_state,
                     append_jsonl=append_jsonl,
+                    spawn_followup=spawn_followup,
                 )
                 _shared_orch_checked = review_orch_res.evaluated
                 if (
@@ -54916,6 +55110,7 @@ def execute_item_core(
                         exit_code=exit_code,
                         save_state=save_state,
                         append_jsonl=append_jsonl,
+                        spawn_followup=spawn_followup,
                     )
                     if review_orch_res.refused:
                         disposition = "fail-gate"
@@ -55006,8 +55201,12 @@ def execute_item_core(
                 from agent_workflows import artifact_meta as _meta
                 from agent_workflows import selectors as _sel
 
-                host_name = "agy" if "agy" in host_labels.id else "oc"
-                with _meta.scan_once(), _meta.ephemeral_if_uninitialized(), _sel.scan_once():
+                host_name = _host_key_for_labels(host_labels)
+                with (
+                    _meta.scan_once(),
+                    _meta.ephemeral_if_uninitialized(),
+                    _sel.scan_once(),
+                ):
                     findings.extend(
                         _pc.spec_plan_count(
                             target_tree,
@@ -55097,44 +55296,24 @@ def execute_item_core(
 
                 corr_session = attempt.get("session_id")
                 try:
-                    if host_labels == OC_HOST_LABELS:
-                        corr_res = resume_via_launcher(
-                            raw_launcher,
-                            (
-                                state,
-                                run_dir,
-                                item,
-                                plan_path,
-                                corr_prompt_path,
-                                attempt_no,
-                            ),
-                            {
-                                "log_suffix": f"set-correction-{prod_dec.attempts + 1}",
-                                "label_suffix": "set-correction",
-                                "tracker": tracker,
-                                "work_dir": work_dir,
-                                "resume_session": corr_session,
-                            },
-                        )
-                    else:
-                        corr_res = resume_via_launcher(
-                            raw_launcher,
-                            (
-                                state,
-                                run_dir,
-                                item,
-                                corr_prompt_path,
-                                attempt_no,
-                            ),
-                            {
-                                "session_id": corr_session,
-                                "use_continue": False,
-                                "log_suffix": f"set-correction-{prod_dec.attempts + 1}",
-                                "label_suffix": "set-correction",
-                                "work_dir": work_dir,
-                                "tracker": tracker,
-                            },
-                        )
+                    corr_res = _dispatch_followup_turn(
+                        FollowupTurnRequest(
+                            state=state,
+                            run_dir=run_dir,
+                            item=item,
+                            plan_path=plan_path,
+                            prompt_path=corr_prompt_path,
+                            attempt_no=attempt_no,
+                            session_id=corr_session,
+                            work_dir=work_dir,
+                            log_suffix=f"set-correction-{prod_dec.attempts + 1}",
+                            label_suffix="set-correction",
+                            tracker=tracker,
+                        ),
+                        spawn_followup=spawn_followup,
+                        raw_launcher=raw_launcher,
+                        host_labels=host_labels,
+                    )
                 except KeyboardInterrupt:
                     raise
                 except StallTimeout as stall_exc:
@@ -55235,7 +55414,7 @@ def execute_item_core(
                         )
                     )
                 else:
-                    host_name = "agy" if "agy" in host_labels.id else "oc"
+                    host_name = _host_key_for_labels(host_labels)
                     findings.extend(
                         _pc.spec_plan_count(
                             target_tree,
@@ -55549,6 +55728,7 @@ def execute_item_core(
                             total=total,
                             is_review=is_review,
                             pal=pal,
+                            spawn_followup=spawn_followup,
                         )
                         if _stall_handled:
                             return
@@ -55708,8 +55888,12 @@ def execute_item_core(
                 from agent_workflows import artifact_meta as _meta
                 from agent_workflows import selectors as _sel
 
-                host_name = "agy" if "agy" in host_labels.id else "oc"
-                with _meta.scan_once(), _meta.ephemeral_if_uninitialized(), _sel.scan_once():
+                host_name = _host_key_for_labels(host_labels)
+                with (
+                    _meta.scan_once(),
+                    _meta.ephemeral_if_uninitialized(),
+                    _sel.scan_once(),
+                ):
                     findings.extend(
                         _pc.backlog_graduate_count(
                             target_tree,
@@ -55787,44 +55971,24 @@ def execute_item_core(
 
                 corr_session = attempt.get("session_id")
                 try:
-                    if host_labels == OC_HOST_LABELS:
-                        corr_res = resume_via_launcher(
-                            raw_launcher,
-                            (
-                                state,
-                                run_dir,
-                                item,
-                                plan_path,
-                                corr_prompt_path,
-                                attempt_no,
-                            ),
-                            {
-                                "log_suffix": f"set-correction-{prod_dec.attempts + 1}",
-                                "label_suffix": "set-correction",
-                                "tracker": tracker,
-                                "work_dir": work_dir,
-                                "resume_session": corr_session,
-                            },
-                        )
-                    else:
-                        corr_res = resume_via_launcher(
-                            raw_launcher,
-                            (
-                                state,
-                                run_dir,
-                                item,
-                                corr_prompt_path,
-                                attempt_no,
-                            ),
-                            {
-                                "session_id": corr_session,
-                                "use_continue": False,
-                                "log_suffix": f"set-correction-{prod_dec.attempts + 1}",
-                                "label_suffix": "set-correction",
-                                "work_dir": work_dir,
-                                "tracker": tracker,
-                            },
-                        )
+                    corr_res = _dispatch_followup_turn(
+                        FollowupTurnRequest(
+                            state=state,
+                            run_dir=run_dir,
+                            item=item,
+                            plan_path=plan_path,
+                            prompt_path=corr_prompt_path,
+                            attempt_no=attempt_no,
+                            session_id=corr_session,
+                            work_dir=work_dir,
+                            log_suffix=f"set-correction-{prod_dec.attempts + 1}",
+                            label_suffix="set-correction",
+                            tracker=tracker,
+                        ),
+                        spawn_followup=spawn_followup,
+                        raw_launcher=raw_launcher,
+                        host_labels=host_labels,
+                    )
                 except KeyboardInterrupt:
                     raise
                 except StallTimeout as stall_exc:
@@ -55925,7 +56089,7 @@ def execute_item_core(
                         )
                     )
                 else:
-                    host_name = "agy" if "agy" in host_labels.id else "oc"
+                    host_name = _host_key_for_labels(host_labels)
                     findings.extend(
                         _pc.backlog_graduate_count(
                             target_tree,
@@ -56052,7 +56216,7 @@ def execute_item_core(
             else:
                 # Pre-transition checks passed!
                 # E-05: GATED TRANSITION WITH PRECONDITION AND SELECTOR DISCIPLINE
-                host_name = "agy" if "agy" in host_labels.id else "oc"
+                host_name = _host_key_for_labels(host_labels)
                 run_id_val = str(state.get("run_id") or "")
 
                 # Precondition: read item's status immediately before setter call in target_tree
@@ -56388,13 +56552,16 @@ def execute_item_core(
                                             repo, _handle, _item["id6"]
                                         )
                                     ),
-                                    commit_output_fn=lambda: commit_backlog_production_output(
-                                        target_tree,
-                                        item["id6"],
-                                        baseline_plan_ids,
-                                        host_label=host_labels.command,
-                                        run_id=str(state.get("run_id") or "") or None,
-                                        continued_plan_ids=continued_plan_ids,
+                                    commit_output_fn=lambda: (
+                                        commit_backlog_production_output(
+                                            target_tree,
+                                            item["id6"],
+                                            baseline_plan_ids,
+                                            host_label=host_labels.command,
+                                            run_id=str(state.get("run_id") or "")
+                                            or None,
+                                            continued_plan_ids=continued_plan_ids,
+                                        )
                                     ),
                                     save_state=save_state,
                                     append_jsonl=append_jsonl,
@@ -56403,6 +56570,7 @@ def execute_item_core(
                                     total=total,
                                     is_review=is_review,
                                     pal=pal,
+                                    spawn_followup=spawn_followup,
                                 )
                                 if _stall_handled:
                                     return
@@ -56639,6 +56807,7 @@ def execute_item_core(
                             tracker=tracker,
                             work_dir=work_dir,
                             session_turn_counts=None,
+                            spawn_followup=spawn_followup,
                         )
                         process_backlog_close(
                             run_dir,
@@ -56759,56 +56928,30 @@ def execute_item_core(
                             conflict_session = attempt.get("session_id")
                             interrupted = False
                             try:
-                                if host_labels == OC_HOST_LABELS:
-                                    resume_via_launcher(
-                                        raw_launcher,
-                                        (
-                                            state,
+                                _dispatch_followup_turn(
+                                    FollowupTurnRequest(
+                                        state=state,
+                                        run_dir=run_dir,
+                                        item=item,
+                                        plan_path=plan_path,
+                                        prompt_path=write_prompt(
                                             run_dir,
                                             item,
-                                            plan_path,
-                                            write_prompt(
-                                                run_dir,
-                                                item,
-                                                conflict_prompt_text,
-                                                attempt_no,
-                                                suffix="merge-conflict",
-                                            ),
+                                            conflict_prompt_text,
                                             attempt_no,
+                                            suffix="merge-conflict",
                                         ),
-                                        {
-                                            "log_suffix": "merge-conflict",
-                                            "label_suffix": "merge-conflict",
-                                            "tracker": tracker,
-                                            "work_dir": work_dir,
-                                            "resume_session": conflict_session,
-                                        },
-                                    )
-                                else:
-                                    resume_via_launcher(
-                                        raw_launcher,
-                                        (
-                                            state,
-                                            run_dir,
-                                            item,
-                                            write_prompt(
-                                                run_dir,
-                                                item,
-                                                conflict_prompt_text,
-                                                attempt_no,
-                                                suffix="merge-conflict",
-                                            ),
-                                            attempt_no,
-                                        ),
-                                        {
-                                            "session_id": conflict_session,
-                                            "use_continue": False,
-                                            "log_suffix": "merge-conflict",
-                                            "label_suffix": "merge-conflict",
-                                            "work_dir": work_dir,
-                                            "tracker": tracker,
-                                        },
-                                    )
+                                        attempt_no=attempt_no,
+                                        session_id=conflict_session,
+                                        work_dir=work_dir,
+                                        log_suffix="merge-conflict",
+                                        label_suffix="merge-conflict",
+                                        tracker=tracker,
+                                    ),
+                                    spawn_followup=spawn_followup,
+                                    raw_launcher=raw_launcher,
+                                    host_labels=host_labels,
+                                )
                             except (KeyboardInterrupt, StallTimeout):
                                 interrupted = True
 
@@ -56933,56 +57076,30 @@ def execute_item_core(
                             hook_session = attempt.get("session_id")
                             interrupted = False
                             try:
-                                if host_labels == OC_HOST_LABELS:
-                                    resume_via_launcher(
-                                        raw_launcher,
-                                        (
-                                            state,
+                                _dispatch_followup_turn(
+                                    FollowupTurnRequest(
+                                        state=state,
+                                        run_dir=run_dir,
+                                        item=item,
+                                        plan_path=plan_path,
+                                        prompt_path=write_prompt(
                                             run_dir,
                                             item,
-                                            plan_path,
-                                            write_prompt(
-                                                run_dir,
-                                                item,
-                                                hook_prompt_text,
-                                                attempt_no,
-                                                suffix="hook-refusal",
-                                            ),
+                                            hook_prompt_text,
                                             attempt_no,
+                                            suffix="hook-refusal",
                                         ),
-                                        {
-                                            "log_suffix": "hook-refusal",
-                                            "label_suffix": "hook-refusal",
-                                            "tracker": tracker,
-                                            "work_dir": work_dir,
-                                            "resume_session": hook_session,
-                                        },
-                                    )
-                                else:
-                                    resume_via_launcher(
-                                        raw_launcher,
-                                        (
-                                            state,
-                                            run_dir,
-                                            item,
-                                            write_prompt(
-                                                run_dir,
-                                                item,
-                                                hook_prompt_text,
-                                                attempt_no,
-                                                suffix="hook-refusal",
-                                            ),
-                                            attempt_no,
-                                        ),
-                                        {
-                                            "session_id": hook_session,
-                                            "use_continue": False,
-                                            "log_suffix": "hook-refusal",
-                                            "label_suffix": "hook-refusal",
-                                            "work_dir": work_dir,
-                                            "tracker": tracker,
-                                        },
-                                    )
+                                        attempt_no=attempt_no,
+                                        session_id=hook_session,
+                                        work_dir=work_dir,
+                                        log_suffix="hook-refusal",
+                                        label_suffix="hook-refusal",
+                                        tracker=tracker,
+                                    ),
+                                    spawn_followup=spawn_followup,
+                                    raw_launcher=raw_launcher,
+                                    host_labels=host_labels,
+                                )
                             except (KeyboardInterrupt, StallTimeout):
                                 interrupted = True
 
@@ -57087,56 +57204,30 @@ def execute_item_core(
                             interrupted = False
                             pre_turn_head = git_head(wt_handle.path)
                             try:
-                                if host_labels == OC_HOST_LABELS:
-                                    resume_via_launcher(
-                                        raw_launcher,
-                                        (
-                                            state,
+                                _dispatch_followup_turn(
+                                    FollowupTurnRequest(
+                                        state=state,
+                                        run_dir=run_dir,
+                                        item=item,
+                                        plan_path=plan_path,
+                                        prompt_path=write_prompt(
                                             run_dir,
                                             item,
-                                            plan_path,
-                                            write_prompt(
-                                                run_dir,
-                                                item,
-                                                red_prompt_text,
-                                                attempt_no,
-                                                suffix="combined-red",
-                                            ),
+                                            red_prompt_text,
                                             attempt_no,
+                                            suffix="combined-red",
                                         ),
-                                        {
-                                            "log_suffix": "combined-red",
-                                            "label_suffix": "combined-red",
-                                            "tracker": tracker,
-                                            "work_dir": work_dir,
-                                            "resume_session": red_session,
-                                        },
-                                    )
-                                else:
-                                    resume_via_launcher(
-                                        raw_launcher,
-                                        (
-                                            state,
-                                            run_dir,
-                                            item,
-                                            write_prompt(
-                                                run_dir,
-                                                item,
-                                                red_prompt_text,
-                                                attempt_no,
-                                                suffix="combined-red",
-                                            ),
-                                            attempt_no,
-                                        ),
-                                        {
-                                            "session_id": red_session,
-                                            "use_continue": False,
-                                            "log_suffix": "combined-red",
-                                            "label_suffix": "combined-red",
-                                            "work_dir": work_dir,
-                                            "tracker": tracker,
-                                        },
-                                    )
+                                        attempt_no=attempt_no,
+                                        session_id=red_session,
+                                        work_dir=work_dir,
+                                        log_suffix="combined-red",
+                                        label_suffix="combined-red",
+                                        tracker=tracker,
+                                    ),
+                                    spawn_followup=spawn_followup,
+                                    raw_launcher=raw_launcher,
+                                    host_labels=host_labels,
+                                )
                             except (KeyboardInterrupt, StallTimeout):
                                 interrupted = True
 
@@ -57275,56 +57366,30 @@ def execute_item_core(
                             interrupted = False
                             pre_turn_head = git_head(wt_handle.path)
                             try:
-                                if host_labels == OC_HOST_LABELS:
-                                    resume_via_launcher(
-                                        raw_launcher,
-                                        (
-                                            state,
+                                _dispatch_followup_turn(
+                                    FollowupTurnRequest(
+                                        state=state,
+                                        run_dir=run_dir,
+                                        item=item,
+                                        plan_path=plan_path,
+                                        prompt_path=write_prompt(
                                             run_dir,
                                             item,
-                                            plan_path,
-                                            write_prompt(
-                                                run_dir,
-                                                item,
-                                                anchor_prompt_text,
-                                                attempt_no,
-                                                suffix="spec-anchor",
-                                            ),
+                                            anchor_prompt_text,
                                             attempt_no,
+                                            suffix="spec-anchor",
                                         ),
-                                        {
-                                            "log_suffix": "spec-anchor",
-                                            "label_suffix": "spec-anchor",
-                                            "tracker": tracker,
-                                            "work_dir": work_dir,
-                                            "resume_session": anchor_session,
-                                        },
-                                    )
-                                else:
-                                    resume_via_launcher(
-                                        raw_launcher,
-                                        (
-                                            state,
-                                            run_dir,
-                                            item,
-                                            write_prompt(
-                                                run_dir,
-                                                item,
-                                                anchor_prompt_text,
-                                                attempt_no,
-                                                suffix="spec-anchor",
-                                            ),
-                                            attempt_no,
-                                        ),
-                                        {
-                                            "session_id": anchor_session,
-                                            "use_continue": False,
-                                            "log_suffix": "spec-anchor",
-                                            "label_suffix": "spec-anchor",
-                                            "work_dir": work_dir,
-                                            "tracker": tracker,
-                                        },
-                                    )
+                                        attempt_no=attempt_no,
+                                        session_id=anchor_session,
+                                        work_dir=work_dir,
+                                        log_suffix="spec-anchor",
+                                        label_suffix="spec-anchor",
+                                        tracker=tracker,
+                                    ),
+                                    spawn_followup=spawn_followup,
+                                    raw_launcher=raw_launcher,
+                                    host_labels=host_labels,
+                                )
                             except (KeyboardInterrupt, StallTimeout):
                                 interrupted = True
 
@@ -57831,6 +57896,7 @@ def execute_item_core(
                             session_turn_counts=state.setdefault(
                                 "session_turn_counts", {}
                             ),
+                            spawn_followup=spawn_followup,
                         )
                         attempt["disposition"] = "executed"
                         attempt["finalized"] = True
@@ -58085,6 +58151,808 @@ def execute_item_core(
                 suite_baseline_run.abandon()
             with contextlib.suppress(Exception):
                 remove_suite_baseline_checkout(repo, suite_baseline_run.checkout)
+
+
+def run_queue_core(
+    run_dir: Path,
+    *,
+    binding: HostQueueBinding,
+    retry_incomplete: bool = False,
+    output_mode: str | None = None,
+    verbosity: int | None = None,
+    replace: Any = None,
+    package_root: Path | str | None = None,
+    invocation_start_mono: float | None = None,
+) -> int:
+    """Shared host-neutral queue-dispatch loop driven through a typed ``HostQueueBinding``.
+
+    Replaces the duplicated `run_queue` orchestration loops across host drivers while preserving
+    late-bound lookup of driver module collaborators (such as `execute_item`, `save_state`,
+    `write_report`, `driver_actor`, `process_backlog_close`, and `render_continuation_hint`)
+    with host-neutral fallbacks wired from ``binding`` when a third-host module omits optional
+    wrappers.
+    """
+    if not isinstance(binding, HostQueueBinding):
+        raise TypeError(
+            f"run_queue_core binding must be a HostQueueBinding, got {type(binding).__name__}"
+        )
+
+    from agent_workflows import runner_stop
+    from agent_workflows.render_stream import (
+        item_statusline as _shared_item_statusline,
+        print_final_statusline as _shared_print_final_statusline,
+    )
+    from agent_workflows.run_selection_policy import (
+        render_disposition_summary as _shared_render_disposition_summary,
+    )
+    from agent_workflows.term import should_unicode as _shared_should_unicode
+
+    driver_module = binding.driver_module
+    host_labels = binding.host_labels
+
+    def _mod(name: str, fallback: Any) -> Any:
+        if driver_module is not None:
+            val = getattr(driver_module, name, None)
+            if val is not None:
+                return val
+        return fallback
+
+    def _run_checked(argv: Sequence[str], cwd: Any = None, env: Any = None) -> str:
+        fn = _mod(
+            "run_checked",
+            lambda a, cwd=None, env=None: run_checked(
+                a, cwd=cwd, env=env, env_builder=pinned_child_env
+            ),
+        )
+        return fn(argv, cwd=cwd, env=env)
+
+    def _write_report(rd: Path, st: dict[str, Any]) -> None:
+        fn = _mod(
+            "write_report",
+            lambda r, s: write_report(r, s, labels=host_labels),
+        )
+        fn(rd, st)
+
+    def _save_state(rd: Path, st: dict[str, Any]) -> None:
+        fn = _mod(
+            "save_state",
+            lambda r, s: save_state(r, s, write_report=_write_report),
+        )
+        fn(rd, st)
+
+    def _load_state(rd: Path) -> dict[str, Any]:
+        return _mod("load_state", load_state)(rd)
+
+    def _append_jsonl(path: Path, payload: Mapping[str, Any]) -> None:
+        _mod("append_jsonl", append_jsonl)(path, payload)
+
+    def _register_signal_report(rd: Path, st: dict[str, Any]) -> None:
+        _mod("register_signal_report", register_signal_report)(rd, st)
+
+    def _emit_shutdown_report() -> Any:
+        return _mod("emit_shutdown_report", emit_shutdown_report)()
+
+    def _reconcile_interrupted(rd: Path, st: dict[str, Any]) -> None:
+        fn = _mod(
+            "reconcile_interrupted",
+            lambda r, s: reconcile_interrupted(r, s, save_state=_save_state),
+        )
+        fn(rd, st)
+
+    def _requeue_interrupted(rd: Path, st: dict[str, Any]) -> list[str]:
+        return _mod("requeue_interrupted", requeue_interrupted)(rd, st)
+
+    def _run_suite_check_fn() -> Any:
+        return _mod("run_suite_check", run_suite_check)
+
+    def _process_backlog_close(
+        rd: Path, st: dict[str, Any], it: dict[str, Any], **kw: Any
+    ) -> Any:
+        close_fn = _mod(
+            "close_backlog_item",
+            lambda r, p, i, ev, msg: close_backlog_item(
+                r, p, i, ev, msg, run_checked=_run_checked
+            ),
+        )
+        commit_fn = _mod(
+            "commit_backlog_close",
+            lambda r, i, msg: commit_backlog_close(r, i, msg, run_checked=_run_checked),
+        )
+        fn = _mod(
+            "process_backlog_close",
+            lambda r, s, item_arg, **kwargs: process_backlog_close(
+                r,
+                s,
+                item_arg,
+                run_checked=_run_checked,
+                close_backlog_item=close_fn,
+                commit_backlog_close=commit_fn,
+                host_label=host_labels.command,
+                **kwargs,
+            ),
+        )
+        return fn(rd, st, it, **kw)
+
+    def _integrate_lane_branch(
+        repo: Path, handle: Any, id6: str, validation_runner: Any
+    ) -> tuple[bool, str, str]:
+        fn = _mod(
+            "integrate_lane_branch",
+            lambda r, h, i, vr: integrate_lane_branch(
+                r,
+                h,
+                i,
+                vr,
+                host_label=host_labels.command,
+                run_checked=_run_checked,
+                action_kind="execute",
+                run_dir=run_dir,
+            ),
+        )
+        return fn(repo, handle, id6, validation_runner)
+
+    def _integrate_review_lane_branch(
+        repo: Path, handle: Any, id6: str
+    ) -> tuple[bool, str, str]:
+        fn = _mod(
+            "integrate_review_lane_branch",
+            lambda r, h, i: integrate_lane_branch(
+                r,
+                h,
+                i,
+                None,
+                host_label=host_labels.command,
+                run_checked=_run_checked,
+                action_kind=INTEGRATION_ACTION_REVIEW,
+            ),
+        )
+        return fn(repo, handle, id6)
+
+    def _integrate_stranded(rd: Path, st: dict[str, Any]) -> Any:
+        fn = _mod(
+            "_integrate_stranded_lanes",
+            lambda r, s: _integrate_stranded_lanes(
+                r,
+                s,
+                integrate=_integrate_lane_branch,
+                save_state=_save_state,
+                process_backlog_close=_process_backlog_close,
+                suite_check=_run_suite_check_fn(),
+            ),
+        )
+        return fn(rd, st)
+
+    def _retry_deferred(
+        rd: Path, st: dict[str, Any], *, poll: bool = False, ask: bool = False
+    ) -> Any:
+        fn = _mod(
+            "retry_deferred_integrations",
+            lambda r, s, poll=False, ask=False: retry_deferred_integrations(
+                r,
+                s,
+                poll=poll,
+                ask=ask,
+                integrate_lane_branch=_integrate_lane_branch,
+                integrate_review_lane_branch=_integrate_review_lane_branch,
+                make_validation_runner=_mod(
+                    "make_integration_validation_runner",
+                    make_integration_validation_runner,
+                ),
+                run_suite_check=_run_suite_check_fn(),
+                process_backlog_close=_process_backlog_close,
+                save_state=_save_state,
+            ),
+        )
+        return fn(rd, st, poll=poll, ask=ask)
+
+    def _observe_stop(
+        rd: Path,
+        level: int | None,
+        cur_setid: str | None,
+        existing: runner_stop.WindDown | None,
+    ) -> runner_stop.WindDown | None:
+        return _mod("_observe_between_turn_stop", _observe_between_turn_stop)(
+            rd, level, cur_setid, existing
+        )
+
+    def _record_stop(rd: Path, st: dict[str, Any], wd: runner_stop.WindDown) -> None:
+        _mod("_record_deliberate_stop", _record_deliberate_stop)(rd, st, wd)
+
+    def _driver_actor(st: dict[str, Any]) -> str:
+        fn = _mod(
+            "driver_actor",
+            lambda s: driver_actor(s, labels=host_labels),
+        )
+        return fn(st)
+
+    def _render_continuation_hint(
+        st: dict[str, Any], rd: Path, driver_cmd: str | None = None
+    ) -> str:
+        fn = _mod(
+            "render_continuation_hint",
+            lambda s, r, d=None: render_continuation_hint(s, r, d, labels=host_labels),
+        )
+        return fn(st, rd) if driver_cmd is None else fn(st, rd, driver_cmd)
+
+    def _default_execute_item(
+        rd: Path,
+        st: dict[str, Any],
+        it: dict[str, Any],
+        recovery: bool = False,
+        tracker: StreamTracker | None = None,
+    ) -> None:
+        pal_cls = _mod("Palette", Palette)
+        color_fn = _mod("should_color", should_color)
+        statusline_cm = _mod("item_statusline", _shared_item_statusline)
+        pal_item = pal_cls(color_fn(sys.stdout))
+        with statusline_cm(
+            rd,
+            st,
+            it,
+            pal=pal_item,
+            tracker=tracker,
+            runner=binding.runner_label,
+        ):
+            execute_item_core(
+                rd,
+                st,
+                it,
+                recovery,
+                binding=binding,
+                tracker=tracker,
+            )
+
+    state = _load_state(run_dir)
+    _register_signal_report(run_dir, state)
+    display_options = {
+        key: value
+        for key, value in (
+            ("output_mode", output_mode),
+            ("verbosity", None if verbosity is None else int(verbosity)),
+        )
+        if value is not None
+    }
+    if display_options:
+        state.setdefault("options", {}).update(display_options)
+        _save_state(run_dir, state)
+    _reconcile_interrupted(run_dir, state)
+    if _requeue_interrupted(run_dir, state):
+        _save_state(run_dir, state)
+    if retry_incomplete:
+        for item in state["queue"]:
+            if runner_stop.is_indeterminate(item):
+                continue
+            if item.get("action") == "skip":
+                continue
+            if item["status"] in {
+                "interrupted",
+                "substantially-complete",
+                "partial",
+                "failed-safely",
+                "blocked",
+                "dependency-blocked",
+                "fail-gate",
+                "fail-begin",
+                "fail-lane",
+                "fail-verify",
+                "fail-depend",
+                "fail-merge",
+                "not-run",
+                "failed",
+                "integration-blocked",
+                "merge-conflict",
+                "integration-deferred",
+                "merge-needs-human",
+                "merge-refused",
+                "merge-retry",
+                "merge-unchecked",
+            }:
+                remark_attended_on_requeue(item)
+                _archive_prior_stopped(item)
+                item["requeue_from_status"] = item["status"]
+                item["status"] = "queued"
+                item["recovery_next"] = True
+        _save_state(run_dir, state)
+
+    refusal_rc = refuse_unresolved_indeterminate_resume(
+        run_dir,
+        state,
+        host_cmd=host_labels.command,
+        save_state=_save_state,
+        write_report=_write_report,
+    )
+    if refusal_rc is not None:
+        return refusal_rc
+
+    _integrate_stranded(run_dir, state)
+    tracker_cls = _mod("StreamTracker", StreamTracker)
+    tracker = tracker_cls()
+    tracker.seed_from_state(state)
+    state["_tracker"] = tracker
+    if invocation_start_mono is None:
+        invocation_start_mono = time.monotonic()
+    state["_invocation_start_mono"] = invocation_start_mono
+
+    wind_down: runner_stop.WindDown | None = None
+    current_setid: str | None = None
+    previous_id6: str | None = None
+    integration_progressed = False
+    stop_recorded = False
+    rounds_used = int(state.get("question_rounds_used", 0))
+    stopped_at_checkpoint = False
+    while True:
+        level = runner_stop.poll_stop(run_dir)
+        state = _load_state(run_dir)
+        state["_invocation_start_mono"] = invocation_start_mono
+        _register_signal_report(run_dir, state)
+        wind_down = _observe_stop(run_dir, level, current_setid, wind_down)
+        if restart_on_new_code_if_needed(
+            run_dir,
+            state,
+            host_labels=host_labels,
+            previous_id6=previous_id6,
+            made_progress=(previous_id6 is not None) or integration_progressed,
+            stop_level=level,
+            replace=replace,
+            package_root=package_root,
+        ) in ("restart", "limit-reached"):
+            break
+        integration_progressed = False
+        if state.get("runaway_escalation"):
+            break
+        with contextlib.suppress(Exception):
+            from agent_workflows.notify import telegram as notify_telegram
+
+            notify_telegram.ensure_receiver(
+                run_dir, repo=Path(state.get("repo") or Path.cwd())
+            )
+        from agent_workflows import question_inbox
+
+        with contextlib.suppress(Exception):
+            question_inbox.ingest_answers_file(run_dir, state)
+        if consume_answers(run_dir, state):
+            _save_state(run_dir, state)
+            state = _load_state(run_dir)
+            _register_signal_report(run_dir, state)
+        with contextlib.suppress(Exception):
+            from agent_workflows.notify import core as notify_core
+
+            notify_core.dispatch_checkpoint(
+                run_dir, state, Path(state.get("repo") or Path.cwd())
+            )
+        if _mod("cascade_dependency_blocked", cascade_dependency_blocked)(
+            state,
+            run_dir,
+            recovery_hint=host_labels.dependency_block_recovery,
+        ):
+            _save_state(run_dir, state)
+            state = _load_state(run_dir)
+        deferred_before = {it.get("id6") for it in deferred_integration_items(state)}
+        if deferred_before:
+            _retry_deferred(run_dir, state)
+            _save_state(run_dir, state)
+            state = _load_state(run_dir)
+            _register_signal_report(run_dir, state)
+            if any(
+                it.get("id6") in deferred_before and it.get("status") == "executed"
+                for it in state.get("queue", [])
+            ):
+                integration_progressed = True
+        update_awaiting_upstream(state)
+        queued = [item for item in state["queue"] if item["status"] == "queued"]
+        if not queued and not deferred_integration_items(state):
+            if wind_down is not None and not stop_recorded:
+                _record_stop(run_dir, state, wind_down)
+                stop_recorded = True
+            drain_act = drain_parked_questions(
+                run_dir,
+                state,
+                labels=host_labels,
+                rounds_used=rounds_used,
+                save_state=_save_state,
+                append_jsonl=_append_jsonl,
+            )
+            if drain_act == "continue":
+                rounds_used += 1
+                state = _load_state(run_dir)
+                continue
+            report_parked_drain_summary(run_dir, state)
+            break
+        runnable = None
+        by_id = {entry["id6"]: entry for entry in state["queue"]}
+        dep_status_fn = _mod("dependency_status", dependency_status)
+        for item in sorted(queued, key=lambda it: dispatch_sort_key(it, by_id)):
+            satisfied, _ = dep_status_fn(item, state)
+            if satisfied:
+                runnable = item
+                break
+        if (
+            wind_down is not None
+            and runnable is not None
+            and not wind_down.permits(runnable.get("setid"))
+        ):
+            if not stop_recorded:
+                _record_stop(run_dir, state, wind_down)
+                stop_recorded = True
+            break
+        if runnable is None:
+            if wind_down is not None:
+                if not stop_recorded:
+                    _record_stop(run_dir, state, wind_down)
+                    stop_recorded = True
+                break
+            if deferred_integration_items(state):
+                _retry_deferred(run_dir, state, poll=True, ask=True)
+                _save_state(run_dir, state)
+                state = _load_state(run_dir)
+                _register_signal_report(run_dir, state)
+                if deferred_integration_items(state):
+                    resolve_exhausted_deferrals(
+                        run_dir,
+                        state,
+                        save_state=_save_state,
+                        append_jsonl=_append_jsonl,
+                    )
+                    _save_state(run_dir, state)
+                if [it for it in state["queue"] if it["status"] == "queued"]:
+                    continue
+            peer_wait = wait_for_peer_prerequisites(
+                run_dir,
+                state,
+                queued,
+                append_jsonl=_append_jsonl,
+            )
+            if peer_wait.released:
+                state = _load_state(run_dir)
+                _register_signal_report(run_dir, state)
+                continue
+            if peer_wait.stopped:
+                if runner_stop.poll_stop(run_dir) in runner_stop.BETWEEN_TURN_LEVELS:
+                    continue
+                stopped_at_checkpoint = True
+                break
+            drain_act = drain_parked_questions(
+                run_dir,
+                state,
+                labels=host_labels,
+                rounds_used=rounds_used,
+                save_state=_save_state,
+                append_jsonl=_append_jsonl,
+            )
+            if drain_act == "continue":
+                rounds_used += 1
+                state = _load_state(run_dir)
+                continue
+            dep_detailed_fn = _mod(
+                "dependency_status_detailed", dependency_status_detailed
+            )
+            classify_drain_fn = _mod("classify_drain_block", classify_drain_block)
+            record_transient_fn = _mod(
+                "record_transient_dependency_wait", record_transient_dependency_wait
+            )
+            term_states = _mod("TERMINAL_STATES", TERMINAL_STATES)
+            exec_succ_states = _mod(
+                "EXECUTION_SUCCESS_STATES", EXECUTION_SUCCESS_STATES
+            )
+            succ_states = _mod("SUCCESS_STATES", SUCCESS_STATES)
+            parse_dep_fn = _mod("parse_dependency_token", parse_dependency_token)
+            for item in queued:
+                _, missing, why = dep_detailed_fn(item, state)
+                verdict = classify_drain_fn(
+                    item,
+                    state,
+                    missing,
+                    why,
+                    terminal_states=term_states,
+                    success_states=exec_succ_states,
+                    review_success_states=succ_states,
+                    parse_token=parse_dep_fn,
+                )
+                if verdict.transient:
+                    if waits_on_awaiting_human(item, state):
+                        upstream_ids = find_awaiting_human_upstream(item, state)
+                        up_str = ", ".join(upstream_ids) or "upstream"
+                        parked_hint: str | None = (
+                            f"item left queued: prerequisite {up_str} is parked awaiting answers; "
+                            "answer with 'aw runs answer'"
+                        )
+                    else:
+                        parked_hint = None
+                    record_transient_fn(
+                        run_dir,
+                        item,
+                        verdict,
+                        unsatisfied=missing,
+                        reasons=why,
+                        append_jsonl=_append_jsonl,
+                        recovery_hint=parked_hint,
+                    )
+                    continue
+                item["status"] = "fail-depend"
+                item["unsatisfied_dependencies"] = missing
+                item["unsatisfied_dependency_reasons"] = why
+                item["dependency_block_recovery"] = (
+                    host_labels.dependency_block_recovery
+                )
+                _append_jsonl(
+                    run_dir / "events.jsonl",
+                    {
+                        "at": utc_now(),
+                        "event": "dependency-blocked",
+                        "id6": item["id6"],
+                        "dependencies": missing,
+                        "reasons": why,
+                        "recovery": host_labels.dependency_block_recovery,
+                        "block_class": verdict.verdict,
+                        "block_detail": verdict.detail,
+                    },
+                )
+            _save_state(run_dir, state)
+            report_parked_drain_summary(run_dir, state)
+            break
+        recovery = bool(runnable.pop("recovery_next", False))
+        _mod("update_execution_order", update_execution_order)(state, runnable)
+        if runnable.get("action") == "orchestrate":
+            record_startup_first_execution(
+                run_dir,
+                state,
+                save_state=_save_state,
+                append_jsonl_fn=_append_jsonl,
+            )
+            _mod("dispatch_orchestrator_item", dispatch_orchestrator_item)(
+                Path(state["repo"]),
+                run_dir,
+                state,
+                runnable,
+                actor=_driver_actor(state),
+                terminal_states=_mod("TERMINAL_STATES", TERMINAL_STATES),
+                success_states=_mod(
+                    "EXECUTION_SUCCESS_STATES", EXECUTION_SUCCESS_STATES
+                ),
+                recovery_hint=host_labels.dependency_block_recovery,
+                host=binding.host_key,
+                process_backlog_close=_process_backlog_close,
+            )
+            _save_state(run_dir, state)
+            continue
+        if skip_dispatch_if_already_landed(
+            Path(state["repo"]),
+            run_dir,
+            state,
+            runnable,
+            save_state=_save_state,
+            append_jsonl=_append_jsonl,
+        ):
+            _save_state(run_dir, state)
+            continue
+        if refuse_undispatchable_typed_entry(
+            Path(state["repo"]),
+            run_dir,
+            state,
+            runnable,
+            save_state=_save_state,
+            append_jsonl=_append_jsonl,
+        ):
+            _save_state(run_dir, state)
+            continue
+        if hold_attended_if_unattended(
+            run_dir,
+            state,
+            runnable,
+            save_state=_save_state,
+            append_jsonl=_append_jsonl,
+        ):
+            _save_state(run_dir, state)
+            continue
+        current_setid = runnable.get("setid")
+        previous_id6 = runnable["id6"]
+        record_startup_first_execution(
+            run_dir,
+            state,
+            save_state=_save_state,
+            append_jsonl_fn=_append_jsonl,
+        )
+        try:
+            _mod("execute_item", _default_execute_item)(
+                run_dir, state, runnable, recovery=recovery, tracker=tracker
+            )
+        except ToolIdentityError as exc:
+            fail_item_on_tool_identity(
+                run_dir,
+                state,
+                runnable,
+                exc,
+                save_state=_save_state,
+                append_jsonl=_append_jsonl,
+                host_labels=host_labels,
+            )
+            with contextlib.suppress(Exception):
+                from agent_workflows import tab_status as _tab_status
+
+                _tab_status.refresh_active_failure(state)
+        except KeyboardInterrupt:
+            if "just-terminate-no-cleanup" in str(sys.exc_info()[1] or ""):
+                _save_state(run_dir, state)
+            else:
+                state = _load_state(run_dir)
+                reclaim_fn = _mod(
+                    "reclaim_lanes_on_interrupt", reclaim_lanes_on_interrupt
+                )
+                print_lane_fn = _mod(
+                    "print_lane_interrupt_report", print_lane_interrupt_report
+                )
+                disable_prompt_fn = _mod("disable_lane_prompt", lambda: None)
+                try:
+                    lanes = reclaim_fn(
+                        Path(state["repo"]), run_dir, state, reason="interrupt"
+                    )
+                    _save_state(run_dir, state)
+                    print_lane_fn(lanes)
+                except KeyboardInterrupt:
+                    disable_prompt_fn()
+                    with contextlib.suppress(Exception):
+                        lanes = reclaim_fn(
+                            Path(state["repo"]),
+                            run_dir,
+                            state,
+                            interactive=False,
+                            reason="repeated-interrupt",
+                        )
+                        _save_state(run_dir, state)
+                        print_lane_fn(lanes)
+                except Exception:
+                    pass
+            raise
+        except runner_stop.StopNowForce:
+            stopped_at_checkpoint = True
+            state = _load_state(run_dir)
+            break
+        except runner_stop.StopAtCheckpoint:
+            stopped_at_checkpoint = True
+            state = _load_state(run_dir)
+            break
+        except DriverError as exc:
+            runnable["status"] = "failed-safely"
+            runnable["driver_error"] = str(exc)
+            _save_state(run_dir, state)
+            _append_jsonl(
+                run_dir / "events.jsonl",
+                {
+                    "at": utc_now(),
+                    "event": "ipd-driver-error",
+                    "id6": runnable["id6"],
+                    "error": str(exc),
+                },
+            )
+            print(f"IPD {runnable['id6']} failed safely: {exc}", file=sys.stderr)
+            with contextlib.suppress(Exception):
+                from agent_workflows import tab_status as _tab_status
+
+                _tab_status.refresh_active_failure(state)
+        else:
+            with contextlib.suppress(Exception):
+                from agent_workflows import tab_status as _tab_status
+
+                _tab_status.refresh_active_failure(state)
+            handle_zero_work_retry(
+                repo=Path(state["repo"]),
+                run_dir=run_dir,
+                state=state,
+                item=runnable,
+                host_labels=host_labels,
+                save_state=_save_state,
+                append_jsonl=_append_jsonl,
+            )
+
+    state = _load_state(run_dir)
+    with contextlib.suppress(Exception):
+        retire_review_sweep_lane(
+            Path(state["repo"]), run_dir, state, save_state=_save_state
+        )
+        state = _load_state(run_dir)
+    with contextlib.suppress(Exception):
+        reclaim_run_lanes(Path(state["repo"]), run_dir, state)
+        _save_state(run_dir, state)
+        state = _load_state(run_dir)
+    _write_report(run_dir, state)
+    pal_cls = _mod("Palette", Palette)
+    color_fn = _mod("should_color", should_color)
+    unicode_fn = _mod("should_unicode", _shared_should_unicode)
+    pal = pal_cls(color_fn(sys.stdout), use_unicode=unicode_fn(sys.stdout))
+    exit_reason = None
+    if wind_down is not None:
+        exit_reason = (
+            f"STOPPED (Level {wind_down.level}: "
+            f"{runner_stop.LEVEL_NAMES.get(wind_down.level, 'wind-down')})"
+        )
+    elif stopped_at_checkpoint:
+        exit_reason = "STOPPED (at checkpoint)"
+    elif state.get("runaway_escalation"):
+        esc = state["runaway_escalation"]
+        p = esc.get("parked", 0)
+        d = esc.get("dispatched", 0)
+        r = esc.get("ratio", 0.0)
+        exit_reason = (
+            f"RUNAWAY ESCALATION ({p} of {d} dispatched items parked, ratio {r:.2f})"
+        )
+    if exit_reason:
+        state["exit_reason"] = exit_reason
+        _save_state(run_dir, state)
+    with contextlib.suppress(Exception):
+        from agent_workflows.notify import core as notify_core
+
+        notify_core.dispatch_checkpoint(
+            run_dir, state, Path(state.get("repo") or Path.cwd())
+        )
+    with contextlib.suppress(Exception):
+        from agent_workflows.notify import telegram as notify_telegram
+
+        notify_telegram.stop_receiver()
+    print(
+        _mod("render_run_summary_table", render_run_summary_table)(
+            state,
+            run_dir,
+            tracker=tracker,
+            pal=pal,
+            exit_reason=exit_reason,
+            driver_label=binding.driver_label,
+            use_unicode=unicode_fn(sys.stdout),
+        )
+    )
+    in_queue_id6s = [
+        str(it["id6"])
+        for it in state.get("queue", [])
+        if isinstance(it, dict) and it.get("id6")
+    ]
+    _mod("report_run_spec_edits", report_run_spec_edits)(state)
+    _mod("report_driver_committed_reviews", report_driver_committed_reviews)(state)
+    _mod("report_discarded_user_config", report_discarded_user_config)(run_dir)
+    _mod("report_discarded_aw_home", report_discarded_aw_home)(run_dir)
+    for _summary_line in _mod(
+        "render_disposition_summary", _shared_render_disposition_summary
+    )(
+        state.get("queue", []),
+        refusal_reader=_mod("refusal_of_item", refusal_of_item),
+        in_queue_id6s=in_queue_id6s,
+    ):
+        print(_summary_line)
+    if state.get("lanes_summary"):
+        print(state["lanes_summary"])
+    print(_render_continuation_hint(state, run_dir))
+    _mod("report_red_ci_warning", report_red_ci_warning)(state)
+    from agent_workflows import review_basis as _review_basis
+
+    _review_basis.report_stale_bases(
+        state.get("repo") or Path.cwd(),
+        host=binding.host_key,
+        run_id=str(state.get("run_id") or ""),
+    )
+    state["_summary_table_printed"] = True
+    _register_signal_report(run_dir, state)
+    _emit_shutdown_report()
+    run_options = state.get("options") or {}
+    _mod("print_final_statusline", _shared_print_final_statusline)(
+        state,
+        run_dir,
+        tracker=tracker,
+        pal=pal,
+        runner=binding.runner_label,
+        model=run_options.get("model"),
+        variant=run_options.get("variant"),
+    )
+    with contextlib.suppress(Exception):
+        from agent_workflows import term as _term_bell
+
+        _term_bell.ring_bell()
+    with contextlib.suppress(Exception):
+        from agent_workflows import tab_status as _tab_status
+
+        _tab_status.mark_active_finished(state, paused=parked_question_count(state) > 0)
+    return run_exit_code(
+        state["queue"],
+        stopped=wind_down is not None or stopped_at_checkpoint,
+        state=state,
+    )
 
 
 # ==================================================================================================
@@ -59857,12 +60725,7 @@ def perform_coordinator_proposal_file(
                 elif size == "small":
                     setid = f"prop-{item_id6}"
                     title = f"Proposal from {item_id6}: {clean_summary}"
-                    effective_labels = host_labels or (
-                        AGY_HOST_LABELS
-                        if "agy"
-                        in str(state.get("options", {}).get("driver", "")).lower()
-                        else OC_HOST_LABELS
-                    )
+                    effective_labels = _resolve_host_labels(state, labels=host_labels)
                     actor = driver_actor(dict(state), labels=effective_labels)
                     plans_dir = resolved_records_dir / "plans" / "pending"
                     before_plans = (
@@ -60227,11 +61090,8 @@ def perform_coordinator_proposal_file(
                     elif size == "small":
                         setid = f"prop-{item_id6}"
                         title = f"Proposal from {item_id6}: {clean_summary}"
-                        effective_labels = host_labels or (
-                            AGY_HOST_LABELS
-                            if "agy"
-                            in str(state.get("options", {}).get("driver", "")).lower()
-                            else OC_HOST_LABELS
+                        effective_labels = _resolve_host_labels(
+                            state, labels=host_labels
                         )
                         actor = driver_actor(dict(state), labels=effective_labels)
                         scaffold_cmd = pinned_module_argv(
@@ -62104,6 +62964,8 @@ def unclosed_backlog_items(
 def render_unclosed_report(
     state: dict[str, Any],
     run_dir: Path | str | None = None,
+    *,
+    host_labels: HostLabels | None = None,
 ) -> str:
     """Grouped human-readable report of backlog items left open (E-03)."""
     classified = classify_unclosed(state, run_dir=run_dir)
@@ -62148,8 +63010,7 @@ def render_unclosed_report(
                 elif re.match(r"^\d{2}:\d{2}:\d{2}$", at_str):
                     stop_requested_time = at_str
 
-    caps = state.get("host_capabilities") or {}
-    labels = AGY_HOST_LABELS if caps.get("host") == "antigravity" else OC_HOST_LABELS
+    labels = _resolve_host_labels(state, labels=host_labels)
     run_id = str(state.get("run_id") or state.get("id") or "run-...")
 
     groups_by_cause: dict[str, list[UnclosedItem]] = {

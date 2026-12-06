@@ -1,6 +1,6 @@
 ---
 id: 91nus-hir44
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/91nus-hir44.jsonl; use `aw show 91nus-hir44`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Extract the host-neutral queue-driver adapter seam
@@ -11,7 +11,7 @@ Create the smallest host-neutral queue-driver adapter seam in `agent_workflows/r
 
 ## Detailed Implementation Checklist (TODO)
 
-- [ ] E-02 Define a typed `HostQueueBinding` and shared `run_queue_core` entry point in `agent_workflows/runner_shared.py`, and remove binary OpenCode/Antigravity host branches from shared execution, follow-up, and reporting paths (`72zaw-gop28` R-06).
+- [x] E-02 Define a typed `HostQueueBinding` and shared `run_queue_core` entry point in `agent_workflows/runner_shared.py`, and remove binary OpenCode/Antigravity host branches from shared execution, follow-up, and reporting paths (`72zaw-gop28` R-06).
   - Depends on: none
   - Expected outcome:
     - `agent_workflows/runner_shared.py::HostQueueBinding` (frozen dataclass or `NamedTuple` with no silent defaults on `host_labels` or turn callbacks, matching `HostLabels`'s fail-closed construction invariant) declares `host_labels`, `host_key`, `driver_label`, `runner_label`, `spawn_executor`, `spawn_verifier` (enforcing a fresh session with no inherited `session_id` or `use_continue` and explicit `work_dir`), `spawn_followup` (taking a typed `FollowupTurnRequest` carrying prompt, attempt, worktree, session, and suffix metadata), optional `observe_host_model`, and late-bound `driver_module` access.
@@ -20,18 +20,18 @@ Create the smallest host-neutral queue-driver adapter seam in `agent_workflows/r
     - All 13 hardcoded `if host_labels == OC_HOST_LABELS:` `resume_via_launcher` branches in `agent_workflows/runner_shared.py` (`_integrate_production_lane_with_conformance_retry`, `handle_review_orchestrator_readiness`, `run_review_sequence`, `perform_carrier_verification`, and nine sites in `execute_item_core`) route through `binding.spawn_followup` (falling back to the legacy `raw_launcher` adapter only when `binding` is omitted).
     - All binary `"agy" if ... else "oc"` / `AGY_HOST_LABELS if ... else OC_HOST_LABELS` switches on the queue, execution, session-isolation, escalation, proposal, and unclosed-report paths (`_host_key_for_labels`, `_detect_state_host`, `enforce_orchestrator_probe_gate`, `check_runaway_escalation`, five `host_name` sites in `execute_item_core`, `perform_coordinator_proposal_file`, and `render_unclosed_report`) resolve from the supplied `HostLabels` or `host_labels_for_driver_id` so a third host is never misclassified as OpenCode or Antigravity and cross-host resume clears incompatible sessions.
     - `agent_workflows/runner_shared.py` never imports `agent_workflows/runners/oc.py` or `agent_workflows/runners/agy.py`, and does not add `KIRO_HOST_LABELS` (fenced to `92tab-hes52` so the two-host registry guard in `tests/test_hostdedup_third_host.py` stays green).
-  - Execution state: pending
-- [ ] E-03 Refactor `agent_workflows/runners/oc.py` and `agent_workflows/runners/agy.py` to build their `HostQueueBinding` per call and delegate `execute_item` and `run_queue` to `agent_workflows/runner_shared.py::execute_item_core` and `agent_workflows/runner_shared.py::run_queue_core` (`72zaw-gop28` R-06).
+  - Execution state: performed
+- [x] E-03 Refactor `agent_workflows/runners/oc.py` and `agent_workflows/runners/agy.py` to build their `HostQueueBinding` per call and delegate `execute_item` and `run_queue` to `agent_workflows/runner_shared.py::execute_item_core` and `agent_workflows/runner_shared.py::run_queue_core` (`72zaw-gop28` R-06).
   - Depends on: E-02
   - Expected outcome:
     - `agent_workflows/runners/oc.py::execute_item` and `agent_workflows/runners/oc.py::run_queue`, and `agent_workflows/runners/agy.py::execute_item` and `agent_workflows/runners/agy.py::run_queue`, route through `HostQueueBinding`, `execute_item_core`, and `run_queue_core` while preserving their public function signatures (including `agent_workflows/runners/agy.py::run_queue(..., retry_incomplete: bool = False)`), parser APIs, argument-vector (argv) construction, stream parsing, attended-turn launch, `item_statusline` labels, retry, stop, review, audit, integration, and `driver.id`/`driver.path`/`driver.sha256` attribution.
     - Both drivers construct their binding at call time and resolve `run_opencode` / `run_agy_turn`, `execute_item`, `save_state`, `write_report`, `driver_begin`, `driver_finalize`, `run_suite_check`, `process_backlog_close`, and `run_checked` late through their own module namespace, and preserve the positional calling shape of `run_opencode` and `run_agy_turn` inside `spawn_followup` via `runner_shared.resume_via_launcher`, so existing monkeypatch test doubles and `agent_workflows/host_sandbox_profile.py::_capture_turn_argv` keep working without modification.
-  - Execution state: pending
-- [ ] E-04 Add behavioral tests in `tests/test_runner_queue_binding.py` covering binding construction, third-host queue/item/follow-up/verifier dispatch, host-label attribution, cross-host session clearing, and fresh-subprocess driver independence (`72zaw-gop28` R-06).
+  - Execution state: performed
+- [x] E-04 Add behavioral tests in `tests/test_runner_queue_binding.py` covering binding construction, third-host queue/item/follow-up/verifier dispatch, host-label attribution, cross-host session clearing, and fresh-subprocess driver independence (`72zaw-gop28` R-06).
   - Depends on: E-03
   - Expected outcome:
     - Behavioral outcome tests (conforming to `GUIDING_PRINCIPLES.md` P16: exercising real callables and subprocesses, never inspecting source code via `ast`, `inspect`, `read_text`, or regex) prove: (1) missing required `HostQueueBinding` fields fail closed with `TypeError`; (2) a synthetic third host (`HostLabels` + `HostQueueBinding`, registered only inside the test with teardown) executes a multi-item queue through `runner_shared.run_queue_core` and `runner_shared.execute_item_core`—including normal turn, follow-up/re-ask turn via `spawn_followup`, fresh-session verifier turn via `spawn_verifier` (asserting no executor `session_id` leaks and `work_dir` is forwarded), and host-specific attribution without falling back to `"oc"` or `"agy"`; (3) cross-host resume clears sessions when switching between a third host and OpenCode/Antigravity; (4) `agent_workflows.runners.oc.run_queue` and `agent_workflows.runners.agy.run_queue` delegate to `runner_shared.run_queue_core` with their own late-bound collaborators and host labels; and (5) in a fresh Python subprocess with a `sys.meta_path` blocker forbidding `agent_workflows.runners.oc` and `agent_workflows.runners.agy`, `agent_workflows.runner_shared` imports cleanly and executes `run_queue_core` for a third-host binding without loading either driver.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -111,18 +111,54 @@ Spec `72zaw-gop28` (`Spec: Kiro CLI V3 runner host`, R-06) already specifies hos
 - Resolution or deferral rationale: Yes. The seam is not accepted until both existing drivers exercise it, because otherwise the new abstraction has no behavioral parity evidence and Kiro would create a third implementation path.
 
 ## Validation and cross-check (verify before reporting done)
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Covers `72zaw-gop28` R-06. Paste actual runner output from (1) `python3 -m pytest tests/test_runner_queue_binding.py tests/test_runner_fallback_bindings.py tests/test_runner_shared.py` demonstrating fail-closed `HostQueueBinding` construction, third-host dispatch through `run_queue_core` and `execute_item_core` (including follow-up turns via `spawn_followup`, fresh-session verifier turns with `work_dir`, and non-OC/AGY host-key attribution across cross-host resume and escalation/reporting paths) with zero regression for legacy `execute_item_core` callers, and (2) `python3 -m mypy agent_workflows/runner_shared.py agent_workflows/runners/oc.py agent_workflows/runners/agy.py` exiting 0.
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    1. `python3 -m pytest tests/test_runner_queue_binding.py tests/test_runner_fallback_bindings.py tests/test_runner_shared.py` (exit 0):
+       ```text
+       NOTE: 1 tests were deselected by -m/-k and did not run (this run's marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+       ============================== SLOW TESTS REPORT ===============================
+       0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+       175 passed in 6.33s
+       ```
+    2. `python3 -m mypy agent_workflows/runner_shared.py agent_workflows/runners/oc.py agent_workflows/runners/agy.py` (exit 0):
+       ```text
+       Success: no issues found in 3 source files
+       ```
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: Covers `72zaw-gop28` R-06. Paste actual runner output from `python3 -m pytest tests/test_oc_runipd.py tests/test_agy_runipd_cli.py tests/test_hostdedup_third_host.py tests/test_runner_delegation_and_host_independence.py tests/test_runner_stop_triggers_e2e.py tests/test_runner_resume_clears_stop.py tests/test_runner_fullauto_and_sweep_fixes.py tests/test_runner_backlog_close_behavior.py tests/test_host_sandbox_profile.py` proving OpenCode and Antigravity preserve argv, parser, late-bound monkeypatch, lifecycle, retry, stop, review, audit, integration, sandbox-probe, and host-identity behavior after adopting `HostQueueBinding` and `run_queue_core`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    `python3 -m pytest tests/test_oc_runipd.py tests/test_agy_runipd_cli.py tests/test_hostdedup_third_host.py tests/test_runner_delegation_and_host_independence.py tests/test_runner_stop_triggers_e2e.py tests/test_runner_resume_clears_stop.py tests/test_runner_fullauto_and_sweep_fixes.py tests/test_runner_backlog_close_behavior.py tests/test_host_sandbox_profile.py` (exit 0):
+    ```text
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    402 passed, 1 skipped in 26.22s
+    ```
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: Covers `72zaw-gop28` R-06. Paste actual runner output from (1) `python3 -m pytest tests/test_runner_queue_binding.py` showing the fresh-subprocess `sys.meta_path` import-independence test (importing and driving `runner_shared.run_queue_core` with both `agent_workflows.runners.oc` and `agent_workflows.runners.agy` blocked) and all third-host binding/delegation/attribution tests passing, (2) full-suite `python3 -m pytest` passing, and (3) `aw sanitize --agent` returning clean (exit 0).
   - Observed evidence:
-  - Result: pending
+    1. `python3 -m pytest tests/test_runner_queue_binding.py` (exit 0):
+       ```text
+       ....................                                                     [100%]
+       ============================== SLOW TESTS REPORT ===============================
+       0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+       20 passed in 3.97s
+       ```
+    2. Full test suite via `aw suite` (running `python3 -m pytest`, exit 0):
+       ```text
+       NOTE: 9268 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+       ============================== SLOW TESTS REPORT ===============================
+       WARNING: 1 test(s) exceeded 2s and are not listed in tests/slow_allowlist.txt:
+           3.40s  tests/test_notify_cli.py::test_listen_lifecycle_and_answering
+       3927 passed, 1 skipped, 11 warnings in 79.72s (0:01:19)
+       ```
+    3. `aw sanitize --agent` (exit 0):
+       ```text
+       {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11364,"findings":0,"evidence":["leak-scan"],"next":null}
+       ```
+  - Result: pass
 
 
 ## Approval and execution gate
