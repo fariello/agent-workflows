@@ -44603,6 +44603,7 @@ def _initialize_run_core_once(
 
     preflight_events: list[dict[str, Any]] = []
     unanswered_preflight: list[tuple[dict[str, Any], PreflightQuestion]] = []
+    current_hashes: dict[str, str] = {}
 
     if not getattr(args, "prepare_only", False):
         blocking_only = bool(getattr(args, "blocking_only", False))
@@ -44713,7 +44714,7 @@ def _initialize_run_core_once(
                     flush=True,
                 )
 
-            current_hashes: dict[str, str] = {
+            current_hashes = {
                 _preflight_target_path(q): q.artifact_hash for q in preflight_qs
             }
 
@@ -44938,6 +44939,9 @@ def _initialize_run_core_once(
             for q in qs_for_item:
                 if q.blocking:
                     has_blocking = True
+                parked_hash = current_hashes.get(
+                    _preflight_target_path(q), q.artifact_hash
+                )
                 if q.format == "v2" and q.payload:
                     q_payload: dict[str, Any] = dict(q.payload)
                     q_set_id = str(
@@ -44956,7 +44960,7 @@ def _initialize_run_core_once(
                             "artifact_id6": q.artifact_id6,
                             "set_id": q_set_id,
                             "artifact_path": q.log_path,
-                            "artifact_hash": q.artifact_hash,
+                            "artifact_hash": parked_hash,
                             "action": "preflight",
                             "format": "v2",
                             "blocking": q.blocking,
@@ -44972,7 +44976,7 @@ def _initialize_run_core_once(
                         "text": q.text,
                         "artifact_id6": q.artifact_id6,
                         "artifact_path": q.artifact_path,
-                        "artifact_hash": q.artifact_hash,
+                        "artifact_hash": parked_hash,
                         "gates_verdict": q.blocking,
                         "action": "preflight",
                         "oq_id": q.oq_id,

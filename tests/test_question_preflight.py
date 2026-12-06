@@ -1813,3 +1813,84 @@ def test_v2_preflight_non_interactive_parks_valid_v2_record(tmp_path: Path) -> N
     ans_md_text = ans_md.read_text(encoding="utf-8")
     assert "Keep single SQLite file" in ans_md_text
     assert "Recommendation (strong)" in ans_md_text
+
+
+@pytest.mark.core
+def test_v2_preflight_partial_answer_then_park_uses_refreshed_log_hash(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Answering one v2 question and skipping a second on the same plan parks the skipped question with the post-commit log hash so resume succeeds."""
+    from agent_workflows import meta_cli, open_questions
+
+    repo = _create_test_repo(tmp_path)
+    _create_plan_with_oqs(repo, "v2k002", setid="runneroq", order=1, oqs=[])
+    _add_and_commit_v2_question(
+        repo, "v2k002", _sample_v2_choice_payload("v2k002", "OQ-01", blocking=True)
+    )
+    log_path = _add_and_commit_v2_question(
+        repo, "v2k002", _sample_v2_free_text_payload("v2k002", "OQ-02", blocking=True)
+    )
+    hash_before_preflight = runner_shared.sha256_file(log_path)
+
+    # Answer OQ-01 with option 1, then skip OQ-02 (empty line) so OQ-02 is parked.
+    monkeypatch.setattr("sys.stdin", _FakeTTYInput([b"1\n", b"\n"]))
+    monkeypatch.setattr("sys.stderr", _FakeTTYOutput())
+    monkeypatch.setattr("select.select", lambda r, _w, _x, _t=None: (r, [], []))
+
+    args = argparse.Namespace(
+        repo=str(repo),
+        selectors=["pending"],
+        prepare_only=False,
+        blocking_only=False,
+        question_timeout=60,
+        output_mode="clean",
+        verbosity=0,
+        yes=True,
+    )
+    with mock.patch(
+        "agent_workflows.runner_shared.enforce_freeze_time_refusal", return_value=None
+    ):
+        run_dir = runner_shared.initialize_run_core(
+            args,
+            host="oc",
+            driver_path=None,
+            host_options={},
+            labels=runner_shared.OC_HOST_LABELS,
+            expand_selectors_fn=lambda _m, _s, **_k: ["v2k002"],
+            enforce_dependency_preflight_fn=lambda _r, _p: None,
+            run_order_rationale_fn=lambda _q, _s: [],
+            announce_run_order_fn=lambda _r, _s: None,
+            write_report_fn=lambda _r, _s: None,
+        )
+
+    hash_after_oq1 = runner_shared.sha256_file(log_path)
+    assert hash_after_oq1 != hash_before_preflight
+
+    parked_list = question_inbox.read_questions(run_dir)
+    assert len(parked_list) == 1
+    parked = parked_list[0]
+    assert parked["oq_id"] == "OQ-02"
+    assert parked["artifact_path"] == ".aw/records/meta/v2k002.jsonl"
+    assert parked["artifact_hash"] == hash_after_oq1
+
+    # Answering the parked OQ-02 and resuming via consume_answers must succeed (not answer-stale).
+    assert question_inbox.write_answer(
+        run_dir,
+        parked["question_id"],
+        answer="export-prefix",
+        channel="cli",
+        sender="tester",
+        actor="human",
+    ).recorded
+    state = runner_shared.load_state(run_dir)
+    requeued = runner_shared.consume_answers(run_dir, state)
+    assert requeued == ["v2k002"]
+
+    ctx = meta_cli.meta_context(repo)
+    rec2 = open_questions.load_question_record(
+        repo, "v2k002", "OQ-02", project_context=ctx
+    )
+    assert rec2 is not None and rec2.state["status"] == "resolved"
+    assert rec2.resolution is not None
+    assert rec2.resolution["answer"] == "export-prefix"
+    assert rec2.resolution["resolution_source"] == "runner"
