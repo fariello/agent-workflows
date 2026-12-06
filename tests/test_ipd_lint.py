@@ -991,6 +991,7 @@ class ReadinessAttestationTests(unittest.TestCase):
             + "\n".join(wrong),
         )
 
+    @pytest.mark.livecorpus
     def test_every_readiness_carrying_plan_in_the_tree_is_attested(self):
         """Kept separate: sweeps the REAL tracked plan tree, so it has no fixture and no rows.
 
@@ -1637,6 +1638,7 @@ class PostTransitionExecutedHistoryTests(unittest.TestCase):
             + "\n".join(wrong),
         )
 
+    @pytest.mark.livecorpus
     def test_real_executed_plan_at_post_transition(self):
         """Kept separate: lints a REAL FILE from the executed tree via `lint_file`.
 
@@ -1888,7 +1890,7 @@ class ExitCodeTests(unittest.TestCase):
         ),
         (
             "a path that does not exist",
-            {"path": str(REPO_ROOT / "does-not-exist.md")},
+            {"path": str(CONFORMING_ORCHESTRATOR.parent / "does-not-exist.md")},
             2,
             "USAGE errors exit 2, NOT 1: the distinction is the whole point of this table. 1 means "
             "`the plan is nonconforming`, 2 means `I could not evaluate anything`, and collapsing "

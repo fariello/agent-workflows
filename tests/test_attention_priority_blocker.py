@@ -9,7 +9,10 @@ from __future__ import annotations
 
 import json
 import re
+import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
 import pytest
 
@@ -38,10 +41,35 @@ def _item(path, *, priority=None, blocks_release=None, lha="2026-05-01"):
     )
 
 
-class AttentionPriorityBlockerTests(unittest.TestCase):
+class _IsolatedRepoMixin(unittest.TestCase):
+    """Provides a shared empty temporary repo root with no `.git`, runs, or releases."""
+
+    _empty_td: tempfile.TemporaryDirectory[str]
+    _empty_repo: Path
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        cls._empty_td = tempfile.TemporaryDirectory()
+        cls._empty_repo = Path(cls._empty_td.name)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls._empty_td.cleanup()
+        super().tearDownClass()
+
+
+class AttentionPriorityBlockerTests(_IsolatedRepoMixin):
     def _colored(self, items):
         return _strip(
-            attention.render_board(items, [], show_all=True, term=T.Term(color=True))
+            attention.render_board(
+                items,
+                [],
+                show_all=True,
+                term=T.Term(color=True),
+                repo_root=self._empty_repo,
+                run_map={},
+            )
         )
 
     def _plain(self, items):
@@ -59,6 +87,8 @@ class AttentionPriorityBlockerTests(unittest.TestCase):
             [],
             show_all=True,
             term=T.Term(color=True),
+            repo_root=self._empty_repo,
+            run_map={},
         )
         self.assertIn("\033[1;38;5;196mhigh", raw)
 
@@ -71,7 +101,14 @@ class AttentionPriorityBlockerTests(unittest.TestCase):
             r"backlog\s+a\s+-\s+aaa111\s+\S+\s+open\s+-\s+-\s+(?:2\.0\.0|next)\s+-\s+-\s+-\s+-\s+-",
         )
 
-        raw = attention.render_board([item], [], show_all=True, term=T.Term(color=True))
+        raw = attention.render_board(
+            [item],
+            [],
+            show_all=True,
+            term=T.Term(color=True),
+            repo_root=self._empty_repo,
+            run_map={},
+        )
         # blocking release version is styled in red (256-color code 196, bold)
         self.assertIn("\033[1;38;5;196m", raw)
 
@@ -117,8 +154,67 @@ class AttentionPriorityBlockerTests(unittest.TestCase):
         self.assertEqual(it["priority"], "low")
         self.assertIn("blocks_release", it)
 
+    def test_render_table_repo_root_auto_discovery_fast_path(self):
+        plain_item = _item(".aw/records/backlog/open/a.backlog.md")
+        blocking_item = _item(
+            ".aw/records/backlog/open/a.backlog.md", blocks_release="next"
+        )
+        with mock.patch(
+            "agent_workflows.project_context.resolve_verb_repo_root",
+            return_value=self._empty_repo,
+        ) as resolve_mock:
+            # Fast path 1: explicit run_map={} and no blocks_release skips repo discovery.
+            attention.render_table(
+                [plain_item],
+                [],
+                show_all=True,
+                term=T.Term(color=True),
+                repo_root=None,
+                runs_mode=True,
+                run_map={},
+            )
+            self.assertEqual(resolve_mock.call_count, 0)
 
-class PlanReleaseBlockerSurfacingTests(unittest.TestCase):
+            # Fast path 2: runs_mode=False and no blocks_release skips repo discovery.
+            attention.render_table(
+                [plain_item],
+                [],
+                show_all=True,
+                term=T.Term(color=True),
+                repo_root=None,
+                runs_mode=False,
+                run_map=None,
+            )
+            self.assertEqual(resolve_mock.call_count, 0)
+
+            # Preserved auto-discovery 1: runs_mode=True with run_map=None probes repo root.
+            attention.render_table(
+                [plain_item],
+                [],
+                show_all=True,
+                term=T.Term(color=True),
+                repo_root=None,
+                runs_mode=True,
+                run_map=None,
+            )
+            self.assertEqual(resolve_mock.call_count, 1)
+            resolve_mock.assert_called_with(None)
+
+            # Preserved auto-discovery 2: blocks_release set probes repo root even with run_map={}.
+            attention.render_table(
+                [blocking_item],
+                [],
+                show_all=True,
+                term=T.Term(color=True),
+                repo_root=None,
+                runs_mode=True,
+                run_map={},
+            )
+            self.assertEqual(resolve_mock.call_count, 2)
+            resolve_mock.assert_called_with(None)
+
+
+class PlanReleaseBlockerSurfacingTests(_IsolatedRepoMixin):
     """IPD 98koc-jeh15 E-02: a plan carrying Blocks-Release surfaces in the release-blocker set AND its
     Item.blocks_release is populated by the plans reader (display parity with specs/backlog)."""
 
@@ -166,7 +262,14 @@ class PlanReleaseBlockerSurfacingTests(unittest.TestCase):
             blocks_release="next",
         )
         out = _strip(
-            attention.render_board([it], [], show_all=True, term=T.Term(color=True))
+            attention.render_board(
+                [it],
+                [],
+                show_all=True,
+                term=T.Term(color=True),
+                repo_root=self._empty_repo,
+                run_map={},
+            )
         )
         self.assertRegex(
             out,
@@ -275,7 +378,7 @@ class ReadinessReaderTests(unittest.TestCase):
                 self.assertEqual(att_val, value)
 
 
-class GateRefRenderingTests(unittest.TestCase):
+class GateRefRenderingTests(_IsolatedRepoMixin):
     """The gate suffix must honor `--long`, and the header fold must actually replace it.
 
     TWO REGRESSIONS THIS PINS, both display-only:
@@ -287,7 +390,14 @@ class GateRefRenderingTests(unittest.TestCase):
 
     def _colored(self, items):
         return _strip(
-            attention.render_board(items, [], show_all=True, term=T.Term(color=True))
+            attention.render_board(
+                items,
+                [],
+                show_all=True,
+                term=T.Term(color=True),
+                repo_root=self._empty_repo,
+                run_map={},
+            )
         )
 
     def _gated(self, ref, *, n=1, kind="artifact"):
@@ -321,6 +431,8 @@ class GateRefRenderingTests(unittest.TestCase):
                 show_all=True,
                 term=T.Term(color=True),
                 long=True,
+                repo_root=self._empty_repo,
+                run_map={},
             )
         )
         self.assertIn(f"[gate artifact: {self._DEEP}]", out)
@@ -401,7 +513,7 @@ class QuestionCountJsonTests(unittest.TestCase):
         self.assertEqual(attention.count_question_stats(text), (0, 1))
 
 
-class SharedGateRefTests(unittest.TestCase):
+class SharedGateRefTests(_IsolatedRepoMixin):
     _DEEP = ".aw/records/plans/pending/20260903-runflags-01-59reh-rip26-wire-the-spec.ipd.md"
 
     def _gated(self, ref, *, n=1, kind="artifact", start=0):
@@ -470,6 +582,8 @@ class SharedGateRefTests(unittest.TestCase):
                 show_all=True,
                 legend=False,
                 term=T.Term(color=True),
+                repo_root=self._empty_repo,
+                run_map={},
             )
         )
         lines_shared = out_shared.splitlines()
@@ -486,6 +600,8 @@ class SharedGateRefTests(unittest.TestCase):
                 show_all=True,
                 legend=False,
                 term=T.Term(color=True),
+                repo_root=self._empty_repo,
+                run_map={},
             )
         )
         lines_distinct = out_distinct.splitlines()

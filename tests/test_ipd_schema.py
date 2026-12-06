@@ -3117,6 +3117,7 @@ class DensityHeuristicTests(unittest.TestCase):
                 "advisory here means the prefix strip left residue that the patterns then matched.",
             )
 
+    @pytest.mark.livecorpus
     def test_executed_conforming_corpus_low_overfire_rate(self):
         """Kept separate: the subject is the whole EXECUTED PLAN CORPUS on disk, not fixture strings.
 

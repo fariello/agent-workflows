@@ -3379,63 +3379,68 @@ class IntegrationDeferralLadderTests(unittest.TestCase):
         )
 
     def test_deferred_item_dependency_cascade_and_reconcile(self):
-        state = {
-            "repo": ".",
-            "queue": [
-                {
-                    "id6": "aaa111",
-                    "status": runner_shared.INTEGRATION_DEFERRED_STATUS,
-                    "setid": "s",
-                    "action": "execute",
-                    "position": 1,
-                    "dependencies": [],
-                },
-                {
-                    "id6": "bbb222",
-                    "status": "queued",
-                    "setid": "s",
-                    "action": "execute",
-                    "position": 2,
-                    "dependencies": ["executed:aaa111"],
-                },
-            ],
-        }
-        for module in (oc_runipd, agy_runipd):
-            satisfied, unsatisfied = module.dependency_status(state["queue"][1], state)
-            self.assertFalse(satisfied)
-            self.assertEqual(unsatisfied, ["executed:aaa111"])
-
-            self.assertEqual(module.cascade_dependency_blocked(state), [])
-            self.assertEqual(state["queue"][1]["status"], "queued")
-
-        # Terminal non-success prerequisite still cascades
-        state["queue"][0]["status"] = "merge-needs-human"
-        self.assertTrue(oc_runipd.cascade_dependency_blocked(state))
-        self.assertEqual(state["queue"][1]["status"], "fail-depend")
-
-        # Reconcile disposition passes deferral through
-        for module in (oc_runipd, agy_runipd):
-            with tempfile.TemporaryDirectory() as td:
-                run_dir = pathlib.Path(td) / "run"
-                (run_dir / "outcomes").mkdir(parents=True)
-                item = {
-                    "id6": "aaa111",
-                    "position": 1,
-                    "configured_file": "",
-                    "action": "execute",
-                    "status": runner_shared.INTEGRATION_DEFERRED_STATUS,
-                }
-                disposition, _outcome = module.reconcile_disposition(
-                    pathlib.Path(td), item, run_dir, 0
+        with tempfile.TemporaryDirectory() as repo_td:
+            state = {
+                "repo": repo_td,
+                "queue": [
+                    {
+                        "id6": "aaa111",
+                        "status": runner_shared.INTEGRATION_DEFERRED_STATUS,
+                        "setid": "s",
+                        "action": "execute",
+                        "position": 1,
+                        "dependencies": [],
+                    },
+                    {
+                        "id6": "bbb222",
+                        "status": "queued",
+                        "setid": "s",
+                        "action": "execute",
+                        "position": 2,
+                        "dependencies": ["executed:aaa111"],
+                    },
+                ],
+            }
+            for module in (oc_runipd, agy_runipd):
+                satisfied, unsatisfied = module.dependency_status(
+                    state["queue"][1], state
                 )
-                self.assertEqual(disposition, runner_shared.INTEGRATION_DEFERRED_STATUS)
+                self.assertFalse(satisfied)
+                self.assertEqual(unsatisfied, ["executed:aaa111"])
 
-        from agent_workflows import runner_shutdown
+                self.assertEqual(module.cascade_dependency_blocked(state), [])
+                self.assertEqual(state["queue"][1]["status"], "queued")
 
-        self.assertIn(
-            runner_shared.INTEGRATION_DEFERRED_STATUS,
-            runner_shutdown.KNOWN_ITEM_STATUSES,
-        )
+            # Terminal non-success prerequisite still cascades
+            state["queue"][0]["status"] = "merge-needs-human"
+            self.assertTrue(oc_runipd.cascade_dependency_blocked(state))
+            self.assertEqual(state["queue"][1]["status"], "fail-depend")
+
+            # Reconcile disposition passes deferral through
+            for module in (oc_runipd, agy_runipd):
+                with tempfile.TemporaryDirectory() as td:
+                    run_dir = pathlib.Path(td) / "run"
+                    (run_dir / "outcomes").mkdir(parents=True)
+                    item = {
+                        "id6": "aaa111",
+                        "position": 1,
+                        "configured_file": "",
+                        "action": "execute",
+                        "status": runner_shared.INTEGRATION_DEFERRED_STATUS,
+                    }
+                    disposition, _outcome = module.reconcile_disposition(
+                        pathlib.Path(td), item, run_dir, 0
+                    )
+                    self.assertEqual(
+                        disposition, runner_shared.INTEGRATION_DEFERRED_STATUS
+                    )
+
+            from agent_workflows import runner_shutdown
+
+            self.assertIn(
+                runner_shared.INTEGRATION_DEFERRED_STATUS,
+                runner_shutdown.KNOWN_ITEM_STATUSES,
+            )
 
     # ---- dispatch loop & retry incomplete --------------------------------------------------------
 

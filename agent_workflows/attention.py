@@ -5557,19 +5557,6 @@ def render_table(
         term = T.Term(color=True)
     colored = bool(getattr(term, "color", False))
 
-    if repo_root is None:
-        try:
-            from agent_workflows.project_context import (
-                is_project_dir,
-                resolve_verb_repo_root,
-            )
-
-            cand = resolve_verb_repo_root(None)
-            if is_project_dir(cand):
-                repo_root = cand
-        except Exception:
-            pass
-
     base_cols = TABLE_COLUMNS_LONG if long else TABLE_COLUMNS
     active_cols: Tuple[str, ...] = (
         tuple(columns)
@@ -5577,6 +5564,24 @@ def render_table(
         else (base_cols if runs_mode else tuple(c for c in base_cols if c != "run"))
     )
     include_run = "run" in active_cols
+
+    if repo_root is None:
+        needs_runs = include_run and run_map is None
+        needs_release = any(
+            it.blocks_release and it.blocks_release != "-" for it in items
+        )
+        if needs_runs or needs_release:
+            try:
+                from agent_workflows.project_context import (
+                    is_project_dir,
+                    resolve_verb_repo_root,
+                )
+
+                cand = resolve_verb_repo_root(None)
+                if is_project_dir(cand):
+                    repo_root = cand
+            except Exception:
+                pass
 
     if include_run and run_map is None and repo_root is not None:
         run_map = get_active_runs_map(repo_root)
