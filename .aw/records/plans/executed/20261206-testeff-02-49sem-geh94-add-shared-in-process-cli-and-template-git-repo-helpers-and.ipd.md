@@ -1,6 +1,6 @@
 ---
 id: 49sem-geh94
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/49sem-geh94.jsonl; use `aw show 49sem-geh94`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add shared in-process CLI and template git repo helpers and migrate hottest suites
