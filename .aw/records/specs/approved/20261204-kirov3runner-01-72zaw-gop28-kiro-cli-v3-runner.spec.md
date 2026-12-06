@@ -1,6 +1,6 @@
 ---
 id: 72zaw-gop28
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/72zaw-gop28.jsonl; use `aw show 72zaw-gop28`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Kiro CLI V3 runner host
