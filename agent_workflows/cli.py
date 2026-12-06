@@ -12753,11 +12753,14 @@ def _run_list(
     rows = []
     for repo in repos:
         installed = engine.read_installed_version(repo)
+        is_src = _is_source_repo(repo)
         rows.append(
             {
                 "repo": str(repo),
-                "installed": installed or None,
-                "state": versioning.status(installed, packaged),
+                "installed": packaged if is_src else (installed or None),
+                "state": "source-root"
+                if is_src
+                else versioning.status(installed, packaged),
             }
         )
 
@@ -12795,11 +12798,10 @@ def _run_list(
         )
         return 0
     term.heading("Repositories")
-    for repo in repos:
-        installed = engine.read_installed_version(repo)
-        state = versioning.status(installed, packaged)
-        detail = installed if installed else "not installed"
-        term.status(state, f"{repo}  ({detail})")
+    for row in rows:
+        state = str(row["state"])
+        detail = str(row["installed"]) if row["installed"] else "not installed"
+        term.status(state, f"{row['repo']}  ({detail})")
     return 0
 
 
@@ -12832,16 +12834,20 @@ def _release_label_for(repo: Path) -> str | None:
     return f"{rel[1]} ({rel[0]})" if rel else None
 
 
-def _collect_repo_status_details(repo: Path, packaged: str) -> dict:
-    installed = engine.read_installed_version(repo)
-    is_source = False
+def _is_source_repo(repo: Path) -> bool:
     if (repo / "agent_workflows").is_dir() and (repo / "pyproject.toml").is_file():
         try:
             pyproject = (repo / "pyproject.toml").read_text(encoding="utf-8")
             if 'name = "agent-workflows"' in pyproject:
-                is_source = True
+                return True
         except OSError:
             pass
+    return False
+
+
+def _collect_repo_status_details(repo: Path, packaged: str) -> dict:
+    installed = engine.read_installed_version(repo)
+    is_source = _is_source_repo(repo)
 
     state = "source-root" if is_source else versioning.status(installed, packaged)
 

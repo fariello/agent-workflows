@@ -827,6 +827,24 @@ def migrate_one_repo(
                 )
             res.stage3 = "OK"
         else:
+            from tools.migrations import normalize_setids as _norm_setids
+
+            log_lines.append("\n=== Stage 3b: tools.migrations.normalize_setids ===")
+            nrc = _norm_setids.run_normalization(
+                work_repo,
+                apply=True,
+                allow_dirty=True,
+            )
+            if nrc != 0:
+                res.stage3 = "FAIL"
+                res.status = "FAIL"
+                res.notes.append(f"normalize_setids exit={nrc}")
+                return res
+            _commit_if_dirty(
+                work_repo,
+                "chore(migrate): normalize legacy id6 SetIDs to mnemonic SetIDs",
+                log_lines,
+            )
             res.stage3 = "skip"
 
         # Stage 4 (and Stage 5 if enabled): convert id6 -> id10, then verify.

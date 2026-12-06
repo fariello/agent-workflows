@@ -265,6 +265,22 @@ class ListStatusTests(CliTestBase):
         code, out = _run(["list-repos"])
         self.assertIn("NOT-INSTALLED", out)
 
+    def test_list_reports_source_root_for_agent_workflows_repo(self):
+        repo = self._repo("aw-src")
+        (repo / "agent_workflows").mkdir()
+        (repo / "pyproject.toml").write_text(
+            '[project]\nname = "agent-workflows"\n', encoding="utf-8"
+        )
+        (repo / ".aw" / "system").mkdir(parents=True)
+        (repo / ".aw" / "system" / "VERSION").write_text("1.2.1\n", encoding="utf-8")
+        cfg = CFG.default_config()
+        CFG.set_repo_setting(cfg, "installed", [str(repo)])
+        CFG.save(cfg)
+        code, out = _run(["list-repos"])
+        self.assertEqual(code, 0, out)
+        self.assertIn("SOURCE", out)
+        self.assertNotIn("STALE", out)
+
 
 class SetupTests(CliTestBase):
     def test_setup_noninteractive_root_yes(self):

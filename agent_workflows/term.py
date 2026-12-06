@@ -346,6 +346,7 @@ _STATUS_STYLE = {
     "stale": ("STALE", "yellow"),
     "ahead": ("AHEAD", "cyan"),
     "dev": ("DEV", "cyan"),
+    "source-root": ("SOURCE", "cyan"),
     "fail": ("FAIL", "red"),
     "failed": ("FAILED", "red"),
     "error": ("ERROR", "red"),
