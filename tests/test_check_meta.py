@@ -811,3 +811,48 @@ def test_specs_candidates_draft_has_no_disposition_drift(tmp_path: Path) -> None
     recs = _parse_jsonl(out)
     assert rc == 0, out
     assert _finding_rules(recs) == []
+
+
+def test_headingless_single_round_review_matches_logged_round_one(
+    tmp_path: Path,
+) -> None:
+    """A single-round review file with no `## Round N` heading matches logged [1], not [1, 2]."""
+    repo_ok = _init_repo(tmp_path, "review_implicit_r1")
+    _write_clean_plan(repo_ok, "ir0001")
+    rev_ok = RecordBuilder(repo_ok).review(
+        subject="ir0001",
+        when="2026-11-22",
+        set="cmset",
+        order=1,
+        slug="clean-plan",
+        verdict="APPROVE",
+        rounds=[{"number": 1}],
+    )
+    rev_ok.write_text(
+        "---\nsubject: ir0001\nsubject_type: ipd\n---\n\n# Plan Review\n\n## Review summary\n\nAll checks passed.\n",
+        encoding="utf-8",
+    )
+    rc_ok, out_ok, _ = _run_check_meta(repo_ok, "--agent")
+    recs_ok = _parse_jsonl(out_ok)
+    assert rc_ok == 0, out_ok
+    assert _finding_rules(recs_ok) == []
+
+    repo_bad = _init_repo(tmp_path, "review_implicit_mismatch")
+    _write_clean_plan(repo_bad, "ir0002")
+    rev_bad = RecordBuilder(repo_bad).review(
+        subject="ir0002",
+        when="2026-11-22",
+        set="cmset",
+        order=1,
+        slug="clean-plan",
+        verdict="APPROVE",
+        rounds=[{"number": 1}, {"number": 2}],
+    )
+    rev_bad.write_text(
+        "---\nsubject: ir0002\nsubject_type: ipd\n---\n\n# Plan Review\n\n## Review summary\n\nMissing rounds.\n",
+        encoding="utf-8",
+    )
+    rc_bad, out_bad, _ = _run_check_meta(repo_bad, "--agent")
+    recs_bad = _parse_jsonl(out_bad)
+    assert rc_bad == 1, out_bad
+    assert _finding_rules(recs_bad) == ["meta.review-rounds-drift"]

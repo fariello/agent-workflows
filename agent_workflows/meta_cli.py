@@ -1469,10 +1469,15 @@ def check_meta(repo_root: Path) -> CommandResult:
         subject_has_log = (meta_dir / f"{sid}.jsonl").is_file()
         if subject_has_log:
             expected_rounds = logged_review_rounds.get(binding, [])
+            # Legacy single-round review files with no explicit `## Round N` heading
+            # represent an implicit round [1], matching artifact_meta and m0001_convert.
+            effective_file_rounds = (
+                file_rounds if file_rounds else ([1] if expected_rounds == [1] else [])
+            )
             if (
                 len(file_rounds) != len(set(file_rounds))
                 or len(expected_rounds) != len(set(expected_rounds))
-                or sorted(file_rounds) != sorted(expected_rounds)
+                or sorted(effective_file_rounds) != sorted(expected_rounds)
             ):
                 _add(
                     rf_loc,
